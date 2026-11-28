@@ -42,9 +42,13 @@ namespace kal
 // hidden (another tab, the zone shut), the plug-in's own view is hidden too,
 // so it isn't drawn and the plug-in is told (0142). Its clipping view would
 // hide it from the screen anyway; this hides the plug-in's own.
-struct PluginClip::Native : private juce::ComponentMovementWatcher
+struct PluginClip::Native : private juce::ComponentMovementWatcher, private juce::Timer
 {
-    explicit Native (PluginClip& c) : juce::ComponentMovementWatcher (&c), clip (c) {}
+    // Looked at as it's placed and as anything it's in is shown or hidden, and four
+    // times a second besides: the watcher alone can miss a change it didn't see begin.
+    explicit Native (PluginClip& c) : juce::ComponentMovementWatcher (&c), clip (c) { startTimerHz (4); }
+    ~Native() override { stopTimer(); }
+    void timerCallback() override { follow(); }
     PluginClip& clip;
     juce::NSViewComponent holder;
     void follow()
@@ -107,6 +111,7 @@ void PluginClip::place()
     }
     if (content != nullptr)
         content->setTopLeftPosition (juce::roundToInt ((float) position.x / scale), juce::roundToInt ((float) position.y / scale));
+    native->follow();
 }
 
 void PluginClip::resized()

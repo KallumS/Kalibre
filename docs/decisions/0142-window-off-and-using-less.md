@@ -70,7 +70,9 @@ What was found:
   On the Mac the plug-in's own view sat, still "shown", inside the hidden
   clipping view: the screen didn't draw it, but the plug-in wasn't told. Now
   `PluginClip` hides the plug-in's own view as well, whenever the clip isn't
-  showing (1.5.3), as Windows and Linux already did. Its window is still
+  showing (1.5.3), as Windows and Linux already did: looked at as it's placed,
+  whenever anything it's in is shown or hidden, and four times a second (the
+  watcher alone missed a change it hadn't seen begin, on CI's Mac). Its window is still
   made, so it still takes memory: Window Off lets go of that. A test says so
   (five plug-ins in a window, scrolled end to end, and the rack hidden); its
   first run on the Mac found the difference.
