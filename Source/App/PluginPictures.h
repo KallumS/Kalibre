@@ -53,6 +53,11 @@ inline constexpr int widest = 600, tallest = 280;
 bool keep (const juce::Image&, const juce::PluginDescription&);
 // Told when a picture is kept or forgotten.
 juce::ChangeBroadcaster& changes();
+// Lets go of every picture held in memory (0144): the browser does when the
+// pictures it showed aren't on screen any more (a heading folded, a search, the
+// tab or the browser shut). Those shown again are read again, quickly.
+void letGo();
+size_t held();   // how many are in memory (tests)
 
 // What's on the screen where `c` is: a plug-in's window and every native view
 // in it. Falls back to Kalibre drawing `c` itself when the screen can't be read.

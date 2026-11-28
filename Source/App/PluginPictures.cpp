@@ -15,7 +15,8 @@ File& folderOverride()
 }
 
 // Pictures read for the browser: small (the browser's width at twice the screen's
-// resolution, four rows tall), at most 40 held, the least lately drawn let go of (0142).
+// resolution, four rows tall), only those drawn, at most 12 held, the least lately
+// drawn let go of first (0142); all let go of when the browser's list changes (0144).
 struct Cache
 {
     struct Entry { Image image; uint32 used = 0; };
@@ -101,7 +102,7 @@ Image of (const PluginDescription& d)
     if (it == c.images.end())
     {
         // At most this many held at once: the least lately drawn go first.
-        if (c.images.size() >= 40)   // about 25 MB at most (0142); the browser shows far fewer at once
+        if (c.images.size() >= 12)   // about 8 MB at most: the browser shows six or so at once (0142, 0144)
         {
             auto oldest = c.images.begin();
             for (auto i = c.images.begin(); i != c.images.end(); ++i) if (i->second.used < oldest->second.used) oldest = i;
@@ -134,6 +135,9 @@ bool keep (const Image& img, const PluginDescription& d)
 }
 
 ChangeBroadcaster& changes() { return broadcaster(); }
+
+void letGo() { cache().images.clear(); }
+size_t held() { return cache().images.size(); }
 
 bool looksBlank (const Image& img)
 {

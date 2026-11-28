@@ -7,6 +7,12 @@ that alters how songs are kept or how Kalibre is used (2.0.0). Each
 version's line says what changed, in plain words; the decision records
 (`docs/decisions/`) say why.
 
+## 1.5.2 (28 November 2026)
+
+- Plug-in pictures are kept in memory only while they're on screen: folding a
+  heading, searching, choosing another tab or shutting the browser lets go of
+  them (0144).
+
 ## 1.5.1 (28 November 2026)
 
 - Plug-in pictures are kept only as big as the browser shows them (600 by

@@ -288,6 +288,26 @@ TEST ("browser: a heading folds its plug-ins away and back; while searching, eve
         // Drawn: the picture's colours where it is.
         auto shot = w.createComponentSnapshot (w.getLocalBounds());
         CHECK (shot.isValid());
+
+        // Held in memory only while it's shown (0144): the heading folded lets go of it,
+        // and drawing the folded list doesn't read it again; opened, it's read as it's drawn.
+        CHECK_EQ (pictures::held(), (size_t) 1);
+        browser->toggleHeading (1);
+        CHECK_EQ (pictures::held(), (size_t) 0);
+        w.createComponentSnapshot (w.getLocalBounds());
+        CHECK_EQ (pictures::held(), (size_t) 0);
+        browser->toggleHeading (1);
+        w.createComponentSnapshot (w.getLocalBounds());
+        CHECK_EQ (pictures::held(), (size_t) 1);
+        // Another tab, or the browser shut: none held.
+        browser->showTab (Browser::Tab::Files);
+        CHECK_EQ (pictures::held(), (size_t) 0);
+        browser->showTab (Browser::Tab::Plugins);
+        w.createComponentSnapshot (w.getLocalBounds());
+        CHECK_EQ (pictures::held(), (size_t) 1);
+        browser->setVisible (false);
+        CHECK_EQ (pictures::held(), (size_t) 0);
+        browser->setVisible (true);
         browser->setShutHeadings ({ false, false, false });
         browser->showPictures (true);
     }

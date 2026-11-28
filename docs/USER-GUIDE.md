@@ -1462,7 +1462,9 @@ A plug-in's VST3, AU and CLAP share one picture. The pictures are kept in
 Kalibre's library, in **Plug-in Pictures** (Application Support/Kalibre on
 the Mac, AppData\Roaming\Kalibre on Windows, ~/.config/Kalibre on Linux),
 one PNG each, named for the maker and the plug-in, only as big as the
-browser shows it (pictures taken before shrink the first time they're shown). A plug-in without a
+browser shows it (pictures taken before shrink the first time they're shown).
+Only the pictures on screen are held in memory: a folded heading, another
+tab or a shut browser holds none. A plug-in without a
 window of its own gets no picture. If a plug-in closes Kalibre while its
 picture is being taken, Take Pictures leaves it out from then on.
 

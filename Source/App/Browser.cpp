@@ -302,6 +302,7 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     search.setTitle ("Search");
     search.onTextChange = [this]
     {
+        pictures::letGo();   // the rows shown change (0144)
         plugins->filter (search.getText());
         pluginBox.updateContent();
         sounds->setFilter (search.getText());
@@ -337,6 +338,12 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     showTab (Tab::Plugins);
 }
 
+// Shut (or opened): pictures are held only while they're on screen (0144).
+void Browser::visibilityChanged()
+{
+    if (! isVisible()) pictures::letGo();
+}
+
 Browser::~Browser()
 {
     c.removeChangeListener (this);
@@ -346,6 +353,9 @@ Browser::~Browser()
 
 void Browser::refreshPlugins()
 {
+    // What's shown changes: the pictures held for rows no longer there go (0144);
+    // those still shown are read again as they're drawn.
+    pictures::letGo();
     plugins->filter (search.getText());
     pluginBox.updateContent();
     pluginBox.repaint();
@@ -386,6 +396,7 @@ Browser::Tab Browser::tabFromNumber (int n)
 void Browser::showTab (Tab t)
 {
     tab = t;
+    if (t != Tab::Plugins) pictures::letGo();   // none shown elsewhere (0144)
     pluginsTab.setToggleState (t == Tab::Plugins, dontSendNotification);
     filesTab.setToggleState (t == Tab::Files, dontSendNotification);
     audioTab.setToggleState (t == Tab::Audio, dontSendNotification);
