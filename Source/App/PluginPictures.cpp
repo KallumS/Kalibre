@@ -44,6 +44,19 @@ Image smaller (const Image& img, int widest, int tallest)
     return img.rescaled (jmax (1, roundToInt ((float) img.getWidth() * s)), jmax (1, roundToInt ((float) img.getHeight() * s)),
                          Graphics::highResamplingQuality);
 }
+// Written beside, then moved over: a picture half written is never shown.
+bool write (const Image& picture, const File& f)
+{
+    const auto temp = f.getSiblingFile (f.getFileNameWithoutExtension() + ".writing");
+    temp.deleteFile();
+    {
+        FileOutputStream out (temp);
+        PNGImageFormat png;
+        if (! out.openedOk() || ! png.writeImageToStream (picture, out)) { temp.deleteFile(); return false; }
+    }
+    if (! temp.moveFileTo (f)) { temp.deleteFile(); return false; }
+    return true;
+}
 } // namespace
 
 File folder()
@@ -94,27 +107,25 @@ Image of (const PluginDescription& d)
             for (auto i = c.images.begin(); i != c.images.end(); ++i) if (i->second.used < oldest->second.used) oldest = i;
             c.images.erase (oldest);
         }
-        it = c.images.emplace (f.getFullPathName(), Cache::Entry { smaller (ImageFileFormat::loadFrom (f), 600, 280) }).first;
+        auto img = ImageFileFormat::loadFrom (f);
+        // Taken before pictures were kept small (0143): written again at the browser's size, once.
+        if (img.isValid() && (img.getWidth() > widest || img.getHeight() > tallest))
+        {
+            img = smaller (img, widest, tallest);
+            write (img, f);
+        }
+        it = c.images.emplace (f.getFullPathName(), Cache::Entry { img }).first;
     }
     it->second.used = ++c.clock;
     return it->second.image;
 }
 
-bool keep (const Image& img, const PluginDescription& d, int widest)
+bool keep (const Image& img, const PluginDescription& d)
 {
     if (img.isNull() || d.name.isEmpty()) return false;
     const auto f = fileFor (d);
     if (! f.getParentDirectory().createDirectory()) return false;
-    const auto picture = smaller (img, widest, widest);
-    // Written beside, then moved over: a picture half written is never shown.
-    const auto temp = f.getSiblingFile (f.getFileNameWithoutExtension() + ".writing");
-    temp.deleteFile();
-    {
-        FileOutputStream out (temp);
-        PNGImageFormat png;
-        if (! out.openedOk() || ! png.writeImageToStream (picture, out)) { temp.deleteFile(); return false; }
-    }
-    if (! temp.moveFileTo (f)) { temp.deleteFile(); return false; }
+    if (! write (smaller (img, widest, tallest), f)) return false;
     auto& c = cache();
     c.images.erase (f.getFullPathName());
     c.exists[f.getFullPathName()] = true;

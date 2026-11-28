@@ -99,10 +99,19 @@ TEST ("pictures: kept by maker and name, one for every format of a plug-in, read
 
     CHECK (pictures::keep (twoColours (2400, 1200), vst3));
     CHECK (pictures::has (clap));
-    // Written no wider than 1600 pixels; read for the browser smaller still, its shape kept.
+    // Kept only as big as the browser shows it (0143): 600 by 280 at most, its shape kept.
     const auto written = ImageFileFormat::loadFrom (pictures::fileFor (vst3));
-    CHECK_EQ (written.getWidth(), 1600);
-    CHECK_EQ (written.getHeight(), 800);
+    CHECK_EQ (written.getWidth(), 560);
+    CHECK_EQ (written.getHeight(), 280);
+    CHECK (pictures::fileFor (vst3).getSize() < 100 * 1024);
+    // One taken big before then is written again at that size when it's first shown.
+    {
+        const auto big = fake ("Old Big");
+        FileOutputStream out (pictures::fileFor (big));
+        PNGImageFormat().writeImageToStream (twoColours (1600, 1000), out);
+    }
+    CHECK (pictures::of (fake ("Old Big")).getHeight() == 280);
+    CHECK_EQ (ImageFileFormat::loadFrom (pictures::fileFor (fake ("Old Big"))).getWidth(), 448);
     const auto shown = pictures::of (clap);
     CHECK (shown.isValid() && shown.getWidth() <= 600 && shown.getHeight() <= 280);
     CHECK (std::abs (shown.getWidth() - shown.getHeight() * 2) <= 2);

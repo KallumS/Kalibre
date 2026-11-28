@@ -28,7 +28,8 @@ hide the pictures.
   Pictures (Windows: AppData\Roaming\Kalibre; Linux: ~/.config/Kalibre), a
   PNG for each plug-in named for its maker and name ("Xfer Records -
   Serum.png"): its VST3, AU and CLAP look the same, so they share it, and
-  the folder is readable by hand. No wider than 1600 pixels; read back for
+  the folder is readable by hand. No bigger than 600 by 280 pixels (0143; 1600
+  wide at first); read back for
   the browser at most 600 by 280, the 40 last drawn held in memory (0142;
   720 by 360 and 120 at first).
 - **Take Pictures** (the Plug-in Manager): every plug-in without a picture,

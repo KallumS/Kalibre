@@ -7,6 +7,12 @@ that alters how songs are kept or how Kalibre is used (2.0.0). Each
 version's line says what changed, in plain words; the decision records
 (`docs/decisions/`) say why.
 
+## 1.5.1 (28 November 2026)
+
+- Plug-in pictures are kept only as big as the browser shows them (600 by
+  280 pixels at most, a tenth of the space or less); ones taken before
+  shrink the first time they're shown (0143).
+
 ## 1.5.0 (28 November 2026)
 
 - **Window Off**: an eye on every plug-in's header turns its window off, to
