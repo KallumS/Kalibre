@@ -387,6 +387,9 @@ TEST ("devices: Window Off lets go of a plug-in's window, which stays gone, save
         c.addPlugin (t, painter);
         const Id dev = c.project.track (t)->devices.front().id;
         CHECK (! c.project.device (dev)->windowOff);   // off by default: the window shows
+        // Off the screen here: on the Mac the rack would wait for a window to open the plug-in's (0110).
+        const bool needed = DeviceRack::pluginsNeedAWindow;
+        DeviceRack::pluginsNeedAWindow = false;
         DeviceRack rack (c);
         rack.setSize (1200, 320);
         rack.rebuild();
@@ -407,6 +410,7 @@ TEST ("devices: Window Off lets go of a plug-in's window, which stays gone, save
         c.undo();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         CHECK (rack.editorOf (dev) != nullptr);
+        DeviceRack::pluginsNeedAWindow = needed;
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
