@@ -957,6 +957,57 @@ TEST ("multi-core: heavy plug-ins on several tracks are played on several thread
     CHECK (spread < serial * 0.8);
 }
 
+#if JUCE_WINDOWS
+ #include <windows.h>
+#else
+ #include <sys/resource.h>
+#endif
+
+namespace
+{
+// The processor time this program has used, every thread's together, in seconds.
+double processCpuSeconds()
+{
+   #if JUCE_WINDOWS
+    FILETIME created, ended, kernel, user;
+    GetProcessTimes (GetCurrentProcess(), &created, &ended, &kernel, &user);
+    auto seconds = [] (FILETIME f) { return (double) (((juce::uint64) f.dwHighDateTime << 32) | f.dwLowDateTime) * 1.0e-7; };
+    return seconds (kernel) + seconds (user);
+   #else
+    rusage u {};
+    getrusage (RUSAGE_SELF, &u);
+    return (double) u.ru_utime.tv_sec + (double) u.ru_utime.tv_usec * 1.0e-6 + (double) u.ru_stime.tv_sec + (double) u.ru_stime.tv_usec * 1.0e-6;
+   #endif
+}
+} // namespace
+
+TEST ("multi-core: with one long chain and nothing beside it, the helpers sleep rather than spin: the processor time is about the time taken (0142)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    engine.setParallel (true);
+    if (engine.audioThreads() < 3) { std::printf ("  (under three cores here: too few helpers to tell)\n"); return; }
+    // Two heavy plug-ins one after the other on one track (Model 77 then Crystallizer), and empty tracks beside it.
+    Project p;
+    const Id t = edit::addTrack (p, TrackKind::Track, "Chain");
+    edit::addDevice (p, t, kalibre ("test-busy:1"), DeviceRole::AudioFx);
+    edit::addDevice (p, t, kalibre ("test-busy:1"), DeviceRole::AudioFx);
+    for (int i = 0; i < 3; ++i) edit::addTrack (p, TrackKind::Track, "Empty " + std::to_string (i));
+    Engine::RenderOptions o;
+    o.start = 0; o.end = 1.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
+    String error;
+    const int parksBefore = engine.audioGraph().parks.load();
+    const double cpu0 = processCpuSeconds();
+    const auto wall0 = Time::getMillisecondCounterHiRes();
+    CHECK (engine.render (p, tempFolder(), tempFolder().getChildFile ("chain.wav"), o, {}, error));
+    const double wall = (Time::getMillisecondCounterHiRes() - wall0) / 1000.0, cpu = processCpuSeconds() - cpu0;
+    std::printf ("  %d threads; one chain of 2 x 1 ms a block: %.2f s taken, %.2f s of processor time (%.1f x)\n",
+                 engine.audioThreads(), wall, cpu, cpu / wall);
+    // Spinning, every helper burned a core for the whole render: (threads) times the time taken.
+    CHECK (cpu < wall * 1.6);
+    CHECK (engine.audioGraph().parks.load() > parksBefore);
+}
+
 #include "AudioFiles.h"
 #include "Controller.h"
 

@@ -26,6 +26,7 @@
 | `Core/ProjectTools.*` | A project's files, relinking, templates, ID3 tags, Final Cut XML (0041). |
 | `Core/Mpe.*` | Note expression and MPE playback (0042). |
 | `Core/RtpMidi.*` | Network MIDI's packets as Apple's session speaks them (RTP-MIDI, AppleMIDI's IN, OK, BY, CK): Kalibre's own session off the Mac, `Engine/NetworkMidiRtp.cpp`, announced on Windows by `NetworkMidiDnsWin.cpp` (0129). |
+| `Core/SharedText.h` | Text that copies share: a plug-in's saved state, kept once however many undo steps hold the song (0142). |
 | `Core/Platform.h` | The words each system uses: Option-click or Alt+click, the Finder, File Explorer or the file manager, this Mac, PC or computer, the Kalibre menu or File > Settings (0129, 0139); `ui::words()` in Theme.h; `wordsInstead`, the renderer's Mac words. |
 | `Core/Toolbox.*` | The tools Control-right-click chooses, each area's, their modes; Split into pieces, Glue, clearing a range, Line's shapes, Time Warp (0092). |
 | `Core/Trombolese.*` | Trombolese's voice, ported from its Python (waveguide, reed, geometry), its tables made by its own functions, and each note's partial and slide (0093). |
@@ -200,6 +201,9 @@ performance core, each as soon as what feeds it is done (0078).
 - The family's scripts in `Engines/` are copied unchanged: what Kalibre needs differently goes in its own stand-ins (`Engines/tools/sb_place.lua`, `mc_place.lua`, `gi_place.lua`) or the host, and a fix to a script goes to its repo first.
 - EEL2's names ignore case: `P_ST` and `p_st` are one variable (0093). `tools/update_engines.py` looks for two spellings in a JSFX.
 - A new JSFX isn't run through `@serialize` until a song gives it a state, as in REAPER; ysfx's `file_avail` there is mended to count what's left (cmake/App.cmake).
+- A thread that plays the graph, or a plug-in, sets `ScopedNoDenormals` (0142): JUCE's player doesn't, and very small numbers slow processing many times over.
+- A `ParallelGraph` helper with nothing to do sleeps after 50 µs (`Plan::park`); anything that makes a node ready goes through `push`, which wakes it, and the block's last node wakes them all (0142). The audio thread never sleeps.
+- A plug-in's state, B settings and ARA state are `SharedText` (0142): copies share them, so never change one in place; assign a new one. Hand it to JUCE with `.str()`.
 - A plug-in is never deleted in the message that closed its window, anywhere, the picture-taker too (`pictures::Taker::letGo`, 2 s): on the Mac the window's last pieces are released when that message ends, and crashed when the plug-in had gone with them (0140).
 - Kalibre's crash handler can be replaced by a plug-in's: `Running.txt` (`crash::markRunning`, `markQuit`) tells the next start a run ended unexpectedly, and `crash::bringInSystemReport` brings in macOS's report when Kalibre wrote none (0140).
 - A plug-in's picture is read from the screen, never drawn by Kalibre (its window is a native view Kalibre doesn't draw): `pictures::grab`, with the window in front and the plug-in given time to draw (0138). The browser's list has rows of one height: a picture spans the rows after its plug-in, and anything that reads a row goes through the plug-in's own (`ownerOf`).

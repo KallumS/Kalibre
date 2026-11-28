@@ -108,6 +108,9 @@ void Engine::audioDeviceStopped()
 void Engine::audioDeviceIOCallbackWithContext (const float* const* ins, int numIns, float* const* outs, int numOuts,
                                                int n, const AudioIODeviceCallbackContext& context)
 {
+    // Very quiet numbers (a reverb's tail dying away) flushed to zero: computed as they are,
+    // they slow every processor that meets them many times over (0142).
+    const ScopedNoDenormals noDenormals;
     const auto callbackStart = Time::getHighResolutionTicks();
     auto& c = shared.clock;
     const auto* map = tempo.take();
@@ -664,7 +667,7 @@ Engine::Node::Ptr Engine::nodeForDevice (const Device& d, Id version, String& er
     if (! d.state.empty())
     {
         MemoryBlock m;
-        if (m.fromBase64Encoding (d.state))
+        if (m.fromBase64Encoding (d.state.str()))
         {
             const QuietTouches quiet (*this);
             instance->setStateInformation (m.getData(), (int) m.getSize());
@@ -1562,7 +1565,7 @@ bool Engine::renderOfflineFx (const Clip& clip, const File& source, const File& 
         if (! d.state.empty())
         {
             MemoryBlock m;
-            if (m.fromBase64Encoding (d.state))
+            if (m.fromBase64Encoding (d.state.str()))
             {
                 const QuietTouches quiet (*this);
                 inst->setStateInformation (m.getData(), (int) m.getSize());
@@ -1582,6 +1585,7 @@ bool Engine::renderOfflineFx (const Clip& clip, const File& source, const File& 
     result.clear();
     AudioBuffer<float> buf (2, block);
     MidiBuffer midi;
+    const ScopedNoDenormals noDenormals;   // as when playing (0142)
     for (int done = 0; done < frames + extra + latency; done += block)
     {
         buf.clear();

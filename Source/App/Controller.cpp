@@ -293,7 +293,7 @@ void Controller::reloadChangedStates (const std::map<Id, int>& was)
             {
                 MemoryBlock m;
                 const Engine::QuietTouches quiet (engine);   // not a hand (0133)
-                if (m.fromBase64Encoding (d.state)) inst->setStateInformation (m.getData(), (int) m.getSize());
+                if (m.fromBase64Encoding (d.state.str())) inst->setStateInformation (m.getData(), (int) m.getSize());
             }
         }
     };

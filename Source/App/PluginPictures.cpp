@@ -14,8 +14,8 @@ File& folderOverride()
     return f;
 }
 
-// Pictures read for the browser: small enough to keep many (each about the
-// browser's width at twice the screen's resolution), the oldest let go of.
+// Pictures read for the browser: small (the browser's width at twice the screen's
+// resolution, four rows tall), at most 40 held, the least lately drawn let go of (0142).
 struct Cache
 {
     struct Entry { Image image; uint32 used = 0; };
@@ -88,13 +88,13 @@ Image of (const PluginDescription& d)
     if (it == c.images.end())
     {
         // At most this many held at once: the least lately drawn go first.
-        if (c.images.size() >= 120)
+        if (c.images.size() >= 40)   // about 25 MB at most (0142); the browser shows far fewer at once
         {
             auto oldest = c.images.begin();
             for (auto i = c.images.begin(); i != c.images.end(); ++i) if (i->second.used < oldest->second.used) oldest = i;
             c.images.erase (oldest);
         }
-        it = c.images.emplace (f.getFullPathName(), Cache::Entry { smaller (ImageFileFormat::loadFrom (f), 720, 360) }).first;
+        it = c.images.emplace (f.getFullPathName(), Cache::Entry { smaller (ImageFileFormat::loadFrom (f), 600, 280) }).first;
     }
     it->second.used = ++c.clock;
     return it->second.image;

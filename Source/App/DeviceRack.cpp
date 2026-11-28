@@ -88,6 +88,31 @@ public:
 };
 
 //==============================================================================
+// Window Off (0142): an eye, struck through while the plug-in's window is off.
+class EyeButton : public theme::HouseButton
+{
+public:
+    EyeButton() : HouseButton ({}, {}, true) {}
+    void paintButton (Graphics& g, bool over, bool down) override
+    {
+        HouseButton::paintButton (g, over, down);
+        const auto b = getLocalBounds().toFloat();
+        const float s = jmin (b.getWidth(), b.getHeight()) * 0.62f;
+        const auto c = b.getCentre();
+        // Drawn in what the button's words are drawn in: ink on its fill, on or off.
+        g.setColour (isEnabled() ? theme::ink : theme::edge);
+        Path eye;
+        eye.startNewSubPath (c.x - s * 0.5f, c.y);
+        eye.quadraticTo (c.x, c.y - s * 0.42f, c.x + s * 0.5f, c.y);
+        eye.quadraticTo (c.x, c.y + s * 0.42f, c.x - s * 0.5f, c.y);
+        eye.closeSubPath();
+        g.strokePath (eye, PathStrokeType (1.4f));
+        g.fillEllipse (c.x - s * 0.14f, c.y - s * 0.14f, s * 0.28f, s * 0.28f);
+        if (getToggleState()) g.drawLine (c.x - s * 0.45f, c.y + s * 0.38f, c.x + s * 0.45f, c.y - s * 0.38f, 1.6f);
+    }
+};
+
+//==============================================================================
 class DevicePanel : public Component, public DragAndDropTarget, private ComponentListener
 {
 public:
@@ -97,6 +122,17 @@ public:
         addChildComponent (camera);
         camera.setTitle ("Take a Picture");
         camera.onClick = [this] { rack.photograph (id); };
+        addChildComponent (windowOff);
+        windowOff.setTitle ("Window Off");
+        windowOff.onClick = [this]
+        {
+            const auto* d = device();
+            if (! d) return;
+            const bool off = ! d->windowOff;
+            if (off && rack.isFloating (id)) rack.dock (id);
+            c.apply (off ? "Plug-in Window Off" : "Plug-in Window On", [this, off] (Project& p) { if (auto* x = p.device (id)) x->windowOff = off; });
+            if (off) c.say (String (d->plugin.name) + "'s window is off: its memory is let go of, and it keeps playing. Click the eye to see it again.");
+        };
         ab.onClick = [this]
         {
             if (ModifierKeys::currentModifiers.isPopupMenu()) return;
@@ -186,14 +222,23 @@ public:
         camera.setVisible (d->plugin.format != "Kalibre");
         camera.setEnabled (d->active && c.engine.instance (id) != nullptr);
         if (camera.isVisible() != cameraShown) resized();
+        // Window Off (0142): plug-ins only, as the camera.
+        const bool eyeShown = windowOff.isVisible();
+        windowOff.setVisible (d->plugin.format != "Kalibre");
+        windowOff.setToggleState (d->windowOff, dontSendNotification);
+        const String eyeTip = d->windowOff ? "Its window is off, to save memory and the processor's time: it still plays. Click to show it again."
+                                           : "Turn its window off, to save memory and the processor's time: it still plays, with its settings. Click again to see it.";
+        if (windowOff.getTooltip() != theme::wrapTip (eyeTip)) windowOff.setTip (eyeTip);
+        if (windowOff.isVisible() != eyeShown) resized();
         ab.setButtonText (d->onB ? "Set B" : "Set A");
         ab.setTitle (d->onB ? "Settings B" : "Settings A");
         const bool floating = rack.isFloating (id);
         window.setToggleState (floating, dontSendNotification);
         window.setTip (floating ? "Put its window back here, in the rack." : "Move its window out of the rack, into a window of its own.");
         auto* inst = c.engine.instance (id);
-        // Moved out to its own window, or not loaded: nothing here.
-        if (! d->active || ! inst || floating) { if (editor) { dropEditor(); rack.relayout(); } return; }
+        window.setEnabled (! d->windowOff);
+        // Moved out to its own window, not loaded, or its window off (0142): nothing here.
+        if (! d->active || ! inst || floating || (d->windowOff && d->plugin.format != "Kalibre")) { if (editor) { dropEditor(); rack.relayout(); } return; }
         // Not opened until the panel is in the window: on the Mac a plug-in given a
         // view with no window to measure set it to an impossible size, and AppKit
         // stopped Kalibre (HeartCore, a new panel opening its plug-in in its constructor).
@@ -229,6 +274,7 @@ public:
         int w = theme::px (12) + presets.idealWidth (theme::smallControl) + 3 + ab.idealWidth (theme::smallControl) + 6
               + (match.isVisible() ? match.idealWidth (theme::smallControl) + 3 : 0)
               + (camera.isVisible() ? theme::px (30) + 3 : 0)
+              + (windowOff.isVisible() ? theme::px (30) + 3 : 0)
               + theme::px (30) * 3 + 3 * 4 + random.idealWidth (theme::smallControl) + theme::px (26);
         const auto* d = device();
         if (d) w += theme::px (14) + roundToInt (GlyphArrangement::getStringWidth (theme::font (theme::bodyPoints, true), String (d->plugin.name))) + 2;
@@ -365,6 +411,12 @@ public:
                 g.setFont (theme::font());
                 g.drawFittedText ("This plug-in isn't installed, or didn't load. Its settings are kept.", body, Justification::centred, 4);
             }
+            else if (d->windowOff && d->plugin.format != "Kalibre")
+            {
+                g.setColour (theme::textSecondary);
+                g.setFont (theme::font());
+                g.drawFittedText ("Window off, to save memory: it still plays. Click the eye above to see it.", body, Justification::centred, 4);
+            }
             else if (rack.isFloating (id))
             {
                 g.setColour (theme::textSecondary);
@@ -387,6 +439,7 @@ public:
         header.removeFromRight (3);
         window.setBounds (header.removeFromRight (theme::px (30)));
         if (camera.isVisible()) { header.removeFromRight (3); camera.setBounds (header.removeFromRight (theme::px (30))); }
+        if (windowOff.isVisible()) { header.removeFromRight (3); windowOff.setBounds (header.removeFromRight (theme::px (30))); }
         header.removeFromRight (6);
         if (match.isVisible()) { match.setBounds (header.removeFromRight (match.idealWidth (theme::smallControl))); header.removeFromRight (3); }
         ab.setBounds (header.removeFromRight (ab.idealWidth (theme::smallControl)));
@@ -521,6 +574,7 @@ public:
     theme::HouseButton presets { "Presets", "Save the settings as a preset, or load one." };
     theme::HouseButton window { ui::u8 ("\xe2\xa7\x89"), "Move its window out of the rack, into a window of its own.", true };
     CameraButton camera;
+    EyeButton windowOff;
     theme::HouseButton match { "Match", "Match Loudness: keep what comes out as loud as what goes in, by short-term loudness (LUFS-S, K-weighted).", true };
     DeviceRack& rack;
     Component holder;   // the plug-in's window, at (0, 0); before the clip, which shows it

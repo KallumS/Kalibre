@@ -29,7 +29,8 @@ hide the pictures.
   PNG for each plug-in named for its maker and name ("Xfer Records -
   Serum.png"): its VST3, AU and CLAP look the same, so they share it, and
   the folder is readable by hand. No wider than 1600 pixels; read back for
-  the browser at most 720 by 360, the 120 last drawn held in memory.
+  the browser at most 600 by 280, the 40 last drawn held in memory (0142;
+  720 by 360 and 120 at first).
 - **Take Pictures** (the Plug-in Manager): every plug-in without a picture,
   one of each name, in turn (`pictures::Taker`): made, prepared, its window
   opened in a window of its own in front of everything, photographed after

@@ -83,6 +83,7 @@ public:
 
     // Tests: blocks played by the plan, and how many threads took part in the last one.
     std::atomic<int> blocksByPlan { 0 }, threadsInLastBlock { 0 };
+    std::atomic<int> parks { 0 };   // how often a helper went to sleep for want of work (0142; tests)
 
     struct Plan;
     juce::String describePlan() const;   // tests: each node, its latency and delayed inputs

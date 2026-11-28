@@ -124,7 +124,7 @@ void Controller::switchAB (Id deviceId)
     const auto now = d->state;
     const auto other = d->stateB.empty() ? now : d->stateB;
     MemoryBlock m;
-    if (m.fromBase64Encoding (other))
+    if (m.fromBase64Encoding (other.str()))
     {
         const Engine::QuietTouches quiet (engine);   // not a hand (0133)
         inst->setStateInformation (m.getData(), (int) m.getSize());

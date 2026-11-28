@@ -9,6 +9,7 @@
 #include "MainComponent.h"
 #include "PluginManagerView.h"
 #include "PluginPictures.h"
+#include "ProjectFile.h"
 #include "Theme.h"
 
 using namespace juce;
@@ -103,7 +104,7 @@ TEST ("pictures: kept by maker and name, one for every format of a plug-in, read
     CHECK_EQ (written.getWidth(), 1600);
     CHECK_EQ (written.getHeight(), 800);
     const auto shown = pictures::of (clap);
-    CHECK (shown.isValid() && shown.getWidth() <= 720 && shown.getHeight() <= 360);
+    CHECK (shown.isValid() && shown.getWidth() <= 600 && shown.getHeight() <= 280);
     CHECK (std::abs (shown.getWidth() - shown.getHeight() * 2) <= 2);
 
     CHECK (pictures::looksBlank (Image (Image::RGB, 50, 50, true)));
@@ -338,4 +339,45 @@ TEST ("pictures: the plug-in being photographed when Kalibre closed is named onc
     CHECK (pictures::Taker::closedKalibre().isEmpty());   // once
     CHECK (pictures::Taker::skipped().contains ("VST3-Active Equalizer-1-2"));
     pictures::setFolder ({});
+}
+
+TEST ("devices: Window Off lets go of a plug-in's window, which stays gone, saved with the song, until it's turned on; it's off by default; one undo step (0142)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins (listFolder ("WindowOffList"));
+        Engine engine (plugins);
+        Controller c (engine);
+        const auto painter = fake ("Painter");
+        plugins.known().addType (painter);
+        c.project = Project();
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+        c.focusTrack = t;
+        c.refresh();
+        c.addPlugin (t, painter);
+        const Id dev = c.project.track (t)->devices.front().id;
+        CHECK (! c.project.device (dev)->windowOff);   // off by default: the window shows
+        DeviceRack rack (c);
+        rack.setSize (1200, 320);
+        rack.rebuild();
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK (rack.editorOf (dev) != nullptr);
+        const auto steps = c.history.size();
+        c.apply ("Plug-in Window Off", [dev] (Project& p) { p.device (dev)->windowOff = true; });
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK (rack.editorOf (dev) == nullptr);
+        CHECK (engine.instance (dev) != nullptr);              // still loaded, still playing
+        CHECK_EQ (c.history.size(), steps + 1);
+        // Kept in the song.
+        auto back = file::load (file::save (c.project));
+        CHECK (back.has_value() && back->device (dev)->windowOff);
+        rack.rebuild();
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK (rack.editorOf (dev) == nullptr);
+        c.undo();
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK (rack.editorOf (dev) != nullptr);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
