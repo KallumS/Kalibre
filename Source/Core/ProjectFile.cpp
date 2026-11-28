@@ -6,6 +6,10 @@ namespace kal
 {
 using nlohmann::json;
 
+// A plug-in's state is shared by the song's copies (0142); in the file, plain text.
+inline void to_json (nlohmann::json& j, const SharedText& t) { j = t.str(); }
+inline void from_json (const nlohmann::json& j, SharedText& t) { t = j.get<std::string>(); }
+
 NLOHMANN_JSON_SERIALIZE_ENUM (EventType, { { EventType::Controller, "cc" }, { EventType::PitchBend, "bend" },
                                            { EventType::ChannelPressure, "pressure" }, { EventType::PolyPressure, "polyPressure" },
                                            { EventType::ProgramChange, "program" } })
@@ -43,7 +47,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (AudioData, file, sourceStart, s
                                                  startFine, endFine, inverted)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (PluginRef, format, identifier, name, manufacturer, uid, isInstrument, description)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Device, id, role, plugin, state, bypassed, active, useAra, araState, sidechainFrom, editorScale,
-                                                 stateB, onB, matchLoudness, midiTo, offLatency, offLatencyRate)
+                                                 stateB, onB, matchLoudness, midiTo, offLatency, offLatencyRate, windowOff)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (OfflineFx, chain, includeTail)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (PatternFeel, swing, gate)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Clip, id, kind, name, start, length, offset, loopLength, colour, muted, locked,

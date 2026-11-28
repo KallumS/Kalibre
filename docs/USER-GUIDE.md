@@ -904,6 +904,7 @@ deleted since its scan) is left out, and the message line says so.
 | **Set A / Set B** | Two settings to compare: click to switch. Copy one to the other in Presets. |
 | **Presets** | **Save Preset…**, your saved presets, and **The Plug-in's Own** programs (Kalibre's own: **Factory Presets**, eleven for Kalibre Synth). |
 | **Match** | Match Loudness: keeps what comes out as loud as what goes in (short-term loudness, LUFS-S). The amount is shown beside it. |
+| **👁** (the eye) | **Window Off**: its window isn't made, which lets go of the memory it takes (often the most a plug-in uses) and the processor time it spends drawing itself. It still plays, with all its settings; the eye is struck through and lit. Click it again to see the window. Kept with the song, for each plug-in. Off by default: every plug-in shows its window until you turn it off. Plug-ins only, not Kalibre's own devices. |
 | **📷** (the camera) | A picture of its window for the browser's Plug-ins tab: shown at its own size for a moment, photographed, put back ([Plug-in pictures](#plug-in-pictures)). Plug-ins only, not Kalibre's own devices. |
 | **⧉** | Move its window out of the rack into a window of its own, and back. |
 | **…** | **Move Left**, **Move Right**, **Sidechain From** (another track), **Its Other Outputs as Tracks**, **Automate the Last Touched Control**, **Modulate the Last Touched Control**, **Remove**. |
@@ -925,6 +926,8 @@ windows.
 ![A plug-in shown smaller to fit a short zone](guide/fitted.png)
 
 ![A plug-in's buttons: the camera beside the window button](guide/camera-button.png)
+
+![Window Off: the eye, then struck through, the window gone](guide/window-off.png)
 
 ### A plug-in's Random
 
@@ -975,7 +978,29 @@ lands exactly under the sound it was drawn under, round a loop as well.
 
 Tracks' plug-ins play side by side on all the Mac's performance cores. It's
 on by default: **Use Every Core** in the browser's Audio tab switches it. The
-sound is exactly the same either way.
+sound is exactly the same either way. When there's nothing to share out (one
+track's plug-ins play one after another), the other cores rest rather than
+wait busily, so a fanless Mac stays cool and its plug-ins at full speed.
+
+### Using less of the processor and memory
+
+- **Turn off the windows you aren't using** (the eye on each plug-in): a
+  plug-in's window often takes more memory than its sound, and many keep
+  drawing their meters even when you're not looking.
+- A plug-in scrolled out of view in the rack isn't drawn: its window is
+  hidden until you scroll back to it, and none are drawn while the lower zone
+  shows another tab or is shut. Its window still takes memory: the eye lets
+  go of that.
+- **The buffer size** (the browser's Audio tab): smaller is quicker to hear
+  but costs more of the processor; 128 or 256 while mixing, 64 or less when
+  playing an instrument live.
+- **Switch off** (⏻) plug-ins you've stopped using for now: they're unloaded
+  from memory with their settings kept.
+- **Freeze** a finished track: it plays from a file and its plug-ins are
+  unloaded.
+- Kalibre itself keeps every undo step's plug-in settings once, not once a
+  step, and treats very quiet sound (a reverb's tail dying away) as silence
+  where it would otherwise slow plug-ins down.
 
 ---
 
@@ -1440,7 +1465,10 @@ Two ways to take them:
 A plug-in's VST3, AU and CLAP share one picture. The pictures are kept in
 Kalibre's library, in **Plug-in Pictures** (Application Support/Kalibre on
 the Mac, AppData\Roaming\Kalibre on Windows, ~/.config/Kalibre on Linux),
-one PNG each, named for the maker and the plug-in. A plug-in without a
+one PNG each, named for the maker and the plug-in, only as big as the
+browser shows it (pictures taken before shrink the first time they're shown).
+Only the pictures on screen are held in memory: a folded heading, another
+tab or a shut browser holds none. A plug-in without a
 window of its own gets no picture. If a plug-in closes Kalibre while its
 picture is being taken, Take Pictures leaves it out from then on.
 

@@ -33,6 +33,7 @@ public:
     ~Browser() override;
     void paint (juce::Graphics&) override;
     void resized() override;
+    void visibilityChanged() override;
 
     // The numbers are saved in workspaces: 3 and 5 (Studio and Keys, now windows) aren't used again.
     enum class Tab { Plugins = 0, Files = 1, Audio = 2, Presets = 4 };

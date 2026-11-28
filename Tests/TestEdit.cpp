@@ -455,3 +455,44 @@ TEST ("export: the whole song ends at the bar its last clip ends in, not the vie
     edit::addMidiClip (p, a, PPQ * 16, PPQ * 3);                  // into bar 5
     CHECK_EQ (p.songEnd(), p.tempo.barStart (5));                 // to its bar line
 }
+
+TEST ("undo: a plug-in's saved settings are shared by the song's copies, never copied for each undo step; saved and opened as before (0142)")
+{
+    Project p;
+    const Id t = edit::addTrack (p, TrackKind::Track, "Keys");
+    const Id d = edit::addDevice (p, t, PluginRef { "VST3", "/Big.vst3", "Big Sampler", "Maker", 7 }, DeviceRole::Instrument);
+    p.device (d)->state = std::string (4 << 20, 'S');   // a sampler's four megabytes
+    p.device (d)->stateB = "B-settings";
+    const SharedText original = p.device (d)->state;
+
+    // 300 edits, none of them to the plug-in: every step holds the same four megabytes, once.
+    edit::History h;
+    for (int i = 0; i < 300; ++i)
+    {
+        h.push (p, "Rename");
+        p.track (t)->name = "Keys " + std::to_string (i);
+    }
+    Project copy = p;
+    CHECK (copy.device (d)->state.sharesWith (original));
+    CHECK (copy == p);
+    for (int i = 0; i < 300; ++i) CHECK (h.undo (p));
+    CHECK_EQ (p.track (t)->name, std::string ("Keys"));
+    CHECK (p.device (d)->state.sharesWith (original));
+
+    // A new state replaces it in that copy alone.
+    Project changed = p;
+    changed.device (d)->state = "new";
+    CHECK (p.device (d)->state.sharesWith (original));
+    CHECK_EQ (changed.device (d)->state, std::string ("new"));
+    CHECK (! (changed == p));
+
+    // In the file, plain text as before.
+    const auto text = file::save (p);
+    CHECK (text.find ("B-settings") != std::string::npos);
+    auto back = file::load (text);
+    CHECK (back.has_value());
+    if (! back) return;
+    CHECK_EQ (back->device (d)->state.size(), (size_t) (4 << 20));
+    CHECK (back->device (d)->state == original);
+    CHECK_EQ (back->device (d)->stateB, std::string ("B-settings"));
+}

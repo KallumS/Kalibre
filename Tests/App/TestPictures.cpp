@@ -9,6 +9,7 @@
 #include "MainComponent.h"
 #include "PluginManagerView.h"
 #include "PluginPictures.h"
+#include "ProjectFile.h"
 #include "Theme.h"
 
 using namespace juce;
@@ -98,12 +99,21 @@ TEST ("pictures: kept by maker and name, one for every format of a plug-in, read
 
     CHECK (pictures::keep (twoColours (2400, 1200), vst3));
     CHECK (pictures::has (clap));
-    // Written no wider than 1600 pixels; read for the browser smaller still, its shape kept.
+    // Kept only as big as the browser shows it (0143): 600 by 280 at most, its shape kept.
     const auto written = ImageFileFormat::loadFrom (pictures::fileFor (vst3));
-    CHECK_EQ (written.getWidth(), 1600);
-    CHECK_EQ (written.getHeight(), 800);
+    CHECK_EQ (written.getWidth(), 560);
+    CHECK_EQ (written.getHeight(), 280);
+    CHECK (pictures::fileFor (vst3).getSize() < 100 * 1024);
+    // One taken big before then is written again at that size when it's first shown.
+    {
+        const auto big = fake ("Old Big");
+        FileOutputStream out (pictures::fileFor (big));
+        PNGImageFormat().writeImageToStream (twoColours (1600, 1000), out);
+    }
+    CHECK (pictures::of (fake ("Old Big")).getHeight() == 280);
+    CHECK_EQ (ImageFileFormat::loadFrom (pictures::fileFor (fake ("Old Big"))).getWidth(), 448);
     const auto shown = pictures::of (clap);
-    CHECK (shown.isValid() && shown.getWidth() <= 720 && shown.getHeight() <= 360);
+    CHECK (shown.isValid() && shown.getWidth() <= 600 && shown.getHeight() <= 280);
     CHECK (std::abs (shown.getWidth() - shown.getHeight() * 2) <= 2);
 
     CHECK (pictures::looksBlank (Image (Image::RGB, 50, 50, true)));
@@ -278,6 +288,26 @@ TEST ("browser: a heading folds its plug-ins away and back; while searching, eve
         // Drawn: the picture's colours where it is.
         auto shot = w.createComponentSnapshot (w.getLocalBounds());
         CHECK (shot.isValid());
+
+        // Held in memory only while it's shown (0144): the heading folded lets go of it,
+        // and drawing the folded list doesn't read it again; opened, it's read as it's drawn.
+        CHECK_EQ (pictures::held(), (size_t) 1);
+        browser->toggleHeading (1);
+        CHECK_EQ (pictures::held(), (size_t) 0);
+        w.createComponentSnapshot (w.getLocalBounds());
+        CHECK_EQ (pictures::held(), (size_t) 0);
+        browser->toggleHeading (1);
+        w.createComponentSnapshot (w.getLocalBounds());
+        CHECK_EQ (pictures::held(), (size_t) 1);
+        // Another tab, or the browser shut: none held.
+        browser->showTab (Browser::Tab::Files);
+        CHECK_EQ (pictures::held(), (size_t) 0);
+        browser->showTab (Browser::Tab::Plugins);
+        w.createComponentSnapshot (w.getLocalBounds());
+        CHECK_EQ (pictures::held(), (size_t) 1);
+        browser->setVisible (false);
+        CHECK_EQ (pictures::held(), (size_t) 0);
+        browser->setVisible (true);
         browser->setShutHeadings ({ false, false, false });
         browser->showPictures (true);
     }
@@ -338,4 +368,102 @@ TEST ("pictures: the plug-in being photographed when Kalibre closed is named onc
     CHECK (pictures::Taker::closedKalibre().isEmpty());   // once
     CHECK (pictures::Taker::skipped().contains ("VST3-Active Equalizer-1-2"));
     pictures::setFolder ({});
+}
+
+TEST ("devices: Window Off lets go of a plug-in's window, which stays gone, saved with the song, until it's turned on; it's off by default; one undo step (0142)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins (listFolder ("WindowOffList"));
+        Engine engine (plugins);
+        Controller c (engine);
+        const auto painter = fake ("Painter");
+        plugins.known().addType (painter);
+        c.project = Project();
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+        c.focusTrack = t;
+        c.refresh();
+        c.addPlugin (t, painter);
+        const Id dev = c.project.track (t)->devices.front().id;
+        CHECK (! c.project.device (dev)->windowOff);   // off by default: the window shows
+        // Off the screen here: on the Mac the rack would wait for a window to open the plug-in's (0110).
+        const bool needed = DeviceRack::pluginsNeedAWindow;
+        DeviceRack::pluginsNeedAWindow = false;
+        DeviceRack rack (c);
+        rack.setSize (1200, 320);
+        rack.rebuild();
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK (rack.editorOf (dev) != nullptr);
+        const auto steps = c.history.size();
+        c.apply ("Plug-in Window Off", [dev] (Project& p) { p.device (dev)->windowOff = true; });
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK (rack.editorOf (dev) == nullptr);
+        CHECK (engine.instance (dev) != nullptr);              // still loaded, still playing
+        CHECK_EQ (c.history.size(), steps + 1);
+        // Kept in the song.
+        auto back = file::load (file::save (c.project));
+        CHECK (back.has_value() && back->device (dev)->windowOff);
+        rack.rebuild();
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK (rack.editorOf (dev) == nullptr);
+        c.undo();
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK (rack.editorOf (dev) != nullptr);
+        DeviceRack::pluginsNeedAWindow = needed;
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST ("devices: a plug-in's window scrolled out of the rack's view isn't shown, so it isn't drawn; scrolled back, it is (0142)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins (listFolder ("OutOfViewList"));
+        Engine engine (plugins);
+        Controller c (engine);
+        const auto painter = fake ("Painter");
+        plugins.known().addType (painter);
+        c.project = Project();
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+        c.focusTrack = t;
+        c.refresh();
+        for (int i = 0; i < 5; ++i) c.addPlugin (t, painter);
+        std::vector<Id> devs;
+        for (auto& d : c.project.track (t)->devices) devs.push_back (d.id);
+        CHECK_EQ (devs.size(), (size_t) 5);
+        // In a window on the screen, only wide enough for two or so of them.
+        DocumentWindow win ("Rack", Colours::black, 0);
+        auto* rack = new DeviceRack (c);
+        rack->setSize (800, 300);
+        win.setContentOwned (rack, true);
+        win.setVisible (true);
+        rack->rebuild();
+        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        Viewport* view = nullptr;
+        for (auto* ch : rack->getChildren()) if (auto* v = dynamic_cast<Viewport*> (ch)) view = v;
+        CHECK (view != nullptr);
+        auto shown = [&] (Id d) { auto* e = rack->editorOf (d); return e != nullptr && e->isShowing(); };
+        CHECK (rack->editorOf (devs.back()) != nullptr);   // made, but not shown
+        CHECK (shown (devs.front()));
+        CHECK (! shown (devs.back()));
+        if (view != nullptr)
+        {
+            // Scrolled to the far end: the last shown, the first not.
+            view->setViewPosition (view->getViewedComponent()->getWidth(), 0);
+            MessageManager::getInstance()->runDispatchLoopUntil (100);
+            CHECK (shown (devs.back()));
+            CHECK (! shown (devs.front()));
+            view->setViewPosition (0, 0);
+            MessageManager::getInstance()->runDispatchLoopUntil (100);
+            CHECK (shown (devs.front()));
+            CHECK (! shown (devs.back()));
+        }
+        // The rack itself hidden (another tab in the lower zone): none shown.
+        rack->setVisible (false);
+        for (auto d : devs) CHECK (! shown (d));
+        win.setVisible (false);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

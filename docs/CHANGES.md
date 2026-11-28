@@ -7,6 +7,30 @@ that alters how songs are kept or how Kalibre is used (2.0.0). Each
 version's line says what changed, in plain words; the decision records
 (`docs/decisions/`) say why.
 
+## 1.5.2 (28 November 2026)
+
+- Plug-in pictures are kept in memory only while they're on screen: folding a
+  heading, searching, choosing another tab or shutting the browser lets go of
+  them (0144).
+
+## 1.5.1 (28 November 2026)
+
+- Plug-in pictures are kept only as big as the browser shows them (600 by
+  280 pixels at most, a tenth of the space or less); ones taken before
+  shrink the first time they're shown (0143).
+
+## 1.5.0 (28 November 2026)
+
+- **Window Off**: an eye on every plug-in's header turns its window off, to
+  save memory and the processor's time; it keeps playing. Off by default,
+  kept with the song (0142).
+- Less of the processor: with Use Every Core, the other cores rest instead
+  of waiting busily when there's nothing to share out (one track's chain of
+  plug-ins); very quiet sound (reverb and delay tails) no longer slows
+  plug-ins down.
+- Less memory: undo no longer keeps a copy of every plug-in's settings for
+  each step; the browser keeps fewer, smaller plug-in pictures.
+
 ## 1.4.0 (26 November 2026)
 
 - In the arrangement, as in Ableton Live: drag a clip by its **name bar**

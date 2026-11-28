@@ -36,7 +36,7 @@ void OfflineFxView::open (Id clipId)
             if (! d.state.empty())
             {
                 MemoryBlock m;
-                if (m.fromBase64Encoding (d.state)) slot->plugin->setStateInformation (m.getData(), (int) m.getSize());
+                if (m.fromBase64Encoding (d.state.str())) slot->plugin->setStateInformation (m.getData(), (int) m.getSize());
             }
             slot->plugin->setPlayConfigDetails (2, 2, rate, 512);
             slot->plugin->prepareToPlay (rate, 512);

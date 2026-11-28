@@ -36,6 +36,8 @@
 
 #pragma once
 
+#include "SharedText.h"
+
 #include "TempoMap.h"
 
 #include <algorithm>
@@ -184,20 +186,21 @@ struct Device
     Id id = 0;
     DeviceRole role = DeviceRole::AudioFx;
     PluginRef plugin;
-    std::string state;         // base64; the plug-in's own saved state
+    SharedText state;          // base64; the plug-in's own saved state (shared by copies: undo steps, 0142)
     bool bypassed = false;
     bool active = true;        // false: unloaded, state kept (decision 0010)
     bool useAra = true;        // ARA plug-ins (Melodyne) read the clips directly
     Id sidechainFrom = 0;      // a track whose sound feeds the plug-in's sidechain input (decision 0031)
-    std::string araState;      // base64; what an ARA plug-in keeps about its edits
+    SharedText araState;       // base64; what an ARA plug-in keeps about its edits
     float editorScale = 1.0f;  // last scale the lower zone gave its editor
-    std::string stateB;        // A/B (decision 0039): the other of the two settings being compared
+    SharedText stateB;         // A/B (decision 0039): the other of the two settings being compared
     bool onB = false;          // B is the one loaded
     int stateVersion = 0;      // counts Kalibre's own changes to the state (a preset, A/B), for Undo
     bool matchLoudness = false; // kept as loud coming out as going in (decision 0056)
     int offLatency = 0;        // switched off (unloaded): its delay, kept in its place so tracks stay lined up (decision 0086)
     double offLatencyRate = 0; //   at this sample rate
     std::vector<Id> midiTo;    // the Note Splitter's outputs, a track's MIDI input each (0: none; decision 0083)
+    bool windowOff = false;    // its window not made, to save memory and the processor's time (0142); off by default
 
     bool operator== (const Device&) const = default;
 };

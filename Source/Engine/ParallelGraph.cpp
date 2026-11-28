@@ -83,6 +83,9 @@ struct ParallelGraph::Plan
     std::vector<int> roots;
     std::unique_ptr<std::atomic<int>[]> pending, slots;
     std::atomic<int> head { 0 }, tail { 0 }, remaining { 0 };
+    // Helpers with nothing to do sleep here rather than spin (0142): `signal` moves on
+    // when a node is ready and when the block is done; `parked` says whether anyone's asleep.
+    std::atomic<int> signal { 0 }, parked { 0 };
     AudioBuffer<float> out;
 
     // Set by the audio thread for each block, before anyone works on it.
@@ -95,8 +98,29 @@ struct ParallelGraph::Plan
 
     void push (int i)
     {
-        const int t = tail.fetch_add (1, std::memory_order_acq_rel);
+        const int t = tail.fetch_add (1, std::memory_order_seq_cst);
         slots[(size_t) t].store (i, std::memory_order_release);
+        // A helper asleep is woken for it (see `park`: it announces itself, then looks again).
+        std::atomic_thread_fence (std::memory_order_seq_cst);
+        if (parked.load (std::memory_order_seq_cst) > 0) wake (false);
+    }
+
+    void wake (bool all)
+    {
+        signal.fetch_add (1, std::memory_order_seq_cst);
+        if (all) signal.notify_all(); else signal.notify_one();
+    }
+
+    // A helper with nothing to do sleeps until a node is ready or the block is done.
+    // It says it's asleep before it looks a last time, so a node pushed meanwhile wakes it.
+    void park()
+    {
+        const int s = signal.load (std::memory_order_seq_cst);
+        parked.fetch_add (1, std::memory_order_seq_cst);
+        std::atomic_thread_fence (std::memory_order_seq_cst);
+        if (remaining.load (std::memory_order_seq_cst) > 0 && head.load (std::memory_order_seq_cst) >= tail.load (std::memory_order_seq_cst))
+            signal.wait (s, std::memory_order_seq_cst);
+        parked.fetch_sub (1, std::memory_order_seq_cst);
     }
 
     int pop()
@@ -201,7 +225,8 @@ struct ParallelGraph::Plan
 
         for (int next : it.next)
             if (pending[(size_t) next].fetch_sub (1, std::memory_order_acq_rel) == 1) push (next);
-        remaining.fetch_sub (1, std::memory_order_acq_rel);
+        // The last node of the block: every helper asleep wakes, to go back to waiting for the next.
+        if (remaining.fetch_sub (1, std::memory_order_seq_cst) == 1) wake (true);
     }
 };
 
@@ -217,6 +242,8 @@ public:
 
     void run() override
     {
+        // Very quiet numbers (a reverb's tail dying away) kept from slowing the plug-ins down (0142).
+        const ScopedNoDenormals noDenormals;
         WorkgroupToken token;
         int joined = -1;
         for (;;)
@@ -624,16 +651,29 @@ String ParallelGraph::describePlan() const
 void ParallelGraph::work (Plan& p, int, int who)
 {
     threadMask.fetch_or (1u << (std::uint32_t) jmin (who, 31), std::memory_order_relaxed);
+    // A helper with nothing ready spins only this long, then sleeps until there is (0142):
+    // spinning on every core through a block of one long chain kept a fanless Mac hot, and
+    // its plug-ins ran slower for it. The audio thread itself never sleeps.
+    const auto spinTicks = Time::getHighResolutionTicksPerSecond() / 20000;   // 50 microseconds
+    int64 idleSince = 0;
     while (p.remaining.load (std::memory_order_acquire) > 0)
     {
         const int i = p.pop();
-        if (i < 0) { pause(); continue; }
-        p.run (i);
+        if (i >= 0) { idleSince = 0; p.run (i); continue; }
+        if (who == 0) { pause(); continue; }
+        const auto now = Time::getHighResolutionTicks();
+        if (idleSince == 0) idleSince = now;
+        if (now - idleSince < spinTicks) { pause(); continue; }
+        p.park();
+        idleSince = 0;
+        parks.fetch_add (1, std::memory_order_relaxed);
     }
 }
 
 void ParallelGraph::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
 {
+    // On whichever thread plays it (the device's, or a render's): very quiet numbers flushed to zero (0142).
+    const ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
     busy.store (1);
     Plan* p = current.load();

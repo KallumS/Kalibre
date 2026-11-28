@@ -14,8 +14,9 @@ File& folderOverride()
     return f;
 }
 
-// Pictures read for the browser: small enough to keep many (each about the
-// browser's width at twice the screen's resolution), the oldest let go of.
+// Pictures read for the browser: small (the browser's width at twice the screen's
+// resolution, four rows tall), only those drawn, at most 12 held, the least lately
+// drawn let go of first (0142); all let go of when the browser's list changes (0144).
 struct Cache
 {
     struct Entry { Image image; uint32 used = 0; };
@@ -43,6 +44,19 @@ Image smaller (const Image& img, int widest, int tallest)
     if (s >= 0.999f) return img;
     return img.rescaled (jmax (1, roundToInt ((float) img.getWidth() * s)), jmax (1, roundToInt ((float) img.getHeight() * s)),
                          Graphics::highResamplingQuality);
+}
+// Written beside, then moved over: a picture half written is never shown.
+bool write (const Image& picture, const File& f)
+{
+    const auto temp = f.getSiblingFile (f.getFileNameWithoutExtension() + ".writing");
+    temp.deleteFile();
+    {
+        FileOutputStream out (temp);
+        PNGImageFormat png;
+        if (! out.openedOk() || ! png.writeImageToStream (picture, out)) { temp.deleteFile(); return false; }
+    }
+    if (! temp.moveFileTo (f)) { temp.deleteFile(); return false; }
+    return true;
 }
 } // namespace
 
@@ -88,33 +102,31 @@ Image of (const PluginDescription& d)
     if (it == c.images.end())
     {
         // At most this many held at once: the least lately drawn go first.
-        if (c.images.size() >= 120)
+        if (c.images.size() >= 12)   // about 8 MB at most: the browser shows six or so at once (0142, 0144)
         {
             auto oldest = c.images.begin();
             for (auto i = c.images.begin(); i != c.images.end(); ++i) if (i->second.used < oldest->second.used) oldest = i;
             c.images.erase (oldest);
         }
-        it = c.images.emplace (f.getFullPathName(), Cache::Entry { smaller (ImageFileFormat::loadFrom (f), 720, 360) }).first;
+        auto img = ImageFileFormat::loadFrom (f);
+        // Taken before pictures were kept small (0143): written again at the browser's size, once.
+        if (img.isValid() && (img.getWidth() > widest || img.getHeight() > tallest))
+        {
+            img = smaller (img, widest, tallest);
+            write (img, f);
+        }
+        it = c.images.emplace (f.getFullPathName(), Cache::Entry { img }).first;
     }
     it->second.used = ++c.clock;
     return it->second.image;
 }
 
-bool keep (const Image& img, const PluginDescription& d, int widest)
+bool keep (const Image& img, const PluginDescription& d)
 {
     if (img.isNull() || d.name.isEmpty()) return false;
     const auto f = fileFor (d);
     if (! f.getParentDirectory().createDirectory()) return false;
-    const auto picture = smaller (img, widest, widest);
-    // Written beside, then moved over: a picture half written is never shown.
-    const auto temp = f.getSiblingFile (f.getFileNameWithoutExtension() + ".writing");
-    temp.deleteFile();
-    {
-        FileOutputStream out (temp);
-        PNGImageFormat png;
-        if (! out.openedOk() || ! png.writeImageToStream (picture, out)) { temp.deleteFile(); return false; }
-    }
-    if (! temp.moveFileTo (f)) { temp.deleteFile(); return false; }
+    if (! write (smaller (img, widest, tallest), f)) return false;
     auto& c = cache();
     c.images.erase (f.getFullPathName());
     c.exists[f.getFullPathName()] = true;
@@ -123,6 +135,9 @@ bool keep (const Image& img, const PluginDescription& d, int widest)
 }
 
 ChangeBroadcaster& changes() { return broadcaster(); }
+
+void letGo() { cache().images.clear(); }
+size_t held() { return cache().images.size(); }
 
 bool looksBlank (const Image& img)
 {

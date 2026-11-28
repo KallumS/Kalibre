@@ -4,7 +4,8 @@
 
     Kept in Kalibre's library, Application Support/Kalibre/Plug-in Pictures,
     one PNG for each plug-in by its maker and name ("Xfer Records - Serum.png"),
-    so its VST3, AU and CLAP share one picture. Taken three ways:
+    so its VST3, AU and CLAP share one picture, only as big as the browser
+    shows it (0143). Taken three ways:
 
     - The Plug-in Manager's Take Pictures: every plug-in without one, in turn,
       opened in a window of its own, photographed once it has drawn, and
@@ -45,10 +46,18 @@ juce::File fileFor (const juce::PluginDescription&);
 bool has (const juce::PluginDescription&);
 // The picture, read once and kept; a null Image when there's none.
 juce::Image of (const juce::PluginDescription&);
-// Writes it (no wider than `widest` pixels), and the browser shows it at once.
-bool keep (const juce::Image&, const juce::PluginDescription&, int widest = 1600);
+// The size a picture is kept at: what the browser shows it at, at twice the
+// screen's resolution (a picture is four rows tall there), no bigger (0143).
+inline constexpr int widest = 600, tallest = 280;
+// Writes it (made smaller to fit widest by tallest, its shape kept), and the browser shows it at once.
+bool keep (const juce::Image&, const juce::PluginDescription&);
 // Told when a picture is kept or forgotten.
 juce::ChangeBroadcaster& changes();
+// Lets go of every picture held in memory (0144): the browser does when the
+// pictures it showed aren't on screen any more (a heading folded, a search, the
+// tab or the browser shut). Those shown again are read again, quickly.
+void letGo();
+size_t held();   // how many are in memory (tests)
 
 // What's on the screen where `c` is: a plug-in's window and every native view
 // in it. Falls back to Kalibre drawing `c` itself when the screen can't be read.

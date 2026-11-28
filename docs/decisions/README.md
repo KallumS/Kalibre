@@ -143,3 +143,6 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0139. Kalibre on Linux](0139-kalibre-on-linux.md)
 - [0140. Take Pictures' crash, and crashes with no report](0140-picture-crash-and-missing-reports.md)
 - [0141. Join, and the arrangement's drags as in Ableton](0141-join-and-the-arrangements-drags.md)
+- [0142. Window Off, and using less of the processor and memory](0142-window-off-and-using-less.md)
+- [0143. Plug-in pictures kept only as big as the browser shows them](0143-pictures-kept-small.md)
+- [0144. Plug-in pictures held in memory only while they're shown](0144-pictures-held-only-while-shown.md)
