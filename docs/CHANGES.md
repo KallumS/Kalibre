@@ -7,6 +7,12 @@ that alters how songs are kept or how Kalibre is used (2.0.0). Each
 version's line says what changed, in plain words; the decision records
 (`docs/decisions/`) say why.
 
+## 1.5.3 (28 November 2026)
+
+- On the Mac, a plug-in scrolled out of the rack's view, or in a rack that's
+  hidden, now has its own window hidden too, so the plug-in knows it isn't
+  seen and can stop drawing (it wasn't drawn on the screen before either).
+
 ## 1.5.2 (28 November 2026)
 
 - Plug-in pictures are kept in memory only while they're on screen: folding a

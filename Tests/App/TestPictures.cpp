@@ -462,6 +462,7 @@ TEST ("devices: a plug-in's window scrolled out of the rack's view isn't shown, 
         }
         // The rack itself hidden (another tab in the lower zone): none shown.
         rack->setVisible (false);
+        MessageManager::getInstance()->runDispatchLoopUntil (400);   // within a moment, on every system
         for (auto d : devs) CHECK (! shown (d));
         win.setVisible (false);
     }
