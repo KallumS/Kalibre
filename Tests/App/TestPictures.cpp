@@ -414,3 +414,56 @@ TEST ("devices: Window Off lets go of a plug-in's window, which stays gone, save
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+TEST ("devices: a plug-in's window scrolled out of the rack's view isn't shown, so it isn't drawn; scrolled back, it is (0142)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins (listFolder ("OutOfViewList"));
+        Engine engine (plugins);
+        Controller c (engine);
+        const auto painter = fake ("Painter");
+        plugins.known().addType (painter);
+        c.project = Project();
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+        c.focusTrack = t;
+        c.refresh();
+        for (int i = 0; i < 5; ++i) c.addPlugin (t, painter);
+        std::vector<Id> devs;
+        for (auto& d : c.project.track (t)->devices) devs.push_back (d.id);
+        CHECK_EQ (devs.size(), (size_t) 5);
+        // In a window on the screen, only wide enough for two or so of them.
+        DocumentWindow win ("Rack", Colours::black, 0);
+        auto* rack = new DeviceRack (c);
+        rack->setSize (800, 300);
+        win.setContentOwned (rack, true);
+        win.setVisible (true);
+        rack->rebuild();
+        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        Viewport* view = nullptr;
+        for (auto* ch : rack->getChildren()) if (auto* v = dynamic_cast<Viewport*> (ch)) view = v;
+        CHECK (view != nullptr);
+        auto shown = [&] (Id d) { auto* e = rack->editorOf (d); return e != nullptr && e->isShowing(); };
+        CHECK (rack->editorOf (devs.back()) != nullptr);   // made, but not shown
+        CHECK (shown (devs.front()));
+        CHECK (! shown (devs.back()));
+        if (view != nullptr)
+        {
+            // Scrolled to the far end: the last shown, the first not.
+            view->setViewPosition (view->getViewedComponent()->getWidth(), 0);
+            MessageManager::getInstance()->runDispatchLoopUntil (100);
+            CHECK (shown (devs.back()));
+            CHECK (! shown (devs.front()));
+            view->setViewPosition (0, 0);
+            MessageManager::getInstance()->runDispatchLoopUntil (100);
+            CHECK (shown (devs.front()));
+            CHECK (! shown (devs.back()));
+        }
+        // The rack itself hidden (another tab in the lower zone): none shown.
+        rack->setVisible (false);
+        for (auto d : devs) CHECK (! shown (d));
+        win.setVisible (false);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}

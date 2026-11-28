@@ -987,6 +987,10 @@ wait busily, so a fanless Mac stays cool and its plug-ins at full speed.
 - **Turn off the windows you aren't using** (the eye on each plug-in): a
   plug-in's window often takes more memory than its sound, and many keep
   drawing their meters even when you're not looking.
+- A plug-in scrolled out of view in the rack isn't drawn: its window is
+  hidden until you scroll back to it, and none are drawn while the lower zone
+  shows another tab or is shut. Its window still takes memory: the eye lets
+  go of that.
 - **The buffer size** (the browser's Audio tab): smaller is quicker to hear
   but costs more of the processor; 128 or 256 while mixing, 64 or less when
   playing an instrument live.

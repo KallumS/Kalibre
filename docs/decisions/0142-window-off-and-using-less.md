@@ -62,4 +62,11 @@ What was found:
   one would have: where tracks do run side by side, the first work after a
   long chain may begin a little later. The speed-up test says it's still
   three times faster.
+- Asked after (28 November): is a plug-in's window drawn when it's scrolled
+  out of the rack's view? No, already: the panel hides its window's clip once
+  none of it is in view (0058), which hides the native view on the Mac
+  (NSViewComponent), the child window on Windows and the embedded window on
+  Linux, and nothing hidden is drawn; nor while the rack itself is hidden.
+  Its window is still made, so it still takes memory: Window Off lets go of
+  that. A test now says so (five plug-ins, scrolled end to end).
 - Not tried on the musician's Mac yet: the 33% is to be measured again there.
