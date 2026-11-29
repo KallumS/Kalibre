@@ -444,7 +444,8 @@ TEST ("devices: a plug-in's window scrolled out of the rack's view isn't shown, 
         Viewport* view = nullptr;
         for (auto* ch : rack->getChildren()) if (auto* v = dynamic_cast<Viewport*> (ch)) view = v;
         CHECK (view != nullptr);
-        auto shown = [&] (Id d) { auto* e = rack->editorOf (d); return e != nullptr && e->isShowing(); };
+        // Can it be drawn: on the Mac, its own view with nothing above it hidden.
+        auto shown = [&] (Id d) { return rack->onScreen (d); };
         CHECK (rack->editorOf (devs.back()) != nullptr);   // made, but not shown
         CHECK (shown (devs.front()));
         CHECK (! shown (devs.back()));

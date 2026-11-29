@@ -122,6 +122,9 @@ void PluginClip::place()
     native->apply();
 }
 
+// Whether the plug-in's window can be drawn: an ordinary child, shown as its parents are (0142).
+bool PluginClip::contentOnScreen() const { return content != nullptr && content->isShowing(); }
+
 void PluginClip::resized() { native->apply(); }
 
 std::shared_ptr<void> watchSidewaysSwipes (juce::Component&, std::function<bool (float)>) { return {}; }

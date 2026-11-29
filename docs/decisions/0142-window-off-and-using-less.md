@@ -67,12 +67,14 @@ What was found:
   none of it is in view (0058), which hides the native view on the Mac
   (NSViewComponent), the child window on Windows and the embedded window on
   Linux, and nothing hidden is drawn; nor while the rack itself is hidden.
-  On the Mac the plug-in's own view sat, still "shown", inside the hidden
-  clipping view: the screen didn't draw it, but the plug-in wasn't told. Now
-  `PluginClip` hides the plug-in's own view as well, whenever the clip isn't
-  showing (1.5.3), as Windows and Linux already did: looked at as it's placed,
-  whenever anything it's in is shown or hidden, and four times a second (the
-  watcher alone missed a change it hadn't seen begin, on CI's Mac). Its window is still
+  On the Mac the plug-in's own view sits inside the hidden clipping view:
+  not drawn, though the plug-in isn't told. 1.5.3 hid the plug-in's own view
+  too; the musician found (29 November) that a plug-in hidden and shown again
+  as it was first placed ignored the clip's scale, drawn full size and cut
+  off (Model 77 at 65%). 1.5.4 undoes it: the plug-in's view is never hidden
+  by Kalibre, only what holds it. The test asks whether the plug-in's view
+  can be drawn (`PluginClip::contentOnScreen`: on the Mac, nothing above it
+  hidden). Its window is still
   made, so it still takes memory: Window Off lets go of that. A test says so
   (five plug-ins in a window, scrolled end to end, and the rack hidden); its
   first run on the Mac found the difference.
