@@ -2,8 +2,8 @@
 
 Everything Kalibre does, where to find it, and every key and click.
 
-Kalibre is a music program for Apple silicon Macs, and for Windows PCs
-([On Windows](#on-windows)). Everything happens in one
+Kalibre is a music program for Apple silicon Macs, Windows PCs
+([On Windows](#on-windows)) and Linux ([On Linux](#on-linux)). Everything happens in one
 window: your tracks at the top, and under them the **lower zone**, where your
 plug-ins, editors and mixer sit side by side. Only settings (the Plug-in
 Manager, the Articulation Manager) get windows of their own.
@@ -231,6 +231,10 @@ their buttons, clips, notes and the Plug-in Manager's list:
 | **⇧⌥ Shift-Option**-click | Takes this one out. |
 | **⌘ Command**-click | Adds this one, or takes it out. |
 | **Esc** | Lets go of everything chosen. |
+
+Clips can also be chosen with a box: drag from the top half of an empty part
+of a track, across the clips you want (Shift adds them to what's chosen).
+See [Editing clips with the mouse](#editing-clips-with-the-mouse).
 
 ### Text size
 

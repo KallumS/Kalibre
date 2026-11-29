@@ -27,4 +27,7 @@ musician to ask for, as a release is public.
 ## Consequences
 
 - A change without a new version and a line in CHANGES.md isn't finished.
+- Which number goes up was set out again by the musician on 29 November
+  (0145): a hot fix the last, a few major features the middle, five or more
+  the first.
 - The `Windows` branch takes the version when it's merged.
