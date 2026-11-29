@@ -681,6 +681,8 @@ arc), **MIDI Thru** (leave on: it passes your notes to the instrument),
 > isn't there. The piano roll's **Auto** button is AutoCC too, drawing the
 > lanes into a clip already written.
 
+![AutoCC in the rack before Kalibre Synth, a key held: CC1 at 107 on its way up](guide/autocc.png)
+
 *Untried on your Mac yet, and with a real library.*
 
 ### Note Splitter

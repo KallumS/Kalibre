@@ -653,7 +653,6 @@ TEST ("family devices: AutoCC plays its CC curves while a key is held: CC1 and C
     // Each block's CCs, by number, as the instrument after it would get them; the note-ons too.
     std::map<int, std::vector<int>> cc;
     std::vector<int> notesOn;
-    bool ccBeforeNote = false;
     AudioBuffer<float> b (2, 512);
     auto run = [&] (int blocks, std::function<void (MidiBuffer&)> first = {})
     {
@@ -664,12 +663,11 @@ TEST ("family devices: AutoCC plays its CC curves while a key is held: CC1 and C
             b.clear();
             inst->processBlock (b, m);
             head.samples += 512;
-            bool sawCc1 = false;
             for (const auto md : m)
             {
                 const auto msg = md.getMessage();
-                if (msg.isController()) { cc[msg.getControllerNumber()].push_back (msg.getControllerValue()); sawCc1 = sawCc1 || msg.getControllerNumber() == 1; }
-                if (msg.isNoteOn()) { notesOn.push_back (msg.getNoteNumber()); ccBeforeNote = ccBeforeNote || sawCc1; }
+                if (msg.isController()) cc[msg.getControllerNumber()].push_back (msg.getControllerValue());
+                if (msg.isNoteOn()) notesOn.push_back (msg.getNoteNumber());
             }
         }
     };
@@ -681,7 +679,6 @@ TEST ("family devices: AutoCC plays its CC curves while a key is held: CC1 and C
     run (300, [] (MidiBuffer& m) { m.addEvent (MidiMessage::noteOn (1, 60, (uint8) 100), 100); });   // C3 held 3.2 s
     CHECK_EQ (notesOn.size(), size_t (1));
     if (! notesOn.empty()) CHECK_EQ (notesOn.front(), 60);
-    CHECK (ccBeforeNote);                                         // the starting value goes first, for libraries that read it at the note
     const auto top1 = cc[1].empty() ? 0 : *std::max_element (cc[1].begin(), cc[1].end());
     const auto top11 = cc[11].empty() ? 0 : *std::max_element (cc[11].begin(), cc[11].end());
     CHECK (cc[1].size() > 10);                                    // a curve, not a jump

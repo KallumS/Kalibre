@@ -36,7 +36,7 @@ live.
 Tested: it loads with its sliders and keeps its state (the JSFX test every
 device has); a key held for 3.2 s takes CC1 from 91 to its peak (112 to
 118, 115 by its README) rising all the way, CC11 with it, CC7 at 94 and
-CC21 at 92, the note passed on once and after CC1's first value; let go, CC1
+CC21 at 92, the note passed on once; let go, CC1
 falls back to 91. Through the live path, a key played in on an armed track
 with Kalibre Synth after AutoCC records the note and both curves.
 Not yet tried on the Mac, or with a real keyboard and library.

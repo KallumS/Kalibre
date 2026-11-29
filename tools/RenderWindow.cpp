@@ -931,6 +931,35 @@ int main (int argc, char** argv)
             edit::removeTrack (c.project, jt);
             c.refresh();
         }
+        // AutoCC in the rack (decision 0147), before Kalibre Synth, a key held so its playhead runs.
+        {
+            const Id at = edit::addTrack (c.project, TrackKind::Track, "Violins 1");
+            Id autoccDevice = 0;
+            for (auto& sp : jsfxDevices())
+                if (String (sp.id) == "autocc") autoccDevice = edit::addDevice (c.project, at, jsfxRef (sp), sp.role);
+            edit::addDevice (c.project, at, synthRef(), DeviceRole::Instrument);
+            c.focusTrack = at;
+            c.zoneTab = ZoneTab::Devices;
+            c.refresh();
+            window.lowerHeight = 600;
+            if (auto* inst = engine.instance (autoccDevice))
+            {
+                inst->prepareToPlay (48000, 512);
+                AudioBuffer<float> b (2, 512);
+                for (int i = 0; i < 120; ++i)
+                {
+                    MidiBuffer m;
+                    if (i == 0) m.addEvent (MidiMessage::noteOn (1, 60, (uint8) 100), 0);
+                    b.clear();
+                    inst->processBlock (b, m);
+                }
+            }
+            for (int i = 0; i < 12; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);   // its window draws on a timer
+            shoot ("21b-autocc");
+            window.lowerHeight = 320;
+            edit::removeTrack (c.project, at);
+            c.refresh();
+        }
         // Instant Virtual Instrument in the rack (decision 0067), its demo loaded.
         {
             const Id it = edit::addTrack (c.project, TrackKind::Track, "Instant");
