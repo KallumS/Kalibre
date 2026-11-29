@@ -7,6 +7,14 @@ that alters how songs are kept or how Kalibre is used (2.0.0). Each
 version's line says what changed, in plain words; the decision records
 (`docs/decisions/`) say why.
 
+## 1.5.4 (29 November 2026)
+
+- Fixed: on the Mac, plug-ins in the rack shown smaller to fit (Model 77 at
+  65%) were drawn full size and cut off. 1.5.3 hid and showed a plug-in's own
+  view as it went out of and into view, and a plug-in shown again ignored
+  being shrunk; that's undone. A plug-in out of view still isn't drawn: what
+  holds it is hidden, as before.
+
 ## 1.5.3 (28 November 2026)
 
 - On the Mac, a plug-in scrolled out of the rack's view, or in a rack that's

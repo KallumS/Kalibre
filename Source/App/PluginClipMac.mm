@@ -38,31 +38,12 @@
 
 namespace kal
 {
-// Shown, or not, as the clip is: scrolled out of the rack's view, or the rack
-// hidden (another tab, the zone shut), the plug-in's own view is hidden too,
-// so it isn't drawn and the plug-in is told (0142). Its clipping view would
-// hide it from the screen anyway; this hides the plug-in's own.
-struct PluginClip::Native : private juce::ComponentMovementWatcher, private juce::Timer
+struct PluginClip::Native
 {
-    // Looked at as it's placed and as anything it's in is shown or hidden, and four
-    // times a second besides: the watcher alone can miss a change it didn't see begin.
-    explicit Native (PluginClip& c) : juce::ComponentMovementWatcher (&c), clip (c) { startTimerHz (4); }
-    ~Native() override { stopTimer(); }
-    void timerCallback() override { follow(); }
-    PluginClip& clip;
     juce::NSViewComponent holder;
-    void follow()
-    {
-        if (auto* content = clip.getContent())
-            if (content->isVisible() != clip.isShowing()) content->setVisible (clip.isShowing());
-    }
-    using juce::ComponentMovementWatcher::componentMovedOrResized;
-    void componentMovedOrResized (bool, bool) override {}
-    void componentPeerChanged() override { follow(); }
-    void componentVisibilityChanged() override { follow(); }
 };
 
-PluginClip::PluginClip() : native (std::make_unique<Native> (*this))
+PluginClip::PluginClip() : native (std::make_unique<Native>())
 {
     setInterceptsMouseClicks (false, true);
     KalibrePluginClipView* view = [[KalibrePluginClipView alloc] initWithFrame: NSMakeRect (0, 0, 1, 1)];
@@ -88,7 +69,7 @@ void PluginClip::setContent (juce::Component* c)
     {
         // Its own native view, inside the clipping one: the plug-in's view goes in that.
         content->addToDesktop (0, native->holder.getView());
-        content->setVisible (isShowing());
+        content->setVisible (true);
         place();
     }
 }
@@ -111,7 +92,17 @@ void PluginClip::place()
     }
     if (content != nullptr)
         content->setTopLeftPosition (juce::roundToInt ((float) position.x / scale), juce::roundToInt ((float) position.y / scale));
-    native->follow();
+}
+
+// Whether the plug-in's own view can be drawn: neither it nor anything it's in hidden
+// (0142). Its visibility is never changed here: a plug-in hidden and shown again
+// as it was first placed ignored the clip's scale, drawn full size and cut (1.5.3).
+bool PluginClip::contentOnScreen() const
+{
+    if (content == nullptr || ! isShowing()) return false;
+    auto* peer = content->getPeer();
+    auto* view = peer != nullptr ? (NSView*) peer->getNativeHandle() : nil;
+    return view != nil && ! [view isHiddenOrHasHiddenAncestor];
 }
 
 void PluginClip::resized()

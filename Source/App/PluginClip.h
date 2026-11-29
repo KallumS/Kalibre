@@ -42,6 +42,9 @@ public:
     juce::Point<float> toContent (juce::Point<float> p) const { return (p - position.toFloat()) / (scale > 0 ? scale : 1.0f); }
 
     void resized() override;
+    // Whether the plug-in's window can be drawn now: false when it's scrolled out of
+    // view or anything it's in is hidden (0142; tests).
+    bool contentOnScreen() const;
 
     struct Native;
 

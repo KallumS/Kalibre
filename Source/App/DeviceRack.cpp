@@ -1107,6 +1107,13 @@ bool DeviceRack::nameFits (Id device) const
     return false;
 }
 
+bool DeviceRack::onScreen (Id device) const
+{
+    for (auto* p : panels)
+        if (p->id == device) return p->editor != nullptr && p->clip.contentOnScreen();
+    return false;
+}
+
 juce::AudioProcessorEditor* DeviceRack::editorOf (Id device) const
 {
     for (auto* p : panels) if (p->id == device) return p->editor.get();
