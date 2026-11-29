@@ -118,3 +118,5 @@ its own speed.
   again, at most once a minute. A tempo is heard only in four hits or more.
 - Amended 22 November (0110): looked through once as Kalibre opens, not on
   coming back to it.
+
+- Amended 29 November (0146): middle C is named C3, as the musician's keyboard names it.

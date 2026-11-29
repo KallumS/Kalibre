@@ -226,6 +226,9 @@ def update(engine, ref, copy, report):
                 notes.append('%s changed; Kalibre stands in for it with %s: make the same change there%s%s' % (
                     src, ours, ('; new functions: ' + ', '.join(sorted(came))) if came else '',
                     ('; gone: ' + ', '.join(sorted(gone))) if gone else ''))
+        for src, ours in engine.get('ports', {}).items():
+            if at(clone, old, src) != at(clone, 'HEAD', src):
+                notes.append('%s changed, and %s is Kalibre\'s own port of its engine (decision 0060): see whether it wants the same change' % (src, ours))
         for src in engine.get('hosts', []):
             if at(clone, old, src) != at(clone, 'HEAD', src):
                 notes.append('%s (the host Kalibre\'s own was adapted from) changed: see whether Kalibre\'s wants the same' % src)

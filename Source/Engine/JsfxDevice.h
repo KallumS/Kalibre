@@ -1,7 +1,8 @@
 /*
     JsfxDevice - the family's JSFX, built into Kalibre as devices (decision 0066):
-    Midi Evolver, Transient Shuffler, Reese Basser, Reverberator and
-    Instrument Creator, each the very file REAPER runs (Engines/jsfx/, carried
+    Midi Evolver, Transient Shuffler, Reese Basser, Reverberator,
+    Instrument Creator, Midular, MIDI Production Center and AutoCC (0147),
+    each the very file REAPER runs (Engines/jsfx/, carried
     inside the app), run by ysfx (REAPER's EEL2 engine), with its own @gfx
     window as its window in the rack.
 

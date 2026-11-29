@@ -1029,6 +1029,7 @@ what it makes into your song, is in **[the devices manual](DEVICES.md)**.
 | **Instant Virtual Instrument** | Instrument | Builds an instrument from a sample, in its own window. |
 | **ScaleView** | MIDI effect | Shows the scale and names the chord played through it; the sound is unchanged. Put it before the instrument. |
 | **Midi Evolver**, **Transient Shuffler**, **Reese Basser**, **Reverberator**, **Instrument Creator** | Various | The family's JSFX, exactly as REAPER runs them, each with its own window. Their sliders are parameters you can automate. |
+| **AutoCC** | MIDI effect | Plays CC curves while you hold keys, so you needn't ride the mod wheel: CC1, CC11, CC7, CC21 and up to three of your own rise, hold and fall with each note. Put it before the instrument; choose Strings, Brass or Woodwinds in its window. [In detail](DEVICES.md#autocc). |
 | **Midular**, **MIDI Production Center** | MIDI effects | MIDI samplers: right-click > **Load the Chosen MIDI Clip** (MIDI Production Center's own **Load Item** button works too). The phrase is saved with the song. |
 | **Starting Blocks**, **Starting Blocks Notation**, **Midi Catalogue** | MIDI effects | Ideas to start from, in their own windows. **Audition** and **Play with the Song** play through the instrument after them; **Insert at Cursor** puts the block on the track at the playhead (Midi Catalogue's sections a track per instrument). |
 | **Good Idea** | MIDI effect | Ideas for starting a track. **Insert** puts the idea in the song at the playhead; drums on channel 10. |
@@ -1150,7 +1151,7 @@ its name and note, its sound, **Clear**, **Rename…**, **Volume** and **Pan**
 (drag the knobs; double-click for 0 dB and the centre), **M** (mute), **S**
 (solo: with any pad soloed, only soloed pads are heard; **Unsolo All** at the
 top hears them all again), **Choke Group ▾** and, for a plug-in, **Sends ▾**
-(the note it's sent each hit: C4 unless chosen). **M** and **S** are on
+(the note it's sent each hit: C3 unless chosen). **M** and **S** are on
 every pad too. Right-click a pad for all of these.
 
 **Choke groups.** Pads in the same group (1 to 8) stop each other: the closed
@@ -1545,7 +1546,7 @@ sample, a second line says what the scan heard in it:
   sound too short to measure that way (under about half a second) shows its
   **Peak** in dB instead.
 - **Its note**: the pitch it plays, as the piano roll names it (middle C is
-  C4), with how many cents off, "A3 -12". **No One Note** for drums, chords
+  C3), with how many cents off, "A2 -12". **No One Note** for drums, chords
   and noise.
 - **Its tempo**: when its name and file don't say, it's heard from how its
   hits repeat. A loop cut to whole bars at that tempo is known exactly (**Tempo

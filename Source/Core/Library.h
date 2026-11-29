@@ -141,7 +141,7 @@ bool needsScan (const Item* cached, std::int64_t size, std::int64_t modified);
 // there's none. One pass, nothing copied: a library of half a million is fine.
 std::string randomSound (const Index&, unsigned seed, const std::string& avoid = {});
 
-// "C3 +12", the note and how far off it is; "" when there's none.
+// "C3 +12" (60 is C3, 0146), the note and how far off it is; "" when there's none.
 std::string noteName (int note, double cents);
 // What the browser shows of a sample's loudness: "-12.3 LUFS", or its peak when too short to measure.
 std::string loudnessText (const Item&);

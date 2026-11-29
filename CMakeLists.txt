@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 cmake_policy(SET CMP0091 NEW)   # CMAKE_MSVC_RUNTIME_LIBRARY
 
-project(Kalibre VERSION 1.5.4 LANGUAGES C CXX)
+project(Kalibre VERSION 1.6.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -165,6 +165,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/TestRandomSong.cpp
         Tests/TestDrumKit.cpp
         Tests/TestDrumPads.cpp
+        Tests/TestNoteNames.cpp
         Tests/TestDrumSounds.cpp
         Tests/TestPlatform.cpp
         Tests/TestRtpMidi.cpp)

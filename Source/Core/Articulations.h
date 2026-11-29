@@ -36,7 +36,7 @@ struct Imported
 // Reads any of the three, by what the text holds (the file's name is a hint).
 Imported import (const std::string& text, const std::string& filename);
 
-// In words: "C0 + D3 vel 100 + CC20 = 64, channel 3".
+// In words: "C-1 + D2 vel 100 + CC20 = 64, channel 3".
 std::string describe (const Articulation&);
 
 // The library of maps kept between songs, as JSON.

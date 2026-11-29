@@ -531,7 +531,7 @@ public:
     theme::HouseButton pluginButton { ui::u8 ("Plug-in \xe2\x96\xbe"), "Play the chosen pad with an instrument plug-in, a drum synth. Or drag one from the browser onto a pad." };
     theme::HouseButton clearSound { "Clear", "Take the chosen pad's sound off it." };
     theme::HouseButton chokeButton { "No Choke Group", "Pads in the same choke group stop each other: a closed hat stops the open one." };
-    theme::HouseButton pluginNote { "Sends C4", "The note the pad's plug-in is sent each time the pad is played." };
+    theme::HouseButton pluginNote { "Sends C3", "The note the pad's plug-in is sent each time the pad is played." };
     theme::HouseButton mute { "M", "Mute the chosen pad.", true };
     theme::HouseButton solo { "S", "Solo the chosen pad: only soloed pads are heard.", true };
     Slider volume, pan;

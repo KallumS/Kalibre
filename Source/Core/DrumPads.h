@@ -63,7 +63,7 @@ Kit standard();
 
 // What a pad is called: its own name, else General MIDI's drum for its note ("Kick"), else the note ("C6").
 std::string nameOf (const Kit&, int pad);
-// The note as Kalibre writes it everywhere: middle C (60) is C4.
+// The note as Kalibre writes it everywhere: middle C (60) is C3 (0146).
 std::string noteName (int note);
 // Heard: not muted, and soloed when any pad is.
 bool anySolo (const Kit&);

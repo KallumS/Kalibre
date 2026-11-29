@@ -65,7 +65,7 @@ TEST ("harmony: scale membership and spelling")
     s.scale = 0;
     CHECK (harmony::inScale (s, 63));
     CHECK_EQ (harmony::scaleName (s), std::string ("Eb Major"));
-    CHECK_EQ (harmony::noteName (s, 58), std::string ("Bb3"));
+    CHECK_EQ (harmony::noteName (s, 58), std::string ("Bb2"));
 }
 
 TEST ("harmony: key finding prefers the obvious key")

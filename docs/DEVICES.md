@@ -20,9 +20,9 @@ Each section ends with what has been tried and what hasn't.
 | [Kalibre Synth](#kalibre-synth) | [Reverberator](#reverberator) | [Midi Evolver](#midi-evolver) | [Good Idea](#good-idea) |
 | [Kalibre Sampler](#kalibre-sampler) | [Transient Shuffler](#transient-shuffler) | [Midular](#midular) | [Starting Blocks](#starting-blocks) |
 | [Trombolese](#trombolese) | [Container](#container) | [MIDI Production Center](#midi-production-center) | [Starting Blocks Notation](#starting-blocks-notation) |
-| [Reese Basser](#reese-basser) | [Hardware Insert](#hardware-insert) | [Note Splitter](#note-splitter) | [Midi Catalogue](#midi-catalogue) |
-| [Instrument Creator](#instrument-creator) | [X/Y Morph (effect)](#xy-morph) | [ScaleView](#scaleview) | [Orchestration Helper](#orchestration-helper) |
-| [Instant Virtual Instrument](#instant-virtual-instrument) | [Multiband](#multiband) | | |
+| [Reese Basser](#reese-basser) | [Hardware Insert](#hardware-insert) | [AutoCC](#autocc) | [Midi Catalogue](#midi-catalogue) |
+| [Instrument Creator](#instrument-creator) | [X/Y Morph (effect)](#xy-morph) | [Note Splitter](#note-splitter) | [Orchestration Helper](#orchestration-helper) |
+| [Instant Virtual Instrument](#instant-virtual-instrument) | [Multiband](#multiband) | [ScaleView](#scaleview) | |
 | [X/Y Morph (instrument)](#xy-morph) | [Stereo Split](#stereo-split) | | |
 
 **Every device** has the rack's own buttons (⏻ off, B bypass, Set A/B,
@@ -103,7 +103,7 @@ played as a one-shot, as loud as the hit; hit again, it starts again. Pads
 in a choke group stop each other, fading out in 2 ms (the hats, 42, 44 and
 46, are group 1 to start). With any pad soloed, only soloed pads are heard.
 A pad is named for its note's General MIDI drum until renamed; middle C is
-C4.
+C3, as your keyboard names it.
 
 ### Kalibre Sampler
 
@@ -630,6 +630,61 @@ instrument must come after it on the same track.
 *Untried on your Mac yet. Kalibre carries a fix for its pads that's on its
 own branch, not yet merged into MIDI Production Center itself.*
 
+### AutoCC
+
+**Plays your CC curves for you**, so both hands stay on the keys. Hold a key
+and AutoCC draws the arc a player would: a rise, a sustain while you hold,
+and a fall when you let go, on up to seven CC lanes at once, into the
+instrument after it (an orchestral library, usually). Its numbers are fitted
+to Lorne Balfe's own mock-ups.
+
+Put it **before** the instrument, and arm the track (or switch its
+monitoring on) so your keys reach it.
+
+```
+[MIDI keyboard] → [AutoCC] → [Kontakt / Spitfire / VSL / …]
+```
+
+**The lanes**: four fixed, always the same numbers: **CC1** (dynamics,
+the mod wheel), **CC11** (expression), **CC7** (volume, held at 94) and
+**CC21** (vibrato or aux, held at 92); and three of your own (lanes 5 to 7),
+any CC number, blank until you draw them. A lane's box turns it off: its
+floor is sent once, then the CC is yours to write by hand.
+
+**Presets**: **Default**, **Strings** (85 to 116 over 2.2 s, keeps
+swelling), **Brass** (starts at 102, blooms almost at once, eases back),
+**Woodwinds** (46 to 63 within a second). They rewrite only the four fixed
+lanes. Touching anything makes it **Custom**.
+
+**A lane's fields**: Floor, Peak, Sustain, Velocity (how much velocity
+scales the peak), Rise, Settle, Fall (in ms), Rise Shape and Fall Shape.
+Drag a field up or down (⌘ for fine). **Draw** inside the Rise or Fall band
+of the envelope to shape it by hand; **Reset Curves** undoes the drawing,
+**Copy Shape to All** puts this lane's shape on every lane. Its own **Undo**
+and **Redo** (32 steps) cover its window.
+
+**Global**: **Mode** (*Gated* follows the key; *One-Shot* plays the whole
+arc however briefly you touch the key, held for **Hold**; *ADR* with no
+sustain), **Trigger** (*Legato*: a note within 0.4 s of the last carries the
+line on; *Retrigger*: every note starts again, from where it is), **Depth**,
+**Time**, **Dynamic** (where CC1 and CC11 start; automate it to shape a
+phrase), **MIDI In**, **CC Out**, **Pedal** (the sustain pedal holds the
+arc), **MIDI Thru** (leave on: it passes your notes to the instrument),
+**Rate**, **Engine**. **Panic / Reset** sends every lane back to its floor.
+
+> **In Kalibre:** arm the track for MIDI (right-click its arm button) and
+> record: the notes and AutoCC's curves are recorded into the clip together.
+> To hear that clip without AutoCC adding the curves again, switch AutoCC
+> off (⏻); or arm for MIDI Input (Shift-right-click), which records only your
+> keys and lets AutoCC play them each time. Presets are kept with the song
+> (save the device's own with **Presets** in the rack); REAPER's preset menu
+> isn't there. The piano roll's **Auto** button is AutoCC too, drawing the
+> lanes into a clip already written.
+
+![AutoCC in the rack before Kalibre Synth, a key held: CC1 at 107 on its way up](guide/autocc.png)
+
+*Untried on your Mac yet, and with a real library.*
+
 ### Note Splitter
 
 A chord's notes, top to bottom, each to another track. See the
@@ -815,7 +870,7 @@ All the sound passes through it untouched.
 
 *Where these devices come from: Good Idea, Midi Evolver, Transient Shuffler,
 Reese Basser, Reverberator, Instrument Creator, Midular, MIDI Production
-Center, Starting Blocks, Starting Blocks Notation, Midi Catalogue,
+Center, AutoCC, Starting Blocks, Starting Blocks Notation, Midi Catalogue,
 Orchestration Helper, Instant Virtual Instrument, ScaleView and Trombolese,
 each in its own repository under KallumS on GitHub, with the full story of
 how it works. [UPDATING-ENGINES.md](UPDATING-ENGINES.md) brings them up to

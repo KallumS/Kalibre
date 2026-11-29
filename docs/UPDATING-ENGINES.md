@@ -1,6 +1,6 @@
 # Updating the family's engines
 
-Kalibre carries fifteen of your own projects inside it: JSFX, ReaScripts, two
+Kalibre carries eighteen of your own projects inside it: JSFX, ReaScripts, two
 JUCE plug-ins and a port of Trombolese. Each is a copy of one commit of its
 repository. When a repository moves on, Kalibre doesn't follow by itself: the
 copy has to be brought in, checked, built and tested. This page says how, and
@@ -45,7 +45,7 @@ Its checks:
 ## By kind
 
 **JSFX** (Midi Evolver, Transient Shuffler, Reese Basser, Reverberator,
-Instrument Creator, Midular, MIDI Production Center). Usually a copy. New
+Instrument Creator, Midular, MIDI Production Center, AutoCC). Usually a copy. AutoCC's engine is also ported to `Core/AutoCc.cpp` for the piano roll's Auto button (0060): the tool says when AutoCC.jsfx changed, so the port can follow. New
 sliders at the end are safe; moving or removing one changes what saved songs
 mean. Midular's importer and MIDI Production Center's loaders are REAPER
 scripts run by `Source/App/ReaperScripts.cpp`, which answers about sixty

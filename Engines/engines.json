@@ -122,6 +122,29 @@
       }
     },
     {
+      "name": "AutoCC",
+      "repo": "KallumS/AutoCC",
+      "ref": "main",
+      "commit": "5108ff73cb54202721f0c97246d3685674dad6d6",
+      "kind": "jsfx",
+      "decision": "0147",
+      "files": {
+        "AutoCC.jsfx": "Engines/jsfx/AutoCC.jsfx"
+      },
+      "ignore": [
+        "tools/uihost.cpp",
+        "tools/uicheck.py",
+        "tools/ccreport.py",
+        "tools/bite.py",
+        "tools/build_host.sh",
+        "tools/ccstudy.py",
+        "index.xml"
+      ],
+      "ports": {
+        "AutoCC.jsfx": "Source/Core/AutoCc.cpp"
+      }
+    },
+    {
       "name": "Starting Blocks",
       "repo": "KallumS/Starting-Blocks",
       "ref": "plugin",
