@@ -67,7 +67,8 @@ grow and shrink with it.
   Center (MIDI samplers: right-click one, **Load the Chosen MIDI Clip**),
   Good Idea (ideas for starting a track), ScaleView (the scale, and the chord
   you play) and **Trombolese**, a physical model of a trombone crossed with an
-  oboe whose bore morphs from cylinder to cone as it plays.
+  oboe whose bore morphs from cylinder to cone as it plays. Since 29
+  November, **AutoCC**, playing CC curves while you hold keys.
 - **The scale and the chord you're playing** at the top of the window; the
   scale shaded in the piano roll; the chords of the clips you ask
   (**Detect Chords**) in a lane along the timeline.

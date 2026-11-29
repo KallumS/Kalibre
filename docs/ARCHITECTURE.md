@@ -11,6 +11,7 @@
 | `Core/Roll.*` | The piano roll's mouse rules as a state machine (0009). |
 | `Core/Patterns.*` | Drum grid, step sequencer and Euclidean rhythms, read from and written to notes, each only its own (`Note::from`, 0014, 0059). |
 | `Core/Harmony.*`, `ScaleModel.h` | Scales, chord names (ScaleView's, unchanged), the chord lane, key finding (0015). |
+| `Core/NoteNames.h` | What a note is called on screen, from one place: middle C (60) is C3, as the musician's keyboard names it (0146). |
 | `Core/Playback.*` | A track's clips compiled into MIDI messages and audio regions in seconds, with track and articulation delays (0011, 0013). |
 | `Core/Modulation.*` | LFO, envelopes, follower and wavetable state (0012). |
 | `Core/Capture.*` | The always-on MIDI ring and the last performance (0017). |
@@ -72,7 +73,7 @@
 | `Engine/CrashContext.h` | The plug-in the audio thread is in, for the crash report (0073). |
 | `Engine/TimedPlugin.h` | Wraps every plug-in in the graph to time it; `Engine::instance` hands out the plug-in inside (0038). On a track armed for MIDI catches what its instrument is played (`MidiTap`, 0064). |
 | `Engine/BuiltinInstruments.*`, `HardwareInsert.*` | Kalibre Synth and Sampler (0039); the hardware insert and the interface's channels it shares (0040). |
-| `Engine/JsfxDevice.*` | The family's JSFX as devices, run by ysfx (0066): Kalibre's own file drags taken as dropped files; `export_buffer_to_project` (filled in when CMake fetches ysfx) handed to the Controller, which prints it onto a new track (0066 amended). |
+| `Engine/JsfxDevice.*` | The family's JSFX as devices (AutoCC among them, 0147), run by ysfx (0066): Kalibre's own file drags taken as dropped files; `export_buffer_to_project` (filled in when CMake fetches ysfx) handed to the Controller, which prints it onto a new track (0066 amended). |
 | `Engine/NoteSplitter.*` | The Note Splitter device, and its outputs' nodes into other tracks' Sources (0083). |
 | `Engine/PanLaw.h` | Constant power, sine curves, exactly 0 dB in the middle (0081). |
 | `Engine/ScaleViewDevice.cpp` | ScaleView's own processor in a HostedProcessor, passing the notes on (0093). |

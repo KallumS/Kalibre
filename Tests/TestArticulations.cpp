@@ -48,7 +48,7 @@ TEST ("articulations: a Cubase expression map, its keyswitches, controllers, pro
         CHECK_EQ (longMute->ccValue, 64);
         CHECK_EQ (longMute->more.size(), size_t (1));
         if (! longMute->more.empty()) { CHECK_EQ (longMute->more[0].number, 50); CHECK_EQ (longMute->more[0].value, 100); }
-        CHECK_EQ (articulations::describe (*longMute), std::string ("C#0 + D3 vel 100 + CC20 = 64"));
+        CHECK_EQ (articulations::describe (*longMute), std::string ("C#-1 + D2 vel 100 + CC20 = 64"));
     }
     const auto* pizz = named (m, "Pizzicato");
     CHECK (pizz != nullptr);

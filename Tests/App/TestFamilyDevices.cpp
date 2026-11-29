@@ -9,6 +9,10 @@
 #include "PluginManager.h"
 #include "ReaperScripts.h"
 
+#include <algorithm>
+#include <functional>
+#include <map>
+
 using namespace kal;
 using namespace juce;
 
@@ -636,4 +640,57 @@ TEST ("family devices: Trombolese's notes are about as loud as each other, held 
         if (m > 0.3f) std::printf ("    trombolese: %d to %d peaks at %.3f\n", from, to, m);
         CHECK (m < 0.3f);
     }
+}
+
+TEST ("family devices: AutoCC plays its CC curves while a key is held: CC1 and CC11 rise and fall back, CC7 and CC21 held, the note passed on (0147)")
+{
+    auto inst = makeJsfx (jsfxRef (spec ("autocc")));
+    CHECK (inst != nullptr);
+    if (! inst) return;
+    StoppedAt120 head;
+    inst->setPlayHead (&head);
+    inst->prepareToPlay (48000, 512);
+    // Each block's CCs, by number, as the instrument after it would get them; the note-ons too.
+    std::map<int, std::vector<int>> cc;
+    std::vector<int> notesOn;
+    bool ccBeforeNote = false;
+    AudioBuffer<float> b (2, 512);
+    auto run = [&] (int blocks, std::function<void (MidiBuffer&)> first = {})
+    {
+        for (int i = 0; i < blocks; ++i)
+        {
+            MidiBuffer m;
+            if (first && i == 0) first (m);
+            b.clear();
+            inst->processBlock (b, m);
+            head.samples += 512;
+            bool sawCc1 = false;
+            for (const auto md : m)
+            {
+                const auto msg = md.getMessage();
+                if (msg.isController()) { cc[msg.getControllerNumber()].push_back (msg.getControllerValue()); sawCc1 = sawCc1 || msg.getControllerNumber() == 1; }
+                if (msg.isNoteOn()) { notesOn.push_back (msg.getNoteNumber()); ccBeforeNote = ccBeforeNote || sawCc1; }
+            }
+        }
+    };
+    run (10);                                                     // at rest: the floors sent once
+    CHECK (! cc[1].empty() && cc[1].back() == 91);   // the Default preset's floor
+    CHECK (! cc[7].empty() && cc[7].back() == 94);
+    CHECK (! cc[21].empty() && cc[21].back() == 92);
+    cc.clear();
+    run (300, [] (MidiBuffer& m) { m.addEvent (MidiMessage::noteOn (1, 60, (uint8) 100), 100); });   // C3 held 3.2 s
+    CHECK_EQ (notesOn.size(), size_t (1));
+    if (! notesOn.empty()) CHECK_EQ (notesOn.front(), 60);
+    CHECK (ccBeforeNote);                                         // the starting value goes first, for libraries that read it at the note
+    const auto top1 = cc[1].empty() ? 0 : *std::max_element (cc[1].begin(), cc[1].end());
+    const auto top11 = cc[11].empty() ? 0 : *std::max_element (cc[11].begin(), cc[11].end());
+    CHECK (cc[1].size() > 10);                                    // a curve, not a jump
+    CHECK (top1 >= 112 && top1 <= 118);                           // 91 to 115 over 2.6 s, as its README measures
+    CHECK (top11 > 95);
+    CHECK (std::is_sorted (cc[1].begin(), cc[1].end()));          // rising all the way while held
+    cc.clear();
+    run (150, [] (MidiBuffer& m) { m.addEvent (MidiMessage::noteOff (1, 60), 0); });   // let go: back down within a second
+    CHECK (! cc[1].empty() && cc[1].back() == 91);
+    CHECK (std::is_sorted (cc[1].rbegin(), cc[1].rend()));
+    std::printf ("    autocc: CC1 peaked at %d, CC11 at %d\n", top1, top11);
 }

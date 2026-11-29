@@ -78,3 +78,5 @@ The pictures taken as it went, and the mix before and after:
 
 Tested: each above (236 core, 198 app tests). The song made again: exported
 13.9 seconds (the song and its reverbs), no blow-up; the renders.
+
+- Amended 29 November (0146): middle C is named C3, as the musician's keyboard names it.

@@ -1,4 +1,5 @@
 #include "Harmony.h"
+#include "NoteNames.h"
 
 #include "ScaleModel.h"
 
@@ -373,7 +374,7 @@ std::string scaleName (const ScaleChoice& s)
 
 std::string noteName (const ScaleChoice& s, int pitch)
 {
-    const int octave = pitch / 12 - 1;
+    const int octave = notes::octaveOf (pitch);
     return scaleview::chordNoteName (static_cast<int> (pcIndex (pitch)), keyOf (s)) + std::to_string (octave);
 }
 

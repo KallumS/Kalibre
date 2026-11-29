@@ -1,4 +1,5 @@
 #include "BuiltinInstruments.h"
+#include "NoteNames.h"
 #include "Trombolese.h"
 
 #include "Theme.h"
@@ -358,7 +359,7 @@ public:
                 g.setColour (theme::edge);
                 g.fillRect (x, (float) w.getY(), 1.0f, (float) w.getHeight());
                 g.setColour (theme::textSecondary);
-                g.drawText (MidiMessage::getMidiNoteName (roundToInt (proc.value (KalibreSampler::Root)) + (int) k, true, true, 4),
+                g.drawText (MidiMessage::getMidiNoteName (roundToInt (proc.value (KalibreSampler::Root)) + (int) k, true, true, notes::middleCOctave),
                             Rectangle<float> (x + 2.0f, (float) w.getBottom() - 16.0f, 40.0f, 14.0f), Justification::centredLeft, false);
             }
         if (how == KalibreSampler::PlayMode::Granular)
@@ -433,7 +434,7 @@ void BuiltinInstrument::addFloat (const String& group, const String& id, const S
     // Readable values: as many decimals as the size needs, a note's name for a root.
     auto text = [suffix, id] (float v, int)
     {
-        if (id == "root") return MidiMessage::getMidiNoteName (roundToInt (v), true, true, 4);
+        if (id == "root") return MidiMessage::getMidiNoteName (roundToInt (v), true, true, notes::middleCOctave);
         const float a = std::abs (v);
         const int places = a >= 100.0f ? 0 : a >= 10.0f ? 1 : 2;
         return ui::number (v, places) + suffix;

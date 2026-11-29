@@ -40,6 +40,9 @@ const std::vector<JsfxSpec>& jsfxDevices()
           "A MIDI sampler: a phrase played from the keys, looped, sliced or in grains. Load a chosen MIDI clip from its menu." },
         { "midi-production-center", "MIDI Production Center", "midi-production-center/MIDI_Production_Center.jsfx", DeviceRole::MidiFx, 0, 1000, 660, 0xff23272e,
           "Sixteen pads of MIDI: a phrase chopped onto pads, with filters, delay and stutter for notes. Load Item takes the chosen MIDI clip." },
+        // Asked for on 29 November (decision 0147): CC curves played while keys are held, so no third hand rides the mod wheel.
+        { "autocc", "AutoCC", "AutoCC.jsfx", DeviceRole::MidiFx, 0, 400, 360, 0xff23272e,
+          "Plays CC curves while you hold keys: CC1, CC11 and more rise, sustain and fall with each note, as an orchestral player's would." },
     };
     return list;
 }

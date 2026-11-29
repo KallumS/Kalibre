@@ -20,6 +20,7 @@ this table. Embedded in the app by `cmake/EmbedLua.cmake`; run by
 | `jsfx/` | KallumS/Instrument-Creator | 0ca9a16 | Instrument Creator.jsfx (Instrument-Creator.jsfx) |
 | `jsfx/midular/`, `jsfx/Data/midular/` | KallumS/Midular | cd0c7ca | Midular.jsfx, midular_core/engine/ui.jsfx-inc; its demo phrase, Data/midular/default.txt |
 | `jsfx/midi-production-center/` | KallumS/MIDI-Production-Center, `fix-pad-stride-case` branch | fe59f2b | MIDI_Production_Center.jsfx, mpc_core/engine/ui.jsfx-inc |
+| `jsfx/` | KallumS/AutoCC | 5108ff7 | AutoCC.jsfx (decision 0147) |
 | `scripts/midular/` | KallumS/Midular | cd0c7ca | Scripts/midular_import.lua |
 | `scripts/midi-production-center/` | KallumS/MIDI-Production-Center | c5d1e61 | the three loader scripts |
 | `tools/starting-blocks/` | KallumS/Starting-Blocks, `plugin` branch | 02e87c1 | Starting Blocks.lua, sb_engine.lua, sb_midi.lua; `tools/imgui.lua` from its plugin/lua |

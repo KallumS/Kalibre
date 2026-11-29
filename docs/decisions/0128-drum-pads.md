@@ -82,3 +82,5 @@ and solo for each pad.
   Random Samples.
 
 ![Drum Pads: sixteen of the 128, the map beside them, the kick chosen](../guide/drum-pads.png)
+
+- Amended 29 November (0146): middle C is named C3, as the musician's keyboard names it.

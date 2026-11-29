@@ -12,9 +12,9 @@ TEST ("drum pads: 128 pads, one a note, named by General MIDI or their note; six
     CHECK_EQ (k.view, 36);
     CHECK_EQ (drumpads::nameOf (k, 36), std::string ("Kick"));
     CHECK_EQ (drumpads::nameOf (k, 46), std::string ("Open Hat"));
-    CHECK_EQ (drumpads::nameOf (k, 0), std::string ("C-1"));
-    CHECK_EQ (drumpads::nameOf (k, 96), std::string ("C7"));
-    CHECK_EQ (drumpads::noteName (60), std::string ("C4"));
+    CHECK_EQ (drumpads::nameOf (k, 0), std::string ("C-2"));
+    CHECK_EQ (drumpads::nameOf (k, 96), std::string ("C6"));
+    CHECK_EQ (drumpads::noteName (60), std::string ("C3"));
     CHECK (k.pads[42].choke > 0);
     CHECK_EQ (k.pads[42].choke, k.pads[46].choke);
     CHECK_EQ (k.pads[44].choke, k.pads[46].choke);

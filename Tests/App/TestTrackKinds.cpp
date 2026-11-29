@@ -1496,6 +1496,53 @@ TEST ("arming for MIDI: what a free-running arpeggiator plays into the instrumen
     CHECK_EQ (std::count_if (after.begin(), after.end(), [] (const Clip& x) { return x.isMidi(); }), 1);
 }
 
+#include "JsfxDevice.h"
+
+TEST ("autocc: keys played from the keyboard through AutoCC reach the instrument with its CC curves; armed for MIDI, the curves are recorded (0147)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    FakeDevice device;
+    Controller c (engine);
+    c.project = Project();
+    c.project.tempo.setTempos ({ { 0, 120.0, false } });
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Strings");
+    PluginRef autocc;
+    for (auto& s : jsfxDevices()) if (String (s.id) == "autocc") autocc = jsfxRef (s);
+    CHECK (! autocc.identifier.empty());
+    edit::addDevice (c.project, t, autocc, DeviceRole::MidiFx);
+    edit::addDevice (c.project, t, synthRef(), DeviceRole::Instrument);
+    c.focusTrack = t;
+    c.refresh();
+    startLive (engine, device, c.project);
+    c.arm (t, ArmFor::Midi);
+    c.refresh();
+    c.cursor = 0;
+    c.record();
+    playLive (engine, 0.25);
+    engine.playIn (MidiMessage::noteOn (1, 60, (uint8) 100));     // C3 on the musician's keyboard, held a second and a half
+    playLive (engine, 1.5);
+    engine.playIn (MidiMessage::noteOff (1, 60));
+    playLive (engine, 1.5);
+    c.stop();
+    const auto& clips = c.project.track (t)->clips();
+    CHECK_EQ (clips.size(), size_t (1));
+    if (clips.empty()) return;
+    const auto& m = clips.front().midi;
+    CHECK_EQ (m.notes.size(), size_t (1));
+    if (! m.notes.empty()) CHECK_EQ (m.notes.front().pitch, 60);
+    std::vector<int> cc1, cc11;
+    for (auto& e : m.events)
+        if (e.type == EventType::Controller) { if (e.number == 1) cc1.push_back (e.value); if (e.number == 11) cc11.push_back (e.value); }
+    CHECK (cc1.size() > 10);
+    CHECK (cc11.size() > 10);
+    if (cc1.empty()) return;
+    const int top = *std::max_element (cc1.begin(), cc1.end());
+    CHECK (top > 100);                  // the swell, while the key was down
+    CHECK_EQ (cc1.back(), 91);          // and back to its floor once it came up
+    std::printf ("    autocc live: %d CC1 values recorded, peaking at %d\n", (int) cc1.size(), top);
+}
+
 TEST ("arming for both records the sound coming in and the instrument's MIDI; for MIDI input, the keys played, not the arpeggiator's notes")
 {
     PluginManager plugins;
@@ -1619,7 +1666,7 @@ TEST ("message line: a message gives way to what's chosen, or what the pointer i
     c.selectedClip = clip;
     c.selectedNotes = { note };
     const auto noteInfo = c.infoLine();
-    CHECK (noteInfo.contains ("C4"));
+    CHECK (noteInfo.contains ("C3"));   // middle C, as the musician's keyboard names it (0146)
     CHECK (noteInfo.contains ("Velocity 100"));
     CHECK (noteInfo.contains ("Length 1/8"));
     // A warning stays while only the pointer moves; a new choice lets it go.

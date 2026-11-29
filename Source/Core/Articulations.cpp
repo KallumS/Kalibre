@@ -1,4 +1,5 @@
 #include "Articulations.h"
+#include "NoteNames.h"
 
 #include "ProjectFile.h"
 #include "Xml.h"
@@ -338,8 +339,7 @@ Imported import (const std::string& text, const std::string& filename)
 
 std::string describe (const Articulation& a)
 {
-    static const char* names[] { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-    auto note = [] (int p) { return std::string (names[((p % 12) + 12) % 12]) + std::to_string (p / 12 - 1); };
+    auto note = [] (int p) { return notes::name (p); };
     std::vector<std::string> parts;
     auto out = [&] (int kind, int number, int value)
     {

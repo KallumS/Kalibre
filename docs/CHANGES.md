@@ -7,6 +7,18 @@ update with five or more major features the first (2.0.0). Each
 version's line says what changed, in plain words; the decision records
 (`docs/decisions/`) say why.
 
+## 1.6.0 (29 November 2026)
+
+- New: **AutoCC** as a device (Add > Kalibre, a MIDI effect; 0147). Put it
+  before the instrument and play: while a key is held it plays CC1
+  (dynamics), CC11 (expression), CC7 and CC21, and up to three CCs of your
+  own, rising, holding and falling with each note, so both hands stay on the
+  keys. AutoCC's own window and presets (Strings, Brass, Woodwinds), the very
+  JSFX REAPER runs.
+- Fixed: notes are named with middle C as **C3**, as your keyboard names it:
+  the C3 key now shows C3 in the piano roll, the info line, the Sampler, the
+  tuner, the drum pads and the Sounds tab (it showed C4; 0146).
+
 ## 1.5.4 (29 November 2026)
 
 - Fixed: on the Mac, plug-ins in the rack shown smaller to fit (Model 77 at
