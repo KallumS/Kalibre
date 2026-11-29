@@ -1,9 +1,9 @@
 # What changed, version by version
 
 Kalibre's version is in **Kalibre > About Kalibre** (and in every song's
-activity log). Every change to Kalibre raises it: the last number for a fix
-(1.0.1), the middle one for something new (1.1.0), the first for a change
-that alters how songs are kept or how Kalibre is used (2.0.0). Each
+activity log). Every change to Kalibre raises it (0145): a hot fix raises
+the last number (1.5.4), a few major features the middle one (1.6.0), an
+update with five or more major features the first (2.0.0). Each
 version's line says what changed, in plain words; the decision records
 (`docs/decisions/`) say why.
 

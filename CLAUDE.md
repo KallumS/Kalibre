@@ -24,6 +24,14 @@ renders of what changed, and make sure every change reaches them as the CI's
 
 Write to all of them when something changes.
 
+## Where it was left
+
+1.5.4 in `main` (29 November). The last session's record says what was done,
+what needs trying by hand, and where the chat is backed up:
+[`docs/sessions/2026-11-28.md`](docs/sessions/2026-11-28.md). Read it first.
+Kalibre Player (KallumS/Kalibre-Music-Player) is the player made from Kalibre;
+fixes Kalibre learns may be its too.
+
 ## Working in it
 
 ```sh
@@ -44,10 +52,10 @@ xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreRender
 ## Rules
 
 - **Every change raises the version** (`project(Kalibre VERSION …)` in
-  `CMakeLists.txt`; 1.0.0 from 25 November, the musician's main DAW): the last
-  number for a fix, the middle for something new, the first for a change to
-  how songs are kept or Kalibre is used (a changed mouse gesture is something
-  new: the musician's call, 1.4.0, 0141). Add its line to `docs/CHANGES.md`.
+  `CMakeLists.txt`; 1.0.0 from 25 November, the musician's main DAW), as the
+  musician set out (0145): a **hot fix** raises the last number (x.x.1), **a
+  few major features** the middle one (x.1.x), **five or more major features
+  in one update** the first (1.x.x). Add its line to `docs/CHANGES.md`.
   Mac, Windows and Linux share it: one branch, one version (0137). Docs alone
   don't raise it (they change no Kalibre anyone runs).
 - **A release** is a tag `v<version>` on `main` (`v1.1.0`): CI builds it and

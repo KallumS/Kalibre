@@ -146,3 +146,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0142. Window Off, and using less of the processor and memory](0142-window-off-and-using-less.md)
 - [0143. Plug-in pictures kept only as big as the browser shows them](0143-pictures-kept-small.md)
 - [0144. Plug-in pictures held in memory only while they're shown](0144-pictures-held-only-while-shown.md)
+- [0145. How the version goes up](0145-how-the-version-goes-up.md)

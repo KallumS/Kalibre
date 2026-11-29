@@ -15,6 +15,13 @@ grow and shrink with it.
   smaller if it must be, never stretched; swipe sideways with two fingers to
   move along the rack. Each can move to **its own window**, and **Match
   Loudness** keeps an effect's output as loud as its input.
+- **Pictures of your plug-ins** in the browser, under each one's name: the
+  Plug-in Manager's **Take Pictures** photographs every one in turn, the
+  camera on a plug-in's panel takes one anew; **Pictures** hides them. The
+  browser's headings (MIDI Effects, Instruments, Audio Effects) fold away.
+- **Light on the processor and memory**: the eye on a plug-in's panel turns
+  its window off (it keeps playing); plug-ins scrolled out of view aren't
+  drawn; idle cores rest; undo keeps each plug-in's settings once.
 - **Every performance core**: the tracks' plug-ins play side by side on all
   the Mac's fast cores, as audio threads, exactly as they'd sound on one.
 - A **plug-in scanner** that looks at each plug-in in a helper, so one that
@@ -37,6 +44,9 @@ grow and shrink with it.
   **Drum Pads**, 128 pads of samples or plug-ins, sixteen shown, with choke
   groups, volume, pan, mute and solo on each. Drag a sound from the browser
   onto a pad; **Random Samples** finds a drum of the right kind for each.
+- **Clips as in Ableton Live**: drag a clip by its name bar to move it, lower
+  in it to mark a stretch of time; drag a box in empty space to choose clips;
+  **Join** (⌘J) makes the chosen clips on each track one.
 - **Audio and MIDI on the same track.** Folders inside folders that sum their
   tracks and take plug-ins of their own. Returns and sends. Each track's
   inputs and outputs on its **I/O** button.
@@ -212,8 +222,10 @@ What's done and what isn't, feature by feature: **[docs/FEATURES.md](docs/FEATUR
 
 ## Get it
 
-**Version 1.5.4.** Every change raises the version; what changed in each is
-in [docs/CHANGES.md](docs/CHANGES.md), and About Kalibre says which you have.
+**Version 1.5.4.** Every change raises the version (a hot fix the last
+number, a few major features the middle one, five or more the first); what
+changed in each is in [docs/CHANGES.md](docs/CHANGES.md), and About Kalibre
+says which you have.
 
 **Download it from [Releases](https://github.com/KallumS/Kalibre/releases)**:
 **Kalibre-macOS.dmg** for an Apple silicon Mac, **Kalibre-Windows.zip** for a
