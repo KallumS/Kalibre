@@ -468,6 +468,16 @@ public:
     void mapped (const MidiMapping&, double value);
     void forgetMapping (size_t index);
     void modulateLastTouched (ModKind);
+    // Modulators as devices (0148): added from Add > Kalibre with nothing to move
+    // yet, their kind changed, targets added and taken away, printed into
+    // automation over the chosen clip.
+    static juce::String modulatorKindName (ModKind);   // "LFO", "ADSR Envelope"...
+    Id addModulator (Id track, ModKind);
+    void setModulatorKind (Id track, Id mod, ModKind);
+    void setModulatorOn (Id track, Id mod, bool on);
+    void addModulatorTarget (Id track, Id mod, Id device, int param, const juce::String& name);
+    void removeModulatorTarget (Id track, Id mod, size_t index);
+    void printModulator (Id track, Id mod);
 
     //==========================================================================
     // Snapping.

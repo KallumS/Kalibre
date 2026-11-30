@@ -1,4 +1,6 @@
 #include "Modulation.h"
+#include "Edit.h"
+#include "Playback.h"
 
 #include <algorithm>
 
@@ -175,6 +177,133 @@ double Runner::advance (const Modulator& m, const Clock& clock, double inputLeve
         }
     }
     return current;
+}
+
+//==============================================================================
+// Printing (decision 0148)
+
+std::vector<Point> played (const Modulator& m, const TempoMap& tempo, Tick from, Tick to,
+                           const std::vector<std::pair<double, bool>>& notes, double stepSeconds)
+{
+    std::vector<Point> out;
+    if (to <= from) return out;
+    constexpr double rate = 48000;
+    const int samples = std::max (1, static_cast<int> (std::lround (std::max (0.0005, stepSeconds) * rate)));
+    const double dt = samples / rate;
+    const double start = tempo.secondsAt (from), end = tempo.secondsAt (to);
+    const bool envelope = m.kind == ModKind::Adsr || m.kind == ModKind::Adr;
+    // An envelope begun before the span is heard into it: started a few seconds early.
+    const double first = envelope ? std::max (0.0, start - 8.0) : start;
+    Runner r;
+    r.prepare (rate);
+    size_t next = 0;
+    for (long i = 0;; ++i)
+    {
+        const double s = first + static_cast<double> (i) * dt;
+        if (s >= end - 1e-9) break;
+        double v;
+        if (envelope)
+        {
+            v = r.value();   // where it is at s; the notes in the next few ms start it moving
+            while (next < notes.size() && notes[next].first < s + dt)
+            {
+                if (notes[next].second) r.noteOn(); else r.noteOff();
+                ++next;
+            }
+            r.advance (m, { rate, samples, true, tempo.ticksAt (s) / PPQ, tempo.bpmAt (tempo.tickAt (s)) }, 0);
+        }
+        else
+            v = r.advance (m, { rate, samples, true, tempo.ticksAt (s) / PPQ, tempo.bpmAt (tempo.tickAt (s)) }, 0);
+        if (s < start - 1e-9) continue;
+        const Tick t = std::clamp (tempo.tickAt (s), from, to - 1);
+        if (! out.empty() && out.back().tick >= t) continue;   // at a slow tempo, two steps in one tick
+        out.push_back ({ t, v });
+    }
+    return out;
+}
+
+std::vector<Point> simplified (const std::vector<Point>& in, double tolerance)
+{
+    if (in.size() <= 2) return in;
+    std::vector<char> keep (in.size(), 0);
+    keep.front() = keep.back() = 1;
+    std::vector<std::pair<size_t, size_t>> stack { { 0, in.size() - 1 } };
+    while (! stack.empty())
+    {
+        const auto [a, b] = stack.back();
+        stack.pop_back();
+        if (b <= a + 1) continue;
+        const double span = static_cast<double> (in[b].tick - in[a].tick);
+        double worst = -1;
+        size_t at = a;
+        for (size_t i = a + 1; i < b; ++i)
+        {
+            const double f = span > 0 ? static_cast<double> (in[i].tick - in[a].tick) / span : 0.0;
+            const double d = std::abs (in[i].value - (in[a].value + (in[b].value - in[a].value) * f));
+            if (d > worst) { worst = d; at = i; }
+        }
+        if (worst > tolerance)
+        {
+            keep[at] = 1;
+            stack.push_back ({ a, at });
+            stack.push_back ({ at, b });
+        }
+    }
+    std::vector<Point> out;
+    for (size_t i = 0; i < in.size(); ++i) if (keep[i]) out.push_back (in[i]);
+    return out;
+}
+
+int print (Project& p, Id trackId, Id modId, Tick from, Tick to, const std::vector<double>& bases)
+{
+    auto* t = p.track (trackId);
+    if (! t || to <= from) return 0;
+    auto found = std::find_if (t->modulators.begin(), t->modulators.end(), [modId] (const Modulator& x) { return x.id == modId; });
+    if (found == t->modulators.end() || ! printable (found->kind) || found->targets.empty()) return 0;
+    const Modulator m = *found;
+
+    // What starts its envelopes: the notes the track plays, as the engine hears them.
+    std::vector<std::pair<double, bool>> notes;
+    if (m.kind == ModKind::Adsr || m.kind == ModKind::Adr)
+    {
+        auto compiled = playback::compile (p, *t);
+        std::stable_sort (compiled.midi.begin(), compiled.midi.end(), [] (const playback::MidiMessage& a, const playback::MidiMessage& b)
+                          { return a.seconds != b.seconds ? a.seconds < b.seconds : a.order < b.order; });
+        for (const auto& msg : compiled.midi)
+        {
+            const int status = msg.bytes[0] & 0xf0;
+            if (status == 0x90 && msg.bytes[2] > 0) notes.push_back ({ msg.seconds, true });
+            else if (status == 0x80 || status == 0x90) notes.push_back ({ msg.seconds, false });
+        }
+    }
+    const auto line = simplified (played (m, p.tempo, from, to, notes));
+
+    int written = 0;
+    for (size_t i = 0; i < m.targets.size(); ++i)
+    {
+        const auto& target = m.targets[i];
+        AutoTarget at;
+        at.kind = AutoTarget::Kind::DeviceParam;
+        at.device = target.device;
+        at.param = target.param;
+        at.paramName = target.paramName;
+        const double base = i < bases.size() ? bases[i] : 0.5;
+        auto& lane = edit::laneFor (*t, at, base);
+        if (lane.id == 0) lane.id = p.newId();
+        lane.shown = true;
+        const AutomationLane old = lane;
+        const Tick lead = std::max<Tick> (0, from - 1);
+        auto& pts = lane.points;
+        pts.erase (std::remove_if (pts.begin(), pts.end(), [&] (const AutoPoint& x) { return x.tick >= lead && x.tick <= to; }), pts.end());
+        if (from > 0) pts.push_back ({ lead, edit::valueAt (old, lead, base), 0, false });
+        for (const auto& x : line)
+            pts.push_back ({ x.tick, applied (edit::valueAt (old, x.tick, base), x.value, target.amount), 0, false });
+        pts.push_back ({ to, edit::valueAt (old, to, base), 0, false });
+        std::stable_sort (pts.begin(), pts.end(), [] (const AutoPoint& a, const AutoPoint& b) { return a.tick < b.tick; });
+        ++written;
+    }
+    for (auto& x : t->modulators) if (x.id == modId) x.on = false;
+    return written;
 }
 
 } // namespace kal::modulation

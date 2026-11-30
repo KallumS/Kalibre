@@ -631,8 +631,16 @@ public:
         knob (b, "Decay or release", 0.0, 1.0, 0.001);
         knob (s3, "Sustain or gain", 0.0, 1.0, 0.001);
         knob (amount, "Amount", -1.0, 1.0, 0.01);
-        addAndMakeVisible (shape);
-        addAndMakeVisible (remove);
+        for (auto* b : { &kind, &power, &targetsButton, &print, &shape, &remove }) addAndMakeVisible (b);
+        kind.setTitle ("Kind");
+        kind.onClick = [this] { kindMenu(); };
+        power.setTitle ("Modulator On");
+        power.onClick = [this] { if (auto* m = this->mod()) c.setModulatorOn (trackId, id, ! m->on); };
+        targetsButton.setTitle ("Targets");
+        targetsButton.onClick = [this] { targetsMenu(); };
+        print.setTitle ("Print to Automation");
+        print.onClick = [this] { c.printModulator (trackId, id); };
+        remove.setTitle ("Remove");
         remove.onClick = [this]
         {
             c.apply ("Remove Modulator", [this] (Project& p)
@@ -677,6 +685,10 @@ public:
                 break;
         }
         if (! m->targets.empty()) amount.setValue (m->targets.front().amount, dontSendNotification);
+        kind.setButtonText (String (m->name) + ui::u8 (" \xe2\x96\xbe"));
+        power.setToggleState (m->on, dontSendNotification);
+        targetsButton.setButtonText (targetsText (*m));
+        print.setEnabled (modulation::printable (m->kind));
         static const char* shapes[] { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Random" };
         shape.setButtonText (m->kind == ModKind::Lfo ? String (shapes[(int) m->shape])
                            : m->kind == ModKind::Wavetable ? String ("Table") : String ("Source"));
@@ -721,6 +733,83 @@ public:
         for (auto& t : m->targets) t.amount = amount.getValue();
         c.refresh();
         repaint();
+    }
+
+    // What it moves, each named with its plug-in: "Synth: Cutoff, Synth: Resonance".
+    String targetsText (const Modulator& m) const
+    {
+        if (m.targets.empty()) return "Choose What It Moves";
+        String out;
+        for (auto& t : m.targets)
+        {
+            const auto* d = c.project.device (t.device);
+            out << (out.isEmpty() ? ui::u8 ("\xe2\x86\x92 ") : String (", "))
+                << (d ? String (d->plugin.name) + ": " : String()) << String (t.paramName);
+        }
+        return out;
+    }
+
+    // LFO, envelopes, follower, wavetable: its kind changed, its targets kept (0148).
+    void kindMenu()
+    {
+        auto* m = mod();
+        if (! m) return;
+        PopupMenu menu;
+        for (int k = 0; k < 5; ++k)
+            menu.addItem (Controller::modulatorKindName ((ModKind) k), true, (int) m->kind == k,
+                          [this, k] { c.setModulatorKind (trackId, id, (ModKind) k); });
+        menu.addSeparator();
+        menu.addItem ("On", true, m->on, [this, on = m->on] { c.setModulatorOn (trackId, id, ! on); });
+        menu.addItem ("Print to Automation", modulation::printable (m->kind), false, [this] { c.printModulator (trackId, id); });
+        menu.addItem ("Remove", [this] { remove.triggerClick(); });
+        menu.showMenuAsync (PopupMenu::Options().withTargetComponent (&kind));
+    }
+
+    // What it moves: the last touched control, any control of the track's plug-ins, and those to let go of.
+    void targetsMenu()
+    {
+        auto* m = mod();
+        if (! m) return;
+        PopupMenu menu;
+        const auto lt = c.lastTouched;
+        const bool canTouch = lt.valid() && lt.isPlugin() && c.engine.instance (lt.device) != nullptr;
+        menu.addItem ("Add the Last Touched Control" + (canTouch ? " (" + lt.name + ")" : String()), canTouch, false,
+                      [this, lt] { c.addModulatorTarget (trackId, id, lt.device, lt.param, lt.name); });
+        if (auto* t = c.project.track (trackId))
+        {
+            bool any = false;
+            for (auto& d : t->devices)
+            {
+                auto* inst = c.engine.instance (d.id);
+                if (! inst) continue;
+                PopupMenu params;
+                const auto& ps = inst->getParameters();
+                for (int i = 0; i < ps.size(); ++i)
+                {
+                    const String name = ps[i]->getName (64);
+                    if (name.isEmpty()) continue;
+                    bool already = false;
+                    for (auto& x : m->targets) already = already || (x.device == d.id && x.param == i);
+                    params.addItem (name, ! already, already, [this, dev = d.id, i, name] { c.addModulatorTarget (trackId, id, dev, i, name); });
+                }
+                if (params.getNumItems() == 0) continue;
+                if (! any) menu.addSectionHeader ("Add a Control");
+                any = true;
+                menu.addSubMenu (String (d.plugin.name), params);
+            }
+            if (! any) menu.addItem ("No plug-ins on this track yet", false, false, nullptr);
+        }
+        if (! m->targets.empty())
+        {
+            menu.addSectionHeader ("Stop Moving");
+            for (size_t i = 0; i < m->targets.size(); ++i)
+            {
+                const auto* d = c.project.device (m->targets[i].device);
+                menu.addItem ((d ? String (d->plugin.name) + ": " : String()) + String (m->targets[i].paramName),
+                              [this, i] { c.removeModulatorTarget (trackId, id, i); });
+            }
+        }
+        menu.showMenuAsync (PopupMenu::Options().withTargetComponent (&targetsButton));
     }
 
     void shapeMenu()
@@ -772,17 +861,8 @@ public:
         g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
         auto* m = mod();
         if (! m) return;
-        auto r = getLocalBounds().reduced (8, 4);
-        g.setColour (theme::text);
-        g.setFont (theme::font (theme::bodyPoints, true));
-        g.drawText (String (m->name), r.removeFromTop (theme::px (18)), Justification::centredLeft, true);
-        g.setColour (theme::textSecondary);
-        g.setFont (theme::font (theme::smallPoints));
-        String targets;
-        for (auto& t : m->targets) targets << (targets.isEmpty() ? "" : ", ") << String (t.paramName);
-        g.drawFittedText (ui::u8 ("\xe2\x86\x92 ") + targets, r.removeFromTop (theme::px (14)), Justification::centredLeft, 1);
-        // Its shape, drawn.
-        auto pic = r.removeFromTop (theme::px (34)).toFloat();
+        // Its shape, drawn under the kind and the targets (0148).
+        auto pic = picture.toFloat();
         g.setColour (theme::sunken);
         g.fillRoundedRectangle (pic, 3.0f);
         Path p;
@@ -804,7 +884,8 @@ public:
             const float y = pic.getCentreY() - (float) v * pic.getHeight() * 0.42f;
             if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
         }
-        g.setColour (theme::control);
+        // Off (or printed): its shape greyed, as it isn't heard.
+        g.setColour (m->on ? theme::control : theme::textSecondary);
         g.strokePath (p, PathStrokeType (1.5f));
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
@@ -815,10 +896,21 @@ public:
     void resized() override
     {
         auto r = getLocalBounds().reduced (6, 4);
-        auto top = r.removeFromTop (theme::px (18));
-        remove.setBounds (top.removeFromRight (theme::px (22)));
-        r.removeFromTop (theme::px (14) + theme::px (34) + 2);
-        shape.setBounds (r.removeFromTop (theme::px (22)).reduced (0, 1));
+        auto top = r.removeFromTop (theme::px (22));
+        remove.setBounds (top.removeFromRight (theme::px (24)).reduced (1));
+        power.setBounds (top.removeFromRight (theme::px (24)).reduced (1));
+        kind.setBounds (top.reduced (0, 1));
+        targetsButton.setBounds (r.removeFromTop (theme::px (22)).reduced (0, 1));
+        r.removeFromTop (2);
+        picture = r.removeFromTop (theme::px (30));
+        r.removeFromTop (2);
+        auto row = r.removeFromTop (theme::px (22)).reduced (0, 1);
+        if (shape.isVisible())
+        {
+            shape.setBounds (row.removeFromLeft (row.getWidth() / 2 - 2));
+            row.removeFromLeft (4);
+        }
+        print.setBounds (row);
         const int w = r.getWidth() / 4;
         r.removeFromTop (theme::px (14));   // the knobs' names
         for (auto* k : { &a, &b, &s3, &amount }) k->setBounds (r.removeFromLeft (w));
@@ -827,6 +919,11 @@ public:
     Controller& c;
     Id trackId, id;
     Slider a, b, s3, amount;
+    theme::HouseButton kind { "LFO", "Its kind: LFO, envelope, follower or wavetable. Also On, Print and Remove." };
+    theme::HouseButton power { ui::u8 ("\xe2\x8f\xbb"), "Switch the modulator off (its targets left where they sit) or on." };
+    theme::HouseButton targetsButton { "Choose What It Moves", "What it moves: the last touched control, or any control of this track's plug-ins. Click to add or take away." };
+    theme::HouseButton print { "Print", "Write its movement into automation lanes over the chosen clip, and switch it off." };
+    juce::Rectangle<int> picture;
     theme::HouseButton shape { "Shape", "Its shape, or what it follows." };
     theme::HouseButton remove { ui::u8 ("\xc3\x97"), "Remove this modulator." };
     std::unique_ptr<FileChooser> chooser;
@@ -995,6 +1092,10 @@ void DeviceRack::addMenu (Controller& c, Id track, Component* target)
         kalibre.addSectionHeader (pluginmenu::heading (part));
         for (PopupMenu::MenuItemIterator it (*items); it.next();) kalibre.addItem (it.getItem());
     }
+    // Modulators (0148): added to the track with nothing to move yet; their Targets choose.
+    kalibre.addSectionHeader ("Modulators");
+    for (int k = 0; k < 5; ++k)
+        kalibre.addItem (Controller::modulatorKindName ((ModKind) k), [&c, track, k] { c.addModulator (track, (ModKind) k); });
     PopupMenu m;
     m.addSubMenu ("MIDI Effects", midi, midi.getNumItems() > 0);
     m.addSubMenu ("Instruments", instruments, instruments.getNumItems() > 0);
@@ -1017,7 +1118,7 @@ void DeviceRack::changeListenerCallback (ChangeBroadcaster*)
         shape << (int64) t->id << ":";
         for (auto& d : t->devices) shape << (int64) d.id << (d.active ? "a" : "o") << (c.engine.instance (d.id) ? "i" : "-") << ",";
         shape << "|";
-        for (auto& m : t->modulators) shape << (int64) m.id << ",";
+        for (auto& m : t->modulators) shape << (int64) m.id << (m.on ? "+" : "-") << (int) m.kind << "/" << (int) m.targets.size() << ",";
     }
     closeStaleWindows();
     if (shape != shownShape) rebuild();
@@ -1055,7 +1156,7 @@ void DeviceRack::rebuild()
         {
             auto* p = modulators.add (new ModulatorPanel (c, t->id, m.id));
             strip.addAndMakeVisible (p);
-            shape << (int64) m.id << ",";
+            shape << (int64) m.id << (m.on ? "+" : "-") << (int) m.kind << "/" << (int) m.targets.size() << ",";
         }
     }
     shownShape = shape;

@@ -7,6 +7,20 @@ update with five or more major features the first (2.0.0). Each
 version's line says what changed, in plain words; the decision records
 (`docs/decisions/`) say why.
 
+## 1.7.0 (30 November 2026)
+
+- New: **modulators under + Add > Kalibre > Modulators** (LFO, ADSR
+  Envelope, ADR Envelope, Envelope Follower, Wavetable; 0148). Each appears
+  at the left of the device rack: click its name to change its kind (what
+  it moves is kept), click **Choose What It Moves** to add the last touched
+  control or any control of the track's plug-ins, or to let one go. ⏻
+  switches it off and on.
+- New: **Print** on a modulator writes its movement into automation lanes
+  over the chosen clip, then switches the modulator off so it isn't heard
+  twice. One undo takes it back. (An Envelope Follower can't be printed.)
+- Fixed: a modulator removed or switched off leaves its control where it
+  sat before; it used to stay wherever the modulator last pushed it.
+
 ## 1.6.0 (29 November 2026)
 
 - New: **AutoCC** as a device (Add > Kalibre, a MIDI effect; 0147). Put it

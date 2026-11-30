@@ -149,3 +149,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0145. How the version goes up](0145-how-the-version-goes-up.md)
 - [0146. Middle C is C3](0146-middle-c-is-c3.md)
 - [0147. AutoCC as a device](0147-autocc-as-a-device.md)
+- [0148. Modulators as devices, and printing them](0148-modulators-as-devices.md)

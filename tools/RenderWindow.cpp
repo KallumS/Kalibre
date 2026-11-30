@@ -960,6 +960,31 @@ int main (int argc, char** argv)
             edit::removeTrack (c.project, at);
             c.refresh();
         }
+        // Modulators in the rack (decision 0148): an LFO on the Synth's cutoff and
+        // resonance, an ADSR on its volume, and a wavetable printed (off, grey).
+        {
+            const Id mt = edit::addTrack (c.project, TrackKind::Track, "Pad");
+            const Id synth = edit::addDevice (c.project, mt, synthRef(), DeviceRole::Instrument);
+            c.focusTrack = mt;
+            c.zoneTab = ZoneTab::Devices;
+            c.refresh();
+            auto name = [&] (int param) { auto* inst = engine.instance (synth); auto* p = inst ? inst->getParameters()[param] : nullptr; return p ? p->getName (64) : String ("Control"); };
+            const Id lfo = c.addModulator (mt, ModKind::Lfo);
+            c.addModulatorTarget (mt, lfo, synth, 2, name (2));
+            c.addModulatorTarget (mt, lfo, synth, 3, name (3));
+            const Id env = c.addModulator (mt, ModKind::Adsr);
+            c.addModulatorTarget (mt, env, synth, 0, name (0));
+            const Id table = c.addModulator (mt, ModKind::Wavetable);
+            c.addModulatorTarget (mt, table, synth, 4, name (4));
+            c.setModulatorOn (mt, table, false);
+            window.lowerHeight = 420;
+            c.refresh();
+            for (int i = 0; i < 6; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);
+            shoot ("21c-modulators");
+            window.lowerHeight = 320;
+            edit::removeTrack (c.project, mt);
+            c.refresh();
+        }
         // Instant Virtual Instrument in the rack (decision 0067), its demo loaded.
         {
             const Id it = edit::addTrack (c.project, TrackKind::Track, "Instant");

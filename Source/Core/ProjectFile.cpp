@@ -61,7 +61,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (AutomationLane, id, target, poi
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (ModTarget, device, param, amount, paramName)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Modulator, id, kind, name, shape, rateHz, sync, syncBeats, phase, bipolar,
                                                  attack, decay, sustain, release, sourceTrack, followAttack, followRelease,
-                                                 followGain, table, tableFile, targets)
+                                                 followGain, table, tableFile, targets, on)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (ArtOutput, kind, number, value)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Articulation, name, keyswitch, keyswitchVelocity, cc, ccValue, program, channel,
                                                  delayMs, colour, more)

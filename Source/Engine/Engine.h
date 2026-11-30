@@ -56,6 +56,9 @@ public:
     void sync (const Project&, Id liveTrack, const juce::File& projectFolder);
 
     juce::AudioPluginInstance* instance (Id device) const;
+    // Where a parameter sits before its track's modulators move it (0148): their
+    // base while modulated, else its value now.
+    float modulationBase (Id track, Id device, int param, float fallback = 0.5f) const;
     // Load (decision 0038): each track's plug-ins' share of real time, and blocks that came late.
     double trackCpu (Id track) const;
     // What Match Loudness is doing to a device's output now, in dB (decision 0056).

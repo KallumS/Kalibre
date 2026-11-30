@@ -19,6 +19,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace kal::modulation
@@ -83,6 +84,39 @@ private:
     double nextRandom();
     double runEnvelope (const Modulator&, double seconds, bool sustainStage);
 };
+
+//==============================================================================
+// Printing (decision 0148): a modulator played through a stretch of the song
+// off the audio thread, as the engine would play it, and written into its
+// targets' automation lanes.
+
+struct Point
+{
+    Tick tick = 0;
+    double value = 0;
+};
+
+// Whether a kind can be printed: the follower hears sound only as it plays.
+inline bool printable (ModKind k) { return k != ModKind::EnvelopeFollower; }
+
+// The modulator's value from `from` to `to`, a point every few milliseconds
+// (the engine's own steps are a block, about 10 ms), its envelopes started by
+// `notes` (seconds, true for a note-on, in time order).
+std::vector<Point> played (const Modulator&, const TempoMap&, Tick from, Tick to,
+                           const std::vector<std::pair<double, bool>>& notes, double stepSeconds = 0.004);
+
+// The same line in fewer points: a point is left out where the line through
+// its neighbours passes within `tolerance` of it. The first and last stay.
+std::vector<Point> simplified (const std::vector<Point>&, double tolerance = 0.002);
+
+// Writes modulator `mod` of track `track` into a lane for each of its
+// targets from `from` to `to`, and switches it off so it isn't heard twice.
+// Each target's lane keeps its points outside the span; inside, it's the
+// lane's own value (or `bases[i]`, where the parameter sat, for a target
+// with no lane yet) moved by the modulator. The track's notes start its
+// envelopes. Returns the lanes written; 0 (nothing changed) for a follower,
+// a modulator with no targets, or an empty span.
+int print (Project&, Id track, Id mod, Tick from, Tick to, const std::vector<double>& bases);
 
 // A parameter's value with its modulators applied, clamped to 0-1.
 inline double applied (double base, double modulatorValue, double amount)

@@ -1028,6 +1028,7 @@ what it makes into your song, is in **[the devices manual](DEVICES.md)**.
 | **Note Splitter** | MIDI effect | A chord's notes, top to bottom, each to another track. |
 | **Instant Virtual Instrument** | Instrument | Builds an instrument from a sample, in its own window. |
 | **ScaleView** | MIDI effect | Shows the scale and names the chord played through it; the sound is unchanged. Put it before the instrument. |
+| **Modulators**: LFO, ADSR Envelope, ADR Envelope, Envelope Follower, Wavetable | Modulator | Move any control of the track's plug-ins up and down by themselves; shown at the left of the rack. [Section 12](#modulators). |
 | **Midi Evolver**, **Transient Shuffler**, **Reese Basser**, **Reverberator**, **Instrument Creator** | Various | The family's JSFX, exactly as REAPER runs them, each with its own window. Their sliders are parameters you can automate. |
 | **AutoCC** | MIDI effect | Plays CC curves while you hold keys, so you needn't ride the mod wheel: CC1, CC11, CC7, CC21 and up to three of your own rise, hold and fall with each note. Put it before the instrument; choose Strings, Brass or Woodwinds in its window. [In detail](DEVICES.md#autocc). |
 | **Midular**, **MIDI Production Center** | MIDI effects | MIDI samplers: right-click > **Load the Chosen MIDI Clip** (MIDI Production Center's own **Load Item** button works too). The phrase is saved with the song. |
@@ -1358,14 +1359,36 @@ Automation > **Mode** (or the track menu > Automation):
 
 ### Modulators
 
-Shown in the device rack. Each pushes a parameter up and down by an
-**Amount** from where it sits:
+![A modulator in the device rack](guide/modulators.png)
+
+**+ Add > Kalibre > Modulators** adds one to the chosen track: **LFO**,
+**ADSR Envelope**, **ADR Envelope**, **Envelope Follower** or **Wavetable**.
+(Or Automation > **Modulate**, which adds one already moving the last
+touched control.) Modulators sit at the left of the device rack, one panel
+each:
+
+| Part | Does |
+| --- | --- |
+| **Its name ▾** | Click to change its kind: what it moves and its settings are kept. Also **On**, **Print to Automation** and **Remove**. |
+| **⏻** | Off and on. Off, the controls it moved go back where they sat, and its shape is grey. |
+| **×** | Removes it. |
+| **Choose What It Moves** (or **→** what it moves) | Click: **Add the Last Touched Control**; any control of the track's plug-ins, a submenu for each plug-in; and, under **Stop Moving**, each one it moves, to let go of. Each is named with its plug-in ("Kalibre Synth: Cutoff"). |
+| **Shape** | An LFO's shape and Sync to the Tempo; a wavetable's sample; what a follower follows. |
+| **Print** | Writes its movement into automation lanes, one for each control it moves, over the chosen clip, then switches it off so it isn't heard twice. Click a clip in the arrangement first. ⏻ turns it on again; ⌘Z takes the print back. |
+
+Each pushes a control up and down by an **Amount** from where it sits:
 
 - **LFO**: six shapes (Sine, Triangle, Saw Up, Saw Down, Square, Random),
   free or **Sync to the Tempo**.
 - **ADSR / ADR envelopes**, started by the track's notes.
 - **Envelope Follower**: the level of this track or another.
 - **Wavetable**: a cycle drawn, or a sample's shape.
+
+**Printing** plays the modulator through the clip exactly as you'd hear
+it: a synced LFO lines up with the bars, envelopes start on the track's own
+notes. Where a lane was already drawn, the modulation moves it; outside the
+clip the lane is untouched. An Envelope Follower can't be printed (it
+follows sound as it plays).
 
 ---
 

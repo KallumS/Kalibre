@@ -26,9 +26,10 @@ Write to all of them when something changes.
 
 ## Where it was left
 
-1.6.0 (29 November): middle C named C3, and AutoCC as a device. The last
+1.7.0 (30 November): modulators under Add > Kalibre, their kind and targets
+chosen in the rack, and Print to Automation over the chosen clip. The last
 session's record says what was done, what needs trying by hand, and where
-it stands: [`docs/sessions/2026-11-29.md`](docs/sessions/2026-11-29.md).
+it stands: [`docs/sessions/2026-11-30.md`](docs/sessions/2026-11-30.md).
 Read it first.
 Kalibre Player (KallumS/Kalibre-Music-Player) is the player made from Kalibre;
 fixes Kalibre learns may be its too.

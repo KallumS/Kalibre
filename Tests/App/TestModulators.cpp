@@ -1,0 +1,175 @@
+// Modulators as devices (decision 0148): added from Add > Kalibre, their kind
+// and targets chosen in the rack, printed into automation over a clip.
+
+#include "Check.h"
+#include "Controller.h"
+#include "DeviceRack.h"
+#include "Edit.h"
+#include "Engine.h"
+#include "PluginManager.h"
+#include "PluginMenu.h"
+#include "Theme.h"
+
+using namespace kal;
+using namespace juce;
+
+namespace
+{
+const Modulator* firstModulator (const Controller& c, Id track)
+{
+    const auto* t = c.project.track (track);
+    return t && ! t->modulators.empty() ? &t->modulators.front() : nullptr;
+}
+} // namespace
+
+TEST ("modulators: added with nothing to move, a control chosen, the kind changed with its targets kept, each one undo step")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Bass");
+    const Id dev = edit::addDevice (c.project, t, synthRef(), DeviceRole::Instrument);
+    c.focusTrack = t;
+    c.refresh();
+
+    const Id mod = c.addModulator (t, ModKind::Lfo);
+    CHECK (mod != 0);
+    const auto* m = firstModulator (c, t);
+    CHECK (m != nullptr);
+    if (! m) return;
+    CHECK (m->targets.empty());
+    CHECK (m->on);
+    CHECK_EQ (m->name, std::string ("LFO"));
+
+    c.addModulatorTarget (t, mod, dev, 2, "Cutoff");
+    c.addModulatorTarget (t, mod, dev, 2, "Cutoff");   // once is enough
+    m = firstModulator (c, t);
+    CHECK_EQ (m->targets.size(), size_t (1));
+
+    c.setModulatorKind (t, mod, ModKind::Adsr);
+    m = firstModulator (c, t);
+    CHECK (m->kind == ModKind::Adsr);
+    CHECK_EQ (m->name, std::string ("ADSR"));
+    CHECK_EQ (m->targets.size(), size_t (1));
+
+    c.setModulatorKind (t, mod, ModKind::Wavetable);
+    CHECK (! firstModulator (c, t)->table.empty());   // a wavetable has a shape to play
+
+    CHECK (c.undo());
+    CHECK (firstModulator (c, t)->kind == ModKind::Adsr);
+    c.removeModulatorTarget (t, mod, 0);
+    CHECK (firstModulator (c, t)->targets.empty());
+    CHECK (c.undo());
+    CHECK (c.undo());
+    CHECK (c.undo());
+    CHECK (firstModulator (c, t)->targets.empty());
+    CHECK (c.undo());
+    CHECK (firstModulator (c, t) == nullptr);
+}
+
+TEST ("modulators: printed over the chosen clip into a lane, switched off, the control left where it sat")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Bass");
+    const Id dev = edit::addDevice (c.project, t, synthRef(), DeviceRole::Instrument);
+    Clip clip;
+    clip.id = c.project.newId();
+    clip.start = PPQ * 4;
+    clip.length = PPQ * 8;
+    c.project.track (t)->clips().push_back (clip);
+    c.focusTrack = t;
+    c.refresh();
+    auto* inst = engine.instance (dev);
+    CHECK (inst != nullptr);
+    if (! inst) return;
+    auto* param = inst->getParameters()[2];
+    param->setValue (0.4f);
+
+    const Id mod = c.addModulator (t, ModKind::Lfo);
+    c.addModulatorTarget (t, mod, dev, 2, param->getName (64));
+    c.apply ("Square", [&] (Project& p)
+    {
+        auto& m = p.track (t)->modulators.front();
+        m.shape = LfoShape::Square;
+        m.syncBeats = 2;
+        m.targets.front().amount = 0.5;
+    });
+    param->setValue (0.83f);   // where a block of modulation left it
+
+    // Nothing chosen: nothing printed.
+    c.printModulator (t, mod);
+    CHECK (c.project.track (t)->automation.empty());
+    CHECK (firstModulator (c, t)->on);
+
+    c.selectedClips = { clip.id };
+    c.printModulator (t, mod);
+    const auto* track = c.project.track (t);
+    CHECK_EQ (track->automation.size(), size_t (1));
+    if (track->automation.empty()) return;
+    const auto& lane = track->automation.front();
+    CHECK (lane.target.device == dev);
+    CHECK_EQ (lane.target.param, 2);
+    CHECK (lane.shown);
+    // From where it sat (0.4), half its range up and down, a beat each way.
+    CHECK (std::abs (edit::valueAt (lane, PPQ * 4 + PPQ / 2, 0) - 0.9) < 1e-3);
+    CHECK (std::abs (edit::valueAt (lane, PPQ * 5 + PPQ / 2, 0) - 0.0) < 1e-3);
+    CHECK (std::abs (edit::valueAt (lane, PPQ * 2, 0) - 0.4) < 1e-3);
+    CHECK (std::abs (edit::valueAt (lane, PPQ * 14, 0) - 0.4) < 1e-3);
+    CHECK (! firstModulator (c, t)->on);
+    CHECK (std::abs (param->getValue() - 0.4f) < 1e-3);   // let go of, back where it sat
+
+    // One undo step brings the modulator back on, and no lane.
+    CHECK (c.undo());
+    CHECK (c.project.track (t)->automation.empty());
+    CHECK (firstModulator (c, t)->on);
+}
+
+TEST ("modulators: a follower isn't printed; the rack shows each modulator's kind, targets by plug-in, and Print")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Bass");
+        const Id dev = edit::addDevice (c.project, t, synthRef(), DeviceRole::Instrument);
+        Clip clip;
+        clip.id = c.project.newId();
+        clip.length = PPQ * 4;
+        c.project.track (t)->clips().push_back (clip);
+        c.focusTrack = t;
+        c.refresh();
+        const Id mod = c.addModulator (t, ModKind::EnvelopeFollower);
+        c.addModulatorTarget (t, mod, dev, 2, "Cutoff");
+        c.selectedClips = { clip.id };
+        c.printModulator (t, mod);
+        CHECK (c.project.track (t)->automation.empty());
+        CHECK (firstModulator (c, t)->on);
+
+        c.setModulatorKind (t, mod, ModKind::Lfo);
+        DeviceRack rack (c);
+        rack.setSize (1400, 300);
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        std::map<String, String> buttons;   // title: text
+        std::function<void (Component&)> find = [&] (Component& in)
+        {
+            for (auto* ch : in.getChildren())
+            {
+                if (auto* b = dynamic_cast<Button*> (ch); b && b->isVisible()) buttons[b->getTitle()] = b->getButtonText();
+                find (*ch);
+            }
+        };
+        find (rack);
+        CHECK (buttons.count ("Kind") && buttons["Kind"].startsWith ("LFO"));
+        CHECK (buttons.count ("Targets") && buttons["Targets"].contains (String (c.project.device (dev)->plugin.name) + ": Cutoff"));
+        CHECK (buttons.count ("Print to Automation"));
+        CHECK (buttons.count ("Modulator On"));
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}

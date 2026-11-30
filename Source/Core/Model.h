@@ -354,6 +354,7 @@ struct Modulator
     Id id = 0;
     ModKind kind = ModKind::Lfo;
     std::string name;
+    bool on = true;             // off: heard nowhere, its targets left where they sat (printed, 0148)
 
     // LFO and wavetable
     LfoShape shape = LfoShape::Sine;

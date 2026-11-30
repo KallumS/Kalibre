@@ -25,6 +25,11 @@ Each section ends with what has been tried and what hasn't.
 | [Instant Virtual Instrument](#instant-virtual-instrument) | [Multiband](#multiband) | [ScaleView](#scaleview) | |
 | [X/Y Morph (instrument)](#xy-morph) | [Stereo Split](#stereo-split) | | |
 
+**Modulators** (LFO, ADSR and ADR envelopes, Envelope Follower, Wavetable)
+are under **+ Add > Kalibre > Modulators** too: they make no sound, and move
+other devices' controls. They're Kalibre's own (no family project), in the
+[User Guide, Section 12](USER-GUIDE.md#modulators) (0012, 0148).
+
 **Every device** has the rack's own buttons (⏻ off, B bypass, Set A/B,
 Presets, ⧉ its own window, … its menu: [User Guide, Section 8](USER-GUIDE.md#8-plug-ins-and-devices)),
 and **every one of its controls is a parameter**: it can be automated,

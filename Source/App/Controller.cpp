@@ -13,6 +13,7 @@
 
 #include "AudioTools.h"
 #include "Capture.h"
+#include "Modulation.h"
 #include "Comp.h"
 #include "MidiLearn.h"
 #include "Mpe.h"
@@ -2738,6 +2739,147 @@ void Controller::modulateLastTouched (ModKind kind)
         t->modulators.push_back (m);
     });
     say ("Modulating " + lt.name + ". Its amount and shape are under Modulators in the device rack.");
+}
+
+//==============================================================================
+// Modulators as devices (0148)
+
+namespace
+{
+const char* shortModName (ModKind k)
+{
+    static const char* names[] { "LFO", "ADSR", "ADR", "Follower", "Wavetable" };
+    return names[std::clamp ((int) k, 0, 4)];
+}
+
+Modulator* findModulator (Project& p, Id track, Id mod)
+{
+    if (auto* t = p.track (track))
+        for (auto& m : t->modulators) if (m.id == mod) return &m;
+    return nullptr;
+}
+
+void giveTable (Modulator& m)
+{
+    if (m.kind == ModKind::Wavetable && m.table.empty())
+        for (int i = 0; i < 64; ++i) m.table.push_back ((float) std::sin (i / 64.0 * MathConstants<double>::twoPi));
+}
+} // namespace
+
+String Controller::modulatorKindName (ModKind k)
+{
+    static const char* names[] { "LFO", "ADSR Envelope", "ADR Envelope", "Envelope Follower", "Wavetable" };
+    return names[std::clamp ((int) k, 0, 4)];
+}
+
+Id Controller::addModulator (Id track, ModKind kind)
+{
+    if (! project.track (track)) return 0;
+    Id made = 0;
+    apply ("Add " + modulatorKindName (kind), [&] (Project& p)
+    {
+        auto* t = p.track (track);
+        if (! t) return;
+        Modulator m;
+        m.id = made = p.newId();
+        m.kind = kind;
+        m.name = shortModName (kind);
+        giveTable (m);
+        t->modulators.push_back (m);
+    });
+    if (made != 0)
+        say (modulatorKindName (kind) + " added, on the left of the device rack. Click its Targets to choose what it moves.");
+    return made;
+}
+
+void Controller::setModulatorKind (Id track, Id mod, ModKind kind)
+{
+    apply ("Modulator Kind", [=] (Project& p)
+    {
+        auto* m = findModulator (p, track, mod);
+        if (! m || m->kind == kind) return;
+        if (m->name == shortModName (m->kind)) m->name = shortModName (kind);
+        m->kind = kind;
+        giveTable (*m);
+    });
+}
+
+void Controller::setModulatorOn (Id track, Id mod, bool on)
+{
+    apply (on ? "Modulator On" : "Modulator Off", [=] (Project& p)
+    {
+        if (auto* m = findModulator (p, track, mod)) m->on = on;
+    });
+}
+
+void Controller::addModulatorTarget (Id track, Id mod, Id device, int param, const String& name)
+{
+    apply ("Modulate " + name, [=] (Project& p)
+    {
+        auto* m = findModulator (p, track, mod);
+        if (! m) return;
+        for (auto& t : m->targets) if (t.device == device && t.param == param) return;
+        // A new target moves as far as the others (one Amount knob moves them all).
+        const double amount = m->targets.empty() ? 0.25 : m->targets.front().amount;
+        m->targets.push_back ({ device, param, amount, name.toStdString() });
+    });
+}
+
+void Controller::removeModulatorTarget (Id track, Id mod, size_t index)
+{
+    apply ("Stop Modulating", [=] (Project& p)
+    {
+        if (auto* m = findModulator (p, track, mod); m && index < m->targets.size())
+            m->targets.erase (m->targets.begin() + (std::ptrdiff_t) index);
+    });
+}
+
+void Controller::printModulator (Id track, Id mod)
+{
+    const auto* m = findModulator (project, track, mod);
+    if (! m) return;
+    const String name (m->name);
+    if (! modulation::printable (m->kind))
+    {
+        say ("An Envelope Follower moves with the sound as it plays, so it can't be printed. An LFO, envelope or wavetable can.", true);
+        return;
+    }
+    if (m->targets.empty())
+    {
+        say ("Give " + name + " something to move first: click its Targets button.", true);
+        return;
+    }
+    // Over the chosen clips: this track's, else any track's.
+    Tick from = 0, to = 0;
+    for (bool anyTrack : { false, true })
+    {
+        bool found = false;
+        for (const auto& t : project.tracks)
+        {
+            if (! anyTrack && t.id != track) continue;
+            for (const auto& c : t.clips())
+                if (selectedClips.count (c.id))
+                {
+                    from = found ? std::min (from, c.start) : c.start;
+                    to = found ? std::max (to, c.end()) : c.end();
+                    found = true;
+                }
+        }
+        if (found) break;
+    }
+    if (to <= from)
+    {
+        say ("Choose a clip in the arrangement first: " + name + " is printed over its length.", true);
+        return;
+    }
+    std::vector<double> bases;
+    for (const auto& t : m->targets) bases.push_back (engine.modulationBase (track, t.device, t.param));
+    int lanes = 0;
+    apply ("Print " + name + " to Automation", [&] (Project& p) { lanes = modulation::print (p, track, mod, from, to, bases); });
+    if (lanes > 0)
+        say ("Printed " + name + " into " + String (lanes) + (lanes == 1 ? " automation lane" : " automation lanes")
+             + " over the chosen clip, and switched it off so it isn't heard twice. Its power button turns it on again.",
+             false, true);
 }
 
 //==============================================================================
