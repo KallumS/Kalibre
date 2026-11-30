@@ -19,7 +19,7 @@ renders of what changed, and make sure every change reaches them as the CI's
 - [`docs/sessions/`](docs/sessions/): one log per working session.
 - [`docs/uat/`](docs/uat/): user acceptance tests, songs made in the real app, with its pictures (0109).
 - [`docs/UPDATING-ENGINES.md`](docs/UPDATING-ENGINES.md): bringing the family's engines up to date (`tools/update_engines.py`).
-- [`docs/CHANGES.md`](docs/CHANGES.md): what changed in each version; a line for every change (the version goes up each time).
+- [`docs/CHANGES.md`](docs/CHANGES.md): what changed, by day; a line for every change (Kalibre is numbered by build, 0151).
 - [`docs/AGENTS.md`](docs/AGENTS.md): what AI agents can do in Kalibre through MCP (0099); add a tool there when you add one.
 
 Write to all of them when something changes.
@@ -29,10 +29,10 @@ Write to all of them when something changes.
 30 November: modulators under Add > Kalibre, their kind and targets chosen
 in the rack, Print to Automation over the chosen clip (1.7.0), a Drawn
 Wavetable drawn with the mouse (1.8.0), Random Shape (1.9.0); then Kalibre
-numbered by build (Build 372, 0151) instead. The last
-session's record says what was done, what needs trying by hand, and where
-it stands: [`docs/sessions/2026-11-30.md`](docs/sessions/2026-11-30.md).
-Read it first.
+numbered by build (Build 375 on CI, 0151) instead, all in pull request
+#41. The last session's record says what was done, what needs trying by
+hand, and where it stands: [`docs/sessions/2026-11-30.md`](docs/sessions/2026-11-30.md)
+(its chat: `2026-11-30-chat-history.md`). Read it first.
 Kalibre Player (KallumS/Kalibre-Music-Player) is the player made from Kalibre;
 fixes Kalibre learns may be its too.
 

@@ -1359,7 +1359,7 @@ Automation > **Mode** (or the track menu > Automation):
 
 ### Modulators
 
-![A modulator in the device rack](guide/modulators.png)
+![Modulators in the device rack: an LFO, an ADSR envelope, a Drawn Wavetable and a Random Shape](guide/modulators.png)
 
 **+ Add > Kalibre > Modulators** adds one to the chosen track: **LFO**,
 **ADSR Envelope**, **ADR Envelope**, **Envelope Follower**, **Drawn Wavetable**,
@@ -1378,6 +1378,7 @@ each:
 | **Its shape** | A picture of how it moves. A Drawn Wavetable's is drawn on: drag across it with the mouse, or Shift-drag for a straight line. Each drag is one undo step. |
 | **Shape** | An LFO's shape and Sync to the Tempo; what a follower follows; a wavetable's **Load a Sample as the Shape…**, Sync to the Tempo, **New Random Shape**, **Smooth the Shape**, **Start Again from a Sine** and **Flat Line**. |
 | **Print** | Writes its movement into automation lanes, one for each control it moves, over the chosen clip, then switches it off so it isn't heard twice. Click a clip in the arrangement first. ⏻ turns it on again; ⌘Z takes the print back. |
+| **The four knobs** (two by two) | An LFO or wavetable: **Rate** (or how many beats a cycle, synced), **Phase** (where in the cycle it starts), **Both Ways** (up and down from where the control sits, or only up) and **Amount**. An envelope: **Attack**, **Decay**, **Sustain**, **Amount**. A follower: **Attack**, **Release**, **Gain**, **Amount**. |
 
 Each pushes a control up and down by an **Amount** from where it sits:
 
@@ -1387,6 +1388,8 @@ Each pushes a control up and down by an **Amount** from where it sits:
 - **Envelope Follower**: the level of this track or another.
 - **Drawn Wavetable**: one cycle of any shape you draw with the mouse, or a
   sample's shape, played like an LFO.
+- **Random Shape**: a Drawn Wavetable whose shape is made by chance (smooth
+  waves, steps, ramps and holds), a new one each time you choose it.
 
 **Printing** plays the modulator through the clip exactly as you'd hear
 it: a synced LFO lines up with the bars, envelopes start on the track's own
