@@ -42,8 +42,8 @@ TEST ("modulators: added with nothing to move, a control chosen, the kind change
     CHECK (m->on);
     CHECK_EQ (m->name, std::string ("LFO"));
 
-    c.addModulatorTarget (t, mod, dev, 2, "Cutoff");
-    c.addModulatorTarget (t, mod, dev, 2, "Cutoff");   // once is enough
+    c.addModulatorTarget (t, mod, dev, 6, "Cutoff");
+    c.addModulatorTarget (t, mod, dev, 6, "Cutoff");   // once is enough
     m = firstModulator (c, t);
     CHECK_EQ (m->targets.size(), size_t (1));
 
@@ -86,11 +86,11 @@ TEST ("modulators: printed over the chosen clip into a lane, switched off, the c
     auto* inst = engine.instance (dev);
     CHECK (inst != nullptr);
     if (! inst) return;
-    auto* param = inst->getParameters()[2];
+    auto* param = inst->getParameters()[6];
     param->setValue (0.4f);
 
     const Id mod = c.addModulator (t, ModKind::Lfo);
-    c.addModulatorTarget (t, mod, dev, 2, param->getName (64));
+    c.addModulatorTarget (t, mod, dev, 6, param->getName (64));
     c.apply ("Square", [&] (Project& p)
     {
         auto& m = p.track (t)->modulators.front();
@@ -112,7 +112,7 @@ TEST ("modulators: printed over the chosen clip into a lane, switched off, the c
     if (track->automation.empty()) return;
     const auto& lane = track->automation.front();
     CHECK (lane.target.device == dev);
-    CHECK_EQ (lane.target.param, 2);
+    CHECK_EQ (lane.target.param, 6);
     CHECK (lane.shown);
     // From where it sat (0.4), half its range up and down, a beat each way.
     CHECK (std::abs (edit::valueAt (lane, PPQ * 4 + PPQ / 2, 0) - 0.9) < 1e-3);
@@ -146,7 +146,7 @@ TEST ("modulators: a follower isn't printed; the rack shows each modulator's kin
         c.focusTrack = t;
         c.refresh();
         const Id mod = c.addModulator (t, ModKind::EnvelopeFollower);
-        c.addModulatorTarget (t, mod, dev, 2, "Cutoff");
+        c.addModulatorTarget (t, mod, dev, 6, "Cutoff");
         c.selectedClips = { clip.id };
         c.printModulator (t, mod);
         CHECK (c.project.track (t)->automation.empty());

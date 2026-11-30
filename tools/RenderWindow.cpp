@@ -970,12 +970,12 @@ int main (int argc, char** argv)
             c.refresh();
             auto name = [&] (int param) { auto* inst = engine.instance (synth); auto* p = inst ? inst->getParameters()[param] : nullptr; return p ? p->getName (64) : String ("Control"); };
             const Id lfo = c.addModulator (mt, ModKind::Lfo);
-            c.addModulatorTarget (mt, lfo, synth, 2, name (2));
-            c.addModulatorTarget (mt, lfo, synth, 3, name (3));
+            c.addModulatorTarget (mt, lfo, synth, 6, name (6));
+            c.addModulatorTarget (mt, lfo, synth, 7, name (7));
             const Id env = c.addModulator (mt, ModKind::Adsr);
-            c.addModulatorTarget (mt, env, synth, 0, name (0));
+            c.addModulatorTarget (mt, env, synth, 4, name (4));
             const Id table = c.addModulator (mt, ModKind::Wavetable);
-            c.addModulatorTarget (mt, table, synth, 4, name (4));
+            c.addModulatorTarget (mt, table, synth, 5, name (5));
             c.setModulatorOn (mt, table, false);
             window.lowerHeight = 420;
             c.refresh();
