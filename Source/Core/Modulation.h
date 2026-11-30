@@ -36,6 +36,15 @@ double tableAt (const std::vector<float>&, double phase);
 // points, normalised to -1..1. This is how a sample becomes a modulation curve.
 std::vector<float> tableFromSamples (const float* samples, int frames, int size = 512);
 
+// Drawing a wavetable with the mouse (decision 0149). Phases are 0-1 across
+// the cycle (past 1 goes on from the start), values -1..1.
+// A straight line from (phaseA, valueA) to (phaseB, valueB), each point under it set.
+void drawLine (std::vector<float>& table, double phaseA, double valueA, double phaseB, double valueB);
+// The shape smoothed a little, around the cycle.
+std::vector<float> smoothed (const std::vector<float>&);
+// A table fine enough to draw on (256 points or more), the same shape.
+std::vector<float> drawable (const std::vector<float>&);
+
 struct Clock
 {
     double sampleRate = 48000;

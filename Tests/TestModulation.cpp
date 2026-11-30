@@ -225,3 +225,56 @@ TEST ("print: a follower can't be, and nothing changes")
     CHECK_EQ (print (p, track.id, track.modulators.front().id, PPQ * 4, PPQ * 8, { 0.5 }), 0);
     CHECK (p == before);
 }
+
+//==============================================================================
+// Drawing a wavetable's shape with the mouse (decision 0149)
+
+TEST ("draw: a line drawn across a stretch of the table sets each point under it, the rest untouched")
+{
+    std::vector<float> t (100, 0.0f);
+    drawLine (t, 0.2, -1.0, 0.4, 1.0);
+    CHECK (std::abs (t[20] + 1.0f) < 1e-6f);
+    CHECK (std::abs (t[30] - 0.0f) < 0.06f);
+    CHECK (std::abs (t[40] - 1.0f) < 1e-6f);
+    CHECK_EQ (t[19], 0.0f);
+    CHECK_EQ (t[41], 0.0f);
+    // Backwards (dragged right to left) is the same line.
+    std::vector<float> u (100, 0.0f);
+    drawLine (u, 0.4, 1.0, 0.2, -1.0);
+    CHECK (t == u);
+    // Values past the top and bottom are held to -1..1.
+    drawLine (t, 0.9, 3.0, 0.9, 3.0);
+    CHECK_EQ (t[90], 1.0f);
+}
+
+TEST ("draw: a line past the end goes on from the start (the shape is a cycle)")
+{
+    std::vector<float> t (10, 0.0f);
+    drawLine (t, 0.85, 0.5, 1.15, 0.5);
+    CHECK_EQ (t[9], 0.5f);
+    CHECK_EQ (t[0], 0.5f);
+    CHECK_EQ (t[1], 0.5f);
+    CHECK_EQ (t[5], 0.0f);
+}
+
+TEST ("draw: smoothing rounds a step, and a smooth shape keeps its place")
+{
+    std::vector<float> t (64);
+    for (size_t i = 0; i < t.size(); ++i) t[i] = i < 32 ? -1.0f : 1.0f;
+    const auto s = smoothed (t);
+    CHECK_EQ (s.size(), t.size());
+    CHECK (s[31] > -1.0f && s[32] < 1.0f);
+    CHECK (s[16] < -0.99f && s[48] > 0.99f);
+}
+
+TEST ("draw: a table too coarse to draw on is made finer, the same shape")
+{
+    std::vector<float> t (64);
+    for (size_t i = 0; i < t.size(); ++i) t[i] = (float) std::sin (i / 64.0 * 6.283185307179586);
+    const auto f = drawable (t);
+    CHECK (f.size() >= 256);
+    for (int i = 0; i < 16; ++i)
+        CHECK (std::abs (tableAt (f, i / 16.0) - tableAt (t, i / 16.0)) < 1e-3);
+    const auto same = drawable (f);
+    CHECK (same == f);
+}

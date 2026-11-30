@@ -5,6 +5,7 @@
 
 #include "../Tests/App/Demo.h"
 #include "BuiltinInstruments.h"
+#include "Modulation.h"
 #include "DrumMachine.h"
 #include "TransientQuestion.h"
 #include "DrumPadsDevice.h"
@@ -961,7 +962,7 @@ int main (int argc, char** argv)
             c.refresh();
         }
         // Modulators in the rack (decision 0148): an LFO on the Synth's cutoff and
-        // resonance, an ADSR on its volume, and a wavetable printed (off, grey).
+        // resonance, an ADSR on its oscillators' mix, and a wavetable drawn by hand (0149).
         {
             const Id mt = edit::addTrack (c.project, TrackKind::Track, "Pad");
             const Id synth = edit::addDevice (c.project, mt, synthRef(), DeviceRole::Instrument);
@@ -976,7 +977,18 @@ int main (int argc, char** argv)
             c.addModulatorTarget (mt, env, synth, 4, name (4));
             const Id table = c.addModulator (mt, ModKind::Wavetable);
             c.addModulatorTarget (mt, table, synth, 5, name (5));
-            c.setModulatorOn (mt, table, false);
+            // A shape drawn on it (0149): a rise, a held top, a fall in steps.
+            c.apply ("Draw", [&] (Project& p)
+            {
+                for (auto& m : p.track (mt)->modulators)
+                    if (m.id == table)
+                    {
+                        m.table = modulation::drawable (m.table);
+                        modulation::drawLine (m.table, 0.0, -0.9, 0.3, 0.9);
+                        modulation::drawLine (m.table, 0.3, 0.9, 0.5, 0.9);
+                        for (int k = 0; k < 4; ++k) modulation::drawLine (m.table, 0.5 + k * 0.125, 0.6 - k * 0.45, 0.5 + (k + 1) * 0.125 - 0.001, 0.6 - k * 0.45);
+                    }
+            });
             window.lowerHeight = 420;
             c.refresh();
             for (int i = 0; i < 6; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);

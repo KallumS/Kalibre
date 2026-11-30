@@ -1332,7 +1332,7 @@ a fader or a pan knob. The Automation menu works on it:
 
 - **Automate (its name)**: a lane for it under the track.
 - **Modulate (its name)**: LFO, ADSR Envelope, ADR Envelope, Envelope
-  Follower, or Wavetable (draw it, or load a sample as the shape).
+  Follower, or Wavetable (draw it with the mouse, or load a sample as the shape).
 - **MIDI Learn (its name)…** (⌘L): move a knob on a MIDI controller and it's
   mapped. **MIDI Mappings** lists them; choose one to forget it.
 
@@ -1362,7 +1362,7 @@ Automation > **Mode** (or the track menu > Automation):
 ![A modulator in the device rack](guide/modulators.png)
 
 **+ Add > Kalibre > Modulators** adds one to the chosen track: **LFO**,
-**ADSR Envelope**, **ADR Envelope**, **Envelope Follower** or **Wavetable**.
+**ADSR Envelope**, **ADR Envelope**, **Envelope Follower** or **Drawn Wavetable**.
 (Or Automation > **Modulate**, which adds one already moving the last
 touched control.) Modulators sit at the left of the device rack, one panel
 each:
@@ -1373,7 +1373,8 @@ each:
 | **⏻** | Off and on. Off, the controls it moved go back where they sat, and its shape is grey. |
 | **×** | Removes it. |
 | **Choose What It Moves** (or **→** what it moves) | Click: **Add the Last Touched Control**; any control of the track's plug-ins, a submenu for each plug-in; and, under **Stop Moving**, each one it moves, to let go of. Each is named with its plug-in ("Kalibre Synth: Cutoff"). |
-| **Shape** | An LFO's shape and Sync to the Tempo; a wavetable's sample; what a follower follows. |
+| **Its shape** | A picture of how it moves. A Drawn Wavetable's is drawn on: drag across it with the mouse, or Shift-drag for a straight line. Each drag is one undo step. |
+| **Shape** | An LFO's shape and Sync to the Tempo; what a follower follows; a wavetable's **Load a Sample as the Shape…**, Sync to the Tempo, **Smooth the Shape**, **Start Again from a Sine** and **Flat Line**. |
 | **Print** | Writes its movement into automation lanes, one for each control it moves, over the chosen clip, then switches it off so it isn't heard twice. Click a clip in the arrangement first. ⏻ turns it on again; ⌘Z takes the print back. |
 
 Each pushes a control up and down by an **Amount** from where it sits:
@@ -1382,7 +1383,8 @@ Each pushes a control up and down by an **Amount** from where it sits:
   free or **Sync to the Tempo**.
 - **ADSR / ADR envelopes**, started by the track's notes.
 - **Envelope Follower**: the level of this track or another.
-- **Wavetable**: a cycle drawn, or a sample's shape.
+- **Drawn Wavetable**: one cycle of any shape you draw with the mouse, or a
+  sample's shape, played like an LFO.
 
 **Printing** plays the modulator through the clip exactly as you'd hear
 it: a synced LFO lines up with the bars, envelopes start on the track's own

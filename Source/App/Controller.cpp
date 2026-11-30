@@ -2768,7 +2768,7 @@ void giveTable (Modulator& m)
 
 String Controller::modulatorKindName (ModKind k)
 {
-    static const char* names[] { "LFO", "ADSR Envelope", "ADR Envelope", "Envelope Follower", "Wavetable" };
+    static const char* names[] { "LFO", "ADSR Envelope", "ADR Envelope", "Envelope Follower", "Drawn Wavetable" };
     return names[std::clamp ((int) k, 0, 4)];
 }
 

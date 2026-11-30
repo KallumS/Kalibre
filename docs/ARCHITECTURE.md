@@ -13,7 +13,7 @@
 | `Core/Harmony.*`, `ScaleModel.h` | Scales, chord names (ScaleView's, unchanged), the chord lane, key finding (0015). |
 | `Core/NoteNames.h` | What a note is called on screen, from one place: middle C (60) is C3, as the musician's keyboard names it (0146). |
 | `Core/Playback.*` | A track's clips compiled into MIDI messages and audio regions in seconds, with track and articulation delays (0011, 0013). |
-| `Core/Modulation.*` | LFO, envelopes, follower and wavetable state (0012); a modulator played through a span off the audio thread and printed into lanes (0148). |
+| `Core/Modulation.*` | LFO, envelopes, follower and wavetable state (0012); a modulator played through a span off the audio thread and printed into lanes (0148); lines drawn into a wavetable (0149). |
 | `Core/Capture.*` | The always-on MIDI ring and the last performance (0017). |
 | `Core/Notation.*` | Spelling and bar layout for the staff (0020). |
 | `Core/Comp.*` | Takes and comping (0029). |

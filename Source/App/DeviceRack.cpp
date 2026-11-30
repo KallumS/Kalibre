@@ -610,6 +610,37 @@ public:
 };
 
 //==============================================================================
+// A modulator's shape, drawn; a wavetable's is drawn on with the mouse (0149).
+class ShapeView : public Component, public SettableTooltipClient
+{
+public:
+    std::function<void (Graphics&, juce::Rectangle<float>)> draw;
+    // Each point the mouse reaches: across the cycle (0-1), up and down (-1..1);
+    // `down` on the press, `straight` with Shift held (a line from the press).
+    std::function<bool (double across, double value, bool down, bool straight)> drawAt;
+    std::function<void()> finished;
+
+    void paint (Graphics& g) override { if (draw) draw (g, getLocalBounds().toFloat()); }
+    void mouseDown (const MouseEvent& e) override { pressed = send (e, true); }
+    void mouseDrag (const MouseEvent& e) override { if (pressed) send (e, false); }
+    void mouseUp (const MouseEvent&) override { if (pressed && finished) finished(); pressed = false; }
+
+    // Where the line sits in the picture: its middle, 0.42 of the height either way.
+    static float yFor (juce::Rectangle<float> r, double v) { return r.getCentreY() - (float) v * r.getHeight() * 0.42f; }
+
+private:
+    bool pressed = false;
+    bool send (const MouseEvent& e, bool down)
+    {
+        const auto r = getLocalBounds().toFloat();
+        if (! drawAt || r.isEmpty()) return false;
+        const double across = jlimit (0.0, 1.0, (double) (e.position.x - r.getX()) / r.getWidth());
+        const double value = jlimit (-1.0, 1.0, (double) (r.getCentreY() - e.position.y) / (r.getHeight() * 0.42));
+        return drawAt (across, value, down, e.mods.isShiftDown());
+    }
+};
+
+//==============================================================================
 class ModulatorPanel : public Component
 {
 public:
@@ -632,6 +663,15 @@ public:
         knob (s3, "Sustain or gain", 0.0, 1.0, 0.001);
         knob (amount, "Amount", -1.0, 1.0, 0.01);
         for (auto* b : { &kind, &power, &targetsButton, &print, &shape, &remove }) addAndMakeVisible (b);
+        addAndMakeVisible (shapeView);
+        shapeView.setTitle ("Shape Picture");
+        shapeView.draw = [this] (Graphics& g, juce::Rectangle<float> r) { drawShape (g, r); };
+        shapeView.drawAt = [this] (double across, double value, bool down, bool straight) { return drawAt (across, value, down, straight); };
+        shapeView.finished = [this]
+        {
+            if (! (before == c.project)) c.history.push (before, "Draw the Shape");
+            c.refresh();
+        };
         kind.setTitle ("Kind");
         kind.onClick = [this] { kindMenu(); };
         power.setTitle ("Modulator On");
@@ -701,8 +741,12 @@ public:
                                cycle ? "Both Ways" : follow ? "Gain" : "Sustain", "Amount" };
         Slider* knobs[] { &a, &b, &s3, &amount };
         for (int i = 0; i < 4; ++i) { knobs[i]->setTitle (names[i]); knobs[i]->setTooltip (names[i]); }
+        const bool drawn = m->kind == ModKind::Wavetable;
+        shapeView.setMouseCursor (drawn ? MouseCursor::CrosshairCursor : MouseCursor::NormalCursor);
+        shapeView.setTooltip (drawn ? "Drag across the shape to draw it. Shift-drag for a straight line." : String());
         // The shape is drawn from the modulator: drawn again when it changes.
         repaint();
+        shapeView.repaint();
     }
 
     void push()
@@ -733,6 +777,7 @@ public:
         for (auto& t : m->targets) t.amount = amount.getValue();
         c.refresh();
         repaint();
+        shapeView.repaint();
     }
 
     // What it moves, each named with its plug-in: "Synth: Cutoff, Synth: Resonance".
@@ -844,6 +889,22 @@ public:
                 });
             });
             menu.addItem ("Sync to the Tempo", true, m->sync, [this] { c.apply ("Sync", [this] (Project&) { if (auto* x = mod()) x->sync = ! x->sync; }); pull(); });
+            menu.addSeparator();
+            menu.addItem ("Smooth the Shape", [this] { c.apply ("Smooth the Shape", [this] (Project&) { if (auto* x = mod()) { x->table = modulation::smoothed (modulation::drawable (x->table)); x->tableFile.clear(); } }); shapeView.repaint(); });
+            menu.addItem ("Start Again from a Sine", [this]
+            {
+                c.apply ("Start Again from a Sine", [this] (Project&)
+                {
+                    if (auto* x = mod())
+                    {
+                        x->table.assign (256, 0.0f);
+                        for (size_t i = 0; i < x->table.size(); ++i) x->table[i] = (float) std::sin (i / 256.0 * MathConstants<double>::twoPi);
+                        x->tableFile.clear();
+                    }
+                });
+                shapeView.repaint();
+            });
+            menu.addItem ("Flat Line", [this] { c.apply ("Flat Line", [this] (Project&) { if (auto* x = mod()) { x->table.assign (256, 0.0f); x->tableFile.clear(); } }); shapeView.repaint(); });
         }
         if (m->kind == ModKind::EnvelopeFollower)
         {
@@ -855,20 +916,59 @@ public:
         menu.showMenuAsync (PopupMenu::Options().withTargetComponent (&shape));
     }
 
+    // A wavetable's shape drawn with the mouse (0149): each drag one undo step.
+    bool drawAt (double across, double value, bool down, bool straight)
+    {
+        auto* m = mod();
+        if (! m || m->kind != ModKind::Wavetable) return false;
+        // Where the picture's left edge is in the cycle: it's drawn from the phase.
+        const double phase = across + m->phase;
+        if (down)
+        {
+            before = c.project;
+            m->table = modulation::drawable (m->table);
+            m->tableFile.clear();   // drawn on: no longer the sample's
+            pressedTable = m->table;
+            pressPhase = lastPhase = phase;
+            pressValue = lastValue = value;
+        }
+        if (straight)
+        {
+            m->table = pressedTable;
+            modulation::drawLine (m->table, pressPhase, pressValue, phase, value);
+        }
+        else
+            modulation::drawLine (m->table, lastPhase, lastValue, phase, value);
+        lastPhase = phase;
+        lastValue = value;
+        c.refresh();
+        shapeView.repaint();
+        return true;
+    }
+
     void paint (Graphics& g) override
     {
         g.setColour (theme::raised);
         g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+        g.setColour (theme::textSecondary);
+        g.setFont (theme::font (theme::smallPoints));
+        for (auto* k : { &a, &b, &s3, &amount })
+            g.drawText (k->getTitle(), k->getX(), k->getY() - theme::px (14), k->getWidth(), theme::px (14), Justification::centred, false);
+    }
+
+    // Its shape, drawn under the kind and the targets (0148); a wavetable's
+    // at every point of its table, so what's drawn is what's seen (0149).
+    void drawShape (Graphics& g, juce::Rectangle<float> pic)
+    {
         auto* m = mod();
         if (! m) return;
-        // Its shape, drawn under the kind and the targets (0148).
-        auto pic = picture.toFloat();
         g.setColour (theme::sunken);
         g.fillRoundedRectangle (pic, 3.0f);
         Path p;
-        for (int i = 0; i <= 64; ++i)
+        const int steps = m->kind == ModKind::Wavetable ? jmax (64, (int) pic.getWidth()) : 64;
+        for (int i = 0; i <= steps; ++i)
         {
-            const double ph = i / 64.0;
+            const double ph = i / (double) steps;
             double v = 0;
             if (m->kind == ModKind::Lfo) v = modulation::lfoShape (m->shape, ph + m->phase, std::sin (ph * 40.0));
             else if (m->kind == ModKind::Wavetable) v = modulation::tableAt (m->table, ph + m->phase);
@@ -881,16 +981,12 @@ public:
             }
             else v = std::sin (ph * 12.0) * std::exp (-ph * 2.0);
             const float x = pic.getX() + pic.getWidth() * (float) ph;
-            const float y = pic.getCentreY() - (float) v * pic.getHeight() * 0.42f;
+            const float y = ShapeView::yFor (pic, v);
             if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
         }
         // Off (or printed): its shape greyed, as it isn't heard.
         g.setColour (m->on ? theme::control : theme::textSecondary);
         g.strokePath (p, PathStrokeType (1.5f));
-        g.setColour (theme::textSecondary);
-        g.setFont (theme::font (theme::smallPoints));
-        for (auto* k : { &a, &b, &s3, &amount })
-            g.drawText (k->getTitle(), k->getX(), k->getY() - theme::px (14), k->getWidth(), theme::px (14), Justification::centred, false);
     }
 
     void resized() override
@@ -902,7 +998,11 @@ public:
         kind.setBounds (top.reduced (0, 1));
         targetsButton.setBounds (r.removeFromTop (theme::px (22)).reduced (0, 1));
         r.removeFromTop (2);
-        picture = r.removeFromTop (theme::px (30));
+        // The knobs two by two take what they need at the bottom; the shape has
+        // the rest, big enough to draw on (0149).
+        const int fixed = theme::px (22) + 2 + theme::px (4);
+        const int rowH = jmax (theme::px (50), jmin (theme::px (14) + theme::px (100), (r.getHeight() - fixed - theme::px (30)) / 2));
+        shapeView.setBounds (r.removeFromTop (jlimit (theme::px (30), theme::px (140), r.getHeight() - fixed - 2 * rowH)));
         r.removeFromTop (2);
         auto row = r.removeFromTop (theme::px (22)).reduced (0, 1);
         if (shape.isVisible())
@@ -914,7 +1014,6 @@ public:
         // The four knobs two by two, each under its name (the musician, 0148):
         // bigger than four in a row, and using the rack's height.
         r.removeFromTop (theme::px (4));
-        const int rowH = jmin (r.getHeight() / 2, theme::px (14) + theme::px (100));
         Slider* knobs[] { &a, &b, &s3, &amount };
         for (int row = 0; row < 2; ++row)
         {
@@ -933,7 +1032,9 @@ public:
     theme::HouseButton power { ui::u8 ("\xe2\x8f\xbb"), "Switch the modulator off (its targets left where they sit) or on." };
     theme::HouseButton targetsButton { "Choose What It Moves", "What it moves: the last touched control, or any control of this track's plug-ins. Click to add or take away." };
     theme::HouseButton print { "Print", "Write its movement into automation lanes over the chosen clip, and switch it off." };
-    juce::Rectangle<int> picture;
+    ShapeView shapeView;
+    std::vector<float> pressedTable;   // the table as the drag began, for Shift's straight line
+    double pressPhase = 0, pressValue = 0, lastPhase = 0, lastValue = 0;
     theme::HouseButton shape { "Shape", "Its shape, or what it follows." };
     theme::HouseButton remove { ui::u8 ("\xc3\x97"), "Remove this modulator." };
     std::unique_ptr<FileChooser> chooser;

@@ -7,6 +7,14 @@ update with five or more major features the first (2.0.0). Each
 version's line says what changed, in plain words; the decision records
 (`docs/decisions/`) say why.
 
+## 1.8.0 (30 November 2026)
+
+- New: **draw a modulator's curve with the mouse** (0149). Add > Kalibre >
+  Modulators > **Drawn Wavetable**, then drag across its shape in the rack;
+  Shift-drag draws a straight line. Each drag is one undo step. Its Shape
+  button adds Smooth the Shape, Start Again from a Sine and Flat Line. The
+  shape is shown bigger, to draw on.
+
 ## 1.7.0 (30 November 2026)
 
 - New: **modulators under + Add > Kalibre > Modulators** (LFO, ADSR

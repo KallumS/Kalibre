@@ -26,8 +26,9 @@ Write to all of them when something changes.
 
 ## Where it was left
 
-1.7.0 (30 November): modulators under Add > Kalibre, their kind and targets
-chosen in the rack, and Print to Automation over the chosen clip. The last
+1.8.0 (30 November): modulators under Add > Kalibre, their kind and targets
+chosen in the rack, Print to Automation over the chosen clip (1.7.0), and a
+Drawn Wavetable drawn with the mouse. The last
 session's record says what was done, what needs trying by hand, and where
 it stands: [`docs/sessions/2026-11-30.md`](docs/sessions/2026-11-30.md).
 Read it first.

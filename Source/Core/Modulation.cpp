@@ -61,6 +61,51 @@ std::vector<float> tableFromSamples (const float* samples, int frames, int size)
 }
 
 //==============================================================================
+// Drawing (decision 0149)
+
+void drawLine (std::vector<float>& table, double phaseA, double valueA, double phaseB, double valueB)
+{
+    if (table.empty()) return;
+    if (phaseB < phaseA) { std::swap (phaseA, phaseB); std::swap (valueA, valueB); }
+    const double n = static_cast<double> (table.size());
+    // Every point the stroke spans, both ends' neighbours included, so the
+    // shape read between points is the line too.
+    const auto first = static_cast<long> (std::floor (phaseA * n + 1e-9));
+    const auto last = static_cast<long> (std::ceil (phaseB * n - 1e-9));
+    for (long i = first; i <= last; ++i)
+    {
+        const double at = static_cast<double> (i) / n;
+        const double f = phaseB > phaseA ? std::clamp ((at - phaseA) / (phaseB - phaseA), 0.0, 1.0) : 1.0;
+        const double v = std::clamp (valueA + (valueB - valueA) * f, -1.0, 1.0);
+        const long size = static_cast<long> (table.size());
+        table[static_cast<size_t> (((i % size) + size) % size)] = static_cast<float> (v);
+    }
+}
+
+std::vector<float> smoothed (const std::vector<float>& in)
+{
+    const size_t n = in.size();
+    if (n < 3) return in;
+    std::vector<float> out (n);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const float a = in[(i + n - 2) % n], b = in[(i + n - 1) % n], c = in[i], d = in[(i + 1) % n], e = in[(i + 2) % n];
+        out[i] = (a + 4.0f * b + 6.0f * c + 4.0f * d + e) / 16.0f;
+    }
+    return out;
+}
+
+std::vector<float> drawable (const std::vector<float>& in)
+{
+    constexpr size_t fine = 256;
+    if (in.size() >= fine) return in;
+    std::vector<float> out (fine, 0.0f);
+    if (in.empty()) return out;
+    for (size_t i = 0; i < fine; ++i) out[i] = static_cast<float> (tableAt (in, static_cast<double> (i) / fine));
+    return out;
+}
+
+//==============================================================================
 void Runner::prepare (double sr)
 {
     sampleRate = sr > 0 ? sr : 48000;

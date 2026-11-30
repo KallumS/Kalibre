@@ -10,6 +10,7 @@
 #include "PluginMenu.h"
 #include "Theme.h"
 #include "BuiltinInstruments.h"
+#include "Modulation.h"
 
 using namespace kal;
 using namespace juce;
@@ -171,6 +172,96 @@ TEST ("modulators: a follower isn't printed; the rack shows each modulator's kin
         CHECK (buttons.count ("Targets") && buttons["Targets"].contains (String (c.project.device (dev)->plugin.name) + ": Cutoff"));
         CHECK (buttons.count ("Print to Automation"));
         CHECK (buttons.count ("Modulator On"));
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+namespace
+{
+MouseEvent mouseOn (Component& comp, juce::Point<float> p, juce::Point<float> down, bool dragged, ModifierKeys mods = ModifierKeys (ModifierKeys::leftButtonModifier))
+{
+    return MouseEvent (Desktop::getInstance().getMainMouseSource(), p, mods, MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f,
+                       &comp, &comp, Time::getCurrentTime(), down, Time::getCurrentTime(), 1, dragged);
+}
+
+Component* findTitled (Component& in, const String& title)
+{
+    for (auto* ch : in.getChildren())
+    {
+        if (ch->getTitle() == title) return ch;
+        if (auto* found = findTitled (*ch, title)) return found;
+    }
+    return nullptr;
+}
+} // namespace
+
+TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag one undo step; Shift draws a straight line (0149)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Pad");
+        edit::addDevice (c.project, t, synthRef(), DeviceRole::Instrument);
+        c.focusTrack = t;
+        c.refresh();
+        CHECK_EQ (Controller::modulatorKindName (ModKind::Wavetable), String ("Drawn Wavetable"));
+        c.addModulator (t, ModKind::Wavetable);
+        DeviceRack rack (c);
+        rack.setSize (1400, 420);
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        auto* view = findTitled (rack, "Shape Picture");
+        CHECK (view != nullptr);
+        if (! view) return;
+        CHECK (view->getHeight() >= 60);   // big enough to draw on
+        const float w = (float) view->getWidth(), h = (float) view->getHeight();
+        const float top = h * 0.5f - h * 0.42f, bottom = h * 0.5f + h * 0.42f;
+
+        // Along the top from a quarter to three quarters of the way across.
+        const auto before = c.history.size();
+        const juce::Point<float> from { w * 0.25f, top };
+        view->mouseDown (mouseOn (*view, from, from, false));
+        for (int i = 1; i <= 10; ++i) view->mouseDrag (mouseOn (*view, { w * (0.25f + 0.05f * (float) i), top }, from, true));
+        view->mouseUp (mouseOn (*view, { w * 0.75f, top }, from, true));
+        CHECK_EQ (c.history.size(), before + 1);
+        const auto* m = firstModulator (c, t);
+        CHECK (m->table.size() >= 256);
+        CHECK (std::abs (modulation::tableAt (m->table, 0.5) - 1.0) < 1e-3);
+        CHECK (std::abs (modulation::tableAt (m->table, 0.3) - 1.0) < 1e-3);
+        CHECK (modulation::tableAt (m->table, 0.0) < 0.5);   // the sine's start, untouched
+
+        // Shift: a straight line from the press, bottom left to top right.
+        const juce::Point<float> low { w * 0.1f, bottom };
+        const ModifierKeys shift (ModifierKeys::leftButtonModifier | ModifierKeys::shiftModifier);
+        view->mouseDown (mouseOn (*view, low, low, false, shift));
+        view->mouseDrag (mouseOn (*view, { w * 0.5f, h * 0.9f }, low, true, shift));   // wandering on the way
+        view->mouseDrag (mouseOn (*view, { w * 0.3f, top }, low, true, shift));
+        view->mouseUp (mouseOn (*view, { w * 0.3f, top }, low, true, shift));
+        m = firstModulator (c, t);
+        CHECK (std::abs (modulation::tableAt (m->table, 0.1) + 1.0) < 0.02);
+        CHECK (std::abs (modulation::tableAt (m->table, 0.2)) < 0.03);
+        CHECK (std::abs (modulation::tableAt (m->table, 0.3) - 1.0) < 0.02);
+        CHECK (std::abs (modulation::tableAt (m->table, 0.5) - 1.0) < 1e-3);   // the first drag's line, after where Shift's went
+
+        // Undo takes each drag back in turn.
+        CHECK (c.undo());
+        CHECK (std::abs (modulation::tableAt (firstModulator (c, t)->table, 0.1) + 1.0) > 0.1);
+        CHECK (c.undo());
+        CHECK (std::abs (modulation::tableAt (firstModulator (c, t)->table, 0.5) - 1.0) > 0.5);
+
+        // An LFO's shape isn't drawn on.
+        c.setModulatorKind (t, firstModulator (c, t)->id, ModKind::Lfo);
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        view = findTitled (rack, "Shape Picture");
+        if (! view) return;
+        const auto lfoBefore = c.project;
+        view->mouseDown (mouseOn (*view, from, from, false));
+        view->mouseDrag (mouseOn (*view, { w * 0.6f, top }, from, true));
+        view->mouseUp (mouseOn (*view, { w * 0.6f, top }, from, true));
+        CHECK (c.project == lfoBefore);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
