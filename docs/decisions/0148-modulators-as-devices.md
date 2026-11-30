@@ -22,7 +22,9 @@ chosen clip.
   - **what it moves**, each named with its plug-in ("Kalibre Synth:
     Cutoff"): a click adds the last touched control, or any control of the
     track's plug-ins (a submenu each), and lists those to let go of;
-  - its shape, the Shape button where it has one, and **Print**.
+  - its shape, the Shape button where it has one, and **Print**;
+  - its four knobs two by two, each under its name (the musician asked:
+    four in a row were small and cut their names short).
 - **Print to Automation** plays the modulator through the chosen clip's
   span (this track's chosen clips, else any track's) off the audio thread,
   exactly as the engine would (`modulation::played`: synced LFOs by the

@@ -911,9 +911,19 @@ public:
             row.removeFromLeft (4);
         }
         print.setBounds (row);
-        const int w = r.getWidth() / 4;
-        r.removeFromTop (theme::px (14));   // the knobs' names
-        for (auto* k : { &a, &b, &s3, &amount }) k->setBounds (r.removeFromLeft (w));
+        // The four knobs two by two, each under its name (the musician, 0148):
+        // bigger than four in a row, and using the rack's height.
+        r.removeFromTop (theme::px (4));
+        const int rowH = jmin (r.getHeight() / 2, theme::px (14) + theme::px (100));
+        Slider* knobs[] { &a, &b, &s3, &amount };
+        for (int row = 0; row < 2; ++row)
+        {
+            auto line = r.removeFromTop (rowH);
+            line.removeFromTop (theme::px (14));   // the names
+            const int w = line.getWidth() / 2;
+            knobs[row * 2]->setBounds (line.removeFromLeft (w));
+            knobs[row * 2 + 1]->setBounds (line);
+        }
     }
 
     Controller& c;
@@ -1171,8 +1181,8 @@ void DeviceRack::layoutStrip()
     int x = 0;
     for (auto* m : modulators)
     {
-        m->setBounds (x, 0, theme::px (200), h);
-        x += theme::px (200) + theme::px (8);
+        m->setBounds (x, 0, theme::px (220), h);
+        x += theme::px (220) + theme::px (8);
     }
     for (auto* p : panels)
     {

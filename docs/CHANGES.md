@@ -15,6 +15,8 @@ version's line says what changed, in plain words; the decision records
   it moves is kept), click **Choose What It Moves** to add the last touched
   control or any control of the track's plug-ins, or to let one go. ⏻
   switches it off and on.
+- Changed: a modulator's four knobs are two by two, bigger, each under its
+  full name.
 - New: **Print** on a modulator writes its movement into automation lanes
   over the chosen clip, then switches the modulator off so it isn't heard
   twice. One undo takes it back. (An Envelope Follower can't be printed.)

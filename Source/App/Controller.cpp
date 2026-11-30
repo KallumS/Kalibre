@@ -2788,7 +2788,7 @@ Id Controller::addModulator (Id track, ModKind kind)
         t->modulators.push_back (m);
     });
     if (made != 0)
-        say (modulatorKindName (kind) + " added, on the left of the device rack. Click its Targets to choose what it moves.");
+        say (modulatorKindName (kind) + " added, on the left of the device rack. Click Choose What It Moves to give it a control.");
     return made;
 }
 
@@ -2846,7 +2846,7 @@ void Controller::printModulator (Id track, Id mod)
     }
     if (m->targets.empty())
     {
-        say ("Give " + name + " something to move first: click its Targets button.", true);
+        say ("Give " + name + " something to move first: click Choose What It Moves.", true);
         return;
     }
     // Over the chosen clips: this track's, else any track's.
