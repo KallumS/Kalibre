@@ -320,7 +320,8 @@ target_compile_definitions(KalibreApp PUBLIC
     JUCE_USE_OGGVORBIS=1
     JUCE_MODAL_LOOPS_PERMITTED=1
     JUCE_VST3_CAN_REPLACE_VST2=0
-    KALIBRE_VERSION="${PROJECT_VERSION}")
+    KALIBRE_BUILD=${KALIBRE_BUILD}
+    KALIBRE_VERSION="Build ${KALIBRE_BUILD}")
 
 #==============================================================================
 juce_add_gui_app(Kalibre
@@ -355,7 +356,7 @@ if(KALIBRE_BUILD_TESTS)
     target_sources(KalibreAppTests PRIVATE Tests/App/TestAppMain.cpp Tests/App/TestEngine.cpp Tests/App/TestWindow.cpp Tests/App/TestSurfaces.cpp Tests/App/TestBattlePass.cpp
     Tests/App/TestFiles.cpp Tests/App/TestPlugins.cpp Tests/App/TestTrackKinds.cpp Tests/App/TestContainer.cpp Tests/App/TestTools.cpp Tests/App/TestFamilyDevices.cpp
     Tests/App/TestNeutral.cpp Tests/App/TestLibrary.cpp Tests/App/TestAgents.cpp Tests/App/TestRandom.cpp Tests/App/TestDrums.cpp Tests/App/TestDrumPads.cpp Tests/App/TestNetworkMidi.cpp
-    Tests/App/TestUatFound.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp)
+    Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp)
     target_include_directories(KalibreAppTests PRIVATE Tests)
     if(WIN32)
         target_sources(KalibreAppTests PRIVATE Tests/App/TestCrashWin.cpp)

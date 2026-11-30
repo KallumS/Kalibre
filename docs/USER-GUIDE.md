@@ -105,7 +105,7 @@ PC (Kalibre isn't signed yet): **More info > Run anyway**.
 | Return (go to the start) | **Enter** |
 | Delete (⌫) | **Backspace**, or **Delete** |
 | The **Kalibre** menu (Audio and MIDI Settings, Plug-in Manager, Library Folders) | **File > Settings** |
-| Kalibre > About Kalibre (the version) | **Help > About Kalibre** |
+| Kalibre > About Kalibre (the build) | **Help > About Kalibre** |
 | Kalibre > Quit (⌘Q) | **File > Exit** (Alt+F4) |
 | Menus in the Mac's menu bar | Menus along the top of Kalibre's window |
 | Show in Finder | **Show in File Explorer** |
@@ -1028,6 +1028,7 @@ what it makes into your song, is in **[the devices manual](DEVICES.md)**.
 | **Note Splitter** | MIDI effect | A chord's notes, top to bottom, each to another track. |
 | **Instant Virtual Instrument** | Instrument | Builds an instrument from a sample, in its own window. |
 | **ScaleView** | MIDI effect | Shows the scale and names the chord played through it; the sound is unchanged. Put it before the instrument. |
+| **Modulators**: LFO, ADSR Envelope, ADR Envelope, Envelope Follower, Wavetable | Modulator | Move any control of the track's plug-ins up and down by themselves; shown at the left of the rack. [Section 12](#modulators). |
 | **Midi Evolver**, **Transient Shuffler**, **Reese Basser**, **Reverberator**, **Instrument Creator** | Various | The family's JSFX, exactly as REAPER runs them, each with its own window. Their sliders are parameters you can automate. |
 | **AutoCC** | MIDI effect | Plays CC curves while you hold keys, so you needn't ride the mod wheel: CC1, CC11, CC7, CC21 and up to three of your own rise, hold and fall with each note. Put it before the instrument; choose Strings, Brass or Woodwinds in its window. [In detail](DEVICES.md#autocc). |
 | **Midular**, **MIDI Production Center** | MIDI effects | MIDI samplers: right-click > **Load the Chosen MIDI Clip** (MIDI Production Center's own **Load Item** button works too). The phrase is saved with the song. |
@@ -1331,7 +1332,7 @@ a fader or a pan knob. The Automation menu works on it:
 
 - **Automate (its name)**: a lane for it under the track.
 - **Modulate (its name)**: LFO, ADSR Envelope, ADR Envelope, Envelope
-  Follower, or Wavetable (draw it, or load a sample as the shape).
+  Follower, or Wavetable (draw it with the mouse, or load a sample as the shape).
 - **MIDI Learn (its name)…** (⌘L): move a knob on a MIDI controller and it's
   mapped. **MIDI Mappings** lists them; choose one to forget it.
 
@@ -1358,14 +1359,43 @@ Automation > **Mode** (or the track menu > Automation):
 
 ### Modulators
 
-Shown in the device rack. Each pushes a parameter up and down by an
-**Amount** from where it sits:
+![Modulators in the device rack: an LFO, an ADSR envelope, a Drawn Wavetable and a Random Shape](guide/modulators.png)
+
+**+ Add > Kalibre > Modulators** adds one to the chosen track: **LFO**,
+**ADSR Envelope**, **ADR Envelope**, **Envelope Follower**, **Drawn Wavetable**,
+or **Random Shape** (a Drawn Wavetable with a shape made by chance, a new one
+each time you choose it).
+(Or Automation > **Modulate**, which adds one already moving the last
+touched control.) Modulators sit at the left of the device rack, one panel
+each:
+
+| Part | Does |
+| --- | --- |
+| **Its name ▾** | Click to change its kind: what it moves and its settings are kept. **Random Shape** gives it a new shape by chance (making it a Drawn Wavetable); choose it again for another, ⌘Z for the last. Also **On**, **Print to Automation** and **Remove**. |
+| **⏻** | Off and on. Off, the controls it moved go back where they sat, and its shape is grey. |
+| **×** | Removes it. |
+| **Choose What It Moves** (or **→** what it moves) | Click: **Add the Last Touched Control**; any control of the track's plug-ins, a submenu for each plug-in; and, under **Stop Moving**, each one it moves, to let go of. Each is named with its plug-in ("Kalibre Synth: Cutoff"). |
+| **Its shape** | A picture of how it moves. A Drawn Wavetable's is drawn on: drag across it with the mouse, or Shift-drag for a straight line. Each drag is one undo step. |
+| **Shape** | An LFO's shape and Sync to the Tempo; what a follower follows; a wavetable's **Load a Sample as the Shape…**, Sync to the Tempo, **New Random Shape**, **Smooth the Shape**, **Start Again from a Sine** and **Flat Line**. |
+| **Print** | Writes its movement into automation lanes, one for each control it moves, over the chosen clip, then switches it off so it isn't heard twice. Click a clip in the arrangement first. ⏻ turns it on again; ⌘Z takes the print back. |
+| **The four knobs** (two by two) | An LFO or wavetable: **Rate** (or how many beats a cycle, synced), **Phase** (where in the cycle it starts), **Both Ways** (up and down from where the control sits, or only up) and **Amount**. An envelope: **Attack**, **Decay**, **Sustain**, **Amount**. A follower: **Attack**, **Release**, **Gain**, **Amount**. |
+
+Each pushes a control up and down by an **Amount** from where it sits:
 
 - **LFO**: six shapes (Sine, Triangle, Saw Up, Saw Down, Square, Random),
   free or **Sync to the Tempo**.
 - **ADSR / ADR envelopes**, started by the track's notes.
 - **Envelope Follower**: the level of this track or another.
-- **Wavetable**: a cycle drawn, or a sample's shape.
+- **Drawn Wavetable**: one cycle of any shape you draw with the mouse, or a
+  sample's shape, played like an LFO.
+- **Random Shape**: a Drawn Wavetable whose shape is made by chance (smooth
+  waves, steps, ramps and holds), a new one each time you choose it.
+
+**Printing** plays the modulator through the clip exactly as you'd hear
+it: a synced LFO lines up with the bars, envelopes start on the track's own
+notes. Where a lane was already drawn, the modulation moves it; outside the
+clip the lane is untouched. An Envelope Follower can't be printed (it
+follows sound as it plays).
 
 ---
 
@@ -1834,7 +1864,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 
 | Item | Key | Does |
 | --- | --- | --- |
-| About Kalibre | | Kalibre's version (1.0.0 and on). What changed in each is in `docs/CHANGES.md`. |
+| About Kalibre | | Which build of Kalibre this is (Build 372: the GitHub Actions run that made it, the number its Actions list shows). What changed is in `docs/CHANGES.md`. |
 | Audio and MIDI Settings… | ⌘, | The browser's Audio tab. |
 | Plug-in Manager… | | [Section 14](#the-plug-in-manager). |
 | Library Folders… | | The folders the Sounds tab looks in ([Section 14](#the-sounds-tab)). |

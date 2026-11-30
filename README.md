@@ -223,10 +223,9 @@ What's done and what isn't, feature by feature: **[docs/FEATURES.md](docs/FEATUR
 
 ## Get it
 
-**Version 1.5.4.** Every change raises the version (a hot fix the last
-number, a few major features the middle one, five or more the first); what
-changed in each is in [docs/CHANGES.md](docs/CHANGES.md), and About Kalibre
-says which you have.
+**Numbered by build** (Build 372: the GitHub Actions run that made it,
+0151); what changed is in [docs/CHANGES.md](docs/CHANGES.md), and About
+Kalibre says which build you have.
 
 **Download it from [Releases](https://github.com/KallumS/Kalibre/releases)**:
 **Kalibre-macOS.dmg** for an Apple silicon Mac, **Kalibre-Windows.zip** for a

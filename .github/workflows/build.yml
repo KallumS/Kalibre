@@ -1,15 +1,17 @@
 # Builds Kalibre for Apple silicon Macs (a .dmg to download from the run's
 # Artifacts), for Windows (a .zip, decision 0129) and for Linux (a .tar.gz,
 # decision 0139), and runs the tests on Linux, macOS and Windows. Pushing a
-# tag that starts with "v" (v1.0.0) also publishes a GitHub Release with all
-# three attached.
+# tag build-<number> (build-372) also publishes a GitHub Release, "Kalibre
+# Build 372", with all three attached (tags starting "v", from before 0151,
+# still do). Each build is numbered by this run's number, or a release by
+# its tag's (decision 0151).
 
 name: Build
 
 on:
   push:
     branches: ["**"]
-    tags: ["v*"]
+    tags: ["v*", "build-*"]
   pull_request:
   workflow_dispatch:
 
@@ -22,6 +24,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: The build's number (0151)
+        shell: bash
+        run: |
+          n="${{ github.run_number }}"
+          case "$GITHUB_REF" in refs/tags/build-*) n="${GITHUB_REF#refs/tags/build-}";; esac
+          echo "KALIBRE_BUILD=$n" >> "$GITHUB_ENV"
       - name: Install build tools
         run: |
           sudo apt-get update
@@ -52,6 +60,12 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+      - name: The build's number (0151)
+        shell: bash
+        run: |
+          n="${{ github.run_number }}"
+          case "$GITHUB_REF" in refs/tags/build-*) n="${GITHUB_REF#refs/tags/build-}";; esac
+          echo "KALIBRE_BUILD=$n" >> "$GITHUB_ENV"
       - name: Install build tools
         run: |
           sudo apt-get update
@@ -81,9 +95,10 @@ jobs:
           name: Kalibre-Linux
           path: Kalibre-Linux.tar.gz
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/build-')
         uses: softprops/action-gh-release@v2
         with:
+          name: Kalibre Build ${{ env.KALIBRE_BUILD }}
           files: Kalibre-Linux.tar.gz
 
   macos:
@@ -91,6 +106,12 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: The build's number (0151)
+        shell: bash
+        run: |
+          n="${{ github.run_number }}"
+          case "$GITHUB_REF" in refs/tags/build-*) n="${GITHUB_REF#refs/tags/build-}";; esac
+          echo "KALIBRE_BUILD=$n" >> "$GITHUB_ENV"
       - name: Install Ninja
         run: brew install ninja
       - name: Configure
@@ -126,9 +147,10 @@ jobs:
           name: Kalibre-macOS
           path: Kalibre-macOS.dmg
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/build-')
         uses: softprops/action-gh-release@v2
         with:
+          name: Kalibre Build ${{ env.KALIBRE_BUILD }}
           files: Kalibre-macOS.dmg
 
   windows:
@@ -136,6 +158,12 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+      - name: The build's number (0151)
+        shell: bash
+        run: |
+          n="${{ github.run_number }}"
+          case "$GITHUB_REF" in refs/tags/build-*) n="${GITHUB_REF#refs/tags/build-}";; esac
+          echo "KALIBRE_BUILD=$n" >> "$GITHUB_ENV"
       # Visual Studio's compiler in the shell, for Ninja; NASM for the JSFX engine's x64 code (ysfx).
       - uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -174,7 +202,8 @@ jobs:
           name: Kalibre-Windows
           path: Kalibre-Windows.zip
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/build-')
         uses: softprops/action-gh-release@v2
         with:
+          name: Kalibre Build ${{ env.KALIBRE_BUILD }}
           files: Kalibre-Windows.zip

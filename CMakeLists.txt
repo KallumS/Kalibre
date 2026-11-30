@@ -1,7 +1,20 @@
 cmake_minimum_required(VERSION 3.22)
 cmake_policy(SET CMP0091 NEW)   # CMAKE_MSVC_RUNTIME_LIBRARY
 
-project(Kalibre VERSION 1.6.0 LANGUAGES C CXX)
+# Which build this is (decision 0151): CI's run number ("Build 372", as the
+# Actions list numbers its runs), or a release's, from its tag (build-372).
+# Nothing to raise by hand. A build made on a computer of its own is 0.
+if(DEFINED ENV{KALIBRE_BUILD} AND NOT "$ENV{KALIBRE_BUILD}" STREQUAL "")
+    set(KALIBRE_BUILD_DEFAULT "$ENV{KALIBRE_BUILD}")
+else()
+    set(KALIBRE_BUILD_DEFAULT 0)
+endif()
+set(KALIBRE_BUILD "${KALIBRE_BUILD_DEFAULT}" CACHE STRING "This build's number: CI's run number, or a release tag's")
+if(NOT KALIBRE_BUILD MATCHES "^[0-9]+$")
+    message(FATAL_ERROR "KALIBRE_BUILD is a whole number (the build's), not \"${KALIBRE_BUILD}\"")
+endif()
+
+project(Kalibre VERSION ${KALIBRE_BUILD}.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

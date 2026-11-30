@@ -55,8 +55,10 @@ void MainComponent::showAbout()
 
 String MainComponent::aboutText()
 {
-    return "Version " + String (KALIBRE_VERSION) + "\n\nA DAW made to be exactly right for one musician. "
-           "What changed in each version is in docs/CHANGES.md, in Kalibre's repository.";
+    // Which build (0151): CI's number, as its Actions list shows it; 0 when made elsewhere.
+    return String (KALIBRE_VERSION) + (KALIBRE_BUILD == 0 ? " (made on this computer)" : "")
+           + "\n\nA DAW made to be exactly right for one musician. "
+             "What changed in each build is in docs/CHANGES.md, in Kalibre's repository.";
 }
 
 PopupMenu MainComponent::appMenu()

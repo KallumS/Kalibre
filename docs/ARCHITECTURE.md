@@ -13,7 +13,7 @@
 | `Core/Harmony.*`, `ScaleModel.h` | Scales, chord names (ScaleView's, unchanged), the chord lane, key finding (0015). |
 | `Core/NoteNames.h` | What a note is called on screen, from one place: middle C (60) is C3, as the musician's keyboard names it (0146). |
 | `Core/Playback.*` | A track's clips compiled into MIDI messages and audio regions in seconds, with track and articulation delays (0011, 0013). |
-| `Core/Modulation.*` | LFO, envelopes, follower and wavetable state (0012). |
+| `Core/Modulation.*` | LFO, envelopes, follower and wavetable state (0012); a modulator played through a span off the audio thread and printed into lanes (0148); lines drawn into a wavetable (0149); shapes by chance (0150). |
 | `Core/Capture.*` | The always-on MIDI ring and the last performance (0017). |
 | `Core/Notation.*` | Spelling and bar layout for the staff (0020). |
 | `Core/Comp.*` | Takes and comping (0029). |
@@ -67,7 +67,7 @@
 | `Engine/Warp.*` | Audio in memory, and warping (0022); what no clip asked for at the last sync is let go of (0103). |
 | `Engine/ParallelGraph.*` | The graph played on every performance core: a plan made after each rebuild, nodes taken by the audio thread and workers as their inputs finish (0078). |
 | `Engine/AudioFiles.*` | 32-bit float WAV, the one format Kalibre keeps audio in (0079). |
-| `Engine/Swap.h` | Handing new data to the audio thread without locks. |
+| `Engine/Swap.h` | Handing new data to the audio thread without locks; `peek` is what the audio thread took last, `latest` the newest posted (message thread, 0148). |
 | `Engine/Editors.h` | Opening and closing plug-ins' windows, telling the plug-in first (0056). |
 | `Engine/LoudnessMatch.h` | Match Loudness: output held to the input's short-term loudness (0056). |
 | `Engine/CrashContext.h` | The plug-in the audio thread is in, for the crash report (0073). |
@@ -82,7 +82,7 @@
 | `Engine/Mp3Writer.*` | MP3 export through Shine (0041). |
 | `Engine/NetworkMidi*` | The Mac's network MIDI session (0043). |
 | `Source/App/` | The window (0002). `Controller` owns the project, undo, the selection and every command; the views ask it. |
-| `App/TopBar` (and `TransportBar`, along the bottom, 0095), `Arrange`, `LowerZone`, `PianoRoll`, `PatternEditors`, `NotationView`, `DeviceRack`, `Mixer`, `Browser`, `Menus` | What they say. |
+| `App/TopBar` (and `TransportBar`, along the bottom, 0095), `Arrange`, `LowerZone`, `PianoRoll`, `PatternEditors`, `NotationView`, `DeviceRack`, `Mixer`, `Browser`, `Menus` | What they say. `DeviceRack` holds the modulators' panels too (0148): kind, targets, Print, a `ShapeView` drawn on with the mouse (0149). |
 | `App/Surfaces.*`, `StudioPanel.*` | Mackie Control, HUI and OSC; the Studio window's settings (0034, 0035, 0043). |
 | `App/SettingsWindows.*` | The Studio window (File > Studio) and the Keys window (Help > Keys…), settings windows of their own (0110). |
 | `App/FilePanels*` | The Mac's Open and Save panels placed near the top of the screen, in front of plug-ins' windows (0110). |
@@ -139,6 +139,15 @@ performance core, each as soon as what feeds it is done (0078).
   "Finder", "Return" or "this Mac" straight into a string.
 - No JUCE in `Source/Core`.
 - The audio thread doesn't allocate or lock: data arrives whole through `Swap`.
+- What the message thread last gave a track's Source is `data.latest()`, not
+  `peek()`: with no audio running (tests, a device not yet started) `peek`
+  is older or empty. A modulator's base read from `peek` was wherever the
+  last block pushed it (0148).
+- A modulator lets go of what it moved when it's removed, switched off or
+  printed: `Engine::sync` sets each control back to its base (0148).
+- Kalibre's number is its build (0151): `KALIBRE_BUILD` (CI's run number, or
+  a `build-N` tag's) sets the project's version (N.0.0) and `KALIBRE_VERSION`
+  ("Build N"). Nothing in the source names a version.
 - Where signals meet, they are added at 64 bits and rounded to float once
   (0081): the plan's mix points, a track's clips, the Container. Anything new
   that mixes does the same; a neutrality test (`TestNeutral.cpp`) says so.

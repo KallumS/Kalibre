@@ -19,6 +19,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace kal::modulation
@@ -34,6 +35,21 @@ double tableAt (const std::vector<float>&, double phase);
 // A table read from audio: `frames` samples squeezed (or stretched) to `size`
 // points, normalised to -1..1. This is how a sample becomes a modulation curve.
 std::vector<float> tableFromSamples (const float* samples, int frames, int size = 512);
+
+// Drawing a wavetable with the mouse (decision 0149). Phases are 0-1 across
+// the cycle (past 1 goes on from the start), values -1..1.
+// A straight line from (phaseA, valueA) to (phaseB, valueB), each point under it set.
+void drawLine (std::vector<float>& table, double phaseA, double valueA, double phaseB, double valueB);
+// The shape smoothed a little, around the cycle.
+std::vector<float> smoothed (const std::vector<float>&);
+// A table fine enough to draw on (256 points or more), the same shape.
+std::vector<float> drawable (const std::vector<float>&);
+
+// A shape made by chance (decision 0150): each roll one of several kinds,
+// smooth waves, steps, ramps and holds, or ramps with steps, at `size` points
+// using the whole range (its highest point at 1 or -1). The same roll is
+// always the same shape.
+std::vector<float> randomShape (std::uint32_t roll, int size = 256);
 
 struct Clock
 {
@@ -83,6 +99,39 @@ private:
     double nextRandom();
     double runEnvelope (const Modulator&, double seconds, bool sustainStage);
 };
+
+//==============================================================================
+// Printing (decision 0148): a modulator played through a stretch of the song
+// off the audio thread, as the engine would play it, and written into its
+// targets' automation lanes.
+
+struct Point
+{
+    Tick tick = 0;
+    double value = 0;
+};
+
+// Whether a kind can be printed: the follower hears sound only as it plays.
+inline bool printable (ModKind k) { return k != ModKind::EnvelopeFollower; }
+
+// The modulator's value from `from` to `to`, a point every few milliseconds
+// (the engine's own steps are a block, about 10 ms), its envelopes started by
+// `notes` (seconds, true for a note-on, in time order).
+std::vector<Point> played (const Modulator&, const TempoMap&, Tick from, Tick to,
+                           const std::vector<std::pair<double, bool>>& notes, double stepSeconds = 0.004);
+
+// The same line in fewer points: a point is left out where the line through
+// its neighbours passes within `tolerance` of it. The first and last stay.
+std::vector<Point> simplified (const std::vector<Point>&, double tolerance = 0.002);
+
+// Writes modulator `mod` of track `track` into a lane for each of its
+// targets from `from` to `to`, and switches it off so it isn't heard twice.
+// Each target's lane keeps its points outside the span; inside, it's the
+// lane's own value (or `bases[i]`, where the parameter sat, for a target
+// with no lane yet) moved by the modulator. The track's notes start its
+// envelopes. Returns the lanes written; 0 (nothing changed) for a follower,
+// a modulator with no targets, or an empty span.
+int print (Project&, Id track, Id mod, Tick from, Tick to, const std::vector<double>& bases);
 
 // A parameter's value with its modulators applied, clamped to 0-1.
 inline double applied (double base, double modulatorValue, double amount)

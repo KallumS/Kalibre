@@ -1,11 +1,52 @@
-# What changed, version by version
+# What changed, build by build
 
-Kalibre's version is in **Kalibre > About Kalibre** (and in every song's
-activity log). Every change to Kalibre raises it (0145): a hot fix raises
-the last number (1.5.4), a few major features the middle one (1.6.0), an
-update with five or more major features the first (2.0.0). Each
-version's line says what changed, in plain words; the decision records
+Kalibre is numbered by its build (0151): **Build 372** is the 372nd run of
+the Build workflow in GitHub Actions, the one its Actions list shows as
+#372. **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
+Linux) says which you have, as does every song's activity log. Each change
+has its line here, under the day it was made; a release's notes name its
+build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
+0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
+
+## 30 November 2026
+
+- Changed: Kalibre is numbered by its **build** (Build 372) instead of
+  1.9.0: the number of the GitHub Actions run that made it, so About
+  Kalibre and the Actions list say the same (0151). A release is a tag
+  `build-372`.
+
+## 1.9.0 (30 November 2026)
+
+- New: **Random Shape** (Add > Kalibre > Modulators; 0150): a modulator with
+  a shape made by chance, a new one each time you choose it: smooth waves,
+  steps, ramps and holds. **Random Shape** in a modulator's name ▾ menu (or
+  **New Random Shape** under Shape) rolls another; ⌘Z goes back to the last.
+  Draw on it, smooth it or print it like any Drawn Wavetable.
+
+## 1.8.0 (30 November 2026)
+
+- New: **draw a modulator's curve with the mouse** (0149). Add > Kalibre >
+  Modulators > **Drawn Wavetable**, then drag across its shape in the rack;
+  Shift-drag draws a straight line. Each drag is one undo step. Its Shape
+  button adds Smooth the Shape, Start Again from a Sine and Flat Line. The
+  shape is shown bigger, to draw on.
+
+## 1.7.0 (30 November 2026)
+
+- New: **modulators under + Add > Kalibre > Modulators** (LFO, ADSR
+  Envelope, ADR Envelope, Envelope Follower, Wavetable; 0148). Each appears
+  at the left of the device rack: click its name to change its kind (what
+  it moves is kept), click **Choose What It Moves** to add the last touched
+  control or any control of the track's plug-ins, or to let one go. ⏻
+  switches it off and on.
+- Changed: a modulator's four knobs are two by two, bigger, each under its
+  full name.
+- New: **Print** on a modulator writes its movement into automation lanes
+  over the chosen clip, then switches the modulator off so it isn't heard
+  twice. One undo takes it back. (An Envelope Follower can't be printed.)
+- Fixed: a modulator removed or switched off leaves its control where it
+  sat before; it used to stay wherever the modulator last pushed it.
 
 ## 1.6.0 (29 November 2026)
 

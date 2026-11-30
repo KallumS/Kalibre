@@ -1182,6 +1182,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
         }
         for (auto& m : t->modulators)
         {
+            if (! m.on) continue;   // switched off, or printed (0148)
             TrackSource::ModulatorRun run;
             run.mod = m;
             for (auto& target : m.targets)
@@ -1192,7 +1193,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                 // The base is where the parameter sits before any modulation;
                 // a parameter already modulated keeps the base it had.
                 float base = p ? p->getValue() : 0.5f;
-                if (auto* old = dynamic_cast<TrackSource*> (nodes.source->getProcessor())->data.peek())
+                if (auto* old = dynamic_cast<TrackSource*> (nodes.source->getProcessor())->data.latest())
                     for (auto& om : old->modulators)
                         for (size_t k = 0; k < om.mod.targets.size() && k < om.bases.size(); ++k)
                             if (om.mod.targets[k].device == target.device && om.mod.targets[k].param == target.param)
@@ -1227,6 +1228,22 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                     if (auto* tp = dynamic_cast<TimedPlugin*> (it->second->getProcessor()))
                         tp->tap = tp == tapAt ? static_cast<MidiTap*> (src) : nullptr;
             src->recordOutput = tapAt != nullptr;
+            // A parameter no longer modulated (its modulator removed, switched off or
+            // printed, 0148) goes back to where it sat, not where the last block left it.
+            if (const auto* old = src->data.latest())
+                for (const auto& om : old->modulators)
+                    for (size_t k = 0; k < om.mod.targets.size() && k < om.bases.size(); ++k)
+                    {
+                        const auto& ot = om.mod.targets[k];
+                        bool still = false;
+                        for (const auto& nm : data->modulators)
+                            for (const auto& nt : nm.mod.targets)
+                                still = still || (nt.device == ot.device && nt.param == ot.param);
+                        if (still) continue;
+                        if (auto* inst = instance (ot.device))
+                            if (auto* p = inst->getParameters()[ot.param])
+                                p->setValue (om.bases[k]);
+                    }
             src->data.post (std::move (data));
         }
     }
@@ -1604,6 +1621,23 @@ bool Engine::renderOfflineFx (const Clip& clip, const File& source, const File& 
     if (! writer) { error = "The file couldn't be written."; return false; }
     writer->writeFromAudioSampleBuffer (result, 0, result.getNumSamples());
     return true;
+}
+
+
+//==============================================================================
+float Engine::modulationBase (Id track, Id device, int param, float fallback) const
+{
+    if (auto it = tracks.find (track); it != tracks.end() && it->second.source)
+        if (auto* src = dynamic_cast<TrackSource*> (it->second.source->getProcessor()))
+            if (const auto* d = src->data.latest())
+                for (const auto& run : d->modulators)
+                    for (size_t k = 0; k < run.mod.targets.size() && k < run.bases.size(); ++k)
+                        if (run.mod.targets[k].device == device && run.mod.targets[k].param == param)
+                            return run.bases[k];
+    if (auto* inst = instance (device))
+        if (auto* p = inst->getParameters()[param])
+            return p->getValue();
+    return fallback;
 }
 
 } // namespace kal

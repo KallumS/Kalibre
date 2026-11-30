@@ -841,9 +841,9 @@ TEST ("window: View > Text Size offers 50%, 75%, 90%, 100%, 110%, 125%, 150% and
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
-TEST ("window: Kalibre is version 1 (the musician's main DAW from 25 November); About Kalibre, first in the Kalibre menu, says which")
+TEST ("window: Kalibre is numbered by its build (Build 372, CI's run number, 0151); About Kalibre, first in the Kalibre menu, says which")
 {
-    CHECK (String (KALIBRE_VERSION).startsWith ("1."));
+    CHECK_EQ (String (KALIBRE_VERSION), "Build " + String (KALIBRE_BUILD));
     PluginManager plugins;
     Engine engine (plugins);
     Controller c (engine);
@@ -856,5 +856,6 @@ TEST ("window: Kalibre is version 1 (the musician's main DAW from 25 November); 
     PopupMenu::MenuItemIterator it (app);
     CHECK (it.next());
     CHECK_EQ (it.getItem().text, String ("About Kalibre"));
-    CHECK (MainComponent::aboutText().contains ("Version " + String (KALIBRE_VERSION)));
+    CHECK (MainComponent::aboutText().startsWith (String (KALIBRE_VERSION)));
+    CHECK (! MainComponent::aboutText().contains ("Version"));
 }

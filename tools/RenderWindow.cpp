@@ -5,6 +5,7 @@
 
 #include "../Tests/App/Demo.h"
 #include "BuiltinInstruments.h"
+#include "Modulation.h"
 #include "DrumMachine.h"
 #include "TransientQuestion.h"
 #include "DrumPadsDevice.h"
@@ -958,6 +959,50 @@ int main (int argc, char** argv)
             shoot ("21b-autocc");
             window.lowerHeight = 320;
             edit::removeTrack (c.project, at);
+            c.refresh();
+        }
+        // Modulators in the rack (decision 0148): an LFO on the Synth's cutoff and
+        // resonance, an ADSR on its oscillators' mix, and a wavetable drawn by hand (0149).
+        {
+            const Id mt = edit::addTrack (c.project, TrackKind::Track, "Pad");
+            const Id synth = edit::addDevice (c.project, mt, synthRef(), DeviceRole::Instrument);
+            c.focusTrack = mt;
+            c.zoneTab = ZoneTab::Devices;
+            c.refresh();
+            auto name = [&] (int param) { auto* inst = engine.instance (synth); auto* p = inst ? inst->getParameters()[param] : nullptr; return p ? p->getName (64) : String ("Control"); };
+            const Id lfo = c.addModulator (mt, ModKind::Lfo);
+            c.addModulatorTarget (mt, lfo, synth, 6, name (6));
+            c.addModulatorTarget (mt, lfo, synth, 7, name (7));
+            const Id env = c.addModulator (mt, ModKind::Adsr);
+            c.addModulatorTarget (mt, env, synth, 4, name (4));
+            const Id table = c.addModulator (mt, ModKind::Wavetable);
+            c.addModulatorTarget (mt, table, synth, 5, name (5));
+            // A shape drawn on it (0149): a rise, a held top, a fall in steps.
+            c.apply ("Draw", [&] (Project& p)
+            {
+                for (auto& m : p.track (mt)->modulators)
+                    if (m.id == table)
+                    {
+                        m.table = modulation::drawable (m.table);
+                        modulation::drawLine (m.table, 0.0, -0.9, 0.3, 0.9);
+                        modulation::drawLine (m.table, 0.3, 0.9, 0.5, 0.9);
+                        for (int k = 0; k < 4; ++k) modulation::drawLine (m.table, 0.5 + k * 0.125, 0.6 - k * 0.45, 0.5 + (k + 1) * 0.125 - 0.001, 0.6 - k * 0.45);
+                    }
+            });
+            // A Random Shape (0150), a fixed roll so the picture is the same each time.
+            const Id chance = c.addRandomModulator (mt);
+            c.apply ("Roll", [&] (Project& p)
+            {
+                for (auto& m : p.track (mt)->modulators)
+                    if (m.id == chance) m.table = modulation::randomShape (11);
+            });
+            c.addModulatorTarget (mt, chance, synth, 7, name (7));
+            window.lowerHeight = 420;
+            c.refresh();
+            for (int i = 0; i < 6; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);
+            shoot ("21c-modulators");
+            window.lowerHeight = 320;
+            edit::removeTrack (c.project, mt);
             c.refresh();
         }
         // Instant Virtual Instrument in the rack (decision 0067), its demo loaded.
