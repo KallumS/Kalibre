@@ -2,6 +2,7 @@
 #include "Modulation.h"
 
 #include <cmath>
+#include <set>
 
 using namespace kal;
 using namespace kal::modulation;
@@ -277,4 +278,29 @@ TEST ("draw: a table too coarse to draw on is made finer, the same shape")
         CHECK (std::abs (tableAt (f, i / 16.0) - tableAt (t, i / 16.0)) < 1e-3);
     const auto same = drawable (f);
     CHECK (same == f);
+}
+
+//==============================================================================
+// A random shape (decision 0150)
+
+TEST ("random shape: a new shape for each roll, the same for the same roll, using the whole range")
+{
+    std::set<std::vector<float>> seen;
+    int stepped = 0, flowing = 0;
+    for (std::uint32_t seed = 1; seed <= 60; ++seed)
+    {
+        const auto t = randomShape (seed);
+        CHECK_EQ (t.size(), size_t (256));
+        float peak = 0;
+        for (auto v : t) { CHECK (v >= -1.0f && v <= 1.0f); peak = std::max (peak, std::abs (v)); }
+        CHECK (peak > 0.999f);
+        CHECK (randomShape (seed) == t);
+        seen.insert (t);
+        std::set<float> levels (t.begin(), t.end());
+        if (levels.size() <= 16) ++stepped; else ++flowing;
+    }
+    CHECK_EQ (seen.size(), size_t (60));
+    // Several characters: some in steps, most flowing.
+    CHECK (stepped >= 5);
+    CHECK (flowing >= 20);
 }

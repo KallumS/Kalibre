@@ -989,6 +989,14 @@ int main (int argc, char** argv)
                         for (int k = 0; k < 4; ++k) modulation::drawLine (m.table, 0.5 + k * 0.125, 0.6 - k * 0.45, 0.5 + (k + 1) * 0.125 - 0.001, 0.6 - k * 0.45);
                     }
             });
+            // A Random Shape (0150), a fixed roll so the picture is the same each time.
+            const Id chance = c.addRandomModulator (mt);
+            c.apply ("Roll", [&] (Project& p)
+            {
+                for (auto& m : p.track (mt)->modulators)
+                    if (m.id == chance) m.table = modulation::randomShape (11);
+            });
+            c.addModulatorTarget (mt, chance, synth, 7, name (7));
             window.lowerHeight = 420;
             c.refresh();
             for (int i = 0; i < 6; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);

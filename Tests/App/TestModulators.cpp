@@ -265,3 +265,41 @@ TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag 
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+TEST ("modulators: a Random Shape is a new shape each time it's chosen, drawn on like any wavetable; a new one is one undo step (0150)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Pad");
+    c.focusTrack = t;
+    c.refresh();
+    const Id a = c.addRandomModulator (t);
+    const Id b = c.addRandomModulator (t);
+    const auto& mods = c.project.track (t)->modulators;
+    CHECK_EQ (mods.size(), size_t (2));
+    if (mods.size() < 2) return;
+    CHECK (mods[0].kind == ModKind::Wavetable && mods[1].kind == ModKind::Wavetable);
+    CHECK_EQ (mods[0].name, std::string ("Random"));
+    CHECK (mods[0].table.size() == 256);
+    CHECK (mods[0].table != mods[1].table);
+
+    const auto first = mods[0].table;
+    const auto steps = c.history.size();
+    c.randomShape (t, a);
+    CHECK_EQ (c.history.size(), steps + 1);
+    CHECK (c.project.track (t)->modulators[0].table != first);
+    CHECK (c.undo());
+    CHECK (c.project.track (t)->modulators[0].table == first);
+
+    // An LFO given a random shape becomes a wavetable, named for it, what it moves kept.
+    const Id lfo = c.addModulator (t, ModKind::Lfo);
+    c.addModulatorTarget (t, lfo, 0, 0, "X");
+    c.randomShape (t, lfo);
+    const auto& m = c.project.track (t)->modulators.back();
+    CHECK (m.kind == ModKind::Wavetable);
+    CHECK_EQ (m.name, std::string ("Random"));
+    CHECK_EQ (m.targets.size(), size_t (1));
+    CHECK (b != 0);
+}

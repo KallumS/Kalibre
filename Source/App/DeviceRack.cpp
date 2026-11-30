@@ -803,6 +803,7 @@ public:
         for (int k = 0; k < 5; ++k)
             menu.addItem (Controller::modulatorKindName ((ModKind) k), true, (int) m->kind == k,
                           [this, k] { c.setModulatorKind (trackId, id, (ModKind) k); });
+        menu.addItem ("Random Shape", [this] { c.randomShape (trackId, id); shapeView.repaint(); });
         menu.addSeparator();
         menu.addItem ("On", true, m->on, [this, on = m->on] { c.setModulatorOn (trackId, id, ! on); });
         menu.addItem ("Print to Automation", modulation::printable (m->kind), false, [this] { c.printModulator (trackId, id); });
@@ -890,6 +891,7 @@ public:
             });
             menu.addItem ("Sync to the Tempo", true, m->sync, [this] { c.apply ("Sync", [this] (Project&) { if (auto* x = mod()) x->sync = ! x->sync; }); pull(); });
             menu.addSeparator();
+            menu.addItem ("New Random Shape", [this] { c.randomShape (trackId, id); shapeView.repaint(); });
             menu.addItem ("Smooth the Shape", [this] { c.apply ("Smooth the Shape", [this] (Project&) { if (auto* x = mod()) { x->table = modulation::smoothed (modulation::drawable (x->table)); x->tableFile.clear(); } }); shapeView.repaint(); });
             menu.addItem ("Start Again from a Sine", [this]
             {
@@ -1207,6 +1209,8 @@ void DeviceRack::addMenu (Controller& c, Id track, Component* target)
     kalibre.addSectionHeader ("Modulators");
     for (int k = 0; k < 5; ++k)
         kalibre.addItem (Controller::modulatorKindName ((ModKind) k), [&c, track, k] { c.addModulator (track, (ModKind) k); });
+    // A new shape by chance each time it's chosen (0150).
+    kalibre.addItem ("Random Shape", [&c, track] { c.addRandomModulator (track); });
     PopupMenu m;
     m.addSubMenu ("MIDI Effects", midi, midi.getNumItems() > 0);
     m.addSubMenu ("Instruments", instruments, instruments.getNumItems() > 0);

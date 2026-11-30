@@ -1362,19 +1362,21 @@ Automation > **Mode** (or the track menu > Automation):
 ![A modulator in the device rack](guide/modulators.png)
 
 **+ Add > Kalibre > Modulators** adds one to the chosen track: **LFO**,
-**ADSR Envelope**, **ADR Envelope**, **Envelope Follower** or **Drawn Wavetable**.
+**ADSR Envelope**, **ADR Envelope**, **Envelope Follower**, **Drawn Wavetable**,
+or **Random Shape** (a Drawn Wavetable with a shape made by chance, a new one
+each time you choose it).
 (Or Automation > **Modulate**, which adds one already moving the last
 touched control.) Modulators sit at the left of the device rack, one panel
 each:
 
 | Part | Does |
 | --- | --- |
-| **Its name ▾** | Click to change its kind: what it moves and its settings are kept. Also **On**, **Print to Automation** and **Remove**. |
+| **Its name ▾** | Click to change its kind: what it moves and its settings are kept. **Random Shape** gives it a new shape by chance (making it a Drawn Wavetable); choose it again for another, ⌘Z for the last. Also **On**, **Print to Automation** and **Remove**. |
 | **⏻** | Off and on. Off, the controls it moved go back where they sat, and its shape is grey. |
 | **×** | Removes it. |
 | **Choose What It Moves** (or **→** what it moves) | Click: **Add the Last Touched Control**; any control of the track's plug-ins, a submenu for each plug-in; and, under **Stop Moving**, each one it moves, to let go of. Each is named with its plug-in ("Kalibre Synth: Cutoff"). |
 | **Its shape** | A picture of how it moves. A Drawn Wavetable's is drawn on: drag across it with the mouse, or Shift-drag for a straight line. Each drag is one undo step. |
-| **Shape** | An LFO's shape and Sync to the Tempo; what a follower follows; a wavetable's **Load a Sample as the Shape…**, Sync to the Tempo, **Smooth the Shape**, **Start Again from a Sine** and **Flat Line**. |
+| **Shape** | An LFO's shape and Sync to the Tempo; what a follower follows; a wavetable's **Load a Sample as the Shape…**, Sync to the Tempo, **New Random Shape**, **Smooth the Shape**, **Start Again from a Sine** and **Flat Line**. |
 | **Print** | Writes its movement into automation lanes, one for each control it moves, over the chosen clip, then switches it off so it isn't heard twice. Click a clip in the arrangement first. ⏻ turns it on again; ⌘Z takes the print back. |
 
 Each pushes a control up and down by an **Amount** from where it sits:

@@ -2792,6 +2792,47 @@ Id Controller::addModulator (Id track, ModKind kind)
     return made;
 }
 
+namespace
+{
+std::uint32_t newRoll() { return (std::uint32_t) Random::getSystemRandom().nextInt (0x7fffffff) + 1u; }
+} // namespace
+
+Id Controller::addRandomModulator (Id track)
+{
+    if (! project.track (track)) return 0;
+    Id made = 0;
+    const auto shape = modulation::randomShape (newRoll());
+    apply ("Add a Random Shape", [&] (Project& p)
+    {
+        auto* t = p.track (track);
+        if (! t) return;
+        Modulator m;
+        m.id = made = p.newId();
+        m.kind = ModKind::Wavetable;
+        m.name = "Random";
+        m.table = shape;
+        t->modulators.push_back (m);
+    });
+    if (made != 0)
+        say ("A random shape added, on the left of the device rack: draw on it, or choose Random Shape in its menu for another. "
+             "Click Choose What It Moves to give it a control.");
+    return made;
+}
+
+void Controller::randomShape (Id track, Id mod)
+{
+    const auto shape = modulation::randomShape (newRoll());
+    apply ("Random Shape", [=] (Project& p)
+    {
+        auto* m = findModulator (p, track, mod);
+        if (! m) return;
+        if (m->name == shortModName (m->kind)) m->name = "Random";
+        m->kind = ModKind::Wavetable;
+        m->table = shape;
+        m->tableFile.clear();
+    });
+}
+
 void Controller::setModulatorKind (Id track, Id mod, ModKind kind)
 {
     apply ("Modulator Kind", [=] (Project& p)

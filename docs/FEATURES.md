@@ -106,6 +106,7 @@ Every feature asked for, then the list of basic DAW features
 | Piano roll, drum patterns, step sequencer, Euclidean, notation | Yes | Lower zone > Editor (0009, 0014, 0020). All add to the same clip, each editor showing its own notes, the piano roll all of them; the step being played is lit; tested (0059) |
 | Modulators: LFO, ADSR/ADR, envelope follower, wavetable from samples | Yes | Add > Kalibre > Modulators, or Automation > Modulate; shown in the device rack, their kind and what they move chosen there (0148); tested (0012). Once a block, not audio rate |
 | Drawing a modulator's curve with the mouse | Yes | The Drawn Wavetable: drag, Shift-drag for a line, smooth; one undo step a drag; tested (0149) |
+| A random modulator shape | Yes | Random Shape: smooth waves, steps, ramps and holds by chance, new each time; tested (0150) |
 | Printing a modulator into automation | Yes | Print, over the chosen clip; the modulator switched off; tested (0148). Not the Envelope Follower (it needs the sound played) |
 | Comping, crossfades, sidechains, MIDI learn, loudness, sync, control surfaces | Yes | Asked for on 16 November: decisions 0029-0035, with MTC in, MMC, HUI and network MIDI added (0043). Sync and surfaces not yet tried with real gear |
 | Automation picks up the last touched control | Yes | Plug-in parameters and the mixer's faders and pan knobs. Automation > Automate; Touch/Latch/Write recording (0024) |

@@ -478,6 +478,10 @@ public:
     void addModulatorTarget (Id track, Id mod, Id device, int param, const juce::String& name);
     void removeModulatorTarget (Id track, Id mod, size_t index);
     void printModulator (Id track, Id mod);
+    // A Drawn Wavetable with a shape made by chance, new each time (0150); and a
+    // modulator given a new one (made a wavetable if it wasn't).
+    Id addRandomModulator (Id track);
+    void randomShape (Id track, Id mod);
 
     //==========================================================================
     // Snapping.

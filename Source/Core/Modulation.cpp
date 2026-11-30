@@ -105,6 +105,79 @@ std::vector<float> drawable (const std::vector<float>& in)
     return out;
 }
 
+std::vector<float> randomShape (std::uint32_t roll, int size)
+{
+    const size_t n = static_cast<size_t> (std::max (8, size));
+    std::vector<float> out (n, 0.0f);
+    // Kalibre's own dice (xorshift), the same on every computer.
+    std::uint32_t state = roll * 2654435761u + 0x9e3779b9u;
+    if (state == 0) state = 1;
+    auto next = [&state]
+    {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return static_cast<double> (state) / 4294967295.0;
+    };
+    for (int i = 0; i < 4; ++i) next();
+    auto ramps = [&] (std::vector<float>& t)
+    {
+        // Points around the cycle, joined by straight lines; some held flat.
+        const int points = 3 + static_cast<int> (next() * 5);
+        std::vector<std::pair<double, double>> at;
+        for (int i = 0; i < points; ++i) at.push_back ({ (i + next() * 0.8) / points, next() * 2.0 - 1.0 });
+        for (int i = 0; i < points; ++i)
+        {
+            auto [p0, v0] = at[static_cast<size_t> (i)];
+            auto [p1, v1] = at[static_cast<size_t> ((i + 1) % points)];
+            if (i + 1 == points) p1 += 1.0;
+            if (next() < 0.3) v1 = v0;   // a hold
+            drawLine (t, p0, v0, p1, v1);
+        }
+    };
+    const double kind = next();
+    if (kind < 0.35)
+    {
+        // A smooth wave: a few harmonics, each its own size and place.
+        double amp[4], ph[4];
+        for (int h = 0; h < 4; ++h) { amp[h] = next() / (1.0 + h * 0.7); ph[h] = next(); }
+        for (size_t i = 0; i < n; ++i)
+        {
+            double v = 0;
+            for (int h = 0; h < 4; ++h) v += amp[h] * std::sin (twoPi * ((h + 1) * static_cast<double> (i) / n + ph[h]));
+            out[i] = static_cast<float> (v);
+        }
+    }
+    else if (kind < 0.55)
+    {
+        // Steps: 4, 8 or 16 levels, each held.
+        const int steps = 4 << static_cast<int> (next() * 3);
+        std::vector<float> levels;
+        for (int i = 0; i < steps; ++i) levels.push_back (static_cast<float> (next() * 2.0 - 1.0));
+        for (size_t i = 0; i < n; ++i) out[i] = levels[i * static_cast<size_t> (steps) / n];
+    }
+    else if (kind < 0.85)
+        ramps (out);
+    else
+    {
+        // Ramps, smoothed, with a few steps cut in.
+        ramps (out);
+        out = smoothed (smoothed (out));
+        const int cuts = 1 + static_cast<int> (next() * 3);
+        for (int k = 0; k < cuts; ++k)
+        {
+            const double from = next();
+            const double v = next() * 2.0 - 1.0;
+            drawLine (out, from, v, from + 0.05 + next() * 0.1, v);
+        }
+    }
+    float peak = 0;
+    for (auto v : out) peak = std::max (peak, std::abs (v));
+    if (peak < 1e-6f) { out[0] = 1.0f; peak = 1.0f; }
+    for (auto& v : out) v = std::clamp (v / peak, -1.0f, 1.0f);
+    return out;
+}
+
 //==============================================================================
 void Runner::prepare (double sr)
 {

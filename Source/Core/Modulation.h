@@ -45,6 +45,12 @@ std::vector<float> smoothed (const std::vector<float>&);
 // A table fine enough to draw on (256 points or more), the same shape.
 std::vector<float> drawable (const std::vector<float>&);
 
+// A shape made by chance (decision 0150): each roll one of several kinds,
+// smooth waves, steps, ramps and holds, or ramps with steps, at `size` points
+// using the whole range (its highest point at 1 or -1). The same roll is
+// always the same shape.
+std::vector<float> randomShape (std::uint32_t roll, int size = 256);
+
 struct Clock
 {
     double sampleRate = 48000;

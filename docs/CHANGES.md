@@ -7,6 +7,14 @@ update with five or more major features the first (2.0.0). Each
 version's line says what changed, in plain words; the decision records
 (`docs/decisions/`) say why.
 
+## 1.9.0 (30 November 2026)
+
+- New: **Random Shape** (Add > Kalibre > Modulators; 0150): a modulator with
+  a shape made by chance, a new one each time you choose it: smooth waves,
+  steps, ramps and holds. **Random Shape** in a modulator's name ▾ menu (or
+  **New Random Shape** under Shape) rolls another; ⌘Z goes back to the last.
+  Draw on it, smooth it or print it like any Drawn Wavetable.
+
 ## 1.8.0 (30 November 2026)
 
 - New: **draw a modulator's curve with the mouse** (0149). Add > Kalibre >
