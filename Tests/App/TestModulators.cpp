@@ -9,6 +9,7 @@
 #include "PluginManager.h"
 #include "PluginMenu.h"
 #include "Theme.h"
+#include "BuiltinInstruments.h"
 
 using namespace kal;
 using namespace juce;
