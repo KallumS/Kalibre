@@ -68,6 +68,14 @@ public:
     // Either thread, read only: what the audio thread used last.
     const T* peek() const noexcept { return current; }
 
+    // Message thread, read only: the newest posted, taken yet or not. Safe
+    // because only the message thread deletes (post and collect).
+    const T* latest() const noexcept
+    {
+        if (const auto* p = pending.load()) return p;
+        return current;
+    }
+
 private:
     std::atomic<T*> pending { nullptr };
     T* current = nullptr;
