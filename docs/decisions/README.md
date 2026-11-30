@@ -152,3 +152,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0148. Modulators as devices, and printing them](0148-modulators-as-devices.md)
 - [0149. Drawing a wavetable with the mouse](0149-drawing-a-wavetable.md)
 - [0150. A random shape](0150-a-random-shape.md)
+- [0151. Build numbers](0151-build-numbers.md)

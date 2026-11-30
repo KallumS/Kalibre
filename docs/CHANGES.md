@@ -1,11 +1,20 @@
-# What changed, version by version
+# What changed, build by build
 
-Kalibre's version is in **Kalibre > About Kalibre** (and in every song's
-activity log). Every change to Kalibre raises it (0145): a hot fix raises
-the last number (1.5.4), a few major features the middle one (1.6.0), an
-update with five or more major features the first (2.0.0). Each
-version's line says what changed, in plain words; the decision records
+Kalibre is numbered by its build (0151): **Build 372** is the 372nd run of
+the Build workflow in GitHub Actions, the one its Actions list shows as
+#372. **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
+Linux) says which you have, as does every song's activity log. Each change
+has its line here, under the day it was made; a release's notes name its
+build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
+0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
+
+## 30 November 2026
+
+- Changed: Kalibre is numbered by its **build** (Build 372) instead of
+  1.9.0: the number of the GitHub Actions run that made it, so About
+  Kalibre and the Actions list say the same (0151). A release is a tag
+  `build-372`.
 
 ## 1.9.0 (30 November 2026)
 

@@ -1,5 +1,7 @@
 # 0145. How the version goes up
 
+> Replaced on 30 November by [0151](0151-build-numbers.md): Kalibre is numbered by its build.
+
 ## Context
 
 29 November: the musician set out how the version should go up, replacing

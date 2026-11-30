@@ -320,7 +320,8 @@ target_compile_definitions(KalibreApp PUBLIC
     JUCE_USE_OGGVORBIS=1
     JUCE_MODAL_LOOPS_PERMITTED=1
     JUCE_VST3_CAN_REPLACE_VST2=0
-    KALIBRE_VERSION="${PROJECT_VERSION}")
+    KALIBRE_BUILD=${KALIBRE_BUILD}
+    KALIBRE_VERSION="Build ${KALIBRE_BUILD}")
 
 #==============================================================================
 juce_add_gui_app(Kalibre

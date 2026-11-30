@@ -26,9 +26,10 @@ Write to all of them when something changes.
 
 ## Where it was left
 
-1.9.0 (30 November): modulators under Add > Kalibre, their kind and targets
-chosen in the rack, Print to Automation over the chosen clip (1.7.0), a
-Drawn Wavetable drawn with the mouse (1.8.0), and Random Shape. The last
+30 November: modulators under Add > Kalibre, their kind and targets chosen
+in the rack, Print to Automation over the chosen clip (1.7.0), a Drawn
+Wavetable drawn with the mouse (1.8.0), Random Shape (1.9.0); then Kalibre
+numbered by build (Build 372, 0151) instead. The last
 session's record says what was done, what needs trying by hand, and where
 it stands: [`docs/sessions/2026-11-30.md`](docs/sessions/2026-11-30.md).
 Read it first.
@@ -54,18 +55,17 @@ xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreRender
 
 ## Rules
 
-- **Every change raises the version** (`project(Kalibre VERSION …)` in
-  `CMakeLists.txt`; 1.0.0 from 25 November, the musician's main DAW), as the
-  musician set out (0145): a **hot fix** raises the last number (x.x.1), **a
-  few major features** the middle one (x.1.x), **five or more major features
-  in one update** the first (1.x.x). Add its line to `docs/CHANGES.md`.
-  Mac, Windows and Linux share it: one branch, one version (0137). Docs alone
-  don't raise it (they change no Kalibre anyone runs).
-- **A release** is a tag `v<version>` on `main` (`v1.1.0`): CI builds it and
-  attaches Kalibre-macOS.dmg, Kalibre-Windows.zip and Kalibre-Linux.tar.gz
-  to the release. This
-  session's GitHub access can't push tags, so the musician makes the release
-  (Releases > Draft a new release, tag `v…`, target `main`).
+- **Kalibre is numbered by its build** (0151): Build 372 is the Build
+  workflow's run 372, set by CI (`KALIBRE_BUILD`); nothing to raise by hand
+  (a local build is Build 0). Add every change's line to `docs/CHANGES.md`,
+  under the day's heading. Mac, Windows and Linux share it: one branch
+  (0137).
+- **A release** is a tag `build-<number>` on `main` (`build-372`), the
+  number of the build on `main` being released: CI builds it, numbered from
+  the tag, and attaches Kalibre-macOS.dmg, Kalibre-Windows.zip and
+  Kalibre-Linux.tar.gz to "Kalibre Build 372". This session's GitHub access
+  can't push tags, so the musician makes the release (Releases > Draft a
+  new release, tag `build-…`, target `main`).
 
 - **No JUCE in `Source/Core`.**
 - **The audio thread doesn't allocate or lock**: data goes through `Swap`.
