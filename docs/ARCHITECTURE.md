@@ -74,7 +74,7 @@
 | `Engine/CrashContext.h` | The plug-in the audio thread is in, for the crash report (0073). |
 | `Engine/TimedPlugin.h` | Wraps every plug-in in the graph to time it; `Engine::instance` hands out the plug-in inside (0038). On a track armed for MIDI catches what its instrument is played (`MidiTap`, 0064). |
 | `Engine/BuiltinInstruments.*`, `HardwareInsert.*` | Kalibre Synth and Sampler (0039); the hardware insert and the interface's channels it shares (0040). |
-| `Engine/JsfxDevice.*` | The family's JSFX as devices (AutoCC among them, 0147), run by ysfx (0066): Kalibre's own file drags taken as dropped files; `export_buffer_to_project` (filled in when CMake fetches ysfx) handed to the Controller, which prints it onto a new track (0066 amended). |
+| `Engine/JsfxDevice.*` | The family's JSFX as devices (AutoCC, Legato Creator, Audio Drawer among them, 0147, 0153), run by ysfx (0066): Kalibre's own file drags taken as dropped files; `export_buffer_to_project` (filled in when CMake fetches ysfx) handed to the Controller, which prints it onto a new track (0066 amended); `get_host_placement` answered with the track the engine says it's on (`setJsfxPlacement`, 0153); the sliders a JSFX shows, above its window (`SliderPanel`, 0153). |
 | `Engine/NoteSplitter.*` | The Note Splitter device, and its outputs' nodes into other tracks' Sources (0083). |
 | `Engine/PanLaw.h` | Constant power, sine curves, exactly 0 dB in the middle (0081). |
 | `Engine/ScaleViewDevice.cpp` | ScaleView's own processor in a HostedProcessor, passing the notes on (0093). |
@@ -210,6 +210,7 @@ performance core, each as soon as what feeds it is done (0078).
 - Audio Kalibre writes for itself goes through `audiofile::floatWav` (0079); audio brought in that isn't 32-bit float WAV is copied as one.
 - Rendering one track (`Engine::renderTrack`, freeze and bounce, 0080) wires only it out; an offline plan leaves out what can't reach the output.
 - The graph's nodes play on several threads at once (0078): a processor may not share state with another node unless it's marked `runsAlone`; anything per thread is `thread_local`. Rebuild the graph with `graph.rebuild()` on the message thread, so a plan is made.
+- A JSFX's `get_host_placement` is its track's place in the song (from 0, -1 the master), set by `Engine::sync` after every change (0153); on the audio thread it's read from the JSFX running there (`thread_local`), never through a lock. JSFX that share `gmem` by name (Legato Creator's halves) meet only on one track, in its chain's order; across tracks each uses its own slot.
 - Lua is compiled as C++ (0068): include its headers plainly, never inside `extern "C"`, or nothing links.
 - The family's scripts in `Engines/` are copied unchanged: what Kalibre needs differently goes in its own stand-ins (`Engines/tools/sb_place.lua`, `mc_place.lua`, `gi_place.lua`) or the host, and a fix to a script goes to its repo first.
 - EEL2's names ignore case: `P_ST` and `p_st` are one variable (0093). `tools/update_engines.py` looks for two spellings in a JSFX.

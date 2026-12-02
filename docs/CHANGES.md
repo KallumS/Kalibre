@@ -11,6 +11,16 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 2 December 2026
 
+- New: **Legato Creator** (Add > Kalibre; 0153): legato for a library
+  without it, made from the library's own sound. **Legato Creator MIDI**
+  goes before the instrument, **Legato Creator** after it; they find each
+  other on the track.
+- New: **Audio Drawer** (Add > Kalibre > Instruments; 0153): draw a sound
+  with Photoshop's tools and play it from the keys.
+- New: a JSFX's own settings, the sliders REAPER shows above its window,
+  are shown above it in Kalibre too (Legato Creator's, Audio Drawer's
+  Volume, Attack, Release and Loop).
+
 - New: the **Clip Launcher track** (Track > Add Clip Launcher Track; 0152):
   its instrument is the Clip Launcher, which stays; audio effects go after
   it. The Clip Launcher is a grid of clips that

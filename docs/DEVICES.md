@@ -23,7 +23,8 @@ Each section ends with what has been tried and what hasn't.
 | [Reese Basser](#reese-basser) | [Hardware Insert](#hardware-insert) | [AutoCC](#autocc) | [Midi Catalogue](#midi-catalogue) |
 | [Instrument Creator](#instrument-creator) | [X/Y Morph (effect)](#xy-morph) | [Note Splitter](#note-splitter) | [Orchestration Helper](#orchestration-helper) |
 | [Instant Virtual Instrument](#instant-virtual-instrument) | [Multiband](#multiband) | [ScaleView](#scaleview) | |
-| [Clip Launcher](#clip-launcher) | | | |
+| [Clip Launcher](#clip-launcher) | [Legato Creator](#legato-creator) | [Legato Creator MIDI](#legato-creator) | |
+| [Audio Drawer](#audio-drawer) | | | |
 | [X/Y Morph (instrument)](#xy-morph) | [Stereo Split](#stereo-split) | | |
 
 **Modulators** (LFO, ADSR and ADR envelopes, Envelope Follower, Drawn
@@ -294,6 +295,51 @@ Motion.
 Mono < 120 Hz, then add Width freely. *Neuro*: Supersaw or Sync → distortion
 → Notch Sweep → Squash, automate Move Freq.
 
+### Audio Drawer
+
+**Draw a sound** (KallumS/Audio-Drawer): a waveform painted, erased,
+smudged, stretched, flipped, copied and pasted with tools like Photoshop's,
+then played from the keys. Start from a blank canvas, from the library's 16
+shapes and 10 sounds (calculated, not recorded), or from your own audio:
+drop a file on its window (from the Finder or the Sounds tab), or capture
+what plays through the track. Every change is heard at once, even while a
+note is held. An instrument (Add > Kalibre > Instruments).
+
+Two ways to play it: **Cycle**, one turn of an oscillator, repeated at each
+note's pitch, so a drawn shape becomes an instrument, in tune at any length
+and clean up to the top of the keyboard; **Sample**, played once at its own
+speed on its root note, higher above it, lower below (**Loop Sample** plays
+it round while the key is held). Eight notes at once, with the sustain
+pedal.
+
+**The tools**, with Photoshop's keys: Move (V), Select (M; drag its edges
+to stretch it in time or make it louder), Pencil (N), Brush (B), Line (U),
+Eraser (E), Smooth (R), Sharpen and Smudge (Shift-R), Louder (O), Quieter
+(Shift-O), Clone (S; Option-click where to copy from), Hand (H), Zoom (Z).
+`[` and `]` change the brush's size, 1 to 0 its strength.
+
+**The menus**: **Edit** (Undo and Redo, every stroke a step; Cut, Copy,
+Paste, Paste Into, Duplicate, Clear to Silence, Delete Time, Crop, Fill,
+Select All), **Transform** (Reverse, Upside Down, Stretch, Squeeze, Louder,
+Quieter, Full Height, Shift Phase, Mirror, Center), **Filter** (Smooth,
+Sharpen, Add Noise, Saturate, Pinch, Clip, Fold, Rectify, Posterize,
+Mosaic, Ripple, Fades, Make Seamless), **File** (New Cycle, New Sample,
+Capture from Track…, Insert in Project, Keep Wave in Library), **View**.
+
+Above its window: **Volume**, **Attack**, **Release** and **Loop Sample**.
+
+> **In Kalibre:** **Insert in Project** puts the sound on a new track at the
+> cursor, as Kalibre's other devices' Print does (in REAPER it goes on the
+> same track). Its library's **Mine** and the sound are kept with the song.
+> **Capture from Track** records what reaches it while the song plays. 1.0
+> didn't load (a number written as `1e30`, which EEL2 doesn't read); 1.0.1,
+> fixed in its repository first, does.
+
+![Audio Drawer in the rack: its settings above, the tools, a sine on the canvas and the library](guide/audio-drawer.png)
+
+*Tried in tests: it loads, and an A plays the library's sine at 440 Hz.
+Its drawing tools are untried in Kalibre by hand.*
+
 ### Instrument Creator
 
 Build instruments that don't exist from parts, and play them: a glass
@@ -452,6 +498,69 @@ again. All 20 are level-matched. **What's ringing** shows the material's
 resonances, glowing as they sound.
 
 ![Reese Basser and Reverberator in the rack](guide/jsfx.png)
+
+### Legato Creator
+
+**Legato for a sample library that hasn't got it**, made from the library's
+own sound (KallumS/Legato-Creator). Without legato every note of a line
+starts afresh, with its own bow scratch or tongued start, the old note
+ringing on under it. Legato Creator joins them as a legato patch does: the
+old note glides into the new one, the new note's attack is hidden, the
+loudness carries across, and the old note stops ringing. The glide is the
+end of the old note, cut into single cycles of its own waveform and laid
+down at the new pitch, so it keeps the instrument's own colour.
+
+It's two devices, one either side of the instrument:
+
+```
+[MIDI] → [Legato Creator MIDI] → [your instrument] → [Legato Creator] → out
+```
+
+**Legato Creator MIDI** goes before the instrument (Add > Kalibre > MIDI
+Effects): it changes nothing, and hands your notes to **Legato Creator**,
+after the instrument (Add > Kalibre > Audio Effects), which does the work.
+They find each other by track: nothing to set. Its window says where the
+notes are coming from (or, in red, that none are, and what to do), what it
+has done ("Joined 12 notes. Left 3 alone: 2 in chords, 1 leap over 12
+semitones"), and the last six seconds as grey bars, each join a yellow
+line.
+
+A note is joined when it makes a line: one note held (or just let go,
+within *Gap allowed*), a different note, no more than *Largest leap* away.
+**Chords, notes struck together, repeated notes, wider leaps and notes
+after a rest are left exactly as the instrument plays them.** Fast runs
+work.
+
+| Setting | Does |
+| --- | --- |
+| **Transition time** | How long a change of note takes, 20 to 250 ms. 90 ms is a natural finger change on strings; shorter for runs and woodwinds. |
+| **Style** | **Legato**: the pitch changes in the middle, like a finger or a slur. **Slide**: the whole way, two and a half times as long, an audible portamento. **By Velocity**: soft notes (under 64) slide, harder ones are quicker the harder you play. |
+| **Attack hide** | How long the new note's own attack is covered, 30 to 300 ms. 100 ms suits most strings. |
+| **Loudness dip** | How much quieter the middle of a change is, 0 to 6 dB. |
+| **Old note cut** | How far the old note's ringing under the new one is taken down, 0 to 40 dB. |
+| **Largest leap** | The widest interval joined, 1 to 24 semitones. |
+| **Gap allowed** | How long after a note ends a new one still counts as joined, 0 to 250 ms. |
+
+It looks 250 ms ahead, so its glide can start before the new note and land
+on it. Kalibre plays the track that much earlier to make up for it, so it's
+in time on playback and in exports; **played live through it you'll hear
+it 250 ms late**: record first, or switch it off while you play. One line
+per track (put divisi on tracks of their own); pitched, sustained
+instruments only; it can't add the noise of a real slur, only the old
+note's sound moved.
+
+> **In Kalibre:** its settings are above its window, as REAPER shows them
+> (Kalibre's other JSFX draw their own); each can be automated, MIDI-learned
+> or modulated. The halves find each other through Kalibre telling each JSFX
+> which track it's on, as REAPER's `get_host_placement` does, so a Legato
+> Creator on the violins and another on the cellos each hear only their own
+> track. Its window's "which REAPER makes up for on playback" is Kalibre,
+> here.
+
+![Legato Creator MIDI and Legato Creator in the rack (in a song your instrument goes between them)](guide/legato-creator.png)
+
+*Tried in tests: a line on one track joined, nothing heard on another
+track's pair. Not yet heard with a real library.*
 
 ### Transient Shuffler
 

@@ -154,3 +154,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0150. A random shape](0150-a-random-shape.md)
 - [0151. Build numbers](0151-build-numbers.md)
 - [0152. The Clip Launcher, a track of its own](0152-the-clip-launcher-as-a-device.md)
+- [0153. Legato Creator and Audio Drawer](0153-legato-creator-and-audio-drawer.md)

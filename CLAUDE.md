@@ -28,7 +28,8 @@ Write to all of them when something changes.
 
 2 December: the Clip Launcher track, its fixed instrument a grid of clips
 that loop in time with the song, chosen by buttons on clips, columns and
-rows (0152). The last
+rows (0152); Legato Creator and Audio Drawer as devices, with each JSFX told
+its track and its visible sliders shown (0153). The last
 session's record says what was done, what needs trying by hand, and where
 it stands: [`docs/sessions/2026-12-02.md`](docs/sessions/2026-12-02.md).
 Read it first.
