@@ -65,25 +65,6 @@ void only (Grid& g, Line line, int index)
     eachIn (g, line, index, [] (Slot& s) { s.on = ! s.empty(); });
 }
 
-bool addColumn (Grid& g) { if (g.columns >= maxColumns) return false; ++g.columns; return true; }
-bool addRow (Grid& g)    { if (g.rows >= maxRows) return false; ++g.rows; return true; }
-
-bool removeColumn (Grid& g)
-{
-    if (g.columns <= 1 || state (g, Line::Column, g.columns - 1) != Lit::Empty) return false;
-    for (int r = 0; r < maxRows; ++r) g.at (g.columns - 1, r) = {};
-    --g.columns;
-    return true;
-}
-
-bool removeRow (Grid& g)
-{
-    if (g.rows <= 1 || state (g, Line::Row, g.rows - 1) != Lit::Empty) return false;
-    for (int c = 0; c < maxColumns; ++c) g.at (c, g.rows - 1) = {};
-    --g.rows;
-    return true;
-}
-
 double beatsFor (double seconds, double ownBpm, double songBpm)
 {
     const double bpm = ownBpm > 0 ? ownBpm : (songBpm > 0 ? songBpm : 120.0);
@@ -108,7 +89,7 @@ std::string toJson (const Grid& g)
             slots.push_back ({ { "column", c }, { "row", r }, { "name", s.name }, { "file", s.file },
                                { "beats", s.beats }, { "on", s.on }, { "gainDb", s.gainDb } });
         }
-    return json ({ { "kalibreClipLauncher", 1 }, { "columns", g.columns }, { "rows", g.rows }, { "slots", slots } }).dump();
+    return json ({ { "kalibreClipLauncher", 1 }, { "slots", slots } }).dump();
 }
 
 std::optional<Grid> fromJson (const std::string& text)
@@ -118,8 +99,6 @@ std::optional<Grid> fromJson (const std::string& text)
     try
     {
         Grid g;
-        g.columns = std::clamp (j.value ("columns", 4), 1, maxColumns);
-        g.rows = std::clamp (j.value ("rows", 4), 1, maxRows);
         for (auto& e : j.value ("slots", json::array()))
         {
             const int c = e.value ("column", -1), r = e.value ("row", -1);

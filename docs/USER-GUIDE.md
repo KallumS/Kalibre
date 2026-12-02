@@ -1169,7 +1169,7 @@ the song.
 
 ![The Clip Launcher in the device rack: loops and a rendered riff, some on](guide/clip-launcher.png)
 
-Not a place to build a song, as in Ableton or Bitwig: a grid of clips that
+Not a place to build a song, as in Ableton or Bitwig: a grid of 8 × 8 clips that
 **play over and over in time with the song while it plays**, and buttons to
 choose which. **+ Add > Kalibre > Clip Launcher** puts it on a track, as an
 instrument (audio effects after it work as on any track).
@@ -1200,15 +1200,15 @@ plays higher or lower). Right-click a clip > **Length** to change it.
 | **A column's number** (1, 2…) | All its clips on; if they're all on already, all off. Outlined yellow when some are on. |
 | **A row's letter** (A, B…) | The same across the row. |
 | Option-click **a number or letter** | Only that column or row plays: every other clip off. |
-| Right-click a number or letter | **All On**, **All Off**, **Only This Column** (or Row); **Remove This Column** (or Row) when it's the last and empty. |
+| Right-click a number or letter | **All On**, **All Off**, **Only This Column** (or Row). |
 | Right-click a clip | **Choose a Sound…**, **Length**, **Volume**, **Show in Finder**, **Remove**. |
-| **Add Column**, **Add Row** | Up to eight of each. |
 
 Every clip is **locked to the song's beats from bar 1**: a 4-bar loop starts
 again at bars 1, 5, 9… So a clip switched on mid-song comes in at the right
 place, as if it had been playing all along, and the loop range and jumps
 keep it in step. Switching one on or off fades it in 5 ms, so it never
 clicks; a line along a playing clip shows where in it the song is. When the
+rack is short, a long name is cut short: rest the pointer on the clip to read it. When the
 song stops, the clips stop. Each change is one undo step, and the clips and
 which are on are saved with the song.
 

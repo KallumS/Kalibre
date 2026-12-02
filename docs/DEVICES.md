@@ -114,8 +114,8 @@ C3, as your keyboard names it.
 
 ### Clip Launcher
 
-Kalibre's own (0152), no family project: a grid of clips, up to eight
-columns and eight rows (four by four to start), that loop **in time with
+Kalibre's own (0152), no family project: a grid of clips, eight columns
+by eight rows, that loop **in time with
 the song while it plays**. Each is a sound file: a sample dropped in, or a
 clip dragged down from the arrangement, a MIDI clip rendered to audio
 through its track's plug-ins first (an audio clip as it plays, without
@@ -126,8 +126,7 @@ choose which play; Option-click a number or letter to play only that one
 | Control | Does |
 | --- | --- |
 | **A clip** | Click: on (yellow) or off. Right-click: **Choose a Sound…**, **Length** (1 beat to 16 bars), **Volume** (+6 to -18 dB), Show in Finder, **Remove**. Click an empty slot to choose a sound. |
-| **1, 2, 3…** (columns), **A, B, C…** (rows) | All the line's clips on, or all off when they all are; outlined when some are. Option-click: only that line. Right-click: All On, All Off, Only This, Remove (the last, when empty). |
-| **Add Column**, **Add Row** | Up to eight. |
+| **1, 2, 3…** (columns), **A, B, C…** (rows) | All the line's clips on, or all off when they all are; outlined when some are. Option-click: only that line. Right-click: All On, All Off, Only This. |
 
 A clip is read whole into memory (three minutes at most) and stretched like
 tape to its length in the song's beats, locked to the song from bar 1, so a

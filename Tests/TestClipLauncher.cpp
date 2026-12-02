@@ -13,7 +13,7 @@ namespace
 {
 Grid withClips()
 {
-    Grid g;   // 4 x 4
+    Grid g;   // 8 x 8
     for (int col = 0; col < 3; ++col)
         for (int row = 0; row < 2; ++row)
             g.at (col, row) = { "Loop", "/s/loop.wav", 4.0, false };
@@ -21,11 +21,13 @@ Grid withClips()
 }
 } // namespace
 
-TEST ("launcher: a new grid is four by four, empty, nothing on")
+TEST ("launcher: a grid is eight by eight, empty, nothing on (the musician asked for 8 x 8)")
 {
     Grid g;
-    CHECK_EQ (g.columns, 4);
-    CHECK_EQ (g.rows, 4);
+    CHECK_EQ (g.columns, 8);
+    CHECK_EQ (g.rows, 8);
+    CHECK_EQ (maxColumns, 8);
+    CHECK_EQ (maxRows, 8);
     for (int c = 0; c < maxColumns; ++c)
         for (int r = 0; r < maxRows; ++r) { CHECK (g.at (c, r).empty()); CHECK (! g.at (c, r).on); }
     CHECK (! anyOn (g));
@@ -92,19 +94,15 @@ TEST ("launcher: where in a clip the song is: locked to the song's beats, from i
     CHECK (std::abs (placeIn (-1.0, 4.0) - 0.75) < 1e-12);  // a count-in comes round too
 }
 
-TEST ("launcher: columns and rows added up to eight, taken away only when empty")
+TEST ("launcher: the last column and row work like the rest")
 {
     Grid g;
-    CHECK (addColumn (g));
-    CHECK_EQ (g.columns, 5);
-    for (int i = 0; i < 10; ++i) addRow (g);
-    CHECK_EQ (g.rows, maxRows);
-    CHECK (! addRow (g));
-    g.at (0, 7) = { "Pad", "/s/pad.wav", 16.0, true };
-    CHECK (! removeRow (g));   // its last row holds a clip
-    g.at (0, 7) = {};
-    CHECK (removeRow (g));
-    CHECK_EQ (g.rows, maxRows - 1);
+    g.at (7, 7) = { "Pad", "/s/pad.wav", 16.0, false };
+    toggle (g, Line::Column, 7);
+    CHECK (g.at (7, 7).on);
+    toggle (g, Line::Row, 7);
+    CHECK (! g.at (7, 7).on);
+    CHECK (state (g, Line::Row, 7) == Lit::None);
 }
 
 TEST ("launcher: saved and read back the same; a bad text is no grid")
@@ -112,7 +110,7 @@ TEST ("launcher: saved and read back the same; a bad text is no grid")
     auto g = withClips();
     g.at (1, 1).on = true;
     g.at (2, 0).gainDb = -6.0;
-    g.columns = 6;
+    g.at (7, 6) = { "Last", "/s/last.wav", 2.0, true };
     const auto back = fromJson (toJson (g));
     CHECK (back.has_value());
     CHECK (back && *back == g);

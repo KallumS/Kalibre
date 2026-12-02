@@ -20,6 +20,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   takes clips below (the Clip Launcher's slots); it stays where it was.
 - Changed: **Random** in the rack is greyed for a device with no controls
   to set (the Clip Launcher).
+- Changed: the Clip Launcher is **8 × 8**, always (it was four by four, with
+  Add Column and Add Row). A name too long for its clip ends in "…"; rest
+  the pointer on it to read it all.
 
 ## 30 November 2026
 

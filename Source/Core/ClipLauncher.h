@@ -36,9 +36,10 @@ struct Slot
     bool operator== (const Slot&) const = default;
 };
 
+// Eight by eight, always (the musician asked for 8 x 8).
 struct Grid
 {
-    int columns = 4, rows = 4;
+    int columns = maxColumns, rows = maxRows;
     std::array<Slot, maxColumns * maxRows> slots {};
 
     Slot& at (int column, int row)             { return slots[static_cast<size_t> (row * maxColumns + column)]; }
@@ -59,12 +60,6 @@ Lit state (const Grid&, Line, int index);
 void toggle (Grid&, Line, int index);
 // Its clips on and every other clip off (Option-click: play this row only).
 void only (Grid&, Line, int index);
-
-// Up to eight; a column or row is taken away only when it holds no clip.
-bool addColumn (Grid&);
-bool addRow (Grid&);
-bool removeColumn (Grid&);
-bool removeRow (Grid&);
 
 // How many beats a sound is: from its own tempo when it has one (a name's
 // "120 BPM", or found in its hits), else the song's; a whole number, at least one.

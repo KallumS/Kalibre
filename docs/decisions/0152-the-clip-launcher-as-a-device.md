@@ -17,8 +17,9 @@ row a scene, each slot playing instead of the track's arrangement.
   the tracks and their arrangements are untouched. From the old launcher
   only the grid's shape is kept; its code (slots on tracks, scenes,
   launching from the next bar) stays out.
-- **A grid** of up to eight columns and eight rows (four by four to
-  start), each slot a sound file, its length in the song's beats, on or
+- **A grid** of eight columns by eight rows, always (the musician asked
+  for 8 × 8 once it was four by four with buttons to add more: the Add
+  buttons and Remove went with that), each slot a sound file, its length in the song's beats, on or
   off, and a volume (`Core/ClipLauncher`).
 - **What plays**: every clip that's on, while the song plays, over and over,
   **locked to the song's beats from bar 1** (`launcher::placeIn`): at

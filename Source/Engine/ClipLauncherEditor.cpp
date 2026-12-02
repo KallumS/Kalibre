@@ -22,20 +22,30 @@ String lengthText (double beats)
 String columnName (int c) { return String (c + 1); }
 String rowName (int r) { return String::charToString ((juce_wchar) ('A' + r)); }
 
-class ClipLauncherEditor : public AudioProcessorEditor, public DragAndDropTarget, public FileDragAndDropTarget, private Timer
+class ClipLauncherEditor : public AudioProcessorEditor, public DragAndDropTarget, public FileDragAndDropTarget, public TooltipClient, private Timer
 {
 public:
+    // A clip's whole name and length where the pointer rests: in a short rack a long name is cut.
+    String getTooltip() override
+    {
+        const auto h = hitAt (getMouseXYRelative());
+        if (h.kind == Hit::Cell)
+        {
+            const auto& s = proc.grid().at (h.column, h.row);
+            return s.empty() ? String ("Drag a sample or a clip here, or click to choose a sound.")
+                             : String (s.name) + ", " + lengthText (s.beats) + (s.on ? ". Plays with the song: click to stop it." : ". Click to play it with the song.");
+        }
+        if (h.kind == Hit::Column) return "Column " + columnName (h.column) + ": click for all its clips on or off.";
+        if (h.kind == Hit::Row) return "Row " + rowName (h.row) + ": click for all its clips on or off.";
+        return {};
+    }
     explicit ClipLauncherEditor (ClipLauncherProcessor& p) : AudioProcessorEditor (p), proc (p)
     {
-        for (auto* b : { &addColumn, &addRow }) addAndMakeVisible (b);
-        addColumn.setTitle ("Add Column");
-        addRow.setTitle ("Add Row");
-        addColumn.onClick = [this] { change ("Add a Column", [] (launcher::Grid& g) { launcher::addColumn (g); }); };
-        addRow.onClick = [this] { change ("Add a Row", [] (launcher::Grid& g) { launcher::addRow (g); }); };
-        proc.onGridChanged = [sp = SafePointer<ClipLauncherEditor> (this)] { if (sp) { sp->update(); sp->repaint(); } };
+        proc.onGridChanged = [sp = SafePointer<ClipLauncherEditor> (this)] { if (sp) sp->repaint(); };
         setResizable (true, false);
-        update();
-        setSize (theme::px (640), theme::px (300));
+        // Eight by eight, each clip two lines high: its name and its length.
+        setSize (theme::px (34) + 8 * theme::px (96) + theme::px (16),
+                 theme::px (16) + theme::px (34) + theme::px (26) + 8 * theme::px (36));
         startTimerHz (20);
     }
 
@@ -82,9 +92,9 @@ public:
         const auto& grid = proc.grid();
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawFittedText ("Drag in samples or clips. Click a clip, a column's number or a row's letter to choose what plays with the song; "
+        g.drawFittedText ("Drag in samples, or clips from the arrangement. Click a clip, a column's number or a row's letter to choose what plays with the song; "
                           + String (ui::words().option) + ui::words().join + "click a number or letter to play only that.",
-                          getLocalBounds().reduced (theme::px (8)).removeFromTop (theme::px (28)).withTrimmedLeft (addRow.getRight() + theme::px (8) - theme::px (8)),
+                          getLocalBounds().reduced (theme::px (8)).removeFromTop (theme::px (28)),
                           Justification::centredLeft, 2);
 
         auto header = [&] (juce::Rectangle<int> r, const String& name, launcher::Lit lit)
@@ -128,12 +138,27 @@ public:
                     g.drawRoundedRectangle (box.reduced (1.0f), 4.0f, 2.0f);
                 }
                 auto words = box.toNearestInt().reduced (theme::px (6), theme::px (3));
-                g.setColour (s.on ? theme::ink : theme::text);
-                g.setFont (theme::font (theme::smallPoints, true));
-                g.drawFittedText (String (s.name), words.removeFromTop (jmax (theme::px (14), words.getHeight() / 2)), Justification::bottomLeft, 1);
-                g.setColour (s.on ? theme::ink : theme::textSecondary);
-                g.setFont (theme::font (theme::smallPoints));
-                g.drawFittedText (proc.loaded (c, r) ? lengthText (s.beats) : String ("Can't Be Read"), words, Justification::topLeft, 1);
+                const String length = proc.loaded (c, r) ? lengthText (s.beats) : String ("Can't Be Read");
+                if (words.getHeight() >= theme::px (28))
+                {
+                    g.setColour (s.on ? theme::ink : theme::text);
+                    g.setFont (theme::font (theme::smallPoints, true));
+                    g.drawFittedText (String (s.name), words.removeFromTop (words.getHeight() / 2), Justification::bottomLeft, 1, 1.0f);
+                    g.setColour (s.on ? theme::ink : theme::textSecondary);
+                    g.setFont (theme::font (theme::smallPoints));
+                    g.drawFittedText (length, words, Justification::topLeft, 1);
+                }
+                else
+                {
+                    // Too short for two lines: the name, its length at the right.
+                    g.setFont (theme::font (theme::smallPoints));
+                    const int lw = jmin (words.getWidth() / 2, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), length) + theme::px (4));
+                    g.setColour (s.on ? theme::ink : theme::textSecondary);
+                    g.drawFittedText (length, words.removeFromRight (lw), Justification::centredRight, 1, 1.0f);
+                    g.setColour (s.on ? theme::ink : theme::text);
+                    g.setFont (theme::font (theme::smallPoints, true));
+                    g.drawFittedText (String (s.name), words, Justification::centredLeft, 1, 1.0f);
+                }
                 // Where in it the song is.
                 if (s.on && playing)
                 {
@@ -144,19 +169,6 @@ public:
             }
     }
 
-    void resized() override
-    {
-        auto top = getLocalBounds().reduced (theme::px (8)).removeFromTop (theme::px (28));
-        addColumn.setBounds (top.removeFromLeft (addColumn.idealWidth()));
-        top.removeFromLeft (theme::px (6));
-        addRow.setBounds (top.removeFromLeft (addRow.idealWidth()));
-    }
-
-    void update()
-    {
-        addColumn.setEnabled (proc.grid().columns < launcher::maxColumns);
-        addRow.setEnabled (proc.grid().rows < launcher::maxRows);
-    }
 
     //==========================================================================
     void mouseDown (const MouseEvent& e) override
@@ -189,12 +201,6 @@ public:
         m.addItem ("All Off", lit == launcher::Lit::Some || lit == launcher::Lit::All, false,
                    [this, line, index] { change ("All Off", [line, index] (launcher::Grid& g) { if (launcher::state (g, line, index) != launcher::Lit::All) launcher::toggle (g, line, index); launcher::toggle (g, line, index); }); });
         m.addItem ("Only " + what, lit != launcher::Lit::Empty, false, [this, line, index, what] { change ("Only " + what, [line, index] (launcher::Grid& g) { launcher::only (g, line, index); }); });
-        m.addSeparator();
-        const auto& g = proc.grid();
-        const bool last = line == launcher::Line::Column ? index == g.columns - 1 : index == g.rows - 1;
-        m.addItem (line == launcher::Line::Column ? "Remove This Column" : "Remove This Row", last && lit == launcher::Lit::Empty, false,
-                   [this, line] { change (line == launcher::Line::Column ? "Remove a Column" : "Remove a Row",
-                                          [line] (launcher::Grid& gr) { if (line == launcher::Line::Column) launcher::removeColumn (gr); else launcher::removeRow (gr); }); });
         m.showMenuAsync (PopupMenu::Options().withTargetComponent (this).withMousePosition());
     }
 
@@ -294,8 +300,6 @@ public:
     }
 
     ClipLauncherProcessor& proc;
-    theme::HouseButton addColumn { "Add Column", "Another column of clips, up to eight." };
-    theme::HouseButton addRow { "Add Row", "Another row of clips, up to eight." };
     std::unique_ptr<FileChooser> chooser;
     bool dropping = false, wasPlaying = false;
     Hit dropAt;

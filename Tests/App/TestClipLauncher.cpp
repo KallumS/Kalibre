@@ -205,7 +205,7 @@ TEST ("clip launcher: under Add > Kalibre as an instrument; a MIDI clip dragged 
     CHECK (p && p->grid().at (1, 0).empty());
 }
 
-TEST ("clip launcher: its window: a click on a clip, a column's number, a row's letter chooses what plays; Option-click a row plays only it")
+TEST ("clip launcher: its window: eight by eight; a click on a clip, a column's number, a row's letter chooses what plays; Option-click a row plays only it")
 {
     theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
@@ -218,11 +218,13 @@ TEST ("clip launcher: its window: a click on a clip, a column's number, a row's 
             for (int r = 0; r < 2; ++r) g.at (c, r) = { "Clip", f.getFullPathName().toStdString(), 4.0, false };
         p.setGrid (g);
         std::unique_ptr<AudioProcessorEditor> ed (p.createEditor());
-        ed->setSize (640, 300);
+        // Its own size holds eight rows of clips that can be read: two lines each.
+        CHECK (ed->getHeight() >= theme::px (34) + theme::px (26) + 8 * theme::px (34));
+        ed->setSize (900, 500);
         // Where things are, as its window lays them out.
         const auto area = ed->getLocalBounds().reduced (theme::px (8)).withTrimmedTop (theme::px (34));
         const int hw = theme::px (34), hh = theme::px (26);
-        const int cw = (area.getWidth() - hw) / 4, rh = (area.getHeight() - hh) / 4;
+        const int cw = (area.getWidth() - hw) / 8, rh = (area.getHeight() - hh) / 8;
         auto cellAt = [&] (int c, int r) { return juce::Point<int> (area.getX() + hw + c * cw + cw / 2, area.getY() + hh + r * rh + rh / 2); };
         auto columnAt = [&] (int c) { return juce::Point<int> (area.getX() + hw + c * cw + cw / 2, area.getY() + hh / 2); };
         auto rowAt = [&] (int r) { return juce::Point<int> (area.getX() + hw / 2, area.getY() + hh + r * rh + rh / 2); };
@@ -243,6 +245,16 @@ TEST ("clip launcher: its window: a click on a clip, a column's number, a row's 
         click (rowAt (0), ModifierKeys (ModifierKeys::leftButtonModifier | ModifierKeys::altModifier));
         CHECK (p.grid().at (0, 0).on && p.grid().at (1, 0).on && p.grid().at (2, 0).on);
         CHECK (! p.grid().at (0, 1).on && ! p.grid().at (1, 1).on && ! p.grid().at (2, 1).on);
+        // The eighth column and row are there to click.
+        g = p.grid();
+        g.at (7, 7) = { "Last", f.getFullPathName().toStdString(), 4.0, false };
+        p.setGrid (g);
+        click (cellAt (7, 7));
+        CHECK (p.grid().at (7, 7).on);
+        click (columnAt (7));
+        CHECK (! p.grid().at (7, 7).on);
+        click (rowAt (7));
+        CHECK (p.grid().at (7, 7).on);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
