@@ -17,6 +17,8 @@ std::string get_gmem_identifier (ysfx_t*);
 extern "C" double* __NSEEL_RAMAllocGMEM (double*** blocks, unsigned int w);
 // ysfx's export_buffer_to_project, filled in by cmake/App.cmake to call this.
 extern "C" int (*kalibre_export_buffer_to_project) (void* fx, const double* interleaved, long long frames, int channels, double rate, int track);
+// ysfx's get_host_placement, filled in by cmake/App.cmake to call this (decision 0153).
+extern "C" double (*kalibre_get_host_placement) (void* fx, double* chain, double* flags);
 
 namespace kal
 {
@@ -43,6 +45,14 @@ const std::vector<JsfxSpec>& jsfxDevices()
         // Asked for on 29 November (decision 0147): CC curves played while keys are held, so no third hand rides the mod wheel.
         { "autocc", "AutoCC", "AutoCC.jsfx", DeviceRole::MidiFx, 0, 400, 360, 0xff23272e,
           "Plays CC curves while you hold keys: CC1, CC11 and more rise, sustain and fall with each note, as an orchestral player's would." },
+        // Asked for on 2 December (decision 0153): legato from a library's own sound, in two halves either
+        // side of the instrument, which find each other by track; and a sound drawn like a picture.
+        { "legato-creator-midi", "Legato Creator MIDI", "legato-creator/Legato Creator MIDI.jsfx", DeviceRole::MidiFx, 0, 420, 64, 0xff23272e,
+          "Before the instrument: hands your notes to Legato Creator, after it, on this track." },
+        { "legato-creator", "Legato Creator", "legato-creator/Legato Creator.jsfx", DeviceRole::AudioFx, 1, 640, 300, 0xff23272e,
+          "After the instrument: legato for a library without it, from the library's own sound. Put Legato Creator MIDI before the instrument." },
+        { "audio-drawer", "Audio Drawer", "audio-drawer/Audio Drawer.jsfx", DeviceRole::Instrument, 5, 1040, 680, 0xff23272e,
+          "Draw a sound with Photoshop's tools, as one cycle of an oscillator or a sample, and play it from the keys." },
     };
     return list;
 }
@@ -152,6 +162,7 @@ private:
 class JsfxProcessor;
 std::mutex liveLock;
 std::vector<JsfxProcessor*> live;   // every JSFX open, for their shared memory
+thread_local JsfxProcessor* running = nullptr;   // the one this thread is running now (no lock: the audio thread asks)
 
 class JsfxProcessor : public AudioPluginInstance, private Timer
 {
@@ -202,6 +213,9 @@ public:
 
     ysfx_t* effect() const { return fx; }
     const String& loadError() const { return error; }
+    // Where it is, as REAPER's get_host_placement says (decision 0153): its track, from 0
+    // (-1 the master), and its place in the track's chain. Set by the engine on each sync.
+    std::atomic<int> placeTrack { 0 }, placeChain { 0 };
     const JsfxSpec& specification() const { return spec; }
     int editorWidth = 0, editorHeight = 0;   // the window's size, kept with the project
 
@@ -272,8 +286,10 @@ public:
             ysfx_send_midi (fx, &ev);
         }
         midi.clear();
+        running = this;
         ysfx_process_float (fx, buffer.getArrayOfReadPointers(), buffer.getArrayOfWritePointers(),
                             (uint32_t) getTotalNumInputChannels(), (uint32_t) getTotalNumOutputChannels(), (uint32_t) buffer.getNumSamples());
+        running = nullptr;
         // What it sends goes on: Midi Evolver's notes to the instrument after it.
         ysfx_midi_event_t out;
         while (ysfx_receive_midi (fx, &out)) midi.addEvent (out.data, (int) out.size, (int) jmin<uint32_t> (out.offset, (uint32_t) jmax (0, buffer.getNumSamples() - 1)));
@@ -564,6 +580,50 @@ int exportBuffer (void* fx, const double* interleaved, long long frames, int cha
 }
 } // namespace
 
+namespace
+{
+// Which track a JSFX is on (decision 0153). On the audio thread it's the one running
+// there; from its window (the message thread) it's looked up.
+double placementOf (void* fx, double* chain, double* flags)
+{
+    JsfxProcessor* p = running != nullptr && (void*) running->effect() == fx ? running : nullptr;
+    if (p == nullptr && ! MessageManager::existsAndIsCurrentThread()) return 0;
+    if (p == nullptr)
+    {
+        const std::lock_guard<std::mutex> g (liveLock);
+        for (auto* x : live) if ((void*) x->effect() == fx) p = x;
+    }
+    if (p == nullptr) return 0;
+    *chain = p->placeChain.load();
+    *flags = 0;
+    return p->placeTrack.load();
+}
+// In place before any JSFX runs: ysfx's pointer is constant-initialised to null, ours set here.
+const bool placementHooked = (kalibre_get_host_placement = &placementOf, true);
+} // namespace
+
+void setJsfxPlacement (AudioPluginInstance& p, int track, int chain)
+{
+    ignoreUnused (placementHooked);
+    if (auto* j = dynamic_cast<JsfxProcessor*> (&p))
+    {
+        j->placeTrack = track;
+        j->placeChain = chain;
+    }
+}
+
+String jsfxLoadError (AudioPluginInstance& p)
+{
+    auto* j = dynamic_cast<JsfxProcessor*> (&p);
+    return j != nullptr ? j->loadError() : String();
+}
+
+int jsfxPlacement (AudioPluginInstance& p)
+{
+    auto* j = dynamic_cast<JsfxProcessor*> (&p);
+    return j != nullptr ? j->placeTrack.load() : -100;
+}
+
 void setJsfxExportHandler (JsfxExport handler)
 {
     exportHandler = std::move (handler);
@@ -601,7 +661,10 @@ bool setJsfxSlider (AudioProcessorParameter& p, double value)
 double jsfxVariable (AudioPluginInstance& p, const char* name)
 {
     auto* j = dynamic_cast<JsfxProcessor*> (&p);
-    return j && j->effect() ? (double) ysfx_read_var (j->effect(), name) : 0.0;
+    if (! j || ! j->effect()) return 0.0;
+    // A name the effect hasn't got is 0 (ysfx_read_var would read through nothing).
+    const auto* v = ysfx_find_var (j->effect(), name);
+    return v != nullptr ? (double) *v : 0.0;
 }
 
 double jsfxMemory (AudioPluginInstance& p, unsigned int address)

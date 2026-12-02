@@ -57,6 +57,14 @@ bool setJsfxSlider (juce::AudioProcessorParameter&, double value);
 // Transient Shuffler's Print does), handed to the message thread (0094).
 using JsfxExport = std::function<void (juce::AudioPluginInstance&, const juce::AudioBuffer<float>&, double sampleRate)>;
 void setJsfxExportHandler (JsfxExport);
+
+// Which track a JSFX is on, and where in its chain, as REAPER's get_host_placement
+// answers (decision 0153): Legato Creator's two halves find each other by it. Set by
+// the engine on each sync; the track from 0, -1 the master. Not a JSFX: nothing.
+void setJsfxPlacement (juce::AudioPluginInstance&, int track, int chain);
+int jsfxPlacement (juce::AudioPluginInstance&);   // tests; -100 when it isn't a JSFX
+// Why a JSFX didn't load or compile, or empty when it did (or it isn't one).
+juce::String jsfxLoadError (juce::AudioPluginInstance&);
 // One of a JSFX's own variables, for the tests to look inside it.
 double jsfxVariable (juce::AudioPluginInstance&, const char* name);
 double jsfxMemory (juce::AudioPluginInstance&, unsigned int address);

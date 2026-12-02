@@ -691,3 +691,140 @@ TEST ("family devices: AutoCC plays its CC curves while a key is held: CC1 and C
     CHECK (std::is_sorted (cc[1].rbegin(), cc[1].rend()));
     std::printf ("    autocc: CC1 peaked at %d, CC11 at %d\n", top1, top11);
 }
+
+//==============================================================================
+// Legato Creator and Audio Drawer (decision 0153)
+
+namespace
+{
+// A legato line played into Legato Creator MIDI on one track: C3 held into D3,
+// overlapping, then let go. Each block: the MIDI half, then (as the instrument
+// eats the notes) the audio half with no MIDI, on that track, then the other track's.
+struct LegatoPair
+{
+    std::unique_ptr<AudioPluginInstance> midi, legato;
+    StoppedAt120 head;
+    LegatoPair()
+    {
+        for (const char* id : { "legato-creator-midi", "legato-creator" })
+        {
+            auto inst = makeJsfx (jsfxRef (spec (id)));
+            if (inst) { inst->setPlayHead (&head); inst->prepareToPlay (48000, 512); }
+            (String (id) == "legato-creator" ? legato : midi) = std::move (inst);
+        }
+    }
+    bool ok() const { return midi && legato; }
+    void block (std::function<void (MidiBuffer&)> notes = {})
+    {
+        MidiBuffer m;
+        if (notes) notes (m);
+        AudioBuffer<float> none (0, 512), b (2, 512);
+        midi->processBlock (none, m);
+        MidiBuffer eaten;
+        b.clear();
+        legato->processBlock (b, eaten);
+        head.samples += 512;
+    }
+};
+
+void playLine (LegatoPair& a, LegatoPair& b)
+{
+    for (int i = 0; i < 60; ++i)
+    {
+        a.block ([i] (MidiBuffer& m)
+        {
+            if (i == 2) m.addEvent (MidiMessage::noteOn (1, 60, (uint8) 100), 10);
+            if (i == 30) m.addEvent (MidiMessage::noteOn (1, 62, (uint8) 100), 10);   // held into: a line
+            if (i == 33) m.addEvent (MidiMessage::noteOff (1, 60), 10);
+            if (i == 55) m.addEvent (MidiMessage::noteOff (1, 62), 10);
+        });
+        b.block();
+    }
+}
+} // namespace
+
+TEST ("family devices: Legato Creator's two halves find each other by track; a second pair on another track hears nothing of the first's (0153)")
+{
+    LegatoPair a, b;
+    CHECK (a.ok() && b.ok());
+    if (! a.ok() || ! b.ok()) return;
+    // As the engine places them: A's on track 0 (before and after an instrument), B's on track 1.
+    setJsfxPlacement (*a.midi, 0, 0);
+    setJsfxPlacement (*a.legato, 0, 2);
+    setJsfxPlacement (*b.midi, 1, 0);
+    setJsfxPlacement (*b.legato, 1, 2);
+    CHECK_EQ (jsfxPlacement (*a.legato), 0);
+    CHECK_EQ (jsfxPlacement (*b.legato), 1);
+    playLine (a, b);
+    CHECK_EQ (jsfxVariable (*a.legato, "n_joined"), 1.0);        // D3 joined to C3
+    CHECK_EQ (jsfxVariable (*a.legato, "source"), 1.0);          // reading Legato Creator MIDI
+    CHECK_EQ (jsfxVariable (*b.legato, "n_joined"), 0.0);        // nothing of A's line
+    CHECK_EQ (jsfxVariable (*b.legato, "source"), 1.0);          // its own MIDI half, on its own track
+    // Not a JSFX: no place to set.
+    PluginManager plugins;
+    String error;
+    auto synth = plugins.create (synthRef(), 48000, 512, error);
+    CHECK (synth && jsfxPlacement (*synth) == -100);
+}
+
+TEST ("family devices: in a song the engine tells each JSFX its track and its place in the chain (0153)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    Id lc[2] {}, midi[2] {};
+    for (int i = 0; i < 2; ++i)
+    {
+        const Id t = edit::addTrack (c.project, TrackKind::Track, i == 0 ? "Violins" : "Cellos");
+        midi[i] = edit::addDevice (c.project, t, jsfxRef (spec ("legato-creator-midi")), DeviceRole::MidiFx);
+        edit::addDevice (c.project, t, synthRef(), DeviceRole::Instrument);
+        lc[i] = edit::addDevice (c.project, t, jsfxRef (spec ("legato-creator")), DeviceRole::AudioFx);
+    }
+    const Id onMaster = edit::addDevice (c.project, c.project.master.id, jsfxRef (spec ("reverberator")), DeviceRole::AudioFx);
+    c.refresh();
+    for (int i = 0; i < 2; ++i)
+    {
+        auto* m = engine.instance (midi[i]);
+        auto* l = engine.instance (lc[i]);
+        CHECK (m && l);
+        if (m && l) { CHECK_EQ (jsfxPlacement (*m), i); CHECK_EQ (jsfxPlacement (*l), i); }
+    }
+    auto* r = engine.instance (onMaster);
+    CHECK (r && jsfxPlacement (*r) == -1);
+    // A track moved: told again.
+    c.apply ("Move", [] (Project& p) { edit::moveTrack (p, p.tracks[1].id, p.tracks[0].id, 0); });
+    if (auto* l = engine.instance (lc[1])) CHECK_EQ (jsfxPlacement (*l), 0);
+}
+
+TEST ("family devices: Audio Drawer plays the library's first shape, a sine, in tune from the keys (0153)")
+{
+    auto inst = makeJsfx (jsfxRef (spec ("audio-drawer")));
+    CHECK (inst != nullptr);
+    if (! inst) return;
+    StoppedAt120 head;
+    inst->setPlayHead (&head);
+    inst->prepareToPlay (48000, 512);
+    std::vector<float> out;
+    for (int i = 0; i < 40; ++i)
+    {
+        MidiBuffer m;
+        if (i == 0) m.addEvent (MidiMessage::noteOn (1, 69, (uint8) 110), 0);   // A, 440 Hz
+        AudioBuffer<float> b (2, 512);
+        b.clear();
+        inst->processBlock (b, m);
+        if (i >= 10) out.insert (out.end(), b.getReadPointer (0), b.getReadPointer (0) + 512);
+    }
+    CHECK_EQ (jsfxLoadError (*inst), String());   // 1.0 didn't compile (1e30); 1.0.1 does
+    float peak = 0;
+    int crossings = 0;
+    for (size_t i = 1; i < out.size(); ++i)
+    {
+        peak = std::max (peak, std::abs (out[i]));
+        if ((out[i - 1] < 0) != (out[i] < 0)) ++crossings;
+    }
+    const double hz = crossings / 2.0 / ((double) out.size() / 48000.0);
+    std::printf ("    audio drawer: peak %.3f, %.1f Hz\n", peak, hz);
+    CHECK (peak > 0.05f);
+    CHECK (std::abs (hz - 440.0) < 5.0);
+}

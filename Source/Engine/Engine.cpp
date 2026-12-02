@@ -1057,6 +1057,18 @@ void Engine::sync (const Project& project, Id live, const File& folder)
     }
 
     // ARA plug-ins (decision 0028): started once, then kept matching their track's audio clips.
+    // Each JSFX told where it is, as REAPER's get_host_placement says (decision 0153): its
+    // track's place in the song from 0 (-1 the master), and its place in the track's chain.
+    for (auto* t : all)
+    {
+        const int index = t->id == project.master.id ? -1 : project.indexOf (t->id);
+        int chain = 0;
+        for (auto& d : t->devices)
+        {
+            if (auto* inst = instance (d.id)) setJsfxPlacement (*inst, index, chain);
+            ++chain;
+        }
+    }
     araTracks.clear();
     for (auto* t : all)
         for (auto& d : t->devices)

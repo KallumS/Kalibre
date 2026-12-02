@@ -145,6 +145,56 @@
       }
     },
     {
+      "name": "Legato Creator",
+      "repo": "KallumS/Legato-Creator",
+      "ref": "ccr-e1aa53e4-3cytjx",
+      "commit": "419bdc9defb5d6ca167e90dd3924e22b02e2691a",
+      "kind": "jsfx",
+      "decision": "0153",
+      "files": {
+        "effects/Legato Creator MIDI.jsfx": "Engines/jsfx/legato-creator/Legato Creator MIDI.jsfx",
+        "effects/Legato Creator.jsfx": "Engines/jsfx/legato-creator/Legato Creator.jsfx",
+        "LICENSE": "Engines/jsfx/legato-creator/LICENSE"
+      },
+      "ignore": [
+        "index.xml",
+        "tests/test_rules.py",
+        "tests/lc.py",
+        "tests/test_sound.py",
+        "tests/test_window.py",
+        "tools/bite.sh",
+        "tools/test.sh"
+      ]
+    },
+    {
+      "name": "Audio Drawer",
+      "repo": "KallumS/Audio-Drawer",
+      "ref": "ccr-b3194c5b-duj9aq",
+      "commit": "e4fd61ba7b305234b66f8df828f4b94d6d33d0c3",
+      "kind": "jsfx",
+      "decision": "0153",
+      "files": {
+        "effects/Audio Drawer.jsfx": "Engines/jsfx/audio-drawer/Audio Drawer.jsfx",
+        "effects/ad_wave.jsfx-inc": "Engines/jsfx/audio-drawer/ad_wave.jsfx-inc",
+        "effects/ad_voice.jsfx-inc": "Engines/jsfx/audio-drawer/ad_voice.jsfx-inc",
+        "effects/ad_ui.jsfx-inc": "Engines/jsfx/audio-drawer/ad_ui.jsfx-inc",
+        "LICENSE": "Engines/jsfx/audio-drawer/LICENSE"
+      },
+      "ignore": [
+        "index.xml",
+        "tests/check.py",
+        "tests/test_ui.py",
+        "tests/gfx_mock.py",
+        "tests/test_voice.py",
+        "tests/eel.py",
+        "tests/test_wave.py",
+        "tools/shot.py",
+        "tools/bite.sh",
+        "tools/backup.py",
+        "tools/test.sh"
+      ]
+    },
+    {
       "name": "Starting Blocks",
       "repo": "KallumS/Starting-Blocks",
       "ref": "plugin",

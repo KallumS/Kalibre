@@ -21,6 +21,8 @@ this table. Embedded in the app by `cmake/EmbedLua.cmake`; run by
 | `jsfx/midular/`, `jsfx/Data/midular/` | KallumS/Midular | cd0c7ca | Midular.jsfx, midular_core/engine/ui.jsfx-inc; its demo phrase, Data/midular/default.txt |
 | `jsfx/midi-production-center/` | KallumS/MIDI-Production-Center, `fix-pad-stride-case` branch | fe59f2b | MIDI_Production_Center.jsfx, mpc_core/engine/ui.jsfx-inc |
 | `jsfx/` | KallumS/AutoCC | 5108ff7 | AutoCC.jsfx (decision 0147) |
+| `jsfx/legato-creator/` | KallumS/Legato-Creator, `ccr-e1aa53e4-3cytjx` branch (it has no `main` yet) | 419bdc9 | Legato Creator MIDI.jsfx, Legato Creator.jsfx (decision 0153) |
+| `jsfx/audio-drawer/` | KallumS/Audio-Drawer, `ccr-b3194c5b-duj9aq` branch (it has no `main` yet) | e4fd61b | Audio Drawer.jsfx, ad_wave/voice/ui.jsfx-inc (decision 0153) |
 | `scripts/midular/` | KallumS/Midular | cd0c7ca | Scripts/midular_import.lua |
 | `scripts/midi-production-center/` | KallumS/MIDI-Production-Center | c5d1e61 | the three loader scripts |
 | `tools/starting-blocks/` | KallumS/Starting-Blocks, `plugin` branch | 02e87c1 | Starting Blocks.lua, sb_engine.lua, sb_midi.lua; `tools/imgui.lua` from its plugin/lua |
