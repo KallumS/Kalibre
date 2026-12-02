@@ -1212,6 +1212,15 @@ rack is short, a long name is cut short: rest the pointer on the clip to read it
 song stops, the clips stop. Each change is one undo step, and the clips and
 which are on are saved with the song.
 
+**Exporting.** An export has the clips that are on, exactly as they play
+with the song, and not those that are off. Which are on is a setting, not a
+performance: switching clips while the song plays isn't recorded, so the
+export has whichever are on when you export. The launcher's clips don't
+make the song longer: an export ends at the bar after the last clip in the
+arrangement, or at the end of the loop range when it's on. For a song made
+only in the launcher, set the loop range to how long it should be. With
+**Record the Tail**, the launcher stops at the end and the rest rings on.
+
 ### The Container
 
 ![The Container: three plug-ins, one on a band, one on the sides](guide/container.png)

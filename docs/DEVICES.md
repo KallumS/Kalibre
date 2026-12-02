@@ -135,7 +135,9 @@ over 5 ms. Its length: a sample's from the tempo in its name ("120bpm"),
 else the tempo heard in its hits, else the song's, a whole number of beats;
 a clip from the arrangement, its own. The clips are added at 64 bits. It
 plays only while the song plays; it has no controls to automate or set by
-chance.
+chance. An export has the clips that are on, as they play; they don't make
+the song longer (the export ends after the arrangement's last clip, or at
+the loop range's end).
 
 Tried: in tests (in time at 120 and 60 BPM, two passes on, round the loop
 range, silent stopped and switched off, saved, a sample's tempo from its

@@ -308,3 +308,39 @@ TEST ("clip launcher: a clip dragged down out of the arrangement goes as a drag 
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+TEST ("clip launcher: an export has the clips that are on, in time with the song, as it plays them; those off aren't in it")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Project p;
+    const auto ramp = rampFile ("export-ramp.wav", 96000);    // 4 beats at 120: 0 to 1 over 2 s
+    const Id t = edit::addTrack (p, TrackKind::Track, "Loops");
+    const Id dev = edit::addDevice (p, t, clipLauncherRef(), DeviceRole::Instrument);
+    launcher::Grid g;
+    g.at (0, 0) = { "On", ramp.getFullPathName().toStdString(), 4.0, true };
+    g.at (1, 0) = { "Off", ramp.getFullPathName().toStdString(), 4.0, false };
+    const auto text = launcher::toJson (g);
+    p.device (dev)->state = MemoryBlock (text.data(), text.size()).toBase64Encoding().toStdString();
+    p.track (t)->pan = 0;
+
+    // From beat 2 (1 s in) for a second: the clip from halfway, as the song would play it there.
+    Engine::RenderOptions o;
+    o.start = 1.0; o.end = 2.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
+    const auto out = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-launcher-tests").getChildFile ("export.wav");
+    String error;
+    CHECK (engine.render (p, File::getSpecialLocation (File::tempDirectory), out, o, {}, error));
+    AudioFormatManager fm;
+    fm.registerBasicFormats();
+    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (out));
+    CHECK (r != nullptr);
+    if (! r) return;
+    AudioBuffer<float> b (2, (int) r->lengthInSamples);
+    r->read (&b, 0, b.getNumSamples(), 0, true, true);
+    CHECK (b.getNumSamples() >= 47000);
+    // A centred track is 0 dB on each side (0081): the clip's left is its place, 0.5 to 1,
+    // and only the one that's on (the other would have doubled it).
+    CHECK (std::abs (b.getSample (0, 24000) - 0.75f) < 1e-3f);    // 1.5 s in: three quarters through
+    CHECK (std::abs (b.getSample (0, 12000) - 0.625f) < 1e-3f);   // 1.25 s: five eighths
+    CHECK (std::abs (b.getSample (0, 36000) - 0.875f) < 1e-3f);
+}

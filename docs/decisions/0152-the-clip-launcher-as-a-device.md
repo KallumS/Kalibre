@@ -54,6 +54,12 @@ row a scene, each slot playing instead of the track's arrangement.
   5 ms on and off; summed at 64 bits (0081). The window repaints 20 times a
   second while the song plays, a line along each playing clip.
 - **Random** in the rack is greyed for a device with no controls.
+- **Exports** play it as the song does (the render's play head gives it
+  the song's position): the clips that are on, in time; not those off. Which
+  are on is a setting, not recorded as it's switched. Its clips don't make
+  the song longer (`Project::songEnd` is the arrangement's); with the loop
+  range on, an export is the loop range. In a Record the Tail export it
+  stops at the end (the play head stops) and fades in 5 ms.
 
 ## Consequences
 
