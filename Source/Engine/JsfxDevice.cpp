@@ -137,6 +137,7 @@ public:
         return (float) fromYsfx (i >= 0 ? (double) i : text.getDoubleValue());
     }
 
+    const StringArray& choices() const { return names; }   // an enum's names, or none
     bool syncing = false;   // set while the device itself moves it, so it isn't sent back
     String getParameterID() const override { return "slider" + String (index + 1); }
     String getName (int max) const override { return name.substring (0, max); }
@@ -218,6 +219,7 @@ public:
     std::atomic<int> placeTrack { 0 }, placeChain { 0 };
     const JsfxSpec& specification() const { return spec; }
     int editorWidth = 0, editorHeight = 0;   // the window's size, kept with the project
+    SliderParameter* slider (int i) const { return i >= 0 && i < ysfx_max_sliders ? params[(size_t) i] : nullptr; }
 
     void markHostChange (int slider)
     {
@@ -490,6 +492,103 @@ void SliderParameter::setValue (float v)
 
 //==============================================================================
 // The window: the JSFX's @gfx and nothing else, at the size it asks for.
+// The sliders a JSFX shows (not hidden with "-"), as REAPER shows them above its
+// window (decision 0153): Legato Creator's settings are there and nowhere else. A row
+// each, its name, the control (a list for a choice) and its value; each moves the
+// slider's parameter, so automation, MIDI learn and last touched follow.
+class SliderPanel : public Component, private Timer
+{
+public:
+    explicit SliderPanel (JsfxProcessor& p)
+    {
+        for (int i = 0; i < ysfx_max_sliders; ++i)
+        {
+            auto* param = p.slider (i);
+            if (param == nullptr || ! ysfx_slider_is_initially_visible (p.effect(), (uint32_t) i)) continue;
+            auto* row = rows.add (new Row());
+            row->param = param;
+            row->name.setText (param->getName (64), dontSendNotification);
+            row->name.setColour (Label::textColourId, theme::textSecondary);
+            row->name.setFont (theme::font (theme::smallPoints));
+            addAndMakeVisible (row->name);
+            if (! param->choices().isEmpty())
+            {
+                row->list = std::make_unique<ComboBox>();
+                row->list->setTitle (param->getName (64));
+                for (int k = 0; k < param->choices().size(); ++k) row->list->addItem (param->choices()[k], k + 1);
+                row->list->onChange = [row]
+                {
+                    const int k = row->list->getSelectedItemIndex();
+                    if (k < 0 || row->syncing) return;
+                    row->param->beginChangeGesture();
+                    row->param->setValueNotifyingHost ((float) row->param->fromYsfx ((double) k));
+                    row->param->endChangeGesture();
+                };
+                addAndMakeVisible (*row->list);
+            }
+            else
+            {
+                row->knob = std::make_unique<Slider> (Slider::LinearHorizontal, Slider::TextBoxRight);
+                auto* s = row->knob.get();
+                s->setTitle (param->getName (64));
+                s->setRange (0.0, 1.0, 0.0);
+                s->setTextBoxStyle (Slider::TextBoxRight, false, theme::px (64), theme::px (20));
+                s->textFromValueFunction = [row] (double v) { return row->param->getText ((float) v, 0); };
+                s->valueFromTextFunction = [row] (const String& t) { return (double) row->param->getValueForText (t); };
+                s->setDoubleClickReturnValue (true, row->param->getDefaultValue());
+                s->onDragStart = [row] { row->param->beginChangeGesture(); };
+                s->onValueChange = [row] { if (! row->syncing) row->param->setValueNotifyingHost ((float) row->knob->getValue()); };
+                s->onDragEnd = [row] { row->param->endChangeGesture(); };
+                addAndMakeVisible (*s);
+            }
+        }
+        pull();
+        startTimerHz (15);
+    }
+
+    int count() const { return rows.size(); }
+    static int rowHeight() { return theme::px (26); }
+    int idealHeight() const { return rows.isEmpty() ? 0 : rows.size() * rowHeight() + theme::px (12); }
+
+    void paint (Graphics& g) override { g.fillAll (theme::sunken); }
+    void resized() override
+    {
+        auto r = getLocalBounds().reduced (theme::px (8), theme::px (6));
+        const int nameWidth = jmin (theme::px (170), r.getWidth() / 3);
+        for (auto* row : rows)
+        {
+            auto line = r.removeFromTop (rowHeight());
+            row->name.setBounds (line.removeFromLeft (nameWidth));
+            if (row->list) row->list->setBounds (line.withSizeKeepingCentre (jmin (line.getWidth(), theme::px (220)), theme::px (22)).withX (line.getX()));
+            if (row->knob) row->knob->setBounds (line);
+        }
+    }
+
+private:
+    struct Row
+    {
+        SliderParameter* param = nullptr;
+        Label name;
+        std::unique_ptr<Slider> knob;
+        std::unique_ptr<ComboBox> list;
+        bool syncing = false;
+    };
+    OwnedArray<Row> rows;
+
+    // What the slider is now (automation, the JSFX itself, undo), shown unless held.
+    void pull()
+    {
+        for (auto* row : rows)
+        {
+            row->syncing = true;
+            if (row->knob && ! row->knob->isMouseButtonDown()) row->knob->setValue (row->param->getValue(), dontSendNotification);
+            if (row->list) row->list->setSelectedItemIndex ((int) std::lround (row->param->toYsfx (row->param->getValue())), dontSendNotification);
+            row->syncing = false;
+        }
+    }
+    void timerCallback() override { pull(); }
+};
+
 class JsfxEditor : public AudioProcessorEditor, public DragAndDropTarget
 {
 public:
@@ -503,7 +602,7 @@ public:
     void itemDropped (const SourceDetails& d) override
     {
         if (! view) return;
-        const auto p = d.localPosition - view->getPosition();
+        const auto p = d.localPosition - view->getPosition();   // under the slider panel, when there is one
         // During Kalibre's own drag the mouse belongs to where it started, so the
         // window hasn't followed it: told where it was let go first, so a JSFX that
         // puts a file where it lands (Transient Shuffler's rows) puts it there.
@@ -519,6 +618,8 @@ public:
         uint32_t dim[2] { (uint32_t) s.minWidth, (uint32_t) s.minHeight };
         if (p.loadError().isEmpty())
         {
+            sliders = std::make_unique<SliderPanel> (p);
+            if (sliders->count() > 0) addAndMakeVisible (*sliders);
             view = std::make_unique<YsfxGraphicsView>();
             view->setEffect (p.effect());
             addAndMakeVisible (*view);
@@ -531,22 +632,28 @@ public:
             message.setColour (Label::textColourId, Colour (0xffdde1e7));
             addAndMakeVisible (message);
         }
+        const int top = panelHeight();
         const int w = p.editorWidth > 0 ? p.editorWidth : (int) jmax<uint32_t> (dim[0], (uint32_t) s.minWidth);
-        const int h = p.editorHeight > 0 ? p.editorHeight : (int) jmax<uint32_t> (dim[1], (uint32_t) s.minHeight);
+        const int h = p.editorHeight > 0 ? p.editorHeight : (int) jmax<uint32_t> (dim[1], (uint32_t) s.minHeight) + top;
         setResizable (true, false);
-        setResizeLimits (s.minWidth, s.minHeight, 4096, 4096);
+        setResizeLimits (s.minWidth, s.minHeight + top, 4096, 4096);
         setSize (w, h);
     }
 
     void paint (Graphics& g) override { g.fillAll (Colour (proc.specification().background)); }
     void resized() override
     {
-        if (view) view->setBounds (getLocalBounds());
+        auto r = getLocalBounds();
+        if (sliders && sliders->count() > 0) sliders->setBounds (r.removeFromTop (panelHeight()));
+        if (view) view->setBounds (r);
         message.setBounds (getLocalBounds().reduced (24));
     }
 
+    int panelHeight() const { return sliders ? sliders->idealHeight() : 0; }
+
 private:
     JsfxProcessor& proc;
+    std::unique_ptr<SliderPanel> sliders;
     std::unique_ptr<YsfxGraphicsView> view;
     Label message;
 };

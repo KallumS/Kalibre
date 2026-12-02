@@ -8,6 +8,7 @@
 #include "JsfxDevice.h"
 #include "PluginManager.h"
 #include "ReaperScripts.h"
+#include "Theme.h"
 
 #include <algorithm>
 #include <functional>
@@ -827,4 +828,57 @@ TEST ("family devices: Audio Drawer plays the library's first shape, a sine, in 
     std::printf ("    audio drawer: peak %.3f, %.1f Hz\n", peak, hz);
     CHECK (peak > 0.05f);
     CHECK (std::abs (hz - 440.0) < 5.0);
+}
+
+TEST ("family devices: a JSFX's sliders that REAPER would show are shown above its window, and move it; one with none shows none (0153)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        auto inst = makeJsfx (jsfxRef (spec ("legato-creator")));
+        CHECK (inst != nullptr);
+        if (! inst) return;
+        inst->prepareToPlay (48000, 512);
+        editors::Owned ed (editors::open (*inst));
+        CHECK (ed != nullptr);
+        if (! ed) return;
+        std::vector<Slider*> sliders;
+        std::vector<ComboBox*> lists;
+        std::function<void (Component&)> find = [&] (Component& c)
+        {
+            for (auto* ch : c.getChildren())
+            {
+                if (auto* s = dynamic_cast<Slider*> (ch)) sliders.push_back (s);
+                if (auto* l = dynamic_cast<ComboBox*> (ch)) lists.push_back (l);
+                find (*ch);
+            }
+        };
+        find (*ed);
+        // Seven settings: six sliders and Style's three choices (Text size is hidden, as in REAPER).
+        CHECK_EQ (sliders.size(), size_t (6));
+        CHECK_EQ (lists.size(), size_t (1));
+        if (sliders.empty() || lists.empty()) return;
+        CHECK_EQ (sliders.front()->getTitle(), String ("Transition time (ms)"));
+        CHECK_EQ (lists.front()->getNumItems(), 3);
+        CHECK_EQ (lists.front()->getItemText (1), String ("Slide"));
+        // Moved: the JSFX's own slider follows, as a hand on it would move it (in its next block).
+        sliders.front()->setValue (1.0, sendNotificationSync);
+        lists.front()->setSelectedItemIndex (1, sendNotificationSync);
+        MidiBuffer m;
+        AudioBuffer<float> b (2, 512);
+        b.clear();
+        inst->processBlock (b, m);
+        CHECK_EQ (jsfxVariable (*inst, "slider1"), 250.0);
+        CHECK_EQ (jsfxVariable (*inst, "slider2"), 1.0);
+        CHECK_EQ (sliders.front()->getTextFromValue (sliders.front()->getValue()), String ("250"));
+
+        // AutoCC hides all its sliders: its window alone, as before.
+        auto autocc = makeJsfx (jsfxRef (spec ("autocc")));
+        editors::Owned ed2 (editors::open (*autocc));
+        sliders.clear();
+        lists.clear();
+        find (*ed2);
+        CHECK (sliders.empty() && lists.empty());
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

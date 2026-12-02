@@ -1006,6 +1006,28 @@ int main (int argc, char** argv)
             edit::removeTrack (c.project, mt);
             c.refresh();
         }
+        // Legato Creator either side of Kalibre Synth, and Audio Drawer, in the rack (decision 0153).
+        for (const char* which : { "legato", "drawer" })
+        {
+            const bool legato = String (which) == "legato";
+            const Id jt = edit::addTrack (c.project, TrackKind::Track, legato ? "Violins" : "Drawn");
+            for (auto& sp : jsfxDevices())
+            {
+                const String id (sp.id);
+                if (legato && (id == "legato-creator-midi" || id == "legato-creator")) edit::addDevice (c.project, jt, jsfxRef (sp), sp.role);
+                if (! legato && id == "audio-drawer") edit::addDevice (c.project, jt, jsfxRef (sp), sp.role);
+            }
+            // The two halves alone, so both windows show: in a song the instrument goes between them.
+            c.focusTrack = jt;
+            c.zoneTab = ZoneTab::Devices;
+            c.refresh();
+            window.lowerHeight = legato ? 420 : 720;
+            for (int i = 0; i < 12; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);   // their windows draw on a timer
+            shoot (legato ? "21e-legato-creator" : "21f-audio-drawer");
+            window.lowerHeight = 320;
+            edit::removeTrack (c.project, jt);
+            c.refresh();
+        }
         // A Clip Launcher track's launcher in the rack (decision 0152): loops and rendered clips, some on.
         {
             const Id lt = edit::addTrack (c.project, TrackKind::Launcher, "Loops");
