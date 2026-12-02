@@ -1,4 +1,4 @@
-# 0152. The Clip Launcher, as a device
+# 0152. The Clip Launcher, a track of its own
 
 ## Context
 
@@ -12,9 +12,15 @@ row a scene, each slot playing instead of the track's arrangement.
 
 ## Decision
 
-- **A device**, not a view: **Clip Launcher** under Add > Kalibre, an
-  instrument, on any track. It holds its own clips and makes its own sound;
-  the tracks and their arrangements are untouched. From the old launcher
+- **A kind of track** (`TrackKind::Launcher`), as the Summing and Cue tracks
+  are: **Track > Add Clip Launcher Track**. Its instrument is the Clip
+  Launcher device, made with the track and fixed (`edit::isFixed`): it
+  can't be removed, and only audio effects can be added, after it. The
+  track holds clips like any other, isn't armed (no R button; nothing to
+  record into it), and is saved as `launcher`. (First made as a device
+  under Add > Kalibre; the musician asked for a track of its own instead,
+  on the same day.) It holds its own clips and makes its own sound; the
+  other tracks and their arrangements are untouched. From the old launcher
   only the grid's shape is kept; its code (slots on tracks, scenes,
   launching from the next bar) stays out.
 - **A grid** of eight columns by eight rows, always (the musician asked
@@ -54,6 +60,8 @@ row a scene, each slot playing instead of the track's arrangement.
   5 ms on and off; summed at 64 bits (0081). The window repaints 20 times a
   second while the song plays, a line along each playing clip.
 - **Random** in the rack is greyed for a device with no controls.
+- **No Print to Arrangement**: built, then taken out at the musician's
+  word (its sound can be put on a track as audio as anything else's can).
 - **Exports** play it as the song does (the render's play head gives it
   the song's position): the clips that are on, in time; not those off. Which
   are on is a setting, not recorded as it's switched. Its clips don't make

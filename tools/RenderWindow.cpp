@@ -1006,10 +1006,10 @@ int main (int argc, char** argv)
             edit::removeTrack (c.project, mt);
             c.refresh();
         }
-        // The Clip Launcher in the rack (decision 0152): loops and rendered clips, some on.
+        // A Clip Launcher track's launcher in the rack (decision 0152): loops and rendered clips, some on.
         {
-            const Id lt = edit::addTrack (c.project, TrackKind::Track, "Loops");
-            const Id dev = edit::addDevice (c.project, lt, clipLauncherRef(), DeviceRole::Instrument);
+            const Id lt = edit::addTrack (c.project, TrackKind::Launcher, "Loops");
+            const Id dev = c.project.track (lt)->devices.front().id;
             c.focusTrack = lt;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();

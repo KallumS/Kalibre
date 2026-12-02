@@ -28,6 +28,17 @@ bool inRange (const Grid& g, Line line, int index)
 }
 } // namespace
 
+PluginRef deviceRef()
+{
+    PluginRef r;
+    r.format = "Kalibre";
+    r.identifier = "clip-launcher";
+    r.name = "Clip Launcher";
+    r.manufacturer = "Kalibre";
+    r.isInstrument = true;
+    return r;
+}
+
 bool anyOn (const Grid& g)
 {
     for (int c = 0; c < g.columns; ++c)

@@ -11,7 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 2 December 2026
 
-- New: the **Clip Launcher** (Add > Kalibre; 0152): a grid of clips that
+- New: the **Clip Launcher track** (Track > Add Clip Launcher Track; 0152):
+  its instrument is the Clip Launcher, which stays; audio effects go after
+  it. The Clip Launcher is a grid of clips that
   loop in time with the song while it plays. Drag in samples, or clips from
   the arrangement (a MIDI clip is rendered to audio). Click a clip, a
   column's number or a row's letter to choose which play; Option-click a
@@ -23,6 +25,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - Changed: the Clip Launcher is **8 × 8**, always (it was four by four, with
   Add Column and Add Row). A name too long for its clip ends in "…"; rest
   the pointer on it to read it all.
+- Changed: the Clip Launcher is a **kind of track** (Track > Add Clip
+  Launcher Track), no longer a device under + Add > Kalibre. A launcher
+  track isn't armed; the R button isn't on it.
 
 ## 30 November 2026
 

@@ -1,7 +1,8 @@
 /*
     ClipLauncherDevice - the Clip Launcher (decision 0152): a grid of sound
-    files that play over and over in time with the song while it plays, an
-    instrument under Add > Kalibre.
+    files that play over and over in time with the song while it plays, the
+    instrument of a Clip Launcher track (Track > Add Clip Launcher Track),
+    which can't be changed.
 
     Each clip is read into memory at the device's rate when it's put in a
     slot, and played stretched like tape to its length in the song's beats,

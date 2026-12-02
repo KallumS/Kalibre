@@ -340,6 +340,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             m.addSubMenu ("Mix Format", formats);
             m.addItem (item ("Add Return", [this] { c.addTrack (TrackKind::Return); }));
             m.addItem (item ("Add Summing Track", [this] { c.addTrack (TrackKind::Summing); }));
+            m.addItem (item ("Add Clip Launcher Track", [this] { c.addTrack (TrackKind::Launcher); }));
             m.addItem (item ("Add Cue Track", [this] { c.addTrack (TrackKind::Cue); }, {}, p.cue.empty()));
             m.addItem (item ("Put the Chosen Tracks in a Folder", [this] { c.folderFromSelection(); }));
             m.addSeparator();

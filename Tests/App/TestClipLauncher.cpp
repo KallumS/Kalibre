@@ -153,7 +153,7 @@ TEST ("clip launcher: saved with the song and read back; a sample dropped takes 
     CHECK (q.loaded (2, 1));
 }
 
-TEST ("clip launcher: under Add > Kalibre as an instrument; a MIDI clip dragged in is rendered to audio, as long as the clip, one undo step")
+TEST ("clip launcher: a Clip Launcher track, its launcher loaded; a MIDI clip dragged in is rendered to audio, as long as the clip, one undo step")
 {
     PluginManager plugins;
     Engine engine (plugins);
@@ -164,10 +164,11 @@ TEST ("clip launcher: under Add > Kalibre as an instrument; a MIDI clip dragged 
     const Id clip = edit::addMidiClip (c.project, synthTrack, PPQ * 4, PPQ * 8);
     for (int i = 0; i < 4; ++i) { Note n; n.start = i * PPQ * 2; n.length = PPQ; n.pitch = 60 + i; n.velocity = 110; edit::addNote (c.project, clip, n); }
     c.project.clip (clip)->name = "Riff";
-    const Id t = edit::addTrack (c.project, TrackKind::Track, "Loops");
-    const Id dev = edit::addDevice (c.project, t, clipLauncherRef(), DeviceRole::Instrument);
-    c.focusTrack = t;
     c.refresh();
+    const Id t = c.addTrack (TrackKind::Launcher);
+    CHECK (t != 0);
+    CHECK (c.zoneTab == ZoneTab::Devices);   // shown, to drag clips into
+    const Id dev = c.project.track (t)->devices.front().id;
     auto* p = dynamic_cast<ClipLauncherProcessor*> (engine.instance (dev));
     CHECK (p != nullptr);
     if (! p) return;
@@ -270,8 +271,7 @@ TEST ("clip launcher: a clip dragged down out of the arrangement goes as a drag 
         c.project = Project();
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Lead");
         const Id clip = edit::addMidiClip (c.project, t, PPQ * 4, PPQ * 8);
-        const Id loops = edit::addTrack (c.project, TrackKind::Track, "Loops");
-        edit::addDevice (c.project, loops, clipLauncherRef(), DeviceRole::Instrument);
+        const Id loops = edit::addTrack (c.project, TrackKind::Launcher, "Loops");
         c.focusTrack = loops;
         c.zoneTab = ZoneTab::Devices;
         c.refresh();
@@ -315,8 +315,8 @@ TEST ("clip launcher: an export has the clips that are on, in time with the song
     Engine engine (plugins);
     Project p;
     const auto ramp = rampFile ("export-ramp.wav", 96000);    // 4 beats at 120: 0 to 1 over 2 s
-    const Id t = edit::addTrack (p, TrackKind::Track, "Loops");
-    const Id dev = edit::addDevice (p, t, clipLauncherRef(), DeviceRole::Instrument);
+    const Id t = edit::addTrack (p, TrackKind::Launcher, "Loops");
+    const Id dev = p.track (t)->devices.front().id;
     launcher::Grid g;
     g.at (0, 0) = { "On", ramp.getFullPathName().toStdString(), 4.0, true };
     g.at (1, 0) = { "Off", ramp.getFullPathName().toStdString(), 4.0, false };
@@ -343,4 +343,26 @@ TEST ("clip launcher: an export has the clips that are on, in time with the song
     CHECK (std::abs (b.getSample (0, 24000) - 0.75f) < 1e-3f);    // 1.5 s in: three quarters through
     CHECK (std::abs (b.getSample (0, 12000) - 0.625f) < 1e-3f);   // 1.25 s: five eighths
     CHECK (std::abs (b.getSample (0, 36000) - 0.875f) < 1e-3f);
+}
+
+TEST ("clip launcher: its track takes audio effects only, the launcher stays; it isn't armed")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    c.refresh();
+    const Id t = c.addTrack (TrackKind::Launcher);
+    CHECK_EQ (String (c.project.track (t)->name), String ("Clip Launcher"));
+    c.addBuiltIn (t, synthRef(), DeviceRole::Instrument);
+    CHECK_EQ (c.project.track (t)->devices.size(), size_t (1));
+    PluginRef gain; gain.format = "Kalibre"; gain.identifier = "test-gain:0.5"; gain.name = "Gain";
+    c.addBuiltIn (t, gain, DeviceRole::AudioFx);
+    CHECK_EQ (c.project.track (t)->devices.size(), size_t (2));
+    const Id launcherId = c.project.track (t)->devices.front().id;
+    c.apply ("Remove", [&] (Project& p) { edit::removeDevice (p, launcherId); });
+    CHECK (c.project.device (launcherId) != nullptr);
+    CHECK (dynamic_cast<ClipLauncherProcessor*> (engine.instance (launcherId)) != nullptr);
+    c.arm (t, ArmFor::Audio);
+    CHECK (! c.project.track (t)->armed);
 }

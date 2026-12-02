@@ -77,7 +77,7 @@ void TrackHeader::update (const Track& t)
                 : how == ArmFor::Both ? "Armed for audio and MIDI: the sound coming in, and what the instrument is played. Shift-click again to disarm. " + ways
                                       : "Armed for MIDI input: records the notes as they come in, before any plug-in. Shift-right-click again to disarm. " + ways);
     arm.repaint();
-    arm.setVisible (t.holdsClips());
+    arm.setVisible (t.holdsClips() && ! t.isLauncher());   // a Clip Launcher track records nothing (0152)
     version.setVisible (t.holdsClips());
     version.setButtonText ("v" + String (t.activeVersion + 1));
     version.setTip ("Version " + String (t.activeVersion + 1) + " of " + String ((int) t.versions.size())
@@ -209,6 +209,7 @@ void TrackHeader::showMenu()
     m.addItem ("Add Folder", [this] { c.addTrack (TrackKind::Folder); });
     m.addItem ("Add Return", [this] { c.addTrack (TrackKind::Return); });
     m.addItem ("Add Summing Track", [this] { c.addTrack (TrackKind::Summing); });
+    m.addItem ("Add Clip Launcher Track", [this] { c.addTrack (TrackKind::Launcher); });
     m.addItem ("Add Cue Track", c.project.cue.empty(), false, [this] { c.addTrack (TrackKind::Cue); });
     m.addItem ("Put in a Folder", [this] { c.folderFromSelection(); });
     if (t->parent != 0)
@@ -436,6 +437,7 @@ void Arrange::trackPanelMenu()
     m.addItem ("Add Folder", add (TrackKind::Folder));
     m.addItem ("Add Return", add (TrackKind::Return));
     m.addItem ("Add Summing Track", add (TrackKind::Summing));
+    m.addItem ("Add Clip Launcher Track", add (TrackKind::Launcher));
     m.addItem ("Add Cue Track", c.project.cue.empty(), false, add (TrackKind::Cue));
     m.showMenuAsync (PopupMenu::Options());
 }

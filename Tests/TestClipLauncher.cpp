@@ -117,3 +117,64 @@ TEST ("launcher: saved and read back the same; a bad text is no grid")
     CHECK (! fromJson ("{\"nope\":1}").has_value());
     CHECK (! fromJson ("not json").has_value());
 }
+
+
+//==============================================================================
+// The Clip Launcher track (decision 0152 amended): a kind of track whose
+// instrument is the launcher, fixed; effects after it as on any track.
+
+#include "Edit.h"
+#include "ProjectFile.h"
+
+TEST ("launcher track: made with the launcher as its instrument, nothing to play into it, and it holds clips (prints)")
+{
+    Project p;
+    const Id t = edit::addTrack (p, TrackKind::Launcher, "Loops");
+    const auto* track = p.track (t);
+    CHECK (track != nullptr);
+    if (! track) return;
+    CHECK (track->isLauncher());
+    CHECK (track->holdsClips());
+    CHECK_EQ (track->devices.size(), size_t (1));
+    CHECK (track->devices.front().plugin == deviceRef());
+    CHECK (track->devices.front().role == DeviceRole::Instrument);
+    CHECK (edit::isFixed (*track, track->devices.front()));
+    CHECK_EQ (track->input.audioChannel, -1);
+    CHECK_EQ (track->input.midiDevice, std::string ("None"));
+    // An ordinary track's devices are never fixed, the launcher's own included.
+    const Id other = edit::addTrack (p, TrackKind::Track, "Keys");
+    const Id d = edit::addDevice (p, other, deviceRef(), DeviceRole::Instrument);
+    CHECK (! edit::isFixed (*p.track (other), *p.device (d)));
+}
+
+TEST ("launcher track: its launcher can't be taken away; only audio effects go on it, after the launcher")
+{
+    Project p;
+    const Id t = edit::addTrack (p, TrackKind::Launcher, "Loops");
+    const Id launcherDevice = p.track (t)->devices.front().id;
+    edit::removeDevice (p, launcherDevice);
+    CHECK (p.device (launcherDevice) != nullptr);
+    PluginRef synth; synth.format = "Kalibre"; synth.identifier = "synth"; synth.name = "Kalibre Synth";
+    CHECK_EQ (edit::addDevice (p, t, synth, DeviceRole::Instrument), Id (0));
+    CHECK_EQ (edit::addDevice (p, t, synth, DeviceRole::MidiFx), Id (0));
+    PluginRef verb; verb.format = "Kalibre"; verb.identifier = "test-gain:1"; verb.name = "Reverb";
+    const Id fx = edit::addDevice (p, t, verb, DeviceRole::AudioFx, 0);   // asked to go first: it goes after
+    CHECK (fx != 0);
+    CHECK_EQ (p.track (t)->devices.size(), size_t (2));
+    CHECK_EQ (p.track (t)->devices.front().id, launcherDevice);
+    edit::moveDevice (p, fx, 0);
+    CHECK_EQ (p.track (t)->devices.front().id, launcherDevice);
+    edit::removeDevice (p, fx);
+    CHECK_EQ (p.track (t)->devices.size(), size_t (1));
+}
+
+TEST ("launcher track: saved and opened again as one")
+{
+    Project p;
+    const Id t = edit::addTrack (p, TrackKind::Launcher, "Loops");
+    const auto back = file::load (file::save (p));
+    CHECK (back.has_value());
+    if (! back) return;
+    const auto* track = back->track (t);
+    CHECK (track && track->kind == TrackKind::Launcher && track->devices.size() == 1);
+}

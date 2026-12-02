@@ -46,6 +46,7 @@ const char* kindName (TrackKind k)
         case TrackKind::Master: return "master";
         case TrackKind::Summing: return "summing";
         case TrackKind::Cue: return "cue";
+        case TrackKind::Launcher: return "launcher";
         default: return "track";
     }
 }
@@ -115,7 +116,6 @@ std::vector<Addable> addable (Controller& c)
     own ("Kalibre Sampler", samplerRef(), DeviceRole::Instrument);
     own ("Kalibre Drums", drumsRef(), DeviceRole::Instrument);
     own ("Drum Pads", drumPadsRef(), DeviceRole::Instrument);
-    own ("Clip Launcher", clipLauncherRef(), DeviceRole::Instrument);
     own ("Trombolese", tromboleseRef(), DeviceRole::Instrument);
     own ("Hardware Insert", hardwareInsertRef(), DeviceRole::AudioFx);
     own ("X/Y Morph", morphRef(), DeviceRole::Instrument);
@@ -245,11 +245,12 @@ void addAgentTools (mcp::Server& server, Controller& c)
     //--------------------------------------------------------------------------
     // Tracks
     tool ("create_track", "Adds a track (after the chosen one). Optionally with an instrument on it, by name (see list_plugins).",
-          object ({ { "name", text ("Its name.") }, { "kind", oneOf ("What kind of track.", { "track", "folder", "return" }) },
+          object ({ { "name", text ("Its name.") }, { "kind", oneOf ("What kind of track. A launcher track plays the Clip Launcher (0152).", { "track", "folder", "return", "launcher" }) },
                     { "instrument", text ("An instrument to put on it, e.g. \"Kalibre Synth\".") } }), [&c] (const json& a)
     {
         const auto kindText = textOr (a, "kind", "track");
-        const TrackKind kind = kindText == "folder" ? TrackKind::Folder : kindText == "return" ? TrackKind::Return : TrackKind::Track;
+        const TrackKind kind = kindText == "folder" ? TrackKind::Folder : kindText == "return" ? TrackKind::Return
+                             : kindText == "launcher" ? TrackKind::Launcher : TrackKind::Track;
         const String name (textOr (a, "name"));
         const Addable* instrument = nullptr;
         const auto all = addable (c);

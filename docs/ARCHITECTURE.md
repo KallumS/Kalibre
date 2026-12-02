@@ -62,7 +62,7 @@
 | `Core/DrumSounds.*` | Whether a sound is a drum, and which: name, folders, length, the hit's shape (0106). |
 | `Engine/DrumMachine.*`, `DrumMachineEditor.cpp`; `Core/DrumKit.*` | Kalibre Drums: pads of samples or hosted plug-ins, its own steps from the playhead; the kit as JSON, Random Samples, the pattern as notes (0105). |
 | `Engine/DrumPadsDevice.*`, `DrumPadsEditor.cpp`; `Core/DrumPads.*` | Drum Pads: 128 pads, a note each, of samples or hosted plug-ins; volume, pan, mute, solo, choke groups with a 2 ms fade; the kit handed to the audio thread through `Swap`, the pads summed at 64 bits (0128). |
-| `Engine/ClipLauncherDevice.*`, `ClipLauncherEditor.cpp`; `Core/ClipLauncher.*` | The Clip Launcher: a grid of sound files that loop locked to the song's beats while it plays, chosen by the buttons of clips, columns and rows; read into memory, handed over through `Swap`, summed at 64 bits; an arrangement clip dropped in is rendered by the Controller (`clipIntoLauncher`) (0152). |
+| `Engine/ClipLauncherDevice.*`, `ClipLauncherEditor.cpp`; `Core/ClipLauncher.*` | The Clip Launcher, a Clip Launcher track's fixed instrument (`TrackKind::Launcher`, `edit::isFixed`): a grid of sound files that loop locked to the song's beats while it plays, chosen by the buttons of clips, columns and rows; read into memory, handed over through `Swap`, summed at 64 bits; an arrangement clip dropped in is rendered by the Controller (`clipIntoLauncher`) (0152). |
 | `Engine/AraHost.*` | ARA documents for plug-ins like Melodyne (0028). |
 | `Engine/SyncDevices.*` | Clock and timecode out, clock in, Ableton Link (0034). |
 | `Engine/Warp.*` | Audio in memory, and warping (0022); what no clip asked for at the last sync is let go of (0103). |
@@ -177,6 +177,7 @@ performance core, each as soon as what feeds it is done (0078).
 - A clip dragged down out of the arrangement becomes a drag of its own (`clip:<id>`), and the lower zone goes back to what it showed before the press (the press opened the clip in the editor), so what it's dropped on is there (0152).
 - A tool other than Select takes only the left click; right-clicks keep their menus, and Control-right-click is the toolbox's (0092).
 - A track's devices stay MIDI effects, instruments, audio effects (`edit::normaliseChain`).
+- A Clip Launcher track's launcher is fixed (`edit::isFixed`): `removeDevice` leaves it, `addDevice` takes only audio effects there (0152).
 - A folder's tracks follow it in `Project::tracks` (`edit::moveTrack`).
 - A plug-in's window is deleted before its instance: the engine keeps a removed node at least a second and a half, and deletes it (`Engine::letGoOfOld`) only once it holds the last reference (JUCE's graph and the plan have let go) and no window of it is open (0110). Never let JUCE's graph be the one to delete a plug-in.
 - A plug-in's window in the rack is opened only once its panel is in a window on the screen (`DeviceRack::pluginsNeedAWindow`, on the Mac): a plug-in given a native view with no window set an impossible size and AppKit stopped Kalibre (0110).

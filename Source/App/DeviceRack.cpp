@@ -563,7 +563,9 @@ public:
         m.addSubMenu ("Modulate the Last Touched Control", mods);
         m.addSeparator();
         m.addItem (d->active ? "Deactivate (Unload)" : "Activate", [this] { c.setDeviceActive (id, ! device()->active); });
-        m.addItem ("Remove", [this] { c.apply ("Remove Plug-in", [this] (Project& p) { edit::removeDevice (p, id); }); });
+        // A Clip Launcher track's launcher is the track itself: it stays (0152).
+        const bool fixed = owner && edit::isFixed (*owner, *d);
+        m.addItem ("Remove", ! fixed, false, [this] { c.apply ("Remove Plug-in", [this] (Project& p) { edit::removeDevice (p, id); }); });
         m.showMenuAsync (PopupMenu::Options().withTargetComponent (&menu));
     }
 
@@ -1183,6 +1185,9 @@ DeviceRack::~DeviceRack()
 
 void DeviceRack::addMenu (Controller& c, Id track, Component* target)
 {
+    // A Clip Launcher track takes audio effects only: the launcher is its instrument (0152).
+    const auto* onTrack = c.project.track (track);
+    const bool launcherTrack = onTrack && onTrack->isLauncher();
     PopupMenu midi, instruments, effects, kalibre;
     const auto types = c.engine.plugins().known().getTypes();
     std::map<String, PopupMenu> byMaker[3];
@@ -1206,6 +1211,7 @@ void DeviceRack::addMenu (Controller& c, Id track, Component* target)
             .addItem (d.name, [&c, track, ref = d.ref, role = d.role] { c.addBuiltIn (track, ref, role); });
     for (auto [part, items] : { std::pair { DeviceRole::MidiFx, &ownMidi }, { DeviceRole::Instrument, &ownInstruments }, { DeviceRole::AudioFx, &ownEffects } })
     {
+        if (launcherTrack && part != DeviceRole::AudioFx) continue;
         kalibre.addSectionHeader (pluginmenu::heading (part));
         for (PopupMenu::MenuItemIterator it (*items); it.next();) kalibre.addItem (it.getItem());
     }
@@ -1216,8 +1222,8 @@ void DeviceRack::addMenu (Controller& c, Id track, Component* target)
     // A new shape by chance each time it's chosen (0150).
     kalibre.addItem ("Random Shape", [&c, track] { c.addRandomModulator (track); });
     PopupMenu m;
-    m.addSubMenu ("MIDI Effects", midi, midi.getNumItems() > 0);
-    m.addSubMenu ("Instruments", instruments, instruments.getNumItems() > 0);
+    m.addSubMenu ("MIDI Effects", midi, midi.getNumItems() > 0 && ! launcherTrack);
+    m.addSubMenu ("Instruments", instruments, instruments.getNumItems() > 0 && ! launcherTrack);
     m.addSubMenu ("Audio Effects", effects, effects.getNumItems() > 0);
     m.addSubMenu ("Kalibre", kalibre);
     if (types.isEmpty())

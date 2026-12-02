@@ -26,8 +26,9 @@ Write to all of them when something changes.
 
 ## Where it was left
 
-2 December: the Clip Launcher, a device of clips that loop in time with the
-song, chosen by buttons on clips, columns and rows (0152). The last
+2 December: the Clip Launcher track, its fixed instrument a grid of clips
+that loop in time with the song, chosen by buttons on clips, columns and
+rows (0152). The last
 session's record says what was done, what needs trying by hand, and where
 it stands: [`docs/sessions/2026-12-02.md`](docs/sessions/2026-12-02.md).
 Read it first.

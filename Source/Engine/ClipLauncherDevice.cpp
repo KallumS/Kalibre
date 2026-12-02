@@ -12,16 +12,7 @@ std::function<void (ClipLauncherProcessor&, Id, int, int)> ClipLauncherProcessor
 std::function<double()> ClipLauncherProcessor::songBpm;
 std::function<void (const String&, bool)> ClipLauncherProcessor::say;
 
-PluginRef clipLauncherRef()
-{
-    PluginRef r;
-    r.format = "Kalibre";
-    r.identifier = "clip-launcher";
-    r.name = "Clip Launcher";
-    r.manufacturer = "Kalibre";
-    r.isInstrument = true;
-    return r;
-}
+PluginRef clipLauncherRef() { return launcher::deviceRef(); }
 
 ClipLauncherProcessor::ClipLauncherProcessor()
     : AudioPluginInstance (BusesProperties().withOutput ("Output", AudioChannelSet::stereo(), true))

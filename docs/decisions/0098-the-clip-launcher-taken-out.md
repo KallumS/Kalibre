@@ -1,6 +1,6 @@
 # 0098. The clip launcher taken out
 
-> 2 December: back as a device of its own, simpler, not driving the tracks: [0152](0152-the-clip-launcher-as-a-device.md).
+> 2 December: back as a track of its own, simpler, not driving the tracks: [0152](0152-the-clip-launcher-as-a-device.md).
 
 ## Context
 

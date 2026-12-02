@@ -1,4 +1,5 @@
 #include "Edit.h"
+#include "ClipLauncher.h"
 
 #include "AudioTools.h"
 #include "ProjectFile.h"
@@ -98,6 +99,17 @@ Id addTrack (Project& p, TrackKind kind, const std::string& name, Id after, Id p
     // A Summing track records the master, not an input (decision 0052).
     if (kind == TrackKind::Summing) { t.input.audioChannel = -1; t.input.midiDevice = "None"; t.colour = 0xffE3C26F; }
     if (kind == TrackKind::Return) t.colour = 0xff8F96A2;
+    // A Clip Launcher track (0152): the launcher its instrument, nothing played into it.
+    if (kind == TrackKind::Launcher)
+    {
+        t.input.audioChannel = -1;
+        t.input.midiDevice = "None";
+        Device d;
+        d.id = p.newId();
+        d.plugin = launcher::deviceRef();
+        d.role = DeviceRole::Instrument;
+        t.devices.push_back (d);
+    }
     if (parent != 0 && (! p.track (parent) || ! p.track (parent)->isFolder())) parent = 0;
     t.parent = parent;
 
@@ -896,6 +908,7 @@ Id addDevice (Project& p, Id trackId, const PluginRef& plugin, DeviceRole role, 
     auto* t = p.track (trackId);
     if (! t) return 0;
     if (t->isCue() && role != DeviceRole::AudioFx) return 0;   // nothing plays into it (decision 0051)
+    if (t->isLauncher() && role != DeviceRole::AudioFx) return 0;   // the launcher is its instrument (0152)
     Device d;
     d.id = p.newId();
     d.plugin = plugin;
@@ -909,10 +922,16 @@ Id addDevice (Project& p, Id trackId, const PluginRef& plugin, DeviceRole role, 
     return d.id;
 }
 
+bool isFixed (const Track& t, const Device& d)
+{
+    return t.isLauncher() && d.plugin == launcher::deviceRef();
+}
+
 void removeDevice (Project& p, Id deviceId)
 {
     Track* owner = nullptr;
-    if (! p.device (deviceId, &owner)) return;
+    const auto* d = p.device (deviceId, &owner);
+    if (! d || isFixed (*owner, *d)) return;
     eraseIf (owner->devices, [deviceId] (const Device& d) { return d.id == deviceId; });
     // Another version may still have it (decision 0050): its lanes stay for that one.
     for (auto& v : owner->versions)

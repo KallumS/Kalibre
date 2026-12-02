@@ -114,7 +114,9 @@ C3, as your keyboard names it.
 
 ### Clip Launcher
 
-Kalibre's own (0152), no family project: a grid of clips, eight columns
+Kalibre's own (0152), no family project, and not under + Add: it's the
+instrument of a **Clip Launcher track** (Track > Add Clip Launcher Track),
+fixed there, with audio effects after it. A grid of clips, eight columns
 by eight rows, that loop **in time with
 the song while it plays**. Each is a sound file: a sample dropped in, or a
 clip dragged down from the arrangement, a MIDI clip rendered to audio

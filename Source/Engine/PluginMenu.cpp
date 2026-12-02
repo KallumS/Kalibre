@@ -70,7 +70,6 @@ const std::vector<OwnDevice>& ownDevices()
         add ("Kalibre Sampler", "Kalibre Sampler", samplerRef(), DeviceRole::Instrument, false);
         add ("Kalibre Drums (a Kit of Samples and Plug-ins, with Steps)", "Kalibre Drums", drumsRef(), DeviceRole::Instrument, true);
         add ("Drum Pads (128 Pads of Samples and Plug-ins)", "Drum Pads", drumPadsRef(), DeviceRole::Instrument, true);
-        add ("Clip Launcher (Clips That Play with the Song)", "Clip Launcher", clipLauncherRef(), DeviceRole::Instrument, false);
         add ("Trombolese (a Trombone Crossed with an Oboe)", "Trombolese", tromboleseRef(), DeviceRole::Instrument, false);
         add ("X/Y Morph (Samples or Instruments)", "X/Y Morph", morphRef(), DeviceRole::Instrument, true);
         add ("Instant Virtual Instrument", "Instant Virtual Instrument", instantVirtualInstrumentRef(), DeviceRole::Instrument, false);

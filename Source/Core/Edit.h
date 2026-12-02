@@ -142,6 +142,8 @@ void sortNotes (MidiData&);
 
 Id addDevice (Project&, Id track, const PluginRef&, DeviceRole, int position = -1);
 void removeDevice (Project&, Id device);
+// A device that can't be taken away or changed: a Clip Launcher track's launcher (0152).
+bool isFixed (const Track&, const Device&);
 void moveDevice (Project&, Id device, int newIndex);
 // Switched off, its latency (samples at `rate`) is kept, so a delay can stand in for it (decision 0086).
 void setDeviceActive (Project&, Id device, bool active, const std::string& stateIfUnloading = {}, int latency = 0, double rate = 0);

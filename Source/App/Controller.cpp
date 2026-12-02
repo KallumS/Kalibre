@@ -739,6 +739,7 @@ void Controller::arm (Id id, ArmFor how)
 {
     const auto* t = project.track (id);
     if (! t || ! t->holdsClips()) return;
+    if (t->isLauncher()) { say ("A Clip Launcher track plays the clips in its launcher: there's nothing to record into it."); return; }
     if (how != ArmFor::Audio && t->kind == TrackKind::Summing)
     {
         say ("A Summing track records the master's sound, so it's armed for audio.");
@@ -1631,6 +1632,7 @@ Id Controller::addTrack (TrackKind kind, const String& name)
     auto label = name.isNotEmpty() ? name
                : kind == TrackKind::Folder ? String ("Folder")
                : kind == TrackKind::Summing ? String ("Summing")
+               : kind == TrackKind::Launcher ? String ("Clip Launcher")
                : kind == TrackKind::Cue ? String ("Cue")
                : kind == TrackKind::Return ? String ("Return " + String::charToString ((juce_wchar) ('A' + (int) std::count_if (project.tracks.begin(), project.tracks.end(), [] (const Track& t) { return t.kind == TrackKind::Return; }))))
                                            : String ("Track " + String ((int) project.tracks.size() + 1));
@@ -1644,6 +1646,13 @@ Id Controller::addTrack (TrackKind kind, const String& name)
     if (made) { selectedTracks = { made }; focusOn (made); }
     if (kind == TrackKind::Summing)
         say ("A Summing track records what the master plays. Arm it and record: the mix goes onto it from where recording starts.");
+    if (kind == TrackKind::Launcher && made)
+    {
+        // Its launcher is in the device rack: shown, to drag clips into (0152).
+        zoneTab = ZoneTab::Devices;
+        say ("A Clip Launcher track: drag samples, or clips from the arrangement, into its grid below. Effects go after it, as on any track.");
+        viewChanged();
+    }
     if (kind == TrackKind::Cue)
     {
         // It's in the mixer, after the master (decision 0051).
@@ -2410,6 +2419,11 @@ void Controller::addPlugin (Id track, const PluginDescription& d, std::optional<
         say ("The Cue track takes audio effects only: nothing plays into it but the master.", true);
         return;
     }
+    if (const auto* t = project.track (track); t && t->isLauncher() && role != DeviceRole::AudioFx)
+    {
+        say ("A Clip Launcher track takes audio effects only: the Clip Launcher is its instrument.", true);
+        return;
+    }
     Id made = 0;
     apply ("Add " + d.name, [&] (Project& p) { made = edit::addDevice (p, track, ref, role, position); });
     if (made && ! engine.instance (made))
@@ -2510,6 +2524,11 @@ void Controller::addBuiltIn (Id track, const PluginRef& ref, DeviceRole role)
     if (const auto* t = project.track (track); t && t->isCue() && role != DeviceRole::AudioFx)
     {
         say ("The Cue track takes audio effects only: nothing plays into it but the master.", true);
+        return;
+    }
+    if (const auto* t = project.track (track); t && t->isLauncher() && role != DeviceRole::AudioFx)
+    {
+        say ("A Clip Launcher track takes audio effects only: the Clip Launcher is its instrument.", true);
         return;
     }
     apply ("Add " + String (ref.name), [&] (Project& p) { edit::addDevice (p, track, ref, role); });

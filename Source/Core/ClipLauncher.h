@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include "Model.h"
+
 #include <array>
 #include <optional>
 #include <string>
@@ -46,6 +48,9 @@ struct Grid
     const Slot& at (int column, int row) const { return slots[static_cast<size_t> (row * maxColumns + column)]; }
     bool operator== (const Grid&) const = default;
 };
+
+// The Clip Launcher as a device: the instrument of a Clip Launcher track, fixed (0152).
+PluginRef deviceRef();
 
 bool anyOn (const Grid&);
 

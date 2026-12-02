@@ -387,6 +387,7 @@ asks to save first). Its activity log starts by saying it's a random song.
 | **Return** | Takes sends from other tracks (reverbs, delays). | Track > Add Return |
 | **Summing Track** | Armed, it records the master as it plays, from where recording starts. | Track > Add Summing Track |
 | **Cue Track** | After the master: its plug-ins, pan and mono are heard but never exported. One per song. | Track > Add Cue Track |
+| **Clip Launcher Track** | Plays the Clip Launcher, a grid of clips that loop in time with the song: its instrument, which can't be changed; audio effects go after it. [Section 9](#clip-launcher). | Track > Add Clip Launcher Track |
 | **Master** | Where everything ends. Always there. | |
 
 You can have up to 1000 tracks. Right-click in the empty space under the
@@ -426,7 +427,7 @@ One menu for everything going in and out, each choice ticked:
 | --- | --- |
 | **New Version** | A new version of the track: its own clips and its own plug-ins. |
 | **Show Takes / Hide Takes** | The lanes of recorded takes, for comping ([Section 11](#comping-takes)). |
-| **Add Track, Folder, Return, Summing Track, Cue Track** | A new track under this one. |
+| **Add Track, Folder, Return, Summing Track, Clip Launcher Track, Cue Track** | A new track under this one. |
 | **Put in a Folder / Take Out of Its Folder** | |
 | **Rename…** | |
 | **Colour** | The track's colour. |
@@ -1018,7 +1019,7 @@ what it makes into your song, is in **[the devices manual](DEVICES.md)**.
 | **Kalibre Synth** | Instrument | A simple synthesiser. |
 | **Kalibre Drums** | Instrument | A drum kit: pads of samples or plug-ins, with its own steps that play with the song or drag out to the timeline. [Below](#kalibre-drums). |
 | **Drum Pads** | Instrument | 128 pads, one for each note, sixteen shown: each a sample or a plug-in, with its own volume, pan, mute, solo and choke group. [Below](#drum-pads). |
-| **Clip Launcher** | Instrument | A grid of clips (samples, or clips from the arrangement rendered to audio) that loop in time with the song while it plays; buttons on each clip, column and row choose which. [Below](#clip-launcher). |
+| **Clip Launcher** | A track's instrument | A grid of clips (samples, or clips from the arrangement rendered to audio) that loop in time with the song while it plays; buttons on each clip, column and row choose which. Not under + Add: **Track > Add Clip Launcher Track**. [Below](#clip-launcher). |
 | **Kalibre Sampler** | Instrument | Plays a sample three ways (**Mode**): **Keys**, across the keyboard; **Slices**, cut at its hits, a key each from the root note up; **Granular**, as many short grains, so **Speed** changes how fast it plays without changing its pitch (0 holds it still). [Below](#kalibre-sampler). |
 | **Trombolese** | Instrument | A physical model of a trombone crossed with an oboe: one note at a time, sliding between held notes; Bore and Reed morph, the mod wheel on the bore. In tune from note 34 to 84. |
 | **Hardware Insert** | Effect | Outboard gear in the chain: out to the interface and back, its round trip measured. |
@@ -1167,12 +1168,16 @@ the song.
 
 ### Clip Launcher
 
-![The Clip Launcher in the device rack: loops and a rendered riff, some on](guide/clip-launcher.png)
+![A Clip Launcher track's launcher in the device rack: loops and a rendered riff, some on](guide/clip-launcher.png)
 
 Not a place to build a song, as in Ableton or Bitwig: a grid of 8 × 8 clips that
 **play over and over in time with the song while it plays**, and buttons to
-choose which. **+ Add > Kalibre > Clip Launcher** puts it on a track, as an
-instrument (audio effects after it work as on any track).
+choose which. It's a kind of track: **Track > Add Clip Launcher Track** (or
+right-click a track or the empty space under them). The launcher is the
+track's instrument and can't be removed or changed; **+ Add** puts audio
+effects after it, as on any track. The track isn't armed or recorded into;
+to get its sound onto a track as audio, bounce or record it as you would
+any other.
 
 **Putting clips in.** Drag onto a slot:
 
@@ -1996,6 +2001,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Mix Format ▸ (Stereo, Quad, 5.1, 7.1) | |
 | Add Return | |
 | Add Summing Track | |
+| Add Clip Launcher Track | |
 | Add Cue Track | |
 | Put the Chosen Tracks in a Folder | |
 | New Version | |
