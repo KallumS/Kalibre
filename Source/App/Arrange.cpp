@@ -1349,6 +1349,10 @@ void Arrange::mouseExit (const MouseEvent&) { c.hover (0); }
 
 void Arrange::mouseDown (const MouseEvent& e)
 {
+    // What the lower zone showed before this press, for a clip dragged out of the
+    // arrangement onto it (0152): the press opens the clip in the editor.
+    pressFocus = c.focusTrack;
+    pressZone = c.zoneTab;
     drag = Drag::None;
     dragClip = 0;
     copying = false;
@@ -1631,6 +1635,43 @@ void Arrange::mouseDrag (const MouseEvent& e)
         {
             const auto* clip = c.project.clip (dragClip);
             if (! clip) break;
+            // Dragged down out of the arrangement: the clip goes as a drag of its own, onto
+            // what takes clips there (the Clip Launcher's slots, 0152). It stays where it was.
+            if (e.y > getHeight() + theme::px (4))
+            {
+                // The lower zone back as it was before the press, so what it's dragged to is there.
+                c.focusOn (pressFocus);
+                c.zoneTab = pressZone;
+                c.viewChanged();
+                if (onClipDraggedOut)
+                {
+                    const Id id = dragClip;
+                    drag = Drag::None;
+                    dragClip = 0;
+                    repaint();
+                    onClipDraggedOut (id);
+                }
+                else if (auto* dnd = DragAndDropContainer::findParentDragContainerFor (this))
+                {
+                    const String name (clip->name.empty() ? (c.project.track (dragTrack) ? c.project.track (dragTrack)->name : std::string()) : clip->name);
+                    const int w = theme::px (160), h = theme::px (24);
+                    Image chip (Image::ARGB, w, h, true);
+                    {
+                        Graphics g (chip);
+                        g.setColour (theme::control);
+                        g.fillRoundedRectangle (chip.getBounds().toFloat().reduced (1.0f), 4.0f);
+                        g.setColour (theme::ink);
+                        g.setFont (theme::font (theme::smallPoints, true));
+                        g.drawFittedText (name, chip.getBounds().reduced (theme::px (6), 0), Justification::centredLeft, 1);
+                    }
+                    const Id id = dragClip;
+                    drag = Drag::None;
+                    dragClip = 0;
+                    repaint();
+                    dnd->startDragging ("clip:" + String ((int64) id), this, ScaledImage (chip), false);
+                }
+                break;
+            }
             previewStart = e.mods.isCommandDown() ? std::max<Tick> (0, at - dragOffset) : std::max<Tick> (0, c.arrangeSnap (at - dragOffset));
             previewEnd = previewStart + clip->length;
             copying = e.mods.isAltDown() && ! e.mods.isShiftDown();

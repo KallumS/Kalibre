@@ -1,0 +1,307 @@
+// The Clip Launcher's window (decision 0152): a grid of clips, a button over
+// each column and beside each row, and on each clip. Lit in the accent when
+// on; a line along a playing clip shows where in it the song is.
+#include "ClipLauncherDevice.h"
+
+#include "Platform.h"
+#include "Theme.h"
+
+namespace kal
+{
+using namespace juce;
+
+namespace
+{
+String lengthText (double beats)
+{
+    if (std::abs (beats - std::round (beats)) > 1e-6) return String (beats, 2) + " beats";
+    const int b = (int) std::round (beats);
+    if (b % 4 == 0) return String (b / 4) + (b == 4 ? " bar" : " bars");
+    return String (b) + (b == 1 ? " beat" : " beats");
+}
+String columnName (int c) { return String (c + 1); }
+String rowName (int r) { return String::charToString ((juce_wchar) ('A' + r)); }
+
+class ClipLauncherEditor : public AudioProcessorEditor, public DragAndDropTarget, public FileDragAndDropTarget, private Timer
+{
+public:
+    explicit ClipLauncherEditor (ClipLauncherProcessor& p) : AudioProcessorEditor (p), proc (p)
+    {
+        for (auto* b : { &addColumn, &addRow }) addAndMakeVisible (b);
+        addColumn.setTitle ("Add Column");
+        addRow.setTitle ("Add Row");
+        addColumn.onClick = [this] { change ("Add a Column", [] (launcher::Grid& g) { launcher::addColumn (g); }); };
+        addRow.onClick = [this] { change ("Add a Row", [] (launcher::Grid& g) { launcher::addRow (g); }); };
+        proc.onGridChanged = [sp = SafePointer<ClipLauncherEditor> (this)] { if (sp) { sp->update(); sp->repaint(); } };
+        setResizable (true, false);
+        update();
+        setSize (theme::px (640), theme::px (300));
+        startTimerHz (20);
+    }
+
+    ~ClipLauncherEditor() override { proc.onGridChanged = nullptr; }
+
+    //==========================================================================
+    // Where things are.
+    juce::Rectangle<int> gridArea() const { return getLocalBounds().reduced (theme::px (8)).withTrimmedTop (theme::px (34)); }
+    int headerWidth() const { return theme::px (34); }
+    int headerHeight() const { return theme::px (26); }
+    juce::Rectangle<int> columnHeader (int c) const
+    {
+        const auto g = gridArea();
+        const int w = (g.getWidth() - headerWidth()) / jmax (1, proc.grid().columns);
+        return { g.getX() + headerWidth() + c * w, g.getY(), w, headerHeight() };
+    }
+    juce::Rectangle<int> rowHeader (int r) const
+    {
+        const auto g = gridArea();
+        const int h = (g.getHeight() - headerHeight()) / jmax (1, proc.grid().rows);
+        return { g.getX(), g.getY() + headerHeight() + r * h, headerWidth(), h };
+    }
+    juce::Rectangle<int> cell (int c, int r) const
+    {
+        const auto col = columnHeader (c), row = rowHeader (r);
+        return { col.getX(), row.getY(), col.getWidth(), row.getHeight() };
+    }
+    struct Hit { enum Kind { None, Column, Row, Cell } kind = None; int column = -1, row = -1; };
+    Hit hitAt (juce::Point<int> p) const
+    {
+        const auto& g = proc.grid();
+        for (int c = 0; c < g.columns; ++c) if (columnHeader (c).contains (p)) return { Hit::Column, c, -1 };
+        for (int r = 0; r < g.rows; ++r) if (rowHeader (r).contains (p)) return { Hit::Row, -1, r };
+        for (int c = 0; c < g.columns; ++c)
+            for (int r = 0; r < g.rows; ++r)
+                if (cell (c, r).contains (p)) return { Hit::Cell, c, r };
+        return {};
+    }
+
+    //==========================================================================
+    void paint (Graphics& g) override
+    {
+        g.fillAll (theme::sunken);
+        const auto& grid = proc.grid();
+        g.setColour (theme::textSecondary);
+        g.setFont (theme::font (theme::smallPoints));
+        g.drawFittedText ("Drag in samples or clips. Click a clip, a column's number or a row's letter to choose what plays with the song; "
+                          + String (ui::words().option) + ui::words().join + "click a number or letter to play only that.",
+                          getLocalBounds().reduced (theme::px (8)).removeFromTop (theme::px (28)).withTrimmedLeft (addRow.getRight() + theme::px (8) - theme::px (8)),
+                          Justification::centredLeft, 2);
+
+        auto header = [&] (juce::Rectangle<int> r, const String& name, launcher::Lit lit)
+        {
+            const auto box = r.reduced (2).toFloat();
+            const bool all = lit == launcher::Lit::All;
+            g.setColour (all ? theme::accent : lit == launcher::Lit::Empty ? theme::raised : theme::control);
+            g.fillRoundedRectangle (box, 4.0f);
+            if (lit == launcher::Lit::Some)
+            {
+                g.setColour (theme::accent);
+                g.drawRoundedRectangle (box.reduced (1.0f), 4.0f, 2.0f);
+            }
+            g.setColour (lit == launcher::Lit::Empty ? theme::textSecondary : theme::ink);
+            g.setFont (theme::font (theme::bodyPoints, true));
+            g.drawText (name, r, Justification::centred, false);
+        };
+        for (int c = 0; c < grid.columns; ++c) header (columnHeader (c), columnName (c), launcher::state (grid, launcher::Line::Column, c));
+        for (int r = 0; r < grid.rows; ++r) header (rowHeader (r), rowName (r), launcher::state (grid, launcher::Line::Row, r));
+
+        const bool playing = proc.songPlaying();
+        for (int c = 0; c < grid.columns; ++c)
+            for (int r = 0; r < grid.rows; ++r)
+            {
+                const auto& s = grid.at (c, r);
+                auto box = cell (c, r).reduced (2).toFloat();
+                const bool over = dropping && dropAt.column == c && dropAt.row == r;
+                if (s.empty())
+                {
+                    g.setColour (theme::lane);
+                    g.fillRoundedRectangle (box, 4.0f);
+                    g.setColour (over ? theme::control : theme::rule);
+                    g.drawRoundedRectangle (box.reduced (0.5f), 4.0f, over ? 2.0f : 1.0f);
+                    continue;
+                }
+                g.setColour (s.on ? theme::accent : theme::raised);
+                g.fillRoundedRectangle (box, 4.0f);
+                if (over)
+                {
+                    g.setColour (theme::control);
+                    g.drawRoundedRectangle (box.reduced (1.0f), 4.0f, 2.0f);
+                }
+                auto words = box.toNearestInt().reduced (theme::px (6), theme::px (3));
+                g.setColour (s.on ? theme::ink : theme::text);
+                g.setFont (theme::font (theme::smallPoints, true));
+                g.drawFittedText (String (s.name), words.removeFromTop (jmax (theme::px (14), words.getHeight() / 2)), Justification::bottomLeft, 1);
+                g.setColour (s.on ? theme::ink : theme::textSecondary);
+                g.setFont (theme::font (theme::smallPoints));
+                g.drawFittedText (proc.loaded (c, r) ? lengthText (s.beats) : String ("Can't Be Read"), words, Justification::topLeft, 1);
+                // Where in it the song is.
+                if (s.on && playing)
+                {
+                    const float x = box.getX() + box.getWidth() * (float) launcher::placeIn (proc.songPpq(), s.beats);
+                    g.setColour (theme::ink);
+                    g.fillRect (juce::Rectangle<float> (box.getX(), box.getBottom() - 3.0f, x - box.getX(), 2.0f));
+                }
+            }
+    }
+
+    void resized() override
+    {
+        auto top = getLocalBounds().reduced (theme::px (8)).removeFromTop (theme::px (28));
+        addColumn.setBounds (top.removeFromLeft (addColumn.idealWidth()));
+        top.removeFromLeft (theme::px (6));
+        addRow.setBounds (top.removeFromLeft (addRow.idealWidth()));
+    }
+
+    void update()
+    {
+        addColumn.setEnabled (proc.grid().columns < launcher::maxColumns);
+        addRow.setEnabled (proc.grid().rows < launcher::maxRows);
+    }
+
+    //==========================================================================
+    void mouseDown (const MouseEvent& e) override
+    {
+        const auto hit = hitAt (e.getPosition());
+        if (hit.kind == Hit::None) return;
+        if (hit.kind == Hit::Cell)
+        {
+            const auto& s = proc.grid().at (hit.column, hit.row);
+            if (e.mods.isPopupMenu()) { slotMenu (hit.column, hit.row); return; }
+            if (s.empty()) { chooseFile (hit.column, hit.row); return; }
+            change (s.on ? "Clip Off" : "Clip On", [hit] (launcher::Grid& g) { launcher::toggleSlot (g, hit.column, hit.row); });
+            return;
+        }
+        const auto line = hit.kind == Hit::Column ? launcher::Line::Column : launcher::Line::Row;
+        const int index = hit.kind == Hit::Column ? hit.column : hit.row;
+        const String what = hit.kind == Hit::Column ? "Column " + columnName (index) : "Row " + rowName (index);
+        if (e.mods.isPopupMenu()) { lineMenu (line, index, what); return; }
+        if (e.mods.isAltDown()) { change ("Only " + what, [line, index] (launcher::Grid& g) { launcher::only (g, line, index); }); return; }
+        change (what + (launcher::state (proc.grid(), line, index) == launcher::Lit::All ? " Off" : " On"),
+                [line, index] (launcher::Grid& g) { launcher::toggle (g, line, index); });
+    }
+
+    void lineMenu (launcher::Line line, int index, const String& what)
+    {
+        PopupMenu m;
+        const auto lit = launcher::state (proc.grid(), line, index);
+        m.addItem ("All On", lit != launcher::Lit::Empty && lit != launcher::Lit::All,
+                   false, [this, line, index] { change ("All On", [line, index] (launcher::Grid& g) { launcher::toggle (g, line, index); if (launcher::state (g, line, index) != launcher::Lit::All) launcher::toggle (g, line, index); }); });
+        m.addItem ("All Off", lit == launcher::Lit::Some || lit == launcher::Lit::All, false,
+                   [this, line, index] { change ("All Off", [line, index] (launcher::Grid& g) { if (launcher::state (g, line, index) != launcher::Lit::All) launcher::toggle (g, line, index); launcher::toggle (g, line, index); }); });
+        m.addItem ("Only " + what, lit != launcher::Lit::Empty, false, [this, line, index, what] { change ("Only " + what, [line, index] (launcher::Grid& g) { launcher::only (g, line, index); }); });
+        m.addSeparator();
+        const auto& g = proc.grid();
+        const bool last = line == launcher::Line::Column ? index == g.columns - 1 : index == g.rows - 1;
+        m.addItem (line == launcher::Line::Column ? "Remove This Column" : "Remove This Row", last && lit == launcher::Lit::Empty, false,
+                   [this, line] { change (line == launcher::Line::Column ? "Remove a Column" : "Remove a Row",
+                                          [line] (launcher::Grid& gr) { if (line == launcher::Line::Column) launcher::removeColumn (gr); else launcher::removeRow (gr); }); });
+        m.showMenuAsync (PopupMenu::Options().withTargetComponent (this).withMousePosition());
+    }
+
+    void slotMenu (int column, int row)
+    {
+        const auto& s = proc.grid().at (column, row);
+        PopupMenu m;
+        m.addItem (String (ui::u8 ("Choose a Sound\xe2\x80\xa6")), [this, column, row] { chooseFile (column, row); });
+        if (! s.empty())
+        {
+            PopupMenu length;
+            for (double b : { 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0 })
+                length.addItem (lengthText (b), true, std::abs (s.beats - b) < 1e-6,
+                                [this, column, row, b] { change ("Clip Length", [column, row, b] (launcher::Grid& g) { g.at (column, row).beats = b; }); });
+            m.addSubMenu ("Length", length);
+            PopupMenu volume;
+            for (double db : { 6.0, 3.0, 0.0, -3.0, -6.0, -12.0, -18.0 })
+                volume.addItem ((db > 0 ? "+" : "") + String ((int) db) + " dB", true, std::abs (s.gainDb - db) < 0.05,
+                                [this, column, row, db] { change ("Clip Volume", [column, row, db] (launcher::Grid& g) { g.at (column, row).gainDb = db; }); });
+            m.addSubMenu ("Volume", volume);
+            const File f (String (s.file));
+            m.addItem (String (ui::words().showInFiles), f.exists(), false, [f] { f.revealToUser(); });
+            m.addSeparator();
+            m.addItem ("Remove", [this, column, row] { change ("Remove a Clip", [column, row] (launcher::Grid& g) { g.at (column, row) = {}; }); });
+        }
+        m.showMenuAsync (PopupMenu::Options().withTargetComponent (this).withMousePosition());
+    }
+
+    void chooseFile (int column, int row)
+    {
+        chooser = std::make_unique<FileChooser> ("Choose a sound for the Clip Launcher", File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg");
+        SafePointer<ClipLauncherEditor> sp (this);
+        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [sp, column, row] (const FileChooser& fc)
+        {
+            if (sp && fc.getResult().existsAsFile()) sp->proc.dropFile (column, row, fc.getResult().getFullPathName());
+        });
+    }
+
+    void change (const String& label, std::function<void (launcher::Grid&)> fn)
+    {
+        auto g = proc.grid();
+        fn (g);
+        if (g == proc.grid()) return;
+        proc.perform (label, [this, g] { proc.setGrid (g); });
+    }
+
+    //==========================================================================
+    // Drops: a sound from the browser or the Finder, a clip from the arrangement.
+    bool isInterestedInDragSource (const SourceDetails& d) override
+    {
+        const auto t = d.description.toString();
+        return t.startsWith ("file:") || t.startsWith ("clip:");
+    }
+    void showDrop (juce::Point<int> p)
+    {
+        const auto h = hitAt (p);
+        const Hit next = h.kind == Hit::Cell ? h : Hit {};
+        if (! dropping || next.column != dropAt.column || next.row != dropAt.row) { dropping = true; dropAt = next; repaint(); }
+    }
+    void endDrop() { dropping = false; dropAt = {}; repaint(); }
+    void itemDragEnter (const SourceDetails& d) override { showDrop (d.localPosition); }
+    void itemDragMove (const SourceDetails& d) override { showDrop (d.localPosition); }
+    void itemDragExit (const SourceDetails&) override { endDrop(); }
+    void itemDropped (const SourceDetails& d) override
+    {
+        const auto h = hitAt (d.localPosition);
+        endDrop();
+        if (h.kind != Hit::Cell) return;
+        const auto t = d.description.toString();
+        if (t.startsWith ("file:")) proc.dropFile (h.column, h.row, t.fromFirstOccurrenceOf ("file:", false, false));
+        else if (t.startsWith ("clip:") && ClipLauncherProcessor::dropClip)
+            ClipLauncherProcessor::dropClip (proc, (Id) t.fromFirstOccurrenceOf ("clip:", false, false).getLargeIntValue(), h.column, h.row);
+    }
+    bool isInterestedInFileDrag (const StringArray&) override { return true; }
+    void fileDragEnter (const StringArray&, int x, int y) override { showDrop ({ x, y }); }
+    void fileDragMove (const StringArray&, int x, int y) override { showDrop ({ x, y }); }
+    void fileDragExit (const StringArray&) override { endDrop(); }
+    void filesDropped (const StringArray& files, int x, int y) override
+    {
+        const auto h = hitAt ({ x, y });
+        endDrop();
+        if (h.kind != Hit::Cell) return;
+        // Several files fill the slots down the column from where they're let go.
+        int row = h.row;
+        for (auto& f : files)
+        {
+            if (row >= proc.grid().rows) break;
+            proc.dropFile (h.column, row++, f);
+        }
+    }
+
+    void timerCallback() override
+    {
+        const bool playing = proc.songPlaying();
+        if (playing || wasPlaying) repaint();
+        wasPlaying = playing;
+    }
+
+    ClipLauncherProcessor& proc;
+    theme::HouseButton addColumn { "Add Column", "Another column of clips, up to eight." };
+    theme::HouseButton addRow { "Add Row", "Another row of clips, up to eight." };
+    std::unique_ptr<FileChooser> chooser;
+    bool dropping = false, wasPlaying = false;
+    Hit dropAt;
+};
+} // namespace
+
+AudioProcessorEditor* ClipLauncherProcessor::createEditor() { return new ClipLauncherEditor (*this); }
+
+} // namespace kal

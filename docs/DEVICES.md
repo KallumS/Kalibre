@@ -23,6 +23,7 @@ Each section ends with what has been tried and what hasn't.
 | [Reese Basser](#reese-basser) | [Hardware Insert](#hardware-insert) | [AutoCC](#autocc) | [Midi Catalogue](#midi-catalogue) |
 | [Instrument Creator](#instrument-creator) | [X/Y Morph (effect)](#xy-morph) | [Note Splitter](#note-splitter) | [Orchestration Helper](#orchestration-helper) |
 | [Instant Virtual Instrument](#instant-virtual-instrument) | [Multiband](#multiband) | [ScaleView](#scaleview) | |
+| [Clip Launcher](#clip-launcher) | | | |
 | [X/Y Morph (instrument)](#xy-morph) | [Stereo Split](#stereo-split) | | |
 
 **Modulators** (LFO, ADSR and ADR envelopes, Envelope Follower, Drawn
@@ -110,6 +111,38 @@ in a choke group stop each other, fading out in 2 ms (the hats, 42, 44 and
 46, are group 1 to start). With any pad soloed, only soloed pads are heard.
 A pad is named for its note's General MIDI drum until renamed; middle C is
 C3, as your keyboard names it.
+
+### Clip Launcher
+
+Kalibre's own (0152), no family project: a grid of clips, up to eight
+columns and eight rows (four by four to start), that loop **in time with
+the song while it plays**. Each is a sound file: a sample dropped in, or a
+clip dragged down from the arrangement, a MIDI clip rendered to audio
+through its track's plug-ins first (an audio clip as it plays, without
+them). The clip's own button, its column's number and its row's letter
+choose which play; Option-click a number or letter to play only that one
+(Alt+click on Windows and Linux).
+
+| Control | Does |
+| --- | --- |
+| **A clip** | Click: on (yellow) or off. Right-click: **Choose a Sound…**, **Length** (1 beat to 16 bars), **Volume** (+6 to -18 dB), Show in Finder, **Remove**. Click an empty slot to choose a sound. |
+| **1, 2, 3…** (columns), **A, B, C…** (rows) | All the line's clips on, or all off when they all are; outlined when some are. Option-click: only that line. Right-click: All On, All Off, Only This, Remove (the last, when empty). |
+| **Add Column**, **Add Row** | Up to eight. |
+
+A clip is read whole into memory (three minutes at most) and stretched like
+tape to its length in the song's beats, locked to the song from bar 1, so a
+clip switched on mid-song comes in where it would have been; a change fades
+over 5 ms. Its length: a sample's from the tempo in its name ("120bpm"),
+else the tempo heard in its hits, else the song's, a whole number of beats;
+a clip from the arrangement, its own. The clips are added at 64 bits. It
+plays only while the song plays; it has no controls to automate or set by
+chance.
+
+Tried: in tests (in time at 120 and 60 BPM, two passes on, round the loop
+range, silent stopped and switched off, saved, a sample's tempo from its
+name, a MIDI clip rendered as long as the clip, the window's buttons, a
+clip dragged out of the arrangement) and in the app on Linux, a MIDI clip
+dragged from the arrangement onto a slot. Not yet on the Mac.
 
 ### Kalibre Sampler
 

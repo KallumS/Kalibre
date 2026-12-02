@@ -26,13 +26,11 @@ Write to all of them when something changes.
 
 ## Where it was left
 
-30 November: modulators under Add > Kalibre, their kind and targets chosen
-in the rack, Print to Automation over the chosen clip (1.7.0), a Drawn
-Wavetable drawn with the mouse (1.8.0), Random Shape (1.9.0); then Kalibre
-numbered by build (Build 375 on CI, 0151) instead, all in pull request
-#41. The last session's record says what was done, what needs trying by
-hand, and where it stands: [`docs/sessions/2026-11-30.md`](docs/sessions/2026-11-30.md)
-(its chat: `2026-11-30-chat-history.md`). Read it first.
+2 December: the Clip Launcher, a device of clips that loop in time with the
+song, chosen by buttons on clips, columns and rows (0152). The last
+session's record says what was done, what needs trying by hand, and where
+it stands: [`docs/sessions/2026-12-02.md`](docs/sessions/2026-12-02.md).
+Read it first.
 Kalibre Player (KallumS/Kalibre-Music-Player) is the player made from Kalibre;
 fixes Kalibre learns may be its too.
 

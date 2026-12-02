@@ -9,6 +9,18 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 2 December 2026
+
+- New: the **Clip Launcher** (Add > Kalibre; 0152): a grid of clips that
+  loop in time with the song while it plays. Drag in samples, or clips from
+  the arrangement (a MIDI clip is rendered to audio). Click a clip, a
+  column's number or a row's letter to choose which play; Option-click a
+  number or letter to play only it.
+- New: a clip dragged down out of the arrangement can be dropped on what
+  takes clips below (the Clip Launcher's slots); it stays where it was.
+- Changed: **Random** in the rack is greyed for a device with no controls
+  to set (the Clip Launcher).
+
 ## 30 November 2026
 
 - Changed: Kalibre is numbered by its **build** (Build 372) instead of

@@ -205,8 +205,12 @@ public:
         {
             // Pitch tools and utilities have no Random (0104): all their controls are volume or pitch.
             const auto why = c.whyNoRandom (id);
-            random.setEnabled (d->active && c.engine.instance (id) != nullptr && why.isEmpty());
-            const String tip = why.isEmpty() ? "Set its controls by chance, for a new sound. Volume, tuning and pitch are left as they are. "
+            // A device with no controls at all (the Clip Launcher, 0152) has nothing to set by chance either.
+            auto* inst = c.engine.instance (id);
+            const bool noControls = inst != nullptr && inst->getParameters().isEmpty();
+            random.setEnabled (d->active && inst != nullptr && why.isEmpty() && ! noControls);
+            const String tip = noControls ? "No Random here: " + String (d->plugin.name) + " has no controls to set by chance."
+                             : why.isEmpty() ? "Set its controls by chance, for a new sound. Volume, tuning and pitch are left as they are. "
                                                "One undo step; click again for another."
                                              : "No Random here: " + String (d->plugin.name) + " is " + why + ", whose controls are all volume, tuning or pitch.";
             if (random.getTooltip() != theme::wrapTip (tip)) random.setTip (tip);

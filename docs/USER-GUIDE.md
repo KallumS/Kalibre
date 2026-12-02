@@ -1018,6 +1018,7 @@ what it makes into your song, is in **[the devices manual](DEVICES.md)**.
 | **Kalibre Synth** | Instrument | A simple synthesiser. |
 | **Kalibre Drums** | Instrument | A drum kit: pads of samples or plug-ins, with its own steps that play with the song or drag out to the timeline. [Below](#kalibre-drums). |
 | **Drum Pads** | Instrument | 128 pads, one for each note, sixteen shown: each a sample or a plug-in, with its own volume, pan, mute, solo and choke group. [Below](#drum-pads). |
+| **Clip Launcher** | Instrument | A grid of clips (samples, or clips from the arrangement rendered to audio) that loop in time with the song while it plays; buttons on each clip, column and row choose which. [Below](#clip-launcher). |
 | **Kalibre Sampler** | Instrument | Plays a sample three ways (**Mode**): **Keys**, across the keyboard; **Slices**, cut at its hits, a key each from the root note up; **Granular**, as many short grains, so **Speed** changes how fast it plays without changing its pitch (0 holds it still). [Below](#kalibre-sampler). |
 | **Trombolese** | Instrument | A physical model of a trombone crossed with an oboe: one note at a time, sliding between held notes; Bore and Reed morph, the mod wheel on the bore. In tune from note 34 to 84. |
 | **Hardware Insert** | Effect | Outboard gear in the chain: out to the interface and back, its round trip measured. |
@@ -1163,6 +1164,53 @@ On its track the **drum grid** (Editor > Drums) has a row for each pad with
 a sound, named as it's named, and its Random puts every hit on one. Every
 change in Drum Pads is one undo step; which sixteen are shown is kept with
 the song.
+
+### Clip Launcher
+
+![The Clip Launcher in the device rack: loops and a rendered riff, some on](guide/clip-launcher.png)
+
+Not a place to build a song, as in Ableton or Bitwig: a grid of clips that
+**play over and over in time with the song while it plays**, and buttons to
+choose which. **+ Add > Kalibre > Clip Launcher** puts it on a track, as an
+instrument (audio effects after it work as on any track).
+
+**Putting clips in.** Drag onto a slot:
+
+- a **sample**, from the browser's Sounds tab or the Finder (several at once
+  fill the slots down the column);
+- a **clip from the arrangement**: drag it down out of the arrangement onto
+  the slot. A MIDI clip is **rendered to audio** through its track's
+  plug-ins, as you hear it; an audio clip as it plays (its fades and
+  warp). The clip stays where it was in the song.
+
+Or click an empty slot to choose a sound file.
+
+**How long a clip is.** A sample's length in beats comes from its tempo, written
+in its name ("Drums 120bpm") or heard in its hits; with neither, from the
+song's tempo. A clip from the arrangement is exactly as long as it was. A
+clip is stretched like tape to fill its beats at the song's tempo, so it
+stays in time if you change the tempo (a loop recorded at another tempo
+plays higher or lower). Right-click a clip > **Length** to change it.
+
+**Choosing what plays.** Clips lit yellow play while the song plays.
+
+| Click | Does |
+| --- | --- |
+| **A clip** | On or off. |
+| **A column's number** (1, 2…) | All its clips on; if they're all on already, all off. Outlined yellow when some are on. |
+| **A row's letter** (A, B…) | The same across the row. |
+| Option-click **a number or letter** | Only that column or row plays: every other clip off. |
+| Right-click a number or letter | **All On**, **All Off**, **Only This Column** (or Row); **Remove This Column** (or Row) when it's the last and empty. |
+| Right-click a clip | **Choose a Sound…**, **Length**, **Volume**, **Show in Finder**, **Remove**. |
+| **Add Column**, **Add Row** | Up to eight of each. |
+
+Every clip is **locked to the song's beats from bar 1**: a 4-bar loop starts
+again at bars 1, 5, 9… So a clip switched on mid-song comes in at the right
+place, as if it had been playing all along, and the loop range and jumps
+keep it in step. Switching one on or off fades it in 5 ms, so it never
+clicks; a line along a playing clip shows where in it the song is. When the
+song stops, the clips stop. Each change is one undo step, and the clips and
+which are on are saved with the song.
 
 ### The Container
 

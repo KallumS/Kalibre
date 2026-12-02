@@ -62,6 +62,7 @@
 | `Core/DrumSounds.*` | Whether a sound is a drum, and which: name, folders, length, the hit's shape (0106). |
 | `Engine/DrumMachine.*`, `DrumMachineEditor.cpp`; `Core/DrumKit.*` | Kalibre Drums: pads of samples or hosted plug-ins, its own steps from the playhead; the kit as JSON, Random Samples, the pattern as notes (0105). |
 | `Engine/DrumPadsDevice.*`, `DrumPadsEditor.cpp`; `Core/DrumPads.*` | Drum Pads: 128 pads, a note each, of samples or hosted plug-ins; volume, pan, mute, solo, choke groups with a 2 ms fade; the kit handed to the audio thread through `Swap`, the pads summed at 64 bits (0128). |
+| `Engine/ClipLauncherDevice.*`, `ClipLauncherEditor.cpp`; `Core/ClipLauncher.*` | The Clip Launcher: a grid of sound files that loop locked to the song's beats while it plays, chosen by the buttons of clips, columns and rows; read into memory, handed over through `Swap`, summed at 64 bits; an arrangement clip dropped in is rendered by the Controller (`clipIntoLauncher`) (0152). |
 | `Engine/AraHost.*` | ARA documents for plug-ins like Melodyne (0028). |
 | `Engine/SyncDevices.*` | Clock and timecode out, clock in, Ableton Link (0034). |
 | `Engine/Warp.*` | Audio in memory, and warping (0022); what no clip asked for at the last sync is let go of (0103). |
@@ -173,6 +174,7 @@ performance core, each as soon as what feeds it is done (0078).
   adds tracks some other way (a script, opening a file) checks too.
 - A gesture is one `Controller::apply` (one undo step). A tool's drag that shows its change as it goes ends in `Controller::applyLive` (0092).
 - In the arrangement with Select (0141): a clip moves by its name bar (`Arrange::nameBarHeight`); lower in a clip, or a lane's bottom half, a drag becomes the Range tool's range (`startRange`); a lane's top half, a box (`clipsInBox`). A press is a drag only once it has moved 3 points. A test that moves a clip drags its name bar.
+- A clip dragged down out of the arrangement becomes a drag of its own (`clip:<id>`), and the lower zone goes back to what it showed before the press (the press opened the clip in the editor), so what it's dropped on is there (0152).
 - A tool other than Select takes only the left click; right-clicks keep their menus, and Control-right-click is the toolbox's (0092).
 - A track's devices stay MIDI effects, instruments, audio effects (`edit::normaliseChain`).
 - A folder's tracks follow it in `Project::tracks` (`edit::moveTrack`).
