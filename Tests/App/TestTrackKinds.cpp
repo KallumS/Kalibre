@@ -900,10 +900,15 @@ TEST ("plug-in windows: closed properly, so a plug-in opens its own window again
         for (auto d : devices) if (auto* e = r.editorOf (d)) found.push_back (e);
         return found;
     };
+    // A plug-in's window can take more than a moment to open on a busy machine (CI's Mac, 2 December):
+    // waited for, up to two seconds, rather than a fixed 50 ms.
+    auto waitFor = [&] (size_t n) { for (int i = 0; i < 40 && editorsIn (rack).size() < n; ++i) MessageManager::getInstance()->runDispatchLoopUntil (50); };
+    waitFor (2);
     const auto before = editorsIn (rack);
     CHECK_EQ (before.size(), size_t (2));
     c.apply ("Add", [&] (Project& p) { devices.push_back (edit::addDevice (p, t, synthRef(), DeviceRole::Instrument)); });
     MessageManager::getInstance()->runDispatchLoopUntil (50);
+    waitFor (3);
     const auto after = editorsIn (rack);
     CHECK_EQ (after.size(), size_t (3));
     for (auto* e : before) CHECK (std::find (after.begin(), after.end(), e) != after.end());
