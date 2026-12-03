@@ -1,6 +1,6 @@
 desc:Audio Drawer
 //author: kallums
-//version: 1.0.1
+//version: 1.0.2
 //tags: instrument synthesizer sampler waveform drawing
 //about:
 //  # Audio Drawer
@@ -9,7 +9,7 @@ desc:Audio Drawer
 //  drop in an audio file - then play it from MIDI as a cycle (an
 //  oscillator) or as a sample. Needs REAPER 7.
 
-slider1:0<-60,12,0.1>Volume (dB)
+slider1:-10<-60,12,0.1>Volume (dB)
 slider2:2<0,2000,1>Attack (ms)
 slider3:120<0,5000,1>Release (ms)
 slider4:0<0,1,1{Off,On}>Loop Sample

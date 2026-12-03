@@ -25,6 +25,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   Random (the UAT; 0155).
 - Fixed: a device just added is scrolled into view in the rack, not left
   off its right edge (the UAT; 0155).
+- Changed: **Audio Drawer** 1.0.2 starts at Volume −10 dB, not 0 dB: one
+  note of a drawn wave was too loud in a mix (the UAT).
+- Changed: **EQ Drawer** 1.0.1 fits quick, rough drawings better: a band
+  that hardly helps is taken back and the next goes where it matters. The
+  UAT's quickly drawn smile: 7 bands within 0.7 dB, was 3 within 2.3 dB.
 - UAT: a song made with all four Drawers and the Clip Launcher track, with
   its pictures, its mix and what it found (`docs/uat/2026-12-03`).
 

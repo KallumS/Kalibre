@@ -170,7 +170,7 @@
       "name": "Audio Drawer",
       "repo": "KallumS/Audio-Drawer",
       "ref": "ccr-b3194c5b-duj9aq",
-      "commit": "77916e77cf32d1df579f4f3973adfbe48c917db7",
+      "commit": "0d3d701e4449b7c34aad3044f672577dfb8c3287",
       "kind": "jsfx",
       "decision": "0153",
       "files": {
@@ -226,7 +226,7 @@
       "name": "EQ Drawer",
       "repo": "KallumS/EQ-Drawer",
       "ref": "ccr-f4df5050-i9jux6",
-      "commit": "709cedbfc9c9550e7c3d6326a1f25e34da60844e",
+      "commit": "ca15b79a274bbb4b63b76df28a8ed264ac7c29e0",
       "kind": "jsfx",
       "decision": "0154",
       "files": {

@@ -38,11 +38,13 @@ function bands_setup()
   CHK = SECT + 2176;    // where a design is checked: CHKN frequencies, then sin^2
   CHKN = 24;
   GNEED = SECT + 2304;  // the fit: how far down is far enough, on the floor
+  GSKIP = SECT + 2560;  // the fit: where a band was tried and hardly helped (GN)
   TINY = 10 ^ -15;
   LIBN = 18;
   fit_max = 8;
   FIT_TOL = 0.5;        // a fit closer than this (dB, on average) adds no more bands
   FIT_KEEP = 0.2;       // a band that brings it less than this closer is let go
+  FIT_KEEP_ADD = 0.05;  // a band just added that brings it less than this closer is taken back, its stretch set aside
   FLOOR_OK = -18;       // drawn on the floor: this far down or more is right
   FIT_PEN = 0.01;       // what a tall, narrow bell costs (fit_cost)
   FIT_QMAX = 8;         // the fit's narrowest bell
@@ -541,20 +543,24 @@ function fit_cut(high) local(b, j, d, jw, L, j3, j24, gpo, slope, t, k)
 
 // One more band where the drawing is furthest from the total. Returns 1
 // if one was added.
+// What it added: 1 a low cut, 2 a high cut, 3 a bell or shelf for the
+// stretch fit_jl..fit_jr (for fit_run, which takes back one that hardly
+// helps and sets its stretch aside: GSKIP, cut_lo_tried, cut_hi_tried).
 function fit_add() local(j, e, em, emw, jm, jl, jr, sgn, b, gpo, bw, q, added)
 (
   added = 0;
   fit_count() < fit_max && fit_rms_of(fit_e - fit_pen) > FIT_TOL ? (
-    GT[0] <= DBFLOOR && GR[0] > FLOOR_OK && !fit_has(4, 6) ? ( added = fit_cut(0); ) :
-    GT[GN - 1] <= DBFLOOR && GW[GN - 1] && GR[GN - 1] > FLOOR_OK && !fit_has(7, 9) ? ( added = fit_cut(1); ) : (
+    !cut_lo_tried && GT[0] <= DBFLOOR && GR[0] > FLOOR_OK && !fit_has(4, 6) ? ( added = fit_cut(0); ) :
+    !cut_hi_tried && GT[GN - 1] <= DBFLOOR && GW[GN - 1] && GR[GN - 1] > FLOOR_OK && !fit_has(7, 9) ? ( added = fit_cut(1) ? 2 : 0; ) : (
       // the largest difference, and how far it reaches either side at
       // half its size
       em = 0; emw = 0; jm = -1; j = 0;
       while (j < GN) (
         e = GT[j] - GR[j];
         GT[j] <= DBFLOOR ? e = min(0, GNEED[j] - GR[j]);
-        // the largest as it counts (a wall's knee counts for little)
-        GW[j] * abs(e) > emw ? ( em = e; emw = GW[j] * abs(e); jm = j; );
+        // the largest as it counts (a wall's knee counts for little; where a
+        // band was tried and hardly helped, not at all)
+        !GSKIP[j] && GW[j] * abs(e) > emw ? ( em = e; emw = GW[j] * abs(e); jm = j; );
         GTMP[j] = GW[j] ? e : 0;
         j += 1;
       );
@@ -571,7 +577,8 @@ function fit_add() local(j, e, em, emw, jm, jl, jr, sgn, b, gpo, bw, q, added)
           q = sqrt(2 ^ bw) / (2 ^ bw - 1);
           fit_start(b, 1, GF[jm], em, clamp(q, 0.2, FIT_QMAX));
         );
-        added = 1;
+        fit_jl = jl; fit_jr = jr;
+        added = 3;
       );
     );
   );
@@ -634,7 +641,7 @@ function fit_sort() local(i, j, k, t)
 
 // The fit. scratch: from no bands; passes: how hard it tries (a quick fit
 // during a stroke, a full one after). Writes the bands' sliders.
-function fit_run(scratch, passes) local(b, n, j, go)
+function fit_run(scratch, passes) local(b, n, j, go, k, e0, p0, tries)
 (
   fit_tables();
   memset(GR, 0, GN);
@@ -651,11 +658,27 @@ function fit_run(scratch, passes) local(b, n, j, go)
   b = 0; while (b < NB) ( FP[b] = FT[b] > 0 ? fit_cost(FT[b], FG[b], FQ[b]) : 0; fit_pen += FP[b]; b += 1; );
   fit_e = fit_err_with(0, BR) + fit_pen;
   fit_refine(passes);
-  // add bands while each one helps enough
-  n = 0; go = 1;
-  while (n < NB && go && fit_add()) (
-    fit_refine(passes > 4 ? 4 : passes);
-    n += 1;
+  // add bands while each one helps enough. One that hardly helps (a
+  // jagged stretch no EQ can follow) is taken back at once and its stretch
+  // set aside, so the bands go where they make a difference (0011)
+  memset(GSKIP, 0, GN);
+  cut_lo_tried = 0; cut_hi_tried = 0;
+  n = 0; go = 1; tries = 0;
+  while (n < NB && go && tries < 2 * NB) (
+    tries += 1;
+    e0 = fit_e; p0 = fit_pen;
+    memcpy(FSAVE, FT, 60); memcpy(BSAVE, BR, NB * GN); memcpy(GSAVE, GR, GN);
+    k = fit_add();
+    k ? (
+      fit_refine(passes > 4 ? 4 : passes);
+      fit_rms_of(e0) - fit_rms_of(fit_e) < FIT_KEEP_ADD ? (
+        memcpy(FT, FSAVE, 60); memcpy(BR, BSAVE, NB * GN); memcpy(GR, GSAVE, GN);
+        fit_e = e0; fit_pen = p0;
+        k == 1 ? cut_lo_tried = 1 :
+        k == 2 ? cut_hi_tried = 1 :
+        ( j = fit_jl; while (j <= fit_jr) ( GSKIP[j] = 1; j += 1; ); );
+      ) : n += 1;
+    ) : go = 0;
   );
   fit_refine(passes);
   fit_prune(passes > 4 ? 4 : passes);

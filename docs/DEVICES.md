@@ -335,7 +335,9 @@ Above its window: **Volume**, **Attack**, **Release** and **Loop Sample**.
 > same track). Its library's **Mine** and the sound are kept with the song.
 > **Capture from Track** records what reaches it while the song plays. 1.0
 > didn't load (a number written as `1e30`, which EEL2 doesn't read); 1.0.1,
-> fixed in its repository first, does.
+> fixed in its repository first, does. 1.0.2 starts at Volume −10 dB, not
+> 0 dB: a drawn wave is full height, and at 0 dB one note was too loud in a
+> mix (the UAT of 3 December).
 
 ![Audio Drawer in the rack: its settings above, the tools, a sine on the canvas and the library](guide/audio-drawer.png)
 
@@ -579,7 +581,11 @@ over 10 ms, so drawing and automation never click.
 > opens it (each slider can be automated, MIDI-learned or modulated from
 > either), and the song remembers which. Where its window says "REAPER makes
 > up for" its delay, Kalibre does. Open, its 52 sliders (four a band)
-> show eight at a time and scroll.
+> show eight at a time and scroll. 1.0.1 fits quick, rough drawings
+> better: a band that hardly helps is taken back and the next goes
+> elsewhere, so a jagged edge no longer uses up the bands (the UAT of 3
+> December: a quickly drawn smile went from 3 bands, 2.3 dB away, to 7,
+> 0.7 dB away).
 
 ![EQ Drawer in the rack, flat, its sliders folded away](guide/eq-drawer.png)
 

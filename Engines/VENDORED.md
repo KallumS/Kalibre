@@ -22,9 +22,9 @@ this table. Embedded in the app by `cmake/EmbedLua.cmake`; run by
 | `jsfx/midi-production-center/` | KallumS/MIDI-Production-Center, `fix-pad-stride-case` branch | fe59f2b | MIDI_Production_Center.jsfx, mpc_core/engine/ui.jsfx-inc |
 | `jsfx/` | KallumS/AutoCC | 5108ff7 | AutoCC.jsfx (decision 0147) |
 | `jsfx/legato-creator/` | KallumS/Legato-Creator, `ccr-e1aa53e4-3cytjx` branch (it has no `main` yet) | 1ba5a3a | Legato Creator MIDI.jsfx, Legato Creator.jsfx (decision 0153) |
-| `jsfx/audio-drawer/` | KallumS/Audio-Drawer, `ccr-b3194c5b-duj9aq` branch (it has no `main` yet) | 77916e7 | Audio Drawer.jsfx, ad_wave/voice/ui.jsfx-inc (decision 0153) |
+| `jsfx/audio-drawer/` | KallumS/Audio-Drawer, `ccr-b3194c5b-duj9aq` branch (it has no `main` yet) | 0d3d701 | Audio Drawer.jsfx, ad_wave/voice/ui.jsfx-inc (decision 0153) |
 | `jsfx/filter-drawer/` | KallumS/Filter-Drawer, `claude/eager-hopper-ca44bl` branch (its `main` holds only the licence) | 967ca65 | Filter Drawer.jsfx, fd_curve.jsfx-inc, fd_dsp.jsfx-inc, fd_ui.jsfx-inc (decision 0154) |
-| `jsfx/eq-drawer/` | KallumS/EQ-Drawer, `ccr-f4df5050-i9jux6` branch (its `main` holds only the licence) | 709cedb | EQ Drawer.jsfx, ed_curve.jsfx-inc, ed_bands.jsfx-inc, ed_dsp.jsfx-inc, ed_ui.jsfx-inc (decision 0154) |
+| `jsfx/eq-drawer/` | KallumS/EQ-Drawer, `ccr-f4df5050-i9jux6` branch (its `main` holds only the licence) | ca15b79 | EQ Drawer.jsfx, ed_curve.jsfx-inc, ed_bands.jsfx-inc, ed_dsp.jsfx-inc, ed_ui.jsfx-inc (decision 0154) |
 | `jsfx/waveshape-drawer/` | KallumS/Waveshape-Drawer, `claude/waveshape-drawer-jsfx-vsa162` branch (its `main` holds only the licence) | 29533d6 | Waveshape Drawer.jsfx, ws_curve.jsfx-inc, ws_dsp.jsfx-inc, ws_ui.jsfx-inc (decision 0154) |
 | `scripts/midular/` | KallumS/Midular | cd0c7ca | Scripts/midular_import.lua |
 | `scripts/midi-production-center/` | KallumS/MIDI-Production-Center | c5d1e61 | the three loader scripts |

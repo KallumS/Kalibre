@@ -826,7 +826,9 @@ TEST ("family devices: Audio Drawer plays the library's first shape, a sine, in 
     }
     const double hz = crossings / 2.0 / ((double) out.size() / 48000.0);
     std::printf ("    audio drawer: peak %.3f, %.1f Hz\n", peak, hz);
+    CHECK_EQ (jsfxVariable (*inst, "slider1"), -10.0);   // 1.0.2 starts at -10 dB: a drawn wave is full height (UAT 3 December)
     CHECK (peak > 0.05f);
+    CHECK (peak < 0.33f);                                // at most -10 dBFS, not 0 dBFS
     CHECK (std::abs (hz - 440.0) < 5.0);
 }
 
