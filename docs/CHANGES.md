@@ -33,6 +33,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - Fixed: **EQ Drawer** 1.0.2: a tall, narrow bell costs something in the
   fit, as it was always meant to (a slip in its code made it cost nothing),
   so where a broader bell does nearly as well you get the broader one.
+  (Kalibre's test of its bands asks for at least 3 from its drawing, not
+  6: the Mac's drawing now needs 5.)
 - UAT: a song made with all four Drawers and the Clip Launcher track, with
   its pictures, its mix and what it found (`docs/uat/2026-12-03`).
 

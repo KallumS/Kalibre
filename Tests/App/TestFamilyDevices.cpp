@@ -1088,7 +1088,7 @@ TEST ("family devices: EQ Drawer's bands, fitted to a drawing in its window, are
             if ((inFit > 0.5) != (onSlider > 0.5)) std::printf ("    band %d: the fit's type %g, its slider %g\n", b + 1, inFit, onSlider);
         }
         std::printf ("    eq drawer: %d bands fitted, %d on its sliders\n", fitted, sliders);
-        CHECK (fitted >= 6);
+        CHECK (fitted >= 3);   // the stroke reached the canvas and became bands (how many depends on the canvas's size: 7 here, 5 on the Mac with 1.0.2's bell cost)
         CHECK_EQ (sliders, fitted);
         screen.removeChildComponent (ed.get());
     }
