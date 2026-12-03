@@ -37,6 +37,9 @@ struct JsfxSpec
     int minWidth, minHeight; // the window's least size
     juce::uint32 background; // behind the window while it draws
     const char* about;       // a line for the menu's tip
+    // Its window draws its own controls for its sliders (the Drawers): REAPER's slider
+    // panel would only repeat them, so Kalibre folds it away to start with (0154).
+    bool ownControls = false;
 };
 
 const std::vector<JsfxSpec>& jsfxDevices();

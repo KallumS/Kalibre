@@ -882,3 +882,140 @@ TEST ("family devices: a JSFX's sliders that REAPER would show are shown above i
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+//==============================================================================
+// Filter Drawer, EQ Drawer and Waveshape Drawer (decision 0154)
+
+TEST ("family devices: the Drawers load, and as they start (a flat filter, a flat EQ, a clean curve) leave a sound as it was (0154)")
+{
+    for (const char* id : { "filter-drawer", "eq-drawer", "waveshape-drawer" })
+    {
+        auto inst = makeJsfx (jsfxRef (spec (id)));
+        CHECK (inst != nullptr);
+        if (! inst) continue;
+        CHECK_EQ (jsfxLoadError (*inst), String());
+        StoppedAt120 head;
+        inst->setPlayHead (&head);
+        inst->prepareToPlay (48000, 512);
+        const int latency = inst->getLatencySamples();
+        // A quiet 220 Hz sine, two seconds; what comes out compared with what went in, its delay allowed for.
+        std::vector<float> in, out;
+        for (int blk = 0; blk < 190; ++blk)
+        {
+            AudioBuffer<float> b (2, 512);
+            for (int i = 0; i < 512; ++i)
+            {
+                const float v = 0.25f * (float) std::sin (MathConstants<double>::twoPi * 220.0 * (double) (blk * 512 + i) / 48000.0);
+                b.setSample (0, i, v); b.setSample (1, i, v);
+                in.push_back (v);
+            }
+            MidiBuffer m;
+            inst->processBlock (b, m);
+            out.insert (out.end(), b.getReadPointer (0), b.getReadPointer (0) + 512);
+            head.samples += 512;
+        }
+        auto differenceAt = [&] (int shift)
+        {
+            double err = 0, sig = 0;
+            for (size_t i = 48000; i + (size_t) shift < out.size(); ++i)
+            {
+                const double d = (double) out[i + (size_t) shift] - (double) in[i];
+                err += d * d;
+                sig += (double) in[i] * in[i];
+            }
+            return 10.0 * std::log10 (std::max (1e-30, err / sig));
+        };
+        // Lined up within a sample or two of the delay it reports: Waveshape Drawer's oversampling
+        // filters delay a low note a fraction of a sample less than a high one (at 1 and 4 kHz
+        // it's exactly the 75 it says), as such filters do. The other two are exact.
+        int best = latency;
+        for (int k = std::max (0, latency - 2); k <= latency + 2; ++k) if (differenceAt (k) < differenceAt (best)) best = k;
+        const double db = differenceAt (best);
+        std::printf ("    %s: %d samples late (lines up best at %d), the difference %.1f dB under the sound\n", id, latency, best, db);
+        CHECK (db < -40.0);
+        if (String (id) != "waveshape-drawer") CHECK (db < -120.0 && best == latency);
+    }
+}
+
+TEST ("family devices: a Drawer's window has its own controls, so REAPER's sliders start folded away: one click shows them, and the song keeps which (0154)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        auto controls = [] (Component& root, std::vector<Slider*>& sliders, Button*& fold)
+        {
+            std::function<void (Component&)> find = [&] (Component& c)
+            {
+                for (auto* ch : c.getChildren())
+                {
+                    if (auto* s = dynamic_cast<Slider*> (ch); s && s->isShowing()) sliders.push_back (s);
+                    if (auto* b = dynamic_cast<Button*> (ch); b && b->getTitle() == "Sliders") fold = b;
+                    find (*ch);
+                }
+            };
+            find (root);
+        };
+        auto inst = makeJsfx (jsfxRef (spec ("filter-drawer")));
+        CHECK (inst != nullptr);
+        if (! inst) return;
+        inst->prepareToPlay (48000, 512);
+        MemoryBlock saved;
+        {
+            editors::Owned ed (editors::open (*inst));
+            Component screen;   // shown, so isShowing tells
+            screen.setSize (2000, 2000);
+            screen.addToDesktop (0);
+            screen.setVisible (true);
+            screen.addAndMakeVisible (*ed);
+            std::vector<Slider*> sliders;
+            Button* fold = nullptr;
+            controls (*ed, sliders, fold);
+            CHECK (fold != nullptr);
+            if (! fold) return;
+            CHECK_EQ (fold->getButtonText(), String ("Show Sliders (7)"));
+            CHECK (sliders.empty());
+            const int folded = ed->getHeight();
+            fold->triggerClick();
+            MessageManager::getInstance()->runDispatchLoopUntil (20);
+            sliders.clear();
+            controls (*ed, sliders, fold);
+            CHECK_EQ (fold->getButtonText(), String ("Hide Sliders"));
+            CHECK_EQ (sliders.size(), size_t (4));                 // Amount, Shift, Mix, Output; three are lists
+            CHECK (ed->getHeight() > folded);                       // the window grew to hold them
+            screen.removeChildComponent (ed.get());
+            inst->getStateInformation (saved);
+        }
+        // Opened again in a song that kept it open: open.
+        auto again = makeJsfx (jsfxRef (spec ("filter-drawer")));
+        again->setStateInformation (saved.getData(), (int) saved.getSize());
+        {
+            editors::Owned ed (editors::open (*again));
+            std::vector<Slider*> sliders;
+            Button* fold = nullptr;
+            controls (*ed, sliders, fold);
+            CHECK (fold != nullptr && fold->getButtonText() == "Hide Sliders");
+        }
+        // EQ Drawer's 52, open: eight rows high, the rest scrolled to.
+        auto eq = makeJsfx (jsfxRef (spec ("eq-drawer")));
+        {
+            editors::Owned ed (editors::open (*eq));
+            Button* fold = nullptr;
+            std::vector<Slider*> sliders;
+            controls (*ed, sliders, fold);
+            CHECK (fold != nullptr && fold->getButtonText() == "Show Sliders (52)");
+            const int before = ed->getHeight();
+            if (fold) fold->triggerClick();
+            CHECK (ed->getHeight() - before <= 8 * theme::px (26) + theme::px (8));
+        }
+        // Legato Creator draws none of its own: open from the start, as before.
+        auto lc = makeJsfx (jsfxRef (spec ("legato-creator")));
+        {
+            editors::Owned ed (editors::open (*lc));
+            Button* fold = nullptr;
+            std::vector<Slider*> sliders;
+            controls (*ed, sliders, fold);
+            CHECK (fold != nullptr && fold->getButtonText() == "Hide Sliders");
+        }
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}

@@ -1,0 +1,88 @@
+desc:Filter Drawer
+//author: kallums
+//version: 1.1
+//tags: filter equalizer eq drawing spectrum
+//about:
+//  # Filter Drawer
+//  Draw a filter. Pencil in the curve - high lets a frequency through
+//  louder, low turns it down - or paint, smooth, smudge, stretch and flip
+//  it with tools like Photoshop's, start from a library of curves (cuts,
+//  shelves, a telephone, vowels, a curve that rings on A), and hear every
+//  stroke as you draw it, over a live spectrum of what comes in. Shift
+//  moves the whole curve up or down in pitch, so any shape you draw can be
+//  swept with automation. Quality makes the filter finer in the bass.
+//  Needs REAPER 7.
+
+slider1:100<0,200,1>Amount (%)
+slider2:0<-48,48,0.1>Shift (semitones)
+slider3:100<0,100,1>Mix (%)
+slider4:0<-24,24,0.1>Output (dB)
+slider5:0<0,1,1{Natural,Linear}>Phase
+slider6:0<0,1,1{Off,On}>Bypass
+slider7:0<0,2,1{Normal,High,Highest}>Quality
+
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+
+options:maxmem=1048576
+
+import fd_curve.jsfx-inc
+import fd_dsp.jsfx-inc
+import fd_ui.jsfx-inc
+
+@init
+// @init runs again when the sample rate changes: the curve, the history
+// and the window's state are kept (memory is not cleared when a JSFX has
+// @serialize); the filter is made again for the new rate. ext_noinit
+// stops it running again at every play.
+ext_noinit = 1;
+!gfx_ext_retina ? gfx_ext_retina = 1;
+curve_setup();
+dsp_setup();
+!inited ? (
+  inited = 1;
+  lib_names();
+  ui_setup();
+  lib_load(0);
+  hist_reset("New");
+  spec_clear();
+  ui_welcome();
+);
+design_now();
+pdc_delay = dsp_latency();
+pdc_bot_ch = 0; pdc_top_ch = 2;
+
+@slider
+design_req = 1;
+
+@block
+dsp_block();
+
+@sample
+dsp_sample();
+
+@gfx 1040 640
+ui_frame();
+
+@serialize
+// The curve, the window's choices and the user's library. A project or a
+// preset keeps all of it; REAPER keeps the sliders itself.
+ser_version = 1;
+ser_reading = file_avail(0) >= 0;
+file_var(0, ser_version);
+file_mem(0, CURVE, NPTS);
+file_var(0, ui_text);
+file_var(0, tool);
+file_var(0, bsize);
+file_var(0, bstrength);
+file_var(0, lib_tab);
+file_var(0, show_spec);
+file_mem(0, USERUSED, USERN);
+ser_i = 0;
+while (ser_i < USERN) (
+  USERUSED[ser_i] ? file_mem(0, USER + ser_i * NPTS, NPTS);
+  ser_i += 1;
+);
+ser_reading ? ui_loaded();

@@ -148,7 +148,7 @@
       "name": "Legato Creator",
       "repo": "KallumS/Legato-Creator",
       "ref": "ccr-e1aa53e4-3cytjx",
-      "commit": "419bdc9defb5d6ca167e90dd3924e22b02e2691a",
+      "commit": "1ba5a3ae372c97aab3f4a3b9fbfccb76c58268e1",
       "kind": "jsfx",
       "decision": "0153",
       "files": {
@@ -170,7 +170,7 @@
       "name": "Audio Drawer",
       "repo": "KallumS/Audio-Drawer",
       "ref": "ccr-b3194c5b-duj9aq",
-      "commit": "e4fd61ba7b305234b66f8df828f4b94d6d33d0c3",
+      "commit": "77916e77cf32d1df579f4f3973adfbe48c917db7",
       "kind": "jsfx",
       "decision": "0153",
       "files": {
@@ -191,6 +191,94 @@
         "tools/shot.py",
         "tools/bite.sh",
         "tools/backup.py",
+        "tools/test.sh"
+      ]
+    },
+    {
+      "name": "Filter Drawer",
+      "repo": "KallumS/Filter-Drawer",
+      "ref": "claude/eager-hopper-ca44bl",
+      "commit": "967ca65c7889c3f82bfe23173de1f8a5d153fa98",
+      "kind": "jsfx",
+      "decision": "0154",
+      "files": {
+        "effects/Filter Drawer.jsfx": "Engines/jsfx/filter-drawer/Filter Drawer.jsfx",
+        "effects/fd_curve.jsfx-inc": "Engines/jsfx/filter-drawer/fd_curve.jsfx-inc",
+        "effects/fd_dsp.jsfx-inc": "Engines/jsfx/filter-drawer/fd_dsp.jsfx-inc",
+        "effects/fd_ui.jsfx-inc": "Engines/jsfx/filter-drawer/fd_ui.jsfx-inc",
+        "LICENSE": "Engines/jsfx/filter-drawer/LICENSE"
+      },
+      "ignore": [
+        "index.xml",
+        "tests/check.py",
+        "tests/eel.py",
+        "tests/gfx_mock.py",
+        "tests/test_curve.py",
+        "tests/test_dsp.py",
+        "tests/test_ui.py",
+        "tools/backup.py",
+        "tools/bite.sh",
+        "tools/shot.py",
+        "tools/test.sh"
+      ]
+    },
+    {
+      "name": "EQ Drawer",
+      "repo": "KallumS/EQ-Drawer",
+      "ref": "ccr-f4df5050-i9jux6",
+      "commit": "709cedbfc9c9550e7c3d6326a1f25e34da60844e",
+      "kind": "jsfx",
+      "decision": "0154",
+      "files": {
+        "effects/EQ Drawer.jsfx": "Engines/jsfx/eq-drawer/EQ Drawer.jsfx",
+        "effects/ed_curve.jsfx-inc": "Engines/jsfx/eq-drawer/ed_curve.jsfx-inc",
+        "effects/ed_bands.jsfx-inc": "Engines/jsfx/eq-drawer/ed_bands.jsfx-inc",
+        "effects/ed_dsp.jsfx-inc": "Engines/jsfx/eq-drawer/ed_dsp.jsfx-inc",
+        "effects/ed_ui.jsfx-inc": "Engines/jsfx/eq-drawer/ed_ui.jsfx-inc",
+        "LICENSE": "Engines/jsfx/eq-drawer/LICENSE"
+      },
+      "ignore": [
+        "index.xml",
+        "tests/check.py",
+        "tests/eel.py",
+        "tests/gfx_mock.py",
+        "tests/test_bands.py",
+        "tests/test_curve.py",
+        "tests/test_dsp.py",
+        "tests/test_ui.py",
+        "tools/backup.py",
+        "tools/bite.sh",
+        "tools/case_check.py",
+        "tools/shot.py",
+        "tools/test.sh"
+      ]
+    },
+    {
+      "name": "Waveshape Drawer",
+      "repo": "KallumS/Waveshape-Drawer",
+      "ref": "claude/waveshape-drawer-jsfx-vsa162",
+      "commit": "29533d6b30bb5b405d2ddf3ddc01b177895bdc2c",
+      "kind": "jsfx",
+      "decision": "0154",
+      "files": {
+        "effects/Waveshape Drawer.jsfx": "Engines/jsfx/waveshape-drawer/Waveshape Drawer.jsfx",
+        "effects/ws_curve.jsfx-inc": "Engines/jsfx/waveshape-drawer/ws_curve.jsfx-inc",
+        "effects/ws_dsp.jsfx-inc": "Engines/jsfx/waveshape-drawer/ws_dsp.jsfx-inc",
+        "effects/ws_ui.jsfx-inc": "Engines/jsfx/waveshape-drawer/ws_ui.jsfx-inc",
+        "LICENSE": "Engines/jsfx/waveshape-drawer/LICENSE"
+      },
+      "ignore": [
+        "index.xml",
+        "tests/check.py",
+        "tests/eel.py",
+        "tests/gfx_mock.py",
+        "tests/test_curve.py",
+        "tests/test_dsp.py",
+        "tests/test_ui.py",
+        "tools/backup.py",
+        "tools/bite.sh",
+        "tools/case_check.py",
+        "tools/shot.py",
         "tools/test.sh"
       ]
     },

@@ -53,6 +53,13 @@ const std::vector<JsfxSpec>& jsfxDevices()
           "After the instrument: legato for a library without it, from the library's own sound. Put Legato Creator MIDI before the instrument." },
         { "audio-drawer", "Audio Drawer", "audio-drawer/Audio Drawer.jsfx", DeviceRole::Instrument, 5, 1040, 680, 0xff23272e,
           "Draw a sound with Photoshop's tools, as one cycle of an oscillator or a sample, and play it from the keys." },
+        // Asked for on 3 December (decision 0154): a filter, an EQ and a distortion, each drawn as a curve.
+        { "filter-drawer", "Filter Drawer", "filter-drawer/Filter Drawer.jsfx", DeviceRole::AudioFx, 1, 1040, 640, 0xff23272e,
+          "Draw a filter: how loud each frequency comes through, pencilled, painted and smudged with Photoshop's tools.", true },
+        { "eq-drawer", "EQ Drawer", "eq-drawer/EQ Drawer.jsfx", DeviceRole::AudioFx, 1, 1100, 680, 0xff23272e,
+          "Draw an EQ curve and it finds the bands that make it, bells, shelves and cuts, to move by hand or automate.", true },
+        { "waveshape-drawer", "Waveshape Drawer", "waveshape-drawer/Waveshape Drawer.jsfx", DeviceRole::AudioFx, 0.1, 1040, 640, 0xff23272e,
+          "Draw a distortion: what each level coming in comes out as, saturation, clipping or folding, as a curve.", true },
     };
     return list;
 }
@@ -218,7 +225,8 @@ public:
     // (-1 the master), and its place in the track's chain. Set by the engine on each sync.
     std::atomic<int> placeTrack { 0 }, placeChain { 0 };
     const JsfxSpec& specification() const { return spec; }
-    int editorWidth = 0, editorHeight = 0;   // the window's size, kept with the project
+    int editorWidth = 0, editorHeight = 0;   // the window's size, kept with the project (its drawing's, without the sliders)
+    int slidersShown = -1;                   // the slider panel open (1) or folded (0); -1: as its kind starts (0154)
     SliderParameter* slider (int i) const { return i >= 0 && i < ysfx_max_sliders ? params[(size_t) i] : nullptr; }
 
     void markHostChange (int slider)
@@ -325,6 +333,7 @@ public:
         root.setProperty ("version", 1, nullptr);
         root.setProperty ("editorWidth", editorWidth, nullptr);
         root.setProperty ("editorHeight", editorHeight, nullptr);
+        root.setProperty ("slidersShown", slidersShown, nullptr);
         if (state)
         {
             ValueTree sliders ("sliders");
@@ -343,6 +352,7 @@ public:
         if (! root.hasType ("jsfx") || (int) root.getProperty ("version") != 1) return;
         editorWidth = root.getProperty ("editorWidth", 0);
         editorHeight = root.getProperty ("editorHeight", 0);
+        slidersShown = root.getProperty ("slidersShown", -1);
         std::vector<ysfx_state_slider_t> sliders;
         const auto st = root.getChildWithName ("sliders");
         for (int i = 0; i < ysfx_max_sliders; ++i)
@@ -499,7 +509,7 @@ void SliderParameter::setValue (float v)
 class SliderPanel : public Component, private Timer
 {
 public:
-    explicit SliderPanel (JsfxProcessor& p)
+    explicit SliderPanel (JsfxProcessor& p) : proc (p)
     {
         for (int i = 0; i < ysfx_max_sliders; ++i)
         {
@@ -510,7 +520,7 @@ public:
             row->name.setText (param->getName (64), dontSendNotification);
             row->name.setColour (Label::textColourId, theme::textSecondary);
             row->name.setFont (theme::font (theme::smallPoints));
-            addAndMakeVisible (row->name);
+            content.addAndMakeVisible (row->name);
             if (! param->choices().isEmpty())
             {
                 row->list = std::make_unique<ComboBox>();
@@ -524,7 +534,7 @@ public:
                     row->param->setValueNotifyingHost ((float) row->param->fromYsfx ((double) k));
                     row->param->endChangeGesture();
                 };
-                addAndMakeVisible (*row->list);
+                content.addAndMakeVisible (*row->list);
             }
             else
             {
@@ -539,25 +549,53 @@ public:
                 s->onDragStart = [row] { row->param->beginChangeGesture(); };
                 s->onValueChange = [row] { if (! row->syncing) row->param->setValueNotifyingHost ((float) row->knob->getValue()); };
                 s->onDragEnd = [row] { row->param->endChangeGesture(); };
-                addAndMakeVisible (*s);
+                content.addAndMakeVisible (*s);
             }
         }
+        // Folded or open (0154): the Drawers draw their own controls for these, so they start folded.
+        open = p.slidersShown >= 0 ? p.slidersShown == 1 : ! p.specification().ownControls;
+        fold.setTitle ("Sliders");
+        fold.onClick = [this]
+        {
+            open = ! open;
+            proc.slidersShown = open ? 1 : 0;
+            update();
+            if (onFolded) onFolded();
+        };
+        addAndMakeVisible (fold);
+        viewport.setViewedComponent (&content, false);
+        viewport.setScrollBarsShown (true, false);
+        addChildComponent (viewport);
+        update();
         pull();
         startTimerHz (15);
     }
 
+    std::function<void()> onFolded;   // its window grows or shrinks with it
     int count() const { return rows.size(); }
     static int rowHeight() { return theme::px (26); }
-    int idealHeight() const { return rows.isEmpty() ? 0 : rows.size() * rowHeight() + theme::px (12); }
+    static constexpr int mostRows = 8;   // more than this scroll (EQ Drawer's 52)
+    int idealHeight() const
+    {
+        if (rows.isEmpty()) return 0;
+        const int strip = theme::px (28);
+        return open ? strip + jmin (rows.size(), mostRows) * rowHeight() + theme::px (8) : strip;
+    }
 
     void paint (Graphics& g) override { g.fillAll (theme::sunken); }
     void resized() override
     {
-        auto r = getLocalBounds().reduced (theme::px (8), theme::px (6));
-        const int nameWidth = jmin (theme::px (170), r.getWidth() / 3);
+        auto r = getLocalBounds().reduced (theme::px (8), 0);
+        auto strip = r.removeFromTop (theme::px (28));
+        fold.setBounds (strip.withSizeKeepingCentre (fold.idealWidth(), theme::px (22)).withX (strip.getX()));
+        viewport.setBounds (r.withTrimmedBottom (theme::px (4)));
+        const int w = viewport.getWidth() - (rows.size() > mostRows ? viewport.getScrollBarThickness() : 0);
+        content.setSize (jmax (0, w), rows.size() * rowHeight());
+        auto c = content.getLocalBounds();
+        const int nameWidth = jmin (theme::px (170), c.getWidth() / 3);
         for (auto* row : rows)
         {
-            auto line = r.removeFromTop (rowHeight());
+            auto line = c.removeFromTop (rowHeight());
             row->name.setBounds (line.removeFromLeft (nameWidth));
             if (row->list) row->list->setBounds (line.withSizeKeepingCentre (jmin (line.getWidth(), theme::px (220)), theme::px (22)).withX (line.getX()));
             if (row->knob) row->knob->setBounds (line);
@@ -573,11 +611,24 @@ private:
         std::unique_ptr<ComboBox> list;
         bool syncing = false;
     };
+    JsfxProcessor& proc;
     OwnedArray<Row> rows;
+    Component content;
+    Viewport viewport;
+    theme::HouseButton fold { "Show Sliders", "REAPER's sliders for this effect. Each can be automated; a Drawer's window has the same controls." };
+    bool open = true;
+
+    void update()
+    {
+        fold.setButtonText (open ? "Hide Sliders" : "Show Sliders (" + String (rows.size()) + ")");
+        viewport.setVisible (open);
+        resized();
+    }
 
     // What the slider is now (automation, the JSFX itself, undo), shown unless held.
     void pull()
     {
+        if (! open) return;
         for (auto* row : rows)
         {
             row->syncing = true;
@@ -620,6 +671,12 @@ public:
         {
             sliders = std::make_unique<SliderPanel> (p);
             if (sliders->count() > 0) addAndMakeVisible (*sliders);
+            sliders->onFolded = [this]
+            {
+                const int drawing = drawingHeight;   // kept: the limits may resize the window first
+                setResizeLimits (proc.specification().minWidth, proc.specification().minHeight + panelHeight(), 4096, 4096);
+                setSize (getWidth(), drawing + panelHeight());
+            };
             view = std::make_unique<YsfxGraphicsView>();
             view->setEffect (p.effect());
             addAndMakeVisible (*view);
@@ -634,7 +691,8 @@ public:
         }
         const int top = panelHeight();
         const int w = p.editorWidth > 0 ? p.editorWidth : (int) jmax<uint32_t> (dim[0], (uint32_t) s.minWidth);
-        const int h = p.editorHeight > 0 ? p.editorHeight : (int) jmax<uint32_t> (dim[1], (uint32_t) s.minHeight) + top;
+        drawingHeight = p.editorHeight > 0 ? p.editorHeight : (int) jmax<uint32_t> (dim[1], (uint32_t) s.minHeight);
+        const int h = drawingHeight + top;
         setResizable (true, false);
         setResizeLimits (s.minWidth, s.minHeight + top, 4096, 4096);
         setSize (w, h);
@@ -646,6 +704,7 @@ public:
         auto r = getLocalBounds();
         if (sliders && sliders->count() > 0) sliders->setBounds (r.removeFromTop (panelHeight()));
         if (view) view->setBounds (r);
+        drawingHeight = r.getHeight();
         message.setBounds (getLocalBounds().reduced (24));
     }
 
@@ -655,6 +714,7 @@ private:
     JsfxProcessor& proc;
     std::unique_ptr<SliderPanel> sliders;
     std::unique_ptr<YsfxGraphicsView> view;
+    int drawingHeight = 0;   // the JSFX's own window, under the sliders
     Label message;
 };
 

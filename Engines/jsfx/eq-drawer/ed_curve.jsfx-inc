@@ -1,0 +1,337 @@
+// EQ Drawer - the drawing.
+//
+// What the user draws: NPTS points spread evenly in pitch from 20 Hz to
+// 20 kHz (ten octaves, about 102 points an octave), each a level in dB from
+// DBMIN (the floor: drawn down to it means "cut away") to DBMAX. 0 dB
+// leaves a frequency as it was. Every edit (op_*) and every brush
+// (brush_*) lives here; the bands fitted to the drawing are in
+// ed_bands.jsfx-inc. No gfx_, no spl.
+//
+// The memory map for the whole effect is here too.
+
+@init
+
+// --------------------------------------------------------------------------
+// The memory map (doubles). Buffers an fft runs on never cross a 65536
+// boundary.
+
+function curve_setup()
+(
+  NPTS = 1024;
+  FLO = 20; FHI = 20000;
+  DBMIN = -36; DBMAX = 24;
+  DBFLOOR = DBMIN + 0.5;  // drawn at or under this: cut away
+  CURVE = 0;            // the drawing, NPTS
+  CLIP = 1024;          // the clipboard, clen points
+  SCR = 2048;           // a drag's start (snap_begin), edits' working copy
+  RESP = 3072;          // what the EQ does, as heard, dB per point
+  SPEC = 4096;          // what comes in, dB per point
+  THUMBN = 64;
+  THUMBS = 5120;        // THUMBN per library entry, LIBN + USERN of them
+  USERUSED = 7168;      // 8 flags
+  USERN = 8;
+  USTRIDE = 1088;       // a kept entry: the drawing, then the bands
+  USER = 8192;          // the user's 8, USTRIDE each
+  GRID = 17408;         // the fit's tables (ed_bands)
+  SECT = 26624;         // the filters' sections (ed_bands, ed_dsp)
+  INL = 32768;          // a piece's worth of input, the one before, output (ed_dsp), to 45056
+  HSTRIDE = 1088;       // a history step: the drawing, then the bands
+  HISTN = 64;
+  HIST = 65536;         // the history ring, HISTN steps
+  RING = 196608;        // the last ANAN samples in, for the spectrum
+  WORK = 262144;        // a block's spectrum; the filtered block, old and new
+  ANA = 327680;         // the spectrum's fft
+  UIMEM = 786432;       // the window's
+  FDL = 1048576;        // the last KPART blocks' spectra (to 131072)
+  HSET = 1179648;       // two sets of the pieces' spectra, HSTEP (131072) apart
+  DES = 1441792;        // designing the linear-phase filter, 2 * ND (one 65536 block)
+  FIR = 1507328;        // the linear-phase filter, FIRLEN
+  S_LIBNAME = 300;      // library names 300..331
+  S_LIBHINT = 340;      // hints 340..371
+  S_HIST = 400;         // history names 400..463
+);
+
+// --------------------------------------------------------------------------
+// Points and frequencies
+
+function clamp(x, lo, hi) ( x < lo ? lo : x > hi ? hi : x; );
+function clamp_db(v) ( clamp(v, DBMIN, DBMAX); );
+
+// Point (0..NPTS-1, fractional) to Hz and back.
+function pt_freq(u) ( FLO * exp(u / (NPTS - 1) * log(FHI / FLO)); );
+function freq_pt(f) ( log(max(f, 0.000001) / FLO) / log(FHI / FLO) * (NPTS - 1); );
+
+// The curve at a fractional point, held flat beyond its ends.
+function curve_at(u) local(i, t)
+(
+  u = clamp(u, 0, NPTS - 1);
+  i = floor(u);
+  i >= NPTS - 1 ? CURVE[NPTS - 1] : (
+    t = u - i;
+    CURVE[i] + (CURVE[i + 1] - CURVE[i]) * t;
+  );
+);
+
+// Any table of NPTS at a fractional point.
+function table_at(tab, u) local(i, t)
+(
+  u = clamp(u, 0, NPTS - 1);
+  i = floor(u);
+  i >= NPTS - 1 ? tab[NPTS - 1] : (
+    t = u - i;
+    tab[i] + (tab[i + 1] - tab[i]) * t;
+  );
+);
+
+// Points per octave.
+function per_oct() ( (NPTS - 1) / (log(FHI / FLO) / log(2)); );
+
+// A deterministic number in [0, 1) for n: the same every time.
+function hash01(n) local(x)
+(
+  x = sin(n * 12.9898 + 78.233) * 43758.5453;
+  x - floor(x);
+);
+
+// The whole curve changed: the filter has to be made again.
+function curve_touch() ( curve_dirty = 1; );
+
+// --------------------------------------------------------------------------
+// Edits: on points [a, b). Each calls curve_touch().
+
+function op_set(a, b, v) local(i)
+(
+  i = a; while (i < b) ( CURVE[i] = clamp_db(v); i += 1; );
+  curve_touch();
+);
+
+function op_flat(a, b) ( op_set(a, b, 0); );
+
+function op_invert(a, b) local(i)
+(
+  i = a; while (i < b) ( CURVE[i] = clamp_db(-CURVE[i]); i += 1; );
+  curve_touch();
+);
+
+function op_reverse(a, b) local(i, j, t)
+(
+  i = a; j = b - 1;
+  while (i < j) ( t = CURVE[i]; CURVE[i] = CURVE[j]; CURVE[j] = t; i += 1; j -= 1; );
+  curve_touch();
+);
+
+// Deeper or shallower: every boost and cut times f.
+function op_scale(a, b, f) local(i)
+(
+  i = a; while (i < b) ( CURVE[i] = clamp_db(CURVE[i] * f); i += 1; );
+  curve_touch();
+);
+
+function op_offset(a, b, d) local(i)
+(
+  i = a; while (i < b) ( CURVE[i] = clamp_db(CURVE[i] + d); i += 1; );
+  curve_touch();
+);
+
+function op_center(a, b) local(i, s)
+(
+  s = 0; i = a; while (i < b) ( s += CURVE[i]; i += 1; );
+  op_offset(a, b, -s / max(1, b - a));
+);
+
+function op_only_cuts(a, b) local(i)
+(
+  i = a; while (i < b) ( CURVE[i] = min(0, CURVE[i]); i += 1; );
+  curve_touch();
+);
+
+function op_only_boosts(a, b) local(i)
+(
+  i = a; while (i < b) ( CURVE[i] = max(0, CURVE[i]); i += 1; );
+  curve_touch();
+);
+
+// Up or down in pitch by n points: what was at a point moves n points
+// higher; the edge that is left open holds the nearest value.
+function op_shift(a, b, n) local(i, src)
+(
+  memcpy(SCR, CURVE, NPTS);
+  n = floor(n + 0.5);
+  i = a;
+  while (i < b) (
+    src = clamp(i - n, a, b - 1);
+    CURVE[i] = SCR[src];
+    i += 1;
+  );
+  curve_touch();
+);
+
+// Smooth: each point toward the average of its neighbours, a third of an
+// octave across, run twice.
+function op_smooth(a, b) local(i, k, r, s, n, pass)
+(
+  r = max(1, floor(per_oct() / 6));
+  pass = 0;
+  while (pass < 2) (
+    memcpy(SCR, CURVE, NPTS);
+    i = a;
+    while (i < b) (
+      s = 0; n = 0; k = -r;
+      while (k <= r) ( i + k >= 0 && i + k < NPTS ? ( s += SCR[i + k]; n += 1; ); k += 1; );
+      CURVE[i] = s / n;
+      i += 1;
+    );
+    pass += 1;
+  );
+  curve_touch();
+);
+
+// The selection [a, b) made n points wide, from a: wider spreads it over
+// more octaves, narrower squeezes it. What was above it follows on, and
+// the top holds its last value.
+function op_resize(a, b, n) local(i, src, old, e)
+(
+  memcpy(SCR, CURVE, NPTS);
+  old = b - a;
+  n = clamp(floor(n + 0.5), 2, NPTS - a);
+  e = a + n;
+  i = a;
+  while (i < NPTS) (
+    i < e ? (
+      src = a + (i - a) * (old - 1) / max(1, n - 1);
+      CURVE[i] = table_at(SCR, src);
+    ) : (
+      src = b + (i - e);
+      CURVE[i] = SCR[min(src, NPTS - 1)];
+    );
+    i += 1;
+  );
+  curve_touch();
+  e;
+);
+
+// Drags redo from their start: the curve is kept in SCR when the drag
+// begins and put back every frame.
+function snap_begin() ( memcpy(SCR, CURVE, NPTS); );
+function snap_restore() ( memcpy(CURVE, SCR, NPTS); curve_touch(); );
+
+// Move [a, b) (as it was at snap_begin) by dp points and dv dB, leaving
+// flat behind. Returns where it now starts.
+function op_move_from(a, b, dp, dv) local(i, d, na)
+(
+  memcpy(CURVE, SCR, NPTS);
+  d = floor(dp + 0.5);
+  na = clamp(a + d, 0, NPTS - (b - a));
+  d = na - a;
+  i = a; while (i < b) ( CURVE[i] = 0; i += 1; );
+  i = a;
+  while (i < b) ( CURVE[i + d] = clamp_db(SCR[i] + dv); i += 1; );
+  curve_touch();
+  na;
+);
+
+// Move everything by dp points and dv dB; the ends hold.
+function op_move_all(dp, dv) local(i)
+(
+  i = 0;
+  while (i < NPTS) ( CURVE[i] = clamp_db(SCR[clamp(floor(i - dp + 0.5), 0, NPTS - 1)] + dv); i += 1; );
+  curve_touch();
+);
+
+function op_copy(a, b)
+(
+  clen = b - a;
+  memcpy(CLIP, CURVE + a, clen);
+);
+
+// The clipboard stretched or squeezed to fill [a, b).
+function op_paste_into(a, b) local(i, n)
+(
+  n = b - a;
+  i = 0;
+  while (i < n) (
+    CURVE[a + i] = clen < 2 ? CLIP[0] : (
+      CLIP[floor(i * (clen - 1) / max(1, n - 1))] +
+      (CLIP[min(clen - 1, floor(i * (clen - 1) / max(1, n - 1)) + 1)] - CLIP[floor(i * (clen - 1) / max(1, n - 1))]) *
+      (i * (clen - 1) / max(1, n - 1) - floor(i * (clen - 1) / max(1, n - 1)))
+    );
+    i += 1;
+  );
+  curve_touch();
+);
+
+// --------------------------------------------------------------------------
+// Brushes: c is the point under the pointer, r the brush's radius in
+// points, w how much (0..1). The weight falls off as a raised cosine.
+
+function bweight(i, c, r) local(d)
+(
+  d = abs(i - c) / r;
+  d >= 1 ? 0 : 0.5 + 0.5 * cos($pi * d);
+);
+
+// The Pencil: the points from (p0, v0) to (p1, v1) set on a straight line.
+function brush_pencil(p0, v0, p1, v1) local(i, a, b, t)
+(
+  a = floor(min(p0, p1) + 0.5); b = floor(max(p0, p1) + 0.5);
+  a = clamp(a, 0, NPTS - 1); b = clamp(b, 0, NPTS - 1);
+  i = a;
+  while (i <= b) (
+    t = abs(p1 - p0) < 0.5 ? 1 : (i - p0) / (p1 - p0);
+    CURVE[i] = clamp_db(v0 + (v1 - v0) * clamp(t, 0, 1));
+    i += 1;
+  );
+  curve_touch();
+);
+
+function brush_toward(c, r, v, w) local(i, k)
+(
+  i = max(0, floor(c - r));
+  while (i <= min(NPTS - 1, ceil(c + r))) (
+    k = bweight(i, c, r) * w;
+    CURVE[i] = clamp_db(CURVE[i] + (v - CURVE[i]) * k);
+    i += 1;
+  );
+  curve_touch();
+);
+
+// Boost and Cut: up or down by as much as 1.5 dB a dab.
+function brush_gain(c, r, w, up) local(i)
+(
+  i = max(0, floor(c - r));
+  while (i <= min(NPTS - 1, ceil(c + r))) (
+    CURVE[i] = clamp_db(CURVE[i] + (up ? 1.5 : -1.5) * w * bweight(i, c, r));
+    i += 1;
+  );
+  curve_touch();
+);
+
+// Smooth under the brush: toward the average of a few points either side.
+function brush_blur(c, r, w) local(i, k, s, n, q)
+(
+  memcpy(SCR, CURVE, NPTS);
+  q = max(1, floor(r / 4));
+  i = max(0, floor(c - r));
+  while (i <= min(NPTS - 1, ceil(c + r))) (
+    s = 0; n = 0; k = -q;
+    while (k <= q) ( i + k >= 0 && i + k < NPTS ? ( s += SCR[i + k]; n += 1; ); k += 1; );
+    CURVE[i] = SCR[i] + (s / n - SCR[i]) * w * bweight(i, c, r);
+    i += 1;
+  );
+  curve_touch();
+);
+
+// Smudge: the curve under the brush pushed along with the pointer, dp
+// points sideways and dv dB up or down.
+function brush_smudge(c, r, dp, dv, w) local(i, k)
+(
+  memcpy(SCR, CURVE, NPTS);
+  i = max(0, floor(c - r));
+  while (i <= min(NPTS - 1, ceil(c + r))) (
+    k = bweight(i, c, r) * w;
+    CURVE[i] = clamp_db(table_at(SCR, i - dp * k) + dv * k);
+    i += 1;
+  );
+  curve_touch();
+);
+
