@@ -38,7 +38,7 @@ connect Claude: the User Guide, [AI agents (MCP)](USER-GUIDE.md#ai-agents-mcp).
 | --- | --- |
 | `get_song` | Tempo, time signature, loop, cursor, playing; every track (id, name, kind, volume, pan, mute, solo, devices with ids, clips with ids and positions) and the master. |
 | `list_plugins` | What can be added: the scanned plug-ins and Kalibre's own devices, with maker, format and kind. `search` narrows it. |
-| `create_track` | A track, folder or return, after the chosen one; optionally with an `instrument` by name. |
+| `create_track` | A track, folder, return or Clip Launcher track (`launcher`), after the chosen one; optionally with an `instrument` by name. |
 | `update_track` | Name, `volume_db` (-60 to +6), `pan` (-1 to 1), `mute`, `solo`, `armed`. |
 | `delete_track` | A track, with its clips and plug-ins. |
 | `add_plugin` | A plug-in or Kalibre device onto a track by name; `position` among its kind. |
@@ -60,6 +60,7 @@ connect Claude: the User Guide, [AI agents (MCP)](USER-GUIDE.md#ai-agents-mcp).
 | `undo`, `redo` | |
 | (Kalibre Drums) | `add_plugin` with "Kalibre Drums"; notes in clips on General MIDI's drum notes play its pads (0105). |
 | (Drum Pads) | `add_plugin` with "Drum Pads"; each note in a clip plays the pad of that note, 0 to 127 (0128). |
+| (Clip Launcher) | `create_track` with `kind` "launcher" makes a Clip Launcher track; no tool yet puts clips in it or chooses which play: that's done in its window (0152). |
 | `randomise_plugin` | A device's controls by chance, as its Random button (0104): volume, tuning and pitch left alone. One undo step. |
 | `song_version` | Plays song version 1 or 2 (making 2, a copy of 1, if there isn't one); one undo step (0103). `get_song` has `song_version` and `song_versions`. |
 | `export_mix` | The mix (or `every_track`) to a file; `record_tail`, `second_pass` as Export the Mix's. |

@@ -1,0 +1,177 @@
+// Audio Drawer - the voices: MIDI in, the wave played at a note, capture.
+//
+// Eight voices. A cycle (wmode 0) is played from its mipmaps at the
+// note's frequency, round and round; a sample (wmode 1) is played from the
+// sound itself, once (or looped), faster or slower by the note's distance
+// from wroot. Each voice has a straight attack and release.
+//
+// Called from @block (MIDI, requests from the window) and @sample (one
+// output value at a time). Nothing here draws.
+
+@init
+
+function voice_setup()
+(
+  NV = 8;
+  // A voice's fields, at VOX + 16 * v:
+  V_ON = 0;     // 0 free, 1 sounding, 2 releasing
+  V_NOTE = 1;
+  V_POS = 2;    // phase 0..1 (a cycle) or sample position (a sample)
+  V_INC = 3;
+  V_VEL = 4;
+  V_ENV = 5;
+  V_AGE = 6;
+  V_CHAN = 7;
+  V_MIP = 8;
+  V_HELD = 9;   // let go while the sustain pedal was down
+);
+
+function note_freq(n) ( 440 * 2 ^ ((n - 69) / 12); );
+
+function voice_on(note, vel, chan) local(v, best, e, oldest)
+(
+  best = -1; oldest = 0;
+  v = 0;
+  while (v < NV) (
+    e = VOX + 16 * v;
+    e[V_ON] == 0 && best < 0 ? best = v;
+    v += 1;
+  );
+  best < 0 ? (
+    // all busy: take the one started longest ago
+    v = 0; oldest = 10^30;
+    while (v < NV) (
+      e = VOX + 16 * v;
+      e[V_AGE] < oldest ? ( oldest = e[V_AGE]; best = v; );
+      v += 1;
+    );
+  );
+  e = VOX + 16 * best;
+  voice_count += 1;
+  e[V_ON] = 1;
+  e[V_NOTE] = note;
+  e[V_VEL] = vel / 127;
+  e[V_ENV] = 0;
+  e[V_AGE] = voice_count;
+  e[V_CHAN] = chan;
+  e[V_HELD] = 0;
+  e[V_POS] = 0;
+  wmode == 0 ? (
+    e[V_INC] = note_freq(note) / srate;
+    e[V_MIP] = mip_level(note_freq(note));
+  ) : (
+    e[V_INC] = 2 ^ ((note - wroot) / 12) * wrate / srate;
+  );
+  last_voice = best;
+  best;
+);
+
+function voice_off(note, chan) local(v, e)
+(
+  v = 0;
+  while (v < NV) (
+    e = VOX + 16 * v;
+    e[V_ON] == 1 && e[V_NOTE] == note && e[V_CHAN] == chan ? (
+      sustain ? e[V_HELD] = 1 : e[V_ON] = 2;
+    );
+    v += 1;
+  );
+);
+
+function voice_all_off() local(v, e)
+(
+  v = 0;
+  while (v < NV) ( e = VOX + 16 * v; e[V_ON] == 1 ? e[V_ON] = 2; v += 1; );
+);
+
+function voice_kill() ( memset(VOX, 0, 16 * NV); );
+
+function sustain_set(on) local(v, e)
+(
+  sustain = on;
+  !on ? (
+    v = 0;
+    while (v < NV) (
+      e = VOX + 16 * v;
+      e[V_ON] == 1 && e[V_HELD] ? e[V_ON] = 2;
+      v += 1;
+    );
+  );
+);
+
+// The MIDI of one block, and the window's requests. MIDI passes through.
+function voice_block() local(ofs, m1, m2, m3, st, ch)
+(
+  atk_inc = slider2 > 0 ? 1000 / (slider2 * srate) : 1;
+  rel_dec = slider3 > 0 ? 1000 / (slider3 * srate) : 1;
+  out_gain = 10 ^ (slider1 / 20);
+  play_loop = slider4 >= 0.5;
+  // a new mode or length: what was playing on the old one stops
+  mode_seen != wmode + 2 * wlen ? ( voice_kill(); mode_seen = wmode + 2 * wlen; );
+  aud_stop ? ( voice_all_off(); aud_stop = 0; );
+  aud_req ? ( voice_on(wmode == 0 ? 60 : wroot, 100, -1); aud_req = 0; );
+  while (midirecv(ofs, m1, m2, m3)) (
+    st = m1 & 240; ch = m1 & 15;
+    st == 144 && m3 > 0 ? voice_on(m2, m3, ch) :
+    st == 128 || st == 144 ? voice_off(m2, ch) :
+    st == 176 && m2 == 64 ? sustain_set(m3 >= 64) :
+    st == 176 && (m2 == 120 || m2 == 123) ? voice_all_off();
+    midisend(ofs, m1, m2, m3);
+  );
+);
+
+// One output value: every voice, mixed.
+function voice_tick() local(v, e, out, x, i, f, base, p, n)
+(
+  out = 0;
+  n = 0;
+  v = 0;
+  while (v < NV) (
+    e = VOX + 16 * v;
+    e[V_ON] ? (
+      n += 1;
+      e[V_ON] == 1 ? (
+        e[V_ENV] = min(1, e[V_ENV] + atk_inc);
+      ) : (
+        e[V_ENV] -= rel_dec;
+        e[V_ENV] <= 0 ? ( e[V_ENV] = 0; e[V_ON] = 0; );
+      );
+      wmode == 0 ? (
+        base = MIPS + e[V_MIP] * (CYC + 1);
+        x = e[V_POS] * CYC;
+        i = floor(x); f = x - i;
+        out += (base[i] + (base[i + 1] - base[i]) * f) * e[V_ENV] * e[V_VEL];
+        p = e[V_POS] + e[V_INC];
+        e[V_POS] = p - floor(p);
+      ) : (
+        p = e[V_POS];
+        p < wlen ? (
+          i = floor(p); f = p - i;
+          x = WAVE[i] + ((i + 1 < wlen ? WAVE[i + 1] : 0) - WAVE[i]) * f;
+          out += x * e[V_ENV] * e[V_VEL];
+        );
+        p += e[V_INC];
+        p >= wlen ? ( play_loop ? p -= wlen : e[V_ON] = 0; );
+        e[V_POS] = p;
+      );
+    );
+    v += 1;
+  );
+  voices_on = n;
+  out * out_gain;
+);
+
+// Capture: armed (1), it waits for REAPER to play; then (2) everything
+// coming into this FX goes into CAP until REAPER stops or it is full (3).
+// The window takes it from there.
+function capture_tick()
+(
+  cap_state == 1 && (play_state == 1 || play_state == 5) ? ( cap_state = 2; cap_pos = 0; );
+  cap_state == 2 ? (
+    play_state == 1 || play_state == 5 ? (
+      CAP[cap_pos] = 0.5 * (spl0 + spl1);
+      cap_pos += 1;
+      cap_pos >= MAXLEN ? cap_state = 3;
+    ) : cap_state = 3;
+  );
+);

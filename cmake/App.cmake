@@ -108,6 +108,25 @@ static EEL_F NSEEL_CGEN_CALL export_buffer_to_project(void *opaque, INT_PTR np, 
     return kalibre_export_buffer_to_project (fx, data.data(), frames, channels, *parms[3], np > 4 ? ysfx_eel_round<int32_t>(*parms[4]) : -1);
 }"
        ysfx_host_api_fixed "${ysfx_host_api}")
+# A third (decision 0153): get_host_placement, 0 for every effect in ysfx, asks Kalibre
+# which track the effect is on and where in its chain. Legato Creator's two halves
+# find each other by it, in the shared memory, as they do in REAPER.
+string(REPLACE "static EEL_F NSEEL_CGEN_CALL get_host_placement(void *, INT_PTR, EEL_F **)
+{
+    return 0;
+}"
+"extern \"C\" double (*kalibre_get_host_placement) (void* fx, double* chain, double* flags);
+double (*kalibre_get_host_placement) (void*, double*, double*) = nullptr;
+static EEL_F NSEEL_CGEN_CALL get_host_placement(void *opaque, INT_PTR np, EEL_F **parms)
+{
+    if (! kalibre_get_host_placement) return 0;
+    double chain = 0, flags = 0;
+    const double track = kalibre_get_host_placement (opaque, &chain, &flags);
+    if (np > 0) *parms[0] = chain;
+    if (np > 1) *parms[1] = flags;
+    return track;
+}"
+       ysfx_host_api_fixed "${ysfx_host_api_fixed}")
 if(NOT ysfx_host_api_fixed STREQUAL ysfx_host_api)
     file(WRITE ${YSFX_HOST_API} "${ysfx_host_api_fixed}")
 endif()
@@ -175,6 +194,8 @@ add_library(KalibreApp STATIC
     Source/Engine/DrumMachineEditor.cpp
     Source/Engine/DrumPadsDevice.cpp
     Source/Engine/DrumPadsEditor.cpp
+    Source/Engine/ClipLauncherDevice.cpp
+    Source/Engine/ClipLauncherEditor.cpp
     Source/Engine/JsfxDevice.cpp
     Source/Engine/HostedProcessor.cpp
     Source/Engine/NoteSplitter.cpp
@@ -356,7 +377,7 @@ if(KALIBRE_BUILD_TESTS)
     target_sources(KalibreAppTests PRIVATE Tests/App/TestAppMain.cpp Tests/App/TestEngine.cpp Tests/App/TestWindow.cpp Tests/App/TestSurfaces.cpp Tests/App/TestBattlePass.cpp
     Tests/App/TestFiles.cpp Tests/App/TestPlugins.cpp Tests/App/TestTrackKinds.cpp Tests/App/TestContainer.cpp Tests/App/TestTools.cpp Tests/App/TestFamilyDevices.cpp
     Tests/App/TestNeutral.cpp Tests/App/TestLibrary.cpp Tests/App/TestAgents.cpp Tests/App/TestRandom.cpp Tests/App/TestDrums.cpp Tests/App/TestDrumPads.cpp Tests/App/TestNetworkMidi.cpp
-    Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp)
+    Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp)
     target_include_directories(KalibreAppTests PRIVATE Tests)
     if(WIN32)
         target_sources(KalibreAppTests PRIVATE Tests/App/TestCrashWin.cpp)

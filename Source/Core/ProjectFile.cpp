@@ -31,7 +31,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM (LfoShape, { { LfoShape::Sine, "sine" }, { LfoShape
                                           { LfoShape::Square, "square" }, { LfoShape::SampleAndHold, "sampleAndHold" } })
 NLOHMANN_JSON_SERIALIZE_ENUM (TrackKind, { { TrackKind::Track, "track" }, { TrackKind::Folder, "folder" },
                                            { TrackKind::Return, "return" }, { TrackKind::Master, "master" },
-                                           { TrackKind::Summing, "summing" }, { TrackKind::Cue, "cue" } })
+                                           { TrackKind::Summing, "summing" }, { TrackKind::Cue, "cue" }, { TrackKind::Launcher, "launcher" } })
 NLOHMANN_JSON_SERIALIZE_ENUM (Monitor, { { Monitor::Auto, "auto" }, { Monitor::In, "in" }, { Monitor::Off, "off" } })
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (TempoPoint, tick, bpm, rampToNext)

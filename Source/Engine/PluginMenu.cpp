@@ -6,6 +6,7 @@
 #include "ContainerProcessor.h"
 #include "DrumMachine.h"
 #include "DrumPadsDevice.h"
+#include "ClipLauncherDevice.h"
 #include "HardwareInsert.h"
 #include "JsfxDevice.h"
 #include "LuaTool/LuaTool.h"

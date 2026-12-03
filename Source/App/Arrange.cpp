@@ -77,7 +77,7 @@ void TrackHeader::update (const Track& t)
                 : how == ArmFor::Both ? "Armed for audio and MIDI: the sound coming in, and what the instrument is played. Shift-click again to disarm. " + ways
                                       : "Armed for MIDI input: records the notes as they come in, before any plug-in. Shift-right-click again to disarm. " + ways);
     arm.repaint();
-    arm.setVisible (t.holdsClips());
+    arm.setVisible (t.holdsClips() && ! t.isLauncher());   // a Clip Launcher track records nothing (0152)
     version.setVisible (t.holdsClips());
     version.setButtonText ("v" + String (t.activeVersion + 1));
     version.setTip ("Version " + String (t.activeVersion + 1) + " of " + String ((int) t.versions.size())
@@ -209,6 +209,7 @@ void TrackHeader::showMenu()
     m.addItem ("Add Folder", [this] { c.addTrack (TrackKind::Folder); });
     m.addItem ("Add Return", [this] { c.addTrack (TrackKind::Return); });
     m.addItem ("Add Summing Track", [this] { c.addTrack (TrackKind::Summing); });
+    m.addItem ("Add Clip Launcher Track", [this] { c.addTrack (TrackKind::Launcher); });
     m.addItem ("Add Cue Track", c.project.cue.empty(), false, [this] { c.addTrack (TrackKind::Cue); });
     m.addItem ("Put in a Folder", [this] { c.folderFromSelection(); });
     if (t->parent != 0)
@@ -436,6 +437,7 @@ void Arrange::trackPanelMenu()
     m.addItem ("Add Folder", add (TrackKind::Folder));
     m.addItem ("Add Return", add (TrackKind::Return));
     m.addItem ("Add Summing Track", add (TrackKind::Summing));
+    m.addItem ("Add Clip Launcher Track", add (TrackKind::Launcher));
     m.addItem ("Add Cue Track", c.project.cue.empty(), false, add (TrackKind::Cue));
     m.showMenuAsync (PopupMenu::Options());
 }
@@ -1349,6 +1351,10 @@ void Arrange::mouseExit (const MouseEvent&) { c.hover (0); }
 
 void Arrange::mouseDown (const MouseEvent& e)
 {
+    // What the lower zone showed before this press, for a clip dragged out of the
+    // arrangement onto it (0152): the press opens the clip in the editor.
+    pressFocus = c.focusTrack;
+    pressZone = c.zoneTab;
     drag = Drag::None;
     dragClip = 0;
     copying = false;
@@ -1631,6 +1637,43 @@ void Arrange::mouseDrag (const MouseEvent& e)
         {
             const auto* clip = c.project.clip (dragClip);
             if (! clip) break;
+            // Dragged down out of the arrangement: the clip goes as a drag of its own, onto
+            // what takes clips there (the Clip Launcher's slots, 0152). It stays where it was.
+            if (e.y > getHeight() + theme::px (4))
+            {
+                // The lower zone back as it was before the press, so what it's dragged to is there.
+                c.focusOn (pressFocus);
+                c.zoneTab = pressZone;
+                c.viewChanged();
+                if (onClipDraggedOut)
+                {
+                    const Id id = dragClip;
+                    drag = Drag::None;
+                    dragClip = 0;
+                    repaint();
+                    onClipDraggedOut (id);
+                }
+                else if (auto* dnd = DragAndDropContainer::findParentDragContainerFor (this))
+                {
+                    const String name (clip->name.empty() ? (c.project.track (dragTrack) ? c.project.track (dragTrack)->name : std::string()) : clip->name);
+                    const int w = theme::px (160), h = theme::px (24);
+                    Image chip (Image::ARGB, w, h, true);
+                    {
+                        Graphics g (chip);
+                        g.setColour (theme::control);
+                        g.fillRoundedRectangle (chip.getBounds().toFloat().reduced (1.0f), 4.0f);
+                        g.setColour (theme::ink);
+                        g.setFont (theme::font (theme::smallPoints, true));
+                        g.drawFittedText (name, chip.getBounds().reduced (theme::px (6), 0), Justification::centredLeft, 1);
+                    }
+                    const Id id = dragClip;
+                    drag = Drag::None;
+                    dragClip = 0;
+                    repaint();
+                    dnd->startDragging ("clip:" + String ((int64) id), this, ScaledImage (chip), false);
+                }
+                break;
+            }
             previewStart = e.mods.isCommandDown() ? std::max<Tick> (0, at - dragOffset) : std::max<Tick> (0, c.arrangeSnap (at - dragOffset));
             previewEnd = previewStart + clip->length;
             copying = e.mods.isAltDown() && ! e.mods.isShiftDown();

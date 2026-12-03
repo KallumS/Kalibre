@@ -184,6 +184,11 @@ public:
     static float nameBarHeight (int rowHeight) { return 2.0f + juce::jmin (16.0f, (float) (rowHeight - 4) * 0.4f); }
     // The clips a box touches, in the arrangement's coordinates (tests).
     std::set<Id> clipsInBox (juce::Rectangle<int>) const;
+    // Tests: called instead of starting the drag when a clip is dragged down out of the arrangement (0152).
+    std::function<void (Id clip)> onClipDraggedOut;
+private:
+    Id pressFocus = 0;
+    ZoneTab pressZone = ZoneTab::Devices;
 private:
     int dragPoint = -1;
     Project dragBefore;

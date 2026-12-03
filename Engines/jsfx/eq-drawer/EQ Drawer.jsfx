@@ -1,0 +1,138 @@
+desc:EQ Drawer
+//author: kallums
+//version: 1.0.2
+//tags: equalizer eq drawing parametric linear-phase spectrum
+//about:
+//  # EQ Drawer
+//  Draw an EQ. Pencil in the curve you want - higher is louder, lower is
+//  quieter, down to the floor cuts away - and EQ Drawer finds the bands
+//  that make it: bells, shelves and cuts, up to twelve, each one a slider
+//  you can drag on the canvas or automate. Natural plays them with no
+//  delay, matched to the analog shape right up to 20 kHz; Linear keeps
+//  every frequency's timing. Over a live spectrum, with tools like
+//  Photoshop's and a library of starting points. Needs REAPER 7.
+
+slider1:100<0,200,1>Amount (%)
+slider2:0<-24,24,0.1>Output (dB)
+slider3:0<0,1,1{Natural,Linear}>Phase
+slider4:0<0,1,1{Off,On}>Bypass
+slider11:0<0,9,1{Off,Bell,Low Shelf,High Shelf,Low Cut 12,Low Cut 24,Low Cut 48,High Cut 12,High Cut 24,High Cut 48}>Band 1 Type
+slider12:1000<20,20000,0.1:log=1000>Band 1 Frequency (Hz)
+slider13:0<-36,24,0.01>Band 1 Gain (dB)
+slider14:0.707<0.1,18,0.001:log=1>Band 1 Width (Q)
+slider15:0<0,9,1{Off,Bell,Low Shelf,High Shelf,Low Cut 12,Low Cut 24,Low Cut 48,High Cut 12,High Cut 24,High Cut 48}>Band 2 Type
+slider16:1000<20,20000,0.1:log=1000>Band 2 Frequency (Hz)
+slider17:0<-36,24,0.01>Band 2 Gain (dB)
+slider18:0.707<0.1,18,0.001:log=1>Band 2 Width (Q)
+slider19:0<0,9,1{Off,Bell,Low Shelf,High Shelf,Low Cut 12,Low Cut 24,Low Cut 48,High Cut 12,High Cut 24,High Cut 48}>Band 3 Type
+slider20:1000<20,20000,0.1:log=1000>Band 3 Frequency (Hz)
+slider21:0<-36,24,0.01>Band 3 Gain (dB)
+slider22:0.707<0.1,18,0.001:log=1>Band 3 Width (Q)
+slider23:0<0,9,1{Off,Bell,Low Shelf,High Shelf,Low Cut 12,Low Cut 24,Low Cut 48,High Cut 12,High Cut 24,High Cut 48}>Band 4 Type
+slider24:1000<20,20000,0.1:log=1000>Band 4 Frequency (Hz)
+slider25:0<-36,24,0.01>Band 4 Gain (dB)
+slider26:0.707<0.1,18,0.001:log=1>Band 4 Width (Q)
+slider27:0<0,9,1{Off,Bell,Low Shelf,High Shelf,Low Cut 12,Low Cut 24,Low Cut 48,High Cut 12,High Cut 24,High Cut 48}>Band 5 Type
+slider28:1000<20,20000,0.1:log=1000>Band 5 Frequency (Hz)
+slider29:0<-36,24,0.01>Band 5 Gain (dB)
+slider30:0.707<0.1,18,0.001:log=1>Band 5 Width (Q)
+slider31:0<0,9,1{Off,Bell,Low Shelf,High Shelf,Low Cut 12,Low Cut 24,Low Cut 48,High Cut 12,High Cut 24,High Cut 48}>Band 6 Type
+slider32:1000<20,20000,0.1:log=1000>Band 6 Frequency (Hz)
+slider33:0<-36,24,0.01>Band 6 Gain (dB)
+slider34:0.707<0.1,18,0.001:log=1>Band 6 Width (Q)
+slider35:0<0,9,1{Off,Bell,Low Shelf,High Shelf,Low Cut 12,Low Cut 24,Low Cut 48,High Cut 12,High Cut 24,High Cut 48}>Band 7 Type
+slider36:1000<20,20000,0.1:log=1000>Band 7 Frequency (Hz)
+slider37:0<-36,24,0.01>Band 7 Gain (dB)
+slider38:0.707<0.1,18,0.001:log=1>Band 7 Width (Q)
+slider39:0<0,9,1{Off,Bell,Low Shelf,High Shelf,Low Cut 12,Low Cut 24,Low Cut 48,High Cut 12,High Cut 24,High Cut 48}>Band 8 Type
+slider40:1000<20,20000,0.1:log=1000>Band 8 Frequency (Hz)
+slider41:0<-36,24,0.01>Band 8 Gain (dB)
+slider42:0.707<0.1,18,0.001:log=1>Band 8 Width (Q)
+slider43:0<0,9,1{Off,Bell,Low Shelf,High Shelf,Low Cut 12,Low Cut 24,Low Cut 48,High Cut 12,High Cut 24,High Cut 48}>Band 9 Type
+slider44:1000<20,20000,0.1:log=1000>Band 9 Frequency (Hz)
+slider45:0<-36,24,0.01>Band 9 Gain (dB)
+slider46:0.707<0.1,18,0.001:log=1>Band 9 Width (Q)
+slider47:0<0,9,1{Off,Bell,Low Shelf,High Shelf,Low Cut 12,Low Cut 24,Low Cut 48,High Cut 12,High Cut 24,High Cut 48}>Band 10 Type
+slider48:1000<20,20000,0.1:log=1000>Band 10 Frequency (Hz)
+slider49:0<-36,24,0.01>Band 10 Gain (dB)
+slider50:0.707<0.1,18,0.001:log=1>Band 10 Width (Q)
+slider51:0<0,9,1{Off,Bell,Low Shelf,High Shelf,Low Cut 12,Low Cut 24,Low Cut 48,High Cut 12,High Cut 24,High Cut 48}>Band 11 Type
+slider52:1000<20,20000,0.1:log=1000>Band 11 Frequency (Hz)
+slider53:0<-36,24,0.01>Band 11 Gain (dB)
+slider54:0.707<0.1,18,0.001:log=1>Band 11 Width (Q)
+slider55:0<0,9,1{Off,Bell,Low Shelf,High Shelf,Low Cut 12,Low Cut 24,Low Cut 48,High Cut 12,High Cut 24,High Cut 48}>Band 12 Type
+slider56:1000<20,20000,0.1:log=1000>Band 12 Frequency (Hz)
+slider57:0<-36,24,0.01>Band 12 Gain (dB)
+slider58:0.707<0.1,18,0.001:log=1>Band 12 Width (Q)
+
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+
+options:maxmem=2097152
+
+import ed_curve.jsfx-inc
+import ed_bands.jsfx-inc
+import ed_dsp.jsfx-inc
+import ed_ui.jsfx-inc
+
+@init
+// @init runs again when the sample rate changes: the drawing, the history
+// and the window's state are kept (memory is not cleared when a JSFX has
+// @serialize); the filters are made again for the new rate. ext_noinit
+// stops it running again at every play.
+ext_noinit = 1;
+!gfx_ext_retina ? gfx_ext_retina = 1;
+curve_setup();
+bands_setup();
+dsp_setup();
+!inited ? (
+  inited = 1;
+  lib_names();
+  ui_setup();
+  curve_from_resp();
+  hist_reset("New");
+  spec_clear();
+  ui_welcome();
+);
+lin_on ? design_now();
+resp_req = 1;
+pdc_delay = dsp_latency();
+pdc_bot_ch = 0; pdc_top_ch = 2;
+
+@slider
+// a band, Amount, Output, Phase or Bypass moved (by hand or automation)
+bands_touch();
+
+@block
+dsp_block();
+
+@sample
+dsp_sample();
+
+@gfx 1100 680
+ui_frame();
+
+@serialize
+// The drawing, the window's choices and the user's library. A project or a
+// preset keeps all of it; REAPER keeps the sliders (and so the bands)
+// itself.
+ser_version = 1;
+ser_reading = file_avail(0) >= 0;
+file_var(0, ser_version);
+file_mem(0, CURVE, NPTS);
+file_var(0, ui_text);
+file_var(0, tool);
+file_var(0, bsize);
+file_var(0, bstrength);
+file_var(0, lib_tab);
+file_var(0, show_spec);
+file_var(0, fit_max);
+file_mem(0, USERUSED, USERN);
+ser_i = 0;
+while (ser_i < USERN) (
+  USERUSED[ser_i] ? file_mem(0, USER + ser_i * USTRIDE, USTRIDE);
+  ser_i += 1;
+);
+ser_reading ? ui_loaded();

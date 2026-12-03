@@ -123,6 +123,7 @@ add_library(KalibreCore STATIC
     Source/Core/RandomSong.cpp
     Source/Core/DrumKit.cpp
     Source/Core/DrumPads.cpp
+    Source/Core/ClipLauncher.cpp
     Source/Core/RtpMidi.cpp
     Source/Core/DrumSounds.cpp
     ${EMBEDDED_LUA_CPP}
@@ -178,6 +179,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/TestRandomSong.cpp
         Tests/TestDrumKit.cpp
         Tests/TestDrumPads.cpp
+        Tests/TestClipLauncher.cpp
         Tests/TestNoteNames.cpp
         Tests/TestDrumSounds.cpp
         Tests/TestPlatform.cpp

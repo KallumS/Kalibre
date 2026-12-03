@@ -23,6 +23,10 @@ Each section ends with what has been tried and what hasn't.
 | [Reese Basser](#reese-basser) | [Hardware Insert](#hardware-insert) | [AutoCC](#autocc) | [Midi Catalogue](#midi-catalogue) |
 | [Instrument Creator](#instrument-creator) | [X/Y Morph (effect)](#xy-morph) | [Note Splitter](#note-splitter) | [Orchestration Helper](#orchestration-helper) |
 | [Instant Virtual Instrument](#instant-virtual-instrument) | [Multiband](#multiband) | [ScaleView](#scaleview) | |
+| [Clip Launcher](#clip-launcher) | [Legato Creator](#legato-creator) | [Legato Creator MIDI](#legato-creator) | |
+| [Audio Drawer](#audio-drawer) | [Filter Drawer](#filter-drawer) | | |
+| | [EQ Drawer](#eq-drawer) | | |
+| | [Waveshape Drawer](#waveshape-drawer) | | |
 | [X/Y Morph (instrument)](#xy-morph) | [Stereo Split](#stereo-split) | | |
 
 **Modulators** (LFO, ADSR and ADR envelopes, Envelope Follower, Drawn
@@ -110,6 +114,41 @@ in a choke group stop each other, fading out in 2 ms (the hats, 42, 44 and
 46, are group 1 to start). With any pad soloed, only soloed pads are heard.
 A pad is named for its note's General MIDI drum until renamed; middle C is
 C3, as your keyboard names it.
+
+### Clip Launcher
+
+Kalibre's own (0152), no family project, and not under + Add: it's the
+instrument of a **Clip Launcher track** (Track > Add Clip Launcher Track),
+fixed there, with audio effects after it. A grid of clips, eight columns
+by eight rows, that loop **in time with
+the song while it plays**. Each is a sound file: a sample dropped in, or a
+clip dragged down from the arrangement, a MIDI clip rendered to audio
+through its track's plug-ins first (an audio clip as it plays, without
+them). The clip's own button, its column's number and its row's letter
+choose which play; Option-click a number or letter to play only that one
+(Alt+click on Windows and Linux).
+
+| Control | Does |
+| --- | --- |
+| **A clip** | Click: on (yellow) or off. Right-click: **Choose a Sound…**, **Length** (1 beat to 16 bars), **Volume** (+6 to -18 dB), Show in Finder, **Remove**. Click an empty slot to choose a sound. |
+| **1, 2, 3…** (columns), **A, B, C…** (rows) | All the line's clips on, or all off when they all are; outlined when some are. Option-click: only that line. Right-click: All On, All Off, Only This. |
+
+A clip is read whole into memory (three minutes at most) and stretched like
+tape to its length in the song's beats, locked to the song from bar 1, so a
+clip switched on mid-song comes in where it would have been; a change fades
+over 5 ms. Its length: a sample's from the tempo in its name ("120bpm"),
+else the tempo heard in its hits, else the song's, a whole number of beats;
+a clip from the arrangement, its own. The clips are added at 64 bits. It
+plays only while the song plays; it has no controls to automate or set by
+chance. An export has the clips that are on, as they play; they don't make
+the song longer (the export ends after the arrangement's last clip, or at
+the loop range's end).
+
+Tried: in tests (in time at 120 and 60 BPM, two passes on, round the loop
+range, silent stopped and switched off, saved, a sample's tempo from its
+name, a MIDI clip rendered as long as the clip, the window's buttons, a
+clip dragged out of the arrangement) and in the app on Linux, a MIDI clip
+dragged from the arrangement onto a slot. Not yet on the Mac.
 
 ### Kalibre Sampler
 
@@ -257,6 +296,53 @@ Motion.
 ~100 ms, legato. *Mono-safe rumble*: Sub at -1 octave, Low Cut 100-150 Hz,
 Mono < 120 Hz, then add Width freely. *Neuro*: Supersaw or Sync → distortion
 → Notch Sweep → Squash, automate Move Freq.
+
+### Audio Drawer
+
+**Draw a sound** (KallumS/Audio-Drawer): a waveform painted, erased,
+smudged, stretched, flipped, copied and pasted with tools like Photoshop's,
+then played from the keys. Start from a blank canvas, from the library's 16
+shapes and 10 sounds (calculated, not recorded), or from your own audio:
+drop a file on its window (from the Finder or the Sounds tab), or capture
+what plays through the track. Every change is heard at once, even while a
+note is held. An instrument (Add > Kalibre > Instruments).
+
+Two ways to play it: **Cycle**, one turn of an oscillator, repeated at each
+note's pitch, so a drawn shape becomes an instrument, in tune at any length
+and clean up to the top of the keyboard; **Sample**, played once at its own
+speed on its root note, higher above it, lower below (**Loop Sample** plays
+it round while the key is held). Eight notes at once, with the sustain
+pedal.
+
+**The tools**, with Photoshop's keys: Move (V), Select (M; drag its edges
+to stretch it in time or make it louder), Pencil (N), Brush (B), Line (U),
+Eraser (E), Smooth (R), Sharpen and Smudge (Shift-R), Louder (O), Quieter
+(Shift-O), Clone (S; Option-click where to copy from), Hand (H), Zoom (Z).
+`[` and `]` change the brush's size, 1 to 0 its strength.
+
+**The menus**: **Edit** (Undo and Redo, every stroke a step; Cut, Copy,
+Paste, Paste Into, Duplicate, Clear to Silence, Delete Time, Crop, Fill,
+Select All), **Transform** (Reverse, Upside Down, Stretch, Squeeze, Louder,
+Quieter, Full Height, Shift Phase, Mirror, Center), **Filter** (Smooth,
+Sharpen, Add Noise, Saturate, Pinch, Clip, Fold, Rectify, Posterize,
+Mosaic, Ripple, Fades, Make Seamless), **File** (New Cycle, New Sample,
+Capture from Track…, Insert in Project, Keep Wave in Library), **View**.
+
+Above its window: **Volume**, **Attack**, **Release** and **Loop Sample**.
+
+> **In Kalibre:** **Insert in Project** puts the sound on a new track at the
+> cursor, as Kalibre's other devices' Print does (in REAPER it goes on the
+> same track). Its library's **Mine** and the sound are kept with the song.
+> **Capture from Track** records what reaches it while the song plays. 1.0
+> didn't load (a number written as `1e30`, which EEL2 doesn't read); 1.0.1,
+> fixed in its repository first, does. 1.0.2 starts at Volume −10 dB, not
+> 0 dB: a drawn wave is full height, and at 0 dB one note was too loud in a
+> mix (the UAT of 3 December).
+
+![Audio Drawer in the rack: its settings above, the tools, a sine on the canvas and the library](guide/audio-drawer.png)
+
+*Tried in tests: it loads, and an A plays the library's sine at 440 Hz.
+Its drawing tools are untried in Kalibre by hand.*
 
 ### Instrument Creator
 
@@ -416,6 +502,203 @@ again. All 20 are level-matched. **What's ringing** shows the material's
 resonances, glowing as they sound.
 
 ![Reese Basser and Reverberator in the rack](guide/jsfx.png)
+
+### Filter Drawer
+
+**Draw a filter** (KallumS/Filter-Drawer): a curve of how loud each
+frequency comes through, from 20 Hz on the left to 20 kHz on the right (an
+octave the same width all the way), +24 dB at the top to −60 at the bottom,
+0 dB in the middle leaving it as it was. Whatever you draw is what you hear,
+as you draw it. Behind it the **spectrum**: what comes in as a grey
+mountain, what goes out as a line; the status line names the note under the
+pointer ("440 Hz (A4), −6.0 dB"). An audio effect (Add > Kalibre > Audio
+Effects).
+
+The **tools** are Photoshop's, with its keys: Move (V), Select (M; drag its right edge to spread or squeeze, its top edge to make it deeper or shallower), Pencil (N), Brush (B), Line (U), Eraser (E), Smooth (R), Smudge (Shift-R), and Photoshop's Dodge and Burn as Boost (O) and Cut (Shift-O). `[` and `]` change the brush's size, the number keys its strength; **Space** switches between the effect and the plain sound. Every stroke is one step of its own **Undo**.
+
+**The menus**: File (Reset to Flat, Keep Curve in Library), Edit (Copy,
+Paste into the selection, Flatten), Transform (Upside Down, Reverse, Up and
+Down an Octave, Deeper, Shallower, Up and Down 3 dB, Center on 0 dB), Shape
+(Smooth, Roughen, Steps as a graphic EQ, Ripple, Only Cuts, Only Boosts),
+View. The library's curves: Flat, Low Cut, High Cut, Band Pass, Notch, Bass
+Boost, Air, Tilt, Smile, Telephone, Next Door, three vowels, and your own
+(**Mine**).
+
+| Control | Does |
+| --- | --- |
+| **Amount** | How much of the curve: 100% as drawn, 50% half as deep, 200% twice, 0% none. |
+| **Shift** | Moves the whole curve up or down in pitch, up to four octaves: automate it to sweep what you drew (a vowel becomes a talking wah). |
+| **Mix** | The filtered sound against the plain sound. |
+| **Output** | The level coming out. |
+| **Natural / Linear** | Natural, like an analogue filter, the least delay (11 ms); Linear keeps every frequency's timing (96 ms at Normal, 181 at High, 352 at Highest), with a little pre-echo before sharp sounds. |
+| **Quality** | Normal, High, Highest: a longer filter for finer detail in the bass. More work for the computer. |
+| **Bypass** | The plain sound, to compare. |
+
+> **In Kalibre:** its window has its own controls for its sliders, so
+> REAPER's slider panel starts folded away above it: **Show Sliders (7)**
+> opens it (each slider can be automated, MIDI-learned or modulated from
+> either), and the song remembers which. Where its window says "REAPER makes
+> up for" its delay, Kalibre does.
+
+![Filter Drawer in the rack, flat, its sliders folded away](guide/filter-drawer.png)
+
+*Tried in tests: flat, it leaves a sound exactly as it was, 512 samples
+later, as it says. Its drawing is untried in Kalibre by hand.*
+
+### EQ Drawer
+
+**Draw an EQ** (KallumS/EQ-Drawer): pencil in the curve you want and, when
+you let go, it finds the bands that make it (bells, shelves and cuts, as an
+engineer would set them), then you can move any band by hand or automate
+it. A hump gives one bell; a smile a low shelf, a dip and a high shelf; a
+wall down to the floor at 60 Hz one steep low cut. The yellow line is what
+you hear, a thin grey line what you drew where the bands can't follow; the
+status line says how close ("Within 0.3 dB of your drawing on average"). An
+audio effect.
+
+Up to **twelve bands**, each a Bell, Low Shelf, High Shelf, Low Cut or High
+Cut (12, 24 or 48 dB an octave), each with its type, frequency, gain and
+width as sliders. **Bands** (8 to start) sets how many the fit may use.
+With the **Bands** tool (A): drag a band's dot to move it, scroll over it to
+widen it, double-click a dot to remove it or the canvas to add one; the
+chosen band's settings show on the left.
+
+The **tools** are Photoshop's, with its keys: Move (V), Select (M; drag its right edge to spread or squeeze, its top edge to make it deeper or shallower), Pencil (N), Brush (B), Line (U), Eraser (E), Smooth (R), Smudge (Shift-R), and Photoshop's Dodge and Burn as Boost (O) and Cut (Shift-O). `[` and `]` change the brush's size, the number keys its strength; **Space** switches between the effect and the plain sound. Every stroke is one step of its own **Undo**. Its menus add **Bands**: Fit Again (⌘F), Fewer Bands, More Bands,
+Remove Band, Remove All Bands.
+
+| Control | Does |
+| --- | --- |
+| **Amount** | How much of the boosts and cuts (the low and high cuts stay). |
+| **Output** | The level coming out. |
+| **Natural / Linear** | Natural: no delay, each band's shape kept true up to the top of the range (no oversampling). Linear: every frequency's timing kept, about 0.4 s of delay. |
+| **Bypass** | The plain sound, exactly. |
+
+With no bands, what comes out is exactly what went in; every change glides
+over 10 ms, so drawing and automation never click.
+
+> **In Kalibre:** its window has its own controls for its sliders, so
+> REAPER's slider panel starts folded away above it: **Show Sliders (52)**
+> opens it (each slider can be automated, MIDI-learned or modulated from
+> either), and the song remembers which. Where its window says "REAPER makes
+> up for" its delay, Kalibre does. Open, its 52 sliders (four a band)
+> show eight at a time and scroll. 1.0.1 fits quick, rough drawings
+> better: a band that hardly helps is taken back and the next goes
+> elsewhere, so a jagged edge no longer uses up the bands (the UAT of 3
+> December: a quickly drawn smile went from 3 bands, 2.3 dB away, to 7,
+> 0.7 dB away). 1.0.2 makes a tall, narrow bell earn its place, as it was
+> always meant to: where a broader one does nearly as well, the fit
+> chooses it.
+
+![EQ Drawer in the rack, flat, its sliders folded away](guide/eq-drawer.png)
+
+*Tried in tests: flat, it leaves a sound exactly as it was, with no delay.
+Its drawing and fitting are untried in Kalibre by hand.*
+
+### Waveshape Drawer
+
+**Draw a distortion** (KallumS/Waveshape-Drawer): a curve of what each level
+coming in comes out as. Across is the level coming in (the bottom of the
+wave at the left, silence in the middle, the top at the right), up is the
+level going out; the diagonal is **Clean**. Flatter at the ends squashes
+loud parts (saturation, clipping), folding back folds them (a wavefolder),
+lifting the left half turns the bottom of the wave up (an octave up).
+Behind it the levels coming in, and under it the **harmonics** a full-level
+sine comes out with ("37% distortion: mostly odd harmonics"). An audio
+effect.
+
+The **tools** are Photoshop's, with its keys: Move (V), Select (M; drag its right edge to spread or squeeze, its top edge to make it deeper or shallower), Pencil (N), Brush (B), Line (U), Eraser (E), Smooth (R), Smudge (Shift-R), and Photoshop's Dodge and Burn as Louder (O) and Quieter (Shift-O). `[` and `]` change the brush's size, the number keys its strength; **Space** switches between the effect and the plain sound. Every stroke is one step of its own **Undo**. **Mirror** (on at first) copies what you
+draw on one half to the other, upside down, for odd harmonics only (tape,
+most saturation); off, each half its own way, for a tube's or a diode's
+even ones.
+
+**The library**: Clean, Soft Clip, Hard Clip, Tape, Tube, Fuzz, Wavefolder,
+Octave Up, Half Wave, Bit Crush, Second Harmonic, Third Harmonic, Crossover,
+Expander, Diode, Square, and your own.
+
+| Control | Does |
+| --- | --- |
+| **Drive** | The level into the curve, −12 to +36 dB: further along it, more distortion. |
+| **Bias** | Moves the level up or down, ±50%: even a symmetrical curve then adds octaves, as a tube. |
+| **Mix** | The bent sound against the plain sound, in time. |
+| **Output** | The level coming out. |
+| **Oversampling** | Off, 2×, 4× (at first) or 8×: keeps the harmonics distortion makes above hearing from folding back as harsh tones. 1.4 ms of delay at 2×, 1.6 ms at 4× or 8×. |
+| **Soft Clip Output** | Rounds off what comes out so it never goes over full level (off at first). |
+| **Bypass** | The plain sound, to compare. |
+
+> **In Kalibre:** its window has its own controls for its sliders, so
+> REAPER's slider panel starts folded away above it: **Show Sliders (7)**
+> opens it (each slider can be automated, MIDI-learned or modulated from
+> either), and the song remembers which. Where its window says "REAPER makes
+> up for" its delay, Kalibre does.
+
+![Waveshape Drawer in the rack, Clean, its sliders folded away](guide/waveshape-drawer.png)
+
+*Tried in tests: Clean, it leaves a sound as it was to −44 dB (its
+oversampling filters' own small difference), 75 samples later, as it says.
+Its drawing is untried in Kalibre by hand.*
+
+### Legato Creator
+
+**Legato for a sample library that hasn't got it**, made from the library's
+own sound (KallumS/Legato-Creator). Without legato every note of a line
+starts afresh, with its own bow scratch or tongued start, the old note
+ringing on under it. Legato Creator joins them as a legato patch does: the
+old note glides into the new one, the new note's attack is hidden, the
+loudness carries across, and the old note stops ringing. The glide is the
+end of the old note, cut into single cycles of its own waveform and laid
+down at the new pitch, so it keeps the instrument's own colour.
+
+It's two devices, one either side of the instrument:
+
+```
+[MIDI] → [Legato Creator MIDI] → [your instrument] → [Legato Creator] → out
+```
+
+**Legato Creator MIDI** goes before the instrument (Add > Kalibre > MIDI
+Effects): it changes nothing, and hands your notes to **Legato Creator**,
+after the instrument (Add > Kalibre > Audio Effects), which does the work.
+They find each other by track: nothing to set. Its window says where the
+notes are coming from (or, in red, that none are, and what to do), what it
+has done ("Joined 12 notes. Left 3 alone: 2 in chords, 1 leap over 12
+semitones"), and the last six seconds as grey bars, each join a yellow
+line.
+
+A note is joined when it makes a line: one note held (or just let go,
+within *Gap allowed*), a different note, no more than *Largest leap* away.
+**Chords, notes struck together, repeated notes, wider leaps and notes
+after a rest are left exactly as the instrument plays them.** Fast runs
+work.
+
+| Setting | Does |
+| --- | --- |
+| **Transition time** | How long a change of note takes, 20 to 250 ms. 90 ms is a natural finger change on strings; shorter for runs and woodwinds. |
+| **Style** | **Legato**: the pitch changes in the middle, like a finger or a slur. **Slide**: the whole way, two and a half times as long, an audible portamento. **By Velocity**: soft notes (under 64) slide, harder ones are quicker the harder you play. |
+| **Attack hide** | How long the new note's own attack is covered, 30 to 300 ms. 100 ms suits most strings. |
+| **Loudness dip** | How much quieter the middle of a change is, 0 to 6 dB. |
+| **Old note cut** | How far the old note's ringing under the new one is taken down, 0 to 40 dB. |
+| **Largest leap** | The widest interval joined, 1 to 24 semitones. |
+| **Gap allowed** | How long after a note ends a new one still counts as joined, 0 to 250 ms. |
+
+It looks 250 ms ahead, so its glide can start before the new note and land
+on it. Kalibre plays the track that much earlier to make up for it, so it's
+in time on playback and in exports; **played live through it you'll hear
+it 250 ms late**: record first, or switch it off while you play. One line
+per track (put divisi on tracks of their own); pitched, sustained
+instruments only; it can't add the noise of a real slur, only the old
+note's sound moved.
+
+> **In Kalibre:** its settings are above its window, as REAPER shows them
+> (Kalibre's other JSFX draw their own); each can be automated, MIDI-learned
+> or modulated. The halves find each other through Kalibre telling each JSFX
+> which track it's on, as REAPER's `get_host_placement` does, so a Legato
+> Creator on the violins and another on the cellos each hear only their own
+> track. Its window's "which REAPER makes up for on playback" is Kalibre,
+> here.
+
+![Legato Creator MIDI and Legato Creator in the rack (in a song your instrument goes between them)](guide/legato-creator.png)
+
+*Tried in tests: a line on one track joined, nothing heard on another
+track's pair. Not yet heard with a real library.*
 
 ### Transient Shuffler
 

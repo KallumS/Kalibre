@@ -17,6 +17,8 @@ std::string get_gmem_identifier (ysfx_t*);
 extern "C" double* __NSEEL_RAMAllocGMEM (double*** blocks, unsigned int w);
 // ysfx's export_buffer_to_project, filled in by cmake/App.cmake to call this.
 extern "C" int (*kalibre_export_buffer_to_project) (void* fx, const double* interleaved, long long frames, int channels, double rate, int track);
+// ysfx's get_host_placement, filled in by cmake/App.cmake to call this (decision 0153).
+extern "C" double (*kalibre_get_host_placement) (void* fx, double* chain, double* flags);
 
 namespace kal
 {
@@ -43,6 +45,21 @@ const std::vector<JsfxSpec>& jsfxDevices()
         // Asked for on 29 November (decision 0147): CC curves played while keys are held, so no third hand rides the mod wheel.
         { "autocc", "AutoCC", "AutoCC.jsfx", DeviceRole::MidiFx, 0, 400, 360, 0xff23272e,
           "Plays CC curves while you hold keys: CC1, CC11 and more rise, sustain and fall with each note, as an orchestral player's would." },
+        // Asked for on 2 December (decision 0153): legato from a library's own sound, in two halves either
+        // side of the instrument, which find each other by track; and a sound drawn like a picture.
+        { "legato-creator-midi", "Legato Creator MIDI", "legato-creator/Legato Creator MIDI.jsfx", DeviceRole::MidiFx, 0, 420, 64, 0xff23272e,
+          "Before the instrument: hands your notes to Legato Creator, after it, on this track." },
+        { "legato-creator", "Legato Creator", "legato-creator/Legato Creator.jsfx", DeviceRole::AudioFx, 1, 640, 300, 0xff23272e,
+          "After the instrument: legato for a library without it, from the library's own sound. Put Legato Creator MIDI before the instrument." },
+        { "audio-drawer", "Audio Drawer", "audio-drawer/Audio Drawer.jsfx", DeviceRole::Instrument, 5, 1040, 680, 0xff23272e,
+          "Draw a sound with Photoshop's tools, as one cycle of an oscillator or a sample, and play it from the keys." },
+        // Asked for on 3 December (decision 0154): a filter, an EQ and a distortion, each drawn as a curve.
+        { "filter-drawer", "Filter Drawer", "filter-drawer/Filter Drawer.jsfx", DeviceRole::AudioFx, 1, 1040, 640, 0xff23272e,
+          "Draw a filter: how loud each frequency comes through, pencilled, painted and smudged with Photoshop's tools.", true },
+        { "eq-drawer", "EQ Drawer", "eq-drawer/EQ Drawer.jsfx", DeviceRole::AudioFx, 1, 1100, 680, 0xff23272e,
+          "Draw an EQ curve and it finds the bands that make it, bells, shelves and cuts, to move by hand or automate.", true },
+        { "waveshape-drawer", "Waveshape Drawer", "waveshape-drawer/Waveshape Drawer.jsfx", DeviceRole::AudioFx, 0.1, 1040, 640, 0xff23272e,
+          "Draw a distortion: what each level coming in comes out as, saturation, clipping or folding, as a curve.", true },
     };
     return list;
 }
@@ -127,6 +144,7 @@ public:
         return (float) fromYsfx (i >= 0 ? (double) i : text.getDoubleValue());
     }
 
+    const StringArray& choices() const { return names; }   // an enum's names, or none
     bool syncing = false;   // set while the device itself moves it, so it isn't sent back
     String getParameterID() const override { return "slider" + String (index + 1); }
     String getName (int max) const override { return name.substring (0, max); }
@@ -152,6 +170,7 @@ private:
 class JsfxProcessor;
 std::mutex liveLock;
 std::vector<JsfxProcessor*> live;   // every JSFX open, for their shared memory
+thread_local JsfxProcessor* running = nullptr;   // the one this thread is running now (no lock: the audio thread asks)
 
 class JsfxProcessor : public AudioPluginInstance, private Timer
 {
@@ -202,8 +221,13 @@ public:
 
     ysfx_t* effect() const { return fx; }
     const String& loadError() const { return error; }
+    // Where it is, as REAPER's get_host_placement says (decision 0153): its track, from 0
+    // (-1 the master), and its place in the track's chain. Set by the engine on each sync.
+    std::atomic<int> placeTrack { 0 }, placeChain { 0 };
     const JsfxSpec& specification() const { return spec; }
-    int editorWidth = 0, editorHeight = 0;   // the window's size, kept with the project
+    int editorWidth = 0, editorHeight = 0;   // the window's size, kept with the project (its drawing's, without the sliders)
+    int slidersShown = -1;                   // the slider panel open (1) or folded (0); -1: as its kind starts (0154)
+    SliderParameter* slider (int i) const { return i >= 0 && i < ysfx_max_sliders ? params[(size_t) i] : nullptr; }
 
     void markHostChange (int slider)
     {
@@ -272,8 +296,10 @@ public:
             ysfx_send_midi (fx, &ev);
         }
         midi.clear();
+        running = this;
         ysfx_process_float (fx, buffer.getArrayOfReadPointers(), buffer.getArrayOfWritePointers(),
                             (uint32_t) getTotalNumInputChannels(), (uint32_t) getTotalNumOutputChannels(), (uint32_t) buffer.getNumSamples());
+        running = nullptr;
         // What it sends goes on: Midi Evolver's notes to the instrument after it.
         ysfx_midi_event_t out;
         while (ysfx_receive_midi (fx, &out)) midi.addEvent (out.data, (int) out.size, (int) jmin<uint32_t> (out.offset, (uint32_t) jmax (0, buffer.getNumSamples() - 1)));
@@ -307,6 +333,7 @@ public:
         root.setProperty ("version", 1, nullptr);
         root.setProperty ("editorWidth", editorWidth, nullptr);
         root.setProperty ("editorHeight", editorHeight, nullptr);
+        root.setProperty ("slidersShown", slidersShown, nullptr);
         if (state)
         {
             ValueTree sliders ("sliders");
@@ -325,6 +352,7 @@ public:
         if (! root.hasType ("jsfx") || (int) root.getProperty ("version") != 1) return;
         editorWidth = root.getProperty ("editorWidth", 0);
         editorHeight = root.getProperty ("editorHeight", 0);
+        slidersShown = root.getProperty ("slidersShown", -1);
         std::vector<ysfx_state_slider_t> sliders;
         const auto st = root.getChildWithName ("sliders");
         for (int i = 0; i < ysfx_max_sliders; ++i)
@@ -474,6 +502,144 @@ void SliderParameter::setValue (float v)
 
 //==============================================================================
 // The window: the JSFX's @gfx and nothing else, at the size it asks for.
+// The sliders a JSFX shows (not hidden with "-"), as REAPER shows them above its
+// window (decision 0153): Legato Creator's settings are there and nowhere else. A row
+// each, its name, the control (a list for a choice) and its value; each moves the
+// slider's parameter, so automation, MIDI learn and last touched follow.
+class SliderPanel : public Component, private Timer
+{
+public:
+    explicit SliderPanel (JsfxProcessor& p) : proc (p)
+    {
+        for (int i = 0; i < ysfx_max_sliders; ++i)
+        {
+            auto* param = p.slider (i);
+            if (param == nullptr || ! ysfx_slider_is_initially_visible (p.effect(), (uint32_t) i)) continue;
+            auto* row = rows.add (new Row());
+            row->param = param;
+            row->name.setText (param->getName (64), dontSendNotification);
+            row->name.setColour (Label::textColourId, theme::textSecondary);
+            row->name.setFont (theme::font (theme::smallPoints));
+            content.addAndMakeVisible (row->name);
+            if (! param->choices().isEmpty())
+            {
+                row->list = std::make_unique<ComboBox>();
+                row->list->setTitle (param->getName (64));
+                for (int k = 0; k < param->choices().size(); ++k) row->list->addItem (param->choices()[k], k + 1);
+                row->list->onChange = [row]
+                {
+                    const int k = row->list->getSelectedItemIndex();
+                    if (k < 0 || row->syncing) return;
+                    row->param->beginChangeGesture();
+                    row->param->setValueNotifyingHost ((float) row->param->fromYsfx ((double) k));
+                    row->param->endChangeGesture();
+                };
+                content.addAndMakeVisible (*row->list);
+            }
+            else
+            {
+                row->knob = std::make_unique<Slider> (Slider::LinearHorizontal, Slider::TextBoxRight);
+                auto* s = row->knob.get();
+                s->setTitle (param->getName (64));
+                s->setRange (0.0, 1.0, 0.0);
+                s->setTextBoxStyle (Slider::TextBoxRight, false, theme::px (64), theme::px (20));
+                s->textFromValueFunction = [row] (double v) { return row->param->getText ((float) v, 0); };
+                s->valueFromTextFunction = [row] (const String& t) { return (double) row->param->getValueForText (t); };
+                s->setDoubleClickReturnValue (true, row->param->getDefaultValue());
+                s->onDragStart = [row] { row->param->beginChangeGesture(); };
+                s->onValueChange = [row] { if (! row->syncing) row->param->setValueNotifyingHost ((float) row->knob->getValue()); };
+                s->onDragEnd = [row] { row->param->endChangeGesture(); };
+                content.addAndMakeVisible (*s);
+            }
+        }
+        // Folded or open (0154): the Drawers draw their own controls for these, so they start folded.
+        open = p.slidersShown >= 0 ? p.slidersShown == 1 : ! p.specification().ownControls;
+        fold.setTitle ("Sliders");
+        fold.onClick = [this]
+        {
+            open = ! open;
+            proc.slidersShown = open ? 1 : 0;
+            update();
+            if (onFolded) onFolded();
+        };
+        addAndMakeVisible (fold);
+        viewport.setViewedComponent (&content, false);
+        viewport.setScrollBarsShown (true, false);
+        addChildComponent (viewport);
+        update();
+        pull();
+        startTimerHz (15);
+    }
+
+    std::function<void()> onFolded;   // its window grows or shrinks with it
+    int count() const { return rows.size(); }
+    static int rowHeight() { return theme::px (26); }
+    static constexpr int mostRows = 8;   // more than this scroll (EQ Drawer's 52)
+    int idealHeight() const
+    {
+        if (rows.isEmpty()) return 0;
+        const int strip = theme::px (28);
+        return open ? strip + jmin (rows.size(), mostRows) * rowHeight() + theme::px (8) : strip;
+    }
+
+    void paint (Graphics& g) override { g.fillAll (theme::sunken); }
+    void resized() override
+    {
+        auto r = getLocalBounds().reduced (theme::px (8), 0);
+        auto strip = r.removeFromTop (theme::px (28));
+        fold.setBounds (strip.withSizeKeepingCentre (fold.idealWidth(), theme::px (22)).withX (strip.getX()));
+        viewport.setBounds (r.withTrimmedBottom (theme::px (4)));
+        const int w = viewport.getWidth() - (rows.size() > mostRows ? viewport.getScrollBarThickness() : 0);
+        content.setSize (jmax (0, w), rows.size() * rowHeight());
+        auto c = content.getLocalBounds();
+        const int nameWidth = jmin (theme::px (170), c.getWidth() / 3);
+        for (auto* row : rows)
+        {
+            auto line = c.removeFromTop (rowHeight());
+            row->name.setBounds (line.removeFromLeft (nameWidth));
+            if (row->list) row->list->setBounds (line.withSizeKeepingCentre (jmin (line.getWidth(), theme::px (220)), theme::px (22)).withX (line.getX()));
+            if (row->knob) row->knob->setBounds (line);
+        }
+    }
+
+private:
+    struct Row
+    {
+        SliderParameter* param = nullptr;
+        Label name;
+        std::unique_ptr<Slider> knob;
+        std::unique_ptr<ComboBox> list;
+        bool syncing = false;
+    };
+    JsfxProcessor& proc;
+    OwnedArray<Row> rows;
+    Component content;
+    Viewport viewport;
+    theme::HouseButton fold { "Show Sliders", "REAPER's sliders for this effect. Each can be automated; a Drawer's window has the same controls." };
+    bool open = true;
+
+    void update()
+    {
+        fold.setButtonText (open ? "Hide Sliders" : "Show Sliders (" + String (rows.size()) + ")");
+        viewport.setVisible (open);
+        resized();
+    }
+
+    // What the slider is now (automation, the JSFX itself, undo), shown unless held.
+    void pull()
+    {
+        if (! open) return;
+        for (auto* row : rows)
+        {
+            row->syncing = true;
+            if (row->knob && ! row->knob->isMouseButtonDown()) row->knob->setValue (row->param->getValue(), dontSendNotification);
+            if (row->list) row->list->setSelectedItemIndex ((int) std::lround (row->param->toYsfx (row->param->getValue())), dontSendNotification);
+            row->syncing = false;
+        }
+    }
+    void timerCallback() override { pull(); }
+};
+
 class JsfxEditor : public AudioProcessorEditor, public DragAndDropTarget
 {
 public:
@@ -487,7 +653,7 @@ public:
     void itemDropped (const SourceDetails& d) override
     {
         if (! view) return;
-        const auto p = d.localPosition - view->getPosition();
+        const auto p = d.localPosition - view->getPosition();   // under the slider panel, when there is one
         // During Kalibre's own drag the mouse belongs to where it started, so the
         // window hasn't followed it: told where it was let go first, so a JSFX that
         // puts a file where it lands (Transient Shuffler's rows) puts it there.
@@ -503,6 +669,14 @@ public:
         uint32_t dim[2] { (uint32_t) s.minWidth, (uint32_t) s.minHeight };
         if (p.loadError().isEmpty())
         {
+            sliders = std::make_unique<SliderPanel> (p);
+            if (sliders->count() > 0) addAndMakeVisible (*sliders);
+            sliders->onFolded = [this]
+            {
+                const int drawing = drawingHeight;   // kept: the limits may resize the window first
+                setResizeLimits (proc.specification().minWidth, proc.specification().minHeight + panelHeight(), 4096, 4096);
+                setSize (getWidth(), drawing + panelHeight());
+            };
             view = std::make_unique<YsfxGraphicsView>();
             view->setEffect (p.effect());
             addAndMakeVisible (*view);
@@ -515,23 +689,32 @@ public:
             message.setColour (Label::textColourId, Colour (0xffdde1e7));
             addAndMakeVisible (message);
         }
+        const int top = panelHeight();
         const int w = p.editorWidth > 0 ? p.editorWidth : (int) jmax<uint32_t> (dim[0], (uint32_t) s.minWidth);
-        const int h = p.editorHeight > 0 ? p.editorHeight : (int) jmax<uint32_t> (dim[1], (uint32_t) s.minHeight);
+        drawingHeight = p.editorHeight > 0 ? p.editorHeight : (int) jmax<uint32_t> (dim[1], (uint32_t) s.minHeight);
+        const int h = drawingHeight + top;
         setResizable (true, false);
-        setResizeLimits (s.minWidth, s.minHeight, 4096, 4096);
+        setResizeLimits (s.minWidth, s.minHeight + top, 4096, 4096);
         setSize (w, h);
     }
 
     void paint (Graphics& g) override { g.fillAll (Colour (proc.specification().background)); }
     void resized() override
     {
-        if (view) view->setBounds (getLocalBounds());
+        auto r = getLocalBounds();
+        if (sliders && sliders->count() > 0) sliders->setBounds (r.removeFromTop (panelHeight()));
+        if (view) view->setBounds (r);
+        drawingHeight = r.getHeight();
         message.setBounds (getLocalBounds().reduced (24));
     }
 
+    int panelHeight() const { return sliders ? sliders->idealHeight() : 0; }
+
 private:
     JsfxProcessor& proc;
+    std::unique_ptr<SliderPanel> sliders;
     std::unique_ptr<YsfxGraphicsView> view;
+    int drawingHeight = 0;   // the JSFX's own window, under the sliders
     Label message;
 };
 
@@ -563,6 +746,50 @@ int exportBuffer (void* fx, const double* interleaved, long long frames, int cha
     return 1;
 }
 } // namespace
+
+namespace
+{
+// Which track a JSFX is on (decision 0153). On the audio thread it's the one running
+// there; from its window (the message thread) it's looked up.
+double placementOf (void* fx, double* chain, double* flags)
+{
+    JsfxProcessor* p = running != nullptr && (void*) running->effect() == fx ? running : nullptr;
+    if (p == nullptr && ! MessageManager::existsAndIsCurrentThread()) return 0;
+    if (p == nullptr)
+    {
+        const std::lock_guard<std::mutex> g (liveLock);
+        for (auto* x : live) if ((void*) x->effect() == fx) p = x;
+    }
+    if (p == nullptr) return 0;
+    *chain = p->placeChain.load();
+    *flags = 0;
+    return p->placeTrack.load();
+}
+// In place before any JSFX runs: ysfx's pointer is constant-initialised to null, ours set here.
+const bool placementHooked = (kalibre_get_host_placement = &placementOf, true);
+} // namespace
+
+void setJsfxPlacement (AudioPluginInstance& p, int track, int chain)
+{
+    ignoreUnused (placementHooked);
+    if (auto* j = dynamic_cast<JsfxProcessor*> (&p))
+    {
+        j->placeTrack = track;
+        j->placeChain = chain;
+    }
+}
+
+String jsfxLoadError (AudioPluginInstance& p)
+{
+    auto* j = dynamic_cast<JsfxProcessor*> (&p);
+    return j != nullptr ? j->loadError() : String();
+}
+
+int jsfxPlacement (AudioPluginInstance& p)
+{
+    auto* j = dynamic_cast<JsfxProcessor*> (&p);
+    return j != nullptr ? j->placeTrack.load() : -100;
+}
 
 void setJsfxExportHandler (JsfxExport handler)
 {
@@ -601,7 +828,10 @@ bool setJsfxSlider (AudioProcessorParameter& p, double value)
 double jsfxVariable (AudioPluginInstance& p, const char* name)
 {
     auto* j = dynamic_cast<JsfxProcessor*> (&p);
-    return j && j->effect() ? (double) ysfx_read_var (j->effect(), name) : 0.0;
+    if (! j || ! j->effect()) return 0.0;
+    // A name the effect hasn't got is 0 (ysfx_read_var would read through nothing).
+    const auto* v = ysfx_find_var (j->effect(), name);
+    return v != nullptr ? (double) *v : 0.0;
 }
 
 double jsfxMemory (AudioPluginInstance& p, unsigned int address)

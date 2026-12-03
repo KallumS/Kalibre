@@ -387,6 +387,7 @@ asks to save first). Its activity log starts by saying it's a random song.
 | **Return** | Takes sends from other tracks (reverbs, delays). | Track > Add Return |
 | **Summing Track** | Armed, it records the master as it plays, from where recording starts. | Track > Add Summing Track |
 | **Cue Track** | After the master: its plug-ins, pan and mono are heard but never exported. One per song. | Track > Add Cue Track |
+| **Clip Launcher Track** | Plays the Clip Launcher, a grid of clips that loop in time with the song: its instrument, which can't be changed; audio effects go after it. [Section 9](#clip-launcher). | Track > Add Clip Launcher Track |
 | **Master** | Where everything ends. Always there. | |
 
 You can have up to 1000 tracks. Right-click in the empty space under the
@@ -426,7 +427,7 @@ One menu for everything going in and out, each choice ticked:
 | --- | --- |
 | **New Version** | A new version of the track: its own clips and its own plug-ins. |
 | **Show Takes / Hide Takes** | The lanes of recorded takes, for comping ([Section 11](#comping-takes)). |
-| **Add Track, Folder, Return, Summing Track, Cue Track** | A new track under this one. |
+| **Add Track, Folder, Return, Summing Track, Clip Launcher Track, Cue Track** | A new track under this one. |
 | **Put in a Folder / Take Out of Its Folder** | |
 | **Rename…** | |
 | **Colour** | The track's colour. |
@@ -871,7 +872,7 @@ Plug-ins tab onto a track, or straight into the **Devices** tab of the lower
 zone: the rack is outlined while you drag, and the plug-in goes between the
 ones either side of where you let go (MIDI effects still come first, then
 instruments, then audio effects). With no track chosen, a new track is made
-for it.
+for it. The rack moves along to show the one you added.
 
 Every list of plug-ins to choose from is in the same three parts, **MIDI
 Effects**, **Instruments** and **Audio Effects**, each under its heading and
@@ -910,7 +911,7 @@ deleted since its scan) is left out, and the message line says so.
 | **Match** | Match Loudness: keeps what comes out as loud as what goes in (short-term loudness, LUFS-S). The amount is shown beside it. |
 | **👁** (the eye) | **Window Off**: its window isn't made, which lets go of the memory it takes (often the most a plug-in uses) and the processor time it spends drawing itself. It still plays, with all its settings; the eye is struck through and lit. Click it again to see the window. Kept with the song, for each plug-in. Off by default: every plug-in shows its window until you turn it off. Plug-ins only, not Kalibre's own devices. |
 | **📷** (the camera) | A picture of its window for the browser's Plug-ins tab: shown at its own size for a moment, photographed, put back ([Plug-in pictures](#plug-in-pictures)). Plug-ins only, not Kalibre's own devices. |
-| **⧉** | Move its window out of the rack into a window of its own, and back. |
+| **⧉** | Move its window out of the rack into a window of its own, and back. Its place in the rack keeps its width meanwhile, so ⧉ stays where it was. |
 | **…** | **Move Left**, **Move Right**, **Sidechain From** (another track), **Its Other Outputs as Tracks**, **Automate the Last Touched Control**, **Modulate the Last Touched Control**, **Remove**. |
 
 Each plug-in's window is drawn inside the rack, fitted to the lower zone:
@@ -1018,6 +1019,7 @@ what it makes into your song, is in **[the devices manual](DEVICES.md)**.
 | **Kalibre Synth** | Instrument | A simple synthesiser. |
 | **Kalibre Drums** | Instrument | A drum kit: pads of samples or plug-ins, with its own steps that play with the song or drag out to the timeline. [Below](#kalibre-drums). |
 | **Drum Pads** | Instrument | 128 pads, one for each note, sixteen shown: each a sample or a plug-in, with its own volume, pan, mute, solo and choke group. [Below](#drum-pads). |
+| **Clip Launcher** | A track's instrument | A grid of clips (samples, or clips from the arrangement rendered to audio) that loop in time with the song while it plays; buttons on each clip, column and row choose which. Not under + Add: **Track > Add Clip Launcher Track**. [Below](#clip-launcher). |
 | **Kalibre Sampler** | Instrument | Plays a sample three ways (**Mode**): **Keys**, across the keyboard; **Slices**, cut at its hits, a key each from the root note up; **Granular**, as many short grains, so **Speed** changes how fast it plays without changing its pitch (0 holds it still). [Below](#kalibre-sampler). |
 | **Trombolese** | Instrument | A physical model of a trombone crossed with an oboe: one note at a time, sliding between held notes; Bore and Reed morph, the mod wheel on the bore. In tune from note 34 to 84. |
 | **Hardware Insert** | Effect | Outboard gear in the chain: out to the interface and back, its round trip measured. |
@@ -1031,6 +1033,16 @@ what it makes into your song, is in **[the devices manual](DEVICES.md)**.
 | **Modulators**: LFO, ADSR Envelope, ADR Envelope, Envelope Follower, Wavetable | Modulator | Move any control of the track's plug-ins up and down by themselves; shown at the left of the rack. [Section 12](#modulators). |
 | **Midi Evolver**, **Transient Shuffler**, **Reese Basser**, **Reverberator**, **Instrument Creator** | Various | The family's JSFX, exactly as REAPER runs them, each with its own window. Their sliders are parameters you can automate. |
 | **AutoCC** | MIDI effect | Plays CC curves while you hold keys, so you needn't ride the mod wheel: CC1, CC11, CC7, CC21 and up to three of your own rise, hold and fall with each note. Put it before the instrument; choose Strings, Brass or Woodwinds in its window. [In detail](DEVICES.md#autocc). |
+| **Legato Creator MIDI** and **Legato Creator** | MIDI effect, then audio effect | Legato for a library without it, from the library's own sound: put Legato Creator MIDI before the instrument and Legato Creator after it, on the same track; they find each other. Its settings (Transition time, Style, Attack hide…) are above its window. Adds 250 ms of delay, made up for on playback. [In detail](DEVICES.md#legato-creator). |
+| **Audio Drawer** | Instrument | Draw a sound with Photoshop's tools (brush, eraser, smudge, clone…), start from its library of shapes and sounds or drop in a file, and play it from the keys as an oscillator or a sample. [In detail](DEVICES.md#audio-drawer). |
+| **Filter Drawer** | Audio effect | Draw a filter: how loud each frequency comes through, over the sound's spectrum, with the same tools. [In detail](DEVICES.md#filter-drawer). |
+| **EQ Drawer** | Audio effect | Draw an EQ curve and it finds the bands (bells, shelves, cuts) that make it; move them by hand or automate them. [In detail](DEVICES.md#eq-drawer). |
+| **Waveshape Drawer** | Audio effect | Draw a distortion: what each level coming in comes out as, from gentle tape to fuzz and wavefolding. [In detail](DEVICES.md#waveshape-drawer). |
+
+A JSFX's own settings (REAPER's sliders) are shown above its window. The
+Drawers' windows have their own controls for them, so there they start
+folded away: **Show Sliders** opens them, **Hide Sliders** folds them; the
+song remembers which. More than eight scroll.
 | **Midular**, **MIDI Production Center** | MIDI effects | MIDI samplers: right-click > **Load the Chosen MIDI Clip** (MIDI Production Center's own **Load Item** button works too). The phrase is saved with the song. |
 | **Starting Blocks**, **Starting Blocks Notation**, **Midi Catalogue** | MIDI effects | Ideas to start from, in their own windows. **Audition** and **Play with the Song** play through the instrument after them; **Insert at Cursor** puts the block on the track at the playhead (Midi Catalogue's sections a track per instrument). |
 | **Good Idea** | MIDI effect | Ideas for starting a track. **Insert** puts the idea in the song at the playhead; drums on channel 10. |
@@ -1163,6 +1175,69 @@ On its track the **drum grid** (Editor > Drums) has a row for each pad with
 a sound, named as it's named, and its Random puts every hit on one. Every
 change in Drum Pads is one undo step; which sixteen are shown is kept with
 the song.
+
+### Clip Launcher
+
+![A Clip Launcher track's launcher in the device rack: loops and a rendered riff, some on](guide/clip-launcher.png)
+
+Not a place to build a song, as in Ableton or Bitwig: a grid of 8 × 8 clips that
+**play over and over in time with the song while it plays**, and buttons to
+choose which. It's a kind of track: **Track > Add Clip Launcher Track** (or
+right-click a track or the empty space under them). The launcher is the
+track's instrument and can't be removed or changed; **+ Add** puts audio
+effects after it, as on any track. The track isn't armed or recorded into;
+to get its sound onto a track as audio, bounce or record it as you would
+any other.
+
+**Putting clips in.** Drag onto a slot:
+
+- a **sample**, from the browser's Sounds tab or the Finder (several at once
+  fill the slots down the column);
+- a **clip from the arrangement**: drag it down out of the arrangement onto
+  the slot. A MIDI clip is **rendered to audio** through its track's
+  plug-ins, as you hear it; an audio clip as it plays (its fades and
+  warp). The clip stays where it was in the song. Choose the launcher's
+  track first, so the launcher is showing: pressing the clip shows its own
+  track for a moment, and the launcher comes back as the clip leaves the
+  arrangement. Dropped on a slot that has a clip, it takes its place.
+
+Or click an empty slot to choose a sound file.
+
+**How long a clip is.** A sample's length in beats comes from its tempo, written
+in its name ("Drums 120bpm") or heard in its hits; with neither, from the
+song's tempo. A clip from the arrangement is exactly as long as it was. A
+clip is stretched like tape to fill its beats at the song's tempo, so it
+stays in time if you change the tempo (a loop recorded at another tempo
+plays higher or lower). Right-click a clip > **Length** to change it.
+
+**Choosing what plays.** Clips lit yellow play while the song plays.
+
+| Click | Does |
+| --- | --- |
+| **A clip** | On or off. |
+| **A column's number** (1, 2…) | All its clips on; if they're all on already, all off. Outlined yellow when some are on. |
+| **A row's letter** (A, B…) | The same across the row. |
+| Option-click **a number or letter** | Only that column or row plays: every other clip off. |
+| Right-click a number or letter | **All On**, **All Off**, **Only This Column** (or Row). |
+| Right-click a clip | **Choose a Sound…**, **Length**, **Volume**, **Show in Finder**, **Remove**. |
+
+Every clip is **locked to the song's beats from bar 1**: a 4-bar loop starts
+again at bars 1, 5, 9… So a clip switched on mid-song comes in at the right
+place, as if it had been playing all along, and the loop range and jumps
+keep it in step. Switching one on or off fades it in 5 ms, so it never
+clicks; a line along a playing clip shows where in it the song is. When the
+rack is short, a long name is cut short: rest the pointer on the clip to read it. When the
+song stops, the clips stop. Each change is one undo step, and the clips and
+which are on are saved with the song.
+
+**Exporting.** An export has the clips that are on, exactly as they play
+with the song, and not those that are off. Which are on is a setting, not a
+performance: switching clips while the song plays isn't recorded, so the
+export has whichever are on when you export. The launcher's clips don't
+make the song longer: an export ends at the bar after the last clip in the
+arrangement, or at the end of the loop range when it's on. For a song made
+only in the launcher, set the loop range to how long it should be. With
+**Record the Tail**, the launcher stops at the end and the rest rings on.
 
 ### The Container
 
@@ -1939,6 +2014,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Mix Format ▸ (Stereo, Quad, 5.1, 7.1) | |
 | Add Return | |
 | Add Summing Track | |
+| Add Clip Launcher Track | |
 | Add Cue Track | |
 | Put the Chosen Tracks in a Folder | |
 | New Version | |

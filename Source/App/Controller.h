@@ -40,6 +40,8 @@ juce::String randomReportText (const std::vector<PluginManager::PluginControls>&
 // VST3 effects once filed as MIDI effects, put right on opening (decision 0058).
 void refileEffects (Project&, const PluginManager&);
 
+class ClipLauncherProcessor;
+
 
 enum class EditorKind { PianoRoll, Drums, Steps, Euclid, Notation };
 // The numbers are kept in saved workspaces: 3 was the clip launcher, taken out (0098).
@@ -340,6 +342,8 @@ public:
     // Bounce in Place (decision 0080): the clips rendered through their track's plug-ins
     // onto a new audio track under it, made like it; the clips muted. One undo step.
     void bounceInPlace (const std::set<Id>& clips);
+    // A clip from the arrangement dropped on a Clip Launcher's slot (0152): rendered to audio, put there.
+    void clipIntoLauncher (ClipLauncherProcessor&, Id clip, int column, int row);
     // Clips on one track into one (decision 0081): MIDI clips' notes into one clip;
     // audio clips into a new file, normalised, the clip's gain making up for it.
     void consolidate (const std::set<Id>& clips);

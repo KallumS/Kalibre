@@ -1,0 +1,430 @@
+// EQ Drawer - the sound.
+//
+// Natural (the default): the bands' sections, one after another, each a
+// state-variable filter (Simper's trapezoidal SVF) set from the digital
+// design in ed_bands. No delay. A change glides over 10 ms - the section's
+// settings move a little every sample - so drawing, dragging a band and
+// automation never click; a band switched on or off glides from or to
+// nothing. With no band playing and Output at 0 dB, what comes out is
+// exactly what went in.
+//
+// Linear: the bands' analog shape made into one long filter (an FIR with
+// every frequency's timing kept), run by Filter Drawer's partitioned
+// convolution: the FIR in KPART pieces of PART samples, each kept as its
+// spectrum; left and right travel together as one complex signal; a new
+// filter crossfades in over one piece. The delay, PART + FIRLEN/2, is
+// given to REAPER (pdc_delay), which makes up for it.
+//
+// Also the spectrum of what comes in, for the window. No gfx_.
+
+@init
+
+function dsp_mem()
+(
+  INR = INL + 2048; PREVL = INL + 4096; PREVR = INL + 6144; OUTL = INL + 8192; OUTR = INL + 10240;
+  ANAN = 8192;
+  ACC = WORK + 8192;    // the filtered block, old filter
+  ACC2 = WORK + 16384;  // and new (while they crossfade)
+  HSTEP = 131072;       // from one set of pieces to the other
+);
+
+// --------------------------------------------------------------------------
+// Natural: the sections
+
+// A section's record (SECW doubles at SECT + s * SECW): [0] kind and the
+// design [1..11] (ed_bands); [12..16] where its settings are going (g, k,
+// m0, m1, m2); [17..21] where they are; [22..26] the step a sample;
+// [27] playing; [28] samples of glide left; [29..31] the filter's a1 a2
+// a3; [32..35] its memory, left and right.
+
+function sec_rec(s) ( SECT + s * SECW; );
+
+// Settings that change nothing: the input straight through.
+function sec_target_none(r)
+(
+  r[12] = r[27] ? r[17] : 0.1; r[13] = r[27] ? r[18] : 1.4;
+  r[14] = 1; r[15] = 0; r[16] = 0;
+);
+
+// From a digital biquad to the SVF that plays it: the same poles and zeros
+// (through the bilinear transform's s = (z-1)/(z+1)).
+function sec_target_from(r) local(D0, D1, D2, g, k, cH, cB, cL)
+(
+  D0 = 1 + r[4] + r[5]; D2 = 1 - r[4] + r[5]; D1 = 2 - 2 * r[5];
+  g = sqrt(D0 / D2); k = D1 / sqrt(D0 * D2);
+  cH = (r[1] - r[2] + r[3]) * g * g / D0;
+  cB = 2 * (r[1] - r[3]) * g / D0;
+  cL = (r[1] + r[2] + r[3]) / D0;
+  r[12] = g; r[13] = k; r[14] = cH; r[15] = cB - k * cH; r[16] = cL - cH;
+);
+
+function sec_coefs(r) local(g, k)
+(
+  g = r[17]; k = r[18];
+  r[29] = 1 / (1 + g * (g + k)); r[30] = g * r[29]; r[31] = g * r[30];
+);
+
+// Glide from where the section is to where it is going, over RAMP samples
+// (or start there, if it was not playing).
+function sec_glide(r) local(i, same)
+(
+  !r[27] ? (
+    // a section starting: from nothing, with its own poles
+    r[17] = r[12]; r[18] = r[13]; r[19] = 1; r[20] = 0; r[21] = 0;
+    r[32] = 0; r[33] = 0; r[34] = 0; r[35] = 0;
+    r[27] = 1;
+  );
+  same = 1; i = 0; while (i < 5) ( r[12 + i] != r[17 + i] ? same = 0; i += 1; );
+  same ? ( r[28] = 0; ) : (
+    i = 0; while (i < 5) ( r[22 + i] = (r[12 + i] - r[17 + i]) / RAMP; i += 1; );
+    r[28] = RAMP;
+  );
+  sec_coefs(r);
+);
+
+// In @block, when a band or Amount changed: each band's sections made
+// again where they changed.
+function dsp_bands() local(b, t, f, g, q, n, i, r, last, ch)
+(
+  b = 0;
+  while (b < NB) (
+    t = b_type(b); f = b_freq(b); q = b_q(b);
+    g = has_gain(t) ? b_gain(b) * amount() : 0;
+    has_gain(t) && g == 0 ? t = 0;
+    last = BLAST + 4 * b;
+    ch = last[0] != t || last[1] != f || last[2] != g || last[3] != q || dsp_redo;
+    ch ? (
+      last[0] = t; last[1] = f; last[2] = g; last[3] = q;
+      n = sec_count(t);
+      i = 0;
+      while (i < 4) (
+        r = sec_rec(4 * b + i);
+        i < n ? (
+          sec_design(r, sec_kind(t), f, g, sec_q(t, i, q));
+          sec_target_from(r);
+          sec_glide(r);
+        ) : r[27] ? (
+          sec_target_none(r);
+          sec_glide(r);
+        );
+        i += 1;
+      );
+    );
+    b += 1;
+  );
+  dsp_redo = 0;
+);
+
+// Output and Bypass glide too.
+function dsp_levels() local(og, wet)
+(
+  og = 10 ^ (slider2 / 20);
+  wet = slider4 >= 0.5 ? 0 : 1;
+  og != og_to || wet != wet_to ? (
+    og_to = og; wet_to = wet;
+    og_step = (og_to - og_now) / RAMP; wet_step = (wet_to - wet_now) / RAMP;
+    lv_left = RAMP;
+  );
+);
+
+function iir_sample() local(n, r, xl, xr, v1, v2, v3, a1, a2, a3, i)
+(
+  xl = spl0; xr = spl1;
+  n = 0;
+  while (n < act_n) (
+    r = SECT + ACTL[n] * SECW;
+    r[28] > 0 ? (
+      r[28] -= 1;
+      r[28] <= 0 ? (
+        r[17] = r[12]; r[18] = r[13]; r[19] = r[14]; r[20] = r[15]; r[21] = r[16];
+      ) : (
+        r[17] += r[22]; r[18] += r[23]; r[19] += r[24]; r[20] += r[25]; r[21] += r[26];
+      );
+      sec_coefs(r);
+    );
+    a1 = r[29]; a2 = r[30]; a3 = r[31];
+    v3 = xl - r[33]; v1 = a1 * r[32] + a2 * v3; v2 = r[33] + a2 * r[32] + a3 * v3;
+    r[32] = 2 * v1 - r[32]; r[33] = 2 * v2 - r[33];
+    xl = r[19] * xl + r[20] * v1 + r[21] * v2;
+    v3 = xr - r[35]; v1 = a1 * r[34] + a2 * v3; v2 = r[35] + a2 * r[34] + a3 * v3;
+    r[34] = 2 * v1 - r[34]; r[35] = 2 * v2 - r[35];
+    xr = r[19] * xr + r[20] * v1 + r[21] * v2;
+    n += 1;
+  );
+  lv_left > 0 ? (
+    lv_left -= 1;
+    lv_left <= 0 ? ( og_now = og_to; wet_now = wet_to; ) : ( og_now += og_step; wet_now += wet_step; );
+  );
+  wet_now == 1 ? (
+    spl0 = xl * og_now; spl1 = xr * og_now;
+  ) : (
+    spl0 = xl * og_now * wet_now + spl0 * (1 - wet_now);
+    spl1 = xr * og_now * wet_now + spl1 * (1 - wet_now);
+  );
+);
+
+// A section that has glided to nothing and whose band is gone stops.
+function dsp_tidy() local(i, r, k)
+(
+  k = 0; i = 0;
+  while (i < 4 * NB) (
+    r = sec_rec(i);
+    r[27] && r[28] <= 0 && i % 4 >= sec_count(BLAST[4 * floor(i / 4)]) ? (
+      r[27] = 0; r[32] = 0; r[33] = 0; r[34] = 0; r[35] = 0;
+    );
+    r[27] ? ( ACTL[k] = i; k += 1; );
+    i += 1;
+  );
+  act_n = k;
+);
+
+// --------------------------------------------------------------------------
+// Linear: the long filter
+
+// The sizes for this sample rate, and silence in every buffer.
+function dsp_setup()
+(
+  dsp_mem();
+  // as long as REAPER's fft allows (32768): 0.7 s at 44.1/48 kHz, so even
+  // a narrow bell at 40 Hz keeps its shape
+  FIRLEN = srate > 25000 ? 32768 : 16384;
+  KPART = 16;
+  PART = FIRLEN / KPART;
+  ND = FIRLEN;
+  RAMP = max(1, floor(0.01 * srate));
+  memset(INL, 0, 12288);
+  memset(FDL, 0, KPART * 4 * PART);
+  memset(RING, 0, ANAN);
+  memset(SECT, 0, 4 * NB * SECW);
+  memset(BLAST, 0, 4 * NB);
+  ipos = 0; fslot = 0; ring_pos = 0; ana_new = 0;
+  hset_on = 0; xf_on = 0;
+  since_design = 0;
+  act_n = 0;
+  og_to = 10 ^ (slider2 / 20); og_now = og_to; wet_to = slider4 >= 0.5 ? 0 : 1; wet_now = wet_to; lv_left = 0;
+  dsp_redo = 1; coef_req = 1;
+  lin_on = linear();
+  chk_setup();
+);
+
+// The delay REAPER is told about.
+function dsp_latency() ( linear() ? PART + FIRLEN / 2 : 0; );
+
+// The analog gain in dB at f Hz: every band, with Amount.
+function want_db(f) local(b, t, s, g)
+(
+  s = 0; b = 0;
+  while (b < NB) (
+    t = b_type(b);
+    g = has_gain(t) ? b_gain(b) * amount() : 0;
+    t > 0 && (!has_gain(t) || g != 0) ? s += band_ana_db(t, b_freq(b), g, b_q(b), max(f, 0.01));
+    b += 1;
+  );
+  s;
+);
+
+// Makes the linear-phase filter into FIR, then its pieces into set hs:
+// the gain asked for at every frequency, back to time, centred and shaped
+// by a Tukey window. Output is in it; Bypass is a click at its middle.
+function design_run(hs) local(k, f, m, n, d, g, base, w, half, p, x)
+(
+  half = ND / 2;
+  k = 0;
+  while (k <= half) (
+    f = k * srate / ND;
+    m = slider4 >= 0.5 ? 1 : 10 ^ (max(want_db(f), -150) / 20);
+    DES[2 * k] = m;
+    DES[2 * k + 1] = 0;
+    k > 0 && k < half ? ( DES[2 * (ND - k)] = m; DES[2 * (ND - k) + 1] = 0; );
+    k += 1;
+  );
+  fft_ipermute(DES, ND);
+  ifft(DES, ND);
+  g = slider4 >= 0.5 ? 1 : 10 ^ (slider2 / 20);
+  n = 0;
+  while (n < FIRLEN) (
+    d = (n - FIRLEN / 2 + ND) % ND;
+    // a Tukey window: the middle 80% untouched, the outer tenth at each
+    // end faded out (a Blackman window over all of it smeared low, narrow
+    // bands: a -20 dB notch at 40 Hz came out -7)
+    x = abs(n - FIRLEN / 2) - 0.4 * FIRLEN;
+    w = x <= 0 ? 1 : 0.5 + 0.5 * cos($pi * x / (0.1 * FIRLEN));
+    FIR[n] = DES[2 * d] / ND * w * g;
+    n += 1;
+  );
+  // (flat or bypassed, every gain is 1, so this is exactly a click: the
+  // sound comes through untouched, only later - tested)
+  base = HSET + hs * HSTEP;
+  p = 0;
+  while (p < KPART) (
+    memset(WORK, 0, 4 * PART);
+    n = 0; while (n < PART) ( WORK[2 * n] = FIR[p * PART + n]; n += 1; );
+    fft(WORK, 2 * PART);
+    memcpy(base + p * 4 * PART, WORK, 4 * PART);
+    p += 1;
+  );
+  designs += 1;
+);
+
+function design_now()
+(
+  design_req = 0;
+  design_run(hset_on);
+  xf_on = 0;
+  since_design = 0;
+);
+
+// The filtered block, into dst: every piece times the spectrum of the
+// block it belongs to, added up, back to sound.
+function dsp_sum(dst, hs) local(p, x, h, i, n, xr, xi, hr, hi)
+(
+  n = 4 * PART;
+  memset(dst, 0, n);
+  p = 0;
+  while (p < KPART) (
+    x = FDL + ((fslot - p + KPART) % KPART) * n;
+    h = HSET + hs * HSTEP + p * n;
+    i = 0;
+    while (i < n) (
+      xr = x[i]; xi = x[i + 1]; hr = h[i]; hi = h[i + 1];
+      dst[i] += xr * hr - xi * hi;
+      dst[i + 1] += xr * hi + xi * hr;
+      i += 2;
+    );
+    p += 1;
+  );
+  ifft(dst, 2 * PART);
+);
+
+// A full block has come in: filter it. Its sound goes out during the next.
+function dsp_frame() local(i, t, s)
+(
+  i = 0;
+  while (i < PART) (
+    WORK[2 * i] = PREVL[i]; WORK[2 * i + 1] = PREVR[i];
+    WORK[2 * (PART + i)] = INL[i]; WORK[2 * (PART + i) + 1] = INR[i];
+    i += 1;
+  );
+  memcpy(PREVL, INL, PART); memcpy(PREVR, INR, PART);
+  fft(WORK, 2 * PART);
+  memcpy(FDL + fslot * 4 * PART, WORK, 4 * PART);
+  dsp_sum(ACC, hset_on);
+  s = 1 / (2 * PART);
+  xf_on ? (
+    dsp_sum(ACC2, 1 - hset_on);
+    i = 0;
+    while (i < PART) (
+      t = (i + 0.5) / PART;
+      OUTL[i] = (ACC[2 * (PART + i)] * (1 - t) + ACC2[2 * (PART + i)] * t) * s;
+      OUTR[i] = (ACC[2 * (PART + i) + 1] * (1 - t) + ACC2[2 * (PART + i) + 1] * t) * s;
+      i += 1;
+    );
+    hset_on = 1 - hset_on;
+    xf_on = 0;
+  ) : (
+    i = 0;
+    while (i < PART) (
+      OUTL[i] = ACC[2 * (PART + i)] * s;
+      OUTR[i] = ACC[2 * (PART + i) + 1] * s;
+      i += 1;
+    );
+  );
+  fslot = (fslot + 1) % KPART;
+);
+
+function fir_sample()
+(
+  INL[ipos] = spl0; INR[ipos] = spl1;
+  spl0 = OUTL[ipos]; spl1 = OUTR[ipos];
+  ipos += 1;
+  ipos >= PART ? ( dsp_frame(); ipos = 0; );
+);
+
+// --------------------------------------------------------------------------
+// In @block and @sample
+
+function dsp_block()
+(
+  // Natural and Linear: a change of mode starts the other from silence
+  linear() != lin_on ? (
+    lin_on = linear();
+    memset(INL, 0, 12288); memset(FDL, 0, KPART * 4 * PART);
+    ipos = 0; fslot = 0; xf_on = 0;
+    // (Linear's first filter is made by the usual path: its buffers start
+    // silent, so the first PART + FIRLEN/2 samples are silence either way)
+    design_req = 1; since_design = 2 * PART;
+    dsp_redo = 1; coef_req = 1;
+    memset(SECT, 0, 4 * NB * SECW); memset(BLAST, 0, 4 * NB);
+    act_n = 0;
+  );
+  pdc_delay = dsp_latency();
+  pdc_bot_ch = 0; pdc_top_ch = 2;
+  lin_on ? (
+    since_design += samplesblock;
+    design_req && !xf_on && since_design >= 2 * PART ? (
+      design_req = 0;
+      design_run(1 - hset_on);
+      xf_on = 1;
+      since_design = 0;
+    );
+  ) : (
+    coef_req ? ( coef_req = 0; dsp_bands(); );
+    dsp_tidy();
+    dsp_levels();
+  );
+);
+
+function dsp_sample()
+(
+  RING[ring_pos] = (spl0 + spl1) * 0.5;
+  ring_pos = (ring_pos + 1) % ANAN;
+  ana_new += 1;
+  lin_on ? fir_sample() : iir_sample();
+);
+
+// --------------------------------------------------------------------------
+// The spectrum of what comes in, for the window: called from @gfx when a
+// quarter of ANAN new samples have come in. dB per canvas point, falling
+// back 1.5 dB an update so it reads steadily, tilted 3 dB an octave about
+// 1 kHz so that music, which is quieter higher up, reads level.
+
+function ana_update() local(i, j, w, b0, b1, b, p, best, x, f)
+(
+  ana_new >= ANAN / 4 ? (
+    ana_new = 0;
+    i = 0;
+    while (i < ANAN) (
+      w = 0.5 - 0.5 * cos(2 * $pi * i / ANAN);
+      ANA[2 * i] = RING[(ring_pos + i) % ANAN] * w;
+      ANA[2 * i + 1] = 0;
+      i += 1;
+    );
+    fft(ANA, ANAN);
+    fft_permute(ANA, ANAN);
+    j = 0;
+    while (j < NPTS) (
+      f = pt_freq(j);
+      b0 = f * ANAN / srate; b1 = pt_freq(j + 1) * ANAN / srate;
+      b0 >= ANAN / 2 - 1 ? best = 0 : (
+        b1 - b0 < 1 ? (
+          b = floor(b0); x = b0 - b;
+          best = sqrt(sqr(ANA[2 * b]) + sqr(ANA[2 * b + 1])) * (1 - x) +
+                 sqrt(sqr(ANA[2 * b + 2]) + sqr(ANA[2 * b + 3])) * x;
+        ) : (
+          best = 0; b = floor(b0);
+          while (b <= min(b1, ANAN / 2 - 1)) (
+            p = sqrt(sqr(ANA[2 * b]) + sqr(ANA[2 * b + 1]));
+            best = max(best, p);
+            b += 1;
+          );
+        );
+      );
+      x = 20 * log10(max(best * 4 / ANAN, 0.0000001)) + 3 * log(f / 1000) / log(2);
+      SPEC[j] = max(x, SPEC[j] - 1.5);
+      j += 1;
+    );
+    spec_live = 1;
+  );
+);
+
+function spec_clear() local(i) ( i = 0; while (i < NPTS) ( SPEC[i] = -200; i += 1; ); spec_live = 0; );

@@ -1,0 +1,837 @@
+// EQ Drawer - the bands.
+//
+// Up to NB bands, each a REAPER slider set (type, frequency, gain, width),
+// so each can be automated. A band is one, two or four filter sections.
+// Here: what a band does (its analog shape, and the digital filter that
+// plays it in Natural), the fit that finds the bands for a drawing
+// (fit_run), the library (lib_*), the history (hist_*) and thumbnails.
+// No gfx_, no spl.
+//
+// Band types: 0 Off, 1 Bell, 2 Low Shelf, 3 High Shelf, 4-6 Low Cut 12,
+// 24, 48 dB an octave, 7-9 High Cut 12, 24, 48.
+
+@init
+
+function bands_setup()
+(
+  NB = 12;
+  BSL = 11;             // band b's sliders: BSL + 4b .. BSL + 4b + 3
+  GN = 256;             // the fit's grid: every fourth point of the drawing
+  GF = GRID;            // its frequencies
+  GP1 = GRID + 256;     // sin^2(pi f / srate) at each
+  GT = GRID + 512;      // the drawing there
+  GW = GRID + 768;      // 1 where it counts (under the Nyquist frequency)
+  GR = GRID + 1024;     // the bands' total there
+  GTMP = GRID + 1280;   // a band being tried
+  GZERO = GRID + 1536;  // nothing
+  BR = GRID + 2048;     // each band's own, GN each
+  FT = GRID + 5120; FF = FT + 12; FG = FT + 24; FQ = FT + 36; FP = FT + 48;   // the fit's bands, and what each costs
+  SF = GRID + 5200; SG = SF + 12; SQ = SF + 24;                 // and its steps
+  DSC = GRID + 5300;    // five sections' worth of scratch, SECW each
+  GTMP2 = GRID + 5504;  // a band set aside
+  FSAVE = GRID + 5760;  // the fit's bands, set aside (60)
+  GSAVE = GRID + 5824;  // the total, set aside
+  BSAVE = GRID + 6144;  // each band's line, set aside (NB * GN, to GRID + 9216)
+  SECW = 40;            // a section's record (ed_dsp)
+  BLAST = SECT + 2048;  // each band as last made into filters
+  ACTL = SECT + 2112;   // the sections playing
+  CHK = SECT + 2176;    // where a design is checked: CHKN frequencies, then sin^2
+  CHKN = 24;
+  GNEED = SECT + 2304;  // the fit: how far down is far enough, on the floor
+  GSKIP = SECT + 2560;  // the fit: where a band was tried and hardly helped (GN)
+  TINY = 10 ^ -15;
+  LIBN = 18;
+  fit_max = 8;
+  FIT_TOL = 0.5;        // a fit closer than this (dB, on average) adds no more bands
+  FIT_KEEP = 0.2;       // a band that brings it less than this closer is let go
+  FIT_KEEP_ADD = 0.05;  // a band just added that brings it less than this closer is taken back, its stretch set aside
+  FLOOR_OK = -18;       // drawn on the floor: this far down or more is right
+  BELL_COST = 0.01;     // what a tall, narrow bell costs (fit_cost)
+  FIT_QMAX = 8;         // the fit's narrowest bell
+);
+
+// The frequencies a design is checked at, from 20 Hz to 20 kHz or just
+// under the Nyquist frequency.
+function chk_setup() local(i, top, f)
+(
+  top = min(FHI, 0.49 * srate);
+  i = 0;
+  while (i < CHKN) (
+    f = FLO * (top / FLO) ^ (i / (CHKN - 1));
+    CHK[i] = f;
+    CHK[CHKN + i] = sqr(sin($pi * f / srate));
+    i += 1;
+  );
+);
+
+// --------------------------------------------------------------------------
+// A band's sliders
+
+function b_type(b) ( floor(slider(BSL + 4 * b) + 0.5); );
+function b_freq(b) ( slider(BSL + 4 * b + 1); );
+function b_gain(b) ( slider(BSL + 4 * b + 2); );
+function b_q(b) ( slider(BSL + 4 * b + 3); );
+
+function is_cut(t) ( t >= 4; );
+function has_gain(t) ( t >= 1 && t <= 3; );
+function has_q(t) ( t >= 1 && t <= 4 || t == 7; );
+
+// The bands changed: the filters, the line on the canvas and (in Linear)
+// the long filter are made again.
+function bands_touch() ( coef_req = 1; resp_req = 1; design_req = 1; );
+
+// A slider set from the window: REAPER is told, and records it while
+// automation is being written.
+function sl_put(n, v)
+(
+  slider(n) != v ? (
+    slider(n) = v;
+    slider_automate(2 ^ (n - 1));
+  );
+);
+
+function band_write(b, t, f, g, q)
+(
+  t = clamp(floor(t + 0.5), 0, 9);
+  sl_put(BSL + 4 * b, t);
+  t > 0 ? (
+    sl_put(BSL + 4 * b + 1, floor(clamp(f, FLO, FHI) * 10 + 0.5) / 10);
+    sl_put(BSL + 4 * b + 2, floor(clamp(g, DBMIN, DBMAX) * 100 + 0.5) / 100);
+    sl_put(BSL + 4 * b + 3, floor(clamp(q, 0.1, 18) * 1000 + 0.5) / 1000);
+  );
+  bands_touch();
+);
+
+function band_off(b) ( band_write(b, 0, 0, 0, 0); );
+
+function bands_count() local(b, n) ( n = 0; b = 0; while (b < NB) ( b_type(b) > 0 ? n += 1; b += 1; ); n; );
+
+// --------------------------------------------------------------------------
+// Sections: a band of type t is sec_count(t) of them, each a bell (1), low
+// shelf (2), high shelf (3), high pass (4) or low pass (5) of width q.
+
+function sec_count(t) ( t == 0 ? 0 : t <= 4 || t == 7 ? 1 : t == 5 || t == 8 ? 2 : 4; );
+function sec_kind(t) ( t <= 3 ? t : t <= 6 ? 4 : 5; );
+// Butterworth's widths for 24 and 48 dB an octave
+function sec_q(t, i, q)
+(
+  t == 5 || t == 8 ? ( i == 0 ? 0.5412 : 1.3066; ) :
+  t == 6 || t == 9 ? ( i == 0 ? 0.5098 : i == 1 ? 0.6013 : i == 2 ? 0.9 : 2.5629; ) : q;
+);
+
+// The analog section's power gain at f Hz: the shape every EQ draws, and
+// what Linear plays exactly.
+function sec_ana2(kind, f0, g, q, f) local(A, W2, q2)
+(
+  A = 10 ^ (g / 40); W2 = sqr(f / f0); q2 = q * q;
+  kind == 1 ? (sqr(1 - W2) + A * A * W2 / q2) / (sqr(1 - W2) + W2 / (A * A * q2)) :
+  kind == 2 ? A * A * (sqr(A - W2) + A * W2 / q2) / (sqr(1 - A * W2) + A * W2 / q2) :
+  kind == 3 ? A * A * (sqr(1 - A * W2) + A * W2 / q2) / (sqr(A - W2) + A * W2 / q2) :
+  kind == 4 ? W2 * W2 / (sqr(1 - W2) + W2 / q2) :
+  kind == 5 ? 1 / (sqr(1 - W2) + W2 / q2) : 1;
+);
+
+function db2(m2) ( 10 * log10(max(m2, TINY)); );
+
+// A band's analog gain in dB at f.
+function band_ana_db(t, f0, g, q, f) local(i, n, s, k)
+(
+  n = sec_count(t); k = sec_kind(t); s = 0; i = 0;
+  while (i < n) ( s += db2(sec_ana2(k, f0, g, sec_q(t, i, q), f)); i += 1; );
+  s;
+);
+
+// A digital section, d: [1..5] b0 b1 b2 a1 a2; [6..11] the same as powers
+// (Vicanek's form: |N|^2 = B0 p0 + B1 p1 + B2 p2 with p1 = sin^2(w/2),
+// p0 = 1 - p1, p2 = 4 p0 p1), so its gain at any frequency is cheap.
+function bq_store(d, b0, b1, b2, a1, a2)
+(
+  d[1] = b0; d[2] = b1; d[3] = b2; d[4] = a1; d[5] = a2;
+  d[6] = sqr(b0 + b1 + b2); d[7] = sqr(b0 - b1 + b2); d[8] = -4 * b0 * b2;
+  d[9] = sqr(1 + a1 + a2); d[10] = sqr(1 - a1 + a2); d[11] = -4 * a2;
+);
+
+function bq_mag2(d, p1) local(p0, p2)
+(
+  p0 = 1 - p1; p2 = 4 * p0 * p1;
+  (d[6] * p0 + d[7] * p1 + d[8] * p2) / max(d[9] * p0 + d[10] * p1 + d[11] * p2, TINY);
+);
+
+// Matched to the analog shape (Vicanek, "Matched Second Order Digital
+// Filters", 2016): the poles as the analog filter's, the zeros chosen so
+// the gain is the analog gain at 0 Hz, the Nyquist frequency and the
+// band's frequency. Into mb0..ma2. A shelf or bell is made for a boost.
+function bq_match_core(kind, f0, g, q) local(A, wp, qp, w, z, r, A0, A1, A2, fm, wm, p0, p1, p2, Am, B0, B1, B2, Wv)
+(
+  A = 10 ^ (g / 40);
+  wp = kind == 2 ? f0 / sqrt(A) : kind == 3 ? f0 * sqrt(A) : f0;
+  qp = kind == 1 ? q * A : q;
+  w = 2 * $pi * min(wp, 0.49 * srate) / srate;
+  z = 1 / (2 * qp);
+  z <= 1 ? (
+    ma1 = -2 * exp(-z * w) * cos(sqrt(1 - z * z) * w);
+  ) : (
+    r = sqrt(z * z - 1) * w;
+    ma1 = -exp(-z * w) * (exp(r) + exp(-r));
+  );
+  ma2 = exp(-2 * z * w);
+  A0 = sqr(1 + ma1 + ma2); A1 = sqr(1 - ma1 + ma2); A2 = -4 * ma2;
+  fm = min(f0, 0.45 * srate);
+  wm = 2 * $pi * fm / srate;
+  p1 = sqr(sin(wm / 2)); p0 = 1 - p1; p2 = 4 * p0 * p1;
+  Am = A0 * p0 + A1 * p1 + A2 * p2;
+  kind == 4 ? (
+    mb0 = sqrt(Am * sec_ana2(4, f0, 0, q, fm)) / (4 * p1); mb1 = -2 * mb0; mb2 = mb0;
+  ) : kind == 5 ? (
+    B0 = A0; B1 = max(0, (Am * sec_ana2(5, f0, 0, q, fm) - B0 * p0) / p1);
+    mb0 = 0.5 * (sqrt(B0) + sqrt(B1)); mb1 = sqrt(B0) - mb0; mb2 = 0;
+  ) : (
+    B0 = A0 * sec_ana2(kind, f0, g, q, 0);
+    B1 = A1 * sec_ana2(kind, f0, g, q, srate / 2);
+    B2 = (Am * sec_ana2(kind, f0, g, q, fm) - B0 * p0 - B1 * p1) / p2;
+    Wv = 0.5 * (sqrt(B0) + sqrt(B1));
+    mb0 = 0.5 * (Wv + sqrt(max(Wv * Wv + B2, 0)));
+    mb2 = -B2 / (4 * mb0);
+    mb1 = 0.5 * (sqrt(B0) - sqrt(B1));
+  );
+);
+
+// The bilinear transform of the same analog filter, tuned at f0 (the
+// cookbook's way, as most EQs make theirs). Into mb0..ma2.
+function bq_bilinear(kind, f0, g, q) local(A, K, n0, n1, n2, d0, d1, d2, c0, c1, c2, e0, e1, e2)
+(
+  A = 10 ^ (g / 40);
+  K = tan($pi * min(f0, 0.499 * srate) / srate);
+  kind == 1 ? ( n0 = 1; n1 = A / q; n2 = 1; d0 = 1; d1 = 1 / (A * q); d2 = 1; ) :
+  kind == 2 ? ( n0 = A; n1 = A * sqrt(A) / q; n2 = A * A; d0 = A; d1 = sqrt(A) / q; d2 = 1; ) :
+              ( n0 = A * A; n1 = A * sqrt(A) / q; n2 = A; d0 = 1; d1 = sqrt(A) / q; d2 = A; );
+  c0 = n0 / (K * K); c1 = n1 / K; c2 = n2;
+  e0 = d0 / (K * K); e1 = d1 / K; e2 = d2;
+  mb0 = (c0 + c1 + c2) / (e0 + e1 + e2);
+  mb1 = 2 * (c2 - c0) / (e0 + e1 + e2);
+  mb2 = (c0 - c1 + c2) / (e0 + e1 + e2);
+  ma1 = 2 * (e2 - e0) / (e0 + e1 + e2);
+  ma2 = (e0 - e1 + e2) / (e0 + e1 + e2);
+);
+
+// How far a design in d strays from the analog shape: the most, in dB,
+// at the check frequencies.
+function bq_stray(d, kind, f0, g, q) local(i, e)
+(
+  e = 0; i = 0;
+  while (i < CHKN) (
+    e = max(e, abs(db2(bq_mag2(d, CHK[CHKN + i])) - db2(sec_ana2(kind, f0, g, q, CHK[i]))));
+    i += 1;
+  );
+  e;
+);
+
+// The digital section that plays an analog one in Natural, into d: for a
+// bell or shelf, whichever of the matched and the bilinear design keeps
+// closer to the analog shape (a cut is the boost turned upside down, so it
+// is as close); for a cut, the matched design.
+function sec_design(d, kind, f0, g, q) local(e1, g2)
+(
+  d[0] = kind;
+  kind >= 4 ? (
+    bq_match_core(kind, f0, 0, q);
+    bq_store(d, mb0, mb1, mb2, ma1, ma2);
+  ) : (
+    g2 = abs(g);
+    bq_match_core(kind, f0, g2, q);
+    g < 0 ? bq_store(d, 1 / mb0, ma1 / mb0, ma2 / mb0, mb1 / mb0, mb2 / mb0)
+          : bq_store(d, mb0, mb1, mb2, ma1, ma2);
+    e1 = bq_stray(d, kind, f0, g, q);
+    bq_bilinear(kind, f0, g, q);
+    bq_store(DSC + 4 * SECW, mb0, mb1, mb2, ma1, ma2);
+    bq_stray(DSC + 4 * SECW, kind, f0, g, q) < e1 ? memcpy(d + 1, DSC + 4 * SECW + 1, 11);
+  );
+);
+
+// A band's digital sections into d, d + SECW ...; returns how many.
+function band_design(d, t, f0, g, q) local(i, n)
+(
+  n = sec_count(t); i = 0;
+  while (i < n) ( sec_design(d + i * SECW, sec_kind(t), f0, g, sec_q(t, i, q)); i += 1; );
+  n;
+);
+
+// --------------------------------------------------------------------------
+// What the EQ does, as heard, at every point of the canvas (RESP): in
+// Natural the digital filters, in Linear the analog shape. With Amount.
+
+function amount() ( slider1 / 100; );
+function linear() ( slider3 >= 0.5; );
+
+function resp_update() local(b, t, i, n, k, p1, f, g)
+(
+  memset(RESP, 0, NPTS);
+  b = 0;
+  while (b < NB) (
+    t = b_type(b);
+    g = has_gain(t) ? b_gain(b) * amount() : 0;
+    t > 0 && (!has_gain(t) || g != 0) ? (
+      linear() ? (
+        i = 0; while (i < NPTS) ( RESP[i] += band_ana_db(t, b_freq(b), g, b_q(b), pt_freq(i)); i += 1; );
+      ) : (
+        n = band_design(DSC, t, b_freq(b), g, b_q(b));
+        i = 0;
+        while (i < NPTS) (
+          f = min(pt_freq(i), srate / 2);
+          p1 = sqr(sin($pi * f / srate));
+          k = 0; while (k < n) ( RESP[i] += db2(bq_mag2(DSC + k * SECW, p1)); k += 1; );
+          i += 1;
+        );
+      );
+    );
+    b += 1;
+  );
+  resp_req = 0;
+);
+
+// A band's own line on the canvas (the band chosen): into dst, NPTS.
+function band_line(b, dst) local(t, i, n, k, f, g)
+(
+  t = b_type(b);
+  g = has_gain(t) ? b_gain(b) * amount() : 0;
+  linear() ? (
+    i = 0; while (i < NPTS) ( dst[i] = t > 0 ? band_ana_db(t, b_freq(b), g, b_q(b), pt_freq(i)) : 0; i += 1; );
+  ) : (
+    n = t > 0 ? band_design(DSC, t, b_freq(b), g, b_q(b)) : 0;
+    i = 0;
+    while (i < NPTS) (
+      f = min(pt_freq(i), srate / 2);
+      dst[i] = 0;
+      k = 0; while (k < n) ( dst[i] += db2(bq_mag2(DSC + k * SECW, sqr(sin($pi * f / srate)))); k += 1; );
+      i += 1;
+    );
+  );
+);
+
+// The drawing made the EQ's own shape (after a band is moved by hand, or a
+// library entry loaded), so the two agree.
+function curve_from_resp() local(i, t, b, g)
+(
+  memset(CURVE, 0, NPTS);
+  b = 0;
+  while (b < NB) (
+    t = b_type(b);
+    t > 0 ? ( i = 0; while (i < NPTS) ( CURVE[i] += band_ana_db(t, b_freq(b), b_gain(b), b_q(b), pt_freq(i)); i += 1; ); );
+    b += 1;
+  );
+  i = 0; while (i < NPTS) ( CURVE[i] = clamp_db(CURVE[i]); i += 1; );
+  curve_dirty = 0;
+);
+
+// --------------------------------------------------------------------------
+// The fit: the bands that come closest to the drawing.
+//
+// On GN points across the canvas, the bands' total in dB is compared with
+// the drawing; where it is drawn on the floor, anything at or under the
+// floor is right (that is a cut). A band is added where the drawing is
+// furthest from the total - a low or high cut where it lies on the floor
+// at an end, a shelf where the difference runs to an end, a bell
+// elsewhere, as wide as the difference - and every band's frequency, gain
+// and width are then nudged, one at a time, while that brings the total
+// closer (a pattern search). Bands that do almost nothing are let go. A
+// fit starts from the bands there are (so a small change to the drawing
+// changes the bands a little), or from none.
+//
+// In Natural the total is what the digital filters really do, so a
+// drawing near the top of the range is matched as heard.
+
+function fit_tables() local(j, u, i, s, n, w, k, d)
+(
+  j = 0;
+  while (j < GN) (
+    u = j * (NPTS - 1) / (GN - 1);
+    GF[j] = pt_freq(u);
+    GP1[j] = sqr(sin($pi * min(GF[j], srate / 2) / srate));
+    // the drawing, averaged over the points this one stands for
+    s = 0; n = 0; i = max(0, floor(u) - 2);
+    while (i <= min(NPTS - 1, floor(u) + 2)) ( s += CURVE[i]; n += 1; i += 1; );
+    GT[j] = s / n;
+    // how much a difference here counts: fully where the sound is to be
+    // heard; less where it is drawn deep down, where 30 dB down or 36 is
+    // much the same to the ear; nothing over the Nyquist frequency
+    GW[j] = GF[j] >= 0.49 * srate ? 0 : GT[j] <= DBFLOOR ? 1 : GT[j] < -6 ? max(0.2, 6 / -GT[j]) : 1;
+    GZERO[j] = 0;
+    j += 1;
+  );
+  fit_lin = linear();
+  // a wall drawn down to the floor cannot be made exactly by any filter: a
+  // third of an octave either side of one, the shape of the knee counts
+  // for little, so the cut that is there is not sharpened with bells
+  k = GN / (log(FHI / FLO) / log(2)) / 3;
+  d = 1000; j = 0;
+  while (j < GN) (
+    j > 0 && (GT[j] <= DBFLOOR) != (GT[j - 1] <= DBFLOOR) ? d = 0;
+    GTMP[j] = d; d += 1; j += 1;
+  );
+  d = 1000; j = GN - 1;
+  while (j >= 0) (
+    j < GN - 1 && (GT[j] <= DBFLOOR) != (GT[j + 1] <= DBFLOOR) ? d = 0;
+    GTMP[j] = min(GTMP[j], d); d += 1;
+    GW[j] *= max(0.05, min(1, GTMP[j] / k));
+    // on the floor, how far down is far enough: what the steepest cut
+    // gives that far from the wall, but never more than FLOOR_OK
+    GNEED[j] = max(FLOOR_OK, -3 - 48 * GTMP[j] / (3 * k));
+    j -= 1;
+  );
+  // the fit's bells stay within the drawing's own reach
+  // up as far as the drawing goes up, down as far as it goes down (off
+  // the floor), and 3 dB more
+  fit_up = 3; fit_down = 3; j = 0;
+  while (j < GN) (
+    GW[j] && GT[j] > DBFLOOR ? ( fit_up = max(fit_up, GT[j] + 3); fit_down = max(fit_down, -GT[j] + 3); );
+    j += 1;
+  );
+  w = 0; j = 0; while (j < GN) ( w += GW[j]; j += 1; );
+  fit_wsum = max(1, w);
+);
+
+function fit_rms_of(e) ( sqrt(max(0, e) / fit_wsum); );
+
+// What a band costs, in the same terms as a difference from the drawing:
+// a tall, narrow bell rings, so it must do a lot of good to be worth it
+// (a 21 dB bell of Q 8 costs as much as being half a dB further from the
+// whole drawing; a 9 dB bell of Q 2, a tenth of a dB).
+function fit_cost(t, g, q) ( t == 1 ? BELL_COST * fit_wsum * sqr(g / 12) * q : 0; );
+
+// A band's gain on the grid, into dst.
+function fit_grid(t, f0, g, q, dst) local(j, n, k, s)
+(
+  fit_lin ? (
+    j = 0; while (j < GN) ( dst[j] = GW[j] ? band_ana_db(t, f0, g, q, GF[j]) : 0; j += 1; );
+  ) : (
+    n = band_design(DSC, t, f0, g, q);
+    j = 0;
+    while (j < GN) (
+      s = 0;
+      GW[j] ? ( k = 0; while (k < n) ( s += db2(bq_mag2(DSC + k * SECW, GP1[j])); k += 1; ); );
+      dst[j] = s;
+      j += 1;
+    );
+  );
+);
+
+// How far the total, with band b's line replaced by cand, is from the
+// drawing: the sum of squares in dB.
+function fit_err_with(b, cand) local(j, e, s, bb)
+(
+  bb = BR + b * GN; s = 0; j = 0;
+  while (j < GN) (
+    e = GT[j] - (GR[j] - bb[j] + cand[j]);
+    // drawn on the floor: cut away, which anything FLOOR_OK down is
+    GT[j] <= DBFLOOR ? e = min(0, GNEED[j] - (GR[j] - bb[j] + cand[j]));
+    s += GW[j] * e * e;
+    j += 1;
+  );
+  s;
+);
+
+function fit_put(b, cand) local(j, bb)
+(
+  bb = BR + b * GN; j = 0;
+  while (j < GN) ( GR[j] += cand[j] - bb[j]; bb[j] = cand[j]; j += 1; );
+);
+
+// Band b as (t, f, g, q), if that brings the total closer.
+function fit_try(b, t, f, g, q) local(e, c)
+(
+  f = clamp(f, FLO, FHI); g = clamp(g, -min(fit_down, -DBMIN), min(fit_up, DBMAX));
+  q = clamp(q, 0.1, t == 1 ? FIT_QMAX : 2);
+  fit_grid(t, f, g, q, GTMP);
+  c = fit_cost(t, g, q);
+  e = fit_err_with(b, GTMP) + fit_pen - FP[b] + c;
+  e < fit_e - 0.000001 ? (
+    fit_put(b, GTMP);
+    FT[b] = t; FF[b] = f; FG[b] = g; FQ[b] = q;
+    fit_pen += c - FP[b]; FP[b] = c;
+    fit_e = e;
+    1;
+  ) : 0;
+);
+
+// One step either way; the step grows after a success and halves after
+// none.
+function fit_nudge_f(b) local(s)
+(
+  s = SF[b];
+  fit_try(b, FT[b], FF[b] * 2 ^ s, FG[b], FQ[b]) || fit_try(b, FT[b], FF[b] * 2 ^ -s, FG[b], FQ[b])
+    ? SF[b] = min(1, s * 1.5) : SF[b] = s * 0.5;
+);
+function fit_nudge_g(b) local(s)
+(
+  s = SG[b];
+  fit_try(b, FT[b], FF[b], FG[b] + s, FQ[b]) || fit_try(b, FT[b], FF[b], FG[b] - s, FQ[b])
+    ? SG[b] = min(6, s * 1.5) : SG[b] = s * 0.5;
+);
+function fit_nudge_q(b) local(s)
+(
+  s = SQ[b];
+  fit_try(b, FT[b], FF[b], FG[b], FQ[b] * 2 ^ s) || fit_try(b, FT[b], FF[b], FG[b], FQ[b] * 2 ^ -s)
+    ? SQ[b] = min(1, s * 1.5) : SQ[b] = s * 0.5;
+);
+
+function fit_refine(passes) local(p, b, busy)
+(
+  p = 0; busy = 1;
+  while (p < passes && busy) (
+    busy = 0;
+    b = 0;
+    while (b < NB) (
+      FT[b] > 0 ? (
+        SF[b] > 0.003 ? ( fit_nudge_f(b); busy = 1; );
+        has_gain(FT[b]) && SG[b] > 0.02 ? ( fit_nudge_g(b); busy = 1; );
+        has_q(FT[b]) && SQ[b] > 0.01 ? ( fit_nudge_q(b); busy = 1; );
+      );
+      b += 1;
+    );
+    p += 1;
+  );
+);
+
+function fit_free() local(b, k) ( k = -1; b = NB - 1; while (b >= 0) ( FT[b] == 0 ? k = b; b -= 1; ); k; );
+
+function fit_has(t0, t1) local(b, k) ( k = 0; b = 0; while (b < NB) ( FT[b] >= t0 && FT[b] <= t1 ? k = 1; b += 1; ); k; );
+
+function fit_count() local(b, n) ( n = 0; b = 0; while (b < NB) ( FT[b] > 0 ? n += 1; b += 1; ); n; );
+
+// Starts band b as (t, f, g, q), whether or not it helps yet: refining
+// takes it from there.
+function fit_start(b, t, f, g, q)
+(
+  FT[b] = t; FF[b] = clamp(f, FLO, FHI); FG[b] = clamp(g, DBMIN, DBMAX); FQ[b] = clamp(q, 0.1, 18);
+  fit_grid(FT[b], FF[b], FG[b], FQ[b], GTMP);
+  fit_put(b, GTMP);
+  fit_pen -= FP[b]; FP[b] = fit_cost(FT[b], FG[b], FQ[b]); fit_pen += FP[b];
+  fit_e = fit_err_with(b, BR + b * GN) + fit_pen;
+  SF[b] = 0.2; SG[b] = 1; SQ[b] = 0.3;
+);
+
+// A cut where the drawing lies on the floor at an end: its corner where
+// the drawing, coming off the floor, comes within 3 dB of the level where
+// its rise levels off; its slope 12, 24 or 48 dB from how quickly it
+// rises. Refining moves the corner from there.
+function fit_cut(high) local(b, j, d, jw, L, j3, j24, gpo, slope, t, k)
+(
+  gpo = (GN - 1) / (log(FHI / FLO) / log(2));
+  d = high ? -1 : 1;
+  j = high ? GN - 1 : 0;
+  while (j >= 0 && j < GN && GT[j] <= DBFLOOR) ( j += d; );
+  jw = j;
+  b = fit_free();
+  jw >= 0 && jw < GN && b >= 0 ? (
+    // the level where the rise levels off (less than half a dB more over
+    // the next twelfth of an octave)
+    k = max(1, floor(gpo / 12));
+    j = jw;
+    while (j + d * k >= 0 && j + d * k < GN && GT[j + d * k] > GT[j] + 0.5) ( j += d; );
+    L = GT[j];
+    j3 = jw;
+    while (j3 >= 0 && j3 < GN && GT[j3] < L - 3) ( j3 += d; );
+    j3 = clamp(j3, 0, GN - 1);
+    j24 = jw;
+    while (j24 != j3 && GT[j24] <= L - 24) ( j24 += d; );
+    slope = 21 / max(0.05, abs(j3 - j24) / gpo);
+    t = slope >= 36 ? 2 : slope >= 18 ? 1 : 0;
+    fit_start(b, (high ? 7 : 4) + t, GF[j3], 0, 0.707);
+    1;
+  ) : 0;
+);
+
+// One more band where the drawing is furthest from the total. Returns 1
+// if one was added.
+// What it added: 1 a low cut, 2 a high cut, 3 a bell or shelf for the
+// stretch fit_jl..fit_jr (for fit_run, which takes back one that hardly
+// helps and sets its stretch aside: GSKIP, cut_lo_tried, cut_hi_tried).
+function fit_add() local(j, e, em, emw, jm, jl, jr, sgn, b, gpo, bw, q, added)
+(
+  added = 0;
+  fit_count() < fit_max && fit_rms_of(fit_e - fit_pen) > FIT_TOL ? (
+    !cut_lo_tried && GT[0] <= DBFLOOR && GR[0] > FLOOR_OK && !fit_has(4, 6) ? ( added = fit_cut(0); ) :
+    !cut_hi_tried && GT[GN - 1] <= DBFLOOR && GW[GN - 1] && GR[GN - 1] > FLOOR_OK && !fit_has(7, 9) ? ( added = fit_cut(1) ? 2 : 0; ) : (
+      // the largest difference, and how far it reaches either side at
+      // half its size
+      em = 0; emw = 0; jm = -1; j = 0;
+      while (j < GN) (
+        e = GT[j] - GR[j];
+        GT[j] <= DBFLOOR ? e = min(0, GNEED[j] - GR[j]);
+        // the largest as it counts (a wall's knee counts for little; where a
+        // band was tried and hardly helped, not at all)
+        !GSKIP[j] && GW[j] * abs(e) > emw ? ( em = e; emw = GW[j] * abs(e); jm = j; );
+        GTMP[j] = GW[j] ? e : 0;
+        j += 1;
+      );
+      b = fit_free();
+      emw >= 0.5 && b >= 0 ? (
+        sgn = em > 0 ? 1 : -1;
+        jl = jm; while (jl > 0 && sgn * GTMP[jl - 1] > 0.5 * abs(em)) ( jl -= 1; );
+        jr = jm; while (jr < GN - 1 && sgn * GTMP[jr + 1] > 0.5 * abs(em)) ( jr += 1; );
+        gpo = (GN - 1) / (log(FHI / FLO) / log(2));
+        jl == 0 && jr < GN - 1 ? fit_start(b, 2, GF[jr], em, 0.707) :
+        jr == GN - 1 && jl > 0 ? fit_start(b, 3, GF[jl], em, 0.707) :
+        jl == 0 ? fit_start(b, 3, FLO * 2, em, 0.707) : (
+          bw = max(0.1, (jr - jl + 1) / gpo);
+          q = sqrt(2 ^ bw) / (2 ^ bw - 1);
+          fit_start(b, 1, GF[jm], em, clamp(q, 0.2, FIT_QMAX));
+        );
+        fit_jl = jl; fit_jr = jr;
+        added = 3;
+      );
+    );
+  );
+  added;
+);
+
+// Lets go of bands that do too little to keep - without them, the
+// others moved to make up, the total is under FIT_KEEP dB further from the
+// drawing - one at a time, the least useful first.
+function fit_prune(passes) local(b, e1, k, best, again, e0, p0)
+(
+  again = 1;
+  while (again) (
+    again = 0;
+    k = -1; best = 0;
+    b = 0;
+    while (b < NB) (
+      FT[b] > 0 ? (
+        e1 = fit_err_with(b, GZERO) + fit_pen - FP[b];
+        k < 0 || e1 < best ? ( k = b; best = e1; );
+      );
+      b += 1;
+    );
+    k >= 0 && fit_rms_of(best) - fit_rms_of(fit_e) < FIT_KEEP ? (
+      // try without it, the others refined; keep that if close enough
+      memcpy(GTMP2, BR + k * GN, GN);
+      e0 = fit_e;
+      memcpy(FSAVE, FT, 60); memcpy(BSAVE, BR, NB * GN); memcpy(GSAVE, GR, GN); p0 = fit_pen;
+      fit_put(k, GZERO); FT[k] = 0; fit_pen -= FP[k]; FP[k] = 0; fit_e = best;
+      b = 0; while (b < NB) ( SF[b] = 0.05; SG[b] = 0.3; SQ[b] = 0.1; b += 1; );
+      fit_refine(passes);
+      fit_rms_of(fit_e) - fit_rms_of(e0) < FIT_KEEP ? again = 1 : (
+        memcpy(FT, FSAVE, 60); memcpy(BR, BSAVE, NB * GN); memcpy(GR, GSAVE, GN);
+        fit_e = e0; fit_pen = p0;
+      );
+    );
+  );
+);
+
+// Bands in order of frequency, cuts and all (after a fit from nothing).
+function fit_sort() local(i, j, k, t)
+(
+  i = 0;
+  while (i < NB) (
+    k = i; j = i + 1;
+    while (j < NB) (
+      FT[j] > 0 && (FT[k] == 0 || FF[j] < FF[k]) ? k = j;
+      j += 1;
+    );
+    k != i ? (
+      t = FT[i]; FT[i] = FT[k]; FT[k] = t;
+      t = FF[i]; FF[i] = FF[k]; FF[k] = t;
+      t = FG[i]; FG[i] = FG[k]; FG[k] = t;
+      t = FQ[i]; FQ[i] = FQ[k]; FQ[k] = t;
+      t = FP[i]; FP[i] = FP[k]; FP[k] = t;
+    );
+    i += 1;
+  );
+);
+
+// The fit. scratch: from no bands; passes: how hard it tries (a quick fit
+// during a stroke, a full one after). Writes the bands' sliders.
+function fit_run(scratch, passes) local(b, n, j, go, k, e0, p0, tries)
+(
+  fit_tables();
+  memset(GR, 0, GN);
+  b = 0;
+  while (b < NB) (
+    FT[b] = scratch ? 0 : b_type(b);
+    FF[b] = b_freq(b); FG[b] = b_gain(b); FQ[b] = b_q(b);
+    FT[b] > 0 ? ( fit_grid(FT[b], FF[b], FG[b], FQ[b], BR + b * GN); ) : memset(BR + b * GN, 0, GN);
+    j = 0; while (j < GN) ( GR[j] += BR[b * GN + j]; j += 1; );
+    SF[b] = 0.05; SG[b] = 0.3; SQ[b] = 0.1;
+    b += 1;
+  );
+  fit_pen = 0;
+  b = 0; while (b < NB) ( FP[b] = FT[b] > 0 ? fit_cost(FT[b], FG[b], FQ[b]) : 0; fit_pen += FP[b]; b += 1; );
+  fit_e = fit_err_with(0, BR) + fit_pen;
+  fit_refine(passes);
+  // add bands while each one helps enough. One that hardly helps (a
+  // jagged stretch no EQ can follow) is taken back at once and its stretch
+  // set aside, so the bands go where they make a difference (0011)
+  memset(GSKIP, 0, GN);
+  cut_lo_tried = 0; cut_hi_tried = 0;
+  n = 0; go = 1; tries = 0;
+  while (n < NB && go && tries < 2 * NB) (
+    tries += 1;
+    e0 = fit_e; p0 = fit_pen;
+    memcpy(FSAVE, FT, 60); memcpy(BSAVE, BR, NB * GN); memcpy(GSAVE, GR, GN);
+    k = fit_add();
+    k ? (
+      fit_refine(passes > 4 ? 4 : passes);
+      fit_rms_of(e0) - fit_rms_of(fit_e) < FIT_KEEP_ADD ? (
+        memcpy(FT, FSAVE, 60); memcpy(BR, BSAVE, NB * GN); memcpy(GR, GSAVE, GN);
+        fit_e = e0; fit_pen = p0;
+        k == 1 ? cut_lo_tried = 1 :
+        k == 2 ? cut_hi_tried = 1 :
+        ( j = fit_jl; while (j <= fit_jr) ( GSKIP[j] = 1; j += 1; ); );
+      ) : n += 1;
+    ) : go = 0;
+  );
+  fit_refine(passes);
+  fit_prune(passes > 4 ? 4 : passes);
+  scratch ? fit_sort();
+  b = 0;
+  while (b < NB) ( band_write(b, FT[b], FF[b], FG[b], FQ[b]); b += 1; );
+  fit_rms = fit_rms_of(fit_e - fit_pen);
+  fits += 1;
+);
+
+// How close the bands are to the drawing now, in dB (root mean square),
+// for the status line.
+function fit_measure() local(j, b)
+(
+  fit_tables();
+  memset(GR, 0, GN);
+  b = 0;
+  while (b < NB) (
+    b_type(b) > 0 ? (
+      fit_grid(b_type(b), b_freq(b), b_gain(b), b_q(b), GTMP);
+      j = 0; while (j < GN) ( GR[j] += GTMP[j]; j += 1; );
+    );
+    b += 1;
+  );
+  memset(BR, 0, GN);
+  fit_rms = fit_rms_of(fit_err_with(0, GZERO));
+);
+
+// --------------------------------------------------------------------------
+// History: each step keeps the drawing and the bands after it, HISTN in a
+// ring.
+
+function hist_slot(n) ( HIST + ((hist_base + n) % HISTN) * HSTRIDE; );
+
+function snap_bands(dst) local(b)
+(
+  b = 0;
+  while (b < NB) (
+    dst[4 * b] = b_type(b); dst[4 * b + 1] = b_freq(b); dst[4 * b + 2] = b_gain(b); dst[4 * b + 3] = b_q(b);
+    b += 1;
+  );
+);
+
+function put_bands(src) local(b)
+(
+  b = 0;
+  while (b < NB) ( band_write(b, src[4 * b], src[4 * b + 1], src[4 * b + 2], src[4 * b + 3]); b += 1; );
+);
+
+function hist_save(n) ( memcpy(hist_slot(n), CURVE, NPTS); snap_bands(hist_slot(n) + NPTS); );
+function hist_load(n) ( memcpy(CURVE, hist_slot(n), NPTS); put_bands(hist_slot(n) + NPTS); curve_dirty = 0; );
+
+function hist_reset(name)
+(
+  hist_base = 0; hist_n = 1; hist_cur = 0;
+  hist_save(0);
+  strcpy(S_HIST + 0, name);
+);
+
+function hist_push(name) local(n)
+(
+  hist_n = hist_cur + 1;
+  hist_n >= HISTN ? ( hist_base = (hist_base + 1) % HISTN; hist_n -= 1; hist_cur -= 1; );
+  n = hist_n;
+  hist_save(n);
+  strcpy(S_HIST + (hist_base + n) % HISTN, name);
+  hist_cur = n; hist_n = n + 1;
+);
+
+function can_undo() ( hist_cur > 0; );
+function can_redo() ( hist_cur < hist_n - 1; );
+function undo_name() ( S_HIST + (hist_base + hist_cur) % HISTN; );
+function redo_name() ( S_HIST + (hist_base + hist_cur + 1) % HISTN; );
+
+function hist_undo() ( can_undo() ? ( hist_cur -= 1; hist_load(hist_cur); 1; ) : 0; );
+function hist_redo() ( can_redo() ? ( hist_cur += 1; hist_load(hist_cur); 1; ) : 0; );
+
+// Puts back the current step (Esc during a drag).
+function hist_restore() ( hist_load(hist_cur); );
+
+// --------------------------------------------------------------------------
+// The library: each entry a set of bands, as an engineer would set them.
+// lib_set fills the fit's bands (FT ...); lib_load plays them.
+
+function lib_band(t, f, g, q) local(b) ( b = fit_free(); b >= 0 ? ( FT[b] = t; FF[b] = f; FG[b] = g; FQ[b] = q; ); );
+
+function lib_set(id) local(b)
+(
+  b = 0; while (b < NB) ( FT[b] = 0; FF[b] = 1000; FG[b] = 0; FQ[b] = 1; b += 1; );
+  id == 1 ? lib_band(5, 80, 0, 0.707) :
+  id == 2 ? lib_band(8, 12000, 0, 0.707) :
+  id == 3 ? lib_band(6, 30, 0, 0.707) :
+  id == 4 ? ( lib_band(2, 250, 3, 0.707); lib_band(1, 3500, -1.5, 0.8); ) :
+  id == 5 ? lib_band(1, 300, -4, 1.2) :
+  id == 6 ? lib_band(1, 4000, 3, 1) :
+  id == 7 ? lib_band(3, 10000, 4, 0.707) :
+  id == 8 ? ( lib_band(2, 100, 4, 0.707); lib_band(1, 800, -3, 0.8); lib_band(3, 8000, 4, 0.707); ) :
+  id == 9 ? ( lib_band(5, 400, 0, 0.707); lib_band(1, 1800, 4, 1.4); lib_band(8, 3400, 0, 0.707); ) :
+  id == 10 ? ( lib_band(5, 90, 0, 0.707); lib_band(1, 300, -3, 1); lib_band(1, 3000, 3, 1.2); lib_band(3, 12000, 2, 0.707); ) :
+  id == 11 ? ( lib_band(5, 30, 0, 0.707); lib_band(1, 60, 4, 1.4); lib_band(1, 350, -6, 1.2); lib_band(1, 4000, 3, 1.5); ) :
+  id == 12 ? ( lib_band(5, 80, 0, 0.707); lib_band(1, 200, 3, 1.4); lib_band(1, 800, -4, 2); lib_band(1, 5000, 3, 1); ) :
+  id == 13 ? ( lib_band(5, 35, 0, 0.707); lib_band(1, 80, 3, 1); lib_band(1, 250, -3, 1.2); lib_band(1, 800, 2, 1.5); ) :
+  id == 14 ? ( lib_band(5, 90, 0, 0.707); lib_band(1, 200, -3, 1); lib_band(1, 5000, 2, 1); lib_band(3, 12000, 2, 0.707); ) :
+  id == 15 ? ( lib_band(5, 300, 0, 0.707); lib_band(1, 8000, -4, 2); ) :
+  id == 16 ? ( lib_band(2, 100, 6, 0.707); lib_band(3, 10000, 4, 0.707); ) :
+  id == 17 ? ( lib_band(2, 1000, -3, 0.5); lib_band(3, 1000, 3, 0.5); );
+);
+
+function lib_names()
+(
+  strcpy(S_LIBNAME + 0, "Flat");          strcpy(S_LIBHINT + 0, "No bands: every frequency through exactly as it was.");
+  strcpy(S_LIBNAME + 1, "Low Cut");       strcpy(S_LIBHINT + 1, "Takes away everything under 80 Hz at 24 dB an octave — rumble, boom and handling noise.");
+  strcpy(S_LIBNAME + 2, "High Cut");      strcpy(S_LIBHINT + 2, "Takes away everything over 12 kHz at 24 dB an octave: softer, a little further away.");
+  strcpy(S_LIBNAME + 3, "Subsonic");      strcpy(S_LIBHINT + 3, "A steep cut under 30 Hz, below anything musical: more headroom, nothing you can hear lost.");
+  strcpy(S_LIBNAME + 4, "Warmth");        strcpy(S_LIBHINT + 4, "3 dB more under 250 Hz and a touch less around 3.5 kHz: fuller and rounder.");
+  strcpy(S_LIBNAME + 5, "De-Mud");        strcpy(S_LIBHINT + 5, "4 dB less around 300 Hz, where a mix turns cloudy.");
+  strcpy(S_LIBNAME + 6, "Presence");      strcpy(S_LIBHINT + 6, "3 dB more around 4 kHz: closer, clearer words and attack.");
+  strcpy(S_LIBNAME + 7, "Air");           strcpy(S_LIBHINT + 7, "A shelf of 4 dB more over 10 kHz: open and bright without harshness.");
+  strcpy(S_LIBNAME + 8, "Smile");         strcpy(S_LIBHINT + 8, "Lows and highs up, the middle down: the classic smile on a graphic EQ.");
+  strcpy(S_LIBNAME + 9, "Telephone");     strcpy(S_LIBHINT + 9, "400 Hz to 3.4 kHz only, as a phone line carries it.");
+  strcpy(S_LIBNAME + 10, "Vocal");        strcpy(S_LIBHINT + 10, "Rumble away under 90 Hz, less mud at 300 Hz, more presence at 3 kHz and air at the top.");
+  strcpy(S_LIBNAME + 11, "Kick");         strcpy(S_LIBHINT + 11, "Weight at 60 Hz, the boxiness at 350 Hz taken out, the beater’s click at 4 kHz.");
+  strcpy(S_LIBNAME + 12, "Snare");        strcpy(S_LIBHINT + 12, "Body at 200 Hz, the ring at 800 Hz taken down, crack at 5 kHz.");
+  strcpy(S_LIBNAME + 13, "Bass");         strcpy(S_LIBHINT + 13, "Weight at 80 Hz, less mud at 250 Hz, the growl at 800 Hz that carries on small speakers.");
+  strcpy(S_LIBNAME + 14, "Acoustic");     strcpy(S_LIBHINT + 14, "For an acoustic guitar: less boom at 200 Hz, sparkle at 5 kHz and above.");
+  strcpy(S_LIBNAME + 15, "Cymbals");      strcpy(S_LIBHINT + 15, "Everything under 300 Hz away, and the harsh sizzle at 8 kHz taken down.");
+  strcpy(S_LIBNAME + 16, "Loudness");     strcpy(S_LIBHINT + 16, "More bass and treble, as the ear wants at a low volume.");
+  strcpy(S_LIBNAME + 17, "Tilt");         strcpy(S_LIBHINT + 17, "3 dB less at the bottom, 3 dB more at the top, turning about 1 kHz: brighter, lighter.");
+);
+
+function lib_load(id) local(b)
+(
+  lib_set(id);
+  b = 0; while (b < NB) ( band_write(b, FT[b], FF[b], FG[b], FQ[b]); b += 1; );
+  curve_from_resp();
+);
+
+// A thumbnail: THUMBN values across, the entry's analog shape.
+function thumb_build(entry) local(p, base, u, b, s, k)
+(
+  base = THUMBS + entry * THUMBN;
+  entry < LIBN ? lib_set(entry);
+  p = 0;
+  while (p < THUMBN) (
+    u = p * (NPTS - 1) / (THUMBN - 1);
+    entry < LIBN ? (
+      s = 0; b = 0;
+      while (b < NB) ( FT[b] > 0 ? s += band_ana_db(FT[b], FF[b], FG[b], FQ[b], pt_freq(u)); b += 1; );
+      base[p] = clamp_db(s);
+    ) : (
+      k = USER + (entry - LIBN) * USTRIDE;
+      base[p] = table_at(k, u);
+    );
+    p += 1;
+  );
+);

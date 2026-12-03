@@ -19,7 +19,8 @@
     Two kinds of track besides: a Summing track records the master's output
     when it's armed (decision 0052), and the Cue track (one at most, kept in
     `Project::cue`) comes after the master: heard, never exported (decision
-    0051).
+    0051), and a Clip Launcher track plays the Clip Launcher, its instrument,
+    which can't be changed: audio effects go after it (decision 0152).
 
     Devices are plug-ins (AU, VST3, CLAP) or Kalibre's own (the X/Y morph).
     They run MIDI effects, then instruments, then audio effects, in that
@@ -421,7 +422,7 @@ struct ArticulationMap
 //==============================================================================
 // Tracks
 
-enum class TrackKind { Track, Folder, Return, Master, Summing, Cue };
+enum class TrackKind { Track, Folder, Return, Master, Summing, Cue, Launcher };
 enum class Monitor { Auto, In, Off };
 
 struct Send
@@ -501,8 +502,9 @@ struct Track
     const std::vector<Clip>& clips() const { return version().clips; }
 
     bool isFolder() const { return kind == TrackKind::Folder; }
-    bool holdsClips() const { return kind == TrackKind::Track || kind == TrackKind::Summing; }
+    bool holdsClips() const { return kind == TrackKind::Track || kind == TrackKind::Summing || kind == TrackKind::Launcher; }
     bool isCue() const { return kind == TrackKind::Cue; }
+    bool isLauncher() const { return kind == TrackKind::Launcher; }   // decision 0152
 
     bool operator== (const Track&) const = default;
 };

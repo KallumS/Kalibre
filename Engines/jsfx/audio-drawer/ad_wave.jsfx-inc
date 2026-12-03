@@ -1,0 +1,965 @@
+// Audio Drawer - the wave: memory, edits, history, the library, mipmaps.
+//
+// Plain EEL2 on memory. Nothing here draws (no gfx_) or plays (no spl0):
+// the window and the voices call these, and the tests run them alone.
+//
+// Values are samples, -1 to 1. Positions are sample indexes (0 to wlen).
+// A range is [a, b): a included, b not.
+
+@init
+
+// --------------------------------------------------------------------------
+// Memory. One sound, its scratch copy, the clipboard, the capture buffer,
+// the history pool, then the small tables, then a second scratch copy. The FFT buffers sit on a
+// 65536 boundary, as REAPER's fft asks.
+
+function wave_setup()
+(
+  MAXLEN = 524288;            // 2^19: 10.9 s at 48 kHz, 11.9 s at 44.1 kHz
+  CYC = 2048;                 // a cycle's mipmap length
+  NMIP = 11;                  // 1024 harmonics down to 1
+  WAVE = 0;
+  SCR = 524288;
+  CLIP = 1048576;
+  CAP = 1572864;
+  HIST = 2097152;
+  HISTSIZE = 4194304;
+  FFTA = 6291456;             // 96 * 65536
+  FFTB = FFTA + 4096;
+  MIPS = FFTB + 4096;         // NMIP tables of CYC + 1 (a guard sample)
+  PEAKBLK = 256;
+  PEAKS = MIPS + NMIP * (CYC + 1);           // min, max per block
+  LIBN = 26;                  // built-in shapes and sounds
+  THUMBN = 96;                // points in a thumbnail
+  THUMBS = PEAKS + 2 * (MAXLEN / PEAKBLK);   // min, max per point, per entry
+  USERN = 8;
+  USER = THUMBS + 2 * THUMBN * (LIBN + USERN);
+  TMP = USER + USERN * CYC;   // file reading, 16384
+  HMAX = 64;
+  HMETA = TMP + 16384;        // start, len, mode, root per history entry
+  VOX = HMETA + 4 * HMAX;     // the voices' fields (ad_voice)
+  USERUSED = VOX + 16 * 16;  // 1 where a user slot holds a wave
+  MEMTOP = USERUSED + USERN;
+  SCR2 = 7340032;             // a second scratch copy, MAXLEN
+  options_maxmem = 8388608;
+  // strings
+  S_LIBNAME = 300;            // 300..333 library names
+  S_LIBHINT = 340;            // 340..373 their one-line descriptions
+  S_HIST = 400;               // 400..463 history step names
+);
+
+// --------------------------------------------------------------------------
+// Small sums
+
+function clamp(x, lo, hi) ( x < lo ? lo : x > hi ? hi : x; );
+
+// A repeatable random number in [0, 1) from any integer: the same n always
+// gives the same value, so a library sound is the same every time.
+function hash01(n) local(x)
+(
+  x = sin(n * 12.9898 + 78.233) * 43758.5453;
+  x - floor(x);
+);
+
+// Four-point Hermite interpolation of buf at a fractional position,
+// held at the ends.
+function interp(buf, len, pos) local(i, f, xm1, x0, x1, x2, c1, c2, c3)
+(
+  i = floor(pos);
+  f = pos - i;
+  xm1 = buf[clamp(i - 1, 0, len - 1)];
+  x0 = buf[clamp(i, 0, len - 1)];
+  x1 = buf[clamp(i + 1, 0, len - 1)];
+  x2 = buf[clamp(i + 2, 0, len - 1)];
+  c1 = 0.5 * (x1 - xm1);
+  c2 = xm1 - 2.5 * x0 + 2 * x1 - 0.5 * x2;
+  c3 = 0.5 * (x2 - xm1) + 1.5 * (x0 - x1);
+  ((c3 * f + c2) * f + c1) * f + x0;
+);
+
+// The same, going round: for a cycle, whose end runs into its start.
+function interp_wrap(buf, len, pos) local(i, f, xm1, x0, x1, x2, c1, c2, c3)
+(
+  pos = pos - floor(pos / len) * len;
+  i = floor(pos);
+  f = pos - i;
+  xm1 = buf[(i - 1 + len) % len];
+  x0 = buf[i % len];
+  x1 = buf[(i + 1) % len];
+  x2 = buf[(i + 2) % len];
+  c1 = 0.5 * (x1 - xm1);
+  c2 = xm1 - 2.5 * x0 + 2 * x1 - 0.5 * x2;
+  c3 = 0.5 * (x2 - xm1) + 1.5 * (x0 - x1);
+  ((c3 * f + c2) * f + c1) * f + x0;
+);
+
+// Resamples src (n samples) into dst (m samples), end to end.
+function resample(dst, m, src, n) local(i, step)
+(
+  m > 1 && n > 1 ? (
+    step = (n - 1) / (m - 1);
+    i = 0;
+    while (i < m) ( dst[i] = interp(src, n, i * step); i += 1; );
+  ) : m == 1 ? (
+    dst[0] = src[0];
+  );
+);
+
+// The same for a cycle: m samples of one turn of an n-sample cycle.
+function resample_wrap(dst, m, src, n) local(i, step)
+(
+  step = n / m;
+  i = 0;
+  while (i < m) ( dst[i] = interp_wrap(src, n, i * step); i += 1; );
+);
+
+// --------------------------------------------------------------------------
+// What changed: the window redraws its peaks, the voices get new mipmaps.
+
+function wave_touch(a, b)
+(
+  dirty_a = changed ? min(dirty_a, a) : a;
+  dirty_b = changed ? max(dirty_b, b) : b;
+  changed = 1;
+  mips_dirty = 1;
+);
+
+function wave_touch_all() ( changed = 0; wave_touch(0, MAXLEN); );
+
+// Peaks: the lowest and highest sample in each block of PEAKBLK, so a long
+// sound draws quickly.
+function peaks_update() local(b, b0, b1, i, lo, hi, e, x)
+(
+  changed ? (
+    b0 = floor(max(0, dirty_a) / PEAKBLK);
+    b1 = ceil(min(MAXLEN, dirty_b) / PEAKBLK);
+    b = b0;
+    while (b < b1) (
+      i = b * PEAKBLK;
+      e = min(i + PEAKBLK, wlen);
+      lo = 0; hi = 0;
+      i < e ? ( lo = WAVE[i]; hi = lo; );
+      while (i < e) (
+        x = WAVE[i];
+        x < lo ? lo = x;
+        x > hi ? hi = x;
+        i += 1;
+      );
+      PEAKS[2 * b] = lo;
+      PEAKS[2 * b + 1] = hi;
+      b += 1;
+    );
+    changed = 0;
+  );
+);
+
+// Lowest and highest sample in [a, b), from the peaks where that is quicker.
+// Sets rmin, rmax.
+function range_minmax(a, b) local(i, x, ba, bb)
+(
+  a = max(0, floor(a)); b = min(wlen, ceil(b));
+  rmin = 0; rmax = 0;
+  a < b ? ( rmin = WAVE[a]; rmax = rmin; );
+  b - a > 3 * PEAKBLK ? (
+    ba = ceil(a / PEAKBLK); bb = floor(b / PEAKBLK);
+    i = a;
+    while (i < ba * PEAKBLK) ( x = WAVE[i]; x < rmin ? rmin = x; x > rmax ? rmax = x; i += 1; );
+    i = ba;
+    while (i < bb) (
+      PEAKS[2 * i] < rmin ? rmin = PEAKS[2 * i];
+      PEAKS[2 * i + 1] > rmax ? rmax = PEAKS[2 * i + 1];
+      i += 1;
+    );
+    i = bb * PEAKBLK;
+    while (i < b) ( x = WAVE[i]; x < rmin ? rmin = x; x > rmax ? rmax = x; i += 1; );
+  ) : (
+    i = a;
+    while (i < b) ( x = WAVE[i]; x < rmin ? rmin = x; x > rmax ? rmax = x; i += 1; );
+  );
+);
+
+// --------------------------------------------------------------------------
+// Mipmaps. A cycle played high would alias - harmonics above half the
+// sample rate fold back as noise - so each cycle is kept 11 times, with
+// 1024, 512 ... 1 harmonics, and a voice plays the richest one that fits
+// under its pitch. Made with REAPER's fft: permute after fft, ipermute
+// before ifft, and scale by 1/size. The DC (an offset that cannot be
+// heard, but clicks) is taken out of every one.
+
+function mips_build() local(i, L, h, k)
+(
+  resample_wrap(SCR, CYC, WAVE, wlen);
+  i = 0;
+  while (i < CYC) ( FFTA[2 * i] = SCR[i]; FFTA[2 * i + 1] = 0; i += 1; );
+  fft(FFTA, CYC);
+  fft_permute(FFTA, CYC);
+  memcpy(FFTB, FFTA, 2 * CYC);
+  L = 0;
+  while (L < NMIP) (
+    h = min(CYC / 2 - 1, 2 ^ (10 - L));
+    memset(FFTA, 0, 2 * CYC);
+    k = 1;
+    while (k <= h) (
+      FFTA[2 * k] = FFTB[2 * k];
+      FFTA[2 * k + 1] = FFTB[2 * k + 1];
+      FFTA[2 * (CYC - k)] = FFTB[2 * (CYC - k)];
+      FFTA[2 * (CYC - k) + 1] = FFTB[2 * (CYC - k) + 1];
+      k += 1;
+    );
+    fft_ipermute(FFTA, CYC);
+    ifft(FFTA, CYC);
+    i = 0;
+    while (i < CYC) ( MIPS[L * (CYC + 1) + i] = FFTA[2 * i] / CYC; i += 1; );
+    MIPS[L * (CYC + 1) + CYC] = MIPS[L * (CYC + 1)];
+    L += 1;
+  );
+  mips_dirty = 0;
+  mips_built += 1;
+);
+
+// The mipmap level for a note of frequency f: the most harmonics that stay
+// under 90% of half the sample rate.
+function mip_level(f) local(allowed, L)
+(
+  allowed = 0.45 * srate / max(f, 1);
+  L = 0;
+  while (L < NMIP - 1 && 2 ^ (10 - L) > allowed) ( L += 1; );
+  L;
+);
+
+// --------------------------------------------------------------------------
+// The sound: wlen samples at WAVE, played as a cycle (wmode 0) or as a
+// sample (wmode 1) at its own pitch on note wroot.
+
+function wave_new(len, mode, root)
+(
+  wlen = clamp(floor(len), 1, MAXLEN);
+  wmode = mode;
+  wroot = root;
+  memset(WAVE, 0, MAXLEN);
+  wave_touch_all();
+);
+
+// --------------------------------------------------------------------------
+// Edits on a range [a, b). Each one keeps the sound's length unless it
+// says otherwise. The window takes a history step after each.
+
+function op_reverse(a, b) local(i, j, t)
+(
+  i = a; j = b - 1;
+  while (i < j) ( t = WAVE[i]; WAVE[i] = WAVE[j]; WAVE[j] = t; i += 1; j -= 1; );
+  wave_touch(a, b);
+);
+
+function op_invert(a, b) local(i)
+(
+  i = a; while (i < b) ( WAVE[i] = -WAVE[i]; i += 1; );
+  wave_touch(a, b);
+);
+
+function op_gain(a, b, g) local(i)
+(
+  i = a; while (i < b) ( WAVE[i] = clamp(WAVE[i] * g, -1, 1); i += 1; );
+  wave_touch(a, b);
+);
+
+// Loudest point to full scale. Silence stays silent.
+function op_normalize(a, b) local(i, pk)
+(
+  pk = 0;
+  i = a; while (i < b) ( pk = max(pk, abs(WAVE[i])); i += 1; );
+  pk > 0.000001 ? op_gain(a, b, 1 / pk);
+);
+
+function op_rectify(a, b) local(i)
+(
+  i = a; while (i < b) ( WAVE[i] = abs(WAVE[i]); i += 1; );
+  wave_touch(a, b);
+);
+
+// Clip: everything past half height is cut flat, then the whole is brought
+// back to full height. Square-ish, buzzy.
+function op_clip(a, b) local(i)
+(
+  i = a; while (i < b) ( WAVE[i] = clamp(WAVE[i], -0.5, 0.5) * 2; i += 1; );
+  wave_touch(a, b);
+);
+
+// Fold: driven twice as hard, and what goes past full height folds back.
+function op_fold(a, b) local(i, x)
+(
+  i = a;
+  while (i < b) (
+    x = WAVE[i] * 2;
+    while (x > 1 || x < -1) ( x > 1 ? x = 2 - x : x = -2 - x; );
+    WAVE[i] = x;
+    i += 1;
+  );
+  wave_touch(a, b);
+);
+
+// Saturate (Spherize): rounds the loud parts, as tape does.
+function op_saturate(a, b) local(i, k)
+(
+  k = 2.5;
+  i = a;
+  while (i < b) (
+    WAVE[i] = (exp(2 * k * WAVE[i]) - 1) / (exp(2 * k * WAVE[i]) + 1) * (exp(2 * k) + 1) / (exp(2 * k) - 1);
+    i += 1;
+  );
+  wave_touch(a, b);
+);
+
+// Pinch: the opposite - quiet parts quieter, peaks kept.
+function op_pinch(a, b) local(i, x)
+(
+  i = a;
+  while (i < b) ( x = WAVE[i]; WAVE[i] = x * abs(x); i += 1; );
+  wave_touch(a, b);
+);
+
+// Posterize: 16 levels, as an old sampler's few bits.
+function op_posterize(a, b) local(i)
+(
+  i = a;
+  while (i < b) ( WAVE[i] = clamp(floor(WAVE[i] * 8 + 0.5) / 8, -1, 1); i += 1; );
+  wave_touch(a, b);
+);
+
+// Mosaic: each sample held for a run - a cycle in 128 steps, a sample at
+// an eighth of the sample rate.
+function op_mosaic(a, b) local(i, n, j, v)
+(
+  n = wmode == 0 ? max(2, floor(wlen / 128)) : 8;
+  i = a;
+  while (i < b) (
+    v = WAVE[i];
+    j = 0;
+    while (j < n && i + j < b) ( WAVE[i + j] = v; j += 1; );
+    i += n;
+  );
+  wave_touch(a, b);
+);
+
+// A box blur of radius r over [a, b), three passes (close to a Gaussian).
+// Reads outside the range at the edges, so a blur joins its neighbours.
+function blur_range(a, b, r) local(pass, i, s, n, lo, hi)
+(
+  pass = 0;
+  while (pass < 3) (
+    lo = max(0, a - r); hi = min(wlen, b + r);
+    memcpy(SCR + lo, WAVE + lo, hi - lo);
+    i = a;
+    while (i < b) (
+      s = 0; n = 0;
+      lo = max(0, i - r); hi = min(wlen - 1, i + r);
+      while (lo <= hi) ( s += SCR[lo]; n += 1; lo += 1; );
+      WAVE[i] = s / n;
+      i += 1;
+    );
+    pass += 1;
+  );
+);
+
+// Smooth (Gaussian Blur): softer, darker. A cycle by 1/256 of its length,
+// a sample by a quarter of a millisecond.
+function smooth_radius() ( wmode == 0 ? max(1, floor(wlen / 256)) : max(1, floor(srate / 4000)); );
+
+function op_smooth(a, b)
+(
+  blur_range(a, b, smooth_radius());
+  wave_touch(a, b);
+);
+
+// Sharpen (Unsharp Mask): what Smooth takes away, added again - brighter.
+function op_sharpen(a, b) local(i, r)
+(
+  r = smooth_radius();
+  memcpy(SCR2 + a, WAVE + a, b - a);
+  blur_range(a, b, r);
+  i = a;
+  while (i < b) ( WAVE[i] = clamp(SCR2[i] + 1.5 * (SCR2[i] - WAVE[i]), -1, 1); i += 1; );
+  wave_touch(a, b);
+);
+
+// Add Noise: a little hiss, the same each time for the same place.
+function op_noise(a, b) local(i)
+(
+  i = a;
+  while (i < b) ( WAVE[i] = clamp(WAVE[i] + 0.15 * (2 * hash01(i + noise_seed * 7919) - 1), -1, 1); i += 1; );
+  noise_seed += 1;
+  wave_touch(a, b);
+);
+
+function op_fade_in(a, b) local(i, n)
+(
+  n = b - a;
+  i = a; while (i < b) ( WAVE[i] *= (i - a) / n; i += 1; );
+  wave_touch(a, b);
+);
+
+function op_fade_out(a, b) local(i, n)
+(
+  n = b - a;
+  i = a; while (i < b) ( WAVE[i] *= (b - 1 - i) / n; i += 1; );
+  wave_touch(a, b);
+);
+
+// Centre: the average taken away, so the wave sits around the middle line.
+function op_center(a, b) local(i, s)
+(
+  s = 0;
+  i = a; while (i < b) ( s += WAVE[i]; i += 1; );
+  s /= max(1, b - a);
+  i = a; while (i < b) ( WAVE[i] = clamp(WAVE[i] - s, -1, 1); i += 1; );
+  wave_touch(a, b);
+);
+
+// Seamless: the last eighth bends to meet the first sample, so a cycle or
+// a loop goes round without a click.
+function op_seamless(a, b) local(i, n, s, t, target)
+(
+  n = max(2, floor((b - a) / 8));
+  s = b - n;
+  target = WAVE[a];
+  i = s;
+  while (i < b) (
+    t = (i - s + 1) / n;
+    t = t * t * (3 - 2 * t);
+    WAVE[i] = WAVE[i] + (target - WAVE[i]) * t;
+    i += 1;
+  );
+  wave_touch(a, b);
+);
+
+// Mirror: the second half becomes the first, backwards and upside down -
+// a symmetrical shape, odd harmonics only.
+function op_mirror(a, b) local(i, n, h)
+(
+  n = b - a;
+  h = floor(n / 2);
+  i = 0;
+  while (i < h) ( WAVE[b - 1 - i] = -WAVE[a + i]; i += 1; );
+  wave_touch(a, b);
+);
+
+// Rotate (Shift Phase): the range turned a quarter of the way round. In a
+// cycle you hear nothing change alone, but it changes how it mixes.
+function op_rotate(a, b) local(i, n, k)
+(
+  n = b - a;
+  k = floor(n / 4);
+  memcpy(SCR, WAVE + a, n);
+  i = 0;
+  while (i < n) ( WAVE[a + i] = SCR[(i + k) % n]; i += 1; );
+  wave_touch(a, b);
+);
+
+// Ripple (Wave): four swells and dips across the range.
+function op_ripple(a, b) local(i, n)
+(
+  n = b - a;
+  i = a;
+  while (i < b) ( WAVE[i] *= 0.5 + 0.5 * cos(2 * $pi * 4 * (i - a) / n); i += 1; );
+  wave_touch(a, b);
+);
+
+// --------------------------------------------------------------------------
+// Edits that change the length. Everything after the range moves.
+
+// The range [a, b) resampled to newlen samples: longer is slower and lower
+// when played as a sample; in a cycle that part takes more of the turn.
+// Returns the new end, a + newlen (less if the sound would pass MAXLEN).
+function op_resize(a, b, newlen) local(n, tail)
+(
+  n = b - a;
+  newlen = floor(newlen);
+  newlen = clamp(newlen, 1, MAXLEN - (wlen - n));
+  tail = wlen - b;
+  memcpy(SCR, WAVE + a, n);
+  memcpy(SCR + n, WAVE + b, tail);
+  resample(WAVE + a, newlen, SCR, n);
+  memcpy(WAVE + a + newlen, SCR + n, tail);
+  newlen < n ? memset(WAVE + a + newlen + tail, 0, n - newlen);
+  wlen = wlen - n + newlen;
+  wave_touch(a, MAXLEN);
+  a + newlen;
+);
+
+// Takes [a, b) out. A sound is never shorter than 2 samples.
+function op_remove(a, b) local(n)
+(
+  n = min(b - a, wlen - 2);
+  n > 0 ? (
+    memcpy(WAVE + a, WAVE + a + n, wlen - a - n);
+    memset(WAVE + wlen - n, 0, n);
+    wlen -= n;
+    wave_touch(a, MAXLEN);
+  );
+);
+
+// Puts n samples from src in at pos. Returns how many fitted.
+function op_insert(pos, src, n)
+(
+  n = min(n, MAXLEN - wlen);
+  n > 0 ? (
+    memcpy(SCR, WAVE + pos, wlen - pos);
+    memcpy(WAVE + pos, src, n);
+    memcpy(WAVE + pos + n, SCR, wlen - pos);
+    wlen += n;
+    wave_touch(pos, MAXLEN);
+  );
+  n;
+);
+
+function op_crop(a, b) local(n)
+(
+  n = b - a;
+  memcpy(WAVE, WAVE + a, n);
+  memset(WAVE + n, 0, wlen - n);
+  wlen = max(2, n);
+  wave_touch(0, MAXLEN);
+);
+
+function op_copy(a, b)
+(
+  clen = b - a;
+  memcpy(CLIP, WAVE + a, clen);
+  cmode = wmode;
+);
+
+// Paste: the clipboard put in at a (replacing [a, b) when b > a).
+// Returns the end of what was pasted.
+function op_paste(a, b) local(got)
+(
+  b > a ? op_remove(a, b);
+  got = op_insert(a, CLIP, clen);
+  a + got;
+);
+
+// Paste Into: the clipboard stretched or squeezed to fill [a, b) exactly.
+function op_paste_into(a, b)
+(
+  clen > 0 ? (
+    resample(WAVE + a, b - a, CLIP, clen);
+    wave_touch(a, b);
+  );
+);
+
+// Duplicate: [a, b) again, straight after itself. Returns the new end.
+function op_duplicate(a, b) local(n)
+(
+  memcpy(SCR2, WAVE + a, b - a);
+  n = op_insert(b, SCR2, b - a);
+  b + n;
+);
+
+// Clear: [a, b) to silence.
+function op_clear(a, b)
+(
+  memset(WAVE + a, 0, b - a);
+  wave_touch(a, b);
+);
+
+// A drag that reshapes the whole sound (a move, a stretch, the height
+// handle) starts from a copy in SCR2 and is redone from it every frame.
+function snap_begin() ( memcpy(SCR2, WAVE, wlen); snap_len = wlen; );
+function snap_restore()
+(
+  wlen > snap_len ? memset(WAVE + snap_len, 0, wlen - snap_len);
+  memcpy(WAVE, SCR2, snap_len);
+  wlen = snap_len;
+  wave_touch(0, MAXLEN);
+);
+
+// Moves [a, b) by d samples (and up by dv): what it leaves becomes
+// silence, what it lands on is covered. Returns the new start.
+function op_move_from(a, b, d, dv) local(i, n, dst)
+(
+  snap_restore();
+  n = b - a;
+  d = floor(d + 0.5);
+  d = clamp(d, -a, wlen - b);
+  memset(WAVE + a, 0, n);
+  i = 0;
+  while (i < n) (
+    dst = a + d + i;
+    WAVE[dst] = clamp(SCR2[a + i] + dv, -1, 1);
+    i += 1;
+  );
+  wave_touch(0, wlen);
+  a + d;
+);
+
+// --------------------------------------------------------------------------
+// Brushes. A stroke takes a copy of the sound at its start (SCR, for the
+// clone stamp and the moves); each dab touches the samples within r of
+// centre c, weighted by a soft round edge and the strength w (0..1).
+
+function falloff(d, r) local(t)
+(
+  t = abs(d) / max(r, 0.5);
+  t >= 1 ? 0 : 0.5 + 0.5 * cos($pi * t);
+);
+
+function stroke_begin()
+(
+  memcpy(SCR, WAVE, wlen);
+  stroke_on = 1;
+);
+
+// Pencil: a straight run from (p0, v0) to (p1, v1), every sample on it.
+function brush_pencil(p0, v0, p1, v1) local(a, b, i, t)
+(
+  p0 > p1 ? ( t = p0; p0 = p1; p1 = t; t = v0; v0 = v1; v1 = t; );
+  a = max(0, floor(p0 + 0.5));
+  b = min(wlen - 1, floor(p1 + 0.5));
+  i = a;
+  while (i <= b) (
+    t = p1 > p0 ? (i - p0) / (p1 - p0) : 0;
+    WAVE[i] = clamp(v0 + (v1 - v0) * clamp(t, 0, 1), -1, 1);
+    i += 1;
+  );
+  b >= a ? wave_touch(a, b + 1);
+);
+
+// Brush and Eraser: samples drawn toward a level (Eraser: toward silence).
+function brush_toward(c, r, target, w) local(a, b, i, k)
+(
+  a = max(0, floor(c - r)); b = min(wlen - 1, ceil(c + r));
+  i = a;
+  while (i <= b) (
+    k = w * falloff(i - c, r);
+    WAVE[i] = WAVE[i] + (target - WAVE[i]) * k;
+    i += 1;
+  );
+  wave_touch(a, b + 1);
+);
+
+// Smooth and Sharpen as brushes: toward (or away from) the local average.
+function brush_blur(c, r, w, sharpen) local(a, b, i, k, j, s, n, rr)
+(
+  a = max(0, floor(c - r)); b = min(wlen - 1, ceil(c + r));
+  rr = max(1, floor(r / 6));
+  memcpy(SCR + max(0, a - rr), WAVE + max(0, a - rr), min(wlen, b + rr + 1) - max(0, a - rr));
+  i = a;
+  while (i <= b) (
+    k = w * falloff(i - c, r);
+    s = 0; n = 0; j = max(0, i - rr);
+    while (j <= min(wlen - 1, i + rr)) ( s += SCR[j]; n += 1; j += 1; );
+    s /= n;
+    sharpen ? (
+      WAVE[i] = clamp(SCR[i] + (SCR[i] - s) * k, -1, 1);
+    ) : (
+      WAVE[i] = SCR[i] + (s - SCR[i]) * k;
+    );
+    i += 1;
+  );
+  wave_touch(a, b + 1);
+);
+
+// Smudge: the shape pushed along with the pointer - dp samples sideways
+// and dv up - most at the centre, none at the edge.
+function brush_smudge(c, r, dp, dv, w) local(a, b, i, k)
+(
+  a = max(0, floor(c - r - abs(dp))); b = min(wlen - 1, ceil(c + r + abs(dp)));
+  memcpy(SCR + a, WAVE + a, b - a + 1);
+  i = a;
+  while (i <= b) (
+    k = w * falloff(i - c, r);
+    WAVE[i] = clamp(interp(SCR, wlen, i - dp * k) + dv * k, -1, 1);
+    i += 1;
+  );
+  wave_touch(a, b + 1);
+);
+
+// Louder and Quieter (Dodge and Burn).
+function brush_gain(c, r, w, up) local(a, b, i, k)
+(
+  a = max(0, floor(c - r)); b = min(wlen - 1, ceil(c + r));
+  i = a;
+  while (i <= b) (
+    k = w * falloff(i - c, r) * 0.15;
+    WAVE[i] = clamp(WAVE[i] * (up ? 1 + k : 1 - k), -1, 1);
+    i += 1;
+  );
+  wave_touch(a, b + 1);
+);
+
+// Clone Stamp: paints in the sound from src_off samples away, as it was
+// when the stroke began.
+function brush_clone(c, r, src_off, w) local(a, b, i, k, s)
+(
+  a = max(0, floor(c - r)); b = min(wlen - 1, ceil(c + r));
+  i = a;
+  while (i <= b) (
+    k = w * falloff(i - c, r);
+    s = i + src_off;
+    s >= 0 && s < wlen ? WAVE[i] = WAVE[i] + (SCR[floor(s)] - WAVE[i]) * k;
+    i += 1;
+  );
+  wave_touch(a, b + 1);
+);
+
+// --------------------------------------------------------------------------
+// History: each step keeps the whole sound as it was after it, in a ring
+// in HIST. When the ring is full the oldest steps go. hist_cur is the step
+// the sound is at; Undo goes back one, Redo forward.
+
+function hist_entry(k) ( HMETA + 4 * ((hist_first + k) % HMAX); );
+
+function hist_overlaps(pos, len) local(k, e, hit)
+(
+  hit = -1; k = 0;
+  while (k < hist_n && hit < 0) (
+    e = hist_entry(k);
+    pos < e[0] + e[1] && e[0] < pos + len ? hit = k;
+    k += 1;
+  );
+  hit;
+);
+
+function hist_push(name) local(pos, e, len)
+(
+  hist_n = hist_cur + 1;
+  hist_cur < 0 ? hist_n = 0;
+  len = wlen;
+  hist_n > 0 ? ( e = hist_entry(hist_n - 1); pos = e[0] + e[1]; ) : pos = 0;
+  pos + len > HISTSIZE ? pos = 0;
+  while (hist_n > 0 && (hist_n >= HMAX || hist_overlaps(pos, len) >= 0)) (
+    hist_first = (hist_first + 1) % HMAX;
+    hist_n -= 1;
+  );
+  e = hist_entry(hist_n);
+  e[0] = pos; e[1] = len; e[2] = wmode; e[3] = wroot;
+  memcpy(HIST + pos, WAVE, len);
+  strcpy(S_HIST + (hist_first + hist_n) % HMAX, name);
+  hist_n += 1;
+  hist_cur = hist_n - 1;
+);
+
+function hist_reset(name)
+(
+  hist_n = 0; hist_first = 0; hist_cur = -1;
+  hist_push(name);
+);
+
+function hist_restore() local(e)
+(
+  e = hist_entry(hist_cur);
+  memset(WAVE, 0, MAXLEN);
+  memcpy(WAVE, HIST + e[0], e[1]);
+  wlen = e[1]; wmode = e[2]; wroot = e[3];
+  wave_touch_all();
+);
+
+function can_undo() ( hist_cur > 0; );
+function can_redo() ( hist_cur < hist_n - 1; );
+function undo_name() ( S_HIST + (hist_first + hist_cur) % HMAX; );
+function redo_name() ( S_HIST + (hist_first + hist_cur + 1) % HMAX; );
+
+function hist_undo() ( can_undo() ? ( hist_cur -= 1; hist_restore(); 1; ) : 0; );
+function hist_redo() ( can_redo() ? ( hist_cur += 1; hist_restore(); 1; ) : 0; );
+
+// --------------------------------------------------------------------------
+// The library: 16 shapes (single cycles, calculated from their harmonics
+// or their geometry) and 10 sounds (one-shots, calculated from how real
+// ones are made - a falling pitch for a kick, decaying partials for a
+// pluck or a bell). Nothing is a stored recording.
+
+function lib_is_sound(id) ( id >= 16; );
+
+// A shape's value at phase t (0..1). Not yet normalised.
+function lib_shape(id, t) local(x, k, s, f)
+(
+  x = 2 * $pi * t;
+  id == 0 ? sin(x) :
+  id == 1 ? (t < 0.25 ? 4 * t : t < 0.75 ? 2 - 4 * t : 4 * t - 4) :
+  id == 2 ? 2 * t - 1 :
+  id == 3 ? (t < 0.5 ? 1 : -1) :
+  id == 4 ? (t < 0.25 ? 1 : -1) :
+  id == 5 ? (t < 0.1 ? 1 : -1) :
+  id == 6 ? ( s = 0; k = 1; while (k <= 8) ( s += sin(k * x) / k; k += 1; ); s; ) :
+  id == 7 ? (sin(x) + 0.8 * sin(2 * x) + 0.6 * sin(3 * x) + 0.5 * sin(4 * x) + 0.3 * sin(6 * x) + 0.25 * sin(8 * x)) :
+  id == 8 ? (sin(x) + 0.75 * sin(3 * x) + 0.5 * sin(5 * x) + 0.14 * sin(7 * x) + 0.5 * sin(9 * x) + 0.12 * sin(11 * x)) :
+  id == 9 ? (
+    s = 0; k = 1;
+    while (k <= 30) (
+      f = k * 110;
+      s += sin(k * x) * (exp(-sqr((f - 700) / 130)) + 0.5 * exp(-sqr((f - 1220) / 140)) + 0.25 * exp(-sqr((f - 2600) / 200)) + 0.3 / k);
+      k += 1;
+    );
+    s;
+  ) :
+  id == 10 ? sin(x + 2 * sin(2 * x)) :
+  id == 11 ? sin(3 * sin(x)) :
+  id == 12 ? ( f = t * 2.5; 2 * (f - floor(f)) - 1; ) :
+  id == 13 ? floor(t * 8) / 7 * 2 - 1 :
+  id == 14 ? max(0, sin(x)) * 2 - 0.6366 :
+  id == 15 ? 2 * hash01(floor(t * 64) + 101) - 1 :
+  0;
+);
+
+// Fill: [a, b) with turns of a library shape - reps of them.
+function op_fill_shape(a, b, id, reps) local(i, n, t)
+(
+  n = b - a;
+  i = 0;
+  while (i < n) (
+    t = i * reps / n;
+    WAVE[a + i] = lib_shape(id, t - floor(t));
+    i += 1;
+  );
+  wave_touch(a, b);
+);
+
+// A sound's length in seconds, the note it sounds at its own pitch, and
+// its value at time t (seconds) - n is the sample number, for noise.
+function lib_seconds(id)
+(
+  id == 16 ? 0.5 : id == 17 ? 0.35 : id == 18 ? 0.15 : id == 19 ? 1.2 : id == 20 ? 2 :
+  id == 21 ? 2 : id == 22 ? 2 : id == 23 ? 0.3 : id == 24 ? 0.4 : id == 25 ? 0.6 : 1;
+);
+
+function lib_root(id) ( id == 19 || id == 21 ? 57 : id == 20 ? 69 : 60; );
+
+function lib_sound(id, t, n) local(s, k, ph, nz, e)
+(
+  nz = 2 * hash01(n + id * 100003) - 1;
+  id == 16 ? (
+    ph = 50 * t + 150 * 0.035 * (1 - exp(-t / 0.035));
+    sin(2 * $pi * ph) * exp(-t / 0.18) * min(1, t / 0.001);
+  ) :
+  id == 17 ? (
+    0.55 * sin(2 * $pi * 185 * t) * exp(-t / 0.05) + 0.6 * nz * exp(-t / 0.08);
+  ) :
+  id == 18 ? (
+    (nz - (2 * hash01(n - 1 + id * 100003) - 1)) * 0.5 * exp(-t / 0.025);
+  ) :
+  id == 19 ? (
+    s = 0; k = 1;
+    while (k <= 12) ( s += sin(2 * $pi * k * 220 * t) / k * exp(-t * (1.5 + 1.2 * k)); k += 1; );
+    s * min(1, t / 0.002);
+  ) :
+  id == 20 ? (
+    (sin(2 * $pi * 440 * t) * exp(-t / 1.6) + 0.6 * sin(2 * $pi * 440 * 2.76 * t) * exp(-t / 1.0)
+    + 0.4 * sin(2 * $pi * 440 * 5.40 * t) * exp(-t / 0.7) + 0.25 * sin(2 * $pi * 440 * 8.93 * t) * exp(-t / 0.5)
+    + 0.2 * sin(2 * $pi * 440 * 13.34 * t) * exp(-t / 0.35)) * min(1, t / 0.001);
+  ) :
+  id == 21 ? (
+    s = 0; k = 1;
+    while (k <= 8) (
+      s += (sin(2 * $pi * k * 220 * t) + sin(2 * $pi * k * 221.3 * t) + sin(2 * $pi * k * 218.7 * t)) / k;
+      k += 1;
+    );
+    s * sin($pi * t / 2) ^ 2;
+  ) :
+  id == 22 ? (
+    ph = 200 * 2 * (exp(t * log(10) / 2) - 1) / log(10);
+    sin(2 * $pi * ph) * (t / 2) ^ 2 + 0.3 * nz * (t / 2) ^ 3;
+  ) :
+  id == 23 ? (
+    ph = 80 * t + 1920 * 0.03 * (1 - exp(-t / 0.03));
+    sin(2 * $pi * ph) * exp(-t / 0.08);
+  ) :
+  id == 24 ? (
+    e = 0; k = 0;
+    while (k < 3) ( t >= k * 0.011 ? e = max(e, exp(-(t - k * 0.011) / 0.006)); k += 1; );
+    nz * (e + 0.5 * exp(-t / 0.12) * (t > 0.022));
+  ) :
+  id == 25 ? (
+    ph = 95 * t + 60 * 0.06 * (1 - exp(-t / 0.06));
+    sin(2 * $pi * ph) * exp(-t / 0.22) * min(1, t / 0.001) + 0.1 * nz * exp(-t / 0.02);
+  ) :
+  0;
+);
+
+// Turns the whole sound round by d samples, from the drag's start copy:
+// the Move tool with nothing selected.
+function op_turn_from(d) local(i, n)
+(
+  snap_restore();
+  n = wlen;
+  d = floor(d + 0.5);
+  d = d - floor(d / n) * n;
+  i = 0;
+  while (i < n) ( WAVE[(i + d) % n] = SCR2[i]; i += 1; );
+  wave_touch(0, n);
+);
+
+// Puts library entry id into the sound, at full height.
+function lib_load(id) local(i, n)
+(
+  lib_is_sound(id) ? (
+    n = floor(lib_seconds(id) * srate);
+    wave_new(n, 1, lib_root(id));
+    i = 0; while (i < wlen) ( WAVE[i] = lib_sound(id, i / srate, i); i += 1; );
+  ) : (
+    wave_new(CYC, 0, 60);
+    i = 0; while (i < wlen) ( WAVE[i] = lib_shape(id, i / wlen); i += 1; );
+  );
+  op_normalize(0, wlen);
+  wave_touch_all();
+);
+
+// A thumbnail: THUMBN points of min and max for entry id, at its place in
+// THUMBS. Library sounds are measured at 8 kHz, which is plenty for a
+// picture; a user's wave from USER.
+function thumb_build(id) local(p, j, v, lo, hi, n, t, pk, base, sub)
+(
+  base = THUMBS + 2 * THUMBN * id;
+  pk = 0.000001;
+  sub = 12;
+  p = 0;
+  while (p < THUMBN) (
+    lo = 1000; hi = -1000;
+    j = 0;
+    while (j < sub) (
+      t = (p + j / sub) / THUMBN;
+      id >= LIBN ? (
+        v = USERUSED[id - LIBN] ? USER[(id - LIBN) * CYC + floor(t * CYC)] : 0;
+      ) : lib_is_sound(id) ? (
+        n = floor(t * lib_seconds(id) * 8000);
+        v = lib_sound(id, n / 8000, n);
+      ) : (
+        v = lib_shape(id, t);
+      );
+      lo = min(lo, v); hi = max(hi, v);
+      j += 1;
+    );
+    base[2 * p] = lo; base[2 * p + 1] = hi;
+    pk = max(pk, max(abs(lo), abs(hi)));
+    p += 1;
+  );
+  p = 0; while (p < 2 * THUMBN) ( base[p] /= pk; p += 1; );
+);
+
+function lib_names()
+(
+  strcpy(S_LIBNAME + 0, "Sine");         strcpy(S_LIBHINT + 0, "The pure tone: one harmonic and nothing else.");
+  strcpy(S_LIBNAME + 1, "Triangle");     strcpy(S_LIBHINT + 1, "Soft and hollow: odd harmonics, falling away fast.");
+  strcpy(S_LIBNAME + 2, "Saw");          strcpy(S_LIBHINT + 2, "Bright and buzzy: every harmonic. The classic synth string and brass.");
+  strcpy(S_LIBNAME + 3, "Square");       strcpy(S_LIBHINT + 3, "Hollow and woody: odd harmonics only, like a clarinet.");
+  strcpy(S_LIBNAME + 4, "Pulse 25%");    strcpy(S_LIBHINT + 4, "A narrower square: nasal, reedy.");
+  strcpy(S_LIBNAME + 5, "Pulse 10%");    strcpy(S_LIBHINT + 5, "Thinner still: a buzzy, chippy tone.");
+  strcpy(S_LIBNAME + 6, "Soft Saw");     strcpy(S_LIBHINT + 6, "A saw with its first eight harmonics only: warm, rounded.");
+  strcpy(S_LIBNAME + 7, "Organ");        strcpy(S_LIBHINT + 7, "Drawbar organ: harmonics 1, 2, 3, 4, 6 and 8.");
+  strcpy(S_LIBNAME + 8, "Reed");         strcpy(S_LIBHINT + 8, "Odd harmonics in a clarinet’s balance.");
+  strcpy(S_LIBNAME + 9, "Voice Ah");     strcpy(S_LIBHINT + 9, "Harmonics shaped by the three formants of a sung “ah”.");
+  strcpy(S_LIBNAME + 10, "FM");          strcpy(S_LIBHINT + 10, "A sine bent by another at twice its speed: an electric-piano edge.");
+  strcpy(S_LIBNAME + 11, "Folded");      strcpy(S_LIBHINT + 11, "A sine driven past full height and folded back: a rich, glassy buzz.");
+  strcpy(S_LIBNAME + 12, "Sync");        strcpy(S_LIBHINT + 12, "A saw restarted two and a half times a cycle: the hard-sync lead.");
+  strcpy(S_LIBNAME + 13, "Stairs");      strcpy(S_LIBHINT + 13, "A saw in eight steps: gritty and 8-bit.");
+  strcpy(S_LIBNAME + 14, "Half Sine");   strcpy(S_LIBHINT + 14, "Only the top half of a sine: soft, with even harmonics.");
+  strcpy(S_LIBNAME + 15, "Noise Cycle"); strcpy(S_LIBHINT + 15, "64 random steps, repeated: a pitched, raspy noise.");
+  strcpy(S_LIBNAME + 16, "Kick");        strcpy(S_LIBHINT + 16, "A sine falling from 200 Hz to 50 Hz as it dies away.");
+  strcpy(S_LIBNAME + 17, "Snare");       strcpy(S_LIBHINT + 17, "A short 185 Hz tone under a burst of noise.");
+  strcpy(S_LIBNAME + 18, "Hi-Hat");      strcpy(S_LIBHINT + 18, "Bright noise, gone in a few hundredths of a second.");
+  strcpy(S_LIBNAME + 19, "Pluck");       strcpy(S_LIBHINT + 19, "A plucked A3: high harmonics die first, as on a string.");
+  strcpy(S_LIBNAME + 20, "Bell");        strcpy(S_LIBHINT + 20, "An A4 bell: five partials at a bell’s uneven ratios.");
+  strcpy(S_LIBNAME + 21, "Pad");         strcpy(S_LIBHINT + 21, "Three soft saws on A3, a little out of tune with each other, swelling.");
+  strcpy(S_LIBNAME + 22, "Riser");       strcpy(S_LIBHINT + 22, "A tone sweeping from 200 Hz to 2 kHz over two seconds, rising in volume.");
+  strcpy(S_LIBNAME + 23, "Zap");         strcpy(S_LIBHINT + 23, "A laser: 2 kHz falling to 80 Hz in a blink.");
+  strcpy(S_LIBNAME + 24, "Clap");        strcpy(S_LIBHINT + 24, "Three quick bursts of noise and a short tail.");
+  strcpy(S_LIBNAME + 25, "Tom");         strcpy(S_LIBHINT + 25, "A low tom: a sine settling from 155 Hz to 95 Hz.");
+);

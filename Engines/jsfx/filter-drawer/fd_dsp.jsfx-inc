@@ -1,0 +1,316 @@
+// Filter Drawer - the sound.
+//
+// The drawn curve is made into a filter (an FIR: the filter's response to
+// a single click, FIRLEN samples long) and the track's audio is run
+// through it by fast convolution: the FIR is cut into KPART pieces of
+// PART samples, each kept as its spectrum, and each block of PART samples
+// that comes in is multiplied by all of them (uniformly partitioned
+// overlap-save). Left and right travel together as one complex signal.
+//
+// Making the filter (design_run) happens in @block when the curve or a
+// slider has changed, into the set of pieces not playing; the next block
+// crossfades from the old filter to the new, so drawing is heard at once
+// and never clicks.
+//
+// Quality (slider7) makes the filter longer - twice (High) or four times
+// (Highest), at most 32768 samples - for finer detail in the bass. The
+// pieces stay the same size and there are more of them, so Natural's
+// delay does not change; the blocks' spectra are kept in a ring long
+// enough for the longest filter, so a change of quality crossfades as any
+// other change does.
+//
+// The latency is PART samples (Natural), or PART + FIRLEN/2 (Linear);
+// REAPER is told with pdc_delay and makes up for it. No gfx_.
+
+@init
+
+function dsp_mem()
+(
+  INL = 16384; INR = 17408; PREVL = 18432; PREVR = 19456; OUTL = 20480; OUTR = 21504;
+  FIR = 24576;          // the filter, FIRLEN
+  RING = 131072;        // the last ANAN samples in, for the spectrum
+  ANAN = 8192;
+  WORK = 196608;        // a block's spectrum (4 * PART)
+  ACC = 200704;         // the filtered block, old filter
+  ACC2 = 204800;        // and new (while they crossfade)
+  ANA = 262144;         // the spectrum's fft (2 * ANAN)
+  FDL = 327680;         // the last FDLN blocks' spectra (131072)
+  HSET = 458752;        // two sets of the pieces' spectra, 131072 apart
+  DES = 720896;         // designing (2 * ND, at most 65536)
+);
+
+// The filter's length for this Quality, and the pieces it takes. Natural
+// is made through an fft twice the filter's length, and REAPER's largest
+// is 32768, so Natural stops at 16384 (at 44.1 kHz and above, its Highest
+// is High); Linear goes to 32768.
+function fir_len() ( min(slider5 >= 0.5 ? 32768 : 16384, FIRBASE * 2 ^ clamp(floor(slider7 + 0.5), 0, 2)); );
+
+function dsp_sizes()
+(
+  FIRLEN = fir_len();
+  KPART = FIRLEN / PART;
+  ND = min(32768, 2 * FIRLEN);
+);
+
+// The sizes for this sample rate, and silence in every buffer.
+function dsp_setup()
+(
+  dsp_mem();
+  FIRBASE = srate > 50000 ? 16384 : srate > 25000 ? 8192 : 4096;
+  PART = FIRBASE / 16;
+  FDLN = 32768 / PART;
+  dsp_sizes();
+  memset(INL, 0, 6144);
+  memset(FDL, 0, 131072);
+  memset(RING, 0, ANAN);
+  ipos = 0; fslot = 0; ring_pos = 0; ana_new = 0;
+  hset_on = 0; xf_on = 0;
+  since_design = 0;
+);
+
+// The latency REAPER is told about.
+function dsp_latency() ( PART + (slider5 >= 0.5 ? fir_len() / 2 : 0); );
+
+// The gain in dB the filter is asked for at f Hz: the curve, moved by
+// Shift and scaled by Amount.
+function want_db(f) local(fs)
+(
+  fs = f / 2 ^ (slider2 / 12);
+  curve_at(freq_pt(max(fs, 1))) * slider1 / 100;
+);
+
+// Makes the filter into FIR, then its pieces into set hs. Natural (the
+// default) is minimum phase - as an analogue filter, the sound is not
+// delayed more than it must be; Linear keeps every frequency's timing.
+function design_run(hs) local(k, f, m, n, d, mix, g, base, x, y, e, w, lin, half, p)
+(
+  dsp_sizes();
+  hs ? ( hk1 = KPART; ) : ( hk0 = KPART; );
+  lin = slider5 >= 0.5;
+  half = ND / 2;
+  // the gain asked for at every frequency, as a magnitude (Linear) or its
+  // logarithm (Natural), mirrored as a real signal's spectrum is
+  k = 0;
+  while (k <= half) (
+    f = k * srate / ND;
+    m = 10 ^ (max(want_db(f), -120) / 20);
+    DES[2 * k] = lin ? m : log(m);
+    DES[2 * k + 1] = 0;
+    k > 0 && k < half ? ( DES[2 * (ND - k)] = DES[2 * k]; DES[2 * (ND - k) + 1] = 0; );
+    k += 1;
+  );
+  fft_ipermute(DES, ND);
+  ifft(DES, ND);
+  lin ? (
+    // a zero-phase filter, centred and shaped by a Blackman window
+    n = 0;
+    while (n < FIRLEN) (
+      d = (n - FIRLEN / 2 + ND) % ND;
+      w = 0.42 - 0.5 * cos(2 * $pi * n / FIRLEN) + 0.08 * cos(4 * $pi * n / FIRLEN);
+      FIR[n] = DES[2 * d] / ND * w;
+      n += 1;
+    );
+  ) : (
+    // the cepstrum folded onto one side gives the minimum-phase filter
+    n = 0;
+    while (n < ND) (
+      DES[2 * n] = n == 0 || n == half ? DES[2 * n] / ND : n < half ? 2 * DES[2 * n] / ND : 0;
+      DES[2 * n + 1] = 0;
+      n += 1;
+    );
+    fft(DES, ND);
+    fft_permute(DES, ND);
+    k = 0;
+    while (k < ND) (
+      e = exp(DES[2 * k]); y = DES[2 * k + 1];
+      DES[2 * k] = e * cos(y); DES[2 * k + 1] = e * sin(y);
+      k += 1;
+    );
+    fft_ipermute(DES, ND);
+    ifft(DES, ND);
+    // the last half fades out, so the end of the filter does not click
+    n = 0;
+    while (n < FIRLEN) (
+      w = n < FIRLEN / 2 ? 1 : 0.5 + 0.5 * cos($pi * (n - FIRLEN / 2) / (FIRLEN / 2));
+      FIR[n] = DES[2 * n] / ND * w;
+      n += 1;
+    );
+  );
+  // Mix and Output; Bypass is the plain sound, with the same delay
+  mix = slider6 >= 0.5 ? 0 : slider3 / 100;
+  g = slider6 >= 0.5 ? 1 : 10 ^ (slider4 / 20);
+  n = 0; while (n < FIRLEN) ( FIR[n] *= mix * g; n += 1; );
+  FIR[lin ? FIRLEN / 2 : 0] += (1 - mix) * g;
+  // the pieces, each as its spectrum
+  base = HSET + hs * 131072;
+  p = 0;
+  while (p < KPART) (
+    memset(WORK, 0, 4 * PART);
+    n = 0; while (n < PART) ( WORK[2 * n] = FIR[p * PART + n]; n += 1; );
+    fft(WORK, 2 * PART);
+    memcpy(base + p * 4 * PART, WORK, 4 * PART);
+    p += 1;
+  );
+  // what the filter really does, for the window: its spectrum, in dB at
+  // each of the curve's points
+  memset(DES, 0, 2 * ND);
+  n = 0; while (n < FIRLEN) ( DES[2 * n] = FIR[n]; n += 1; );
+  fft(DES, ND);
+  fft_permute(DES, ND);
+  k = 0;
+  while (k < NPTS) (
+    x = min(pt_freq(k) * ND / srate, half - 1);
+    n = floor(x);
+    m = sqrt(sqr(DES[2 * n]) + sqr(DES[2 * n + 1])) * (n + 1 - x) +
+        sqrt(sqr(DES[2 * n + 2]) + sqr(DES[2 * n + 3])) * (x - n);
+    RESP[k] = max(-120, 20 * log10(max(m, 0.000001)));
+    k += 1;
+  );
+  designs += 1;
+);
+
+// Straight away, with no crossfade: at the start, and when the sample
+// rate changes.
+function design_now()
+(
+  design_req = 0;
+  design_run(hset_on);
+  xf_on = 0;
+  since_design = 0;
+);
+
+// In @block: a new filter when one is wanted - at most every other piece
+// at Normal, every fourth at High, every eighth at Highest (a longer
+// filter takes longer to make) - and never while a crossfade is still to
+// happen.
+function dsp_block()
+(
+  pdc_delay = dsp_latency();
+  pdc_bot_ch = 0; pdc_top_ch = 2;
+  since_design += samplesblock;
+  design_req && !xf_on && since_design >= 2 * PART * FIRLEN / FIRBASE ? (
+    design_req = 0;
+    design_run(1 - hset_on);
+    xf_on = 1;
+    since_design = 0;
+  );
+);
+
+// The filtered block, into dst: every piece times the spectrum of the
+// block it belongs to, added up, back to sound.
+function dsp_sum(dst, hs) local(p, x, h, i, n, xr, xi, hr, hi, k)
+(
+  n = 4 * PART;
+  k = hs ? hk1 : hk0;
+  memset(dst, 0, n);
+  p = 0;
+  while (p < k) (
+    x = FDL + ((fslot - p + FDLN) % FDLN) * n;
+    h = HSET + hs * 131072 + p * n;
+    i = 0;
+    while (i < n) (
+      xr = x[i]; xi = x[i + 1]; hr = h[i]; hi = h[i + 1];
+      dst[i] += xr * hr - xi * hi;
+      dst[i + 1] += xr * hi + xi * hr;
+      i += 2;
+    );
+    p += 1;
+  );
+  ifft(dst, 2 * PART);
+);
+
+// A full block has come in: filter it. Its sound goes out during the next.
+function dsp_frame() local(i, t, s)
+(
+  i = 0;
+  while (i < PART) (
+    WORK[2 * i] = PREVL[i]; WORK[2 * i + 1] = PREVR[i];
+    WORK[2 * (PART + i)] = INL[i]; WORK[2 * (PART + i) + 1] = INR[i];
+    i += 1;
+  );
+  memcpy(PREVL, INL, PART); memcpy(PREVR, INR, PART);
+  fft(WORK, 2 * PART);
+  memcpy(FDL + fslot * 4 * PART, WORK, 4 * PART);
+  dsp_sum(ACC, hset_on);
+  s = 1 / (2 * PART);
+  xf_on ? (
+    dsp_sum(ACC2, 1 - hset_on);
+    i = 0;
+    while (i < PART) (
+      t = (i + 0.5) / PART;
+      OUTL[i] = (ACC[2 * (PART + i)] * (1 - t) + ACC2[2 * (PART + i)] * t) * s;
+      OUTR[i] = (ACC[2 * (PART + i) + 1] * (1 - t) + ACC2[2 * (PART + i) + 1] * t) * s;
+      i += 1;
+    );
+    hset_on = 1 - hset_on;
+    xf_on = 0;
+  ) : (
+    i = 0;
+    while (i < PART) (
+      OUTL[i] = ACC[2 * (PART + i)] * s;
+      OUTR[i] = ACC[2 * (PART + i) + 1] * s;
+      i += 1;
+    );
+  );
+  fslot = (fslot + 1) % FDLN;
+);
+
+// In @sample.
+function dsp_sample()
+(
+  INL[ipos] = spl0; INR[ipos] = spl1;
+  RING[ring_pos] = (spl0 + spl1) * 0.5;
+  ring_pos = (ring_pos + 1) % ANAN;
+  ana_new += 1;
+  spl0 = OUTL[ipos]; spl1 = OUTR[ipos];
+  ipos += 1;
+  ipos >= PART ? ( dsp_frame(); ipos = 0; );
+);
+
+// --------------------------------------------------------------------------
+// The spectrum of what comes in, for the window: called from @gfx when a
+// quarter of ANAN new samples have come in. dB per curve point, falling
+// back 1.5 dB an update so it reads steadily, tilted 3 dB an octave
+// about 1 kHz so that music, which is quieter higher up, reads level.
+
+function ana_update() local(i, j, w, b0, b1, b, p, best, x, f)
+(
+  ana_new >= ANAN / 4 ? (
+    ana_new = 0;
+    i = 0;
+    while (i < ANAN) (
+      w = 0.5 - 0.5 * cos(2 * $pi * i / ANAN);
+      ANA[2 * i] = RING[(ring_pos + i) % ANAN] * w;
+      ANA[2 * i + 1] = 0;
+      i += 1;
+    );
+    fft(ANA, ANAN);
+    fft_permute(ANA, ANAN);
+    j = 0;
+    while (j < NPTS) (
+      f = pt_freq(j);
+      b0 = f * ANAN / srate; b1 = pt_freq(j + 1) * ANAN / srate;
+      b0 >= ANAN / 2 - 1 ? best = 0 : (
+        b1 - b0 < 1 ? (
+          // narrower than a bin: between the two nearest
+          b = floor(b0); x = b0 - b;
+          best = sqrt(sqr(ANA[2 * b]) + sqr(ANA[2 * b + 1])) * (1 - x) +
+                 sqrt(sqr(ANA[2 * b + 2]) + sqr(ANA[2 * b + 3])) * x;
+        ) : (
+          best = 0; b = floor(b0);
+          while (b <= min(b1, ANAN / 2 - 1)) (
+            p = sqrt(sqr(ANA[2 * b]) + sqr(ANA[2 * b + 1]));
+            best = max(best, p);
+            b += 1;
+          );
+        );
+      );
+      x = 20 * log10(max(best * 4 / ANAN, 0.0000001)) + 3 * log(f / 1000) / log(2);
+      SPEC[j] = max(x, SPEC[j] - 1.5);
+      j += 1;
+    );
+    spec_live = 1;
+  );
+);
+
+function spec_clear() local(i) ( i = 0; while (i < NPTS) ( SPEC[i] = -200; i += 1; ); spec_live = 0; );

@@ -26,13 +26,13 @@ Write to all of them when something changes.
 
 ## Where it was left
 
-30 November: modulators under Add > Kalibre, their kind and targets chosen
-in the rack, Print to Automation over the chosen clip (1.7.0), a Drawn
-Wavetable drawn with the mouse (1.8.0), Random Shape (1.9.0); then Kalibre
-numbered by build (Build 375 on CI, 0151) instead, all in pull request
-#41. The last session's record says what was done, what needs trying by
-hand, and where it stands: [`docs/sessions/2026-11-30.md`](docs/sessions/2026-11-30.md)
-(its chat: `2026-11-30-chat-history.md`). Read it first.
+3 December: Filter Drawer, EQ Drawer and Waveshape Drawer as devices, a
+JSFX's sliders folded away when its window has its own (0154), and a UAT
+song made with all the Drawers and the Clip Launcher track (0155,
+`docs/uat/2026-12-03`); before them (2 December) the Clip Launcher track
+(0152), Legato Creator and Audio Drawer (0153). The last session's record
+says what was done, what needs trying by hand, and where it stands:
+[`docs/sessions/2026-12-03.md`](docs/sessions/2026-12-03.md). Read it first.
 Kalibre Player (KallumS/Kalibre-Music-Player) is the player made from Kalibre;
 fixes Kalibre learns may be its too.
 

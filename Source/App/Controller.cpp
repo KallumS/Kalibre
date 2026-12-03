@@ -4,6 +4,7 @@
 #include "DrumMachine.h"
 #include "NetworkMidi.h"
 #include "DrumPadsDevice.h"
+#include "ClipLauncherDevice.h"
 #include "BuiltinInstruments.h"
 #include "LibraryScanner.h"
 #include "ReaperScripts.h"
@@ -75,6 +76,20 @@ Controller::Controller (Engine& e) : engine (e)
     KalibreSampler::say = [this] (const String& m, bool warning) { say (m, warning, ! warning); };
     DrumMachine::say = [this] (const String& m, bool warning) { say (m, warning, ! warning); };
     DrumPadsProcessor::say = DrumMachine::say;
+    // The Clip Launcher (0152): the same, and a clip from the arrangement rendered into a slot.
+    ClipLauncherProcessor::edit = [this] (ClipLauncherProcessor& cl, const String& label, std::function<void()> change)
+    {
+        const Id id = deviceOf (&cl);
+        if (id == 0) { change(); return; }
+        storeDeviceStates();
+        const Project before = project;
+        change();
+        changedDevice = id;
+        pluginChanged (before, label);
+    };
+    ClipLauncherProcessor::say = DrumMachine::say;
+    ClipLauncherProcessor::songBpm = [this] { return project.tempo.bpmAt (cursor); };
+    ClipLauncherProcessor::dropClip = [this] (ClipLauncherProcessor& cl, Id clip, int column, int row) { clipIntoLauncher (cl, clip, column, row); };
     engine.onAudioReady = [this] { syncEngine(); sendChangeMessage(); };
     engine.onLearned = [this] (int channel, int controller)
     {
@@ -171,6 +186,10 @@ Controller::~Controller()
     DrumPadsProcessor::edit = nullptr;
     DrumPadsProcessor::sounds = nullptr;
     DrumPadsProcessor::say = nullptr;
+    ClipLauncherProcessor::edit = nullptr;
+    ClipLauncherProcessor::say = nullptr;
+    ClipLauncherProcessor::songBpm = nullptr;
+    ClipLauncherProcessor::dropClip = nullptr;
     KalibreSampler::edit = nullptr;
     KalibreSampler::sounds = nullptr;
     KalibreSampler::say = nullptr;
@@ -720,6 +739,7 @@ void Controller::arm (Id id, ArmFor how)
 {
     const auto* t = project.track (id);
     if (! t || ! t->holdsClips()) return;
+    if (t->isLauncher()) { say ("A Clip Launcher track plays the clips in its launcher: there's nothing to record into it."); return; }
     if (how != ArmFor::Audio && t->kind == TrackKind::Summing)
     {
         say ("A Summing track records the master's sound, so it's armed for audio.");
@@ -1612,6 +1632,7 @@ Id Controller::addTrack (TrackKind kind, const String& name)
     auto label = name.isNotEmpty() ? name
                : kind == TrackKind::Folder ? String ("Folder")
                : kind == TrackKind::Summing ? String ("Summing")
+               : kind == TrackKind::Launcher ? String ("Clip Launcher")
                : kind == TrackKind::Cue ? String ("Cue")
                : kind == TrackKind::Return ? String ("Return " + String::charToString ((juce_wchar) ('A' + (int) std::count_if (project.tracks.begin(), project.tracks.end(), [] (const Track& t) { return t.kind == TrackKind::Return; }))))
                                            : String ("Track " + String ((int) project.tracks.size() + 1));
@@ -1625,6 +1646,13 @@ Id Controller::addTrack (TrackKind kind, const String& name)
     if (made) { selectedTracks = { made }; focusOn (made); }
     if (kind == TrackKind::Summing)
         say ("A Summing track records what the master plays. Arm it and record: the mix goes onto it from where recording starts.");
+    if (kind == TrackKind::Launcher && made)
+    {
+        // Its launcher is in the device rack: shown, to drag clips into (0152).
+        zoneTab = ZoneTab::Devices;
+        say ("A Clip Launcher track: drag samples, or clips from the arrangement, into its grid below. Effects go after it, as on any track.");
+        viewChanged();
+    }
     if (kind == TrackKind::Cue)
     {
         // It's in the mixer, after the master (decision 0051).
@@ -1884,6 +1912,41 @@ void Controller::join (const std::set<Id>& chosen)
     said << (renders.empty() ? "." : ": the audio as a new file, sounding as before.");
     if (! problems.isEmpty()) said << " Not joined: " << problems.joinIntoString ("; ") << ".";
     say (said, ! problems.isEmpty(), true);
+}
+
+// A clip from the arrangement into a Clip Launcher's slot (0152): rendered to
+// audio first, a MIDI clip through its track's plug-ins as it's heard, an
+// audio clip as it plays (fades, warp), without them. Exactly as long as the clip.
+void Controller::clipIntoLauncher (ClipLauncherProcessor& launcher, Id clipId, int column, int row)
+{
+    const Track* owner = nullptr;
+    const auto* clip = project.clip (clipId, &owner);
+    if (! clip || ! owner) return;
+    if (owner->frozen) { say ("Unfreeze " + String (owner->name) + " to put its clips in the Clip Launcher: its plug-ins are unloaded.", true); return; }
+    const String name (clip->name.empty() ? owner->name : clip->name);
+    const auto out = recordingsFolder().getNonexistentChildFile (name + " (Clip Launcher)", ".wav");
+    String error;
+    double gainDb = 0.0;
+    bool ok = false;
+    if (clip->isMidi())
+        ok = renderTrackAudio (owner->id, { clipId }, project.tempo.secondsAt (clip->start), project.tempo.secondsAt (clip->end()), 0.0, out, error);
+    else
+    {
+        double peak = 1.0;
+        ok = engine.renderClips (project, owner->id, { clipId }, clip->start, clip->end(), projectFolder(), out, peak, error);
+        if (ok && peak > 0.0) gainDb = jlimit (-36.0, 12.0, 20.0 * std::log10 (peak));
+    }
+    if (! ok) { say (name + " couldn't be put in the Clip Launcher. " + error, true); return; }
+    launcher::Slot slot;
+    slot.name = name.toStdString();
+    slot.file = out.getFullPathName().toStdString();
+    slot.beats = jmax (0.25, (double) clip->length / (double) PPQ);
+    slot.gainDb = gainDb;
+    slot.on = launcher.grid().at (column, row).on;
+    auto g = launcher.grid();
+    g.at (column, row) = slot;
+    launcher.perform ("Put " + name + " in the Clip Launcher", [&launcher, g] { launcher.setGrid (g); });
+    say (name + (clip->isMidi() ? " rendered to audio and put" : " put") + " in the Clip Launcher. Click it to play it with the song.", false, true);
 }
 
 void Controller::bounceInPlace (const std::set<Id>& chosen)
@@ -2356,6 +2419,11 @@ void Controller::addPlugin (Id track, const PluginDescription& d, std::optional<
         say ("The Cue track takes audio effects only: nothing plays into it but the master.", true);
         return;
     }
+    if (const auto* t = project.track (track); t && t->isLauncher() && role != DeviceRole::AudioFx)
+    {
+        say ("A Clip Launcher track takes audio effects only: the Clip Launcher is its instrument.", true);
+        return;
+    }
     Id made = 0;
     apply ("Add " + d.name, [&] (Project& p) { made = edit::addDevice (p, track, ref, role, position); });
     if (made && ! engine.instance (made))
@@ -2456,6 +2524,11 @@ void Controller::addBuiltIn (Id track, const PluginRef& ref, DeviceRole role)
     if (const auto* t = project.track (track); t && t->isCue() && role != DeviceRole::AudioFx)
     {
         say ("The Cue track takes audio effects only: nothing plays into it but the master.", true);
+        return;
+    }
+    if (const auto* t = project.track (track); t && t->isLauncher() && role != DeviceRole::AudioFx)
+    {
+        say ("A Clip Launcher track takes audio effects only: the Clip Launcher is its instrument.", true);
         return;
     }
     apply ("Add " + String (ref.name), [&] (Project& p) { edit::addDevice (p, track, ref, role); });

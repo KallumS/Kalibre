@@ -1,0 +1,89 @@
+desc:Audio Drawer
+//author: kallums
+//version: 1.0.2
+//tags: instrument synthesizer sampler waveform drawing
+//about:
+//  # Audio Drawer
+//  Draw a sound. Paint, erase, smudge, stretch and flip a waveform with
+//  tools like Photoshop's, start from a library of shapes and sounds, or
+//  drop in an audio file - then play it from MIDI as a cycle (an
+//  oscillator) or as a sample. Needs REAPER 7.
+
+slider1:-10<-60,12,0.1>Volume (dB)
+slider2:2<0,2000,1>Attack (ms)
+slider3:120<0,5000,1>Release (ms)
+slider4:0<0,1,1{Off,On}>Loop Sample
+
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+
+options:maxmem=8388608
+
+import ad_wave.jsfx-inc
+import ad_voice.jsfx-inc
+import ad_ui.jsfx-inc
+
+@init
+// @init runs again when the sample rate changes; the sound, the history
+// and the window's state are kept (memory is not cleared when a JSFX has
+// @serialize). ext_noinit stops it running again at every play.
+ext_noinit = 1;
+!gfx_ext_retina ? gfx_ext_retina = 1;
+wave_setup();
+voice_setup();
+!inited ? (
+  inited = 1;
+  wrate = srate;
+  lib_names();
+  ui_setup();
+  lib_load(0);
+  hist_reset("New");
+  mips_build();
+  ui_welcome();
+);
+thumbs_srate = 0;
+
+@slider
+
+@block
+voice_block();
+
+@sample
+capture_tick();
+voice_out = voice_tick();
+spl0 += voice_out;
+spl1 += voice_out;
+
+@gfx 1040 680
+ui_frame();
+
+@serialize
+// The sound (as 32-bit samples), how it plays, the window's choices, and
+// the user's library. A project or a preset keeps all of it.
+ser_version = 1;
+ser_reading = file_avail(0) >= 0;
+file_var(0, ser_version);
+file_var(0, wlen);
+file_var(0, wmode);
+file_var(0, wroot);
+file_var(0, wrate);
+ser_reading ? (
+  wlen = clamp(floor(wlen + 0.5), 2, MAXLEN);
+  wrate <= 0 ? wrate = srate;
+  memset(WAVE, 0, MAXLEN);
+);
+file_mem(0, WAVE, wlen);
+file_var(0, ui_text);
+file_var(0, tool);
+file_var(0, bsize);
+file_var(0, bstrength);
+file_var(0, lib_tab);
+file_mem(0, USERUSED, USERN);
+ser_i = 0;
+while (ser_i < USERN) (
+  USERUSED[ser_i] ? file_mem(0, USER + ser_i * CYC, CYC);
+  ser_i += 1;
+);
+ser_reading ? ui_loaded();

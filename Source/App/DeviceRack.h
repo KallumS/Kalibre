@@ -91,6 +91,7 @@ public:
 
     // Where a device's plug-in window is drawn, in the rack's coordinates, and
     // the window itself (empty and null when it isn't shown here).
+    juce::Rectangle<int> panelArea (Id device) const;   // a device's whole panel, in the rack's coordinates
     juce::Rectangle<int> pluginArea (Id device) const;
     juce::AudioProcessorEditor* editorOf (Id device) const;
     // Whether a device's plug-in window in the rack can be drawn now (0142; tests).
@@ -114,6 +115,9 @@ private:
     theme::HouseButton random { "Random", "The chosen track's devices replaced by chance, as the top bar's Random does: an instrument if the track plays notes, "
                                           "one or two effects, and now and then a MIDI effect. Shift-click: added to the devices it has. One undo step." };
     Id shownTrack = 0;
+    Id reveal = 0;                 // a device just added, kept in view a moment (revealNew)
+    juce::uint32 revealUntil = 0;
+    void revealNew();
     bool dropping = false;
     juce::String shownShape;
     std::map<Id, std::unique_ptr<PluginWindow>> windows;

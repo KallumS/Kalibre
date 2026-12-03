@@ -205,8 +205,12 @@ public:
         {
             // Pitch tools and utilities have no Random (0104): all their controls are volume or pitch.
             const auto why = c.whyNoRandom (id);
-            random.setEnabled (d->active && c.engine.instance (id) != nullptr && why.isEmpty());
-            const String tip = why.isEmpty() ? "Set its controls by chance, for a new sound. Volume, tuning and pitch are left as they are. "
+            // A device with no controls at all (the Clip Launcher, 0152) has nothing to set by chance either.
+            auto* inst = c.engine.instance (id);
+            const bool noControls = inst != nullptr && inst->getParameters().isEmpty();
+            random.setEnabled (d->active && inst != nullptr && why.isEmpty() && ! noControls);
+            const String tip = noControls ? "No Random here: " + String (d->plugin.name) + " has no controls to set by chance."
+                             : why.isEmpty() ? "Set its controls by chance, for a new sound. Volume, tuning and pitch are left as they are. "
                                                "One undo step; click again for another."
                                              : "No Random here: " + String (d->plugin.name) + " is " + why + ", whose controls are all volume, tuning or pitch.";
             if (random.getTooltip() != theme::wrapTip (tip)) random.setTip (tip);
@@ -284,6 +288,10 @@ public:
     int widthFor (int height)
     {
         const int least = jmax (theme::px (330), headerNeeds());
+        // In a window of its own: as wide as it was, so the buttons along the top stay
+        // where they were and the window button is still under the pointer to bring it
+        // back (the UAT: the second click landed on Random, 3 December).
+        if (floatingWidth > 0 && rack.isFloating (id)) return jmax (least, floatingWidth);
         if (! editor || natural.isEmpty()) return least;
         return jmax (least, fitInto (boxFor (height)).shownWidth() + 4);
     }
@@ -559,12 +567,15 @@ public:
         m.addSubMenu ("Modulate the Last Touched Control", mods);
         m.addSeparator();
         m.addItem (d->active ? "Deactivate (Unload)" : "Activate", [this] { c.setDeviceActive (id, ! device()->active); });
-        m.addItem ("Remove", [this] { c.apply ("Remove Plug-in", [this] (Project& p) { edit::removeDevice (p, id); }); });
+        // A Clip Launcher track's launcher is the track itself: it stays (0152).
+        const bool fixed = owner && edit::isFixed (*owner, *d);
+        m.addItem ("Remove", ! fixed, false, [this] { c.apply ("Remove Plug-in", [this] (Project& p) { edit::removeDevice (p, id); }); });
         m.showMenuAsync (PopupMenu::Options().withTargetComponent (&menu));
     }
 
     Controller& c;
     Id id;
+    int floatingWidth = 0;   // its width when its device went into a window of its own (kept meanwhile)
     theme::HouseButton power { ui::u8 ("\xe2\x8f\xbb"), "Switch the plug-in off (unloaded, settings kept) or on." };
     theme::HouseButton bypass { "B", "Bypass: let the sound through untouched, still loaded." };
     theme::HouseButton random { "Random", "Set its controls by chance, for a new sound. Volume, tuning and pitch are left as they are. "
@@ -1102,8 +1113,9 @@ void DeviceRack::float_ (Id device)
     auto* inst = c.engine.instance (device);
     const auto* d = c.project.device (device);
     if (! inst || ! d || windows.count (device)) return;
-    // Its editor leaves the rack first: a plug-in has one editor at a time.
-    for (auto* p : panels) if (p->id == device) p->dropEditor();
+    // Its editor leaves the rack first: a plug-in has one editor at a time. Its panel
+    // keeps its width meanwhile.
+    for (auto* p : panels) if (p->id == device) { p->floatingWidth = p->getWidth(); p->dropEditor(); }
     auto* e = editors::open (*inst);
     Track* owner = nullptr;
     c.project.device (device, &owner);
@@ -1118,7 +1130,7 @@ void DeviceRack::dock (Id device)
 {
     if (auto it = windows.find (device); it != windows.end()) { PluginWindow::retire (std::move (it->second)); windows.erase (it); }
     windowFor.erase (device);
-    for (auto* p : panels) if (p->id == device) { p->update(); p->repaint(); }
+    for (auto* p : panels) if (p->id == device) { p->floatingWidth = 0; p->update(); p->repaint(); }
     layoutStrip();
 }
 
@@ -1179,6 +1191,9 @@ DeviceRack::~DeviceRack()
 
 void DeviceRack::addMenu (Controller& c, Id track, Component* target)
 {
+    // A Clip Launcher track takes audio effects only: the launcher is its instrument (0152).
+    const auto* onTrack = c.project.track (track);
+    const bool launcherTrack = onTrack && onTrack->isLauncher();
     PopupMenu midi, instruments, effects, kalibre;
     const auto types = c.engine.plugins().known().getTypes();
     std::map<String, PopupMenu> byMaker[3];
@@ -1202,6 +1217,7 @@ void DeviceRack::addMenu (Controller& c, Id track, Component* target)
             .addItem (d.name, [&c, track, ref = d.ref, role = d.role] { c.addBuiltIn (track, ref, role); });
     for (auto [part, items] : { std::pair { DeviceRole::MidiFx, &ownMidi }, { DeviceRole::Instrument, &ownInstruments }, { DeviceRole::AudioFx, &ownEffects } })
     {
+        if (launcherTrack && part != DeviceRole::AudioFx) continue;
         kalibre.addSectionHeader (pluginmenu::heading (part));
         for (PopupMenu::MenuItemIterator it (*items); it.next();) kalibre.addItem (it.getItem());
     }
@@ -1212,8 +1228,8 @@ void DeviceRack::addMenu (Controller& c, Id track, Component* target)
     // A new shape by chance each time it's chosen (0150).
     kalibre.addItem ("Random Shape", [&c, track] { c.addRandomModulator (track); });
     PopupMenu m;
-    m.addSubMenu ("MIDI Effects", midi, midi.getNumItems() > 0);
-    m.addSubMenu ("Instruments", instruments, instruments.getNumItems() > 0);
+    m.addSubMenu ("MIDI Effects", midi, midi.getNumItems() > 0 && ! launcherTrack);
+    m.addSubMenu ("Instruments", instruments, instruments.getNumItems() > 0 && ! launcherTrack);
     m.addSubMenu ("Audio Effects", effects, effects.getNumItems() > 0);
     m.addSubMenu ("Kalibre", kalibre);
     if (types.isEmpty())
@@ -1253,6 +1269,9 @@ void DeviceRack::rebuild()
         keep[p->id] = std::move (p);
     }
     modulators.clear();
+    // A device new on the track shown (just added, or pasted): scrolled into view below.
+    const bool sameTrack = t != nullptr && shownTrack == t->id;
+    Id fresh = 0;
     if (t)
     {
         shape << (int64) t->id << ":";
@@ -1260,7 +1279,11 @@ void DeviceRack::rebuild()
         {
             DevicePanel* p = nullptr;
             if (auto it = keep.find (d.id); it != keep.end()) { p = it->second.release(); keep.erase (it); }
-            else p = new DevicePanel (c, d.id, *this);
+            else
+            {
+                p = new DevicePanel (c, d.id, *this);
+                if (sameTrack) fresh = d.id;
+            }
             panels.add (p);
             strip.addAndMakeVisible (p);
             p->update();
@@ -1276,6 +1299,8 @@ void DeviceRack::rebuild()
     }
     shownShape = shape;
     shownTrack = t ? t->id : 0;
+    // Its window may take its size a moment later, so it's kept in view for a little while.
+    if (fresh != 0) { reveal = fresh; revealUntil = Time::getMillisecondCounter() + 1500; }
     layoutStrip();
     repaint();
 }
@@ -1300,7 +1325,34 @@ void DeviceRack::layoutStrip()
     random.setVisible (c.focusTrack != c.project.master.id);   // not offered on the master (0102)
     x += sideWidth();
     strip.setSize (jmax (x, viewport.getWidth()), h);
+    revealNew();
     placeEditors();
+}
+
+// A device just added is shown whole (the UAT, 3 December: Waveshape Drawer and
+// EQ Drawer arrived off the right of the rack); one wider than the rack, from its left.
+void DeviceRack::revealNew()
+{
+    if (reveal == 0) return;
+    if (Time::getMillisecondCounter() > revealUntil) { reveal = 0; return; }
+    for (auto* p : panels)
+        if (p->id == reveal)
+        {
+            const int viewW = viewport.getViewWidth(), left = viewport.getViewPositionX();
+            const auto r = p->getBounds();
+            if (r.getX() >= left && r.getRight() <= left + viewW) return;
+            const int to = r.getWidth() > viewW ? r.getX() : r.getRight() - viewW;
+            viewport.setViewPosition (jlimit (0, jmax (0, strip.getWidth() - viewW), to), 0);
+            return;
+        }
+}
+
+juce::Rectangle<int> DeviceRack::panelArea (Id device) const
+{
+    for (auto* p : panels)
+        if (p->id == device)
+            return p->getBounds().translated (viewport.getX() - viewport.getViewPositionX(), viewport.getY());
+    return {};
 }
 
 juce::Rectangle<int> DeviceRack::pluginArea (Id device) const

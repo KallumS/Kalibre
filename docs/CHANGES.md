@@ -9,6 +9,65 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 3 December 2026
+
+- New: **Filter Drawer**, **EQ Drawer** and **Waveshape Drawer** (Add >
+  Kalibre > Audio Effects; 0154): draw a filter, an EQ or a distortion as a
+  curve, with Photoshop's tools, and hear it as you draw. EQ Drawer finds
+  the bands that make your drawing.
+- Changed: a JSFX's sliders above its window fold away (**Show Sliders**)
+  when its window has its own controls for them, as the Drawers' do; the
+  song remembers each device's choice; more than eight scroll.
+- Changed: Audio Drawer and Legato Creator brought up to their latest
+  commits (Audio Drawer's licence is now AGPL 3.0, as Kalibre's is).
+- Fixed: a device moved into a window of its own (⧉) no longer makes its
+  panel narrower, so clicking ⧉ again brings it back instead of pressing
+  Random (the UAT; 0155).
+- Fixed: a device just added is scrolled into view in the rack, not left
+  off its right edge (the UAT; 0155).
+- Changed: **Audio Drawer** 1.0.2 starts at Volume −10 dB, not 0 dB: one
+  note of a drawn wave was too loud in a mix (the UAT).
+- Changed: **EQ Drawer** 1.0.1 fits quick, rough drawings better: a band
+  that hardly helps is taken back and the next goes where it matters. The
+  UAT's quickly drawn smile: 7 bands within 0.7 dB, was 3 within 2.3 dB.
+- Fixed: **EQ Drawer** 1.0.2: a tall, narrow bell costs something in the
+  fit, as it was always meant to (a slip in its code made it cost nothing),
+  so where a broader bell does nearly as well you get the broader one.
+  (Kalibre's test of its bands asks for at least 3 from its drawing, not
+  6: the Mac's drawing now needs 5.)
+- UAT: a song made with all four Drawers and the Clip Launcher track, with
+  its pictures, its mix and what it found (`docs/uat/2026-12-03`).
+
+## 2 December 2026
+
+- New: **Legato Creator** (Add > Kalibre; 0153): legato for a library
+  without it, made from the library's own sound. **Legato Creator MIDI**
+  goes before the instrument, **Legato Creator** after it; they find each
+  other on the track.
+- New: **Audio Drawer** (Add > Kalibre > Instruments; 0153): draw a sound
+  with Photoshop's tools and play it from the keys.
+- New: a JSFX's own settings, the sliders REAPER shows above its window,
+  are shown above it in Kalibre too (Legato Creator's, Audio Drawer's
+  Volume, Attack, Release and Loop).
+
+- New: the **Clip Launcher track** (Track > Add Clip Launcher Track; 0152):
+  its instrument is the Clip Launcher, which stays; audio effects go after
+  it. The Clip Launcher is a grid of clips that
+  loop in time with the song while it plays. Drag in samples, or clips from
+  the arrangement (a MIDI clip is rendered to audio). Click a clip, a
+  column's number or a row's letter to choose which play; Option-click a
+  number or letter to play only it.
+- New: a clip dragged down out of the arrangement can be dropped on what
+  takes clips below (the Clip Launcher's slots); it stays where it was.
+- Changed: **Random** in the rack is greyed for a device with no controls
+  to set (the Clip Launcher).
+- Changed: the Clip Launcher is **8 × 8**, always (it was four by four, with
+  Add Column and Add Row). A name too long for its clip ends in "…"; rest
+  the pointer on it to read it all.
+- Changed: the Clip Launcher is a **kind of track** (Track > Add Clip
+  Launcher Track), no longer a device under + Add > Kalibre. A launcher
+  track isn't armed; the R button isn't on it.
+
 ## 30 November 2026
 
 - Changed: Kalibre is numbered by its **build** (Build 372) instead of

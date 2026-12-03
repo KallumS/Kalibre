@@ -9,6 +9,7 @@
 #include "DrumMachine.h"
 #include "TransientQuestion.h"
 #include "DrumPadsDevice.h"
+#include "ClipLauncherDevice.h"
 #include "ContainerProcessor.h"
 #include "Comp.h"
 #include "Song.h"
@@ -1003,6 +1004,76 @@ int main (int argc, char** argv)
             shoot ("21c-modulators");
             window.lowerHeight = 320;
             edit::removeTrack (c.project, mt);
+            c.refresh();
+        }
+        // Legato Creator either side of Kalibre Synth, and Audio Drawer, in the rack (decision 0153).
+        // Filter Drawer, EQ Drawer and Waveshape Drawer, each alone (decision 0154).
+        for (const char* which : { "legato", "drawer", "filter-drawer", "eq-drawer", "waveshape-drawer" })
+        {
+            const bool legato = String (which) == "legato";
+            const Id jt = edit::addTrack (c.project, TrackKind::Track, legato ? "Violins" : "Drawn");
+            for (auto& sp : jsfxDevices())
+            {
+                const String id (sp.id);
+                if (legato && (id == "legato-creator-midi" || id == "legato-creator")) edit::addDevice (c.project, jt, jsfxRef (sp), sp.role);
+                if (String (which) == "drawer" && id == "audio-drawer") edit::addDevice (c.project, jt, jsfxRef (sp), sp.role);
+                if (id == which) edit::addDevice (c.project, jt, jsfxRef (sp), sp.role);
+            }
+            // The two halves alone, so both windows show: in a song the instrument goes between them.
+            c.focusTrack = jt;
+            c.zoneTab = ZoneTab::Devices;
+            c.refresh();
+            window.lowerHeight = legato ? 420 : 720;
+            for (int i = 0; i < 12; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);   // their windows draw on a timer
+            const String w (which);
+            shoot (legato ? "21e-legato-creator" : w == "drawer" ? "21f-audio-drawer" : "21g-" + w);
+            window.lowerHeight = 320;
+            edit::removeTrack (c.project, jt);
+            c.refresh();
+        }
+        // A Clip Launcher track's launcher in the rack (decision 0152): loops and rendered clips, some on.
+        {
+            const Id lt = edit::addTrack (c.project, TrackKind::Launcher, "Loops");
+            const Id dev = c.project.track (lt)->devices.front().id;
+            c.focusTrack = lt;
+            c.zoneTab = ZoneTab::Devices;
+            c.refresh();
+            if (auto* cl = dynamic_cast<ClipLauncherProcessor*> (engine.instance (dev)))
+            {
+                const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-render-launcher");
+                folder.createDirectory();
+                auto sound = [&] (const String& name, double seconds)
+                {
+                    const auto f = folder.getChildFile (name + ".wav");
+                    if (f.existsAsFile()) return f.getFullPathName().toStdString();
+                    AudioBuffer<float> b (2, (int) (48000 * seconds));
+                    for (int i = 0; i < b.getNumSamples(); ++i)
+                        for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, 0.2f * (float) std::sin (i * 0.05));
+                    WavAudioFormat wav;
+                    std::unique_ptr<OutputStream> os (f.createOutputStream());
+                    if (std::unique_ptr<AudioFormatWriter> w (wav.createWriterFor (os.get(), 48000, 2, 24, {}, 0)); w)
+                    {
+                        os.release();
+                        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+                    }
+                    return f.getFullPathName().toStdString();
+                };
+                auto g = cl->grid();
+                g.at (0, 0) = { "Drums 120bpm", sound ("Drums 120bpm", 2.0), 4.0, true };
+                g.at (0, 1) = { "Drums Fill", sound ("Drums Fill", 2.0), 4.0, false };
+                g.at (1, 0) = { "Bass Riff", sound ("Bass Riff", 4.0), 8.0, true };
+                g.at (1, 1) = { "Bass Octaves", sound ("Bass Octaves", 4.0), 8.0, false };
+                g.at (2, 0) = { "Pad Swell", sound ("Pad Swell", 8.0), 16.0, true };
+                g.at (2, 2) = { "Riff", sound ("Riff", 4.0), 8.0, false };
+                g.at (3, 1) = { "Shaker", sound ("Shaker", 1.0), 2.0, true };
+                cl->setGrid (g);
+            }
+            window.lowerHeight = 420;
+            c.refresh();
+            for (int i = 0; i < 6; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);
+            shoot ("21d-clip-launcher");
+            window.lowerHeight = 320;
+            edit::removeTrack (c.project, lt);
             c.refresh();
         }
         // Instant Virtual Instrument in the rack (decision 0067), its demo loaded.

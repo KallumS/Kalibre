@@ -569,8 +569,11 @@ TEST ("jsfx: the family's JSFX load, each with its sliders as parameters, and ke
         auto inst = makeJsfx (jsfxRef (s));
         CHECK (inst != nullptr);
         if (! inst) continue;
-        CHECK (inst->getParameters().size() > 0);           // compiled: its sliders are there
-        if (inst->getParameters().isEmpty()) { std::printf ("    %s didn't compile\n", s.name); continue; }
+        const auto error = jsfxLoadError (*inst);
+        CHECK (error.isEmpty());                            // compiled
+        if (error.isNotEmpty()) { std::printf ("    %s didn't compile: %s\n", s.name, error.toRawUTF8()); continue; }
+        // A JSFX with no settings at all (Legato Creator MIDI) has nothing more to check here.
+        if (inst->getParameters().isEmpty()) continue;
         inst->prepareToPlay (48000, 512);
         // A slider moved, saved, and loaded into a fresh one.
         auto* p = inst->getParameters()[0];

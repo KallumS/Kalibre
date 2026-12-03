@@ -900,10 +900,15 @@ TEST ("plug-in windows: closed properly, so a plug-in opens its own window again
         for (auto d : devices) if (auto* e = r.editorOf (d)) found.push_back (e);
         return found;
     };
+    // A plug-in's window can take more than a moment to open on a busy machine (CI's Mac, 2 December):
+    // waited for, up to two seconds, rather than a fixed 50 ms.
+    auto waitFor = [&] (size_t n) { for (int i = 0; i < 40 && editorsIn (rack).size() < n; ++i) MessageManager::getInstance()->runDispatchLoopUntil (50); };
+    waitFor (2);
     const auto before = editorsIn (rack);
     CHECK_EQ (before.size(), size_t (2));
     c.apply ("Add", [&] (Project& p) { devices.push_back (edit::addDevice (p, t, synthRef(), DeviceRole::Instrument)); });
     MessageManager::getInstance()->runDispatchLoopUntil (50);
+    waitFor (3);
     const auto after = editorsIn (rack);
     CHECK_EQ (after.size(), size_t (3));
     for (auto* e : before) CHECK (std::find (after.begin(), after.end(), e) != after.end());
@@ -2909,4 +2914,83 @@ TEST ("playhead: between the audio's blocks it moves on with the clock, evenly, 
     CHECK (engine.smoothPosition() - a <= 0.26);
     engine.stop();
     CHECK (std::abs (engine.smoothPosition() - engine.position()) < 1.0e-12);
+}
+
+TEST ("rack: a device put in a window of its own keeps its panel's width, so the window button stays under the pointer to bring it back (UAT 3 December: the second click pressed Random)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Lead");
+    c.focusTrack = t;
+    c.refresh();
+    Component host;
+    host.setSize (1400, 900);
+    ui::setHost (&host);
+    DeviceRack rack (c);
+    host.addAndMakeVisible (rack);
+    rack.setBounds (0, 400, 1400, 500);
+    c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
+    MessageManager::getInstance()->runDispatchLoopUntil (100);
+    const Id dev = c.project.track (t)->devices.front().id;
+    auto findButton = [&] (const String& title) -> Button*
+    {
+        std::function<Button* (Component&)> look = [&] (Component& from) -> Button*
+        {
+            for (auto* ch : from.getChildren())
+            {
+                if (auto* b = dynamic_cast<Button*> (ch)) if (b->getTitle().startsWith (title) && b->isVisible()) return b;
+                if (auto* b = look (*ch)) return b;
+            }
+            return nullptr;
+        };
+        return look (rack);
+    };
+    auto* button = findButton ("Move its window out");
+    CHECK (button != nullptr);
+    if (! button) { ui::setHost (nullptr); return; }
+    const auto before = button->getScreenBounds();
+    button->triggerClick();
+    MessageManager::getInstance()->runDispatchLoopUntil (200);
+    CHECK (rack.isFloating (dev));
+    auto* after = findButton ("Put its window back");
+    CHECK (after != nullptr);
+    if (after) CHECK_EQ (after->getScreenBounds().toString(), before.toString());
+    auto* random = findButton ("Random Settings");
+    if (random) CHECK (! random->getScreenBounds().contains (before.getCentre()));
+    rack.dock (dev);
+    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    host.removeChildComponent (&rack);
+    ui::setHost (nullptr);
+}
+
+TEST ("rack: a device just added is scrolled into view, not left off the right of the rack (UAT 3 December: Waveshape Drawer and EQ Drawer arrived out of sight)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Lead");
+    c.focusTrack = t;
+    c.refresh();
+    Component host;
+    host.setSize (1400, 900);
+    ui::setHost (&host);
+    DeviceRack rack (c);
+    host.addAndMakeVisible (rack);
+    rack.setBounds (0, 400, 1400, 500);
+    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    for (int i = 0; i < 3; ++i)
+    {
+        c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
+        MessageManager::getInstance()->runDispatchLoopUntil (300);
+        const Id dev = c.project.track (t)->devices.back().id;
+        auto area = rack.panelArea (dev);   // its panel, in the rack (its window is a native view on the Mac)
+        std::printf ("    device %d: its panel at %s in a rack %d wide\n", i + 1, area.toString().toRawUTF8(), rack.getWidth());
+        CHECK (! area.isEmpty());
+        CHECK (area.getX() >= 0 && area.getRight() <= rack.getWidth());
+    }
+    host.removeChildComponent (&rack);
+    ui::setHost (nullptr);
 }
