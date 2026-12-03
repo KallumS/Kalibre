@@ -1347,6 +1347,14 @@ void DeviceRack::revealNew()
         }
 }
 
+juce::Rectangle<int> DeviceRack::panelArea (Id device) const
+{
+    for (auto* p : panels)
+        if (p->id == device)
+            return p->getBounds().translated (viewport.getX() - viewport.getViewPositionX(), viewport.getY());
+    return {};
+}
+
 juce::Rectangle<int> DeviceRack::pluginArea (Id device) const
 {
     for (auto* p : panels)

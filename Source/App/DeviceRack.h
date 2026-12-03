@@ -91,6 +91,7 @@ public:
 
     // Where a device's plug-in window is drawn, in the rack's coordinates, and
     // the window itself (empty and null when it isn't shown here).
+    juce::Rectangle<int> panelArea (Id device) const;   // a device's whole panel, in the rack's coordinates
     juce::Rectangle<int> pluginArea (Id device) const;
     juce::AudioProcessorEditor* editorOf (Id device) const;
     // Whether a device's plug-in window in the rack can be drawn now (0142; tests).

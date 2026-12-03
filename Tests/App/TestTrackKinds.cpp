@@ -2986,8 +2986,8 @@ TEST ("rack: a device just added is scrolled into view, not left off the right o
         c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
         MessageManager::getInstance()->runDispatchLoopUntil (300);
         const Id dev = c.project.track (t)->devices.back().id;
-        auto area = rack.pluginArea (dev);   // where its window is, in the rack
-        std::printf ("    device %d: its window at %s in a rack %d wide\n", i + 1, area.toString().toRawUTF8(), rack.getWidth());
+        auto area = rack.panelArea (dev);   // its panel, in the rack (its window is a native view on the Mac)
+        std::printf ("    device %d: its panel at %s in a rack %d wide\n", i + 1, area.toString().toRawUTF8(), rack.getWidth());
         CHECK (! area.isEmpty());
         CHECK (area.getX() >= 0 && area.getRight() <= rack.getWidth());
     }
