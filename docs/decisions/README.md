@@ -156,3 +156,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0152. The Clip Launcher, a track of its own](0152-the-clip-launcher-as-a-device.md)
 - [0153. Legato Creator and Audio Drawer](0153-legato-creator-and-audio-drawer.md)
 - [0154. Filter Drawer, EQ Drawer and Waveshape Drawer](0154-the-drawers.md)
+- [0155. What the Drawers' UAT found](0155-what-the-drawers-uat-found.md)

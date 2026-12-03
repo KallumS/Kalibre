@@ -872,7 +872,7 @@ Plug-ins tab onto a track, or straight into the **Devices** tab of the lower
 zone: the rack is outlined while you drag, and the plug-in goes between the
 ones either side of where you let go (MIDI effects still come first, then
 instruments, then audio effects). With no track chosen, a new track is made
-for it.
+for it. The rack moves along to show the one you added.
 
 Every list of plug-ins to choose from is in the same three parts, **MIDI
 Effects**, **Instruments** and **Audio Effects**, each under its heading and
@@ -911,7 +911,7 @@ deleted since its scan) is left out, and the message line says so.
 | **Match** | Match Loudness: keeps what comes out as loud as what goes in (short-term loudness, LUFS-S). The amount is shown beside it. |
 | **👁** (the eye) | **Window Off**: its window isn't made, which lets go of the memory it takes (often the most a plug-in uses) and the processor time it spends drawing itself. It still plays, with all its settings; the eye is struck through and lit. Click it again to see the window. Kept with the song, for each plug-in. Off by default: every plug-in shows its window until you turn it off. Plug-ins only, not Kalibre's own devices. |
 | **📷** (the camera) | A picture of its window for the browser's Plug-ins tab: shown at its own size for a moment, photographed, put back ([Plug-in pictures](#plug-in-pictures)). Plug-ins only, not Kalibre's own devices. |
-| **⧉** | Move its window out of the rack into a window of its own, and back. |
+| **⧉** | Move its window out of the rack into a window of its own, and back. Its place in the rack keeps its width meanwhile, so ⧉ stays where it was. |
 | **…** | **Move Left**, **Move Right**, **Sidechain From** (another track), **Its Other Outputs as Tracks**, **Automate the Last Touched Control**, **Modulate the Last Touched Control**, **Remove**. |
 
 Each plug-in's window is drawn inside the rack, fitted to the lower zone:
@@ -1196,7 +1196,10 @@ any other.
 - a **clip from the arrangement**: drag it down out of the arrangement onto
   the slot. A MIDI clip is **rendered to audio** through its track's
   plug-ins, as you hear it; an audio clip as it plays (its fades and
-  warp). The clip stays where it was in the song.
+  warp). The clip stays where it was in the song. Choose the launcher's
+  track first, so the launcher is showing: pressing the clip shows its own
+  track for a moment, and the launcher comes back as the clip leaves the
+  arrangement. Dropped on a slot that has a clip, it takes its place.
 
 Or click an empty slot to choose a sound file.
 

@@ -27,10 +27,11 @@ Write to all of them when something changes.
 ## Where it was left
 
 3 December: Filter Drawer, EQ Drawer and Waveshape Drawer as devices, a
-JSFX's sliders folded away when its window has its own (0154); before them
-(2 December) the Clip Launcher track (0152), Legato Creator and Audio
-Drawer (0153). The last session's record says what was done, what needs
-trying by hand, and where it stands:
+JSFX's sliders folded away when its window has its own (0154), and a UAT
+song made with all the Drawers and the Clip Launcher track (0155,
+`docs/uat/2026-12-03`); before them (2 December) the Clip Launcher track
+(0152), Legato Creator and Audio Drawer (0153). The last session's record
+says what was done, what needs trying by hand, and where it stands:
 [`docs/sessions/2026-12-03.md`](docs/sessions/2026-12-03.md). Read it first.
 Kalibre Player (KallumS/Kalibre-Music-Player) is the player made from Kalibre;
 fixes Kalibre learns may be its too.

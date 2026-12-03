@@ -20,6 +20,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   song remembers each device's choice; more than eight scroll.
 - Changed: Audio Drawer and Legato Creator brought up to their latest
   commits (Audio Drawer's licence is now AGPL 3.0, as Kalibre's is).
+- Fixed: a device moved into a window of its own (⧉) no longer makes its
+  panel narrower, so clicking ⧉ again brings it back instead of pressing
+  Random (the UAT; 0155).
+- Fixed: a device just added is scrolled into view in the rack, not left
+  off its right edge (the UAT; 0155).
+- UAT: a song made with all four Drawers and the Clip Launcher track, with
+  its pictures, its mix and what it found (`docs/uat/2026-12-03`).
 
 ## 2 December 2026
 
