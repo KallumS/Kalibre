@@ -1019,3 +1019,76 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+TEST ("family devices: EQ Drawer's bands, fitted to a drawing in its window, are what its sliders say: none lost between its window and Kalibre (0154, UAT 3 December)")
+{
+    // The UAT: a smile drawn, the fit made eight bands (as REAPER's EEL2 makes them
+    // outside Kalibre), and five came out switched off.
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        auto inst = makeJsfx (jsfxRef (spec ("eq-drawer")));
+        CHECK (inst != nullptr);
+        if (! inst) return;
+        StoppedAt120 head;
+        inst->setPlayHead (&head);
+        inst->prepareToPlay (48000, 512);
+        editors::Owned ed (editors::open (*inst));
+        Component screen;
+        screen.setSize (2000, 1400);
+        screen.addToDesktop (0);
+        screen.setVisible (true);
+        screen.addAndMakeVisible (*ed);
+        Component* view = nullptr;
+        for (auto* ch : ed->getChildren()) if (ch->getHeight() > 400) view = ch;
+        CHECK (view != nullptr);
+        if (! view) return;
+        auto frames = [&] (int ms)
+        {
+            for (int t = 0; t < ms; t += 20)
+            {
+                MessageManager::getInstance()->runDispatchLoopUntil (20);
+                AudioBuffer<float> b (2, 512);
+                b.clear();
+                MidiBuffer m;
+                inst->processBlock (b, m);
+            }
+        };
+        frames (600);
+        const double cvx = jsfxVariable (*inst, "cvx"), cvy = jsfxVariable (*inst, "cvy"), cvw = jsfxVariable (*inst, "cvw"), cvh = jsfxVariable (*inst, "cvh");
+        CHECK (cvw > 100 && cvh > 100);
+        if (cvw <= 100) return;
+        // The drawing: a wall at the bottom, a bass lift, a dip, a lift at the top (+24 to -36 dB down the canvas).
+        auto yFor = [&] (double db) { return jmin (cvy + cvh - 3, cvy + (24.0 - db) / 60.0 * cvh); };
+        auto drawn = [] (double f) { return f < 0.05 ? -36 + 40 * f / 0.05 : f < 0.22 ? 4.0 : f < 0.5 ? 4 - 7 * (f - 0.22) / 0.28 : -3 + 8 * (f - 0.5) / 0.5; };
+        auto at = [&] (double f) { return juce::Point<float> ((float) (cvx + 1 + f * (cvw - 3)), (float) yFor (drawn (f))); };
+        auto ev = [&] (juce::Point<float> p, bool down)
+        {
+            return MouseEvent (Desktop::getInstance().getMainMouseSource(), p, down ? ModifierKeys (ModifierKeys::leftButtonModifier) : ModifierKeys(),
+                               MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, view, view, Time::getCurrentTime(), at (0), Time::getCurrentTime(), 1, true);
+        };
+        view->mouseMove (ev (at (0), false));
+        frames (60);
+        view->mouseDown (ev (at (0), true));
+        frames (60);
+        for (int i = 1; i <= 80; ++i) { view->mouseDrag (ev (at (i / 80.0), true)); frames (40); }
+        view->mouseUp (ev (at (1), false));
+        frames (1500);
+        // What the fit holds, band by band, against the band's Type slider (slider 11, 15, 19...).
+        const auto ft = (unsigned) jsfxVariable (*inst, "FT");
+        int fitted = 0, sliders = 0;
+        for (int b = 0; b < 12; ++b)
+        {
+            const double inFit = jsfxMemory (*inst, ft + (unsigned) b);
+            const double onSlider = jsfxVariable (*inst, ("slider" + std::to_string (11 + 4 * b)).c_str());
+            fitted += inFit > 0.5 ? 1 : 0;
+            sliders += onSlider > 0.5 ? 1 : 0;
+            if ((inFit > 0.5) != (onSlider > 0.5)) std::printf ("    band %d: the fit's type %g, its slider %g\n", b + 1, inFit, onSlider);
+        }
+        std::printf ("    eq drawer: %d bands fitted, %d on its sliders\n", fitted, sliders);
+        CHECK (fitted >= 6);
+        CHECK_EQ (sliders, fitted);
+        screen.removeChildComponent (ed.get());
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
