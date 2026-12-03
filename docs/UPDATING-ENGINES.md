@@ -1,6 +1,6 @@
 # Updating the family's engines
 
-Kalibre carries twenty of your own projects inside it: JSFX, ReaScripts, two
+Kalibre carries twenty-three of your own projects inside it: JSFX, ReaScripts, two
 JUCE plug-ins and a port of Trombolese. Each is a copy of one commit of its
 repository. When a repository moves on, Kalibre doesn't follow by itself: the
 copy has to be brought in, checked, built and tested. This page says how, and
@@ -45,7 +45,7 @@ Its checks:
 ## By kind
 
 **JSFX** (Midi Evolver, Transient Shuffler, Reese Basser, Reverberator,
-Instrument Creator, Midular, MIDI Production Center, AutoCC, Legato Creator, Audio Drawer). Usually a copy. Legato Creator and Audio Drawer come from their repositories' only branches (`ccr-…`) until those are merged into `main`: then set `ref` back to `main` in `engines.json`. AutoCC's engine is also ported to `Core/AutoCc.cpp` for the piano roll's Auto button (0060): the tool says when AutoCC.jsfx changed, so the port can follow. New
+Instrument Creator, Midular, MIDI Production Center, AutoCC, Legato Creator, Audio Drawer, Filter Drawer, EQ Drawer, Waveshape Drawer). Usually a copy. Legato Creator, Audio Drawer and the three Drawers come from their repositories' working branches until those are merged into `main` (the Drawers' `main` holds only the licence): then set `ref` back to `main` in `engines.json`. AutoCC's engine is also ported to `Core/AutoCc.cpp` for the piano roll's Auto button (0060): the tool says when AutoCC.jsfx changed, so the port can follow. New
 sliders at the end are safe; moving or removing one changes what saved songs
 mean. Midular's importer and MIDI Production Center's loaders are REAPER
 scripts run by `Source/App/ReaperScripts.cpp`, which answers about sixty

@@ -1035,6 +1035,14 @@ what it makes into your song, is in **[the devices manual](DEVICES.md)**.
 | **AutoCC** | MIDI effect | Plays CC curves while you hold keys, so you needn't ride the mod wheel: CC1, CC11, CC7, CC21 and up to three of your own rise, hold and fall with each note. Put it before the instrument; choose Strings, Brass or Woodwinds in its window. [In detail](DEVICES.md#autocc). |
 | **Legato Creator MIDI** and **Legato Creator** | MIDI effect, then audio effect | Legato for a library without it, from the library's own sound: put Legato Creator MIDI before the instrument and Legato Creator after it, on the same track; they find each other. Its settings (Transition time, Style, Attack hide…) are above its window. Adds 250 ms of delay, made up for on playback. [In detail](DEVICES.md#legato-creator). |
 | **Audio Drawer** | Instrument | Draw a sound with Photoshop's tools (brush, eraser, smudge, clone…), start from its library of shapes and sounds or drop in a file, and play it from the keys as an oscillator or a sample. [In detail](DEVICES.md#audio-drawer). |
+| **Filter Drawer** | Audio effect | Draw a filter: how loud each frequency comes through, over the sound's spectrum, with the same tools. [In detail](DEVICES.md#filter-drawer). |
+| **EQ Drawer** | Audio effect | Draw an EQ curve and it finds the bands (bells, shelves, cuts) that make it; move them by hand or automate them. [In detail](DEVICES.md#eq-drawer). |
+| **Waveshape Drawer** | Audio effect | Draw a distortion: what each level coming in comes out as, from gentle tape to fuzz and wavefolding. [In detail](DEVICES.md#waveshape-drawer). |
+
+A JSFX's own settings (REAPER's sliders) are shown above its window. The
+Drawers' windows have their own controls for them, so there they start
+folded away: **Show Sliders** opens them, **Hide Sliders** folds them; the
+song remembers which. More than eight scroll.
 | **Midular**, **MIDI Production Center** | MIDI effects | MIDI samplers: right-click > **Load the Chosen MIDI Clip** (MIDI Production Center's own **Load Item** button works too). The phrase is saved with the song. |
 | **Starting Blocks**, **Starting Blocks Notation**, **Midi Catalogue** | MIDI effects | Ideas to start from, in their own windows. **Audition** and **Play with the Song** play through the instrument after them; **Insert at Cursor** puts the block on the track at the playhead (Midi Catalogue's sections a track per instrument). |
 | **Good Idea** | MIDI effect | Ideas for starting a track. **Insert** puts the idea in the song at the playhead; drums on channel 10. |

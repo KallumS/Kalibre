@@ -9,6 +9,18 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 3 December 2026
+
+- New: **Filter Drawer**, **EQ Drawer** and **Waveshape Drawer** (Add >
+  Kalibre > Audio Effects; 0154): draw a filter, an EQ or a distortion as a
+  curve, with Photoshop's tools, and hear it as you draw. EQ Drawer finds
+  the bands that make your drawing.
+- Changed: a JSFX's sliders above its window fold away (**Show Sliders**)
+  when its window has its own controls for them, as the Drawers' do; the
+  song remembers each device's choice; more than eight scroll.
+- Changed: Audio Drawer and Legato Creator brought up to their latest
+  commits (Audio Drawer's licence is now AGPL 3.0, as Kalibre's is).
+
 ## 2 December 2026
 
 - New: **Legato Creator** (Add > Kalibre; 0153): legato for a library

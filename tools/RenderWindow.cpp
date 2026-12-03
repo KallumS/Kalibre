@@ -1007,7 +1007,8 @@ int main (int argc, char** argv)
             c.refresh();
         }
         // Legato Creator either side of Kalibre Synth, and Audio Drawer, in the rack (decision 0153).
-        for (const char* which : { "legato", "drawer" })
+        // Filter Drawer, EQ Drawer and Waveshape Drawer, each alone (decision 0154).
+        for (const char* which : { "legato", "drawer", "filter-drawer", "eq-drawer", "waveshape-drawer" })
         {
             const bool legato = String (which) == "legato";
             const Id jt = edit::addTrack (c.project, TrackKind::Track, legato ? "Violins" : "Drawn");
@@ -1015,7 +1016,8 @@ int main (int argc, char** argv)
             {
                 const String id (sp.id);
                 if (legato && (id == "legato-creator-midi" || id == "legato-creator")) edit::addDevice (c.project, jt, jsfxRef (sp), sp.role);
-                if (! legato && id == "audio-drawer") edit::addDevice (c.project, jt, jsfxRef (sp), sp.role);
+                if (String (which) == "drawer" && id == "audio-drawer") edit::addDevice (c.project, jt, jsfxRef (sp), sp.role);
+                if (id == which) edit::addDevice (c.project, jt, jsfxRef (sp), sp.role);
             }
             // The two halves alone, so both windows show: in a song the instrument goes between them.
             c.focusTrack = jt;
@@ -1023,7 +1025,8 @@ int main (int argc, char** argv)
             c.refresh();
             window.lowerHeight = legato ? 420 : 720;
             for (int i = 0; i < 12; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);   // their windows draw on a timer
-            shoot (legato ? "21e-legato-creator" : "21f-audio-drawer");
+            const String w (which);
+            shoot (legato ? "21e-legato-creator" : w == "drawer" ? "21f-audio-drawer" : "21g-" + w);
             window.lowerHeight = 320;
             edit::removeTrack (c.project, jt);
             c.refresh();

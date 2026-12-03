@@ -24,7 +24,9 @@ Each section ends with what has been tried and what hasn't.
 | [Instrument Creator](#instrument-creator) | [X/Y Morph (effect)](#xy-morph) | [Note Splitter](#note-splitter) | [Orchestration Helper](#orchestration-helper) |
 | [Instant Virtual Instrument](#instant-virtual-instrument) | [Multiband](#multiband) | [ScaleView](#scaleview) | |
 | [Clip Launcher](#clip-launcher) | [Legato Creator](#legato-creator) | [Legato Creator MIDI](#legato-creator) | |
-| [Audio Drawer](#audio-drawer) | | | |
+| [Audio Drawer](#audio-drawer) | [Filter Drawer](#filter-drawer) | | |
+| | [EQ Drawer](#eq-drawer) | | |
+| | [Waveshape Drawer](#waveshape-drawer) | | |
 | [X/Y Morph (instrument)](#xy-morph) | [Stereo Split](#stereo-split) | | |
 
 **Modulators** (LFO, ADSR and ADR envelopes, Envelope Follower, Drawn
@@ -498,6 +500,134 @@ again. All 20 are level-matched. **What's ringing** shows the material's
 resonances, glowing as they sound.
 
 ![Reese Basser and Reverberator in the rack](guide/jsfx.png)
+
+### Filter Drawer
+
+**Draw a filter** (KallumS/Filter-Drawer): a curve of how loud each
+frequency comes through, from 20 Hz on the left to 20 kHz on the right (an
+octave the same width all the way), +24 dB at the top to −60 at the bottom,
+0 dB in the middle leaving it as it was. Whatever you draw is what you hear,
+as you draw it. Behind it the **spectrum**: what comes in as a grey
+mountain, what goes out as a line; the status line names the note under the
+pointer ("440 Hz (A4), −6.0 dB"). An audio effect (Add > Kalibre > Audio
+Effects).
+
+The **tools** are Photoshop's, with its keys: Move (V), Select (M; drag its right edge to spread or squeeze, its top edge to make it deeper or shallower), Pencil (N), Brush (B), Line (U), Eraser (E), Smooth (R), Smudge (Shift-R), and Photoshop's Dodge and Burn as Boost (O) and Cut (Shift-O). `[` and `]` change the brush's size, the number keys its strength; **Space** switches between the effect and the plain sound. Every stroke is one step of its own **Undo**.
+
+**The menus**: File (Reset to Flat, Keep Curve in Library), Edit (Copy,
+Paste into the selection, Flatten), Transform (Upside Down, Reverse, Up and
+Down an Octave, Deeper, Shallower, Up and Down 3 dB, Center on 0 dB), Shape
+(Smooth, Roughen, Steps as a graphic EQ, Ripple, Only Cuts, Only Boosts),
+View. The library's curves: Flat, Low Cut, High Cut, Band Pass, Notch, Bass
+Boost, Air, Tilt, Smile, Telephone, Next Door, three vowels, and your own
+(**Mine**).
+
+| Control | Does |
+| --- | --- |
+| **Amount** | How much of the curve: 100% as drawn, 50% half as deep, 200% twice, 0% none. |
+| **Shift** | Moves the whole curve up or down in pitch, up to four octaves: automate it to sweep what you drew (a vowel becomes a talking wah). |
+| **Mix** | The filtered sound against the plain sound. |
+| **Output** | The level coming out. |
+| **Natural / Linear** | Natural, like an analogue filter, the least delay (11 ms); Linear keeps every frequency's timing (96 ms at Normal, 181 at High, 352 at Highest), with a little pre-echo before sharp sounds. |
+| **Quality** | Normal, High, Highest: a longer filter for finer detail in the bass. More work for the computer. |
+| **Bypass** | The plain sound, to compare. |
+
+> **In Kalibre:** its window has its own controls for its sliders, so
+> REAPER's slider panel starts folded away above it: **Show Sliders (7)**
+> opens it (each slider can be automated, MIDI-learned or modulated from
+> either), and the song remembers which. Where its window says "REAPER makes
+> up for" its delay, Kalibre does.
+
+![Filter Drawer in the rack, flat, its sliders folded away](guide/filter-drawer.png)
+
+*Tried in tests: flat, it leaves a sound exactly as it was, 512 samples
+later, as it says. Its drawing is untried in Kalibre by hand.*
+
+### EQ Drawer
+
+**Draw an EQ** (KallumS/EQ-Drawer): pencil in the curve you want and, when
+you let go, it finds the bands that make it (bells, shelves and cuts, as an
+engineer would set them), then you can move any band by hand or automate
+it. A hump gives one bell; a smile a low shelf, a dip and a high shelf; a
+wall down to the floor at 60 Hz one steep low cut. The yellow line is what
+you hear, a thin grey line what you drew where the bands can't follow; the
+status line says how close ("Within 0.3 dB of your drawing on average"). An
+audio effect.
+
+Up to **twelve bands**, each a Bell, Low Shelf, High Shelf, Low Cut or High
+Cut (12, 24 or 48 dB an octave), each with its type, frequency, gain and
+width as sliders. **Bands** (8 to start) sets how many the fit may use.
+With the **Bands** tool (A): drag a band's dot to move it, scroll over it to
+widen it, double-click a dot to remove it or the canvas to add one; the
+chosen band's settings show on the left.
+
+The **tools** are Photoshop's, with its keys: Move (V), Select (M; drag its right edge to spread or squeeze, its top edge to make it deeper or shallower), Pencil (N), Brush (B), Line (U), Eraser (E), Smooth (R), Smudge (Shift-R), and Photoshop's Dodge and Burn as Boost (O) and Cut (Shift-O). `[` and `]` change the brush's size, the number keys its strength; **Space** switches between the effect and the plain sound. Every stroke is one step of its own **Undo**. Its menus add **Bands**: Fit Again (⌘F), Fewer Bands, More Bands,
+Remove Band, Remove All Bands.
+
+| Control | Does |
+| --- | --- |
+| **Amount** | How much of the boosts and cuts (the low and high cuts stay). |
+| **Output** | The level coming out. |
+| **Natural / Linear** | Natural: no delay, each band's shape kept true up to the top of the range (no oversampling). Linear: every frequency's timing kept, about 0.4 s of delay. |
+| **Bypass** | The plain sound, exactly. |
+
+With no bands, what comes out is exactly what went in; every change glides
+over 10 ms, so drawing and automation never click.
+
+> **In Kalibre:** its window has its own controls for its sliders, so
+> REAPER's slider panel starts folded away above it: **Show Sliders (52)**
+> opens it (each slider can be automated, MIDI-learned or modulated from
+> either), and the song remembers which. Where its window says "REAPER makes
+> up for" its delay, Kalibre does. Open, its 52 sliders (four a band)
+> show eight at a time and scroll.
+
+![EQ Drawer in the rack, flat, its sliders folded away](guide/eq-drawer.png)
+
+*Tried in tests: flat, it leaves a sound exactly as it was, with no delay.
+Its drawing and fitting are untried in Kalibre by hand.*
+
+### Waveshape Drawer
+
+**Draw a distortion** (KallumS/Waveshape-Drawer): a curve of what each level
+coming in comes out as. Across is the level coming in (the bottom of the
+wave at the left, silence in the middle, the top at the right), up is the
+level going out; the diagonal is **Clean**. Flatter at the ends squashes
+loud parts (saturation, clipping), folding back folds them (a wavefolder),
+lifting the left half turns the bottom of the wave up (an octave up).
+Behind it the levels coming in, and under it the **harmonics** a full-level
+sine comes out with ("37% distortion: mostly odd harmonics"). An audio
+effect.
+
+The **tools** are Photoshop's, with its keys: Move (V), Select (M; drag its right edge to spread or squeeze, its top edge to make it deeper or shallower), Pencil (N), Brush (B), Line (U), Eraser (E), Smooth (R), Smudge (Shift-R), and Photoshop's Dodge and Burn as Louder (O) and Quieter (Shift-O). `[` and `]` change the brush's size, the number keys its strength; **Space** switches between the effect and the plain sound. Every stroke is one step of its own **Undo**. **Mirror** (on at first) copies what you
+draw on one half to the other, upside down, for odd harmonics only (tape,
+most saturation); off, each half its own way, for a tube's or a diode's
+even ones.
+
+**The library**: Clean, Soft Clip, Hard Clip, Tape, Tube, Fuzz, Wavefolder,
+Octave Up, Half Wave, Bit Crush, Second Harmonic, Third Harmonic, Crossover,
+Expander, Diode, Square, and your own.
+
+| Control | Does |
+| --- | --- |
+| **Drive** | The level into the curve, −12 to +36 dB: further along it, more distortion. |
+| **Bias** | Moves the level up or down, ±50%: even a symmetrical curve then adds octaves, as a tube. |
+| **Mix** | The bent sound against the plain sound, in time. |
+| **Output** | The level coming out. |
+| **Oversampling** | Off, 2×, 4× (at first) or 8×: keeps the harmonics distortion makes above hearing from folding back as harsh tones. 1.4 ms of delay at 2×, 1.6 ms at 4× or 8×. |
+| **Soft Clip Output** | Rounds off what comes out so it never goes over full level (off at first). |
+| **Bypass** | The plain sound, to compare. |
+
+> **In Kalibre:** its window has its own controls for its sliders, so
+> REAPER's slider panel starts folded away above it: **Show Sliders (7)**
+> opens it (each slider can be automated, MIDI-learned or modulated from
+> either), and the song remembers which. Where its window says "REAPER makes
+> up for" its delay, Kalibre does.
+
+![Waveshape Drawer in the rack, Clean, its sliders folded away](guide/waveshape-drawer.png)
+
+*Tried in tests: Clean, it leaves a sound as it was to −44 dB (its
+oversampling filters' own small difference), 75 samples later, as it says.
+Its drawing is untried in Kalibre by hand.*
 
 ### Legato Creator
 
