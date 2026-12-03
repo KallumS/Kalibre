@@ -585,7 +585,9 @@ over 10 ms, so drawing and automation never click.
 > better: a band that hardly helps is taken back and the next goes
 > elsewhere, so a jagged edge no longer uses up the bands (the UAT of 3
 > December: a quickly drawn smile went from 3 bands, 2.3 dB away, to 7,
-> 0.7 dB away).
+> 0.7 dB away). 1.0.2 makes a tall, narrow bell earn its place, as it was
+> always meant to: where a broader one does nearly as well, the fit
+> chooses it.
 
 ![EQ Drawer in the rack, flat, its sliders folded away](guide/eq-drawer.png)
 

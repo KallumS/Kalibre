@@ -46,7 +46,7 @@ function bands_setup()
   FIT_KEEP = 0.2;       // a band that brings it less than this closer is let go
   FIT_KEEP_ADD = 0.05;  // a band just added that brings it less than this closer is taken back, its stretch set aside
   FLOOR_OK = -18;       // drawn on the floor: this far down or more is right
-  FIT_PEN = 0.01;       // what a tall, narrow bell costs (fit_cost)
+  BELL_COST = 0.01;     // what a tall, narrow bell costs (fit_cost)
   FIT_QMAX = 8;         // the fit's narrowest bell
 );
 
@@ -396,7 +396,7 @@ function fit_rms_of(e) ( sqrt(max(0, e) / fit_wsum); );
 // a tall, narrow bell rings, so it must do a lot of good to be worth it
 // (a 21 dB bell of Q 8 costs as much as being half a dB further from the
 // whole drawing; a 9 dB bell of Q 2, a tenth of a dB).
-function fit_cost(t, g, q) ( t == 1 ? FIT_PEN * fit_wsum * sqr(g / 12) * q : 0; );
+function fit_cost(t, g, q) ( t == 1 ? BELL_COST * fit_wsum * sqr(g / 12) * q : 0; );
 
 // A band's gain on the grid, into dst.
 function fit_grid(t, f0, g, q, dst) local(j, n, k, s)
