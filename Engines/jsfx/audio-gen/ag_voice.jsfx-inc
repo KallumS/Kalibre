@@ -1,0 +1,364 @@
+// Audio Gen - the voices: the equation played live.
+//
+// Twenty-four voices. A voice works the chosen sound's equation out one sample
+// at a time - the same sum ag_eq's eq_tonal writes in closed form (a test
+// holds they agree): the pitch's fall e^(-t/G) and each sine's fade
+// e^(-t/D) are kept as running products, the phase is
+// f0 (t + g G (1 - e^(-t/G))) exactly. Notes come from MIDI (the chosen
+// sound, at the note's pitch), from the loop (each sound at its own
+// pitch, on its steps), and from the window's Play buttons. MIDI notes 36
+// to 51 play the sixteen sounds as pads (slider4 Pads), or every note plays
+// the chosen sound at its pitch (slider4 Chosen Sound).
+//
+// Nothing here draws, and nothing here calls a function the window calls:
+// REAPER runs @gfx and @sample on different threads, and an EEL2
+// function's parameters and locals are shared storage.
+
+@init
+
+function voice_setup()
+(
+  NV = 24;
+  VW = 48;
+  V_ON = 0;     // 0 free, 1 sounding, 2 let go (release), 3 stopped (5 ms fade)
+  V_SND = 1;
+  V_NOTE = 2;   // the MIDI note, or -1 from the loop or the window
+  V_CHAN = 3;
+  V_VEL = 4;
+  V_FMUL = 5;   // the pitch, times the sound's own
+  V_T = 6;      // samples since it started
+  V_REL = 7;    // release gain, 1 down to 0
+  V_EG = 8;     // e^(-t/G)
+  V_GM = 9;
+  V_NE = 10;    // e^(-t/Dn)
+  V_NM = 11;
+  V_IC1 = 12; V_IC2 = 13; V_NG = 14; V_NK = 15; V_NC = 16;
+  V_RNG = 17;
+  V_AGE = 18;
+  V_HELD = 19;  // let go while the sustain pedal was down
+  V_LEN = 20;   // samples it lasts (struck once), or 0 while a held note
+  V_D = 24;     // each sine's e^(-t/D), 8
+  V_DM = 32;    // and its step, 8
+  V_FE = 40; V_FMM = 41;   // the FM index's e^(-t/Dbeta), and its step
+  V_LE = 42; V_LMM = 43;   // the filter's sweep's e^(-t/De), and its step
+  V_RNG2 = 44; V_JC1 = 45; V_JC2 = 46;   // the right channel's own noise
+  LANEG = VOX + NV * VW;   // each lane's left and right gain, then its width's two
+
+);
+
+function vx_len(s) local(b, k, t, L, a, held)
+(
+  b = SND + s * SNDW;
+  L = 0.02; held = 0;
+  k = 0;
+  while (k < TERMS) (
+    t = b + F_TERM + k * TERMW;
+    a = t[T_AMP] * b[F_GAIN];
+    a > 0.0005 ? (
+      t[T_DEC] >= HOLD ? ( held = 1; L = max(L, t[T_ATT] + 2); ) : L = max(L, t[T_ATT] + t[T_DEC] * log(a / 0.0005));
+    );
+    k += 1;
+  );
+  a = b[F_NOISE] * b[F_GAIN];
+  a > 0.0005 ? (
+    b[F_NDEC] >= HOLD ? ( held = 1; L = max(L, b[F_NATT] + 2); ) : L = max(L, b[F_NATT] + b[F_NDEC] * log(a / 0.0005));
+  );
+  vx_held = held;
+  min(L, 8);
+);
+
+// Starts sound s; note is the MIDI note (or -1), fmul the pitch against
+// the sound's own. once: it lasts as long as it sounds, even if held parts
+// would hold (the loop, the window's Play). Returns the voice.
+function voice_start(s, note, chan, vel, fmul, nseed, once) local(v, best, e, oldest, b, k, t, wid, fl, fh, wl, wh, g, kk, ic1, ic2, en, i, x, v1, v2, v3, L)
+(
+  best = -1;
+  v = 0;
+  while (v < NV) ( e = VOX + VW * v; e[V_ON] == 0 && best < 0 ? best = v; v += 1; );
+  best < 0 ? (
+    v = 0; oldest = 10^30;
+    while (v < NV) ( e = VOX + VW * v; e[V_AGE] < oldest ? ( oldest = e[V_AGE]; best = v; ); v += 1; );
+  );
+  e = VOX + VW * best;
+  b = SND + s * SNDW;
+  memset(e, 0, VW);
+  voice_count += 1;
+  e[V_ON] = 1;
+  e[V_SND] = s; e[V_NOTE] = note; e[V_CHAN] = chan; e[V_VEL] = vel; e[V_FMUL] = fmul;
+  e[V_AGE] = voice_count;
+  e[V_REL] = 1;
+  e[V_EG] = 1;
+  e[V_GM] = exp(-1 / (b[F_GTIME] * srate));
+  e[V_NE] = 1;
+  e[V_NM] = exp(-1 / (b[F_NDEC] * srate));
+  // the noise's band: as ag_eq's noise_coefs (its own copy: this runs on
+  // the audio thread)
+  wid = b[F_NWID];
+  fh = min(b[F_NCTR] * 2 ^ (wid / 2), 0.49 * srate);
+  fl = max(10, min(0.9 * fh, b[F_NCTR] * 2 ^ (-wid / 2)));
+  wl = tan($pi * fl / srate); wh = tan($pi * fh / srate);
+  g = sqrt(wl * wh); kk = (wh - wl) / g;
+  e[V_NG] = g; e[V_NK] = kk;
+  ic1 = ic2 = 0; en = 0;
+  i = 0;
+  b[F_NOISE] > 0 ? while (i < 32768) (
+    x = i == 0 ? 1 : 0;
+    v3 = x - ic2;
+    v1 = (ic1 + g * v3) / (1 + g * (g + kk));
+    v2 = ic2 + g * v1;
+    ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2;
+    en += sqr(kk * v1);
+    i > 64 && abs(ic1) + abs(ic2) < 10^-9 ? i = 32768 : i += 1;
+  );
+  e[V_NC] = min(30, sqrt(1.5 / max(en, 10^-9)));
+  e[V_RNG] = floor(abs(nseed)) * 7919 + 1;
+  e[V_RNG2] = floor(abs(nseed)) * 7919 + 104729;
+  e[V_FE] = 1; e[V_FMM] = exp(-1 / (b[F_FMD] * srate));
+  e[V_LE] = 1; e[V_LMM] = exp(-1 / (b[F_LPD] * srate));
+  k = 0;
+  while (k < TERMS) (
+    t = b + F_TERM + k * TERMW;
+    e[V_D + k] = 1;
+    e[V_DM + k] = exp(-1 / (max(0.002, t[T_DEC]) * srate));
+    k += 1;
+  );
+  L = vx_len(s);
+  e[V_LEN] = once || !vx_held ? floor(L * srate) + 1 : 0;
+  best;
+);
+
+function voice_off(note, chan) local(v, e)
+(
+  v = 0;
+  while (v < NV) (
+    e = VOX + VW * v;
+    e[V_ON] == 1 && e[V_NOTE] == note && e[V_CHAN] == chan ? (
+      sustain ? e[V_HELD] = 1 : e[V_ON] = 2;
+    );
+    v += 1;
+  );
+);
+
+function voice_all_off() local(v, e)
+(
+  v = 0;
+  while (v < NV) ( e = VOX + VW * v; e[V_ON] == 1 ? e[V_ON] = 2; v += 1; );
+);
+
+function voice_kill() ( memset(VOX, 0, VW * NV); );
+
+// The loop's next hit of a sound stops the last one, as a drum machine's
+// does (over 5 ms) - and so does a hit of any sound in its choke group (a
+// closed hat stops the open one). MIDI pads choke the same way.
+function voice_choke(s) local(v, e, g)
+(
+  g = CHOKE[s];
+  v = 0;
+  while (v < NV) (
+    e = VOX + VW * v;
+    e[V_ON] && (e[V_NOTE] < 0 || e[V_NOTE] >= 1000) && (e[V_SND] == s || (g > 0 && CHOKE[e[V_SND]] == g)) ? e[V_ON] = 3;
+    v += 1;
+  );
+);
+
+function sustain_set(on) local(v, e)
+(
+  sustain = on;
+  !on ? (
+    v = 0;
+    while (v < NV) (
+      e = VOX + VW * v;
+      e[V_ON] == 1 && e[V_HELD] ? e[V_ON] = 2;
+      v += 1;
+    );
+  );
+);
+
+// A step of the loop: every sound with a hit on it.
+function seq_step(i) local(s)
+(
+  s = 0;
+  while (s < SNDN) (
+    PAT[s * STEPMAX + i] > 0 && SND[s * SNDW + F_USED] && !MUTE[s] ? (
+      voice_choke(s);
+      voice_start(s, -1, -1, PAT[s * STEPMAX + i], 2 ^ (PITCH[s * STEPMAX + i] / 12), 1 + i * 4 + s, 1);
+    );
+    s += 1;
+  );
+  seq_shown = i;
+);
+
+// The MIDI of one block, the window's requests, and the loop's clock.
+function voice_block() local(ofs, m1, m2, m3, st, ch, b, synced, k, w)
+(
+  rel_dec = slider2 > 0 ? 1000 / (slider2 * srate) : 1;
+  out_gain = 10 ^ (slider1 / 20);
+  choke_dec = 1 / (0.005 * srate);
+  // each lane's volume and pan as two gains, its width as the right
+  // noise's share of its own (worked out once a block)
+  k = 0;
+  while (k < SNDN) (
+    w = 10 ^ (LVOL[k] / 20);
+    LANEG[4 * k] = w * min(1, 1 - LPAN[k]);
+    LANEG[4 * k + 1] = w * min(1, 1 + LPAN[k]);
+    LANEG[4 * k + 2] = 1 - LWID[k];
+    LANEG[4 * k + 3] = sqrt(max(0, 1 - sqr(1 - LWID[k])));
+    k += 1;
+  );
+  aud_stop ? (
+    voice_all_off(); seq_on = 0; orig_on = 0; aud_stop = 0; aud_loop = 0;
+  );
+  aud_sound ? (
+    voice_start(cur, -1, -1, 1, 1, 7, 1);
+    aud_sound = 0;
+  );
+  aud_orig ? ( orig_on = 1; orig_pos = 0; aud_orig = 0; );
+  // the loop: with the project while it plays (if Loop with Project is on),
+  // or on its own clock from the window's Play Loop
+  synced = slider3 >= 0.5 && (play_state & 1);
+  synced ? (
+    !seq_sync ? seq_last = -1;
+    seq_on = 1; seq_sync = 1;
+    seq_beat = beat_position;
+  ) : seq_sync ? (
+    seq_on = 0; seq_sync = 0; voice_all_off();
+  );
+  aud_loop == 1 ? ( seq_on = 1; seq_beat = 0; seq_last = -1; aud_loop = 2; );
+  aud_loop == 3 ? ( seq_on = 0; aud_loop = 0; voice_all_off(); );
+  seq_inc = tempo / 60 / srate;
+  while (midirecv(ofs, m1, m2, m3)) (
+    st = m1 & 240; ch = m1 & 15;
+    st == 144 && m3 > 0 ? (
+      slider4 < 0.5 ? (
+        // pads: notes 36 to 51 play sounds 1 to 16, each at its own pitch,
+        // struck once (a note off doesn't cut it)
+        m2 >= 36 && m2 < 36 + SNDN ? (
+          voice_choke(m2 - 36);
+          voice_start(m2 - 36, 1000 + m2, ch, m3 / 127, 1, m2 * 31 + voice_count, 1);
+        );
+      ) : (
+        b = SND + cur * SNDW;
+        voice_start(cur, m2, ch, m3 / 127, 2 ^ ((m2 - b[F_ROOT]) / 12), m2 * 31 + voice_count, 0);
+      );
+    ) :
+    st == 128 || st == 144 ? voice_off(m2, ch) :
+    st == 176 && m2 == 64 ? sustain_set(m3 >= 64) :
+    st == 176 && (m2 == 120 || m2 == 123) ? voice_all_off();
+    midisend(ofs, m1, m2, m3);
+  );
+);
+
+// One output value: the loop's clock, every voice, the original.
+// One output pair (vo_l, vo_r): the loop's clock, every voice, the original.
+// Swing: an odd step (the second sixteenth of each eighth) plays swing of
+// a step late.
+function voice_tick() local(v, e, outl, outr, n, b, t, eg, P, fi, k, tt, a, y, yn, yr, g, kk, v1, v2, v3, w, st, ne, x, i, f, sr2, j, beta, bt, mr, fc, lp, lpn, lg, gn)
+(
+  seq_on ? (
+    seq_beat >= 0 ? (
+      x = seq_beat * 4;
+      i = floor(x);
+      j = (i % 2) == 1 && x - i < swing ? i - 1 : i;
+      j != seq_last ? ( seq_last = j; steps > 0 ? seq_step(j % steps); );
+    );
+    seq_beat += seq_inc;
+  );
+  outl = outr = 0;
+  n = 0;
+  sr2 = 0.49 * srate;
+  v = 0;
+  while (v < NV) (
+    e = VOX + VW * v;
+    e[V_ON] ? (
+      n += 1;
+      b = SND + e[V_SND] * SNDW;
+      t = e[V_T] / srate;
+      eg = e[V_EG];
+      P = b[F_F0] * e[V_FMUL] * (t + b[F_GLIDE] * b[F_GTIME] * (1 - eg));
+      fi = b[F_F0] * e[V_FMUL] * (1 + b[F_GLIDE] * eg);
+      beta = b[F_FMI] > 0 ? b[F_FMI] * e[V_FE] : 0;
+      mr = b[F_FMR];
+      lp = b[F_LPF] > 0;
+      fc = lp ? b[F_LPF] * 2 ^ (b[F_LPE] * e[V_LE]) : 0;
+      y = 0;
+      k = 0;
+      while (k < TERMS) (
+        tt = b + F_TERM + k * TERMW;
+        a = tt[T_AMP];
+        a > 0 && tt[T_RATIO] * fi < sr2 ? (
+          bt = min(beta, max(0, (sr2 / fi - tt[T_RATIO]) / mr - 1));
+          y += a * (tt[T_ATT] > 0 ? min(1, t / tt[T_ATT]) : 1) * e[V_D + k]
+                 * (lp ? 1 / sqrt(sqr(1 - sqr(tt[T_RATIO] * fi / fc)) + sqr(tt[T_RATIO] * fi / fc / b[F_LPQ])) : 1)
+                 * sin(2 * $pi * tt[T_RATIO] * P + bt * sin(2 * $pi * mr * P));
+        );
+        e[V_D + k] *= e[V_DM + k];
+        k += 1;
+      );
+      yn = yr = 0;
+      b[F_NOISE] > 0 ? (
+        st = e[V_RNG] * 16807; st = st - floor(st / 2147483647) * 2147483647; e[V_RNG] = st;
+        w = 2 * (st / 2147483647) - 1;
+        g = e[V_NG]; kk = e[V_NK];
+        v3 = w - e[V_IC2];
+        v1 = (e[V_IC1] + g * v3) / (1 + g * (g + kk));
+        v2 = e[V_IC2] + g * v1;
+        e[V_IC1] = 2 * v1 - e[V_IC1]; e[V_IC2] = 2 * v2 - e[V_IC2];
+        ne = (b[F_NATT] > 0 ? min(1, t / b[F_NATT]) : 1) * e[V_NE];
+        lpn = lp ? 1 / sqrt(sqr(1 - sqr(b[F_NCTR] / fc)) + sqr(b[F_NCTR] / fc / b[F_LPQ])) : 1;
+        gn = b[F_NOISE] * ne * lpn * e[V_NC] * kk;
+        yn = gn * v1;
+        // the right's noise: its share of a noise of its own (the lane's width)
+        LANEG[4 * e[V_SND] + 3] > 0 ? (
+          st = e[V_RNG2] * 16807; st = st - floor(st / 2147483647) * 2147483647; e[V_RNG2] = st;
+          w = 2 * (st / 2147483647) - 1;
+          v3 = w - e[V_JC2];
+          v1 = (e[V_JC1] + g * v3) / (1 + g * (g + kk));
+          v2 = e[V_JC2] + g * v1;
+          e[V_JC1] = 2 * v1 - e[V_JC1]; e[V_JC2] = 2 * v2 - e[V_JC2];
+          yr = LANEG[4 * e[V_SND] + 2] * yn + LANEG[4 * e[V_SND] + 3] * gn * v1;
+        ) : yr = yn;
+      );
+      e[V_NE] *= e[V_NM];
+      e[V_FE] *= e[V_FMM];
+      e[V_LE] *= e[V_LMM];
+      e[V_EG] = eg * e[V_GM];
+      e[V_ON] == 2 ? ( e[V_REL] -= rel_dec; ) : e[V_ON] == 3 ? ( e[V_REL] -= choke_dec; );
+      lg = b[F_GAIN] * e[V_VEL] * max(0, e[V_REL]);
+      outl += (y + yn) * lg * LANEG[4 * e[V_SND]];
+      outr += (y + yr) * lg * LANEG[4 * e[V_SND] + 1];
+      e[V_T] += 1;
+      e[V_REL] <= 0 || (e[V_LEN] > 0 && e[V_T] >= e[V_LEN]) ? e[V_ON] = 0;
+    );
+    v += 1;
+  );
+  // the audio listened to, for comparing: its middle and side as it was
+  orig_on ? (
+    i = floor(orig_pos); f = orig_pos - i;
+    i + 1 < olen ? (
+      y = ORIG[i] + (ORIG[i + 1] - ORIG[i]) * f;
+      w = SIDE[i] + (SIDE[i + 1] - SIDE[i]) * f;
+      outl += y + w; outr += y - w; n += 1;
+    ) : orig_on = 0;
+    orig_pos += orate / srate;
+  );
+  voices_on = n + seq_on;
+  vo_l = outl * out_gain;
+  vo_r = outr * out_gain;
+  vo_l;
+);
+
+// Capture: armed (1), it waits for REAPER to play; then (2) everything
+// coming into this FX goes into ORIG until REAPER stops or it is full
+// (3). The window listens to it then.
+function capture_tick()
+(
+  cap_state == 1 && (play_state == 1 || play_state == 5) ? ( cap_state = 2; cap_pos = 0; );
+  cap_state == 2 ? (
+    play_state == 1 || play_state == 5 ? (
+      ORIG[cap_pos] = 0.5 * (spl0 + spl1);
+      SIDE[cap_pos] = 0.5 * (spl0 - spl1);
+      cap_pos += 1;
+      cap_pos >= ORIGMAX ? cap_state = 3;
+    ) : cap_state = 3;
+  );
+);

@@ -26,6 +26,7 @@ this table. Embedded in the app by `cmake/EmbedLua.cmake`; run by
 | `jsfx/filter-drawer/` | KallumS/Filter-Drawer, `claude/eager-hopper-ca44bl` branch (its `main` holds only the licence) | 967ca65 | Filter Drawer.jsfx, fd_curve.jsfx-inc, fd_dsp.jsfx-inc, fd_ui.jsfx-inc (decision 0154) |
 | `jsfx/eq-drawer/` | KallumS/EQ-Drawer, `ccr-f4df5050-i9jux6` branch (its `main` holds only the licence) | 8999fbd | EQ Drawer.jsfx, ed_curve.jsfx-inc, ed_bands.jsfx-inc, ed_dsp.jsfx-inc, ed_ui.jsfx-inc (decision 0154) |
 | `jsfx/waveshape-drawer/` | KallumS/Waveshape-Drawer, `claude/waveshape-drawer-jsfx-vsa162` branch (its `main` holds only the licence) | 29533d6 | Waveshape Drawer.jsfx, ws_curve.jsfx-inc, ws_dsp.jsfx-inc, ws_ui.jsfx-inc (decision 0154) |
+| `jsfx/audio-gen/` | KallumS/Audio-Gen, `ccr-3c3b2cc7-zvotkt` branch (its `main` holds only the licence) | f498069 | Audio Gen.jsfx, ag_eq/voice/listen/ui.jsfx-inc (decision 0156) |
 | `scripts/midular/` | KallumS/Midular | cd0c7ca | Scripts/midular_import.lua |
 | `scripts/midi-production-center/` | KallumS/MIDI-Production-Center | c5d1e61 | the three loader scripts |
 | `tools/starting-blocks/` | KallumS/Starting-Blocks, `plugin` branch | 02e87c1 | Starting Blocks.lua, sb_engine.lua, sb_midi.lua; `tools/imgui.lua` from its plugin/lua |

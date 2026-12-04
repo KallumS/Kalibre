@@ -1,0 +1,97 @@
+desc:Audio Gen
+//author: kallums
+//version: 1.1.1
+//tags: instrument synthesizer generator drum machine analysis resynthesis
+//about:
+//  # Audio Gen
+//  A generative drum machine made of maths. Every sound is an equation -
+//  sines that rise, fade and fall in pitch, and a band of noise - and a
+//  loop is sixteen of them on a pattern of steps. Generate new ones from a number, vary them, edit
+//  the equation by hand, or drop audio on the window and Audio Gen finds
+//  the equation that comes closest. No audio files are kept: only the
+//  numbers. Needs REAPER 7.
+
+slider1:-10<-60,12,0.1>Volume (dB)
+slider2:150<0,5000,1>Release (ms)
+slider3:0<0,1,1{Off,On}>Loop with Project
+slider4:0<0,1,1{Pads (notes 36-51),Chosen Sound}>MIDI Plays
+
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+
+options:maxmem=16777216
+
+import ag_eq.jsfx-inc
+import ag_voice.jsfx-inc
+import ag_listen.jsfx-inc
+import ag_ui.jsfx-inc
+
+@init
+// @init runs again when the sample rate changes; the sounds, the history
+// and the window's state are kept. ext_noinit stops it running again at
+// every play.
+ext_noinit = 1;
+!gfx_ext_retina ? gfx_ext_retina = 1;
+gfx_clear = 3024675;   // the ground, #23272E, so the first frame isn't black
+eq_setup();
+voice_setup();
+!inited ? (
+  inited = 1;
+  kind_names();
+  lane_names();
+  ui_setup();
+  steps = 16;
+  gen_loop(1);
+  hist_reset("New");
+  ui_welcome();
+);
+
+@slider
+
+@block
+voice_block();
+
+@sample
+capture_tick();
+voice_tick();
+spl0 += vo_l;
+spl1 += vo_r;
+
+@gfx 1100 720
+ui_frame();
+
+@serialize
+// The sixteen equations, the pattern and each step's note, the mixer,
+// swing, the loop's settings and the window's choices: only numbers. The
+// audio listened to is not kept. Version 2 (1.1) adds the notes, the
+// mixer and swing after everything 1.0 wrote, so a 1.0 project opens.
+ser_version = 2;
+ser_reading = file_avail(0) >= 0;
+file_var(0, ser_version);
+file_var(0, steps);
+file_var(0, loop_key);
+file_var(0, loop_seed);
+file_var(0, heard_bpm);
+file_var(0, cur);
+file_var(0, ui_text);
+file_mem(0, WANT, SNDN);
+file_mem(0, KEEP, SNDN);
+file_mem(0, MUTE, SNDN);
+file_mem(0, SND, SNDN * SNDW);
+file_mem(0, PAT, SNDN * STEPMAX);
+ser_reading && ser_version < 2 ? (
+  // a 1.0 project: every step on its sound's note, the mixer level, straight
+  memset(PITCH, 0, SNDN * STEPMAX);
+  memset(LVOL, 0, SNDN); memset(LPAN, 0, SNDN); memset(LWID, 0, SNDN);
+  swing = 0;
+  ser_k = 0; while (ser_k < SNDN) ( ser_b = SND + ser_k * SNDW; ser_b[F_FMR] = 1; ser_b[F_FMD] = 0.2; ser_b[F_LPQ] = 0.707; ser_b[F_LPD] = 0.1; ser_k += 1; );
+) : (
+  file_var(0, swing);
+  file_mem(0, PITCH, SNDN * STEPMAX);
+  file_mem(0, LVOL, SNDN);
+  file_mem(0, LPAN, SNDN);
+  file_mem(0, LWID, SNDN);
+);
+ser_reading ? ui_loaded();

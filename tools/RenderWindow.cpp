@@ -1007,11 +1007,11 @@ int main (int argc, char** argv)
             c.refresh();
         }
         // Legato Creator either side of Kalibre Synth, and Audio Drawer, in the rack (decision 0153).
-        // Filter Drawer, EQ Drawer and Waveshape Drawer, each alone (decision 0154).
-        for (const char* which : { "legato", "drawer", "filter-drawer", "eq-drawer", "waveshape-drawer" })
+        // Filter Drawer, EQ Drawer and Waveshape Drawer, each alone (decision 0154); Audio Gen (0156).
+        for (const char* which : { "legato", "drawer", "filter-drawer", "eq-drawer", "waveshape-drawer", "audio-gen" })
         {
             const bool legato = String (which) == "legato";
-            const Id jt = edit::addTrack (c.project, TrackKind::Track, legato ? "Violins" : "Drawn");
+            const Id jt = edit::addTrack (c.project, TrackKind::Track, legato ? "Violins" : String (which) == "audio-gen" ? "Drums" : "Drawn");
             for (auto& sp : jsfxDevices())
             {
                 const String id (sp.id);
