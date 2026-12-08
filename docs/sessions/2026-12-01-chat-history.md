@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-21 messages from you, 274 replies, 784 tool calls.
+21 messages from you, 277 replies, 792 tool calls.
 
 ## You (2026-12-02 01:02)
 
@@ -2408,3 +2408,26 @@ Backing up the chat with the repository's own export tool. The 30 November backu
 
 - *Bash*: sed -n 60,90p tools/export-chat.py
 - *Bash*: python3 - <<'EOF' p='tools/export-chat.py'; s=open(p).read() def rep(o,n):     global s; assert o in s, o; s=s.replace(o,n,1) rep('''# Wi...
+
+## Claude (2026-12-08 23:32)
+
+Checking nothing fell between the two backups:
+
+- *Bash*: python3 - <<'EOF' import json for raw in open('/root/.claude/projects/-home-user/8d4d5abe-4970-5c61-a11b-19899fb0e847.jsonl'):     d=json...
+
+## Claude (2026-12-08 23:32)
+
+No gap that matters. Now the docs: the session log gets what happened since (CI, the speed test), and the decisions and CLAUDE.md pointers.
+
+- *Bash*: grep -n -i "chat\|backup" docs/CHANGES.md | head -5; grep -n -i "chat-history\|export-chat" docs/sessions/2026-11-30.md CLAUDE.md docs/AR...
+- *Bash*: grep -n "chat" docs/sessions/2026-12-0[1-4].md | head; python3 - <<'EOF' def rep(p, old, new):     s=open(p).read(); assert old in s,(p,o...
+- *Bash*: grep -n -i "drawer\|legato\|clip launcher" README.md | head; grep -n -i "audio gen" README.md docs/USER-GUIDE.md | head -3
+- *Bash*: grep -n -i "device\|instrument\|jsfx\|midular\|AutoCC" README.md | head -15
+- *Bash*: sed -n 58,75p README.md
+- *Bash*: python3 - <<'EOF' p='README.md'; s=open(p).read() old="  November, **AutoCC**, playing CC curves while you hold keys.\n" new="""  Novembe...
+
+## Claude (2026-12-08 23:32)
+
+Pushed. Refreshing the backup so it includes these last steps, and checking the three device repositories are all pushed:
+
+- *Bash*: python3 -I tools/export-chat.py /root/.claude/projects/-home-user/8d4d5abe-4970-5c61-a11b-19899fb0e847.jsonl docs/sessions/2026-12-01-cha...
