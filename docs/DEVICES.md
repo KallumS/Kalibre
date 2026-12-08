@@ -344,6 +344,56 @@ Above its window: **Volume**, **Attack**, **Release** and **Loop Sample**.
 *Tried in tests: it loads, and an A plays the library's sine at 440 Hz.
 Its drawing tools are untried in Kalibre by hand.*
 
+### Audio Gen
+
+**A drum machine made of maths** (KallumS/Audio-Gen): sixteen sounds, each
+an equation (a few sines that rise, ring and fall in pitch, and a band of
+noise), on a pattern of 16 or 32 steps. No recordings are kept, only the
+numbers. An instrument (Add > Kalibre > Instruments).
+
+**Generate** (G) makes a loop from a number ("Loop 2718, in F minor"); the
+same number always gives the same loop. Each lane has its place in the
+kit: kick, snare, closed and open hi-hat, clap, rim, three toms, cymbal,
+shaker, cowbell, bass, pluck or keys, bell or pad, zap. Every sound is
+calculated from how such a sound is made (a drum skin's modes, a church
+bell's partials, a plucked string's harmonics), and every pitched one is a
+note of the loop's key. **Makes** chooses what Generate puts in a lane,
+**Keep** leaves a lane as it is, **Vary** (V) nudges the chosen sound.
+
+**The equation** of the chosen sound is written out a line to a part, each
+said in words; click a line for sliders. **Add Sine**, **Add FM** (bells,
+electric pianos) and **Add Filter** (a sweeping low-pass: an acid bass).
+Each lane has its **volume**, **pan** and **width**; **Swing** plays every
+second sixteenth late; **Notes** sets each step's note for a pitched lane.
+
+**Listening**: drop a WAV, AIFF, FLAC, MP3 or OGG on its window (from the
+Finder or the Sounds tab), or **File > Capture from Track…** and play the
+song. It finds the hits, the tempo and swing, groups the hits that sound
+alike (up to sixteen sounds), writes each as an equation, puts each hit on
+its step with its note and pan, and says how close it came ("their
+equations match the original 92%"). **Play Original** compares. Up to 87
+seconds at 48 kHz.
+
+**Playing it**: **Play Sound** (Space), **Play Loop** (L); click a step to
+put a hit on it (Shift-click: a soft one), **M** mutes a lane. Above its
+window: **Volume** (−10 dB to start), **Release**, **Loop with Project**
+(the loop plays in time with the song while it plays) and **MIDI Plays**:
+**Pads** (notes 36 to 51 play the sixteen sounds) or **Chosen Sound** (every
+note plays the chosen sound at its pitch).
+
+> **In Kalibre:** **Insert Loop** and **Insert Sound** put the loop (stereo,
+> made seamless) or the sound on a new track at the cursor, as Kalibre's
+> other prints do (in REAPER they go on the same track). The song keeps the
+> sixteen equations, the pattern, notes, mixer and swing, not the audio it
+> listened to. 1.1 didn't load (its window's `do_action` called itself,
+> which EEL2 can't do); 1.1.1, fixed in its repository first, does.
+
+![Audio Gen in the rack: its settings above, sixteen lanes of steps, and the kick's wave and equation](guide/audio-gen.png)
+
+*Tried in tests: it loads, its pads play, Loop with Project plays in time
+with the song, a song keeps a generated loop, and a dropped loop of kicks at
+120 BPM is heard at 120 BPM, one on each beat. Untried in Kalibre by hand.*
+
 ### Instrument Creator
 
 Build instruments that don't exist from parts, and play them: a glass

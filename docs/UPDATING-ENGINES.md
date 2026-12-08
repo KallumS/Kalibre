@@ -45,7 +45,7 @@ Its checks:
 ## By kind
 
 **JSFX** (Midi Evolver, Transient Shuffler, Reese Basser, Reverberator,
-Instrument Creator, Midular, MIDI Production Center, AutoCC, Legato Creator, Audio Drawer, Filter Drawer, EQ Drawer, Waveshape Drawer). Usually a copy. Legato Creator, Audio Drawer and the three Drawers come from their repositories' working branches until those are merged into `main` (the Drawers' `main` holds only the licence): then set `ref` back to `main` in `engines.json`. AutoCC's engine is also ported to `Core/AutoCc.cpp` for the piano roll's Auto button (0060): the tool says when AutoCC.jsfx changed, so the port can follow. New
+Instrument Creator, Midular, MIDI Production Center, AutoCC, Legato Creator, Audio Drawer, Filter Drawer, EQ Drawer, Waveshape Drawer, Audio Gen). Usually a copy. Legato Creator, Audio Drawer, the three Drawers and Audio Gen come from their repositories' working branches until those are merged into `main` (the Drawers' and Audio Gen's `main` hold only the licence): then set `ref` back to `main` in `engines.json`. AutoCC's engine is also ported to `Core/AutoCc.cpp` for the piano roll's Auto button (0060): the tool says when AutoCC.jsfx changed, so the port can follow. New
 sliders at the end are safe; moving or removing one changes what saved songs
 mean. Midular's importer and MIDI Production Center's loaders are REAPER
 scripts run by `Source/App/ReaperScripts.cpp`, which answers about sixty

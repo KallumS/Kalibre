@@ -283,6 +283,37 @@
       ]
     },
     {
+      "name": "Audio Gen",
+      "repo": "KallumS/Audio-Gen",
+      "ref": "ccr-3c3b2cc7-zvotkt",
+      "commit": "f498069c6a20a315ba011e9d367c4d9ea38cfaf0",
+      "kind": "jsfx",
+      "decision": "0156",
+      "files": {
+        "effects/Audio Gen.jsfx": "Engines/jsfx/audio-gen/Audio Gen.jsfx",
+        "effects/ag_eq.jsfx-inc": "Engines/jsfx/audio-gen/ag_eq.jsfx-inc",
+        "effects/ag_voice.jsfx-inc": "Engines/jsfx/audio-gen/ag_voice.jsfx-inc",
+        "effects/ag_listen.jsfx-inc": "Engines/jsfx/audio-gen/ag_listen.jsfx-inc",
+        "effects/ag_ui.jsfx-inc": "Engines/jsfx/audio-gen/ag_ui.jsfx-inc",
+        "LICENSE": "Engines/jsfx/audio-gen/LICENSE"
+      },
+      "ignore": [
+        "index.xml",
+        "tests/check.py",
+        "tests/eel.py",
+        "tests/gfx_mock.py",
+        "tests/test_eq.py",
+        "tests/test_listen.py",
+        "tests/test_ui.py",
+        "tests/test_voice.py",
+        "tools/shot.py",
+        "tools/bite.sh",
+        "tools/backup.py",
+        "tools/test.sh",
+        "tools/case_check.py"
+      ]
+    },
+    {
       "name": "Starting Blocks",
       "repo": "KallumS/Starting-Blocks",
       "ref": "plugin",

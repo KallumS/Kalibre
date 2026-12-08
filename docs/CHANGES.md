@@ -9,6 +9,16 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 4 December 2026
+
+- New: **Audio Gen** (Add > Kalibre > Instruments; 0156): a drum machine of
+  sixteen sounds, each an equation. **Generate** makes a loop from a
+  number, any number of any sound can be changed, and a drum loop dropped
+  on its window comes back as the equations closest to it. Notes 36 to 51
+  play its sixteen pads; **Loop with Project** plays the loop with the
+  song. Audio Gen 1.1 didn't load at all (a slip REAPER's language doesn't
+  allow); 1.1.1, fixed in its repository first, does.
+
 ## 3 December 2026
 
 - New: **Filter Drawer**, **EQ Drawer** and **Waveshape Drawer** (Add >

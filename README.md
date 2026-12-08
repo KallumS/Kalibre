@@ -68,7 +68,14 @@ grow and shrink with it.
   Good Idea (ideas for starting a track), ScaleView (the scale, and the chord
   you play) and **Trombolese**, a physical model of a trombone crossed with an
   oboe whose bore morphs from cylinder to cone as it plays. Since 29
-  November, **AutoCC**, playing CC curves while you hold keys.
+  November, **AutoCC**, playing CC curves while you hold keys. Since 2
+  December, **Legato Creator** (legato from a library's own sound) and
+  **Audio Drawer** (draw a sound and play it); since 3 December, **Filter
+  Drawer**, **EQ Drawer** and **Waveshape Drawer** (a filter, an EQ and a
+  distortion, each drawn as a curve); since 4 December, **Audio Gen** (a
+  drum machine of sixteen sounds made of equations, which can listen to a
+  drum loop). And a **Clip Launcher** track: loops started in time, beside
+  the song.
 - **The scale and the chord you're playing** at the top of the window; the
   scale shaded in the piano roll; the chords of the clips you ask
   (**Detect Chords**) in a lane along the timeline.

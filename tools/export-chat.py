@@ -1,8 +1,11 @@
 # Writes a session transcript (Claude Code .jsonl) as a readable chat backup in docs/sessions.
 # python3 -I tools/export-chat.py <transcript.jsonl> docs/sessions/<date>-chat-history.md ["Title" "What this part covers."]
 # Without a title and description, the second part's heading is used.
+# A fifth argument, a date (2026-12-01), keeps only what was said from that day on:
+# a session that ran over several days, backed up in parts.
 import json, re, sys
 src, out = sys.argv[1], sys.argv[2]
+since = sys.argv[5] if len(sys.argv) > 5 else ''
 EMAIL = re.compile(r'[A-Za-z0-9._%+-]+@gmail\.com')
 REMIND = re.compile(r'<system-reminder>.*?</system-reminder>', re.S)
 
@@ -35,6 +38,7 @@ mine = replies = tools = 0
 open_claude = False
 for raw in open(src):
     d = json.loads(raw)
+    if since and d.get('timestamp', '')[:10] < since: continue
     t = d.get('type')
     if t == 'user' and not d.get('isMeta') and not d.get('isCompactSummary'):
         c = d['message']['content']

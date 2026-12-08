@@ -157,3 +157,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0153. Legato Creator and Audio Drawer](0153-legato-creator-and-audio-drawer.md)
 - [0154. Filter Drawer, EQ Drawer and Waveshape Drawer](0154-the-drawers.md)
 - [0155. What the Drawers' UAT found](0155-what-the-drawers-uat-found.md)
+- [0156. Audio Gen](0156-audio-gen.md)

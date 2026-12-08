@@ -1094,3 +1094,253 @@ TEST ("family devices: EQ Drawer's bands, fitted to a drawing in its window, are
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+//==============================================================================
+// Audio Gen (decision 0156): a drum machine of sixteen sounds, each an equation.
+
+namespace
+{
+// The song playing at 120 BPM in 4/4 from its start, as the engine tells every plug-in.
+struct PlayingAt120 : AudioPlayHead
+{
+    int64 samples = 0;
+    bool playing = true;
+    Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo i;
+        i.setBpm (120.0);
+        i.setTimeSignature (TimeSignature { 4, 4 });
+        i.setTimeInSamples (samples);
+        i.setTimeInSeconds ((double) samples / 48000.0);
+        i.setPpqPosition ((double) samples / 24000.0);
+        i.setIsPlaying (playing);
+        return i;
+    }
+};
+
+// Blocks of Audio Gen played, the first with `first`'s MIDI; both sides come back.
+struct Played { std::vector<float> l, r; };
+Played runGen (AudioPluginInstance& p, PlayingAt120& head, int blocks, std::function<void (MidiBuffer&)> first = {})
+{
+    Played out;
+    AudioBuffer<float> b (2, 512);
+    for (int i = 0; i < blocks; ++i)
+    {
+        MidiBuffer m;
+        if (first && i == 0) first (m);
+        b.clear();
+        p.processBlock (b, m);
+        head.samples += 512;
+        out.l.insert (out.l.end(), b.getReadPointer (0), b.getReadPointer (0) + 512);
+        out.r.insert (out.r.end(), b.getReadPointer (1), b.getReadPointer (1) + 512);
+    }
+    return out;
+}
+
+float peakOfSide (const std::vector<float>& v)
+{
+    float m = 0;
+    for (auto x : v) m = std::max (m, std::abs (x));
+    return m;
+}
+} // namespace
+
+TEST ("family devices: Audio Gen loads as an instrument; its pads, notes 36 and 37, play the loop's kick and snare in stereo; still, it is silent; Volume starts at -10 dB (0156)")
+{
+    auto inst = makeJsfx (jsfxRef (spec ("audio-gen")));
+    CHECK (inst != nullptr);
+    if (! inst) return;
+    CHECK_EQ (jsfxIdOf (*inst), String ("audio-gen"));
+    CHECK (jsfxRef (spec ("audio-gen")).isInstrument);
+    PlayingAt120 head;
+    head.playing = false;
+    inst->setPlayHead (&head);
+    inst->prepareToPlay (48000, 512);
+    CHECK_EQ (jsfxLoadError (*inst), String());
+    CHECK_EQ (jsfxVariable (*inst, "slider1"), -10.0);
+    CHECK_EQ (jsfxVariable (*inst, "loop_seed"), 1.0);                   // Loop 1, made when it starts
+    CHECK (peakOfSide (runGen (*inst, head, 40).l) < 1e-6f);            // nothing asked, nothing heard (it keeps 1e-16 there against denormals)
+    for (int note : { 36, 37 })
+    {
+        auto o = runGen (*inst, head, 60, [note] (MidiBuffer& m) { m.addEvent (MidiMessage::noteOn (10, note, (uint8) 120), 0); });
+        const float l = peakOfSide (o.l), r = peakOfSide (o.r);
+        std::printf ("    audio gen: pad %d peaks %.3f left, %.3f right\n", note, l, r);
+        CHECK (l > 0.02f && r > 0.02f);
+        CHECK (l < 1.0f && r < 1.0f);                                    // nothing clips (the snare's skin and wires peak about 0.64)
+        runGen (*inst, head, 200);                                       // rings out
+    }
+}
+
+TEST ("family devices: Audio Gen's Loop with Project plays the loop in time with the song while it plays, and not when it stops (0156)")
+{
+    auto inst = makeJsfx (jsfxRef (spec ("audio-gen")));
+    CHECK (inst != nullptr);
+    if (! inst) return;
+    PlayingAt120 head;
+    inst->setPlayHead (&head);
+    inst->prepareToPlay (48000, 512);
+    // Off: the song plays, Audio Gen doesn't.
+    CHECK (peakOfSide (runGen (*inst, head, 100).l) < 1e-6f);
+    // On (its third slider), from the bar's start: the kick lands on the beat.
+    for (auto* p : inst->getParameters()) if (p->getName (64) == "Loop with Project") p->setValueNotifyingHost (1.0f);
+    head.samples = 0;
+    auto o = runGen (*inst, head, 563);                                 // three bars at 120 BPM: 6 s
+    CHECK_EQ (jsfxVariable (*inst, "slider3"), 1.0);
+    int first = -1;
+    for (size_t i = 0; i < o.l.size() && first < 0; ++i) if (std::abs (o.l[i]) > 0.001f) first = (int) i;
+    std::printf ("    audio gen: with the song, first heard at sample %d, peak %.3f\n", first, peakOfSide (o.l));
+    CHECK (first >= 0 && first < 48);                                   // within a millisecond of the bar
+    CHECK (peakOfSide (o.l) > 0.05f);
+    // The third bar is the second again (the first starts from silence; the second has the first's tails).
+    double diff = 0, sum = 0;
+    for (int i = 96000; i < 192000; ++i) { diff += std::abs (o.l[(size_t) i] - o.l[(size_t) i + 96000]); sum += std::abs (o.l[(size_t) i]); }
+    std::printf ("    audio gen: bar 3 against bar 2: %.4f of its level\n", diff / std::max (1e-9, sum));
+    CHECK (diff < sum * 0.05);
+    // Stopped: it stops, after what rings.
+    head.playing = false;
+    runGen (*inst, head, 400);
+    CHECK (peakOfSide (runGen (*inst, head, 40).l) < 0.0005f);
+}
+
+TEST ("family devices: Audio Gen's G in its window makes a new loop, and the song keeps it: opened again, its pads play the same sounds (0156)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        auto inst = makeJsfx (jsfxRef (spec ("audio-gen")));
+        CHECK (inst != nullptr);
+        if (! inst) return;
+        PlayingAt120 head;
+        head.playing = false;
+        inst->setPlayHead (&head);
+        inst->prepareToPlay (48000, 512);
+        editors::Owned ed (editors::open (*inst));
+        Component screen;
+        screen.setSize (2000, 1400);
+        screen.addToDesktop (0);
+        screen.setVisible (true);
+        screen.addAndMakeVisible (*ed);
+        Component* view = nullptr;
+        for (auto* ch : ed->getChildren()) if (ch->getHeight() > 400) view = ch;
+        CHECK (view != nullptr);
+        if (! view) return;
+        auto frames = [&] (int ms)
+        {
+            for (int t = 0; t < ms; t += 20)
+            {
+                MessageManager::getInstance()->runDispatchLoopUntil (20);
+                runGen (*inst, head, 1);
+            }
+        };
+        frames (600);
+        view->grabKeyboardFocus();
+        view->keyPressed (KeyPress ('g', ModifierKeys(), 'g'));
+        frames (600);
+        const double seed = jsfxVariable (*inst, "loop_seed");
+        std::printf ("    audio gen: G made loop %.0f\n", seed);
+        CHECK (seed != 1.0);
+        MemoryBlock saved;
+        inst->getStateInformation (saved);
+        screen.removeChildComponent (ed.get());
+
+        auto again = makeJsfx (jsfxRef (spec ("audio-gen")));
+        CHECK (again != nullptr);
+        if (! again) return;
+        PlayingAt120 head2;
+        head2.playing = false;
+        again->setPlayHead (&head2);
+        again->prepareToPlay (48000, 512);
+        again->setStateInformation (saved.getData(), (int) saved.getSize());
+        CHECK_EQ (jsfxVariable (*again, "loop_seed"), seed);
+        // What it keeps, heard: every pad from both, the same notes in the same order
+        // (its numbers go through 32 bits, as a JSFX's do in REAPER, and are tidied when read).
+        for (int note = 36; note < 52; ++note)
+        {
+            auto hit = [note] (MidiBuffer& m) { m.addEvent (MidiMessage::noteOn (10, note, (uint8) 100), 0); };
+            auto a = runGen (*inst, head, 60, hit), b = runGen (*again, head2, 60, hit);
+            const float top = peakOfSide (a.l);
+            double d = 0;
+            for (size_t i = 0; i < a.l.size(); ++i) d = std::max (d, (double) std::abs (a.l[i] - b.l[i]));
+            if (d > 0.001 * top) std::printf ("    audio gen: pad %d differs by %.6f of %.3f\n", note, d, top);
+            CHECK (d <= 0.001 * top);
+            runGen (*inst, head, 400);
+            runGen (*again, head2, 400);
+        }
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST ("family devices: Audio Gen listens to a drum loop dropped on its window: its tempo, and a sound on each beat (0156)")
+{
+    // Two bars at 120 BPM: a kick on every beat, a sine falling from 250 to 50 Hz.
+    const auto f = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-audio-gen").getChildFile ("Kicks 120.wav");
+    f.getParentDirectory().createDirectory();
+    f.deleteFile();
+    {
+        AudioBuffer<float> b (1, 192000);
+        b.clear();
+        for (int beat = 0; beat < 8; ++beat)
+        {
+            double ph = 0;
+            for (int i = 0; i < 18000; ++i)
+            {
+                const double t = i / 48000.0;
+                ph += 2 * MathConstants<double>::pi * 50 * (1 + 4 * std::exp (-t / 0.03)) / 48000.0;
+                b.setSample (0, beat * 24000 + i, (float) (0.8 * std::exp (-t / 0.12) * std::sin (ph)));
+            }
+        }
+        WavAudioFormat wav;
+        std::unique_ptr<OutputStream> os (f.createOutputStream().release());
+        if (auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (1).withBitsPerSample (24)))
+            w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    }
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        auto inst = makeJsfx (jsfxRef (spec ("audio-gen")));
+        CHECK (inst != nullptr);
+        if (! inst) return;
+        PlayingAt120 head;
+        head.playing = false;
+        inst->setPlayHead (&head);
+        inst->prepareToPlay (48000, 512);
+        editors::Owned ed (editors::open (*inst));
+        Component screen;
+        screen.setSize (2000, 1400);
+        screen.addToDesktop (0);
+        screen.setVisible (true);
+        screen.addAndMakeVisible (*ed);
+        auto* target = findChild<DragAndDropTarget> (*ed);
+        Component* view = nullptr;
+        for (auto* ch : ed->getChildren()) if (ch->getHeight() > 400) view = ch;
+        CHECK (target != nullptr && view != nullptr);
+        if (! target || ! view) return;
+        auto frames = [&] (std::function<bool()> done, int ms)
+        {
+            const auto until = Time::getMillisecondCounter() + (uint32) ms;
+            while (! done() && Time::getMillisecondCounter() < until)
+            {
+                MessageManager::getInstance()->runDispatchLoopUntil (20);
+                runGen (*inst, head, 1);
+            }
+        };
+        frames ([] { return false; }, 600);
+        DragAndDropTarget::SourceDetails d (var ("file:" + f.getFullPathName()), nullptr, view->getBounds().getCentre());
+        CHECK (target->isInterestedInDragSource (d));
+        target->itemDropped (d);
+        frames ([&] { return jsfxVariable (*inst, "heard_bpm") > 0; }, 60000);
+        frames ([] { return false; }, 300);
+        const double bpm = jsfxVariable (*inst, "heard_bpm");
+        // Lane 1's pattern: a hit on every fourth step, beats 1 to 4.
+        const auto pat = (unsigned) jsfxVariable (*inst, "PAT");
+        int beats = 0, others = 0;
+        for (int s = 0; s < 16; ++s)
+            if (jsfxMemory (*inst, pat + (unsigned) s) > 0.2) ++(s % 4 == 0 ? beats : others);
+        std::printf ("    audio gen: heard %.2f BPM; lane 1 on %d beats, %d other steps\n", bpm, beats, others);
+        CHECK (std::abs (bpm - 120.0) < 0.5);
+        CHECK_EQ (beats, 4);
+        CHECK_EQ (others, 0);
+        screen.removeChildComponent (ed.get());
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
