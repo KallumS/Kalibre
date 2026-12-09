@@ -39,6 +39,7 @@ struct ChordSpan
     Tick start = 0, end = 0;
     std::string name;
     std::vector<int> pitches;
+    Id typed = 0;                  // a chord typed on the harmony lane (0158): its region
 };
 
 struct KeyGuess

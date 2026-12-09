@@ -1,0 +1,426 @@
+// Ideas from ECLECTIC in the app (decisions 0157-0167): Half Time and Quick Sample Record,
+// stems that add up to the mix, seamless loops, loading as needed, the library database,
+// Carry On in the Same Combination, track presets. Played through the live path with a
+// stand-in sound card, and rendered.
+#include "Check.h"
+
+#include "AudioFiles.h"
+#include "BuiltinInstruments.h"
+#include "Controller.h"
+#include "Edit.h"
+#include "Engine.h"
+#include "PluginManager.h"
+#include "ProjectFile.h"
+
+using namespace kal;
+using namespace juce;
+
+namespace
+{
+struct FakeDevice : public AudioIODevice
+{
+    FakeDevice() : AudioIODevice ("Test", "Test") {}
+    StringArray getOutputChannelNames() override { return { "L", "R" }; }
+    StringArray getInputChannelNames() override { return { "L", "R" }; }
+    Array<double> getAvailableSampleRates() override { return { 48000.0 }; }
+    Array<int> getAvailableBufferSizes() override { return { 512 }; }
+    int getDefaultBufferSize() override { return 512; }
+    String open (const BigInteger&, const BigInteger&, double, int) override { return {}; }
+    void close() override {}
+    bool isOpen() override { return true; }
+    void start (AudioIODeviceCallback*) override {}
+    void stop() override {}
+    bool isPlaying() override { return true; }
+    String getLastError() override { return {}; }
+    int getCurrentBufferSizeSamples() override { return 512; }
+    double getCurrentSampleRate() override { return 48000.0; }
+    int getCurrentBitDepth() override { return 32; }
+    BigInteger getActiveOutputChannels() const override { return 3; }
+    BigInteger getActiveInputChannels() const override { return 3; }
+    int getOutputLatencyInSamples() override { return 0; }
+    int getInputLatencyInSamples() override { return 0; }
+};
+
+File folder()
+{
+    auto f = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("orchestra");
+    f.createDirectory();
+    return f;
+}
+
+void playLive (Engine& e, double seconds)
+{
+    const int n = 512, blocks = (int) std::ceil (seconds * 48000 / n);
+    AudioBuffer<float> in (2, n), block (2, n);
+    in.clear();
+    for (int b = 0; b < blocks; ++b)
+    {
+        block.clear();
+        const float* ins[] { in.getReadPointer (0), in.getReadPointer (1) };
+        float* outs[] { block.getWritePointer (0), block.getWritePointer (1) };
+        e.audioDeviceIOCallbackWithContext (ins, 2, outs, 2, n, {});
+        MessageManager::getInstance()->runDispatchLoopUntil (1);
+    }
+}
+
+void startLive (Engine& e, FakeDevice& device, Controller& c)
+{
+    e.audioDeviceAboutToStart (&device);
+    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    c.refresh();
+}
+
+AudioBuffer<float> read (const File& f)
+{
+    AudioFormatManager fm;
+    fm.registerBasicFormats();
+    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+    AudioBuffer<float> b (2, r ? (int) r->lengthInSamples : 0);
+    if (r) r->read (&b, 0, b.getNumSamples(), 0, true, true);
+    return b;
+}
+
+// Two seconds of silence with a full-scale click at `at` seconds, in the song's folder.
+File clickFile (const String& name, double at, float level = 1.0f)
+{
+    const auto f = folder().getChildFile (name + ".wav");
+    AudioBuffer<float> b (2, 48000 * 2);
+    b.clear();
+    for (int i = 0; i < 2400; ++i)   // a short burst, so a gain shows in it
+    {
+        b.setSample (0, (int) (at * 48000) + i, level * std::sin ((float) i * 0.1f));
+        b.setSample (1, (int) (at * 48000) + i, level * std::sin ((float) i * 0.1f));
+    }
+    auto w = audiofile::floatWav (f, 48000, 2);
+    w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    return f;
+}
+
+Clip audioClip (const File& f, Tick start, Tick length)
+{
+    Clip c;
+    c.kind = Clip::Kind::Audio;
+    c.start = start;
+    c.length = length;
+    c.audio.file = f.getFullPathName().toStdString();
+    c.audio.sourceLength = 2.0;
+    return c;
+}
+
+PluginRef gain (float db)
+{
+    PluginRef r;
+    r.format = "Kalibre";
+    r.identifier = "test-gain:" + String (db).toStdString();
+    r.name = "Gain";
+    return r;
+}
+
+PluginRef synth()
+{
+    PluginRef r;
+    r.format = "Kalibre";
+    r.identifier = "synth";
+    r.name = "Kalibre Synth";
+    r.manufacturer = "Kalibre";
+    r.isInstrument = true;
+    return r;
+}
+
+// A song in a folder of its own, saved, so its files and exports have a place.
+void songIn (Controller& c, const String& name)
+{
+    const auto dir = folder().getChildFile (name);
+    dir.deleteRecursively();
+    dir.createDirectory();
+    c.file = dir.getChildFile (name + ".kalibre");
+    c.libraryDatabaseFile = dir.getChildFile ("Library Settings.json");
+    c.presetsFolderForTracks = dir.getChildFile ("Track Presets");
+}
+} // namespace
+
+TEST ("half time record: the song plays at half speed while recording; the notes land at full speed; the tempo comes back")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    FakeDevice device;
+    Controller c (engine);
+    c.project = Project();
+    songIn (c, "HalfTime");
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Flute");
+    c.project.track (t)->armed = true;
+    c.project.track (t)->armFor = ArmFor::MidiInput;
+    c.focusTrack = t;
+    startLive (engine, device, c);
+    c.cursor = 0;
+    c.recordHalfTime();
+    CHECK (c.halfTimeTake());
+    CHECK (std::abs (c.project.tempo.bpmAt (0) - 60.0) < 1e-9);
+    playLive (engine, 0.5);                               // half a beat at 60 BPM
+    engine.playIn (MidiMessage::noteOn (1, 72, (uint8) 100));
+    playLive (engine, 1.0);                               // a beat
+    engine.playIn (MidiMessage::noteOff (1, 72));
+    playLive (engine, 0.5);
+    c.stop();
+    CHECK (! c.halfTimeTake());
+    CHECK (std::abs (c.project.tempo.bpmAt (0) - 120.0) < 1e-9);
+    const auto& clips = c.project.track (t)->clips();
+    CHECK_EQ (clips.size(), (size_t) 1);
+    if (clips.empty() || clips.front().midi.notes.empty()) return;
+    const auto& n = clips.front().midi.notes.front();
+    // Half a beat in and a beat long, in beats: at full speed, a quarter of a second in.
+    const Tick start = clips.front().start - clips.front().offset + n.start;
+    CHECK (std::abs (start - PPQ / 2) < 40);
+    CHECK (std::abs (n.length - PPQ) < 40);
+    // Undo takes the take away and leaves the tempo as it was.
+    c.undo();
+    CHECK (c.project.track (t)->clips().empty());
+    CHECK (std::abs (c.project.tempo.bpmAt (0) - 120.0) < 1e-9);
+}
+
+TEST ("quick sample record: what's played on an instrument becomes audio on its track")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    FakeDevice device;
+    Controller c (engine);
+    c.project = Project();
+    songIn (c, "QuickSample");
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Synth");
+    edit::addDevice (c.project, t, synth(), DeviceRole::Instrument);
+    c.project.track (t)->armed = true;
+    c.project.track (t)->armFor = ArmFor::MidiInput;
+    c.focusTrack = t;
+    startLive (engine, device, c);
+    c.cursor = 0;
+    c.quickSampleRecord();
+    playLive (engine, 0.25);
+    engine.playIn (MidiMessage::noteOn (1, 60, (uint8) 110));
+    playLive (engine, 0.5);
+    engine.playIn (MidiMessage::noteOff (1, 60));
+    playLive (engine, 0.25);
+    c.stop();
+    CHECK (! c.quickSampleTake);
+    const auto& clips = c.project.track (t)->clips();
+    CHECK_EQ (clips.size(), (size_t) 1);
+    if (clips.empty()) return;
+    CHECK (! clips.front().isMidi());
+    const auto audio = read (File (String (clips.front().audio.file)));
+    CHECK (audio.getNumSamples() > 0 && audio.getMagnitude (0, 0, audio.getNumSamples()) > 0.01f);
+    CHECK_EQ (c.history.undoLabel(), std::string ("Record"));   // one undo step
+}
+
+TEST ("stems that add up: every track and the rest, played together, are the mix exactly")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    songIn (c, "Stems");
+    const Id a = edit::addTrack (c.project, TrackKind::Track, "Drums");
+    const Id b = edit::addTrack (c.project, TrackKind::Track, "Bass");
+    edit::addClip (c.project, a, audioClip (clickFile ("stem-a", 0.2), 0, PPQ * 4));
+    edit::addClip (c.project, b, audioClip (clickFile ("stem-b", 0.25, 0.7f), 0, PPQ * 4));
+    edit::addDevice (c.project, b, gain (-3.0f), DeviceRole::AudioFx);
+    Device master;   // the master's own effect: 4 dB louder
+    master.id = c.project.newId();
+    master.role = DeviceRole::AudioFx;
+    master.plugin = gain (4.0f);
+    c.project.master.devices.push_back (master);
+    c.refresh();
+    ExportJob j;
+    j.name = "Stems";
+    j.what = ExportJob::What::AddingStems;
+    j.ringOut = false;
+    const auto out = folder().getChildFile ("Stems").getChildFile ("Exports");
+    CHECK (c.exportJob (j, out));
+    const auto sub = out.getChildFile ("Stems - Stems");
+    const auto files = sub.findChildFiles (File::findFiles, false, "*.wav");
+    CHECK_EQ (files.size(), 3);
+    // The mix, rendered as it plays.
+    Engine::RenderOptions o;
+    o.start = 0; o.end = c.project.tempo.secondsAt (c.project.songEnd()); o.tail = 0; o.dither = false; o.bitDepth = 32;
+    String error;
+    const auto mixFile = folder().getChildFile ("Stems").getChildFile ("mix.wav");
+    CHECK (engine.render (c.project, folder().getChildFile ("Stems"), mixFile, o, {}, error));
+    const auto mix = read (mixFile);
+    AudioBuffer<float> sum (2, mix.getNumSamples());
+    sum.clear();
+    for (auto& f : files)
+    {
+        const auto x = read (f);
+        for (int ch = 0; ch < 2; ++ch) sum.addFrom (ch, 0, x, ch, 0, jmin (x.getNumSamples(), sum.getNumSamples()));
+    }
+    float worst = 0;
+    for (int ch = 0; ch < 2; ++ch)
+        for (int i = 0; i < mix.getNumSamples(); ++i) worst = jmax (worst, std::abs (sum.getSample (ch, i) - mix.getSample (ch, i)));
+    CHECK (worst < 1.0e-6f);
+    CHECK (mix.getMagnitude (0, 0, mix.getNumSamples()) > 0.5f);
+    // The tracks' own files have no master effect in them: the drums' burst at its own level.
+    const auto drums = read (sub.getChildFile ("Drums.wav"));
+    CHECK (std::abs (drums.getMagnitude (0, 0, drums.getNumSamples()) - mix.getMagnitude (0, 0, 48000 / 4) / Decibels::decibelsToGain (4.0f)) < 0.05f);
+}
+
+TEST ("seamless loops: the loop with its tail folded in, loop points in the file, and the range with its tail")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    songIn (c, "Loop");
+    const Id a = edit::addTrack (c.project, TrackKind::Track, "Pad");
+    // A long sound across the loop's end: what rings past it comes round to its start.
+    edit::addClip (c.project, a, audioClip (clickFile ("loop-a", 0.9), 0, PPQ * 4));
+    c.project.loop = { 0, PPQ * 2, true };   // one second at 120 BPM
+    c.refresh();
+    ExportJob j;
+    j.name = "Loop";
+    j.what = ExportJob::What::Loop;
+    j.span = ExportJob::Span::Loop;
+    j.bitDepth = 32;
+    const auto out = folder().getChildFile ("Loop").getChildFile ("Exports");
+    CHECK (c.exportJob (j, out));
+    const auto looped = read (out.getChildFile ("Loop - Loop.wav"));
+    const auto tailed = read (out.getChildFile ("Loop - Loop (With Tail).wav"));
+    CHECK_EQ (looped.getNumSamples(), 48000);
+    CHECK (tailed.getNumSamples() > 48000);
+    // Each sample of the loop is the range's plus what rang on over it, round and round.
+    float worst = 0;
+    for (int i = 0; i < looped.getNumSamples(); ++i)
+    {
+        double expect = 0;
+        for (int k = i; k < tailed.getNumSamples(); k += 48000) expect += tailed.getSample (0, k);
+        worst = jmax (worst, (float) std::abs (expect - looped.getSample (0, i)));
+    }
+    CHECK (worst < 1.0e-6f);
+    AudioFormatManager fm;
+    fm.registerBasicFormats();
+    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (out.getChildFile ("Loop - Loop.wav")));
+    CHECK (r != nullptr && r->metadataValues["NumSampleLoops"] == "1" && r->metadataValues["Loop0End"] == "47999");
+}
+
+TEST ("loading as needed: an empty track's instrument waits unloaded until it's chosen or given a clip")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id playing = edit::addTrack (c.project, TrackKind::Track, "Piano");
+    const Id empty = edit::addTrack (c.project, TrackKind::Track, "Celesta");
+    const Id d1 = edit::addDevice (c.project, playing, synth(), DeviceRole::Instrument);
+    const Id d2 = edit::addDevice (c.project, empty, synth(), DeviceRole::Instrument);
+    edit::addMidiClip (c.project, playing, 0, PPQ * 4);
+    c.focusTrack = playing;
+    c.selectedTracks = { playing };
+    c.refresh();
+    CHECK (engine.instance (d2) != nullptr);
+    c.adaptiveLoading = true;
+    c.refresh();
+    CHECK (engine.instance (d1) != nullptr);
+    CHECK (engine.instance (d2) == nullptr);
+    CHECK (c.parked == std::set<Id> { empty });
+    CHECK (c.project.device (d2)->active);   // the song itself is unchanged
+    c.focusOn (empty);
+    CHECK (engine.instance (d2) != nullptr);
+    c.focusOn (playing);
+    CHECK (engine.instance (d2) == nullptr);
+    c.newMidiClip (empty, 0, PPQ * 4);
+    c.focusOn (playing);
+    CHECK (engine.instance (d2) != nullptr);
+    c.adaptiveLoading = false;
+}
+
+TEST ("library database: an instrument added to a track gets its library's settings")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    songIn (c, "Library");
+    librarydb::Database db;
+    librarydb::Entry e;
+    e.library = "Kalibre Synth";
+    e.delayMs = -45;
+    e.rangeLow = 36; e.rangeHigh = 96;
+    db.entries = { e };
+    c.saveLibraryDatabase (db);
+    const Id t = c.addTrack (TrackKind::Track, "Lead");
+    c.addBuiltIn (t, synth(), DeviceRole::Instrument);
+    CHECK_EQ (c.project.track (t)->delayMs, -45.0);
+    CHECK_EQ (c.project.track (t)->rangeLow, 36);
+    CHECK (c.message.contains ("Kalibre Synth"));
+    // Remembered from a track as it's set up.
+    c.project.track (t)->delayMs = -30;
+    CHECK (c.rememberLibrarySettings (t, "Kalibre Synth"));
+    CHECK_EQ (*c.libraryDatabase().entries.front().delayMs, -30.0);
+    // Shared and brought back in.
+    const auto shared = folder().getChildFile ("Library").getChildFile ("Shared.json");
+    CHECK (c.exportLibraryDatabase (shared));
+    c.saveLibraryDatabase ({});
+    CHECK_EQ (c.importLibraryDatabase (shared), 1);
+}
+
+TEST ("carry on in the same combination: the tracks playing the chosen note are chosen and armed for MIDI")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id fl = edit::addTrack (c.project, TrackKind::Track, "Flute");
+    const Id ob = edit::addTrack (c.project, TrackKind::Track, "Oboe");
+    const Id vc = edit::addTrack (c.project, TrackKind::Track, "Cello");
+    const Id other = edit::addTrack (c.project, TrackKind::Track, "Horn");
+    auto noteOn = [&] (Id track, int pitch)
+    {
+        const Id clip = edit::addMidiClip (c.project, track, 0, PPQ * 4);
+        Note n; n.start = 0; n.length = PPQ * 2; n.pitch = pitch;
+        return std::pair { clip, edit::addNote (c.project, clip, n) };
+    };
+    const auto [clip, note] = noteOn (fl, 72);
+    noteOn (ob, 72);
+    noteOn (vc, 48);
+    noteOn (other, 67);
+    c.project.track (other)->armed = true;
+    c.refresh();
+    c.selectClip (clip);
+    c.selectedNotes = { note };
+    // Pointed at, the note's doublers are found.
+    c.hover (clip, note);
+    CHECK_EQ (c.doubling.size(), (size_t) 2);
+    c.carryOn();
+    CHECK ((c.selectedTracks == std::vector<Id> { fl, ob, vc }));
+    for (auto id : { fl, ob, vc }) CHECK (c.project.track (id)->armed && c.project.track (id)->armFor == ArmFor::Midi);
+    CHECK (! c.project.track (other)->armed);
+    c.undo();
+    CHECK (c.project.track (other)->armed);
+}
+
+TEST ("track presets: saved from the song and loaded into another, beside the chosen track")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    songIn (c, "Presets");
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Strings");
+    edit::addDevice (c.project, t, synth(), DeviceRole::Instrument);
+    c.project.track (t)->delayMs = -80;
+    c.refresh();
+    const auto f = c.trackPresetsFolder().getChildFile ("My Strings.kalibretrack");
+    CHECK (c.saveTrackPreset ({ t }, f));
+    c.newProject();
+    const Id piano = c.addTrack (TrackKind::Track, "Piano");
+    c.focusOn (piano);
+    const auto before = c.project.tracks.size();
+    CHECK (c.loadTrackPreset (f));
+    CHECK_EQ (c.project.tracks.size(), before + 1);
+    const int at = c.project.indexOf (piano) + 1;   // just after the chosen track
+    CHECK (at < (int) c.project.tracks.size());
+    if (at >= (int) c.project.tracks.size()) return;
+    const auto& loaded = c.project.tracks[(size_t) at];
+    CHECK_EQ (loaded.name, std::string ("Strings"));
+    CHECK_EQ (loaded.delayMs, -80.0);
+    CHECK (! loaded.devices.empty() && engine.instance (loaded.devices.front().id) != nullptr);
+    CHECK_EQ (c.history.undoLabel(), std::string ("Load Track Preset My Strings"));
+}
+

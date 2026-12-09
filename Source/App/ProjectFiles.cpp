@@ -288,13 +288,16 @@ bool Controller::exportMusicXml (const File& f)
         for (auto& t : project.tracks) if (hasMidi (t)) ids.push_back (t.id);
     }
     if (ids.empty()) { say ("There are no MIDI clips to write as notation.", true); return false; }
-    if (! f.replaceWithText (String::fromUTF8 (musicxml::write (project, ids).c_str())))
+    musicxml::WriteOptions options;
+    options.clean = cleanMusicXml;   // decision 0160
+    if (! f.replaceWithText (String::fromUTF8 (musicxml::write (project, ids, options).c_str())))
     {
         say ("The MusicXML file couldn't be written.", true);
         return false;
     }
     say ("Exported " + String ((int) ids.size()) + (ids.size() == 1 ? " track" : " tracks") + " as MusicXML: " + f.getFileName()
-         + ". Notes are squared to 1/32s for the page.");
+         + (cleanMusicXml ? String (". The timing is cleaned up for the page: straight or triplets, beat by beat, with the CC1 line's dynamics.")
+                          : String (". Notes are squared to 1/32s for the page.")));
     return true;
 }
 

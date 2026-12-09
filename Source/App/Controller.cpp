@@ -139,6 +139,11 @@ Controller::Controller (Engine& e) : engine (e)
     {
         if (o->hasProperty ("transientSensitivity")) transientSensitivity = jlimit (0.0, 1.0, (double) o->getProperty ("transientSensitivity"));
         if (o->hasProperty ("activityLog")) keepActivityLog = (bool) o->getProperty ("activityLog");
+        if (o->hasProperty ("noteColours")) noteColours = (NoteColours) jlimit (0, 2, (int) o->getProperty ("noteColours"));
+        if (o->hasProperty ("chordTones")) showChordTones = (bool) o->getProperty ("chordTones");
+        if (o->hasProperty ("cleanMusicXml")) cleanMusicXml = (bool) o->getProperty ("cleanMusicXml");
+        if (o->hasProperty ("adaptiveLoading")) adaptiveLoading = (bool) o->getProperty ("adaptiveLoading");
+        if (o->hasProperty ("adaptiveFreezing")) adaptiveFreezing = (bool) o->getProperty ("adaptiveFreezing");
     }
     // Every undo step goes in the activity log, by its name (0135).
     history.onStep = [this] (edit::History::Step step, const std::string& label)
@@ -216,7 +221,18 @@ void Controller::syncEngine()
     }
     lastMix = song::mixOf (project);
     engine.setMappings (project.midiMappings);
-    engine.sync (project, focusTrack, projectFolder());
+    // Loading as needed (0167): instruments on tracks with nothing to play wait unloaded,
+    // their settings kept in the song first.
+    const auto park = tracksToPark();
+    if (park != parked)
+    {
+        bool newlyParked = false;
+        for (auto id : park) newlyParked = newlyParked || ! parked.count (id);
+        if (newlyParked) storeDeviceStates();
+        parked = park;
+    }
+    if (parked.empty()) engine.sync (project, focusTrack, projectFolder());
+    else engine.sync (syncCopy(), focusTrack, projectFolder());
     const double ls = project.tempo.secondsAt (project.loop.start), le = project.tempo.secondsAt (project.loop.end);
     engine.setLoop (project.loop.on, ls, le);
     engine.setCountIn (project.metronome.countIn ? project.tempo.secondsAt (project.tempo.barStart (project.metronome.countInBars)) : 0.0);
@@ -674,6 +690,12 @@ void Controller::focusOn (Id track)
 {
     if (focusTrack == track) return;
     focusTrack = track;
+    // A track frozen because the computer was busy is unfrozen when it's chosen (0167).
+    if (autoFrozen.count (track))
+    {
+        autoFrozen.erase (track);
+        if (const auto* t = project.track (track); t && t->frozen) freeze (track, false);
+    }
     if (std::find (selectedTracks.begin(), selectedTracks.end(), track) == selectedTracks.end())
         selectedTracks = { track };
     syncEngine();   // the live MIDI follows the focus
@@ -993,6 +1015,48 @@ void Controller::finishRecording()
         }
         if (! midi.passes.empty()) made.push_back (midi);
     }
+    // Half Time Record (0166): the tempo as it was, now the take is in beats.
+    endHalfTime();
+    // Quick Sample Record (0166): each MIDI take played through its track, kept as audio.
+    if (quickSampleTake)
+    {
+        quickSampleTake = false;
+        for (auto& rec : made)
+        {
+            if (rec.passes.empty() || ! rec.passes.front().isMidi()) continue;
+            std::vector<Clip> audio;
+            const auto* t = project.track (rec.track);
+            for (auto& pass : rec.passes)
+            {
+                const auto out = recordingsFolder().getNonexistentChildFile (String (t ? t->name : "Sample") + " sample", ".wav");
+                const double a = project.tempo.secondsAt (pass.start), b = project.tempo.secondsAt (pass.end());
+                String error;
+                const Id tid = rec.track;
+                if (! renderTrackAudio (tid, {}, a, b, 2.0, out, error, false, [tid, pass] (Project& cp)
+                    {
+                        if (auto* x = cp.track (tid)) { x->clips().clear(); x->clips().push_back (pass); }
+                    }))
+                {
+                    say ("The sample couldn't be made. " + error, true);
+                    continue;
+                }
+                double seconds = 0, sr = 0;
+                int channels = 0;
+                if (! AudioCache::describe (out, seconds, sr, channels)) continue;
+                Clip c;
+                c.kind = Clip::Kind::Audio;
+                c.name = pass.name;
+                c.start = pass.start;
+                c.length = std::max<Tick> (1, project.tempo.tickAt (a + seconds) - c.start);
+                c.audio.file = out.getFullPathName().toStdString();
+                c.audio.sourceLength = seconds;
+                c.audio.fileSampleRate = sr;
+                c.audio.fileChannels = channels;
+                audio.push_back (c);
+            }
+            if (! audio.empty()) rec.passes = audio;
+        }
+    }
     if (made.empty()) return;
     int takes = 0;
     apply ("Record", [&made, &takes] (Project& p)
@@ -1133,6 +1197,11 @@ void Controller::storeEditingChoices()
     auto* o = new DynamicObject();
     o->setProperty ("transientSensitivity", transientSensitivity);
     o->setProperty ("activityLog", keepActivityLog);
+    o->setProperty ("noteColours", (int) noteColours);
+    o->setProperty ("chordTones", showChordTones);
+    o->setProperty ("cleanMusicXml", cleanMusicXml);
+    o->setProperty ("adaptiveLoading", adaptiveLoading);
+    o->setProperty ("adaptiveFreezing", adaptiveFreezing);
     editingFile().replaceWithText (JSON::toString (var (o)));
 }
 
@@ -2428,6 +2497,7 @@ void Controller::addPlugin (Id track, const PluginDescription& d, std::optional<
     apply ("Add " + d.name, [&] (Project& p) { made = edit::addDevice (p, track, ref, role, position); });
     if (made && ! engine.instance (made))
         say (d.name + " couldn't be loaded.", true);
+    else if (made && role == DeviceRole::Instrument) applyLibrarySettings (track);   // its library's settings (0164)
     zoneTab = ZoneTab::Devices;
     sendChangeMessage();
 }
@@ -2532,6 +2602,7 @@ void Controller::addBuiltIn (Id track, const PluginRef& ref, DeviceRole role)
         return;
     }
     apply ("Add " + String (ref.name), [&] (Project& p) { edit::addDevice (p, track, ref, role); });
+    if (role == DeviceRole::Instrument) applyLibrarySettings (track);   // its library's settings (0164)
     zoneTab = ZoneTab::Devices;
     sendChangeMessage();
 }
@@ -3127,11 +3198,15 @@ void Controller::timerCallback()
     // Follow playback: the cursor stays where Play started; the view follows the playhead.
     static bool lastPlaying = false;
     const bool playing = engine.isPlaying();
+    adaptiveTick();
     if (playing != lastPlaying)
     {
         lastPlaying = playing;
         activity = true;
         if (! playing && wasRecording) finishRecording();
+        // Freezing as needed (0167): after a playback that came near the limit.
+        if (! playing && adaptiveFreezing && busiestLoad > 0.75 && ! wasRecording) freezeWhatsHeaviest();
+        if (! playing) { busiestLoad = 0; trackPeakLoad.clear(); }
         if (onTransportChanged) onTransportChanged();
     }
 }
