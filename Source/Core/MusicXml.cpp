@@ -1,5 +1,6 @@
 #include "MusicXml.h"
 
+#include "Dynamics.h"
 #include "Notation.h"
 #include "ScaleModel.h"
 #include "Xml.h"
@@ -9,7 +10,9 @@
 #include <cmath>
 #include <cstdlib>
 #include <limits>
+#include <functional>
 #include <map>
+#include <set>
 
 namespace kal::musicxml
 {
@@ -18,12 +21,15 @@ namespace
 {
 constexpr const char* stepNames[] { "C", "D", "E", "F", "G", "A", "B" };
 constexpr int stepPitches[] { 0, 2, 4, 5, 7, 9, 11 };
-constexpr Tick grid = PPQ / 8;          // a 1/32: what the page is squared to
-constexpr int divisions = 8;            // per quarter: one a 1/32
+constexpr Tick grid = PPQ / 8;          // a 1/32: what the page is squared to, unclean
+constexpr int divisions = 24;           // per quarter: a 1/32 is 3, an eighth-note triplet 8
 constexpr int maxVoices = 4;
+constexpr Tick triplet = PPQ / 3;       // an eighth-note triplet
+constexpr Tick sixteenth = PPQ / 4;
 
-int toDivisions (Tick t) { return static_cast<int> (t / grid); }
+int toDivisions (Tick t) { return static_cast<int> (t * divisions / PPQ); }
 Tick snap (Tick t) { return (t + grid / 2) / grid * grid; }
+Tick nearest (Tick t, Tick g) { return (t >= 0 ? (t + g / 2) / g : -((-t + g / 2) / g)) * g; }
 
 const char* typeName (notation::Value v)
 {
@@ -69,14 +75,15 @@ struct Chord { Tick start = 0, end = 0; std::vector<int> pitches; int velocity =
 
 // Notes squared to the grid, gathered into chords, the chords into voices
 // that never overlap themselves.
-std::vector<std::vector<Chord>> voicesOf (const std::vector<Note>& notes)
+std::vector<std::vector<Chord>> voicesOf (const std::vector<Note>& notes, bool squared)
 {
     std::map<std::pair<Tick, Tick>, Chord> chords;
     for (auto& n : notes)
     {
-        const Tick a = snap (n.start);
-        Tick b = snap (n.end());
-        if (b <= a) b = a + grid;
+        // Notes cleaned up are on their grid already.
+        const Tick a = squared ? snap (n.start) : n.start;
+        Tick b = squared ? snap (n.end()) : n.end();
+        if (b <= a) b = a + (squared ? grid : sixteenth);
         auto& c = chords[{ a, b }];
         c.start = a;
         c.end = b;
@@ -118,13 +125,62 @@ void writePitch (xml::Writer& w, int pitch, const ScaleChoice& scale)
     w.close();
 }
 
-// A stretch as note values (longest first), tied together, and tied in or on.
-void writeNotes (xml::Writer& w, Tick length, const Chord* chord, int voice, bool tieIn, bool tieOut, const ScaleChoice& scale)
+// A stretch of the page cut into what's written: plain or dotted values, and in a
+// beat read as triplets (`tripletBeats`), eighth- and quarter-note triplets.
+struct Piece
 {
-    const auto parts = notation::split (length);
+    Tick ticks = 0;
+    notation::Value value = notation::Value::Quarter;
+    bool dotted = false, tuplet = false, tupletStart = false, tupletStop = false;
+};
+
+std::vector<Piece> piecesOf (Tick a, Tick z, const std::set<Tick>& tripletBeats)
+{
+    std::vector<Piece> out;
+    Tick pos = a;
+    while (pos < z)
+    {
+        const Tick beat = pos >= 0 ? pos / PPQ * PPQ : -((-pos + PPQ - 1) / PPQ) * PPQ;
+        if (tripletBeats.count (beat))
+        {
+            const Tick end = std::min (z, beat + PPQ);
+            if (pos == beat && end == beat + PPQ) { out.push_back ({ PPQ, notation::Value::Quarter }); pos = end; continue; }
+            if ((pos - beat) % triplet == 0 && (end - beat) % triplet == 0)
+            {
+                while (pos < end)
+                {
+                    const Tick piece = end - pos >= 2 * triplet ? 2 * triplet : triplet;
+                    out.push_back ({ piece, piece == triplet ? notation::Value::Eighth : notation::Value::Quarter, false, true,
+                                     pos == beat, pos + piece == beat + PPQ });
+                    pos += piece;
+                }
+                continue;
+            }
+            for (auto& d : notation::split (end - pos)) out.push_back ({ d.ticks, d.value, d.dotted });
+            pos = end;
+            continue;
+        }
+        // Straight up to the next triplet beat.
+        Tick end = z;
+        if (auto next = tripletBeats.upper_bound (pos); next != tripletBeats.end()) end = std::min (end, *next);
+        for (auto& d : notation::split (end - pos)) out.push_back ({ d.ticks, d.value, d.dotted });
+        pos = end;
+    }
+    return out;
+}
+
+// A stretch [a, z) as notes (or a rest), tied together, and tied in or on. Tuplet
+// brackets only in the first voice, which is filled from end to end.
+void writeNotes (xml::Writer& w, Tick a, Tick z, const Chord* chord, int voice, bool tieIn, bool tieOut,
+                 const ScaleChoice& scale, const std::set<Tick>& tripletBeats)
+{
+    const auto parts = piecesOf (a, z, tripletBeats);
     for (size_t i = 0; i < parts.size(); ++i)
     {
+        const auto& piece = parts[i];
         const bool stop = chord && (i > 0 || tieIn), start = chord && (i + 1 < parts.size() || tieOut);
+        const bool bracketStart = piece.tuplet && piece.tupletStart && voice == 0;
+        const bool bracketStop = piece.tuplet && piece.tupletStop && voice == 0;
         const size_t count = chord ? chord->pitches.size() : 1;
         for (size_t k = 0; k < count; ++k)
         {
@@ -132,22 +188,44 @@ void writeNotes (xml::Writer& w, Tick length, const Chord* chord, int voice, boo
             if (k > 0) w.empty ("chord");
             if (chord) writePitch (w, chord->pitches[k], scale);
             else w.empty ("rest");
-            w.leaf ("duration", (long long) toDivisions (parts[i].ticks));
+            w.leaf ("duration", (long long) toDivisions (piece.ticks));
             if (stop) w.empty ("tie", { { "type", "stop" } });
             if (start) w.empty ("tie", { { "type", "start" } });
             w.leaf ("voice", (long long) voice + 1);
-            w.leaf ("type", typeName (parts[i].value));
-            if (parts[i].dotted) w.empty ("dot");
-            if (stop || start)
+            w.leaf ("type", typeName (piece.value));
+            if (piece.dotted) w.empty ("dot");
+            if (piece.tuplet)
+            {
+                w.open ("time-modification");
+                w.leaf ("actual-notes", 3LL);
+                w.leaf ("normal-notes", 2LL);
+                w.close();
+            }
+            const bool brackets = k == 0 && (bracketStart || bracketStop);
+            if (stop || start || brackets)
             {
                 w.open ("notations");
                 if (stop) w.empty ("tied", { { "type", "stop" } });
                 if (start) w.empty ("tied", { { "type", "start" } });
+                if (brackets && bracketStart) w.empty ("tuplet", { { "type", "start" }, { "bracket", "yes" } });
+                if (brackets && bracketStop) w.empty ("tuplet", { { "type", "stop" } });
                 w.close();
             }
             w.close();
         }
     }
+}
+
+// A direction under the staff at `at` (song ticks), from where the bar's first voice begins.
+void writeDirection (xml::Writer& w, Tick at, Tick barStart, std::function<void()> what)
+{
+    w.open ("direction", { { "placement", "below" } });
+    w.open ("direction-type");
+    what();
+    w.close();
+    if (at > barStart) w.leaf ("offset", (long long) toDivisions (at - barStart));
+    w.leaf ("voice", 1LL);
+    w.close();
 }
 
 int letterOf (const std::string& step)
@@ -195,7 +273,51 @@ ScaleChoice scaleFor (int fifths, bool minor)
 }
 
 //==============================================================================
-std::string write (const Project& p, const std::vector<Id>& ids)
+std::vector<Note> cleanUp (const std::vector<Note>& notes, const TempoMap& tempo, std::vector<Tick>* tripletBeats)
+{
+    // Beat by beat (quarter notes, in bars of quarters), the moments that start or
+    // end there are measured against both grids; the nearer wins. A beat whose
+    // moments are all on the beat or the half beat is straight.
+    std::map<Tick, std::pair<double, double>> errors;   // beat -> (straight, triplet)
+    std::map<Tick, bool> offHalf;                       // a moment nearer a third than a quarter's half
+    auto see = [&] (Tick t)
+    {
+        const Tick beat = t >= 0 ? t / PPQ * PPQ : -((-t + PPQ - 1) / PPQ) * PPQ;
+        if (tempo.meterAtBar (tempo.barAt (std::max<Tick> (0, beat))).denominator != 4) return;
+        auto& e = errors[beat];
+        e.first += (double) std::abs (t - nearest (t, sixteenth));
+        e.second += (double) std::abs (t - nearest (t, triplet));
+        const Tick in = t - beat;
+        if (nearest (in, triplet) % PPQ != 0 && nearest (in, triplet) != PPQ / 2) offHalf[beat] = true;
+    };
+    for (auto& n : notes) { see (n.start); see (n.end()); }
+    std::set<Tick> triplets;
+    for (auto& [beat, e] : errors)
+        if (offHalf[beat] && e.second < e.first * 0.6) triplets.insert (beat);
+    auto beatOf = [] (Tick t) { return t >= 0 ? t / PPQ * PPQ : -((-t + PPQ - 1) / PPQ) * PPQ; };
+    auto place = [&] (Tick t)
+    {
+        // The grid of the beat it's in; a moment just short of a triplet beat's start is its start.
+        const Tick g = triplets.count (beatOf (t)) ? triplet : sixteenth;
+        Tick x = nearest (t, g);
+        if (triplets.count (beatOf (x)) && beatOf (x) != beatOf (t)) x = nearest (t, triplet);
+        return x;
+    };
+    std::vector<Note> out;
+    for (auto n : notes)
+    {
+        const Tick a = place (n.start);
+        Tick b = place (n.end());
+        if (b <= a) b = a + (triplets.count (beatOf (a)) ? triplet : sixteenth);
+        n.start = a;
+        n.length = b - a;
+        out.push_back (n);
+    }
+    if (tripletBeats) tripletBeats->assign (triplets.begin(), triplets.end());
+    return out;
+}
+
+std::string write (const Project& p, const std::vector<Id>& ids, const WriteOptions& options)
 {
     xml::Writer w ("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n"
                    "<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\">\n");
@@ -214,13 +336,16 @@ std::string write (const Project& p, const std::vector<Id>& ids)
     // The parts, and where the music ends (a whole bar at least).
     std::vector<const Track*> tracks;
     std::vector<std::vector<Note>> notes;
+    std::vector<std::set<Tick>> triplets;
     Tick end = 0;
     for (auto id : ids)
         if (const auto* t = p.track (id); t && t->holdsClips())
         {
             tracks.push_back (t);
-            notes.push_back (notesOf (*t));
-            for (auto& n : notes.back()) end = std::max (end, snap (n.end()));
+            std::vector<Tick> beats;
+            notes.push_back (options.clean ? cleanUp (notesOf (*t), p.tempo, &beats) : notesOf (*t));
+            triplets.emplace_back (beats.begin(), beats.end());
+            for (auto& n : notes.back()) end = std::max (end, options.clean ? n.end() : snap (n.end()));
         }
     const auto& tempo = p.tempo;
     const int lastBar = std::max (0, tempo.barAt (std::max<Tick> (0, end - 1)));
@@ -239,8 +364,10 @@ std::string write (const Project& p, const std::vector<Id>& ids)
     for (size_t i = 0; i < tracks.size(); ++i)
     {
         w.open ("part", { { "id", "P" + std::to_string (i + 1) } });
-        const auto voices = voicesOf (notes[i]);
+        const auto voices = voicesOf (notes[i], ! options.clean);
         const auto clef = notation::clefFor (notes[i]);
+        const auto& tripletBeats = triplets[i];
+        const auto reading = options.dynamics ? dynamics::read (dynamics::lineOf (*tracks[i])) : dynamics::Reading {};
         for (int b = 0; b <= lastBar; ++b)
         {
             const Tick barStart = tempo.barStart (b), barEnd = tempo.barStart (b + 1);
@@ -287,6 +414,17 @@ std::string write (const Project& p, const std::vector<Id>& ids)
                         w.empty ("sound", { { "tempo", std::to_string (tp.bpm) } });
                         w.close();
                     }
+            // The part's dynamics and hairpins that fall in this bar.
+            for (auto& mk : reading.marks)
+                if (mk.tick >= barStart && mk.tick < barEnd)
+                    writeDirection (w, mk.tick, barStart, [&] { w.open ("dynamics"); w.empty (mk.mark); w.close(); });
+            for (auto& hp : reading.hairpins)
+            {
+                if (hp.start >= barStart && hp.start < barEnd)
+                    writeDirection (w, hp.start, barStart, [&] { w.empty ("wedge", { { "type", hp.crescendo ? "crescendo" : "diminuendo" } }); });
+                if (hp.end >= barStart && hp.end < barEnd)
+                    writeDirection (w, hp.end, barStart, [&] { w.empty ("wedge", { { "type", "stop" } }); });
+            }
             const size_t used = std::max<size_t> (1, voices.size());
             for (size_t v = 0; v < used; ++v)
             {
@@ -306,7 +444,7 @@ std::string write (const Project& p, const std::vector<Id>& ids)
                             w.leaf ("voice", 1LL);
                             w.close();
                         }
-                        else writeNotes (w, to - pos, nullptr, 0, false, false, p.scale);
+                        else writeNotes (w, pos, to, nullptr, 0, false, false, p.scale, tripletBeats);
                     }
                     else { w.open ("forward"); w.leaf ("duration", (long long) toDivisions (to - pos)); w.leaf ("voice", (long long) v + 1); w.close(); }
                     pos = to;
@@ -317,7 +455,7 @@ std::string write (const Project& p, const std::vector<Id>& ids)
                         if (c.end <= barStart || c.start >= barEnd) continue;
                         const Tick a = std::max (c.start, barStart), z = std::min (c.end, barEnd);
                         gap (a);
-                        writeNotes (w, z - a, &c, (int) v, c.start < barStart, c.end > barEnd, p.scale);
+                        writeNotes (w, a, z, &c, (int) v, c.start < barStart, c.end > barEnd, p.scale, tripletBeats);
                         pos = z;
                     }
                 gap (barEnd);

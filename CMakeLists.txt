@@ -128,6 +128,7 @@ add_library(KalibreCore STATIC
     Source/Core/DrumSounds.cpp
     Source/Core/NoteTools.cpp
     Source/Core/Chords.cpp
+    Source/Core/Dynamics.cpp
     ${EMBEDDED_LUA_CPP}
     Source/Script/LuaHost.cpp)
 target_include_directories(KalibreCore PUBLIC Source/Core Source/Script ThirdParty)
@@ -155,6 +156,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/TestMusicXml.cpp
         Tests/TestNoteTools.cpp
         Tests/TestChords.cpp
+        Tests/TestDynamics.cpp
         Tests/TestScript.cpp
         Tests/TestComp.cpp
         Tests/TestMidiLearn.cpp
