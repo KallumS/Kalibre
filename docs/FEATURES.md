@@ -138,7 +138,7 @@ Every feature asked for, then the list of basic DAW features
 | The harmony lane | Yes | Chords typed over the chord lane (double-click), the change dragged, the notes under it revoiced: inverted, opened, closed, fitted to the chord, voice-led; tested (0158) |
 | Dynamics from CC1 | Yes | The CC1 lane's Show as Dynamics: pp to ff and hairpins; into MusicXML too; tested (0159) |
 | Clean MusicXML | Yes | Beat by beat, straight or triplets as played nearer; File > Clean Up MusicXML's Timing (on); tested (0160) |
-| Runs, arpeggios, glissandi | Yes | Edit > Runs: kept as one thing, through the song's scale, following the chords, the chords' notes, chromatic, whole tone, pentatonic, or a glissando; tested (0161). No drawing gesture (the piano roll's mouse rules, 0009) |
+| Runs, arpeggios, glissandi | Yes | Edit > Runs: kept as one thing, through the song's scale, following the chords, the chords' notes, chromatic, whole tone, pentatonic, or a glissando; tested (0161). The piano roll's Run tool draws them as a line, its ends and line dragged, through the tool's scale; tested (0171) |
 | Track presets | Yes | File > Track Presets: tracks (a folder with everything in it, their returns) as set up, without music; tested (0162) |
 | Tidy by Name | Yes | Track menu: score order, a folder (bus) per family; tested (0163) |
 | Library database | Yes | Track > Library Settings: a library's map, delay and range applied when its instrument is added; remembered, shared, brought in; starts empty; tested (0164) |

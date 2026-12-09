@@ -57,6 +57,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
     Remember This Library's Settings… offers the instrument's name; a track
     waiting unloaded says "Unloaded until chosen"; revoicing leaves a
     melody's single notes alone.
+- New: the piano roll's **Run** tool (Control-right-click): drag a straight
+  line for a run or glissando through the scale; drag its ends or its line
+  to change it, click it for its settings (0171).
 - New: **Keep Loaded**, an **L** on a track's header while loading or
   freezing as needed is on: lit, that track is never unloaded or frozen for
   you; kept with the song (0170).

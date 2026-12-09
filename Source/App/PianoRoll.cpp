@@ -349,6 +349,7 @@ void PianoRoll::paint (Graphics& g)
             g.fillRoundedRectangle (Rectangle<float> (xOf (n.start), yOf (n.pitch) + 1.0f, jmax (3.0f, xOf (n.end()) - xOf (n.start) - 1.0f), rowHeight - 2.0f), 2.0f);
         }
         g.restoreState();
+        paintRuns (g);
         paintTool (g);
         g.saveState();
         g.reduceClipRegion (area);
@@ -972,6 +973,14 @@ void PianoRoll::mouseMove (const MouseEvent& e)
     const auto* note = roll::noteAt (clip->midi.notes, relAt ((float) e.x), pitchAt ((float) e.y), timeline.ticksFor ((float) theme::px (6)), &zone);
     // The note under the pointer, for the message line (0070).
     c.hover (note ? clip->id : 0, note ? note->id : 0);
+    if (c.rollTool.tool == tools::Tool::Run)
+    {
+        // A run's end to drag, its line to move, or empty space to draw a new one.
+        const auto part = runAt (e.getPosition()).second;
+        setMouseCursor (part == RunStart || part == RunEnd ? MouseCursor::CrosshairCursor
+                        : part == RunLine ? MouseCursor::DraggingHandCursor : toolicons::cursor (tools::Tool::Run));
+        return;
+    }
     if (c.rollTool.tool != tools::Tool::Select) { setMouseCursor (toolicons::cursor (c.rollTool.tool)); return; }
     if (note)
         setMouseCursor (zone == roll::Zone::Body ? MouseCursor::DraggingHandCursor : MouseCursor::LeftRightResizeCursor);

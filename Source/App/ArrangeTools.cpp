@@ -204,6 +204,7 @@ bool Arrange::toolDown (const MouseEvent& e)
             return true;
         }
         case Tool::Drumstick:
+        case Tool::Run:
             return false;
     }
     return false;
@@ -296,6 +297,7 @@ void Arrange::toolDragTo (const MouseEvent& e)
         case Tool::Split:
         case Tool::Glue:
         case Tool::Drumstick:
+        case Tool::Run:
             break;
     }
 }
@@ -372,6 +374,7 @@ void Arrange::toolUp (const MouseEvent& e)
         case Tool::Split:
         case Tool::Glue:
         case Tool::Drumstick:
+        case Tool::Run:
             break;
     }
     repaint();

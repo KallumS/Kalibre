@@ -40,6 +40,14 @@ const std::vector<Info>& all()
         { Tool::Hand, "Hand", "Drag to move around without zooming.", true, true, {} },
         { Tool::Drumstick, "Drumstick", "Click or drag to paint hits a grid step long; click a hit to take it away.", false, true, {} },
         { Tool::TimeWarp, "Time Warp", "Click to put a tempo change on the nearest grid line. Drag a beat to where it falls in the audio: the tempo before it changes to fit.", true, false, {} },
+        { Tool::Run, "Run", "Drag a straight line from a run's first note to its last: a run or glissando through the scale. Drag its ends or its line to change it; click its line for its settings.", false, true,
+          { { "Song's Scale", "The notes of the song's scale." },
+            { "Fitted to the Chords", "The song's scale, fitted to the chord at each note." },
+            { "Arpeggio", "The chord's own notes." },
+            { "Chromatic", "Every note." },
+            { "Whole Tone", "Whole steps." },
+            { "Pentatonic", "The song's key's five notes." },
+            { "Glissando", "Every key, each note into the next." } } },
     };
     return list;
 }

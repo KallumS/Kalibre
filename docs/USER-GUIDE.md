@@ -676,9 +676,10 @@ Right-click a tool in the box for its modes.
 | | **Hand** | Both | Drag to move around without zooming. | |
 | | **Drumstick** | Piano roll | Click or drag to paint hits a grid step long; click a hit to take it away. | |
 | | **Time Warp** | Arrangement | Click to put a tempo change on the nearest grid line. Drag a beat to where it falls in the audio: the tempo before it changes to fit. | |
+| | **Run** | Piano roll | Drag a straight line from a run's first note to its last: a run or glissando through the scale. Drag its ends or its line to change it; click its line for its settings. See [Runs](#runs). | Song's Scale; Fitted to the Chords; Arpeggio; Chromatic; Whole Tone; Pentatonic; Glissando. |
 
 The number keys choose tools in both areas at once (an area that hasn't the
-tool keeps its own). Play, Hand, Drumstick and Time Warp have no key until
+tool keeps its own). Play, Hand, Drumstick, Time Warp and Run have no key until
 you give them one in **Help > Keys**. Right-click still removes notes in the
 piano roll, whatever the tool.
 
@@ -810,7 +811,26 @@ plays, in exports too.
 ### Runs
 
 A run is a fast line from one note to another, kept as one thing so you can
-change it later. **Edit > Runs**:
+change it later. Each run shows as a line over its notes.
+
+**Draw one with the Run tool**: hold **⌃ Control**, right-click in the piano
+roll and choose **Run** (right-click it there for its scale). Then:
+
+- **Drag** from where the run starts (its first note) to where it ends (its
+  last note, and when). It follows the scale as you drag, and you hear the
+  note under the pointer.
+- **Drag either end** (the round handles) to change that note and when it
+  falls: the end's handle changes how long the run is.
+- **Drag the line** to move the whole run, later or earlier, higher or lower.
+- **Click the line** to choose its notes and change its scale, how loud it
+  starts and ends, or **Make Ordinary Notes**.
+- **⌘ Command** while dragging: off the grid.
+
+Each drag is one undo step.
+
+![The Run tool: the run's line, its ends to drag](guide/run-tool.png)
+
+Or from **Edit > Runs**:
 
 - **Add a Run…**: from the chosen note (or the cursor), to a note, over so
   many beats, through a scale, from one velocity to another.
@@ -2373,7 +2393,7 @@ the Mac says ⌘.*
 | 7 | Mute |
 | 8 | Draw |
 | 9 | Line |
-| (none) | Play, Hand, Drumstick, Time Warp: give them keys in Help > Keys. |
+| (none) | Play, Hand, Drumstick, Time Warp, Run: give them keys in Help > Keys. |
 
 ### Keys that work in one place
 

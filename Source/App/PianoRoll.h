@@ -142,6 +142,11 @@ private:
         double startTick0 = 0;        // Hand
         float scrollPitch0 = 0;
         int changed = 0;
+        Id run = 0;                   // Run: the run whose end or line is dragged (0: a new one)
+        int runPart = 0;              //   which: RunPart
+        Run runBefore;
+        Id made = 0;                  //   the run drawn
+        int heardPitch = -1;
     };
     std::optional<ToolDrag> toolDrag;
     bool toolDown (const juce::MouseEvent&);
@@ -154,6 +159,14 @@ private:
     void muteNoteAt (juce::Point<int>);
     void paintHitAt (juce::Point<int>);
     const Note* noteUnder (juce::Point<int>) const;
+    // Runs (decisions 0161, 0171): each drawn as a line from its first note to
+    // its end, its ends handles the Run tool drags.
+    enum RunPart { NoPart, RunStart, RunEnd, RunLine };
+    juce::Point<float> runStartPoint (const Run&) const;
+    juce::Point<float> runEndPoint (const Run&) const;
+    std::pair<Id, RunPart> runAt (juce::Point<int>) const;
+    void paintRuns (juce::Graphics&);
+    void runDragTo (const juce::MouseEvent&);
 public:
     void showToolBox (juce::Point<int> screen);
 };

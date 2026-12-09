@@ -332,6 +332,12 @@ int main (int argc, char** argv)
             c.viewChanged();
             shoot ("60-doubling-lit");
             c.hover (0);
+            // The Run tool (0171): every run's line lit, its ends to drag.
+            c.chooseTool (tools::Area::Roll, tools::Tool::Run);
+            c.viewChanged();
+            shoot ("63-run-tool");
+            c.chooseTool (tools::Area::Roll, tools::Tool::Select);
+            c.dismiss();
             c.cc1AsDynamics = false;
             window.lowerHeight = 320;
             edit::removeTrack (c.project, fl);

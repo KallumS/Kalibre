@@ -3,6 +3,8 @@
 // With Select, the piano roll's own rules (decision 0009) are unchanged.
 #include "PianoRoll.h"
 #include "ToolPicker.h"
+#include "OrchestraDialogs.h"
+#include "Runs.h"
 
 using namespace juce;
 
@@ -192,10 +194,83 @@ bool PianoRoll::toolDown (const MouseEvent& e)
             paintHitAt (e.getPosition());
             return true;
         }
+        case Tool::Run:
+        {
+            // A run's end or line to drag, or a new run from here.
+            d.before = c.project;
+            const auto [rid, part] = runAt (e.getPosition());
+            if (const auto* r = rid != 0 ? runs::find (*clip, rid) : nullptr)
+            {
+                d.run = rid;
+                d.runPart = part;
+                d.runBefore = *r;
+            }
+            else d.downTick = toolSnapDown (rel, free);
+            toolDrag = d;
+            return true;
+        }
         case Tool::TimeWarp:
             return false;
     }
     return false;
+}
+
+// The Run tool's drag (0171): the run made again as it goes, through the
+// scale, so what's heard is what's seen; one undo step when let go.
+void PianoRoll::runDragTo (const MouseEvent& e)
+{
+    auto& d = *toolDrag;
+    if (! d.moved) return;
+    const Id cid = c.selectedClip;
+    const bool free = e.mods.isCommandDown();
+    const Tick shortest = c.snap && ! free ? std::max<Tick> (c.grid, 1) : PPQ / 16;
+    const Tick at = toolSnap (relAt ((float) e.x), free);
+    const int pitch = pitchAt ((float) e.y);
+    c.project = d.before;
+    Run r = d.runBefore;
+    if (d.run == 0)
+    {
+        // From where the drag began to here; drawn leftwards, the left end is still its start.
+        r = Run();
+        r.scale = runs::allScales[jlimit (0, 6, d.mode)];
+        const bool left = at < d.downTick;
+        r.start = left ? at : d.downTick;
+        r.length = std::max (shortest, std::abs (at - d.downTick));
+        r.from = left ? pitch : d.downPitch;
+        r.to = left ? d.downPitch : pitch;
+        d.made = runs::add (c.project, cid, r);
+    }
+    else
+    {
+        const Tick end = d.runBefore.start + d.runBefore.length;
+        if (d.runPart == RunStart)
+        {
+            r.start = jlimit<Tick> (0, end - shortest, at);
+            r.length = end - r.start;
+            r.from = pitch;
+        }
+        else if (d.runPart == RunEnd)
+        {
+            r.length = std::max (shortest, at - r.start);
+            r.to = pitch;
+        }
+        else
+        {
+            // The whole run, by whole grid steps and rows.
+            Tick dt = relAt ((float) e.x) - relAt ((float) d.down.x);
+            if (c.snap && ! free && c.grid > 0) dt = (Tick) std::llround ((double) dt / (double) c.grid) * c.grid;
+            const int dp = roundToInt ((float) (d.down.y - e.y) / rowHeight);
+            r.start = std::max<Tick> (0, d.runBefore.start + dt);
+            const int shift = jlimit (-std::min (r.from, r.to), 127 - std::max (r.from, r.to), dp);
+            r.from += shift;
+            r.to += shift;
+        }
+        runs::change (c.project, cid, r);
+    }
+    // The end being dragged, heard as it moves to a new note.
+    const int heard = d.runPart == RunLine ? -1 : pitch;
+    if (heard >= 0 && heard != d.heardPitch) { d.heardPitch = heard; c.engine.audition (c.focusTrack, heard, 90, 0.15); }
+    repaint();
 }
 
 void PianoRoll::toolDragTo (const MouseEvent& e)
@@ -235,6 +310,9 @@ void PianoRoll::toolDragTo (const MouseEvent& e)
         case Tool::Line:
             d.adding = tools::lineNotes (d.downTick, d.downPitch, toolSnapDown (rel, free), pitchAt ((float) e.y), (tools::Shape) d.mode, c.grid, 100);
             repaint();
+            break;
+        case Tool::Run:
+            runDragTo (e);
             break;
         case Tool::Play:
             if (d.heard)
@@ -317,6 +395,26 @@ void PianoRoll::toolUp (const MouseEvent& e)
         case Tool::Play:
             if (! d.heard && d.mode == tools::playmode::WhileHeld) c.stop();
             break;
+        case Tool::Run:
+        {
+            const Id rid = d.run != 0 ? d.run : d.made;
+            if (! d.moved)
+            {
+                c.project = d.before;
+                if (d.run == 0) { c.say ("Drag from the run's first note to its last."); break; }
+                // A click on a run: its notes chosen, and its settings asked.
+                c.selectedNotes.clear();
+                if (const auto* clip = c.clip()) for (auto& n : clip->midi.notes) if (n.run == rid) c.selectedNotes.insert (n.id);
+                c.viewChanged();
+                orchestra::runDialog (c, true);
+                break;
+            }
+            c.applyLive (d.before, d.run == 0 ? "Draw a Run" : d.runPart == RunLine ? "Move Run" : "Change Run");
+            c.selectedNotes.clear();
+            if (const auto* clip = c.clip()) for (auto& n : clip->midi.notes) if (n.run == rid) c.selectedNotes.insert (n.id);
+            c.viewChanged();
+            break;
+        }
         case Tool::Hand:
         case Tool::Select:
         case Tool::Range:
@@ -372,6 +470,58 @@ void PianoRoll::paintHitAt (Point<int> p)
     d.adding.push_back (n);
     c.engine.audition (c.focusTrack, pitch, 100, 0.15);
     repaint();
+}
+
+Point<float> PianoRoll::runStartPoint (const Run& r) const { return { xOf (r.start), yOf (r.from) + rowHeight * 0.5f }; }
+Point<float> PianoRoll::runEndPoint (const Run& r) const { return { xOf (r.start + r.length), yOf (r.to) + rowHeight * 0.5f }; }
+
+std::pair<Id, PianoRoll::RunPart> PianoRoll::runAt (Point<int> p) const
+{
+    const auto* clip = c.project.clip (c.selectedClip);
+    if (! clip) return { 0, NoPart };
+    const auto at = p.toFloat();
+    const float handle = (float) theme::px (7), near = (float) theme::px (6);
+    // The ends first, the last drawn on top, then the lines.
+    for (auto it = clip->midi.runs.rbegin(); it != clip->midi.runs.rend(); ++it)
+    {
+        if (at.getDistanceFrom (runEndPoint (*it)) <= handle) return { it->id, RunEnd };
+        if (at.getDistanceFrom (runStartPoint (*it)) <= handle) return { it->id, RunStart };
+    }
+    for (auto it = clip->midi.runs.rbegin(); it != clip->midi.runs.rend(); ++it)
+    {
+        const Line<float> line (runStartPoint (*it), runEndPoint (*it));
+        Point<float> nearest;
+        if (line.getDistanceFromPoint (at, nearest) <= near) return { it->id, RunLine };
+    }
+    return { 0, NoPart };
+}
+
+void PianoRoll::paintRuns (Graphics& g)
+{
+    const auto* clip = c.project.clip (c.selectedClip);
+    if (! clip || clip->midi.runs.empty()) return;
+    const bool tool = c.rollTool.tool == Tool::Run;
+    const auto* chosen = c.chosenRun();
+    g.saveState();
+    g.reduceClipRegion (noteArea());
+    for (auto& r : clip->midi.runs)
+    {
+        const bool lit = tool || (chosen && chosen->id == r.id);
+        const auto a = runStartPoint (r), b = runEndPoint (r);
+        g.setColour (lit ? theme::playhead : theme::edge);
+        g.drawLine ({ a, b }, lit ? 2.0f : 1.2f);
+        if (! lit) continue;
+        // Its ends, to drag: hollow, as ECLECTIC's.
+        const float rad = (float) theme::px (4);
+        for (auto p : { a, b })
+        {
+            g.setColour (theme::roll);
+            g.fillEllipse (p.x - rad, p.y - rad, rad * 2, rad * 2);
+            g.setColour (theme::playhead);
+            g.drawEllipse (p.x - rad, p.y - rad, rad * 2, rad * 2, 1.6f);
+        }
+    }
+    g.restoreState();
 }
 
 void PianoRoll::paintTool (Graphics& g)

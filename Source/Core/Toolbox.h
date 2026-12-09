@@ -27,8 +27,8 @@
 namespace kal::tools
 {
 
-enum class Tool { Select, Range, Split, Glue, Erase, Zoom, Mute, Draw, Line, Play, Hand, Drumstick, TimeWarp };
-inline constexpr int toolCount = 13;
+enum class Tool { Select, Range, Split, Glue, Erase, Zoom, Mute, Draw, Line, Play, Hand, Drumstick, TimeWarp, Run };
+inline constexpr int toolCount = 14;
 
 enum class Area { Arrange, Roll };
 
