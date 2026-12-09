@@ -656,6 +656,7 @@ bool Controller::importDawProjectTracks (const File& f)
     for (auto& t : from.tracks) if (t.kind != TrackKind::Master && t.kind != TrackKind::Cue) tracks.push_back (t);
     if (tracks.empty()) { say (f.getFileName() + " has no tracks to bring in.", true); return false; }
     std::vector<Id> made;
+    int joinedFolders = 0;
     if (! apply ("Import DAWproject Tracks", [&] (Project& p)
     {
         // Alias clips (0037) linked among themselves, never to this song's; takes numbered afresh.
@@ -667,12 +668,14 @@ bool Controller::importDawProjectTracks (const File& f)
                 for (auto& take : v.takes) { const Id old = take.id; take.id = p.newId(); for (auto& seg : v.comp) if (seg.take == old) seg.take = take.id;
                                              for (auto& c : take.clips) c.id = p.newId(); }
             }
-        made = presets::insert (p, tracks, from.articulationMaps, 0, 0, false);
+        made = presets::insert (p, tracks, from.articulationMaps, 0, 0, false, true, &joinedFolders);
     })) return false;
     if (made.empty()) return false;
     selectedTracks = made;
     focusOn (made.front());
     String msg = "Added " + String ((int) made.size()) + (made.size() == 1 ? " track" : " tracks") + " from " + f.getFileName() + ", on the same bars and beats.";
+    if (joinedFolders > 0)
+        msg << " " << joinedFolders << (joinedFolders == 1 ? " folder was" : " folders were") << " already here by name: their tracks went into this song's.";
     const double theirs = from.tempo.bpmAt (0), ours = project.tempo.bpmAt (0);
     if (std::abs (theirs - ours) > 0.01)
         msg << " Its tempo was " << ui::number (theirs, 2) << " BPM; this song's (" << ui::number (ours, 2) << ") is kept, so audio that isn't warped may not line up.";

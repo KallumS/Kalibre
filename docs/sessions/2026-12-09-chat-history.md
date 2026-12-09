@@ -1,6 +1,6 @@
 # Chat history: ideas from ECLECTIC, a UAT song, Keep Loaded, the Run tool and FX tracks (9 December 2026)
 
-The session of 9 December: ECLECTIC's manual read and its ideas listed (`docs/research/ECLECTIC.md`), then built (decisions 0157-0168); a UAT song, *Harmony Lane*, made with them and its findings fixed (0169); the musician's answers to it, and Keep Loaded (0170); the Run tool (0171); FX tracks (0172); each FX clip's own automation (0173); Import DAWproject Tracks (0174); and up to 5000 tracks (0175).
+The session of 9 December: ECLECTIC's manual read and its ideas listed (`docs/research/ECLECTIC.md`), then built (decisions 0157-0168); a UAT song, *Harmony Lane*, made with them and its findings fixed (0169); the musician's answers to it, and Keep Loaded (0170); the Run tool (0171); FX tracks (0172); each FX clip's own automation (0173); Import DAWproject Tracks and its folders joining the song's (0174); and up to 5000 tracks (0175).
 Kept so the reasons and the route aren't lost when the session's context is
 compacted. Your messages and Claude's replies are in full; each tool call (a
 command, a file written, a search) is listed in one line by what it did,
@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-20 messages from you, 255 replies, 788 tool calls.
+21 messages from you, 271 replies, 817 tool calls.
 
 ## You (2026-12-09 00:08)
 
@@ -2472,3 +2472,150 @@ All pass: 315 core and 352 app tests. The arrangement's drawing changed, so a re
 Headers, folders and the folder lanes all draw as before. Writing decision 0175 and the change log, then committing.
 
 - *Bash*: Write docs, back up chat, commit, push
+
+## Claude (2026-12-09 22:00)
+
+The decision record states the before-and-after times confusingly. Correcting it:
+
+- *Bash*: Fix measurement wording; push
+- *Bash*: Wait for this push's CI run
+
+## Claude (2026-12-09 22:00)
+
+A song can now have up to **5,000 tracks**; this is pushed and all tests pass here. CI is still running, and I'll tell you the build number when it finishes. The DAWproject track import already passed CI as Build 435.
+
+**What you'll notice:** adding the 5,001st track is refused with "Unable to add more than 5000 tracks". That applies however the track is made: a menu, the Note Splitter, a script, an AI agent or opening a song.
+
+Raising the number alone would have left a 5,000-track song very sluggish. I built one and measured it, and every change was going through all 5,000 tracks several times over. I fixed three places:
+- **The arrangement** now only builds, updates and draws the tracks you can see. Laying it out went from about 0.75 s to about 0.01 s.
+- **The mixer** keeps its channel strips instead of rebuilding them all when a track is added. Only the strips in view update and show meters, and a strip you scroll to catches up straight away.
+- **The audio engine** no longer searches the whole track list for each track every time something changes.
+
+**With 5,000 tracks now, in a release build:**
+
+| What | Time |
+| --- | --- |
+| An edit | 30–60 ms |
+| An edit with the mixer open | about 150 ms |
+| Drawing the arrangement | about 35 ms |
+| Opening the song (once) | about 2.5 s |
+
+These are from a test machine in the cloud, not your Mac, so treat them as rough. Edits still take longer the more tracks there are, because Undo keeps a copy of the song and the engine refreshes every track's playback. That's fine at this size, but it's the next thing to improve if you go near the limit. I'd like you to try a big template on the Mac.
+
+**Tested:**
+- The limit itself.
+- The mixer keeping its strips when a track is added.
+- A strip out of view showing a mute once you scroll to it.
+- The full test suite still passes.
+- The pictures of the arrangement look the same as before.
+
+The user guide, features list, architecture notes, change log and decisions (new 0175, with a note on 0088) are updated, and today's chat backup is refreshed.
+
+- *Bash*: Show CI result
+- *Bash*: List CI job results
+- *Bash*: Find the Windows failure
+- *Bash*: Read end of Windows log
+- *Bash*: Find TrackSource's thread
+- *Bash*: Read TrackSource thread lifecycle
+- *Bash*: Read writer members; find recording tests
+- *Bash*: Add failing test for the idle thread
+
+## Claude (2026-12-09 22:30)
+
+It fails as expected. Now the fix:
+
+- *Bash*: Start the writer thread lazily; rerun
+
+## Claude (2026-12-09 22:30)
+
+The 5,000-track test went from 19 s to under 5 s here, because 5,000 threads are no longer started and stopped. Running everything, since recording now starts the thread itself:
+
+- *Bash*: Full suite, docs, commit, push
+- *Bash*: Wait for this push's CI run
+
+## Claude (2026-12-09 22:34)
+
+The 5,000-track build (437) passed on the Mac and Linux but failed on Windows, and that failure caught a real problem. I've fixed it and pushed; all 353 tests pass here, and the new CI run is in progress.
+
+**The problem:** every track was starting a background thread for writing recordings as soon as the track was created, whether or not it ever recorded. A 5,000-track song therefore had 5,000 idle threads. Closing it stopped them one at a time, which took over three minutes on Windows. Opening a big song was slowed by the same thing.
+
+**The fix:** a track now starts that thread only when it actually starts recording. The 5,000-track test went from 19 seconds to under 5 here. A new test checks that no thread starts before recording; it failed before the fix and passes now.
+
+I'll tell you the build number once all three systems pass.
+
+- *Bash*: Show CI result
+- *Bash*: Find which job failed and why
+
+## Claude (2026-12-09 23:00)
+
+Windows passes now. The Mac job didn't fail; it was cancelled. Finding out why:
+
+- *Bash*: Inspect the cancelled macOS job
+
+## Claude (2026-12-09 23:00)
+
+The Mac job never ran a step and has no log: GitHub's Mac machine dropped out, which has nothing to do with the code. Re-running just that job:
+
+- *Bash*: Re-run the cancelled macOS job
+- *Bash*: Wait for the re-run to finish
+
+## Claude (2026-12-09 23:00)
+
+Build 438 now passes on Windows and Linux, so the 5,000-track fix works. The Mac job didn't fail on anything: GitHub's Mac machine stopped before it ran a single step. I've asked GitHub to run that job again and will tell you when the Mac build is ready.
+
+- *Bash*: Show re-run result
+- *Bash*: Record Build 438 in the session log
+
+## Claude (2026-12-09 23:17)
+
+**Build 438** now passes on Mac, Windows and Linux. It's the version with the 5,000-track limit, including the fix for slow closing on Windows.
+
+To try it, open Actions > Build > run 438 and download **Kalibre-macOS**. A big template is the best test.
+
+## You (2026-12-09 23:17)
+
+Could we ensure that when importing DAWProject tracks, tracks that are under a folder, for example tracks under "Strings" from multiple imported projects get added to one Strings folder rather than creating multiple Strings folders
+
+## Claude (2026-12-09 23:18)
+
+When an imported folder has the same name as a folder already in the song at the same level, its tracks will go into that folder instead of a new one. Folders inside it merge the same way, so Strings > Violins joins Strings > Violins. Importing several songs one after another therefore builds one Strings folder. Reading the insert code to add this:
+
+- *Bash*: Read preset tests and blockEnd
+
+## Claude (2026-12-09 23:18)
+
+Test first:
+
+- *Bash*: Add a failing test for folder merging
+
+## Claude (2026-12-09 23:18)
+
+It fails as expected (the new option doesn't exist yet). Writing the merge:
+
+- *Bash*: Implement folder merging; run core tests
+
+## Claude (2026-12-09 23:19)
+
+It passes. The placement step searches lists inside a loop, which would be slow with thousands of imported tracks, so I'm switching those searches to sets:
+
+- *Bash*: Use sets; extend test with a new subfolder
+
+## Claude (2026-12-09 23:19)
+
+Passes, with a new subfolder inside a merged one too. Tidying one awkward line in the test:
+
+- *Bash*: Tidy test; use merging in the import
+
+## Claude (2026-12-09 23:20)
+
+Now an end-to-end check through a real DAWproject file, imported twice:
+
+- *Bash*: Add app-level folder merge test and run
+
+## Claude (2026-12-09 23:20)
+
+All three DAWproject tests pass. Updating the docs, then running everything:
+
+- *Bash*: Update docs; run all tests
+- *Bash*: Commit and push folder merging
+- *Bash*: Wait for this push's CI run

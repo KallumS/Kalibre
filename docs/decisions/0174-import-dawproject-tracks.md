@@ -21,6 +21,15 @@ Asked (9 December): Kalibre could only open a DAWproject as a new song
 - **Its returns are its own**, even one named as one of this song's (a
   track preset reuses the song's by name; an imported song's "Hall" may be
   nothing like this one's): `insert`'s `reuseReturns` false.
+- **Folders join the song's of the same name** (asked after): an imported
+  folder named as one the song has where it would go (any case; at the
+  top, or inside a folder it already joined) isn't added; its tracks go at
+  the end of the song's folder instead, and the folders inside it join
+  the same way, so importing several songs fills one Strings folder
+  (`presets::insert`'s `mergeFolders`). A new folder inside a joined one
+  is made there, with its tracks. The imported folder's own plug-ins and
+  settings aren't brought: the song's folder is the bus. The message line
+  says how many joined. Track presets still bring their own folders.
 - **This song stays itself**: its tempo, time signatures, key, markers,
   sections and master; the imported master's plug-ins aren't brought.
   Clips land on the same bars and beats; when the tempos differ the
@@ -35,3 +44,6 @@ exported, then imported into a song at another tempo with a return of the
 same name: tracks added after its own, ids all unique, the send to the
 imported return, the clip on its beat, the tempo kept and the difference
 said, one undo step that takes it all back. Open a DAWproject… unchanged.
+Folders (`TestTrackPresets.cpp`, `TestTrackKinds.cpp`): two imports' Strings
+fill the song's one Strings, nested Divisi joins Divisi, a new Solo folder
+is made inside Strings, Brass made once and filled again.

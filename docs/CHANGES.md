@@ -69,6 +69,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   a track no longer starts a thread of its own until it records, so big
   songs open and close quickly (on Windows, closing one took minutes)
   (0175).
+- Changed: Import DAWproject Tracks… puts tracks into the song's folders of
+  the same name (Strings, Strings > Divisi) rather than making a second
+  folder, so several imports fill one Strings folder (0174).
 - New: **File > Import DAWproject Tracks…** adds another program's song's
   tracks, with their clips, plug-ins, sends and automation, to the song
   that's open, one undo step; Open a DAWproject… still opens one as a new

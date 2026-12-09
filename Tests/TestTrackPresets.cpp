@@ -87,6 +87,57 @@ TEST ("track presets: a folder of tracks, their return and map, out and back in 
     CHECK (violins2.sends.size() == 1 && violins2.sends.front().target == q.tracks[4].id);   // the song's Hall
 }
 
+TEST ("imported tracks join the song's folders of the same name, nested ones too, rather than a second Strings (0174)")
+{
+    // The song: Strings with Violins in it, and a Divisi folder inside that; then a Bass.
+    Project p;
+    const Id strings = edit::addTrack (p, TrackKind::Folder, "Strings");
+    edit::addTrack (p, TrackKind::Track, "Violins", 0, strings);
+    const Id divisi = edit::addTrack (p, TrackKind::Folder, "Divisi", 0, strings);
+    edit::addTrack (p, TrackKind::Track, "Violins a2", 0, divisi);
+    edit::addTrack (p, TrackKind::Track, "Bass");
+    // An imported song's: STRINGS (any case) with Celli and its own Divisi, and Brass with a Horn.
+    Project other;
+    const Id s2 = edit::addTrack (other, TrackKind::Folder, "STRINGS");
+    edit::addTrack (other, TrackKind::Track, "Celli", 0, s2);
+    const Id d2 = edit::addTrack (other, TrackKind::Folder, "Divisi", 0, s2);
+    edit::addTrack (other, TrackKind::Track, "Violas a2", 0, d2);
+    const Id solo = edit::addTrack (other, TrackKind::Folder, "Solo", 0, s2);   // a folder the song hasn't: made inside Strings
+    edit::addTrack (other, TrackKind::Track, "Solo Violin", 0, solo);
+    const Id brass = edit::addTrack (other, TrackKind::Folder, "Brass");
+    edit::addTrack (other, TrackKind::Track, "Horn", 0, brass);
+    int merged = 0;
+    const auto made = presets::insert (p, other.tracks, {}, 0, 0, false, true, &merged);
+    CHECK_EQ (merged, 2);   // Strings and its Divisi
+    CHECK ((names (p) == std::vector<std::string> { "Strings", "Violins", "Divisi", "Violins a2", "Violas a2", "Celli", "Solo", "Solo Violin", "Bass", "Brass", "Horn" }));
+    auto parentOf = [&] (const std::string& n) { for (auto& t : p.tracks) if (t.name == n) return t.parent; return Id (~0u); };
+    CHECK_EQ (parentOf ("Celli"), strings);
+    CHECK_EQ (parentOf ("Violas a2"), divisi);
+    CHECK_EQ (parentOf ("Solo"), strings);
+    Id soloNow = 0;
+    for (auto& t : p.tracks) if (t.name == "Solo") soloNow = t.id;
+    CHECK_EQ (parentOf ("Solo Violin"), soloNow);
+    CHECK_EQ (made.size(), size_t (6));   // Celli, Violas a2, Solo, Solo Violin, Brass, Horn: no second Strings or Divisi
+    // A second song's Strings and Brass join the same folders again.
+    Project third;
+    const Id s3 = edit::addTrack (third, TrackKind::Folder, "Strings");
+    edit::addTrack (third, TrackKind::Track, "Harp", 0, s3);
+    const Id b3 = edit::addTrack (third, TrackKind::Folder, "Brass");
+    edit::addTrack (third, TrackKind::Track, "Trumpet", 0, b3);
+    presets::insert (p, third.tracks, {}, 0, 0, false, true);
+    int folders = 0;
+    for (auto& t : p.tracks) folders += t.isFolder() ? 1 : 0;
+    CHECK_EQ (folders, 4);   // Strings, Divisi, Solo, Brass: one of each
+    CHECK_EQ (parentOf ("Harp"), strings);
+    CHECK_EQ (parentOf ("Trumpet"), parentOf ("Horn"));
+    CHECK ((names (p) == std::vector<std::string> { "Strings", "Violins", "Divisi", "Violins a2", "Violas a2", "Celli", "Solo", "Solo Violin", "Harp", "Bass", "Brass", "Horn", "Trumpet" }));
+    // A track preset (merging off) still brings its own folder.
+    presets::insert (p, third.tracks, {});
+    folders = 0;
+    for (auto& t : p.tracks) folders += t.isFolder() ? 1 : 0;
+    CHECK_EQ (folders, 6);
+}
+
 TEST ("tidy by name: score order, a folder for each family, unknowns left be")
 {
     Project p;

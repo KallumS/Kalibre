@@ -39,8 +39,11 @@ std::vector<ArticulationMap> mapsUsed (const Project&, const std::vector<Track>&
 // The articulation maps come too, unless the song has one of the same name. The new
 // tracks' ids, the first first.
 // `reuseReturns` false: every return comes in as a new one (an imported song's, 0174).
+// `mergeFolders`: a folder named as one already in the song where it would go (any
+// case), its tracks go into that one, at its end, and the same for the folders inside
+// it; `merged` counts them. Imported songs fill one Strings folder, not one each (0174).
 std::vector<Id> insert (Project&, std::vector<Track> preset, const std::vector<ArticulationMap>& maps, Id after = 0, Id parent = 0,
-                        bool reuseReturns = true);
+                        bool reuseReturns = true, bool mergeFolders = false, int* merged = nullptr);
 
 //==============================================================================
 // Tidy by Name (0163).

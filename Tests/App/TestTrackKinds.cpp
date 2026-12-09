@@ -2131,6 +2131,38 @@ TEST ("dawproject: its tracks imported into the open song, added after its own, 
     CHECK_EQ (c.project.tracks.size(), size_t (2));
 }
 
+TEST ("dawproject: two songs' Strings imported into one song fill its own Strings folder, not a folder each (0174)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id strings = edit::addTrack (c.project, TrackKind::Folder, "Strings");
+    const Id violins = edit::addTrack (c.project, TrackKind::Track, "Violins", 0, strings);
+    edit::addMidiClip (c.project, violins, 0, PPQ * 4);
+    c.refresh();
+    const auto f = folder().getChildFile ("strings-folder.dawproject");
+    f.deleteFile();
+    CHECK (c.exportDawProject (f));
+
+    c.project = Project();
+    const Id own = edit::addTrack (c.project, TrackKind::Folder, "Strings");
+    edit::addTrack (c.project, TrackKind::Track, "Celli", 0, own);
+    c.refresh();
+    CHECK (c.importDawProjectTracks (f));
+    CHECK (c.message.contains ("already here by name"));
+    CHECK (c.importDawProjectTracks (f));   // a second song's Strings too
+    int folders = 0, inside = 0;
+    for (auto& t : c.project.tracks)
+    {
+        folders += t.isFolder() ? 1 : 0;
+        inside += t.parent == own ? 1 : 0;
+    }
+    CHECK_EQ (folders, 1);
+    CHECK_EQ (inside, 3);   // Celli, and a Violins from each
+    CHECK_EQ (c.project.tracks.back().name, std::string ("Violins"));
+}
+
 TEST ("multi-core: playing live through an audio device, the plan plays the blocks once JUCE's graph has had its one, and the sound is there (0078)")
 {
     PluginManager plugins;

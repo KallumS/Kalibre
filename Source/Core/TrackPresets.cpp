@@ -87,7 +87,8 @@ std::vector<ArticulationMap> mapsUsed (const Project& p, const std::vector<Track
     return out;
 }
 
-std::vector<Id> insert (Project& p, std::vector<Track> preset, const std::vector<ArticulationMap>& maps, Id after, Id parent, bool reuseReturns)
+std::vector<Id> insert (Project& p, std::vector<Track> preset, const std::vector<ArticulationMap>& maps, Id after, Id parent, bool reuseReturns,
+                        bool mergeFolders, int* merged)
 {
     std::vector<Id> made;
     if (preset.empty()) return made;
@@ -118,6 +119,36 @@ std::vector<Id> insert (Project& p, std::vector<Track> preset, const std::vector
         ids[old] = t.id;
         (t.kind == TrackKind::Return && t.parent == 0 ? returns : adding).push_back (t);
     }
+    // Folders named as the song's own where they'd go: their tracks join those (0174).
+    std::set<Id> joined;   // the song's folders taking imported tracks
+    if (merged) *merged = 0;
+    if (mergeFolders)
+    {
+        auto lower = [] (std::string s) { for (auto& ch : s) ch = (char) std::tolower ((unsigned char) ch); return s; };
+        std::map<Id, Id> oldOf;   // new id -> the preset's
+        for (auto& [old, now] : ids) oldOf[now] = old;
+        std::vector<Track> kept;
+        for (auto& t : adding)
+        {
+            if (t.isFolder())
+            {
+                // Where it would go: under a folder it merged into, its own new parent, or `parent`.
+                const Id oldParent = t.parent;
+                const Id into = oldParent != 0 && ids.count (oldParent) ? ids[oldParent] : parent;
+                const auto same = std::find_if (p.tracks.begin(), p.tracks.end(), [&] (const Track& x)
+                                                { return x.isFolder() && x.parent == into && lower (x.name) == lower (t.name); });
+                if (same != p.tracks.end() && (into == parent || joined.count (into)))
+                {
+                    ids[oldOf[t.id]] = same->id;
+                    joined.insert (same->id);
+                    if (merged) ++*merged;
+                    continue;
+                }
+            }
+            kept.push_back (t);
+        }
+        adding = std::move (kept);
+    }
     auto follow = [&] (Id id) { return ids.count (id) ? ids[id] : Id (0); };
     for (auto* list : { &adding, &returns })
         for (auto& t : *list)
@@ -131,6 +162,22 @@ std::vector<Id> insert (Project& p, std::vector<Track> preset, const std::vector
             for (auto& v : t.versions) for (auto& d : v.devices) { d.sidechainFrom = follow (d.sidechainFrom); for (auto& m : d.midiTo) m = follow (m); }
             t.articulationMap = mapIds.count (t.articulationMap) ? mapIds[t.articulationMap] : 0;
         }
+    // Tracks whose folder is one of the song's go at the end of it, in order.
+    // So do the new folders among them, and what's in those, each at the end of its folder.
+    std::vector<Track> rest;
+    std::set<Id> placed;   // in the song already, inside one of its folders
+    for (auto& t : adding)
+    {
+        if (joined.count (t.parent) || placed.count (t.parent))
+        {
+            const int f = p.indexOf (t.parent);
+            p.tracks.insert (p.tracks.begin() + (std::ptrdiff_t) blockEnd (p, (size_t) f), t);
+            made.push_back (t.id);
+            placed.insert (t.id);
+        }
+        else rest.push_back (t);
+    }
+    adding = std::move (rest);
     // In place: after `after`'s block, or at the end of `parent`'s, or of the song.
     size_t at = p.tracks.size();
     if (after != 0 && p.indexOf (after) >= 0) at = blockEnd (p, (size_t) p.indexOf (after));
