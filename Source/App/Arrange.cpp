@@ -1240,7 +1240,7 @@ void Arrange::paint (Graphics& g)
                 g.setFont (theme::font (theme::smallPoints));
                 const String label = d.exact ? "Doubles it" : "Doubles it in octaves";
                 const auto tag = Rectangle<float> (lit.getX() + 3, lit.getY() + 3, (float) GlyphArrangement::getStringWidthInt (g.getCurrentFont(), label) + 8.0f, (float) theme::px (16));
-                g.setColour (theme::ink);
+                g.setColour (theme::ground);
                 g.fillRoundedRectangle (tag, 3.0f);
                 g.setColour (theme::text);
                 g.drawText (label, tag.toNearestInt(), Justification::centred, false);

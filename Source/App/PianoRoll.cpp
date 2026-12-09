@@ -255,7 +255,7 @@ void PianoRoll::paint (Graphics& g)
                 const auto label = String (tone->second);
                 badgeWidth = jmin (r.getWidth() - 2, (float) GlyphArrangement::getStringWidthInt (g.getCurrentFont(), label) + 6.0f);
                 auto badge = Rectangle<float> (r.getRight() - badgeWidth - 1, r.getY() + 1, badgeWidth, r.getHeight() - 2);
-                g.setColour (theme::ink);
+                g.setColour (theme::ground);   // words are 7:1 on the ground in every theme
                 g.fillRoundedRectangle (badge, 2.0f);
                 const bool extension = label.containsAnyOf ("19") || label.startsWith ("#1") || label == "6";
                 g.setColour (extension ? theme::textSecondary : theme::text);
