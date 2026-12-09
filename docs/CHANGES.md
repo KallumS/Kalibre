@@ -57,6 +57,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
     Remember This Library's Settings… offers the instrument's name; a track
     waiting unloaded says "Unloaded until chosen"; revoicing leaves a
     melody's single notes alone.
+- Docs: the user guide has pictures of everything new on 9 December: the
+  harmony lane, revoicing, the note tools, Carry On, Add a Run…, recording
+  at half speed, CC1 as dynamics, the library settings, track presets, Tidy
+  by Name, a track waiting unloaded and a template an agent built (from the
+  UAT, in the real app), beside the Run tool, the export queue, Keep Loaded
+  and FX tracks (rendered).
 - New: **FX tracks** (Track > Add FX Track): their clips switch their audio
   effects on over the whole mix while they last, fading in and out with the
   clips' fades; overlapping clips crossfade (0172).

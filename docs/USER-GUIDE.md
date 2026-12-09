@@ -664,6 +664,8 @@ you typed has an outline, and Kalibre never changes it; type nothing to give
 the stretch back to the chords Kalibre hears. Drag the line between two of
 your chords to move the change.
 
+![Double-click the chord lane and type a chord](guide/typing-a-chord.png)
+
 Right-click a chord for **Revoice the Notes Under It** (or the notes in the
 loop range), on the chosen clips or every clip with notes there (a
 melody's single notes are left as they are):
@@ -678,6 +680,10 @@ melody's single notes are left as they are):
   but moves each to the octave nearest the chord before.
 
 Each is one undo step.
+
+![A chord's menu on the harmony lane; under it, the violas' piano roll with the keys below their range dimmed](guide/harmony-lane-menu.png)
+
+![Smooth the Voice Leading over the loop range: every chord revoiced, none left below the range](guide/smooth-voice-leading.png)
 
 ### The Tempo lane
 
@@ -845,6 +851,10 @@ plays, in exports too.
   next, they all play: record to carry on the phrase with the same
   instruments.
 
+![Double an Octave Down on the horn's chords](guide/double-an-octave.png)
+
+![Carry On in the Same Combination: the tracks doubling the note, chosen and armed for MIDI](guide/carry-on.png)
+
 ### Runs
 
 A run is a fast line from one note to another, kept as one thing so you can
@@ -868,6 +878,8 @@ Each drag is one undo step.
 ![The Run tool: the run's line, its ends to drag](guide/run-tool.png)
 
 Or from **Edit > Runs**:
+
+![Edit > Runs > Add a Run…: its ends, length, scale and velocities](guide/add-a-run.png)
 
 - **Add a Run…**: from the chosen note (or the cursor), to a note, over so
   many beats, through a scale, from one velocity to another.
@@ -926,6 +938,8 @@ On the CC 1 lane's menu, **Show as Dynamics** writes the line as a score
 would: **pp** to **ff** at its peaks and valleys, and hairpins where it rises
 or falls between them. Most orchestral libraries play their dynamics from
 CC1, so this is how loud each phrase is. A small wobble isn't written.
+
+![A swell drawn in the CC 1 lane, shown as pp, ff, pp and hairpins](guide/cc1-as-dynamics.png)
 
 ![CC lanes drawn by Auto, under a violin line](guide/auto-cc.png)
 
@@ -1162,6 +1176,8 @@ wait busily, so a fanless Mac stays cool and its plug-ins at full speed.
   unloaded or frozen for you: an instrument you want ready to play the
   moment you reach for it. Click again to let it be. It's kept with the
   song, and Undo takes it back.
+
+![A track waiting unloaded: "Unloaded until chosen" under its name](guide/unloaded-until-chosen.png)
 
 ![Loading as needed on: the Keys kept loaded](guide/keep-loaded.png)
 
@@ -1527,6 +1543,8 @@ Everything Kalibre records is 32-bit float WAV.
 **Transport > Record at Half Speed** plays the song at half its tempo while
 you record (MIDI only): play a fast run slowly, and it plays back at full
 speed, on the beat. The tempo comes back when you stop.
+
+![Recording at half speed: the tempo shows 42 while it records, 84 again after](guide/record-at-half-speed.png)
 
 **Transport > Quick Sample Record** records what you play on an armed
 instrument as audio: when you stop, the take is played through the track's
@@ -1955,6 +1973,8 @@ Settings**:
 It starts empty: measure a library's delay with Fix Note Timings and Volume,
 then remember it.
 
+![Remember This Library's Settings…: −40 ms kept for Kalibre Synth](guide/remember-library-settings.png)
+
 ### Track presets and Tidy by Name
 
 **File > Track Presets > Save the Chosen Tracks as a Preset…** keeps the
@@ -1969,6 +1989,12 @@ stay where they are. **Rename the Chosen Tracks…** names several at once,
 numbered (Horn 1 to Horn 4); **Duplicate Several Times…** copies each chosen
 track as often as you say, numbered on (Horn becomes Horn 1, its copies Horn
 2, Horn 3).
+
+![Saving the Strings folder as a track preset](guide/save-a-track-preset.png)
+
+![Tidy by Name: Woodwinds, Brass and Strings, each a folder, in score order](guide/tidied-by-name.png)
+
+![Rename the Chosen Tracks…: one name for the two horns, numbered in their order](guide/rename-the-chosen-tracks.png)
 
 ## 17. Songs, Files, Import and Export
 
@@ -2145,6 +2171,8 @@ Protocol), which Claude Desktop, Claude Code and many other agents speak.
    in Kalibre. It makes the folders, tracks, instruments, delays and sends in
    one undo step, puts them in score order if you ask, and saves it as a
    template.
+
+   ![A template an agent built from a description: folders, tracks, sends to the Hall, each instrument's library delay](guide/template-built-by-an-agent.png)
 
 Kalibre must be open for the agent to reach it. What you'll see:
 
