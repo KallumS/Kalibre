@@ -38,7 +38,9 @@ std::vector<ArticulationMap> mapsUsed (const Project&, const std::vector<Track>&
 // that were in it and are in the song already (by name) are used instead of added.
 // The articulation maps come too, unless the song has one of the same name. The new
 // tracks' ids, the first first.
-std::vector<Id> insert (Project&, std::vector<Track> preset, const std::vector<ArticulationMap>& maps, Id after = 0, Id parent = 0);
+// `reuseReturns` false: every return comes in as a new one (an imported song's, 0174).
+std::vector<Id> insert (Project&, std::vector<Track> preset, const std::vector<ArticulationMap>& maps, Id after = 0, Id parent = 0,
+                        bool reuseReturns = true);
 
 //==============================================================================
 // Tidy by Name (0163).

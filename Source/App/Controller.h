@@ -289,6 +289,8 @@ public:
     // Cubase and others, its audio inside; and one opened as a new song.
     bool exportDawProject (const juce::File&);
     bool importDawProject (const juce::File&);
+    // Its tracks added to this song, one undo step (0174).
+    bool importDawProjectTracks (const juce::File&);
     bool exportAudio (const juce::File&, const Engine::RenderOptions&, bool stems);
 
     // A project's files (decision 0041; ProjectFiles.cpp).
@@ -620,6 +622,7 @@ public:
     std::map<Id, double> trackPeakLoad;
 
 private:
+    std::optional<Project> readDawProject (const juce::File&, int& unmatched, std::vector<std::string>& leftOut);
     std::optional<TempoMap> halfTimeTempo;
     void endHalfTime();
     void adaptiveTick();

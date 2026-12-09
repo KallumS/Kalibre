@@ -7,6 +7,7 @@
 #include "Controller.h"
 #include "Articulations.h"
 #include "DawProject.h"
+#include "TrackPresets.h"
 #include "AudioFiles.h"
 #include "MusicXml.h"
 #include "Theme.h"
@@ -512,7 +513,9 @@ bool Controller::exportDawProject (const File& f)
     return true;
 }
 
-bool Controller::importDawProject (const File& f)
+// A DAWproject read, its audio out of the zip beside it and its plug-ins matched to
+// this computer's: for Open a DAWproject… and Import DAWproject Tracks… (0174).
+std::optional<Project> Controller::readDawProject (const File& f, int& unmatched, std::vector<std::string>& leftOut)
 {
     ZipFile zip (f);
     auto entryText = [&zip] (const String& name) -> std::string
@@ -527,9 +530,9 @@ bool Controller::importDawProject (const File& f)
         return {};
     };
     const auto xml = entryText ("project.xml");
-    if (xml.empty()) { say (f.getFileName() + " isn't a DAWproject: it has no project.xml.", true); return false; }
+    if (xml.empty()) { say (f.getFileName() + " isn't a DAWproject: it has no project.xml.", true); return std::nullopt; }
     auto r = dawproject::read (xml, entryText ("metadata.xml"), entryText (dawproject::kalibreAutomationPath));
-    if (! r.ok) { say (String (r.error), true); return false; }
+    if (! r.ok) { say (String (r.error), true); return std::nullopt; }
     auto& p = r.project;
 
     // The audio, out of the zip beside it.
@@ -562,7 +565,7 @@ bool Controller::importDawProject (const File& f)
     };
     // Plug-ins by name, as this Mac has them; Kalibre's own states from the file.
     const auto known = engine.plugins().known().getTypes();
-    int unmatched = 0;
+    unmatched = 0;
     auto fixDevices = [&] (Track& t)
     {
         for (auto& d : t.devices)
@@ -597,6 +600,17 @@ bool Controller::importDawProject (const File& f)
         fixDevices (t);
     }
     fixDevices (p.master);
+    leftOut = r.leftOut;
+    return std::move (p);
+}
+
+bool Controller::importDawProject (const File& f)
+{
+    int unmatched = 0;
+    std::vector<std::string> leftOut;
+    auto read = readDawProject (f, unmatched, leftOut);
+    if (! read) return false;
+    auto& p = *read;
     if (edit::overTrackLimit (p)) { refuseTooManyTracks(); return false; }   // 0088
 
     engine.stop();
@@ -617,14 +631,59 @@ bool Controller::importDawProject (const File& f)
     syncEngine();
     String msg = "Opened " + f.getFileName() + " as a new song (save it to keep it).";
     if (unmatched > 0) msg << " " << unmatched << (unmatched == 1 ? " plug-in isn't" : " plug-ins aren't") << " on this " << ui::words().computer << ".";
-    if (! r.leftOut.empty())
+    if (! leftOut.empty())
     {
         StringArray left;
-        for (auto& s : r.leftOut) left.add (String (s));
+        for (auto& s : leftOut) left.add (String (s));
         msg << " Not carried: " << left.joinIntoString ("; ") << ".";
     }
     say (msg, unmatched > 0);
     sendChangeMessage();
+    return true;
+}
+
+// Import DAWproject Tracks… (0174): its tracks, folders and returns, with their clips,
+// plug-ins, sends and automation, added after this song's tracks, one undo step. The
+// song's own tempo, key and master stay; clips land on the same bars and beats.
+bool Controller::importDawProjectTracks (const File& f)
+{
+    int unmatched = 0;
+    std::vector<std::string> leftOut;
+    auto read = readDawProject (f, unmatched, leftOut);
+    if (! read) return false;
+    auto& from = *read;
+    std::vector<Track> tracks;
+    for (auto& t : from.tracks) if (t.kind != TrackKind::Master && t.kind != TrackKind::Cue) tracks.push_back (t);
+    if (tracks.empty()) { say (f.getFileName() + " has no tracks to bring in.", true); return false; }
+    std::vector<Id> made;
+    if (! apply ("Import DAWproject Tracks", [&] (Project& p)
+    {
+        // Alias clips (0037) linked among themselves, never to this song's; takes numbered afresh.
+        std::map<Id, Id> links;
+        for (auto& t : tracks)
+            for (auto& v : t.versions)
+            {
+                for (auto& c : v.clips) if (c.link != 0) { if (! links.count (c.link)) links[c.link] = p.newId(); c.link = links[c.link]; }
+                for (auto& take : v.takes) { const Id old = take.id; take.id = p.newId(); for (auto& seg : v.comp) if (seg.take == old) seg.take = take.id;
+                                             for (auto& c : take.clips) c.id = p.newId(); }
+            }
+        made = presets::insert (p, tracks, from.articulationMaps, 0, 0, false);
+    })) return false;
+    if (made.empty()) return false;
+    selectedTracks = made;
+    focusOn (made.front());
+    String msg = "Added " + String ((int) made.size()) + (made.size() == 1 ? " track" : " tracks") + " from " + f.getFileName() + ", on the same bars and beats.";
+    const double theirs = from.tempo.bpmAt (0), ours = project.tempo.bpmAt (0);
+    if (std::abs (theirs - ours) > 0.01)
+        msg << " Its tempo was " << ui::number (theirs, 2) << " BPM; this song's (" << ui::number (ours, 2) << ") is kept, so audio that isn't warped may not line up.";
+    if (unmatched > 0) msg << " " << unmatched << (unmatched == 1 ? " plug-in isn't" : " plug-ins aren't") << " on this " << ui::words().computer << ".";
+    if (! leftOut.empty())
+    {
+        StringArray left;
+        for (auto& s : leftOut) left.add (String (s));
+        msg << " Not carried: " << left.joinIntoString ("; ") << ".";
+    }
+    say (msg, unmatched > 0, true);
     return true;
 }
 

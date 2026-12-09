@@ -2062,6 +2062,75 @@ TEST ("dawproject: a song exported with its audio and Kalibre's own devices, and
     CHECK (c.dirty);
 }
 
+TEST ("dawproject: its tracks imported into the open song, added after its own, one undo step; the song's tempo and tracks kept (0174)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    // The song to bring in: drums with audio, keys with a synth and a note, a return they send to.
+    c.project = Project();
+    c.project.tempo.setTempoAt (0, 100.0);
+    const Id hall = edit::addTrack (c.project, TrackKind::Return, "Hall");
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
+    edit::addClip (c.project, t, audioClip (clickFile (0.5), 0, PPQ * 4));
+    const Id synthTrack = edit::addTrack (c.project, TrackKind::Track, "Keys");
+    edit::addDevice (c.project, synthTrack, synthRef(), DeviceRole::Instrument);
+    const Id clip = edit::addMidiClip (c.project, synthTrack, PPQ * 4, PPQ * 4);
+    Note n; n.pitch = 64; n.length = PPQ; edit::addNote (c.project, clip, n);
+    Send send; send.target = hall;
+    c.project.track (synthTrack)->sends.push_back (send);
+    c.refresh();
+    const auto f = folder().getChildFile ("import-tracks.dawproject");
+    f.deleteFile();
+    folder().getChildFile ("import-tracks Audio").deleteRecursively();
+    CHECK (c.exportDawProject (f));
+
+    // The open song: a bass at 120 BPM, with its own return called Hall too.
+    c.project = Project();
+    const Id bass = edit::addTrack (c.project, TrackKind::Track, "Bass");
+    const Id ownHall = edit::addTrack (c.project, TrackKind::Return, "Hall");
+    c.refresh();
+    c.file = folder().getChildFile ("open-song.kalibre");
+    const auto steps = c.history.size();
+    CHECK (c.importDawProjectTracks (f));
+    CHECK_EQ (c.history.size(), steps + 1);
+    CHECK_EQ (c.history.undoLabel(), std::string ("Import DAWproject Tracks"));
+    CHECK (c.file == folder().getChildFile ("open-song.kalibre"));   // still this song
+    CHECK_EQ (c.project.tempo.bpmAt (0), 120.0);
+    StringArray names;
+    for (auto& x : c.project.tracks) names.add (String (x.name));
+    CHECK (names.contains ("Bass") && names.contains ("Drums") && names.contains ("Keys"));
+    CHECK_EQ (c.project.tracks.front().id, bass);
+    // Its own Hall came in beside this song's (not merged), and the keys still send to it.
+    int halls = 0;
+    Id importedHall = 0;
+    for (auto& x : c.project.tracks) if (x.kind == TrackKind::Return && x.name == "Hall") { ++halls; if (x.id != ownHall) importedHall = x.id; }
+    CHECK_EQ (halls, 2);
+    const Track* keys = nullptr;
+    for (auto& x : c.project.tracks) if (x.name == "Keys") keys = &x;
+    CHECK (keys != nullptr);
+    if (! keys) return;
+    CHECK ((keys->sends.size() == 1 && keys->sends.front().target == importedHall));
+    CHECK_EQ (keys->devices.size(), size_t (1));
+    CHECK_EQ (keys->clips().size(), size_t (1));
+    if (! keys->clips().empty()) CHECK_EQ (keys->clips().front().start, PPQ * 4);   // the same bar and beat
+    // Every id once only.
+    std::set<Id> ids;
+    bool unique = true;
+    for (auto& x : c.project.tracks)
+    {
+        unique &= ids.insert (x.id).second;
+        for (auto& cl : x.clips()) unique &= ids.insert (cl.id).second;
+        for (auto& d : x.devices) unique &= ids.insert (d.id).second;
+    }
+    CHECK (unique);
+    CHECK (c.selectedTracks.size() >= 3);   // what came in is chosen
+    CHECK (c.message.contains ("100"));     // its tempo differed, and it says so
+    // Undone: the song as it was.
+    c.undo();
+    CHECK_EQ (c.project.tracks.size(), size_t (2));
+}
+
 TEST ("multi-core: playing live through an audio device, the plan plays the blocks once JUCE's graph has had its one, and the sound is there (0078)")
 {
     PluginManager plugins;

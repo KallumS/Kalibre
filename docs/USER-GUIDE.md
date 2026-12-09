@@ -2069,6 +2069,7 @@ autosave or a backup doesn't write it either; only a save does.
 | **Import Audio or MIDI…** (⌘I) | WAV, AIFF, FLAC, MP3, OGG, MIDI. Audio is copied into the song's Audio folder as 32-bit float WAV. |
 | **Import MusicXML…** | `.musicxml`, `.xml`, `.mxl`: each part becomes a track, with the tempo and key. |
 | **Open a DAWproject…** | A song from Bitwig, Studio One, Cubase or another program, as a new song: tracks, folders, returns, the mix, sends, tempo, time signatures, markers, clips, plug-ins by name, automation and warping. |
+| **Import DAWproject Tracks…** | Another program's song added to the one that's open: its tracks, folders and returns, with their clips, plug-ins, sends and automation, after this song's tracks and chosen. Its clips land on the same bars and beats; this song's tempo, key, markers and master stay (if the tempos differ, the message line says so: audio that isn't warped may not line up). Its returns come in as its own, even one with a name this song has. One undo step. |
 | **Import Video…** | `.mov`, `.mp4`, `.m4v`. |
 | **Import Final Cut XML…** | Clips placed as they were. |
 
@@ -2239,6 +2240,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Import Audio or MIDI… | ⌘I |
 | Import MusicXML… | |
 | Open a DAWproject… | |
+| Import DAWproject Tracks… | |
 | Import Video… | |
 | Remove the Video | |
 | Export the Mix… | ⇧⌘E |

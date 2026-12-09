@@ -196,6 +196,15 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                     if (fc.getResult().existsAsFile()) checkSaved ([this, f = fc.getResult()] { c.importDawProject (f); });
                 });
             }));
+            m.addItem (item (ui::u8 ("Import DAWproject Tracks\xe2\x80\xa6"), [this]
+            {
+                chooser = std::make_unique<FileChooser> ("Choose a DAWproject: its tracks are added to this song",
+                                                         File::getSpecialLocation (File::userDocumentsDirectory), "*.dawproject");
+                chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+                {
+                    if (fc.getResult().existsAsFile()) c.importDawProjectTracks (fc.getResult());
+                });
+            }));
             m.addItem (item (ui::u8 ("Import Video\xe2\x80\xa6"), [this]
             {
                 chooser = std::make_unique<FileChooser> ("Import a video", File::getSpecialLocation (File::userMoviesDirectory), "*.mov;*.mp4;*.m4v");

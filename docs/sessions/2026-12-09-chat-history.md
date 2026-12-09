@@ -1,6 +1,6 @@
 # Chat history: ideas from ECLECTIC, a UAT song, Keep Loaded, the Run tool and FX tracks (9 December 2026)
 
-The session of 9 December: ECLECTIC's manual read and its ideas listed (`docs/research/ECLECTIC.md`), then built (decisions 0157-0168); a UAT song, *Harmony Lane*, made with them and its findings fixed (0169); the musician's answers to it, and Keep Loaded (0170); the Run tool (0171); FX tracks (0172); and each FX clip's own automation (0173).
+The session of 9 December: ECLECTIC's manual read and its ideas listed (`docs/research/ECLECTIC.md`), then built (decisions 0157-0168); a UAT song, *Harmony Lane*, made with them and its findings fixed (0169); the musician's answers to it, and Keep Loaded (0170); the Run tool (0171); FX tracks (0172); each FX clip's own automation (0173); and Import DAWproject Tracks (0174).
 Kept so the reasons and the route aren't lost when the session's context is
 compacted. Your messages and Claude's replies are in full; each tool call (a
 command, a file written, a search) is listed in one line by what it did,
@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-18 messages from you, 227 replies, 715 tool calls.
+19 messages from you, 237 replies, 741 tool calls.
 
 ## You (2026-12-09 00:08)
 
@@ -2205,3 +2205,108 @@ Now the full test suites:
 
 - *Bash*: Run all tests
 - *Bash*: Refresh chat backup, commit, push
+- *Bash*: Wait for this push's CI run
+
+## Claude (2026-12-09 16:22)
+
+I've made all three of your answers and pushed them. All 315 core tests and 350 app tests pass here; CI is still running on Mac, Windows and Linux, and I'll tell you the build number when it finishes. FX tracks on their own passed CI as Build 427.
+
+**1. A run's handles drag with the Select tool too.** Click one of a run's notes and its round handles appear. Drag one to change that end of the run, the same as with the Run tool. A click on a handle only keeps the run chosen. When no run is chosen, your piano roll mouse rules work exactly as before.
+
+**2. An FX track's effect stops with its clip.** That's how it already worked, so nothing changed.
+
+**3. Each FX clip has its own automation.**
+- You automate the FX track's effects the usual way, by moving a knob or drawing in a lane under the track. Whatever falls inside a clip belongs to that clip.
+- Move, copy or duplicate a clip and its automation goes with it. Delete the clip and its automation goes too.
+- Trimming a clip leaves its automation where it was in time.
+- Each clip shows what it automates, for example "Automated: Mix".
+- It's saved with the song, and every change is one undo step.
+
+![FX clip automation](docs/guide/fx-track.png)
+
+To test it I gave two clips different levels of one effect (half volume and quarter volume) and rendered the mix. Each clip sounded at its own level, and after moving the first clip its half level moved with it. With the new rule switched off, that test fails.
+
+The user guide, its picture of the FX track, the change log, the features list, the decisions (new 0173, with notes on 0009, 0171 and 0172) and today's chat backup are all updated.
+
+- *Bash*: Show CI result
+- *Bash*: List CI job results
+- *Bash*: Fetch macOS job log and find failures
+- *Bash*: Fix dangling reference in test; rerun core
+
+## Claude (2026-12-09 16:48)
+
+Checking how the test macro holds values, so I can look for the same mistake elsewhere in today's tests:
+
+- *Bash*: Read CHECK_EQ macro
+
+## Claude (2026-12-09 16:48)
+
+Only that one line reads through a temporary. Committing and pushing the fix.
+
+- *Bash*: Commit and push the test fix
+- *Bash*: Wait for the fixed push's CI run
+
+## Claude (2026-12-09 16:49)
+
+The build with your three answers (Build 430) failed on the Mac only. The problem was in one of my new tests, not in Kalibre: a check read a value from a copy that had already been thrown away. Linux and Windows happened to get the right answer anyway; the Mac didn't.
+
+I've fixed that test and pushed it. It passes here, along with the other 314 core tests. The new CI run is in progress, and I'll tell you the build number when it passes.
+
+- *Bash*: Show CI result
+- *Bash*: Note Build 431 in the session record
+
+## Claude (2026-12-09 17:14)
+
+CI passed as **Build 431** on Mac, Windows and Linux.
+
+That build has all three of your answers:
+- A chosen run's handles drag with the Select tool.
+- An FX track's effect stops with its clip.
+- Each FX clip has its own automation, which moves with the clip.
+
+To try it on the Mac, download **Kalibre-macOS** from Actions > Build > run 431.
+
+## You (2026-12-09 21:12)
+
+One issue with DAWProject import - there's only an option to open a project, there should also be an option to import (add) DAWProject tracks to the current open project
+
+## Claude (2026-12-09 21:12)
+
+I'll look at how a DAWproject file is opened now, and how track presets already add another song's tracks to the open song.
+
+- *Bash*: Find DAWproject open code and preset insert
+- *Bash*: Read DAWproject import and preset insert API
+- *Bash*: Read end of import and preset insert implementation
+- *Bash*: Read renumberTrack
+- *Bash*: Read renumber implementation
+- *Bash*: Add Import DAWproject Tracks
+
+## Claude (2026-12-09 21:13)
+
+Moving the new item to sit right under **Open a DAWproject…**:
+
+- *Bash*: Place menu item after Open a DAWproject; build
+
+## Claude (2026-12-09 21:15)
+
+It builds. Looking for the existing DAWproject test to build on:
+
+- *Bash*: Find DAWproject app tests
+- *Bash*: Read the DAWproject round-trip test
+- *Bash*: Add DAWproject track import test
+- *Bash*: Find TempoMap API
+- *Bash*: Build and run DAWproject tests
+
+## Claude (2026-12-09 21:16)
+
+Both pass, including the old open-as-new-song test. Now the docs.
+
+- *Bash*: Find DAWproject docs
+- *Bash*: Write docs; run all tests
+
+## Claude (2026-12-09 21:21)
+
+All 315 core and 351 app tests pass. Committing with the refreshed chat backup, then pushing.
+
+- *Bash*: Commit and push DAWproject track import
+- *Bash*: Wait for this push's CI run

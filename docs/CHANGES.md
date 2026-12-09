@@ -63,6 +63,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   by Name, a track waiting unloaded and a template an agent built (from the
   UAT, in the real app), beside the Run tool, the export queue, Keep Loaded
   and FX tracks (rendered).
+- New: **File > Import DAWproject Tracks…** adds another program's song's
+  tracks, with their clips, plug-ins, sends and automation, to the song
+  that's open, one undo step; Open a DAWproject… still opens one as a new
+  song (0174).
 - New: each **FX clip has its own automation** of its track's effects: what's
   drawn inside it goes with it when it's moved, copied or deleted (0173).
 - Changed: a chosen run's round handles drag with the ordinary Select tool

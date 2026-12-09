@@ -87,7 +87,7 @@ std::vector<ArticulationMap> mapsUsed (const Project& p, const std::vector<Track
     return out;
 }
 
-std::vector<Id> insert (Project& p, std::vector<Track> preset, const std::vector<ArticulationMap>& maps, Id after, Id parent)
+std::vector<Id> insert (Project& p, std::vector<Track> preset, const std::vector<ArticulationMap>& maps, Id after, Id parent, bool reuseReturns)
 {
     std::vector<Id> made;
     if (preset.empty()) return made;
@@ -108,7 +108,7 @@ std::vector<Id> insert (Project& p, std::vector<Track> preset, const std::vector
     for (auto& t : preset)
     {
         if (t.kind == TrackKind::Master || t.kind == TrackKind::Cue) continue;
-        if (t.kind == TrackKind::Return)
+        if (t.kind == TrackKind::Return && reuseReturns)
         {
             const auto same = std::find_if (p.tracks.begin(), p.tracks.end(), [&] (const Track& x) { return x.kind == TrackKind::Return && x.name == t.name; });
             if (same != p.tracks.end()) { ids[t.id] = same->id; continue; }
