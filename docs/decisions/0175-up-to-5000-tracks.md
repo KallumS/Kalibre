@@ -29,11 +29,12 @@ several times over.
   the mixer build to notice a change have their room made first (a
   `juce::String` copies itself on each append).
 
-Measured with 5000 tracks (Release): an edit went from about 190 ms with
-the mixer open to 30 to 60 ms (about 150 ms with the mixer open); laying out
-the arrangement from about 750 ms (Debug) to 5 ms; drawing it about 35 ms;
-opening the song about 2.5 s once. The mixer's meters cost nothing for
-strips out of sight.
+Measured with 5000 tracks: laying out the arrangement went from about
+750 ms to 11 ms (Debug), 5 ms in Release, and drawing it to about 35 ms.
+An edit (Release) took about 80 ms, 190 ms with the mixer open, before the
+engine's lookup and the room made for the texts; after, 30 to 60 ms, about
+150 ms with the mixer open. Opening the song takes about 2.5 s, once. The
+mixer's meters cost nothing for strips out of sight.
 
 ## Consequences
 
