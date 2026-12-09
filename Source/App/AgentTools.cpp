@@ -259,7 +259,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
         if (auto want = textOr (a, "instrument"); ! want.empty())
             if (! (instrument = findAddable (all, want))) return Reply::fail ("No plug-in is called " + want + ". list_plugins lists them.");
         const Id made = c.addTrack (kind, name);
-        if (! made) return Reply::fail ("The track couldn't be made (Kalibre holds 1000 at most).");
+        if (! made) return Reply::fail ("The track couldn't be made (Kalibre holds " + std::to_string (edit::maxTracks) + " at most).");
         if (instrument)
         {
             if (instrument->plugin) c.addPlugin (made, *instrument->plugin, instrument->role);
@@ -781,7 +781,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
                     if (s2.contains ("to") && s2["to"].is_string() && byName.count (s2["to"].get<std::string>()))
                         edit::addSend (p, from, byName[s2["to"].get<std::string>()], s2.value ("db", -6.0));
         });
-        if (! ok) return Reply::fail ("It couldn't be built (Kalibre holds 1000 tracks at most).");
+        if (! ok) return Reply::fail ("It couldn't be built (Kalibre holds " + std::to_string (edit::maxTracks) + " tracks at most).");
         std::string said = "Made " + std::to_string (made) + " tracks and folders.";
         if (! library.isEmpty()) said += " Library settings applied to " + library.joinIntoString (", ").toStdString() + ".";
         return Reply::ok (said);

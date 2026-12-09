@@ -2375,20 +2375,21 @@ TEST ("fix note timings and volume: with a track delay, each note's own delay ma
     CHECK (c.project.clip (clip)->midi.events.empty());
 }
 
-TEST ("tracks: at most 1000; the 1001st is refused with a message, whatever tried to make it (0088)")
+TEST ("tracks: at most 5000; the 5001st is refused with a message, whatever tried to make it (0088, 0175)")
 {
     PluginManager plugins;
     Engine engine (plugins);
     Controller c (engine);
     c.project = Project();
-    for (int i = 0; i < 999; ++i) edit::addTrack (c.project, TrackKind::Track, "T" + std::to_string (i));
+    CHECK_EQ (edit::maxTracks, 5000);
+    for (int i = 0; i < edit::maxTracks - 1; ++i) edit::addTrack (c.project, TrackKind::Track, "T" + std::to_string (i));
     c.refresh();
     const auto steps = c.history.size();
-    CHECK (c.addTrack (TrackKind::Track) != 0);                 // the 1000th
-    CHECK_EQ (c.project.tracks.size(), size_t (1000));
-    CHECK_EQ (c.addTrack (TrackKind::Folder), Id (0));           // the 1001st
-    CHECK_EQ (c.project.tracks.size(), size_t (1000));
-    CHECK_EQ (c.message, String ("Unable to add more than 1000 tracks"));
+    CHECK (c.addTrack (TrackKind::Track) != 0);                 // the 5000th
+    CHECK_EQ (c.project.tracks.size(), size_t (5000));
+    CHECK_EQ (c.addTrack (TrackKind::Folder), Id (0));           // the 5001st
+    CHECK_EQ (c.project.tracks.size(), size_t (5000));
+    CHECK_EQ (c.message, String ("Unable to add more than 5000 tracks"));
     CHECK (c.messageIsWarning);
     CHECK_EQ (c.history.size(), steps + 1);                       // nothing to undo for it
     // A command that makes several (here the Note Splitter's New Tracks), all or nothing.
@@ -2396,14 +2397,14 @@ TEST ("tracks: at most 1000; the 1001st is refused with a message, whatever trie
     const Id dev = edit::addDevice (c.project, clipTrack, noteSplitterRef(), DeviceRole::MidiFx);
     c.refresh();
     c.makeSplitterTracks (dev);
-    CHECK_EQ (c.project.tracks.size(), size_t (1000));
-    CHECK_EQ (c.message, String ("Unable to add more than 1000 tracks"));
+    CHECK_EQ (c.project.tracks.size(), size_t (5000));
+    CHECK_EQ (c.message, String ("Unable to add more than 5000 tracks"));
     // A script too.
     const auto script = folder().getChildFile ("add-a-track.lua");
     script.replaceWithText ("kalibre.addTrack (\"One Too Many\")\n");
     c.runScript (script);
-    CHECK_EQ (c.project.tracks.size(), size_t (1000));
-    CHECK_EQ (c.message, String ("Unable to add more than 1000 tracks"));
+    CHECK_EQ (c.project.tracks.size(), size_t (5000));
+    CHECK_EQ (c.message, String ("Unable to add more than 5000 tracks"));
 }
 
 TEST ("fix note timings and volume: the clip's velocities and controllers don't sway what it hears; a dip written with CC7 is kept (0090)")

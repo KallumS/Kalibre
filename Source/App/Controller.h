@@ -110,7 +110,7 @@ public:
 
     //==========================================================================
     // Changes.
-    // False when refused (more than 1000 tracks, decision 0088): nothing changed.
+    // False when refused (more than edit::maxTracks, 0088): nothing changed.
     bool apply (const juce::String& label, std::function<void (Project&)> change);
     // A drag that showed its change in the project as it went (a tool's): the
     // project as it was before is put back, and the change made with apply.

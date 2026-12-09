@@ -1,4 +1,6 @@
 #include "Engine.h"
+
+#include <unordered_map>
 #include "NetworkMidi.h"
 #include "JsfxDevice.h"
 
@@ -14,6 +16,50 @@
 
 namespace kal
 {
+
+namespace
+{
+// The song's tracks by id, for the engine's sync: Project::track is a search of the
+// track list, and the sync asks for every track's output, place and folder. With
+// thousands of tracks (0175) that was a search inside a loop over them all.
+struct TrackLookup
+{
+    std::unordered_map<Id, const Track*> byId;
+    std::unordered_map<Id, int> place;
+    explicit TrackLookup (const Project& p)
+    {
+        for (size_t i = 0; i < p.tracks.size(); ++i) { byId[p.tracks[i].id] = &p.tracks[i]; place[p.tracks[i].id] = (int) i; }
+        byId[p.master.id] = &p.master;
+        for (auto& c : p.cue) byId[c.id] = &c;
+    }
+    const Track* track (Id id) const
+    {
+        if (id == 0) return nullptr;
+        const auto it = byId.find (id);
+        return it != byId.end() ? it->second : nullptr;
+    }
+    int indexOf (Id id) const { const auto it = place.find (id); return it != place.end() ? it->second : -1; }
+    // As Project::isInside and Project::outputOf, without the searching.
+    bool isInside (Id id, Id folder) const
+    {
+        const auto* t = track (id);
+        int guard = 0;
+        while (t && t->parent != 0 && guard++ < 1000)
+        {
+            if (t->parent == folder) return true;
+            t = track (t->parent);
+        }
+        return false;
+    }
+    Id outputOf (Id id) const
+    {
+        const auto* t = track (id);
+        if (! t || t->kind == TrackKind::Master || t->isCue()) return 0;
+        if (t->output != 0 && t->output != id && track (t->output) && ! isInside (t->output, id)) return t->output;
+        return t->parent;
+    }
+};
+} // namespace
 using namespace juce;
 using IOProc = AudioProcessorGraph::AudioGraphIOProcessor;
 
@@ -712,6 +758,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
     all.push_back (&project.master);
     for (auto& c : project.cue) all.push_back (&c);   // after the master, heard but not exported (decision 0051)
     const Track* cue = project.cue.empty() || rendering ? nullptr : &project.cue.front();
+    const TrackLookup lookup (project);
 
     // Nodes for every track, and for the playing version's active devices. The
     // other versions' plug-ins aren't loaded: their settings wait in the song (0103).
@@ -789,13 +836,14 @@ void Engine::sync (const Project& project, Id live, const File& folder)
         if (t.mute) return false;
         if (! anySolo || t.kind == TrackKind::Master || t.kind == TrackKind::Return || t.isCue() || t.isFx()) return true;
         if (soloed.count (t.id)) return true;
-        for (auto id : soloed) if (project.isInside (t.id, id) || project.isInside (id, t.id)) return true;
+        for (auto id : soloed) if (lookup.isInside (t.id, id) || lookup.isInside (id, t.id)) return true;
         // Something soloed sends to... no: only routing up the tree counts.
         return false;
     };
 
     // The wiring, as text: rebuilt only when it changes.
     String newShape;
+    newShape.preallocateBytes (all.size() * 160 + 256);   // thousands of tracks: no copy on each append (0175)
     const int busChannels = surround::channels (project.surround);
     const bool surroundMix = busChannels > 2;
     // Rendering one track (freeze, bounce, decision 0080): only it goes out, straight from its fader.
@@ -806,7 +854,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
         if (t->sourceDevice != 0)
             if (auto it = deviceNodes.find (t->sourceDevice); it != deviceNodes.end() && it->second)
                 newShape << "src" << (int64) t->sourceDevice << ":" << t->sourcePair << ":" << (int64) it->second->nodeID.uid << ";";
-        newShape << (int64) t->id << ":" << (int) t->kind << ":" << (int64) project.outputOf (t->id) << ":" << (t->id == live ? 1 : 0)
+        newShape << (int64) t->id << ":" << (int) t->kind << ":" << (int64) lookup.outputOf (t->id) << ":" << (t->id == live ? 1 : 0)
                  << (t->armed ? "a" + String ((int) t->armFor) : String()) << (int) t->monitor << "/" << t->input.audioChannel << "[";
         // The node's own number too: a device replaced by another under the same id is rewired.
         for (auto& d : t->devices) if (d.active && wantedDevices.count (d.id)) newShape << (int64) d.id << "#" << (int64) deviceNodes[d.id]->nodeID.uid << (int) d.role << (d.bypassed ? "b" : "") << "<" << (int64) d.sidechainFrom << ",";
@@ -977,8 +1025,8 @@ void Engine::sync (const Project& project, Id live, const File& folder)
             }
             else
             {
-                Id out = project.outputOf (t->id);
-                if (const auto* o = project.track (out); o && o->isFx()) out = 0;   // nothing routes into an FX track (0172)
+                Id out = lookup.outputOf (t->id);
+                if (const auto* o = lookup.track (out); o && o->isFx()) out = 0;   // nothing routes into an FX track (0172)
                 const Id target = t->kind == TrackKind::Master ? cue->id : out == 0 ? project.master.id : out;
                 const auto targetEntry = entry[target];
                 const auto targetFader = tracks[target].fader->nodeID;
@@ -1005,7 +1053,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
             for (auto& s : t->sends)
             {
                 if ((only != 0 && t->id == only) || t->isFx()) break;
-                if (! project.track (s.target) || project.track (s.target)->isFx() || ! edit::canRoute (project, t->id, s.target)) continue;
+                if (! lookup.track (s.target) || lookup.track (s.target)->isFx() || ! edit::canRoute (project, t->id, s.target)) continue;
                 keep.insert (s.target);
                 auto& sendNode = nodes.sends[s.target];
                 if (! sendNode) sendNode = graph.addNode (std::make_unique<SendGain>(), {}, Kind::none);
@@ -1093,7 +1141,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
     // track's place in the song from 0 (-1 the master), and its place in the track's chain.
     for (auto* t : all)
     {
-        const int index = t->id == project.master.id ? -1 : project.indexOf (t->id);
+        const int index = t->id == project.master.id ? -1 : lookup.indexOf (t->id);
         int chain = 0;
         for (auto& d : t->devices)
         {

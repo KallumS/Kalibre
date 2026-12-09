@@ -391,7 +391,7 @@ asks to save first). Its activity log starts by saying it's a random song.
 | **FX Track** | Its clips switch its audio effects on over the whole mix while they last, fading in and out. [Below](#fx-tracks). | Track > Add FX Track |
 | **Master** | Where everything ends. Always there. | |
 
-You can have up to 1000 tracks. Right-click in the empty space under the
+You can have up to 5000 tracks. Right-click in the empty space under the
 tracks to add any kind.
 
 ### FX tracks

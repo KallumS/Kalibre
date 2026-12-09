@@ -1,6 +1,6 @@
 # Chat history: ideas from ECLECTIC, a UAT song, Keep Loaded, the Run tool and FX tracks (9 December 2026)
 
-The session of 9 December: ECLECTIC's manual read and its ideas listed (`docs/research/ECLECTIC.md`), then built (decisions 0157-0168); a UAT song, *Harmony Lane*, made with them and its findings fixed (0169); the musician's answers to it, and Keep Loaded (0170); the Run tool (0171); FX tracks (0172); each FX clip's own automation (0173); and Import DAWproject Tracks (0174).
+The session of 9 December: ECLECTIC's manual read and its ideas listed (`docs/research/ECLECTIC.md`), then built (decisions 0157-0168); a UAT song, *Harmony Lane*, made with them and its findings fixed (0169); the musician's answers to it, and Keep Loaded (0170); the Run tool (0171); FX tracks (0172); each FX clip's own automation (0173); Import DAWproject Tracks (0174); and up to 5000 tracks (0175).
 Kept so the reasons and the route aren't lost when the session's context is
 compacted. Your messages and Claude's replies are in full; each tool call (a
 command, a file written, a search) is listed in one line by what it did,
@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-19 messages from you, 237 replies, 741 tool calls.
+20 messages from you, 255 replies, 788 tool calls.
 
 ## You (2026-12-09 00:08)
 
@@ -2310,3 +2310,165 @@ All 315 core and 351 app tests pass. Committing with the refreshed chat backup, 
 
 - *Bash*: Commit and push DAWproject track import
 - *Bash*: Wait for this push's CI run
+
+## Claude (2026-12-09 21:21)
+
+I've added **File > Import DAWproject Tracks…**, right under **Open a DAWproject…**. It adds another program's song to the one you have open instead of replacing it. It's pushed and all tests pass here; CI is still running, and I'll tell you the build number when it finishes.
+
+**What comes in:**
+- The other song's tracks, folders and returns, with their clips, audio, plug-ins, sends and automation.
+- They go after your own tracks and come in chosen, so you can move them straight away.
+- Undo takes the whole import back in one step.
+
+**What stays as it was in your song:** the tempo, time signatures, key, markers and master. The imported clips land on the same bars and beats as in the other song.
+
+**Things to know:**
+- If the two songs have different tempos, the message line says so. Audio that isn't warped may then not line up.
+- The other song's returns come in as their own, even one with the same name as one of yours. Its "Hall" may sound nothing like yours, so its tracks keep sending to their own.
+- The message line also names any plug-ins this computer doesn't have, and anything that couldn't be brought across.
+
+**Open a DAWproject…** still opens a file as a new song, exactly as before.
+
+**Tested:** I exported a song at 100 BPM (drums with audio, keys with a synth, a send to a return called "Hall") and imported it into a song at 120 BPM that has its own "Hall":
+- The tracks were added after the existing ones, with no clashing ids.
+- The keys still send to the imported Hall, and the clip is on the same beat.
+- The song stayed at 120 BPM, and the message line said the imported one was 100.
+- One undo removed it all.
+
+I haven't tried it with a file from Bitwig, Studio One or Cubase; that's worth doing on the Mac. The user guide (the File menu sections), the change log, the features list and the new decision 0174 are updated.
+
+## You (2026-12-09 21:25)
+
+Can we also increase the max track count to 5000
+
+## Claude (2026-12-09 21:25)
+
+I'll find where the 1,000-track limit is set and everything that depends on it.
+
+- *Bash*: Find the track limit and its uses
+- *Bash*: Read the limit test and docs mentions
+
+## Claude (2026-12-09 21:26)
+
+The limit is one constant, plus a few messages and a test that use the number. Changing them to 5,000, with the messages built from the constant so they can't drift apart.
+
+- *Bash*: Raise the limit to 5000; run its test timed
+- *Bash*: Fix agent message; add a temporary benchmark test
+- *Bash*: Build and run the benchmark
+- *Bash*: Read layoutRows
+- *Bash*: Make header layout linear and visible-only
+- *Bash*: Read Project lookups
+
+## Claude (2026-12-09 21:31)
+
+Track lookups search the whole list, so the folder-visibility check inside the layout loop is quadratic too. Reading it:
+
+- *Bash*: Read hiddenByFolder
+- *Bash*: Linear folder check; re-measure
+
+## Claude (2026-12-09 21:32)
+
+The layout went from 750 ms to 11 ms. One edit, including the arrangement catching up, still takes almost 0.9 s, so something else is slow. Splitting that time up:
+
+- *Bash*: Break down edit time
+- *Bash*: Start Release build; inspect paint loops
+- *Bash*: Read paint row loop
+- *Bash*: Make paint visible-only; re-measure
+
+## Claude (2026-12-09 21:34)
+
+Drawing is down from 200 ms to 80 ms, still in Debug. Looking for what else it walks:
+
+- *Bash*: Find other loops in paint
+- *Bash*: Read later paint loops
+
+## Claude (2026-12-09 21:34)
+
+The rest is ordinary drawing of the visible clips. The other place with one item per track is the mixer, so checking how it builds its channel strips:
+
+- *Bash*: Inspect mixer strip creation
+- *Bash*: Read mixer rebuild and layout
+
+## Claude (2026-12-09 21:34)
+
+The mixer makes a strip for every track: 5,000 strips with their knobs and meters, all updated on every change and every meter tick. Measuring it before changing anything:
+
+- *Bash*: Measure the mixer with 5000 tracks
+- *Bash*: Read Mixer header
+- *Bash*: Make the mixer keep strips and work only on visible ones
+
+## Claude (2026-12-09 21:37)
+
+Idle meter ticks now cost nothing with 5,000 strips. Building the mixer the first time is still slow in Debug, but that happens once. Checking how the Release build is getting on, for real numbers:
+
+- *Bash*: Check Release build progress
+
+## Claude (2026-12-09 21:37)
+
+Halfway. Meanwhile, the full test suite, to check the arrangement and mixer changes broke nothing:
+
+- *Bash*: Run full app suite
+
+## Claude (2026-12-09 21:42)
+
+All 352 pass. I'll add a test that a mixer strip out of sight catches up when scrolled to, since that's the new behaviour most likely to go wrong. Checking how a strip shows mute:
+
+- *Bash*: Find strip mute button and mixer tests
+- *Bash*: Read ChannelStrip API and a mixer test
+- *Bash*: Find the strip's mute button
+- *Bash*: Add mixer regression test and run
+- *Bash*: Show mixer test result
+
+## Claude (2026-12-09 21:42)
+
+It passes. Checking on the Release build:
+
+- *Bash*: Wait and check Release build
+- *Bash*: Wait for the Release build to finish
+
+## Claude (2026-12-09 21:43)
+
+While that builds, the docs, starting with every place that says 1,000:
+
+- *Bash*: Find 1000-track mentions in docs
+- *ReadNotifications*: 
+- *Bash*: Update docs mentioning the limit
+- *Bash*: Wait for Release build, then run benchmark
+- *Bash*: Check per-strip listeners
+- *Bash*: Preallocate shape strings; re-measure Release
+
+## Claude (2026-12-09 21:46)
+
+The mixer still adds about 70 ms per edit, so the text wasn't the main cost. Taking samples of the running test to see where the time actually goes:
+
+- *Bash*: Sample stacks during mixer edits
+
+## Claude (2026-12-09 21:47)
+
+I sampled the wrong process (the wrapper), and the Release build has no names to read anyway. Sampling the Debug build instead, which has them:
+
+- *Bash*: Sample Debug stacks during mixer edits
+- *Bash*: Read outputOf; find lookups in Engine::sync
+- *Bash*: Read isInside and the indexOf use
+- *Bash*: Give the engine sync a fast track lookup
+- *Bash*: Build both and re-measure Release
+
+## Claude (2026-12-09 21:50)
+
+An edit alone is now 30–60 ms in Release, but the mixer still adds about 90 ms. Sampling again, looking only at the mixer's part:
+
+- *Bash*: Sample stacks again, more often
+- *Bash*: Remove benchmark; run all tests
+
+## Claude (2026-12-09 21:57)
+
+All pass: 315 core and 352 app tests. The arrangement's drawing changed, so a render to check it looks the same:
+
+- *Bash*: Run renders
+- *Read*: /tmp/claude-0/s/674454995927/scratchpad/r/renders/62-keep-loaded.png
+
+## Claude (2026-12-09 22:00)
+
+Headers, folders and the folder lanes all draw as before. Writing decision 0175 and the change log, then committing.
+
+- *Bash*: Write docs, back up chat, commit, push
