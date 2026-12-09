@@ -307,6 +307,7 @@ From left to right:
 | **Scale** | The song's key and scale. Its notes are shaded in the piano roll (View > Shade the Scale in the Piano Roll) and chords are spelt for it. Click for **Root** and **Scale**, **Find the Scale from the Notes**, or **Random Scale** (any root and any scale but the one it is; one undo step). |
 | **Chord** | The chord you're playing on a MIDI keyboard, named as you play. |
 | **Making Music** | How long you've worked on this song. It counts while you edit, play, record, play a MIDI keyboard, press a key or move the mouse in Kalibre, and pauses after 3 minutes with nothing happening (8 minutes while the song plays); it then says **Paused**, and starts again with the next thing you do. The mouse counts only while Kalibre is the app in front: moving it in Safari doesn't. Right-click > **Pause the Timer After** chooses 1, 2, 3, 5, 10 or 15 minutes. Saved with the song. |
+| **Play Chords** | Click (it lights), then play chords on a MIDI keyboard: each chord you play and let go replaces the chord at the cursor in the chosen clips, or the Range tool's range, and the cursor moves on to the next. [Playing chords in](#playing-chords-in). Click again to stop. |
 | **Follow** | Click: the view scrolls to keep the playhead in sight. **Shift**-click: it turns the page instead, when the playhead reaches the right edge ("Follow: Page"). |
 | **CPU** | How busy the audio is: the highest in the last 2 seconds. Right-click > **Change the CPU Reading** for every 1 or 5 seconds. The mixer shows each track's share. |
 | **Delay** | How much the plug-ins delay the sound in all. Kalibre lines every track up by this much (plug-in delay compensation). |
@@ -846,6 +847,32 @@ plays, in exports too.
 ![The same notes coloured by pitch](guide/notes-by-pitch.png)
 
 ![A note pointed at: the Keys play it too, outlined](guide/doubling-lit.png)
+
+### Playing chords in
+
+**Play Chords** (the top bar, or **Edit > Play Chords to Revoice**) turns your
+MIDI keyboard into a way of rewriting harmony: choose clips (or draw a range
+with the Range tool, over several tracks), click **Play Chords**, and play.
+
+- Each chord you play counts when you let go of every key. It replaces the
+  chord at the cursor, and the cursor moves to the next chord. Click in the
+  ruler to go back to one. While the song plays, it replaces the chord where
+  the playhead was as you began the chord: play along to rewrite as it goes.
+- **MIDI clips**: each chord (notes starting together, two or more) moves to
+  the chord you played, every note to the nearest note of it, near where it
+  was. Play an inversion (E at the bottom of C major) and its lowest note
+  goes to the bottom. A melody's single notes are left as they are.
+- **Audio clips**: the piece under that chord is cut out and moved up or down
+  by as far as the root moved (from the chord that was there: the MIDI's,
+  else the harmony lane's, else the song's key), the nearer way, keeping its
+  tempo (Spectral warping). Audio can follow the root: it can't turn major
+  into minor. A single note is enough for audio.
+- The chord you played is written on the harmony lane, so you see the new
+  progression. Each chord is one undo step.
+- Where the chords are: the clips' own chords; with none (audio only), the
+  chords typed on the harmony lane; with none of those, each bar.
+
+![Play Chords on: the top bar's button lit, the message line saying where the next chord goes](guide/play-chords.png)
 
 ### Small note tools
 
@@ -2290,6 +2317,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Double an Octave Up / Down | | A copy of each chosen note an octave away. |
 | Remove Duplicate Notes | | Notes played twice together become one. |
 | Runs ▸ | | Add a Run…, Turn the Chosen Notes into a Run, Edit the Run…, Make the Run Ordinary Notes. |
+| Play Chords to Revoice | | The top bar's Play Chords: chords played on a MIDI keyboard replace the chosen clips' chords one after another. |
 | Join | ⌘J | The chosen clips on each track into one. |
 | Ripple Editing | | Deleting a clip pulls the later clips on its track back. |
 | Insert Bars at the Cursor… | | |

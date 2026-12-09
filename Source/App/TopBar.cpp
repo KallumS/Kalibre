@@ -24,7 +24,7 @@ void TopBar::Readout::paint (Graphics& g)
 
 TopBar::TopBar (Controller& ctrl) : c (ctrl)
 {
-    for (auto* b : { &follow, &tap, &random })
+    for (auto* b : { &playChords, &follow, &tap, &random })
     {
         addAndMakeVisible (b);
         b->onRightClick = [this] { showMenu(); };
@@ -84,6 +84,7 @@ TopBar::TopBar (Controller& ctrl) : c (ctrl)
         update();
     };
     tap.onClick = [this] { c.tapTempo(); };
+    playChords.onClick = [this] { c.setPlayChords (! c.playChords); update(); };
     // A click: a new song by chance; Shift-click: random tracks added to this one (0119).
     random.onClick = [this] { if (c.onRandomSong) c.onRandomSong (ModifierKeys::currentModifiers.isShiftDown()); };
     undoMessage.onClick = [this] { c.undo(); };
@@ -127,7 +128,7 @@ TopBar::~TopBar() { c.removeChangeListener (this); }
 const StringArray& TopBar::hideable()
 {
     static const StringArray names { "Loop", "Punch", "Click", "Count-in", "Position", "Tempo", "Tap", "Time Signature",
-                                     "Grid", "Scale", "Chord", "Timer", "Follow", "CPU", "Delay", "Song Versions", "Random" };
+                                     "Grid", "Scale", "Chord", "Timer", "Play Chords", "Follow", "CPU", "Delay", "Song Versions", "Random" };
     return names;
 }
 
@@ -136,7 +137,7 @@ static int widthOf (const String& name)
 {
     static const std::map<String, int> w { { "Loop", 52 }, { "Punch", 64 }, { "Click", 56 }, { "Count-in", 82 }, { "Position", 130 },
                                            { "Tempo", 80 }, { "Tap", 46 }, { "Time Signature", 56 }, { "Grid", 64 }, { "Scale", 150 },
-                                           { "Chord", 170 }, { "Timer", 104 }, { "Follow", 70 }, { "CPU", 56 }, { "Delay", 76 }, { "Song Versions", 64 }, { "Random", 80 } };
+                                           { "Chord", 170 }, { "Timer", 104 }, { "Play Chords", 104 }, { "Follow", 70 }, { "CPU", 56 }, { "Delay", 76 }, { "Song Versions", 64 }, { "Random", 80 } };
     auto it = w.find (name);
     return it == w.end() ? 0 : it->second;
 }
@@ -193,8 +194,8 @@ void TopBar::paint (Graphics& g)
 
 Component* TopBar::itemNamed (const String& name)
 {
-    static const char* names[] { "Position", "Tempo", "Tap", "Time Signature", "Grid", "Scale", "Chord", "Timer", "Follow", "CPU", "Delay", "Random" };
-    Component* items[] { &position, &tempo, &tap, &signature, &grid, &scale, &chord, &timer, &follow, &load, &cpu, &random };
+    static const char* names[] { "Position", "Tempo", "Tap", "Time Signature", "Grid", "Scale", "Chord", "Timer", "Play Chords", "Follow", "CPU", "Delay", "Random" };
+    Component* items[] { &position, &tempo, &tap, &signature, &grid, &scale, &chord, &timer, &playChords, &follow, &load, &cpu, &random };
     if (name == "Song Versions") return &songOne;   // songTwo follows it
     for (size_t i = 0; i < std::size (names); ++i) if (name == names[i]) return items[i];
     return nullptr;
@@ -245,6 +246,12 @@ void TopBar::resized()
     {
         const int fw = follow.idealWidth();
         follow.setBounds (r.removeFromRight (fw).withSizeKeepingCentre (fw, ch));
+        r.removeFromRight (gap);
+    }
+    if (shown ("Play Chords"))
+    {
+        const int pw = playChords.idealWidth();
+        playChords.setBounds (r.removeFromRight (pw).withSizeKeepingCentre (pw, ch));
         r.removeFromRight (gap);
     }
     // The timer just right of the chord (0091), its room kept before the chord takes the rest.
@@ -346,6 +353,7 @@ void TopBar::update()
     if (undoMessage.isVisible() != undoable) undoMessage.setVisible (undoable);
 
     follow.setToggleState (c.followPlayback, dontSendNotification);
+    playChords.setToggleState (c.playChords, dontSendNotification);
     const auto followText = c.followPlayback && c.followPages ? String ("Follow: Page") : String ("Follow");
     if (follow.getButtonText() != followText) { follow.setButtonText (followText); resized(); }
     {

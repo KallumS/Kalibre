@@ -177,6 +177,12 @@ public:
     bool stepRest();                // the - key: a rest as long as the length chosen
     void sayStepInput();
 
+    // Play Chords (0177): each chord played on a MIDI keyboard replaces the next chord of
+    // the chosen clips or the Range tool's range (MIDI fitted, audio transposed by its root).
+    bool playChords = false;
+    void setPlayChords (bool on);
+    void chordKey (int pitch, int velocity, bool on);   // a key played in, as the engine tells it
+
     // Choose the chosen clip's notes by what they are (decision 0075); `only`, one editor's.
     void selectNotes (noteselect::What, std::optional<NoteFrom> only = std::nullopt);
     // Each voice of the clips' chords to a track of its own, one undo step (0075).
@@ -626,6 +632,16 @@ public:
     std::map<Id, double> trackPeakLoad;
 
 private:
+    // Play Chords: what it works on (the tracks and the stretch chosen when it was turned
+    // on, or when the choice changed since), the keys held and those of the chord so far.
+    struct ChordScope { std::vector<Id> tracks; Tick from = 0, to = 0; std::set<Id> chosen; std::vector<Id> rangeTracks; Tick rangeFrom = 0, rangeTo = 0; };
+    ChordScope chordScope;
+    std::set<int> chordHeld;
+    std::vector<int> chordPlayed;
+    Tick chordAt = 0;
+    bool takeChordScope();                 // false when nothing is chosen
+    std::set<Id> chordClips() const;
+    void playedChord();
     std::optional<Project> readDawProject (const juce::File&, int& unmatched, std::vector<std::string>& leftOut);
     std::optional<TempoMap> halfTimeTempo;
     void endHalfTime();

@@ -69,6 +69,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   a track no longer starts a thread of its own until it records, so big
   songs open and close quickly (on Windows, closing one took minutes)
   (0175).
+- New: **Play Chords** in the top bar: choose clips or a range and play
+  chords on a MIDI keyboard; each one replaces the next chord there, MIDI
+  revoiced to it and audio transposed by its root, written on the harmony
+  lane (0177).
 - New: right-click a folder named for a family (Strings, Brass, Woodwinds…)
   and **Move the Strings Tracks Here** moves every track outside a folder
   of that family into it, in score order; the names are the Orchestration

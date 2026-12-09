@@ -339,6 +339,13 @@ int main (int argc, char** argv)
             shoot ("63-run-tool");
             c.chooseTool (tools::Area::Roll, tools::Tool::Select);
             c.dismiss();
+            // Play Chords on (0177): the top bar's button lit, the harmony lane's chords those played.
+            c.playChords = true;
+            c.say ("Am at 2.1.000. Next: 3.1.000.", false, true);
+            c.viewChanged();
+            shoot ("65-play-chords");
+            c.playChords = false;
+            c.dismiss();
             c.cc1AsDynamics = false;
             window.lowerHeight = 320;
             edit::removeTrack (c.project, fl);

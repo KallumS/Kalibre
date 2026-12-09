@@ -324,6 +324,8 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                 runsMenu.addItem (item ("Make the Run Ordinary Notes", [this] { if (const auto* r = c.chosenRun()) c.runToNotes (r->id); }, {}, c.chosenRun() != nullptr));
                 m.addSubMenu ("Runs", runsMenu, c.selectedClip != 0);
             }
+            // Each chord played on a MIDI keyboard replaces the next of the chosen clips' (0177).
+            m.addItem (item ("Play Chords to Revoice", [this] { c.setPlayChords (! c.playChords); }, {}, true, c.playChords));
             m.addItem (item ("Join", [this] { c.join (c.selectedClips); }, k ("join"), c.selectedClips.size() > 1));   // 0141
             m.addSeparator();
             // The song's shape (decision 0037).

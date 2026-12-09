@@ -380,6 +380,13 @@ void Engine::incoming (const String& from, const MidiMessage& m)
         MessageManager::callAsync ([this, alive = std::weak_ptr<bool> (aliveToken), pitch, velocity, on] { if (! alive.expired() && onStepKey) onStepKey (pitch, velocity, on); });
     }
 
+    if (chordInputOn.load() && (m.isNoteOn() || m.isNoteOff()))
+    {
+        const int pitch = m.getNoteNumber(), velocity = m.getVelocity();
+        const bool on = m.isNoteOn();
+        MessageManager::callAsync ([this, alive = std::weak_ptr<bool> (aliveToken), pitch, velocity, on] { if (! alive.expired() && onChordKey) onChordKey (pitch, velocity, on); });
+    }
+
     auto queued = m;
     queued.setTimeStamp (Time::getMillisecondCounterHiRes() * 0.001);
     player.getMidiMessageCollector().addMessageToQueue (queued);

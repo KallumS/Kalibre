@@ -178,3 +178,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0174. Import DAWproject Tracks: another program's song added to the open one](0174-import-dawproject-tracks.md)
 - [0175. Up to 5000 tracks](0175-up-to-5000-tracks.md)
 - [0176. A folder named for a family gathers that family's tracks](0176-a-folder-gathers-its-family.md)
+- [0177. Play Chords: chords played on a keyboard revoice the chosen clips](0177-play-chords-to-revoice.md)

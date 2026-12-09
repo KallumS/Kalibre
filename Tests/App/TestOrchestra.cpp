@@ -468,6 +468,58 @@ TEST ("a folder named Strings gathers the string tracks from outside folders, on
     CHECK (c.messageIsWarning);
 }
 
+TEST ("play chords: chords played on a keyboard revoice the chosen clip's chords one after another, each one undo step; audio follows the root (0177)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id pad = edit::addTrack (c.project, TrackKind::Track, "Pad");
+    const Id clip = edit::addMidiClip (c.project, pad, 0, PPQ * 8);
+    for (int bar = 0; bar < 2; ++bar)
+        for (int pitch : { 60, 64, 67 }) edit::addNote (c.project, clip, { 0, (Tick) bar * PPQ * 4, PPQ * 4, pitch });
+    c.refresh();
+    c.selectClip (clip);
+    c.locate (0);
+    c.setPlayChords (true);
+    CHECK (c.playChords);
+    CHECK (engine.chordInputOn.load());
+    auto play = [&] (std::vector<int> keys)
+    {
+        for (int k : keys) engine.playIn (MidiMessage::noteOn (1, k, (uint8) 100));
+        for (int k : keys) engine.playIn (MidiMessage::noteOff (1, k));
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+    };
+    auto classesAt = [&] (Tick start)
+    {
+        std::set<int> out;
+        for (auto& n : c.project.clip (clip)->midi.notes) if (n.start == start) out.insert (n.pitch % 12);
+        return out;
+    };
+    const auto steps = c.history.size();
+    play ({ 57, 60, 64 });   // A minor
+    CHECK ((classesAt (0) == std::set<int> { 9, 0, 4 }));
+    CHECK_EQ (c.history.size(), steps + 1);
+    CHECK_EQ (c.history.undoLabel(), std::string ("Play a Chord"));
+    CHECK_EQ (c.cursor, PPQ * 4);   // on to the next chord
+    play ({ 53, 57, 60 });   // F
+    CHECK ((classesAt (PPQ * 4) == std::set<int> { 5, 9, 0 }));
+    CHECK (c.message.contains ("last"));
+    c.undo();
+    CHECK ((classesAt (PPQ * 4) == std::set<int> { 0, 4, 7 }));
+    // Off: keys are only heard.
+    c.setPlayChords (false);
+    play ({ 55, 59, 62 });
+    CHECK ((classesAt (0) == std::set<int> { 9, 0, 4 }));
+    CHECK (! engine.chordInputOn.load());
+    // Nothing chosen: it says how to begin.
+    c.selectedClips.clear();
+    c.selectedClip = 0;
+    c.setPlayChords (true);
+    CHECK (c.messageIsWarning);
+    c.setPlayChords (false);
+}
+
 TEST ("seamless loops: the loop with its tail folded in, loop points in the file, and the range with its tail")
 {
     PluginManager plugins;
