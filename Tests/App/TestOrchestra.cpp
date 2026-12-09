@@ -355,7 +355,8 @@ TEST ("library database: an instrument added to a track gets its library's setti
     // Remembered from a track as it's set up.
     c.project.track (t)->delayMs = -30;
     CHECK (c.rememberLibrarySettings (t, "Kalibre Synth"));
-    CHECK_EQ (*c.libraryDatabase().entries.front().delayMs, -30.0);
+    const auto remembered = c.libraryDatabase();   // kept: a reference into a temporary dangled (the Mac read 0)
+    CHECK (! remembered.entries.empty() && remembered.entries.front().delayMs && *remembered.entries.front().delayMs == -30.0);
     // Shared and brought back in.
     const auto shared = folder().getChildFile ("Library").getChildFile ("Shared.json");
     CHECK (c.exportLibraryDatabase (shared));
