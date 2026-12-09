@@ -211,8 +211,14 @@ void PianoRoll::paint (Graphics& g)
         g.reduceClipRegion (area);
         const auto& notes = clip->midi.notes;
         const auto trackCol = track ? Colour (track->colour) : theme::control;
-        // What each note is in its chord, when shown (0157).
-        const auto tones = c.showChordTones ? notetools::chordTones (c.project, clip->id) : std::map<Id, std::string> {};
+        // What each note is in its chord, when shown (0157): again only when the song or the clip changed.
+        if (c.showChordTones)
+        {
+            const auto stamp = ((juce::uint64) c.changeCount << 32) ^ ((juce::uint64) c.project.nextId << 8) ^ (juce::uint64) clip->id;
+            if (stamp != tonesFor) { tones = notetools::chordTones (c.project, clip->id); tonesFor = stamp; }
+        }
+        else tonesFor = 0;
+        const auto& shownTones = tones;
         for (auto& n : notes)
         {
             Note shown = n;
@@ -243,7 +249,7 @@ void PianoRoll::paint (Graphics& g)
             }
             // Its chord tone, a badge at its end: the chord's own tones bright, extensions quieter.
             float badgeWidth = 0;
-            if (const auto tone = tones.find (n.id); tone != tones.end() && r.getWidth() > 14 && rowHeight >= 9)
+            if (const auto tone = shownTones.find (n.id); c.showChordTones && tone != shownTones.end() && r.getWidth() > 14 && rowHeight >= 9)
             {
                 g.setFont (theme::font (jmin (10.0f, rowHeight - 2)));
                 const auto label = String (tone->second);

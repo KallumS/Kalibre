@@ -85,6 +85,9 @@ private:
     juce::String laneName() const;
     Project velocityBefore;
     Id shownClip = 0;
+    // What each note is in its chord (0157), worked out when the song or the clip changes, not each repaint.
+    std::map<Id, std::string> tones;
+    juce::uint64 tonesFor = 0;
     juce::Point<int> downAt;
     bool pastThreshold = false;
 

@@ -656,9 +656,10 @@ std::set<Id> Controller::tracksToPark() const
     std::set<Id> out;
     if (! adaptiveLoading) return out;
     // Tracks fed by another (instrument outputs, a Note Splitter's) and sidechain sources play though empty.
-    std::set<Id> fed;
+    std::set<Id> fed, sourcedDevices;
     for (auto& t : project.tracks)
     {
+        if (t.sourceDevice != 0) sourcedDevices.insert (t.sourceDevice);
         for (auto& d : t.devices)
         {
             for (auto m : d.midiTo) fed.insert (m);
@@ -673,10 +674,7 @@ std::set<Id> Controller::tracksToPark() const
         const bool hasInstrument = std::any_of (t.devices.begin(), t.devices.end(), [] (const Device& d) { return d.role == DeviceRole::Instrument && d.active; });
         if (! hasInstrument) continue;
         // An instrument whose outputs other tracks play stays.
-        bool sourced = false;
-        for (auto& x : project.tracks)
-            for (auto& d : t.devices) sourced = sourced || x.sourceDevice == d.id;
-        if (! sourced) out.insert (t.id);
+        if (std::none_of (t.devices.begin(), t.devices.end(), [&] (const Device& d) { return sourcedDevices.count (d.id) > 0; })) out.insert (t.id);
     }
     return out;
 }
