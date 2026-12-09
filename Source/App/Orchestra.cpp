@@ -115,8 +115,10 @@ void Controller::duplicateTracks (const std::vector<Id>& ids, int copies)
             if (! t) continue;
             const auto base = t->name;
             Id last = id;
-            // Numbered on from the track's own name: Horn 1 makes Horn 2, Horn 3...
+            // Numbered on from the track's own name: Horn 1 makes Horn 2, Horn 3...; a name with
+            // no number becomes the first of them (the UAT: Horn beside Horn 2).
             const auto names = notetools::numberedNames (base, copies + 1);
+            if (auto* original = p.track (id); original && original->name != names.front()) original->name = names.front();
             for (int k = 0; k < copies; ++k)
             {
                 const Id copy = edit::duplicateTrack (p, last);
@@ -385,8 +387,22 @@ void Controller::saveLibraryDatabase (const librarydb::Database& db)
 
 String Controller::libraryNameFor (Id track) const
 {
+    // The instrument's own name first (the UAT: the track's name was offered); a sampler's
+    // is the one to change to the library's.
     const auto* t = project.track (track);
-    return t ? String (t->name) : String();
+    if (! t) return {};
+    for (auto& d : t->devices) if (d.role == DeviceRole::Instrument) return String (d.plugin.name);
+    return String (t->name);
+}
+
+String Controller::trackFootnote (Id track) const
+{
+    const auto* t = project.track (track);
+    if (! t) return {};
+    if (t->isFolder()) return String ((int) project.childrenOf (track).size()) + " inside";
+    if (t->frozen) return "Frozen";
+    if (parked.count (track)) return "Unloaded until chosen";   // 0167
+    return {};
 }
 
 bool Controller::applyLibrarySettings (Id track, bool quietIfNone)
@@ -509,7 +525,7 @@ bool Controller::exportJob (const ExportJob& j, const File& folder)
             return exportAudio (sub.getChildFile (safeName (song) + ext), o, true);
         }
         case ExportJob::What::Midi:       return exportMidi (folder.getChildFile (base + ".mid"));
-        case ExportJob::What::MusicXml:   return exportMusicXml (folder.getChildFile (base + ".musicxml"));
+        case ExportJob::What::MusicXml:   return exportMusicXml (folder.getChildFile (base + ".musicxml"), true);   // every track, whatever's chosen
         case ExportJob::What::AddingStems:
         {
             // Every track without the master's effects, and the rest in a file of its own:
@@ -547,6 +563,9 @@ bool Controller::exportJob (const ExportJob& j, const File& folder)
                 AudioBuffer<float> stem;
                 double r2 = 0;
                 if (! readAudio (out, stem, r2)) continue;
+                // A track with nothing to play (a return heard only through what sends to it, an
+                // empty track) isn't a file of its own: silence adds nothing (the UAT).
+                if (stem.getMagnitude (0, stem.getNumSamples()) == 0.0f) { out.deleteFile(); continue; }
                 for (int ch = 0; ch < mix.getNumChannels(); ++ch)
                     for (int i = 0; i < jmin (mix.getNumSamples(), stem.getNumSamples()); ++i)
                         total[(size_t) ch * (size_t) mix.getNumSamples() + (size_t) i] += stem.getSample (jmin (ch, stem.getNumChannels() - 1), i);
@@ -602,13 +621,17 @@ bool Controller::runExportQueue (const File& folder)
     if (project.exportQueue.empty()) { say ("The export queue is empty: add the exports you want to do again first.", true); return false; }
     bool ok = true;
     int done = 0;
+    StringArray warnings;   // what an export warned of is kept, not covered by the next (the UAT: a mix that clipped)
     for (auto& j : project.exportQueue)
     {
         if (onExportProgress) onExportProgress ((float) done / (float) project.exportQueue.size());
-        ok = exportJob (j, folder) && ok;
+        const bool fine = exportJob (j, folder);
+        ok = fine && ok;
+        if (messageIsWarning || ! fine) warnings.add (String (j.name) + ": " + message);
         ++done;
     }
-    if (ok) say ("Did every export in the queue (" + String (done) + ") into " + folder.getFullPathName() + ".");
+    if (warnings.isEmpty()) say ("Did every export in the queue (" + String (done) + ") into " + folder.getFullPathName() + ".");
+    else say ("Did the exports in the queue (" + String (done) + ") into " + folder.getFullPathName() + ", but " + warnings.joinIntoString (" ") , true);
     return ok;
 }
 

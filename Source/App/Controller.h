@@ -282,7 +282,8 @@ public:
     bool exportMidi (const juce::File&);
     // MusicXML (decision 0057): the chosen tracks (or every track with MIDI) out;
     // a score (.musicxml, .xml or zipped .mxl) in, a track for each part.
-    bool exportMusicXml (const juce::File&);
+    // `everyTrack`: every track with MIDI, whatever's chosen (the export queue's).
+    bool exportMusicXml (const juce::File&, bool everyTrack = false);
     bool importMusicXml (const juce::File&);
     // DAWproject (decision 0077): the song as a .dawproject for Bitwig, Studio One,
     // Cubase and others, its audio inside; and one opened as a new song.
@@ -593,7 +594,9 @@ public:
     bool rememberLibrarySettings (Id track, const juce::String& library);
     int importLibraryDatabase (const juce::File&);
     bool exportLibraryDatabase (const juce::File&);
-    juce::String libraryNameFor (Id track) const;   // a first guess: the track's name
+    juce::String libraryNameFor (Id track) const;   // a first guess: the instrument's name, else the track's
+    // What a track's header says under its name: "3 inside", "Frozen", "Unloaded until chosen".
+    juce::String trackFootnote (Id track) const;
     // The export queue (0165): every export kept with the song, done in one go.
     bool runExportQueue (const juce::File& folder);
     bool exportJob (const ExportJob&, const juce::File& folder);

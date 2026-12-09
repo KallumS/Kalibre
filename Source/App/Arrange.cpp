@@ -125,11 +125,7 @@ void TrackHeader::paint (Graphics& g)
 
 String TrackHeader::footnote() const
 {
-    const auto* t = c.project.track (id);
-    if (! t) return {};
-    if (t->isFolder()) return String ((int) c.project.childrenOf (id).size()) + " inside";
-    if (t->frozen) return "Frozen";
-    return {};
+    return c.trackFootnote (id);
 }
 
 void TrackHeader::resized()

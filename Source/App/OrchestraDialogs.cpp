@@ -255,7 +255,9 @@ void exportQueue (Controller& c, std::unique_ptr<FileChooser>& chooser)
         if (r == 1) addExport (c, [&c, &chooser] { exportQueue (c, chooser); });
         if (r == 2)
         {
+            const String gone = c.project.exportQueue.empty() ? String() : String (c.project.exportQueue.back().name);
             c.apply ("Take Out of the Export Queue", [] (Project& p) { if (! p.exportQueue.empty()) p.exportQueue.pop_back(); });
+            c.say ("Took " + gone.quoted() + " out of the export queue.", false, true);   // with Undo (the UAT)
             exportQueue (c, chooser);
         }
         if (r == 3)

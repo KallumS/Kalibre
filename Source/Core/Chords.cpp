@@ -432,6 +432,10 @@ int revoice (Project& p, const std::set<Id>& clips, Tick from, Tick to, Revoice 
         {
             const Tick at = base + c->midi.notes[g.front()].start;
             if (at < from || at >= to) continue;
+            // A note on its own isn't a chord: a melody's notes stay where they are (the UAT).
+            std::set<int> pitchesHere;
+            for (auto i : g) pitchesHere.insert (c->midi.notes[i].pitch);
+            if (pitchesHere.size() < 2) continue;
             Group group { at, id, {} };
             for (auto i : g) group.notes.push_back (c->midi.notes[i].id);
             groups.push_back (group);

@@ -275,13 +275,13 @@ bool Controller::importVideo (const File& f, Tick at)
 
 //==============================================================================
 // MusicXML (decision 0057).
-bool Controller::exportMusicXml (const File& f)
+bool Controller::exportMusicXml (const File& f, bool everyTrack)
 {
     // The chosen tracks that have MIDI, or every track that has.
     auto hasMidi = [] (const Track& t) { for (auto& cl : t.clips()) if (cl.isMidi()) return true; return false; };
     std::vector<Id> ids;
     for (auto& t : project.tracks)
-        if (hasMidi (t) && std::find (selectedTracks.begin(), selectedTracks.end(), t.id) != selectedTracks.end()) ids.push_back (t.id);
+        if (hasMidi (t) && ! everyTrack && std::find (selectedTracks.begin(), selectedTracks.end(), t.id) != selectedTracks.end()) ids.push_back (t.id);
     if (ids.size() < 2)
     {
         ids.clear();

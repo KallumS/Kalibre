@@ -428,3 +428,86 @@ TEST ("track presets: saved from the song and loaded into another, beside the ch
     CHECK_EQ (c.history.undoLabel(), std::string ("Load Track Preset My Strings"));
 }
 
+
+TEST ("UAT 9 December: a library's name is first guessed from the instrument; duplicating numbers the original too")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Lead");
+    edit::addDevice (c.project, t, synth(), DeviceRole::Instrument);
+    const Id horn = edit::addTrack (c.project, TrackKind::Track, "Horn");
+    c.refresh();
+    CHECK_EQ (c.libraryNameFor (t), String ("Kalibre Synth"));
+    CHECK_EQ (c.libraryNameFor (horn), String ("Horn"));   // no instrument: its name
+    c.duplicateTracks ({ horn }, 2);
+    std::vector<std::string> names;
+    for (auto& x : c.project.tracks) names.push_back (x.name);
+    CHECK ((names == std::vector<std::string> { "Lead", "Horn 1", "Horn 2", "Horn 3" }));
+    CHECK_EQ (c.history.undoLabel(), std::string ("Duplicate Tracks 2 Times"));
+    // A track already numbered isn't renamed.
+    c.duplicateTracks ({ c.project.tracks[3].id }, 1);
+    CHECK_EQ (c.project.tracks[4].name, std::string ("Horn 4"));
+    CHECK_EQ (c.project.tracks[3].name, std::string ("Horn 3"));
+}
+
+TEST ("UAT 9 December: the export queue keeps a warning, writes every track's notation, and leaves out silent stems")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    songIn (c, "QueueUat");
+    const Id loud = edit::addTrack (c.project, TrackKind::Track, "Loud");
+    edit::addClip (c.project, loud, audioClip (clickFile ("queue-loud", 0.2), 0, PPQ * 4));
+    edit::addDevice (c.project, loud, gain (12.0f), DeviceRole::AudioFx);   // clips a 24-bit mix
+    edit::addTrack (c.project, TrackKind::Track, "Empty");
+    std::vector<Id> midi;
+    for (auto* name : { "Flute", "Oboe", "Cello" })
+    {
+        const Id t = edit::addTrack (c.project, TrackKind::Track, name);
+        const Id clip = edit::addMidiClip (c.project, t, 0, PPQ * 4);
+        Note n; n.start = 0; n.length = PPQ; n.pitch = 60; edit::addNote (c.project, clip, n);
+        midi.push_back (t);
+    }
+    c.selectedTracks = { midi[0], midi[1] };   // chosen at the time; the queue takes every track
+    c.refresh();
+    ExportJob mix; mix.name = "Mix"; mix.ringOut = false;
+    ExportJob score; score.name = "Score"; score.what = ExportJob::What::MusicXml;
+    ExportJob stems; stems.name = "Stems"; stems.what = ExportJob::What::AddingStems; stems.ringOut = false;
+    c.project.exportQueue = { mix, score, stems };
+    const auto out = folder().getChildFile ("QueueUat").getChildFile ("Exports");
+    c.runExportQueue (out);
+    CHECK (c.messageIsWarning);
+    CHECK (c.message.contains ("clips"));
+    const auto xml = out.getChildFile ("QueueUat - Score.musicxml").loadFileAsString();
+    CHECK (xml.contains ("Flute") && xml.contains ("Oboe") && xml.contains ("Cello"));
+    const auto files = out.getChildFile ("QueueUat - Stems").findChildFiles (File::findFiles, false, "*.wav");
+    StringArray names;
+    for (auto& f : files) names.add (f.getFileNameWithoutExtension());
+    CHECK (! names.contains ("Empty"));
+    CHECK (names.contains ("Loud"));
+    // Taken out of the queue: said, with Undo.
+    c.apply ("Take Out of the Export Queue", [] (Project& p) { p.exportQueue.pop_back(); });
+    CHECK_EQ (c.project.exportQueue.size(), (size_t) 2);
+}
+
+TEST ("UAT 9 December: a track waiting unloaded says so on its header")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id a = edit::addTrack (c.project, TrackKind::Track, "Piano");
+    const Id b = edit::addTrack (c.project, TrackKind::Track, "Celesta");
+    edit::addDevice (c.project, b, synth(), DeviceRole::Instrument);
+    edit::addMidiClip (c.project, a, 0, PPQ * 4);
+    c.focusTrack = a;
+    c.selectedTracks = { a };
+    c.adaptiveLoading = true;
+    c.refresh();
+    CHECK_EQ (c.trackFootnote (b), String ("Unloaded until chosen"));
+    CHECK (c.trackFootnote (a).isEmpty());
+    c.adaptiveLoading = false;
+}

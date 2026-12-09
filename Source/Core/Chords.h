@@ -14,7 +14,8 @@
     - Smooth Voice Leading: each chord after the first voiced as near as it can
       be to the one before, its own notes kept (only their octaves move).
 
-    A chord here is the notes that start together (noteselect::chords).
+    A chord here is the notes that start together (noteselect::chords), two
+    pitches at least: a melody's single notes are left as they are.
 
     No JUCE in here.
 */

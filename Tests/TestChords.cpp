@@ -126,3 +126,17 @@ TEST ("chords: the notes under chords revoiced, one undo step each")
     CHECK_EQ (revoice (p, { c }, 0, PPQ * 8, Revoice::VoiceLeading), 1);
     CHECK (pitchesAt (PPQ * 4) == std::vector<int> ({ 65, 69, 74 }));
 }
+
+TEST ("chords: revoicing leaves single notes alone: a melody isn't a chord (the UAT)")
+{
+    Project p;
+    const Id t = edit::addTrack (p, TrackKind::Track, "Violins");
+    const Id c = edit::addMidiClip (p, t, 0, PPQ * 8);
+    int i = 0;
+    for (int pitch : { 69, 62, 77 }) { Note n; n.start = (Tick) i++ * PPQ; n.length = PPQ / 2; n.pitch = pitch; edit::addNote (p, c, n); }   // a leap down, then up
+    for (auto how : { Revoice::InvertUp, Revoice::Open, Revoice::Close, Revoice::VoiceLeading })
+        CHECK_EQ (revoice (p, { c }, 0, PPQ * 8, how), 0);
+    std::vector<int> ps;
+    for (auto& n : p.clip (c)->midi.notes) ps.push_back (n.pitch);
+    CHECK ((ps == std::vector<int> { 69, 62, 77 }));
+}
