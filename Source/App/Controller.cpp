@@ -621,6 +621,17 @@ String Controller::describeClip (const Clip& c) const
 
 String Controller::infoLine() const
 {
+    // A note pointed at that others double says who (0157), whatever's chosen.
+    if (const auto* clip = project.clip (hoveredClip); clip && clip->isMidi() && hoveredNote != 0 && ! doubling.empty())
+    {
+        auto s = describeNotes (*clip, { hoveredNote });
+        StringArray same, octaves;
+        for (auto& d : doubling)
+            if (const auto* t = project.track (d.track)) (d.exact ? same : octaves).add (String (t->name));
+        if (s.isNotEmpty())
+            return s + ui::u8 (" \xc2\xb7 ") + "Doubled by " + same.joinIntoString (", ")
+                 + (same.isEmpty() || octaves.isEmpty() ? String() : String (", ")) + (octaves.isEmpty() ? String() : octaves.joinIntoString (", ") + " in octaves");
+    }
     if (const auto* clip = project.clip (selectedClip); clip && clip->isMidi() && ! selectedNotes.empty())
     {
         const auto s = describeNotes (*clip, selectedNotes);
@@ -657,16 +668,7 @@ String Controller::infoLine() const
     {
         if (hoveredNote != 0 && clip->isMidi())
         {
-            auto s = describeNotes (*clip, { hoveredNote });
-            // Who doubles it (0157).
-            if (s.isNotEmpty() && ! doubling.empty())
-            {
-                StringArray same, octaves;
-                for (auto& d : doubling)
-                    if (const auto* t = project.track (d.track)) (d.exact ? same : octaves).add (String (t->name));
-                s << ui::u8 (" \xc2\xb7 ") << "Doubled by " << (same.isEmpty() ? String() : same.joinIntoString (", "))
-                  << (same.isEmpty() || octaves.isEmpty() ? String() : String (", ")) << (octaves.isEmpty() ? String() : octaves.joinIntoString (", ") + " in octaves");
-            }
+            const auto s = describeNotes (*clip, { hoveredNote });
             if (s.isNotEmpty()) return s;
         }
         return describeClip (*clip);

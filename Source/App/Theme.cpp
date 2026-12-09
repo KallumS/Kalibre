@@ -639,8 +639,8 @@ Colour velocityColour (int velocity)
 Colour pitchColour (int pitch)
 {
     const int pc = ((pitch % 12) + 12) % 12;
-    // A fifth apart round the circle, so neighbouring keys differ most.
-    return Colour::fromHSV ((float) ((pc * 7) % 12) / 12.0f, 0.42f, 0.9f, 1.0f);
+    // Round the circle by semitone: a chord's third and fifth are far from its root.
+    return Colour::fromHSV ((float) pc / 12.0f, 0.42f, 0.9f, 1.0f);
 }
 } // namespace kal::theme
 
