@@ -269,8 +269,11 @@ TEST ("seamless loops: the loop with its tail folded in, loop points in the file
     c.project = Project();
     songIn (c, "Loop");
     const Id a = edit::addTrack (c.project, TrackKind::Track, "Pad");
-    // A long sound across the loop's end: what rings past it comes round to its start.
-    edit::addClip (c.project, a, audioClip (clickFile ("loop-a", 0.9), 0, PPQ * 4));
+    // A note held to the loop's end: its release rings past it, and comes round to its start.
+    edit::addDevice (c.project, a, synth(), DeviceRole::Instrument);
+    const Id clip = edit::addMidiClip (c.project, a, 0, PPQ * 2);
+    Note n; n.start = PPQ; n.length = PPQ; n.pitch = 60; n.velocity = 120;
+    edit::addNote (c.project, clip, n);
     c.project.loop = { 0, PPQ * 2, true };   // one second at 120 BPM
     c.refresh();
     ExportJob j;
