@@ -9,6 +9,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 9 December 2026
+
+- New: `docs/research/ECLECTIC.md`, ideas from Orchestral Tools' new DAW
+  ECLECTIC that could come to Kalibre, best fits first, with a link to
+  every page of its manual. Nothing in Kalibre changed.
+
 ## 4 December 2026
 
 - New: **Audio Gen** (Add > Kalibre > Instruments; 0156): a drum machine of
