@@ -100,10 +100,10 @@ Busy** needs a busy computer.
 
 | # | Found |
 | --- | --- |
-| 10 | Clicking where the queue's Add an Export… had been, once the list grew wider, pressed Take the Last One Out: the buttons move with the list. A person sees them; it says so now (9) and Undo brings it back. |
-| 11 | After Transpose, or a run added above the view, the piano roll doesn't scroll to show the notes. |
+| 10 | Clicking where the queue's Add an Export… had been, once the list grew wider, pressed Take the Last One Out: the buttons move with the list. A person sees them; it says so now (9) and Undo brings it back. **Since fixed, as the musician asked (0170):** the window is one size and its buttons stay put. |
+| 11 | After Transpose, or a run added above the view, the piano roll doesn't scroll to show the notes. **Since fixed, as the musician asked (0170):** it scrolls to notes moved or added out of view. |
 | 12 | A7's C♯ is spelt D♭ in D minor (Kalibre spells chromatic notes from the song's scale). |
-| 13 | The track header's right-click menu doesn't have the new track items (Library Settings, Playable Range…, Carry On); they're in the Track menu. |
+| 13 | The track header's right-click menu doesn't have the new track items (Library Settings, Playable Range…, Carry On); they're in the Track menu. **The musician's answer: leave it so (0170).** |
 | 14 | The window is busy while the queue exports, with no progress shown until it's done. |
 | 15 | Five Kalibre Synths at 0 dB clip the mix: mixed down (−9 dB each, master −3 dB). |
 | 16 | The run's seven notes over four beats: 4/7 of a beat apart, so the score squares them. A run that long is better in fewer beats. |

@@ -439,7 +439,8 @@ stutter on one beat.
 | **I/O** | Where the track listens and where it plays to (below). | |
 | **M** | Mute. | Also M on the keyboard, for the chosen tracks. |
 | **S** | Solo. | Also S on the keyboard. |
-| **R** (arm) | Click: arm for audio (red). Right-click: for MIDI (blue). Shift-click: both. Shift-right-click: MIDI as it comes in, before any plug-in ("In"). The same again disarms. | [Section 11](#11-recording). |
+| **R** (arm) | Click: arm for audio (red). Right-click: for MIDI (blue). Shift-click: both. Shift-right-click: MIDI as it comes in, before any plug-in ("In"). The same again disarms. | [Section 11](#11-recording). Not on Clip Launcher or FX tracks. |
+| **L** (Keep Loaded) | Lit: the track's plug-ins are never unloaded or frozen for you. | Only while **Load Instruments Only When Needed** or **Freeze Tracks When the Computer Is Busy** is on, on tracks they could act on ([Loading and freezing as needed](#loading-and-freezing-as-needed)). |
 
 **⌥ Option-click** any header button to add the track to the choice instead
 of pressing the button.
@@ -2487,17 +2488,18 @@ These aren't in the Keys list: they belong to where you are.
 | Drag onto a folder | Put it in the folder. |
 | ⌥ Option-click a button | Add the track to the choice instead. |
 | Arm: click / right-click / Shift-click / Shift-right-click | Audio / MIDI / both / MIDI input. |
+| Click **L** | Keep the track loaded (lit), or let it be unloaded and frozen as needed again. |
 | Right-click under the tracks | Add a track. |
 
 ### Clips
 
 | Gesture | Does |
 | --- | --- |
-| Double-click an empty lane | A new one-bar MIDI clip. |
+| Double-click an empty lane | A new one-bar MIDI clip (on an FX track, a clip that switches its effects on). |
 | Click | Choose. |
 | Drag | Move. **⌥** copies; **⌘** off the grid. |
 | Drag an edge | Trim. |
-| Drag a top corner handle (audio) | Fade in or out. |
+| Drag a top corner handle (audio, FX clips) | Fade in or out; on an FX clip, its effects. |
 | Drag a warp marker | Move that moment of the audio. |
 | Right-click | The clip menu. |
 | Drag across a take's lane | Use that take there. |
@@ -2519,7 +2521,9 @@ These aren't in the Keys list: they belong to where you are.
 ### Editors
 
 The piano roll, drums, steps, Euclidean and notation have their own tables in
-[Section 7](#7-writing-notes-the-editors).
+[Section 7](#7-writing-notes-the-editors). With the piano roll's **Run** tool:
+drag for a run, drag a run's ends or line to change it, click its line for its
+settings ([Runs](#runs)).
 
 ### Knobs and faders
 

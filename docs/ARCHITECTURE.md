@@ -53,10 +53,11 @@
 | `Core/Runs.*` | Runs as one thing: the notes made from a run, through its scale (0161). |
 | `Core/TrackPresets.*` | Track presets out and in, Tidy by Name (0162, 0163). |
 | `Core/LibraryDb.*` | The library database: settings by library, matched, applied, merged (0164). |
+| `Core/FxTracks.*` | FX tracks (0172): an FX track's clips as stretches of seconds, how much of its effect is heard at a moment (fades, overlaps), the FX tracks' order on the master bus. |
 | `Source/Script/LuaHost.*` | The `kalibre` Lua API (0019). |
 | `Source/Engine/` | JUCE's audio side. |
 | `Engine/Engine.*` | The audio graph built from the project, plug-in instances kept across changes, the transport and loop, rendering (0016). |
-| `Engine/TrackProcessors.*` | Each track's Source (clips, live input, recording, automation, modulators), Fader and Sends; the metronome. |
+| `Engine/TrackProcessors.*` | Each track's Source (clips, live input, recording, automation, modulators), Fader and Sends; an FX track's gate and blend (0172); the metronome. |
 | `Engine/ClapFormat.*`, `ClapGuiMac.mm` | Hosting CLAP (0021). |
 | `Engine/PluginMenu.*` | Every list of plug-ins to choose from: MIDI Effects, Instruments, Audio Effects, each by maker (0131). |
 | `Engine/PluginManager.*` | Scanning (each plug-in in a helper: Kalibre run with `--kalibre-scan`; on Windows through `HelperProcessWin.cpp`, 0129), turning plug-ins off and on, and making them (0047). The helper's `controls` mode reads every control for the Random Settings Report (0104). |
@@ -94,12 +95,12 @@
 | `App/SettingsWindows.*` | The Studio window (File > Studio) and the Keys window (Help > Keys…), settings windows of their own (0110). |
 | `App/FilePanels*` | The Mac's Open and Save panels placed near the top of the screen, in front of plug-ins' windows (0110). |
 | `App/SampleEditor`, `MetersView`, `VideoView`, `OfflineFxView` | The lower zone's sample editor, meters, video, and offline effects (0036, 0044, 0046, 0039). |
-| `App/Orchestra.cpp`, `OrchestraDialogs.*` | The Controller's side of ECLECTIC's ideas (0157-0167): note tools, the harmony lane, runs, presets, library settings, the export queue, Half Time and Quick Sample Record, loading and freezing as needed; and the questions they ask. |
+| `App/Orchestra.cpp`, `OrchestraDialogs.*` | The Controller's side of ECLECTIC's ideas (0157-0167): note tools, the harmony lane, runs, presets, library settings, the export queue, Half Time and Quick Sample Record, loading and freezing as needed, Keep Loaded (0170); and the questions they ask (the export queue's window one size, 0170). |
 | `App/AudioEditing.cpp`, `Presets.cpp`, `ProjectFiles.cpp`, `NoteFixing.cpp` | More of the Controller: audio commands, presets and A/B, file commands, Fix Note Timings and Volume (0085). |
 | `App/LibraryView.*`, `LibraryScanner.*`, `PreviewPlayer.*`, `LibraryFolders.*` | The browser's Sounds tab: the list, the scan of the chosen folders on its own thread, previews made off the audio thread (stretched to the song, MIDI through Kalibre Synth) and handed over through `Swap`, Kalibre > Library Folders… (0094). |
 | `App/RandomSongs.cpp` | The Random button's catalogue (plug-ins, Kalibre's own, the Sounds tab's sounds), its Samplers loaded, the song put in place (0101). |
 | `App/AgentTools.*`, `McpServer.*` | What AI agents can do (the tools, on the message thread, each an undo step), and Kalibre listening for them on this Mac; `Kalibre --mcp`, the stdio bridge (0099). |
-| `App/ToolPicker.*`, `ArrangeTools.cpp`, `PianoRollTools.cpp` | The toolbox at the pointer, its icons and pointers; what each tool does in the arrangement and the piano roll (0092). |
+| `App/ToolPicker.*`, `ArrangeTools.cpp`, `PianoRollTools.cpp` | The toolbox at the pointer, its icons and pointers; what each tool does in the arrangement and the piano roll (0092); the piano roll's Run tool, runs drawn as a line with handles (0171). |
 | `App/ReaperScripts.*` | The family's REAPER scripts that hand a JSFX its phrase (Midular's importer, MIDI Production Center's loaders), run unchanged with a `reaper` for this song (0093). |
 | `App/NoteOptions.h` | Velocity, note chance, random velocity range and random timing: the menu shared by the piano roll, steps and drums (0061). |
 | `App/CcLanes.*` | The CC lanes under the piano roll and notation (0060). |

@@ -19,6 +19,30 @@ rhythm meant; huge templates load once (or on a second computer) and every
 cue plays through them; plug-ins can't crash the project; cloud "AI
 performance" renders paid from a wallet.
 
+## What's been built (9 December 2026)
+
+In Kalibre's way, each with its decision record:
+
+| Idea | Built as |
+| --- | --- |
+| 2. Half Time Record, 3. Quick Sample Record | Transport > Record at Half Speed, Quick Sample Record (0166) |
+| 6. Chord functions on notes, 7. Note colours | View > Chord Tones on Notes, Note Colours (0157) |
+| 8. Playable ranges | Track > Playable Range…, dimmed keys (0157) |
+| 12. Dynamics drawn as markings | The CC1 lane's Show as Dynamics, into MusicXML (0159) |
+| 13. Notation-clean MusicXML | A cleaned score on export (0160) |
+| 14. See who plays a note, 24. Carry on in the same combination | Doublers outlined; Track > Carry On in the Same Combination (0157) |
+| 15. Small note tools | Octave doubling, Remove Duplicate Notes, Rename the Chosen Tracks…, Duplicate Several Times… (0157) |
+| 17. A library database | Remember This Library's Settings…, shared and imported (0164) |
+| 18. Effects on the timeline | FX tracks: their clips put their effects on the whole mix while they last, with fades and crossfades (0172) |
+| 27. Harmony track | Chords typed on the chord lane, revoiced (0158) |
+| 29. Scale runs as one object | Edit > Runs (0161), and drawn with the piano roll's Run tool (0171) |
+| 35. Track presets, 36. Tidy by name | Track presets; Tidy by Name (0162, 0163) |
+| 38. AI agents rebuild a template | `build_template` and its tools (0168) |
+| 40. Export queue | File > Export Queue…: stems that add up, seamless loops (0165) |
+| 45. Templates that stay loaded (in part) | Loading and freezing as needed, Keep Loaded (0167, 0170) |
+
+A UAT song made with them: `docs/uat/2026-12-09` (0169).
+
 ## The ideas, best fits first
 
 Each: what it is in ECLECTIC, then what Kalibre has and what it would take.
