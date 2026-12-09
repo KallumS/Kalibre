@@ -2375,6 +2375,17 @@ TEST ("fix note timings and volume: with a track delay, each note's own delay ma
     CHECK (c.project.clip (clip)->midi.events.empty());
 }
 
+TEST ("tracks: a track's playback starts no thread of its own until it records, so thousands of tracks open and close quickly (0175)")
+{
+    Shared shared;
+    TrackSource source (shared, 1);
+    CHECK (! source.writerRunning());
+    const auto f = folder().getChildFile ("writer-thread.wav");
+    source.startRecording (f, 48000.0);
+    CHECK (source.writerRunning());
+    source.stopRecording();
+}
+
 TEST ("tracks: at most 5000; the 5001st is refused with a message, whatever tried to make it (0088, 0175)")
 {
     PluginManager plugins;

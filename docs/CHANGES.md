@@ -65,7 +65,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   and FX tracks (rendered).
 - Changed: a song can have up to **5000 tracks** (was 1000). The arrangement
   and the mixer now work only on what's in sight, and an edit no longer
-  searches every track again and again, so a song that size stays quick
+  searches every track again and again, so a song that size stays quick;
+  a track no longer starts a thread of its own until it records, so big
+  songs open and close quickly (on Windows, closing one took minutes)
   (0175).
 - New: **File > Import DAWproject Tracks…** adds another program's song's
   tracks, with their clips, plug-ins, sends and automation, to the song

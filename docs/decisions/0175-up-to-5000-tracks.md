@@ -36,10 +36,17 @@ engine's lookup and the room made for the texts; after, 30 to 60 ms, about
 150 ms with the mixer open. Opening the song takes about 2.5 s, once. The
 mixer's meters cost nothing for strips out of sight.
 
+- **No thread a track until it records**: each track's player (its
+  `TrackSource`) started a thread for writing recordings as it was made;
+  5000 of them sat idle, and closing the song stopped them one by one,
+  which took over three minutes on Windows (CI's first run of the 5000-track
+  test hung there). The thread starts with the track's first recording.
+
 ## Consequences
 
 Tested: the limit (`TestTrackKinds.cpp`, 5000 now, the 5001st refused from
-a command, the Note Splitter and a script); the mixer's strips kept when a
+a command, the Note Splitter and a script); no recording thread until a
+track records (it failed first); the mixer's strips kept when a
 track is added, and one out of sight catching up when scrolled to
 (`TestUatFound.cpp`). Every other arrangement and mixer test passes as it
 was, and the renders look as before. Still proportional to the number of
