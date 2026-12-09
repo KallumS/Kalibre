@@ -69,6 +69,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   a track no longer starts a thread of its own until it records, so big
   songs open and close quickly (on Windows, closing one took minutes)
   (0175).
+- New: right-click a folder named for a family (Strings, Brass, Woodwinds…)
+  and **Move the Strings Tracks Here** moves every track outside a folder
+  of that family into it, in score order; the names are the Orchestration
+  Helper's, abbreviations too, and Tidy by Name knows them as well (0176).
 - Changed: Import DAWproject Tracks… puts tracks into the song's folders of
   the same name (Strings, Strings > Divisi) rather than making a second
   folder, so several imports fill one Strings folder (0174).

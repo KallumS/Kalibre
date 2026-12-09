@@ -51,7 +51,7 @@
 | `Core/Chords.*` | Chords typed by name, voicings (invert, open, close, fit, voice leading), the harmony lane's regions (0158). |
 | `Core/Dynamics.*` | A CC line read as pp to ff and hairpins (0159). |
 | `Core/Runs.*` | Runs as one thing: the notes made from a run, through its scale (0161). |
-| `Core/TrackPresets.*` | Track presets out and in, Tidy by Name (0162, 0163). |
+| `Core/TrackPresets.*` | Track presets out and in, Tidy by Name (0162, 0163); instrument families by name, from the Orchestration Helper's names, and a folder gathering its family (0176). |
 | `Core/LibraryDb.*` | The library database: settings by library, matched, applied, merged (0164). |
 | `Core/FxTracks.*` | FX tracks (0172): an FX track's clips as stretches of seconds, how much of its effect is heard at a moment (fades, overlaps), the FX tracks' order on the master bus. |
 | `Source/Script/LuaHost.*` | The `kalibre` Lua API (0019). |

@@ -238,10 +238,123 @@ int scoreOrder (const std::string& name)
     return -1;
 }
 
+namespace
+{
+// Names by family beyond the score's: the Orchestration Helper's aliases (KallumS's
+// Orchestration Helper, orchestration_data.lua), sections and the shorthands of
+// templates (0176). A bare "Bass" isn't one: it's as often a bass guitar.
+const std::pair<const char*, Family> moreNames[] {
+    // Strings
+    { "strings", Family::Strings }, { "string", Family::Strings }, { "string section", Family::Strings }, { "string group", Family::Strings },
+    { "string orchestra", Family::Strings }, { "string ensemble", Family::Strings }, { "bowed strings", Family::Strings },
+    { "high strings", Family::Strings }, { "low strings", Family::Strings }, { "violins", Family::Strings }, { "violas", Family::Strings },
+    { "cellos", Family::Strings }, { "celli", Family::Strings }, { "violoncellos", Family::Strings }, { "double basses", Family::Strings },
+    { "doublebass", Family::Strings }, { "double-bass", Family::Strings }, { "contrabasses", Family::Strings }, { "fiddle", Family::Strings },
+    { "vn", Family::Strings }, { "vns", Family::Strings }, { "vln", Family::Strings }, { "vlns", Family::Strings }, { "vla", Family::Strings },
+    { "vlas", Family::Strings }, { "vc", Family::Strings }, { "vcs", Family::Strings }, { "vlc", Family::Strings }, { "db", Family::Strings },
+    { "cb", Family::Strings }, { "d basses", Family::Strings },
+    // Woodwinds
+    { "woodwind", Family::Woodwinds }, { "woodwinds", Family::Woodwinds }, { "wood wind", Family::Woodwinds }, { "wood winds", Family::Woodwinds },
+    { "winds", Family::Woodwinds }, { "wind section", Family::Woodwinds }, { "woodwind section", Family::Woodwinds }, { "wws", Family::Woodwinds },
+    { "ww", Family::Woodwinds }, { "flutes", Family::Woodwinds }, { "fl", Family::Woodwinds }, { "concert flute", Family::Woodwinds },
+    { "piccolos", Family::Woodwinds }, { "picc", Family::Woodwinds }, { "ottavino", Family::Woodwinds }, { "oboes", Family::Woodwinds },
+    { "ob", Family::Woodwinds }, { "eng horn", Family::Woodwinds }, { "corno inglese", Family::Woodwinds }, { "clarinets", Family::Woodwinds },
+    { "cl", Family::Woodwinds }, { "eb clarinet", Family::Woodwinds }, { "e flat clarinet", Family::Woodwinds }, { "bass cl", Family::Woodwinds },
+    { "bcl", Family::Woodwinds }, { "bassoons", Family::Woodwinds }, { "bsn", Family::Woodwinds }, { "bn", Family::Woodwinds },
+    { "fagotto", Family::Woodwinds }, { "fagott", Family::Woodwinds }, { "double bassoon", Family::Woodwinds }, { "cbn", Family::Woodwinds },
+    { "contrafagotto", Family::Woodwinds }, { "saxophone", Family::Woodwinds }, { "saxophones", Family::Woodwinds }, { "sax", Family::Woodwinds },
+    { "tenor sax", Family::Woodwinds }, { "recorder", Family::Woodwinds },
+    // Brass
+    { "brass", Family::Brass }, { "brasswind", Family::Brass }, { "brass section", Family::Brass }, { "brass ensemble", Family::Brass },
+    { "low brass", Family::Brass }, { "high brass", Family::Brass }, { "horns", Family::Brass }, { "french horns", Family::Brass },
+    { "hn", Family::Brass }, { "hns", Family::Brass }, { "f horn", Family::Brass }, { "trumpets", Family::Brass }, { "tpt", Family::Brass },
+    { "tpts", Family::Brass }, { "cornets", Family::Brass }, { "trombones", Family::Brass }, { "tbn", Family::Brass }, { "tbns", Family::Brass },
+    { "trb", Family::Brass }, { "tenor trombone", Family::Brass }, { "alto trombone", Family::Brass }, { "tubas", Family::Brass },
+    { "bass tuba", Family::Brass }, { "contrabass tuba", Family::Brass }, { "wagner tubas", Family::Brass }, { "sackbut", Family::Brass },
+    { "ophicleide", Family::Brass },
+    // Percussion
+    { "percussion", Family::Percussion }, { "perc", Family::Percussion }, { "battery", Family::Percussion }, { "drums", Family::Percussion },
+    { "timps", Family::Percussion }, { "timpano", Family::Percussion }, { "tympani", Family::Percussion }, { "kettledrum", Family::Percussion },
+    { "kettledrums", Family::Percussion }, { "snare", Family::Percussion }, { "snare drum", Family::Percussion }, { "side drum", Family::Percussion },
+    { "bass drum", Family::Percussion }, { "gran cassa", Family::Percussion }, { "cymbal", Family::Percussion }, { "cymbals", Family::Percussion },
+    { "piatti", Family::Percussion }, { "triangle", Family::Percussion }, { "tambourine", Family::Percussion }, { "castanets", Family::Percussion },
+    { "gong", Family::Percussion }, { "tam tam", Family::Percussion }, { "tamtam", Family::Percussion }, { "glock", Family::Percussion },
+    { "chimes", Family::Percussion }, { "bells", Family::Percussion }, { "vibes", Family::Percussion }, { "taiko", Family::Percussion },
+    { "anvil", Family::Percussion },
+    // Keyboards & Harp (the Helper's plucked strings)
+    { "keyboards", Family::Keyboards }, { "keyboard", Family::Keyboards }, { "keys", Family::Keyboards }, { "harps", Family::Keyboards },
+    { "pianoforte", Family::Keyboards }, { "cembalo", Family::Keyboards }, { "plucked", Family::Keyboards },
+    { "plucked strings", Family::Keyboards }, { "concert harp", Family::Keyboards },
+    // Voices
+    { "voices", Family::Voices }, { "voice", Family::Voices }, { "vocals", Family::Voices }, { "vocal", Family::Voices }, { "vox", Family::Voices },
+    { "choirs", Family::Voices }, { "chorus", Family::Voices }, { "choral", Family::Voices }, { "sopranos", Family::Voices },
+    { "altos", Family::Voices }, { "tenors", Family::Voices }, { "baritones", Family::Voices }, { "mezzo soprano", Family::Voices },
+    { "singer", Family::Voices },
+};
+
+std::vector<std::string> wordsOf (const std::string& s)
+{
+    std::vector<std::string> out;
+    std::string w;
+    for (char ch : s)
+    {
+        const auto u = (unsigned char) ch;
+        if (std::isalnum (u) || ch == '\'') w += (char) std::tolower (u);
+        else if (! w.empty()) { out.push_back (w); w.clear(); }
+    }
+    if (! w.empty()) out.push_back (w);
+    return out;
+}
+} // namespace
+
 Family familyOf (const std::string& name)
 {
-    const int i = scoreOrder (name);
-    return i < 0 ? Family::None : scoreList[i].second;
+    // The longest name of an instrument or section in it wins: English Horn is a
+    // woodwind, not a horn; Bass Trombone brass; Plucked Strings the harp's family.
+    const auto words = wordsOf (name);
+    size_t bestWords = 0, bestChars = 0;
+    Family best = Family::None;
+    auto consider = [&] (const char* alias, Family f)
+    {
+        const auto want = wordsOf (alias);
+        if (want.empty() || want.size() > words.size()) return;
+        for (size_t i = 0; i + want.size() <= words.size(); ++i)
+            if (std::equal (want.begin(), want.end(), words.begin() + (std::ptrdiff_t) i))
+            {
+                const size_t chars = std::string (alias).size();
+                if (want.size() > bestWords || (want.size() == bestWords && chars > bestChars)) { bestWords = want.size(); bestChars = chars; best = f; }
+                return;
+            }
+    };
+    for (auto& [n, f] : scoreList) consider (n, f);
+    for (auto& [n, f] : moreNames) consider (n, f);
+    return best;
+}
+
+Family familyOfFolder (const Project& p, Id folder)
+{
+    const auto* t = p.track (folder);
+    return t && t->isFolder() ? familyOf (t->name) : Family::None;
+}
+
+std::vector<Id> gather (Project& p, Id folder)
+{
+    std::vector<Id> moved;
+    const auto family = familyOfFolder (p, folder);
+    if (family == Family::None) return moved;
+    std::vector<std::pair<int, Id>> members;   // (score order, song order)
+    int songOrder = 0;
+    for (auto& t : p.tracks)
+    {
+        ++songOrder;
+        if (t.parent != 0 || t.kind != TrackKind::Track || familyOf (t.name) != family) continue;
+        const int so = scoreOrder (t.name);
+        members.push_back ({ (so < 0 ? 9999 : so) * 10000 + songOrder, t.id });
+    }
+    std::sort (members.begin(), members.end());
+    for (auto& [order, id] : members)
+        if (edit::moveTrack (p, id, 0, folder)) moved.push_back (id);
+    return moved;
 }
 
 int tidy (Project& p, const std::vector<Id>& chosen)
@@ -257,7 +370,8 @@ int tidy (Project& p, const std::vector<Id>& chosen)
         if (t.isFolder() || ! t.holdsClips() || (! chosen.empty() && ! contains (chosen, t.id))) continue;
         const auto f = familyOf (t.name);
         if (f == Family::None) continue;
-        members[f].push_back ({ scoreOrder (t.name) * 10000 + songOrder, t.id });
+        const int so = scoreOrder (t.name);
+        members[f].push_back ({ (so < 0 ? 9999 : so) * 10000 + songOrder, t.id });   // a section's name ("High Strings") last
     }
     if (members.empty()) return 0;
     std::vector<Id> folders;

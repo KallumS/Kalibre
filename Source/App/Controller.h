@@ -586,6 +586,10 @@ public:
     bool loadTrackPreset (const juce::File&);
     // Tidy by Name (0163): the chosen tracks (or all) in score order, a folder a family.
     void tidyByName();
+    // A folder named for a family (Strings, Brass...): the tracks outside folders of that
+    // family moved into it, one undo step (0176). How many could be, for its menu.
+    void gatherIntoFolder (Id folder);
+    int gatherable (Id folder) const;
     // The library database (0164): settings for each sample library, kept between songs.
     juce::File libraryDatabaseFile;      // empty: beside the plug-in list (tests set it)
     juce::File libraryDatabasePath() const;

@@ -2,6 +2,7 @@
 
 #include <unordered_map>
 #include "OrchestraDialogs.h"
+#include "TrackPresets.h"
 #include "PluginMenu.h"
 #include "TransientQuestion.h"
 #include "ToolPicker.h"
@@ -222,6 +223,11 @@ void TrackHeader::showMenu()
     m.addItem ("Add FX Track", [this] { c.addTrack (TrackKind::Fx); });
     m.addItem ("Add Cue Track", c.project.cue.empty(), false, [this] { c.addTrack (TrackKind::Cue); });
     m.addItem ("Put in a Folder", [this] { c.folderFromSelection(); });
+    // A folder named for a family gathers that family's tracks from outside folders (0176).
+    if (t->isFolder())
+        if (const auto family = presets::familyOfFolder (c.project, id); family != presets::Family::None)
+            m.addItem ("Move the " + String (presets::familyName (family)) + " Tracks Here", c.gatherable (id) > 0, false,
+                       [this] { c.gatherIntoFolder (id); });
     if (t->parent != 0)
         m.addItem ("Take Out of Its Folder", [this]
         {

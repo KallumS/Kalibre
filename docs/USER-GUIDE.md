@@ -2000,6 +2000,21 @@ numbered (Horn 1 to Horn 4); **Duplicate Several Times…** copies each chosen
 track as often as you say, numbered on (Horn becomes Horn 1, its copies Horn
 2, Horn 3).
 
+**Fill a folder by family**: name a folder for a family (**Strings**,
+**Woodwinds**, **Brass**, **Percussion**, **Keyboards & Harp**, **Voices** or
+**Choir**; "High Strings" or "WWs" work too), right-click it and choose **Move
+the Strings Tracks Here** (or Brass, and so on). Every track that isn't in a
+folder and is named for an instrument of that family goes into it, in score
+order: Violin, Violins 1, Vln, Viola, Celli, Basses, Double Bass, High Strings…
+A track called only "Bass" is left where it is (it may be a bass guitar);
+"Basses" or "Double Bass" are strings. Tracks already in another folder stay
+there. One undo step. The names are the Orchestration Helper's, its
+abbreviations (Tpt, Hn, Bsn, Timps) and section names too.
+
+![Right-click a folder named Strings: Move the Strings Tracks Here](guide/move-the-strings-tracks-here.png)
+
+![The string tracks moved in, in score order; Bass, Flute and Lead Synth left as they were](guide/strings-tracks-moved.png)
+
 ![Saving the Strings folder as a track preset](guide/save-a-track-preset.png)
 
 ![Tidy by Name: Woodwinds, Brass and Strings, each a folder, in score order](guide/tidied-by-name.png)

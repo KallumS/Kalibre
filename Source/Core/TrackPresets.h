@@ -50,6 +50,13 @@ std::vector<Id> insert (Project&, std::vector<Track> preset, const std::vector<A
 enum class Family { Woodwinds, Brass, Percussion, Keyboards, Voices, Strings, None };
 const char* familyName (Family);   // "Woodwinds", "Brass", ... "Keyboards & Harp"
 Family familyOf (const std::string& trackName);
+// The family a folder's name stands for (Strings, Brass, Woodwinds, Keyboards & Harp,
+// Choir...), as familyOf reads a track's name (0176).
+Family familyOfFolder (const Project&, Id folder);
+// Every track outside any folder whose name is of the folder's family, moved into
+// it, after what's in it, in score order (those with no place in a score last).
+// Their ids; nothing when the folder's name is no family (0176).
+std::vector<Id> gather (Project&, Id folder);
 // Where the instrument comes in a score (lower first); -1 for none.
 int scoreOrder (const std::string& trackName);
 // The tracks (every one when empty) put in score order, into a folder for each family.

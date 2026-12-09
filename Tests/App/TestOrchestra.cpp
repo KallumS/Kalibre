@@ -438,6 +438,36 @@ TEST ("fx tracks: each clip has its own automation of the track's effects, and t
     CHECK (back.has_value() && back->clip (a) && back->clip (a)->automation.size() == 1);
 }
 
+TEST ("a folder named Strings gathers the string tracks from outside folders, one undo step, and says which (0176)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id strings = edit::addTrack (c.project, TrackKind::Folder, "Strings");
+    for (auto* n : { "Violin", "Bass", "Cello", "Viola", "High Strings", "Horn" }) edit::addTrack (c.project, TrackKind::Track, n);
+    c.refresh();
+    CHECK_EQ (c.gatherable (strings), 4);
+    const auto steps = c.history.size();
+    c.gatherIntoFolder (strings);
+    CHECK_EQ (c.history.size(), steps + 1);
+    CHECK_EQ (c.history.undoLabel(), std::string ("Move the Strings Tracks Here"));
+    CHECK (c.message.contains ("Moved 4 tracks into Strings: Violin, Viola, Cello, High Strings"));
+    CHECK_EQ (c.gatherable (strings), 0);
+    int inside = 0;
+    for (auto& t : c.project.tracks) inside += t.parent == strings ? 1 : 0;
+    CHECK_EQ (inside, 4);
+    c.undo();
+    inside = 0;
+    for (auto& t : c.project.tracks) inside += t.parent == strings ? 1 : 0;
+    CHECK_EQ (inside, 0);
+    // A folder named for no family says how to name it.
+    const Id ideas = edit::addTrack (c.project, TrackKind::Folder, "Ideas");
+    c.refresh();
+    c.gatherIntoFolder (ideas);
+    CHECK (c.messageIsWarning);
+}
+
 TEST ("seamless loops: the loop with its tail folded in, loop points in the file, and the range with its tail")
 {
     PluginManager plugins;

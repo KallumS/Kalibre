@@ -142,6 +142,7 @@ Every feature asked for, then the list of basic DAW features
 | Runs, arpeggios, glissandi | Yes | Edit > Runs: kept as one thing, through the song's scale, following the chords, the chords' notes, chromatic, whole tone, pentatonic, or a glissando; tested (0161). The piano roll's Run tool draws them as a line, its ends and line dragged, through the tool's scale; a chosen run's ends drag with Select too; tested (0171, 0173) |
 | Track presets | Yes | File > Track Presets: tracks (a folder with everything in it, their returns) as set up, without music; tested (0162) |
 | Tidy by Name | Yes | Track menu: score order, a folder (bus) per family; tested (0163) |
+| A folder gathers its family | Yes, tried in the app | Right-click a folder named Strings, Brass, Woodwinds…: Move the Strings Tracks Here, the tracks outside folders of that family, in score order; the Orchestration Helper's names and abbreviations; tested (0176) |
 | Library database | Yes | Track > Library Settings: a library's map, delay and range applied when its instrument is added; remembered, shared, brought in; starts empty; tested (0164) |
 | Export queue | Yes | File > Export Queue…: exports kept with the song, done in one go; its window and buttons stay put however long the queue; tested (0165, 0170) |
 | Stems that add up to the mix | Yes | An export queue's kind: each track without the master's effects and the rest in a file of its own; tested by cancellation (0165) |

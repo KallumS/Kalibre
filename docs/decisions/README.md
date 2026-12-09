@@ -177,3 +177,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0173. Each FX clip its own automation; a chosen run's ends drag with Select](0173-fx-clips-own-automation.md)
 - [0174. Import DAWproject Tracks: another program's song added to the open one](0174-import-dawproject-tracks.md)
 - [0175. Up to 5000 tracks](0175-up-to-5000-tracks.md)
+- [0176. A folder named for a family gathers that family's tracks](0176-a-folder-gathers-its-family.md)

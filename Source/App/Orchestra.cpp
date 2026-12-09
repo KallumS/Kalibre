@@ -366,6 +366,35 @@ void Controller::tidyByName()
     say ("Put " + String (moved) + (moved == 1 ? " track" : " tracks") + " in score order, each family in a folder of its own: its section bus.", false, true);
 }
 
+int Controller::gatherable (Id folder) const
+{
+    const auto family = presets::familyOfFolder (project, folder);
+    if (family == presets::Family::None) return 0;
+    int n = 0;
+    for (auto& t : project.tracks)
+        n += t.parent == 0 && t.kind == TrackKind::Track && presets::familyOf (t.name) == family ? 1 : 0;
+    return n;
+}
+
+void Controller::gatherIntoFolder (Id folder)
+{
+    const auto family = presets::familyOfFolder (project, folder);
+    const auto* f = project.track (folder);
+    if (! f || family == presets::Family::None)
+    {
+        say ("Name the folder for a family (Strings, Woodwinds, Brass, Percussion, Keyboards & Harp, Voices) to move its tracks into it.", true);
+        return;
+    }
+    const String familyName (presets::familyName (family)), folderName (f->name);
+    std::vector<Id> moved;
+    apply ("Move the " + familyName + " Tracks Here", [&] (Project& p) { moved = presets::gather (p, folder); });
+    if (moved.empty()) { say ("No tracks outside folders are " + familyName + "."); return; }
+    StringArray names;
+    for (auto id : moved) if (const auto* t = project.track (id)) names.add (String (t->name));
+    say ("Moved " + String ((int) moved.size()) + (moved.size() == 1 ? " track" : " tracks") + " into " + folderName + ": "
+         + names.joinIntoString (", ") + ".", false, true);
+}
+
 //==============================================================================
 // The library database (0164).
 File Controller::libraryDatabasePath() const
