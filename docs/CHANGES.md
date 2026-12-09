@@ -13,7 +13,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 - New: `docs/research/ECLECTIC.md`, ideas from Orchestral Tools' new DAW
   ECLECTIC that could come to Kalibre, best fits first, with a link to
-  every page of its manual. Nothing in Kalibre changed.
+  every page of its manual, and what its features page adds. Nothing in
+  Kalibre changed.
 
 ## 4 December 2026
 
