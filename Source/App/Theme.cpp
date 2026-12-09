@@ -626,6 +626,24 @@ bool HouseButton::keyPressed (const KeyPress& key)
 
 } // namespace kal::theme
 
+namespace kal::theme
+{
+Colour velocityColour (int velocity)
+{
+    static const Colour stops[] { Colour (0xff6FA8DC), Colour (0xff7FC8B6), Colour (0xff9DCB7A), Colour (0xffE3C26F), Colour (0xffE89A6B), Colour (0xffE07A86) };
+    const float at = juce::jlimit (0.0f, 1.0f, (float) (velocity - 1) / 126.0f) * 5.0f;
+    const int i = juce::jmin (4, (int) at);
+    return stops[i].interpolatedWith (stops[i + 1], at - (float) i);
+}
+
+Colour pitchColour (int pitch)
+{
+    const int pc = ((pitch % 12) + 12) % 12;
+    // A fifth apart round the circle, so neighbouring keys differ most.
+    return Colour::fromHSV ((float) ((pc * 7) % 12) / 12.0f, 0.42f, 0.9f, 1.0f);
+}
+} // namespace kal::theme
+
 namespace kal::ui
 {
 static juce::Component::SafePointer<juce::Component> hostComponent, aboveQuestions;

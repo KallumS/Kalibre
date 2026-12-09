@@ -4,6 +4,8 @@
 #include "Mpe.h"
 
 #include "Harmony.h"
+#include "NoteNames.h"
+#include "NoteTools.h"
 
 namespace kal
 {
@@ -158,6 +160,16 @@ void PianoRoll::paint (Graphics& g)
         }
     }
 
+    // Outside what the track's instrument can play (decision 0157): dimmed.
+    const auto range = track ? notetools::rangeOf (*track) : notetools::PlayRange {};
+    if (range.known())
+    {
+        g.setColour (theme::veil());
+        const float top = jmax ((float) area.getY(), yOf (range.high)), bottom = jmin ((float) area.getBottom(), yOf (range.low) + rowHeight);
+        if (top > (float) area.getY()) g.fillRect ((float) area.getX(), (float) area.getY(), (float) area.getWidth(), top - (float) area.getY());
+        if (bottom < (float) area.getBottom()) g.fillRect ((float) area.getX(), bottom, (float) area.getWidth(), (float) area.getBottom() - bottom);
+    }
+
     // Grid: bars, beats, grid steps; all counted from each bar line.
     const auto& tempo = c.project.tempo;
     const Tick from = base() + relAt ((float) area.getX()), to = base() + relAt ((float) area.getRight());
@@ -199,6 +211,8 @@ void PianoRoll::paint (Graphics& g)
         g.reduceClipRegion (area);
         const auto& notes = clip->midi.notes;
         const auto trackCol = track ? Colour (track->colour) : theme::control;
+        // What each note is in its chord, when shown (0157).
+        const auto tones = c.showChordTones ? notetools::chordTones (c.project, clip->id) : std::map<Id, std::string> {};
         for (auto& n : notes)
         {
             Note shown = n;
@@ -214,7 +228,11 @@ void PianoRoll::paint (Graphics& g)
             const float shade = 0.55f + 0.45f * (float) shown.velocity / 127.0f;
             // A muted note (decision 0092) is hollow: its outline only.
             const bool hollow = shown.muted && ! chosen && ! doomed;
-            g.setColour (hollow ? theme::roll : doomed ? theme::warn.withAlpha (0.5f) : chosen ? theme::accent : theme::underWords (trackCol, shade, theme::ink));
+            // Coloured by its track, its velocity or its pitch (View > Note Colours, 0157).
+            const auto noteCol = c.noteColours == Controller::NoteColours::Velocity ? theme::velocityColour (shown.velocity)
+                               : c.noteColours == Controller::NoteColours::Pitch ? theme::pitchColour (shown.pitch) : trackCol;
+            const float depth = c.noteColours == Controller::NoteColours::Track ? shade : 0.85f;
+            g.setColour (hollow ? theme::roll : doomed ? theme::warn.withAlpha (0.5f) : chosen ? theme::accent : theme::underWords (noteCol, depth, theme::ink));
             g.fillRoundedRectangle (r, 2.0f);
             g.setColour (hollow ? trackCol : theme::ink);
             g.drawRoundedRectangle (r, 2.0f, hollow ? 1.5f : 1.0f);
@@ -223,11 +241,25 @@ void PianoRoll::paint (Graphics& g)
                 // Chosen is shown by shape as well: a bar along the note's foot.
                 g.fillRect (r.getX() + 2, r.getBottom() - 2.5f, r.getWidth() - 4, 1.5f);
             }
-            if (rowHeight >= 11 && r.getWidth() > 26)
+            // Its chord tone, a badge at its end: the chord's own tones bright, extensions quieter.
+            float badgeWidth = 0;
+            if (const auto tone = tones.find (n.id); tone != tones.end() && r.getWidth() > 14 && rowHeight >= 9)
+            {
+                g.setFont (theme::font (jmin (10.0f, rowHeight - 2)));
+                const auto label = String (tone->second);
+                badgeWidth = jmin (r.getWidth() - 2, (float) GlyphArrangement::getStringWidthInt (g.getCurrentFont(), label) + 6.0f);
+                auto badge = Rectangle<float> (r.getRight() - badgeWidth - 1, r.getY() + 1, badgeWidth, r.getHeight() - 2);
+                g.setColour (theme::ink);
+                g.fillRoundedRectangle (badge, 2.0f);
+                const bool extension = label.containsAnyOf ("19") || label.startsWith ("#1") || label == "6";
+                g.setColour (extension ? theme::textSecondary : theme::text);
+                g.drawText (label, badge.toNearestInt(), Justification::centred, false);
+            }
+            if (rowHeight >= 11 && r.getWidth() - badgeWidth > 26)
             {
                 g.setColour (hollow ? theme::text : theme::ink);
                 g.setFont (theme::font (jmin (11.0f, rowHeight - 2)));
-                g.drawText (String (harmony::noteName (scale, shown.pitch)), r.reduced (3, 0).toNearestInt(), Justification::centredLeft, false);
+                g.drawText (String (harmony::noteName (scale, shown.pitch)), r.withTrimmedRight (badgeWidth).reduced (3, 0).toNearestInt(), Justification::centredLeft, false);
             }
             if (moving && preview.action == roll::Action::CopyNotes) {}
         }
@@ -415,6 +447,12 @@ void PianoRoll::paint (Graphics& g)
         const bool black = isBlack (p);
         g.setColour (black ? theme::ink : theme::controlHover);
         g.fillRect (0.0f, y, (float) keyboardWidth() - (black ? 18.0f : 0.0f), rowHeight - 0.5f);
+        if (! range.contains (p))
+        {
+            // A key the instrument can't play, dimmed (0157).
+            g.setColour (theme::veil());
+            g.fillRect (0.0f, y, (float) keyboardWidth(), rowHeight - 0.5f);
+        }
         if (p % 12 == 0 || (rowHeight >= 14 && ! black))
         {
             g.setColour (black ? theme::text : theme::ink);

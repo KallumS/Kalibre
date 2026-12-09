@@ -1,0 +1,35 @@
+/*
+    OrchestraDialogs - the questions the new commands ask (decisions 0157-0167):
+    names for several tracks, how many copies, an instrument's range, a run, a
+    chord typed on the harmony lane, the export queue, a library's settings,
+    a track preset's name. Each is a question asked with ui::present, near the
+    top of the window (0110); what's answered goes to the Controller as one
+    undo step.
+*/
+
+#pragma once
+
+#include "Controller.h"
+
+namespace kal::orchestra
+{
+
+void renameTracks (Controller&);
+void duplicateSeveralTimes (Controller&);
+void playableRange (Controller&);
+// A new run at the cursor in the chosen clip, or the chosen run changed.
+void runDialog (Controller&, bool editChosen);
+// A chord typed over [start, end); `now` what's there.
+void typeChord (Controller&, Tick start, Tick end, const juce::String& now);
+// Revoicing what's under [from, to), as a menu: Invert Up, Down, Open, Close, Fit, Voice Leading.
+juce::PopupMenu revoiceMenu (Controller&, Tick from, Tick to, bool typed);
+// The export queue: what's in it, to add to, take from, or do.
+void exportQueue (Controller&, std::unique_ptr<juce::FileChooser>&);
+void rememberLibrary (Controller&);
+void importLibrary (Controller&, std::unique_ptr<juce::FileChooser>&);
+void shareLibrary (Controller&, std::unique_ptr<juce::FileChooser>&);
+void saveTrackPreset (Controller&);
+// The Track Presets menu: save, each preset to load, the folder.
+juce::PopupMenu trackPresetsMenu (Controller&);
+
+} // namespace kal::orchestra

@@ -224,6 +224,7 @@ add_library(KalibreApp STATIC
     Source/App/ProjectFiles.cpp
     Source/App/NoteFixing.cpp
     Source/App/Orchestra.cpp
+    Source/App/OrchestraDialogs.cpp
     Source/App/SampleEditor.cpp
     Source/App/OfflineFxView.cpp
     Source/App/MetersView.cpp

@@ -159,7 +159,12 @@ private:
     // in a clip under its name bar, or the lower half of empty space, a time range; in the upper
     // half of empty space, a box that chooses the clips it touches.
     enum class Drag { None, Cursor, Loop, MoveClip, TrimStart, TrimEnd, Point, Tempo, Marker, WarpMarker, Swipe, FadeIn, FadeOut, Section,
-                      ClipBody, LowerHalf, UpperHalf, Box };
+                      ClipBody, LowerHalf, UpperHalf, Box, ChordEdge };
+    Id chordEdge = 0;            // the typed chord whose end is being dragged (decision 0158)
+    Tick chordEdgeTo = 0;
+    int chordLaneTop() const;
+    bool inChordLane (juce::Point<int>) const;
+    void chordLaneMenu (Tick at);
     Id dragSection = 0;          // Shift-dragged in the Sections lane (decision 0037)
     Tick sectionTo = 0;          // where it would start, on a bar line
     Drag drag = Drag::None;

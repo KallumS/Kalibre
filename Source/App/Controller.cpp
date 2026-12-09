@@ -141,6 +141,7 @@ Controller::Controller (Engine& e) : engine (e)
         if (o->hasProperty ("activityLog")) keepActivityLog = (bool) o->getProperty ("activityLog");
         if (o->hasProperty ("noteColours")) noteColours = (NoteColours) jlimit (0, 2, (int) o->getProperty ("noteColours"));
         if (o->hasProperty ("chordTones")) showChordTones = (bool) o->getProperty ("chordTones");
+        if (o->hasProperty ("cc1AsDynamics")) cc1AsDynamics = (bool) o->getProperty ("cc1AsDynamics");
         if (o->hasProperty ("cleanMusicXml")) cleanMusicXml = (bool) o->getProperty ("cleanMusicXml");
         if (o->hasProperty ("adaptiveLoading")) adaptiveLoading = (bool) o->getProperty ("adaptiveLoading");
         if (o->hasProperty ("adaptiveFreezing")) adaptiveFreezing = (bool) o->getProperty ("adaptiveFreezing");
@@ -656,7 +657,16 @@ String Controller::infoLine() const
     {
         if (hoveredNote != 0 && clip->isMidi())
         {
-            const auto s = describeNotes (*clip, { hoveredNote });
+            auto s = describeNotes (*clip, { hoveredNote });
+            // Who doubles it (0157).
+            if (s.isNotEmpty() && ! doubling.empty())
+            {
+                StringArray same, octaves;
+                for (auto& d : doubling)
+                    if (const auto* t = project.track (d.track)) (d.exact ? same : octaves).add (String (t->name));
+                s << ui::u8 (" \xc2\xb7 ") << "Doubled by " << (same.isEmpty() ? String() : same.joinIntoString (", "))
+                  << (same.isEmpty() || octaves.isEmpty() ? String() : String (", ")) << (octaves.isEmpty() ? String() : octaves.joinIntoString (", ") + " in octaves");
+            }
             if (s.isNotEmpty()) return s;
         }
         return describeClip (*clip);
@@ -1199,6 +1209,7 @@ void Controller::storeEditingChoices()
     o->setProperty ("activityLog", keepActivityLog);
     o->setProperty ("noteColours", (int) noteColours);
     o->setProperty ("chordTones", showChordTones);
+    o->setProperty ("cc1AsDynamics", cc1AsDynamics);
     o->setProperty ("cleanMusicXml", cleanMusicXml);
     o->setProperty ("adaptiveLoading", adaptiveLoading);
     o->setProperty ("adaptiveFreezing", adaptiveFreezing);

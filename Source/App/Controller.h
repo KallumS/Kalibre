@@ -549,6 +549,8 @@ public:
     enum class NoteColours { Track = 0, Velocity = 1, Pitch = 2 };
     NoteColours noteColours = NoteColours::Track;
     bool showChordTones = false;
+    // The CC1 lane drawn as pp to ff and hairpins (decision 0159). Kept between songs.
+    bool cc1AsDynamics = false;
     // Small note tools (0157), each one undo step: on the chosen notes, or every note of the clip.
     void doubleAtOctave (int octaves);
     void removeDuplicateNotes();

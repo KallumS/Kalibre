@@ -34,4 +34,34 @@ inline std::string name (int pitch)
     return std::string (names[((pitch % 12) + 12) % 12]) + std::to_string (octaveOf (pitch));
 }
 
+// A name read back ("C3", "f#5", "Bb-1", "E♭4"): its pitch, or -1 when it isn't one
+// or is off the keyboard. Middle C is C3, as on screen.
+inline int parse (std::string s)
+{
+    std::string t;
+    for (size_t i = 0; i < s.size(); ++i)
+    {
+        if (s.compare (i, 3, "\xe2\x99\xad") == 0) { t += 'b'; i += 2; }
+        else if (s.compare (i, 3, "\xe2\x99\xaf") == 0) { t += '#'; i += 2; }
+        else if (s[i] != ' ') t += s[i];
+    }
+    if (t.empty()) return -1;
+    static const int letters[] { 9, 11, 0, 2, 4, 5, 7 };   // A B C D E F G
+    const char l = (char) (t[0] >= 'a' && t[0] <= 'z' ? t[0] - 32 : t[0]);
+    if (l < 'A' || l > 'G') return -1;
+    int pc = letters[l - 'A'];
+    size_t i = 1;
+    while (i < t.size() && (t[i] == '#' || t[i] == 'b')) { pc += t[i] == '#' ? 1 : -1; ++i; }
+    if (i >= t.size()) return -1;
+    bool negative = false;
+    if (t[i] == '-') { negative = true; ++i; }
+    if (i >= t.size() || t[i] < '0' || t[i] > '9') return -1;
+    int octave = 0;
+    while (i < t.size() && t[i] >= '0' && t[i] <= '9') octave = octave * 10 + (t[i++] - '0');
+    if (i != t.size()) return -1;
+    if (negative) octave = -octave;
+    const int pitch = (octave - middleCOctave + 5) * 12 + pc;
+    return pitch >= 0 && pitch <= 127 ? pitch : -1;
+}
+
 } // namespace kal::notes

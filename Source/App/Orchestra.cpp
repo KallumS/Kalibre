@@ -33,10 +33,16 @@ void Controller::hover (Id clip, Id note)
     hoveredClip = clip;
     hoveredNote = note;
     if (same) return;
+    const bool had = ! doubling.empty();
     doubling.clear();
     const Track* owner = nullptr;
     const auto* c = note != 0 ? project.clip (clip, &owner) : nullptr;
-    if (! c || ! c->isMidi() || ! owner) { doublingFrom = doublingTo = 0; return; }
+    if (! c || ! c->isMidi() || ! owner)
+    {
+        doublingFrom = doublingTo = 0;
+        if (had) sendChangeMessage();
+        return;
+    }
     for (auto& n : c->midi.notes)
         if (n.id == note)
         {

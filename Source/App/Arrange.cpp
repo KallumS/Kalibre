@@ -1,4 +1,5 @@
 #include "Arrange.h"
+#include "OrchestraDialogs.h"
 #include "PluginMenu.h"
 #include "TransientQuestion.h"
 #include "ToolPicker.h"
@@ -574,7 +575,8 @@ void Arrange::changeListenerCallback (ChangeBroadcaster*)
     if (stamp != chordsFor && c.showChordLane)
     {
         chordsFor = stamp;
-        chords = harmony::chordsAlong (c.project, 0, c.project.endTick(), true);   // only the clips asked for (0071)
+        // What's typed on the harmony lane over what's heard (0158); heard only in the clips asked for (0071).
+        chords = c.laneChords (harmony::chordsAlong (c.project, 0, c.project.endTick(), true));
         chordSounding = -1;   // found again on the next refresh
     }
     layoutRows();
@@ -847,6 +849,35 @@ void Arrange::sectionMenu (Id id, Tick at)
     m.showMenuAsync (PopupMenu::Options());
 }
 
+int Arrange::chordLaneTop() const { return theme::px (36) + sectionLaneHeight(); }
+
+bool Arrange::inChordLane (Point<int> pos) const
+{
+    return c.showChordLane && pos.y >= chordLaneTop() && pos.y < chordLaneTop() + theme::px (24) && pos.x >= laneArea().getX();
+}
+
+// The harmony lane's menu (0158): type a chord over the chord there (or its bar), give a
+// typed one back, revoice the notes under it.
+void Arrange::chordLaneMenu (Tick at)
+{
+    const harmony::ChordSpan* span = nullptr;
+    for (auto& ch : chords) if (at >= ch.start && at < ch.end && ! ch.name.empty()) { span = &ch; break; }
+    const auto& tempo = c.project.tempo;
+    const int bar = tempo.barAt (at);
+    const Tick from = span ? span->start : tempo.barStart (bar), to = span ? span->end : tempo.barStart (bar + 1);
+    const String name = span ? String (span->name) : String();
+    const Id typed = span ? span->typed : 0;
+    PopupMenu m;
+    m.addItem (ui::u8 ("Type a Chord Here\xe2\x80\xa6"), [this, from, to, name] { orchestra::typeChord (c, from, to, name); });
+    m.addItem ("Type the Chord Kalibre Hears", span && ! typed, false, [this, from, to, name] { c.typeChord (from, to, name); });
+    m.addItem ("Give It Back to What Kalibre Hears", typed != 0, false, [this, from, to] { c.typeChord (from, to, {}); });
+    m.addSeparator();
+    m.addSubMenu ("Revoice the Notes Under It", orchestra::revoiceMenu (c, from, to, typed != 0));
+    if (c.project.loop.end > c.project.loop.start)
+        m.addSubMenu ("Revoice the Notes in the Loop Range", orchestra::revoiceMenu (c, c.project.loop.start, c.project.loop.end, ! c.project.chords.empty()));
+    m.showMenuAsync (PopupMenu::Options());
+}
+
 void Arrange::drawChordLane (Graphics& g, Rectangle<int> r)
 {
     g.setColour (theme::sunken);
@@ -864,8 +895,19 @@ void Arrange::drawChordLane (Graphics& g, Rectangle<int> r)
         const bool sounding = (int) i == chordSounding;
         g.setColour (sounding ? theme::accent : theme::raised);
         g.fillRoundedRectangle (box, 3.0f);
+        // A chord typed on the harmony lane (0158): outlined, so it's told from one heard.
+        if (ch.typed != 0)
+        {
+            g.setColour (sounding ? theme::ink : theme::edge);
+            g.drawRoundedRectangle (box.reduced (0.5f), 3.0f, 1.0f);
+        }
         g.setColour (sounding ? theme::ink : theme::text);
         g.drawFittedText (String (ch.name), box.toNearestInt().reduced (4, 0), Justification::centredLeft, 1, 0.7f);
+    }
+    if (drag == Drag::ChordEdge)
+    {
+        g.setColour (theme::playhead);
+        g.fillRect (xOf (chordEdgeTo) - 1.0f, (float) r.getY(), 2.0f, (float) r.getHeight());
     }
     g.restoreState();
 }
@@ -1188,6 +1230,21 @@ void Arrange::paint (Graphics& g)
             drawClip (g, *t, clip, { x0, (float) rr.getY() + 2, jmax (3.0f, x1 - x0), (float) rr.getHeight() - 4 },
                       c.selectedClips.count (clip.id) > 0);
         }
+        // Doubling the note pointed at in the piano roll (0157): lit where it plays it.
+        for (auto& d : c.doubling)
+            if (d.track == t->id)
+            {
+                const Rectangle<float> lit (xOf (c.doublingFrom), (float) rr.getY() + 1, jmax (4.0f, xOf (c.doublingTo) - xOf (c.doublingFrom)), (float) rr.getHeight() - 2);
+                g.setColour (theme::playhead);
+                g.drawRoundedRectangle (lit, 4.0f, 2.0f);
+                g.setFont (theme::font (theme::smallPoints));
+                const String label = d.exact ? "Doubles it" : "Doubles it in octaves";
+                const auto tag = Rectangle<float> (lit.getX() + 3, lit.getY() + 3, (float) GlyphArrangement::getStringWidthInt (g.getCurrentFont(), label) + 8.0f, (float) theme::px (16));
+                g.setColour (theme::ink);
+                g.fillRoundedRectangle (tag, 3.0f);
+                g.setColour (theme::text);
+                g.drawText (label, tag.toNearestInt(), Justification::centred, false);
+            }
         // The take being recorded, growing to the playhead in the arm's colour (the UAT).
         if (t->armed && t->holdsClips())
             if (const auto [from, to] = c.recordingTake(); from >= 0)
@@ -1396,6 +1453,24 @@ void Arrange::mouseDown (const MouseEvent& e)
             sectionTo = sec->start;
         }
         else if (sec) c.locate (sec->start);
+        return;
+    }
+    if (inChordLane (e.getPosition()))
+    {
+        const Tick at = tickAt ((float) e.x);
+        if (e.mods.isPopupMenu()) { chordLaneMenu (at); return; }
+        // The line between two typed chords, dragged (0158).
+        for (size_t i = 0; i + 1 < chords.size(); ++i)
+            if (chords[i].typed != 0 && chords[i + 1].typed != 0 && chords[i].end == chords[i + 1].start
+                && std::abs ((float) e.x - xOf (chords[i].end)) <= (float) theme::px (5))
+            {
+                drag = Drag::ChordEdge;
+                chordEdge = chords[i].typed;
+                chordEdgeTo = chords[i].end;
+                return;
+            }
+        for (auto& ch : chords) if (at >= ch.start && at < ch.end) { c.locate (ch.start); return; }
+        c.locate (c.arrangeSnap (at));
         return;
     }
     if (c.showTempoLane)
@@ -1717,6 +1792,10 @@ void Arrange::mouseDrag (const MouseEvent& e)
             c.refresh();
             break;
         }
+        case Drag::ChordEdge:
+            chordEdgeTo = c.arrangeSnap (tickAt ((float) e.x));
+            repaint();
+            break;
         case Drag::Tempo:
         {
             const int tt = theme::px (36) + sectionLaneHeight() + (c.showChordLane ? theme::px (24) : 0);
@@ -1810,6 +1889,12 @@ void Arrange::mouseUp (const MouseEvent& e)
         return;
     }
     if (drag == Drag::ClipBody || drag == Drag::LowerHalf || drag == Drag::UpperHalf) { drag = Drag::None; return; }
+    if (drag == Drag::ChordEdge)
+    {
+        drag = Drag::None;
+        c.moveChordChange (chordEdge, chordEdgeTo);
+        return;
+    }
     if (drag == Drag::Section)
     {
         const Id id = dragSection;
@@ -1924,6 +2009,16 @@ void Arrange::mouseUp (const MouseEvent& e)
 void Arrange::mouseDoubleClick (const MouseEvent& e)
 {
     const auto lanes = laneArea();
+    if (inChordLane (e.getPosition()))
+    {
+        // Type a chord over the one there, or its bar (0158).
+        const Tick at = tickAt ((float) e.x);
+        for (auto& ch : chords)
+            if (at >= ch.start && at < ch.end && ! ch.name.empty()) { orchestra::typeChord (c, ch.start, ch.end, String (ch.name)); return; }
+        const int bar = c.project.tempo.barAt (at);
+        orchestra::typeChord (c, c.project.tempo.barStart (bar), c.project.tempo.barStart (bar + 1), {});
+        return;
+    }
     if (e.y < theme::px (36) && e.x >= lanes.getX())
     {
         const Tick at = c.arrangeSnap (tickAt ((float) e.x));
