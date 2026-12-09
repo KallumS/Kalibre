@@ -26,4 +26,4 @@ still removes notes whatever the tool.
 
 ## Consequences
 
-There's no pencil or eraser tool: the buttons are the tools. (Since 0092 there are, chosen from the toolbox; Select keeps these rules.)
+There's no pencil or eraser tool: the buttons are the tools. (Since 0092 there are, chosen from the toolbox; Select keeps these rules.) Amended by the user, 9 December 2026 (0173): a chosen run's round handles drag with Select, over its first and last notes' edges.

@@ -1,6 +1,6 @@
 # Chat history: ideas from ECLECTIC, a UAT song, Keep Loaded, the Run tool and FX tracks (9 December 2026)
 
-The session of 9 December: ECLECTIC's manual read and its ideas listed (`docs/research/ECLECTIC.md`), then built (decisions 0157-0168); a UAT song, *Harmony Lane*, made with them and its findings fixed (0169); the musician's answers to it, and Keep Loaded (0170); the Run tool (0171); and FX tracks (0172).
+The session of 9 December: ECLECTIC's manual read and its ideas listed (`docs/research/ECLECTIC.md`), then built (decisions 0157-0168); a UAT song, *Harmony Lane*, made with them and its findings fixed (0169); the musician's answers to it, and Keep Loaded (0170); the Run tool (0171); FX tracks (0172); and each FX clip's own automation (0173).
 Kept so the reasons and the route aren't lost when the session's context is
 compacted. Your messages and Claude's replies are in full; each tool call (a
 command, a file written, a search) is listed in one line by what it did,
@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-15 messages from you, 208 replies, 683 tool calls.
+18 messages from you, 227 replies, 715 tool calls.
 
 ## You (2026-12-09 00:08)
 
@@ -2029,3 +2029,179 @@ Checking that the architecture doc's map of files lists this session's new ones.
 CI for FX tracks is still running. Re-exporting the chat so the backup runs up to now, then committing.
 
 - *Bash*: Export chat, commit and push docs
+
+## Claude (2026-12-09 11:50)
+
+I've backed up this session's chat to the repo and brought the docs up to date; both are pushed. CI for FX tracks is still running, and I'll tell you the build number when it finishes.
+
+**Chat backup:** `docs/sessions/2026-12-09-chat-history.md`. It has all 15 of your messages and my replies in full, with each command or file change listed on one line. Your email address and the app's internal notes are removed.
+
+**Docs updated:**
+- **Homepage (`README.md`):** FX tracks and the orchestral-writing features from today, including the Run tool, the export queue and Keep Loaded.
+- **User guide:**
+  - The track header table now includes the **L** (Keep Loaded) button, and notes that the record button isn't on Clip Launcher or FX tracks.
+  - The list of mouse actions now covers the **L** button, an FX clip from a double-click, FX clip fades, and the Run tool.
+  - Already written as each feature landed: the FX tracks section, Runs, the toolbox table and the menu reference.
+- **The ECLECTIC research page:** a new table of which of its ideas are now in Kalibre, each with its decision number.
+- **The UAT write-up:** your answers recorded on findings 10, 11 and 13.
+- **The architecture doc:** its map of the code files includes FX tracks and the Run tool.
+- **Today's session record:** the CI results so far, the open questions and the link to the chat backup.
+- **Already done as each feature landed:** the change log (`CHANGES.md`), the features list, the AI agent tools page, `CLAUDE.md`, and decisions 0170, 0171 and 0172.
+
+**Still waiting on you:**
+- Should a run's handles also drag with the normal Select tool?
+- Should an FX track's effect ring on after its clip ends, instead of stopping with it?
+- Should each FX clip have its own effect settings?
+
+## You (2026-12-09 11:50)
+
+Make sure the user guide is fully updated too with screenshots
+
+## Claude (2026-12-09 11:50)
+
+I'll find which of today's guide sections have no picture, then render or reuse real-app screenshots for each.
+
+- *Bash*: List UAT pictures and today's guide images
+- *Bash*: Locate today's guide sections
+- *Bash*: Read harmony lane and note sections
+- *Bash*: Read other today's sections
+- *Read*: /home/user/Kalibre/docs/uat/2026-12-09/04-typing-a-chord.png
+- *Read*: /home/user/Kalibre/docs/uat/2026-12-09/06-harmony-lane-menu-violas-below-their-range.png
+
+## Claude (2026-12-09 11:50)
+
+Both are clear real-app screenshots. Checking the UAT write-up's captions for the rest, rather than opening all 24.
+
+- *Bash*: Read UAT picture captions
+- *Bash*: Read the sections to illustrate
+
+## Claude (2026-12-09 11:50)
+
+Copying the chosen screenshots into `docs/guide/` and placing each in its section.
+
+- *Bash*: Copy screenshots and add them to the guide
+
+## Claude (2026-12-09 11:50)
+
+Checking every picture the guide names exists:
+
+- *Bash*: Verify guide image links
+- *Read*: /home/user/Kalibre/docs/guide/rename-the-chosen-tracks.png
+
+## Claude (2026-12-09 11:51)
+
+Good picture. Fixing its caption to match what it shows, then committing.
+
+- *Bash*: Fix caption, log change, commit, push; check CI
+
+## Claude (2026-12-09 11:51)
+
+The user guide now has a picture for every feature added today; it's pushed.
+
+**14 sections that had no picture now have one.** They're screenshots from the real app, taken during today's test song (the UAT):
+- **Harmony lane:** typing a chord, the chord's right-click menu, and Smooth the Voice Leading.
+- **Note tools:** Double an Octave Down, Carry On in the Same Combination, and Rename the Chosen Tracks….
+- **Runs:** the Add a Run… window.
+- **Recording:** Record at Half Speed, with the tempo showing 42.
+- **CC lanes:** a swell shown as pp < ff > pp.
+- **Library settings:** Remember This Library's Settings….
+- **Track presets and Tidy by Name:** saving a preset, and the tracks tidied into score order.
+- **Loading as needed:** a track showing "Unloaded until chosen".
+- **AI agents:** a template an agent built from a description.
+
+**Already there from earlier:** the pictures made by the render tool of the Run tool, the export queue, Keep Loaded, FX tracks, chord tones, note colours and doubling. The piano roll's toolbox picture was re-rendered to show the Run tool. Every picture the guide links to exists.
+
+I didn't use the UAT's export queue screenshot, because it shows the old layout with the moving buttons.
+
+CI on the FX tracks push is still running; I'll tell you the build number when it finishes.
+
+## You (2026-12-09 11:55)
+
+• Should a run's handles also drag with the normal Select tool? Yes
+• Should an FX track's effect ring on after its clip ends, instead of stopping with it? No
+• Should each FX clip have its own effect settings? It takes the track's devices and plugins but each clip is able to have different automation
+
+## Claude (2026-12-09 11:56)
+
+Taking your three answers in turn:
+1. Run handles will drag with the Select tool too.
+2. FX effects keep stopping with their clip, so nothing changes there.
+3. Each FX clip gets its own automation, still using the track's plug-ins. This one needs the most design, so I'll start by reading how automation is stored and drawn.
+
+- *Bash*: Read automation model
+- *Bash*: Find automation editing in arrangement
+- *Bash*: Read Controller::apply
+
+## Claude (2026-12-09 11:57)
+
+That hooks in cleanly after each change, so the automation tools themselves don't change. Doing the run handles first, since that's small.
+
+- *Bash*: Let a chosen run's handles drag with Select
+
+## Claude (2026-12-09 11:57)
+
+You've hit your 5-hour limit · resets 2:20pm (UTC)
+
+## Claude (2026-12-09 12:12)
+
+You've hit your 5-hour limit · resets 2:20pm (UTC)
+
+## Claude (2026-12-09 16:02)
+
+The session restarted mid-task. Checking what survived.
+
+- *Bash*: Check working state after restart
+
+## You (2026-12-09 16:02, while Claude was working)
+
+Try again
+
+## Claude (2026-12-09 16:02)
+
+Everything survived the restart, and FX tracks passed CI as Build 427. Picking up where I was: the Select-tool handles are written, and their test comes next.
+
+- *Bash*: Test run handles with Select
+- *Bash*: Show Run tool test result
+
+## Claude (2026-12-09 16:04)
+
+The Select-tool handles pass. Now each FX clip's own automation, starting with the core and its tests.
+
+- *Bash*: Find Clip serialization
+- *Bash*: Read Clip macro context
+- *Bash*: Add Clip::automation and its serialization
+
+## Claude (2026-12-09 16:04)
+
+Now the rule itself, in the core:
+
+- *Bash*: Implement carryAutomation with core tests
+- *Bash*: Read the param-gain test plug-in
+- *Bash*: Hook carryAutomation into apply; end-to-end test
+- *Bash*: Confirm the build and show results
+
+## Claude (2026-12-09 16:12)
+
+All three pass. Making sure the moving test can fail: the automation rule unhooked.
+
+- *Bash*: Sabotage carryAutomation hook; restore
+
+## Claude (2026-12-09 16:12)
+
+With the rule unhooked, 4 checks fail; it's restored. Now showing on each FX clip which knobs it automates, then a render.
+
+- *Bash*: Show clip automation on FX clips; rerender
+- *Read*: /tmp/claude-0/s/674454995927/scratchpad/r/renders/64-fx-track.png
+
+## Claude (2026-12-09 16:16)
+
+The render shows it: under the FX track, one Mix lane, rising in the first clip and falling in the second. Each clip says "Automated: Mix". Now the docs.
+
+- *Bash*: Write decision 0173 and update docs
+
+## Claude (2026-12-09 16:17)
+
+Now the full test suites:
+
+- *Bash*: Run all tests
+- *Bash*: Refresh chat backup, commit, push

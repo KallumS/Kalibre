@@ -256,6 +256,44 @@ struct PatternFeel
     bool operator== (const PatternFeel&) const = default;
 };
 
+struct AutoTarget
+{
+    enum class Kind { Volume, Pan, Mute, SendLevel, DeviceParam, MorphX, MorphY };
+
+    Kind kind = Kind::Volume;
+    Id device = 0;             // DeviceParam, MorphX/Y
+    int param = -1;            // DeviceParam: the plug-in's parameter index
+    Id send = 0;               // SendLevel: the target track
+    std::string paramName;     // for display, and to find the parameter again if the order changed
+
+    bool operator== (const AutoTarget& o) const
+    {
+        return kind == o.kind && device == o.device && param == o.param && send == o.send;
+    }
+};
+
+struct AutoPoint
+{
+    Tick tick = 0;
+    double value = 0;          // normalised, 0-1
+    double curve = 0;          // -1..1 bends the segment to the next point; 0 straight
+    bool step = false;         // hold until the next point
+
+    bool operator== (const AutoPoint&) const = default;
+};
+
+enum class AutoMode { Off, Read, Touch, Latch, Write, Trim };
+
+struct AutomationLane
+{
+    Id id = 0;
+    AutoTarget target;
+    std::vector<AutoPoint> points;   // sorted by tick
+    bool shown = true;
+
+    bool operator== (const AutomationLane&) const = default;
+};
+
 struct Clip
 {
     enum class Kind { Midi, Audio };
@@ -277,6 +315,9 @@ struct Clip
     Id link = 0;              // linked clips (decision 0037) share this: an edit to one's content is made to all
     PatternFeel drumsFeel { 0, 0.9 }, stepsFeel { 0, 0.5 }, euclidFeel { 0, 0.9 };   // decision 0063
     bool detectChords = false; // its chords shown in the chord lane (right-click > Detect Chords, 0071)
+    // An FX clip's own automation (0173), from its content's start (start - offset): the
+    // track's lanes inside it, kept with it, so it goes where the clip goes.
+    std::vector<AutomationLane> automation;
 
     Tick end() const { return start + length; }
     bool isMidi() const { return kind == Kind::Midi; }
@@ -324,43 +365,6 @@ struct TrackVersion
 //==============================================================================
 // Automation
 
-struct AutoTarget
-{
-    enum class Kind { Volume, Pan, Mute, SendLevel, DeviceParam, MorphX, MorphY };
-
-    Kind kind = Kind::Volume;
-    Id device = 0;             // DeviceParam, MorphX/Y
-    int param = -1;            // DeviceParam: the plug-in's parameter index
-    Id send = 0;               // SendLevel: the target track
-    std::string paramName;     // for display, and to find the parameter again if the order changed
-
-    bool operator== (const AutoTarget& o) const
-    {
-        return kind == o.kind && device == o.device && param == o.param && send == o.send;
-    }
-};
-
-struct AutoPoint
-{
-    Tick tick = 0;
-    double value = 0;          // normalised, 0-1
-    double curve = 0;          // -1..1 bends the segment to the next point; 0 straight
-    bool step = false;         // hold until the next point
-
-    bool operator== (const AutoPoint&) const = default;
-};
-
-enum class AutoMode { Off, Read, Touch, Latch, Write, Trim };
-
-struct AutomationLane
-{
-    Id id = 0;
-    AutoTarget target;
-    std::vector<AutoPoint> points;   // sorted by tick
-    bool shown = true;
-
-    bool operator== (const AutomationLane&) const = default;
-};
 
 //==============================================================================
 // Modulators (decision 0012)

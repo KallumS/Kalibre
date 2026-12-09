@@ -63,3 +63,74 @@ TEST ("fx tracks: their clips play nothing, take audio effects only, and are sav
     PluginRef gain; gain.format = "Kalibre"; gain.identifier = "gain";
     CHECK (edit::addDevice (p, fx, gain, DeviceRole::AudioFx) != 0);
 }
+
+namespace
+{
+AutomationLane laneOf (const Track& t)
+{
+    return t.automation.empty() ? AutomationLane() : t.automation.front();
+}
+std::vector<Tick> ticksOf (const AutomationLane& l)
+{
+    std::vector<Tick> out;
+    for (auto& p : l.points) out.push_back (p.tick);
+    return out;
+}
+} // namespace
+
+TEST ("fx tracks: each clip keeps the automation drawn in it, and takes it where it goes; what's outside clips stays")
+{
+    Project p;
+    const Id fx = edit::addTrack (p, TrackKind::Fx, "FX");
+    PluginRef gain; gain.format = "Kalibre"; gain.identifier = "gain";
+    const Id dev = edit::addDevice (p, fx, gain, DeviceRole::AudioFx);
+    const Id a = edit::addMidiClip (p, fx, PPQ * 4, PPQ * 4);   // beats 4 to 8
+    const Id b = edit::addMidiClip (p, fx, PPQ * 12, PPQ * 4);  // beats 12 to 16
+    // A lane on the effect's first knob: points in each clip, and one outside both.
+    AutomationLane lane;
+    lane.id = p.newId();
+    lane.target.kind = AutoTarget::Kind::DeviceParam;
+    lane.target.device = dev;
+    lane.target.param = 0;
+    lane.points = { { PPQ * 1, 0.5 }, { PPQ * 5, 0.1 }, { PPQ * 6, 0.9 }, { PPQ * 13, 0.3 } };
+    Project before = p;
+    p.track (fx)->automation.push_back (lane);
+    fxtracks::carryAutomation (before, p);
+    // Each clip keeps its own, from its start.
+    CHECK_EQ (p.clip (a)->automation.size(), size_t (1));
+    CHECK ((ticksOf (p.clip (a)->automation.front()) == std::vector<Tick> { PPQ, PPQ * 2 }));
+    CHECK ((ticksOf (p.clip (b)->automation.front()) == std::vector<Tick> { PPQ }));
+
+    // The first clip moved eight beats later, over empty time: its two points go with it; the
+    // second clip's and the one outside stay.
+    before = p;
+    p.clip (a)->start = PPQ * 20;
+    fxtracks::carryAutomation (before, p);
+    CHECK ((ticksOf (laneOf (*p.track (fx))) == std::vector<Tick> { PPQ * 1, PPQ * 13, PPQ * 21, PPQ * 22 }));
+    CHECK_EQ (laneOf (*p.track (fx)).points[2].value, 0.1);
+
+    // A copy of the second clip (a new clip, its automation with it) at beat 28.
+    before = p;
+    Clip copy = *p.clip (b);
+    copy.id = p.newId();
+    copy.start = PPQ * 28;
+    p.track (fx)->clips().push_back (copy);
+    fxtracks::carryAutomation (before, p);
+    CHECK ((ticksOf (laneOf (*p.track (fx))) == std::vector<Tick> { PPQ * 1, PPQ * 13, PPQ * 21, PPQ * 22, PPQ * 29 }));
+
+    // Trimmed shorter from the left (its content where it was): the points stay in time.
+    before = p;
+    p.clip (b)->start += PPQ * 2;
+    p.clip (b)->offset += PPQ * 2;
+    p.clip (b)->length -= PPQ * 2;
+    fxtracks::carryAutomation (before, p);
+    CHECK ((ticksOf (laneOf (*p.track (fx))) == std::vector<Tick> { PPQ * 1, PPQ * 13, PPQ * 21, PPQ * 22, PPQ * 29 }));
+    CHECK (p.clip (b)->automation.empty());   // its point at 13 is outside it now
+
+    // The copy deleted: its point goes; the moved clip's stay.
+    before = p;
+    auto& clips = p.track (fx)->clips();
+    clips.erase (std::remove_if (clips.begin(), clips.end(), [&] (const Clip& c) { return c.id == copy.id; }), clips.end());
+    fxtracks::carryAutomation (before, p);
+    CHECK ((ticksOf (laneOf (*p.track (fx))) == std::vector<Tick> { PPQ * 1, PPQ * 13, PPQ * 21, PPQ * 22 }));
+}

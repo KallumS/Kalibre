@@ -16,6 +16,7 @@
 #include "MainComponent.h"
 #include "Chords.h"
 #include "Runs.h"
+#include "FxTracks.h"
 #include "BattlePass.h"
 #include "MultibandProcessor.h"
 #include "StereoSplitProcessor.h"
@@ -1035,6 +1036,19 @@ int main (int argc, char** argv)
             c.project.clip (a1)->audio.fadeOut = 1.2;
             c.project.clip (a2)->audio.fadeIn = 1.2;
             c.project.clip (a2)->audio.fadeOut = 0.4;
+            // Each clip with its own automation of the reverb's Mix (0173): a rise in the first, a fall in the second.
+            {
+                AutomationLane lane;
+                lane.id = c.project.newId();
+                lane.target.kind = AutoTarget::Kind::DeviceParam;
+                lane.target.device = c.project.track (ft)->devices.empty() ? 0 : c.project.track (ft)->devices.front().id;
+                lane.target.param = 0;
+                lane.target.paramName = "Mix";
+                lane.points = { { PPQ * 4, 0.2 }, { PPQ * 11, 0.9 }, { PPQ * 12, 0.9 }, { PPQ * 15, 0.3 } };
+                const Project was = c.project;
+                c.project.track (ft)->automation.push_back (lane);
+                fxtracks::carryAutomation (was, c.project);
+            }
             c.focusTrack = ft;
             c.selectedTracks = { ft };
             c.selectClip (a1, false);

@@ -147,6 +147,7 @@ private:
         Run runBefore;
         Id made = 0;                  //   the run drawn
         int heardPitch = -1;
+        bool fromSelect = false;      //   a chosen run's handle dragged with Select (0171, amended)
     };
     std::optional<ToolDrag> toolDrag;
     bool toolDown (const juce::MouseEvent&);
@@ -165,6 +166,8 @@ private:
     juce::Point<float> runStartPoint (const Run&) const;
     juce::Point<float> runEndPoint (const Run&) const;
     std::pair<Id, RunPart> runAt (juce::Point<int>) const;
+    // With Select: the chosen run's handle under the pointer, if any (its ends drag with Select too).
+    std::pair<Id, RunPart> chosenRunHandleAt (juce::Point<int>) const;
     void paintRuns (juce::Graphics&);
     void runDragTo (const juce::MouseEvent&);
 public:

@@ -63,6 +63,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   by Name, a track waiting unloaded and a template an agent built (from the
   UAT, in the real app), beside the Run tool, the export queue, Keep Loaded
   and FX tracks (rendered).
+- New: each **FX clip has its own automation** of its track's effects: what's
+  drawn inside it goes with it when it's moved, copied or deleted (0173).
+- Changed: a chosen run's round handles drag with the ordinary Select tool
+  too (0173).
 - New: **FX tracks** (Track > Add FX Track): their clips switch their audio
   effects on over the whole mix while they last, fading in and out with the
   clips' fades; overlapping clips crossfade (0172).

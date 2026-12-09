@@ -61,4 +61,5 @@ by double-clicking, its fades dragged. Render 64.
 Not done: each clip with its own settings of the effects (a clip is the
 track's effects, on or off); a send-style FX track, whose effect rings on
 after its clip ends (here the effect's tail ends with the clip, or fades
-with it).
+with it). Amended (0173): the musician wants the effect to end with the
+clip, and each clip to have its own automation of the track's effects.

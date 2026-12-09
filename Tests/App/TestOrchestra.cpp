@@ -367,6 +367,77 @@ TEST ("fx tracks: a clip turns the track's effects on over the master while it l
     CHECK (std::abs (rms (routed, 0.1, 1.4) - dry) < 0.002f);
 }
 
+TEST ("fx tracks: each clip has its own automation of the track's effects, and takes it where it's moved")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();   // 120 BPM: a beat is half a second
+    songIn (c, "FxAutomation");
+    const auto toneFile = folder().getChildFile ("FxAutomation").getChildFile ("tone.wav");
+    {
+        AudioBuffer<float> b (2, 48000 * 4);
+        for (int i = 0; i < b.getNumSamples(); ++i)
+            for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, 0.5f * std::sin ((float) i * 0.05f));
+        auto w = audiofile::floatWav (toneFile, 48000, 2);
+        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    }
+    const Id keys = edit::addTrack (c.project, TrackKind::Track, "Keys");
+    auto clip = audioClip (toneFile, 0, PPQ * 8);
+    clip.audio.sourceLength = 4.0;
+    edit::addClip (c.project, keys, clip);
+    const Id fx = edit::addTrack (c.project, TrackKind::Fx, "FX");
+    PluginRef level; level.format = "Kalibre"; level.identifier = "test-param-gain"; level.name = "Gain";
+    const Id dev = edit::addDevice (c.project, fx, level, DeviceRole::AudioFx);
+    const Id a = edit::addMidiClip (c.project, fx, PPQ * 1, PPQ * 2);   // 0.5 to 1.5 s
+    const Id b = edit::addMidiClip (c.project, fx, PPQ * 4, PPQ * 1);   // 2 to 2.5 s
+    c.refresh();
+    // The gain drawn at half in the first clip, a quarter in the second: one lane on the track.
+    c.apply ("Draw Automation", [&] (Project& p)
+    {
+        AutomationLane lane;
+        lane.id = p.newId();
+        lane.target.kind = AutoTarget::Kind::DeviceParam;
+        lane.target.device = dev;
+        lane.target.param = 0;
+        lane.target.paramName = "Gain";
+        lane.points = { { PPQ * 1, 0.5 }, { PPQ * 3 - 1, 0.5 }, { PPQ * 4, 0.25 }, { PPQ * 5 - 1, 0.25 } };
+        p.track (fx)->automation.push_back (lane);
+    });
+    CHECK_EQ (c.project.clip (a)->automation.size(), size_t (1));
+    CHECK_EQ (c.project.clip (b)->automation.size(), size_t (1));
+    auto render = [&] (const String& name)
+    {
+        Engine::RenderOptions o;
+        o.start = 0; o.end = 4.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
+        String error;
+        const auto f = folder().getChildFile ("FxAutomation").getChildFile (name + ".wav");
+        CHECK (engine.render (c.project, folder().getChildFile ("FxAutomation"), f, o, {}, error));
+        return read (f);
+    };
+    auto rms = [] (const AudioBuffer<float>& x, double from, double to)
+    {
+        return x.getRMSLevel (0, (int) (from * 48000), (int) ((to - from) * 48000));
+    };
+    const auto first = render ("first");
+    const float dry = rms (first, 0.05, 0.45);
+    CHECK (dry > 0.3f);
+    CHECK (std::abs (rms (first, 0.6, 1.4) - dry * 0.5f) < 0.003f);
+    CHECK (std::abs (rms (first, 2.05, 2.45) - dry * 0.25f) < 0.003f);
+    CHECK (std::abs (rms (first, 3.0, 3.9) - dry) < 0.003f);
+    // The first clip moved two seconds later, one undo step: its half goes with it.
+    const auto steps = c.history.size();
+    c.apply ("Move Clip", [&] (Project& p) { p.clip (a)->start = PPQ * 5; });
+    CHECK_EQ (c.history.size(), steps + 1);
+    const auto moved = render ("moved");
+    CHECK (std::abs (rms (moved, 0.6, 1.4) - dry) < 0.003f);
+    CHECK (std::abs (rms (moved, 2.05, 2.45) - dry * 0.25f) < 0.003f);
+    CHECK (std::abs (rms (moved, 2.6, 3.4) - dry * 0.5f) < 0.003f);
+    // Kept with the song.
+    const auto back = file::load (file::save (c.project));
+    CHECK (back.has_value() && back->clip (a) && back->clip (a)->automation.size() == 1);
+}
+
 TEST ("seamless loops: the loop with its tail folded in, loop points in the file, and the range with its tail")
 {
     PluginManager plugins;

@@ -982,6 +982,7 @@ void PianoRoll::mouseMove (const MouseEvent& e)
         return;
     }
     if (c.rollTool.tool != tools::Tool::Select) { setMouseCursor (toolicons::cursor (c.rollTool.tool)); return; }
+    if (chosenRunHandleAt (e.getPosition()).first != 0) { setMouseCursor (MouseCursor::CrosshairCursor); return; }   // a chosen run's end
     if (note)
         setMouseCursor (zone == roll::Zone::Body ? MouseCursor::DraggingHandCursor : MouseCursor::LeftRightResizeCursor);
     else setMouseCursor (MouseCursor::NormalCursor);

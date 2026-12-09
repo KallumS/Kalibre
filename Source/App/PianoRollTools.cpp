@@ -63,6 +63,20 @@ bool PianoRoll::toolDown (const MouseEvent& e)
     {
         case Tool::Select:
         {
+            // A chosen run's ends drag with Select too (0171, amended): its handles sit over
+            // its first and last notes' edges, and win over them while the run is chosen.
+            if (const auto [rid, part] = chosenRunHandleAt (e.getPosition()); rid != 0)
+                if (const auto* r = runs::find (*clip, rid))
+                {
+                    d.tool = Tool::Run;
+                    d.before = c.project;
+                    d.run = rid;
+                    d.runPart = part;
+                    d.runBefore = *r;
+                    d.fromSelect = true;
+                    toolDrag = d;
+                    return true;
+                }
             if (d.mode == tools::selectmode::EverythingAtClick)
             {
                 c.selectedNotes = tools::notesAt (clip->midi.notes, rel);
@@ -402,6 +416,7 @@ void PianoRoll::toolUp (const MouseEvent& e)
             {
                 c.project = d.before;
                 if (d.run == 0) { c.say ("Drag from the run's first note to its last."); break; }
+                if (d.fromSelect) break;   // a click on a chosen run's handle: it stays chosen
                 // A click on a run: its notes chosen, and its settings asked.
                 c.selectedNotes.clear();
                 if (const auto* clip = c.clip()) for (auto& n : clip->midi.notes) if (n.run == rid) c.selectedNotes.insert (n.id);
@@ -474,6 +489,17 @@ void PianoRoll::paintHitAt (Point<int> p)
 
 Point<float> PianoRoll::runStartPoint (const Run& r) const { return { xOf (r.start), yOf (r.from) + rowHeight * 0.5f }; }
 Point<float> PianoRoll::runEndPoint (const Run& r) const { return { xOf (r.start + r.length), yOf (r.to) + rowHeight * 0.5f }; }
+
+std::pair<Id, PianoRoll::RunPart> PianoRoll::chosenRunHandleAt (Point<int> p) const
+{
+    const auto* chosen = c.chosenRun();
+    if (! chosen) return { 0, NoPart };
+    const auto at = p.toFloat();
+    const float handle = (float) theme::px (7);
+    if (at.getDistanceFrom (runEndPoint (*chosen)) <= handle) return { chosen->id, RunEnd };
+    if (at.getDistanceFrom (runStartPoint (*chosen)) <= handle) return { chosen->id, RunStart };
+    return { 0, NoPart };
+}
 
 std::pair<Id, PianoRoll::RunPart> PianoRoll::runAt (Point<int> p) const
 {

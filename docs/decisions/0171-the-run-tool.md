@@ -39,6 +39,8 @@ Not taken from ECLECTIC: its run panel's own root key and note picker (the
 song's scale is the run's, as with every scale-aware thing in Kalibre), and
 its Swell dynamics (a run goes from one velocity to another).
 
+Amended (0173): a chosen run's ends drag with the Select tool too.
+
 ## Consequences
 
 Tested (`TestTools.cpp`): a run drawn in C major is in C major; its end, its

@@ -2,6 +2,7 @@
 #include "Toolbox.h"
 #include "TransientQuestion.h"
 #include "DrumMachine.h"
+#include "FxTracks.h"
 #include "NetworkMidi.h"
 #include "DrumPadsDevice.h"
 #include "ClipLauncherDevice.h"
@@ -287,6 +288,7 @@ bool Controller::apply (const String& label, std::function<void (Project&)> chan
     // Linked clips and grouped tracks follow (decision 0037).
     song::propagateLinks (before, project);
     song::propagateGroups (song::mixOf (before), project);
+    fxtracks::carryAutomation (before, project);   // each FX clip's automation goes with it (0173)
     if (project == before) return true;
     history.push (before, label.toStdString());
     ++changeCount;

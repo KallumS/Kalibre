@@ -43,4 +43,16 @@ double amountAt (const std::vector<Span>&, double seconds);
 // The FX tracks, in the song's order: the order the master's sound goes through them.
 std::vector<Id> chain (const Project&);
 
+// Each FX clip's own automation (0173). The track's lanes are where it's drawn,
+// written and played; the points inside a clip are the clip's, and go with it.
+// Called after every change (Controller::apply), with the song as it was:
+// - a clip moved (its content's start changed), or new (a copy, a paste, a
+//   duplicate), puts its own points where it is now, over what was there;
+// - where a clip moved from or was deleted, its points go, unless another
+//   clip is there now;
+// - then every clip keeps the points inside it as its own (`Clip::automation`,
+//   from its content's start), so what's drawn in it is remembered.
+// Trimming or stretching a clip leaves the points where they are in time.
+void carryAutomation (const Project& before, Project& after);
+
 } // namespace kal::fxtracks

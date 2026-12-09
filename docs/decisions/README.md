@@ -174,3 +174,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0170. Keep Loaded, and what stays put](0170-keep-loaded-and-what-stays-put.md)
 - [0171. The Run tool: runs drawn as a straight line](0171-the-run-tool.md)
 - [0172. FX tracks: effects on the whole mix while a clip lasts](0172-fx-tracks.md)
+- [0173. Each FX clip its own automation; a chosen run's ends drag with Select](0173-fx-clips-own-automation.md)

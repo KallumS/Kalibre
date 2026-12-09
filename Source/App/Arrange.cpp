@@ -997,8 +997,13 @@ void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle
         for (auto& d : t.devices) if (d.active && ! d.bypassed) names.add (String (d.plugin.name));
         g.setColour (theme::text.withAlpha (clip.muted ? 0.45f : 0.9f));
         g.setFont (theme::font (theme::smallPoints));
-        g.drawFittedText (names.isEmpty() ? String ("No effects yet") : names.joinIntoString (", "),
-                          r.toNearestInt().reduced (6, 4), Justification::centredLeft, 2);
+        // And what its own automation moves (0173).
+        StringArray moves;
+        for (auto& l : clip.automation)
+            moves.addIfNotAlreadyThere (l.target.paramName.empty() ? String ("a control") : String (l.target.paramName));
+        String text = names.isEmpty() ? String ("No effects yet") : names.joinIntoString (", ");
+        if (! moves.isEmpty()) text << "\nAutomated: " << moves.joinIntoString (", ");
+        g.drawFittedText (text, r.toNearestInt().reduced (6, 4), Justification::centredLeft, 3);
     }
     else if (clip.isMidi())
     {

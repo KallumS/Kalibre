@@ -416,7 +416,14 @@ stutter on one beat.
    tracks with clips that overlap play one after the other: both effects at
    once, each fading as its clips say.
 
-![An FX track: Reverberator over the mix for two clips that crossfade](guide/fx-track.png)
+5. **Each clip its own automation**: automate the FX track's effects as on
+   any track (move a knob, or **Automation** for a lane), and what you draw
+   inside a clip is that clip's. Move the clip, copy it or duplicate it and
+   its automation goes with it; delete it and its automation goes too.
+   Trimming a clip leaves the automation where it is in time. Each clip says
+   what it automates (**Automated: Mix**).
+
+![An FX track: Reverberator over the mix for two clips that crossfade, each with its own automation of the reverb's Mix](guide/fx-track.png)
 
 - The FX track's **fader** sets how loud its effects are; **mute** switches
   them off (the mix plays as it was), and so does muting a clip. Soloing
@@ -871,6 +878,9 @@ roll and choose **Run** (right-click it there for its scale). Then:
 - **Drag the line** to move the whole run, later or earlier, higher or lower.
 - **Click the line** to choose its notes and change its scale, how loud it
   starts and ends, or **Make Ordinary Notes**.
+- **With the ordinary Select tool too**: once a run is chosen (click one of
+  its notes), its round handles show, and dragging one changes that end
+  just as the Run tool does.
 - **⌘ Command** while dragging: off the grid.
 
 Each drag is one undo step.
@@ -2551,7 +2561,7 @@ These aren't in the Keys list: they belong to where you are.
 The piano roll, drums, steps, Euclidean and notation have their own tables in
 [Section 7](#7-writing-notes-the-editors). With the piano roll's **Run** tool:
 drag for a run, drag a run's ends or line to change it, click its line for its
-settings ([Runs](#runs)).
+settings ([Runs](#runs)). With Select, a chosen run's ends drag too.
 
 ### Knobs and faders
 

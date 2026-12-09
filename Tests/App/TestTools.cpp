@@ -381,6 +381,21 @@ TEST ("tools: the Run tool draws a run along the scale; its ends and its line dr
     c.undo();
     CHECK_EQ (runs()[0].start, PPQ * 3);
 
+    // With Select, a chosen run's ends drag too (the musician's answer); a click on one only keeps it chosen.
+    c.chooseTool (tools::Area::Roll, Tool::Select);
+    c.selectedNotes.clear();
+    for (auto& n : notes()) if (n.run == runs()[0].id) c.selectedNotes.insert (n.id);
+    CHECK (c.chosenRun() != nullptr);
+    const Tick runEnd = runs()[0].start + runs()[0].length;
+    drag (roll, at (runEnd, runs()[0].to), at (runEnd + PPQ, 71));
+    CHECK_EQ (runs()[0].length, PPQ * 4);
+    CHECK_EQ (runs()[0].to, 71);
+    CHECK_EQ (runs()[0].start, PPQ * 3);
+    click (roll, at (runs()[0].start, runs()[0].from));
+    CHECK (Component::getCurrentlyModalComponent() == nullptr);
+    CHECK (c.chosenRun() != nullptr);
+    c.undo();
+
     // A glissando in the tool's other mode: every key.
     c.chooseTool (tools::Area::Roll, Tool::Run, 6);
     drag (roll, at (PPQ * 10, 48), at (PPQ * 11, 60));
