@@ -43,6 +43,20 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
     the Computer Is Busy**.
   - AI agents: `build_template`, `tidy_by_name`, `apply_library_settings`,
     `save_template`: a template rebuilt from a description of one.
+- UAT: *Harmony Lane*, a song made with them (`docs/uat/2026-12-09`).
+  Fixed from it (0169):
+  - Fixed: settings kept between songs (note colours, chord tones, loading
+    as needed, and the transient sensitivity and activity log switch from
+    before) weren't read back when Kalibre started.
+  - Fixed: the export queue's last message covered a warning (a mix that
+    clipped); now it names it.
+  - Changed: the queue's notation has every track with notes; Stems That
+    Add Up leave out tracks with nothing in them; taking an export out of
+    the queue says so, with Undo.
+  - Changed: Duplicate Several Times makes Horn into Horn 1 beside Horn 2;
+    Remember This Library's Settings… offers the instrument's name; a track
+    waiting unloaded says "Unloaded until chosen"; revoicing leaves a
+    melody's single notes alone.
 - New: `docs/research/ECLECTIC.md`, ideas from Orchestral Tools' new DAW
   ECLECTIC that could come to Kalibre, best fits first, with a link to
   every page of its manual, and what its features page adds. Nothing in

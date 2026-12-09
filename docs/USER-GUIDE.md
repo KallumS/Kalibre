@@ -628,7 +628,8 @@ the stretch back to the chords Kalibre hears. Drag the line between two of
 your chords to move the change.
 
 Right-click a chord for **Revoice the Notes Under It** (or the notes in the
-loop range), on the chosen clips or every clip with notes there:
+loop range), on the chosen clips or every clip with notes there (a
+melody's single notes are left as they are):
 
 - **Invert Up** / **Invert Down**: the lowest note up an octave, or the
   highest down.
@@ -1089,7 +1090,8 @@ wait busily, so a fanless Mac stays cool and its plug-ins at full speed.
 
 - **Track > Load Instruments Only When Needed**: a track with an instrument
   but no clips, that isn't chosen or armed, waits with its plug-ins unloaded
-  (their settings kept). Choose it, arm it or give it a clip, and it loads.
+  (their settings kept); its header says **Unloaded until chosen**. Choose
+  it, arm it or give it a clip, and it loads.
   A big template uses only the memory of the tracks being played.
 - **Track > Freeze Tracks When the Computer Is Busy**: when a playback comes
   near the computer's limit, the heaviest tracks you aren't working on are
@@ -1877,7 +1879,8 @@ applied, and the message line says what changed. **Track > Library
 Settings**:
 
 - **Remember This Library's Settings…**: the chosen track as it's set up,
-  under the library's name (CSS, BBCSO, Spitfire Strings).
+  under the library's name (its instrument's name is offered; change it to
+  the library's: CSS, BBCSO, Spitfire Strings).
 - **Apply Its Library's Settings**: to the chosen track now.
 - **Bring In Shared Settings…** and **Share the Settings…**: one file to
   pass between musicians. A library brought in replaces the same one.
@@ -1897,7 +1900,8 @@ score order, each family (Woodwinds, Brass, Percussion, Keyboards & Harp,
 Voices, Strings) in a folder of its own, which is the section's bus. Others
 stay where they are. **Rename the Chosen Tracks…** names several at once,
 numbered (Horn 1 to Horn 4); **Duplicate Several Times…** copies each chosen
-track as often as you say.
+track as often as you say, numbered on (Horn becomes Horn 1, its copies Horn
+2, Horn 3).
 
 ## 17. Songs, Files, Import and Export
 
@@ -2002,14 +2006,17 @@ Both together: the second pass, then its tail.
 
 ### The export queue
 
-**File > Export Queue…** keeps the exports you make each time with the song:
+**File > Export Queue…** keeps the exports you make each time with the song.
+When they're done, the message line says if any of them warned (a mix that
+clips). The notation is every track with notes, whatever's chosen.
 **Add an Export…** (a name, what, the format, bit depth, range and loudness),
 then **Export Everything…** into a folder, every time it changes. What:
 
 - **The Mix**, **Every Track**, **The MIDI**, **The Notation (MusicXML)**.
 - **Stems That Add Up to the Mix**: each track without the master's effects,
   and one more file, **The Rest (Master and Shared Effects)**. Played
-  together, they're the mix exactly (32-bit float WAV).
+  together, they're the mix exactly (32-bit float WAV). A track with nothing
+  in it isn't a file of its own.
 - **A Seamless Loop of the Loop Range**: what rings on after the loop's end
   is folded back into its start, so the last sample runs into the first,
   with loop points in the WAV; and the range with its tail beside it, for

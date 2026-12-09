@@ -170,3 +170,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0166. Half Time Record and Quick Sample Record](0166-half-time-and-quick-sample-record.md)
 - [0167. Loading and freezing as needed](0167-loading-and-freezing-as-needed.md)
 - [0168. AI agents rebuild a template](0168-agents-build-templates.md)
+- [0169. What the ECLECTIC ideas' UAT found](0169-what-the-eclectic-uat-found.md)
