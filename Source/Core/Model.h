@@ -495,6 +495,9 @@ struct Track
     bool mpe = false;          // plays each note on its own channel with its own expression (decision 0042)
     Id sourceDevice = 0;       // an instrument output track (decision 0040): plays this instrument's
     int sourcePair = 0;        //   outputs 2*pair and 2*pair+1 instead of clips
+    // The notes its instrument can play (decision 0157), MIDI numbers; -1: as its name says
+    // (notetools::rangeOf). The piano roll dims the keys outside it.
+    int rangeLow = -1, rangeHigh = -1;
 
     TrackVersion& version()             { return versions[static_cast<size_t> (std::clamp (activeVersion, 0, static_cast<int> (versions.size()) - 1))]; }
     const TrackVersion& version() const { return versions[static_cast<size_t> (std::clamp (activeVersion, 0, static_cast<int> (versions.size()) - 1))]; }
@@ -518,6 +521,16 @@ struct Marker
     Tick tick = 0;
     std::string name;
     bool operator== (const Marker&) const = default;
+};
+
+// A chord typed on the harmony lane (decision 0158): "Cm7", "F#dim", "Bb/D". What
+// Kalibre hears there is replaced by it, and the notes under it can be revoiced to it.
+struct ChordRegion
+{
+    Id id = 0;
+    Tick start = 0, end = PPQ * 4;
+    std::string name;
+    bool operator== (const ChordRegion&) const = default;
 };
 
 struct Range
@@ -614,6 +627,7 @@ struct Project
     std::vector<ArticulationMap> articulationMaps;
     std::vector<MidiMapping> midiMappings;
     std::vector<Section> sections;      // sorted by start
+    std::vector<ChordRegion> chords;    // typed on the harmony lane (0158), sorted by start, never overlapping
     Metadata metadata;
     Video video;
     SurroundFormat surround = SurroundFormat::Stereo;   // decision 0040
