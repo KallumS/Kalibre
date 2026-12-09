@@ -67,6 +67,8 @@ void renumber (Project& p, Track& t)
 }
 } // namespace
 
+void renumberTrack (Project& p, Track& t) { renumber (p, t); }
+
 //==============================================================================
 Id addCue (Project& p)
 {

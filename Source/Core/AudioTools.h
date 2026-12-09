@@ -82,6 +82,15 @@ void fade (float* const* channels, int numChannels, int start, int end, bool in)
 void invert (float* const* channels, int numChannels, int start, int end);
 void removeDc (float* const* channels, int numChannels, int start, int end);
 
+// A seamless loop (decision 0165): a render of the loop and what rang on after it
+// (`numSamples` long, the loop the first `loopLength`), its tail added back into its
+// start, round and round, so the last sample runs into the first. The loop is the
+// first `loopLength` samples after.
+void foldTail (float* const* channels, int numChannels, int numSamples, int loopLength);
+// `minus` taken from `channels`, sample by sample, at 64 bits (what makes stems add
+// up to the mix, decision 0165).
+void subtract (float* const* channels, const float* const* minus, int numChannels, int numSamples);
+
 //==============================================================================
 // In place, size a power of two.
 void fft (std::vector<std::complex<float>>&, bool inverse = false);

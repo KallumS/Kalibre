@@ -39,6 +39,9 @@ void removeTrack (Project&, Id, bool keepContents = false);
 
 // A copy just after it, with new ids throughout; a folder brings its contents.
 Id duplicateTrack (Project&, Id);
+// New ids throughout a track (its versions, clips, notes, devices, lanes, modulators), its
+// devices' ids followed wherever the track itself names them. Not its parent or sends.
+void renumberTrack (Project&, Track&);
 
 // Moves a track (and everything inside it) to just before `before` (0: the
 // end), inside `parent`. A folder can't be moved into itself.

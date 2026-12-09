@@ -29,4 +29,12 @@ std::optional<Project> load (const std::string& text, std::string* error = nullp
 std::string saveMaps (const std::vector<ArticulationMap>&);
 std::vector<ArticulationMap> loadMaps (const std::string& text);
 
+// A track preset (decision 0162): tracks as saved, and the articulation maps they use.
+std::string saveTrackPreset (const std::vector<Track>&, const std::vector<ArticulationMap>&);
+bool loadTrackPreset (const std::string& text, std::vector<Track>&, std::vector<ArticulationMap>&);
+
+// An articulation map as JSON, and back (the library database's, decision 0164).
+std::string mapToJson (const ArticulationMap&);
+std::optional<ArticulationMap> mapFromJson (const std::string&);
+
 } // namespace kal::file

@@ -80,6 +80,11 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Track, id, name, colour, kind, 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Marker, id, tick, name)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Section, id, name, start, end, colour)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (ChordRegion, id, start, end, name)
+NLOHMANN_JSON_SERIALIZE_ENUM (ExportJob::What, { { ExportJob::What::Mix, "mix" }, { ExportJob::What::EveryTrack, "everyTrack" },
+                                                 { ExportJob::What::AddingStems, "addingStems" }, { ExportJob::What::Loop, "loop" },
+                                                 { ExportJob::What::Midi, "midi" }, { ExportJob::What::MusicXml, "musicXml" } })
+NLOHMANN_JSON_SERIALIZE_ENUM (ExportJob::Span, { { ExportJob::Span::Song, "song" }, { ExportJob::Span::Loop, "loop" } })
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (ExportJob, name, what, format, bitDepth, sampleRate, loudness, span, ringOut, secondPass)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Metadata, title, artist, album, genre, comment, isrc, year, trackNumber)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Video, file, start)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (MidiMapping, channel, controller, track, target, name)
@@ -123,6 +128,7 @@ std::string save (const Project& p)
     j["midiMappings"] = p.midiMappings;
     j["sections"] = p.sections;
     j["chords"] = p.chords;
+    j["exportQueue"] = p.exportQueue;
     j["metadata"] = p.metadata;
     j["workSeconds"] = p.workSeconds;
     j["video"] = p.video;
@@ -158,6 +164,40 @@ std::vector<ArticulationMap> loadMaps (const std::string& text)
     return {};
 }
 
+std::string saveTrackPreset (const std::vector<Track>& tracks, const std::vector<ArticulationMap>& maps)
+{
+    nlohmann::json j;
+    j["kalibreTrackPreset"] = formatVersion;
+    j["tracks"] = tracks;
+    j["maps"] = maps;
+    return j.dump (1, '\t');
+}
+
+bool loadTrackPreset (const std::string& text, std::vector<Track>& tracks, std::vector<ArticulationMap>& maps)
+{
+    try
+    {
+        const auto j = nlohmann::json::parse (text);
+        if (! j.is_object() || ! j.contains ("kalibreTrackPreset") || ! j.contains ("tracks")) return false;
+        tracks = j.at ("tracks").get<std::vector<Track>>();
+        maps = j.contains ("maps") ? j.at ("maps").get<std::vector<ArticulationMap>>() : std::vector<ArticulationMap> {};
+        return ! tracks.empty();
+    }
+    catch (...) { return false; }
+}
+
+std::string mapToJson (const ArticulationMap& m)
+{
+    nlohmann::json j = m;
+    return j.dump();
+}
+
+std::optional<ArticulationMap> mapFromJson (const std::string& text)
+{
+    try { return nlohmann::json::parse (text).get<ArticulationMap>(); }
+    catch (...) { return std::nullopt; }
+}
+
 std::optional<Project> load (const std::string& text, std::string* error)
 {
     try
@@ -191,6 +231,7 @@ std::optional<Project> load (const std::string& text, std::string* error)
         if (j.contains ("midiMappings")) p.midiMappings = j.at ("midiMappings").get<std::vector<MidiMapping>>();
         if (j.contains ("sections")) p.sections = j.at ("sections").get<std::vector<Section>>();
         if (j.contains ("chords")) p.chords = j.at ("chords").get<std::vector<ChordRegion>>();
+        if (j.contains ("exportQueue")) p.exportQueue = j.at ("exportQueue").get<std::vector<ExportJob>>();
         if (j.contains ("metadata")) p.metadata = j.at ("metadata").get<Metadata>();
         if (j.contains ("workSeconds") && j.at ("workSeconds").is_number()) p.workSeconds = j.at ("workSeconds").get<double>();
         if (j.contains ("video")) p.video = j.at ("video").get<Video>();

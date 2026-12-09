@@ -628,6 +628,32 @@ struct Video
 
 enum class SurroundFormat { Stereo, Quad, Surround51, Surround71 };
 
+// An export kept with the song to do again, one of the export queue's (decision 0165).
+struct ExportJob
+{
+    enum class What
+    {
+        Mix,            // the mix, one file
+        EveryTrack,     // a file a track, each through the master's effects, as Export Every Track
+        AddingStems,    // a file a track without the master's effects, and one more of what they
+                        //   do, so the files added together are the mix exactly
+        Loop,           // the loop range as a seamless loop: its tail folded into its start
+        Midi,
+        MusicXml,
+    };
+    enum class Span { Song, Loop };
+    std::string name = "Mix";          // also the file's name: "<song> - <name>"
+    What what = What::Mix;
+    std::string format = "wav";        // wav, aiff, flac, mp3
+    int bitDepth = 24;                 // 16, 24, or 32 (float)
+    double sampleRate = 0;             // 0: the song's
+    double loudness = 0;               // LUFS; 0 leaves the level alone
+    Span span = Span::Song;
+    bool ringOut = true;               // Record the Tail (0097)
+    bool secondPass = false;           // Export the Second Pass (0097)
+    bool operator== (const ExportJob&) const = default;
+};
+
 // The song's other version (decision 0103), as it would be saved: its tracks,
 // clips, mix and tempo, and its plug-ins' settings, not its plug-ins. Shared,
 // so a snapshot for Undo doesn't copy it.
@@ -656,6 +682,7 @@ struct Project
     std::vector<MidiMapping> midiMappings;
     std::vector<Section> sections;      // sorted by start
     std::vector<ChordRegion> chords;    // typed on the harmony lane (0158), sorted by start, never overlapping
+    std::vector<ExportJob> exportQueue; // exports kept to do again in one go (0165)
     Metadata metadata;
     Video video;
     SurroundFormat surround = SurroundFormat::Stereo;   // decision 0040

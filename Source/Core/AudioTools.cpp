@@ -538,4 +538,20 @@ HitShape hitShape (const float* x, int n, double rate)
     return h;
 }
 
+
+void foldTail (float* const* channels, int numChannels, int numSamples, int loopLength)
+{
+    if (loopLength <= 0) return;
+    for (int ch = 0; ch < numChannels; ++ch)
+        for (int i = loopLength; i < numSamples; ++i)
+            channels[ch][i % loopLength] = (float) ((double) channels[ch][i % loopLength] + (double) channels[ch][i]);
+}
+
+void subtract (float* const* channels, const float* const* minus, int numChannels, int numSamples)
+{
+    for (int ch = 0; ch < numChannels; ++ch)
+        for (int i = 0; i < numSamples; ++i)
+            channels[ch][i] = (float) ((double) channels[ch][i] - (double) minus[ch][i]);
+}
+
 } // namespace kal::audiotools
