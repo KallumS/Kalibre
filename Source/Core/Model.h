@@ -96,6 +96,8 @@ struct Note
     int repeat = 1;
     // Muted by the Mute tool (decision 0092): kept, drawn hollow, never played.
     bool muted = false;
+    // One of a run's notes (decision 0161): changed with its run, made again from it.
+    Id run = 0;
 
     Tick end() const { return start + length; }
     bool operator== (const Note&) const = default;
@@ -114,10 +116,36 @@ struct MidiEvent
     bool operator== (const MidiEvent&) const = default;
 };
 
+// A run (decision 0161): a fast line from one note to another, as one thing whose
+// notes are made from it: the scale it climbs or falls through, how loud it starts
+// and ends. Changing it makes its notes again.
+enum class RunScale
+{
+    Song,         // the song's scale (the top bar's Scale)
+    Harmony,      // the song's scale fitted to the chord sounding at each note
+    Arpeggio,     // the chord's own notes only
+    Chromatic,
+    WholeTone,
+    Pentatonic,   // the song's key's pentatonic (major, or minor in a minor key)
+    Glissando,    // every key, squeezed into the length, each note into the next
+};
+
+struct Run
+{
+    Id id = 0;
+    Tick start = 0, length = PPQ;     // the clip's ticks
+    int from = 60, to = 72;           // the first and last notes (it rises or falls between)
+    RunScale scale = RunScale::Song;
+    int velocityFrom = 80, velocityTo = 110;
+    int channel = 0;
+    bool operator== (const Run&) const = default;
+};
+
 struct MidiData
 {
     std::vector<Note> notes;          // kept sorted by start, then pitch
     std::vector<MidiEvent> events;    // kept sorted by tick
+    std::vector<Run> runs;            // decision 0161
 
     bool operator== (const MidiData&) const = default;
 };

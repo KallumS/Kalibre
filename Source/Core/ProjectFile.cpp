@@ -38,9 +38,13 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (TempoPoint, tick, bpm, rampToNe
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Meter, bar, numerator, denominator)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (NoteExpression, tick, bend, pressure, timbre)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Note, id, start, length, pitch, velocity, channel, articulation, expression, from,
-                                                 chance, velocityRange, timingMs, repeat, delayMs, muted)
+                                                 chance, velocityRange, timingMs, repeat, delayMs, muted, run)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (MidiEvent, tick, type, channel, number, value)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (MidiData, notes, events)
+NLOHMANN_JSON_SERIALIZE_ENUM (RunScale, { { RunScale::Song, "song" }, { RunScale::Harmony, "harmony" }, { RunScale::Arpeggio, "arpeggio" },
+                                          { RunScale::Chromatic, "chromatic" }, { RunScale::WholeTone, "wholeTone" },
+                                          { RunScale::Pentatonic, "pentatonic" }, { RunScale::Glissando, "glissando" } })
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Run, id, start, length, from, to, scale, velocityFrom, velocityTo, channel)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (MidiData, notes, events, runs)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (WarpMarker, sourceSeconds, tick)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (AudioData, file, sourceStart, sourceLength, fileSampleRate, fileChannels, gainDb,
                                                  fadeIn, fadeOut, reversed, transpose, warp, sourceBpm, markers, renderedFile,
@@ -213,7 +217,7 @@ std::optional<Project> load (const std::string& text, std::string* error)
             {
                 see (v.id);
                 for (auto& d : v.devices) see (d.id);
-                for (auto& c : v.clips) { see (c.id); see (c.link); for (auto& n : c.midi.notes) see (n.id); }
+                for (auto& c : v.clips) { see (c.id); see (c.link); for (auto& n : c.midi.notes) see (n.id); for (auto& r : c.midi.runs) see (r.id); }
                 for (auto& tk : v.takes) { see (tk.id); for (auto& c : tk.clips) { see (c.id); for (auto& n : c.midi.notes) see (n.id); } }
             }
             for (auto& d : t.devices) see (d.id);
