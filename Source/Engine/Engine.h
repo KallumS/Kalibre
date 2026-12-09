@@ -231,6 +231,7 @@ private:
     {
         Node::Ptr source, fader;
         Node::Ptr recorder;   // a Summing track's: hears the master, records it (decision 0052)
+        Node::Ptr gate, blend; // an FX track's, on the master bus (decision 0172)
         std::map<Id, Node::Ptr> sends;
     };
     std::map<Id, TrackNodes> tracks;

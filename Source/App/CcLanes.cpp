@@ -1,4 +1,5 @@
 #include "CcLanes.h"
+#include "Dynamics.h"
 
 #include "Controllers.h"
 
@@ -107,10 +108,32 @@ void CcLanes::paint (Graphics& g)
             fill.lineTo ((float) values.getRight(), (float) values.getBottom());
             fill.lineTo ((float) values.getX(), (float) values.getBottom());
             fill.closeSubPath();
-            g.setColour (theme::control.withAlpha (0.18f));
+            const bool asDynamics = cc == 1 && c.cc1AsDynamics;
+            g.setColour (theme::control.withAlpha (asDynamics ? 0.08f : 0.18f));
             g.fillPath (fill);
-            g.setColour (theme::control);
-            g.strokePath (line, PathStrokeType (1.5f));
+            g.setColour (asDynamics ? theme::rule : theme::control);
+            g.strokePath (line, PathStrokeType (asDynamics ? 1.0f : 1.5f));
+        }
+        if (cc == 1 && c.cc1AsDynamics)
+        {
+            // The line as a score would write it (0159): pp to ff at its peaks and valleys,
+            // hairpins between.
+            const auto reading = dynamics::read (dynamics::lineOf (*clip, 1));
+            const float mid = (float) values.getCentreY();
+            const float half = jmin ((float) values.getHeight() * 0.3f, (float) theme::px (7));
+            g.setColour (theme::text);
+            for (auto& h : reading.hairpins)
+            {
+                const float x0 = xOf (h.start) + (float) theme::px (22), x1 = xOf (h.end) - (float) theme::px (4);
+                if (x1 - x0 < 8.0f) continue;
+                const float open = h.crescendo ? x1 : x0, shut = h.crescendo ? x0 : x1;
+                g.drawLine (shut, mid, open, mid - half, 1.2f);
+                g.drawLine (shut, mid, open, mid + half, 1.2f);
+            }
+            g.setFont (theme::font (jmin (theme::bodyPoints, (float) values.getHeight() * 0.6f), true).italicised());
+            for (auto& mk : reading.marks)
+                g.drawText (String (mk.mark), Rectangle<float> (xOf (mk.tick) + 1.0f, (float) values.getY(), (float) theme::px (24), (float) values.getHeight()).toNearestInt(),
+                            Justification::centredLeft, false);
         }
         g.restoreState();
     }
@@ -180,6 +203,13 @@ void CcLanes::laneMenu (int cc)
     const Id cid = c.selectedClip;
     PopupMenu m;
     m.addSectionHeader (controllers::label (cc));
+    if (cc == 1)
+        m.addItem ("Show as Dynamics", true, c.cc1AsDynamics, [this]   // decision 0159
+        {
+            c.cc1AsDynamics = ! c.cc1AsDynamics;
+            c.storeEditingChoices();
+            c.viewChanged();
+        });
     m.addItem ("Clear Lane", [this, cid, cc]
     {
         c.apply ("Clear Lane", [=] (Project& p)

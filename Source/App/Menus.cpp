@@ -7,6 +7,7 @@
 #include "Surround.h"
 #include "MainComponent.h"
 #include "CrashReports.h"
+#include "OrchestraDialogs.h"
 
 namespace kal
 {
@@ -143,6 +144,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                     if (r > 0) c.saveTemplate (w->getTextEditorContents ("name").trim(), r == 2);
                 }), true);
             }));
+            m.addSubMenu ("Track Presets", orchestra::trackPresetsMenu (c));   // decision 0162
             m.addItem (item (ui::u8 ("Articulation Manager\xe2\x80\xa6"), [this] { showArticulationManager(); }));
             // The studio (once a tab of the browser): how the Mac's other gear and agents reach Kalibre (0034, 0035, 0099).
             PopupMenu studio;
@@ -230,6 +232,14 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                 });
             }));
             m.addItem (item (ui::u8 ("Export Several at Once\xe2\x80\xa6"), [this] { exportBatch(); }));
+            m.addItem (item (ui::u8 ("Export Queue\xe2\x80\xa6"), [this] { orchestra::exportQueue (c, chooser); }));   // 0165
+            m.addItem (item ("Clean Up MusicXML's Timing", [this]
+            {
+                c.cleanMusicXml = ! c.cleanMusicXml;
+                c.storeEditingChoices();
+                c.say (c.cleanMusicXml ? String ("MusicXML is written clean: beat by beat, straight or triplets, as played nearer, with the CC1 line's dynamics.")
+                                       : String ("MusicXML is written as played, squared to 1/32s."));
+            }, {}, true, c.cleanMusicXml));
             m.addSeparator();
             m.addItem (item (ui::u8 ("Export Final Cut XML\xe2\x80\xa6"), [this]
             {
@@ -293,6 +303,18 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                     c.apply ("Transpose", [=] (Project& pr) { edit::transpose (pr, cid, ids, s); });
                 }));
             m.addSubMenu ("Transpose", transpose, c.selectedClip != 0);
+            // Small note tools and runs (0157, 0161).
+            m.addItem (item ("Double an Octave Up", [this] { c.doubleAtOctave (1); }, {}, c.selectedClip != 0));
+            m.addItem (item ("Double an Octave Down", [this] { c.doubleAtOctave (-1); }, {}, c.selectedClip != 0));
+            m.addItem (item ("Remove Duplicate Notes", [this] { c.removeDuplicateNotes(); }, {}, c.selectedClip != 0));
+            {
+                PopupMenu runsMenu;
+                runsMenu.addItem (item (ui::u8 ("Add a Run\xe2\x80\xa6"), [this] { orchestra::runDialog (c, false); }, {}, c.selectedClip != 0));
+                runsMenu.addItem (item ("Turn the Chosen Notes into a Run", [this] { c.runFromChosenNotes(); }, {}, c.selectedNotes.size() >= 3));
+                runsMenu.addItem (item (ui::u8 ("Edit the Run\xe2\x80\xa6"), [this] { orchestra::runDialog (c, true); }, {}, c.chosenRun() != nullptr));
+                runsMenu.addItem (item ("Make the Run Ordinary Notes", [this] { if (const auto* r = c.chosenRun()) c.runToNotes (r->id); }, {}, c.chosenRun() != nullptr));
+                m.addSubMenu ("Runs", runsMenu, c.selectedClip != 0);
+            }
             m.addItem (item ("Join", [this] { c.join (c.selectedClips); }, k ("join"), c.selectedClips.size() > 1));   // 0141
             m.addSeparator();
             // The song's shape (decision 0037).
@@ -341,8 +363,13 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             m.addItem (item ("Add Return", [this] { c.addTrack (TrackKind::Return); }));
             m.addItem (item ("Add Summing Track", [this] { c.addTrack (TrackKind::Summing); }));
             m.addItem (item ("Add Clip Launcher Track", [this] { c.addTrack (TrackKind::Launcher); }));
+            m.addItem (item ("Add FX Track", [this] { c.addTrack (TrackKind::Fx); }));
             m.addItem (item ("Add Cue Track", [this] { c.addTrack (TrackKind::Cue); }, {}, p.cue.empty()));
             m.addItem (item ("Put the Chosen Tracks in a Folder", [this] { c.folderFromSelection(); }));
+            // Decisions 0157, 0163.
+            m.addItem (item (ui::u8 ("Rename the Chosen Tracks\xe2\x80\xa6"), [this] { orchestra::renameTracks (c); }, {}, ! c.selectedTracks.empty()));
+            m.addItem (item (ui::u8 ("Duplicate Several Times\xe2\x80\xa6"), [this] { orchestra::duplicateSeveralTimes (c); }, {}, ! c.selectedTracks.empty()));
+            m.addItem (item ("Tidy by Name", [this] { c.tidyByName(); }));
             m.addSeparator();
             const auto* t = c.focus();
             m.addItem (item ("New Version", [this] { c.newVersion (c.focusTrack); }, {}, t && t->holdsClips()));
@@ -356,8 +383,23 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                                                               { "Arm for Recording Audio and MIDI", ArmFor::Both }, { "Arm for Recording MIDI Input", ArmFor::MidiInput } };
                 for (auto [name, how] : ways)
                     m.addItem (item (name, [this, how = how] { c.arm (c.focusTrack, how); }, {},
-                                     t && t->holdsClips() && (how == ArmFor::Audio || t->kind != TrackKind::Summing), t && t->armed && t->armFor == how));
+                                     t && t->records() && (how == ArmFor::Audio || t->kind != TrackKind::Summing), t && t->armed && t->armFor == how));
             }
+            m.addItem (item ("Carry On in the Same Combination", [this] { c.carryOn(); }, {}, ! c.selectedNotes.empty()));   // 0157
+            m.addItem (item (ui::u8 ("Playable Range\xe2\x80\xa6"), [this] { orchestra::playableRange (c); }, {}, t != nullptr));
+            {
+                // The library database (0164).
+                PopupMenu lib;
+                lib.addItem (item ("Apply Its Library's Settings", [this] { if (! c.applyLibrarySettings (c.focusTrack, false)) {} }, {}, t != nullptr));
+                lib.addItem (item (ui::u8 ("Remember This Library's Settings\xe2\x80\xa6"), [this] { orchestra::rememberLibrary (c); }, {}, t != nullptr));
+                lib.addSeparator();
+                lib.addItem (item (ui::u8 ("Bring In Shared Settings\xe2\x80\xa6"), [this] { orchestra::importLibrary (c, chooser); }));
+                lib.addItem (item (ui::u8 ("Share the Settings\xe2\x80\xa6"), [this] { orchestra::shareLibrary (c, chooser); }));
+                m.addSubMenu ("Library Settings", lib);
+            }
+            m.addItem (item ("Load Instruments Only When Needed", [this] { c.setAdaptiveLoading (! c.adaptiveLoading); }, {}, true, c.adaptiveLoading));   // 0167
+            m.addItem (item ("Freeze Tracks When the Computer Is Busy", [this] { c.setAdaptiveFreezing (! c.adaptiveFreezing); }, {}, true, c.adaptiveFreezing));
+            m.addSeparator();
             PopupMenu maps;
             maps.addItem (item (ui::u8 ("New Articulation Map\xe2\x80\xa6"), [this]
             {
@@ -432,6 +474,8 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
         {
             m.addItem (item (c.engine.isPlaying() ? "Stop" : "Play", [this] { c.togglePlay(); }, "Space"));
             m.addItem (item ("Record", [this] { c.record(); }, k ("record"), true, c.engine.isRecording()));
+            m.addItem (item ("Record at Half Speed", [this] { c.recordHalfTime(); }, {}, true, c.halfTimeTake()));   // 0166
+            m.addItem (item ("Quick Sample Record", [this] { c.quickSampleRecord(); }, {}, true, c.quickSampleTake));
             m.addItem (item ("Stop and Go to the Start", [this] { c.stopAndGoToStart(); }, k ("stopStart")));
             m.addItem (item ("Go to the Start", [this] { c.goToStart(); }, k ("start")));
             m.addItem (item ("Go to the End", [this] { c.goToEnd(); }, k ("end")));
@@ -508,6 +552,17 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             m.addItem (item ("Section Lane", [this] { c.showSectionLane = ! c.showSectionLane; c.viewChanged(); }, {}, true, c.showSectionLane));
             m.addItem (item ("Chord Lane", [this] { c.showChordLane = ! c.showChordLane; c.viewChanged(); }, {}, true, c.showChordLane));
             m.addItem (item ("Tempo Lane", [this] { c.showTempoLane = ! c.showTempoLane; c.viewChanged(); }, {}, true, c.showTempoLane));
+            {
+                // The piano roll's notes (0157).
+                PopupMenu colours;
+                const std::pair<const char*, Controller::NoteColours> ways[] { { "By Track", Controller::NoteColours::Track },
+                                                                               { "By Velocity", Controller::NoteColours::Velocity },
+                                                                               { "By Pitch", Controller::NoteColours::Pitch } };
+                for (auto [name, way] : ways)
+                    colours.addItem (item (name, [this, way = way] { c.noteColours = way; c.storeEditingChoices(); c.viewChanged(); }, {}, true, c.noteColours == way));
+                m.addSubMenu ("Note Colours", colours);
+                m.addItem (item ("Chord Tones on Notes", [this] { c.showChordTones = ! c.showChordTones; c.storeEditingChoices(); c.viewChanged(); }, {}, true, c.showChordTones));
+            }
             m.addItem (item ("Shade the Scale in the Piano Roll", [this] { c.apply ("Scale Shading", [] (Project& pr) { pr.scale.highlight = ! pr.scale.highlight; }); }, {}, true, p.scale.highlight));
             m.addItem (item ("Follow Playback", [this] { c.followPlayback = ! c.followPlayback; c.viewChanged(); }, {}, true, c.followPlayback));
             m.addItem (item ("Zoom to Fit", [this] { arrange.zoomToFit(); }, "F"));

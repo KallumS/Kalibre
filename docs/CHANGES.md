@@ -9,6 +9,83 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 9 December 2026
+
+- New: ideas from ECLECTIC, in Kalibre's way (decisions 0157-0168):
+  - **Edit > Double an Octave Up / Down** and **Remove Duplicate Notes**;
+    **Track > Rename the Chosen Tracks…** (Horn 1 to 4) and **Duplicate
+    Several Times…**.
+  - **View > Note Colours** (by track, velocity or pitch) and **Chord Tones
+    on Notes** (R, 3, b3, 5, b7… on each note).
+  - **Playable ranges**: the keys an instrument can't play dimmed, read from
+    the track's name, or set with **Track > Playable Range…**.
+  - **Who doubles a note**: point at a note, and the tracks playing it too
+    are outlined in the arrangement and named in the message line. **Track
+    > Carry On in the Same Combination** arms them all for what's next.
+  - **The harmony lane**: double-click the chord lane to type a chord
+    (Cm7, C/E); drag the change between two; right-click to revoice the
+    notes under it (invert, open, close, fit to the chord, smooth voice
+    leading).
+  - **Dynamics**: the CC1 lane's **Show as Dynamics** writes it as pp to ff
+    with hairpins, and MusicXML carries them.
+  - **MusicXML written clean**: beat by beat, straight or triplets, as
+    played nearer (**File > Clean Up MusicXML's Timing**, on).
+  - **Edit > Runs**: scale runs, arpeggios and glissandi as one thing, kept
+    to change later, through the song's scale, the chords, whole tone,
+    pentatonic or chromatic.
+  - **File > Track Presets**, **Track > Tidy by Name** (score order, a
+    folder per section), **Track > Library Settings** (a library's map,
+    delay and range, applied when its instrument is added, shared).
+  - **File > Export Queue…**: exports kept with the song, done in one go;
+    stems that add up to the mix exactly; seamless game loops.
+  - **Transport > Record at Half Speed** and **Quick Sample Record**.
+  - **Track > Load Instruments Only When Needed** and **Freeze Tracks When
+    the Computer Is Busy**.
+  - AI agents: `build_template`, `tidy_by_name`, `apply_library_settings`,
+    `save_template`: a template rebuilt from a description of one.
+- UAT: *Harmony Lane*, a song made with them (`docs/uat/2026-12-09`).
+  Fixed from it (0169):
+  - Fixed: settings kept between songs (note colours, chord tones, loading
+    as needed, and the transient sensitivity and activity log switch from
+    before) weren't read back when Kalibre started.
+  - Fixed: the export queue's last message covered a warning (a mix that
+    clipped); now it names it.
+  - Changed: the queue's notation has every track with notes; Stems That
+    Add Up leave out tracks with nothing in them; taking an export out of
+    the queue says so, with Undo.
+  - Changed: Duplicate Several Times makes Horn into Horn 1 beside Horn 2;
+    Remember This Library's Settings… offers the instrument's name; a track
+    waiting unloaded says "Unloaded until chosen"; revoicing leaves a
+    melody's single notes alone.
+- Docs: the user guide has pictures of everything new on 9 December: the
+  harmony lane, revoicing, the note tools, Carry On, Add a Run…, recording
+  at half speed, CC1 as dynamics, the library settings, track presets, Tidy
+  by Name, a track waiting unloaded and a template an agent built (from the
+  UAT, in the real app), beside the Run tool, the export queue, Keep Loaded
+  and FX tracks (rendered).
+- New: each **FX clip has its own automation** of its track's effects: what's
+  drawn inside it goes with it when it's moved, copied or deleted (0173).
+- Changed: a chosen run's round handles drag with the ordinary Select tool
+  too (0173).
+- New: **FX tracks** (Track > Add FX Track): their clips switch their audio
+  effects on over the whole mix while they last, fading in and out with the
+  clips' fades; overlapping clips crossfade (0172).
+- New: the piano roll's **Run** tool (Control-right-click): drag a straight
+  line for a run or glissando through the scale; drag its ends or its line
+  to change it, click it for its settings (0171).
+- New: **Keep Loaded**, an **L** on a track's header while loading or
+  freezing as needed is on: lit, that track is never unloaded or frozen for
+  you; kept with the song (0170).
+- Changed: the export queue's window stays one size, its list scrolling,
+  and its buttons stay where they are, dimmed when there's nothing to do
+  (0170).
+- Changed: the piano roll scrolls to show notes moved or added out of view
+  (0170).
+- New: `docs/research/ECLECTIC.md`, ideas from Orchestral Tools' new DAW
+  ECLECTIC that could come to Kalibre, best fits first, with a link to
+  every page of its manual, and what its features page adds. Nothing in
+  Kalibre changed.
+
 ## 4 December 2026
 
 - New: **Audio Gen** (Add > Kalibre > Instruments; 0156): a drum machine of

@@ -124,8 +124,15 @@ add_library(KalibreCore STATIC
     Source/Core/DrumKit.cpp
     Source/Core/DrumPads.cpp
     Source/Core/ClipLauncher.cpp
+    Source/Core/FxTracks.cpp
     Source/Core/RtpMidi.cpp
     Source/Core/DrumSounds.cpp
+    Source/Core/NoteTools.cpp
+    Source/Core/Chords.cpp
+    Source/Core/Dynamics.cpp
+    Source/Core/Runs.cpp
+    Source/Core/TrackPresets.cpp
+    Source/Core/LibraryDb.cpp
     ${EMBEDDED_LUA_CPP}
     Source/Script/LuaHost.cpp)
 target_include_directories(KalibreCore PUBLIC Source/Core Source/Script ThirdParty)
@@ -151,6 +158,11 @@ if(KALIBRE_BUILD_TESTS)
         Tests/TestFile.cpp
         Tests/TestNotation.cpp
         Tests/TestMusicXml.cpp
+        Tests/TestNoteTools.cpp
+        Tests/TestChords.cpp
+        Tests/TestDynamics.cpp
+        Tests/TestRuns.cpp
+        Tests/TestTrackPresets.cpp
         Tests/TestScript.cpp
         Tests/TestComp.cpp
         Tests/TestMidiLearn.cpp
@@ -180,6 +192,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/TestDrumKit.cpp
         Tests/TestDrumPads.cpp
         Tests/TestClipLauncher.cpp
+        Tests/TestFxTracks.cpp
         Tests/TestNoteNames.cpp
         Tests/TestDrumSounds.cpp
         Tests/TestPlatform.cpp

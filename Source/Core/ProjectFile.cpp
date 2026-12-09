@@ -31,16 +31,20 @@ NLOHMANN_JSON_SERIALIZE_ENUM (LfoShape, { { LfoShape::Sine, "sine" }, { LfoShape
                                           { LfoShape::Square, "square" }, { LfoShape::SampleAndHold, "sampleAndHold" } })
 NLOHMANN_JSON_SERIALIZE_ENUM (TrackKind, { { TrackKind::Track, "track" }, { TrackKind::Folder, "folder" },
                                            { TrackKind::Return, "return" }, { TrackKind::Master, "master" },
-                                           { TrackKind::Summing, "summing" }, { TrackKind::Cue, "cue" }, { TrackKind::Launcher, "launcher" } })
+                                           { TrackKind::Summing, "summing" }, { TrackKind::Cue, "cue" }, { TrackKind::Launcher, "launcher" }, { TrackKind::Fx, "fx" } })
 NLOHMANN_JSON_SERIALIZE_ENUM (Monitor, { { Monitor::Auto, "auto" }, { Monitor::In, "in" }, { Monitor::Off, "off" } })
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (TempoPoint, tick, bpm, rampToNext)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Meter, bar, numerator, denominator)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (NoteExpression, tick, bend, pressure, timbre)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Note, id, start, length, pitch, velocity, channel, articulation, expression, from,
-                                                 chance, velocityRange, timingMs, repeat, delayMs, muted)
+                                                 chance, velocityRange, timingMs, repeat, delayMs, muted, run)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (MidiEvent, tick, type, channel, number, value)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (MidiData, notes, events)
+NLOHMANN_JSON_SERIALIZE_ENUM (RunScale, { { RunScale::Song, "song" }, { RunScale::Harmony, "harmony" }, { RunScale::Arpeggio, "arpeggio" },
+                                          { RunScale::Chromatic, "chromatic" }, { RunScale::WholeTone, "wholeTone" },
+                                          { RunScale::Pentatonic, "pentatonic" }, { RunScale::Glissando, "glissando" } })
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Run, id, start, length, from, to, scale, velocityFrom, velocityTo, channel)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (MidiData, notes, events, runs)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (WarpMarker, sourceSeconds, tick)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (AudioData, file, sourceStart, sourceLength, fileSampleRate, fileChannels, gainDb,
                                                  fadeIn, fadeOut, reversed, transpose, warp, sourceBpm, markers, renderedFile,
@@ -50,14 +54,15 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Device, id, role, plugin, state
                                                  stateB, onB, matchLoudness, midiTo, offLatency, offLatencyRate, windowOff)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (OfflineFx, chain, includeTail)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (PatternFeel, swing, gate)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Clip, id, kind, name, start, length, offset, loopLength, colour, muted, locked,
-                                                 midi, audio, offlineFx, fromTake, link, drumsFeel, stepsFeel, euclidFeel, detectChords)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Take, id, name, clips)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (CompSegment, start, end, take)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (TrackVersion, id, name, clips, takes, comp, takesShown, devices, ownDevices)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (AutoTarget, kind, device, param, send, paramName)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (AutoPoint, tick, value, curve, step)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (AutomationLane, id, target, points, shown)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Clip, id, kind, name, start, length, offset, loopLength, colour, muted, locked,
+                                                 midi, audio, offlineFx, fromTake, link, drumsFeel, stepsFeel, euclidFeel, detectChords,
+                                                 automation)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Take, id, name, clips)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (CompSegment, start, end, take)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (TrackVersion, id, name, clips, takes, comp, takesShown, devices, ownDevices)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (ModTarget, device, param, amount, paramName)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Modulator, id, kind, name, shape, rateHz, sync, syncBeats, phase, bipolar,
                                                  attack, decay, sustain, release, sourceTrack, followAttack, followRelease,
@@ -72,9 +77,15 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Track, id, name, colour, kind, 
                                                  armed, monitor, phaseInvert, mono, locked, hidden, enabled, frozen, frozenFile,
                                                  delayMs, group, input, output, versions, activeVersion, devices, sends,
                                                  automation, autoMode, modulators, articulationMap,
-                                                 mpe, sourceDevice, sourcePair, frontBack, ccLanes, armFor)
+                                                 mpe, sourceDevice, sourcePair, frontBack, ccLanes, armFor, rangeLow, rangeHigh, keepLoaded)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Marker, id, tick, name)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Section, id, name, start, end, colour)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (ChordRegion, id, start, end, name)
+NLOHMANN_JSON_SERIALIZE_ENUM (ExportJob::What, { { ExportJob::What::Mix, "mix" }, { ExportJob::What::EveryTrack, "everyTrack" },
+                                                 { ExportJob::What::AddingStems, "addingStems" }, { ExportJob::What::Loop, "loop" },
+                                                 { ExportJob::What::Midi, "midi" }, { ExportJob::What::MusicXml, "musicXml" } })
+NLOHMANN_JSON_SERIALIZE_ENUM (ExportJob::Span, { { ExportJob::Span::Song, "song" }, { ExportJob::Span::Loop, "loop" } })
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (ExportJob, name, what, format, bitDepth, sampleRate, loudness, span, ringOut, secondPass)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Metadata, title, artist, album, genre, comment, isrc, year, trackNumber)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Video, file, start)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (MidiMapping, channel, controller, track, target, name)
@@ -117,6 +128,8 @@ std::string save (const Project& p)
     j["articulationMaps"] = p.articulationMaps;
     j["midiMappings"] = p.midiMappings;
     j["sections"] = p.sections;
+    j["chords"] = p.chords;
+    j["exportQueue"] = p.exportQueue;
     j["metadata"] = p.metadata;
     j["workSeconds"] = p.workSeconds;
     j["video"] = p.video;
@@ -152,6 +165,40 @@ std::vector<ArticulationMap> loadMaps (const std::string& text)
     return {};
 }
 
+std::string saveTrackPreset (const std::vector<Track>& tracks, const std::vector<ArticulationMap>& maps)
+{
+    nlohmann::json j;
+    j["kalibreTrackPreset"] = formatVersion;
+    j["tracks"] = tracks;
+    j["maps"] = maps;
+    return j.dump (1, '\t');
+}
+
+bool loadTrackPreset (const std::string& text, std::vector<Track>& tracks, std::vector<ArticulationMap>& maps)
+{
+    try
+    {
+        const auto j = nlohmann::json::parse (text);
+        if (! j.is_object() || ! j.contains ("kalibreTrackPreset") || ! j.contains ("tracks")) return false;
+        tracks = j.at ("tracks").get<std::vector<Track>>();
+        maps = j.contains ("maps") ? j.at ("maps").get<std::vector<ArticulationMap>>() : std::vector<ArticulationMap> {};
+        return ! tracks.empty();
+    }
+    catch (...) { return false; }
+}
+
+std::string mapToJson (const ArticulationMap& m)
+{
+    nlohmann::json j = m;
+    return j.dump();
+}
+
+std::optional<ArticulationMap> mapFromJson (const std::string& text)
+{
+    try { return nlohmann::json::parse (text).get<ArticulationMap>(); }
+    catch (...) { return std::nullopt; }
+}
+
 std::optional<Project> load (const std::string& text, std::string* error)
 {
     try
@@ -184,6 +231,8 @@ std::optional<Project> load (const std::string& text, std::string* error)
         if (j.contains ("articulationMaps")) p.articulationMaps = j.at ("articulationMaps").get<std::vector<ArticulationMap>>();
         if (j.contains ("midiMappings")) p.midiMappings = j.at ("midiMappings").get<std::vector<MidiMapping>>();
         if (j.contains ("sections")) p.sections = j.at ("sections").get<std::vector<Section>>();
+        if (j.contains ("chords")) p.chords = j.at ("chords").get<std::vector<ChordRegion>>();
+        if (j.contains ("exportQueue")) p.exportQueue = j.at ("exportQueue").get<std::vector<ExportJob>>();
         if (j.contains ("metadata")) p.metadata = j.at ("metadata").get<Metadata>();
         if (j.contains ("workSeconds") && j.at ("workSeconds").is_number()) p.workSeconds = j.at ("workSeconds").get<double>();
         if (j.contains ("video")) p.video = j.at ("video").get<Video>();
@@ -210,7 +259,7 @@ std::optional<Project> load (const std::string& text, std::string* error)
             {
                 see (v.id);
                 for (auto& d : v.devices) see (d.id);
-                for (auto& c : v.clips) { see (c.id); see (c.link); for (auto& n : c.midi.notes) see (n.id); }
+                for (auto& c : v.clips) { see (c.id); see (c.link); for (auto& n : c.midi.notes) see (n.id); for (auto& r : c.midi.runs) see (r.id); }
                 for (auto& tk : v.takes) { see (tk.id); for (auto& c : tk.clips) { see (c.id); for (auto& n : c.midi.notes) see (n.id); } }
             }
             for (auto& d : t.devices) see (d.id);
@@ -221,6 +270,7 @@ std::optional<Project> load (const std::string& text, std::string* error)
         for (auto& c : p.cue) { see (c.id); for (auto& d : c.devices) see (d.id); }
         for (auto& m : p.markers) see (m.id);
         for (auto& sct : p.sections) see (sct.id);
+        for (auto& ch : p.chords) see (ch.id);
         for (auto& m : p.articulationMaps) see (m.id);
         p.nextId = std::max (p.nextId, highest + 1);
         return p;

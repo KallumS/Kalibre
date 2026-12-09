@@ -96,6 +96,8 @@ struct Note
     int repeat = 1;
     // Muted by the Mute tool (decision 0092): kept, drawn hollow, never played.
     bool muted = false;
+    // One of a run's notes (decision 0161): changed with its run, made again from it.
+    Id run = 0;
 
     Tick end() const { return start + length; }
     bool operator== (const Note&) const = default;
@@ -114,10 +116,36 @@ struct MidiEvent
     bool operator== (const MidiEvent&) const = default;
 };
 
+// A run (decision 0161): a fast line from one note to another, as one thing whose
+// notes are made from it: the scale it climbs or falls through, how loud it starts
+// and ends. Changing it makes its notes again.
+enum class RunScale
+{
+    Song,         // the song's scale (the top bar's Scale)
+    Harmony,      // the song's scale fitted to the chord sounding at each note
+    Arpeggio,     // the chord's own notes only
+    Chromatic,
+    WholeTone,
+    Pentatonic,   // the song's key's pentatonic (major, or minor in a minor key)
+    Glissando,    // every key, squeezed into the length, each note into the next
+};
+
+struct Run
+{
+    Id id = 0;
+    Tick start = 0, length = PPQ;     // the clip's ticks
+    int from = 60, to = 72;           // the first and last notes (it rises or falls between)
+    RunScale scale = RunScale::Song;
+    int velocityFrom = 80, velocityTo = 110;
+    int channel = 0;
+    bool operator== (const Run&) const = default;
+};
+
 struct MidiData
 {
     std::vector<Note> notes;          // kept sorted by start, then pitch
     std::vector<MidiEvent> events;    // kept sorted by tick
+    std::vector<Run> runs;            // decision 0161
 
     bool operator== (const MidiData&) const = default;
 };
@@ -228,6 +256,44 @@ struct PatternFeel
     bool operator== (const PatternFeel&) const = default;
 };
 
+struct AutoTarget
+{
+    enum class Kind { Volume, Pan, Mute, SendLevel, DeviceParam, MorphX, MorphY };
+
+    Kind kind = Kind::Volume;
+    Id device = 0;             // DeviceParam, MorphX/Y
+    int param = -1;            // DeviceParam: the plug-in's parameter index
+    Id send = 0;               // SendLevel: the target track
+    std::string paramName;     // for display, and to find the parameter again if the order changed
+
+    bool operator== (const AutoTarget& o) const
+    {
+        return kind == o.kind && device == o.device && param == o.param && send == o.send;
+    }
+};
+
+struct AutoPoint
+{
+    Tick tick = 0;
+    double value = 0;          // normalised, 0-1
+    double curve = 0;          // -1..1 bends the segment to the next point; 0 straight
+    bool step = false;         // hold until the next point
+
+    bool operator== (const AutoPoint&) const = default;
+};
+
+enum class AutoMode { Off, Read, Touch, Latch, Write, Trim };
+
+struct AutomationLane
+{
+    Id id = 0;
+    AutoTarget target;
+    std::vector<AutoPoint> points;   // sorted by tick
+    bool shown = true;
+
+    bool operator== (const AutomationLane&) const = default;
+};
+
 struct Clip
 {
     enum class Kind { Midi, Audio };
@@ -249,6 +315,9 @@ struct Clip
     Id link = 0;              // linked clips (decision 0037) share this: an edit to one's content is made to all
     PatternFeel drumsFeel { 0, 0.9 }, stepsFeel { 0, 0.5 }, euclidFeel { 0, 0.9 };   // decision 0063
     bool detectChords = false; // its chords shown in the chord lane (right-click > Detect Chords, 0071)
+    // An FX clip's own automation (0173), from its content's start (start - offset): the
+    // track's lanes inside it, kept with it, so it goes where the clip goes.
+    std::vector<AutomationLane> automation;
 
     Tick end() const { return start + length; }
     bool isMidi() const { return kind == Kind::Midi; }
@@ -296,43 +365,6 @@ struct TrackVersion
 //==============================================================================
 // Automation
 
-struct AutoTarget
-{
-    enum class Kind { Volume, Pan, Mute, SendLevel, DeviceParam, MorphX, MorphY };
-
-    Kind kind = Kind::Volume;
-    Id device = 0;             // DeviceParam, MorphX/Y
-    int param = -1;            // DeviceParam: the plug-in's parameter index
-    Id send = 0;               // SendLevel: the target track
-    std::string paramName;     // for display, and to find the parameter again if the order changed
-
-    bool operator== (const AutoTarget& o) const
-    {
-        return kind == o.kind && device == o.device && param == o.param && send == o.send;
-    }
-};
-
-struct AutoPoint
-{
-    Tick tick = 0;
-    double value = 0;          // normalised, 0-1
-    double curve = 0;          // -1..1 bends the segment to the next point; 0 straight
-    bool step = false;         // hold until the next point
-
-    bool operator== (const AutoPoint&) const = default;
-};
-
-enum class AutoMode { Off, Read, Touch, Latch, Write, Trim };
-
-struct AutomationLane
-{
-    Id id = 0;
-    AutoTarget target;
-    std::vector<AutoPoint> points;   // sorted by tick
-    bool shown = true;
-
-    bool operator== (const AutomationLane&) const = default;
-};
 
 //==============================================================================
 // Modulators (decision 0012)
@@ -422,7 +454,7 @@ struct ArticulationMap
 //==============================================================================
 // Tracks
 
-enum class TrackKind { Track, Folder, Return, Master, Summing, Cue, Launcher };
+enum class TrackKind { Track, Folder, Return, Master, Summing, Cue, Launcher, Fx };
 enum class Monitor { Auto, In, Off };
 
 struct Send
@@ -495,6 +527,12 @@ struct Track
     bool mpe = false;          // plays each note on its own channel with its own expression (decision 0042)
     Id sourceDevice = 0;       // an instrument output track (decision 0040): plays this instrument's
     int sourcePair = 0;        //   outputs 2*pair and 2*pair+1 instead of clips
+    // The notes its instrument can play (decision 0157), MIDI numbers; -1: as its name says
+    // (notetools::rangeOf). The piano roll dims the keys outside it.
+    int rangeLow = -1, rangeHigh = -1;
+    // Never unloaded or frozen for you when loading and freezing as needed are
+    // on (decision 0167): the header's Keep Loaded button.
+    bool keepLoaded = false;
 
     TrackVersion& version()             { return versions[static_cast<size_t> (std::clamp (activeVersion, 0, static_cast<int> (versions.size()) - 1))]; }
     const TrackVersion& version() const { return versions[static_cast<size_t> (std::clamp (activeVersion, 0, static_cast<int> (versions.size()) - 1))]; }
@@ -502,9 +540,13 @@ struct Track
     const std::vector<Clip>& clips() const { return version().clips; }
 
     bool isFolder() const { return kind == TrackKind::Folder; }
-    bool holdsClips() const { return kind == TrackKind::Track || kind == TrackKind::Summing || kind == TrackKind::Launcher; }
+    bool holdsClips() const { return kind == TrackKind::Track || kind == TrackKind::Summing || kind == TrackKind::Launcher || kind == TrackKind::Fx; }
     bool isCue() const { return kind == TrackKind::Cue; }
     bool isLauncher() const { return kind == TrackKind::Launcher; }   // decision 0152
+    // An FX track (0172): its clips switch its effects on over the master; they play nothing.
+    bool isFx() const { return kind == TrackKind::Fx; }
+    // Whether it can be armed and recorded into.
+    bool records() const { return holdsClips() && ! isLauncher() && ! isFx(); }
 
     bool operator== (const Track&) const = default;
 };
@@ -518,6 +560,16 @@ struct Marker
     Tick tick = 0;
     std::string name;
     bool operator== (const Marker&) const = default;
+};
+
+// A chord typed on the harmony lane (decision 0158): "Cm7", "F#dim", "Bb/D". What
+// Kalibre hears there is replaced by it, and the notes under it can be revoiced to it.
+struct ChordRegion
+{
+    Id id = 0;
+    Tick start = 0, end = PPQ * 4;
+    std::string name;
+    bool operator== (const ChordRegion&) const = default;
 };
 
 struct Range
@@ -587,6 +639,32 @@ struct Video
 
 enum class SurroundFormat { Stereo, Quad, Surround51, Surround71 };
 
+// An export kept with the song to do again, one of the export queue's (decision 0165).
+struct ExportJob
+{
+    enum class What
+    {
+        Mix,            // the mix, one file
+        EveryTrack,     // a file a track, each through the master's effects, as Export Every Track
+        AddingStems,    // a file a track without the master's effects, and one more of what they
+                        //   do, so the files added together are the mix exactly
+        Loop,           // the loop range as a seamless loop: its tail folded into its start
+        Midi,
+        MusicXml,
+    };
+    enum class Span { Song, Loop };
+    std::string name = "Mix";          // also the file's name: "<song> - <name>"
+    What what = What::Mix;
+    std::string format = "wav";        // wav, aiff, flac, mp3
+    int bitDepth = 24;                 // 16, 24, or 32 (float)
+    double sampleRate = 0;             // 0: the song's
+    double loudness = 0;               // LUFS; 0 leaves the level alone
+    Span span = Span::Song;
+    bool ringOut = true;               // Record the Tail (0097)
+    bool secondPass = false;           // Export the Second Pass (0097)
+    bool operator== (const ExportJob&) const = default;
+};
+
 // The song's other version (decision 0103), as it would be saved: its tracks,
 // clips, mix and tempo, and its plug-ins' settings, not its plug-ins. Shared,
 // so a snapshot for Undo doesn't copy it.
@@ -614,6 +692,8 @@ struct Project
     std::vector<ArticulationMap> articulationMaps;
     std::vector<MidiMapping> midiMappings;
     std::vector<Section> sections;      // sorted by start
+    std::vector<ChordRegion> chords;    // typed on the harmony lane (0158), sorted by start, never overlapping
+    std::vector<ExportJob> exportQueue; // exports kept to do again in one go (0165)
     Metadata metadata;
     Video video;
     SurroundFormat surround = SurroundFormat::Stereo;   // decision 0040

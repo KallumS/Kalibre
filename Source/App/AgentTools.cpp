@@ -1,4 +1,5 @@
 #include "AgentTools.h"
+#include "NoteNames.h"
 #include "DrumMachine.h"
 #include "DrumPadsDevice.h"
 #include "ClipLauncherDevice.h"
@@ -47,6 +48,7 @@ const char* kindName (TrackKind k)
         case TrackKind::Summing: return "summing";
         case TrackKind::Cue: return "cue";
         case TrackKind::Launcher: return "launcher";
+        case TrackKind::Fx: return "fx";
         default: return "track";
     }
 }
@@ -245,12 +247,12 @@ void addAgentTools (mcp::Server& server, Controller& c)
     //--------------------------------------------------------------------------
     // Tracks
     tool ("create_track", "Adds a track (after the chosen one). Optionally with an instrument on it, by name (see list_plugins).",
-          object ({ { "name", text ("Its name.") }, { "kind", oneOf ("What kind of track. A launcher track plays the Clip Launcher (0152).", { "track", "folder", "return", "launcher" }) },
+          object ({ { "name", text ("Its name.") }, { "kind", oneOf ("What kind of track. A launcher track plays the Clip Launcher (0152). An fx track's clips switch its audio effects on over the master while they last (0172).", { "track", "folder", "return", "launcher", "fx" }) },
                     { "instrument", text ("An instrument to put on it, e.g. \"Kalibre Synth\".") } }), [&c] (const json& a)
     {
         const auto kindText = textOr (a, "kind", "track");
         const TrackKind kind = kindText == "folder" ? TrackKind::Folder : kindText == "return" ? TrackKind::Return
-                             : kindText == "launcher" ? TrackKind::Launcher : TrackKind::Track;
+                             : kindText == "launcher" ? TrackKind::Launcher : kindText == "fx" ? TrackKind::Fx : TrackKind::Track;
         const String name (textOr (a, "name"));
         const Addable* instrument = nullptr;
         const auto all = addable (c);
@@ -694,6 +696,122 @@ void addAgentTools (mcp::Server& server, Controller& c)
         f.getParentDirectory().createDirectory();
         const bool ok = c.exportAudio (f, o, flagOr (a, "every_track", false));
         return ok ? Reply::ok ("Exported to " + f.getFullPathName().toStdString() + ".") : Reply::fail (c.message.toStdString());
+    });
+
+    //--------------------------------------------------------------------------
+    // Templates (decision 0168): an orchestral setup rebuilt from a description of one
+    // (as another DAW has it), in one undo step; tidied; kept as a template.
+    tool ("build_template", "Builds a whole setup in one undo step, from a description of one (a template in Cubase, Logic or another DAW, "
+                            "read from a screenshot, a track list or the musician's words): folders, tracks with their instruments, "
+                            "delays (negative plays early), playable ranges, colours, returns and sends. Folders are named and made once; "
+                            "a track's `folder` puts it inside one. Each instrument added gets its library's settings from Kalibre's "
+                            "library database (0164). Then tidy_by_name puts orchestral tracks in score order, and save_template keeps it.",
+          object ({ { "tracks", { { "type", "array" }, { "description", "The tracks, top to bottom." },
+                                  { "items", object ({ { "name", text ("Its name, e.g. \"Violins 1\".") },
+                                                       { "kind", oneOf ("What kind.", { "track", "folder", "return" }) },
+                                                       { "folder", text ("The folder it goes in, by name (made if it isn't there).") },
+                                                       { "instrument", text ("Its instrument, by name (list_plugins lists them).") },
+                                                       { "delay_ms", number ("Its delay in milliseconds; negative plays it early.") },
+                                                       { "range", text ("The notes it plays, e.g. \"G2-D6\" (middle C is C3).") },
+                                                       { "colour", text ("Its colour as #RRGGBB.") },
+                                                       { "sends", { { "type", "array" }, { "description", "Sends to returns, by the return's name." },
+                                                                    { "items", object ({ { "to", text ("The return's name.") }, { "db", number ("The send's level in dB.") } }, { "to" }) } } } },
+                                                     { "name" }) } } } }, { "tracks" }),
+          [&c] (const json& a)
+    {
+        if (! a.contains ("tracks") || ! a["tracks"].is_array() || a["tracks"].empty()) return Reply::fail ("Describe the tracks as a list.");
+        const auto all = addable (c);
+        const auto db = c.libraryDatabase();
+        // Every instrument is found before anything changes.
+        std::map<std::string, const Addable*> instruments;
+        for (auto& t : a["tracks"])
+            if (t.contains ("instrument") && t["instrument"].is_string())
+            {
+                const auto want = t["instrument"].get<std::string>();
+                if (! (instruments[want] = findAddable (all, want))) return Reply::fail ("No plug-in is called " + want + ". list_plugins lists them.");
+            }
+        int made = 0;
+        StringArray library;
+        const bool ok = change (c, "Build a Template", [&] (Project& p)
+        {
+            std::map<std::string, Id> byName;
+            for (auto& t : p.tracks) byName[t.name] = t.id;
+            auto folderNamed = [&] (const std::string& name)
+            {
+                for (auto& t : p.tracks) if (t.isFolder() && t.name == name) return t.id;
+                const Id f = edit::addTrack (p, TrackKind::Folder, name);
+                byName[name] = f;
+                ++made;
+                return f;
+            };
+            std::vector<std::pair<Id, json>> sends;
+            for (auto& t : a["tracks"])
+            {
+                const auto name = t.value ("name", std::string ("Track"));
+                const auto kindText = t.value ("kind", std::string ("track"));
+                if (kindText == "folder") { folderNamed (name); continue; }
+                const Id parent = t.contains ("folder") && t["folder"].is_string() ? folderNamed (t["folder"].get<std::string>()) : 0;
+                const TrackKind kind = kindText == "return" ? TrackKind::Return : TrackKind::Track;
+                const Id id = edit::addTrack (p, kind, name, 0, kind == TrackKind::Return ? 0 : parent);
+                ++made;
+                byName[name] = id;
+                auto* x = p.track (id);
+                if (t.contains ("instrument") && t["instrument"].is_string())
+                    if (const auto* d = instruments[t["instrument"].get<std::string>()])
+                    {
+                        const auto ref = d->plugin ? PluginManager::refFor (*d->plugin) : d->builtIn;
+                        edit::addDevice (p, id, ref, DeviceRole::Instrument);
+                        if (const auto* e = librarydb::match (db, ref, name); e && ! librarydb::apply (p, id, *e).empty()) library.add (String (name));
+                        x = p.track (id);
+                    }
+                if (t.contains ("delay_ms") && t["delay_ms"].is_number()) x->delayMs = jlimit (-1000.0, 1000.0, t["delay_ms"].get<double>());
+                if (t.contains ("range") && t["range"].is_string())
+                {
+                    const auto r = String (t["range"].get<std::string>());
+                    const int lo = notes::parse (r.upToFirstOccurrenceOf ("-", false, false).trim().toStdString());
+                    const int hi = notes::parse (r.fromFirstOccurrenceOf ("-", false, false).trim().toStdString());
+                    if (lo >= 0 && hi >= lo) { x->rangeLow = lo; x->rangeHigh = hi; }
+                }
+                if (t.contains ("colour") && t["colour"].is_string())
+                    x->colour = Colour::fromString ("ff" + String (t["colour"].get<std::string>()).trimCharactersAtStart ("#")).getARGB();
+                if (t.contains ("sends") && t["sends"].is_array()) sends.push_back ({ id, t["sends"] });
+            }
+            for (auto& [from, list] : sends)
+                for (auto& s2 : list)
+                    if (s2.contains ("to") && s2["to"].is_string() && byName.count (s2["to"].get<std::string>()))
+                        edit::addSend (p, from, byName[s2["to"].get<std::string>()], s2.value ("db", -6.0));
+        });
+        if (! ok) return Reply::fail ("It couldn't be built (Kalibre holds 1000 tracks at most).");
+        std::string said = "Made " + std::to_string (made) + " tracks and folders.";
+        if (! library.isEmpty()) said += " Library settings applied to " + library.joinIntoString (", ").toStdString() + ".";
+        return Reply::ok (said);
+    });
+
+    tool ("tidy_by_name", "Puts the tracks named for orchestral instruments (all, or the chosen ones) in score order, each family "
+                          "(woodwinds, brass, percussion, keyboards and harp, voices, strings) in a folder of its own: its section bus (0163).",
+          object ({}), [&c] (const json&)
+    {
+        c.tidyByName();
+        return Reply::ok (c.message.toStdString());
+    });
+
+    tool ("apply_library_settings", "Gives a track the settings Kalibre's library database holds for its instrument's library: its "
+                                    "articulation map, delay and range (0164).",
+          object ({ { "track", idOrName ("The track, by id or name.") } }, { "track" }), [&c] (const json& a)
+    {
+        const auto* t = findTrack (c, a);
+        if (! t) return noTrack();
+        return c.applyLibrarySettings (t->id, false) ? Reply::ok (c.message.toStdString()) : Reply::fail (c.message.toStdString());
+    });
+
+    tool ("save_template", "Keeps the song's tracks, plug-ins and routing as a template (File > New from Template), without its music "
+                           "unless `with_music`.",
+          object ({ { "name", text ("The template's name.") }, { "with_music", flag ("Keep the clips too.") } }, { "name" }), [&c] (const json& a)
+    {
+        const String name (textOr (a, "name"));
+        if (name.trim().isEmpty()) return Reply::fail ("Name the template.");
+        return c.saveTemplate (name.trim(), flagOr (a, "with_music", false)) ? Reply::ok ("Saved the template " + name.trim().toStdString() + ".")
+                                                                             : Reply::fail (c.message.toStdString());
     });
 
     tool ("run_script", "Runs a Lua script against the song, for anything the other tools don't do: the `kalibre` table (tracks, clips, notes, "

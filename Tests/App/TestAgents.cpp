@@ -260,3 +260,36 @@ TEST ("agents: a parameter's value reads as it does on the knob: its unit once, 
         if (p->getName (32) == "Breath") CHECK_EQ (text, String ("4200 Pa"));
     }
 }
+
+TEST ("agents: build_template makes a whole setup in one undo step; tidy_by_name puts it in score order (0168)")
+{
+    Studio s;
+    const auto before = s.c.history.size();
+    const json tracks = json::array ({
+        { { "name", "Reverb" }, { "kind", "return" } },
+        { { "name", "Violins 1" }, { "folder", "Strings" }, { "instrument", "Kalibre Synth" }, { "delay_ms", -110 }, { "range", "G2-A6" },
+          { "sends", json::array ({ { { "to", "Reverb" }, { "db", -12 } } }) } },
+        { { "name", "Celli" }, { "folder", "Strings" }, { "instrument", "Kalibre Synth" }, { "colour", "#6FA8DC" } },
+        { { "name", "Flute" }, { "instrument", "Kalibre Synth" } },
+    });
+    const auto said = s.result ("build_template", { { "tracks", tracks } });
+    CHECK (said.get<std::string>().find ("Made 5") != std::string::npos);
+    CHECK_EQ (s.c.history.size(), before + 1);
+    const auto* v = s.c.project.track (s.c.project.tracks[2].id);
+    CHECK_EQ (v->name, std::string ("Violins 1"));
+    CHECK_EQ (v->delayMs, -110.0);
+    CHECK_EQ (v->rangeLow, 55);
+    CHECK_EQ (v->rangeHigh, 105);   // A6, middle C being C3
+    CHECK (v->sends.size() == 1 && v->sends.front().gainDb == -12.0);
+    CHECK_EQ (s.c.project.track (v->parent)->name, std::string ("Strings"));
+    CHECK_EQ (s.c.project.tracks[3].colour, 0xff6FA8DCu);
+    // An unknown instrument changes nothing.
+    CHECK (s.call ("build_template", { { "tracks", json::array ({ { { "name", "X" }, { "instrument", "No Such Thing" } } }) } })["isError"].get<bool>());
+    CHECK_EQ (s.c.history.size(), before + 1);
+    // In score order: the flute's Woodwinds before the Strings.
+    s.result ("tidy_by_name");
+    StringArray order;
+    for (auto& t : s.c.project.tracks) order.add (String (t.name));
+    CHECK (order.indexOf ("Woodwinds") >= 0 && order.indexOf ("Woodwinds") < order.indexOf ("Strings"));
+    CHECK (order.indexOf ("Flute") == order.indexOf ("Woodwinds") + 1);
+}

@@ -47,10 +47,17 @@
 | `Core/NoteSelect.*` | Notes chosen by chord degree, beat and line; Explode Chords (0075). |
 | `Core/StepInput.*` | Step input's keys and lengths (0076). |
 | `Core/DawProject.*` | DAWproject's XML, in and out; the zip is the window's (0077). |
+| `Core/NoteTools.*` | Double at the octave, duplicates, numbered names, chord tones, instruments' playable ranges by name, who doubles a note; a track's notes as they play (`songNotes`) (0157). |
+| `Core/Chords.*` | Chords typed by name, voicings (invert, open, close, fit, voice leading), the harmony lane's regions (0158). |
+| `Core/Dynamics.*` | A CC line read as pp to ff and hairpins (0159). |
+| `Core/Runs.*` | Runs as one thing: the notes made from a run, through its scale (0161). |
+| `Core/TrackPresets.*` | Track presets out and in, Tidy by Name (0162, 0163). |
+| `Core/LibraryDb.*` | The library database: settings by library, matched, applied, merged (0164). |
+| `Core/FxTracks.*` | FX tracks (0172): an FX track's clips as stretches of seconds, how much of its effect is heard at a moment (fades, overlaps), the FX tracks' order on the master bus. |
 | `Source/Script/LuaHost.*` | The `kalibre` Lua API (0019). |
 | `Source/Engine/` | JUCE's audio side. |
 | `Engine/Engine.*` | The audio graph built from the project, plug-in instances kept across changes, the transport and loop, rendering (0016). |
-| `Engine/TrackProcessors.*` | Each track's Source (clips, live input, recording, automation, modulators), Fader and Sends; the metronome. |
+| `Engine/TrackProcessors.*` | Each track's Source (clips, live input, recording, automation, modulators), Fader and Sends; an FX track's gate and blend (0172); the metronome. |
 | `Engine/ClapFormat.*`, `ClapGuiMac.mm` | Hosting CLAP (0021). |
 | `Engine/PluginMenu.*` | Every list of plug-ins to choose from: MIDI Effects, Instruments, Audio Effects, each by maker (0131). |
 | `Engine/PluginManager.*` | Scanning (each plug-in in a helper: Kalibre run with `--kalibre-scan`; on Windows through `HelperProcessWin.cpp`, 0129), turning plug-ins off and on, and making them (0047). The helper's `controls` mode reads every control for the Random Settings Report (0104). |
@@ -88,11 +95,12 @@
 | `App/SettingsWindows.*` | The Studio window (File > Studio) and the Keys window (Help > Keys…), settings windows of their own (0110). |
 | `App/FilePanels*` | The Mac's Open and Save panels placed near the top of the screen, in front of plug-ins' windows (0110). |
 | `App/SampleEditor`, `MetersView`, `VideoView`, `OfflineFxView` | The lower zone's sample editor, meters, video, and offline effects (0036, 0044, 0046, 0039). |
+| `App/Orchestra.cpp`, `OrchestraDialogs.*` | The Controller's side of ECLECTIC's ideas (0157-0167): note tools, the harmony lane, runs, presets, library settings, the export queue, Half Time and Quick Sample Record, loading and freezing as needed, Keep Loaded (0170); and the questions they ask (the export queue's window one size, 0170). |
 | `App/AudioEditing.cpp`, `Presets.cpp`, `ProjectFiles.cpp`, `NoteFixing.cpp` | More of the Controller: audio commands, presets and A/B, file commands, Fix Note Timings and Volume (0085). |
 | `App/LibraryView.*`, `LibraryScanner.*`, `PreviewPlayer.*`, `LibraryFolders.*` | The browser's Sounds tab: the list, the scan of the chosen folders on its own thread, previews made off the audio thread (stretched to the song, MIDI through Kalibre Synth) and handed over through `Swap`, Kalibre > Library Folders… (0094). |
 | `App/RandomSongs.cpp` | The Random button's catalogue (plug-ins, Kalibre's own, the Sounds tab's sounds), its Samplers loaded, the song put in place (0101). |
 | `App/AgentTools.*`, `McpServer.*` | What AI agents can do (the tools, on the message thread, each an undo step), and Kalibre listening for them on this Mac; `Kalibre --mcp`, the stdio bridge (0099). |
-| `App/ToolPicker.*`, `ArrangeTools.cpp`, `PianoRollTools.cpp` | The toolbox at the pointer, its icons and pointers; what each tool does in the arrangement and the piano roll (0092). |
+| `App/ToolPicker.*`, `ArrangeTools.cpp`, `PianoRollTools.cpp` | The toolbox at the pointer, its icons and pointers; what each tool does in the arrangement and the piano roll (0092); the piano roll's Run tool, runs drawn as a line with handles (0171). |
 | `App/ReaperScripts.*` | The family's REAPER scripts that hand a JSFX its phrase (Midular's importer, MIDI Production Center's loaders), run unchanged with a `reaper` for this song (0093). |
 | `App/NoteOptions.h` | Velocity, note chance, random velocity range and random timing: the menu shared by the piano roll, steps and drums (0061). |
 | `App/CcLanes.*` | The CC lanes under the piano roll and notation (0060). |
@@ -118,7 +126,9 @@
     MIDI keyboard ─► Source ─► MIDI effects ─► instruments ─┐
     clips ─────────► Source ── audio clips ─────────────────┴► audio effects ─► Fader ─► folder or master ─┐
                                                                                   └─► Sends ─► returns    │
-    master ─► Cue track's effects and fader (live only, never exported, 0051) ─► out  ◄──────────────────┘
+    FX tracks, one after another (0172): gate ─► their effects ─► fader ─► blend ─► master's effects ◄──┘
+                                           └──── dry, and how much of the effect ──┘
+    master ─► Cue track's effects and fader (live only, never exported, 0051) ─► out
        └─► a Summing track's recorder (0052)
     MIDI effects ─► Note Splitter ─► its outputs ─► other tracks' Sources, as MIDI played in (0083)
 
@@ -189,6 +199,9 @@ performance core, each as soon as what feeds it is done (0078).
 - Every colour comes from `Theme.h`; every word is 7:1, in every theme (0132). Read a theme colour when drawing, never keep a copy: a `setColour` on a component is set again in `lookAndFeelChanged`. Words on a track's colour go on `theme::underWords`.
 - The graph's ends take their channel count when it's prepared: prepare it before wiring a different number of outputs (a surround render was silent until it did).
 - The wiring's key holds each device node's own number, so a device replaced under the same id is rewired.
+- FX tracks (0172) are on the master bus: what goes to the master goes into the first FX track's `FxGate`, and the last one's `FxBlend` goes on to the master's entry. The blend gets the wet sound, the dry sound and the amount on separate inputs, so delay compensation lines them up; with no clip it passes the dry sound untouched (a test renders the mix with and without one, sample for sample). Nothing routes, sends or records into an FX track; its clips play nothing (`playback::compile`). The gate reads its clips for the sound passing, `automationDelay` late. An FX clip's own automation (0173) is the track's lanes inside it: `fxtracks::carryAutomation`, in `Controller::apply`, keeps a copy in each clip and puts it back where a moved or new clip lands; anything that changes FX clips outside `apply` calls it too.
+- Loading as needed (0167): the engine is synced with `Controller::syncCopy()` when tracks are parked, a copy with their devices off; the song keeps them on. Anything that syncs goes through `syncEngine`, which stores the settings of what's about to be unloaded first.
+- Half Time Record (0166) halves `project.tempo` outside the undo history while the take lasts; `finishRecording` puts it back (`endHalfTime`) before the take is applied, so no undo step holds the halved tempo.
 - `main` is Kalibre's own (Main.cpp): with `--kalibre-scan` it's the scanner's helper and never starts the app. Test programs that scan do the same.
 - A track's `devices` are its active version's; the others' wait in their versions under the same ids, as settings only: the engine makes instances for the playing version alone, keyed by (version, device) (0050, 0103). `Project::device` finds only the playing ones.
 - Song versions (0103): the playing one is the `Project`; the other is `otherVersion`, its saved JSON. Their devices share numbers, so a change of `songId` makes the Controller call `Engine::newSong` before syncing. `Controller::storeDeviceStates` before anything that stores or switches.

@@ -68,6 +68,8 @@ private:
         void mouseDown (const juce::MouseEvent& e) override { right = e.mods.isPopupMenu(); shift = e.mods.isShiftDown(); HouseButton::mouseDown (e); }
     };
     ArmButton arm { "R", "Arm for recording.", true };
+    // Loading and freezing as needed (0167): lit, the track is never unloaded or frozen for you.
+    theme::HouseButton keep { "L", "Keep Loaded. Click so this track's plug-ins are never unloaded or frozen for you.", true };
     theme::HouseButton fold { juce::String::fromUTF8 ("\xe2\x96\xbe"), "Fold the folder shut, or open it." };
     juce::Label name;
     int depth = 0;
@@ -159,7 +161,12 @@ private:
     // in a clip under its name bar, or the lower half of empty space, a time range; in the upper
     // half of empty space, a box that chooses the clips it touches.
     enum class Drag { None, Cursor, Loop, MoveClip, TrimStart, TrimEnd, Point, Tempo, Marker, WarpMarker, Swipe, FadeIn, FadeOut, Section,
-                      ClipBody, LowerHalf, UpperHalf, Box };
+                      ClipBody, LowerHalf, UpperHalf, Box, ChordEdge };
+    Id chordEdge = 0;            // the typed chord whose end is being dragged (decision 0158)
+    Tick chordEdgeTo = 0;
+    int chordLaneTop() const;
+    bool inChordLane (juce::Point<int>) const;
+    void chordLaneMenu (Tick at);
     Id dragSection = 0;          // Shift-dragged in the Sections lane (decision 0037)
     Tick sectionTo = 0;          // where it would start, on a bar line
     Drag drag = Drag::None;

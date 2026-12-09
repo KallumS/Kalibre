@@ -111,6 +111,39 @@ TEST ("tools: Control-right-click opens the toolbox over the arrangement; a clic
     CHECK (s.c.rollTool.tool == Tool::Select);
 }
 
+TEST ("fx tracks: added from the menu, a clip by double-clicking its lane, its fades dragged at its top corners; nothing records into it")
+{
+    Song s;
+    auto& c = s.c;
+    c.focusOn (s.two);
+    const Id fx = c.addTrack (TrackKind::Fx);
+    CHECK (c.project.track (fx) && c.project.track (fx)->isFx());
+    CHECK_EQ (c.project.indexOf (fx), 2);
+    CHECK (c.zoneTab == ZoneTab::Devices);   // its effects, to add to
+    c.arm (fx, ArmFor::Audio);
+    CHECK (! c.project.track (fx)->armed);
+    ArrangeView a (c);
+    // Double-click its lane: a clip a bar long, chosen, its track's effects shown.
+    c.zoneTab = ZoneTab::Editor;
+    const auto p = a.at (PPQ * 4 + PPQ / 2, 2);
+    a.view.mouseDoubleClick (event (a.view, p, left, p, false));
+    const auto& clips = c.project.track (fx)->clips();
+    CHECK_EQ (clips.size(), size_t (1));
+    if (clips.empty()) return;
+    CHECK_EQ (clips.front().start, PPQ * 4);
+    CHECK (c.zoneTab == ZoneTab::Devices);
+    // Its fade in dragged from its top left corner, a beat (half a second) in, one undo step.
+    const auto steps = c.history.size();
+    const int top = a.view.rulerHeight() + 2 * theme::px (64) + 2 + 16 + 4;
+    drag (a.view, { a.at (PPQ * 4, 2).x, top }, { a.at (PPQ * 5, 2).x, top });
+    CHECK (std::abs (c.project.track (fx)->clips().front().audio.fadeIn - 0.5) < 0.02);
+    CHECK_EQ (c.history.size(), steps + 1);
+    // And its fade out from its top right corner.
+    const Tick end = c.project.track (fx)->clips().front().end();
+    drag (a.view, { a.at (end, 2).x - 1, top }, { a.at (end - PPQ, 2).x, top });
+    CHECK (std::abs (c.project.track (fx)->clips().front().audio.fadeOut - 0.5) < 0.02);
+}
+
 TEST ("tools: Split, Glue, Mute and Erase in the arrangement, each one undo step")
 {
     Song s;
@@ -284,6 +317,103 @@ TEST ("tools: in the piano roll, Draw, Erase, Mute, Split, Drumstick and Line; S
     int run = 0;
     for (auto& n : notes()) if (n.start >= PPQ * 4) ++run;
     CHECK_EQ (run, 5);
+}
+
+TEST ("tools: the Run tool draws a run along the scale; its ends and its line drag; a click opens it")
+{
+    Song s;
+    auto& c = s.c;
+    const Id clip = edit::addMidiClip (c.project, s.one, 0, PPQ * 16);
+    c.grid = PPQ / 4;
+    c.project.scale = {};   // C major
+    c.refresh();
+    c.selectClip (clip);
+    PianoRoll roll (c);
+    roll.setSize (1400, 700);
+    roll.timeline.startTick = 0;
+    roll.timeline.pixelsPerTick = 100.0 / PPQ;
+    roll.rowHeight = 12;
+    roll.scrollPitch = 84;
+    auto at = [&] (Tick t, int pitch)
+    {
+        return Point<int> (theme::px (56) + roundToInt (roll.timeline.x (t)), theme::px (20) + roundToInt ((84.0f - (float) pitch) * 12.0f) + 6);
+    };
+    auto runs = [&] () -> const std::vector<Run>& { return c.project.clip (clip)->midi.runs; };
+    auto notes = [&] () -> const std::vector<Note>& { return c.project.clip (clip)->midi.notes; };
+    c.chooseTool (tools::Area::Roll, Tool::Run);
+    CHECK (c.rollTool.mode() == 0);   // through the song's scale
+
+    // Drawn: from C3 at beat 4 up to C4 a beat later, one undo step, every note in C major.
+    auto steps = c.history.size();
+    drag (roll, at (PPQ * 4, 60), at (PPQ * 5, 72));
+    CHECK_EQ (runs().size(), size_t (1));
+    if (runs().empty()) return;
+    CHECK_EQ (runs()[0].start, PPQ * 4);
+    CHECK_EQ (runs()[0].length, PPQ);
+    CHECK_EQ (runs()[0].from, 60);
+    CHECK_EQ (runs()[0].to, 72);
+    CHECK_EQ (runs()[0].scale, RunScale::Song);
+    CHECK_EQ (c.history.size(), steps + 1);
+    CHECK_EQ (notes().size(), size_t (8));
+    for (auto& n : notes()) CHECK ((std::set<int> { 0, 2, 4, 5, 7, 9, 11 }.count (n.pitch % 12) == 1));
+
+    // Its end dragged later and lower: longer, ending on G3; the start stays.
+    drag (roll, at (PPQ * 5, 72), at (PPQ * 6, 67));
+    CHECK_EQ (runs()[0].start, PPQ * 4);
+    CHECK_EQ (runs()[0].length, PPQ * 2);
+    CHECK_EQ (runs()[0].to, 67);
+    // Its start dragged earlier and higher: the end stays where it was.
+    drag (roll, at (PPQ * 4, 60), at (PPQ * 3, 62));
+    CHECK_EQ (runs()[0].start, PPQ * 3);
+    CHECK_EQ (runs()[0].length, PPQ * 3);
+    CHECK_EQ (runs()[0].from, 62);
+    CHECK_EQ (runs()[0].to, 67);
+    // Its line dragged: the whole run moves a beat later and two notes up.
+    const auto middle = (at (PPQ * 3, 62) + at (PPQ * 6, 67)) / 2;
+    drag (roll, middle, middle + Point<int> (100, -24));
+    CHECK_EQ (runs()[0].start, PPQ * 4);
+    CHECK_EQ (runs()[0].length, PPQ * 3);
+    CHECK_EQ (runs()[0].from, 64);
+    CHECK_EQ (runs()[0].to, 69);
+    CHECK_EQ (runs().size(), size_t (1));
+    CHECK_EQ (c.history.size(), steps + 4);
+    // Each was one undo step: undone, the end is back where it was dragged first.
+    c.undo();
+    CHECK_EQ (runs()[0].start, PPQ * 3);
+
+    // With Select, a chosen run's ends drag too (the musician's answer); a click on one only keeps it chosen.
+    c.chooseTool (tools::Area::Roll, Tool::Select);
+    c.selectedNotes.clear();
+    for (auto& n : notes()) if (n.run == runs()[0].id) c.selectedNotes.insert (n.id);
+    CHECK (c.chosenRun() != nullptr);
+    const Tick runEnd = runs()[0].start + runs()[0].length;
+    drag (roll, at (runEnd, runs()[0].to), at (runEnd + PPQ, 71));
+    CHECK_EQ (runs()[0].length, PPQ * 4);
+    CHECK_EQ (runs()[0].to, 71);
+    CHECK_EQ (runs()[0].start, PPQ * 3);
+    click (roll, at (runs()[0].start, runs()[0].from));
+    CHECK (Component::getCurrentlyModalComponent() == nullptr);
+    CHECK (c.chosenRun() != nullptr);
+    c.undo();
+
+    // A glissando in the tool's other mode: every key.
+    c.chooseTool (tools::Area::Roll, Tool::Run, 6);
+    drag (roll, at (PPQ * 10, 48), at (PPQ * 11, 60));
+    CHECK_EQ (runs().size(), size_t (2));
+    if (runs().size() < 2) return;
+    CHECK_EQ (runs()[1].scale, RunScale::Glissando);
+    int gliss = 0;
+    for (auto& n : notes()) if (n.run == runs()[1].id) ++gliss;
+    CHECK_EQ (gliss, 13);
+
+    // A click on a run's line chooses its notes and asks about it (its scale, how loud, Make Ordinary Notes).
+    click (roll, at (PPQ * 10 + PPQ / 2, 54));
+    CHECK (c.chosenRun() != nullptr && c.chosenRun()->id == runs()[1].id);
+    auto* asked = Component::getCurrentlyModalComponent();
+    CHECK (asked != nullptr);
+    if (asked) asked->exitModalState (0);
+    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    CHECK_EQ (runs().size(), size_t (2));
 }
 
 #include "MainComponent.h"

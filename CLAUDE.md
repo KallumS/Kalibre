@@ -26,13 +26,19 @@ Write to all of them when something changes.
 
 ## Where it was left
 
-4 December: Audio Gen as a device (0156), a drum machine of equations,
-fixed in its repository first (1.1 didn't load). Before it (3 December):
-Filter Drawer, EQ Drawer and Waveshape Drawer as devices (0154), and a UAT
-song made with all the Drawers and the Clip Launcher track (0155,
-`docs/uat/2026-12-03`). The last session's record says what was done, what
-needs trying by hand, and where it stands:
-[`docs/sessions/2026-12-04.md`](docs/sessions/2026-12-04.md). Read it first.
+9 December: ideas from ECLECTIC (Orchestral Tools' DAW,
+`docs/research/ECLECTIC.md`) built in Kalibre's way, decisions 0157-0168:
+small note tools, note colours and chord tones, playable ranges, who
+doubles a note, the harmony lane, dynamics from CC1, clean MusicXML, runs,
+track presets, Tidy by Name, the library database, the export queue (stems
+that add up, seamless loops), Half Time and Quick Sample Record, loading
+and freezing as needed, agents building templates; then a UAT song made
+with them (0169) and the musician's answers to it (0170: Keep Loaded, the
+queue's buttons stay put, the piano roll follows notes), the Run tool
+(0171) and FX tracks (0172), each FX clip with its own automation and a
+chosen run's ends dragged with Select (0173). The last session's
+record says what was done, what needs trying by hand, and where it stands:
+[`docs/sessions/2026-12-09.md`](docs/sessions/2026-12-09.md). Read it first.
 Kalibre Player (KallumS/Kalibre-Music-Player) is the player made from Kalibre;
 fixes Kalibre learns may be its too.
 

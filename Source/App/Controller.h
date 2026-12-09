@@ -25,6 +25,10 @@
 #include "Song.h"
 #include "Keys.h"
 #include "Toolbox.h"
+#include "NoteTools.h"
+#include "Chords.h"
+#include "Harmony.h"
+#include "LibraryDb.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -195,7 +199,11 @@ public:
     std::function<void()> onShowArticulationManager;     // the window sets this
     // What the pointer is over, told by the arrangement and the piano roll.
     Id hoveredClip = 0, hoveredNote = 0;
-    void hover (Id clip, Id note = 0) { hoveredClip = clip; hoveredNote = note; }
+    // A note pointed at in the piano roll also finds who doubles it (decision 0157): the
+    // tracks playing it too, lit in the arrangement and named in the message line.
+    void hover (Id clip, Id note = 0);
+    std::vector<notetools::Doubler> doubling;
+    Tick doublingFrom = 0, doublingTo = 0;
     // What's chosen (notes, else clips), or else what the pointer is over, in words.
     juce::String infoLine() const;
     juce::String describeClip (const Clip&) const;
@@ -274,7 +282,8 @@ public:
     bool exportMidi (const juce::File&);
     // MusicXML (decision 0057): the chosen tracks (or every track with MIDI) out;
     // a score (.musicxml, .xml or zipped .mxl) in, a track for each part.
-    bool exportMusicXml (const juce::File&);
+    // `everyTrack`: every track with MIDI, whatever's chosen (the export queue's).
+    bool exportMusicXml (const juce::File&, bool everyTrack = false);
     bool importMusicXml (const juce::File&);
     // DAWproject (decision 0077): the song as a .dawproject for Bitwig, Studio One,
     // Cubase and others, its audio inside; and one opened as a new song.
@@ -534,7 +543,87 @@ public:
     std::unique_ptr<class ReaperScripts> reaperScripts;
     bool loadChosenClipsInto (Id device);
 
+    //==========================================================================
+    // Ideas from ECLECTIC (Orchestra.cpp; docs/research/ECLECTIC.md).
+    // The piano roll's notes coloured by their track, velocity or pitch, and what each is
+    // in its chord (decision 0157). Kept between songs.
+    enum class NoteColours { Track = 0, Velocity = 1, Pitch = 2 };
+    NoteColours noteColours = NoteColours::Track;
+    bool showChordTones = false;
+    // The CC1 lane drawn as pp to ff and hairpins (decision 0159). Kept between songs.
+    bool cc1AsDynamics = false;
+    // Small note tools (0157), each one undo step: on the chosen notes, or every note of the clip.
+    void doubleAtOctave (int octaves);
+    void removeDuplicateNotes();
+    // The tracks named Horn 1, Horn 2... in their order; and copied, each `copies` times.
+    void renameTracks (const std::vector<Id>&, const juce::String& base);
+    void duplicateTracks (const std::vector<Id>&, int copies);
+    // The notes the tracks' instruments can play (-1, -1: as their names say).
+    void setRange (const std::vector<Id>&, int low, int high);
+    // Carry On in the Same Combination (0157): the tracks playing the chosen note chosen,
+    // and armed for MIDI, so what's played next is played by all of them.
+    void carryOn();
+    // The harmony lane (0158): a chord typed over a stretch (empty: Kalibre's again),
+    // the line between two moved, the notes under it revoiced. Each one undo step.
+    void typeChord (Tick start, Tick end, const juce::String& name);
+    void moveChordChange (Id region, Tick at);
+    void revoice (Tick from, Tick to, chords::Revoice);
+    std::vector<harmony::ChordSpan> laneChords (const std::vector<harmony::ChordSpan>& heard) const;
+    // MusicXML written clean (0160); kept between songs.
+    bool cleanMusicXml = true;
+    // Runs (0161), in the chosen clip, each one undo step.
+    Id addRun (const Run&);
+    void changeRun (const Run&);
+    bool runFromChosenNotes();
+    void runToNotes (Id run);
+    const Run* chosenRun() const;   // the run of the chosen notes, when they're all one run's
+    // Track presets (0162).
+    juce::File presetsFolderForTracks;   // empty: beside the plug-in list (tests set it)
+    juce::File trackPresetsFolder() const;
+    bool saveTrackPreset (const std::vector<Id>& tracks, const juce::File&);
+    bool loadTrackPreset (const juce::File&);
+    // Tidy by Name (0163): the chosen tracks (or all) in score order, a folder a family.
+    void tidyByName();
+    // The library database (0164): settings for each sample library, kept between songs.
+    juce::File libraryDatabaseFile;      // empty: beside the plug-in list (tests set it)
+    juce::File libraryDatabasePath() const;
+    librarydb::Database libraryDatabase() const;
+    void saveLibraryDatabase (const librarydb::Database&);
+    // The best entry for the track's instrument applied (when one is added, too). True if it changed anything.
+    bool applyLibrarySettings (Id track, bool quietIfNone = true);
+    bool rememberLibrarySettings (Id track, const juce::String& library);
+    int importLibraryDatabase (const juce::File&);
+    bool exportLibraryDatabase (const juce::File&);
+    juce::String libraryNameFor (Id track) const;   // a first guess: the instrument's name, else the track's
+    // What a track's header says under its name: "3 inside", "Frozen", "Unloaded until chosen".
+    juce::String trackFootnote (Id track) const;
+    // The export queue (0165): every export kept with the song, done in one go.
+    bool runExportQueue (const juce::File& folder);
+    bool exportJob (const ExportJob&, const juce::File& folder);
+    // Half Time Record and Quick Sample Record (0166): the next recording only.
+    void recordHalfTime();
+    void quickSampleRecord();
+    bool halfTimeTake() const { return halfTimeTempo.has_value(); }
+    bool quickSampleTake = false;
+    // Loading and freezing as needed (0167); kept between songs.
+    bool adaptiveLoading = false, adaptiveFreezing = false;
+    std::set<Id> parked;                 // tracks whose plug-ins wait unloaded
+    std::set<Id> autoFrozen;             // tracks frozen because the computer was busy
+    std::set<Id> tracksToPark() const;
+    // Whether loading or freezing as needed, as they're set, could act on the
+    // track: its header shows Keep Loaded only then, so names keep their room.
+    bool mayUnload (const Track&) const;
+    void setAdaptiveLoading (bool);
+    void setAdaptiveFreezing (bool);
+    void freezeWhatsHeaviest();          // after a busy playback: the heaviest tracks not being worked on
+    double busiestLoad = 0;              // the highest load of the last playback, 0-1
+    std::map<Id, double> trackPeakLoad;
+
 private:
+    std::optional<TempoMap> halfTimeTempo;
+    void endHalfTime();
+    void adaptiveTick();
+    Project syncCopy() const;            // the project as the engine plays it: parked tracks' plug-ins off
     std::vector<double> taps;
     bool wasRecording = false;
     juce::uint32 lastAutosave = 0, lastBackup = 0;

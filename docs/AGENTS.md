@@ -38,7 +38,7 @@ connect Claude: the User Guide, [AI agents (MCP)](USER-GUIDE.md#ai-agents-mcp).
 | --- | --- |
 | `get_song` | Tempo, time signature, loop, cursor, playing; every track (id, name, kind, volume, pan, mute, solo, devices with ids, clips with ids and positions) and the master. |
 | `list_plugins` | What can be added: the scanned plug-ins and Kalibre's own devices, with maker, format and kind. `search` narrows it. |
-| `create_track` | A track, folder, return or Clip Launcher track (`launcher`), after the chosen one; optionally with an `instrument` by name. |
+| `create_track` | A track, folder, return, Clip Launcher track (`launcher`) or FX track (`fx`, 0172: its clips switch its audio effects on over the master), after the chosen one; optionally with an `instrument` by name. |
 | `update_track` | Name, `volume_db` (-60 to +6), `pan` (-1 to 1), `mute`, `solo`, `armed`. |
 | `delete_track` | A track, with its clips and plug-ins. |
 | `add_plugin` | A plug-in or Kalibre device onto a track by name; `position` among its kind. |
@@ -65,3 +65,7 @@ connect Claude: the User Guide, [AI agents (MCP)](USER-GUIDE.md#ai-agents-mcp).
 | `song_version` | Plays song version 1 or 2 (making 2, a copy of 1, if there isn't one); one undo step (0103). `get_song` has `song_version` and `song_versions`. |
 | `export_mix` | The mix (or `every_track`) to a file; `record_tail`, `second_pass` as Export the Mix's. |
 | `run_script` | Lua against the song, for anything else ([SCRIPTING.md](SCRIPTING.md)); what it prints comes back. |
+| `build_template` | A whole setup from a description of one (another DAW's template, read from a screenshot, a track list or the musician's words): `tracks`, each with `name`, `kind` (track, folder, return), `folder` (by name, made once), `instrument`, `delay_ms`, `range` ("G2-A6", middle C is C3), `colour` (#RRGGBB), `sends` (`to` a return by name, `db`). One undo step; each instrument gets its library's settings (0164); an unknown instrument changes nothing (0168). |
+| `tidy_by_name` | Orchestral tracks in score order, a folder (the section's bus) for each family (0163). |
+| `apply_library_settings` | A track's library settings from the library database: its articulation map, delay, range (0164). |
+| `save_template` | The song as a template, `name`, without its music unless `with_music` (0041). |

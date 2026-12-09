@@ -28,3 +28,19 @@ TEST ("note names: middle C (60) is C3 everywhere, as the musician's keyboard na
     a.keyswitchVelocity = 127;
     CHECK_EQ (articulations::describe (a), std::string ("C3"));
 }
+
+TEST ("note names: read back as they're shown")
+{
+    CHECK_EQ (notes::parse ("C3"), 60);
+    CHECK_EQ (notes::parse ("c3"), 60);
+    CHECK_EQ (notes::parse ("F#5"), 90);
+    CHECK_EQ (notes::parse ("Bb2"), 58);
+    CHECK_EQ (notes::parse ("E\xe2\x99\xad 4"), 75);
+    CHECK_EQ (notes::parse ("C-2"), 0);
+    CHECK_EQ (notes::parse ("G8"), 127);
+    CHECK_EQ (notes::parse ("G#8"), -1);
+    CHECK_EQ (notes::parse ("H3"), -1);
+    CHECK_EQ (notes::parse ("C"), -1);
+    CHECK_EQ (notes::parse ("C3x"), -1);
+    for (int p = 0; p < 128; ++p) CHECK_EQ (notes::parse (notes::name (p)), p);
+}

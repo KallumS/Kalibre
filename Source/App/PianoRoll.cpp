@@ -4,6 +4,8 @@
 #include "Mpe.h"
 
 #include "Harmony.h"
+#include "NoteNames.h"
+#include "NoteTools.h"
 
 namespace kal
 {
@@ -103,7 +105,53 @@ void PianoRoll::showClip()
     if (lo > hi) { lo = 48; hi = 72; }
     const float rows = (float) area.getHeight() / rowHeight;
     scrollPitch = jlimit (rows, 127.0f, (float) (lo + hi) * 0.5f + rows * 0.5f);
+    seenClip = 0;
+    followChanges();   // remembers where the notes are, without scrolling
     repaint();
+}
+
+// Notes moved or added since last seen (by a key, a command, Undo, an agent)
+// that are out of view: the view scrolls the least it can to show them,
+// their starts and their rows (the UAT, decision 0169). Not while the mouse is
+// down here: a drag shows its own notes.
+void PianoRoll::followChanges()
+{
+    const auto* clip = c.project.clip (c.selectedClip);
+    if (! clip) { seen.clear(); seenClip = 0; return; }
+    const bool same = seenClip == clip->id;
+    std::map<Id, std::pair<Tick, int>> now;
+    Tick lo = std::numeric_limits<Tick>::max(), hi = std::numeric_limits<Tick>::min();
+    int low = 128, high = -1;
+    for (auto& n : clip->midi.notes)
+    {
+        const std::pair<Tick, int> at { n.start, n.pitch };
+        now[n.id] = at;
+        if (! same) continue;
+        if (auto it = seen.find (n.id); it != seen.end() && it->second == at) continue;
+        lo = std::min (lo, n.start);
+        hi = std::max (hi, n.start + std::min<Tick> (n.length, PPQ / 2));
+        low = std::min (low, n.pitch);
+        high = std::max (high, n.pitch);
+    }
+    seen = std::move (now);
+    seenClip = clip->id;
+    const auto area = noteArea();
+    if (high < 0 || isMouseButtonDown() || area.isEmpty()) return;
+
+    // Across: the starts, a little in from the edges.
+    const double shown = (double) area.getWidth() / timeline.pixelsPerTick, margin = shown * 0.05;
+    const double a = (double) (base() + lo), b = (double) (base() + hi);
+    double s = timeline.startTick;
+    if (a < s || b > s + shown)
+        s = (b - a + 2 * margin >= shown || a < s) ? a - margin : b + margin - shown;
+    timeline.startTick = std::max (0.0, s);
+
+    // Up and down: their rows, two rows in from the edges.
+    const float rows = (float) area.getHeight() / rowHeight;
+    float top = scrollPitch;
+    if ((float) high > top || (float) low < top - rows + 1)
+        top = ((float) (high - low) + 5 >= rows || (float) high > top) ? (float) high + 2 : (float) low - 2 + rows - 1;
+    scrollPitch = jlimit (rows, 127.0f, top);
 }
 
 void PianoRoll::resized()
@@ -116,6 +164,7 @@ void PianoRoll::resized()
 void PianoRoll::changeListenerCallback (ChangeBroadcaster*)
 {
     if (shownClip != c.selectedClip) showClip();
+    else followChanges();
     lanes.setBounds (getLocalBounds().removeFromBottom (ccHeight()));
     lanes.repaint();
     repaint();
@@ -156,6 +205,16 @@ void PianoRoll::paint (Graphics& g)
             g.setColour (theme::rule);
             g.fillRect ((float) area.getX(), y + rowHeight - 1, (float) area.getWidth(), 1.0f);
         }
+    }
+
+    // Outside what the track's instrument can play (decision 0157): dimmed.
+    const auto range = track ? notetools::rangeOf (*track) : notetools::PlayRange {};
+    if (range.known())
+    {
+        g.setColour (theme::veil());
+        const float top = jmax ((float) area.getY(), yOf (range.high)), bottom = jmin ((float) area.getBottom(), yOf (range.low) + rowHeight);
+        if (top > (float) area.getY()) g.fillRect ((float) area.getX(), (float) area.getY(), (float) area.getWidth(), top - (float) area.getY());
+        if (bottom < (float) area.getBottom()) g.fillRect ((float) area.getX(), bottom, (float) area.getWidth(), (float) area.getBottom() - bottom);
     }
 
     // Grid: bars, beats, grid steps; all counted from each bar line.
@@ -199,6 +258,14 @@ void PianoRoll::paint (Graphics& g)
         g.reduceClipRegion (area);
         const auto& notes = clip->midi.notes;
         const auto trackCol = track ? Colour (track->colour) : theme::control;
+        // What each note is in its chord, when shown (0157): again only when the song or the clip changed.
+        if (c.showChordTones)
+        {
+            const auto stamp = ((juce::uint64) c.changeCount << 32) ^ ((juce::uint64) c.project.nextId << 8) ^ (juce::uint64) clip->id;
+            if (stamp != tonesFor) { tones = notetools::chordTones (c.project, clip->id); tonesFor = stamp; }
+        }
+        else tonesFor = 0;
+        const auto& shownTones = tones;
         for (auto& n : notes)
         {
             Note shown = n;
@@ -214,7 +281,11 @@ void PianoRoll::paint (Graphics& g)
             const float shade = 0.55f + 0.45f * (float) shown.velocity / 127.0f;
             // A muted note (decision 0092) is hollow: its outline only.
             const bool hollow = shown.muted && ! chosen && ! doomed;
-            g.setColour (hollow ? theme::roll : doomed ? theme::warn.withAlpha (0.5f) : chosen ? theme::accent : theme::underWords (trackCol, shade, theme::ink));
+            // Coloured by its track, its velocity or its pitch (View > Note Colours, 0157).
+            const auto noteCol = c.noteColours == Controller::NoteColours::Velocity ? theme::velocityColour (shown.velocity)
+                               : c.noteColours == Controller::NoteColours::Pitch ? theme::pitchColour (shown.pitch) : trackCol;
+            const float depth = c.noteColours == Controller::NoteColours::Track ? shade : 0.85f;
+            g.setColour (hollow ? theme::roll : doomed ? theme::warn.withAlpha (0.5f) : chosen ? theme::accent : theme::underWords (noteCol, depth, theme::ink));
             g.fillRoundedRectangle (r, 2.0f);
             g.setColour (hollow ? trackCol : theme::ink);
             g.drawRoundedRectangle (r, 2.0f, hollow ? 1.5f : 1.0f);
@@ -223,11 +294,25 @@ void PianoRoll::paint (Graphics& g)
                 // Chosen is shown by shape as well: a bar along the note's foot.
                 g.fillRect (r.getX() + 2, r.getBottom() - 2.5f, r.getWidth() - 4, 1.5f);
             }
-            if (rowHeight >= 11 && r.getWidth() > 26)
+            // Its chord tone, a badge at its end: the chord's own tones bright, extensions quieter.
+            float badgeWidth = 0;
+            if (const auto tone = shownTones.find (n.id); c.showChordTones && tone != shownTones.end() && r.getWidth() > 14 && rowHeight >= 9)
+            {
+                g.setFont (theme::font (jmin (10.0f, rowHeight - 2)));
+                const auto label = String (tone->second);
+                badgeWidth = jmin (r.getWidth() - 2, (float) GlyphArrangement::getStringWidthInt (g.getCurrentFont(), label) + 6.0f);
+                auto badge = Rectangle<float> (r.getRight() - badgeWidth - 1, r.getY() + 1, badgeWidth, r.getHeight() - 2);
+                g.setColour (theme::ground);   // words are 7:1 on the ground in every theme
+                g.fillRoundedRectangle (badge, 2.0f);
+                const bool extension = label.containsAnyOf ("19") || label.startsWith ("#1") || label == "6";
+                g.setColour (extension ? theme::textSecondary : theme::text);
+                g.drawText (label, badge.toNearestInt(), Justification::centred, false);
+            }
+            if (rowHeight >= 11 && r.getWidth() - badgeWidth > 26)
             {
                 g.setColour (hollow ? theme::text : theme::ink);
                 g.setFont (theme::font (jmin (11.0f, rowHeight - 2)));
-                g.drawText (String (harmony::noteName (scale, shown.pitch)), r.reduced (3, 0).toNearestInt(), Justification::centredLeft, false);
+                g.drawText (String (harmony::noteName (scale, shown.pitch)), r.withTrimmedRight (badgeWidth).reduced (3, 0).toNearestInt(), Justification::centredLeft, false);
             }
             if (moving && preview.action == roll::Action::CopyNotes) {}
         }
@@ -264,6 +349,7 @@ void PianoRoll::paint (Graphics& g)
             g.fillRoundedRectangle (Rectangle<float> (xOf (n.start), yOf (n.pitch) + 1.0f, jmax (3.0f, xOf (n.end()) - xOf (n.start) - 1.0f), rowHeight - 2.0f), 2.0f);
         }
         g.restoreState();
+        paintRuns (g);
         paintTool (g);
         g.saveState();
         g.reduceClipRegion (area);
@@ -415,6 +501,12 @@ void PianoRoll::paint (Graphics& g)
         const bool black = isBlack (p);
         g.setColour (black ? theme::ink : theme::controlHover);
         g.fillRect (0.0f, y, (float) keyboardWidth() - (black ? 18.0f : 0.0f), rowHeight - 0.5f);
+        if (! range.contains (p))
+        {
+            // A key the instrument can't play, dimmed (0157).
+            g.setColour (theme::veil());
+            g.fillRect (0.0f, y, (float) keyboardWidth(), rowHeight - 0.5f);
+        }
         if (p % 12 == 0 || (rowHeight >= 14 && ! black))
         {
             g.setColour (black ? theme::text : theme::ink);
@@ -881,7 +973,16 @@ void PianoRoll::mouseMove (const MouseEvent& e)
     const auto* note = roll::noteAt (clip->midi.notes, relAt ((float) e.x), pitchAt ((float) e.y), timeline.ticksFor ((float) theme::px (6)), &zone);
     // The note under the pointer, for the message line (0070).
     c.hover (note ? clip->id : 0, note ? note->id : 0);
+    if (c.rollTool.tool == tools::Tool::Run)
+    {
+        // A run's end to drag, its line to move, or empty space to draw a new one.
+        const auto part = runAt (e.getPosition()).second;
+        setMouseCursor (part == RunStart || part == RunEnd ? MouseCursor::CrosshairCursor
+                        : part == RunLine ? MouseCursor::DraggingHandCursor : toolicons::cursor (tools::Tool::Run));
+        return;
+    }
     if (c.rollTool.tool != tools::Tool::Select) { setMouseCursor (toolicons::cursor (c.rollTool.tool)); return; }
+    if (chosenRunHandleAt (e.getPosition()).first != 0) { setMouseCursor (MouseCursor::CrosshairCursor); return; }   // a chosen run's end
     if (note)
         setMouseCursor (zone == roll::Zone::Body ? MouseCursor::DraggingHandCursor : MouseCursor::LeftRightResizeCursor);
     else setMouseCursor (MouseCursor::NormalCursor);

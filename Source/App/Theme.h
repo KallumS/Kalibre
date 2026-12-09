@@ -128,6 +128,13 @@ inline const juce::Array<Colour>& trackColours()
     return c;
 }
 
+// The piano roll's notes coloured by velocity (decision 0157): the track colours' blue when
+// soft, through teal, green and amber, to their red when hard. Content, like a track's
+// colour: words go on them through underWords.
+Colour velocityColour (int velocity);
+// By pitch class: twelve hues round the circle, every C alike.
+Colour pitchColour (int pitch);
+
 //==============================================================================
 // Sizes in points at 100%. View > Text Size scales all of them.
 inline constexpr float bodyPoints    = 13.0f;

@@ -2,6 +2,7 @@
 #include "Toolbox.h"
 #include "TransientQuestion.h"
 #include "DrumMachine.h"
+#include "FxTracks.h"
 #include "NetworkMidi.h"
 #include "DrumPadsDevice.h"
 #include "ClipLauncherDevice.h"
@@ -135,10 +136,19 @@ Controller::Controller (Engine& e) : engine (e)
         }
     };
     if (auto loaded = loadSettings (studioFile().loadFileAsString().toStdString())) studio = *loaded;
-    if (auto* o = JSON::parse (editingFile().loadFileAsString()).getDynamicObject())
+    // The parsed file is kept while it's read: a pointer into a temporary had gone by the time
+    // it was used, and nothing was read back (the UAT, 9 December).
+    const auto editing = JSON::parse (editingFile().loadFileAsString());
+    if (auto* o = editing.getDynamicObject())
     {
         if (o->hasProperty ("transientSensitivity")) transientSensitivity = jlimit (0.0, 1.0, (double) o->getProperty ("transientSensitivity"));
         if (o->hasProperty ("activityLog")) keepActivityLog = (bool) o->getProperty ("activityLog");
+        if (o->hasProperty ("noteColours")) noteColours = (NoteColours) jlimit (0, 2, (int) o->getProperty ("noteColours"));
+        if (o->hasProperty ("chordTones")) showChordTones = (bool) o->getProperty ("chordTones");
+        if (o->hasProperty ("cc1AsDynamics")) cc1AsDynamics = (bool) o->getProperty ("cc1AsDynamics");
+        if (o->hasProperty ("cleanMusicXml")) cleanMusicXml = (bool) o->getProperty ("cleanMusicXml");
+        if (o->hasProperty ("adaptiveLoading")) adaptiveLoading = (bool) o->getProperty ("adaptiveLoading");
+        if (o->hasProperty ("adaptiveFreezing")) adaptiveFreezing = (bool) o->getProperty ("adaptiveFreezing");
     }
     // Every undo step goes in the activity log, by its name (0135).
     history.onStep = [this] (edit::History::Step step, const std::string& label)
@@ -216,7 +226,18 @@ void Controller::syncEngine()
     }
     lastMix = song::mixOf (project);
     engine.setMappings (project.midiMappings);
-    engine.sync (project, focusTrack, projectFolder());
+    // Loading as needed (0167): instruments on tracks with nothing to play wait unloaded,
+    // their settings kept in the song first.
+    const auto park = tracksToPark();
+    if (park != parked)
+    {
+        bool newlyParked = false;
+        for (auto id : park) newlyParked = newlyParked || ! parked.count (id);
+        if (newlyParked) storeDeviceStates();
+        parked = park;
+    }
+    if (parked.empty()) engine.sync (project, focusTrack, projectFolder());
+    else engine.sync (syncCopy(), focusTrack, projectFolder());
     const double ls = project.tempo.secondsAt (project.loop.start), le = project.tempo.secondsAt (project.loop.end);
     engine.setLoop (project.loop.on, ls, le);
     engine.setCountIn (project.metronome.countIn ? project.tempo.secondsAt (project.tempo.barStart (project.metronome.countInBars)) : 0.0);
@@ -267,6 +288,7 @@ bool Controller::apply (const String& label, std::function<void (Project&)> chan
     // Linked clips and grouped tracks follow (decision 0037).
     song::propagateLinks (before, project);
     song::propagateGroups (song::mixOf (before), project);
+    fxtracks::carryAutomation (before, project);   // each FX clip's automation goes with it (0173)
     if (project == before) return true;
     history.push (before, label.toStdString());
     ++changeCount;
@@ -604,6 +626,17 @@ String Controller::describeClip (const Clip& c) const
 
 String Controller::infoLine() const
 {
+    // A note pointed at that others double says who (0157), whatever's chosen.
+    if (const auto* clip = project.clip (hoveredClip); clip && clip->isMidi() && hoveredNote != 0 && ! doubling.empty())
+    {
+        auto s = describeNotes (*clip, { hoveredNote });
+        StringArray same, octaves;
+        for (auto& d : doubling)
+            if (const auto* t = project.track (d.track)) (d.exact ? same : octaves).add (String (t->name));
+        if (s.isNotEmpty())
+            return s + ui::u8 (" \xc2\xb7 ") + "Doubled by " + same.joinIntoString (", ")
+                 + (same.isEmpty() || octaves.isEmpty() ? String() : String (", ")) + (octaves.isEmpty() ? String() : octaves.joinIntoString (", ") + " in octaves");
+    }
     if (const auto* clip = project.clip (selectedClip); clip && clip->isMidi() && ! selectedNotes.empty())
     {
         const auto s = describeNotes (*clip, selectedNotes);
@@ -674,6 +707,12 @@ void Controller::focusOn (Id track)
 {
     if (focusTrack == track) return;
     focusTrack = track;
+    // A track frozen because the computer was busy is unfrozen when it's chosen (0167).
+    if (autoFrozen.count (track))
+    {
+        autoFrozen.erase (track);
+        if (const auto* t = project.track (track); t && t->frozen) freeze (track, false);
+    }
     if (std::find (selectedTracks.begin(), selectedTracks.end(), track) == selectedTracks.end())
         selectedTracks = { track };
     syncEngine();   // the live MIDI follows the focus
@@ -688,7 +727,7 @@ void Controller::selectClip (Id id, bool openEditor)
     const Track* owner = nullptr;
     const auto* clip = project.clip (id, &owner);
     if (clip && owner) focusOn (owner->id);
-    if (openEditor && id != 0) zoneTab = ZoneTab::Editor;
+    if (openEditor && id != 0) zoneTab = owner && owner->isFx() ? ZoneTab::Devices : ZoneTab::Editor;   // an FX clip: its track's effects (0172)
     // A drum track's clip opens in the drum grid, any other in the piano roll, when the
     // editor left open was the other of the two (the UAT's bass opened in the drum grid).
     if (openEditor && clip && owner && clip->isMidi() && (editor == EditorKind::Drums || editor == EditorKind::PianoRoll))
@@ -740,6 +779,7 @@ void Controller::arm (Id id, ArmFor how)
     const auto* t = project.track (id);
     if (! t || ! t->holdsClips()) return;
     if (t->isLauncher()) { say ("A Clip Launcher track plays the clips in its launcher: there's nothing to record into it."); return; }
+    if (t->isFx()) { say ("An FX track's clips switch its effects on over the master: there's nothing to record into it."); return; }
     if (how != ArmFor::Audio && t->kind == TrackKind::Summing)
     {
         say ("A Summing track records the master's sound, so it's armed for audio.");
@@ -993,6 +1033,48 @@ void Controller::finishRecording()
         }
         if (! midi.passes.empty()) made.push_back (midi);
     }
+    // Half Time Record (0166): the tempo as it was, now the take is in beats.
+    endHalfTime();
+    // Quick Sample Record (0166): each MIDI take played through its track, kept as audio.
+    if (quickSampleTake)
+    {
+        quickSampleTake = false;
+        for (auto& rec : made)
+        {
+            if (rec.passes.empty() || ! rec.passes.front().isMidi()) continue;
+            std::vector<Clip> audio;
+            const auto* t = project.track (rec.track);
+            for (auto& pass : rec.passes)
+            {
+                const auto out = recordingsFolder().getNonexistentChildFile (String (t ? t->name : "Sample") + " sample", ".wav");
+                const double a = project.tempo.secondsAt (pass.start), b = project.tempo.secondsAt (pass.end());
+                String error;
+                const Id tid = rec.track;
+                if (! renderTrackAudio (tid, {}, a, b, 2.0, out, error, false, [tid, pass] (Project& cp)
+                    {
+                        if (auto* x = cp.track (tid)) { x->clips().clear(); x->clips().push_back (pass); }
+                    }))
+                {
+                    say ("The sample couldn't be made. " + error, true);
+                    continue;
+                }
+                double seconds = 0, sr = 0;
+                int channels = 0;
+                if (! AudioCache::describe (out, seconds, sr, channels)) continue;
+                Clip c;
+                c.kind = Clip::Kind::Audio;
+                c.name = pass.name;
+                c.start = pass.start;
+                c.length = std::max<Tick> (1, project.tempo.tickAt (a + seconds) - c.start);
+                c.audio.file = out.getFullPathName().toStdString();
+                c.audio.sourceLength = seconds;
+                c.audio.fileSampleRate = sr;
+                c.audio.fileChannels = channels;
+                audio.push_back (c);
+            }
+            if (! audio.empty()) rec.passes = audio;
+        }
+    }
     if (made.empty()) return;
     int takes = 0;
     apply ("Record", [&made, &takes] (Project& p)
@@ -1133,6 +1215,12 @@ void Controller::storeEditingChoices()
     auto* o = new DynamicObject();
     o->setProperty ("transientSensitivity", transientSensitivity);
     o->setProperty ("activityLog", keepActivityLog);
+    o->setProperty ("noteColours", (int) noteColours);
+    o->setProperty ("chordTones", showChordTones);
+    o->setProperty ("cc1AsDynamics", cc1AsDynamics);
+    o->setProperty ("cleanMusicXml", cleanMusicXml);
+    o->setProperty ("adaptiveLoading", adaptiveLoading);
+    o->setProperty ("adaptiveFreezing", adaptiveFreezing);
     editingFile().replaceWithText (JSON::toString (var (o)));
 }
 
@@ -1633,6 +1721,7 @@ Id Controller::addTrack (TrackKind kind, const String& name)
                : kind == TrackKind::Folder ? String ("Folder")
                : kind == TrackKind::Summing ? String ("Summing")
                : kind == TrackKind::Launcher ? String ("Clip Launcher")
+               : kind == TrackKind::Fx ? String ("FX")
                : kind == TrackKind::Cue ? String ("Cue")
                : kind == TrackKind::Return ? String ("Return " + String::charToString ((juce_wchar) ('A' + (int) std::count_if (project.tracks.begin(), project.tracks.end(), [] (const Track& t) { return t.kind == TrackKind::Return; }))))
                                            : String ("Track " + String ((int) project.tracks.size() + 1));
@@ -1646,6 +1735,13 @@ Id Controller::addTrack (TrackKind kind, const String& name)
     if (made) { selectedTracks = { made }; focusOn (made); }
     if (kind == TrackKind::Summing)
         say ("A Summing track records what the master plays. Arm it and record: the mix goes onto it from where recording starts.");
+    if (kind == TrackKind::Fx && made)
+    {
+        // Its effects in the device rack, to add to (0172).
+        zoneTab = ZoneTab::Devices;
+        say ("An FX track: add audio effects to it, then double-click its lane for a clip. While a clip lasts, the whole mix plays through its effects; drag the clip's top corners to fade them in and out.");
+        viewChanged();
+    }
     if (kind == TrackKind::Launcher && made)
     {
         // Its launcher is in the device rack: shown, to drag clips into (0152).
@@ -1721,6 +1817,7 @@ void Controller::freeze (Id id, bool on)
 {
     auto* t = project.track (id);
     if (! t || ! t->holdsClips()) return;
+    if (t->isFx()) { if (on) say ("An FX track plays the master's sound through its effects as it goes: it can't be frozen.", true); return; }
     if (! on)
     {
         const std::string renderPath = t->frozenFile;
@@ -2424,10 +2521,16 @@ void Controller::addPlugin (Id track, const PluginDescription& d, std::optional<
         say ("A Clip Launcher track takes audio effects only: the Clip Launcher is its instrument.", true);
         return;
     }
+    if (const auto* t = project.track (track); t && t->isFx() && role != DeviceRole::AudioFx)
+    {
+        say ("An FX track takes audio effects only: the master's sound goes through them.", true);
+        return;
+    }
     Id made = 0;
     apply ("Add " + d.name, [&] (Project& p) { made = edit::addDevice (p, track, ref, role, position); });
     if (made && ! engine.instance (made))
         say (d.name + " couldn't be loaded.", true);
+    else if (made && role == DeviceRole::Instrument) applyLibrarySettings (track);   // its library's settings (0164)
     zoneTab = ZoneTab::Devices;
     sendChangeMessage();
 }
@@ -2531,7 +2634,13 @@ void Controller::addBuiltIn (Id track, const PluginRef& ref, DeviceRole role)
         say ("A Clip Launcher track takes audio effects only: the Clip Launcher is its instrument.", true);
         return;
     }
+    if (const auto* t = project.track (track); t && t->isFx() && role != DeviceRole::AudioFx)
+    {
+        say ("An FX track takes audio effects only: the master's sound goes through them.", true);
+        return;
+    }
     apply ("Add " + String (ref.name), [&] (Project& p) { edit::addDevice (p, track, ref, role); });
+    if (role == DeviceRole::Instrument) applyLibrarySettings (track);   // its library's settings (0164)
     zoneTab = ZoneTab::Devices;
     sendChangeMessage();
 }
@@ -3127,11 +3236,15 @@ void Controller::timerCallback()
     // Follow playback: the cursor stays where Play started; the view follows the playhead.
     static bool lastPlaying = false;
     const bool playing = engine.isPlaying();
+    adaptiveTick();
     if (playing != lastPlaying)
     {
         lastPlaying = playing;
         activity = true;
         if (! playing && wasRecording) finishRecording();
+        // Freezing as needed (0167): after a playback that came near the limit.
+        if (! playing && adaptiveFreezing && busiestLoad > 0.75 && ! wasRecording) freezeWhatsHeaviest();
+        if (! playing) { busiestLoad = 0; trackPeakLoad.clear(); }
         if (onTransportChanged) onTransportChanged();
     }
 }

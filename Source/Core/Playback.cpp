@@ -68,7 +68,7 @@ CompiledTrack compile (const Project& p, const Track& t)
 {
     CompiledTrack out;
     out.track = t.id;
-    if (! t.holdsClips()) return out;
+    if (! t.holdsClips() || t.isFx()) return out;   // an FX track's clips play nothing (0172)
     const double trackDelay = t.delayMs / 1000.0;
     const auto& tempo = p.tempo;
     std::array<double, 16> mpeBusy {};   // when each member channel is free again

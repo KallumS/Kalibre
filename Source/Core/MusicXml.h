@@ -31,8 +31,22 @@
 namespace kal::musicxml
 {
 
+struct WriteOptions
+{
+    // Clean up the timing for the page (decision 0160): beat by beat, the notes are
+    // read as straight sixteenths or as eighth-note triplets, whichever they were
+    // played nearer, and written so. Off: squared to the nearest 1/32, as before.
+    bool clean = true;
+    // Each part's CC1 line as pp to ff and hairpins (decision 0159).
+    bool dynamics = true;
+};
+
 // The tracks (in order) as a MusicXML score, partwise.
-std::string write (const Project&, const std::vector<Id>& tracks);
+std::string write (const Project&, const std::vector<Id>& tracks, const WriteOptions& = {});
+
+// The clean-up pass alone: the notes (song ticks) moved to the grid each beat was
+// played nearer, and the beats (quarter notes from the start, as ticks) read as triplets.
+std::vector<Note> cleanUp (const std::vector<Note>&, const TempoMap&, std::vector<Tick>* tripletBeats = nullptr);
 
 struct Part
 {

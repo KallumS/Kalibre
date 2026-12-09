@@ -56,6 +56,20 @@ grow and shrink with it.
 - **A Summing track** that records the master as it plays, and a **Cue
   track** after the master whose plug-ins, pan and mono you hear but never
   export.
+- **FX tracks**: put a clip on one and its effects play over the whole mix
+  for as long as the clip lasts, fading in and out with the clip, and
+  crossfading where clips overlap.
+- **For orchestral writing** (ideas from Orchestral Tools' ECLECTIC, in
+  Kalibre's way): chords typed on a harmony lane and revoiced; chord tones
+  (R, 3, 5, b7) on notes, and notes coloured by velocity or pitch; each
+  instrument's playable range dimmed in the piano roll; scale runs and
+  glissandi kept as one thing, drawn with the **Run** tool; the tracks
+  doubling a note lit as you point at it; CC1 shown as pp to ff and carried
+  into MusicXML; Record at Half Speed and Quick Sample Record; track
+  presets, Tidy by Name and a library database of each library's settings;
+  an **export queue** with stems that add up to the mix exactly and
+  seamless game loops; instruments loaded only when needed (a track's **L**
+  keeps one loaded); AI agents rebuilding a template from a description.
 - **MIDI effects** (Scaler, arpeggiators, sequencers) always run before the
   instrument.
 - **The family's own tools, built in** (Add > Kalibre): Midi Evolver,

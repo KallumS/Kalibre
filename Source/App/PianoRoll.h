@@ -85,8 +85,16 @@ private:
     juce::String laneName() const;
     Project velocityBefore;
     Id shownClip = 0;
+    // What each note is in its chord (0157), worked out when the song or the clip changes, not each repaint.
+    std::map<Id, std::string> tones;
+    juce::uint64 tonesFor = 0;
     juce::Point<int> downAt;
     bool pastThreshold = false;
+    // Where each note was when last seen, so notes moved or added out of view
+    // can be scrolled to (the UAT, decision 0169).
+    std::map<Id, std::pair<Tick, int>> seen;
+    Id seenClip = 0;
+    void followChanges();
 
     int keyboardWidth() const { return theme::px (56); }
     int rulerHeight() const { return theme::px (20); }
@@ -134,6 +142,12 @@ private:
         double startTick0 = 0;        // Hand
         float scrollPitch0 = 0;
         int changed = 0;
+        Id run = 0;                   // Run: the run whose end or line is dragged (0: a new one)
+        int runPart = 0;              //   which: RunPart
+        Run runBefore;
+        Id made = 0;                  //   the run drawn
+        int heardPitch = -1;
+        bool fromSelect = false;      //   a chosen run's handle dragged with Select (0171, amended)
     };
     std::optional<ToolDrag> toolDrag;
     bool toolDown (const juce::MouseEvent&);
@@ -146,6 +160,16 @@ private:
     void muteNoteAt (juce::Point<int>);
     void paintHitAt (juce::Point<int>);
     const Note* noteUnder (juce::Point<int>) const;
+    // Runs (decisions 0161, 0171): each drawn as a line from its first note to
+    // its end, its ends handles the Run tool drags.
+    enum RunPart { NoPart, RunStart, RunEnd, RunLine };
+    juce::Point<float> runStartPoint (const Run&) const;
+    juce::Point<float> runEndPoint (const Run&) const;
+    std::pair<Id, RunPart> runAt (juce::Point<int>) const;
+    // With Select: the chosen run's handle under the pointer, if any (its ends drag with Select too).
+    std::pair<Id, RunPart> chosenRunHandleAt (juce::Point<int>) const;
+    void paintRuns (juce::Graphics&);
+    void runDragTo (const juce::MouseEvent&);
 public:
     void showToolBox (juce::Point<int> screen);
 };

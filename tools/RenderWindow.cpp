@@ -14,6 +14,9 @@
 #include "Comp.h"
 #include "Song.h"
 #include "MainComponent.h"
+#include "Chords.h"
+#include "Runs.h"
+#include "FxTracks.h"
 #include "BattlePass.h"
 #include "MultibandProcessor.h"
 #include "StereoSplitProcessor.h"
@@ -21,6 +24,7 @@
 #include "LuaTool/LuaTool.h"
 #include "NoteSplitter.h"
 #include "PianoRoll.h"
+#include "OrchestraDialogs.h"
 #include "ToolPicker.h"
 #include "Arrange.h"
 #include "ArticulationManagerView.h"
@@ -274,6 +278,104 @@ int main (int argc, char** argv)
         }
         window.setTheme (0);
         shoot ("2-piano-roll");
+        // Ideas from ECLECTIC (decisions 0157-0161): chord tones on notes, notes coloured by
+        // velocity and by pitch, a viola's range dimmed, a run, chords typed on the harmony
+        // lane, the CC1 lane as dynamics, and a doubled note lit in the arrangement.
+        {
+            const Id va = edit::addTrack (c.project, TrackKind::Track, "Violas");
+            c.project.track (va)->colour = 0xff7FC8B6;
+            c.project.track (va)->ccLanes = { 1 };
+            const Id vc = edit::addMidiClip (c.project, va, 0, PPQ * 16);
+            c.project.clip (vc)->name = "Violas";
+            const std::vector<std::vector<int>> voicing { { 48, 55, 64 }, { 45, 52, 60, 67 }, { 53, 57, 64 }, { 50, 55, 59, 65 } };
+            int vel = 50;
+            for (size_t i = 0; i < voicing.size(); ++i)
+                for (int pitch : voicing[i])
+                {
+                    Note n; n.start = (Tick) i * PPQ * 3; n.length = PPQ * 3; n.pitch = pitch; n.velocity = vel; vel = vel >= 120 ? 50 : vel + 9;
+                    edit::addNote (c.project, vc, n);
+                }
+            Run run;
+            run.start = PPQ * 12; run.length = PPQ * 2; run.from = 55; run.to = 79; run.velocityFrom = 70; run.velocityTo = 120;
+            runs::add (c.project, vc, run);
+            for (int i = 0; i <= 32; ++i)
+            {
+                const double x = (double) i / 32.0;
+                const int v = (int) (30 + 90 * std::sin (x * 3.14159) * (i < 24 ? 1.0 : 0.7));
+                c.project.clip (vc)->midi.events.push_back ({ (Tick) (x * PPQ * 16), EventType::Controller, 0, 1, std::clamp (v, 0, 127) });
+            }
+            chords::type (c.project, 0, PPQ * 3, "C");
+            chords::type (c.project, PPQ * 3, PPQ * 6, "Am7");
+            chords::type (c.project, PPQ * 6, PPQ * 9, "Fmaj7");
+            chords::type (c.project, PPQ * 9, PPQ * 12, "G7");
+            // A flute doubling the violas' top note in the first chord.
+            const Id fl = edit::addTrack (c.project, TrackKind::Track, "Flute");
+            c.project.track (fl)->colour = 0xff6FA8DC;
+            const Id fc = edit::addMidiClip (c.project, fl, 0, PPQ * 16);
+            { Note n; n.start = 0; n.length = PPQ * 3; n.pitch = 76; edit::addNote (c.project, fc, n); }
+            c.refresh();
+            c.selectClip (vc);
+            c.editor = EditorKind::PianoRoll;
+            c.zoneTab = ZoneTab::Editor;
+            c.showChordTones = true;
+            c.noteColours = Controller::NoteColours::Velocity;
+            c.cc1AsDynamics = true;
+            window.lowerHeight = 460;
+            c.viewChanged();
+            shoot ("58-chord-tones-velocity-range-run");
+            c.noteColours = Controller::NoteColours::Pitch;
+            c.viewChanged();
+            shoot ("59-notes-by-pitch");
+            c.noteColours = Controller::NoteColours::Track;
+            c.showChordTones = false;
+            // The violas' top note pointed at: the flute, an octave up, lit.
+            for (auto& n : c.project.clip (vc)->midi.notes) if (n.start == 0 && n.pitch == 64) c.hover (vc, n.id);
+            c.viewChanged();
+            shoot ("60-doubling-lit");
+            c.hover (0);
+            // The Run tool (0171): every run's line lit, its ends to drag.
+            c.chooseTool (tools::Area::Roll, tools::Tool::Run);
+            c.viewChanged();
+            shoot ("63-run-tool");
+            c.chooseTool (tools::Area::Roll, tools::Tool::Select);
+            c.dismiss();
+            c.cc1AsDynamics = false;
+            window.lowerHeight = 320;
+            edit::removeTrack (c.project, fl);
+            edit::removeTrack (c.project, va);
+            c.project.chords.clear();
+            c.selectClip (keysClip);
+            c.refresh();
+        }
+        // The export queue's window: the same size and buttons however long the queue (0169).
+        {
+            ExportJob mix; mix.name = "Mix";
+            ExportJob stems; stems.name = "Stems"; stems.what = ExportJob::What::AddingStems;
+            ExportJob loop; loop.name = "Game Loop"; loop.what = ExportJob::What::Loop; loop.span = ExportJob::Span::Loop;
+            c.project.exportQueue = { mix, stems, loop };
+            std::unique_ptr<AlertWindow> w (orchestra::exportQueueWindow (c));
+            w->setVisible (true);
+            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            auto image = w->createComponentSnapshot (w->getLocalBounds(), true, scale);
+            for (int i = w->getNumCustomComponents(); --i >= 0;) delete w->getCustomComponent (i);
+            PNGImageFormat png;
+            const auto f = out.getChildFile ("61-export-queue.png");
+            f.deleteFile();
+            FileOutputStream s (f);
+            png.writeImageToStream (image, s);
+            std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
+            c.project.exportQueue.clear();
+        }
+        // Loading as needed on: each track's Keep Loaded button, the Keys' lit (0167).
+        {
+            c.adaptiveLoading = true;
+            c.project.tracks[1].keepLoaded = true;
+            c.refresh();
+            shoot ("62-keep-loaded");
+            c.project.tracks[1].keepLoaded = false;
+            c.adaptiveLoading = false;
+            c.refresh();
+        }
         // The message line saying what's chosen: a note in the Keys' chords.
         c.dismiss();
         if (const auto* kc = c.project.clip (keysClip); kc && ! kc->midi.notes.empty()) c.selectedNotes = { kc->midi.notes.front().id };
@@ -917,6 +1019,48 @@ int main (int argc, char** argv)
                 c.zoneTab = ZoneTab::Devices;
                 c.refresh();
             }
+        }
+        // An FX track (decision 0172): Reverberator over the master for two clips, the
+        // first fading out as the second fades in.
+        {
+            const Id ft = edit::addTrack (c.project, TrackKind::Fx, "FX");
+            edit::moveTrack (c.project, ft, c.project.tracks.front().id, 0);   // at the top, in view
+            c.project.track (ft)->colour = 0xffB48EDB;
+            for (auto& sp : jsfxDevices())
+                if (String (sp.id) == "reverberator") edit::addDevice (c.project, ft, jsfxRef (sp), sp.role);
+            const Id a1 = edit::addMidiClip (c.project, ft, PPQ * 4, PPQ * 8);
+            const Id a2 = edit::addMidiClip (c.project, ft, PPQ * 10, PPQ * 6);
+            c.project.clip (a1)->name = "Wash";
+            c.project.clip (a2)->name = "Tail";
+            c.project.clip (a1)->audio.fadeIn = 0.6;
+            c.project.clip (a1)->audio.fadeOut = 1.2;
+            c.project.clip (a2)->audio.fadeIn = 1.2;
+            c.project.clip (a2)->audio.fadeOut = 0.4;
+            // Each clip with its own automation of the reverb's Mix (0173): a rise in the first, a fall in the second.
+            {
+                AutomationLane lane;
+                lane.id = c.project.newId();
+                lane.target.kind = AutoTarget::Kind::DeviceParam;
+                lane.target.device = c.project.track (ft)->devices.empty() ? 0 : c.project.track (ft)->devices.front().id;
+                lane.target.param = 0;
+                lane.target.paramName = "Mix";
+                lane.points = { { PPQ * 4, 0.2 }, { PPQ * 11, 0.9 }, { PPQ * 12, 0.9 }, { PPQ * 15, 0.3 } };
+                const Project was = c.project;
+                c.project.track (ft)->automation.push_back (lane);
+                fxtracks::carryAutomation (was, c.project);
+            }
+            c.focusTrack = ft;
+            c.selectedTracks = { ft };
+            c.selectClip (a1, false);
+            c.zoneTab = ZoneTab::Devices;
+            c.refresh();
+            window.lowerHeight = 420;
+            for (int i = 0; i < 10; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);
+            shoot ("64-fx-track");
+            window.lowerHeight = 320;
+            edit::removeTrack (c.project, ft);
+            c.selectedClip = 0;
+            c.refresh();
         }
         // The family's JSFX in the rack (decision 0066): Reese Basser, then Reverberator.
         {

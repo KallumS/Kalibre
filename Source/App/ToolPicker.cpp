@@ -74,6 +74,15 @@ Icon iconFor (Tool t)
             f.addEllipse (2.5f, 16.5f, 5, 5);
             f.addEllipse (16.5f, 2.5f, 5, 5);
             break;
+        case Tool::Run:
+            // A line rising through steps, its ends the handles.
+            s.startNewSubPath (5, 19); s.lineTo (19, 5);
+            f.addRectangle (7, 14.5f, 4, 2.5f);
+            f.addRectangle (10.5f, 11, 4, 2.5f);
+            f.addRectangle (14, 7.5f, 4, 2.5f);
+            f.addEllipse (2.5f, 16.5f, 5, 5);
+            f.addEllipse (16.5f, 2.5f, 5, 5);
+            break;
         case Tool::Play:
             poly (f, { { 7, 4 }, { 19.5f, 12 }, { 7, 20 } });
             break;
@@ -136,7 +145,7 @@ MouseCursor cursor (tools::Tool t)
     }
     // Where it points: a pencil's tip, the lens's middle, the cut.
     Point<float> hot { 12, 12 };
-    if (t == Tool::Draw || t == Tool::Line || t == Tool::Drumstick) hot = { 4, 20 };
+    if (t == Tool::Draw || t == Tool::Line || t == Tool::Run || t == Tool::Drumstick) hot = { 4, 20 };
     else if (t == Tool::Erase) hot = { 5, 17 };
     else if (t == Tool::Zoom) hot = { 9.5f, 9.5f };
     else if (t == Tool::Split) hot = { 12, 9 };

@@ -388,10 +388,53 @@ asks to save first). Its activity log starts by saying it's a random song.
 | **Summing Track** | Armed, it records the master as it plays, from where recording starts. | Track > Add Summing Track |
 | **Cue Track** | After the master: its plug-ins, pan and mono are heard but never exported. One per song. | Track > Add Cue Track |
 | **Clip Launcher Track** | Plays the Clip Launcher, a grid of clips that loop in time with the song: its instrument, which can't be changed; audio effects go after it. [Section 9](#clip-launcher). | Track > Add Clip Launcher Track |
+| **FX Track** | Its clips switch its audio effects on over the whole mix while they last, fading in and out. [Below](#fx-tracks). | Track > Add FX Track |
 | **Master** | Where everything ends. Always there. | |
 
 You can have up to 1000 tracks. Right-click in the empty space under the
 tracks to add any kind.
+
+### FX tracks
+
+An FX track puts its effects on the whole song, only where you want them: a
+reverb wash over the last bar of a chorus, a filter for the breakdown, a
+stutter on one beat.
+
+1. **Track > Add FX Track**. The Devices tab opens: add audio effects to it
+   as to any track (**+ Add**). Instruments and MIDI effects can't go on it.
+2. **Double-click its lane** for a clip a bar long. Move it and stretch it
+   as any clip. While it plays, everything going to the master plays
+   through the FX track's effects; outside its clips the mix is exactly as
+   it was.
+3. **Fade the effects in and out**: drag the small square at a clip's top
+   left corner to the right for a fade in, the one at its top right to the
+   left for a fade out. The mix crossfades from itself into the effects and
+   back. A clip without fades still eases in and out over 3 ms, so it
+   doesn't click.
+4. **Crossfades**: overlap two clips on one FX track, the first fading out
+   as the second fades in, and the effects stay on throughout. Two FX
+   tracks with clips that overlap play one after the other: both effects at
+   once, each fading as its clips say.
+
+5. **Each clip its own automation**: automate the FX track's effects as on
+   any track (move a knob, or **Automation** for a lane), and what you draw
+   inside a clip is that clip's. Move the clip, copy it or duplicate it and
+   its automation goes with it; delete it and its automation goes too.
+   Trimming a clip leaves the automation where it is in time. Each clip says
+   what it automates (**Automated: Mix**).
+
+![An FX track: Reverberator over the mix for two clips that crossfade, each with its own automation of the reverb's Mix](guide/fx-track.png)
+
+- The FX track's **fader** sets how loud its effects are; **mute** switches
+  them off (the mix plays as it was), and so does muting a clip. Soloing
+  another track doesn't silence it.
+- FX tracks are on the master, before the master's own effects, in the
+  order they're in the song. Nothing is routed or sent to one, and nothing
+  records into one; it can't be frozen.
+- A clip's effects follow the sound they're on: an effect that delays the
+  sound is lined up with the dry mix it's blended with.
+- Exports have them, as they're heard. In **Stems That Add Up**, they're
+  part of **The Rest**.
 
 ### The track header
 
@@ -403,7 +446,8 @@ tracks to add any kind.
 | **I/O** | Where the track listens and where it plays to (below). | |
 | **M** | Mute. | Also M on the keyboard, for the chosen tracks. |
 | **S** | Solo. | Also S on the keyboard. |
-| **R** (arm) | Click: arm for audio (red). Right-click: for MIDI (blue). Shift-click: both. Shift-right-click: MIDI as it comes in, before any plug-in ("In"). The same again disarms. | [Section 11](#11-recording). |
+| **R** (arm) | Click: arm for audio (red). Right-click: for MIDI (blue). Shift-click: both. Shift-right-click: MIDI as it comes in, before any plug-in ("In"). The same again disarms. | [Section 11](#11-recording). Not on Clip Launcher or FX tracks. |
+| **L** (Keep Loaded) | Lit: the track's plug-ins are never unloaded or frozen for you. | Only while **Load Instruments Only When Needed** or **Freeze Tracks When the Computer Is Busy** is on, on tracks they could act on ([Loading and freezing as needed](#loading-and-freezing-as-needed)). |
 
 **⌥ Option-click** any header button to add the track to the choice instead
 of pressing the button.
@@ -427,7 +471,7 @@ One menu for everything going in and out, each choice ticked:
 | --- | --- |
 | **New Version** | A new version of the track: its own clips and its own plug-ins. |
 | **Show Takes / Hide Takes** | The lanes of recorded takes, for comping ([Section 11](#comping-takes)). |
-| **Add Track, Folder, Return, Summing Track, Clip Launcher Track, Cue Track** | A new track under this one. |
+| **Add Track, Folder, Return, Summing Track, Clip Launcher Track, FX Track, Cue Track** | A new track under this one. |
 | **Put in a Folder / Take Out of Its Folder** | |
 | **Rename…** | |
 | **Colour** | The track's colour. |
@@ -616,10 +660,37 @@ The Edit menu changes the song's length:
 Clips crossing an edge are split; automation, markers, sections and tempo
 changes move with them.
 
-### The Chord lane
+### The Chord lane (the harmony lane)
 
 View > Chord Lane. Right-click clips > **Detect Chords** and their chords are
 written along the lane, spelt for the song's scale.
+
+You can type your own chords over it. **Double-click** a chord (or an empty
+bar) and type one: **Cm7**, **F#dim**, **Bbsus4**, **G7b9**, **C/E**. A chord
+you typed has an outline, and Kalibre never changes it; type nothing to give
+the stretch back to the chords Kalibre hears. Drag the line between two of
+your chords to move the change.
+
+![Double-click the chord lane and type a chord](guide/typing-a-chord.png)
+
+Right-click a chord for **Revoice the Notes Under It** (or the notes in the
+loop range), on the chosen clips or every clip with notes there (a
+melody's single notes are left as they are):
+
+- **Invert Up** / **Invert Down**: the lowest note up an octave, or the
+  highest down.
+- **Open the Voicing** (the second note from the top down an octave) and
+  **Close the Voicing** (every note packed into the octave above the bass).
+- **Fit to the Typed Chord**: each note moves to the nearest note of the
+  chord you typed, every note of it played where there are notes enough.
+- **Smooth the Voice Leading**: each chord after the first keeps its notes
+  but moves each to the octave nearest the chord before.
+
+Each is one undo step.
+
+![A chord's menu on the harmony lane; under it, the violas' piano roll with the keys below their range dimmed](guide/harmony-lane-menu.png)
+
+![Smooth the Voice Leading over the loop range: every chord revoiced, none left below the range](guide/smooth-voice-leading.png)
 
 ### The Tempo lane
 
@@ -655,9 +726,10 @@ Right-click a tool in the box for its modes.
 | | **Hand** | Both | Drag to move around without zooming. | |
 | | **Drumstick** | Piano roll | Click or drag to paint hits a grid step long; click a hit to take it away. | |
 | | **Time Warp** | Arrangement | Click to put a tempo change on the nearest grid line. Drag a beat to where it falls in the audio: the tempo before it changes to fit. | |
+| | **Run** | Piano roll | Drag a straight line from a run's first note to its last: a run or glissando through the scale. Drag its ends or its line to change it; click its line for its settings. See [Runs](#runs). | Song's Scale; Fitted to the Chords; Arpeggio; Chromatic; Whole Tone; Pentatonic; Glissando. |
 
 The number keys choose tools in both areas at once (an area that hasn't the
-tool keeps its own). Play, Hand, Drumstick and Time Warp have no key until
+tool keeps its own). Play, Hand, Drumstick, Time Warp and Run have no key until
 you give them one in **Help > Keys**. Right-click still removes notes in the
 piano roll, whatever the tool.
 
@@ -695,6 +767,9 @@ lane shows and sets; in Drums and Steps it's a button on the bar.
 ### The piano roll
 
 ![The piano roll, with the scale shaded](guide/piano-roll.png)
+
+When notes are moved or added out of view (a key, a command, Undo, an AI
+agent), the piano roll scrolls just enough to show them.
 
 **The mouse rules** (with the Select tool):
 
@@ -749,6 +824,85 @@ plays, in exports too.
 
 ![Each note's own delay in the lane under the notes](guide/note-delay-lane.png)
 
+### Note colours, chord tones, ranges and doubling
+
+- **View > Note Colours**: notes coloured **By Track** (as before), **By
+  Velocity** (blue when soft, through green and amber, to red when hard) or
+  **By Pitch** (every C one colour, every C♯ another).
+- **View > Chord Tones on Notes**: each note shows what it is in the chord
+  sounding when it starts: **R** (the root), **3**, **b3**, **5**, **b7**,
+  **7**, and the extensions **9**, **11**, **13** in quieter text. A chord
+  you typed on the chord lane says it outright.
+- **Playable ranges**: the keys an instrument can't play are dimmed, read
+  from the track's name (Flute, Violas, Bass Clarinet, Tbn and about 80
+  more). **Track > Playable Range…** sets it by hand (C1, F#5; middle C is
+  C3); leave it empty for the name's.
+- **Who doubles a note**: point at a note and every other track playing the
+  same note then is outlined in the arrangement, **Doubles it** (or **Doubles
+  it in octaves**), and the message line names them.
+
+![Chord tones on the violas' chords, notes coloured by velocity, a run, the chords typed on the chord lane, and CC1 as dynamics](guide/chord-tones-and-velocity.png)
+
+![The same notes coloured by pitch](guide/notes-by-pitch.png)
+
+![A note pointed at: the Keys play it too, outlined](guide/doubling-lit.png)
+
+### Small note tools
+
+- **Edit > Double an Octave Up** / **Down**: a copy of each chosen note (or
+  every note in the clip) an octave away.
+- **Edit > Remove Duplicate Notes**: notes of one pitch played twice
+  together become one, the longest, at the loudest.
+- **Track > Carry On in the Same Combination**: choose a note, and its track
+  and every track doubling it are chosen and armed for MIDI. What you play
+  next, they all play: record to carry on the phrase with the same
+  instruments.
+
+![Double an Octave Down on the horn's chords](guide/double-an-octave.png)
+
+![Carry On in the Same Combination: the tracks doubling the note, chosen and armed for MIDI](guide/carry-on.png)
+
+### Runs
+
+A run is a fast line from one note to another, kept as one thing so you can
+change it later. Each run shows as a line over its notes.
+
+**Draw one with the Run tool**: hold **⌃ Control**, right-click in the piano
+roll and choose **Run** (right-click it there for its scale). Then:
+
+- **Drag** from where the run starts (its first note) to where it ends (its
+  last note, and when). It follows the scale as you drag, and you hear the
+  note under the pointer.
+- **Drag either end** (the round handles) to change that note and when it
+  falls: the end's handle changes how long the run is.
+- **Drag the line** to move the whole run, later or earlier, higher or lower.
+- **Click the line** to choose its notes and change its scale, how loud it
+  starts and ends, or **Make Ordinary Notes**.
+- **With the ordinary Select tool too**: once a run is chosen (click one of
+  its notes), its round handles show, and dragging one changes that end
+  just as the Run tool does.
+- **⌘ Command** while dragging: off the grid.
+
+Each drag is one undo step.
+
+![The Run tool: the run's line, its ends to drag](guide/run-tool.png)
+
+Or from **Edit > Runs**:
+
+![Edit > Runs > Add a Run…: its ends, length, scale and velocities](guide/add-a-run.png)
+
+- **Add a Run…**: from the chosen note (or the cursor), to a note, over so
+  many beats, through a scale, from one velocity to another.
+- **Turn the Chosen Notes into a Run**: three or more notes read as one line,
+  in the scale they fit.
+- **Edit the Run…**: choose its notes, then change any of it; its notes are
+  made again. **Make the Run Ordinary Notes** lets them go.
+
+Runs go through **The Song's Scale**, **The Song's Scale, Following the
+Chords** (each note fitted to the chord sounding where it falls), **The
+Chords' Notes (Arpeggio)**, **Chromatic**, **Whole Tone**, **Pentatonic**,
+or a **Glissando** (every key, each note running into the next).
+
 ### Select ▾
 
 | Item | Chooses |
@@ -789,6 +943,13 @@ pressure, and each note's MPE bend, pressure and slide. **CC Lanes…** chooses
 them. Draw in a lane with the mouse; right-drag along it to clear what's
 there. Click a lane's name (**CC 1 ▾**) for **Clear Lane**, **Remove
 Lane** and **Show Lanes**.
+
+On the CC 1 lane's menu, **Show as Dynamics** writes the line as a score
+would: **pp** to **ff** at its peaks and valleys, and hairpins where it rises
+or falls between them. Most orchestral libraries play their dynamics from
+CC1, so this is how loud each phrase is. A small wobble isn't written.
+
+![A swell drawn in the CC 1 lane, shown as pp, ff, pp and hairpins](guide/cc1-as-dynamics.png)
 
 ![CC lanes drawn by Auto, under a violin line](guide/auto-cc.png)
 
@@ -1008,6 +1169,27 @@ wait busily, so a fanless Mac stays cool and its plug-ins at full speed.
   where it would otherwise slow plug-ins down.
 
 ---
+
+### Loading and freezing as needed
+
+- **Track > Load Instruments Only When Needed**: a track with an instrument
+  but no clips, that isn't chosen or armed, waits with its plug-ins unloaded
+  (their settings kept); its header says **Unloaded until chosen**. Choose
+  it, arm it or give it a clip, and it loads.
+  A big template uses only the memory of the tracks being played.
+- **Track > Freeze Tracks When the Computer Is Busy**: when a playback comes
+  near the computer's limit, the heaviest tracks you aren't working on are
+  frozen once it stops (it plays their audio instead of their plug-ins).
+  Choose a frozen track to unfreeze it.
+- **Keep Loaded**: while either is on, a track either could act on has an
+  **L** on its header. Click it (it lights) and that track is never
+  unloaded or frozen for you: an instrument you want ready to play the
+  moment you reach for it. Click again to let it be. It's kept with the
+  song, and Undo takes it back.
+
+![A track waiting unloaded: "Unloaded until chosen" under its name](guide/unloaded-until-chosen.png)
+
+![Loading as needed on: the Keys kept loaded](guide/keep-loaded.png)
 
 ## 9. Kalibre's Own Devices
 
@@ -1367,6 +1549,16 @@ recording started to the playhead (red for audio, blue for MIDI). The **Metronom
 subdivisions (Transport > Metronome Clicks: beats, or beats in 2, 3 or 4).
 
 Everything Kalibre records is 32-bit float WAV.
+
+**Transport > Record at Half Speed** plays the song at half its tempo while
+you record (MIDI only): play a fast run slowly, and it plays back at full
+speed, on the beat. The tempo comes back when you stop.
+
+![Recording at half speed: the tempo shows 42 while it records, 84 again after](guide/record-at-half-speed.png)
+
+**Transport > Quick Sample Record** records what you play on an armed
+instrument as audio: when you stop, the take is played through the track's
+plug-ins and kept on the track as audio instead of notes.
 
 ### Capturing what you just played
 
@@ -1772,6 +1964,48 @@ AutoCC would play these notes.
 
 ---
 
+### Library settings
+
+Kalibre keeps settings for each sample library: its articulation map, its
+delay (most libraries speak late, so a negative delay plays them early and
+they land on the beat) and its range. When you add an instrument, the
+library it matches (by the plug-in's name, its maker or the track's name) is
+applied, and the message line says what changed. **Track > Library
+Settings**:
+
+- **Remember This Library's Settings…**: the chosen track as it's set up,
+  under the library's name (its instrument's name is offered; change it to
+  the library's: CSS, BBCSO, Spitfire Strings).
+- **Apply Its Library's Settings**: to the chosen track now.
+- **Bring In Shared Settings…** and **Share the Settings…**: one file to
+  pass between musicians. A library brought in replaces the same one.
+
+It starts empty: measure a library's delay with Fix Note Timings and Volume,
+then remember it.
+
+![Remember This Library's Settings…: −40 ms kept for Kalibre Synth](guide/remember-library-settings.png)
+
+### Track presets and Tidy by Name
+
+**File > Track Presets > Save the Chosen Tracks as a Preset…** keeps the
+tracks as they're set up (instruments, effects, sends and their returns,
+routing, delays, ranges), without their music; a folder brings everything in
+it. Each preset in the menu adds its tracks after the chosen one.
+
+**Track > Tidy by Name** puts tracks named for orchestral instruments in
+score order, each family (Woodwinds, Brass, Percussion, Keyboards & Harp,
+Voices, Strings) in a folder of its own, which is the section's bus. Others
+stay where they are. **Rename the Chosen Tracks…** names several at once,
+numbered (Horn 1 to Horn 4); **Duplicate Several Times…** copies each chosen
+track as often as you say, numbered on (Horn becomes Horn 1, its copies Horn
+2, Horn 3).
+
+![Saving the Strings folder as a track preset](guide/save-a-track-preset.png)
+
+![Tidy by Name: Woodwinds, Brass and Strings, each a folder, in score order](guide/tidied-by-name.png)
+
+![Rename the Chosen Tracks…: one name for the two horns, numbered in their order](guide/rename-the-chosen-tracks.png)
+
 ## 17. Songs, Files, Import and Export
 
 ### Saving, autosave and backups
@@ -1873,6 +2107,33 @@ Both together: the second pass, then its tail.
 
 ---
 
+### The export queue
+
+**File > Export Queue…** keeps the exports you make each time with the song.
+Its window stays one size and its buttons stay where they are, however long
+the queue: the list scrolls.
+
+![The export queue](guide/export-queue.png)
+
+When they're done, the message line says if any of them warned (a mix that
+clips). The notation is every track with notes, whatever's chosen.
+**Add an Export…** (a name, what, the format, bit depth, range and loudness),
+then **Export Everything…** into a folder, every time it changes. What:
+
+- **The Mix**, **Every Track**, **The MIDI**, **The Notation (MusicXML)**.
+- **Stems That Add Up to the Mix**: each track without the master's effects,
+  and one more file, **The Rest (Master and Shared Effects)**. Played
+  together, they're the mix exactly (32-bit float WAV). A track with nothing
+  in it isn't a file of its own.
+- **A Seamless Loop of the Loop Range**: what rings on after the loop's end
+  is folded back into its start, so the last sample runs into the first,
+  with loop points in the WAV; and the range with its tail beside it, for
+  game middleware that joins them itself.
+
+**File > Clean Up MusicXML's Timing** (on): MusicXML is written beat by beat
+as straight notes or triplets, whichever you played nearer, with the CC1
+line's dynamics and hairpins. Off, notes are squared to 1/32s as before.
+
 ## 18. Sync, Control Surfaces and Scripts
 
 **File > Studio > Sync and Control Surfaces…** opens the **Studio** window,
@@ -1915,6 +2176,13 @@ Protocol), which Claude Desktop, Claude Code and many other agents speak.
 3. Ask it for things: "make a bass track with Kalibre Synth and write a
    two-bar line in A minor", "put Pro-Q on the vocal and cut a bit at
    300 Hz", "loop bars 5 to 8".
+   It can rebuild a whole template too: show it a screenshot of your
+   template in another DAW, or a list of its tracks, and ask it to build it
+   in Kalibre. It makes the folders, tracks, instruments, delays and sends in
+   one undo step, puts them in score order if you ask, and saves it as a
+   template.
+
+   ![A template an agent built from a description: folders, tracks, sends to the Hall, each instrument's library delay](guide/template-built-by-an-agent.png)
 
 Kalibre must be open for the agent to reach it. What you'll see:
 
@@ -1959,6 +2227,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Save | ⌘S |
 | Save As… | ⇧⌘S |
 | Save as Template… | |
+| Track Presets ▸ | |
 | Articulation Manager… | |
 | Studio ▸ Sync and Control Surfaces… | |
 | Studio ▸ AI Agents… | |
@@ -1979,6 +2248,8 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Export MusicXML… | |
 | Export a DAWproject… | |
 | Export Several at Once… | |
+| Export Queue… | |
+| Clean Up MusicXML's Timing | |
 | Export Final Cut XML… | |
 | Import Final Cut XML… | |
 
@@ -1999,6 +2270,9 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Join the Chosen Notes | | |
 | Split the Chosen Notes at the Cursor | | |
 | Transpose ▸ | | Up 12, 7, 1; Down 1, 7, 12. |
+| Double an Octave Up / Down | | A copy of each chosen note an octave away. |
+| Remove Duplicate Notes | | Notes played twice together become one. |
+| Runs ▸ | | Add a Run…, Turn the Chosen Notes into a Run, Edit the Run…, Make the Run Ordinary Notes. |
 | Join | ⌘J | The chosen clips on each track into one. |
 | Ripple Editing | | Deleting a clip pulls the later clips on its track back. |
 | Insert Bars at the Cursor… | | |
@@ -2016,13 +2290,22 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Add Return | |
 | Add Summing Track | |
 | Add Clip Launcher Track | |
+| Add FX Track | |
 | Add Cue Track | |
 | Put the Chosen Tracks in a Folder | |
+| Rename the Chosen Tracks… | |
+| Duplicate Several Times… | |
+| Tidy by Name | |
 | New Version | |
 | Add a Plug-in… | |
 | Duplicate | |
 | Delete | |
 | Arm for Recording Audio / MIDI / Audio and MIDI / MIDI Input | |
+| Carry On in the Same Combination | |
+| Playable Range… | |
+| Library Settings ▸ | |
+| Load Instruments Only When Needed | |
+| Freeze Tracks When the Computer Is Busy | |
 | Articulation Maps ▸ | |
 
 ### Transport
@@ -2031,6 +2314,8 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | --- | --- |
 | Play / Stop | Space |
 | Record | R |
+| Record at Half Speed | |
+| Quick Sample Record | |
 | Stop and Go to the Start | Home |
 | Go to the Start | Return |
 | Go to the End | End |
@@ -2068,6 +2353,8 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Section Lane | |
 | Chord Lane | |
 | Tempo Lane | |
+| Note Colours ▸ (By Track, By Velocity, By Pitch) | |
+| Chord Tones on Notes | |
 | Shade the Scale in the Piano Roll | |
 | Follow Playback | |
 | Zoom to Fit | F |
@@ -2182,7 +2469,7 @@ the Mac says ⌘.*
 | 7 | Mute |
 | 8 | Draw |
 | 9 | Line |
-| (none) | Play, Hand, Drumstick, Time Warp: give them keys in Help > Keys. |
+| (none) | Play, Hand, Drumstick, Time Warp, Run: give them keys in Help > Keys. |
 
 ### Keys that work in one place
 
@@ -2239,17 +2526,18 @@ These aren't in the Keys list: they belong to where you are.
 | Drag onto a folder | Put it in the folder. |
 | ⌥ Option-click a button | Add the track to the choice instead. |
 | Arm: click / right-click / Shift-click / Shift-right-click | Audio / MIDI / both / MIDI input. |
+| Click **L** | Keep the track loaded (lit), or let it be unloaded and frozen as needed again. |
 | Right-click under the tracks | Add a track. |
 
 ### Clips
 
 | Gesture | Does |
 | --- | --- |
-| Double-click an empty lane | A new one-bar MIDI clip. |
+| Double-click an empty lane | A new one-bar MIDI clip (on an FX track, a clip that switches its effects on). |
 | Click | Choose. |
 | Drag | Move. **⌥** copies; **⌘** off the grid. |
 | Drag an edge | Trim. |
-| Drag a top corner handle (audio) | Fade in or out. |
+| Drag a top corner handle (audio, FX clips) | Fade in or out; on an FX clip, its effects. |
 | Drag a warp marker | Move that moment of the audio. |
 | Right-click | The clip menu. |
 | Drag across a take's lane | Use that take there. |
@@ -2271,7 +2559,9 @@ These aren't in the Keys list: they belong to where you are.
 ### Editors
 
 The piano roll, drums, steps, Euclidean and notation have their own tables in
-[Section 7](#7-writing-notes-the-editors).
+[Section 7](#7-writing-notes-the-editors). With the piano roll's **Run** tool:
+drag for a run, drag a run's ends or line to change it, click its line for its
+settings ([Runs](#runs)). With Select, a chosen run's ends drag too.
 
 ### Knobs and faders
 

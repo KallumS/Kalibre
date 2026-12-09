@@ -1,4 +1,5 @@
 #include "Arrange.h"
+#include "OrchestraDialogs.h"
 #include "PluginMenu.h"
 #include "TransientQuestion.h"
 #include "ToolPicker.h"
@@ -17,7 +18,7 @@ static Colour trackColour (const Track& t) { return Colour (t.colour); }
 //==============================================================================
 TrackHeader::TrackHeader (Arrange& a, Controller& ctrl, Id track) : id (track), arrange (a), c (ctrl)
 {
-    for (theme::HouseButton* b : std::initializer_list<theme::HouseButton*> { &version, &io, &mute, &solo, &arm, &fold }) addAndMakeVisible (b);
+    for (theme::HouseButton* b : std::initializer_list<theme::HouseButton*> { &version, &io, &mute, &solo, &arm, &keep, &fold }) addAndMakeVisible (b);
     io.setTitle ("Inputs and Outputs");
     io.onClick = [this] { if (c.optionAdds (id)) { refreshButtons(); return; } routingMenu(); };
     addAndMakeVisible (name);
@@ -33,6 +34,12 @@ TrackHeader::TrackHeader (Arrange& a, Controller& ctrl, Id track) : id (track), 
     solo.setTitle ("Solo");
     arm.setTitle ("Arm for Recording");
     fold.setTitle ("Fold");
+    keep.setTitle ("Keep Loaded");
+    keep.onClick = [this]
+    {
+        if (c.optionAdds (id)) { refreshButtons(); return; }
+        c.apply ("Keep Loaded", [this] (Project& p) { if (auto* t = p.track (id)) t->keepLoaded = ! t->keepLoaded; });
+    };
     version.setTitle ("Versions");
     // Option-click on any of them adds the track to the selection instead (decision 0053).
     mute.onClick = [this] { if (c.optionAdds (id)) { refreshButtons(); return; } c.apply ("Mute", [this] (Project& p) { if (auto* t = p.track (id)) t->mute = ! t->mute; }); };
@@ -77,14 +84,18 @@ void TrackHeader::update (const Track& t)
                 : how == ArmFor::Both ? "Armed for audio and MIDI: the sound coming in, and what the instrument is played. Shift-click again to disarm. " + ways
                                       : "Armed for MIDI input: records the notes as they come in, before any plug-in. Shift-right-click again to disarm. " + ways);
     arm.repaint();
-    arm.setVisible (t.holdsClips() && ! t.isLauncher());   // a Clip Launcher track records nothing (0152)
+    arm.setVisible (t.records());   // a Clip Launcher or FX track records nothing (0152, 0172)
     version.setVisible (t.holdsClips());
     version.setButtonText ("v" + String (t.activeVersion + 1));
     version.setTip ("Version " + String (t.activeVersion + 1) + " of " + String ((int) t.versions.size())
                     + ". Click to choose another, or make a new one.");
-    io.setVisible (t.kind != TrackKind::Master);
+    io.setVisible (t.kind != TrackKind::Master && ! t.isFx());   // an FX track is on the master bus (0172)
     io.setTip (routingWords (t));
     fold.setVisible (t.isFolder());
+    keep.setVisible (c.mayUnload (t));
+    keep.setToggleState (t.keepLoaded, dontSendNotification);
+    keep.setTip (t.keepLoaded ? "Keep Loaded. On: this track's plug-ins are never unloaded or frozen for you. Click to let them be again."
+                              : "Keep Loaded. Click so this track's plug-ins are never unloaded or frozen for you.");
     fold.setButtonText (t.collapsed ? String::fromUTF8 ("\xe2\x96\xb8") : String::fromUTF8 ("\xe2\x96\xbe"));
     depth = c.project.depth (t.id);
     resized();
@@ -124,11 +135,7 @@ void TrackHeader::paint (Graphics& g)
 
 String TrackHeader::footnote() const
 {
-    const auto* t = c.project.track (id);
-    if (! t) return {};
-    if (t->isFolder()) return String ((int) c.project.childrenOf (id).size()) + " inside";
-    if (t->frozen) return "Frozen";
-    return {};
+    return c.trackFootnote (id);
 }
 
 void TrackHeader::resized()
@@ -137,7 +144,7 @@ void TrackHeader::resized()
     auto top = r.removeFromTop (theme::px (theme::smallControl));
     if (fold.isVisible()) { fold.setBounds (top.removeFromLeft (theme::px (22))); top.removeFromLeft (2); }
     const int b = theme::px (22);
-    for (theme::HouseButton* btn : std::initializer_list<theme::HouseButton*> { &arm, &solo, &mute })
+    for (theme::HouseButton* btn : std::initializer_list<theme::HouseButton*> { &arm, &solo, &mute, &keep })
         if (btn->isVisible()) { btn->setBounds (top.removeFromRight (b)); top.removeFromRight (2); }
     if (io.isVisible()) { io.setBounds (top.removeFromRight (theme::px (30))); top.removeFromRight (2); }
     if (version.isVisible()) { version.setBounds (top.removeFromRight (theme::px (30))); top.removeFromRight (4); }
@@ -210,6 +217,7 @@ void TrackHeader::showMenu()
     m.addItem ("Add Return", [this] { c.addTrack (TrackKind::Return); });
     m.addItem ("Add Summing Track", [this] { c.addTrack (TrackKind::Summing); });
     m.addItem ("Add Clip Launcher Track", [this] { c.addTrack (TrackKind::Launcher); });
+    m.addItem ("Add FX Track", [this] { c.addTrack (TrackKind::Fx); });
     m.addItem ("Add Cue Track", c.project.cue.empty(), false, [this] { c.addTrack (TrackKind::Cue); });
     m.addItem ("Put in a Folder", [this] { c.folderFromSelection(); });
     if (t->parent != 0)
@@ -438,6 +446,7 @@ void Arrange::trackPanelMenu()
     m.addItem ("Add Return", add (TrackKind::Return));
     m.addItem ("Add Summing Track", add (TrackKind::Summing));
     m.addItem ("Add Clip Launcher Track", add (TrackKind::Launcher));
+    m.addItem ("Add FX Track", add (TrackKind::Fx));
     m.addItem ("Add Cue Track", c.project.cue.empty(), false, add (TrackKind::Cue));
     m.showMenuAsync (PopupMenu::Options());
 }
@@ -574,7 +583,8 @@ void Arrange::changeListenerCallback (ChangeBroadcaster*)
     if (stamp != chordsFor && c.showChordLane)
     {
         chordsFor = stamp;
-        chords = harmony::chordsAlong (c.project, 0, c.project.endTick(), true);   // only the clips asked for (0071)
+        // What's typed on the harmony lane over what's heard (0158); heard only in the clips asked for (0071).
+        chords = c.laneChords (harmony::chordsAlong (c.project, 0, c.project.endTick(), true));
         chordSounding = -1;   // found again on the next refresh
     }
     layoutRows();
@@ -847,6 +857,35 @@ void Arrange::sectionMenu (Id id, Tick at)
     m.showMenuAsync (PopupMenu::Options());
 }
 
+int Arrange::chordLaneTop() const { return theme::px (36) + sectionLaneHeight(); }
+
+bool Arrange::inChordLane (Point<int> pos) const
+{
+    return c.showChordLane && pos.y >= chordLaneTop() && pos.y < chordLaneTop() + theme::px (24) && pos.x >= laneArea().getX();
+}
+
+// The harmony lane's menu (0158): type a chord over the chord there (or its bar), give a
+// typed one back, revoice the notes under it.
+void Arrange::chordLaneMenu (Tick at)
+{
+    const harmony::ChordSpan* span = nullptr;
+    for (auto& ch : chords) if (at >= ch.start && at < ch.end && ! ch.name.empty()) { span = &ch; break; }
+    const auto& tempo = c.project.tempo;
+    const int bar = tempo.barAt (at);
+    const Tick from = span ? span->start : tempo.barStart (bar), to = span ? span->end : tempo.barStart (bar + 1);
+    const String name = span ? String (span->name) : String();
+    const Id typed = span ? span->typed : 0;
+    PopupMenu m;
+    m.addItem (ui::u8 ("Type a Chord Here\xe2\x80\xa6"), [this, from, to, name] { orchestra::typeChord (c, from, to, name); });
+    m.addItem ("Type the Chord Kalibre Hears", span && ! typed, false, [this, from, to, name] { c.typeChord (from, to, name); });
+    m.addItem ("Give It Back to What Kalibre Hears", typed != 0, false, [this, from, to] { c.typeChord (from, to, {}); });
+    m.addSeparator();
+    m.addSubMenu ("Revoice the Notes Under It", orchestra::revoiceMenu (c, from, to, typed != 0));
+    if (c.project.loop.end > c.project.loop.start)
+        m.addSubMenu ("Revoice the Notes in the Loop Range", orchestra::revoiceMenu (c, c.project.loop.start, c.project.loop.end, ! c.project.chords.empty()));
+    m.showMenuAsync (PopupMenu::Options());
+}
+
 void Arrange::drawChordLane (Graphics& g, Rectangle<int> r)
 {
     g.setColour (theme::sunken);
@@ -864,8 +903,19 @@ void Arrange::drawChordLane (Graphics& g, Rectangle<int> r)
         const bool sounding = (int) i == chordSounding;
         g.setColour (sounding ? theme::accent : theme::raised);
         g.fillRoundedRectangle (box, 3.0f);
+        // A chord typed on the harmony lane (0158): outlined, so it's told from one heard.
+        if (ch.typed != 0)
+        {
+            g.setColour (sounding ? theme::ink : theme::edge);
+            g.drawRoundedRectangle (box.reduced (0.5f), 3.0f, 1.0f);
+        }
         g.setColour (sounding ? theme::ink : theme::text);
         g.drawFittedText (String (ch.name), box.toNearestInt().reduced (4, 0), Justification::centredLeft, 1, 0.7f);
+    }
+    if (drag == Drag::ChordEdge)
+    {
+        g.setColour (theme::playhead);
+        g.fillRect (xOf (chordEdgeTo) - 1.0f, (float) r.getY(), 2.0f, (float) r.getHeight());
     }
     g.restoreState();
 }
@@ -940,7 +990,22 @@ void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle
 
     g.saveState();
     g.reduceClipRegion (r.toNearestInt());
-    if (clip.isMidi())
+    if (t.isFx())
+    {
+        // An FX clip (0172): its track's effects, on over the master while it lasts.
+        StringArray names;
+        for (auto& d : t.devices) if (d.active && ! d.bypassed) names.add (String (d.plugin.name));
+        g.setColour (theme::text.withAlpha (clip.muted ? 0.45f : 0.9f));
+        g.setFont (theme::font (theme::smallPoints));
+        // And what its own automation moves (0173).
+        StringArray moves;
+        for (auto& l : clip.automation)
+            moves.addIfNotAlreadyThere (l.target.paramName.empty() ? String ("a control") : String (l.target.paramName));
+        String text = names.isEmpty() ? String ("No effects yet") : names.joinIntoString (", ");
+        if (! moves.isEmpty()) text << "\nAutomated: " << moves.joinIntoString (", ");
+        g.drawFittedText (text, r.toNearestInt().reduced (6, 4), Justification::centredLeft, 3);
+    }
+    else if (clip.isMidi())
     {
         int lo = 127, hi = 0;
         for (auto& n : clip.midi.notes) { lo = std::min (lo, n.pitch); hi = std::max (hi, n.pitch); }
@@ -999,7 +1064,11 @@ void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle
             tri.addTriangle (x - 4.0f, r.getY() - 16.0f, x + 4.0f, r.getY() - 16.0f, x, r.getY() - 10.0f);
             g.fillPath (tri);
         }
-        // Fades: shaded over, with a handle at the top to drag (decision 0030).
+    }
+    // Fades: shaded over, with a handle at the top to drag (decision 0030); an FX
+    // clip's are how its effects come in and go out (0172).
+    if (! clip.isMidi() || t.isFx())
+    {
         const auto& tempo = c.project.tempo;
         const float full = r.getRight() - r.getX();
         const float inW = jlimit (0.0f, full, xOf (tempo.tickAt (tempo.secondsAt (clip.start) + clip.audio.fadeIn)) - xOf (clip.start));
@@ -1188,6 +1257,21 @@ void Arrange::paint (Graphics& g)
             drawClip (g, *t, clip, { x0, (float) rr.getY() + 2, jmax (3.0f, x1 - x0), (float) rr.getHeight() - 4 },
                       c.selectedClips.count (clip.id) > 0);
         }
+        // Doubling the note pointed at in the piano roll (0157): lit where it plays it.
+        for (auto& d : c.doubling)
+            if (d.track == t->id)
+            {
+                const Rectangle<float> lit (xOf (c.doublingFrom), (float) rr.getY() + 1, jmax (4.0f, xOf (c.doublingTo) - xOf (c.doublingFrom)), (float) rr.getHeight() - 2);
+                g.setColour (theme::playhead);
+                g.drawRoundedRectangle (lit, 4.0f, 2.0f);
+                g.setFont (theme::font (theme::smallPoints));
+                const String label = d.exact ? "Doubles it" : "Doubles it in octaves";
+                const auto tag = Rectangle<float> (lit.getX() + 3, lit.getY() + 3, (float) GlyphArrangement::getStringWidthInt (g.getCurrentFont(), label) + 8.0f, (float) theme::px (16));
+                g.setColour (theme::ground);
+                g.fillRoundedRectangle (tag, 3.0f);
+                g.setColour (theme::text);
+                g.drawText (label, tag.toNearestInt(), Justification::centred, false);
+            }
         // The take being recorded, growing to the playhead in the arm's colour (the UAT).
         if (t->armed && t->holdsClips())
             if (const auto [from, to] = c.recordingTake(); from >= 0)
@@ -1398,6 +1482,24 @@ void Arrange::mouseDown (const MouseEvent& e)
         else if (sec) c.locate (sec->start);
         return;
     }
+    if (inChordLane (e.getPosition()))
+    {
+        const Tick at = tickAt ((float) e.x);
+        if (e.mods.isPopupMenu()) { chordLaneMenu (at); return; }
+        // The line between two typed chords, dragged (0158).
+        for (size_t i = 0; i + 1 < chords.size(); ++i)
+            if (chords[i].typed != 0 && chords[i + 1].typed != 0 && chords[i].end == chords[i + 1].start
+                && std::abs ((float) e.x - xOf (chords[i].end)) <= (float) theme::px (5))
+            {
+                drag = Drag::ChordEdge;
+                chordEdge = chords[i].typed;
+                chordEdgeTo = chords[i].end;
+                return;
+            }
+        for (auto& ch : chords) if (at >= ch.start && at < ch.end) { c.locate (ch.start); return; }
+        c.locate (c.arrangeSnap (at));
+        return;
+    }
     if (c.showTempoLane)
     {
         const int tt = theme::px (36) + sectionLaneHeight() + (c.showChordLane ? theme::px (24) : 0);
@@ -1488,7 +1590,7 @@ void Arrange::mouseDown (const MouseEvent& e)
         c.chooseClip (clip->id, adds ? e.mods.withFlags (ModifierKeys::commandModifier) : e.mods);
         c.focusOn (owner->id);
         if (owner->locked || clip->locked) return;
-        if (! clip->isMidi())
+        if (! clip->isMidi() || owner->isFx())
         {
             // The fade handles sit at the top corners of the waveform, under the name.
             const auto& tempo = c.project.tempo;
@@ -1717,6 +1819,10 @@ void Arrange::mouseDrag (const MouseEvent& e)
             c.refresh();
             break;
         }
+        case Drag::ChordEdge:
+            chordEdgeTo = c.arrangeSnap (tickAt ((float) e.x));
+            repaint();
+            break;
         case Drag::Tempo:
         {
             const int tt = theme::px (36) + sectionLaneHeight() + (c.showChordLane ? theme::px (24) : 0);
@@ -1810,6 +1916,12 @@ void Arrange::mouseUp (const MouseEvent& e)
         return;
     }
     if (drag == Drag::ClipBody || drag == Drag::LowerHalf || drag == Drag::UpperHalf) { drag = Drag::None; return; }
+    if (drag == Drag::ChordEdge)
+    {
+        drag = Drag::None;
+        c.moveChordChange (chordEdge, chordEdgeTo);
+        return;
+    }
     if (drag == Drag::Section)
     {
         const Id id = dragSection;
@@ -1924,6 +2036,16 @@ void Arrange::mouseUp (const MouseEvent& e)
 void Arrange::mouseDoubleClick (const MouseEvent& e)
 {
     const auto lanes = laneArea();
+    if (inChordLane (e.getPosition()))
+    {
+        // Type a chord over the one there, or its bar (0158).
+        const Tick at = tickAt ((float) e.x);
+        for (auto& ch : chords)
+            if (at >= ch.start && at < ch.end && ! ch.name.empty()) { orchestra::typeChord (c, ch.start, ch.end, String (ch.name)); return; }
+        const int bar = c.project.tempo.barAt (at);
+        orchestra::typeChord (c, c.project.tempo.barStart (bar), c.project.tempo.barStart (bar + 1), {});
+        return;
+    }
     if (e.y < theme::px (36) && e.x >= lanes.getX())
     {
         const Tick at = c.arrangeSnap (tickAt ((float) e.x));
