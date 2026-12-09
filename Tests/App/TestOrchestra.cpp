@@ -511,3 +511,26 @@ TEST ("UAT 9 December: a track waiting unloaded says so on its header")
     CHECK (c.trackFootnote (a).isEmpty());
     c.adaptiveLoading = false;
 }
+
+TEST ("UAT 9 December: editing choices are read back when Kalibre starts (they were read through a temporary that had gone)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    std::unique_ptr<Controller> first = std::make_unique<Controller> (engine);
+    const auto file = first->editingFile();
+    const auto kept = file.existsAsFile() ? file.loadFileAsString() : String();   // the musician's own, put back after
+    first->noteColours = Controller::NoteColours::Pitch;
+    first->showChordTones = true;
+    first->adaptiveLoading = true;
+    first->transientSensitivity = 0.8;
+    first->storeEditingChoices();
+    first.reset();
+    {
+        Controller second (engine);
+        CHECK (second.noteColours == Controller::NoteColours::Pitch);
+        CHECK (second.showChordTones);
+        CHECK (second.adaptiveLoading);
+        CHECK (std::abs (second.transientSensitivity - 0.8) < 1e-9);
+    }
+    if (kept.isNotEmpty()) file.replaceWithText (kept); else file.deleteFile();
+}

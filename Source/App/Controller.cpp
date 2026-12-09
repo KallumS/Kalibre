@@ -135,7 +135,10 @@ Controller::Controller (Engine& e) : engine (e)
         }
     };
     if (auto loaded = loadSettings (studioFile().loadFileAsString().toStdString())) studio = *loaded;
-    if (auto* o = JSON::parse (editingFile().loadFileAsString()).getDynamicObject())
+    // The parsed file is kept while it's read: a pointer into a temporary had gone by the time
+    // it was used, and nothing was read back (the UAT, 9 December).
+    const auto editing = JSON::parse (editingFile().loadFileAsString());
+    if (auto* o = editing.getDynamicObject())
     {
         if (o->hasProperty ("transientSensitivity")) transientSensitivity = jlimit (0.0, 1.0, (double) o->getProperty ("transientSensitivity"));
         if (o->hasProperty ("activityLog")) keepActivityLog = (bool) o->getProperty ("activityLog");
