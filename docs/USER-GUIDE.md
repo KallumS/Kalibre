@@ -388,10 +388,46 @@ asks to save first). Its activity log starts by saying it's a random song.
 | **Summing Track** | Armed, it records the master as it plays, from where recording starts. | Track > Add Summing Track |
 | **Cue Track** | After the master: its plug-ins, pan and mono are heard but never exported. One per song. | Track > Add Cue Track |
 | **Clip Launcher Track** | Plays the Clip Launcher, a grid of clips that loop in time with the song: its instrument, which can't be changed; audio effects go after it. [Section 9](#clip-launcher). | Track > Add Clip Launcher Track |
+| **FX Track** | Its clips switch its audio effects on over the whole mix while they last, fading in and out. [Below](#fx-tracks). | Track > Add FX Track |
 | **Master** | Where everything ends. Always there. | |
 
 You can have up to 1000 tracks. Right-click in the empty space under the
 tracks to add any kind.
+
+### FX tracks
+
+An FX track puts its effects on the whole song, only where you want them: a
+reverb wash over the last bar of a chorus, a filter for the breakdown, a
+stutter on one beat.
+
+1. **Track > Add FX Track**. The Devices tab opens: add audio effects to it
+   as to any track (**+ Add**). Instruments and MIDI effects can't go on it.
+2. **Double-click its lane** for a clip a bar long. Move it and stretch it
+   as any clip. While it plays, everything going to the master plays
+   through the FX track's effects; outside its clips the mix is exactly as
+   it was.
+3. **Fade the effects in and out**: drag the small square at a clip's top
+   left corner to the right for a fade in, the one at its top right to the
+   left for a fade out. The mix crossfades from itself into the effects and
+   back. A clip without fades still eases in and out over 3 ms, so it
+   doesn't click.
+4. **Crossfades**: overlap two clips on one FX track, the first fading out
+   as the second fades in, and the effects stay on throughout. Two FX
+   tracks with clips that overlap play one after the other: both effects at
+   once, each fading as its clips say.
+
+![An FX track: Reverberator over the mix for two clips that crossfade](guide/fx-track.png)
+
+- The FX track's **fader** sets how loud its effects are; **mute** switches
+  them off (the mix plays as it was), and so does muting a clip. Soloing
+  another track doesn't silence it.
+- FX tracks are on the master, before the master's own effects, in the
+  order they're in the song. Nothing is routed or sent to one, and nothing
+  records into one; it can't be frozen.
+- A clip's effects follow the sound they're on: an effect that delays the
+  sound is lined up with the dry mix it's blended with.
+- Exports have them, as they're heard. In **Stems That Add Up**, they're
+  part of **The Rest**.
 
 ### The track header
 
@@ -427,7 +463,7 @@ One menu for everything going in and out, each choice ticked:
 | --- | --- |
 | **New Version** | A new version of the track: its own clips and its own plug-ins. |
 | **Show Takes / Hide Takes** | The lanes of recorded takes, for comping ([Section 11](#comping-takes)). |
-| **Add Track, Folder, Return, Summing Track, Clip Launcher Track, Cue Track** | A new track under this one. |
+| **Add Track, Folder, Return, Summing Track, Clip Launcher Track, FX Track, Cue Track** | A new track under this one. |
 | **Put in a Folder / Take Out of Its Folder** | |
 | **Rename…** | |
 | **Colour** | The track's colour. |
@@ -2215,6 +2251,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Add Return | |
 | Add Summing Track | |
 | Add Clip Launcher Track | |
+| Add FX Track | |
 | Add Cue Track | |
 | Put the Chosen Tracks in a Folder | |
 | Rename the Chosen Tracks… | |

@@ -101,6 +101,8 @@ Id addTrack (Project& p, TrackKind kind, const std::string& name, Id after, Id p
     // A Summing track records the master, not an input (decision 0052).
     if (kind == TrackKind::Summing) { t.input.audioChannel = -1; t.input.midiDevice = "None"; t.colour = 0xffE3C26F; }
     if (kind == TrackKind::Return) t.colour = 0xff8F96A2;
+    // An FX track (0172): nothing played into it; the master's sound goes through it.
+    if (kind == TrackKind::Fx) { t.input.audioChannel = -1; t.input.midiDevice = "None"; }
     // A Clip Launcher track (0152): the launcher its instrument, nothing played into it.
     if (kind == TrackKind::Launcher)
     {
@@ -911,6 +913,7 @@ Id addDevice (Project& p, Id trackId, const PluginRef& plugin, DeviceRole role, 
     if (! t) return 0;
     if (t->isCue() && role != DeviceRole::AudioFx) return 0;   // nothing plays into it (decision 0051)
     if (t->isLauncher() && role != DeviceRole::AudioFx) return 0;   // the launcher is its instrument (0152)
+    if (t->isFx() && role != DeviceRole::AudioFx) return 0;         // effects on the master's sound (0172)
     Device d;
     d.id = p.newId();
     d.plugin = plugin;

@@ -125,7 +125,9 @@
     MIDI keyboard ─► Source ─► MIDI effects ─► instruments ─┐
     clips ─────────► Source ── audio clips ─────────────────┴► audio effects ─► Fader ─► folder or master ─┐
                                                                                   └─► Sends ─► returns    │
-    master ─► Cue track's effects and fader (live only, never exported, 0051) ─► out  ◄──────────────────┘
+    FX tracks, one after another (0172): gate ─► their effects ─► fader ─► blend ─► master's effects ◄──┘
+                                           └──── dry, and how much of the effect ──┘
+    master ─► Cue track's effects and fader (live only, never exported, 0051) ─► out
        └─► a Summing track's recorder (0052)
     MIDI effects ─► Note Splitter ─► its outputs ─► other tracks' Sources, as MIDI played in (0083)
 
@@ -196,6 +198,7 @@ performance core, each as soon as what feeds it is done (0078).
 - Every colour comes from `Theme.h`; every word is 7:1, in every theme (0132). Read a theme colour when drawing, never keep a copy: a `setColour` on a component is set again in `lookAndFeelChanged`. Words on a track's colour go on `theme::underWords`.
 - The graph's ends take their channel count when it's prepared: prepare it before wiring a different number of outputs (a surround render was silent until it did).
 - The wiring's key holds each device node's own number, so a device replaced under the same id is rewired.
+- FX tracks (0172) are on the master bus: what goes to the master goes into the first FX track's `FxGate`, and the last one's `FxBlend` goes on to the master's entry. The blend gets the wet sound, the dry sound and the amount on separate inputs, so delay compensation lines them up; with no clip it passes the dry sound untouched (a test renders the mix with and without one, sample for sample). Nothing routes, sends or records into an FX track; its clips play nothing (`playback::compile`). The gate reads its clips for the sound passing, `automationDelay` late.
 - Loading as needed (0167): the engine is synced with `Controller::syncCopy()` when tracks are parked, a copy with their devices off; the song keeps them on. Anything that syncs goes through `syncEngine`, which stores the settings of what's about to be unloaded first.
 - Half Time Record (0166) halves `project.tempo` outside the undo history while the take lasts; `finishRecording` puts it back (`endHalfTime`) before the take is applied, so no undo step holds the halved tempo.
 - `main` is Kalibre's own (Main.cpp): with `--kalibre-scan` it's the scanner's helper and never starts the app. Test programs that scan do the same.

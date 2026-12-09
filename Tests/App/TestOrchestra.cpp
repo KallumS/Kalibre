@@ -264,6 +264,109 @@ TEST ("stems that add up: every track and the rest, played together, are the mix
     CHECK (std::abs (drums.getMagnitude (0, 0, drums.getNumSamples()) - mix.getMagnitude (0, 0, 48000 / 4) / Decibels::decibelsToGain (4.0f)) < 0.05f);
 }
 
+TEST ("fx tracks: a clip turns the track's effects on over the master while it lasts, fading in and out; none leaves the mix untouched")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();   // 120 BPM: a beat is half a second
+    songIn (c, "FxTrack");
+    // Four seconds of a steady tone.
+    const auto toneFile = folder().getChildFile ("FxTrack").getChildFile ("tone.wav");
+    {
+        AudioBuffer<float> b (2, 48000 * 4);
+        for (int i = 0; i < b.getNumSamples(); ++i)
+            for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, 0.5f * std::sin ((float) i * 0.05f));
+        auto w = audiofile::floatWav (toneFile, 48000, 2);
+        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    }
+    const Id keys = edit::addTrack (c.project, TrackKind::Track, "Keys");
+    auto clip = audioClip (toneFile, 0, PPQ * 8);
+    clip.audio.sourceLength = 4.0;
+    edit::addClip (c.project, keys, clip);
+    auto render = [&] (const String& name)
+    {
+        c.refresh();
+        Engine::RenderOptions o;
+        o.start = 0; o.end = 4.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
+        String error;
+        const auto f = folder().getChildFile ("FxTrack").getChildFile (name + ".wav");
+        CHECK (engine.render (c.project, folder().getChildFile ("FxTrack"), f, o, {}, error));
+        return read (f);
+    };
+    auto rms = [] (const AudioBuffer<float>& b, double from, double to)
+    {
+        return b.getRMSLevel (0, (int) (from * 48000), (int) ((to - from) * 48000));
+    };
+    auto same = [] (const AudioBuffer<float>& a, const AudioBuffer<float>& b)
+    {
+        if (a.getNumSamples() != b.getNumSamples()) return false;
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < a.getNumSamples(); ++i)
+                if (a.getSample (ch, i) != b.getSample (ch, i)) return false;
+        return true;
+    };
+    const auto plain = render ("plain");
+    const float dry = rms (plain, 0.1, 3.9);
+    CHECK (dry > 0.3f);
+
+    // An FX track with an effect 12 dB down and no clips: the mix exactly as it was.
+    const Id fx = edit::addTrack (c.project, TrackKind::Fx, "FX");
+    edit::addDevice (c.project, fx, gain (-12.0f), DeviceRole::AudioFx);
+    CHECK (same (render ("no-clips"), plain));
+
+    // A clip from 1 s to 2 s: the effect there, and only there.
+    const Id region = edit::addMidiClip (c.project, fx, PPQ * 2, PPQ * 2);
+    const auto on = render ("clip");
+    const float quarter = Decibels::decibelsToGain (-12.0f);
+    CHECK (std::abs (rms (on, 0.1, 0.9) - dry) < 0.002f);
+    CHECK (std::abs (rms (on, 1.1, 1.9) - dry * quarter) < 0.002f);
+    CHECK (std::abs (rms (on, 2.1, 3.9) - dry) < 0.002f);
+
+    // Faded in over half a second: half way in, sin 45 degrees of the effect.
+    c.project.clip (region)->audio.fadeIn = 0.5;
+    const auto faded = render ("fade");
+    const double g = std::sin (MathConstants<double>::pi / 4);
+    CHECK (std::abs (rms (faded, 1.24, 1.26) - dry * (float) (1.0 - g + g * quarter)) < 0.01f);
+    CHECK (std::abs (rms (faded, 1.6, 1.9) - dry * quarter) < 0.002f);
+
+    // An effect that delays the sound (480 samples) is lined up with the dry sound it's blended
+    // with: half way into the fade the level is as before, not a tone mixed with its own echo.
+    {
+        PluginRef late;
+        late.format = "Kalibre";
+        late.identifier = "test-latency:480";
+        late.name = "Latency";
+        const Id d = edit::addDevice (c.project, fx, late, DeviceRole::AudioFx);
+        const auto lined = render ("latency");
+        CHECK (std::abs (rms (lined, 1.24, 1.26) - dry * (float) (1.0 - g + g * quarter)) < 0.01f);
+        CHECK (std::abs (rms (lined, 1.6, 1.9) - dry * quarter) < 0.002f);
+        edit::removeDevice (c.project, d);
+    }
+
+    // Muted, or the clip muted: the mix exactly as it was.
+    c.project.track (fx)->mute = true;
+    CHECK (same (render ("muted"), plain));
+    c.project.track (fx)->mute = false;
+    c.project.clip (region)->muted = true;
+    CHECK (same (render ("clip-muted"), plain));
+    c.project.clip (region)->muted = false;
+
+    // Two FX tracks, one after the other: both effects where both have clips.
+    const Id fx2 = edit::addTrack (c.project, TrackKind::Fx, "FX 2");
+    edit::addDevice (c.project, fx2, gain (-6.0f), DeviceRole::AudioFx);
+    edit::addMidiClip (c.project, fx2, PPQ * 3, PPQ * 4);   // 1.5 s to 3.5 s
+    const auto both = render ("both");
+    const float half = Decibels::decibelsToGain (-6.0f);
+    CHECK (std::abs (rms (both, 1.6, 1.9) - dry * quarter * half) < 0.002f);
+    CHECK (std::abs (rms (both, 2.1, 3.4) - dry * half) < 0.002f);
+    // A track routed to the FX track, or sending to it, goes to the master instead: nothing plays into it.
+    c.project.track (keys)->output = fx2;
+    c.project.clip (region)->muted = true;
+    const auto routed = render ("routed");
+    CHECK (std::abs (rms (routed, 0.1, 1.4) - dry) < 0.002f);
+}
+
 TEST ("seamless loops: the loop with its tail folded in, loop points in the file, and the range with its tail")
 {
     PluginManager plugins;

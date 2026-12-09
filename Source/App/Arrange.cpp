@@ -84,12 +84,12 @@ void TrackHeader::update (const Track& t)
                 : how == ArmFor::Both ? "Armed for audio and MIDI: the sound coming in, and what the instrument is played. Shift-click again to disarm. " + ways
                                       : "Armed for MIDI input: records the notes as they come in, before any plug-in. Shift-right-click again to disarm. " + ways);
     arm.repaint();
-    arm.setVisible (t.holdsClips() && ! t.isLauncher());   // a Clip Launcher track records nothing (0152)
+    arm.setVisible (t.records());   // a Clip Launcher or FX track records nothing (0152, 0172)
     version.setVisible (t.holdsClips());
     version.setButtonText ("v" + String (t.activeVersion + 1));
     version.setTip ("Version " + String (t.activeVersion + 1) + " of " + String ((int) t.versions.size())
                     + ". Click to choose another, or make a new one.");
-    io.setVisible (t.kind != TrackKind::Master);
+    io.setVisible (t.kind != TrackKind::Master && ! t.isFx());   // an FX track is on the master bus (0172)
     io.setTip (routingWords (t));
     fold.setVisible (t.isFolder());
     keep.setVisible (c.mayUnload (t));
@@ -217,6 +217,7 @@ void TrackHeader::showMenu()
     m.addItem ("Add Return", [this] { c.addTrack (TrackKind::Return); });
     m.addItem ("Add Summing Track", [this] { c.addTrack (TrackKind::Summing); });
     m.addItem ("Add Clip Launcher Track", [this] { c.addTrack (TrackKind::Launcher); });
+    m.addItem ("Add FX Track", [this] { c.addTrack (TrackKind::Fx); });
     m.addItem ("Add Cue Track", c.project.cue.empty(), false, [this] { c.addTrack (TrackKind::Cue); });
     m.addItem ("Put in a Folder", [this] { c.folderFromSelection(); });
     if (t->parent != 0)
@@ -445,6 +446,7 @@ void Arrange::trackPanelMenu()
     m.addItem ("Add Return", add (TrackKind::Return));
     m.addItem ("Add Summing Track", add (TrackKind::Summing));
     m.addItem ("Add Clip Launcher Track", add (TrackKind::Launcher));
+    m.addItem ("Add FX Track", add (TrackKind::Fx));
     m.addItem ("Add Cue Track", c.project.cue.empty(), false, add (TrackKind::Cue));
     m.showMenuAsync (PopupMenu::Options());
 }
@@ -988,7 +990,17 @@ void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle
 
     g.saveState();
     g.reduceClipRegion (r.toNearestInt());
-    if (clip.isMidi())
+    if (t.isFx())
+    {
+        // An FX clip (0172): its track's effects, on over the master while it lasts.
+        StringArray names;
+        for (auto& d : t.devices) if (d.active && ! d.bypassed) names.add (String (d.plugin.name));
+        g.setColour (theme::text.withAlpha (clip.muted ? 0.45f : 0.9f));
+        g.setFont (theme::font (theme::smallPoints));
+        g.drawFittedText (names.isEmpty() ? String ("No effects yet") : names.joinIntoString (", "),
+                          r.toNearestInt().reduced (6, 4), Justification::centredLeft, 2);
+    }
+    else if (clip.isMidi())
     {
         int lo = 127, hi = 0;
         for (auto& n : clip.midi.notes) { lo = std::min (lo, n.pitch); hi = std::max (hi, n.pitch); }
@@ -1047,7 +1059,11 @@ void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle
             tri.addTriangle (x - 4.0f, r.getY() - 16.0f, x + 4.0f, r.getY() - 16.0f, x, r.getY() - 10.0f);
             g.fillPath (tri);
         }
-        // Fades: shaded over, with a handle at the top to drag (decision 0030).
+    }
+    // Fades: shaded over, with a handle at the top to drag (decision 0030); an FX
+    // clip's are how its effects come in and go out (0172).
+    if (! clip.isMidi() || t.isFx())
+    {
         const auto& tempo = c.project.tempo;
         const float full = r.getRight() - r.getX();
         const float inW = jlimit (0.0f, full, xOf (tempo.tickAt (tempo.secondsAt (clip.start) + clip.audio.fadeIn)) - xOf (clip.start));
@@ -1569,7 +1585,7 @@ void Arrange::mouseDown (const MouseEvent& e)
         c.chooseClip (clip->id, adds ? e.mods.withFlags (ModifierKeys::commandModifier) : e.mods);
         c.focusOn (owner->id);
         if (owner->locked || clip->locked) return;
-        if (! clip->isMidi())
+        if (! clip->isMidi() || owner->isFx())
         {
             // The fade handles sit at the top corners of the waveform, under the name.
             const auto& tempo = c.project.tempo;

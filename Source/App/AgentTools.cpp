@@ -48,6 +48,7 @@ const char* kindName (TrackKind k)
         case TrackKind::Summing: return "summing";
         case TrackKind::Cue: return "cue";
         case TrackKind::Launcher: return "launcher";
+        case TrackKind::Fx: return "fx";
         default: return "track";
     }
 }
@@ -246,12 +247,12 @@ void addAgentTools (mcp::Server& server, Controller& c)
     //--------------------------------------------------------------------------
     // Tracks
     tool ("create_track", "Adds a track (after the chosen one). Optionally with an instrument on it, by name (see list_plugins).",
-          object ({ { "name", text ("Its name.") }, { "kind", oneOf ("What kind of track. A launcher track plays the Clip Launcher (0152).", { "track", "folder", "return", "launcher" }) },
+          object ({ { "name", text ("Its name.") }, { "kind", oneOf ("What kind of track. A launcher track plays the Clip Launcher (0152). An fx track's clips switch its audio effects on over the master while they last (0172).", { "track", "folder", "return", "launcher", "fx" }) },
                     { "instrument", text ("An instrument to put on it, e.g. \"Kalibre Synth\".") } }), [&c] (const json& a)
     {
         const auto kindText = textOr (a, "kind", "track");
         const TrackKind kind = kindText == "folder" ? TrackKind::Folder : kindText == "return" ? TrackKind::Return
-                             : kindText == "launcher" ? TrackKind::Launcher : TrackKind::Track;
+                             : kindText == "launcher" ? TrackKind::Launcher : kindText == "fx" ? TrackKind::Fx : TrackKind::Track;
         const String name (textOr (a, "name"));
         const Addable* instrument = nullptr;
         const auto all = addable (c);

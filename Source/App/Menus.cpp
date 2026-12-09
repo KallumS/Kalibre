@@ -363,6 +363,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             m.addItem (item ("Add Return", [this] { c.addTrack (TrackKind::Return); }));
             m.addItem (item ("Add Summing Track", [this] { c.addTrack (TrackKind::Summing); }));
             m.addItem (item ("Add Clip Launcher Track", [this] { c.addTrack (TrackKind::Launcher); }));
+            m.addItem (item ("Add FX Track", [this] { c.addTrack (TrackKind::Fx); }));
             m.addItem (item ("Add Cue Track", [this] { c.addTrack (TrackKind::Cue); }, {}, p.cue.empty()));
             m.addItem (item ("Put the Chosen Tracks in a Folder", [this] { c.folderFromSelection(); }));
             // Decisions 0157, 0163.
@@ -382,7 +383,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                                                               { "Arm for Recording Audio and MIDI", ArmFor::Both }, { "Arm for Recording MIDI Input", ArmFor::MidiInput } };
                 for (auto [name, how] : ways)
                     m.addItem (item (name, [this, how = how] { c.arm (c.focusTrack, how); }, {},
-                                     t && t->holdsClips() && (how == ArmFor::Audio || t->kind != TrackKind::Summing), t && t->armed && t->armFor == how));
+                                     t && t->records() && (how == ArmFor::Audio || t->kind != TrackKind::Summing), t && t->armed && t->armFor == how));
             }
             m.addItem (item ("Carry On in the Same Combination", [this] { c.carryOn(); }, {}, ! c.selectedNotes.empty()));   // 0157
             m.addItem (item (ui::u8 ("Playable Range\xe2\x80\xa6"), [this] { orchestra::playableRange (c); }, {}, t != nullptr));

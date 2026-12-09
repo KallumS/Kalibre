@@ -747,7 +747,7 @@ void Controller::freezeWhatsHeaviest()
     for (auto& [id, load] : trackPeakLoad)
     {
         const auto* t = project.track (id);
-        if (! t || ! t->holdsClips() || t->frozen || t->armed || t->keepLoaded || t->clips().empty() || id == focusTrack) continue;
+        if (! t || ! t->holdsClips() || t->isFx() || t->frozen || t->armed || t->keepLoaded || t->clips().empty() || id == focusTrack) continue;
         if (std::find (selectedTracks.begin(), selectedTracks.end(), id) != selectedTracks.end()) continue;
         if (std::none_of (t->devices.begin(), t->devices.end(), [] (const Device& d) { return d.active && d.role != DeviceRole::MidiFx; })) continue;
         heavy.push_back ({ load, id });

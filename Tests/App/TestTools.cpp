@@ -111,6 +111,39 @@ TEST ("tools: Control-right-click opens the toolbox over the arrangement; a clic
     CHECK (s.c.rollTool.tool == Tool::Select);
 }
 
+TEST ("fx tracks: added from the menu, a clip by double-clicking its lane, its fades dragged at its top corners; nothing records into it")
+{
+    Song s;
+    auto& c = s.c;
+    c.focusOn (s.two);
+    const Id fx = c.addTrack (TrackKind::Fx);
+    CHECK (c.project.track (fx) && c.project.track (fx)->isFx());
+    CHECK_EQ (c.project.indexOf (fx), 2);
+    CHECK (c.zoneTab == ZoneTab::Devices);   // its effects, to add to
+    c.arm (fx, ArmFor::Audio);
+    CHECK (! c.project.track (fx)->armed);
+    ArrangeView a (c);
+    // Double-click its lane: a clip a bar long, chosen, its track's effects shown.
+    c.zoneTab = ZoneTab::Editor;
+    const auto p = a.at (PPQ * 4 + PPQ / 2, 2);
+    a.view.mouseDoubleClick (event (a.view, p, left, p, false));
+    const auto& clips = c.project.track (fx)->clips();
+    CHECK_EQ (clips.size(), size_t (1));
+    if (clips.empty()) return;
+    CHECK_EQ (clips.front().start, PPQ * 4);
+    CHECK (c.zoneTab == ZoneTab::Devices);
+    // Its fade in dragged from its top left corner, a beat (half a second) in, one undo step.
+    const auto steps = c.history.size();
+    const int top = a.view.rulerHeight() + 2 * theme::px (64) + 2 + 16 + 4;
+    drag (a.view, { a.at (PPQ * 4, 2).x, top }, { a.at (PPQ * 5, 2).x, top });
+    CHECK (std::abs (c.project.track (fx)->clips().front().audio.fadeIn - 0.5) < 0.02);
+    CHECK_EQ (c.history.size(), steps + 1);
+    // And its fade out from its top right corner.
+    const Tick end = c.project.track (fx)->clips().front().end();
+    drag (a.view, { a.at (end, 2).x - 1, top }, { a.at (end - PPQ, 2).x, top });
+    CHECK (std::abs (c.project.track (fx)->clips().front().audio.fadeOut - 0.5) < 0.02);
+}
+
 TEST ("tools: Split, Glue, Mute and Erase in the arrangement, each one undo step")
 {
     Song s;

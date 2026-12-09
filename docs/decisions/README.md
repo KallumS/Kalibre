@@ -173,3 +173,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0169. What the ECLECTIC ideas' UAT found](0169-what-the-eclectic-uat-found.md)
 - [0170. Keep Loaded, and what stays put](0170-keep-loaded-and-what-stays-put.md)
 - [0171. The Run tool: runs drawn as a straight line](0171-the-run-tool.md)
+- [0172. FX tracks: effects on the whole mix while a clip lasts](0172-fx-tracks.md)

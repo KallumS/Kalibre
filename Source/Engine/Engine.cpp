@@ -443,6 +443,7 @@ void Engine::lineUpAutomation()
             if (auto* f = dynamic_cast<Fader*> (tn.fader->getProcessor())) f->automationDelay = jmax (0, at (tn.fader) - base);
         for (auto& [to, node] : tn.sends)
             if (auto* g = node ? dynamic_cast<SendGain*> (node->getProcessor()) : nullptr) g->automationDelay = jmax (0, at (node) - base);
+        if (auto* gate = tn.gate ? dynamic_cast<FxGate*> (tn.gate->getProcessor()) : nullptr) gate->automationDelay = at (tn.gate);
     }
     for (auto& [id, node] : deviceNodes)
         if (auto* tp = node ? dynamic_cast<TimedPlugin*> (node->getProcessor()) : nullptr)
@@ -727,6 +728,11 @@ void Engine::sync (const Project& project, Id live, const File& folder)
         if (! nodes.fader) nodes.fader = graph.addNode (std::make_unique<Fader>(), {}, Kind::none);
         if (t->kind == TrackKind::Summing && ! nodes.recorder)
             nodes.recorder = graph.addNode (std::make_unique<TrackSource> (shared, t->id), {}, Kind::none);
+        if (t->isFx() && ! nodes.gate)
+        {
+            nodes.gate = graph.addNode (std::make_unique<FxGate> (shared), {}, Kind::none);
+            nodes.blend = graph.addNode (std::make_unique<FxBlend>(), {}, Kind::none);
+        }
         if (t->frozen) continue;   // a frozen track's plug-ins are unloaded
         const Id active = t->version().id;
         for (auto& d : t->devices)
@@ -750,6 +756,8 @@ void Engine::sync (const Project& project, Id live, const File& folder)
         bury (it->second.source);
         bury (it->second.fader);
         bury (it->second.recorder);
+        bury (it->second.gate);
+        bury (it->second.blend);
         for (auto& s : it->second.sends) bury (s.second);
         it = tracks.erase (it);
     }
@@ -779,7 +787,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
     auto heard = [&] (const Track& t)
     {
         if (t.mute) return false;
-        if (! anySolo || t.kind == TrackKind::Master || t.kind == TrackKind::Return || t.isCue()) return true;
+        if (! anySolo || t.kind == TrackKind::Master || t.kind == TrackKind::Return || t.isCue() || t.isFx()) return true;
         if (soloed.count (t.id)) return true;
         for (auto id : soloed) if (project.isInside (t.id, id) || project.isInside (id, t.id)) return true;
         // Something soloed sends to... no: only routing up the tree counts.
@@ -863,6 +871,14 @@ void Engine::sync (const Project& project, Id live, const File& folder)
             preFader[t->id] = fx.empty() ? nodes.source->nodeID : fx.back();
         }
 
+        // FX tracks (0172): one after another on the master bus, before the master's own
+        // effects. What goes to the master goes into the first one's gate; the last one's
+        // blend goes on to the master.
+        std::vector<Id> fxChain;
+        for (auto* t : all) if (t->isFx() && tracks[t->id].gate && tracks[t->id].blend) fxChain.push_back (t->id);
+        const NodeID masterEntry = entry[project.master.id];
+        if (! fxChain.empty()) entry[project.master.id] = tracks[fxChain.front()].gate->nodeID;
+
         const int inputs = deviceManager.getCurrentAudioDevice()
                              ? deviceManager.getCurrentAudioDevice()->getActiveInputChannels().countNumberOfSetBits()
                              : startedInputs.load();   // a device started without the manager (the tests')
@@ -932,7 +948,22 @@ void Engine::sync (const Project& project, Id live, const File& folder)
             // The master goes out through the Cue track when there is one, except
             // when exporting (decision 0051); the Cue track goes out.
             const bool toOut = t->isCue() || (t->kind == TrackKind::Master && cue == nullptr);
-            if (only != 0 && t->id == only)
+            if (t->isFx() && nodes.gate && nodes.blend)
+            {
+                // The master's sound into its effects, and past them to be blended in.
+                const auto gate = nodes.gate->nodeID, blend = nodes.blend->nodeID;
+                connectAudio (gate, entry[t->id]);
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    graph.addConnection ({ { gate, ch }, { blend, ch + 2 } }, Kind::none);
+                    graph.addConnection ({ { nodes.fader->nodeID, ch }, { blend, ch } }, Kind::none);
+                }
+                graph.addConnection ({ { gate, 2 }, { blend, 4 } }, Kind::none);
+                const auto at = std::find (fxChain.begin(), fxChain.end(), t->id);
+                const bool last = at == fxChain.end() || std::next (at) == fxChain.end();
+                connectAudio (blend, last ? masterEntry : tracks[*std::next (at)].gate->nodeID);
+            }
+            else if (only != 0 && t->id == only)
             {
                 // Rendering one track: it alone goes out. The rest are wired as ever, the
                 // master to nowhere, so an offline plan plays only what this track hears:
@@ -946,7 +977,8 @@ void Engine::sync (const Project& project, Id live, const File& folder)
             }
             else
             {
-                const Id out = project.outputOf (t->id);
+                Id out = project.outputOf (t->id);
+                if (const auto* o = project.track (out); o && o->isFx()) out = 0;   // nothing routes into an FX track (0172)
                 const Id target = t->kind == TrackKind::Master ? cue->id : out == 0 ? project.master.id : out;
                 const auto targetEntry = entry[target];
                 const auto targetFader = tracks[target].fader->nodeID;
@@ -972,8 +1004,8 @@ void Engine::sync (const Project& project, Id live, const File& folder)
             std::set<Id> keep;
             for (auto& s : t->sends)
             {
-                if (only != 0 && t->id == only) break;
-                if (! project.track (s.target) || ! edit::canRoute (project, t->id, s.target)) continue;
+                if ((only != 0 && t->id == only) || t->isFx()) break;
+                if (! project.track (s.target) || project.track (s.target)->isFx() || ! edit::canRoute (project, t->id, s.target)) continue;
                 keep.insert (s.target);
                 auto& sendNode = nodes.sends[s.target];
                 if (! sendNode) sendNode = graph.addNode (std::make_unique<SendGain>(), {}, Kind::none);
@@ -1109,6 +1141,11 @@ void Engine::sync (const Project& project, Id live, const File& folder)
             f->tap = t->kind == TrackKind::Master || t->id == live;   // the analysers and the tuner (decision 0044)
             f->bus = t->kind == TrackKind::Master || t->isFolder() || t->isCue();
             f->frontBack = (float) t->frontBack;
+        }
+        if (auto* gate = nodes.gate ? dynamic_cast<FxGate*> (nodes.gate->getProcessor()) : nullptr)
+        {
+            gate->on = ! t->mute && t->enabled;
+            gate->spans.post (std::make_unique<std::vector<fxtracks::Span>> (fxtracks::spansOf (project, *t)));
         }
         for (auto& s : t->sends)
             if (auto it = nodes.sends.find (s.target); it != nodes.sends.end())

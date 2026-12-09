@@ -38,7 +38,7 @@ connect Claude: the User Guide, [AI agents (MCP)](USER-GUIDE.md#ai-agents-mcp).
 | --- | --- |
 | `get_song` | Tempo, time signature, loop, cursor, playing; every track (id, name, kind, volume, pan, mute, solo, devices with ids, clips with ids and positions) and the master. |
 | `list_plugins` | What can be added: the scanned plug-ins and Kalibre's own devices, with maker, format and kind. `search` narrows it. |
-| `create_track` | A track, folder, return or Clip Launcher track (`launcher`), after the chosen one; optionally with an `instrument` by name. |
+| `create_track` | A track, folder, return, Clip Launcher track (`launcher`) or FX track (`fx`, 0172: its clips switch its audio effects on over the master), after the chosen one; optionally with an `instrument` by name. |
 | `update_track` | Name, `volume_db` (-60 to +6), `pan` (-1 to 1), `mute`, `solo`, `armed`. |
 | `delete_track` | A track, with its clips and plug-ins. |
 | `add_plugin` | A plug-in or Kalibre device onto a track by name; `position` among its kind. |

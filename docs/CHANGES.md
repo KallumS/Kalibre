@@ -57,6 +57,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
     Remember This Library's Settings… offers the instrument's name; a track
     waiting unloaded says "Unloaded until chosen"; revoicing leaves a
     melody's single notes alone.
+- New: **FX tracks** (Track > Add FX Track): their clips switch their audio
+  effects on over the whole mix while they last, fading in and out with the
+  clips' fades; overlapping clips crossfade (0172).
 - New: the piano roll's **Run** tool (Control-right-click): drag a straight
   line for a run or glissando through the scale; drag its ends or its line
   to change it, click it for its settings (0171).

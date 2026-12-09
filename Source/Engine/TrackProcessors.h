@@ -25,6 +25,7 @@
 #include "Modulation.h"
 #include "Playback.h"
 #include "Swap.h"
+#include "FxTracks.h"
 #include "TimedPlugin.h"
 
 #include <array>
@@ -161,6 +162,102 @@ private:
     std::array<juce::SmoothedValue<float>, 8> speaker;
     std::atomic<float> lastGain { 1.0f };
     bool fresh = true;   // the first block after preparing starts at the level set, not a fade to it
+};
+
+//==============================================================================
+// An FX track's two nodes (decision 0172), on the master bus:
+//
+//   master's sound ─► FxGate ─(0,1)─► the track's effects ─► Fader ─► FxBlend (0,1: wet) ─► next / master
+//                       ├─(0,1)───────────────────────────────────► FxBlend (2,3: dry)
+//                       └─(2: how much of the effect)──────────────► FxBlend (4)
+//
+// The gate passes the sound on and says, sample by sample, how much of the
+// effect is heard there (its clips and their fades); the blend crossfades
+// the dry sound into the wet by it. Delay compensation lines all three up
+// at the blend, so an effect's latency never smears the crossfade.
+class FxGate : public juce::AudioProcessor
+{
+public:
+    explicit FxGate (Shared& s)
+        : AudioProcessor (BusesProperties().withInput ("In", juce::AudioChannelSet::stereo())
+                                           .withOutput ("Out", juce::AudioChannelSet::discreteChannels (3))),
+          shared (s) {}
+    Swap<std::vector<fxtracks::Span>> spans;     // the track's clips, in seconds
+    std::atomic<bool> on { true };               // the track not muted
+    // How late the sound reaching it is after the song position (the tracks' effects
+    // before the master, 0096): the clips are read for the sound passing.
+    std::atomic<int> automationDelay { 0 };
+
+    const juce::String getName() const override { return "FX Track's Gate"; }
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
+    {
+        m.clear();
+        if (b.getNumChannels() < 3) return;
+        const auto* now = spans.take();
+        const auto& clock = shared.clock;
+        const double late = automationDelay.load() / juce::jmax (1.0, clock.rate);
+        const bool active = on.load() && now != nullptr && ! now->empty();
+        auto* amount = b.getWritePointer (2);
+        for (int i = 0; i < b.getNumSamples(); ++i)
+            amount[i] = active ? (float) fxtracks::amountAt (*now, clock.secondsAt (i) - late) : 0.0f;
+    }
+    double getTailLengthSeconds() const override { return 0; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+
+private:
+    Shared& shared;
+};
+
+class FxBlend : public juce::AudioProcessor
+{
+public:
+    FxBlend()
+        : AudioProcessor (BusesProperties().withInput ("In", juce::AudioChannelSet::discreteChannels (5))
+                                           .withOutput ("Out", juce::AudioChannelSet::stereo())) {}
+    const juce::String getName() const override { return "FX Track's Blend"; }
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
+    {
+        m.clear();
+        if (b.getNumChannels() < 5) return;
+        const float* amount = b.getReadPointer (4);
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            auto* wet = b.getWritePointer (ch);
+            const float* dry = b.getReadPointer (ch + 2);
+            for (int i = 0; i < b.getNumSamples(); ++i)
+            {
+                // Where there's no effect the dry sound passes exactly as it came (TestNeutral).
+                const double g = amount[i];
+                wet[i] = g <= 0.0 ? dry[i] : g >= 1.0 ? wet[i] : (float) ((double) dry[i] * (1.0 - g) + (double) wet[i] * g);
+            }
+        }
+    }
+    double getTailLengthSeconds() const override { return 0; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
 };
 
 //==============================================================================

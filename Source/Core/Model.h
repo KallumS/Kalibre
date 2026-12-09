@@ -450,7 +450,7 @@ struct ArticulationMap
 //==============================================================================
 // Tracks
 
-enum class TrackKind { Track, Folder, Return, Master, Summing, Cue, Launcher };
+enum class TrackKind { Track, Folder, Return, Master, Summing, Cue, Launcher, Fx };
 enum class Monitor { Auto, In, Off };
 
 struct Send
@@ -536,9 +536,13 @@ struct Track
     const std::vector<Clip>& clips() const { return version().clips; }
 
     bool isFolder() const { return kind == TrackKind::Folder; }
-    bool holdsClips() const { return kind == TrackKind::Track || kind == TrackKind::Summing || kind == TrackKind::Launcher; }
+    bool holdsClips() const { return kind == TrackKind::Track || kind == TrackKind::Summing || kind == TrackKind::Launcher || kind == TrackKind::Fx; }
     bool isCue() const { return kind == TrackKind::Cue; }
     bool isLauncher() const { return kind == TrackKind::Launcher; }   // decision 0152
+    // An FX track (0172): its clips switch its effects on over the master; they play nothing.
+    bool isFx() const { return kind == TrackKind::Fx; }
+    // Whether it can be armed and recorded into.
+    bool records() const { return holdsClips() && ! isLauncher() && ! isFx(); }
 
     bool operator== (const Track&) const = default;
 };

@@ -1019,6 +1019,35 @@ int main (int argc, char** argv)
                 c.refresh();
             }
         }
+        // An FX track (decision 0172): Reverberator over the master for two clips, the
+        // first fading out as the second fades in.
+        {
+            const Id ft = edit::addTrack (c.project, TrackKind::Fx, "FX");
+            edit::moveTrack (c.project, ft, c.project.tracks.front().id, 0);   // at the top, in view
+            c.project.track (ft)->colour = 0xffB48EDB;
+            for (auto& sp : jsfxDevices())
+                if (String (sp.id) == "reverberator") edit::addDevice (c.project, ft, jsfxRef (sp), sp.role);
+            const Id a1 = edit::addMidiClip (c.project, ft, PPQ * 4, PPQ * 8);
+            const Id a2 = edit::addMidiClip (c.project, ft, PPQ * 10, PPQ * 6);
+            c.project.clip (a1)->name = "Wash";
+            c.project.clip (a2)->name = "Tail";
+            c.project.clip (a1)->audio.fadeIn = 0.6;
+            c.project.clip (a1)->audio.fadeOut = 1.2;
+            c.project.clip (a2)->audio.fadeIn = 1.2;
+            c.project.clip (a2)->audio.fadeOut = 0.4;
+            c.focusTrack = ft;
+            c.selectedTracks = { ft };
+            c.selectClip (a1, false);
+            c.zoneTab = ZoneTab::Devices;
+            c.refresh();
+            window.lowerHeight = 420;
+            for (int i = 0; i < 10; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);
+            shoot ("64-fx-track");
+            window.lowerHeight = 320;
+            edit::removeTrack (c.project, ft);
+            c.selectedClip = 0;
+            c.refresh();
+        }
         // The family's JSFX in the rack (decision 0066): Reese Basser, then Reverberator.
         {
             const Id jt = edit::addTrack (c.project, TrackKind::Track, "Reese");

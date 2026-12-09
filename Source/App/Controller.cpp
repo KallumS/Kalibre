@@ -725,7 +725,7 @@ void Controller::selectClip (Id id, bool openEditor)
     const Track* owner = nullptr;
     const auto* clip = project.clip (id, &owner);
     if (clip && owner) focusOn (owner->id);
-    if (openEditor && id != 0) zoneTab = ZoneTab::Editor;
+    if (openEditor && id != 0) zoneTab = owner && owner->isFx() ? ZoneTab::Devices : ZoneTab::Editor;   // an FX clip: its track's effects (0172)
     // A drum track's clip opens in the drum grid, any other in the piano roll, when the
     // editor left open was the other of the two (the UAT's bass opened in the drum grid).
     if (openEditor && clip && owner && clip->isMidi() && (editor == EditorKind::Drums || editor == EditorKind::PianoRoll))
@@ -777,6 +777,7 @@ void Controller::arm (Id id, ArmFor how)
     const auto* t = project.track (id);
     if (! t || ! t->holdsClips()) return;
     if (t->isLauncher()) { say ("A Clip Launcher track plays the clips in its launcher: there's nothing to record into it."); return; }
+    if (t->isFx()) { say ("An FX track's clips switch its effects on over the master: there's nothing to record into it."); return; }
     if (how != ArmFor::Audio && t->kind == TrackKind::Summing)
     {
         say ("A Summing track records the master's sound, so it's armed for audio.");
@@ -1718,6 +1719,7 @@ Id Controller::addTrack (TrackKind kind, const String& name)
                : kind == TrackKind::Folder ? String ("Folder")
                : kind == TrackKind::Summing ? String ("Summing")
                : kind == TrackKind::Launcher ? String ("Clip Launcher")
+               : kind == TrackKind::Fx ? String ("FX")
                : kind == TrackKind::Cue ? String ("Cue")
                : kind == TrackKind::Return ? String ("Return " + String::charToString ((juce_wchar) ('A' + (int) std::count_if (project.tracks.begin(), project.tracks.end(), [] (const Track& t) { return t.kind == TrackKind::Return; }))))
                                            : String ("Track " + String ((int) project.tracks.size() + 1));
@@ -1731,6 +1733,13 @@ Id Controller::addTrack (TrackKind kind, const String& name)
     if (made) { selectedTracks = { made }; focusOn (made); }
     if (kind == TrackKind::Summing)
         say ("A Summing track records what the master plays. Arm it and record: the mix goes onto it from where recording starts.");
+    if (kind == TrackKind::Fx && made)
+    {
+        // Its effects in the device rack, to add to (0172).
+        zoneTab = ZoneTab::Devices;
+        say ("An FX track: add audio effects to it, then double-click its lane for a clip. While a clip lasts, the whole mix plays through its effects; drag the clip's top corners to fade them in and out.");
+        viewChanged();
+    }
     if (kind == TrackKind::Launcher && made)
     {
         // Its launcher is in the device rack: shown, to drag clips into (0152).
@@ -1806,6 +1815,7 @@ void Controller::freeze (Id id, bool on)
 {
     auto* t = project.track (id);
     if (! t || ! t->holdsClips()) return;
+    if (t->isFx()) { if (on) say ("An FX track plays the master's sound through its effects as it goes: it can't be frozen.", true); return; }
     if (! on)
     {
         const std::string renderPath = t->frozenFile;
@@ -2509,6 +2519,11 @@ void Controller::addPlugin (Id track, const PluginDescription& d, std::optional<
         say ("A Clip Launcher track takes audio effects only: the Clip Launcher is its instrument.", true);
         return;
     }
+    if (const auto* t = project.track (track); t && t->isFx() && role != DeviceRole::AudioFx)
+    {
+        say ("An FX track takes audio effects only: the master's sound goes through them.", true);
+        return;
+    }
     Id made = 0;
     apply ("Add " + d.name, [&] (Project& p) { made = edit::addDevice (p, track, ref, role, position); });
     if (made && ! engine.instance (made))
@@ -2615,6 +2630,11 @@ void Controller::addBuiltIn (Id track, const PluginRef& ref, DeviceRole role)
     if (const auto* t = project.track (track); t && t->isLauncher() && role != DeviceRole::AudioFx)
     {
         say ("A Clip Launcher track takes audio effects only: the Clip Launcher is its instrument.", true);
+        return;
+    }
+    if (const auto* t = project.track (track); t && t->isFx() && role != DeviceRole::AudioFx)
+    {
+        say ("An FX track takes audio effects only: the master's sound goes through them.", true);
         return;
     }
     apply ("Add " + String (ref.name), [&] (Project& p) { edit::addDevice (p, track, ref, role); });
