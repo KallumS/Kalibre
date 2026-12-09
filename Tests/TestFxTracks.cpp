@@ -107,7 +107,8 @@ TEST ("fx tracks: each clip keeps the automation drawn in it, and takes it where
     p.clip (a)->start = PPQ * 20;
     fxtracks::carryAutomation (before, p);
     CHECK ((ticksOf (laneOf (*p.track (fx))) == std::vector<Tick> { PPQ * 1, PPQ * 13, PPQ * 21, PPQ * 22 }));
-    CHECK_EQ (laneOf (*p.track (fx)).points[2].value, 0.1);
+    const auto after = laneOf (*p.track (fx));   // kept: CHECK_EQ holds a reference into it
+    CHECK_EQ (after.points[2].value, 0.1);
 
     // A copy of the second clip (a new clip, its automation with it) at beat 28.
     before = p;
