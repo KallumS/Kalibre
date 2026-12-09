@@ -616,10 +616,30 @@ The Edit menu changes the song's length:
 Clips crossing an edge are split; automation, markers, sections and tempo
 changes move with them.
 
-### The Chord lane
+### The Chord lane (the harmony lane)
 
 View > Chord Lane. Right-click clips > **Detect Chords** and their chords are
 written along the lane, spelt for the song's scale.
+
+You can type your own chords over it. **Double-click** a chord (or an empty
+bar) and type one: **Cm7**, **F#dim**, **Bbsus4**, **G7b9**, **C/E**. A chord
+you typed has an outline, and Kalibre never changes it; type nothing to give
+the stretch back to the chords Kalibre hears. Drag the line between two of
+your chords to move the change.
+
+Right-click a chord for **Revoice the Notes Under It** (or the notes in the
+loop range), on the chosen clips or every clip with notes there:
+
+- **Invert Up** / **Invert Down**: the lowest note up an octave, or the
+  highest down.
+- **Open the Voicing** (the second note from the top down an octave) and
+  **Close the Voicing** (every note packed into the octave above the bass).
+- **Fit to the Typed Chord**: each note moves to the nearest note of the
+  chord you typed, every note of it played where there are notes enough.
+- **Smooth the Voice Leading**: each chord after the first keeps its notes
+  but moves each to the octave nearest the chord before.
+
+Each is one undo step.
 
 ### The Tempo lane
 
@@ -749,6 +769,57 @@ plays, in exports too.
 
 ![Each note's own delay in the lane under the notes](guide/note-delay-lane.png)
 
+### Note colours, chord tones, ranges and doubling
+
+- **View > Note Colours**: notes coloured **By Track** (as before), **By
+  Velocity** (blue when soft, through green and amber, to red when hard) or
+  **By Pitch** (every C one colour, every C♯ another).
+- **View > Chord Tones on Notes**: each note shows what it is in the chord
+  sounding when it starts: **R** (the root), **3**, **b3**, **5**, **b7**,
+  **7**, and the extensions **9**, **11**, **13** in quieter text. A chord
+  you typed on the chord lane says it outright.
+- **Playable ranges**: the keys an instrument can't play are dimmed, read
+  from the track's name (Flute, Violas, Bass Clarinet, Tbn and about 80
+  more). **Track > Playable Range…** sets it by hand (C1, F#5; middle C is
+  C3); leave it empty for the name's.
+- **Who doubles a note**: point at a note and every other track playing the
+  same note then is outlined in the arrangement, **Doubles it** (or **Doubles
+  it in octaves**), and the message line names them.
+
+![Chord tones on the violas' chords, notes coloured by velocity, a run, the chords typed on the chord lane, and CC1 as dynamics](guide/chord-tones-and-velocity.png)
+
+![The same notes coloured by pitch](guide/notes-by-pitch.png)
+
+![A note pointed at: the Keys play it too, outlined](guide/doubling-lit.png)
+
+### Small note tools
+
+- **Edit > Double an Octave Up** / **Down**: a copy of each chosen note (or
+  every note in the clip) an octave away.
+- **Edit > Remove Duplicate Notes**: notes of one pitch played twice
+  together become one, the longest, at the loudest.
+- **Track > Carry On in the Same Combination**: choose a note, and its track
+  and every track doubling it are chosen and armed for MIDI. What you play
+  next, they all play: record to carry on the phrase with the same
+  instruments.
+
+### Runs
+
+A run is a fast line from one note to another, kept as one thing so you can
+change it later. **Edit > Runs**:
+
+- **Add a Run…**: from the chosen note (or the cursor), to a note, over so
+  many beats, through a scale, from one velocity to another.
+- **Turn the Chosen Notes into a Run**: three or more notes read as one line,
+  in the scale they fit.
+- **Edit the Run…**: choose its notes, then change any of it; its notes are
+  made again. **Make the Run Ordinary Notes** lets them go.
+
+Runs go through **The Song's Scale**, **The Song's Scale, Following the
+Chords** (each note fitted to the chord sounding where it falls), **The
+Chords' Notes (Arpeggio)**, **Chromatic**, **Whole Tone**, **Pentatonic**,
+or a **Glissando** (every key, each note running into the next).
+
 ### Select ▾
 
 | Item | Chooses |
@@ -789,6 +860,11 @@ pressure, and each note's MPE bend, pressure and slide. **CC Lanes…** chooses
 them. Draw in a lane with the mouse; right-drag along it to clear what's
 there. Click a lane's name (**CC 1 ▾**) for **Clear Lane**, **Remove
 Lane** and **Show Lanes**.
+
+On the CC 1 lane's menu, **Show as Dynamics** writes the line as a score
+would: **pp** to **ff** at its peaks and valleys, and hairpins where it rises
+or falls between them. Most orchestral libraries play their dynamics from
+CC1, so this is how loud each phrase is. A small wobble isn't written.
 
 ![CC lanes drawn by Auto, under a violin line](guide/auto-cc.png)
 
@@ -1008,6 +1084,17 @@ wait busily, so a fanless Mac stays cool and its plug-ins at full speed.
   where it would otherwise slow plug-ins down.
 
 ---
+
+### Loading and freezing as needed
+
+- **Track > Load Instruments Only When Needed**: a track with an instrument
+  but no clips, that isn't chosen or armed, waits with its plug-ins unloaded
+  (their settings kept). Choose it, arm it or give it a clip, and it loads.
+  A big template uses only the memory of the tracks being played.
+- **Track > Freeze Tracks When the Computer Is Busy**: when a playback comes
+  near the computer's limit, the heaviest tracks you aren't working on are
+  frozen once it stops (it plays their audio instead of their plug-ins).
+  Choose a frozen track to unfreeze it.
 
 ## 9. Kalibre's Own Devices
 
@@ -1367,6 +1454,14 @@ recording started to the playhead (red for audio, blue for MIDI). The **Metronom
 subdivisions (Transport > Metronome Clicks: beats, or beats in 2, 3 or 4).
 
 Everything Kalibre records is 32-bit float WAV.
+
+**Transport > Record at Half Speed** plays the song at half its tempo while
+you record (MIDI only): play a fast run slowly, and it plays back at full
+speed, on the beat. The tempo comes back when you stop.
+
+**Transport > Quick Sample Record** records what you play on an armed
+instrument as audio: when you stop, the take is played through the track's
+plug-ins and kept on the track as audio instead of notes.
 
 ### Capturing what you just played
 
@@ -1772,6 +1867,38 @@ AutoCC would play these notes.
 
 ---
 
+### Library settings
+
+Kalibre keeps settings for each sample library: its articulation map, its
+delay (most libraries speak late, so a negative delay plays them early and
+they land on the beat) and its range. When you add an instrument, the
+library it matches (by the plug-in's name, its maker or the track's name) is
+applied, and the message line says what changed. **Track > Library
+Settings**:
+
+- **Remember This Library's Settings…**: the chosen track as it's set up,
+  under the library's name (CSS, BBCSO, Spitfire Strings).
+- **Apply Its Library's Settings**: to the chosen track now.
+- **Bring In Shared Settings…** and **Share the Settings…**: one file to
+  pass between musicians. A library brought in replaces the same one.
+
+It starts empty: measure a library's delay with Fix Note Timings and Volume,
+then remember it.
+
+### Track presets and Tidy by Name
+
+**File > Track Presets > Save the Chosen Tracks as a Preset…** keeps the
+tracks as they're set up (instruments, effects, sends and their returns,
+routing, delays, ranges), without their music; a folder brings everything in
+it. Each preset in the menu adds its tracks after the chosen one.
+
+**Track > Tidy by Name** puts tracks named for orchestral instruments in
+score order, each family (Woodwinds, Brass, Percussion, Keyboards & Harp,
+Voices, Strings) in a folder of its own, which is the section's bus. Others
+stay where they are. **Rename the Chosen Tracks…** names several at once,
+numbered (Horn 1 to Horn 4); **Duplicate Several Times…** copies each chosen
+track as often as you say.
+
 ## 17. Songs, Files, Import and Export
 
 ### Saving, autosave and backups
@@ -1873,6 +2000,25 @@ Both together: the second pass, then its tail.
 
 ---
 
+### The export queue
+
+**File > Export Queue…** keeps the exports you make each time with the song:
+**Add an Export…** (a name, what, the format, bit depth, range and loudness),
+then **Export Everything…** into a folder, every time it changes. What:
+
+- **The Mix**, **Every Track**, **The MIDI**, **The Notation (MusicXML)**.
+- **Stems That Add Up to the Mix**: each track without the master's effects,
+  and one more file, **The Rest (Master and Shared Effects)**. Played
+  together, they're the mix exactly (32-bit float WAV).
+- **A Seamless Loop of the Loop Range**: what rings on after the loop's end
+  is folded back into its start, so the last sample runs into the first,
+  with loop points in the WAV; and the range with its tail beside it, for
+  game middleware that joins them itself.
+
+**File > Clean Up MusicXML's Timing** (on): MusicXML is written beat by beat
+as straight notes or triplets, whichever you played nearer, with the CC1
+line's dynamics and hairpins. Off, notes are squared to 1/32s as before.
+
 ## 18. Sync, Control Surfaces and Scripts
 
 **File > Studio > Sync and Control Surfaces…** opens the **Studio** window,
@@ -1915,6 +2061,11 @@ Protocol), which Claude Desktop, Claude Code and many other agents speak.
 3. Ask it for things: "make a bass track with Kalibre Synth and write a
    two-bar line in A minor", "put Pro-Q on the vocal and cut a bit at
    300 Hz", "loop bars 5 to 8".
+   It can rebuild a whole template too: show it a screenshot of your
+   template in another DAW, or a list of its tracks, and ask it to build it
+   in Kalibre. It makes the folders, tracks, instruments, delays and sends in
+   one undo step, puts them in score order if you ask, and saves it as a
+   template.
 
 Kalibre must be open for the agent to reach it. What you'll see:
 
@@ -1959,6 +2110,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Save | ⌘S |
 | Save As… | ⇧⌘S |
 | Save as Template… | |
+| Track Presets ▸ | |
 | Articulation Manager… | |
 | Studio ▸ Sync and Control Surfaces… | |
 | Studio ▸ AI Agents… | |
@@ -1979,6 +2131,8 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Export MusicXML… | |
 | Export a DAWproject… | |
 | Export Several at Once… | |
+| Export Queue… | |
+| Clean Up MusicXML's Timing | |
 | Export Final Cut XML… | |
 | Import Final Cut XML… | |
 
@@ -1999,6 +2153,9 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Join the Chosen Notes | | |
 | Split the Chosen Notes at the Cursor | | |
 | Transpose ▸ | | Up 12, 7, 1; Down 1, 7, 12. |
+| Double an Octave Up / Down | | A copy of each chosen note an octave away. |
+| Remove Duplicate Notes | | Notes played twice together become one. |
+| Runs ▸ | | Add a Run…, Turn the Chosen Notes into a Run, Edit the Run…, Make the Run Ordinary Notes. |
 | Join | ⌘J | The chosen clips on each track into one. |
 | Ripple Editing | | Deleting a clip pulls the later clips on its track back. |
 | Insert Bars at the Cursor… | | |
@@ -2018,11 +2175,19 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Add Clip Launcher Track | |
 | Add Cue Track | |
 | Put the Chosen Tracks in a Folder | |
+| Rename the Chosen Tracks… | |
+| Duplicate Several Times… | |
+| Tidy by Name | |
 | New Version | |
 | Add a Plug-in… | |
 | Duplicate | |
 | Delete | |
 | Arm for Recording Audio / MIDI / Audio and MIDI / MIDI Input | |
+| Carry On in the Same Combination | |
+| Playable Range… | |
+| Library Settings ▸ | |
+| Load Instruments Only When Needed | |
+| Freeze Tracks When the Computer Is Busy | |
 | Articulation Maps ▸ | |
 
 ### Transport
@@ -2031,6 +2196,8 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | --- | --- |
 | Play / Stop | Space |
 | Record | R |
+| Record at Half Speed | |
+| Quick Sample Record | |
 | Stop and Go to the Start | Home |
 | Go to the Start | Return |
 | Go to the End | End |
@@ -2068,6 +2235,8 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Section Lane | |
 | Chord Lane | |
 | Tempo Lane | |
+| Note Colours ▸ (By Track, By Velocity, By Pitch) | |
+| Chord Tones on Notes | |
 | Shade the Scale in the Piano Roll | |
 | Follow Playback | |
 | Zoom to Fit | F |

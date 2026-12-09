@@ -128,6 +128,27 @@ Every feature asked for, then the list of basic DAW features
 | Piano roll mouse rules | Yes | Exactly as asked, tested (0009), with the Select tool (0092); choosing notes as everywhere else since 16 November (0053); a new note is as long as the last one added, clicked or stretched |
 | Menus in the title bar | Yes | The Mac's menu bar (0027) |
 | Apple's guidelines and the house colours | Yes | docs/apple-hig-review.md, docs/COLOUR.md; contrast tested |
+| Ideas from ECLECTIC | Yes | Asked for on 9 December from Orchestral Tools' DAW (docs/research/ECLECTIC.md); each below |
+| Double at the octave, remove duplicate notes | Yes | Edit menu; one undo step each; tested (0157) |
+| Rename and duplicate tracks in batches | Yes | Track > Rename the Chosen Tracks… (Horn 1 to 4), Duplicate Several Times…; tested (0157) |
+| Note colours by velocity or pitch, chord tones on notes | Yes | View > Note Colours, Chord Tones on Notes; kept between songs; rendered (0157) |
+| Playable ranges | Yes | Read from the track's name (about 80 instruments, shorthands) or Track > Playable Range…; the keys outside dimmed; tested (0157) |
+| Who doubles a note | Yes | Point at a note: the tracks playing it too outlined in the arrangement and named in the message line; tested (0157) |
+| Carry On in the Same Combination | Yes, to try with a keyboard on the Mac | Track menu: the chosen note's track and its doublers chosen and armed for MIDI; tested (0157) |
+| The harmony lane | Yes | Chords typed over the chord lane (double-click), the change dragged, the notes under it revoiced: inverted, opened, closed, fitted to the chord, voice-led; tested (0158) |
+| Dynamics from CC1 | Yes | The CC1 lane's Show as Dynamics: pp to ff and hairpins; into MusicXML too; tested (0159) |
+| Clean MusicXML | Yes | Beat by beat, straight or triplets as played nearer; File > Clean Up MusicXML's Timing (on); tested (0160) |
+| Runs, arpeggios, glissandi | Yes | Edit > Runs: kept as one thing, through the song's scale, following the chords, the chords' notes, chromatic, whole tone, pentatonic, or a glissando; tested (0161). No drawing gesture (the piano roll's mouse rules, 0009) |
+| Track presets | Yes | File > Track Presets: tracks (a folder with everything in it, their returns) as set up, without music; tested (0162) |
+| Tidy by Name | Yes | Track menu: score order, a folder (bus) per family; tested (0163) |
+| Library database | Yes | Track > Library Settings: a library's map, delay and range applied when its instrument is added; remembered, shared, brought in; starts empty; tested (0164) |
+| Export queue | Yes | File > Export Queue…: exports kept with the song, done in one go; tested (0165) |
+| Stems that add up to the mix | Yes | An export queue's kind: each track without the master's effects and the rest in a file of its own; tested by cancellation (0165) |
+| Seamless game loops | Yes | An export queue's kind: the loop range's tail folded into its start, loop points in the WAV; tested (0165) |
+| Half Time Record | Yes, to try on the Mac | Transport menu: the song at half tempo while recording MIDI; tested (0166) |
+| Quick Sample Record | Yes, to try on the Mac | Transport menu: what's played kept as audio through the track's plug-ins; tested (0166) |
+| Loading and freezing as needed | Loading yes; freezing to try on the Mac | Track menu: empty tracks' instruments wait unloaded until chosen; the heaviest tracks frozen after a busy playback; tested (loading) (0167) |
+| AI agents rebuild a template | Yes, untried with Claude on the Mac | build_template, tidy_by_name, apply_library_settings, save_template; tested (0168) |
 
 ## The basic DAW features
 

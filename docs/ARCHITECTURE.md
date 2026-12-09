@@ -47,6 +47,12 @@
 | `Core/NoteSelect.*` | Notes chosen by chord degree, beat and line; Explode Chords (0075). |
 | `Core/StepInput.*` | Step input's keys and lengths (0076). |
 | `Core/DawProject.*` | DAWproject's XML, in and out; the zip is the window's (0077). |
+| `Core/NoteTools.*` | Double at the octave, duplicates, numbered names, chord tones, instruments' playable ranges by name, who doubles a note; a track's notes as they play (`songNotes`) (0157). |
+| `Core/Chords.*` | Chords typed by name, voicings (invert, open, close, fit, voice leading), the harmony lane's regions (0158). |
+| `Core/Dynamics.*` | A CC line read as pp to ff and hairpins (0159). |
+| `Core/Runs.*` | Runs as one thing: the notes made from a run, through its scale (0161). |
+| `Core/TrackPresets.*` | Track presets out and in, Tidy by Name (0162, 0163). |
+| `Core/LibraryDb.*` | The library database: settings by library, matched, applied, merged (0164). |
 | `Source/Script/LuaHost.*` | The `kalibre` Lua API (0019). |
 | `Source/Engine/` | JUCE's audio side. |
 | `Engine/Engine.*` | The audio graph built from the project, plug-in instances kept across changes, the transport and loop, rendering (0016). |
@@ -88,6 +94,7 @@
 | `App/SettingsWindows.*` | The Studio window (File > Studio) and the Keys window (Help > Keys…), settings windows of their own (0110). |
 | `App/FilePanels*` | The Mac's Open and Save panels placed near the top of the screen, in front of plug-ins' windows (0110). |
 | `App/SampleEditor`, `MetersView`, `VideoView`, `OfflineFxView` | The lower zone's sample editor, meters, video, and offline effects (0036, 0044, 0046, 0039). |
+| `App/Orchestra.cpp`, `OrchestraDialogs.*` | The Controller's side of ECLECTIC's ideas (0157-0167): note tools, the harmony lane, runs, presets, library settings, the export queue, Half Time and Quick Sample Record, loading and freezing as needed; and the questions they ask. |
 | `App/AudioEditing.cpp`, `Presets.cpp`, `ProjectFiles.cpp`, `NoteFixing.cpp` | More of the Controller: audio commands, presets and A/B, file commands, Fix Note Timings and Volume (0085). |
 | `App/LibraryView.*`, `LibraryScanner.*`, `PreviewPlayer.*`, `LibraryFolders.*` | The browser's Sounds tab: the list, the scan of the chosen folders on its own thread, previews made off the audio thread (stretched to the song, MIDI through Kalibre Synth) and handed over through `Swap`, Kalibre > Library Folders… (0094). |
 | `App/RandomSongs.cpp` | The Random button's catalogue (plug-ins, Kalibre's own, the Sounds tab's sounds), its Samplers loaded, the song put in place (0101). |
@@ -189,6 +196,8 @@ performance core, each as soon as what feeds it is done (0078).
 - Every colour comes from `Theme.h`; every word is 7:1, in every theme (0132). Read a theme colour when drawing, never keep a copy: a `setColour` on a component is set again in `lookAndFeelChanged`. Words on a track's colour go on `theme::underWords`.
 - The graph's ends take their channel count when it's prepared: prepare it before wiring a different number of outputs (a surround render was silent until it did).
 - The wiring's key holds each device node's own number, so a device replaced under the same id is rewired.
+- Loading as needed (0167): the engine is synced with `Controller::syncCopy()` when tracks are parked, a copy with their devices off; the song keeps them on. Anything that syncs goes through `syncEngine`, which stores the settings of what's about to be unloaded first.
+- Half Time Record (0166) halves `project.tempo` outside the undo history while the take lasts; `finishRecording` puts it back (`endHalfTime`) before the take is applied, so no undo step holds the halved tempo.
 - `main` is Kalibre's own (Main.cpp): with `--kalibre-scan` it's the scanner's helper and never starts the app. Test programs that scan do the same.
 - A track's `devices` are its active version's; the others' wait in their versions under the same ids, as settings only: the engine makes instances for the playing version alone, keyed by (version, device) (0050, 0103). `Project::device` finds only the playing ones.
 - Song versions (0103): the playing one is the `Project`; the other is `otherVersion`, its saved JSON. Their devices share numbers, so a change of `songId` makes the Controller call `Engine::newSong` before syncing. `Controller::storeDeviceStates` before anything that stores or switches.

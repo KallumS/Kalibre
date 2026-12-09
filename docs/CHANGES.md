@@ -11,6 +11,38 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 9 December 2026
 
+- New: ideas from ECLECTIC, in Kalibre's way (decisions 0157-0168):
+  - **Edit > Double an Octave Up / Down** and **Remove Duplicate Notes**;
+    **Track > Rename the Chosen Tracks…** (Horn 1 to 4) and **Duplicate
+    Several Times…**.
+  - **View > Note Colours** (by track, velocity or pitch) and **Chord Tones
+    on Notes** (R, 3, b3, 5, b7… on each note).
+  - **Playable ranges**: the keys an instrument can't play dimmed, read from
+    the track's name, or set with **Track > Playable Range…**.
+  - **Who doubles a note**: point at a note, and the tracks playing it too
+    are outlined in the arrangement and named in the message line. **Track
+    > Carry On in the Same Combination** arms them all for what's next.
+  - **The harmony lane**: double-click the chord lane to type a chord
+    (Cm7, C/E); drag the change between two; right-click to revoice the
+    notes under it (invert, open, close, fit to the chord, smooth voice
+    leading).
+  - **Dynamics**: the CC1 lane's **Show as Dynamics** writes it as pp to ff
+    with hairpins, and MusicXML carries them.
+  - **MusicXML written clean**: beat by beat, straight or triplets, as
+    played nearer (**File > Clean Up MusicXML's Timing**, on).
+  - **Edit > Runs**: scale runs, arpeggios and glissandi as one thing, kept
+    to change later, through the song's scale, the chords, whole tone,
+    pentatonic or chromatic.
+  - **File > Track Presets**, **Track > Tidy by Name** (score order, a
+    folder per section), **Track > Library Settings** (a library's map,
+    delay and range, applied when its instrument is added, shared).
+  - **File > Export Queue…**: exports kept with the song, done in one go;
+    stems that add up to the mix exactly; seamless game loops.
+  - **Transport > Record at Half Speed** and **Quick Sample Record**.
+  - **Track > Load Instruments Only When Needed** and **Freeze Tracks When
+    the Computer Is Busy**.
+  - AI agents: `build_template`, `tidy_by_name`, `apply_library_settings`,
+    `save_template`: a template rebuilt from a description of one.
 - New: `docs/research/ECLECTIC.md`, ideas from Orchestral Tools' new DAW
   ECLECTIC that could come to Kalibre, best fits first, with a link to
   every page of its manual, and what its features page adds. Nothing in
