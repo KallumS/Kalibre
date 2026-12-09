@@ -526,6 +526,9 @@ struct Track
     // The notes its instrument can play (decision 0157), MIDI numbers; -1: as its name says
     // (notetools::rangeOf). The piano roll dims the keys outside it.
     int rangeLow = -1, rangeHigh = -1;
+    // Never unloaded or frozen for you when loading and freezing as needed are
+    // on (decision 0167): the header's Keep Loaded button.
+    bool keepLoaded = false;
 
     TrackVersion& version()             { return versions[static_cast<size_t> (std::clamp (activeVersion, 0, static_cast<int> (versions.size()) - 1))]; }
     const TrackVersion& version() const { return versions[static_cast<size_t> (std::clamp (activeVersion, 0, static_cast<int> (versions.size()) - 1))]; }

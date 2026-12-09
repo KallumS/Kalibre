@@ -9,6 +9,9 @@
 #include "Controller.h"
 #include "Edit.h"
 #include "Engine.h"
+#include "OrchestraDialogs.h"
+#include "PianoRoll.h"
+#include "Arrange.h"
 #include "PluginManager.h"
 #include "ProjectFile.h"
 
@@ -333,6 +336,81 @@ TEST ("loading as needed: an empty track's instrument waits unloaded until it's 
     c.adaptiveLoading = false;
 }
 
+TEST ("keep loaded: a track's header button stops it being unloaded or frozen for you, one undo step, kept with the song")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id playing = edit::addTrack (c.project, TrackKind::Track, "Piano");
+    const Id empty = edit::addTrack (c.project, TrackKind::Track, "Celesta");
+    edit::addDevice (c.project, playing, synth(), DeviceRole::Instrument);
+    const Id d2 = edit::addDevice (c.project, empty, synth(), DeviceRole::Instrument);
+    edit::addMidiClip (c.project, playing, 0, PPQ * 4);
+    c.focusTrack = playing;
+    c.selectedTracks = { playing };
+    c.adaptiveLoading = c.adaptiveFreezing = false;   // whatever was kept from before
+    c.refresh();
+    Arrange arrange (c);
+    arrange.setSize (1200, 500);
+    arrange.resized();
+    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    auto button = [&] (Id track) -> Button*
+    {
+        Button* found = nullptr;
+        std::function<void (Component&)> find = [&] (Component& comp)
+        {
+            for (auto* ch : comp.getChildren())
+                if (auto* h = dynamic_cast<TrackHeader*> (ch); h && h->id == track)
+                {
+                    for (auto* b : h->getChildren())
+                        if (auto* btn = dynamic_cast<Button*> (b); btn && btn->getTitle() == "Keep Loaded") found = btn;
+                }
+                else find (*ch);
+        };
+        find (arrange);
+        return found;
+    };
+    auto* keep = button (empty);
+    CHECK (keep != nullptr);
+    if (! keep) return;
+    CHECK (! keep->isVisible());   // only while loading or freezing as needed is on
+    c.setAdaptiveLoading (true);
+    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    CHECK (keep->isVisible());
+    CHECK (! keep->getToggleState());
+    // Only where it could act: the Piano has clips, and freezing is off.
+    CHECK (button (playing) != nullptr && ! button (playing)->isVisible());
+    CHECK (engine.instance (d2) == nullptr);
+    keep->triggerClick();
+    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    CHECK (c.project.track (empty)->keepLoaded);
+    CHECK (keep->getToggleState());
+    CHECK (c.parked.empty());
+    CHECK (engine.instance (d2) != nullptr);
+    CHECK_EQ (c.history.undoLabel(), std::string ("Keep Loaded"));
+    CHECK (c.trackFootnote (empty) != "Unloaded until chosen");
+    // Kept with the song.
+    auto back = file::load (file::save (c.project));
+    CHECK (back.has_value() && back->track (empty) != nullptr && back->track (empty)->keepLoaded);
+    // Not frozen when the computer is busy, either.
+    c.adaptiveFreezing = true;
+    c.busiestLoad = 0.95;
+    c.trackPeakLoad = { { playing, 0.1 }, { empty, 0.8 } };
+    edit::addMidiClip (c.project, empty, 0, PPQ * 4);
+    c.refresh();
+    c.freezeWhatsHeaviest();
+    CHECK (! c.project.track (empty)->frozen);
+    // Undone: it waits unloaded again (with no clip).
+    c.adaptiveFreezing = false;
+    c.undo();
+    c.undo();
+    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    CHECK (! c.project.track (empty)->keepLoaded);
+    CHECK (engine.instance (d2) == nullptr);
+    c.setAdaptiveLoading (false);
+}
+
 TEST ("library database: an instrument added to a track gets its library's settings")
 {
     PluginManager plugins;
@@ -493,6 +571,92 @@ TEST ("UAT 9 December: the export queue keeps a warning, writes every track's no
     // Taken out of the queue: said, with Undo.
     c.apply ("Take Out of the Export Queue", [] (Project& p) { p.exportQueue.pop_back(); });
     CHECK_EQ (c.project.exportQueue.size(), (size_t) 2);
+}
+
+TEST ("UAT 9 December: the export queue's window and its buttons stay put however long the queue")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    struct Shape { juce::Rectangle<int> window; std::vector<juce::Rectangle<int>> buttons; std::vector<bool> on; };
+    auto shape = [&c]
+    {
+        std::unique_ptr<AlertWindow> w (orchestra::exportQueueWindow (c));
+        Shape s;
+        s.window = w->getBounds();
+        for (int i = 0; i < w->getNumChildComponents(); ++i)
+            if (auto* b = dynamic_cast<TextButton*> (w->getChildComponent (i)))
+            {
+                s.buttons.push_back (b->getBounds());
+                s.on.push_back (b->isEnabled());
+            }
+        for (int i = w->getNumCustomComponents(); --i >= 0;) delete w->getCustomComponent (i);
+        return s;
+    };
+    const auto empty = shape();
+    ExportJob a; a.name = "Mix";
+    c.project.exportQueue = { a };
+    const auto one = shape();
+    ExportJob b; b.name = "Every Track Through the Master, for the Film's Dubbing Stage at the End of the Week";
+    b.what = ExportJob::What::EveryTrack;
+    for (int i = 0; i < 14; ++i) c.project.exportQueue.push_back (b);
+    const auto many = shape();
+    CHECK_EQ (empty.buttons.size(), (size_t) 4);
+    CHECK ((empty.window.getWidth() == one.window.getWidth() && one.window.getWidth() == many.window.getWidth()));
+    CHECK ((empty.window.getHeight() == one.window.getHeight() && one.window.getHeight() == many.window.getHeight()));
+    CHECK ((empty.buttons == one.buttons && one.buttons == many.buttons));
+    // With nothing queued, Take the Last One Out and Export Everything are there, dimmed.
+    CHECK ((empty.on == std::vector<bool> { true, false, false, true }));
+    CHECK ((many.on == std::vector<bool> { true, true, true, true }));
+}
+
+TEST ("UAT 9 December: the piano roll scrolls to show notes moved or added out of view, and only then")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Violins");
+    const Id clip = edit::addMidiClip (c.project, t, 0, PPQ * 64);
+    Note a; a.start = 0; a.length = PPQ; a.pitch = 60; a.velocity = 90;
+    edit::addNote (c.project, clip, a);
+    c.refresh();
+    c.selectClip (clip);
+    PianoRoll roll (c);
+    roll.setSize (1000, 700);
+    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    roll.showClip();
+    roll.timeline.pixelsPerTick = 0.2;   // zoomed in: about four bars shown
+    roll.timeline.startTick = 0;
+    roll.scrollPitch = 72;
+    auto shown = [&] (Tick start, int pitch)
+    {
+        const auto area = roll.notesShown();
+        const float x = roll.timeline.x (start);
+        const float top = (roll.scrollPitch - (float) pitch) * roll.rowHeight;
+        return x >= 0 && x < (float) area.getWidth() && top >= 0 && top + roll.rowHeight <= (float) area.getHeight();
+    };
+    auto change = [&] (const char* what, std::function<void (MidiData&)> f)
+    {
+        c.apply (what, [&] (Project& p) { f (p.clip (clip)->midi); });
+        MessageManager::getInstance()->runDispatchLoopUntil (20);
+    };
+    CHECK (shown (0, 60));
+    const Id first = c.project.clip (clip)->midi.notes.front().id;
+    // Moved far later and higher: the view follows it.
+    change ("Move Notes", [&] (MidiData& m) { for (auto& n : m.notes) if (n.id == first) { n.start = PPQ * 40; n.pitch = 100; } });
+    CHECK (shown (PPQ * 40, 100));
+    // Added far lower, back near the start (octave doubling, a run, a paste).
+    change ("Add Notes", [&] (MidiData& m) { Note b; b.id = 9001; b.start = PPQ * 2; b.length = PPQ; b.pitch = 12; m.notes.push_back (b); });
+    CHECK (shown (PPQ * 2, 12));
+    // Changed but not moved, or added where it's seen: the view stays.
+    const double start = roll.timeline.startTick;
+    const float top = roll.scrollPitch;
+    change ("Velocity", [&] (MidiData& m) { for (auto& n : m.notes) n.velocity = 20; });
+    change ("Add Notes", [&] (MidiData& m) { Note b; b.id = 9002; b.start = PPQ * 3; b.length = PPQ; b.pitch = 14; m.notes.push_back (b); });
+    CHECK_EQ (roll.timeline.startTick, start);
+    CHECK_EQ (roll.scrollPitch, top);
 }
 
 TEST ("UAT 9 December: a track waiting unloaded says so on its header")

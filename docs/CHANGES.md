@@ -57,6 +57,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
     Remember This Library's Settings… offers the instrument's name; a track
     waiting unloaded says "Unloaded until chosen"; revoicing leaves a
     melody's single notes alone.
+- New: **Keep Loaded**, an **L** on a track's header while loading or
+  freezing as needed is on: lit, that track is never unloaded or frozen for
+  you; kept with the song (0170).
+- Changed: the export queue's window stays one size, its list scrolling,
+  and its buttons stay where they are, dimmed when there's nothing to do
+  (0170).
+- Changed: the piano roll scrolls to show notes moved or added out of view
+  (0170).
 - New: `docs/research/ECLECTIC.md`, ideas from Orchestral Tools' new DAW
   ECLECTIC that could come to Kalibre, best fits first, with a link to
   every page of its manual, and what its features page adds. Nothing in

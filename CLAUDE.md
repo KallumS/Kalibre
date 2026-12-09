@@ -32,7 +32,9 @@ small note tools, note colours and chord tones, playable ranges, who
 doubles a note, the harmony lane, dynamics from CC1, clean MusicXML, runs,
 track presets, Tidy by Name, the library database, the export queue (stems
 that add up, seamless loops), Half Time and Quick Sample Record, loading
-and freezing as needed, agents building templates. The last session's
+and freezing as needed, agents building templates; then a UAT song made
+with them (0169) and the musician's answers to it (0170: Keep Loaded, the
+queue's buttons stay put, the piano roll follows notes). The last session's
 record says what was done, what needs trying by hand, and where it stands:
 [`docs/sessions/2026-12-09.md`](docs/sessions/2026-12-09.md). Read it first.
 Kalibre Player (KallumS/Kalibre-Music-Player) is the player made from Kalibre;

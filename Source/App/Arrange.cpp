@@ -18,7 +18,7 @@ static Colour trackColour (const Track& t) { return Colour (t.colour); }
 //==============================================================================
 TrackHeader::TrackHeader (Arrange& a, Controller& ctrl, Id track) : id (track), arrange (a), c (ctrl)
 {
-    for (theme::HouseButton* b : std::initializer_list<theme::HouseButton*> { &version, &io, &mute, &solo, &arm, &fold }) addAndMakeVisible (b);
+    for (theme::HouseButton* b : std::initializer_list<theme::HouseButton*> { &version, &io, &mute, &solo, &arm, &keep, &fold }) addAndMakeVisible (b);
     io.setTitle ("Inputs and Outputs");
     io.onClick = [this] { if (c.optionAdds (id)) { refreshButtons(); return; } routingMenu(); };
     addAndMakeVisible (name);
@@ -34,6 +34,12 @@ TrackHeader::TrackHeader (Arrange& a, Controller& ctrl, Id track) : id (track), 
     solo.setTitle ("Solo");
     arm.setTitle ("Arm for Recording");
     fold.setTitle ("Fold");
+    keep.setTitle ("Keep Loaded");
+    keep.onClick = [this]
+    {
+        if (c.optionAdds (id)) { refreshButtons(); return; }
+        c.apply ("Keep Loaded", [this] (Project& p) { if (auto* t = p.track (id)) t->keepLoaded = ! t->keepLoaded; });
+    };
     version.setTitle ("Versions");
     // Option-click on any of them adds the track to the selection instead (decision 0053).
     mute.onClick = [this] { if (c.optionAdds (id)) { refreshButtons(); return; } c.apply ("Mute", [this] (Project& p) { if (auto* t = p.track (id)) t->mute = ! t->mute; }); };
@@ -86,6 +92,10 @@ void TrackHeader::update (const Track& t)
     io.setVisible (t.kind != TrackKind::Master);
     io.setTip (routingWords (t));
     fold.setVisible (t.isFolder());
+    keep.setVisible (c.mayUnload (t));
+    keep.setToggleState (t.keepLoaded, dontSendNotification);
+    keep.setTip (t.keepLoaded ? "Keep Loaded. On: this track's plug-ins are never unloaded or frozen for you. Click to let them be again."
+                              : "Keep Loaded. Click so this track's plug-ins are never unloaded or frozen for you.");
     fold.setButtonText (t.collapsed ? String::fromUTF8 ("\xe2\x96\xb8") : String::fromUTF8 ("\xe2\x96\xbe"));
     depth = c.project.depth (t.id);
     resized();
@@ -134,7 +144,7 @@ void TrackHeader::resized()
     auto top = r.removeFromTop (theme::px (theme::smallControl));
     if (fold.isVisible()) { fold.setBounds (top.removeFromLeft (theme::px (22))); top.removeFromLeft (2); }
     const int b = theme::px (22);
-    for (theme::HouseButton* btn : std::initializer_list<theme::HouseButton*> { &arm, &solo, &mute })
+    for (theme::HouseButton* btn : std::initializer_list<theme::HouseButton*> { &arm, &solo, &mute, &keep })
         if (btn->isVisible()) { btn->setBounds (top.removeFromRight (b)); top.removeFromRight (2); }
     if (io.isVisible()) { io.setBounds (top.removeFromRight (theme::px (30))); top.removeFromRight (2); }
     if (version.isVisible()) { version.setBounds (top.removeFromRight (theme::px (30))); top.removeFromRight (4); }

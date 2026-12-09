@@ -25,6 +25,11 @@ void typeChord (Controller&, Tick start, Tick end, const juce::String& now);
 juce::PopupMenu revoiceMenu (Controller&, Tick from, Tick to, bool typed);
 // The export queue: what's in it, to add to, take from, or do.
 void exportQueue (Controller&, std::unique_ptr<juce::FileChooser>&);
+// Its window, not yet shown: the same size and the same buttons in the same
+// places however long the queue or its names (the UAT: a blind click landed on
+// Take the Last One Out once the list had widened it). Delete its custom
+// components with it.
+juce::AlertWindow* exportQueueWindow (const Controller&);
 void rememberLibrary (Controller&);
 void importLibrary (Controller&, std::unique_ptr<juce::FileChooser>&);
 void shareLibrary (Controller&, std::unique_ptr<juce::FileChooser>&);

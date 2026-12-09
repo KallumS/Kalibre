@@ -68,6 +68,8 @@ private:
         void mouseDown (const juce::MouseEvent& e) override { right = e.mods.isPopupMenu(); shift = e.mods.isShiftDown(); HouseButton::mouseDown (e); }
     };
     ArmButton arm { "R", "Arm for recording.", true };
+    // Loading and freezing as needed (0167): lit, the track is never unloaded or frozen for you.
+    theme::HouseButton keep { "L", "Keep Loaded. Click so this track's plug-ins are never unloaded or frozen for you.", true };
     theme::HouseButton fold { juce::String::fromUTF8 ("\xe2\x96\xbe"), "Fold the folder shut, or open it." };
     juce::Label name;
     int depth = 0;

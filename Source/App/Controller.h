@@ -610,6 +610,9 @@ public:
     std::set<Id> parked;                 // tracks whose plug-ins wait unloaded
     std::set<Id> autoFrozen;             // tracks frozen because the computer was busy
     std::set<Id> tracksToPark() const;
+    // Whether loading or freezing as needed, as they're set, could act on the
+    // track: its header shows Keep Loaded only then, so names keep their room.
+    bool mayUnload (const Track&) const;
     void setAdaptiveLoading (bool);
     void setAdaptiveFreezing (bool);
     void freezeWhatsHeaviest();          // after a busy playback: the heaviest tracks not being worked on

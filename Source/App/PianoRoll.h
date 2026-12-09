@@ -90,6 +90,11 @@ private:
     juce::uint64 tonesFor = 0;
     juce::Point<int> downAt;
     bool pastThreshold = false;
+    // Where each note was when last seen, so notes moved or added out of view
+    // can be scrolled to (the UAT, decision 0169).
+    std::map<Id, std::pair<Tick, int>> seen;
+    Id seenClip = 0;
+    void followChanges();
 
     int keyboardWidth() const { return theme::px (56); }
     int rulerHeight() const { return theme::px (20); }

@@ -692,7 +692,7 @@ std::set<Id> Controller::tracksToPark() const
     }
     for (auto& t : project.tracks)
     {
-        if (t.kind != TrackKind::Track || t.armed || t.frozen || fed.count (t.id)) continue;
+        if (t.kind != TrackKind::Track || t.armed || t.frozen || t.keepLoaded || fed.count (t.id)) continue;
         if (t.id == focusTrack || std::find (selectedTracks.begin(), selectedTracks.end(), t.id) != selectedTracks.end()) continue;
         if (! t.clips().empty()) continue;
         const bool hasInstrument = std::any_of (t.devices.begin(), t.devices.end(), [] (const Device& d) { return d.role == DeviceRole::Instrument && d.active; });
@@ -701,6 +701,15 @@ std::set<Id> Controller::tracksToPark() const
         if (std::none_of (t.devices.begin(), t.devices.end(), [&] (const Device& d) { return sourcedDevices.count (d.id) > 0; })) out.insert (t.id);
     }
     return out;
+}
+
+bool Controller::mayUnload (const Track& t) const
+{
+    if (t.keepLoaded) return adaptiveLoading || adaptiveFreezing;   // so it can be let go again
+    if (t.kind != TrackKind::Track) return false;
+    const auto has = [&t] (auto&& f) { return std::any_of (t.devices.begin(), t.devices.end(), f); };
+    if (adaptiveLoading && t.clips().empty() && has ([] (const Device& d) { return d.role == DeviceRole::Instrument && d.active; })) return true;
+    return adaptiveFreezing && ! t.clips().empty() && has ([] (const Device& d) { return d.active && d.role != DeviceRole::MidiFx; });
 }
 
 Project Controller::syncCopy() const
@@ -738,7 +747,7 @@ void Controller::freezeWhatsHeaviest()
     for (auto& [id, load] : trackPeakLoad)
     {
         const auto* t = project.track (id);
-        if (! t || ! t->holdsClips() || t->frozen || t->armed || t->clips().empty() || id == focusTrack) continue;
+        if (! t || ! t->holdsClips() || t->frozen || t->armed || t->keepLoaded || t->clips().empty() || id == focusTrack) continue;
         if (std::find (selectedTracks.begin(), selectedTracks.end(), id) != selectedTracks.end()) continue;
         if (std::none_of (t->devices.begin(), t->devices.end(), [] (const Device& d) { return d.active && d.role != DeviceRole::MidiFx; })) continue;
         heavy.push_back ({ load, id });

@@ -142,12 +142,12 @@ Every feature asked for, then the list of basic DAW features
 | Track presets | Yes | File > Track Presets: tracks (a folder with everything in it, their returns) as set up, without music; tested (0162) |
 | Tidy by Name | Yes | Track menu: score order, a folder (bus) per family; tested (0163) |
 | Library database | Yes | Track > Library Settings: a library's map, delay and range applied when its instrument is added; remembered, shared, brought in; starts empty; tested (0164) |
-| Export queue | Yes | File > Export Queue…: exports kept with the song, done in one go; tested (0165) |
+| Export queue | Yes | File > Export Queue…: exports kept with the song, done in one go; its window and buttons stay put however long the queue; tested (0165, 0170) |
 | Stems that add up to the mix | Yes | An export queue's kind: each track without the master's effects and the rest in a file of its own; tested by cancellation (0165) |
 | Seamless game loops | Yes | An export queue's kind: the loop range's tail folded into its start, loop points in the WAV; tested (0165) |
 | Half Time Record | Yes, to try on the Mac | Transport menu: the song at half tempo while recording MIDI; tested (0166) |
 | Quick Sample Record | Yes, to try on the Mac | Transport menu: what's played kept as audio through the track's plug-ins; tested (0166) |
-| Loading and freezing as needed | Loading yes; freezing to try on the Mac | Track menu: empty tracks' instruments wait unloaded until chosen; the heaviest tracks frozen after a busy playback; tested (loading) (0167) |
+| Loading and freezing as needed | Loading yes; freezing to try on the Mac | Track menu: empty tracks' instruments wait unloaded until chosen; the heaviest tracks frozen after a busy playback; the header's Keep Loaded (L) exempts a track; tested (loading, Keep Loaded) (0167, 0170) |
 | AI agents rebuild a template | Yes, untried with Claude on the Mac | build_template, tidy_by_name, apply_library_settings, save_template; tested (0168) |
 
 ## The basic DAW features

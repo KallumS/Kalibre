@@ -105,7 +105,53 @@ void PianoRoll::showClip()
     if (lo > hi) { lo = 48; hi = 72; }
     const float rows = (float) area.getHeight() / rowHeight;
     scrollPitch = jlimit (rows, 127.0f, (float) (lo + hi) * 0.5f + rows * 0.5f);
+    seenClip = 0;
+    followChanges();   // remembers where the notes are, without scrolling
     repaint();
+}
+
+// Notes moved or added since last seen (by a key, a command, Undo, an agent)
+// that are out of view: the view scrolls the least it can to show them,
+// their starts and their rows (the UAT, decision 0169). Not while the mouse is
+// down here: a drag shows its own notes.
+void PianoRoll::followChanges()
+{
+    const auto* clip = c.project.clip (c.selectedClip);
+    if (! clip) { seen.clear(); seenClip = 0; return; }
+    const bool same = seenClip == clip->id;
+    std::map<Id, std::pair<Tick, int>> now;
+    Tick lo = std::numeric_limits<Tick>::max(), hi = std::numeric_limits<Tick>::min();
+    int low = 128, high = -1;
+    for (auto& n : clip->midi.notes)
+    {
+        const std::pair<Tick, int> at { n.start, n.pitch };
+        now[n.id] = at;
+        if (! same) continue;
+        if (auto it = seen.find (n.id); it != seen.end() && it->second == at) continue;
+        lo = std::min (lo, n.start);
+        hi = std::max (hi, n.start + std::min<Tick> (n.length, PPQ / 2));
+        low = std::min (low, n.pitch);
+        high = std::max (high, n.pitch);
+    }
+    seen = std::move (now);
+    seenClip = clip->id;
+    const auto area = noteArea();
+    if (high < 0 || isMouseButtonDown() || area.isEmpty()) return;
+
+    // Across: the starts, a little in from the edges.
+    const double shown = (double) area.getWidth() / timeline.pixelsPerTick, margin = shown * 0.05;
+    const double a = (double) (base() + lo), b = (double) (base() + hi);
+    double s = timeline.startTick;
+    if (a < s || b > s + shown)
+        s = (b - a + 2 * margin >= shown || a < s) ? a - margin : b + margin - shown;
+    timeline.startTick = std::max (0.0, s);
+
+    // Up and down: their rows, two rows in from the edges.
+    const float rows = (float) area.getHeight() / rowHeight;
+    float top = scrollPitch;
+    if ((float) high > top || (float) low < top - rows + 1)
+        top = ((float) (high - low) + 5 >= rows || (float) high > top) ? (float) high + 2 : (float) low - 2 + rows - 1;
+    scrollPitch = jlimit (rows, 127.0f, top);
 }
 
 void PianoRoll::resized()
@@ -118,6 +164,7 @@ void PianoRoll::resized()
 void PianoRoll::changeListenerCallback (ChangeBroadcaster*)
 {
     if (shownClip != c.selectedClip) showClip();
+    else followChanges();
     lanes.setBounds (getLocalBounds().removeFromBottom (ccHeight()));
     lanes.repaint();
     repaint();

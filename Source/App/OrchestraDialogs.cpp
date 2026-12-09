@@ -236,31 +236,74 @@ void addExport (Controller& c, std::function<void()> then)
 }
 } // namespace
 
+namespace
+{
+// The queue, a line an export, in a list of a fixed size that scrolls when the
+// queue is long: the window and its buttons stay where they are, however many
+// exports or how long their names (the UAT, decision 0169).
+struct QueueList : public Viewport
+{
+    static constexpr int rowHeight = 22, rows = 8, width = 460;
+
+    struct Lines : public Component
+    {
+        StringArray lines;
+        void paint (Graphics& g) override
+        {
+            auto& lf = getLookAndFeel();
+            g.setColour (lf.findColour (AlertWindow::textColourId));
+            g.setFont (lf.getAlertWindowMessageFont());
+            for (int i = 0; i < lines.size(); ++i)
+                g.drawText (lines[i], 4, i * rowHeight, getWidth() - 8, rowHeight, Justification::centredLeft, true);
+        }
+    };
+
+    explicit QueueList (const StringArray& lines)
+    {
+        auto* l = new Lines();
+        l->lines = lines;
+        l->setSize (width - getScrollBarThickness(), jmax (1, lines.size()) * rowHeight);
+        setViewedComponent (l, true);
+        setScrollBarsShown (true, false);
+        setSize (width, rows * rowHeight);
+        setTitle ("Exports");
+    }
+};
+} // namespace
+
+AlertWindow* exportQueueWindow (const Controller& c)
+{
+    StringArray lines;
+    for (auto& j : c.project.exportQueue) lines.add (String (lines.size() + 1) + ". " + describe (j));
+    if (lines.isEmpty()) lines.add ("Nothing yet.");
+    auto* w = ask ("Export Queue", "The exports you make each time (the mix, the stems, a loop), done again in one go.");
+    w->addCustomComponent (new QueueList (lines));
+    // Always the same four buttons, so each stays where it is; dimmed when there's nothing to do.
+    const bool any = ! c.project.exportQueue.empty();
+    w->addButton ("Add an Export" + ellipsis, 1);
+    w->addButton ("Take the Last One Out", 2);
+    w->addButton ("Export Everything" + ellipsis, 3, KeyPress (KeyPress::returnKey));
+    w->addButton ("Close", 0, KeyPress (KeyPress::escapeKey));
+    w->getButton (1)->setEnabled (any);
+    w->getButton (2)->setEnabled (any);
+    return w;
+}
+
 void exportQueue (Controller& c, std::unique_ptr<FileChooser>& chooser)
 {
-    String list;
-    int i = 0;
-    for (auto& j : c.project.exportQueue) list << ++i << ". " << describe (j) << "\n";
-    if (list.isEmpty()) list = "Nothing yet. Add the exports you make each time (the mix, the stems, a loop) and do them all again in one go.\n";
-    auto* w = ask ("Export Queue", list);
-    w->addButton ("Add an Export" + ellipsis, 1);
-    if (! c.project.exportQueue.empty())
+    auto* w = exportQueueWindow (c);
+    ui::present (w, ModalCallbackFunction::create ([&c, &chooser, w] (int r)
     {
-        w->addButton ("Take the Last One Out", 2);
-        w->addButton ("Export Everything" + ellipsis, 3, KeyPress (KeyPress::returnKey));
-    }
-    w->addButton ("Close", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([&c, &chooser] (int r)
-    {
+        for (int k = w->getNumCustomComponents(); --k >= 0;) delete w->getCustomComponent (k);
         if (r == 1) addExport (c, [&c, &chooser] { exportQueue (c, chooser); });
-        if (r == 2)
+        if (r == 2 && ! c.project.exportQueue.empty())
         {
             const String gone = c.project.exportQueue.empty() ? String() : String (c.project.exportQueue.back().name);
             c.apply ("Take Out of the Export Queue", [] (Project& p) { if (! p.exportQueue.empty()) p.exportQueue.pop_back(); });
             c.say ("Took " + gone.quoted() + " out of the export queue.", false, true);   // with Undo (the UAT)
             exportQueue (c, chooser);
         }
-        if (r == 3)
+        if (r == 3 && ! c.project.exportQueue.empty())
         {
             chooser = std::make_unique<FileChooser> ("Choose where the exports go", c.projectFolder());
             chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories, [&c] (const FileChooser& fc)

@@ -717,6 +717,9 @@ lane shows and sets; in Drums and Steps it's a button on the bar.
 
 ![The piano roll, with the scale shaded](guide/piano-roll.png)
 
+When notes are moved or added out of view (a key, a command, Undo, an AI
+agent), the piano roll scrolls just enough to show them.
+
 **The mouse rules** (with the Select tool):
 
 | Do | To |
@@ -1097,6 +1100,13 @@ wait busily, so a fanless Mac stays cool and its plug-ins at full speed.
   near the computer's limit, the heaviest tracks you aren't working on are
   frozen once it stops (it plays their audio instead of their plug-ins).
   Choose a frozen track to unfreeze it.
+- **Keep Loaded**: while either is on, a track either could act on has an
+  **L** on its header. Click it (it lights) and that track is never
+  unloaded or frozen for you: an instrument you want ready to play the
+  moment you reach for it. Click again to let it be. It's kept with the
+  song, and Undo takes it back.
+
+![Loading as needed on: the Keys kept loaded](guide/keep-loaded.png)
 
 ## 9. Kalibre's Own Devices
 
@@ -2007,6 +2017,11 @@ Both together: the second pass, then its tail.
 ### The export queue
 
 **File > Export Queue…** keeps the exports you make each time with the song.
+Its window stays one size and its buttons stay where they are, however long
+the queue: the list scrolls.
+
+![The export queue](guide/export-queue.png)
+
 When they're done, the message line says if any of them warned (a mix that
 clips). The notation is every track with notes, whatever's chosen.
 **Add an Export…** (a name, what, the format, bit depth, range and loudness),

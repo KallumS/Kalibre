@@ -37,4 +37,6 @@ Each fixed with a test that failed first:
 Left as they are, for the musician to say: the queue's buttons move as its
 list widens; the piano roll doesn't scroll to notes moved or added out of
 view; a chromatic note spelt from the song's scale (A7's C♯ as D♭ in D
-minor); the header's menu lacks the new track items.
+minor); the header's menu lacks the new track items. The musician's
+answers: 0170 (the buttons stay put, the piano roll follows, the header's
+menu stays as it is).
