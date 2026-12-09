@@ -463,6 +463,7 @@ TEST ("UAT 9 December: the export queue keeps a warning, writes every track's no
     edit::addClip (c.project, loud, audioClip (clickFile ("queue-loud", 0.2), 0, PPQ * 4));
     edit::addDevice (c.project, loud, gain (12.0f), DeviceRole::AudioFx);   // clips a 24-bit mix
     edit::addTrack (c.project, TrackKind::Track, "Empty");
+    edit::addTrack (c.project, TrackKind::Return, "Hall");   // a return nothing is sent to: no file
     std::vector<Id> midi;
     for (auto* name : { "Flute", "Oboe", "Cello" })
     {
@@ -487,6 +488,7 @@ TEST ("UAT 9 December: the export queue keeps a warning, writes every track's no
     StringArray names;
     for (auto& f : files) names.add (f.getFileNameWithoutExtension());
     CHECK (! names.contains ("Empty"));
+    CHECK (! names.contains ("Hall"));
     CHECK (names.contains ("Loud"));
     // Taken out of the queue: said, with Undo.
     c.apply ("Take Out of the Export Queue", [] (Project& p) { p.exportQueue.pop_back(); });

@@ -564,8 +564,9 @@ bool Controller::exportJob (const ExportJob& j, const File& folder)
                 double r2 = 0;
                 if (! readAudio (out, stem, r2)) continue;
                 // A track with nothing to play (a return heard only through what sends to it, an
-                // empty track) isn't a file of its own: silence adds nothing (the UAT).
-                if (stem.getMagnitude (0, stem.getNumSamples()) == 0.0f) { out.deleteFile(); continue; }
+                // empty track) isn't a file of its own: silence adds nothing (the UAT). Silent is
+                // under -120 dBFS: an idle reverb on a return leaves 1e-16 everywhere.
+                if (stem.getMagnitude (0, stem.getNumSamples()) < 1.0e-6f) { out.deleteFile(); continue; }
                 for (int ch = 0; ch < mix.getNumChannels(); ++ch)
                     for (int i = 0; i < jmin (mix.getNumSamples(), stem.getNumSamples()); ++i)
                         total[(size_t) ch * (size_t) mix.getNumSamples() + (size_t) i] += stem.getSample (jmin (ch, stem.getNumChannels() - 1), i);
