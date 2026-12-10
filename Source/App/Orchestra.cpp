@@ -940,7 +940,7 @@ void Controller::playedChord()
     apply ("Play a Chord", [&] (Project& p) { r = playchords::apply (p, clips, slot, played); });
     const String where = String (project.tempo.formatBarBeat (slot.start));
     String said = (r.name.empty() ? String ("A chord") : String (r.name)) + " at " + where + ".";
-    if (r.midiChords == 0 && r.audioPieces == 0) said = "Nothing to revoice at " + where + ": play two notes or more for MIDI chords.";
+    if (r.midiNotes == 0 && r.audioPieces == 0) said = "Nothing to revoice at " + where + ": play two notes or more for MIDI chords.";
     else if (r.audioPieces > 0) said << " The audio there moved " << (r.semitones > 0 ? "up " : "down ") << std::abs (r.semitones) << (std::abs (r.semitones) == 1 ? " semitone." : " semitones.");
     if (! engine.isPlaying())
     {

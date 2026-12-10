@@ -46,7 +46,7 @@ TEST ("played chords: a chord played revoices the slot's chords to it, an invers
     const auto list = playchords::slots (p, { clip }, 0, PPQ * 8);
     // A minor played over the first bar: every note to A, C or E, near where it was.
     auto r = playchords::apply (p, { clip }, list[0], { 57, 60, 64 });
-    CHECK_EQ (r.midiChords, 1);
+    CHECK_EQ (r.midiNotes, 4);
     CHECK_EQ (chords::parse (r.name).root, 9);   // A minor, as the harmony lane spells it
     std::set<int> classes;
     for (int n : pitchesAt (p, clip, 0)) classes.insert (n % 12);
@@ -77,7 +77,7 @@ TEST ("played chords: an audio clip's piece under the slot is transposed by how 
     const Id clip = edit::addClip (p, t, a);
     chords::type (p, 0, PPQ * 16, "C");   // what it plays, as typed on the harmony lane
     const auto list = playchords::slots (p, { clip }, 0, PPQ * 16);
-    CHECK_EQ (list.size(), size_t (1));
+    CHECK_EQ (list.size(), size_t (4));   // the typed C, a bar at a time
     // Bars 2 and 3 as their own slot: an F played over them.
     const playchords::Slot middle { PPQ * 4, PPQ * 12 };
     const auto r = playchords::apply (p, { clip }, middle, { 53, 57, 60 });
@@ -98,6 +98,59 @@ TEST ("played chords: an audio clip's piece under the slot is transposed by how 
     CHECK_EQ (p.clip (piece)->audio.transpose, -5.0);
     // A single note is a root for audio, not a chord for MIDI.
     const auto one = playchords::apply (p, { piece }, middle, { 50 });
-    CHECK_EQ (one.midiChords, 0);
+    CHECK_EQ (one.midiNotes, 0);
     CHECK_EQ (one.audioPieces, 1);
+}
+
+TEST ("played chords: triplet staccatos in C, played as E minor, keep their rhythm and spell E minor; an arpeggio keeps its shape (0177, amended)")
+{
+    Project p;
+    const Id t = edit::addTrack (p, TrackKind::Track, "Strings");
+    const Id clip = edit::addMidiClip (p, t, 0, PPQ * 8);
+    // Bar 1: C major triplets, staccato (a triplet eighth each, a short note).
+    const Tick trip = PPQ / 3;
+    for (int k = 0; k < 12; ++k)
+        for (int pitch : { 60, 64, 67 }) edit::addNote (p, clip, { 0, (Tick) k * trip, trip / 3, pitch, 80 + k });
+    // Bar 2: an arpeggio rising C E G C, with D passing between C and E.
+    const std::vector<std::pair<Tick, int>> arp { { 0, 60 }, { PPQ / 2, 62 }, { PPQ, 64 }, { PPQ * 2, 67 }, { PPQ * 3, 72 } };
+    for (auto& [at, pitch] : arp) edit::addNote (p, clip, { 0, PPQ * 4 + at, PPQ / 2, pitch });
+    // One stretch a bar: twelve triplets are one chord to play, and the arpeggio another.
+    const auto list = playchords::slots (p, { clip }, 0, PPQ * 8);
+    CHECK_EQ (list.size(), size_t (2));
+    if (list.size() < 2) return;
+    // E minor over the triplets.
+    const auto before = p.clip (clip)->midi.notes;
+    const auto r = playchords::apply (p, { clip }, list[0], { 64, 67, 71 });
+    CHECK_EQ (r.midiNotes, 36);
+    const auto& after = p.clip (clip)->midi.notes;
+    CHECK_EQ (after.size(), before.size());
+    int triplets = 0;
+    for (auto& n : after)
+    {
+        if (n.start >= PPQ * 4) continue;
+        ++triplets;
+        CHECK ((std::set<int> { 4, 7, 11 }.count (n.pitch % 12) == 1));   // E, G, B
+        CHECK_EQ (n.start % trip, Tick (0));                                // the rhythm as it was
+        CHECK_EQ (n.length, trip / 3);                                      // staccato still
+    }
+    CHECK_EQ (triplets, 36);
+    // Each triplet still has three notes, root, third and fifth: C to E, E to G, G to B.
+    std::vector<int> first;
+    for (auto& n : after) if (n.start == 0) first.push_back (n.pitch);
+    std::sort (first.begin(), first.end());
+    CHECK ((first == std::vector<int> { 64, 67, 71 }));
+    // Velocities untouched.
+    bool velocities = true;
+    for (auto& n : after) if (n.start < PPQ * 4 && n.velocity != 80 + (int) (n.start / trip)) velocities = false;
+    CHECK (velocities);
+    // A minor over the arpeggio: it still rises note by note, the passing note moved with the root.
+    playchords::apply (p, { clip }, list[1], { 57, 60, 64 });
+    std::vector<int> line;
+    for (auto& n : p.clip (clip)->midi.notes) if (n.start >= PPQ * 4) line.push_back (n.pitch);
+    CHECK_EQ (line.size(), size_t (5));
+    for (size_t i = 1; i < line.size(); ++i) CHECK (line[i] > line[i - 1]);
+    CHECK_EQ (line[0] % 12, 9);   // C, the root, to A
+    CHECK_EQ (line[2] % 12, 0);   // E, the third, to C
+    CHECK_EQ (line[3] % 12, 4);   // G, the fifth, to E
+    CHECK_EQ (line[4] % 12, 9);   // the root again, an octave up
 }

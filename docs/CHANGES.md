@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 10 December 2026
 
+- Changed: **Play Chords** keeps the notes' rhythm and movement: triplet
+  staccatos in C played as E minor stay triplet staccatos, now spelling E
+  minor; an arpeggio keeps its shape; a chord covers the harmony until it
+  changes, a bar at most (0177, amended).
 - New: **Give the Chosen Notes To…** (the piano roll's Select menu, and Edit):
   the notes chosen (a chord's top line, its roots, any you pick) copied or
   moved to the tracks you tick, at the same place in the song (0178).

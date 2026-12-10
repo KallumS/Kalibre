@@ -858,10 +858,13 @@ with the Range tool, over several tracks), click **Play Chords**, and play.
   chord at the cursor, and the cursor moves to the next chord. Click in the
   ruler to go back to one. While the song plays, it replaces the chord where
   the playhead was as you began the chord: play along to rewrite as it goes.
-- **MIDI clips**: each chord (notes starting together, two or more) moves to
-  the chord you played, every note to the nearest note of it, near where it
-  was. Play an inversion (E at the bottom of C major) and its lowest note
-  goes to the bottom. A melody's single notes are left as they are.
+- **MIDI clips keep their rhythm and movement**: every note keeps when it
+  starts, how long it is and how loud; only its pitch changes, to the part
+  it played in the chord before (root to root, third to third, fifth to
+  fifth, seventh to seventh). Triplet staccatos in C major, played as E
+  minor, are the same triplet staccatos spelling E minor; an arpeggio still
+  rises and falls as it did; a passing note moves as the root moved. Play
+  an inversion (E at the bottom of C major) and the lowest note becomes E.
 - **Audio clips**: the piece under that chord is cut out and moved up or down
   by as far as the root moved (from the chord that was there: the MIDI's,
   else the harmony lane's, else the song's key), the nearer way, keeping its
@@ -869,8 +872,10 @@ with the Range tool, over several tracks), click **Play Chords**, and play.
   into minor. A single note is enough for audio.
 - The chord you played is written on the harmony lane, so you see the new
   progression. Each chord is one undo step.
-- Where the chords are: the clips' own chords; with none (audio only), the
-  chords typed on the harmony lane; with none of those, each bar.
+- How far a chord reaches: until the clips' harmony changes, and never more
+  than a bar (so a bar of repeated C major is one chord to play). Audio
+  only: the chords typed on the harmony lane, else the ones heard, else
+  each bar.
 
 ![Play Chords on: the top bar's button lit, the message line saying where the next chord goes](guide/play-chords.png)
 

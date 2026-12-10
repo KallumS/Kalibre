@@ -37,6 +37,19 @@ chords too.
   progression is seen, and the next audio change starts from it.
 - Each chord is one undo step ("Play a Chord").
 
+**Amended** (10 December, the musician's ask): the notes keep their rhythm and
+movement. A slot is now the clips' harmony beat by beat, a new one where it
+changes, a bar at most (twelve C major triplets are one slot, not twelve).
+Every note starting in it keeps its start, length and velocity; its pitch
+takes its part from the chord there to the played one (root, third or a
+sus's 2nd or 4th, fifth, seventh or sixth); a note that's no part of it
+(a passing note, a 9th) moves as the root moved; the distinct pitches keep
+their order, low to high, each at the nearest octave above the one below,
+so lines keep their shape; an inversion's bass goes to the lowest. Tested:
+C major triplet staccatos played as E minor stay 36 staccato triplet notes
+on the same beats and velocities, each triplet E, G, B; a rising arpeggio
+with a passing D, played as A minor, still rises.
+
 ## Consequences
 
 Tested: `Tests/TestPlayedChords.cpp` (slots from a clip's chords and not its

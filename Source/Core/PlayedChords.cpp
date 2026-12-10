@@ -8,6 +8,7 @@
 #include "Toolbox.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
 
@@ -73,30 +74,57 @@ std::vector<Slot> slots (const Project& p, const std::set<Id>& clips, Tick from,
 {
     std::vector<Slot> out;
     if (to <= from) return out;
-    std::vector<Tick> starts;
-    for (auto t : chordStarts (p, clips, from, to)) starts.push_back (t);
-    if (starts.empty())
-        // The chords typed on the harmony lane over the range, one slot each.
-        for (auto& region : p.chords)
-            if (region.end > from && region.start < to) starts.push_back (std::max (from, region.start));
-    if (starts.empty())
+    std::set<Tick> starts { from };
+    // The clips' own harmony, beat by beat: a new stretch where it changes (a beat
+    // with fewer than two notes carries the one before on).
+    bool anyMidi = false;
+    std::string last;
+    for (int bar = p.tempo.barAt (from); p.tempo.barStart (bar) < to; ++bar)
     {
-        // The chords heard there, one slot each change.
-        std::string last;
-        for (auto& span : harmony::chordsAlong (p, from, to))
+        const auto& m = p.tempo.meterAtBar (bar);
+        const Tick start = p.tempo.barStart (bar), beat = m.beatTicks();
+        for (Tick a = start; a < start + m.barTicks() && a < to; a += beat)
         {
-            if (span.name.empty() || span.name == last) { if (span.name.empty()) last.clear(); continue; }
-            last = span.name;
-            starts.push_back (std::max (from, span.start));
+            const Tick b = a + beat;
+            if (b <= from) continue;
+            std::vector<int> pitches;
+            for (Id id : clips)
+            {
+                const auto* c = p.clip (id);
+                if (! c || ! c->isMidi()) continue;
+                const Tick base = c->start - c->offset;
+                for (auto& n : c->midi.notes)
+                {
+                    const Tick s0 = base + n.start, s1 = s0 + n.length;
+                    if (s0 >= c->end() || s1 <= c->start || s1 <= a || s0 >= b) continue;
+                    pitches.push_back (n.pitch);
+                    anyMidi = true;
+                }
+            }
+            const auto name = pitches.size() >= 2 ? harmony::chordName (pitches, p.scale) : std::string();
+            if (name.empty()) continue;
+            if (! last.empty() && name != last) starts.insert (std::max (from, a));
+            last = name;
         }
     }
-    if (starts.empty())
-        for (int bar = p.tempo.barAt (from); p.tempo.barStart (bar) < to; ++bar)
-            starts.push_back (std::max (from, p.tempo.barStart (bar)));
-    std::sort (starts.begin(), starts.end());
-    starts.erase (std::unique (starts.begin(), starts.end()), starts.end());
-    for (size_t i = 0; i < starts.size(); ++i)
-        out.push_back ({ starts[i], i + 1 < starts.size() ? starts[i + 1] : to });
+    if (! anyMidi)
+    {
+        // No MIDI: the chords typed on the harmony lane, else those heard there.
+        for (auto& region : p.chords)
+            if (region.end > from && region.start < to) starts.insert (std::max (from, region.start));
+        std::string heard;
+        for (auto& span : harmony::chordsAlong (p, from, to))
+        {
+            if (span.name.empty() || span.name == heard) continue;
+            heard = span.name;
+            starts.insert (std::max (from, span.start));
+        }
+    }
+    // A bar at most: a chord played a bar, where the harmony stays the same longer.
+    for (int bar = p.tempo.barAt (from) + 1; p.tempo.barStart (bar) < to; ++bar) starts.insert (p.tempo.barStart (bar));
+    std::vector<Tick> list (starts.begin(), starts.end());
+    for (size_t i = 0; i < list.size(); ++i)
+        out.push_back ({ list[i], i + 1 < list.size() ? list[i + 1] : to });
     return out;
 }
 
@@ -141,48 +169,90 @@ Result apply (Project& p, const std::set<Id>& clips, const Slot& slot, const std
         if (before < 0) before = keyRoot (p.scale);
     }
 
-    // MIDI: each chord starting in the slot fitted to the played one.
+    // MIDI: every note starting in the slot keeps its start, length and velocity; its
+    // pitch takes the same part in the played chord as it had in the one there (root to
+    // root, third to third, fifth to fifth, seventh to seventh), and a note that's no part
+    // of it moves as the root moved. The notes keep their order, low to high, so a line
+    // keeps its shape; an inversion played puts its bass on the lowest note.
     if (classes.size() >= 2)
     {
-        chords::Chord fit = chord;
-        const int low = *std::min_element (played.begin(), played.end());
-        fit.bass = ((low % 12) + 12) % 12 != chord.root ? ((low % 12) + 12) % 12 : -1;   // an inversion: its bass at the bottom
+        struct Where { Id clip; Id note; };
+        std::vector<Where> notes;
+        std::vector<int> pitches;
         for (Id id : clips)
         {
-            auto* c = p.clip (id);
+            const auto* c = p.clip (id);
             if (! c || ! c->isMidi()) continue;
             const Tick base = c->start - c->offset;
-            std::vector<std::vector<Id>> groups;
-            for (auto& g : noteselect::chords (c->midi))
+            for (auto& n : c->midi.notes)
             {
-                const Tick at = base + c->midi.notes[g.front()].start;
+                const Tick at = base + n.start;
                 if (at < slot.start || at >= slot.end || at < c->start || at >= c->end()) continue;
-                std::set<int> pitches;
-                for (auto i : g) pitches.insert (c->midi.notes[i].pitch);
-                if (pitches.size() < 2) continue;
-                std::vector<Id> ids;
-                for (auto i : g) ids.push_back (c->midi.notes[i].id);
-                groups.push_back (ids);
+                notes.push_back ({ id, n.id });
+                pitches.push_back (n.pitch);
             }
-            for (auto& ids : groups)
+        }
+        if (! notes.empty())
+        {
+            // The chord there: the notes' own, else the harmony lane's.
+            chords::Chord old;
+            if (const auto name = harmony::chordName (pitches, p.scale); ! name.empty()) old = chords::parse (name);
+            if (! old.valid()) if (const auto* typed = chords::at (p, slot.start)) old = chords::parse (typed->name);
+            // Each chord's tones by their part: root, third (or a sus's 2nd or 4th), fifth, seventh (or sixth).
+            auto parts = [] (const chords::Chord& c)
             {
-                std::vector<Note*> order;
-                for (auto& n : c->midi.notes) if (std::find (ids.begin(), ids.end(), n.id) != ids.end()) order.push_back (&n);
-                std::stable_sort (order.begin(), order.end(), [] (const Note* a, const Note* b) { return a->pitch < b->pitch; });
-                std::vector<int> pitches;
-                for (auto* n : order) pitches.push_back (n->pitch);
-                const auto voiced = chords::fitTo (pitches, fit);
-                if (voiced == pitches) { ++r.midiChords; continue; }
-                std::set<Id> drop;
-                for (size_t k = 0; k < order.size(); ++k)
-                {
-                    if (k < voiced.size()) order[k]->pitch = voiced[k];
-                    else drop.insert (order[k]->id);
-                }
-                if (! drop.empty()) edit::removeNotes (p, id, drop);
-                edit::sortNotes (c->midi);
-                ++r.midiChords;
+                std::array<int, 4> out { -1, -1, -1, -1 };
+                if (! c.valid()) return out;
+                out[0] = c.root;
+                auto has = [&] (int iv) { return std::find (c.intervals.begin(), c.intervals.end(), iv) != c.intervals.end(); };
+                for (int iv : { 4, 3, 2, 5 }) if (has (iv)) { out[1] = (c.root + iv) % 12; break; }
+                for (int iv : { 7, 6, 8 }) if (has (iv)) { out[2] = (c.root + iv) % 12; break; }
+                for (int iv : { 10, 11, 9 }) if (has (iv)) { out[3] = (c.root + iv) % 12; break; }
+                return out;
+            };
+            const auto from = parts (old), to = parts (chord);
+            std::vector<int> toneClasses;
+            for (int pc : to) if (pc >= 0) toneClasses.push_back (pc);
+            const int shift = old.valid() ? nearest (chord.root - old.root) : 0;
+            auto mapClass = [&] (int pc) -> int
+            {
+                for (int k = 0; k < 4; ++k)
+                    if (from[(size_t) k] == pc)
+                    {
+                        if (to[(size_t) k] >= 0) return to[(size_t) k];
+                        // A part the played chord hasn't (a seventh to a triad): its nearest tone.
+                        int best = toneClasses.front(), d = 12;
+                        for (int t : toneClasses) { const int dd = std::min ((pc - t + 12) % 12, (t - pc + 12) % 12); if (dd < d) { d = dd; best = t; } }
+                        return best;
+                    }
+                if (old.valid()) return ((pc + shift) % 12 + 12) % 12;   // no part of it: moved as the root
+                int best = toneClasses.front(), d = 12;                   // no chord known: the nearest tone
+                for (int t : toneClasses) { const int dd = std::min ((pc - t + 12) % 12, (t - pc + 12) % 12); if (dd < d) { d = dd; best = t; } }
+                return best;
+            };
+            // Each distinct pitch, low to high, to its new class nearest where it was, above the one below.
+            std::set<int> distinct (pitches.begin(), pitches.end());
+            std::map<int, int> newPitch;
+            const int low = *std::min_element (played.begin(), played.end());
+            const int playedBass = ((low % 12) + 12) % 12;
+            int below = -1000;
+            bool first = true;
+            for (int pitch : distinct)
+            {
+                int pc = mapClass (((pitch % 12) + 12) % 12);
+                if (first && playedBass != chord.root) pc = playedBass;   // an inversion's bass at the bottom
+                first = false;
+                int target = pitch + ((pc - pitch % 12) % 12 + 12) % 12;  // at or above
+                if (target - pitch > 6) target -= 12;                     // or below, whichever is nearer
+                while (target <= below) target += 12;
+                newPitch[pitch] = std::clamp (target, 0, 127);
+                below = target;
             }
+            for (auto& w : notes)
+                if (auto* c = p.clip (w.clip))
+                    for (auto& n : c->midi.notes)
+                        if (n.id == w.note) { n.pitch = newPitch[n.pitch]; ++r.midiNotes; }
+            for (Id id : clips) if (auto* c = p.clip (id); c && c->isMidi()) edit::sortNotes (c->midi);
         }
     }
 
