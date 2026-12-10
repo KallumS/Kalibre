@@ -9,6 +9,20 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 10 December 2026
+
+- New: **By Length** in the piano roll's bar, for a track with an
+  articulation map: notes with no articulation of their own play one by how
+  long they sound (spiccato, staccato, marcato, sustain, legato for a line's
+  touching notes); shown outlined in the articulation lane (0179).
+- Changed: **Play Chords** keeps the notes' rhythm and movement: triplet
+  staccatos in C played as E minor stay triplet staccatos, now spelling E
+  minor; an arpeggio keeps its shape; a chord covers the harmony until it
+  changes, a bar at most (0177, amended).
+- New: **Give the Chosen Notes To…** (the piano roll's Select menu, and Edit):
+  the notes chosen (a chord's top line, its roots, any you pick) copied or
+  moved to the tracks you tick, at the same place in the song (0178).
+
 ## 9 December 2026
 
 - New: ideas from ECLECTIC, in Kalibre's way (decisions 0157-0168):
@@ -63,6 +77,27 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   by Name, a track waiting unloaded and a template an agent built (from the
   UAT, in the real app), beside the Run tool, the export queue, Keep Loaded
   and FX tracks (rendered).
+- Changed: a song can have up to **5000 tracks** (was 1000). The arrangement
+  and the mixer now work only on what's in sight, and an edit no longer
+  searches every track again and again, so a song that size stays quick;
+  a track no longer starts a thread of its own until it records, so big
+  songs open and close quickly (on Windows, closing one took minutes)
+  (0175).
+- New: **Play Chords** in the top bar: choose clips or a range and play
+  chords on a MIDI keyboard; each one replaces the next chord there, MIDI
+  revoiced to it and audio transposed by its root, written on the harmony
+  lane (0177).
+- New: right-click a folder named for a family (Strings, Brass, Woodwinds…)
+  and **Move the Strings Tracks Here** moves every track outside a folder
+  of that family into it, in score order; the names are the Orchestration
+  Helper's, abbreviations too, and Tidy by Name knows them as well (0176).
+- Changed: Import DAWproject Tracks… puts tracks into the song's folders of
+  the same name (Strings, Strings > Divisi) rather than making a second
+  folder, so several imports fill one Strings folder (0174).
+- New: **File > Import DAWproject Tracks…** adds another program's song's
+  tracks, with their clips, plug-ins, sends and automation, to the song
+  that's open, one undo step; Open a DAWproject… still opens one as a new
+  song (0174).
 - New: each **FX clip has its own automation** of its track's effects: what's
   drawn inside it goes with it when it's moved, copied or deleted (0173).
 - Changed: a chosen run's round handles drag with the ordinary Select tool

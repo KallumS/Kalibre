@@ -171,7 +171,8 @@ TrackSource::TrackSource (Shared& s, Id track)
     : AudioProcessor (BusesProperties().withInput ("In", AudioChannelSet::stereo()).withOutput ("Out", AudioChannelSet::stereo())),
       trackId (track), shared (s)
 {
-    writerThread.startThread();
+    // The writing thread starts with the first recording, not here: with thousands of
+    // tracks, a thread each sat idle, and stopping them all took minutes on Windows (0175).
 }
 
 TrackSource::~TrackSource()
@@ -229,6 +230,7 @@ void TrackSource::startRecording (const File& f, double rate)
     recordFile = f;
     recordStart = 0;
     recordBegun = false;
+    if (! writerThread.isThreadRunning()) writerThread.startThread();
     writer = std::make_unique<AudioFormatWriter::ThreadedWriter> (w.release(), writerThread, 1 << 17);
     writing = true;
 }

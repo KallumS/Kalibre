@@ -1,4 +1,6 @@
 #include "LowerZone.h"
+#include "ByLength.h"
+#include "OrchestraDialogs.h"
 
 namespace kal
 {
@@ -22,6 +24,23 @@ LowerZone::LowerZone (Controller& ctrl)
     for (auto* b : { &gridButton, &snapButton, &quantise, &legato, &selectButton, &ccLanes, &autoCc }) addChildComponent (b);
     selectButton.onClick = [this] { selectMenu(); };
     addChildComponent (stepButton);
+    addChildComponent (byLength);
+    byLength.setTitle ("Articulations by Length");
+    byLength.onClick = [this]
+    {
+        const auto* t = c.focus();
+        if (! t || ! bylength::usable (c.project.articulationMap (t->articulationMap)))
+        {
+            c.say ("By Length needs an articulation map on the track with short and long articulations: File > Articulation Manager, or the track's library settings.", true);
+            show();
+            return;
+        }
+        const Id id = t->id;
+        const bool on = ! t->articulateByLength;
+        c.apply ("Articulations by Length", [id, on] (Project& p) { if (auto* x = p.track (id)) x->articulateByLength = on; });
+        c.say (on ? String ("By Length: notes with no articulation of their own play one by how long they sound (shown outlined in the articulation lane). A note's own always wins.")
+                  : String ("By Length is off: notes play only the articulations chosen for them."), false, true);
+    };
     stepButton.onClick = [this] { c.setStepInput (stepButton.getToggleState()); };
     ccLanes.onClick = [this] { CcLanes::lanesMenu (c, &ccLanes); };
     autoCc.onClick = [this] { c.autoCc(); };
@@ -58,8 +77,14 @@ LowerZone::~LowerZone() { c.removeChangeListener (this); }
 
 void LowerZone::changeListenerCallback (ChangeBroadcaster*)
 {
+    // By Length comes and goes with the focused track's articulation map (0179).
+    const auto* t = c.focus();
+    const bool wantsByLength = c.zoneTab == ZoneTab::Editor && ! audioChosen()
+                               && (c.editor == EditorKind::PianoRoll || c.editor == EditorKind::Notation)
+                               && t && c.project.articulationMap (t->articulationMap) != nullptr;
     if (c.zoneTab != shownTab || c.editor != shownEditor || audioChosen() != shownAudio || c.offlineClip != offline.shown()
-        || videoTab.isVisible() == c.project.video.file.empty()) show();
+        || videoTab.isVisible() == c.project.video.file.empty() || byLength.isVisible() != wantsByLength) show();
+    byLength.setToggleState (t && t->articulateByLength, dontSendNotification);
     snapButton.setToggleState (c.snap, dontSendNotification);
     stepButton.setToggleState (c.stepInput, dontSendNotification);
     updateAuto();
@@ -106,6 +131,13 @@ void LowerZone::show()
     // Step input in the piano roll, notation and drum grid (decision 0076); off elsewhere.
     const bool stepping = editing && (withLanes || c.editor == EditorKind::Drums);
     stepButton.setVisible (stepping);
+    // By Length, for a track with an articulation map (0179).
+    {
+        const auto* t = c.focus();
+        const bool mapped = t && c.project.articulationMap (t->articulationMap) != nullptr;
+        byLength.setVisible (withLanes && mapped);
+        byLength.setToggleState (t && t->articulateByLength, dontSendNotification);
+    }
     if (! stepping && c.stepInput) c.setStepInput (false);
     stepButton.setToggleState (c.stepInput, dontSendNotification);
     ccLanes.setVisible (withLanes);
@@ -204,6 +236,9 @@ void LowerZone::selectMenu()
     {
         m.addSeparator();
         m.addItem ("Explode Chords to Tracks", c.clip() != nullptr, false, [this] { c.explodeChords ({ c.selectedClip }); });
+        // The chosen notes (a line, a voice, a chord) given to other tracks (0178).
+        m.addItem (juce::String::fromUTF8 ("Give the Chosen Notes To\xe2\x80\xa6"), ! c.selectedNotes.empty() && c.clip() != nullptr, false,
+                   [this] { orchestra::giveNotes (c); });
     }
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (&selectButton));
 }
@@ -228,6 +263,7 @@ void LowerZone::resized()
         editors = { &rollTab, &drumsTab, &stepsTab, &euclidTab, &notationTab };
         tools = { &gridButton, &snapButton, &quantise, &legato, &selectButton };
         if (stepButton.isVisible()) tools.push_back (&stepButton);
+        if (byLength.isVisible()) tools.push_back (&byLength);
     }
     const bool lanes = editing && ccLanes.isVisible();
     auto widthOf = [&] (const std::vector<theme::HouseButton*>& bs)

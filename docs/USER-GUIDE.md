@@ -307,6 +307,7 @@ From left to right:
 | **Scale** | The song's key and scale. Its notes are shaded in the piano roll (View > Shade the Scale in the Piano Roll) and chords are spelt for it. Click for **Root** and **Scale**, **Find the Scale from the Notes**, or **Random Scale** (any root and any scale but the one it is; one undo step). |
 | **Chord** | The chord you're playing on a MIDI keyboard, named as you play. |
 | **Making Music** | How long you've worked on this song. It counts while you edit, play, record, play a MIDI keyboard, press a key or move the mouse in Kalibre, and pauses after 3 minutes with nothing happening (8 minutes while the song plays); it then says **Paused**, and starts again with the next thing you do. The mouse counts only while Kalibre is the app in front: moving it in Safari doesn't. Right-click > **Pause the Timer After** chooses 1, 2, 3, 5, 10 or 15 minutes. Saved with the song. |
+| **Play Chords** | Click (it lights), then play chords on a MIDI keyboard: each chord you play and let go replaces the chord at the cursor in the chosen clips, or the Range tool's range, and the cursor moves on to the next. [Playing chords in](#playing-chords-in). Click again to stop. |
 | **Follow** | Click: the view scrolls to keep the playhead in sight. **Shift**-click: it turns the page instead, when the playhead reaches the right edge ("Follow: Page"). |
 | **CPU** | How busy the audio is: the highest in the last 2 seconds. Right-click > **Change the CPU Reading** for every 1 or 5 seconds. The mixer shows each track's share. |
 | **Delay** | How much the plug-ins delay the sound in all. Kalibre lines every track up by this much (plug-in delay compensation). |
@@ -391,7 +392,7 @@ asks to save first). Its activity log starts by saying it's a random song.
 | **FX Track** | Its clips switch its audio effects on over the whole mix while they last, fading in and out. [Below](#fx-tracks). | Track > Add FX Track |
 | **Master** | Where everything ends. Always there. | |
 
-You can have up to 1000 tracks. Right-click in the empty space under the
+You can have up to 5000 tracks. Right-click in the empty space under the
 tracks to add any kind.
 
 ### FX tracks
@@ -847,6 +848,37 @@ plays, in exports too.
 
 ![A note pointed at: the Keys play it too, outlined](guide/doubling-lit.png)
 
+### Playing chords in
+
+**Play Chords** (the top bar, or **Edit > Play Chords to Revoice**) turns your
+MIDI keyboard into a way of rewriting harmony: choose clips (or draw a range
+with the Range tool, over several tracks), click **Play Chords**, and play.
+
+- Each chord you play counts when you let go of every key. It replaces the
+  chord at the cursor, and the cursor moves to the next chord. Click in the
+  ruler to go back to one. While the song plays, it replaces the chord where
+  the playhead was as you began the chord: play along to rewrite as it goes.
+- **MIDI clips keep their rhythm and movement**: every note keeps when it
+  starts, how long it is and how loud; only its pitch changes, to the part
+  it played in the chord before (root to root, third to third, fifth to
+  fifth, seventh to seventh). Triplet staccatos in C major, played as E
+  minor, are the same triplet staccatos spelling E minor; an arpeggio still
+  rises and falls as it did; a passing note moves as the root moved. Play
+  an inversion (E at the bottom of C major) and the lowest note becomes E.
+- **Audio clips**: the piece under that chord is cut out and moved up or down
+  by as far as the root moved (from the chord that was there: the MIDI's,
+  else the harmony lane's, else the song's key), the nearer way, keeping its
+  tempo (Spectral warping). Audio can follow the root: it can't turn major
+  into minor. A single note is enough for audio.
+- The chord you played is written on the harmony lane, so you see the new
+  progression. Each chord is one undo step.
+- How far a chord reaches: until the clips' harmony changes, and never more
+  than a bar (so a bar of repeated C major is one chord to play). Audio
+  only: the chords typed on the harmony lane, else the ones heard, else
+  each bar.
+
+![Play Chords on: the top bar's button lit, the message line saying where the next chord goes](guide/play-chords.png)
+
 ### Small note tools
 
 - **Edit > Double an Octave Up** / **Down**: a copy of each chosen note (or
@@ -857,6 +889,23 @@ plays, in exports too.
   and every track doubling it are chosen and armed for MIDI. What you play
   next, they all play: record to carry on the phrase with the same
   instruments.
+
+**Give the chosen notes to other tracks**: write a sketch (a piano part, say),
+choose the notes for one instrument, and give them to it. **Select ▾** in the
+piano roll chooses a voice for you: **Select the Top Notes** (the tune on
+top), **Select the Bottom Notes**, **Select Roots**, **3rds**, **5ths**...;
+or choose notes by hand. Then **Select ▾ > Give the Chosen Notes To…** (or
+**Edit > Give the Chosen Notes To…**), tick the tracks (Violin 1, Flute, as
+many as you like) and click **Give**. Each gets a copy at the same place in
+the song: into its clip there, or a new clip from that bar. Tick **Take Them
+Out of This Clip** to move them instead. Articulations and runs belong to the
+sketch's track, so the copies are ordinary notes. One undo step.
+
+![Select the Top Notes, then Give the Chosen Notes To… in the Select menu](guide/give-the-chosen-notes-menu.png)
+
+![Give the Chosen Notes To: Violin 1 and Flute ticked](guide/give-the-chosen-notes-to.png)
+
+![The top line given to Violin 1 and Flute, each in a clip of its own](guide/notes-given-to-tracks.png)
 
 ![Double an Octave Down on the horn's chords](guide/double-an-octave.png)
 
@@ -1925,6 +1974,29 @@ Kalibre can play it early by that much.
 - **Velocity ▾ > Articulation Map** in the piano roll chooses the track's map,
   from the song or from the library.
 
+**Articulations by length**: with a map on the track, the piano roll's bar has
+**By Length**. Click it (it lights) and every note you haven't given an
+articulation plays one by how long it sounds, as it plays:
+
+| The note | Plays |
+| --- | --- |
+| Very short (up to about 0.15 s) | Staccatissimo or spiccato |
+| Short (up to about 0.35 s) | Staccato |
+| Middling (up to about 0.7 s) | Tenuto, détaché, marcato or portato |
+| Long | Sustain |
+| Running into the next note of a line | Legato (a chord's notes play sustain) |
+
+The lengths are in seconds, so a quaver at a slow tempo can be a long note.
+The map's articulations are found by their names ("Spiccato", "Stacc",
+"Sus", "Leg"...); if the map has nothing for a length, the nearest it has
+plays. Pizzicato, tremolo, trills, harmonics and effects are never picked.
+An articulation you give a note yourself always wins. The picks show in the
+articulation lane outlined; yours are filled. Nothing is written into the
+notes: click **By Length** again and they play as they were. Kept with the
+track.
+
+![By Length on: the violas' chords outlined Sustain, the run's short notes spiccato](guide/by-length.png)
+
 ### The Articulation Manager
 
 **File > Articulation Manager…**, in a window of its own.
@@ -2000,6 +2072,21 @@ numbered (Horn 1 to Horn 4); **Duplicate Several Times…** copies each chosen
 track as often as you say, numbered on (Horn becomes Horn 1, its copies Horn
 2, Horn 3).
 
+**Fill a folder by family**: name a folder for a family (**Strings**,
+**Woodwinds**, **Brass**, **Percussion**, **Keyboards & Harp**, **Voices** or
+**Choir**; "High Strings" or "WWs" work too), right-click it and choose **Move
+the Strings Tracks Here** (or Brass, and so on). Every track that isn't in a
+folder and is named for an instrument of that family goes into it, in score
+order: Violin, Violins 1, Vln, Viola, Celli, Basses, Double Bass, High Strings…
+A track called only "Bass" is left where it is (it may be a bass guitar);
+"Basses" or "Double Bass" are strings. Tracks already in another folder stay
+there. One undo step. The names are the Orchestration Helper's, its
+abbreviations (Tpt, Hn, Bsn, Timps) and section names too.
+
+![Right-click a folder named Strings: Move the Strings Tracks Here](guide/move-the-strings-tracks-here.png)
+
+![The string tracks moved in, in score order; Bass, Flute and Lead Synth left as they were](guide/strings-tracks-moved.png)
+
 ![Saving the Strings folder as a track preset](guide/save-a-track-preset.png)
 
 ![Tidy by Name: Woodwinds, Brass and Strings, each a folder, in score order](guide/tidied-by-name.png)
@@ -2069,6 +2156,7 @@ autosave or a backup doesn't write it either; only a save does.
 | **Import Audio or MIDI…** (⌘I) | WAV, AIFF, FLAC, MP3, OGG, MIDI. Audio is copied into the song's Audio folder as 32-bit float WAV. |
 | **Import MusicXML…** | `.musicxml`, `.xml`, `.mxl`: each part becomes a track, with the tempo and key. |
 | **Open a DAWproject…** | A song from Bitwig, Studio One, Cubase or another program, as a new song: tracks, folders, returns, the mix, sends, tempo, time signatures, markers, clips, plug-ins by name, automation and warping. |
+| **Import DAWproject Tracks…** | Another program's song added to the one that's open: its tracks, folders and returns, with their clips, plug-ins, sends and automation, after this song's tracks and chosen. Its clips land on the same bars and beats; this song's tempo, key, markers and master stay (if the tempos differ, the message line says so: audio that isn't warped may not line up). Its returns come in as its own, even one with a name this song has. A folder this song already has by name, where it would go (Strings, or Strings > Divisi), takes its tracks: import several songs and their strings all land in one Strings folder, at its end. One undo step. |
 | **Import Video…** | `.mov`, `.mp4`, `.m4v`. |
 | **Import Final Cut XML…** | Clips placed as they were. |
 
@@ -2239,6 +2327,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Import Audio or MIDI… | ⌘I |
 | Import MusicXML… | |
 | Open a DAWproject… | |
+| Import DAWproject Tracks… | |
 | Import Video… | |
 | Remove the Video | |
 | Export the Mix… | ⇧⌘E |
@@ -2273,6 +2362,8 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Double an Octave Up / Down | | A copy of each chosen note an octave away. |
 | Remove Duplicate Notes | | Notes played twice together become one. |
 | Runs ▸ | | Add a Run…, Turn the Chosen Notes into a Run, Edit the Run…, Make the Run Ordinary Notes. |
+| Give the Chosen Notes To… | | The chosen notes copied (or moved) to the tracks ticked, at the same place in the song. |
+| Play Chords to Revoice | | The top bar's Play Chords: chords played on a MIDI keyboard replace the chosen clips' chords one after another. |
 | Join | ⌘J | The chosen clips on each track into one. |
 | Ripple Editing | | Deleting a clip pulls the later clips on its track back. |
 | Insert Bars at the Cursor… | | |

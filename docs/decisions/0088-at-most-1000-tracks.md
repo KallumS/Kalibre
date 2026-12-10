@@ -21,3 +21,6 @@ no limit. The user asked for 1000, and the message "Unable to add more than
 
 Tested: the 1000th is added, the 1001st refused with the message and nothing
 to undo; New Tracks and a script refused alike.
+
+
+Amended (0175): the musician asked for 5000; `edit::maxTracks` is 5000 and the message says so.

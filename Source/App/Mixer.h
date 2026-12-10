@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include <map>
+#include <set>
+
 #include "Controller.h"
 #include "Theme.h"
 
@@ -52,6 +55,12 @@ private:
     juce::OwnedArray<ChannelStrip> strips;
     LoudnessPanel loudness;
     juce::String shape;
+    // Thousands of tracks (0175): strips are kept by track and made only for new ones;
+    // only those in sight are updated and metered, the rest when scrolled to.
+    std::map<Id, int> sendsOf;                 // each strip's sends when it was made
+    std::set<Id> stale;                        // out of sight when the song changed
+    juce::Range<int> lastSeen;
+    bool inSight (const ChannelStrip&) const;
     void rebuild();
     void choose (Id, const juce::ModifierKeys&);
     void changeListenerCallback (juce::ChangeBroadcaster*) override;

@@ -110,7 +110,7 @@ public:
 
     //==========================================================================
     // Changes.
-    // False when refused (more than 1000 tracks, decision 0088): nothing changed.
+    // False when refused (more than edit::maxTracks, 0088): nothing changed.
     bool apply (const juce::String& label, std::function<void (Project&)> change);
     // A drag that showed its change in the project as it went (a tool's): the
     // project as it was before is put back, and the change made with apply.
@@ -176,6 +176,12 @@ public:
     bool stepDigit (int digit);     // false when step input is off
     bool stepRest();                // the - key: a rest as long as the length chosen
     void sayStepInput();
+
+    // Play Chords (0177): each chord played on a MIDI keyboard replaces the next chord of
+    // the chosen clips or the Range tool's range (MIDI fitted, audio transposed by its root).
+    bool playChords = false;
+    void setPlayChords (bool on);
+    void chordKey (int pitch, int velocity, bool on);   // a key played in, as the engine tells it
 
     // Choose the chosen clip's notes by what they are (decision 0075); `only`, one editor's.
     void selectNotes (noteselect::What, std::optional<NoteFrom> only = std::nullopt);
@@ -289,6 +295,8 @@ public:
     // Cubase and others, its audio inside; and one opened as a new song.
     bool exportDawProject (const juce::File&);
     bool importDawProject (const juce::File&);
+    // Its tracks added to this song, one undo step (0174).
+    bool importDawProjectTracks (const juce::File&);
     bool exportAudio (const juce::File&, const Engine::RenderOptions&, bool stems);
 
     // A project's files (decision 0041; ProjectFiles.cpp).
@@ -584,6 +592,13 @@ public:
     bool loadTrackPreset (const juce::File&);
     // Tidy by Name (0163): the chosen tracks (or all) in score order, a folder a family.
     void tidyByName();
+    // A folder named for a family (Strings, Brass...): the tracks outside folders of that
+    // family moved into it, one undo step (0176). How many could be, for its menu.
+    void gatherIntoFolder (Id folder);
+    // Give To (0178): the chosen notes copied to these tracks at the same place in the
+    // song (or moved), one undo step. How many notes were given.
+    int giveChosenNotes (const std::vector<Id>& tracks, bool move);
+    int gatherable (Id folder) const;
     // The library database (0164): settings for each sample library, kept between songs.
     juce::File libraryDatabaseFile;      // empty: beside the plug-in list (tests set it)
     juce::File libraryDatabasePath() const;
@@ -620,6 +635,17 @@ public:
     std::map<Id, double> trackPeakLoad;
 
 private:
+    // Play Chords: what it works on (the tracks and the stretch chosen when it was turned
+    // on, or when the choice changed since), the keys held and those of the chord so far.
+    struct ChordScope { std::vector<Id> tracks; Tick from = 0, to = 0; std::set<Id> chosen; std::vector<Id> rangeTracks; Tick rangeFrom = 0, rangeTo = 0; };
+    ChordScope chordScope;
+    std::set<int> chordHeld;
+    std::vector<int> chordPlayed;
+    Tick chordAt = 0;
+    bool takeChordScope();                 // false when nothing is chosen
+    std::set<Id> chordClips() const;
+    void playedChord();
+    std::optional<Project> readDawProject (const juce::File&, int& unmatched, std::vector<std::string>& leftOut);
     std::optional<TempoMap> halfTimeTempo;
     void endHalfTime();
     void adaptiveTick();

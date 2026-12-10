@@ -1,5 +1,8 @@
 #include "Arrange.h"
+
+#include <unordered_map>
 #include "OrchestraDialogs.h"
+#include "TrackPresets.h"
 #include "PluginMenu.h"
 #include "TransientQuestion.h"
 #include "ToolPicker.h"
@@ -220,6 +223,11 @@ void TrackHeader::showMenu()
     m.addItem ("Add FX Track", [this] { c.addTrack (TrackKind::Fx); });
     m.addItem ("Add Cue Track", c.project.cue.empty(), false, [this] { c.addTrack (TrackKind::Cue); });
     m.addItem ("Put in a Folder", [this] { c.folderFromSelection(); });
+    // A folder named for a family gathers that family's tracks from outside folders (0176).
+    if (t->isFolder())
+        if (const auto family = presets::familyOfFolder (c.project, id); family != presets::Family::None)
+            m.addItem ("Move the " + String (presets::familyName (family)) + " Tracks Here", c.gatherable (id) > 0, false,
+                       [this] { c.gatherIntoFolder (id); });
     if (t->parent != 0)
         m.addItem ("Take Out of Its Folder", [this]
         {
@@ -522,9 +530,21 @@ void Arrange::layoutRows()
     rows.clear();
     int y = 0;
     std::set<Id> shown;
+    // Inside a shut folder, as Project::hiddenByFolder says, in one pass: a folder comes
+    // before what's in it (0175: thousands of tracks, no search for each one's parents).
+    std::unordered_map<Id, bool> shut;   // a track whose contents are out of sight
+    auto inShut = [&] (const Track& t)
+    {
+        if (t.parent == 0) return false;
+        const auto it = shut.find (t.parent);
+        return it != shut.end() && it->second;
+    };
     for (auto& t : c.project.tracks)
     {
-        if (t.hidden || c.project.hiddenByFolder (t.id)) continue;
+        const bool under = inShut (t);
+        shut[t.id] = under || t.collapsed;
+        if (t.parent != 0 && ! shut.count (t.parent) && c.project.hiddenByFolder (t.id)) continue;   // a folder after its tracks: as before
+        if (t.hidden || under) continue;
         shown.insert (t.id);
         const int h = laneHeightOf (t);
         rows.push_back ({ t.id, y, h, -1 });
@@ -545,20 +565,27 @@ void Arrange::layoutRows()
     }
     contentHeight = y;
 
-    // Headers: one per track row, made or reused.
+    // Headers: one per track row on screen, made or reused; those scrolled out of
+    // view are hidden, not updated (5000 tracks, 0175: only what's seen is worked on).
     for (int i = headers.size(); --i >= 0;)
         if (! shown.count (headers[i]->id)) headers.remove (i);
     const int top = rulerHeight();
     headerColumn.setBounds (0, top, headerWidth(), jmax (0, getHeight() - top));
+    std::unordered_map<Id, TrackHeader*> byTrack;
+    for (auto* x : headers) byTrack[x->id] = x;
+    std::unordered_map<Id, const Track*> trackById;
+    for (auto& t : c.project.tracks) trackById[t.id] = &t;
     for (auto& r : rows)
     {
         if (! r.isClips()) continue;
-        TrackHeader* h = nullptr;
-        for (auto* x : headers) if (x->id == r.track) h = x;
-        if (! h) { h = headers.add (new TrackHeader (*this, c, r.track)); headerColumn.addAndMakeVisible (h); }
+        const bool onScreen = r.y - scrollY + r.h > 0 && r.y - scrollY < headerColumn.getHeight();
+        auto found = byTrack.find (r.track);
+        TrackHeader* h = found != byTrack.end() ? found->second : nullptr;
+        if (! onScreen) { if (h) h->setVisible (false); continue; }
+        if (! h) { h = headers.add (new TrackHeader (*this, c, r.track)); headerColumn.addAndMakeVisible (h); byTrack[r.track] = h; }
         h->setBounds (0, r.y - scrollY, headerWidth(), r.h);
-        h->setVisible (r.y - scrollY + r.h > 0 && r.y - scrollY < headerColumn.getHeight());
-        if (auto* t = c.project.track (r.track)) h->update (*t);
+        h->setVisible (true);
+        if (auto t = trackById.find (r.track); t != trackById.end()) h->update (*t->second);
     }
     const auto lanes = laneArea();
     vbar.setRangeLimits (0, jmax (contentHeight + theme::px (80), lanes.getHeight()));
@@ -1223,10 +1250,11 @@ void Arrange::paint (Graphics& g)
 
     for (auto& row : rows)
     {
-        const auto* t = c.project.track (row.track);
-        if (! t) continue;
+        // Off screen first: with thousands of tracks only what's seen is looked up (0175).
         Rectangle<int> rr (lanes.getX(), lanes.getY() + row.y - scrollY, lanes.getWidth(), row.h);
         if (rr.getBottom() < lanes.getY() || rr.getY() > lanes.getBottom()) continue;
+        const auto* t = c.project.track (row.track);
+        if (! t) continue;
         if (row.automation >= 0)
         {
             drawAutomation (g, *t, t->automation[(size_t) row.automation], rr);
@@ -1242,11 +1270,18 @@ void Arrange::paint (Graphics& g)
         if (t->isFolder())
         {
             // A folder shows where its tracks have clips.
+            // Its tracks follow it in the song (edit::moveTrack): read only those.
             g.setColour (trackColour (*t).withAlpha (0.25f));
-            for (auto& x : c.project.tracks)
-                if (c.project.isInside (x.id, t->id))
-                    for (auto& clip : x.clips())
-                        g.fillRect (Rectangle<float> (xOf (clip.start), (float) rr.getY() + 6, xOf (clip.end()) - xOf (clip.start), (float) rr.getHeight() - 12));
+            std::set<Id> inside { t->id };
+            const int from = c.project.indexOf (t->id);
+            for (size_t i = (size_t) jmax (0, from + 1); from >= 0 && i < c.project.tracks.size(); ++i)
+            {
+                const auto& x = c.project.tracks[i];
+                if (! inside.count (x.parent)) break;
+                inside.insert (x.id);
+                for (auto& clip : x.clips())
+                    g.fillRect (Rectangle<float> (xOf (clip.start), (float) rr.getY() + 6, xOf (clip.end()) - xOf (clip.start), (float) rr.getHeight() - 12));
+            }
         }
         for (auto& clip : t->clips())
         {

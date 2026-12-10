@@ -423,30 +423,64 @@ Mixer::~Mixer() { c.removeChangeListener (this); }
 
 void Mixer::rebuild()
 {
-    strips.clear();
+    // The strips already made are kept, by track (unless its sends changed, which
+    // shapes the strip): adding one track to thousands makes one strip (0175).
+    std::map<Id, std::unique_ptr<ChannelStrip>> kept;
+    while (! strips.isEmpty())
+    {
+        std::unique_ptr<ChannelStrip> s (strips.removeAndReturn (strips.size() - 1));
+        const Id id = s->id;
+        if (id != c.project.master.id) kept[id] = std::move (s);
+    }
     shape.clear();
+    shape.preallocateBytes (c.project.tracks.size() * 24 + 64);
+    const auto take = [&] (const Track& t) -> ChannelStrip*
+    {
+        auto it = kept.find (t.id);
+        const bool same = it != kept.end() && sendsOf.count (t.id) && sendsOf[t.id] == (int) t.sends.size();
+        sendsOf[t.id] = (int) t.sends.size();
+        if (same) { auto* s = it->second.release(); kept.erase (it); stale.insert (t.id); return s; }
+        return new ChannelStrip (c, t.id);
+    };
     for (auto& t : c.project.tracks)
     {
         if (t.hidden) continue;
-        strip.addAndMakeVisible (strips.add (new ChannelStrip (c, t.id)));
+        strip.addAndMakeVisible (strips.add (take (t)));
         shape << (int64) t.id << (int) t.sends.size() << ",";
     }
     // The master, and the Cue track after it (decision 0051), stay in sight
     // beside the loudness, however many tracks scroll (the UAT: the master's
     // strip had gone past the end, its meter with it).
     addAndMakeVisible (strips.add (new ChannelStrip (c, c.project.master.id)));
-    for (auto& t : c.project.cue) { addAndMakeVisible (strips.add (new ChannelStrip (c, t.id))); shape << "cue"; }
+    for (auto& t : c.project.cue) { addAndMakeVisible (strips.add (take (t))); shape << "cue"; }
+    kept.clear();   // tracks gone
     for (auto* s : strips) s->onChosen = [this] (Id id, const ModifierKeys& mods) { choose (id, mods); };
     resized();
+    for (auto* s : strips) if (stale.count (s->id) && inSight (*s)) { s->update(); stale.erase (s->id); }
+}
+
+bool Mixer::inSight (const ChannelStrip& s) const
+{
+    if (s.getParentComponent() != &strip) return true;   // the master and Cue, always
+    const auto seen = viewport.getViewArea();
+    return s.getRight() >= seen.getX() && s.getX() <= seen.getRight();
 }
 
 void Mixer::changeListenerCallback (ChangeBroadcaster*)
 {
+    // Room made first: a juce::String grows by exactly what's added, copying itself
+    // each time, and thousands of tracks made that the mixer's slowest part (0175).
     String s;
+    s.preallocateBytes (c.project.tracks.size() * 24 + 64);
     for (auto& t : c.project.tracks) if (! t.hidden) s << (int64) t.id << (int) t.sends.size() << ",";
     for (auto& t : c.project.cue) { (void) t; s << "cue"; }
     if (s != shape) rebuild();
-    else for (auto* x : strips) x->update();
+    else
+        for (auto* x : strips)
+        {
+            if (inSight (*x)) { x->update(); stale.erase (x->id); }
+            else stale.insert (x->id);
+        }
     repaint();
 }
 
@@ -460,7 +494,16 @@ void Mixer::choose (Id id, const ModifierKeys& mods)
 
 void Mixer::timerCallback()
 {
-    for (auto* s : strips) s->tick();
+    // Only the strips in sight meter; those scrolled into sight catch up first.
+    const auto seen = viewport.getViewArea().getHorizontalRange();
+    const bool moved = seen != lastSeen;
+    lastSeen = seen;
+    for (auto* s : strips)
+    {
+        if (! inSight (*s)) continue;
+        if (moved && stale.count (s->id)) { s->update(); stale.erase (s->id); }
+        s->tick();
+    }
     loudness.tick();
 }
 

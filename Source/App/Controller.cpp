@@ -278,7 +278,7 @@ bool Controller::apply (const String& label, std::function<void (Project&)> chan
     Project before = project;
     change (project);
     activity = true;   // an edit is music-making (0091)
-    // Never more than 1000 tracks (0088): the whole change is refused.
+    // Never more than edit::maxTracks (5000, 0088, 0175): the whole change is refused.
     if (edit::overTrackLimit (project) && project.tracks.size() > before.tracks.size())
     {
         project = std::move (before);
@@ -3176,7 +3176,7 @@ bool Controller::runScriptCode (const String& code, const String& name, String& 
         project = std::move (before);
         refuseTooManyTracks();
         sendChangeMessage();
-        said = "It would make more than 1000 tracks.";
+        said = "It would make more than " + String (edit::maxTracks) + " tracks.";
         return false;
     }
     selectedClip = r.after.selectedClip;

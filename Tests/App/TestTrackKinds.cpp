@@ -2062,6 +2062,107 @@ TEST ("dawproject: a song exported with its audio and Kalibre's own devices, and
     CHECK (c.dirty);
 }
 
+TEST ("dawproject: its tracks imported into the open song, added after its own, one undo step; the song's tempo and tracks kept (0174)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    // The song to bring in: drums with audio, keys with a synth and a note, a return they send to.
+    c.project = Project();
+    c.project.tempo.setTempoAt (0, 100.0);
+    const Id hall = edit::addTrack (c.project, TrackKind::Return, "Hall");
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
+    edit::addClip (c.project, t, audioClip (clickFile (0.5), 0, PPQ * 4));
+    const Id synthTrack = edit::addTrack (c.project, TrackKind::Track, "Keys");
+    edit::addDevice (c.project, synthTrack, synthRef(), DeviceRole::Instrument);
+    const Id clip = edit::addMidiClip (c.project, synthTrack, PPQ * 4, PPQ * 4);
+    Note n; n.pitch = 64; n.length = PPQ; edit::addNote (c.project, clip, n);
+    Send send; send.target = hall;
+    c.project.track (synthTrack)->sends.push_back (send);
+    c.refresh();
+    const auto f = folder().getChildFile ("import-tracks.dawproject");
+    f.deleteFile();
+    folder().getChildFile ("import-tracks Audio").deleteRecursively();
+    CHECK (c.exportDawProject (f));
+
+    // The open song: a bass at 120 BPM, with its own return called Hall too.
+    c.project = Project();
+    const Id bass = edit::addTrack (c.project, TrackKind::Track, "Bass");
+    const Id ownHall = edit::addTrack (c.project, TrackKind::Return, "Hall");
+    c.refresh();
+    c.file = folder().getChildFile ("open-song.kalibre");
+    const auto steps = c.history.size();
+    CHECK (c.importDawProjectTracks (f));
+    CHECK_EQ (c.history.size(), steps + 1);
+    CHECK_EQ (c.history.undoLabel(), std::string ("Import DAWproject Tracks"));
+    CHECK (c.file == folder().getChildFile ("open-song.kalibre"));   // still this song
+    CHECK_EQ (c.project.tempo.bpmAt (0), 120.0);
+    StringArray names;
+    for (auto& x : c.project.tracks) names.add (String (x.name));
+    CHECK (names.contains ("Bass") && names.contains ("Drums") && names.contains ("Keys"));
+    CHECK_EQ (c.project.tracks.front().id, bass);
+    // Its own Hall came in beside this song's (not merged), and the keys still send to it.
+    int halls = 0;
+    Id importedHall = 0;
+    for (auto& x : c.project.tracks) if (x.kind == TrackKind::Return && x.name == "Hall") { ++halls; if (x.id != ownHall) importedHall = x.id; }
+    CHECK_EQ (halls, 2);
+    const Track* keys = nullptr;
+    for (auto& x : c.project.tracks) if (x.name == "Keys") keys = &x;
+    CHECK (keys != nullptr);
+    if (! keys) return;
+    CHECK ((keys->sends.size() == 1 && keys->sends.front().target == importedHall));
+    CHECK_EQ (keys->devices.size(), size_t (1));
+    CHECK_EQ (keys->clips().size(), size_t (1));
+    if (! keys->clips().empty()) CHECK_EQ (keys->clips().front().start, PPQ * 4);   // the same bar and beat
+    // Every id once only.
+    std::set<Id> ids;
+    bool unique = true;
+    for (auto& x : c.project.tracks)
+    {
+        unique &= ids.insert (x.id).second;
+        for (auto& cl : x.clips()) unique &= ids.insert (cl.id).second;
+        for (auto& d : x.devices) unique &= ids.insert (d.id).second;
+    }
+    CHECK (unique);
+    CHECK (c.selectedTracks.size() >= 3);   // what came in is chosen
+    CHECK (c.message.contains ("100"));     // its tempo differed, and it says so
+    // Undone: the song as it was.
+    c.undo();
+    CHECK_EQ (c.project.tracks.size(), size_t (2));
+}
+
+TEST ("dawproject: two songs' Strings imported into one song fill its own Strings folder, not a folder each (0174)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id strings = edit::addTrack (c.project, TrackKind::Folder, "Strings");
+    const Id violins = edit::addTrack (c.project, TrackKind::Track, "Violins", 0, strings);
+    edit::addMidiClip (c.project, violins, 0, PPQ * 4);
+    c.refresh();
+    const auto f = folder().getChildFile ("strings-folder.dawproject");
+    f.deleteFile();
+    CHECK (c.exportDawProject (f));
+
+    c.project = Project();
+    const Id own = edit::addTrack (c.project, TrackKind::Folder, "Strings");
+    edit::addTrack (c.project, TrackKind::Track, "Celli", 0, own);
+    c.refresh();
+    CHECK (c.importDawProjectTracks (f));
+    CHECK (c.message.contains ("already here by name"));
+    CHECK (c.importDawProjectTracks (f));   // a second song's Strings too
+    int folders = 0, inside = 0;
+    for (auto& t : c.project.tracks)
+    {
+        folders += t.isFolder() ? 1 : 0;
+        inside += t.parent == own ? 1 : 0;
+    }
+    CHECK_EQ (folders, 1);
+    CHECK_EQ (inside, 3);   // Celli, and a Violins from each
+    CHECK_EQ (c.project.tracks.back().name, std::string ("Violins"));
+}
+
 TEST ("multi-core: playing live through an audio device, the plan plays the blocks once JUCE's graph has had its one, and the sound is there (0078)")
 {
     PluginManager plugins;
@@ -2306,20 +2407,32 @@ TEST ("fix note timings and volume: with a track delay, each note's own delay ma
     CHECK (c.project.clip (clip)->midi.events.empty());
 }
 
-TEST ("tracks: at most 1000; the 1001st is refused with a message, whatever tried to make it (0088)")
+TEST ("tracks: a track's playback starts no thread of its own until it records, so thousands of tracks open and close quickly (0175)")
+{
+    Shared shared;
+    TrackSource source (shared, 1);
+    CHECK (! source.writerRunning());
+    const auto f = folder().getChildFile ("writer-thread.wav");
+    source.startRecording (f, 48000.0);
+    CHECK (source.writerRunning());
+    source.stopRecording();
+}
+
+TEST ("tracks: at most 5000; the 5001st is refused with a message, whatever tried to make it (0088, 0175)")
 {
     PluginManager plugins;
     Engine engine (plugins);
     Controller c (engine);
     c.project = Project();
-    for (int i = 0; i < 999; ++i) edit::addTrack (c.project, TrackKind::Track, "T" + std::to_string (i));
+    CHECK_EQ (edit::maxTracks, 5000);
+    for (int i = 0; i < edit::maxTracks - 1; ++i) edit::addTrack (c.project, TrackKind::Track, "T" + std::to_string (i));
     c.refresh();
     const auto steps = c.history.size();
-    CHECK (c.addTrack (TrackKind::Track) != 0);                 // the 1000th
-    CHECK_EQ (c.project.tracks.size(), size_t (1000));
-    CHECK_EQ (c.addTrack (TrackKind::Folder), Id (0));           // the 1001st
-    CHECK_EQ (c.project.tracks.size(), size_t (1000));
-    CHECK_EQ (c.message, String ("Unable to add more than 1000 tracks"));
+    CHECK (c.addTrack (TrackKind::Track) != 0);                 // the 5000th
+    CHECK_EQ (c.project.tracks.size(), size_t (5000));
+    CHECK_EQ (c.addTrack (TrackKind::Folder), Id (0));           // the 5001st
+    CHECK_EQ (c.project.tracks.size(), size_t (5000));
+    CHECK_EQ (c.message, String ("Unable to add more than 5000 tracks"));
     CHECK (c.messageIsWarning);
     CHECK_EQ (c.history.size(), steps + 1);                       // nothing to undo for it
     // A command that makes several (here the Note Splitter's New Tracks), all or nothing.
@@ -2327,14 +2440,14 @@ TEST ("tracks: at most 1000; the 1001st is refused with a message, whatever trie
     const Id dev = edit::addDevice (c.project, clipTrack, noteSplitterRef(), DeviceRole::MidiFx);
     c.refresh();
     c.makeSplitterTracks (dev);
-    CHECK_EQ (c.project.tracks.size(), size_t (1000));
-    CHECK_EQ (c.message, String ("Unable to add more than 1000 tracks"));
+    CHECK_EQ (c.project.tracks.size(), size_t (5000));
+    CHECK_EQ (c.message, String ("Unable to add more than 5000 tracks"));
     // A script too.
     const auto script = folder().getChildFile ("add-a-track.lua");
     script.replaceWithText ("kalibre.addTrack (\"One Too Many\")\n");
     c.runScript (script);
-    CHECK_EQ (c.project.tracks.size(), size_t (1000));
-    CHECK_EQ (c.message, String ("Unable to add more than 1000 tracks"));
+    CHECK_EQ (c.project.tracks.size(), size_t (5000));
+    CHECK_EQ (c.message, String ("Unable to add more than 5000 tracks"));
 }
 
 TEST ("fix note timings and volume: the clip's velocities and controllers don't sway what it hears; a dip written with CC7 is kept (0090)")

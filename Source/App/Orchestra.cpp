@@ -8,6 +8,8 @@
 #include "AudioFiles.h"
 #include "AudioTools.h"
 #include "ProjectFile.h"
+#include "NoteTools.h"
+#include "PlayedChords.h"
 #include "Runs.h"
 #include "Theme.h"
 #include "TrackPresets.h"
@@ -364,6 +366,52 @@ void Controller::tidyByName()
     if (moved == 0) { say ("Nothing to tidy: no track named for an orchestral instrument is out of place."); return; }
     apply ("Tidy by Name", [=] (Project& p) { presets::tidy (p, ids); });
     say ("Put " + String (moved) + (moved == 1 ? " track" : " tracks") + " in score order, each family in a folder of its own: its section bus.", false, true);
+}
+
+int Controller::giveChosenNotes (const std::vector<Id>& tracks, bool move)
+{
+    const Id cid = selectedClip;
+    const auto notes = selectedNotes;
+    int given = 0;
+    StringArray names;
+    for (Id t : tracks) if (const auto* tr = project.track (t)) names.add (String (tr->name));
+    apply (move ? "Move Notes To Tracks" : "Give Notes To Tracks", [&] (Project& p) { given = notetools::giveTo (p, cid, notes, tracks, move); });
+    if (given == 0) { say ("Nothing was given: choose notes in a MIDI clip, and tracks other than its own.", true); return 0; }
+    if (move) selectedNotes.clear();
+    const int each = (int) notes.size();
+    String list = names.size() <= 1 ? names.joinIntoString ("")
+                                    : names.joinIntoString (", ", 0, names.size() - 1) + " and " + names[names.size() - 1];
+    say ((move ? "Moved " : "Gave ") + String (each) + (each == 1 ? " note" : " notes") + " to " + list + ".", false, true);
+    return given;
+}
+
+int Controller::gatherable (Id folder) const
+{
+    const auto family = presets::familyOfFolder (project, folder);
+    if (family == presets::Family::None) return 0;
+    int n = 0;
+    for (auto& t : project.tracks)
+        n += t.parent == 0 && t.kind == TrackKind::Track && presets::familyOf (t.name) == family ? 1 : 0;
+    return n;
+}
+
+void Controller::gatherIntoFolder (Id folder)
+{
+    const auto family = presets::familyOfFolder (project, folder);
+    const auto* f = project.track (folder);
+    if (! f || family == presets::Family::None)
+    {
+        say ("Name the folder for a family (Strings, Woodwinds, Brass, Percussion, Keyboards & Harp, Voices) to move its tracks into it.", true);
+        return;
+    }
+    const String familyName (presets::familyName (family)), folderName (f->name);
+    std::vector<Id> moved;
+    apply ("Move the " + familyName + " Tracks Here", [&] (Project& p) { moved = presets::gather (p, folder); });
+    if (moved.empty()) { say ("No tracks outside folders are " + familyName + "."); return; }
+    StringArray names;
+    for (auto id : moved) if (const auto* t = project.track (id)) names.add (String (t->name));
+    say ("Moved " + String ((int) moved.size()) + (moved.size() == 1 ? " track" : " tracks") + " into " + folderName + ": "
+         + names.joinIntoString (", ") + ".", false, true);
 }
 
 //==============================================================================
@@ -774,6 +822,132 @@ void Controller::adaptiveTick()
         busiestLoad = jmax (busiestLoad, engine.cpu());
         for (auto& t : project.tracks) trackPeakLoad[t.id] = jmax (trackPeakLoad[t.id], engine.trackCpu (t.id));
     }
+}
+
+} // namespace kal
+
+//==============================================================================
+// Play Chords (0177).
+namespace kal
+{
+
+bool Controller::takeChordScope()
+{
+    ChordScope s;
+    if (! range.empty())
+    {
+        s.tracks = range.tracks;
+        s.from = range.from;
+        s.to = range.to;
+    }
+    else
+    {
+        Tick from = std::numeric_limits<Tick>::max(), to = 0;
+        std::set<Id> tracks;
+        for (Id id : selectedClips)
+        {
+            const Track* owner = nullptr;
+            if (const auto* c = project.clip (id, &owner); c && owner)
+            {
+                tracks.insert (owner->id);
+                from = std::min (from, c->start);
+                to = std::max (to, c->end());
+            }
+        }
+        if (tracks.empty()) return false;
+        s.tracks.assign (tracks.begin(), tracks.end());
+        s.from = from;
+        s.to = to;
+    }
+    s.chosen = selectedClips;
+    s.rangeTracks = range.tracks;
+    s.rangeFrom = range.from;
+    s.rangeTo = range.to;
+    chordScope = s;
+    return true;
+}
+
+std::set<Id> Controller::chordClips() const
+{
+    // Every clip on the scope's tracks over its stretch: pieces cut from a clip as it's
+    // transposed are in it too.
+    std::set<Id> out;
+    for (Id t : chordScope.tracks)
+        if (const auto* track = project.track (t); track && track->holdsClips() && ! track->isFx())
+            for (auto& c : track->clips())
+                if (c.start < chordScope.to && c.end() > chordScope.from) out.insert (c.id);
+    return out;
+}
+
+void Controller::setPlayChords (bool on)
+{
+    playChords = on;
+    chordHeld.clear();
+    chordPlayed.clear();
+    engine.chordInputOn = on;
+    engine.onChordKey = [this] (int pitch, int velocity, bool down) { chordKey (pitch, velocity, down); };
+    if (! on) { say ("Play Chords is off."); sendChangeMessage(); return; }
+    if (! takeChordScope())
+    {
+        say ("Play Chords: choose clips, or a range with the Range tool, then play chords on a MIDI keyboard: each one replaces the next chord there.", true);
+        sendChangeMessage();
+        return;
+    }
+    const auto list = playchords::slots (project, chordClips(), chordScope.from, chordScope.to);
+    int i = playchords::slotAt (list, cursor);
+    if (i < 0 || list[(size_t) i].start > cursor + PPQ * 64) i = 0;
+    if (! list.empty() && (cursor < list[(size_t) i].start || cursor >= list[(size_t) i].end)) locate (list[(size_t) i].start);
+    say ("Play Chords: play a chord on a MIDI keyboard and let go: it replaces the chord at the cursor, then the cursor moves to the next. "
+         + String ((int) list.size()) + (list.size() == 1 ? " chord" : " chords") + " to play. Click in the ruler to go back to one.");
+    sendChangeMessage();
+}
+
+void Controller::chordKey (int pitch, int, bool on)
+{
+    if (! playChords) return;
+    if (on)
+    {
+        if (chordHeld.empty())
+        {
+            chordPlayed.clear();
+            chordAt = engine.isPlaying() ? playhead() : cursor;   // playing: where the playhead was as the chord began
+        }
+        chordHeld.insert (pitch);
+        if (std::find (chordPlayed.begin(), chordPlayed.end(), pitch) == chordPlayed.end()) chordPlayed.push_back (pitch);
+        return;
+    }
+    chordHeld.erase (pitch);
+    if (chordHeld.empty() && ! chordPlayed.empty()) playedChord();
+}
+
+void Controller::playedChord()
+{
+    const auto played = chordPlayed;
+    chordPlayed.clear();
+    // Chosen something else since: that's what it works on now.
+    if (selectedClips != chordScope.chosen || range.tracks != chordScope.rangeTracks || range.from != chordScope.rangeFrom || range.to != chordScope.rangeTo)
+        if (! takeChordScope()) { say ("Play Chords: choose clips, or a range with the Range tool, to play chords into.", true); return; }
+    const auto clips = chordClips();
+    const auto list = playchords::slots (project, clips, chordScope.from, chordScope.to);
+    const int i = playchords::slotAt (list, chordAt);
+    if (i < 0)   // before the chosen stretch, the first chord; after it, none
+    {
+        say ("Play Chords: the cursor is past the chosen clips. Click in the ruler where the chord goes.", true);
+        return;
+    }
+    const auto slot = list[(size_t) i];
+    playchords::Result r;
+    apply ("Play a Chord", [&] (Project& p) { r = playchords::apply (p, clips, slot, played); });
+    const String where = String (project.tempo.formatBarBeat (slot.start));
+    String said = (r.name.empty() ? String ("A chord") : String (r.name)) + " at " + where + ".";
+    if (r.midiNotes == 0 && r.audioPieces == 0) said = "Nothing to revoice at " + where + ": play two notes or more for MIDI chords.";
+    else if (r.audioPieces > 0) said << " The audio there moved " << (r.semitones > 0 ? "up " : "down ") << std::abs (r.semitones) << (std::abs (r.semitones) == 1 ? " semitone." : " semitones.");
+    if (! engine.isPlaying())
+    {
+        if (i + 1 < (int) list.size()) { locate (list[(size_t) i + 1].start); said << " Next: " << String (project.tempo.formatBarBeat (list[(size_t) i + 1].start)) << "."; }
+        else said << " That was the last one.";
+    }
+    say (said, false, true);
 }
 
 } // namespace kal

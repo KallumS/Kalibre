@@ -39,6 +39,7 @@ In Kalibre's way, each with its decision record:
 | 35. Track presets, 36. Tidy by name | Track presets; Tidy by Name (0162, 0163) |
 | 38. AI agents rebuild a template | `build_template` and its tools (0168) |
 | 40. Export queue | File > Export Queue…: stems that add up, seamless loops (0165) |
+| 16. Automatic articulations (in part) | The piano roll's By Length: articulations picked by note length, legato for a line (0179) |
 | 45. Templates that stay loaded (in part) | Loading and freezing as needed, Keep Loaded (0167, 0170) |
 
 A UAT song made with them: `docs/uat/2026-12-09` (0169).

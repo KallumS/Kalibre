@@ -196,6 +196,15 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                     if (fc.getResult().existsAsFile()) checkSaved ([this, f = fc.getResult()] { c.importDawProject (f); });
                 });
             }));
+            m.addItem (item (ui::u8 ("Import DAWproject Tracks\xe2\x80\xa6"), [this]
+            {
+                chooser = std::make_unique<FileChooser> ("Choose a DAWproject: its tracks are added to this song",
+                                                         File::getSpecialLocation (File::userDocumentsDirectory), "*.dawproject");
+                chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+                {
+                    if (fc.getResult().existsAsFile()) c.importDawProjectTracks (fc.getResult());
+                });
+            }));
             m.addItem (item (ui::u8 ("Import Video\xe2\x80\xa6"), [this]
             {
                 chooser = std::make_unique<FileChooser> ("Import a video", File::getSpecialLocation (File::userMoviesDirectory), "*.mov;*.mp4;*.m4v");
@@ -307,6 +316,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             m.addItem (item ("Double an Octave Up", [this] { c.doubleAtOctave (1); }, {}, c.selectedClip != 0));
             m.addItem (item ("Double an Octave Down", [this] { c.doubleAtOctave (-1); }, {}, c.selectedClip != 0));
             m.addItem (item ("Remove Duplicate Notes", [this] { c.removeDuplicateNotes(); }, {}, c.selectedClip != 0));
+            m.addItem (item (ui::u8 ("Give the Chosen Notes To\xe2\x80\xa6"), [this] { orchestra::giveNotes (c); }, {}, ! c.selectedNotes.empty() && c.selectedClip != 0));   // 0178
             {
                 PopupMenu runsMenu;
                 runsMenu.addItem (item (ui::u8 ("Add a Run\xe2\x80\xa6"), [this] { orchestra::runDialog (c, false); }, {}, c.selectedClip != 0));
@@ -315,6 +325,8 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                 runsMenu.addItem (item ("Make the Run Ordinary Notes", [this] { if (const auto* r = c.chosenRun()) c.runToNotes (r->id); }, {}, c.chosenRun() != nullptr));
                 m.addSubMenu ("Runs", runsMenu, c.selectedClip != 0);
             }
+            // Each chord played on a MIDI keyboard replaces the next of the chosen clips' (0177).
+            m.addItem (item ("Play Chords to Revoice", [this] { c.setPlayChords (! c.playChords); }, {}, true, c.playChords));
             m.addItem (item ("Join", [this] { c.join (c.selectedClips); }, k ("join"), c.selectedClips.size() > 1));   // 0141
             m.addSeparator();
             // The song's shape (decision 0037).

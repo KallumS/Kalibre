@@ -125,6 +125,8 @@ add_library(KalibreCore STATIC
     Source/Core/DrumPads.cpp
     Source/Core/ClipLauncher.cpp
     Source/Core/FxTracks.cpp
+    Source/Core/PlayedChords.cpp
+    Source/Core/ByLength.cpp
     Source/Core/RtpMidi.cpp
     Source/Core/DrumSounds.cpp
     Source/Core/NoteTools.cpp
@@ -193,6 +195,8 @@ if(KALIBRE_BUILD_TESTS)
         Tests/TestDrumPads.cpp
         Tests/TestClipLauncher.cpp
         Tests/TestFxTracks.cpp
+        Tests/TestPlayedChords.cpp
+        Tests/TestByLength.cpp
         Tests/TestNoteNames.cpp
         Tests/TestDrumSounds.cpp
         Tests/TestPlatform.cpp

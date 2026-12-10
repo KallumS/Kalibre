@@ -80,4 +80,12 @@ std::string instrumentIn (const std::string& name);
 struct Doubler { Id track = 0; bool exact = false; bool operator== (const Doubler&) const = default; };
 std::vector<Doubler> doublers (const Project&, int pitch, Tick from, Tick to, Id except = 0);
 
+// Give To (0178): the chosen notes of a clip copied to each of these tracks at the same
+// place in the song: into the track's clip there (lengthened to hold them), else a new
+// clip from the first one's bar to the bar after the last ends. Not to the clip's own
+// track, nor to anything that isn't an ordinary track. Articulations and runs are the
+// clip's track's, so they aren't carried. `move`: taken out of the clip too. How many
+// notes were given (each copy counted).
+int giveTo (Project&, Id clip, const std::set<Id>& notes, const std::vector<Id>& tracks, bool move);
+
 } // namespace kal::notetools

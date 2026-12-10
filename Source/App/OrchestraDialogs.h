@@ -34,6 +34,8 @@ void rememberLibrary (Controller&);
 void importLibrary (Controller&, std::unique_ptr<juce::FileChooser>&);
 void shareLibrary (Controller&, std::unique_ptr<juce::FileChooser>&);
 void saveTrackPreset (Controller&);
+// Give To (0178): the chosen notes to the tracks ticked, copied or moved.
+void giveNotes (Controller&);
 // The Track Presets menu: save, each preset to load, the folder.
 juce::PopupMenu trackPresetsMenu (Controller&);
 

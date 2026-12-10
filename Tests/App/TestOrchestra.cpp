@@ -438,6 +438,123 @@ TEST ("fx tracks: each clip has its own automation of the track's effects, and t
     CHECK (back.has_value() && back->clip (a) && back->clip (a)->automation.size() == 1);
 }
 
+TEST ("a folder named Strings gathers the string tracks from outside folders, one undo step, and says which (0176)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id strings = edit::addTrack (c.project, TrackKind::Folder, "Strings");
+    for (auto* n : { "Violin", "Bass", "Cello", "Viola", "High Strings", "Horn" }) edit::addTrack (c.project, TrackKind::Track, n);
+    c.refresh();
+    CHECK_EQ (c.gatherable (strings), 4);
+    const auto steps = c.history.size();
+    c.gatherIntoFolder (strings);
+    CHECK_EQ (c.history.size(), steps + 1);
+    CHECK_EQ (c.history.undoLabel(), std::string ("Move the Strings Tracks Here"));
+    CHECK (c.message.contains ("Moved 4 tracks into Strings: Violin, Viola, Cello, High Strings"));
+    CHECK_EQ (c.gatherable (strings), 0);
+    int inside = 0;
+    for (auto& t : c.project.tracks) inside += t.parent == strings ? 1 : 0;
+    CHECK_EQ (inside, 4);
+    c.undo();
+    inside = 0;
+    for (auto& t : c.project.tracks) inside += t.parent == strings ? 1 : 0;
+    CHECK_EQ (inside, 0);
+    // A folder named for no family says how to name it.
+    const Id ideas = edit::addTrack (c.project, TrackKind::Folder, "Ideas");
+    c.refresh();
+    c.gatherIntoFolder (ideas);
+    CHECK (c.messageIsWarning);
+}
+
+TEST ("play chords: chords played on a keyboard revoice the chosen clip's chords one after another, each one undo step; audio follows the root (0177)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id pad = edit::addTrack (c.project, TrackKind::Track, "Pad");
+    const Id clip = edit::addMidiClip (c.project, pad, 0, PPQ * 8);
+    for (int bar = 0; bar < 2; ++bar)
+        for (int pitch : { 60, 64, 67 }) edit::addNote (c.project, clip, { 0, (Tick) bar * PPQ * 4, PPQ * 4, pitch });
+    c.refresh();
+    c.selectClip (clip);
+    c.locate (0);
+    c.setPlayChords (true);
+    CHECK (c.playChords);
+    CHECK (engine.chordInputOn.load());
+    auto play = [&] (std::vector<int> keys)
+    {
+        for (int k : keys) engine.playIn (MidiMessage::noteOn (1, k, (uint8) 100));
+        for (int k : keys) engine.playIn (MidiMessage::noteOff (1, k));
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+    };
+    auto classesAt = [&] (Tick start)
+    {
+        std::set<int> out;
+        for (auto& n : c.project.clip (clip)->midi.notes) if (n.start == start) out.insert (n.pitch % 12);
+        return out;
+    };
+    const auto steps = c.history.size();
+    play ({ 57, 60, 64 });   // A minor
+    CHECK ((classesAt (0) == std::set<int> { 9, 0, 4 }));
+    CHECK_EQ (c.history.size(), steps + 1);
+    CHECK_EQ (c.history.undoLabel(), std::string ("Play a Chord"));
+    CHECK_EQ (c.cursor, PPQ * 4);   // on to the next chord
+    play ({ 53, 57, 60 });   // F
+    CHECK ((classesAt (PPQ * 4) == std::set<int> { 5, 9, 0 }));
+    CHECK (c.message.contains ("last"));
+    c.undo();
+    CHECK ((classesAt (PPQ * 4) == std::set<int> { 0, 4, 7 }));
+    // Off: keys are only heard.
+    c.setPlayChords (false);
+    play ({ 55, 59, 62 });
+    CHECK ((classesAt (0) == std::set<int> { 9, 0, 4 }));
+    CHECK (! engine.chordInputOn.load());
+    // Nothing chosen: it says how to begin.
+    c.selectedClips.clear();
+    c.selectedClip = 0;
+    c.setPlayChords (true);
+    CHECK (c.messageIsWarning);
+    c.setPlayChords (false);
+}
+
+TEST ("give to: the chosen notes given to tracks ticked, one undo step, said; moved takes them out (0178)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id piano = edit::addTrack (c.project, TrackKind::Track, "Piano");
+    const Id vln = edit::addTrack (c.project, TrackKind::Track, "Violin 1");
+    const Id fl = edit::addTrack (c.project, TrackKind::Track, "Flute");
+    const Id sketch = edit::addMidiClip (c.project, piano, 0, PPQ * 4);
+    std::set<Id> top;
+    for (int pitch : { 60, 64, 67, 72 })
+    {
+        const Id n = edit::addNote (c.project, sketch, { 0, 0, PPQ * 2, pitch });
+        if (pitch == 72) top.insert (n);
+    }
+    c.refresh();
+    c.selectClip (sketch);
+    c.selectedNotes = top;
+    const auto steps = c.history.size();
+    CHECK_EQ (c.giveChosenNotes ({ vln, fl }, false), 2);
+    CHECK_EQ (c.history.size(), steps + 1);
+    CHECK_EQ (c.history.undoLabel(), std::string ("Give Notes To Tracks"));
+    CHECK (c.message.contains ("Gave 1 note to Violin 1 and Flute"));
+    CHECK_EQ (c.project.track (vln)->clips().size(), size_t (1));
+    CHECK_EQ (c.project.clip (sketch)->midi.notes.size(), size_t (4));
+    c.undo();
+    CHECK (c.project.track (vln)->clips().empty());
+    // Moved: out of the sketch.
+    c.selectedNotes = top;
+    c.giveChosenNotes ({ vln }, true);
+    CHECK_EQ (c.project.clip (sketch)->midi.notes.size(), size_t (3));
+    CHECK (c.selectedNotes.empty());
+}
+
 TEST ("seamless loops: the loop with its tail folded in, loop points in the file, and the range with its tail")
 {
     PluginManager plugins;

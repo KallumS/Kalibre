@@ -36,7 +36,11 @@ and freezing as needed, agents building templates; then a UAT song made
 with them (0169) and the musician's answers to it (0170: Keep Loaded, the
 queue's buttons stay put, the piano roll follows notes), the Run tool
 (0171) and FX tracks (0172), each FX clip with its own automation and a
-chosen run's ends dragged with Select (0173). The last session's
+chosen run's ends dragged with Select (0173), and Import DAWproject
+Tracks… (0174), up to 5000 tracks (0175), a folder gathering its family's tracks (0176),
+Play Chords (0177), and on 10 December giving chosen notes to tracks (0178)
+and articulations by note length (0179).
+The last session's
 record says what was done, what needs trying by hand, and where it stands:
 [`docs/sessions/2026-12-09.md`](docs/sessions/2026-12-09.md). Read it first.
 Kalibre Player (KallumS/Kalibre-Music-Player) is the player made from Kalibre;

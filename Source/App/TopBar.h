@@ -95,6 +95,8 @@ public:
 
 private:
     Controller& c;
+    // Play Chords (0177): each chord played on a MIDI keyboard replaces the next of the chosen clips' or range's.
+    BarButton playChords { "Play Chords", "Click, then play chords on a MIDI keyboard: each one you play and let go replaces the chord at the cursor in the chosen clips (or the Range tool's range), MIDI revoiced, audio transposed. Click again to stop.", true };
     BarButton follow { "Follow", "Click: the view scrolls with the playhead. Shift-click: it turns the page when the playhead reaches the edge.", true };
     BarButton tap { "Tap", "Tap a few times on the beat to set the tempo." };
     BarButton random { "Random", "A whole new song by chance, ready to play: 4 to 8 tracks with instruments, effects and music "

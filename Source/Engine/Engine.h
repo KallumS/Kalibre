@@ -150,6 +150,9 @@ public:
     // Step input (decision 0076): keys played in are told to the window too, as they're played.
     std::atomic<bool> stepInputOn { false };
     std::function<void (int pitch, int velocity, bool on)> onStepKey;
+    // Play Chords (0177): keys played in told to the window too, to revoice the chosen clips.
+    std::atomic<bool> chordInputOn { false };
+    std::function<void (int pitch, int velocity, bool on)> onChordKey;
     void setMappings (std::vector<MidiMapping>);
     std::function<void (int channel, int controller)> onLearned;
     std::function<void (const MidiMapping&, double value)> onMapped;

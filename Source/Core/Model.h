@@ -533,6 +533,9 @@ struct Track
     // Never unloaded or frozen for you when loading and freezing as needed are
     // on (decision 0167): the header's Keep Loaded button.
     bool keepLoaded = false;
+    // Its notes' articulations picked by how long they sound, where a note has none of
+    // its own (decision 0179): the piano roll's By Length.
+    bool articulateByLength = false;
 
     TrackVersion& version()             { return versions[static_cast<size_t> (std::clamp (activeVersion, 0, static_cast<int> (versions.size()) - 1))]; }
     const TrackVersion& version() const { return versions[static_cast<size_t> (std::clamp (activeVersion, 0, static_cast<int> (versions.size()) - 1))]; }

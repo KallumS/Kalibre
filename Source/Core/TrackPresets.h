@@ -38,13 +38,25 @@ std::vector<ArticulationMap> mapsUsed (const Project&, const std::vector<Track>&
 // that were in it and are in the song already (by name) are used instead of added.
 // The articulation maps come too, unless the song has one of the same name. The new
 // tracks' ids, the first first.
-std::vector<Id> insert (Project&, std::vector<Track> preset, const std::vector<ArticulationMap>& maps, Id after = 0, Id parent = 0);
+// `reuseReturns` false: every return comes in as a new one (an imported song's, 0174).
+// `mergeFolders`: a folder named as one already in the song where it would go (any
+// case), its tracks go into that one, at its end, and the same for the folders inside
+// it; `merged` counts them. Imported songs fill one Strings folder, not one each (0174).
+std::vector<Id> insert (Project&, std::vector<Track> preset, const std::vector<ArticulationMap>& maps, Id after = 0, Id parent = 0,
+                        bool reuseReturns = true, bool mergeFolders = false, int* merged = nullptr);
 
 //==============================================================================
 // Tidy by Name (0163).
 enum class Family { Woodwinds, Brass, Percussion, Keyboards, Voices, Strings, None };
 const char* familyName (Family);   // "Woodwinds", "Brass", ... "Keyboards & Harp"
 Family familyOf (const std::string& trackName);
+// The family a folder's name stands for (Strings, Brass, Woodwinds, Keyboards & Harp,
+// Choir...), as familyOf reads a track's name (0176).
+Family familyOfFolder (const Project&, Id folder);
+// Every track outside any folder whose name is of the folder's family, moved into
+// it, after what's in it, in score order (those with no place in a score last).
+// Their ids; nothing when the folder's name is no family (0176).
+std::vector<Id> gather (Project&, Id folder);
 // Where the instrument comes in a score (lower first); -1 for none.
 int scoreOrder (const std::string& trackName);
 // The tracks (every one when empty) put in score order, into a folder for each family.

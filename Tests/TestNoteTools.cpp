@@ -143,3 +143,43 @@ TEST ("note tools: who doubles a note, exactly or in octaves")
     CHECK_EQ (ns[1].note.start, Tick (PPQ * 8));
     CHECK_EQ (ns[1].clip, c);
 }
+
+TEST ("give to: chosen notes copied to other tracks at the same place, into their clips or new ones; moved when asked (0178)")
+{
+    Project p;
+    const Id piano = edit::addTrack (p, TrackKind::Track, "Piano");
+    const Id vln = edit::addTrack (p, TrackKind::Track, "Violin 1");
+    const Id fl = edit::addTrack (p, TrackKind::Track, "Flute");
+    const Id sketch = edit::addMidiClip (p, piano, PPQ * 4, PPQ * 8);     // bars 2 and 3
+    const Id top = edit::addNote (p, sketch, { 0, PPQ * 4, PPQ, 76 });     // its top line, in its own ticks: beat 4 of the clip
+    const Id mid = edit::addNote (p, sketch, { 0, PPQ * 4, PPQ, 72 });
+    edit::addNote (p, sketch, { 0, PPQ * 4, PPQ, 60 });
+    // The violin has a clip over bar 2 already; the flute has none.
+    const Id vlnClip = edit::addMidiClip (p, vln, PPQ * 4, PPQ * 8);
+    const auto given = notetools::giveTo (p, sketch, { top, mid }, { vln, fl }, false);
+    CHECK_EQ (given, 4);   // two notes to each
+    // Into the violin's own clip, at the same place in the song (beat 8: bar 3).
+    CHECK_EQ (p.clip (vlnClip)->midi.notes.size(), size_t (2));
+    for (auto& n : p.clip (vlnClip)->midi.notes) CHECK_EQ (n.start, PPQ * 4);
+    // The flute's in a new clip, from its bar.
+    const auto& flClips = p.track (fl)->clips();
+    CHECK_EQ (flClips.size(), size_t (1));
+    if (! flClips.empty())
+    {
+        CHECK_EQ (flClips[0].start, PPQ * 8);
+        CHECK_EQ (flClips[0].midi.notes.size(), size_t (2));
+        CHECK_EQ (flClips[0].start + flClips[0].midi.notes.front().start - flClips[0].offset, PPQ * 8);
+    }
+    CHECK_EQ (p.clip (sketch)->midi.notes.size(), size_t (3));   // copied: the sketch keeps them
+    // Moved: the sketch's middle C given to the flute and taken out.
+    Id low = 0;
+    for (auto& n : p.clip (sketch)->midi.notes) if (n.pitch == 60) low = n.id;
+    CHECK_EQ (notetools::giveTo (p, sketch, { low }, { fl }, true), 1);
+    CHECK_EQ (p.clip (sketch)->midi.notes.size(), size_t (2));
+    CHECK_EQ (p.track (fl)->clips().size(), size_t (1));            // into the clip made before
+    CHECK_EQ (p.track (fl)->clips().front().midi.notes.size(), size_t (3));
+    // Its own track, a folder, or nothing chosen: nothing given.
+    const Id folder = edit::addTrack (p, TrackKind::Folder, "Strings");
+    CHECK_EQ (notetools::giveTo (p, sketch, { top }, { piano, folder }, false), 0);
+    CHECK_EQ (notetools::giveTo (p, sketch, {}, { vln }, false), 0);
+}

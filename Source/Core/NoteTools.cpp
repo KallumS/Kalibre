@@ -295,4 +295,64 @@ std::vector<Doubler> doublers (const Project& p, int pitch, Tick from, Tick to, 
     return out;
 }
 
+int giveTo (Project& p, Id clipId, const std::set<Id>& noteIds, const std::vector<Id>& tracks, bool move)
+{
+    const Track* owner = nullptr;
+    const auto* source = p.clip (clipId, &owner);
+    if (! source || ! source->isMidi() || ! owner || noteIds.empty()) return 0;
+    const Id ownerId = owner->id;
+    // The notes as they are in the song.
+    const Tick base = source->start - source->offset;
+    std::vector<Note> notes;
+    for (auto& n : source->midi.notes)
+        if (noteIds.count (n.id))
+        {
+            Note x = n;
+            x.start += base;                      // song ticks for now
+            x.articulation = 0;                   // the source track's map's
+            x.run = 0;                            // the source clip's
+            notes.push_back (x);
+        }
+    if (notes.empty()) return 0;
+    Tick first = std::numeric_limits<Tick>::max(), last = 0;
+    for (auto& n : notes) { first = std::min (first, n.start); last = std::max (last, n.start + n.length); }
+    int given = 0;
+    for (Id trackId : tracks)
+    {
+        const auto* t = p.track (trackId);
+        if (! t || trackId == ownerId || t->kind != TrackKind::Track) continue;
+        // The track's clip holding each note's start (not a looped one), or one made for those left.
+        auto holding = [&] (Tick at) -> Id
+        {
+            for (auto& c : p.track (trackId)->clips())
+                if (c.isMidi() && c.loopLength == 0 && at >= c.start && at < c.end()) return c.id;
+            return 0;
+        };
+        Id made = 0;
+        for (auto n : notes)
+        {
+            Id into = holding (n.start);
+            if (into == 0)
+            {
+                if (made == 0)
+                {
+                    const Tick from = p.tempo.barStart (p.tempo.barAt (first));
+                    const Tick to = p.tempo.barStart (p.tempo.barAt (std::max (first, last - 1)) + 1);
+                    made = edit::addMidiClip (p, trackId, from, std::max<Tick> (PPQ, to - from));
+                }
+                into = made;
+            }
+            auto* c = p.clip (into);
+            if (! c) continue;
+            // Lengthened to hold the note when it runs past the clip's end.
+            if (n.start + n.length > c->end()) c->length = n.start + n.length - c->start;
+            n.start -= c->start - c->offset;
+            n.id = 0;
+            if (edit::addNote (p, into, n) != 0) ++given;
+        }
+    }
+    if (move && given > 0) edit::removeNotes (p, clipId, noteIds);
+    return given;
+}
+
 } // namespace kal::notetools

@@ -429,6 +429,8 @@ public:
     Swap<Data> data;
 
     // Recording (message thread starts and stops; audio thread writes).
+    // Its writing thread runs only once it records (thousands of tracks, 0175): none idle.
+    bool writerRunning() const { return writerThread.isThreadRunning(); }
     void startRecording (const juce::File&, double rate);
     juce::File stopRecording();
     bool isRecording() const { return writer != nullptr; }

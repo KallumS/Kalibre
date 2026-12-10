@@ -850,6 +850,54 @@ TEST ("mixer: with more tracks than fit, the Master's strip is all there, meter 
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
+TEST ("mixer with thousands of tracks: strips are kept when one is added; those out of sight catch up when scrolled to (0175)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        for (int i = 0; i < 60; ++i) edit::addTrack (c.project, TrackKind::Track, "Track " + std::to_string (i + 1));
+        c.refresh();
+        Mixer mixer (c);
+        mixer.setSize (1100, 300);
+        mixer.resized();
+        Viewport* view = nullptr;
+        for (auto* ch : mixer.getChildren()) if (auto* v = dynamic_cast<Viewport*> (ch)) view = v;
+        CHECK (view != nullptr);
+        if (! view) return;
+        auto* row = view->getViewedComponent();
+        auto muteOf = [] (Component* strip) -> Button*
+        {
+            for (auto* ch : strip->getChildren()) if (auto* b = dynamic_cast<Button*> (ch); b && b->getTitle() == "Mute") return b;
+            return nullptr;
+        };
+        auto* first = row->getChildComponent (0);
+        auto* far = row->getChildComponent (50);
+        CHECK (muteOf (first) != nullptr && muteOf (far) != nullptr);
+        if (! muteOf (first) || ! muteOf (far)) return;
+        // Both muted: the one in sight shows it at once.
+        const Id a = c.project.tracks[0].id, b = c.project.tracks[50].id;
+        c.apply ("Mute", [&] (Project& p) { p.track (a)->mute = true; p.track (b)->mute = true; });
+        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        CHECK (muteOf (first)->getToggleState());
+        // Scrolled to the far one: it shows it too.
+        view->setViewPosition (far->getX(), 0);
+        MessageManager::getInstance()->runDispatchLoopUntil (150);
+        CHECK (muteOf (far)->getToggleState());
+        // A track added: the strips already there are kept, not made again.
+        c.addTrack (TrackKind::Track);
+        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        bool kept = false;
+        for (auto* ch : row->getChildren()) kept |= ch == first;
+        CHECK (kept);
+        CHECK_EQ (row->getNumChildComponents(), 61);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
 TEST ("ReaImGui tools: a script's window not on screen runs no frames, so tools in the rack don't hold up Kalibre (UAT)")
 {
     theme::LookAndFeel look;

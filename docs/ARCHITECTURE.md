@@ -47,11 +47,13 @@
 | `Core/NoteSelect.*` | Notes chosen by chord degree, beat and line; Explode Chords (0075). |
 | `Core/StepInput.*` | Step input's keys and lengths (0076). |
 | `Core/DawProject.*` | DAWproject's XML, in and out; the zip is the window's (0077). |
-| `Core/NoteTools.*` | Double at the octave, duplicates, numbered names, chord tones, instruments' playable ranges by name, who doubles a note; a track's notes as they play (`songNotes`) (0157). |
+| `Core/NoteTools.*` | Double at the octave, duplicates, numbered names, chord tones, instruments' playable ranges by name, who doubles a note; a track's notes as they play (`songNotes`) (0157); notes given to other tracks (`giveTo`, 0178). |
 | `Core/Chords.*` | Chords typed by name, voicings (invert, open, close, fit, voice leading), the harmony lane's regions (0158). |
 | `Core/Dynamics.*` | A CC line read as pp to ff and hairpins (0159). |
 | `Core/Runs.*` | Runs as one thing: the notes made from a run, through its scale (0161). |
-| `Core/TrackPresets.*` | Track presets out and in, Tidy by Name (0162, 0163). |
+| `Core/TrackPresets.*` | Track presets out and in, Tidy by Name (0162, 0163); instrument families by name, from the Orchestration Helper's names, and a folder gathering its family (0176). |
+| `Core/ByLength.*` | Articulations by note length (0179): a map's articulations sorted by name into lengths, and the pick for each note, used by `playback::compile`. |
+| `Core/PlayedChords.*` | Play Chords (0177): where played chords go in clips or a range, and a played chord put in place (MIDI fitted, audio cut and transposed, the harmony lane written). |
 | `Core/LibraryDb.*` | The library database: settings by library, matched, applied, merged (0164). |
 | `Core/FxTracks.*` | FX tracks (0172): an FX track's clips as stretches of seconds, how much of its effect is heard at a moment (fades, overlaps), the FX tracks' order on the master bus. |
 | `Source/Script/LuaHost.*` | The `kalibre` Lua API (0019). |
@@ -180,7 +182,7 @@ performance core, each as soon as what feeds it is done (0078).
   before everything it moves (0089). A plug-in's block is cut into pieces at
   its lanes' points by `TimedPlugin`; anything that adds automation reads the
   Source's ticks (`ticksFor`, with its delay), never once a block.
-- At most 1000 tracks, checked in `Controller::apply` (0088): a change that
+- At most 5000 tracks (`edit::maxTracks`, 0175), checked in `Controller::apply` (0088): a change that
   adds tracks some other way (a script, opening a file) checks too.
 - A gesture is one `Controller::apply` (one undo step). A tool's drag that shows its change as it goes ends in `Controller::applyLive` (0092).
 - In the arrangement with Select (0141): a clip moves by its name bar (`Arrange::nameBarHeight`); lower in a clip, or a lane's bottom half, a drag becomes the Range tool's range (`startRange`); a lane's top half, a box (`clipsInBox`). A press is a drag only once it has moved 3 points. A test that moves a clip drags its name bar.
@@ -199,6 +201,8 @@ performance core, each as soon as what feeds it is done (0078).
 - Every colour comes from `Theme.h`; every word is 7:1, in every theme (0132). Read a theme colour when drawing, never keep a copy: a `setColour` on a component is set again in `lookAndFeelChanged`. Words on a track's colour go on `theme::underWords`.
 - The graph's ends take their channel count when it's prepared: prepare it before wiring a different number of outputs (a surround render was silent until it did).
 - The wiring's key holds each device node's own number, so a device replaced under the same id is rewired.
+- Thousands of tracks (0175): the arrangement makes and updates headers only for rows in sight, and draws only those; the mixer keeps its strips by track (made only for new ones) and updates and meters only those in sight, catching the rest up when scrolled to. Anything new that walks every track on each change or each frame does the same, and never searches the track list inside a loop over it (`Project::track` is a search).
+- A DAWproject is read once, by `Controller::readDawProject` (0174), for Open (a new song) and Import DAWproject Tracks… (added with `presets::insert`, numbered afresh, returns its own, alias links and takes renumbered too).
 - FX tracks (0172) are on the master bus: what goes to the master goes into the first FX track's `FxGate`, and the last one's `FxBlend` goes on to the master's entry. The blend gets the wet sound, the dry sound and the amount on separate inputs, so delay compensation lines them up; with no clip it passes the dry sound untouched (a test renders the mix with and without one, sample for sample). Nothing routes, sends or records into an FX track; its clips play nothing (`playback::compile`). The gate reads its clips for the sound passing, `automationDelay` late. An FX clip's own automation (0173) is the track's lanes inside it: `fxtracks::carryAutomation`, in `Controller::apply`, keeps a copy in each clip and puts it back where a moved or new clip lands; anything that changes FX clips outside `apply` calls it too.
 - Loading as needed (0167): the engine is synced with `Controller::syncCopy()` when tracks are parked, a copy with their devices off; the song keeps them on. Anything that syncs goes through `syncEngine`, which stores the settings of what's about to be unloaded first.
 - Half Time Record (0166) halves `project.tempo` outside the undo history while the take lasts; `finishRecording` puts it back (`endHalfTime`) before the take is applied, so no undo step holds the halved tempo.
