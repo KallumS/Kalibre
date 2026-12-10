@@ -46,7 +46,7 @@ ECLECTIC keep); then, on the musician's Mac, SINE's map from its own state
 and a test of loading an .nki into Kontakt two ways (0182), and the browser's
 Patches tab, every SINE, Kontakt and Engine patch a click from a track (0183),
 each with its own articulation map once linked (0184).
-All on pull request KallumS/Kalibre#49 (branch `claude/sampler-patches`), not yet merged.
+All merged into `main` by pull request KallumS/Kalibre#49.
 The last session's
 record says what was done, what needs trying by hand, and where it stands:
 [`docs/sessions/2026-12-10.md`](docs/sessions/2026-12-10.md). Read it first.
