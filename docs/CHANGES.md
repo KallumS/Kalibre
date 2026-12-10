@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 10 December 2026
 
+- New: **Context Quantise** (⇧Q, Edit, a right-click on Quantise; Context
+  Quantise Audio on an audio clip): quantises to the grid value but keeps
+  each beat's feel, straight, triplet or dotted, so four on the floor and a
+  triplet fill both stay as played (0180).
 - New: **By Length** in the piano roll's bar, for a track with an
   articulation map: notes with no articulation of their own play one by how
   long they sound (spiccato, staccato, marcato, sustain, legato for a line's

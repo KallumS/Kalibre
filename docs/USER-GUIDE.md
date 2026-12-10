@@ -620,6 +620,7 @@ For audio clips, also:
 | **Normalise** | The clip's gain so its loudest peak is at -0.3 dB. The file isn't changed. |
 | **Strip Silence** | One clip for each stretch with sound in it. |
 | **Quantise Audio to the Grid** | Every hit moved onto the grid with warp markers. |
+| **Context Quantise Audio** | The same, each beat to the grid it was played to: straight, triplet or dotted. |
 | **Edit Samples** | Opens the sample editor ([Section 13](#13-audio-editing)). |
 | **Split at Transients…** | Asks how sensitive (above), then a clip for each hit: the clip cut just before every drum hit or note it holds, the pieces side by side, so it plays the same. Then move, mute or delete hits one by one. Not on a looped or reversed clip. |
 | **Fade In and Out (10 ms)** | |
@@ -751,10 +752,26 @@ clip**: the piano roll shows every note; the others show their own.
 | **Piano Roll, Drums, Steps, Euclidean, Notation** | The editor. |
 | **1/16** | The editor's grid: what notes snap to, and how long a new note is (with triplets). |
 | **Snap** | Snap to the grid. Hold ⌘ while dragging to move freely. |
-| **Quantise** (Q) | Move the chosen notes (or all of them) onto the grid. |
+| **Quantise** (Q) | Move the chosen notes (or all of them) onto the grid. Right-click it for **Context Quantise** (⇧Q, below). |
 | **Legato** | Lengthen the chosen notes up to the next one. |
 | **Step Input** | Write notes from a MIDI keyboard (below). |
 | **Select ▾** | Choose notes by what they are (below). |
+
+**Context Quantise** (⇧Q; **Edit > Context Quantise**; right-click
+**Quantise**) quantises to the grid value you've chosen (1/16, say) but keeps
+each beat's feel. Beat by beat, it works out what the notes there were played
+to: **straight** (the value), **triplets** (three in the space of two) or
+**dotted** (a dotted rhythm's notes between the value's lines). Each beat
+goes to its own. Four on the floor stays on the beat, a triplet fill stays
+triplets, sixteenths stay sixteenths. Straight is kept unless triplets or
+dots clearly fit better, so loose straight playing isn't made into
+triplets. The message line says how many beats were which. One undo step.
+For audio, right-click a clip > **Context Quantise Audio** places its hits
+the same way, with warp markers.
+
+![Before: four on the floor, a triplet fill, sixteenths and sixteenth triplets, played loosely](guide/context-quantise-before.png)
+
+![After Context Quantise at 1/16: each kept as it was played, now in time](guide/context-quantise-after.png)
 
 When the window is too narrow for everything on one row (a 1440-point
 screen with the browser open), the grid, Snap, Quantise and the tools after
@@ -2354,6 +2371,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Snap to Zero Crossings | | Edges and cuts land where the waveform crosses zero. |
 | Choose Every Note | ⌘A | |
 | Quantise | Q | |
+| Context Quantise | ⇧Q | Each beat to the grid it was played to: straight, triplet or dotted. |
 | Legato | | |
 | Humanise | | Small random changes in timing and velocity. |
 | Join the Chosen Notes | | |
@@ -2507,6 +2525,7 @@ the Mac says ⌘.*
 | ⌘J | Join the Chosen Clips |
 | ⌘A | Choose Every Note |
 | Q | Quantise |
+| ⇧Q | Context Quantise |
 | Esc | Let Go of the Choice |
 
 ### Tracks

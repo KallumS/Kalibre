@@ -366,6 +366,32 @@ int main (int argc, char** argv)
                 c.refresh();
                 c.viewChanged();
                 shoot ("66-by-length");
+                // Context Quantise (0180): four on the floor and a triplet fill, loose, then quantised to 1/16.
+                {
+                    const Id dt = edit::addTrack (c.project, TrackKind::Track, "Beat");
+                    const Id dc = edit::addMidiClip (c.project, dt, 0, PPQ * 8);
+                    const int loose[] { 14, -18, 11, -9, 16, -13, 10, -15 };
+                    for (int k = 0; k < 8; ++k) edit::addNote (c.project, dc, { 0, std::max<Tick> (0, k * PPQ + loose[k]), PPQ / 8, 36, 110 });
+                    for (int k = 0; k < 3; ++k) edit::addNote (c.project, dc, { 0, PPQ * 2 + k * 320 + loose[(k + 3) % 8], PPQ / 8, 40, 95 });
+                    for (int k = 0; k < 6; ++k) edit::addNote (c.project, dc, { 0, PPQ * 6 + k * 160 + loose[(k + 1) % 8], PPQ / 12, 42, 90 });
+                    for (int k = 0; k < 4; ++k) edit::addNote (c.project, dc, { 0, PPQ * 4 + k * 240 + loose[(k + 5) % 8], PPQ / 8, 42, 85 });
+                    c.focusTrack = dt;
+                    c.selectClip (dc);
+                    c.editor = EditorKind::PianoRoll;
+                    c.grid = PPQ / 4;
+                    c.refresh();
+                    c.viewChanged();
+                    shoot ("67-context-quantise-before");
+                    c.contextQuantiseSelection();
+                    c.viewChanged();
+                    shoot ("68-context-quantise-after");
+                    c.undo();
+                    edit::removeTrack (c.project, dt);
+                    c.selectClip (vc);
+                    c.focusTrack = va;
+                    c.dismiss();
+                    c.refresh();
+                }
                 c.project.track (va)->articulateByLength = false;
                 c.project.track (va)->articulationMap = 0;
                 c.project.articulationMaps.pop_back();

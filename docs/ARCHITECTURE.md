@@ -52,6 +52,7 @@
 | `Core/Dynamics.*` | A CC line read as pp to ff and hairpins (0159). |
 | `Core/Runs.*` | Runs as one thing: the notes made from a run, through its scale (0161). |
 | `Core/TrackPresets.*` | Track presets out and in, Tidy by Name (0162, 0163); instrument families by name, from the Orchestration Helper's names, and a folder gathering its family (0176). |
+| `Core/ContextQuantise.*` | Context Quantise (0180): each beat's onsets to the grid they fit, straight, triplet or dotted; notes moved, audio hits as warp markers. |
 | `Core/ByLength.*` | Articulations by note length (0179): a map's articulations sorted by name into lengths, and the pick for each note, used by `playback::compile`. |
 | `Core/PlayedChords.*` | Play Chords (0177): where played chords go in clips or a range, and a played chord put in place (MIDI fitted, audio cut and transposed, the harmony lane written). |
 | `Core/LibraryDb.*` | The library database: settings by library, matched, applied, merged (0164). |

@@ -46,7 +46,15 @@ private:
     theme::HouseButton notationTab { "Notation", "The notes on a staff." };
     theme::HouseButton gridButton { "1/16", "The grid: what notes and clips snap to, and how long a new note is." };
     theme::HouseButton snapButton { "Snap", "Snap to the grid. Hold " + juce::String (ui::words().command) + " while dragging to move freely.", true };
-    theme::HouseButton quantise { "Quantise", "Move the chosen notes (or all of them) onto the grid. (Q)" };
+    // Right-click: Quantise or Context Quantise (0180).
+    struct MenuButton : public theme::HouseButton
+    {
+        using theme::HouseButton::HouseButton;
+        std::function<void()> onRightClick;
+        void mouseDown (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu()) { if (onRightClick) onRightClick(); return; } HouseButton::mouseDown (e); }
+        void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) HouseButton::mouseUp (e); }
+    };
+    MenuButton quantise { "Quantise", "Move the chosen notes (or all of them) onto the grid. (Q) Right-click for Context Quantise: each beat to the grid it was played to, straight, triplet or dotted. (Shift-Q)" };
     theme::HouseButton legato { "Legato", "Lengthen the chosen notes up to the next one." };
     // Articulations by length (0179): the focused track's notes without their own get one by how long they sound.
     theme::HouseButton byLength { "By Length", "Each note with no articulation of its own plays one by how long it sounds: very short spiccato, short staccato, middling marcato or tenuto, long sustain, running into the next legato. Needs an articulation map on the track.", true };

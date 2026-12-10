@@ -555,6 +555,35 @@ TEST ("give to: the chosen notes given to tracks ticked, one undo step, said; mo
     CHECK (c.selectedNotes.empty());
 }
 
+TEST ("context quantise: four on the floor and a triplet fill quantised to 1/16, each kept, one undo step, said (0180)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
+    const Id clip = edit::addMidiClip (c.project, t, 0, PPQ * 8);
+    for (Tick at : { Tick (12), PPQ - 10, PPQ * 2 + 9, PPQ * 3 - 7 }) edit::addNote (c.project, clip, { 0, at, 100, 36 });
+    for (Tick at : { PPQ * 4 + 10, PPQ * 4 + 320 - 12, PPQ * 4 + 640 + 11 }) edit::addNote (c.project, clip, { 0, at, 100, 38 });
+    c.refresh();
+    c.selectClip (clip);
+    c.grid = PPQ / 4;
+    const auto steps = c.history.size();
+    c.contextQuantiseSelection();
+    CHECK_EQ (c.history.size(), steps + 1);
+    CHECK_EQ (c.history.undoLabel(), std::string ("Context Quantise"));
+    std::vector<Tick> at;
+    for (auto& n : c.project.clip (clip)->midi.notes) at.push_back (n.start);
+    CHECK ((at == std::vector<Tick> { 0, PPQ, PPQ * 2, PPQ * 3, PPQ * 4, PPQ * 4 + 320, PPQ * 4 + 640 }));
+    CHECK (c.message.contains ("1 beat in triplets"));
+    // Plain Quantise for comparison: the triplet's middle note to the sixteenth grid.
+    c.undo();
+    c.quantiseSelection();
+    bool kept = false;
+    for (auto& n : c.project.clip (clip)->midi.notes) kept |= n.start == PPQ * 4 + 320;
+    CHECK (! kept);
+}
+
 TEST ("seamless loops: the loop with its tail folded in, loop points in the file, and the range with its tail")
 {
     PluginManager plugins;

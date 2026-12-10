@@ -181,3 +181,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0177. Play Chords: chords played on a keyboard revoice the chosen clips](0177-play-chords-to-revoice.md)
 - [0178. Give the chosen notes to tracks](0178-give-the-chosen-notes-to-tracks.md)
 - [0179. Articulations by note length](0179-articulations-by-length.md)
+- [0180. Context Quantise: each beat to the grid it was played to](0180-context-quantise.md)

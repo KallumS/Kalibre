@@ -595,6 +595,10 @@ public:
     // A folder named for a family (Strings, Brass...): the tracks outside folders of that
     // family moved into it, one undo step (0176). How many could be, for its menu.
     void gatherIntoFolder (Id folder);
+    // Context Quantise (0180): each beat to the grid its notes or hits fit, straight,
+    // triplet or dotted, from the editors' grid value. One undo step each.
+    void contextQuantiseSelection();
+    void contextQuantiseAudio (Id clip);
     // Give To (0178): the chosen notes copied to these tracks at the same place in the
     // song (or moved), one undo step. How many notes were given.
     int giveChosenNotes (const std::vector<Id>& tracks, bool move);

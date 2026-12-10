@@ -1,6 +1,6 @@
 # Chat history: ideas from ECLECTIC, a UAT song, Keep Loaded, the Run tool and FX tracks (9 and 10 December 2026)
 
-The session of 9 and 10 December: ECLECTIC's manual read and its ideas listed (`docs/research/ECLECTIC.md`), then built (decisions 0157-0168); a UAT song, *Harmony Lane*, made with them and its findings fixed (0169); the musician's answers to it, and Keep Loaded (0170); the Run tool (0171); FX tracks (0172); each FX clip's own automation (0173); Import DAWproject Tracks and its folders joining the song's (0174); up to 5000 tracks (0175); a folder gathering its family (0176); Play Chords (0177); giving chosen notes to tracks (0178); articulations by note length (0179); and the plan for sampler players' patches in the browser.
+The session of 9 and 10 December: ECLECTIC's manual read and its ideas listed (`docs/research/ECLECTIC.md`), then built (decisions 0157-0168); a UAT song, *Harmony Lane*, made with them and its findings fixed (0169); the musician's answers to it, and Keep Loaded (0170); the Run tool (0171); FX tracks (0172); each FX clip's own automation (0173); Import DAWproject Tracks and its folders joining the song's (0174); up to 5000 tracks (0175); a folder gathering its family (0176); Play Chords (0177); giving chosen notes to tracks (0178); articulations by note length (0179); Context Quantise (0180); and the plan for sampler players' patches in the browser.
 Kept so the reasons and the route aren't lost when the session's context is
 compacted. Your messages and Claude's replies are in full; each tool call (a
 command, a file written, a search) is listed in one line by what it did,
@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-31 messages from you, 330 replies, 968 tool calls.
+32 messages from you, 338 replies, 993 tool calls.
 
 ## You (2026-12-09 00:08)
 
@@ -3271,4 +3271,106 @@ The button now shows, lit, in the bar. The chords play Sustain and the run's ver
 - *Bash*: Write 0179 docs; run all tests
 - *Bash*: Back up chat; commit and push By Length
 - *TaskUpdate*: 21
+- *Bash*: Wait for this push's CI run
+
+## Claude (2026-12-10 10:56)
+
+I've built **By Length**. It didn't need to wait for the patch list: it works now with any track that has an articulation map. It's pushed and all tests pass here (327 core, 357 app); CI is still running, and I'll tell you when it passes.
+
+**How it works:**
+- **The button:** when the open clip's track has an articulation map, the piano roll's bar shows **By Length**. Click it and it lights up; it's saved with the track.
+- **What it does:** every note you haven't given an articulation gets one as it plays, by how long it sounds:
+
+  | The note | Plays |
+  | --- | --- |
+  | Very short (up to about 0.15 s) | Staccatissimo or spiccato |
+  | Short (up to about 0.35 s) | Staccato |
+  | In between (up to about 0.7 s) | Tenuto, détaché, marcato or portato |
+  | Long | Sustain |
+  | Running into the next note of a melody | Legato |
+
+- **Chords** that run into the next chord play sustain, not legato, because legato patches are made for single lines.
+- **Lengths are in seconds**, so a quaver at a slow tempo can count as long.
+- **Finding the articulations:** Kalibre reads their names in the map ("Spiccato", "Stacc", "Sus", "Leg" and so on). If the map has nothing for a length, it uses the nearest one it has. Pizzicato, tremolo, trills, harmonics and effects are never chosen automatically.
+- **Your own choice always wins:** an articulation you set on a note is never changed.
+- **The articulation lane:** Kalibre's picks are outlined, and the ones you chose are filled in.
+- **Nothing is written into the notes**, so turning By Length off plays them exactly as before.
+
+![By Length](docs/guide/by-length.png)
+
+In the picture, the violas' chords play Sustain and the fast run plays Spiccato, both picked by length.
+
+Once maps are linked to each SINE or Kontakt patch, every track loaded from the patch list will have its map straight away, so By Length will be ready to use on it.
+
+Ready for your files whenever you are.
+
+## You (2026-12-10 11:31)
+
+Can we add an additional quantise mode for audio and midi that will quantise based on a value but will also detect if something should be triplets, dotted or straight? For example, if I have a 4 on the floor beat then triplet rhythm, rather than just quantising on the grid it will keep the 4 on the floor rhythm and triplet rhythm intact. It can be called Context Quantize
+
+## Claude (2026-12-10 11:31)
+
+Yes. I'll call it **Context Quantise**, with an "s" to match Quantise everywhere else in Kalibre (say if you'd rather have the "z").
+
+The plan: you pick a value as now (say 1/16). For each beat, Kalibre then decides whether the playing there is straight, triplet or dotted, by which grid fits the notes best:
+- **Straight**: the value itself.
+- **Triplet**: three in the space of two.
+- **Dotted**: positions only a dotted rhythm explains.
+
+Each beat snaps to its own best fit. Four on the floor stays on the beats, and a triplet fill stays triplets instead of being forced onto sixteenths. Straight wins unless triplets or dotted clearly fit better, so slightly loose straight playing isn't turned into triplets. It works on MIDI notes and on audio's transients. Looking at how Quantise works now:
+
+- *Bash*: Read the existing quantise code
+- *Bash*: Read edit::quantise and audio quantise
+- *Bash*: Read audio quantiseMarkers
+
+## Claude (2026-12-10 11:32)
+
+Kalibre measures time in ticks, and triplets need a tick count divisible by three. Checking that:
+
+- *Bash*: Check PPQ and snapTo
+- *Bash*: Find PPQ definition
+- *Bash*: Write failing Context Quantise tests
+
+## Claude (2026-12-10 11:32)
+
+Writing the core:
+
+- *Bash*: Write Context Quantise core; run tests
+- *Bash*: Fix test literal types; rerun
+- *Bash*: Pick the best-fitting alternative; rerun
+- *Bash*: Show By Length CI result
+- *Bash*: Find quantise entry points
+- *Bash*: Check key helper and Shift keys in use
+- *Bash*: Check Q key bindings and shift constant
+- *Bash*: Read key helper definitions
+- *Bash*: Read the K helper signature
+- *Bash*: Controller, menus, key and button for Context Quantise
+
+## Claude (2026-12-10 11:36)
+
+The quantise button is now a slightly different kind of button, so two lists of buttons need their type spelled out:
+
+- *Bash*: Type the button lists; build
+
+## Claude (2026-12-10 11:38)
+
+It builds. An app test for the undo step and the message:
+
+- *Bash*: Add Controller test and run
+
+## Claude (2026-12-10 11:39)
+
+It passes. Now a before-and-after render for the guide:
+
+- *Bash*: Add before/after renders and render
+- *Read*: /tmp/claude-0/s/674454995927/scratchpad/r/renders/68-context-quantise-after.png
+- *Bash*: Find Quantise mentions in guide
+- *Bash*: Read the piano roll bar and keys tables
+- *Bash*: Write 0180 docs; run all tests
+
+## Claude (2026-12-10 11:46)
+
+All pass (330 core, 358 app). Committing and pushing:
+
+- *Bash*: Back up chat; commit and push Context Quantise
 - *Bash*: Wait for this push's CI run
