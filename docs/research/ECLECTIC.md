@@ -484,3 +484,33 @@ Read on 9 December 2026; titles as they were then.
 - [Project, Server & Sign-In Problems](https://api.orchestral.tools/eclectic-helpdesk/#/settings-and-troubleshooting/project-and-account-problems)
 - [Settings Overview & Search](https://api.orchestral.tools/eclectic-helpdesk/#/settings-and-troubleshooting/settings-reference)
 - [Themes, Accessibility & Interface Size](https://api.orchestral.tools/eclectic-helpdesk/#/settings-and-troubleshooting/themes)
+
+## How ECLECTIC keeps SINE and Kontakt patches (from a saved song, 10 December)
+
+A `.kproj` the musician saved with a SINE track (String Quartet) and a Kontakt
+track (Soniccouture Ondes Martenot), both picked in ECLECTIC's browser:
+
+- **The file**: 8 bytes (`ef fe ee 0d`, then 12), then numbered blocks, each
+  `uint32 number, uint32 packed size, uint32 size` and LZ4 block data (stored
+  as is when the two sizes match). Unpacked, 39 blocks: track names, the
+  makers (Orchestral Tools, Soniccouture), the plug-ins (`SINE Player/vst3`,
+  `Kontakt 8/vst3`), and the plug-ins' states as they gave them (VST3, no
+  JUCE wrapper).
+- **SINE**: its state is the same JSON as in a Kalibre song, and ECLECTIC
+  keeps beside it the track's articulations, id and name, read from it
+  (`sustainsL__E__G` "Sustains + LEG", `staccato` "Staccato"…): SINE's own
+  list becomes the track's articulations, as its help says.
+- **Kontakt**: only Kontakt's own state (`hsin`, Native Instruments'
+  container, 93 KB, the instrument packed inside). No path of ECLECTIC's
+  own: how it hands Kontakt the .nki is done at load and not saved. An .nki
+  is the same `hsin` container, so the likeliest way is wrapping the file's
+  contents in the state Kontakt reads; open work on the container
+  (monomadic/ni-file on GitHub) describes it. Untried: it needs a Mac with
+  Kontakt.
+- **Kontakt's library list**: what came as `komplete.db3` was Kontakt's
+  `Database` folder (factory effect presets, `Kontakt Factory Presets.kdb`,
+  and tag names, `Default.kad`), not the list of libraries. The installed
+  libraries are also named in each product's preferences
+  (`/Library/Preferences/com.native-instruments.<Library>.plist`, with its
+  folder), which Kalibre could read and then list the .nki and .nksn files
+  inside.
