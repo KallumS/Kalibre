@@ -124,30 +124,43 @@ String readKontakt (std::vector<Patch>& out)
     const auto file = kontaktDatabase();
     if (! file.existsAsFile()) return "Kontakt: not installed.";
 #if KALIBRE_SQLITE
-    const char* sql = "SELECT s.name, s.file_name, COALESCE(c.alias, ''), COALESCE(b.entry1, ''), COALESCE(b.entry2, ''), COALESCE(b.entry3, '') "
-                      "FROM k_sound_info s "
-                      "JOIN k_content_path c ON c.id = s.content_path_id "
-                      "LEFT JOIN k_bank_chain b ON b.id = s.bank_chain_id "
-                      "WHERE s.file_ext = 'nki' AND s.hidden_for = 0 ORDER BY s.name COLLATE NOCASE";
+    // The maker as Kontakt's list names it (its "vendor", from the libraries' own details) when
+    // the list has one; asked for without it when it hasn't (0185).
+    auto sqlWith = [] (bool vendor)
+    {
+        return String ("SELECT s.name, s.file_name, COALESCE(c.alias, ''), COALESCE(b.entry1, ''), COALESCE(b.entry2, ''), COALESCE(b.entry3, '')")
+             + (vendor ? ", COALESCE(s.vendor, '') " : " ")
+             + "FROM k_sound_info s "
+               "JOIN k_content_path c ON c.id = s.content_path_id "
+               "LEFT JOIN k_bank_chain b ON b.id = s.bank_chain_id "
+               "WHERE s.file_ext = 'nki' AND s.hidden_for = 0 ORDER BY s.name COLLATE NOCASE";
+    };
     Database db (file);
     String error;
     size_t before = out.size();
-    if (! db.rows (sql, [&] (const std::vector<std::string>& r)
-        {
-            Patch p;
-            p.player = Player::Kontakt;
-            p.name = r[0];
-            p.file = r[1];
-            p.library = ! r[2].empty() ? r[2] : r[3];
-            // The bank chain under the library's own name (entry1, usually the library again).
-            std::string group;
-            for (size_t i = 3; i < 6; ++i)
-                if (! r[i].empty() && r[i] != p.library && r[i] != "Factory")
-                    group += (group.empty() ? "" : chevron.toStdString()) + r[i];
-            p.group = group;
-            out.push_back (std::move (p));
-        }, error))
-        return "Kontakt: its list couldn't be read (" + error + ").";
+    auto each = [&] (const std::vector<std::string>& r)
+    {
+        Patch p;
+        p.player = Player::Kontakt;
+        p.name = r[0];
+        p.file = r[1];
+        p.library = ! r[2].empty() ? r[2] : r[3];
+        // The bank chain under the library's own name (entry1, usually the library again).
+        std::string group;
+        for (size_t i = 3; i < 6; ++i)
+            if (! r[i].empty() && r[i] != p.library && r[i] != "Factory")
+                group += (group.empty() ? "" : chevron.toStdString()) + r[i];
+        p.group = group;
+        if (r.size() > 6) p.developer = r[6];
+        out.push_back (std::move (p));
+    };
+    if (! db.rows (sqlWith (true).toRawUTF8(), each, error))
+    {
+        out.resize (before);
+        error.clear();
+        if (! db.rows (sqlWith (false).toRawUTF8(), each, error))
+            return "Kontakt: its list couldn't be read (" + error + ").";
+    }
     return "Kontakt: " + String ((int) (out.size() - before)) + " instruments (.nki).";
 #else
     return "Kontakt: not read on this system.";
@@ -334,8 +347,8 @@ std::string engineSettingsFrom (Controller& c)
     return {};
 }
 
-// ECLECTIC's own SINE state for an instrument, when it's kept one (its SineCache).
-File eclecticSine (const std::string& id)
+// The orchestral DAW's own SINE state for an instrument, when it's kept one (its SineCache).
+File savedSineState (const std::string& id)
 {
     const auto dir = appData().getChildFile ("Eclectic/SineCache");
     if (! dir.isDirectory()) return {};
@@ -359,7 +372,7 @@ private:
     int tries = 0;
 
     String andMap() const { return map.isNotEmpty() ? "; its articulation map, " + map : String(); }
-    bool triedEclectic = false;
+    bool triedSaved = false;
 
     void finish();
 
@@ -373,7 +386,7 @@ private:
                 if (in.id == patch.sineId && ! in.articulations.empty())
                 {
                     c.say ("SINE Player loaded " + String (patch.name) + " (" + String ((int) in.articulations.size()) + " articulations"
-                           + (triedEclectic ? ", from ECLECTIC's saved state" : "") + ")" + andMap() + ".");
+                           + (triedSaved ? ", from a saved state found on this computer" : "") + ")" + andMap() + ".");
                     c.followSine (true, track);   // the track's articulation map (0182)
                     return finish();
                 }
@@ -396,11 +409,11 @@ private:
         }
         if (++tries < 20) return;   // ten seconds
 
-        // SINE didn't show it: ECLECTIC's own saved state for it, when there is one.
-        if (patch.player == Player::Sine && ! triedEclectic)
-            if (const auto blob = eclecticSine (patch.sineId); blob.existsAsFile())
+        // SINE didn't show it: the orchestral DAW's own saved state for it, when there is one.
+        if (patch.player == Player::Sine && ! triedSaved)
+            if (const auto blob = savedSineState (patch.sineId); blob.existsAsFile())
             {
-                triedEclectic = true;
+                triedSaved = true;
                 tries = 0;
                 const auto state = players::wrapVst3Component (readBytes (blob));
                 if (auto* inst = c.engine.instance (device)) inst->setStateInformation (state.data(), (int) state.size());
@@ -484,6 +497,7 @@ Found scan (const std::vector<std::string>& mapFolders)
     f.said.add (readEngine (f.patches));
     f.said.add (readUvi (f.patches));
     patches::sort (f.patches);
+    for (auto& p : f.patches) p.developer = patches::developerOf (p);   // who made each (0185)
 
     // The maps: their files' names and folders only; a map is read when it's used.
     std::vector<String> folders;

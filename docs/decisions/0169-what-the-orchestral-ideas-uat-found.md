@@ -1,9 +1,9 @@
-# 0169. What the ECLECTIC ideas' UAT found
+# 0169. What the orchestral DAW ideas' UAT found
 
 ## Context
 
 9 December: a mock song, *Harmony Lane*, made in the real app with the
-ideas from ECLECTIC (0157-0168): `docs/uat/2026-12-09`.
+ideas from the orchestral DAW (0157-0168): `docs/uat/2026-12-09`.
 
 ## Decision
 

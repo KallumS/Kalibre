@@ -2,7 +2,7 @@
 
 ## Context
 
-ECLECTIC's Auto Target orders, folders and routes tracks to section buses
+The orchestral DAW's Auto Target orders, folders and routes tracks to section buses
 by their names.
 
 ## Decision

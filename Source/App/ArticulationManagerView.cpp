@@ -1,6 +1,9 @@
 #include "ArticulationManagerView.h"
 
 #include "Articulations.h"
+#include "Browse.h"
+
+#include <map>
 
 namespace kal
 {
@@ -19,7 +22,22 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
         l->setRowHeight (theme::px (24));
         addAndMakeVisible (l);
     }
-    for (auto* b : { &importButton, &useButton, &removeButton }) addAndMakeVisible (b);
+    for (auto* b : { &importButton, &importFolderButton, &useButton, &removeButton }) addAndMakeVisible (b);
+    searchField.setTextToShowWhenEmpty ("Search", theme::textSecondary);
+    searchField.setTitle ("Search the maps by name or folder");
+    searchField.onTextChange = [this] { refresh(); };
+    addAndMakeVisible (searchField);
+    importFolderButton.onClick = [this]
+    {
+        chooser = std::make_unique<FileChooser> ("Import a Folder of Articulation Maps", File::getSpecialLocation (File::userHomeDirectory));
+        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories | FileBrowserComponent::canSelectMultipleItems,
+                              [this] (const FileChooser& fc)
+        {
+            Array<File> folders;
+            for (auto& f : fc.getResults()) if (f.isDirectory()) folders.add (f);
+            if (! folders.isEmpty()) importFolders (folders);
+        });
+    };
     arts.setMultipleSelectionEnabled (true);
     delayLabel.setFont (theme::font (theme::smallPoints));
     delayLabel.setJustificationType (Justification::centredRight);
@@ -72,27 +90,89 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
     refresh();
 }
 
-ArticulationManagerView::~ArticulationManagerView() { c.removeChangeListener (this); }
+ArticulationManagerView::~ArticulationManagerView()
+{
+    *alive = false;
+    c.removeChangeListener (this);
+}
+
+void ArticulationManagerView::importFolders (const Array<File>& folders)
+{
+    if (importing) return;
+    const int count = Controller::countArticulationFiles (folders);
+    auto go = [this, folders, count]
+    {
+        importing = true;
+        importFolderButton.setEnabled (false);
+        importButton.setEnabled (false);
+        c.say ("Reading " + String (count) + " articulation maps" + String::fromUTF8 ("\xe2\x80\xa6"), false, false, false);
+        // Read off the message thread: a folder like Art Conductor's holds thousands.
+        Thread::launch ([this, alive = alive, folders]
+        {
+            auto read = std::make_shared<Controller::ReadMaps> (Controller::readArticulationFiles (folders));
+            MessageManager::callAsync ([this, alive, read]
+            {
+                if (! *alive) return;
+                c.addToArticulationLibrary (*read);
+                importing = false;
+                importFolderButton.setEnabled (true);
+                importButton.setEnabled (true);
+                refresh();
+            });
+        });
+    };
+    if (count < 2000) return go();
+    // Thousands: each is in the library, and in the piano roll's menu, from then on.
+    auto* w = new AlertWindow (String::fromUTF8 ("Import ") + String (count) + " Maps?",
+                               folders[0].getFileName() + " holds " + String (count) + " articulation maps with its folders. Each will be in the library "
+                               "and in the piano roll's menu, under its folder. To use a folder's maps only for the browser's patches, "
+                               "add it as a maps folder there instead (right-click a patch, Maps Folders).",
+                               MessageBoxIconType::NoIcon);
+    w->addButton ("Import " + String (count), 1, KeyPress (KeyPress::returnKey));
+    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+    ui::present (w, ModalCallbackFunction::create ([go] (int r) { if (r == 1) go(); }), true);
+}
 
 void ArticulationManagerView::changeListenerCallback (ChangeBroadcaster*) { if (isShowing()) refresh(); }
 
 void ArticulationManagerView::refresh()
 {
-    String keep;
-    if (auto* r = chosenRow()) keep = r->map.name;
+    std::string keep, keepFolder;
+    if (auto* r = chosenRow()) { keep = r->map.name; keepFolder = r->map.folder; }
     rows.clear();
-    for (auto& m : c.articulationLibrary()) rows.push_back ({ m, true, false });
+    // Only those with every word searched for in their name or folder (0185).
+    StringArray words;
+    words.addTokens (searchField.getText(), " ", {});
+    words.removeEmptyStrings();
+    auto wanted = [&words] (const ArticulationMap& m)
+    {
+        const String text = String (m.name) + " " + String (m.folder);
+        for (auto& w : words) if (! text.containsIgnoreCase (w)) return false;
+        return true;
+    };
+    std::map<std::pair<std::string, std::string>, size_t> at;
+    for (auto& m : c.articulationLibrary())
+        if (wanted (m)) { at[{ m.folder, m.name }] = rows.size(); rows.push_back ({ m, true, false }); }
     for (auto& m : c.project.articulationMaps)
     {
-        bool found = false;
-        for (auto& r : rows)
-            if (r.map.name == m.name) { r.inSong = true; found = true; }
-        if (! found) rows.push_back ({ m, false, true });
+        if (! wanted (m)) continue;
+        // The song's copy of a library map: the library's, or one of its name when the song's has no folder (older songs).
+        Row* found = nullptr;
+        if (auto it = at.find ({ m.folder, m.name }); it != at.end()) found = &rows[it->second];
+        else if (m.folder.empty())
+            for (auto& r : rows) if (r.inLibrary && r.map.name == m.name) { found = &r; break; }
+        if (found) found->inSong = true;
+        else rows.push_back ({ m, false, true });
     }
-    std::stable_sort (rows.begin(), rows.end(), [] (const Row& a, const Row& b) { return String (a.map.name).compareNatural (String (b.map.name)) < 0; });
+    // Those without a folder first, then by folder, then name.
+    std::stable_sort (rows.begin(), rows.end(), [] (const Row& a, const Row& b)
+    {
+        if (a.map.folder != b.map.folder) return browse::before (a.map.folder, b.map.folder);
+        return browse::before (a.map.name, b.map.name);
+    });
     maps.updateContent();
     int sel = rows.empty() ? -1 : 0;
-    for (int i = 0; i < (int) rows.size(); ++i) if (String (rows[(size_t) i].map.name) == keep) sel = i;
+    for (int i = 0; i < (int) rows.size(); ++i) if (rows[(size_t) i].map.name == keep && rows[(size_t) i].map.folder == keepFolder) sel = i;
     if (sel >= 0) maps.selectRow (sel);
     chosenChanged();
     repaint();
@@ -129,7 +209,8 @@ void ArticulationManagerView::applyDelay()
     for (int i : which) same = same && r->map.articulations[(size_t) i].delayMs == ms;
     if (same) return;
     const auto name = r->map.name;
-    c.setArticulationDelay (name, which, ms);
+    const auto folder = r->map.folder;
+    c.setArticulationDelay (name, which, ms, &folder);
     refresh();
     for (int i : which) arts.selectRow (i, false, i == *which.begin());
 }
@@ -154,11 +235,38 @@ void ArticulationManagerView::Maps::paintListBoxItem (int row, Graphics& g, int 
     if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
     g.setColour (theme::text);
     g.setFont (theme::font());
-    g.drawText (String (r.map.name), 8, 0, w * 6 / 10 - 8, h, Justification::centredLeft, true);
+    const int nameW = r.map.folder.empty() ? w * 6 / 10 - 8 : w * 4 / 10 - 8;
+    g.drawText (String (r.map.name), 8, 0, nameW, h, Justification::centredLeft, true);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     const String where = r.inLibrary && r.inSong ? "Library, This Song" : r.inLibrary ? "Library" : "This Song";
-    g.drawText (String ((int) r.map.articulations.size()) + ui::u8 (" \xc2\xb7 ") + where, w * 6 / 10, 0, w * 4 / 10 - 8, h, Justification::centredRight, true);
+    const String tail = String ((int) r.map.articulations.size()) + ui::u8 (" \xc2\xb7 ") + where;
+    const int tailW = jmin (w * 4 / 10 - 8, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), tail) + 4);
+    g.drawText (tail, w - 8 - tailW, 0, tailW, h, Justification::centredRight, true);
+    // Its folder (0185), its last parts if it's long: where it is in the library.
+    if (! r.map.folder.empty())
+    {
+        // Its last parts when it's long: the library is what tells maps of one name apart.
+        const int room = w - 8 - tailW - 6 - (8 + nameW + 6);
+        StringArray parts;
+        parts.addTokens (String (r.map.folder), "/", {});
+        parts.removeEmptyStrings();
+        String shown = parts.joinIntoString (ui::u8 (" \xe2\x80\xba "));
+        for (int from = 1; from < parts.size() && GlyphArrangement::getStringWidthInt (g.getCurrentFont(), shown) > room; ++from)
+        {
+            StringArray tail (parts);
+            tail.removeRange (0, from);
+            shown = ui::u8 ("\xe2\x80\xa6 \xe2\x80\xba ") + tail.joinIntoString (ui::u8 (" \xe2\x80\xba "));
+        }
+        g.drawText (shown, 8 + nameW + 6, 0, room, h, Justification::centredRight, true);
+    }
+}
+
+String ArticulationManagerView::Maps::getTooltipForRow (int row)
+{
+    if (row < 0 || row >= (int) owner.rows.size()) return {};
+    const auto& m = owner.rows[(size_t) row].map;
+    return m.folder.empty() ? String (m.name) : String (articulations::folderWords (m.folder)) + ui::u8 (" \xe2\x80\xba ") + String (m.name);
 }
 
 int ArticulationManagerView::Arts::getNumRows()
@@ -190,10 +298,12 @@ void ArticulationManagerView::paint (Graphics& g)
     g.fillAll (theme::ground);
     String info;
     if (auto* r = chosenRow())
-        info = String (r->map.name) + ": " + String ((int) r->map.articulations.size()) + " articulations, what each sends before its note. "
+        info = String (r->map.name) + (r->map.folder.empty() ? String() : " (" + String (articulations::folderWords (r->map.folder)) + ")")
+               + ": " + String ((int) r->map.articulations.size()) + " articulations, what each sends before its note. "
                "Choose articulations to set their delay.";
     else
-        info = "No articulation maps yet. Import a Cubase expression map, a Logic articulation set or a Reaticulate bank.";
+        info = searchField.getText().isNotEmpty() ? String ("No map has those words in its name or folder.")
+                                                  : String ("No articulation maps yet. Import a Cubase expression map, a Logic articulation set or a Reaticulate bank, or a folder of them.");
     if (auto* t = c.focus())
         info << " The chosen track is " << String (t->name).quoted() << ".";
     g.setColour (theme::textSecondary);
@@ -205,11 +315,12 @@ void ArticulationManagerView::resized()
 {
     auto r = getLocalBounds().reduced (theme::px (8), theme::px (6));
     auto bar = r.removeFromTop (theme::px (24));
-    for (auto* b : { &importButton, &useButton, &removeButton })
+    for (auto* b : { &importButton, &importFolderButton, &useButton, &removeButton })
     {
         b->setBounds (bar.removeFromLeft (b->idealWidth (theme::smallControl)));
         bar.removeFromLeft (theme::px (6));
     }
+    searchField.setBounds (bar.removeFromRight (jmin (bar.getWidth(), theme::px (220))));
     r.removeFromTop (theme::px (4));
     infoArea = r.removeFromTop (theme::px (30));
     maps.setBounds (r.removeFromLeft (r.getWidth() * 2 / 5));

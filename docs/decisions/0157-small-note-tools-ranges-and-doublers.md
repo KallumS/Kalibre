@@ -2,8 +2,7 @@
 
 ## Context
 
-9 December: the musician read through ECLECTIC (Orchestral Tools' DAW,
-`docs/research/ECLECTIC.md`) and asked for its ideas that fit Kalibre. Among
+9 December: the musician read through an orchestral DAW (`docs/research/ORCHESTRAL-DAW.md`) and asked for its ideas that fit Kalibre. Among
 them, small things for writing for an orchestra: doubling notes at the
 octave, tidying played-in duplicates, naming and copying tracks in batches,
 seeing each note's place in its chord, colouring notes by how hard or which
@@ -52,6 +51,6 @@ Kalibre's way, in `Core/NoteTools.*` (no JUCE), the Controller's
 
 ## Consequences
 
-Tested (`TestNoteTools.cpp`, `TestOrchestra.cpp`). ECLECTIC's voice
+Tested (`TestNoteTools.cpp`, `TestOrchestra.cpp`). The orchestral DAW's voice
 separation, pipette and colour palette are bigger and aren't here; Kalibre
 already explodes chords to tracks (0075) and splits them live (0083).

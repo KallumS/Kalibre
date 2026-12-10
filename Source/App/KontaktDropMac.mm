@@ -1,7 +1,7 @@
 // A file handed to a plug-in's window as if dropped on it (decision 0182): the
 // Mac's dragging calls made on the view that takes files, with a pasteboard
 // holding the file, as Finder's drop would. Kontakt loads an .nki so, as
-// ECLECTIC has it do, and its window needn't be where the musician can see it.
+// the orchestral DAW has it do, and its window needn't be where the musician can see it.
 
 #include "KontaktLoad.h"
 
@@ -116,7 +116,7 @@ bool dropFile (juce::AudioProcessorEditor& editor, const juce::File& file, juce:
 
     said = "dropped on " + juce::String::fromUTF8 ([NSStringFromClass ([target class]) UTF8String]) + (performed ? ", which took it" : ", which said no")
          + (op == NSDragOperationNone ? " (it offered no operation)" : "");
-    return true;   // whether Kontakt loaded it is seen in its state, as ECLECTIC finds
+    return true;   // whether Kontakt loaded it is seen in its state, as the orchestral DAW finds
 }
 
 } // namespace kal::kontakt

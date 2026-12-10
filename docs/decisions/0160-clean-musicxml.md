@@ -3,7 +3,7 @@
 ## Context
 
 MusicXML squared every note to the nearest 1/32, so played-in triplets came
-out as 1/32s (0057). ECLECTIC runs a quantise pass for notation.
+out as 1/32s (0057). The orchestral DAW runs a quantise pass for notation.
 
 ## Decision
 

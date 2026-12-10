@@ -1,4 +1,4 @@
-// More of the Controller: ideas from ECLECTIC (docs/research/ECLECTIC.md), each
+// More of the Controller: ideas from the orchestral DAW (docs/research/ORCHESTRAL-DAW.md), each
 // its own decision (0157-0168): small note tools, the harmony lane, runs, track
 // presets, Tidy by Name, the library database, the export queue, Half Time and
 // Quick Sample Record, loading and freezing as needed.

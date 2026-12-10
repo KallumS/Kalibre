@@ -34,6 +34,7 @@
 | `Core/RandomSong.*` | The Random button's song: parts, instruments, effects and loops chosen by chance, music from Ideas (0101). |
 | `Core/Mcp.*` | The Model Context Protocol: JSON-RPC in, replies out, tools by name (0099). |
 | `Core/Library.*` | The Sounds browser's list: what was scanned, the favourites and folders, in folders or one list, A to Z or shuffled; tempo from a file's name (0094). |
+| `Core/Browse.*` | The Plug-ins and Patches tabs' order: headings by type or developer, A to Z, Z to A or shuffled, favourites and ★ Only, kept in `Browser.json` (0185). |
 | `Core/WorkClock.*` | The top bar's timer: DAW Battle Pass's active-time clock (0091). |
 | `Core/NoteFixer.*` | Note Position & Volume Fixer's engine: where each note is heard in a render, and how loud (0085). |
 | `Core/NoteSplit.*` | The Note Splitter's rule: a chord's notes, top to bottom, an output each (0083). |
@@ -98,7 +99,7 @@
 | `App/SettingsWindows.*` | The Studio window (File > Studio) and the Keys window (Help > Keys…), settings windows of their own (0110). |
 | `App/FilePanels*` | The Mac's Open and Save panels placed near the top of the screen, in front of plug-ins' windows (0110). |
 | `App/SampleEditor`, `MetersView`, `VideoView`, `OfflineFxView` | The lower zone's sample editor, meters, video, and offline effects (0036, 0044, 0046, 0039). |
-| `App/Orchestra.cpp`, `OrchestraDialogs.*` | The Controller's side of ECLECTIC's ideas (0157-0167): note tools, the harmony lane, runs, presets, library settings, the export queue, Half Time and Quick Sample Record, loading and freezing as needed, Keep Loaded (0170); and the questions they ask (the export queue's window one size, 0170). |
+| `App/Orchestra.cpp`, `OrchestraDialogs.*` | The Controller's side of the orchestral DAW's ideas (0157-0167): note tools, the harmony lane, runs, presets, library settings, the export queue, Half Time and Quick Sample Record, loading and freezing as needed, Keep Loaded (0170); and the questions they ask (the export queue's window one size, 0170). |
 | `App/AudioEditing.cpp`, `Presets.cpp`, `ProjectFiles.cpp`, `NoteFixing.cpp` | More of the Controller: audio commands, presets and A/B, file commands, Fix Note Timings and Volume (0085). |
 | `App/LibraryView.*`, `LibraryScanner.*`, `PreviewPlayer.*`, `LibraryFolders.*` | The browser's Sounds tab: the list, the scan of the chosen folders on its own thread, previews made off the audio thread (stretched to the song, MIDI through Kalibre Synth) and handed over through `Swap`, Kalibre > Library Folders… (0094). |
 | `App/RandomSongs.cpp` | The Random button's catalogue (plug-ins, Kalibre's own, the Sounds tab's sounds), its Samplers loaded, the song put in place (0101). |

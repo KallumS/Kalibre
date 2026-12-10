@@ -1,6 +1,6 @@
 /*
-    NoteTools - small things done to notes and tracks, from ideas ECLECTIC
-    showed (docs/research/ECLECTIC.md, decision 0157).
+    NoteTools - small things done to notes and tracks, from ideas the orchestral DAW
+    showed (docs/research/ORCHESTRAL-DAW.md, decision 0157).
 
     - Double at the Octave: a copy of each chosen note an octave up or down.
     - Remove Duplicate Notes: notes of one pitch starting together (within a

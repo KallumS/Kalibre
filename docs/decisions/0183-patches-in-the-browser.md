@@ -3,7 +3,7 @@
 ## Context
 
 Asked (10 December): every patch of the sampler players in Kalibre's
-browser, one click to a track, as ECLECTIC lists them. What each player
+browser, one click to a track, as the orchestral DAW lists them. What each player
 keeps was looked at on the musician's Mac, read only (0182,
 `docs/sessions/2026-12-10.md`).
 
@@ -25,7 +25,7 @@ Where each list comes from: the player's own, never a list of Kalibre's.
   by collection, in SINE's order.
 - **Kontakt**: `komplete.db3` (Kontakt 9, 8 or 7, the newest found), its
   .nki files, by library and bank; snapshots (.nksn) and what Kontakt hides
-  left out, as ECLECTIC does.
+  left out, as the orchestral DAW does.
 - **Engine Player** keeps no list: its libraries are the folders "<Name>
   Library" holding an `instruments` folder and a `.content` file, looked for
   two folders down on each drive and in the home folder.
@@ -38,12 +38,12 @@ which has none of these players, doesn't read them.
 How a patch is loaded, in one undo step (the new track, the player, its
 state):
 
-- **SINE**: Kalibre writes SINE's state itself, as ECLECTIC does: SINE's
+- **SINE**: Kalibre writes SINE's state itself, as the orchestral DAW does: SINE's
   JSON naming the instrument by its SINE id, in SINE's VST2-style preset
   ("VstW", an FXB bank, id `D355`). SINE fills in the rest from its own
   files. Kalibre then reads SINE's state back until the instrument shows
   with its articulations, which make the track's map (0182). If it doesn't
-  within ten seconds and ECLECTIC has saved a state for that instrument,
+  within ten seconds and the orchestral DAW has saved a state for that instrument,
   that one is tried; then the message line says what happened.
 - **Engine**: its state is the same preset shape around an `eaep` block
   holding the .epi's own `inst` block, the patch's path

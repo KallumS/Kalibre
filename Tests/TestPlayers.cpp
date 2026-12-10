@@ -98,7 +98,7 @@ TEST ("players: SINE's instruments and articulations, keyswitches in its order")
     CHECK (! ins[0].articulations[0].poly);
     CHECK (ins[0].articulations[2].poly);
 
-    // Read from the plug-in's own bytes too (as ECLECTIC keeps them, no JUCE wrapper).
+    // Read from the plug-in's own bytes too (as the orchestral DAW keeps them, no JUCE wrapper).
     CHECK_EQ (sineInstruments (vst3Component (fromJuceBase64 (sineState (celli)))), ins);
     CHECK (sineInstruments ("{\"something\": \"else\"}").empty());
     CHECK (sineInstruments ("").empty());

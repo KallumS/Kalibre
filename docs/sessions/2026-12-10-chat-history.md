@@ -1,6 +1,6 @@
 # Chat history, 10 December 2026
 
-On the musician's Mac: what SINE, Kontakt, UVI, Engine and ECLECTIC keep; SINE's map from its own state; loading an .nki into Kontakt; the browser's Patches tab with UVI soundbanks; each patch's articulation map from the Cubase expression maps.
+On the musician's Mac: what SINE, Kontakt, UVI, Engine and the orchestral DAW keep; SINE's map from its own state; loading an .nki into Kontakt; the browser's Patches tab with UVI soundbanks; each patch's articulation map from the Cubase expression maps.
 Kept so the reasons and the route aren't lost when the session's context is
 compacted. Your messages and Claude's replies are in full; each tool call (a
 command, a file written, a search) is listed in one line by what it did,
@@ -15,7 +15,7 @@ finished" notices. Messages you sent while Claude was working are marked so.
 <pasted_content id="2d82">
 Carry on Kalibre's sampler-player patches work, with my Mac attached.
 Read CLAUDE.md and docs/sessions/2026-12-09.md first (its last part, "Where it stands"),
-then docs/research/ECLECTIC.md ("How ECLECTIC keeps SINE and Kontakt patches").
+then docs/research/ORCHESTRAL-DAW.md ("How the orchestral DAW keeps SINE and Kontakt patches").
 If they don't mention this, the work is on branch claude/nice-lamport-kmpfar: fetch it.
 I've shared a folder on my Mac through Remote Control (Documents › Kalibre Share);
 ask to connect to it. Then on my Mac, look (read only, change nothing outside that folder):
@@ -23,14 +23,14 @@ ask to connect to it. Then on my Mac, look (read only, change nothing outside th
 1. Where SINE Player keeps its installed collections and instruments, and their articulations.
 2. Where each Kontakt library is listed (/Library/Preferences/com.native-instruments.*.plist,
 NativeAccess.xml) and its folder of .nki and .nksn files.
-3. ECLECTIC's own files: its settings, articulation maps, any library cache, and anything
+3. The orchestral DAW's own files: its settings, articulation maps, any library cache, and anything
 showing how it hands Kontakt an .nki without opening Kontakt.
 4. Where UVI (Workstation, Falcon) and Engine Player keep their soundbanks and presets.
 
 Then, as the session notes plan: build SINE's articulations from its own state (a SINE
 track's map made by itself), then a test build for loading an .nki into Kontakt for me to
 try, then the browser listing every patch with one click to a track. Tell me in plain
-words what you find before building anything big. I will also give you access to Eclectic to shed more light on how it's generating the patch list
+words what you find before building anything big. I will also give you access to the orchestral DAW to shed more light on how it's generating the patch list
 </pasted_content id="2d82">
 
 ## Claude (2026-12-10 14:21)
@@ -46,7 +46,7 @@ The shared folder is empty, and this session is already running on your Mac insi
 - *Bash*: Inspect the downloaded Kalibre repo copy
 - *Bash*: Read CLAUDE.md and locate the session notes' last part
 - *Bash*: Read the session's "Where it stands" and research headings
-- *Bash*: Read the ECLECTIC patch section and preceding notes
+- *Bash*: Read the orchestral DAW patch section and preceding notes
 
 ## Claude (2026-12-10 14:21)
 
@@ -95,23 +95,23 @@ NativeAccess.xml is Native Instruments' whole product catalogue (not just what's
 
 ## Claude (2026-12-10 14:22)
 
-Both are the same `hsin` container as Kontakt's saved state, which makes the "wrap the file in Kontakt's state" test plausible. One more Kontakt place, its LibrariesCache, then ECLECTIC:
+Both are the same `hsin` container as Kontakt's saved state, which makes the "wrap the file in Kontakt's state" test plausible. One more Kontakt place, its LibrariesCache, then the orchestral DAW:
 
 - *mcp__ccd_turn__update_plan*: True
-- *Bash*: Look at Kontakt's library cache and ECLECTIC's support folder
+- *Bash*: Look at Kontakt's library cache and the orchestral DAW's support folder
 
 ## Claude (2026-12-10 14:22)
 
-ECLECTIC keeps a lot here: a 32 MB patch index, a `KontaktCache` folder (82 entries), a `SineCache` (891), articulation maps, recent patches. I'll skip its token, email and machine-ID files.
+The orchestral DAW keeps a lot here: a 32 MB patch index, a `KontaktCache` folder (82 entries), a `SineCache` (891), articulation maps, recent patches. I'll skip its token, email and machine-ID files.
 
-- *Bash*: Inspect ECLECTIC's caches, recent patches and maps
+- *Bash*: Inspect the orchestral DAW's caches, recent patches and maps
 - *Bash*: Look inside one Kontakt and one SINE cache blob
-- *Bash*: Match ECLECTIC's Kontakt blobs to .nki files and time the caches
-- *Bash*: Search ECLECTIC's logs for patch loading lines
-- *ToolSearch*: select:mcp__eclectic__get_catalog_sources,mcp__eclectic__get_catalog_collections,mcp__eclectic__search_catalog_instruments,mcp__eclectic_...
-- *mcp__eclectic__get_catalog_sources*: 
-- *mcp__eclectic__search_catalog_instruments*: Ondes
-- *mcp__eclectic__search_catalog_instruments*: Violins I
+- *Bash*: Match the orchestral DAW's Kontakt blobs to .nki files and time the caches
+- *Bash*: Search the orchestral DAW's logs for patch loading lines
+- *ToolSearch*: select:mcp__orchestral_daw__get_catalog_sources,mcp__orchestral_daw__get_catalog_collections,mcp__orchestral_daw__search_catalog_instruments,mcp__orchestral_daw_...
+- *mcp__orchestral_daw__get_catalog_sources*: 
+- *mcp__orchestral_daw__search_catalog_instruments*: Ondes
+- *mcp__orchestral_daw__search_catalog_instruments*: Violins I
 - *mcp__ccd_turn__update_plan*: True
 - *Bash*: Read UVI and Engine preferences and soundbank folders
 - *Bash*: Peek inside a UVI soundbank and Engine Player's settings
@@ -136,13 +136,13 @@ Still on the last check: where Engine Player keeps its instruments. After that I
 
 I've finished the look around your Mac. I only read things and changed nothing outside Kalibre Share, apart from my own notes. The details are in [Patch sources on the Mac (10 Dec 2026).md](Patch%20sources%20on%20the%20Mac%20(10%20Dec%202026).md).
 
-**SINE Player**: everything is in one database file, `SINELibrary.db`. It lists all 938 of your instruments (all installed) across 47 collections. For each instrument it gives the SINE id, the articulations by name and id, and the mic positions. ECLECTIC writes a SINE state for every instrument itself, straight from the id: it made 889 of them in 26 seconds without opening SINE. So Kalibre can do the same:
+**SINE Player**: everything is in one database file, `SINELibrary.db`. It lists all 938 of your instruments (all installed) across 47 collections. For each instrument it gives the SINE id, the articulations by name and id, and the mic positions. The orchestral DAW writes a SINE state for every instrument itself, straight from the id: it made 889 of them in 26 seconds without opening SINE. So Kalibre can do the same:
 - list every SINE instrument with one click to a track;
 - build a SINE track's articulation map from this database, with no file to import.
 
-**Kontakt**: Kontakt's own index, `komplete.db3` in your user Library, lists all 63 libraries. That's 3,943 .nki instruments and 6,361 .nksn snapshots, each with its full path and its Library › Bank › Sub-bank. ECLECTIC's list is exactly those .nki files; it leaves out the snapshots. The preference files in /Library/Preferences give each library's folder. NativeAccess.xml lists every Native Instruments product, not just the ones you own, so it's no use for the list.
+**Kontakt**: Kontakt's own index, `komplete.db3` in your user Library, lists all 63 libraries. That's 3,943 .nki instruments and 6,361 .nksn snapshots, each with its full path and its Library › Bank › Sub-bank. The orchestral DAW's list is exactly those .nki files; it leaves out the snapshots. The preference files in /Library/Preferences give each library's folder. NativeAccess.xml lists every Native Instruments product, not just the ones you own, so it's no use for the list.
 
-**How ECLECTIC gets an .nki into Kontakt**: its log shows the steps, and it's different from what the session notes guessed. It doesn't wrap the file. The first time you pick a patch, it:
+**How the orchestral DAW gets an .nki into Kontakt**: its log shows the steps, and it's different from what the session notes guessed. It doesn't wrap the file. The first time you pick a patch, it:
 1. starts Kontakt empty;
 2. opens Kontakt's window hidden, off screen;
 3. fakes dragging the .nki onto it;
@@ -181,7 +181,7 @@ The branch is gone from GitHub; only `main` is left, so it was probably merged a
 - *Bash*: Branch off main and find plug-in and articulation code
 - *Bash*: Read the articulation map model
 - *Bash*: Read the Articulation and ArticulationMap structs
-- *Bash*: Print the SINE state ECLECTIC made for Violins I
+- *Bash*: Print the SINE state the orchestral DAW made for Violins I
 - *Bash*: List each articulation's fields in the SINE state
 - *Bash*: Survey switch types and keyswitch values in all SINE states
 - *Bash*: Survey switch settings, skipping unreadable blobs
@@ -222,7 +222,7 @@ Kalibre stores states in JUCE's own base64 (`size.chars`, a different alphabet).
 
 ## Claude (2026-12-10 14:27)
 
-The same preset wrapper as ECLECTIC's blobs (`VstW`/`CcnK`/`FBCh`), but the JSON isn't plain at the start. Looking at what follows the header:
+The same preset wrapper as the orchestral DAW's blobs (`VstW`/`CcnK`/`FBCh`), but the JSON isn't plain at the start. Looking at what follows the header:
 
 - *Bash*: Look past the preset header of SINE's state
 - *Bash*: Print the instrument and articulation list from the song's SINE state
@@ -281,10 +281,10 @@ Now the tests. I'll build a small SINE-shaped state in each test, wrapped exactl
 
 ## Claude (2026-12-10 14:31)
 
-All 335 core tests pass. Now the real thing: a throwaway program (in my scratch folder, not the repo) that runs the new reader over your saved song and all 889 of ECLECTIC's SINE states:
+All 335 core tests pass. Now the real thing: a throwaway program (in my scratch folder, not the repo) that runs the new reader over your saved song and all 889 of the orchestral DAW's SINE states:
 
 - *Bash*: Build a one-off check against the real SINE states
-- *Bash*: Run the check on the song and ECLECTIC's SINE states
+- *Bash*: Run the check on the song and the orchestral DAW's SINE states
 - *Bash*: Read the Controller timer and engine instance lookup
 - *Bash*: Find where to declare the new Controller members
 - *Bash*: Hook SINE's map into adding instruments and the timer
@@ -300,7 +300,7 @@ The function landed nowhere: `rememberLibrarySettings` lives in Orchestra.cpp. P
 
 ## Claude (2026-12-10 14:32)
 
-Kontakt next. The "wrap the file" method depends on how Kontakt's saved state relates to the .nki file itself, so I'll compare ECLECTIC's cached state for Ondes Martenot with the .nki:
+Kontakt next. The "wrap the file" method depends on how Kontakt's saved state relates to the .nki file itself, so I'll compare the orchestral DAW's cached state for Ondes Martenot with the .nki:
 
 - *Bash*: Compare Kontakt's cached state with the .nki file
 - *Bash*: Read how Kalibre opens plug-in windows off screen on the Mac
@@ -450,12 +450,12 @@ open "/Users/kal/Documents/Kalibre Share/Kalibre/build/Kalibre_artefacts/Release
 - When you add SINE Player to a track, the track gets a map named after the instrument, such as "Celli (SINE)". It has every articulation SINE has for it, in SINE's order, with SINE's keyswitches.
 - If you pick another instrument in SINE's window, the map follows within about two seconds. The message line says so, and ⌘Z takes it back.
 - A map you chose yourself is never replaced.
-- I ran it on your "Kalibre Test 101226" song: Violins I and Celli both came out at 22 articulations, keyswitches starting from note 24 and 96. I also ran it on all 889 SINE instruments ECLECTIC had saved, and every one gave a map.
+- I ran it on your "Kalibre Test 101226" song: Violins I and Celli both came out at 22 articulations, keyswitches starting from note 24 and 96. I also ran it on all 889 SINE instruments the orchestral DAW had saved, and every one gave a map.
 
 **Loading an .nki into Kontakt, two ways**
 
 On a track whose instrument is Kontakt, Track › Library Settings has three new items. Each asks you to choose an .nki:
-- **Load an .nki by Dropping It…** is ECLECTIC's way. Kontakt's window is opened off screen (where you can't see it), the file is dropped on it, and Kalibre waits for Kontakt to load it. What Kontakt then keeps is saved, so the same .nki loads instantly next time.
+- **Load an .nki by Dropping It…** is the orchestral DAW's way. Kontakt's window is opened off screen (where you can't see it), the file is dropped on it, and Kalibre waits for Kontakt to load it. What Kontakt then keeps is saved, so the same .nki loads instantly next time.
 - **Load an .nki by Wrapping It…** hands Kontakt the file itself as its settings. I don't expect this one to work: Kontakt's saved state and the .nki turned out to be differently built.
 - **Load an .nki Both Ways, to Compare…** tries Wrapping, puts Kontakt back as it was, then tries Dropping.
 
@@ -464,7 +464,7 @@ The message line reports what each way did. **Compare is the one most worth tryi
 **Tests**
 - All 335 core tests pass, including new ones for the SINE reading.
 - Some of the app tests fail when run on this Mac (plug-in scanning, a few windows and reports). Unchanged `main` fails the same groups here, so it's this Mac's setup, not the change. GitHub's checks will only run once the branch is pushed.
-- The session notes, a decision record (0182), the user guide and the changes list are all updated. The research note's guess about how ECLECTIC loads an .nki is corrected.
+- The session notes, a decision record (0182), the user guide and the changes list are all updated. The research note's guess about how the orchestral DAW loads an .nki is corrected.
 
 **Still to do:** the patch browser listing every SINE, Kontakt and Engine patch with one click to a track. UVI would rely on saved patches.
 
@@ -503,9 +503,9 @@ Start the browser
 - *Bash*: Read the browser's header
 - *Bash*: Read the browser's code
 - *Bash*: Check for SQLite and look at notes
-- *Bash*: Look inside ECLECTIC's saved SINE state for Violins I
-- *Bash*: List the fields ECLECTIC writes in a SINE state
-- *Bash*: List the fields ECLECTIC writes in a SINE state
+- *Bash*: Look inside the orchestral DAW's saved SINE state for Violins I
+- *Bash*: List the fields the orchestral DAW writes in a SINE state
+- *Bash*: List the fields the orchestral DAW writes in a SINE state
 - *Bash*: Show SINE database's table layout
 - *Bash*: Look at the test song's format
 - *Bash*: List the test song's tracks and their plug-ins
@@ -649,7 +649,7 @@ The browser now has a **Patches** tab that lists your SINE, Kontakt and Engine p
 **What it found on your Mac:** 938 SINE instruments, 3,933 Kontakt .nki files and 1,470 Engine instruments in 8 libraries, all read in under 2 seconds. Kalibre only reads SINE's and Kontakt's own lists; a test checks that neither list is changed.
 
 **How each player gets its patch, and what's still unknown**
-- **SINE:** Kalibre writes SINE's settings naming the instrument, as ECLECTIC does, then waits until SINE shows its articulations. Those become the track's articulation map. If SINE hasn't loaded it after ten seconds, Kalibre tries the settings ECLECTIC saved for that instrument.
+- **SINE:** Kalibre writes SINE's settings naming the instrument, as the orchestral DAW does, then waits until SINE shows its articulations. Those become the track's articulation map. If SINE hasn't loaded it after ten seconds, Kalibre tries the settings the orchestral DAW saved for that instrument.
 - **Engine:** an Engine patch turned out to be the .epi file's own contents plus where the file is. Kalibre can rebuild your test song's Anvil settings from those parts exactly. What's unknown is whether Engine accepts an .epi written in a slightly older format, so Kalibre checks after loading and says.
 - **Kontakt:** it uses the drop from the last build. The first load of an .nki takes a few seconds, and after that it's instant.
 

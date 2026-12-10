@@ -13,38 +13,44 @@ using namespace juce;
 // with a picture has it under its name, over the rows after it (`slice`).
 struct Browser::PluginList : public ListBoxModel
 {
-    PluginList (Controller& ctrl) : c (ctrl) {}
+    PluginList (Controller& ctrl, browse::Settings& order) : c (ctrl), s (order) {}
 
-    // A heading (its role), a plug-in, or a part of the picture under a plug-in.
+    // A heading (its group), a plug-in, or a part of the picture under a plug-in.
     struct Line { int heading = -1; int type = -1; int count = 0; int slice = -1; int owner = -1; };
     std::vector<Line> lines;
-    std::array<bool, 3> shut {};   // headings folded away
+    std::vector<browse::Group> groups;   // by type (role) or by developer (0185)
+    std::array<bool, 3> shut {};   // the roles' headings folded away
     bool searching = false;
     bool showPictures = true;   // the Pictures button: off, names only
     ListBox* box = nullptr;
     static constexpr int pictureRows = 4;   // a picture's height, in rows
+
+    static std::string keyOf (const PluginDescription& d) { return d.createIdentifierString().toStdString(); }
+    bool isFavourite (const PluginDescription& d) const { return s.favourites.count (keyOf (d)) > 0; }
 
     void filter (const String& text)
     {
         lines.clear();
         searching = text.isNotEmpty();
         const auto types = c.engine.plugins().known().getTypes();
-        std::vector<int> byRole[3];
+        std::vector<browse::Entry> entries;
+        std::vector<int> which;
+        entries.reserve ((size_t) types.size());
         for (int i = 0; i < types.size(); ++i)
         {
             const auto& d = types.getReference (i);
+            entries.push_back ({ d.name.toStdString(), d.manufacturerName.trim().toStdString(), (int) c.engine.plugins().roleOf (d), keyOf (d), {} });
             if (text.isEmpty() || d.name.containsIgnoreCase (text) || d.manufacturerName.containsIgnoreCase (text)
                 || d.pluginFormatName.containsIgnoreCase (text) || d.category.containsIgnoreCase (text))
-                byRole[(int) c.engine.plugins().roleOf (d)].push_back (i);
+                which.push_back (i);
         }
-        for (int r = 0; r < 3; ++r)
+        groups = browse::arrange (entries, which, s);
+        for (int g = 0; g < (int) groups.size(); ++g)
         {
-            if (byRole[r].empty()) continue;
-            std::sort (byRole[r].begin(), byRole[r].end(), [&types] (int a, int b) { return types[a].name.compareIgnoreCase (types[b].name) < 0; });
-            lines.push_back ({ r, -1, (int) byRole[r].size() });
+            lines.push_back ({ g, -1, (int) groups[(size_t) g].items.size() });
             // Folded away: only the heading, unless searching (what's found is always shown).
-            if (isShut (r)) continue;
-            for (int i : byRole[r])
+            if (isShut (g)) continue;
+            for (int i : groups[(size_t) g].items)
             {
                 const int owner = (int) lines.size();
                 lines.push_back ({ -1, i, 0 });
@@ -54,7 +60,12 @@ struct Browser::PluginList : public ListBoxModel
         }
     }
 
-    bool isShut (int heading) const { return ! searching && shut[(size_t) heading]; }
+    bool isShut (int g) const
+    {
+        if (searching || g < 0 || g >= (int) groups.size()) return false;
+        const auto& group = groups[(size_t) g];
+        return group.kind >= 0 ? shut[(size_t) group.kind] : s.shut.count (group.developer) > 0;
+    }
 
     // The plug-in's own row, for a row of its picture.
     int ownerOf (int row) const
@@ -72,11 +83,17 @@ struct Browser::PluginList : public ListBoxModel
 
     int getNumRows() override { return (int) lines.size(); }
 
-    static String headingName (int heading)
+    static String roleName (int role)
     {
         const char* names[] { "MIDI Effects", "Instruments", "Audio Effects" };
-        return names[heading];
+        return role >= 0 && role < 3 ? names[role] : "";
     }
+    String headingName (int g) const
+    {
+        if (g < 0 || g >= (int) groups.size()) return {};
+        return groups[(size_t) g].kind >= 0 ? roleName (groups[(size_t) g].kind) : String (groups[(size_t) g].developer);
+    }
+    static int starWidth() { return theme::px (20); }
 
     void paintListBoxItem (int row, Graphics& g, int w, int h, bool selected) override
     {
@@ -122,12 +139,18 @@ struct Browser::PluginList : public ListBoxModel
             g.drawRect (shown.expanded (0.5f), 1.0f);
             return;
         }
+        // Its star (0185): click it to keep the plug-in as a favourite.
+        drawFavouriteStar (g, Rectangle<int> (4, 0, starWidth(), h).toFloat(), isFavourite (*d));
+        const int x = 4 + starWidth() + 2;
         g.setColour (theme::text);
         g.setFont (theme::font());
-        g.drawText (d->name, 8, 0, w - 70, h * 3 / 5, Justification::bottomLeft, true);
+        g.drawText (d->name, x, 0, w - 62 - x, h * 3 / 5, Justification::bottomLeft, true);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (d->manufacturerName, 8, h * 3 / 5, w - 70, h * 2 / 5, Justification::topLeft, true);
+        // Under its maker's heading, what it is instead of who made it.
+        const auto under = s.grouping == browse::Grouping::ByDeveloper ? roleName ((int) c.engine.plugins().roleOf (*d)).dropLastCharacters (1)
+                                                                       : d->manufacturerName;
+        g.drawText (under, x, h * 3 / 5, w - 62 - x, h * 2 / 5, Justification::topLeft, true);
         g.drawText (d->pluginFormatName, w - 60, 0, 52, h, Justification::centredRight, false);
     }
 
@@ -171,11 +194,18 @@ struct Browser::PluginList : public ListBoxModel
             return;
         }
         const auto* found = at (row);
-        if (! found || ! e.mods.isPopupMenu()) return;
+        if (! found) return;
         const auto d = *found;
+        if (! e.mods.isPopupMenu())
+        {
+            if (lines[(size_t) row].slice < 0 && e.x < 4 + starWidth() + 2) toggleFavourite (d);
+            return;
+        }
         PopupMenu m;
         m.addItem ("Add to a New Track", [this, d] { c.addPluginOnNewTrack (d); });
         m.addItem ("Add to the Chosen Track", c.project.track (c.focusTrack) != nullptr, false, [this, d] { addToChosen (d); });
+        m.addSeparator();
+        m.addItem (isFavourite (d) ? "Remove from Favourites" : "Add to Favourites", [this, d] { toggleFavourite (d); });
         m.addSeparator();
         const auto file = Controller::pluginFile (d);
         m.addItem (ui::words().showInFiles, file.exists(), false, [file] { file.revealToUser(); });
@@ -185,11 +215,28 @@ struct Browser::PluginList : public ListBoxModel
     }
 
     std::function<void()> onToggled;
-    void toggle (int heading)
+    std::function<void()> onChanged;   // a favourite or a folded maker: kept
+    void toggle (int g)
     {
-        if (searching) return;   // while searching, everything found is shown
-        shut[(size_t) heading] = ! shut[(size_t) heading];
+        if (searching || g < 0 || g >= (int) groups.size()) return;   // while searching, everything found is shown
+        const auto& group = groups[(size_t) g];
+        if (group.kind >= 0) return toggleRole (group.kind);
+        if (! s.shut.erase (group.developer)) s.shut.insert (group.developer);
+        if (onChanged) onChanged();
         if (onToggled) onToggled();
+    }
+    void toggleRole (int role)
+    {
+        if (searching) return;
+        shut[(size_t) role] = ! shut[(size_t) role];
+        if (onToggled) onToggled();
+    }
+    void toggleFavourite (const PluginDescription& d)
+    {
+        if (! s.favourites.erase (keyOf (d))) s.favourites.insert (keyOf (d));
+        if (onChanged) onChanged();
+        if (onToggled) onToggled();   // with ★ Only on, it goes
+        else if (box) box->repaint();
     }
 
     String getNameForRow (int row) override
@@ -202,10 +249,11 @@ struct Browser::PluginList : public ListBoxModel
             return d ? "Picture of " + d->name : String();
         }
         const auto* d = at (row);
-        return d ? d->name : String();
+        return d ? d->name + (isFavourite (*d) ? ", favourite" : "") : String();
     }
 
     Controller& c;
+    browse::Settings& s;
     mutable Array<PluginDescription> types;
 };
 
@@ -214,7 +262,7 @@ struct Browser::PluginList : public ListBoxModel
 // its own; a double-click does too.
 struct Browser::PatchList : public ListBoxModel
 {
-    PatchList (Controller& ctrl) : c (ctrl) {}
+    PatchList (Controller& ctrl, browse::Settings& order) : c (ctrl), s (order) {}
 
     struct Line { int heading = -1; int index = -1; int count = 0; };
     std::vector<patches::Patch> all;
@@ -223,29 +271,51 @@ struct Browser::PatchList : public ListBoxModel
     std::function<void()> readAgain;                                                // the maps folders changed
     std::unique_ptr<FileChooser> chooser;
     std::vector<Line> lines;
+    std::vector<browse::Group> groups;   // by player or by developer (0185)
     std::array<bool, patches::players> shut {};
     bool searching = false, reading = false, read = false;
     String said;   // what was read, a line a player
     ListBox* box = nullptr;
+
+    bool isFavourite (const patches::Patch& p) const { return s.favourites.count (patchmaps::keyOf (p)) > 0; }
 
     void filter (const String& text)
     {
         lines.clear();
         searching = text.isNotEmpty();
         const auto words = text.toStdString();
-        std::vector<int> by[patches::players];
+        std::vector<browse::Entry> entries;
+        std::vector<int> which;
+        entries.reserve (all.size());
         for (int i = 0; i < (int) all.size(); ++i)
-            if (patches::matches (all[(size_t) i], words)) by[(int) all[(size_t) i].player].push_back (i);
-        for (int h = 0; h < patches::players; ++h)
         {
-            if (by[h].empty()) continue;
-            lines.push_back ({ h, -1, (int) by[h].size() });
-            if (isShut (h)) continue;
-            for (int i : by[h]) lines.push_back ({ -1, i, 0 });
+            const auto& p = all[(size_t) i];
+            // A to Z: by library, then where in it, then name, so a library's patches stay together.
+            entries.push_back ({ p.name, p.developer, (int) p.player, patchmaps::keyOf (p), p.library + "\x01" + p.group + "\x01" + p.name });
+            if (patches::matches (p, words)) which.push_back (i);
+        }
+        groups = browse::arrange (entries, which, s);
+        for (int g = 0; g < (int) groups.size(); ++g)
+        {
+            lines.push_back ({ g, -1, (int) groups[(size_t) g].items.size() });
+            if (isShut (g)) continue;
+            for (int i : groups[(size_t) g].items) lines.push_back ({ -1, i, 0 });
         }
     }
 
-    bool isShut (int h) const { return ! searching && shut[(size_t) h]; }
+    bool isShut (int g) const
+    {
+        if (searching || g < 0 || g >= (int) groups.size()) return false;
+        const auto& group = groups[(size_t) g];
+        return group.kind >= 0 ? shut[(size_t) group.kind] : s.shut.count (group.developer) > 0;
+    }
+
+    String headingName (int g) const
+    {
+        if (g < 0 || g >= (int) groups.size()) return {};
+        return groups[(size_t) g].kind >= 0 ? String (patches::playerName ((patches::Player) groups[(size_t) g].kind)) : String (groups[(size_t) g].developer);
+    }
+    static int starWidth() { return theme::px (20); }
 
     const patches::Patch* at (int row) const
     {
@@ -264,7 +334,9 @@ struct Browser::PatchList : public ListBoxModel
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
             g.drawFittedText (reading ? String ("Reading the players' lists") + String::fromUTF8 ("\xe2\x80\xa6")
-                              : read ? (searching ? String ("No patch has those words.") : String ("No players' patches found."))
+                              : read ? (searching ? String ("No patch has those words.")
+                                       : s.favouritesOnly ? String ("No favourite patches yet. Click a patch's star to keep it here.")
+                                                          : String ("No players' patches found."))
                                      : String(), 8, 0, w - 16, h, Justification::centredLeft, 2);
             return;
         }
@@ -282,7 +354,7 @@ struct Browser::PatchList : public ListBoxModel
             const int x = 8 + theme::px (8) + theme::px (6);
             g.setColour (theme::text);
             g.setFont (theme::font (theme::bodyPoints, true));
-            g.drawText (patches::playerName ((patches::Player) line.heading), x, 0, w - 60 - x, h, Justification::bottomLeft, true);
+            g.drawText (headingName (line.heading), x, 0, w - 60 - x, h, Justification::bottomLeft, true);
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
             g.drawText (String (line.count), w - 60, 0, 52, h, Justification::bottomRight, false);
@@ -293,16 +365,20 @@ struct Browser::PatchList : public ListBoxModel
         const auto* p = at (row);
         if (! p) return;
         if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
-        const int textW = w - 16 - pillWidth() - 6;
+        drawFavouriteStar (g, Rectangle<int> (4, 0, starWidth(), h).toFloat(), isFavourite (*p));
+        const int x = 4 + starWidth() + 2;
+        const int textW = w - x - 8 - pillWidth() - 6;
         g.setColour (theme::text);
         g.setFont (theme::font());
-        g.drawText (String (p->name), 8, 0, textW, h * 3 / 5, Justification::bottomLeft, true);
+        g.drawText (String (p->name), x, 0, textW, h * 3 / 5, Justification::bottomLeft, true);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         auto where = String (p->library) + (p->group.empty() ? String() : String::fromUTF8 (" \xe2\x80\xba ") + String (p->group));
+        // Under its maker's heading, which player too.
+        if (s.grouping == browse::Grouping::ByDeveloper) where = String (patches::playerName (p->player)) + String::fromUTF8 ("  \xc2\xb7  ") + where;
         // Its articulation map, when linked (0184), before where it is: it's what was chosen.
         if (const auto map = mapOf (*p); map.isNotEmpty()) where = "Map: " + map + String::fromUTF8 ("  \xc2\xb7  ") + where;
-        g.drawText (where, 8, h * 3 / 5, textW, h * 2 / 5, Justification::topLeft, true);
+        g.drawText (where, x, h * 3 / 5, textW, h * 2 / 5, Justification::topLeft, true);
         // The one click to a track.
         const auto pill = pillArea (w, h).toFloat();
         g.setColour (theme::rule);
@@ -336,12 +412,15 @@ struct Browser::PatchList : public ListBoxModel
         const auto p = *found;
         if (! e.mods.isPopupMenu())
         {
-            // The event is the row's own: "+ Track" is at its right.
+            // The event is the row's own: "+ Track" is at its right, the star at its left.
             if (box != nullptr && pillArea (box->getVisibleRowWidth(), box->getRowHeight()).contains (e.getPosition())) add (p);
+            else if (e.x < 4 + starWidth() + 2) toggleFavourite (p);
             return;
         }
         PopupMenu m;
         m.addItem ("Add to a New Track", [this, p] { add (p); });
+        m.addSeparator();
+        m.addItem (isFavourite (p) ? "Remove from Favourites" : "Add to Favourites", [this, p] { toggleFavourite (p); });
         m.addSeparator();
         m.addSubMenu ("Articulation Map", mapMenu (p));
         m.addItem (ui::u8 ("Link This Library\xe2\x80\x99s Maps\xe2\x80\xa6"), ! maps->maps.empty(), false, [this, p] { linkLibrary (p); });
@@ -499,22 +578,37 @@ struct Browser::PatchList : public ListBoxModel
     }
 
     std::function<void()> onToggled;
-    void toggle (int h)
+    std::function<void()> onChanged;   // a favourite or a folded maker: kept
+    void toggle (int g)
     {
-        if (searching) return;
-        shut[(size_t) h] = ! shut[(size_t) h];
+        if (searching || g < 0 || g >= (int) groups.size()) return;
+        const auto& group = groups[(size_t) g];
+        if (group.kind >= 0) shut[(size_t) group.kind] = ! shut[(size_t) group.kind];
+        else
+        {
+            if (! s.shut.erase (group.developer)) s.shut.insert (group.developer);
+            if (onChanged) onChanged();
+        }
         if (onToggled) onToggled();
+    }
+    void toggleFavourite (const patches::Patch& p)
+    {
+        const auto key = patchmaps::keyOf (p);
+        if (! s.favourites.erase (key)) s.favourites.insert (key);
+        if (onChanged) onChanged();
+        if (onToggled) onToggled();   // with ★ Only on, it goes
     }
 
     String getNameForRow (int row) override
     {
         if (row >= 0 && row < (int) lines.size() && lines[(size_t) row].heading >= 0)
-            return String (patches::playerName ((patches::Player) lines[(size_t) row].heading)) + (isShut (lines[(size_t) row].heading) ? ", folded" : "");
+            return headingName (lines[(size_t) row].heading) + (isShut (lines[(size_t) row].heading) ? ", folded" : "");
         const auto* p = at (row);
-        return p ? String (p->name) + ", " + String (p->library) : String();
+        return p ? String (p->name) + ", " + String (p->library) + (isFavourite (*p) ? ", favourite" : "") : String();
     }
 
     Controller& c;
+    browse::Settings& s;
 };
 
 struct Browser::PresetList : public ListBoxModel
@@ -628,9 +722,23 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     picturesButton.setToggleState (true, dontSendNotification);
     picturesButton.onClick = [this] { showPictures (picturesButton.getToggleState()); };
 
-    plugins = std::make_unique<PluginList> (c);
+    // How the two lists are ordered, and their favourites (0185).
+    lists = browse::load (listsFile().loadFileAsString().toStdString());
+    for (auto* b : { &byType, &byDeveloper })
+    {
+        b->setRadioGroupId (42);
+        b->setClickingTogglesState (true);
+    }
+    for (auto* b : { &byType, &byDeveloper, &favouritesOnly, &orderButton }) addChildComponent (b);
+    byType.onClick = [this] { shownOrder().grouping = browse::Grouping::ByType; orderChanged(); };
+    byDeveloper.onClick = [this] { shownOrder().grouping = browse::Grouping::ByDeveloper; orderChanged(); };
+    favouritesOnly.onClick = [this] { shownOrder().favouritesOnly = favouritesOnly.getToggleState(); orderChanged(); };
+    orderButton.onClick = [this] { orderMenu().showMenuAsync (PopupMenu::Options().withTargetComponent (&orderButton)); };
+
+    plugins = std::make_unique<PluginList> (c, lists.plugins);
     plugins->box = &pluginBox;
     plugins->onToggled = [this] { refreshPlugins(); };
+    plugins->onChanged = [this] { listsFile().replaceWithText (String::fromUTF8 (browse::save (lists).c_str())); };
     plugins->filter ({});
     pluginBox.setModel (plugins.get());
     pluginBox.setRowHeight (theme::px (34));
@@ -643,9 +751,10 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     presetBox.setRowHeight (theme::px (34));
     presetBox.setTitle ("Presets");
     addChildComponent (presetBox);
-    patches = std::make_unique<PatchList> (c);
+    patches = std::make_unique<PatchList> (c, lists.patches);
     patches->box = &patchBox;
     patches->onToggled = [this] { patches->filter (search.getText()); patchBox.updateContent(); patchBox.repaint(); };
+    patches->onChanged = plugins->onChanged;
     patches->readAgain = [this] { readPatches(); };
     patchBox.setModel (patches.get());
     patchBox.setRowHeight (theme::px (34));
@@ -721,7 +830,62 @@ void Browser::readPatches()
 
 std::array<bool, 3> Browser::shutHeadings() const { return plugins->shut; }
 void Browser::setShutHeadings (std::array<bool, 3> shut) { plugins->shut = shut; refreshPlugins(); }
-void Browser::toggleHeading (int role) { plugins->toggle (role); }
+void Browser::toggleHeading (int role) { plugins->toggleRole (role); }
+
+File Browser::listsFile() const
+{
+    return c.engine.plugins().listFile().getSiblingFile ("Browser.json");
+}
+
+void Browser::orderChanged()
+{
+    listsFile().replaceWithText (String::fromUTF8 (browse::save (lists).c_str()));
+    showOrder();
+    refreshPlugins();
+    patches->filter (search.getText());
+    patchBox.updateContent();
+    patchBox.repaint();
+}
+
+void Browser::showOrder()
+{
+    const auto& o = shownOrder();
+    byType.setButtonText (tab == Tab::Patches ? "By Player" : "By Type");
+    byType.setToggleState (o.grouping == browse::Grouping::ByType, dontSendNotification);
+    byDeveloper.setToggleState (o.grouping == browse::Grouping::ByDeveloper, dontSendNotification);
+    favouritesOnly.setToggleState (o.favouritesOnly, dontSendNotification);
+    // Short, to fit its quarter of the row; the menu says them in full.
+    const String name = o.shuffled ? "Shuffled" : o.order == browse::Order::ZToA ? "Z to A" : o.order == browse::Order::Listed ? "As Listed" : "A to Z";
+    orderButton.setButtonText (name + String::fromUTF8 (" \xe2\x96\xbe"));
+}
+
+PopupMenu Browser::orderMenu()
+{
+    PopupMenu m;
+    const bool forPatches = tab == Tab::Patches;
+    auto& o = shownOrder();
+    auto choose = [this, forPatches] (browse::Order order)
+    {
+        auto& to = forPatches ? lists.patches : lists.plugins;
+        to.shuffled = false;
+        to.order = order;
+        orderChanged();
+    };
+    if (forPatches)
+        m.addItem ("As Each Library Lists Them", true, ! o.shuffled && o.order == browse::Order::Listed, [choose] { choose (browse::Order::Listed); });
+    m.addItem ("A to Z", true, ! o.shuffled && o.order == browse::Order::AToZ, [choose] { choose (browse::Order::AToZ); });
+    m.addItem ("Z to A", true, ! o.shuffled && o.order == browse::Order::ZToA, [choose] { choose (browse::Order::ZToA); });
+    m.addSeparator();
+    m.addItem (o.shuffled ? "Shuffle Again" : "Shuffle", true, o.shuffled, [this, forPatches]
+    {
+        auto& to = forPatches ? lists.patches : lists.plugins;
+        to.shuffled = true;
+        to.seed = (std::uint32_t) Random::getSystemRandom().nextInt() | 1u;
+        orderChanged();
+        c.say (forPatches ? "Shuffled: the patches under each heading in a new order." : "Shuffled: the plug-ins under each heading in a new order.");
+    });
+    return m;
+}
 bool Browser::picturesShown() const { return plugins->showPictures; }
 void Browser::showPictures (bool on)
 {
@@ -769,6 +933,7 @@ void Browser::showTab (Tab t)
     pluginBox.setVisible (t == Tab::Plugins);
     scan.setVisible (t == Tab::Plugins);
     picturesButton.setVisible (t == Tab::Plugins);
+    showOrder();   // the row itself shown by resized(), when there's room
     sounds->setVisible (t == Tab::Files);
     search.setVisible (t != Tab::Audio);
     cores.setVisible (t == Tab::Audio);
@@ -822,6 +987,27 @@ void Browser::resized()
             row.removeFromRight (4);
         }
         search.setBounds (row);
+        r.removeFromTop (theme::px (6));
+    }
+    // The order's row, when there's room for it above at least a few rows of the list.
+    const bool orderRow = (tab == Tab::Plugins || tab == Tab::Patches) && r.getHeight() >= theme::px (24) * 4;
+    for (auto* b : { &byType, &byDeveloper, &favouritesOnly, &orderButton }) b->setVisible (orderRow);
+    if (orderRow)
+    {
+        // As the Sounds tab's: four in a row (0185), each as wide as its words want, shared out.
+        auto line = r.removeFromTop (theme::px (24));
+        const std::array<theme::HouseButton*, 4> row { &byType, &byDeveloper, &favouritesOnly, &orderButton };
+        int wanted = 0;
+        for (auto* b : row) wanted += b->idealWidth (theme::smallControl);
+        const int room = line.getWidth() - 4 * 3;
+        int left = room;
+        for (size_t i = 0; i < row.size(); ++i)
+        {
+            const int w = i + 1 == row.size() ? left : row[i]->idealWidth (theme::smallControl) * room / jmax (1, wanted);
+            row[i]->setBounds (line.removeFromLeft (w));
+            line.removeFromLeft (4);
+            left -= w;
+        }
         r.removeFromTop (theme::px (6));
     }
     pluginBox.setBounds (r);

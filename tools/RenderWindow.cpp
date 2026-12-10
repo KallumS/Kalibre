@@ -278,7 +278,7 @@ int main (int argc, char** argv)
         }
         window.setTheme (0);
         shoot ("2-piano-roll");
-        // Ideas from ECLECTIC (decisions 0157-0161): chord tones on notes, notes coloured by
+        // Ideas from the orchestral DAW (decisions 0157-0161): chord tones on notes, notes coloured by
         // velocity and by pitch, a viola's range dimmed, a run, chords typed on the harmony
         // lane, the CC1 lane as dynamics, and a doubled note lit in the arrangement.
         {
@@ -636,6 +636,19 @@ int main (int argc, char** argv)
         shoot ("31-browser-plugins-folded");
         for (auto* ch : window.getChildren())
             if (auto* b = dynamic_cast<Browser*> (ch)) b->setShutHeadings ({ false, false, false });
+        // By developer, with a favourite (0185); then as it was.
+        for (auto* ch : window.getChildren())
+            if (auto* b = dynamic_cast<Browser*> (ch))
+            {
+                const auto keep = b->pluginOrder();
+                b->pluginOrder().grouping = browse::Grouping::ByDeveloper;
+                const auto types = c.engine.plugins().known().getTypes();
+                for (int i = 0; i < types.size() && i < 4; i += 2) b->pluginOrder().favourites.insert (types[i].createIdentifierString().toStdString());
+                b->orderChanged();
+                shoot ("31-browser-plugins-by-developer");
+                b->pluginOrder() = keep;
+                b->orderChanged();
+            }
         window.showBrowser (Browser::Tab::Audio);
         shoot ("32-browser-audio");
         shootWindow (window.showKeys(), "33-keys");
@@ -848,9 +861,31 @@ int main (int argc, char** argv)
             PNGImageFormat png;
             const auto f = out.getChildFile ("24-articulation-manager.png");
             f.deleteFile();
-            FileOutputStream s (f);
-            png.writeImageToStream (image, s);
+            {
+                FileOutputStream s (f);
+                png.writeImageToStream (image, s);
+            }
             std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
+            // A folder imported with its folders, as Art Conductor's are filed (0185).
+            {
+                const auto top = c.articulationFolder.getChildFile ("Art Conductor");
+                for (auto* lib : { "Spitfire/Albion ONE", "Spitfire/Spitfire Symphonic Strings", "Orchestral Tools/Berlin Strings" })
+                {
+                    top.getChildFile (lib).createDirectory();
+                    fixtures.getChildFile ("Test Strings.expressionmap").copyFileTo (top.getChildFile (lib).getChildFile ("Strings.expressionmap"));
+                }
+                c.importArticulationMaps ({ top });
+                manager.refresh();
+                for (int i = 0; i < (int) manager.shownRows().size(); ++i)
+                    if (String (manager.shownRows()[(size_t) i].map.folder).contains ("Albion")) { manager.choose (i); break; }
+                MessageManager::getInstance()->runDispatchLoopUntil (50);
+                const auto folders = manager.createComponentSnapshot (manager.getLocalBounds(), true, scale);
+                const auto g = out.getChildFile ("24b-articulation-folders.png");
+                g.deleteFile();
+                FileOutputStream s (g);
+                png.writeImageToStream (folders, s);
+                std::printf ("wrote %s\n", g.getFullPathName().toRawUTF8());
+            }
             c.dismiss();
         }
         // The Container (decision 0055): three plug-ins, one on a band, one on the sides.

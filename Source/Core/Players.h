@@ -11,7 +11,7 @@
     instrument loaded, by SINE id and title, with its articulations in order,
     each with the key that switches to it (`mainOptions.switchValue`, moved by
     the instrument's `ksshift`). That list is the track's articulation map,
-    made with no file to import, as ECLECTIC does (docs/research/ECLECTIC.md).
+    made with no file to import, as the orchestral DAW does (docs/research/ORCHESTRAL-DAW.md).
 
     No JUCE in here.
 */

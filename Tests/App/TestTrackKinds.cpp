@@ -4,6 +4,7 @@
 #include "Check.h"
 
 #include <array>
+#include <set>
 #include "Controller.h"
 #include "Edit.h"
 #include "Engine.h"
@@ -1808,6 +1809,86 @@ TEST ("articulation manager: maps imported into the library, used on a track fro
     CHECK (c.undo());
     if (const auto* song = c.project.articulationMap (c.project.track (t)->articulationMap))
         CHECK_EQ (song->articulations[1].delayMs, 0.0);
+}
+
+TEST ("articulation manager: a folder imported with its folders, each map keeping where it was; the piano roll's menu by folder (0185)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    c.articulationFolder = folder().getChildFile ("articulation-folders");
+    c.articulationFolder.deleteRecursively();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Violins");
+    c.focusTrack = t;
+    c.refresh();
+
+    // Art Conductor's way: maker, then library, one map a patch; something else beside them.
+    const File fixtures = File (KALIBRE_SOURCE_DIR).getChildFile ("Tests/fixtures/articulations");
+    const File top = folder().getChildFile ("Art Conductor");
+    top.deleteRecursively();
+    const auto albion = top.getChildFile ("Spitfire/Albion ONE");
+    const auto berlin = top.getChildFile ("Orchestral Tools/Berlin Strings");
+    albion.createDirectory();
+    berlin.createDirectory();
+    fixtures.getChildFile ("Test Strings.expressionmap").copyFileTo (albion.getChildFile ("Strings.expressionmap"));
+    fixtures.getChildFile ("Test Strings.expressionmap").copyFileTo (berlin.getChildFile ("Strings.expressionmap"));
+    fixtures.getChildFile ("Test Strings.reabank").copyFileTo (top.getChildFile ("Spitfire/Spitfire.reabank"));
+    top.getChildFile ("Readme.txt").replaceWithText ("Not a map");
+    top.getChildFile ("Orchestral Tools/Info.plist").replaceWithText ("<plist><dict></dict></plist>");
+
+    const int read = c.importArticulationMaps ({ top });
+    CHECK (read >= 3);
+    CHECK (c.message.contains ("Art Conductor"));
+    const auto library = c.articulationLibrary();
+    CHECK_EQ ((int) library.size(), read);
+    std::set<std::string> folders;
+    for (auto& m : library) folders.insert (m.folder);
+    CHECK (folders.count ("Art Conductor/Spitfire/Albion ONE") == 1);
+    CHECK (folders.count ("Art Conductor/Orchestral Tools/Berlin Strings") == 1);
+    CHECK (folders.count ("Art Conductor/Spitfire") == 1);
+    // The same map's name in two libraries: two maps, not one.
+    std::set<std::string> inAlbion, inBerlin;
+    for (auto& m : library)
+    {
+        if (m.folder == "Art Conductor/Spitfire/Albion ONE") inAlbion.insert (m.name);
+        if (m.folder == "Art Conductor/Orchestral Tools/Berlin Strings") inBerlin.insert (m.name);
+    }
+    CHECK (! inAlbion.empty());
+    CHECK (inAlbion == inBerlin);
+    // Imported again: replaced, not doubled.
+    CHECK_EQ (c.importArticulationMaps ({ top }), read);
+    CHECK_EQ (c.articulationLibrary().size(), library.size());
+
+    // The manager shows where each came from, and finds by folder.
+    ArticulationManagerView view (c);
+    view.setSize (900, 500);
+    CHECK_EQ (view.shownRows().size(), library.size());
+    view.search ("albion");
+    CHECK (! view.shownRows().empty());
+    for (auto& r : view.shownRows()) CHECK (String (r.map.folder).containsIgnoreCase ("Albion"));
+    view.search ({});
+
+    // The piano roll's menu: a submenu for each folder, down to the maps.
+    PianoRoll roll (c);
+    roll.setSize (900, 500);
+    auto menu = roll.articulationMenu();
+    bool art = false, spitfire = false, albionMenu = false;
+    for (PopupMenu::MenuItemIterator it (menu); it.next();)
+        if (it.getItem().text == "Art Conductor" && it.getItem().subMenu)
+        {
+            art = true;
+            for (PopupMenu::MenuItemIterator in (*it.getItem().subMenu); in.next();)
+                if (in.getItem().text == "Spitfire" && in.getItem().subMenu)
+                {
+                    spitfire = true;
+                    for (PopupMenu::MenuItemIterator deeper (*in.getItem().subMenu); deeper.next();)
+                        albionMenu |= deeper.getItem().text == "Albion ONE" && deeper.getItem().subMenu != nullptr;
+                }
+        }
+    CHECK (art);
+    CHECK (spitfire);
+    CHECK (albionMenu);
 }
 
 #include "CrashReports.h"

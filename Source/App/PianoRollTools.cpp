@@ -537,7 +537,7 @@ void PianoRoll::paintRuns (Graphics& g)
         g.setColour (lit ? theme::playhead : theme::edge);
         g.drawLine ({ a, b }, lit ? 2.0f : 1.2f);
         if (! lit) continue;
-        // Its ends, to drag: hollow, as ECLECTIC's.
+        // Its ends, to drag: hollow, as the orchestral DAW's.
         const float rad = (float) theme::px (4);
         for (auto p : { a, b })
         {

@@ -31,6 +31,9 @@
 namespace kal
 {
 
+// A favourite's star, filled when it is one: the Sounds tab's, the Plug-ins and Patches tabs' too (0185).
+void drawFavouriteStar (juce::Graphics&, juce::Rectangle<float>, bool on);
+
 class LibraryView : public juce::Component, private juce::Timer
 {
 public:
