@@ -1,0 +1,200 @@
+#include "Patches.h"
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cctype>
+#include <cstdint>
+#include <sstream>
+
+namespace kal::patches
+{
+
+namespace
+{
+std::uint32_t be32 (const std::string& b, size_t at)
+{
+    if (at + 4 > b.size()) return 0;
+    return (std::uint32_t) (unsigned char) b[at] << 24 | (std::uint32_t) (unsigned char) b[at + 1] << 16
+         | (std::uint32_t) (unsigned char) b[at + 2] << 8 | (std::uint32_t) (unsigned char) b[at + 3];
+}
+
+std::uint32_t le32 (const std::string& b, size_t at)
+{
+    if (at + 4 > b.size()) return 0;
+    return (std::uint32_t) (unsigned char) b[at] | (std::uint32_t) (unsigned char) b[at + 1] << 8
+         | (std::uint32_t) (unsigned char) b[at + 2] << 16 | (std::uint32_t) (unsigned char) b[at + 3] << 24;
+}
+
+std::string be (std::uint32_t v)
+{
+    std::string s;
+    for (int i = 3; i >= 0; --i) s += (char) ((v >> (8 * i)) & 0xff);
+    return s;
+}
+
+std::string le (std::uint32_t v)
+{
+    std::string s;
+    for (int i = 0; i < 4; ++i) s += (char) ((v >> (8 * i)) & 0xff);
+    return s;
+}
+
+std::string lower (std::string s)
+{
+    for (auto& ch : s) ch = (char) std::tolower ((unsigned char) ch);
+    return s;
+}
+
+// Engine's blocks: a four-letter tag, the size (little-endian), then that many bytes.
+struct Block { std::string tag; size_t from = 0, size = 0; };
+
+std::vector<Block> blocks (const std::string& b, size_t from, size_t end)
+{
+    std::vector<Block> out;
+    while (from + 8 <= end)
+    {
+        const size_t size = le32 (b, from + 4);
+        if (from + 8 + size > end) break;
+        out.push_back ({ b.substr (from, 4), from, 8 + size });
+        from += 8 + size;
+    }
+    return out;
+}
+
+// Engine's string block: "strn", its size, a number, the length, the text.
+std::string strn (const std::string& text, std::uint32_t number)
+{
+    const std::string body = le (number) + le ((std::uint32_t) text.size()) + text;
+    return "strn" + le ((std::uint32_t) body.size()) + body;
+}
+
+std::string strnText (const std::string& b, size_t at)
+{
+    if (b.compare (at, 4, "strn") != 0) return {};
+    const auto size = le32 (b, at + 4), length = le32 (b, at + 12);
+    if (length + 8 > size || at + 16 + length > b.size()) return {};
+    return b.substr (at + 16, length);
+}
+
+const std::string engineId = "Engt";
+constexpr unsigned engineVersion = 0x00010600;   // as Engine Player 2 writes it
+const std::string eaepHeader = std::string ("\xe8\x03\0\0", 4) + std::string (8, '\0');
+} // namespace
+
+const char* playerName (Player p)
+{
+    switch (p)
+    {
+        case Player::Sine: return "SINE Player";
+        case Player::Kontakt: return "Kontakt";
+        case Player::Engine: return "Engine Player";
+    }
+    return "";
+}
+
+bool matches (const Patch& p, const std::string& search)
+{
+    const auto all = lower (p.name + " " + p.library + " " + p.group + " " + playerName (p.player));
+    std::istringstream words (lower (search));
+    std::string w;
+    while (words >> w)
+        if (all.find (w) == std::string::npos) return false;
+    return true;
+}
+
+void sort (std::vector<Patch>& list)
+{
+    // Within a group the order given is kept: SINE's own (Violins I, Violins II, Violas...).
+    auto key = [] (const Patch& p) { return std::tuple ((int) p.player, lower (p.library), lower (p.group)); };
+    std::stable_sort (list.begin(), list.end(), [&] (const Patch& a, const Patch& b) { return key (a) < key (b); });
+}
+
+//==============================================================================
+std::string fxbChunk (const std::string& b)
+{
+    size_t at = 0;
+    if (b.compare (0, 4, "VstW") == 0) at = 8 + be32 (b, 4);
+    if (b.size() < at + 160 || b.compare (at, 4, "CcnK") != 0 || b.compare (at + 8, 4, "FBCh") != 0) return {};
+    const size_t size = be32 (b, at + 156);
+    if (at + 160 + size > b.size()) return {};
+    return b.substr (at + 160, size);
+}
+
+std::string fxbAround (const std::string& chunk, const std::string& fxId, unsigned fxVersion, unsigned programs)
+{
+    std::string fxb = "FBCh" + be (2) + (fxId + "    ").substr (0, 4) + be (fxVersion) + be (programs)
+                    + std::string (128, '\0') + be ((std::uint32_t) chunk.size()) + chunk;
+    fxb = "CcnK" + be ((std::uint32_t) fxb.size()) + fxb;
+    return "VstW" + be (8) + be (1) + be (0) + fxb;
+}
+
+std::string sineState (const std::string& sineId, const std::string& title)
+{
+    // SINE writes every value as text; an instrument named by its id is all it needs to load it.
+    nlohmann::ordered_json j;
+    j["fileFormatVersion"] = "1.0";
+    j["instanceName"] = "SINE Player";
+    j["selectedEntry"] = { { "instrumentIndex", "0" }, { "articulationIndex", "0" } };
+    nlohmann::ordered_json inst;
+    inst["id"] = sineId;
+    inst["title"] = title;
+    inst["midiChannel"] = "1";
+    j["instruments"] = nlohmann::ordered_json::array ({ inst });
+    return fxbAround (j.dump() + "\n", "D355", 0x100, 1);
+}
+
+//==============================================================================
+std::string engineLibraryId (const std::string& epi)
+{
+    if (epi.compare (0, 4, "inst") != 0) return {};
+    // The first text in the instrument is its configuration: "engine.audio.dark.era.2/config/…".
+    const auto at = epi.find ("strn");
+    if (at == std::string::npos) return {};
+    const auto text = strnText (epi, at);
+    const auto slash = text.find ('/');
+    return slash == std::string::npos ? std::string() : text.substr (0, slash);
+}
+
+std::string engineState (const std::string& epi, const std::string& path, const std::string& from)
+{
+    if (epi.size() < 8 || epi.compare (0, 4, "inst") != 0 || le32 (epi, 4) + 8 != epi.size()) return {};
+
+    // From another Engine state: its header, its blocks other than the instrument and its
+    // path (the player's own: its settings, each key's), and what follows (JUCE's).
+    std::string header = eaepHeader, others, after;
+    const auto chunk = fxbChunk (from);
+    if (chunk.compare (0, 4, "eaep") == 0 && chunk.size() >= 20)
+    {
+        const size_t end = std::min (chunk.size(), (size_t) 8 + le32 (chunk, 4));
+        header = chunk.substr (8, 12);
+        bool afterInst = false;
+        for (const auto& b : blocks (chunk, 20, end))
+        {
+            if (b.tag == "inst") { afterInst = true; continue; }
+            if (b.tag == "strn" && afterInst) { afterInst = false; continue; }   // the old patch's path
+            afterInst = false;
+            others += chunk.substr (b.from, b.size);
+        }
+        after = chunk.substr (end);
+    }
+    const std::string body = header + epi + strn (path, 0) + others;
+    return fxbAround ("eaep" + le ((std::uint32_t) body.size()) + body + after, engineId, engineVersion, 0);
+}
+
+std::string enginePatchPath (const std::string& component)
+{
+    const auto chunk = fxbChunk (component);
+    if (chunk.compare (0, 4, "eaep") != 0 || chunk.size() < 20) return {};
+    const size_t end = std::min (chunk.size(), (size_t) 8 + le32 (chunk, 4));
+    bool afterInst = false;
+    for (const auto& b : blocks (chunk, 20, end))
+    {
+        if (b.tag == "inst") { afterInst = true; continue; }
+        if (b.tag == "strn" && afterInst) return strnText (chunk, b.from);
+        afterInst = false;
+    }
+    return {};
+}
+
+} // namespace kal::patches

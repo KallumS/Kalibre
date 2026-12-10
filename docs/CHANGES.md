@@ -11,6 +11,15 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 10 December 2026
 
+- New: the browser's **Patches** tab: every patch of SINE Player, Kontakt
+  and Engine Player on this computer, read from each player's own list,
+  under a heading for each, with a search. **+ Track** (or a double-click)
+  puts the patch on a new track named after it, loaded, without opening the
+  player; the message line says when the player has it. SINE's track gets
+  SINE's articulations too (0183).
+- Changed: a plug-in added on a new track from the browser gets its
+  library's settings and, for SINE, its articulation map, as one added to
+  a chosen track always did (0183).
 - New: **a SINE track's articulation map from SINE itself**: every
   articulation SINE has for the instrument, with its keyswitch, named
   "Celli (SINE)"; made when SINE is added, and changed when you choose

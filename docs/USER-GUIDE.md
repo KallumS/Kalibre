@@ -2023,6 +2023,29 @@ map follows within a couple of seconds; the message line says so, and
 articulations are on its own channel. A map you chose yourself is never
 replaced.
 
+### Every patch, a click from a track
+
+The browser's **Patches** tab lists every patch of SINE Player, Kontakt and
+Engine Player on your Mac, each player under its own heading (click a
+heading to fold it away). Under each patch's name is its library. Type in
+**Search** to find patches by any words in their name, library or bank:
+"violins legato", "albion gut".
+
+![The Patches tab](guide/patches.png)
+
+- **+ Track**, or a double-click on a patch: a new track after the chosen
+  one, named after the patch, with its player on it and the patch loaded.
+  You don't have to open the player. The message line says when the player
+  has it; for SINE, the track's articulations come from SINE too. ⌘Z takes
+  the track away.
+- Right-click a patch: **Add to a New Track**, or show its file in Finder.
+- **Look Again**: read the players' lists again, after installing more.
+
+Kontakt loads a patch the first time by opening its window out of sight and
+dropping the .nki on it, which takes a few seconds; after that, the same
+.nki loads at once. UVI's patches aren't listed: save one as a preset and
+it's in the Presets tab.
+
 ### Loading an .nki without opening Kontakt (a test)
 
 For a track whose instrument is Kontakt, **Track > Library Settings** has

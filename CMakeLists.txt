@@ -137,6 +137,7 @@ add_library(KalibreCore STATIC
     Source/Core/TrackPresets.cpp
     Source/Core/LibraryDb.cpp
     Source/Core/Players.cpp
+    Source/Core/Patches.cpp
     ${EMBEDDED_LUA_CPP}
     Source/Script/LuaHost.cpp)
 target_include_directories(KalibreCore PUBLIC Source/Core Source/Script ThirdParty)
@@ -183,6 +184,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/TestIdeas.cpp
         Tests/TestArticulations.cpp
         Tests/TestPlayers.cpp
+        Tests/TestPatches.cpp
         Tests/TestNoteSelect.cpp
         Tests/TestStepInput.cpp
         Tests/TestNoteSplit.cpp

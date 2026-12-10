@@ -43,7 +43,8 @@ articulations by note length (0179) and Context Quantise (0180), and
 every export in one window, File > Export… (0181); then sampler players'
 patches in the browser, researched (what SINE, Kontakt, UVI, Engine and
 ECLECTIC keep); then, on the musician's Mac, SINE's map from its own state
-and a test of loading an .nki into Kontakt two ways (0182).
+and a test of loading an .nki into Kontakt two ways (0182), and the browser's
+Patches tab, every SINE, Kontakt and Engine patch a click from a track (0183).
 The last session's
 record says what was done, what needs trying by hand, and where it stands:
 [`docs/sessions/2026-12-10.md`](docs/sessions/2026-12-10.md). Read it first.

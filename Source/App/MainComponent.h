@@ -105,6 +105,7 @@ public:
     void showArticulationManager();
     void showLibraryFolders();
     LibraryView& library() { return browser.library(); }
+    Browser& browserPanel() { return browser; }   // renders, tests
     // What to drag to widen, narrow, shut or open the browser (0094): its right
     // edge while it's shown; shut, a thin bar at the window's left edge.
     juce::Rectangle<int> browserHandle() const;

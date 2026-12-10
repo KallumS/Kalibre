@@ -231,6 +231,7 @@ add_library(KalibreApp STATIC
     Source/App/PluginManagerView.cpp
     Source/App/PluginPictures.cpp
     Source/App/KontaktLoad.cpp
+    Source/App/PatchSources.cpp
     Source/App/ArticulationManagerView.cpp
     Source/App/NoteSplitterEditor.cpp
     Source/App/CrashReports.cpp
@@ -286,14 +287,14 @@ set_source_files_properties(${IVI_SOURCES} Source/Engine/InstantVirtualInstrumen
 if(APPLE)
     target_sources(KalibreApp PRIVATE Source/Engine/ClapGuiMac.mm Source/Engine/NetworkMidiMac.mm Source/App/PluginClipMac.mm Source/App/FilePanelsMac.mm
                                       Source/App/PluginPicturesMac.mm Source/App/KontaktDropMac.mm)
-    target_link_libraries(KalibreApp PRIVATE "-framework CoreMIDI")
+    target_link_libraries(KalibreApp PRIVATE "-framework CoreMIDI" sqlite3)   # the players' own lists (0183)
     target_link_libraries(KalibreApp PUBLIC juce::juce_video)   # the Video tab (decision 0046)
 elseif(WIN32)
     # Windows (decision 0129): the scanner's helper, CLAP windows and crash reports of its own.
     target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiRtp.cpp Source/Engine/NetworkMidiDnsWin.cpp Source/App/PluginClipWin.cpp
                                       Source/App/FilePanelsOther.cpp Source/Engine/HelperProcessWin.cpp Source/Engine/ClapGuiWin.cpp
                                       Source/App/CrashReportsWin.cpp Source/App/PluginPicturesWin.cpp Source/App/KontaktDropOther.cpp)
-    target_link_libraries(KalibreApp PRIVATE dnsapi)   # the network MIDI session announced (0129)
+    target_link_libraries(KalibreApp PRIVATE dnsapi winsqlite3)   # the network MIDI session announced (0129); the players' own lists (0183)
     target_link_libraries(KalibreApp PUBLIC juce::juce_video)   # the Video tab's picture, through DirectShow (0129)
     # A video's sound (AAC in an .mp4) read through Windows Media, as the Mac reads it through Core Audio.
     target_compile_definitions(KalibreApp PUBLIC JUCE_USE_WINDOWS_MEDIA_FORMAT=1)
@@ -379,7 +380,7 @@ if(KALIBRE_BUILD_TESTS)
     juce_add_console_app(KalibreAppTests PRODUCT_NAME "Kalibre App Tests")
     target_sources(KalibreAppTests PRIVATE Tests/App/TestAppMain.cpp Tests/App/TestEngine.cpp Tests/App/TestWindow.cpp Tests/App/TestSurfaces.cpp Tests/App/TestBattlePass.cpp
     Tests/App/TestFiles.cpp Tests/App/TestPlugins.cpp Tests/App/TestTrackKinds.cpp Tests/App/TestContainer.cpp Tests/App/TestTools.cpp Tests/App/TestFamilyDevices.cpp
-    Tests/App/TestNeutral.cpp Tests/App/TestOrchestra.cpp Tests/App/TestLibrary.cpp Tests/App/TestAgents.cpp Tests/App/TestRandom.cpp Tests/App/TestDrums.cpp Tests/App/TestDrumPads.cpp Tests/App/TestNetworkMidi.cpp
+    Tests/App/TestNeutral.cpp Tests/App/TestOrchestra.cpp Tests/App/TestPatches.cpp Tests/App/TestLibrary.cpp Tests/App/TestAgents.cpp Tests/App/TestRandom.cpp Tests/App/TestDrums.cpp Tests/App/TestDrumPads.cpp Tests/App/TestNetworkMidi.cpp
     Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp)
     target_include_directories(KalibreAppTests PRIVATE Tests)
     if(WIN32)

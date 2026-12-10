@@ -1,4 +1,5 @@
 #include "Browser.h"
+#include "PatchSources.h"
 #include "PluginPictures.h"
 
 #include <array>
@@ -208,6 +209,158 @@ struct Browser::PluginList : public ListBoxModel
     mutable Array<PluginDescription> types;
 };
 
+// Every sampler player's patches (0183), under a heading for each player that
+// folds away as the Plug-ins tab's do. A patch's "+ Track" puts it on a track of
+// its own; a double-click does too.
+struct Browser::PatchList : public ListBoxModel
+{
+    PatchList (Controller& ctrl) : c (ctrl) {}
+
+    struct Line { int heading = -1; int index = -1; int count = 0; };
+    std::vector<patches::Patch> all;
+    std::vector<Line> lines;
+    std::array<bool, 3> shut {};
+    bool searching = false, reading = false, read = false;
+    String said;   // what was read, a line a player
+    ListBox* box = nullptr;
+
+    void filter (const String& text)
+    {
+        lines.clear();
+        searching = text.isNotEmpty();
+        const auto words = text.toStdString();
+        std::vector<int> by[3];
+        for (int i = 0; i < (int) all.size(); ++i)
+            if (patches::matches (all[(size_t) i], words)) by[(int) all[(size_t) i].player].push_back (i);
+        for (int h = 0; h < 3; ++h)
+        {
+            if (by[h].empty()) continue;
+            lines.push_back ({ h, -1, (int) by[h].size() });
+            if (isShut (h)) continue;
+            for (int i : by[h]) lines.push_back ({ -1, i, 0 });
+        }
+    }
+
+    bool isShut (int h) const { return ! searching && shut[(size_t) h]; }
+
+    const patches::Patch* at (int row) const
+    {
+        if (row < 0 || row >= (int) lines.size() || lines[(size_t) row].index < 0) return nullptr;
+        return &all[(size_t) lines[(size_t) row].index];
+    }
+
+    int getNumRows() override { return (int) lines.size() + (lines.empty() ? 1 : 0); }
+
+    static int pillWidth() { return theme::px (58); }
+
+    void paintListBoxItem (int row, Graphics& g, int w, int h, bool selected) override
+    {
+        if (lines.empty())
+        {
+            g.setColour (theme::textSecondary);
+            g.setFont (theme::font (theme::smallPoints));
+            g.drawFittedText (reading ? String ("Reading the players' lists") + String::fromUTF8 ("\xe2\x80\xa6")
+                              : read ? (searching ? String ("No patch has those words.") : String ("No players' patches found."))
+                                     : String(), 8, 0, w - 16, h, Justification::centredLeft, 2);
+            return;
+        }
+        if (row < 0 || row >= (int) lines.size()) return;
+        const auto& line = lines[(size_t) row];
+        if (line.heading >= 0)
+        {
+            const bool open = ! isShut (line.heading);
+            const float s = (float) theme::px (8), cx = 8.0f + s * 0.5f, cy = (float) h - (float) theme::px (9);
+            Path tri;
+            if (open) tri.addTriangle (cx - s * 0.5f, cy - s * 0.3f, cx + s * 0.5f, cy - s * 0.3f, cx, cy + s * 0.4f);
+            else tri.addTriangle (cx - s * 0.3f, cy - s * 0.5f, cx - s * 0.3f, cy + s * 0.5f, cx + s * 0.4f, cy);
+            g.setColour (searching ? theme::textSecondary : theme::text);
+            g.fillPath (tri);
+            const int x = 8 + theme::px (8) + theme::px (6);
+            g.setColour (theme::text);
+            g.setFont (theme::font (theme::bodyPoints, true));
+            g.drawText (patches::playerName ((patches::Player) line.heading), x, 0, w - 60 - x, h, Justification::bottomLeft, true);
+            g.setColour (theme::textSecondary);
+            g.setFont (theme::font (theme::smallPoints));
+            g.drawText (String (line.count), w - 60, 0, 52, h, Justification::bottomRight, false);
+            g.setColour (theme::rule);
+            g.fillRect (8, h - 1, w - 16, 1);
+            return;
+        }
+        const auto* p = at (row);
+        if (! p) return;
+        if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
+        const int textW = w - 16 - pillWidth() - 6;
+        g.setColour (theme::text);
+        g.setFont (theme::font());
+        g.drawText (String (p->name), 8, 0, textW, h * 3 / 5, Justification::bottomLeft, true);
+        g.setColour (theme::textSecondary);
+        g.setFont (theme::font (theme::smallPoints));
+        const auto where = String (p->library) + (p->group.empty() ? String() : String::fromUTF8 (" \xe2\x80\xba ") + String (p->group));
+        g.drawText (where, 8, h * 3 / 5, textW, h * 2 / 5, Justification::topLeft, true);
+        // The one click to a track.
+        const auto pill = pillArea (w, h).toFloat();
+        g.setColour (theme::rule);
+        g.drawRoundedRectangle (pill.reduced (0.5f), pill.getHeight() * 0.5f, 1.0f);
+        g.setColour (theme::text);
+        g.drawText ("+ Track", pill.toNearestInt(), Justification::centred, false);
+    }
+
+    Rectangle<int> pillArea (int w, int h) const
+    {
+        const int ph = jmin (h - 8, theme::px (20));
+        return { w - 8 - pillWidth(), (h - ph) / 2, pillWidth(), ph };
+    }
+
+    void add (const patches::Patch& p) { patchsources::addOnNewTrack (c, p); }
+
+    void listBoxItemDoubleClicked (int row, const MouseEvent&) override
+    {
+        if (const auto* p = at (row)) add (*p);
+    }
+
+    void listBoxItemClicked (int row, const MouseEvent& e) override
+    {
+        if (row >= 0 && row < (int) lines.size() && lines[(size_t) row].heading >= 0)
+        {
+            if (! e.mods.isPopupMenu()) toggle (lines[(size_t) row].heading);
+            return;
+        }
+        const auto* found = at (row);
+        if (! found) return;
+        const auto p = *found;
+        if (! e.mods.isPopupMenu())
+        {
+            // The event is the row's own: "+ Track" is at its right.
+            if (box != nullptr && pillArea (box->getVisibleRowWidth(), box->getRowHeight()).contains (e.getPosition())) add (p);
+            return;
+        }
+        PopupMenu m;
+        m.addItem ("Add to a New Track", [this, p] { add (p); });
+        m.addSeparator();
+        const File file (String (p.file));
+        m.addItem (ui::words().showInFiles, file.existsAsFile(), false, [file] { file.revealToUser(); });
+        m.showMenuAsync (PopupMenu::Options());
+    }
+
+    std::function<void()> onToggled;
+    void toggle (int h)
+    {
+        if (searching) return;
+        shut[(size_t) h] = ! shut[(size_t) h];
+        if (onToggled) onToggled();
+    }
+
+    String getNameForRow (int row) override
+    {
+        if (row >= 0 && row < (int) lines.size() && lines[(size_t) row].heading >= 0)
+            return String (patches::playerName ((patches::Player) lines[(size_t) row].heading)) + (isShut (lines[(size_t) row].heading) ? ", folded" : "");
+        const auto* p = at (row);
+        return p ? String (p->name) + ", " + String (p->library) : String();
+    }
+
+    Controller& c;
+};
+
 struct Browser::PresetList : public ListBoxModel
 {
     PresetList (Controller& ctrl) : c (ctrl) {}
@@ -280,7 +433,7 @@ struct Browser::PresetList : public ListBoxModel
 Browser::Browser (Controller& ctrl) : c (ctrl)
 {
     setTitle ("Browser");
-    for (auto* b : { &pluginsTab, &presetsTab, &filesTab, &audioTab })
+    for (auto* b : { &pluginsTab, &presetsTab, &patchesTab, &filesTab, &audioTab })
     {
         b->setRadioGroupId (3);
         b->setClickingTogglesState (true);
@@ -297,6 +450,7 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
                                       : String ("Everything plays on one core, one track after another."));
     };
     presetsTab.onClick = [this] { showTab (Tab::Presets); };
+    patchesTab.onClick = [this] { showTab (Tab::Patches); };
     addAndMakeVisible (search);
     search.setTextToShowWhenEmpty ("Search", theme::textSecondary);
     search.setTitle ("Search");
@@ -308,6 +462,8 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
         sounds->setFilter (search.getText());
         presets->refresh (search.getText());
         presetBox.updateContent();
+        patches->filter (search.getText());
+        patchBox.updateContent();
         repaint();
     };
     addAndMakeVisible (scan);
@@ -331,6 +487,15 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     presetBox.setRowHeight (theme::px (34));
     presetBox.setTitle ("Presets");
     addChildComponent (presetBox);
+    patches = std::make_unique<PatchList> (c);
+    patches->box = &patchBox;
+    patches->onToggled = [this] { patches->filter (search.getText()); patchBox.updateContent(); patchBox.repaint(); };
+    patchBox.setModel (patches.get());
+    patchBox.setRowHeight (theme::px (34));
+    patchBox.setTitle ("Patches");
+    addChildComponent (patchBox);
+    addChildComponent (readAgain);
+    readAgain.onClick = [this] { readPatches(); };
     c.addChangeListener (this);
 
     c.engine.plugins().known().addChangeListener (this);
@@ -346,6 +511,7 @@ void Browser::visibilityChanged()
 
 Browser::~Browser()
 {
+    *alive = false;
     c.removeChangeListener (this);
     c.engine.plugins().known().removeChangeListener (this);
     pictures::changes().removeChangeListener (this);
@@ -359,6 +525,33 @@ void Browser::refreshPlugins()
     plugins->filter (search.getText());
     pluginBox.updateContent();
     pluginBox.repaint();
+}
+
+void Browser::readPatches()
+{
+    if (patches->reading) return;
+    patches->reading = true;
+    readAgain.setEnabled (false);
+    patchBox.updateContent();
+    patchBox.repaint();
+    // The databases and the drives are read off the message thread: seconds, the first time.
+    Thread::launch ([this, alive = alive]
+    {
+        auto found = std::make_shared<patchsources::Found> (patchsources::scan());
+        MessageManager::callAsync ([this, alive, found]
+        {
+            if (! *alive) return;
+            patches->all = std::move (found->patches);
+            patches->reading = false;
+            patches->read = true;
+            patches->said = found->said.joinIntoString (" ");
+            readAgain.setEnabled (true);
+            patches->filter (search.getText());
+            patchBox.updateContent();
+            patchBox.repaint();
+            c.say ("Patches: " + patches->said, false, false, false);
+        });
+    });
 }
 
 std::array<bool, 3> Browser::shutHeadings() const { return plugins->shut; }
@@ -389,6 +582,7 @@ Browser::Tab Browser::tabFromNumber (int n)
         case 1: return Tab::Files;
         case 2: return Tab::Audio;
         case 4: return Tab::Presets;
+        case 6: return Tab::Patches;
         default: return Tab::Plugins;   // 3 and 5 were Studio and Keys, windows of their own now
     }
 }
@@ -401,13 +595,17 @@ void Browser::showTab (Tab t)
     filesTab.setToggleState (t == Tab::Files, dontSendNotification);
     audioTab.setToggleState (t == Tab::Audio, dontSendNotification);
     presetsTab.setToggleState (t == Tab::Presets, dontSendNotification);
+    patchesTab.setToggleState (t == Tab::Patches, dontSendNotification);
+    patchBox.setVisible (t == Tab::Patches);
+    readAgain.setVisible (t == Tab::Patches);
+    if (t == Tab::Patches && ! patches->read) readPatches();
     presetBox.setVisible (t == Tab::Presets);
     if (t == Tab::Presets) { presets->refresh (search.getText()); presetBox.updateContent(); }
     pluginBox.setVisible (t == Tab::Plugins);
     scan.setVisible (t == Tab::Plugins);
     picturesButton.setVisible (t == Tab::Plugins);
     sounds->setVisible (t == Tab::Files);
-    search.setVisible (t == Tab::Plugins || t == Tab::Files || t == Tab::Presets);
+    search.setVisible (t != Tab::Audio);
     cores.setVisible (t == Tab::Audio);
     cores.setToggleState (c.engine.isParallel(), dontSendNotification);
     cores.setButtonText ("Use Every Core (" + String (ParallelGraph::coresToUse()) + ")");
@@ -431,15 +629,16 @@ void Browser::paint (Graphics& g)
 void Browser::resized()
 {
     auto r = getLocalBounds().reduced (theme::px (8));
-    // Two rows of two.
+    // A row of three, then two.
     auto placeRow = [&] (std::initializer_list<theme::HouseButton*> row)
     {
         auto tabs = r.removeFromTop (theme::px (24));
-        const int w = (tabs.getWidth() - 4) / 2;
+        const int n = (int) row.size();
+        const int w = (tabs.getWidth() - 4 * (n - 1)) / n;
         for (auto* b : row) { b->setBounds (tabs.removeFromLeft (w)); tabs.removeFromLeft (4); }
         r.removeFromTop (4);
     };
-    placeRow ({ &pluginsTab, &presetsTab });
+    placeRow ({ &pluginsTab, &presetsTab, &patchesTab });
     placeRow ({ &filesTab, &audioTab });
     r.removeFromTop (theme::px (8));
     if (tab != Tab::Audio)
@@ -452,12 +651,18 @@ void Browser::resized()
             picturesButton.setBounds (row.removeFromRight (picturesButton.idealWidth (theme::smallControl)));
             row.removeFromRight (4);
         }
+        if (tab == Tab::Patches)
+        {
+            readAgain.setBounds (row.removeFromRight (readAgain.idealWidth (theme::smallControl)));
+            row.removeFromRight (4);
+        }
         search.setBounds (row);
         r.removeFromTop (theme::px (6));
     }
     pluginBox.setBounds (r);
     sounds->setBounds (r);
     presetBox.setBounds (r);
+    patchBox.setBounds (r);
     if (tab == Tab::Audio)
     {
         cores.setBounds (r.removeFromTop (theme::px (26)).withWidth (cores.idealWidth (theme::smallControl)));

@@ -420,7 +420,9 @@ public:
     // `position`: where in the track's devices (its role's place still kept); -1, after its kind.
     void addPlugin (Id track, const juce::PluginDescription&, std::optional<DeviceRole> as = {}, int position = -1);
     // A new track, named for the plug-in, with it on: one undo step (the browser, 0125).
-    Id addPluginOnNewTrack (const juce::PluginDescription&);
+    // A new track after the chosen one with the plug-in on it, one undo step; named `name` when
+    // given, else after the plug-in, and with `state` (JUCE's base64) as its settings when given.
+    Id addPluginOnNewTrack (const juce::PluginDescription&, const juce::String& name = {}, const std::string& state = {});
     // Where a plug-in's file is on this Mac (its bundle), or none (0125).
     static juce::File pluginFile (const juce::PluginDescription&);
     void addBuiltIn (Id track, const PluginRef&, DeviceRole);

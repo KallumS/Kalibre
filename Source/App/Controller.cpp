@@ -2535,21 +2535,25 @@ void Controller::addPlugin (Id track, const PluginDescription& d, std::optional<
     sendChangeMessage();
 }
 
-Id Controller::addPluginOnNewTrack (const PluginDescription& d)
+Id Controller::addPluginOnNewTrack (const PluginDescription& d, const String& name, const std::string& state)
 {
     const auto ref = PluginManager::refFor (d);
     const auto role = engine.plugins().roleOf (d);
+    const auto trackName = name.isNotEmpty() ? name : d.name;
     Id track = 0, made = 0;
     const Id after = focusTrack;
-    apply ("New Track with " + d.name, [&] (Project& p)
+    apply ("New Track with " + trackName, [&] (Project& p)
     {
-        track = edit::addTrack (p, TrackKind::Track, d.name.toStdString(), p.track (after) ? after : 0);
+        track = edit::addTrack (p, TrackKind::Track, trackName.toStdString(), p.track (after) ? after : 0);
         made = edit::addDevice (p, track, ref, role);
+        if (! state.empty())
+            if (auto* dev = p.device (made)) dev->state = state;   // the engine gives it to the plug-in as it's made
     });
     if (track == 0) return 0;
     focusTrack = track;
     selectedTracks = { track };
     if (made && ! engine.instance (made)) say (d.name + " couldn't be loaded.", true);
+    else if (made && role == DeviceRole::Instrument) { applyLibrarySettings (track); followSine (true, track); }   // its library's settings (0164), SINE's map (0182)
     zoneTab = ZoneTab::Devices;
     sendChangeMessage();
     return track;
