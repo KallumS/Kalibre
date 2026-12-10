@@ -1,6 +1,7 @@
 // The menus (decision 0027): in the Mac's own menu bar, so the window spends
 // no space on them. Every command is here, with its key beside it.
 
+#include "KontaktLoad.h"
 #include "DeviceRack.h"
 #include "MidiLearn.h"
 #include "Song.h"
@@ -366,6 +367,24 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                 lib.addSeparator();
                 lib.addItem (item (ui::u8 ("Bring In Shared Settings\xe2\x80\xa6"), [this] { orchestra::importLibrary (c, chooser); }));
                 lib.addItem (item (ui::u8 ("Share the Settings\xe2\x80\xa6"), [this] { orchestra::shareLibrary (c, chooser); }));
+                // A test of loading an .nki without opening Kontakt (0182).
+                lib.addSeparator();
+                const bool kontakt = t != nullptr && kontakt::kontaktOn (c, c.focusTrack) != 0 && ! kontakt::busy();
+                const std::pair<const char*, kontakt::Way> ways[] { { "Load an .nki by Dropping It\xe2\x80\xa6", kontakt::Way::Drop },
+                                                                   { "Load an .nki by Wrapping It\xe2\x80\xa6", kontakt::Way::Wrap },
+                                                                   { "Load an .nki Both Ways, to Compare\xe2\x80\xa6", kontakt::Way::Compare } };
+                for (auto [name, way] : ways)
+                    lib.addItem (item (ui::u8 (name), [this, way = way]
+                    {
+                        const auto track = c.focusTrack;
+                        auto start = File ("/Volumes/Music");
+                        if (! start.isDirectory()) start = File::getSpecialLocation (File::userDocumentsDirectory);
+                        chooser = std::make_unique<FileChooser> ("Choose an .nki to load into Kontakt", start, "*.nki;*.nksn");
+                        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this, track, way] (const FileChooser& fc)
+                        {
+                            if (fc.getResult().existsAsFile()) kontakt::load (c, track, fc.getResult(), way);
+                        });
+                    }, {}, kontakt));
                 m.addSubMenu ("Library Settings", lib);
             }
             m.addItem (item ("Load Instruments Only When Needed", [this] { c.setAdaptiveLoading (! c.adaptiveLoading); }, {}, true, c.adaptiveLoading));   // 0167

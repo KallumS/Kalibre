@@ -11,6 +11,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 10 December 2026
 
+- New: **a SINE track's articulation map from SINE itself**: every
+  articulation SINE has for the instrument, with its keyswitch, named
+  "Celli (SINE)"; made when SINE is added, and changed when you choose
+  another instrument in SINE's window. A map you chose yourself stays (0182).
+- New, a test: Track > Library Settings > **Load an .nki by Dropping It…**,
+  **…by Wrapping It…** and **…Both Ways, to Compare…**, for a Kontakt track:
+  an .nki loaded without opening Kontakt, the message line saying what each
+  way did. A dropped .nki loads at once the next time (0182).
 - Changed: **File > Export…** opens one window holding every export, in four
   groups (The Mix and its loudnesses, Tracks and Notes, For Other Programs,
   In One Go); a click starts that export as before. Clean Up MusicXML's

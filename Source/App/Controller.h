@@ -614,6 +614,10 @@ public:
     int importLibraryDatabase (const juce::File&);
     bool exportLibraryDatabase (const juce::File&);
     juce::String libraryNameFor (Id track) const;   // a first guess: the instrument's name, else the track's
+    // SINE's articulations from its own state (0182): a SINE track's map made by itself, and
+    // following a change of instrument in SINE. Only tracks whose SINE window is open, unless
+    // `everyTrack`. True if a map changed.
+    bool followSine (bool everyTrack, Id onlyTrack = 0);
     // What a track's header says under its name: "3 inside", "Frozen", "Unloaded until chosen".
     juce::String trackFootnote (Id track) const;
     // The export queue (0165): every export kept with the song, done in one go.
@@ -657,6 +661,7 @@ private:
     std::vector<double> taps;
     bool wasRecording = false;
     juce::uint32 lastAutosave = 0, lastBackup = 0;
+    juce::uint32 lastSineCheck = 0;   // SINE's open windows looked at every two seconds (0182)
     juce::String lastBackupText;
     double recordFromSeconds = 0;
     struct Writing { Id track = 0, lane = 0; Tick lastTick = 0; bool on = false; Project before; double trimFrom = -1; Tick trimStart = 0; };

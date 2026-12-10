@@ -163,7 +163,7 @@ Controller::Controller (Engine& e) : engine (e)
     if (studio.networkMidi) networkmidi::setEnabled (true);
    #endif
     engine.syncDevices.configure (studio);
-    engine.onDevicePluginChanged = [this] { dirty = true; };
+    engine.onDevicePluginChanged = [this] { dirty = true; lastSineCheck = 0; };   // and SINE's map looked at soon (0182)
     MorphProcessor::choosePlugin = nullptr;
     NoteSplitterProcessor::makeEditor = nullptr;
     newProject();
@@ -2530,7 +2530,7 @@ void Controller::addPlugin (Id track, const PluginDescription& d, std::optional<
     apply ("Add " + d.name, [&] (Project& p) { made = edit::addDevice (p, track, ref, role, position); });
     if (made && ! engine.instance (made))
         say (d.name + " couldn't be loaded.", true);
-    else if (made && role == DeviceRole::Instrument) applyLibrarySettings (track);   // its library's settings (0164)
+    else if (made && role == DeviceRole::Instrument) { applyLibrarySettings (track); followSine (true, track); }   // its library's settings (0164), SINE's map (0182)
     zoneTab = ZoneTab::Devices;
     sendChangeMessage();
 }
@@ -2640,7 +2640,7 @@ void Controller::addBuiltIn (Id track, const PluginRef& ref, DeviceRole role)
         return;
     }
     apply ("Add " + String (ref.name), [&] (Project& p) { edit::addDevice (p, track, ref, role); });
-    if (role == DeviceRole::Instrument) applyLibrarySettings (track);   // its library's settings (0164)
+    if (role == DeviceRole::Instrument) { applyLibrarySettings (track); followSine (true, track); }   // its library's settings (0164), SINE's map (0182)
     zoneTab = ZoneTab::Devices;
     sendChangeMessage();
 }
@@ -3232,6 +3232,12 @@ void Controller::timerCallback()
     {
         lastBackup = now;
         if (dirty) backup();
+    }
+    // SINE's map follows an instrument changed in its window (0182).
+    if (now - lastSineCheck > 2000 && ! wasRecording)
+    {
+        lastSineCheck = now;
+        followSine (false);
     }
     // Follow playback: the cursor stays where Play started; the view follows the playhead.
     static bool lastPlaying = false;

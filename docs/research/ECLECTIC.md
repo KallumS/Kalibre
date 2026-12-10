@@ -503,10 +503,14 @@ track (Soniccouture Ondes Martenot), both picked in ECLECTIC's browser:
 - **Kontakt**: only Kontakt's own state (`hsin`, Native Instruments'
   container, 93 KB, the instrument packed inside). No path of ECLECTIC's
   own: how it hands Kontakt the .nki is done at load and not saved. An .nki
-  is the same `hsin` container, so the likeliest way is wrapping the file's
-  contents in the state Kontakt reads; open work on the container
-  (monomadic/ni-file on GitHub) describes it. Untried: it needs a Mac with
-  Kontakt.
+  is the same `hsin` container, so wrapping the file's contents in the state
+  Kontakt reads seemed likeliest; open work on the container
+  (monomadic/ni-file on GitHub) describes it. **Found on the Mac (10
+  December)**: ECLECTIC's log shows it doesn't wrap. It opens Kontakt's
+  window hidden, drops the .nki on it, waits for Kontakt's state to change,
+  and keeps that state (`KontaktCache/*.kontaktblob`, by the file and its
+  date) so the next load is the state alone. Both ways are in Kalibre as a
+  test to compare (0182).
 - **Kontakt's library list**: what came as `komplete.db3` was Kontakt's
   `Database` folder (factory effect presets, `Kontakt Factory Presets.kdb`,
   and tag names, `Default.kad`), not the list of libraries. The installed

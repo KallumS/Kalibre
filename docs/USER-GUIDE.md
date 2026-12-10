@@ -2014,6 +2014,33 @@ track.
 
 ![By Length on: the violas' chords outlined Sustain, the run's short notes spiccato](guide/by-length.png)
 
+**SINE makes its own map**: when you add SINE Player to a track, the track
+gets an articulation map from SINE itself, named after the instrument
+("Celli (SINE)"): every articulation SINE has for it, in SINE's order, with
+the keyswitch SINE uses. Choose another instrument in SINE's window and the
+map follows within a couple of seconds; the message line says so, and
+⌘Z puts the old one back. With several instruments in one SINE, each one's
+articulations are on its own channel. A map you chose yourself is never
+replaced.
+
+### Loading an .nki without opening Kontakt (a test)
+
+For a track whose instrument is Kontakt, **Track > Library Settings** has
+three items to try, each asking for an .nki:
+
+- **Load an .nki by Dropping It…**: Kontakt's window is opened where you
+  can't see it, the .nki is dropped on it as Finder would, and Kalibre waits
+  for Kontakt to load it (up to 30 seconds). What Kontakt then keeps is
+  remembered, so the same .nki loads at once next time.
+- **Load an .nki by Wrapping It…**: the .nki is handed to Kontakt as its
+  settings, to see whether Kontakt takes it.
+- **Load an .nki Both Ways, to Compare…**: Wrapping first, then Kontakt put
+  back, then Dropping.
+
+The message line says what each way did (and how big Kontakt's settings
+were before and after). ⌘Z takes the load back. Dropping works on the Mac
+only, for now.
+
 ### The Articulation Manager
 
 **File > Articulation Manager…**, in a window of its own.
@@ -2412,7 +2439,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Arm for Recording Audio / MIDI / Audio and MIDI / MIDI Input | |
 | Carry On in the Same Combination | |
 | Playable Range… | |
-| Library Settings ▸ | |
+| Library Settings ▸ (and the .nki tests for Kontakt) | |
 | Load Instruments Only When Needed | |
 | Freeze Tracks When the Computer Is Busy | |
 | Articulation Maps ▸ | |

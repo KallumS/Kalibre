@@ -230,6 +230,7 @@ add_library(KalibreApp STATIC
     Source/App/MetersView.cpp
     Source/App/PluginManagerView.cpp
     Source/App/PluginPictures.cpp
+    Source/App/KontaktLoad.cpp
     Source/App/ArticulationManagerView.cpp
     Source/App/NoteSplitterEditor.cpp
     Source/App/CrashReports.cpp
@@ -284,14 +285,14 @@ set_source_files_properties(${IVI_SOURCES} Source/Engine/InstantVirtualInstrumen
 
 if(APPLE)
     target_sources(KalibreApp PRIVATE Source/Engine/ClapGuiMac.mm Source/Engine/NetworkMidiMac.mm Source/App/PluginClipMac.mm Source/App/FilePanelsMac.mm
-                                      Source/App/PluginPicturesMac.mm)
+                                      Source/App/PluginPicturesMac.mm Source/App/KontaktDropMac.mm)
     target_link_libraries(KalibreApp PRIVATE "-framework CoreMIDI")
     target_link_libraries(KalibreApp PUBLIC juce::juce_video)   # the Video tab (decision 0046)
 elseif(WIN32)
     # Windows (decision 0129): the scanner's helper, CLAP windows and crash reports of its own.
     target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiRtp.cpp Source/Engine/NetworkMidiDnsWin.cpp Source/App/PluginClipWin.cpp
                                       Source/App/FilePanelsOther.cpp Source/Engine/HelperProcessWin.cpp Source/Engine/ClapGuiWin.cpp
-                                      Source/App/CrashReportsWin.cpp Source/App/PluginPicturesWin.cpp)
+                                      Source/App/CrashReportsWin.cpp Source/App/PluginPicturesWin.cpp Source/App/KontaktDropOther.cpp)
     target_link_libraries(KalibreApp PRIVATE dnsapi)   # the network MIDI session announced (0129)
     target_link_libraries(KalibreApp PUBLIC juce::juce_video)   # the Video tab's picture, through DirectShow (0129)
     # A video's sound (AAC in an .mp4) read through Windows Media, as the Mac reads it through Core Audio.
@@ -301,7 +302,7 @@ else()
     # pictures read from the screen through X11 (0138); LV2 and LADSPA plug-ins
     # besides VST3 and CLAP; JACK (and PipeWire's JACK) besides ALSA.
     target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiRtp.cpp Source/App/PluginClipLinux.cpp Source/App/FilePanelsOther.cpp
-                                      Source/App/PluginPicturesLinux.cpp)
+                                      Source/App/PluginPicturesLinux.cpp Source/App/KontaktDropOther.cpp)
     find_package(X11 REQUIRED)
     target_link_libraries(KalibreApp PRIVATE X11::X11 X11::Xext)
     target_compile_definitions(KalibreApp PUBLIC JUCE_JACK=1)

@@ -42,10 +42,11 @@ Play Chords (0177), and on 10 December giving chosen notes to tracks (0178)
 articulations by note length (0179) and Context Quantise (0180), and
 every export in one window, File > Export… (0181); then sampler players'
 patches in the browser, researched (what SINE, Kontakt, UVI, Engine and
-ECLECTIC keep), to carry on with the musician's Mac attached.
+ECLECTIC keep); then, on the musician's Mac, SINE's map from its own state
+and a test of loading an .nki into Kontakt two ways (0182).
 The last session's
 record says what was done, what needs trying by hand, and where it stands:
-[`docs/sessions/2026-12-09.md`](docs/sessions/2026-12-09.md). Read it first.
+[`docs/sessions/2026-12-10.md`](docs/sessions/2026-12-10.md). Read it first.
 Kalibre Player (KallumS/Kalibre-Music-Player) is the player made from Kalibre;
 fixes Kalibre learns may be its too.
 
