@@ -186,7 +186,7 @@ public:
         toFront (false);
     }
     ~PictureWindow() override { empty(); }
-    void empty() { clearContentComponent(); editor.reset(); }
+    void empty() { editors::empty (*this, editor); }   // the plug-in told first, in its window (0186)
     AudioProcessorEditor* content() const { return editor.get(); }
     bool generic() const { return dynamic_cast<GenericAudioProcessorEditor*> (editor.get()) != nullptr; }
     void closeButtonPressed() override {}

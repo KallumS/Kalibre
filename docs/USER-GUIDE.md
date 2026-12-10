@@ -1983,7 +1983,7 @@ or show it in the Finder.
 | --- | --- |
 | Search, sort | By name, maker, kind or format. |
 | **All Kinds**, **MIDI Effects**, **Instruments**, **Audio Effects** | Every plug-in, or one kind (an instrument that sends MIDI shows under MIDI Effects too). |
-| **Scan for New Plug-ins** | Plug-ins installed since the last scan, each opened in a helper. |
+| **Scan for New Plug-ins** | Plug-ins installed since the last scan, each opened in a helper; ones uninstalled since are taken off the list (Kalibre does that as it opens, too). |
 | **Scan Again** | The chosen ones again, as if new: for one that crashed and has been updated since. |
 | **Turn Off** | Leave them out of the browser and the menus, and never load them. |
 | **Turn On** | Back on. One that crashed or hung is scanned again first. |
@@ -1995,6 +1995,10 @@ or show it in the Finder.
 
 An instrument that also sends MIDI (Riffer, Scaler) is listed under MIDI
 Effects too.
+
+Uninstall a plug-in and it leaves the list the next time Kalibre opens (the
+message line at the top says which). One on a drive that isn't plugged in
+stays: it's only away.
 
 ---
 

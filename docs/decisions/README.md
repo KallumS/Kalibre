@@ -187,3 +187,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0183. Sampler players' patches in the browser, one click to a track](0183-patches-in-the-browser.md)
 - [0184. A patch's articulation map, linked once, on every track it goes onto](0184-patch-articulation-maps.md)
 - [0185. Plug-ins and patches ordered as sounds are, by developer, with favourites; maps imported by the folder](0185-browser-order-and-map-folders.md)
+- [0186. A plug-in's window is closed where it is; uninstalled plug-ins leave the list](0186-plug-in-windows-closed-in-place-and-uninstalled-plug-ins-forgotten.md)

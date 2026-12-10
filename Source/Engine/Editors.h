@@ -80,4 +80,17 @@ private:
 };
 
 inline void retire (std::unique_ptr<juce::Component> window, int afterMs = -1) { Retired::add (std::move (window), afterMs); }
+
+// Empties a window showing a plug-in's window (0186). The plug-in's window is closed
+// while it's still in its window, as VST3 asks: the plug-in is told it's going
+// (IPlugView::removed) and lets go of its view while the view it was put in is still
+// there. Taken out of the window first, as it was, its view was already off the screen
+// when the plug-in tore it down, and Kontakt 8 crashed doing so (a crash report, 10 December).
+// Its size rules go first: they're the plug-in window's (0115).
+inline void empty (juce::ResizableWindow& window, Owned& content)
+{
+    window.setConstrainer (nullptr);
+    content.reset();
+    window.clearContentComponent();
+}
 } // namespace kal::editors

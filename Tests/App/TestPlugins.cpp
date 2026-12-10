@@ -18,6 +18,13 @@ StringArray& fakeFiles()
     return f;
 }
 
+// Fake plug-ins taken off the computer since they were scanned (0186).
+StringArray& uninstalledFiles()
+{
+    static StringArray f;
+    return f;
+}
+
 // What a fake plug-in is when it's opened: "Riffer" sends MIDI and has
 // outputs (an instrument that only sends MIDI); "Arp" sends MIDI and has none.
 // A knob as a hosted plug-in has one (the report reads its name and unit, 0104).
@@ -115,7 +122,7 @@ struct FakeFormat : public AudioPluginFormat
     bool fileMightContainThisPluginType (const String& id) override { return id.startsWith ("fake:"); }
     String getNameOfPluginFromIdentifier (const String& id) override { return id.fromLastOccurrenceOf (":", false, false); }
     bool pluginNeedsRescanning (const PluginDescription&) override { return false; }
-    bool doesPluginStillExist (const PluginDescription&) override { return true; }
+    bool doesPluginStillExist (const PluginDescription& d) override { return ! uninstalledFiles().contains (d.fileOrIdentifier); }
     bool canScanForPlugins() const override { return true; }
     bool isTrivialToScan() const override { return false; }
     StringArray searchPathsForPlugins (const FileSearchPath&, bool, bool) override { return fakeFiles(); }
@@ -269,6 +276,67 @@ TEST ("plug-ins: turned off by hand, it isn't loaded or listed; turned on, it's 
     CHECK_EQ (fakeTypes (reopened), 1);
     CHECK (reopened.known().getTypeForFile ("fake:ok:Good Synth") != nullptr);
     CHECK_EQ (fakeBlocked (reopened), size_t (0));
+}
+
+TEST ("plug-ins: one uninstalled since it was scanned leaves the list as Kalibre opens and as a scan starts, turned off or not; one on a drive not connected stays (0186)")
+{
+    const auto folder = freshFolder ("uninstalled");
+    fakeFiles() = { "fake:ok:Good Synth", "fake:ok:Old Synth", "fake:ok:Shelved", "fake:crash" };
+    uninstalledFiles().clear();
+    PluginManager pm (folder);
+    pm.timeoutMs = 3000;
+    waitFor (pm, [&] (auto p) { pm.scan (p); });
+    CHECK_EQ (fakeTypes (pm), 3);
+    pm.turnOff ("Fake", "fake:ok:Shelved");
+    CHECK_EQ (fakeTypes (pm), 2);
+    CHECK_EQ (fakeBlocked (pm), size_t (2));
+   #if ! JUCE_WINDOWS
+    // A plug-in on a drive that isn't plugged in now: away, not uninstalled.
+    const String away = "/Volumes/Kalibre Test Drive Not Connected/Far Synth.vst3";
+    PluginDescription far = *pm.known().getTypeForFile ("fake:ok:Good Synth");
+    far.name = "Far Synth";
+    far.fileOrIdentifier = away;
+    far.uniqueId = far.deprecatedUid = 12345;
+    pm.known().addType (far);
+    pm.save();
+   #endif
+    const int before = fakeTypes (pm);
+
+    // Then Old Synth, Shelved (turned off by hand) and the one that crashed are uninstalled.
+    fakeFiles() = { "fake:ok:Good Synth" };
+    uninstalledFiles() = { "fake:ok:Old Synth", "fake:ok:Shelved", "fake:crash" };
+   #if ! JUCE_WINDOWS
+    uninstalledFiles().add (away);   // its format can't find it, as the drive's away
+   #endif
+    {
+        // Kalibre opens.
+        PluginManager opened (folder);
+        const auto gone = opened.forgetUninstalled();
+        CHECK (gone.contains ("Old Synth"));
+        CHECK (gone.contains ("Shelved"));
+        CHECK (! gone.contains ("Good Synth"));
+        CHECK_EQ (fakeTypes (opened), before - 1);
+        CHECK (opened.known().getTypeForFile ("fake:ok:Good Synth") != nullptr);
+        CHECK (opened.known().getTypeForFile ("fake:ok:Old Synth") == nullptr);
+        CHECK_EQ (fakeBlocked (opened), size_t (0));
+       #if ! JUCE_WINDOWS
+        CHECK (opened.known().getTypeForFile (away) != nullptr);
+       #endif
+        CHECK (opened.forgetUninstalled().isEmpty());
+    }
+    // Saved: the next start doesn't list them either.
+    PluginManager reopened (folder);
+    CHECK (reopened.known().getTypeForFile ("fake:ok:Old Synth") == nullptr);
+    CHECK_EQ (fakeBlocked (reopened), size_t (0));
+
+    // A scan forgets them too, and says so (pm still had them).
+    const auto summary = waitFor (pm, [&] (auto p) { pm.scan (p); });
+    CHECK (summary.contains ("No longer installed"));
+    CHECK (summary.contains ("Old Synth"));
+    CHECK (pm.known().getTypeForFile ("fake:ok:Old Synth") == nullptr);
+    CHECK (pm.known().getTypeForFile ("fake:ok:Good Synth") != nullptr);
+    CHECK_EQ (fakeBlocked (pm), size_t (0));
+    uninstalledFiles().clear();
 }
 
 TEST ("plug-ins: what the old scanner left in Scanning.txt is turned off as a crash")
