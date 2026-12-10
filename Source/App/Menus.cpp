@@ -316,6 +316,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             m.addItem (item ("Double an Octave Up", [this] { c.doubleAtOctave (1); }, {}, c.selectedClip != 0));
             m.addItem (item ("Double an Octave Down", [this] { c.doubleAtOctave (-1); }, {}, c.selectedClip != 0));
             m.addItem (item ("Remove Duplicate Notes", [this] { c.removeDuplicateNotes(); }, {}, c.selectedClip != 0));
+            m.addItem (item (ui::u8 ("Give the Chosen Notes To\xe2\x80\xa6"), [this] { orchestra::giveNotes (c); }, {}, ! c.selectedNotes.empty() && c.selectedClip != 0));   // 0178
             {
                 PopupMenu runsMenu;
                 runsMenu.addItem (item (ui::u8 ("Add a Run\xe2\x80\xa6"), [this] { orchestra::runDialog (c, false); }, {}, c.selectedClip != 0));

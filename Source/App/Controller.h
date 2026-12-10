@@ -595,6 +595,9 @@ public:
     // A folder named for a family (Strings, Brass...): the tracks outside folders of that
     // family moved into it, one undo step (0176). How many could be, for its menu.
     void gatherIntoFolder (Id folder);
+    // Give To (0178): the chosen notes copied to these tracks at the same place in the
+    // song (or moved), one undo step. How many notes were given.
+    int giveChosenNotes (const std::vector<Id>& tracks, bool move);
     int gatherable (Id folder) const;
     // The library database (0164): settings for each sample library, kept between songs.
     juce::File libraryDatabaseFile;      // empty: beside the plug-in list (tests set it)

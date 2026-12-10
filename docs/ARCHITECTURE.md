@@ -47,7 +47,7 @@
 | `Core/NoteSelect.*` | Notes chosen by chord degree, beat and line; Explode Chords (0075). |
 | `Core/StepInput.*` | Step input's keys and lengths (0076). |
 | `Core/DawProject.*` | DAWproject's XML, in and out; the zip is the window's (0077). |
-| `Core/NoteTools.*` | Double at the octave, duplicates, numbered names, chord tones, instruments' playable ranges by name, who doubles a note; a track's notes as they play (`songNotes`) (0157). |
+| `Core/NoteTools.*` | Double at the octave, duplicates, numbered names, chord tones, instruments' playable ranges by name, who doubles a note; a track's notes as they play (`songNotes`) (0157); notes given to other tracks (`giveTo`, 0178). |
 | `Core/Chords.*` | Chords typed by name, voicings (invert, open, close, fit, voice leading), the harmony lane's regions (0158). |
 | `Core/Dynamics.*` | A CC line read as pp to ff and hairpins (0159). |
 | `Core/Runs.*` | Runs as one thing: the notes made from a run, through its scale (0161). |

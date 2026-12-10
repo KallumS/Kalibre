@@ -1,6 +1,6 @@
-# Chat history: ideas from ECLECTIC, a UAT song, Keep Loaded, the Run tool and FX tracks (9 December 2026)
+# Chat history: ideas from ECLECTIC, a UAT song, Keep Loaded, the Run tool and FX tracks (9 and 10 December 2026)
 
-The session of 9 December: ECLECTIC's manual read and its ideas listed (`docs/research/ECLECTIC.md`), then built (decisions 0157-0168); a UAT song, *Harmony Lane*, made with them and its findings fixed (0169); the musician's answers to it, and Keep Loaded (0170); the Run tool (0171); FX tracks (0172); each FX clip's own automation (0173); Import DAWproject Tracks and its folders joining the song's (0174); and up to 5000 tracks (0175).
+The session of 9 and 10 December: ECLECTIC's manual read and its ideas listed (`docs/research/ECLECTIC.md`), then built (decisions 0157-0168); a UAT song, *Harmony Lane*, made with them and its findings fixed (0169); the musician's answers to it, and Keep Loaded (0170); the Run tool (0171); FX tracks (0172); each FX clip's own automation (0173); Import DAWproject Tracks and its folders joining the song's (0174); up to 5000 tracks (0175); a folder gathering its family (0176); Play Chords (0177); and giving chosen notes to tracks (0178).
 Kept so the reasons and the route aren't lost when the session's context is
 compacted. Your messages and Claude's replies are in full; each tool call (a
 command, a file written, a search) is listed in one line by what it did,
@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-21 messages from you, 271 replies, 817 tool calls.
+25 messages from you, 307 replies, 920 tool calls.
 
 ## You (2026-12-09 00:08)
 
@@ -2618,4 +2618,321 @@ All three DAWproject tests pass. Updating the docs, then running everything:
 
 - *Bash*: Update docs; run all tests
 - *Bash*: Commit and push folder merging
+- *Bash*: Wait for this push's CI run
+
+## Claude (2026-12-09 23:24)
+
+Imported folders now join the song's own folders of the same name, so importing several songs fills one Strings folder. It's pushed and all tests pass here; CI is still running, and I'll tell you the build number when it finishes.
+
+**How it works:**
+- **A matching folder:** if the song already has a folder with the same name at the same level (capitals don't matter), the imported folder's tracks go to the end of that folder instead of into a new one.
+- **Folders inside it** merge the same way: imported Strings > Divisi joins your Strings > Divisi.
+- **A folder you don't have yet**, like a "Solo" folder inside the imported Strings, is created inside your Strings with its tracks.
+- **Folders that don't match anything**, such as Brass the first time, come in as new. The next import's Brass then joins that one.
+- **The message line says when it happens**, for example "1 folder was already here by name: their tracks went into this song's."
+
+**One thing to know:** your existing folder stays the bus, so the imported folder's own plug-ins and settings aren't brought in.
+
+**Track presets are unchanged**: they still bring their own folders, because nobody asked for that to change. Say if you want presets to merge into same-named folders too.
+
+**Tested:** I imported the same DAWproject twice into a song that already had Strings > Celli. The result was one Strings folder holding Celli and both Violins tracks. A second test checks nested folders, a new subfolder, and Brass being made once then filled again.
+
+## You (2026-12-09 23:26)
+
+Can we add a feature where if the user creates folders with standardised names such as Strings, Brass, Woodwinds, then they can right click the folder and move all tracks that are outside of any folders and are of the same instrument type to that folder. For example, if they had an empty folder called Strings and chose to have tracks moved to it, tracks called Violin, Cello, Viola, High Strings, and more, would be moved into that folder. If you need instrument names please check my Orchestration Helper repio
+
+*(Interrupted, 2026-12-09 23:26: Claude stopped there, before doing any of it.)*
+
+## You (2026-12-09 23:26)
+
+Can we add a feature where if the user creates folders with standardised names such as Strings, Brass, Woodwinds, then they can right click the folder and move all tracks that are outside of any folders and are of the same instrument type to that folder. For example, if they had an empty folder called Strings and chose to have tracks moved to it, tracks called Violin, Cello, Viola, High Strings, and more, would be moved into that folder. If you need instrument names please check my Orchestration Helper repo
+
+## Claude (2026-12-09 23:26)
+
+Tidy by Name (0163) already sorts instruments into families. I'll reuse that, and widen its instrument names from your Orchestration Helper, which Kalibre already carries a copy of. Checking that copy and what Tidy by Name knows:
+
+- *Bash*: Find Orchestration Helper and familyOf
+- *Bash*: Read familyOf and the helper's data
+- *Bash*: Look for instrument names in helper data
+
+## Claude (2026-12-09 23:27)
+
+The helper's data lists every instrument with its family and its aliases. Extracting them:
+
+- *Bash*: Extract instrument aliases by family
+- *Bash*: Read the track header menu and tidy method
+
+## Claude (2026-12-09 23:28)
+
+Test first, for the names and the moving:
+
+- *Bash*: Add failing family and gather tests
+- *Bash*: Implement name families and gather; run core tests
+
+## Claude (2026-12-09 23:29)
+
+All 318 core tests pass, including Tidy by Name's own and every name in the new table. Now the right-click item and its undo step:
+
+- *Bash*: Read tidyByName for style
+- *Bash*: Add controller method and folder menu item
+
+## Claude (2026-12-09 23:31)
+
+It builds. An app test for the undo step and the message:
+
+- *Bash*: Add app test and run
+
+## Claude (2026-12-09 23:32)
+
+It passes. For the user guide I'd like a real screenshot of the folder's right-click menu, so I'll drive the actual app on a virtual screen as in the UAT. Checking the setup is still there:
+
+- *Bash*: Check the headless app setup
+- *Bash*: Start the real app headless with MCP
+- *Bash*: Check the app is up
+
+## Claude (2026-12-09 23:32)
+
+The app is running. Building a small song through its AI-agent connection: tracks outside any folder (some strings, some not), then an empty Strings folder.
+
+- *Bash*: Read the app's current song
+- *Bash*: Build tracks and a Strings folder via MCP
+- *Bash*: Screenshot the arrangement
+- *Read*: /tmp/claude-0/s/674454995927/scratchpad/app1.png
+
+## Claude (2026-12-09 23:32)
+
+The window shows only six tracks and the Strings folder is below them. Enlarging the window and dragging the lower zone down so the whole song is visible:
+
+- *Bash*: Move and resize the app window
+- *Read*: /tmp/claude-0/s/674454995927/scratchpad/app2.png
+
+## Claude (2026-12-09 23:32)
+
+There's no window manager on the virtual screen to resize it, so I'll drag the lower zone's divider down instead:
+
+- *Bash*: Drag the lower zone divider down
+- *Read*: /tmp/claude-0/s/674454995927/scratchpad/app3.png
+
+## Claude (2026-12-09 23:32)
+
+All ten tracks are visible, with the empty Strings folder at the bottom. Right-clicking the folder's name:
+
+- *Bash*: Right-click the Strings folder header
+- *Read*: /tmp/claude-0/s/674454995927/scratchpad/app4.png
+
+## Claude (2026-12-09 23:33)
+
+The menu shows **Move the Strings Tracks Here**. Saving this picture for the guide, then clicking it:
+
+- *Bash*: Save menu shot; click the item
+- *Read*: /tmp/claude-0/s/674454995927/scratchpad/app5.png
+- *Bash*: Save after-shot; stop the app
+- *Bash*: Write guide, decision and change log
+- *Bash*: Update features, architecture, session; run tests
+
+## Claude (2026-12-09 23:35)
+
+The session restarted part-way through the last test run. Checking what's saved:
+
+- *Bash*: Check working state after restart
+
+## Claude (2026-12-09 23:35)
+
+Everything is intact. The interrupted full test run needs doing again, and I'll check CI for the folder-merging push while it runs:
+
+- *Bash*: Rerun full app suite; check previous CI
+
+## You (2026-12-09 23:36, while Claude was working)
+
+Can we add a feature where the user can select a midi clip or marquee range and then play chords on the keyboard to have the midi clip revoiced to those chords? We'd need to add a button in the header to turn this feature on or off. It would be cool if this could also work on audio clips by transposing the audio to the correct chords
+
+## Claude (2026-12-09 23:37)
+
+- *Bash*: Read the Chords API
+- *Bash*: Find step input and audio transpose
+- *Bash*: Read step input hook and transpose rendering
+- *Bash*: Read warp transpose and step key flow
+- *Bash*: Find audio transpose UI and step key engine hook
+- *Bash*: Read transpose menu and engine MIDI hook
+- *Bash*: Read app suite result
+- *Bash*: Wait for the suite result
+
+## Claude (2026-12-09 23:39)
+
+All 355 pass. Committing and pushing the folder feature:
+
+- *Bash*: Commit and push 0176
+
+## Claude (2026-12-09 23:39)
+
+Now revoicing by playing. Checking how the harmony code groups a clip's notes into chords, and whether it can name a chord from a set of notes:
+
+- *Bash*: Read revoice, harmony and grouping APIs
+- *Bash*: Read revoice implementation and ChordSpan
+*(Interrupted, 2026-12-09 23:39: Claude stopped there, before doing any of it.)*
+
+## You (2026-12-09 23:39)
+
+Can we also add a feature where the user can select voices within the piano roll and then select which tracks/ instruments take those voices? For example, if they have a chord in the piano roll, they can right click the midi in the top line then choose to give it to Violin 1, Flute and various other tracks they had added previously. Or they could select other notes and choose to give them to different instruments
+
+## Claude (2026-12-09 23:39)
+
+Before building, one choice needs to be yours, because your piano roll mouse rules (0009) say right-clicking a note removes it.
+
+- *AskUserQuestion*: 
+- *Bash*: Read top bar buttons and split API
+- *Bash*: Read top bar setup and layout
+- *Bash*: Read hideable items
+- *ToolSearch*: select:TaskCreate,TaskUpdate
+- *TaskCreate*: Top bar Play Chords toggle; chosen clips or range; played chords fit MIDI chords, transpose audio pieces; harmony lane typed; tests, docs...
+- *TaskCreate*: Piano roll Select menu and Edit menu: Give the Chosen Notes To… ticking tracks; copy or move; one undo step; tests, docs, picture
+- *TaskUpdate*: 18
+- *TaskUpdate*: 19
+
+## Claude (2026-12-09 23:40)
+
+Writing the core first: which stretches a played chord replaces, and what it does to MIDI and to audio. Checking two helpers it needs: how the song's key root maps to a note, and how clips are cut.
+
+- *Bash*: Check scale roots and clip splitting
+- *Bash*: Find scaleview roots
+- *Bash*: Read scale root struct
+
+## Claude (2026-12-09 23:41)
+
+Now the core code:
+
+- *Bash*: Write PlayedChords core
+
+## Claude (2026-12-09 23:41)
+
+The audio part is muddled: after cutting a clip, it reads through a pointer that may no longer be valid. Rewriting it to use the pieces the cut returns:
+
+- *Bash*: Clean up audio part; write core tests; run
+- *Bash*: Add cmath include; rerun core tests
+- *Bash*: Read chordsAlong
+
+## Claude (2026-12-09 23:43)
+
+`chordsAlong` only reads what notes play; the chords you typed on the harmony lane are kept separately. So I'll read the typed chords first, then the heard ones, then fall back to bars:
+
+- *Bash*: Use typed harmony regions; rerun
+
+## Claude (2026-12-09 23:44)
+
+The core passes. Now the app: what the toggle remembers as its scope, the keyboard hook, the top bar button and a menu item.
+
+- *Bash*: Read Range, top bar widths/update, menus
+- *Bash*: Read the arrangement range type
+
+## Claude (2026-12-09 23:44)
+
+Writing the Controller part and the engine's keyboard hook:
+
+- *Bash*: Engine hook and Controller declarations
+- *Bash*: Write Controller Play Chords methods
+- *Bash*: Simplify the past-the-end check; build
+
+## Claude (2026-12-09 23:47)
+
+It builds. Now the **Play Chords** button in the top bar (beside Follow, hideable like the others) and a ticked item in the Edit menu:
+
+- *Bash*: Find Edit menu items
+- *Bash*: Read the Runs menu area and item helper
+- *Bash*: Add Play Chords to top bar and Edit menu
+- *Bash*: Read top bar constructor
+- *Bash*: Add button to top bar; build
+
+## Claude (2026-12-09 23:48)
+
+It builds. An app test that plays chords in through the engine's keyboard path, as a real keyboard would:
+
+- *Bash*: Add app test for Play Chords and run
+
+## Claude (2026-12-09 23:49)
+
+It passes. Now a render of the top bar with **Play Chords** on, for the guide:
+
+- *Bash*: Add render 65 and render
+- *Read*: /tmp/claude-0/s/674454995927/scratchpad/r/renders/65-play-chords.png
+
+## Claude (2026-12-09 23:51)
+
+The **Play Chords** button shows lit in the top bar beside Follow, with the message line saying where the next chord goes. Now the docs:
+
+- *Bash*: Find top bar and Edit menu in guide
+- *Bash*: Write 0177 docs; run all tests
+- *Bash*: Commit and push Play Chords
+- *TaskUpdate*: 19
+- *TaskUpdate*: 20
+- *Bash*: Read NoteTools and edit APIs
+
+## Claude (2026-12-09 23:56)
+
+Test first:
+
+- *Bash*: Add failing Give To test and declaration
+- *Bash*: Implement giveTo; run core tests
+
+## Claude (2026-12-09 23:57)
+
+The core passes. Now the window you'll see: a scrolling list of your tracks to tick, plus a "Take Them Out of This Clip" option. Finding the piano roll's Select menu:
+
+- *Bash*: Find the piano roll Select menu
+- *Bash*: Read the Select menu
+- *Bash*: Menus and Controller for Give To
+
+## Claude (2026-12-09 23:57)
+
+Now the window itself:
+
+- *Bash*: Write the Give To dialog; build
+
+## Claude (2026-12-10 00:00)
+
+It builds. An app test for the undo step and message:
+
+- *Bash*: Add Give To app test and run
+
+## Claude (2026-12-10 00:00)
+
+It passes. Now real-app screenshots of Give To for the guide. Starting the app again and building a sketch through its agent connection: a piano chord, plus Violin 1, Flute and Violas tracks.
+
+- *Bash*: Start the app; list agent tools
+- *Bash*: Read clip and note tool schemas
+- *Bash*: Build a sketch via MCP
+- *Bash*: Screenshot the app
+- *Read*: /tmp/claude-0/s/674454995927/scratchpad/g1.png
+
+## Claude (2026-12-10 00:00)
+
+Clicking the Sketch clip to open it in the piano roll, then the Select menu:
+
+- *Bash*: Click the clip
+- *Read*: /tmp/claude-0/s/674454995927/scratchpad/g2.png
+
+## Claude (2026-12-10 00:00)
+
+The piano roll is open. Choosing **Select ▾ > Select the Top Notes**:
+
+- *Bash*: Open the Select menu
+- *Read*: /tmp/claude-0/s/674454995927/scratchpad/g3.png
+- *Bash*: Select top notes; reopen the menu
+- *Read*: /tmp/claude-0/s/674454995927/scratchpad/g4.png
+
+## Claude (2026-12-10 00:01)
+
+Four top notes are chosen, and **Give the Chosen Notes To…** is now available at the foot of the menu. Saving this picture, then clicking it:
+
+- *Bash*: Save menu shot; open Give To dialog
+- *Read*: /tmp/claude-0/s/674454995927/scratchpad/g5.png
+
+## Claude (2026-12-10 00:01)
+
+The window lists the other tracks with ticks, plus **Take Them Out of This Clip**. Ticking Violin 1 and Flute, then **Give**:
+
+- *Bash*: Tick two tracks, save, click Give
+- *Read*: /tmp/claude-0/s/674454995927/scratchpad/g7.png
+- *Bash*: Write 0178 docs; run all tests
+- *Bash*: Back up chat; commit and push Give To
+- *TaskUpdate*: 20
 - *Bash*: Wait for this push's CI run

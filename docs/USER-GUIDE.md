@@ -885,6 +885,23 @@ with the Range tool, over several tracks), click **Play Chords**, and play.
   next, they all play: record to carry on the phrase with the same
   instruments.
 
+**Give the chosen notes to other tracks**: write a sketch (a piano part, say),
+choose the notes for one instrument, and give them to it. **Select ▾** in the
+piano roll chooses a voice for you: **Select the Top Notes** (the tune on
+top), **Select the Bottom Notes**, **Select Roots**, **3rds**, **5ths**...;
+or choose notes by hand. Then **Select ▾ > Give the Chosen Notes To…** (or
+**Edit > Give the Chosen Notes To…**), tick the tracks (Violin 1, Flute, as
+many as you like) and click **Give**. Each gets a copy at the same place in
+the song: into its clip there, or a new clip from that bar. Tick **Take Them
+Out of This Clip** to move them instead. Articulations and runs belong to the
+sketch's track, so the copies are ordinary notes. One undo step.
+
+![Select the Top Notes, then Give the Chosen Notes To… in the Select menu](guide/give-the-chosen-notes-menu.png)
+
+![Give the Chosen Notes To: Violin 1 and Flute ticked](guide/give-the-chosen-notes-to.png)
+
+![The top line given to Violin 1 and Flute, each in a clip of its own](guide/notes-given-to-tracks.png)
+
 ![Double an Octave Down on the horn's chords](guide/double-an-octave.png)
 
 ![Carry On in the Same Combination: the tracks doubling the note, chosen and armed for MIDI](guide/carry-on.png)
@@ -2317,6 +2334,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Double an Octave Up / Down | | A copy of each chosen note an octave away. |
 | Remove Duplicate Notes | | Notes played twice together become one. |
 | Runs ▸ | | Add a Run…, Turn the Chosen Notes into a Run, Edit the Run…, Make the Run Ordinary Notes. |
+| Give the Chosen Notes To… | | The chosen notes copied (or moved) to the tracks ticked, at the same place in the song. |
 | Play Chords to Revoice | | The top bar's Play Chords: chords played on a MIDI keyboard replace the chosen clips' chords one after another. |
 | Join | ⌘J | The chosen clips on each track into one. |
 | Ripple Editing | | Deleting a clip pulls the later clips on its track back. |

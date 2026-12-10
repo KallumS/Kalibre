@@ -520,6 +520,41 @@ TEST ("play chords: chords played on a keyboard revoice the chosen clip's chords
     c.setPlayChords (false);
 }
 
+TEST ("give to: the chosen notes given to tracks ticked, one undo step, said; moved takes them out (0178)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id piano = edit::addTrack (c.project, TrackKind::Track, "Piano");
+    const Id vln = edit::addTrack (c.project, TrackKind::Track, "Violin 1");
+    const Id fl = edit::addTrack (c.project, TrackKind::Track, "Flute");
+    const Id sketch = edit::addMidiClip (c.project, piano, 0, PPQ * 4);
+    std::set<Id> top;
+    for (int pitch : { 60, 64, 67, 72 })
+    {
+        const Id n = edit::addNote (c.project, sketch, { 0, 0, PPQ * 2, pitch });
+        if (pitch == 72) top.insert (n);
+    }
+    c.refresh();
+    c.selectClip (sketch);
+    c.selectedNotes = top;
+    const auto steps = c.history.size();
+    CHECK_EQ (c.giveChosenNotes ({ vln, fl }, false), 2);
+    CHECK_EQ (c.history.size(), steps + 1);
+    CHECK_EQ (c.history.undoLabel(), std::string ("Give Notes To Tracks"));
+    CHECK (c.message.contains ("Gave 1 note to Violin 1 and Flute"));
+    CHECK_EQ (c.project.track (vln)->clips().size(), size_t (1));
+    CHECK_EQ (c.project.clip (sketch)->midi.notes.size(), size_t (4));
+    c.undo();
+    CHECK (c.project.track (vln)->clips().empty());
+    // Moved: out of the sketch.
+    c.selectedNotes = top;
+    c.giveChosenNotes ({ vln }, true);
+    CHECK_EQ (c.project.clip (sketch)->midi.notes.size(), size_t (3));
+    CHECK (c.selectedNotes.empty());
+}
+
 TEST ("seamless loops: the loop with its tail folded in, loop points in the file, and the range with its tail")
 {
     PluginManager plugins;

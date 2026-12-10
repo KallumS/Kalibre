@@ -179,3 +179,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0175. Up to 5000 tracks](0175-up-to-5000-tracks.md)
 - [0176. A folder named for a family gathers that family's tracks](0176-a-folder-gathers-its-family.md)
 - [0177. Play Chords: chords played on a keyboard revoice the chosen clips](0177-play-chords-to-revoice.md)
+- [0178. Give the chosen notes to tracks](0178-give-the-chosen-notes-to-tracks.md)

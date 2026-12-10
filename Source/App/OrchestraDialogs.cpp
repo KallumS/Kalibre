@@ -353,6 +353,84 @@ void shareLibrary (Controller& c, std::unique_ptr<FileChooser>& chooser)
 }
 
 //==============================================================================
+namespace
+{
+// Give To's list: a tick for each track the notes can go to, in a box that scrolls
+// (a template's hundreds of tracks keep the window one size, as the export queue's).
+struct TrackTicks : public Viewport
+{
+    static constexpr int rowHeight = 26, rows = 10, width = 380;
+    std::vector<std::pair<Id, ToggleButton*>> ticks;
+
+    TrackTicks (const Project& p, Id except)
+    {
+        auto* list = new Component();
+        int y = 0;
+        for (auto& t : p.tracks)
+        {
+            if (t.kind != TrackKind::Track || t.id == except) continue;
+            // Its folder's name before it: "Strings: Violin 1".
+            String name (t.name);
+            if (const auto* f = p.track (t.parent)) name = String (f->name) + ": " + name;
+            auto* b = new ToggleButton (name);
+            b->setBounds (4, y, width - 24, rowHeight);
+            list->addAndMakeVisible (b);
+            ticks.push_back ({ t.id, b });
+            y += rowHeight;
+        }
+        list->setSize (width - getScrollBarThickness(), std::max (rowHeight, y));
+        setViewedComponent (list, true);
+        setScrollBarsShown (true, false);
+        setSize (width, rows * rowHeight);
+        setTitle ("Tracks");
+    }
+    ~TrackTicks() override
+    {
+        if (auto* list = getViewedComponent()) list->deleteAllChildren();
+    }
+    std::vector<Id> chosen() const
+    {
+        std::vector<Id> out;
+        for (auto& [id, b] : ticks) if (b->getToggleState()) out.push_back (id);
+        return out;
+    }
+};
+} // namespace
+
+void giveNotes (Controller& c)
+{
+    const Track* owner = nullptr;
+    const auto* clip = c.project.clip (c.selectedClip, &owner);
+    if (! clip || ! clip->isMidi() || c.selectedNotes.empty() || ! owner)
+    {
+        c.say ("Choose notes in a MIDI clip first (the Select menu chooses a chord's top notes, its roots, a line...), then give them to tracks.", true);
+        return;
+    }
+    auto* list = new TrackTicks (c.project, owner->id);
+    if (list->ticks.empty())
+    {
+        delete list;
+        c.say ("There are no other tracks to give the notes to: add the instruments' tracks first.", true);
+        return;
+    }
+    const int n = (int) c.selectedNotes.size();
+    auto* w = ask ("Give the Chosen Notes To", "The " + String (n) + (n == 1 ? " note" : " notes")
+                   + " chosen, copied to each track ticked at the same place in the song: into its clip there, or a new one.");
+    w->addCustomComponent (list);
+    auto* move = tick (w, "Take Them Out of This Clip", false);
+    w->addButton ("Give", 1, KeyPress (KeyPress::returnKey));
+    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+    ui::present (w, ModalCallbackFunction::create ([&c, w, list, move] (int r)
+    {
+        const auto tracks = list->chosen();
+        const bool moving = move->getToggleState();
+        deleteTicks (w);
+        if (r != 1) return;
+        if (tracks.empty()) { c.say ("Tick the tracks the notes go to.", true); return; }
+        c.giveChosenNotes (tracks, moving);
+    }), true);
+}
+
 void saveTrackPreset (Controller& c)
 {
     const auto ids = chosenOrFocus (c);

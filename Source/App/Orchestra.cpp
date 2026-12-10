@@ -8,6 +8,7 @@
 #include "AudioFiles.h"
 #include "AudioTools.h"
 #include "ProjectFile.h"
+#include "NoteTools.h"
 #include "PlayedChords.h"
 #include "Runs.h"
 #include "Theme.h"
@@ -365,6 +366,23 @@ void Controller::tidyByName()
     if (moved == 0) { say ("Nothing to tidy: no track named for an orchestral instrument is out of place."); return; }
     apply ("Tidy by Name", [=] (Project& p) { presets::tidy (p, ids); });
     say ("Put " + String (moved) + (moved == 1 ? " track" : " tracks") + " in score order, each family in a folder of its own: its section bus.", false, true);
+}
+
+int Controller::giveChosenNotes (const std::vector<Id>& tracks, bool move)
+{
+    const Id cid = selectedClip;
+    const auto notes = selectedNotes;
+    int given = 0;
+    StringArray names;
+    for (Id t : tracks) if (const auto* tr = project.track (t)) names.add (String (tr->name));
+    apply (move ? "Move Notes To Tracks" : "Give Notes To Tracks", [&] (Project& p) { given = notetools::giveTo (p, cid, notes, tracks, move); });
+    if (given == 0) { say ("Nothing was given: choose notes in a MIDI clip, and tracks other than its own.", true); return 0; }
+    if (move) selectedNotes.clear();
+    const int each = (int) notes.size();
+    String list = names.size() <= 1 ? names.joinIntoString ("")
+                                    : names.joinIntoString (", ", 0, names.size() - 1) + " and " + names[names.size() - 1];
+    say ((move ? "Moved " : "Gave ") + String (each) + (each == 1 ? " note" : " notes") + " to " + list + ".", false, true);
+    return given;
 }
 
 int Controller::gatherable (Id folder) const

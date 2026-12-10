@@ -1,4 +1,5 @@
 #include "LowerZone.h"
+#include "OrchestraDialogs.h"
 
 namespace kal
 {
@@ -204,6 +205,9 @@ void LowerZone::selectMenu()
     {
         m.addSeparator();
         m.addItem ("Explode Chords to Tracks", c.clip() != nullptr, false, [this] { c.explodeChords ({ c.selectedClip }); });
+        // The chosen notes (a line, a voice, a chord) given to other tracks (0178).
+        m.addItem (juce::String::fromUTF8 ("Give the Chosen Notes To\xe2\x80\xa6"), ! c.selectedNotes.empty() && c.clip() != nullptr, false,
+                   [this] { orchestra::giveNotes (c); });
     }
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (&selectButton));
 }

@@ -9,6 +9,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 10 December 2026
+
+- New: **Give the Chosen Notes To…** (the piano roll's Select menu, and Edit):
+  the notes chosen (a chord's top line, its roots, any you pick) copied or
+  moved to the tracks you tick, at the same place in the song (0178).
+
 ## 9 December 2026
 
 - New: ideas from ECLECTIC, in Kalibre's way (decisions 0157-0168):
