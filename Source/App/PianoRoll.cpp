@@ -1,4 +1,5 @@
 #include "PianoRoll.h"
+#include "ByLength.h"
 #include "ToolPicker.h"
 
 #include "Mpe.h"
@@ -477,14 +478,28 @@ void PianoRoll::paint (Graphics& g)
             g.fillRect (aa);
             const auto* map = c.project.articulationMap (track->articulationMap);
             g.setFont (theme::font (theme::smallPoints));
+            // Picked by length (0179): outlined, so a note's own (filled) stands out.
+            const auto picked = clip ? bylength::picks (c.project, *track, *clip) : std::map<Id, int> {};
             for (auto& n : notes)
             {
-                if (n.articulation < 0 || ! map || n.articulation >= (int) map->articulations.size()) continue;
-                const auto& art = map->articulations[(size_t) n.articulation];
+                int index = n.articulation;
+                const bool byLengthPick = index < 0;
+                if (byLengthPick) if (auto it = picked.find (n.id); it != picked.end()) index = it->second;
+                if (index < 0 || ! map || index >= (int) map->articulations.size()) continue;
+                const auto& art = map->articulations[(size_t) index];
                 auto r = Rectangle<float> (xOf (n.start), (float) aa.getY() + 2, jmax (16.0f, xOf (n.end()) - xOf (n.start) - 1), (float) aa.getHeight() - 4);
-                g.setColour (articulationFill (art));
-                g.fillRoundedRectangle (r, 3.0f);
-                g.setColour (theme::text);
+                if (byLengthPick)
+                {
+                    g.setColour (articulationFill (art));
+                    g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.5f);
+                    g.setColour (theme::textSecondary);
+                }
+                else
+                {
+                    g.setColour (articulationFill (art));
+                    g.fillRoundedRectangle (r, 3.0f);
+                    g.setColour (theme::text);
+                }
                 g.drawFittedText (String (art.name), r.toNearestInt().reduced (3, 0), Justification::centredLeft, 1, 0.6f);
             }
         }

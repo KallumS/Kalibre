@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 10 December 2026
 
+- New: **By Length** in the piano roll's bar, for a track with an
+  articulation map: notes with no articulation of their own play one by how
+  long they sound (spiccato, staccato, marcato, sustain, legato for a line's
+  touching notes); shown outlined in the articulation lane (0179).
 - Changed: **Play Chords** keeps the notes' rhythm and movement: triplet
   staccatos in C played as E minor stay triplet staccatos, now spelling E
   minor; an arpeggio keeps its shape; a chord covers the harmony until it

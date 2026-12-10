@@ -1,4 +1,5 @@
 #include "Playback.h"
+#include "ByLength.h"
 
 #include "Mpe.h"
 
@@ -86,10 +87,15 @@ CompiledTrack compile (const Project& p, const Track& t)
         if (c.isMidi())
         {
             const Tick content = c.loopLength > 0 ? c.loopLength : std::numeric_limits<Tick>::max() / 4;
+            // Articulations by length (0179): picked for the notes with none of their own.
+            const auto picked = bylength::picks (p, t, c);
             for (Tick base = c.start - c.offset; base < c.end(); base += content)
             {
-                for (const auto& n : c.midi.notes)
+                for (const auto& played : c.midi.notes)
                 {
+                    Note n = played;
+                    if (n.articulation < 0)
+                        if (auto it = picked.find (n.id); it != picked.end()) n.articulation = it->second;
                     if (n.muted) continue;
                     if (c.loopLength > 0 && n.start >= c.loopLength) continue;
                     Tick a = base + n.start, b = a + n.length;

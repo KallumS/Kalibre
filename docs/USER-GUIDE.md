@@ -1974,6 +1974,29 @@ Kalibre can play it early by that much.
 - **Velocity ▾ > Articulation Map** in the piano roll chooses the track's map,
   from the song or from the library.
 
+**Articulations by length**: with a map on the track, the piano roll's bar has
+**By Length**. Click it (it lights) and every note you haven't given an
+articulation plays one by how long it sounds, as it plays:
+
+| The note | Plays |
+| --- | --- |
+| Very short (up to about 0.15 s) | Staccatissimo or spiccato |
+| Short (up to about 0.35 s) | Staccato |
+| Middling (up to about 0.7 s) | Tenuto, détaché, marcato or portato |
+| Long | Sustain |
+| Running into the next note of a line | Legato (a chord's notes play sustain) |
+
+The lengths are in seconds, so a quaver at a slow tempo can be a long note.
+The map's articulations are found by their names ("Spiccato", "Stacc",
+"Sus", "Leg"...); if the map has nothing for a length, the nearest it has
+plays. Pizzicato, tremolo, trills, harmonics and effects are never picked.
+An articulation you give a note yourself always wins. The picks show in the
+articulation lane outlined; yours are filled. Nothing is written into the
+notes: click **By Length** again and they play as they were. Kept with the
+track.
+
+![By Length on: the violas' chords outlined Sustain, the run's short notes spiccato](guide/by-length.png)
+
 ### The Articulation Manager
 
 **File > Articulation Manager…**, in a window of its own.

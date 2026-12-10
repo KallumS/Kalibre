@@ -346,6 +346,31 @@ int main (int argc, char** argv)
             shoot ("65-play-chords");
             c.playChords = false;
             c.dismiss();
+            // By Length (0179): a strings map on the violas, the run's short notes spiccato, the chords sustain.
+            {
+                ArticulationMap m;
+                m.id = c.project.newId();
+                m.name = "Strings";
+                int key = 24;
+                for (auto* n : { "Legato", "Sustain", "Spiccato", "Staccato", "Marcato" })
+                {
+                    Articulation art;
+                    art.name = n;
+                    art.keyswitch = key++;
+                    m.articulations.push_back (art);
+                }
+                c.project.articulationMaps.push_back (m);
+                c.project.track (va)->articulationMap = m.id;
+                c.project.track (va)->articulateByLength = true;
+                c.focusTrack = va;
+                c.refresh();
+                c.viewChanged();
+                shoot ("66-by-length");
+                c.project.track (va)->articulateByLength = false;
+                c.project.track (va)->articulationMap = 0;
+                c.project.articulationMaps.pop_back();
+                c.refresh();
+            }
             c.cc1AsDynamics = false;
             window.lowerHeight = 320;
             edit::removeTrack (c.project, fl);
