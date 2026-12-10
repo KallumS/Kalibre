@@ -604,6 +604,11 @@ int main (int argc, char** argv)
         c.zoneTab = ZoneTab::Mixer;
         c.viewChanged();
         shoot ("10-presets-and-loudness");
+        // Every sampler player's patches (0183): those on this computer, read in the background.
+        window.showBrowser (Browser::Tab::Patches);
+        for (int i = 0; i < 100 && window.browserPanel().patchList().getListBoxModel()->getNumRows() <= 1; ++i)
+            MessageManager::getInstance()->runDispatchLoopUntil (50);
+        shoot ("10b-patches");
         // The studio and the keys: windows of their own (0110).
         auto shootWindow = [&] (DocumentWindow& w, const String& name)
         {

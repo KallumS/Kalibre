@@ -420,7 +420,12 @@ public:
     // `position`: where in the track's devices (its role's place still kept); -1, after its kind.
     void addPlugin (Id track, const juce::PluginDescription&, std::optional<DeviceRole> as = {}, int position = -1);
     // A new track, named for the plug-in, with it on: one undo step (the browser, 0125).
-    Id addPluginOnNewTrack (const juce::PluginDescription&);
+    // A new track after the chosen one with the plug-in on it, one undo step; named `name` when
+    // given, else after the plug-in, and with `state` (JUCE's base64) as its settings when given.
+    // `also` changes the new track in the same undo step (a patch's articulation map, 0184); the
+    // library's settings then leave the track's map as it is.
+    Id addPluginOnNewTrack (const juce::PluginDescription&, const juce::String& name = {}, const std::string& state = {},
+                            std::function<void (Project&, Id track)> also = {});
     // Where a plug-in's file is on this Mac (its bundle), or none (0125).
     static juce::File pluginFile (const juce::PluginDescription&);
     void addBuiltIn (Id track, const PluginRef&, DeviceRole);
@@ -609,11 +614,16 @@ public:
     librarydb::Database libraryDatabase() const;
     void saveLibraryDatabase (const librarydb::Database&);
     // The best entry for the track's instrument applied (when one is added, too). True if it changed anything.
-    bool applyLibrarySettings (Id track, bool quietIfNone = true);
+    // `withMap` false: the library's delay and range only, the track's map left (a patch's own, 0184).
+    bool applyLibrarySettings (Id track, bool quietIfNone = true, bool withMap = true);
     bool rememberLibrarySettings (Id track, const juce::String& library);
     int importLibraryDatabase (const juce::File&);
     bool exportLibraryDatabase (const juce::File&);
     juce::String libraryNameFor (Id track) const;   // a first guess: the instrument's name, else the track's
+    // SINE's articulations from its own state (0182): a SINE track's map made by itself, and
+    // following a change of instrument in SINE. Only tracks whose SINE window is open, unless
+    // `everyTrack`. True if a map changed.
+    bool followSine (bool everyTrack, Id onlyTrack = 0);
     // What a track's header says under its name: "3 inside", "Frozen", "Unloaded until chosen".
     juce::String trackFootnote (Id track) const;
     // The export queue (0165): every export kept with the song, done in one go.
@@ -657,6 +667,7 @@ private:
     std::vector<double> taps;
     bool wasRecording = false;
     juce::uint32 lastAutosave = 0, lastBackup = 0;
+    juce::uint32 lastSineCheck = 0;   // SINE's open windows looked at every two seconds (0182)
     juce::String lastBackupText;
     double recordFromSeconds = 0;
     struct Writing { Id track = 0, lane = 0; Tick lastTick = 0; bool on = false; Project before; double trimFrom = -1; Tick trimStart = 0; };

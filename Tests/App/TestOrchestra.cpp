@@ -12,6 +12,7 @@
 #include "OrchestraDialogs.h"
 #include "PianoRoll.h"
 #include "Arrange.h"
+#include "PatchMaps.h"
 #include "PluginManager.h"
 #include "ProjectFile.h"
 
@@ -760,6 +761,54 @@ TEST ("library database: an instrument added to a track gets its library's setti
     CHECK (c.exportLibraryDatabase (shared));
     c.saveLibraryDatabase ({});
     CHECK_EQ (c.importLibraryDatabase (shared), 1);
+}
+
+TEST ("patch maps: a patch's own map goes on with its new track, one undo step, over its library's (0184)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    songIn (c, "PatchMap");
+    auto mapNamed = [] (const char* name)
+    {
+        ArticulationMap m;
+        m.name = name;
+        Articulation a, b;
+        a.name = "Long"; a.keyswitch = 24;
+        b.name = "Staccato"; b.keyswitch = 25;
+        m.articulations = { a, b };
+        return m;
+    };
+    librarydb::Database db;
+    librarydb::Entry e;
+    e.library = "Kalibre Synth";
+    e.delayMs = -45;
+    e.map = mapNamed ("The Library's Map");
+    db.entries = { e };
+    c.saveLibraryDatabase (db);
+    PluginDescription d;
+    CHECK (PluginManager::descriptionFor (synth(), d));
+
+    const auto patchMap = mapNamed ("OTSYS Violin 1 Attribute");
+    const Id t = c.addPluginOnNewTrack (d, "Violins I", {}, [patchMap] (Project& p, Id track) { patchmaps::putOn (p, track, patchMap); });
+    const auto* track = c.project.track (t);
+    CHECK (track != nullptr);
+    if (! track) return;
+    CHECK_EQ (track->name, std::string ("Violins I"));
+    const auto* m = c.project.articulationMap (track->articulationMap);
+    CHECK (m != nullptr && m->name == "OTSYS Violin 1 Attribute");   // the patch's, not the library's
+    CHECK (track->articulateByLength);
+    CHECK_EQ (track->delayMs, -45.0);                                // the library's delay still
+    // The new track, its map and By Length are one undo step (the library's delay its own).
+    c.undo();
+    c.undo();
+    CHECK (c.project.track (t) == nullptr);
+
+    // With no map of its own, the library's map as before.
+    const Id u = c.addPluginOnNewTrack (d, "Lead");
+    const auto* um = c.project.track (u) ? c.project.articulationMap (c.project.track (u)->articulationMap) : nullptr;
+    CHECK (um != nullptr && um->name == "The Library's Map");
 }
 
 TEST ("carry on in the same combination: the tracks playing the chosen note are chosen and armed for MIDI")

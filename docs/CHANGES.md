@@ -11,6 +11,32 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 10 December 2026
 
+- New: **a patch's articulation map**: right-click a patch in the Patches
+  tab, Articulation Map, for Kalibre's guesses from your Cubase expression
+  maps (Art Conductor's found by themselves), Choose a Map… or None; Link
+  This Library's Maps… for a whole library at once. **+ Track** then puts
+  the map on the new track with By Length on, one undo step (0184).
+- New: the browser's **Patches** tab: every patch of SINE Player, Kontakt
+  and Engine Player on this computer, read from each player's own list,
+  under a heading for each, with a search. **+ Track** (or a double-click)
+  puts the patch on a new track named after it, loaded, without opening the
+  player; the message line says when the player has it. SINE's track gets
+  SINE's articulations too (0183).
+- New: **UVI soundbanks** in the Patches tab, under UVI: each .ufs in UVI
+  Portal's folder. **+ Track** puts Falcon on a new track with the
+  soundbank's main preset, or Falcon's browser opened at its presets to
+  choose one (0183).
+- Changed: a plug-in added on a new track from the browser gets its
+  library's settings and, for SINE, its articulation map, as one added to
+  a chosen track always did (0183).
+- New: **a SINE track's articulation map from SINE itself**: every
+  articulation SINE has for the instrument, with its keyswitch, named
+  "Celli (SINE)"; made when SINE is added, and changed when you choose
+  another instrument in SINE's window. A map you chose yourself stays (0182).
+- New, a test: Track > Library Settings > **Load an .nki by Dropping It…**,
+  **…by Wrapping It…** and **…Both Ways, to Compare…**, for a Kontakt track:
+  an .nki loaded without opening Kontakt, the message line saying what each
+  way did. A dropped .nki loads at once the next time (0182).
 - Changed: **File > Export…** opens one window holding every export, in four
   groups (The Mix and its loudnesses, Tracks and Notes, For Other Programs,
   In One Go); a click starts that export as before. Clean Up MusicXML's

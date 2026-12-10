@@ -1,4 +1,5 @@
 #include "Browser.h"
+#include "PatchSources.h"
 #include "PluginPictures.h"
 
 #include <array>
@@ -208,6 +209,314 @@ struct Browser::PluginList : public ListBoxModel
     mutable Array<PluginDescription> types;
 };
 
+// Every sampler player's patches (0183), under a heading for each player that
+// folds away as the Plug-ins tab's do. A patch's "+ Track" puts it on a track of
+// its own; a double-click does too.
+struct Browser::PatchList : public ListBoxModel
+{
+    PatchList (Controller& ctrl) : c (ctrl) {}
+
+    struct Line { int heading = -1; int index = -1; int count = 0; };
+    std::vector<patches::Patch> all;
+    std::shared_ptr<patchmaps::Index> maps = std::make_shared<patchmaps::Index>();   // the maps folders' maps (0184)
+    patchmaps::Links links;                                                         // each patch's map, and the folders
+    std::function<void()> readAgain;                                                // the maps folders changed
+    std::unique_ptr<FileChooser> chooser;
+    std::vector<Line> lines;
+    std::array<bool, patches::players> shut {};
+    bool searching = false, reading = false, read = false;
+    String said;   // what was read, a line a player
+    ListBox* box = nullptr;
+
+    void filter (const String& text)
+    {
+        lines.clear();
+        searching = text.isNotEmpty();
+        const auto words = text.toStdString();
+        std::vector<int> by[patches::players];
+        for (int i = 0; i < (int) all.size(); ++i)
+            if (patches::matches (all[(size_t) i], words)) by[(int) all[(size_t) i].player].push_back (i);
+        for (int h = 0; h < patches::players; ++h)
+        {
+            if (by[h].empty()) continue;
+            lines.push_back ({ h, -1, (int) by[h].size() });
+            if (isShut (h)) continue;
+            for (int i : by[h]) lines.push_back ({ -1, i, 0 });
+        }
+    }
+
+    bool isShut (int h) const { return ! searching && shut[(size_t) h]; }
+
+    const patches::Patch* at (int row) const
+    {
+        if (row < 0 || row >= (int) lines.size() || lines[(size_t) row].index < 0) return nullptr;
+        return &all[(size_t) lines[(size_t) row].index];
+    }
+
+    int getNumRows() override { return (int) lines.size() + (lines.empty() ? 1 : 0); }
+
+    static int pillWidth() { return theme::px (58); }
+
+    void paintListBoxItem (int row, Graphics& g, int w, int h, bool selected) override
+    {
+        if (lines.empty())
+        {
+            g.setColour (theme::textSecondary);
+            g.setFont (theme::font (theme::smallPoints));
+            g.drawFittedText (reading ? String ("Reading the players' lists") + String::fromUTF8 ("\xe2\x80\xa6")
+                              : read ? (searching ? String ("No patch has those words.") : String ("No players' patches found."))
+                                     : String(), 8, 0, w - 16, h, Justification::centredLeft, 2);
+            return;
+        }
+        if (row < 0 || row >= (int) lines.size()) return;
+        const auto& line = lines[(size_t) row];
+        if (line.heading >= 0)
+        {
+            const bool open = ! isShut (line.heading);
+            const float s = (float) theme::px (8), cx = 8.0f + s * 0.5f, cy = (float) h - (float) theme::px (9);
+            Path tri;
+            if (open) tri.addTriangle (cx - s * 0.5f, cy - s * 0.3f, cx + s * 0.5f, cy - s * 0.3f, cx, cy + s * 0.4f);
+            else tri.addTriangle (cx - s * 0.3f, cy - s * 0.5f, cx - s * 0.3f, cy + s * 0.5f, cx + s * 0.4f, cy);
+            g.setColour (searching ? theme::textSecondary : theme::text);
+            g.fillPath (tri);
+            const int x = 8 + theme::px (8) + theme::px (6);
+            g.setColour (theme::text);
+            g.setFont (theme::font (theme::bodyPoints, true));
+            g.drawText (patches::playerName ((patches::Player) line.heading), x, 0, w - 60 - x, h, Justification::bottomLeft, true);
+            g.setColour (theme::textSecondary);
+            g.setFont (theme::font (theme::smallPoints));
+            g.drawText (String (line.count), w - 60, 0, 52, h, Justification::bottomRight, false);
+            g.setColour (theme::rule);
+            g.fillRect (8, h - 1, w - 16, 1);
+            return;
+        }
+        const auto* p = at (row);
+        if (! p) return;
+        if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
+        const int textW = w - 16 - pillWidth() - 6;
+        g.setColour (theme::text);
+        g.setFont (theme::font());
+        g.drawText (String (p->name), 8, 0, textW, h * 3 / 5, Justification::bottomLeft, true);
+        g.setColour (theme::textSecondary);
+        g.setFont (theme::font (theme::smallPoints));
+        auto where = String (p->library) + (p->group.empty() ? String() : String::fromUTF8 (" \xe2\x80\xba ") + String (p->group));
+        // Its articulation map, when linked (0184), before where it is: it's what was chosen.
+        if (const auto map = mapOf (*p); map.isNotEmpty()) where = "Map: " + map + String::fromUTF8 ("  \xc2\xb7  ") + where;
+        g.drawText (where, 8, h * 3 / 5, textW, h * 2 / 5, Justification::topLeft, true);
+        // The one click to a track.
+        const auto pill = pillArea (w, h).toFloat();
+        g.setColour (theme::rule);
+        g.drawRoundedRectangle (pill.reduced (0.5f), pill.getHeight() * 0.5f, 1.0f);
+        g.setColour (theme::text);
+        g.drawText ("+ Track", pill.toNearestInt(), Justification::centred, false);
+    }
+
+    Rectangle<int> pillArea (int w, int h) const
+    {
+        const int ph = jmin (h - 8, theme::px (20));
+        return { w - 8 - pillWidth(), (h - ph) / 2, pillWidth(), ph };
+    }
+
+    void add (const patches::Patch& p) { patchsources::addOnNewTrack (c, p); }
+
+    void listBoxItemDoubleClicked (int row, const MouseEvent&) override
+    {
+        if (const auto* p = at (row)) add (*p);
+    }
+
+    void listBoxItemClicked (int row, const MouseEvent& e) override
+    {
+        if (row >= 0 && row < (int) lines.size() && lines[(size_t) row].heading >= 0)
+        {
+            if (! e.mods.isPopupMenu()) toggle (lines[(size_t) row].heading);
+            return;
+        }
+        const auto* found = at (row);
+        if (! found) return;
+        const auto p = *found;
+        if (! e.mods.isPopupMenu())
+        {
+            // The event is the row's own: "+ Track" is at its right.
+            if (box != nullptr && pillArea (box->getVisibleRowWidth(), box->getRowHeight()).contains (e.getPosition())) add (p);
+            return;
+        }
+        PopupMenu m;
+        m.addItem ("Add to a New Track", [this, p] { add (p); });
+        m.addSeparator();
+        m.addSubMenu ("Articulation Map", mapMenu (p));
+        m.addItem (ui::u8 ("Link This Library\xe2\x80\x99s Maps\xe2\x80\xa6"), ! maps->maps.empty(), false, [this, p] { linkLibrary (p); });
+        m.addSubMenu ("Maps Folders", foldersMenu());
+        m.addSeparator();
+        const File file (String (p.file));
+        m.addItem (ui::words().showInFiles, file.existsAsFile(), false, [file] { file.revealToUser(); });
+        m.showMenuAsync (PopupMenu::Options());
+    }
+
+    //==========================================================================
+    // Articulation maps linked to patches (0184).
+    String mapOf (const patches::Patch& p) const
+    {
+        const auto it = links.maps.find (patchmaps::keyOf (p));
+        return it == links.maps.end() ? String() : File (String (it->second)).getFileNameWithoutExtension();
+    }
+
+    void link (const patches::Patch& p, const String& mapPath)
+    {
+        if (mapPath.isEmpty()) links.maps.erase (patchmaps::keyOf (p));
+        else links.maps[patchmaps::keyOf (p)] = mapPath.toStdString();
+        patchsources::saveLinks (c, links);
+        if (box) box->repaint();
+    }
+
+    PopupMenu mapMenu (const patches::Patch& p)
+    {
+        PopupMenu m;
+        const auto key = patchmaps::keyOf (p);
+        const auto it = links.maps.find (key);
+        const String current = it == links.maps.end() ? String() : String (it->second);
+        if (current.isNotEmpty()) m.addItem (File (current).getFileNameWithoutExtension(), true, true, [] {});
+        if (maps->maps.empty())
+        {
+            m.addItem (ui::u8 ("Add a Maps Folder\xe2\x80\xa6"), [this] { addFolder(); });
+        }
+        else
+        {
+            bool sure = false;
+            const auto guesses = patchmaps::guesses (p, *maps, 6, &sure);
+            if (! guesses.empty())
+            {
+                m.addSectionHeader (sure ? "Kalibre's Guess" : "Kalibre's Guesses");
+                for (int i : guesses)
+                {
+                    const auto& f = maps->maps[(size_t) i];
+                    const String path (f.path);
+                    if (path == current) continue;
+                    m.addItem (String (f.name) + "   (" + String (f.folders).fromLastOccurrenceOf ("/", false, false) + ")", [this, p, path] { link (p, path); });
+                }
+            }
+            else m.addItem ("No map has this library's and patch's names", false, false, [] {});
+        }
+        m.addSeparator();
+        m.addItem (ui::u8 ("Choose a Map\xe2\x80\xa6"), [this, p] { chooseMap (p); });
+        m.addItem ("None", current.isNotEmpty(), false, [this, p] { link (p, {}); });
+        return m;
+    }
+
+    void chooseMap (const patches::Patch& p)
+    {
+        File start = links.folders.empty() ? File::getSpecialLocation (File::userHomeDirectory) : File (String (links.folders.front()));
+        chooser = std::make_unique<FileChooser> ("Choose the articulation map for " + String (p.name), start, "*.expressionmap;*.plist;*.reabank");
+        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this, p] (const FileChooser& fc)
+        {
+            const auto f = fc.getResult();
+            if (! f.existsAsFile()) return;
+            if (! patchsources::readMap (f)) return c.say (f.getFileName() + " isn't an articulation map Kalibre can read.", true);
+            link (p, f.getFullPathName());
+            c.say (String (p.name) + "'s articulation map is " + f.getFileNameWithoutExtension() + ".");
+        });
+    }
+
+    PopupMenu foldersMenu()
+    {
+        PopupMenu m;
+        for (auto& f : links.folders)
+        {
+            const String folder (f);
+            m.addItem ("Stop Looking in " + File (folder).getFileName(), [this, folder]
+            {
+                links.folders.erase (std::remove (links.folders.begin(), links.folders.end(), folder.toStdString()), links.folders.end());
+                patchsources::saveLinks (c, links);
+                if (readAgain) readAgain();
+            });
+        }
+        if (! links.folders.empty()) m.addSeparator();
+        m.addItem (ui::u8 ("Add a Maps Folder\xe2\x80\xa6"), [this] { addFolder(); });
+        return m;
+    }
+
+    void addFolder()
+    {
+        chooser = std::make_unique<FileChooser> ("Choose a folder of articulation maps (Cubase expression maps)",
+                                                 File::getSpecialLocation (File::userHomeDirectory).getChildFile ("Downloads"));
+        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories, [this] (const FileChooser& fc)
+        {
+            const auto f = fc.getResult();
+            if (! f.isDirectory()) return;
+            if (std::find (links.folders.begin(), links.folders.end(), f.getFullPathName().toStdString()) == links.folders.end())
+                links.folders.push_back (f.getFullPathName().toStdString());
+            patchsources::saveLinks (c, links);
+            if (readAgain) readAgain();
+        });
+    }
+
+    // Every patch of the library without a map, given Kalibre's guess: shown first, to link the
+    // sure ones or every guess.
+    void linkLibrary (const patches::Patch& of)
+    {
+        struct Pick { patches::Patch patch; String map; bool sure; };
+        std::vector<Pick> picks;
+        int unmatched = 0;
+        for (auto& p : all)
+        {
+            if (p.player != of.player || p.library != of.library || links.maps.count (patchmaps::keyOf (p))) continue;
+            bool sure = false;
+            const auto g = patchmaps::guesses (p, *maps, 1, &sure);
+            if (g.empty()) { ++unmatched; continue; }
+            picks.push_back ({ p, String (maps->maps[(size_t) g.front()].path), sure });
+        }
+        const int sureCount = (int) std::count_if (picks.begin(), picks.end(), [] (const Pick& k) { return k.sure; });
+        if (picks.empty())
+            return c.say ("Kalibre has no guesses for " + String (of.library).quoted() + "'s patches without maps"
+                          + (unmatched > 0 ? String (" (") + String (unmatched) + " have none)." : String (".")));
+        String text;
+        int shown = 0;
+        for (auto& k : picks)
+        {
+            if (++shown > 60) { text << String::fromUTF8 ("\xe2\x80\xa6" "and ") << String ((int) picks.size() - 60) << " more.\n"; break; }
+            text << (k.sure ? String::fromUTF8 ("\xe2\x9c\x93 ") : String ("? ")) << String (k.patch.name) << String::fromUTF8 ("  \xe2\x86\x92  ")
+                 << File (k.map).getFileNameWithoutExtension() << "\n";
+        }
+        auto* w = new AlertWindow ("Link " + String (of.library) + String::fromUTF8 ("\xe2\x80\x99s maps?"),
+                                   String ((int) picks.size()) + " of its patches without a map have a guess; Kalibre is sure of the "
+                                   + String (sureCount) + String::fromUTF8 (" marked \xe2\x9c\x93.")
+                                   + (unmatched > 0 ? " " + String (unmatched) + " have no guess." : String())
+                                   + " A link can be changed with a right-click.",
+                                   MessageBoxIconType::NoIcon);
+        w->addTextBlock (text);
+        w->addButton ("Link the Sure Ones (" + String (sureCount) + ")", 1, KeyPress (KeyPress::returnKey));
+        w->addButton ("Link Every Guess (" + String ((int) picks.size()) + ")", 2);
+        w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+        ui::present (w, ModalCallbackFunction::create ([this, picks, library = String (of.library)] (int r)
+        {
+            if (r == 0) return;
+            int linked = 0;
+            for (auto& k : picks)
+                if (r == 2 || k.sure) { links.maps[patchmaps::keyOf (k.patch)] = k.map.toStdString(); ++linked; }
+            patchsources::saveLinks (c, links);
+            if (box) box->repaint();
+            c.say ("Linked " + String (linked) + " of " + library.quoted() + String::fromUTF8 ("\xe2\x80\x99s patches to their articulation maps."));
+        }), true);
+    }
+
+    std::function<void()> onToggled;
+    void toggle (int h)
+    {
+        if (searching) return;
+        shut[(size_t) h] = ! shut[(size_t) h];
+        if (onToggled) onToggled();
+    }
+
+    String getNameForRow (int row) override
+    {
+        if (row >= 0 && row < (int) lines.size() && lines[(size_t) row].heading >= 0)
+            return String (patches::playerName ((patches::Player) lines[(size_t) row].heading)) + (isShut (lines[(size_t) row].heading) ? ", folded" : "");
+        const auto* p = at (row);
+        return p ? String (p->name) + ", " + String (p->library) : String();
+    }
+
+    Controller& c;
+};
+
 struct Browser::PresetList : public ListBoxModel
 {
     PresetList (Controller& ctrl) : c (ctrl) {}
@@ -280,7 +589,7 @@ struct Browser::PresetList : public ListBoxModel
 Browser::Browser (Controller& ctrl) : c (ctrl)
 {
     setTitle ("Browser");
-    for (auto* b : { &pluginsTab, &presetsTab, &filesTab, &audioTab })
+    for (auto* b : { &pluginsTab, &presetsTab, &patchesTab, &filesTab, &audioTab })
     {
         b->setRadioGroupId (3);
         b->setClickingTogglesState (true);
@@ -297,6 +606,7 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
                                       : String ("Everything plays on one core, one track after another."));
     };
     presetsTab.onClick = [this] { showTab (Tab::Presets); };
+    patchesTab.onClick = [this] { showTab (Tab::Patches); };
     addAndMakeVisible (search);
     search.setTextToShowWhenEmpty ("Search", theme::textSecondary);
     search.setTitle ("Search");
@@ -308,6 +618,8 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
         sounds->setFilter (search.getText());
         presets->refresh (search.getText());
         presetBox.updateContent();
+        patches->filter (search.getText());
+        patchBox.updateContent();
         repaint();
     };
     addAndMakeVisible (scan);
@@ -331,6 +643,16 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     presetBox.setRowHeight (theme::px (34));
     presetBox.setTitle ("Presets");
     addChildComponent (presetBox);
+    patches = std::make_unique<PatchList> (c);
+    patches->box = &patchBox;
+    patches->onToggled = [this] { patches->filter (search.getText()); patchBox.updateContent(); patchBox.repaint(); };
+    patches->readAgain = [this] { readPatches(); };
+    patchBox.setModel (patches.get());
+    patchBox.setRowHeight (theme::px (34));
+    patchBox.setTitle ("Patches");
+    addChildComponent (patchBox);
+    addChildComponent (readAgain);
+    readAgain.onClick = [this] { readPatches(); };
     c.addChangeListener (this);
 
     c.engine.plugins().known().addChangeListener (this);
@@ -346,6 +668,7 @@ void Browser::visibilityChanged()
 
 Browser::~Browser()
 {
+    *alive = false;
     c.removeChangeListener (this);
     c.engine.plugins().known().removeChangeListener (this);
     pictures::changes().removeChangeListener (this);
@@ -359,6 +682,41 @@ void Browser::refreshPlugins()
     plugins->filter (search.getText());
     pluginBox.updateContent();
     pluginBox.repaint();
+}
+
+void Browser::readPatches()
+{
+    if (patches->reading) return;
+    patches->reading = true;
+    readAgain.setEnabled (false);
+    patchBox.updateContent();
+    patchBox.repaint();
+    // The databases and the drives are read off the message thread: seconds, the first time.
+    patches->links = patchsources::loadLinks (c);
+    Thread::launch ([this, alive = alive, folders = patches->links.folders]
+    {
+        auto found = std::make_shared<patchsources::Found> (patchsources::scan (folders));
+        MessageManager::callAsync ([this, alive, found]
+        {
+            if (! *alive) return;
+            patches->all = std::move (found->patches);
+            patches->maps = std::make_shared<patchmaps::Index> (std::move (found->maps));
+            if (found->mapsFolderFound.isNotEmpty())   // Art Conductor's, found: kept as the maps folder
+            {
+                patches->links.folders.push_back (found->mapsFolderFound.toStdString());
+                patchsources::saveLinks (c, patches->links);
+            }
+            patches->reading = false;
+            patches->read = true;
+            patches->said = found->said.joinIntoString (" ");
+            readAgain.setEnabled (true);
+            patches->filter (search.getText());
+            patchBox.updateContent();
+            patchBox.repaint();
+            c.say ("Patches: " + patches->said + (patches->links.maps.empty() ? String()
+                       : " " + String ((int) patches->links.maps.size()) + " patches linked to maps."), false, false, false);
+        });
+    });
 }
 
 std::array<bool, 3> Browser::shutHeadings() const { return plugins->shut; }
@@ -389,6 +747,7 @@ Browser::Tab Browser::tabFromNumber (int n)
         case 1: return Tab::Files;
         case 2: return Tab::Audio;
         case 4: return Tab::Presets;
+        case 6: return Tab::Patches;
         default: return Tab::Plugins;   // 3 and 5 were Studio and Keys, windows of their own now
     }
 }
@@ -401,13 +760,17 @@ void Browser::showTab (Tab t)
     filesTab.setToggleState (t == Tab::Files, dontSendNotification);
     audioTab.setToggleState (t == Tab::Audio, dontSendNotification);
     presetsTab.setToggleState (t == Tab::Presets, dontSendNotification);
+    patchesTab.setToggleState (t == Tab::Patches, dontSendNotification);
+    patchBox.setVisible (t == Tab::Patches);
+    readAgain.setVisible (t == Tab::Patches);
+    if (t == Tab::Patches && ! patches->read) readPatches();
     presetBox.setVisible (t == Tab::Presets);
     if (t == Tab::Presets) { presets->refresh (search.getText()); presetBox.updateContent(); }
     pluginBox.setVisible (t == Tab::Plugins);
     scan.setVisible (t == Tab::Plugins);
     picturesButton.setVisible (t == Tab::Plugins);
     sounds->setVisible (t == Tab::Files);
-    search.setVisible (t == Tab::Plugins || t == Tab::Files || t == Tab::Presets);
+    search.setVisible (t != Tab::Audio);
     cores.setVisible (t == Tab::Audio);
     cores.setToggleState (c.engine.isParallel(), dontSendNotification);
     cores.setButtonText ("Use Every Core (" + String (ParallelGraph::coresToUse()) + ")");
@@ -431,15 +794,16 @@ void Browser::paint (Graphics& g)
 void Browser::resized()
 {
     auto r = getLocalBounds().reduced (theme::px (8));
-    // Two rows of two.
+    // A row of three, then two.
     auto placeRow = [&] (std::initializer_list<theme::HouseButton*> row)
     {
         auto tabs = r.removeFromTop (theme::px (24));
-        const int w = (tabs.getWidth() - 4) / 2;
+        const int n = (int) row.size();
+        const int w = (tabs.getWidth() - 4 * (n - 1)) / n;
         for (auto* b : row) { b->setBounds (tabs.removeFromLeft (w)); tabs.removeFromLeft (4); }
         r.removeFromTop (4);
     };
-    placeRow ({ &pluginsTab, &presetsTab });
+    placeRow ({ &pluginsTab, &presetsTab, &patchesTab });
     placeRow ({ &filesTab, &audioTab });
     r.removeFromTop (theme::px (8));
     if (tab != Tab::Audio)
@@ -452,12 +816,18 @@ void Browser::resized()
             picturesButton.setBounds (row.removeFromRight (picturesButton.idealWidth (theme::smallControl)));
             row.removeFromRight (4);
         }
+        if (tab == Tab::Patches)
+        {
+            readAgain.setBounds (row.removeFromRight (readAgain.idealWidth (theme::smallControl)));
+            row.removeFromRight (4);
+        }
         search.setBounds (row);
         r.removeFromTop (theme::px (6));
     }
     pluginBox.setBounds (r);
     sounds->setBounds (r);
     presetBox.setBounds (r);
+    patchBox.setBounds (r);
     if (tab == Tab::Audio)
     {
         cores.setBounds (r.removeFromTop (theme::px (26)).withWidth (cores.idealWidth (theme::smallControl)));

@@ -163,7 +163,7 @@ Controller::Controller (Engine& e) : engine (e)
     if (studio.networkMidi) networkmidi::setEnabled (true);
    #endif
     engine.syncDevices.configure (studio);
-    engine.onDevicePluginChanged = [this] { dirty = true; };
+    engine.onDevicePluginChanged = [this] { dirty = true; lastSineCheck = 0; };   // and SINE's map looked at soon (0182)
     MorphProcessor::choosePlugin = nullptr;
     NoteSplitterProcessor::makeEditor = nullptr;
     newProject();
@@ -2530,26 +2530,32 @@ void Controller::addPlugin (Id track, const PluginDescription& d, std::optional<
     apply ("Add " + d.name, [&] (Project& p) { made = edit::addDevice (p, track, ref, role, position); });
     if (made && ! engine.instance (made))
         say (d.name + " couldn't be loaded.", true);
-    else if (made && role == DeviceRole::Instrument) applyLibrarySettings (track);   // its library's settings (0164)
+    else if (made && role == DeviceRole::Instrument) { applyLibrarySettings (track); followSine (true, track); }   // its library's settings (0164), SINE's map (0182)
     zoneTab = ZoneTab::Devices;
     sendChangeMessage();
 }
 
-Id Controller::addPluginOnNewTrack (const PluginDescription& d)
+Id Controller::addPluginOnNewTrack (const PluginDescription& d, const String& name, const std::string& state,
+                                    std::function<void (Project&, Id)> also)
 {
     const auto ref = PluginManager::refFor (d);
     const auto role = engine.plugins().roleOf (d);
+    const auto trackName = name.isNotEmpty() ? name : d.name;
     Id track = 0, made = 0;
     const Id after = focusTrack;
-    apply ("New Track with " + d.name, [&] (Project& p)
+    apply ("New Track with " + trackName, [&] (Project& p)
     {
-        track = edit::addTrack (p, TrackKind::Track, d.name.toStdString(), p.track (after) ? after : 0);
+        track = edit::addTrack (p, TrackKind::Track, trackName.toStdString(), p.track (after) ? after : 0);
         made = edit::addDevice (p, track, ref, role);
+        if (! state.empty())
+            if (auto* dev = p.device (made)) dev->state = state;   // the engine gives it to the plug-in as it's made
+        if (also) also (p, track);
     });
     if (track == 0) return 0;
     focusTrack = track;
     selectedTracks = { track };
     if (made && ! engine.instance (made)) say (d.name + " couldn't be loaded.", true);
+    else if (made && role == DeviceRole::Instrument) { applyLibrarySettings (track, true, ! also); followSine (true, track); }   // its library's settings (0164), SINE's map (0182)
     zoneTab = ZoneTab::Devices;
     sendChangeMessage();
     return track;
@@ -2640,7 +2646,7 @@ void Controller::addBuiltIn (Id track, const PluginRef& ref, DeviceRole role)
         return;
     }
     apply ("Add " + String (ref.name), [&] (Project& p) { edit::addDevice (p, track, ref, role); });
-    if (role == DeviceRole::Instrument) applyLibrarySettings (track);   // its library's settings (0164)
+    if (role == DeviceRole::Instrument) { applyLibrarySettings (track); followSine (true, track); }   // its library's settings (0164), SINE's map (0182)
     zoneTab = ZoneTab::Devices;
     sendChangeMessage();
 }
@@ -3232,6 +3238,12 @@ void Controller::timerCallback()
     {
         lastBackup = now;
         if (dirty) backup();
+    }
+    // SINE's map follows an instrument changed in its window (0182).
+    if (now - lastSineCheck > 2000 && ! wasRecording)
+    {
+        lastSineCheck = now;
+        followSine (false);
     }
     // Follow playback: the cursor stays where Play started; the view follows the playhead.
     static bool lastPlaying = false;

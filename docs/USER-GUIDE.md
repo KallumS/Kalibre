@@ -2014,6 +2014,78 @@ track.
 
 ![By Length on: the violas' chords outlined Sustain, the run's short notes spiccato](guide/by-length.png)
 
+**SINE makes its own map**: when you add SINE Player to a track, the track
+gets an articulation map from SINE itself, named after the instrument
+("Celli (SINE)"): every articulation SINE has for it, in SINE's order, with
+the keyswitch SINE uses. Choose another instrument in SINE's window and the
+map follows within a couple of seconds; the message line says so, and
+⌘Z puts the old one back. With several instruments in one SINE, each one's
+articulations are on its own channel. A map you chose yourself is never
+replaced.
+
+### Every patch, a click from a track
+
+The browser's **Patches** tab lists every patch of SINE Player, Kontakt and
+Engine Player on your Mac, and every UVI soundbank, each player under its own heading (click a
+heading to fold it away). Under each patch's name is its library. Type in
+**Search** to find patches by any words in their name, library or bank:
+"violins legato", "albion gut".
+
+![The Patches tab](guide/patches.png)
+
+- **+ Track**, or a double-click on a patch: a new track after the chosen
+  one, named after the patch, with its player on it and the patch loaded.
+  You don't have to open the player. The message line says when the player
+  has it; for SINE, the track's articulations come from SINE too. ⌘Z takes
+  the track away.
+- Right-click a patch: **Add to a New Track**, or show its file in Finder.
+- **Look Again**: read the players' lists again, after installing more.
+
+**A patch's articulation map**: link a patch to one of your Cubase
+expression maps once, and every track you make with it gets that map, with
+**By Length** on, so its notes play the right articulations straight away.
+
+- Kalibre finds Art Conductor's maps by itself (a folder like "Art
+  Conductor Cubase" in Downloads, Documents or Music). For other maps,
+  right-click any patch, **Maps Folders > Add a Maps Folder…**.
+- Right-click a patch, **Articulation Map**: Kalibre's guesses, the best
+  first (from the patch's own library only), **Choose a Map…** for any map
+  file, or **None**. A linked patch shows "Map: …" under its name.
+- **Link This Library's Maps…** lists Kalibre's guess for each of the
+  library's patches that has no map yet, ✓ where it's sure. **Link the Sure
+  Ones** or **Link Every Guess**; change any of them later with a right-click.
+- The links are kept for every song. A library's settings (Track > Library
+  Settings) still set its delay and range, but the patch's own map wins.
+
+Kontakt loads a patch the first time by opening its window out of sight and
+dropping the .nki on it, which takes a few seconds; after that, the same
+.nki loads at once.
+
+Under **UVI** are your soundbanks (the .ufs files in UVI Portal's folder),
+not each preset inside them: a soundbank keeps its presets' names to itself.
+**+ Track** puts Falcon on a new track named after the soundbank, with its
+main preset (the one with the soundbank's own name, when it has one). When
+it hasn't, the message line says so: open Falcon, and its browser is already
+showing that soundbank's presets; double-click one.
+
+### Loading an .nki without opening Kontakt (a test)
+
+For a track whose instrument is Kontakt, **Track > Library Settings** has
+three items to try, each asking for an .nki:
+
+- **Load an .nki by Dropping It…**: Kontakt's window is opened where you
+  can't see it, the .nki is dropped on it as Finder would, and Kalibre waits
+  for Kontakt to load it (up to 30 seconds). What Kontakt then keeps is
+  remembered, so the same .nki loads at once next time.
+- **Load an .nki by Wrapping It…**: the .nki is handed to Kontakt as its
+  settings, to see whether Kontakt takes it.
+- **Load an .nki Both Ways, to Compare…**: Wrapping first, then Kontakt put
+  back, then Dropping.
+
+The message line says what each way did (and how big Kontakt's settings
+were before and after). ⌘Z takes the load back. Dropping works on the Mac
+only, for now.
+
 ### The Articulation Manager
 
 **File > Articulation Manager…**, in a window of its own.
@@ -2412,7 +2484,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Arm for Recording Audio / MIDI / Audio and MIDI / MIDI Input | |
 | Carry On in the Same Combination | |
 | Playable Range… | |
-| Library Settings ▸ | |
+| Library Settings ▸ (and the .nki tests for Kontakt) | |
 | Load Instruments Only When Needed | |
 | Freeze Tracks When the Computer Is Busy | |
 | Articulation Maps ▸ | |

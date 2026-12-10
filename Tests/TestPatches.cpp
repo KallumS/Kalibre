@@ -1,0 +1,131 @@
+// Sampler players' patches (decision 0183): the list, and the states that load one.
+#include "Check.h"
+#include "Patches.h"
+#include "Players.h"
+
+#include <string>
+
+using namespace kal;
+using namespace kal::patches;
+
+namespace
+{
+std::string le (std::uint32_t v)
+{
+    std::string s;
+    for (int i = 0; i < 4; ++i) s += (char) ((v >> (8 * i)) & 0xff);
+    return s;
+}
+
+std::string block (const std::string& tag, const std::string& body) { return tag + le ((std::uint32_t) body.size()) + body; }
+std::string strnBlock (const std::string& text, std::uint32_t n) { return block ("strn", le (n) + le ((std::uint32_t) text.size()) + text); }
+
+// An .epi as Engine's libraries hold one: an "inst" block whose first text is its configuration.
+std::string epi (const std::string& config, const std::string& more)
+{
+    return block ("inst", std::string ("\xf5\x03", 2) + std::string (18, '\0') + strnBlock (config, 2) + more);
+}
+
+// Engine's state as its VST3 gives it, shaped as the one in the musician's song.
+std::string engineFrom (const std::string& inst, const std::string& path)
+{
+    const std::string keys = block ("e3ed", std::string (16, '\x01')) + block ("e3hp", std::string (32, '\x02')) + block ("e3hp", std::string (32, '\x03'));
+    const std::string body = std::string ("\xe8\x03\0\0", 4) + std::string (8, '\0') + inst + strnBlock (path, 0) + keys;
+    const std::string trailer = std::string (8, '\0') + "JUCEPrivateData";
+    return fxbAround (block ("eaep", body) + trailer, "Engt", 0x00010600, 0);
+}
+} // namespace
+
+TEST ("patches: a search finds every word, anywhere, case ignored")
+{
+    const Patch p { Player::Kontakt, "a - GUT - Main Techniques", "Albion Solstice", "The Solstice Orchestra > The Gut Circle", "/x.nki", "" };
+    CHECK (matches (p, ""));
+    CHECK (matches (p, "gut albion"));
+    CHECK (matches (p, "ORCHESTRA techniques"));
+    CHECK (matches (p, "kontakt"));
+    CHECK (! matches (p, "gut sine"));
+}
+
+TEST ("patches: listed by player, library and group, each group in the order it came")
+{
+    std::vector<Patch> list {
+        { Player::Engine, "Anvil", "Dark Era 2", "Percussion", "/a.epi", "" },
+        { Player::Kontakt, "b", "Albion", "", "/b.nki", "" },
+        { Player::Sine, "Violins I", "Berlin Symphonic Strings", "", "", "744" },
+        { Player::Sine, "Celli", "Berlin Symphonic Strings", "", "", "747" },
+        { Player::Sine, "Horn", "Berlin Brass", "", "", "1" },
+    };
+    sort (list);
+    CHECK_EQ (list[0].name, std::string ("Horn"));
+    CHECK_EQ (list[1].name, std::string ("Violins I"));   // SINE's order, not A to Z
+    CHECK_EQ (list[2].name, std::string ("Celli"));
+    CHECK_EQ (list[3].name, std::string ("b"));
+    CHECK_EQ (list[4].name, std::string ("Anvil"));
+}
+
+TEST ("patches: SINE's state names the instrument by its id, in SINE's own shape")
+{
+    const auto state = sineState ("744", "Violins \"I\"");
+    CHECK_EQ (state.substr (0, 4), std::string ("VstW"));
+    CHECK_EQ (state.substr (16, 4), std::string ("CcnK"));
+    CHECK_EQ (state.substr (24, 4), std::string ("FBCh"));
+    CHECK_EQ (state.substr (32, 4), std::string ("D355"));
+    // Read back as Kalibre reads SINE's own states (0182).
+    const auto ins = players::sineInstruments (state);
+    CHECK_EQ (ins.size(), size_t (1));
+    CHECK_EQ (ins[0].id, std::string ("744"));
+    CHECK_EQ (ins[0].title, std::string ("Violins \"I\""));
+    CHECK_EQ (ins[0].channel, 1);
+    CHECK (players::sineJson (players::wrapVst3Component (state)).find ("\"744\"") != std::string::npos);
+    const auto chunk = fxbChunk (state);
+    CHECK (! chunk.empty() && chunk.back() == '\n' && chunk.front() == '{');
+}
+
+TEST ("patches: Engine's state holds the .epi itself, its path, and the player's own settings kept")
+{
+    const auto anvil = epi ("engine.audio.dark.era.2/config/de2_perc_anvil.json", "anvil's zones");
+    const auto bell = epi ("engine.audio.dark.era.2/config/de2_perc_bell.json", "a bell's zones, longer");
+    CHECK_EQ (engineLibraryId (anvil), std::string ("engine.audio.dark.era.2"));
+    CHECK (engineLibraryId ("not one").empty());
+
+    const auto song = engineFrom (anvil, "engine.audio.dark.era.2/instruments/Percussion/Anvil.epi");
+    CHECK_EQ (enginePatchPath (song), std::string ("engine.audio.dark.era.2/instruments/Percussion/Anvil.epi"));
+    // The same patch again, from the song's own state, comes out as it was: nothing lost or added.
+    CHECK (engineState (anvil, "engine.audio.dark.era.2/instruments/Percussion/Anvil.epi", song) == song);
+
+    const auto made = engineState (bell, "engine.audio.dark.era.2/instruments/Percussion/Bell.epi", song);
+    CHECK_EQ (enginePatchPath (made), std::string ("engine.audio.dark.era.2/instruments/Percussion/Bell.epi"));
+    CHECK (made.find ("a bell's zones, longer") != std::string::npos);
+    CHECK (made.find ("anvil's zones") == std::string::npos);
+    CHECK (made.find (std::string (32, '\x03')) != std::string::npos);   // each key's settings kept
+    CHECK (made.find ("JUCEPrivateData") != std::string::npos);
+    CHECK_EQ (made.substr (0, 4), std::string ("VstW"));
+
+    // With no other Engine state to take its settings from: the instrument and its path alone.
+    const auto alone = engineState (bell, "lib/instruments/Bell.epi");
+    CHECK_EQ (enginePatchPath (alone), std::string ("lib/instruments/Bell.epi"));
+    CHECK (engineState ("not an epi", "x").empty());
+}
+
+TEST ("patches: a UVI soundbank's state names its preset of the same name, and Falcon's browser opens there")
+{
+    CHECK (uviPlayable ("BeatBox Anthology 2.ufs"));
+    CHECK (! uviPlayable ("FalconResources.ufs"));
+    CHECK (! uviPlayable ("TagLibrary.ufs"));
+    CHECK (! uviPlayable ("notes.txt"));
+    // As in the musician's song, from Falcon itself.
+    CHECK_EQ (uviPresetPath ("BeatBox Anthology 2"), std::string ("$BeatBox Anthology 2.ufs/Presets/BeatBox Anthology 2.uvip"));
+    const auto xml = uviXml ("Quadra - Metal & Wood", "/Volumes/Music/UVI/Quadra - Metal & Wood.ufs");
+    CHECK (xml.find ("ProgramPath=\"$Quadra - Metal &amp; Wood.ufs/Presets/Quadra - Metal &amp; Wood.uvip\"") != std::string::npos);
+    CHECK (xml.find ("<NeededFS Source=\"/Volumes/Music/UVI/Quadra - Metal &amp; Wood.ufs\"/>") != std::string::npos);
+    CHECK (xml.find ("Value=\"$Quadra - Metal &amp; Wood.ufs/Presets/\"") != std::string::npos);
+    CHECK_EQ (xml.substr (0, 6), std::string ("<UVI4>"));
+    CHECK_EQ (xml.substr (xml.size() - 7), std::string ("</UVI4>"));
+
+    const auto state = uviState (xml, "zlib bytes");
+    CHECK_EQ (state.substr (32, 4), std::string ("Flcn"));
+    unsigned size = 0;
+    CHECK_EQ (uviCompressed (state, size), std::string ("zlib bytes"));
+    CHECK_EQ (size, (unsigned) xml.size());
+    CHECK (uviCompressed (sineState ("1", "x"), size).empty());
+}

@@ -4,6 +4,7 @@
 // Quick Sample Record, loading and freezing as needed.
 
 #include "Controller.h"
+#include "Players.h"
 
 #include "AudioFiles.h"
 #include "AudioTools.h"
@@ -498,7 +499,7 @@ String Controller::trackFootnote (Id track) const
     return {};
 }
 
-bool Controller::applyLibrarySettings (Id track, bool quietIfNone)
+bool Controller::applyLibrarySettings (Id track, bool quietIfNone, bool withMap)
 {
     const auto* t = project.track (track);
     if (! t) return false;
@@ -511,19 +512,48 @@ bool Controller::applyLibrarySettings (Id track, bool quietIfNone)
         if (! quietIfNone) say ("No library settings match " + String (t->name).quoted() + ". Set it up, then Track > Remember This Library's Settings.");
         return false;
     }
+    auto entry = *e;
+    if (! withMap) entry.map.reset();
     std::string said;
     {
         Project trial = project;
-        said = librarydb::apply (trial, track, *e);
+        said = librarydb::apply (trial, track, entry);
     }
     if (said.empty())
     {
-        if (! quietIfNone) say (String (t->name) + " has " + String (e->library).quoted() + "'s settings already.");
+        if (! quietIfNone) say (String (t->name) + " has " + String (entry.library).quoted() + "'s settings already.");
         return false;
     }
-    const auto entry = *e;
     apply ("Library Settings", [=] (Project& p) { librarydb::apply (p, track, entry); });
     say ("Library settings for " + String (entry.library).quoted() + ": " + String (said) + "." + (entry.notes.empty() ? String() : " " + String (entry.notes)), false, true);
+    return true;
+}
+
+bool Controller::followSine (bool everyTrack, Id onlyTrack)
+{
+    // Each SINE track's state, as SINE gives it now, read for its instruments and their
+    // keyswitches: tried on a copy first, so nothing changed makes no undo step.
+    std::vector<std::pair<Id, std::string>> states;
+    for (auto& t : project.tracks)
+    {
+        if (onlyTrack != 0 && t.id != onlyTrack) continue;
+        for (auto& d : t.devices)
+        {
+            if (d.role != DeviceRole::Instrument || ! d.active || ! players::isSine (d.plugin)) continue;
+            auto* inst = engine.instance (d.id);
+            if (! inst || (! everyTrack && inst->getActiveEditor() == nullptr)) continue;
+            if (auto s = engine.stateOf (d.id); ! s.empty()) states.emplace_back (t.id, std::move (s));
+            break;
+        }
+    }
+    if (states.empty()) return false;
+    Project trial = project;
+    std::vector<std::string> said;
+    for (auto& [track, state] : states)
+        if (auto s = players::followSine (trial, track, state); ! s.empty()) said.push_back (s);
+    if (said.empty()) return false;
+    apply ("SINE Articulations", [states] (Project& p) { for (auto& [track, state] : states) players::followSine (p, track, state); });
+    say ("Articulation map: " + String (said.front()) + (said.size() > 1 ? " (and " + String ((int) said.size() - 1) + " more tracks)" : String()) + ".", false, true);
     return true;
 }
 
