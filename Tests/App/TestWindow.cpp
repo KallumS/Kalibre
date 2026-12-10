@@ -488,6 +488,87 @@ TEST ("export: Export the Mix asks first, with Record the Tail and Export the Se
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
+TEST ("export: File > Export... is one item; its window holds every export, each opening as before (0181)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        MainComponent w (c);
+        w.setSize (1440, 900);
+        // The File menu has Export... and no other export of its own.
+        const auto bar = w.getMenuBarNames();
+        const auto file = w.getMenuForIndex (bar.indexOf ("File"), "File");
+        StringArray items;
+        for (PopupMenu::MenuItemIterator it (file); it.next();) items.add (it.getItem().text);
+        CHECK (items.contains (ui::u8 ("Export\xe2\x80\xa6")));
+        int exports = 0;
+        for (auto& i : items) if (i.startsWith ("Export")) ++exports;
+        CHECK_EQ (exports, 1);
+        CHECK (! items.contains ("Clean Up MusicXML's Timing"));
+        CHECK (items.contains (ui::u8 ("Import Final Cut XML\xe2\x80\xa6")));   // imports stay in the menu
+
+        auto asked = [&w]() -> AlertWindow*
+        {
+            for (auto* ch : w.getChildren()) if (auto* a = dynamic_cast<AlertWindow*> (ch)) return a;
+            return nullptr;
+        };
+        w.exportChoices();
+        auto* x = asked();
+        CHECK (x != nullptr);
+        if (x == nullptr) return;
+        CHECK_EQ (x->getName(), String ("Export"));
+        StringArray buttons;
+        ToggleButton* clean = nullptr;
+        Button* mix = nullptr;
+        std::function<void (Component&)> walk = [&] (Component& comp)
+        {
+            if (auto* t = dynamic_cast<ToggleButton*> (&comp)) { if (t->getButtonText() == "Clean Up MusicXML's Timing") clean = t; }
+            else if (auto* b = dynamic_cast<Button*> (&comp))
+            {
+                buttons.add (b->getButtonText());
+                if (b->getButtonText() == ui::u8 ("The Mix\xe2\x80\xa6")) mix = b;
+            }
+            for (auto* ch : comp.getChildren()) walk (*ch);
+        };
+        walk (*x);
+        for (auto* want : { "The Mix\xe2\x80\xa6", "For Streaming (-14 LUFS)\xe2\x80\xa6", "For Apple Music (-16 LUFS)\xe2\x80\xa6",
+                            "For Broadcast (-23 LUFS)\xe2\x80\xa6", "Every Track\xe2\x80\xa6", "MIDI\xe2\x80\xa6", "MusicXML\xe2\x80\xa6",
+                            "A DAWproject\xe2\x80\xa6", "Final Cut XML\xe2\x80\xa6", "Several at Once\xe2\x80\xa6", "The Export Queue\xe2\x80\xa6" })
+            CHECK (buttons.contains (ui::u8 (want)));
+        CHECK (buttons.contains ("Cancel"));
+        // The MusicXML tick is here now, and still the setting.
+        CHECK (clean != nullptr);
+        if (clean)
+        {
+            CHECK_EQ (clean->getToggleState(), c.cleanMusicXml);
+            clean->setToggleState (! c.cleanMusicXml, sendNotificationSync);
+            CHECK_EQ (clean->getToggleState(), c.cleanMusicXml);
+        }
+        // Choosing The Mix... closes it and asks what Export the Mix asked before.
+        CHECK (mix != nullptr);
+        if (mix) mix->triggerClick();
+        for (int i = 0; i < 100; ++i)
+        {
+            MessageManager::getInstance()->runDispatchLoopUntil (20);
+            if (auto* a = asked(); a && a->getName() == "Export the Mix") break;
+        }
+        auto* next = asked();
+        CHECK (next != nullptr);
+        if (next)
+        {
+            CHECK_EQ (next->getName(), String ("Export the Mix"));
+            next->exitModalState (0);
+        }
+        for (int i = 0; i < 100 && asked(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        CHECK (asked() == nullptr);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
 TEST ("lower zone: the clip launcher is gone; a workspace saved showing it opens on Devices (0098)")
 {
     theme::LookAndFeel look;

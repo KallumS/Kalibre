@@ -87,6 +87,11 @@ public:
     void exportAudioTo (bool stems, double loudnessTarget, bool ringOut, bool secondPass);
     void exportMidi();
     void exportBatch();
+    // File > Export...: one window holding every export (0181).
+    void exportChoices();
+    void exportMusicXml();
+    void exportDawProject();
+    void exportFinalCut();
     void songDetails();
     void setTextSize (float);
     void setTheme (int index);   // View > Themes (decision 0132)

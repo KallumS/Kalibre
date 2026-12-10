@@ -2174,23 +2174,32 @@ autosave or a backup doesn't write it either; only a save does.
 | **Import MusicXML…** | `.musicxml`, `.xml`, `.mxl`: each part becomes a track, with the tempo and key. |
 | **Open a DAWproject…** | A song from Bitwig, Studio One, Cubase or another program, as a new song: tracks, folders, returns, the mix, sends, tempo, time signatures, markers, clips, plug-ins by name, automation and warping. |
 | **Import DAWproject Tracks…** | Another program's song added to the one that's open: its tracks, folders and returns, with their clips, plug-ins, sends and automation, after this song's tracks and chosen. Its clips land on the same bars and beats; this song's tempo, key, markers and master stay (if the tempos differ, the message line says so: audio that isn't warped may not line up). Its returns come in as its own, even one with a name this song has. A folder this song already has by name, where it would go (Strings, or Strings > Divisi), takes its tracks: import several songs and their strings all land in one Strings folder, at its end. One undo step. |
-| **Import Video…** | `.mov`, `.mp4`, `.m4v`. |
 | **Import Final Cut XML…** | Clips placed as they were. |
+| **Import Video…** | `.mov`, `.mp4`, `.m4v`. |
 
 ### Export
 
-Exports cover the loop range when the loop is on, otherwise the whole song.
+**File > Export…** opens one window holding every export, in four groups.
+Click one: the window closes and that export asks what it asked before
+(where the file goes, and for the mix, the two ticks below). Exports cover
+the loop range when the loop is on, otherwise the whole song. ⇧⌘E still
+exports the mix straight away.
 
-| Menu item | Makes |
-| --- | --- |
-| **Export the Mix…** (⇧⌘E) | WAV, AIFF, FLAC or MP3 (320 kb/s), by the name you give it. 16, 24 or 32-bit, with dither where it's fewer bits. The whole song is from the start to the bar line after the last clip (the loop, when it's on). |
-| **Export the Mix at a Loudness** | **For Streaming (-14 LUFS)**, **For Apple Music (-16 LUFS)**, **For Broadcast (-23 LUFS)**. |
-| **Export Every Track…** | A file per track (stems). |
-| **Export MIDI…** | A MIDI file. |
-| **Export MusicXML…** | For Dorico, MuseScore, Sibelius or Finale. |
-| **Export a DAWproject…** | For Bitwig, Studio One, Cubase and others. |
-| **Export Several at Once…** | Tick what you want (The Mix as WAV, The Mix as MP3, Every Track as WAV, The MIDI, The Mix at -14 LUFS, and the two below) and choose a folder. |
-| **Export Final Cut XML…** | The audio clips, for Final Cut, Resolve, Premiere or Logic. |
+![File > Export…: every export in one window](guide/export-window.png)
+
+| Group | Button | Makes |
+| --- | --- | --- |
+| The Mix | **The Mix…** (⇧⌘E) | WAV, AIFF, FLAC or MP3 (320 kb/s), by the name you give it. 16, 24 or 32-bit, with dither where it's fewer bits. The whole song is from the start to the bar line after the last clip (the loop, when it's on). |
+| | **For Streaming (-14 LUFS)…**, **For Apple Music (-16 LUFS)…**, **For Broadcast (-23 LUFS)…** | The mix, made as loud as that. |
+| Tracks and Notes | **Every Track…** | A file per track (stems). |
+| | **MIDI…** | A MIDI file. |
+| | **MusicXML…** | For Dorico, MuseScore, Sibelius or Finale. Beside it, **Clean Up MusicXML's Timing** (below). |
+| For Other Programs | **A DAWproject…** | For Bitwig, Studio One, Cubase and others. |
+| | **Final Cut XML…** | The audio clips, for Final Cut, Resolve, Premiere or Logic. |
+| In One Go | **Several at Once…** | Tick what you want (The Mix as WAV, The Mix as MP3, Every Track as WAV, The MIDI, The Mix at -14 LUFS, and the two below) and choose a folder. |
+| | **The Export Queue…** | The exports you make each time, kept with the song (below). |
+
+**Cancel** (or Esc) closes it with nothing exported.
 
 While a file is written, the message line counts up ("Exporting… 42%").
 
@@ -2214,7 +2223,7 @@ Both together: the second pass, then its tail.
 
 ### The export queue
 
-**File > Export Queue…** keeps the exports you make each time with the song.
+**File > Export… > The Export Queue…** keeps the exports you make each time with the song.
 Its window stays one size and its buttons stay where they are, however long
 the queue: the list scrolls.
 
@@ -2235,7 +2244,7 @@ then **Export Everything…** into a folder, every time it changes. What:
   with loop points in the WAV; and the range with its tail beside it, for
   game middleware that joins them itself.
 
-**File > Clean Up MusicXML's Timing** (on): MusicXML is written beat by beat
+**Clean Up MusicXML's Timing** (on, in File > Export…, beside MusicXML…): MusicXML is written beat by beat
 as straight notes or triplets, whichever you played nearer, with the CC1
 line's dynamics and hairpins. Off, notes are squared to 1/32s as before.
 
@@ -2345,19 +2354,10 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Import MusicXML… | |
 | Open a DAWproject… | |
 | Import DAWproject Tracks… | |
+| Import Final Cut XML… | |
 | Import Video… | |
 | Remove the Video | |
-| Export the Mix… | ⇧⌘E |
-| Export the Mix at a Loudness ▸ | |
-| Export Every Track… | |
-| Export MIDI… | |
-| Export MusicXML… | |
-| Export a DAWproject… | |
-| Export Several at Once… | |
-| Export Queue… | |
-| Clean Up MusicXML's Timing | |
-| Export Final Cut XML… | |
-| Import Final Cut XML… | |
+| Export… | (⇧⌘E: the mix) |
 
 ### Edit
 
@@ -2700,8 +2700,8 @@ settings ([Runs](#runs)). With Select, a chosen run's ends drag too.
   back.
 - **Files are missing.** File > **Relink Missing Files…** and choose the
   folder they're in.
-- **Something's too quiet or loud on export.** File > Export the Mix at a
-  Loudness.
+- **Something's too quiet or loud on export.** File > Export… and one of
+  the loudness buttons (For Streaming, For Apple Music, For Broadcast).
 - **It sounds different with Use Every Core.** It shouldn't: switch it off in
   the Audio tab, and say which plug-in.
 - **Undo.** Every gesture is one step: ⌘Z, or **Undo** beside the message.

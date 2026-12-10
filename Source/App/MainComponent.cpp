@@ -1,5 +1,6 @@
 #include "MainComponent.h"
 #include "FilePanels.h"
+#include "OrchestraDialogs.h"
 
 namespace kal
 {
@@ -785,6 +786,141 @@ void MainComponent::exportBatch()
             c.exportBatch (fc.getResult().getChildFile (song + " " + Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M")), b);
         });
     }), true);
+}
+
+// File > Export... (0181): every export in one window, in four groups, instead
+// of a long run of the File menu. A button closes it and starts that export,
+// which asks what it asked before.
+namespace
+{
+struct ExportChoices : Component
+{
+    struct Group { const char* heading; std::vector<std::pair<const char*, int>> choices; };
+    static const std::vector<Group>& groups()
+    {
+        static const std::vector<Group> g {
+            { "The Mix",            { { "The Mix\xe2\x80\xa6", 1 }, { "For Streaming (-14 LUFS)\xe2\x80\xa6", 2 },
+                                      { "For Apple Music (-16 LUFS)\xe2\x80\xa6", 3 }, { "For Broadcast (-23 LUFS)\xe2\x80\xa6", 4 } } },
+            { "Tracks and Notes",   { { "Every Track\xe2\x80\xa6", 5 }, { "MIDI\xe2\x80\xa6", 6 }, { "MusicXML\xe2\x80\xa6", 7 } } },
+            { "For Other Programs", { { "A DAWproject\xe2\x80\xa6", 8 }, { "Final Cut XML\xe2\x80\xa6", 9 } } },
+            { "In One Go",          { { "Several at Once\xe2\x80\xa6", 10 }, { "The Export Queue\xe2\x80\xa6", 11 } } } };
+        return g;
+    }
+    static constexpr int columnWidth = 230, rowHeight = theme::controlHeight, headingHeight = 26, gap = 8;
+
+    ExportChoices (std::function<void (int)> choose, bool cleanOn, std::function<void (bool)> cleanChanged)
+    {
+        for (auto& g : groups())
+            for (auto& [name, code] : g.choices)
+            {
+                auto* b = buttons.add (new TextButton (ui::u8 (name)));
+                b->onClick = [choose, code = code] { choose (code); };
+                addAndMakeVisible (b);
+            }
+        clean.setToggleState (cleanOn, dontSendNotification);
+        clean.setTooltip ("Clean Up MusicXML's Timing: written beat by beat, straight or triplets as played nearer, with the CC1 line's dynamics. Off: as played, squared to 1/32s.");
+        clean.onClick = [this, cleanChanged] { cleanChanged (clean.getToggleState()); };
+        addAndMakeVisible (clean);
+        int h = 0;
+        for (auto& g : groups()) h += headingHeight + (int) ((g.choices.size() + 1) / 2) * (rowHeight + gap);
+        setSize (2 * columnWidth + gap, h + rowHeight);
+    }
+
+    void resized() override
+    {
+        int y = 0, i = 0;
+        headings.clear();
+        for (auto& g : groups())
+        {
+            headings.push_back ({ g.heading, y });
+            y += headingHeight;
+            for (size_t k = 0; k < g.choices.size(); ++k, ++i)
+            {
+                const int col = (int) (k % 2);
+                buttons[i]->setBounds (col * (columnWidth + gap), y, columnWidth, rowHeight);
+                if (col == 1 || k + 1 == g.choices.size()) y += rowHeight + gap;
+                if (g.choices[k].second == 7)   // the MusicXML tick sits beside its button
+                    clean.setBounds (columnWidth + gap, buttons[i]->getY(), columnWidth, rowHeight);
+            }
+        }
+    }
+
+    void paint (Graphics& g) override
+    {
+        g.setFont (FontOptions (theme::smallPoints, Font::bold));
+        for (auto& [name, y] : headings)
+        {
+            g.setColour (theme::textOnRaised);   // 7.8:1 on a raised panel
+            g.drawText (name, 0, y + 4, getWidth(), headingHeight - 6, Justification::bottomLeft);
+            g.setColour (theme::rule);
+            g.fillRect (0, y + headingHeight - 2, getWidth(), 1);
+        }
+    }
+
+    OwnedArray<TextButton> buttons;
+    ToggleButton clean { "Clean Up MusicXML's Timing" };
+    std::vector<std::pair<const char*, int>> headings;
+};
+}
+
+void MainComponent::exportChoices()
+{
+    auto* w = new AlertWindow ("Export", "Choose what to export: each asks where it goes.", MessageBoxIconType::NoIcon);
+    auto* panel = new ExportChoices ([w] (int code) { w->exitModalState (code); }, c.cleanMusicXml, [this] (bool on)
+    {
+        c.cleanMusicXml = on;
+        c.storeEditingChoices();
+    });
+    w->addCustomComponent (panel);
+    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+    ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
+    {
+        for (int i = w->getNumCustomComponents(); --i >= 0;) delete w->getCustomComponent (i);
+        switch (r)
+        {
+            case 1:  exportAudio (false); break;
+            case 2:  exportAudio (false, -14.0); break;
+            case 3:  exportAudio (false, -16.0); break;
+            case 4:  exportAudio (false, -23.0); break;
+            case 5:  exportAudio (true); break;
+            case 6:  exportMidi(); break;
+            case 7:  exportMusicXml(); break;
+            case 8:  exportDawProject(); break;
+            case 9:  exportFinalCut(); break;
+            case 10: exportBatch(); break;
+            case 11: orchestra::exportQueue (c, chooser); break;   // 0165
+            default: break;
+        }
+    }), true);
+}
+
+void MainComponent::exportMusicXml()
+{
+    chooser = std::make_unique<FileChooser> ("Export the notes as MusicXML, for Dorico, MuseScore, Sibelius or Finale",
+                                             c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : String ("Song")) + ".musicxml"), "*.musicxml");
+    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
+    {
+        if (fc.getResult() != File()) c.exportMusicXml (fc.getResult().withFileExtension (".musicxml"));
+    });
+}
+
+void MainComponent::exportDawProject()
+{
+    chooser = std::make_unique<FileChooser> ("Export the song as a DAWproject, for Bitwig, Studio One, Cubase and others",
+                                             c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : String ("Song")) + ".dawproject"), "*.dawproject");
+    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
+    {
+        if (fc.getResult() != File()) c.exportDawProject (fc.getResult().withFileExtension (".dawproject"));
+    });
+}
+
+void MainComponent::exportFinalCut()
+{
+    chooser = std::make_unique<FileChooser> ("Export the audio clips as Final Cut XML", c.projectFolder().getChildFile ("Song.xml"), "*.xml");
+    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
+    {
+        if (fc.getResult() != File()) c.exportXml (fc.getResult().withFileExtension (".xml"));
+    });
 }
 
 // The song's details, written into every export (decision 0041).

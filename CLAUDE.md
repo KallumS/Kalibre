@@ -39,7 +39,8 @@ queue's buttons stay put, the piano roll follows notes), the Run tool
 chosen run's ends dragged with Select (0173), and Import DAWproject
 Tracks… (0174), up to 5000 tracks (0175), a folder gathering its family's tracks (0176),
 Play Chords (0177), and on 10 December giving chosen notes to tracks (0178)
-articulations by note length (0179) and Context Quantise (0180).
+articulations by note length (0179) and Context Quantise (0180), and
+every export in one window, File > Export… (0181).
 The last session's
 record says what was done, what needs trying by hand, and where it stands:
 [`docs/sessions/2026-12-09.md`](docs/sessions/2026-12-09.md). Read it first.
