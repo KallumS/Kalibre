@@ -8,6 +8,7 @@
 #include "AudioFiles.h"
 #include "AudioTools.h"
 #include "ProjectFile.h"
+#include "ContextQuantise.h"
 #include "NoteTools.h"
 #include "PlayedChords.h"
 #include "Runs.h"
@@ -383,6 +384,50 @@ int Controller::giveChosenNotes (const std::vector<Id>& tracks, bool move)
                                     : names.joinIntoString (", ", 0, names.size() - 1) + " and " + names[names.size() - 1];
     say ((move ? "Moved " : "Gave ") + String (each) + (each == 1 ? " note" : " notes") + " to " + list + ".", false, true);
     return given;
+}
+
+namespace
+{
+String feelsSaid (const contextq::Counts& n)
+{
+    StringArray parts;
+    if (n.straight > 0) parts.add (String (n.straight) + (n.straight == 1 ? " beat straight" : " beats straight"));
+    if (n.triplet > 0) parts.add (String (n.triplet) + (n.triplet == 1 ? " beat in triplets" : " beats in triplets"));
+    if (n.dotted > 0) parts.add (String (n.dotted) + (n.dotted == 1 ? " beat dotted" : " beats dotted"));
+    return parts.joinIntoString (", ");
+}
+} // namespace
+
+void Controller::contextQuantiseSelection()
+{
+    const auto* cl = clip();
+    if (! cl || ! cl->isMidi()) { say ("Open a MIDI clip to quantise its notes."); return; }
+    const Id cid = selectedClip;
+    const auto notes = selectedNotes;
+    const Tick value = grid;
+    contextq::Counts counts;
+    apply ("Context Quantise", [&] (Project& p) { counts = contextq::quantiseNotes (p, cid, notes, value); });
+    say ("Context Quantise: " + feelsSaid (counts) + ".", false, true);
+}
+
+void Controller::contextQuantiseAudio (Id clipId)
+{
+    const auto* cl = project.clip (clipId);
+    if (! cl || cl->isMidi()) return;
+    const auto hits = hitsIn (clipId);
+    if (hits.empty()) { say ("No hits were found in the clip."); return; }
+    const Tick value = grid;
+    contextq::Counts counts;
+    apply ("Context Quantise Audio", [&] (Project& p)
+    {
+        auto* x = p.clip (clipId);
+        if (! x) return;
+        const Tick contentStart = x->start - x->offset;
+        const Tick contentLength = x->loopLength > 0 ? x->loopLength : x->offset + x->length;
+        x->audio.markers = contextq::markers (x->audio, hits, p.tempo, contentStart, contentLength, value, &counts);
+        if (x->audio.warp == WarpMode::Off) x->audio.warp = WarpMode::Granular;   // as Quantise Audio (0022)
+    });
+    say ("Context Quantise: " + String ((int) hits.size()) + " hits with warp markers, " + feelsSaid (counts) + ". Undo, or clear the markers, to go back.", false, true);
 }
 
 int Controller::gatherable (Id folder) const

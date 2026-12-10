@@ -21,7 +21,7 @@ LowerZone::LowerZone (Controller& ctrl)
         b->setClickingTogglesState (true);
         addChildComponent (b);
     }
-    for (auto* b : { &gridButton, &snapButton, &quantise, &legato, &selectButton, &ccLanes, &autoCc }) addChildComponent (b);
+    for (theme::HouseButton* b : std::initializer_list<theme::HouseButton*> { &gridButton, &snapButton, &quantise, &legato, &selectButton, &ccLanes, &autoCc }) addChildComponent (b);
     selectButton.onClick = [this] { selectMenu(); };
     addChildComponent (stepButton);
     addChildComponent (byLength);
@@ -63,6 +63,13 @@ LowerZone::LowerZone (Controller& ctrl)
     gridButton.onClick = [this] { gridMenu(); };
     snapButton.onClick = [this] { c.snap = snapButton.getToggleState(); c.viewChanged(); };
     quantise.onClick = [this] { c.quantiseSelection(); };
+    quantise.onRightClick = [this]
+    {
+        PopupMenu m;
+        m.addItem ("Quantise", [this] { c.quantiseSelection(); });
+        m.addItem ("Context Quantise", [this] { c.contextQuantiseSelection(); });
+        m.showMenuAsync (PopupMenu::Options().withTargetComponent (&quantise));
+    };
     legato.onClick = [this]
     {
         const Id cid = c.selectedClip;
@@ -125,7 +132,7 @@ void LowerZone::show()
     // An audio clip is edited in the sample editor; the note editors are for MIDI.
     const bool audio = c.zoneTab == ZoneTab::Editor && shownAudio;
     const bool editing = c.zoneTab == ZoneTab::Editor && ! audio;
-    for (auto* b : { &rollTab, &drumsTab, &stepsTab, &euclidTab, &notationTab, &gridButton, &snapButton, &quantise, &legato, &selectButton })
+    for (theme::HouseButton* b : std::initializer_list<theme::HouseButton*> { &rollTab, &drumsTab, &stepsTab, &euclidTab, &notationTab, &gridButton, &snapButton, &quantise, &legato, &selectButton })
         b->setVisible (editing);
     const bool withLanes = editing && (c.editor == EditorKind::PianoRoll || c.editor == EditorKind::Notation);
     // Step input in the piano roll, notation and drum grid (decision 0076); off elsewhere.

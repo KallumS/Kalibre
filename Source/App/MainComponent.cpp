@@ -551,6 +551,7 @@ void MainComponent::registerKeys()
     keys.add ("import", "Import Audio or MIDI", K ('i', cmd, 0), [this] { importFiles(); });
     keys.add ("exportMix", "Export the Mix", K ('e', cmd | shift, 0), [this] { exportAudio (false); });
     keys.add ("quantise", "Quantise", K ('q'), [this] { c.quantiseSelection(); });
+    keys.add ("contextQuantise", "Context Quantise", K ('q', shift, 0), [this] { c.contextQuantiseSelection(); });   // 0180
     keys.add ("devices", "Devices", K ('d'), zone (ZoneTab::Devices));
     keys.add ("editor", "Editor", K ('e'), zone (ZoneTab::Editor));
     keys.add ("mixer", "Mixer", K ('x'), zone (ZoneTab::Mixer));
