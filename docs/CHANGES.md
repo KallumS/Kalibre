@@ -17,6 +17,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   puts the patch on a new track named after it, loaded, without opening the
   player; the message line says when the player has it. SINE's track gets
   SINE's articulations too (0183).
+- New: **UVI soundbanks** in the Patches tab, under UVI: each .ufs in UVI
+  Portal's folder. **+ Track** puts Falcon on a new track with the
+  soundbank's main preset, or Falcon's browser opened at its presets to
+  choose one (0183).
 - Changed: a plug-in added on a new track from the browser gets its
   library's settings and, for SINE, its articulation map, as one added to
   a chosen track always did (0183).

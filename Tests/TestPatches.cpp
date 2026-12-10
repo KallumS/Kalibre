@@ -106,3 +106,26 @@ TEST ("patches: Engine's state holds the .epi itself, its path, and the player's
     CHECK_EQ (enginePatchPath (alone), std::string ("lib/instruments/Bell.epi"));
     CHECK (engineState ("not an epi", "x").empty());
 }
+
+TEST ("patches: a UVI soundbank's state names its preset of the same name, and Falcon's browser opens there")
+{
+    CHECK (uviPlayable ("BeatBox Anthology 2.ufs"));
+    CHECK (! uviPlayable ("FalconResources.ufs"));
+    CHECK (! uviPlayable ("TagLibrary.ufs"));
+    CHECK (! uviPlayable ("notes.txt"));
+    // As in the musician's song, from Falcon itself.
+    CHECK_EQ (uviPresetPath ("BeatBox Anthology 2"), std::string ("$BeatBox Anthology 2.ufs/Presets/BeatBox Anthology 2.uvip"));
+    const auto xml = uviXml ("Quadra - Metal & Wood", "/Volumes/Music/UVI/Quadra - Metal & Wood.ufs");
+    CHECK (xml.find ("ProgramPath=\"$Quadra - Metal &amp; Wood.ufs/Presets/Quadra - Metal &amp; Wood.uvip\"") != std::string::npos);
+    CHECK (xml.find ("<NeededFS Source=\"/Volumes/Music/UVI/Quadra - Metal &amp; Wood.ufs\"/>") != std::string::npos);
+    CHECK (xml.find ("Value=\"$Quadra - Metal &amp; Wood.ufs/Presets/\"") != std::string::npos);
+    CHECK_EQ (xml.substr (0, 6), std::string ("<UVI4>"));
+    CHECK_EQ (xml.substr (xml.size() - 7), std::string ("</UVI4>"));
+
+    const auto state = uviState (xml, "zlib bytes");
+    CHECK_EQ (state.substr (32, 4), std::string ("Flcn"));
+    unsigned size = 0;
+    CHECK_EQ (uviCompressed (state, size), std::string ("zlib bytes"));
+    CHECK_EQ (size, (unsigned) xml.size());
+    CHECK (uviCompressed (sineState ("1", "x"), size).empty());
+}

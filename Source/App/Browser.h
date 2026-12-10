@@ -62,7 +62,7 @@ private:
     theme::HouseButton filesTab { "Sounds", "Samples and MIDI files from your folders, to hear and drag into the song." };
     theme::HouseButton audioTab { "Audio", "The audio interface, sample rate and buffer size." };
     theme::HouseButton presetsTab { "Presets", "Saved presets for the chosen track's plug-ins." };
-    theme::HouseButton patchesTab { "Patches", "Every patch of SINE Player, Kontakt and Engine Player, each a click from a track of its own." };
+    theme::HouseButton patchesTab { "Patches", "Every patch of SINE Player, Kontakt and Engine Player, and every UVI soundbank, each a click from a track of its own." };
     theme::HouseButton readAgain { "Look Again", "Read the players' lists again, for patches installed since." };
     theme::HouseButton scan { ui::u8 ("Scan"), "Look for plug-ins installed since the last scan." };
     theme::HouseButton picturesButton { "Pictures", "Show each plug-in's picture under its name. Off: names only. "

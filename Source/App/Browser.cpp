@@ -219,7 +219,7 @@ struct Browser::PatchList : public ListBoxModel
     struct Line { int heading = -1; int index = -1; int count = 0; };
     std::vector<patches::Patch> all;
     std::vector<Line> lines;
-    std::array<bool, 3> shut {};
+    std::array<bool, patches::players> shut {};
     bool searching = false, reading = false, read = false;
     String said;   // what was read, a line a player
     ListBox* box = nullptr;
@@ -229,10 +229,10 @@ struct Browser::PatchList : public ListBoxModel
         lines.clear();
         searching = text.isNotEmpty();
         const auto words = text.toStdString();
-        std::vector<int> by[3];
+        std::vector<int> by[patches::players];
         for (int i = 0; i < (int) all.size(); ++i)
             if (patches::matches (all[(size_t) i], words)) by[(int) all[(size_t) i].player].push_back (i);
-        for (int h = 0; h < 3; ++h)
+        for (int h = 0; h < patches::players; ++h)
         {
             if (by[h].empty()) continue;
             lines.push_back ({ h, -1, (int) by[h].size() });

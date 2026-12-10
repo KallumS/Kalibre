@@ -58,12 +58,31 @@ state):
   before, else Kontakt's window opened out of sight and the .nki dropped
   on it. Two undo steps when dropped: the track, then the load.
 
-UVI (Falcon, Workstation) isn't listed: its soundbanks are single files
-whose preset names aren't readable, so its patches come by saved presets.
+**UVI** (asked the same day): the soundbanks themselves, not their presets.
+A soundbank (.ufs) is one file whose contents are encrypted past its name,
+and Falcon keeps no list of what's inside, so a soundbank is a row of its
+own. They're read from UVI Portal's install folder (the `InstallFolder` in
+its settings, the only value read there; the file also holds its sign-in,
+left alone) and any `UVI` folder at the top of a drive; Falcon's resources
+and tag list are left out (54 on the Mac).
+
+Falcon's state, read from the musician's song, is "UVI4", the XML's size,
+then the XML compressed by zlib, in the same preset shape (id `Flcn`). Its
+program is named by a path inside the soundbank (`$BeatBox Anthology
+2.ufs/Presets/BeatBox Anthology 2.uvip`) and the soundbank by its file
+(`NeededFS`). **+ Track** puts Falcon on a new track named after the
+soundbank, its one part holding the soundbank's preset of its own name (as
+BeatBox Anthology 2's is), and Falcon's browser opened at the soundbank's
+presets. Kalibre reads the state back: if Falcon filled in that program's
+layers, it's loaded; if the soundbank has no preset of its name, the message
+line says to open Falcon and double-click one of its presets, which its
+browser is already showing. Not yet known: whether Falcon loads a program
+from its path alone (its own states hold the whole program).
 
 ## Consequences
 
-- To try on the Mac: a SINE, a Kontakt and an Engine patch each put on a
-  track, and what the message line says.
+- To try on the Mac: a SINE, a Kontakt and an Engine patch and a UVI
+  soundbank each put on a track, and what the message line says.
 - Untried on Windows (the same lists, under AppData).
-- The VST3 of SINE and Engine is used: the states written are VST3's.
+- The VST3 of SINE, Engine and Falcon is used: the states written are VST3's.
+  UVI Workstation isn't used yet (its state's id is unknown).

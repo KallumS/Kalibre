@@ -215,6 +215,70 @@ String readEngine (std::vector<Patch>& out)
          + (libraries.size() == 1 ? " library." : " libraries.");
 }
 
+// UVI's soundbanks: in UVI Portal's install folder (its settings' InstallFolder, the only
+// value read there), and any "UVI" folder at the top of a drive or in Music.
+String readUvi (std::vector<Patch>& out)
+{
+    Array<File> folders;
+    if (auto xml = parseXML (appData().getChildFile ("UVI Portal/UVI Portal.settings")))
+        for (auto* v : xml->getChildWithTagNameIterator ("VALUE"))
+            if (v->getStringAttribute ("name") == "InstallFolder") folders.addIfNotAlreadyThere (File (v->getStringAttribute ("val")));
+   #if JUCE_MAC
+    for (auto& v : File ("/Volumes").findChildFiles (File::findDirectories, false))
+        if (! v.getFileName().startsWith ("com.apple")) folders.addIfNotAlreadyThere (v.getChildFile ("UVI"));
+   #else
+    Array<File> roots;
+    File::findFileSystemRoots (roots);
+    for (auto& r : roots) folders.addIfNotAlreadyThere (r.getChildFile ("UVI"));
+   #endif
+    folders.addIfNotAlreadyThere (File::getSpecialLocation (File::userMusicDirectory).getChildFile ("UVI"));
+
+    size_t before = out.size();
+    StringArray seen;
+    for (auto& folder : folders)
+    {
+        if (! folder.isDirectory()) continue;
+        auto files = folder.findChildFiles (File::findFiles, false, "*.ufs");
+        files.sort();
+        for (auto& f : files)
+        {
+            if (! patches::uviPlayable (f.getFileName().toStdString()) || seen.contains (f.getFileName())) continue;
+            seen.add (f.getFileName());   // one of each, wherever else a copy is
+            Patch p;
+            p.player = Player::Uvi;
+            p.name = f.getFileNameWithoutExtension().toStdString();
+            p.library = "Soundbank";
+            p.file = f.getFullPathName().toStdString();
+            out.push_back (std::move (p));
+        }
+    }
+    if (out.size() == before) return "UVI: no soundbanks found.";
+    return "UVI: " + String ((int) (out.size() - before)) + " soundbanks.";
+}
+
+// Falcon's XML out of its state, or empty.
+String uviXmlOf (const std::string& component)
+{
+    unsigned size = 0;
+    const auto z = patches::uviCompressed (component, size);
+    if (z.empty() || size == 0 || size > (64u << 20)) return {};
+    MemoryInputStream in (z.data(), z.size(), false);
+    GZIPDecompressorInputStream unzip (&in, false, GZIPDecompressorInputStream::zlibFormat);
+    MemoryBlock m;
+    unzip.readIntoMemoryBlock (m, (ssize_t) size);
+    return String::fromUTF8 ((const char*) m.getData(), (int) m.getSize());
+}
+
+std::string zlib (const std::string& text)
+{
+    MemoryOutputStream out;
+    {
+        GZIPCompressorOutputStream z (out, 9);   // zlib's own format, as Falcon writes
+        z.write (text.data(), text.size());
+    }
+    return std::string ((const char*) out.getData(), out.getDataSize());
+}
+
 //==============================================================================
 std::string readBytes (const File& f)
 {
@@ -238,6 +302,7 @@ std::optional<PluginDescription> playerPlugin (Controller& c, Player who)
     {
         const bool is = who == Player::Sine ? d.name.containsIgnoreCase ("SINE Player")
                       : who == Player::Engine ? (d.name.containsIgnoreCase ("Engine Player") || d.name.equalsIgnoreCase ("Engine 2"))
+                      : who == Player::Uvi ? d.name.equalsIgnoreCase ("Falcon")
                       : d.name.containsIgnoreCase ("Kontakt") && d.isInstrument;
         if (! is) continue;
         int score = d.pluginFormatName == "VST3" ? 1000 : 0;
@@ -314,6 +379,17 @@ private:
             c.say ("Engine Player loaded " + String (patch.name) + ".");
             return finish();
         }
+        else if (patch.player == Player::Uvi)
+        {
+            // Loaded: the program's path as written, and its layers read from the soundbank.
+            const auto xml = uviXmlOf (own);
+            if (xml.contains ("ProgramPath=\"" + String (patches::uviPresetPath (patch.name)).replace ("&", "&amp;") + "\"")
+                && xml.contains ("<Layer ") && ++tries >= 2)
+            {
+                c.say ("Falcon loaded " + String (patch.name) + ".");
+                return finish();
+            }
+        }
         if (++tries < 20) return;   // ten seconds
 
         // SINE didn't show it: ECLECTIC's own saved state for it, when there is one.
@@ -326,6 +402,13 @@ private:
                 if (auto* inst = c.engine.instance (device)) inst->setStateInformation (state.data(), (int) state.size());
                 return;
             }
+        if (patch.player == Player::Uvi)
+        {
+            // No preset of the soundbank's own name: Falcon's browser is opened at its presets.
+            c.say ("Falcon has " + String (patch.name).quoted() + " ready but no preset of that name in it. Open Falcon: "
+                   "its browser shows the soundbank's presets; double-click one.", true);
+            return finish();
+        }
         c.say (String (patches::playerName (patch.player)) + " didn't show " + String (patch.name).quoted()
                + " within ten seconds. Open it to look; choose the patch there if it isn't loaded.", true);
         finish();
@@ -368,6 +451,7 @@ Found scan()
     f.said.add (readSine (f.patches));
     f.said.add (readKontakt (f.patches));
     f.said.add (readEngine (f.patches));
+    f.said.add (readUvi (f.patches));
     patches::sort (f.patches);
     return f;
 }
@@ -398,6 +482,14 @@ void addOnNewTrack (Controller& c, const Patch& patch)
             while (lib.getFileName() != "instruments" && lib.getParentDirectory() != lib) lib = lib.getParentDirectory();
             enginePath = library + "/instruments/" + file.getRelativePathFrom (lib).replaceCharacter ('\\', '/').toStdString();
             state = base64 (players::wrapVst3Component (patches::engineState (epi, enginePath, engineSettingsFrom (c)))).toStdString();
+            break;
+        }
+        case Player::Uvi:
+        {
+            if (! vst3) return c.say ("Kalibre writes Falcon's settings for its VST3, which isn't among the plug-ins found.", true);
+            if (! file.existsAsFile()) return c.say (file.getFileName() + " isn't there any more.", true);
+            const auto xml = patches::uviXml (patch.name, patch.file);
+            state = base64 (players::wrapVst3Component (patches::uviState (xml, zlib (xml)))).toStdString();
             break;
         }
         case Player::Kontakt:

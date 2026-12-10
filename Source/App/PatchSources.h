@@ -9,6 +9,9 @@
       or 7), its .nki files, by library and bank; snapshots (.nksn) left out.
     - Engine Player: the .epi files in each "<Name> Library/instruments"
       folder on the drives and in the home folder (Engine keeps no list).
+    - UVI: the soundbanks (.ufs) in UVI Portal's install folder, put into
+      Falcon with the soundbank's preset of its own name, or Falcon's browser
+      opened at its presets when there's none.
 
     Both databases are opened read only, as they are (SQLite's "immutable"),
     never written. Untried on Windows (the same places under AppData); Linux

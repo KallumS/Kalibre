@@ -1,4 +1,4 @@
-// The players' own lists read where they keep them (decision 0183). On a computer without
+// The players' own lists (and UVI's soundbanks) read where they keep them (decision 0183). On a computer without
 // SINE, Kontakt or Engine, each says so and nothing is found; on one with them (the
 // musician's Mac), what's read is checked.
 #include "Check.h"
@@ -14,7 +14,7 @@ TEST ("patches: the players' lists read as they are, never written")
     const auto sineDb = patchsources::sineDatabase(), kontaktDb = patchsources::kontaktDatabase();
     const auto sineWhen = sineDb.getLastModificationTime(), kontaktWhen = kontaktDb.getLastModificationTime();
     const auto found = patchsources::scan();
-    CHECK_EQ (found.said.size(), 3);
+    CHECK_EQ (found.said.size(), 4);
     std::map<patches::Player, int> count;
     for (auto& p : found.patches)
     {
@@ -23,6 +23,7 @@ TEST ("patches: the players' lists read as they are, never written")
         if (p.player == patches::Player::Sine) CHECK (! p.sineId.empty() && p.file.empty());
         if (p.player == patches::Player::Kontakt) CHECK (String (p.file).endsWithIgnoreCase (".nki"));
         if (p.player == patches::Player::Engine) CHECK (String (p.file).endsWithIgnoreCase (".epi"));
+        if (p.player == patches::Player::Uvi) CHECK (String (p.file).endsWithIgnoreCase (".ufs") && ! String (p.file).containsIgnoreCase ("TagLibrary"));
     }
     if (sineDb.existsAsFile()) CHECK (count[patches::Player::Sine] > 0);
     else CHECK_EQ (count[patches::Player::Sine], 0);

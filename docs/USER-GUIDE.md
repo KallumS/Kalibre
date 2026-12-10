@@ -2026,7 +2026,7 @@ replaced.
 ### Every patch, a click from a track
 
 The browser's **Patches** tab lists every patch of SINE Player, Kontakt and
-Engine Player on your Mac, each player under its own heading (click a
+Engine Player on your Mac, and every UVI soundbank, each player under its own heading (click a
 heading to fold it away). Under each patch's name is its library. Type in
 **Search** to find patches by any words in their name, library or bank:
 "violins legato", "albion gut".
@@ -2043,8 +2043,14 @@ heading to fold it away). Under each patch's name is its library. Type in
 
 Kontakt loads a patch the first time by opening its window out of sight and
 dropping the .nki on it, which takes a few seconds; after that, the same
-.nki loads at once. UVI's patches aren't listed: save one as a preset and
-it's in the Presets tab.
+.nki loads at once.
+
+Under **UVI** are your soundbanks (the .ufs files in UVI Portal's folder),
+not each preset inside them: a soundbank keeps its presets' names to itself.
+**+ Track** puts Falcon on a new track named after the soundbank, with its
+main preset (the one with the soundbank's own name, when it has one). When
+it hasn't, the message line says so: open Falcon, and its browser is already
+showing that soundbank's presets; double-click one.
 
 ### Loading an .nki without opening Kontakt (a test)
 

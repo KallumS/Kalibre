@@ -89,6 +89,7 @@ const char* playerName (Player p)
         case Player::Sine: return "SINE Player";
         case Player::Kontakt: return "Kontakt";
         case Player::Engine: return "Engine Player";
+        case Player::Uvi: return "UVI";
     }
     return "";
 }
@@ -195,6 +196,67 @@ std::string enginePatchPath (const std::string& component)
         afterInst = false;
     }
     return {};
+}
+
+//==============================================================================
+namespace
+{
+std::string xmlText (const std::string& s)
+{
+    std::string out;
+    for (char ch : s)
+        switch (ch)
+        {
+            case '&': out += "&amp;"; break;
+            case '<': out += "&lt;"; break;
+            case '>': out += "&gt;"; break;
+            case '"': out += "&quot;"; break;
+            default: out += ch;
+        }
+    return out;
+}
+} // namespace
+
+std::string uviPresetPath (const std::string& soundbank)
+{
+    return "$" + soundbank + ".ufs/Presets/" + soundbank + ".uvip";
+}
+
+std::string uviXml (const std::string& soundbank, const std::string& file)
+{
+    // As Falcon writes its own (the musician's song), with only what names the program: one
+    // part on every channel, its program by path; Falcon reads the rest from the soundbank.
+    const auto bank = xmlText (soundbank);
+    return "<UVI4><Engine Name=\"\" Bypass=\"0\" GlobalTune=\"440\" Tempo=\"120\" AutoPlay=\"1\" DisplayName=\"" + bank
+         + "\" MeterNumerator=\"4\" MeterDenominator=\"4\" SyncToHost=\"1\">"
+           "<Synth Name=\"uvi\" Bypass=\"0\" BypassInsertFX=\"0\" Gain=\"1\" Pan=\"0\" PanLaw=\"1\" DisplayName=\"Master\" OutputName=\"\" SynthVersion=\"1\">"
+           "<Children><Part Name=\"Part 0\" Bypass=\"0\" BypassInsertFX=\"0\" Gain=\"1\" Pan=\"0\" PanLaw=\"1\" Mute=\"0\" MidiMute=\"0\" Solo=\"0\" "
+           "DisplayName=\"Part 1\" CoarseTune=\"0\" FineTune=\"0\" TransposeOctaves=\"0\" TransposeSemiTones=\"0\" OutputName=\"\" ExclusiveGroup=\"0\" "
+           "MidiInput=\"0\" MidiChannel=\"0\" LowKey=\"0\" HighKey=\"127\" LowVelocity=\"1\" HighVelocity=\"127\" Streaming=\"1\" PartVersion=\"1\">"
+           "<Program Name=\"Program\" Bypass=\"0\" DisplayName=\"" + bank + "\" ProgramPath=\"" + xmlText (uviPresetPath (soundbank))
+         + "\" Streaming=\"1\" ProgramVersion=\"1\"/></Part></Children></Synth></Engine>"
+           "<NeededFS Source=\"" + xmlText (file) + "\"/>"
+           "<Options><Entry Name=\"browser.lastRoot\" Value=\"$" + bank + ".ufs/Presets/\"/></Options></UVI4>";
+}
+
+std::string uviState (const std::string& xml, const std::string& zlibbed)
+{
+    return fxbAround ("UVI4" + le (1) + le ((std::uint32_t) xml.size()) + zlibbed, "Flcn", 0x001a0007, 1);
+}
+
+std::string uviCompressed (const std::string& component, unsigned& size)
+{
+    const auto chunk = fxbChunk (component);
+    if (chunk.size() < 12 || chunk.compare (0, 4, "UVI4") != 0) return {};
+    size = le32 (chunk, 8);
+    return chunk.substr (12);
+}
+
+bool uviPlayable (const std::string& fileName)
+{
+    const auto f = lower (fileName);
+    return f.size() > 4 && f.compare (f.size() - 4, 4, ".ufs") == 0 && f.find ("falconresources") == std::string::npos
+        && f.find ("taglibrary") == std::string::npos;
 }
 
 } // namespace kal::patches

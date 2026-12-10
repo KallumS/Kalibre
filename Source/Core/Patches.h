@@ -6,6 +6,8 @@
     - SINE Player: its own database, SINELibrary.db (by SINE id).
     - Kontakt: its own database, komplete.db3 (the .nki files).
     - Engine Player: the .epi files in each library's "instruments" folder.
+    - UVI (Falcon): the soundbanks (.ufs) in UVI Portal's install folder. A
+      soundbank's contents are encrypted, so its presets aren't listed.
     The app reads those (PatchSources); this is what's done with what's read.
 
     A state to load:
@@ -15,6 +17,11 @@
       .epi's own "inst" block and the patch's path; the rest (the player's own
       settings) is taken from another Engine state when there is one.
     - Kontakt: by the drop (KontaktLoad, 0182); nothing written here.
+    - UVI: Falcon's state ("UVI4", then XML, compressed with zlib, in the same
+      preset shape) with a part whose program is the soundbank's own preset of
+      its name ("$BeatBox Anthology 2.ufs/Presets/BeatBox Anthology 2.uvip"),
+      the soundbank as the one it needs, and Falcon's browser opened at its
+      presets. The compressing is the app's (JUCE's zlib).
 
     No JUCE in here.
 */
@@ -27,8 +34,9 @@
 namespace kal::patches
 {
 
-enum class Player { Sine, Kontakt, Engine };
-const char* playerName (Player);   // "SINE Player", "Kontakt", "Engine Player"
+enum class Player { Sine, Kontakt, Engine, Uvi };
+constexpr int players = 4;
+const char* playerName (Player);   // "SINE Player", "Kontakt", "Engine Player", "UVI"
 
 struct Patch
 {
@@ -36,7 +44,7 @@ struct Patch
     std::string name;      // "Violins I", "a - GUT - Main Techniques", "Anvil"
     std::string library;   // "Berlin Symphonic Strings", "Albion Solstice", "Dark Era 2"
     std::string group;     // where in the library: "The Solstice Orchestra > The Gut Circle", "Percussion"
-    std::string file;      // the .nki or .epi; empty for SINE
+    std::string file;      // the .nki, .epi or .ufs; empty for SINE
     std::string sineId;    // SINE's id ("744"); empty for the others
     bool operator== (const Patch&) const = default;
 };
@@ -66,5 +74,17 @@ std::string engineState (const std::string& epi, const std::string& path, const 
 std::string engineLibraryId (const std::string& epi);
 // The patch an Engine state holds, by its path as above; empty when none or not Engine's.
 std::string enginePatchPath (const std::string& component);
+
+//==============================================================================
+// UVI: a soundbank's name from its file ("BeatBox Anthology 2"), its preset of that name, and the
+// XML of Falcon's state holding it (the soundbank at `file`).
+std::string uviPresetPath (const std::string& soundbank);   // "$BeatBox Anthology 2.ufs/Presets/BeatBox Anthology 2.uvip"
+std::string uviXml (const std::string& soundbank, const std::string& file);
+// Falcon's state (its own part) around that XML, given compressed by zlib; and back: the
+// compressed XML and its size, empty when it isn't a UVI state.
+std::string uviState (const std::string& xml, const std::string& zlibbed);
+std::string uviCompressed (const std::string& component, unsigned& size);
+// Whether a soundbank holds instruments (not Falcon's own resources or tag list).
+bool uviPlayable (const std::string& fileName);
 
 } // namespace kal::patches
