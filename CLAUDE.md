@@ -48,10 +48,13 @@ each with its own articulation map once linked (0184).
 All merged into `main` by pull request KallumS/Kalibre#49. Then, from the
 musician trying them: the Plug-ins and Patches tabs ordered by developer,
 with favourites and the Sounds tab's orders, and the Articulation Manager's
-Import Folder… (0185), on `claude/laughing-keller-7wmrtt`.
+Import Folder… (0185), and the other DAW's name taken out of the repo
+(it's "the orchestral DAW", `docs/research/ORCHESTRAL-DAW.md`), on
+`claude/laughing-keller-7wmrtt`, pushed, not yet merged into `main`.
 The last session's
 record says what was done, what needs trying by hand, and where it stands:
-[`docs/sessions/2026-12-10.md`](docs/sessions/2026-12-10.md). Read it first.
+[`docs/sessions/2026-12-10.md`](docs/sessions/2026-12-10.md) (its last part, "Later: the musician's
+small changes"). Read it first.
 Kalibre Player (KallumS/Kalibre-Music-Player) is the player made from Kalibre;
 fixes Kalibre learns may be its too.
 

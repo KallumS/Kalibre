@@ -11,6 +11,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 10 December 2026
 
+- New: `docs/sessions/2026-12-10-chat-history-part-2.md`, this session's
+  chat backed up.
 - Changed: the docs and code call the DAW whose ideas came to Kalibre on
   9 December "an orchestral DAW" instead of by its name, so they're about
   Kalibre; its research page is `docs/research/ORCHESTRAL-DAW.md`, without

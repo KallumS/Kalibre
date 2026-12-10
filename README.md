@@ -103,6 +103,9 @@ grow and shrink with it.
   the song, MIDI through Kalibre's own synth; drag it in, or right-click for
   a new track with Kalibre Sampler or Synth. WAV, AIFF, FLAC, Ogg, MP3, AAC
   and ALAC.
+- **Plug-ins and patches** in the browser too: every plug-in, and every
+  SINE, Kontakt, Engine and UVI patch a click from a track of its own, by
+  type or by developer, A to Z, Z to A or shuffled, with favourites.
 - **Cubase's toolbox**: hold Control and right-click over the tracks or the
   piano roll, and pick a tool: Select, Range, Split, Glue, Erase, Zoom, Mute,
   Draw, Line, Play, Hand, Drumstick or Time Warp. The pointer becomes the
@@ -157,7 +160,8 @@ grow and shrink with it.
 - **The X/Y morph**: four plug-ins or four samples, one in each corner.
 - **Track delay** (-125 ms to pull slow strings into time) and **articulation
   maps** with a delay for each articulation, chosen in the piano roll;
-  Cubase, Logic and Reaticulate maps imported in the **Articulation Manager**,
+  Cubase, Logic and Reaticulate maps imported in the **Articulation Manager**
+  (one by one or a whole folder, such as Art Conductor's),
   where each articulation's delay is set and kept; a **delay for each note**
   too.
 - **Capture**: it's always listening, so the idea you played before pressing
