@@ -26,6 +26,7 @@
 
 #pragma once
 
+#include "PatchMaps.h"
 #include "Patches.h"
 #include "Model.h"
 
@@ -43,16 +44,29 @@ struct Found
 {
     std::vector<patches::Patch> patches;   // sorted (patches::sort)
     juce::StringArray said;                // what was read, or why not, a line a player
+    patchmaps::Index maps;                 // the expression maps in the maps folders (0184)
+    juce::String mapsFolderFound;          // a folder of maps found when none was chosen (Art Conductor's)
 };
 
-// Reads every player's list. Slow (seconds): call it off the message thread.
-Found scan();
+// Reads every player's list, and the maps in `mapFolders` (when none, an Art Conductor folder
+// in Downloads, Documents or Music is looked for). Slow (seconds): call it off the message thread.
+Found scan (const std::vector<std::string>& mapFolders);
+
+// The links between patches and maps, and the maps folders (0184): Patch Maps.json, beside the
+// plug-in list.
+juce::File linksFile (const Controller&);
+patchmaps::Links loadLinks (const Controller&);
+void saveLinks (const Controller&, const patchmaps::Links&);
+
+// A map file read (a Cubase expression map, or Logic's or Reaticulate's); nothing when it can't be.
+std::optional<ArticulationMap> readMap (const juce::File&);
 
 // Where each list is; non-existent files when the player isn't installed.
 juce::File sineDatabase();
 juce::File kontaktDatabase();
 
-// The patch on a new track after the chosen one, named after it. Says what happened.
+// The patch on a new track after the chosen one, named after it, with its linked map (and By
+// Length) when it has one. Says what happened.
 void addOnNewTrack (Controller&, const patches::Patch&);
 
 } // namespace kal::patchsources

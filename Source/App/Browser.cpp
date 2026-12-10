@@ -218,6 +218,10 @@ struct Browser::PatchList : public ListBoxModel
 
     struct Line { int heading = -1; int index = -1; int count = 0; };
     std::vector<patches::Patch> all;
+    std::shared_ptr<patchmaps::Index> maps = std::make_shared<patchmaps::Index>();   // the maps folders' maps (0184)
+    patchmaps::Links links;                                                         // each patch's map, and the folders
+    std::function<void()> readAgain;                                                // the maps folders changed
+    std::unique_ptr<FileChooser> chooser;
     std::vector<Line> lines;
     std::array<bool, patches::players> shut {};
     bool searching = false, reading = false, read = false;
@@ -295,7 +299,9 @@ struct Browser::PatchList : public ListBoxModel
         g.drawText (String (p->name), 8, 0, textW, h * 3 / 5, Justification::bottomLeft, true);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        const auto where = String (p->library) + (p->group.empty() ? String() : String::fromUTF8 (" \xe2\x80\xba ") + String (p->group));
+        auto where = String (p->library) + (p->group.empty() ? String() : String::fromUTF8 (" \xe2\x80\xba ") + String (p->group));
+        // Its articulation map, when linked (0184), before where it is: it's what was chosen.
+        if (const auto map = mapOf (*p); map.isNotEmpty()) where = "Map: " + map + String::fromUTF8 ("  \xc2\xb7  ") + where;
         g.drawText (where, 8, h * 3 / 5, textW, h * 2 / 5, Justification::topLeft, true);
         // The one click to a track.
         const auto pill = pillArea (w, h).toFloat();
@@ -337,9 +343,159 @@ struct Browser::PatchList : public ListBoxModel
         PopupMenu m;
         m.addItem ("Add to a New Track", [this, p] { add (p); });
         m.addSeparator();
+        m.addSubMenu ("Articulation Map", mapMenu (p));
+        m.addItem (ui::u8 ("Link This Library\xe2\x80\x99s Maps\xe2\x80\xa6"), ! maps->maps.empty(), false, [this, p] { linkLibrary (p); });
+        m.addSubMenu ("Maps Folders", foldersMenu());
+        m.addSeparator();
         const File file (String (p.file));
         m.addItem (ui::words().showInFiles, file.existsAsFile(), false, [file] { file.revealToUser(); });
         m.showMenuAsync (PopupMenu::Options());
+    }
+
+    //==========================================================================
+    // Articulation maps linked to patches (0184).
+    String mapOf (const patches::Patch& p) const
+    {
+        const auto it = links.maps.find (patchmaps::keyOf (p));
+        return it == links.maps.end() ? String() : File (String (it->second)).getFileNameWithoutExtension();
+    }
+
+    void link (const patches::Patch& p, const String& mapPath)
+    {
+        if (mapPath.isEmpty()) links.maps.erase (patchmaps::keyOf (p));
+        else links.maps[patchmaps::keyOf (p)] = mapPath.toStdString();
+        patchsources::saveLinks (c, links);
+        if (box) box->repaint();
+    }
+
+    PopupMenu mapMenu (const patches::Patch& p)
+    {
+        PopupMenu m;
+        const auto key = patchmaps::keyOf (p);
+        const auto it = links.maps.find (key);
+        const String current = it == links.maps.end() ? String() : String (it->second);
+        if (current.isNotEmpty()) m.addItem (File (current).getFileNameWithoutExtension(), true, true, [] {});
+        if (maps->maps.empty())
+        {
+            m.addItem (ui::u8 ("Add a Maps Folder\xe2\x80\xa6"), [this] { addFolder(); });
+        }
+        else
+        {
+            bool sure = false;
+            const auto guesses = patchmaps::guesses (p, *maps, 6, &sure);
+            if (! guesses.empty())
+            {
+                m.addSectionHeader (sure ? "Kalibre's Guess" : "Kalibre's Guesses");
+                for (int i : guesses)
+                {
+                    const auto& f = maps->maps[(size_t) i];
+                    const String path (f.path);
+                    if (path == current) continue;
+                    m.addItem (String (f.name) + "   (" + String (f.folders).fromLastOccurrenceOf ("/", false, false) + ")", [this, p, path] { link (p, path); });
+                }
+            }
+            else m.addItem ("No map has this library's and patch's names", false, false, [] {});
+        }
+        m.addSeparator();
+        m.addItem (ui::u8 ("Choose a Map\xe2\x80\xa6"), [this, p] { chooseMap (p); });
+        m.addItem ("None", current.isNotEmpty(), false, [this, p] { link (p, {}); });
+        return m;
+    }
+
+    void chooseMap (const patches::Patch& p)
+    {
+        File start = links.folders.empty() ? File::getSpecialLocation (File::userHomeDirectory) : File (String (links.folders.front()));
+        chooser = std::make_unique<FileChooser> ("Choose the articulation map for " + String (p.name), start, "*.expressionmap;*.plist;*.reabank");
+        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this, p] (const FileChooser& fc)
+        {
+            const auto f = fc.getResult();
+            if (! f.existsAsFile()) return;
+            if (! patchsources::readMap (f)) return c.say (f.getFileName() + " isn't an articulation map Kalibre can read.", true);
+            link (p, f.getFullPathName());
+            c.say (String (p.name) + "'s articulation map is " + f.getFileNameWithoutExtension() + ".");
+        });
+    }
+
+    PopupMenu foldersMenu()
+    {
+        PopupMenu m;
+        for (auto& f : links.folders)
+        {
+            const String folder (f);
+            m.addItem ("Stop Looking in " + File (folder).getFileName(), [this, folder]
+            {
+                links.folders.erase (std::remove (links.folders.begin(), links.folders.end(), folder.toStdString()), links.folders.end());
+                patchsources::saveLinks (c, links);
+                if (readAgain) readAgain();
+            });
+        }
+        if (! links.folders.empty()) m.addSeparator();
+        m.addItem (ui::u8 ("Add a Maps Folder\xe2\x80\xa6"), [this] { addFolder(); });
+        return m;
+    }
+
+    void addFolder()
+    {
+        chooser = std::make_unique<FileChooser> ("Choose a folder of articulation maps (Cubase expression maps)",
+                                                 File::getSpecialLocation (File::userHomeDirectory).getChildFile ("Downloads"));
+        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories, [this] (const FileChooser& fc)
+        {
+            const auto f = fc.getResult();
+            if (! f.isDirectory()) return;
+            if (std::find (links.folders.begin(), links.folders.end(), f.getFullPathName().toStdString()) == links.folders.end())
+                links.folders.push_back (f.getFullPathName().toStdString());
+            patchsources::saveLinks (c, links);
+            if (readAgain) readAgain();
+        });
+    }
+
+    // Every patch of the library without a map, given Kalibre's guess: shown first, to link the
+    // sure ones or every guess.
+    void linkLibrary (const patches::Patch& of)
+    {
+        struct Pick { patches::Patch patch; String map; bool sure; };
+        std::vector<Pick> picks;
+        int unmatched = 0;
+        for (auto& p : all)
+        {
+            if (p.player != of.player || p.library != of.library || links.maps.count (patchmaps::keyOf (p))) continue;
+            bool sure = false;
+            const auto g = patchmaps::guesses (p, *maps, 1, &sure);
+            if (g.empty()) { ++unmatched; continue; }
+            picks.push_back ({ p, String (maps->maps[(size_t) g.front()].path), sure });
+        }
+        const int sureCount = (int) std::count_if (picks.begin(), picks.end(), [] (const Pick& k) { return k.sure; });
+        if (picks.empty())
+            return c.say ("Kalibre has no guesses for " + String (of.library).quoted() + "'s patches without maps"
+                          + (unmatched > 0 ? String (" (") + String (unmatched) + " have none)." : String (".")));
+        String text;
+        int shown = 0;
+        for (auto& k : picks)
+        {
+            if (++shown > 60) { text << String::fromUTF8 ("\xe2\x80\xa6" "and ") << String ((int) picks.size() - 60) << " more.\n"; break; }
+            text << (k.sure ? String::fromUTF8 ("\xe2\x9c\x93 ") : String ("? ")) << String (k.patch.name) << String::fromUTF8 ("  \xe2\x86\x92  ")
+                 << File (k.map).getFileNameWithoutExtension() << "\n";
+        }
+        auto* w = new AlertWindow ("Link " + String (of.library) + String::fromUTF8 ("\xe2\x80\x99s maps?"),
+                                   String ((int) picks.size()) + " of its patches without a map have a guess; Kalibre is sure of the "
+                                   + String (sureCount) + String::fromUTF8 (" marked \xe2\x9c\x93.")
+                                   + (unmatched > 0 ? " " + String (unmatched) + " have no guess." : String())
+                                   + " A link can be changed with a right-click.",
+                                   MessageBoxIconType::NoIcon);
+        w->addTextBlock (text);
+        w->addButton ("Link the Sure Ones (" + String (sureCount) + ")", 1, KeyPress (KeyPress::returnKey));
+        w->addButton ("Link Every Guess (" + String ((int) picks.size()) + ")", 2);
+        w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+        ui::present (w, ModalCallbackFunction::create ([this, picks, library = String (of.library)] (int r)
+        {
+            if (r == 0) return;
+            int linked = 0;
+            for (auto& k : picks)
+                if (r == 2 || k.sure) { links.maps[patchmaps::keyOf (k.patch)] = k.map.toStdString(); ++linked; }
+            patchsources::saveLinks (c, links);
+            if (box) box->repaint();
+            c.say ("Linked " + String (linked) + " of " + library.quoted() + String::fromUTF8 ("\xe2\x80\x99s patches to their articulation maps."));
+        }), true);
     }
 
     std::function<void()> onToggled;
@@ -490,6 +646,7 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     patches = std::make_unique<PatchList> (c);
     patches->box = &patchBox;
     patches->onToggled = [this] { patches->filter (search.getText()); patchBox.updateContent(); patchBox.repaint(); };
+    patches->readAgain = [this] { readPatches(); };
     patchBox.setModel (patches.get());
     patchBox.setRowHeight (theme::px (34));
     patchBox.setTitle ("Patches");
@@ -535,13 +692,20 @@ void Browser::readPatches()
     patchBox.updateContent();
     patchBox.repaint();
     // The databases and the drives are read off the message thread: seconds, the first time.
-    Thread::launch ([this, alive = alive]
+    patches->links = patchsources::loadLinks (c);
+    Thread::launch ([this, alive = alive, folders = patches->links.folders]
     {
-        auto found = std::make_shared<patchsources::Found> (patchsources::scan());
+        auto found = std::make_shared<patchsources::Found> (patchsources::scan (folders));
         MessageManager::callAsync ([this, alive, found]
         {
             if (! *alive) return;
             patches->all = std::move (found->patches);
+            patches->maps = std::make_shared<patchmaps::Index> (std::move (found->maps));
+            if (found->mapsFolderFound.isNotEmpty())   // Art Conductor's, found: kept as the maps folder
+            {
+                patches->links.folders.push_back (found->mapsFolderFound.toStdString());
+                patchsources::saveLinks (c, patches->links);
+            }
             patches->reading = false;
             patches->read = true;
             patches->said = found->said.joinIntoString (" ");
@@ -549,7 +713,8 @@ void Browser::readPatches()
             patches->filter (search.getText());
             patchBox.updateContent();
             patchBox.repaint();
-            c.say ("Patches: " + patches->said, false, false, false);
+            c.say ("Patches: " + patches->said + (patches->links.maps.empty() ? String()
+                       : " " + String ((int) patches->links.maps.size()) + " patches linked to maps."), false, false, false);
         });
     });
 }

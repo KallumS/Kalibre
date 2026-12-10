@@ -185,3 +185,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0181. File > Export…: every export in one window](0181-one-export-window.md)
 - [0182. Sampler players: SINE's map from its own state, and loading an .nki into Kontakt (a test)](0182-sampler-players-states.md)
 - [0183. Sampler players' patches in the browser, one click to a track](0183-patches-in-the-browser.md)
+- [0184. A patch's articulation map, linked once, on every track it goes onto](0184-patch-articulation-maps.md)

@@ -13,8 +13,8 @@ TEST ("patches: the players' lists read as they are, never written")
 {
     const auto sineDb = patchsources::sineDatabase(), kontaktDb = patchsources::kontaktDatabase();
     const auto sineWhen = sineDb.getLastModificationTime(), kontaktWhen = kontaktDb.getLastModificationTime();
-    const auto found = patchsources::scan();
-    CHECK_EQ (found.said.size(), 4);
+    const auto found = patchsources::scan ({});
+    CHECK (found.said.size() >= 4);   // and the articulation maps, when a folder of them is found
     std::map<patches::Player, int> count;
     for (auto& p : found.patches)
     {

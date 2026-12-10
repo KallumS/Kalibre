@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 10 December 2026
 
+- New: **a patch's articulation map**: right-click a patch in the Patches
+  tab, Articulation Map, for Kalibre's guesses from your Cubase expression
+  maps (Art Conductor's found by themselves), Choose a Map… or None; Link
+  This Library's Maps… for a whole library at once. **+ Track** then puts
+  the map on the new track with By Length on, one undo step (0184).
 - New: the browser's **Patches** tab: every patch of SINE Player, Kontakt
   and Engine Player on this computer, read from each player's own list,
   under a heading for each, with a search. **+ Track** (or a double-click)

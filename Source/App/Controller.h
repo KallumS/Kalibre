@@ -422,7 +422,10 @@ public:
     // A new track, named for the plug-in, with it on: one undo step (the browser, 0125).
     // A new track after the chosen one with the plug-in on it, one undo step; named `name` when
     // given, else after the plug-in, and with `state` (JUCE's base64) as its settings when given.
-    Id addPluginOnNewTrack (const juce::PluginDescription&, const juce::String& name = {}, const std::string& state = {});
+    // `also` changes the new track in the same undo step (a patch's articulation map, 0184); the
+    // library's settings then leave the track's map as it is.
+    Id addPluginOnNewTrack (const juce::PluginDescription&, const juce::String& name = {}, const std::string& state = {},
+                            std::function<void (Project&, Id track)> also = {});
     // Where a plug-in's file is on this Mac (its bundle), or none (0125).
     static juce::File pluginFile (const juce::PluginDescription&);
     void addBuiltIn (Id track, const PluginRef&, DeviceRole);
@@ -611,7 +614,8 @@ public:
     librarydb::Database libraryDatabase() const;
     void saveLibraryDatabase (const librarydb::Database&);
     // The best entry for the track's instrument applied (when one is added, too). True if it changed anything.
-    bool applyLibrarySettings (Id track, bool quietIfNone = true);
+    // `withMap` false: the library's delay and range only, the track's map left (a patch's own, 0184).
+    bool applyLibrarySettings (Id track, bool quietIfNone = true, bool withMap = true);
     bool rememberLibrarySettings (Id track, const juce::String& library);
     int importLibraryDatabase (const juce::File&);
     bool exportLibraryDatabase (const juce::File&);

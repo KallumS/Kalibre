@@ -1,6 +1,7 @@
 #include "PatchSources.h"
 #include "Controller.h"
 #include "KontaktLoad.h"
+#include "Articulations.h"
 #include "Players.h"
 
 #if JUCE_MAC
@@ -346,15 +347,18 @@ File eclecticSine (const std::string& id)
 class Check : private Timer
 {
 public:
-    Check (Controller& c_, Patch p_, Id track_, Id device_, std::string path_)
-        : c (c_), patch (std::move (p_)), track (track_), device (device_), path (std::move (path_)) { startTimer (500); }
+    Check (Controller& c_, Patch p_, Id track_, Id device_, std::string path_, String map_)
+        : c (c_), patch (std::move (p_)), track (track_), device (device_), path (std::move (path_)), map (std::move (map_)) { startTimer (500); }
 
 private:
     Controller& c;
     Patch patch;
     Id track, device;
     std::string path;   // Engine's patch path
+    String map;         // its linked articulation map, in words, for the message
     int tries = 0;
+
+    String andMap() const { return map.isNotEmpty() ? "; its articulation map, " + map : String(); }
     bool triedEclectic = false;
 
     void finish();
@@ -369,14 +373,14 @@ private:
                 if (in.id == patch.sineId && ! in.articulations.empty())
                 {
                     c.say ("SINE Player loaded " + String (patch.name) + " (" + String ((int) in.articulations.size()) + " articulations"
-                           + (triedEclectic ? ", from ECLECTIC's saved state" : "") + ").");
+                           + (triedEclectic ? ", from ECLECTIC's saved state" : "") + ")" + andMap() + ".");
                     c.followSine (true, track);   // the track's articulation map (0182)
                     return finish();
                 }
         }
         else if (patch.player == Player::Engine && patches::enginePatchPath (own) == path && ++tries >= 2)
         {
-            c.say ("Engine Player loaded " + String (patch.name) + ".");
+            c.say ("Engine Player loaded " + String (patch.name) + andMap() + ".");
             return finish();
         }
         else if (patch.player == Player::Uvi)
@@ -386,7 +390,7 @@ private:
             if (xml.contains ("ProgramPath=\"" + String (patches::uviPresetPath (patch.name)).replace ("&", "&amp;") + "\"")
                 && xml.contains ("<Layer ") && ++tries >= 2)
             {
-                c.say ("Falcon loaded " + String (patch.name) + ".");
+                c.say ("Falcon loaded " + String (patch.name) + andMap() + ".");
                 return finish();
             }
         }
@@ -445,7 +449,34 @@ File kontaktDatabase()
     return ni.getChildFile ("Kontakt 8/komplete.db3");
 }
 
-Found scan()
+// A folder of Art Conductor's Cubase maps, as it unpacks ("Art Conductor Cubase"), in the usual
+// places: one with "Cubase" in its name first (Art Conductor's other folders hold Kontakt
+// snapshots and presets), and only one holding expression maps.
+File artConductorFolder()
+{
+    Array<File> found;
+    for (auto where : { File::userHomeDirectory, File::userDocumentsDirectory, File::userMusicDirectory })
+    {
+        const auto base = File::getSpecialLocation (where);
+        for (auto* sub : { "Downloads", "" })
+        {
+            const auto dir = String (sub).isEmpty() ? base : base.getChildFile (sub);
+            if (dir.isDirectory())
+                for (auto& f : dir.findChildFiles (File::findDirectories, false, "*Art Conductor*")) found.addIfNotAlreadyThere (f);
+        }
+    }
+    std::stable_sort (found.begin(), found.end(), [] (const File& a, const File& b)
+                      { return a.getFileName().containsIgnoreCase ("Cubase") && ! b.getFileName().containsIgnoreCase ("Cubase"); });
+    for (auto& f : found)
+        for (const auto& entry : RangedDirectoryIterator (f, true, "*.expressionmap", File::findFiles))
+        {
+            ignoreUnused (entry);
+            return f;
+        }
+    return {};
+}
+
+Found scan (const std::vector<std::string>& mapFolders)
 {
     Found f;
     f.said.add (readSine (f.patches));
@@ -453,7 +484,56 @@ Found scan()
     f.said.add (readEngine (f.patches));
     f.said.add (readUvi (f.patches));
     patches::sort (f.patches);
+
+    // The maps: their files' names and folders only; a map is read when it's used.
+    std::vector<String> folders;
+    for (auto& m : mapFolders) folders.push_back (String (m));
+    if (folders.empty())
+        if (const auto found = artConductorFolder(); found.isDirectory())
+        {
+            folders.push_back (found.getFullPathName());
+            f.mapsFolderFound = found.getFullPathName();
+        }
+    std::vector<patchmaps::MapFile> files;
+    for (auto& folder : folders)
+    {
+        const File root (folder);
+        if (! root.isDirectory()) continue;
+        for (const auto& entry : RangedDirectoryIterator (root, true, "*.expressionmap", File::findFiles))
+        {
+            const auto& file = entry.getFile();
+            files.push_back ({ file.getFullPathName().toStdString(), file.getFileNameWithoutExtension().toStdString(),
+                               file.getParentDirectory().getRelativePathFrom (root).replaceCharacter ('\\', '/').toStdString() });
+        }
+    }
+    if (! folders.empty())
+        f.said.add ("Articulation maps: " + String ((int) files.size()) + " in " + String ((int) folders.size())
+                    + (folders.size() == 1 ? " folder." : " folders."));
+    f.maps = patchmaps::index (std::move (files));
     return f;
+}
+
+File linksFile (const Controller& c)
+{
+    return c.engine.plugins().listFile().getParentDirectory().getChildFile ("Patch Maps.json");
+}
+
+patchmaps::Links loadLinks (const Controller& c)
+{
+    return patchmaps::load (linksFile (c).loadFileAsString().toStdString());
+}
+
+void saveLinks (const Controller& c, const patchmaps::Links& links)
+{
+    linksFile (c).replaceWithText (String::fromUTF8 (patchmaps::save (links).c_str()));
+}
+
+std::optional<ArticulationMap> readMap (const File& file)
+{
+    if (! file.existsAsFile()) return std::nullopt;
+    auto read = articulations::import (file.loadFileAsString().toStdString(), file.getFileName().toStdString());
+    if (read.maps.empty()) return std::nullopt;
+    return read.maps.front();
 }
 
 void addOnNewTrack (Controller& c, const Patch& patch)
@@ -504,17 +584,37 @@ void addOnNewTrack (Controller& c, const Patch& patch)
         }
     }
 
-    const auto track = c.addPluginOnNewTrack (*plugin, String (patch.name), state);
+    // Its articulation map, when it's linked to one (0184): on the track in the same undo step.
+    std::function<void (Project&, Id)> also;
+    String mapSaid;
+    const auto links = loadLinks (c);
+    if (auto it = links.maps.find (patchmaps::keyOf (patch)); it != links.maps.end())
+    {
+        const File mapFile (String (it->second));
+        if (const auto map = readMap (mapFile))
+        {
+            mapSaid = String (map->name);
+            also = [map = *map] (Project& p, Id t) { patchmaps::putOn (p, t, map); };
+        }
+        else c.say ("The articulation map linked to " + String (patch.name) + " (" + mapFile.getFileName() + ") couldn't be read.", true);
+    }
+
+    const auto track = c.addPluginOnNewTrack (*plugin, String (patch.name), state, also);
+    if (track != 0 && mapSaid.isNotEmpty())
+        if (const auto* t = c.project.track (track))
+            if (const auto* m = c.project.articulationMap (t->articulationMap))
+                mapSaid = String (m->name) + (t->articulateByLength ? ", By Length on" : "");
     const auto device = instrumentOn (c, track);
     if (track == 0 || device == 0 || ! c.engine.instance (device)) return;
     if (patch.player == Player::Kontakt)
     {
         if (state.empty()) kontakt::load (c, track, file, kontakt::Way::Drop);
-        else c.say ("Kontakt loaded " + String (patch.name) + " (as it was loaded before).");
+        else c.say ("Kontakt loaded " + String (patch.name) + " (as it was loaded before)"
+                    + (mapSaid.isNotEmpty() ? "; its articulation map, " + mapSaid : String()) + ".");
         return;
     }
     c.say ("Loading " + String (patch.name) + " into " + player + ellipsis, false, false, false);
-    checks.push_back (std::make_unique<Check> (c, patch, track, device, enginePath));
+    checks.push_back (std::make_unique<Check> (c, patch, track, device, enginePath, mapSaid));
 }
 
 } // namespace kal::patchsources

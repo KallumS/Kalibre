@@ -499,7 +499,7 @@ String Controller::trackFootnote (Id track) const
     return {};
 }
 
-bool Controller::applyLibrarySettings (Id track, bool quietIfNone)
+bool Controller::applyLibrarySettings (Id track, bool quietIfNone, bool withMap)
 {
     const auto* t = project.track (track);
     if (! t) return false;
@@ -512,17 +512,18 @@ bool Controller::applyLibrarySettings (Id track, bool quietIfNone)
         if (! quietIfNone) say ("No library settings match " + String (t->name).quoted() + ". Set it up, then Track > Remember This Library's Settings.");
         return false;
     }
+    auto entry = *e;
+    if (! withMap) entry.map.reset();
     std::string said;
     {
         Project trial = project;
-        said = librarydb::apply (trial, track, *e);
+        said = librarydb::apply (trial, track, entry);
     }
     if (said.empty())
     {
-        if (! quietIfNone) say (String (t->name) + " has " + String (e->library).quoted() + "'s settings already.");
+        if (! quietIfNone) say (String (t->name) + " has " + String (entry.library).quoted() + "'s settings already.");
         return false;
     }
-    const auto entry = *e;
     apply ("Library Settings", [=] (Project& p) { librarydb::apply (p, track, entry); });
     say ("Library settings for " + String (entry.library).quoted() + ": " + String (said) + "." + (entry.notes.empty() ? String() : " " + String (entry.notes)), false, true);
     return true;

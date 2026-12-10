@@ -2041,6 +2041,22 @@ heading to fold it away). Under each patch's name is its library. Type in
 - Right-click a patch: **Add to a New Track**, or show its file in Finder.
 - **Look Again**: read the players' lists again, after installing more.
 
+**A patch's articulation map**: link a patch to one of your Cubase
+expression maps once, and every track you make with it gets that map, with
+**By Length** on, so its notes play the right articulations straight away.
+
+- Kalibre finds Art Conductor's maps by itself (a folder like "Art
+  Conductor Cubase" in Downloads, Documents or Music). For other maps,
+  right-click any patch, **Maps Folders > Add a Maps Folder…**.
+- Right-click a patch, **Articulation Map**: Kalibre's guesses, the best
+  first (from the patch's own library only), **Choose a Map…** for any map
+  file, or **None**. A linked patch shows "Map: …" under its name.
+- **Link This Library's Maps…** lists Kalibre's guess for each of the
+  library's patches that has no map yet, ✓ where it's sure. **Link the Sure
+  Ones** or **Link Every Guess**; change any of them later with a right-click.
+- The links are kept for every song. A library's settings (Track > Library
+  Settings) still set its delay and range, but the patch's own map wins.
+
 Kontakt loads a patch the first time by opening its window out of sight and
 dropping the .nki on it, which takes a few seconds; after that, the same
 .nki loads at once.
