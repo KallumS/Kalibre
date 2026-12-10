@@ -1340,6 +1340,14 @@ int main (int argc, char** argv)
             c.refresh();
             window.lowerHeight = 380;
             shoot ("13-synth-and-sampler");
+        // File > Export...: every export in one window (0181).
+        {
+            window.exportChoices();
+            shoot ("38-export-window");
+            for (auto* ch : window.getChildren())
+                if (auto* a = dynamic_cast<AlertWindow*> (ch)) a->exitModalState (0);
+            MessageManager::getInstance()->runDispatchLoopUntil (50);
+        }
         // What Export the Mix asks first (0097).
         {
             window.exportAudio (false);

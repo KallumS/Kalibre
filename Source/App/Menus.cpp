@@ -205,6 +205,14 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                     if (fc.getResult().existsAsFile()) c.importDawProjectTracks (fc.getResult());
                 });
             }));
+            m.addItem (item (ui::u8 ("Import Final Cut XML\xe2\x80\xa6"), [this]
+            {
+                chooser = std::make_unique<FileChooser> ("Import a Final Cut XML", File::getSpecialLocation (File::userHomeDirectory), "*.xml;*.fcpxml");
+                chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+                {
+                    if (fc.getResult().existsAsFile()) c.importXml (fc.getResult());
+                });
+            }));
             m.addItem (item (ui::u8 ("Import Video\xe2\x80\xa6"), [this]
             {
                 chooser = std::make_unique<FileChooser> ("Import a video", File::getSpecialLocation (File::userMoviesDirectory), "*.mov;*.mp4;*.m4v");
@@ -214,58 +222,8 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                 });
             }));
             m.addItem (item ("Remove the Video", [this] { c.apply ("Remove Video", [] (Project& pr) { pr.video = {}; }); }, {}, ! p.video.file.empty()));
-            m.addItem (item (ui::u8 ("Export the Mix\xe2\x80\xa6"), [this] { exportAudio (false); }, k ("exportMix")));
-            PopupMenu loud;
-            loud.addItem (item (ui::u8 ("For Streaming (-14 LUFS)\xe2\x80\xa6"), [this] { exportAudio (false, -14.0); }));
-            loud.addItem (item (ui::u8 ("For Apple Music (-16 LUFS)\xe2\x80\xa6"), [this] { exportAudio (false, -16.0); }));
-            loud.addItem (item (ui::u8 ("For Broadcast (-23 LUFS)\xe2\x80\xa6"), [this] { exportAudio (false, -23.0); }));
-            m.addSubMenu ("Export the Mix at a Loudness", loud);
-            m.addItem (item (ui::u8 ("Export Every Track\xe2\x80\xa6"), [this] { exportAudio (true); }));
-            m.addItem (item (ui::u8 ("Export MIDI\xe2\x80\xa6"), [this] { exportMidi(); }));
-            m.addItem (item (ui::u8 ("Export MusicXML\xe2\x80\xa6"), [this]
-            {
-                chooser = std::make_unique<FileChooser> ("Export the notes as MusicXML, for Dorico, MuseScore, Sibelius or Finale",
-                                                         c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : String ("Song")) + ".musicxml"), "*.musicxml");
-                chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
-                {
-                    if (fc.getResult() != File()) c.exportMusicXml (fc.getResult().withFileExtension (".musicxml"));
-                });
-            }));
-            m.addItem (item (ui::u8 ("Export a DAWproject\xe2\x80\xa6"), [this]
-            {
-                chooser = std::make_unique<FileChooser> ("Export the song as a DAWproject, for Bitwig, Studio One, Cubase and others",
-                                                         c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : String ("Song")) + ".dawproject"), "*.dawproject");
-                chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
-                {
-                    if (fc.getResult() != File()) c.exportDawProject (fc.getResult().withFileExtension (".dawproject"));
-                });
-            }));
-            m.addItem (item (ui::u8 ("Export Several at Once\xe2\x80\xa6"), [this] { exportBatch(); }));
-            m.addItem (item (ui::u8 ("Export Queue\xe2\x80\xa6"), [this] { orchestra::exportQueue (c, chooser); }));   // 0165
-            m.addItem (item ("Clean Up MusicXML's Timing", [this]
-            {
-                c.cleanMusicXml = ! c.cleanMusicXml;
-                c.storeEditingChoices();
-                c.say (c.cleanMusicXml ? String ("MusicXML is written clean: beat by beat, straight or triplets, as played nearer, with the CC1 line's dynamics.")
-                                       : String ("MusicXML is written as played, squared to 1/32s."));
-            }, {}, true, c.cleanMusicXml));
             m.addSeparator();
-            m.addItem (item (ui::u8 ("Export Final Cut XML\xe2\x80\xa6"), [this]
-            {
-                chooser = std::make_unique<FileChooser> ("Export the audio clips as Final Cut XML", c.projectFolder().getChildFile ("Song.xml"), "*.xml");
-                chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
-                {
-                    if (fc.getResult() != File()) c.exportXml (fc.getResult().withFileExtension (".xml"));
-                });
-            }));
-            m.addItem (item (ui::u8 ("Import Final Cut XML\xe2\x80\xa6"), [this]
-            {
-                chooser = std::make_unique<FileChooser> ("Import a Final Cut XML", File::getSpecialLocation (File::userHomeDirectory), "*.xml;*.fcpxml");
-                chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
-                {
-                    if (fc.getResult().existsAsFile()) c.importXml (fc.getResult());
-                });
-            }));
+            m.addItem (item (ui::u8 ("Export\xe2\x80\xa6"), [this] { exportChoices(); }));   // every export in one window (0181)
            #if JUCE_WINDOWS
             // Windows' words (decision 0129): settings in File > Settings, and Exit on Alt+F4.
             m.addSeparator();

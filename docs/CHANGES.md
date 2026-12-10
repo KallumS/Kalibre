@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 10 December 2026
 
+- Changed: **File > Export…** opens one window holding every export, in four
+  groups (The Mix and its loudnesses, Tracks and Notes, For Other Programs,
+  In One Go); a click starts that export as before. Clean Up MusicXML's
+  Timing is a tick in it now; ⇧⌘E still exports the mix (0181).
 - New: **Context Quantise** (⇧Q, Edit, a right-click on Quantise; Context
   Quantise Audio on an audio clip): quantises to the grid value but keeps
   each beat's feel, straight, triplet or dotted, so four on the floor and a

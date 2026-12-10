@@ -1,6 +1,6 @@
-# Chat history: ideas from ECLECTIC, a UAT song, Keep Loaded, the Run tool and FX tracks (9 and 10 December 2026)
+# Chat history, 9 and 10 December 2026
 
-The session of 9 and 10 December: ECLECTIC's manual read and its ideas listed (`docs/research/ECLECTIC.md`), then built (decisions 0157-0168); a UAT song, *Harmony Lane*, made with them and its findings fixed (0169); the musician's answers to it, and Keep Loaded (0170); the Run tool (0171); FX tracks (0172); each FX clip's own automation (0173); Import DAWproject Tracks and its folders joining the song's (0174); up to 5000 tracks (0175); a folder gathering its family (0176); Play Chords (0177); giving chosen notes to tracks (0178); articulations by note length (0179); Context Quantise (0180); and the plan for sampler players' patches in the browser.
+ECLECTIC's ideas built in Kalibre (0157-0168), the UAT and its answers (0169-0170), the Run tool, FX tracks, DAWproject tracks, 5000 tracks, family folders, Play Chords, giving notes to tracks, By Length, Context Quantise, the Export window (0171-0181), and the sampler players' patches: what SINE, Kontakt, UVI, Engine and ECLECTIC keep.
 Kept so the reasons and the route aren't lost when the session's context is
 compacted. Your messages and Claude's replies are in full; each tool call (a
 command, a file written, a search) is listed in one line by what it did,
@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-32 messages from you, 338 replies, 993 tool calls.
+36 messages from you, 368 replies, 1062 tool calls.
 
 ## You (2026-12-09 00:08)
 
@@ -3374,3 +3374,348 @@ All pass (330 core, 358 app). Committing and pushing:
 
 - *Bash*: Back up chat; commit and push Context Quantise
 - *Bash*: Wait for this push's CI run
+
+## Claude (2026-12-10 11:46)
+
+I've added **Context Quantise** for MIDI and audio and pushed it; all tests pass here. CI is still running, and I'll tell you the build number when it finishes.
+
+I used the spelling "Quantise" to match the rest of Kalibre; say if you'd rather have "Quantize".
+
+**Where to find it:**
+- **Shift-Q**, or **Edit > Context Quantise**
+- **Right-click** the piano roll's **Quantise** button for both kinds
+- **Right-click an audio clip > Context Quantise Audio**, which places its hits the same way using warp markers
+
+**What it does:** you pick a grid value as usual (say 1/16). Then, one beat at a time, Kalibre works out what that beat was played to and snaps it there:
+- **Straight:** the value itself.
+- **Triplets:** three in the space of two, sixteenth or eighth-note triplets.
+- **Dotted:** dotted rhythms that sit between the grid's lines.
+
+Four on the floor stays on the beats, a triplet fill stays triplets, and sixteenths stay sixteenths. Straight wins unless triplets or dotted fit clearly better, so loose straight playing doesn't get turned into triplets. The message line tells you how many beats went each way.
+
+**In the pictures**, the before shows a loose beat: kicks, a triplet fill, sixteenths and sixteenth-note triplets. After Context Quantise at 1/16, each part keeps its own rhythm and is now in time:
+
+![Before](docs/guide/context-quantise-before.png)
+![After](docs/guide/context-quantise-after.png)
+
+**Tested:**
+- Loose four on the floor plus a triplet fill plus sixteenths all keep their rhythms. Plain Quantise breaks the triplet.
+- Dotted eighths keep their dots. An early version pushed them to triplets; now whichever of triplet or dotted fits best decides.
+- Loose sixteenths stay sixteenths.
+- It's one undo step.
+
+By Length passed CI as **Build 448** on all three systems.
+
+- *Bash*: Show CI result
+
+## Claude (2026-12-10 11:54)
+
+All four jobs were cancelled rather than failed. Checking whether a newer run replaced it:
+
+- *Bash*: Inspect the branch's recent runs
+
+## Claude (2026-12-10 11:54)
+
+The branch is gone from GitHub, and the runs came from a pull request. That usually means the pull request was merged and its branch deleted. Checking:
+
+- *Bash*: Check the PR and main
+
+## Claude (2026-12-10 11:54)
+
+You merged it into `main` as pull request #47, a few seconds after the build began, so the branch's run was cancelled. The build that matters now is `main`'s. Checking it:
+
+- *Bash*: Check main's build runs
+- *Bash*: Wait for main's build
+
+## Claude (2026-12-10 11:54)
+
+Since the pull request merged, I'm restarting the working branch from the new `main`, so the next changes start from what you merged:
+
+- *Bash*: Restart the branch from main
+
+## Claude (2026-12-10 11:54)
+
+You merged Context Quantise into `main` (pull request #47). That merge started `main`'s own build, Build 452, which is running now; I'll tell you when it passes.
+
+The build on the branch, run 451, was cancelled rather than failed: you merged a few seconds after it started, and the branch was deleted.
+
+I've started the working branch again from the new `main`, so my next changes build on what you merged.
+
+Once Build 452 passes, it will be on `main` with everything up to and including Context Quantise. You can make it a release: in Releases > Draft a new release, use the tag `build-452` and target `main`.
+
+- *Bash*: Show main's build result
+
+## Claude (2026-12-10 12:17)
+
+**Build 452** on `main` passed on Mac, Windows and Linux. It includes everything up to Context Quantise.
+
+To try it, go to Actions > Build > run 452 and download **Kalibre-macOS**.
+
+To make it a release, go to Releases > Draft a new release, set the tag to `build-452` and the target to `main`.
+
+## You (2026-12-10 12:26)
+
+@"/root/.claude/uploads/2455d101-bcbf-5a5c-b900-1136a4d76146/9abfed4c-Kalibre_Test_101226.kalibre" Here's the project with the different sample players. The export options under the File menu are getting lengthy - can we move them under an Export... dialog box that opens when Export is clicked in the File menu please?
+
+## Claude (2026-12-10 12:26)
+
+Two things to do: read your project for the sample players' saved settings, and gather the File menu's exports into one **Export…** window. Starting with the project:
+
+- *Bash*: List the project's tracks and plug-in states
+
+## Claude (2026-12-10 12:27)
+
+Only the second SINE track (BSS Celli) has saved settings; the other four are empty. Looking at the raw entries to see why:
+
+- *Bash*: Inspect the device entries
+
+## Claude (2026-12-10 12:27)
+
+The settings are there: I'd decoded them the wrong way. Kalibre stores them in JUCE's own text encoding, not standard base64. Decoding them properly, layer by layer:
+
+- *Bash*: Decode the JUCE-encoded plug-in states
+
+## Claude (2026-12-10 12:27)
+
+Each is JUCE's wrapper around the plug-in's own VST3 state. Unwrapping it and looking inside for readable patch names and paths:
+
+- *Bash*: Unwrap the VST3 component states
+
+## Claude (2026-12-10 12:27)
+
+Now the plug-ins' own data. Searching each for readable text (file paths, instrument names), and for compressed blocks to open:
+
+- *Bash*: Search the states for readable references
+- *Bash*: Parse SINE's JSON
+- *Bash*: Show SINE state structure
+- *Bash*: Inspect SINE articulations and other players' strings
+- *Bash*: Look for compressed blocks in UVI and Kontakt states
+- *Bash*: Find UVI program paths
+- *Bash*: Search Kontakt and Engine states for patch paths
+
+## Claude (2026-12-10 12:29)
+
+Still analysing the four players' saved states; nearly done, then the Export dialog.
+
+- *Bash*: Look around Kontakt path fragments and Engine header
+
+## Claude (2026-12-10 12:29)
+
+Players done. Now the Export dialog.
+
+- *Bash*: Find export items in the File menu
+- *Bash*: Read the File menu's export section
+- *Bash*: Look at ui::present and the batch export dialog
+- *Bash*: Find other references to export menu items
+- *Bash*: Read existing export dialog test and menu test helpers
+- *Bash*: See the File menu test and helpers
+
+## Claude (2026-12-10 12:29)
+
+Writing the Export dialog now: test first.
+
+- *Bash*: Read MainComponent export declarations
+
+## Claude (2026-12-10 12:29)
+
+Now the test.
+
+- *Bash*: Add a failing test for the Export window
+- *Bash*: Check theme colour helpers
+- *Bash*: Build the Export window and slim the File menu
+- *Bash*: View File menu around the change
+
+## Claude (2026-12-10 12:30)
+
+Move Import Final Cut XML up with the other imports, and add the include.
+
+- *Bash*: Reorder imports and include orchestra dialogs
+- *Bash*: Build the app tests
+- *Bash*: Run the app tests
+
+## Claude (2026-12-10 12:34)
+
+359 tests pass. Now a picture of the window for the guide.
+
+- *Bash*: See how the export dialog is rendered and guide mentions
+- *Bash*: Find docs mentioning old menu items
+
+## Claude (2026-12-10 12:34)
+
+Add the render shot next to the existing one.
+
+- *Bash*: Add the Export window to the renders
+- *Bash*: Build the renderer and check its output folder
+- *Bash*: Render the window pictures
+- *Read*: /tmp/claude-0/s/674454995927/scratchpad/r/38-export-window.png
+
+## Claude (2026-12-10 12:37)
+
+Clear. One fix: headings on a raised panel should use the raised-text colour (7:1 rule).
+
+- *Bash*: Use raised-text colour; compare picture sizes
+- *Bash*: Rebuild and render at double scale for the guide
+
+## Claude (2026-12-10 12:44)
+
+Now the docs. Reading the guide's export section.
+
+- *Bash*: Read guide sections to update
+- *Bash*: Update the guide's export section and menu reference
+- *Bash*: Find remaining old-menu references
+- *Bash*: Read decision format, index, changes, session log
+- *Bash*: Write decision 0181 and update changes and features
+
+## Claude (2026-12-10 12:45)
+
+Now the session log (with the player findings) and CLAUDE.md, then commit.
+
+- *Bash*: Update session log, commit and push
+- *Bash*: Confirm files committed; check CI run
+- *Bash*: Wait for the CI build to finish
+
+## Claude (2026-12-10 12:46)
+
+The Export window is built and pushed, and CI is running on it now (Build 454). I also went through your test project: there's no reliable way to load every installed patch with one click, but SINE's articulations can be read straight from its saved state.
+
+**File > Export…**
+- **The menu:** the eleven export items and their submenu are now one item, **Export…**.
+- **The window:** it has a button for each export, in four groups:
+  - **The Mix:** the mix itself, plus Streaming, Apple Music and Broadcast loudness.
+  - **Tracks and Notes:** Every Track, MIDI, MusicXML.
+  - **For Other Programs:** DAWproject, Final Cut XML.
+  - **In One Go:** Several at Once, the Export Queue.
+- **Clicking a button** closes the window and starts that export, which asks the same questions as before.
+- **Clean Up MusicXML's Timing** is now a tick box next to the MusicXML… button.
+- **⇧⌘E** still exports the mix straight away, without the window.
+- **Import Final Cut XML…** moved up to sit with the other imports.
+- **Checked:** all 359 app tests pass, including a new one for this window. The user guide, its picture of the window and the other docs are updated.
+
+![Export window](docs/guide/export-window.png)
+
+**What your project told me about each player**
+- **SINE:** it saves plain readable text. That includes the instrument (Violins I, Celli) and every articulation by name: Sustains + LEG, Portato, Marcato long and so on, 22 in all. So Kalibre could build a SINE track's articulation map by itself, without importing a file.
+- **UVI Falcon:** it records which preset is loaded and where it lives (BeatBox Anthology 2's preset on your Music drive). Kalibre can read that.
+- **Engine Player:** it records which instrument is loaded (Dark Era 2's Anvil). Kalibre can read that.
+- **Kontakt:** it saves in Native Instruments' own packed format, and even the instrument's file name can only be read in pieces. Kalibre can't read it reliably.
+
+**What that means:** loading any installed patch with one click, without opening the player first, isn't dependable for any of the four. What does work for all four is **saved patches**:
+1. You load a patch in its player once.
+2. Kalibre keeps it under its name in the browser.
+3. From then on, one click puts it on a new track.
+
+For SINE, the articulation map would be filled in automatically too.
+
+Shall I build saved patches, with the automatic articulation maps for SINE?
+
+- *Bash*: Read CI result
+
+## Claude (2026-12-10 13:11)
+
+Build 454 passed on Mac, Windows and Linux. The new Export window is in Actions > Build > run 454, as **Kalibre-macOS** (and the Windows and Linux files). It reaches `main` once you merge this branch.
+
+Still waiting on your answer: shall I build saved patches, with the automatic articulation maps for SINE?
+
+## You (2026-12-10 13:43)
+
+I think we should look more into how Eclectic does it. I have it installed if you wanted to try it out
+
+## Claude (2026-12-10 13:43)
+
+- *Bash*: Check what the ECLECTIC research says about patches
+
+## Claude (2026-12-10 13:43)
+
+To see how ECLECTIC does it, I need your Mac: ECLECTIC's own files and the databases it reads there.
+
+- *mcp__claude-code-remote__list_computer_folders*: 
+- *Bash*: Read saved ECLECTIC help pages on Kontakt, patches, SINE
+- *mcp__claude-code-remote__read_documentation*: remote_control.setup
+
+## Claude (2026-12-10 13:44)
+
+I found ECLECTIC's help pages saved from earlier, but how it actually loads a patch is on your Mac, and this session can't reach it yet: you haven't shared any folders with it.
+
+**What the help pages say**
+- **SINE:** ECLECTIC lists every collection you own. Clicking an instrument makes a track with it loaded, and the track takes the instrument's colour, articulations, playable range, CC assignments and mics. If you change the patch in SINE, the track follows. That matches what I found in your project: SINE saves all of this as readable text.
+- **Kontakt:** ECLECTIC reads Kontakt's own library database and loads an instrument (.nki) or snapshot (.nksn) without opening Kontakt.
+- **UVI and Engine:** ECLECTIC doesn't list these at all.
+
+**What I'd look at on your Mac**
+- How ECLECTIC hands Kontakt an instrument it chose in its own browser. This is the hard part for Kontakt: Kontakt's saved data is packed, so I couldn't read it in your project.
+- Where Kontakt's library database is kept, and what's in it.
+- Where ECLECTIC keeps its SINE and Kontakt lists, and its articulation maps.
+
+**Option 1: let this session use your Mac**
+1. Make a new empty folder, for example Documents › Kalibre Share. It can't be your home folder itself.
+2. In the Claude desktop app, open Settings › Claude Code › Remote Control and add that folder.
+3. Tell me when it's done, and I'll ask to connect. You'll get a prompt to allow it.
+
+**Option 2: send me files instead**
+1. In ECLECTIC, make a song with two tracks: one Kontakt instrument (say Albion V) and one SINE instrument, each picked from ECLECTIC's own browser. Don't open either plug-in. Save it and upload the song file.
+2. Upload the `komplete.db3` file from your Mac. Search Finder for "komplete.db3"; it's usually in Library › Application Support › Native Instruments.
+
+Option 1 lets me look around myself; option 2 covers the main questions.
+
+## You (2026-12-10 13:54)
+
+@"/root/.claude/uploads/2455d101-bcbf-5a5c-b900-1136a4d76146/b5cebd85-Claude_Test.kproj" @"/root/.claude/uploads/2455d101-bcbf-5a5c-b900-1136a4d76146/42e82f64-komplete.db3.zip" Do these help for option 2
+
+## Claude (2026-12-10 13:54)
+
+- *Bash*: Unpack the uploads into a scratch folder
+- *Bash*: Inspect the zip contents and the ECLECTIC project strings
+- *Bash*: Look at the project header bytes
+- *Bash*: Try decoding the project as LZ4
+- *Bash*: Trace the LZ4 decode steps
+
+## Claude (2026-12-10 13:54)
+
+I'm decoding ECLECTIC's project file (a packed format, now half-cracked).
+
+- *Bash*: Decode the project as a sequence of LZ4 blocks
+- *Bash*: Decode all blocks and list readable text
+
+## Claude (2026-12-10 13:54)
+
+Decoded. Now finding what ECLECTIC stores for the Kontakt and SINE tracks.
+
+- *Bash*: Search each block for patch references
+- *Bash*: Look at the big blocks' starts
+- *Bash*: Locate the Kontakt state inside the project
+- *Bash*: See what the uploaded database files hold
+
+## Claude (2026-12-10 13:55)
+
+Writing what I learned into the research notes.
+
+- *Bash*: Record findings and push
+
+## Claude (2026-12-10 13:56)
+
+The song file helped; the zip didn't have what I was after.
+
+**Claude_Test.kproj: yes, it helped.** ECLECTIC packs its songs, and I unpacked it.
+- **SINE:** ECLECTIC saves SINE's own settings, the same as Kalibre does. Next to them it keeps the track's articulation list, which it reads from those settings (Sustains + LEG, Staccato, Spiccato…). So Kalibre can do what ECLECTIC does here: a SINE track gets its articulations by itself, with no map to import.
+- **Kontakt:** ECLECTIC only saves what Kontakt itself saves. It keeps no file path of its own, so the step where it hands Kontakt an .nki isn't in the song. My best guess at how it does it: Kontakt's saved data and an .nki file use the same Native Instruments format, so ECLECTIC probably wraps the .nki inside the data Kontakt expects. I can only find out by trying it on a Mac with Kontakt.
+
+**komplete.db3.zip: not what we need.** It held Kontakt's `Database` folder, which lists Kontakt's factory effect presets and its tag names, not your libraries. That's fine, though. Each Kontakt library you install has its own preferences file naming its folder, so Kalibre can read those and list the .nki files and snapshots inside. That means no NI database is needed.
+
+The findings are in `docs/research/ECLECTIC.md` and pushed.
+
+**What I'd do next:**
+1. **SINE articulations by themselves:** build now. Any track with SINE gets its articulation list from SINE, and the list follows when you change the patch.
+2. **Kontakt from the browser:** a test build in which you drag an .nki from Finder onto a Kontakt track and Kalibre tries the wrapping. You'd tell me if Kontakt loads it. If it does, listing your libraries in the browser comes next.
+3. **For SINE and Kontakt lists in the browser:** I need to see where SINE keeps its collections and where Kontakt's library preferences are on your Mac. The quickest way is Remote Control (option 1 from before).
+
+Shall I build the SINE articulations and the Kontakt test build?
+
+## You (2026-12-10 13:58)
+
+Let me give you access to my computer. However first please backup the chat log and all docs on the repo, then give me a prompt to continue the work in a new chat and give you access
+
+## Claude (2026-12-10 13:58)
+
+- *Bash*: Check the chat export tool
+- *Bash*: Read how the export tool is used
+- *Bash*: Back up the whole chat as readable markdown
