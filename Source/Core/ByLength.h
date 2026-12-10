@@ -1,6 +1,6 @@
 /*
     ByLength - articulations picked by how long notes sound (decision 0179),
-    ECLECTIC's automatic articulations in Kalibre's way.
+    the orchestral DAW's automatic articulations in Kalibre's way.
 
     A track with an articulation map can play its notes' articulations by
     length (Track::articulateByLength, the piano roll's By Length button):

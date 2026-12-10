@@ -469,3 +469,109 @@ TEST ("devices: a plug-in's window scrolled out of the rack's view isn't shown, 
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z or Z to A, kept for next time (0185)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    pictureFolder();
+    const auto folder = listFolder ("OrderList");
+    auto rowsOf = [] (Browser& b)
+    {
+        auto* model = b.pluginList().getListBoxModel();
+        StringArray r;
+        for (int i = 0; i < model->getNumRows(); ++i) r.add (model->getNameForRow (i));
+        return r.joinIntoString ("|");
+    };
+    auto click = [] (ListBox& list, int row, int x, bool right = false)
+    {
+        list.getListBoxModel()->listBoxItemClicked (row, MouseEvent (Desktop::getInstance().getMainMouseSource(), { (float) x, 5.0f },
+                                                                     ModifierKeys (right ? ModifierKeys::rightButtonModifier : ModifierKeys::leftButtonModifier),
+                                                                     MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, &list, &list,
+                                                                     Time::getCurrentTime(), { (float) x, 5.0f }, Time::getCurrentTime(), 1, false));
+    };
+    {
+        PluginManager plugins (folder);
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        auto a = fake ("Alpha Synth"), z = fake ("Zeta Verb", "Fake", false), m = fake ("Mid Synth");
+        a.manufacturerName = "Zed Audio";
+        m.manufacturerName = "Acme";
+        z.manufacturerName = "Acme";
+        for (auto& d : { a, z, m }) plugins.known().addType (d);
+        MainComponent w (c);
+        w.setSize (1440, 900);
+        w.showBrowser (Browser::Tab::Plugins);
+        auto* browser = browserOf (w);
+        CHECK (browser != nullptr);
+        if (! browser) return;
+        browser->setShutHeadings ({ false, false, false });
+        browser->showPictures (false);
+        CHECK (browser->byTypeButton().isVisible());
+        CHECK (browser->byTypeButton().getToggleState());
+        CHECK_EQ (rowsOf (*browser), String ("Instruments|Alpha Synth|Mid Synth|Audio Effects|Zeta Verb"));
+
+        // By developer: a heading for each maker, A to Z; under each, what it is.
+        browser->byDeveloperButton().triggerClick();
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK (browser->byDeveloperButton().getToggleState());
+        CHECK_EQ (rowsOf (*browser), String ("Acme|Mid Synth|Zeta Verb|Zed Audio|Alpha Synth"));
+        // Z to A: the makers too.
+        browser->pluginOrder().order = browse::Order::ZToA;
+        browser->orderChanged();
+        CHECK_EQ (rowsOf (*browser), String ("Zed Audio|Alpha Synth|Acme|Zeta Verb|Mid Synth"));
+        browser->pluginOrder().order = browse::Order::AToZ;
+        browser->orderChanged();
+        // A maker's heading folds its plug-ins away.
+        click (browser->pluginList(), 0, 40);
+        CHECK_EQ (rowsOf (*browser), String ("Acme, folded|Zed Audio|Alpha Synth"));
+        click (browser->pluginList(), 0, 40);
+
+        // A click on Mid Synth's star keeps it; a click elsewhere on the row doesn't.
+        click (browser->pluginList(), 1, theme::px (10));
+        CHECK_EQ (rowsOf (*browser), String ("Acme|Mid Synth, favourite|Zeta Verb|Zed Audio|Alpha Synth"));
+        click (browser->pluginList(), 2, 200);
+        CHECK (! rowsOf (*browser).contains ("Zeta Verb, favourite"));
+        // ★ Only: just the favourites.
+        browser->favouritesOnlyButton().triggerClick();
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK_EQ (rowsOf (*browser), String ("Acme|Mid Synth, favourite"));
+        // The order menu: A to Z, Z to A, Shuffle; As Listed only for patches.
+        auto menu = browser->orderMenu();
+        StringArray items;
+        for (PopupMenu::MenuItemIterator it (menu); it.next();) if (it.getItem().text.isNotEmpty()) items.add (it.getItem().text);
+        CHECK_EQ (items.joinIntoString ("|"), String ("A to Z|Z to A|Shuffle"));
+        browser->showTab (Browser::Tab::Patches);
+        CHECK_EQ (browser->byTypeButton().getButtonText(), String ("By Player"));
+        CHECK (browser->byTypeButton().getToggleState());   // the Patches tab's own
+        CHECK (! browser->favouritesOnlyButton().getToggleState());
+        menu = browser->orderMenu();
+        CHECK (PopupMenu::MenuItemIterator (menu).next());
+        browser->showTab (Browser::Tab::Plugins);
+    }
+    // Next time: as it was left.
+    {
+        PluginManager plugins (folder);
+        CHECK (folder.getChildFile ("Browser.json").existsAsFile());
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        auto m = fake ("Mid Synth");
+        m.manufacturerName = "Acme";
+        plugins.known().addType (m);
+        MainComponent w (c);
+        w.setSize (1440, 900);
+        w.showBrowser (Browser::Tab::Plugins);
+        auto* browser = browserOf (w);
+        CHECK (browser != nullptr);
+        if (browser)
+        {
+            CHECK (browser->pluginOrder().grouping == browse::Grouping::ByDeveloper);
+            CHECK (browser->pluginOrder().favouritesOnly);
+            CHECK (browser->favouritesOnlyButton().getToggleState());
+            CHECK_EQ (rowsOf (*browser), String ("Acme|Mid Synth, favourite"));
+        }
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}

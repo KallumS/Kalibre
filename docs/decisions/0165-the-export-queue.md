@@ -2,7 +2,7 @@
 
 ## Context
 
-ECLECTIC keeps several exports with a project and renders them together,
+The orchestral DAW keeps several exports with a project and renders them together,
 makes stems that sum to the master, and exports game loops with their tails
 folded in.
 
@@ -21,7 +21,7 @@ folded in.
   into its start round and round (`audiotools::foldTail`), loop points in
   the WAV, and the range with its tail beside it for middleware that joins
   them; the MIDI; the notation.
-- ECLECTIC's "true stems" put each stem through the master with its
+- The orchestral DAW's "true stems" put each stem through the master with its
   side-chains hearing the full mix; Kalibre's engine doesn't side-chain the
   master, so the master's part is a file of its own instead: the sum is
   exact either way.

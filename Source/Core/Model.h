@@ -447,6 +447,7 @@ struct ArticulationMap
     Id id = 0;
     std::string name;
     std::vector<Articulation> articulations;
+    std::string folder;   // in the library: where it was imported from, "Art Conductor/Spitfire/Albion ONE" (0185)
 
     bool operator== (const ArticulationMap&) const = default;
 };

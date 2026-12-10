@@ -8,6 +8,8 @@
 #include "NoteNames.h"
 #include "NoteTools.h"
 
+#include <map>
+
 namespace kal
 {
 using namespace juce;
@@ -884,16 +886,38 @@ PopupMenu PianoRoll::articulationMenu()
             resized();
         });
     }
-    bool header = false;
+    // The library's: those imported from a folder under its folders, a submenu each (0185).
+    struct Folder { std::map<std::string, Folder> folders; std::vector<ArticulationMap> maps; };
+    Folder top;
     for (auto& map : c.articulationLibrary())
     {
-        if (inSong.contains (String (map.name))) continue;
-        if (! header) { maps.addSectionHeader ("From the Library"); header = true; }
-        maps.addItem (String (map.name), can, false, [this, track, map]
+        if (map.folder.empty() && inSong.contains (String (map.name))) continue;
+        auto* at = &top;
+        StringArray parts;
+        parts.addTokens (String (map.folder), "/", {});
+        parts.removeEmptyStrings();
+        for (auto& part : parts) at = &at->folders[part.toStdString()];
+        at->maps.push_back (map);
+    }
+    std::function<void (PopupMenu&, const Folder&)> fill = [&] (PopupMenu& into, const Folder& f)
+    {
+        for (auto& [name, inner] : f.folders)
         {
-            c.useArticulationMap (track, map);
-            resized();
-        });
+            PopupMenu sub;
+            fill (sub, inner);
+            into.addSubMenu (String (name), sub, can);
+        }
+        for (auto& map : f.maps)
+            into.addItem (String (map.name), can, false, [this, track, map]
+            {
+                c.useArticulationMap (track, map);
+                resized();
+            });
+    };
+    if (! top.folders.empty() || ! top.maps.empty())
+    {
+        maps.addSectionHeader ("From the Library");
+        fill (maps, top);
     }
     maps.addSeparator();
     maps.addItem (ui::u8 ("Articulation Manager\xe2\x80\xa6"), [this] { c.showArticulationManager(); });

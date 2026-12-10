@@ -11,6 +11,20 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 10 December 2026
 
+- Changed: the docs and code call the DAW whose ideas came to Kalibre on
+  9 December "an orchestral DAW" instead of by its name, so they're about
+  Kalibre; its research page is `docs/research/ORCHESTRAL-DAW.md`, without
+  links to its manual.
+- New: the **Plug-ins and Patches tabs** are ordered as the Sounds tab is:
+  **By Type** (By Player) or **By Developer**, a heading for each maker;
+  **A to Z**, **Z to A** or **Shuffle** (and, for patches, as each library
+  lists them); a **star** on every row to keep it as a favourite, and
+  **★ Only** to show just those. Kept for next time (0185).
+- New: the Articulation Manager's **Import Folder…** reads every map in a
+  folder and the folders inside it, each map keeping its folder (shown
+  beside it, searched with the new Search, and a submenu each in the piano
+  roll's Articulation Map menu). Maps of one name in different folders stay
+  apart (0185).
 - New: **a patch's articulation map**: right-click a patch in the Patches
   tab, Articulation Map, for Kalibre's guesses from your Cubase expression
   maps (Art Conductor's found by themselves), Choose a Map… or None; Link
@@ -59,7 +73,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 9 December 2026
 
-- New: ideas from ECLECTIC, in Kalibre's way (decisions 0157-0168):
+- New: ideas from the orchestral DAW, in Kalibre's way (decisions 0157-0168):
   - **Edit > Double an Octave Up / Down** and **Remove Duplicate Notes**;
     **Track > Rename the Chosen Tracks…** (Horn 1 to 4) and **Duplicate
     Several Times…**.
@@ -150,10 +164,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   (0170).
 - Changed: the piano roll scrolls to show notes moved or added out of view
   (0170).
-- New: `docs/research/ECLECTIC.md`, ideas from Orchestral Tools' new DAW
-  ECLECTIC that could come to Kalibre, best fits first, with a link to
-  every page of its manual, and what its features page adds. Nothing in
-  Kalibre changed.
+- New: `docs/research/ORCHESTRAL-DAW.md`, ideas from an orchestral DAW
+  that could come to Kalibre, best fits first, and what its features page
+  adds. Nothing in Kalibre changed.
 
 ## 4 December 2026
 

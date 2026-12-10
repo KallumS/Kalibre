@@ -1,4 +1,4 @@
-// Ideas from ECLECTIC in the app (decisions 0157-0167): Half Time and Quick Sample Record,
+// Ideas from the orchestral DAW in the app (decisions 0157-0167): Half Time and Quick Sample Record,
 // stems that add up to the mix, seamless loops, loading as needed, the library database,
 // Carry On in the Same Combination, track presets. Played through the live path with a
 // stand-in sound card, and rendered.

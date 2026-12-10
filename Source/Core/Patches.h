@@ -46,11 +46,20 @@ struct Patch
     std::string group;     // where in the library: "The Solstice Orchestra > The Gut Circle", "Percussion"
     std::string file;      // the .nki, .epi or .ufs; empty for SINE
     std::string sineId;    // SINE's id ("744"); empty for the others
+    std::string developer; // who made it: "Orchestral Tools", "Spitfire Audio"; empty when unknown (0185)
     bool operator== (const Patch&) const = default;
 };
 
 // Whether every word of `search` is in the patch's name, library, group or player, case ignored.
 bool matches (const Patch&, const std::string& search);
+
+// Who made a patch when its player doesn't say (0185): SINE's are Orchestral Tools', UVI's UVI's;
+// otherwise the folder its library is in at the top of a drive other than the system's
+// ("/Volumes/Music/Spitfire/Albion ONE/..." is Spitfire's) unless that folder's name is a
+// word for a place for libraries ("Kontakt Libraries", "Samples"); then Engine's are Best
+// Service's, and the rest unknown (empty).
+std::string developerOf (const Patch&);
+std::string developerFromPath (const std::string& path);
 
 // In the order shown: by player, then library and group; within a group, as they came.
 void sort (std::vector<Patch>&);

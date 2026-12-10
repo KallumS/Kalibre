@@ -2,7 +2,7 @@
 
 ## Context
 
-ECLECTIC's MCP reconstructs existing templates with an assistant. Kalibre's
+The orchestral DAW's MCP reconstructs existing templates with an assistant. Kalibre's
 agents (0099) made tracks one at a time.
 
 ## Decision

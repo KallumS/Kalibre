@@ -4,7 +4,7 @@
 
 Asked (10 December): a button in the piano roll's bar that switches
 articulations by note length, as long as the track has an articulation map
-(ECLECTIC's automatic articulations, idea 16 in `docs/research/ECLECTIC.md`).
+(the orchestral DAW's automatic articulations, idea 16 in `docs/research/ORCHESTRAL-DAW.md`).
 The musician tied it to maps linked to each sampler patch (to come); it
 works with any track's map now.
 
@@ -28,7 +28,7 @@ works with any track's map now.
   the map has nothing for takes the nearest it has.
 - **A note's own articulation always wins.** The articulation lane draws the
   picks outlined, a note's own filled.
-- Not taken from ECLECTIC: per-articulation length ranges set by hand,
+- Not taken from the orchestral DAW: per-articulation length ranges set by hand,
   spiccato only for repeated notes, the sustain pedal counting, and
   Generate Articulations (writing the picks into the notes).
 

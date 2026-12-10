@@ -59,7 +59,7 @@ grow and shrink with it.
 - **FX tracks**: put a clip on one and its effects play over the whole mix
   for as long as the clip lasts, fading in and out with the clip, and
   crossfading where clips overlap.
-- **For orchestral writing** (ideas from Orchestral Tools' ECLECTIC, in
+- **For orchestral writing** (ideas from an orchestral DAW, in
   Kalibre's way): chords typed on a harmony lane and revoiced; chord tones
   (R, 3, 5, b7) on notes, and notes coloured by velocity or pitch; each
   instrument's playable range dimmed in the piano roll; scale runs and

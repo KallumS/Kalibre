@@ -1,11 +1,11 @@
-# UAT, 9 December 2026: the ideas from ECLECTIC
+# UAT, 9 December 2026: the ideas from the orchestral DAW
 
 Asked: make a mock song in the latest Kalibre using the new features
 (decisions 0157-0168). Kalibre (a Debug build of this branch) ran on a
 virtual screen with JACK's dummy sound card, driven by mouse and keys
 (`xdotool`) and, where the musician would use one, an AI agent through MCP;
 pictures taken as it went; the exports were measured. What was fixed:
-[decision 0169](../../decisions/0169-what-the-eclectic-uat-found.md).
+[decision 0169](../../decisions/0169-what-the-orchestral-ideas-uat-found.md).
 
 The song, *Harmony Lane*: D minor, 84 BPM, 8 bars looped, every track
 Kalibre Synth. [The mix as exported](uat-song-mix.mp3): −13.4 LUFS, peaks

@@ -2,7 +2,7 @@
 
 ## Context
 
-ECLECTIC's harmony track shows the chords it hears and takes chords typed
+The orchestral DAW's harmony track shows the chords it hears and takes chords typed
 over them, and revoices the notes under its regions. Kalibre's chord lane
 (0071) showed only what it heard, in the clips asked for.
 

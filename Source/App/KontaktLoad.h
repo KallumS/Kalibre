@@ -4,7 +4,7 @@
 
     Two ways, to compare:
 
-    - Drop, as ECLECTIC does (its log, 10 December): Kontakt's window is
+    - Drop, as the orchestral DAW does (its log, 10 December): Kontakt's window is
       opened where it can't be seen (or used where it's open already), the
       .nki is handed to its view as a dropped file, and Kontakt's state is
       watched until it moves off where it was and settles. That state is kept

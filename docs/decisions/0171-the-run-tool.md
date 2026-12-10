@@ -2,7 +2,7 @@
 
 ## Context
 
-Asked (9 December), with a picture of ECLECTIC's run tool: draw a straight
+Asked (9 December), with a picture of the orchestral DAW's run tool: draw a straight
 line in a MIDI clip to add a run or a glissando, scale-aware, and drag its
 start, its end and its length. Runs were kept as one thing already (0161)
 but came only from the Edit menu, since the piano roll's mouse rules are
@@ -24,7 +24,7 @@ the musician's (0009).
 - **Every run shows as a line** from its first note's start to its end,
   in the run's own rows (`theme::edge`, thin); with the Run tool, or when
   its notes are chosen, lit (`theme::playhead`) with hollow handles at its
-  ends, as ECLECTIC draws it.
+  ends, as the orchestral DAW draws it.
 - **Drag a handle**: the start moves the first note and when it falls (the
   end stays); the end moves the last note and the length. **Drag the line**:
   the whole run, by grid steps and rows. **Click** a run: its notes chosen
@@ -35,7 +35,7 @@ the musician's (0009).
   what's seen is what will be heard, chord-following included) and
   `applyLive` makes it one step: Draw a Run, Change Run, Move Run.
 
-Not taken from ECLECTIC: its run panel's own root key and note picker (the
+Not taken from the orchestral DAW: its run panel's own root key and note picker (the
 song's scale is the run's, as with every scale-aware thing in Kalibre), and
 its Swell dynamics (a run goes from one velocity to another).
 

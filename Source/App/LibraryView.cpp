@@ -159,6 +159,8 @@ struct LibraryView::Strip : public Component
     LibraryView& view;
 };
 
+void drawFavouriteStar (Graphics& g, Rectangle<float> r, bool on) { drawStar (g, r, on); }
+
 //==============================================================================
 struct LibraryView::Model : public ListBoxModel
 {

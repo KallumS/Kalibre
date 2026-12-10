@@ -2,7 +2,7 @@
 
 ## Context
 
-The musician's answers to the ECLECTIC UAT's questions (0169): the export
+The musician's answers to the orchestral DAW UAT's questions (0169): the export
 queue's buttons should stay put; the piano roll should scroll to notes
 moved or added out of view; the track header's right-click menu should not
 gain the new track items (Library Settings, Playable Range…, Carry On stay

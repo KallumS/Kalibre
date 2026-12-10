@@ -192,15 +192,28 @@ public:
     // from Cubase, Logic or Reaticulate maps in the Articulation Manager.
     juce::File articulationFolder;             // empty: beside the plug-in list (tests set it)
     juce::File articulationLibraryFile() const;
-    std::vector<ArticulationMap> articulationLibrary() const;
+    std::vector<ArticulationMap> articulationLibrary() const;   // read once, again only when its file changes
     void saveArticulationLibrary (const std::vector<ArticulationMap>&);
-    // Each file's maps into the library (one of the same name replaced); says what came in.
+    // Each file's maps into the library (one of the same name and folder replaced); says what
+    // came in. A folder brings every map in it and its folders, each keeping where it was
+    // ("Art Conductor/Spitfire/Albion ONE", 0185).
     int importArticulationMaps (const juce::Array<juce::File>&);
+    // The same in two parts: the files read (on any thread), then put in the library.
+    struct ReadMaps
+    {
+        std::vector<ArticulationMap> maps;
+        juce::StringArray problems, from;   // files not read and why; the folders and files chosen
+        int notMaps = 0;                    // files in the folders that weren't maps (other .plist files)
+    };
+    static ReadMaps readArticulationFiles (const juce::Array<juce::File>&);
+    static int countArticulationFiles (const juce::Array<juce::File>&);
+    int addToArticulationLibrary (const ReadMaps&);
     // The map on the track, copied into the song first if it isn't there. One undo step.
     void useArticulationMap (Id track, const ArticulationMap&);
     // Articulations' own delays (decision 0082), set in the Articulation Manager: in the
     // library's map of that name and the song's (one undo step). False if none was found.
-    bool setArticulationDelay (const std::string& map, const std::set<int>& articulations, double ms);
+    // In the library, only the map of that name in `folder` when given (two folders can hold maps of one name, 0185).
+    bool setArticulationDelay (const std::string& map, const std::set<int>& articulations, double ms, const std::string* folder = nullptr);
     void showArticulationManager() { if (onShowArticulationManager) onShowArticulationManager(); }
     std::function<void()> onShowArticulationManager;     // the window sets this
     // What the pointer is over, told by the arrangement and the piano roll.
@@ -557,7 +570,7 @@ public:
     bool loadChosenClipsInto (Id device);
 
     //==========================================================================
-    // Ideas from ECLECTIC (Orchestra.cpp; docs/research/ECLECTIC.md).
+    // Ideas from the orchestral DAW (Orchestra.cpp; docs/research/ORCHESTRAL-DAW.md).
     // The piano roll's notes coloured by their track, velocity or pitch, and what each is
     // in its chord (decision 0157). Kept between songs.
     enum class NoteColours { Track = 0, Velocity = 1, Pitch = 2 };
@@ -649,6 +662,10 @@ public:
     std::map<Id, double> trackPeakLoad;
 
 private:
+    // The articulation library as last read or saved, and its file's date and size then (0185).
+    struct LibraryCache { juce::File file; juce::Time modified; juce::int64 size = -1; std::vector<ArticulationMap> maps; };
+    mutable LibraryCache libraryCache;
+
     // Play Chords: what it works on (the tracks and the stretch chosen when it was turned
     // on, or when the choice changed since), the keys held and those of the chord so far.
     struct ChordScope { std::vector<Id> tracks; Tick from = 0, to = 0; std::set<Id> chosen; std::vector<Id> rangeTracks; Tick rangeFrom = 0, rangeTo = 0; };

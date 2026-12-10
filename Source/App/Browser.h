@@ -6,7 +6,10 @@
     plug-ins; double-click one to load it.
     Plug-ins: search by name or maker; drag one onto a track, or double-click
     to add it to the chosen track; a heading folds its plug-ins away, and a
-    plug-in with a picture (0138) shows it under its name. Sounds (decision 0094): the samples and
+    plug-in with a picture (0138) shows it under its name. Plug-ins and
+    Patches are ordered as the Sounds tab is (0185): by type (or player) or
+    by developer, A to Z, Z to A or shuffled, with a star for favourites and
+    "★ Only" to show just those. Sounds (decision 0094): the samples and
     MIDI files in the folders chosen, to hear, keep as favourites, and drag
     onto a track (LibraryView). Patches (decision 0183): every sampler player's
     patches (SINE, Kontakt, Engine), each a click from a track of its own
@@ -17,6 +20,7 @@
 
 #pragma once
 
+#include "Browse.h"
 #include "Controller.h"
 #include "LibraryView.h"
 #include "Theme.h"
@@ -55,6 +59,15 @@ public:
     // Plug-ins' pictures under their names (0138), or names only. Kept between starts.
     bool picturesShown() const;
     void showPictures (bool);
+    // How the Plug-ins and Patches tabs are ordered, and their favourites (0185); kept in
+    // "Browser.json" beside the plug-in list whenever it changes.
+    browse::Settings& pluginOrder() { return lists.plugins; }
+    browse::Settings& patchOrder() { return lists.patches; }
+    void orderChanged();   // shown again, and kept
+    juce::Button& byTypeButton() { return byType; }            // tests
+    juce::Button& byDeveloperButton() { return byDeveloper; }
+    juce::Button& favouritesOnlyButton() { return favouritesOnly; }
+    juce::PopupMenu orderMenu();                                 // the order button's menu
 
 private:
     Controller& c;
@@ -68,6 +81,15 @@ private:
     theme::HouseButton picturesButton { "Pictures", "Show each plug-in's picture under its name. Off: names only. "
                                                     "Pictures are taken in the Plug-in Manager, or with the camera button on a plug-in.", true };
     juce::TextEditor search;
+    // The Plug-ins and Patches tabs' order (0185), as the Sounds tab's buttons.
+    theme::HouseButton byType { "By Type", "Under headings by type: instruments and effects, or each player's patches." };
+    theme::HouseButton byDeveloper { "By Developer", "Under a heading for each developer, A to Z." };
+    theme::HouseButton favouritesOnly { juce::String::fromUTF8 ("\xe2\x98\x85 Only"), "Show only favourites: those marked with a star. Click a star to mark one.", true };
+    theme::HouseButton orderButton { juce::String::fromUTF8 ("A to Z \xe2\x96\xbe"), "The order under each heading: A to Z, Z to A, or shuffled." };
+    browse::Lists lists;
+    juce::File listsFile() const;
+    browse::Settings& shownOrder() { return tab == Tab::Patches ? lists.patches : lists.plugins; }
+    void showOrder();   // the buttons as the shown tab's order is
 
     struct PluginList;
     struct PresetList;

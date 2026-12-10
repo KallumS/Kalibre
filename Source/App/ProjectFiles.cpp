@@ -372,7 +372,15 @@ File Controller::articulationLibraryFile() const
 
 std::vector<ArticulationMap> Controller::articulationLibrary() const
 {
-    return articulations::loadLibrary (articulationLibraryFile().loadFileAsString().toStdString());
+    // Read again only when the file changed: with a folder of maps imported it can hold thousands (0185).
+    const auto f = articulationLibraryFile();
+    auto& k = libraryCache;
+    if (k.file == f && k.size == f.getSize() && k.modified == f.getLastModificationTime()) return k.maps;
+    k.maps = articulations::loadLibrary (f.loadFileAsString().toStdString());
+    k.file = f;
+    k.size = f.getSize();
+    k.modified = f.getLastModificationTime();
+    return k.maps;
 }
 
 void Controller::saveArticulationLibrary (const std::vector<ArticulationMap>& maps)
@@ -380,37 +388,103 @@ void Controller::saveArticulationLibrary (const std::vector<ArticulationMap>& ma
     const auto f = articulationLibraryFile();
     f.getParentDirectory().createDirectory();
     const auto part = f.getSiblingFile (f.getFileName() + ".part");
-    if (part.replaceWithText (String (articulations::saveLibrary (maps))) && part.moveFileTo (f)) return;
+    if (part.replaceWithText (String (articulations::saveLibrary (maps))) && part.moveFileTo (f))
+    {
+        libraryCache = { f, f.getLastModificationTime(), f.getSize(), maps };
+        return;
+    }
+    libraryCache.size = -1;
     say ("The articulation maps couldn't be saved to " + f.getFullPathName() + ".", true);
+}
+
+namespace
+{
+// Every map file in a folder and its folders (0185), in order.
+Array<File> mapFilesIn (const File& folder)
+{
+    Array<File> found;
+    for (const auto& entry : RangedDirectoryIterator (folder, true, "*", File::findFiles))
+        if (articulations::isMapFile (entry.getFile().getFileName().toStdString()) && ! entry.isHidden())
+            found.add (entry.getFile());
+    found.sort();
+    return found;
+}
+} // namespace
+
+int Controller::countArticulationFiles (const Array<File>& chosen)
+{
+    int n = 0;
+    for (auto& f : chosen) n += f.isDirectory() ? mapFilesIn (f).size() : 1;
+    return n;
+}
+
+Controller::ReadMaps Controller::readArticulationFiles (const Array<File>& chosen)
+{
+    ReadMaps r;
+    auto readOne = [&r] (const File& f, const String& folder, bool inFolder)
+    {
+        const auto got = articulations::import (f.loadFileAsString().toStdString(), f.getFileName().toStdString());
+        if (! got.error.empty() || got.maps.empty())
+        {
+            // In a folder, a .plist that isn't an articulation set is only something else kept there.
+            if (inFolder) ++r.notMaps;
+            else r.problems.add (f.getFileName() + ": " + (got.error.empty() ? String ("no maps in it") : String (got.error)));
+            return;
+        }
+        for (auto m : got.maps)
+        {
+            if (m.name.empty()) m.name = f.getFileNameWithoutExtension().toStdString();
+            m.id = 0;
+            m.folder = folder.toStdString();
+            r.maps.push_back (std::move (m));
+        }
+    };
+    for (auto& f : chosen)
+    {
+        r.from.add (f.getFileName());
+        if (! f.isDirectory()) { readOne (f, {}, false); continue; }
+        // Where each was, from the folder chosen down: "Art Conductor/Spitfire/Albion ONE".
+        const auto above = f.getParentDirectory();
+        for (auto& file : mapFilesIn (f))
+            readOne (file, file.getParentDirectory().getRelativePathFrom (above).replaceCharacter ('\\', '/'), true);
+    }
+    return r;
+}
+
+int Controller::addToArticulationLibrary (const ReadMaps& r)
+{
+    auto library = articulationLibrary();
+    const int read = (int) r.maps.size();
+    articulations::merge (library, r.maps);
+    if (read > 0) saveArticulationLibrary (library);
+    StringArray names;
+    for (auto& m : r.maps)
+    {
+        if (names.size() == 6) { names.add (String (read - 6) + " more"); break; }
+        names.add (String (m.name) + " (" + String ((int) m.articulations.size()) + ")");
+    }
+    String skipped;
+    if (r.notMaps > 0) skipped = " " + String (r.notMaps) + (r.notMaps == 1 ? " file there wasn't a map." : " files there weren't maps.");
+    if (read > 0)
+    {
+        bool folders = false;
+        for (auto& m : r.maps) folders |= ! m.folder.empty();
+        const String what = folders ? "Imported " + String (read) + (read == 1 ? " map" : " maps") + " from " + r.from.joinIntoString (", ")
+                                          + ", each kept in its folder: " + names.joinIntoString (", ")
+                                    : "Imported " + names.joinIntoString (", ");
+        say (what + ". Choose one for a track from the piano roll's Velocity menu"
+             + (r.problems.isEmpty() ? String (".") : ". Not read: " + r.problems.joinIntoString ("; ")) + skipped, ! r.problems.isEmpty());
+    }
+    else if (! r.problems.isEmpty())
+        say ("Nothing was imported. " + r.problems.joinIntoString ("; "), true);
+    else
+        say ("No articulation maps were found in " + r.from.joinIntoString (", ") + " (Cubase expression maps, Logic articulation sets or Reaticulate banks)." + skipped, true);
+    return read;
 }
 
 int Controller::importArticulationMaps (const Array<File>& files)
 {
-    auto library = articulationLibrary();
-    int read = 0;
-    StringArray names, problems;
-    for (auto& f : files)
-    {
-        const auto r = articulations::import (f.loadFileAsString().toStdString(), f.getFileName().toStdString());
-        if (! r.error.empty()) { problems.add (f.getFileName() + ": " + String (r.error)); continue; }
-        for (auto m : r.maps)
-        {
-            if (m.name.empty()) m.name = f.getFileNameWithoutExtension().toStdString();
-            m.id = 0;
-            library.erase (std::remove_if (library.begin(), library.end(), [&m] (const ArticulationMap& x) { return x.name == m.name; }), library.end());
-            library.push_back (m);
-            names.add (String (m.name) + " (" + String ((int) m.articulations.size()) + ")");
-            ++read;
-        }
-    }
-    std::sort (library.begin(), library.end(), [] (const ArticulationMap& a, const ArticulationMap& b) { return String (a.name).compareNatural (String (b.name)) < 0; });
-    if (read > 0) saveArticulationLibrary (library);
-    if (read > 0)
-        say ("Imported " + names.joinIntoString (", ") + ". Choose one for a track from the piano roll's Velocity menu"
-             + (problems.isEmpty() ? String (".") : ". Not read: " + problems.joinIntoString ("; ")), ! problems.isEmpty());
-    else if (! problems.isEmpty())
-        say ("Nothing was imported. " + problems.joinIntoString ("; "), true);
-    return read;
+    return addToArticulationLibrary (readArticulationFiles (files));
 }
 
 void Controller::useArticulationMap (Id track, const ArticulationMap& map)
@@ -432,14 +506,14 @@ void Controller::useArticulationMap (Id track, const ArticulationMap& map)
     });
 }
 
-bool Controller::setArticulationDelay (const std::string& name, const std::set<int>& which, double ms)
+bool Controller::setArticulationDelay (const std::string& name, const std::set<int>& which, double ms, const std::string* folder)
 {
     ms = jlimit (-1000.0, 1000.0, ms);
     bool found = false;
     auto library = articulationLibrary();
     bool inLibrary = false;
     for (auto& m : library)
-        if (m.name == name)
+        if (m.name == name && (folder == nullptr || m.folder == *folder))
             for (int i : which)
                 if (i >= 0 && i < (int) m.articulations.size()) { m.articulations[(size_t) i].delayMs = ms; inLibrary = true; }
     if (inLibrary) { saveArticulationLibrary (library); found = true; }

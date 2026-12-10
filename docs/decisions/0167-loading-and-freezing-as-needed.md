@@ -2,7 +2,7 @@
 
 ## Context
 
-ECLECTIC loads instruments only as they're needed and freezes tracks when
+The orchestral DAW loads instruments only as they're needed and freezes tracks when
 the computer is busy, so a 1,000-track template plays on a laptop.
 
 ## Decision

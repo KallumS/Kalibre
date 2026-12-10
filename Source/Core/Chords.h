@@ -5,7 +5,7 @@
     what Kalibre hears: "Cm7", "F#dim", "Bbsus4", "G7b9", "C/E". A typed chord
     is never replaced by the analysis; an empty name hands it back.
 
-    Voicing the notes under chords, ECLECTIC's Voicing card in Kalibre's way:
+    Voicing the notes under chords, the orchestral DAW's Voicing card in Kalibre's way:
     - Invert Up (the lowest note up an octave), Invert Down (the highest down);
     - Open (drop 2: the second from the top down an octave), Close (every note
       packed into the octave above the bass);

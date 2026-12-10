@@ -26,8 +26,7 @@ Write to all of them when something changes.
 
 ## Where it was left
 
-9 December: ideas from ECLECTIC (Orchestral Tools' DAW,
-`docs/research/ECLECTIC.md`) built in Kalibre's way, decisions 0157-0168:
+9 December: ideas from an orchestral DAW (`docs/research/ORCHESTRAL-DAW.md`) built in Kalibre's way, decisions 0157-0168:
 small note tools, note colours and chord tones, playable ranges, who
 doubles a note, the harmony lane, dynamics from CC1, clean MusicXML, runs,
 track presets, Tidy by Name, the library database, the export queue (stems
@@ -42,11 +41,14 @@ Play Chords (0177), and on 10 December giving chosen notes to tracks (0178)
 articulations by note length (0179) and Context Quantise (0180), and
 every export in one window, File > Export… (0181); then sampler players'
 patches in the browser, researched (what SINE, Kontakt, UVI, Engine and
-ECLECTIC keep); then, on the musician's Mac, SINE's map from its own state
+the orchestral DAW keep); then, on the musician's Mac, SINE's map from its own state
 and a test of loading an .nki into Kontakt two ways (0182), and the browser's
 Patches tab, every SINE, Kontakt and Engine patch a click from a track (0183),
 each with its own articulation map once linked (0184).
-All merged into `main` by pull request KallumS/Kalibre#49.
+All merged into `main` by pull request KallumS/Kalibre#49. Then, from the
+musician trying them: the Plug-ins and Patches tabs ordered by developer,
+with favourites and the Sounds tab's orders, and the Articulation Manager's
+Import Folder… (0185), on `claude/laughing-keller-7wmrtt`.
 The last session's
 record says what was done, what needs trying by hand, and where it stands:
 [`docs/sessions/2026-12-10.md`](docs/sessions/2026-12-10.md). Read it first.

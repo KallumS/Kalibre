@@ -239,7 +239,7 @@ void load (Controller& c, Id track, const File& nki, Way way)
 
 File keptStateFor (const File& folder, const File& nki, const String& pluginFormat)
 {
-    // By the file and when it was last changed, as ECLECTIC keeps its: a changed .nki is loaded again.
+    // By the file and when it was last changed, as the orchestral DAW keeps its: a changed .nki is loaded again.
     const auto key = String::toHexString (nki.getFullPathName().hashCode64()) + "_"
                    + String (nki.getLastModificationTime().toMilliseconds()) + "_" + pluginFormat;
     return folder.getChildFile (key + ".state");

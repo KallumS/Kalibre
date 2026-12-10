@@ -1797,7 +1797,7 @@ Four tabs, in two rows:
 
 | Tab | What's in it |
 | --- | --- |
-| **Plug-ins** | Every plug-in found, under **MIDI Effects**, **Instruments** and **Audio Effects**: click a heading to fold its plug-ins away (▸) and again to open it (▾); Kalibre remembers which are folded. A plug-in with a picture shows it under its name ([below](#plug-in-pictures)); **Pictures** hides them all, names only, and shows them again. Search (what's found always shows, folded or not); drag one onto a track or into the rack; double-click to add it to the chosen track. Right-click: **Add to a New Track** (one undo step), **Add to the Chosen Track**, **Show in Finder**, **Show Picture in Finder**. **Scan** looks for new ones. |
+| **Plug-ins** | Every plug-in found, under **MIDI Effects**, **Instruments** and **Audio Effects**: click a heading to fold its plug-ins away (▸) and again to open it (▾); Kalibre remembers which are folded. A plug-in with a picture shows it under its name ([below](#plug-in-pictures)); **Pictures** hides them all, names only, and shows them again. Search (what's found always shows, folded or not); drag one onto a track or into the rack; double-click to add it to the chosen track. Right-click: **Add to a New Track** (one undo step), **Add to the Chosen Track**, **Add to Favourites**, **Show in Finder**, **Show Picture in Finder**. **Scan** looks for new ones. The row under the search orders the list ([below](#ordering-plug-ins-and-patches)). |
 | **Sounds** | Your samples and MIDI files, to hear and bring into the song ([below](#the-sounds-tab)). |
 | **Audio** | The audio interface, sample rate (as high as the interface goes: 44.1 to 192 kHz) and buffer size, inputs and outputs; **Use Every Core** (on unless you switch it off). |
 | **Presets** | Saved presets for the chosen track's plug-ins: double-click to load one. Right-click: **Load**, **Load on a New Track** (its plug-in on a new track with it loaded, one undo step), **Show in Finder**, **Delete…**. |
@@ -1809,6 +1809,29 @@ The keys and the studio have windows of their own: **Help > Keys…**
 ![The browser's Plug-ins tab, with pictures](guide/browser-plugins.png)
 ![Instruments folded away](guide/browser-plugins-folded.png)
 ![The browser's Audio tab](guide/browser-audio.png)
+
+### Ordering plug-ins and patches
+
+The Plug-ins and Patches tabs have the same row of four as the Sounds tab,
+under the search:
+
+| Button | Does |
+| --- | --- |
+| **By Type** (**By Player** in Patches) | Headings for MIDI Effects, Instruments and Audio Effects, or for each player. |
+| **By Developer** | A heading for each maker, A to Z ("Other" last, for those that don't say). Under each plug-in, what it is; under each patch, which player and library. Click a maker's heading to fold it away. |
+| **★ Only** | Only your favourites. |
+| **A to Z ▾** | The order under each heading: **A to Z**, **Z to A**, or **Shuffle** (**Shuffle Again** for another). In Patches, **As Each Library Lists Them** (the first, SINE's own order: Violins I, Violins II, Violas…); A to Z there goes library by library. |
+
+**Favourites**: click the star at the left of a plug-in or patch to keep it
+(it fills in); click again to let it go. Or right-click, **Add to
+Favourites**. Kalibre remembers your favourites and how each tab is ordered.
+
+A patch's developer: SINE's are Orchestral Tools', UVI's are UVI's; a
+Kontakt library's is what Kontakt's list says, or else the folder its
+library is in at the top of a drive (a library in "Music/Spitfire" is
+Spitfire's). Searching finds patches by their developer too.
+
+![Plug-ins by developer, two of them favourites](guide/browser-plugins-by-developer.png)
 
 ### Plug-in pictures
 
@@ -2028,8 +2051,10 @@ replaced.
 The browser's **Patches** tab lists every patch of SINE Player, Kontakt and
 Engine Player on your Mac, and every UVI soundbank, each player under its own heading (click a
 heading to fold it away). Under each patch's name is its library. Type in
-**Search** to find patches by any words in their name, library or bank:
-"violins legato", "albion gut".
+**Search** to find patches by any words in their name, library, bank or
+developer: "violins legato", "albion gut". Order them by developer, keep
+favourites with their stars and show only those, as in the Plug-ins tab
+([Ordering plug-ins and patches](#ordering-plug-ins-and-patches)).
 
 ![The Patches tab](guide/patches.png)
 
@@ -2038,7 +2063,7 @@ heading to fold it away). Under each patch's name is its library. Type in
   You don't have to open the player. The message line says when the player
   has it; for SINE, the track's articulations come from SINE too. ⌘Z takes
   the track away.
-- Right-click a patch: **Add to a New Track**, or show its file in Finder.
+- Right-click a patch: **Add to a New Track**, **Add to Favourites**, or show its file in Finder.
 - **Look Again**: read the players' lists again, after installing more.
 
 **A patch's articulation map**: link a patch to one of your Cubase
@@ -2095,9 +2120,17 @@ only, for now.
 | Control | Does |
 | --- | --- |
 | **Import…** | Cubase expression maps (`.expressionmap`), Logic articulation sets (`.plist`) and Reaticulate banks (`.reabank`) into the library. |
+| **Import Folder…** | Every map in a folder and in the folders inside it, such as Art Conductor's (maker, then library). Each map keeps its folder: shown at the right of its row (the last part, the library, when it's long) and in the line above the list. Two maps of one name in different folders are two maps. Over 2,000 maps, Kalibre asks first. |
+| **Search** | Maps by any words in their name or folder: "albion legato". |
 | **Use on Track** | The chosen map on the chosen track. |
 | **Remove from Library** | Songs that use it keep their own copy. |
 | **Delay** | Each articulation's delay, kept in the library. |
+
+In the piano roll's **Velocity ▾ > Articulation Map** menu, maps imported
+from a folder are under a submenu for each folder: **Art Conductor >
+Spitfire > Albion ONE >** its maps.
+
+![A folder of maps imported](guide/articulation-folders.png)
 
 ### Fix Note Timings and Volume
 

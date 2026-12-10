@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <set>
 #include <sstream>
 
 namespace kal::patches
@@ -96,12 +97,51 @@ const char* playerName (Player p)
 
 bool matches (const Patch& p, const std::string& search)
 {
-    const auto all = lower (p.name + " " + p.library + " " + p.group + " " + playerName (p.player));
+    const auto all = lower (p.name + " " + p.library + " " + p.group + " " + playerName (p.player) + " " + p.developer);
     std::istringstream words (lower (search));
     std::string w;
     while (words >> w)
         if (all.find (w) == std::string::npos) return false;
     return true;
+}
+
+std::string developerFromPath (const std::string& path)
+{
+    std::vector<std::string> parts;
+    std::string part;
+    for (char ch : path)
+    {
+        if (ch == '/' || ch == '\\') { if (! part.empty()) parts.push_back (part); part.clear(); }
+        else part += ch;
+    }
+    if (! part.empty()) parts.push_back (part);
+    // The folder at the top of the drive, with at least the library's own folder and the file under it.
+    size_t at = 0;
+    if (parts.size() >= 2 && parts[0] == "Volumes") at = 2;                              // a Mac's other drives
+    else if (! parts.empty() && parts[0].size() == 2 && parts[0][1] == ':'
+             && std::tolower ((unsigned char) parts[0][0]) != 'c') at = 1;              // a Windows drive, not the system's
+    else return {};
+    if (parts.size() < at + 3) return {};
+    // Not a maker's name when every word of it only says it holds libraries ("Kontakt Libraries").
+    static const std::set<std::string> place { "kontakt", "library", "libraries", "sample", "samples", "content", "instruments",
+                                               "sounds", "sound", "music", "vst", "vsti", "plugins", "plug-ins", "my", "all",
+                                               "sampler", "engine", "sine", "uvi", "falcon", "player", "players", "audio", "data", "&", "and" };
+    const auto& folder = parts[at];
+    std::istringstream words (lower (folder));
+    std::string w;
+    bool someName = false;
+    while (words >> w) someName |= place.count (w) == 0;
+    return someName ? folder : std::string();
+}
+
+std::string developerOf (const Patch& p)
+{
+    if (! p.developer.empty()) return p.developer;
+    if (p.player == Player::Sine) return "Orchestral Tools";
+    if (p.player == Player::Uvi) return "UVI";
+    if (auto d = developerFromPath (p.file); ! d.empty()) return d;
+    if (p.player == Player::Engine) return "Best Service";
+    return {};
 }
 
 void sort (std::vector<Patch>& list)

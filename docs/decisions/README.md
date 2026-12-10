@@ -170,7 +170,7 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0166. Half Time Record and Quick Sample Record](0166-half-time-and-quick-sample-record.md)
 - [0167. Loading and freezing as needed](0167-loading-and-freezing-as-needed.md)
 - [0168. AI agents rebuild a template](0168-agents-build-templates.md)
-- [0169. What the ECLECTIC ideas' UAT found](0169-what-the-eclectic-uat-found.md)
+- [0169. What the orchestral DAW ideas' UAT found](0169-what-the-orchestral-ideas-uat-found.md)
 - [0170. Keep Loaded, and what stays put](0170-keep-loaded-and-what-stays-put.md)
 - [0171. The Run tool: runs drawn as a straight line](0171-the-run-tool.md)
 - [0172. FX tracks: effects on the whole mix while a clip lasts](0172-fx-tracks.md)
@@ -186,3 +186,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0182. Sampler players: SINE's map from its own state, and loading an .nki into Kontakt (a test)](0182-sampler-players-states.md)
 - [0183. Sampler players' patches in the browser, one click to a track](0183-patches-in-the-browser.md)
 - [0184. A patch's articulation map, linked once, on every track it goes onto](0184-patch-articulation-maps.md)
+- [0185. Plug-ins and patches ordered as sounds are, by developer, with favourites; maps imported by the folder](0185-browser-order-and-map-folders.md)

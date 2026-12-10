@@ -2,7 +2,7 @@
 
 ## Context
 
-ECLECTIC keeps community-maintained settings for sample libraries: their
+The orchestral DAW keeps community-maintained settings for sample libraries: their
 articulation maps and their negative track delays, applied when an
 instrument loads.
 

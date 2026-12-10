@@ -43,4 +43,14 @@ std::string describe (const Articulation&);
 std::string saveLibrary (const std::vector<ArticulationMap>&);
 std::vector<ArticulationMap> loadLibrary (const std::string& text);
 
+// Maps read into the library (0185): one with the same name and folder is replaced, the rest
+// kept; then the library in order, by folder, then name. How many were new.
+int merge (std::vector<ArticulationMap>& library, const std::vector<ArticulationMap>& read);
+
+// Whether a file's name is one of the three kinds of map (.expressionmap, .plist, .reabank).
+bool isMapFile (const std::string& filename);
+
+// A map's folder for the eye: "Art Conductor › Spitfire › Albion ONE".
+std::string folderWords (const std::string& folder);
+
 } // namespace kal::articulations

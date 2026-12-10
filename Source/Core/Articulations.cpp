@@ -1,4 +1,5 @@
 #include "Articulations.h"
+#include "Browse.h"
 #include "NoteNames.h"
 
 #include "ProjectFile.h"
@@ -7,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <map>
 #include <sstream>
 
 namespace kal::articulations
@@ -361,5 +363,49 @@ std::string describe (const Articulation& a)
 
 std::string saveLibrary (const std::vector<ArticulationMap>& maps) { return file::saveMaps (maps); }
 std::vector<ArticulationMap> loadLibrary (const std::string& text) { return file::loadMaps (text); }
+
+int merge (std::vector<ArticulationMap>& library, const std::vector<ArticulationMap>& read)
+{
+    std::map<std::pair<std::string, std::string>, size_t> at;
+    for (size_t i = 0; i < library.size(); ++i) at[{ library[i].folder, library[i].name }] = i;
+    int added = 0;
+    for (auto m : read)
+    {
+        m.id = 0;
+        const std::pair<std::string, std::string> key { m.folder, m.name };
+        if (auto it = at.find (key); it != at.end()) { library[it->second] = std::move (m); continue; }
+        at[key] = library.size();
+        library.push_back (std::move (m));
+        ++added;
+    }
+    std::stable_sort (library.begin(), library.end(), [] (const ArticulationMap& a, const ArticulationMap& b)
+    {
+        if (a.folder != b.folder) return browse::before (a.folder, b.folder);
+        return browse::before (a.name, b.name);
+    });
+    return added;
+}
+
+bool isMapFile (const std::string& filename)
+{
+    const auto f = lower (filename);
+    for (const char* e : { ".expressionmap", ".plist", ".reabank" })
+    {
+        const std::string ext (e);
+        if (f.size() > ext.size() && f.compare (f.size() - ext.size(), ext.size(), ext) == 0) return true;
+    }
+    return false;
+}
+
+std::string folderWords (const std::string& folder)
+{
+    std::string out;
+    for (char ch : folder)
+    {
+        if (ch == '/' || ch == '\\') out += " \xe2\x80\xba ";
+        else out += ch;
+    }
+    return out;
+}
 
 } // namespace kal::articulations

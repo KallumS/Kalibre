@@ -3,7 +3,7 @@
 ## Context
 
 Most orchestral libraries play their dynamics from CC1, so a track's CC1
-line already says how loud each phrase is. ECLECTIC draws it as markings
+line already says how loud each phrase is. The orchestral DAW draws it as markings
 and hairpins and writes them into MusicXML. Kalibre's MusicXML carried no
 markings (0057).
 
@@ -21,5 +21,5 @@ markings (0057).
 
 ## Consequences
 
-Tested (`TestDynamics.cpp`). One mapping for every library (ECLECTIC lets a
+Tested (`TestDynamics.cpp`). One mapping for every library (the orchestral DAW lets a
 track tune it); playback is untouched.

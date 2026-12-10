@@ -2,7 +2,7 @@
 
 ## Context
 
-ECLECTIC saves a set-up track, or a whole section, to bring into any
+The orchestral DAW saves a set-up track, or a whole section, to bring into any
 project. Kalibre had plug-in presets (0039) and song templates (0041).
 
 ## Decision

@@ -2,7 +2,7 @@
 
 ## Context
 
-ECLECTIC records fast passages at half speed, and prints an instrument's
+The orchestral DAW records fast passages at half speed, and prints an instrument's
 sound as audio while it's played.
 
 ## Decision
