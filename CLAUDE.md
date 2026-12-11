@@ -49,18 +49,19 @@ All merged into `main` by pull request KallumS/Kalibre#49. Then, from the
 musician trying them: the Plug-ins and Patches tabs ordered by developer,
 with favourites and the Sounds tab's orders, and the Articulation Manager's
 Import Folder… (0185), and the other DAW's name taken out of the repo
-(it's "the orchestral DAW", `docs/research/ORCHESTRAL-DAW.md`), on
-`claude/laughing-keller-7wmrtt`, pushed, not yet merged into `main`.
-The last session's
-record says what was done, what needs trying by hand, and where it stands:
-[`docs/sessions/2026-12-10.md`](docs/sessions/2026-12-10.md) (its last part, "Later: the musician's
-small changes"). Read it first. Then Build 471's Kontakt window crash and uninstalled
-plug-ins forgotten (0186), merged by KallumS/Kalibre#52, and on 11 December, on
-`claude/plugin-window-and-stale-plugins`, not yet merged: patches kept as plug-ins are,
-Engine's libraries from its own list (no more Photos question) and Build
-473's Kontakt drop crash (0187), in KallumS/Kalibre#53; then DAWproject tracks
-imported unchosen, several at once, turned off when asked (0188), on
-`claude/dawproject-import-unloaded`: [`docs/sessions/2026-12-11.md`](docs/sessions/2026-12-11.md).
+(it's "the orchestral DAW", `docs/research/ORCHESTRAL-DAW.md`); Build 471's
+Kontakt window crash and uninstalled plug-ins forgotten (0186); on 11
+December, patches kept as plug-ins are, Engine's libraries from its own
+list (no more Photos question) and Build 473's Kontakt drop crash (0187);
+DAWproject tracks imported unchosen, several at once, turned off when
+asked (0188); File > Import…, every import in one window (0189); and three
+tests that failed now and then on CI's Mac made to wait (Builds 482, 488).
+All merged into `main`, the last by KallumS/Kalibre#57; Build 489 passed on
+all three systems. Nothing is waiting on a branch.
+The last session's record says what was done, what needs trying by hand,
+and where it stands: [`docs/sessions/2026-12-11.md`](docs/sessions/2026-12-11.md).
+Read it first (and the "To try on the Mac" lists in it and in
+[`docs/sessions/2026-12-10.md`](docs/sessions/2026-12-10.md)).
 Kalibre Player (KallumS/Kalibre-Music-Player) is the player made from Kalibre;
 fixes Kalibre learns may be its too.
 
