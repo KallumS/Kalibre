@@ -13,7 +13,12 @@
       and reads the answer back in place. Past the deadline (a block's time,
       or for as long as it takes while offline) the call's sound is silence,
       counted in lateBlocks(). If the helper has gone, every call is silence
-      from then on: hasGone(), and onGone on the message thread.
+      from then on: hasGone(), and onGone on the message thread (layer 4:
+      the message line says which and why, whyGone(), from the report its
+      helper wrote, crashReport(); Load Again makes it afresh with the
+      settings last kept, plus the knobs turned since, changedSinceKept()).
+    - States: the last one Kalibre kept or set is kept here too, so a stand-in
+      whose helper has gone still gives it (a save after a crash keeps them).
     - Parameters: a stand-in each (ApartParameter), whose value is mirrored
       in the shared memory. Setting one is seen by the helper on its next
       call; the plug-in's own changes and gestures reach Kalibre's listeners
@@ -82,6 +87,16 @@ public:
     // Called on the message thread when a helper has gone (layer 4 shows it).
     static std::function<void (PluginApart&)> onGone;
 
+    // Layer 4: why its helper went, in words ("a bad memory access"; "it was
+    // ended"), from its report or how it ended. Waits up to a second for it to end.
+    juce::String whyGone();
+    const juce::File& crashReport() const { return report; }   // where its helper writes one, if it crashes
+    const PluginRef& pluginRef() const { return ref; }
+    // Since its settings were last kept (getStateInformation), the parameters
+    // that moved, as they were when it went: all but those moved in its last
+    // second, which may be what crashed it. Empty if nothing was kept since a state was set.
+    std::vector<std::pair<int, float>> changedSinceKept() const;
+
     ~PluginApart() override;
 
     bool hasGone() const { return gone.load(); }
@@ -140,6 +155,14 @@ private:
     juce::StringArray programNames;
     int currentProgram = 0;
     double rate = 48000;
+
+    void wentAway();     // gone: noted once, its time kept, told on the message thread
+
+    PluginRef ref;
+    juce::File report;
+    juce::MemoryBlock kept;               // the settings last kept or set (on the message thread)
+    std::vector<float> keptValues;        // its parameters when they were kept; empty after a set
+    std::atomic<uint32_t> goneAt { 0 };   // Time::getMillisecondCounter() when it went
 
     bool made = false;   // its buses are the plug-in's (a layout changed before then isn't sent)
     bool hasWindow = false;

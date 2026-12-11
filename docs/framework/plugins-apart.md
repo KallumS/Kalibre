@@ -3,8 +3,8 @@
 **In one sentence:** each plug-in in a helper process of its own, so a
 plug-in that crashes stops only its own sound, never Kalibre.
 
-**Status:** being built, layers 1 to 3 of 7 done (the channel; the helper
-and the stand-in; its window). Nothing changes in Kalibre until the switch
+**Status:** being built, layers 1 to 4 of 7 done (the channel; the helper
+and the stand-in; its window; crashes). Nothing changes in Kalibre until the switch
 is on, and it's off.
 **Code:** `Source/Framework/Apart.*` (layer 1, the channel);
 `Source/Engine/PluginApart.*` (the stand-in and the helper) and
@@ -38,7 +38,7 @@ Each layer is built, tested and documented before the next:
 | 1 | The channel: shared memory, doorbells, the helper process, numbered calls with deadlines ([apart-channel.md](apart-channel.md)) | Done, tested on the Mac; CI tests Windows and Linux |
 | 2 | The helper and the stand-in: sound, MIDI, parameters, states, programs, latency, buses. Proved with Kalibre's built-in devices, so CI can test it: Kalibre Synth apart and together cancel, bit for bit, alone and in a whole song with heavy automation and modulation | Done, tested on the Mac; CI tests Windows and Linux |
 | 3 | Its window: in the rack and in a window of its own, as now; the helper's window kept exactly over the place Kalibre shows it, on every system (below) | Done; tested on the Mac, pictures looked at; by hand with real plug-ins: to try |
-| 4 | Crashes: the message line, Load Again, the helper's crash report naming the plug-in | |
+| 4 | Crashes: the message line, Load Again, the helper's crash report naming the plug-in (below) | Done, tested on the Mac with a test device that crashes; CI tests Windows and Linux |
 | 5 | Speed: helpers shared (by developer, or all together, as the musician chooses); the helper joining Kalibre's audio workgroup on the Mac; the parallel graph doing other work while a helper plays | |
 | 6 | Kalibre's own VST3 and AU hosting, inside the helper, proved against JUCE's in the same helper | |
 | 7 | ARA (Melodyne), through the ARA SDK's own IPC | |
@@ -121,6 +121,40 @@ built").
 - **Its picture** for the browser (0138) is taken by the helper, since
   Kalibre can't read another program's window from the screen.
 
+## Crashes (layer 4)
+
+A plug-in that crashes in its helper stops only itself:
+
+- **Heard at once.** The block it crashed in, and every one after, is
+  silence; nothing waits for a deadline (layer 1).
+- **Its report.** Kalibre names a file for each helper as it starts it,
+  `Crash Reports/Kalibre Plug-in Crash <when> <n> <plug-in>.txt`, beside
+  Kalibre's own (0073), and hands it over (`--crash-report`). The helper's
+  crash handler (`crash::installForHelper`) writes there: what went wrong
+  and `In the plug-in: <name> (it played apart…)`, the name set as it opens
+  it (`crashcontext::helperPlugin`), so a crash in any of its threads names
+  it. "Plug-in Crash" isn't "Kalibre Crash", so the next start doesn't say
+  Kalibre quit; and macOS's own report of the helper (its parent is
+  Kalibre) isn't brought in as Kalibre's (0140).
+- **The message line** (`Controller::pluginStopped`): "Crash Test on Drums
+  stopped: a bad memory access. Kalibre went on; it's silent until it's
+  loaded again, with its settings as last kept", a warning, with **Load
+  Again** beside it (Load Them Again when several have stopped). Why comes
+  from the report, or how the helper ended (`whyGone`: "it was ended",
+  "it ended by itself (with N)", "it stopped answering").
+- **Its settings are kept.** The stand-in keeps the last state Kalibre had
+  from it or gave it, and gives that once its helper has gone, so a save or
+  the autosave after a crash keeps the plug-in's settings (before, a gone
+  stand-in gave an empty state, which overwrote them). An empty state never
+  overwrites the song's (`Engine::stateOf`).
+- **Load Again** (`Controller::loadPluginsAgain`): the engine makes it
+  afresh from the song's state (`Engine::remake`), a new helper and a new
+  stand-in, so the rack and its window pick it up as any new plug-in; then
+  the knobs turned since the state was kept are set again
+  (`changedSinceKept`), all but those moved in the second before it went,
+  which may be what crashed it. Not an undo step: nothing in the song
+  changed.
+
 ## Switches and settings
 
 - **`KALIBRE_PLUGINS_APART`**: `none` (the default: every plug-in in
@@ -163,7 +197,8 @@ added to the other at 64 bits, leaves exact silence (the README's
 | Freeze, export, offline rendering | app tests, both ways | passes | not yet |
 | ARA (Melodyne) | by hand on the Mac | passes | not yet (layer 7) |
 | CLAP plug-ins (Kalibre's own hosting, 0021) | app tests, both ways | passes | not yet |
-| A helper that crashes | silence at once, never a hang; every call answers at once ("a helper that goes") | Kalibre crashes | passes (Mac): what the musician sees, layer 4 |
+| A helper that crashes | silence at once, never a hang; every call answers at once ("a helper that goes") | Kalibre crashes | passes (Mac) |
+| A crash told, its report, its settings kept, Load Again | Crash Test, a device that crashes when asked: the message line, the report, a save after it, Load Again with the knob turned since ("a plug-in that crashes") | Kalibre crashes; the next start says so | passes (Mac) |
 | Speed: the load of N plug-ins | KalibreBench both ways | measured | not yet |
 | Memory per plug-in | KalibreBench both ways | measured | not yet |
 
@@ -174,6 +209,10 @@ have gone and helpers left running.
 
 | What's seen | Why | Look at |
 | --- | --- | --- |
+| A plug-in stopped, and the message line says why | Its helper crashed or ended (layer 4) | Help > Show Crash Reports: "Kalibre Plug-in Crash … <plug-in>.txt", its stack |
+| Load Again brings it back, and it stops again at once | The plug-in crashes on its settings, or on a knob set again since | Load it from the browser afresh; its report; the knobs carried are only those moved more than a second before it went |
+| A plug-in stopped, "it stopped answering" | Its helper is alive but doesn't answer: hung, not crashed | Activity Monitor: the "Kalibre" process using the CPU; Load Again ends it and starts another |
+
 | A plug-in won't load apart: "its helper has gone (its helper ended with N)" | The helper ended while opening it. N is its exit code, or minus the signal that ended it (−11: a crash, −9: ended) | Run the program by hand with `--kalibre-plugin`? It needs the handles, so instead: the plug-in in Kalibre with the switch off; the helper's crash report |
 | "its helper ended with 0" at once, before opening anything | The helper's message loop returned (AppKit's `[NSApp run]` does in a program with no app around it) | `runHelper` runs the loop in steps (`runDispatchLoopUntil`): found while building layer 2 |
 | A parameter reads back what was set, not the plug-in's step | Until the next block: the helper reads it back as the plug-in has it after applying it | A block played since? |
@@ -197,4 +236,6 @@ with layer 5, the speed layer.
   tested. Layer 2, the helper and the stand-in, made; Kalibre Synth, a
   whole automated song and five test devices null against JUCE's way.
   Layer 3, its window, made; tested on the Mac with Kalibre Synth's
-  panel, and its pictures looked at.
+  panel, and its pictures looked at. Layer 4, crashes: the message line,
+  Load Again, the helper's report; a save after a crash no longer loses
+  the plug-in's settings.

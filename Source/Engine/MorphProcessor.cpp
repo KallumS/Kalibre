@@ -149,6 +149,44 @@ private:
     AudioParameterFloat* gain = nullptr;
 };
 
+// For the tests of plug-ins apart (0192, layer 4): a gain whose second parameter,
+// Crash, makes its next block crash with a bad memory access, as a plug-in with a
+// bug does. Only ever played in a helper of its own: in Kalibre it would end Kalibre.
+// Its state is its gain, so a test can see the settings come back.
+class CrashTest : public LatencyTest
+{
+public:
+    CrashTest() : LatencyTest (0)
+    {
+        auto g = std::make_unique<AudioParameterFloat> (ParameterID { "gain", 1 }, "Gain", NormalisableRange<float> (0.0f, 1.0f), 1.0f);
+        gain = g.get();
+        addHostedParameter (std::move (g));
+        auto c = std::make_unique<AudioParameterBool> (ParameterID { "crash", 1 }, "Crash", false);
+        crash = c.get();
+        addHostedParameter (std::move (c));
+    }
+    const String getName() const override { return "Crash Test"; }
+    void processBlock (AudioBuffer<float>& b, MidiBuffer& m) override
+    {
+        if (crash->get())
+        {
+            volatile int* nowhere = nullptr;
+            *nowhere = 1;   // the crash
+        }
+        LatencyTest::processBlock (b, m);
+        b.applyGain (gain->get());
+    }
+    void getStateInformation (MemoryBlock& d) override { MemoryOutputStream (d, false).writeFloat (gain->get()); }
+    void setStateInformation (const void* data, int size) override
+    {
+        if (size >= 4) *gain = MemoryInputStream (data, (size_t) size, false).readFloat();
+    }
+
+private:
+    AudioParameterFloat* gain = nullptr;
+    AudioParameterBool* crash = nullptr;
+};
+
 // A device that takes a fixed time each block, as a heavy plug-in does: the
 // tests see it played on several threads at once (decision 0078).
 class BusyTest : public LatencyTest
@@ -344,6 +382,7 @@ std::unique_ptr<AudioPluginInstance> makeBuiltIn (const PluginRef& ref, PluginMa
     if (ref.identifier == "test-arp") return std::make_unique<ArpTest>();
     if (ref.identifier == "test-sloppy") return std::make_unique<SloppyTest>();
     if (ref.identifier == "test-param-gain") return std::make_unique<ParamGainTest>();
+    if (ref.identifier == "test-crash") return std::make_unique<CrashTest>();   // only ever apart (0192)
     if (ref.identifier == "note-splitter") return std::make_unique<NoteSplitterProcessor>();   // decision 0083
     if (auto j = makeJsfx (ref)) return j;   // the family's JSFX (decision 0066)
     if (ref.identifier == "instant-virtual-instrument") return makeInstantVirtualInstrument();   // decision 0067

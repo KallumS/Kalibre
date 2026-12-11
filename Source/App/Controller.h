@@ -150,6 +150,19 @@ public:
     bool messageCanUndo = false;
     // `logged`: written in the activity log too (an export's progress isn't, 0135).
     void say (const juce::String&, bool warning = false, bool canUndo = false, bool logged = true);
+    // A message with a button of its own beside it (Load Again, 0192): the button
+    // goes when the message does.
+    juce::String messageAction;
+    std::function<void()> onMessageAction;
+    void sayWithAction (const juce::String&, const juce::String& action, std::function<void()> act, bool warning = true);
+
+    // Plug-ins apart (0192, layer 4): a plug-in whose helper crashed is silent,
+    // Kalibre going on; the message line says which, on which track, and why,
+    // with Load Again. Load Again makes each afresh, with the settings last kept
+    // and the knobs turned since (all but those in the second before it went).
+    std::vector<Id> stoppedPlugins;
+    void pluginStopped (Id device, const juce::String& name, const juce::String& why);
+    void loadPluginsAgain();
 
     // The activity log (decision 0135): what's done in the song, written beside
     // it as "<Song> Activity Log.txt" each time it's saved. On unless turned

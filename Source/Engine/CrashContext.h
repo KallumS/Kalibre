@@ -15,4 +15,7 @@ namespace kal::crashcontext
 {
 // The plug-in this thread is in, or null: each audio thread its own (decision 0078).
 inline thread_local const char* audioPlugin = nullptr;
+// In a plug-in's helper (0192, layer 4): the plug-in the whole process is for, set
+// once it's opened, so whatever thread crashes, the helper's report names it.
+inline char helperPlugin[512] {};
 } // namespace kal::crashcontext

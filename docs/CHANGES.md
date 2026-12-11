@@ -11,6 +11,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 11 December 2026
 
+- New, with plug-ins apart (the switch, off by default, 0192): a plug-in
+  that crashes stops only itself. The message line says which, on which
+  track, and why, with **Load Again**, which brings it back with its
+  settings as last kept and the knobs turned since. Its helper writes a
+  crash report naming it, beside Kalibre's (Help > Show Crash Reports),
+  never taken for a crash of Kalibre's. A save right after such a crash
+  no longer loses the plug-in's settings.
 - Fixed: the plug-ins-apart test of a crashing helper failed now and then
   on CI's Linux: the crash was heard at once, as it should be, but the
   test asked straight after whether the process had ended, a moment before

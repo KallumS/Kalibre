@@ -96,6 +96,16 @@ ARA (Melodyne), and its window in the rack or a window of its own (0056,
   to do to a plug-in's window (Kontakt, 0186). Where it's shown is written
   to shared memory 60 times a second, never asked for, so Kalibre's window
   never waits for a helper's.
+- Layer 4 as built (11 December): as designed. The helper's report goes
+  where Kalibre names it, as "Kalibre Plug-in Crash …", so a helper's crash
+  is never taken for Kalibre's own at the next start (nor is macOS's report
+  of it). Load Again is the engine making the device afresh, not the
+  stand-in restarting its helper in place: the rack, windows and automation
+  already follow a new plug-in. It also sets again the knobs turned since
+  the settings were last kept, but not those moved in the last second
+  before the crash, which may have caused it. Found on the way: a save
+  after a crash wrote an empty state over the plug-in's settings; the
+  stand-in now keeps the last one.
 - The full design, the parity list (every feature above, how it's checked,
   its state) and what to do when it goes wrong:
   `docs/framework/plugins-apart.md`; the channel's own page,

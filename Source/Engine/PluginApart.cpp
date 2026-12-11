@@ -2,6 +2,9 @@
 // side), in one file so the two never disagree about what they write.
 // See PluginApart.h, PluginApartWire.h and docs/framework/plugins-apart.md (0192).
 #include "PluginApart.h"
+#include "CrashReports.h"
+#include "CrashContext.h"
+#include "Folders.h"
 #include "PluginApartWindow.h"
 #include "PluginApartWire.h"
 #include "PluginManager.h"
@@ -174,6 +177,7 @@ public:
     float getValue() const override { return mirror().value.load (std::memory_order_relaxed); }
     void setValue (float v) override
     {
+        changedAt.store (Time::getMillisecondCounter(), std::memory_order_relaxed);
         auto& m = mirror();
         m.wanted.store (v, std::memory_order_relaxed);
         m.value.store (v, std::memory_order_relaxed);   // as set, until the plug-in's had it (after its next block)
@@ -216,6 +220,8 @@ public:
         return in.readFloat();
     }
 
+    std::atomic<uint32_t> changedAt { 0 };   // by Kalibre or the plug-in (layer 4: what's carried to Load Again)
+
 private:
     wire::Parameter& mirror() const { return wire::parametersOf (owner.lines->sound)[index]; }
     PluginApart& owner;
@@ -245,7 +251,14 @@ std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double s
     lines->soundCall = std::make_unique<apart::Caller> (lines->sound, lines->soundToHelper, lines->soundToKalibre);
     lines->controlCall = std::make_unique<apart::Caller> (lines->control, lines->controlToHelper, lines->controlToKalibre);
 
-    auto helper = apart::Helper::start (apart::thisProgram(), { helperFlag },
+    // Where its helper writes a report if it crashes, beside Kalibre's own (0073): named
+    // here, so Kalibre knows which is whose; "Plug-in" so the next start doesn't take it for Kalibre's.
+    static std::atomic<int> helpers { 0 };
+    const auto report = kf::folders::support().getChildFile ("Crash Reports")
+                            .getChildFile ("Kalibre Plug-in Crash " + Time::getCurrentTime().formatted ("%Y-%m-%d %H%M%S")
+                                           + " " + String (helpers++) + " " + File::createLegalFileName (String (ref.name)) + ".txt");
+    report.getParentDirectory().createDirectory();
+    auto helper = apart::Helper::start (apart::thisProgram(), { helperFlag, "--crash-report", report.getFullPathName().toStdString() },
                                         { { &lines->sound, &lines->soundToHelper, &lines->soundToKalibre },
                                           { &lines->control, &lines->controlToHelper, &lines->controlToKalibre } }, why);
     if (! helper.started()) { error = "Its helper couldn't be started: " + String (why); return nullptr; }
@@ -292,6 +305,8 @@ std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double s
         }
     }
     auto made = std::unique_ptr<PluginApart> (new PluginApart (std::move (opening->lines), std::move (opening->helper), info, buses));
+    made->ref = ref;
+    made->report = report;
     opening->gone = true;   // the first stand-in, emptied, has nothing to stop
     made->prepareToPlay (sampleRate, blockSize);
     return made;
@@ -413,7 +428,7 @@ bool PluginApart::control (uint32_t op, const MemoryBlock& in, MemoryBlock& out,
     auto& call = *lines->controlCall;
     auto fail = [&] (apart::Caller::Result r)
     {
-        if (r == apart::Caller::Result::Gone) { gone = true; triggerAsyncUpdate(); }
+        if (r == apart::Caller::Result::Gone) wentAway();
         const String why = r == apart::Caller::Result::Gone ? "its helper has gone" : "its helper didn't answer in time";
         out.reset();
         out.append (why.toRawUTF8(), why.getNumBytesAsUTF8());
@@ -501,16 +516,63 @@ void PluginApart::changeProgramName (int i, const String& name)
     if (control ((uint32_t) wire::Op::ChangeProgramName, o.getMemoryBlock(), answer)) programNames.set (i, name);
 }
 
+// Its helper gone, the settings last kept are given (layer 4): a save after a
+// crash keeps them, and Load Again starts from them.
 void PluginApart::getStateInformation (MemoryBlock& state)
 {
     MemoryBlock nothing;
-    if (! control ((uint32_t) wire::Op::GetState, nothing, state, 60'000'000)) state.reset();
+    if (control ((uint32_t) wire::Op::GetState, nothing, state, 60'000'000))
+    {
+        kept = state;
+        keptValues.clear();
+        for (auto* p : getParameters()) keptValues.push_back (p->getValue());
+        return;
+    }
+    state = gone.load() ? kept : MemoryBlock();
 }
 
 void PluginApart::setStateInformation (const void* data, int size)
 {
     MemoryBlock state (data, (size_t) jmax (0, size)), answer;
+    kept = state;
+    keptValues.clear();   // what its parameters are now is the plug-in's to say, after its next block
     control ((uint32_t) wire::Op::SetState, state, answer, 120'000'000);
+}
+
+std::vector<std::pair<int, float>> PluginApart::changedSinceKept() const
+{
+    std::vector<std::pair<int, float>> out;
+    const auto& params = getParameters();
+    const uint32_t went = goneAt.load();
+    for (int i = 0; i < params.size() && i < (int) keptValues.size(); ++i)
+    {
+        auto* p = static_cast<Parameter*> (params[i]);
+        const float v = p->getValue();
+        const uint32_t at = p->changedAt.load();
+        if (v != keptValues[(size_t) i] && (went == 0 || went - at > 1000)) out.emplace_back (i, v);
+    }
+    return out;
+}
+
+String PluginApart::whyGone()
+{
+    if (report.existsAsFile())
+        if (const auto what = crash::what (report); what.isNotEmpty()) return what;
+    for (int i = 0; i < 100 && helper.started() && helper.running(); ++i) std::this_thread::sleep_for (std::chrono::milliseconds (10));
+    if (report.existsAsFile())
+        if (const auto what = crash::what (report); what.isNotEmpty()) return what;
+    if (! helper.started() || helper.running()) return "it stopped answering";
+    const int code = helper.exitCode();
+    if (code == -9 || code == -15) return "it was ended";   // ended from outside (Activity Monitor's Quit or Force Quit)
+    if (code < 0) return "it crashed (signal " + String (-code) + ")";
+    return "it ended by itself (with " + String (code) + ")";
+}
+
+void PluginApart::wentAway()
+{
+    if (gone.exchange (true)) return;
+    goneAt = jmax<uint32_t> (1, Time::getMillisecondCounter());
+    triggerAsyncUpdate();
 }
 
 //==============================================================================
@@ -597,8 +659,7 @@ void PluginApart::playPart (AudioBuffer<float>& audio, MidiBuffer& midi, int sta
             break;
         case apart::Caller::Result::Gone:
             for (int c = 0; c < audio.getNumChannels(); ++c) audio.clear (c, start, length);
-            gone = true;
-            triggerAsyncUpdate();
+            wentAway();
             break;
     }
 }
@@ -618,7 +679,12 @@ void PluginApart::noticeThePluginsChanges()
         const uint32_t g = mirror[i].gestures.load (std::memory_order_acquire);
         const uint32_t f = mirror[i].fromPlugin.load (std::memory_order_acquire);
         if (g != gesturesSeen[i] && (gesturesSeen[i] & 1) == 0) { p->beginChangeGesture(); ++gesturesSeen[i]; }
-        if (f != fromPluginSeen[i]) { fromPluginSeen[i] = f; p->sendValueChangedMessageToListeners (mirror[i].value.load()); }
+        if (f != fromPluginSeen[i])
+        {
+            fromPluginSeen[i] = f;
+            static_cast<Parameter*> (p)->changedAt.store (Time::getMillisecondCounter(), std::memory_order_relaxed);
+            p->sendValueChangedMessageToListeners (mirror[i].value.load());
+        }
         while (gesturesSeen[i] != g)
         {
             ++gesturesSeen[i];
@@ -712,8 +778,10 @@ struct Helper : private AudioProcessorListener
                 rate = in.readDouble();
                 block = in.readInt();
                 String error;
+                String (ref.name).copyToUTF8 (crashcontext::helperPlugin, sizeof (crashcontext::helperPlugin) - 1);   // a crash while it opens is its too
                 plugin = plugins->create (ref, rate, block, error);
                 if (plugin == nullptr) { o.writeString (error.isNotEmpty() ? error : String ("it couldn't be opened")); return false; }
+                plugin->getName().copyToUTF8 (crashcontext::helperPlugin, sizeof (crashcontext::helperPlugin) - 1);
                 parameterCount = jmin (plugin->getParameters().size(), wire::maxParameters);
                 for (int i = 0; i < parameterCount; ++i) mirror()[i].value.store (plugin->getParameters()[i]->getValue());
                 s().parameterCount = (uint32_t) parameterCount;
@@ -963,6 +1031,9 @@ int PluginApart::runHelper (int argc, char* argv[])
     runningAsHelper = true;
     std::vector<std::string> args (argv, argv + argc);
     std::vector<std::string> rest (args.begin() + 1, args.end());
+    // Its crash written where Kalibre said, naming its plug-in (layer 4, 0073).
+    for (size_t i = 0; i + 1 < rest.size(); ++i)
+        if (rest[i] == "--crash-report") crash::installForHelper (File (String (rest[i + 1])), KALIBRE_VERSION);
     const auto soundHanded = apart::handedOver (rest, soundLine, lineCount);
     const auto controlHanded = apart::handedOver (rest, controlLine, lineCount);
 

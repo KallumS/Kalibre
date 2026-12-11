@@ -6,6 +6,9 @@
 // turned upside down and added to the other, must leave exact silence, for
 // the synth alone and for a whole song with heavy automation and modulation.
 #include "Check.h"
+#include "Controller.h"
+#include "Theme.h"
+#include "TopBar.h"
 #include "BuiltinInstruments.h"
 #include "Edit.h"
 #include "Editors.h"
@@ -14,6 +17,7 @@
 #include "PluginPictures.h"
 #include "PluginApart.h"
 #include "PluginManager.h"
+#include "Folders.h"
 
 #include <chrono>
 
@@ -376,6 +380,124 @@ TEST ("plug-ins apart: Kalibre's test devices null against JUCE's way: MIDI out,
         l.outputBuses.getReference (1) = AudioChannelSet::stereo();
         CHECK (p.setBusesLayout (l));            // its second output turned on
     });
+}
+
+//==============================================================================
+// Crashes (layer 4): a plug-in that crashes in its helper stops only itself.
+TEST ("plug-ins apart: a plug-in that crashes stops only itself: the message line names it and why, its helper's report names it, its settings are kept, and Load Again brings it back as it was")
+{
+    SynthApart scope;
+    PluginApart::rule() = [] (const PluginRef& r) { return r.identifier == "test-crash"; };
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
+    const Id dev = edit::addDevice (c.project, t, testDevice ("test-crash"), DeviceRole::AudioFx);
+    c.refresh();
+    auto* stand = dynamic_cast<PluginApart*> (engine.instance (dev));
+    CHECK (stand != nullptr);
+    if (stand == nullptr) return;
+    // A block of a steady 0.5 through it: what comes out.
+    auto through = [] (AudioPluginInstance& p)
+    {
+        AudioBuffer<float> b (jmax (2, channelsOf (p)), block);
+        b.clear();
+        for (int i = 0; i < block; ++i) b.setSample (0, i, 0.5f);
+        MidiBuffer m;
+        p.processBlock (b, m);
+        return b.getSample (0, block - 1);
+    };
+    auto settle = [] (int ms) { MessageManager::getInstance()->runDispatchLoopUntil (ms); };
+
+    stand->getParameters()[0]->setValue (0.5f);   // its gain
+    through (*stand);
+    CHECK_EQ (through (*stand), 0.25f);
+    c.storeDeviceStates();                        // kept, as a save or the autosave keeps it
+    const auto kept = c.project.device (dev)->state;
+    CHECK (! kept.empty());
+    // A knob turned since, then, over a second later, the one that crashes it.
+    stand->getParameters()[0]->setValue (0.75f);
+    CHECK_EQ (through (*stand), 0.375f);
+    settle (1200);
+
+    const auto reports = kf::folders::support().getChildFile ("Crash Reports");
+    for (auto& f : reports.findChildFiles (File::findFiles, false, "Kalibre Plug-in Crash *.txt")) f.deleteFile();
+    stand->getParameters()[1]->setValue (1.0f);   // Crash: its next block crashes
+    const auto start = std::chrono::steady_clock::now();
+    CHECK_EQ (through (*stand), 0.0f);            // silence, and Kalibre goes on
+    CHECK (stand->hasGone());
+    CHECK (std::chrono::steady_clock::now() - start < std::chrono::seconds (2));
+    for (int i = 0; i < 100 && ! c.message.contains ("Crash Test"); ++i) settle (20);
+    std::printf ("    the message line: %s\n", c.message.toRawUTF8());
+    CHECK (c.message.contains ("Crash Test"));    // which plug-in
+    CHECK (c.message.contains ("Drums"));         // on which track
+    CHECK (c.message.contains ("bad memory access"));   // why, from its helper's report
+    CHECK (c.messageIsWarning);
+
+    // Its helper's own report, where Kalibre's are, naming the plug-in, and not
+    // taken at the next start for Kalibre's own crash.
+    const auto written = reports.findChildFiles (File::findFiles, false, "Kalibre Plug-in Crash *.txt");
+    CHECK_EQ (written.size(), 1);
+    if (! written.isEmpty())
+    {
+        const auto text = written[0].loadFileAsString();
+        CHECK (text.contains ("In the plug-in: Crash Test"));
+        CHECK (text.contains ("a bad memory access"));
+    }
+    CHECK (reports.findChildFiles (File::findFiles, false, "Kalibre Crash *.txt").isEmpty());
+
+    // Saved now, the song keeps the settings it had, not an empty state (it was "0.", 11 December).
+    c.storeDeviceStates();
+    auto gainIn = [] (const std::string& state)
+    {
+        MemoryBlock m;
+        m.fromBase64Encoding (state);
+        return m.getSize() >= 4 ? MemoryInputStream (m, false).readFloat() : -1.0f;
+    };
+    // What Kalibre last had from it: as saved above, or newer if Kalibre asked again since.
+    const float saved = gainIn (c.project.device (dev)->state);
+    CHECK_EQ (gainIn (kept), 0.5f);
+    CHECK (saved == 0.5f || saved == 0.75f);
+    CHECK_EQ (c.messageAction, String ("Load Again"));
+
+    // The message line shows it, with Load Again beside it; clicked: a new helper,
+    // the settings last kept and the knob turned since; not the Crash that was
+    // set in its last second.
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        TopBar bar (c);
+        bar.setSize (1500, bar.preferredHeight());
+        settle (300);   // its timer brings it up to date
+        Button* loadAgain = nullptr;
+        for (auto* ch : bar.getChildren())
+            if (auto* b = dynamic_cast<Button*> (ch); b != nullptr && b->isVisible() && b->getButtonText() == "Load Again") loadAgain = b;
+        CHECK (loadAgain != nullptr);
+        const auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_APART_PICTURES", {});
+        if (folder.isNotEmpty())
+        {
+            File (folder).createDirectory();
+            PNGImageFormat png;
+            FileOutputStream out (File (folder).getChildFile ("message-line-load-again.png"));
+            out.setPosition (0);
+            out.truncate();
+            png.writeImageToStream (bar.createComponentSnapshot (bar.getLocalBounds(), true, 2.0f), out);
+        }
+        if (loadAgain != nullptr && loadAgain->onClick) loadAgain->onClick();
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+    auto* again = dynamic_cast<PluginApart*> (engine.instance (dev));
+    CHECK (again != nullptr);
+    if (again == nullptr) return;
+    CHECK (! again->hasGone());
+    CHECK_EQ (again->getParameters()[0]->getValue(), 0.75f);
+    CHECK_EQ (again->getParameters()[1]->getValue(), 0.0f);
+    through (*again);
+    CHECK_EQ (through (*again), 0.375f);   // it plays again, as it was
+    CHECK (c.message.startsWith ("Loaded again"));
+    CHECK (c.messageAction.isEmpty());
+    CHECK (c.stoppedPlugins.empty());
 }
 
 //==============================================================================

@@ -72,7 +72,8 @@ Kalibre's own framework, in place of JUCE: the plan
 `kf::folders`, the manual in `docs/framework/`), on `claude/framework-stage-0`;
 stage 1, plug-ins apart (0192: layer 1, `kf::apart`, and layer 2, the helper and
 stand-in, `PluginApart`, proved by phase cancellation against JUCE's way; layer 3, its window,
-the helper's kept over Kalibre's place for it), on `claude/framework-stage-1`;
+the helper's kept over Kalibre's place for it; layer 4, crashes: the message
+line, Load Again, the helper's report), on `claude/framework-stage-1`;
 its record is [`docs/sessions/2026-12-11-framework.md`](docs/sessions/2026-12-11-framework.md).
 
 ## Working in it

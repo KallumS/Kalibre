@@ -673,7 +673,14 @@ std::string Engine::stateOf (Id device, Id version) const
     if (! inst) return {};
     MemoryBlock m;
     inst->getStateInformation (m);
+    if (m.isEmpty()) return {};   // nothing to keep: what the song has stays (a plug-in whose helper had gone, 0192)
     return m.toBase64Encoding().toStdString();
+}
+
+void Engine::remake (Id device)
+{
+    for (auto& [vid, key] : allKeys)
+        if (vid.second == device) key.clear();   // no longer what the device is: made again, the old one let go
 }
 
 std::string Engine::stateOf (Id device) const
@@ -682,6 +689,7 @@ std::string Engine::stateOf (Id device) const
     if (! p) return {};
     MemoryBlock m;
     p->getStateInformation (m);
+    if (m.isEmpty()) return {};   // nothing to keep: what the song has stays (a plug-in whose helper had gone, 0192)
     return m.toBase64Encoding().toStdString();
 }
 

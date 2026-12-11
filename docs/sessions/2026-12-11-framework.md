@@ -180,3 +180,41 @@ the check could come too early. It waits up to 2 s now, as the test of a
 helper asked to stop already did. Both Mac jobs of that commit never ran:
 GitHub had no Mac runner free and gave up after 15 minutes.
 
+## Layer 4: crashes
+
+Asked: "Move onto the next stage"; the musician chose to finish stage 1
+with layer 4 before stage 2.
+
+- **Crash Test** (`test-crash`, `MorphProcessor.cpp`): a gain whose Crash
+  parameter makes its next block a bad memory access, only ever played
+  apart in the tests.
+- The test (`TestApartPlugins.cpp`, "a plug-in that crashes…") failed first:
+  no message, no report, and a save after the crash overwrote the
+  plug-in's settings with an empty state (a gone stand-in's), a real bug.
+- Built: the helper's report where Kalibre names it (`--crash-report`,
+  `crash::installForHelper`, Mac/Linux and Windows); the stand-in keeping
+  the last state and when each knob last moved; `whyGone`; the message
+  line's own button (`Controller::sayWithAction`, `TopBar::actMessage`);
+  Load Again (`Controller::loadPluginsAgain`, `Engine::remake`); macOS's
+  report of a helper (parent: Kalibre) not brought in as Kalibre's
+  (`TestPictures.cpp`, "crash reports: macOS's report of a plug-in's helper…").
+- On the Mac: the crash test 5 of 5, all 8 apart tests, neutral 15, plug-in
+  windows 2, crash reports and pictures, undo 48, core 360. The message
+  line's picture looked at (Load Again at its end). Running "crash" also
+  ran the scanner's tests, which look at every Audio Unit installed on
+  this Mac and timed out; CI's machines have none, and these tests aren't
+  for the musician's Mac.
+
+### To try on the Mac (layer 4)
+
+With `KALIBRE_PLUGINS_APART=all`, once CI builds it:
+
+1. A plug-in that crashes isn't to hand on purpose; Activity Monitor can
+   stand in: find a "Kalibre" process using a little CPU (a helper: not the
+   one with the window), and Force Quit it. Kalibre plays on; the message
+   line says the plug-in stopped ("it was ended") with Load Again.
+2. Click Load Again: its sound and window come back, as they were.
+3. Does macOS show its own "Kalibre quit unexpectedly" window for a
+   helper? It shouldn't for a helper (it has no Dock icon); if it does,
+   that's to fix.
+

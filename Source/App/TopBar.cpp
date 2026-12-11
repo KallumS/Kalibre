@@ -39,6 +39,7 @@ TopBar::TopBar (Controller& ctrl) : c (ctrl)
         b.onRightClick = [this, i] { songVersionMenu (i); };
     }
     addAndMakeVisible (undoMessage);
+    addChildComponent (actMessage);
     for (auto* r : { &position, &tempo, &signature, &grid, &scale, &chord, &timer, &cpu, &load })
     {
         addAndMakeVisible (r);
@@ -88,6 +89,7 @@ TopBar::TopBar (Controller& ctrl) : c (ctrl)
     // A click: a new song by chance; Shift-click: random tracks added to this one (0119).
     random.onClick = [this] { if (c.onRandomSong) c.onRandomSong (ModifierKeys::currentModifiers.isShiftDown()); };
     undoMessage.onClick = [this] { c.undo(); };
+    actMessage.onClick = [this] { if (auto act = c.onMessageAction) act(); };
 
     position.onDown = [this] (const MouseEvent&)
     {
@@ -185,7 +187,8 @@ void TopBar::paint (Graphics& g)
         auto r = getLocalBounds().withTop (barsHeight).reduced (theme::px (12), 0);
         g.setColour (lineIsMessage ? (c.messageIsWarning ? theme::warnText : theme::text) : theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        auto textArea = r.withTrimmedRight (undoMessage.isVisible() ? undoMessage.getWidth() + theme::px (12) : 0);
+        auto textArea = r.withTrimmedRight ((undoMessage.isVisible() ? undoMessage.getWidth() + theme::px (12) : 0)
+                                            + (actMessage.isVisible() ? actMessage.getWidth() + theme::px (12) : 0));
         g.drawFittedText (line, textArea, Justification::centredLeft, 1);
     }
     g.setColour (theme::rule);
@@ -270,7 +273,10 @@ void TopBar::resized()
     const int barsHeight = (twoRows ? 2 : 1) * rowH;
     auto m = getLocalBounds().withTop (barsHeight).reduced (theme::px (12), theme::px (2));
     const int uw = undoMessage.idealWidth (theme::smallControl);
-    undoMessage.setBounds (m.removeFromRight (uw).withSizeKeepingCentre (uw, theme::px (20)));
+    undoMessage.setBounds (m.withLeft (m.getRight() - uw).withSizeKeepingCentre (uw, theme::px (20)));
+    if (undoMessage.isVisible()) m.removeFromRight (uw + theme::px (8));   // Load Again beside Undo, or at the end
+    const int aw = actMessage.idealWidth (theme::smallControl);
+    actMessage.setBounds (m.removeFromRight (aw).withSizeKeepingCentre (aw, theme::px (20)));
 }
 
 void TopBar::changeListenerCallback (ChangeBroadcaster*)
@@ -350,7 +356,10 @@ void TopBar::update()
     lineIsMessage = c.message.isNotEmpty();
     line = lineIsMessage ? c.message : c.infoLine();
     const bool undoable = lineIsMessage && c.messageCanUndo && c.history.canUndo();
-    if (undoMessage.isVisible() != undoable) undoMessage.setVisible (undoable);
+    if (undoMessage.isVisible() != undoable) { undoMessage.setVisible (undoable); resized(); }
+    const bool acts = lineIsMessage && c.messageAction.isNotEmpty() && c.onMessageAction != nullptr;
+    if (acts && actMessage.getButtonText() != c.messageAction) { actMessage.setButtonText (c.messageAction); resized(); }
+    if (actMessage.isVisible() != acts) { actMessage.setVisible (acts); resized(); }
 
     follow.setToggleState (c.followPlayback, dontSendNotification);
     playChords.setToggleState (c.playChords, dontSendNotification);
