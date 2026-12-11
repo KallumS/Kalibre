@@ -2702,6 +2702,45 @@ void Controller::setDeviceActive (Id device, bool active)
     if (! active) say ("Deactivated: unloaded from memory and the processor. Its settings are kept for when it's switched back on.");
 }
 
+void Controller::setChosenPluginsActive (bool active)
+{
+    std::vector<Id> chosen = selectedTracks;
+    if (chosen.empty() && focusTrack != 0) chosen.push_back (focusTrack);
+    struct Change { Id device; std::string state; int latency; };
+    std::vector<Change> changes;
+    for (auto id : chosen)
+        if (const auto* t = project.track (id))
+            for (auto& d : t->devices)
+            {
+                if (d.active == active || edit::isFixed (*t, d)) continue;
+                auto* inst = active ? nullptr : engine.instance (d.id);
+                changes.push_back ({ d.id, active ? std::string() : engine.stateOf (d.id), inst ? inst->getLatencySamples() : 0 });
+            }
+    if (changes.empty())
+    {
+        say (active ? "The chosen tracks' plug-ins are all on." : "The chosen tracks' plug-ins are all off.");
+        return;
+    }
+    const double rate = engine.sampleRate();
+    apply (active ? "Activate Plug-ins" : "Deactivate Plug-ins", [changes, active, rate] (Project& p)
+    {
+        for (auto& ch : changes) edit::setDeviceActive (p, ch.device, active, ch.state, ch.latency, rate);
+    });
+    say (String ((int) changes.size()) + (changes.size() == 1 ? " plug-in " : " plug-ins ")
+         + (active ? "switched on." : "switched off: unloaded, their settings kept."), false, true);
+}
+
+bool Controller::chosenHavePlugins (bool active) const
+{
+    std::vector<Id> chosen = selectedTracks;
+    if (chosen.empty() && focusTrack != 0) chosen.push_back (focusTrack);
+    for (auto id : chosen)
+        if (const auto* t = project.track (id))
+            for (auto& d : t->devices)
+                if (d.active == active && ! edit::isFixed (*t, d)) return true;
+    return false;
+}
+
 //==============================================================================
 void Controller::captureMidi()
 {

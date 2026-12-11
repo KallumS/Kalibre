@@ -189,3 +189,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0185. Plug-ins and patches ordered as sounds are, by developer, with favourites; maps imported by the folder](0185-browser-order-and-map-folders.md)
 - [0186. A plug-in's window is closed where it is; uninstalled plug-ins leave the list](0186-plug-in-windows-closed-in-place-and-uninstalled-plug-ins-forgotten.md)
 - [0187. Patches kept as plug-ins are; Engine's libraries from its own list; Kontakt's .nki dropped on the window shown](0187-patches-kept-engine-from-its-list-kontakt-drop-on-the-shown-window.md)
+- [0188. DAWproject tracks imported unchosen, several at once, turned off when asked](0188-dawproject-tracks-imported-unchosen-several-turned-off.md)

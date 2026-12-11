@@ -199,11 +199,26 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             }));
             m.addItem (item (ui::u8 ("Import DAWproject Tracks\xe2\x80\xa6"), [this]
             {
-                chooser = std::make_unique<FileChooser> ("Choose a DAWproject: its tracks are added to this song",
+                chooser = std::make_unique<FileChooser> ("Choose one or more DAWprojects: their tracks are added to this song",
                                                          File::getSpecialLocation (File::userDocumentsDirectory), "*.dawproject");
-                chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+                chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::canSelectMultipleItems,
+                                      [this] (const FileChooser& fc)
                 {
-                    if (fc.getResult().existsAsFile()) c.importDawProjectTracks (fc.getResult());
+                    Array<File> files;
+                    for (auto& f : fc.getResults()) if (f.existsAsFile()) files.add (f);
+                    if (files.isEmpty()) return;
+                    // Asked first (0188): turned off, a template too big for the computer comes in without loading.
+                    auto* w = new AlertWindow ("Bring the tracks in turned off?",
+                                               "Turned off, their plug-ins aren't loaded, so they take no memory or processor time; "
+                                               "their settings are kept. Choose tracks and Track > Activate Plug-ins to hear them.",
+                                               MessageBoxIconType::NoIcon);
+                    w->addButton ("Turned Off", 1, KeyPress (KeyPress::returnKey));
+                    w->addButton ("Turned On", 2);
+                    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+                    ui::present (w, ModalCallbackFunction::create ([this, files] (int r)
+                    {
+                        if (r != 0) c.importDawProjectTracks (files, r == 1);
+                    }), true);
                 });
             }));
             m.addItem (item (ui::u8 ("Import Final Cut XML\xe2\x80\xa6"), [this]
@@ -387,6 +402,8 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                     }, {}, kontakt));
                 m.addSubMenu ("Library Settings", lib);
             }
+            m.addItem (item ("Activate Plug-ins", [this] { c.setChosenPluginsActive (true); }, {}, c.chosenHavePlugins (false)));    // 0188
+            m.addItem (item ("Deactivate Plug-ins", [this] { c.setChosenPluginsActive (false); }, {}, c.chosenHavePlugins (true)));
             m.addItem (item ("Load Instruments Only When Needed", [this] { c.setAdaptiveLoading (! c.adaptiveLoading); }, {}, true, c.adaptiveLoading));   // 0167
             m.addItem (item ("Freeze Tracks When the Computer Is Busy", [this] { c.setAdaptiveFreezing (! c.adaptiveFreezing); }, {}, true, c.adaptiveFreezing));
             m.addSeparator();

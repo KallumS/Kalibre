@@ -1247,6 +1247,11 @@ wait busily, so a fanless Mac stays cool and its plug-ins at full speed.
   near the computer's limit, the heaviest tracks you aren't working on are
   frozen once it stops (it plays their audio instead of their plug-ins).
   Choose a frozen track to unfreeze it.
+- **Track > Activate Plug-ins** and **Deactivate Plug-ins**: every plug-in on
+  the chosen tracks switched on or off at once. Off, they're unloaded and
+  their settings kept, until you switch them on: a track with clips stays
+  quiet and takes nothing, which loading as needed doesn't do for it.
+  **Import DAWproject Tracks…** can bring tracks in this way.
 - **Keep Loaded**: while either is on, a track either could act on has an
   **L** on its header. Click it (it lights) and that track is never
   unloaded or frozen for you: an instrument you want ready to play the
@@ -2289,7 +2294,7 @@ autosave or a backup doesn't write it either; only a save does.
 | **Import Audio or MIDI…** (⌘I) | WAV, AIFF, FLAC, MP3, OGG, MIDI. Audio is copied into the song's Audio folder as 32-bit float WAV. |
 | **Import MusicXML…** | `.musicxml`, `.xml`, `.mxl`: each part becomes a track, with the tempo and key. |
 | **Open a DAWproject…** | A song from Bitwig, Studio One, Cubase or another program, as a new song: tracks, folders, returns, the mix, sends, tempo, time signatures, markers, clips, plug-ins by name, automation and warping. |
-| **Import DAWproject Tracks…** | Another program's song added to the one that's open: its tracks, folders and returns, with their clips, plug-ins, sends and automation, after this song's tracks and chosen. Its clips land on the same bars and beats; this song's tempo, key, markers and master stay (if the tempos differ, the message line says so: audio that isn't warped may not line up). Its returns come in as its own, even one with a name this song has. A folder this song already has by name, where it would go (Strings, or Strings > Divisi), takes its tracks: import several songs and their strings all land in one Strings folder, at its end. One undo step. |
+| **Import DAWproject Tracks…** | Another program's song added to the one that's open: its tracks, folders and returns, with their clips, plug-ins, sends and automation, after this song's tracks. Choose several files at once (Shift- or ⌘-click) to bring them all in, one after another. Kalibre asks **Bring the tracks in turned off?**: **Turned Off** brings them in with their plug-ins off (nothing loaded, their settings kept; choose tracks and **Track > Activate Plug-ins** to hear them), **Turned On** as they are. Either way they aren't chosen, so with **Load Instruments Only When Needed** on, an instrument with nothing to play waits unloaded until you choose its track. Its clips land on the same bars and beats; this song's tempo, key, markers and master stay (if the tempos differ, the message line says so: audio that isn't warped may not line up). Its returns come in as its own, even one with a name this song has. A folder this song already has by name, where it would go (Strings, or Strings > Divisi), takes its tracks: import several songs and their strings all land in one Strings folder, at its end. One undo step. |
 | **Import Final Cut XML…** | Clips placed as they were. |
 | **Import Video…** | `.mov`, `.mp4`, `.m4v`. |
 
@@ -2529,6 +2534,8 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Carry On in the Same Combination | |
 | Playable Range… | |
 | Library Settings ▸ (and the .nki tests for Kontakt) | |
+| Activate Plug-ins | Every plug-in on the chosen tracks switched on (loaded), one undo step |
+| Deactivate Plug-ins | Every plug-in on the chosen tracks switched off: unloaded, settings kept |
 | Load Instruments Only When Needed | |
 | Freeze Tracks When the Computer Is Busy | |
 | Articulation Maps ▸ | |

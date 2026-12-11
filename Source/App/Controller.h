@@ -308,8 +308,11 @@ public:
     // Cubase and others, its audio inside; and one opened as a new song.
     bool exportDawProject (const juce::File&);
     bool importDawProject (const juce::File&);
-    // Its tracks added to this song, one undo step (0174).
-    bool importDawProjectTracks (const juce::File&);
+    // Its tracks added to this song, one undo step (0174); several files' at once, in one step,
+    // their plug-ins turned off when asked (0188). What comes in isn't chosen, so with Load
+    // Instruments Only When Needed its instruments wait unloaded.
+    bool importDawProjectTracks (const juce::File&, bool turnedOff = false);
+    bool importDawProjectTracks (const juce::Array<juce::File>&, bool turnedOff = false);
     bool exportAudio (const juce::File&, const Engine::RenderOptions&, bool stems);
 
     // A project's files (decision 0041; ProjectFiles.cpp).
@@ -449,6 +452,9 @@ public:
     void makeSplitterTracks (Id device);
     bool placeToolBlock (juce::AudioPluginInstance& from, const struct ToolBlock&);   // decision 0068
     void setDeviceActive (Id device, bool);
+    // Every plug-in on the chosen tracks switched on or off (0188), one undo step; their settings kept.
+    void setChosenPluginsActive (bool);
+    bool chosenHavePlugins (bool active) const;   // whether any chosen track has a plug-in that is (or isn't) on
     void storeDeviceStates();   // every loaded plug-in's state into the project, before a save
 
     // Presets and A/B (decision 0039; Presets.cpp).

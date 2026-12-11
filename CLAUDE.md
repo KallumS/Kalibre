@@ -58,7 +58,9 @@ small changes"). Read it first. Then Build 471's Kontakt window crash and uninst
 plug-ins forgotten (0186), merged by KallumS/Kalibre#52, and on 11 December, on
 `claude/plugin-window-and-stale-plugins`, not yet merged: patches kept as plug-ins are,
 Engine's libraries from its own list (no more Photos question) and Build
-473's Kontakt drop crash (0187): [`docs/sessions/2026-12-11.md`](docs/sessions/2026-12-11.md).
+473's Kontakt drop crash (0187), in KallumS/Kalibre#53; then DAWproject tracks
+imported unchosen, several at once, turned off when asked (0188), on
+`claude/dawproject-import-unloaded`: [`docs/sessions/2026-12-11.md`](docs/sessions/2026-12-11.md).
 Kalibre Player (KallumS/Kalibre-Music-Player) is the player made from Kalibre;
 fixes Kalibre learns may be its too.
 
