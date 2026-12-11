@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 11 December 2026
 
+- Windows builds again: Kalibre's own VST3 hosting named JUCE's `Rectangle`
+  plainly, which Windows' own `Rectangle` made ambiguous (0192, layer 6).
+  CI's Linux tests now keep the own-hosting window pictures they compare,
+  to find why those three tests fail there.
 - Begun, plug-ins apart layer 6 (0192): Kalibre's own VST3 hosting,
   straight on the VST3 standard (`Source/Engine/Vst3Host.*`), not used
   yet. A test plug-in the build makes and never installs (Kalibre Test

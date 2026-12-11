@@ -1350,14 +1350,14 @@ private:
     bool attached = false, inResize = false, inOnSize = false;
     float nativeScale = 1.0f, userScale = 1.0f;
 
-    ViewRect toPlugin (Rectangle<int> r) const
+    ViewRect toPlugin (juce::Rectangle<int> r) const
     {
         const auto physical = (localAreaToGlobal (r.toFloat()) * (nativeScale * getDesktopScaleFactor())).toNearestInt();
         return { 0, 0, physical.getWidth(), physical.getHeight() };
     }
-    Rectangle<int> toKalibre (const ViewRect& v) const
+    juce::Rectangle<int> toKalibre (const ViewRect& v) const
     {
-        const auto r = Rectangle<float> ((float) v.right, (float) v.bottom) / (nativeScale * getDesktopScaleFactor());
+        const auto r = juce::Rectangle<float> ((float) v.right, (float) v.bottom) / (nativeScale * getDesktopScaleFactor());
         return getLocalArea (nullptr, r).toNearestInt();
     }
     void resizeWith (Component& c, const ViewRect& v) const
@@ -1372,7 +1372,7 @@ private:
         resizeWith (*this, v);
     }
 
-    void checkBounds (Rectangle<int>& bounds, const Rectangle<int>&, const Rectangle<int>&, bool, bool, bool, bool) override
+    void checkBounds (juce::Rectangle<int>& bounds, const juce::Rectangle<int>&, const juce::Rectangle<int>&, bool, bool, bool, bool) override
     {
         const auto wanted = toPlugin (bounds);
         auto allowed = wanted;

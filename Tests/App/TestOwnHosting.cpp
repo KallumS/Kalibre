@@ -538,6 +538,8 @@ TEST ("own hosting, VST3: apart, its own window is shown by its helper with Kali
         auto& w = stand->windowShared();
         CHECK (waitUntil ([&] { return w.open.load() == 1 && w.shownVisible.load() == 1; }));
         const auto img = standIn->picture();
+        if (auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_PICTURES", {}); folder.isNotEmpty() && img.isValid())
+            if (auto out = File (folder).getChildFile ("VST3 apart.png").createOutputStream()) PNGImageFormat().writeImageToStream (img, *out);
         CHECK (img.isValid() && ! pictures::looksBlank (img));
         window.removeChildComponent (shown.get());
     }

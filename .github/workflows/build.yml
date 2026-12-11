@@ -46,7 +46,16 @@ jobs:
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
           cmake --build build --target Kalibre KalibreAppTests KalibreRender
       - name: App tests (engine, window)
-        run: xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreAppTests_artefacts/Debug/KalibreAppTests
+        # The own-hosting tests keep the plug-in windows' pictures they compare.
+        run: |
+          mkdir -p own-pictures
+          KALIBRE_OWN_PICTURES="$PWD/own-pictures" xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreAppTests_artefacts/Debug/KalibreAppTests
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: own-hosting-pictures-Linux
+          path: own-pictures
+          if-no-files-found: ignore
       - name: Render the window
         run: xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreRender_artefacts/Debug/KalibreRender renders 1
       - uses: actions/upload-artifact@v4
