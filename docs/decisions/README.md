@@ -191,3 +191,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0187. Patches kept as plug-ins are; Engine's libraries from its own list; Kontakt's .nki dropped on the window shown](0187-patches-kept-engine-from-its-list-kontakt-drop-on-the-shown-window.md)
 - [0188. DAWproject tracks imported unchosen, several at once, turned off when asked](0188-dawproject-tracks-imported-unchosen-several-turned-off.md)
 - [0189. File > Import…: every import in one window](0189-one-import-window.md)
+- [0190. A track made from the browser is loaded; SINE's state written whole; Kontakt's .nki dropped on Kontakt's own view](0190-browser-tracks-loaded-sine-state-whole.md)
