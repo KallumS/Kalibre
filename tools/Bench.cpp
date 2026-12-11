@@ -1,0 +1,579 @@
+// KalibreBench: how fast Kalibre is, measured the same way on every build and
+// every system (decision 0191, stage 0 of docs/research/OWN-FRAMEWORK.md).
+// What each measure means and how to read it: docs/framework/benchmark.md.
+//
+//   KalibreBench out-folder [--quick]
+//
+// Writes out-folder/bench.json (every number, for comparing builds) and
+// out-folder/bench.md (a table, for people and CI's summary). --quick plays
+// shorter and makes smaller songs: a check that it runs, not numbers to keep.
+//
+// It touches none of the musician's files: Kalibre's folders are moved to a
+// scratch folder first (kf::folders, 0191) and that folder is deleted after.
+
+#include "Folders.h"
+#include "BuiltinInstruments.h"
+#include "Controller.h"
+#include "MainComponent.h"
+#include "Theme.h"
+#include "ProjectFile.h"
+#include "Edit.h"
+#include "PluginManager.h"
+#include "PluginApart.h"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstring>
+#include <map>
+#include <thread>
+
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+ #include <psapi.h>
+ #pragma comment (lib, "psapi.lib")
+#else
+ #include <sys/resource.h>
+#endif
+
+using namespace juce;
+using namespace kal;
+
+namespace
+{
+using SteadyClock = std::chrono::steady_clock;
+double msSince (SteadyClock::time_point t) { return std::chrono::duration<double, std::milli> (SteadyClock::now() - t).count(); }
+
+// A sound card that's only a clock: the benchmark calls the engine a block at a
+// time, as fast as it can, and times each call.
+struct BenchDevice : public AudioIODevice
+{
+    explicit BenchDevice (int blockSize) : AudioIODevice ("Bench", "Bench"), block (blockSize) {}
+    int block;
+    StringArray getOutputChannelNames() override { return { "L", "R" }; }
+    StringArray getInputChannelNames() override { return {}; }
+    Array<double> getAvailableSampleRates() override { return { 48000.0 }; }
+    Array<int> getAvailableBufferSizes() override { return { block }; }
+    int getDefaultBufferSize() override { return block; }
+    String open (const BigInteger&, const BigInteger&, double, int) override { return {}; }
+    void close() override {}
+    bool isOpen() override { return true; }
+    void start (AudioIODeviceCallback*) override {}
+    void stop() override {}
+    bool isPlaying() override { return true; }
+    String getLastError() override { return {}; }
+    int getCurrentBufferSizeSamples() override { return block; }
+    double getCurrentSampleRate() override { return 48000.0; }
+    int getCurrentBitDepth() override { return 32; }
+    BigInteger getActiveOutputChannels() const override { return 3; }
+    BigInteger getActiveInputChannels() const override { return 0; }
+    int getOutputLatencyInSamples() override { return 0; }
+    int getInputLatencyInSamples() override { return 0; }
+};
+
+// One block through the engine, timed in microseconds.
+struct BlockRunner
+{
+    explicit BlockRunner (int n) : buffer (2, n), n (n) {}
+    AudioBuffer<float> buffer;
+    int n;
+    double run (Engine& e)
+    {
+        buffer.clear();
+        float* outs[] { buffer.getWritePointer (0), buffer.getWritePointer (1) };
+        const auto t = SteadyClock::now();
+        e.audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, n, {});
+        return std::chrono::duration<double, std::micro> (SteadyClock::now() - t).count();
+    }
+};
+
+double peakMemoryMB();   // below
+double processMemoryMB (int pid);   // another process's, now: a plug-in's helper (0192)
+
+struct Stats { double mean = 0, p50 = 0, p99 = 0, max = 0; size_t count = 0; };
+Stats statsOf (std::vector<double> v)
+{
+    Stats s;
+    if (v.empty()) return s;
+    std::sort (v.begin(), v.end());
+    double sum = 0;
+    for (double x : v) sum += x;
+    s.count = v.size();
+    s.mean = sum / (double) v.size();
+    s.p50 = v[v.size() / 2];
+    s.p99 = v[std::min (v.size() - 1, (size_t) ((double) v.size() * 0.99))];
+    s.max = v.back();
+    return s;
+}
+
+//==============================================================================
+// The songs: made here, the same on every system, needing nothing installed.
+// `tracks` tracks of chords and a bass line looping over 16 bars; with
+// `synths`, each played by Kalibre Synth (built in, so every system has it).
+// Every `folderEvery` tracks are gathered in a folder, as a big template's are.
+//
+// With `automated`, each track is as a heavily produced song's is: its volume,
+// pan and four of the synth's controls drawn with a point every sixteenth
+// (1,024 points a lane over the 64 bars), and two LFOs moving three more.
+Project makeSong (int tracks, int notesPerTrack, bool synths, int folderEvery = 0, bool automated = false)
+{
+    Project p;
+    p.name = "Bench";
+    p.tempo.setTempoAt (0, 120);
+    p.loop = { 0, PPQ * 64, true };
+    Id folder = 0;
+    for (int i = 0; i < tracks; ++i)
+    {
+        if (folderEvery > 0 && i % folderEvery == 0)
+            folder = edit::addTrack (p, TrackKind::Folder, "Section " + std::to_string (i / folderEvery + 1));
+        const Id t = edit::addTrack (p, TrackKind::Track, "Track " + std::to_string (i + 1), 0, folder);
+        p.track (t)->colour = 0xff6FA8DC + (unsigned) (i % 7) * 0x00101010;
+        const Id dev = synths ? edit::addDevice (p, t, synthRef(), DeviceRole::Instrument) : 0;
+        if (automated && dev != 0)
+        {
+            auto& track = *p.track (t);
+            auto lane = [&] (AutoTarget::Kind kind, int param, double phase)
+            {
+                AutoTarget target;
+                target.kind = kind;
+                target.device = param >= 0 ? dev : 0;
+                target.param = param;
+                auto& l = edit::laneFor (track, target, 0.5);
+                l.id = p.newId();
+                for (Tick at = 0; at < PPQ * 64; at += PPQ / 4)
+                    l.points.push_back ({ at, 0.5 + 0.4 * std::sin (phase + (double) at / PPQ * 0.7), at % PPQ == 0 ? 0.3 : 0.0, false });
+            };
+            lane (AutoTarget::Kind::Volume, -1, 0.0);
+            lane (AutoTarget::Kind::Pan, -1, 1.0);
+            // Kalibre Synth's Osc Mix, Cutoff, Resonance and Key Track.
+            for (int param : { 4, 6, 7, 9 }) lane (AutoTarget::Kind::DeviceParam, param, (double) param);
+            for (int m = 0; m < 2; ++m)
+            {
+                Modulator mod;
+                mod.id = p.newId();
+                mod.name = "LFO " + std::to_string (m + 1);
+                mod.syncBeats = m == 0 ? 1.0 : 0.75;
+                if (m == 0) mod.targets = { { dev, 8, 0.5, "Env Amount" }, { dev, 5, 0.2, "Noise" } };
+                else mod.targets = { { dev, 2, 0.1, "Osc 2 Pitch" } };
+                track.modulators.push_back (mod);
+            }
+        }
+        const Id c = edit::addMidiClip (p, t, 0, PPQ * 64);
+        auto& notes = p.clip (c)->midi.notes;
+        notes.reserve ((size_t) notesPerTrack);
+        // A chord or a bass note every half beat, low tracks lower: sorted by start as they're made.
+        for (int k = 0; k < notesPerTrack; ++k)
+        {
+            Note n;
+            n.id = p.newId();
+            n.start = (Tick) ((int64_t) k * (PPQ * 64) / std::max (1, notesPerTrack));
+            n.length = std::max<Tick> (PPQ / 4, (PPQ * 64) / std::max (1, notesPerTrack));
+            n.pitch = 36 + (i * 5 + k * 7) % 60;
+            n.velocity = 60 + (k * 13) % 60;
+            notes.push_back (n);
+        }
+        std::stable_sort (notes.begin(), notes.end(), [] (const Note& a, const Note& b)
+                          { return a.start != b.start ? a.start < b.start : a.pitch < b.pitch; });
+    }
+    return p;
+}
+
+//==============================================================================
+struct Measure
+{
+    String name, unit, better, about;
+    double value = 0;
+    var detail;
+};
+
+struct Results
+{
+    std::vector<Measure> all;
+    void add (const String& name, double value, const String& unit, const String& about, var detail = {}, const String& better = "lower")
+    {
+        all.push_back ({ name, unit, better, about, value, detail });
+        std::printf ("  %-34s %12.3f %s\n", name.toRawUTF8(), value, unit.toRawUTF8());
+        std::fflush (stdout);
+    }
+};
+
+var detailOf (const Stats& s)
+{
+    auto* o = new DynamicObject();
+    o->setProperty ("mean", s.mean);
+    o->setProperty ("p50", s.p50);
+    o->setProperty ("p99", s.p99);
+    o->setProperty ("max", s.max);
+    o->setProperty ("count", (int64) s.count);
+    return var (o);
+}
+
+// Everything Kalibre needs to play a song, made fresh for each measure so one
+// can't warm the next.
+struct Rig
+{
+    PluginManager plugins;
+    Engine engine { plugins };
+    Controller c { engine };
+    std::unique_ptr<BenchDevice> device;
+
+    void start (Project song, int blockSize)
+    {
+        c.project = std::move (song);
+        device = std::make_unique<BenchDevice> (blockSize);
+        engine.audioDeviceAboutToStart (device.get());
+        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        c.refresh();
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+    }
+    void stop()
+    {
+        if (engine.isPlaying()) c.stop();
+        if (device != nullptr) engine.audioDeviceStopped();
+    }
+    ~Rig() { stop(); }
+};
+
+//==============================================================================
+// Audio: the engine playing a song, a block at a time. Its "load" is the mean
+// time a block takes over the time it lasts (64 samples at 48 kHz: 1.33 ms).
+//
+// Apart (0192, layer 5): the same song with every synth in a helper of its own,
+// the block's deadline its own length as in Kalibre; the helpers' memory too.
+void audio (Results& r, int tracks, int blockSize, double seconds, bool automated = false, bool apart = false)
+{
+    const auto rule = PluginApart::rule();
+    if (apart) PluginApart::rule() = [] (const PluginRef& ref) { return ref.identifier == synthRef().identifier; };
+    Rig rig;
+    rig.start (makeSong (tracks, 64, true, 0, automated), blockSize);
+    PluginApart::rule() = rule;
+    std::vector<PluginApart*> helpers;
+    for (auto& t : rig.c.project.tracks)
+        for (auto& d : t.devices)
+            if (auto* p = dynamic_cast<PluginApart*> (rig.engine.instance (d.id))) helpers.push_back (p);
+    if (apart && (int) helpers.size() != tracks) std::printf ("  (only %d of %d synths went apart)\n", (int) helpers.size(), tracks);
+    const int loaded = rig.engine.loadedPlugins();
+    rig.c.play();
+    BlockRunner block (blockSize);
+    const int warm = (int) (48000.0 * 0.5 / blockSize), count = (int) (48000.0 * seconds / blockSize);
+    for (int i = 0; i < warm; ++i) block.run (rig.engine);
+    std::vector<double> us;
+    us.reserve ((size_t) count);
+    for (int i = 0; i < count; ++i) us.push_back (block.run (rig.engine));
+    const auto s = statsOf (us);
+    const double blockUs = 1.0e6 * blockSize / 48000.0;
+    const auto name = String (automated ? "automated." : "audio.") + String (apart ? "apart." : "") + String (tracks) + "tracks." + String (blockSize);
+    int late = 0;
+    double mb = 0;
+    for (auto* h : helpers) { late += h->lateBlocks(); mb += processMemoryMB (h->helperProcess().processId()); }
+    auto d = detailOf (s);
+    if (apart)
+    {
+        d.getDynamicObject()->setProperty ("helpers", (int) helpers.size());
+        d.getDynamicObject()->setProperty ("lateBlocks", late);
+        d.getDynamicObject()->setProperty ("helpersMB", mb);
+    }
+    d.getDynamicObject()->setProperty ("pluginsLoaded", loaded);
+    d.getDynamicObject()->setProperty ("blockUs", blockUs);
+    d.getDynamicObject()->setProperty ("threads", rig.engine.audioThreads());
+    r.add (name + ".load", s.mean / blockUs * 100.0, "% of real time",
+           String (tracks) + " tracks of Kalibre Synth" + (apart ? ", each in a helper of its own" : "") + (automated ? ", each with 6 automation lanes (a point every sixteenth) and 2 LFOs" : "")
+           + ", " + String (blockSize) + "-sample blocks: the mean block's time over the block's length", d);
+    r.add (name + ".p99", s.p99, "us", "the slowest 1 in 100 blocks; a dropout is a block over " + String (blockUs, 0) + " us");
+    if (apart && ! helpers.empty())
+    {
+        r.add (name + ".late", late, "blocks", "blocks a helper didn't answer in time (silence from it), of " + String (count + warm) + " played");
+        if (mb > 0) r.add (name + ".helperMB", mb / (double) helpers.size(), "MB", "the memory each helper holds, on average (" + String ((int) helpers.size()) + " helpers)");
+    }
+}
+
+// Changes while playing: a track with an instrument added while the engine
+// plays on another thread, as the audio thread does. How long the change takes
+// on the message thread, and the slowest block played while it happened.
+void changesWhilePlaying (Results& r, int tracks, int changes)
+{
+    Rig rig;
+    rig.start (makeSong (tracks, 64, true), 256);
+    rig.c.play();
+    std::atomic<bool> going { true }, changing { false };
+    std::atomic<double> worstDuring { 0 }, worstBefore { 0 };
+    std::thread audioThread ([&]
+    {
+        BlockRunner block (256);
+        while (going.load())
+        {
+            const bool during = changing.load();
+            const double us = block.run (rig.engine);
+            auto& worst = during ? worstDuring : worstBefore;
+            if (us > worst.load()) worst.store (us);
+            // At most real time's pace, so the change isn't starved of the processor.
+            std::this_thread::sleep_for (std::chrono::microseconds ((int) std::max (0.0, 5333.0 - us)));
+        }
+    });
+    std::this_thread::sleep_for (std::chrono::milliseconds (300));
+    std::vector<double> ms;
+    for (int i = 0; i < changes; ++i)
+    {
+        const Id t = edit::addTrack (rig.c.project, TrackKind::Track, "Added " + std::to_string (i + 1));
+        edit::addDevice (rig.c.project, t, synthRef(), DeviceRole::Instrument);
+        changing = true;
+        const auto t0 = SteadyClock::now();
+        rig.c.refresh();
+        ms.push_back (msSince (t0));
+        changing = false;
+        MessageManager::getInstance()->runDispatchLoopUntil (30);
+    }
+    going = false;
+    audioThread.join();
+    const auto s = statsOf (ms);
+    r.add ("change.addTrack", s.mean, "ms", "a track with Kalibre Synth added to a " + String (tracks) + "-track song while it plays: the engine brought up to date", detailOf (s));
+    auto* d = new DynamicObject();
+    d->setProperty ("worstBlockBeforeUs", worstBefore.load());
+    r.add ("change.worstBlock", worstDuring.load(), "us", "the slowest 256-sample block played while those changes were made (one lasts 5333 us)", var (d));
+}
+
+// A big song: saved, read back, and opened (the engine made ready for it).
+void bigSong (Results& r, int tracks, int notesPerTrack, Project& keep)
+{
+    auto song = makeSong (tracks, notesPerTrack, false, 50);
+    auto t0 = SteadyClock::now();
+    const auto text = file::save (song);
+    r.add ("song.save", msSince (t0), "ms", String (tracks) + " tracks, " + String (tracks * notesPerTrack) + " notes, written as a .kalibre file's text");
+    t0 = SteadyClock::now();
+    auto loaded = file::load (text);
+    r.add ("song.read", msSince (t0), "ms", "the same file's text read back into a song");
+    auto* d = new DynamicObject();
+    r.add ("song.size", (double) text.size() / 1.0e6, "MB", "the file's size", var (d));
+    if (! loaded) { std::printf ("the big song didn't read back\n"); return; }
+    const double before = peakMemoryMB();
+    Rig rig;
+    rig.c.project = std::move (*loaded);
+    t0 = SteadyClock::now();
+    rig.c.refresh();
+    const double openMs = msSince (t0);
+    auto* m = new DynamicObject();
+    m->setProperty ("peakMemoryBeforeMB", before);
+    m->setProperty ("peakMemoryAfterMB", peakMemoryMB());
+    r.add ("song.open", openMs, "ms", "the engine made ready for it (the controller's refresh)", var (m));
+    keep = rig.c.project;
+}
+
+// The window: the whole of it drawn into a picture, as many times as asked.
+// JUCE's own software drawing, the same on every system; a system's own drawing
+// on screen differs (docs/framework/benchmark.md).
+void window (Results& r, const Project& song, int frames)
+{
+    Rig rig;
+    rig.c.project = song;
+    rig.c.focusTrack = rig.c.project.tracks[1].id;
+    rig.c.selectedTracks = { rig.c.focusTrack };
+    rig.c.refresh();
+    MainComponent w (rig.c);
+    w.setSize (1600, 1000);
+    auto time = [&] (const String& name, const String& about)
+    {
+        w.resized();
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        (void) w.createComponentSnapshot (w.getLocalBounds(), true, 1.0f);   // the first, warming caches, not counted
+        std::vector<double> ms;
+        for (int i = 0; i < frames; ++i)
+        {
+            w.repaint();
+            const auto t0 = SteadyClock::now();
+            (void) w.createComponentSnapshot (w.getLocalBounds(), true, 1.0f);
+            ms.push_back (msSince (t0));
+        }
+        const auto s = statsOf (ms);
+        r.add (name, s.mean, "ms", about, detailOf (s));
+    };
+    time ("window.arrangement", "the whole window, 1600 x 1000, with the big song's arrangement");
+    // An edit answered: a note moved (one undo step, as a drag ends), and the window
+    // drawn again. What the musician waits for after every gesture.
+    {
+        const Id clip = rig.c.project.tracks[1].clips().empty() ? 0 : rig.c.project.tracks[1].clips().front().id;
+        std::vector<double> ms;
+        for (int i = 0; clip != 0 && i < frames; ++i)
+        {
+            const auto t0 = SteadyClock::now();
+            rig.c.apply ("Move Note", [&] (Project& p)
+            {
+                if (auto* cl = p.clip (clip); cl != nullptr && ! cl->midi.notes.empty())
+                    cl->midi.notes.front().pitch = 48 + i % 24;
+            });
+            w.repaint();
+            (void) w.createComponentSnapshot (w.getLocalBounds(), true, 1.0f);
+            ms.push_back (msSince (t0));
+        }
+        const auto s = statsOf (ms);
+        r.add ("response.edit", s.mean, "ms", "a note moved in the big song (one undo step) and the whole window drawn again", detailOf (s));
+    }
+    // The track with the most notes, its clip in the piano roll.
+    Id biggest = 0;
+    size_t most = 0;
+    for (auto& t : rig.c.project.tracks)
+        for (auto& cl : t.clips())
+            if (cl.midi.notes.size() > most) { most = cl.midi.notes.size(); biggest = cl.id; }
+    if (biggest != 0)
+    {
+        rig.c.selectClip (biggest);
+        rig.c.editor = EditorKind::PianoRoll;
+        rig.c.zoneTab = ZoneTab::Editor;
+        rig.c.viewChanged();
+        time ("window.pianoRoll", "the whole window with a clip of " + String ((int) most) + " notes open in the piano roll");
+    }
+    rig.c.zoneTab = ZoneTab::Mixer;
+    rig.c.viewChanged();
+    time ("window.mixer", "the whole window with the mixer open");
+}
+
+double processMemoryMB (int pid)
+{
+    if (pid <= 0) return 0;
+   #if JUCE_WINDOWS
+    double mb = 0;
+    if (HANDLE h = OpenProcess (PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD) pid))
+    {
+        PROCESS_MEMORY_COUNTERS pmc {};
+        if (GetProcessMemoryInfo (h, &pmc, sizeof (pmc))) mb = (double) pmc.WorkingSetSize / 1.0e6;
+        CloseHandle (h);
+    }
+    return mb;
+   #else
+    ChildProcess ps;   // its resident memory, in kilobytes
+    if (! ps.start (StringArray { "ps", "-o", "rss=", "-p", String (pid) })) return 0;
+    return ps.readAllProcessOutput().trim().getDoubleValue() / 1.0e3;
+   #endif
+}
+
+double peakMemoryMB()
+{
+   #if JUCE_WINDOWS
+    PROCESS_MEMORY_COUNTERS pmc {};
+    GetProcessMemoryInfo (GetCurrentProcess(), &pmc, sizeof (pmc));
+    return (double) pmc.PeakWorkingSetSize / 1.0e6;
+   #else
+    rusage u {};
+    getrusage (RUSAGE_SELF, &u);
+    #if JUCE_MAC
+    return (double) u.ru_maxrss / 1.0e6;   // bytes on the Mac
+    #else
+    return (double) u.ru_maxrss / 1.0e3;   // kilobytes on Linux
+    #endif
+   #endif
+}
+
+String markdown (const Results& r, const String& heading)
+{
+    String md = "### " + heading + "\n\n| Measure | Value | What it is |\n| --- | ---: | --- |\n";
+    for (auto& m : r.all)
+        md << "| `" << m.name << "` | " << String (m.value, m.value < 10 ? 2 : 1) << " " << m.unit << " | " << m.about << " |\n";
+    return md;
+}
+} // namespace
+
+int main (int argc, char** argv)
+{
+    // The plug-in scanner runs the program it's in again as its helper (0047).
+    if (argc > 1 && std::strcmp (argv[1], PluginManager::workerFlag) == 0)
+        return PluginManager::runWorker (argc, argv);
+    if (argc > 1 && std::strcmp (argv[1], PluginApart::helperFlag) == 0)
+        return PluginApart::runHelper (argc, argv);
+    const bool quick = argc > 2 && std::strcmp (argv[2], "--quick") == 0;
+    // Kalibre's folders moved to a scratch folder before anything reads or writes one (0191).
+    const auto scratch = File::getSpecialLocation (File::tempDirectory)
+                             .getChildFile ("kalibre-bench-" + String (Time::currentTimeMillis()));
+    kf::folders::useInstead (scratch);
+
+    ScopedJuceInitialiser_GUI gui;
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    const File out = argc > 1 ? File::getCurrentWorkingDirectory().getChildFile (argv[1]) : File::getCurrentWorkingDirectory();
+    out.createDirectory();
+
+    const String build = SystemStats::getEnvironmentVariable ("KALIBRE_BUILD", "0");
+   #if JUCE_DEBUG
+    const String config = "Debug";
+   #else
+    const String config = "Release";
+   #endif
+    std::printf ("KalibreBench, Build %s (%s), %s, %s, %d cores%s\n", build.toRawUTF8(), config.toRawUTF8(),
+                 SystemStats::getOperatingSystemName().toRawUTF8(), SystemStats::getCpuModel().toRawUTF8(),
+                 SystemStats::getNumCpus(), quick ? ", quick" : "");
+
+    Results r;
+    std::map<std::string, double> memoryAt;
+    const auto started = SteadyClock::now();
+    const double seconds = quick ? 1.0 : 8.0;
+    audio (r, 16, 64, seconds);
+    audio (r, 64, 64, seconds);
+    audio (r, 64, 512, seconds);
+    audio (r, quick ? 64 : 256, 512, seconds);
+    // The same tracks without automation and with it: what the automation and modulators cost.
+    audio (r, quick ? 16 : 128, 128, seconds);
+    audio (r, quick ? 16 : 128, 128, seconds, true);
+    memoryAt["audio"] = peakMemoryMB();
+    // The same, each synth in a helper of its own (0192): what playing apart costs.
+    audio (r, 16, 64, seconds, false, true);
+    audio (r, quick ? 16 : 64, 64, seconds, false, true);
+    audio (r, quick ? 16 : 64, 512, seconds, false, true);
+    audio (r, quick ? 16 : 128, 128, seconds, true, true);
+    memoryAt["apart"] = peakMemoryMB();
+    changesWhilePlaying (r, quick ? 32 : 128, quick ? 3 : 10);
+    memoryAt["changes"] = peakMemoryMB();
+    Project big;
+    bigSong (r, quick ? 500 : 5000, quick ? 10 : 20, big);
+    // One clip far bigger than the rest, for the piano roll.
+    if (big.tracks.size() > 1)
+    {
+        auto one = makeSong (1, quick ? 10000 : 100000, false);
+        auto& t = big.tracks[1];
+        if (! t.clips().empty() && ! one.tracks.empty() && ! one.tracks[0].clips().empty())
+        {
+            auto& notes = t.version().clips.front().midi.notes;
+            notes = one.tracks[0].clips().front().midi.notes;
+            for (auto& n : notes) n.id = big.newId();
+        }
+    }
+    memoryAt["song"] = peakMemoryMB();
+    if (! big.tracks.empty()) window (r, big, quick ? 3 : 20);
+    memoryAt["window"] = peakMemoryMB();
+    auto* mem = new DynamicObject();
+    for (auto& [section, mb] : memoryAt) mem->setProperty (Identifier (String ("after_") + section), mb);
+    r.add ("memory.peak", peakMemoryMB(), "MB", "the most memory the benchmark held at once (detail: the peak after each section)", var (mem));
+    std::printf ("took %.1f s\n", msSince (started) / 1000.0);
+
+    // bench.json: every number, with what it was measured on.
+    auto* root = new DynamicObject();
+    root->setProperty ("build", build);
+    root->setProperty ("config", config);
+    root->setProperty ("quick", quick);
+    root->setProperty ("system", SystemStats::getOperatingSystemName());
+    root->setProperty ("cpu", SystemStats::getCpuModel());
+    root->setProperty ("cores", SystemStats::getNumCpus());
+    root->setProperty ("when", Time::getCurrentTime().toISO8601 (true));
+    Array<var> list;
+    for (auto& m : r.all)
+    {
+        auto* o = new DynamicObject();
+        o->setProperty ("name", m.name);
+        o->setProperty ("value", m.value);
+        o->setProperty ("unit", m.unit);
+        o->setProperty ("better", m.better);
+        o->setProperty ("about", m.about);
+        if (! m.detail.isVoid()) o->setProperty ("detail", m.detail);
+        list.add (var (o));
+    }
+    root->setProperty ("measures", list);
+    out.getChildFile ("bench.json").replaceWithText (JSON::toString (var (root)));
+    out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench, Build " + build + " (" + config + "), "
+                                                                + SystemStats::getOperatingSystemName() + ", " + SystemStats::getCpuModel()));
+    std::printf ("wrote %s\n", out.getChildFile ("bench.json").getFullPathName().toRawUTF8());
+
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+    scratch.deleteRecursively();
+    kf::folders::useInstead ({});
+    return 0;
+}

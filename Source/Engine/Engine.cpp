@@ -1,4 +1,6 @@
 #include "Engine.h"
+#include "Folders.h"
+#include "PluginApartWorkgroup.h"
 
 #include <unordered_map>
 #include "NetworkMidi.h"
@@ -106,11 +108,7 @@ Engine::~Engine()
 
 String Engine::startAudio (bool withInputs)
 {
-    auto settingsFile = File::getSpecialLocation (File::userApplicationDataDirectory)
-                       #if JUCE_MAC
-                           .getChildFile ("Application Support")
-                       #endif
-                           .getChildFile ("Kalibre/Audio.xml");
+    auto settingsFile = kf::folders::support().getChildFile ("Audio.xml");
     std::unique_ptr<XmlElement> saved = parseXML (settingsFile);
     auto error = deviceManager.initialise (withInputs ? 2 : 0, 2, saved.get(), true);
 
@@ -134,6 +132,7 @@ void Engine::audioDeviceAboutToStart (AudioIODevice* device)
     blockSize = device->getCurrentBufferSizeSamples();
     startedInputs = device->getActiveInputChannels().countNumberOfSetBits();
     graph.setWorkgroup (device->getWorkgroup());   // the workers are audio threads too (decision 0078)
+    apartworkgroup::setDevice (device->getName());   // and plug-ins' helpers' playing threads (0192, layer 5)
     shared.clock.rate = rate;
     cache.setSampleRate (rate);
     player.audioDeviceAboutToStart (device);
@@ -676,7 +675,14 @@ std::string Engine::stateOf (Id device, Id version) const
     if (! inst) return {};
     MemoryBlock m;
     inst->getStateInformation (m);
+    if (m.isEmpty()) return {};   // nothing to keep: what the song has stays (a plug-in whose helper had gone, 0192)
     return m.toBase64Encoding().toStdString();
+}
+
+void Engine::remake (Id device)
+{
+    for (auto& [vid, key] : allKeys)
+        if (vid.second == device) key.clear();   // no longer what the device is: made again, the old one let go
 }
 
 std::string Engine::stateOf (Id device) const
@@ -685,6 +691,7 @@ std::string Engine::stateOf (Id device) const
     if (! p) return {};
     MemoryBlock m;
     p->getStateInformation (m);
+    if (m.isEmpty()) return {};   // nothing to keep: what the song has stays (a plug-in whose helper had gone, 0192)
     return m.toBase64Encoding().toStdString();
 }
 

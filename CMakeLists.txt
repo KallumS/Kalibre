@@ -149,10 +149,22 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(KalibreCore PRIVATE -Wall -Wextra)
 endif()
 
+# Kalibre's own framework, the parts with no JUCE (decision 0191; docs/framework/).
+find_package(Threads REQUIRED)
+add_library(KalibreFramework STATIC
+    Source/Framework/Apart.cpp)
+target_include_directories(KalibreFramework PUBLIC Source/Framework)
+target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
+set_target_properties(KalibreFramework PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(KalibreFramework PRIVATE -Wall -Wextra)
+endif()
+
 if(KALIBRE_BUILD_TESTS)
     enable_testing()
     add_executable(KalibreTests
         Tests/TestMain.cpp
+        Tests/Framework/TestApart.cpp
         Tests/TestTempo.cpp
         Tests/TestActivityLog.cpp
         Tests/TestEdit.cpp
@@ -211,7 +223,8 @@ if(KALIBRE_BUILD_TESTS)
         Tests/TestDrumSounds.cpp
         Tests/TestPlatform.cpp
         Tests/TestRtpMidi.cpp)
-    target_link_libraries(KalibreTests PRIVATE KalibreCore)
+    target_link_libraries(KalibreTests PRIVATE KalibreCore KalibreFramework)
+    target_include_directories(KalibreTests PRIVATE Tests)
     target_compile_definitions(KalibreTests PRIVATE KALIBRE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME Core COMMAND KalibreTests)
 endif()

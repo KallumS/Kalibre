@@ -1,4 +1,6 @@
 #include "Controller.h"
+#include "PluginApart.h"
+#include "Folders.h"
 #include "Toolbox.h"
 #include "TransientQuestion.h"
 #include "DrumMachine.h"
@@ -35,6 +37,7 @@ Controller::Controller (Engine& e) : engine (e)
 {
     engine.onTouched = [this] (const Engine::Touch& t) { touched (t); };
     engine.onMessage = [this] (const String& m) { say (m, true); };
+    PluginApart::onGone = [this] (PluginApart& p) { pluginStopped (engine.deviceOf (&p), p.getName(), p.whyGone()); };
     insertToolBlock = [this] (AudioPluginInstance& from, const ToolBlock& b) { return placeToolBlock (from, b); };
     setJsfxExportHandler ([this] (AudioPluginInstance& from, const AudioBuffer<float>& audio, double rate) { printFromDevice (from, audio, rate); });
     engine.cache.onReady = [this] { syncEngine(); sendChangeMessage(); };
@@ -188,6 +191,7 @@ bool Controller::loadChosenClipsInto (Id device)
 Controller::~Controller()
 {
     stopTimer();
+    PluginApart::onGone = nullptr;
     setJsfxExportHandler ({});
     reaperScripts.reset();
     engine.cache.onReady = nullptr;
@@ -420,9 +424,69 @@ void Controller::say (const String& m, bool warning, bool canUndo, bool logged)
     message = m;
     messageIsWarning = warning;
     messageCanUndo = canUndo;
+    messageAction.clear();
+    onMessageAction = nullptr;
     messageChoice = choiceKey();
     messagePointer = pointerKey();
     sendChangeMessage();
+}
+
+void Controller::sayWithAction (const String& m, const String& action, std::function<void()> act, bool warning)
+{
+    say (m, warning);
+    if (message != m) return;   // not said (a refusal's moment, 0088)
+    messageAction = action;
+    onMessageAction = std::move (act);
+    sendChangeMessage();
+}
+
+void Controller::pluginStopped (Id device, const String& pluginName, const String& why)
+{
+    Track* track = nullptr;
+    const auto* d = device != 0 ? project.device (device, &track) : nullptr;
+    if (d == nullptr) return;   // not one of the song's (a browser's preview, a scan)
+    if (std::find (stoppedPlugins.begin(), stoppedPlugins.end(), device) == stoppedPlugins.end()) stoppedPlugins.push_back (device);
+    const String name = pluginName.isNotEmpty() ? pluginName : d->plugin.name.empty() ? String ("A plug-in") : String (d->plugin.name);
+    String m = name + (track != nullptr ? " on " + String (track->name) : String()) + " stopped: " + why
+             + ". Kalibre went on; it's silent until it's loaded again, with its settings as last kept.";
+    if (stoppedPlugins.size() > 1) m << " (" << (int) stoppedPlugins.size() << " plug-ins have stopped.)";
+    sayWithAction (m, stoppedPlugins.size() > 1 ? "Load Them Again" : "Load Again", [this] { loadPluginsAgain(); });
+}
+
+void Controller::loadPluginsAgain()
+{
+    struct Again { Id device; std::vector<std::pair<int, float>> turned; };
+    std::vector<Again> again;
+    for (auto id : stoppedPlugins)
+    {
+        auto* stand = dynamic_cast<PluginApart*> (engine.instance (id));
+        if (stand == nullptr || ! stand->hasGone()) continue;   // gone from the song, or loaded again since
+        if (auto* d = project.device (id))
+            if (auto s = engine.stateOf (id); ! s.empty()) d->state = s;   // the settings last kept
+        again.push_back ({ id, stand->changedSinceKept() });
+        engine.remake (id);
+    }
+    stoppedPlugins.clear();
+    if (again.empty()) { dismiss(); return; }
+    refresh();
+    int loaded = 0;
+    String failed;
+    for (auto& a : again)
+    {
+        auto* inst = engine.instance (a.device);
+        auto* stand = dynamic_cast<PluginApart*> (inst);
+        if (inst == nullptr || (stand != nullptr && stand->hasGone()))
+        {
+            if (const auto* d = project.device (a.device)) failed << (failed.isEmpty() ? "" : ", ") << String (d->plugin.name);
+            continue;
+        }
+        auto& params = inst->getParameters();
+        for (auto& [index, value] : a.turned)
+            if (index < params.size()) params[index]->setValue (value);
+        ++loaded;
+    }
+    if (failed.isNotEmpty()) say (failed + " couldn't be loaded again: the plug-in itself may need looking at (Help > Show Crash Reports).", true);
+    else say (loaded == 1 ? "Loaded again, with its settings as last kept." : "Loaded " + String (loaded) + " plug-ins again, with their settings as last kept.");
 }
 
 void Controller::setStepInput (bool on)
@@ -700,6 +764,8 @@ void Controller::dismiss()
 {
     message.clear();
     messageCanUndo = false;
+    messageAction.clear();
+    onMessageAction = nullptr;
     sendChangeMessage();
 }
 
@@ -1197,7 +1263,7 @@ void Controller::newProject()
 File Controller::projectFolder() const
 {
     return file.existsAsFile() ? file.getParentDirectory()
-                               : File::getSpecialLocation (File::userMusicDirectory).getChildFile ("Kalibre");
+                               : kf::folders::music();
 }
 
 File Controller::editingFile() const
@@ -3182,11 +3248,7 @@ Tick Controller::snapDown (Tick t) const
 //==============================================================================
 File Controller::scriptsFolder() const
 {
-    auto f = File::getSpecialLocation (File::userApplicationDataDirectory)
-           #if JUCE_MAC
-               .getChildFile ("Application Support")
-           #endif
-               .getChildFile ("Kalibre/Scripts");
+    auto f = kf::folders::support().getChildFile ("Scripts");
     f.createDirectory();
     return f;
 }

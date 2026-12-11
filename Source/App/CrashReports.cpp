@@ -1,4 +1,5 @@
 #include "CrashReports.h"
+#include "Folders.h"
 
 #include "CrashContext.h"
 
@@ -19,6 +20,7 @@ using namespace juce;
 namespace
 {
 char reportFolder[2048] {};
+char helperReport[2048] {};   // a helper's: the whole path, Kalibre's choice (0192)
 char versionText[64] {};
 stack_t altStack {};
 
@@ -54,26 +56,36 @@ const char* describe (int sig)
 void handler (int sig, siginfo_t*, void*)
 {
     char path[2200];
-    std::strcpy (path, reportFolder);
-    std::strcat (path, "/Kalibre Crash ");
-    char stamp[32];
+    const bool helper = helperReport[0] != 0;
+    if (helper)
+        std::strcpy (path, helperReport);
+    else
     {
+        std::strcpy (path, reportFolder);
+        std::strcat (path, "/Kalibre Crash ");
+        char stamp[32];
         long long t = (long long) ::time (nullptr);
         int i = 31;
         stamp[i] = 0;
         do { stamp[--i] = (char) ('0' + t % 10); t /= 10; } while (t > 0 && i > 0);
         std::strcat (path, stamp + i);
+        std::strcat (path, ".txt");
     }
-    std::strcat (path, ".txt");
     const int fd = ::open (path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd >= 0)
     {
-        put (fd, "Kalibre ");
+        put (fd, helper ? "Kalibre's helper for a plug-in (" : "Kalibre ");
         put (fd, versionText);
-        put (fd, " quit unexpectedly: ");
+        put (fd, helper ? ") quit unexpectedly: " : " quit unexpectedly: ");
         put (fd, describe (sig));
         put (fd, ".\n");
-        if (const char* plugin = crashcontext::audioPlugin)
+        if (helper && crashcontext::helperPlugin[0] != 0)
+        {
+            put (fd, "In the plug-in: ");
+            put (fd, crashcontext::helperPlugin);
+            put (fd, " (it played apart, in a helper of its own; Kalibre went on).\n");
+        }
+        else if (const char* plugin = crashcontext::audioPlugin)
         {
             put (fd, "In the plug-in: ");
             put (fd, plugin);
@@ -97,11 +109,7 @@ void handler (int sig, siginfo_t*, void*)
 
 File folder()
 {
-    return File::getSpecialLocation (File::userApplicationDataDirectory)
-          #if JUCE_MAC
-           .getChildFile ("Application Support")
-          #endif
-           .getChildFile ("Kalibre").getChildFile ("Crash Reports");
+    return kf::folders::support().getChildFile ("Crash Reports");
 }
 
 #if ! JUCE_WINDOWS
@@ -124,7 +132,24 @@ void install (const File& f, const String& version)
         ::sigaction (sig, &sa, nullptr);
 }
 
+void installForHelper (const File& report, const String& version)
+{
+    report.getParentDirectory().createDirectory();
+    report.getFullPathName().copyToUTF8 (helperReport, sizeof (helperReport) - 1);
+    install (report.getParentDirectory(), version);
+}
+
 #endif
+
+String what (const File& report)
+{
+    StringArray lines;
+    report.readLines (lines);
+    if (lines.isEmpty()) return {};
+    return lines[0].fromFirstOccurrenceOf ("quit unexpectedly: ", false, false)
+                   .upToLastOccurrenceOf (" (signal", false, false).upToLastOccurrenceOf (" (exception", false, false)
+                   .trimCharactersAtEnd (".");
+}
 
 Array<File> since (const File& f, Time t)
 {
@@ -192,9 +217,18 @@ File bringInSystemReport (const File& folder, const File& systemFolder, Time sin
 {
     if (systemFolder == File() || ! systemFolder.isDirectory()) return {};
     // The newest of Kalibre's since then: "Kalibre-2026-11-26-111219.ips".
+    // A plug-in's helper is Kalibre's own program too (0192): its reports have Kalibre
+    // for a parent, where Kalibre's own have the system's launcher; they're left out.
+    auto isHelpers = [] (const File& f)
+    {
+        const auto text = f.loadFileAsString();
+        const auto body = JSON::parse (text.fromFirstOccurrenceOf ("\n", false, false));
+        const auto parent = body.getProperty ("parentProc", {}).toString();
+        return parent.isNotEmpty() && parent == body.getProperty ("procName", {}).toString();
+    };
     File newest;
     for (auto& f : systemFolder.findChildFiles (File::findFiles, false, "Kalibre*.ips"))
-        if (f.getLastModificationTime() > since && (newest == File() || f.getLastModificationTime() > newest.getLastModificationTime()))
+        if (f.getLastModificationTime() > since && (newest == File() || f.getLastModificationTime() > newest.getLastModificationTime()) && ! isHelpers (f))
             newest = f;
     if (newest == File()) return {};
 

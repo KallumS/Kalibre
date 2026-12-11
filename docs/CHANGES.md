@@ -11,6 +11,67 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 11 December 2026
 
+- Faster, with plug-ins apart (the switch, off by default, 0192):
+  plug-ins apart beside each other play at the same time, a block with
+  automation goes to a helper in one call instead of sixteen, and waiting
+  for a helper no longer keeps a core busy on the Mac and Windows. On the
+  Mac a helper plays in Kalibre's audio workgroup, as Kalibre's own audio
+  threads do. The
+  heavily automated 128-track test song, every synth apart, went from
+  missing 224 blocks to none. KalibreBench measures plug-ins apart.
+- New, with plug-ins apart (the switch, off by default, 0192): a plug-in
+  that crashes stops only itself. The message line says which, on which
+  track, and why, with **Load Again**, which brings it back with its
+  settings as last kept and the knobs turned since. Its helper writes a
+  crash report naming it, beside Kalibre's (Help > Show Crash Reports),
+  never taken for a crash of Kalibre's. A save right after such a crash
+  no longer loses the plug-in's settings.
+- Fixed: the plug-ins-apart test of a crashing helper failed now and then
+  on CI's Linux: the crash was heard at once, as it should be, but the
+  test asked straight after whether the process had ended, a moment before
+  Linux counts it so. It waits for that now (0192).
+- New: plug-ins apart, layer 3 (0192): a plug-in apart shows its own
+  window, in the rack (fitted, cut and shrunk as now) or a window of its
+  own. The helper keeps its window exactly over Kalibre's place for it;
+  keys it doesn't use still reach Kalibre (Space plays); its picture for
+  the browser is taken by the helper. Still off unless
+  `KALIBRE_PLUGINS_APART=all`.
+- New: plug-ins apart, layer 2 (0192): a plug-in can play in a helper
+  process of its own behind a stand-in (`Source/Engine/PluginApart.*`),
+  with its sound, MIDI, play head, parameters and their automation, states,
+  programs, latency and buses. Off unless `KALIBRE_PLUGINS_APART=all`.
+  Proved by phase cancellation tests (`Tests/App/TestApartPlugins.cpp`):
+  Kalibre Synth alone, a whole song with heavy automation and LFOs, and
+  five test devices (MIDI out, latency, a parameter, a sidechain, several
+  outputs) each null exactly against JUCE's way. Every framework part that
+  touches sound now needs such a test (`docs/framework/README.md`,
+  "Proving parity").
+- New: stage 1 of Kalibre's own framework designed (0192): each plug-in in a
+  helper process of its own, behind a stand-in, so a plug-in's crash stops
+  only its sound; in seven layers, with a parity list
+  (`docs/framework/plugins-apart.md`). Its first layer, `kf::apart`, the
+  channel a block of sound goes through between Kalibre and a helper, made
+  and tested (`docs/framework/apart-channel.md`). Nothing in Kalibre uses it
+  yet.
+- New: Kalibre's own framework begun (0191, stage 0 of
+  `docs/research/OWN-FRAMEWORK.md`), with its manual in `docs/framework/`:
+  a page for every part, a template, and where to look when something
+  breaks. Its first part, `kf::folders`: every place that keeps a file of
+  Kalibre's own asks it, and `KALIBRE_FOLDERS` moves them all (nothing moves
+  unless it's set). Its aims, the musician's: nothing lost or worse than
+  with JUCE (each part proved both ways, with a parity list), hundreds of
+  tracks, heavy automation and modulation, a window that answers within a
+  frame, rock-solid stability.
+- New: KalibreBench, how fast Kalibre is, measured the same way on every
+  build: sound with 16 to 256 tracks, 128 tracks with heavy automation and
+  modulators, changes while playing, a 5,000-track song saved, read and
+  opened, the window drawn, an edit answered, memory. CI runs it on all
+  three systems and keeps the numbers (`bench-macOS` and the others).
+- Changed: the app tests run with Kalibre's folders in a scratch folder,
+  not the computer's real settings, plug-in list and autosaves.
+- New: `docs/research/OWN-FRAMEWORK.md`, what Kalibre depends on (JUCE
+  and ten other libraries) and a plan, in stages, for moving from JUCE to a
+  framework of Kalibre's own. Nothing in Kalibre changed.
 - Fixed: a plug-in, patch or preset put on a new track from the browser
   came in unloaded when Load Instruments Only When Needed was on, though its
   track was chosen; a Kontakt patch then opened Kontakt empty. It loads at
@@ -23,6 +84,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - Fixed: Kalibre crashed choosing a track with a SINE patch from the Patches
   tab (Build 489's crash report): SINE Player couldn't read the settings
   Kalibre wrote for it. They now hold everything a new SINE writes (0190).
+- Fixed: the Transient Shuffler Print test failed on a Retina Mac every
+  time and on CI's Windows now and then. It aimed its clicks in the JSFX's
+  Retina pixels, twice too far, and could drop the second sample while the
+  JSFX was still taking the first, which lost it. It moved the real mouse
+  pointer too; it doesn't now. EQ Drawer's drawing test aimed the same
+  way. Nothing in Kalibre changed.
 - Fixed: the Drawer sliders test failed now and then on CI's Mac (Builds
   478, 488): it gave the Show Sliders click 20 ms to arrive; it waits for
   it now. Nothing in Kalibre changed (0154).

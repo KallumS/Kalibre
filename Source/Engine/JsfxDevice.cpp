@@ -1,4 +1,5 @@
 #include "JsfxDevice.h"
+#include "Folders.h"
 #include "Theme.h"
 
 #include "EmbeddedLua.h"
@@ -400,11 +401,7 @@ private:
 
     static File jsfxFolder()
     {
-        return File::getSpecialLocation (File::userApplicationDataDirectory)
-       #if JUCE_MAC
-                       .getChildFile ("Application Support")
-       #endif
-                       .getChildFile ("Kalibre").getChildFile ("JSFX");
+        return kf::folders::support().getChildFile ("JSFX");
     }
 
     // ysfx loads from a path (where it looks for imports and data), so the

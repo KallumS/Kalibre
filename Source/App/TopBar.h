@@ -137,6 +137,8 @@ private:
 
     // The message line.
     theme::HouseButton undoMessage { "Undo", "Undo what the message describes." };
+    // What the message offers to do (Load Again, 0192), when it offers something.
+    theme::HouseButton actMessage { "Load Again", "Start the stopped plug-in again, with its settings as last kept." };
     juce::String line;          // what the message line shows now
     bool lineIsMessage = false;
 

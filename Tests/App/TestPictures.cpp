@@ -363,6 +363,36 @@ TEST ("crash reports: a run that ended without quitting and wrote no report brin
     base.deleteRecursively();
 }
 
+TEST ("crash reports: macOS's report of a plug-in's helper crashing isn't taken for Kalibre's own (0192)")
+{
+    const auto base = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("HelperReports");
+    base.deleteRecursively();
+    const auto reports = base.getChildFile ("Crash Reports"), system = base.getChildFile ("DiagnosticReports");
+    system.createDirectory();
+    const auto since = Time::getCurrentTime() - RelativeTime::seconds (2);
+    auto ips = [&] (const String& name, const String& parent, const String& symbol, RelativeTime ago)
+    {
+        auto f = system.getChildFile (name);
+        f.replaceWithText ("{\"app_name\":\"Kalibre\",\"app_version\":\"Build 500\",\"name\":\"Kalibre\"}\n"
+                           "{\"procName\":\"Kalibre\",\"parentProc\":\"" + parent + "\",\"exception\":{\"type\":\"EXC_BAD_ACCESS\",\"signal\":\"SIGSEGV\"},"
+                           "\"faultingThread\":0,\"threads\":[{\"frames\":[{\"imageIndex\":0,\"symbol\":\"" + symbol + "\"}]}],"
+                           "\"usedImages\":[{\"name\":\"Kalibre\"}]}\n");
+        f.setLastModificationTime (Time::getCurrentTime() - ago);
+    };
+    // Kalibre itself, started by the system; then, newer, a helper it started (a plug-in that crashed apart).
+    ips ("Kalibre-2026-12-11-100000.ips", "launchd", "kalibreItself", RelativeTime::seconds (1));
+    ips ("Kalibre-2026-12-11-100001.ips", "Kalibre", "thePluginsCrash", RelativeTime());
+    const auto report = crash::bringInSystemReport (reports, system, since, "Build 500");
+    CHECK (report.existsAsFile());
+    CHECK (report.loadFileAsString().contains ("kalibreItself"));
+    CHECK (! reports.getChildFile ("Kalibre-2026-12-11-100001.ips").existsAsFile());
+    // Only a helper's: nothing brought in (its own report is Kalibre's "Plug-in Crash", told when it happened).
+    reports.deleteRecursively();
+    system.getChildFile ("Kalibre-2026-12-11-100000.ips").deleteFile();
+    CHECK (crash::bringInSystemReport (reports, system, since, "Build 500") == File());
+    base.deleteRecursively();
+}
+
 TEST ("pictures: the plug-in being photographed when Kalibre closed is named once, as Kalibre starts (0140)")
 {
     pictureFolder();

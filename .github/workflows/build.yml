@@ -75,11 +75,23 @@ jobs:
       - name: Configure
         run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc-12 -DCMAKE_CXX_COMPILER=g++-12
       - name: Build
-        run: cmake --build build --target Kalibre KalibreTests KalibreAppTests
+        run: cmake --build build --target Kalibre KalibreTests KalibreAppTests KalibreBench
       - name: Core tests
         run: ./build/KalibreTests
       - name: App tests
         run: xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreAppTests_artefacts/Release/KalibreAppTests
+      - name: Benchmark (0191, docs/framework/benchmark.md)
+        # Recorded, not yet judged: a shared runner's numbers wander (docs/framework/benchmark.md).
+        continue-on-error: true
+        run: |
+          xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreBench_artefacts/Release/KalibreBench bench
+          cat bench/bench.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-Linux
+          path: bench
+          if-no-files-found: ignore
       - name: Package
         run: |
           mkdir -p Kalibre/Scripts
@@ -117,11 +129,22 @@ jobs:
       - name: Configure
         run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
       - name: Build
-        run: cmake --build build --target Kalibre KalibreTests KalibreAppTests
+        run: cmake --build build --target Kalibre KalibreTests KalibreAppTests KalibreBench
       - name: Core tests
         run: ./build/KalibreTests
       - name: App tests
         run: ./build/KalibreAppTests_artefacts/Release/KalibreAppTests
+      - name: Benchmark (0191, docs/framework/benchmark.md)
+        continue-on-error: true
+        run: |
+          ./build/KalibreBench_artefacts/Release/KalibreBench bench
+          cat bench/bench.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-macOS
+          path: bench
+          if-no-files-found: ignore
       - name: Package
         run: |
           APP="build/Kalibre_artefacts/Release/Kalibre.app"
@@ -177,7 +200,7 @@ jobs:
         # -k 0: on past a file that fails, so one run shows every error; then each error again, together, at the end.
         shell: pwsh
         run: |
-          cmake --build build --target Kalibre KalibreTests KalibreAppTests -- -k 0 2>&1 | Tee-Object -FilePath build-log.txt
+          cmake --build build --target Kalibre KalibreTests KalibreAppTests KalibreBench -- -k 0 2>&1 | Tee-Object -FilePath build-log.txt
           $failed = $LASTEXITCODE
           if ($failed -ne 0) {
             Write-Host "===== Every error ====="
@@ -189,6 +212,19 @@ jobs:
       - name: App tests
         timeout-minutes: 25
         run: .\build\KalibreAppTests_artefacts\Release\KalibreAppTests.exe
+      - name: Benchmark (0191, docs/framework/benchmark.md)
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          .\build\KalibreBench_artefacts\Release\KalibreBench.exe bench
+          Get-Content bench\bench.md | Add-Content $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-Windows
+          path: bench
+          if-no-files-found: ignore
       - name: Package
         shell: pwsh
         run: |

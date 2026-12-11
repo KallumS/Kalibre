@@ -1,4 +1,5 @@
 #include "PluginPictures.h"
+#include "Folders.h"
 #include "Editors.h"
 #include "Theme.h"
 
@@ -63,11 +64,7 @@ bool write (const Image& picture, const File& f)
 File folder()
 {
     if (folderOverride() != File()) return folderOverride();
-    return File::getSpecialLocation (File::userApplicationDataDirectory)
-          #if JUCE_MAC
-               .getChildFile ("Application Support")
-          #endif
-               .getChildFile ("Kalibre").getChildFile ("Plug-in Pictures");
+    return kf::folders::support().getChildFile ("Plug-in Pictures");
 }
 
 void setFolder (const File& f)

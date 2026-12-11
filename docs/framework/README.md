@@ -1,0 +1,109 @@
+# Kalibre's framework (`kf`)
+
+Kalibre's own framework is replacing JUCE one part at a time
+([the plan](../research/OWN-FRAMEWORK.md), decision 0191). This folder is
+its manual. It is written for whoever has to find out why something broke:
+a later session, another developer, or the musician reading over their
+shoulder. So each part is explained in plain words first, with the detail
+after.
+
+**The rule: no framework code without its page.** A part of `kf` is merged
+only with its page here, written from [the template](TEMPLATE.md), and a
+change to how a part behaves changes its page in the same pull request.
+A page that's wrong is a bug.
+
+## What it is for
+
+The musician's own words (11 December 2026): *"optimised for large projects
+containing hundreds of tracks and for projects with heavy automation and
+modulation. The UI should feel as snappy and responsive as possible, with
+rock solid stability."* And (11 December, later): *"every feature currently
+in Kalibre runs at least the same or better than in JUCE."* Every part is
+judged against those five, and each has measures in the
+[benchmark](benchmark.md):
+
+| Aim | What it means for the code | Measured by |
+| --- | --- | --- |
+| **Nothing lost, nothing worse** | Every feature Kalibre has with JUCE works with Kalibre's own parts, at least as well: the same results (the same sound, bit for bit, where it should be), the same or better speed and memory, on all three systems. A part's page lists every feature it touches and how each is checked. Kalibre's own way stays behind its switch, with JUCE's the default, until it passes all of them; JUCE's way is taken out only after a release with Kalibre's the default and nothing found wrong by the musician. | The app tests and cancellation tests run both ways on CI; KalibreBench both ways in the same job; the part's parity list |
+| **Hundreds of tracks** | Work grows with what changed, not with the song: one track edited costs the same in a 10-track and a 1,000-track song. Nothing on the audio thread loops over every track that isn't playing. | `audio.*tracks.*`, `change.addTrack`, `song.*` |
+| **Heavy automation and modulation** | Automation and modulators worked out once per block per control, cheaply and without allocating, smooth between points; a lane of 10,000 points costs no more to play than one of 10. | `automated.*` |
+| **A snappy window** | Every gesture answered in one frame (16 ms at 60 Hz): only what changed is drawn again, nothing slow on the message thread, and nothing the window does ever waits for the audio thread or a plug-in. | `window.*`, `response.edit` |
+| **Rock-solid stability** | Nothing a plug-in does takes Kalibre down (stage 1); every part has tests that fail first; every failure says where and why, in words, and leaves a crash report naming the part. | crash reports, the tests, `docs/framework/TROUBLESHOOTING.md` |
+
+## The parts
+
+| Part | Page | Code | Status |
+| --- | --- | --- | --- |
+| Folders: where Kalibre keeps its files | [folders.md](folders.md) | `Source/Framework/Folders.*` | Kalibre's own; JUCE only builds the path |
+| The benchmark | [benchmark.md](benchmark.md) | `tools/Bench.cpp` | Runs on CI for every build (0191) |
+| Plug-ins apart (stage 1) | [plugins-apart.md](plugins-apart.md) | `Source/Engine/PluginApart.*` | Designed (0192); layers 1 to 5 of 7 done; off unless `KALIBRE_PLUGINS_APART=all` |
+| The channel between processes | [apart-channel.md](apart-channel.md) | `Source/Framework/Apart.*` | Kalibre's own, no JUCE; tested; used by plug-ins apart |
+
+As stages start, a row is added here for each part.
+
+## Where to look when something breaks
+
+[TROUBLESHOOTING.md](TROUBLESHOOTING.md) goes from what the musician sees
+("the sound stopped", "the window froze", "Kalibre quit") to the part to
+suspect and how to find out. Start there.
+
+## How the code is laid out
+
+- `Source/Framework/`: the framework, namespace `kf`. It may use JUCE while
+  a part is half-way (a part says so on its page), never `Source/App` or
+  `Source/Engine`: the framework is below them. Parts with no JUCE build
+  into the `KalibreFramework` library, which the core build has too, so
+  their tests run with the core tests in seconds; parts that use JUCE
+  build into `KalibreApp`.
+- A part is one header saying what it does, in words, at the top (as
+  `Folders.h` and `Apart.h` do), its `.cpp` files, its tests in
+  `Tests/Framework/` (in `KalibreTests`) when they need no JUCE, and its
+  page here.
+- While a part replaces something of JUCE's, both stay, behind a switch
+  named on the part's page, until Kalibre's own has passed every test and
+  measure on all three systems (the parity aim above). The page records
+  the switch, how to flip it, its parity list, and when JUCE's way was
+  taken out.
+
+## Proving parity
+
+For each part that replaces something of JUCE's:
+
+1. **A parity list** on its page: every feature that goes through it (for
+   plug-in hosting: loading, sound, MIDI in and out, parameters and their
+   automation, states saved and restored, presets, windows, sidechains,
+   multiple outputs, latency, ARA, scanning…), each with how it's checked
+   (a test's name, a benchmark measure, or "by hand on the Mac", with what
+   to do) and its state: not yet, both ways pass, Kalibre's own only.
+2. **A phase cancellation test**, for every part that touches sound: the
+   same thing rendered JUCE's way and Kalibre's, one turned upside down and
+   added to the other at 64 bits (0081), must leave exact silence, not
+   "nearly". First for the part alone, then for a whole song through the
+   engine with heavy automation and modulation, with a control: the same
+   render done twice JUCE's way must null too, so a song that can't (Kalibre
+   Synth's Noise is seeded from the clock) is caught as the song's fault, not
+   the framework's. The musician wants Noise kept random (11 December), so
+   null tests leave it, and anything else meant to be random, out. Plug-ins apart's are in `Tests/App/TestApartPlugins.cpp`.
+3. **Both ways on CI**: the app tests, the cancellation tests and
+   KalibreBench run once with JUCE's way and once with Kalibre's, in the
+   same job on the same machine. Any test that passes one way and fails
+   the other, or a measure worse by more than its noise, blocks the switch.
+4. **By hand**: what CI can't check (real plug-ins, the musician's
+   libraries, their audio interface) goes on the session's "To try on the
+   Mac" list, with Kalibre's way turned on by its switch.
+5. **The switch flipped** to Kalibre's own by default only when 1 to 4 are
+   all green; JUCE's way removed a release later.
+
+## The words used
+
+- **Message thread**: the thread that runs the window, menus and edits.
+  It must never wait for long (that's a frozen window).
+- **Audio thread**: the thread the sound card calls for each block. It must
+  never allocate, lock or wait (that's a click or a dropout).
+- **Block**: the sound worked out in one call, 64 to 2048 samples; at 64
+  samples and 48 kHz, 1.33 ms. Every block must be done well inside that.
+- **Helper process**: a separate program Kalibre starts (the plug-in
+  scanner today, plug-ins themselves in stage 1), so its crash isn't
+  Kalibre's.
+- **Switch**: a setting, usually an environment variable, that picks JUCE's
+  way or Kalibre's own for a part while both exist.

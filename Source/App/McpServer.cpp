@@ -1,4 +1,5 @@
 #include "McpServer.h"
+#include "Folders.h"
 #include "AgentTools.h"
 
 #include <iostream>
@@ -75,11 +76,7 @@ McpServer::~McpServer() { configure (false, 0); }
 
 File McpServer::discoveryFile()
 {
-    return File::getSpecialLocation (File::userApplicationDataDirectory)
-          #if JUCE_MAC
-               .getChildFile ("Application Support")
-          #endif
-               .getChildFile ("Kalibre/MCP.json");
+    return kf::folders::support().getChildFile ("MCP.json");
 }
 
 void McpServer::configure (bool on, int wanted)

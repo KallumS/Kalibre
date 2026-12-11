@@ -181,8 +181,12 @@ endif()
 # The engine and the window, shared by the app, its tests and the renderer.
 #==============================================================================
 add_library(KalibreApp STATIC
+    Source/Framework/Folders.cpp
     Source/Engine/ClapFormat.cpp
     Source/Engine/PluginManager.cpp
+    Source/Engine/PluginApart.cpp
+    Source/Engine/PluginApartWorkgroup.cpp
+    Source/Engine/PluginApartWindow.cpp
     Source/Engine/PluginMenu.cpp
     Source/Engine/TrackProcessors.cpp
     Source/Engine/MorphProcessor.cpp
@@ -285,7 +289,7 @@ set_source_files_properties(${IVI_SOURCES} Source/Engine/InstantVirtualInstrumen
     COMPILE_DEFINITIONS "JucePlugin_Name=\"Instant Virtual Instrument\"")
 
 if(APPLE)
-    target_sources(KalibreApp PRIVATE Source/Engine/ClapGuiMac.mm Source/Engine/NetworkMidiMac.mm Source/App/PluginClipMac.mm Source/App/FilePanelsMac.mm
+    target_sources(KalibreApp PRIVATE Source/Engine/ClapGuiMac.mm Source/Engine/NetworkMidiMac.mm Source/App/PluginClipMac.mm Source/Engine/PluginApartWindowMac.mm Source/App/FilePanelsMac.mm
                                       Source/App/PluginPicturesMac.mm Source/App/KontaktDropMac.mm)
     target_link_libraries(KalibreApp PRIVATE "-framework CoreMIDI" sqlite3)   # the players' own lists (0183)
     target_link_libraries(KalibreApp PUBLIC juce::juce_video)   # the Video tab (decision 0046)
@@ -310,7 +314,7 @@ else()
 endif()
 
 target_include_directories(KalibreApp PUBLIC
-    Source/App Source/Engine
+    Source/Framework Source/App Source/Engine
     ${ysfx_SOURCE_DIR}/plugin
     ${clap_SOURCE_DIR}/include)
 target_link_libraries(KalibreApp
@@ -318,6 +322,7 @@ target_link_libraries(KalibreApp
         ysfx::ysfx
         KalibreImGui
         KalibreCore
+        KalibreFramework
         KalibreShine
         signalsmith-stretch
         Ableton::Link
@@ -381,7 +386,8 @@ if(KALIBRE_BUILD_TESTS)
     target_sources(KalibreAppTests PRIVATE Tests/App/TestAppMain.cpp Tests/App/TestEngine.cpp Tests/App/TestWindow.cpp Tests/App/TestSurfaces.cpp Tests/App/TestBattlePass.cpp
     Tests/App/TestFiles.cpp Tests/App/TestPlugins.cpp Tests/App/TestTrackKinds.cpp Tests/App/TestContainer.cpp Tests/App/TestTools.cpp Tests/App/TestFamilyDevices.cpp
     Tests/App/TestNeutral.cpp Tests/App/TestOrchestra.cpp Tests/App/TestPatches.cpp Tests/App/TestLibrary.cpp Tests/App/TestAgents.cpp Tests/App/TestRandom.cpp Tests/App/TestDrums.cpp Tests/App/TestDrumPads.cpp Tests/App/TestNetworkMidi.cpp
-    Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp)
+    Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp
+    Tests/App/TestApartPlugins.cpp)
     target_include_directories(KalibreAppTests PRIVATE Tests)
     if(APPLE)
         target_sources(KalibreAppTests PRIVATE Tests/App/TestKontaktDropMac.mm)
@@ -399,4 +405,11 @@ if(KALIBRE_BUILD_TESTS)
     target_sources(KalibreRender PRIVATE tools/RenderWindow.cpp)
     target_compile_definitions(KalibreRender PRIVATE JUCE_STANDALONE_APPLICATION=1 KALIBRE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(KalibreRender PRIVATE KalibreApp juce::juce_recommended_config_flags)
+
+    # How fast Kalibre is, measured the same way on every build (decision 0191,
+    # docs/framework/benchmark.md). Run on CI from the Release builds.
+    juce_add_console_app(KalibreBench PRODUCT_NAME "Kalibre Bench")
+    target_sources(KalibreBench PRIVATE tools/Bench.cpp)
+    target_compile_definitions(KalibreBench PRIVATE JUCE_STANDALONE_APPLICATION=1)
+    target_link_libraries(KalibreBench PRIVATE KalibreApp juce::juce_recommended_config_flags)
 endif()

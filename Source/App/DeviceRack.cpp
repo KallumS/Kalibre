@@ -12,6 +12,7 @@
 #include "MultibandProcessor.h"
 #include "StereoSplitProcessor.h"
 #include "Editors.h"
+#include "PluginApart.h"
 #include "JsfxDevice.h"
 #include "LuaTool/LuaTool.h"
 #include "PluginClip.h"
@@ -384,6 +385,8 @@ public:
         clip.setVisible (! shown.isEmpty());
         clip.setBounds (shown);
         clip.setContentPlacement (at - shown.getPosition(), fitted.scale);
+        // A plug-in apart (0192, layer 3): its helper shows it over the clip, placed and shrunk the same.
+        if (auto* apart = dynamic_cast<PluginApartEditor*> (editor.get())) apart->showIn (&clip, at - shown.getPosition(), fitted.scale);
     }
 
     void paint (Graphics& g) override
@@ -1155,7 +1158,9 @@ void DeviceRack::photograph (Id device)
         auto found = safe->windows.find (device);
         if (found == safe->windows.end()) return;
         auto* content = found->second->getContentComponent();
-        const auto img = content != nullptr ? pictures::grab (*content) : Image();
+        // A plug-in apart: its helper's picture, as Kalibre can't read another program's window (0192).
+        auto* apart = dynamic_cast<PluginApartEditor*> (content);
+        const auto img = apart != nullptr ? apart->picture() : content != nullptr ? pictures::grab (*content) : Image();
         const bool ok = img.isValid() && ! pictures::looksBlank (img) && pictures::keep (img, desc);
         if (! wasOut) safe->dock (device);
         if (ok) safe->c.say ("Took a picture of " + desc.name + ". It's in the browser's Plug-ins tab, under its name.");

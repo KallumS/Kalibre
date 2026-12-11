@@ -1,0 +1,304 @@
+# 11 December 2026: Kalibre's own framework, the plan and stage 0
+
+On the musician's Mac (Claude Code desktop), after the fixes of 0190
+(KallumS/Kalibre#59), on `claude/own-framework-plan` (the plan,
+KallumS/Kalibre#60) and `claude/framework-stage-0` (stage 0, 0191).
+
+## Asked
+
+- "Which framework is Kalibre dependent on? Is it just JUCE? I'd like to
+  move towards independence … Please can you create a plan." The plan:
+  `docs/research/OWN-FRAMEWORK.md`. JUCE does ten jobs for Kalibre (about
+  700,000 lines against Kalibre's 80,000); the plug-in standards and a few
+  specialists (Signalsmith Stretch, Lua, ysfx, ImGui) stay.
+- "Start stage 0, but please bear in mind that the new Kalibre framework
+  will require extensive documentation to make it easier for future
+  troubleshooting."
+- While it was being done: "optimised for large projects containing
+  hundreds of tracks and for projects with heavy automation and modulation.
+  The UI should feel as snappy and responsive as possible, with rock solid
+  stability."
+
+## Done (0191)
+
+- **The manual**, `docs/framework/`: what the framework is for (the four
+  aims, with what each means for code and how it's measured), a page for
+  each part from `TEMPLATE.md` (every page has "When it goes wrong":
+  symptom, cause, what to do), `TROUBLESHOOTING.md` from what the musician
+  sees to the part to suspect. A rule in CLAUDE.md: no part without its
+  page.
+- **`kf::folders`**, the first part (`Source/Framework/Folders.*`): every
+  place that kept a file of Kalibre's own asks it (Engine's Audio.xml, the
+  plug-in list, scripts, Editing/Studio.json, autosaves, backups, crash
+  reports, MCP.json, the library, plug-in pictures, JSFX, the battle pass,
+  the settings file). `KALIBRE_FOLDERS` or `useInstead` moves them all.
+  Found on the way: a benchmark running over three minutes would have
+  autosaved over the musician's own untitled song's autosave; setting
+  `HOME` doesn't move anything on the Mac (macOS asks the system).
+- **The app tests run in a scratch folder** (`TestAppMain.cpp`).
+- **KalibreBench** (`tools/Bench.cpp`), on CI in each Release job.
+
+## Tried on the Mac
+
+- The benchmark, Debug then Release, three times. Before and after each
+  run, the 634 files of `~/Library/Application Support/Kalibre` and
+  `~/Music/Kalibre` listed: none changed by it. The only file that changed,
+  `Data/DAW Battle Pass/progress.lua`, is the open Kalibre's, rewritten
+  every 20 seconds with no benchmark running (watched 45 s to be sure).
+- The first numbers are in `docs/framework/benchmark.md`. What they say:
+  automation and modulation make the same 128 tracks 2.8 times the work;
+  adding one track to a 128-track song takes 223 ms of the message thread;
+  an edit in the 5,000-track song is shown 122 ms later (7 frames); the
+  engine made ready for 5,000 silent tracks takes 2.4 GB.
+- A Release build beside the Debug one: `build-release`, with the
+  libraries linked in from `build/_deps` (configure with
+  `-DFETCHCONTENT_FULLY_DISCONNECTED=ON` and each
+  `FETCHCONTENT_SOURCE_DIR_<NAME>`).
+
+## Where it stands
+
+- Not yet run: the whole app test suite with the folders moved (CI runs
+  it); the benchmark on Windows and Linux (CI's first run will).
+- Next, in the plan's order: stage 1's design (plug-ins in their own
+  processes), and the first look at stage 2's leads above (automation's
+  cost, the whole-song sync, memory per track).
+
+## Later: the parity aim, and stage 1 begun (0192)
+
+- Asked: "Can we add an aim that every feature currently in Kalibre runs at
+  least the same or better than in JUCE, then progress to stage 1". The
+  fifth aim, **nothing lost, nothing worse**, is in `docs/framework/README.md`
+  ("Proving parity"), the plan, 0191, CLAUDE.md and the page template (a
+  parity table on every part's page). On `claude/framework-stage-0`.
+- Stage 1's design, 0192: a stand-in in Kalibre (`PluginManager::create`,
+  the one place plug-ins are made), the plug-in in a helper; seven layers;
+  every feature that goes through a plug-in in a parity list
+  (`docs/framework/plugins-apart.md`), all "not yet".
+- Layer 1, `kf::apart` (`Source/Framework/Apart.*`, no JUCE, in the new
+  `KalibreFramework` library): shared memory, doorbells, the helper, numbered
+  calls with deadlines. Tests (`Tests/Framework/TestApart.cpp`, in the core
+  tests): 10,000 calls answered right; a crash heard after 0.1 ms; a hung
+  helper holds a 3 ms call 3 ms; a late answer never taken for the next;
+  the helper ends when Kalibre does. All 360 core tests pass on the Mac.
+- Measured on the Mac: a call every 1.33 ms took 41 us typically but 1 ms at
+  worst with ordinary threads; `makeRealtime` added, and with real-time
+  threads it's 29 us typically, 78 us for 1 in 100, 114 us at worst.
+- Next: layer 2, the helper and the stand-in, proved with Kalibre Synth apart
+  against together (they must cancel).
+
+## Later still: layer 2, and phase cancellation tests
+
+- Asked: "Start layer 2", and while it was being built: "Can we add to the
+  tests a phase cancellation test to ensure that JUCE outputs null with the
+  Kalibre framework outputs".
+- `kf::apart::Helper::start` takes several lines; a plug-in's helper has
+  two, sound and control. The stand-in and the helper,
+  `Source/Engine/PluginApart.*`, and their wire, `PluginApartWire.h`. The
+  switch is in `PluginManager::create`; the helper flag in Kalibre's,
+  the app tests' and the benchmark's `main`.
+- Phase cancellation tests (`Tests/App/TestApartPlugins.cpp`), each one
+  render turned upside down and added to the other at 64 bits: Kalibre
+  Synth alone; a whole song of 4 synth tracks with 6 automation lanes and 2
+  LFOs each, through the engine; Arp, Latency (300 samples), Parameter
+  Gain, Sidechain and Multi-Out Test. All null exactly on the Mac. Also:
+  parameters, words and states across and back; a helper killed is silence
+  at once. 6 tests pass; the 15 existing neutral tests and 360 core tests
+  still pass. The rule for every framework part that touches sound is in
+  `docs/framework/README.md`.
+- Found while building it:
+  - In a program with no app around it, JUCE's message loop on the Mac
+    returns at once, so the helper ended before opening anything. It now
+    runs its loop in steps.
+  - A parameter set apart read back as set, where in Kalibre it reads back
+    rounded to the plug-in's steps: the helper now reads it back after
+    applying it.
+  - A sidechain or second output couldn't be turned on apart: the buses'
+    layout now goes across.
+  - **Kalibre Synth's Noise is seeded from the clock**, so any render with
+    Noise up differs each time, apart or not, and can't null. The song's
+    test leaves Noise alone. Asked whether it should sound the same on
+    every render, the musician said: "No, keep it random". So null tests
+    leave Noise alone (and anything else random), rather than Kalibre
+    changing to suit them.
+- Not done: the plug-in's window (layer 3; the rack shows Kalibre's panel
+  of its controls apart); what the musician sees when a helper goes (layer
+  4); speed (layer 5); Windows and Linux are tested by CI only. The switch
+  is off, so nothing changes in Kalibre.
+
+## Layer 3: its window
+
+- Asked: "Move onto step 3".
+- On every system the helper shows the plug-in's own window in a frameless
+  one kept over Kalibre's place for it (0192's "Layer 3 as built" says why
+  not child windows on Windows and Linux). Inside, the rack's own
+  `PluginClip`, so it's cut and shrunk as in Kalibre. Where it's shown goes
+  through shared memory 60 times a second, never a call. On the Mac an
+  `NSPanel` that leaves Kalibre the active app. Keys it doesn't use go back
+  to Kalibre; it resizing itself, the rack sizing it, and Windows' VST3
+  scaling all go across; its picture (0138) is the helper's.
+- Tested ("its own window"): placed where the editor is, follows its window,
+  cut and shrunk as the rack does, hidden and shown with it, the size it is
+  in Kalibre, closed. The helper's pictures of it, whole and cut and shrunk
+  to half, looked at: right. 7 apart tests, the window and picture tests
+  pass on the Mac.
+- `KALIBRE_APART_LOOK=<ms>` holds that test's window open to watch;
+  `KALIBRE_APART_PICTURES=<folder>` keeps the helper's pictures.
+- Found: "family devices: Transient Shuffler… Print" fails on the
+  musician's Mac every time, with or without this: it moves the real mouse
+  pointer, which a test run from here isn't allowed to. CI decides.
+- Not done: Kontakt's .nki drop onto a plug-in apart (the drop lands on
+  Kalibre's side); sideways swipes over a plug-in apart; the window lags
+  Kalibre's while it's dragged, by up to a frame or until the drag ends.
+
+### To try on the Mac (once CI has built it)
+
+Quit Kalibre, then start it from Terminal with every plug-in apart:
+
+```sh
+KALIBRE_PLUGINS_APART=all /Applications/Kalibre.app/Contents/MacOS/Kalibre
+```
+
+1. Add Kontakt, SINE and a small effect to tracks: each window appears in
+   the rack where it would, the right size.
+2. Scroll the rack sideways, make the lower zone shorter: the windows move,
+   shrink and cut as Kalibre's panels do.
+3. Click a plug-in's knob, then press Space: the knob turns, Space plays.
+4. Move its window out to a window of its own and back.
+5. Drag Kalibre's window: the plug-ins follow (a moment late is expected).
+6. Switch to another app and back, minimise Kalibre, change Space: the
+   plug-ins' windows go and come back with Kalibre's.
+7. Save, quit, open the song again: everything sounds and looks as it was.
+
+## Later: CI for layer 3
+
+The push of layer 3 (dd99d96) failed on CI's Linux in one core test,
+`apart: a helper that crashes is heard at once…`: the crash was heard (the
+call came back Gone at once), but `! rig.helper.running()` was asked
+straight after. Linux closes a dying process's files, which is how the
+crash is heard, before it becomes a zombie that `waitpid` sees ended, so
+the check could come too early. It waits up to 2 s now, as the test of a
+helper asked to stop already did. Both Mac jobs of that commit never ran:
+GitHub had no Mac runner free and gave up after 15 minutes.
+
+## Layer 4: crashes
+
+Asked: "Move onto the next stage"; the musician chose to finish stage 1
+with layer 4 before stage 2.
+
+- **Crash Test** (`test-crash`, `MorphProcessor.cpp`): a gain whose Crash
+  parameter makes its next block a bad memory access, only ever played
+  apart in the tests.
+- The test (`TestApartPlugins.cpp`, "a plug-in that crashes…") failed first:
+  no message, no report, and a save after the crash overwrote the
+  plug-in's settings with an empty state (a gone stand-in's), a real bug.
+- Built: the helper's report where Kalibre names it (`--crash-report`,
+  `crash::installForHelper`, Mac/Linux and Windows); the stand-in keeping
+  the last state and when each knob last moved; `whyGone`; the message
+  line's own button (`Controller::sayWithAction`, `TopBar::actMessage`);
+  Load Again (`Controller::loadPluginsAgain`, `Engine::remake`); macOS's
+  report of a helper (parent: Kalibre) not brought in as Kalibre's
+  (`TestPictures.cpp`, "crash reports: macOS's report of a plug-in's helper…").
+- On the Mac: the crash test 5 of 5, all 8 apart tests, neutral 15, plug-in
+  windows 2, crash reports and pictures, undo 48, core 360. The message
+  line's picture looked at (Load Again at its end). Running "crash" also
+  ran the scanner's tests, which look at every Audio Unit installed on
+  this Mac and timed out; CI's machines have none, and these tests aren't
+  for the musician's Mac.
+
+### To try on the Mac (layer 4)
+
+With `KALIBRE_PLUGINS_APART=all`, once CI builds it:
+
+1. A plug-in that crashes isn't to hand on purpose; Activity Monitor can
+   stand in: find a "Kalibre" process using a little CPU (a helper: not the
+   one with the window), and Force Quit it. Kalibre plays on; the message
+   line says the plug-in stopped ("it was ended") with Load Again.
+2. Click Load Again: its sound and window come back, as they were.
+3. Does macOS show its own "Kalibre quit unexpectedly" window for a
+   helper? It shouldn't for a helper (it has no Dock icon); if it does,
+   that's to fix.
+
+## Layer 5: speed (begun)
+
+Asked: "Start layer 5". Measured first, in KalibreBench (new: the same
+songs with every Kalibre Synth apart, late blocks, each helper's memory).
+Release, on the Mac: 64 tracks at 64 samples went from 12% in Kalibre to
+87% apart; the automated 128-track song from 60% to 165%, with 224 blocks
+late. A first run was spoiled by a game playing beside it (every number,
+in Kalibre too, several times worse); the musician closed it.
+
+Timing one call's parts: ~32 us for the helper to wake, 9 us playing,
+22 us for the answer to wake Kalibre. Most of it waiting, so:
+
+- **The graph's threads lend their wait.** `Caller::call` runs
+  `kf::apart::whileWaiting` while it has something to do; the graph sets it
+  to run the next ready node, which can be another helper's call, so
+  helpers beside each other play at once. A test first: four busy devices
+  apart on one thread, 414 ms against 404 in Kalibre (failed); now 123 ms.
+  TimedPlugin's CPU meter leaves the lent time out, and puts the crash
+  report's plug-in name back.
+- **An automated block in one call.** TimedPlugin's pieces (0089) were a
+  call each, 16 a block; now one, with the cuts as changes (parameter −1:
+  a cut only). Test first: 16 calls (failed), now 1, and it cancels bit for
+  bit against the synth in Kalibre.
+- **Waits that sleep.** The Mac's `poll` counted whole milliseconds, so a
+  caller looked again and yielded for the last millisecond of each call: a
+  kqueue now, timed to the microsecond. Windows the same with a
+  high-resolution waitable timer (the channel page had it down for layer
+  5). Test first (with a temporary switch back to the old wait): 96 ms of
+  the thread's processor time for 252 ms of calls (failed); now 3.7 ms.
+  Windows is for CI to prove.
+
+After (Release, quiet Mac): the automated song 125%, **none late**; 64
+tracks at 512 samples 21% → 17%; at 64 samples unchanged (85%), as the
+cost there is waking 64 processes 750 times a second. Only fewer helpers
+lessen that: sharing, still to come, with the Mac's audio workgroup.
+
+Checked on the Mac: "plug-ins apart" 10, "multi-core" 5, "neutral" 15,
+the core's "apart" 8. CI on #62 for layer 4: everything passed but one
+macOS run's 0142 timing test (processor time against time taken), which
+passed in the other run of the same commit: a busy CI machine.
+
+### The Mac's audio workgroup
+
+A workgroup belongs to one process, and JUCE plays through a private
+device made for Kalibre's (`_JucePrivateAggregateDevice_<pid>`), so the
+helper can't find it itself. A probe showed a Mac app outside the App Store
+can offer a port by name (`bootstrap_check_in`) and a child find it
+(`bootstrap_look_up`), as Chrome does. So Kalibre offers its workgroup's
+port (`os_workgroup_copy_port`), Prepare carries the name and a number that
+moves with each device start, the helper asks and makes it its own
+(`os_workgroup_create_with_port`), and its playing thread joins before each
+block (`PluginApartWorkgroup.*`). Test first: with the name not sent, "not
+joined" (failed); sent, joined (the default output's workgroup, as nothing
+plays in tests). "plug-ins apart" 11, "multi-core" 5 pass; Kalibre and
+KalibreBench build.
+
+### To try on the Mac (layer 5)
+
+With `KALIBRE_PLUGINS_APART=all`, once CI builds it: a song with a dozen
+plug-ins, the buffer at 64 or 128 samples. Does it play without crackles,
+as with the switch off? Activity Monitor's CPU for Kalibre and its helpers,
+against the switch off.
+
+### Sharing helpers: one each, for now
+
+Put to the musician with the numbers: a helper is about 25 MB; sharing
+would save that but little time (a playing thread each still to wake), and
+one crash would stop every plug-in in the helper (all of a song's Kontakts,
+shared by developer). Answered: "One each for now". Recorded in 0192;
+layer 5 done. Next: layer 6, Kalibre's own VST3 and AU hosting in the
+helper, proved against JUCE's in the same helper.
+
+## Later: one branch
+
+#60 (the plan) had conflicts with `main` once #59 was merged: both added
+change lines under 11 December. Fixed by keeping both; #61 and #63 had the
+same. Then the musician: "Can we keep all layers on one branch? So main and
+a branch your work in". `main`, the plan, stage 0 and the Transient
+Shuffler fix merged into `claude/framework-stage-1` (conflicts only in the
+change log, the decisions list and the session log: both sides kept); #62
+now goes to `main`, and #60, #61 and #63 are closed with a note pointing
+to it. Checked after: core 362, "plug-ins apart" 11, "family devices" 22,
+the Kontakt drop 1, "neutral" 15; Kalibre built. CLAUDE.md has the rule.
+

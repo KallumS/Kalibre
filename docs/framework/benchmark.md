@@ -1,0 +1,141 @@
+# The benchmark (KalibreBench)
+
+**In one sentence:** how fast Kalibre is, measured the same way on every
+build and every system, so a change to the framework is proved better, or
+at least no worse, before it's kept.
+
+**Status:** Kalibre's own (stage 0). **Code:** `tools/Bench.cpp` ·
+**On CI:** each system's Release job, results kept as `bench-macOS`,
+`bench-Windows`, `bench-Linux` · **Decision:** 0191
+
+## What it does
+
+It makes its own songs, so it needs nothing installed and every system
+plays the same ones, and runs Kalibre's real engine, controller and window
+on them, timing each part. No sound card: the engine is called a block at a
+time, as the sound card would, but as fast as it will go, and each call is
+timed. Before it starts it moves Kalibre's folders to a scratch folder
+([folders.md](folders.md)) and deletes that at the end, so it never
+touches the musician's settings, plug-in list or autosaves.
+
+The songs:
+
+- **Plain**: 16 to 256 tracks, each with Kalibre Synth playing a 16-bar
+  clip of 64 notes, looping.
+- **Automated**: 128 of those tracks, each with six automation lanes
+  (volume, pan, and the synth's Osc Mix, Cutoff, Resonance and Key Track),
+  a point every sixteenth note (1,024 points a lane), and two LFOs moving
+  three more of the synth's controls. As a heavily produced song's tracks
+  are.
+- **Big**: 5,000 tracks in folders of 50, 20 notes each, and one clip of
+  100,000 notes, with no instruments: a big orchestral template's size
+  (0175).
+
+## How to run it
+
+```sh
+cmake --build build --target KalibreBench     # a Release build for numbers to keep
+./build/KalibreBench_artefacts/Release/KalibreBench out-folder
+./build/KalibreBench_artefacts/Release/KalibreBench out-folder --quick   # seconds: a check that it runs
+```
+
+(On the Mac, the program is `KalibreBench`, not an app; on Linux without a
+screen, under `xvfb-run`, as on CI.) It prints each number as it goes and
+writes `out-folder/bench.json` (every number with its detail and what it
+was measured on) and `out-folder/bench.md` (a table). On CI the table is on
+the run's summary page, and the files are in the run's artifacts.
+
+## The measures
+
+| Measure | What it is | The aim it serves |
+| --- | --- | --- |
+| `audio.<N>tracks.<block>.load` | N tracks playing, blocks of that many samples: the mean block's time over the block's length. 100% is a dropout on every block. | Hundreds of tracks |
+| `audio.<N>tracks.<block>.p99` | The slowest block in a hundred, in microseconds. One over the block's length (1,333 us at 64 samples) is a click. | Hundreds of tracks |
+| `automated.128tracks.128.*` | The same, for the automated song. Against `audio.128tracks.128.*`: what the automation and modulators cost. | Heavy automation and modulation |
+| `audio.apart.*`, `automated.apart.*` | The same songs with every Kalibre Synth apart, each in a helper of its own (0192), plus `.late` (blocks the helpers missed) and `.helperMB` (each helper's memory). Against the same measure without `apart`: what playing apart costs. | Rock-solid stability, without losing speed |
+| `change.addTrack` | A track with an instrument added to a playing 128-track song: how long the message thread spends bringing the engine up to date. | Hundreds of tracks; a snappy window |
+| `change.worstBlock` | The slowest 256-sample block played while those changes were made. Over 5,333 us is a click. | Stability |
+| `song.save`, `song.read`, `song.size` | The big song written as a `.kalibre` file's text, read back, and the file's size. | Hundreds of tracks |
+| `song.open` | The engine made ready for the big song, and memory before and after (detail). | Hundreds of tracks |
+| `window.arrangement`, `window.pianoRoll`, `window.mixer` | The whole window, 1600 x 1000, drawn into a picture: the big song's arrangement, its 100,000-note clip in the piano roll, the mixer. | A snappy window |
+| `response.edit` | A note moved in the big song (one undo step, as a drag ends) and the window drawn again: what the musician waits for after every gesture. One frame is 16.7 ms. | A snappy window |
+| `memory.peak` | The most memory held, with the peak after each section (detail). | Hundreds of tracks; stability |
+
+## Reading the numbers
+
+- **Compare on one machine.** CI's runners are shared and their numbers
+  wander from run to run; the musician's Mac has other apps open. A change
+  is believed when it shows on both builds run one after the other on the
+  same machine, or on several CI runs. That's also why CI records the
+  numbers and doesn't yet fail a build on them: once there are enough runs
+  to know how much they wander, a check will fail a build that's slower
+  by more than that.
+- **Only Release numbers count.** Debug is two to five times slower, and
+  not evenly.
+- **The window's numbers are JUCE's own software drawing**, into a picture,
+  the same on every system. On screen the Mac draws through Core Graphics,
+  which is different. They're good for comparing builds, not for saying
+  how many frames a second the musician sees. A measure of the real window
+  on screen comes with stage 5.
+- **The engine plays its graph on several threads** (0078). The `threads`
+  in each `audio.*` measure's detail says how many.
+
+## The first numbers (the baseline)
+
+On the musician's Mac, 11 December 2026: Apple M1 (8 cores), macOS 27.2,
+a Release build of `claude/framework-stage-0` (Build 0, local), Kalibre
+itself open and idle beside it. The engine played on 4 threads.
+
+| Measure | Value |
+| --- | ---: |
+| `audio.16tracks.64.load` | 4.1% (p99 113 us of 1,333) |
+| `audio.64tracks.64.load` | 9.5% (p99 225 us of 1,333) |
+| `audio.64tracks.512.load` | 7.9% (p99 1,303 us of 10,667) |
+| `audio.256tracks.512.load` | 31.9% (p99 4,605 us of 10,667) |
+| `audio.128tracks.128.load` | 17.2% (p99 740 us of 2,667) |
+| `automated.128tracks.128.load` | **48.3%** (p99 2,139 us of 2,667) |
+| `change.addTrack` | **223 ms** (128 tracks) |
+| `change.worstBlock` | 1,950 us of 5,333 |
+| `song.save` / `song.read` | 172 ms / 222 ms, 54.5 MB |
+| `song.open` | 396 ms; memory 926 MB before, **3,353 MB after** |
+| `window.arrangement` / `pianoRoll` / `mixer` | 20 ms / 20 ms / 20 ms |
+| `response.edit` | **122 ms** |
+| `memory.peak` | 4,416 MB |
+
+What they say, against the musician's aims:
+
+1. **Automation and modulation are the heaviest thing in a busy song.** Six
+   lanes and two LFOs on each track make the same 128 tracks 2.8 times as
+   much work (17% to 48%), more than the synth itself. Its slowest blocks
+   come within 20% of a click. Stage 2 starts here.
+2. **One change costs as much as the whole song.** Adding one track to a
+   128-track song takes 223 ms of the message thread, a quarter of a
+   second the window can't answer, because the engine goes through the
+   whole song for every change (`Engine::sync`). It should grow with the
+   change, not with the song.
+3. **An edit in a big song is 7 frames late.** Moving one note in the
+   5,000-track song takes 122 ms before the window shows it; the drawing
+   alone is 20 ms, so about 100 ms goes on bringing everything up to date
+   after the edit. The aim is one frame, 16.7 ms.
+4. **Silent tracks cost memory.** Making the engine ready for the
+   5,000-track song, whose tracks have no instruments, took about 2.4 GB,
+   roughly half a megabyte a track. Finding what that is comes first in
+   stage 2.
+5. **Playing plain tracks is in good shape**: 256 tracks of a synth at a
+   third of real time, and changes while playing didn't come near a click.
+
+## When it goes wrong
+
+| What you see | Why it happens | What to do |
+| --- | --- | --- |
+| It stops with "the big song didn't read back" | `file::load` couldn't read what `file::save` wrote: a bug in the song file, not the benchmark | Run the Core tests (`TestFile.cpp`); save the text to a file and read it in Kalibre |
+| A number far from the last run's, nothing changed | Another program busy, a CI runner on a different machine, thermal limits on a laptop | Run it twice more; compare on one machine |
+| `pluginsLoaded` in an `audio.*` detail lower than its track count | Kalibre Synth didn't load on some tracks: those tracks were silent and the number is too good | Look at the engine's loading (0167); the number can't be trusted |
+| CI's Benchmark step failed but the build passed | The step doesn't fail the build yet (`continue-on-error`) | Read its log: a crash there is a real crash in Kalibre's engine or window |
+| The musician's real settings changed after a run | Something keeps a file of Kalibre's without asking `kf::folders` | [folders.md](folders.md), "When it goes wrong" |
+
+## History
+
+- 11 December 2026: made (0191), with the first numbers above. Measures for
+  hundreds of tracks, automation and modulation, and an edit answered were
+  added at the musician's asking.

@@ -1,0 +1,728 @@
+// Plug-ins apart, layer 2 (decision 0192; docs/framework/plugins-apart.md):
+// a plug-in in a helper of its own sounds exactly as it does in Kalibre. The
+// plug-in here is Kalibre Synth, played apart (this test program run again as
+// its helper, through the Kalibre framework's kf::apart) and together (hosted
+// by JUCE, as Kalibre always has): phase cancellation tests, one render
+// turned upside down and added to the other, must leave exact silence, for
+// the synth alone and for a whole song with heavy automation and modulation.
+#include "Check.h"
+#include "Controller.h"
+#include "Theme.h"
+#include "TopBar.h"
+#include "BuiltinInstruments.h"
+#include "Edit.h"
+#include "Editors.h"
+#include "Engine.h"
+#include "PluginApartWire.h"
+#include "PluginPictures.h"
+#include "PluginApart.h"
+#include "PluginApartWorkgroup.h"
+#include "PluginManager.h"
+#include "TimedPlugin.h"
+#include "Folders.h"
+
+#include <chrono>
+
+using namespace kal;
+using namespace juce;
+
+namespace
+{
+constexpr double rate = 48000;
+constexpr int block = 256;
+
+// Kalibre Synth apart while it's in scope; nothing else.
+struct SynthApart
+{
+    std::function<bool (const PluginRef&)> before = PluginApart::rule();
+    int64_t deadline = PluginApart::deadlineMicros.load();
+    SynthApart()
+    {
+        PluginApart::rule() = [] (const PluginRef& r) { return r.identifier == "synth"; };
+        PluginApart::deadlineMicros = 30'000'000;   // never late on a busy machine: this compares sound
+    }
+    ~SynthApart() { PluginApart::rule() = before; PluginApart::deadlineMicros = deadline; }
+};
+
+std::unique_ptr<AudioPluginInstance> make (PluginManager& pm, bool apart)
+{
+    std::unique_ptr<SynthApart> scope;
+    if (apart) scope = std::make_unique<SynthApart>();
+    String error;
+    auto p = pm.create (synthRef(), rate, block, error);
+    if (p == nullptr) std::printf ("    couldn't make it: %s\n", error.toRawUTF8());
+    if (p != nullptr) p->prepareToPlay (rate, block);
+    return p;
+}
+
+int channelsOf (AudioProcessor& p) { return jmax (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()); }
+
+// Two seconds of chords, the cutoff swept at blocks' starts, and its
+// resonance set once mid-way, as automation and a knob would.
+AudioBuffer<float> play (AudioPluginInstance& p, int blocks = (int) (2 * rate / block))
+{
+    const int channels = channelsOf (p);
+    AudioBuffer<float> all (channels, blocks * block), b (channels, block);
+    MidiBuffer midi;
+    auto& params = p.getParameters();
+    for (int k = 0; k < blocks; ++k)
+    {
+        b.clear();
+        midi.clear();
+        if (k % 40 == 0) for (int n : { 48, 55, 60, 64 }) midi.addEvent (MidiMessage::noteOn (1, n + k / 40, (uint8) 100), 17);
+        if (k % 40 == 30) for (int n : { 48, 55, 60, 64 }) midi.addEvent (MidiMessage::noteOff (1, n + k / 40), 101);
+        params[6]->setValue ((float) (0.3 + 0.5 * std::sin (k * 0.05)));
+        if (k == blocks / 2) params[7]->setValue (0.8f);
+        p.processBlock (b, midi);
+        for (int c = 0; c < channels; ++c) all.copyFrom (c, k * block, b, c, 0, block);
+    }
+    return all;
+}
+
+// Phase cancellation: b turned upside down and added to a, at 64 bits (0081).
+// What's left is the loudest sample of the sum: exactly 0 when they null.
+double leftAfterCancelling (const AudioBuffer<float>& a, const AudioBuffer<float>& b)
+{
+    if (a.getNumChannels() != b.getNumChannels() || a.getNumSamples() != b.getNumSamples()) return 1e9;
+    double most = 0;
+    for (int c = 0; c < a.getNumChannels(); ++c)
+        for (int i = 0; i < a.getNumSamples(); ++i)
+            most = jmax (most, std::abs ((double) a.getSample (c, i) + (double) -b.getSample (c, i)));
+    return most;
+}
+
+float loudest (const AudioBuffer<float>& a) { return a.getMagnitude (0, a.getNumSamples()); }
+} // namespace
+
+TEST ("plug-ins apart: Kalibre Synth played in its helper cancels bit for bit against it played in Kalibre")
+{
+    PluginManager pm;
+    auto together = make (pm, false), again = make (pm, false), apart = make (pm, true);
+    CHECK (together != nullptr && again != nullptr && apart != nullptr);
+    if (together == nullptr || again == nullptr || apart == nullptr) return;
+    CHECK (dynamic_cast<PluginApart*> (apart.get()) != nullptr);
+    CHECK (dynamic_cast<PluginApart*> (together.get()) == nullptr);
+
+    // What it is, told across.
+    CHECK (apart->getName() == together->getName());
+    CHECK_EQ (apart->getParameters().size(), together->getParameters().size());
+    CHECK_EQ (apart->getTotalNumOutputChannels(), together->getTotalNumOutputChannels());
+    CHECK (apart->acceptsMidi() == together->acceptsMidi());
+    for (int i = 0; i < together->getParameters().size(); ++i)
+    {
+        CHECK (apart->getParameters()[i]->getName (64) == together->getParameters()[i]->getName (64));
+        CHECK_EQ (apart->getParameters()[i]->getValue(), together->getParameters()[i]->getValue());
+    }
+
+    const auto a = play (*together), b = play (*again), c = play (*apart);
+    CHECK (loudest (a) > 0.01f);                     // it played
+    CHECK_EQ (leftAfterCancelling (a, b), 0.0);      // the synth is the same each time (the control)
+    CHECK_EQ (leftAfterCancelling (a, c), 0.0);      // and apart, it nulls against JUCE's way
+    CHECK_EQ (dynamic_cast<PluginApart*> (apart.get())->lateBlocks(), 0);
+}
+
+TEST ("plug-ins apart: parameters, their words, and the state go across and back")
+{
+    PluginManager pm;
+    auto together = make (pm, false), apart = make (pm, true);
+    if (together == nullptr || apart == nullptr) { CHECK (false); return; }
+    auto& tp = together->getParameters();
+    auto& ap = apart->getParameters();
+    for (int i : { 2, 4, 6, 7 }) { tp[i]->setValue (0.25f + 0.1f * i / 7); ap[i]->setValue (0.25f + 0.1f * i / 7); }
+    CHECK (ap[6]->getText (0.5f, 64) == tp[6]->getText (0.5f, 64));   // the plug-in's own words for a value
+
+    // A block, so the helper has the values: then they read back as the plug-in has them
+    // (rounded to its steps), and its state is the same as the one played here.
+    AudioBuffer<float> b (channelsOf (*apart), block);
+    MidiBuffer m;
+    apart->processBlock (b, m);
+    for (int i : { 2, 4, 6, 7 }) CHECK_EQ (ap[i]->getValue(), tp[i]->getValue());
+    MemoryBlock sa, st;
+    apart->getStateInformation (sa);
+    together->getStateInformation (st);
+    CHECK (sa.getSize() > 0);
+    CHECK (sa == st);
+
+    // A state given to it apart is the state it then has: its values come back as it changes them.
+    auto other = make (pm, false);
+    other->getParameters()[6]->setValue (0.9f);
+    MemoryBlock so;
+    other->getStateInformation (so);
+    apart->setStateInformation (so.getData(), (int) so.getSize());
+    together->setStateInformation (so.getData(), (int) so.getSize());
+    apart->processBlock (b, m);   // the plug-in's own changes are heard after a block
+    together->processBlock (b, m);
+    CHECK_EQ (ap[6]->getValue(), tp[6]->getValue());
+    MemoryBlock back, backTogether;
+    apart->getStateInformation (back);
+    together->getStateInformation (backTogether);
+    CHECK (back == backTogether);   // the same as the synth in Kalibre gives back
+}
+
+TEST ("plug-ins apart: a helper that goes is silence at once, never a hang")
+{
+    PluginManager pm;
+    auto apart = make (pm, true);
+    auto* stand = dynamic_cast<PluginApart*> (apart.get());
+    if (stand == nullptr) { CHECK (false); return; }
+    AudioBuffer<float> b (channelsOf (*apart), block);
+    MidiBuffer m;
+    m.addEvent (MidiMessage::noteOn (1, 60, (uint8) 100), 0);
+    apart->processBlock (b, m);
+    CHECK (! stand->hasGone());
+
+    stand->helperProcess().stop();   // as if it crashed
+    const auto start = std::chrono::steady_clock::now();
+    for (int k = 0; k < 20; ++k)
+    {
+        for (int c = 0; c < b.getNumChannels(); ++c) b.clear (c, 0, block);
+        b.setSample (0, 0, 1.0f);   // what's in the buffer isn't let through
+        apart->processBlock (b, m);
+    }
+    const auto ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - start).count();
+    CHECK (stand->hasGone());
+    CHECK_EQ (loudest (b), 0.0f);
+    CHECK (ms < 1000);
+    // Everything else answers at once too.
+    MemoryBlock state;
+    apart->getStateInformation (state);
+    CHECK_EQ (state.getSize(), (size_t) 0);
+}
+
+TEST ("plug-ins apart: off unless asked, and never for Kalibre's own devices")
+{
+    PluginRef ref = synthRef();
+    CHECK (! PluginApart::rule() (ref));
+    PluginRef vst;
+    vst.format = "VST3";
+    vst.identifier = "/Library/Audio/Plug-Ins/VST3/Nothing.vst3";
+    if (SystemStats::getEnvironmentVariable ("KALIBRE_PLUGINS_APART", "none") != "all")
+        CHECK (! PluginApart::rule() (vst));
+}
+
+//==============================================================================
+namespace
+{
+// A song as the musician's are: Kalibre Synth on several tracks, chords, and
+// heavy automation (volume, pan and four of the synth's controls, a point
+// every sixteenth) and two LFOs on each, as KalibreBench's automated song.
+Project automatedSong (int tracks)
+{
+    Project p;
+    p.tempo.setTempoAt (0, 120);
+    for (int i = 0; i < tracks; ++i)
+    {
+        const Id t = edit::addTrack (p, TrackKind::Track, "Synth " + std::to_string (i + 1));
+        const Id dev = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument);
+        auto& track = *p.track (t);
+        auto lane = [&] (AutoTarget::Kind kind, int param, double phase)
+        {
+            AutoTarget target;
+            target.kind = kind;
+            target.device = param >= 0 ? dev : 0;
+            target.param = param;
+            auto& l = edit::laneFor (track, target, 0.5);
+            l.id = p.newId();
+            for (Tick at = 0; at < PPQ * 16; at += PPQ / 4)
+                l.points.push_back ({ at, 0.5 + 0.4 * std::sin (phase + i + (double) at / PPQ * 0.7), at % PPQ == 0 ? 0.3 : 0.0, false });
+        };
+        lane (AutoTarget::Kind::Volume, -1, 0.0);
+        lane (AutoTarget::Kind::Pan, -1, 1.0);
+        for (int param : { 4, 6, 7, 9 }) lane (AutoTarget::Kind::DeviceParam, param, (double) param);
+        for (int m = 0; m < 2; ++m)
+        {
+            Modulator mod;
+            mod.id = p.newId();
+            mod.name = "LFO " + std::to_string (m + 1);
+            mod.syncBeats = m == 0 ? 1.0 : 0.75;
+            // Not the synth's Noise: its noise is seeded from the clock, so a render with it
+            // up is different every time, with or without the framework, and can't null.
+            if (m == 0) mod.targets = { { dev, 8, 0.5, "Env Amount" }, { dev, 3, 0.2, "Fine" } };
+            else mod.targets = { { dev, 2, 0.1, "Osc 2 Pitch" } };
+            track.modulators.push_back (mod);
+        }
+        const Id c = edit::addMidiClip (p, t, 0, PPQ * 16);
+        auto& notes = p.clip (c)->midi.notes;
+        for (int k = 0; k < 32; ++k)
+        {
+            Note n;
+            n.id = p.newId();
+            n.start = (Tick) k * PPQ / 2;
+            n.length = PPQ / 3;
+            n.pitch = 36 + (i * 5 + k * 7) % 48;
+            n.velocity = 60 + (k * 13) % 60;
+            notes.push_back (n);
+        }
+    }
+    return p;
+}
+
+AudioBuffer<float> renderSong (const Project& p, double seconds, const String& name)
+{
+    auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Apart");
+    folder.createDirectory();
+    PluginManager plugins;
+    Engine engine (plugins);
+    Engine::RenderOptions o;
+    o.start = 0; o.end = seconds; o.tail = 0; o.dither = false; o.bitDepth = 32;
+    const auto out = folder.getChildFile (name + ".wav");
+    out.deleteFile();
+    String error;
+    CHECK (engine.render (p, folder, out, o, {}, error));
+    AudioFormatManager fm;
+    fm.registerBasicFormats();
+    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (out));
+    if (r == nullptr) return {};
+    AudioBuffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
+    r->read (&b, 0, b.getNumSamples(), 0, true, true);
+    return b;
+}
+} // namespace
+
+TEST ("plug-ins apart: a whole song with heavy automation and modulation nulls against JUCE's way")
+{
+    const auto song = automatedSong (4);
+    const double seconds = 6;   // 12 beats at 120: the notes, every lane's points, both LFOs
+    const auto juceWay = renderSong (song, seconds, "together");
+    const auto again = renderSong (song, seconds, "together-again");
+    int asked = 0;
+    AudioBuffer<float> kalibreWay;
+    {
+        SynthApart scope;
+        PluginApart::rule() = [&] (const PluginRef& r) { if (r.identifier != "synth") return false; ++asked; return true; };
+        kalibreWay = renderSong (song, seconds, "apart");
+    }
+    CHECK (asked >= 4);                                     // every track's synth was played apart
+    CHECK (juceWay.getNumSamples() >= (int) (seconds * rate) - 1);
+    CHECK (loudest (juceWay) > 0.01f);                      // there's music to cancel
+    CHECK_EQ (leftAfterCancelling (juceWay, again), 0.0);   // Kalibre renders the same each time (the control)
+    CHECK_EQ (leftAfterCancelling (juceWay, kalibreWay), 0.0);
+}
+
+//==============================================================================
+namespace
+{
+PluginRef testDevice (const String& identifier)
+{
+    PluginRef r;
+    r.format = "Kalibre";
+    r.identifier = identifier.toStdString();
+    r.name = identifier.toStdString();
+    r.manufacturer = "Kalibre";
+    return r;
+}
+
+// One device made both ways, set up alike, played alike: noise in on every
+// channel, notes in; its sound must null and its MIDI out be the same, event
+// for event. `setUp` runs on each (enabling a bus, setting a parameter).
+void nullsApart (const String& identifier, std::function<void (AudioPluginInstance&)> setUp = {})
+{
+    PluginManager pm;
+    String error;
+    auto together = pm.create (testDevice (identifier), rate, block, error);
+    std::unique_ptr<AudioPluginInstance> apart;
+    {
+        SynthApart scope;
+        PluginApart::rule() = [&] (const PluginRef& r) { return String (r.identifier) == identifier; };
+        apart = pm.create (testDevice (identifier), rate, block, error);
+    }
+    CHECK (together != nullptr && apart != nullptr && dynamic_cast<PluginApart*> (apart.get()) != nullptr);
+    if (together == nullptr || apart == nullptr) { std::printf ("    %s: %s\n", identifier.toRawUTF8(), error.toRawUTF8()); return; }
+    for (auto* p : { together.get(), apart.get() })
+    {
+        if (setUp) setUp (*p);
+        p->prepareToPlay (rate, block);
+    }
+    CHECK (apart->getBusesLayout() == together->getBusesLayout());
+    CHECK_EQ (apart->getLatencySamples(), together->getLatencySamples());
+    CHECK (apart->producesMidi() == together->producesMidi());
+
+    const int channels = channelsOf (*together), blocks = (int) (rate / block);
+    CHECK_EQ (channelsOf (*apart), channels);
+    AudioBuffer<float> heard[2] { AudioBuffer<float> (channels, blocks * block), AudioBuffer<float> (channels, blocks * block) };
+    std::vector<String> midiHeard[2];
+    for (int which = 0; which < 2; ++which)
+    {
+        auto& p = which == 0 ? *together : *apart;
+        Random noise (42);
+        AudioBuffer<float> b (channels, block);
+        MidiBuffer m;
+        for (int k = 0; k < blocks; ++k)
+        {
+            for (int c = 0; c < channels; ++c)
+                for (int i = 0; i < block; ++i) b.setSample (c, i, noise.nextFloat() * 2 - 1);
+            m.clear();
+            if (k % 10 == 0) m.addEvent (MidiMessage::noteOn (1, 60 + k % 12, (uint8) 90), 5);
+            if (k % 10 == 7) m.addEvent (MidiMessage::noteOff (1, 60 + (k - 7) % 12), 200);
+            p.processBlock (b, m);
+            for (int c = 0; c < channels; ++c) heard[which].copyFrom (c, k * block, b, c, 0, block);
+            for (const auto e : m) midiHeard[which].push_back (String (k * block + e.samplePosition) + " " + String::toHexString (e.data, e.numBytes));
+        }
+    }
+    CHECK_EQ (leftAfterCancelling (heard[0], heard[1]), 0.0);
+    CHECK (midiHeard[0] == midiHeard[1]);
+    CHECK_EQ (dynamic_cast<PluginApart*> (apart.get())->lateBlocks(), 0);
+}
+} // namespace
+
+TEST ("plug-ins apart: Kalibre's test devices null against JUCE's way: MIDI out, latency, a parameter, a sidechain, several outputs")
+{
+    nullsApart ("test-arp");                     // MIDI it makes
+    nullsApart ("test-latency:300");             // its latency told, and its delay
+    nullsApart ("test-param-gain", [] (AudioPluginInstance& p) { p.getParameters()[0]->setValue (0.37f); });
+    nullsApart ("test-sidechain", [] (AudioPluginInstance& p)
+    {
+        auto l = p.getBusesLayout();
+        l.inputBuses.getReference (1) = AudioChannelSet::stereo();
+        CHECK (p.setBusesLayout (l));            // the sidechain turned on, as the engine does when one's routed to it
+    });
+    nullsApart ("test-multiout", [] (AudioPluginInstance& p)
+    {
+        auto l = p.getBusesLayout();
+        l.outputBuses.getReference (1) = AudioChannelSet::stereo();
+        CHECK (p.setBusesLayout (l));            // its second output turned on
+    });
+}
+
+//==============================================================================
+// Crashes (layer 4): a plug-in that crashes in its helper stops only itself.
+TEST ("plug-ins apart: a plug-in that crashes stops only itself: the message line names it and why, its helper's report names it, its settings are kept, and Load Again brings it back as it was")
+{
+    SynthApart scope;
+    PluginApart::rule() = [] (const PluginRef& r) { return r.identifier == "test-crash"; };
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
+    const Id dev = edit::addDevice (c.project, t, testDevice ("test-crash"), DeviceRole::AudioFx);
+    c.refresh();
+    auto* stand = dynamic_cast<PluginApart*> (engine.instance (dev));
+    CHECK (stand != nullptr);
+    if (stand == nullptr) return;
+    // A block of a steady 0.5 through it: what comes out.
+    auto through = [] (AudioPluginInstance& p)
+    {
+        AudioBuffer<float> b (jmax (2, channelsOf (p)), block);
+        b.clear();
+        for (int i = 0; i < block; ++i) b.setSample (0, i, 0.5f);
+        MidiBuffer m;
+        p.processBlock (b, m);
+        return b.getSample (0, block - 1);
+    };
+    auto settle = [] (int ms) { MessageManager::getInstance()->runDispatchLoopUntil (ms); };
+
+    stand->getParameters()[0]->setValue (0.5f);   // its gain
+    through (*stand);
+    CHECK_EQ (through (*stand), 0.25f);
+    c.storeDeviceStates();                        // kept, as a save or the autosave keeps it
+    const auto kept = c.project.device (dev)->state;
+    CHECK (! kept.empty());
+    // A knob turned since, then, over a second later, the one that crashes it.
+    stand->getParameters()[0]->setValue (0.75f);
+    CHECK_EQ (through (*stand), 0.375f);
+    settle (1200);
+
+    const auto reports = kf::folders::support().getChildFile ("Crash Reports");
+    for (auto& f : reports.findChildFiles (File::findFiles, false, "Kalibre Plug-in Crash *.txt")) f.deleteFile();
+    stand->getParameters()[1]->setValue (1.0f);   // Crash: its next block crashes
+    const auto start = std::chrono::steady_clock::now();
+    CHECK_EQ (through (*stand), 0.0f);            // silence, and Kalibre goes on
+    CHECK (stand->hasGone());
+    CHECK (std::chrono::steady_clock::now() - start < std::chrono::seconds (2));
+    for (int i = 0; i < 100 && ! c.message.contains ("Crash Test"); ++i) settle (20);
+    std::printf ("    the message line: %s\n", c.message.toRawUTF8());
+    CHECK (c.message.contains ("Crash Test"));    // which plug-in
+    CHECK (c.message.contains ("Drums"));         // on which track
+    CHECK (c.message.contains ("bad memory access"));   // why, from its helper's report
+    CHECK (c.messageIsWarning);
+
+    // Its helper's own report, where Kalibre's are, naming the plug-in, and not
+    // taken at the next start for Kalibre's own crash.
+    const auto written = reports.findChildFiles (File::findFiles, false, "Kalibre Plug-in Crash *.txt");
+    CHECK_EQ (written.size(), 1);
+    if (! written.isEmpty())
+    {
+        const auto text = written[0].loadFileAsString();
+        CHECK (text.contains ("In the plug-in: Crash Test"));
+        CHECK (text.contains ("a bad memory access"));
+    }
+    CHECK (reports.findChildFiles (File::findFiles, false, "Kalibre Crash *.txt").isEmpty());
+
+    // Saved now, the song keeps the settings it had, not an empty state (it was "0.", 11 December).
+    c.storeDeviceStates();
+    auto gainIn = [] (const std::string& state)
+    {
+        MemoryBlock m;
+        m.fromBase64Encoding (state);
+        return m.getSize() >= 4 ? MemoryInputStream (m, false).readFloat() : -1.0f;
+    };
+    // What Kalibre last had from it: as saved above, or newer if Kalibre asked again since.
+    const float saved = gainIn (c.project.device (dev)->state);
+    CHECK_EQ (gainIn (kept), 0.5f);
+    CHECK (saved == 0.5f || saved == 0.75f);
+    CHECK_EQ (c.messageAction, String ("Load Again"));
+
+    // The message line shows it, with Load Again beside it; clicked: a new helper,
+    // the settings last kept and the knob turned since; not the Crash that was
+    // set in its last second.
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        TopBar bar (c);
+        bar.setSize (1500, bar.preferredHeight());
+        settle (300);   // its timer brings it up to date
+        Button* loadAgain = nullptr;
+        for (auto* ch : bar.getChildren())
+            if (auto* b = dynamic_cast<Button*> (ch); b != nullptr && b->isVisible() && b->getButtonText() == "Load Again") loadAgain = b;
+        CHECK (loadAgain != nullptr);
+        const auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_APART_PICTURES", {});
+        if (folder.isNotEmpty())
+        {
+            File (folder).createDirectory();
+            PNGImageFormat png;
+            FileOutputStream out (File (folder).getChildFile ("message-line-load-again.png"));
+            out.setPosition (0);
+            out.truncate();
+            png.writeImageToStream (bar.createComponentSnapshot (bar.getLocalBounds(), true, 2.0f), out);
+        }
+        if (loadAgain != nullptr && loadAgain->onClick) loadAgain->onClick();
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+    auto* again = dynamic_cast<PluginApart*> (engine.instance (dev));
+    CHECK (again != nullptr);
+    if (again == nullptr) return;
+    CHECK (! again->hasGone());
+    CHECK_EQ (again->getParameters()[0]->getValue(), 0.75f);
+    CHECK_EQ (again->getParameters()[1]->getValue(), 0.0f);
+    through (*again);
+    CHECK_EQ (through (*again), 0.375f);   // it plays again, as it was
+    CHECK (c.message.startsWith ("Loaded again"));
+    CHECK (c.messageAction.isEmpty());
+    CHECK (c.stoppedPlugins.empty());
+}
+
+//==============================================================================
+// Its window (layer 3): the helper shows the plug-in's own window over wherever
+// Kalibre shows the stand-in's editor, at the size the plug-in is in Kalibre.
+namespace
+{
+bool waitFor (std::function<bool()> done, int ms = 5000)
+{
+    for (int waited = 0; waited < ms && ! done(); waited += 10)
+        MessageManager::getInstance()->runDispatchLoopUntil (10);
+    return done();
+}
+
+// What the helper last showed is what Kalibre last asked for, there.
+bool shownAt (wire::Window& w, Rectangle<int> r)
+{
+    return w.open.load() == 1 && w.shown.load() == w.placed.load() && w.shownVisible.load() == 1
+        && Rectangle<int> (w.shownX.load(), w.shownY.load(), w.shownWidth.load(), w.shownHeight.load()) == r;
+}
+bool hidden (wire::Window& w) { return w.shown.load() == w.placed.load() && w.shownVisible.load() == 0; }
+
+// KALIBRE_APART_LOOK=<ms>: held there that long, for a person (or a screenshot) to look.
+// Its picture, as the helper shows it: something there, not one colour. With
+// KALIBRE_APART_PICTURES=<folder> it's kept there to be looked at.
+bool pictured (PluginApartEditor& e, const String& name)
+{
+    const auto img = e.picture();
+    if (auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_APART_PICTURES", {}); folder.isNotEmpty() && img.isValid())
+    {
+        auto f = File (folder).getChildFile (name + ".png");
+        f.deleteFile();
+        if (auto out = f.createOutputStream()) PNGImageFormat().writeImageToStream (img, *out);
+    }
+    return img.isValid() && ! pictures::looksBlank (img);
+}
+
+void lookFor (const char* what)
+{
+    const int ms = SystemStats::getEnvironmentVariable ("KALIBRE_APART_LOOK", "0").getIntValue();
+    if (ms <= 0) return;
+    std::printf ("    look: %s\n", what);
+    std::fflush (stdout);
+    MessageManager::getInstance()->runDispatchLoopUntil (ms);
+}
+} // namespace
+
+TEST ("plug-ins apart: its own window is shown where Kalibre shows it, follows it, and is the size it is in Kalibre")
+{
+    PluginManager pm;
+    auto together = make (pm, false), apart = make (pm, true);
+    auto* stand = dynamic_cast<PluginApart*> (apart.get());
+    if (together == nullptr || stand == nullptr) { CHECK (false); return; }
+    CHECK (apart->hasEditor() == together->hasEditor());
+    CHECK (apart->hasEditor());
+
+    editors::Owned inKalibre (editors::open (*together)), shown (editors::open (*apart));
+    auto* standIn = dynamic_cast<PluginApartEditor*> (shown.get());
+    CHECK (standIn != nullptr);
+    if (standIn == nullptr) return;
+    CHECK_EQ (shown->getWidth(), inKalibre->getWidth());
+    CHECK_EQ (shown->getHeight(), inKalibre->getHeight());
+    CHECK (shown->isResizable() == inKalibre->isResizable());
+    auto& w = stand->windowShared();
+    CHECK_EQ (w.open.load(), 1);
+
+    // In a window of its own: where the editor is.
+    struct Backdrop : Component { void paint (Graphics& g) override { g.fillAll (Colours::darkslategrey); } } window;
+    window.setOpaque (true);
+    window.setBounds (140, 160, shown->getWidth() + 80, shown->getHeight() + 100);
+    window.addToDesktop (0);
+    window.setVisible (true);
+    window.addAndMakeVisible (*shown);
+    shown->setTopLeftPosition (30, 40);
+    CHECK (waitFor ([&] { return shownAt (w, shown->getScreenBounds()); }));
+    lookFor ("whole, in a window of its own");
+    CHECK (pictured (*standIn, "whole"));
+
+    // The window moved: it follows.
+    window.setTopLeftPosition (260, 210);
+    CHECK (waitFor ([&] { return shownAt (w, shown->getScreenBounds()); }));
+
+    // In the rack: cut to the part showing, and shrunk to fit (0058).
+    struct Part : Component { void paint (Graphics& g) override { g.fillAll (Colours::orange); } } part;
+    window.addAndMakeVisible (part);
+    part.setBounds (20, 30, shown->getWidth() / 2, shown->getHeight() / 2);
+    standIn->showIn (&part, { -15, -25 }, 0.5f);
+    CHECK (waitFor ([&] { return shownAt (w, part.getScreenBounds()); }));
+    CHECK_EQ (w.offsetX.load(), -15);
+    CHECK_EQ (w.scale.load(), 0.5f);
+    lookFor ("cut and shrunk to half, as in the rack");
+    CHECK (pictured (*standIn, "cut-and-shrunk"));
+
+    // Hidden with what it's in; shown again with it.
+    window.setVisible (false);
+    CHECK (waitFor ([&] { return hidden (w); }));
+    window.setVisible (true);
+    CHECK (waitFor ([&] { return shownAt (w, part.getScreenBounds()); }));
+
+    // Asked for another size, it takes what the plug-in takes in Kalibre.
+    if (inKalibre->isResizable())
+    {
+        const int width = inKalibre->getWidth() + 60, height = inKalibre->getHeight() + 30;
+        inKalibre->setSize (width, height);
+        shown->setSize (width, height);
+        CHECK_EQ (shown->getWidth(), inKalibre->getWidth());
+        CHECK_EQ (shown->getHeight(), inKalibre->getHeight());
+    }
+
+    // Closed: the helper's window goes.
+    window.removeChildComponent (shown.get());
+    shown.reset();
+    CHECK (waitFor ([&] { return w.open.load() == 0; }));
+}
+
+//==============================================================================
+// Speed (layer 5): a call to a helper is mostly waiting (waking it, and its answer
+// coming back), so a thread waiting for one starts what else is ready, other
+// helpers' calls among them: plug-ins apart beside each other play at once.
+TEST ("plug-ins apart: plug-ins apart beside each other play at once, even on one thread")
+{
+    if (SystemStats::getNumCpus() < 3) { std::printf ("  (under three cores here: nothing to play at once)\n"); return; }
+    PluginManager plugins;
+    Project p;
+    std::vector<Id> devices;
+    for (int i = 0; i < 4; ++i)
+        devices.push_back (edit::addDevice (p, edit::addTrack (p, TrackKind::Track, "Busy " + std::to_string (i)), testDevice ("test-busy:2"), DeviceRole::AudioFx));
+    Engine::RenderOptions o;
+    o.start = 0; o.end = 0.5; o.tail = 0; o.dither = false; o.bitDepth = 32;
+    String error;
+    // The plan on the audio thread alone, so only overlapping the calls can make it faster.
+    // The fastest of three: a shared machine (the CI's) can hold one render up.
+    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Apart");
+    folder.createDirectory();
+    auto fastest = [&] (Engine& engine)
+    {
+        engine.setParallel (false);
+        double best = 1.0e9;
+        for (int i = 0; i < 3; ++i)
+        {
+            const auto start = Time::getMillisecondCounterHiRes();
+            CHECK (engine.render (p, folder, folder.getChildFile ("busy-apart.wav"), o, {}, error));
+            best = jmin (best, Time::getMillisecondCounterHiRes() - start);
+        }
+        return best;
+    };
+    Engine inKalibre (plugins);
+    const double together = fastest (inKalibre);
+    SynthApart scope;
+    PluginApart::rule() = [] (const PluginRef& r) { return r.identifier.rfind ("test-busy", 0) == 0; };
+    Engine engine (plugins);
+    const double apart = fastest (engine);
+    int helpers = 0;
+    for (auto d : devices) helpers += dynamic_cast<PluginApart*> (engine.instance (d)) != nullptr ? 1 : 0;
+    CHECK_EQ (helpers, 4);
+    std::printf ("  4 x 2 ms a block on one thread: %.0f ms in Kalibre, %.0f ms apart (the fastest of three)\n", together, apart);
+    CHECK (apart < together * 0.7);
+}
+
+// A block with automation is played in pieces, cut every 16 samples along a ramp
+// (0089); a plug-in apart gets the block in one call with where each piece starts,
+// and its helper cuts it the same (layer 5: a call a piece was 16 round trips a block).
+TEST ("plug-ins apart: a block with automation goes to the helper in one call, cut in the same pieces")
+{
+    PluginManager pm;
+    auto apart = make (pm, true);
+    auto together = make (pm, false);
+    CHECK (dynamic_cast<PluginApart*> (apart.get()) != nullptr);
+    if (apart == nullptr || together == nullptr) return;
+    auto* stand = dynamic_cast<PluginApart*> (apart.get());
+    TimedPlugin a (std::move (apart)), t (std::move (together));
+    AudioBuffer<float> results[2];
+    int i = 0;
+    for (auto* p : { &a, &t })
+    {
+        p->prepareToPlay (rate, block);
+        const int channels = channelsOf (*p);
+        AudioBuffer<float> all (channels, 8 * block), b (channels, block);
+        for (int k = 0; k < 8; ++k)
+        {
+            // The cutoff ramped through the block, as a drawn line plays it.
+            auto& c = p->curves[0];
+            c.param = p->plugin().getParameters()[6];
+            for (int s = 0; s < block; ++s) c.values[(size_t) s] = 0.2f + 0.6f * (float) (k * block + s) / (8.0f * block);
+            std::fill (p->breaks.begin(), p->breaks.end(), (std::uint8_t) 0);
+            p->curveCount = 1;
+            p->curveSamples = block;
+            MidiBuffer midi;
+            if (k == 0) midi.addEvent (MidiMessage::noteOn (1, 48, (uint8) 100), 5);
+            b.clear();
+            const auto before = stand->soundCalls();
+            p->processBlock (b, midi);
+            if (p == &a) CHECK_EQ ((int) (stand->soundCalls() - before), 1);
+            for (int ch = 0; ch < channels; ++ch) all.copyFrom (ch, k * block, b, ch, 0, block);
+        }
+        results[i++] = all;
+    }
+    CHECK_EQ (leftAfterCancelling (results[0], results[1]), 0.0);
+    CHECK (loudest (results[0]) > 0.01f);
+}
+
+// The Mac (layer 5): a helper's playing thread joins Kalibre's audio workgroup, so
+// macOS schedules it as part of Kalibre's audio. Kalibre hands it over by name (a
+// workgroup belongs to one process); here the default output's, as nothing plays.
+TEST ("plug-ins apart: on the Mac, a helper's playing thread joins Kalibre's audio workgroup")
+{
+   #if JUCE_MAC
+    const auto device = apartworkgroup::defaultOutputDevice();
+    if (device.isEmpty()) { std::printf ("  (no audio output here: no workgroup to join)\n"); return; }
+    apartworkgroup::setDevice (device);
+    CHECK (apartworkgroup::serviceName().isNotEmpty());
+    PluginManager pm;
+    auto apart = make (pm, true);
+    auto* stand = dynamic_cast<PluginApart*> (apart.get());
+    CHECK (stand != nullptr);
+    if (stand == nullptr) return;
+    AudioBuffer<float> b (jmax (2, channelsOf (*apart)), block);
+    MidiBuffer m;
+    apart->processBlock (b, m);
+    std::printf ("  %s's workgroup: %s\n", device.toRawUTF8(), stand->inWorkgroup() ? "joined" : "not joined");
+    CHECK (stand->inWorkgroup());
+    apartworkgroup::setDevice ({});
+   #else
+    std::printf ("  (the Mac's only)\n");
+   #endif
+}

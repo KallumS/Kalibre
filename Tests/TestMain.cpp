@@ -3,8 +3,13 @@
 
 #include <cstring>
 
+int apartTestHelper (int argc, char** argv);   // Tests/Framework/TestApart.cpp
+
 int main (int argc, char** argv)
 {
+    // kf::apart's tests start this program again as their helper (0192).
+    if (argc > 1 && std::strcmp (argv[1], "--kalibre-apart-test") == 0)
+        return apartTestHelper (argc, argv);
     int ran = 0;
     for (const auto& t : check::all())
     {
