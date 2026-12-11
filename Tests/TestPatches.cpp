@@ -104,6 +104,27 @@ TEST ("patches: SINE's state names the instrument by its id, in SINE's own shape
     CHECK (! chunk.empty() && chunk.back() == '\n' && chunk.front() == '{');
 }
 
+TEST ("patches: SINE's state holds the player's own settings, which SINE can't load without (Build 489's crash)")
+{
+    // SINE Player 1.4.5 crashed reading a state without its renderer or preloader settings
+    // (tried on the musician's Mac, SINE alone in a small host): these are what a new SINE
+    // writes, and with them it loaded Violins I, its 16 articulations and 7 mics.
+    const auto json = fxbChunk (sineState ("744", "Violins I"));
+    auto has = [&json] (const char* text) { return json.find (text) != std::string::npos; };
+    CHECK (has ("\"renderer\":{\"prefetchPageCount\":\"256\""));
+    CHECK (has ("\"sampleCachePageCount\":\"8192\""));
+    CHECK (has ("\"controllerMappingRules\":[{\"inController\":\"1\",\"outController\":\"1\",\"useCustomCurve\":\"true\",\"curve\":[\"0\",\"1\","));
+    CHECK (has ("{\"inController\":\"123\",\"outController\":\"123\""));
+    CHECK (has ("\"preloader\":{\"preloadTime\":\"0.25\",\"lockPreloadedPages\":\"true\"}"));
+    CHECK (has ("\"keyswitchOptions\":{\"ksAreaStartHighInstrument\":\"24\""));
+    CHECK (has ("\"masterTune\":\"440\""));
+    // Its order as SINE writes it: its own settings, then the instrument.
+    CHECK (json.find ("\"preloader\"") < json.find ("\"instruments\""));
+    // The instrument still read back as before.
+    const auto ins = players::sineInstruments (sineState ("744", "Violins I"));
+    CHECK (ins.size() == 1 && ins[0].id == "744");
+}
+
 TEST ("patches: Engine's state holds the .epi itself, its path, and the player's own settings kept")
 {
     const auto anvil = epi ("engine.audio.dark.era.2/config/de2_perc_anvil.json", "anvil's zones");

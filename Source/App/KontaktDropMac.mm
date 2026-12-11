@@ -6,6 +6,7 @@
 #include "KontaktLoad.h"
 
 #import <AppKit/AppKit.h>
+#include <functional>
 
 @interface KalibreDropInfo : NSObject <NSDraggingInfo>
 {
@@ -66,11 +67,17 @@ bool takesFiles (NSView* v)
     return false;
 }
 
-NSView* firstTakingFiles (NSView* v)
+// The plug-in's innermost view that takes files, under `v`, never `v` itself: the window's own
+// view is Kalibre's (JUCE's), which takes files too. Kontakt 8's is a Qt view inside NI's own
+// (tried on the musician's Mac: dropped on NI's, Kontakt offered nothing; on Qt's, it loaded).
+NSView* innermostTakingFiles (NSView* v)
 {
-    if (takesFiles (v)) return v;
     for (NSView* s in [v subviews])
-        if (auto* f = firstTakingFiles (s)) return f;
+    {
+        if ([s isHidden]) continue;
+        if (auto* deeper = innermostTakingFiles (s)) return deeper;
+        if (takesFiles (s)) return s;
+    }
     return nil;
 }
 } // namespace
@@ -82,16 +89,24 @@ bool dropFile (juce::AudioProcessorEditor& editor, const juce::File& file, juce:
     auto* root = (NSView*) peer->getNativeHandle();
     if (root == nil || [root window] == nil) return false;
 
-    // The point, in the window's view (JUCE's views count from the top left, as `root` does).
-    auto& top = peer->getComponent();
-    const auto local = top.getLocalPoint (&editor, juce::Point<float> (editor.getWidth() * where.x, editor.getHeight() * where.y));
-    NSPoint inRoot = NSMakePoint (local.x, [root isFlipped] ? local.y : [root bounds].size.height - local.y);
-
-    // The deepest view there that takes files, or failing that the first in the window that does.
-    NSView* target = [root hitTest: [root convertPoint: inRoot toView: [root superview]]];
-    while (target != nil && target != root && ! takesFiles (target)) target = [target superview];
-    if (target == nil || ! takesFiles (target)) target = firstTakingFiles (root);
+    // The plug-in's own view that takes files, inside this editor's (the window may be Kalibre's
+    // main one, with other plug-ins' views in it); the point `where` across and down it.
+    NSView* own = nil;
+    std::function<void (juce::Component&)> find = [&] (juce::Component& comp)
+    {
+        for (auto* ch : comp.getChildren())
+        {
+            if (own != nil) return;
+            if (auto* nv = dynamic_cast<juce::NSViewComponent*> (ch)) own = (NSView*) nv->getView();
+            else find (*ch);
+        }
+    };
+    find (editor);
+    NSView* target = innermostTakingFiles (own != nil ? own : root);
     if (target == nil) { said = "no view in its window takes files"; return false; }
+    const NSRect b = [target bounds];
+    const NSPoint inTarget = NSMakePoint (b.origin.x + b.size.width * where.x,
+                                          b.origin.y + b.size.height * ([target isFlipped] ? where.y : 1.0f - where.y));
 
     NSURL* url = [NSURL fileURLWithPath: [NSString stringWithUTF8String: file.getFullPathName().toRawUTF8()]];
     NSPasteboard* pb = [NSPasteboard pasteboardWithUniqueName];
@@ -102,7 +117,7 @@ bool dropFile (juce::AudioProcessorEditor& editor, const juce::File& file, juce:
     KalibreDropInfo* info = [[KalibreDropInfo alloc] init];
     info->pasteboard = pb;
     info->window = [root window];
-    info->location = [root convertPoint: inRoot toView: nil];
+    info->location = [target convertPoint: inTarget toView: nil];
     info.numberOfValidItemsForDrop = 1;
 
     NSDragOperation op = NSDragOperationNone;

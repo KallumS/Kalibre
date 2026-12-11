@@ -95,8 +95,8 @@ Id Controller::presetOnNewTrack (Id fromDevice, const File& f)
         if (auto* nd = p.device (made)) nd->state = m.toBase64Encoding().toStdString();
     });
     if (track == 0) return 0;
-    focusTrack = track;
     selectedTracks = { track };
+    focusOn (track);   // chosen, so loaded when loading as needed (0167)
     zoneTab = ZoneTab::Devices;
     sendChangeMessage();
     say ("Loaded " + name.quoted() + " on a new track.", false, true);
