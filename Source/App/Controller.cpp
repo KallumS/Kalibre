@@ -147,6 +147,7 @@ Controller::Controller (Engine& e) : engine (e)
         if (o->hasProperty ("chordTones")) showChordTones = (bool) o->getProperty ("chordTones");
         if (o->hasProperty ("cc1AsDynamics")) cc1AsDynamics = (bool) o->getProperty ("cc1AsDynamics");
         if (o->hasProperty ("cleanMusicXml")) cleanMusicXml = (bool) o->getProperty ("cleanMusicXml");
+        if (o->hasProperty ("importTurnedOff")) importTurnedOff = (bool) o->getProperty ("importTurnedOff");
         if (o->hasProperty ("adaptiveLoading")) adaptiveLoading = (bool) o->getProperty ("adaptiveLoading");
         if (o->hasProperty ("adaptiveFreezing")) adaptiveFreezing = (bool) o->getProperty ("adaptiveFreezing");
     }
@@ -1219,6 +1220,7 @@ void Controller::storeEditingChoices()
     o->setProperty ("chordTones", showChordTones);
     o->setProperty ("cc1AsDynamics", cc1AsDynamics);
     o->setProperty ("cleanMusicXml", cleanMusicXml);
+    o->setProperty ("importTurnedOff", importTurnedOff);
     o->setProperty ("adaptiveLoading", adaptiveLoading);
     o->setProperty ("adaptiveFreezing", adaptiveFreezing);
     editingFile().replaceWithText (JSON::toString (var (o)));

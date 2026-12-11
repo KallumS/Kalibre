@@ -603,6 +603,7 @@ public:
     std::vector<harmony::ChordSpan> laneChords (const std::vector<harmony::ChordSpan>& heard) const;
     // MusicXML written clean (0160); kept between songs.
     bool cleanMusicXml = true;
+    bool importTurnedOff = true;   // the Import window's Bring Them In Turned Off (0188, 0189)
     // Runs (0161), in the chosen clip, each one undo step.
     Id addRun (const Run&);
     void changeRun (const Run&);

@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 11 December 2026
 
+- Changed: **File > Import…** opens one window holding every import, in
+  groups, as File > Export… does; the menu's six import items are gone.
+  DAWproject Tracks' question became a tick beside it, **Bring Them In
+  Turned Off**, kept between runs. ⌘I still imports audio or MIDI (0189).
 - Fixed: two of the day's new tests failed on CI's Mac (Build 482): the
   DAWproject one left tracks chosen that undo had taken away, and the
   Kontakt one gave the hidden window too little time (0187, 0188).

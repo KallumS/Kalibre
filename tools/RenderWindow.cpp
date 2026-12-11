@@ -1388,6 +1388,14 @@ int main (int argc, char** argv)
                 if (auto* a = dynamic_cast<AlertWindow*> (ch)) a->exitModalState (0);
             MessageManager::getInstance()->runDispatchLoopUntil (50);
         }
+        // File > Import...: every import in one window (0189).
+        {
+            window.importChoices();
+            shoot ("38-import-window");
+            for (auto* ch : window.getChildren())
+                if (auto* a = dynamic_cast<AlertWindow*> (ch)) a->exitModalState (0);
+            MessageManager::getInstance()->runDispatchLoopUntil (50);
+        }
         // What Export the Mix asks first (0097).
         {
             window.exportAudio (false);
