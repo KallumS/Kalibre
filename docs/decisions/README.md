@@ -192,3 +192,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0188. DAWproject tracks imported unchosen, several at once, turned off when asked](0188-dawproject-tracks-imported-unchosen-several-turned-off.md)
 - [0189. File > Import…: every import in one window](0189-one-import-window.md)
 - [0191. Kalibre's own framework begins: measured first, its folders in one place, every part documented](0191-own-framework-stage-0-measure-folders-documented.md)
+- [0192. Plug-ins apart (stage 1): each plug-in in a helper of its own, behind a stand-in](0192-plug-ins-apart-stage-1-design.md)

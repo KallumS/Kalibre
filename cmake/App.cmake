@@ -319,6 +319,7 @@ target_link_libraries(KalibreApp
         ysfx::ysfx
         KalibreImGui
         KalibreCore
+        KalibreFramework
         KalibreShine
         signalsmith-stretch
         Ableton::Link

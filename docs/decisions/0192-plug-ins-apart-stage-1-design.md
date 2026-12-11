@@ -1,0 +1,88 @@
+# 0192. Plug-ins apart (stage 1): each plug-in in a helper of its own, behind a stand-in
+
+## Context
+
+Stage 1 of Kalibre's own framework (`docs/research/OWN-FRAMEWORK.md`):
+nothing a plug-in does should take Kalibre down. Builds 471, 473 and 489
+all crashed inside a plug-in (Kontakt twice, SINE once), and Kalibre went
+with it, losing whatever wasn't saved. The musician's aims (0191) set the
+bar: rock-solid stability, but **nothing lost or worse than with JUCE**,
+hundreds of tracks, and a window that never waits for a plug-in.
+
+What Kalibre does with a plug-in today, all through JUCE's
+`AudioPluginInstance`: makes it in one place (`PluginManager::create`),
+plays it in the graph on several threads (0078), sends it MIDI and reads
+the MIDI it sends, its parameters (automation, modulators 0148, last
+touched 0024, MIDI learn), its state saved and restored (`SharedText`, 0050
+versions, presets), programs, latency (0086), sidechains, several outputs,
+ARA (Melodyne), and its window in the rack or a window of its own (0056,
+0058, 0186), the Kontakt drop (0182, 0190) and pictures (0138).
+
+## Decision
+
+**A stand-in in Kalibre, the plug-in in a helper.**
+
+- `PluginManager::create` is the one place plug-ins are made. With the
+  switch on, it returns a **stand-in** (`kal::PluginApart`, a
+  `juce::AudioPluginInstance` like any other device), and the real plug-in
+  is made in a **helper**: Kalibre's own program started again, as the
+  scanner is (0047), `Kalibre --kalibre-plugin …`. Everything else in
+  Kalibre (engine, controller, views, tests) sees a plug-in as before.
+  That's what makes parity provable: the same tests run both ways.
+- **The sound** goes through shared memory: for each block the stand-in
+  writes the inputs, MIDI, parameter changes and the transport, wakes the
+  helper, and waits for its answer, which carries the outputs, the MIDI it
+  sent, parameters it moved and any latency change. No latency added: the
+  answer is used in the same block, as now.
+- **The audio thread never waits past a deadline.** If the answer isn't in
+  by then (a fraction of the block), the block is silence from that
+  plug-in, counted as late in its track's load (0038), and the late answer
+  is thrown away by its number. A helper that has gone is noticed at once.
+- **A crash only stops that plug-in.** Its sound stops; the message line
+  says which plug-in stopped and offers **Load Again**, which starts a new
+  helper with the state Kalibre last kept. The helper leaves its own crash
+  report naming the plug-in (0073).
+- **Control**: states, programs, the parameter list, names and latency go
+  through a second, ordinary channel (a stream, not real time). Parameter
+  values are mirrored in shared memory, so Kalibre reads them without
+  asking and a plug-in's own knob turns reach automation and last touched.
+- **Windows**: the window must look and behave as it does now, in the rack
+  and in its own window. Per system: on Windows, the helper's window is a
+  child of Kalibre's (Win32 allows a parent in another process); on Linux,
+  reparented (X11 allows it); on the Mac, which doesn't, the helper's
+  window sits exactly over the rack's space and moves with Kalibre's window.
+  Prototyped and judged by hand on the Mac before any plug-in's window goes
+  apart; until it passes, a plug-in with its window open can stay together.
+- **Kalibre's own hosting** of VST3 and AU, straight on the standards, is
+  built inside the helper, where JUCE's hosting in the same helper is the
+  reference it's proved against. ARA, which needs the plug-in to read
+  Kalibre's audio, goes apart last, through the ARA SDK's own IPC.
+- **Who shares a helper**: each plug-in in its own by default (safest);
+  later, by developer, or all together, as the musician chooses. Each
+  helper costs memory; the benchmark measures how much.
+- **Switches**: `KALIBRE_PLUGINS_APART` (`none`, the default, or `all`) for
+  the whole app, and in time a per-plug-in **Run Apart** in the Plug-in
+  Manager. CI runs the app tests and the benchmark both ways once the
+  stand-in exists.
+- **The layers, built and proved one at a time**: (1) the channel between
+  the processes (`kf::apart`: shared memory, the doorbells, the helper
+  process): this decision's first code; (2) the helper and the stand-in for
+  sound, MIDI, parameters and states, proved with Kalibre's built-in
+  devices (Kalibre Synth apart and together must cancel, bit for bit);
+  (3) windows, per system; (4) crashes and Load Again; (5) shared helpers,
+  the audio workgroup across processes on the Mac, and the parallel graph
+  starting a helper's block and doing other work while it runs; (6)
+  Kalibre's own VST3 and AU hosting in the helper; (7) ARA.
+
+## Consequences
+
+- Nothing changes for the musician until the switch is on: the default is
+  JUCE's way, in Kalibre's process, as now (the parity aim).
+- Each block of a plug-in apart costs a round trip between processes:
+  `kf::apart`'s tests measure it on each system, and it's in the
+  benchmark. At 64 samples a block is 1,333 us.
+- A thread waiting for a helper is idle: layer (5) gives it other work.
+- The full design, the parity list (every feature above, how it's checked,
+  its state) and what to do when it goes wrong:
+  `docs/framework/plugins-apart.md`; the channel's own page,
+  `docs/framework/apart-channel.md`.

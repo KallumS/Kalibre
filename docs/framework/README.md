@@ -36,6 +36,8 @@ judged against those five, and each has measures in the
 | --- | --- | --- | --- |
 | Folders: where Kalibre keeps its files | [folders.md](folders.md) | `Source/Framework/Folders.*` | Kalibre's own; JUCE only builds the path |
 | The benchmark | [benchmark.md](benchmark.md) | `tools/Bench.cpp` | Runs on CI for every build (0191) |
+| Plug-ins apart (stage 1) | [plugins-apart.md](plugins-apart.md) | to come | Designed (0192); layer 1 of 7 done |
+| The channel between processes | [apart-channel.md](apart-channel.md) | `Source/Framework/Apart.*` | Kalibre's own, no JUCE; tested; not used yet |
 
 As stages start, a row is added here for each part.
 
@@ -49,10 +51,14 @@ suspect and how to find out. Start there.
 
 - `Source/Framework/`: the framework, namespace `kf`. It may use JUCE while
   a part is half-way (a part says so on its page), never `Source/App` or
-  `Source/Engine`: the framework is below them.
+  `Source/Engine`: the framework is below them. Parts with no JUCE build
+  into the `KalibreFramework` library, which the core build has too, so
+  their tests run with the core tests in seconds; parts that use JUCE
+  build into `KalibreApp`.
 - A part is one header saying what it does, in words, at the top (as
-  `Folders.h` does), its `.cpp` files, its tests in `Tests/Framework/` once
-  it has some that need no app, and its page here.
+  `Folders.h` and `Apart.h` do), its `.cpp` files, its tests in
+  `Tests/Framework/` (in `KalibreTests`) when they need no JUCE, and its
+  page here.
 - While a part replaces something of JUCE's, both stay, behind a switch
   named on the part's page, until Kalibre's own has passed every test and
   measure on all three systems (the parity aim above). The page records

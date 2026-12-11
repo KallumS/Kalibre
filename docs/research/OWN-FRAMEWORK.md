@@ -150,7 +150,14 @@ UAT songs measured too (they need plug-ins CI doesn't have), and a check on
 CI that fails a build that's much slower, once there are enough runs to know
 how much the numbers wander.
 
-### Stage 1. Plug-ins in their own process (L): the biggest gain
+### Stage 1. Plug-ins in their own process (L): the biggest gain. Started 11 December (0192)
+
+Designed in decision 0192, in seven layers, followed in
+[`docs/framework/plugins-apart.md`](../framework/plugins-apart.md) with its
+parity list. Layer 1, the channel between Kalibre and a helper, is done:
+a block's round trip is 29 us typically and 114 us at worst on the
+musician's M1, with real-time threads.
+
 
 Each plug-in (or each player, as the musician chooses) runs in a helper
 process, as the scanner already does (0047); sound and MIDI pass through

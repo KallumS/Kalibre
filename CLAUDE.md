@@ -70,6 +70,7 @@ fixes Kalibre learns may be its too.
 Kalibre's own framework, in place of JUCE: the plan
 (`docs/research/OWN-FRAMEWORK.md`) and stage 0 (0191: KalibreBench,
 `kf::folders`, the manual in `docs/framework/`), on `claude/framework-stage-0`;
+stage 1, plug-ins apart (0192: layer 1, `kf::apart`, done), on `claude/framework-stage-1`;
 its record is [`docs/sessions/2026-12-11-framework.md`](docs/sessions/2026-12-11-framework.md).
 
 ## Working in it

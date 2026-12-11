@@ -22,6 +22,9 @@ Before anything else, get:
 | --- | --- | --- |
 | Kalibre quit, the report's stack is inside a plug-in's library | The plug-in, and how Kalibre gave it its state or window | The patch or state Kalibre wrote (Build 489's SINE crash, 0190). Stage 1 will keep these from taking Kalibre down. |
 | Kalibre quit, the stack is in `kf::` | That part | Its page's "When it goes wrong" |
+| A plug-in apart went silent; the message line says it stopped | Its helper crashed or was ended | [plugins-apart.md](plugins-apart.md), [apart-channel.md](apart-channel.md): its crash report, Load Again |
+| A plug-in apart drops out now and then | Its answers miss the block's deadline | [apart-channel.md](apart-channel.md): is the helper's thread real-time? |
+| Helpers left running after Kalibre quit | A helper not waiting on its doorbell | [apart-channel.md](apart-channel.md) |
 | Settings, plug-in list or autosaves missing or not where expected | Folders | [folders.md](folders.md): is `KALIBRE_FOLDERS` set? |
 | Clicks, dropouts, the load meter high | The engine (stage 2) | The [benchmark](benchmark.md)'s `audio.*` and `automated.*` for that build against the last; Kalibre's own load per track (0038) |
 | A click when adding a track or plug-in while playing | The engine's rebuild | `change.worstBlock` in the [benchmark](benchmark.md) |

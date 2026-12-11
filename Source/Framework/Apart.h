@@ -1,0 +1,258 @@
+/*
+    kf::apart - the channel between Kalibre and a helper process (decision
+    0192, layer 1 of stage 1). docs/framework/apart-channel.md explains it in
+    full, with what to do when it goes wrong.
+
+    Stage 1 runs each plug-in in a helper process, so a plug-in's crash is
+    the helper's, not Kalibre's. For every block of sound the two processes
+    meet here:
+
+        Kalibre (the audio thread)              the helper
+        -------------------------               ----------
+        writes the block into Memory
+        Caller::call (deadline)  --- ring --->  Answerer::next() returns it
+                                                plays the block, writes it back
+        ...waits, never past the deadline <---  Answerer::answered()
+        reads the answer, or plays silence
+
+    - Memory: a piece of memory both processes see (shared memory).
+    - Doorbell: one process wakes the other, and the one waiting learns at
+      once if the other has gone (crashed or quit).
+    - Helper: the helper process, started with the memory and doorbells
+      handed to it, and nothing else of Kalibre's.
+    - Caller / Answerer: the numbered request and answer in the memory's
+      header, so a late answer is never taken for the next block's.
+
+    No JUCE, no allocation and no locks in Caller::call or Answerer::next and
+    answered (the audio thread's side): atomics, a short spin, then the
+    system's own wait with a timeout. Making Memory, Doorbells and Helpers
+    allocates, and is done off the audio thread.
+
+    Mac and Linux: shared memory from shm_open (its name removed at once, so
+    nothing is left behind after a crash), doorbells are pipes, the helper is
+    started with posix_spawn and finds them at fixed descriptors (3 the
+    memory, 4 its bell, 5 Kalibre's). Windows: a file mapping, auto-reset
+    events, CreateProcess with the handles' numbers on its command line.
+*/
+
+#pragma once
+
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace kf::apart
+{
+#if defined (_WIN32)
+using NativeHandle = void*;           // a HANDLE
+#else
+using NativeHandle = int;             // a file descriptor
+#endif
+
+//==============================================================================
+// A piece of memory both processes see.
+class Memory
+{
+public:
+    Memory() = default;
+    ~Memory();
+    Memory (Memory&&) noexcept;
+    Memory& operator= (Memory&&) noexcept;
+    Memory (const Memory&) = delete;
+    Memory& operator= (const Memory&) = delete;
+
+    // Made by Kalibre, `bytes` long, filled with zeros. Invalid (and `error` says why) if it couldn't be.
+    static Memory create (size_t bytes, std::string& error);
+    // In the helper, from what Kalibre handed it.
+    static Memory adopt (NativeHandle, size_t bytes, std::string& error);
+
+    bool valid() const { return data_ != nullptr; }
+    void* data() const { return data_; }
+    size_t size() const { return size_; }
+    NativeHandle handle() const { return handle_; }
+
+private:
+    void release();
+    void* data_ = nullptr;
+    size_t size_ = 0;
+#if defined (_WIN32)
+    NativeHandle handle_ = nullptr;
+#else
+    NativeHandle handle_ = -1;
+#endif
+};
+
+//==============================================================================
+// One way: one process rings, the other waits for it.
+class Doorbell
+{
+public:
+    enum class Heard { Rang, TimedOut, Gone };
+
+    Doorbell() = default;
+    ~Doorbell();
+    Doorbell (Doorbell&&) noexcept;
+    Doorbell& operator= (Doorbell&&) noexcept;
+    Doorbell (const Doorbell&) = delete;
+    Doorbell& operator= (const Doorbell&) = delete;
+
+    static Doorbell create (std::string& error);
+    // In the helper: the end it was handed (it either rings or waits, not both).
+    static Doorbell adoptRinging (NativeHandle);
+    static Doorbell adoptWaiting (NativeHandle, NativeHandle otherProcess = {});
+
+    bool valid() const;
+    // Never blocks. Safe on the audio thread.
+    void ring();
+    // Waits up to `micros` (0: only looks). Gone when the process that rings it has gone.
+    Heard wait (int64_t micros);
+
+    // After the helper is started, Kalibre lets go of the end the helper uses,
+    // so the helper's going is heard (Mac and Linux; on Windows, the process).
+    void keepOnlyRinging();
+    void keepOnlyWaiting();
+    void watchProcess (NativeHandle process);   // Windows: Gone when it ends
+
+    NativeHandle ringEnd() const { return ringEnd_; }
+    NativeHandle waitEnd() const { return waitEnd_; }
+
+private:
+    void release();
+#if defined (_WIN32)
+    NativeHandle ringEnd_ = nullptr, waitEnd_ = nullptr, process_ = nullptr;   // one event, both ends
+#else
+    NativeHandle ringEnd_ = -1, waitEnd_ = -1;
+#endif
+};
+
+//==============================================================================
+// The helper process.
+class Helper
+{
+public:
+    Helper() = default;
+    ~Helper();   // stops it if it's still running
+    Helper (Helper&&) noexcept;
+    Helper& operator= (Helper&&) noexcept;
+    Helper (const Helper&) = delete;
+    Helper& operator= (const Helper&) = delete;
+
+    // Starts `program` with `arguments`, handing it the memory and the two
+    // doorbells (it rings `toKalibre` and waits on `toHelper`). On Mac and Linux
+    // they arrive as descriptors 3, 4 and 5; on Windows their numbers follow
+    // `arguments` on the command line (handedOver() reads them either way).
+    // Once it's started, Kalibre keeps only its own ends of the doorbells, so
+    // the helper's going is heard on `toKalibre`.
+    static Helper start (const std::string& program, const std::vector<std::string>& arguments,
+                         const Memory&, Doorbell& toHelper, Doorbell& toKalibre, std::string& error);
+
+    bool started() const;
+    bool running();                 // not on the audio thread: it asks the system
+    void stop();                    // asks it to end at once; waits until it has
+    int exitCode();                 // once ended: its code, or minus the signal that ended it
+    NativeHandle process() const;   // Windows: the process handle; elsewhere -1
+
+private:
+#if defined (_WIN32)
+    NativeHandle process_ = nullptr;
+#else
+    int pid_ = -1;
+#endif
+    int exit_ = 0;
+    bool ended_ = false;
+};
+
+// In the helper: the memory and doorbells Kalibre handed over. Mac and Linux:
+// descriptors 3, 4, 5 (`args` unused); Windows: the last four arguments
+// (memory, its bell, Kalibre's bell, Kalibre's process).
+struct HandedOver
+{
+    NativeHandle memory {}, toHelper {}, toKalibre {}, kalibre {};
+};
+HandedOver handedOver (const std::vector<std::string>& args);
+
+// This program's own path, to start it again as a helper.
+std::string thisProgram();
+
+//==============================================================================
+// The numbered call and answer, at the start of the shared memory. 64 bytes,
+// so the payload after it starts on a cache line of its own.
+struct alignas (64) Header
+{
+    static constexpr uint32_t expectedMagic = 0x4b414c42;   // "KALB"
+    static constexpr uint32_t currentVersion = 1;
+
+    uint32_t magic = 0, version = 0;
+    std::atomic<uint32_t> request { 0 };   // written by Kalibre: the call's number
+    std::atomic<uint32_t> answer { 0 };    // written by the helper: the number it has answered
+    std::atomic<uint32_t> helperReady { 0 };
+    std::atomic<uint32_t> stop { 0 };      // Kalibre asks the helper to end
+};
+static_assert (std::atomic<uint32_t>::is_always_lock_free, "the header's numbers must work across processes");
+static_assert (sizeof (Header) == 64);
+
+inline Header& headerOf (const Memory& m) { return *static_cast<Header*> (m.data()); }
+inline void* payloadOf (const Memory& m) { return static_cast<char*> (m.data()) + sizeof (Header); }
+inline size_t payloadSize (const Memory& m) { return m.size() > sizeof (Header) ? m.size() - sizeof (Header) : 0; }
+
+// Kalibre's side.
+class Caller
+{
+public:
+    Caller (Memory&, Doorbell& toHelper, Doorbell& toKalibre);
+
+    enum class Result { Answered, Late, Gone };
+    // Rings, then waits for this call's answer until `deadlineMicros` from now:
+    // spins for the first `spinMicros` (the answer is often that quick), then
+    // waits on the doorbell. Late: no answer in time (the block is silence;
+    // the answer, when it comes, is ignored). Gone: the helper has ended.
+    // Safe on the audio thread.
+    Result call (int64_t deadlineMicros, int64_t spinMicros = 20);
+    uint32_t lastCall() const { return number; }
+
+    // Not on the audio thread: waits until the helper says it's ready, or has gone.
+    Result waitForHelper (int64_t timeoutMicros);
+    // Asks the helper to end (it finishes the call it's in).
+    void askToStop();
+
+private:
+    Header& header;
+    Doorbell& toHelper;
+    Doorbell& toKalibre;
+    uint32_t number = 0;
+};
+
+// The helper's side.
+class Answerer
+{
+public:
+    Answerer (Memory&, Doorbell& toHelper, Doorbell& toKalibre);
+
+    enum class Next { Call, Stop, Gone };
+    // Waits for Kalibre's next call; Stop when asked to end, Gone when Kalibre has.
+    Next next();
+    uint32_t current() const { return number; }
+    // The call's answer is in the memory.
+    void answered();
+    // Once, when the helper is ready for calls.
+    void ready();
+
+private:
+    Header& header;
+    Doorbell& toHelper;
+    Doorbell& toKalibre;
+    uint32_t number = 0;
+};
+
+// The time now in microseconds, from a clock that never goes back.
+int64_t nowMicros();
+
+// Makes the calling thread a real-time one, as the audio thread is, for
+// blocks of `periodMicros`: the helper's thread that plays the plug-in calls
+// it, so the system wakes it at once when Kalibre rings. False if the system
+// refused (Linux without the right to; the thread carries on as it was).
+// Mac: a time-constraint policy; Linux: SCHED_FIFO; Windows: time-critical priority.
+bool makeRealtime (int64_t periodMicros);
+} // namespace kf::apart

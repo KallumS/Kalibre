@@ -11,6 +11,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 11 December 2026
 
+- New: stage 1 of Kalibre's own framework designed (0192): each plug-in in a
+  helper process of its own, behind a stand-in, so a plug-in's crash stops
+  only its sound; in seven layers, with a parity list
+  (`docs/framework/plugins-apart.md`). Its first layer, `kf::apart`, the
+  channel a block of sound goes through between Kalibre and a helper, made
+  and tested (`docs/framework/apart-channel.md`). Nothing in Kalibre uses it
+  yet.
 - New: Kalibre's own framework begun (0191, stage 0 of
   `docs/research/OWN-FRAMEWORK.md`), with its manual in `docs/framework/`:
   a page for every part, a template, and where to look when something
