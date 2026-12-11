@@ -2323,6 +2323,9 @@ TEST ("dawproject: several files' tracks imported at once, one undo step, turned
     CHECK_EQ (c.project.tracks.size(), size_t (1));
 
     // Turned on, with Load Instruments Only When Needed: nothing chosen, so none of them loads.
+    // (The piano chosen again: undone, the tracks chosen above are gone, and their numbers come back.)
+    c.selectedTracks = { piano };
+    c.focusTrack = piano;
     c.setAdaptiveLoading (true);
     CHECK (c.importDawProjectTracks (Array<File> { strings, brass }, false));
     for (auto& t : c.project.tracks)
