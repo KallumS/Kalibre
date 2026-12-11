@@ -11,6 +11,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 11 December 2026
 
+- Begun, plug-ins apart layer 6 (0192): Kalibre's own VST3 hosting,
+  straight on the VST3 standard (`Source/Engine/Vst3Host.*`), not used
+  yet. A test plug-in the build makes and never installs (Kalibre Test
+  Plugin, VST3 and on the Mac AU) plays the same through it and through
+  JUCE's hosting, bit for bit: sound, notes, MIDI out, controllers, knobs
+  moved, the song's position, latency, a sidechain, a second output,
+  programs, and its state, kept as the same bytes by both.
 - Faster, with plug-ins apart (the switch, off by default, 0192):
   plug-ins apart beside each other play at the same time, a block with
   automation goes to a helper in one call instead of sixteen, and waiting

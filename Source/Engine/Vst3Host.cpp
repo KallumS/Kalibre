@@ -1,0 +1,1112 @@
+#include "Vst3Host.h"
+
+#include <pluginterfaces/base/funknown.h>
+#include <pluginterfaces/base/ibstream.h>
+#include <pluginterfaces/base/ipluginbase.h>
+#include <pluginterfaces/vst/ivstaudioprocessor.h>
+#include <pluginterfaces/vst/ivstcomponent.h>
+#include <pluginterfaces/vst/ivsteditcontroller.h>
+#include <pluginterfaces/vst/ivstevents.h>
+#include <pluginterfaces/vst/ivsthostapplication.h>
+#include <pluginterfaces/vst/ivstmessage.h>
+#include <pluginterfaces/vst/ivstmidicontrollers.h>
+#include <pluginterfaces/vst/ivstparameterchanges.h>
+#include <pluginterfaces/vst/ivstprocesscontext.h>
+#include <pluginterfaces/vst/ivstunits.h>
+#include <pluginterfaces/vst/vstspeaker.h>
+
+#if JUCE_MAC
+ #include <CoreFoundation/CoreFoundation.h>
+#elif JUCE_WINDOWS
+ #include <windows.h>
+#else
+ #include <dlfcn.h>
+ #include <sys/utsname.h>
+#endif
+
+#include <array>
+#include <atomic>
+#include <optional>
+#include <cstring>
+#include <map>
+#include <mutex>
+#include <variant>
+#include <vector>
+
+using namespace juce;
+using namespace Steinberg;
+
+namespace kal::vst3
+{
+namespace
+{
+// The standard's own sized types (JUCE has the same names, the same sizes).
+using Steinberg::int8;
+using Steinberg::uint8;
+using Steinberg::int16;
+using Steinberg::uint16;
+using Steinberg::int32;
+using Steinberg::uint32;
+using Steinberg::int64;
+using Steinberg::uint64;
+
+//==============================================================================
+// Interfaces by their ids (the SDK's own TUIDs; nothing that needs JUCE's definitions).
+bool same (const TUID a, const TUID b) { return std::memcmp (a, b, sizeof (TUID)) == 0; }
+
+template <class T>
+IPtr<T> query (FUnknown* from, const TUID iid)
+{
+    void* p = nullptr;
+    if (from != nullptr && from->queryInterface (iid, &p) == kResultOk && p != nullptr) return owned (static_cast<T*> (p));
+    return {};
+}
+
+String text (const Vst::TChar* s) { return String (CharPointer_UTF16 (reinterpret_cast<const CharPointer_UTF16::CharType*> (s))); }
+
+void toTChars (const String& s, Vst::String128 out)
+{
+    const auto u = s.toUTF16();
+    size_t i = 0;
+    for (auto p = u; ! p.isEmpty() && i < 127; ++p) out[i++] = (Vst::TChar) *p;
+    out[i] = 0;
+}
+
+// A host object: counted, deleted at the last release.
+template <class... Interfaces>
+struct Counted : public Interfaces...
+{
+    std::atomic<uint32> refs { 1 };
+    virtual ~Counted() = default;
+    uint32 PLUGIN_API addRef() override { return ++refs; }
+    uint32 PLUGIN_API release() override
+    {
+        const auto r = --refs;
+        if (r == 0) delete this;
+        return r;
+    }
+};
+
+#define KALIBRE_VST3_QUERY(...) \
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override \
+    { \
+        for (auto& [id, p] : std::initializer_list<std::pair<const int8*, void*>> { __VA_ARGS__ }) \
+            if (same (iid, id)) { *obj = p; addRef(); return kResultOk; } \
+        *obj = nullptr; \
+        return kNoInterface; \
+    }
+
+//==============================================================================
+// What a host hands to the plug-in to fill or read.
+struct Stream final : public Counted<IBStream>
+{
+    std::vector<char> bytes;
+    int64 pos = 0;
+    KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<IBStream*> (this) }, { IBStream_iid, static_cast<IBStream*> (this) })
+
+    tresult PLUGIN_API read (void* buffer, int32 n, int32* done) override
+    {
+        const auto count = (int32) jlimit<int64> (0, (int64) bytes.size() - pos, (int64) n);
+        if (count > 0) std::memcpy (buffer, bytes.data() + pos, (size_t) count);
+        pos += count;
+        if (done != nullptr) *done = count;
+        return kResultOk;
+    }
+    tresult PLUGIN_API write (void* buffer, int32 n, int32* done) override
+    {
+        if (n < 0) return kInvalidArgument;
+        if ((size_t) (pos + n) > bytes.size()) bytes.resize ((size_t) (pos + n));
+        std::memcpy (bytes.data() + pos, buffer, (size_t) n);
+        pos += n;
+        if (done != nullptr) *done = n;
+        return kResultOk;
+    }
+    tresult PLUGIN_API seek (int64 to, int32 mode, int64* result) override
+    {
+        const int64 base = mode == kIBSeekSet ? 0 : mode == kIBSeekCur ? pos : (int64) bytes.size();
+        pos = jmax<int64> (0, base + to);
+        if (result != nullptr) *result = pos;
+        return kResultOk;
+    }
+    tresult PLUGIN_API tell (int64* result) override { if (result != nullptr) *result = pos; return kResultOk; }
+};
+
+struct Attributes final : public Counted<Vst::IAttributeList>
+{
+    std::map<std::string, std::variant<int64, double, std::u16string, std::vector<char>>> values;
+    KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<Vst::IAttributeList*> (this) }, { Vst::IAttributeList_iid, static_cast<Vst::IAttributeList*> (this) })
+
+    tresult PLUGIN_API setInt (AttrID id, int64 v) override { values[id] = v; return kResultOk; }
+    tresult PLUGIN_API getInt (AttrID id, int64& v) override
+    {
+        auto it = values.find (id);
+        if (it == values.end() || ! std::holds_alternative<int64> (it->second)) return kResultFalse;
+        v = std::get<int64> (it->second);
+        return kResultOk;
+    }
+    tresult PLUGIN_API setFloat (AttrID id, double v) override { values[id] = v; return kResultOk; }
+    tresult PLUGIN_API getFloat (AttrID id, double& v) override
+    {
+        auto it = values.find (id);
+        if (it == values.end() || ! std::holds_alternative<double> (it->second)) return kResultFalse;
+        v = std::get<double> (it->second);
+        return kResultOk;
+    }
+    tresult PLUGIN_API setString (AttrID id, const Vst::TChar* s) override
+    {
+        values[id] = std::u16string (reinterpret_cast<const char16_t*> (s));
+        return kResultOk;
+    }
+    tresult PLUGIN_API getString (AttrID id, Vst::TChar* s, uint32 bytes) override
+    {
+        auto it = values.find (id);
+        if (it == values.end() || ! std::holds_alternative<std::u16string> (it->second) || bytes < sizeof (Vst::TChar)) return kResultFalse;
+        const auto& v = std::get<std::u16string> (it->second);
+        const size_t n = jmin (v.size(), (size_t) bytes / sizeof (Vst::TChar) - 1);
+        std::memcpy (s, v.data(), n * sizeof (Vst::TChar));
+        s[n] = 0;
+        return kResultOk;
+    }
+    tresult PLUGIN_API setBinary (AttrID id, const void* d, uint32 n) override
+    {
+        values[id] = std::vector<char> (static_cast<const char*> (d), static_cast<const char*> (d) + n);
+        return kResultOk;
+    }
+    tresult PLUGIN_API getBinary (AttrID id, const void*& d, uint32& n) override
+    {
+        auto it = values.find (id);
+        if (it == values.end() || ! std::holds_alternative<std::vector<char>> (it->second)) return kResultFalse;
+        const auto& v = std::get<std::vector<char>> (it->second);
+        d = v.data();
+        n = (uint32) v.size();
+        return kResultOk;
+    }
+};
+
+struct Message final : public Counted<Vst::IMessage>
+{
+    std::string id;
+    IPtr<Attributes> attributes = owned (new Attributes());
+    KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<Vst::IMessage*> (this) }, { Vst::IMessage_iid, static_cast<Vst::IMessage*> (this) })
+    FIDString PLUGIN_API getMessageID() override { return id.c_str(); }
+    void PLUGIN_API setMessageID (FIDString s) override { id = s != nullptr ? s : ""; }
+    Vst::IAttributeList* PLUGIN_API getAttributes() override { return attributes.get(); }
+};
+
+struct HostApplication final : public Counted<Vst::IHostApplication>
+{
+    KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<Vst::IHostApplication*> (this) }, { Vst::IHostApplication_iid, static_cast<Vst::IHostApplication*> (this) })
+    tresult PLUGIN_API getName (Vst::String128 name) override { toTChars ("Kalibre", name); return kResultOk; }
+    tresult PLUGIN_API createInstance (TUID cid, TUID iid, void** obj) override
+    {
+        *obj = nullptr;
+        if (same (cid, Vst::IMessage_iid) && same (iid, Vst::IMessage_iid)) { *obj = static_cast<Vst::IMessage*> (new Message()); return kResultOk; }
+        if (same (cid, Vst::IAttributeList_iid) && same (iid, Vst::IAttributeList_iid)) { *obj = static_cast<Vst::IAttributeList*> (new Attributes()); return kResultOk; }
+        return kNotImplemented;
+    }
+};
+
+//==============================================================================
+// Parameter changes and events for one block: made room for once, never allocated while playing.
+struct Queue final : public Counted<Vst::IParamValueQueue>
+{
+    Vst::ParamID id = 0;
+    std::vector<std::pair<int32, Vst::ParamValue>> points;
+    Queue() { points.reserve (64); }
+    KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<Vst::IParamValueQueue*> (this) }, { Vst::IParamValueQueue_iid, static_cast<Vst::IParamValueQueue*> (this) })
+    Vst::ParamID PLUGIN_API getParameterId() override { return id; }
+    int32 PLUGIN_API getPointCount() override { return (int32) points.size(); }
+    tresult PLUGIN_API getPoint (int32 i, int32& offset, Vst::ParamValue& v) override
+    {
+        if (i < 0 || i >= (int32) points.size()) return kResultFalse;
+        offset = points[(size_t) i].first;
+        v = points[(size_t) i].second;
+        return kResultOk;
+    }
+    tresult PLUGIN_API addPoint (int32 offset, Vst::ParamValue v, int32& index) override
+    {
+        if (points.size() == points.capacity()) return kResultFalse;
+        index = (int32) points.size();
+        points.emplace_back (offset, v);
+        return kResultOk;
+    }
+};
+
+struct Changes final : public Counted<Vst::IParameterChanges>
+{
+    std::vector<IPtr<Queue>> queues;
+    int32 used = 0;
+    void makeRoom (int n) { while ((int) queues.size() < n) queues.push_back (owned (new Queue())); }
+    void clear() { for (int32 i = 0; i < used; ++i) queues[(size_t) i]->points.clear(); used = 0; }
+    KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<Vst::IParameterChanges*> (this) }, { Vst::IParameterChanges_iid, static_cast<Vst::IParameterChanges*> (this) })
+    int32 PLUGIN_API getParameterCount() override { return used; }
+    Vst::IParamValueQueue* PLUGIN_API getParameterData (int32 i) override { return i >= 0 && i < used ? queues[(size_t) i].get() : nullptr; }
+    Vst::IParamValueQueue* PLUGIN_API addParameterData (const Vst::ParamID& id, int32& index) override
+    {
+        for (int32 i = 0; i < used; ++i)
+            if (queues[(size_t) i]->id == id) { index = i; return queues[(size_t) i].get(); }
+        if (used >= (int32) queues.size()) return nullptr;
+        index = used;
+        auto& q = queues[(size_t) used++];
+        q->id = id;
+        q->points.clear();
+        return q.get();
+    }
+};
+
+struct Events final : public Counted<Vst::IEventList>
+{
+    std::vector<Vst::Event> events;
+    Events() { events.reserve (2048); }
+    KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<Vst::IEventList*> (this) }, { Vst::IEventList_iid, static_cast<Vst::IEventList*> (this) })
+    int32 PLUGIN_API getEventCount() override { return (int32) events.size(); }
+    tresult PLUGIN_API getEvent (int32 i, Vst::Event& e) override
+    {
+        if (i < 0 || i >= (int32) events.size()) return kResultFalse;
+        e = events[(size_t) i];
+        return kResultOk;
+    }
+    tresult PLUGIN_API addEvent (Vst::Event& e) override
+    {
+        if (events.size() == events.capacity()) return kResultFalse;
+        events.push_back (e);
+        return kResultOk;
+    }
+};
+
+//==============================================================================
+// The plug-in's file, loaded once a process and kept (a module unloaded while
+// anything of it lives crashes; JUCE's hosting keeps them too).
+using GetFactory = IPluginFactory* (PLUGIN_API*)();
+
+struct Module
+{
+    IPtr<IPluginFactory> factory;
+    String error;
+};
+
+Module& moduleFor (const String& path)
+{
+    static std::mutex lock;
+    static std::map<String, Module> loaded;
+    std::lock_guard<std::mutex> l (lock);
+    auto [it, fresh] = loaded.try_emplace (path);
+    auto& m = it->second;
+    if (! fresh) return m;
+    GetFactory get = nullptr;
+   #if JUCE_MAC
+    auto url = CFURLCreateFromFileSystemRepresentation (nullptr, (const UInt8*) path.toRawUTF8(), (CFIndex) path.getNumBytesAsUTF8(), true);
+    CFBundleRef bundle = url != nullptr ? CFBundleCreate (nullptr, url) : nullptr;
+    if (url != nullptr) CFRelease (url);
+    if (bundle == nullptr || ! CFBundleLoadExecutable (bundle)) { m.error = "its file couldn't be loaded"; return m; }
+    using Entry = bool (*) (CFBundleRef);
+    auto entry = (Entry) CFBundleGetFunctionPointerForName (bundle, CFSTR ("bundleEntry"));
+    if (entry == nullptr) entry = (Entry) CFBundleGetFunctionPointerForName (bundle, CFSTR ("BundleEntry"));
+    if (entry != nullptr && ! entry (bundle)) { m.error = "it wouldn't start (bundleEntry)"; return m; }
+    get = (GetFactory) CFBundleGetFunctionPointerForName (bundle, CFSTR ("GetPluginFactory"));
+   #elif JUCE_WINDOWS
+    File f (path);
+    if (f.isDirectory())
+    {
+       #if defined (_M_ARM64) || defined (__aarch64__)
+        const char* arch = "arm64-win";
+       #else
+        const char* arch = "x86_64-win";
+       #endif
+        f = f.getChildFile ("Contents").getChildFile (arch).getChildFile (f.getFileName());
+    }
+    HMODULE dll = LoadLibraryW (f.getFullPathName().toWideCharPointer());
+    if (dll == nullptr) { m.error = "its file couldn't be loaded"; return m; }
+    using Entry = bool (PLUGIN_API*)();
+    if (auto entry = (Entry) GetProcAddress (dll, "InitDll"); entry != nullptr && ! entry()) { m.error = "it wouldn't start (InitDll)"; return m; }
+    get = (GetFactory) GetProcAddress (dll, "GetPluginFactory");
+   #else
+    File f (path);
+    if (f.isDirectory())
+    {
+        utsname u {};
+        uname (&u);
+        f = f.getChildFile ("Contents").getChildFile (String (u.machine) + "-linux").getChildFile (f.getFileNameWithoutExtension() + ".so");
+    }
+    void* so = dlopen (f.getFullPathName().toRawUTF8(), RTLD_LAZY | RTLD_LOCAL);
+    if (so == nullptr) { m.error = String ("its file couldn't be loaded: ") + dlerror(); return m; }
+    using Entry = bool (*) (void*);
+    if (auto entry = (Entry) dlsym (so, "ModuleEntry"); entry != nullptr && ! entry (so)) { m.error = "it wouldn't start (ModuleEntry)"; return m; }
+    get = (GetFactory) dlsym (so, "GetPluginFactory");
+   #endif
+    if (get == nullptr) { m.error = "it isn't a VST3 (no GetPluginFactory)"; return m; }
+    m.factory = owned (get());
+    if (m.factory == nullptr) m.error = "it gave no factory";
+    return m;
+}
+
+//==============================================================================
+std::optional<AudioChannelSet> channelSetOf (Vst::SpeakerArrangement a)
+{
+    if (a == Vst::SpeakerArr::kMono) return AudioChannelSet::mono();
+    if (a == Vst::SpeakerArr::kStereo) return AudioChannelSet::stereo();
+    if (a == 0) return AudioChannelSet::disabled();
+    return AudioChannelSet::discreteChannels (Vst::SpeakerArr::getChannelCount (a));
+}
+
+std::optional<Vst::SpeakerArrangement> arrangementOf (const AudioChannelSet& s)
+{
+    if (s.isDisabled()) return Vst::SpeakerArrangement (0);
+    if (s == AudioChannelSet::mono()) return Vst::SpeakerArr::kMono;
+    if (s == AudioChannelSet::stereo()) return Vst::SpeakerArr::kStereo;
+    return {};   // surround layouts: not yet
+}
+
+class Instance;
+
+//==============================================================================
+// The plug-in's knob or button turned in its own window: told to Kalibre.
+struct Handler final : public Counted<Vst::IComponentHandler>
+{
+    Instance& owner;
+    explicit Handler (Instance& o) : owner (o) {}
+    KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<Vst::IComponentHandler*> (this) }, { Vst::IComponentHandler_iid, static_cast<Vst::IComponentHandler*> (this) })
+    tresult PLUGIN_API beginEdit (Vst::ParamID) override;
+    tresult PLUGIN_API performEdit (Vst::ParamID, Vst::ParamValue) override;
+    tresult PLUGIN_API endEdit (Vst::ParamID) override;
+    tresult PLUGIN_API restartComponent (int32 flags) override;
+};
+
+//==============================================================================
+class Instance final : public AudioPluginInstance, private AsyncUpdater
+{
+public:
+    struct Parameter final : public AudioPluginInstance::Parameter
+    {
+        Instance& owner;
+        const int index;   // in the controller, and in Kalibre's list (the same order as JUCE's)
+        Vst::ParameterInfo info {};
+        Parameter (Instance& o, int i, const Vst::ParameterInfo& p) : owner (o), index (i), info (p) {}
+
+        float getValue() const override { return owner.values[(size_t) index].load (std::memory_order_relaxed); }
+        void setValue (float v) override
+        {
+            owner.values[(size_t) index].store (v, std::memory_order_relaxed);
+            owner.toProcessor[(size_t) index].store (true, std::memory_order_release);
+            // The controller told at once on the message thread, else soon after (as JUCE's hosting).
+            if (auto* mm = MessageManager::getInstanceWithoutCreating(); mm != nullptr && mm->isThisTheMessageThread())
+                owner.controller->setParamNormalized (info.id, v);
+            else
+            {
+                owner.toController[(size_t) index].store (true, std::memory_order_release);
+                owner.triggerAsyncUpdate();
+            }
+        }
+        // From the plug-in itself (its window, or its processor): Kalibre's listeners told.
+        void fromPlugin (float v, bool toProcessor)
+        {
+            const float was = owner.values[(size_t) index].exchange (v, std::memory_order_relaxed);
+            if (toProcessor) owner.toProcessor[(size_t) index].store (true, std::memory_order_release);
+            if (was != v || toProcessor) sendValueChangedMessageToListeners (v);
+        }
+        String getText (float v, int most) const override
+        {
+            Vst::String128 s {};
+            if (owner.controller != nullptr && owner.controller->getParamStringByValue (info.id, v, s) == kResultOk)
+                return text (s).substring (0, most);
+            return AudioPluginInstance::Parameter::getText (v, most);
+        }
+        float getValueForText (const String& t) const override
+        {
+            Vst::String128 s {};
+            toTChars (t, s);
+            Vst::ParamValue v = 0;
+            if (owner.controller != nullptr && owner.controller->getParamValueByString (info.id, s, v) == kResultOk) return (float) v;
+            return AudioPluginInstance::Parameter::getValueForText (t);
+        }
+        float getDefaultValue() const override { return (float) info.defaultNormalizedValue; }
+        String getName (int) const override { return text (info.title); }
+        String getLabel() const override { return text (info.units); }
+        bool isAutomatable() const override { return (info.flags & Vst::ParameterInfo::kCanAutomate) != 0; }
+        int getNumSteps() const override { return info.stepCount == 0 ? AudioProcessor::getDefaultNumParameterSteps() : info.stepCount + 1; }
+        bool isDiscrete() const override { return getNumSteps() != AudioProcessor::getDefaultNumParameterSteps(); }
+        StringArray getAllValueStrings() const override { return {}; }
+        String getParameterID() const override { return String (info.id); }
+    };
+
+    static std::unique_ptr<Instance> make (const PluginDescription& d, String& error)
+    {
+        auto& module = moduleFor (d.fileOrIdentifier);
+        if (module.factory == nullptr) { error = d.name + ": " + module.error; return nullptr; }
+        auto host = owned (new HostApplication());
+        if (auto f3 = query<IPluginFactory3> (module.factory.get(), IPluginFactory3_iid)) f3->setHostContext (static_cast<FUnknown*> (host.get()));
+        // The class: by its name, as JUCE describes it; else the first audio class.
+        PClassInfo chosen {};
+        bool found = false;
+        for (int32 i = 0, n = module.factory->countClasses(); i < n; ++i)
+        {
+            PClassInfo info {};
+            if (module.factory->getClassInfo (i, &info) != kResultOk || std::strcmp (info.category, kVstAudioEffectClass) != 0) continue;
+            if (! found || String (info.name) == d.name) { chosen = info; found = true; }
+            if (String (info.name) == d.name) break;
+        }
+        if (! found) { error = d.name + ": it has no audio class"; return nullptr; }
+        IPtr<Vst::IComponent> component;
+        {
+            void* p = nullptr;
+            if (module.factory->createInstance (chosen.cid, Vst::IComponent_iid, &p) != kResultOk || p == nullptr) { error = d.name + ": it couldn't be made"; return nullptr; }
+            component = owned (static_cast<Vst::IComponent*> (p));
+        }
+        if (component->initialize (static_cast<FUnknown*> (host.get())) != kResultOk) { error = d.name + ": it wouldn't start (initialize)"; return nullptr; }
+        // Its controller: the component itself, or a class of its own.
+        auto controller = query<Vst::IEditController> (component.get(), Vst::IEditController_iid);
+        const bool single = controller != nullptr;
+        if (controller == nullptr)
+        {
+            TUID cid {};
+            if (component->getControllerClassId (cid) == kResultTrue)
+            {
+                void* p = nullptr;
+                if (module.factory->createInstance (cid, Vst::IEditController_iid, &p) == kResultOk && p != nullptr)
+                    controller = owned (static_cast<Vst::IEditController*> (p));
+            }
+        }
+        if (controller == nullptr) { component->terminate(); error = d.name + ": it has no controller"; return nullptr; }
+        if (! single && controller->initialize (static_cast<FUnknown*> (host.get())) != kResultOk)
+        {
+            component->terminate();
+            error = d.name + ": its controller wouldn't start";
+            return nullptr;
+        }
+        auto processor = query<Vst::IAudioProcessor> (component.get(), Vst::IAudioProcessor_iid);
+        if (processor == nullptr) { error = d.name + ": it doesn't process sound"; return nullptr; }
+        return std::unique_ptr<Instance> (new Instance (d, std::move (host), std::move (component), std::move (controller), std::move (processor), single));
+    }
+
+    ~Instance() override
+    {
+        cancelPendingUpdate();
+        const MessageManagerLock lock;
+        deactivate();
+        if (componentPoint != nullptr && controllerPoint != nullptr)
+        {
+            componentPoint->disconnect (controllerPoint.get());
+            controllerPoint->disconnect (componentPoint.get());
+        }
+        controller->setComponentHandler (nullptr);
+        if (! single) controller->terminate();
+        component->terminate();
+    }
+
+    //==========================================================================
+    const String getName() const override { return description.name; }
+    void fillInPluginDescription (PluginDescription& d) const override { d = description; }
+    bool acceptsMidi() const override { return component->getBusCount (Vst::kEvent, Vst::kInput) > 0; }
+    bool producesMidi() const override { return component->getBusCount (Vst::kEvent, Vst::kOutput) > 0; }
+    double getTailLengthSeconds() const override
+    {
+        const auto rate = getSampleRate();
+        const auto tail = processor->getTailSamples();
+        return rate > 0 && tail != Vst::kInfiniteTail ? (double) tail / rate : 0.0;
+    }
+    bool hasEditor() const override { return false; }   // layer 6, later
+    AudioProcessorEditor* createEditor() override { return nullptr; }
+
+    //==========================================================================
+    // As JUCE's hosting does (its prepareToPlay): set up, the buses arranged and
+    // turned on as Kalibre has them, then active and processing.
+    void prepareToPlay (double rate, int block) override
+    {
+        const MessageManagerLock lock;
+        if (active && rate == getSampleRate() && block == getBlockSize()) return;
+        deactivate();
+        Vst::ProcessSetup setup { isNonRealtime() ? Vst::kOffline : Vst::kRealtime, Vst::kSample32, block, rate };
+        processor->setupProcessing (setup);
+        arrange (getBusesLayout());
+        setRateAndBufferSizeDetails (rate, block);
+        for (const bool in : { true, false })
+            for (int i = 0; i < getBusCount (in); ++i)
+                component->activateBus (Vst::kAudio, in ? Vst::kInput : Vst::kOutput, i, getBus (in, i)->isEnabled() ? 1 : 0);
+        setLatencySamples (jmax (0, (int) processor->getLatencySamples()));
+        mapBuses();
+        eventBuses (true);
+        component->setActive (true);
+        processor->setProcessing (true);
+        active = true;
+    }
+    void releaseResources() override { const MessageManagerLock lock; deactivate(); }
+    void reset() override
+    {
+        if (! active) return;
+        processor->setProcessing (false);
+        component->setActive (false);
+        component->setActive (true);
+        processor->setProcessing (true);
+    }
+
+    bool canAddBus (bool) const override { return false; }
+    bool canRemoveBus (bool) const override { return false; }
+    bool isBusesLayoutSupported (const BusesLayout& l) const override
+    {
+        if (active) return true;
+        const auto before = getBusesLayout();
+        const bool ok = tryLayout (l);
+        tryLayout (before);
+        return ok;
+    }
+
+    //==========================================================================
+    void processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi) override
+    {
+        if (! active) return;
+        const int n = buffer.getNumSamples();
+        for (int i = getTotalNumInputChannels(); i < buffer.getNumChannels(); ++i) buffer.clear (i, 0, n);
+        inChanges->clear();
+        outChanges->clear();
+
+        Vst::ProcessData data {};
+        data.processMode = isNonRealtime() ? Vst::kOffline : Vst::kRealtime;
+        data.symbolicSampleSize = Vst::kSample32;
+        data.numSamples = n;
+        data.numInputs = getBusCount (true);
+        data.numOutputs = getBusCount (false);
+        data.inputs = buses (true, buffer);
+        data.outputs = buses (false, buffer);
+        data.inputParameterChanges = inChanges.get();
+        data.outputParameterChanges = outChanges.get();
+        context (getSampleRate());
+        data.processContext = &timing;
+
+        // MIDI as JUCE's hosting turns it into events: a controller the plug-in
+        // maps to a parameter goes as that parameter's change, at its sample.
+        inEvents->events.clear();
+        outEvents->events.clear();
+        int count = 0;
+        if (acceptsMidi())
+            for (const auto m : midi)
+            {
+                if (++count > 2048) break;
+                const auto msg = m.getMessage();
+                if (mapped (msg, m.samplePosition)) continue;
+                if (auto e = eventOf (msg, m.data)) { e->busIndex = 0; e->sampleOffset = m.samplePosition; inEvents->addEvent (*e); }
+            }
+        data.inputEvents = inEvents.get();
+        data.outputEvents = outEvents.get();
+
+        // Kalibre's parameter sets since the last block, at its start (as JUCE's hosting does).
+        for (size_t i = 0; i < parameters.size(); ++i)
+            if (toProcessor[i].exchange (false, std::memory_order_acq_rel))
+            {
+                int32 q = 0;
+                if (auto* queue = inChanges->addParameterData (parameters[i]->info.id, q))
+                {
+                    int32 at = 0;
+                    queue->addPoint (0, values[i].load (std::memory_order_relaxed), at);
+                }
+            }
+
+        processor->process (data);
+
+        // The plug-in's own changes back to Kalibre (and, later, to its window).
+        for (int32 i = 0; i < outChanges->getParameterCount(); ++i)
+            if (auto* queue = outChanges->getParameterData (i))
+            {
+                const int32 points = queue->getPointCount();
+                int32 offset = 0;
+                Vst::ParamValue v = 0;
+                if (points > 0 && queue->getPoint (points - 1, offset, v) == kResultOk)
+                    if (auto* p = byId (queue->getParameterId()))
+                    {
+                        p->fromPlugin ((float) v, false);
+                        toController[(size_t) p->index].store (true, std::memory_order_release);
+                        heard = true;
+                    }
+            }
+        if (heard.exchange (false)) triggerAsyncUpdate();
+
+        midi.clear();
+        for (const auto& e : outEvents->events)
+            if (auto msg = midiOf (e)) midi.addEvent (*msg, e.sampleOffset);
+    }
+
+    //==========================================================================
+    // Programs: the plug-in's list for its program change parameter (as JUCE's hosting).
+    int getNumPrograms() override { return programNames.size(); }
+    const String getProgramName (int i) override { return i >= 0 ? programNames[i] : String(); }
+    void changeProgramName (int, const String&) override {}
+    int getCurrentProgram() override
+    {
+        if (programNames.size() > 0)
+            if (auto* p = byId (programParameter)) return jmax (0, roundToInt (p->getValue() * (float) (programNames.size() - 1)));
+        return 0;
+    }
+    void setCurrentProgram (int i) override
+    {
+        if (programNames.size() == 0) return;
+        const auto v = (Vst::ParamValue) i / (Vst::ParamValue) jmax (1, programNames.size() - 1);
+        if (auto* p = byId (programParameter)) p->setValueNotifyingHost ((float) v);
+    }
+
+    //==========================================================================
+    // The state as JUCE's hosting keeps it, so a song saved with either opens with the
+    // other: XML, "VST3PluginState", the component's and the controller's in base 64.
+    void getStateInformation (MemoryBlock& out) override
+    {
+        const MessageManagerLock lock;
+        flushToController();
+        XmlElement state ("VST3PluginState");
+        auto keep = [&] (auto& object, const char* name)
+        {
+            auto s = owned (new Stream());
+            if (object->getState (s.get()) == kResultTrue)
+                state.createNewChildElement (name)->addTextElement (MemoryBlock (s->bytes.data(), s->bytes.size()).toBase64Encoding());
+        };
+        keep (component, "IComponent");
+        keep (controller, "IEditController");
+        AudioProcessor::copyXmlToBinary (state, out);
+    }
+    void setStateInformation (const void* data, int size) override
+    {
+        const MessageManagerLock lock;
+        flushToController();
+        auto head = AudioProcessor::getXmlFromBinary (data, size);
+        if (head == nullptr) return;
+        auto streamOf = [&] (const char* name) -> IPtr<Stream>
+        {
+            auto* e = head->getChildByName (name);
+            MemoryBlock m;
+            if (e == nullptr || ! m.fromBase64Encoding (e->getAllSubText())) return {};
+            auto s = owned (new Stream());
+            s->bytes.assign (static_cast<const char*> (m.getData()), static_cast<const char*> (m.getData()) + m.getSize());
+            return s;
+        };
+        auto componentState = streamOf ("IComponent");
+        if (componentState != nullptr)
+        {
+            component->setState (componentState.get());
+            componentState->pos = 0;
+            controller->setComponentState (componentState.get());
+            resetParameters();
+        }
+        if (auto controllerState = streamOf ("IEditController")) controller->setState (controllerState.get());
+    }
+
+    //==========================================================================
+    // From its controller (Handler), on whichever thread the plug-in calls.
+    void beginGesture (Vst::ParamID id) { if (auto* p = byId (id)) p->beginChangeGesture(); }
+    void endGesture (Vst::ParamID id) { if (auto* p = byId (id)) p->endChangeGesture(); }
+    void edited (Vst::ParamID id, Vst::ParamValue v) { if (auto* p = byId (id)) p->fromPlugin ((float) v, true); }
+    void restart (int32 flags)
+    {
+        if ((flags & Vst::kReloadComponent) != 0 && active)
+        {
+            const auto rate = getSampleRate();
+            const auto block = getBlockSize();
+            releaseResources();
+            prepareToPlay (rate >= 8000 ? rate : 44100.0, block > 0 ? block : 1024);
+        }
+        if ((flags & Vst::kLatencyChanged) != 0) setLatencySamples (jmax (0, (int) processor->getLatencySamples()));
+        if ((flags & Vst::kMidiCCAssignmentChanged) != 0) mapMidi();
+        if ((flags & Vst::kParamValuesChanged) != 0) resetParameters();
+        updateHostDisplay (ChangeDetails().withProgramChanged (true).withParameterInfoChanged (true));
+    }
+
+    Parameter* byId (Vst::ParamID id) const
+    {
+        auto it = idToIndex.find (id);
+        return it != idToIndex.end() ? parameters[(size_t) it->second] : nullptr;
+    }
+
+private:
+    friend struct Handler;
+    PluginDescription description;
+    IPtr<HostApplication> host;
+    IPtr<Vst::IComponent> component;
+    IPtr<Vst::IEditController> controller;
+    IPtr<Vst::IAudioProcessor> processor;
+    IPtr<Vst::IConnectionPoint> componentPoint, controllerPoint;
+    IPtr<Vst::IUnitInfo> unitInfo;
+    IPtr<Vst::IMidiMapping> midiMapping;
+    IPtr<Handler> handler;
+    const bool single;
+    bool active = false;
+
+    std::vector<Parameter*> parameters;
+    std::map<Vst::ParamID, int> idToIndex;
+    std::unique_ptr<std::atomic<float>[]> values;
+    std::unique_ptr<std::atomic<bool>[]> toProcessor, toController;
+    std::atomic<bool> heard { false };
+    StringArray programNames;
+    Vst::ParamID programParameter = Vst::kNoParamId;
+    // Controller numbers the plug-in maps to parameters, by channel (0..15) and number (0..129).
+    std::array<std::array<Vst::ParamID, Vst::kCountCtrlNumber>, 16> midiMap {};
+
+    IPtr<Changes> inChanges = owned (new Changes()), outChanges = owned (new Changes());
+    IPtr<Events> inEvents = owned (new Events()), outEvents = owned (new Events());
+    Vst::ProcessContext timing {};
+    std::array<std::vector<float*>, 2> pointers;
+    std::array<std::vector<Vst::AudioBusBuffers>, 2> busBuffers;
+
+    Instance (const PluginDescription& d, IPtr<HostApplication> h, IPtr<Vst::IComponent> c, IPtr<Vst::IEditController> e,
+              IPtr<Vst::IAudioProcessor> p, bool isSingle)
+        : AudioPluginInstance (busesOf (c, p)), description (d), host (std::move (h)), component (std::move (c)),
+          controller (std::move (e)), processor (std::move (p)), single (isSingle)
+    {
+        handler = owned (new Handler (*this));
+        controller->setComponentHandler (handler.get());
+        unitInfo = query<Vst::IUnitInfo> (component.get(), Vst::IUnitInfo_iid);
+        if (unitInfo == nullptr) unitInfo = query<Vst::IUnitInfo> (controller.get(), Vst::IUnitInfo_iid);
+        midiMapping = query<Vst::IMidiMapping> (component.get(), Vst::IMidiMapping_iid);
+        if (midiMapping == nullptr) midiMapping = query<Vst::IMidiMapping> (controller.get(), Vst::IMidiMapping_iid);
+        // Joined, as JUCE's hosting joins them (each told of the other).
+        componentPoint = query<Vst::IConnectionPoint> (component.get(), Vst::IConnectionPoint_iid);
+        controllerPoint = query<Vst::IConnectionPoint> (controller.get(), Vst::IConnectionPoint_iid);
+        if (componentPoint != nullptr && controllerPoint != nullptr)
+        {
+            componentPoint->connect (controllerPoint.get());
+            controllerPoint->connect (componentPoint.get());
+        }
+        makeParameters();
+        // The controller told the component's state, as JUCE's hosting does.
+        {
+            auto s = owned (new Stream());
+            if (component->getState (s.get()) == kResultTrue)
+            {
+                s->pos = 0;
+                controller->setComponentState (s.get());
+                resetParameters();
+            }
+        }
+        namePrograms();
+        // Set up once, as JUCE's hosting does before it's prepared (setupIO).
+        eventBuses (true);
+        Vst::ProcessSetup setup { Vst::kRealtime, Vst::kSample32, 1024, 44100.0 };
+        processor->setupProcessing (setup);
+        mapBuses();
+        setRateAndBufferSizeDetails (44100.0, 1024);
+        mapMidi();
+        setLatencySamples (jmax (0, (int) processor->getLatencySamples()));
+    }
+
+    static BusesProperties busesOf (IPtr<Vst::IComponent>& c, IPtr<Vst::IAudioProcessor>& p)
+    {
+        BusesProperties props;
+        for (const bool in : { true, false })
+        {
+            const auto dir = in ? Vst::kInput : Vst::kOutput;
+            for (int32 i = 0, n = c->getBusCount (Vst::kAudio, dir); i < n; ++i)
+            {
+                Vst::BusInfo info {};
+                if (c->getBusInfo (Vst::kAudio, dir, i, info) != kResultOk) continue;
+                auto layout = info.channelCount == 0 ? AudioChannelSet::disabled() : AudioChannelSet::discreteChannels (info.channelCount);
+                Vst::SpeakerArrangement a = 0;
+                if (p != nullptr && p->getBusArrangement (dir, i, a) == kResultOk)
+                    if (auto s = channelSetOf (a)) layout = *s;
+                props.addBus (in, text (info.name), layout, (info.flags & Vst::BusInfo::kDefaultActive) != 0);
+            }
+        }
+        return props;
+    }
+
+    void makeParameters()
+    {
+        const int n = jmax (0, (int) controller->getParameterCount());
+        values.reset (new std::atomic<float>[(size_t) n]);
+        toProcessor.reset (new std::atomic<bool>[(size_t) n]);
+        toController.reset (new std::atomic<bool>[(size_t) n]);
+        for (int i = 0; i < n; ++i)
+        {
+            Vst::ParameterInfo info {};
+            controller->getParameterInfo (i, info);
+            values[(size_t) i] = (float) controller->getParamNormalized (info.id);
+            toProcessor[(size_t) i] = false;
+            toController[(size_t) i] = false;
+            auto* p = new Parameter (*this, i, info);
+            parameters.push_back (p);
+            idToIndex[info.id] = i;
+            if ((info.flags & Vst::ParameterInfo::kIsProgramChange) != 0) programParameter = info.id;
+            addHostedParameter (std::unique_ptr<HostedParameter> (p));
+        }
+        inChanges->makeRoom (n + 16);
+        outChanges->makeRoom (n + 16);
+    }
+
+    void resetParameters()
+    {
+        for (auto* p : parameters) p->fromPlugin ((float) controller->getParamNormalized (p->info.id), false);
+    }
+
+    void namePrograms()
+    {
+        programNames.clear();
+        if (unitInfo == nullptr || programParameter == Vst::kNoParamId) return;
+        auto* p = byId (programParameter);
+        Vst::ProgramListID list = Vst::kNoProgramListId;
+        for (int32 i = 0, n = unitInfo->getUnitCount(); i < n; ++i)
+        {
+            Vst::UnitInfo u {};
+            if (unitInfo->getUnitInfo (i, u) == kResultOk && u.id == p->info.unitId) { list = u.programListId; break; }
+        }
+        for (int32 i = 0, n = unitInfo->getProgramListCount(); i < n; ++i)
+        {
+            Vst::ProgramListInfo info {};
+            if (unitInfo->getProgramListInfo (i, info) != kResultOk || (list != Vst::kNoProgramListId && info.id != list)) continue;
+            for (int32 k = 0; k < info.programCount; ++k)
+            {
+                Vst::String128 name {};
+                unitInfo->getProgramName (info.id, k, name);
+                programNames.add (text (name));
+            }
+            break;
+        }
+    }
+
+    void mapMidi()
+    {
+        for (auto& channel : midiMap) channel.fill (Vst::kNoParamId);
+        if (midiMapping == nullptr) return;
+        for (int16 ch = 0; ch < 16; ++ch)
+            for (Vst::CtrlNumber c = 0; c < Vst::kCountCtrlNumber; ++c)
+            {
+                Vst::ParamID id = Vst::kNoParamId;
+                if (midiMapping->getMidiControllerAssignment (0, ch, c, id) == kResultTrue) midiMap[(size_t) ch][(size_t) c] = id;
+            }
+    }
+
+    void eventBuses (bool on)
+    {
+        for (const auto dir : { Vst::kInput, Vst::kOutput })
+            for (int32 i = 0, n = component->getBusCount (Vst::kEvent, dir); i < n; ++i)
+                component->activateBus (Vst::kEvent, dir, i, on ? 1 : 0);
+    }
+
+    void deactivate()
+    {
+        if (! active) return;
+        active = false;
+        processor->setProcessing (false);
+        component->setActive (false);
+        eventBuses (false);
+    }
+
+    // The arrangements as JUCE gives them: a bus turned off keeps its last layout.
+    bool arrange (const BusesLayout& l) const
+    {
+        std::array<std::vector<Vst::SpeakerArrangement>, 2> arr;
+        for (const bool in : { true, false })
+            for (int i = 0; i < getBusCount (in); ++i)
+            {
+                const auto& wanted = l.getChannelSet (in, i);
+                auto a = arrangementOf (wanted.isDisabled() ? getBus (in, i)->getLastEnabledLayout() : wanted);
+                if (! a) return false;
+                arr[in ? 0 : 1].push_back (*a);
+            }
+        Vst::SpeakerArrangement none = 0;
+        return processor->setBusArrangements (arr[0].empty() ? &none : arr[0].data(), (int32) arr[0].size(),
+                                              arr[1].empty() ? &none : arr[1].data(), (int32) arr[1].size()) == kResultTrue;
+    }
+
+    bool tryLayout (const BusesLayout& l) const
+    {
+        for (const bool in : { true, false })
+            for (int i = 0; i < getBusCount (in); ++i)
+                if (component->activateBus (Vst::kAudio, in ? Vst::kInput : Vst::kOutput, i, l.getChannelSet (in, i).isDisabled() ? 0 : 1) != kResultOk)
+                    return false;
+        return arrange (l);
+    }
+
+    // Room for each bus's channel pointers, made off the audio thread.
+    void mapBuses()
+    {
+        for (const bool in : { true, false })
+        {
+            auto& p = pointers[in ? 0 : 1];
+            auto& b = busBuffers[in ? 0 : 1];
+            int total = 0;
+            for (int i = 0; i < getBusCount (in); ++i) total += getBus (in, i)->getLastEnabledLayout().size();
+            p.assign ((size_t) jmax (1, total), nullptr);
+            b.assign ((size_t) getBusCount (in), Vst::AudioBusBuffers {});
+        }
+    }
+
+    // Each bus's channels in Kalibre's buffer, in place, as JUCE gives them: an
+    // enabled bus's channels follow the one before's; one turned off is its last
+    // layout's count of null channels, marked silent.
+    Vst::AudioBusBuffers* buses (bool in, AudioBuffer<float>& buffer)
+    {
+        auto& p = pointers[in ? 0 : 1];
+        auto& b = busBuffers[in ? 0 : 1];
+        int channel = 0;
+        size_t at = 0;
+        for (int i = 0; i < getBusCount (in) && i < (int) b.size(); ++i)
+        {
+            auto* bus = getBus (in, i);
+            const bool on = bus->isEnabled();
+            const int count = on ? bus->getNumberOfChannels() : bus->getLastEnabledLayout().size();
+            auto& vb = b[(size_t) i];
+            vb.numChannels = count;
+            vb.silenceFlags = on ? 0 : std::numeric_limits<uint64>::max();
+            vb.channelBuffers32 = p.data() + at;
+            for (int c = 0; c < count && at < p.size(); ++c)
+                p[at++] = on && channel + c < buffer.getNumChannels() ? buffer.getWritePointer (channel + c) : nullptr;
+            if (on) channel += count;
+        }
+        return b.empty() ? nullptr : b.data();
+    }
+
+    // Where the song is, as JUCE's hosting tells it (toProcessContext).
+    void context (double rate)
+    {
+        timing = {};
+        timing.sampleRate = rate;
+        auto* head = getPlayHead();
+        const auto pos = head != nullptr ? head->getPosition() : Optional<AudioPlayHead::PositionInfo>();
+        if (! pos.hasValue()) return;
+        using C = Vst::ProcessContext;
+        if (auto v = pos->getTimeInSamples()) timing.projectTimeSamples = *v;
+        if (auto v = pos->getBpm()) { timing.state |= C::kTempoValid; timing.tempo = *v; }
+        if (auto v = pos->getLoopPoints()) { timing.state |= C::kCycleValid; timing.cycleStartMusic = v->ppqStart; timing.cycleEndMusic = v->ppqEnd; }
+        if (auto v = pos->getTimeSignature()) { timing.state |= C::kTimeSigValid; timing.timeSigNumerator = v->numerator; timing.timeSigDenominator = v->denominator; }
+        if (auto v = pos->getPpqPosition()) { timing.state |= C::kProjectTimeMusicValid; timing.projectTimeMusic = *v; }
+        if (auto v = pos->getPpqPositionOfLastBarStart()) { timing.state |= C::kBarPositionValid; timing.barPositionMusic = *v; }
+        if (auto rateOf = pos->getFrameRate())
+            if (auto offset = pos->getEditOriginTime())
+            {
+                timing.state |= C::kSmpteValid;
+                timing.smpteOffsetSubframes = (int32) (80.0 * *offset * rateOf->getEffectiveRate());
+                timing.frameRate.framesPerSecond = (uint32) rateOf->getBaseRate();
+                timing.frameRate.flags = (uint32) ((rateOf->isDrop() ? Vst::FrameRate::kDropRate : 0) | (rateOf->isPullDown() ? Vst::FrameRate::kPullDownRate : 0));
+            }
+        if (auto v = pos->getHostTimeNs()) { timing.state |= C::kSystemTimeValid; timing.systemTime = (int64) *v; }
+        if (pos->getIsPlaying()) timing.state |= C::kPlaying;
+        if (pos->getIsRecording()) timing.state |= C::kRecording;
+        if (pos->getIsLooping()) timing.state |= C::kCycleActive;
+    }
+
+    //==========================================================================
+    // MIDI and events, as JUCE's hosting converts them (MidiEventList).
+    static int16 channelOf (int c) { return (int16) jlimit (0, 15, c - 1); }
+    static int channelOf (int16 c) { return jlimit (1, 16, (int) c + 1); }
+    static int16 noteOf (int n) { return (int16) jlimit (0, 127, n); }
+    static int noteOf (int16 n) { return jlimit (0, 127, (int) n); }
+    static float normal (int v) { return jlimit (0.0f, 1.0f, (float) v / 127.0f); }
+    static int midiValue (float v) { return roundToInt (jlimit (0.0f, 127.0f, v * 127.0f)); }
+
+    // A controller, pitch bend or channel pressure never goes as an event: as a
+    // parameter's change if the plug-in maps it, else not at all (as JUCE's hosting).
+    bool mapped (const MidiMessage& msg, int sample)
+    {
+        Vst::CtrlNumber number = 0;
+        double value = 0;
+        if (msg.isController()) { number = (Vst::CtrlNumber) msg.getControllerNumber(); value = msg.getControllerValue() / 127.0; }
+        else if (msg.isPitchWheel()) { number = Vst::kPitchBend; value = msg.getPitchWheelValue() / 16383.0; }
+        else if (msg.isChannelPressure()) { number = Vst::kAfterTouch; value = msg.getChannelPressureValue() / 127.0; }
+        else return false;
+        const auto id = midiMap[(size_t) channelOf (msg.getChannel())][(size_t) number];
+        if (id != Vst::kNoParamId)
+        {
+            int32 q = 0, at = 0;
+            if (auto* queue = inChanges->addParameterData (id, q)) queue->addPoint (sample, (float) value, at);
+            if (auto* p = byId (id)) p->fromPlugin ((float) value, false);
+        }
+        return true;
+    }
+
+    static std::optional<Vst::Event> eventOf (const MidiMessage& msg, const uint8* raw)
+    {
+        Vst::Event e {};
+        if (msg.isNoteOn())
+        {
+            e.type = Vst::Event::kNoteOnEvent;
+            e.noteOn = { channelOf (msg.getChannel()), noteOf (msg.getNoteNumber()), 0.0f, normal (msg.getVelocity()), 0, -1 };
+            return e;
+        }
+        if (msg.isNoteOff())
+        {
+            e.type = Vst::Event::kNoteOffEvent;
+            e.noteOff = { channelOf (msg.getChannel()), noteOf (msg.getNoteNumber()), normal (msg.getVelocity()), -1, 0.0f };
+            return e;
+        }
+        if (msg.isSysEx())
+        {
+            e.type = Vst::Event::kDataEvent;
+            e.data.bytes = raw;
+            e.data.size = (uint32) msg.getRawDataSize();
+            e.data.type = Vst::DataEvent::kMidiSysEx;
+            return e;
+        }
+        auto cc = [&] (Vst::CtrlNumber number, int value, int value2 = 0)
+        {
+            e.type = Vst::Event::kLegacyMIDICCOutEvent;
+            e.midiCCOut = { (uint8) number, (int8) channelOf (msg.getChannel()), (int8) value, (int8) value2 };
+            return e;
+        };
+        if (msg.isChannelPressure()) return cc (Vst::kAfterTouch, msg.getChannelPressureValue());
+        if (msg.isPitchWheel()) return cc (Vst::kPitchBend, msg.getPitchWheelValue() & 0x7f, (msg.getPitchWheelValue() >> 7) & 0x7f);
+        if (msg.isProgramChange()) return cc (Vst::kCtrlProgramChange, msg.getProgramChangeNumber());
+        if (msg.isController()) return cc ((Vst::CtrlNumber) msg.getControllerNumber(), msg.getControllerValue());
+        if (msg.isQuarterFrame()) return cc (Vst::kCtrlQuarterFrame, msg.getQuarterFrameValue());
+        if (msg.isAftertouch())
+        {
+            e.type = Vst::Event::kPolyPressureEvent;
+            e.polyPressure = { channelOf (msg.getChannel()), noteOf (msg.getNoteNumber()), normal (msg.getAfterTouchValue()), -1 };
+            return e;
+        }
+        return {};
+    }
+
+    static std::optional<MidiMessage> midiOf (const Vst::Event& e)
+    {
+        switch (e.type)
+        {
+            case Vst::Event::kNoteOnEvent:
+                return MidiMessage::noteOn (channelOf (e.noteOn.channel), noteOf (e.noteOn.pitch), (uint8) midiValue (e.noteOn.velocity));
+            case Vst::Event::kNoteOffEvent:
+                return MidiMessage::noteOff (channelOf (e.noteOff.channel), noteOf (e.noteOff.pitch), (uint8) midiValue (e.noteOff.velocity));
+            case Vst::Event::kPolyPressureEvent:
+                return MidiMessage::aftertouchChange (channelOf (e.polyPressure.channel), noteOf (e.polyPressure.pitch), (uint8) midiValue (e.polyPressure.pressure));
+            case Vst::Event::kDataEvent:
+                if (e.data.size >= 2 && e.data.bytes != nullptr && e.data.bytes[0] == 0xf0 && e.data.bytes[e.data.size - 1] == 0xf7)
+                    return MidiMessage::createSysExMessage (e.data.bytes + 1, (int) e.data.size - 2);
+                return {};
+            case Vst::Event::kLegacyMIDICCOutEvent:
+            {
+                const auto& c = e.midiCCOut;
+                const int ch = channelOf ((int16) c.channel);
+                if (c.controlNumber <= 127) return MidiMessage::controllerEvent (ch, noteOf ((int16) c.controlNumber), noteOf ((int16) c.value));
+                switch (c.controlNumber)
+                {
+                    case Vst::kAfterTouch: return MidiMessage::channelPressureChange (ch, noteOf ((int16) c.value));
+                    case Vst::kPitchBend: return MidiMessage::pitchWheel (ch, (c.value & 0x7f) | ((c.value2 & 0x7f) << 7));
+                    case Vst::kCtrlProgramChange: return MidiMessage::programChange (ch, noteOf ((int16) c.value));
+                    case Vst::kCtrlQuarterFrame: return MidiMessage::quarterFrame (noteOf ((int16) c.value) >> 4, c.value & 0xf);
+                    case Vst::kCtrlPolyPressure: return MidiMessage::aftertouchChange (ch, noteOf ((int16) c.value), noteOf ((int16) c.value2));
+                    default: return {};
+                }
+            }
+            default: return {};
+        }
+    }
+
+    //==========================================================================
+    // Kalibre's sets told to the controller, and the plug-in's own told to Kalibre, on the message thread.
+    void flushToController()
+    {
+        for (size_t i = 0; i < parameters.size(); ++i)
+            if (toController[i].exchange (false, std::memory_order_acq_rel))
+                controller->setParamNormalized (parameters[i]->info.id, values[i].load (std::memory_order_relaxed));
+    }
+    void handleAsyncUpdate() override { flushToController(); }
+};
+
+tresult PLUGIN_API Handler::beginEdit (Vst::ParamID id) { owner.beginGesture (id); return kResultOk; }
+tresult PLUGIN_API Handler::performEdit (Vst::ParamID id, Vst::ParamValue v) { owner.edited (id, v); return kResultOk; }
+tresult PLUGIN_API Handler::endEdit (Vst::ParamID id) { owner.endGesture (id); return kResultOk; }
+tresult PLUGIN_API Handler::restartComponent (int32 flags) { owner.restart (flags); return kResultOk; }
+} // namespace
+
+std::unique_ptr<AudioPluginInstance> create (const PluginDescription& d, double rate, int block, String& error)
+{
+    auto p = Instance::make (d, error);
+    if (p == nullptr) return nullptr;
+    p->setRateAndBufferSizeDetails (rate, block);
+    return p;
+}
+
+bool isOwn (const AudioPluginInstance& p) { return dynamic_cast<const Instance*> (&p) != nullptr; }
+} // namespace kal::vst3

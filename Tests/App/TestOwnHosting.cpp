@@ -1,0 +1,254 @@
+// Kalibre's own VST3 hosting (decision 0192, layer 6; docs/framework/vst3-host.md),
+// proved against JUCE's: the same plug-in (Kalibre Test Plugin, which the build
+// makes and never installs) played both ways, and one turned upside down and
+// added to the other, must leave exact silence; its MIDI out, parameters,
+// latency, programs and states must be the same too.
+#include "Check.h"
+#include "Vst3Host.h"
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+using namespace juce;
+
+namespace
+{
+constexpr double rate = 48000;
+constexpr int block = 256;
+
+PluginDescription testVst3()
+{
+    PluginDescription d;
+   #ifdef KALIBRE_TEST_VST3
+    VST3PluginFormat format;
+    OwnedArray<PluginDescription> found;
+    format.findAllTypesForFile (found, KALIBRE_TEST_VST3);
+    if (! found.isEmpty()) d = *found[0];
+   #endif
+    return d;
+}
+
+std::unique_ptr<AudioPluginInstance> byJuce (const PluginDescription& d)
+{
+    VST3PluginFormat format;
+    String error;
+    auto p = format.createInstanceFromDescription (d, rate, block, error);
+    if (p == nullptr) std::printf ("    JUCE couldn't make it: %s\n", error.toRawUTF8());
+    return p;
+}
+
+std::unique_ptr<AudioPluginInstance> byKalibre (const PluginDescription& d)
+{
+    String error;
+    auto p = kal::vst3::create (d, rate, block, error);
+    if (p == nullptr) std::printf ("    Kalibre couldn't make it: %s\n", error.toRawUTF8());
+    return p;
+}
+
+// A play head moving on by each block, as a song's does.
+struct Head : AudioPlayHead
+{
+    int64 sample = 0;
+    Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo p;
+        p.setIsPlaying (true);
+        p.setBpm (120.0);
+        p.setTimeInSamples (sample);
+        p.setTimeInSeconds ((double) sample / rate);
+        p.setPpqPosition ((double) sample / rate * 2.0);
+        p.setPpqPositionOfLastBarStart (std::floor ((double) sample / rate * 2.0 / 4.0) * 4.0);
+        p.setTimeSignature (TimeSignature { 4, 4 });
+        return p;
+    }
+};
+
+struct Played
+{
+    AudioBuffer<float> audio;
+    std::vector<std::tuple<int, int, int, int>> midi;   // block, sample, note, velocity (0: off)
+};
+
+// A second of it: a quiet sine in, chords, its knobs moved now and then, a
+// controller message among the notes, the song moving on.
+Played play (AudioPluginInstance& p, const std::function<void (AudioPluginInstance&)>& setUp = {}, int blocks = (int) (rate / block))
+{
+    if (setUp) setUp (p);
+    p.prepareToPlay (rate, block);
+    Head head;
+    p.setPlayHead (&head);
+    const int channels = jmax (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels());
+    Played out;
+    out.audio.setSize (channels, blocks * block);
+    AudioBuffer<float> b (channels, block);
+    auto& params = p.getParameters();
+    for (int k = 0; k < blocks; ++k)
+    {
+        b.clear();
+        for (int ch = 0; ch < jmin (2, channels); ++ch)
+            for (int i = 0; i < block; ++i) b.setSample (ch, i, 0.25f * (float) std::sin ((k * block + i) * 0.01 * (ch + 1)));
+        for (int ch = 2; ch < p.getTotalNumInputChannels(); ++ch)
+            for (int i = 0; i < block; ++i) b.setSample (ch, i, 0.125f * (float) std::cos ((k * block + i) * 0.003));
+        MidiBuffer midi;
+        if (k % 30 == 0) for (int n : { 60, 64, 67 }) midi.addEvent (MidiMessage::noteOn (1, n + k / 30, (uint8) (90 + k % 7)), 13 + n % 5);
+        if (k % 30 == 20) for (int n : { 60, 64, 67 }) midi.addEvent (MidiMessage::noteOff (1, n + k / 30), 101);
+        if (k % 17 == 3) midi.addEvent (MidiMessage::controllerEvent (1, 1, k % 128), 7);
+        if (k % 25 == 10) params[0]->setValue ((float) (0.3 + 0.2 * std::sin (k * 0.1)));   // Gain
+        if (k == blocks / 2) params[1]->setValue (1.0f);                                     // Mode: Half
+        if (k == blocks / 3) params[2]->setValue (1.0f);                                     // Invert
+        p.processBlock (b, midi);
+        for (const auto m : midi)
+        {
+            const auto msg = m.getMessage();
+            if (msg.isNoteOnOrOff()) out.midi.emplace_back (k, m.samplePosition, msg.getNoteNumber(), msg.isNoteOn() ? msg.getVelocity() : 0);
+        }
+        for (int ch = 0; ch < channels; ++ch) out.audio.copyFrom (ch, k * block, b, ch, 0, block);
+        head.sample += block;
+    }
+    p.releaseResources();
+    p.setPlayHead (nullptr);
+    return out;
+}
+
+double leftAfterCancelling (const AudioBuffer<float>& a, const AudioBuffer<float>& b)
+{
+    if (a.getNumChannels() != b.getNumChannels() || a.getNumSamples() != b.getNumSamples()) return 1e9;
+    double most = 0;
+    for (int c = 0; c < a.getNumChannels(); ++c)
+        for (int i = 0; i < a.getNumSamples(); ++i)
+            most = jmax (most, std::abs ((double) a.getSample (c, i) + (double) -b.getSample (c, i)));
+    return most;
+}
+
+// Played both ways: the same sound, bit for bit, and the same MIDI out.
+void nullsBothWays (const char* what, const std::function<void (AudioPluginInstance&)>& setUp = {})
+{
+    const auto d = testVst3();
+    auto juce = byJuce (d);
+    auto own = byKalibre (d);
+    CHECK (juce != nullptr && own != nullptr);
+    if (juce == nullptr || own == nullptr) return;
+    CHECK (kal::vst3::isOwn (*own));
+    const auto a = play (*juce, setUp), b = play (*own, setUp);
+    const double left = leftAfterCancelling (a.audio, b.audio);
+    std::printf ("  %s: %d channels; what's left cancelling: %g; loudest %.3f; %d MIDI out both ways\n", what,
+                 a.audio.getNumChannels(), left, a.audio.getMagnitude (0, a.audio.getNumSamples()), (int) a.midi.size());
+    CHECK_EQ (left, 0.0);
+    CHECK (a.audio.getMagnitude (0, a.audio.getNumSamples()) > 0.01f);   // it played something
+    CHECK (a.midi == b.midi);
+    CHECK (! a.midi.empty());
+    CHECK_EQ (juce->getLatencySamples(), own->getLatencySamples());
+}
+} // namespace
+
+TEST ("own hosting, VST3: the test plug-in is built, and JUCE's hosting plays it as it says")
+{
+    const auto d = testVst3();
+    std::printf ("  %s (%s)\n", d.name.toRawUTF8(), d.fileOrIdentifier.toRawUTF8());
+    CHECK_EQ (d.name, String ("Kalibre Test Plugin"));
+    auto p = byJuce (d);
+    CHECK (p != nullptr);
+    if (p == nullptr) return;
+    CHECK_EQ (p->getParameters().size() >= 4, true);
+    CHECK_EQ (p->getParameters()[1]->getName (64), String ("Mode"));
+    const auto played = play (*p);
+    CHECK (played.audio.getMagnitude (0, played.audio.getNumSamples()) > 0.01f);
+    CHECK (! played.midi.empty());
+    if (! played.midi.empty()) CHECK_EQ (std::get<2> (played.midi[0]), 60 + 12);   // an octave up
+}
+
+TEST ("own hosting, VST3: sound, notes, MIDI out, controllers, knobs moved and the song's position null against JUCE's hosting")
+{
+    nullsBothWays ("as it comes");
+}
+
+TEST ("own hosting, VST3: latency, a sidechain and a second output null against JUCE's hosting")
+{
+    nullsBothWays ("300 samples late", [] (AudioPluginInstance& p) { p.getParameters()[3]->setValue (1.0f); });
+    nullsBothWays ("its sidechain on", [] (AudioPluginInstance& p)
+    {
+        auto l = p.getBusesLayout();
+        l.inputBuses.getReference (1) = AudioChannelSet::stereo();
+        CHECK (p.setBusesLayout (l));
+    });
+    nullsBothWays ("its second output on", [] (AudioPluginInstance& p)
+    {
+        auto l = p.getBusesLayout();
+        l.outputBuses.getReference (1) = AudioChannelSet::stereo();
+        CHECK (p.setBusesLayout (l));
+    });
+}
+
+TEST ("own hosting, VST3: parameters, their words, programs and buses are as JUCE's hosting gives them")
+{
+    const auto d = testVst3();
+    auto juce = byJuce (d);
+    auto own = byKalibre (d);
+    if (juce == nullptr || own == nullptr) { CHECK (false); return; }
+    auto& a = juce->getParameters();
+    auto& b = own->getParameters();
+    CHECK_EQ (a.size(), b.size());
+    for (int i = 0; i < jmin (a.size(), b.size()); ++i)
+    {
+        auto* x = dynamic_cast<HostedAudioProcessorParameter*> (a[i]);
+        auto* y = dynamic_cast<HostedAudioProcessorParameter*> (b[i]);
+        CHECK_EQ (a[i]->getName (64), b[i]->getName (64));
+        CHECK_EQ (a[i]->getNumSteps(), b[i]->getNumSteps());
+        CHECK_EQ (a[i]->isDiscrete(), b[i]->isDiscrete());
+        CHECK_EQ (a[i]->isAutomatable(), b[i]->isAutomatable());
+        CHECK_EQ (a[i]->getDefaultValue(), b[i]->getDefaultValue());
+        CHECK_EQ (a[i]->getValue(), b[i]->getValue());
+        for (float v : { 0.0f, 0.37f, 1.0f }) CHECK_EQ (a[i]->getText (v, 64), b[i]->getText (v, 64));
+        if (x != nullptr && y != nullptr) CHECK_EQ (x->getParameterID(), y->getParameterID());
+    }
+    CHECK_EQ (juce->getNumPrograms(), own->getNumPrograms());
+    for (int i = 0; i < juce->getNumPrograms(); ++i) CHECK_EQ (juce->getProgramName (i), own->getProgramName (i));
+    for (const bool in : { true, false })
+    {
+        CHECK_EQ (juce->getBusCount (in), own->getBusCount (in));
+        for (int i = 0; i < jmin (juce->getBusCount (in), own->getBusCount (in)); ++i)
+        {
+            CHECK_EQ (juce->getBus (in, i)->getName(), own->getBus (in, i)->getName());
+            CHECK (juce->getBus (in, i)->getCurrentLayout() == own->getBus (in, i)->getCurrentLayout());
+        }
+    }
+    CHECK_EQ (juce->acceptsMidi(), own->acceptsMidi());
+    CHECK_EQ (juce->producesMidi(), own->producesMidi());
+    // A program chosen: the same knobs, and the same sound.
+    nullsBothWays ("program Loud", [] (AudioPluginInstance& p) { p.setCurrentProgram (2); });
+}
+
+TEST ("own hosting, VST3: a state kept by either hosting opens in the other, the same")
+{
+    const auto d = testVst3();
+    auto juce = byJuce (d);
+    auto own = byKalibre (d);
+    if (juce == nullptr || own == nullptr) { CHECK (false); return; }
+    auto turn = [] (AudioPluginInstance& p)
+    {
+        p.getParameters()[0]->setValue (0.61f);
+        p.getParameters()[1]->setValue (0.5f);
+        p.getParameters()[3]->setValue (0.5f);
+    };
+    turn (*juce);
+    turn (*own);
+    MemoryBlock fromJuce, fromOwn;
+    juce->getStateInformation (fromJuce);
+    own->getStateInformation (fromOwn);
+    std::printf ("  states: %d bytes kept by JUCE's hosting, %d by Kalibre's\n", (int) fromJuce.getSize(), (int) fromOwn.getSize());
+    CHECK (fromJuce == fromOwn);   // the same bytes: a song saved either way is the same file
+
+    // Each opened in a fresh one of the other: its knobs as kept, and the same sound.
+    auto ownFresh = byKalibre (d);
+    auto juceFresh = byJuce (d);
+    if (ownFresh == nullptr || juceFresh == nullptr) { CHECK (false); return; }
+    ownFresh->setStateInformation (fromJuce.getData(), (int) fromJuce.getSize());
+    juceFresh->setStateInformation (fromOwn.getData(), (int) fromOwn.getSize());
+    for (int i = 0; i < 4; ++i)
+    {
+        CHECK_EQ (ownFresh->getParameters()[i]->getValue(), juce->getParameters()[i]->getValue());
+        CHECK_EQ (juceFresh->getParameters()[i]->getValue(), own->getParameters()[i]->getValue());
+    }
+    const auto a = play (*juceFresh), b = play (*ownFresh);
+    CHECK_EQ (leftAfterCancelling (a.audio, b.audio), 0.0);
+    CHECK_EQ (juceFresh->getLatencySamples(), ownFresh->getLatencySamples());
+}
