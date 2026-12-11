@@ -40,7 +40,7 @@ Each layer is built, tested and documented before the next:
 | 3 | Its window: in the rack and in a window of its own, as now; the helper's window kept exactly over the place Kalibre shows it, on every system (below) | Done; tested on the Mac, pictures looked at; by hand with real plug-ins: to try |
 | 4 | Crashes: the message line, Load Again, the helper's crash report naming the plug-in (below) | Done, tested on the Mac with a test device that crashes; CI tests Windows and Linux |
 | 5 | Speed: helpers shared (by developer, or all together, as the musician chooses); the helper joining Kalibre's audio workgroup on the Mac; the parallel graph doing other work while a helper plays | Done, tested on the Mac (below): the graph's other work while helpers play, an automated block in one call, the waits that sleep, the Mac's audio workgroup. Sharing: the musician chose one helper each, for now (0192) |
-| 6 | Kalibre's own VST3 and AU hosting, inside the helper, proved against JUCE's in the same helper | |
+| 6 | Kalibre's own VST3 and AU hosting, inside the helper, proved against JUCE's in the same helper ([vst3-host.md](vst3-host.md)) | Built: VST3 on every system, AU on the Mac; a test plug-in the build makes nulls through both hostings, in Kalibre and (VST3) in a helper, with the same states and windows; off unless `KALIBRE_OWN_HOSTING`. By hand with real plug-ins: to try |
 | 7 | ARA (Melodyne), through the ARA SDK's own IPC | |
 
 ## How it's put together (layer 2)
@@ -221,6 +221,9 @@ plug-ins that crash.
   Kalibre, as now) or `all`: every plug-in from a file (VST3, AU, CLAP,
   LV2, LADSPA) apart, except ARA ones (layer 7). Kalibre's own devices stay
   in Kalibre. Tests set `PluginApart::rule()` themselves.
+- **`KALIBRE_OWN_HOSTING`** (`vst3`, `au`): Kalibre's own hosting
+  (layer 6, [vst3-host.md](vst3-host.md)), in Kalibre and in each helper,
+  which is told the choice when it opens its plug-in.
 - **`PluginApart::deadlineMicros`**: 0 (the block's length) unless a test
   sets it; the null tests set it long so a busy CI machine is never late.
 - Later, **Run Apart** for each plug-in in the Plug-in Manager. Helpers
@@ -302,4 +305,6 @@ Speed (layer 5), above.
   does other work while helpers play; an automated block is one call; the
   Mac's and Windows' waits sleep; a helper's playing thread joins Kalibre's
   audio workgroup on the Mac. Layer 5 done: one helper each, the
-  musician's choice.
+  musician's choice. Layer 6: Kalibre's own VST3 and AU hosting
+  ([vst3-host.md](vst3-host.md)), proved with a test plug-in the build
+  makes, in Kalibre and in a helper; off unless asked.

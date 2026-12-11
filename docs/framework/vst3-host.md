@@ -1,0 +1,161 @@
+# Kalibre's own plug-in hosting: VST3 and AU (`kal::vst3`, `kal::au`)
+
+**In one sentence:** Kalibre opens VST3 plug-ins, and on the Mac Audio
+Units, with its own code, straight on the two standards, sounding and
+behaving exactly as they do through JUCE's hosting.
+
+**Status:** Kalibre's own, built and tested; not used unless asked
+(`KALIBRE_OWN_HOSTING`), until every row of the parity list is green.
+**Code:** `Source/Engine/Vst3Host.*`, `Source/Engine/AuHost.*` (the Mac's
+in `AuHost.mm`) · **Tests:** `Tests/App/TestOwnHosting.cpp`, with the test
+plug-in `Tests/Plugin/TestPlugin.cpp` · **Decision:** 0192 (layer 6)
+
+## What it does
+
+A plug-in is a file another company made: Kalibre has to load it, tell it
+the sample rate and block size, hand it sound and MIDI every block, read
+its knobs, keep its settings in the song and show its window. Until now
+JUCE's hosting did all of that. This is Kalibre's own, written against the
+standards themselves:
+
+- **VST3** (every system): the plug-in's file loaded by hand (a bundle on
+  the Mac, a DLL inside the `.vst3` folder on Windows, a `.so` on Linux),
+  its two halves (the part that plays and the part with the knobs) made,
+  joined and kept in step, using the VST3 SDK's own headers (MIT licensed,
+  as they come with JUCE).
+- **Audio Units** (the Mac): the unit made from its component through
+  Apple's AudioToolbox, its window from its own Cocoa view, an AUv3's view
+  controller, or Apple's generic view.
+
+Each gives the plug-in to the rest of Kalibre as a
+`juce::AudioPluginInstance`, as Kalibre's CLAP hosting does (0021), so the
+engine, the rack, automation and plug-ins apart (0192) treat it as any
+other.
+
+**The rule it's built to: the same choices as JUCE's hosting.** Wherever
+JUCE's hosting makes a choice a plug-in can hear or keep, this makes the
+same one, so a song saved with either opens with the other, and a plug-in
+sounds the same with both, bit for bit:
+
+- VST3: MIDI controllers, pitch bend and channel pressure become the
+  parameter the plug-in maps them to (else they're dropped); notes keep
+  their velocity as a fraction of 127; Kalibre's knob moves go in at the
+  block's start; the song's position as JUCE fills it in; the state kept as
+  JUCE keeps it (XML, "VST3PluginState", each half's state in base 64);
+  parameters filed in the plug-in's own groups, in JUCE's order; its own
+  bypass used for a bypassed block; its restart requests answered the same.
+- AU: MIDI sent as it comes; knobs set on the unit at once; its state as
+  the unit's ClassInfo in a binary property list; its MIDI out at the
+  block's start; parameters in its own groups ("clumps"); factory presets
+  as programs.
+
+**Why:** a plug-in that misbehaves inside JUCE's hosting can't be fixed by
+Kalibre; inside its own, it can. And in the helper of plug-ins apart, this
+is the hosting that will run there once proved, with nothing of JUCE's
+between Kalibre and the plug-in but its window component.
+
+**Proving it: the test plug-in.** The build makes Kalibre Test Plugin
+(VST3 everywhere, AU on the Mac) with the tests, and never installs it
+(the AU is made known to the test program only, `au::registerFile`). It
+does everything a host has to carry: sound, notes (a sine per note), MIDI
+out (each note an octave up), a Gain, a Mode with three choices, an Invert
+switch, a Latency of 0, 100 or 300 samples, a sidechain and a second output
+(off by default), three programs, a group of two knobs, its state, the
+song's position (it adds a trace of the beat to its sound) and a window
+that writes its own size. It's played through both hostings and one
+turned upside down and added to the other must leave exact silence.
+
+## How to use it
+
+```cpp
+String error;
+auto p = kal::vst3::create (description, 48000.0, 512, error);   // a .vst3's description
+auto u = kal::au::create (description, 48000.0, 512, error);     // "AudioUnit:Effects/aufx,Sub ,Mkr "
+if (p == nullptr) showMessage (error);                            // "<name>: <why>", as JUCE words it
+kal::vst3::isOwn (*p);                                            // made by Kalibre's hosting
+```
+
+Kalibre itself doesn't call these: `PluginManager::create` does, when the
+switch is on (below), so the rest of Kalibre needn't know.
+
+## Threads
+
+- `create`, the window, states, programs: the message thread (as with
+  JUCE's hosting).
+- `processBlock`: the audio thread. Nothing allocates or locks there: the
+  parameter changes, events and bus pointers are made room for when it's
+  made or prepared. A knob moved on another thread is marked, sent in the
+  next block and told to the plug-in's controller on the message thread
+  (straight away if it's moved there). The AU's MIDI out arrives during its
+  render under a spin lock and is parsed without allocating.
+- A plug-in's restart request, from any thread, is done on the message
+  thread.
+
+## Each system
+
+- **Mac**: VST3 from the bundle (`bundleEntry`, `GetPluginFactory`); AU
+  through AudioToolbox; windows in an `NSView`.
+- **Windows**: VST3 from `Contents/x86_64-win` (or `arm64-win`) inside the
+  `.vst3` (`InitDll`); the window in a child `HWND`. No AU.
+- **Linux**: VST3 from `Contents/<machine>-linux/<name>.so`
+  (`ModuleEntry`); the window by XEmbed, with the run loop a Linux VST3
+  window asks of its host (its files watched and timers run on Kalibre's
+  message thread). No AU.
+
+The window's native holder is the one Kalibre's CLAP hosting already uses
+(`clap::makeNativeHost`).
+
+## Switches and settings
+
+- **`KALIBRE_OWN_HOSTING`**: `vst3`, `au`, or both (`vst3,au`) to open
+  those plug-ins with Kalibre's own hosting. Unset (the default): JUCE's.
+- Tests choose with `vst3::choose (bool)`, `au::choose (bool)`.
+- Plug-ins apart: Kalibre tells each helper its choice when it opens its
+  plug-in, and the helper says which hosting opened it
+  (`PluginApart::hostedByKalibre()`).
+
+## When it goes wrong
+
+| What you see | Why it happens | What to do |
+| --- | --- | --- |
+| "<name>: its file couldn't be loaded" | The `.vst3`'s code for this system isn't there, or won't load (wrong architecture, missing library) | The same plug-in with the switch off: JUCE's error says the same, or more |
+| "<name>: it has no audio class", "it has no controller" | The file isn't a VST3 effect or instrument Kalibre can make | Check it's an audio plug-in; JUCE's hosting with the switch off |
+| "Cannot find AudioUnit from description" | The AU isn't installed (or, in tests, not registered) | Logic or `auval -a` to see it's known to the Mac |
+| A plug-in sounds different with the switch on | A choice made differently from JUCE's: a bug here | Run `TestOwnHosting`; play the plug-in both ways and cancel them (the test's `nullsBothWays`) to find what differs |
+| Its window is blank, or the wrong size | The view wasn't attached (it needs its window on screen first), or the size isn't in its own pixels | The window test with `KALIBRE_OWN_PICTURES=<folder>` keeps both hostings' pictures |
+
+Crash reports from inside it name `kal::vst3::(anonymous)::Instance` or
+`kal::au::(anonymous)::Instance` with the plug-in's own functions under it.
+
+## Parity with JUCE
+
+Each row is checked by playing or opening the same plug-in through both
+hostings (`TestOwnHosting.cpp`). The switch's default changes only when
+every row passes on all three systems and by hand with real plug-ins.
+
+| Feature | Checked by | JUCE's way | Kalibre's own |
+| --- | --- | --- | --- |
+| Sound, notes, MIDI out, controllers, knobs moved, the song's position | "sound, notes, MIDI out…": cancels to exact silence, the MIDI out event for event | passes | passes (Mac: VST3 and AU) |
+| Latency, a sidechain, a second output | "latency, a sidechain and a second output": cancel; the latency told the same | passes | passes (Mac: VST3 and AU) |
+| Parameters: names, steps, words both ways, defaults, groups, bypass; programs; buses; MIDI in and out | "parameters, their words, programs and buses" | passes | passes (Mac: VST3 and AU) |
+| A knob the plug-in turns itself, told to Kalibre | "a knob the plug-in turns itself" | passes | passes (Mac: VST3 and AU) |
+| States: the same bytes, each opening in the other | "a state kept by either hosting" | passes | passes (Mac: VST3 and AU) |
+| Its window: size, resizing, the picture pixel for pixel, opened again | "its own window" | passes | passes (Mac: VST3 and AU) |
+| Apart, in its helper: sound, latency, programs, state; its window | "apart, in its helper…", "apart, its own window" | passes | passes (Mac: VST3). AU apart: not yet tested (the test AU is known only to the test program) |
+| Windows and Linux | CI runs the VST3 tests | passes | to see on CI |
+| AUv3 units (made out of Kalibre's process, their view controller) | — | passes | built as JUCE's; not yet tested (the test plug-in is an AUv2) |
+| Real plug-ins (Kontakt, SINE, Serum, FabFilter, Valhalla…) | by hand on the Mac, then Windows and Linux | passes | not yet |
+| A plug-in's right-click menu in its window (VST3 `IContextMenu`) | by hand | passes | not yet: Kalibre offers none, so the plug-in shows its own |
+| 64-bit processing, note expression, surround layouts beyond mono and stereo (VST3) | — | passes | not yet |
+| ARA (Melodyne) | — | passes | not yet (layer 7) |
+
+## Measures
+
+None yet of its own. KalibreBench's `audio.apart.*` measures will cover
+it once plug-ins apart use it.
+
+## History
+
+- 11 December 2026: made (0192, layer 6). VST3 on every system and AU on
+  the Mac, proved against JUCE's hosting with the test plug-in, in
+  Kalibre and (VST3) in a helper; off unless asked.
