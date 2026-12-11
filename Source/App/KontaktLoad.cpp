@@ -1,6 +1,7 @@
 #include "KontaktLoad.h"
 #include "Controller.h"
 #include "Players.h"
+#include "Editors.h"
 
 using namespace juce;
 
@@ -22,11 +23,18 @@ void setState (AudioPluginInstance& p, const std::string& bytes)
     p.setStateInformation (bytes.data(), (int) bytes.size());
 }
 
-// Kontakt's window where it can't be seen: a window of its own, far off the screen.
+// Kontakt's window where it can't be seen: a window of its own, far off the screen, opened only
+// when Kontakt has no window at all. Its view may be closed by others: the rack, opening Kontakt's
+// window for the new track, closes any other first, as a plug-in has one at a time. So it's
+// watched, not owned: Build 473 crashed closing a view the rack had closed already (0187).
 struct HiddenWindow : Component
 {
-    std::unique_ptr<AudioProcessorEditor> editor;
-    ~HiddenWindow() override { editor = nullptr; }
+    Component::SafePointer<AudioProcessorEditor> editor;
+    ~HiddenWindow() override
+    {
+        // Still ours: closed while it's still in its window, as VST3 asks (0186).
+        if (auto* e = editor.getComponent()) editors::close (e);
+    }
 };
 
 class Loader : private Timer
@@ -62,7 +70,8 @@ private:
     String format;
     std::string baseline, last;
     double began = 0, droppedAt = 0;
-    int stable = 0, ticks = 0;
+    int stable = 0, ticks = 0, drops = 0, shownAt = 0;
+    Component::SafePointer<AudioProcessorEditor> target;   // the window dropped on
     enum class Phase { Wrap, Opening, Settling } phase = Phase::Wrap;
     std::unique_ptr<HiddenWindow> hidden;
     StringArray results;
@@ -85,23 +94,54 @@ private:
         startTimer (250);
     }
 
+    // The drop (0187): on Kontakt's window where the musician sees it (the rack's, or its own),
+    // or, when it has none, one opened where it can't be seen; Kontakt's view given two seconds
+    // in its window before the file is dropped on it, and dropped again when Kontakt's state
+    // hasn't moved within eight seconds (twice at most).
     void startDrop()
     {
-        auto* p = plugin();
         phase = Phase::Opening;
         ticks = 0;
-        if (auto* open = p->getActiveEditor(); open && open->isShowing())
-            return startTimer (100);   // its window is open: dropped on that one
+        drops = 0;
+        target = nullptr;
+        startTimer (100);
+    }
+
+    void openHidden()
+    {
+        auto* p = plugin();
         hidden = std::make_unique<HiddenWindow>();
-        hidden->editor.reset (p->createEditorAndMakeActive());
-        if (! hidden->editor) { hidden = nullptr; return step ("Drop", false, "Kontakt has no window to drop on"); }
-        hidden->setSize (hidden->editor->getWidth(), hidden->editor->getHeight());
-        hidden->addAndMakeVisible (*hidden->editor);
+        auto* e = p->createEditorAndMakeActive();
+        if (e == nullptr) return;
+        hidden->editor = e;
+        hidden->setSize (e->getWidth(), e->getHeight());
+        hidden->addAndMakeVisible (*e);
         hidden->setOpaque (true);
         hidden->addToDesktop (ComponentPeer::windowIsTemporary | ComponentPeer::windowIgnoresKeyPresses);
         hidden->setTopLeftPosition (-30000, -30000);
         hidden->setVisible (true);
-        startTimer (100);
+    }
+
+    // Kontakt's window, there to drop on, given its time: nothing until then.
+    AudioProcessorEditor* readyWindow()
+    {
+        auto* p = plugin();
+        auto* ed = p->getActiveEditor();
+        // None at all after a second (the rack hasn't one, its window isn't open): one of Kalibre's own.
+        if (ed == nullptr && hidden == nullptr && ticks >= 10) { openHidden(); ed = p->getActiveEditor(); }
+        if (ed == nullptr || ! ed->isShowing()) return nullptr;
+        if (ed != target.getComponent()) { target = ed; shownAt = ticks; }   // a new one: its view given time
+        return ticks - shownAt >= 20 ? ed : nullptr;
+    }
+
+    bool dropOn (AudioProcessorEditor& ed)
+    {
+        String said;
+        if (! dropFile (ed, nki, { 0.75f, 0.5f }, said)) { dropNote = said; return false; }
+        ++drops;
+        dropNote = said;
+        droppedAt = Time::getMillisecondCounterHiRes();
+        return true;
     }
 
     void timerCallback() override
@@ -120,18 +160,21 @@ private:
         }
         if (phase == Phase::Opening)
         {
-            if (ticks < 10) return;   // a second for Kontakt's view to be in its window
-            auto* ed = p->getActiveEditor();
-            String said;
-            const bool dropped = ed && dropFile (*ed, nki, { 0.75f, 0.5f }, said);
-            if (! ed || ! dropped)
+            auto* ed = readyWindow();
+            if (ed == nullptr)
+            {
+                if (ticks < 100) return;   // ten seconds
+                stopTimer();
+                closeHidden();
+                return step ("Drop", false, p->getActiveEditor() != nullptr ? String ("Kontakt's window is open where a file can't be dropped on it; show the track's devices and try again")
+                                                                             : String ("Kontakt's window didn't open"));
+            }
+            if (! dropOn (*ed))
             {
                 stopTimer();
                 closeHidden();
-                return step ("Drop", false, ed ? (said.isNotEmpty() ? said : String ("nothing in Kontakt's window takes a dropped file")) : String ("Kontakt's window didn't open"));
+                return step ("Drop", false, dropNote.isNotEmpty() ? dropNote : String ("nothing in Kontakt's window takes a dropped file"));
             }
-            dropNote = said;
-            droppedAt = Time::getMillisecondCounterHiRes();
             last = stateBytes (*p);
             stable = 0;
             phase = Phase::Settling;
@@ -151,11 +194,15 @@ private:
             keep (now);
             return step ("Drop", true, "loaded in " + String (seconds, 1) + " s (" + kb (baseline.size()) + " to " + kb (now.size()) + "); kept, so it loads at once next time");
         }
+        // Not taken yet: dropped again, on the window there now.
+        if (now == baseline && seconds > 8 && drops < 3)
+            if (auto* ed = plugin()->getActiveEditor(); ed != nullptr && ed->isShowing() && dropOn (*ed))
+                return;
         if (seconds > 30)
         {
             stopTimer();
             closeHidden();
-            return step ("Drop", false, "Kontakt's state didn't change in 30 s (" + dropNote + ")");
+            return step ("Drop", false, "Kontakt's state didn't change in 30 s, dropped " + String (drops) + (drops == 1 ? " time (" : " times (") + dropNote + ")");
         }
     }
 

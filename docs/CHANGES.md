@@ -9,6 +9,19 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 11 December 2026
+
+- Changed: the Patches tab keeps what it found (Patches.json, beside the
+  plug-in list) and shows it at once, in a new build too, as the plug-ins
+  are; **Look Again** reads the players' lists again (0187).
+- Fixed: Kalibre asked macOS for Apple Photos: it looked for Engine Player's
+  libraries through every folder of the home folder. It now reads Engine's
+  own list of its libraries, and looks in no folders for them (0187).
+- Fixed: Kalibre crashed loading a Kontakt patch from the Patches tab
+  (Build 473's crash report), and Kontakt opened with nothing loaded. The
+  .nki is now dropped on Kontakt's window in the rack, after Kontakt has had
+  two seconds to get ready, and again if it didn't take it (0187).
+
 ## 10 December 2026
 
 - Fixed: Kalibre crashed closing Kontakt 8's window of its own (Build 471's

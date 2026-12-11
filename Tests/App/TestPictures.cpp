@@ -6,7 +6,10 @@
 #include "DeviceRack.h"
 #include "Edit.h"
 #include "Engine.h"
+#include "KontaktLoad.h"
 #include "MainComponent.h"
+#include "PatchMaps.h"
+#include "PatchSources.h"
 #include "PluginManagerView.h"
 #include "PluginPictures.h"
 #include "ProjectFile.h"
@@ -572,6 +575,98 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
             CHECK (browser->favouritesOnlyButton().getToggleState());
             CHECK_EQ (rowsOf (*browser), String ("Acme|Mid Synth, favourite"));
         }
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST ("browser: the patches found are kept, and shown at once next time with nothing read, as the plug-ins are (0187)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    pictureFolder();
+    const auto folder = listFolder ("KeptPatches");
+    patchmaps::Kept kept;
+    kept.patches = {
+        { patches::Player::Sine, "Violins I", "Berlin Symphonic Strings", "", "", "744", "Orchestral Tools" },
+        { patches::Player::Engine, "Anvil", "Dark Era 2", "Percussion", "/Volumes/Kalibre Test Drive/Dark Era 2 Library/instruments/Anvil.epi", "", "Best Service" },
+    };
+    kept.said = { "SINE Player: 1 instruments.", "Engine Player: 1 instruments in 1 library." };
+    folder.getChildFile ("Patches.json").replaceWithText (String::fromUTF8 (patchmaps::saveKept (kept).c_str()));
+
+    PluginManager plugins (folder);
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    CHECK (patchsources::keptFile (c) == folder.getChildFile ("Patches.json"));
+    MainComponent w (c);
+    w.setSize (1440, 900);
+    w.showBrowser (Browser::Tab::Patches);
+    auto* browser = browserOf (w);
+    CHECK (browser != nullptr);
+    if (! browser) return;
+    // At once: no waiting for the players' lists or the drives (none here has the Engine patch).
+    auto* model = browser->patchList().getListBoxModel();
+    StringArray rows;
+    for (int i = 0; i < model->getNumRows(); ++i) rows.add (model->getNameForRow (i));
+    CHECK (rows.contains ("Violins I, Berlin Symphonic Strings"));
+    CHECK (rows.contains ("Anvil, Dark Era 2"));
+    CHECK (browser->lookAgainButton().isEnabled());   // not reading
+
+    // Look Again reads them all, and keeps what it found instead.
+    browser->lookAgainButton().triggerClick();
+    runFor (100);
+    runFor (60000, [&] { return browser->lookAgainButton().isEnabled(); });
+    const auto again = patchmaps::loadKept (folder.getChildFile ("Patches.json").loadFileAsString().toStdString());
+    CHECK (again.has_value());
+    if (again) CHECK (std::none_of (again->patches.begin(), again->patches.end(), [] (auto& p) { return p.name == "Anvil"; }));
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST ("patches: a Kontakt patch dropped on the window the rack opens for its new track; a window the rack closed isn't closed again (Build 473's crash, 0187)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        const auto folder = listFolder ("KontaktDrop");
+        const auto nki = folder.getChildFile ("Test Strings.nki");
+        nki.replaceWithText ("hsin, as an .nki is");
+        PluginManager plugins (folder);
+        Engine engine (plugins);
+        Controller c (engine);
+        const auto kontakt = fake ("Kontakt Test");
+        plugins.known().addType (kontakt);
+        c.project = Project();
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Strings");
+        c.focusTrack = t;
+        c.refresh();
+        c.addPlugin (t, kontakt);
+        const Id dev = c.project.track (t)->devices.front().id;
+        CHECK_EQ (kontakt::kontaktOn (c, t), dev);
+
+        // As the Patches tab does: the .nki loaded at once, before the rack has shown the new track.
+        kontakt::load (c, t, nki, kontakt::Way::Drop);
+        CHECK (kontakt::busy());
+        const bool needed = DeviceRack::pluginsNeedAWindow;
+        DeviceRack::pluginsNeedAWindow = false;
+        runFor (1500);   // Kalibre's own hidden window opened, as no rack showed Kontakt's
+        if (auto* inst = engine.instance (dev)) CHECK (inst->getActiveEditor() != nullptr);
+        {
+            DeviceRack rack (c);   // then the rack shows the track: its window for Kontakt closes the other
+            rack.setSize (1200, 320);
+            rack.rebuild();
+            runFor (100);
+            auto* inRack = rack.editorOf (dev);
+            CHECK (inRack != nullptr);
+            Component::SafePointer<Component> watch (inRack);
+            runFor (60000, [] { return ! kontakt::busy(); });
+            CHECK (! kontakt::busy());
+            runFor (100);
+            // The loader finished (nothing here takes a dropped file) and closed nothing of the rack's.
+            CHECK (watch != nullptr);
+            CHECK (rack.editorOf (dev) == inRack);
+            if (auto* inst = engine.instance (dev)) CHECK (inst->getActiveEditor() == inRack);
+        }
+        DeviceRack::pluginsNeedAWindow = needed;
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

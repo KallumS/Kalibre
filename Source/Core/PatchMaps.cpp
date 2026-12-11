@@ -191,6 +191,82 @@ Links load (const std::string& text)
     return l;
 }
 
+namespace
+{
+constexpr int keptVersion = 1;   // raised when what's kept changes: an older list is then read again
+
+std::string text (const nlohmann::json& j, const char* key)
+{
+    return j.contains (key) && j[key].is_string() ? j[key].get<std::string>() : std::string();
+}
+
+std::vector<std::string> strings (const nlohmann::json& j, const char* key)
+{
+    std::vector<std::string> out;
+    if (j.contains (key) && j[key].is_array())
+        for (auto& v : j[key]) if (v.is_string()) out.push_back (v.get<std::string>());
+    return out;
+}
+} // namespace
+
+std::string saveKept (const Kept& k)
+{
+    nlohmann::ordered_json j;
+    j["kalibrePatches"] = keptVersion;
+    j["mapFolders"] = k.mapFolders;
+    j["said"] = k.said;
+    auto& ps = j["patches"] = nlohmann::ordered_json::array();
+    for (auto& p : k.patches)
+    {
+        nlohmann::ordered_json o;
+        o["player"] = (int) p.player;
+        o["name"] = p.name;
+        if (! p.library.empty()) o["library"] = p.library;
+        if (! p.group.empty()) o["group"] = p.group;
+        if (! p.file.empty()) o["file"] = p.file;
+        if (! p.sineId.empty()) o["sineId"] = p.sineId;
+        if (! p.developer.empty()) o["developer"] = p.developer;
+        ps.push_back (std::move (o));
+    }
+    auto& ms = j["maps"] = nlohmann::ordered_json::array();
+    for (auto& m : k.maps) ms.push_back (nlohmann::ordered_json::array ({ m.path, m.name, m.folders }));
+    return j.dump();
+}
+
+std::optional<Kept> loadKept (const std::string& s)
+{
+    try
+    {
+        const auto j = nlohmann::json::parse (s);
+        if (! j.is_object() || ! j.contains ("kalibrePatches") || j["kalibrePatches"] != keptVersion) return std::nullopt;
+        if (! j.contains ("patches") || ! j["patches"].is_array()) return std::nullopt;
+        Kept k;
+        k.mapFolders = strings (j, "mapFolders");
+        k.said = strings (j, "said");
+        for (auto& o : j["patches"])
+        {
+            if (! o.is_object() || ! o.contains ("player") || ! o["player"].is_number_integer()) continue;
+            const int player = o["player"].get<int>();
+            if (player < 0 || player >= patches::players) continue;
+            patches::Patch p;
+            p.player = (patches::Player) player;
+            p.name = text (o, "name");
+            p.library = text (o, "library");
+            p.group = text (o, "group");
+            p.file = text (o, "file");
+            p.sineId = text (o, "sineId");
+            p.developer = text (o, "developer");
+            k.patches.push_back (std::move (p));
+        }
+        if (j.contains ("maps") && j["maps"].is_array())
+            for (auto& m : j["maps"])
+                if (m.is_array() && m.size() == 3 && m[0].is_string() && m[1].is_string() && m[2].is_string())
+                    k.maps.push_back ({ m[0].get<std::string>(), m[1].get<std::string>(), m[2].get<std::string>() });
+        return k;
+    }
+    catch (...) { return std::nullopt; }
+}
+
 std::string putOn (Project& p, Id trackId, const ArticulationMap& map)
 {
     auto* t = p.track (trackId);

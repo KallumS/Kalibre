@@ -16,7 +16,9 @@
     them) before its "D" maps (Direction).
 
     The links and the folders are kept in one JSON file (Kalibre's folder,
-    Patch Maps.json), for every song.
+    Patch Maps.json), for every song. The patches and maps found are kept too
+    (Patches.json, 0187), so they're there at once, as the plug-ins are, and
+    read again only when asked.
 
     No JUCE in here.
 */
@@ -27,6 +29,7 @@
 #include "Patches.h"
 
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -52,6 +55,19 @@ struct Links
 
 std::string save (const Links&);
 Links load (const std::string& text);   // empty when it isn't one
+
+// What was found, kept between runs (0187): the patches, the maps' files, what was said, and the
+// maps folders they were read from.
+struct Kept
+{
+    std::vector<patches::Patch> patches;
+    std::vector<MapFile> maps;
+    std::vector<std::string> said;
+    std::vector<std::string> mapFolders;
+    bool operator== (const Kept&) const = default;
+};
+std::string saveKept (const Kept&);
+std::optional<Kept> loadKept (const std::string& text);   // nothing when it isn't one, or is another Kalibre's kind
 
 // A patch's key, the same whatever else changes: SINE by its id, the others by their file.
 std::string keyOf (const patches::Patch&);
