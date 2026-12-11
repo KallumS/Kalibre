@@ -31,6 +31,7 @@
 #include <atomic>
 #include <list>
 #include <unordered_map>
+#include <functional>
 #include <optional>
 #include <cstring>
 #include <map>
@@ -569,9 +570,24 @@ public:
     }
 
     //==========================================================================
-    void processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi) override
+    void processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi) override { if (active) process (buffer, midi, false); }
+    // Bypassed: by its own bypass parameter if it has one, else as any processor (as JUCE's hosting).
+    void processBlockBypassed (AudioBuffer<float>& buffer, MidiBuffer& midi) override
     {
-        if (! active) return;
+        if (bypass == nullptr) AudioProcessor::processBlockBypassed (buffer, midi);
+        else if (active) process (buffer, midi, true);
+    }
+    AudioProcessorParameter* getBypassParameter() const override { return bypass; }
+
+    void process (AudioBuffer<float>& buffer, MidiBuffer& midi, bool bypassed)
+    {
+        // Its bypass turned on for a bypassed block, and off only after one.
+        if (bypassed)
+        {
+            if (bypass != nullptr && (bypass->getValue() == 0.0f || ! lastWasBypassed)) bypass->setValue (1.0f);
+        }
+        else if (lastWasBypassed && bypass != nullptr) bypass->setValue (0.0f);
+        lastWasBypassed = bypassed;
         const int n = buffer.getNumSamples();
         for (int i = getTotalNumInputChannels(); i < buffer.getNumChannels(); ++i) buffer.clear (i, 0, n);
         inChanges->clear();
@@ -742,7 +758,8 @@ private:
     IPtr<Vst::IMidiMapping> midiMapping;
     IPtr<Handler> handler;
     const bool single;
-    bool active = false;
+    bool active = false, lastWasBypassed = false;
+    Parameter* bypass = nullptr;
 
     std::vector<Parameter*> parameters;
     std::map<Vst::ParamID, int> idToIndex;
@@ -827,6 +844,28 @@ private:
         values.reset (new std::atomic<float>[(size_t) n]);
         toProcessor.reset (new std::atomic<bool>[(size_t) n]);
         toController.reset (new std::atomic<bool>[(size_t) n]);
+        // In the plug-in's own groups (its units), each group placed where its first
+        // parameter is, as JUCE's hosting files them: the order Kalibre sees them in.
+        AudioProcessorParameterGroup tree;
+        std::map<Vst::UnitID, Vst::UnitInfo> units;
+        std::map<Vst::UnitID, AudioProcessorParameterGroup*> groups { { Vst::kRootUnitId, &tree } };
+        if (unitInfo != nullptr)
+            for (int32 i = 1, count = unitInfo->getUnitCount(); i < count; ++i)
+            {
+                Vst::UnitInfo u {};
+                unitInfo->getUnitInfo (i, u);
+                units[u.id] = u;
+            }
+        std::function<AudioProcessorParameterGroup* (Vst::UnitID)> groupFor = [&] (Vst::UnitID id) -> AudioProcessorParameterGroup*
+        {
+            if (auto g = groups.find (id); g != groups.end()) return g->second;
+            auto u = units.find (id);
+            if (u == units.end()) return groups[Vst::kRootUnitId];
+            auto* group = new AudioProcessorParameterGroup (String (u->first), text (u->second.name), {});
+            groups[u->first] = group;
+            groupFor (u->second.parentUnitId)->addChild (std::unique_ptr<AudioProcessorParameterGroup> (group));
+            return group;
+        };
         for (int i = 0; i < n; ++i)
         {
             Vst::ParameterInfo info {};
@@ -838,8 +877,10 @@ private:
             parameters.push_back (p);
             idToIndex[info.id] = i;
             if ((info.flags & Vst::ParameterInfo::kIsProgramChange) != 0) programParameter = info.id;
-            addHostedParameter (std::unique_ptr<HostedParameter> (p));
+            if ((info.flags & Vst::ParameterInfo::kIsBypass) != 0) bypass = p;
+            groupFor (info.unitId)->addChild (std::unique_ptr<AudioProcessorParameter> (p));
         }
+        setHostedParameterTree (std::move (tree));
         inChanges->makeRoom (n + 16);
         outChanges->makeRoom (n + 16);
     }

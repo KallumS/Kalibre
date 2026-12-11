@@ -10,6 +10,7 @@
 #include "PluginPictures.h"
 #include "PluginManager.h"
 #include "Vst3Host.h"
+#include "AuHost.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -33,11 +34,36 @@ PluginDescription testVst3()
     return d;
 }
 
+// The same plug-in as an Audio Unit: made known to this program only, never installed.
+PluginDescription testAu()
+{
+    PluginDescription d;
+   #ifdef KALIBRE_TEST_AU
+    String error;
+    if (! kal::au::registerFile (File (KALIBRE_TEST_AU), d, error)) std::printf ("    the test AU: %s\n", error.toRawUTF8());
+   #endif
+    return d;
+}
+
+// Each kind the test plug-in is built as here: VST3, and on the Mac an AU.
+std::vector<PluginDescription> testPlugins()
+{
+    std::vector<PluginDescription> all { testVst3() };
+   #if JUCE_MAC
+    all.push_back (testAu());
+   #endif
+    return all;
+}
+
 std::unique_ptr<AudioPluginInstance> byJuce (const PluginDescription& d)
 {
-    VST3PluginFormat format;
     String error;
-    auto p = format.createInstanceFromDescription (d, rate, block, error);
+    std::unique_ptr<AudioPluginInstance> p;
+   #if JUCE_MAC
+    if (d.pluginFormatName == "AudioUnit") p = AudioUnitPluginFormat().createInstanceFromDescription (d, rate, block, error);
+    else
+   #endif
+        p = VST3PluginFormat().createInstanceFromDescription (d, rate, block, error);
     if (p == nullptr) std::printf ("    JUCE couldn't make it: %s\n", error.toRawUTF8());
     return p;
 }
@@ -45,7 +71,7 @@ std::unique_ptr<AudioPluginInstance> byJuce (const PluginDescription& d)
 std::unique_ptr<AudioPluginInstance> byKalibre (const PluginDescription& d)
 {
     String error;
-    auto p = kal::vst3::create (d, rate, block, error);
+    auto p = d.pluginFormatName == "AudioUnit" ? kal::au::create (d, rate, block, error) : kal::vst3::create (d, rate, block, error);
     if (p == nullptr) std::printf ("    Kalibre couldn't make it: %s\n", error.toRawUTF8());
     return p;
 }
@@ -126,17 +152,30 @@ double leftAfterCancelling (const AudioBuffer<float>& a, const AudioBuffer<float
 }
 
 // Played both ways: the same sound, bit for bit, and the same MIDI out.
-void nullsBothWays (const char* what, const std::function<void (AudioPluginInstance&)>& setUp = {})
+// Its parameters' groups and names, as a host files them.
+String groupsOf (const AudioProcessorParameterGroup& g, int depth = 0)
 {
-    const auto d = testVst3();
+    String s;
+    for (auto* node : g)
+    {
+        if (auto* sub = node->getGroup()) s << String::repeatedString (" ", depth) << "[" << sub->getName() << "]\n" << groupsOf (*sub, depth + 1);
+        else if (auto* p = node->getParameter(); p != nullptr && depth > 0) s << String::repeatedString (" ", depth) << p->getName (64) << "\n";
+    }
+    return s;
+}
+
+bool isOwn (const AudioPluginInstance& p) { return kal::vst3::isOwn (p) || kal::au::isOwn (p); }
+
+void nullsBothWays (const PluginDescription& d, const char* what, const std::function<void (AudioPluginInstance&)>& setUp = {})
+{
     auto juce = byJuce (d);
     auto own = byKalibre (d);
     CHECK (juce != nullptr && own != nullptr);
     if (juce == nullptr || own == nullptr) return;
-    CHECK (kal::vst3::isOwn (*own));
+    CHECK (isOwn (*own));
     const auto a = play (*juce, setUp), b = play (*own, setUp);
     const double left = leftAfterCancelling (a.audio, b.audio);
-    std::printf ("  %s: %d channels; what's left cancelling: %g; loudest %.3f; %d MIDI out both ways\n", what,
+    std::printf ("  %s, %s: %d channels; what's left cancelling: %g; loudest %.3f; %d MIDI out both ways\n", d.pluginFormatName.toRawUTF8(), what,
                  a.audio.getNumChannels(), left, a.audio.getMagnitude (0, a.audio.getNumSamples()), (int) a.midi.size());
     CHECK_EQ (left, 0.0);
     CHECK (a.audio.getMagnitude (0, a.audio.getNumSamples()) > 0.01f);   // it played something
@@ -146,50 +185,57 @@ void nullsBothWays (const char* what, const std::function<void (AudioPluginInsta
 }
 } // namespace
 
-TEST ("own hosting, VST3: the test plug-in is built, and JUCE's hosting plays it as it says")
+TEST ("own hosting: the test plug-in is built, and JUCE's hosting plays it as it says")
 {
-    const auto d = testVst3();
+  for (const auto& d : testPlugins())
+  {
     std::printf ("  %s (%s)\n", d.name.toRawUTF8(), d.fileOrIdentifier.toRawUTF8());
     CHECK_EQ (d.name, String ("Kalibre Test Plugin"));
     auto p = byJuce (d);
     CHECK (p != nullptr);
-    if (p == nullptr) return;
+    if (p == nullptr) continue;
     CHECK_EQ (p->getParameters().size() >= 4, true);
     CHECK_EQ (p->getParameters()[1]->getName (64), String ("Mode"));
     const auto played = play (*p);
     CHECK (played.audio.getMagnitude (0, played.audio.getNumSamples()) > 0.01f);
     CHECK (! played.midi.empty());
     if (! played.midi.empty()) CHECK_EQ (std::get<2> (played.midi[0]), 60 + 12);   // an octave up
+  }
 }
 
-TEST ("own hosting, VST3: sound, notes, MIDI out, controllers, knobs moved and the song's position null against JUCE's hosting")
+TEST ("own hosting: sound, notes, MIDI out, controllers, knobs moved and the song's position null against JUCE's hosting")
 {
-    nullsBothWays ("as it comes");
+    for (const auto& d : testPlugins()) nullsBothWays (d, "as it comes");
 }
 
-TEST ("own hosting, VST3: latency, a sidechain and a second output null against JUCE's hosting")
+TEST ("own hosting: latency, a sidechain and a second output null against JUCE's hosting")
 {
-    nullsBothWays ("300 samples late", [] (AudioPluginInstance& p) { p.getParameters()[3]->setValue (1.0f); });
-    nullsBothWays ("its sidechain on", [] (AudioPluginInstance& p)
+  for (const auto& d : testPlugins())
+  {
+    nullsBothWays (d, "300 samples late", [] (AudioPluginInstance& p) { p.getParameters()[3]->setValue (1.0f); });
+    nullsBothWays (d, "its sidechain on", [] (AudioPluginInstance& p)
     {
         auto l = p.getBusesLayout();
         l.inputBuses.getReference (1) = AudioChannelSet::stereo();
         CHECK (p.setBusesLayout (l));
     });
-    nullsBothWays ("its second output on", [] (AudioPluginInstance& p)
+    nullsBothWays (d, "its second output on", [] (AudioPluginInstance& p)
     {
         auto l = p.getBusesLayout();
         l.outputBuses.getReference (1) = AudioChannelSet::stereo();
         CHECK (p.setBusesLayout (l));
     });
+  }
 }
 
-TEST ("own hosting, VST3: parameters, their words, programs and buses are as JUCE's hosting gives them")
+TEST ("own hosting: parameters, their words, programs and buses are as JUCE's hosting gives them")
 {
-    const auto d = testVst3();
+  for (const auto& d : testPlugins())
+  {
     auto juce = byJuce (d);
     auto own = byKalibre (d);
-    if (juce == nullptr || own == nullptr) { CHECK (false); return; }
+    if (juce == nullptr || own == nullptr) { CHECK (false); continue; }
+    std::printf ("  %s: %d parameters, %d programs\n", d.pluginFormatName.toRawUTF8(), own->getParameters().size(), own->getNumPrograms());
     auto& a = juce->getParameters();
     auto& b = own->getParameters();
     CHECK_EQ (a.size(), b.size());
@@ -220,15 +266,21 @@ TEST ("own hosting, VST3: parameters, their words, programs and buses are as JUC
     CHECK_EQ (juce->acceptsMidi(), own->acceptsMidi());
     CHECK_EQ (juce->producesMidi(), own->producesMidi());
     // A program chosen: the same knobs, and the same sound.
-    nullsBothWays ("program Loud", [] (AudioPluginInstance& p) { p.setCurrentProgram (2); });
+    CHECK ((juce->getBypassParameter() != nullptr) == (own->getBypassParameter() != nullptr));
+    const auto groups = groupsOf (juce->getParameterTree());
+    CHECK_EQ (groupsOf (own->getParameterTree()), groups);
+    CHECK (groups.contains ("[Tone]"));
+    nullsBothWays (d, "program Loud", [] (AudioPluginInstance& p) { p.setCurrentProgram (2); });
+  }
 }
 
-TEST ("own hosting, VST3: a state kept by either hosting opens in the other, the same")
+TEST ("own hosting: a state kept by either hosting opens in the other, the same")
 {
-    const auto d = testVst3();
+  for (const auto& d : testPlugins())
+  {
     auto juce = byJuce (d);
     auto own = byKalibre (d);
-    if (juce == nullptr || own == nullptr) { CHECK (false); return; }
+    if (juce == nullptr || own == nullptr) { CHECK (false); continue; }
     auto turn = [] (AudioPluginInstance& p)
     {
         p.getParameters()[0]->setValue (0.61f);
@@ -240,13 +292,13 @@ TEST ("own hosting, VST3: a state kept by either hosting opens in the other, the
     MemoryBlock fromJuce, fromOwn;
     juce->getStateInformation (fromJuce);
     own->getStateInformation (fromOwn);
-    std::printf ("  states: %d bytes kept by JUCE's hosting, %d by Kalibre's\n", (int) fromJuce.getSize(), (int) fromOwn.getSize());
+    std::printf ("  %s states: %d bytes kept by JUCE's hosting, %d by Kalibre's\n", d.pluginFormatName.toRawUTF8(), (int) fromJuce.getSize(), (int) fromOwn.getSize());
     CHECK (fromJuce == fromOwn);   // the same bytes: a song saved either way is the same file
 
     // Each opened in a fresh one of the other: its knobs as kept, and the same sound.
     auto ownFresh = byKalibre (d);
     auto juceFresh = byJuce (d);
-    if (ownFresh == nullptr || juceFresh == nullptr) { CHECK (false); return; }
+    if (ownFresh == nullptr || juceFresh == nullptr) { CHECK (false); continue; }
     ownFresh->setStateInformation (fromJuce.getData(), (int) fromJuce.getSize());
     juceFresh->setStateInformation (fromOwn.getData(), (int) fromOwn.getSize());
     for (int i = 0; i < 4; ++i)
@@ -257,11 +309,12 @@ TEST ("own hosting, VST3: a state kept by either hosting opens in the other, the
     const auto a = play (*juceFresh), b = play (*ownFresh);
     CHECK_EQ (leftAfterCancelling (a.audio, b.audio), 0.0);
     CHECK_EQ (juceFresh->getLatencySamples(), ownFresh->getLatencySamples());
+  }
 }
 
 TEST ("own hosting, VST3: apart, in its helper, Kalibre's hosting nulls against JUCE's")
 {
-    const auto d = testVst3();
+    const auto d = testVst3();   // an AU registered only here isn't known in a helper
     PluginRef ref;
     ref.format = "VST3";
     ref.identifier = d.fileOrIdentifier.toStdString();
@@ -355,17 +408,18 @@ struct Backdrop : Component
 };
 } // namespace
 
-TEST ("own hosting, VST3: its own window is as JUCE's hosting shows it: its size, resizing and picture")
+TEST ("own hosting: its own window is as JUCE's hosting shows it: its size, resizing and picture")
 {
-    const auto d = testVst3();
+  for (const auto& d : testPlugins())
+  {
     auto juce = byJuce (d);
     auto own = byKalibre (d);
-    if (juce == nullptr || own == nullptr) { CHECK (false); return; }
+    if (juce == nullptr || own == nullptr) { CHECK (false); continue; }
     CHECK (juce->hasEditor());
     CHECK (own->hasEditor());
     editors::Owned a (editors::open (*juce)), b (editors::open (*own));
     CHECK (dynamic_cast<GenericAudioProcessorEditor*> (b.get()) == nullptr);   // its own window, not a stand-in panel
-    std::printf ("  JUCE's: %dx%d%s; Kalibre's: %dx%d%s\n", a->getWidth(), a->getHeight(), a->isResizable() ? ", resizable" : "",
+    std::printf ("  %s, JUCE's: %dx%d%s; Kalibre's: %dx%d%s\n", d.pluginFormatName.toRawUTF8(), a->getWidth(), a->getHeight(), a->isResizable() ? ", resizable" : "",
                  b->getWidth(), b->getHeight(), b->isResizable() ? ", resizable" : "");
     CHECK_EQ (b->getWidth(), a->getWidth());
     CHECK_EQ (b->getHeight(), a->getHeight());
@@ -378,7 +432,7 @@ TEST ("own hosting, VST3: its own window is as JUCE's hosting shows it: its size
         if (auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_PICTURES", {}); folder.isNotEmpty())
             for (auto [img, name] : { std::pair (x, "juce"), std::pair (y, "own") })
                 if (img.isValid())
-                    if (auto out = File (folder).getChildFile (String (name) + ".png").createOutputStream()) PNGImageFormat().writeImageToStream (img, *out);
+                    if (auto out = File (folder).getChildFile (d.pluginFormatName + " " + name + ".png").createOutputStream()) PNGImageFormat().writeImageToStream (img, *out);
         std::printf ("  pictures: %dx%d and %dx%d, %d pixels differ\n", x.getWidth(), x.getHeight(), y.getWidth(), y.getHeight(), differing (x, y));
         CHECK (! pictures::looksBlank (y));
 
@@ -398,11 +452,12 @@ TEST ("own hosting, VST3: its own window is as JUCE's hosting shows it: its size
     // Opened again: a plug-in told its window went gives a new one.
     editors::Owned again (editors::open (*own));
     CHECK (dynamic_cast<GenericAudioProcessorEditor*> (again.get()) == nullptr);
+  }
 }
 
 TEST ("own hosting, VST3: apart, its own window is shown by its helper with Kalibre's hosting")
 {
-    const auto d = testVst3();
+    const auto d = testVst3();   // an AU registered only here isn't known in a helper
     PluginRef ref;
     ref.format = "VST3";
     ref.identifier = d.fileOrIdentifier.toStdString();

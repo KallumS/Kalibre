@@ -25,6 +25,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   (the same size, resizing and picture, pixel for pixel), in Kalibre and
   in its helper. A stand-in window no longer passes on a VST3 window's
   least size of 0 (JUCE warned about it).
+- Kalibre's own Audio Unit hosting, on the Mac (`Source/Engine/AuHost.*`;
+  `KALIBRE_OWN_HOSTING=au`, off unless asked): the test plug-in's AU,
+  made known to the tests only and never installed, plays, keeps its
+  state and shows its window exactly as through JUCE's hosting. The VST3
+  host now files parameters in the plug-in's own groups and uses its own
+  bypass, as JUCE's does; the test plug-in has a group to show it.
 - Faster, with plug-ins apart (the switch, off by default, 0192):
   plug-ins apart beside each other play at the same time, a block with
   automation goes to a helper in one call instead of sixteen, and waiting

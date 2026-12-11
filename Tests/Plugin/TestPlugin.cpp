@@ -39,6 +39,10 @@ public:
         addParameter (mode = new AudioParameterChoice ({ "mode", 1 }, "Mode", StringArray { "Through", "Square", "Half" }, 0));
         addParameter (invert = new AudioParameterBool ({ "invert", 1 }, "Invert", false));
         addParameter (latency = new AudioParameterChoice ({ "latency", 1 }, "Latency", StringArray { "0", "100", "300" }, 0));
+        // A group of its own (a VST3 unit, an AU clump), as a host must file them; heard nowhere.
+        addParameterGroup (std::make_unique<AudioProcessorParameterGroup> (
+            "tone", "Tone", "|", std::make_unique<AudioParameterFloat> (ParameterID { "brightness", 1 }, "Brightness", 0.0f, 1.0f, 0.5f),
+            std::make_unique<AudioParameterFloat> (ParameterID { "width", 1 }, "Width", 0.0f, 1.0f, 0.25f)));
     }
 
     const String getName() const override { return "Kalibre Test Plugin"; }
