@@ -84,6 +84,28 @@ TEST ("patch maps: the links kept, by a key that doesn't change")
     CHECK (load ("not json") == Links());
 }
 
+TEST ("patch maps: the patches and maps found are kept between runs, as the plug-ins are (0187)")
+{
+    Kept k;
+    k.patches = {
+        { Player::Sine, "Violins I", "Berlin Symphonic Strings", "", "", "744", "Orchestral Tools" },
+        { Player::Kontakt, "a - GUT - Main Techniques", "Albion Solstice", "The Solstice Orchestra \xe2\x80\xba The Gut Circle", "/Volumes/Music/Spitfire/a.nki", "", "Spitfire Audio" },
+        { Player::Engine, "Anvil", "Dark Era 2", "Percussion", "/Volumes/Music/ET/Dark Era 2 Library/instruments/Percussion/Anvil.epi", "", "" },
+        { Player::Uvi, "BeatBox Anthology 2", "UVI", "", "/Volumes/Music/UVI/BeatBox Anthology 2.ufs", "", "UVI" },
+    };
+    k.maps = macMaps().maps;
+    k.mapFolders = { "/Users/me/Downloads/Art Conductor Cubase" };
+    k.said = { "SINE Player: 1 instruments.", "Kontakt: 1 instruments (.nki)." };
+    const auto back = loadKept (saveKept (k));
+    CHECK (back.has_value());
+    if (back) CHECK (*back == k);
+
+    // Not one, or one from a Kalibre that kept something else: read again instead.
+    CHECK (! loadKept ("not json").has_value());
+    CHECK (! loadKept ("{\"kalibrePatches\": 99, \"patches\": []}").has_value());
+    CHECK (! loadKept ("{\"something\": 1}").has_value());
+}
+
 TEST ("patch maps: the map put on the track, By Length on, the song's own map used again")
 {
     Project p;

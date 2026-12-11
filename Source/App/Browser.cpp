@@ -793,6 +793,23 @@ void Browser::refreshPlugins()
     pluginBox.repaint();
 }
 
+bool Browser::showKeptPatches()
+{
+    // As the plug-ins are (0187): the list found before, at once, nothing read or searched, so a
+    // new Kalibre doesn't ask again for the drives and folders. Look Again reads them all.
+    patches->links = patchsources::loadLinks (c);
+    auto kept = patchsources::loadKept (c, patches->links.folders);
+    if (! kept) return false;
+    patches->all = std::move (kept->patches);
+    patches->maps = std::make_shared<patchmaps::Index> (std::move (kept->maps));
+    patches->read = true;
+    patches->said = kept->said.joinIntoString (" ");
+    patches->filter (search.getText());
+    patchBox.updateContent();
+    patchBox.repaint();
+    return true;
+}
+
 void Browser::readPatches()
 {
     if (patches->reading) return;
@@ -808,13 +825,14 @@ void Browser::readPatches()
         MessageManager::callAsync ([this, alive, found]
         {
             if (! *alive) return;
-            patches->all = std::move (found->patches);
-            patches->maps = std::make_shared<patchmaps::Index> (std::move (found->maps));
             if (found->mapsFolderFound.isNotEmpty())   // Art Conductor's, found: kept as the maps folder
             {
                 patches->links.folders.push_back (found->mapsFolderFound.toStdString());
                 patchsources::saveLinks (c, patches->links);
             }
+            patchsources::keep (c, *found, patches->links.folders);   // shown at once next time, as the plug-ins are (0187)
+            patches->all = std::move (found->patches);
+            patches->maps = std::make_shared<patchmaps::Index> (std::move (found->maps));
             patches->reading = false;
             patches->read = true;
             patches->said = found->said.joinIntoString (" ");
@@ -927,7 +945,7 @@ void Browser::showTab (Tab t)
     patchesTab.setToggleState (t == Tab::Patches, dontSendNotification);
     patchBox.setVisible (t == Tab::Patches);
     readAgain.setVisible (t == Tab::Patches);
-    if (t == Tab::Patches && ! patches->read) readPatches();
+    if (t == Tab::Patches && ! patches->read && ! showKeptPatches()) readPatches();
     presetBox.setVisible (t == Tab::Presets);
     if (t == Tab::Presets) { presets->refresh (search.getText()); presetBox.updateContent(); }
     pluginBox.setVisible (t == Tab::Plugins);

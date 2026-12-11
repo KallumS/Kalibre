@@ -88,8 +88,9 @@ struct FakeInstance : public AudioPluginInstance
             g.fillRect (getLocalBounds().reduced (100, 60));
         }
     };
-    AudioProcessorEditor* createEditor() override { return desc.name == "Painter" ? new PainterEditor (*this) : nullptr; }
-    bool hasEditor() const override { return desc.name == "Painter"; }
+    // "Kontakt Test" has one too, to load an .nki into (0187).
+    AudioProcessorEditor* createEditor() override { return hasEditor() ? new PainterEditor (*this) : nullptr; }
+    bool hasEditor() const override { return desc.name == "Painter" || desc.name == "Kontakt Test"; }
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}

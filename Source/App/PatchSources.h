@@ -7,8 +7,8 @@
       that has files), by collection.
     - Kontakt: komplete.db3 (Application Support/Native Instruments/Kontakt 8,
       or 7), its .nki files, by library and bank; snapshots (.nksn) left out.
-    - Engine Player: the .epi files in each "<Name> Library/instruments"
-      folder on the drives and in the home folder (Engine keeps no list).
+    - Engine Player: the .epi files in each library's "instruments" folder,
+      the libraries from Engine's own list, contents.json (0187).
     - UVI: the soundbanks (.ufs) in UVI Portal's install folder, put into
       Falcon with the soundbank's preset of its own name, or Falcon's browser
       opened at its presets when there's none.
@@ -32,6 +32,8 @@
 
 #include <juce_core/juce_core.h>
 
+#include <optional>
+
 namespace kal
 {
 class Controller;
@@ -52,6 +54,13 @@ struct Found
 // in Downloads, Documents or Music is looked for). Slow (seconds): call it off the message thread.
 Found scan (const std::vector<std::string>& mapFolders);
 
+// What was found, kept between runs (0187): Patches.json, beside the plug-in list, shown at once
+// as the plug-ins are, and read again only when asked (Look Again) or when it was read from other
+// maps folders. Nothing when there's none to use.
+juce::File keptFile (const Controller&);
+std::optional<Found> loadKept (const Controller&, const std::vector<std::string>& mapFolders);
+void keep (const Controller&, const Found&, const std::vector<std::string>& mapFolders);
+
 // The links between patches and maps, and the maps folders (0184): Patch Maps.json, beside the
 // plug-in list.
 juce::File linksFile (const Controller&);
@@ -64,6 +73,7 @@ std::optional<ArticulationMap> readMap (const juce::File&);
 // Where each list is; non-existent files when the player isn't installed.
 juce::File sineDatabase();
 juce::File kontaktDatabase();
+juce::File engineList();   // Engine Player's contents.json
 
 // The patch on a new track after the chosen one, named after it, with its linked map (and By
 // Length) when it has one. Says what happened.

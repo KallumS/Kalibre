@@ -63,6 +63,29 @@ TEST ("patches: listed by player, library and group, each group in the order it 
     CHECK_EQ (list[4].name, std::string ("Anvil"));
 }
 
+TEST ("patches: Engine's libraries from its own list, contents.json, so no folders are searched (0187)")
+{
+    // As Engine Player keeps it on the musician's Mac (Preferences/Engine Audio/Engine Player).
+    const std::string json = R"({
+	"content": [
+{ "type": "product", "name": "Wooden Melodica", "location": "\/Volumes\/Music\/ET\/Accordions 2 - Wooden Melodica Library", "active": true, "missing": true },
+{ "type": "package", "name": "Wooden Melodica", "location": "\/Volumes\/Music\/ET\/Accordions 2 - Wooden Melodica Library\/contents\/Wooden Melodica Audio.data", "active": true },
+{ "type": "product", "name": "Dark Era 2", "location": "\/Volumes\/Music\/ET\/Dark Era 2 Library", "active": true, "missing": false },
+{ "type": "product", "name": "Turned Off", "location": "\/Volumes\/Music\/ET\/Off Library", "active": false },
+{ "type": "product", "name": "Nowhere", "location": null, "active": true }
+	]
+})";
+    const auto found = engineLibraries (json);
+    CHECK_EQ (found.size(), (size_t) 2);
+    if (found.size() == 2)
+    {
+        CHECK_EQ (found[0], std::string ("/Volumes/Music/ET/Accordions 2 - Wooden Melodica Library"));
+        CHECK_EQ (found[1], std::string ("/Volumes/Music/ET/Dark Era 2 Library"));
+    }
+    CHECK (engineLibraries ("not json").empty());
+    CHECK (engineLibraries ("{\"content\": 3}").empty());
+}
+
 TEST ("patches: SINE's state names the instrument by its id, in SINE's own shape")
 {
     const auto state = sineState ("744", "Violins \"I\"");

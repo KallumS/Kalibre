@@ -2068,7 +2068,9 @@ favourites with their stars and show only those, as in the Plug-ins tab
   has it; for SINE, the track's articulations come from SINE too. ⌘Z takes
   the track away.
 - Right-click a patch: **Add to a New Track**, **Add to Favourites**, or show its file in Finder.
-- **Look Again**: read the players' lists again, after installing more.
+- **Look Again**: read the players' lists again, after installing or
+  removing libraries. Until you do, the patches found before are shown, at
+  once, in a new version of Kalibre too, just as your plug-ins are.
 
 **A patch's articulation map**: link a patch to one of your Cubase
 expression maps once, and every track you make with it gets that map, with
@@ -2086,9 +2088,14 @@ expression maps once, and every track you make with it gets that map, with
 - The links are kept for every song. A library's settings (Track > Library
   Settings) still set its delay and range, but the patch's own map wins.
 
-Kontakt loads a patch the first time by opening its window out of sight and
-dropping the .nki on it, which takes a few seconds; after that, the same
-.nki loads at once.
+Kontakt loads a patch the first time by dropping the .nki on its window
+(the one in the track's devices, or one opened out of sight when there's
+none), which takes a few seconds; after that, the same .nki loads at once.
+The message line says whether Kontakt took it.
+
+Engine Player's patches come from Engine's own list of its libraries; a
+library on a drive that isn't connected is left out, and the message line
+says so.
 
 Under **UVI** are your soundbanks (the .ufs files in UVI Portal's folder),
 not each preset inside them: a soundbank keeps its presets' names to itself.

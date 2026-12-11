@@ -167,21 +167,28 @@ String readKontakt (std::vector<Patch>& out)
 #endif
 }
 
-// Engine keeps no list of its libraries: each is a folder "<Name> Library" holding an
-// "instruments" folder and its "<Name>.content" (Kontakt's libraries have neither), looked
-// for two folders down on each drive and in the home folder.
+// Engine's libraries: from its own list, contents.json, where it has one (0187); on a computer
+// where it hasn't (untried on Windows), each "<Name> Library" folder holding an "instruments"
+// folder and its "<Name>.content", looked for two folders down on each drive and in Music,
+// Documents and Desktop: never through the whole home folder (Pictures holds the Photos
+// library, and macOS asks about it).
 Array<File> engineLibraries()
 {
-    Array<File> roots, found;
+    Array<File> found;
+    const auto list = engineList();
+    if (list.existsAsFile())
+    {
+        for (auto& where : patches::engineLibraries (list.loadFileAsString().toStdString()))
+            found.addIfNotAlreadyThere (File (String::fromUTF8 (where.c_str())));
+        return found;
+    }
 #if JUCE_MAC
-    for (auto& v : File ("/Volumes").findChildFiles (File::findDirectories, false))
-        if (! v.getFileName().startsWith ("com.apple") && v.getFileName() != "Recovery") roots.add (v);
+    return found;   // Engine isn't installed
 #else
+    Array<File> roots;
     File::findFileSystemRoots (roots);
-#endif
     const auto home = File::getSpecialLocation (File::userHomeDirectory);
     for (auto* sub : { "Music", "Documents", "Desktop" }) roots.add (home.getChildFile (sub));
-    roots.add (home);
 
     auto consider = [&found] (const File& dir)
     {
@@ -200,16 +207,21 @@ Array<File> engineLibraries()
         }
     }
     return found;
+#endif
 }
 
 String readEngine (std::vector<Patch>& out)
 {
     const auto libraries = engineLibraries();
     size_t before = out.size();
+    int read = 0;
     for (auto& lib : libraries)
     {
         const auto instruments = lib.getChildFile ("instruments");
-        const auto name = lib.getFileName().dropLastCharacters (String (" Library").length());
+        if (! instruments.isDirectory()) continue;   // on a drive not connected, or moved
+        ++read;
+        const auto name = lib.getFileName().endsWith (" Library") ? lib.getFileName().dropLastCharacters (String (" Library").length())
+                                                                  : lib.getFileName();
         auto files = instruments.findChildFiles (File::findFiles, true, "*.epi");
         files.sort();
         for (auto& f : files)
@@ -224,9 +236,13 @@ String readEngine (std::vector<Patch>& out)
             out.push_back (std::move (p));
         }
     }
-    if (libraries.isEmpty()) return "Engine Player: no libraries found.";
-    return "Engine Player: " + String ((int) (out.size() - before)) + " instruments in " + String (libraries.size())
-         + (libraries.size() == 1 ? " library." : " libraries.");
+    if (libraries.isEmpty()) return engineList().existsAsFile() ? "Engine Player: no libraries in its list." : "Engine Player: not installed.";
+    String said = "Engine Player: " + String ((int) (out.size() - before)) + " instruments in " + String (read)
+                + (read == 1 ? " library." : " libraries.");
+    if (read < libraries.size())
+        said += " " + String (libraries.size() - read) + (libraries.size() - read == 1 ? " library in its list isn't there (on a drive not connected?)."
+                                                                                       : " libraries in its list aren't there (on a drive not connected?).");
+    return said;
 }
 
 // UVI's soundbanks: in UVI Portal's install folder (its settings' InstallFolder, the only
@@ -450,6 +466,16 @@ File sineDatabase()
     return appData().getChildFile ("Orchestral Tools/SINE Player/SINELibrary.db");
 }
 
+File engineList()
+{
+#if JUCE_MAC
+    const auto prefs = File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("Preferences");
+#else
+    const auto prefs = appData();   // untried: where Engine keeps it on Windows is a guess
+#endif
+    return prefs.getChildFile ("Engine Audio/Engine Player/contents.json");
+}
+
 File kontaktDatabase()
 {
 #if JUCE_WINDOWS
@@ -540,6 +566,32 @@ patchmaps::Links loadLinks (const Controller& c)
 void saveLinks (const Controller& c, const patchmaps::Links& links)
 {
     linksFile (c).replaceWithText (String::fromUTF8 (patchmaps::save (links).c_str()));
+}
+
+File keptFile (const Controller& c)
+{
+    return c.engine.plugins().listFile().getParentDirectory().getChildFile ("Patches.json");
+}
+
+std::optional<Found> loadKept (const Controller& c, const std::vector<std::string>& mapFolders)
+{
+    const auto kept = patchmaps::loadKept (keptFile (c).loadFileAsString().toStdString());
+    if (! kept || kept->mapFolders != mapFolders) return std::nullopt;   // the maps folders changed since: read again
+    Found f;
+    f.patches = kept->patches;
+    for (auto& line : kept->said) f.said.add (String::fromUTF8 (line.c_str()));
+    f.maps = patchmaps::index (kept->maps);
+    return f;
+}
+
+void keep (const Controller& c, const Found& f, const std::vector<std::string>& mapFolders)
+{
+    patchmaps::Kept k;
+    k.patches = f.patches;
+    k.maps = f.maps.maps;
+    for (auto& line : f.said) k.said.push_back (line.toStdString());
+    k.mapFolders = mapFolders;
+    keptFile (c).replaceWithText (String::fromUTF8 (patchmaps::saveKept (k).c_str()));
 }
 
 std::optional<ArticulationMap> readMap (const File& file)

@@ -49,8 +49,12 @@ public:
     LibraryView& library() { return *sounds; }
     juce::ListBox& pluginList() { return pluginBox; }   // tests
     juce::ListBox& patchList() { return patchBox; }     // tests
-    // The players' patches read again (in the background); the first time the Patches tab is shown.
+    juce::Button& lookAgainButton() { return readAgain; }   // tests
+    // The players' patches read again (in the background): by Look Again, and the first time the
+    // Patches tab is shown when none were kept. Those kept (Patches.json, 0187) are shown instead
+    // when there are some; false when there aren't.
     void readPatches();
+    bool showKeptPatches();
     // The Plug-ins tab's headings folded away (0138): MIDI Effects, Instruments,
     // Audio Effects. Kept between starts (MainComponent).
     std::array<bool, 3> shutHeadings() const;
@@ -76,7 +80,7 @@ private:
     theme::HouseButton audioTab { "Audio", "The audio interface, sample rate and buffer size." };
     theme::HouseButton presetsTab { "Presets", "Saved presets for the chosen track's plug-ins." };
     theme::HouseButton patchesTab { "Patches", "Every patch of SINE Player, Kontakt and Engine Player, and every UVI soundbank, each a click from a track of its own." };
-    theme::HouseButton readAgain { "Look Again", "Read the players' lists again, for patches installed since." };
+    theme::HouseButton readAgain { "Look Again", "Read the players' lists again, for patches installed or removed since. Until then, the patches found before are shown." };
     theme::HouseButton scan { ui::u8 ("Scan"), "Look for plug-ins installed since the last scan." };
     theme::HouseButton picturesButton { "Pictures", "Show each plug-in's picture under its name. Off: names only. "
                                                     "Pictures are taken in the Plug-in Manager, or with the camera button on a plug-in.", true };

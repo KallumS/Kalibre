@@ -5,7 +5,8 @@
     Where each player keeps its list (docs/sessions/2026-12-10.md):
     - SINE Player: its own database, SINELibrary.db (by SINE id).
     - Kontakt: its own database, komplete.db3 (the .nki files).
-    - Engine Player: the .epi files in each library's "instruments" folder.
+    - Engine Player: the .epi files in each library's "instruments" folder,
+      the libraries from its own list, contents.json (0187).
     - UVI (Falcon): the soundbanks (.ufs) in UVI Portal's install folder. A
       soundbank's contents are encrypted, so its presets aren't listed.
     The app reads those (PatchSources); this is what's done with what's read.
@@ -79,6 +80,10 @@ std::string sineState (const std::string& sineId, const std::string& title);
 // Percussion/Anvil.epi"); the player's own settings from `from` (another Engine state, the
 // plug-in's own part) when given. Empty when `epi` isn't an Engine instrument.
 std::string engineState (const std::string& epi, const std::string& path, const std::string& from = {});
+// Engine's libraries' folders, from its own list (contents.json, in Engine Player's settings
+// folder: each "product" with its "location"), the turned-off ones left out (0187). Empty
+// when it isn't one.
+std::vector<std::string> engineLibraries (const std::string& contentsJson);
 // The library an .epi belongs to, as Engine names it ("engine.audio.dark.era.2"), from its bytes.
 std::string engineLibraryId (const std::string& epi);
 // The patch an Engine state holds, by its path as above; empty when none or not Engine's.

@@ -134,6 +134,26 @@ std::string developerFromPath (const std::string& path)
     return someName ? folder : std::string();
 }
 
+std::vector<std::string> engineLibraries (const std::string& text)
+{
+    std::vector<std::string> out;
+    try
+    {
+        const auto j = nlohmann::json::parse (text);
+        if (! j.is_object() || ! j.contains ("content") || ! j["content"].is_array()) return {};
+        for (auto& c : j["content"])
+        {
+            if (! c.is_object() || c.value ("type", std::string()) != "product") continue;
+            if (c.contains ("active") && c["active"].is_boolean() && ! c["active"].get<bool>()) continue;
+            if (! c.contains ("location") || ! c["location"].is_string()) continue;
+            const auto where = c["location"].get<std::string>();
+            if (! where.empty() && std::find (out.begin(), out.end(), where) == out.end()) out.push_back (where);
+        }
+    }
+    catch (...) { return {}; }
+    return out;
+}
+
 std::string developerOf (const Patch& p)
 {
     if (! p.developer.empty()) return p.developer;
