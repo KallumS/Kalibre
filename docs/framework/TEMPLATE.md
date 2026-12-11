@@ -42,6 +42,16 @@ behaves, and how to flip back to JUCE's way while both exist.
 Where it writes to the log or the message line, and what a crash report
 from inside it looks like (the function names to look for).
 
+## Parity with JUCE
+
+Every feature that goes through this part, how it's checked, and its state
+(the parity aim, README.md). Nothing is switched to Kalibre's own by
+default while a row isn't green.
+
+| Feature | Checked by | JUCE's way | Kalibre's own |
+| --- | --- | --- | --- |
+| A feature, in the musician's words | A test's name, a measure, or "by hand: …" | passes | not yet / passes / better (by how much) |
+
 ## Measures
 
 The benchmark's measures that cover it, what they were before (JUCE's) and

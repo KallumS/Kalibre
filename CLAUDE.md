@@ -107,8 +107,10 @@ xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreRender
 - **Every part of the framework (`Source/Framework`, `kf`) has its page in
   `docs/framework/`**, from `TEMPLATE.md`, changed in the same pull request
   as the code (0191). The musician's aims for it are at the top of
-  `docs/framework/README.md`: hundreds of tracks, heavy automation and
-  modulation, a window that answers within a frame, rock-solid stability.
+  `docs/framework/README.md`: nothing lost or worse than with JUCE (a part
+  replaces JUCE's by default only when its parity list is all green),
+  hundreds of tracks, heavy automation and modulation, a window that
+  answers within a frame, rock-solid stability.
 - **Kalibre's own files through `kf::folders`** (0191), never
   `getSpecialLocation` itself, so tests and the benchmark can't write the
   musician's real ones.

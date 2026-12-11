@@ -33,6 +33,14 @@ things stood in the way:
   measures, history. No part is merged without its page; a behaviour change
   changes the page in the same pull request. `TROUBLESHOOTING.md` goes from
   what the musician sees to the part to suspect.
+- **A fifth aim, asked the same day: nothing lost, nothing worse.** Every
+  feature Kalibre has with JUCE works at least as well with Kalibre's own
+  parts: the same results, the same or better speed and memory, on all
+  three systems. Each replacing part runs beside JUCE's behind a switch,
+  keeps a parity list on its page (every feature it touches, how it's
+  checked, its state), and becomes the default only when all of them pass
+  on CI both ways and by hand on the Mac (`docs/framework/README.md`,
+  "Proving parity").
 - **The musician's four aims are the framework's**, written at the top of
   `docs/framework/README.md` with what each means for code: hundreds of
   tracks (work grows with the change, not the song), heavy automation and

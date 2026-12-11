@@ -16,7 +16,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   a page for every part, a template, and where to look when something
   breaks. Its first part, `kf::folders`: every place that keeps a file of
   Kalibre's own asks it, and `KALIBRE_FOLDERS` moves them all (nothing moves
-  unless it's set).
+  unless it's set). Its aims, the musician's: nothing lost or worse than
+  with JUCE (each part proved both ways, with a parity list), hundreds of
+  tracks, heavy automation and modulation, a window that answers within a
+  frame, rock-solid stability.
 - New: KalibreBench, how fast Kalibre is, measured the same way on every
   build: sound with 16 to 256 tracks, 128 tracks with heavy automation and
   modulators, changes while playing, a 5,000-track song saved, read and

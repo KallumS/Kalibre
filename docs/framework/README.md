@@ -17,11 +17,14 @@ A page that's wrong is a bug.
 The musician's own words (11 December 2026): *"optimised for large projects
 containing hundreds of tracks and for projects with heavy automation and
 modulation. The UI should feel as snappy and responsive as possible, with
-rock solid stability."* Every part is judged against those four, and each
-has measures in the [benchmark](benchmark.md):
+rock solid stability."* And (11 December, later): *"every feature currently
+in Kalibre runs at least the same or better than in JUCE."* Every part is
+judged against those five, and each has measures in the
+[benchmark](benchmark.md):
 
 | Aim | What it means for the code | Measured by |
 | --- | --- | --- |
+| **Nothing lost, nothing worse** | Every feature Kalibre has with JUCE works with Kalibre's own parts, at least as well: the same results (the same sound, bit for bit, where it should be), the same or better speed and memory, on all three systems. A part's page lists every feature it touches and how each is checked. Kalibre's own way stays behind its switch, with JUCE's the default, until it passes all of them; JUCE's way is taken out only after a release with Kalibre's the default and nothing found wrong by the musician. | The app tests and cancellation tests run both ways on CI; KalibreBench both ways in the same job; the part's parity list |
 | **Hundreds of tracks** | Work grows with what changed, not with the song: one track edited costs the same in a 10-track and a 1,000-track song. Nothing on the audio thread loops over every track that isn't playing. | `audio.*tracks.*`, `change.addTrack`, `song.*` |
 | **Heavy automation and modulation** | Automation and modulators worked out once per block per control, cheaply and without allocating, smooth between points; a lane of 10,000 points costs no more to play than one of 10. | `automated.*` |
 | **A snappy window** | Every gesture answered in one frame (16 ms at 60 Hz): only what changed is drawn again, nothing slow on the message thread, and nothing the window does ever waits for the audio thread or a plug-in. | `window.*`, `response.edit` |
@@ -52,8 +55,29 @@ suspect and how to find out. Start there.
   it has some that need no app, and its page here.
 - While a part replaces something of JUCE's, both stay, behind a switch
   named on the part's page, until Kalibre's own has passed every test and
-  measure on all three systems. The page records the switch, how to flip
-  it, and when JUCE's way was taken out.
+  measure on all three systems (the parity aim above). The page records
+  the switch, how to flip it, its parity list, and when JUCE's way was
+  taken out.
+
+## Proving parity
+
+For each part that replaces something of JUCE's:
+
+1. **A parity list** on its page: every feature that goes through it (for
+   plug-in hosting: loading, sound, MIDI in and out, parameters and their
+   automation, states saved and restored, presets, windows, sidechains,
+   multiple outputs, latency, ARA, scanning…), each with how it's checked
+   (a test's name, a benchmark measure, or "by hand on the Mac", with what
+   to do) and its state: not yet, both ways pass, Kalibre's own only.
+2. **Both ways on CI**: the app tests, the cancellation tests and
+   KalibreBench run once with JUCE's way and once with Kalibre's, in the
+   same job on the same machine. Any test that passes one way and fails
+   the other, or a measure worse by more than its noise, blocks the switch.
+3. **By hand**: what CI can't check (real plug-ins, the musician's
+   libraries, their audio interface) goes on the session's "To try on the
+   Mac" list, with Kalibre's way turned on by its switch.
+4. **The switch flipped** to Kalibre's own by default only when 1 to 3 are
+   all green; JUCE's way removed a release later.
 
 ## The words used
 

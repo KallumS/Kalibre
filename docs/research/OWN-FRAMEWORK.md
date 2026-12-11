@@ -87,9 +87,17 @@ names its measure. The ones that matter most to the musician:
 
 *"Optimised for large projects containing hundreds of tracks and for
 projects with heavy automation and modulation. The UI should feel as snappy
-and responsive as possible, with rock solid stability."* These four decide
-between two ways of doing anything in the stages below, and each has its
-measures in KalibreBench ([`docs/framework/benchmark.md`](../framework/benchmark.md)):
+and responsive as possible, with rock solid stability."* And: *"every feature currently in Kalibre runs at
+least the same or better than in JUCE."* These five decide between two ways
+of doing anything in the stages below, and each has its measures in
+KalibreBench ([`docs/framework/benchmark.md`](../framework/benchmark.md)):
+
+- **Nothing lost, nothing worse.** No stage takes away a feature, changes
+  a sound, or makes anything slower or heavier. Each part runs beside
+  JUCE's behind a switch; CI runs the tests and the benchmark both ways;
+  each part's page keeps a list of every feature it touches and how each
+  is checked (`docs/framework/README.md`, "Proving parity"). Kalibre's own
+  becomes the default only when every row passes.
 
 - **Hundreds of tracks.** Work grows with what changed, not with the song:
   an edit to one track brings only that track's part of the engine up to
