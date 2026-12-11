@@ -59,7 +59,8 @@ DAWproject tracks imported unchosen, several at once, turned off when
 asked (0188); File > Import…, every import in one window (0189); and three
 tests that failed now and then on CI's Mac made to wait (Builds 482, 488).
 All merged into `main`, the last by KallumS/Kalibre#57; Build 489 passed on
-all three systems. Nothing is waiting on a branch.
+all three systems. Then Build 489's SINE crash, browser tracks loaded at
+once and Kontakt's drop on its own view (0190), on `claude/browser-tracks-load-sine-state`.
 The last session's record says what was done, what needs trying by hand,
 and where it stands: [`docs/sessions/2026-12-11.md`](docs/sessions/2026-12-11.md).
 Read it first (and the "To try on the Mac" lists in it and in

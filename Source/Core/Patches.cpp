@@ -192,10 +192,44 @@ std::string fxbAround (const std::string& chunk, const std::string& fxId, unsign
 
 std::string sineState (const std::string& sineId, const std::string& title)
 {
-    // SINE writes every value as text; an instrument named by its id is all it needs to load it.
+    // SINE writes every value as text; an instrument named by its id is all it needs to load it,
+    // with the player's own settings around it. Without its renderer's or preloader's, SINE 1.4.5
+    // crashes (Build 489's crash report; tried with SINE alone on the musician's Mac): these are
+    // what a new SINE writes, in its order.
     nlohmann::ordered_json j;
     j["fileFormatVersion"] = "1.0";
     j["instanceName"] = "SINE Player";
+    j["dynamicXFadeCC"] = "11";
+    j["velCCXFade"] = "1";
+    j["disableExpressionCC"] = "false";
+    j["masterTune"] = "440";
+    j["masterTempo"] = "120";
+    j["syncToHost"] = "true";
+    j["keyswitchOptions"] = { { "ksAreaStartHighInstrument", "24" }, { "ksAreaStartLowInstrument", "96" },
+                              { "ksAltRelease", "23" }, { "ksAutoSustainMute", "21" } };
+    nlohmann::ordered_json renderer;
+    renderer["prefetchPageCount"] = "256";
+    renderer["latencyBufferCount"] = "1";
+    renderer["readerCachePageCount"] = "256";
+    renderer["readerCachePageSize"] = "4096";
+    renderer["sampleCachePageCount"] = "8192";
+    // Each controller passed through as it comes (a straight curve), CC3 to CC4 as SINE does.
+    nlohmann::ordered_json straight = nlohmann::ordered_json::array();
+    for (int v = 0; v < 128; ++v) straight.push_back (std::to_string (v));
+    nlohmann::ordered_json rules = nlohmann::ordered_json::array();
+    for (auto [in, out] : { std::pair (1, 1), { 3, 4 }, { 7, 7 }, { 10, 10 }, { 11, 11 }, { 14, 14 }, { 20, 20 },
+                            { 30, 30 }, { 64, 64 }, { 66, 66 }, { 70, 70 }, { 93, 93 }, { 123, 123 } })
+    {
+        nlohmann::ordered_json rule;
+        rule["inController"] = std::to_string (in);
+        rule["outController"] = std::to_string (out);
+        rule["useCustomCurve"] = "true";
+        rule["curve"] = straight;
+        rules.push_back (rule);
+    }
+    renderer["controllerMappingRules"] = rules;
+    j["renderer"] = renderer;
+    j["preloader"] = { { "preloadTime", "0.25" }, { "lockPreloadedPages", "true" } };
     j["selectedEntry"] = { { "instrumentIndex", "0" }, { "articulationIndex", "0" } };
     nlohmann::ordered_json inst;
     inst["id"] = sineId;

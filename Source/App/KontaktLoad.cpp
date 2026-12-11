@@ -18,6 +18,11 @@ std::string stateBytes (AudioPluginInstance& p)
     return std::string ((const char*) m.getData(), m.getSize());
 }
 
+// Kontakt's state is a little different each time it's read, loaded or not (a few bytes, seen
+// on the musician's Mac), so it's judged by its size: an .nki loaded makes it far bigger.
+bool grown (const std::string& now, const std::string& from) { return now.size() > from.size() + 2048; }
+bool sameSize (const std::string& a, const std::string& b) { return std::abs ((long long) a.size() - (long long) b.size()) <= 64; }
+
 void setState (AudioPluginInstance& p, const std::string& bytes)
 {
     p.setStateInformation (bytes.data(), (int) bytes.size());
@@ -30,6 +35,11 @@ void setState (AudioPluginInstance& p, const std::string& bytes)
 struct HiddenWindow : Component
 {
     Component::SafePointer<AudioProcessorEditor> editor;
+    // As big as Kontakt's view: Kontakt 8 says how big only once its view is open.
+    void childBoundsChanged (Component* child) override
+    {
+        if (child != nullptr && child == editor.getComponent()) setSize (child->getWidth(), child->getHeight());
+    }
     ~HiddenWindow() override
     {
         // Still ours: closed while it's still in its window, as VST3 asks (0186).
@@ -181,9 +191,9 @@ private:
             ticks = 0;
             return startTimer (250);
         }
-        // Settling: the state moved off where it was, then the same twice running.
+        // Settling: the state grew, then kept its size twice running.
         const auto now = stateBytes (*p);
-        if (now != baseline && now == last) ++stable;
+        if (grown (now, baseline) && sameSize (now, last)) ++stable;
         else stable = 0;
         last = now;
         const double seconds = (Time::getMillisecondCounterHiRes() - droppedAt) / 1000.0;
@@ -195,14 +205,14 @@ private:
             return step ("Drop", true, "loaded in " + String (seconds, 1) + " s (" + kb (baseline.size()) + " to " + kb (now.size()) + "); kept, so it loads at once next time");
         }
         // Not taken yet: dropped again, on the window there now.
-        if (now == baseline && seconds > 8 && drops < 3)
+        if (! grown (now, baseline) && seconds > 8 && drops < 3)
             if (auto* ed = plugin()->getActiveEditor(); ed != nullptr && ed->isShowing() && dropOn (*ed))
                 return;
         if (seconds > 30)
         {
             stopTimer();
             closeHidden();
-            return step ("Drop", false, "Kontakt's state didn't change in 30 s, dropped " + String (drops) + (drops == 1 ? " time (" : " times (") + dropNote + ")");
+            return step ("Drop", false, "Kontakt didn't load it in 30 s, dropped " + String (drops) + (drops == 1 ? " time (" : " times (") + dropNote + ")");
         }
     }
 
