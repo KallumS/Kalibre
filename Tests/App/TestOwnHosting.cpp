@@ -274,6 +274,58 @@ TEST ("own hosting: parameters, their words, programs and buses are as JUCE's ho
   }
 }
 
+TEST ("own hosting: a knob the plug-in turns itself reaches Kalibre as through JUCE's hosting")
+{
+  for (const auto& d : testPlugins())
+  {
+    auto juce = byJuce (d);
+    auto own = byKalibre (d);
+    if (juce == nullptr || own == nullptr) { CHECK (false); continue; }
+    struct Heard : AudioProcessorListener
+    {
+        int index = -1;
+        std::vector<float> values;
+        void audioProcessorParameterChanged (AudioProcessor*, int i, float v) override { if (i == index) values.push_back (v); }
+        void audioProcessorChanged (AudioProcessor*, const ChangeDetails&) override {}
+    };
+    auto widthOf = [] (AudioPluginInstance& p)
+    {
+        for (auto* q : p.getParameters()) if (q->getName (64) == "Width") return q->getParameterIndex();
+        return -1;
+    };
+    Heard a, b;
+    a.index = widthOf (*juce);
+    b.index = widthOf (*own);
+    CHECK (a.index >= 0 && a.index == b.index);
+    if (a.index < 0) continue;
+    juce->addListener (&a);
+    own->addListener (&b);
+    for (auto* p : { juce.get(), own.get() })
+    {
+        p->prepareToPlay (rate, block);
+        AudioBuffer<float> buffer (jmax (p->getTotalNumInputChannels(), p->getTotalNumOutputChannels()), block);
+        for (int k = 0; k < 4; ++k)
+        {
+            buffer.clear();
+            MidiBuffer midi;
+            if (k == 1) midi.addEvent (MidiMessage::noteOn (1, 127, (uint8) 100), 10);
+            p->processBlock (buffer, midi);
+        }
+    }
+    MessageManager::getInstance()->runDispatchLoopUntil (200);
+    const float wa = juce->getParameters()[a.index]->getValue(), wb = own->getParameters()[b.index]->getValue();
+    std::printf ("  %s: Width now %.4f and %.4f; Kalibre told %d and %d times\n", d.pluginFormatName.toRawUTF8(), wa, wb, (int) a.values.size(), (int) b.values.size());
+    CHECK_EQ (wb, wa);
+    CHECK (std::abs (wa - 100.0f / 127.0f) < 0.01f);   // an AU passes it rounded (both hostings)
+    CHECK (! b.values.empty());
+    CHECK (! b.values.empty() && ! a.values.empty() && b.values.back() == a.values.back());
+    juce->removeListener (&a);
+    own->removeListener (&b);
+    juce->releaseResources();
+    own->releaseResources();
+  }
+}
+
 TEST ("own hosting: a state kept by either hosting opens in the other, the same")
 {
   for (const auto& d : testPlugins())

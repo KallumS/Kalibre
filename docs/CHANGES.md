@@ -31,6 +31,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   state and shows its window exactly as through JUCE's hosting. The VST3
   host now files parameters in the plug-in's own groups and uses its own
   bypass, as JUCE's does; the test plug-in has a group to show it.
+- Kalibre's own VST3 hosting answers a plug-in as JUCE's does when it asks
+  to restart (a reset, or set up again when its buses change), says its
+  state changed (the song marked to save), or changes its program list or
+  parameter names; a knob it turns itself is told to Kalibre the same way
+  through both hostings (tested, VST3 and AU).
 - Faster, with plug-ins apart (the switch, off by default, 0192):
   plug-ins apart beside each other play at the same time, a block with
   automation goes to a helper in one call instead of sixteen, and waiting

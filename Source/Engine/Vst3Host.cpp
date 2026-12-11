@@ -1,4 +1,5 @@
 #include "Vst3Host.h"
+#include "Apart.h"
 #include "ClapFormat.h"   // the native view holder each system has (makeNativeHost)
 
 #include <pluginterfaces/base/funknown.h>
@@ -202,7 +203,12 @@ struct Message final : public Counted<Vst::IMessage>
 struct HostApplication final : public Counted<Vst::IHostApplication>
 {
     KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<Vst::IHostApplication*> (this) }, { Vst::IHostApplication_iid, static_cast<Vst::IHostApplication*> (this) })
-    tresult PLUGIN_API getName (Vst::String128 name) override { toTChars ("Kalibre", name); return kResultOk; }
+    // The program's own name, as JUCE's hosting gives it ("Kalibre").
+    tresult PLUGIN_API getName (Vst::String128 name) override
+    {
+        toTChars (File (String (kf::apart::thisProgram())).getFileNameWithoutExtension(), name);
+        return kResultOk;
+    }
     tresult PLUGIN_API createInstance (TUID cid, TUID iid, void** obj) override
     {
         *obj = nullptr;
@@ -367,15 +373,24 @@ class Instance;
 
 //==============================================================================
 // The plug-in's knob or button turned in its own window: told to Kalibre.
-struct Handler final : public Counted<Vst::IComponentHandler>
+// As JUCE's hosting answers them: its state changed (the song to save), group
+// edits and other windows not offered, its program list changed.
+struct Handler final : public Counted<Vst::IComponentHandler, Vst::IComponentHandler2, Vst::IUnitHandler>
 {
     Instance& owner;
     explicit Handler (Instance& o) : owner (o) {}
-    KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<Vst::IComponentHandler*> (this) }, { Vst::IComponentHandler_iid, static_cast<Vst::IComponentHandler*> (this) })
+    KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<Vst::IComponentHandler*> (this) }, { Vst::IComponentHandler_iid, static_cast<Vst::IComponentHandler*> (this) },
+                        { Vst::IComponentHandler2_iid, static_cast<Vst::IComponentHandler2*> (this) }, { Vst::IUnitHandler_iid, static_cast<Vst::IUnitHandler*> (this) })
     tresult PLUGIN_API beginEdit (Vst::ParamID) override;
     tresult PLUGIN_API performEdit (Vst::ParamID, Vst::ParamValue) override;
     tresult PLUGIN_API endEdit (Vst::ParamID) override;
     tresult PLUGIN_API restartComponent (int32 flags) override;
+    tresult PLUGIN_API setDirty (TBool) override;
+    tresult PLUGIN_API requestOpenEditor (FIDString) override { return kResultFalse; }
+    tresult PLUGIN_API startGroupEdit() override { return kResultFalse; }
+    tresult PLUGIN_API finishGroupEdit() override { return kResultFalse; }
+    tresult PLUGIN_API notifyUnitSelection (Vst::UnitID) override { return kResultFalse; }
+    tresult PLUGIN_API notifyProgramListChange (Vst::ProgramListID, int32) override;
 };
 
 //==============================================================================
@@ -385,7 +400,7 @@ public:
     struct Parameter final : public AudioPluginInstance::Parameter
     {
         Instance& owner;
-        const int index;   // in the controller, and in Kalibre's list (the same order as JUCE's)
+        const int index;   // in the controller (Kalibre's list is in its groups' order, as JUCE's is)
         Vst::ParameterInfo info {};
         Parameter (Instance& o, int i, const Vst::ParameterInfo& p) : owner (o), index (i), info (p) {}
 
@@ -722,12 +737,32 @@ public:
 
     //==========================================================================
     // From its controller (Handler), on whichever thread the plug-in calls.
-    void beginGesture (Vst::ParamID id) { if (auto* p = byId (id)) p->beginChangeGesture(); }
-    void endGesture (Vst::ParamID id) { if (auto* p = byId (id)) p->endChangeGesture(); }
-    void edited (Vst::ParamID id, Vst::ParamValue v) { if (auto* p = byId (id)) p->fromPlugin ((float) v, true); }
+    tresult beginGesture (Vst::ParamID id) { if (auto* p = byId (id)) { p->beginChangeGesture(); return kResultTrue; } return kResultFalse; }
+    tresult endGesture (Vst::ParamID id) { if (auto* p = byId (id)) { p->endChangeGesture(); return kResultTrue; } return kResultFalse; }
+    // Turned in its own window: to the processor, Kalibre told, and the controller
+    // set if it hasn't set itself (as JUCE's hosting).
+    tresult edited (Vst::ParamID id, Vst::ParamValue v)
+    {
+        auto* p = byId (id);
+        if (p == nullptr) return kResultFalse;
+        p->fromPlugin ((float) v, true);
+        if (controller->getParamNormalized (id) != v) return controller->setParamNormalized (id, v);
+        return kResultTrue;
+    }
+    // Asked for on any thread; done on the message thread (as JUCE's hosting).
     void restart (int32 flags)
     {
-        if ((flags & Vst::kReloadComponent) != 0 && active)
+        if (flags == 0) return;
+        restarts.fetch_or (flags);
+        if (auto* mm = MessageManager::getInstanceWithoutCreating(); mm != nullptr && mm->isThisTheMessageThread()) restartNow();
+        else triggerAsyncUpdate();
+    }
+    void restartNow()
+    {
+        const auto flags = restarts.exchange (0);
+        if (flags == 0) return;
+        if ((flags & Vst::kReloadComponent) != 0) reset();
+        if ((flags & Vst::kIoChanged) != 0)
         {
             const auto rate = getSampleRate();
             const auto block = getBlockSize();
@@ -737,8 +772,12 @@ public:
         if ((flags & Vst::kLatencyChanged) != 0) setLatencySamples (jmax (0, (int) processor->getLatencySamples()));
         if ((flags & Vst::kMidiCCAssignmentChanged) != 0) mapMidi();
         if ((flags & Vst::kParamValuesChanged) != 0) resetParameters();
+        if ((flags & Vst::kParamTitlesChanged) != 0)
+            for (auto* p : parameters) controller->getParameterInfo (p->index, p->info);
         updateHostDisplay (ChangeDetails().withProgramChanged (true).withParameterInfoChanged (true));
     }
+    void dirty() { updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); }
+    void programsChanged() { namePrograms(); }
 
     Parameter* byId (Vst::ParamID id) const
     {
@@ -1150,7 +1189,12 @@ private:
             if (toController[i].exchange (false, std::memory_order_acq_rel))
                 controller->setParamNormalized (parameters[i]->info.id, values[i].load (std::memory_order_relaxed));
     }
-    void handleAsyncUpdate() override { flushToController(); }
+    void handleAsyncUpdate() override
+    {
+        flushToController();
+        restartNow();
+    }
+    std::atomic<int32> restarts { 0 };
 };
 
 //==============================================================================
@@ -1407,9 +1451,11 @@ AudioProcessorEditor* Instance::createEditor()
     return nullptr;
 }
 
-tresult PLUGIN_API Handler::beginEdit (Vst::ParamID id) { owner.beginGesture (id); return kResultOk; }
-tresult PLUGIN_API Handler::performEdit (Vst::ParamID id, Vst::ParamValue v) { owner.edited (id, v); return kResultOk; }
-tresult PLUGIN_API Handler::endEdit (Vst::ParamID id) { owner.endGesture (id); return kResultOk; }
+tresult PLUGIN_API Handler::beginEdit (Vst::ParamID id) { return owner.beginGesture (id); }
+tresult PLUGIN_API Handler::performEdit (Vst::ParamID id, Vst::ParamValue v) { return owner.edited (id, v); }
+tresult PLUGIN_API Handler::setDirty (TBool needsSave) { if (needsSave) owner.dirty(); return kResultOk; }
+tresult PLUGIN_API Handler::notifyProgramListChange (Vst::ProgramListID, int32) { owner.programsChanged(); return kResultTrue; }
+tresult PLUGIN_API Handler::endEdit (Vst::ParamID id) { return owner.endGesture (id); }
 tresult PLUGIN_API Handler::restartComponent (int32 flags) { owner.restart (flags); return kResultOk; }
 } // namespace
 

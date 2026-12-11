@@ -42,7 +42,7 @@ public:
         // A group of its own (a VST3 unit, an AU clump), as a host must file them; heard nowhere.
         addParameterGroup (std::make_unique<AudioProcessorParameterGroup> (
             "tone", "Tone", "|", std::make_unique<AudioParameterFloat> (ParameterID { "brightness", 1 }, "Brightness", 0.0f, 1.0f, 0.5f),
-            std::make_unique<AudioParameterFloat> (ParameterID { "width", 1 }, "Width", 0.0f, 1.0f, 0.25f)));
+            std::unique_ptr<AudioParameterFloat> (width = new AudioParameterFloat (ParameterID { "width", 1 }, "Width", 0.0f, 1.0f, 0.25f))));
     }
 
     const String getName() const override { return "Kalibre Test Plugin"; }
@@ -95,6 +95,12 @@ public:
             for (; it != midi.end() && (*it).samplePosition <= i; ++it)
             {
                 const auto msg = (*it).getMessage();
+                // The top note turns its own Width knob (as a knob turned in its window): the host must hear it.
+                if (msg.isNoteOn() && msg.getNoteNumber() == 127)
+                {
+                    width->setValueNotifyingHost (msg.getFloatVelocity());
+                    continue;
+                }
                 if (msg.isNoteOn())
                 {
                     voices[(size_t) msg.getNoteNumber()] = { true, 0, msg.getFloatVelocity() };
@@ -197,6 +203,7 @@ private:
     struct Voice { bool on = false; int64 samples = 0; float velocity = 0; };
     std::array<Voice, 128> voices {};
     AudioParameterFloat* gain = nullptr;
+    AudioParameterFloat* width = nullptr;
     AudioParameterChoice* mode = nullptr;
     AudioParameterBool* invert = nullptr;
     AudioParameterChoice* latency = nullptr;
