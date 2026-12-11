@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 11 December 2026
 
+- New: `docs/research/OWN-FRAMEWORK.md`, what Kalibre depends on (JUCE
+  and ten other libraries) and a plan, in stages, for moving from JUCE to a
+  framework of Kalibre's own. Nothing in Kalibre changed.
 - Fixed: the Drawer sliders test failed now and then on CI's Mac (Builds
   478, 488): it gave the Show Sliders click 20 ms to arrive; it waits for
   it now. Nothing in Kalibre changed (0154).

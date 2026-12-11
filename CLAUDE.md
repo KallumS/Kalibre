@@ -21,6 +21,7 @@ renders of what changed, and make sure every change reaches them as the CI's
 - [`docs/UPDATING-ENGINES.md`](docs/UPDATING-ENGINES.md): bringing the family's engines up to date (`tools/update_engines.py`).
 - [`docs/CHANGES.md`](docs/CHANGES.md): what changed, by day; a line for every change (Kalibre is numbered by build, 0151).
 - [`docs/AGENTS.md`](docs/AGENTS.md): what AI agents can do in Kalibre through MCP (0099); add a tool there when you add one.
+- [`docs/research/OWN-FRAMEWORK.md`](docs/research/OWN-FRAMEWORK.md): what Kalibre depends on, and a staged plan for its own framework in place of JUCE (not yet decided).
 
 Write to all of them when something changes.
 
