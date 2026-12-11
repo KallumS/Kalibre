@@ -11,6 +11,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 11 December 2026
 
+- Fixed: a plug-in, patch or preset put on a new track from the browser
+  came in unloaded when Load Instruments Only When Needed was on, though its
+  track was chosen; a Kontakt patch then opened Kontakt empty. It loads at
+  once now, and Kontakt's .nki is dropped (0190).
+- Fixed: Kalibre crashed choosing a track with a SINE patch from the Patches
+  tab (Build 489's crash report): SINE Player couldn't read the settings
+  Kalibre wrote for it. They now hold everything a new SINE writes (0190).
 - Fixed: the Drawer sliders test failed now and then on CI's Mac (Builds
   478, 488): it gave the Show Sliders click 20 ms to arrive; it waits for
   it now. Nothing in Kalibre changed (0154).

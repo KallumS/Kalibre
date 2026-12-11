@@ -2554,8 +2554,10 @@ Id Controller::addPluginOnNewTrack (const PluginDescription& d, const String& na
         if (also) also (p, track);
     });
     if (track == 0) return 0;
-    focusTrack = track;
+    // Chosen, so loaded even when instruments load only as needed (0167): the edit above was
+    // made with the track before it chosen, which left the new one waiting (Build 489).
     selectedTracks = { track };
+    focusOn (track);
     if (made && ! engine.instance (made)) say (d.name + " couldn't be loaded.", true);
     else if (made && role == DeviceRole::Instrument) { applyLibrarySettings (track, true, ! also); followSine (true, track); }   // its library's settings (0164), SINE's map (0182)
     zoneTab = ZoneTab::Devices;

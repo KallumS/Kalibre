@@ -657,6 +657,56 @@ TEST ("loading as needed: an empty track's instrument waits unloaded until it's 
     c.adaptiveLoading = false;
 }
 
+TEST ("loading as needed: a plug-in, patch or preset put on a new track from the browser is loaded, as its track is chosen (Build 489)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id playing = edit::addTrack (c.project, TrackKind::Track, "Piano");
+    edit::addDevice (c.project, playing, synth(), DeviceRole::Instrument);
+    edit::addMidiClip (c.project, playing, 0, PPQ * 4);
+    c.focusTrack = playing;
+    c.selectedTracks = { playing };
+    c.adaptiveLoading = true;
+    c.refresh();
+    auto instrumentOf = [&c] (Id track) -> Id
+    {
+        if (const auto* t = c.project.track (track))
+            for (auto& d : t->devices) if (d.role == DeviceRole::Instrument) return d.id;
+        return 0;
+    };
+
+    // The Plug-ins tab's + Track, and the Patches tab's (a state given): loaded at once, the new track chosen.
+    PluginDescription d;
+    CHECK (PluginManager::descriptionFor (synth(), d));
+    const Id t = c.addPluginOnNewTrack (d, "Celesta");
+    CHECK (t != 0);
+    CHECK (c.focusTrack == t);
+    CHECK (c.selectedTracks == std::vector<Id> { t });
+    CHECK (! c.parked.count (t));
+    CHECK (engine.instance (instrumentOf (t)) != nullptr);
+
+    // A preset's Load on a New Track, the same.
+    KalibreSynth synthNow;
+    MemoryBlock state;
+    synthNow.getStateInformation (state);
+    DynamicObject::Ptr o = new DynamicObject();
+    o->setProperty ("state", state.toBase64Encoding());
+    const auto f = File::getSpecialLocation (File::tempDirectory).getChildFile ("Kalibre Test Loaded.kpreset");
+    f.replaceWithText (JSON::toString (var (o.get())));
+    const Id u = c.presetOnNewTrack (instrumentOf (t), f);
+    f.deleteFile();
+    CHECK (u != 0 && c.focusTrack == u);
+    CHECK (! c.parked.count (u));
+    CHECK (engine.instance (instrumentOf (u)) != nullptr);
+
+    // The one before, no longer chosen and with nothing to play, waits unloaded again.
+    CHECK (c.parked.count (t));
+    CHECK (engine.instance (instrumentOf (t)) == nullptr);
+    c.adaptiveLoading = false;
+}
+
 TEST ("keep loaded: a track's header button stops it being unloaded or frozen for you, one undo step, kept with the song")
 {
     PluginManager plugins;
