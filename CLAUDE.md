@@ -54,9 +54,9 @@ Import Folder… (0185), and the other DAW's name taken out of the repo
 The last session's
 record says what was done, what needs trying by hand, and where it stands:
 [`docs/sessions/2026-12-10.md`](docs/sessions/2026-12-10.md) (its last part, "Later: the musician's
-small changes"). Read it first. Then, on `claude/plugin-window-and-stale-plugins`
-(KallumS/Kalibre#52): Build 471's Kontakt window crash and uninstalled
-plug-ins forgotten (0186), and on 11 December patches kept as plug-ins are,
+small changes"). Read it first. Then Build 471's Kontakt window crash and uninstalled
+plug-ins forgotten (0186), merged by KallumS/Kalibre#52, and on 11 December, on
+`claude/plugin-window-and-stale-plugins`, not yet merged: patches kept as plug-ins are,
 Engine's libraries from its own list (no more Photos question) and Build
 473's Kontakt drop crash (0187): [`docs/sessions/2026-12-11.md`](docs/sessions/2026-12-11.md).
 Kalibre Player (KallumS/Kalibre-Music-Player) is the player made from Kalibre;
