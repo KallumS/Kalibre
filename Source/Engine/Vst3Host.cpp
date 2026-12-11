@@ -1109,4 +1109,16 @@ std::unique_ptr<AudioPluginInstance> create (const PluginDescription& d, double 
 }
 
 bool isOwn (const AudioPluginInstance& p) { return dynamic_cast<const Instance*> (&p) != nullptr; }
+
+namespace
+{
+std::atomic<bool>& choice()
+{
+    static std::atomic<bool> c { SystemStats::getEnvironmentVariable ("KALIBRE_OWN_HOSTING", {}).containsIgnoreCase ("vst3") };
+    return c;
+}
+} // namespace
+
+bool chosen() { return choice().load(); }
+void choose (bool own) { choice() = own; }
 } // namespace kal::vst3

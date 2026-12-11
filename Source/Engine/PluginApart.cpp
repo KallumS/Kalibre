@@ -9,6 +9,7 @@
 #include "PluginApartWindow.h"
 #include "PluginApartWire.h"
 #include "PluginManager.h"
+#include "Vst3Host.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -135,6 +136,7 @@ void writeInfo (OutputStream& o, AudioPluginInstance& p, int parameterCount)
         o.writeInt ((int) q->getCategory());
     }
     o.writeBool (p.hasEditor());
+    o.writeBool (vst3::isOwn (p));
 }
 
 // Which layer of control the program's helper runs is chosen by its first argument;
@@ -275,6 +277,7 @@ std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double s
     writeRef (request, ref);
     request.writeDouble (sampleRate);
     request.writeInt (jmin (blockSize, wire::maxSamples));
+    request.writeBool (vst3::chosen());   // which hosting opens a VST3: Kalibre's choice
     auto* raw = new PluginApart (std::move (lines), std::move (helper), {}, BusesProperties());
     std::unique_ptr<PluginApart> opening (raw);
     MemoryBlock info;
@@ -367,6 +370,7 @@ PluginApart::PluginApart (std::unique_ptr<Lines> l, apart::Helper h, const Memor
     pluginChangesSeen = wire::soundOf (lines->sound).pluginChanged.load();
     midiAnswer.ensureSize (8192);
     hasWindow = in.readBool();
+    ownHosting = in.readBool();
     made = true;
 }
 
@@ -787,6 +791,7 @@ struct Helper : private AudioProcessorListener
                 const auto ref = readRef (in);
                 rate = in.readDouble();
                 block = in.readInt();
+                vst3::choose (in.readBool());
                 String error;
                 String (ref.name).copyToUTF8 (crashcontext::helperPlugin, sizeof (crashcontext::helperPlugin) - 1);   // a crash while it opens is its too
                 plugin = plugins->create (ref, rate, block, error);

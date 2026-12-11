@@ -4,11 +4,14 @@
 // added to the other, must leave exact silence; its MIDI out, parameters,
 // latency, programs and states must be the same too.
 #include "Check.h"
+#include "PluginApart.h"
+#include "PluginManager.h"
 #include "Vst3Host.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
 using namespace juce;
+using namespace kal;
 
 namespace
 {
@@ -251,4 +254,65 @@ TEST ("own hosting, VST3: a state kept by either hosting opens in the other, the
     const auto a = play (*juceFresh), b = play (*ownFresh);
     CHECK_EQ (leftAfterCancelling (a.audio, b.audio), 0.0);
     CHECK_EQ (juceFresh->getLatencySamples(), ownFresh->getLatencySamples());
+}
+
+TEST ("own hosting, VST3: apart, in its helper, Kalibre's hosting nulls against JUCE's")
+{
+    const auto d = testVst3();
+    PluginRef ref;
+    ref.format = "VST3";
+    ref.identifier = d.fileOrIdentifier.toStdString();
+    ref.name = d.name.toStdString();
+    ref.manufacturer = d.manufacturerName.toStdString();
+    ref.uid = d.uniqueId;
+    if (auto xml = d.createXml()) ref.description = xml->toString().toStdString();
+
+    // This plug-in apart, and slow blocks never cut: this compares sound.
+    const auto rule = PluginApart::rule();
+    const auto deadline = PluginApart::deadlineMicros.load();
+    PluginApart::rule() = [&] (const PluginRef& r) { return r.identifier == ref.identifier; };
+    PluginApart::deadlineMicros = 30'000'000;
+    PluginManager pm;
+    auto make = [&] (bool own)
+    {
+        vst3::choose (own);
+        String error;
+        auto p = pm.create (ref, rate, block, error);
+        if (p == nullptr) std::printf ("    apart, %s hosting: %s\n", own ? "Kalibre's" : "JUCE's", error.toRawUTF8());
+        return p;
+    };
+    auto byJuceApart = make (false);
+    auto ownApart = make (true);
+    vst3::choose (false);
+
+    auto* a = dynamic_cast<PluginApart*> (byJuceApart.get());
+    auto* b = dynamic_cast<PluginApart*> (ownApart.get());
+    CHECK (a != nullptr && b != nullptr);
+    if (a != nullptr && b != nullptr)
+    {
+        CHECK (! a->hostedByKalibre());   // each helper opened it as it was told
+        CHECK (b->hostedByKalibre());
+        for (auto setUp : std::vector<std::function<void (AudioPluginInstance&)>> {
+                 {}, [] (AudioPluginInstance& p) { p.getParameters()[3]->setValue (1.0f); p.setCurrentProgram (1); } })
+        {
+            const auto x = play (*a, setUp), y = play (*b, setUp);
+            MessageManager::getInstance()->runDispatchLoopUntil (100);   // a latency the plug-in changed, passed on
+            const double left = leftAfterCancelling (x.audio, y.audio);
+            std::printf ("  apart: what's left cancelling: %g; loudest %.3f; %d MIDI out both ways; latency %d and %d\n", left,
+                         x.audio.getMagnitude (0, x.audio.getNumSamples()), (int) x.midi.size(), a->getLatencySamples(), b->getLatencySamples());
+            CHECK_EQ (left, 0.0);
+            CHECK (x.audio.getMagnitude (0, x.audio.getNumSamples()) > 0.01f);
+            CHECK (x.midi == y.midi);
+            CHECK_EQ (a->getLatencySamples(), b->getLatencySamples());
+            if (setUp) CHECK_EQ (b->getLatencySamples(), 300);
+        }
+        MemoryBlock sa, sb;
+        a->getStateInformation (sa);
+        b->getStateInformation (sb);
+        CHECK (sa == sb);
+    }
+    byJuceApart.reset();
+    ownApart.reset();
+    PluginApart::rule() = rule;
+    PluginApart::deadlineMicros = deadline;
 }

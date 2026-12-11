@@ -18,6 +18,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   JUCE's hosting, bit for bit: sound, notes, MIDI out, controllers, knobs
   moved, the song's position, latency, a sidechain, a second output,
   programs, and its state, kept as the same bytes by both.
+- Kalibre's own VST3 hosting can be chosen (`KALIBRE_OWN_HOSTING=vst3`;
+  off unless asked, until its list is all green), and a plug-in's helper
+  is told the choice: the test plug-in, apart, nulls through either.
 - Faster, with plug-ins apart (the switch, off by default, 0192):
   plug-ins apart beside each other play at the same time, a block with
   automation goes to a helper in one call instead of sixteen, and waiting

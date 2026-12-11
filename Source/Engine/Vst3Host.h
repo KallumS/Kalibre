@@ -31,4 +31,11 @@ std::unique_ptr<juce::AudioPluginInstance> create (const juce::PluginDescription
 
 // True for an instance made by create().
 bool isOwn (const juce::AudioPluginInstance&);
+
+// Whether Kalibre opens VST3 plug-ins with this, not with JUCE's hosting. Not
+// yet by default: only once its parity list (docs/framework/vst3-host.md) is
+// all green. On with KALIBRE_OWN_HOSTING=vst3 in the environment, or by a
+// test; a helper is told Kalibre's choice when it opens its plug-in.
+bool chosen();
+void choose (bool);
 } // namespace kal::vst3

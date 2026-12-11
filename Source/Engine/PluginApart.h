@@ -103,6 +103,7 @@ public:
     int lateBlocks() const { return late.load(); }
     uint32_t soundCalls() const;   // calls made on the sound line so far (tests)
     bool inWorkgroup() const;      // its helper's playing thread is in Kalibre's audio workgroup, as of the last block (Mac; tests)
+    bool hostedByKalibre() const { return ownHosting; }   // opened in its helper by Kalibre's own hosting, not JUCE's (layer 6)
     kf::apart::Helper& helperProcess() { return helper; }   // tests: to end it
     wire::Window& windowShared();                           // tests: where the helper shows its window
 
@@ -170,6 +171,7 @@ private:
 
     bool made = false;   // its buses are the plug-in's (a layout changed before then isn't sent)
     bool hasWindow = false;
+    bool ownHosting = false;
     std::atomic<bool> gone { false }, offline { false };
     std::atomic<int> late { 0 }, latencyHeard { 0 };
     uint32_t pluginChangesSeen = 0;
