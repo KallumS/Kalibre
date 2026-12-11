@@ -39,6 +39,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - The test that a plug-in helper's waiting call sleeps gives each call 20 ms
   instead of 2.7: CI's busy Mac woke the helper late and failed it (Build
   534); a spinning wait still shows.
+- Layer 7 begun: Kalibre ARA Test Plugin, built with the tests and never
+  installed, and Kalibre's first ARA test (it reads Kalibre's recording and
+  tempo, plays its regions, keeps its edit in the song). Kalibre's ARA host
+  now asks the plug-in for its news (analysis done, content changed) several
+  times a second, and tells a plug-in its archive is of the plug-in's own kind
+  (Kalibre's own name made a careful plug-in refuse to open its edits).
 - Faster, with plug-ins apart (the switch, off by default, 0192):
   plug-ins apart beside each other play at the same time, a block with
   automation goes to a helper in one call instead of sixteen, and waiting
