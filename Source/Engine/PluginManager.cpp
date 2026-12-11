@@ -5,6 +5,7 @@
 #include "Platform.h"
 
 #include <cerrno>
+#include <cstring>
 #include <cstdlib>
 
 #if JUCE_WINDOWS
@@ -237,6 +238,75 @@ void PluginManager::forget (const String& f)
     reasons.erase (f);
     list.removeFromBlacklist (f);
     save();
+}
+
+//==============================================================================
+// On a drive that isn't connected now: /Volumes/Samples on the Mac, E:\ on Windows,
+// /media/<user>/Samples on Linux. Its plug-ins aren't uninstalled, only away (0186).
+static bool onAbsentDrive (const String& path)
+{
+    if (! File::isAbsolutePath (path)) return false;
+   #if JUCE_WINDOWS
+    if (path.length() >= 3 && path[1] == ':') return ! File (path.substring (0, 3)).isDirectory();
+    if (path.startsWith ("\\\\"))   // a share: \\server\share
+    {
+        const auto parts = StringArray::fromTokens (path.substring (2), "\\", {});
+        return parts.size() >= 2 && ! File ("\\\\" + parts[0] + "\\" + parts[1]).isDirectory();
+    }
+    return false;
+   #else
+    for (auto [mounts, depth] : { std::pair { "/Volumes/", 1 }, { "/media/", 2 }, { "/run/media/", 2 }, { "/mnt/", 1 } })
+    {
+        if (! path.startsWith (mounts)) continue;
+        auto drive = File (mounts);
+        auto rest = StringArray::fromTokens (path.substring ((int) std::strlen (mounts)), "/", {});
+        for (int i = 0; i < depth && i < rest.size(); ++i) drive = drive.getChildFile (rest[i]);
+        return ! drive.isDirectory();
+    }
+    return false;
+   #endif
+}
+
+bool PluginManager::stillInstalled (const PluginDescription& d)
+{
+    if (d.fileOrIdentifier.isEmpty() || onAbsentDrive (d.fileOrIdentifier)) return true;
+    for (auto* format : formatManager.getFormats())
+        if (format->getName() == d.pluginFormatName)
+            return format->doesPluginStillExist (d);
+    // A format Kalibre doesn't know (its own devices among them): only a file can be looked for.
+    return ! File::isAbsolutePath (d.fileOrIdentifier) || File (d.fileOrIdentifier).exists();
+}
+
+StringArray PluginManager::forgetUninstalled()
+{
+    StringArray gone;
+    for (auto& d : list.getTypes())
+        if (d.pluginFormatName != "Kalibre" && ! stillInstalled (d))
+        {
+            list.removeType (d);
+            gone.addIfNotAlreadyThere (d.name);
+        }
+    // Turned off, crashed or turned off by hand: gone from the Plug-in Manager too.
+    const auto off = list.getBlacklistedFiles();   // a copy: it changes as they're forgotten
+    for (auto& f : off)
+    {
+        // What it held, if it was turned off by hand: its name, without asking the plug-in.
+        PluginDescription d;
+        d.fileOrIdentifier = f;
+        d.name = nameFor (nullptr, f);
+        if (auto it = reasons.find (f); it != reasons.end())
+        {
+            if (! it->second.types.empty()) d = it->second.types.front();
+            if (it->second.format.isNotEmpty()) d.pluginFormatName = it->second.format;
+        }
+        const auto name = d.name;
+        if (stillInstalled (d)) continue;
+        reasons.erase (f);
+        list.removeFromBlacklist (f);
+        gone.addIfNotAlreadyThere (name);
+    }
+    if (! gone.isEmpty()) save();
+    return gone;
 }
 
 //==============================================================================
@@ -607,6 +677,8 @@ int PluginManager::runWorker (int argc, char* argv[])
 void PluginManager::scan (Progress progress)
 {
     if (worker) return;
+    // What's been uninstalled goes first (0186): a scan only ever added before.
+    auto gone = forgetUninstalled();
     std::vector<Item> items;
     for (auto* format : formatManager.getFormats())
     {
@@ -620,6 +692,7 @@ void PluginManager::scan (Progress progress)
         }
     }
     start (std::move (items), std::move (progress));
+    uninstalled = std::move (gone);
 }
 
 void PluginManager::rescan (const std::vector<std::pair<String, String>>& files, Progress progress)
@@ -643,6 +716,7 @@ void PluginManager::start (std::vector<Item> items, Progress progress)
     done = 0;
     found = 0;
     newlyBlocked.clear();
+    uninstalled.clear();
     current = {};
     results.clear();
     worker = std::make_unique<Worker> (*this, std::move (items));
@@ -726,6 +800,8 @@ void PluginManager::finish (bool cancelled)
         if (! newlyBlocked.isEmpty())
             msg << ". Turned off because they crashed, hung or wouldn't open: " << newlyBlocked.joinIntoString (", ")
                 << ". " << String (platform::inSettings ("Plug-in Manager")) << " shows them";
+        if (! uninstalled.isEmpty())
+            msg << ". No longer installed, so taken off the list: " << uninstalled.joinIntoString (", ");
     }
     auto progress = std::move (onProgress);
     onProgress = nullptr;

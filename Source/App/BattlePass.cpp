@@ -450,9 +450,7 @@ public:
     void empty()
     {
         if (editor) editor->removeKeyListener (this);
-        setConstrainer (nullptr);   // the script window's: it goes with it (0115)
-        clearContentComponent();
-        editor.reset();   // the script's window is told first (0056)
+        editors::empty (*this, editor);   // the script's window told first, in its window (0056, 0186)
     }
     void closeButtonPressed() override { MessageManager::callAsync ([f = onClosed] { if (f) f(); }); }
 

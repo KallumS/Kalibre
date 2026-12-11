@@ -2909,6 +2909,58 @@ TEST ("windows: a plug-in's own window closed is emptied and hidden at once, and
     editors::Retired::delayMs = was;
 }
 
+TEST ("windows: a plug-in's own window is closed while it's still in its window, on the screen, as VST3 asks (Kontakt 8 crashed closing, 0186)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Synths");
+    c.focusTrack = t;
+    c.refresh();
+    auto rack = std::make_unique<DeviceRack> (c);
+    rack->setSize (1400, 360);
+    Id dev = 0;
+    c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
+    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    rack->float_ (dev);
+    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    auto* w = dynamic_cast<DocumentWindow*> (Desktop::getInstance().getComponent (Desktop::getInstance().getNumComponents() - 1));
+    CHECK (w != nullptr);
+    if (! w) return;
+    auto* editor = w->getContentComponent();
+    CHECK (editor != nullptr);
+    if (! editor) return;
+    // What the plug-in's window had around it as it was deleted: its own teardown
+    // (VST3's removed(), the plug-in letting go of its view) has run by then.
+    struct Watch : ComponentListener
+    {
+        bool gone = false, inWindow = false, showing = false;
+        void componentBeingDeleted (Component& e) override { gone = true; inWindow = e.getParentComponent() != nullptr; showing = e.isShowing(); }
+    } watch;
+    const bool wasShowing = editor->isShowing();
+    editor->addComponentListener (&watch);
+    rack->dock (dev);
+    CHECK (watch.gone);
+    CHECK (watch.inWindow);
+    if (wasShowing) CHECK (watch.showing);
+    // And the window is still emptied and hidden at once (0115).
+    CHECK (! w->isVisible());
+    CHECK (w->getContentComponent() == nullptr);
+
+    // The same when Kalibre closes with the window open.
+    rack->float_ (dev);
+    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    auto* w2 = dynamic_cast<DocumentWindow*> (Desktop::getInstance().getComponent (Desktop::getInstance().getNumComponents() - 1));
+    CHECK (w2 != nullptr && w2->getContentComponent() != nullptr);
+    if (! w2 || ! w2->getContentComponent()) return;
+    Watch atEnd;
+    w2->getContentComponent()->addComponentListener (&atEnd);
+    rack.reset();
+    CHECK (atEnd.gone);
+    CHECK (atEnd.inWindow);
+}
+
 TEST ("sampler: a sound dragged from the browser onto Kalibre Sampler in the rack loads it, handed on by its panel (the Mac's native views, 0116)")
 {
     PluginManager plugins;

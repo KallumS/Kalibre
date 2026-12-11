@@ -11,6 +11,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 10 December 2026
 
+- Fixed: Kalibre crashed closing Kontakt 8's window of its own (Build 471's
+  crash report). A plug-in's window is now closed while it's still in its
+  window, as VST3 plug-ins expect, and only then hidden; the same for X/Y
+  Morph corners, Multiband and Split parts, Take Pictures and quitting (0186).
+- Fixed: plug-ins deleted from the computer stayed in the browser, the menus
+  and the Plug-in Manager. Kalibre now forgets them as it opens and as every
+  scan starts, and says which; one on a drive that isn't connected is kept
+  (0186).
 - New: `docs/sessions/2026-12-10-chat-history-part-2.md`, this session's
   chat backed up.
 - Changed: the docs and code call the DAW whose ideas came to Kalibre on

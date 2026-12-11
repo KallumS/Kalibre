@@ -68,6 +68,10 @@ public:
     void turnOn (const juce::String& file);     // a crashed one is scanned again instead (rescan)
     // Forgets a file: it's looked at again by the next scan.
     void forget (const juce::String& file);
+    // Forgets the plug-ins uninstalled since they were scanned (0186), listed or turned
+    // off, and returns their names. One on a drive that isn't connected is kept.
+    // Kalibre does this as it opens and as every scan starts.
+    juce::StringArray forgetUninstalled();
 
     std::unique_ptr<juce::AudioPluginInstance> create (const PluginRef&, double sampleRate, int blockSize,
                                                        juce::String& error);
@@ -164,7 +168,7 @@ private:
     std::vector<Result> results;
     size_t total = 0, done = 0;
     juce::String current;
-    juce::StringArray newlyBlocked;
+    juce::StringArray newlyBlocked, uninstalled;
     int found = 0;
     Progress onProgress;
 
@@ -174,6 +178,7 @@ private:
     void timerCallback() override;
     void loadFrom (const juce::XmlElement&);
     bool lacksTraits (const juce::String& file) const;
+    bool stillInstalled (const juce::PluginDescription&);
     void importPedal();
 };
 

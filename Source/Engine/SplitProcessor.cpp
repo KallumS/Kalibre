@@ -26,7 +26,7 @@ public:
         if (auto* k = editor->getConstrainer()) setConstrainer (k);
     }
     ~PartWindow() override { empty(); }
-    void empty() { setConstrainer (nullptr); clearContentComponent(); content.reset(); }   // the plug-in told first (0056)
+    void empty() { editors::empty (*this, content); }   // the plug-in told first, in its window (0056, 0186)
     void closeButtonPressed() override { MessageManager::callAsync ([f = onClosed] { if (f) f(); }); }
     std::function<void()> onClosed;
 
@@ -180,7 +180,7 @@ void SplitProcessor::closeWindow (int p, int i)
     auto& w = windows[(size_t) (p * perPart + i)];
     if (! w) return;
     // Its plug-in's window goes now; the window itself a little later (0115).
-    if (auto* pw = dynamic_cast<PartWindow*> (w.get())) { pw->onClosed = nullptr; pw->setVisible (false); pw->empty(); }
+    if (auto* pw = dynamic_cast<PartWindow*> (w.get())) { pw->onClosed = nullptr; pw->empty(); pw->setVisible (false); }
     editors::retire (std::move (w));
     changed();
 }

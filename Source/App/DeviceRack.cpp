@@ -40,18 +40,19 @@ public:
         toFront (true);
     }
     ~PluginWindow() override { empty(); }
-    // The plug-in is told its window is going; the window lets go of its size rules first
-    // (they're the plug-in window's, and a retired window was asked for them: 0115).
-    void empty() { setConstrainer (nullptr); clearContentComponent(); content.reset(); }
+    // The plug-in's window closes while it's still in this one (0186); the window lets go
+    // of its size rules first (they're the plug-in window's, and a retired window was asked
+    // for them: 0115).
+    void empty() { editors::empty (*this, content); }
     void closeButtonPressed() override { MessageManager::callAsync ([f = onClosed] { if (f) f(); }); }
 
-    // Closed: its plug-in's window goes now; the window itself a little later (0115).
+    // Closed: its plug-in's window goes now, then it's hidden; the window itself a little later (0115).
     static void retire (std::unique_ptr<PluginWindow> w)
     {
         if (! w) return;
         w->onClosed = nullptr;
-        w->setVisible (false);
         w->empty();
+        w->setVisible (false);
         editors::retire (std::move (w));
     }
 

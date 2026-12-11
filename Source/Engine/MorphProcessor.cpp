@@ -434,7 +434,7 @@ public:
         if (auto* k = editor->getConstrainer()) setConstrainer (k);
     }
     ~CornerWindow() override { empty(); }
-    void empty() { setConstrainer (nullptr); clearContentComponent(); content.reset(); }   // the plug-in is told first (0056)
+    void empty() { editors::empty (*this, content); }   // the plug-in is told first, in its window (0056, 0186)
     void closeButtonPressed() override { MessageManager::callAsync ([f = onClosed] { if (f) f(); }); }
     std::function<void()> onClosed;
 
@@ -472,7 +472,7 @@ void MorphProcessor::closeCornerWindow (int c)
 {
     if (c < 0 || c >= 4 || ! windows[(size_t) c]) return;
     // Its plug-in's window goes now; the window itself a little later (0115).
-    if (auto* w = dynamic_cast<CornerWindow*> (windows[(size_t) c].get())) { w->onClosed = nullptr; w->setVisible (false); w->empty(); }
+    if (auto* w = dynamic_cast<CornerWindow*> (windows[(size_t) c].get())) { w->onClosed = nullptr; w->empty(); w->setVisible (false); }
     editors::retire (std::move (windows[(size_t) c]));
     if (onWindowsChanged) onWindowsChanged();
 }
