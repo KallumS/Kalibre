@@ -185,6 +185,7 @@ add_library(KalibreApp STATIC
     Source/Engine/ClapFormat.cpp
     Source/Engine/PluginManager.cpp
     Source/Engine/PluginApart.cpp
+    Source/Engine/PluginApartWorkgroup.cpp
     Source/Engine/PluginApartWindow.cpp
     Source/Engine/PluginMenu.cpp
     Source/Engine/TrackProcessors.cpp

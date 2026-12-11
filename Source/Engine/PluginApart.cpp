@@ -2,6 +2,7 @@
 // side), in one file so the two never disagree about what they write.
 // See PluginApart.h, PluginApartWire.h and docs/framework/plugins-apart.md (0192).
 #include "PluginApart.h"
+#include "PluginApartWorkgroup.h"
 #include "CrashReports.h"
 #include "CrashContext.h"
 #include "Folders.h"
@@ -468,6 +469,9 @@ void PluginApart::prepareToPlay (double r, int block)
     o.writeDouble (r);
     o.writeInt (jmin (block, wire::maxSamples));
     o.writeBool (offline.load());
+    // Where to ask for Kalibre's audio workgroup (the Mac; layer 5), and which device's.
+    o.writeString (apartworkgroup::serviceName());
+    o.writeInt ((int) apartworkgroup::version());
     MemoryBlock answer;
     if (control ((uint32_t) wire::Op::Prepare, o.getMemoryBlock(), answer))
     {
@@ -577,6 +581,8 @@ void PluginApart::wentAway()
 }
 
 //==============================================================================
+bool PluginApart::inWorkgroup() const { return lines != nullptr && wire::soundOf (lines->sound).inWorkgroup != 0; }
+
 uint32_t PluginApart::soundCalls() const { return lines != nullptr && lines->soundCall != nullptr ? lines->soundCall->lastCall() : 0; }
 
 void PluginApart::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
@@ -718,6 +724,7 @@ struct Helper : private AudioProcessorListener
     std::atomic<bool> prepared { false };
     std::vector<uint32_t> fromKalibreSeen;
     uint32_t kalibreChangesSeen = 0;
+    uint32 workgroupVersion = 0;   // of Kalibre's audio workgroup, as last fetched (layer 5)
     MidiBuffer midi, piece, out;
     MemoryBlock request, answer;
     std::thread soundThread;
@@ -802,6 +809,10 @@ struct Helper : private AudioProcessorListener
                 rate = in.readDouble();
                 block = in.readInt();
                 const bool offline = in.readBool();
+                const auto service = in.readString();
+                const auto version = (uint32) in.readInt();
+                // Kalibre's audio workgroup, asked for again when its device has changed.
+                if (! offline && version != workgroupVersion && apartworkgroup::fetch (service)) workgroupVersion = version;
                 prepared = false;
                 plugin->setNonRealtime (offline);
                 plugin->setRateAndBufferSizeDetails (rate, block);
@@ -949,6 +960,7 @@ struct Helper : private AudioProcessorListener
             const auto next = sound->next();
             if (next != apart::Answerer::Next::Call) std::_Exit (0);
             auto& w = s();
+            w.inWorkgroup = apartworkgroup::joinNewest() ? 1 : 0;   // joined (again) before it plays
             const int n = jmin ((int) w.samples, wire::maxSamples), channels = jmin ((int) w.channels, wire::maxChannels);
             if (! prepared.load() || plugin == nullptr)
             {

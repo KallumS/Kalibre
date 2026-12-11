@@ -130,6 +130,7 @@ struct Sound
     // The helper's answer
     Midi midiOut;
     int32_t latency = 0;
+    uint32_t inWorkgroup = 0;       // the helper's playing thread is in Kalibre's audio workgroup (Mac, layer 5)
     uint32_t parameterCount = 0;
     std::atomic<uint32_t> pluginChanged { 0 };   // bumped after any parameter's fromPlugin or gestures, so Kalibre looks only then
 

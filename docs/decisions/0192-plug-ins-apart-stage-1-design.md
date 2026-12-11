@@ -115,8 +115,11 @@ ARA (Melodyne), and its window in the rack or a window of its own (0056,
   every node into "begin" and "finish" in the plan, which would touch
   every node's code for the same effect. Also an automated block goes in
   one call, and the Mac's and Windows' waits sleep instead of spinning.
-  Still to come: the workgroup, and shared helpers (fewer processes to
-  wake: what's left of the cost at small blocks).
+  The Mac's audio workgroup: Kalibre offers its own to the helpers as a
+  Mach service they look up by name (a workgroup can't be looked up from
+  another process: each has its own), the way Chrome hands its helpers
+  ports. Still to come: shared helpers (fewer processes to wake: what's
+  left of the cost at small blocks).
 - The full design, the parity list (every feature above, how it's checked,
   its state) and what to do when it goes wrong:
   `docs/framework/plugins-apart.md`; the channel's own page,

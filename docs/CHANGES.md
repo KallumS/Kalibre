@@ -14,7 +14,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - Faster, with plug-ins apart (the switch, off by default, 0192):
   plug-ins apart beside each other play at the same time, a block with
   automation goes to a helper in one call instead of sixteen, and waiting
-  for a helper no longer keeps a core busy on the Mac and Windows. The
+  for a helper no longer keeps a core busy on the Mac and Windows. On the
+  Mac a helper plays in Kalibre's audio workgroup, as Kalibre's own audio
+  threads do. The
   heavily automated 128-track test song, every synth apart, went from
   missing 224 blocks to none. KalibreBench measures plug-ins apart.
 - New, with plug-ins apart (the switch, off by default, 0192): a plug-in

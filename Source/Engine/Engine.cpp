@@ -1,5 +1,6 @@
 #include "Engine.h"
 #include "Folders.h"
+#include "PluginApartWorkgroup.h"
 
 #include <unordered_map>
 #include "NetworkMidi.h"
@@ -131,6 +132,7 @@ void Engine::audioDeviceAboutToStart (AudioIODevice* device)
     blockSize = device->getCurrentBufferSizeSamples();
     startedInputs = device->getActiveInputChannels().countNumberOfSetBits();
     graph.setWorkgroup (device->getWorkgroup());   // the workers are audio threads too (decision 0078)
+    apartworkgroup::setDevice (device->getName());   // and plug-ins' helpers' playing threads (0192, layer 5)
     shared.clock.rate = rate;
     cache.setSampleRate (rate);
     player.audioDeviceAboutToStart (device);

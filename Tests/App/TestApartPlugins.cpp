@@ -16,6 +16,7 @@
 #include "PluginApartWire.h"
 #include "PluginPictures.h"
 #include "PluginApart.h"
+#include "PluginApartWorkgroup.h"
 #include "PluginManager.h"
 #include "TimedPlugin.h"
 #include "Folders.h"
@@ -698,4 +699,30 @@ TEST ("plug-ins apart: a block with automation goes to the helper in one call, c
     }
     CHECK_EQ (leftAfterCancelling (results[0], results[1]), 0.0);
     CHECK (loudest (results[0]) > 0.01f);
+}
+
+// The Mac (layer 5): a helper's playing thread joins Kalibre's audio workgroup, so
+// macOS schedules it as part of Kalibre's audio. Kalibre hands it over by name (a
+// workgroup belongs to one process); here the default output's, as nothing plays.
+TEST ("plug-ins apart: on the Mac, a helper's playing thread joins Kalibre's audio workgroup")
+{
+   #if JUCE_MAC
+    const auto device = apartworkgroup::defaultOutputDevice();
+    if (device.isEmpty()) { std::printf ("  (no audio output here: no workgroup to join)\n"); return; }
+    apartworkgroup::setDevice (device);
+    CHECK (apartworkgroup::serviceName().isNotEmpty());
+    PluginManager pm;
+    auto apart = make (pm, true);
+    auto* stand = dynamic_cast<PluginApart*> (apart.get());
+    CHECK (stand != nullptr);
+    if (stand == nullptr) return;
+    AudioBuffer<float> b (jmax (2, channelsOf (*apart)), block);
+    MidiBuffer m;
+    apart->processBlock (b, m);
+    std::printf ("  %s's workgroup: %s\n", device.toRawUTF8(), stand->inWorkgroup() ? "joined" : "not joined");
+    CHECK (stand->inWorkgroup());
+    apartworkgroup::setDevice ({});
+   #else
+    std::printf ("  (the Mac's only)\n");
+   #endif
 }

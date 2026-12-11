@@ -10,7 +10,7 @@ is on, and it's off.
 `Source/Engine/PluginApart.*` (the stand-in and the helper) and
 `PluginApartWire.h` (what they write to each other);
 `Source/Engine/PluginApartWindow.*` and `PluginApartWindowMac.mm` (its
-window) · **Tests:**
+window); `Source/Engine/PluginApartWorkgroup.*` (the Mac's audio workgroup) · **Tests:**
 `Tests/App/TestApartPlugins.cpp` · **Decision:** 0192
 
 ## What it does
@@ -39,7 +39,7 @@ Each layer is built, tested and documented before the next:
 | 2 | The helper and the stand-in: sound, MIDI, parameters, states, programs, latency, buses. Proved with Kalibre's built-in devices, so CI can test it: Kalibre Synth apart and together cancel, bit for bit, alone and in a whole song with heavy automation and modulation | Done, tested on the Mac; CI tests Windows and Linux |
 | 3 | Its window: in the rack and in a window of its own, as now; the helper's window kept exactly over the place Kalibre shows it, on every system (below) | Done; tested on the Mac, pictures looked at; by hand with real plug-ins: to try |
 | 4 | Crashes: the message line, Load Again, the helper's crash report naming the plug-in (below) | Done, tested on the Mac with a test device that crashes; CI tests Windows and Linux |
-| 5 | Speed: helpers shared (by developer, or all together, as the musician chooses); the helper joining Kalibre's audio workgroup on the Mac; the parallel graph doing other work while a helper plays | Under way: the graph's other work while helpers play, an automated block in one call, the waits that sleep: done, tested on the Mac (below). The workgroup and sharing: to come |
+| 5 | Speed: helpers shared (by developer, or all together, as the musician chooses); the helper joining Kalibre's audio workgroup on the Mac; the parallel graph doing other work while a helper plays | Under way: the graph's other work while helpers play, an automated block in one call, the waits that sleep, the Mac's audio workgroup: done, tested on the Mac (below). Sharing: to come |
 | 6 | Kalibre's own VST3 and AU hosting, inside the helper, proved against JUCE's in the same helper | |
 | 7 | ARA (Melodyne), through the ARA SDK's own IPC | |
 
@@ -183,6 +183,18 @@ Most of a call is waiting, so layer 5 fills the waiting:
   last of each call looking again: a core kept busy that the helpers
   needed. The Mac now waits on a kqueue, timed to the microsecond, and
   Windows on a high-resolution timer ([the channel](apart-channel.md)).
+- **The Mac's audio workgroup.** Kalibre's audio threads are in its audio
+  device's workgroup (0078), so macOS runs them on fast cores to the
+  device's deadline. A workgroup belongs to one process, so Kalibre hands
+  it to each helper: it offers it under a name of its own (a Mach service,
+  `com.kalibre.apart.workgroup.<pid>`, found through the bootstrap server,
+  as Chrome hands ports to its helpers), Prepare tells the helper the name,
+  and the helper asks, then its playing thread joins before each block.
+  Kalibre's workgroup is that of JUCE's private device for its process
+  (`_JucePrivateAggregateDevice_<pid>`), or else of the device the engine
+  started. Asked for again when the device changes. Tested by joining the
+  default output's workgroup (nothing plays in tests); its benefit shows
+  only when Kalibre plays: to try by hand.
 
 Measured on the musician's Mac (M1, 8 cores; Release; quiet), every synth
 apart, the load (a block's time over its length):
@@ -255,6 +267,7 @@ have gone and helpers left running.
 | --- | --- | --- |
 | A plug-in stopped, and the message line says why | Its helper crashed or ended (layer 4) | Help > Show Crash Reports: "Kalibre Plug-in Crash … <plug-in>.txt", its stack |
 | Load Again brings it back, and it stops again at once | The plug-in crashes on its settings, or on a knob set again since | Load it from the browser afresh; its report; the knobs carried are only those moved more than a second before it went |
+| A plug-in apart crackles at small blocks where it doesn't in Kalibre | Its helper's playing thread isn't in Kalibre's audio workgroup (Mac), or there are many helpers to wake (Speed, above) | A test's `inWorkgroup()`; Console for `bootstrap_check_in`/`look_up` failures; fewer plug-ins apart |
 | A plug-in stopped, "it stopped answering" | Its helper is alive but doesn't answer: hung, not crashed | Activity Monitor: the "Kalibre" process using the CPU; Load Again ends it and starts another |
 
 | A plug-in won't load apart: "its helper has gone (its helper ended with N)" | The helper ended while opening it. N is its exit code, or minus the signal that ended it (−11: a crash, −9: ended) | Run the program by hand with `--kalibre-plugin`? It needs the handles, so instead: the plug-in in Kalibre with the switch off; the helper's crash report |
@@ -283,4 +296,5 @@ Speed (layer 5), above.
   Load Again, the helper's report; a save after a crash no longer loses
   the plug-in's settings. Layer 5 begun: KalibreBench's apart measures; the graph
   does other work while helpers play; an automated block is one call; the
-  Mac's and Windows' waits sleep.
+  Mac's and Windows' waits sleep; a helper's playing thread joins Kalibre's
+  audio workgroup on the Mac.

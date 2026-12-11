@@ -102,6 +102,7 @@ public:
     bool hasGone() const { return gone.load(); }
     int lateBlocks() const { return late.load(); }
     uint32_t soundCalls() const;   // calls made on the sound line so far (tests)
+    bool inWorkgroup() const;      // its helper's playing thread is in Kalibre's audio workgroup, as of the last block (Mac; tests)
     kf::apart::Helper& helperProcess() { return helper; }   // tests: to end it
     wire::Window& windowShared();                           // tests: where the helper shows its window
 

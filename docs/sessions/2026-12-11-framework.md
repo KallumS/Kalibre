@@ -259,3 +259,25 @@ the core's "apart" 8. CI on #62 for layer 4: everything passed but one
 macOS run's 0142 timing test (processor time against time taken), which
 passed in the other run of the same commit: a busy CI machine.
 
+### The Mac's audio workgroup
+
+A workgroup belongs to one process, and JUCE plays through a private
+device made for Kalibre's (`_JucePrivateAggregateDevice_<pid>`), so the
+helper can't find it itself. A probe showed a Mac app outside the App Store
+can offer a port by name (`bootstrap_check_in`) and a child find it
+(`bootstrap_look_up`), as Chrome does. So Kalibre offers its workgroup's
+port (`os_workgroup_copy_port`), Prepare carries the name and a number that
+moves with each device start, the helper asks and makes it its own
+(`os_workgroup_create_with_port`), and its playing thread joins before each
+block (`PluginApartWorkgroup.*`). Test first: with the name not sent, "not
+joined" (failed); sent, joined (the default output's workgroup, as nothing
+plays in tests). "plug-ins apart" 11, "multi-core" 5 pass; Kalibre and
+KalibreBench build.
+
+### To try on the Mac (layer 5)
+
+With `KALIBRE_PLUGINS_APART=all`, once CI builds it: a song with a dozen
+plug-ins, the buffer at 64 or 128 samples. Does it play without crackles,
+as with the switch off? Activity Monitor's CPU for Kalibre and its helpers,
+against the switch off.
+
