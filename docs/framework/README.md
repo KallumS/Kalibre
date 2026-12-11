@@ -82,7 +82,8 @@ For each part that replaces something of JUCE's:
    engine with heavy automation and modulation, with a control: the same
    render done twice JUCE's way must null too, so a song that can't (Kalibre
    Synth's Noise is seeded from the clock) is caught as the song's fault, not
-   the framework's. Plug-ins apart's are in `Tests/App/TestApartPlugins.cpp`.
+   the framework's. The musician wants Noise kept random (11 December), so
+   null tests leave it, and anything else meant to be random, out. Plug-ins apart's are in `Tests/App/TestApartPlugins.cpp`.
 3. **Both ways on CI**: the app tests, the cancellation tests and
    KalibreBench run once with JUCE's way and once with Kalibre's, in the
    same job on the same machine. Any test that passes one way and fails

@@ -116,8 +116,10 @@ KallumS/Kalibre#60) and `claude/framework-stage-0` (stage 0, 0191).
     layout now goes across.
   - **Kalibre Synth's Noise is seeded from the clock**, so any render with
     Noise up differs each time, apart or not, and can't null. The song's
-    test leaves Noise alone. Whether renders should be repeatable is the
-    musician's call.
+    test leaves Noise alone. Asked whether it should sound the same on
+    every render, the musician said: "No, keep it random". So null tests
+    leave Noise alone (and anything else random), rather than Kalibre
+    changing to suit them.
 - Not done: the plug-in's window (layer 3; the rack shows Kalibre's panel
   of its controls apart); what the musician sees when a helper goes (layer
   4); speed (layer 5); Windows and Linux are tested by CI only. The switch
