@@ -3,8 +3,8 @@
 **In one sentence:** each plug-in in a helper process of its own, so a
 plug-in that crashes stops only its own sound, never Kalibre.
 
-**Status:** being built, layers 1 to 4 of 7 done (the channel; the helper
-and the stand-in; its window; crashes), layer 5 (speed) under way. Nothing changes in Kalibre until the switch
+**Status:** being built, layers 1 to 5 of 7 done (the channel; the helper
+and the stand-in; its window; crashes; speed). Nothing changes in Kalibre until the switch
 is on, and it's off.
 **Code:** `Source/Framework/Apart.*` (layer 1, the channel);
 `Source/Engine/PluginApart.*` (the stand-in and the helper) and
@@ -39,7 +39,7 @@ Each layer is built, tested and documented before the next:
 | 2 | The helper and the stand-in: sound, MIDI, parameters, states, programs, latency, buses. Proved with Kalibre's built-in devices, so CI can test it: Kalibre Synth apart and together cancel, bit for bit, alone and in a whole song with heavy automation and modulation | Done, tested on the Mac; CI tests Windows and Linux |
 | 3 | Its window: in the rack and in a window of its own, as now; the helper's window kept exactly over the place Kalibre shows it, on every system (below) | Done; tested on the Mac, pictures looked at; by hand with real plug-ins: to try |
 | 4 | Crashes: the message line, Load Again, the helper's crash report naming the plug-in (below) | Done, tested on the Mac with a test device that crashes; CI tests Windows and Linux |
-| 5 | Speed: helpers shared (by developer, or all together, as the musician chooses); the helper joining Kalibre's audio workgroup on the Mac; the parallel graph doing other work while a helper plays | Under way: the graph's other work while helpers play, an automated block in one call, the waits that sleep, the Mac's audio workgroup: done, tested on the Mac (below). Sharing: to come |
+| 5 | Speed: helpers shared (by developer, or all together, as the musician chooses); the helper joining Kalibre's audio workgroup on the Mac; the parallel graph doing other work while a helper plays | Done, tested on the Mac (below): the graph's other work while helpers play, an automated block in one call, the waits that sleep, the Mac's audio workgroup. Sharing: the musician chose one helper each, for now (0192) |
 | 6 | Kalibre's own VST3 and AU hosting, inside the helper, proved against JUCE's in the same helper | |
 | 7 | ARA (Melodyne), through the ARA SDK's own IPC | |
 
@@ -208,8 +208,12 @@ apart, the load (a block's time over its length):
 
 Each helper holds about 25 MB. What's left at small blocks is the Mac
 waking 64 processes 750 times a second; overlapping can't lessen that,
-only fewer helpers can (sharing, to come). Everything apart is the
-heaviest case: the switch is meant for the plug-ins that crash.
+only fewer helpers could, by sharing them. The musician chose **one
+helper each, for now** (0192): sharing would save the 25 MB but little
+time, as each plug-in would still have a playing thread of its own to
+wake, and one plug-in crashing would stop every other in its helper.
+Everything apart is the heaviest case: the switch is meant for the
+plug-ins that crash.
 
 ## Switches and settings
 
@@ -219,8 +223,8 @@ heaviest case: the switch is meant for the plug-ins that crash.
   in Kalibre. Tests set `PluginApart::rule()` themselves.
 - **`PluginApart::deadlineMicros`**: 0 (the block's length) unless a test
   sets it; the null tests set it long so a busy CI machine is never late.
-- Later, **Run Apart** for each plug-in in the Plug-in Manager, and how
-  helpers are shared.
+- Later, **Run Apart** for each plug-in in the Plug-in Manager. Helpers
+  aren't shared: one each (0192); sharing stays a later option.
 
 ## Parity with JUCE
 
@@ -297,4 +301,5 @@ Speed (layer 5), above.
   the plug-in's settings. Layer 5 begun: KalibreBench's apart measures; the graph
   does other work while helpers play; an automated block is one call; the
   Mac's and Windows' waits sleep; a helper's playing thread joins Kalibre's
-  audio workgroup on the Mac.
+  audio workgroup on the Mac. Layer 5 done: one helper each, the
+  musician's choice.

@@ -73,8 +73,9 @@ Kalibre's own framework, in place of JUCE: the plan
 stage 1, plug-ins apart (0192: layer 1, `kf::apart`, and layer 2, the helper and
 stand-in, `PluginApart`, proved by phase cancellation against JUCE's way; layer 3, its window,
 the helper's kept over Kalibre's place for it; layer 4, crashes: the message
-line, Load Again, the helper's report; layer 5, speed, under way: the graph's threads
-lend a helper's wait to other work, `kf::apart::whileWaiting`), on `claude/framework-stage-1`;
+line, Load Again, the helper's report; layer 5, speed: the graph's threads
+lend a helper's wait to other work, `kf::apart::whileWaiting`, and helpers join the Mac's
+audio workgroup; one helper each, the musician's choice), on `claude/framework-stage-1`;
 its record is [`docs/sessions/2026-12-11-framework.md`](docs/sessions/2026-12-11-framework.md).
 
 ## Working in it

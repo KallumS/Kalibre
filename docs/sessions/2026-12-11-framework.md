@@ -281,3 +281,12 @@ plug-ins, the buffer at 64 or 128 samples. Does it play without crackles,
 as with the switch off? Activity Monitor's CPU for Kalibre and its helpers,
 against the switch off.
 
+### Sharing helpers: one each, for now
+
+Put to the musician with the numbers: a helper is about 25 MB; sharing
+would save that but little time (a playing thread each still to wake), and
+one crash would stop every plug-in in the helper (all of a song's Kontakts,
+shared by developer). Answered: "One each for now". Recorded in 0192;
+layer 5 done. Next: layer 6, Kalibre's own VST3 and AU hosting in the
+helper, proved against JUCE's in the same helper.
+

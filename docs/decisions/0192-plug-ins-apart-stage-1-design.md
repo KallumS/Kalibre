@@ -118,8 +118,15 @@ ARA (Melodyne), and its window in the rack or a window of its own (0056,
   The Mac's audio workgroup: Kalibre offers its own to the helpers as a
   Mach service they look up by name (a workgroup can't be looked up from
   another process: each has its own), the way Chrome hands its helpers
-  ports. Still to come: shared helpers (fewer processes to wake: what's
-  left of the cost at small blocks).
+  ports.
+- Sharing helpers (11 December, the musician's choice): **one helper each,
+  for now.** Measured, a helper costs about 25 MB, small beside what a
+  sampler loads. Sharing would save that memory but little time (each
+  plug-in would still need a playing thread of its own to wake), and it
+  would cost what the stage is for: shared by developer, one Kontakt
+  crashing would stop every Kontakt in the song. Sharing stays an option
+  for later, should memory become the problem with hundreds of plug-ins
+  apart. Layer 5 is done with that.
 - The full design, the parity list (every feature above, how it's checked,
   its state) and what to do when it goes wrong:
   `docs/framework/plugins-apart.md`; the channel's own page,
