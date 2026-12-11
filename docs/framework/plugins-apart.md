@@ -4,7 +4,7 @@
 plug-in that crashes stops only its own sound, never Kalibre.
 
 **Status:** being built, layers 1 to 4 of 7 done (the channel; the helper
-and the stand-in; its window; crashes). Nothing changes in Kalibre until the switch
+and the stand-in; its window; crashes), layer 5 (speed) under way. Nothing changes in Kalibre until the switch
 is on, and it's off.
 **Code:** `Source/Framework/Apart.*` (layer 1, the channel);
 `Source/Engine/PluginApart.*` (the stand-in and the helper) and
@@ -39,7 +39,7 @@ Each layer is built, tested and documented before the next:
 | 2 | The helper and the stand-in: sound, MIDI, parameters, states, programs, latency, buses. Proved with Kalibre's built-in devices, so CI can test it: Kalibre Synth apart and together cancel, bit for bit, alone and in a whole song with heavy automation and modulation | Done, tested on the Mac; CI tests Windows and Linux |
 | 3 | Its window: in the rack and in a window of its own, as now; the helper's window kept exactly over the place Kalibre shows it, on every system (below) | Done; tested on the Mac, pictures looked at; by hand with real plug-ins: to try |
 | 4 | Crashes: the message line, Load Again, the helper's crash report naming the plug-in (below) | Done, tested on the Mac with a test device that crashes; CI tests Windows and Linux |
-| 5 | Speed: helpers shared (by developer, or all together, as the musician chooses); the helper joining Kalibre's audio workgroup on the Mac; the parallel graph doing other work while a helper plays | |
+| 5 | Speed: helpers shared (by developer, or all together, as the musician chooses); the helper joining Kalibre's audio workgroup on the Mac; the parallel graph doing other work while a helper plays | Under way: the graph's other work while helpers play, an automated block in one call, the waits that sleep: done, tested on the Mac (below). The workgroup and sharing: to come |
 | 6 | Kalibre's own VST3 and AU hosting, inside the helper, proved against JUCE's in the same helper | |
 | 7 | ARA (Melodyne), through the ARA SDK's own IPC | |
 
@@ -155,6 +155,50 @@ A plug-in that crashes in its helper stops only itself:
   which may be what crashed it. Not an undo step: nothing in the song
   changed.
 
+## Speed (layer 5)
+
+KalibreBench plays the same songs with every Kalibre Synth apart
+(`audio.apart.*`, `automated.apart.*`), with how many blocks were late and
+each helper's memory. Timing one call's parts on the musician's Mac
+(64 tracks, 64-sample blocks) showed where its time goes: about 32 us for
+the helper to wake, 9 us playing, 22 us for the answer to wake Kalibre.
+Most of a call is waiting, so layer 5 fills the waiting:
+
+- **Other work while a helper plays.** A call waiting for its answer runs
+  `kf::apart::whileWaiting` first: Kalibre's graph sets it, for each of its
+  threads, to start the next part of the song that's ready. That may be
+  another helper's call, which waits in turn, up to 16 deep. So helpers
+  side by side play at once, even on one thread, and each thread collects
+  their answers as they come. Nothing changes where no helper is involved.
+  A plug-in's CPU meter leaves out the time it lent (`kf::apart::lentMicros`),
+  and the crash report's plug-in is put back after a part run inside it.
+- **An automated block in one call.** Kalibre plays a block with
+  automation in pieces, cut every 16 samples along a ramp (0089). A
+  plug-in apart was one call a piece: 16 round trips a block. It now gets
+  the block in one call with where each piece starts and what changes
+  there, and its helper cuts the block in the same places: the sound is
+  the same, bit for bit.
+- **Waits that sleep.** The Mac's wait counted whole milliseconds and
+  Windows' its timer's tick (up to 16 ms), so a waiting thread spent the
+  last of each call looking again: a core kept busy that the helpers
+  needed. The Mac now waits on a kqueue, timed to the microsecond, and
+  Windows on a high-resolution timer ([the channel](apart-channel.md)).
+
+Measured on the musician's Mac (M1, 8 cores; Release; quiet), every synth
+apart, the load (a block's time over its length):
+
+| | In Kalibre | Apart, before | Apart, now |
+| --- | ---: | ---: | ---: |
+| 16 tracks, 64 samples | 2.8% | 23.5% | 25.9% |
+| 64 tracks, 64 samples | 12.3% | 87.0% | 85.1% |
+| 64 tracks, 512 samples | 9.8% | 20.8% | 17.2% |
+| 128 tracks, 128 samples, heavy automation | 59.9% | 165.0%, 224 blocks late | **124.8%, none late** |
+
+Each helper holds about 25 MB. What's left at small blocks is the Mac
+waking 64 processes 750 times a second; overlapping can't lessen that,
+only fewer helpers can (sharing, to come). Everything apart is the
+heaviest case: the switch is meant for the plug-ins that crash.
+
 ## Switches and settings
 
 - **`KALIBRE_PLUGINS_APART`**: `none` (the default: every plug-in in
@@ -199,8 +243,8 @@ added to the other at 64 bits, leaves exact silence (the README's
 | CLAP plug-ins (Kalibre's own hosting, 0021) | app tests, both ways | passes | not yet |
 | A helper that crashes | silence at once, never a hang; every call answers at once ("a helper that goes") | Kalibre crashes | passes (Mac) |
 | A crash told, its report, its settings kept, Load Again | Crash Test, a device that crashes when asked: the message line, the report, a save after it, Load Again with the knob turned since ("a plug-in that crashes") | Kalibre crashes; the next start says so | passes (Mac) |
-| Speed: the load of N plug-ins | KalibreBench both ways | measured | not yet |
-| Memory per plug-in | KalibreBench both ways | measured | not yet |
+| Speed: the load of N plug-ins | KalibreBench both ways (`audio.apart.*`); helpers beside each other play at once ("beside each other"); an automated block is one call ("in one call") | measured | measured: slower at small blocks (Speed, above) |
+| Memory per plug-in | KalibreBench both ways (`*.helperMB`) | measured | about 25 MB a helper |
 
 ## When it goes wrong
 
@@ -226,9 +270,8 @@ have gone and helpers left running.
 
 The channel's round trip, measured on the musician's Mac: 29 us for most
 blocks, 114 us at the slowest, with real-time threads
-([apart-channel.md](apart-channel.md)). Layer 2 is measured for
-correctness only (the null tests); KalibreBench's "apart" measures come
-with layer 5, the speed layer.
+([apart-channel.md](apart-channel.md)). KalibreBench's "apart" measures:
+Speed (layer 5), above.
 
 ## History
 
@@ -238,4 +281,6 @@ with layer 5, the speed layer.
   Layer 3, its window, made; tested on the Mac with Kalibre Synth's
   panel, and its pictures looked at. Layer 4, crashes: the message line,
   Load Again, the helper's report; a save after a crash no longer loses
-  the plug-in's settings.
+  the plug-in's settings. Layer 5 begun: KalibreBench's apart measures; the graph
+  does other work while helpers play; an automated block is one call; the
+  Mac's and Windows' waits sleep.

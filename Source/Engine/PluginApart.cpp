@@ -150,6 +150,7 @@ struct PluginApart::Lines
 };
 
 std::atomic<int64_t> PluginApart::deadlineMicros { 0 };
+static_assert (PluginApart::maxChangesPerCall == wire::maxChanges);
 std::function<void (PluginApart&)> PluginApart::onGone;
 
 bool PluginApart::inHelper() { return runningAsHelper.load(); }
@@ -576,6 +577,8 @@ void PluginApart::wentAway()
 }
 
 //==============================================================================
+uint32_t PluginApart::soundCalls() const { return lines != nullptr && lines->soundCall != nullptr ? lines->soundCall->lastCall() : 0; }
+
 void PluginApart::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
 {
     processBlockWithChanges (audio, midi, nullptr, nullptr, nullptr, 0);

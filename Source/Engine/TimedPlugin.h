@@ -14,6 +14,7 @@
 
 #include "CrashContext.h"
 #include "LoudnessMatch.h"
+#include "PluginApart.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -40,6 +41,7 @@ public:
     {
         crashName = inner->getName().toStdString();
         setLatencySamples (inner->getLatencySamples());
+        apart = dynamic_cast<PluginApart*> (inner.get());
     }
 
     juce::AudioPluginInstance& plugin() { return *inner; }
@@ -105,6 +107,9 @@ public:
         curveSamples = 0;
         pieceMidi.ensureSize (8192);
         joinedMidi.ensureSize (8192);
+        changeSamples.assign ((size_t) PluginApart::maxChangesPerCall, 0);
+        changeParams.assign ((size_t) PluginApart::maxChangesPerCall, 0);
+        changeValues.assign ((size_t) PluginApart::maxChangesPerCall, 0.0f);
     }
     void releaseResources() override { inner->releaseResources(); }
     // Everything it holds from what it last played let go: an export starts clean (0097).
@@ -118,6 +123,7 @@ public:
     void processBlock (juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi) override
     {
         const auto start = juce::Time::getHighResolutionTicks();
+        const auto lent = kf::apart::lentMicros;   // a plug-in apart lends its wait to others (0192): not its time
         const bool matching = matchLoudness.load (std::memory_order_relaxed);
         if (matching) match.keepInput (audio, audio.getNumSamples());
         auto* t = tap.load (std::memory_order_relaxed);
@@ -127,17 +133,21 @@ public:
             if (inner->isSuspended()) { audio.clear(); midi.clear(); }
             else
             {
-                // Named for the crash report while it runs (decision 0073).
+                // Named for the crash report while it runs (decision 0073); put back after,
+                // as a plug-in apart can run others while it waits (0192).
+                const char* outer = crashcontext::audioPlugin;
                 crashcontext::audioPlugin = crashName.c_str();
                 const int n = audio.getNumSamples();
                 if (curveSamples.exchange (0) == n && curveCount > 0 && n <= curveCapacity()) playInPieces (audio, midi);
                 else inner->processBlock (audio, midi);
-                crashcontext::audioPlugin = nullptr;
+                crashcontext::audioPlugin = outer;
             }
         }
         if (t != nullptr) t->caught (midi, true);
         if (matching || match.appliedDb.load() != 0.0f) match.apply (audio, audio.getNumSamples(), matching);
-        busyTicks.fetch_add (juce::Time::getHighResolutionTicks() - start, std::memory_order_relaxed);
+        busyTicks.fetch_add (juce::Time::getHighResolutionTicks() - start
+                             - juce::Time::secondsToHighResolutionTicks ((double) (kf::apart::lentMicros - lent) * 1.0e-6),
+                             std::memory_order_relaxed);
     }
 
     // Bypassed, the plug-in is out of the signal flow (the audio engine's document):
@@ -197,11 +207,18 @@ public:
 
 private:
     juce::MidiBuffer pieceMidi, joinedMidi;
+    PluginApart* apart = nullptr;   // a plug-in in its helper (0192): its pieces go in one call
+    std::vector<int> changeSamples, changeParams;
+    std::vector<float> changeValues;
 
     // The block in pieces, each with its parameters' values at its start (0089).
+    // A plug-in apart is called once, with where each piece starts and what changes
+    // there: its helper cuts the block in the same places (layer 5: a call per piece
+    // was a round trip per 16 samples).
     void playInPieces (juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi)
     {
         const int n = audio.getNumSamples();
+        if (apart != nullptr && playApartInOneCall (audio, midi)) return;
         joinedMidi.clear();
         int from = 0;
         while (from < n)
@@ -225,6 +242,38 @@ private:
         midi.swapWith (joinedMidi);
     }
 
+
+    bool playApartInOneCall (juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi)
+    {
+        const int n = audio.getNumSamples();
+        const int room = (int) changeSamples.size();
+        std::array<float, 16> last {};
+        for (int k = 0; k < curveCount; ++k) last[(size_t) k] = curves[(size_t) k].param ? curves[(size_t) k].param->getValue() : 0.0f;
+        int count = 0;
+        int from = 0;
+        while (from < n)
+        {
+            if (from > 0)   // a cut where a piece starts, changes or not, as the pieces are
+            {
+                if (count >= room) return false;
+                changeSamples[(size_t) count] = from; changeParams[(size_t) count] = -1; changeValues[(size_t) count] = 0.0f; ++count;
+            }
+            for (int k = 0; k < curveCount; ++k)
+            {
+                auto& c = curves[(size_t) k];
+                const float v = c.values[(size_t) from];
+                if (c.param == nullptr || std::abs (last[(size_t) k] - v) <= 1.0e-7f) continue;
+                if (count >= room) return false;
+                last[(size_t) k] = v;
+                changeSamples[(size_t) count] = from; changeParams[(size_t) count] = c.param->getParameterIndex(); changeValues[(size_t) count] = v; ++count;
+            }
+            int to = juce::jmin (n, from + rampPiece);
+            for (int i = from + 1; i < to; ++i) if (breaks[(size_t) i] != 0) { to = i; break; }
+            from = to;
+        }
+        apart->processBlockWithChanges (audio, midi, changeSamples.data(), changeParams.data(), changeValues.data(), count);
+        return true;
+    }
 
     // The delay a bypassed plug-in keeps (its latency): made on the message thread,
     // swapped in whole; the one before is kept until the next is made.

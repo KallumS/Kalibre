@@ -108,6 +108,10 @@ public:
     void ring();
     // Waits up to `micros` (0: only looks). Gone when the process that rings it has gone.
     Heard wait (int64_t micros);
+    // How late `wait` can wake after its time when nothing rings: Linux to the
+    // microsecond; the Mac (a kqueue) within ~350 us; Windows within a millisecond with
+    // a high-resolution timer (Windows 10 1803 on), else its tick, up to 16 ms.
+    static int64_t overshootMicros();
 
     // After the helper is started, Kalibre lets go of the end the helper uses,
     // so the helper's going is heard (Mac and Linux; on Windows, the process).
@@ -122,8 +126,10 @@ private:
     void release();
 #if defined (_WIN32)
     NativeHandle ringEnd_ = nullptr, waitEnd_ = nullptr, process_ = nullptr;   // one event, both ends
+    NativeHandle timer_ = nullptr;   // a high-resolution timer for waits shorter than the tick (layer 5)
 #else
     NativeHandle ringEnd_ = -1, waitEnd_ = -1;
+    int queue_ = -1;   // Mac: a kqueue on the waiting end, for a wait timed to the microsecond (layer 5)
 #endif
 };
 
@@ -160,6 +166,7 @@ public:
     void stop();                    // asks it to end at once; waits until it has
     int exitCode();                 // once ended: its code, or minus the signal that ended it
     NativeHandle process() const;   // Windows: the process handle; elsewhere -1
+    int processId() const;          // the system's number for it (its memory, in the benchmark); -1 before it starts
 
 private:
 #if defined (_WIN32)
@@ -204,6 +211,21 @@ inline Header& headerOf (const Memory& m) { return *static_cast<Header*> (m.data
 inline void* payloadOf (const Memory& m) { return static_cast<char*> (m.data()) + sizeof (Header); }
 inline size_t payloadSize (const Memory& m) { return m.size() > sizeof (Header) ? m.size() - sizeof (Header) : 0; }
 
+// What a thread waiting for a helper's answer can do meanwhile (layer 5): most of a
+// call is waiting (the helper waking, its answer coming back), so whoever plays the
+// calls (Kalibre's graph) sets this for its threads, and a waiting call runs it while
+// it returns true: something else ready, perhaps another helper's call, which then
+// plays at the same time. Plain function and context: nothing to allocate on the
+// audio thread. A call made inside it may run it again, up to `mostNested` deep.
+struct WhileWaiting
+{
+    bool (*run) (void*) = nullptr;
+    void* context = nullptr;
+};
+inline thread_local WhileWaiting whileWaiting;
+inline thread_local int64_t lentMicros = 0;   // time this thread spent on it inside calls, for CPU meters
+inline constexpr int mostNested = 16;
+
 // Kalibre's side.
 class Caller
 {
@@ -213,7 +235,7 @@ public:
     enum class Result { Answered, Late, Gone };
     // Rings, then waits for this call's answer until `deadlineMicros` from now:
     // spins for the first `spinMicros` (the answer is often that quick), then
-    // waits on the doorbell. Late: no answer in time (the block is silence;
+    // waits on the doorbell (running `whileWaiting` first, while it has something). Late: no answer in time (the block is silence;
     // the answer, when it comes, is ignored). Gone: the helper has ended.
     // Safe on the audio thread.
     Result call (int64_t deadlineMicros, int64_t spinMicros = 20);

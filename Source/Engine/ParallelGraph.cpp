@@ -1,4 +1,5 @@
 #include "ParallelGraph.h"
+#include "Apart.h"
 
 #include <algorithm>
 #include <bit>
@@ -651,6 +652,20 @@ String ParallelGraph::describePlan() const
 void ParallelGraph::work (Plan& p, int, int who)
 {
     threadMask.fetch_or (1u << (std::uint32_t) jmin (who, 31), std::memory_order_relaxed);
+    // A plug-in apart (0192) waits for its helper's answer: meanwhile this thread starts
+    // what else is ready, other helpers' calls among them, so they play at once (layer 5).
+    struct Lend
+    {
+        explicit Lend (Plan& plan) { kf::apart::whileWaiting = { [] (void* c)
+        {
+            auto& q = *static_cast<Plan*> (c);
+            const int i = q.pop();
+            if (i < 0) return false;
+            q.run (i);
+            return true;
+        }, &plan }; }
+        ~Lend() { kf::apart::whileWaiting = {}; }
+    } lend (p);
     // A helper with nothing ready spins only this long, then sleeps until there is (0142):
     // spinning on every core through a block of one long chain kept a fanless Mac hot, and
     // its plug-ins ran slower for it. The audio thread itself never sleeps.

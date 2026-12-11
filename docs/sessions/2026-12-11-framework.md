@@ -218,3 +218,44 @@ With `KALIBRE_PLUGINS_APART=all`, once CI builds it:
    helper? It shouldn't for a helper (it has no Dock icon); if it does,
    that's to fix.
 
+## Layer 5: speed (begun)
+
+Asked: "Start layer 5". Measured first, in KalibreBench (new: the same
+songs with every Kalibre Synth apart, late blocks, each helper's memory).
+Release, on the Mac: 64 tracks at 64 samples went from 12% in Kalibre to
+87% apart; the automated 128-track song from 60% to 165%, with 224 blocks
+late. A first run was spoiled by a game playing beside it (every number,
+in Kalibre too, several times worse); the musician closed it.
+
+Timing one call's parts: ~32 us for the helper to wake, 9 us playing,
+22 us for the answer to wake Kalibre. Most of it waiting, so:
+
+- **The graph's threads lend their wait.** `Caller::call` runs
+  `kf::apart::whileWaiting` while it has something to do; the graph sets it
+  to run the next ready node, which can be another helper's call, so
+  helpers beside each other play at once. A test first: four busy devices
+  apart on one thread, 414 ms against 404 in Kalibre (failed); now 123 ms.
+  TimedPlugin's CPU meter leaves the lent time out, and puts the crash
+  report's plug-in name back.
+- **An automated block in one call.** TimedPlugin's pieces (0089) were a
+  call each, 16 a block; now one, with the cuts as changes (parameter −1:
+  a cut only). Test first: 16 calls (failed), now 1, and it cancels bit for
+  bit against the synth in Kalibre.
+- **Waits that sleep.** The Mac's `poll` counted whole milliseconds, so a
+  caller looked again and yielded for the last millisecond of each call: a
+  kqueue now, timed to the microsecond. Windows the same with a
+  high-resolution waitable timer (the channel page had it down for layer
+  5). Test first (with a temporary switch back to the old wait): 96 ms of
+  the thread's processor time for 252 ms of calls (failed); now 3.7 ms.
+  Windows is for CI to prove.
+
+After (Release, quiet Mac): the automated song 125%, **none late**; 64
+tracks at 512 samples 21% → 17%; at 64 samples unchanged (85%), as the
+cost there is waking 64 processes 750 times a second. Only fewer helpers
+lessen that: sharing, still to come, with the Mac's audio workgroup.
+
+Checked on the Mac: "plug-ins apart" 10, "multi-core" 5, "neutral" 15,
+the core's "apart" 8. CI on #62 for layer 4: everything passed but one
+macOS run's 0142 timing test (processor time against time taken), which
+passed in the other run of the same commit: a busy CI machine.
+

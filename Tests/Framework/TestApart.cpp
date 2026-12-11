@@ -5,10 +5,15 @@
 #include "Check.h"
 #include "Apart.h"
 
+#if defined (_WIN32)
+ #include <windows.h>
+#endif
+
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <new>
 #include <thread>
 #include <vector>
@@ -232,6 +237,41 @@ TEST ("apart: a late answer is never taken for a later call's")
     std::this_thread::sleep_for (std::chrono::milliseconds (10));
     CHECK (caller.call (2'000'000) == Caller::Result::Answered);
     CHECK_EQ (rig.block().call, caller.lastCall());
+    caller.askToStop();
+}
+
+// The processor time this thread has used, in microseconds.
+int64_t threadCpuMicros()
+{
+   #if defined (_WIN32)
+    FILETIME created, ended, kernel, user;
+    GetThreadTimes (GetCurrentThread(), &created, &ended, &kernel, &user);
+    auto micros = [] (FILETIME f) { return (int64_t) ((((uint64_t) f.dwHighDateTime << 32) | f.dwLowDateTime) / 10); };
+    return micros (kernel) + micros (user);
+   #else
+    timespec t {};
+    clock_gettime (CLOCK_THREAD_CPUTIME_ID, &t);
+    return (int64_t) t.tv_sec * 1'000'000 + t.tv_nsec / 1000;
+   #endif
+}
+
+// Layer 5: a waiting call sleeps until the answer. The Mac's wait counted whole
+// milliseconds, and Windows' its timer's tick (up to 16 ms), so the last of each call
+// was spent looking again and yielding: a core kept busy that the helpers needed.
+TEST ("apart: a call waiting for its answer sleeps: little of its thread's processor time")
+{
+    Rig rig ("slow", 2);   // each answer 2 ms after its call
+    Caller caller (rig.memory, rig.toHelper, rig.toKalibre);
+    CHECK (caller.waitForHelper (10'000'000) == Caller::Result::Answered);
+    rig.block().count = 0;
+    const auto wall0 = nowMicros();
+    const auto cpu0 = threadCpuMicros();
+    int answered = 0;
+    for (int i = 0; i < 100; ++i) answered += caller.call (2700) == Caller::Result::Answered ? 1 : 0;
+    const auto wall = nowMicros() - wall0, cpu = threadCpuMicros() - cpu0;
+    std::printf ("  100 calls answered after 2 ms: %.0f ms taken, %.1f ms of this thread's processor time\n", wall / 1000.0, cpu / 1000.0);
+    CHECK (answered > 90);
+    CHECK (cpu < wall / 5);
     caller.askToStop();
 }
 

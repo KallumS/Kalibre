@@ -101,6 +101,7 @@ public:
 
     bool hasGone() const { return gone.load(); }
     int lateBlocks() const { return late.load(); }
+    uint32_t soundCalls() const;   // calls made on the sound line so far (tests)
     kf::apart::Helper& helperProcess() { return helper; }   // tests: to end it
     wire::Window& windowShared();                           // tests: where the helper shows its window
 
@@ -113,8 +114,10 @@ public:
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     // Several parameter changes at their samples, all in one call (TimedPlugin's
     // automation, decision 0089): the helper cuts the block where they fall.
+    // A parameter of -1 only cuts the block there (TimedPlugin's pieces, kept the same apart).
     void processBlockWithChanges (juce::AudioBuffer<float>&, juce::MidiBuffer&, const int* samples,
                                   const int* parameters, const float* values, int count);
+    static constexpr int maxChangesPerCall = 4096;   // wire::maxChanges
     void setNonRealtime (bool offline) noexcept override;
     bool isBusesLayoutSupported (const BusesLayout&) const override;   // the plug-in's own answer
     void processorLayoutsChanged() override;                           // and the plug-in's layout changed with it

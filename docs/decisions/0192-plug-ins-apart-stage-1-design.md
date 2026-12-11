@@ -106,6 +106,17 @@ ARA (Melodyne), and its window in the rack or a window of its own (0056,
   before the crash, which may have caused it. Found on the way: a save
   after a crash wrote an empty state over the plug-in's settings; the
   stand-in now keeps the last one.
+- Layer 5 so far (11 December): measured first. A call apart is mostly
+  waiting (the helper waking, the answer coming back), so the graph's
+  threads lend that wait to the next ready part of the song, through a
+  plain function the channel's `call` runs while it waits
+  (`kf::apart::whileWaiting`): helpers side by side play at once, with no
+  change to the graph's plan or to anything not apart. Not chosen: split
+  every node into "begin" and "finish" in the plan, which would touch
+  every node's code for the same effect. Also an automated block goes in
+  one call, and the Mac's and Windows' waits sleep instead of spinning.
+  Still to come: the workgroup, and shared helpers (fewer processes to
+  wake: what's left of the cost at small blocks).
 - The full design, the parity list (every feature above, how it's checked,
   its state) and what to do when it goes wrong:
   `docs/framework/plugins-apart.md`; the channel's own page,

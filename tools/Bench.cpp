@@ -91,6 +91,7 @@ struct BlockRunner
 };
 
 double peakMemoryMB();   // below
+double processMemoryMB (int pid);   // another process's, now: a plug-in's helper (0192)
 
 struct Stats { double mean = 0, p50 = 0, p99 = 0, max = 0; size_t count = 0; };
 Stats statsOf (std::vector<double> v)
@@ -239,10 +240,21 @@ struct Rig
 //==============================================================================
 // Audio: the engine playing a song, a block at a time. Its "load" is the mean
 // time a block takes over the time it lasts (64 samples at 48 kHz: 1.33 ms).
-void audio (Results& r, int tracks, int blockSize, double seconds, bool automated = false)
+//
+// Apart (0192, layer 5): the same song with every synth in a helper of its own,
+// the block's deadline its own length as in Kalibre; the helpers' memory too.
+void audio (Results& r, int tracks, int blockSize, double seconds, bool automated = false, bool apart = false)
 {
+    const auto rule = PluginApart::rule();
+    if (apart) PluginApart::rule() = [] (const PluginRef& ref) { return ref.identifier == synthRef().identifier; };
     Rig rig;
     rig.start (makeSong (tracks, 64, true, 0, automated), blockSize);
+    PluginApart::rule() = rule;
+    std::vector<PluginApart*> helpers;
+    for (auto& t : rig.c.project.tracks)
+        for (auto& d : t.devices)
+            if (auto* p = dynamic_cast<PluginApart*> (rig.engine.instance (d.id))) helpers.push_back (p);
+    if (apart && (int) helpers.size() != tracks) std::printf ("  (only %d of %d synths went apart)\n", (int) helpers.size(), tracks);
     const int loaded = rig.engine.loadedPlugins();
     rig.c.play();
     BlockRunner block (blockSize);
@@ -253,15 +265,29 @@ void audio (Results& r, int tracks, int blockSize, double seconds, bool automate
     for (int i = 0; i < count; ++i) us.push_back (block.run (rig.engine));
     const auto s = statsOf (us);
     const double blockUs = 1.0e6 * blockSize / 48000.0;
-    const auto name = String (automated ? "automated." : "audio.") + String (tracks) + "tracks." + String (blockSize);
+    const auto name = String (automated ? "automated." : "audio.") + String (apart ? "apart." : "") + String (tracks) + "tracks." + String (blockSize);
+    int late = 0;
+    double mb = 0;
+    for (auto* h : helpers) { late += h->lateBlocks(); mb += processMemoryMB (h->helperProcess().processId()); }
     auto d = detailOf (s);
+    if (apart)
+    {
+        d.getDynamicObject()->setProperty ("helpers", (int) helpers.size());
+        d.getDynamicObject()->setProperty ("lateBlocks", late);
+        d.getDynamicObject()->setProperty ("helpersMB", mb);
+    }
     d.getDynamicObject()->setProperty ("pluginsLoaded", loaded);
     d.getDynamicObject()->setProperty ("blockUs", blockUs);
     d.getDynamicObject()->setProperty ("threads", rig.engine.audioThreads());
     r.add (name + ".load", s.mean / blockUs * 100.0, "% of real time",
-           String (tracks) + " tracks of Kalibre Synth" + (automated ? ", each with 6 automation lanes (a point every sixteenth) and 2 LFOs" : "")
+           String (tracks) + " tracks of Kalibre Synth" + (apart ? ", each in a helper of its own" : "") + (automated ? ", each with 6 automation lanes (a point every sixteenth) and 2 LFOs" : "")
            + ", " + String (blockSize) + "-sample blocks: the mean block's time over the block's length", d);
     r.add (name + ".p99", s.p99, "us", "the slowest 1 in 100 blocks; a dropout is a block over " + String (blockUs, 0) + " us");
+    if (apart && ! helpers.empty())
+    {
+        r.add (name + ".late", late, "blocks", "blocks a helper didn't answer in time (silence from it), of " + String (count + warm) + " played");
+        if (mb > 0) r.add (name + ".helperMB", mb / (double) helpers.size(), "MB", "the memory each helper holds, on average (" + String ((int) helpers.size()) + " helpers)");
+    }
 }
 
 // Changes while playing: a track with an instrument added while the engine
@@ -403,6 +429,25 @@ void window (Results& r, const Project& song, int frames)
     time ("window.mixer", "the whole window with the mixer open");
 }
 
+double processMemoryMB (int pid)
+{
+    if (pid <= 0) return 0;
+   #if JUCE_WINDOWS
+    double mb = 0;
+    if (HANDLE h = OpenProcess (PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD) pid))
+    {
+        PROCESS_MEMORY_COUNTERS pmc {};
+        if (GetProcessMemoryInfo (h, &pmc, sizeof (pmc))) mb = (double) pmc.WorkingSetSize / 1.0e6;
+        CloseHandle (h);
+    }
+    return mb;
+   #else
+    ChildProcess ps;   // its resident memory, in kilobytes
+    if (! ps.start (StringArray { "ps", "-o", "rss=", "-p", String (pid) })) return 0;
+    return ps.readAllProcessOutput().trim().getDoubleValue() / 1.0e3;
+   #endif
+}
+
 double peakMemoryMB()
 {
    #if JUCE_WINDOWS
@@ -470,6 +515,12 @@ int main (int argc, char** argv)
     audio (r, quick ? 16 : 128, 128, seconds);
     audio (r, quick ? 16 : 128, 128, seconds, true);
     memoryAt["audio"] = peakMemoryMB();
+    // The same, each synth in a helper of its own (0192): what playing apart costs.
+    audio (r, 16, 64, seconds, false, true);
+    audio (r, quick ? 16 : 64, 64, seconds, false, true);
+    audio (r, quick ? 16 : 64, 512, seconds, false, true);
+    audio (r, quick ? 16 : 128, 128, seconds, true, true);
+    memoryAt["apart"] = peakMemoryMB();
     changesWhilePlaying (r, quick ? 32 : 128, quick ? 3 : 10);
     memoryAt["changes"] = peakMemoryMB();
     Project big;

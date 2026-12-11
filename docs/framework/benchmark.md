@@ -52,6 +52,7 @@ the run's summary page, and the files are in the run's artifacts.
 | `audio.<N>tracks.<block>.load` | N tracks playing, blocks of that many samples: the mean block's time over the block's length. 100% is a dropout on every block. | Hundreds of tracks |
 | `audio.<N>tracks.<block>.p99` | The slowest block in a hundred, in microseconds. One over the block's length (1,333 us at 64 samples) is a click. | Hundreds of tracks |
 | `automated.128tracks.128.*` | The same, for the automated song. Against `audio.128tracks.128.*`: what the automation and modulators cost. | Heavy automation and modulation |
+| `audio.apart.*`, `automated.apart.*` | The same songs with every Kalibre Synth apart, each in a helper of its own (0192), plus `.late` (blocks the helpers missed) and `.helperMB` (each helper's memory). Against the same measure without `apart`: what playing apart costs. | Rock-solid stability, without losing speed |
 | `change.addTrack` | A track with an instrument added to a playing 128-track song: how long the message thread spends bringing the engine up to date. | Hundreds of tracks; a snappy window |
 | `change.worstBlock` | The slowest 256-sample block played while those changes were made. Over 5,333 us is a click. | Stability |
 | `song.save`, `song.read`, `song.size` | The big song written as a `.kalibre` file's text, read back, and the file's size. | Hundreds of tracks |

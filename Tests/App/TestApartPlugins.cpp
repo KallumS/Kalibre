@@ -17,6 +17,7 @@
 #include "PluginPictures.h"
 #include "PluginApart.h"
 #include "PluginManager.h"
+#include "TimedPlugin.h"
 #include "Folders.h"
 
 #include <chrono>
@@ -611,4 +612,90 @@ TEST ("plug-ins apart: its own window is shown where Kalibre shows it, follows i
     window.removeChildComponent (shown.get());
     shown.reset();
     CHECK (waitFor ([&] { return w.open.load() == 0; }));
+}
+
+//==============================================================================
+// Speed (layer 5): a call to a helper is mostly waiting (waking it, and its answer
+// coming back), so a thread waiting for one starts what else is ready, other
+// helpers' calls among them: plug-ins apart beside each other play at once.
+TEST ("plug-ins apart: plug-ins apart beside each other play at once, even on one thread")
+{
+    if (SystemStats::getNumCpus() < 3) { std::printf ("  (under three cores here: nothing to play at once)\n"); return; }
+    PluginManager plugins;
+    Project p;
+    std::vector<Id> devices;
+    for (int i = 0; i < 4; ++i)
+        devices.push_back (edit::addDevice (p, edit::addTrack (p, TrackKind::Track, "Busy " + std::to_string (i)), testDevice ("test-busy:2"), DeviceRole::AudioFx));
+    Engine::RenderOptions o;
+    o.start = 0; o.end = 0.5; o.tail = 0; o.dither = false; o.bitDepth = 32;
+    String error;
+    // The plan on the audio thread alone, so only overlapping the calls can make it faster.
+    // The fastest of three: a shared machine (the CI's) can hold one render up.
+    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Apart");
+    folder.createDirectory();
+    auto fastest = [&] (Engine& engine)
+    {
+        engine.setParallel (false);
+        double best = 1.0e9;
+        for (int i = 0; i < 3; ++i)
+        {
+            const auto start = Time::getMillisecondCounterHiRes();
+            CHECK (engine.render (p, folder, folder.getChildFile ("busy-apart.wav"), o, {}, error));
+            best = jmin (best, Time::getMillisecondCounterHiRes() - start);
+        }
+        return best;
+    };
+    Engine inKalibre (plugins);
+    const double together = fastest (inKalibre);
+    SynthApart scope;
+    PluginApart::rule() = [] (const PluginRef& r) { return r.identifier.rfind ("test-busy", 0) == 0; };
+    Engine engine (plugins);
+    const double apart = fastest (engine);
+    int helpers = 0;
+    for (auto d : devices) helpers += dynamic_cast<PluginApart*> (engine.instance (d)) != nullptr ? 1 : 0;
+    CHECK_EQ (helpers, 4);
+    std::printf ("  4 x 2 ms a block on one thread: %.0f ms in Kalibre, %.0f ms apart (the fastest of three)\n", together, apart);
+    CHECK (apart < together * 0.7);
+}
+
+// A block with automation is played in pieces, cut every 16 samples along a ramp
+// (0089); a plug-in apart gets the block in one call with where each piece starts,
+// and its helper cuts it the same (layer 5: a call a piece was 16 round trips a block).
+TEST ("plug-ins apart: a block with automation goes to the helper in one call, cut in the same pieces")
+{
+    PluginManager pm;
+    auto apart = make (pm, true);
+    auto together = make (pm, false);
+    CHECK (dynamic_cast<PluginApart*> (apart.get()) != nullptr);
+    if (apart == nullptr || together == nullptr) return;
+    auto* stand = dynamic_cast<PluginApart*> (apart.get());
+    TimedPlugin a (std::move (apart)), t (std::move (together));
+    AudioBuffer<float> results[2];
+    int i = 0;
+    for (auto* p : { &a, &t })
+    {
+        p->prepareToPlay (rate, block);
+        const int channels = channelsOf (*p);
+        AudioBuffer<float> all (channels, 8 * block), b (channels, block);
+        for (int k = 0; k < 8; ++k)
+        {
+            // The cutoff ramped through the block, as a drawn line plays it.
+            auto& c = p->curves[0];
+            c.param = p->plugin().getParameters()[6];
+            for (int s = 0; s < block; ++s) c.values[(size_t) s] = 0.2f + 0.6f * (float) (k * block + s) / (8.0f * block);
+            std::fill (p->breaks.begin(), p->breaks.end(), (std::uint8_t) 0);
+            p->curveCount = 1;
+            p->curveSamples = block;
+            MidiBuffer midi;
+            if (k == 0) midi.addEvent (MidiMessage::noteOn (1, 48, (uint8) 100), 5);
+            b.clear();
+            const auto before = stand->soundCalls();
+            p->processBlock (b, midi);
+            if (p == &a) CHECK_EQ ((int) (stand->soundCalls() - before), 1);
+            for (int ch = 0; ch < channels; ++ch) all.copyFrom (ch, k * block, b, ch, 0, block);
+        }
+        results[i++] = all;
+    }
+    CHECK_EQ (leftAfterCancelling (results[0], results[1]), 0.0);
+    CHECK (loudest (results[0]) > 0.01f);
 }

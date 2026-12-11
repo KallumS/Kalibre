@@ -26,6 +26,9 @@
  #include <sys/wait.h>
  #include <unistd.h>
  #if defined (__APPLE__)
+  #include <sys/event.h>
+ #endif
+ #if defined (__APPLE__)
   #include <mach-o/dyld.h>
  #endif
  extern char** environ;
@@ -223,10 +226,11 @@ Doorbell& Doorbell::operator= (Doorbell&& o) noexcept
         release();
         ringEnd_ = o.ringEnd_; waitEnd_ = o.waitEnd_;
 #if defined (_WIN32)
-        process_ = o.process_;
-        o.ringEnd_ = o.waitEnd_ = o.process_ = nullptr;
+        process_ = o.process_; timer_ = o.timer_;
+        o.ringEnd_ = o.waitEnd_ = o.process_ = o.timer_ = nullptr;
 #else
-        o.ringEnd_ = o.waitEnd_ = -1;
+        queue_ = o.queue_;
+        o.ringEnd_ = o.waitEnd_ = o.queue_ = -1;
 #endif
     }
     return *this;
@@ -308,6 +312,31 @@ Doorbell::Heard Doorbell::wait (int64_t micros)
     };
     if (const int r = drain(); r != 0) return r > 0 ? Heard::Rang : Heard::Gone;
     if (micros <= 0) return Heard::TimedOut;
+   #if defined (__APPLE__)
+    // poll's timeout is in whole milliseconds on the Mac, so a shorter wait (a block of
+    // 64 samples) was looking again and yielding: every waiting thread kept a core the
+    // helpers needed (layer 5). A kqueue's wait is timed to the microsecond and sleeps.
+    if (queue_ < 0)
+    {
+        queue_ = ::kqueue();
+        if (queue_ >= 0)
+        {
+            closeOnExec (queue_);
+            struct kevent add;
+            EV_SET (&add, waitEnd_, EVFILT_READ, EV_ADD, 0, 0, nullptr);
+            if (::kevent (queue_, &add, 1, nullptr, 0, nullptr) != 0) closeQuietly (queue_);
+        }
+    }
+    if (queue_ >= 0)
+    {
+        struct kevent ev;
+        const timespec t { (time_t) (micros / 1000000), (long) (micros % 1000000) * 1000 };
+        const int n = ::kevent (queue_, nullptr, 0, &ev, 1, &t);
+        if (n <= 0) return Heard::TimedOut;
+        if (const int r = drain(); r != 0) return r > 0 ? Heard::Rang : Heard::Gone;
+        return (ev.flags & (EV_EOF | EV_ERROR)) != 0 ? Heard::Gone : Heard::TimedOut;
+    }
+   #endif
     pollfd p { waitEnd_, POLLIN, 0 };
    #if defined (__linux__)
     const timespec t { (time_t) (micros / 1000000), (long) (micros % 1000000) * 1000 };
@@ -322,6 +351,15 @@ Doorbell::Heard Doorbell::wait (int64_t micros)
 }
 
 void Doorbell::keepOnlyRinging() { closeQuietly (waitEnd_); }
+
+int64_t Doorbell::overshootMicros()
+{
+   #if defined (__linux__)
+    return 0;
+   #else
+    return 400;   // a kqueue wakes at once when rung, but up to ~350 us late when not (it was poll: whole milliseconds)
+   #endif
+}
 void Doorbell::keepOnlyWaiting() { closeQuietly (ringEnd_); }
 void Doorbell::watchProcess (NativeHandle) {}
 
@@ -329,6 +367,7 @@ void Doorbell::release()
 {
     closeQuietly (ringEnd_);
     closeQuietly (waitEnd_);
+    closeQuietly (queue_);
 }
 #else
 Doorbell Doorbell::create (std::string& error)
@@ -348,16 +387,50 @@ Doorbell Doorbell::adoptWaiting (NativeHandle h, NativeHandle other) { Doorbell 
 bool Doorbell::valid() const { return ringEnd_ != nullptr || waitEnd_ != nullptr; }
 void Doorbell::ring() { if (ringEnd_ != nullptr) SetEvent (ringEnd_); }
 
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+ #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
+#endif
+
+namespace
+{
+HANDLE highResolutionTimer()
+{
+    return CreateWaitableTimerExW (nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+}
+}
+
+int64_t Doorbell::overshootMicros()
+{
+    static const bool precise = [] { HANDLE t = highResolutionTimer(); if (t == nullptr) return false; CloseHandle (t); return true; }();
+    return precise ? 1000 : 16000;
+}
+
 Doorbell::Heard Doorbell::wait (int64_t micros)
 {
     if (waitEnd_ == nullptr) return Heard::Gone;
-    HANDLE hs[2] { waitEnd_, process_ };
-    const DWORD count = process_ != nullptr ? 2 : 1;
-    // Milliseconds again: Caller::call waits out what's left of one itself.
-    const DWORD r = WaitForMultipleObjects (count, hs, FALSE, micros <= 0 ? 0 : (DWORD) (micros / 1000));
+    HANDLE hs[3] { waitEnd_ };
+    DWORD count = 1, timerAt = 99;
+    const DWORD processAt = process_ != nullptr ? count : 99;
+    if (process_ != nullptr) hs[count++] = process_;
+    // Its own timeout counts the system's tick (up to 16 ms); a high-resolution timer
+    // wakes it within a millisecond, so a short wait sleeps instead of yielding (layer 5).
+    DWORD timeout = micros <= 0 ? 0 : (DWORD) (micros / 1000);
+    if (micros > 0)
+    {
+        if (timer_ == nullptr) timer_ = highResolutionTimer();
+        LARGE_INTEGER due;
+        due.QuadPart = -micros * 10;   // relative, in 100 ns
+        if (timer_ != nullptr && SetWaitableTimer (timer_, &due, 0, nullptr, nullptr, FALSE))
+        {
+            timerAt = count;
+            hs[count++] = timer_;
+            timeout = (DWORD) (micros / 1000) + 20;   // the timer wakes it; this only if it didn't
+        }
+    }
+    const DWORD r = WaitForMultipleObjects (count, hs, FALSE, timeout);
     if (r == WAIT_OBJECT_0) return Heard::Rang;
-    if (r == WAIT_OBJECT_0 + 1) return Heard::Gone;
-    if (r == WAIT_TIMEOUT) return Heard::TimedOut;
+    if (r == WAIT_OBJECT_0 + processAt) return Heard::Gone;
+    if (r == WAIT_OBJECT_0 + timerAt || r == WAIT_TIMEOUT) return Heard::TimedOut;
     return Heard::Gone;
 }
 
@@ -370,7 +443,8 @@ void Doorbell::release()
     // One event behind both ends; the process handle belongs to the Helper (or, in the helper, is kept for good).
     HANDLE e = ringEnd_ != nullptr ? ringEnd_ : waitEnd_;
     if (e != nullptr) CloseHandle (e);
-    ringEnd_ = waitEnd_ = process_ = nullptr;
+    if (timer_ != nullptr) CloseHandle (timer_);
+    ringEnd_ = waitEnd_ = process_ = timer_ = nullptr;
 }
 #endif
 
@@ -472,6 +546,7 @@ void Helper::stop()
 
 int Helper::exitCode() { running(); return exit_; }
 NativeHandle Helper::process() const { return -1; }
+int Helper::processId() const { return pid_; }
 
 HandedOver handedOver (const std::vector<std::string>&, int line, int) { return { 3 + 3 * line, 4 + 3 * line, 5 + 3 * line, -1 }; }
 
@@ -570,6 +645,7 @@ void Helper::stop()
 
 int Helper::exitCode() { running(); return exit_; }
 NativeHandle Helper::process() const { return process_; }
+int Helper::processId() const { return process_ != nullptr ? (int) GetProcessId (process_) : -1; }
 
 HandedOver handedOver (const std::vector<std::string>& args, int line, int lines)
 {
@@ -607,25 +683,25 @@ Caller::Result Caller::call (int64_t deadlineMicros, int64_t spinMicros)
     header.request.store (number, std::memory_order_release);
     toHelper.ring();
     const int64_t start = nowMicros(), deadline = start + deadlineMicros;
+    static thread_local int nested = 0;
     for (;;)
     {
         if (header.answer.load (std::memory_order_acquire) == number) return Result::Answered;
         const int64_t now = nowMicros();
         if (now >= deadline)
             return toKalibre.wait (0) == Doorbell::Heard::Gone ? Result::Gone : Result::Late;
+        if (whileWaiting.run != nullptr && nested < mostNested)
+        {
+            ++nested;
+            const bool did = whileWaiting.run (whileWaiting.context);
+            --nested;
+            if (did) { lentMicros += nowMicros() - now; continue; }
+        }
         if (now - start < spinMicros) { pause(); continue; }
         const int64_t left = deadline - now;
-        // How far the system's own wait can be trusted not to overshoot: Linux to
-        // the microsecond; the Mac counts whole milliseconds; Windows wakes on its
-        // timer's tick, up to 16 ms late. Closer to the deadline than that, this
-        // thread looks again and yields instead.
-       #if defined (__linux__)
-        constexpr int64_t trusted = 0;
-       #elif defined (_WIN32)
-        constexpr int64_t trusted = 16000;
-       #else
-        constexpr int64_t trusted = 1000;
-       #endif
+        // Closer to the deadline than the system's wait can be trusted not to
+        // overshoot, this thread looks again and yields instead.
+        static const int64_t trusted = Doorbell::overshootMicros();
         if (left >= trusted)
         {
             if (toKalibre.wait (left - trusted) == Doorbell::Heard::Gone && header.answer.load (std::memory_order_acquire) != number)
