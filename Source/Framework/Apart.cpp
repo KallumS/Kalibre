@@ -402,16 +402,23 @@ Helper& Helper::operator= (Helper&& o) noexcept
     return *this;
 }
 
-#if ! defined (_WIN32)
 Helper Helper::start (const std::string& program, const std::vector<std::string>& arguments,
                       const Memory& memory, Doorbell& toHelper, Doorbell& toKalibre, std::string& error)
+{
+    return start (program, arguments, { Line { &memory, &toHelper, &toKalibre } }, error);
+}
+
+#if ! defined (_WIN32)
+Helper Helper::start (const std::string& program, const std::vector<std::string>& arguments,
+                      const std::vector<Line>& lines, std::string& error)
 {
     Helper h;
     // Copied above the numbers they're handed over as first, so moving one into
     // place can never overwrite another that hasn't been moved yet.
-    int high[3] = { ::fcntl (memory.handle(), F_DUPFD_CLOEXEC, 10),
-                    ::fcntl (toHelper.waitEnd(), F_DUPFD_CLOEXEC, 10),
-                    ::fcntl (toKalibre.ringEnd(), F_DUPFD_CLOEXEC, 10) };
+    std::vector<int> high;
+    for (auto& l : lines)
+        for (int fd : { l.memory->handle(), l.toHelper->waitEnd(), l.toKalibre->ringEnd() })
+            high.push_back (::fcntl (fd, F_DUPFD_CLOEXEC, 10 + 3 * (int) lines.size()));
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init (&actions);
     posix_spawnattr_t attr;
@@ -421,7 +428,7 @@ Helper Helper::start (const std::string& program, const std::vector<std::string>
     posix_spawnattr_setflags (&attr, POSIX_SPAWN_CLOEXEC_DEFAULT);
     for (int fd : { 0, 1, 2 }) posix_spawn_file_actions_addinherit_np (&actions, fd);
    #endif
-    for (int i = 0; i < 3; ++i) posix_spawn_file_actions_adddup2 (&actions, high[i], 3 + i);
+    for (size_t i = 0; i < high.size(); ++i) posix_spawn_file_actions_adddup2 (&actions, high[i], 3 + (int) i);
 
     std::vector<std::string> strings { program };
     strings.insert (strings.end(), arguments.begin(), arguments.end());
@@ -436,8 +443,7 @@ Helper Helper::start (const std::string& program, const std::vector<std::string>
     for (int& fd : high) closeQuietly (fd);
     if (rc != 0) { errno = rc; error = systemError ("the helper couldn't be started"); return h; }
     h.pid_ = (int) pid;
-    toHelper.keepOnlyRinging();
-    toKalibre.keepOnlyWaiting();
+    for (auto& l : lines) { l.toHelper->keepOnlyRinging(); l.toKalibre->keepOnlyWaiting(); }
     return h;
 }
 
@@ -467,7 +473,7 @@ void Helper::stop()
 int Helper::exitCode() { running(); return exit_; }
 NativeHandle Helper::process() const { return -1; }
 
-HandedOver handedOver (const std::vector<std::string>&) { return { 3, 4, 5, -1 }; }
+HandedOver handedOver (const std::vector<std::string>&, int line, int) { return { 3 + 3 * line, 4 + 3 * line, 5 + 3 * line, -1 }; }
 
 std::string thisProgram()
 {
@@ -514,7 +520,7 @@ std::wstring quoted (const std::wstring& a)
 } // namespace
 
 Helper Helper::start (const std::string& program, const std::vector<std::string>& arguments,
-                      const Memory& memory, Doorbell& toHelper, Doorbell& toKalibre, std::string& error)
+                      const std::vector<Line>& lines, std::string& error)
 {
     Helper h;
     // Kalibre's own process, for the helper to notice its going.
@@ -522,7 +528,12 @@ Helper Helper::start (const std::string& program, const std::vector<std::string>
     DuplicateHandle (GetCurrentProcess(), GetCurrentProcess(), GetCurrentProcess(), &self, SYNCHRONIZE, TRUE, 0);
     std::wstring line = quoted (wide (program));
     for (auto& a : arguments) line += L" " + quoted (wide (a));
-    for (HANDLE x : { (HANDLE) memory.handle(), (HANDLE) toHelper.waitEnd(), (HANDLE) toKalibre.ringEnd(), self })
+    std::vector<HANDLE> handles;
+    for (auto& l : lines)
+        for (HANDLE x : { (HANDLE) l.memory->handle(), (HANDLE) l.toHelper->waitEnd(), (HANDLE) l.toKalibre->ringEnd() })
+            handles.push_back (x);
+    handles.push_back (self);
+    for (HANDLE x : handles)
         line += L" " + std::to_wstring ((unsigned long long) (uintptr_t) x);
     STARTUPINFOW si {};
     si.cb = sizeof (si);
@@ -532,9 +543,7 @@ Helper Helper::start (const std::string& program, const std::vector<std::string>
     if (! ok) { error = systemError ("the helper couldn't be started"); return h; }
     CloseHandle (pi.hThread);
     h.process_ = pi.hProcess;
-    toHelper.keepOnlyRinging();
-    toKalibre.keepOnlyWaiting();
-    toKalibre.watchProcess (pi.hProcess);
+    for (auto& l : lines) { l.toHelper->keepOnlyRinging(); l.toKalibre->keepOnlyWaiting(); l.toKalibre->watchProcess (pi.hProcess); }
     return h;
 }
 
@@ -562,12 +571,14 @@ void Helper::stop()
 int Helper::exitCode() { running(); return exit_; }
 NativeHandle Helper::process() const { return process_; }
 
-HandedOver handedOver (const std::vector<std::string>& args)
+HandedOver handedOver (const std::vector<std::string>& args, int line, int lines)
 {
     HandedOver h;
-    if (args.size() < 4) return h;
-    auto at = [&] (size_t fromEnd) { return (HANDLE) (uintptr_t) std::stoull (args[args.size() - fromEnd]); };
-    h.memory = at (4); h.toHelper = at (3); h.toKalibre = at (2); h.kalibre = at (1);
+    const size_t total = 3 * (size_t) lines + 1;
+    if (args.size() < total) return h;
+    auto at = [&] (size_t index) { return (HANDLE) (uintptr_t) std::stoull (args[args.size() - total + index]); };
+    h.memory = at (3 * (size_t) line); h.toHelper = at (3 * (size_t) line + 1); h.toKalibre = at (3 * (size_t) line + 2);
+    h.kalibre = at (total - 1);
     return h;
 }
 

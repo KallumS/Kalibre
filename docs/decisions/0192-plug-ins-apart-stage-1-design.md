@@ -82,6 +82,11 @@ ARA (Melodyne), and its window in the rack or a window of its own (0056,
   `kf::apart`'s tests measure it on each system, and it's in the
   benchmark. At 64 samples a block is 1,333 us.
 - A thread waiting for a helper is idle: layer (5) gives it other work.
+- Layer 2 as built (11 December): two lines per helper (sound, control);
+  parameter changes mirrored in shared memory and read back as the
+  plug-in rounds them; the buses' layout asked of the plug-in itself. Its
+  proof is phase cancellation against JUCE's way, a rule now for every
+  framework part that touches sound (`docs/framework/README.md`).
 - The full design, the parity list (every feature above, how it's checked,
   its state) and what to do when it goes wrong:
   `docs/framework/plugins-apart.md`; the channel's own page,

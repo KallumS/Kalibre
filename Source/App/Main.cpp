@@ -6,6 +6,7 @@
 #include "PluginClip.h"
 #include "PluginPictures.h"
 #include "McpServer.h"
+#include "PluginApart.h"
 #include <iostream>
 
 #include <chrono>
@@ -136,6 +137,9 @@ int kalibreMain (int argc, char* argv[])
 {
     if (argc > 1 && std::strcmp (argv[1], kal::PluginManager::workerFlag) == 0)
         return kal::PluginManager::runWorker (argc, argv);
+    // A plug-in played apart from Kalibre, in this program run again as its helper (decision 0192).
+    if (argc > 1 && std::strcmp (argv[1], kal::PluginApart::helperFlag) == 0)
+        return kal::PluginApart::runHelper (argc, argv);
     // An AI agent's MCP server on stdin and stdout, passing on to the open Kalibre (decision 0099).
     if (argc > 1 && std::strcmp (argv[1], kal::McpServer::bridgeFlag) == 0)
         return kal::runMcpBridge (std::cin, std::cout);

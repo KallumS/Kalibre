@@ -54,6 +54,14 @@ switch (caller.call (deadlineMicros))
     case Caller::Result::Gone:     silence from now on; tell the message thread; break;
 }
 
+// Several lines to one helper (plug-ins apart has two: sound and control),
+// each its own memory and doorbells, so they never wait for each other:
+Helper helper = Helper::start (thisProgram(), { "--some-helper-flag" },
+                               { { &sound, &soundToHelper, &soundToKalibre },
+                                 { &control, &controlToHelper, &controlToKalibre } }, error);
+// and in the helper, line i of n: handedOver (args, i, n). On Mac and Linux
+// line i's handles are 3 + 3i, 4 + 3i, 5 + 3i; on Windows, the last 3n + 1 arguments.
+
 // The helper's side (its main):
 auto handed = handedOver (args);
 Memory memory = Memory::adopt (handed.memory, bytes, error);

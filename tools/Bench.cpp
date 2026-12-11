@@ -19,6 +19,7 @@
 #include "ProjectFile.h"
 #include "Edit.h"
 #include "PluginManager.h"
+#include "PluginApart.h"
 
 #include <algorithm>
 #include <atomic>
@@ -433,6 +434,8 @@ int main (int argc, char** argv)
     // The plug-in scanner runs the program it's in again as its helper (0047).
     if (argc > 1 && std::strcmp (argv[1], PluginManager::workerFlag) == 0)
         return PluginManager::runWorker (argc, argv);
+    if (argc > 1 && std::strcmp (argv[1], PluginApart::helperFlag) == 0)
+        return PluginApart::runHelper (argc, argv);
     const bool quick = argc > 2 && std::strcmp (argv[2], "--quick") == 0;
     // Kalibre's folders moved to a scratch folder before anything reads or writes one (0191).
     const auto scratch = File::getSpecialLocation (File::tempDirectory)

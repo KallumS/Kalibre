@@ -36,8 +36,8 @@ judged against those five, and each has measures in the
 | --- | --- | --- | --- |
 | Folders: where Kalibre keeps its files | [folders.md](folders.md) | `Source/Framework/Folders.*` | Kalibre's own; JUCE only builds the path |
 | The benchmark | [benchmark.md](benchmark.md) | `tools/Bench.cpp` | Runs on CI for every build (0191) |
-| Plug-ins apart (stage 1) | [plugins-apart.md](plugins-apart.md) | to come | Designed (0192); layer 1 of 7 done |
-| The channel between processes | [apart-channel.md](apart-channel.md) | `Source/Framework/Apart.*` | Kalibre's own, no JUCE; tested; not used yet |
+| Plug-ins apart (stage 1) | [plugins-apart.md](plugins-apart.md) | `Source/Engine/PluginApart.*` | Designed (0192); layers 1 and 2 of 7 done; off unless `KALIBRE_PLUGINS_APART=all` |
+| The channel between processes | [apart-channel.md](apart-channel.md) | `Source/Framework/Apart.*` | Kalibre's own, no JUCE; tested; used by plug-ins apart |
 
 As stages start, a row is added here for each part.
 
@@ -75,14 +75,22 @@ For each part that replaces something of JUCE's:
    multiple outputs, latency, ARA, scanning…), each with how it's checked
    (a test's name, a benchmark measure, or "by hand on the Mac", with what
    to do) and its state: not yet, both ways pass, Kalibre's own only.
-2. **Both ways on CI**: the app tests, the cancellation tests and
+2. **A phase cancellation test**, for every part that touches sound: the
+   same thing rendered JUCE's way and Kalibre's, one turned upside down and
+   added to the other at 64 bits (0081), must leave exact silence, not
+   "nearly". First for the part alone, then for a whole song through the
+   engine with heavy automation and modulation, with a control: the same
+   render done twice JUCE's way must null too, so a song that can't (Kalibre
+   Synth's Noise is seeded from the clock) is caught as the song's fault, not
+   the framework's. Plug-ins apart's are in `Tests/App/TestApartPlugins.cpp`.
+3. **Both ways on CI**: the app tests, the cancellation tests and
    KalibreBench run once with JUCE's way and once with Kalibre's, in the
    same job on the same machine. Any test that passes one way and fails
    the other, or a measure worse by more than its noise, blocks the switch.
-3. **By hand**: what CI can't check (real plug-ins, the musician's
+4. **By hand**: what CI can't check (real plug-ins, the musician's
    libraries, their audio interface) goes on the session's "To try on the
    Mac" list, with Kalibre's way turned on by its switch.
-4. **The switch flipped** to Kalibre's own by default only when 1 to 3 are
+5. **The switch flipped** to Kalibre's own by default only when 1 to 4 are
    all green; JUCE's way removed a release later.
 
 ## The words used

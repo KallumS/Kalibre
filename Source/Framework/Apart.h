@@ -148,6 +148,13 @@ public:
     static Helper start (const std::string& program, const std::vector<std::string>& arguments,
                          const Memory&, Doorbell& toHelper, Doorbell& toKalibre, std::string& error);
 
+    // Several lines at once (a plug-in's helper has two: the sound, and control),
+    // each a memory and its two doorbells, handed over in order: on Mac and Linux
+    // line i at descriptors 3 + 3i, 4 + 3i, 5 + 3i.
+    struct Line { const Memory* memory; Doorbell* toHelper; Doorbell* toKalibre; };
+    static Helper start (const std::string& program, const std::vector<std::string>& arguments,
+                         const std::vector<Line>& lines, std::string& error);
+
     bool started() const;
     bool running();                 // not on the audio thread: it asks the system
     void stop();                    // asks it to end at once; waits until it has
@@ -171,7 +178,7 @@ struct HandedOver
 {
     NativeHandle memory {}, toHelper {}, toKalibre {}, kalibre {};
 };
-HandedOver handedOver (const std::vector<std::string>& args);
+HandedOver handedOver (const std::vector<std::string>& args, int line = 0, int lines = 1);
 
 // This program's own path, to start it again as a helper.
 std::string thisProgram();

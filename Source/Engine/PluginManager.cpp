@@ -1,4 +1,5 @@
 #include "PluginManager.h"
+#include "PluginApart.h"
 #include "Folders.h"
 
 #include "ClapFormat.h"
@@ -894,6 +895,10 @@ DeviceRole PluginManager::roleFor (const PluginDescription& d)
 std::unique_ptr<AudioPluginInstance> PluginManager::create (const PluginRef& ref, double sampleRate, int blockSize,
                                                             String& error)
 {
+    // Plug-ins apart (0192): in a helper of its own, behind a stand-in, when the
+    // rule says so (KALIBRE_PLUGINS_APART; off unless set). Never inside a helper.
+    if (! PluginApart::inHelper() && PluginApart::rule() && PluginApart::rule() (ref))
+        return PluginApart::create (ref, sampleRate, blockSize, error);
     if (ref.format == "Kalibre")
         return makeBuiltIn (ref, *this);
 

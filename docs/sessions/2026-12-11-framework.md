@@ -85,3 +85,40 @@ KallumS/Kalibre#60) and `claude/framework-stage-0` (stage 0, 0191).
   threads it's 29 us typically, 78 us for 1 in 100, 114 us at worst.
 - Next: layer 2, the helper and the stand-in, proved with Kalibre Synth apart
   against together (they must cancel).
+
+## Later still: layer 2, and phase cancellation tests
+
+- Asked: "Start layer 2", and while it was being built: "Can we add to the
+  tests a phase cancellation test to ensure that JUCE outputs null with the
+  Kalibre framework outputs".
+- `kf::apart::Helper::start` takes several lines; a plug-in's helper has
+  two, sound and control. The stand-in and the helper,
+  `Source/Engine/PluginApart.*`, and their wire, `PluginApartWire.h`. The
+  switch is in `PluginManager::create`; the helper flag in Kalibre's,
+  the app tests' and the benchmark's `main`.
+- Phase cancellation tests (`Tests/App/TestApartPlugins.cpp`), each one
+  render turned upside down and added to the other at 64 bits: Kalibre
+  Synth alone; a whole song of 4 synth tracks with 6 automation lanes and 2
+  LFOs each, through the engine; Arp, Latency (300 samples), Parameter
+  Gain, Sidechain and Multi-Out Test. All null exactly on the Mac. Also:
+  parameters, words and states across and back; a helper killed is silence
+  at once. 6 tests pass; the 15 existing neutral tests and 360 core tests
+  still pass. The rule for every framework part that touches sound is in
+  `docs/framework/README.md`.
+- Found while building it:
+  - In a program with no app around it, JUCE's message loop on the Mac
+    returns at once, so the helper ended before opening anything. It now
+    runs its loop in steps.
+  - A parameter set apart read back as set, where in Kalibre it reads back
+    rounded to the plug-in's steps: the helper now reads it back after
+    applying it.
+  - A sidechain or second output couldn't be turned on apart: the buses'
+    layout now goes across.
+  - **Kalibre Synth's Noise is seeded from the clock**, so any render with
+    Noise up differs each time, apart or not, and can't null. The song's
+    test leaves Noise alone. Whether renders should be repeatable is the
+    musician's call.
+- Not done: the plug-in's window (layer 3; the rack shows Kalibre's panel
+  of its controls apart); what the musician sees when a helper goes (layer
+  4); speed (layer 5); Windows and Linux are tested by CI only. The switch
+  is off, so nothing changes in Kalibre.

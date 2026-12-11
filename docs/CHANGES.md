@@ -11,6 +11,16 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 11 December 2026
 
+- New: plug-ins apart, layer 2 (0192): a plug-in can play in a helper
+  process of its own behind a stand-in (`Source/Engine/PluginApart.*`),
+  with its sound, MIDI, play head, parameters and their automation, states,
+  programs, latency and buses. Off unless `KALIBRE_PLUGINS_APART=all`.
+  Proved by phase cancellation tests (`Tests/App/TestApartPlugins.cpp`):
+  Kalibre Synth alone, a whole song with heavy automation and LFOs, and
+  five test devices (MIDI out, latency, a parameter, a sidechain, several
+  outputs) each null exactly against JUCE's way. Every framework part that
+  touches sound now needs such a test (`docs/framework/README.md`,
+  "Proving parity").
 - New: stage 1 of Kalibre's own framework designed (0192): each plug-in in a
   helper process of its own, behind a stand-in, so a plug-in's crash stops
   only its sound; in seven layers, with a parity list
