@@ -8,7 +8,10 @@
 #include "Check.h"
 #include "BuiltinInstruments.h"
 #include "Edit.h"
+#include "Editors.h"
 #include "Engine.h"
+#include "PluginApartWire.h"
+#include "PluginPictures.h"
 #include "PluginApart.h"
 #include "PluginManager.h"
 
@@ -373,4 +376,117 @@ TEST ("plug-ins apart: Kalibre's test devices null against JUCE's way: MIDI out,
         l.outputBuses.getReference (1) = AudioChannelSet::stereo();
         CHECK (p.setBusesLayout (l));            // its second output turned on
     });
+}
+
+//==============================================================================
+// Its window (layer 3): the helper shows the plug-in's own window over wherever
+// Kalibre shows the stand-in's editor, at the size the plug-in is in Kalibre.
+namespace
+{
+bool waitFor (std::function<bool()> done, int ms = 5000)
+{
+    for (int waited = 0; waited < ms && ! done(); waited += 10)
+        MessageManager::getInstance()->runDispatchLoopUntil (10);
+    return done();
+}
+
+// What the helper last showed is what Kalibre last asked for, there.
+bool shownAt (wire::Window& w, Rectangle<int> r)
+{
+    return w.open.load() == 1 && w.shown.load() == w.placed.load() && w.shownVisible.load() == 1
+        && Rectangle<int> (w.shownX.load(), w.shownY.load(), w.shownWidth.load(), w.shownHeight.load()) == r;
+}
+bool hidden (wire::Window& w) { return w.shown.load() == w.placed.load() && w.shownVisible.load() == 0; }
+
+// KALIBRE_APART_LOOK=<ms>: held there that long, for a person (or a screenshot) to look.
+// Its picture, as the helper shows it: something there, not one colour. With
+// KALIBRE_APART_PICTURES=<folder> it's kept there to be looked at.
+bool pictured (PluginApartEditor& e, const String& name)
+{
+    const auto img = e.picture();
+    if (auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_APART_PICTURES", {}); folder.isNotEmpty() && img.isValid())
+    {
+        auto f = File (folder).getChildFile (name + ".png");
+        f.deleteFile();
+        if (auto out = f.createOutputStream()) PNGImageFormat().writeImageToStream (img, *out);
+    }
+    return img.isValid() && ! pictures::looksBlank (img);
+}
+
+void lookFor (const char* what)
+{
+    const int ms = SystemStats::getEnvironmentVariable ("KALIBRE_APART_LOOK", "0").getIntValue();
+    if (ms <= 0) return;
+    std::printf ("    look: %s\n", what);
+    std::fflush (stdout);
+    MessageManager::getInstance()->runDispatchLoopUntil (ms);
+}
+} // namespace
+
+TEST ("plug-ins apart: its own window is shown where Kalibre shows it, follows it, and is the size it is in Kalibre")
+{
+    PluginManager pm;
+    auto together = make (pm, false), apart = make (pm, true);
+    auto* stand = dynamic_cast<PluginApart*> (apart.get());
+    if (together == nullptr || stand == nullptr) { CHECK (false); return; }
+    CHECK (apart->hasEditor() == together->hasEditor());
+    CHECK (apart->hasEditor());
+
+    editors::Owned inKalibre (editors::open (*together)), shown (editors::open (*apart));
+    auto* standIn = dynamic_cast<PluginApartEditor*> (shown.get());
+    CHECK (standIn != nullptr);
+    if (standIn == nullptr) return;
+    CHECK_EQ (shown->getWidth(), inKalibre->getWidth());
+    CHECK_EQ (shown->getHeight(), inKalibre->getHeight());
+    CHECK (shown->isResizable() == inKalibre->isResizable());
+    auto& w = stand->windowShared();
+    CHECK_EQ (w.open.load(), 1);
+
+    // In a window of its own: where the editor is.
+    struct Backdrop : Component { void paint (Graphics& g) override { g.fillAll (Colours::darkslategrey); } } window;
+    window.setOpaque (true);
+    window.setBounds (140, 160, shown->getWidth() + 80, shown->getHeight() + 100);
+    window.addToDesktop (0);
+    window.setVisible (true);
+    window.addAndMakeVisible (*shown);
+    shown->setTopLeftPosition (30, 40);
+    CHECK (waitFor ([&] { return shownAt (w, shown->getScreenBounds()); }));
+    lookFor ("whole, in a window of its own");
+    CHECK (pictured (*standIn, "whole"));
+
+    // The window moved: it follows.
+    window.setTopLeftPosition (260, 210);
+    CHECK (waitFor ([&] { return shownAt (w, shown->getScreenBounds()); }));
+
+    // In the rack: cut to the part showing, and shrunk to fit (0058).
+    struct Part : Component { void paint (Graphics& g) override { g.fillAll (Colours::orange); } } part;
+    window.addAndMakeVisible (part);
+    part.setBounds (20, 30, shown->getWidth() / 2, shown->getHeight() / 2);
+    standIn->showIn (&part, { -15, -25 }, 0.5f);
+    CHECK (waitFor ([&] { return shownAt (w, part.getScreenBounds()); }));
+    CHECK_EQ (w.offsetX.load(), -15);
+    CHECK_EQ (w.scale.load(), 0.5f);
+    lookFor ("cut and shrunk to half, as in the rack");
+    CHECK (pictured (*standIn, "cut-and-shrunk"));
+
+    // Hidden with what it's in; shown again with it.
+    window.setVisible (false);
+    CHECK (waitFor ([&] { return hidden (w); }));
+    window.setVisible (true);
+    CHECK (waitFor ([&] { return shownAt (w, part.getScreenBounds()); }));
+
+    // Asked for another size, it takes what the plug-in takes in Kalibre.
+    if (inKalibre->isResizable())
+    {
+        const int width = inKalibre->getWidth() + 60, height = inKalibre->getHeight() + 30;
+        inKalibre->setSize (width, height);
+        shown->setSize (width, height);
+        CHECK_EQ (shown->getWidth(), inKalibre->getWidth());
+        CHECK_EQ (shown->getHeight(), inKalibre->getHeight());
+    }
+
+    // Closed: the helper's window goes.
+    window.removeChildComponent (shown.get());
+    shown.reset();
+    CHECK (waitFor ([&] { return w.open.load() == 0; }));
 }

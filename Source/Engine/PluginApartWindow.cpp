@@ -1,0 +1,444 @@
+// A plug-in's own window when it plays apart: see PluginApartWindow.h (0192, layer 3).
+#include "PluginApartWindow.h"
+#include "Editors.h"
+#include "PluginApart.h"
+#include "PluginClip.h"
+#include "PluginPictures.h"
+
+
+namespace kal::apartwindow
+{
+using namespace juce;
+
+//==============================================================================
+// Kalibre's side.
+namespace
+{
+struct Placement
+{
+    bool visible = false;
+    Rectangle<int> onScreen;
+    Point<int> offset;
+    float scale = 1.0f;
+    int64_t owner = 0;
+    uint32_t raise = 0;
+    bool operator== (const Placement& o) const
+    {
+        return visible == o.visible && onScreen == o.onScreen && offset == o.offset && scale == o.scale && owner == o.owner && raise == o.raise;
+    }
+};
+
+class Editor final : public PluginApartEditor, private Timer
+{
+public:
+    Editor (PluginApart& p, wire::Window& w, const MemoryBlock& opened) : PluginApartEditor (p), stand (p), win (w)
+    {
+        MemoryInputStream in (opened, false);
+        const int width = in.readInt(), height = in.readInt();
+        const bool resizable = in.readBool();
+        if (in.readBool())
+        {
+            const int minW = in.readInt(), minH = in.readInt(), maxW = in.readInt(), maxH = in.readInt();
+            limits.setSizeLimits (minW, minH, maxW, maxH);
+            limits.setFixedAspectRatio (in.readDouble());
+            setConstrainer (&limits);
+        }
+        setResizable (resizable, false);
+        setOpaque (false);
+        taking = true;
+        setSize (jmax (1, width), jmax (1, height));
+        taking = false;
+        resizesSeen = win.resized.load (std::memory_order_acquire);
+        keysSeen = win.keysWritten.load (std::memory_order_acquire);
+        Desktop::getInstance().addGlobalMouseListener (&clicks);
+        startTimerHz (60);
+    }
+
+    ~Editor() override
+    {
+        stopTimer();
+        Desktop::getInstance().removeGlobalMouseListener (&clicks);
+        write ({});
+        MemoryBlock nothing, answer;
+        stand.control ((uint32_t) wire::Op::CloseWindow, nothing, answer, 10'000'000);
+    }
+
+    void showIn (Component* a, Point<int> o, float s) override
+    {
+        given = true;
+        area = a;
+        offset = o;
+        shownScale = s;
+        place();
+    }
+
+    // The rack asking a plug-in that can be resized for a size: the plug-in's answer is the size taken.
+    void resized() override
+    {
+        if (taking || stand.hasGone()) return;
+        MemoryOutputStream o;
+        o.writeInt (getWidth());
+        o.writeInt (getHeight());
+        MemoryBlock answer;
+        if (stand.control ((uint32_t) wire::Op::SetWindowSize, o.getMemoryBlock(), answer, 5'000'000)) take (answer);
+    }
+
+    void setScaleFactor (float s) override
+    {
+        MemoryOutputStream o;
+        o.writeFloat (s);
+        MemoryBlock answer;
+        if (stand.control ((uint32_t) wire::Op::SetWindowScale, o.getMemoryBlock(), answer, 5'000'000)) take (answer);
+    }
+
+    void paint (Graphics&) override {}   // the plug-in's window is over this: nothing of Kalibre's shows through
+
+    Image picture() override
+    {
+        MemoryBlock nothing, png;
+        if (! stand.control ((uint32_t) wire::Op::WindowPicture, nothing, png, 10'000'000)) return {};
+        return ImageFileFormat::loadFrom (png.getData(), png.getSize());
+    }
+
+private:
+    void take (const MemoryBlock& answer)
+    {
+        MemoryInputStream in (answer, false);
+        const int w = in.readInt(), h = in.readInt();
+        if (w <= 0 || h <= 0 || (w == getWidth() && h == getHeight())) return;
+        taking = true;
+        setSize (w, h);
+        taking = false;
+    }
+
+    void timerCallback() override
+    {
+        place();
+        if (const auto r = win.resized.load (std::memory_order_acquire); r != resizesSeen)
+        {
+            resizesSeen = r;
+            const int w = win.naturalWidth.load(), h = win.naturalHeight.load();
+            if (w > 0 && h > 0 && (w != getWidth() || h != getHeight()))
+            {
+                taking = true;
+                setSize (w, h);   // the rack hears it as a plug-in resizing itself, and fits it again
+                taking = false;
+            }
+        }
+        passKeysOn();
+    }
+
+    Component* shownArea() const { return given ? area.getComponent() : const_cast<Editor*> (this); }
+
+    void place()
+    {
+        Placement now;
+        auto* a = shownArea();
+        auto* top = a != nullptr ? a->getTopLevelComponent() : nullptr;
+        auto* peer = top != nullptr ? top->getPeer() : nullptr;
+        const bool front = peer != nullptr && Process::isForegroundProcess() && peer->isFocused();
+        if (front && ! wasFront) ++raises;
+        wasFront = front;
+        if (peer != nullptr && a->isShowing() && ! peer->isMinimised() && onShownSpace (*peer) && ! stand.hasGone())
+        {
+            now.onScreen = a->getScreenBounds();
+            now.visible = ! now.onScreen.isEmpty();
+            now.offset = given ? offset : Point<int>();
+            now.scale = given ? shownScale : 1.0f;
+            now.owner = ownerOf (*peer);
+        }
+        now.raise = raises;
+        write (now);
+    }
+
+    // Written between two bumps of `placed`, so the helper never reads half of it.
+    void write (const Placement& now)
+    {
+        if (now == last) return;
+        last = now;
+        const auto n = win.placed.load (std::memory_order_relaxed);
+        win.placed.store (n + 1, std::memory_order_relaxed);
+        std::atomic_thread_fence (std::memory_order_release);
+        win.visible.store (now.visible ? 1 : 0, std::memory_order_relaxed);
+        win.x.store (now.onScreen.getX(), std::memory_order_relaxed);
+        win.y.store (now.onScreen.getY(), std::memory_order_relaxed);
+        win.width.store (now.onScreen.getWidth(), std::memory_order_relaxed);
+        win.height.store (now.onScreen.getHeight(), std::memory_order_relaxed);
+        win.offsetX.store (now.offset.x, std::memory_order_relaxed);
+        win.offsetY.store (now.offset.y, std::memory_order_relaxed);
+        win.scale.store (now.scale, std::memory_order_relaxed);
+        win.owner.store (now.owner, std::memory_order_relaxed);
+        win.raise.store (now.raise, std::memory_order_relaxed);
+        win.placed.store (n + 2, std::memory_order_release);
+    }
+
+    // Keys the plug-in didn't use, as if typed in Kalibre's window.
+    void passKeysOn()
+    {
+        const auto n = win.keysWritten.load (std::memory_order_acquire);
+        if (n - keysSeen > (uint32_t) wire::Window::maxKeys) keysSeen = n - (uint32_t) wire::Window::maxKeys;
+        while (keysSeen != n)
+        {
+            const auto k = win.keys[keysSeen % (uint32_t) wire::Window::maxKeys];
+            ++keysSeen;
+            auto* a = shownArea();
+            if (auto* top = a != nullptr ? a->getTopLevelComponent() : nullptr)
+                if (auto* peer = top->getPeer())
+                    peer->handleKeyPress (KeyPress (k.code, ModifierKeys (k.modifiers), (juce_wchar) k.character));
+        }
+    }
+
+    // A click anywhere in Kalibre brings its window forward, over the helper's: it goes back over.
+    struct Clicks : MouseListener
+    {
+        explicit Clicks (Editor& e) : owner (e) {}
+        void mouseDown (const MouseEvent&) override { ++owner.raises; }
+        Editor& owner;
+    };
+
+    PluginApart& stand;
+    wire::Window& win;
+    ComponentBoundsConstrainer limits;
+    Component::SafePointer<Component> area;
+    bool given = false, taking = false, wasFront = false;
+    Point<int> offset;
+    float shownScale = 1.0f;
+    uint32_t raises = 0, resizesSeen = 0, keysSeen = 0;
+    Placement last;
+    Clicks clicks { *this };
+};
+} // namespace
+
+AudioProcessorEditor* makeEditor (PluginApart& p, wire::Window& w, const MemoryBlock& opened) { return new Editor (p, w, opened); }
+
+//==============================================================================
+// The helper's side.
+namespace
+{
+// What the plug-in's window sits in. Keys it doesn't use come up to here, and go to Kalibre.
+class Overlay final : public Component
+{
+public:
+    explicit Overlay (wire::Window& w) : win (w) { setOpaque (false); }
+    bool keyPressed (const KeyPress& k) override
+    {
+        const auto n = win.keysWritten.load (std::memory_order_relaxed);
+        auto& slot = win.keys[n % (uint32_t) wire::Window::maxKeys];
+        slot.code = k.getKeyCode();
+        slot.modifiers = k.getModifiers().getRawFlags();
+        slot.character = (uint32_t) k.getTextCharacter();
+        win.keysWritten.store (n + 1, std::memory_order_release);
+        return true;
+    }
+
+private:
+    wire::Window& win;
+};
+
+class Shown final : public Host, private Timer, private ComponentListener
+{
+public:
+    Shown (AudioPluginInstance& p, wire::Window& w) : win (w), overlay (w)
+    {
+        overlay.addAndMakeVisible (clip);
+       #if JUCE_MAC
+        panel = makePanel();
+        overlay.addToDesktop (0, panelView (panel));
+        overlay.setVisible (true);
+       #else
+        overlay.addToDesktop (0);   // no frame, not on the taskbar; shown once Kalibre says where
+       #endif
+        // Opened once it has a window to measure (the Mac: HeartCore, DeviceRack.cpp).
+        editor.reset (editors::open (p));
+        holder.addAndMakeVisible (*editor);
+        holder.setSize (editor->getWidth(), editor->getHeight());
+        editor->addComponentListener (this);
+        clip.setContent (&holder);
+        clip.setContentPlacement ({}, 1.0f);
+        win.naturalWidth.store (editor->getWidth());
+        win.naturalHeight.store (editor->getHeight());
+        win.shownVisible.store (0);
+        win.open.store (1, std::memory_order_release);
+        seen = win.placed.load (std::memory_order_acquire) - 2;   // whatever Kalibre has written is read on the first tick
+        startTimerHz (60);
+    }
+
+    ~Shown() override
+    {
+        stopTimer();
+        win.open.store (0, std::memory_order_release);
+        win.shownVisible.store (0);
+        if (editor != nullptr) editor->removeComponentListener (this);
+        editor.reset();   // closed while it's still in its window, as VST3 asks (0186)
+        clip.setContent (nullptr);
+        overlay.removeFromDesktop();
+       #if JUCE_MAC
+        closePanel (panel);
+       #endif
+    }
+
+    void writeOpened (OutputStream& o) override
+    {
+        o.writeInt (editor->getWidth());
+        o.writeInt (editor->getHeight());
+        o.writeBool (editor->isResizable());
+        auto* k = editor->getConstrainer();
+        o.writeBool (k != nullptr);
+        if (k != nullptr)
+        {
+            o.writeInt (k->getMinimumWidth());
+            o.writeInt (k->getMinimumHeight());
+            o.writeInt (k->getMaximumWidth());
+            o.writeInt (k->getMaximumHeight());
+            o.writeDouble (k->getFixedAspectRatio());
+        }
+    }
+
+    void resize (int width, int height, OutputStream& o) override
+    {
+        applying = true;
+        Rectangle<int> want (0, 0, jmax (1, width), jmax (1, height));
+        if (auto* k = editor->getConstrainer())
+            k->checkBounds (want, editor->getBounds(), Rectangle<int> (0, 0, 100000, 100000), false, false, true, true);
+        editor->setBounds (want.withZeroOrigin());
+        holder.setSize (editor->getWidth(), editor->getHeight());
+        applying = false;
+        o.writeInt (editor->getWidth());
+        o.writeInt (editor->getHeight());
+    }
+
+    void scale (float s, OutputStream& o) override
+    {
+        applying = true;
+        editor->setScaleFactor (s);
+        holder.setSize (editor->getWidth(), editor->getHeight());
+        applying = false;
+        o.writeInt (editor->getWidth());
+        o.writeInt (editor->getHeight());
+    }
+
+    // What's on the screen in its window: the plug-in's view as shown, cut and shrunk.
+    void picture (OutputStream& o) override
+    {
+        const auto img = pictures::grab (overlay);
+        if (img.isValid()) PNGImageFormat().writeImageToStream (img, o);
+    }
+
+private:
+    void componentMovedOrResized (Component& c, bool, bool wasResized) override
+    {
+        if (&c != editor.get() || ! wasResized) return;
+        holder.setSize (editor->getWidth(), editor->getHeight());
+        if (applying) return;
+        win.naturalWidth.store (editor->getWidth());
+        win.naturalHeight.store (editor->getHeight());
+        win.resized.fetch_add (1, std::memory_order_release);
+    }
+
+    void timerCallback() override
+    {
+        const auto first = win.placed.load (std::memory_order_acquire);
+        if (first == seen || (first & 1) != 0) return;
+        const bool visible = win.visible.load (std::memory_order_relaxed) != 0;
+        const Rectangle<int> onScreen (win.x.load (std::memory_order_relaxed), win.y.load (std::memory_order_relaxed),
+                                       win.width.load (std::memory_order_relaxed), win.height.load (std::memory_order_relaxed));
+        const Point<int> offset (win.offsetX.load (std::memory_order_relaxed), win.offsetY.load (std::memory_order_relaxed));
+        const float s = win.scale.load (std::memory_order_relaxed);
+        const int64_t owner = win.owner.load (std::memory_order_relaxed);
+        const uint32_t raise = win.raise.load (std::memory_order_relaxed);
+        std::atomic_thread_fence (std::memory_order_acquire);
+        if (win.placed.load (std::memory_order_relaxed) != first) return;   // written again meanwhile: next tick
+        seen = first;
+        show (visible && ! onScreen.isEmpty(), onScreen, offset, s, owner, raise);
+        win.shownVisible.store (visible && ! onScreen.isEmpty() ? 1 : 0);
+        win.shownX.store (onScreen.getX());
+        win.shownY.store (onScreen.getY());
+        win.shownWidth.store (onScreen.getWidth());
+        win.shownHeight.store (onScreen.getHeight());
+        win.shown.store (first, std::memory_order_release);
+    }
+
+    void show (bool visible, Rectangle<int> onScreen, Point<int> offset, float s, int64_t owner, uint32_t raise)
+    {
+        const bool raising = raise != raisedFor || owner != ownerNow;
+        raisedFor = raise;
+        if (visible)
+        {
+            clip.setBounds (0, 0, onScreen.getWidth(), onScreen.getHeight());
+            clip.setContentPlacement (offset, s > 0.01f ? s : 1.0f);
+           #if JUCE_MAC
+            overlay.setBounds (0, 0, onScreen.getWidth(), onScreen.getHeight());
+            placePanel (panel, onScreen, owner, true, raising);
+           #else
+            overlay.setBounds (onScreen);
+            if (owner != ownerNow)
+                if (auto* peer = overlay.getPeer()) setOwner (*peer, owner);
+            overlay.setVisible (true);
+            if (raising) overlay.toFront (false);
+           #endif
+        }
+        else
+        {
+           #if JUCE_MAC
+            placePanel (panel, onScreen, owner, false, false);
+           #else
+            overlay.setVisible (false);
+           #endif
+        }
+        ownerNow = owner;
+    }
+
+    wire::Window& win;
+    Overlay overlay;
+    PluginClip clip;
+    Component holder;
+    editors::Owned editor;
+   #if JUCE_MAC
+    void* panel = nullptr;
+   #endif
+    bool applying = false;
+    uint32_t seen = 0, raisedFor = 0;
+    int64_t ownerNow = 0;
+};
+} // namespace
+
+std::unique_ptr<Host> Host::open (AudioPluginInstance& p, wire::Window& w) { return std::make_unique<Shown> (p, w); }
+
+} // namespace kal::apartwindow
+
+//==============================================================================
+// Each system's own: the Mac's are in PluginApartWindowMac.mm. The system's
+// headers only here, after everything else: <windows.h> has a Rectangle of its own.
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+#elif JUCE_LINUX
+ #include <X11/Xlib.h>
+ #include <X11/Xutil.h>
+#endif
+
+namespace kal::apartwindow
+{
+#if ! JUCE_MAC
+int64_t ownerOf (juce::ComponentPeer& peer) { return (int64_t) (intptr_t) peer.getNativeHandle(); }
+bool onShownSpace (juce::ComponentPeer&) { return true; }
+
+void setOwner (juce::ComponentPeer& peer, int64_t owner)
+{
+   #if JUCE_WINDOWS
+    // An owned window: always over its owner, hidden with it when it's minimised.
+    SetWindowLongPtrW ((HWND) peer.getNativeHandle(), GWLP_HWNDPARENT, (LONG_PTR) owner);
+   #elif JUCE_LINUX
+    static Display* display = XOpenDisplay (nullptr);
+    if (display == nullptr) return;
+    keepXErrorsQuiet();
+    XSetTransientForHint (display, (::Window) (uintptr_t) peer.getNativeHandle(), (::Window) owner);
+    XFlush (display);
+   #else
+    juce::ignoreUnused (peer, owner);
+   #endif
+}
+#endif
+} // namespace kal::apartwindow

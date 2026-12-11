@@ -158,7 +158,8 @@ parity list. Layer 1, the channel between Kalibre and a helper, is done:
 a block's round trip is 29 us typically and 114 us at worst on the
 musician's M1, with real-time threads. Layer 2, the helper and the
 stand-in, is done: Kalibre Synth, a whole automated song and five test
-devices null exactly against JUCE's way.
+devices null exactly against JUCE's way. Layer 3, its window, is done:
+the helper's window kept over Kalibre's place for it.
 
 
 Each plug-in (or each player, as the musician chooses) runs in a helper

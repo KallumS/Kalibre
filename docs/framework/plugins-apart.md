@@ -3,12 +3,14 @@
 **In one sentence:** each plug-in in a helper process of its own, so a
 plug-in that crashes stops only its own sound, never Kalibre.
 
-**Status:** being built, layers 1 and 2 of 7 done (the channel; the helper
-and the stand-in). Nothing changes in Kalibre until the switch is on, and
-it's off.
+**Status:** being built, layers 1 to 3 of 7 done (the channel; the helper
+and the stand-in; its window). Nothing changes in Kalibre until the switch
+is on, and it's off.
 **Code:** `Source/Framework/Apart.*` (layer 1, the channel);
 `Source/Engine/PluginApart.*` (the stand-in and the helper) and
-`PluginApartWire.h` (what they write to each other) · **Tests:**
+`PluginApartWire.h` (what they write to each other);
+`Source/Engine/PluginApartWindow.*` and `PluginApartWindowMac.mm` (its
+window) · **Tests:**
 `Tests/App/TestApartPlugins.cpp` · **Decision:** 0192
 
 ## What it does
@@ -35,7 +37,7 @@ Each layer is built, tested and documented before the next:
 | --- | --- | --- |
 | 1 | The channel: shared memory, doorbells, the helper process, numbered calls with deadlines ([apart-channel.md](apart-channel.md)) | Done, tested on the Mac; CI tests Windows and Linux |
 | 2 | The helper and the stand-in: sound, MIDI, parameters, states, programs, latency, buses. Proved with Kalibre's built-in devices, so CI can test it: Kalibre Synth apart and together cancel, bit for bit, alone and in a whole song with heavy automation and modulation | Done, tested on the Mac; CI tests Windows and Linux |
-| 3 | Windows: the plug-in's window in the rack and in its own window, as now. Windows: a child window across processes; Linux: reparented; Mac: the helper's window kept exactly over the rack's space. Judged by hand on the Mac | |
+| 3 | Its window: in the rack and in a window of its own, as now; the helper's window kept exactly over the place Kalibre shows it, on every system (below) | Done; tested on the Mac, pictures looked at; by hand with real plug-ins: to try |
 | 4 | Crashes: the message line, Load Again, the helper's crash report naming the plug-in | |
 | 5 | Speed: helpers shared (by developer, or all together, as the musician chooses); the helper joining Kalibre's audio workgroup on the Mac; the parallel graph doing other work while a helper plays | |
 | 6 | Kalibre's own VST3 and AU hosting, inside the helper, proved against JUCE's in the same helper | |
@@ -84,6 +86,41 @@ Each layer is built, tested and documented before the next:
   are in one file, `PluginApart.cpp`, so what one writes and the other
   reads can't drift apart.
 
+## Its window (layer 3)
+
+A program's window can't be put inside another program's on the Mac, so
+the helper shows the plug-in's own window in a **frameless window of its
+own, kept exactly over the place Kalibre shows it**: the rack's panel, or
+a window of its own. The same on Windows and Linux, so it behaves alike
+everywhere (decision 0192 had child windows there; see its "Layer 3 as
+built").
+
+- **Kalibre's side** (the stand-in's editor, `PluginApartEditor`) is the
+  plug-in's size, can be resized as the plug-in can, and has its limits.
+  The rack fits and places it as any plug-in. About 60 times a second it
+  writes where it's shown into the sound line's memory: the part of it
+  showing (cut to the rack), the plug-in's top left in that, how much it's
+  shrunk, and Kalibre's window. Never a call: Kalibre's window never waits
+  for a helper.
+- **The helper's side** reads that 60 times a second and moves its window
+  there. Inside, it uses the rack's own `PluginClip`, so the plug-in is
+  shrunk and cut exactly as it is in Kalibre (0058).
+  - **Mac:** an `NSPanel` that doesn't make the helper the active app when
+    clicked (Kalibre's menus stay), but takes the plug-in's typing. It's
+    kept just over Kalibre's window (`orderWindow:relativeTo:`), so
+    Kalibre's other windows and other apps cover it as they cover
+    Kalibre's. A click in Kalibre, or Kalibre coming forward, puts it back
+    over. Hidden when Kalibre's window is minimised or on another Space.
+  - **Windows:** a window owned by Kalibre's: always over it, minimised
+    with it.
+  - **Linux:** a window transient for Kalibre's.
+- **Keys** the plug-in doesn't use go back to Kalibre's window: Space
+  plays, as when the plug-in is in Kalibre.
+- **Sizes:** a plug-in resizing itself is told to Kalibre, which fits it
+  again; the rack asking a plug-in for a size gets the size it took.
+- **Its picture** for the browser (0138) is taken by the helper, since
+  Kalibre can't read another program's window from the screen.
+
 ## Switches and settings
 
 - **`KALIBRE_PLUGINS_APART`**: `none` (the default: every plug-in in
@@ -118,8 +155,11 @@ added to the other at 64 bits, leaves exact silence (the README's
 | Programs | built (set, rename); no test device has programs yet | passes | not yet |
 | Latency and its compensation (0086) | Latency Test, 300 samples: told, and nulls ("test devices") | passes | passes (Mac) |
 | Sidechains, several outputs | Sidechain Test and Multi-Out Test, their second bus turned on, null ("test devices") | passes | passes (Mac) |
-| Its window in the rack, fitted (0056, 0058), in its own window, closed in place (0186) | by hand on the Mac, Windows and Linux | passes | not yet |
-| Kontakt's .nki drop (0182, 0190), plug-in pictures (0138) | by hand on the Mac | passes | not yet |
+| Its window in the rack, fitted (0056, 0058), in its own window, closed in place (0186) | "its own window": placed, followed, cut and shrunk, hidden and shown, sized as in Kalibre, closed; pictures looked at; by hand with real plug-ins on the Mac, Windows and Linux | passes | passes (Mac test); by hand: to try |
+| Typing in a plug-in's window; Space still plays | keys it doesn't use passed back to Kalibre | passes | built; by hand: to try |
+| Plug-in pictures (0138) | the helper's picture of its window ("its own window") | passes | passes (Mac) |
+| Kontakt's .nki drop (0182, 0190) | by hand on the Mac | passes | not yet: the drop lands on Kalibre's side |
+| Two-finger swipes sideways over a plug-in move the rack | Kalibre watches its own events only | passes | not yet |
 | Freeze, export, offline rendering | app tests, both ways | passes | not yet |
 | ARA (Melodyne) | by hand on the Mac | passes | not yet (layer 7) |
 | CLAP plug-ins (Kalibre's own hosting, 0021) | app tests, both ways | passes | not yet |
@@ -138,6 +178,9 @@ have gone and helpers left running.
 | "its helper ended with 0" at once, before opening anything | The helper's message loop returned (AppKit's `[NSApp run]` does in a program with no app around it) | `runHelper` runs the loop in steps (`runDispatchLoopUntil`): found while building layer 2 |
 | A parameter reads back what was set, not the plug-in's step | Until the next block: the helper reads it back as the plug-in has it after applying it | A block played since? |
 | A sidechain or second output can't be turned on apart | The layout is asked of the plug-in itself (`CheckLayout`, `SetLayout`) | The helper's answer; the plug-in with the switch off |
+| A plug-in's window apart is in the wrong place, or stays when it shouldn't | Where Kalibre last wrote, against where the helper last showed it (`wire::Window`'s `placed`/`shown`, `shownX`…) | Run "its own window" with `KALIBRE_APART_LOOK=10000` to watch it, `KALIBRE_APART_PICTURES=<folder>` for the helper's pictures |
+| Its window lags a moment behind Kalibre's window while that's dragged | It follows 60 times a second, and the Mac may tell Kalibre of a move only when it ends | By hand; expected with the window over Kalibre's (layer 3) |
+| Kalibre's own window covers the plug-in after a click | The helper didn't hear the click (`raise`) | `Editor::Clicks`, `placePanel`'s reorder |
 | A cancellation test fails its control (JUCE's way twice) | The song itself isn't the same each time: Kalibre Synth's Noise is seeded from the clock | Not the framework: leave noise out of null tests |
 
 ## Measures
@@ -153,3 +196,5 @@ with layer 5, the speed layer.
 - 11 December 2026: designed (0192); layer 1, the channel, made and
   tested. Layer 2, the helper and the stand-in, made; Kalibre Synth, a
   whole automated song and five test devices null against JUCE's way.
+  Layer 3, its window, made; tested on the Mac with Kalibre Synth's
+  panel, and its pictures looked at.

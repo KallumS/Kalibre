@@ -22,8 +22,9 @@
     - Everything else (states, programs, preparing, texts) is a control call,
       on the thread that asked; never the audio thread.
 
-    Not yet (layer 3): its window. hasEditor() is false, so the rack shows
-    Kalibre's own panel of its controls.
+    - Its window (layer 3, PluginApartWindow.h): the stand-in's editor is
+      the plug-in's size, and the helper shows the plug-in's own window over
+      wherever Kalibre shows that editor.
 */
 
 #pragma once
@@ -40,6 +41,20 @@
 
 namespace kal
 {
+namespace wire { struct Window; }
+
+// The stand-in's editor (layer 3). The rack says where in it the plug-in is
+// shown, cut to `area` and shrunk to fit (0058); elsewhere (a window of its
+// own) it's shown where the editor is, as it is.
+class PluginApartEditor : public juce::AudioProcessorEditor
+{
+public:
+    using juce::AudioProcessorEditor::AudioProcessorEditor;
+    virtual void showIn (juce::Component* area, juce::Point<int> offset, float scale) = 0;
+    // A picture of the plug-in's window as its helper shows it (Kalibre can't read another
+    // program's window from the screen): for the browser's pictures (0138). Null if it can't.
+    virtual juce::Image picture() = 0;
+};
 
 class PluginApart : public juce::AudioPluginInstance,
                     private juce::AsyncUpdater
@@ -72,6 +87,7 @@ public:
     bool hasGone() const { return gone.load(); }
     int lateBlocks() const { return late.load(); }
     kf::apart::Helper& helperProcess() { return helper; }   // tests: to end it
+    wire::Window& windowShared();                           // tests: where the helper shows its window
 
     //==========================================================================
     const juce::String getName() const override { return description.name; }
@@ -91,8 +107,8 @@ public:
     bool acceptsMidi() const override { return midiIn; }
     bool producesMidi() const override { return midiOut; }
     bool isMidiEffect() const override { return midiEffect; }
-    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
-    bool hasEditor() const override { return false; }
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return hasWindow; }
     int getNumPrograms() override { return programNames.size(); }
     int getCurrentProgram() override { return currentProgram; }
     void setCurrentProgram (int) override;
@@ -126,6 +142,7 @@ private:
     double rate = 48000;
 
     bool made = false;   // its buses are the plug-in's (a layout changed before then isn't sent)
+    bool hasWindow = false;
     std::atomic<bool> gone { false }, offline { false };
     std::atomic<int> late { 0 }, latencyHeard { 0 };
     uint32_t pluginChangesSeen = 0;

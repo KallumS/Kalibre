@@ -27,7 +27,7 @@
 
 namespace kal::wire
 {
-inline constexpr uint32_t version = 1;
+inline constexpr uint32_t version = 2;   // 2: the plug-in's window (layer 3)
 
 inline constexpr int maxSamples = 4096;      // a longer block is sent in parts
 inline constexpr int maxChannels = 64;       // Kontakt's most outputs
@@ -86,6 +86,35 @@ struct Parameter
 };
 static_assert (std::atomic<float>::is_always_lock_free);
 
+// The plug-in's window (layer 3). Where Kalibre shows it is written by Kalibre's
+// message thread and read by the helper's 60 times a second: never a call, so
+// Kalibre's window never waits for a helper's. The helper shows the plug-in's
+// window in a frameless one of its own, kept over that place.
+struct Window
+{
+    // Kalibre's, written between two bumps of `placed` (odd while it's being written).
+    std::atomic<uint32_t> placed { 0 };
+    std::atomic<int32_t> visible { 0 };
+    std::atomic<int32_t> x { 0 }, y { 0 }, width { 0 }, height { 0 };   // the part of it shown, on the screen (JUCE's units)
+    std::atomic<int32_t> offsetX { 0 }, offsetY { 0 };                  // the plug-in's window's top left, from that part's
+    std::atomic<float> scale { 1 };                                     // and how much it's shrunk to fit (0058)
+    std::atomic<int64_t> owner { 0 };    // Kalibre's window: on the Mac its window number, on Windows its HWND, on Linux its X window
+    std::atomic<uint32_t> raise { 0 };   // bumped when Kalibre's window comes forward: the helper's goes back over it
+
+    // The helper's.
+    std::atomic<int32_t> open { 0 };                                    // a window of the plug-in's is open
+    std::atomic<uint32_t> resized { 0 };                                // the plug-in changed its own window's size:
+    std::atomic<int32_t> naturalWidth { 0 }, naturalHeight { 0 };       // to this
+    std::atomic<uint32_t> shown { 0 };                                  // the `placed` it last showed, and how (tests, troubleshooting)
+    std::atomic<int32_t> shownVisible { 0 }, shownX { 0 }, shownY { 0 }, shownWidth { 0 }, shownHeight { 0 };
+
+    // Keys the plug-in didn't use, for Kalibre's window (Space plays, as when it's in Kalibre).
+    static constexpr int maxKeys = 64;
+    struct Key { int32_t code = 0, modifiers = 0; uint32_t character = 0; };
+    Key keys[maxKeys];
+    std::atomic<uint32_t> keysWritten { 0 };
+};
+
 struct Sound
 {
     // Kalibre's call
@@ -103,6 +132,8 @@ struct Sound
     int32_t latency = 0;
     uint32_t parameterCount = 0;
     std::atomic<uint32_t> pluginChanged { 0 };   // bumped after any parameter's fromPlugin or gestures, so Kalibre looks only then
+
+    Window window;
 
     alignas (64) float audio[maxChannels][maxSamples];   // in, then played in place: out
 };
@@ -134,7 +165,12 @@ enum class Op : uint32_t
     More,             // the next part of the last answer
     Part,             // a part of a request too big for one call; the last part carries the op
     CheckLayout,      // buses' layout → whether the plug-in takes it
-    SetLayout         // buses' layout → done or not (a sidechain or a second output turned on)
+    SetLayout,        // buses' layout → done or not (a sidechain or a second output turned on)
+    OpenWindow,       // → its size, whether it can be resized, and its limits
+    CloseWindow,
+    SetWindowSize,    // width, height → the size it took
+    SetWindowScale,   // scale (Windows: a VST3 asked to draw smaller, 0129) → its size
+    WindowPicture     // → a PNG of its window as shown (the browser's pictures, 0138; tests)
 };
 
 struct Control

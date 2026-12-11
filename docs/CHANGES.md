@@ -11,6 +11,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 11 December 2026
 
+- New: plug-ins apart, layer 3 (0192): a plug-in apart shows its own
+  window, in the rack (fitted, cut and shrunk as now) or a window of its
+  own. The helper keeps its window exactly over Kalibre's place for it;
+  keys it doesn't use still reach Kalibre (Space plays); its picture for
+  the browser is taken by the helper. Still off unless
+  `KALIBRE_PLUGINS_APART=all`.
 - New: plug-ins apart, layer 2 (0192): a plug-in can play in a helper
   process of its own behind a stand-in (`Source/Engine/PluginApart.*`),
   with its sound, MIDI, play head, parameters and their automation, states,

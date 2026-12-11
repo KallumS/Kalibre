@@ -124,3 +124,47 @@ KallumS/Kalibre#60) and `claude/framework-stage-0` (stage 0, 0191).
   of its controls apart); what the musician sees when a helper goes (layer
   4); speed (layer 5); Windows and Linux are tested by CI only. The switch
   is off, so nothing changes in Kalibre.
+
+## Layer 3: its window
+
+- Asked: "Move onto step 3".
+- On every system the helper shows the plug-in's own window in a frameless
+  one kept over Kalibre's place for it (0192's "Layer 3 as built" says why
+  not child windows on Windows and Linux). Inside, the rack's own
+  `PluginClip`, so it's cut and shrunk as in Kalibre. Where it's shown goes
+  through shared memory 60 times a second, never a call. On the Mac an
+  `NSPanel` that leaves Kalibre the active app. Keys it doesn't use go back
+  to Kalibre; it resizing itself, the rack sizing it, and Windows' VST3
+  scaling all go across; its picture (0138) is the helper's.
+- Tested ("its own window"): placed where the editor is, follows its window,
+  cut and shrunk as the rack does, hidden and shown with it, the size it is
+  in Kalibre, closed. The helper's pictures of it, whole and cut and shrunk
+  to half, looked at: right. 7 apart tests, the window and picture tests
+  pass on the Mac.
+- `KALIBRE_APART_LOOK=<ms>` holds that test's window open to watch;
+  `KALIBRE_APART_PICTURES=<folder>` keeps the helper's pictures.
+- Found: "family devices: Transient Shuffler… Print" fails on the
+  musician's Mac every time, with or without this: it moves the real mouse
+  pointer, which a test run from here isn't allowed to. CI decides.
+- Not done: Kontakt's .nki drop onto a plug-in apart (the drop lands on
+  Kalibre's side); sideways swipes over a plug-in apart; the window lags
+  Kalibre's while it's dragged, by up to a frame or until the drag ends.
+
+### To try on the Mac (once CI has built it)
+
+Quit Kalibre, then start it from Terminal with every plug-in apart:
+
+```sh
+KALIBRE_PLUGINS_APART=all /Applications/Kalibre.app/Contents/MacOS/Kalibre
+```
+
+1. Add Kontakt, SINE and a small effect to tracks: each window appears in
+   the rack where it would, the right size.
+2. Scroll the rack sideways, make the lower zone shorter: the windows move,
+   shrink and cut as Kalibre's panels do.
+3. Click a plug-in's knob, then press Space: the knob turns, Space plays.
+4. Move its window out to a window of its own and back.
+5. Drag Kalibre's window: the plug-ins follow (a moment late is expected).
+6. Switch to another app and back, minimise Kalibre, change Space: the
+   plug-ins' windows go and come back with Kalibre's.
+7. Save, quit, open the song again: everything sounds and looks as it was.

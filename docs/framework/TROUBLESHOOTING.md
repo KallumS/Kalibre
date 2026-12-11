@@ -24,6 +24,7 @@ Before anything else, get:
 | Kalibre quit, the stack is in `kf::` | That part | Its page's "When it goes wrong" |
 | A plug-in apart went silent; the message line says it stopped | Its helper crashed or was ended | [plugins-apart.md](plugins-apart.md), [apart-channel.md](apart-channel.md): its crash report, Load Again |
 | A plug-in won't load apart: "its helper ended with N" | The helper, as it opened the plug-in | [plugins-apart.md](plugins-apart.md), "When it goes wrong" |
+| A plug-in's window apart in the wrong place, lagging, or covered by Kalibre's | Where Kalibre wrote it against where the helper showed it | [plugins-apart.md](plugins-apart.md), "When it goes wrong" |
 | Apart and in Kalibre sound different (a null test fails) | The stand-in or the helper, unless the test's control fails too (then the song: Kalibre Synth's Noise) | [plugins-apart.md](plugins-apart.md); `Tests/App/TestApartPlugins.cpp` |
 | A plug-in apart drops out now and then | Its answers miss the block's deadline | [apart-channel.md](apart-channel.md): is the helper's thread real-time? |
 | Helpers left running after Kalibre quit | A helper not waiting on its doorbell | [apart-channel.md](apart-channel.md) |

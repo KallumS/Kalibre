@@ -2,6 +2,7 @@
 // side), in one file so the two never disagree about what they write.
 // See PluginApart.h, PluginApartWire.h and docs/framework/plugins-apart.md (0192).
 #include "PluginApart.h"
+#include "PluginApartWindow.h"
 #include "PluginApartWire.h"
 #include "PluginManager.h"
 
@@ -129,6 +130,7 @@ void writeInfo (OutputStream& o, AudioPluginInstance& p, int parameterCount)
         o.writeBool (q->isOrientationInverted());
         o.writeInt ((int) q->getCategory());
     }
+    o.writeBool (p.hasEditor());
 }
 
 // Which layer of control the program's helper runs is chosen by its first argument;
@@ -347,7 +349,19 @@ PluginApart::PluginApart (std::unique_ptr<Lines> l, apart::Helper h, const Memor
     }
     pluginChangesSeen = wire::soundOf (lines->sound).pluginChanged.load();
     midiAnswer.ensureSize (8192);
+    hasWindow = in.readBool();
     made = true;
+}
+
+wire::Window& PluginApart::windowShared() { return wire::soundOf (lines->sound).window; }
+
+AudioProcessorEditor* PluginApart::createEditor()
+{
+    if (! hasWindow || gone.load()) return nullptr;
+    MemoryBlock nothing, opened;
+    // As long as a plug-in takes to open its window in Kalibre (Kontakt: seconds).
+    if (! control ((uint32_t) wire::Op::OpenWindow, nothing, opened, 60'000'000)) return nullptr;
+    return apartwindow::makeEditor (*this, wire::soundOf (lines->sound).window, opened);
 }
 
 bool PluginApart::isBusesLayoutSupported (const BusesLayout& l) const
@@ -638,6 +652,7 @@ struct Helper : private AudioProcessorListener
     MidiBuffer midi, piece, out;
     MemoryBlock request, answer;
     std::thread soundThread;
+    std::unique_ptr<apartwindow::Host> window;   // its window, while Kalibre shows it
     double rate = 48000;
     int block = 512;
 
@@ -751,6 +766,27 @@ struct Helper : private AudioProcessorListener
                 prepared = was;
                 return ok;
             }
+            case wire::Op::OpenWindow:
+                window.reset();
+                window = apartwindow::Host::open (*plugin, s().window);
+                window->writeOpened (o);
+                return true;
+            case wire::Op::CloseWindow: window.reset(); return true;
+            case wire::Op::SetWindowSize:
+            {
+                if (window == nullptr) return false;
+                const int w = in.readInt(), h = in.readInt();
+                window->resize (w, h, o);
+                return true;
+            }
+            case wire::Op::SetWindowScale:
+                if (window == nullptr) return false;
+                window->scale (in.readFloat(), o);
+                return true;
+            case wire::Op::WindowPicture:
+                if (window == nullptr) return false;
+                window->picture (o);
+                return true;
             case wire::Op::SetProgram: plugin->setCurrentProgram (in.readInt()); o.writeInt (plugin->getLatencySamples()); return true;
             case wire::Op::ChangeProgramName: { const int i = in.readInt(); plugin->changeProgramName (i, in.readString()); return true; }
             case wire::Op::ParameterText:

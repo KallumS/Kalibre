@@ -87,6 +87,15 @@ ARA (Melodyne), and its window in the rack or a window of its own (0056,
   plug-in rounds them; the buses' layout asked of the plug-in itself. Its
   proof is phase cancellation against JUCE's way, a rule now for every
   framework part that touches sound (`docs/framework/README.md`).
+- Layer 3 as built (11 December): on every system the helper shows the
+  plug-in's window in a frameless window of its own kept over Kalibre's
+  place for it (the Mac's way), not a child window on Windows and Linux.
+  The plug-in's window has to exist before Kalibre's place for it does
+  (the rack measures it first), so a child window would be moved from one
+  parent to another while the plug-in is showing in it, the riskiest thing
+  to do to a plug-in's window (Kontakt, 0186). Where it's shown is written
+  to shared memory 60 times a second, never asked for, so Kalibre's window
+  never waits for a helper's.
 - The full design, the parity list (every feature above, how it's checked,
   its state) and what to do when it goes wrong:
   `docs/framework/plugins-apart.md`; the channel's own page,
