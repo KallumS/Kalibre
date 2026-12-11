@@ -174,7 +174,17 @@ public:
         struct Editor : AudioProcessorEditor
         {
             explicit Editor (AudioProcessor& p) : AudioProcessorEditor (p) { setResizable (true, false); setSize (400, 300); }
-            void paint (Graphics& g) override { g.fillAll (Colour (0xff2b5f8a)); g.setColour (Colours::white); g.drawText ("Kalibre Test Plugin", getLocalBounds(), Justification::centred); }
+            // A bar, a frame and its size written in it: a window shown blank, cut or at the wrong size is seen.
+            void paint (Graphics& g) override
+            {
+                g.fillAll (Colour (0xff2b5f8a));
+                g.setColour (Colour (0xffe8b04a));
+                g.fillRect (getLocalBounds().removeFromTop (40));
+                g.drawRect (getLocalBounds(), 3);
+                g.setColour (Colours::white);
+                g.drawText ("Kalibre Test Plugin", getLocalBounds(), Justification::centred);
+                g.drawText (String (getWidth()) + " x " + String (getHeight()), getLocalBounds().removeFromBottom (40), Justification::centred);
+            }
         };
         return new Editor (*this);
     }

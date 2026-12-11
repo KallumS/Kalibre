@@ -1,4 +1,5 @@
 #include "Vst3Host.h"
+#include "ClapFormat.h"   // the native view holder each system has (makeNativeHost)
 
 #include <pluginterfaces/base/funknown.h>
 #include <pluginterfaces/base/ibstream.h>
@@ -14,6 +15,8 @@
 #include <pluginterfaces/vst/ivstprocesscontext.h>
 #include <pluginterfaces/vst/ivstunits.h>
 #include <pluginterfaces/vst/vstspeaker.h>
+#include <pluginterfaces/gui/iplugview.h>
+#include <pluginterfaces/gui/iplugviewcontentscalesupport.h>
 
 #if JUCE_MAC
  #include <CoreFoundation/CoreFoundation.h>
@@ -26,6 +29,8 @@
 
 #include <array>
 #include <atomic>
+#include <list>
+#include <unordered_map>
 #include <optional>
 #include <cstring>
 #include <map>
@@ -504,8 +509,21 @@ public:
         const auto tail = processor->getTailSamples();
         return rate > 0 && tail != Vst::kInfiniteTail ? (double) tail / rate : 0.0;
     }
-    bool hasEditor() const override { return false; }   // layer 6, later
-    AudioProcessorEditor* createEditor() override { return nullptr; }
+    // Its window, if it has one (asked as JUCE's hosting asks: a view made and let go).
+    bool hasEditor() const override
+    {
+        if (getActiveEditor() != nullptr) return true;
+        return makeView() != nullptr;
+    }
+    AudioProcessorEditor* createEditor() override;
+    IPtr<IPlugView> makeView() const
+    {
+        const MessageManagerLock lock;
+        IPlugView* v = controller->createView (Vst::ViewType::kEditor);
+        if (v == nullptr) v = controller->createView (nullptr);
+        if (v == nullptr) controller->queryInterface (IPlugView_iid, (void**) &v);
+        return v != nullptr ? owned (v) : IPtr<IPlugView>();
+    }
 
     //==========================================================================
     // As JUCE's hosting does (its prepareToPlay): set up, the buses arranged and
@@ -1093,6 +1111,260 @@ private:
     }
     void handleAsyncUpdate() override { flushToController(); }
 };
+
+//==============================================================================
+#if JUCE_LINUX || JUCE_BSD
+// What a plug-in's window on Linux asks of the host: its files watched and its
+// timers run on Kalibre's message thread (as JUCE's hosting does).
+class RunLoop : public Linux::IRunLoop
+{
+public:
+    tresult PLUGIN_API registerEventHandler (Linux::IEventHandler* handler, Linux::FileDescriptor fd) override
+    {
+        if (handler == nullptr) return kInvalidArgument;
+        auto& handlers = (*map)[fd];
+        if (handlers.empty())
+            LinuxEventLoop::registerFdCallback (fd, [weak = std::weak_ptr<Map> (map)] (int descriptor)
+            {
+                if (auto strong = weak.lock())
+                    if (auto it = strong->find (descriptor); it != strong->end())
+                        for (auto* h : std::vector<Linux::IEventHandler*> (it->second)) h->onFDIsSet (descriptor);
+                return true;
+            });
+        handlers.push_back (handler);
+        return kResultTrue;
+    }
+    tresult PLUGIN_API unregisterEventHandler (Linux::IEventHandler* handler) override
+    {
+        if (handler == nullptr) return kInvalidArgument;
+        for (auto it = map->begin(); it != map->end();)
+        {
+            auto& handlers = it->second;
+            handlers.erase (std::remove (handlers.begin(), handlers.end(), handler), handlers.end());
+            if (handlers.empty()) { LinuxEventLoop::unregisterFdCallback (it->first); it = map->erase (it); }
+            else ++it;
+        }
+        return kResultTrue;
+    }
+    tresult PLUGIN_API registerTimer (Linux::ITimerHandler* handler, Linux::TimerInterval ms) override
+    {
+        if (handler == nullptr || ms <= 0) return kInvalidArgument;
+        timers.emplace_back (handler, (int) ms);
+        return kResultTrue;
+    }
+    tresult PLUGIN_API unregisterTimer (Linux::ITimerHandler* handler) override
+    {
+        for (auto it = timers.begin(); it != timers.end(); ++it)
+            if (it->handler == handler) { timers.erase (it); return kResultTrue; }
+        return kInvalidArgument;
+    }
+    ~RunLoop()
+    {
+        for (auto& [fd, handlers] : *map) LinuxEventLoop::unregisterFdCallback (fd);
+    }
+
+private:
+    struct Every final : private Timer
+    {
+        Linux::ITimerHandler* handler;
+        Every (Linux::ITimerHandler* h, int ms) : handler (h) { startTimer (ms); }
+        ~Every() override { stopTimer(); }
+        void timerCallback() override { handler->onTimer(); }
+    };
+    using Map = std::unordered_map<Linux::FileDescriptor, std::vector<Linux::IEventHandler*>>;
+    std::shared_ptr<Map> map = std::make_shared<Map>();
+    std::list<Every> timers;
+};
+#else
+class RunLoop {};
+#endif
+
+//==============================================================================
+// The plug-in's own window, inside Kalibre's (in the lower zone, or its
+// helper's): its view given the native view each system has, sized in the
+// plug-in's own pixels, as JUCE's hosting does (VST3PluginWindow).
+class Window final : public AudioProcessorEditor, public IPlugFrame, public RunLoop, private ComponentMovementWatcher,
+                     private ComponentBoundsConstrainer
+{
+public:
+    Window (Instance& owner, IPtr<IPlugView> v)
+        : AudioProcessorEditor (owner), ComponentMovementWatcher (this), view (std::move (v)), native (clap::makeNativeHost())
+    {
+        setSize (10, 10);
+        setOpaque (true);
+        setVisible (true);
+        setConstrainer (this);
+        view->setFrame (this);
+        scale = query<IPlugViewContentScaleSupport> (view.get(), IPlugViewContentScaleSupport_iid);
+        resizeToFit();
+        setResizable (view->canResize() == kResultTrue, false);
+    }
+    ~Window() override
+    {
+       #if JUCE_LINUX || JUCE_BSD
+        if (auto* embed = dynamic_cast<XEmbedComponent*> (&native->component())) embed->removeClient();
+       #endif
+        if (attached) view->removed();
+        view->setFrame (nullptr);
+        processor.editorBeingDeleted (this);
+        scale = nullptr;
+        view = nullptr;
+    }
+
+    // Kalibre owns it; the plug-in only borrows it.
+    uint32 PLUGIN_API addRef() override { return ++refs; }
+    uint32 PLUGIN_API release() override { return --refs; }
+    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    {
+        if (same (iid, FUnknown_iid) || same (iid, IPlugFrame_iid)) { *obj = static_cast<IPlugFrame*> (this); addRef(); return kResultOk; }
+       #if JUCE_LINUX || JUCE_BSD
+        if (same (iid, Linux::IRunLoop_iid)) { *obj = static_cast<Linux::IRunLoop*> (this); addRef(); return kResultOk; }
+       #endif
+        *obj = nullptr;
+        return kNoInterface;
+    }
+
+    void paint (Graphics& g) override { g.fillAll (Colours::black); }
+    void mouseWheelMove (const MouseEvent&, const MouseWheelDetails& wheel) override { view->onWheel (wheel.deltaY); }
+    void focusGained (FocusChangeType) override { view->onFocus (true); }
+    void focusLost (FocusChangeType) override { view->onFocus (false); }
+    bool keyStateChanged (bool) override { return true; }
+    bool keyPressed (const KeyPress&) override { return true; }
+
+    // The plug-in asking for another size.
+    tresult PLUGIN_API resizeView (IPlugView* from, ViewRect* size) override
+    {
+        if (from == nullptr || size == nullptr || from != view.get()) return kInvalidArgument;
+        const ScopedValueSetter<bool> resizing (inResize, true);
+        const auto before = toPlugin (getLocalBounds());
+        const auto logical = toKalibre (*size);
+        setSize (logical.getWidth(), logical.getHeight());
+        native->component().setSize (logical.getWidth(), logical.getHeight());
+        // Answered with the size it has now, as the standard's workflow asks.
+        auto now = toPlugin (getLocalBounds());
+        if (now.getWidth() != before.getWidth() || now.getHeight() != before.getHeight() || ! inOnSize)
+        {
+            const ScopedValueSetter<bool> answering (inOnSize, true);
+            view->onSize (&now);
+        }
+        return kResultTrue;
+    }
+
+    void setScaleFactor (float s) override
+    {
+        userScale = s;
+        contentScale();
+        resizeToFit();
+    }
+
+private:
+    IPtr<IPlugView> view;
+    IPtr<IPlugViewContentScaleSupport> scale;
+    std::unique_ptr<clap::NativeHost> native;
+    std::atomic<uint32> refs { 1 };
+    bool attached = false, inResize = false, inOnSize = false;
+    float nativeScale = 1.0f, userScale = 1.0f;
+
+    ViewRect toPlugin (Rectangle<int> r) const
+    {
+        const auto physical = (localAreaToGlobal (r.toFloat()) * (nativeScale * getDesktopScaleFactor())).toNearestInt();
+        return { 0, 0, physical.getWidth(), physical.getHeight() };
+    }
+    Rectangle<int> toKalibre (const ViewRect& v) const
+    {
+        const auto r = Rectangle<float> ((float) v.right, (float) v.bottom) / (nativeScale * getDesktopScaleFactor());
+        return getLocalArea (nullptr, r).toNearestInt();
+    }
+    void resizeWith (Component& c, const ViewRect& v) const
+    {
+        const auto logical = toKalibre (v);
+        c.setSize (jmax (10, logical.getWidth()), jmax (10, logical.getHeight()));
+    }
+    void resizeToFit()
+    {
+        ViewRect v {};
+        view->getSize (&v);
+        resizeWith (*this, v);
+    }
+
+    void checkBounds (Rectangle<int>& bounds, const Rectangle<int>&, const Rectangle<int>&, bool, bool, bool, bool) override
+    {
+        const auto wanted = toPlugin (bounds);
+        auto allowed = wanted;
+        if (view->canResize() == kResultTrue) view->checkSizeConstraint (&allowed);
+        else view->getSize (&allowed);
+        if (allowed.getWidth() != wanted.getWidth() || allowed.getHeight() != wanted.getHeight()) bounds = toKalibre (allowed);
+    }
+
+    void componentPeerChanged() override {}
+    using ComponentMovementWatcher::componentMovedOrResized;
+    void componentMovedOrResized (bool, bool wasResized) override
+    {
+        if (inResize || ! wasResized || getTopLevelComponent()->getPeer() == nullptr) return;
+        if (view->canResize() == kResultTrue)
+        {
+            const auto wanted = toPlugin (getLocalBounds());
+            auto allowed = wanted;
+            view->checkSizeConstraint (&allowed);
+            if (allowed.getWidth() != wanted.getWidth() || allowed.getHeight() != wanted.getHeight())
+            {
+                const ScopedValueSetter<bool> resizing (inResize, true);
+                const auto logical = toKalibre (allowed);
+                setSize (logical.getWidth(), logical.getHeight());
+            }
+            native->component().setBounds (getLocalBounds());
+            view->onSize (&allowed);
+        }
+        else
+        {
+            ViewRect v {};
+            view->getSize (&v);
+            resizeWith (native->component(), v);
+        }
+        Desktop::getInstance().getMainMouseSource().forceMouseCursorUpdate();
+    }
+    using ComponentMovementWatcher::componentVisibilityChanged;
+    void componentVisibilityChanged() override
+    {
+        attach();
+        resizeToFit();
+        componentMovedOrResized (true, true);
+    }
+
+    void attach()
+    {
+        if (attached) return;
+        auto& holder = native->component();
+        holder.setBounds (getLocalBounds());
+        addAndMakeVisible (holder);
+       #if JUCE_MAC
+        void* parent = native->handle();
+        const auto type = kPlatformTypeNSView;
+       #elif JUCE_WINDOWS
+        void* parent = holder.isShowing() ? native->handle() : nullptr;
+        const auto type = kPlatformTypeHWND;
+       #else
+        void* parent = holder.isShowing() ? (void*) (uintptr_t) native->x11Window() : nullptr;
+        const auto type = kPlatformTypeX11EmbedWindowID;
+       #endif
+        if (parent == nullptr) return;
+        attached = view->attached (parent, type) == kResultOk;
+        if (auto* peer = getPeer()) nativeScale = (float) peer->getPlatformScaleFactor();
+        if (scale != nullptr) contentScale();
+        else resizeToFit();
+    }
+
+    void contentScale()
+    {
+        if (scale != nullptr) scale->setContentScaleFactor ((IPlugViewContentScaleSupport::ScaleFactor) (nativeScale * userScale));
+    }
+};
+
+AudioProcessorEditor* Instance::createEditor()
+{
+    if (auto v = makeView()) return new Window (*this, std::move (v));
+    return nullptr;
+}
 
 tresult PLUGIN_API Handler::beginEdit (Vst::ParamID id) { owner.beginGesture (id); return kResultOk; }
 tresult PLUGIN_API Handler::performEdit (Vst::ParamID id, Vst::ParamValue v) { owner.edited (id, v); return kResultOk; }

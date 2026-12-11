@@ -21,6 +21,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - Kalibre's own VST3 hosting can be chosen (`KALIBRE_OWN_HOSTING=vst3`;
   off unless asked, until its list is all green), and a plug-in's helper
   is told the choice: the test plug-in, apart, nulls through either.
+- Kalibre's own VST3 hosting shows a plug-in's own window, as JUCE's does
+  (the same size, resizing and picture, pixel for pixel), in Kalibre and
+  in its helper. A stand-in window no longer passes on a VST3 window's
+  least size of 0 (JUCE warned about it).
 - Faster, with plug-ins apart (the switch, off by default, 0192):
   plug-ins apart beside each other play at the same time, a block with
   automation goes to a helper in one call instead of sixteen, and waiting

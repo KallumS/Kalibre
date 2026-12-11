@@ -4,7 +4,10 @@
 // added to the other, must leave exact silence; its MIDI out, parameters,
 // latency, programs and states must be the same too.
 #include "Check.h"
+#include "Editors.h"
 #include "PluginApart.h"
+#include "PluginApartWire.h"
+#include "PluginPictures.h"
 #include "PluginManager.h"
 #include "Vst3Host.h"
 
@@ -315,4 +318,121 @@ TEST ("own hosting, VST3: apart, in its helper, Kalibre's hosting nulls against 
     ownApart.reset();
     PluginApart::rule() = rule;
     PluginApart::deadlineMicros = deadline;
+}
+
+namespace
+{
+bool waitUntil (std::function<bool()> done, int ms = 5000)
+{
+    for (int waited = 0; waited < ms && ! done(); waited += 10)
+        MessageManager::getInstance()->runDispatchLoopUntil (10);
+    return done();
+}
+
+// How many pixels differ, the two pictures the same size (else all of them).
+int differing (const Image& a, const Image& b)
+{
+    if (! a.isValid() || ! b.isValid() || a.getBounds() != b.getBounds()) return 1 << 30;
+    int n = 0;
+    for (int y = 0; y < a.getHeight(); ++y)
+        for (int x = 0; x < a.getWidth(); ++x)
+            if (a.getPixelAt (x, y) != b.getPixelAt (x, y)) ++n;
+    return n;
+}
+
+struct Backdrop : Component
+{
+    Backdrop (int x, int y, Component& shown)
+    {
+        setOpaque (true);
+        setBounds (x, y, shown.getWidth() + 40, shown.getHeight() + 40);
+        addToDesktop (0);
+        setVisible (true);
+        addAndMakeVisible (shown);
+        shown.setTopLeftPosition (20, 20);
+    }
+    void paint (Graphics& g) override { g.fillAll (Colours::darkslategrey); }
+};
+} // namespace
+
+TEST ("own hosting, VST3: its own window is as JUCE's hosting shows it: its size, resizing and picture")
+{
+    const auto d = testVst3();
+    auto juce = byJuce (d);
+    auto own = byKalibre (d);
+    if (juce == nullptr || own == nullptr) { CHECK (false); return; }
+    CHECK (juce->hasEditor());
+    CHECK (own->hasEditor());
+    editors::Owned a (editors::open (*juce)), b (editors::open (*own));
+    CHECK (dynamic_cast<GenericAudioProcessorEditor*> (b.get()) == nullptr);   // its own window, not a stand-in panel
+    std::printf ("  JUCE's: %dx%d%s; Kalibre's: %dx%d%s\n", a->getWidth(), a->getHeight(), a->isResizable() ? ", resizable" : "",
+                 b->getWidth(), b->getHeight(), b->isResizable() ? ", resizable" : "");
+    CHECK_EQ (b->getWidth(), a->getWidth());
+    CHECK_EQ (b->getHeight(), a->getHeight());
+    CHECK (b->isResizable() == a->isResizable());
+    {
+        Backdrop wa (120, 140, *a), wb (120 + a->getWidth() + 80, 140, *b);
+        const auto picturesOf = [&] { return std::pair (pictures::grabNative (*a), pictures::grabNative (*b)); };
+        CHECK (waitUntil ([&] { auto [x, y] = picturesOf(); return x.isValid() && ! pictures::looksBlank (x) && differing (x, y) == 0; }));
+        auto [x, y] = picturesOf();
+        if (auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_PICTURES", {}); folder.isNotEmpty())
+            for (auto [img, name] : { std::pair (x, "juce"), std::pair (y, "own") })
+                if (img.isValid())
+                    if (auto out = File (folder).getChildFile (String (name) + ".png").createOutputStream()) PNGImageFormat().writeImageToStream (img, *out);
+        std::printf ("  pictures: %dx%d and %dx%d, %d pixels differ\n", x.getWidth(), x.getHeight(), y.getWidth(), y.getHeight(), differing (x, y));
+        CHECK (! pictures::looksBlank (y));
+
+        const float pixels = (float) x.getWidth() / (float) a->getWidth();   // 2 on a Retina screen
+        // Made bigger, both take what the plug-in allows, and draw the same again.
+        a->setSize (a->getWidth() + 61, a->getHeight() + 37);
+        b->setSize (b->getWidth() + 61, b->getHeight() + 37);
+        CHECK_EQ (b->getWidth(), a->getWidth());
+        CHECK_EQ (b->getHeight(), a->getHeight());
+        CHECK (waitUntil ([&] { auto [p, q] = picturesOf(); return p.getWidth() == roundToInt ((float) a->getWidth() * pixels) && differing (p, q) == 0; }));
+        wa.removeChildComponent (a.get());
+        wb.removeChildComponent (b.get());
+    }
+    a.reset();
+    b.reset();
+    CHECK (juce->getActiveEditor() == nullptr && own->getActiveEditor() == nullptr);
+    // Opened again: a plug-in told its window went gives a new one.
+    editors::Owned again (editors::open (*own));
+    CHECK (dynamic_cast<GenericAudioProcessorEditor*> (again.get()) == nullptr);
+}
+
+TEST ("own hosting, VST3: apart, its own window is shown by its helper with Kalibre's hosting")
+{
+    const auto d = testVst3();
+    PluginRef ref;
+    ref.format = "VST3";
+    ref.identifier = d.fileOrIdentifier.toStdString();
+    ref.name = d.name.toStdString();
+    if (auto xml = d.createXml()) ref.description = xml->toString().toStdString();
+    const auto rule = PluginApart::rule();
+    PluginApart::rule() = [&] (const PluginRef& r) { return r.identifier == ref.identifier; };
+    PluginManager pm;
+    vst3::choose (true);
+    String error;
+    auto p = pm.create (ref, rate, block, error);
+    vst3::choose (false);
+    PluginApart::rule() = rule;
+    auto* stand = dynamic_cast<PluginApart*> (p.get());
+    CHECK (stand != nullptr && stand->hostedByKalibre());
+    if (stand == nullptr) { std::printf ("    %s\n", error.toRawUTF8()); return; }
+    CHECK (p->hasEditor());
+    editors::Owned shown (editors::open (*p));
+    auto* standIn = dynamic_cast<PluginApartEditor*> (shown.get());
+    CHECK (standIn != nullptr);
+    if (standIn == nullptr) return;
+    CHECK_EQ (shown->getWidth(), 400);
+    CHECK_EQ (shown->getHeight(), 300);
+    {
+        Backdrop window (140, 160, *shown);
+        auto& w = stand->windowShared();
+        CHECK (waitUntil ([&] { return w.open.load() == 1 && w.shownVisible.load() == 1; }));
+        const auto img = standIn->picture();
+        CHECK (img.isValid() && ! pictures::looksBlank (img));
+        window.removeChildComponent (shown.get());
+    }
+    shown.reset();
 }
