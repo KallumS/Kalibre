@@ -2172,6 +2172,8 @@ TEST ("dawproject: its tracks imported into the open song, added after its own, 
     const Id ownHall = edit::addTrack (c.project, TrackKind::Return, "Hall");
     c.refresh();
     c.file = folder().getChildFile ("open-song.kalibre");
+    c.selectedTracks = { bass };
+    c.focusTrack = bass;
     const auto steps = c.history.size();
     CHECK (c.importDawProjectTracks (f));
     CHECK_EQ (c.history.size(), steps + 1);
@@ -2205,7 +2207,9 @@ TEST ("dawproject: its tracks imported into the open song, added after its own, 
         for (auto& d : x.devices) unique &= ids.insert (d.id).second;
     }
     CHECK (unique);
-    CHECK (c.selectedTracks.size() >= 3);   // what came in is chosen
+    // Nothing that came in is chosen (0188): chosen, every instrument would load at once.
+    CHECK ((c.selectedTracks == std::vector<Id> { bass }));
+    CHECK_EQ (c.focusTrack, bass);
     CHECK (c.message.contains ("100"));     // its tempo differed, and it says so
     // Undone: the song as it was.
     c.undo();
@@ -2242,6 +2246,93 @@ TEST ("dawproject: two songs' Strings imported into one song fill its own String
     CHECK_EQ (folders, 1);
     CHECK_EQ (inside, 3);   // Celli, and a Violins from each
     CHECK_EQ (c.project.tracks.back().name, std::string ("Violins"));
+}
+
+TEST ("dawproject: several files' tracks imported at once, one undo step, turned off when asked, nothing chosen; Activate Plug-ins on the chosen tracks (0188)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    // Two templates: strings and brass, an instrument on each track and nothing to play yet.
+    auto make = [&] (const char* name, std::vector<const char*> tracks)
+    {
+        c.project = Project();
+        for (auto* t : tracks)
+        {
+            const Id id = edit::addTrack (c.project, TrackKind::Track, t);
+            edit::addDevice (c.project, id, synthRef(), DeviceRole::Instrument);
+            edit::addDevice (c.project, id, gain (-3.0f), DeviceRole::AudioFx);
+        }
+        c.refresh();
+        const auto f = folder().getChildFile (String (name) + ".dawproject");
+        f.deleteFile();
+        CHECK (c.exportDawProject (f));
+        return f;
+    };
+    const auto strings = make ("strings-template", { "Violins", "Violas", "Celli" });
+    const auto brass = make ("brass-template", { "Horns", "Trumpets" });
+
+    c.project = Project();
+    const Id piano = edit::addTrack (c.project, TrackKind::Track, "Piano");
+    c.refresh();
+    c.selectedTracks = { piano };
+    c.focusTrack = piano;
+    const auto steps = c.history.size();
+    CHECK (c.importDawProjectTracks (Array<File> { strings, brass }, true));
+    CHECK_EQ (c.history.size(), steps + 1);   // both files, one step
+    CHECK_EQ (c.project.tracks.size(), size_t (6));
+    CHECK ((c.selectedTracks == std::vector<Id> { piano }));
+    int off = 0, on = 0;
+    std::vector<Id> imported;
+    for (auto& t : c.project.tracks)
+    {
+        if (t.id == piano) continue;
+        imported.push_back (t.id);
+        for (auto& d : t.devices)
+        {
+            (d.active ? on : off) += 1;
+            CHECK (engine.instance (d.id) == nullptr);   // turned off: nothing loaded
+        }
+    }
+    CHECK (off >= 5);   // every instrument, and the gains if they came through
+    CHECK_EQ (on, 0);
+    CHECK_EQ (c.project.tracks.back().name, std::string ("Trumpets"));   // the second file's after the first's
+    CHECK (c.message.contains ("2 DAWprojects") && c.message.contains ("Activate Plug-ins"));
+
+    // Two chosen and switched on: theirs load, the rest stay off; one undo step.
+    c.selectedTracks = { imported[0], imported[3] };
+    c.focusTrack = imported[0];
+    CHECK (c.chosenHavePlugins (false));
+    const auto before = c.history.size();
+    c.setChosenPluginsActive (true);
+    CHECK_EQ (c.history.size(), before + 1);
+    CHECK_EQ (c.history.undoLabel(), std::string ("Activate Plug-ins"));
+    for (auto id : imported)
+    {
+        const bool chosen = id == imported[0] || id == imported[3];
+        for (auto& d : c.project.track (id)->devices)
+        {
+            CHECK_EQ (d.active, chosen);
+            CHECK_EQ (engine.instance (d.id) != nullptr, chosen);
+        }
+    }
+    CHECK (! c.chosenHavePlugins (false));
+    c.undo();
+    for (auto& d : c.project.track (imported[0])->devices) CHECK (! d.active);
+    c.undo();
+    CHECK_EQ (c.project.tracks.size(), size_t (1));
+
+    // Turned on, with Load Instruments Only When Needed: nothing chosen, so none of them loads.
+    c.setAdaptiveLoading (true);
+    CHECK (c.importDawProjectTracks (Array<File> { strings, brass }, false));
+    for (auto& t : c.project.tracks)
+    {
+        if (t.id == piano) continue;
+        CHECK (c.parked.count (t.id) == 1);
+        for (auto& d : t.devices)
+            if (d.role == DeviceRole::Instrument) { CHECK (d.active); CHECK (engine.instance (d.id) == nullptr); }
+    }
+    c.setAdaptiveLoading (false);
 }
 
 TEST ("multi-core: playing live through an audio device, the plan plays the blocks once JUCE's graph has had its one, and the sound is there (0078)")

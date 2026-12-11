@@ -11,6 +11,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 11 December 2026
 
+- Changed: **Import DAWproject Tracks…** takes several files at once (one
+  undo step) and asks whether to bring the tracks in turned off (their
+  plug-ins not loaded, settings kept). What comes in is no longer chosen,
+  so with Load Instruments Only When Needed a template too big for the
+  computer doesn't load all at once (0188).
+- New: **Track > Activate Plug-ins** and **Deactivate Plug-ins**, for every
+  plug-in on the chosen tracks at once (0188).
 - Changed: the Patches tab keeps what it found (Patches.json, beside the
   plug-in list) and shows it at once, in a new build too, as the plug-ins
   are; **Look Again** reads the players' lists again (0187).

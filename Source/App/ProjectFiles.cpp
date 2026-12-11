@@ -719,48 +719,90 @@ bool Controller::importDawProject (const File& f)
 // Import DAWproject Tracks… (0174): its tracks, folders and returns, with their clips,
 // plug-ins, sends and automation, added after this song's tracks, one undo step. The
 // song's own tempo, key and master stay; clips land on the same bars and beats.
-bool Controller::importDawProjectTracks (const File& f)
+// Several files at once, one after another, in one undo step; their plug-ins turned
+// off when asked, their settings kept; nothing chosen, so they load only as needed (0188).
+bool Controller::importDawProjectTracks (const File& f, bool turnedOff)
 {
+    return importDawProjectTracks (Array<File> { f }, turnedOff);
+}
+
+bool Controller::importDawProjectTracks (const Array<File>& files, bool turnedOff)
+{
+    struct Read { File file; Project from; std::vector<Track> tracks; };
+    std::vector<Read> reads;
     int unmatched = 0;
-    std::vector<std::string> leftOut;
-    auto read = readDawProject (f, unmatched, leftOut);
-    if (! read) return false;
-    auto& from = *read;
-    std::vector<Track> tracks;
-    for (auto& t : from.tracks) if (t.kind != TrackKind::Master && t.kind != TrackKind::Cue) tracks.push_back (t);
-    if (tracks.empty()) { say (f.getFileName() + " has no tracks to bring in.", true); return false; }
+    std::set<std::string> leftOut;
+    StringArray empty;
+    for (auto& f : files)
+    {
+        int missing = 0;
+        std::vector<std::string> left;
+        auto read = readDawProject (f, missing, left);
+        if (! read) continue;   // it said why
+        std::vector<Track> tracks;
+        for (auto& t : read->tracks) if (t.kind != TrackKind::Master && t.kind != TrackKind::Cue) tracks.push_back (t);
+        if (tracks.empty()) { empty.add (f.getFileName()); continue; }
+        if (turnedOff)
+            for (auto& t : tracks)
+                for (auto& d : t.devices) d.active = false;   // the state read from the file stays
+        unmatched += missing;
+        leftOut.insert (left.begin(), left.end());
+        reads.push_back ({ f, std::move (*read), std::move (tracks) });
+    }
+    if (reads.empty())
+    {
+        if (! empty.isEmpty()) say (empty.joinIntoString (", ") + (empty.size() == 1 ? " has" : " have") + " no tracks to bring in.", true);
+        return false;
+    }
     std::vector<Id> made;
     int joinedFolders = 0;
     if (! apply ("Import DAWproject Tracks", [&] (Project& p)
     {
-        // Alias clips (0037) linked among themselves, never to this song's; takes numbered afresh.
-        std::map<Id, Id> links;
-        for (auto& t : tracks)
-            for (auto& v : t.versions)
-            {
-                for (auto& c : v.clips) if (c.link != 0) { if (! links.count (c.link)) links[c.link] = p.newId(); c.link = links[c.link]; }
-                for (auto& take : v.takes) { const Id old = take.id; take.id = p.newId(); for (auto& seg : v.comp) if (seg.take == old) seg.take = take.id;
-                                             for (auto& c : take.clips) c.id = p.newId(); }
-            }
-        made = presets::insert (p, tracks, from.articulationMaps, 0, 0, false, true, &joinedFolders);
+        for (auto& r : reads)
+        {
+            // Alias clips (0037) linked among themselves, never to this song's or another file's; takes numbered afresh.
+            std::map<Id, Id> links;
+            for (auto& t : r.tracks)
+                for (auto& v : t.versions)
+                {
+                    for (auto& c : v.clips) if (c.link != 0) { if (! links.count (c.link)) links[c.link] = p.newId(); c.link = links[c.link]; }
+                    for (auto& take : v.takes) { const Id old = take.id; take.id = p.newId(); for (auto& seg : v.comp) if (seg.take == old) seg.take = take.id;
+                                                 for (auto& c : take.clips) c.id = p.newId(); }
+                }
+            int joined = 0;
+            const auto added = presets::insert (p, r.tracks, r.from.articulationMaps, 0, 0, false, true, &joined);
+            made.insert (made.end(), added.begin(), added.end());
+            joinedFolders += joined;
+        }
     })) return false;
     if (made.empty()) return false;
-    selectedTracks = made;
-    focusOn (made.front());
-    String msg = "Added " + String ((int) made.size()) + (made.size() == 1 ? " track" : " tracks") + " from " + f.getFileName() + ", on the same bars and beats.";
+    // Nothing chosen: with Load Instruments Only When Needed, tracks with nothing to play wait
+    // unloaded. Chosen, every one would load at once (a template too big for a laptop, 0188).
+    String msg = "Added " + String ((int) made.size()) + (made.size() == 1 ? " track" : " tracks") + " from "
+               + (reads.size() == 1 ? reads.front().file.getFileName() : String ((int) reads.size()) + " DAWprojects")
+               + ", on the same bars and beats, after this song's.";
+    if (turnedOff) msg << " Their plug-ins are off, their settings kept: choose tracks and Track > Activate Plug-ins to hear them.";
+    else if (adaptiveLoading) msg << " Their instruments load as each track is chosen or given clips.";
     if (joinedFolders > 0)
         msg << " " << joinedFolders << (joinedFolders == 1 ? " folder was" : " folders were") << " already here by name: their tracks went into this song's.";
-    const double theirs = from.tempo.bpmAt (0), ours = project.tempo.bpmAt (0);
-    if (std::abs (theirs - ours) > 0.01)
-        msg << " Its tempo was " << ui::number (theirs, 2) << " BPM; this song's (" << ui::number (ours, 2) << ") is kept, so audio that isn't warped may not line up.";
+    const double ours = project.tempo.bpmAt (0);
+    for (auto& r : reads)
+        if (const double theirs = r.from.tempo.bpmAt (0); std::abs (theirs - ours) > 0.01)
+        {
+            msg << " " << (reads.size() == 1 ? String ("Its") : r.file.getFileNameWithoutExtension() + "'s") << " tempo was " << ui::number (theirs, 2)
+                << " BPM; this song's (" << ui::number (ours, 2) << ") is kept, so audio that isn't warped may not line up.";
+            break;
+        }
     if (unmatched > 0) msg << " " << unmatched << (unmatched == 1 ? " plug-in isn't" : " plug-ins aren't") << " on this " << ui::words().computer << ".";
+    if (! empty.isEmpty()) msg << " " << empty.joinIntoString (", ") << (empty.size() == 1 ? " has" : " have") << " no tracks.";
     if (! leftOut.empty())
     {
         StringArray left;
-        for (auto& s : leftOut) left.add (String (s));
+        for (auto& x : leftOut) left.add (String (x));
         msg << " Not carried: " << left.joinIntoString ("; ") << ".";
     }
     say (msg, unmatched > 0, true);
+    sendChangeMessage();
     return true;
 }
 
