@@ -957,6 +957,15 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
             };
             find (root);
         };
+        // A click arrives as a message: waited for, as a busy computer (CI's Mac) can take longer than a moment.
+        auto click = [] (Button& b)
+        {
+            const auto was = b.getButtonText();
+            b.triggerClick();
+            const auto end = Time::getMillisecondCounter() + 5000;
+            while (b.getButtonText() == was && Time::getMillisecondCounter() < end)
+                MessageManager::getInstance()->runDispatchLoopUntil (20);
+        };
         auto inst = makeJsfx (jsfxRef (spec ("filter-drawer")));
         CHECK (inst != nullptr);
         if (! inst) return;
@@ -977,8 +986,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
             CHECK_EQ (fold->getButtonText(), String ("Show Sliders (7)"));
             CHECK (sliders.empty());
             const int folded = ed->getHeight();
-            fold->triggerClick();
-            MessageManager::getInstance()->runDispatchLoopUntil (20);
+            click (*fold);
             sliders.clear();
             controls (*ed, sliders, fold);
             CHECK_EQ (fold->getButtonText(), String ("Hide Sliders"));
@@ -1006,7 +1014,9 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
             controls (*ed, sliders, fold);
             CHECK (fold != nullptr && fold->getButtonText() == "Show Sliders (52)");
             const int before = ed->getHeight();
-            if (fold) fold->triggerClick();
+            if (fold) click (*fold);
+            CHECK (fold != nullptr && fold->getButtonText() == "Hide Sliders");
+            CHECK (ed->getHeight() > before);
             CHECK (ed->getHeight() - before <= 8 * theme::px (26) + theme::px (8));
         }
         // Legato Creator draws none of its own: open from the start, as before.
