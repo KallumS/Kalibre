@@ -15,6 +15,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   came in unloaded when Load Instruments Only When Needed was on, though its
   track was chosen; a Kontakt patch then opened Kontakt empty. It loads at
   once now, and Kontakt's .nki is dropped (0190).
+- Fixed: a Kontakt patch from the Patches tab opened Kontakt with nothing
+  loaded: the .nki was handed to Kalibre's own window instead of Kontakt's,
+  and Kontakt's state, a little different each time it's read, was never
+  seen to settle. It's dropped on Kontakt's own view now, and a load is
+  seen by the state's size (0190).
 - Fixed: Kalibre crashed choosing a track with a SINE patch from the Patches
   tab (Build 489's crash report): SINE Player couldn't read the settings
   Kalibre wrote for it. They now hold everything a new SINE writes (0190).
