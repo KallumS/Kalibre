@@ -455,6 +455,15 @@ double jsfxArray (AudioPluginInstance& p, const char* array, int index)
     return jsfxMemory (p, (unsigned int) (jsfxVariable (p, array) + index));
 }
 
+// A JSFX that sets gfx_ext_retina measures in its drawing's pixels: on a Retina screen
+// two to each of its view's points, and ysfx doubles a mouse event's position to match.
+// A place the JSFX gives, in the view's points, so a test's click lands where it's
+// meant on every screen, not twice as far on a Retina Mac (11 December).
+float inView (AudioPluginInstance& p, double gfx)
+{
+    return (float) (gfx / jmax (1.0, jsfxVariable (p, "gfx_ext_retina")));
+}
+
 template <typename T>
 T* findChild (Component& root)
 {
@@ -528,14 +537,19 @@ TEST ("family devices: Transient Shuffler takes samples dragged in from the Soun
     CHECK (view != nullptr);
     if (! view) return;
     waitFor ([&] { return jsfxVariable (*inst, "rowB_y") > 0; }, 3000);   // laid out
-    auto pointAt = [&] (Point<int> p) { Desktop::setMousePosition (view->localPointToGlobal (p)); waitFor ([] { return false; }, 200); };
     for (const auto& f : { pad, click })
     {
-        const int row = (int) jsfxVariable (*inst, f == pad ? "rowA_y" : "rowB_y") + 20;
+        const int row = (int) inView (*inst, jsfxVariable (*inst, f == pad ? "rowA_y" : "rowB_y")) + 20;
         DragAndDropTarget::SourceDetails d (var ("file:" + f.getFullPathName()), nullptr, view->getPosition() + Point<int> (view->getWidth() / 2, row));
         CHECK (target->isInterestedInDragSource (d));
         target->itemDropped (d);
         waitFor ([&] { return jsfxArray (*inst, "s_len", f == pad ? 0 : 1) > 0; }, 5000);
+        // The sample is in its row partway through a frame of the JSFX's drawing (in the
+        // background), and that frame then empties ysfx's list of dropped files: dropped
+        // before it ends, the next one was lost now and then. A person can't drop twice
+        // within a frame; the test waits for the next one to begin (11 December).
+        const double frame = jsfxVariable (*inst, "gfx_seen");
+        waitFor ([&] { return jsfxVariable (*inst, "gfx_seen") != frame; }, 5000);
     }
     CHECK (jsfxArray (*inst, "s_len", 0) > 40000);   // A: the pad, a second long
     CHECK (jsfxArray (*inst, "s_len", 1) > 40000);   // B: the click
@@ -544,7 +558,7 @@ TEST ("family devices: Transient Shuffler takes samples dragged in from the Soun
     // Its own Print button, clicked.
     const double S = jsfxVariable (*inst, "S"), pad0 = jsfxVariable (*inst, "pad"), bw = jsfxVariable (*inst, "bw"),
                  labw = jsfxVariable (*inst, "labw"), rowR = jsfxVariable (*inst, "rowR_y");
-    const Point<int> at ((int) (pad0 + bw + 12 * S + (labw - bw - 12 * S) / 2), (int) (rowR + 104 * S + 14 * S));
+    const Point<int> at ((int) inView (*inst, pad0 + bw + 12 * S + (labw - bw - 12 * S) / 2), (int) inView (*inst, rowR + 104 * S + 14 * S));   // in the view's points
     auto mouse = [&] (bool down)
     {
         const MouseEvent ev (Desktop::getInstance().getMainMouseSource(), at.toFloat(),
@@ -553,9 +567,11 @@ TEST ("family devices: Transient Shuffler takes samples dragged in from the Soun
         if (down) { view->mouseMove (ev); view->mouseDown (ev); } else view->mouseUp (ev);
     };
     const size_t tracksBefore = c.project.tracks.size();
-    pointAt (at);
+    // Its buttons are read in its drawing, which runs in the background: held down until
+    // the JSFX has seen the press on Print (its button 23), however slow the machine,
+    // then let go. Where the mouse is goes with each event; the real pointer isn't moved.
     mouse (true);
-    waitFor ([] { return false; }, 300);
+    CHECK (waitFor ([&] { return jsfxVariable (*inst, "ui_active") == 23; }, 10000));
     mouse (false);
     CHECK (waitFor ([&] { return c.project.tracks.size() > tracksBefore; }, 5000));
     if (c.project.tracks.size() <= tracksBefore) return;
@@ -1073,7 +1089,7 @@ TEST ("family devices: EQ Drawer's bands, fitted to a drawing in its window, are
         // The drawing: a wall at the bottom, a bass lift, a dip, a lift at the top (+24 to -36 dB down the canvas).
         auto yFor = [&] (double db) { return jmin (cvy + cvh - 3, cvy + (24.0 - db) / 60.0 * cvh); };
         auto drawn = [] (double f) { return f < 0.05 ? -36 + 40 * f / 0.05 : f < 0.22 ? 4.0 : f < 0.5 ? 4 - 7 * (f - 0.22) / 0.28 : -3 + 8 * (f - 0.5) / 0.5; };
-        auto at = [&] (double f) { return juce::Point<float> ((float) (cvx + 1 + f * (cvw - 3)), (float) yFor (drawn (f))); };
+        auto at = [&] (double f) { return juce::Point<float> (inView (*inst, cvx + 1 + f * (cvw - 3)), inView (*inst, yFor (drawn (f)))); };   // in the view's points
         auto ev = [&] (juce::Point<float> p, bool down)
         {
             return MouseEvent (Desktop::getInstance().getMainMouseSource(), p, down ? ModifierKeys (ModifierKeys::leftButtonModifier) : ModifierKeys(),
@@ -1098,7 +1114,7 @@ TEST ("family devices: EQ Drawer's bands, fitted to a drawing in its window, are
             if ((inFit > 0.5) != (onSlider > 0.5)) std::printf ("    band %d: the fit's type %g, its slider %g\n", b + 1, inFit, onSlider);
         }
         std::printf ("    eq drawer: %d bands fitted, %d on its sliders\n", fitted, sliders);
-        CHECK (fitted >= 3);   // the stroke reached the canvas and became bands (how many depends on the canvas's size: 7 here, 5 on the Mac with 1.0.2's bell cost)
+        CHECK (fitted >= 3);   // the stroke reached the canvas and became bands (how many depends on the canvas's size)
         CHECK_EQ (sliders, fitted);
         screen.removeChildComponent (ed.get());
     }
