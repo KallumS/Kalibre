@@ -133,7 +133,7 @@ struct FakeFormat : public AudioPluginFormat
     {
         if (d.name == "Riffer") { cb (std::make_unique<FakeInstance> (d, 2), {}); return; }
         if (d.name == "Arp") { cb (std::make_unique<FakeInstance> (d, 0), {}); return; }
-        if (d.name == "Knobs" || d.name == "Painter") { cb (std::make_unique<FakeInstance> (d, 2), {}); return; }
+        if (d.name == "Knobs" || d.name == "Painter" || d.name == "Kontakt Test") { cb (std::make_unique<FakeInstance> (d, 2), {}); return; }
         cb (nullptr, "Fake plug-ins don't make sound.");
     }
 };
