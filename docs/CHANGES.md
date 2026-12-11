@@ -84,6 +84,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - Fixed: Kalibre crashed choosing a track with a SINE patch from the Patches
   tab (Build 489's crash report): SINE Player couldn't read the settings
   Kalibre wrote for it. They now hold everything a new SINE writes (0190).
+- Fixed: the Transient Shuffler Print test failed on a Retina Mac every
+  time and on CI's Windows now and then. It aimed its clicks in the JSFX's
+  Retina pixels, twice too far, and could drop the second sample while the
+  JSFX was still taking the first, which lost it. It moved the real mouse
+  pointer too; it doesn't now. EQ Drawer's drawing test aimed the same
+  way. Nothing in Kalibre changed.
 - Fixed: the Drawer sliders test failed now and then on CI's Mac (Builds
   478, 488): it gave the Show Sliders click 20 ms to arrive; it waits for
   it now. Nothing in Kalibre changed (0154).
