@@ -361,3 +361,52 @@ With `KALIBRE_OWN_HOSTING=vst3,au` (Terminal: `KALIBRE_OWN_HOSTING=vst3,au
 open -a Kalibre`): open a song with Kontakt, SINE and a few effects. Do
 they sound, look and save as with the switch off? A song saved one way,
 opened the other?
+
+## Layer 7: ARA apart, begun
+
+Celemony's own ARA IPC library is an unreleased draft (ARA_Library's
+`develop`, not in SDK 2.3), and it waits forever for a crashed helper. Put
+to the musician: "Kalibre's own, no draft". So Kalibre passes every ARA call
+between processes itself.
+
+Done and pushed: Kalibre ARA Test Plugin and Kalibre's first ARA test
+(`TestAra.cpp`, passes in Kalibre's process). Two fixes to the ARA host:
+it calls `notifyModelUpdates` every 100 ms (the plug-in's news never
+reached Kalibre before), and it gives the plug-in's own archive ID.
+
+Written but not committed (it fails until the work below lands): the test
+"ARA apart: in its helper, the test plug-in cancels against it in Kalibre…"
+in `Tests/App/TestAra.cpp` on the Mac.
+
+**The design, to build next** (`Source/Engine/AraApart.*`):
+- A third line, "back", from the helper to Kalibre: its own memory and two
+  doorbells handed over like the others. In the helper, an `apart::Caller`
+  with the bells swapped and a mutex, since the main thread and analysis
+  threads share it. In Kalibre, an `apart::Answerer` on a thread of its own.
+- Kalibre to the helper: a new `wire::Op::Ara` on the control line,
+  carrying the call's number and its arguments. Refs on either side are
+  opaque 64-bit numbers. Each property record is written field by field,
+  within its `structSize`.
+- In Kalibre: `PluginApart::getARAClient()` gives a stand-in factory, with
+  fields from the helper's real one. It has no-op initialize/uninitialize,
+  and its createDocumentControllerWithDocument uses a thread_local "making
+  for" stand-in. That makes a stand-in document controller whose interface
+  forwards about 60 calls. AraHost binds a stand-in through
+  `araapart::bind` (JUCE only binds a VST3 or AU in its own process).
+  The bind gives a stand-in extension for the playback renderer, editor
+  renderer and editor view.
+- In the helper: the real factory, from JUCE's `createARAFactoryAsync`.
+  The host interfaces (audio access, archiving, content access, model
+  update, playback) forward over the back line. Readers record the
+  source's channels and sample size; content readers record their kind.
+  Binding goes through `IPlugInEntryPoint2` (VST3) or
+  `kAudioUnitProperty_ARAPlugInExtensionBindingWithRoles` (AU), as JUCE does.
+- Threads: the helper's analysis-thread calls are answered on Kalibre's
+  back-line thread. Its main-thread calls go to Kalibre's message thread,
+  or are answered at once if that thread is waiting in
+  `PluginApart::control` (a flag); a job taken by one is skipped by the other.
+- A crash: control and back-line calls return Gone, the stand-ins answer
+  nothing, and Kalibre never waits.
+- Found, not changed: the engine binds ARA after preparing the plug-in,
+  and ends a session while it's prepared. ARA forbids both. Check by hand
+  with Melodyne.

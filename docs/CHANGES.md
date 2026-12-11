@@ -45,6 +45,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   now asks the plug-in for its news (analysis done, content changed) several
   times a second, and tells a plug-in its archive is of the plug-in's own kind
   (Kalibre's own name made a careful plug-in refuse to open its edits).
+- ARA apart designed: Kalibre's own ARA calls between processes, the
+  musician's choice over Celemony's draft (session log).
 - Faster, with plug-ins apart (the switch, off by default, 0192):
   plug-ins apart beside each other play at the same time, a block with
   automation goes to a helper in one call instead of sixteen, and waiting
