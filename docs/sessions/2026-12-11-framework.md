@@ -290,3 +290,15 @@ shared by developer). Answered: "One each for now". Recorded in 0192;
 layer 5 done. Next: layer 6, Kalibre's own VST3 and AU hosting in the
 helper, proved against JUCE's in the same helper.
 
+## Later: one branch
+
+#60 (the plan) had conflicts with `main` once #59 was merged: both added
+change lines under 11 December. Fixed by keeping both; #61 and #63 had the
+same. Then the musician: "Can we keep all layers on one branch? So main and
+a branch your work in". `main`, the plan, stage 0 and the Transient
+Shuffler fix merged into `claude/framework-stage-1` (conflicts only in the
+change log, the decisions list and the session log: both sides kept); #62
+now goes to `main`, and #60, #61 and #63 are closed with a note pointing
+to it. Checked after: core 362, "plug-ins apart" 11, "family devices" 22,
+the Kontakt drop 1, "neutral" 15; Kalibre built. CLAUDE.md has the rule.
+
