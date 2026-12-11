@@ -648,8 +648,11 @@ TEST ("patches: a Kontakt patch dropped on the window the rack opens for its new
         CHECK (kontakt::busy());
         const bool needed = DeviceRack::pluginsNeedAWindow;
         DeviceRack::pluginsNeedAWindow = false;
-        runFor (1500);   // Kalibre's own hidden window opened, as no rack showed Kontakt's
-        if (auto* inst = engine.instance (dev)) CHECK (inst->getActiveEditor() != nullptr);
+        // Kalibre's own hidden window opened, a second on, as no rack showed Kontakt's (longer on a busy computer).
+        auto* inst = engine.instance (dev);
+        CHECK (inst != nullptr);
+        runFor (10000, [inst] { return inst == nullptr || inst->getActiveEditor() != nullptr; });
+        if (inst) CHECK (inst->getActiveEditor() != nullptr);
         {
             DeviceRack rack (c);   // then the rack shows the track: its window for Kontakt closes the other
             rack.setSize (1200, 320);
@@ -664,7 +667,7 @@ TEST ("patches: a Kontakt patch dropped on the window the rack opens for its new
             // The loader finished (nothing here takes a dropped file) and closed nothing of the rack's.
             CHECK (watch != nullptr);
             CHECK (rack.editorOf (dev) == inRack);
-            if (auto* inst = engine.instance (dev)) CHECK (inst->getActiveEditor() == inRack);
+            if (inst) CHECK (inst->getActiveEditor() == inRack);
         }
         DeviceRack::pluginsNeedAWindow = needed;
     }

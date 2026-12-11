@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 11 December 2026
 
+- Fixed: two of the day's new tests failed on CI's Mac (Build 482): the
+  DAWproject one left tracks chosen that undo had taken away, and the
+  Kontakt one gave the hidden window too little time (0187, 0188).
 - Changed: **Import DAWproject Tracks…** takes several files at once (one
   undo step) and asks whether to bring the tracks in turned off (their
   plug-ins not loaded, settings kept). What comes in is no longer chosen,
