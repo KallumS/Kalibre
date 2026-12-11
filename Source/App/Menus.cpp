@@ -179,64 +179,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                                          : String ("No activity log is kept from now on. Choose Keep an Activity Log again to start it."), false, false, false);
             }, {}, true, c.keepActivityLog));
             m.addSeparator();
-            m.addItem (item (ui::u8 ("Import Audio or MIDI\xe2\x80\xa6"), [this] { importFiles(); }, k ("import")));
-            m.addItem (item (ui::u8 ("Import MusicXML\xe2\x80\xa6"), [this]
-            {
-                chooser = std::make_unique<FileChooser> ("Import a score: each part becomes a track", File::getSpecialLocation (File::userDocumentsDirectory), "*.musicxml;*.xml;*.mxl");
-                chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
-                {
-                    if (fc.getResult().existsAsFile()) c.importMusicXml (fc.getResult());
-                });
-            }));
-            m.addItem (item (ui::u8 ("Open a DAWproject\xe2\x80\xa6"), [this]
-            {
-                chooser = std::make_unique<FileChooser> ("Open a song from Bitwig, Studio One, Cubase or another program, as a new song",
-                                                         File::getSpecialLocation (File::userDocumentsDirectory), "*.dawproject");
-                chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
-                {
-                    if (fc.getResult().existsAsFile()) checkSaved ([this, f = fc.getResult()] { c.importDawProject (f); });
-                });
-            }));
-            m.addItem (item (ui::u8 ("Import DAWproject Tracks\xe2\x80\xa6"), [this]
-            {
-                chooser = std::make_unique<FileChooser> ("Choose one or more DAWprojects: their tracks are added to this song",
-                                                         File::getSpecialLocation (File::userDocumentsDirectory), "*.dawproject");
-                chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::canSelectMultipleItems,
-                                      [this] (const FileChooser& fc)
-                {
-                    Array<File> files;
-                    for (auto& f : fc.getResults()) if (f.existsAsFile()) files.add (f);
-                    if (files.isEmpty()) return;
-                    // Asked first (0188): turned off, a template too big for the computer comes in without loading.
-                    auto* w = new AlertWindow ("Bring the tracks in turned off?",
-                                               "Turned off, their plug-ins aren't loaded, so they take no memory or processor time; "
-                                               "their settings are kept. Choose tracks and Track > Activate Plug-ins to hear them.",
-                                               MessageBoxIconType::NoIcon);
-                    w->addButton ("Turned Off", 1, KeyPress (KeyPress::returnKey));
-                    w->addButton ("Turned On", 2);
-                    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-                    ui::present (w, ModalCallbackFunction::create ([this, files] (int r)
-                    {
-                        if (r != 0) c.importDawProjectTracks (files, r == 1);
-                    }), true);
-                });
-            }));
-            m.addItem (item (ui::u8 ("Import Final Cut XML\xe2\x80\xa6"), [this]
-            {
-                chooser = std::make_unique<FileChooser> ("Import a Final Cut XML", File::getSpecialLocation (File::userHomeDirectory), "*.xml;*.fcpxml");
-                chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
-                {
-                    if (fc.getResult().existsAsFile()) c.importXml (fc.getResult());
-                });
-            }));
-            m.addItem (item (ui::u8 ("Import Video\xe2\x80\xa6"), [this]
-            {
-                chooser = std::make_unique<FileChooser> ("Import a video", File::getSpecialLocation (File::userMoviesDirectory), "*.mov;*.mp4;*.m4v");
-                chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
-                {
-                    if (fc.getResult().existsAsFile()) c.importVideo (fc.getResult(), c.cursor);
-                });
-            }));
+            m.addItem (item (ui::u8 ("Import\xe2\x80\xa6"), [this] { importChoices(); }));   // every import in one window (0189)
             m.addItem (item ("Remove the Video", [this] { c.apply ("Remove Video", [] (Project& pr) { pr.video = {}; }); }, {}, ! p.video.file.empty()));
             m.addSeparator();
             m.addItem (item (ui::u8 ("Export\xe2\x80\xa6"), [this] { exportChoices(); }));   // every export in one window (0181)

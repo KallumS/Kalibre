@@ -509,7 +509,7 @@ TEST ("export: File > Export... is one item; its window holds every export, each
         for (auto& i : items) if (i.startsWith ("Export")) ++exports;
         CHECK_EQ (exports, 1);
         CHECK (! items.contains ("Clean Up MusicXML's Timing"));
-        CHECK (items.contains (ui::u8 ("Import Final Cut XML\xe2\x80\xa6")));   // imports stay in the menu
+        CHECK (items.contains (ui::u8 ("Import\xe2\x80\xa6")));   // the imports have a window of their own too (0189)
 
         auto asked = [&w]() -> AlertWindow*
         {
@@ -563,6 +563,73 @@ TEST ("export: File > Export... is one item; its window holds every export, each
             CHECK_EQ (next->getName(), String ("Export the Mix"));
             next->exitModalState (0);
         }
+        for (int i = 0; i < 100 && asked(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        CHECK (asked() == nullptr);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST ("import: File > Import... is one item; its window holds every import, DAWproject Tracks' Turned Off tick beside it, kept (0189)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        MainComponent w (c);
+        w.setSize (1440, 900);
+        const auto bar = w.getMenuBarNames();
+        const auto file = w.getMenuForIndex (bar.indexOf ("File"), "File");
+        StringArray items;
+        for (PopupMenu::MenuItemIterator it (file); it.next();) items.add (it.getItem().text);
+        CHECK (items.contains (ui::u8 ("Import\xe2\x80\xa6")));
+        int imports = 0;
+        for (auto& i : items) if (i.startsWith ("Import") || i.startsWith ("Open a DAWproject")) ++imports;
+        CHECK_EQ (imports, 1);
+        CHECK (items.contains ("Remove the Video"));   // not an import: it stays
+
+        auto asked = [&w]() -> AlertWindow*
+        {
+            for (auto* ch : w.getChildren()) if (auto* a = dynamic_cast<AlertWindow*> (ch)) return a;
+            return nullptr;
+        };
+        w.importChoices();
+        auto* x = asked();
+        CHECK (x != nullptr);
+        if (x == nullptr) return;
+        CHECK_EQ (x->getName(), String ("Import"));
+        StringArray buttons;
+        ToggleButton* off = nullptr;
+        Button* tracks = nullptr;
+        std::function<void (Component&)> walk = [&] (Component& comp)
+        {
+            if (auto* t = dynamic_cast<ToggleButton*> (&comp)) { if (t->getButtonText() == "Bring Them In Turned Off") off = t; }
+            else if (auto* b = dynamic_cast<Button*> (&comp))
+            {
+                buttons.add (b->getButtonText());
+                if (b->getButtonText() == ui::u8 ("DAWproject Tracks\xe2\x80\xa6")) tracks = b;
+            }
+            for (auto* ch : comp.getChildren()) walk (*ch);
+        };
+        walk (*x);
+        for (auto* want : { "Audio or MIDI\xe2\x80\xa6", "MusicXML\xe2\x80\xa6", "A DAWproject as a New Song\xe2\x80\xa6",
+                            "Final Cut XML\xe2\x80\xa6", "DAWproject Tracks\xe2\x80\xa6", "Video\xe2\x80\xa6", "Cancel" })
+            CHECK (buttons.contains (ui::u8 (want)));
+        // The tick, beside DAWproject Tracks..., is the setting, kept between runs; on at first.
+        CHECK (off != nullptr && tracks != nullptr);
+        if (off && tracks)
+        {
+            CHECK_EQ (off->getToggleState(), c.importTurnedOff);
+            CHECK_EQ (off->getY(), tracks->getY());
+            CHECK (off->getX() > tracks->getRight());
+            const bool was = c.importTurnedOff;
+            off->setToggleState (! was, sendNotificationSync);
+            CHECK_EQ (c.importTurnedOff, ! was);
+            off->setToggleState (was, sendNotificationSync);
+        }
+        x->exitModalState (0);
         for (int i = 0; i < 100 && asked(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
         CHECK (asked() == nullptr);
     }

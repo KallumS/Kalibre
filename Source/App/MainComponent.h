@@ -92,6 +92,13 @@ public:
     void exportMusicXml();
     void exportDawProject();
     void exportFinalCut();
+    // File > Import...: one window holding every import, as Export's (0189).
+    void importChoices();
+    void importMusicXml();
+    void openDawProject();
+    void importDawProjectTracks();
+    void importFinalCut();
+    void importVideo();
     void songDetails();
     void setTextSize (float);
     void setTheme (int index);   // View > Themes (decision 0132)

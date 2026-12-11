@@ -522,7 +522,7 @@ inside folders. A folded folder shows where its tracks have clips.
   MIDI files go where you drop them. Several files go on new tracks. A MIDI
   clip is whole bars long counted from where it goes (a four-bar file on
   beat 3 is four bars), so its copies land on the beat too.
-- **File > Import Audio or MIDI…** (⌘I): onto the chosen track, at the
+- **File > Import… > Audio or MIDI…** (⌘I): onto the chosen track, at the
   cursor.
 - Right-click an empty lane: **New MIDI Clip Here**, **Capture MIDI Here**,
   **Import Audio Here, Split at Transients…** (a sample as a clip for each of
@@ -1251,7 +1251,7 @@ wait busily, so a fanless Mac stays cool and its plug-ins at full speed.
   the chosen tracks switched on or off at once. Off, they're unloaded and
   their settings kept, until you switch them on: a track with clips stays
   quiet and takes nothing, which loading as needed doesn't do for it.
-  **Import DAWproject Tracks…** can bring tracks in this way.
+  **File > Import… > DAWproject Tracks…** can bring tracks in this way.
 - **Keep Loaded**: while either is on, a track either could act on has an
   **L** on its header. Click it (it lights) and that track is never
   unloaded or frozen for you: an instrument you want ready to play the
@@ -1781,7 +1781,7 @@ tuner, on the master or the chosen track.
 
 ![The meters](guide/meters.png)
 
-**File > Import Video…** puts a video on the timeline at the cursor, its
+**File > Import… > Video…** puts a video on the timeline at the cursor, its
 sound on a track of its own. The **Video** tab shows the picture, following
 the playhead. **File > Remove the Video** takes it away.
 
@@ -2289,14 +2289,20 @@ autosave or a backup doesn't write it either; only a save does.
 
 ### Import
 
-| Menu item | Takes |
-| --- | --- |
-| **Import Audio or MIDI…** (⌘I) | WAV, AIFF, FLAC, MP3, OGG, MIDI. Audio is copied into the song's Audio folder as 32-bit float WAV. |
-| **Import MusicXML…** | `.musicxml`, `.xml`, `.mxl`: each part becomes a track, with the tempo and key. |
-| **Open a DAWproject…** | A song from Bitwig, Studio One, Cubase or another program, as a new song: tracks, folders, returns, the mix, sends, tempo, time signatures, markers, clips, plug-ins by name, automation and warping. |
-| **Import DAWproject Tracks…** | Another program's song added to the one that's open: its tracks, folders and returns, with their clips, plug-ins, sends and automation, after this song's tracks. Choose several files at once (Shift- or ⌘-click) to bring them all in, one after another. Kalibre asks **Bring the tracks in turned off?**: **Turned Off** brings them in with their plug-ins off (nothing loaded, their settings kept; choose tracks and **Track > Activate Plug-ins** to hear them), **Turned On** as they are. Either way they aren't chosen, so with **Load Instruments Only When Needed** on, an instrument with nothing to play waits unloaded until you choose its track. Its clips land on the same bars and beats; this song's tempo, key, markers and master stay (if the tempos differ, the message line says so: audio that isn't warped may not line up). Its returns come in as its own, even one with a name this song has. A folder this song already has by name, where it would go (Strings, or Strings > Divisi), takes its tracks: import several songs and their strings all land in one Strings folder, at its end. One undo step. |
-| **Import Final Cut XML…** | Clips placed as they were. |
-| **Import Video…** | `.mov`, `.mp4`, `.m4v`. |
+**File > Import…** opens one window holding every import, in three groups,
+as Export's does. Click one: the window closes and that import asks for its
+files, as before. ⌘I still imports audio or MIDI straight away.
+
+![File > Import…: every import in one window](guide/import-window.png)
+
+| Group | Button | Takes |
+| --- | --- | --- |
+| Audio and Notes | **Audio or MIDI…** (⌘I) | WAV, AIFF, FLAC, MP3, OGG, MIDI. Audio is copied into the song's Audio folder as 32-bit float WAV. |
+| | **MusicXML…** | `.musicxml`, `.xml`, `.mxl`: each part becomes a track, with the tempo and key. |
+| From Other Programs | **A DAWproject as a New Song…** | A song from Bitwig, Studio One, Cubase or another program, as a new song: tracks, folders, returns, the mix, sends, tempo, time signatures, markers, clips, plug-ins by name, automation and warping. |
+| | **Final Cut XML…** | Clips placed as they were. |
+| | **DAWproject Tracks…** | Another program's song added to the one that's open: its tracks, folders and returns, with their clips, plug-ins, sends and automation, after this song's tracks. Choose several files at once (Shift- or ⌘-click) to bring them all in, one after another. With **Bring Them In Turned Off** ticked (beside it; ticked at first, and kept as you leave it), their plug-ins come in off: nothing loaded, their settings kept; choose tracks and **Track > Activate Plug-ins** to hear them. Unticked, they come in as they are. Either way they aren't chosen, so with **Load Instruments Only When Needed** on, an instrument with nothing to play waits unloaded until you choose its track. Its clips land on the same bars and beats; this song's tempo, key, markers and master stay (if the tempos differ, the message line says so: audio that isn't warped may not line up). Its returns come in as its own, even one with a name this song has. A folder this song already has by name, where it would go (Strings, or Strings > Divisi), takes its tracks: import several songs and their strings all land in one Strings folder, at its end. One undo step. |
+| Video | **Video…** | `.mov`, `.mp4`, `.m4v`, on the timeline at the cursor. **Remove the Video** stays in the File menu. |
 
 ### Export
 
@@ -2471,12 +2477,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Archive the Project… | |
 | Song Details… | |
 | Keep an Activity Log | |
-| Import Audio or MIDI… | ⌘I |
-| Import MusicXML… | |
-| Open a DAWproject… | |
-| Import DAWproject Tracks… | |
-| Import Final Cut XML… | |
-| Import Video… | |
+| Import… | (⌘I imports audio or MIDI straight away) |
 | Remove the Video | |
 | Export… | (⇧⌘E: the mix) |
 

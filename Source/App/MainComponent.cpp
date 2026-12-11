@@ -2,6 +2,8 @@
 #include "FilePanels.h"
 #include "OrchestraDialogs.h"
 
+#include <set>
+
 namespace kal
 {
 using namespace juce;
@@ -788,41 +790,39 @@ void MainComponent::exportBatch()
     }), true);
 }
 
-// File > Export... (0181): every export in one window, in four groups, instead
-// of a long run of the File menu. A button closes it and starts that export,
-// which asks what it asked before.
+// File > Export... (0181) and File > Import... (0189): every export, and every import,
+// in one window, in groups, instead of a long run of the File menu. A button closes it
+// and starts that one, which asks what it asked before.
 namespace
 {
-struct ExportChoices : Component
+struct Choices : Component
 {
     struct Group { const char* heading; std::vector<std::pair<const char*, int>> choices; };
-    static const std::vector<Group>& groups()
-    {
-        static const std::vector<Group> g {
-            { "The Mix",            { { "The Mix\xe2\x80\xa6", 1 }, { "For Streaming (-14 LUFS)\xe2\x80\xa6", 2 },
-                                      { "For Apple Music (-16 LUFS)\xe2\x80\xa6", 3 }, { "For Broadcast (-23 LUFS)\xe2\x80\xa6", 4 } } },
-            { "Tracks and Notes",   { { "Every Track\xe2\x80\xa6", 5 }, { "MIDI\xe2\x80\xa6", 6 }, { "MusicXML\xe2\x80\xa6", 7 } } },
-            { "For Other Programs", { { "A DAWproject\xe2\x80\xa6", 8 }, { "Final Cut XML\xe2\x80\xa6", 9 } } },
-            { "In One Go",          { { "Several at Once\xe2\x80\xa6", 10 }, { "The Export Queue\xe2\x80\xa6", 11 } } } };
-        return g;
-    }
+    // A tick beside one of the buttons (the last of its group, so the row's other half is free).
+    struct Tick { int beside = 0; const char* name = ""; const char* tip = ""; bool on = false; std::function<void (bool)> changed; };
     static constexpr int columnWidth = 230, rowHeight = theme::controlHeight, headingHeight = 26, gap = 8;
 
-    ExportChoices (std::function<void (int)> choose, bool cleanOn, std::function<void (bool)> cleanChanged)
+    Choices (std::vector<Group> g, std::function<void (int)> choose, Tick t, std::set<int> dimmed = {})
+        : groups (std::move (g)), tickSpec (std::move (t))
     {
-        for (auto& g : groups())
-            for (auto& [name, code] : g.choices)
+        for (auto& grp : groups)
+            for (auto& [name, code] : grp.choices)
             {
                 auto* b = buttons.add (new TextButton (ui::u8 (name)));
                 b->onClick = [choose, code = code] { choose (code); };
+                b->setEnabled (dimmed.count (code) == 0);
                 addAndMakeVisible (b);
             }
-        clean.setToggleState (cleanOn, dontSendNotification);
-        clean.setTooltip ("Clean Up MusicXML's Timing: written beat by beat, straight or triplets as played nearer, with the CC1 line's dynamics. Off: as played, squared to 1/32s.");
-        clean.onClick = [this, cleanChanged] { cleanChanged (clean.getToggleState()); };
-        addAndMakeVisible (clean);
+        if (tickSpec.beside != 0)
+        {
+            tick.setButtonText (tickSpec.name);
+            tick.setToggleState (tickSpec.on, dontSendNotification);
+            tick.setTooltip (tickSpec.tip);
+            tick.onClick = [this] { if (tickSpec.changed) tickSpec.changed (tick.getToggleState()); };
+            addAndMakeVisible (tick);
+        }
         int h = 0;
-        for (auto& g : groups()) h += headingHeight + (int) ((g.choices.size() + 1) / 2) * (rowHeight + gap);
+        for (auto& grp : groups) h += headingHeight + (int) ((grp.choices.size() + 1) / 2) * (rowHeight + gap);
         setSize (2 * columnWidth + gap, h + rowHeight);
     }
 
@@ -830,17 +830,17 @@ struct ExportChoices : Component
     {
         int y = 0, i = 0;
         headings.clear();
-        for (auto& g : groups())
+        for (auto& grp : groups)
         {
-            headings.push_back ({ g.heading, y });
+            headings.push_back ({ grp.heading, y });
             y += headingHeight;
-            for (size_t k = 0; k < g.choices.size(); ++k, ++i)
+            for (size_t k = 0; k < grp.choices.size(); ++k, ++i)
             {
                 const int col = (int) (k % 2);
                 buttons[i]->setBounds (col * (columnWidth + gap), y, columnWidth, rowHeight);
-                if (col == 1 || k + 1 == g.choices.size()) y += rowHeight + gap;
-                if (g.choices[k].second == 7)   // the MusicXML tick sits beside its button
-                    clean.setBounds (columnWidth + gap, buttons[i]->getY(), columnWidth, rowHeight);
+                if (col == 1 || k + 1 == grp.choices.size()) y += rowHeight + gap;
+                if (tickSpec.beside != 0 && grp.choices[k].second == tickSpec.beside)   // the tick sits beside its button
+                    tick.setBounds (columnWidth + gap, buttons[i]->getY(), columnWidth, rowHeight);
             }
         }
     }
@@ -857,8 +857,10 @@ struct ExportChoices : Component
         }
     }
 
+    std::vector<Group> groups;
+    Tick tickSpec;
     OwnedArray<TextButton> buttons;
-    ToggleButton clean { "Clean Up MusicXML's Timing" };
+    ToggleButton tick;
     std::vector<std::pair<const char*, int>> headings;
 };
 }
@@ -866,12 +868,16 @@ struct ExportChoices : Component
 void MainComponent::exportChoices()
 {
     auto* w = new AlertWindow ("Export", "Choose what to export: each asks where it goes.", MessageBoxIconType::NoIcon);
-    auto* panel = new ExportChoices ([w] (int code) { w->exitModalState (code); }, c.cleanMusicXml, [this] (bool on)
-    {
-        c.cleanMusicXml = on;
-        c.storeEditingChoices();
-    });
-    w->addCustomComponent (panel);
+    std::vector<Choices::Group> groups {
+        { "The Mix",            { { "The Mix\xe2\x80\xa6", 1 }, { "For Streaming (-14 LUFS)\xe2\x80\xa6", 2 },
+                                  { "For Apple Music (-16 LUFS)\xe2\x80\xa6", 3 }, { "For Broadcast (-23 LUFS)\xe2\x80\xa6", 4 } } },
+        { "Tracks and Notes",   { { "Every Track\xe2\x80\xa6", 5 }, { "MIDI\xe2\x80\xa6", 6 }, { "MusicXML\xe2\x80\xa6", 7 } } },
+        { "For Other Programs", { { "A DAWproject\xe2\x80\xa6", 8 }, { "Final Cut XML\xe2\x80\xa6", 9 } } },
+        { "In One Go",          { { "Several at Once\xe2\x80\xa6", 10 }, { "The Export Queue\xe2\x80\xa6", 11 } } } };
+    Choices::Tick clean { 7, "Clean Up MusicXML's Timing",
+                          "Clean Up MusicXML's Timing: written beat by beat, straight or triplets as played nearer, with the CC1 line's dynamics. Off: as played, squared to 1/32s.",
+                          c.cleanMusicXml, [this] (bool on) { c.cleanMusicXml = on; c.storeEditingChoices(); } };
+    w->addCustomComponent (new Choices (std::move (groups), [w] (int code) { w->exitModalState (code); }, std::move (clean)));
     w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
     ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
     {
@@ -892,6 +898,89 @@ void MainComponent::exportChoices()
             default: break;
         }
     }), true);
+}
+
+void MainComponent::importChoices()
+{
+    auto* w = new AlertWindow ("Import", "Choose what to bring in: each asks for its files.", MessageBoxIconType::NoIcon);
+    std::vector<Choices::Group> groups {
+        { "Audio and Notes",      { { "Audio or MIDI\xe2\x80\xa6", 1 }, { "MusicXML\xe2\x80\xa6", 2 } } },
+        { "From Other Programs",  { { "A DAWproject as a New Song\xe2\x80\xa6", 3 }, { "Final Cut XML\xe2\x80\xa6", 4 },
+                                    { "DAWproject Tracks\xe2\x80\xa6", 5 } } },
+        { "Video",                { { "Video\xe2\x80\xa6", 6 } } } };
+    Choices::Tick off { 5, "Bring Them In Turned Off",
+                        "DAWproject Tracks: their plug-ins not loaded, so a big template takes no memory or processor time; their settings kept. "
+                        "Choose tracks and Track > Activate Plug-ins to hear them.",
+                        c.importTurnedOff, [this] (bool on) { c.importTurnedOff = on; c.storeEditingChoices(); } };
+    w->addCustomComponent (new Choices (std::move (groups), [w] (int code) { w->exitModalState (code); }, std::move (off)));
+    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+    ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
+    {
+        for (int i = w->getNumCustomComponents(); --i >= 0;) delete w->getCustomComponent (i);
+        switch (r)
+        {
+            case 1: importFiles(); break;
+            case 2: importMusicXml(); break;
+            case 3: openDawProject(); break;
+            case 4: importFinalCut(); break;
+            case 5: importDawProjectTracks(); break;
+            case 6: importVideo(); break;
+            default: break;
+        }
+    }), true);
+}
+
+void MainComponent::importMusicXml()
+{
+    chooser = std::make_unique<FileChooser> ("Import a score: each part becomes a track", File::getSpecialLocation (File::userDocumentsDirectory), "*.musicxml;*.xml;*.mxl");
+    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+    {
+        if (fc.getResult().existsAsFile()) c.importMusicXml (fc.getResult());
+    });
+}
+
+void MainComponent::openDawProject()
+{
+    chooser = std::make_unique<FileChooser> ("Open a song from Bitwig, Studio One, Cubase or another program, as a new song",
+                                             File::getSpecialLocation (File::userDocumentsDirectory), "*.dawproject");
+    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+    {
+        if (fc.getResult().existsAsFile()) checkSaved ([this, f = fc.getResult()] { c.importDawProject (f); });
+    });
+}
+
+// Several at once, turned off or on as the Import window's tick says (0188, 0189).
+void MainComponent::importDawProjectTracks()
+{
+    const bool off = c.importTurnedOff;
+    chooser = std::make_unique<FileChooser> (off ? "Choose one or more DAWprojects: their tracks are added to this song, turned off"
+                                                 : "Choose one or more DAWprojects: their tracks are added to this song",
+                                             File::getSpecialLocation (File::userDocumentsDirectory), "*.dawproject");
+    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::canSelectMultipleItems,
+                          [this, off] (const FileChooser& fc)
+    {
+        Array<File> files;
+        for (auto& f : fc.getResults()) if (f.existsAsFile()) files.add (f);
+        if (! files.isEmpty()) c.importDawProjectTracks (files, off);
+    });
+}
+
+void MainComponent::importFinalCut()
+{
+    chooser = std::make_unique<FileChooser> ("Import a Final Cut XML", File::getSpecialLocation (File::userHomeDirectory), "*.xml;*.fcpxml");
+    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+    {
+        if (fc.getResult().existsAsFile()) c.importXml (fc.getResult());
+    });
+}
+
+void MainComponent::importVideo()
+{
+    chooser = std::make_unique<FileChooser> ("Import a video", File::getSpecialLocation (File::userMoviesDirectory), "*.mov;*.mp4;*.m4v");
+    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+    {
+        if (fc.getResult().existsAsFile()) c.importVideo (fc.getResult(), c.cursor);
+    });
 }
 
 void MainComponent::exportMusicXml()
