@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 11 December 2026
 
+- Fixed: the plug-ins-apart test of a crashing helper failed now and then
+  on CI's Linux: the crash was heard at once, as it should be, but the
+  test asked straight after whether the process had ended, a moment before
+  Linux counts it so. It waits for that now (0192).
 - New: plug-ins apart, layer 3 (0192): a plug-in apart shows its own
   window, in the rack (fitted, cut and shrunk as now) or a window of its
   own. The helper keeps its window exactly over Kalibre's place for it;

@@ -168,3 +168,15 @@ KALIBRE_PLUGINS_APART=all /Applications/Kalibre.app/Contents/MacOS/Kalibre
 6. Switch to another app and back, minimise Kalibre, change Space: the
    plug-ins' windows go and come back with Kalibre's.
 7. Save, quit, open the song again: everything sounds and looks as it was.
+
+## Later: CI for layer 3
+
+The push of layer 3 (dd99d96) failed on CI's Linux in one core test,
+`apart: a helper that crashes is heard at once…`: the crash was heard (the
+call came back Gone at once), but `! rig.helper.running()` was asked
+straight after. Linux closes a dying process's files, which is how the
+crash is heard, before it becomes a zombie that `waitpid` sees ended, so
+the check could come too early. It waits up to 2 s now, as the test of a
+helper asked to stop already did. Both Mac jobs of that commit never ran:
+GitHub had no Mac runner free and gave up after 15 minutes.
+

@@ -193,6 +193,9 @@ TEST ("apart: a helper that crashes is heard at once, not at the deadline, and K
     const auto t2 = nowMicros();
     CHECK (caller.call (5'000'000) == Caller::Result::Gone);
     CHECK (nowMicros() - t2 < 100'000);
+    // A crashed process's connections close a moment before the system counts it as
+    // ended (Linux: its files are closed before it's a zombie), so that's waited for.
+    for (int i = 0; i < 200 && rig.helper.running(); ++i) std::this_thread::sleep_for (std::chrono::milliseconds (10));
     CHECK (! rig.helper.running());
     CHECK (rig.helper.exitCode() != 0);
 }
