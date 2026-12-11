@@ -1,4 +1,5 @@
 #include "PluginManager.h"
+#include "Folders.h"
 
 #include "ClapFormat.h"
 #include "MorphProcessor.h"
@@ -33,11 +34,7 @@ static String nameFor (AudioPluginFormat* format, const String& id)
 
 static File supportFolder()
 {
-    auto f = File::getSpecialLocation (File::userApplicationDataDirectory)
-   #if JUCE_MAC
-               .getChildFile ("Application Support")
-   #endif
-               .getChildFile ("Kalibre");
+    auto f = kf::folders::support();
     f.createDirectory();
     return f;
 }

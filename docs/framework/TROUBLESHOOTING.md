@@ -1,0 +1,30 @@
+# When something goes wrong
+
+From what the musician sees to the part to suspect. Each row points at the
+part's own page, which goes into detail. Add a row whenever a new kind of
+trouble is found, with the build it was found in.
+
+Before anything else, get:
+
+1. **The build number** (Kalibre > About Kalibre, or the crash report's
+   first lines).
+2. **The crash report**, if Kalibre quit:
+   `~/Library/Application Support/Kalibre/Crash Reports` on the Mac,
+   `%APPDATA%\Kalibre\Crash Reports` on Windows, `~/.config/Kalibre/Crash
+   Reports` on Linux (or wherever `KALIBRE_FOLDERS` moved them, see
+   [folders.md](folders.md)). Its stack names the functions: a name with
+   `kf::` is the framework's; a plug-in's own library name (SINE Player,
+   Kontakt) is the plug-in's.
+3. **What was happening**: playing or stopped, which window was open, the
+   last thing clicked.
+
+| What the musician sees | Suspect first | Then |
+| --- | --- | --- |
+| Kalibre quit, the report's stack is inside a plug-in's library | The plug-in, and how Kalibre gave it its state or window | The patch or state Kalibre wrote (Build 489's SINE crash, 0190). Stage 1 will keep these from taking Kalibre down. |
+| Kalibre quit, the stack is in `kf::` | That part | Its page's "When it goes wrong" |
+| Settings, plug-in list or autosaves missing or not where expected | Folders | [folders.md](folders.md): is `KALIBRE_FOLDERS` set? |
+| Clicks, dropouts, the load meter high | The engine (stage 2) | The [benchmark](benchmark.md)'s `audio.*` and `automated.*` for that build against the last; Kalibre's own load per track (0038) |
+| A click when adding a track or plug-in while playing | The engine's rebuild | `change.worstBlock` in the [benchmark](benchmark.md) |
+| The window slow to answer, scrolling stutters | The window's drawing | `window.*` and `response.edit` in the [benchmark](benchmark.md) |
+| A song slow to open | Reading the file, then the engine made ready | `song.read` and `song.open` in the [benchmark](benchmark.md) |
+| A run's numbers worse than the last | The change between the two builds | [benchmark.md](benchmark.md), "Reading the numbers": run both on one machine before believing it |

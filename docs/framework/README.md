@@ -1,0 +1,70 @@
+# Kalibre's framework (`kf`)
+
+Kalibre's own framework is replacing JUCE one part at a time
+([the plan](../research/OWN-FRAMEWORK.md), decision 0191). This folder is
+its manual. It is written for whoever has to find out why something broke:
+a later session, another developer, or the musician reading over their
+shoulder. So each part is explained in plain words first, with the detail
+after.
+
+**The rule: no framework code without its page.** A part of `kf` is merged
+only with its page here, written from [the template](TEMPLATE.md), and a
+change to how a part behaves changes its page in the same pull request.
+A page that's wrong is a bug.
+
+## What it is for
+
+The musician's own words (11 December 2026): *"optimised for large projects
+containing hundreds of tracks and for projects with heavy automation and
+modulation. The UI should feel as snappy and responsive as possible, with
+rock solid stability."* Every part is judged against those four, and each
+has measures in the [benchmark](benchmark.md):
+
+| Aim | What it means for the code | Measured by |
+| --- | --- | --- |
+| **Hundreds of tracks** | Work grows with what changed, not with the song: one track edited costs the same in a 10-track and a 1,000-track song. Nothing on the audio thread loops over every track that isn't playing. | `audio.*tracks.*`, `change.addTrack`, `song.*` |
+| **Heavy automation and modulation** | Automation and modulators worked out once per block per control, cheaply and without allocating, smooth between points; a lane of 10,000 points costs no more to play than one of 10. | `automated.*` |
+| **A snappy window** | Every gesture answered in one frame (16 ms at 60 Hz): only what changed is drawn again, nothing slow on the message thread, and nothing the window does ever waits for the audio thread or a plug-in. | `window.*`, `response.edit` |
+| **Rock-solid stability** | Nothing a plug-in does takes Kalibre down (stage 1); every part has tests that fail first; every failure says where and why, in words, and leaves a crash report naming the part. | crash reports, the tests, `docs/framework/TROUBLESHOOTING.md` |
+
+## The parts
+
+| Part | Page | Code | Status |
+| --- | --- | --- | --- |
+| Folders: where Kalibre keeps its files | [folders.md](folders.md) | `Source/Framework/Folders.*` | Kalibre's own; JUCE only builds the path |
+| The benchmark | [benchmark.md](benchmark.md) | `tools/Bench.cpp` | Runs on CI for every build (0191) |
+
+As stages start, a row is added here for each part.
+
+## Where to look when something breaks
+
+[TROUBLESHOOTING.md](TROUBLESHOOTING.md) goes from what the musician sees
+("the sound stopped", "the window froze", "Kalibre quit") to the part to
+suspect and how to find out. Start there.
+
+## How the code is laid out
+
+- `Source/Framework/`: the framework, namespace `kf`. It may use JUCE while
+  a part is half-way (a part says so on its page), never `Source/App` or
+  `Source/Engine`: the framework is below them.
+- A part is one header saying what it does, in words, at the top (as
+  `Folders.h` does), its `.cpp` files, its tests in `Tests/Framework/` once
+  it has some that need no app, and its page here.
+- While a part replaces something of JUCE's, both stay, behind a switch
+  named on the part's page, until Kalibre's own has passed every test and
+  measure on all three systems. The page records the switch, how to flip
+  it, and when JUCE's way was taken out.
+
+## The words used
+
+- **Message thread**: the thread that runs the window, menus and edits.
+  It must never wait for long (that's a frozen window).
+- **Audio thread**: the thread the sound card calls for each block. It must
+  never allocate, lock or wait (that's a click or a dropout).
+- **Block**: the sound worked out in one call, 64 to 2048 samples; at 64
+  samples and 48 kHz, 1.33 ms. Every block must be done well inside that.
+- **Helper process**: a separate program Kalibre starts (the plug-in
+  scanner today, plug-ins themselves in stage 1), so its crash isn't
+  Kalibre's.
+- **Switch**: a setting, usually an environment variable, that picks JUCE's
+  way or Kalibre's own for a part while both exist.

@@ -1,4 +1,5 @@
 #include "Engine.h"
+#include "Folders.h"
 
 #include <unordered_map>
 #include "NetworkMidi.h"
@@ -106,11 +107,7 @@ Engine::~Engine()
 
 String Engine::startAudio (bool withInputs)
 {
-    auto settingsFile = File::getSpecialLocation (File::userApplicationDataDirectory)
-                       #if JUCE_MAC
-                           .getChildFile ("Application Support")
-                       #endif
-                           .getChildFile ("Kalibre/Audio.xml");
+    auto settingsFile = kf::folders::support().getChildFile ("Audio.xml");
     std::unique_ptr<XmlElement> saved = parseXML (settingsFile);
     auto error = deviceManager.initialise (withInputs ? 2 : 0, 2, saved.get(), true);
 

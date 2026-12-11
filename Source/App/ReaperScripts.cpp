@@ -1,4 +1,5 @@
 #include "ReaperScripts.h"
+#include "Folders.h"
 #include "Controller.h"
 #include "EmbeddedLua.h"
 #include "JsfxDevice.h"
@@ -376,11 +377,7 @@ int r_MarkProjectDirty (lua_State* L) { self (L).c.dirty = true; return 0; }
 int r_nothing (lua_State*) { return 0; }
 File resourceFolder()
 {
-    return File::getSpecialLocation (File::userApplicationDataDirectory)
-   #if JUCE_MAC
-        .getChildFile ("Application Support")
-   #endif
-        .getChildFile ("Kalibre").getChildFile ("JSFX");
+    return kf::folders::support().getChildFile ("JSFX");
 }
 int r_GetResourcePath (lua_State* L) { lua_pushstring (L, resourceFolder().getFullPathName().toRawUTF8()); return 1; }
 int r_RecursiveCreateDirectory (lua_State* L)

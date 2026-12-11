@@ -181,6 +181,7 @@ endif()
 # The engine and the window, shared by the app, its tests and the renderer.
 #==============================================================================
 add_library(KalibreApp STATIC
+    Source/Framework/Folders.cpp
     Source/Engine/ClapFormat.cpp
     Source/Engine/PluginManager.cpp
     Source/Engine/PluginMenu.cpp
@@ -310,7 +311,7 @@ else()
 endif()
 
 target_include_directories(KalibreApp PUBLIC
-    Source/App Source/Engine
+    Source/Framework Source/App Source/Engine
     ${ysfx_SOURCE_DIR}/plugin
     ${clap_SOURCE_DIR}/include)
 target_link_libraries(KalibreApp
@@ -395,4 +396,11 @@ if(KALIBRE_BUILD_TESTS)
     target_sources(KalibreRender PRIVATE tools/RenderWindow.cpp)
     target_compile_definitions(KalibreRender PRIVATE JUCE_STANDALONE_APPLICATION=1 KALIBRE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(KalibreRender PRIVATE KalibreApp juce::juce_recommended_config_flags)
+
+    # How fast Kalibre is, measured the same way on every build (decision 0191,
+    # docs/framework/benchmark.md). Run on CI from the Release builds.
+    juce_add_console_app(KalibreBench PRODUCT_NAME "Kalibre Bench")
+    target_sources(KalibreBench PRIVATE tools/Bench.cpp)
+    target_compile_definitions(KalibreBench PRIVATE JUCE_STANDALONE_APPLICATION=1)
+    target_link_libraries(KalibreBench PRIVATE KalibreApp juce::juce_recommended_config_flags)
 endif()

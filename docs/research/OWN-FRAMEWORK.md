@@ -3,8 +3,9 @@
 Asked on 11 December 2026: which framework Kalibre depends on, and a plan
 for moving from JUCE, and any other library, to Kalibre's own versions that
 do the same things and do them as well as they can be done. This is the
-plan. Nothing in it is decided yet: each stage gets a decision record when
-it starts.
+plan. Each stage gets a decision record when it starts: stage 0 is 0191.
+The framework's own manual, a page for every part and where to look when
+something breaks, is [`docs/framework/`](../framework/README.md).
 
 ## What Kalibre depends on today
 
@@ -82,6 +83,32 @@ names its measure. The ones that matter most to the musician:
 - **Sound unchanged**: the cancellation tests (`TestNeutral.cpp`) pass
   with the new parts, bit for bit where they should.
 
+## What the musician wants it best at (11 December)
+
+*"Optimised for large projects containing hundreds of tracks and for
+projects with heavy automation and modulation. The UI should feel as snappy
+and responsive as possible, with rock solid stability."* These four decide
+between two ways of doing anything in the stages below, and each has its
+measures in KalibreBench ([`docs/framework/benchmark.md`](../framework/benchmark.md)):
+
+- **Hundreds of tracks.** Work grows with what changed, not with the song:
+  an edit to one track brings only that track's part of the engine up to
+  date (today each change goes through the whole song, `Engine::sync`;
+  `change.addTrack` measures it), and
+  the audio thread never walks tracks that aren't sounding.
+- **Heavy automation and modulation.** Every lane and modulator worked out
+  once per block per control, from where the last block left off; smooth
+  between points; no allocation. The
+  first measures show it costs more per track than the synth itself
+  (`automated.*` against `audio.*`), so stage 2 starts there.
+- **A snappy window.** Every gesture answered within a frame
+  (`response.edit`); only what changed drawn again; the heavy views on the
+  graphics card (stage 5a, moved earlier if the numbers say so); and nothing
+  in the window ever waits for the audio thread or a plug-in.
+- **Rock-solid stability.** Stage 1 first, so no plug-in takes Kalibre down;
+  every part with tests that fail first, a page saying what goes wrong and
+  how to tell, and crash reports naming the part.
+
 ## How: one part at a time, every build still a Kalibre to use
 
 1. **A Kalibre framework layer** (`Source/Framework`, namespace `kf`): the
@@ -103,11 +130,17 @@ In order of what the musician gains for the work, smallest risk first.
 Sizes are rough: S is a session or two, M a few, L many, XL a long project
 on its own.
 
-### Stage 0. Measure (S)
+### Stage 0. Measure (S): started 11 December (0191)
 
-A benchmark tool beside KalibreRender: the measures above, on the UAT songs
-and generated ones (5,000 tracks, 100,000 notes), written to a file CI keeps
-for every build. Done when every later stage has a number to beat.
+KalibreBench, beside KalibreRender: the measures above on songs it makes
+itself (up to 256 tracks playing, 128 with heavy automation and modulators,
+a 5,000-track song with a 100,000-note clip), written to a file CI keeps for
+every build. With it, the framework's first part, `kf::folders`, so the
+benchmark and the app tests can run on the musician's Mac without touching
+their files, and the framework's manual, `docs/framework/`. Still to do: the
+UAT songs measured too (they need plug-ins CI doesn't have), and a check on
+CI that fails a build that's much slower, once there are enough runs to know
+how much the numbers wander.
 
 ### Stage 1. Plug-ins in their own process (L): the biggest gain
 
@@ -132,7 +165,11 @@ grouped into one helper.
 - **The graph**: Kalibre's own nodes, connections and delay compensation,
   built off the audio thread and swapped in whole (`Swap`), so adding a
   plug-in or track while playing never holds up the sound; the playing on
-  every core (0078) carried over.
+  every core (0078) carried over. A change rebuilds only the tracks it
+  touched, so a 500-track song changes as fast as a 5-track one.
+- **Automation and modulation**: each lane read from where the last block
+  left off, each modulator worked out once a block, the values smoothed
+  sample by sample into the plug-in's parameters, nothing allocated.
 - **Buffers and MIDI**: `kf` buffers and events, 64-bit sums where signals
   meet (0081) built in.
 - **Audio and MIDI devices**: CoreAudio, its audio workgroup carried over

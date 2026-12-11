@@ -1,4 +1,5 @@
 #include "LibraryView.h"
+#include "Folders.h"
 #include "TransientQuestion.h"
 
 #include "BuiltinInstruments.h"
@@ -306,11 +307,7 @@ std::unique_ptr<ListBox> LibraryView::makeList() { return std::make_unique<List>
 //==============================================================================
 File LibraryView::defaultStore()
 {
-    return File::getSpecialLocation (File::userApplicationDataDirectory)
-           #if JUCE_MAC
-               .getChildFile ("Application Support")
-           #endif
-               .getChildFile ("Kalibre");
+    return kf::folders::support();
 }
 
 LibraryView::LibraryView (Controller& ctrl)

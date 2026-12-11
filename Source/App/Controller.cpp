@@ -1,4 +1,5 @@
 #include "Controller.h"
+#include "Folders.h"
 #include "Toolbox.h"
 #include "TransientQuestion.h"
 #include "DrumMachine.h"
@@ -1197,7 +1198,7 @@ void Controller::newProject()
 File Controller::projectFolder() const
 {
     return file.existsAsFile() ? file.getParentDirectory()
-                               : File::getSpecialLocation (File::userMusicDirectory).getChildFile ("Kalibre");
+                               : kf::folders::music();
 }
 
 File Controller::editingFile() const
@@ -3180,11 +3181,7 @@ Tick Controller::snapDown (Tick t) const
 //==============================================================================
 File Controller::scriptsFolder() const
 {
-    auto f = File::getSpecialLocation (File::userApplicationDataDirectory)
-           #if JUCE_MAC
-               .getChildFile ("Application Support")
-           #endif
-               .getChildFile ("Kalibre/Scripts");
+    auto f = kf::folders::support().getChildFile ("Scripts");
     f.createDirectory();
     return f;
 }

@@ -1,4 +1,5 @@
 #include "BattlePass.h"
+#include "Folders.h"
 #include "Editors.h"
 #include "LuaTool.h"
 #include "Song.h"
@@ -469,11 +470,7 @@ private:
 //==============================================================================
 File& BattlePass::resourceFolder()
 {
-    static File f = File::getSpecialLocation (File::userApplicationDataDirectory)
-                   #if JUCE_MAC
-                       .getChildFile ("Application Support")
-                   #endif
-                       .getChildFile ("Kalibre");
+    static File f = kf::folders::support();
     return f;
 }
 

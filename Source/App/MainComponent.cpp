@@ -1,4 +1,5 @@
 #include "MainComponent.h"
+#include "Folders.h"
 #include "FilePanels.h"
 #include "OrchestraDialogs.h"
 
@@ -19,6 +20,9 @@ static ApplicationProperties& settingsStore()
         o.filenameSuffix = ".settings";
         o.osxLibrarySubFolder = "Application Support";
         o.folderName = "Kalibre";
+        // Moved for a test or the benchmark (0191): the whole path, which JUCE takes as it is.
+        // (Unmoved, Linux keeps this one file in ~/Kalibre, not ~/.config/Kalibre: as it always has.)
+        if (kf::folders::movedTo() != File()) o.folderName = kf::folders::support().getFullPathName();
         p.setStorageParameters (o);
         made = true;
     }

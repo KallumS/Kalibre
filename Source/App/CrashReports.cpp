@@ -1,4 +1,5 @@
 #include "CrashReports.h"
+#include "Folders.h"
 
 #include "CrashContext.h"
 
@@ -97,11 +98,7 @@ void handler (int sig, siginfo_t*, void*)
 
 File folder()
 {
-    return File::getSpecialLocation (File::userApplicationDataDirectory)
-          #if JUCE_MAC
-           .getChildFile ("Application Support")
-          #endif
-           .getChildFile ("Kalibre").getChildFile ("Crash Reports");
+    return kf::folders::support().getChildFile ("Crash Reports");
 }
 
 #if ! JUCE_WINDOWS

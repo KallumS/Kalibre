@@ -4,6 +4,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "PluginManager.h"
+#include "Folders.h"
 #include "CrashReports.h"
 #include "CrashContext.h"
 
@@ -18,6 +19,14 @@ void testStarting (const char*);
 
 int main (int argc, char** argv)
 {
+    // Kalibre's own folders (settings, plug-in list, autosaves...) in a scratch folder of
+    // this run's, not the computer's real ones (0191). The helpers this program starts
+    // inherit it, so they're set first: the scanner's helper is this program again.
+    const bool helper = argc > 1 && (std::strcmp (argv[1], kal::PluginManager::workerFlag) == 0
+                                     || std::strcmp (argv[1], "--kalibre-crash") == 0);
+    const auto scratch = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                             .getChildFile ("kalibre-app-tests-" + juce::String (juce::Time::currentTimeMillis()));
+    if (! helper && kf::folders::movedTo() == juce::File()) kf::folders::useInstead (scratch);
     // The plug-in scanner runs this program again as its helper (decision 0047).
     installTestFormats();
     if (argc > 1 && std::strcmp (argv[1], kal::PluginManager::workerFlag) == 0)
@@ -52,6 +61,7 @@ int main (int argc, char** argv)
    #if JUCE_WINDOWS
     testsFinished();
    #endif
+    if (kf::folders::movedTo() == scratch) scratch.deleteRecursively();
     if (check::failures() > 0)
     {
         std::printf ("%d failure(s) in %d tests\n", check::failures(), ran);

@@ -11,6 +11,19 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 11 December 2026
 
+- New: Kalibre's own framework begun (0191, stage 0 of
+  `docs/research/OWN-FRAMEWORK.md`), with its manual in `docs/framework/`:
+  a page for every part, a template, and where to look when something
+  breaks. Its first part, `kf::folders`: every place that keeps a file of
+  Kalibre's own asks it, and `KALIBRE_FOLDERS` moves them all (nothing moves
+  unless it's set).
+- New: KalibreBench, how fast Kalibre is, measured the same way on every
+  build: sound with 16 to 256 tracks, 128 tracks with heavy automation and
+  modulators, changes while playing, a 5,000-track song saved, read and
+  opened, the window drawn, an edit answered, memory. CI runs it on all
+  three systems and keeps the numbers (`bench-macOS` and the others).
+- Changed: the app tests run with Kalibre's folders in a scratch folder,
+  not the computer's real settings, plug-in list and autosaves.
 - New: `docs/research/OWN-FRAMEWORK.md`, what Kalibre depends on (JUCE
   and ten other libraries) and a plan, in stages, for moving from JUCE to a
   framework of Kalibre's own. Nothing in Kalibre changed.
