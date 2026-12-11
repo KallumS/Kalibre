@@ -36,6 +36,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   state changed (the song marked to save), or changes its program list or
   parameter names; a knob it turns itself is told to Kalibre the same way
   through both hostings (tested, VST3 and AU).
+- The test that a plug-in helper's waiting call sleeps gives each call 20 ms
+  instead of 2.7: CI's busy Mac woke the helper late and failed it (Build
+  534); a spinning wait still shows.
 - Faster, with plug-ins apart (the switch, off by default, 0192):
   plug-ins apart beside each other play at the same time, a block with
   automation goes to a helper in one call instead of sixteen, and waiting
