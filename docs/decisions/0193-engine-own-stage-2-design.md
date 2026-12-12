@@ -84,3 +84,22 @@ never heard.
   itself twice for every plug-in added.
 - Left for later: rewiring only the connections that changed, and a plan
   that keeps the parts it had. Both under 10 ms at 2,000 tracks.
+
+## Layer 4 as built (12 December)
+
+- Each lane is read on from where it was (`edit::valueAtTicks` with a hint
+  kept beside it on the audio thread), not searched for every sample: the
+  same value to the last bit (a core test, 800,000 reads with jumps). A
+  plug-in's parameter values are worked out only where its pieces start,
+  which is all it's ever played with.
+- Each modulator is still worked out once a block, but its plug-in
+  parameters glide there through the block in the same 16-sample pieces
+  automation uses (`TrackSource::glide`). A 4 Hz LFO on a gain jumped 0.033
+  at each 512-sample block's start; now 0.001 at most. A parameter a lane
+  moves in that block is the lane's, as before.
+- KalibreBench `--automation`: 128 automated tracks at 128 samples, 47.5%
+  of real time to about 31% (15.5% without automation): automation's
+  own cost about a third of what it was.
+- Not done: a plug-in only modulated (no lanes) is now played in pieces,
+  as an automated one always was; the values aren't smoothed sample by
+  sample inside a piece (plug-ins take a parameter once a call).

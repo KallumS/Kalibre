@@ -40,6 +40,7 @@ cmake --build build --target KalibreBench     # a Release build for numbers to k
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --apart   # only plug-ins in Kalibre against apart (0192)
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --apart-long   # one long measure (64 apart, 64 samples), to profile
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --changes   # only the changes, at 128 and 2,000 tracks (stage 2, layer 3)
+./build/KalibreBench_artefacts/Release/KalibreBench out-folder --automation [seconds [only]]   # 128 tracks plain and automated (layer 4); "only": the automated alone, to profile
 ```
 
 The blocks are played on a real-time thread, as a sound card's are (from
@@ -117,6 +118,9 @@ What they say, against the musician's aims:
    lanes and two LFOs on each track make the same 128 tracks 2.8 times as
    much work (17% to 48%), more than the synth itself. Its slowest blocks
    come within 20% of a click. Stage 2 starts here.
+   *Since (12 December, stage 2 layer 4):* about 31% (15.5% plain): each
+   lane read on from where it was, not searched for every sample, and a
+   plug-in's values worked out only where its pieces start.
 2. **One change costs as much as the whole song.** Adding one track to a
    128-track song takes 223 ms of the message thread, a quarter of a
    second the window can't answer, because the engine goes through the

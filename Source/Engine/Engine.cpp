@@ -1403,6 +1403,10 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                 auto* inst = instance (target.device);
                 auto* p = inst ? inst->getParameters()[target.param] : nullptr;
                 run.params.push_back (p);
+                {
+                    auto node = deviceNodes.find (target.device);
+                    run.hosts.push_back (node != deviceNodes.end() && node->second ? dynamic_cast<TimedPlugin*> (node->second->getProcessor()) : nullptr);
+                }
                 // The base is where the parameter sits before any modulation;
                 // a parameter already modulated keeps the base it had.
                 float base = p ? p->getValue() : 0.5f;

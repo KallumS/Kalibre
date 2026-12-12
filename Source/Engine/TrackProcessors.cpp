@@ -443,32 +443,33 @@ void TrackSource::drawAutomation (const Data& d, int n)
     const auto& faderTicks = ticksFor (d, f ? f->automationDelay.load() : 0, n);
     if (f && d.hasVolume && n <= (int) f->volumeCurve.size())
     {
-        for (int i = 0; i < n; ++i) f->volumeCurve[(size_t) i] = (float) (edit::valueAtTicks (d.volume, faderTicks[(size_t) i], 0.9) * 66.0 - 60.0);
+        for (int i = 0; i < n; ++i) f->volumeCurve[(size_t) i] = (float) (edit::valueAtTicks (d.volume, faderTicks[(size_t) i], 0.9, d.volumeHint) * 66.0 - 60.0);
         f->volumeCurveSamples = n;
     }
     if (f && d.hasPan && n <= (int) f->panCurve.size())
     {
-        for (int i = 0; i < n; ++i) f->panCurve[(size_t) i] = (float) jlimit (-1.0, 1.0, edit::valueAtTicks (d.pan, faderTicks[(size_t) i], 0.5) * 2.0 - 1.0);
+        for (int i = 0; i < n; ++i) f->panCurve[(size_t) i] = (float) jlimit (-1.0, 1.0, edit::valueAtTicks (d.pan, faderTicks[(size_t) i], 0.5, d.panHint) * 2.0 - 1.0);
         f->panCurveSamples = n;
     }
     if (f && d.hasMute && n <= (int) f->muteCurve.size())
     {
-        for (int i = 0; i < n; ++i) f->muteCurve[(size_t) i] = edit::valueAtTicks (d.mute, faderTicks[(size_t) i], 0.0) >= 0.5 ? 1 : 0;
+        for (int i = 0; i < n; ++i) f->muteCurve[(size_t) i] = edit::valueAtTicks (d.mute, faderTicks[(size_t) i], 0.0, d.muteHint) >= 0.5 ? 1 : 0;
         f->muteCurveSamples = n;
     }
-    for (auto& [lane, send] : d.sends)
-        if (send && n <= (int) send->curve.size())
+    for (auto& sl : d.sends)
+        if (auto* send = sl.send; send && n <= (int) send->curve.size())
         {
             const auto& ticks = ticksFor (d, send->automationDelay.load(), n);
-            for (int i = 0; i < n; ++i) send->curve[(size_t) i] = (float) (edit::valueAtTicks (lane, ticks[(size_t) i], 0.9) * 66.0 - 60.0);
+            for (int i = 0; i < n; ++i) send->curve[(size_t) i] = (float) (edit::valueAtTicks (sl.lane, ticks[(size_t) i], 0.9, sl.hint) * 66.0 - 60.0);
             send->curveSamples = n;
         }
     // Plug-ins' parameters: each value at each sample, and where a point of the lane
     // falls (the plug-in's block is cut there, so the change lands on that sample).
-    ++drawn;
+    // (`drawn` counts blocks: processBlock moves it on.)
     for (auto& pl : d.params)
     {
         auto* host = pl.host;
+        pl.curve = -1;
         if (! host || ! pl.param || n > host->curveCapacity()) continue;
         if (host->curveOwner != this || host->curveSerial != drawn)
         {
@@ -479,20 +480,39 @@ void TrackSource::drawAutomation (const Data& d, int n)
             if (clock.wrapAt > 0 && clock.wrapAt < n) host->breaks[(size_t) clock.wrapAt] = 1;
         }
         if (host->curveCount >= (int) host->curves.size()) continue;
+        pl.curve = host->curveCount;
         auto& curve = host->curves[(size_t) host->curveCount++];
         curve.param = pl.param;
-        const float now = pl.param->getValue();
         // Read as late as the sound reaching this plug-in: the plug-ins before it (0096).
         const auto& ticks = ticksFor (d, host->automationDelay.load(), n);
-        for (int i = 0; i < n; ++i) curve.values[(size_t) i] = (float) edit::valueAtTicks (pl.lane, ticks[(size_t) i], now);
         const auto& pts = pl.lane.points;
-        size_t next = 0;
+        // The first point after the block's first sample, as a walk from the lane's start
+        // would find it (layer 4: not walked to from the start every block).
+        size_t next = (size_t) (std::upper_bound (pts.begin(), pts.end(), ticks[0], [] (double t, const AutoPoint& p) { return t < (double) p.tick; }) - pts.begin());
         for (int i = 1; i < n; ++i)
         {
             const double a = ticks[(size_t) i - 1], b = ticks[(size_t) i];
             if (b < a) { host->breaks[(size_t) i] = 1; continue; }   // the loop's wrap, or a jump: a break
             while (next < pts.size() && (double) pts[next].tick <= a) ++next;
             if (next < pts.size() && (double) pts[next].tick <= b) host->breaks[(size_t) i] = 1;
+        }
+    }
+    // Each value where a piece of the plug-in's block starts, which is all it's played with
+    // (layer 4: not every sample's), once each plug-in's cuts are all known.
+    for (auto& pl : d.params)
+    {
+        auto* host = pl.host;
+        if (! host || ! pl.param || n > host->curveCapacity() || host->curveOwner != this || host->curveSerial != drawn) continue;
+        if (pl.curve < 0 || pl.curve >= host->curveCount) continue;
+        auto& curve = host->curves[(size_t) pl.curve];
+        const float now = pl.param->getValue();
+        const auto& ticks = ticksFor (d, host->automationDelay.load(), n);
+        for (int from = 0; from < n;)
+        {
+            curve.values[(size_t) from] = (float) edit::valueAtTicks (pl.lane, ticks[(size_t) from], now, pl.hint);
+            int to = jmin (n, from + TimedPlugin::rampPiece);
+            for (int i = from + 1; i < to; ++i) if (host->breaks[(size_t) i] != 0) { to = i; break; }
+            from = to;
         }
     }
     for (auto& pl : d.params) if (pl.host && pl.host->curveOwner == this && pl.host->curveSerial == drawn) pl.host->curveSamples = n;
@@ -555,21 +575,21 @@ void TrackSource::applyAutomation (const Data& d, double seconds)
         for (auto& pl : d.params)
         {
             if (! pl.param) continue;
-            const auto v = (float) edit::valueAt (pl.lane, pl.host ? tickFor (pl.host->automationDelay.load()) : tick, pl.param->getValue());
+            const auto v = (float) edit::valueAtTicks (pl.lane, (double) (pl.host ? tickFor (pl.host->automationDelay.load()) : tick), pl.param->getValue(), pl.hint);
             if (std::abs (v - pl.param->getValue()) > 1.0e-5f) pl.param->setValue (v);
         }
         if (d.fader)
         {
             // Volume lanes run 0-1 over -60..+6 dB; pan over -1..1.
-            d.fader->automatedVolume = d.hasVolume ? (float) (edit::valueAt (d.volume, tick, 0.9) * 66.0 - 60.0)
+            d.fader->automatedVolume = d.hasVolume ? (float) (edit::valueAtTicks (d.volume, (double) tick, 0.9, d.volumeHint) * 66.0 - 60.0)
                                                    : std::numeric_limits<float>::quiet_NaN();
-            d.fader->automatedPan = d.hasPan ? (float) (edit::valueAt (d.pan, tick, 0.5) * 2.0 - 1.0)
+            d.fader->automatedPan = d.hasPan ? (float) (edit::valueAtTicks (d.pan, (double) tick, 0.5, d.panHint) * 2.0 - 1.0)
                                              : std::numeric_limits<float>::quiet_NaN();
-            d.fader->automatedMute = d.hasMute ? (edit::valueAt (d.mute, tick, 0.0) >= 0.5 ? 1 : 0) : -1;
+            d.fader->automatedMute = d.hasMute ? (edit::valueAtTicks (d.mute, (double) tick, 0.0, d.muteHint) >= 0.5 ? 1 : 0) : -1;
         }
         // Send levels run over -60..+6 dB like the fader.
-        for (auto& [lane, send] : d.sends)
-            if (send) send->automatedDb = (float) (edit::valueAt (lane, tick, 0.9) * 66.0 - 60.0);
+        for (auto& sl : d.sends)
+            if (sl.send) sl.send->automatedDb = (float) (edit::valueAtTicks (sl.lane, (double) tick, 0.9, sl.hint) * 66.0 - 60.0);
     }
     else if (d.fader)
     {
@@ -577,7 +597,7 @@ void TrackSource::applyAutomation (const Data& d, double seconds)
         d.fader->automatedVolume = std::numeric_limits<float>::quiet_NaN();
         d.fader->automatedPan = std::numeric_limits<float>::quiet_NaN();
         d.fader->automatedMute = -1;
-        for (auto& [lane, send] : d.sends) if (send) send->automatedDb = std::numeric_limits<float>::quiet_NaN();
+        for (auto& sl : d.sends) if (sl.send) sl.send->automatedDb = std::numeric_limits<float>::quiet_NaN();
     }
 }
 
@@ -585,6 +605,7 @@ void TrackSource::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
 {
     const int n = audio.getNumSamples();
     const Data* d = data.take();
+    ++drawn;   // this block's: curves drawn for a plug-in carry it
     const auto& clock = shared.clock;
 
     // What comes in live: kept when monitoring, recorded when armed.
@@ -689,8 +710,44 @@ void TrackSource::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
         const double v = runners[i].advance (run.mod, mc, level);
         for (size_t t = 0; t < run.params.size() && t < run.mod.targets.size(); ++t)
             if (auto* p = run.params[t])
-                p->setValue ((float) modulation::applied (run.bases[t], v, run.mod.targets[t].amount));
+            {
+                const auto to = (float) modulation::applied (run.bases[t], v, run.mod.targets[t].amount);
+                if (! glide (t < run.hosts.size() ? run.hosts[t] : nullptr, *p, to, n)) p->setValue (to);
+            }
     }
+}
+
+// A modulated parameter taken from where it is to `to` through the block, in the pieces
+// its plug-in is played in (stage 2, layer 4): each piece a step nearer, the last at
+// `to`. Set once a block, a fast modulator was heard as a jump at each block's start.
+// Not when a lane moves it in this block (the lane is played, as before).
+bool TrackSource::glide (TimedPlugin* host, juce::AudioProcessorParameter& p, float to, int n)
+{
+    if (host == nullptr || n <= 1 || n > host->curveCapacity()) return false;
+    if (host->curveOwner != this || host->curveSerial != drawn)
+    {
+        host->curveOwner = this;
+        host->curveSerial = drawn;
+        host->curveCount = 0;
+        std::fill (host->breaks.begin(), host->breaks.begin() + n, (std::uint8_t) 0);
+        const auto& clock = shared.clock;
+        if (clock.playing && clock.wrapAt > 0 && clock.wrapAt < n) host->breaks[(size_t) clock.wrapAt] = 1;
+    }
+    for (int k = 0; k < host->curveCount; ++k)
+        if (host->curves[(size_t) k].param == &p) return false;
+    if (host->curveCount >= (int) host->curves.size()) return false;
+    auto& curve = host->curves[(size_t) host->curveCount++];
+    curve.param = &p;
+    const float from = p.getValue();
+    for (int start = 0; start < n;)
+    {
+        int end = jmin (n, start + TimedPlugin::rampPiece);
+        for (int i = start + 1; i < end; ++i) if (host->breaks[(size_t) i] != 0) { end = i; break; }
+        curve.values[(size_t) start] = end == n ? to : from + (to - from) * (float) end / (float) n;
+        start = end;
+    }
+    host->curveSamples = n;
+    return true;
 }
 
 //==============================================================================

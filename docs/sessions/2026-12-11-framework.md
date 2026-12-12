@@ -494,7 +494,13 @@ which tracks a change remakes (they failed on the old engine: every change
 remade all of them), and a song changed ten times rendering the same as
 one loaded fresh. CI also caught two of mine: Linux wanted `<cstddef>` in
 `Graph.h`, and the file-drop test read the plug-in's state wrongly (the
-drop itself worked). Next: layer 4, automation and modulation.
+drop itself worked). Then layer 4 (asked: "run the rest of the layers for stage 2"): profiled
+the automated song (KalibreBench `--automation`, new): the lanes' search
+for their place every sample was the biggest thing in it, more than the
+synth. Now read on from where they were (a core test: the same to the
+bit), and a plug-in's values only at its pieces' starts: 47.5% to 31% of
+real time. Modulators glide through the block in pieces (a test: a 4 Hz
+LFO's jump 0.033 to 0.001; it failed first). Next: layer 5.
 
 ### Still open in stage 1
 

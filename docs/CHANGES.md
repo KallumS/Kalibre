@@ -72,6 +72,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   JUCE's graph after a change. A song renders the same sample for sample,
   and every node is prepared and released at the same moments as before.
   CI's "own way" pass runs with it.
+- Stage 2, layer 4: automation costs about a third of what it did (128
+  automated tracks: 47% of the processor's time to 31%), and a modulator
+  (an LFO, an envelope) now glides a plug-in's knob through each block
+  instead of jumping once a block: a fast LFO no longer steps.
 - Stage 2, layer 3: a change remakes only what it touched. Moving a note in
   a 2,000-track song brings the engine up to date in 5 ms, not 25; in a
   128-track song about 1 ms. A track added with Kalibre's own graph:

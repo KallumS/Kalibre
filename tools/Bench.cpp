@@ -2,7 +2,7 @@
 // every system (decision 0191, stage 0 of docs/research/OWN-FRAMEWORK.md).
 // What each measure means and how to read it: docs/framework/benchmark.md.
 //
-//   KalibreBench out-folder [--quick | --apart | --changes]
+//   KalibreBench out-folder [--quick | --apart | --changes | --automation [seconds [only]]]
 //
 // Writes out-folder/bench.json (every number, for comparing builds) and
 // out-folder/bench.md (a table, for people and CI's summary). --quick plays
@@ -544,6 +544,17 @@ int main (int argc, char** argv)
     if (argc > 2 && std::strcmp (argv[2], "--apart-long") == 0)   // one long measure, to profile
     {
         audio (r, 64, 64, 20.0, false, true);
+        scratch.deleteRecursively();
+        return 0;
+    }
+    if (argc > 2 && std::strcmp (argv[2], "--automation") == 0)   // only automation's cost, for stage 2's layer 4
+    {
+        const double secs = argc > 3 ? std::atof (argv[3]) : 8.0;
+        if (! (argc > 4 && std::strcmp (argv[4], "only") == 0)) audio (r, 128, 128, secs);   // "only": the automated song alone, to profile
+        audio (r, 128, 128, secs, true);
+        out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --automation, Build " + build + " (" + config + "), "
+                                                                     + SystemStats::getCpuModel()));
+        std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
         scratch.deleteRecursively();
         return 0;
     }
