@@ -331,8 +331,30 @@ long long String::hashCode64() const
     return (long long) h;
 }
 
-int String::compare (const String& other) const { return compareChars (characters(), other.characters(), false); }
-int String::compareIgnoreCase (const String& other) const { return compareChars (characters(), other.characters(), true); }
+namespace
+{
+// compareChars on the bytes themselves when both are plain ASCII, where each
+// byte is its character: the same answer without making a copy of either
+// (names in a map are compared this way thousands of times).
+template <typename View>
+int compareText (const View& a, const View& b, bool ignoreCase, const String& x, const String& y)
+{
+    if (! (asciiOnly (a) && asciiOnly (b))) return compareChars (x.characters(), y.characters(), ignoreCase);
+    for (std::size_t i = 0;; ++i)
+    {
+        const char32_t c1 = i < a.size() ? (unsigned char) a[i] : 0, c2 = i < b.size() ? (unsigned char) b[i] : 0;
+        if (c1 != c2)
+        {
+            const auto p = ignoreCase ? up (c1) : c1, q = ignoreCase ? up (c2) : c2;
+            if (p != q) return p < q ? -1 : 1;
+        }
+        if (c1 == 0) return 0;
+    }
+}
+} // namespace
+
+int String::compare (const String& other) const { return compareText (bytesOf (text), bytesOf (other.text), false, *this, other); }
+int String::compareIgnoreCase (const String& other) const { return compareText (bytesOf (text), bytesOf (other.text), true, *this, other); }
 bool String::equalsIgnoreCase (const String& other) const { return text == other.text || compareIgnoreCase (other) == 0; }
 
 int String::compareNatural (const String& other, bool isCaseSensitive) const

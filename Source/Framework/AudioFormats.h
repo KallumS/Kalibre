@@ -18,7 +18,9 @@
 #include "Files.h"
 #include "Text.h"
 
+#include <bit>
 #include <cstdint>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <string>
@@ -49,6 +51,13 @@ public:
     static std::unique_ptr<Reader> wavFromBytes (std::string bytes);
     static std::unique_ptr<Reader> aiffFromBytes (std::string bytes);
 
+    // The file mapped into memory instead of read through a stream (layer 3):
+    // samples are converted straight from the map, nothing copied first, and
+    // only the parts read are ever loaded from the disk. The same answers as
+    // open(); nullptr for what open() refuses, and for an empty file.
+    static std::unique_ptr<Reader> openMapped (const File& file);
+    bool isMapped() const noexcept;
+
     ~Reader();
 
     String formatName;                // "WAV file" or "AIFF file", JUCE's names
@@ -67,13 +76,66 @@ public:
     bool read (float* const* dest, int numDestChannels, long long startSample, int numSamples,
                bool fillLeftoverChannelsWithCopies = false);
 
-    struct Source;   // where the bytes come from: a file or memory
+    // The lowest and highest sample of each channel over a stretch, for
+    // waveforms, as JUCE's AudioFormatReader::readMaxLevels gives them
+    // (silence before the start and past the end counts; nothing read gives 0 and 0).
+    struct Levels { float lowest = 0, highest = 0; };
+    void readMaxLevels (long long startSample, long long numSamples, Levels* results, int numChannelsToRead);
+
+    struct Source;   // where the bytes come from: a file, memory, or a mapped file
 
 private:
     Reader();
+    static std::unique_ptr<Reader> makeFrom (std::unique_ptr<Source>, int kinds);
     static std::unique_ptr<Reader> make (std::unique_ptr<Source>, int kinds);
 
+    // The frames from one sample on, from the map where they're all there,
+    // otherwise read into scratch (zeroes past the file's end).
+    const unsigned char* framesAt (long long sample, int frames, std::vector<unsigned char>& scratch);
+    // Calls fn with the decoder for this file's depth and byte order, which
+    // widens one sample to 32 bits as JUCE's AudioData types do (floats: their
+    // bits), so the choice is made once per stretch, not once per sample.
+    template <typename Fn>
+    void withDecoder (Fn&& fn) const
+    {
+        // Whole words loaded at once (memcpy), their bytes swapped when the
+        // file's order isn't the machine's.
+        auto load16 = [] (const unsigned char* p, bool little)
+        {
+            uint16_t u;
+            std::memcpy (&u, p, 2);
+            if (little != (std::endian::native == std::endian::little)) u = (uint16_t) ((u >> 8) | (u << 8));
+            return u;
+        };
+        auto load32 = [] (const unsigned char* p, bool little)
+        {
+            uint32_t u;
+            std::memcpy (&u, p, 4);
+            if (little != (std::endian::native == std::endian::little))
+                u = (u >> 24) | ((u >> 8) & 0xff00u) | ((u << 8) & 0xff0000u) | (u << 24);
+            return u;
+        };
+        auto le16 = [load16] (const unsigned char* p) { return (int32_t) ((uint32_t) load16 (p, true) << 16); };
+        auto be16 = [load16] (const unsigned char* p) { return (int32_t) ((uint32_t) load16 (p, false) << 16); };
+        auto le24 = [] (const unsigned char* p) { return (int32_t) (((uint32_t) p[0] | ((uint32_t) p[1] << 8) | ((uint32_t) p[2] << 16)) << 8); };
+        auto be24 = [] (const unsigned char* p) { return (int32_t) (((uint32_t) p[2] | ((uint32_t) p[1] << 8) | ((uint32_t) p[0] << 16)) << 8); };
+        auto le32 = [load32] (const unsigned char* p) { return (int32_t) load32 (p, true); };
+        auto be32 = [load32] (const unsigned char* p) { return (int32_t) load32 (p, false); };
+        auto signed8 = [] (const unsigned char* p) { return (int32_t) ((uint32_t) p[0] << 24); };
+        auto unsigned8 = [] (const unsigned char* p) { return (int32_t) ((uint32_t) (unsigned char) (p[0] - 128) << 24); };
+        switch (bitsPerSample)
+        {
+            case 8:  if (isAiff) fn (signed8); else fn (unsigned8); break;
+            case 16: if (littleEndian) fn (le16); else fn (be16); break;
+            case 24: if (littleEndian) fn (le24); else fn (be24); break;
+            default: if (littleEndian) fn (le32); else fn (be32); break;
+        }
+    }
+
     std::unique_ptr<Source> source;
+    const unsigned char* mappedBytes = nullptr;   // the whole file, when it's mapped
+    long long mappedSize = 0;
+    std::vector<unsigned char> scratch;
     long long dataStart = 0;
     int bytesPerFrame = 0;
     bool littleEndian = true;

@@ -44,7 +44,7 @@ as in stages 1 to 3:
    from `afconvert`. Measured on each: how long JUCE takes to open it,
    read it all, and read a second from the middle; how long a song of 200
    clips takes to load; how long the arrangement's waveforms take to draw.
-2. **`kf::audio`: WAV and AIFF of its own** (`Source/Framework/AudioFiles.*`,
+2. **`kf::audio`: WAV and AIFF of its own** (`Source/Framework/AudioFormats.*`,
    no JUCE): a reader that gives `float` samples, as JUCE's do, from every
    kind JUCE reads, and the same metadata under the same names (JUCE's
    `metadataValues`, which Kalibre's tempo and loop code reads); a writer
@@ -99,7 +99,7 @@ reads nothing from disk (samples are read before they're played, as now).
   times reading them. One thing learned: JUCE writes a 32-bit WAV as float
   unless whole numbers are asked for, so the set's "32-bit" WAVs are float.
 - Layer 2 (12 December): `kf::audio`, Kalibre's own WAV and AIFF reader
-  and writer (`Source/Framework/AudioFiles.*`, `docs/framework/audio-files.md`),
+  and writer (`Source/Framework/AudioFormats.*`, `docs/framework/audio-files.md`),
   each step following JUCE 9.0.5's. Proved: every WAV and AIFF in the set
   and 3000 made-up ones, whole and damaged, read the same (header, every
   tag, every float bit for bit); 20,000 made-up tag texts become the same
@@ -111,4 +111,19 @@ reads nothing from disk (samples are read before they're played, as now).
   its Ogg reader; Kalibre's waits for layer 4), and ASWG's iXML isn't
   written (Kalibre never writes it). JUCE 9 joins UTF-16 surrogates only
   as a true pair, unlike older JUCE: the text test found it first.
+- Layer 3 (12 December): `Reader::openMapped`, the same reader on the file
+  mapped into memory (`mmap`, or `MapViewOfFile` on Windows), so samples
+  become floats straight from the file's bytes; and `readMaxLevels`, the
+  waveform scan. Proved: 411 files (the set and 300 made-up ones, whole and
+  damaged) read the same mapped as through JUCE's ordinary reader, and
+  every one of 400 stretches' levels is the same. Release, on the Mac:
+  reading the set whole 10.2 ms against JUCE's 19.8 (Kalibre's way today),
+  a second from each middle 5.0 against 10.0, the waveform scan 10.6
+  against 31.2, opening 167 ms against 342. JUCE's own mapped scan is 3%
+  quicker but leaves out silence past the end, so isn't the same answer.
+  Found on the way: a damaged file claiming thousands of cue points took a
+  second to open, as `kf::String` compared names by copying them; plain
+  ASCII is now compared as bytes. And the files were renamed
+  `AudioFormats.*`: `Source/Engine/AudioFiles.h` already had the name, and
+  a Release build picked the wrong one.
 

@@ -135,3 +135,4 @@ takes a fast path for length, `indexOf` and `startsWith`.
 - 12 December 2026, Build 0 (local): `<<` builds a message as JUCE's does (layer 6, the song files).
 - 12 December 2026, Build 0 (local): `kf::join`, once private to `Files.cpp` (layer 6, the browser's patches).
 - 12 December 2026, Build 0 (local): JUCE's text + kf's is kf's (layer 6, the Controller).
+- 12 December 2026, Build 0 (local): `compare` and `compareIgnoreCase` work on the bytes when both texts are plain ASCII, with the same answers, instead of copying both into characters first: a map keyed by text (`kf::audio::Metadata`) filled 8 times faster (0195, layer 3).

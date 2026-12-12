@@ -12,7 +12,7 @@
 
 #include "Check.h"
 
-#include "AudioFiles.h"
+#include "AudioFormats.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -607,4 +607,119 @@ TEST ("audio files (0195, layer 2): Kalibre's own writer writes WAV and AIFF byt
     CHECK (counts.juceWrote > 2500);
     CHECK (counts.withTags > 1000);
     CHECK_EQ (differ, 0);
+}
+
+//==============================================================================
+// Layer 3: read from the file mapped into memory, the same answers, timed.
+
+namespace
+{
+// The Sounds tab's waveform scan (LibraryScanner): the loudest of each of
+// 400 stretches, compared stretch by stretch.
+std::string levelsDiffer (AudioFormatReader& j, kf::audio::Reader& k)
+{
+    const int channels = (int) jmin<unsigned int> (2, j.numChannels);
+    const auto total = j.lengthInSamples;
+    for (int i = 0; i < 400; ++i)
+    {
+        const auto from = total * i / 400 - (i == 399 ? 50 : 0);
+        const auto count = total * (i + 1) / 400 - from + (i == 399 ? 100 : 0);   // past the end, too
+        juce::Range<float> a[2];
+        kf::audio::Reader::Levels b[2];
+        j.readMaxLevels (from, count, a, channels);
+        k.readMaxLevels (from, count, b, channels);
+        for (int c = 0; c < channels; ++c)
+            if (a[c].getStart() != b[c].lowest || a[c].getEnd() != b[c].highest)
+                return "levels of stretch " + std::to_string (i) + ", channel " + std::to_string (c) + ": JUCE "
+                     + std::to_string (a[c].getStart()) + " to " + std::to_string (a[c].getEnd()) + ", kf "
+                     + std::to_string (b[c].lowest) + " to " + std::to_string (b[c].highest);
+    }
+    return {};
+}
+} // namespace
+
+TEST ("audio files (0195, layer 3): every WAV and AIFF read from the file mapped into memory gives what JUCE's reader gives, waveform levels too, and is timed")
+{
+    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set 3");
+    auto set = writeTestSet (folder);
+
+    // Made-up files, whole and damaged, on disk this time so they can be mapped.
+    std::mt19937 rng (19504);
+    for (int n = 0; n < 300; ++n)
+    {
+        const bool asAiff = n % 3 == 2;
+        const auto bytes = madeUp (rng, asAiff);
+        if (bytes.empty()) continue;   // settings JUCE's writer refused
+        const auto f = folder.getChildFile ("made-up-" + String (n) + (asAiff ? ".aiff" : ".wav"));
+        f.replaceWithData (bytes.data(), bytes.size());
+        set.push_back ({ f, 0, 0, 0, 0, true });
+    }
+
+    WavAudioFormat wav;
+    AiffAudioFormat aiff;
+    int compared = 0, mapped = 0, mismatched = 0;
+    struct Times { double juce = 0, juceMapped = 0, kf = 0, kfMapped = 0; };
+    Times whole, middle, waveform;
+    double juceOpen = 0, kfOpen = 0;
+    for (auto& m : set)
+    {
+        const bool isWav = m.file.hasFileExtension ("wav"), isAiff = m.file.hasFileExtension ("aiff");
+        if (! isWav && ! isAiff) continue;
+        ++compared;
+        AudioFormat& format = isWav ? static_cast<AudioFormat&> (wav) : aiff;
+
+        auto clock = std::chrono::steady_clock::now();
+        std::unique_ptr<AudioFormatReader> j (format.createReaderFor (m.file.createInputStream().release(), true));
+        juceOpen += msSince (clock);
+        clock = std::chrono::steady_clock::now();
+        auto k = kf::audio::Reader::openMapped (m.file);
+        kfOpen += msSince (clock);
+        if (k != nullptr && ! k->isMapped()) { ++mismatched; std::printf ("    %s: opened but not mapped\n", m.file.getFileName().toRawUTF8()); }
+        if (k != nullptr && k->formatName.toStdString() != (isWav ? "WAV file" : "AIFF file")) k.reset();   // a WAV named .aiff: as JUCE's one format would
+        if (k != nullptr) ++mapped;
+
+        auto d = compareReaders (j.get(), k.get(), true, bytesOf (m.file));
+        if (d.empty() && j != nullptr && k != nullptr && j->lengthInSamples > 0 && j->lengthInSamples < 20'000'000
+            && (j->getFormatName() != "AIFF file" || bytesOf (m.file).find ("SSND") != std::string::npos))
+            d = levelsDiffer (*j, *k);
+        if (! d.empty() && ++mismatched <= 20) std::printf ("    %s: %s\n", m.file.getFileName().toRawUTF8(), d.c_str());
+
+        // Timed on the test set's whole files: each way read whole, a second
+        // from the middle, and the waveform scan.
+        if (m.damaged || j == nullptr || k == nullptr) continue;
+        std::unique_ptr<MemoryMappedAudioFormatReader> jm (isWav ? wav.createMemoryMappedReader (m.file) : aiff.createMemoryMappedReader (m.file));
+        auto ks = kf::audio::Reader::open (m.file);
+        if (jm == nullptr || ks == nullptr) continue;
+        const int frames = (int) j->lengthInSamples, chans = (int) j->numChannels;
+        AudioBuffer<float> buffer (chans, frames);
+        auto time = [&] (auto&& fn) { const auto t0 = std::chrono::steady_clock::now(); fn(); return msSince (t0); };
+        whole.juce += time ([&] { j->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        whole.juceMapped += time ([&] { jm->mapEntireFile(); jm->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        whole.kf += time ([&] { ks->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        whole.kfMapped += time ([&] { k->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        const int second = jmin (frames / 2, (int) j->sampleRate);
+        middle.juce += time ([&] { j->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+        middle.juceMapped += time ([&] { jm->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+        middle.kf += time ([&] { ks->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+        middle.kfMapped += time ([&] { k->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+        const int levelChannels = jmin (2, chans);
+        auto scan = [&] (auto& reader, auto* levels)
+        {
+            for (int i = 0; i < 400; ++i) reader.readMaxLevels ((int64) frames * i / 400, (int64) frames * (i + 1) / 400 - (int64) frames * i / 400, levels, levelChannels);
+        };
+        juce::Range<float> jr[2];
+        kf::audio::Reader::Levels kr[2];
+        waveform.juce += time ([&] { scan (*j, jr); });
+        waveform.juceMapped += time ([&] { scan (*jm, jr); });
+        waveform.kf += time ([&] { scan (*ks, kr); });
+        waveform.kfMapped += time ([&] { scan (*k, kr); });
+    }
+    std::printf ("    %d files compared, %d mapped by kf, %d differ; opening: JUCE %.2f ms, kf mapped %.2f ms\n", compared, mapped, mismatched, juceOpen, kfOpen);
+    for (auto [name, t] : { std::pair<const char*, Times> { "read whole", whole }, { "a second from the middle", middle }, { "waveform scan", waveform } })
+        std::printf ("    %-26s JUCE %8.1f ms   JUCE mapped %8.1f ms   kf %8.1f ms   kf mapped %8.1f ms\n", name, t.juce, t.juceMapped, t.kf, t.kfMapped);
+    CHECK (compared > 400);
+    CHECK (mapped > 300);
+    CHECK_EQ (mismatched, 0);
+    CHECK (whole.kfMapped < whole.juce);
+    folder.deleteRecursively();
 }

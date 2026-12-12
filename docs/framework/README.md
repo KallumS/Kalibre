@@ -51,7 +51,7 @@ judged against those five, and each has measures in the
 | Files and folders (stage 3) | [files.md](files.md) | `Source/Framework/Files.*` | Kalibre's own, no JUCE (0194, layer 3); proved against JUCE's `File`; not used by any file yet |
 | Threads, timers and messages (stage 3) | [threads.md](threads.md) | `Source/Framework/Threads.*`, `Source/Framework/Messages.*` | Kalibre's own, no JUCE (0194, layer 4); proved against JUCE's; on JUCE's message loop until Kalibre has its own window; not used by any file yet |
 | XML, JSON, base 64 and device state (stage 3) | [xml-json.md](xml-json.md) | `Source/Framework/XmlElement.*`, `Source/Framework/Json.*`, `Source/Framework/Tree.*`, `Source/Framework/Base64.*` | Kalibre's own, no JUCE (0194, layers 5 and 6); proved byte for byte against JUCE's `XmlElement`, `ValueTree`, `JSON`, `MemoryBlock` and `Base64`; every built-in device's state uses it |
-| Audio files: WAV and AIFF (stage 4) | [audio-files.md](audio-files.md) | `Source/Framework/AudioFiles.*` | Kalibre's own, no JUCE (0195, layer 2); proved against JUCE's readers and writers, sample for sample and byte for byte; not used by any file yet |
+| Audio files: WAV and AIFF (stage 4) | [audio-files.md](audio-files.md) | `Source/Framework/AudioFormats.*` | Kalibre's own, no JUCE (0195, layers 2 and 3); proved against JUCE's readers and writers, sample for sample and byte for byte; reads mapped files 2 to 3 times faster than Kalibre does now; not used by any file yet |
 | The graph's shape (stage 2) | [graph.md](graph.md) | `Source/Framework/Graph.*` | Kalibre's own, no JUCE (0193, layer 1); in use by the parallel graph; JUCE's graph still holds the nodes |
 
 As stages start, a row is added here for each part.

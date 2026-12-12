@@ -8,7 +8,7 @@
     this. The comments say where JUCE's own behaviour is the reason.
 */
 
-#include "AudioFiles.h"
+#include "AudioFormats.h"
 
 #include <algorithm>
 #include <array>
@@ -20,6 +20,21 @@
 #include <vector>
 
 #include "XmlElement.h"
+
+#ifdef _WIN32
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+#else
+ #include <fcntl.h>
+ #include <sys/mman.h>
+ #include <sys/stat.h>
+ #include <unistd.h>
+#endif
 
 namespace kf::audio
 {
@@ -165,6 +180,7 @@ struct Reader::Source
     bool clamps = false;
 
     virtual int readAt (long long at, void* dest, int numBytes) = 0;
+    virtual const unsigned char* mapped() const { return nullptr; }   // the whole file, when it's mapped
 
     int read (void* dest, int numBytes)
     {
@@ -280,6 +296,63 @@ std::unique_ptr<Reader::Source> openFile (const File& f)
     if (handle == nullptr) return nullptr;
     return std::make_unique<FileSource> (handle);
 }
+
+// The file mapped into memory, read-only: the operating system loads the
+// pages read, and nothing is copied into Kalibre's own memory first.
+struct MappedSource final : Reader::Source
+{
+    ~MappedSource() override
+    {
+       #ifdef _WIN32
+        if (view != nullptr) UnmapViewOfFile (view);
+        if (mapping != nullptr) CloseHandle (mapping);
+        if (handle != INVALID_HANDLE_VALUE) CloseHandle (handle);
+       #else
+        if (view != nullptr) munmap (const_cast<unsigned char*> (view), (size_t) total);
+       #endif
+    }
+
+    static std::unique_ptr<MappedSource> map (const File& f)
+    {
+        auto s = std::make_unique<MappedSource>();
+       #ifdef _WIN32
+        s->handle = CreateFileW (f.toPath().c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                 nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (s->handle == INVALID_HANDLE_VALUE) return nullptr;
+        LARGE_INTEGER size {};
+        if (! GetFileSizeEx (s->handle, &size) || size.QuadPart <= 0) return nullptr;
+        s->total = (long long) size.QuadPart;
+        s->mapping = CreateFileMappingW (s->handle, nullptr, PAGE_READONLY, 0, 0, nullptr);
+        if (s->mapping == nullptr) return nullptr;
+        s->view = static_cast<const unsigned char*> (MapViewOfFile (s->mapping, FILE_MAP_READ, 0, 0, 0));
+        if (s->view == nullptr) return nullptr;
+       #else
+        const int fd = ::open (f.toPath().c_str(), O_RDONLY);
+        if (fd < 0) return nullptr;
+        struct stat st {};
+        if (fstat (fd, &st) != 0 || st.st_size <= 0) { ::close (fd); return nullptr; }
+        s->total = (long long) st.st_size;
+        void* v = mmap (nullptr, (size_t) st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+        ::close (fd);   // the map keeps the file
+        if (v == MAP_FAILED) return nullptr;
+        s->view = static_cast<const unsigned char*> (v);
+       #endif
+        return s;
+    }
+
+    int readAt (long long at, void* dest, int n) override
+    {
+        std::memcpy (dest, view + at, (size_t) n);
+        return n;
+    }
+
+    const unsigned char* mapped() const override { return view; }
+
+    const unsigned char* view = nullptr;
+   #ifdef _WIN32
+    HANDLE handle = INVALID_HANDLE_VALUE, mapping = nullptr;
+   #endif
+};
 
 constexpr int chunk (const char* n)
 {
@@ -492,6 +565,15 @@ enum Kinds { wavKind = 1, aiffKind = 2 };
 std::unique_ptr<Reader> Reader::open (const File& f)          { return make (openFile (f), wavKind | aiffKind); }
 std::unique_ptr<Reader> Reader::openWav (const File& f)       { return make (openFile (f), wavKind); }
 std::unique_ptr<Reader> Reader::openAiff (const File& f)      { return make (openFile (f), aiffKind); }
+std::unique_ptr<Reader> Reader::openMapped (const File& f)
+{
+    auto mapped = MappedSource::map (f);
+    if (mapped == nullptr) return nullptr;
+    return make (std::move (mapped), wavKind | aiffKind);
+}
+
+bool Reader::isMapped() const noexcept { return mappedBytes != nullptr; }
+
 std::unique_ptr<Reader> Reader::fromBytes (std::string b)     { return make (std::make_unique<MemorySource> (std::move (b)), wavKind | aiffKind); }
 std::unique_ptr<Reader> Reader::wavFromBytes (std::string b)  { return make (std::make_unique<MemorySource> (std::move (b)), wavKind); }
 std::unique_ptr<Reader> Reader::aiffFromBytes (std::string b) { return make (std::make_unique<MemorySource> (std::move (b)), aiffKind); }
@@ -499,6 +581,17 @@ std::unique_ptr<Reader> Reader::aiffFromBytes (std::string b) { return make (std
 std::unique_ptr<Reader> Reader::make (std::unique_ptr<Source> in, int kinds)
 {
     if (in == nullptr) return nullptr;
+    auto r = makeFrom (std::move (in), kinds);
+    if (r != nullptr && r->source->mapped() != nullptr)
+    {
+        r->mappedBytes = r->source->mapped();   // asked once, not on every read
+        r->mappedSize = r->source->total;
+    }
+    return r;
+}
+
+std::unique_ptr<Reader> Reader::makeFrom (std::unique_ptr<Source> in, int kinds)
+{
 
     auto valid = [] (const Reader& r)
     {
@@ -938,6 +1031,152 @@ std::unique_ptr<Reader> Reader::make (std::unique_ptr<Source> in, int kinds)
 
 //==============================================================================
 
+const unsigned char* Reader::framesAt (long long sample, int frames, std::vector<unsigned char>& into)
+{
+    const long long at = dataStart + sample * bytesPerFrame;
+    const long long want = (long long) frames * bytesPerFrame;
+    if (mappedBytes != nullptr && at >= 0 && at + want <= mappedSize)
+        return mappedBytes + at;
+
+    into.resize ((size_t) want);
+    source->setPosition (at);
+    const int got = std::max (0, source->read (into.data(), (int) want));
+    if (got < want) std::fill (into.begin() + got, into.end(), (unsigned char) 0);
+    return into.data();
+}
+
+void Reader::readMaxLevels (long long start, long long numSamples, Levels* results, int channels)
+{
+    for (int i = 0; i < channels; ++i) results[i] = {};
+    if (numSamples <= 0 || channels <= 0) return;
+
+    if (channels > (int) numChannels)
+    {
+        // More channels than the file has: through read(), as JUCE does.
+        std::vector<float> floats ((size_t) channels * 4096);
+        std::vector<float*> dest ((size_t) channels);
+        for (int c = 0; c < channels; ++c) dest[(size_t) c] = floats.data() + (size_t) c * 4096;
+        bool first = true;
+        while (numSamples > 0)
+        {
+            const int n = (int) std::min<long long> (numSamples, 4096);
+            read (dest.data(), channels, start, n);
+            for (int c = 0; c < channels; ++c)
+            {
+                const float* d = dest[(size_t) c];
+                float lo = d[0], hi = d[0];
+                for (int i = 1; i < n; ++i) { lo = std::min (lo, d[i]); hi = std::max (hi, d[i]); }
+                hi = std::max (lo, hi);
+                auto& r = results[c];
+                if (first) r = { lo, hi };
+                else r = { std::min (r.lowest, lo), std::max (r.highest, hi) };
+            }
+            first = false;
+            numSamples -= n;
+            start += n;
+        }
+        return;
+    }
+
+    if (usesFloatingPointData)
+    {
+        // Floats straight from the bytes, in JUCE's blocks of up to 4096 and
+        // its order (each block's first sample starts its range, silence
+        // outside the file is 0), so even NaN lands where JUCE's would.
+        const int blockSize = (int) std::min<long long> (numSamples, 4096);
+        const int bytesPerSample = (int) bitsPerSample / 8;
+        bool first = true;
+        withDecoder ([&] (auto decode)
+        {
+            while (numSamples > 0)
+            {
+                const int n = (int) std::min<long long> (numSamples, blockSize);
+                const long long from = std::clamp (start, 0LL, (long long) lengthInSamples);
+                const long long to = std::clamp (start + n, 0LL, (long long) lengthInSamples);
+                const unsigned char* bytes = to > from ? framesAt (from, (int) (to - from), scratch) : nullptr;
+                for (int c = 0; c < channels; ++c)
+                {
+                    // The block in order: silence before the file, the file's
+                    // samples, silence after it. min and max with 0 again
+                    // change nothing, so each silence counts once.
+                    auto floatAt = [&] (long long at)
+                    {
+                        const auto bits = (uint32_t) decode (bytes + (at - from) * bytesPerFrame + c * bytesPerSample);
+                        float f;
+                        std::memcpy (&f, &bits, 4);
+                        return f;
+                    };
+                    const long long end = start + n;
+                    float lo = start < from || to <= start ? 0.0f : floatAt (start), hi = lo;
+                    auto take = [&lo, &hi] (float v) { lo = std::min (lo, v); hi = std::max (hi, v); };
+                    if (start + 1 < from) take (0.0f);
+                    const unsigned char* p = bytes != nullptr ? bytes + c * bytesPerSample : nullptr;
+                    for (long long at = std::max (from, start + 1); at < to; ++at)
+                    {
+                        const auto bits = (uint32_t) decode (p + (at - from) * bytesPerFrame);
+                        float v;
+                        std::memcpy (&v, &bits, 4);
+                        take (v);
+                    }
+                    if (std::max (to, start + 1) < end) take (0.0f);
+                    hi = std::max (lo, hi);
+                    auto& r = results[c];
+                    if (first) r = { lo, hi };
+                    else r = { std::min (r.lowest, lo), std::max (r.highest, hi) };
+                }
+                first = false;
+                numSamples -= n;
+                start += n;
+            }
+        });
+        return;
+    }
+
+    // Whole numbers: the lowest and highest straight from the bytes, then
+    // made floats as JUCE makes them (int / INT_MAX as a float, 2^31). Any
+    // of the stretch before the start or past the end is silence, a 0.
+    const long long from = std::max (0LL, start), to = std::min ((long long) lengthInSamples, start + numSamples);
+    const bool silenceToo = from > start || to < start + numSamples;
+    // Room on the stack for the usual few channels, so a waveform's hundreds
+    // of calls allocate nothing.
+    int32_t loRoom[16], hiRoom[16];
+    std::vector<int32_t> loMore, hiMore;
+    if (channels > 16) { loMore.resize ((size_t) channels); hiMore.resize ((size_t) channels); }
+    int32_t* lo = channels > 16 ? loMore.data() : loRoom;
+    int32_t* hi = channels > 16 ? hiMore.data() : hiRoom;
+    std::fill (lo, lo + channels, silenceToo ? 0 : std::numeric_limits<int32_t>::max());
+    std::fill (hi, hi + channels, silenceToo ? 0 : std::numeric_limits<int32_t>::min());
+    const int bytesPerSample = (int) bitsPerSample / 8;
+    withDecoder ([&] (auto decode)
+    {
+        for (long long at = from; at < to;)
+        {
+            const int frames = (int) std::min<long long> (to - at, isMapped() ? 65536 : 4096);
+            const unsigned char* bytes = framesAt (at, frames, scratch);
+            for (int c = 0; c < channels; ++c)
+            {
+                const unsigned char* p = bytes + c * bytesPerSample;
+                int32_t l = lo[(size_t) c], h = hi[(size_t) c];
+                for (int i = 0; i < frames; ++i, p += bytesPerFrame)
+                {
+                    const int32_t v = decode (p);
+                    l = std::min (l, v);
+                    h = std::max (h, v);
+                }
+                lo[(size_t) c] = l;
+                hi[(size_t) c] = h;
+            }
+            at += frames;
+        }
+    });
+    constexpr float maxInt = (float) std::numeric_limits<int>::max();
+    for (int c = 0; c < channels; ++c)
+    {
+        const float l = (float) lo[(size_t) c] / maxInt, h = (float) hi[(size_t) c] / maxInt;
+        results[c] = { l, std::max (l, h) };
+    }
+}
+
 bool Reader::read (float* const* dest, int numDestChannels, long long startSample, int numSamples, bool fillLeftover)
 {
     if (numDestChannels <= 0) return false;
@@ -970,52 +1209,38 @@ bool Reader::read (float* const* dest, int numDestChannels, long long startSampl
 
     if (toRead > 0)
     {
-        source->setPosition (dataStart + startSample * bytesPerFrame);
         constexpr int blockFrames = 4096;
-        std::vector<unsigned char> block ((size_t) blockFrames * (size_t) bytesPerFrame);
         const int bytesPerSample = (int) bitsPerSample / 8;
         constexpr float scale = 1.0f / 2147483648.0f;   // JUCE's 1.0f / (float) 0x7fffffff, which rounds to 2^31
 
         while (toRead > 0)
         {
-            const int frames = std::min (blockFrames, toRead);
-            const int want = frames * bytesPerFrame;
-            const int got = std::max (0, source->read (block.data(), want));
-            if (got < want) std::fill (block.begin() + got, block.begin() + want, (unsigned char) 0);
+            const int frames = isMapped() ? toRead : std::min (blockFrames, toRead);
+            const unsigned char* frameBytes = framesAt (startSample, frames, scratch);
 
-            for (int ch = 0; ch < numRead; ++ch)
+            withDecoder ([&] (auto decode)
             {
-                float* out = dest[ch];
-                if (out == nullptr) continue;
-                out += offset;
-                const unsigned char* p = block.data() + ch * bytesPerSample;
-
-                if (usesFloatingPointData)
+                for (int ch = 0; ch < numRead; ++ch)
                 {
-                    for (int i = 0; i < frames; ++i, p += bytesPerFrame)
-                    {
-                        const uint32_t bits = littleEndian ? le32 (p) : ((uint32_t) p[0] << 24) | ((uint32_t) p[1] << 16) | ((uint32_t) p[2] << 8) | p[3];
-                        std::memcpy (out + i, &bits, 4);
-                    }
-                    continue;
-                }
+                    float* out = dest[ch];
+                    if (out == nullptr) continue;
+                    out += offset;
+                    const unsigned char* p = frameBytes + ch * bytesPerSample;
 
-                for (int i = 0; i < frames; ++i, p += bytesPerFrame)
-                {
-                    int32_t v;
-                    switch (bitsPerSample)
-                    {
-                        case 8:  v = (int32_t) ((uint32_t) (isAiff ? p[0] : (unsigned char) (p[0] - 128)) << 24); break;
-                        case 16: v = (int32_t) ((uint32_t) (littleEndian ? le16 (p) : be16 (p)) << 16); break;
-                        case 24: v = (int32_t) ((littleEndian ? ((uint32_t) p[0] | ((uint32_t) p[1] << 8) | ((uint32_t) p[2] << 16))
-                                                              : ((uint32_t) p[2] | ((uint32_t) p[1] << 8) | ((uint32_t) p[0] << 16))) << 8); break;
-                        default: v = (int32_t) (littleEndian ? le32 (p) : ((uint32_t) p[0] << 24) | ((uint32_t) p[1] << 16) | ((uint32_t) p[2] << 8) | p[3]); break;
-                    }
-                    out[i] = (float) v * scale;
+                    if (usesFloatingPointData)
+                        for (int i = 0; i < frames; ++i, p += bytesPerFrame)
+                        {
+                            const auto bits = (uint32_t) decode (p);
+                            std::memcpy (out + i, &bits, 4);
+                        }
+                    else
+                        for (int i = 0; i < frames; ++i, p += bytesPerFrame)
+                            out[i] = (float) decode (p) * scale;
                 }
-            }
+            });
 
             offset += frames;
+            startSample += frames;
             toRead -= frames;
         }
     }

@@ -1,8 +1,8 @@
-// kf::audio (decision 0195, layer 2 of stage 4): Kalibre's own WAV and AIFF
+// kf::audio, Source/Framework/AudioFormats.h (decision 0195, layer 2 of stage 4): Kalibre's own WAV and AIFF
 // reader and writer, on their own. Against JUCE's, file by file and byte for
 // byte: Tests/App/TestOwnAudioFiles.cpp.
 #include "Check.h"
-#include "AudioFiles.h"
+#include "AudioFormats.h"
 
 #include <cmath>
 #include <cstring>
@@ -122,4 +122,5 @@ TEST ("audio files: what isn't a WAV or AIFF, or is only the start of one, is re
     CHECK (kf::audio::Reader::fromBytes ("hello, world, this is not audio") == nullptr);
     CHECK (kf::audio::Reader::fromBytes (std::string ("RIFF\x04\0\0\0WAVE", 12)) == nullptr);
     CHECK (kf::audio::Reader::open (kf::File ("/no/such/folder/sound.wav")) == nullptr);
+    CHECK (kf::audio::Reader::openMapped (kf::File ("/no/such/folder/sound.wav")) == nullptr);
 }

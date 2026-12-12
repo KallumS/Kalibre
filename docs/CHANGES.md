@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- Kalibre's own reader reads WAV and AIFF straight from the file mapped
+  into memory, and finds waveform levels (stage 4 layer 3, 0195): the same
+  samples and levels as today, 2 to 3 times faster. Nothing uses it yet.
+- Kalibre's text compares plain-letter names without copying them, so a
+  damaged sound file full of markers opens in a tenth of the time.
 - Kalibre's own WAV and AIFF reader and writer (stage 4 layer 2, decision
   0195): every file in the test set, and thousands made up by chance,
   read the same as with JUCE, tag for tag and sample for sample, and
