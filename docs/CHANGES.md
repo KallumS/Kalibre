@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- A core test of the timers asked for at least 60 ticks a second from a
+  10 ms timer; CI's busy Mac gave 25 (a command-line program's waits run
+  late there, as they do for JUCE's). It now checks the timers tick again
+  and again and never too fast; the rate against JUCE's stays in the app's
+  side-by-side test.
 - Kalibre's own framework, stage 3, layer 5: XML, JSON and device state
   without JUCE (`kf::XmlElement`, `kf::json`, `kf::ValueTree`), written
   and read byte for byte as JUCE's, so every song, setting and preset

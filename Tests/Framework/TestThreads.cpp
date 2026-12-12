@@ -204,8 +204,13 @@ TEST ("timers: each calls back about as often as asked, on the message thread, a
     CHECK (fast.isTimerRunning());
     messages::runDispatchLoopUntil (1000);
     std::printf ("  in a second: every 10 ms %d times, every 50 ms %d, three %d\n", fast.count, slow.count, three.count);
-    CHECK (fast.count >= 60 && fast.count <= 101);
-    CHECK (slow.count >= 14 && slow.count <= 21);
+    // How often is the system's to say: a command-line program's 10 ms wait takes about 12 ms
+    // on a Mac (84 a second here), and CI's busy Mac gave 25 (Build of 075cc20). kf's timer
+    // waits as JUCE's does, and the rate against JUCE's, side by side, is TestOwnThreads.cpp's.
+    // Here: again and again, never faster than asked, the faster one more often.
+    CHECK (fast.count >= 10 && fast.count <= 101);
+    CHECK (slow.count >= 3 && slow.count <= 21);
+    CHECK (fast.count > slow.count);
     CHECK_EQ (three.count, 3);
     CHECK (! three.isTimerRunning());
     CHECK_EQ (fast.wrongThread + slow.wrongThread, 0);
