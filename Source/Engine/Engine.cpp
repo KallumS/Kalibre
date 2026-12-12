@@ -1170,17 +1170,19 @@ void Engine::sync (const Project& project, Id live, const File& folder)
             if (! d.active || ! d.useAra || ! wantedDevices.count (d.id)) continue;
             auto* inst = instance (d.id);
             if (! inst) continue;
-            auto& session = araSessions[d.id];
-            if (! session) { session = startAra (*inst, d.araState, [this] { if (onAudioReady) onAudioReady(); }); araOwner[d.id] = inst; }
-            if (! session || ! session->ready()) continue;
-            session->update (project, *t, folder, [this, inst] (std::function<void()> change)
+            // A change ARA asks to be made with the plug-in stopped: joining it, its regions.
+            const auto whileStopped = [this, inst] (std::function<void()> change)
             {
                 graph.suspendProcessing (true);
                 inst->releaseResources();
                 change();
                 inst->prepareToPlay (rate, blockSize);
                 graph.suspendProcessing (false);
-            });
+            };
+            auto& session = araSessions[d.id];
+            if (! session) { session = startAra (*inst, d.araState, [this] { if (onAudioReady) onAudioReady(); }, whileStopped); araOwner[d.id] = inst; }
+            if (! session || ! session->ready()) continue;
+            session->update (project, *t, folder, whileStopped);
             araTracks.insert (t->id);
         }
     for (auto it = araSessions.begin(); it != araSessions.end();)

@@ -26,6 +26,32 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   to be drawn, as the in-process test does (on Linux it's mapped and
   painted a while after it's shown), with JUCE's hosting in the same helper
   first as the control.
+- ARA plug-ins (Melodyne) play apart (0192, layer 7): the ARA session runs
+  in the plug-in's helper, and Kalibre sends it the track's clips, tempo
+  and bars as one message, where the session was in Kalibre before. Its
+  edits, its news and its archive come back to Kalibre as before. When the
+  helper crashes, Kalibre doesn't wait for it and keeps the last edit it
+  gave. A plug-in is no longer bound to its ARA session while it's
+  prepared to play (ARA forbids it): it's stopped for the moment.
+- The last of stage 1's parity list tested both ways, in Kalibre and apart:
+  a track frozen; the words when a plug-in can't be opened; programs (the
+  list, the one chosen, renamed, its sound after); a knob the plug-in turns
+  itself reaching Kalibre's listeners; last touched and MIDI learn.
+- A file dropped on a plug-in apart (Kontakt's .nki, 0190) is dropped on
+  its own view in its helper, not on Kalibre's stand-in. Sideways swipes
+  over a plug-in apart move the rack as over one in Kalibre: its helper
+  sees them and passes them on.
+- CI runs every app test a second time with Kalibre's own way switched on
+  (plug-ins apart, Kalibre's own hosting), on all three systems, and shows
+  what failed in the run's summary. Recorded, not yet blocking.
+- Plug-ins apart, a little quicker at small blocks: Kalibre rings a helper
+  only when it's asleep, and a helper rings Kalibre only when Kalibre is;
+  on the Mac (14.4 on) a helper sleeps on the call's number itself, woken
+  more cheaply than through a socket. 64 synths apart at 64 samples: 80.8%
+  of real time to 76.7% (in Kalibre, 8.3%). KalibreBench plays its blocks
+  on a real-time thread as the sound card does, and `--apart` measures
+  only in Kalibre against apart. Where the rest goes, and the next step,
+  are in docs/framework/plugins-apart.md (Speed).
 
 ## 11 December 2026
 

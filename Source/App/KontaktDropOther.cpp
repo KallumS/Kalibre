@@ -2,12 +2,14 @@
 // Wrap and the kept states work there; the drop is the Mac's (KontaktDropMac.mm).
 
 #include "KontaktLoad.h"
+#include "PluginApart.h"
 
 namespace kal::kontakt
 {
 
-bool dropFile (juce::AudioProcessorEditor&, const juce::File&, juce::Point<float>, juce::String& said)
+bool dropFile (juce::AudioProcessorEditor& editor, const juce::File& file, juce::Point<float> where, juce::String& said)
 {
+    if (auto* apart = dynamic_cast<PluginApartEditor*> (&editor)) return apart->dropFile (file, where, said);   // its helper says
     said = "a drop is only made on the Mac for now";
     return false;
 }

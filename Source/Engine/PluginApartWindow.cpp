@@ -52,6 +52,7 @@ public:
         taking = false;
         resizesSeen = win.resized.load (std::memory_order_acquire);
         keysSeen = win.keysWritten.load (std::memory_order_acquire);
+        swipesSeen = win.swipesWritten.load (std::memory_order_acquire);
         Desktop::getInstance().addGlobalMouseListener (&clicks);
         startTimerHz (60);
     }
@@ -102,6 +103,20 @@ public:
         return ImageFileFormat::loadFrom (png.getData(), png.getSize());
     }
 
+    bool dropFile (const File& file, Point<float> where, String& said) override
+    {
+        MemoryOutputStream o;
+        o.writeString (file.getFullPathName());
+        o.writeFloat (where.x);
+        o.writeFloat (where.y);
+        MemoryBlock answer;
+        const bool ok = stand.control ((uint32_t) wire::Op::DropFile, o.getMemoryBlock(), answer, 30'000'000);
+        MemoryInputStream in (answer, false);
+        said = in.isExhausted() ? String() : in.readString();
+        if (! ok && said.isEmpty()) said = "its helper didn't answer";
+        return ok;
+    }
+
 private:
     void take (const MemoryBlock& answer)
     {
@@ -128,6 +143,7 @@ private:
             }
         }
         passKeysOn();
+        passSwipesOn();
     }
 
     Component* shownArea() const { return given ? area.getComponent() : const_cast<Editor*> (this); }
@@ -174,6 +190,16 @@ private:
         win.placed.store (n + 2, std::memory_order_release);
     }
 
+    // Sideways swipes over it, given to the watch that holds it (the rack), as in Kalibre's window.
+    void passSwipesOn()
+    {
+        win.swipesWanted.store (swipeWatched (*this) ? 1 : 0, std::memory_order_relaxed);
+        const auto n = win.swipesWritten.load (std::memory_order_acquire);
+        if (n - swipesSeen > (uint32_t) wire::Window::maxKeys) swipesSeen = n - (uint32_t) wire::Window::maxKeys;
+        for (; swipesSeen != n; ++swipesSeen)
+            swipedOver (*this, win.swipes[swipesSeen % (uint32_t) wire::Window::maxKeys]);
+    }
+
     // Keys the plug-in didn't use, as if typed in Kalibre's window.
     void passKeysOn()
     {
@@ -205,7 +231,7 @@ private:
     bool given = false, taking = false, wasFront = false;
     Point<int> offset;
     float shownScale = 1.0f;
-    uint32_t raises = 0, resizesSeen = 0, keysSeen = 0;
+    uint32_t raises = 0, resizesSeen = 0, keysSeen = 0, swipesSeen = 0;
     Placement last;
     Clicks clicks { *this };
 };
@@ -233,6 +259,25 @@ public:
         return true;
     }
 
+    // A sideways swipe, for Kalibre (the Mac's are watched as Kalibre's are, in Shown). True: Kalibre took it.
+    bool swiped (float px)
+    {
+        if (win.swipesWanted.load (std::memory_order_relaxed) == 0) return false;
+        const auto n = win.swipesWritten.load (std::memory_order_relaxed);
+        win.swipes[n % (uint32_t) wire::Window::maxKeys] = px;
+        win.swipesWritten.store (n + 1, std::memory_order_release);
+        return true;
+    }
+
+   #if ! JUCE_MAC
+    // Off the Mac a wheel or trackpad the plug-in didn't use comes up to here (as in Kalibre's window).
+    void mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w) override
+    {
+        if (std::abs (w.deltaX) > std::abs (w.deltaY) && swiped (w.deltaX * 256.0f)) return;
+        Component::mouseWheelMove (e, w);
+    }
+   #endif
+
 private:
     wire::Window& win;
 };
@@ -247,6 +292,8 @@ public:
         panel = makePanel();
         overlay.addToDesktop (0, panelView (panel));
         overlay.setVisible (true);
+        // Sideways swipes over the plug-in, seen here as Kalibre sees them over its own window.
+        swipes = watchNativeSwipes (overlay, [this] (float px) { return overlay.swiped (px); });
        #else
         overlay.addToDesktop (0);   // no frame, not on the taskbar; shown once Kalibre says where
        #endif
@@ -318,6 +365,8 @@ public:
         o.writeInt (editor->getWidth());
         o.writeInt (editor->getHeight());
     }
+
+    AudioProcessorEditor& shown() override { return *editor; }
 
     // What's on the screen in its window: the plug-in's view as shown, cut and shrunk.
     void picture (OutputStream& o) override
@@ -392,6 +441,7 @@ private:
 
     wire::Window& win;
     Overlay overlay;
+    std::shared_ptr<void> swipes;
     PluginClip clip;
     Component holder;
     editors::Owned editor;

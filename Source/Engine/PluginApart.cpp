@@ -2,6 +2,8 @@
 // side), in one file so the two never disagree about what they write.
 // See PluginApart.h, PluginApartWire.h and docs/framework/plugins-apart.md (0192).
 #include "PluginApart.h"
+#include "AraHost.h"
+#include "KontaktLoad.h"
 #include "PluginApartWorkgroup.h"
 #include "CrashReports.h"
 #include "CrashContext.h"
@@ -164,10 +166,7 @@ std::function<bool (const PluginRef&)>& PluginApart::rule()
     static std::function<bool (const PluginRef&)> r = [] (const PluginRef& ref)
     {
         const auto wanted = SystemStats::getEnvironmentVariable ("KALIBRE_PLUGINS_APART", "none");
-        if (wanted != "all" || ref.format == "Kalibre") return false;
-        PluginDescription d;
-        if (PluginManager::descriptionFor (ref, d) && d.hasARAExtension) return false;   // ARA stays in Kalibre for now (layer 7)
-        return true;
+        return wanted == "all" && ref.format != "Kalibre";   // ARA ones too, their session in their helper (layer 7)
     };
     return r;
 }
@@ -716,6 +715,96 @@ void PluginApart::handleAsyncUpdate()
 }
 
 //==============================================================================
+// ARA apart (layer 7): Kalibre's side of a session that runs in the helper. It
+// sends the layout Kalibre works out and asks for the archive and the news;
+// the helper reads the recordings and answers the plug-in's ARA calls itself.
+namespace
+{
+class ApartAra final : public AraSession, private Timer
+{
+public:
+    ApartAra (PluginApart& s, std::string startedWith, std::function<void()> ready)
+        : stand (s), kept (std::move (startedWith)), onReady (std::move (ready))
+    {
+        startTimer (50);
+    }
+
+    ~ApartAra() override
+    {
+        stopTimer();
+        MemoryBlock none, answer;
+        if (! stand.hasGone()) stand.control ((uint32_t) wire::Op::AraEnd, none, answer, 10'000'000);
+    }
+
+    bool ready() const override { poll(); return isReady && ! stand.hasGone(); }
+    int heard() const override { poll(); return news; }
+
+    void apply (const AraLayout& layout, const WhilePluginStopped& whilePluginStopped) override
+    {
+        MemoryOutputStream o;
+        layout.write (o);
+        const auto send = [&]
+        {
+            MemoryBlock answer;
+            stand.control ((uint32_t) wire::Op::AraUpdate, o.getMemoryBlock(), answer, 60'000'000);
+        };
+        if (whilePluginStopped) whilePluginStopped (send); else send();
+        fetchArchive();
+    }
+
+    // Asked of the helper; if it has gone, the last one it gave (a save after a crash keeps the edit).
+    std::string archive() override { fetchArchive(); return kept; }
+
+private:
+    void poll() const
+    {
+        if (stand.hasGone()) return;
+        MemoryBlock none, answer;
+        if (! stand.control ((uint32_t) wire::Op::AraState, none, answer, 2'000'000)) return;
+        MemoryInputStream in (answer, false);
+        isReady = in.readBool();
+        news = in.readInt();
+    }
+
+    void fetchArchive()
+    {
+        if (stand.hasGone() || ! isReady) return;
+        MemoryBlock none, answer;
+        if (! stand.control ((uint32_t) wire::Op::AraArchive, none, answer, 30'000'000)) return;
+        MemoryInputStream in (answer, false);
+        kept = in.readString().toStdString();
+        fetchedAt = Time::getMillisecondCounter();
+    }
+
+    void timerCallback() override
+    {
+        const int before = news;
+        poll();
+        if (isReady && ! told) { told = true; if (onReady) onReady(); }
+        // Its news may be an edit: kept here too (at most once a second), in case its helper goes.
+        if (news != before && Time::getMillisecondCounter() - fetchedAt > 1000) fetchArchive();
+    }
+
+    PluginApart& stand;
+    std::string kept;
+    std::function<void()> onReady;
+    mutable bool isReady = false;
+    mutable int news = 0;
+    bool told = false;
+    uint32 fetchedAt = 0;
+};
+} // namespace
+
+std::unique_ptr<AraSession> PluginApart::startAra (const std::string& archive, std::function<void()> onReady)
+{
+    MemoryOutputStream o;
+    o.writeString (String::fromUTF8 (archive.c_str()));
+    MemoryBlock answer;
+    if (gone.load() || ! control ((uint32_t) wire::Op::AraStart, o.getMemoryBlock(), answer, 30'000'000)) return nullptr;
+    return std::make_unique<ApartAra> (*this, archive, std::move (onReady));
+}
+
+//==============================================================================
 // The helper: the real plug-in, played as Kalibre asks.
 namespace
 {
@@ -735,6 +824,18 @@ struct Helper : private AudioProcessorListener
     MemoryBlock request, answer;
     std::thread soundThread;
     std::unique_ptr<apartwindow::Host> window;   // its window, while Kalibre shows it
+    std::unique_ptr<AraSession> ara;             // its ARA session (layer 7): ended before the plug-in
+
+    // A change ARA asks to be made with the plug-in stopped (joining it, ending its session),
+    // when Kalibre hasn't stopped it already.
+    void whileStopped (const std::function<void()>& change)
+    {
+        const bool was = prepared.exchange (false);
+        if (was) plugin->releaseResources();
+        change();
+        if (was) plugin->prepareToPlay (rate, block);
+        prepared = was;
+    }
     double rate = 48000;
     int block = 512;
 
@@ -876,6 +977,40 @@ struct Helper : private AudioProcessorListener
             case wire::Op::WindowPicture:
                 if (window == nullptr) return false;
                 window->picture (o);
+                return true;
+            case wire::Op::DropFile:
+            {
+                const File file (in.readString());
+                const float x = in.readFloat(), y = in.readFloat();
+                if (window == nullptr) { o.writeString ("its window isn't open"); return false; }
+                String said;
+                const bool ok = kontakt::dropFile (window->shown(), file, { x, y }, said);
+                o.writeString (said);
+                return ok;
+            }
+            case wire::Op::AraStart:
+            {
+                const auto archive = in.readString().toStdString();
+                if (ara != nullptr) whileStopped ([this] { ara.reset(); });
+                ara = startAraHere (*plugin, archive, {}, [this] (std::function<void()> change) { whileStopped (change); });
+                if (ara == nullptr) { o.writeString (araAvailable() ? "it doesn't offer ARA" : "this Kalibre is built without ARA"); return false; }
+                return true;
+            }
+            case wire::Op::AraState:
+                o.writeBool (ara != nullptr && ara->ready());
+                o.writeInt (ara != nullptr ? ara->heard() : 0);
+                return true;
+            case wire::Op::AraUpdate:
+                // Kalibre has stopped the plug-in for it (Release), as ARA asks.
+                if (ara == nullptr) return false;
+                ara->apply (AraLayout::read (in), {});
+                return true;
+            case wire::Op::AraArchive:
+                if (ara == nullptr) return false;
+                o.writeString (String::fromUTF8 (ara->archive().c_str()));
+                return true;
+            case wire::Op::AraEnd:
+                if (ara != nullptr) whileStopped ([this] { ara.reset(); });
                 return true;
             case wire::Op::SetProgram: plugin->setCurrentProgram (in.readInt()); o.writeInt (plugin->getLatencySamples()); return true;
             case wire::Op::ChangeProgramName: { const int i = in.readInt(); plugin->changeProgramName (i, in.readString()); return true; }

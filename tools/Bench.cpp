@@ -2,11 +2,12 @@
 // every system (decision 0191, stage 0 of docs/research/OWN-FRAMEWORK.md).
 // What each measure means and how to read it: docs/framework/benchmark.md.
 //
-//   KalibreBench out-folder [--quick]
+//   KalibreBench out-folder [--quick | --apart]
 //
 // Writes out-folder/bench.json (every number, for comparing builds) and
 // out-folder/bench.md (a table, for people and CI's summary). --quick plays
 // shorter and makes smaller songs: a check that it runs, not numbers to keep.
+// --apart measures only plug-ins in Kalibre against apart (0192), for work on their speed.
 //
 // It touches none of the musician's files: Kalibre's folders are moved to a
 // scratch folder first (kf::folders, 0191) and that folder is deleted after.
@@ -20,6 +21,7 @@
 #include "Edit.h"
 #include "PluginManager.h"
 #include "PluginApart.h"
+#include "Apart.h"
 
 #include <algorithm>
 #include <atomic>
@@ -259,12 +261,18 @@ void audio (Results& r, int tracks, int blockSize, double seconds, bool automate
     rig.c.play();
     BlockRunner block (blockSize);
     const int warm = (int) (48000.0 * 0.5 / blockSize), count = (int) (48000.0 * seconds / blockSize);
-    for (int i = 0; i < warm; ++i) block.run (rig.engine);
+    const double blockUs = 1.0e6 * blockSize / 48000.0;
     std::vector<double> us;
     us.reserve ((size_t) count);
-    for (int i = 0; i < count; ++i) us.push_back (block.run (rig.engine));
+    // On a real-time thread, as a sound card's is: on an ordinary one, every helper woken
+    // (a real-time thread) took the core from it, which the musician's Kalibre never sees.
+    std::thread ([&]
+    {
+        kf::apart::makeRealtime ((int64_t) blockUs);
+        for (int i = 0; i < warm; ++i) block.run (rig.engine);
+        for (int i = 0; i < count; ++i) us.push_back (block.run (rig.engine));
+    }).join();
     const auto s = statsOf (us);
-    const double blockUs = 1.0e6 * blockSize / 48000.0;
     const auto name = String (automated ? "automated." : "audio.") + String (apart ? "apart." : "") + String (tracks) + "tracks." + String (blockSize);
     int late = 0;
     double mb = 0;
@@ -482,6 +490,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::strcmp (argv[1], PluginApart::helperFlag) == 0)
         return PluginApart::runHelper (argc, argv);
     const bool quick = argc > 2 && std::strcmp (argv[2], "--quick") == 0;
+    const bool apartOnly = argc > 2 && std::strcmp (argv[2], "--apart") == 0;
     // Kalibre's folders moved to a scratch folder before anything reads or writes one (0191).
     const auto scratch = File::getSpecialLocation (File::tempDirectory)
                              .getChildFile ("kalibre-bench-" + String (Time::currentTimeMillis()));
@@ -507,6 +516,26 @@ int main (int argc, char** argv)
     std::map<std::string, double> memoryAt;
     const auto started = SteadyClock::now();
     const double seconds = quick ? 1.0 : 8.0;
+    if (argc > 2 && std::strcmp (argv[2], "--apart-long") == 0)   // one long measure, to profile
+    {
+        audio (r, 64, 64, 20.0, false, true);
+        scratch.deleteRecursively();
+        return 0;
+    }
+    if (apartOnly)
+    {
+        for (int tracks : { 16, 64 })
+            for (int b : { 64, 128, 512 })
+            {
+                audio (r, tracks, b, 4.0);
+                audio (r, tracks, b, 4.0, false, true);
+            }
+        out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --apart, Build " + build + " (" + config + "), "
+                                                                     + SystemStats::getCpuModel()));
+        std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
+        scratch.deleteRecursively();
+        return 0;
+    }
     audio (r, 16, 64, seconds);
     audio (r, 64, 64, seconds);
     audio (r, 64, 512, seconds);

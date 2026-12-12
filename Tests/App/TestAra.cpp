@@ -224,4 +224,68 @@ TEST ("ARA: the test plug-in plays its regions from Kalibre's recording and temp
     CHECK (leftAfterCancelling (edited.sound, fresh.sound) > 0.01);
 }
 
+TEST ("ARA apart: in its helper, the test plug-in cancels against it in Kalibre, keeps the same edit, and Kalibre hears the same news")
+{
+    const auto together = play (false, {}, 0.8f);
+    const auto apart = play (true, {}, 0.8f);
+    std::printf ("  apart: heard %d times (in Kalibre %d), archive %d characters (in Kalibre %d)\n", apart.heard, together.heard,
+                 (int) apart.archive.size(), (int) together.archive.size());
+    CHECK (apart.apart);
+    CHECK (loudestIn (together.sound, 0.5, 1.5) > 0.3f);   // there's sound to cancel
+    CHECK_EQ (leftAfterCancelling (together.sound, apart.sound), 0.0);
+    CHECK (apart.archive == together.archive);             // its edit kept the same, byte for byte
+    CHECK_EQ (apart.heard, together.heard);
+    // What either kept opens in the other.
+    const auto reopenedApart = play (true, together.archive);
+    CHECK_EQ (leftAfterCancelling (together.sound, reopenedApart.sound), 0.0);
+    const auto reopenedTogether = play (false, apart.archive);
+    CHECK_EQ (leftAfterCancelling (together.sound, reopenedTogether.sound), 0.0);
+}
+
+TEST ("ARA apart: its helper gone, Kalibre doesn't wait, and the edit it last gave is kept")
+{
+    const auto ref = araTestPlugin();
+    if (ref.identifier.empty()) { CHECK (false); return; }
+    const auto before = PluginApart::rule();
+    PluginApart::rule() = [] (const PluginRef&) { return true; };
+    PluginManager pm;
+    String error;
+    auto p = pm.create (ref, rate, block, error);
+    PluginApart::rule() = before;
+    auto* stand = dynamic_cast<PluginApart*> (p.get());
+    CHECK (stand != nullptr);
+    if (stand == nullptr) return;
+    Head head;
+    p->setPlayHead (&head);
+    auto session = startAra (*p, {}, {});
+    CHECK (session != nullptr);
+    if (session == nullptr) return;
+    CHECK (waitUntil ([&] { return session->ready(); }));
+    p->prepareToPlay (rate, block);
+    const auto s = song();
+    const auto stopped = [&] (std::function<void()> change) { p->releaseResources(); change(); p->prepareToPlay (rate, block); };
+    session->update (s, s.tracks.back(), folder(), stopped);
+    CHECK (waitUntil ([&] { return session->heard() >= 2; }));
+    p->getParameters()[0]->setValueNotifyingHost (0.8f);
+    AudioBuffer<float> buffer (2, block);
+    MidiBuffer midi;
+    p->processBlock (buffer, midi);
+    const auto edited = session->archive();
+    CHECK (! edited.empty());
+
+    stand->helperProcess().stop();   // as if it crashed
+    const auto t0 = Time::getMillisecondCounterHiRes();
+    CHECK (waitUntil ([&] { return ! session->ready(); }, 2000));
+    const auto kept = session->archive();
+    session->update (s, s.tracks.back(), folder(), stopped);   // nothing to do, and no wait
+    p->processBlock (buffer, midi);
+    const auto took = Time::getMillisecondCounterHiRes() - t0;
+    std::printf ("  gone: noticed and answered in %.0f ms; archive kept: %s\n", took, kept == edited ? "the same" : "not the same");
+    CHECK (stand->hasGone());
+    CHECK (kept == edited);
+    CHECK (took < 2500.0);
+    CHECK (buffer.getMagnitude (0, block) == 0.0f);   // silence, at once
+    session.reset();                                  // ends without asking its helper
+}
+
 #endif

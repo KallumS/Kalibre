@@ -1,6 +1,10 @@
 // kf::apart: see Apart.h and docs/framework/apart-channel.md (decision 0192).
 #include "Apart.h"
 
+#if defined (__APPLE__)
+ #include <os/os_sync_wait_on_address.h>
+#endif
+
 #include <algorithm>
 #include <chrono>
 #include <cstring>
@@ -677,11 +681,53 @@ Caller::Caller (Memory& m, Doorbell& h, Doorbell& k) : header (headerOf (m)), to
     header.version = Header::currentVersion;
 }
 
+// The Mac (14.4 on): the helper sleeps on the request's number itself and is woken there,
+// ~8 us for Kalibre where a socket's ring is ~11 (measured on an M-series Mac). The doorbell
+// stays, for knowing when Kalibre has gone, and for older systems. Kalibre and its helpers are
+// the same program on the same Mac, so both sides always agree on which.
+namespace
+{
+bool wakesByAddress()
+{
+   #if defined (__APPLE__)
+    if (__builtin_available (macOS 14.4, *)) return true;
+   #endif
+    return false;
+}
+
+void wakeHelper (Header& h, Doorbell& bell)
+{
+   #if defined (__APPLE__)
+    if (__builtin_available (macOS 14.4, *))
+    {
+        os_sync_wake_by_address_any (&h.request, sizeof (uint32_t), OS_SYNC_WAKE_BY_ADDRESS_SHARED);
+        return;
+    }
+   #endif
+    (void) h;
+    bell.ring();
+}
+
+// The helper asleep until the request's number moves from `seen`, at most `micros`.
+void sleepOnRequest (Header& h, uint32_t seen, int64_t micros)
+{
+   #if defined (__APPLE__)
+    if (__builtin_available (macOS 14.4, *))
+    {
+        os_sync_wait_on_address_with_timeout (&h.request, seen, sizeof (uint32_t), OS_SYNC_WAIT_ON_ADDRESS_SHARED,
+                                              OS_CLOCK_MACH_ABSOLUTE_TIME, (uint64_t) micros * 1000);
+        return;
+    }
+   #endif
+    (void) h; (void) seen; (void) micros;
+}
+} // namespace
+
 Caller::Result Caller::call (int64_t deadlineMicros, int64_t spinMicros)
 {
     ++number;
-    header.request.store (number, std::memory_order_release);
-    toHelper.ring();
+    header.request.store (number, std::memory_order_seq_cst);
+    if (header.helperAsleep.load (std::memory_order_seq_cst) != 0) wakeHelper (header, toHelper);
     const int64_t start = nowMicros(), deadline = start + deadlineMicros;
     static thread_local int nested = 0;
     for (;;)
@@ -704,7 +750,12 @@ Caller::Result Caller::call (int64_t deadlineMicros, int64_t spinMicros)
         static const int64_t trusted = Doorbell::overshootMicros();
         if (left >= trusted)
         {
-            if (toKalibre.wait (left - trusted) == Doorbell::Heard::Gone && header.answer.load (std::memory_order_acquire) != number)
+            // Asleep: said first, then looked at once more, so an answer given meanwhile rings.
+            header.kalibreAsleep.store (1, std::memory_order_seq_cst);
+            if (header.answer.load (std::memory_order_seq_cst) == number) { header.kalibreAsleep.store (0, std::memory_order_relaxed); continue; }
+            const auto heard = toKalibre.wait (left - trusted);
+            header.kalibreAsleep.store (0, std::memory_order_relaxed);
+            if (heard == Doorbell::Heard::Gone && header.answer.load (std::memory_order_acquire) != number)
                 return Result::Gone;
         }
         else
@@ -732,7 +783,8 @@ Caller::Result Caller::waitForHelper (int64_t timeoutMicros)
 
 void Caller::askToStop()
 {
-    header.stop.store (1, std::memory_order_release);
+    header.stop.store (1, std::memory_order_seq_cst);
+    wakeHelper (header, toHelper);
     toHelper.ring();
 }
 
@@ -754,13 +806,29 @@ Answerer::Next Answerer::next()
         const uint32_t r = header.request.load (std::memory_order_acquire);
         if (r != number) { number = r; return Next::Call; }   // a call skipped while late is never answered: only the newest counts
         if (nowMicros() < spinUntil) { pause(); continue; }
-        if (toHelper.wait (1000000) == Doorbell::Heard::Gone) return Next::Gone;
+        // Asleep: said first, then looked at once more, so a call made meanwhile wakes it.
+        header.helperAsleep.store (1, std::memory_order_seq_cst);
+        if (header.request.load (std::memory_order_seq_cst) != number || header.stop.load() != 0)
+        {
+            header.helperAsleep.store (0, std::memory_order_relaxed);
+            continue;
+        }
+        Doorbell::Heard heard;
+        if (wakesByAddress())
+        {
+            sleepOnRequest (header, number, 100000);   // Kalibre gone is seen by the doorbell, within 0.1 s
+            heard = toHelper.wait (0);
+        }
+        else
+            heard = toHelper.wait (1000000);
+        header.helperAsleep.store (0, std::memory_order_relaxed);
+        if (heard == Doorbell::Heard::Gone) return Next::Gone;
     }
 }
 
 void Answerer::answered()
 {
-    header.answer.store (number, std::memory_order_release);
-    toKalibre.ring();
+    header.answer.store (number, std::memory_order_seq_cst);
+    if (header.kalibreAsleep.load (std::memory_order_seq_cst) != 0) toKalibre.ring();
 }
 } // namespace kf::apart

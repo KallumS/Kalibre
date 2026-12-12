@@ -31,6 +31,13 @@ block's time: 1.33 ms at 64 samples. This is the part that does that:
 Every call has a number. The helper writes the number it's answering, so
 an answer that comes too late is never taken for the next block's.
 
+A side is rung only when it's asleep: each says so in the header
+(`helperAsleep`, `kalibreAsleep`) before it sleeps, then looks once more,
+so a call or answer written meanwhile is never missed. On the Mac (14.4
+on) the helper sleeps on the call's number itself
+(`os_sync_wait_on_address`) and Kalibre wakes it there, which costs Kalibre
+less than a socket's ring; the doorbell is still watched for Kalibre going.
+
 ## How to use it
 
 ```cpp
@@ -142,3 +149,5 @@ Nothing of JUCE's is replaced here: this is new. Its parity is the stand-in's
 - 11 December 2026: made (0192): memory, doorbells, the helper, numbered
   calls; tested answering, crashing, hanging, answering late and Kalibre
   going, on the Mac; real-time threads added after the first measures.
+- 12 December 2026: a side rung only when asleep (the header's version 2);
+  on the Mac a helper woken on its call's number (plugins-apart.md, Speed).

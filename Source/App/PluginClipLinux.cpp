@@ -151,5 +151,5 @@ bool PluginClip::contentOnScreen() const { return content != nullptr && content-
 
 void PluginClip::resized() { native->apply(); }
 
-std::shared_ptr<void> watchSidewaysSwipes (juce::Component&, std::function<bool (float)>) { return {}; }
+std::shared_ptr<void> watchNativeSwipes (juce::Component&, std::function<bool (float)>) { return {}; }
 } // namespace kal

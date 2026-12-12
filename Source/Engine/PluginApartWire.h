@@ -113,6 +113,12 @@ struct Window
     struct Key { int32_t code = 0, modifiers = 0; uint32_t character = 0; };
     Key keys[maxKeys];
     std::atomic<uint32_t> keysWritten { 0 };
+
+    // Sideways swipes over it (two fingers on a trackpad), for Kalibre's rack to move, as when
+    // the plug-in is in Kalibre's own window. The helper keeps them only when Kalibre wants them.
+    std::atomic<int32_t> swipesWanted { 0 };
+    float swipes[maxKeys] = {};   // in pixels, positive: the content moves right
+    std::atomic<uint32_t> swipesWritten { 0 };
 };
 
 struct Sound
@@ -171,7 +177,14 @@ enum class Op : uint32_t
     CloseWindow,
     SetWindowSize,    // width, height → the size it took
     SetWindowScale,   // scale (Windows: a VST3 asked to draw smaller, 0129) → its size
-    WindowPicture     // → a PNG of its window as shown (the browser's pictures, 0138; tests)
+    WindowPicture,    // → a PNG of its window as shown (the browser's pictures, 0138; tests)
+    // ARA (layer 7): the plug-in's ARA session runs in the helper, beside it (AraHost.h).
+    AraStart,         // its archive (base64) → whether it offers ARA; joined to a document of its own
+    AraState,         // → ready, how many times it has told news
+    AraUpdate,        // the track's layout (AraLayout) → the document made to hold it
+    AraArchive,       // → its archive (base64)
+    AraEnd,           // the session ended, the plug-in stopped while it ends
+    DropFile          // a file's path, where (0-1 across and down) → dropped on its own view (Kontakt's .nki, 0190); what it did
 };
 
 struct Control

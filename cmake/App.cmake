@@ -236,6 +236,7 @@ add_library(KalibreApp STATIC
     Source/App/MetersView.cpp
     Source/App/PluginManagerView.cpp
     Source/App/PluginPictures.cpp
+    Source/App/SwipeWatch.cpp
     Source/App/KontaktLoad.cpp
     Source/App/PatchSources.cpp
     Source/App/ArticulationManagerView.cpp

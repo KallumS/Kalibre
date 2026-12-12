@@ -89,6 +89,23 @@ jobs:
         run: ./build/KalibreTests
       - name: App tests
         run: xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreAppTests_artefacts/Release/KalibreAppTests
+      - name: App tests, Kalibre's own way
+        # The parity aim (0191): every app test again with Kalibre's own way switched on,
+        # plug-ins apart and Kalibre's own hosting. Recorded, not yet blocking: the switches
+        # stay off by default until this is green on all three (docs/framework/README.md).
+        continue-on-error: true
+        env:
+          KALIBRE_PLUGINS_APART: all
+          KALIBRE_OWN_HOSTING: vst3
+        run: |
+          set -o pipefail
+          xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreAppTests_artefacts/Release/KalibreAppTests 2>&1 | tee own-way.log
+      - name: Kalibre's own way, summed up
+        if: always()
+        shell: bash
+        run: |
+          { echo "### App tests with Kalibre's own way (plug-ins apart, own hosting)"; echo '```';
+            grep -aE "^FAIL|failure\(s\)|tests passed" own-way.log | head -60 || echo "no log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Benchmark (0191, docs/framework/benchmark.md)
         # Recorded, not yet judged: a shared runner's numbers wander (docs/framework/benchmark.md).
         continue-on-error: true
@@ -143,6 +160,23 @@ jobs:
         run: ./build/KalibreTests
       - name: App tests
         run: ./build/KalibreAppTests_artefacts/Release/KalibreAppTests
+      - name: App tests, Kalibre's own way
+        # The parity aim (0191): every app test again with Kalibre's own way switched on,
+        # plug-ins apart and Kalibre's own hosting. Recorded, not yet blocking: the switches
+        # stay off by default until this is green on all three (docs/framework/README.md).
+        continue-on-error: true
+        env:
+          KALIBRE_PLUGINS_APART: all
+          KALIBRE_OWN_HOSTING: vst3,au
+        run: |
+          set -o pipefail
+          ./build/KalibreAppTests_artefacts/Release/KalibreAppTests 2>&1 | tee own-way.log
+      - name: Kalibre's own way, summed up
+        if: always()
+        shell: bash
+        run: |
+          { echo "### App tests with Kalibre's own way (plug-ins apart, own hosting)"; echo '```';
+            grep -aE "^FAIL|failure\(s\)|tests passed" own-way.log | head -60 || echo "no log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Benchmark (0191, docs/framework/benchmark.md)
         continue-on-error: true
         run: |
@@ -227,6 +261,25 @@ jobs:
           $env:KALIBRE_OWN_PICTURES = "$PWD\own-pictures"
           .\build\KalibreAppTests_artefacts\Release\KalibreAppTests.exe
           exit $LASTEXITCODE
+      - name: App tests, Kalibre's own way
+        # The parity aim (0191): every app test again with Kalibre's own way switched on,
+        # plug-ins apart and Kalibre's own hosting. Recorded, not yet blocking: the switches
+        # stay off by default until this is green on all three (docs/framework/README.md).
+        continue-on-error: true
+        timeout-minutes: 25
+        shell: pwsh
+        env:
+          KALIBRE_PLUGINS_APART: all
+          KALIBRE_OWN_HOSTING: vst3
+        run: |
+          .\build\KalibreAppTests_artefacts\Release\KalibreAppTests.exe 2>&1 | Tee-Object -FilePath own-way.log
+          exit $LASTEXITCODE
+      - name: Kalibre's own way, summed up
+        if: always()
+        shell: bash
+        run: |
+          { echo "### App tests with Kalibre's own way (plug-ins apart, own hosting)"; echo '```';
+            grep -aE "^FAIL|failure\(s\)|tests passed" own-way.log | head -60 || echo "no log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

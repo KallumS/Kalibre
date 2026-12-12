@@ -166,6 +166,7 @@ public:
         o.writeBool (invert->get());
         o.writeInt (latency->getIndex());
         o.writeInt (program);
+        if (dropped.isNotEmpty()) o.writeString (dropped);   // only when one was: states before stay the same bytes
     }
     void setStateInformation (const void* d, int size) override
     {
@@ -176,14 +177,20 @@ public:
         *invert = in.readBool();
         *latency = in.readInt();
         program = in.readInt();
+        dropped = in.isExhausted() ? String() : in.readString();
     }
+    String dropped;   // the last file dropped on its window
 
     bool hasEditor() const override { return true; }
     AudioProcessorEditor* createEditor() override
     {
-        struct Editor : AudioProcessorEditor
+        // It takes a file dropped on it, as Kontakt takes an .nki (0190), and keeps its path in its state.
+        struct Editor : AudioProcessorEditor, FileDragAndDropTarget
         {
-            explicit Editor (AudioProcessor& p) : AudioProcessorEditor (p) { setResizable (true, false); setSize (400, 300); }
+            explicit Editor (TestPlugin& p) : AudioProcessorEditor (p), owner (p) { setResizable (true, false); setSize (400, 300); }
+            TestPlugin& owner;
+            bool isInterestedInFileDrag (const StringArray&) override { return true; }
+            void filesDropped (const StringArray& files, int, int) override { if (! files.isEmpty()) owner.dropped = files[0]; }
             // A bar, a frame and its size written in it: a window shown blank, cut or at the wrong size is seen.
             void paint (Graphics& g) override
             {

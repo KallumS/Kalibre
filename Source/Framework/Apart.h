@@ -196,13 +196,18 @@ std::string thisProgram();
 struct alignas (64) Header
 {
     static constexpr uint32_t expectedMagic = 0x4b414c42;   // "KALB"
-    static constexpr uint32_t currentVersion = 1;
+    static constexpr uint32_t currentVersion = 2;
 
     uint32_t magic = 0, version = 0;
     std::atomic<uint32_t> request { 0 };   // written by Kalibre: the call's number
     std::atomic<uint32_t> answer { 0 };    // written by the helper: the number it has answered
     std::atomic<uint32_t> helperReady { 0 };
     std::atomic<uint32_t> stop { 0 };      // Kalibre asks the helper to end
+    // Each side says when it's asleep, waiting for the other: only then is it rung.
+    // A ring costs the ringer ~11 us on the Mac (the system wakes the sleeper), and
+    // 64 plug-ins apart at 64-sample blocks rang 64 times a block (layer 5).
+    std::atomic<uint32_t> helperAsleep { 0 };
+    std::atomic<uint32_t> kalibreAsleep { 0 };
 };
 static_assert (std::atomic<uint32_t>::is_always_lock_free, "the header's numbers must work across processes");
 static_assert (sizeof (Header) == 64);

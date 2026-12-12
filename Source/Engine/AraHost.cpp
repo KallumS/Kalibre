@@ -1,4 +1,106 @@
 #include "AraHost.h"
+#include "PluginApart.h"
+
+namespace kal
+{
+using namespace juce;
+
+//==============================================================================
+// The layout, worked out from the song in Kalibre (and sent as it is to a helper).
+AraLayout araLayoutOf (const Project& project, const Track& track, const File& folder)
+{
+    AraLayout l;
+    const auto& tempo = project.tempo;
+    // A ramp is given as an entry every beat; held tempos at their points.
+    const auto& points = tempo.tempos();
+    for (size_t i = 0; i < points.size(); ++i)
+    {
+        const Tick end = i + 1 < points.size() ? points[i + 1].tick : points[i].tick + PPQ;
+        const Tick step = points[i].rampToNext ? PPQ : std::max<Tick> (1, end - points[i].tick);
+        for (Tick t = points[i].tick; t < end; t += step)
+            l.tempos.push_back ({ tempo.secondsAt (t), (double) t / PPQ });
+    }
+    if (! points.empty())
+    {
+        const Tick last = points.back().tick + PPQ * 4;
+        l.tempos.push_back ({ tempo.secondsAt (last), (double) last / PPQ });
+    }
+    for (auto& m : tempo.meters())
+        l.bars.push_back ({ m.numerator, m.denominator, (double) tempo.barStart (m.bar) / PPQ });
+    l.trackName = track.name;
+    for (auto& c : track.clips())
+    {
+        if (c.isMidi() || c.muted) continue;
+        const File f = File::isAbsolutePath (c.audio.file) ? File (c.audio.file) : folder.getChildFile (c.audio.file);
+        AraLayout::Region r;
+        r.clip = (int64) c.id;
+        r.file = f.getFullPathName().toStdString();
+        const double start = tempo.secondsAt (c.start);
+        const double seconds = tempo.secondsAt (c.end()) - start;
+        r.startInModification = c.audio.sourceStart + (start - tempo.secondsAt (c.start - c.offset));
+        r.durationInModification = seconds;
+        r.startInPlayback = start + track.delayMs / 1000.0;
+        r.duration = seconds;
+        l.regions.push_back (std::move (r));
+    }
+    return l;
+}
+
+void AraLayout::write (OutputStream& o) const
+{
+    o.writeInt ((int) tempos.size());
+    for (auto& t : tempos) { o.writeDouble (t.seconds); o.writeDouble (t.quarters); }
+    o.writeInt ((int) bars.size());
+    for (auto& b : bars) { o.writeInt (b.numerator); o.writeInt (b.denominator); o.writeDouble (b.quarters); }
+    o.writeString (String::fromUTF8 (trackName.c_str()));
+    o.writeInt ((int) regions.size());
+    for (auto& r : regions)
+    {
+        o.writeInt64 (r.clip);
+        o.writeString (String::fromUTF8 (r.file.c_str()));
+        o.writeDouble (r.startInModification); o.writeDouble (r.durationInModification);
+        o.writeDouble (r.startInPlayback); o.writeDouble (r.duration);
+    }
+}
+
+AraLayout AraLayout::read (InputStream& in)
+{
+    AraLayout l;
+    const auto count = [&in] { return jlimit (0, 1 << 20, in.readInt()); };
+    for (int i = count(); --i >= 0 && ! in.isExhausted();) { Tempo t; t.seconds = in.readDouble(); t.quarters = in.readDouble(); l.tempos.push_back (t); }
+    for (int i = count(); --i >= 0 && ! in.isExhausted();) { Bar b; b.numerator = in.readInt(); b.denominator = in.readInt(); b.quarters = in.readDouble(); l.bars.push_back (b); }
+    l.trackName = in.readString().toStdString();
+    for (int i = count(); --i >= 0 && ! in.isExhausted();)
+    {
+        Region r;
+        r.clip = in.readInt64();
+        r.file = in.readString().toStdString();
+        r.startInModification = in.readDouble(); r.durationInModification = in.readDouble();
+        r.startInPlayback = in.readDouble(); r.duration = in.readDouble();
+        l.regions.push_back (std::move (r));
+    }
+    return l;
+}
+
+void AraSession::update (const Project& project, const Track& track, const File& folder, const WhilePluginStopped& whilePluginStopped)
+{
+    if (! ready()) return;
+    const auto layout = araLayoutOf (project, track, folder);
+    MemoryOutputStream bytes;
+    layout.write (bytes);
+    if (bytes.getMemoryBlock() == applied) return;   // only rebuilt when it changes
+    applied = bytes.getMemoryBlock();
+    apply (layout, whilePluginStopped);
+}
+
+std::unique_ptr<AraSession> startAra (AudioPluginInstance& plugin, const std::string& archive, std::function<void()> onReady,
+                                      WhilePluginStopped whilePluginStopped)
+{
+    if (auto* apart = dynamic_cast<PluginApart*> (&plugin))
+        return apart->startAra (archive, std::move (onReady));
+    return startAraHere (plugin, archive, std::move (onReady), std::move (whilePluginStopped));
+}
+} // namespace kal
 
 #if JUCE_PLUGINHOST_ARA && (JUCE_MAC || JUCE_WINDOWS || JUCE_LINUX)
 
@@ -193,11 +295,11 @@ struct Playback final : public ARA::Host::PlaybackControllerInterface
 class Session final : public AraSession, private Timer
 {
 public:
-    Session (AudioPluginInstance& p, const std::string& archiveText, std::function<void()> ready)
+    Session (AudioPluginInstance& p, const std::string& archiveText, std::function<void()> ready, WhilePluginStopped stopped)
         : plugin (p), onReady (std::move (ready))
     {
         if (! archiveText.empty()) pendingArchive.fromBase64Encoding (archiveText);
-        createARAFactoryAsync (plugin, [this, alive = std::weak_ptr<int> (token)] (ARAFactoryWrapper factory)
+        createARAFactoryAsync (plugin, [this, alive = std::weak_ptr<int> (token), stopped = std::move (stopped)] (ARAFactoryWrapper factory)
         {
             if (alive.expired() || factory.get() == nullptr) return;
             const char* archiveId = factory.get()->documentArchiveID;
@@ -206,10 +308,15 @@ public:
                                                           std::make_unique<ContentAccess> (timeline), std::make_unique<ModelUpdates> (news),
                                                           std::make_unique<Playback>());
             if (! document) return;
-            const auto roles = ARA::kARAPlaybackRendererRole | ARA::kARAEditorRendererRole | ARA::kARAEditorViewRole;
-            auto extension = document->bindDocumentToPluginInstance (plugin, roles, roles);
-            playbackRenderer = extension.getPlaybackRendererInterface();
-            editorRenderer = extension.getEditorRendererInterface();
+            // Joined while it's stopped: ARA forbids binding a plug-in that's ready to play.
+            const auto bind = [this]
+            {
+                const auto roles = ARA::kARAPlaybackRendererRole | ARA::kARAEditorRendererRole | ARA::kARAEditorViewRole;
+                auto extension = document->bindDocumentToPluginInstance (plugin, roles, roles);
+                playbackRenderer = extension.getPlaybackRendererInterface();
+                editorRenderer = extension.getEditorRendererInterface();
+            };
+            if (stopped) stopped (bind); else bind();
             // The plug-in's news (analysis done, content changed) only comes when asked for (ARA).
             startTimer (100);
             if (onReady) MessageManager::callAsync (onReady);
@@ -226,26 +333,18 @@ public:
     bool ready() const override { return document != nullptr; }
     int heard() const override { return news.load(); }
 
-    void update (const Project& project, const Track& track, const File& folder,
-                 const std::function<void (std::function<void()>)>& whilePluginStopped) override
+    void apply (const AraLayout& layout, const WhilePluginStopped& whilePluginStopped) override
     {
         if (! document) return;
-        // What the document should hold, as text: only rebuilt when it changes.
-        String shape;
-        shape << project.tempo.tempos().size() << "/" << project.tempo.meters().size() << ":" << track.delayMs << "|";
-        for (auto& tp : project.tempo.tempos()) shape << tp.tick << "," << tp.bpm << "," << (int) tp.rampToNext << ";";
-        for (auto& c : track.clips())
-            if (! c.isMidi() && ! c.muted)
-                shape << (int64) c.id << ":" << c.audio.file << ":" << c.start << ":" << c.length << ":" << c.offset << ":" << c.audio.sourceStart << ";";
-        if (shape == built) return;
-        built = shape;
-
-        whilePluginStopped ([&]
+        const auto change = [&]
         {
             auto& dc = document->getDocumentController();
             const ARAEditGuard guard (dc);
             clearRegions();
-            fillTimeline (project.tempo);
+            timeline.tempos.clear();
+            timeline.bars.clear();
+            for (auto& t : layout.tempos) timeline.tempos.push_back ({ t.seconds, t.quarters });
+            for (auto& b : layout.bars) timeline.bars.push_back ({ b.numerator, b.denominator, b.quarters });
 
             auto contextProps = ARAHostModel::MusicalContext::getEmptyProperties();
             contextProps.name = "Song";
@@ -253,34 +352,30 @@ public:
             context = std::make_unique<ARAHostModel::MusicalContext> (ARAHostModel::ConversionFunctions<Session*, ARA::ARAMusicalContextHostRef>::toHostRef (this), dc, contextProps);
 
             auto sequenceProps = ARAHostModel::RegionSequence::getEmptyProperties();
-            trackName = track.name;
+            trackName = layout.trackName;
             sequenceProps.name = trackName.c_str();
             sequenceProps.orderIndex = 0;
             sequenceProps.musicalContextRef = context->getPluginRef();
             sequence = std::make_unique<ARAHostModel::RegionSequence> (ARAHostModel::ConversionFunctions<Session*, ARA::ARARegionSequenceHostRef>::toHostRef (this), dc, sequenceProps);
 
-            for (auto& c : track.clips())
+            for (auto& r : layout.regions)
             {
-                if (c.isMidi() || c.muted) continue;
-                File f = File::isAbsolutePath (c.audio.file) ? File (c.audio.file) : folder.getChildFile (c.audio.file);
+                const File f (String::fromUTF8 (r.file.c_str()));
                 // One audio source per file, shared by every clip made from it.
                 auto& src = sources[f.getFullPathName()];
                 if (! src) src = std::make_unique<Source> (dc, f, "src:" + f.getFullPathName());
                 auto entry = std::make_unique<Region>();
-                entry->modificationId = ("mod:" + String ((int64) c.id)).toStdString();
+                entry->modificationId = ("mod:" + String (r.clip)).toStdString();
                 auto modProps = ARAHostModel::AudioModification::getEmptyProperties();
                 modProps.persistentID = entry->modificationId.c_str();
                 entry->modification = std::make_unique<ARAHostModel::AudioModification> (ARAHostModel::ConversionFunctions<Region*, ARA::ARAAudioModificationHostRef>::toHostRef (entry.get()), dc, *src->source, modProps);
 
-                const auto& tempo = project.tempo;
-                const double start = tempo.secondsAt (c.start);
-                const double seconds = tempo.secondsAt (c.end()) - start;
                 auto regionProps = ARAHostModel::PlaybackRegion::getEmptyProperties();
                 regionProps.transformationFlags = ARA::kARAPlaybackTransformationNoChanges;
-                regionProps.startInModificationTime = c.audio.sourceStart + (start - tempo.secondsAt (c.start - c.offset));
-                regionProps.durationInModificationTime = seconds;
-                regionProps.startInPlaybackTime = start + track.delayMs / 1000.0;
-                regionProps.durationInPlaybackTime = seconds;
+                regionProps.startInModificationTime = r.startInModification;
+                regionProps.durationInModificationTime = r.durationInModification;
+                regionProps.startInPlaybackTime = r.startInPlayback;
+                regionProps.durationInPlaybackTime = r.duration;
                 regionProps.musicalContextRef = context->getPluginRef();
                 regionProps.regionSequenceRef = sequence->getPluginRef();
                 entry->region = std::make_unique<ARAHostModel::PlaybackRegion> (ARAHostModel::ConversionFunctions<Region*, ARA::ARAPlaybackRegionHostRef>::toHostRef (entry.get()), dc, *entry->modification, regionProps);
@@ -299,7 +394,8 @@ public:
                 playbackRenderer.add (*r->region);
                 editorRenderer.add (*r->region);
             }
-        });
+        };
+        if (whilePluginStopped) whilePluginStopped (change); else change();
     }
 
     std::string archive() override
@@ -332,25 +428,6 @@ private:
         context.reset();
     }
 
-    void fillTimeline (const TempoMap& tempo)
-    {
-        timeline.tempos.clear();
-        timeline.bars.clear();
-        // A ramp is given as an entry every beat; held tempos at their points.
-        const auto& points = tempo.tempos();
-        for (size_t i = 0; i < points.size(); ++i)
-        {
-            const Tick end = i + 1 < points.size() ? points[i + 1].tick : points[i].tick + PPQ;
-            const Tick step = points[i].rampToNext ? PPQ : std::max<Tick> (1, end - points[i].tick);
-            for (Tick t = points[i].tick; t < end; t += step)
-                timeline.tempos.push_back ({ tempo.secondsAt (t), (double) t / PPQ });
-        }
-        const Tick last = points.back().tick + PPQ * 4;
-        timeline.tempos.push_back ({ tempo.secondsAt (last), (double) last / PPQ });
-        for (auto& m : tempo.meters())
-            timeline.bars.push_back ({ m.numerator, m.denominator, (double) tempo.barStart (m.bar) / PPQ });
-    }
-
     void timerCallback() override
     {
         if (document) document->getDocumentController().notifyModelUpdates();
@@ -370,16 +447,16 @@ private:
     std::vector<std::unique_ptr<Region>> regions;
     std::string trackName;
     MemoryBlock pendingArchive;
-    String built;
 };
 } // namespace
 
-std::unique_ptr<AraSession> startAra (AudioPluginInstance& plugin, const std::string& archive, std::function<void()> onReady)
+std::unique_ptr<AraSession> startAraHere (AudioPluginInstance& plugin, const std::string& archive, std::function<void()> onReady,
+                                          WhilePluginStopped whilePluginStopped)
 {
     PluginDescription d;
     plugin.fillInPluginDescription (d);
     if (! d.hasARAExtension) return nullptr;
-    return std::make_unique<Session> (plugin, archive, std::move (onReady));
+    return std::make_unique<Session> (plugin, archive, std::move (onReady), std::move (whilePluginStopped));
 }
 
 } // namespace kal
@@ -389,7 +466,7 @@ std::unique_ptr<AraSession> startAra (AudioPluginInstance& plugin, const std::st
 namespace kal
 {
 bool araAvailable() { return false; }
-std::unique_ptr<AraSession> startAra (juce::AudioPluginInstance&, const std::string&, std::function<void()>) { return nullptr; }
+std::unique_ptr<AraSession> startAraHere (juce::AudioPluginInstance&, const std::string&, std::function<void()>, WhilePluginStopped) { return nullptr; }
 } // namespace kal
 
 #endif

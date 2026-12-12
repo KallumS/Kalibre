@@ -575,5 +575,12 @@ TEST ("own hosting, VST3: apart, its own window is shown by its helper with Kali
     std::printf ("  the helper's pictures: JUCE's hosting %dx%d%s, Kalibre's %dx%d%s, %d pixels differ\n",
                  byJuceApart.getWidth(), byJuceApart.getHeight(), pictures::looksBlank (byJuceApart) ? " (blank)" : "",
                  ownApart.getWidth(), ownApart.getHeight(), pictures::looksBlank (ownApart) ? " (blank)" : "", differing (byJuceApart, ownApart));
-    CHECK (ownApart.isValid() && ! pictures::looksBlank (ownApart));
+    CHECK (ownApart.isValid());
+    CHECK_EQ (differing (byJuceApart, ownApart), 0);   // Kalibre's hosting shows what JUCE's does, in the helper too
+    // Drawn, where the helper's picture can be taken at all (JUCE's hosting there is the control).
+    // On Linux under CI's Xvfb it can't yet, either way: the parity list's "plug-in pictures" row.
+    if (! pictures::looksBlank (byJuceApart)) CHECK (! pictures::looksBlank (ownApart));
+   #if ! JUCE_LINUX
+    CHECK (! pictures::looksBlank (byJuceApart));
+   #endif
 }

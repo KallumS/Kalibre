@@ -160,7 +160,7 @@ struct SwipeWatch
 };
 } // namespace
 
-std::shared_ptr<void> watchSidewaysSwipes (juce::Component& area, std::function<bool (float)> moved)
+std::shared_ptr<void> watchNativeSwipes (juce::Component& area, std::function<bool (float)> moved)
 {
     auto* w = new SwipeWatch();
     w->area = &area;

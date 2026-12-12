@@ -47,6 +47,7 @@
 namespace kal
 {
 namespace wire { struct Window; }
+class AraSession;
 
 // The stand-in's editor (layer 3). The rack says where in it the plug-in is
 // shown, cut to `area` and shrunk to fit (0058); elsewhere (a window of its
@@ -59,6 +60,9 @@ public:
     // A picture of the plug-in's window as its helper shows it (Kalibre can't read another
     // program's window from the screen): for the browser's pictures (0138). Null if it can't.
     virtual juce::Image picture() = 0;
+    // A file handed to the plug-in's own view, in its helper, as if dropped on it (Kontakt's
+    // .nki, 0190): where it's shown, not Kalibre's window. `said` is what it did.
+    virtual bool dropFile (const juce::File&, juce::Point<float> where, juce::String& said) = 0;
 };
 
 class PluginApart : public juce::AudioPluginInstance,
@@ -106,6 +110,10 @@ public:
     bool hostedByKalibre() const { return ownHosting; }   // opened in its helper by Kalibre's own hosting, not JUCE's (layer 6)
     kf::apart::Helper& helperProcess() { return helper; }   // tests: to end it
     wire::Window& windowShared();                           // tests: where the helper shows its window
+
+    // Its ARA session (layer 7), in its helper beside it: null if it doesn't offer ARA.
+    // What startAra (AraHost.h) gives a plug-in apart.
+    std::unique_ptr<AraSession> startAra (const std::string& archive, std::function<void()> onReady);
 
     //==========================================================================
     const juce::String getName() const override { return description.name; }

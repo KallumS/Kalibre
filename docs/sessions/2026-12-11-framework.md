@@ -410,3 +410,51 @@ in `Tests/App/TestAra.cpp` on the Mac.
 - Found, not changed: the engine binds ARA after preparing the plug-in,
   and ends a session while it's prepared. ARA forbids both. Check by hand
   with Melodyne.
+
+## 12 December: CI first, then layer 7 built
+
+CI fixed first (the musician's ask): Windows' `Rectangle` (merged in #64);
+on Linux the own-hosted window held as JUCE's hosting holds it, and put
+back where Kalibre shows it when it moves; the window test's backdrop with
+room for the window made bigger; the test in a helper waiting for it to
+be drawn. Work goes on `claude/framework-stage-1-layer-7` (#65).
+
+**Layer 7 as built** (0192, "Layer 7 as built"): not the design above.
+Forwarding ~60 ARA calls both ways, each with its own threads, was the
+most fragile thing in stage 1, and a hang in it would be Kalibre's. Kalibre
+already keeps everything an ARA session needs in its own model, so the
+session itself runs in the helper (the same `AraHost` code), and Kalibre
+sends it an `AraLayout` (the track's clips, tempo and bars) on the control
+line when the song changes. Back come readiness, news (a counter) and the
+archive. Still Kalibre's own, no draft. Given up: nothing the musician
+sees; Kalibre can't call the plug-in's ARA interface itself (it never did).
+The bind-while-prepared bug is fixed on the way: the session binds, and
+ends, with the plug-in stopped (`WhilePluginStopped`).
+
+**The parity list's "not yet"s, each tested both ways** (`TestApartPlugins.cpp`):
+freezing a track; a plug-in that can't be opened, its words; programs; a
+knob the plug-in turns itself; last touched and MIDI learn; a file dropped
+on its window (the Mac); sideways swipes (Kalibre's side). Two were built
+for it: `wire::Op::DropFile` (the helper drops it on the plug-in's own
+view) and swipes passed from the helper (`wire::Window::swipes`, the Mac's
+events watched in the helper as in Kalibre; elsewhere its wheel). Kalibre
+Test Plugin takes a dropped file into its state, for the test.
+
+**CI both ways**: every app test runs a second time with
+`KALIBRE_PLUGINS_APART=all` and `KALIBRE_OWN_HOSTING` on all three systems,
+not blocking yet; its failures go to the run's summary.
+
+### Still open in stage 1
+
+- CLAP apart and AU apart have no test plug-in made by the build in a
+  helper (the test AU is registered only in Kalibre's process).
+- Kalibre's own hosting doesn't do ARA yet (JUCE's does, apart or not).
+- Speed at small blocks (below).
+
+### To try on the Mac (layer 7)
+
+1. With `KALIBRE_PLUGINS_APART=all`: Melodyne on an audio track, Use ARA,
+   edit a note, save, close, open: the edit is there.
+2. The same, with the rack scrolled sideways by two fingers over Melodyne's
+   window.
+3. Kontakt apart: drop an .nki from the browser's Patches tab.
