@@ -181,8 +181,30 @@ never heard.
   "JACK (Kalibre)" chosen in place of JUCE's with the switch on. Tested on
   CI with an ALSA test device and a JACK server of their own. PipeWire is
   reached through both, as with JUCE (which has no PipeWire of its own).
-- Not done: Windows (WASAPI; ASIO isn't in Kalibre's JUCE build, so nothing
-  to match): GitHub's Windows machines have no sound device, so it could be
-  built there but not played or compared; waiting on the musician's choice
-  of how to test it. MIDI on Linux (ALSA sequencer) and Windows stays
-  JUCE's.
+- Windows: `kf::wasapi`, JUCE's three "Windows Audio" ways (shared,
+  exclusive, low latency) worked out and opened as JUCE's are, played on a
+  "Pro Audio" thread of its own, Windows' blocks reshaped to the size asked;
+  a device unplugged or its rate changed followed. ASIO isn't in Kalibre's
+  JUCE build, so there's nothing to match; DirectSound stays JUCE's. Tested
+  on CI with a virtual sound card the musician chose (VB-CABLE, installed
+  by the Windows job once its driver's signature checks out): the same
+  listing as JUCE's, played beside it, and a tone played into the cable
+  heard coming out of it.
+- MIDI on Windows (`kf::winmidi`, WinMM, as Kalibre's JUCE build uses) and
+  Linux (`kf::alsamidi`, ALSA's sequencer), the same names, identifiers
+  and order as JUCE's; messages for a later time held on the output's own
+  thread (`kf::miditimed`) without locking. The MIDI tests run on all three
+  systems (CI's Linux loads the sequencer); WinMM can't make ports of its
+  own, so Windows checks the ports it has. Windows MIDI Services isn't in
+  Kalibre's JUCE build either.
+
+## Stage 2 as built (12 December)
+
+All six layers built. What stays behind a switch until its parity list is
+all green on the three systems, as the musician's aims ask: Kalibre's own
+graph (`KALIBRE_OWN_GRAPH`) and its own devices and MIDI
+(`KALIBRE_OWN_DEVICES`). Left for later, named in the pages: the nodes
+take JUCE's buffer types until stage 3's; a device unplugged on Windows and
+Linux and a MIDI 2.0 device on Linux checked by hand; the measure of more
+tracks before a dropout than JUCE's, at 64 samples, taken on the musician's
+Mac with both switches on.

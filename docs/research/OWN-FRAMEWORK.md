@@ -191,7 +191,7 @@ have them); the time per block no more than a few percent higher. Plug-ins
 that must share a process (ARA, multi-output players feeding others) can be
 grouped into one helper.
 
-### Stage 2. The engine's own (L): started 12 December (0193)
+### Stage 2. The engine's own (L): built 12 December (0193)
 
 Designed in decision 0193, in six layers, followed in
 [`docs/framework/graph.md`](../framework/graph.md). Layer 1, the graph's
@@ -204,11 +204,14 @@ of what it did, and modulators glide. Layer 5 done: each block's MIDI room
 made beforehand from the song (`kf::events`), so a dense burst no longer
 makes the audio thread ask for memory (a test counts every allocation there:
 none); the nodes still take JUCE's buffer types until stage 3. Layer 6
-mostly built, behind `KALIBRE_OWN_DEVICES`: on the Mac, Kalibre's own
+built, behind `KALIBRE_OWN_DEVICES`: on the Mac, Kalibre's own
 CoreAudio (`kf::coreaudio`: the same devices, sizes, latency and workgroup
 as JUCE's, an input on another device joined, devices followed in and out)
 and CoreMIDI (`kf::coremidi`); on Linux, ALSA and JACK (`kf::alsa`,
-`kf::jack`); still to come: Windows (WASAPI), and MIDI on Linux and Windows.
+`kf::jack`) and ALSA's MIDI (`kf::alsamidi`); on Windows, WASAPI's three
+ways (`kf::wasapi`, tested on CI through a virtual sound card) and WinMM's
+MIDI (`kf::winmidi`). The switches stay off by default until each parity
+list is green.
 
 - **The graph**: Kalibre's own nodes, connections and delay compensation,
   built off the audio thread and swapped in whole (`Swap`), so adding a

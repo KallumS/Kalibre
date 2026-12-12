@@ -533,6 +533,19 @@ device to test it on. One device test failed once on this Mac right after a
 build, and passed in four runs after; and CI's macOS once had "ARA apart"
 0.127 apart on reopening (stage 1; not seen again).
 
+Then the rest of stage 2 (the musician: "a virtual sound card on CI", then
+"finish up everything for stage 2"): `kf::wasapi`, with CI's Windows job
+installing VB-CABLE so it can be played and heard; `kf::winmidi` and
+`kf::alsamidi`, the MIDI tests moved to `TestOwnMidi.cpp` to run on all
+three systems (7 pass on this Mac). Windows and Linux are built and tested
+on CI only. CI's runs for c0e44b4 showed two real faults, both fixed: on
+Linux a crashed helper's core dump kept Kalibre from hearing of the crash
+for 4.9 s (helpers now ask for none), and the audio-thread test's own
+counter could recurse and crash ("Bus error" on CI's Mac). Two timing
+tests (a hung helper at 8.65 ms on CI's Mac, against 5) and one Linux
+picture test (JUCE's helper picture taken once, Kalibre's blank; usually
+both blank under Xvfb) failed once and are being watched.
+
 ### Still open in stage 1
 
 - CLAP apart and AU apart have no test plug-in made by the build in a
