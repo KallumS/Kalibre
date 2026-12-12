@@ -65,6 +65,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   its plug-in before releasing it or joining it to ARA, and Kalibre ends
   an ARA session with its plug-in stopped; a helper from another build is
   refused. Each with a test.
+- Plug-ins apart: a program renamed shows the name the plug-in kept (some
+  don't take a new one), as in Kalibre; found by CI on the new programs test.
 
 ## 11 December 2026
 

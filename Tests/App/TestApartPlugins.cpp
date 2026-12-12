@@ -1003,9 +1003,14 @@ TEST ("plug-ins apart: a file dropped on a plug-in's own window (Kontakt's .nki,
         MessageManager::getInstance()->runDispatchLoopUntil (200);
         String said;
         const bool dropped = kontakt::dropFile (*shown, file, { 0.5f, 0.5f }, said);
+        // JUCE gives a plug-in its drop a moment later, by a message (so a plug-in's own modal loop can't hold the system's drag).
         MemoryBlock state;
-        p->getStateInformation (state);
-        const bool kept = state.toString().contains (file.getFileName()) || String::createStringFromData (state.getData(), (int) state.getSize()).contains (file.getFileName());
+        const auto names = [&]
+        {
+            p->getStateInformation (state);
+            return String::createStringFromData (state.getData(), (int) state.getSize()).contains (file.getFileName());
+        };
+        const bool kept = waitFor (names);
         std::printf ("  %s: dropped %s (\"%s\"); its state %s the file\n", apart ? "apart" : "in Kalibre", dropped ? "yes" : "no", said.toRawUTF8(),
                      kept ? "names" : "doesn't name");
         CHECK (kept);

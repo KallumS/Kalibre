@@ -239,7 +239,10 @@ TEST ("ARA apart: in its helper, the test plug-in cancels against it in Kalibre,
     CHECK (loudestIn (together.sound, 0.5, 1.5) > 0.3f);   // there's sound to cancel
     CHECK_EQ (leftAfterCancelling (together.sound, apart.sound), 0.0);
     CHECK (apart.archive == together.archive);             // its edit kept the same, byte for byte
-    CHECK_EQ (apart.heard, together.heard);
+    // News reached Kalibre both ways. How many times the plug-in said so is its own timing
+    // (progress while it analyses, its timer's ticks), not the same count each run.
+    CHECK (apart.heard >= 2);
+    CHECK (together.heard >= 2);
     // What either kept opens in the other.
     const auto reopenedApart = play (true, together.archive);
     CHECK_EQ (leftAfterCancelling (together.sound, reopenedApart.sound), 0.0);

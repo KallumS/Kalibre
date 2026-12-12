@@ -527,7 +527,9 @@ void PluginApart::changeProgramName (int i, const String& name)
     o.writeInt (i);
     o.writeString (name);
     MemoryBlock answer;
-    if (control ((uint32_t) wire::Op::ChangeProgramName, o.getMemoryBlock(), answer)) programNames.set (i, name);
+    // The name the plug-in has after it: some don't take a new one (as JUCE asks it, so Kalibre's list is the plug-in's).
+    if (control ((uint32_t) wire::Op::ChangeProgramName, o.getMemoryBlock(), answer))
+        programNames.set (i, MemoryInputStream (answer, false).readString());
 }
 
 // Its helper gone, the settings last kept are given (layer 4): a save after a
@@ -1034,7 +1036,13 @@ struct Helper : private AudioProcessorListener
                 if (ara != nullptr) whileStopped ([this] { ara.reset(); });
                 return true;
             case wire::Op::SetProgram: plugin->setCurrentProgram (in.readInt()); o.writeInt (plugin->getLatencySamples()); return true;
-            case wire::Op::ChangeProgramName: { const int i = in.readInt(); plugin->changeProgramName (i, in.readString()); return true; }
+            case wire::Op::ChangeProgramName:
+            {
+                const int i = in.readInt();
+                plugin->changeProgramName (i, in.readString());
+                o.writeString (plugin->getProgramName (i));
+                return true;
+            }
             case wire::Op::ParameterText:
             {
                 const int i = in.readInt();
