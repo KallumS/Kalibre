@@ -552,7 +552,36 @@ hosting drawing the plug-in up to 4 shades in 255 off JUCE's, speckled:
 colour matching on the wide-colour screen (CI's Mac matches exactly); not
 seen, but not the same, so on stage 1's list.
 
+### Stage 2 green on every system (12 December)
+
+The rest of layer 6 on CI: Kalibre's own ALSA and WASAPI were missing five
+of JUCE's sample rates (24, 64, 128, 256 and 512 kHz), now there; CI's
+Windows machine has VB-CABLE and allows recording, and the tests find the
+cable by the name this version gives it. The Mac's allocation counter
+didn't count on CI's macOS 15 (no allocator logger there, and its own check
+optimised away in Release): it wraps each malloc zone there now, and its
+check can't be removed. Timed MIDI clock is held to JUCE's own timing,
+measured the same way, not a fixed 2 ms (CI's Mac ran 5.6 ms late).
+Build b2ce0c5: macOS, Windows, Linux and Linux tests all pass.
+
+Once (two runs, then not again), CI's Mac opened its virtual device at 15
+samples for Kalibre and 16 for JUCE, and the latencies differed by one; the
+test now prints the sizes each offered (the device's range is 15 to 4096,
+both lists start at 16), to read if it comes back.
+
+The "Kalibre's own way" pass (every app test with plug-ins apart and
+Kalibre's own hosting, not failing the job) fails the same three tests on
+every system, all stage 1's: a plug-in turned off by hand gives no "turned
+off" message when it's apart (TestPlugins.cpp:270); a plug-in taken out
+isn't held for deletion while its window is open (TestTrackKinds.cpp:1185);
+Take Pictures' plug-in window and plug-in go in the wrong order and too
+close together (TestPictures.cpp:167-169). On stage 1's list below.
+
 ### Still open in stage 1
+
+- The three "own way" failures above: the message for a plug-in turned off
+  by hand, deletion held while a window is open, and Take Pictures' order,
+  each with plug-ins apart.
 
 - CLAP apart and AU apart have no test plug-in made by the build in a
   helper (the test AU is registered only in Kalibre's process).
