@@ -11,6 +11,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- Kalibre's own framework, stage 3, layer 4: threads, timers and messages
+  without JUCE (`kf::Thread`, `kf::Timer`, `kf::messages::post`,
+  `kf::AsyncUpdater`, `kf::ChangeBroadcaster`), run on JUCE's message loop
+  until Kalibre has its own window; proved against JUCE's: the same
+  priorities and names, messages in the same order, timers as often and
+  as on time (0194, `docs/framework/threads.md`). Not used by Kalibre yet.
 - The drum grid's Random always gives a new groove: two of Good Idea's
   ideas could make the same one (about one click in a thousand), so the
   click changed nothing, and a test failed now and then on CI's Linux.

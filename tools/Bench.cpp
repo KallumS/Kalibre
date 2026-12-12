@@ -13,6 +13,7 @@
 // scratch folder first (kf::folders, 0191) and that folder is deleted after.
 
 #include "Folders.h"
+#include "MessageLoop.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
 #include "MainComponent.h"
@@ -522,6 +523,7 @@ int main (int argc, char** argv)
     kf::folders::useInstead (scratch);
 
     ScopedJuceInitialiser_GUI gui;
+    kal::useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
     theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     const File out = argc > 1 ? File::getCurrentWorkingDirectory().getChildFile (argv[1]) : File::getCurrentWorkingDirectory();

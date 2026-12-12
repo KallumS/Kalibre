@@ -6,6 +6,7 @@
 #include "PluginClip.h"
 #include "PluginPictures.h"
 #include "McpServer.h"
+#include "MessageLoop.h"
 #include "PluginApart.h"
 #include <iostream>
 
@@ -27,6 +28,7 @@ public:
 
     void initialise (const String& commandLine) override
     {
+        useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
         // A crash leaves a report of where (decision 0073); the last start's is told of below.
         const auto reports = crash::folder();
         // The last run ended without quitting, and wrote no report: a plug-in had put its own

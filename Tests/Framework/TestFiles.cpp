@@ -1,6 +1,6 @@
 // kf::File (decision 0194, layer 3 of stage 3): Kalibre's own files, on their own, in a
 // scratch folder under the system's temporary one. Against JUCE's File on the same
-// folders: Tests/App/TestFiles.cpp.
+// folders: Tests/App/TestOwnFiles.cpp.
 #include "Check.h"
 #include "Files.h"
 

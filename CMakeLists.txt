@@ -162,6 +162,8 @@ add_library(KalibreFramework STATIC
     Source/Framework/Graph.cpp
     Source/Framework/Jack.cpp
     Source/Framework/Text.cpp
+    Source/Framework/Threads.cpp
+    Source/Framework/Messages.cpp
     Source/Framework/Wasapi.cpp
     Source/Framework/WinMidi.cpp)
 target_include_directories(KalibreFramework PUBLIC Source/Framework)
@@ -196,6 +198,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/Framework/TestFiles.cpp
         Tests/Framework/TestGraph.cpp
         Tests/Framework/TestText.cpp
+        Tests/Framework/TestThreads.cpp
         Tests/TestTempo.cpp
         Tests/TestActivityLog.cpp
         Tests/TestEdit.cpp

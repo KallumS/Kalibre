@@ -5,6 +5,7 @@
 
 #include "PluginManager.h"
 #include "Folders.h"
+#include "MessageLoop.h"
 #include "PluginApart.h"
 #include "CrashReports.h"
 #include "CrashContext.h"
@@ -49,6 +50,7 @@ int main (int argc, char** argv)
     installTestCrashPrinter();
    #endif
     juce::ScopedJuceInitialiser_GUI gui;
+    kal::useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
     int ran = 0;
     for (const auto& t : check::all())
     {

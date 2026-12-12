@@ -49,6 +49,7 @@ judged against those five, and each has measures in the
 | Room for a block's MIDI (stage 2) | [events.md](events.md) | `Source/Framework/Events.*` | Kalibre's own, no JUCE (0193, layer 5); in use: every node's MIDI room |
 | Text (stage 3) | [text.md](text.md) | `Source/Framework/Text.*` | Kalibre's own, no JUCE (0194, layer 2); proved against JUCE's `String`; not used by any file yet |
 | Files and folders (stage 3) | [files.md](files.md) | `Source/Framework/Files.*` | Kalibre's own, no JUCE (0194, layer 3); proved against JUCE's `File`; not used by any file yet |
+| Threads, timers and messages (stage 3) | [threads.md](threads.md) | `Source/Framework/Threads.*`, `Source/Framework/Messages.*` | Kalibre's own, no JUCE (0194, layer 4); proved against JUCE's; on JUCE's message loop until Kalibre has its own window; not used by any file yet |
 | The graph's shape (stage 2) | [graph.md](graph.md) | `Source/Framework/Graph.*` | Kalibre's own, no JUCE (0193, layer 1); in use by the parallel graph; JUCE's graph still holds the nodes |
 
 As stages start, a row is added here for each part.

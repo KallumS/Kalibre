@@ -129,3 +129,31 @@ falling folder by folder; KalibreBench unchanged or better.
   the same. JUCE's own copy of a folder into itself never ends on the
   Mac; the test doesn't ask for one.
 - Windows and Linux are proved by the same tests on CI.
+
+## Layer 4 as built (12 December)
+
+- `kf::Thread`, `kf::WaitableEvent` (`Source/Framework/Threads.*`) and
+  `kf::messages::post`, `kf::Timer`, `kf::AsyncUpdater`,
+  `kf::ChangeBroadcaster` (`Source/Framework/Messages.*`),
+  `docs/framework/threads.md`. JUCE's timer thread kept step for step.
+  `AsyncUpdater` and `ChangeBroadcaster` were added to the layer: Kalibre
+  uses them often (167 lines in the app and engine), and they're a message
+  and a listener list.
+- The message loop: `kf::messages::Loop`, filled in by
+  `Source/App/MessageLoop.cpp` (`kal::useJuceMessageLoop()`, called in
+  the app, the app tests, KalibreRender and KalibreBench). It posts one of
+  JUCE's messages for each of kf's, so the two keep one order. Without it,
+  kf runs its own loop (the core tests).
+- Proved against JUCE's on this Mac: the same priority as the system
+  reports it at all five priorities, and the same name and thread id;
+  1,600 messages from four threads, kf's and JUCE's interleaved, in order;
+  timers from 1 ms to 250 ms side by side for 3 s, within a call or two of
+  JUCE's count and 0.1 ms of its spacing; the same catching up after the
+  message thread is held, the same order for restarts, stops and
+  `callAfterDelay`; async updates and change messages in the same places.
+- Better than JUCE's, on purpose: thread names on Linux cut to the 15
+  bytes the system takes (JUCE's longer ones weren't shown), and given on
+  Windows in every build.
+- Not here: real-time priority (the graph's threads keep JUCE's until the
+  engine moves, layer 6) and locks (the standard library's as each file
+  moves).
