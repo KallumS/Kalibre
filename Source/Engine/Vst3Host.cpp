@@ -1464,7 +1464,10 @@ private:
         void* parent = holder.isShowing() ? native->handle() : nullptr;
         const auto type = kPlatformTypeHWND;
        #else
-        void* parent = holder.isShowing() ? (void*) (uintptr_t) native->x11Window() : nullptr;
+        // As soon as the holder's X window is there (it's made with the holder), as JUCE's
+        // hosting attaches: waiting until it showed, a window shown in a way that told this
+        // too early was never attached, and the plug-in stayed blank (CI, Linux, apart).
+        void* parent = (void*) (uintptr_t) native->x11Window();
         const auto type = kPlatformTypeX11EmbedWindowID;
        #endif
         if (parent == nullptr) return;

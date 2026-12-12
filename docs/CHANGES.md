@@ -72,6 +72,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   JUCE's graph after a change. A song renders the same sample for sample,
   and every node is prepared and released at the same moments as before.
   CI's "own way" pass runs with it.
+- Kalibre's own VST3 hosting on Linux (off unless `KALIBRE_OWN_HOSTING`)
+  attaches a plug-in's window as soon as its holder is made, as JUCE's
+  does: waiting until it showed, a window could stay blank for good (CI's
+  Linux run, a plug-in apart).
 - Stage 2, layer 4: automation costs about a third of what it did (128
   automated tracks: 47% of the processor's time to 31%), and a modulator
   (an LFO, an envelope) now glides a plug-in's knob through each block
