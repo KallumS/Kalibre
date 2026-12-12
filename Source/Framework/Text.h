@@ -176,6 +176,9 @@ String operator+ (const String& a, const char* b);
 String operator+ (String a, char32_t c);
 String operator+ (String a, char c);
 
+// The parts with a separator between, as JUCE's StringArray::joinIntoString.
+String join (const std::vector<String>& parts, const String& separator);
+
 // JUCE's <<: appends, each number as String (n) writes it, a character as itself.
 inline String& operator<< (String& s, const String& t) { return s += t; }
 inline String& operator<< (String& s, const char* t) { return s += t; }

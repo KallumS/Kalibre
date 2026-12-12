@@ -852,6 +852,17 @@ bool sameText (std::string_view a, std::string_view b)
 }
 }
 
+String join (const std::vector<String>& parts, const String& separator)
+{
+    std::string out;
+    for (size_t i = 0; i < parts.size(); ++i)
+    {
+        if (i > 0) out += separator.toStdString();
+        out += parts[i].toStdString();
+    }
+    return String (out);
+}
+
 bool operator== (const String& a, const String& b) noexcept { return sameText (bytesOf (a.toStdString()), bytesOf (b.toStdString())); }
 bool operator== (const String& a, const char* b) noexcept { return sameText (bytesOf (a.toStdString()), std::string_view (b != nullptr ? b : "")); }
 bool operator< (const String& a, const String& b) { return a.compare (b) < 0; }

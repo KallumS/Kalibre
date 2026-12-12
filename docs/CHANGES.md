@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- The browser's Patches tab (reading SINE, Kontakt, Engine and UVI's
+  lists, the kept patches, the articulation maps found) and loading an .nki
+  into Kontakt moved onto Kalibre's own text and files (stage 3 layer 6).
+  Kontakt states kept before are still found.
 - The song file commands (Archive, Collect and Save, Relink, templates,
   Final Cut XML, MusicXML, DAWproject, video, articulation maps) and the
   message line moved onto Kalibre's own text and files (stage 3 layer 6,

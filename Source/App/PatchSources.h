@@ -27,6 +27,8 @@
 #pragma once
 
 #include "PatchMaps.h"
+#include "Files.h"
+#include "Text.h"
 #include "Patches.h"
 #include "Model.h"
 
@@ -45,9 +47,9 @@ namespace kal::patchsources
 struct Found
 {
     std::vector<patches::Patch> patches;   // sorted (patches::sort)
-    juce::StringArray said;                // what was read, or why not, a line a player
+    std::vector<kf::String> said;          // what was read, or why not, a line a player
     patchmaps::Index maps;                 // the expression maps in the maps folders (0184)
-    juce::String mapsFolderFound;          // a folder of maps found when none was chosen (Art Conductor's)
+    kf::String mapsFolderFound;            // a folder of maps found when none was chosen (Art Conductor's)
 };
 
 // Reads every player's list, and the maps in `mapFolders` (when none, an Art Conductor folder
@@ -68,7 +70,7 @@ patchmaps::Links loadLinks (const Controller&);
 void saveLinks (const Controller&, const patchmaps::Links&);
 
 // A map file read (a Cubase expression map, or Logic's or Reaticulate's); nothing when it can't be.
-std::optional<ArticulationMap> readMap (const juce::File&);
+std::optional<ArticulationMap> readMap (const kf::File&);
 
 // Where each list is; non-existent files when the player isn't installed.
 juce::File sineDatabase();

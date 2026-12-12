@@ -1,4 +1,5 @@
 #include "KontaktLoad.h"
+#include "OwnTypes.h"
 #include "Controller.h"
 #include "Players.h"
 #include "Editors.h"
@@ -9,7 +10,7 @@ namespace kal::kontakt
 {
 namespace
 {
-String kb (size_t bytes) { return String ((bytes + 512) / 1024) + " KB"; }
+kf::String kb (size_t bytes) { return kf::String ((bytes + 512) / 1024) + " KB"; }
 
 std::string stateBytes (AudioPluginInstance& p)
 {
@@ -50,7 +51,7 @@ struct HiddenWindow : Component
 class Loader : private Timer
 {
 public:
-    Loader (Controller& c_, Id track_, Id device_, File nki_, Way way_)
+    Loader (Controller& c_, Id track_, Id device_, kf::File nki_, Way way_)
         : c (c_), track (track_), device (device_), nki (std::move (nki_)), way (way_) {}
 
     void start()
@@ -63,10 +64,10 @@ public:
         if (way != Way::Wrap)
             if (auto kept = keptStateFor (folder(), nki, format); kept.existsAsFile() && way == Way::Drop)
             {
-                MemoryBlock m;
+                std::string m;
                 kept.loadFileAsData (m);
-                setState (*p, std::string ((const char*) m.getData(), m.getSize()));
-                return done ("Kept state", true, "loaded at once from the state kept when it was dropped before (" + kb (m.getSize()) + ")");
+                setState (*p, m);
+                return done ("Kept state", true, "loaded at once from the state kept when it was dropped before (" + kb (m.size()) + ")");
             }
         if (way == Way::Drop) startDrop();
         else startWrap();
@@ -75,28 +76,27 @@ public:
 private:
     Controller& c;
     Id track, device;
-    File nki;
+    kf::File nki;
     Way way;
-    String format;
+    kf::String format;
     std::string baseline, last;
     double began = 0, droppedAt = 0;
     int stable = 0, ticks = 0, drops = 0, shownAt = 0;
     Component::SafePointer<AudioProcessorEditor> target;   // the window dropped on
     enum class Phase { Wrap, Opening, Settling } phase = Phase::Wrap;
     std::unique_ptr<HiddenWindow> hidden;
-    StringArray results;
+    std::vector<kf::String> results;
     bool anyLoaded = false;
 
     AudioPluginInstance* plugin() const { return c.engine.instance (device); }
-    File folder() const { return c.engine.plugins().listFile().getParentDirectory().getChildFile ("Kontakt States"); }
+    kf::File folder() const { return c.engine.plugins().listFile().getParentDirectory().getChildFile ("Kontakt States"); }
 
     //==========================================================================
     void startWrap()
     {
         auto* p = plugin();
-        MemoryBlock file;
-        if (! nki.loadFileAsData (file)) return finish ("The .nki couldn't be read.");
-        std::string bytes ((const char*) file.getData(), file.getSize());
+        std::string bytes;
+        if (! nki.loadFileAsData (bytes)) return finish ("The .nki couldn't be read.");
         if (format == "VST3") bytes = players::wrapVst3Component (bytes);   // as JUCE's VST3 host hands a state on
         setState (*p, bytes);
         phase = Phase::Wrap;
@@ -146,10 +146,10 @@ private:
 
     bool dropOn (AudioProcessorEditor& ed)
     {
-        String said;
-        if (! dropFile (ed, nki, { 0.75f, 0.5f }, said)) { dropNote = said; return false; }
+        juce::String said;   // the window is JUCE's
+        if (! dropFile (ed, toJuce (nki), { 0.75f, 0.5f }, said)) { dropNote = own (said); return false; }
         ++drops;
-        dropNote = said;
+        dropNote = own (said);
         droppedAt = Time::getMillisecondCounterHiRes();
         return true;
     }
@@ -176,14 +176,14 @@ private:
                 if (ticks < 100) return;   // ten seconds
                 stopTimer();
                 closeHidden();
-                return step ("Drop", false, p->getActiveEditor() != nullptr ? String ("Kontakt's window is open where a file can't be dropped on it; show the track's devices and try again")
-                                                                             : String ("Kontakt's window didn't open"));
+                return step ("Drop", false, p->getActiveEditor() != nullptr ? kf::String ("Kontakt's window is open where a file can't be dropped on it; show the track's devices and try again")
+                                                                             : kf::String ("Kontakt's window didn't open"));
             }
             if (! dropOn (*ed))
             {
                 stopTimer();
                 closeHidden();
-                return step ("Drop", false, dropNote.isNotEmpty() ? dropNote : String ("nothing in Kontakt's window takes a dropped file"));
+                return step ("Drop", false, dropNote.isNotEmpty() ? dropNote : kf::String ("nothing in Kontakt's window takes a dropped file"));
             }
             last = stateBytes (*p);
             stable = 0;
@@ -202,7 +202,7 @@ private:
             stopTimer();
             closeHidden();
             keep (now);
-            return step ("Drop", true, "loaded in " + String (seconds, 1) + " s (" + kb (baseline.size()) + " to " + kb (now.size()) + "); kept, so it loads at once next time");
+            return step ("Drop", true, "loaded in " + kf::String (seconds, 1) + " s (" + kb (baseline.size()) + " to " + kb (now.size()) + "); kept, so it loads at once next time");
         }
         // Not taken yet: dropped again, on the window there now.
         if (! grown (now, baseline) && seconds > 8 && drops < 3)
@@ -212,11 +212,11 @@ private:
         {
             stopTimer();
             closeHidden();
-            return step ("Drop", false, "Kontakt didn't load it in 30 s, dropped " + String (drops) + (drops == 1 ? " time (" : " times (") + dropNote + ")");
+            return step ("Drop", false, "Kontakt didn't load it in 30 s, dropped " + kf::String (drops) + (drops == 1 ? " time (" : " times (") + dropNote + ")");
         }
     }
 
-    String dropNote;
+    kf::String dropNote;
 
     void closeHidden() { hidden = nullptr; }
 
@@ -228,9 +228,9 @@ private:
     }
 
     // One way tried: Compare goes on to the drop, from where Kontakt was.
-    void step (const String& name, bool loaded, const String& what)
+    void step (const kf::String& name, bool loaded, const kf::String& what)
     {
-        results.add (name + ": " + what);
+        results.push_back (name + ": " + what);
         anyLoaded = anyLoaded || loaded;
         if (way == Way::Compare && name == "Wrap")
         {
@@ -240,29 +240,29 @@ private:
         done (name, loaded, {});
     }
 
-    void done (const String& name, bool loaded, const String& what)
+    void done (const kf::String& name, bool loaded, const kf::String& what)
     {
-        if (what.isNotEmpty()) { results.add (name + ": " + what); anyLoaded = anyLoaded || loaded; }
+        if (what.isNotEmpty()) { results.push_back (name + ": " + what); anyLoaded = anyLoaded || loaded; }
         if (anyLoaded)
         {
             const auto state = c.engine.stateOf (device);
             const auto dev = device;
-            c.apply ("Load " + nki.getFileNameWithoutExtension(), [dev, state] (Project& p)
+            c.apply (toJuce ("Load " + nki.getFileNameWithoutExtension()), [dev, state] (Project& p)
             {
                 for (auto& t : p.tracks)
                     for (auto& d : t.devices)
                         if (d.id == dev) { d.state = state; ++d.stateVersion; }
             });
         }
-        finish (nki.getFileName() + ". " + results.joinIntoString (". ") + ".", ! anyLoaded);
+        finish (nki.getFileName() + ". " + kf::join (results, ". ") + ".", ! anyLoaded);
     }
 
-    void finish (const String& message, bool warning = true);
+    void finish (const kf::String& message, bool warning = true);
 };
 
 std::unique_ptr<Loader> running;
 
-void Loader::finish (const String& message, bool warning)
+void Loader::finish (const kf::String& message, bool warning)
 {
     closeHidden();
     c.say (message, warning);
@@ -276,29 +276,29 @@ Id kontaktOn (const Controller& c, Id track)
 {
     if (const auto* t = c.project.track (track))
         for (auto& d : t->devices)
-            if (d.role == DeviceRole::Instrument && d.active && String (d.plugin.name).containsIgnoreCase ("Kontakt"))
+            if (d.role == DeviceRole::Instrument && d.active && kf::String (d.plugin.name).containsIgnoreCase ("Kontakt"))
                 return d.id;
     return 0;
 }
 
 bool busy() { return running != nullptr; }
 
-void load (Controller& c, Id track, const File& nki, Way way)
+void load (Controller& c, Id track, const kf::File& nki, Way way)
 {
     if (running) return c.say ("An .nki is still loading. Wait for it to finish.", true);
     const auto device = kontaktOn (c, track);
     if (device == 0) return c.say ("This track's instrument isn't Kontakt. Add Kontakt to it first.", true);
     if (! nki.existsAsFile()) return c.say ("That .nki isn't there.", true);
-    c.say ("Loading " + nki.getFileName() + " into Kontakt" + String::fromUTF8 ("\xe2\x80\xa6"), false, false, false);
+    c.say ("Loading " + nki.getFileName() + " into Kontakt" + kf::String::fromUTF8 ("\xe2\x80\xa6"), false, false, false);
     running = std::make_unique<Loader> (c, track, device, nki, way);
     running->start();
 }
 
-File keptStateFor (const File& folder, const File& nki, const String& pluginFormat)
+kf::File keptStateFor (const kf::File& folder, const kf::File& nki, const kf::String& pluginFormat)
 {
     // By the file and when it was last changed, as the orchestral DAW keeps its: a changed .nki is loaded again.
-    const auto key = String::toHexString (nki.getFullPathName().hashCode64()) + "_"
-                   + String (nki.getLastModificationTime().toMilliseconds()) + "_" + pluginFormat;
+    const auto key = kf::String::toHexString (nki.getFullPathName().hashCode64()) + "_"
+                   + kf::String (nki.getLastModificationTime()) + "_" + pluginFormat;
     return folder.getChildFile (key + ".state");
 }
 

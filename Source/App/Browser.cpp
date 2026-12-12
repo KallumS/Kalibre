@@ -1,4 +1,5 @@
 #include "Browser.h"
+#include "OwnTypes.h"
 #include "PatchSources.h"
 #include "PluginPictures.h"
 
@@ -803,7 +804,7 @@ bool Browser::showKeptPatches()
     patches->all = std::move (kept->patches);
     patches->maps = std::make_shared<patchmaps::Index> (std::move (kept->maps));
     patches->read = true;
-    patches->said = kept->said.joinIntoString (" ");
+    patches->said = toJuce (kf::join (kept->said, " "));
     patches->filter (search.getText());
     patchBox.updateContent();
     patchBox.repaint();
@@ -835,7 +836,7 @@ void Browser::readPatches()
             patches->maps = std::make_shared<patchmaps::Index> (std::move (found->maps));
             patches->reading = false;
             patches->read = true;
-            patches->said = found->said.joinIntoString (" ");
+            patches->said = toJuce (kf::join (found->said, " "));
             readAgain.setEnabled (true);
             patches->filter (search.getText());
             patchBox.updateContent();

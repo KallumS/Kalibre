@@ -50,7 +50,7 @@ def main():
             edges[path] = sum(count(path, True).values())
 
     if "--files" in sys.argv:
-        ranked = sorted(per_file.items(), key=lambda kv: -sum(kv[1].values()))[:25]
+        ranked = sorted(per_file.items(), key=lambda kv: -sum(kv[1].values()))[:None if "--all" in sys.argv else 25]
         for path, c in ranked:
             print(f"{sum(c.values()):6}  {path}  " + ", ".join(f"{t} {n}" for t, n in c.items() if n))
         return

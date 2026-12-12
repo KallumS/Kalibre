@@ -1,4 +1,6 @@
 #include "PatchSources.h"
+#include "OwnTypes.h"
+#include <set>
 #include "Controller.h"
 #include "KontaktLoad.h"
 #include "Articulations.h"
@@ -23,14 +25,14 @@ using patches::Player;
 
 namespace
 {
-const String ellipsis = String::fromUTF8 ("\xe2\x80\xa6");
-const String chevron = String::fromUTF8 (" \xe2\x80\xba ");
+const kf::String ellipsis = kf::String::fromUTF8 ("\xe2\x80\xa6");
+const kf::String chevron = kf::String::fromUTF8 (" \xe2\x80\xba ");
 
 // Where players keep their own files: Application Support on the Mac (JUCE's folder for
 // this is ~/Library there), AppData\Roaming on Windows.
-File appData()
+kf::File appData()
 {
-    const auto base = File::getSpecialLocation (File::userApplicationDataDirectory);
+    const auto base = kf::File::getSpecialLocation (kf::File::userApplicationDataDirectory);
    #if JUCE_MAC
     return base.getChildFile ("Application Support");
    #else
@@ -40,7 +42,7 @@ File appData()
 
 #if JUCE_WINDOWS
 // Kontakt keeps its database with Windows' per-computer application data (AppData\Local).
-File localAppData() { return File::getSpecialLocation (File::windowsLocalAppData); }
+kf::File localAppData() { return kf::File::getSpecialLocation (kf::File::windowsLocalAppData); }
 #endif
 
 #if KALIBRE_SQLITE
@@ -48,9 +50,9 @@ File localAppData() { return File::getSpecialLocation (File::windowsLocalAppData
 struct Database
 {
     sqlite3* db = nullptr;
-    explicit Database (const File& f)
+    explicit Database (const kf::File& f)
     {
-        const auto uri = "file:" + URL::addEscapeChars (f.getFullPathName().replaceCharacter ('\\', '/'), false, false) + "?immutable=1";
+        const auto uri = "file:" + URL::addEscapeChars (toJuce (f.getFullPathName().replaceCharacter ('\\', '/')), false, false) + "?immutable=1";
         if (sqlite3_open_v2 (uri.toRawUTF8(), &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nullptr) != SQLITE_OK)
         {
             sqlite3_close (db);
@@ -60,13 +62,13 @@ struct Database
     ~Database() { if (db) sqlite3_close (db); }
 
     // Each row's columns as text; false when the query couldn't be run.
-    bool rows (const char* sql, const std::function<void (const std::vector<std::string>&)>& each, String& error) const
+    bool rows (const char* sql, const std::function<void (const std::vector<std::string>&)>& each, kf::String& error) const
     {
         if (! db) { error = "couldn't be opened"; return false; }
         sqlite3_stmt* st = nullptr;
         if (sqlite3_prepare_v2 (db, sql, -1, &st, nullptr) != SQLITE_OK)
         {
-            error = String::fromUTF8 (sqlite3_errmsg (db));
+            error = kf::String::fromUTF8 (sqlite3_errmsg (db));
             return false;
         }
         const int n = sqlite3_column_count (st);
@@ -82,13 +84,13 @@ struct Database
             each (row);
         }
         sqlite3_finalize (st);
-        if (rc != SQLITE_DONE) { error = String::fromUTF8 (sqlite3_errmsg (db)); return false; }
+        if (rc != SQLITE_DONE) { error = kf::String::fromUTF8 (sqlite3_errmsg (db)); return false; }
         return true;
     }
 };
 #endif
 
-String readSine (std::vector<Patch>& out)
+kf::String readSine (std::vector<Patch>& out)
 {
     const auto file = sineDatabase();
     if (! file.existsAsFile()) return "SINE Player: not installed.";
@@ -101,7 +103,7 @@ String readSine (std::vector<Patch>& out)
                       "AND m.filePath IS NOT NULL AND m.filePath <> '') "
                       "ORDER BY c.title, i.sortIdx, i.title";
     Database db (file);
-    String error;
+    kf::String error;
     size_t before = out.size();
     if (! db.rows (sql, [&] (const std::vector<std::string>& r)
         {
@@ -113,13 +115,13 @@ String readSine (std::vector<Patch>& out)
             out.push_back (std::move (p));
         }, error))
         return "SINE Player: its list couldn't be read (" + error + ").";
-    return "SINE Player: " + String ((int) (out.size() - before)) + " instruments.";
+    return "SINE Player: " + kf::String ((int) (out.size() - before)) + " instruments.";
 #else
     return "SINE Player: not read on this system.";
 #endif
 }
 
-String readKontakt (std::vector<Patch>& out)
+kf::String readKontakt (std::vector<Patch>& out)
 {
     const auto file = kontaktDatabase();
     if (! file.existsAsFile()) return "Kontakt: not installed.";
@@ -128,7 +130,7 @@ String readKontakt (std::vector<Patch>& out)
     // the list has one; asked for without it when it hasn't (0185).
     auto sqlWith = [] (bool vendor)
     {
-        return String ("SELECT s.name, s.file_name, COALESCE(c.alias, ''), COALESCE(b.entry1, ''), COALESCE(b.entry2, ''), COALESCE(b.entry3, '')")
+        return kf::String ("SELECT s.name, s.file_name, COALESCE(c.alias, ''), COALESCE(b.entry1, ''), COALESCE(b.entry2, ''), COALESCE(b.entry3, '')")
              + (vendor ? ", COALESCE(s.vendor, '') " : " ")
              + "FROM k_sound_info s "
                "JOIN k_content_path c ON c.id = s.content_path_id "
@@ -136,7 +138,7 @@ String readKontakt (std::vector<Patch>& out)
                "WHERE s.file_ext = 'nki' AND s.hidden_for = 0 ORDER BY s.name COLLATE NOCASE";
     };
     Database db (file);
-    String error;
+    kf::String error;
     size_t before = out.size();
     auto each = [&] (const std::vector<std::string>& r)
     {
@@ -161,7 +163,7 @@ String readKontakt (std::vector<Patch>& out)
         if (! db.rows (sqlWith (false).toRawUTF8(), each, error))
             return "Kontakt: its list couldn't be read (" + error + ").";
     }
-    return "Kontakt: " + String ((int) (out.size() - before)) + " instruments (.nki).";
+    return "Kontakt: " + kf::String ((int) (out.size() - before)) + " instruments (.nki).";
 #else
     return "Kontakt: not read on this system.";
 #endif
@@ -172,45 +174,45 @@ String readKontakt (std::vector<Patch>& out)
 // folder and its "<Name>.content", looked for two folders down on each drive and in Music,
 // Documents and Desktop: never through the whole home folder (Pictures holds the Photos
 // library, and macOS asks about it).
-Array<File> engineLibraries()
+Array<kf::File> engineLibraries()
 {
-    Array<File> found;
+    Array<kf::File> found;
     const auto list = engineList();
     if (list.existsAsFile())
     {
         for (auto& where : patches::engineLibraries (list.loadFileAsString().toStdString()))
-            found.addIfNotAlreadyThere (File (String::fromUTF8 (where.c_str())));
+            found.addIfNotAlreadyThere (kf::File (kf::String::fromUTF8 (where.c_str())));
         return found;
     }
 #if JUCE_MAC
     return found;   // Engine isn't installed
 #else
-    Array<File> roots;
-    File::findFileSystemRoots (roots);
-    const auto home = File::getSpecialLocation (File::userHomeDirectory);
+    Array<kf::File> roots;
+    kf::File::findFileSystemRoots (roots);
+    const auto home = kf::File::getSpecialLocation (kf::File::userHomeDirectory);
     for (auto* sub : { "Music", "Documents", "Desktop" }) roots.add (home.getChildFile (sub));
 
-    auto consider = [&found] (const File& dir)
+    auto consider = [&found] (const kf::File& dir)
     {
         if (dir.getFileName().endsWith (" Library") && dir.getChildFile ("instruments").isDirectory()
-            && ! dir.findChildFiles (File::findFiles, false, "*.content").isEmpty() && ! found.contains (dir))
+            && ! dir.findChildFiles (kf::File::findFiles, false, "*.content").isEmpty() && ! found.contains (dir))
             found.add (dir);
     };
     for (auto& root : roots)
     {
         if (! root.isDirectory()) continue;
-        for (auto& a : root.findChildFiles (File::findDirectories, false))
+        for (auto& a : root.findChildFiles (kf::File::findDirectories, false))
         {
             consider (a);
             if (a.getFileName().startsWithChar ('.') || a.getFileName() == "Library") continue;
-            for (auto& b : a.findChildFiles (File::findDirectories, false)) consider (b);
+            for (auto& b : a.findChildFiles (kf::File::findDirectories, false)) consider (b);
         }
     }
     return found;
 #endif
 }
 
-String readEngine (std::vector<Patch>& out)
+kf::String readEngine (std::vector<Patch>& out)
 {
     const auto libraries = engineLibraries();
     size_t before = out.size();
@@ -220,10 +222,10 @@ String readEngine (std::vector<Patch>& out)
         const auto instruments = lib.getChildFile ("instruments");
         if (! instruments.isDirectory()) continue;   // on a drive not connected, or moved
         ++read;
-        const auto name = lib.getFileName().endsWith (" Library") ? lib.getFileName().dropLastCharacters (String (" Library").length())
+        const auto name = lib.getFileName().endsWith (" Library") ? lib.getFileName().dropLastCharacters (kf::String (" Library").length())
                                                                   : lib.getFileName();
-        auto files = instruments.findChildFiles (File::findFiles, true, "*.epi");
-        files.sort();
+        auto files = instruments.findChildFiles (kf::File::findFiles, true, "*.epi");
+        std::sort (files.begin(), files.end());
         for (auto& f : files)
         {
             Patch p;
@@ -237,43 +239,43 @@ String readEngine (std::vector<Patch>& out)
         }
     }
     if (libraries.isEmpty()) return engineList().existsAsFile() ? "Engine Player: no libraries in its list." : "Engine Player: not installed.";
-    String said = "Engine Player: " + String ((int) (out.size() - before)) + " instruments in " + String (read)
+    kf::String said = "Engine Player: " + kf::String ((int) (out.size() - before)) + " instruments in " + kf::String (read)
                 + (read == 1 ? " library." : " libraries.");
     if (read < libraries.size())
-        said += " " + String (libraries.size() - read) + (libraries.size() - read == 1 ? " library in its list isn't there (on a drive not connected?)."
+        said += " " + kf::String (libraries.size() - read) + (libraries.size() - read == 1 ? " library in its list isn't there (on a drive not connected?)."
                                                                                        : " libraries in its list aren't there (on a drive not connected?).");
     return said;
 }
 
 // UVI's soundbanks: in UVI Portal's install folder (its settings' InstallFolder, the only
 // value read there), and any "UVI" folder at the top of a drive or in Music.
-String readUvi (std::vector<Patch>& out)
+kf::String readUvi (std::vector<Patch>& out)
 {
-    Array<File> folders;
-    if (auto xml = parseXML (appData().getChildFile ("UVI Portal/UVI Portal.settings")))
+    Array<kf::File> folders;
+    if (auto xml = juce::parseXML (toJuce (appData().getChildFile ("UVI Portal/UVI Portal.settings"))))
         for (auto* v : xml->getChildWithTagNameIterator ("VALUE"))
-            if (v->getStringAttribute ("name") == "InstallFolder") folders.addIfNotAlreadyThere (File (v->getStringAttribute ("val")));
+            if (v->getStringAttribute ("name") == "InstallFolder") folders.addIfNotAlreadyThere (kf::File (v->getStringAttribute ("val")));
    #if JUCE_MAC
-    for (auto& v : File ("/Volumes").findChildFiles (File::findDirectories, false))
+    for (auto& v : kf::File ("/Volumes").findChildFiles (kf::File::findDirectories, false))
         if (! v.getFileName().startsWith ("com.apple")) folders.addIfNotAlreadyThere (v.getChildFile ("UVI"));
    #else
-    Array<File> roots;
-    File::findFileSystemRoots (roots);
+    Array<kf::File> roots;
+    kf::File::findFileSystemRoots (roots);
     for (auto& r : roots) folders.addIfNotAlreadyThere (r.getChildFile ("UVI"));
    #endif
-    folders.addIfNotAlreadyThere (File::getSpecialLocation (File::userMusicDirectory).getChildFile ("UVI"));
+    folders.addIfNotAlreadyThere (kf::File::getSpecialLocation (kf::File::userMusicDirectory).getChildFile ("UVI"));
 
     size_t before = out.size();
-    StringArray seen;
+    std::set<kf::String> seen;
     for (auto& folder : folders)
     {
         if (! folder.isDirectory()) continue;
-        auto files = folder.findChildFiles (File::findFiles, false, "*.ufs");
-        files.sort();
+        auto files = folder.findChildFiles (kf::File::findFiles, false, "*.ufs");
+        std::sort (files.begin(), files.end());
         for (auto& f : files)
         {
-            if (! patches::uviPlayable (f.getFileName().toStdString()) || seen.contains (f.getFileName())) continue;
-            seen.add (f.getFileName());   // one of each, wherever else a copy is
+            if (! patches::uviPlayable (f.getFileName().toStdString()) || seen.count (f.getFileName()) > 0) continue;
+            seen.insert (f.getFileName());   // one of each, wherever else a copy is
             Patch p;
             p.player = Player::Uvi;
             p.name = f.getFileNameWithoutExtension().toStdString();
@@ -283,11 +285,11 @@ String readUvi (std::vector<Patch>& out)
         }
     }
     if (out.size() == before) return "UVI: no soundbanks found.";
-    return "UVI: " + String ((int) (out.size() - before)) + " soundbanks.";
+    return "UVI: " + kf::String ((int) (out.size() - before)) + " soundbanks.";
 }
 
 // Falcon's XML out of its state, or empty.
-String uviXmlOf (const std::string& component)
+kf::String uviXmlOf (const std::string& component)
 {
     unsigned size = 0;
     const auto z = patches::uviCompressed (component, size);
@@ -296,7 +298,7 @@ String uviXmlOf (const std::string& component)
     GZIPDecompressorInputStream unzip (&in, false, GZIPDecompressorInputStream::zlibFormat);
     MemoryBlock m;
     unzip.readIntoMemoryBlock (m, (ssize_t) size);
-    return String::fromUTF8 ((const char*) m.getData(), (int) m.getSize());
+    return kf::String::fromUTF8 ((const char*) m.getData(), (int) m.getSize());
 }
 
 std::string zlib (const std::string& text)
@@ -310,14 +312,14 @@ std::string zlib (const std::string& text)
 }
 
 //==============================================================================
-std::string readBytes (const File& f)
+std::string readBytes (const kf::File& f)
 {
-    MemoryBlock m;
-    if (! f.loadFileAsData (m)) return {};
-    return std::string ((const char*) m.getData(), m.getSize());
+    std::string bytes;
+    if (! f.loadFileAsData (bytes)) return {};
+    return bytes;
 }
 
-String base64 (const std::string& bytes)
+kf::String base64 (const std::string& bytes)
 {
     return MemoryBlock (bytes.data(), bytes.size()).toBase64Encoding();
 }
@@ -355,7 +357,7 @@ std::string engineSettingsFrom (Controller& c)
 {
     for (auto& t : c.project.tracks)
         for (auto& d : t.devices)
-            if (String (d.plugin.name).containsIgnoreCase ("Engine") && d.plugin.format == "VST3")
+            if (kf::String (d.plugin.name).containsIgnoreCase ("Engine") && d.plugin.format == "VST3")
             {
                 const auto own = players::vst3Component (players::fromJuceBase64 (c.engine.stateOf (d.id)));
                 if (! patches::enginePatchPath (own).empty()) return own;
@@ -364,11 +366,11 @@ std::string engineSettingsFrom (Controller& c)
 }
 
 // The orchestral DAW's own SINE state for an instrument, when it's kept one (its SineCache).
-File savedSineState (const std::string& id)
+kf::File savedSineState (const std::string& id)
 {
     const auto dir = appData().getChildFile ("Eclectic/SineCache");
     if (! dir.isDirectory()) return {};
-    for (auto& f : dir.findChildFiles (File::findFiles, false, "*_" + String (id) + "_p0.sineblob")) return f;
+    for (auto& f : dir.findChildFiles (kf::File::findFiles, false, "*_" + kf::String (id) + "_p0.sineblob")) return f;
     return {};
 }
 
@@ -376,7 +378,7 @@ File savedSineState (const std::string& id)
 class Check : private Timer
 {
 public:
-    Check (Controller& c_, Patch p_, Id track_, Id device_, std::string path_, String map_)
+    Check (Controller& c_, Patch p_, Id track_, Id device_, std::string path_, kf::String map_)
         : c (c_), patch (std::move (p_)), track (track_), device (device_), path (std::move (path_)), map (std::move (map_)) { startTimer (500); }
 
 private:
@@ -384,10 +386,10 @@ private:
     Patch patch;
     Id track, device;
     std::string path;   // Engine's patch path
-    String map;         // its linked articulation map, in words, for the message
+    kf::String map;         // its linked articulation map, in words, for the message
     int tries = 0;
 
-    String andMap() const { return map.isNotEmpty() ? "; its articulation map, " + map : String(); }
+    kf::String andMap() const { return map.isNotEmpty() ? "; its articulation map, " + map : kf::String(); }
     bool triedSaved = false;
 
     void finish();
@@ -401,7 +403,7 @@ private:
             for (auto& in : players::sineInstruments (own))
                 if (in.id == patch.sineId && ! in.articulations.empty())
                 {
-                    c.say ("SINE Player loaded " + String (patch.name) + " (" + String ((int) in.articulations.size()) + " articulations"
+                    c.say ("SINE Player loaded " + kf::String (patch.name) + " (" + kf::String ((int) in.articulations.size()) + " articulations"
                            + (triedSaved ? ", from a saved state found on this computer" : "") + ")" + andMap() + ".");
                     c.followSine (true, track);   // the track's articulation map (0182)
                     return finish();
@@ -409,17 +411,17 @@ private:
         }
         else if (patch.player == Player::Engine && patches::enginePatchPath (own) == path && ++tries >= 2)
         {
-            c.say ("Engine Player loaded " + String (patch.name) + andMap() + ".");
+            c.say ("Engine Player loaded " + kf::String (patch.name) + andMap() + ".");
             return finish();
         }
         else if (patch.player == Player::Uvi)
         {
             // Loaded: the program's path as written, and its layers read from the soundbank.
             const auto xml = uviXmlOf (own);
-            if (xml.contains ("ProgramPath=\"" + String (patches::uviPresetPath (patch.name)).replace ("&", "&amp;") + "\"")
+            if (xml.contains ("ProgramPath=\"" + kf::String (patches::uviPresetPath (patch.name)).replace ("&", "&amp;") + "\"")
                 && xml.contains ("<Layer ") && ++tries >= 2)
             {
-                c.say ("Falcon loaded " + String (patch.name) + andMap() + ".");
+                c.say ("Falcon loaded " + kf::String (patch.name) + andMap() + ".");
                 return finish();
             }
         }
@@ -438,11 +440,11 @@ private:
         if (patch.player == Player::Uvi)
         {
             // No preset of the soundbank's own name: Falcon's browser is opened at its presets.
-            c.say ("Falcon has " + String (patch.name).quoted() + " ready but no preset of that name in it. Open Falcon: "
+            c.say ("Falcon has " + kf::String (patch.name).quoted() + " ready but no preset of that name in it. Open Falcon: "
                    "its browser shows the soundbank's presets; double-click one.", true);
             return finish();
         }
-        c.say (String (patches::playerName (patch.player)) + " didn't show " + String (patch.name).quoted()
+        c.say (kf::String (patches::playerName (patch.player)) + " didn't show " + kf::String (patch.name).quoted()
                + " within ten seconds. Open it to look; choose the patch there if it isn't loaded.", true);
         finish();
     }
@@ -461,22 +463,22 @@ void Check::finish()
 } // namespace
 
 //==============================================================================
-File sineDatabase()
+juce::File sineDatabase()
 {
-    return appData().getChildFile ("Orchestral Tools/SINE Player/SINELibrary.db");
+    return toJuce (appData().getChildFile ("Orchestral Tools/SINE Player/SINELibrary.db"));
 }
 
-File engineList()
+juce::File engineList()
 {
 #if JUCE_MAC
-    const auto prefs = File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("Preferences");
+    const auto prefs = kf::File::getSpecialLocation (kf::File::userApplicationDataDirectory).getChildFile ("Preferences");
 #else
     const auto prefs = appData();   // untried: where Engine keeps it on Windows is a guess
 #endif
-    return prefs.getChildFile ("Engine Audio/Engine Player/contents.json");
+    return toJuce (prefs.getChildFile ("Engine Audio/Engine Player/contents.json"));
 }
 
-File kontaktDatabase()
+juce::File kontaktDatabase()
 {
 #if JUCE_WINDOWS
     const auto ni = localAppData().getChildFile ("Native Instruments");
@@ -484,50 +486,47 @@ File kontaktDatabase()
     const auto ni = appData().getChildFile ("Native Instruments");
 #endif
     for (auto* version : { "Kontakt 9", "Kontakt 8", "Kontakt 7" })
-        if (auto f = ni.getChildFile (version).getChildFile ("komplete.db3"); f.existsAsFile()) return f;
-    return ni.getChildFile ("Kontakt 8/komplete.db3");
+        if (auto f = ni.getChildFile (version).getChildFile ("komplete.db3"); f.existsAsFile()) return toJuce (f);
+    return toJuce (ni.getChildFile ("Kontakt 8/komplete.db3"));
 }
 
 // A folder of Art Conductor's Cubase maps, as it unpacks ("Art Conductor Cubase"), in the usual
 // places: one with "Cubase" in its name first (Art Conductor's other folders hold Kontakt
 // snapshots and presets), and only one holding expression maps.
-File artConductorFolder()
+kf::File artConductorFolder()
 {
-    Array<File> found;
-    for (auto where : { File::userHomeDirectory, File::userDocumentsDirectory, File::userMusicDirectory })
+    Array<kf::File> found;
+    for (auto where : { kf::File::userHomeDirectory, kf::File::userDocumentsDirectory, kf::File::userMusicDirectory })
     {
-        const auto base = File::getSpecialLocation (where);
+        const auto base = kf::File::getSpecialLocation (where);
         for (auto* sub : { "Downloads", "" })
         {
-            const auto dir = String (sub).isEmpty() ? base : base.getChildFile (sub);
+            const auto dir = kf::String (sub).isEmpty() ? base : base.getChildFile (sub);
             if (dir.isDirectory())
-                for (auto& f : dir.findChildFiles (File::findDirectories, false, "*Art Conductor*")) found.addIfNotAlreadyThere (f);
+                for (auto& f : dir.findChildFiles (kf::File::findDirectories, false, "*Art Conductor*")) found.addIfNotAlreadyThere (f);
         }
     }
-    std::stable_sort (found.begin(), found.end(), [] (const File& a, const File& b)
+    std::stable_sort (found.begin(), found.end(), [] (const kf::File& a, const kf::File& b)
                       { return a.getFileName().containsIgnoreCase ("Cubase") && ! b.getFileName().containsIgnoreCase ("Cubase"); });
     for (auto& f : found)
-        for (const auto& entry : RangedDirectoryIterator (f, true, "*.expressionmap", File::findFiles))
-        {
-            ignoreUnused (entry);
+        if (! f.findChildFiles (kf::File::findFiles, true, "*.expressionmap").empty())
             return f;
-        }
     return {};
 }
 
 Found scan (const std::vector<std::string>& mapFolders)
 {
     Found f;
-    f.said.add (readSine (f.patches));
-    f.said.add (readKontakt (f.patches));
-    f.said.add (readEngine (f.patches));
-    f.said.add (readUvi (f.patches));
+    f.said.push_back (readSine (f.patches));
+    f.said.push_back (readKontakt (f.patches));
+    f.said.push_back (readEngine (f.patches));
+    f.said.push_back (readUvi (f.patches));
     patches::sort (f.patches);
     for (auto& p : f.patches) p.developer = patches::developerOf (p);   // who made each (0185)
 
     // The maps: their files' names and folders only; a map is read when it's used.
-    std::vector<String> folders;
-    for (auto& m : mapFolders) folders.push_back (String (m));
+    std::vector<kf::String> folders;
+    for (auto& m : mapFolders) folders.push_back (kf::String (m));
     if (folders.empty())
         if (const auto found = artConductorFolder(); found.isDirectory())
         {
@@ -537,23 +536,22 @@ Found scan (const std::vector<std::string>& mapFolders)
     std::vector<patchmaps::MapFile> files;
     for (auto& folder : folders)
     {
-        const File root (folder);
+        const kf::File root (folder);
         if (! root.isDirectory()) continue;
-        for (const auto& entry : RangedDirectoryIterator (root, true, "*.expressionmap", File::findFiles))
+        for (const auto& file : root.findChildFiles (kf::File::findFiles, true, "*.expressionmap"))
         {
-            const auto& file = entry.getFile();
             files.push_back ({ file.getFullPathName().toStdString(), file.getFileNameWithoutExtension().toStdString(),
                                file.getParentDirectory().getRelativePathFrom (root).replaceCharacter ('\\', '/').toStdString() });
         }
     }
     if (! folders.empty())
-        f.said.add ("Articulation maps: " + String ((int) files.size()) + " in " + String ((int) folders.size())
+        f.said.push_back ("Articulation maps: " + kf::String ((int) files.size()) + " in " + kf::String ((int) folders.size())
                     + (folders.size() == 1 ? " folder." : " folders."));
     f.maps = patchmaps::index (std::move (files));
     return f;
 }
 
-File linksFile (const Controller& c)
+juce::File linksFile (const Controller& c)
 {
     return c.engine.plugins().listFile().getParentDirectory().getChildFile ("Patch Maps.json");
 }
@@ -565,10 +563,10 @@ patchmaps::Links loadLinks (const Controller& c)
 
 void saveLinks (const Controller& c, const patchmaps::Links& links)
 {
-    linksFile (c).replaceWithText (String::fromUTF8 (patchmaps::save (links).c_str()));
+    own (linksFile (c)).replaceWithText (kf::String (patchmaps::save (links)));
 }
 
-File keptFile (const Controller& c)
+juce::File keptFile (const Controller& c)
 {
     return c.engine.plugins().listFile().getParentDirectory().getChildFile ("Patches.json");
 }
@@ -579,7 +577,7 @@ std::optional<Found> loadKept (const Controller& c, const std::vector<std::strin
     if (! kept || kept->mapFolders != mapFolders) return std::nullopt;   // the maps folders changed since: read again
     Found f;
     f.patches = kept->patches;
-    for (auto& line : kept->said) f.said.add (String::fromUTF8 (line.c_str()));
+    for (auto& line : kept->said) f.said.push_back (kf::String (line));
     f.maps = patchmaps::index (kept->maps);
     return f;
 }
@@ -591,10 +589,10 @@ void keep (const Controller& c, const Found& f, const std::vector<std::string>& 
     k.maps = f.maps.maps;
     for (auto& line : f.said) k.said.push_back (line.toStdString());
     k.mapFolders = mapFolders;
-    keptFile (c).replaceWithText (String::fromUTF8 (patchmaps::saveKept (k).c_str()));
+    own (keptFile (c)).replaceWithText (kf::String (patchmaps::saveKept (k)));
 }
 
-std::optional<ArticulationMap> readMap (const File& file)
+std::optional<ArticulationMap> readMap (const kf::File& file)
 {
     if (! file.existsAsFile()) return std::nullopt;
     auto read = articulations::import (file.loadFileAsString().toStdString(), file.getFileName().toStdString());
@@ -605,10 +603,10 @@ std::optional<ArticulationMap> readMap (const File& file)
 void addOnNewTrack (Controller& c, const Patch& patch)
 {
     const auto plugin = playerPlugin (c, patch.player);
-    const String player = patches::playerName (patch.player);
+    const kf::String player = patches::playerName (patch.player);
     if (! plugin) return c.say (player + " isn't among the plug-ins found. Scan for plug-ins in the Plug-ins tab.", true);
     const bool vst3 = plugin->pluginFormatName == "VST3";
-    const File file (String (patch.file));
+    const kf::File file (kf::String (patch.file));
 
     std::string state, enginePath;
     switch (patch.player)
@@ -652,34 +650,34 @@ void addOnNewTrack (Controller& c, const Patch& patch)
 
     // Its articulation map, when it's linked to one (0184): on the track in the same undo step.
     std::function<void (Project&, Id)> also;
-    String mapSaid;
+    kf::String mapSaid;
     const auto links = loadLinks (c);
     if (auto it = links.maps.find (patchmaps::keyOf (patch)); it != links.maps.end())
     {
-        const File mapFile (String (it->second));
+        const kf::File mapFile (kf::String (it->second));
         if (const auto map = readMap (mapFile))
         {
-            mapSaid = String (map->name);
+            mapSaid = kf::String (map->name);
             also = [map = *map] (Project& p, Id t) { patchmaps::putOn (p, t, map); };
         }
-        else c.say ("The articulation map linked to " + String (patch.name) + " (" + mapFile.getFileName() + ") couldn't be read.", true);
+        else c.say ("The articulation map linked to " + kf::String (patch.name) + " (" + mapFile.getFileName() + ") couldn't be read.", true);
     }
 
-    const auto track = c.addPluginOnNewTrack (*plugin, String (patch.name), state, also);
+    const auto track = c.addPluginOnNewTrack (*plugin, juce::String (patch.name), state, also);
     if (track != 0 && mapSaid.isNotEmpty())
         if (const auto* t = c.project.track (track))
             if (const auto* m = c.project.articulationMap (t->articulationMap))
-                mapSaid = String (m->name) + (t->articulateByLength ? ", By Length on" : "");
+                mapSaid = kf::String (m->name) + (t->articulateByLength ? ", By Length on" : "");
     const auto device = instrumentOn (c, track);
     if (track == 0 || device == 0 || ! c.engine.instance (device)) return;
     if (patch.player == Player::Kontakt)
     {
         if (state.empty()) kontakt::load (c, track, file, kontakt::Way::Drop);
-        else c.say ("Kontakt loaded " + String (patch.name) + " (as it was loaded before)"
-                    + (mapSaid.isNotEmpty() ? "; its articulation map, " + mapSaid : String()) + ".");
+        else c.say ("Kontakt loaded " + kf::String (patch.name) + " (as it was loaded before)"
+                    + (mapSaid.isNotEmpty() ? "; its articulation map, " + mapSaid : kf::String()) + ".");
         return;
     }
-    c.say ("Loading " + String (patch.name) + " into " + player + ellipsis, false, false, false);
+    c.say ("Loading " + kf::String (patch.name) + " into " + player + ellipsis, false, false, false);
     checks.push_back (std::make_unique<Check> (c, patch, track, device, enginePath, mapSaid));
 }
 

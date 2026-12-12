@@ -232,3 +232,10 @@ falling folder by folder; KalibreBench unchanged or better.
 - Calls the tests make with JUCE's types stay JUCE's where one of them is
   overloaded (`importDawProjectTracks` takes one file or a list).
 - `Source/App`'s JUCE uses: 2,337 to 2,213.
+- Then the browser's patches (`PatchSources`) and Kontakt loading
+  (`KontaktLoad`): the players' lists and the kept patches read and written
+  with kf's files and text; a list of lines is a `std::vector<kf::String>`
+  joined by `kf::join`. Kontakt's kept states keep their names (kf's
+  `hashCode64` and file times are JUCE's, proved in layers 2 and 4), so
+  states kept before are found. The drop onto Kontakt's window stays
+  JUCE's: it's the window.

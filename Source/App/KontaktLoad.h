@@ -21,6 +21,7 @@
 #pragma once
 
 #include "Model.h"
+#include "Files.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -38,11 +39,11 @@ enum class Way { Drop, Wrap, Compare };
 Id kontaktOn (const Controller&, Id track);
 
 // Loads `nki` into the track's Kontakt the chosen way, then says what happened. One at a time.
-void load (Controller&, Id track, const juce::File& nki, Way);
+void load (Controller&, Id track, const kf::File& nki, Way);
 bool busy();
 
 // The state kept for an .nki loaded by a drop before, in `folder`: its file, whether there is one or not.
-juce::File keptStateFor (const juce::File& folder, const juce::File& nki, const juce::String& pluginFormat);
+kf::File keptStateFor (const kf::File& folder, const kf::File& nki, const kf::String& pluginFormat);
 
 // A file handed to a plug-in's window as if dropped on it, at `where` (0-1 across and down).
 // Says what it did in `said`. False where nothing in the window takes files (and off the Mac).

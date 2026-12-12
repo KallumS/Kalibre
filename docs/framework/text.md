@@ -77,6 +77,10 @@ or double written as `String (n)` writes it, and another program's text;
 `bool` is refused, as JUCE refuses it. Tested by "text: << builds a
 message…" and, side by side with JUCE's, "text (0194, layer 6): <<…".
 
+`kf::join (parts, separator)` is JUCE's `StringArray::joinIntoString`, for
+a `std::vector<kf::String>` (kf has no StringArray of its own: a vector
+does).
+
 ## Threads
 
 Any thread may use its own `kf::String`s. Not for the audio thread: almost
@@ -125,3 +129,4 @@ takes a fast path for length, `indexOf` and `startsWith`.
 - 12 December 2026: built and proved against JUCE's `String` (0194, layer 2).
 - 12 December 2026, Build 0 (local): takes JUCE's String where kf's is asked for (layer 6).
 - 12 December 2026, Build 0 (local): `<<` builds a message as JUCE's does (layer 6, the song files).
+- 12 December 2026, Build 0 (local): `kf::join`, once private to `Files.cpp` (layer 6, the browser's patches).

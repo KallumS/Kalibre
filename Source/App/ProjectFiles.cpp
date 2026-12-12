@@ -411,12 +411,6 @@ std::vector<kf::File> mapFilesIn (const kf::File& folder)
     return found;
 }
 
-kf::String joined (const std::vector<kf::String>& parts, const char* between)
-{
-    kf::String out;
-    for (size_t i = 0; i < parts.size(); ++i) out += (i > 0 ? kf::String (between) : kf::String()) + parts[i];
-    return out;
-}
 } // namespace
 
 int Controller::countArticulationFiles (const Array<juce::File>& chosen)
@@ -477,16 +471,16 @@ int Controller::addToArticulationLibrary (const ReadMaps& r)
     {
         bool folders = false;
         for (auto& m : r.maps) folders |= ! m.folder.empty();
-        const kf::String what = folders ? "Imported " + kf::String (read) + (read == 1 ? " map" : " maps") + " from " + joined (r.from, ", ")
-                                          + ", each kept in its folder: " + joined (names, ", ")
-                                    : "Imported " + joined (names, ", ");
+        const kf::String what = folders ? "Imported " + kf::String (read) + (read == 1 ? " map" : " maps") + " from " + kf::join (r.from, ", ")
+                                          + ", each kept in its folder: " + kf::join (names, ", ")
+                                    : "Imported " + kf::join (names, ", ");
         say (what + ". Choose one for a track from the piano roll's Velocity menu"
-             + (r.problems.empty() ? kf::String (".") : ". Not read: " + joined (r.problems, "; ")) + skipped, ! r.problems.empty());
+             + (r.problems.empty() ? kf::String (".") : ". Not read: " + kf::join (r.problems, "; ")) + skipped, ! r.problems.empty());
     }
     else if (! r.problems.empty())
-        say ("Nothing was imported. " + joined (r.problems, "; "), true);
+        say ("Nothing was imported. " + kf::join (r.problems, "; "), true);
     else
-        say ("No articulation maps were found in " + joined (r.from, ", ") + " (Cubase expression maps, Logic articulation sets or Reaticulate banks)." + skipped, true);
+        say ("No articulation maps were found in " + kf::join (r.from, ", ") + " (Cubase expression maps, Logic articulation sets or Reaticulate banks)." + skipped, true);
     return read;
 }
 
@@ -716,7 +710,7 @@ bool Controller::importDawProject (const kf::File& f)
     if (! leftOut.empty())
     {
         std::vector<kf::String> left (leftOut.begin(), leftOut.end());
-        msg << " Not carried: " << joined (left, "; ") << ".";
+        msg << " Not carried: " << kf::join (left, "; ") << ".";
     }
     say (msg, unmatched > 0);
     sendChangeMessage();
@@ -805,7 +799,7 @@ bool Controller::importDawProjectTracks (const Array<juce::File>& files, bool tu
     if (! leftOut.empty())
     {
         std::vector<kf::String> left (leftOut.begin(), leftOut.end());
-        msg << " Not carried: " << joined (left, "; ") << ".";
+        msg << " Not carried: " << kf::join (left, "; ") << ".";
     }
     say (msg, unmatched > 0, true);
     sendChangeMessage();

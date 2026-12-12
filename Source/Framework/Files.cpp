@@ -90,17 +90,6 @@ std::vector<String> tokens (const String& text, const String& breaks, const Stri
     return out;
 }
 
-String join (const std::vector<String>& parts, const String& with)
-{
-    std::string out;
-    for (size_t i = 0; i < parts.size(); ++i)
-    {
-        if (i > 0) out += with.toStdString();
-        out += parts[i].toStdString();
-    }
-    return String (std::move (out));
-}
-
 // Each "/../" and "/./" taken out, as JUCE's removeEllipsis (even its quirks: a ".." at
 // the start of an absolute path takes the root with it).
 String removeEllipsis (const String& path)
