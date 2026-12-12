@@ -91,12 +91,13 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreAppTests_artefacts/Release/KalibreAppTests
       - name: App tests, Kalibre's own way
         # The parity aim (0191): every app test again with Kalibre's own way switched on,
-        # plug-ins apart and Kalibre's own hosting. Recorded, not yet blocking: the switches
+        # plug-ins apart, Kalibre's own hosting and its own graph (0193). Recorded, not yet blocking: the switches
         # stay off by default until this is green on all three (docs/framework/README.md).
         continue-on-error: true
         env:
           KALIBRE_PLUGINS_APART: all
           KALIBRE_OWN_HOSTING: vst3
+          KALIBRE_OWN_GRAPH: "on"
         run: |
           set -o pipefail
           xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreAppTests_artefacts/Release/KalibreAppTests 2>&1 | tee own-way.log
@@ -104,7 +105,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          { echo "### App tests with Kalibre's own way (plug-ins apart, own hosting)"; echo '```';
+          { echo "### App tests with Kalibre's own way (plug-ins apart, own hosting, own graph)"; echo '```';
             grep -aE "^FAIL|failure\(s\)|tests passed" own-way.log | head -60 || echo "no log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Benchmark (0191, docs/framework/benchmark.md)
         # Recorded, not yet judged: a shared runner's numbers wander (docs/framework/benchmark.md).
@@ -162,12 +163,13 @@ jobs:
         run: ./build/KalibreAppTests_artefacts/Release/KalibreAppTests
       - name: App tests, Kalibre's own way
         # The parity aim (0191): every app test again with Kalibre's own way switched on,
-        # plug-ins apart and Kalibre's own hosting. Recorded, not yet blocking: the switches
+        # plug-ins apart, Kalibre's own hosting and its own graph (0193). Recorded, not yet blocking: the switches
         # stay off by default until this is green on all three (docs/framework/README.md).
         continue-on-error: true
         env:
           KALIBRE_PLUGINS_APART: all
           KALIBRE_OWN_HOSTING: vst3,au
+          KALIBRE_OWN_GRAPH: "on"
         run: |
           set -o pipefail
           ./build/KalibreAppTests_artefacts/Release/KalibreAppTests 2>&1 | tee own-way.log
@@ -175,7 +177,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          { echo "### App tests with Kalibre's own way (plug-ins apart, own hosting)"; echo '```';
+          { echo "### App tests with Kalibre's own way (plug-ins apart, own hosting, own graph)"; echo '```';
             grep -aE "^FAIL|failure\(s\)|tests passed" own-way.log | head -60 || echo "no log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Benchmark (0191, docs/framework/benchmark.md)
         continue-on-error: true
@@ -263,7 +265,7 @@ jobs:
           exit $LASTEXITCODE
       - name: App tests, Kalibre's own way
         # The parity aim (0191): every app test again with Kalibre's own way switched on,
-        # plug-ins apart and Kalibre's own hosting. Recorded, not yet blocking: the switches
+        # plug-ins apart, Kalibre's own hosting and its own graph (0193). Recorded, not yet blocking: the switches
         # stay off by default until this is green on all three (docs/framework/README.md).
         continue-on-error: true
         timeout-minutes: 25
@@ -271,6 +273,7 @@ jobs:
         env:
           KALIBRE_PLUGINS_APART: all
           KALIBRE_OWN_HOSTING: vst3
+          KALIBRE_OWN_GRAPH: "on"
         run: |
           .\build\KalibreAppTests_artefacts\Release\KalibreAppTests.exe 2>&1 | Tee-Object -FilePath own-way.log
           exit $LASTEXITCODE
@@ -278,7 +281,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          { echo "### App tests with Kalibre's own way (plug-ins apart, own hosting)"; echo '```';
+          { echo "### App tests with Kalibre's own way (plug-ins apart, own hosting, own graph)"; echo '```';
             grep -aE "^FAIL|failure\(s\)|tests passed" own-way.log | head -60 || echo "no log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()

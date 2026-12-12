@@ -25,6 +25,13 @@
     go of the nodes it no longer needs (not when rendering offline: what the
     delay lines hold would be lost). Like JUCE's own new graph after a change,
     the new plan's delay lines start empty.
+
+    Kalibre's own graph (stage 2, layer 2, decision 0193; `KALIBRE_OWN_GRAPH`):
+    JUCE's graph only holds the nodes and connections. It's never prepared,
+    so it prepares nothing and plays nothing; Kalibre prepares each node when
+    JUCE's graph would have (as it's added, or at the next change that asks
+    for it), as JUCE does, and no block is ever handed to JUCE's graph. With
+    no plan, a block is silence.
 */
 
 #pragma once
@@ -33,6 +40,8 @@
 
 #include <atomic>
 #include <functional>
+#include <optional>
+#include <set>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -44,8 +53,21 @@ namespace kal
 class ParallelGraph : public juce::AudioProcessorGraph, private juce::Timer
 {
 public:
-    ParallelGraph();
+    explicit ParallelGraph (bool ownGraph = ownGraphWanted());
     ~ParallelGraph() override;
+
+    // Kalibre's own graph (layer 2 of stage 2): `KALIBRE_OWN_GRAPH` set (and not "off" or "0").
+    static bool ownGraphWanted();
+    static std::optional<bool>& ownGraphForTests();   // tests: set, it wins over the switch
+    bool isOwn() const { return own; }
+
+    // As JUCE's graph's, and with Kalibre's own graph the nodes prepared as JUCE's would be.
+    Node::Ptr addNode (std::unique_ptr<juce::AudioProcessor>, std::optional<NodeID> = std::nullopt, UpdateKind = UpdateKind::sync);
+    Node::Ptr removeNode (NodeID, UpdateKind = UpdateKind::sync);
+    bool addConnection (const Connection&, UpdateKind = UpdateKind::sync);
+    bool removeConnection (const Connection&, UpdateKind = UpdateKind::sync);
+    bool disconnectNode (NodeID, UpdateKind = UpdateKind::sync);
+    void clear (UpdateKind = UpdateKind::sync);
 
     // Rebuilds JUCE's graph (message thread) and makes a plan for it.
     void rebuild();
@@ -83,12 +105,21 @@ public:
 
     // Tests: blocks played by the plan, and how many threads took part in the last one.
     std::atomic<int> blocksByPlan { 0 }, threadsInLastBlock { 0 };
+    std::atomic<int> blocksByJuce { 0 };   // tests: blocks JUCE's graph played (none with Kalibre's own)
     std::atomic<int> parks { 0 };   // how often a helper went to sleep for want of work (0142; tests)
 
     struct Plan;
     juce::String describePlan() const;   // tests: each node, its latency and delayed inputs
 
 private:
+    const bool own;
+    // Kalibre's own graph: the settings its nodes are prepared with, and which are.
+    std::mutex ownLock;
+    std::optional<std::pair<double, int>> ownSettings;
+    std::set<juce::uint32> ownPrepared;
+    void prepareOwnNodes();            // as JUCE's graph does on a rebuild (ownLock held)
+    void topologyChanged (UpdateKind);
+
     std::atomic<bool> parallel { true };
     std::atomic<Plan*> current { nullptr };
     std::atomic<int> busy { 0 };

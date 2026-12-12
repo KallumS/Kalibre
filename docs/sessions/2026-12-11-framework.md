@@ -467,6 +467,16 @@ and cancelled against the same song in Kalibre (Serum aside: it starts at
 a random phase). Pianoteq 9.2.1 aborted Kalibre twice in Kalibre's process
 as the next track was added, and never apart: to try by hand.
 
+### Stage 2, layer 2 begun
+
+Behind `KALIBRE_OWN_GRAPH`: JUCE's graph is never prepared, so it only
+holds the nodes and connections; `ParallelGraph` prepares each node when
+JUCE's graph would have and plays every block (no handover block). Proved
+here, on the Mac, by two new tests: the same prepare and release steps both
+ways, and a busy song rendered sample for sample the same. CI's "own way"
+pass now runs every app test with it too. Next: Kalibre holding the nodes
+itself (step 1), then delay lines kept across a change (step 4).
+
 ### Still open in stage 1
 
 - CLAP apart and AU apart have no test plug-in made by the build in a

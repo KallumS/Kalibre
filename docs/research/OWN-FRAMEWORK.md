@@ -195,7 +195,9 @@ grouped into one helper.
 
 Designed in decision 0193, in six layers, followed in
 [`docs/framework/graph.md`](../framework/graph.md). Layer 1, the graph's
-shape (order, delays, what's heard), is Kalibre's own and in use.
+shape (order, delays, what's heard), is Kalibre's own and in use. Layer 2
+begun behind `KALIBRE_OWN_GRAPH`: Kalibre prepares and plays the nodes,
+JUCE's graph only holds them.
 
 - **The graph**: Kalibre's own nodes, connections and delay compensation,
   built off the audio thread and swapped in whole (`Swap`), so adding a

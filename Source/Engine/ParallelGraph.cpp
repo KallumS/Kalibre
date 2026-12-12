@@ -289,9 +289,103 @@ int ParallelGraph::coresToUse()
     return jlimit (1, 12, cores);
 }
 
-ParallelGraph::ParallelGraph()
+ParallelGraph::ParallelGraph (bool ownGraph) : own (ownGraph)
 {
     startTimerHz (10);
+}
+
+std::optional<bool>& ParallelGraph::ownGraphForTests()
+{
+    static std::optional<bool> forced;
+    return forced;
+}
+
+bool ParallelGraph::ownGraphWanted()
+{
+    if (const auto forced = ownGraphForTests()) return *forced;
+    const auto v = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_GRAPH", {}).trim().toLowerCase();
+    return v.isNotEmpty() && v != "off" && v != "0" && v != "no";
+}
+
+//==============================================================================
+// Kalibre's own graph: JUCE's holds the nodes and connections and is never prepared,
+// so its rebuilds prepare nothing. Each node is prepared here, at the moment JUCE's
+// graph would have prepared it: when a change asks for an update now (`sync`, on the
+// message thread), when the settings change, or when the plan is next made.
+ParallelGraph::Node::Ptr ParallelGraph::addNode (std::unique_ptr<AudioProcessor> p, std::optional<NodeID> id, UpdateKind kind)
+{
+    auto node = AudioProcessorGraph::addNode (std::move (p), id, kind);
+    topologyChanged (kind);
+    return node;
+}
+
+ParallelGraph::Node::Ptr ParallelGraph::removeNode (NodeID id, UpdateKind kind)
+{
+    auto node = AudioProcessorGraph::removeNode (id, kind);
+    topologyChanged (kind);
+    return node;
+}
+
+bool ParallelGraph::addConnection (const Connection& c, UpdateKind kind)
+{
+    const bool done = AudioProcessorGraph::addConnection (c, kind);
+    if (done) topologyChanged (kind);
+    return done;
+}
+
+bool ParallelGraph::removeConnection (const Connection& c, UpdateKind kind)
+{
+    const bool done = AudioProcessorGraph::removeConnection (c, kind);
+    if (done) topologyChanged (kind);
+    return done;
+}
+
+bool ParallelGraph::disconnectNode (NodeID id, UpdateKind kind)
+{
+    const bool done = AudioProcessorGraph::disconnectNode (id, kind);
+    if (done) topologyChanged (kind);
+    return done;
+}
+
+void ParallelGraph::clear (UpdateKind kind)
+{
+    AudioProcessorGraph::clear (kind);
+    topologyChanged (kind);
+}
+
+void ParallelGraph::topologyChanged (UpdateKind kind)
+{
+    if (! own || kind == UpdateKind::none) return;
+    if (kind == UpdateKind::sync && MessageManager::existsAndIsCurrentThread())
+    {
+        const std::lock_guard<std::mutex> hold (ownLock);
+        prepareOwnNodes();
+    }
+    else needsPlan = true;   // the timer makes the plan, and prepares them then
+}
+
+void ParallelGraph::prepareOwnNodes()
+{
+    // As JUCE's graph's NodeStates::applySettings: nodes taken out are forgotten (not
+    // released: JUCE's graph doesn't either), and each one not yet prepared is.
+    const auto& nodes = getNodes();
+    std::set<juce::uint32> there;
+    for (auto* n : nodes) there.insert (n->nodeID.uid);
+    for (auto it = ownPrepared.begin(); it != ownPrepared.end();)
+        it = there.count (*it) ? std::next (it) : ownPrepared.erase (it);
+    if (! ownSettings) return;
+    const auto [rate, block] = *ownSettings;
+    for (auto* n : nodes)
+    {
+        if (! ownPrepared.insert (n->nodeID.uid).second) continue;
+        auto* p = n->getProcessor();
+        p->setProcessingPrecision (AudioProcessor::singlePrecision);
+        p->setRateAndBufferSizeDetails (rate, block);
+        p->prepareToPlay (rate, block);
+    }
+    // The graph's own ends take on its channels (JUCE's graph does this after preparing).
+    for (auto* n : nodes)
+        if (auto* io = dynamic_cast<IOProc*> (n->getProcessor())) io->setParentGraph (this);
 }
 
 ParallelGraph::~ParallelGraph()
@@ -349,6 +443,7 @@ void ParallelGraph::setWorkgroup (AudioWorkgroup wg)
 void ParallelGraph::rebuild()
 {
     if (MessageManager::existsAndIsCurrentThread()) refresh();
+    else if (own) needsPlan = true;
     else AudioProcessorGraph::rebuild();
 }
 
@@ -356,7 +451,12 @@ void ParallelGraph::refresh()
 {
     // The version first: a prepare from the device's thread after this makes the plan stale.
     const int version = settingsVersion.load();
-    AudioProcessorGraph::rebuild();   // every node prepared for the current settings
+    if (own)
+    {
+        const std::lock_guard<std::mutex> hold (ownLock);
+        prepareOwnNodes();
+    }
+    else AudioProcessorGraph::rebuild();   // every node prepared for the current settings
     buildPlan (version);
     if (onRebuilt) onRebuilt();
 }
@@ -408,7 +508,21 @@ void ParallelGraph::prepareToPlay (double rate, int block)
         current.store (nullptr);
     }
     settingsVersion.fetch_add (1);
-    AudioProcessorGraph::prepareToPlay (rate, block);
+    if (own)
+    {
+        // As JUCE's graph: new settings release every node, then each is prepared with them.
+        setRateAndBufferSizeDetails (rate, block);
+        const std::lock_guard<std::mutex> hold (ownLock);
+        const std::pair<double, int> next { rate, block };
+        if (ownSettings != next)
+        {
+            for (auto* n : getNodes()) n->getProcessor()->releaseResources();
+            ownPrepared.clear();
+        }
+        ownSettings = next;
+        prepareOwnNodes();
+    }
+    else AudioProcessorGraph::prepareToPlay (rate, block);
     prepared = true;
     needsPlan = true;
     if (MessageManager::existsAndIsCurrentThread()) refresh();
@@ -420,7 +534,15 @@ void ParallelGraph::releaseResources()
     prepared = false;
     if (MessageManager::existsAndIsCurrentThread()) install (nullptr);
     else current.store (nullptr);
-    AudioProcessorGraph::releaseResources();
+    if (own)
+    {
+        const std::lock_guard<std::mutex> hold (ownLock);
+        if (ownSettings)
+            for (auto* n : getNodes()) n->getProcessor()->releaseResources();
+        ownPrepared.clear();
+        ownSettings.reset();
+    }
+    else AudioProcessorGraph::releaseResources();
 }
 
 void ParallelGraph::timerCallback()
@@ -486,7 +608,7 @@ void ParallelGraph::buildPlan (int version)
         if (s != indexOf.end() && d != indexOf.end()) links.push_back ({ s->second, d->second });
     }
     const auto shape = kf::graph::shapeOf (latency, links, heard, isNonRealtime());
-    if (shape.loop) { install (nullptr); return; }   // a loop: JUCE's graph plays it
+    if (shape.loop) { install (nullptr); return; }   // a loop: JUCE's graph plays it (Kalibre's own: silence)
     const auto& order = shape.order;
     const auto& keep = shape.kept;
     const auto& from = shape.fedBy;
@@ -594,7 +716,9 @@ void ParallelGraph::buildPlan (int version)
     plan->out.setSize (jmax (1, getTotalNumOutputChannels()), block);
     // Rendering offline, JUCE's graph has nothing to let go of mid-render, and handing a
     // block to it would lose what the plan's delay lines hold.
-    plan->handover = ! isNonRealtime();
+    plan->handover = ! isNonRealtime() && ! own;
+    // Kalibre's own graph says how late its output is, as JUCE's graph does from its own.
+    if (own) setLatencySamples (jmax (0, plan->latency));
     install (std::move (plan));
     if (parallel.load()) startWorkers();
 }
@@ -673,6 +797,14 @@ void ParallelGraph::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
     {
         // JUCE's graph plays this one (and after a new plan, lets go of old nodes).
         busy.store (0);
+        if (own && ! juceGraphOnly.load())
+        {
+            // Kalibre's own graph, with no plan for these settings yet: silence.
+            buffer.clear();
+            midi.clear();
+            return;
+        }
+        blocksByJuce.fetch_add (1);
         AudioProcessorGraph::processBlock (buffer, midi);
         return;
     }

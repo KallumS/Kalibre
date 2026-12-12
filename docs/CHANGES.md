@@ -67,6 +67,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   refused. Each with a test.
 - Stage 2, layer 2 planned (`docs/framework/graph.md`): Kalibre's own nodes
   and connections, in five steps, with its parity list.
+- Stage 2, layer 2 begun, off unless `KALIBRE_OWN_GRAPH=on`: Kalibre
+  prepares and plays the graph's nodes itself, with no block handed to
+  JUCE's graph after a change. A song renders the same sample for sample,
+  and every node is prepared and released at the same moments as before.
+  CI's "own way" pass runs with it.
 - A UAT of stage 1 (`docs/uat/2026-12-12/`): a five-track song, every
   plug-in apart (XO, Pianoteq, Serum, Apple's synth and effects), built by
   an agent; it cancels against the same song in Kalibre. Pianoteq 9.2.1

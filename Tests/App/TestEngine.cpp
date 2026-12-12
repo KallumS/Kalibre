@@ -873,8 +873,13 @@ TEST ("multi-core: a song played on every core comes out exactly as JUCE's own g
     enum Way { Juce, OneThread, EveryCore };
     auto render = [&] (Way way, const File& out)
     {
+        // JUCE's own graph as the reference: it plays only when it holds the nodes itself
+        // (with Kalibre's own graph, layer 2 of 0193, it's never prepared).
+        const auto was = ParallelGraph::ownGraphForTests();
+        if (way == Juce) ParallelGraph::ownGraphForTests() = false;
         PluginManager plugins;
         Engine engine (plugins);
+        ParallelGraph::ownGraphForTests() = was;
         engine.setParallel (way == EveryCore);
         engine.audioGraph().juceGraphOnly = way == Juce;
         String error;
@@ -905,6 +910,109 @@ TEST ("multi-core: a song played on every core comes out exactly as JUCE's own g
     if (worst >= 1.0e-5f) std::printf ("  largest difference %g\n", (double) worst);
     // One thread or every core: the same, sample for sample.
     CHECK_EQ (largest (a, b), 0.0f);
+}
+
+TEST ("own graph (0193, layer 2): a busy song rendered with Kalibre's own graph is the same, sample for sample, as with JUCE's holding the nodes, and JUCE's graph plays no block")
+{
+    const auto click = clickFile (0.25);
+    const auto p = busySong (click);
+    Engine::RenderOptions o;
+    o.start = 0; o.end = 3.0; o.tail = 0.5; o.dither = false; o.bitDepth = 32;
+    struct Result { int byPlan = 0, byJuce = 0; bool own = false; };
+    auto render = [&] (bool own, const File& out)
+    {
+        const auto was = ParallelGraph::ownGraphForTests();
+        ParallelGraph::ownGraphForTests() = own;
+        PluginManager plugins;
+        Engine engine (plugins);
+        ParallelGraph::ownGraphForTests() = was;
+        engine.setParallel (true);
+        String error;
+        CHECK (engine.render (p, tempFolder(), out, o, {}, error));
+        return Result { engine.audioGraph().blocksByPlan.load(), engine.audioGraph().blocksByJuce.load(), engine.audioGraph().isOwn() };
+    };
+    const auto juceHolds = tempFolder().getChildFile ("graph-juce-holds.wav");
+    const auto ownHolds = tempFolder().getChildFile ("graph-own.wav");
+    const auto a = render (false, juceHolds), b = render (true, ownHolds);
+    std::printf ("  JUCE's graph holding: %d blocks by the plan, %d by JUCE's; Kalibre's own: %d and %d\n", a.byPlan, a.byJuce, b.byPlan, b.byJuce);
+    CHECK (! a.own);
+    CHECK (b.own);
+    CHECK (b.byPlan > 100);
+    CHECK_EQ (b.byJuce, 0);
+    const auto x = readAll (juceHolds), y = readAll (ownHolds);
+    CHECK (x.getMagnitude (0, x.getNumSamples()) > 0.1f);
+    CHECK_EQ (x.getNumSamples(), y.getNumSamples());
+    CHECK_EQ (x.getNumChannels(), y.getNumChannels());
+    float worst = 0;
+    for (int ch = 0; ch < jmin (x.getNumChannels(), y.getNumChannels()); ++ch)
+        for (int i = 0; i < jmin (x.getNumSamples(), y.getNumSamples()); ++i)
+            worst = jmax (worst, std::abs (x.getSample (ch, i) - y.getSample (ch, i)));
+    CHECK_EQ (worst, 0.0f);
+}
+
+namespace
+{
+// A processor that writes down what it's asked: prepared (with what), released.
+struct Noted final : AudioProcessor
+{
+    explicit Noted (StringArray& l, String n) : AudioProcessor (BusesProperties().withInput ("In", AudioChannelSet::stereo()).withOutput ("Out", AudioChannelSet::stereo())), log (l), name (std::move (n)) {}
+    StringArray& log;
+    String name;
+    void prepareToPlay (double r, int b) override { log.add (name + " prepared " + String ((int) r) + "/" + String (b)); }
+    void releaseResources() override { log.add (name + " released"); }
+    void processBlock (AudioBuffer<float>&, MidiBuffer&) override {}
+    const String getName() const override { return name; }
+    double getTailLengthSeconds() const override { return 0; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const String&) override {}
+    void getStateInformation (MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
+} // namespace
+
+TEST ("own graph (0193, layer 2): each node is prepared and released when JUCE's graph would, and a node taken out is let go of with no block played")
+{
+    auto steps = [] (bool own)
+    {
+        StringArray log;
+        ParallelGraph g (own);
+        using Kind = AudioProcessorGraph::UpdateKind;
+        g.setPlayConfigDetails (0, 2, 48000, 256);
+        auto a = g.addNode (std::make_unique<Noted> (log, "A"));          // before the graph's prepared
+        log.add ("--- prepared");
+        g.prepareToPlay (48000, 256);
+        log.add ("--- B added");
+        auto b = g.addNode (std::make_unique<Noted> (log, "B"));          // now: prepared at once
+        log.add ("--- C added, no update");
+        auto c = g.addNode (std::make_unique<Noted> (log, "C"), {}, Kind::none);
+        log.add ("--- connected");
+        g.addConnection ({ { a->nodeID, 0 }, { b->nodeID, 0 } });           // an update: C prepared now
+        log.add ("--- new block size");
+        g.prepareToPlay (48000, 128);
+        log.add ("--- B taken out");
+        const AudioProcessorGraph::Node::Ptr gone = g.removeNode (b->nodeID);
+        b = nullptr;
+        g.rebuild();
+        const int held = gone->getReferenceCount();
+        log.add ("--- released");
+        g.releaseResources();
+        return std::make_pair (log, held);
+    };
+    const auto [juce, juceHeld] = steps (false);
+    const auto [own, ownHeld] = steps (true);
+    std::printf ("  JUCE's graph:\n    %s\n  Kalibre's own:\n    %s\n", juce.joinIntoString ("\n    ").toRawUTF8(), own.joinIntoString ("\n    ").toRawUTF8());
+    CHECK (juce.joinIntoString ("|") == own.joinIntoString ("|"));
+    // Taken out: Kalibre's own graph holds nothing of it once its plan is remade
+    // (JUCE's keeps it until it next plays a block).
+    CHECK_EQ (ownHeld, 1);
+    std::printf ("  B taken out, then held by: JUCE's way %d, Kalibre's own %d (1: only the test)\n", juceHeld, ownHeld);
 }
 
 TEST ("multi-core: Use Every Core switched on and straight off again, many times, stops its workers every time")
