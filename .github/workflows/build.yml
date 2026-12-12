@@ -36,6 +36,9 @@ jobs:
           sudo apt-get install -y ninja-build libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libxi-dev \
             libgl1-mesa-dev ladspa-sdk xvfb
+          # A JACK server for the tests of Kalibre's own JACK (0193, layer 6): each starts one of its own.
+          echo "jackd2 jackd/tweak_rt_limits boolean false" | sudo debconf-set-selections
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y jackd2
       - name: Core tests (no JUCE)
         run: |
           cmake -B build-core -G Ninja -DKALIBRE_BUILD_APP=OFF -DCMAKE_BUILD_TYPE=Release
@@ -81,6 +84,9 @@ jobs:
           sudo apt-get install -y ninja-build g++-12 libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libxi-dev \
             libgl1-mesa-dev ladspa-sdk xvfb
+          # A JACK server for the tests of Kalibre's own JACK (0193, layer 6): each starts one of its own.
+          echo "jackd2 jackd/tweak_rt_limits boolean false" | sudo debconf-set-selections
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y jackd2
       - name: Configure
         run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc-12 -DCMAKE_CXX_COMPILER=g++-12
       - name: Build

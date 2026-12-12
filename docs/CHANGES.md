@@ -76,6 +76,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   attaches a plug-in's window as soon as its holder is made, as JUCE's
   does: waiting until it showed, a window could stay blank for good (CI's
   Linux run, a plug-in apart).
+- On Linux, Kalibre's own ALSA and JACK (`kf::alsa`, `kf::jack`, with
+  `KALIBRE_OWN_DEVICES=on`): "ALSA (Kalibre)" and "JACK (Kalibre)" in place
+  of JUCE's, the same devices by the same names, tested on CI with a test
+  device and a JACK server of their own (CI installs jackd2).
 - Kalibre's own CoreMIDI (`kf::coremidi`, with `KALIBRE_OWN_DEVICES=on`):
   MIDI keyboards heard, and MIDI clock and control surface lights sent,
   through the Mac's CoreMIDI itself, the same ports by the same names and

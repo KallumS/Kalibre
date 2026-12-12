@@ -120,14 +120,15 @@ String Engine::startAudio (bool withInputs)
     // manager, chosen over what Audio.xml last saved (the same devices by the same names).
     const bool ownDevices = owndevices::wanted();
     if (ownDevices)
-        if (auto t = owndevices::makeType())
+        for (auto& t : owndevices::makeTypes())
             deviceManager.addAudioDeviceType (std::move (t));
     auto error = deviceManager.initialise (withInputs ? 2 : 0, 2, saved.get(), true);
-    if (ownDevices && deviceManager.getCurrentAudioDeviceType() != owndevices::typeName)
+    if (const auto own = owndevices::ownTypeFor (deviceManager.getCurrentAudioDeviceType());
+        ownDevices && own != deviceManager.getCurrentAudioDeviceType())
     {
         auto setup = deviceManager.getAudioDeviceSetup();
-        deviceManager.setCurrentAudioDeviceType (owndevices::typeName, true);
-        if (setup.outputDeviceName.isNotEmpty()) error = deviceManager.setAudioDeviceSetup (setup, true);
+        deviceManager.setCurrentAudioDeviceType (own, true);
+        if (setup.outputDeviceName.isNotEmpty() || setup.inputDeviceName.isNotEmpty()) error = deviceManager.setAudioDeviceSetup (setup, true);
     }
 
     // Every MIDI keyboard plugged in is listened to: through Kalibre's own CoreMIDI

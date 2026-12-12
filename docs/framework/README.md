@@ -40,6 +40,8 @@ judged against those five, and each has measures in the
 | Kalibre's own VST3 and AU hosting | [vst3-host.md](vst3-host.md) | `Source/Engine/Vst3Host.*`, `AuHost.*` | Built and tested against JUCE's (0192, layer 6); off unless `KALIBRE_OWN_HOSTING` |
 | The channel between processes | [apart-channel.md](apart-channel.md) | `Source/Framework/Apart.*` | Kalibre's own, no JUCE; tested; used by plug-ins apart |
 | The Mac's sound cards (stage 2) | [coreaudio.md](coreaudio.md) | `Source/Framework/CoreAudio.*`, `Source/Engine/OwnAudioDevice.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
+| Linux's sound cards (stage 2) | [alsa.md](alsa.md) | `Source/Framework/Alsa.*`, `Source/Engine/OwnAudioDevice.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
+| JACK (stage 2) | [jack.md](jack.md) | `Source/Framework/Jack.*`, `Source/Engine/OwnAudioDevice.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
 | The Mac's MIDI ports (stage 2) | [coremidi.md](coremidi.md) | `Source/Framework/CoreMidi.*`, `Source/Engine/OwnMidi.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
 | Room for a block's MIDI (stage 2) | [events.md](events.md) | `Source/Framework/Events.*` | Kalibre's own, no JUCE (0193, layer 5); in use: every node's MIDI room |
 | The graph's shape (stage 2) | [graph.md](graph.md) | `Source/Framework/Graph.*` | Kalibre's own, no JUCE (0193, layer 1); in use by the parallel graph; JUCE's graph still holds the nodes |

@@ -11,6 +11,13 @@ struct OS_os_workgroup;
 namespace juce { AudioWorkgroup makeRealAudioWorkgroup (OS_os_workgroup*); }
 #endif
 
+#if JUCE_LINUX
+#if KF_HAS_ALSA
+#include "Alsa.h"
+#endif
+#include "Jack.h"
+#endif
+
 #include <cstdlib>
 
 using namespace juce;
@@ -20,7 +27,7 @@ namespace kal::owndevices
 
 bool wanted()
 {
-   #if JUCE_MAC
+   #if JUCE_MAC || JUCE_LINUX
     const char* v = std::getenv ("KALIBRE_OWN_DEVICES");
     return v != nullptr && (String (v) == "on" || String (v) == "1");
    #else
@@ -271,6 +278,269 @@ private:
 } // namespace
 #endif
 
+#if JUCE_LINUX
+namespace
+{
+StringArray toStrings (const std::vector<std::string>& v)
+{
+    StringArray s;
+    for (auto& x : v) s.add (String::fromUTF8 (x.c_str()));
+    return s;
+}
+
+// JUCE's way of choosing channels: at least the device's least, at most its most.
+int channelsToOpen (BigInteger chosen, int least, int most)
+{
+    if (chosen.getHighestBit() >= 0) for (int i = 0; chosen.countNumberOfSetBits() < least; ++i) chosen.setBit (i);
+    return jmax (least, jmin (most, chosen.getHighestBit() + 1));
+}
+
+//==============================================================================
+#if KF_HAS_ALSA
+class AlsaDevice final : public AudioIODevice
+{
+public:
+    AlsaDevice (const String& name, const String& in, const String& out)
+        : AudioIODevice (name, alsaTypeName), inputId (in), outputId (out),
+          props (kf::alsa::properties (in.toStdString(), out.toStdString())) {}
+    ~AlsaDevice() override { close(); }
+
+    StringArray getOutputChannelNames() override { return names (props.maxOuts); }
+    StringArray getInputChannelNames() override { return names (props.maxIns); }
+    Array<double> getAvailableSampleRates() override { Array<double> a; for (double r : props.rates) a.add (r); return a; }
+    Array<int> getAvailableBufferSizes() override { Array<int> a; for (int s : kf::alsa::bufferSizes()) a.add (s); return a; }
+    int getDefaultBufferSize() override { return kf::alsa::defaultBufferSize; }
+
+    String open (const BigInteger& inputs, const BigInteger& outputs, double rate, int bufferSize) override
+    {
+        close();
+        if (bufferSize <= 0) bufferSize = getDefaultBufferSize();
+        if (rate <= 0) for (double r : props.rates) if (r >= 44100) { rate = r; break; }
+        if (props.rates.empty() && props.maxIns > 0 && props.maxOuts > 0) return lastError = "The input and output devices don't support a common sample rate";
+        BigInteger ins = inputs, outs = outputs;
+        if (ins.getHighestBit() >= 0) for (int i = 0; ins.countNumberOfSetBits() < (int) props.minIns; ++i) ins.setBit (i);
+        for (int i = 0; outs.countNumberOfSetBits() < (int) props.minOuts; ++i) outs.setBit (i);
+        const int numIns = channelsToOpen (ins, (int) props.minIns, (int) props.maxIns);
+        const int numOuts = channelsToOpen (outs, (int) props.minOuts, (int) props.maxOuts);
+        std::vector<int> activeIns, activeOuts;
+        activeInChans.clear(); activeOutChans.clear();
+        if (ins.getHighestBit() >= 0) for (int i = 0; i < numIns; ++i) if (ins[i]) { activeIns.push_back (i); activeInChans.setBit (i); }
+        if (outs.getHighestBit() >= 0) for (int i = 0; i < numOuts; ++i) if (outs[i]) { activeOuts.push_back (i); activeOutChans.setBit (i); }
+        const auto error = stream.open (inputId.toStdString(), outputId.toStdString(),
+                                        jlimit ((int) props.minIns, (int) props.maxIns, activeInChans.getHighestBit() + 1),
+                                        jlimit ((int) props.minOuts, (int) props.maxOuts, activeOutChans.getHighestBit() + 1),
+                                        activeIns, activeOuts, rate, bufferSize);
+        lastError = String::fromUTF8 (error.c_str());
+        return lastError;
+    }
+
+    void close() override { stop(); stream.close(); }
+    bool isOpen() override { return stream.isOpen(); }
+
+    void start (AudioIODeviceCallback* cb) override
+    {
+        if (! stream.isOpen()) cb = nullptr;
+        if (cb == callback.load()) return;
+        if (cb != nullptr) cb->audioDeviceAboutToStart (this);
+        auto* old = callback.exchange (cb);
+        if (cb != nullptr)
+            stream.start ([this] (const float* const* ins, int ni, float* const* outs, int no, int n)
+            {
+                if (auto* c = callback.load()) c->audioDeviceIOCallbackWithContext (ins, ni, outs, no, n, {});
+            });
+        else
+            stream.stop();
+        if (old != nullptr && cb == nullptr) old->audioDeviceStopped();
+    }
+    void stop() override { start (nullptr); }
+
+    bool isPlaying() override { return callback.load() != nullptr && lastError.isEmpty(); }
+    String getLastError() override { return lastError; }
+    int getCurrentBufferSizeSamples() override { return stream.bufferSize(); }
+    double getCurrentSampleRate() override { return stream.rate(); }
+    int getCurrentBitDepth() override { return stream.bitDepth(); }
+    BigInteger getActiveOutputChannels() const override { return activeOutChans; }
+    BigInteger getActiveInputChannels() const override { return activeInChans; }
+    int getOutputLatencyInSamples() override { return stream.outputLatency(); }
+    int getInputLatencyInSamples() override { return stream.inputLatency(); }
+    int getXRunCount() const noexcept override { return stream.xruns(); }
+
+    String inputId, outputId;
+
+private:
+    static StringArray names (unsigned n) { StringArray s; for (unsigned i = 0; i < n; ++i) s.add ("channel " + String ((int) i + 1)); return s; }
+    kf::alsa::Properties props;
+    kf::alsa::Stream stream;
+    std::atomic<AudioIODeviceCallback*> callback { nullptr };
+    BigInteger activeInChans, activeOutChans;
+    String lastError;
+};
+
+class AlsaType final : public AudioIODeviceType
+{
+public:
+    AlsaType() : AudioIODeviceType (alsaTypeName) {}
+
+    void scanForDevices() override
+    {
+        const auto l = kf::alsa::list();
+        inIds = toStrings (l.inIds); outIds = toStrings (l.outIds);
+        inNames = toStrings (l.inNames); outNames = toStrings (l.outNames);
+        inNames.appendNumbersToDuplicates (false, true);
+        outNames.appendNumbersToDuplicates (false, true);
+        scanned = true;
+    }
+    StringArray getDeviceNames (bool wantInputs) const override { return wantInputs ? inNames : outNames; }
+    int getDefaultDeviceIndex (bool forInput) const override { return jmax (0, (forInput ? inIds : outIds).indexOf ("default")); }
+    bool hasSeparateInputsAndOutputs() const override { return true; }
+    int getIndexOfDevice (AudioIODevice* device, bool asInput) const override
+    {
+        if (auto* d = dynamic_cast<AlsaDevice*> (device)) return asInput ? inIds.indexOf (d->inputId) : outIds.indexOf (d->outputId);
+        return -1;
+    }
+    AudioIODevice* createDevice (const String& outputName, const String& inputName) override
+    {
+        if (! scanned) scanForDevices();
+        const int i = inNames.indexOf (inputName), o = outNames.indexOf (outputName);
+        if (i < 0 && o < 0) return nullptr;
+        return new AlsaDevice (o >= 0 ? outputName : inputName, inIds[i], outIds[o]);
+    }
+
+private:
+    StringArray inNames, outNames, inIds, outIds;
+    bool scanned = false;
+};
+#endif
+
+//==============================================================================
+class JackDevice final : public AudioIODevice
+{
+public:
+    JackDevice (const String& in, const String& out, std::function<void()> notify)
+        : AudioIODevice (out.isEmpty() ? in : out, jackTypeName), inputName (in), outputName (out),
+          client (in.toStdString(), out.toStdString()), channelsChanged (std::move (notify))
+    {
+        // Patched elsewhere, or the server gone: dealt with on the message thread, as JUCE's.
+        client.onConnectionsChanged ([this, token = std::weak_ptr<bool> (alive)]
+        {
+            MessageManager::callAsync ([this, token] { if (! token.expired()) connectionsChanged(); });
+        });
+        client.onShutdown ([this, token = std::weak_ptr<bool> (alive)]
+        {
+            MessageManager::callAsync ([this, token]
+            {
+                if (token.expired()) return;
+                auto* cb = callback.exchange (nullptr);
+                client.stop();
+                if (cb != nullptr) { cb->audioDeviceError ("JACK stopped."); cb->audioDeviceStopped(); }
+            });
+        });
+    }
+    ~JackDevice() override { alive.reset(); close(); }
+
+    StringArray getOutputChannelNames() override { return toStrings (client.outputChannelNames()); }
+    StringArray getInputChannelNames() override { return toStrings (client.inputChannelNames()); }
+    Array<double> getAvailableSampleRates() override { Array<double> a; if (client.connected()) a.add (client.rate()); return a; }
+    Array<int> getAvailableBufferSizes() override { Array<int> a; if (client.connected()) a.add (client.bufferSize()); return a; }
+    int getDefaultBufferSize() override { return getCurrentBufferSizeSamples(); }
+    int getCurrentBufferSizeSamples() override { return client.bufferSize(); }
+    double getCurrentSampleRate() override { return (double) (int) client.rate(); }
+
+    String open (const BigInteger& inputs, const BigInteger& outputs, double, int) override
+    {
+        if (! client.connected()) return lastError = "No JACK client running";
+        lastError.clear();
+        close();
+        std::vector<int> ins, outs;
+        for (int i = 0; i <= inputs.getHighestBit(); ++i) if (inputs[i]) ins.push_back (i);
+        for (int i = 0; i <= outputs.getHighestBit(); ++i) if (outputs[i]) outs.push_back (i);
+        lastError = String::fromUTF8 (client.open (ins, outs).c_str());
+        return lastError;
+    }
+    void close() override { stop(); client.close(); }
+    bool isOpen() override { return client.isOpen(); }
+
+    void start (AudioIODeviceCallback* cb) override
+    {
+        if (! client.isOpen() || cb == callback.load()) return;
+        if (cb != nullptr) cb->audioDeviceAboutToStart (this);
+        auto* old = callback.exchange (cb);
+        if (cb != nullptr)
+            client.start ([this] (const float* const* ins, int ni, float* const* outs, int no, int n)
+            {
+                if (auto* c = callback.load()) c->audioDeviceIOCallbackWithContext (ins, ni, outs, no, n, {});
+            });
+        else
+            client.stop();
+        if (old != nullptr) old->audioDeviceStopped();
+    }
+    void stop() override { start (nullptr); }
+
+    bool isPlaying() override { return callback.load() != nullptr; }
+    int getCurrentBitDepth() override { return 32; }
+    String getLastError() override { return lastError; }
+    int getXRunCount() const noexcept override { return client.xruns(); }
+    BigInteger getActiveOutputChannels() const override { return bits (client.activeOutputs()); }
+    BigInteger getActiveInputChannels() const override { return bits (client.activeInputs()); }
+    int getOutputLatencyInSamples() override { return client.outputLatency(); }
+    int getInputLatencyInSamples() override { return client.inputLatency(); }
+
+    String inputName, outputName;
+
+private:
+    static BigInteger bits (const std::vector<int>& v) { BigInteger b; for (int i : v) b.setBit (i); return b; }
+
+    void connectionsChanged()
+    {
+        if (! client.isOpen()) return;
+        auto* cb = callback.load();
+        if (! client.useConnected()) return;
+        // As JUCE's: the callback stopped and started again with the new channels.
+        if (cb != nullptr) { stop(); start (cb); }
+        if (channelsChanged) channelsChanged();
+    }
+
+    kf::jack::Client client;
+    std::function<void()> channelsChanged;
+    std::atomic<AudioIODeviceCallback*> callback { nullptr };
+    String lastError;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
+};
+
+class JackType final : public AudioIODeviceType
+{
+public:
+    JackType() : AudioIODeviceType (jackTypeName) {}
+
+    void scanForDevices() override
+    {
+        const auto l = kf::jack::list();
+        inNames = toStrings (l.inputs);
+        outNames = toStrings (l.outputs);
+        scanned = true;
+    }
+    StringArray getDeviceNames (bool wantInputs) const override { return wantInputs ? inNames : outNames; }
+    int getDefaultDeviceIndex (bool) const override { return 0; }
+    bool hasSeparateInputsAndOutputs() const override { return true; }
+    int getIndexOfDevice (AudioIODevice* device, bool asInput) const override
+    {
+        if (auto* d = dynamic_cast<JackDevice*> (device)) return asInput ? inNames.indexOf (d->inputName) : outNames.indexOf (d->outputName);
+        return -1;
+    }
+    AudioIODevice* createDevice (const String& outputName, const String& inputName) override
+    {
+        if (! scanned) scanForDevices();
+        if (inNames.indexOf (inputName) < 0 && outNames.indexOf (outputName) < 0) return nullptr;
+        return new JackDevice (inputName, outputName, [this] { callDeviceChangeListeners(); });
+    }
+
+private:
+    StringArray inNames, outNames;
+    bool scanned = false;
+};
+} // namespace
+#endif
+
 void simulateRateChange (AudioIODevice& d)
 {
    #if JUCE_MAC
@@ -287,6 +557,28 @@ std::unique_ptr<AudioIODeviceType> makeType()
    #else
     return nullptr;
    #endif
+}
+
+std::vector<std::unique_ptr<AudioIODeviceType>> makeTypes()
+{
+    std::vector<std::unique_ptr<AudioIODeviceType>> types;
+   #if JUCE_MAC
+    types.push_back (std::make_unique<Type>());
+   #elif JUCE_LINUX
+    #if KF_HAS_ALSA
+    types.push_back (std::make_unique<AlsaType>());
+    #endif
+    types.push_back (std::make_unique<JackType>());
+   #endif
+    return types;
+}
+
+String ownTypeFor (const String& juceTypeName)
+{
+    if (juceTypeName == "CoreAudio") return typeName;
+    if (juceTypeName == "ALSA") return alsaTypeName;
+    if (juceTypeName == "JACK") return jackTypeName;
+    return juceTypeName;
 }
 
 } // namespace kal::owndevices
