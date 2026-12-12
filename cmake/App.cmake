@@ -23,6 +23,29 @@ FetchContent_Declare(signalsmith_stretch
 
 FetchContent_MakeAvailable(juce)
 
+# Kalibre's own copy of FLAC, libogg and libvorbis (0195, layer 4): the
+# sources JUCE carries, built as Kalibre's library with every global name
+# made "kf_..." (Source/Framework/codecs/CodecNames.h, tools/codec_names.py),
+# so it and JUCE's copy can be in one program. Only the app build has them
+# (the core build fetches nothing); kf::audio reads FLAC and Ogg with them.
+add_library(KalibreCodecs STATIC
+    Source/Framework/codecs/KfFlac.c
+    Source/Framework/codecs/KfOgg.c
+    Source/Framework/codecs/KfVorbis.cpp)
+target_include_directories(KalibreCodecs PRIVATE Source/Framework/codecs ${juce_SOURCE_DIR}/modules)
+target_compile_features(KalibreCodecs PRIVATE cxx_std_20)
+set_target_properties(KalibreCodecs PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(KalibreCodecs PRIVATE /W0)
+else()
+    target_compile_options(KalibreCodecs PRIVATE -w)
+endif()
+target_sources(KalibreFramework PRIVATE Source/Framework/AudioCodecs.cpp)
+set_source_files_properties(Source/Framework/AudioCodecs.cpp PROPERTIES
+    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${juce_SOURCE_DIR}/modules/juce_audio_formats/codecs")
+target_compile_definitions(KalibreFramework PUBLIC KF_AUDIO_CODECS=1)
+target_link_libraries(KalibreFramework PUBLIC KalibreCodecs)
+
 # Only the headers of these are wanted, not their own targets and tests.
 FetchContent_GetProperties(clap)
 if(NOT clap_POPULATED)

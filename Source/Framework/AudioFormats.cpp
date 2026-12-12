@@ -9,6 +9,7 @@
 */
 
 #include "AudioFormats.h"
+#include "AudioSource.h"
 
 #include <algorithm>
 #include <array>
@@ -171,65 +172,7 @@ String valueOf (const Metadata& m, const String& name, const String& fallback)
 // JUCE's FileInputStream allows (reads there give nothing); memory's is kept
 // within, as JUCE's MemoryInputStream does.
 
-struct Reader::Source
-{
-    virtual ~Source() = default;
-
-    long long position = 0;
-    long long total = 0;
-    bool clamps = false;
-
-    virtual int readAt (long long at, void* dest, int numBytes) = 0;
-    virtual const unsigned char* mapped() const { return nullptr; }   // the whole file, when it's mapped
-
-    int read (void* dest, int numBytes)
-    {
-        if (numBytes <= 0 || position < 0 || position >= total) return 0;
-        const auto n = (int) std::min<long long> (numBytes, total - position);
-        const auto got = readAt (position, dest, n);
-        position += got;
-        return got;
-    }
-
-    void setPosition (long long p)
-    {
-        position = clamps ? std::clamp<long long> (p, 0, total) : std::max<long long> (p, 0);
-    }
-
-    long long remaining() const { return total - position; }
-    bool exhausted() const { return position >= total; }
-
-    void skip (long long n)
-    {
-        if (n > 0 && position < total) position = std::min (position + n, total);
-    }
-
-    std::string readBlock (long long n)   // JUCE's readIntoMemoryBlock
-    {
-        if (n < 0 || n > remaining()) n = std::max<long long> (0, remaining());
-        std::string bytes ((size_t) n, '\0');
-        const auto got = read (bytes.data(), (int) n);
-        bytes.resize ((size_t) std::max (0, got));
-        return bytes;
-    }
-
-    template <int N>
-    bool readExactly (unsigned char (&b)[N]) { return read (b, N) == N; }
-
-    int readIntLE()            { unsigned char b[4]; return readExactly (b) ? (int) (b[0] | (b[1] << 8) | (b[2] << 16) | ((uint32_t) b[3] << 24)) : 0; }
-    int readIntBE()            { unsigned char b[4]; return readExactly (b) ? (int) (((uint32_t) b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) : 0; }
-    short readShortLE()        { unsigned char b[2]; return readExactly (b) ? (short) (b[0] | (b[1] << 8)) : 0; }
-    short readShortBE()        { unsigned char b[2]; return readExactly (b) ? (short) ((b[0] << 8) | b[1]) : 0; }
-    char readByte()            { unsigned char b[1]; return readExactly (b) ? (char) b[0] : 0; }
-    long long readInt64LE()
-    {
-        unsigned char b[8];
-        if (! readExactly (b)) return 0;
-        uint64_t v = 0;
-        for (int i = 7; i >= 0; --i) v = (v << 8) | b[i];
-        return (long long) v;
-    }
-};
+// struct Reader::Source: AudioSource.h, shared with the FLAC and Ogg readers.
 
 namespace
 {
@@ -562,7 +505,24 @@ namespace
 enum Kinds { wavKind = 1, aiffKind = 2 };
 }
 
-std::unique_ptr<Reader> Reader::open (const File& f)          { return make (openFile (f), wavKind | aiffKind); }
+std::unique_ptr<Reader> Reader::open (const File& f)
+{
+    if (auto r = make (openFile (f), wavKind | aiffKind)) return r;
+    if (auto r = makeFlac (openFile (f))) return r;
+    return makeOgg (openFile (f));
+}
+
+std::unique_ptr<Reader> Reader::openFlac (const File& f)      { return makeFlac (openFile (f)); }
+std::unique_ptr<Reader> Reader::openOgg (const File& f)       { return makeOgg (openFile (f)); }
+std::unique_ptr<Reader> Reader::flacFromBytes (std::string b) { return makeFlac (std::make_unique<MemorySource> (std::move (b))); }
+std::unique_ptr<Reader> Reader::oggFromBytes (std::string b)  { return makeOgg (std::make_unique<MemorySource> (std::move (b))); }
+
+#if ! KF_AUDIO_CODECS
+// A build without the codecs' sources (the core build): no FLAC or Ogg.
+std::unique_ptr<Reader> Reader::makeFlac (std::unique_ptr<Source>) { return nullptr; }
+std::unique_ptr<Reader> Reader::makeOgg (std::unique_ptr<Source>)  { return nullptr; }
+bool Reader::hasCodecs() noexcept { return false; }
+#endif
 std::unique_ptr<Reader> Reader::openWav (const File& f)       { return make (openFile (f), wavKind); }
 std::unique_ptr<Reader> Reader::openAiff (const File& f)      { return make (openFile (f), aiffKind); }
 std::unique_ptr<Reader> Reader::openMapped (const File& f)
@@ -574,7 +534,12 @@ std::unique_ptr<Reader> Reader::openMapped (const File& f)
 
 bool Reader::isMapped() const noexcept { return mappedBytes != nullptr; }
 
-std::unique_ptr<Reader> Reader::fromBytes (std::string b)     { return make (std::make_unique<MemorySource> (std::move (b)), wavKind | aiffKind); }
+std::unique_ptr<Reader> Reader::fromBytes (std::string b)
+{
+    if (auto r = make (std::make_unique<MemorySource> (b), wavKind | aiffKind)) return r;
+    if (auto r = makeFlac (std::make_unique<MemorySource> (b))) return r;
+    return makeOgg (std::make_unique<MemorySource> (std::move (b)));
+}
 std::unique_ptr<Reader> Reader::wavFromBytes (std::string b)  { return make (std::make_unique<MemorySource> (std::move (b)), wavKind); }
 std::unique_ptr<Reader> Reader::aiffFromBytes (std::string b) { return make (std::make_unique<MemorySource> (std::move (b)), aiffKind); }
 
@@ -1050,9 +1015,10 @@ void Reader::readMaxLevels (long long start, long long numSamples, Levels* resul
     for (int i = 0; i < channels; ++i) results[i] = {};
     if (numSamples <= 0 || channels <= 0) return;
 
-    if (channels > (int) numChannels)
+    if (channels > (int) numChannels || codec != nullptr)
     {
-        // More channels than the file has: through read(), as JUCE does.
+        // More channels than the file has, or a compressed file: through
+        // read(), as JUCE's AudioFormatReader::readMaxLevels does.
         std::vector<float> floats ((size_t) channels * 4096);
         std::vector<float*> dest ((size_t) channels);
         for (int c = 0; c < channels; ++c) dest[(size_t) c] = floats.data() + (size_t) c * 4096;
@@ -1060,7 +1026,7 @@ void Reader::readMaxLevels (long long start, long long numSamples, Levels* resul
         while (numSamples > 0)
         {
             const int n = (int) std::min<long long> (numSamples, 4096);
-            read (dest.data(), channels, start, n);
+            if (! read (dest.data(), channels, start, n)) break;
             for (int c = 0; c < channels; ++c)
             {
                 const float* d = dest[(size_t) c];
@@ -1177,9 +1143,68 @@ void Reader::readMaxLevels (long long start, long long numSamples, Levels* resul
     }
 }
 
+bool Reader::readDecoded (float* const* dest, int numDestChannels, long long startSample, int numSamples, bool fillLeftover)
+{
+    // JUCE's AudioFormatReader::read: whole numbers (or a float's bits) into
+    // the destination itself, then made floats in place.
+    auto ints = reinterpret_cast<int* const*> (dest);
+    const auto originalNum = (size_t) std::max (0, numSamples);
+    int offset = 0;
+
+    if (startSample < 0)
+    {
+        const auto silence = (int) std::min (-startSample, (long long) numSamples);
+        for (int i = numDestChannels; --i >= 0;)
+            if (ints[i] != nullptr) std::fill (ints[i], ints[i] + silence, 0);
+        offset += silence;
+        numSamples -= silence;
+        startSample = 0;
+    }
+
+    if (numSamples > 0)
+    {
+        const int numSource = (int) std::min<unsigned int> (numChannels, (unsigned int) std::numeric_limits<int>::max());
+        if (! codec->readSamples (ints, std::min (numSource, numDestChannels), offset, startSample, numSamples))
+            return false;
+
+        if (numSource < numDestChannels)
+        {
+            if (fillLeftover)
+            {
+                int* lastFull = ints[0];
+                for (int i = numSource; --i > 0;)
+                    if (ints[i] != nullptr) { lastFull = ints[i]; break; }
+                if (lastFull != nullptr)
+                    for (int i = numSource; i < numDestChannels; ++i)
+                        if (ints[i] != nullptr) std::memcpy (ints[i], lastFull, sizeof (int) * originalNum);
+            }
+            else
+            {
+                for (int i = numSource; i < numDestChannels; ++i)
+                    if (ints[i] != nullptr) std::fill (ints[i], ints[i] + originalNum, 0);
+            }
+        }
+    }
+
+    if (! usesFloatingPointData)
+    {
+        constexpr float scale = 1.0f / (float) 0x7fffffff;
+        for (int i = 0; i < numDestChannels; ++i)
+            if (auto* d = dest[i])
+                for (size_t k = 0; k < originalNum; ++k)
+                {
+                    int v;   // the same memory as a whole number, then as a float
+                    std::memcpy (&v, d + k, 4);
+                    d[k] = (float) v * scale;
+                }
+    }
+    return true;
+}
+
 bool Reader::read (float* const* dest, int numDestChannels, long long startSample, int numSamples, bool fillLeftover)
 {
     if (numDestChannels <= 0) return false;
+    if (codec != nullptr) return readDecoded (dest, numDestChannels, startSample, numSamples, fillLeftover);
     const auto originalNum = numSamples;
     int offset = 0;
 

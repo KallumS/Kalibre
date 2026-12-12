@@ -723,3 +723,177 @@ TEST ("audio files (0195, layer 3): every WAV and AIFF read from the file mapped
     CHECK (whole.kfMapped < whole.juce);
     folder.deleteRecursively();
 }
+
+//==============================================================================
+// Layer 4: FLAC and Ogg Vorbis through Kalibre's own copy of the decoders.
+
+namespace
+{
+// Reads in a random order, both readers given the same ones in turn, so
+// their buffers and seeks are tried as playing and scrubbing would:
+// onwards, back, before the start, past the end, long and short.
+std::string randomReadsDiffer (AudioFormatReader& j, kf::audio::Reader& k, std::mt19937& rng, int reads)
+{
+    auto pick = [&rng] (int n) { return n <= 0 ? 0 : (int) (rng() % (uint32) n); };
+    const auto length = (int) jmin<int64> (j.lengthInSamples, 50'000'000);
+    int64 next = 0;
+    for (int i = 0; i < reads; ++i)
+    {
+        int64 start;
+        switch (pick (5))
+        {
+            case 0: case 1: start = next; break;                            // onwards
+            case 2: start = pick (length + 200) - 100; break;               // anywhere
+            case 3: start = next - pick (5000); break;                      // a little back
+            default: start = length - pick (300); break;                    // near the end
+        }
+        const int num = 1 + (pick (4) == 0 ? pick (20000) : pick (700));
+        if (auto d = samplesDiffer (j, k, start, num); ! d.empty())
+            return "read " + std::to_string (i) + " (" + std::to_string (start) + ", " + std::to_string (num) + "): " + d;
+        next = start + num;
+    }
+    return {};
+}
+
+// A FLAC or Ogg file written by JUCE's writer with settings chosen by
+// chance, and sometimes damaged; empty when JUCE wouldn't write it.
+std::string madeUpCompressed (std::mt19937& rng, bool asFlac)
+{
+    auto pick = [&rng] (int n) { return (int) (rng() % (uint32) n); };
+    const int channels = pick (4) == 0 ? 1 + pick (8) : 1 + pick (2);
+    const int bits = asFlac ? (pick (2) == 0 ? 16 : 24) : 16;
+    const double rates[] = { 44100, 48000, 96000, 22050, 32000, 8000, 192000 };
+    const double rate = rates[pick ((int) std::size (rates))];
+    const int frames = pick (4) == 0 ? pick (200) : pick (60000);
+
+    AudioBuffer<float> audio (channels, frames);
+    for (int c = 0; c < channels; ++c)
+    {
+        const double f = 50.0 + pick (5000);
+        for (int i = 0; i < frames; ++i)
+            audio.setSample (c, i, pick (8) == 0 ? (float) ((int) (rng() % 20001) - 10000) / 9000.0f
+                                                 : (float) (0.6 * std::sin (2.0 * 3.14159265358979 * f * i / rate)));
+    }
+
+    std::unordered_map<String, String> meta;
+    if (! asFlac && pick (2) == 0)
+    {
+        const char* keys[] = { "encoder", "id3title", "id3artist", "id3album", "id3comment", "id3date", "id3genre", "id3trackNumber" };
+        const char* texts[] = { "Kalibre", "caf\xc3\xa9", "\xe2\x99\xab tune", "12", "", "\xf0\x9f\x8e\xb9 keys" };
+        for (int i = pick (5); --i >= 0;)
+            meta[keys[pick ((int) std::size (keys))]] = String::fromUTF8 (texts[pick ((int) std::size (texts))]);
+    }
+
+    MemoryBlock mb;
+    {
+        std::unique_ptr<OutputStream> out = std::make_unique<MemoryOutputStream> (mb, false);
+        auto options = AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels).withBitsPerSample (bits)
+                                                 .withMetadataValues (meta).withQualityOptionIndex (pick (asFlac ? 9 : 11));
+        std::unique_ptr<AudioFormatWriter> w = asFlac ? FlacAudioFormat().createWriterFor (out, options)
+                                                      : OggVorbisAudioFormat().createWriterFor (out, options);
+        if (w == nullptr) return {};
+        w->writeFromAudioSampleBuffer (audio, 0, frames);
+    }
+    std::string bytes ((const char*) mb.getData(), mb.getSize());
+    if (bytes.empty()) return bytes;
+
+    switch (pick (6))
+    {
+        case 0: case 1: case 2: break;   // left whole
+        case 3: bytes.resize ((size_t) pick ((int) bytes.size())); break;
+        case 4: for (int i = pick (6) + 1; --i >= 0;) bytes[(size_t) pick ((int) bytes.size())] = (char) rng(); break;
+        default: bytes.resize ((size_t) std::max (0, (int) bytes.size() - pick (300))); break;
+    }
+    return bytes;
+}
+} // namespace
+
+TEST ("audio files (0195, layer 4): every FLAC and Ogg file in the test set reads the same through Kalibre's own decoders as JUCE's, in any order, and is timed")
+{
+    CHECK (kf::audio::Reader::hasCodecs());
+    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set 4");
+    const auto set = writeTestSet (folder);
+    FlacAudioFormat flac;
+    OggVorbisAudioFormat ogg;
+    std::mt19937 rng (19505);
+    int compared = 0, opened = 0, mismatched = 0;
+    struct Times { double juceOpen = 0, juceRead = 0, juceMiddle = 0, kfOpen = 0, kfRead = 0, kfMiddle = 0; int files = 0; };
+    std::map<String, Times> times;
+    for (auto& m : set)
+    {
+        const bool isFlac = m.file.hasFileExtension ("flac"), isOgg = m.file.hasFileExtension ("ogg");
+        if (! isFlac && ! isOgg) continue;
+        ++compared;
+        AudioFormat& format = isFlac ? static_cast<AudioFormat&> (flac) : ogg;
+        auto clock = std::chrono::steady_clock::now();
+        std::unique_ptr<AudioFormatReader> j (format.createReaderFor (m.file.createInputStream().release(), true));
+        const double juceOpen = msSince (clock);
+        clock = std::chrono::steady_clock::now();
+        auto k = isFlac ? kf::audio::Reader::openFlac (m.file) : kf::audio::Reader::openOgg (m.file);
+        const double kfOpen = msSince (clock);
+        if (j != nullptr && k != nullptr) ++opened;
+
+        auto d = compareReaders (j.get(), k.get(), true, bytesOf (m.file));
+        if (d.empty() && j != nullptr && k != nullptr)
+        {
+            if (auto any = kf::audio::Reader::open (m.file); any == nullptr || any->formatName != k->formatName)
+                d = "open() didn't find it a " + k->formatName.toStdString();
+            else if (auto r = randomReadsDiffer (*j, *k, rng, 60); ! r.empty())
+                d = r;
+            else if (j->lengthInSamples < 2'000'000)
+                d = levelsDiffer (*j, *k);
+        }
+        if (! d.empty() && ++mismatched <= 20) std::printf ("    %s: %s\n", m.file.getFileName().toRawUTF8(), d.c_str());
+
+        if (m.damaged || j == nullptr || k == nullptr) continue;
+        // Timed on fresh readers: read whole, then a second from the middle.
+        std::unique_ptr<AudioFormatReader> jt (format.createReaderFor (m.file.createInputStream().release(), true));
+        auto kt = isFlac ? kf::audio::Reader::openFlac (m.file) : kf::audio::Reader::openOgg (m.file);
+        const int frames = (int) jt->lengthInSamples, chans = (int) jt->numChannels;
+        AudioBuffer<float> buffer (chans, jmax (1, frames));
+        auto time = [&] (auto&& fn) { const auto t0 = std::chrono::steady_clock::now(); fn(); return msSince (t0); };
+        auto& t = times[isFlac ? "flac" : "ogg"];
+        ++t.files;
+        t.juceOpen += juceOpen;
+        t.kfOpen += kfOpen;
+        t.juceRead += time ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        t.kfRead += time ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        const int second = jmin (frames / 2, (int) jt->sampleRate);
+        t.juceMiddle += time ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+        t.kfMiddle += time ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+    }
+    std::printf ("    %d FLAC and Ogg files compared, %d opened by both, %d differ\n", compared, opened, mismatched);
+    for (auto& [kind, t] : times)
+        std::printf ("    %-5s %3d files   JUCE open %7.2f ms read %8.1f ms middle %7.1f ms   kf open %7.2f ms read %8.1f ms middle %7.1f ms\n",
+                     kind.toRawUTF8(), t.files, t.juceOpen, t.juceRead, t.juceMiddle, t.kfOpen, t.kfRead, t.kfMiddle);
+    CHECK (compared >= 20);
+    CHECK (opened >= 20);
+    CHECK_EQ (mismatched, 0);
+    folder.deleteRecursively();
+}
+
+TEST ("audio files (0195, layer 4): hundreds of made-up FLAC and Ogg files, whole or damaged, decode the same by Kalibre's own decoders as by JUCE's")
+{
+    std::mt19937 rng (19506);
+    FlacAudioFormat flac;
+    OggVorbisAudioFormat ogg;
+    int made = 0, opened = 0, mismatched = 0;
+    for (int n = 0; n < 500; ++n)
+    {
+        const bool asFlac = n % 5 < 3;
+        const auto bytes = madeUpCompressed (rng, asFlac);
+        if (bytes.empty()) continue;
+        ++made;
+        std::unique_ptr<AudioFormatReader> j ((asFlac ? static_cast<AudioFormat&> (flac) : ogg)
+                                                  .createReaderFor (new MemoryInputStream (bytes.data(), bytes.size(), false), true));
+        auto k = asFlac ? kf::audio::Reader::flacFromBytes (bytes) : kf::audio::Reader::oggFromBytes (bytes);
+        if (j != nullptr && k != nullptr) ++opened;
+        auto d = compareReaders (j.get(), k.get(), true, bytes);
+        if (d.empty() && j != nullptr && k != nullptr) d = randomReadsDiffer (*j, *k, rng, 25);
+        if (! d.empty() && ++mismatched <= 15) std::printf ("    case %d (%s, %zu bytes): %s\n", n, asFlac ? "FLAC" : "Ogg", bytes.size(), d.c_str());
+    }
+    std::printf ("    %d made-up files, %d opened by both, %d differ\n", made, opened, mismatched);
+    CHECK (made > 450);
+    CHECK (opened > 300);
+    CHECK_EQ (mismatched, 0);
+}

@@ -126,4 +126,21 @@ reads nothing from disk (samples are read before they're played, as now).
   ASCII is now compared as bytes. And the files were renamed
   `AudioFormats.*`: `Source/Engine/AudioFiles.h` already had the name, and
   a Release build picked the wrong one.
+- Layer 4 (12 December): FLAC and Ogg Vorbis. libFLAC, libogg and
+  libvorbis are built from the source JUCE carries as Kalibre's own
+  library, `KalibreCodecs` (`Source/Framework/codecs/`), nothing new
+  downloaded. JUCE builds FLAC and libogg as C with global names, so a
+  second copy would clash at link time: Kalibre's has "kf_" put before
+  each global name (`CodecNames.h`, made by `tools/codec_names.py` from
+  `nm`), and its libvorbis is C++ in `kf::vorbis`, as JUCE's is in a
+  namespace of its own (JUCE has made `vorbisfile.c` C++). Both copies are
+  in the app until layer 6. `kf::audio::Reader` drives them as JUCE's
+  `FlacReader` and `OggReader` do (`AudioCodecs.cpp`). Proved: the test
+  set's 28 FLAC and Ogg files and 500 made up by chance (463 opening, the
+  rest damaged past opening) decode the same as through JUCE's, bit for
+  bit, read whole and in random order; two planted faults (a shift one bit
+  short, Ogg tags taken as UTF-8) were caught. The same speed as JUCE's
+  (Release, the Mac). Found: JUCE reads Ogg tags as Latin-1, so accents in
+  UTF-8 tags come out wrong ("cafÃ©"); Kalibre's matches for now, to be
+  mended deliberately at layer 6.
 

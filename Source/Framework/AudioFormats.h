@@ -58,6 +58,17 @@ public:
     static std::unique_ptr<Reader> openMapped (const File& file);
     bool isMapped() const noexcept;
 
+    // FLAC and Ogg Vorbis (layer 4), decoded by Kalibre's own copy of
+    // libFLAC and libvorbis, as JUCE's FlacAudioFormat and
+    // OggVorbisAudioFormat alone read them. open() and fromBytes() try these
+    // after WAV and AIFF. Only in the app's build, which has the codecs'
+    // sources (hasCodecs()); elsewhere they give nullptr.
+    static std::unique_ptr<Reader> openFlac (const File& file);
+    static std::unique_ptr<Reader> openOgg (const File& file);
+    static std::unique_ptr<Reader> flacFromBytes (std::string bytes);
+    static std::unique_ptr<Reader> oggFromBytes (std::string bytes);
+    static bool hasCodecs() noexcept;
+
     ~Reader();
 
     String formatName;                // "WAV file" or "AIFF file", JUCE's names
@@ -83,11 +94,15 @@ public:
     void readMaxLevels (long long startSample, long long numSamples, Levels* results, int numChannelsToRead);
 
     struct Source;   // where the bytes come from: a file, memory, or a mapped file
+    struct Codec;    // a decoder for FLAC or Ogg (AudioCodecs.cpp)
 
 private:
     Reader();
     static std::unique_ptr<Reader> makeFrom (std::unique_ptr<Source>, int kinds);
     static std::unique_ptr<Reader> make (std::unique_ptr<Source>, int kinds);
+    static std::unique_ptr<Reader> makeFlac (std::unique_ptr<Source>);   // AudioCodecs.cpp, or nullptr
+    static std::unique_ptr<Reader> makeOgg (std::unique_ptr<Source>);
+    bool readDecoded (float* const* dest, int numDestChannels, long long startSample, int numSamples, bool fillLeftover);
 
     // The frames from one sample on, from the map where they're all there,
     // otherwise read into scratch (zeroes past the file's end).
@@ -133,6 +148,7 @@ private:
     }
 
     std::unique_ptr<Source> source;
+    std::unique_ptr<Codec> codec;
     const unsigned char* mappedBytes = nullptr;   // the whole file, when it's mapped
     long long mappedSize = 0;
     std::vector<unsigned char> scratch;

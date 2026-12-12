@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- Kalibre decodes FLAC and Ogg Vorbis with its own copy of their decoders
+  (stage 4 layer 4, 0195), built from the source JUCE already brings and
+  kept apart from JUCE's copy: every file tried decodes to the same
+  samples as with JUCE, at the same speed. Nothing uses it yet.
 - Kalibre's own reader reads WAV and AIFF straight from the file mapped
   into memory, and finds waveform levels (stage 4 layer 3, 0195): the same
   samples and levels as today, 2 to 3 times faster. Nothing uses it yet.
