@@ -459,6 +459,14 @@ plug-in playing. Also: the helper checks the channel is Kalibre's own
 (magic and version); the MIDI a plug-in answers with never grows its buffer
 on the audio thread; the pages' stale lines.
 
+### The UAT
+
+A five-track song with every plug-in apart, in a Release build:
+[`docs/uat/2026-12-12/`](../uat/2026-12-12/README.md). Everything played
+and cancelled against the same song in Kalibre (Serum aside: it starts at
+a random phase). Pianoteq 9.2.1 aborted Kalibre twice in Kalibre's process
+as the next track was added, and never apart: to try by hand.
+
 ### Still open in stage 1
 
 - CLAP apart and AU apart have no test plug-in made by the build in a

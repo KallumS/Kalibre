@@ -65,6 +65,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   its plug-in before releasing it or joining it to ARA, and Kalibre ends
   an ARA session with its plug-in stopped; a helper from another build is
   refused. Each with a test.
+- A UAT of stage 1 (`docs/uat/2026-12-12/`): a five-track song, every
+  plug-in apart (XO, Pianoteq, Serum, Apple's synth and effects), built by
+  an agent; it cancels against the same song in Kalibre. Pianoteq 9.2.1
+  stopped Kalibre in Kalibre's process, twice; apart it played.
 - Plug-ins apart: a program renamed shows the name the plug-in kept (some
   don't take a new one), as in Kalibre; found by CI on the new programs test.
 
