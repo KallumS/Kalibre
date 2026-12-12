@@ -2034,10 +2034,15 @@ int allocationsPlaying (bool dense, float& masterLevel, int& selfCheck, int* dro
         // The counter itself, checked: one allocation made while watching is seen.
         auto probeOnce = [&]
         {
+            // Two allocations the optimiser can't take away (a new-expression made and freed
+            // at once may be, and was, in CI's Release build: the check saw none).
+            static void* (*volatile allocate) (size_t) = std::malloc;
             watchedThread = pthread_self();
-            auto* probe = new std::vector<int> (100);
+            void* a = allocate (400);
+            void* b = ::operator new (400);
             watchedThread = nullptr;
-            delete probe;
+            std::free (a);
+            ::operator delete (b);
             return allocationsSeen.exchange (0);
         };
         selfCheck = probeOnce();
@@ -2072,7 +2077,7 @@ TEST ("audio thread (0193, layer 5): a busy song plays, notes, automation, modul
     float level = 0;
     int selfCheck = 0;
     const int seen = allocationsPlaying (false, level, selfCheck);
-    CHECK (selfCheck >= 2);   // the counter counts (the vector and its 100 ints)
+    CHECK (selfCheck >= 2);   // the counter counts (a malloc and an operator new)
     CHECK (level > 0.01f);    // it played
     CHECK_EQ (seen, 0);
 }

@@ -164,8 +164,21 @@ TEST ("devices (0193, layer 6): Kalibre's own CoreAudio plays the Mac's chosen o
 
     // JUCE's, opened the same way: the same latency, so the playhead and recording line up as before.
     std::unique_ptr<AudioIODevice> t (theirs->createDevice (name, {}));
+    const auto theirSizesBefore = t != nullptr ? join (t->getAvailableBufferSizes()) : String();
     if (t != nullptr && t->open ({}, 3, rate, size).isEmpty())
     {
+        // What each offered, so a different size chosen can be told from a different sum.
+        AudioValueRange range {};
+        for (auto& d : kf::coreaudio::devices())
+            if (String::fromUTF8 (d.name.c_str()) == name)
+            {
+                AudioObjectPropertyAddress a { kAudioDevicePropertyBufferFrameSizeRange, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
+                UInt32 n = sizeof (range);
+                AudioObjectGetPropertyData ((AudioObjectID) d.id, &a, 0, nullptr, &n, &range);
+            }
+        std::printf ("  sizes offered: JUCE's [%s] before opening, [%s] open; Kalibre's [%s]; the device's range %.0f to %.0f\n",
+                     theirSizesBefore.toRawUTF8(), join (t->getAvailableBufferSizes()).toRawUTF8(), join (m->getAvailableBufferSizes()).toRawUTF8(),
+                     range.mMinimum, range.mMaximum);
         std::printf ("  JUCE's latency %d at %d samples, Kalibre's %d at %d\n", t->getOutputLatencyInSamples(), t->getCurrentBufferSizeSamples(), ownLatency, size);
         CHECK_EQ (t->getOutputLatencyInSamples(), ownLatency);
         t->close();
