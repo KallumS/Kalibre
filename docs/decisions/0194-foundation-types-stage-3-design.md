@@ -109,3 +109,23 @@ falling folder by folder; KalibreBench unchanged or better.
   same.
 - One difference on purpose: JUCE stops writing a number with places at
   48 characters; Kalibre's writes it whole.
+
+## Layer 3 as built (12 December)
+
+- `kf::File` (`Source/Framework/Files.*`, `docs/framework/files.md`): a
+  path kept as JUCE keeps one, with the about 60 calls Kalibre used from
+  JUCE's `File`, on `std::filesystem` and each system's own calls where
+  JUCE used them (the Trash, Show in the Finder, hidden files, times, the
+  system's places). Writing a file whole goes through a hidden file
+  swapped in; unlike JUCE's, a write that fails partway keeps the old
+  file.
+- Proved against JUCE's `File` on this Mac, in a scratch folder: 20,000
+  paths made by chance, 3,432 searches of a folder tree made by chance,
+  3,000 texts written and read back byte for byte, 1,500 changes made to
+  twin folders, the system's places: no differences. On the way: JUCE's
+  single-wildcard listing uses the C library's `fnmatch` (byte by byte,
+  A-Z only for case), empty text written makes the file but not its
+  folder, and a copy onto something already there fails; Kalibre's does
+  the same. JUCE's own copy of a folder into itself never ends on the
+  Mac; the test doesn't ask for one.
+- Windows and Linux are proved by the same tests on CI.

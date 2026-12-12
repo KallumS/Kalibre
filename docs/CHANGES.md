@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- Kalibre's own framework, stage 3, layer 3: `kf::File`, files and folders
+  without JUCE (`Source/Framework/Files.*`), proved against JUCE's `File`
+  on 20,000 paths, 3,432 folder searches, 3,000 texts written byte for
+  byte and 1,500 changes to twin folders, with no differences; not used by
+  Kalibre yet (0194, `docs/framework/files.md`).
 - Plug-ins apart: a plug-in turned off by hand isn't loaded in a helper
   either, and says it's turned off; Take Pictures photographs a plug-in
   apart from its helper's own picture of its window on the Mac and Windows,

@@ -158,6 +158,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/CoreAudio.cpp
     Source/Framework/CoreMidi.cpp
     Source/Framework/Events.cpp
+    Source/Framework/Files.cpp
     Source/Framework/Graph.cpp
     Source/Framework/Jack.cpp
     Source/Framework/Text.cpp
@@ -166,7 +167,8 @@ add_library(KalibreFramework STATIC
 target_include_directories(KalibreFramework PUBLIC Source/Framework)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
 if(APPLE)
-    target_link_libraries(KalibreFramework PUBLIC "-framework CoreAudio" "-framework CoreMIDI" "-framework CoreFoundation")
+    target_link_libraries(KalibreFramework PUBLIC "-framework CoreAudio" "-framework CoreMIDI" "-framework CoreFoundation"
+                                             "-framework Foundation" "-framework AppKit" objc)   # Files.cpp: the Trash, Reveal
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # ALSA when its headers are there (libasound2-dev); JACK is loaded when needed (dlopen).
@@ -178,7 +180,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(KalibreFramework PUBLIC ${CMAKE_DL_LIBS})
 endif()
 if(WIN32)
-    target_link_libraries(KalibreFramework PUBLIC ole32 avrt winmm)
+    target_link_libraries(KalibreFramework PUBLIC ole32 avrt winmm shell32)
 endif()
 set_target_properties(KalibreFramework PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
@@ -191,6 +193,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/TestMain.cpp
         Tests/Framework/TestApart.cpp
         Tests/Framework/TestEvents.cpp
+        Tests/Framework/TestFiles.cpp
         Tests/Framework/TestGraph.cpp
         Tests/Framework/TestText.cpp
         Tests/TestTempo.cpp
