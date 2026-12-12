@@ -41,7 +41,7 @@ Each layer is built, tested and documented before the next:
 | 4 | Crashes: the message line, Load Again, the helper's crash report naming the plug-in (below) | Done, tested on the Mac with a test device that crashes; CI tests Windows and Linux |
 | 5 | Speed: helpers shared (by developer, or all together, as the musician chooses); the helper joining Kalibre's audio workgroup on the Mac; the parallel graph doing other work while a helper plays | Done, tested on the Mac (below): the graph's other work while helpers play, an automated block in one call, the waits that sleep, the Mac's audio workgroup. Sharing: the musician chose one helper each, for now (0192) |
 | 6 | Kalibre's own VST3 and AU hosting, inside the helper, proved against JUCE's in the same helper ([vst3-host.md](vst3-host.md)) | Built: VST3 on every system, AU on the Mac; a test plug-in the build makes nulls through both hostings, in Kalibre and (VST3) in a helper, with the same states and windows; off unless `KALIBRE_OWN_HOSTING`. By hand with real plug-ins: to try |
-| 7 | ARA (Melodyne): its session in the helper, beside the plug-in; Kalibre sends the track's layout (below) | Built: the ARA test plug-in apart cancels against it in Kalibre, keeps the same archive and tells the same news; to prove on CI and by hand with Melodyne |
+| 7 | ARA (Melodyne): its session in the helper, beside the plug-in; Kalibre sends the track's layout (below) | Built: the ARA test plug-in apart cancels against it in Kalibre, keeps the same archive and tells the same news, and a crashed helper isn't waited for; on CI (Mac, Windows); by hand with Melodyne: to try |
 
 ## ARA apart (layer 7)
 

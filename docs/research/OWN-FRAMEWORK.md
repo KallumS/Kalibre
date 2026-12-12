@@ -162,7 +162,17 @@ devices null exactly against JUCE's way. Layer 3, its window, is done:
 the helper's window kept over Kalibre's place for it. Layer 4, crashes, is
 done: the message line names the plug-in that stopped and why, Load Again
 brings it back as it was, and its helper writes a report naming it.
-
+Layer 5, speed: the graph lends a helper's wait to other work, an
+automated block goes in one call, helpers join the Mac's audio workgroup;
+one helper each (the musician's choice). Layer 6: Kalibre's own VST3 and AU
+hosting, off unless `KALIBRE_OWN_HOSTING`. Layer 7 (12 December): ARA apart,
+its session in the helper. Every row of the parity list now has a test
+both ways, and CI runs every app test again with plug-ins apart and
+Kalibre's own hosting. Still open: Kalibre's own ARA hosting; CLAP and AU
+apart with a plug-in the build makes; Linux's pictures of a window in a
+helper; and speed at small blocks (64 synths at 64 samples: 8% in Kalibre,
+77% apart; the floor for a helper each is about 14%,
+[plugins-apart.md](../framework/plugins-apart.md), Speed).
 
 Each plug-in (or each player, as the musician chooses) runs in a helper
 process, as the scanner already does (0047); sound and MIDI pass through
