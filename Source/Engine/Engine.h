@@ -231,7 +231,7 @@ private:
     juce::AudioProcessorPlayer player;
 
     using NodeID = juce::AudioProcessorGraph::NodeID;
-    using Node = juce::AudioProcessorGraph::Node;
+    using Node = ParallelGraph::Node;   // Kalibre's, standing for JUCE's unless the graph is its own (0193)
 
     struct TrackNodes
     {

@@ -544,7 +544,7 @@ void Engine::bury (Node::Ptr node)
 bool Engine::readyToGo (const Node& node, juce::uint32 buried, juce::uint32 now)
 {
     if (now - buried < 1500) return false;
-    if (node.getReferenceCount() > 1) return false;
+    if (node.stillHeld()) return false;   // by the graph, a plan, or JUCE's graph's last render
     if (auto* t = dynamic_cast<TimedPlugin*> (node.getProcessor()))
         if (t->plugin().getActiveEditor() != nullptr) return false;
     if (auto* p = node.getProcessor(); p != nullptr && p->getActiveEditor() != nullptr) return false;

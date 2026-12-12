@@ -72,6 +72,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   JUCE's graph after a change. A song renders the same sample for sample,
   and every node is prepared and released at the same moments as before.
   CI's "own way" pass runs with it.
+- Stage 2, layer 2 built (still off unless `KALIBRE_OWN_GRAPH=on`): Kalibre
+  holds the graph's parts and connections itself, by the same rules as
+  JUCE's graph, and a change made while playing is no longer heard (the
+  delay lines carry on; JUCE's graph emptied them). Off, nothing changes.
 - A UAT of stage 1 (`docs/uat/2026-12-12/`): a five-track song, every
   plug-in apart (XO, Pianoteq, Serum, Apple's synth and effects), built by
   an agent; it cancels against the same song in Kalibre. Pianoteq 9.2.1

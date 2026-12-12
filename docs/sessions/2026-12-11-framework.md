@@ -474,8 +474,13 @@ holds the nodes and connections; `ParallelGraph` prepares each node when
 JUCE's graph would have and plays every block (no handover block). Proved
 here, on the Mac, by two new tests: the same prepare and release steps both
 ways, and a busy song rendered sample for sample the same. CI's "own way"
-pass now runs every app test with it too. Next: Kalibre holding the nodes
-itself (step 1), then delay lines kept across a change (step 4).
+pass now runs every app test with it too. Then the rest of layer 2: Kalibre
+holds the parts and connections itself (`GraphNode`; a test runs the same
+add, connect and take-out steps both ways and they agree line for line),
+and a new plan takes on the delay lines, so a part added while playing
+isn't heard (with JUCE's graph the test heard it at full scale). Five
+"own graph" tests pass on the Mac. To read on CI: the own-way pass with it
+on. Next: layer 3.
 
 ### Still open in stage 1
 

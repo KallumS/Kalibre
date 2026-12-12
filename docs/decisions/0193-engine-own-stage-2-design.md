@@ -52,3 +52,19 @@ never heard.
 - Plug-ins apart (stage 1) sit in the same graph: its lending (layer 5 of
   0192) carries over, and stage 2's speed work ("ring early, collect late",
   `plugins-apart.md`, Speed) belongs to layer 2 here.
+
+## Layer 2 as built (12 December)
+
+- The engine's parts are Kalibre's `GraphNode`s. With `KALIBRE_OWN_GRAPH`
+  on, `ParallelGraph` keeps them and their connections by JUCE's graph's
+  rules (a test runs the same steps both ways), prepares them when JUCE's
+  graph would, plans and plays every block, and hands none to JUCE's
+  graph. Off, each `GraphNode` stands for JUCE's node: the default is
+  unchanged.
+- A new plan takes on its delay lines from the plan before, so a change
+  made while playing isn't heard; JUCE's graph starts them empty. This is
+  the one place Kalibre's own way deliberately sounds different from JUCE's
+  (better), so the reference for it is the sound it should be, worked out,
+  not JUCE's.
+- Kept from JUCE on purpose: a part taken out is forgotten, not released;
+  a loop isn't played (silence, where JUCE's graph played it).

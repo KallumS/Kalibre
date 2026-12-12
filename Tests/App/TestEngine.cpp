@@ -997,10 +997,10 @@ TEST ("own graph (0193, layer 2): each node is prepared and released when JUCE's
         log.add ("--- new block size");
         g.prepareToPlay (48000, 128);
         log.add ("--- B taken out");
-        const AudioProcessorGraph::Node::Ptr gone = g.removeNode (b->nodeID);
+        const ParallelGraph::Node::Ptr gone = g.removeNode (b->nodeID);
         b = nullptr;
         g.rebuild();
-        const int held = gone->getReferenceCount();
+        const bool held = gone->stillHeld();
         log.add ("--- released");
         g.releaseResources();
         return std::make_pair (log, held);
@@ -1011,8 +1011,206 @@ TEST ("own graph (0193, layer 2): each node is prepared and released when JUCE's
     CHECK (juce.joinIntoString ("|") == own.joinIntoString ("|"));
     // Taken out: Kalibre's own graph holds nothing of it once its plan is remade
     // (JUCE's keeps it until it next plays a block).
-    CHECK_EQ (ownHeld, 1);
-    std::printf ("  B taken out, then held by: JUCE's way %d, Kalibre's own %d (1: only the test)\n", juceHeld, ownHeld);
+    CHECK (! ownHeld);
+    std::printf ("  B taken out, then still held by the graph: JUCE's way %s, Kalibre's own %s\n", juceHeld ? "yes" : "no", ownHeld ? "yes" : "no");
+}
+
+namespace
+{
+// A source (a slow ramp, the same however the blocks fall), and an effect late by `late`
+// samples that says so: through one and around it, delay compensation puts a line on
+// the quick path.
+struct Ramp final : AudioProcessor
+{
+    Ramp() : AudioProcessor (BusesProperties().withOutput ("Out", AudioChannelSet::stereo())) {}
+    int64 at = 0;
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    void processBlock (AudioBuffer<float>& b, MidiBuffer&) override
+    {
+        for (int i = 0; i < b.getNumSamples(); ++i, ++at)
+            for (int ch = 0; ch < b.getNumChannels(); ++ch) b.setSample (ch, i, (float) std::sin ((double) at * 0.01 + ch));
+    }
+    const String getName() const override { return "Ramp"; }
+    double getTailLengthSeconds() const override { return 0; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const String&) override {}
+    void getStateInformation (MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
+
+struct Late final : AudioProcessor
+{
+    explicit Late (int samples, bool midi = false)
+        : AudioProcessor (BusesProperties().withInput ("In", AudioChannelSet::stereo()).withOutput ("Out", AudioChannelSet::stereo())), late (samples), takesMidi (midi)
+    { setLatencySamples (late); }
+    int late;
+    bool takesMidi;
+    std::vector<float> ring[2];
+    size_t pos = 0;
+    void prepareToPlay (double, int) override { for (auto& r : ring) r.assign ((size_t) jmax (1, late), 0.0f); pos = 0; }
+    void releaseResources() override {}
+    void processBlock (AudioBuffer<float>& b, MidiBuffer&) override
+    {
+        if (late == 0) return;
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            for (int ch = 0; ch < jmin (2, b.getNumChannels()); ++ch)
+            {
+                const float in = b.getSample (ch, i);
+                b.setSample (ch, i, ring[ch][pos]);
+                ring[ch][pos] = in;
+            }
+            pos = (pos + 1) % (size_t) late;
+        }
+    }
+    const String getName() const override { return "Late"; }
+    double getTailLengthSeconds() const override { return 0; }
+    bool acceptsMidi() const override { return takesMidi; }
+    bool producesMidi() const override { return takesMidi; }
+    AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const String&) override {}
+    void getStateInformation (MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
+} // namespace
+
+TEST ("own graph (0193, layer 2): a change made while playing isn't heard: the delay lines go on with what they held")
+{
+    // 40 blocks of a ramp through a 300-sample effect and around it; in the second run an
+    // unconnected part is added after block 20 and the plan made again.
+    using IO = AudioProcessorGraph::AudioGraphIOProcessor;
+    auto play = [] (bool own, bool change)
+    {
+        ParallelGraph g (own);
+        g.setParallel (false);
+        g.setPlayConfigDetails (0, 2, 48000, 256);
+        g.prepareToPlay (48000, 256);
+        auto out = g.addNode (std::make_unique<IO> (IO::audioOutputNode));
+        auto ramp = g.addNode (std::make_unique<Ramp>());
+        auto late = g.addNode (std::make_unique<Late> (300));
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            g.addConnection ({ { ramp->nodeID, ch }, { late->nodeID, ch } });
+            g.addConnection ({ { late->nodeID, ch }, { out->nodeID, ch } });
+            g.addConnection ({ { ramp->nodeID, ch }, { out->nodeID, ch } });
+        }
+        g.rebuild();
+        AudioBuffer<float> all (2, 40 * 256), block (2, 256);
+        MidiBuffer midi;
+        for (int b = 0; b < 40; ++b)
+        {
+            if (change && b == 20)
+            {
+                g.addNode (std::make_unique<Late> (0));
+                g.rebuild();
+            }
+            block.clear();
+            g.processBlock (block, midi);
+            for (int ch = 0; ch < 2; ++ch) all.copyFrom (ch, b * 256, block, ch, 0, 256);
+        }
+        return all;
+    };
+    auto largest = [] (const AudioBuffer<float>& a, const AudioBuffer<float>& b)
+    {
+        float worst = 0;
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < a.getNumSamples(); ++i) worst = jmax (worst, std::abs (a.getSample (ch, i) - b.getSample (ch, i)));
+        return worst;
+    };
+    const auto ownSteady = play (true, false), ownChanged = play (true, true);
+    const auto juceSteady = play (false, false), juceChanged = play (false, true);
+    std::printf ("  the change heard: Kalibre's own %g, JUCE's graph %g (largest difference)\n", (double) largest (ownSteady, ownChanged), (double) largest (juceSteady, juceChanged));
+    CHECK (ownSteady.getMagnitude (0, 40 * 256) > 0.5f);
+    CHECK_EQ (largest (ownSteady, ownChanged), 0.0f);
+    // What it should be: both paths 300 samples late, added (JUCE's graph loses its first
+    // block's delayed sound to its handover block, so it isn't the reference here).
+    float off = 0;
+    for (int ch = 0; ch < 2; ++ch)
+        for (int i = 300; i < 40 * 256; ++i)
+            off = jmax (off, std::abs (ownSteady.getSample (ch, i) - 2.0f * (float) std::sin ((double) (i - 300) * 0.01 + ch)));
+    CHECK (off < 1.0e-5f);
+    if (off >= 1.0e-5f) std::printf ("  off from twice the ramp, 300 late, by %g\n", (double) off);
+    (void) juceSteady;
+}
+
+TEST ("own graph (0193, layer 2): Kalibre keeps the parts and connections by JUCE's graph's rules: ids, what may connect, what feeds what, taking out")
+{
+    using IO = AudioProcessorGraph::AudioGraphIOProcessor;
+    auto steps = [] (bool own)
+    {
+        StringArray log;
+        ParallelGraph g (own);
+        g.setPlayConfigDetails (0, 2, 48000, 256);
+        auto out = g.addNode (std::make_unique<IO> (IO::audioOutputNode));
+        auto midiIn = g.addNode (std::make_unique<IO> (IO::midiInputNode));
+        auto a = g.addNode (std::make_unique<Ramp>());
+        auto b = g.addNode (std::make_unique<Late> (10, true));
+        auto c = g.addNode (std::make_unique<Late> (0));
+        auto chosen = g.addNode (std::make_unique<Late> (0), AudioProcessorGraph::NodeID { 40 });
+        auto again = g.addNode (std::make_unique<Late> (0), AudioProcessorGraph::NodeID { 40 });   // taken
+        auto after = g.addNode (std::make_unique<Late> (0));
+        log.add ("ids " + String ((int) out->nodeID.uid) + " " + String ((int) midiIn->nodeID.uid) + " " + String ((int) a->nodeID.uid) + " "
+                 + String ((int) b->nodeID.uid) + " " + String ((int) c->nodeID.uid) + " " + String ((int) chosen->nodeID.uid) + " "
+                 + String (again == nullptr ? "refused" : "given") + " " + String ((int) after->nodeID.uid));
+        using C = AudioProcessorGraph::Connection;
+        const int m = AudioProcessorGraph::midiChannelIndex;
+        const std::vector<std::pair<String, C>> tries {
+            { "a0>b0", { { a->nodeID, 0 }, { b->nodeID, 0 } } },
+            { "a0>b0 again", { { a->nodeID, 0 }, { b->nodeID, 0 } } },
+            { "a5>b0 (no such channel)", { { a->nodeID, 5 }, { b->nodeID, 0 } } },
+            { "a0>b9", { { a->nodeID, 0 }, { b->nodeID, 9 } } },
+            { "b0>b1 (itself)", { { b->nodeID, 0 }, { b->nodeID, 1 } } },
+            { "midi>b", { { midiIn->nodeID, m }, { b->nodeID, m } } },
+            { "midi>c (takes none)", { { midiIn->nodeID, m }, { c->nodeID, m } } },
+            { "a midi>b (makes none)", { { a->nodeID, m }, { b->nodeID, m } } },
+            { "b0>c0", { { b->nodeID, 0 }, { c->nodeID, 0 } } },
+            { "c1>out1", { { c->nodeID, 1 }, { out->nodeID, 1 } } },
+            { "out0>a0 (out has no outputs)", { { out->nodeID, 0 }, { a->nodeID, 0 } } },
+            { "a0>nobody", { { a->nodeID, 0 }, { AudioProcessorGraph::NodeID { 999 }, 0 } } },
+        };
+        for (auto& [name, c] : tries) log.add (name + ": " + (g.addConnection (c) ? "yes" : "no"));
+        log.add (String ("a feeds out: ") + (g.isAnInputTo (a->nodeID, out->nodeID) ? "yes" : "no"));
+        log.add (String ("out feeds a: ") + (g.isAnInputTo (out->nodeID, a->nodeID) ? "yes" : "no"));
+        log.add (String ("c feeds b: ") + (g.isAnInputTo (c->nodeID, b->nodeID) ? "yes" : "no"));
+        auto list = [&]
+        {
+            StringArray s;
+            for (auto& c : g.getConnections())
+                s.add (String ((int) c.source.nodeID.uid) + ":" + String (c.source.channelIndex) + ">" + String ((int) c.destination.nodeID.uid) + ":" + String (c.destination.channelIndex));
+            return s.joinIntoString (" ");
+        };
+        log.add ("connections " + list());
+        log.add (String ("take b0>c0 out: ") + (g.removeConnection ({ { b->nodeID, 0 }, { c->nodeID, 0 } }) ? "yes" : "no"));
+        log.add (String ("take it out again: ") + (g.removeConnection ({ { b->nodeID, 0 }, { c->nodeID, 0 } }) ? "yes" : "no"));
+        log.add ("connections " + list());
+        log.add (String ("disconnect c: ") + (g.disconnectNode (c->nodeID) ? "yes" : "no") + "; again: " + (g.disconnectNode (c->nodeID) ? "yes" : "no"));
+        log.add (String ("remove b: ") + (g.removeNode (b->nodeID) != nullptr ? "yes" : "no") + "; again: " + (g.removeNode (b->nodeID) != nullptr ? "yes" : "no"));
+        log.add ("connections " + list());
+        log.add ("parts " + String ((int) g.getNodes().size()) + "; b found: " + (g.getNodeForId (b->nodeID) != nullptr ? "yes" : "no"));
+        auto next = g.addNode (std::make_unique<Late> (0));
+        log.add ("next id " + String ((int) next->nodeID.uid));
+        g.clear();
+        log.add ("cleared: parts " + String ((int) g.getNodes().size()) + ", connections " + String ((int) g.getConnections().size()));
+        return log;
+    };
+    const auto juce = steps (false), own = steps (true);
+    std::printf ("  JUCE's graph:\n    %s\n", juce.joinIntoString ("\n    ").toRawUTF8());
+    for (int i = 0; i < jmax (juce.size(), own.size()); ++i)
+        if (juce[i] != own[i]) std::printf ("  differs: JUCE's \"%s\", Kalibre's own \"%s\"\n", juce[i].toRawUTF8(), own[i].toRawUTF8());
+    CHECK (juce.joinIntoString ("|") == own.joinIntoString ("|"));
 }
 
 TEST ("multi-core: Use Every Core switched on and straight off again, many times, stops its workers every time")
