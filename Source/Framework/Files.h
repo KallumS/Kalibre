@@ -67,6 +67,17 @@ public:
     // An absolute path, by JUCE's rules (see above). Not checked against the disk.
     File (const String& absolutePath);
     File (const char* absolutePath) : File (String (absolutePath)) {}
+    // From another program's file that gives its path as getFullPathName() (JUCE's
+    // File, while Kalibre's views are still JUCE's: layer 6 of 0194). An empty one is
+    // an empty kf::File.
+    template <typename Other,
+              typename = std::enable_if_t<! std::is_same_v<std::decay_t<Other>, File>>,
+              typename = decltype (std::string (std::declval<const Other&>().getFullPathName().toStdString()))>
+    File (const Other& other)
+    {
+        const auto path = other.getFullPathName().toStdString();
+        if (! path.empty()) *this = File (String (path));
+    }
     File& operator= (const String& absolutePath) { return *this = File (absolutePath); }
     File& operator= (const char* absolutePath) { return *this = File (String (absolutePath)); }
     // As it is, without JUCE's tidying.

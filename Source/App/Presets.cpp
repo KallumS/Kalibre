@@ -11,6 +11,11 @@
 */
 
 #include "Controller.h"
+#include "Base64.h"
+#include "Json.h"
+#include "Messages.h"
+#include "OwnTypes.h"
+#include "Threads.h"
 #include "RandomSong.h"
 #include "Theme.h"
 
@@ -18,16 +23,26 @@ namespace kal
 {
 using namespace juce;
 
-static String safeName (const std::string& s)
+static kf::String safeName (const std::string& s)
 {
-    auto n = File::createLegalFileName (String (s)).trim();
-    return n.isEmpty() ? String ("Unknown") : n;
+    auto n = kf::File::createLegalFileName (s).trim();
+    return n.isEmpty() ? kf::String ("Unknown") : n;
+}
+
+// A preset file's "state", as JUCE's var gave it: its text, a number as text, nothing else.
+static kf::String stateIn (const kf::File& f)
+{
+    const auto v = kf::json::parse (f.loadFileAsString());
+    if (! v.is_object() || ! v.contains ("state")) return {};
+    const auto& s = v["state"];
+    if (s.is_string()) return kf::String (s.get<std::string>());
+    return s.is_number() ? kf::json::toString (s) : kf::String();
 }
 
 File Controller::presetsFolder (const PluginRef& r) const
 {
-    return scriptsFolder().getParentDirectory().getChildFile ("Presets")
-               .getChildFile (safeName (r.manufacturer)).getChildFile (safeName (r.name));
+    return toJuce (own (scriptsFolder()).getParentDirectory().getChildFile ("Presets")
+                       .getChildFile (safeName (r.manufacturer)).getChildFile (safeName (r.name)));
 }
 
 Array<File> Controller::presetsFor (const PluginRef& r) const
@@ -43,15 +58,15 @@ bool Controller::savePreset (Id deviceId, const String& name)
     if (! d) return false;
     const auto state = engine.stateOf (deviceId);
     if (state.empty()) { say ("The plug-in has to be on to save a preset."); return false; }
-    auto folder = presetsFolder (d->plugin);
+    const auto folder = own (presetsFolder (d->plugin));
     folder.createDirectory();
-    DynamicObject::Ptr o = new DynamicObject();
-    o->setProperty ("kalibrePreset", 1);
-    o->setProperty ("plugin", String (d->plugin.name));
-    o->setProperty ("format", String (d->plugin.format));
-    o->setProperty ("state", String (state));
-    const auto f = folder.getChildFile (File::createLegalFileName (name) + ".kpreset");
-    if (! f.replaceWithText (JSON::toString (var (o.get())))) { say ("The preset couldn't be saved.", true); return false; }
+    kf::json::Value o = kf::json::Value::object();
+    o["kalibrePreset"] = 1;
+    o["plugin"] = d->plugin.name;
+    o["format"] = d->plugin.format;
+    o["state"] = state;
+    const auto f = folder.getChildFile (kf::File::createLegalFileName (own (name)) + ".kpreset");
+    if (! f.replaceWithText (kf::json::toString (o))) { say ("The preset couldn't be saved.", true); return false; }
     say ("Saved the preset " + name.quoted() + ".");
     return true;
 }
@@ -60,14 +75,13 @@ bool Controller::loadPreset (Id deviceId, const File& f)
 {
     auto* inst = engine.instance (deviceId);
     if (! inst) return false;
-    const auto v = JSON::parse (f.loadFileAsString());
-    MemoryBlock m;
-    if (! m.fromBase64Encoding (v.getProperty ("state", {}).toString())) { say ("That preset can't be read.", true); return false; }
+    std::string m;
+    if (! kf::base64::blockFromText (stateIn (own (f)), m)) { say ("That preset can't be read.", true); return false; }
     storeDeviceStates();
     const Project before = project;
     {
         const Engine::QuietTouches quiet (engine);   // not a hand (0133)
-        inst->setStateInformation (m.getData(), (int) m.getSize());
+        inst->setStateInformation (m.data(), (int) m.size());
     }
     changedDevice = deviceId;
     pluginChanged (before, "Preset " + f.getFileNameWithoutExtension());
@@ -79,10 +93,8 @@ Id Controller::presetOnNewTrack (Id fromDevice, const File& f)
 {
     const auto* d = project.device (fromDevice);
     if (! d) return 0;
-    const auto v = JSON::parse (f.loadFileAsString());
-    const auto state = v.getProperty ("state", {}).toString();
-    MemoryBlock m;
-    if (! m.fromBase64Encoding (state)) { say ("That preset can't be read.", true); return 0; }
+    std::string m;
+    if (! kf::base64::blockFromText (stateIn (own (f)), m)) { say ("That preset can't be read.", true); return 0; }
     const auto ref = d->plugin;
     const auto role = d->role;
     const auto name = f.getFileNameWithoutExtension();
@@ -92,7 +104,7 @@ Id Controller::presetOnNewTrack (Id fromDevice, const File& f)
     {
         track = edit::addTrack (p, TrackKind::Track, (String (ref.name) + " " + name).toStdString(), p.track (after) ? after : 0);
         const Id made = edit::addDevice (p, track, ref, role);
-        if (auto* nd = p.device (made)) nd->state = m.toBase64Encoding().toStdString();
+        if (auto* nd = p.device (made)) nd->state = kf::base64::blockToText (m).toStdString();
     });
     if (track == 0) return 0;
     selectedTracks = { track };
@@ -123,11 +135,11 @@ void Controller::switchAB (Id deviceId)
     const Project before = project;
     const auto now = d->state;
     const auto other = d->stateB.empty() ? now : d->stateB;
-    MemoryBlock m;
-    if (m.fromBase64Encoding (other.str()))
+    std::string m;
+    if (kf::base64::blockFromText (kf::String (other.str()), m))
     {
         const Engine::QuietTouches quiet (engine);   // not a hand (0133)
-        inst->setStateInformation (m.getData(), (int) m.getSize());
+        inst->setStateInformation (m.data(), (int) m.size());
     }
     d->stateB = now;
     d->onB = ! d->onB;
@@ -258,12 +270,12 @@ void Controller::randomSettingsReport (const File& out)
         say ("Writing the Random Settings Report" + ui::u8 ("\xe2\x80\xa6"));
         // Written on a thread of its own: a big library's report is millions of characters.
         auto shared = std::make_shared<std::vector<PluginManager::PluginControls>> (std::move (all));
-        Thread::launch ([shared, out, alive = std::weak_ptr<bool> (alive), this]
+        kf::Thread::launch ([shared, out, alive = std::weak_ptr<bool> (alive), this]
         {
             int plugins = 0, controls = 0;
             const auto text = randomReportText (*shared, &plugins, &controls);
-            const bool written = out.replaceWithText (text);
-            MessageManager::callAsync ([=]
+            const bool written = own (out).replaceWithText (own (text));
+            kf::messages::post ([=]
             {
                 if (alive.expired()) return;
                 if (! written) { say ("The Random Settings Report couldn't be written to " + out.getFullPathName() + ".", true); return; }

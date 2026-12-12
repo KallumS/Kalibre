@@ -20,6 +20,8 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace kf
@@ -34,6 +36,15 @@ public:
     String (std::string&& utf8) noexcept : text (std::move (utf8)) {}
     String (std::string_view utf8) : text (utf8) {}
     String (const char* utf8, std::size_t bytes) : text (utf8, bytes) {}
+
+    // From another program's text that gives its UTF-8 as toStdString() (JUCE's
+    // String, while Kalibre's views are still JUCE's: layer 6 of 0194), so a call
+    // that takes Kalibre's text takes theirs too. Only this way: text going into
+    // JUCE is converted where it goes.
+    template <typename Other,
+              typename = std::enable_if_t<! std::is_same_v<std::decay_t<Other>, String>>,
+              typename = decltype (std::string (std::declval<const Other&>().toStdString()))>
+    String (const Other& other) : text (other.toStdString()) {}
 
     // Numbers, written as JUCE writes them: whole numbers plainly; a double with
     // no places as a stream does ("%g", six figures), with places in fixed form

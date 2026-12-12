@@ -24,6 +24,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   (the same text as before, proved by the hosting test byte for byte).
   `tools/juce_uses.py` now shows the uses at JUCE's edge (a JUCE class's
   own calls) apart from those that can move now.
+- Presets are written and read with Kalibre's own JSON, base 64 and files;
+  a test proves a saved preset is byte for byte what JUCE wrote. Kalibre's
+  own text and file types now take JUCE's where they're asked for, so the
+  app's folders can move one at a time.
 - A core test of the timers asked for at least 60 ticks a second from a
   10 ms timer; CI's busy Mac gave 25 (a command-line program's waits run
   late there, as they do for JUCE's). It now checks the timers tick again

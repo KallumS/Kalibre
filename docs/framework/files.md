@@ -65,6 +65,15 @@ there has size 0 and reads as empty text, a path made from nothing is
 empty and `exists()` is false. Calls that can fail say so: `true` or
 `false`, or a `kf::Result` with the system's words for why.
 
+### Taking JUCE's, while the views are JUCE's
+
+While Kalibre's views are still JUCE's (layer 6 of 0194), a call that takes
+a `kf::File` also takes JUCE's `File` as it is: kf::File has a constructor
+for any file type that gives its path as `getFullPathName()`. An empty one
+is an empty kf::File. A file handed to JUCE is converted where it goes
+(`toJuce` in `Source/Engine/OwnTypes.h`). Tested by "files: another
+program's file…".
+
 ## Threads
 
 Any thread but the audio thread: every call may touch the disk or make a
@@ -129,3 +138,4 @@ work is the disk's, not the type's.
 ## History
 
 - 12 December 2026: built and proved against JUCE's `File` (0194, layer 3).
+- 12 December 2026, Build 0 (local): takes JUCE's File where kf's is asked for (layer 6).

@@ -202,3 +202,28 @@ TEST ("files: Move to Trash takes it away (on CI only: here it would be the musi
     CHECK (dir.getChildFile ("not there").moveToTrash());   // nothing there: done
     dir.deleteRecursively();
 }
+
+namespace
+{
+// Another program's file type, as JUCE's File is to kf: its path from getFullPathName().
+struct TheirPath { std::string s; std::string toStdString() const { return s; } };
+struct TheirFile
+{
+    TheirPath p;
+    TheirPath getFullPathName() const { return p; }
+};
+kf::String nameOf (const kf::File& f) { return f.getFileName(); }
+}
+
+TEST ("files: another program's file (JUCE's, until the views move) is taken where kf's is asked for, the same path")
+{
+   #if defined (_WIN32)
+    const TheirFile theirs { { "C:\\Music\\Song.kalibre" } };
+   #else
+    const TheirFile theirs { { "/Music/Song.kalibre" } };
+   #endif
+    CHECK (nameOf (theirs) == "Song.kalibre");
+    const kf::File ours = theirs;
+    CHECK (ours.getFullPathName() == kf::String (theirs.p.s));
+    CHECK (kf::File (TheirFile {}) == kf::File());
+}

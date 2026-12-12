@@ -95,3 +95,27 @@ TEST ("text: half a character joined to the other half stays two broken ones, as
     CHECK_EQ (c.length(), 4);
     CHECK (String (std::string ("\xff")) == String (std::string ("\xe2\x82")));   // both read as U+FFFD
 }
+
+namespace
+{
+// Another program's text type, as JUCE's String is to kf: its UTF-8 from toStdString().
+struct TheirText
+{
+    std::string s;
+    std::string toStdString() const { return s; }
+};
+bool takesOurs (const kf::String& t) { return t == "caf\xc3\xa9"; }
+}
+
+TEST ("text: another program's text (JUCE's, until the views move) is taken where kf's is asked for, as it is")
+{
+    const TheirText theirs { "caf\xc3\xa9" };
+    CHECK (takesOurs (theirs));
+    const kf::String ours = theirs;
+    CHECK_EQ (ours.length(), 4);
+    CHECK (ours == kf::String (theirs));
+    CHECK (TheirText {} .s.empty() && kf::String (TheirText {}).isEmpty());
+    // kf's own is copied as itself, not through the bridge.
+    const kf::String again (ours);
+    CHECK (again == ours);
+}

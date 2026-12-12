@@ -7,6 +7,8 @@
 #include "Check.h"
 #include "ContainerProcessor.h"
 #include "BuiltinInstruments.h"
+#include "Controller.h"
+#include "Engine.h"
 #include "DrumMachine.h"
 #include "DrumPadsDevice.h"
 #include "HardwareInsert.h"
@@ -290,4 +292,40 @@ TEST ("state (0194, layer 6): every JSFX device and every Lua and Gfx tool saves
         ++checked;
     }
     std::printf ("    %d devices' states checked\n", checked);
+}
+
+TEST ("presets (0194, layer 6): a preset saved is the JSON JUCE wrote, byte for byte, and loads back, even named with accents")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    PluginDescription d;
+    CHECK (PluginManager::descriptionFor (synthRef(), d));
+    const Id t = c.addPluginOnNewTrack (d, "Synth");
+    Id device = 0;
+    for (auto& tr : c.project.tracks)
+        if (tr.id == t && ! tr.devices.empty()) device = tr.devices.front().id;
+    CHECK (device != 0);
+    if (device == 0) return;
+    if (auto* inst = engine.instance (device)) inst->getParameters()[3]->setValueNotifyingHost (0.25f);
+    const String name = String::fromUTF8 ("Bright P\xc3\xa2te: \xe2\x80\x9c" "A/B\xe2\x80\x9d");
+    CHECK (c.savePreset (device, name));
+    const auto files = c.presetsFor (synthRef());
+    File saved;
+    for (auto& f : files) if (f.getFileNameWithoutExtension() == File::createLegalFileName (name)) saved = f;
+    CHECK (saved.existsAsFile());
+    // What JUCE's JSON wrote for the same preset.
+    DynamicObject::Ptr o = new DynamicObject();
+    o->setProperty ("kalibrePreset", 1);
+    o->setProperty ("plugin", String (synthRef().name));
+    o->setProperty ("format", String (synthRef().format));
+    o->setProperty ("state", String (engine.stateOf (device)));
+    MemoryBlock bytes;
+    saved.loadFileAsData (bytes);
+    CHECK (bytesOf (bytes) == JSON::toString (var (o.get())).toStdString());
+    // And it loads: the control moved since comes back.
+    if (auto* inst = engine.instance (device)) inst->getParameters()[3]->setValueNotifyingHost (0.75f);
+    CHECK (c.loadPreset (device, saved));
+    if (auto* inst = engine.instance (device)) CHECK (std::abs (inst->getParameters()[3]->getValue() - 0.25f) < 1.0e-6f);
+    saved.deleteFile();
 }

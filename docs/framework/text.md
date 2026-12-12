@@ -63,6 +63,15 @@ reads as 0.
 `characters()` gives the text as code points (`std::u32string`), and
 `fromCharacters` makes it back, for code that walks characters itself.
 
+### Taking JUCE's, while the views are JUCE's
+
+While Kalibre's views are still JUCE's (layer 6 of 0194), a call that takes
+a `kf::String` also takes JUCE's `String` as it is: kf::String has a
+constructor for any text type that gives its UTF-8 as `toStdString()`, so
+nothing in the framework names JUCE. Only that way: text handed to JUCE (a
+label, a menu) is converted where it goes, with `toJuce` from
+`Source/Engine/OwnTypes.h`. Tested by "text: another program's text…".
+
 ## Threads
 
 Any thread may use its own `kf::String`s. Not for the audio thread: almost
@@ -109,3 +118,4 @@ takes a fast path for length, `indexOf` and `startsWith`.
 ## History
 
 - 12 December 2026: built and proved against JUCE's `String` (0194, layer 2).
+- 12 December 2026, Build 0 (local): takes JUCE's String where kf's is asked for (layer 6).
