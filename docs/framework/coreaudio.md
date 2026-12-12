@@ -51,7 +51,8 @@ locking nothing. `stop` returns once that thread has left the callback.
 ## Each system
 
 Mac only. On Windows and Linux the file is empty and JUCE's devices are
-used (WASAPI, ASIO; ALSA, JACK, PipeWire are later parts of layer 6).
+used (WASAPI; ALSA, JACK, and PipeWire through them, are later parts of
+layer 6).
 
 ## Switches and settings
 
@@ -65,8 +66,9 @@ the same device by name.
 | What you see | Why it happens | What to do |
 | --- | --- | --- |
 | No sound, Settings shows the device | It didn't start (another app holds it in hog mode) | Settings' message says why; run without `KALIBRE_OWN_DEVICES` to compare |
-| An input interface's channels missing | Input and output on different devices: not yet (JUCE joins them in a private aggregate device) | Use JUCE's (switch off), or make an aggregate device in Audio MIDI Setup |
-| Unplugging the interface stops the sound until Kalibre is restarted | Devices plugged in or out while open aren't followed yet | Choose the device again in Settings |
+| A device called `_KalibrePrivateAggregate_…` in Audio MIDI Setup | Kalibre crashed while an input and output on different devices were joined | It's private to Kalibre and cleared the next time Kalibre opens a joined pair; or delete it there |
+| "The audio device … was unplugged." in the message line | The device went while playing | Kalibre moves to another device, as with JUCE's; plug it back and choose it in Settings |
+| A short gap when another app changes the sample rate | Kalibre's own starts again at the new rate, as JUCE's does | Nothing to do |
 
 A crash inside it shows `kf::coreaudio::Stream::Impl::play` under
 CoreAudio's I/O thread.
@@ -80,8 +82,11 @@ CoreAudio's I/O thread.
 | The audio workgroup for the graph's workers | the same test | passes | passes |
 | Latency reported (the playhead, recording) | the same test (1,364 samples both) | passes | passes |
 | Chosen in Settings, kept in Audio.xml | "devices … the device manager plays through it" | passes | passes |
-| An input on another device than the output | not yet | passes (aggregate device) | not yet |
-| Devices plugged in or out while open | not yet | passes | not yet |
+| An input on another device than the output, joined in a private aggregate device, taken away when closed | "devices … an output and an input on different devices" (listing and opening; latencies 1,800 in, 1,289 out both) | passes | passes |
+| Devices plugged in or out: the list follows, Settings told | "devices … a device unplugged while playing" (a private stand-in device) | passes | passes |
+| A device unplugged mid-play: quiet, the message, another device | the same test and "… moves to another device when its own is unplugged" | passes | passes |
+| A rate changed by another app: started again at it | "… another app changing the device's sample rate" | passes | passes |
+| Dropouts counted (`getXRunCount`) | from CoreAudio's overload notice; by hand | passes | passes |
 
 ## Measures
 
@@ -92,3 +97,6 @@ at 64 samples) come once it can be chosen by default.
 
 - 12 December 2026: made (0193, layer 6, first part), tested on the
   musician's MacBook Air (speakers and microphone).
+- 12 December 2026: an input on another device joined as JUCE joins it;
+  devices followed in and out; a rate changed elsewhere followed. The
+  MIDI ports are [coremidi.md](coremidi.md).

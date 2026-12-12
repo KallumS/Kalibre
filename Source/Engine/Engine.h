@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include "OwnMidi.h"
 #include "AraHost.h"
 #include "Loudness.h"
 #include "MidiLearn.h"
@@ -261,6 +262,8 @@ private:
     std::atomic<int> startedInputs { 0 };   // the input channels of the device last started
     Id renderOnlyTrack = 0;   // rendering one track alone (decision 0080)
     std::map<Id, std::unique_ptr<AraSession>> araSessions;
+    // Kalibre's own MIDI inputs, when its own devices are asked for (0193, layer 6).
+    std::unique_ptr<ownmidi::Inputs> ownMidiInputs;
     std::set<Id> araTracks;
     Node::Ptr audioIn, audioOut, midiIn, metronomeNode;
     std::vector<std::pair<Node::Ptr, juce::uint32>> graveyard;   // let go of later (letGoOfOld)

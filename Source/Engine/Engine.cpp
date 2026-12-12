@@ -1,6 +1,7 @@
 #include "Engine.h"
 #include "Folders.h"
 #include "OwnAudioDevice.h"
+#include "OwnMidi.h"
 #include "Events.h"
 #include "PluginApartWorkgroup.h"
 
@@ -103,6 +104,7 @@ Engine::~Engine()
     stopTimer();
     deviceManager.removeAudioCallback (this);
     deviceManager.removeMidiInputDeviceCallback ({}, this);
+    ownMidiInputs.reset();
     player.setProcessor (nullptr);
     araSessions.clear();
     for (auto& [id, node] : allDevices)
@@ -128,9 +130,13 @@ String Engine::startAudio (bool withInputs)
         if (setup.outputDeviceName.isNotEmpty()) error = deviceManager.setAudioDeviceSetup (setup, true);
     }
 
-    // Every MIDI keyboard plugged in is listened to.
-    for (auto& d : MidiInput::getAvailableDevices())
-        deviceManager.setMidiInputDeviceEnabled (d.identifier, true);
+    // Every MIDI keyboard plugged in is listened to: through Kalibre's own CoreMIDI
+    // when its own devices are asked for (0193, layer 6), each port by JUCE's identifier.
+    if (ownmidi::wanted())
+        ownMidiInputs = std::make_unique<ownmidi::Inputs> ([this] (const String& from, const MidiMessage& m) { incoming (from, m); });
+    else
+        for (auto& d : MidiInput::getAvailableDevices())
+            deviceManager.setMidiInputDeviceEnabled (d.identifier, true);
     // Every message comes here first: learned controllers, control surfaces and
     // sync are taken out; the rest is played into the tracks.
     deviceManager.addMidiInputDeviceCallback ({}, this);

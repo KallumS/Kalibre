@@ -76,6 +76,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   attaches a plug-in's window as soon as its holder is made, as JUCE's
   does: waiting until it showed, a window could stay blank for good (CI's
   Linux run, a plug-in apart).
+- Kalibre's own CoreMIDI (`kf::coremidi`, with `KALIBRE_OWN_DEVICES=on`):
+  MIDI keyboards heard, and MIDI clock and control surface lights sent,
+  through the Mac's CoreMIDI itself, the same ports by the same names and
+  identifiers as JUCE's; a keyboard plugged in later heard too; clock handed
+  to the Mac with its time instead of a thread that waits.
 - Kalibre's own CoreAudio (`KALIBRE_OWN_DEVICES=on`) now plays an output and
   an input on different devices (the MacBook's speakers and microphone, say)
   joined in a private aggregate device, as JUCE's does, taken away again

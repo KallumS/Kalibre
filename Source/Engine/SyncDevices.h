@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "OwnMidi.h"
 #include "ControlSettings.h"
 #include "Sync.h"
 #include "TempoMap.h"
@@ -59,7 +60,7 @@ public:
 
 private:
     juce::CriticalSection outputLock;
-    std::vector<std::unique_ptr<juce::MidiOutput>> outputs;
+    std::vector<std::unique_ptr<ownmidi::Output>> outputs;
     bool toNetwork = false;   // the clock to Kalibre's own network session too (0129)
     ControlSettings settings;
     bool wasPlaying = false;
