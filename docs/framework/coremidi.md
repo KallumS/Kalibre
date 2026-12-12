@@ -9,7 +9,7 @@ unless `KALIBRE_OWN_DEVICES=on`, with Kalibre's own CoreAudio; JUCE's MIDI
 devices are the default.
 **Code:** `Source/Framework/CoreMidi.*`; used by the engine, sync and control
 surfaces through `Source/Engine/OwnMidi.*` · **Tests:**
-`Tests/App/TestOwnDevices.cpp` ("MIDI devices (0193, layer 6)") ·
+`Tests/App/TestOwnMidi.cpp` ("MIDI devices (0193, layer 6)") ·
 **Decision:** 0193
 
 ## What it does

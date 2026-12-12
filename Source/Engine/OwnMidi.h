@@ -1,7 +1,8 @@
 #pragma once
 
-// Kalibre's own MIDI ports (decision 0193, layer 6 of stage 2): on the Mac,
-// kf::coremidi in place of JUCE's MIDI devices, when KALIBRE_OWN_DEVICES=on.
+// Kalibre's own MIDI ports (decision 0193, layer 6 of stage 2): kf::coremidi on
+// the Mac, kf::winmidi on Windows, kf::alsamidi on Linux, in place of JUCE's
+// MIDI devices, when KALIBRE_OWN_DEVICES=on.
 // The same names and identifiers as JUCE's, so songs and settings that name a
 // port find it either way. docs/framework/coremidi.md.
 
@@ -14,11 +15,11 @@
 namespace kal::ownmidi
 {
 
-// Whether Kalibre's own are used (KALIBRE_OWN_DEVICES, on the Mac).
+// Whether Kalibre's own are used (KALIBRE_OWN_DEVICES).
 bool wanted();
 
 // Every MIDI input listened to, those plugged in later too; each message is
-// handed on with its port's identifier, on CoreMIDI's own thread (as JUCE's
+// handed on with its port's identifier, on the system's MIDI thread (as JUCE's
 // device manager hands them on its MIDI thread).
 class Inputs
 {
@@ -41,7 +42,7 @@ public:
     virtual ~Output() = default;
     virtual void sendMessageNow (const juce::MidiMessage&) = 0;
     // Each message at `startMs` (juce::Time::getMillisecondCounterHiRes) plus its
-    // sample position at `rate`: Kalibre's own leave the waiting to CoreMIDI.
+    // sample position at `rate`: Kalibre's own hold them until then without locking.
     virtual void sendBlockOfMessages (const juce::MidiBuffer&, double startMs, double rate) = 0;
 };
 

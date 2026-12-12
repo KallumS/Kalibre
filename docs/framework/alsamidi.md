@@ -1,0 +1,80 @@
+# Linux's MIDI ports (`kf::alsamidi`)
+
+**In one sentence:** Kalibre talks to Linux's MIDI keyboards and gear
+itself, through ALSA's sequencer, instead of through JUCE.
+
+**Status:** Kalibre's own, no JUCE (decision 0193, layer 6 of stage 2). Off
+unless `KALIBRE_OWN_DEVICES=on`; JUCE's MIDI is the default.
+**Code:** `Source/Framework/AlsaMidi.*`, `Source/Framework/MidiTimed.h`; used
+by `Source/Engine/OwnMidi.*` · **Tests:** `Tests/App/TestOwnMidi.cpp`
+("MIDI devices (0193, layer 6) …") · **Decision:** 0193
+
+## What it does
+
+Lists the sequencer's ports as JUCE does: every port others can connect to,
+named as the port calls itself, its identifier "client-port" (what a song
+keeps for a track's MIDI input), in JUCE's order; a MIDI 2.0 device's
+groups named by its blocks, as JUCE names them. Listens to a port (a long
+system exclusive message put back together from its pieces) and sends to
+one. Timed by the same clock as JUCE's (`CLOCK_MONOTONIC`). Messages sent
+for a later time (MIDI clock to other gear, 0033) wait on the output's own
+thread (`kf::miditimed`), handed over without locking.
+
+## How to use it
+
+```cpp
+#include "AlsaMidi.h"
+namespace am = kf::alsamidi;
+for (auto& p : am::sources()) { /* p.name, p.identifier */ }
+am::Input in;
+in.open ("20-0", [] (const std::uint8_t* bytes, int size, double seconds) { /* … */ });
+am::Output out;
+out.open ("128-0");
+out.send (noteOn, 3);                    // now
+out.send (clock, 1, am::now() + 0.01);   // in 10 ms
+```
+
+## Threads
+
+Listing and opening on the message thread. Each input reads on a thread of
+its own and nothing there allocates. `send` with a time doesn't lock; sent
+now, it may wait for a timed message being sent.
+
+## Each system
+
+Linux with ALSA only. The tests need ALSA's sequencer (`/dev/snd/seq`): CI
+loads its kernel module (`snd-seq-dummy`); without it the tests say so.
+
+## Switches and settings
+
+`KALIBRE_OWN_DEVICES=on` (or `1`): Kalibre's own MIDI on, with Kalibre's own
+audio devices.
+
+## When it goes wrong
+
+| What you see | Why it happens | What to do |
+| --- | --- | --- |
+| No MIDI ports at all | No sequencer (`snd-seq` not loaded) | `sudo modprobe snd-seq` |
+| A port missing | Its program offers no connection | Connect it with `aconnect` |
+
+A crash inside it shows `kf::alsamidi::(anonymous)::Reader::run` on the input's thread.
+
+## Parity with JUCE
+
+| Feature | Checked by | JUCE's way | Kalibre's own |
+| --- | --- | --- | --- |
+| The same ports, names, identifiers and order | "… lists the system's ports with JUCE's names and identifiers" | passes | on CI |
+| Every message heard whole, long system exclusive too | "… hears a source's every message whole" | passes | on CI |
+| Sent whole, now or at a time | "… sends whole messages to a destination" | passes | on CI |
+| Told when a port comes or goes | "… is told when a port comes or goes" | passes | on CI |
+| MIDI clock each at its time | "… sends a block of MIDI clock each at its own time" | passes | on CI |
+| The same clock | "… is on the same clock as JUCE's" | passes | on CI |
+| MIDI 2.0 devices' names | by hand (no such device on CI) | passes | not yet checked |
+
+## Measures
+
+None yet.
+
+## History
+
+- 12 December 2026: made (0193, layer 6).

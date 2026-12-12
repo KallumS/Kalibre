@@ -39,6 +39,11 @@ jobs:
           # A JACK server for the tests of Kalibre's own JACK (0193, layer 6): each starts one of its own.
           echo "jackd2 jackd/tweak_rt_limits boolean false" | sudo debconf-set-selections
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y jackd2
+          # ALSA's MIDI sequencer, for the tests of Kalibre's own MIDI (0193, layer 6):
+          # its kernel module, from the extra modules if the kernel doesn't have it.
+          # Without it those tests say so and stop.
+          sudo modprobe snd-seq-dummy || { sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe snd-seq-dummy; } || true
+          if [ -e /dev/snd/seq ]; then sudo chmod 666 /dev/snd/seq; ls -l /dev/snd/seq; else echo "no ALSA sequencer"; fi
       - name: Core tests (no JUCE)
         run: |
           cmake -B build-core -G Ninja -DKALIBRE_BUILD_APP=OFF -DCMAKE_BUILD_TYPE=Release
@@ -87,6 +92,11 @@ jobs:
           # A JACK server for the tests of Kalibre's own JACK (0193, layer 6): each starts one of its own.
           echo "jackd2 jackd/tweak_rt_limits boolean false" | sudo debconf-set-selections
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y jackd2
+          # ALSA's MIDI sequencer, for the tests of Kalibre's own MIDI (0193, layer 6):
+          # its kernel module, from the extra modules if the kernel doesn't have it.
+          # Without it those tests say so and stop.
+          sudo modprobe snd-seq-dummy || { sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe snd-seq-dummy; } || true
+          if [ -e /dev/snd/seq ]; then sudo chmod 666 /dev/snd/seq; ls -l /dev/snd/seq; else echo "no ALSA sequencer"; fi
       - name: Configure
         run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc-12 -DCMAKE_CXX_COMPILER=g++-12
       - name: Build

@@ -76,6 +76,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   attaches a plug-in's window as soon as its holder is made, as JUCE's
   does: waiting until it showed, a window could stay blank for good (CI's
   Linux run, a plug-in apart).
+- Kalibre's own MIDI ports on Windows (`kf::winmidi`, WinMM) and Linux
+  (`kf::alsamidi`, ALSA's sequencer), as on the Mac, with
+  `KALIBRE_OWN_DEVICES=on`: the same names and identifiers as JUCE's, so
+  songs find their ports either way; MIDI clock to other gear held until its
+  time on a thread of the output's own. The MIDI tests now run on all three
+  systems (`Tests/App/TestOwnMidi.cpp`); CI's Linux machines load ALSA's
+  sequencer for them.
 - On Windows, Kalibre's own WASAPI (`kf::wasapi`, with
   `KALIBRE_OWN_DEVICES=on`): JUCE's three "Windows Audio" ways (shared,
   exclusive, low latency), each with a Kalibre's own in its place. CI's
