@@ -72,6 +72,11 @@ nothing in the framework names JUCE. Only that way: text handed to JUCE (a
 label, a menu) is converted where it goes, with `toJuce` from
 `Source/Engine/OwnTypes.h`. Tested by "text: another program's text…".
 
+`<<` appends as JUCE's does: text, a character, any whole number, a float
+or double written as `String (n)` writes it, and another program's text;
+`bool` is refused, as JUCE refuses it. Tested by "text: << builds a
+message…" and, side by side with JUCE's, "text (0194, layer 6): <<…".
+
 ## Threads
 
 Any thread may use its own `kf::String`s. Not for the audio thread: almost
@@ -119,3 +124,4 @@ takes a fast path for length, `indexOf` and `startsWith`.
 
 - 12 December 2026: built and proved against JUCE's `String` (0194, layer 2).
 - 12 December 2026, Build 0 (local): takes JUCE's String where kf's is asked for (layer 6).
+- 12 December 2026, Build 0 (local): `<<` builds a message as JUCE's does (layer 6, the song files).

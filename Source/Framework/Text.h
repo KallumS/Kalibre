@@ -176,6 +176,29 @@ String operator+ (const String& a, const char* b);
 String operator+ (String a, char32_t c);
 String operator+ (String a, char c);
 
+// JUCE's <<: appends, each number as String (n) writes it, a character as itself.
+inline String& operator<< (String& s, const String& t) { return s += t; }
+inline String& operator<< (String& s, const char* t) { return s += t; }
+inline String& operator<< (String& s, const std::string& t) { return s += String (t); }
+inline String& operator<< (String& s, char c) { return s += c; }
+inline String& operator<< (String& s, char32_t c) { return s += c; }
+inline String& operator<< (String& s, unsigned char n) { return s += String ((int) n); }
+inline String& operator<< (String& s, short n) { return s += String ((int) n); }
+inline String& operator<< (String& s, int n) { return s += String (n); }
+inline String& operator<< (String& s, unsigned int n) { return s += String (n); }
+inline String& operator<< (String& s, long n) { return s += String (n); }
+inline String& operator<< (String& s, unsigned long n) { return s += String (n); }
+inline String& operator<< (String& s, long long n) { return s += String (n); }
+inline String& operator<< (String& s, unsigned long long n) { return s += String (n); }
+inline String& operator<< (String& s, float n) { return s += String (n); }
+inline String& operator<< (String& s, double n) { return s += String (n); }
+String& operator<< (String&, bool) = delete;
+// Another program's text (JUCE's, while the views are JUCE's), as the constructor takes it.
+template <typename Other,
+          typename = std::enable_if_t<! std::is_same_v<std::decay_t<Other>, String>>,
+          typename = decltype (std::string (std::declval<const Other&>().toStdString()))>
+String& operator<< (String& s, const Other& t) { return s += String (t); }
+
 bool operator== (const String& a, const String& b) noexcept;
 bool operator== (const String& a, const char* b) noexcept;
 inline bool operator!= (const String& a, const String& b) noexcept { return ! (a == b); }

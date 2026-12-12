@@ -11,6 +11,7 @@
 #pragma once
 
 #include "WorkClock.h"
+#include "Files.h"
 #include "Library.h"
 #include "RandomSong.h"
 #include "DrumKit.h"
@@ -149,12 +150,12 @@ public:
     bool messageIsWarning = false;
     bool messageCanUndo = false;
     // `logged`: written in the activity log too (an export's progress isn't, 0135).
-    void say (const juce::String&, bool warning = false, bool canUndo = false, bool logged = true);
+    void say (const kf::String&, bool warning = false, bool canUndo = false, bool logged = true);
     // A message with a button of its own beside it (Load Again, 0192): the button
     // goes when the message does.
     juce::String messageAction;
     std::function<void()> onMessageAction;
-    void sayWithAction (const juce::String&, const juce::String& action, std::function<void()> act, bool warning = true);
+    void sayWithAction (const kf::String&, const kf::String& action, std::function<void()> act, bool warning = true);
 
     // Plug-ins apart (0192, layer 4): a plug-in whose helper crashed is silent,
     // Kalibre going on; the message line says which, on which track, and why,
@@ -215,7 +216,7 @@ public:
     struct ReadMaps
     {
         std::vector<ArticulationMap> maps;
-        juce::StringArray problems, from;   // files not read and why; the folders and files chosen
+        std::vector<kf::String> problems, from;   // files not read and why; the folders and files chosen
         int notMaps = 0;                    // files in the folders that weren't maps (other .plist files)
     };
     static ReadMaps readArticulationFiles (const juce::Array<juce::File>&);
@@ -310,39 +311,39 @@ public:
     static double tempoOfAudioFile (const juce::File&);
     // A device's printed sound (a JSFX's export_buffer_to_project) on a new track under its own.
     bool printFromDevice (juce::AudioPluginInstance&, const juce::AudioBuffer<float>&, double sampleRate);
-    bool importVideo (const juce::File&, Tick at);           // the picture, and its sound on a track (decision 0046)
+    bool importVideo (const kf::File&, Tick at);           // the picture, and its sound on a track (decision 0046)
     bool exportMidi (const juce::File&);
     // MusicXML (decision 0057): the chosen tracks (or every track with MIDI) out;
     // a score (.musicxml, .xml or zipped .mxl) in, a track for each part.
     // `everyTrack`: every track with MIDI, whatever's chosen (the export queue's).
-    bool exportMusicXml (const juce::File&, bool everyTrack = false);
-    bool importMusicXml (const juce::File&);
+    bool exportMusicXml (const kf::File&, bool everyTrack = false);
+    bool importMusicXml (const kf::File&);
     // DAWproject (decision 0077): the song as a .dawproject for Bitwig, Studio One,
     // Cubase and others, its audio inside; and one opened as a new song.
-    bool exportDawProject (const juce::File&);
-    bool importDawProject (const juce::File&);
+    bool exportDawProject (const kf::File&);
+    bool importDawProject (const kf::File&);
     // Its tracks added to this song, one undo step (0174); several files' at once, in one step,
     // their plug-ins turned off when asked (0188). What comes in isn't chosen, so with Load
     // Instruments Only When Needed its instruments wait unloaded.
-    bool importDawProjectTracks (const juce::File&, bool turnedOff = false);
+    bool importDawProjectTracks (const juce::File&, bool turnedOff = false);   // JUCE's file: a list of them takes one too
     bool importDawProjectTracks (const juce::Array<juce::File>&, bool turnedOff = false);
     bool exportAudio (const juce::File&, const Engine::RenderOptions&, bool stems);
 
     // A project's files (decision 0041; ProjectFiles.cpp).
     juce::File resolve (const std::string& path) const;   // absolute, or from the project's folder
     std::vector<std::string> missingFiles() const;
-    int relinkFrom (const juce::File& folder);             // returns how many were found
+    int relinkFrom (const kf::File& folder);             // returns how many were found
     bool collectAndSave();                                 // every file into the project's folder, then save
-    bool archive (const juce::File& zip);                  // the project and its files in one .zip
+    bool archive (const kf::File& zip);                  // the project and its files in one .zip
     juce::File templatesFolder() const;
-    bool saveTemplate (const juce::String& name, bool keepMusic);
-    bool newFromTemplate (const juce::File&);
-    bool exportXml (const juce::File&);
-    bool importXml (const juce::File&);
+    bool saveTemplate (const kf::String& name, bool keepMusic);
+    bool newFromTemplate (const kf::File&);
+    bool exportXml (const kf::File&);
+    bool importXml (const kf::File&);
     // Several exports at once into a folder: the mix as WAV and MP3, every track, the MIDI.
     struct Batch { bool mixWav = true, mixMp3 = true, stems = false, midi = false; double loudness = 0;
                    bool ringOut = true, secondPass = false; };   // Record the Tail, Export the Second Pass (0097)
-    bool exportBatch (const juce::File& folder, const Batch&);
+    bool exportBatch (const kf::File& folder, const Batch&);
 
     //==========================================================================
     // Tracks and clips.
@@ -696,7 +697,7 @@ private:
     bool takeChordScope();                 // false when nothing is chosen
     std::set<Id> chordClips() const;
     void playedChord();
-    std::optional<Project> readDawProject (const juce::File&, int& unmatched, std::vector<std::string>& leftOut);
+    std::optional<Project> readDawProject (const kf::File&, int& unmatched, std::vector<std::string>& leftOut);
     std::optional<TempoMap> halfTimeTempo;
     void endHalfTime();
     void adaptiveTick();

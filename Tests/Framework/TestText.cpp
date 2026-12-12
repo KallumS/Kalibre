@@ -119,3 +119,10 @@ TEST ("text: another program's text (JUCE's, until the views move) is taken wher
     const kf::String again (ours);
     CHECK (again == ours);
 }
+
+TEST ("text: << builds a message as JUCE's does, text and numbers and another program's text")
+{
+    kf::String m = "Found ";
+    m << 3 << " of " << 12LL << ": " << 'x' << " " << std::string ("ok") << " " << TheirText { "caf\xc3\xa9" } << " " << 0.5;
+    CHECK_EQ (m.toStdString(), std::string ("Found 3 of 12: x ok caf\xc3\xa9 ") + kf::String (0.5).toStdString());
+}

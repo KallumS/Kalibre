@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- The song file commands (Archive, Collect and Save, Relink, templates,
+  Final Cut XML, MusicXML, DAWproject, video, articulation maps) and the
+  message line moved onto Kalibre's own text and files (stage 3 layer 6,
+  the app's first folder). Nothing changes for the musician; their tests
+  pass as before.
 - Kalibre's own framework, stage 3 layer 6 begun: every built-in device
   (the instruments, Hardware Insert, Container, Multiband, Stereo Split,
   X/Y Morph, the drums, the JSFX devices and the Lua and Gfx tools) now

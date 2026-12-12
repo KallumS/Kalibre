@@ -1,4 +1,5 @@
 #include "Controller.h"
+#include "OwnTypes.h"
 #include "PluginApart.h"
 #include "Folders.h"
 #include "Toolbox.h"
@@ -416,10 +417,11 @@ bool Controller::redo()
     return true;
 }
 
-void Controller::say (const String& m, bool warning, bool canUndo, bool logged)
+void Controller::say (const kf::String& said, bool warning, bool canUndo, bool logged)
 {
     // What a refused command would have said next doesn't cover the refusal (0088).
     if (refusedAt != 0 && Time::getMillisecondCounter() - refusedAt < 250) return;
+    const auto m = toJuce (said);   // the message line is JUCE's, for now
     if (logged) logActivity (activity::Kind::Message, m);
     message = m;
     messageIsWarning = warning;
@@ -431,11 +433,11 @@ void Controller::say (const String& m, bool warning, bool canUndo, bool logged)
     sendChangeMessage();
 }
 
-void Controller::sayWithAction (const String& m, const String& action, std::function<void()> act, bool warning)
+void Controller::sayWithAction (const kf::String& m, const kf::String& action, std::function<void()> act, bool warning)
 {
     say (m, warning);
-    if (message != m) return;   // not said (a refusal's moment, 0088)
-    messageAction = action;
+    if (message != toJuce (m)) return;   // not said (a refusal's moment, 0088)
+    messageAction = toJuce (action);
     onMessageAction = std::move (act);
     sendChangeMessage();
 }

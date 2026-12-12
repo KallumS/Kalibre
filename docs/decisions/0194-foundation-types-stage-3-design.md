@@ -217,3 +217,18 @@ falling folder by folder; KalibreBench unchanged or better.
   `tools/juce_uses.py` counts the lines that override JUCE's calls as
   "edge", apart from what can move now.
 - `Source/Engine`'s JUCE uses: 1,349 to 1,179 (221 of them at the edge).
+
+## Layer 6, the app's own work: song files (12 December)
+
+- The song files' commands (Archive, Collect and Save, Relink, templates,
+  Final Cut XML, MusicXML, DAWproject, video, the batch export and the
+  articulation maps' import) take and keep `kf::File` and `kf::String`.
+  What they hand to JUCE's zip, streams and audio files is converted there,
+  until stage 4 and the zip's own replacement.
+- `Controller::say`, the message line, takes `kf::String`, so every caller
+  can move at its own pace; the line itself is a view and stays JUCE's.
+- `kf::String` gained JUCE's `<<` for building a message, proved against
+  JUCE's in an app test and on its own in a core test.
+- Calls the tests make with JUCE's types stay JUCE's where one of them is
+  overloaded (`importDawProjectTracks` takes one file or a list).
+- `Source/App`'s JUCE uses: 2,337 to 2,213.

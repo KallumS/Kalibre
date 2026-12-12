@@ -191,3 +191,15 @@ TEST ("text (0194, layer 2): numbers written as JUCE writes them, and read back 
     std::printf ("  %d differences in 20,000 numbers\n", failures);
     CHECK_EQ (failures, 0);
 }
+
+TEST ("text (0194, layer 6): << appends as JUCE's does, text, characters and every kind of number")
+{
+    juce::String j;
+    kf::String k;
+    const double d = 0.1 + 0.2;
+    j << "Took " << 3 << " of " << (juce::int64) 9000000000LL << ", " << 2.5f << " and " << d << " s" << (unsigned char) 7 << (short) -4
+      << (unsigned long) 12 << 'x' << juce::String ("caf\xc3\xa9");
+    k << "Took " << 3 << " of " << (long long) 9000000000LL << ", " << 2.5f << " and " << d << " s" << (unsigned char) 7 << (short) -4
+      << (unsigned long) 12 << 'x' << juce::String ("caf\xc3\xa9");
+    CHECK_EQ (k.toStdString(), j.toStdString());
+}
