@@ -18,6 +18,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   attached, the holder's own window is put back where Kalibre shows it, as
   JUCE's hosting does on Windows and Linux. CI keeps Windows' pictures too,
   and both systems' pictures after the window is made bigger.
+- And when it moves inside Kalibre (the rack scrolled, the lower zone
+  reshaped), not only when it resizes: on Linux the plug-in was still drawn
+  where it had opened. The own-hosting window test's backdrop has room for
+  the window made bigger (its pictures were cut to 420 by 320).
 
 ## 11 December 2026
 

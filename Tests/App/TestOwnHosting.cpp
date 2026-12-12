@@ -450,7 +450,8 @@ struct Backdrop : Component
     Backdrop (int x, int y, Component& shown)
     {
         setOpaque (true);
-        setBounds (x, y, shown.getWidth() + 40, shown.getHeight() + 40);
+        // Room for it made bigger: a picture is cut to the window it's in.
+        setBounds (x, y, shown.getWidth() + 140, shown.getHeight() + 140);
         addToDesktop (0);
         setVisible (true);
         addAndMakeVisible (shown);
@@ -477,7 +478,7 @@ TEST ("own hosting: its own window is as JUCE's hosting shows it: its size, resi
     CHECK_EQ (b->getHeight(), a->getHeight());
     CHECK (b->isResizable() == a->isResizable());
     {
-        Backdrop wa (120, 140, *a), wb (120 + a->getWidth() + 80, 140, *b);
+        Backdrop wa (120, 140, *a), wb (120 + a->getWidth() + 180, 140, *b);
         const auto picturesOf = [&] { return std::pair (pictures::grabNative (*a), pictures::grabNative (*b)); };
         CHECK (waitUntil ([&] { auto [x, y] = picturesOf(); return x.isValid() && ! pictures::looksBlank (x) && differing (x, y) == 0; }));
         // KALIBRE_OWN_PICTURES=<folder> keeps the pictures compared (CI keeps Linux's and Windows').

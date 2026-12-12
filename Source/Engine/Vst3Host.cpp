@@ -1416,7 +1416,11 @@ private:
     using ComponentMovementWatcher::componentMovedOrResized;
     void componentMovedOrResized (bool, bool wasResized) override
     {
-        if (inResize || ! wasResized || getTopLevelComponent()->getPeer() == nullptr) return;
+        if (inResize || getTopLevelComponent()->getPeer() == nullptr) return;
+        // Moved inside Kalibre (the rack scrolled, the lower zone reshaped): on
+        // Linux the holder's X window isn't told by JUCE, so it's put back here,
+        // or the plug-in is drawn where it was when it opened.
+        if (! wasResized) { updateHolder(); return; }
         if (view->canResize() == kResultTrue)
         {
             const auto wanted = toPlugin (getLocalBounds());
