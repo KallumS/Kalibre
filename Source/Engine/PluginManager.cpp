@@ -1,5 +1,7 @@
 #include "PluginManager.h"
 #include "PluginApart.h"
+#include "Vst3Host.h"
+#include "AuHost.h"
 #include "Folders.h"
 
 #include "ClapFormat.h"
@@ -922,6 +924,9 @@ std::unique_ptr<AudioPluginInstance> PluginManager::create (const PluginRef& ref
               + " Turn it on in " + String (platform::inSettings ("Plug-in Manager")) + ".";
         return nullptr;
     }
+    // Kalibre's own VST3 hosting, when chosen (0192, layer 6).
+    if (d.pluginFormatName == "VST3" && vst3::chosen()) return vst3::create (d, sampleRate, blockSize, error);
+    if (d.pluginFormatName == "AudioUnit" && au::chosen()) return au::create (d, sampleRate, blockSize, error);
     return formatManager.createPluginInstance (d, sampleRate, blockSize, error);
 }
 

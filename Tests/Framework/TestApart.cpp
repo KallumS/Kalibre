@@ -267,9 +267,11 @@ TEST ("apart: a call waiting for its answer sleeps: little of its thread's proce
     const auto wall0 = nowMicros();
     const auto cpu0 = threadCpuMicros();
     int answered = 0;
-    for (int i = 0; i < 100; ++i) answered += caller.call (2700) == Caller::Result::Answered ? 1 : 0;
+    // Each call may wait 20 ms: a busy CI machine wakes the helper late (Build 534's Mac
+    // answered fewer than 90 in 2.7 ms). Waiting longer only makes a spinning wait show more.
+    for (int i = 0; i < 100; ++i) answered += caller.call (20'000) == Caller::Result::Answered ? 1 : 0;
     const auto wall = nowMicros() - wall0, cpu = threadCpuMicros() - cpu0;
-    std::printf ("  100 calls answered after 2 ms: %.0f ms taken, %.1f ms of this thread's processor time\n", wall / 1000.0, cpu / 1000.0);
+    std::printf ("  100 calls answered after 2 ms: %d answered, %.0f ms taken, %.1f ms of this thread's processor time\n", answered, wall / 1000.0, cpu / 1000.0);
     CHECK (answered > 90);
     CHECK (cpu < wall / 5);
     caller.askToStop();

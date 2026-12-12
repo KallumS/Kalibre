@@ -1,0 +1,41 @@
+/*
+    Vst3Host - Kalibre's own VST3 hosting (decision 0192, layer 6;
+    docs/framework/vst3-host.md).
+
+    Straight on the VST3 standard's interfaces (the SDK's headers, MIT
+    licensed, as they come with JUCE), not through JUCE's hosting: the module
+    loaded by hand on each system, the component and its controller made,
+    joined and kept in step, and the plug-in given as a
+    juce::AudioPluginInstance, as the CLAP host is (0021), so the engine and
+    the stand-in treat it as any other.
+
+    Where JUCE's hosting makes a choice the plug-in can hear (MIDI turned into
+    events and controller changes, parameters sent at the block's start, the
+    song's position, how the state is kept), this makes the same one: a song
+    saved with either opens with the other, and a plug-in sounds the same
+    with both, bit for bit (Tests/App/TestOwnHosting.cpp).
+
+    Not yet: its window (layer 6, later), 64-bit processing, note expression,
+    surround layouts beyond mono and stereo.
+*/
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+namespace kal::vst3
+{
+// The plug-in a description names (a .vst3 file, the class by its name),
+// hosted by Kalibre's own code. Message thread.
+std::unique_ptr<juce::AudioPluginInstance> create (const juce::PluginDescription&, double sampleRate, int blockSize,
+                                                   juce::String& error);
+
+// True for an instance made by create().
+bool isOwn (const juce::AudioPluginInstance&);
+
+// Whether Kalibre opens VST3 plug-ins with this, not with JUCE's hosting. Not
+// yet by default: only once its parity list (docs/framework/vst3-host.md) is
+// all green. On with KALIBRE_OWN_HOSTING=vst3 in the environment, or by a
+// test; a helper is told Kalibre's choice when it opens its plug-in.
+bool chosen();
+void choose (bool);
+} // namespace kal::vst3

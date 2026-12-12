@@ -44,6 +44,10 @@ public:
 
     // The plug-in's ARA archive (base64), for saving with the project.
     virtual std::string archive() = 0;
+
+    // How many times the plug-in has told Kalibre something changed (its analysis,
+    // its content): it tells Kalibre when Kalibre asks for its news, several times a second.
+    virtual int heard() const = 0;
 };
 
 bool araAvailable();

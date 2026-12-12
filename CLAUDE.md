@@ -76,8 +76,11 @@ stand-in, `PluginApart`, proved by phase cancellation against JUCE's way; layer 
 the helper's kept over Kalibre's place for it; layer 4, crashes: the message
 line, Load Again, the helper's report; layer 5, speed: the graph's threads
 lend a helper's wait to other work, `kf::apart::whileWaiting`, and helpers join the Mac's
-audio workgroup; one helper each, the musician's choice), all on `claude/framework-stage-1`
-(pull request KallumS/Kalibre#62), with the Transient Shuffler test fix;
+audio workgroup; one helper each, the musician's choice), merged by
+KallumS/Kalibre#62, with the Transient Shuffler test fix; then layer 6,
+Kalibre's own VST3 and AU hosting (`Vst3Host`, `AuHost`, off unless
+`KALIBRE_OWN_HOSTING`), proved with a test plug-in the build makes, on
+`claude/framework-stage-1-layer-6` (KallumS/Kalibre#64);
 its record is [`docs/sessions/2026-12-11-framework.md`](docs/sessions/2026-12-11-framework.md).
 
 ## Working in it
@@ -97,7 +100,7 @@ xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreRender
 - The Mac app is built and tested on CI. After pushing, check the run.
 - **`main` and one working branch**, the musician's way (11 December): all
   work goes on the one branch and its one pull request, whatever it is
-  (today `claude/framework-stage-1`, #62), not a branch per piece. A new one
+  (today `claude/framework-stage-1-layer-6`, #64), not a branch per piece. A new one
   only once that's merged.
 - When fixing a bug, have a test fail first. Commit and push early.
 

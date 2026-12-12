@@ -127,6 +127,17 @@ ARA (Melodyne), and its window in the rack or a window of its own (0056,
   crashing would stop every Kontakt in the song. Sharing stays an option
   for later, should memory become the problem with hundreds of plug-ins
   apart. Layer 5 is done with that.
+- Layer 6 as built (11 December): Kalibre's own hosting, `kal::vst3` on
+  every system and `kal::au` on the Mac, made to JUCE's hosting's choices
+  one by one (its MIDI, parameters at the block's start, the song's
+  position, states kept as JUCE keeps them, parameter groups, bypass,
+  restart requests, its window). Proved by a test plug-in the build makes
+  and never installs (Kalibre Test Plugin, VST3 and AU): through both
+  hostings it cancels to exact silence, with the same MIDI out, words,
+  programs, latency, states (the same bytes) and window (the same
+  pixels), in Kalibre and, for VST3, in a helper. The helper is told
+  Kalibre's choice (`KALIBRE_OWN_HOSTING`), which stays off by default
+  until real plug-ins pass by hand: `docs/framework/vst3-host.md`.
 - The full design, the parity list (every feature above, how it's checked,
   its state) and what to do when it goes wrong:
   `docs/framework/plugins-apart.md`; the channel's own page,

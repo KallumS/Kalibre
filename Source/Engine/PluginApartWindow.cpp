@@ -38,7 +38,9 @@ public:
         const bool resizable = in.readBool();
         if (in.readBool())
         {
-            const int minW = in.readInt(), minH = in.readInt(), maxW = in.readInt(), maxH = in.readInt();
+            // At least 1: a VST3's window leaves its least at 0 (its own checks are in its helper).
+            const int minW = jmax (1, in.readInt()), minH = jmax (1, in.readInt());
+            const int maxW = jmax (minW, in.readInt()), maxH = jmax (minH, in.readInt());
             limits.setSizeLimits (minW, minH, maxW, maxH);
             limits.setFixedAspectRatio (in.readDouble());
             setConstrainer (&limits);

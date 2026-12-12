@@ -186,6 +186,8 @@ add_library(KalibreApp STATIC
     Source/Engine/PluginManager.cpp
     Source/Engine/PluginApart.cpp
     Source/Engine/PluginApartWorkgroup.cpp
+    Source/Engine/Vst3Host.cpp
+    Source/Engine/AuHost.cpp
     Source/Engine/PluginApartWindow.cpp
     Source/Engine/PluginMenu.cpp
     Source/Engine/TrackProcessors.cpp
@@ -289,7 +291,7 @@ set_source_files_properties(${IVI_SOURCES} Source/Engine/InstantVirtualInstrumen
     COMPILE_DEFINITIONS "JucePlugin_Name=\"Instant Virtual Instrument\"")
 
 if(APPLE)
-    target_sources(KalibreApp PRIVATE Source/Engine/ClapGuiMac.mm Source/Engine/NetworkMidiMac.mm Source/App/PluginClipMac.mm Source/Engine/PluginApartWindowMac.mm Source/App/FilePanelsMac.mm
+    target_sources(KalibreApp PRIVATE Source/Engine/ClapGuiMac.mm Source/Engine/NetworkMidiMac.mm Source/App/PluginClipMac.mm Source/Engine/PluginApartWindowMac.mm Source/Engine/AuHost.mm Source/App/FilePanelsMac.mm
                                       Source/App/PluginPicturesMac.mm Source/App/KontaktDropMac.mm)
     target_link_libraries(KalibreApp PRIVATE "-framework CoreMIDI" sqlite3)   # the players' own lists (0183)
     target_link_libraries(KalibreApp PUBLIC juce::juce_video)   # the Video tab (decision 0046)
@@ -387,7 +389,8 @@ if(KALIBRE_BUILD_TESTS)
     Tests/App/TestFiles.cpp Tests/App/TestPlugins.cpp Tests/App/TestTrackKinds.cpp Tests/App/TestContainer.cpp Tests/App/TestTools.cpp Tests/App/TestFamilyDevices.cpp
     Tests/App/TestNeutral.cpp Tests/App/TestOrchestra.cpp Tests/App/TestPatches.cpp Tests/App/TestLibrary.cpp Tests/App/TestAgents.cpp Tests/App/TestRandom.cpp Tests/App/TestDrums.cpp Tests/App/TestDrumPads.cpp Tests/App/TestNetworkMidi.cpp
     Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp
-    Tests/App/TestApartPlugins.cpp)
+    Tests/App/TestApartPlugins.cpp Tests/App/TestOwnHosting.cpp
+    Tests/App/TestAra.cpp)
     target_include_directories(KalibreAppTests PRIVATE Tests)
     if(APPLE)
         target_sources(KalibreAppTests PRIVATE Tests/App/TestKontaktDropMac.mm)
@@ -412,4 +415,60 @@ if(KALIBRE_BUILD_TESTS)
     target_sources(KalibreBench PRIVATE tools/Bench.cpp)
     target_compile_definitions(KalibreBench PRIVATE JUCE_STANDALONE_APPLICATION=1)
     target_link_libraries(KalibreBench PRIVATE KalibreApp juce::juce_recommended_config_flags)
+
+    # A plug-in for the tests only (0192, layer 6): Kalibre's own VST3 and AU
+    # hosting is proved against JUCE's by loading it both ways. Never installed:
+    # the tests load it from here.
+    set(KALIBRE_TEST_PLUGIN_FORMATS VST3)
+    if(APPLE)
+        list(APPEND KALIBRE_TEST_PLUGIN_FORMATS AU)
+    endif()
+    juce_add_plugin(KalibreTestPlugin
+        PRODUCT_NAME "Kalibre Test Plugin"
+        COMPANY_NAME "Kalibre"
+        BUNDLE_ID "com.kallumshah.kalibre.testplugin"
+        PLUGIN_MANUFACTURER_CODE Klbr
+        PLUGIN_CODE KTst
+        FORMATS ${KALIBRE_TEST_PLUGIN_FORMATS}
+        IS_SYNTH FALSE
+        NEEDS_MIDI_INPUT TRUE
+        NEEDS_MIDI_OUTPUT TRUE
+        COPY_PLUGIN_AFTER_BUILD FALSE)
+    target_sources(KalibreTestPlugin PRIVATE Tests/Plugin/TestPlugin.cpp)
+    target_compile_definitions(KalibreTestPlugin PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+    target_link_libraries(KalibreTestPlugin PRIVATE juce::juce_audio_utils
+        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
+    add_dependencies(KalibreAppTests KalibreTestPlugin_VST3)
+    target_compile_definitions(KalibreAppTests PRIVATE
+        KALIBRE_TEST_VST3="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreTestPlugin_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
+    if(APPLE)
+        add_dependencies(KalibreAppTests KalibreTestPlugin_AU)
+        target_compile_definitions(KalibreAppTests PRIVATE
+            KALIBRE_TEST_AU="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreTestPlugin_AU,JUCE_PLUGIN_ARTEFACT_FILE>>")
+    endif()
+
+    # An ARA plug-in for the tests only (0192, layer 7): Kalibre's ARA calls
+    # between processes are proved against ARA in Kalibre with it. Never installed.
+    if(KALIBRE_ARA)
+        juce_add_plugin(KalibreAraTestPlugin
+            PRODUCT_NAME "Kalibre ARA Test Plugin"
+            COMPANY_NAME "Kalibre"
+            BUNDLE_ID "com.kallumshah.kalibre.aratestplugin"
+            COMPANY_WEBSITE "https://github.com/KallumS/Kalibre"
+            PLUGIN_MANUFACTURER_CODE Klbr
+            PLUGIN_CODE KAra
+            FORMATS ${KALIBRE_TEST_PLUGIN_FORMATS}
+            IS_SYNTH FALSE
+            NEEDS_MIDI_INPUT FALSE
+            NEEDS_MIDI_OUTPUT FALSE
+            IS_ARA_EFFECT TRUE
+            COPY_PLUGIN_AFTER_BUILD FALSE)
+        target_sources(KalibreAraTestPlugin PRIVATE Tests/Plugin/AraTestPlugin.cpp)
+        target_compile_definitions(KalibreAraTestPlugin PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+        target_link_libraries(KalibreAraTestPlugin PRIVATE juce::juce_audio_utils
+            PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
+        add_dependencies(KalibreAppTests KalibreAraTestPlugin_VST3)
+        target_compile_definitions(KalibreAppTests PRIVATE
+            KALIBRE_ARA_TEST_VST3="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreAraTestPlugin_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
+    endif()
 endif()

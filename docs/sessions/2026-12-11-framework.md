@@ -302,3 +302,111 @@ now goes to `main`, and #60, #61 and #63 are closed with a note pointing
 to it. Checked after: core 362, "plug-ins apart" 11, "family devices" 22,
 the Kontakt drop 1, "neutral" 15; Kalibre built. CLAUDE.md has the rule.
 
+
+## Layer 6: Kalibre's own VST3 and AU hosting
+
+#62 merged ("I've merged it. Move onto layer 6"); the one working branch
+is now `claude/framework-stage-1-layer-6`, pull request #64.
+
+**A test plug-in first.** Kalibre Test Plugin (`Tests/Plugin/TestPlugin.cpp`),
+built with the tests as a VST3 and, on the Mac, an AU, and never installed
+(checked: nothing in `~/Library/Audio/Plug-Ins`). It carries everything a
+host must: sound, notes, MIDI out, parameters of each kind and a group of
+them, latency (0, 100 or 300 samples), a sidechain, a second output,
+programs, its state, the song's position, and a window that writes its own
+size. A knob it turns itself (the top note turns Width) tests the way back.
+
+**The VST3 host** (`Source/Engine/Vst3Host.*`), written after reading JUCE's
+hosting line by line, making its choices one by one. Found while proving
+it, each by a test that failed:
+- JUCE tells the plug-in's controller of a knob at once on the message
+  thread; Kalibre's waited (a program chosen didn't null: 0.16 left).
+- The build passed the test plug-in's path as an unevaluated expression
+  (`GENEX_EVAL`).
+- JUCE files parameters in the plug-in's groups and uses its own bypass;
+  Kalibre's had neither (a check on the bypass and on the groups).
+- JUCE resets for `kReloadComponent` and sets up again for `kIoChanged`;
+  Kalibre's had it the other way round. Also matched: `setDirty`,
+  `notifyProgramListChange`, `kParamTitlesChanged`, and performEdit
+  setting the controller when it hasn't set itself.
+
+Each test was also shown to catch a fault put in on purpose: the song's
+position a quarter beat off (0.000075 left), the helper ignoring the
+choice, the plug-in not told of a resize, every parameter at the top
+level, the AU's MIDI out dropped, both ways back for a knob cut.
+
+**The window**: the plug-in's view in the native holder Kalibre's CLAP
+hosting has; sized in its own pixels; resizing within its limits; its
+own resize requests answered. Pictures of the test plug-in's window from
+both hostings are the same, pixel for pixel. The stand-in no longer passes
+on a VST3 window's least size of 0 (JUCE warned).
+
+**Chosen, and the helper told**: `KALIBRE_OWN_HOSTING=vst3` (or `au`),
+off by default; the helper's Open request carries the choice and its
+answer says which hosting opened the plug-in. Apart, the VST3 nulls
+against JUCE's in the same helper, latency 300 both ways.
+
+**The AU host** (`Source/Engine/AuHost.*`, the Mac's in `AuHost.mm`),
+likewise from JUCE's: buses, layouts, clumps, factory presets, ClassInfo
+state, host callbacks, MIDI out parsed without allocating, Cocoa, AUv3 and
+generic views. The test AU is registered in the test program only
+(`au::registerFile`). Every in-process test runs for both kinds.
+
+Checked on the Mac: "own hosting" 9 tests, "plug-ins apart" 11; every
+target built. CI builds Windows and Linux.
+
+### To try on the Mac (layer 6)
+
+With `KALIBRE_OWN_HOSTING=vst3,au` (Terminal: `KALIBRE_OWN_HOSTING=vst3,au
+open -a Kalibre`): open a song with Kontakt, SINE and a few effects. Do
+they sound, look and save as with the switch off? A song saved one way,
+opened the other?
+
+## Layer 7: ARA apart, begun
+
+Celemony's own ARA IPC library is an unreleased draft (ARA_Library's
+`develop`, not in SDK 2.3), and it waits forever for a crashed helper. Put
+to the musician: "Kalibre's own, no draft". So Kalibre passes every ARA call
+between processes itself.
+
+Done and pushed: Kalibre ARA Test Plugin and Kalibre's first ARA test
+(`TestAra.cpp`, passes in Kalibre's process). Two fixes to the ARA host:
+it calls `notifyModelUpdates` every 100 ms (the plug-in's news never
+reached Kalibre before), and it gives the plug-in's own archive ID.
+
+Written but not committed (it fails until the work below lands): the test
+"ARA apart: in its helper, the test plug-in cancels against it in Kalibre…"
+in `Tests/App/TestAra.cpp` on the Mac.
+
+**The design, to build next** (`Source/Engine/AraApart.*`):
+- A third line, "back", from the helper to Kalibre: its own memory and two
+  doorbells handed over like the others. In the helper, an `apart::Caller`
+  with the bells swapped and a mutex, since the main thread and analysis
+  threads share it. In Kalibre, an `apart::Answerer` on a thread of its own.
+- Kalibre to the helper: a new `wire::Op::Ara` on the control line,
+  carrying the call's number and its arguments. Refs on either side are
+  opaque 64-bit numbers. Each property record is written field by field,
+  within its `structSize`.
+- In Kalibre: `PluginApart::getARAClient()` gives a stand-in factory, with
+  fields from the helper's real one. It has no-op initialize/uninitialize,
+  and its createDocumentControllerWithDocument uses a thread_local "making
+  for" stand-in. That makes a stand-in document controller whose interface
+  forwards about 60 calls. AraHost binds a stand-in through
+  `araapart::bind` (JUCE only binds a VST3 or AU in its own process).
+  The bind gives a stand-in extension for the playback renderer, editor
+  renderer and editor view.
+- In the helper: the real factory, from JUCE's `createARAFactoryAsync`.
+  The host interfaces (audio access, archiving, content access, model
+  update, playback) forward over the back line. Readers record the
+  source's channels and sample size; content readers record their kind.
+  Binding goes through `IPlugInEntryPoint2` (VST3) or
+  `kAudioUnitProperty_ARAPlugInExtensionBindingWithRoles` (AU), as JUCE does.
+- Threads: the helper's analysis-thread calls are answered on Kalibre's
+  back-line thread. Its main-thread calls go to Kalibre's message thread,
+  or are answered at once if that thread is waiting in
+  `PluginApart::control` (a flag); a job taken by one is skipped by the other.
+- A crash: control and back-line calls return Gone, the stand-ins answer
+  nothing, and Kalibre never waits.
+- Found, not changed: the engine binds ARA after preparing the plug-in,
+  and ends a session while it's prepared. ARA forbids both. Check by hand
+  with Melodyne.

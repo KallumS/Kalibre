@@ -119,7 +119,11 @@ struct Archiving final : public ARA::Host::ArchivingControllerInterface
 
     void notifyDocumentArchivingProgress (float) noexcept override {}
     void notifyDocumentUnarchivingProgress (float) noexcept override {}
-    ARA::ARAPersistentID getDocumentArchiveID (ARA::ARAArchiveReaderHostRef) noexcept override { return "com.kallumshah.kalibre.ara"; }
+    // The archive is the plug-in's own, kept as it gave it: its kind is the plug-in's
+    // (a plug-in may refuse to open an archive of another kind).
+    explicit Archiving (const char* archiveId) : id (archiveId != nullptr ? archiveId : "") {}
+    ARA::ARAPersistentID getDocumentArchiveID (ARA::ARAArchiveReaderHostRef) noexcept override { return id.c_str(); }
+    const std::string id;
 };
 
 struct ContentAccess final : public ARA::Host::ContentAccessControllerInterface
@@ -164,13 +168,16 @@ struct ContentAccess final : public ARA::Host::ContentAccessControllerInterface
     const Timeline& timeline;
 };
 
+// What the plug-in tells Kalibre has changed: counted (nothing in Kalibre needs more yet).
 struct ModelUpdates final : public ARA::Host::ModelUpdateControllerInterface
 {
-    void notifyAudioSourceAnalysisProgress (ARA::ARAAudioSourceHostRef, ARA::ARAAnalysisProgressState, float) noexcept override {}
-    void notifyAudioSourceContentChanged (ARA::ARAAudioSourceHostRef, const ARA::ARAContentTimeRange*, ARA::ContentUpdateScopes) noexcept override {}
-    void notifyAudioModificationContentChanged (ARA::ARAAudioModificationHostRef, const ARA::ARAContentTimeRange*, ARA::ContentUpdateScopes) noexcept override {}
-    void notifyPlaybackRegionContentChanged (ARA::ARAPlaybackRegionHostRef, const ARA::ARAContentTimeRange*, ARA::ContentUpdateScopes) noexcept override {}
-    void notifyDocumentDataChanged() noexcept override {}
+    explicit ModelUpdates (std::atomic<int>& h) : heard (h) {}
+    void notifyAudioSourceAnalysisProgress (ARA::ARAAudioSourceHostRef, ARA::ARAAnalysisProgressState, float) noexcept override { ++heard; }
+    void notifyAudioSourceContentChanged (ARA::ARAAudioSourceHostRef, const ARA::ARAContentTimeRange*, ARA::ContentUpdateScopes) noexcept override { ++heard; }
+    void notifyAudioModificationContentChanged (ARA::ARAAudioModificationHostRef, const ARA::ARAContentTimeRange*, ARA::ContentUpdateScopes) noexcept override { ++heard; }
+    void notifyPlaybackRegionContentChanged (ARA::ARAPlaybackRegionHostRef, const ARA::ARAContentTimeRange*, ARA::ContentUpdateScopes) noexcept override { ++heard; }
+    void notifyDocumentDataChanged() noexcept override { ++heard; }
+    std::atomic<int>& heard;
 };
 
 struct Playback final : public ARA::Host::PlaybackControllerInterface
@@ -183,7 +190,7 @@ struct Playback final : public ARA::Host::PlaybackControllerInterface
 };
 
 //==============================================================================
-class Session final : public AraSession
+class Session final : public AraSession, private Timer
 {
 public:
     Session (AudioPluginInstance& p, const std::string& archiveText, std::function<void()> ready)
@@ -193,26 +200,31 @@ public:
         createARAFactoryAsync (plugin, [this, alive = std::weak_ptr<int> (token)] (ARAFactoryWrapper factory)
         {
             if (alive.expired() || factory.get() == nullptr) return;
+            const char* archiveId = factory.get()->documentArchiveID;
             document = ARAHostDocumentController::create (std::move (factory), "Kalibre",
-                                                          std::make_unique<AudioAccess>(), std::make_unique<Archiving>(),
-                                                          std::make_unique<ContentAccess> (timeline), std::make_unique<ModelUpdates>(),
+                                                          std::make_unique<AudioAccess>(), std::make_unique<Archiving> (archiveId),
+                                                          std::make_unique<ContentAccess> (timeline), std::make_unique<ModelUpdates> (news),
                                                           std::make_unique<Playback>());
             if (! document) return;
             const auto roles = ARA::kARAPlaybackRendererRole | ARA::kARAEditorRendererRole | ARA::kARAEditorViewRole;
             auto extension = document->bindDocumentToPluginInstance (plugin, roles, roles);
             playbackRenderer = extension.getPlaybackRendererInterface();
             editorRenderer = extension.getEditorRendererInterface();
+            // The plug-in's news (analysis done, content changed) only comes when asked for (ARA).
+            startTimer (100);
             if (onReady) MessageManager::callAsync (onReady);
         });
     }
 
     ~Session() override
     {
+        stopTimer();
         token.reset();
         clearRegions();
     }
 
     bool ready() const override { return document != nullptr; }
+    int heard() const override { return news.load(); }
 
     void update (const Project& project, const Track& track, const File& folder,
                  const std::function<void (std::function<void()>)>& whilePluginStopped) override
@@ -339,8 +351,14 @@ private:
             timeline.bars.push_back ({ m.numerator, m.denominator, (double) tempo.barStart (m.bar) / PPQ });
     }
 
+    void timerCallback() override
+    {
+        if (document) document->getDocumentController().notifyModelUpdates();
+    }
+
     AudioPluginInstance& plugin;
     std::function<void()> onReady;
+    std::atomic<int> news { 0 };
     std::shared_ptr<int> token = std::make_shared<int> (0);
     std::unique_ptr<ARAHostDocumentController> document;
     ARAHostModel::PlaybackRendererInterface playbackRenderer;

@@ -11,6 +11,46 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 11 December 2026
 
+- Windows builds again: Kalibre's own VST3 hosting named JUCE's `Rectangle`
+  plainly, which Windows' own `Rectangle` made ambiguous (0192, layer 6).
+  CI's Linux tests now keep the own-hosting window pictures they compare,
+  to find why those three tests fail there.
+- Begun, plug-ins apart layer 6 (0192): Kalibre's own VST3 hosting,
+  straight on the VST3 standard (`Source/Engine/Vst3Host.*`), not used
+  yet. A test plug-in the build makes and never installs (Kalibre Test
+  Plugin, VST3 and on the Mac AU) plays the same through it and through
+  JUCE's hosting, bit for bit: sound, notes, MIDI out, controllers, knobs
+  moved, the song's position, latency, a sidechain, a second output,
+  programs, and its state, kept as the same bytes by both.
+- Kalibre's own VST3 hosting can be chosen (`KALIBRE_OWN_HOSTING=vst3`;
+  off unless asked, until its list is all green), and a plug-in's helper
+  is told the choice: the test plug-in, apart, nulls through either.
+- Kalibre's own VST3 hosting shows a plug-in's own window, as JUCE's does
+  (the same size, resizing and picture, pixel for pixel), in Kalibre and
+  in its helper. A stand-in window no longer passes on a VST3 window's
+  least size of 0 (JUCE warned about it).
+- Kalibre's own Audio Unit hosting, on the Mac (`Source/Engine/AuHost.*`;
+  `KALIBRE_OWN_HOSTING=au`, off unless asked): the test plug-in's AU,
+  made known to the tests only and never installed, plays, keeps its
+  state and shows its window exactly as through JUCE's hosting. The VST3
+  host now files parameters in the plug-in's own groups and uses its own
+  bypass, as JUCE's does; the test plug-in has a group to show it.
+- Kalibre's own VST3 hosting answers a plug-in as JUCE's does when it asks
+  to restart (a reset, or set up again when its buses change), says its
+  state changed (the song marked to save), or changes its program list or
+  parameter names; a knob it turns itself is told to Kalibre the same way
+  through both hostings (tested, VST3 and AU).
+- The test that a plug-in helper's waiting call sleeps gives each call 20 ms
+  instead of 2.7: CI's busy Mac woke the helper late and failed it (Build
+  534); a spinning wait still shows.
+- Layer 7 begun: Kalibre ARA Test Plugin, built with the tests and never
+  installed, and Kalibre's first ARA test (it reads Kalibre's recording and
+  tempo, plays its regions, keeps its edit in the song). Kalibre's ARA host
+  now asks the plug-in for its news (analysis done, content changed) several
+  times a second, and tells a plug-in its archive is of the plug-in's own kind
+  (Kalibre's own name made a careful plug-in refuse to open its edits).
+- ARA apart designed: Kalibre's own ARA calls between processes, the
+  musician's choice over Celemony's draft (session log).
 - Faster, with plug-ins apart (the switch, off by default, 0192):
   plug-ins apart beside each other play at the same time, a block with
   automation goes to a helper in one call instead of sixteen, and waiting
