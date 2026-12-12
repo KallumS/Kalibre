@@ -1,4 +1,5 @@
 #include "AgentTools.h"
+#include "OwnTypes.h"
 #include "NoteNames.h"
 #include "DrumMachine.h"
 #include "DrumPadsDevice.h"
@@ -66,10 +67,10 @@ const Track* findTrack (Controller& c, const json& args, const char* key = "trac
     if (v.is_number_integer()) return c.project.track ((Id) v.get<long long>());
     if (v.is_string())
     {
-        const String name (v.get<std::string>());
+        const kf::String name (v.get<std::string>());
         if (name.containsOnly ("0123456789") && name.isNotEmpty())
             if (auto* t = c.project.track ((Id) name.getLargeIntValue())) return t;
-        for (auto& t : c.project.tracks) if (String (t.name).equalsIgnoreCase (name)) return &t;
+        for (auto& t : c.project.tracks) if (kf::String (t.name).equalsIgnoreCase (name)) return &t;
         if (name.equalsIgnoreCase ("master")) return &c.project.master;
     }
     return nullptr;
@@ -80,7 +81,7 @@ Id idOf (const json& args, const char* key)
     if (! args.contains (key)) return 0;
     const auto& v = args[key];
     if (v.is_number_integer()) return (Id) v.get<long long>();
-    if (v.is_string()) return (Id) String (v.get<std::string>()).getLargeIntValue();
+    if (v.is_string()) return (Id) kf::String (v.get<std::string>()).getLargeIntValue();
     return 0;
 }
 
@@ -102,7 +103,7 @@ bool flagOr (const json& args, const char* key, bool fallback)
 // Every device that can be added: the plug-ins scanned, and Kalibre's own.
 struct Addable
 {
-    String name, format, maker;
+    kf::String name, format, maker;
     DeviceRole role = DeviceRole::AudioFx;
     std::optional<PluginDescription> plugin;   // a scanned plug-in
     PluginRef builtIn;                         // otherwise one of Kalibre's own
@@ -113,7 +114,7 @@ std::vector<Addable> addable (Controller& c)
     std::vector<Addable> out;
     for (auto& d : c.engine.plugins().known().getTypes())
         out.push_back ({ d.name, d.pluginFormatName, d.manufacturerName, c.engine.plugins().roleOf (d), d, {} });
-    auto own = [&out] (const String& name, PluginRef ref, DeviceRole role) { out.push_back ({ name, "Kalibre", "Kalibre", role, std::nullopt, ref }); };
+    auto own = [&out] (const kf::String& name, PluginRef ref, DeviceRole role) { out.push_back ({ name, "Kalibre", "Kalibre", role, std::nullopt, ref }); };
     own ("Kalibre Synth", synthRef(), DeviceRole::Instrument);
     own ("Kalibre Sampler", samplerRef(), DeviceRole::Instrument);
     own ("Kalibre Drums", drumsRef(), DeviceRole::Instrument);
@@ -133,7 +134,7 @@ std::vector<Addable> addable (Controller& c)
 }
 
 // By name: exactly (any case) first, then the first whose name holds it.
-const Addable* findAddable (const std::vector<Addable>& all, const String& name)
+const Addable* findAddable (const std::vector<Addable>& all, const kf::String& name)
 {
     for (auto& a : all) if (a.name.equalsIgnoreCase (name)) return &a;
     for (auto& a : all) if (a.name.containsIgnoreCase (name)) return &a;
@@ -179,7 +180,7 @@ Reply noClip() { return Reply::fail ("No such clip. get_song lists every clip's 
 Reply noDevice() { return Reply::fail ("No such device. get_song lists every track's devices with their ids."); }
 
 // Changes the song as one undo step, and says so in the message line.
-bool change (Controller& c, const String& what, std::function<void (Project&)> f)
+bool change (Controller& c, const kf::String& what, std::function<void (Project&)> f)
 {
     const bool ok = c.apply ("Agent: " + what, std::move (f));
     if (ok) c.say ("An AI agent: " + what + ".", false, true);
@@ -202,7 +203,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
         // no undo step (set_plugin_parameter, transport).
         t.run = [&c, run = std::move (run), name = t.name, readOnly] (const json& a)
         {
-            if (! readOnly) c.logActivity (activity::Kind::Agent, "Used " + String (name));
+            if (! readOnly) c.logActivity (activity::Kind::Agent, "Used " + kf::String (name));
             const ScopedValueSetter<bool> marked (c.agentActing, true);
             return run (a);
         };
@@ -235,7 +236,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
                           "effect). `search` keeps those whose name, maker or format holds it.",
           object ({ { "search", text ("Part of a name, maker or format, e.g. \"Pro-Q\" or \"Kalibre\".") } }), [&c] (const json& a)
     {
-        const String search (textOr (a, "search"));
+        const kf::String search (textOr (a, "search"));
         json out = json::array();
         for (auto& d : addable (c))
             if (search.isEmpty() || d.name.containsIgnoreCase (search) || d.maker.containsIgnoreCase (search) || d.format.containsIgnoreCase (search))
@@ -253,7 +254,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
         const auto kindText = textOr (a, "kind", "track");
         const TrackKind kind = kindText == "folder" ? TrackKind::Folder : kindText == "return" ? TrackKind::Return
                              : kindText == "launcher" ? TrackKind::Launcher : kindText == "fx" ? TrackKind::Fx : TrackKind::Track;
-        const String name (textOr (a, "name"));
+        const kf::String name (textOr (a, "name"));
         const Addable* instrument = nullptr;
         const auto all = addable (c);
         if (auto want = textOr (a, "instrument"); ! want.empty())
@@ -265,7 +266,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
             if (instrument->plugin) c.addPlugin (made, *instrument->plugin, instrument->role);
             else c.addBuiltIn (made, instrument->builtIn, instrument->role);
         }
-        c.say ("An AI agent made the track " + String (c.project.track (made)->name) + ".", false, true);
+        c.say ("An AI agent made the track " + kf::String (c.project.track (made)->name) + ".", false, true);
         return Reply::ok (trackJson (c, *c.project.track (made)).dump (1));
     });
 
@@ -278,7 +279,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
         const auto* t = findTrack (c, a);
         if (! t) return noTrack();
         const Id id = t->id;
-        change (c, "Change " + String (t->name), [&] (Project& p)
+        change (c, "Change " + kf::String (t->name), [&] (Project& p)
         {
             auto* x = p.track (id);
             if (! x) x = p.master.id == id ? &p.master : nullptr;
@@ -300,7 +301,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
         const auto* t = findTrack (c, a);
         if (! t || t->kind == TrackKind::Master) return noTrack();
         const Id id = t->id;
-        const String name (t->name);
+        const kf::String name (t->name);
         change (c, "Delete " + name, [id] (Project& p) { edit::removeTrack (p, id); });
         return Reply::ok ("Deleted " + name.toStdString() + ".");
     });
@@ -329,7 +330,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
         for (auto& x : c.project.track (track)->devices)
             if (! before.count (x.id))
             {
-                c.say ("An AI agent added " + d->name + " to " + String (c.project.track (track)->name) + ".", false, true);
+                c.say ("An AI agent added " + d->name + " to " + kf::String (c.project.track (track)->name) + ".", false, true);
                 json j = deviceJson (c, x);
                 if (! c.engine.instance (x.id)) j["warning"] = "It couldn't be loaded.";
                 return Reply::ok (j.dump (1));
@@ -342,7 +343,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
         const Id id = idOf (a, "device");
         const auto* d = c.project.device (id);
         if (! d) return noDevice();
-        const String name (d->plugin.name);
+        const kf::String name (d->plugin.name);
         change (c, "Remove " + name, [id] (Project& p) { edit::removeDevice (p, id); });
         return Reply::ok ("Removed " + name.toStdString() + ".");
     });
@@ -355,7 +356,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
         const auto* d = c.project.device (id);
         if (! d) return noDevice();
         const bool on = flagOr (a, "bypassed", true);
-        change (c, String (on ? "Bypass " : "Un-bypass ") + d->plugin.name, [id, on] (Project& p) { if (auto* x = p.device (id)) x->bypassed = on; });
+        change (c, kf::String (on ? "Bypass " : "Un-bypass ") + d->plugin.name, [id, on] (Project& p) { if (auto* x = p.device (id)) x->bypassed = on; });
         return Reply::ok (on ? "Bypassed." : "Playing again.");
     });
     tool ("randomise_plugin", "Sets a device's controls by chance, as its Random button does (decision 0104): every control but those "
@@ -375,14 +376,14 @@ void addAgentTools (mcp::Server& server, Controller& c)
     {
         auto* inst = c.engine.instance (idOf (a, "device"));
         if (! inst) return noDevice();
-        const String search (textOr (a, "search"));
+        const kf::String search (textOr (a, "search"));
         json out = json::array();
         const auto& params = inst->getParameters();
         for (int i = 0; i < params.size(); ++i)
         {
             auto* p = params[i];
             const auto name = p->getName (64);
-            if (search.isNotEmpty() && ! name.containsIgnoreCase (search)) continue;
+            if (search.isNotEmpty() && ! own (name).containsIgnoreCase (search)) continue;
             out.push_back ({ { "index", i }, { "name", name.toStdString() }, { "value", p->getValue() },
                              { "text", readableValue (*p).toStdString() } });
             if (out.size() >= 400) break;
@@ -402,9 +403,9 @@ void addAgentTools (mcp::Server& server, Controller& c)
         if (a["parameter"].is_number_integer()) p = params[a["parameter"].get<int>()];
         else if (a["parameter"].is_string())
         {
-            const String name (a["parameter"].get<std::string>());
-            for (auto* x : params) if (x->getName (64).equalsIgnoreCase (name)) { p = x; break; }
-            if (! p) for (auto* x : params) if (x->getName (64).containsIgnoreCase (name)) { p = x; break; }
+            const kf::String name (a["parameter"].get<std::string>());
+            for (auto* x : params) if (x->getName (64).equalsIgnoreCase (toJuce (name))) { p = x; break; }
+            if (! p) for (auto* x : params) if (x->getName (64).containsIgnoreCase (toJuce (name))) { p = x; break; }
         }
         if (! p) return Reply::fail ("No such parameter. get_plugin_parameters lists them.");
         p->setValueNotifyingHost ((float) jlimit (0.0, 1.0, numberOr (a, "value", p->getValue())));
@@ -479,7 +480,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
             notes.push_back (x);
         }
         std::vector<Id> ids;
-        change (c, "Add " + String ((int) notes.size()) + (notes.size() == 1 ? " Note" : " Notes"), [&] (Project& p)
+        change (c, "Add " + kf::String ((int) notes.size()) + (notes.size() == 1 ? " Note" : " Notes"), [&] (Project& p)
         {
             for (auto& n : notes) ids.push_back (edit::addNote (p, clip, n));
         });
@@ -603,7 +604,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
                     { "sensitivity", number ("With split_at_transients: 0 to 1, higher finds more hits. The musician's last choice when left out.") } },
                   { "file" }), [&c] (const json& a)
     {
-        const File f (String (textOr (a, "file")));
+        const kf::File f (kf::String (textOr (a, "file")));
         if (! f.existsAsFile()) return Reply::fail ("There's no file at " + f.getFullPathName().toStdString() + ".");
         const auto* t = findTrack (c, a);
         const Id track = t ? t->id : 0;
@@ -635,8 +636,8 @@ void addAgentTools (mcp::Server& server, Controller& c)
     {
         const double bpm = jlimit (TempoMap::minBpm, TempoMap::maxBpm, numberOr (a, "bpm", 120));
         const Tick from = ticksOf (numberOr (a, "from_beat", 0));
-        change (c, "Tempo " + String (bpm, 2), [&] (Project& p) { p.tempo.setTempoAt (from, bpm); });
-        return Reply::ok ("The tempo is " + String (bpm, 2).toStdString() + " BPM.");
+        change (c, "Tempo " + kf::String (bpm, 2), [&] (Project& p) { p.tempo.setTempoAt (from, bpm); });
+        return Reply::ok ("The tempo is " + kf::String (bpm, 2).toStdString() + " BPM.");
     });
 
     tool ("set_loop", "Sets the loop range (beats from the song's start) and turns it on or off.",
@@ -682,13 +683,13 @@ void addAgentTools (mcp::Server& server, Controller& c)
                     { "second_pass", flag ("The range's second time through.") }, { "every_track", flag ("A file per track instead of the mix.") } }, { "file" }),
           [&c] (const json& a)
     {
-        const File f (String (textOr (a, "file")));
-        if (! File::isAbsolutePath (f.getFullPathName())) return Reply::fail ("Give the full path.");
+        const kf::File f (kf::String (textOr (a, "file")));
+        if (! kf::File::isAbsolutePath (f.getFullPathName())) return Reply::fail ("Give the full path.");
         Engine::RenderOptions o;
         const auto& p = c.project;
         o.start = p.loop.on ? p.tempo.secondsAt (p.loop.start) : 0.0;
         o.end = p.loop.on ? p.tempo.secondsAt (p.loop.end) : p.tempo.secondsAt (p.songEnd());
-        o.format = f.getFileExtension().trimCharactersAtStart (".").toLowerCase();
+        o.format = toJuce (f.getFileExtension().trimCharactersAtStart (".").toLowerCase());
         if (o.format != "aiff" && o.format != "flac" && o.format != "mp3") o.format = "wav";
         o.tail = 0;
         o.ringOut = flagOr (a, "record_tail", true);
@@ -761,19 +762,19 @@ void addAgentTools (mcp::Server& server, Controller& c)
                     {
                         const auto ref = d->plugin ? PluginManager::refFor (*d->plugin) : d->builtIn;
                         edit::addDevice (p, id, ref, DeviceRole::Instrument);
-                        if (const auto* e = librarydb::match (db, ref, name); e && ! librarydb::apply (p, id, *e).empty()) library.add (String (name));
+                        if (const auto* e = librarydb::match (db, ref, name); e && ! librarydb::apply (p, id, *e).empty()) library.add (juce::String (name));
                         x = p.track (id);
                     }
                 if (t.contains ("delay_ms") && t["delay_ms"].is_number()) x->delayMs = jlimit (-1000.0, 1000.0, t["delay_ms"].get<double>());
                 if (t.contains ("range") && t["range"].is_string())
                 {
-                    const auto r = String (t["range"].get<std::string>());
+                    const auto r = kf::String (t["range"].get<std::string>());
                     const int lo = notes::parse (r.upToFirstOccurrenceOf ("-", false, false).trim().toStdString());
                     const int hi = notes::parse (r.fromFirstOccurrenceOf ("-", false, false).trim().toStdString());
                     if (lo >= 0 && hi >= lo) { x->rangeLow = lo; x->rangeHigh = hi; }
                 }
                 if (t.contains ("colour") && t["colour"].is_string())
-                    x->colour = Colour::fromString ("ff" + String (t["colour"].get<std::string>()).trimCharactersAtStart ("#")).getARGB();
+                    x->colour = Colour::fromString (toJuce ("ff" + kf::String (t["colour"].get<std::string>()).trimCharactersAtStart ("#"))).getARGB();
                 if (t.contains ("sends") && t["sends"].is_array()) sends.push_back ({ id, t["sends"] });
             }
             for (auto& [from, list] : sends)
@@ -804,11 +805,11 @@ void addAgentTools (mcp::Server& server, Controller& c)
         return c.applyLibrarySettings (t->id, false) ? Reply::ok (c.message.toStdString()) : Reply::fail (c.message.toStdString());
     });
 
-    tool ("save_template", "Keeps the song's tracks, plug-ins and routing as a template (File > New from Template), without its music "
+    tool ("save_template", "Keeps the song's tracks, plug-ins and routing as a template (kf::File > New from Template), without its music "
                            "unless `with_music`.",
           object ({ { "name", text ("The template's name.") }, { "with_music", flag ("Keep the clips too.") } }, { "name" }), [&c] (const json& a)
     {
-        const String name (textOr (a, "name"));
+        const kf::String name (textOr (a, "name"));
         if (name.trim().isEmpty()) return Reply::fail ("Name the template.");
         return c.saveTemplate (name.trim(), flagOr (a, "with_music", false)) ? Reply::ok ("Saved the template " + name.trim().toStdString() + ".")
                                                                              : Reply::fail (c.message.toStdString());
@@ -819,9 +820,9 @@ void addAgentTools (mcp::Server& server, Controller& c)
                         "print()s comes back. e.g. for _, t in ipairs(kalibre.tracks()) do print(t.id, t.name) end",
           object ({ { "code", text ("The Lua code.") } }, { "code" }), [&c] (const json& a)
     {
-        String said;
-        if (! c.runScriptCode (String (textOr (a, "code")), "Agent: Script", said)) return Reply::fail ("The script failed: " + said.toStdString());
-        c.say ("An AI agent ran a script." + (said.isNotEmpty() ? " " + said : String()), false, true);
+        juce::String said;   // the script's words, JUCE's for now
+        if (! c.runScriptCode (kf::String (textOr (a, "code")), "Agent: Script", said)) return Reply::fail ("The script failed: " + said.toStdString());
+        c.say ("An AI agent ran a script." + (said.isNotEmpty() ? " " + said : kf::String()), false, true);
         return Reply::ok (said.isEmpty() ? std::string ("It ran.") : said.toStdString());
     });
 }

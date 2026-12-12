@@ -3,6 +3,7 @@
 // renders the track, hands it the notes as they were sent, and writes back
 // what it found.
 #include "Controller.h"
+#include "OwnTypes.h"
 
 #include "NoteFixer.h"
 #include "Theme.h"
@@ -29,7 +30,7 @@ bool Controller::fixNoteTimingsAndVolume (Id clipId, const NoteFixOptions& o)
     const Track* owner = nullptr;
     const auto* clip = project.clip (clipId, &owner);
     if (! clip || ! owner || ! clip->isMidi()) { say ("Choose a MIDI clip to fix.", true); return false; }
-    if (owner->frozen) { say ("Unfreeze " + String (owner->name) + " to fix its notes: its instruments are unloaded.", true); return false; }
+    if (owner->frozen) { say ("Unfreeze " + kf::String (owner->name) + " to fix its notes: its instruments are unloaded.", true); return false; }
     if (clip->midi.notes.empty()) { say ("There are no notes in this clip to fix.", true); return false; }
     const Id trackId = owner->id;
     const auto& tempo = project.tempo;
@@ -81,12 +82,12 @@ bool Controller::fixNoteTimingsAndVolume (Id clipId, const NoteFixOptions& o)
     // start), so a dip written with CC7, a swell in CC1 or a soft velocity isn't taken
     // for a sample that's too quiet. Both are changes to the copy rendered, never to the
     // song: nothing needs putting back.
-    say (String ("Listening to ") + String (owner->name) + ui::u8 ("\xe2\x80\xa6"));
+    say (kf::String ("Listening to ") + kf::String (owner->name) + ui::u8 ("\xe2\x80\xa6"));
     double rate = engine.sampleRate();
     auto listen = [&] (bool even, std::vector<float>& mono) -> bool
     {
-        const auto render = File::getSpecialLocation (File::tempDirectory).getNonexistentChildFile ("Kalibre note fix", ".wav");
-        String error;
+        const auto render = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("Kalibre note fix", ".wav");   // for JUCE's reader
+        juce::String error;   // the render's, JUCE's for now
         auto evenOut = [clipId] (Project& p)
         {
             auto* c = p.clip (clipId);
@@ -221,7 +222,7 @@ bool Controller::fixNoteTimingsAndVolume (Id clipId, const NoteFixOptions& o)
         heardLevel[n.id] = ccInForce (o.volume == NoteFixOptions::Volume::Cc11 ? 11 : 7, ch, sent);
     }
     int moved = 0, levelled = 0, byVelocity = 0;
-    const String trackName (owner->name);
+    const kf::String trackName (owner->name);
     const int notFound = (int) clip->midi.notes.size() - (int) byNote.size();
     apply ("Fix Note Timings and Volume", [&] (Project& p)
     {
@@ -343,18 +344,18 @@ bool Controller::fixNoteTimingsAndVolume (Id clipId, const NoteFixOptions& o)
         std::stable_sort (c->midi.events.begin(), c->midi.events.end(), [] (const MidiEvent& a, const MidiEvent& b) { return a.tick < b.tick; });
     });
 
-    String said = "Fixed " + trackName + ": the notes were late by " + String (roundToInt (analysis.medianDelayMs)) + " ms in the middle, "
-                + String (roundToInt (analysis.spreadMs)) + " ms from earliest to latest";
+    kf::String said = "Fixed " + trackName + ": the notes were late by " + kf::String (roundToInt (analysis.medianDelayMs)) + " ms in the middle, "
+                + kf::String (roundToInt (analysis.spreadMs)) + " ms from earliest to latest";
     if (wantVolume && std::isfinite (volumeAnalysis.loudnessSpreadDb) && volumeAnalysis.loudnessSpreadDb > 0)
-        said << ", their samples' loudness " << String (volumeAnalysis.loudnessSpreadDb, 1) << " dB apart (heard at one velocity, the clip's controllers left out)";
+        said << ", their samples' loudness " << kf::String (volumeAnalysis.loudnessSpreadDb, 1) << " dB apart (heard at one velocity, the clip's controllers left out)";
     said << ". ";
     if (o.timing != NoteFixOptions::Timing::Off)
-        said << String (moved) << (moveNotes ? " moved" : " given their own delay (Note Delay), still on the grid") << "; ";
-    if (byController) said << String (levelled) << " evened out with CC" << ccNumber;
-    if (byVelocity > 0) said << (byController ? ", " : "") << String (byVelocity) << " by velocity";
+        said << kf::String (moved) << (moveNotes ? " moved" : " given their own delay (Note Delay), still on the grid") << "; ";
+    if (byController) said << kf::String (levelled) << " evened out with CC" << ccNumber;
+    if (byVelocity > 0) said << (byController ? ", " : "") << kf::String (byVelocity) << " by velocity";
     if (o.volume != NoteFixOptions::Volume::Off) said << ". ";
-    if (notFound > 0) said << String (notFound) << (notFound == 1 ? " note wasn't" : " notes weren't") << " found and were left alone. ";
-    if (random > 0) said << String (random) << " played at random were left alone. ";
+    if (notFound > 0) said << kf::String (notFound) << (notFound == 1 ? " note wasn't" : " notes weren't") << " found and were left alone. ";
+    if (random > 0) said << kf::String (random) << " played at random were left alone. ";
     if (o.timing == NoteFixOptions::Timing::MoveNotes && ! moveNotes) said << "A looped clip's notes are given delays instead of moved. ";
     say (said.trim(), false, true);
     return true;

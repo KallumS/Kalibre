@@ -246,3 +246,8 @@ falling folder by folder; KalibreBench unchanged or better.
   drawn. What it hands to JUCE's audio files and the engine's rendering is
   converted there until stage 4; its folders and the song's file stay
   JUCE's until the views that read them move, so no test changes.
+- The agents' tools, REAPER scripts, random songs and note fixing too.
+  Left at JUCE's edge, as the engine's were: the MCP server (JUCE's
+  sockets and URLs), control surfaces (JUCE's OSC), keys (JUCE's key
+  presses) and crash reports (signal-safe buffers filled from JUCE's text);
+  each moves with the part of JUCE it's built on.
