@@ -1,6 +1,7 @@
 // The arrangement's tools (decision 0092): what a left click in the lanes does
 // when a tool other than Select is chosen from the toolbox (Control-right-click).
 #include "Arrange.h"
+#include "OwnTypes.h"
 #include "ToolPicker.h"
 
 using namespace juce;
@@ -63,8 +64,8 @@ bool Arrange::toolDown (const MouseEvent& e)
             if (d.mode != tools::selectmode::EverythingAtClick || ! row || ! row->isClips()) return false;
             c.selectedClips = tools::clipsAt (c.project, at);
             c.selectedClip = clip ? clip->id : 0;
-            c.say (String ((int) c.selectedClips.size()) + (c.selectedClips.size() == 1 ? " clip" : " clips") + " chosen, everything playing at "
-                   + String (c.project.tempo.formatBarBeat (at)) + ".");
+            c.say (kf::String ((int) c.selectedClips.size()) + (c.selectedClips.size() == 1 ? " clip" : " clips") + " chosen, everything playing at "
+                   + kf::String (c.project.tempo.formatBarBeat (at)) + ".");
             c.viewChanged();
             return true;
         }
@@ -313,8 +314,8 @@ void Arrange::toolUp (const MouseEvent& e)
     {
         case Tool::Range:
             if (c.range.empty()) c.range = {};
-            else c.say ("A range of " + String (c.project.tempo.describeLength (c.range.from, c.range.to - c.range.from)) + " on "
-                        + String ((int) c.range.tracks.size()) + (c.range.tracks.size() == 1 ? " track" : " tracks") + ". Delete clears what's in it.");
+            else c.say ("A range of " + kf::String (c.project.tempo.describeLength (c.range.from, c.range.to - c.range.from)) + " on "
+                        + kf::String ((int) c.range.tracks.size()) + (c.range.tracks.size() == 1 ? " track" : " tracks") + ". Delete clears what's in it.");
             c.viewChanged();
             break;
         case Tool::Erase:
@@ -365,8 +366,8 @@ void Arrange::toolUp (const MouseEvent& e)
             }
             c.apply (d.moved ? "Time Warp" : "Add Tempo Change", [beat, to] (Project& p) { tools::warpBeat (p, beat, to); });
             if (d.moved)
-                c.say ("Bar " + String (c.project.tempo.formatBarBeat (beat)) + " now falls where you let go; the tempo before it is "
-                       + String (c.project.tempo.bpmAt (beat - 1), 2) + " BPM.", false, true);
+                c.say ("Bar " + kf::String (c.project.tempo.formatBarBeat (beat)) + " now falls where you let go; the tempo before it is "
+                       + kf::String (c.project.tempo.bpmAt (beat - 1), 2) + " BPM.", false, true);
             break;
         }
         case Tool::Hand:
@@ -548,7 +549,7 @@ void Arrange::paintTool (Graphics& g)
                 arrow.addArrow (Line<float> (from, y, to, y), 1.5f, 8.0f, 8.0f);
                 g.fillPath (arrow);
                 g.setFont (theme::font (theme::smallPoints));
-                g.drawText (String ("Bar ") + String (c.project.tempo.formatBarBeat (d.downTick)) + ui::u8 (" \xe2\x86\x92 here"),
+                g.drawText (juce::String ("Bar ") + juce::String (c.project.tempo.formatBarBeat (d.downTick)) + ui::u8 (" \xe2\x86\x92 here"),
                             Rectangle<float> (to + 4, y + 4, 160, 16).toNearestInt(), Justification::centredLeft, false);
             }
         }

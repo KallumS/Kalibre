@@ -254,6 +254,13 @@ Reading straight from memory-mapped files for the sampler and the
 arrangement's waveforms. Measure: every file in the test set read the same,
 sample for sample; waveform drawing and song loading faster.
 
+Designed in decision 0195 (12 December): six layers, measured first on a
+test set the tests write with JUCE's own writers, then WAV and AIFF of
+Kalibre's own, read from memory, FLAC and Ogg through the BSD decoders
+already in JUCE's source, the systems' own decoders for MP3 and M4A
+(minimp3 on Linux, if the musician agrees to the download), and switched
+over once every parity list is green.
+
 ### Stage 5. The window (XL): last, and in two parts
 
 The largest job by far (JUCE's drawing, windows and controls are about

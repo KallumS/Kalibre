@@ -196,3 +196,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0192. Plug-ins apart (stage 1): each plug-in in a helper of its own, behind a stand-in](0192-plug-ins-apart-stage-1-design.md)
 - [0193. The engine's own (stage 2): the graph first, its shape worked out by Kalibre](0193-engine-own-stage-2-design.md)
 - [0194. The foundation types (stage 3): text, files, threads and messages, measured first](0194-foundation-types-stage-3-design.md)
+- [0195. Audio files (stage 4): Kalibre's own readers and writers, measured first](0195-audio-files-stage-4-design.md)

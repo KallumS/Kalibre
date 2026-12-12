@@ -255,3 +255,12 @@ falling folder by folder; KalibreBench unchanged or better.
   presets, auto-freeze), audio editing and presets too; what they hand to
   JUCE's WAV writer and the engine's rendering is converted there, until
   stage 4.
+- The views, first pass: each view's text and files made kf's, and every
+  line that hands them to JUCE's drawing, menus or controls kept JUCE's,
+  the one boundary this layer keeps. Where that left a file unbuilt, it
+  was put back whole for a second, hand-made pass. Moved this way: the
+  arrangement's tools, the CC lanes, the meters, notation, the Note
+  Splitter's editor, the piano roll's tools, the settings windows and the
+  swipe watcher. Left for the second pass: the arrangement, the browser,
+  the device rack, the library, the mixer, the top bar, the menus and the
+  rest (24 files), most of whose text goes straight to JUCE's drawing.

@@ -11,6 +11,20 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- Some of the views (the arrangement's tools, CC lanes, meters, notation,
+  the Note Splitter, the piano roll's tools, the settings windows) keep
+  their own text in Kalibre's types, converted only where JUCE draws it
+  (stage 3 layer 6, the views' first pass).
+- A test of the timers' order spaced its events further apart: CI's busy
+  Mac ran JUCE's own timers late enough to swap two 5 ms apart, so the
+  test was checking the machine, not the timers. What it checks is
+  unchanged.
+- Kalibre's own framework, stage 4 designed (decision 0195): Kalibre's own
+  audio file readers and writers, measured first. Layer 1 begun: an app
+  test writes a set of every kind of sound file Kalibre reads (WAV, AIFF,
+  FLAC, Ogg, at every depth, rate and channel count, with tags and loops,
+  and damaged ones) and times JUCE reading them, the numbers Kalibre's own
+  must match or beat.
 - The orchestral tools (the export queue, the library database, track
   presets, freezing what's heaviest), audio editing and presets moved onto
   Kalibre's own text and files (stage 3 layer 6).

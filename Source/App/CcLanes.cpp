@@ -1,4 +1,5 @@
 #include "CcLanes.h"
+#include "OwnTypes.h"
 #include "Dynamics.h"
 
 #include "Controllers.h"
@@ -76,13 +77,13 @@ void CcLanes::paint (Graphics& g)
         auto name = r.withWidth (gutter).reduced (theme::px (4), 2);
         g.setColour (theme::text);
         g.setFont (theme::font (theme::smallPoints, true));
-        g.drawText ("CC " + String (cc) + ui::u8 (" \xe2\x96\xbe"), name.removeFromTop (theme::px (14)), Justification::topLeft, false);
+        g.drawText ("CC " + juce::String (cc) + ui::u8 (" \xe2\x96\xbe"), name.removeFromTop (theme::px (14)), Justification::topLeft, false);
         const auto what = controllers::name (cc);
         if (what != "Undefined" && name.getHeight() >= theme::px (12))
         {
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawFittedText (String (what), name, Justification::topLeft, 2, 0.8f);
+            g.drawFittedText (juce::String (what), name, Justification::topLeft, 2, 0.8f);
         }
 
         // Its values: each holds until the next.
@@ -132,7 +133,7 @@ void CcLanes::paint (Graphics& g)
             }
             g.setFont (theme::font (jmin (theme::bodyPoints, (float) values.getHeight() * 0.6f), true).italicised());
             for (auto& mk : reading.marks)
-                g.drawText (String (mk.mark), Rectangle<float> (xOf (mk.tick) + 1.0f, (float) values.getY(), (float) theme::px (24), (float) values.getHeight()).toNearestInt(),
+                g.drawText (juce::String (mk.mark), Rectangle<float> (xOf (mk.tick) + 1.0f, (float) values.getY(), (float) theme::px (24), (float) values.getHeight()).toNearestInt(),
                             Justification::centredLeft, false);
         }
         g.restoreState();
@@ -264,13 +265,13 @@ PopupMenu CcLanes::lanesOf (Controller& c)
             });
         };
     };
-    for (int cc : controllers::common()) m.addItem (String (controllers::label (cc)), true, shownOn (cc), toggle (cc));
+    for (int cc : controllers::common()) m.addItem (juce::String (controllers::label (cc)), true, shownOn (cc), toggle (cc));
     PopupMenu all;
     for (int from = 0; from < 128; from += 32)
     {
         PopupMenu part;
-        for (int cc = from; cc < from + 32; ++cc) part.addItem (String (controllers::label (cc)), true, shownOn (cc), toggle (cc));
-        all.addSubMenu ("CC " + String (from) + ui::u8 ("\xe2\x80\x93") + String (from + 31), part);
+        for (int cc = from; cc < from + 32; ++cc) part.addItem (juce::String (controllers::label (cc)), true, shownOn (cc), toggle (cc));
+        all.addSubMenu ("CC " + juce::String (from) + ui::u8 ("\xe2\x80\x93") + juce::String (from + 31), part);
     }
     m.addSeparator();
     m.addSubMenu ("Every Controller", all);

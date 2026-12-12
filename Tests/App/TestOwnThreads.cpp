@@ -277,19 +277,22 @@ TEST ("timers (0194, layer 4): started from another thread, stopped and restarte
     auto script = [] (auto& timerA, auto& timerB, auto callAfterDelay, std::vector<std::string>& log)
     {
         juce::WaitableEvent started;
-        kf::Thread::launch ([&] { timerA.startTimer (20); started.signal(); });
+        // Spaced 70 ms and more apart: CI's busy Mac ran JUCE's own late enough
+        // to swap events 5 ms apart (Build of 7059ad9), so the order checked is
+        // the timers', not the machine's.
+        kf::Thread::launch ([&] { timerA.startTimer (150); started.signal(); });
         started.wait (5000);
         timerB.startTimer (5);
-        callAfterDelay (60, [&log] { log.push_back ("after 60"); });
-        callAfterDelay (120, [&log] { log.push_back ("after 120"); });
-        juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+        callAfterDelay (220, [&log] { log.push_back ("after 220"); });
+        callAfterDelay (500, [&log] { log.push_back ("after 500"); });
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (700);
     };
     struct JA final : public juce::Timer { std::vector<std::string>* log; void timerCallback() override { log->push_back ("A"); stopTimer(); } };
     struct KA final : public kf::Timer { std::vector<std::string>* log; void timerCallback() override { log->push_back ("A"); stopTimer(); } };
     struct JB final : public juce::Timer { std::vector<std::string>* log; int n = 0;
-        void timerCallback() override { log->push_back ("B"); if (++n == 2) startTimer (90); if (n == 3) stopTimer(); } };
+        void timerCallback() override { log->push_back ("B"); if (++n == 2) startTimer (300); if (n == 3) stopTimer(); } };
     struct KB final : public kf::Timer { std::vector<std::string>* log; int n = 0;
-        void timerCallback() override { log->push_back ("B"); if (++n == 2) startTimer (90); if (n == 3) stopTimer(); } };
+        void timerCallback() override { log->push_back ("B"); if (++n == 2) startTimer (300); if (n == 3) stopTimer(); } };
     std::vector<std::string> jl, kl;
     JA ja; JB jb; KA ka; KB kb;
     ja.log = jb.log = &jl;
@@ -297,7 +300,7 @@ TEST ("timers (0194, layer 4): started from another thread, stopped and restarte
     script (ja, jb, [] (int ms, std::function<void()> f) { juce::Timer::callAfterDelay (ms, std::move (f)); }, jl);
     script (ka, kb, [] (int ms, std::function<void()> f) { kf::Timer::callAfterDelay (ms, std::move (f)); }, kl);
     CHECK_EQ (jl, kl);
-    CHECK_EQ (kl, (std::vector<std::string> { "B", "B", "A", "after 60", "B", "after 120" }));
+    CHECK_EQ (kl, (std::vector<std::string> { "B", "B", "A", "after 220", "B", "after 500" }));
 }
 
 TEST ("messages (0194, layer 4): an async update comes where it was first asked for among the messages, once, as JUCE's")

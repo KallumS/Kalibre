@@ -1,15 +1,16 @@
 #include "NoteSplitterEditor.h"
+#include "OwnTypes.h"
 
 namespace kal
 {
 using namespace juce;
 
-String NoteSplitterEditor::noteName (int output, int outputs)
+juce::String NoteSplitterEditor::noteName (int output, int outputs)
 {
     if (output == 0) return outputs == 1 ? "Every note" : "Top note";
     if (output == outputs - 1) return "Bottom note";
     static const char* nth[] { "", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th", "11th", "12th", "13th", "14th", "15th", "16th" };
-    return String (nth[jlimit (0, 15, output)]) + " note down";
+    return juce::String (nth[jlimit (0, 15, output)]) + " note down";
 }
 
 NoteSplitterEditor::NoteSplitterEditor (NoteSplitterProcessor& p, Controller& ctrl) : AudioProcessorEditor (p), proc (p), c (ctrl)
@@ -40,7 +41,7 @@ void NoteSplitterEditor::refresh()
         targets.clear();
         for (int k = 0; k < n; ++k)
         {
-            auto* b = targets.add (new theme::HouseButton ({}, "The track output " + String (k + 1) + " plays: the chord's "
+            auto* b = targets.add (new theme::HouseButton ({}, "The track output " + juce::String (k + 1) + " plays: the chord's "
                                                               + noteName (k, n).toLowerCase() + (k == n - 1 && n > 1 ? " and any below it" : "") + "."));
             b->onClick = [this, k, b]
             {
@@ -53,7 +54,7 @@ void NoteSplitterEditor::refresh()
                 m.addSeparator();
                 for (auto& t : c.project.tracks)
                     if (t.holdsClips() && t.kind == TrackKind::Track && (! own || t.id != own->id))
-                        m.addItem (String (t.name), true, dev->midiTo[(size_t) k] == t.id, [this, k, id = t.id] { c.setSplitterTarget (device(), k, id); });
+                        m.addItem (juce::String (t.name), true, dev->midiTo[(size_t) k] == t.id, [this, k, id = t.id] { c.setSplitterTarget (device(), k, id); });
                 m.showMenuAsync (PopupMenu::Options().withTargetComponent (b));
             };
             addAndMakeVisible (b);
@@ -63,8 +64,8 @@ void NoteSplitterEditor::refresh()
     for (int k = 0; k < n; ++k)
     {
         const auto* t = c.project.track (d->midiTo[(size_t) k]);
-        targets[k]->setButtonText (t ? String (t->name) : String ("Choose a Track") + ui::u8 ("\xe2\x80\xa6"));
-        targets[k]->setTitle ("Output " + String (k + 1) + ", " + noteName (k, n) + ": " + (t ? String (t->name) : String ("no track")));
+        targets[k]->setButtonText (t ? juce::String (t->name) : juce::String ("Choose a Track") + ui::u8 ("\xe2\x80\xa6"));
+        targets[k]->setTitle ("Output " + juce::String (k + 1) + ", " + noteName (k, n) + ": " + (t ? juce::String (t->name) : juce::String ("no track")));
     }
     fewer.setEnabled (n > 1);
     more.setEnabled (n < NoteSplit::maxOutputs);
@@ -84,7 +85,7 @@ void NoteSplitterEditor::paint (Graphics& g)
                       "The chord still goes on to this track's own instruments.", textArea, Justification::topLeft, 3);
     g.setColour (theme::text);
     g.setFont (theme::font());
-    g.drawText (String (shown) + (shown == 1 ? " output" : " outputs"), countArea, Justification::centredLeft, false);
+    g.drawText (juce::String (shown) + (shown == 1 ? " output" : " outputs"), countArea, Justification::centredLeft, false);
     // Each output's number and which note it takes.
     for (int k = 0; k < targets.size(); ++k)
     {
@@ -92,7 +93,7 @@ void NoteSplitterEditor::paint (Graphics& g)
         const Rectangle<int> label (textArea.getX(), b.getY(), b.getX() - textArea.getX() - theme::px (8), b.getHeight());
         g.setColour (theme::text);
         g.setFont (theme::font());
-        g.drawText (String (k + 1), label.withWidth (theme::px (22)), Justification::centredLeft, false);
+        g.drawText (juce::String (k + 1), label.withWidth (theme::px (22)), Justification::centredLeft, false);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         g.drawText (noteName (k, targets.size()), label.withTrimmedLeft (theme::px (22)), Justification::centredLeft, true);

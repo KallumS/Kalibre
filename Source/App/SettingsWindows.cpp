@@ -1,10 +1,11 @@
 #include "SettingsWindows.h"
+#include "OwnTypes.h"
 
 namespace kal
 {
 using namespace juce;
 
-SettingsWindow::SettingsWindow (const String& title, Component* content, int w, int h)
+SettingsWindow::SettingsWindow (const juce::String& title, Component* content, int w, int h)
     : DocumentWindow (title, theme::ground, DocumentWindow::closeButton)
 {
     setUsingNativeTitleBar (true);
