@@ -1,4 +1,5 @@
 #include "TopBar.h"
+#include "OwnTypes.h"
 
 #include "Harmony.h"
 #include "ScaleModel.h"
@@ -354,7 +355,7 @@ void TopBar::update()
     // The message line: a message until things move on, then what's chosen or pointed at.
     c.retireMessage();
     lineIsMessage = c.message.isNotEmpty();
-    line = lineIsMessage ? c.message : c.infoLine();
+    line = lineIsMessage ? c.message : toJuce (c.infoLine());
     const bool undoable = lineIsMessage && c.messageCanUndo && c.history.canUndo();
     if (undoMessage.isVisible() != undoable) { undoMessage.setVisible (undoable); resized(); }
     const bool acts = lineIsMessage && c.messageAction.isNotEmpty() && c.onMessageAction != nullptr;

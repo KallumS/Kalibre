@@ -38,7 +38,7 @@ namespace kal
 // Why a device's Random leaves a control alone (decision 0104), or empty: what the plug-in
 // says of it (its bypass, meters, its own input and output gain, controls a host can't set),
 // then its name and unit (randomsong::whyKept).
-juce::String randomVerdict (const PluginManager::Control&, const juce::String& plugin);
+juce::String randomVerdict (const PluginManager::Control&, const kf::String& plugin);
 // The Random Settings Report's text: every plug-in's controls, each random or kept and why.
 juce::String randomReportText (const std::vector<PluginManager::PluginControls>&, int* plugins = nullptr, int* controls = nullptr);
 
@@ -112,10 +112,10 @@ public:
     //==========================================================================
     // Changes.
     // False when refused (more than edit::maxTracks, 0088): nothing changed.
-    bool apply (const juce::String& label, std::function<void (Project&)> change);
+    bool apply (const kf::String& label, std::function<void (Project&)> change);
     // A drag that showed its change in the project as it went (a tool's): the
     // project as it was before is put back, and the change made with apply.
-    bool applyLive (const Project& before, const juce::String& label);
+    bool applyLive (const Project& before, const kf::String& label);
 
     // The top bar's timer (decision 0091): how long the user has made music in this
     // song, DAW Battle Pass's active-time clock. The window tells it when anything
@@ -162,7 +162,7 @@ public:
     // with Load Again. Load Again makes each afresh, with the settings last kept
     // and the knobs turned since (all but those in the second before it went).
     std::vector<Id> stoppedPlugins;
-    void pluginStopped (Id device, const juce::String& name, const juce::String& why);
+    void pluginStopped (Id device, const kf::String& name, const kf::String& why);
     void loadPluginsAgain();
 
     // The activity log (decision 0135): what's done in the song, written beside
@@ -173,7 +173,7 @@ public:
     bool agentActing = false;   // an AI agent's tool is running: its edits are marked so
     void setKeepActivityLog (bool);
     juce::File activityLogFile() const;   // beside the song; none before it's saved
-    void logActivity (activity::Kind, const juce::String&);
+    void logActivity (activity::Kind, const kf::String&);
     // Looks for plug-ins installed since the last scan, the progress in the
     // message line (decision 0047); `files` scans just those again.
     void scanPlugins (std::vector<std::pair<juce::String, juce::String>> files = {});
@@ -238,13 +238,13 @@ public:
     std::vector<notetools::Doubler> doubling;
     Tick doublingFrom = 0, doublingTo = 0;
     // What's chosen (notes, else clips), or else what the pointer is over, in words.
-    juce::String infoLine() const;
-    juce::String describeClip (const Clip&) const;
-    juce::String describeNotes (const Clip&, const std::set<Id>& notes) const;
+    kf::String infoLine() const;
+    kf::String describeClip (const Clip&) const;
+    kf::String describeNotes (const Clip&, const std::set<Id>& notes) const;
     // Lets a message give way to the info once the choice or the pointer moves on.
-    juce::String messageChoice, messagePointer;
-    juce::String choiceKey() const;
-    juce::String pointerKey() const { return juce::String ((juce::int64) hoveredClip) + ":" + juce::String ((juce::int64) hoveredNote); }
+    kf::String messageChoice, messagePointer;
+    kf::String choiceKey() const;
+    kf::String pointerKey() const { return kf::String ((long long) hoveredClip) + ":" + kf::String ((long long) hoveredNote); }
     // Called often (the top bar's timer): lets a message go once things moved on.
     void retireMessage();
 
@@ -279,9 +279,9 @@ public:
     //==========================================================================
     // Files.
     void newProject();
-    bool open (const juce::File&);
+    bool open (const kf::File&);
     bool save();
-    bool saveAs (const juce::File&);
+    bool saveAs (const kf::File&);
     juce::File projectFolder() const;
     juce::File autosaveFile() const;   // a copy every few minutes, never over the project itself
     void autosave();
@@ -292,27 +292,27 @@ public:
     juce::File backupsRoot;                    // empty: Application Support/Kalibre/Backups (tests set it)
     juce::Array<juce::File> backups() const;   // newest first
     bool backup();                             // false when nothing changed since the last
-    bool openBackup (const juce::File&);       // as this song, unsaved
+    bool openBackup (const kf::File&);       // as this song, unsaved
     static constexpr int backupMinutes = 15, backupsKept = 48;
     juce::File recordingsFolder() const;
     // Audio or MIDI. With `makeTrack`, it runs first, in the same undo step, and
     // the clip goes on the track it returns (the browser's New Track with..., 0094).
-    bool importFile (const juce::File&, Id track, Tick at, std::function<Id (Project&)> makeTrack = {}, const juce::String& label = {},
+    bool importFile (const kf::File&, Id track, Tick at, std::function<Id (Project&)> makeTrack = {}, const kf::String& label = {},
                      bool splitAtTransients = false, double sensitivity = -1);
     // A sample on the timeline split into a clip for each hit (0095): one undo step.
     // At `sensitivity` (0..1, higher finds more hits), or the one last chosen.
-    bool importSplit (const juce::File& f, Id track, Tick at, double sensitivity = -1)
+    bool importSplit (const kf::File& f, Id track, Tick at, double sensitivity = -1)
     { return importFile (f, track, at, {}, "Import Split at Transients", true, sensitivity); }
     // How readily a hit is found when audio is split at transients (0..1: higher finds
     // more, the quiet ones too), the last chosen, kept for next time (decision 0130).
     double transientSensitivity = 0.5;
     void setTransientSensitivity (double);
     // The tempo an audio file was made at: from its name ("Drums 96bpm") or its ACID chunk; 0 when unknown.
-    static double tempoOfAudioFile (const juce::File&);
+    static double tempoOfAudioFile (const kf::File&);
     // A device's printed sound (a JSFX's export_buffer_to_project) on a new track under its own.
     bool printFromDevice (juce::AudioPluginInstance&, const juce::AudioBuffer<float>&, double sampleRate);
     bool importVideo (const kf::File&, Tick at);           // the picture, and its sound on a track (decision 0046)
-    bool exportMidi (const juce::File&);
+    bool exportMidi (const kf::File&);
     // MusicXML (decision 0057): the chosen tracks (or every track with MIDI) out;
     // a score (.musicxml, .xml or zipped .mxl) in, a track for each part.
     // `everyTrack`: every track with MIDI, whatever's chosen (the export queue's).
@@ -327,7 +327,7 @@ public:
     // Instruments Only When Needed its instruments wait unloaded.
     bool importDawProjectTracks (const juce::File&, bool turnedOff = false);   // JUCE's file: a list of them takes one too
     bool importDawProjectTracks (const juce::Array<juce::File>&, bool turnedOff = false);
-    bool exportAudio (const juce::File&, const Engine::RenderOptions&, bool stems);
+    bool exportAudio (const kf::File&, const Engine::RenderOptions&, bool stems);
 
     // A project's files (decision 0041; ProjectFiles.cpp).
     juce::File resolve (const std::string& path) const;   // absolute, or from the project's folder
@@ -347,7 +347,7 @@ public:
 
     //==========================================================================
     // Tracks and clips.
-    Id addTrack (TrackKind, const juce::String& name = {});
+    Id addTrack (TrackKind, const kf::String& name = {});
     void deleteSelectedTracks();
     void duplicateSelectedTracks();
     void folderFromSelection();
@@ -433,10 +433,10 @@ public:
     //==========================================================================
     // Audio (decision 0036; AudioEditing.cpp).
     juce::File fileOf (const Clip&, bool rendered = true) const;
-    static bool readAudio (const juce::File&, juce::AudioBuffer<float>&, double& rate);
+    static bool readAudio (const kf::File&, juce::AudioBuffer<float>&, double& rate);
     // A sample edit on [start, end) of the clip's file (its own samples): the
     // result goes into a new file the clip then plays, so Undo brings the old one back.
-    bool editAudio (Id clip, const juce::String& label, int start, int end,
+    bool editAudio (Id clip, const kf::String& label, int start, int end,
                     std::function<void (juce::AudioBuffer<float>&, int start, int end)>);
     void normaliseClip (Id clip);
     void stripSilence (Id clip, double thresholdDb = -48.0);
@@ -454,7 +454,7 @@ public:
     // given, else after the plug-in, and with `state` (JUCE's base64) as its settings when given.
     // `also` changes the new track in the same undo step (a patch's articulation map, 0184); the
     // library's settings then leave the track's map as it is.
-    Id addPluginOnNewTrack (const juce::PluginDescription&, const juce::String& name = {}, const std::string& state = {},
+    Id addPluginOnNewTrack (const juce::PluginDescription&, const kf::String& name = {}, const std::string& state = {},
                             std::function<void (Project&, Id track)> also = {});
     // Where a plug-in's file is on this Mac (its bundle), or none (0125).
     static juce::File pluginFile (const juce::PluginDescription&);
@@ -474,10 +474,10 @@ public:
     // Presets and A/B (decision 0039; Presets.cpp).
     juce::File presetsFolder (const PluginRef&) const;
     juce::Array<juce::File> presetsFor (const PluginRef&) const;
-    bool savePreset (Id device, const juce::String& name);
-    bool loadPreset (Id device, const juce::File&);
+    bool savePreset (Id device, const kf::String& name);
+    bool loadPreset (Id device, const kf::File&);
     // The preset's plug-in on a new track, with the preset loaded: one undo step (0125).
-    Id presetOnNewTrack (Id fromDevice, const juce::File&);
+    Id presetOnNewTrack (Id fromDevice, const kf::File&);
     void loadProgram (Id device, int index);
     void switchAB (Id device);           // the other of the two settings being compared
     void copyToOther (Id device);        // the one heard now becomes the other too
@@ -488,10 +488,10 @@ public:
     juce::String whyNoRandom (Id device) const;   // "a pitch tool", "a utility", or empty
     // Every scanned plug-in's controls, each marked random or kept and why, written to `out`
     // (Plug-in Manager > Random Settings Report..., 0104). Each plug-in is read in the helper.
-    void randomSettingsReport (const juce::File& out);
+    void randomSettingsReport (const kf::File& out);
     bool settingByChance = false;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // for work finished off the message thread   // the plug-in's own reports of those changes aren't touches
-    void pluginChanged (const Project& before, const juce::String& label);
+    void pluginChanged (const Project& before, const kf::String& label);
     Id changedDevice = 0;
 
     // Offline effects being edited in the Devices tab (decision 0039), or 0.
@@ -516,7 +516,7 @@ public:
     Touched lastTouched;
     void touched (const Engine::Touch&);
     // A control of Kalibre's own was moved (a fader, a pan knob).
-    void touchedMix (Id track, AutoTarget::Kind, const juce::String& name);
+    void touchedMix (Id track, AutoTarget::Kind, const kf::String& name);
     // A control moved by a hand while playing writes automation in Touch,
     // Latch, Write and Trim. `value` 0-1; gesture 1 began, 0 a change, 2 ended.
     void writeAutomation (Id track, const AutoTarget&, double value, int gesture);
@@ -534,7 +534,7 @@ public:
     Id addModulator (Id track, ModKind);
     void setModulatorKind (Id track, Id mod, ModKind);
     void setModulatorOn (Id track, Id mod, bool on);
-    void addModulatorTarget (Id track, Id mod, Id device, int param, const juce::String& name);
+    void addModulatorTarget (Id track, Id mod, Id device, int param, const kf::String& name);
     void removeModulatorTarget (Id track, Id mod, size_t index);
     void printModulator (Id track, Id mod);
     // A Drawn Wavetable with a shape made by chance, new each time (0150); and a
@@ -562,8 +562,8 @@ public:
 
     // Scripts.
     juce::File scriptsFolder() const;
-    void runScript (const juce::File&);
-    bool runScriptCode (const juce::String& code, const juce::String& name, juce::String& said);
+    void runScript (const kf::File&);
+    bool runScriptCode (const kf::String& code, const kf::String& name, juce::String& said);
 
     // The Random button (decision 0101): a new song by chance, from the plug-ins
     // scanned, Kalibre's own devices and the musician's sounds. Replaces the song
@@ -602,7 +602,7 @@ public:
     void doubleAtOctave (int octaves);
     void removeDuplicateNotes();
     // The tracks named Horn 1, Horn 2... in their order; and copied, each `copies` times.
-    void renameTracks (const std::vector<Id>&, const juce::String& base);
+    void renameTracks (const std::vector<Id>&, const kf::String& base);
     void duplicateTracks (const std::vector<Id>&, int copies);
     // The notes the tracks' instruments can play (-1, -1: as their names say).
     void setRange (const std::vector<Id>&, int low, int high);
@@ -611,7 +611,7 @@ public:
     void carryOn();
     // The harmony lane (0158): a chord typed over a stretch (empty: Kalibre's again),
     // the line between two moved, the notes under it revoiced. Each one undo step.
-    void typeChord (Tick start, Tick end, const juce::String& name);
+    void typeChord (Tick start, Tick end, const kf::String& name);
     void moveChordChange (Id region, Tick at);
     void revoice (Tick from, Tick to, chords::Revoice);
     std::vector<harmony::ChordSpan> laneChords (const std::vector<harmony::ChordSpan>& heard) const;
@@ -627,8 +627,8 @@ public:
     // Track presets (0162).
     juce::File presetsFolderForTracks;   // empty: beside the plug-in list (tests set it)
     juce::File trackPresetsFolder() const;
-    bool saveTrackPreset (const std::vector<Id>& tracks, const juce::File&);
-    bool loadTrackPreset (const juce::File&);
+    bool saveTrackPreset (const std::vector<Id>& tracks, const kf::File&);
+    bool loadTrackPreset (const kf::File&);
     // Tidy by Name (0163): the chosen tracks (or all) in score order, a folder a family.
     void tidyByName();
     // A folder named for a family (Strings, Brass...): the tracks outside folders of that
@@ -650,9 +650,9 @@ public:
     // The best entry for the track's instrument applied (when one is added, too). True if it changed anything.
     // `withMap` false: the library's delay and range only, the track's map left (a patch's own, 0184).
     bool applyLibrarySettings (Id track, bool quietIfNone = true, bool withMap = true);
-    bool rememberLibrarySettings (Id track, const juce::String& library);
-    int importLibraryDatabase (const juce::File&);
-    bool exportLibraryDatabase (const juce::File&);
+    bool rememberLibrarySettings (Id track, const kf::String& library);
+    int importLibraryDatabase (const kf::File&);
+    bool exportLibraryDatabase (const kf::File&);
     juce::String libraryNameFor (Id track) const;   // a first guess: the instrument's name, else the track's
     // SINE's articulations from its own state (0182): a SINE track's map made by itself, and
     // following a change of instrument in SINE. Only tracks whose SINE window is open, unless
@@ -661,8 +661,8 @@ public:
     // What a track's header says under its name: "3 inside", "Frozen", "Unloaded until chosen".
     juce::String trackFootnote (Id track) const;
     // The export queue (0165): every export kept with the song, done in one go.
-    bool runExportQueue (const juce::File& folder);
-    bool exportJob (const ExportJob&, const juce::File& folder);
+    bool runExportQueue (const kf::File& folder);
+    bool exportJob (const ExportJob&, const kf::File& folder);
     // Half Time Record and Quick Sample Record (0166): the next recording only.
     void recordHalfTime();
     void quickSampleRecord();
@@ -706,7 +706,7 @@ private:
     bool wasRecording = false;
     juce::uint32 lastAutosave = 0, lastBackup = 0;
     juce::uint32 lastSineCheck = 0;   // SINE's open windows looked at every two seconds (0182)
-    juce::String lastBackupText;
+    kf::String lastBackupText;
     double recordFromSeconds = 0;
     struct Writing { Id track = 0, lane = 0; Tick lastTick = 0; bool on = false; Project before; double trimFrom = -1; Tick trimStart = 0; };
     void finishWriting();

@@ -174,6 +174,16 @@ String operator+ (const String& a, const String& b);
 String operator+ (const char* a, const String& b);
 String operator+ (const String& a, const char* b);
 String operator+ (String a, char32_t c);
+// Another program's text (JUCE's, while the views are JUCE's) added to kf's,
+// either side: kf's text, as the constructor takes it.
+template <typename Other,
+          typename = std::enable_if_t<! std::is_same_v<std::decay_t<Other>, String>>,
+          typename = decltype (std::string (std::declval<const Other&>().toStdString()))>
+String operator+ (const String& a, const Other& b) { return a + String (b); }
+template <typename Other,
+          typename = std::enable_if_t<! std::is_same_v<std::decay_t<Other>, String>>,
+          typename = decltype (std::string (std::declval<const Other&>().toStdString()))>
+String operator+ (const Other& a, const String& b) { return String (a) + b; }
 String operator+ (String a, char c);
 
 // The parts with a separator between, as JUCE's StringArray::joinIntoString.

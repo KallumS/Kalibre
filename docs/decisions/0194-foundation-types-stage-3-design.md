@@ -231,7 +231,7 @@ falling folder by folder; KalibreBench unchanged or better.
   JUCE's in an app test and on its own in a core test.
 - Calls the tests make with JUCE's types stay JUCE's where one of them is
   overloaded (`importDawProjectTracks` takes one file or a list).
-- `Source/App`'s JUCE uses: 2,337 to 2,213.
+- `Source/App`'s JUCE uses: 2,337 to 2,213 (the song files), then 1,825 (the browser's patches, Kontakt, the library's index and the Controller).
 - Then the browser's patches (`PatchSources`) and Kontakt loading
   (`KontaktLoad`): the players' lists and the kept patches read and written
   with kf's files and text; a list of lines is a `std::vector<kf::String>`
@@ -239,3 +239,10 @@ falling folder by folder; KalibreBench unchanged or better.
   `hashCode64` and file times are JUCE's, proved in layers 2 and 4), so
   states kept before are found. The drop onto Kontakt's window stays
   JUCE's: it's the window.
+- Then the Controller: every call it takes text or a file through now takes
+  kf's (`apply`, `say`, `logActivity`, opening, saving, exporting,
+  importing, presets, scripts; JUCE's still taken, through the bridge), and
+  the info line it writes is kf's, converted by the top bar where it's
+  drawn. What it hands to JUCE's audio files and the engine's rendering is
+  converted there until stage 4; its folders and the song's file stay
+  JUCE's until the views that read them move, so no test changes.

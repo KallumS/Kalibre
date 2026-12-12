@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- The Controller (what every command goes through) takes Kalibre's own
+  text and files for its commands, and writes the info line in Kalibre's
+  own text (stage 3 layer 6). Nothing changes for the musician.
 - The browser's Patches tab (reading SINE, Kontakt, Engine and UVI's
   lists, the kept patches, the articulation maps found) and loading an .nki
   into Kontakt moved onto Kalibre's own text and files (stage 3 layer 6).

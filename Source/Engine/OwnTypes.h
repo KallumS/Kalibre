@@ -27,6 +27,10 @@ inline juce::String toJuce (const kf::String& s)
     return juce::String::fromUTF8 (b.data(), (int) b.size());
 }
 
+// Already kf's: as it is (a call can take either while the app moves).
+inline const kf::String& own (const kf::String& s) { return s; }
+inline const kf::File& own (const kf::File& f) { return f; }
+
 inline kf::File own (const juce::File& f) { return f == juce::File() ? kf::File() : kf::File (own (f.getFullPathName())); }
 inline juce::File toJuce (const kf::File& f) { return f == kf::File() ? juce::File() : juce::File (toJuce (f.getFullPathName())); }
 

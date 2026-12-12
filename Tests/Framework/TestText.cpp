@@ -126,3 +126,12 @@ TEST ("text: << builds a message as JUCE's does, text and numbers and another pr
     m << 3 << " of " << 12LL << ": " << 'x' << " " << std::string ("ok") << " " << TheirText { "caf\xc3\xa9" } << " " << 0.5;
     CHECK_EQ (m.toStdString(), std::string ("Found 3 of 12: x ok caf\xc3\xa9 ") + kf::String (0.5).toStdString());
 }
+
+TEST ("text: another program's text added to kf's, either side, is kf's")
+{
+    const kf::String ours = " and ";
+    const TheirText theirs { "caf\xc3\xa9" };
+    const kf::String a = theirs + ours, b = ours + theirs;
+    CHECK_EQ (a.toStdString(), std::string ("caf\xc3\xa9 and "));
+    CHECK_EQ (b.toStdString(), std::string (" and caf\xc3\xa9"));
+}

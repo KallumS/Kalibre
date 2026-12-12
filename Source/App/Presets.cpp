@@ -52,7 +52,7 @@ Array<File> Controller::presetsFor (const PluginRef& r) const
     return files;
 }
 
-bool Controller::savePreset (Id deviceId, const String& name)
+bool Controller::savePreset (Id deviceId, const kf::String& name)
 {
     const auto* d = project.device (deviceId);
     if (! d) return false;
@@ -71,7 +71,7 @@ bool Controller::savePreset (Id deviceId, const String& name)
     return true;
 }
 
-bool Controller::loadPreset (Id deviceId, const File& f)
+bool Controller::loadPreset (Id deviceId, const kf::File& f)
 {
     auto* inst = engine.instance (deviceId);
     if (! inst) return false;
@@ -89,7 +89,7 @@ bool Controller::loadPreset (Id deviceId, const File& f)
     return true;
 }
 
-Id Controller::presetOnNewTrack (Id fromDevice, const File& f)
+Id Controller::presetOnNewTrack (Id fromDevice, const kf::File& f)
 {
     const auto* d = project.device (fromDevice);
     if (! d) return 0;
@@ -158,7 +158,7 @@ void Controller::copyToOther (Id deviceId)
     say (String (onB ? "A" : "B") + " is now the same as " + (onB ? "B" : "A") + ".");
 }
 
-String randomVerdict (const PluginManager::Control& c, const String& plugin)
+juce::String randomVerdict (const PluginManager::Control& c, const kf::String& plugin)
 {
     using C = AudioProcessorParameter::Category;
     if (c.bypass) return "not sound";
@@ -256,7 +256,7 @@ String randomReportText (const std::vector<PluginManager::PluginControls>& all, 
     return String::fromUTF8 (text.data(), (int) text.size());
 }
 
-void Controller::randomSettingsReport (const File& out)
+void Controller::randomSettingsReport (const kf::File& out)
 {
     auto& pm = engine.plugins();
     if (pm.readingControls() || pm.scanning()) { say ("Wait for the plug-ins being looked at now, then ask again."); return; }
@@ -289,7 +289,7 @@ void Controller::randomSettingsReport (const File& out)
 
 // A plug-in's own state was changed by Kalibre: one undo step, which puts
 // the old state back into the plug-in (Engine::sync reloads it on undo).
-void Controller::pluginChanged (const Project& before, const String& label)
+void Controller::pluginChanged (const Project& before, const kf::String& label)
 {
     storeDeviceStates();
     if (auto* d = project.device (changedDevice)) ++d->stateVersion;

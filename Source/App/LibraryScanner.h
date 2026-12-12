@@ -14,6 +14,7 @@
 #pragma once
 
 #include "Library.h"
+#include "Files.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
@@ -30,7 +31,7 @@ double audioFileTempo (const juce::String& fileName, const juce::StringPairArray
 class LibraryScanner : private juce::Thread, private juce::AsyncUpdater
 {
 public:
-    explicit LibraryScanner (juce::File indexFile, juce::int64 openLaterOver = bigIndex);
+    explicit LibraryScanner (kf::File indexFile, juce::int64 openLaterOver = bigIndex);
     ~LibraryScanner() override;
 
     // Message thread. The index as found so far.
@@ -48,7 +49,7 @@ public:
     // stopped), so a scan cut short (Kalibre quit mid-way) carries on where it
     // was next time; each save of half a million sounds takes a few seconds.
     int saveEvery = 50000;
-    static bool saveIndex (const library::Index&, const juce::File&);
+    static bool saveIndex (const library::Index&, const kf::File&);
     std::function<void()> afterEach;   // tests: called on the scan's thread after each sound read
     std::function<void()> onChange;
 
@@ -63,7 +64,7 @@ public:
     bool waitUntilDone (int milliseconds);
 
 private:
-    juce::File indexFile;
+    kf::File indexFile;
     library::Index live;                 // message thread
     juce::CriticalSection lock;
     library::Index shared;               // the thread's latest, handed over

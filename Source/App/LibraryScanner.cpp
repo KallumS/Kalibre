@@ -17,7 +17,7 @@ double audioFileTempo (const String& fileName, const StringPairArray& metadata)
     return acid >= 40 && acid <= 300 ? acid : 0;
 }
 
-LibraryScanner::LibraryScanner (File f, int64 openLaterOver) : Thread ("Kalibre library scan"), indexFile (std::move (f))
+LibraryScanner::LibraryScanner (kf::File f, int64 openLaterOver) : Thread ("Kalibre library scan"), indexFile (std::move (f))
 {
     // A big index (tens of thousands of sounds) is opened on the scan's thread when
     // it starts, so Kalibre isn't held up opening; a small one at once.
@@ -34,7 +34,7 @@ LibraryScanner::LibraryScanner (File f, int64 openLaterOver) : Thread ("Kalibre 
 
 // Written beside it and then put in its place, so a save cut short (Kalibre quit,
 // the Mac turned off) leaves the last one whole.
-bool LibraryScanner::saveIndex (const library::Index& index, const File& to)
+bool LibraryScanner::saveIndex (const library::Index& index, const kf::File& to)
 {
     to.getParentDirectory().createDirectory();
     const auto part = to.getSiblingFile (to.getFileName() + ".part");

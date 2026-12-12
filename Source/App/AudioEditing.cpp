@@ -5,6 +5,7 @@
 */
 
 #include "Controller.h"
+#include "OwnTypes.h"
 #include "TransientQuestion.h"
 #include "AudioFiles.h"
 
@@ -21,11 +22,11 @@ File Controller::fileOf (const Clip& c, bool rendered) const
     return File::isAbsolutePath (name) ? File (name) : projectFolder().getChildFile (name);
 }
 
-bool Controller::readAudio (const File& f, AudioBuffer<float>& out, double& rate)
+bool Controller::readAudio (const kf::File& f, AudioBuffer<float>& out, double& rate)
 {
     AudioFormatManager fm;
     fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (toJuce (f)));
     if (! r || r->lengthInSamples <= 0 || r->lengthInSamples > (int64) 48000 * 60 * 60) return false;
     out.setSize ((int) jlimit (1u, 2u, r->numChannels), (int) r->lengthInSamples);
     r->read (&out, 0, (int) r->lengthInSamples, 0, true, out.getNumChannels() > 1);
@@ -33,7 +34,7 @@ bool Controller::readAudio (const File& f, AudioBuffer<float>& out, double& rate
     return true;
 }
 
-bool Controller::editAudio (Id clipId, const String& label, int start, int end,
+bool Controller::editAudio (Id clipId, const kf::String& label, int start, int end,
                             std::function<void (AudioBuffer<float>&, int, int)> op)
 {
     const auto* cl = project.clip (clipId);

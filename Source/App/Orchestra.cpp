@@ -4,6 +4,7 @@
 // Quick Sample Record, loading and freezing as needed.
 
 #include "Controller.h"
+#include "OwnTypes.h"
 #include "Players.h"
 
 #include "AudioFiles.h"
@@ -91,7 +92,7 @@ void Controller::removeDuplicateNotes()
     say ("Removed " + String (gone) + (gone == 1 ? " duplicate note" : " duplicate notes") + ": each kept as one, the longest at the loudest.", false, true);
 }
 
-void Controller::renameTracks (const std::vector<Id>& ids, const String& base)
+void Controller::renameTracks (const std::vector<Id>& ids, const kf::String& base)
 {
     std::vector<Id> ordered;
     for (auto& t : project.tracks) if (std::find (ids.begin(), ids.end(), t.id) != ids.end()) ordered.push_back (t.id);
@@ -178,7 +179,7 @@ void Controller::carryOn()
 
 //==============================================================================
 // The harmony lane (0158).
-void Controller::typeChord (Tick start, Tick end, const String& name)
+void Controller::typeChord (Tick start, Tick end, const kf::String& name)
 {
     const auto text = name.trim().toStdString();
     if (! text.empty() && text != "auto" && ! chords::parse (text).valid())
@@ -321,7 +322,7 @@ File Controller::trackPresetsFolder() const
     return folder;
 }
 
-bool Controller::saveTrackPreset (const std::vector<Id>& ids, const File& f)
+bool Controller::saveTrackPreset (const std::vector<Id>& ids, const kf::File& f)
 {
     if (ids.empty()) { say ("Choose the tracks to keep as a preset first.", true); return false; }
     storeDeviceStates();
@@ -337,7 +338,7 @@ bool Controller::saveTrackPreset (const std::vector<Id>& ids, const File& f)
     return true;
 }
 
-bool Controller::loadTrackPreset (const File& f)
+bool Controller::loadTrackPreset (const kf::File& f)
 {
     std::vector<Track> tracks;
     std::vector<ArticulationMap> maps;
@@ -557,7 +558,7 @@ bool Controller::followSine (bool everyTrack, Id onlyTrack)
     return true;
 }
 
-bool Controller::rememberLibrarySettings (Id track, const String& library)
+bool Controller::rememberLibrarySettings (Id track, const kf::String& library)
 {
     if (library.trim().isEmpty() || ! project.track (track)) return false;
     auto db = libraryDatabase();
@@ -569,7 +570,7 @@ bool Controller::rememberLibrarySettings (Id track, const String& library)
     return true;
 }
 
-int Controller::importLibraryDatabase (const File& f)
+int Controller::importLibraryDatabase (const kf::File& f)
 {
     const auto from = librarydb::load (f.loadFileAsString().toStdString());
     if (from.entries.empty()) { say (f.getFileName() + " holds no library settings.", true); return 0; }
@@ -580,7 +581,7 @@ int Controller::importLibraryDatabase (const File& f)
     return n;
 }
 
-bool Controller::exportLibraryDatabase (const File& f)
+bool Controller::exportLibraryDatabase (const kf::File& f)
 {
     const auto db = libraryDatabase();
     if (db.entries.empty()) { say ("There are no library settings to share yet.", true); return false; }
@@ -619,7 +620,7 @@ bool writeWav (const File& f, const AudioBuffer<float>& audio, int samples, doub
 }
 } // namespace
 
-bool Controller::exportJob (const ExportJob& j, const File& folder)
+bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
 {
     folder.createDirectory();
     const String song = file != File() ? file.getFileNameWithoutExtension() : String ("Mix");
@@ -682,7 +683,7 @@ bool Controller::exportJob (const ExportJob& j, const File& folder)
                 for (auto& x : copy.tracks) x.solo = x.id == t->id;
                 for (auto& d : copy.master.devices) d.bypassed = true;
                 const auto out = sub.getChildFile (safeName (String (t->name)) + ".wav");
-                if (! engine.render (copy, projectFolder(), out, o, [] (float) { return true; }, error)) { ok = false; continue; }
+                if (! engine.render (copy, projectFolder(), toJuce (out), o, [] (float) { return true; }, error)) { ok = false; continue; }
                 AudioBuffer<float> stem;
                 double r2 = 0;
                 if (! readAudio (out, stem, r2)) continue;
@@ -702,7 +703,7 @@ bool Controller::exportJob (const ExportJob& j, const File& folder)
             std::vector<const float*> minus;
             for (int ch = 0; ch < sum.getNumChannels(); ++ch) minus.push_back (sum.getReadPointer (ch));
             audiotools::subtract (mix.getArrayOfWritePointers(), minus.data(), mix.getNumChannels(), mix.getNumSamples());
-            ok = writeWav (sub.getChildFile ("The Rest (Master and Shared Effects).wav"), mix, mix.getNumSamples(), rate, 32) && ok;
+            ok = writeWav (toJuce (sub.getChildFile ("The Rest (Master and Shared Effects).wav")), mix, mix.getNumSamples(), rate, 32) && ok;
             syncEngine();
             say (ok ? "Exported " + String (written) + " tracks and the rest into " + sub.getFileName() + ": played together, they're the mix exactly."
                     : "Some stems couldn't be exported. " + error, ! ok);
@@ -722,7 +723,7 @@ bool Controller::exportJob (const ExportJob& j, const File& folder)
             o.tail = 0;
             const auto tailed = folder.getChildFile (base + " (With Tail).wav");
             String error;
-            if (! engine.render (project, projectFolder(), tailed, o, [] (float) { return true; }, error)) { say ("The loop couldn't be exported. " + error, true); syncEngine(); return false; }
+            if (! engine.render (project, projectFolder(), toJuce (tailed), o, [] (float) { return true; }, error)) { say ("The loop couldn't be exported. " + error, true); syncEngine(); return false; }
             AudioBuffer<float> audio;
             double rate = 0;
             if (! readAudio (tailed, audio, rate)) { syncEngine(); return false; }
@@ -730,7 +731,7 @@ bool Controller::exportJob (const ExportJob& j, const File& folder)
             audiotools::foldTail (audio.getArrayOfWritePointers(), audio.getNumChannels(), audio.getNumSamples(), loopLength);
             const std::unordered_map<String, String> meta { { "NumSampleLoops", "1" }, { "Loop0Start", "0" },
                                                             { "Loop0End", String (loopLength - 1) }, { "Loop0Type", "0" } };
-            const bool ok = writeWav (folder.getChildFile (base + ".wav"), audio, loopLength, rate, j.bitDepth, meta);
+            const bool ok = writeWav (toJuce (folder.getChildFile (base + ".wav")), audio, loopLength, rate, j.bitDepth, meta);
             syncEngine();
             say (ok ? "Exported " + base + ".wav, a loop whose end runs into its start, and the range with its tail, for middleware that joins them itself."
                     : String ("The loop couldn't be written."), ! ok);
@@ -740,7 +741,7 @@ bool Controller::exportJob (const ExportJob& j, const File& folder)
     return false;
 }
 
-bool Controller::runExportQueue (const File& folder)
+bool Controller::runExportQueue (const kf::File& folder)
 {
     if (project.exportQueue.empty()) { say ("The export queue is empty: add the exports you want to do again first.", true); return false; }
     bool ok = true;
