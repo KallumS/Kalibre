@@ -64,6 +64,33 @@ None for layer 1: it's in use. Layer 2 (Kalibre's own nodes) will come behind
 | Nodes and connections held by Kalibre, no handover block | cancellation both ways | passes | not yet (layer 2) |
 | A change rebuilds only what it touched | KalibreBench, changes while playing | rebuilds all | not yet (layer 3) |
 
+## Layer 2, as planned (not begun)
+
+Kalibre holds the nodes and connections itself, and JUCE's graph is no longer
+used to play or to prepare. In steps, each tested before the next:
+
+1. **`OwnGraph`** (`Source/Engine`): the nodes (a processor, its id, whether
+   it's bypassed) and the connections, with the part of JUCE's graph that
+   `Engine.cpp` uses (about 30 places: add and remove a node, connect,
+   disconnect, find a node, list them, the graph's own inputs and outputs).
+   The engine talks to one interface both graphs give, so
+   `KALIBRE_OWN_GRAPH` picks which, and nothing else in the engine changes.
+2. **Preparing its own nodes**, on the message thread, before a plan that
+   plays them goes in; a node taken out is released and let go of only
+   once the audio thread has left the plan holding it, never on the audio
+   thread. No handover block: nothing is left for JUCE to let go of.
+3. **The plan from `OwnGraph`** through `shapeOf`, as now from JUCE's.
+4. **Delay lines kept across a change**, by connection, so a change made
+   while playing isn't heard (JUCE's graph empties them).
+5. **CI both ways**, as stage 1's own-way step: every app test again with
+   `KALIBRE_OWN_GRAPH=on`.
+
+Its parity list, all to pass both ways first: the cancellation tests
+(`TestNeutral.cpp`, a whole song, the Latency Test), bypass, sidechains,
+MIDI between tracks, the hardware insert playing alone (`runsAlone`),
+rendering only what's heard, plug-ins apart in it, a change while playing
+not heard, and KalibreBench's `audio.*` no worse.
+
 ## Measures
 
 KalibreBench's `audio.*` and `changes.*` (benchmark.md): layer 1 changes none
