@@ -1,4 +1,5 @@
 #include "VideoView.h"
+#include "OwnTypes.h"
 
 namespace kal
 {
@@ -66,7 +67,7 @@ void VideoView::timerCallback()
 void VideoView::paint (Graphics& g)
 {
     g.fillAll (theme::roll);
-    String note;
+    kf::String note;
     if (c.project.video.file.empty()) note = "No video yet: File > Import Video.";
    #if ! KALIBRE_VIDEO
     else note = "The video's picture is shown on the Mac and Windows; here only its sound plays.";
@@ -75,7 +76,7 @@ void VideoView::paint (Graphics& g)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font());
-        g.drawFittedText (note, getLocalBounds().reduced (20), Justification::centred, 2);
+        g.drawFittedText (toJuce (note), getLocalBounds().reduced (20), Justification::centred, 2);
     }
 }
 

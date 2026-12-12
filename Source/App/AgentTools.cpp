@@ -805,7 +805,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
         return c.applyLibrarySettings (t->id, false) ? Reply::ok (c.message.toStdString()) : Reply::fail (c.message.toStdString());
     });
 
-    tool ("save_template", "Keeps the song's tracks, plug-ins and routing as a template (kf::File > New from Template), without its music "
+    tool ("save_template", "Keeps the song's tracks, plug-ins and routing as a template (File > New from Template), without its music "
                            "unless `with_music`.",
           object ({ { "name", text ("The template's name.") }, { "with_music", flag ("Keep the clips too.") } }, { "name" }), [&c] (const json& a)
     {

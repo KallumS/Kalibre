@@ -1,4 +1,5 @@
 #include "PatternEditors.h"
+#include "OwnTypes.h"
 
 #include "Harmony.h"
 #include "Ideas.h"
@@ -13,7 +14,7 @@ static void optionMenu (theme::HouseButton& b, noteopt::Kind now, std::function<
     PopupMenu m;
     noteopt::addTo (m, now, [&b, pick] (noteopt::Kind k)
     {
-        b.setButtonText (noteopt::name (k) + String::fromUTF8 (" \xe2\x96\xbe"));
+        b.setButtonText (noteopt::name (k) + juce::String::fromUTF8 (" \xe2\x96\xbe"));
         b.setTip (noteopt::tip (k));
         b.setSize (b.idealWidth (theme::smallControl), b.getHeight());   // the new name, whole
         if (auto* parent = b.getParentComponent()) parent->resized();     // what's beside it moves along
@@ -25,13 +26,13 @@ static void optionMenu (theme::HouseButton& b, noteopt::Kind now, std::function<
 //==============================================================================
 FeelControls::FeelControls()
 {
-    auto setUp = [this] (Slider& s, double lo, double hi, const String& name, const String& tip)
+    auto setUp = [this] (Slider& s, double lo, double hi, const kf::String& name, const kf::String& tip)
     {
         s.setSliderStyle (Slider::LinearHorizontal);
         s.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
         s.setRange (lo, hi, 1.0);
-        s.setTitle (name);
-        s.setTooltip (tip);
+        s.setTitle (toJuce (name));
+        s.setTooltip (toJuce (tip));
         s.onDragStart = [this] { if (began) began(); };
         s.onValueChange = [this] { repaint(); if (changed) changed (swing.getValue() / 100.0, gate.getValue() / 100.0); };
         s.onDragEnd = [this] { if (ended) ended(); };
@@ -69,7 +70,7 @@ void FeelControls::paint (Graphics& g)
         g.setColour (theme::textSecondary);
         g.drawText (s->getTitle(), Rectangle<int> (s->getX() - labelWidth(), 0, labelWidth() - theme::px (4), getHeight()), Justification::centredRight, false);
         g.setColour (theme::text);
-        g.drawText (String (roundToInt (s->getValue())) + "%", Rectangle<int> (s->getRight() + theme::px (4), 0, valueWidth(), getHeight()), Justification::centredLeft, false);
+        g.drawText (juce::String (roundToInt (s->getValue())) + "%", Rectangle<int> (s->getRight() + theme::px (4), 0, valueWidth(), getHeight()), Justification::centredLeft, false);
     }
 }
 
@@ -92,11 +93,11 @@ static void setStepValue (patterns::Step& s, noteopt::Kind k, double v)
 // A drag of `dy` pixels up, in the option's own units: its whole range over 127 pixels.
 static double perPixel (noteopt::Kind k) { return (noteopt::highest (k) - noteopt::lowest (k)) / 127.0; }
 
-static void emptyMessage (Graphics& g, Rectangle<int> r, const String& text)
+static void emptyMessage (Graphics& g, Rectangle<int> r, const kf::String& text)
 {
     g.setColour (theme::textSecondary);
     g.setFont (theme::font());
-    g.drawFittedText (text, r.reduced (20), Justification::centred, 3);
+    g.drawFittedText (toJuce (text), r.reduced (20), Justification::centred, 3);
 }
 
 // The step of a pattern `steps` long being played in the chosen clip, or -1.
@@ -181,7 +182,7 @@ void DrumGrid::read()
     feel.set (clip->drumsFeel);
 }
 
-void DrumGrid::write (const String& label)
+void DrumGrid::write (const juce::String& label)
 {
     const Id id = c.selectedClip;
     auto g = grid;
@@ -210,10 +211,10 @@ void DrumGrid::resized()
 // A new idea number each click (decision 0062): Good Idea's numbers run 1 to 99,999.
 static int newSeed() { return Random::getSystemRandom().nextInt (ideas::maxSeed) + 1; }
 
-static String said (const ideas::Idea& idea)
+static kf::String said (const ideas::Idea& idea)
 {
-    String s = "Random: " + String (idea.name);
-    if (! idea.summary.empty()) s << " (" << String (idea.summary).replace ("  /  ", ", ") << ")";
+    kf::String s = "Random: " + kf::String (idea.name);
+    if (! idea.summary.empty()) s << " (" << kf::String (idea.summary).replace ("  /  ", ", ") << ")";
     return s + ". Click Random again for another.";
 }
 
@@ -248,7 +249,7 @@ void DrumGrid::random()
     for (int tries = 0; tries < 20; ++tries)
     {
         idea = ideas::drums (bars, meter.numerator, meter.denominator, newSeed());
-        if (! idea.error.empty()) { c.say ("Good Idea's engine failed: " + String (idea.error), true); return; }
+        if (! idea.error.empty()) { c.say ("Good Idea's engine failed: " + kf::String (idea.error), true); return; }
         MidiData made;
         for (auto n : idea.notes)
         {
@@ -472,7 +473,7 @@ void StepSequencer::read()
     feel.set (clip->stepsFeel);
 }
 
-void StepSequencer::write (const String& label)
+void StepSequencer::write (const juce::String& label)
 {
     const Id id = c.selectedClip;
     auto s = seq;
@@ -510,7 +511,7 @@ void StepSequencer::random()
     const auto& meter = c.project.tempo.meterAt (clip->start);
     const int bars = jlimit (1, 4, (int) (seq.stepTicks * (Tick) seq.steps.size() / jmax<Tick> (1, meter.barTicks())));
     const auto idea = ideas::motif (c.project.scale, bars, meter.numerator, meter.denominator, newSeed());
-    if (! idea.error.empty()) { c.say ("Good Idea's engine failed: " + String (idea.error), true); return; }
+    if (! idea.error.empty()) { c.say ("Good Idea's engine failed: " + kf::String (idea.error), true); return; }
     // Moved by whole octaves to where the track already plays: a bass's tune stays
     // down with the bass (the UAT). Its other notes, not the steps about to be replaced.
     std::vector<int> tune, track;
@@ -596,7 +597,7 @@ void StepSequencer::paint (Graphics& g)
                 g.drawText (noteopt::format (kind, stepValue (s, kind)), bar.withTrimmedBottom (4).toNearestInt().removeFromBottom (16), Justification::centred, false);
             }
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (String (harmony::noteName (scale, s.pitch)), bar.removeFromTop (16).toNearestInt(), Justification::centred, false);
+            g.drawText (juce::String (harmony::noteName (scale, s.pitch)), bar.removeFromTop (16).toNearestInt(), Justification::centred, false);
             if (s.tie)
             {
                 g.setColour (theme::accent);
@@ -605,7 +606,7 @@ void StepSequencer::paint (Graphics& g)
         }
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (String (i + 1), cell.toNearestInt().removeFromTop (14), Justification::centred, false);
+        g.drawText (juce::String (i + 1), cell.toNearestInt().removeFromTop (14), Justification::centred, false);
     }
 }
 
@@ -762,16 +763,16 @@ void EuclidEditor::build()
     {
         auto& r = *rp;
         for (auto& k : kit) if (k.pitch == r.pitch) r.name = k.name;
-        if (r.name.isEmpty()) r.name = "Note " + String (r.pitch);
+        if (r.name.isEmpty()) r.name = "Note " + juce::String (r.pitch);
         if (! r.stepsKnob)
         {
-            auto make = [this, &r] (int lo, int hi, int value, const String& name)
+            auto make = [this, &r] (int lo, int hi, int value, const kf::String& name)
             {
                 auto s = std::make_unique<Slider> (Slider::RotaryHorizontalVerticalDrag, Slider::TextBoxBelow);
                 s->setRange (lo, hi, 1);
                 s->setValue (value, dontSendNotification);
-                s->setTitle (name);
-                s->setTooltip (name);
+                s->setTitle (toJuce (name));
+                s->setTooltip (toJuce (name));
                 s->setTextBoxStyle (Slider::TextBoxBelow, false, theme::px (40), theme::px (16));
                 s->onDragEnd = [this, &r] { apply (r); };
                 s->onValueChange = [this, &r] { r.steps = (int) r.stepsKnob->getValue(); r.pulses = jmin ((int) r.pulsesKnob->getValue(), r.steps); r.rotation = (int) r.rotationKnob->getValue(); repaint(); };
@@ -830,7 +831,7 @@ patterns::Grid EuclidEditor::gridFor (const Row& r, const PatternFeel& f) const
     return one;
 }
 
-void EuclidEditor::applyAll (const String& label)
+void EuclidEditor::applyAll (const juce::String& label)
 {
     const Id id = c.selectedClip;
     const auto* clip = c.project.clip (id);

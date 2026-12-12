@@ -1,4 +1,5 @@
 #include "Theme.h"
+#include "OwnTypes.h"
 #include "PluginClip.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -212,22 +213,22 @@ void drawFocusRing (Graphics& g, Rectangle<float> area, float radius)
     g.drawRoundedRectangle (area.reduced (w * 0.5f), radius, w);
 }
 
-String wrapTip (const String& text)
+juce::String wrapTip (const juce::String& text)
 {
     StringArray lines;
-    for (auto& paragraph : StringArray::fromLines (text))
+    for (auto& paragraph : StringArray::fromLines (toJuce (text)))
     {
-        String line;
+        kf::String line;
         for (auto& word : StringArray::fromTokens (paragraph, " ", ""))
         {
             if (line.isNotEmpty() && line.length() + 1 + word.length() > tooltipColumns)
             {
-                lines.add (line);
+                lines.add (toJuce (line));
                 line.clear();
             }
             line << (line.isEmpty() ? "" : " ") << word;
         }
-        lines.add (line);
+        lines.add (toJuce (line));
     }
     return lines.joinIntoString ("\n");
 }
@@ -395,7 +396,7 @@ void LookAndFeel::drawPopupMenuBackgroundWithOptions (Graphics& g, int w, int h,
     g.drawRect (0, 0, w, h, 1);
 }
 
-Font LookAndFeel::getMenuBarFont (MenuBarComponent&, int, const String&) { return font(); }
+Font LookAndFeel::getMenuBarFont (MenuBarComponent&, int, const juce::String&) { return font(); }
 
 void LookAndFeel::drawMenuBarBackground (Graphics& g, int w, int h, bool, MenuBarComponent&)
 {
@@ -404,7 +405,7 @@ void LookAndFeel::drawMenuBarBackground (Graphics& g, int w, int h, bool, MenuBa
     g.fillRect (0, h - 1, w, 1);
 }
 
-void LookAndFeel::drawMenuBarItem (Graphics& g, int w, int h, int, const String& t, bool over, bool open, bool,
+void LookAndFeel::drawMenuBarItem (Graphics& g, int w, int h, int, const juce::String& t, bool over, bool open, bool,
                                    MenuBarComponent& bar)
 {
     if (open || over)
@@ -417,17 +418,17 @@ void LookAndFeel::drawMenuBarItem (Graphics& g, int w, int h, int, const String&
     g.drawFittedText (t, 0, 0, w, h, Justification::centred, 1);
 }
 
-static TextLayout layoutTip (const String& t)
+static TextLayout layoutTip (const kf::String& t)
 {
     AttributedString s;
     s.setJustification (Justification::topLeft);
-    s.append (t, font(), text);
+    s.append (toJuce (t), font(), text);
     TextLayout layout;
     layout.createLayoutWithBalancedLineLengths (s, 10000.0f);
     return layout;
 }
 
-Rectangle<int> LookAndFeel::getTooltipBounds (const String& tip, Point<int> pos, Rectangle<int> parent)
+Rectangle<int> LookAndFeel::getTooltipBounds (const juce::String& tip, Point<int> pos, Rectangle<int> parent)
 {
     const auto layout = layoutTip (tip);
     const auto w = (int) std::ceil (layout.getWidth()) + 20;
@@ -436,7 +437,7 @@ Rectangle<int> LookAndFeel::getTooltipBounds (const String& tip, Point<int> pos,
                            pos.y > parent.getCentreY() ? pos.y - (h + 6) : pos.y + 6, w, h).constrainedWithin (parent);
 }
 
-void LookAndFeel::drawTooltip (Graphics& g, const String& t, int w, int h)
+void LookAndFeel::drawTooltip (Graphics& g, const juce::String& t, int w, int h)
 {
     const auto bounds = Rectangle<int> (w, h).toFloat();
     g.setColour (raised);
@@ -569,7 +570,7 @@ void LookAndFeel::drawTextEditorOutline (Graphics& g, int w, int h, TextEditor& 
 }
 
 //==============================================================================
-HouseButton::HouseButton (const String& label, const String& tip, bool toggles) : TextButton (label)
+HouseButton::HouseButton (const juce::String& label, const juce::String& tip, bool toggles) : TextButton (label)
 {
     setMouseClickGrabsKeyboardFocus (false);
     setWantsKeyboardFocus (true);
@@ -577,7 +578,7 @@ HouseButton::HouseButton (const String& label, const String& tip, bool toggles) 
     setTip (tip.isEmpty() ? label : tip);
 }
 
-void HouseButton::setTip (const String& tip)
+void HouseButton::setTip (const juce::String& tip)
 {
     setTooltip (wrapTip (tip));
     setDescription (tip);

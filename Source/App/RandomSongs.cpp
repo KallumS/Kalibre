@@ -275,7 +275,7 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
         return true;
     }
 
-    // A new song, as kf::File > New is: the one before was saved or let go of first.
+    // A new song, as File > New is: the one before was saved or let go of first.
     engine.stop();
     engine.newSong();
     project = std::move (p);

@@ -9,6 +9,7 @@
 #pragma once
 
 #include "Controller.h"
+#include "Text.h"
 
 namespace kal
 {
@@ -25,6 +26,6 @@ struct TransientSource
 // Editor counts the hits (the UAT).
 juce::String clipsForHits (int clips, int hits);
 
-void askTransients (Controller&, const juce::String& title, std::vector<TransientSource>, std::function<void (double sensitivity)> go);
+void askTransients (Controller&, const kf::String& title, std::vector<TransientSource>, std::function<void (double sensitivity)> go);
 
 } // namespace kal

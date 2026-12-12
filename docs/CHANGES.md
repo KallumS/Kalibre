@@ -11,6 +11,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- The rest of the views (the arrangement, the browser, the device rack,
+  the library, the mixer, the menus, the plug-in manager and the others)
+  keep their own text in Kalibre's types, converted only where JUCE draws
+  it (stage 3 layer 6, the views' second pass, by hand).
+- Words on screen that the conversion had changed put back: the File menu
+  was named "kf::File", and so were hints such as "File > New from
+  Template" in the message line, the agents' tools, the video view and the
+  backup and tempo dialogs.
 - Some of the views (the arrangement's tools, CC lanes, meters, notation,
   the Note Splitter, the piano roll's tools, the settings windows) keep
   their own text in Kalibre's types, converted only where JUCE draws it

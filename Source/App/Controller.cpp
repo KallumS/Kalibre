@@ -751,7 +751,7 @@ kf::String Controller::infoLine() const
     return {};
 }
 
-void Controller::scanPlugins (std::vector<std::pair<juce::String, juce::String>> files)
+void Controller::scanPlugins (std::vector<std::pair<kf::String, kf::String>> files)
 {
     auto& pm = engine.plugins();
     if (pm.scanning()) { say ("Plug-ins are being scanned already."); return; }
@@ -761,8 +761,10 @@ void Controller::scanPlugins (std::vector<std::pair<juce::String, juce::String>>
         if (p >= 1.0f) say ("Scan finished: " + what + ".", what.contains ("Turned off") || what.contains ("couldn't"));
         else say ("Scanning plug-ins, " + kf::String (roundToInt (p * 100)) + "%: " + what);
     };
-    if (files.empty()) pm.scan (progress);
-    else pm.rescan (files, progress);
+    if (files.empty()) { pm.scan (progress); return; }
+    std::vector<std::pair<juce::String, juce::String>> theirs;   // the plug-in manager's, JUCE's for now
+    for (auto& [format, file] : files) theirs.push_back ({ toJuce (format), toJuce (file) });
+    pm.rescan (theirs, progress);
 }
 
 void Controller::dismiss()
@@ -1436,7 +1438,7 @@ bool Controller::open (const kf::File& f)
     // Files that have moved since (decision 0041).
     if (const auto missing = missingFiles(); ! missing.empty())
         say ("Opened " + f.getFileNameWithoutExtension() + ". " + kf::String ((int) missing.size()) + (missing.size() == 1 ? " audio file is" : " audio files are")
-             + " missing: kf::File > Relink Missing Files finds them in a folder.", true);
+             + " missing: File > Relink Missing Files finds them in a folder.", true);
     return true;
 }
 

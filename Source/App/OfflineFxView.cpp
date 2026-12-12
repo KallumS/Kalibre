@@ -1,4 +1,5 @@
 #include "OfflineFxView.h"
+#include "OwnTypes.h"
 
 namespace kal
 {
@@ -28,8 +29,8 @@ void OfflineFxView::open (Id clipId)
     for (auto& d : cl->offlineFx.chain)
     {
         auto slot = std::make_unique<Slot>();
-        slot->name = String (d.plugin.name);
-        String error;
+        slot->name = juce::String (d.plugin.name);
+        juce::String error;   // the plug-in manager's, JUCE's for now
         slot->plugin = c.engine.plugins().create (d.plugin, rate, 512, error);
         if (slot->plugin)
         {
@@ -94,7 +95,7 @@ void OfflineFxView::paint (Graphics& g)
     const auto* cl = c.project.clip (clip);
     g.setColour (theme::text);
     g.setFont (theme::font (theme::bodyPoints, true));
-    g.drawText ("Offline effects of " + (cl ? String (cl->name.empty() ? "the clip" : cl->name) : String ("the clip")),
+    g.drawText ("Offline effects of " + (cl ? juce::String (cl->name.empty() ? "the clip" : cl->name) : juce::String ("the clip")),
                 getLocalBounds().removeFromTop (theme::px (32)).reduced (theme::px (10), 0), Justification::centredLeft, true);
     g.setFont (theme::font (theme::smallPoints));
     g.setColour (theme::textSecondary);

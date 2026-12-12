@@ -1,4 +1,5 @@
 #include "ToolPicker.h"
+#include "OwnTypes.h"
 
 using namespace juce;
 
@@ -214,29 +215,29 @@ void ToolBox::paint (Graphics& g)
         const auto ink = on ? theme::ink : theme::text;
         const float icon = (float) theme::px (22);
         toolicons::draw (g, tool, Rectangle<float> (cell.getCentreX() - icon / 2, cell.getY() + (float) theme::px (6), icon, icon), ink);
-        String name (info.name);
+        kf::String name (info.name);
         if (! info.modes.empty()) name << ui::u8 (" \xe2\x96\xbe");
         g.setColour (ink);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (name, cell.withTop (cell.getY() + (float) theme::px (32)).toNearestInt(), Justification::centredTop, true);
+        g.drawText (toJuce (name), cell.withTop (cell.getY() + (float) theme::px (32)).toNearestInt(), Justification::centredTop, true);
     }
     // What the tool under the pointer does (or the one in use), and its mode.
     const auto tool = hovered >= 0 ? shown[(size_t) hovered] : state.tool;
     const auto& info = tools::info (tool);
-    String help (info.help);
+    kf::String help (info.help);
     if (! info.modes.empty())
     {
         const auto& mode = info.modes[(size_t) state.modeOf (tool)];
-        help = String (mode.name) + ": " + String (mode.help);
+        help = kf::String (mode.name) + ": " + kf::String (mode.help);
         if (tool == state.tool) help << " Click it again for its other modes.";
-        else if (hovered >= 0) help = String (info.help) + " Right-click for its modes.";
+        else if (hovered >= 0) help = kf::String (info.help) + " Right-click for its modes.";
     }
     auto text = getLocalBounds().removeFromBottom (helpHeight()).reduced (theme::px (10), theme::px (4));
     g.setColour (theme::rule);
     g.fillRect (text.getX(), text.getY() - theme::px (2), text.getWidth(), 1);
     g.setColour (theme::textOnRaised);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawFittedText (help, text, Justification::centredLeft, 2, 1.0f);
+    g.drawFittedText (toJuce (help), text, Justification::centredLeft, 2, 1.0f);
 }
 
 void ToolBox::mouseMove (const MouseEvent& e)

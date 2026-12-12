@@ -1,6 +1,7 @@
 // Kalibre: the app, its one window, and opening projects from the Finder.
 
 #include "CrashReports.h"
+#include "OwnTypes.h"
 #include "MainComponent.h"
 #include "MainWindow.h"
 #include "PluginClip.h"
@@ -22,11 +23,11 @@ using namespace juce;
 class Application : public JUCEApplication
 {
 public:
-    const String getApplicationName() override { return "Kalibre"; }
-    const String getApplicationVersion() override { return KALIBRE_VERSION; }
+    const juce::String getApplicationName() override { return "Kalibre"; }
+    const juce::String getApplicationVersion() override { return KALIBRE_VERSION; }
     bool moreThanOneInstanceAllowed() override { return false; }
 
-    void initialise (const String& commandLine) override
+    void initialise (const juce::String& commandLine) override
     {
         useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
         // A crash leaves a report of where (decision 0073); the last start's is told of below.
@@ -59,12 +60,12 @@ public:
        #endif
         if (error.isNotEmpty()) controller->say ("The audio device didn't start: " + error + " Choose one under Audio in the browser.", true);
         else if (plugins->known().getNumTypes() == 0)
-            controller->say ("Welcome. Kalibre hasn't looked for your plug-ins yet: choose Plug-in Manager from " + String (ui::words().settingsMenu) + " and click Scan for New Plug-ins.");
+            controller->say ("Welcome. Kalibre hasn't looked for your plug-ins yet: choose Plug-in Manager from " + kf::String (ui::words().settingsMenu) + " and click Scan for New Plug-ins.");
         else if (! uninstalled.isEmpty())
             controller->say ("Taken off the plug-in list, as they're no longer installed: " + uninstalled.joinIntoString (", ") + ".");
         else if (plugins->needingAnotherLook() > 0)
             controller->say ("Kalibre now opens each plug-in as it scans, to learn which send MIDI (Riffer, Scaler) and file them as MIDI effects. "
-                             "Choose Plug-in Manager from " + String (ui::words().settingsMenu) + " and click Scan for New Plug-ins: it looks at yours again.");
+                             "Choose Plug-in Manager from " + kf::String (ui::words().settingsMenu) + " and click Scan for New Plug-ins: it looks at yours again.");
         else if (! plugins->blocked().empty())
         {
             // Left by the old scanner, which crashed with the plug-in (decision 0047).
@@ -72,11 +73,11 @@ public:
             for (auto& b : plugins->blocked()) crashed += b.detail == "it closed Kalibre while being scanned" ? 1 : 0;
             if (crashed > 0)
                 controller->say ("A plug-in closed Kalibre while it was being scanned. It's turned off now, and scans look at each plug-in "
-                                 "in a helper, so a crash can't close Kalibre again. " + String (platform::inSettings ("Plug-in Manager")) + " shows it.");
+                                 "in a helper, so a crash can't close Kalibre again. " + kf::String (platform::inSettings ("Plug-in Manager")) + " shows it.");
         }
         // Taking a plug-in's picture when it happened (0138): that plug-in is left out from now on.
         const auto photographing = pictures::Taker::closedKalibre();
-        const auto during = photographing.isEmpty() ? String()
+        const auto during = photographing.isEmpty() ? kf::String()
                           : " It was taking the picture of " + photographing + ", which Take Pictures leaves out from now on.";
         if (! unread.isEmpty())
         {
@@ -87,7 +88,7 @@ public:
         else if (lastStart)
             controller->say ("Kalibre quit unexpectedly last time, and no report of it was found." + during
                              + " File > Open a Backup has your song from up to 15 minutes before.", true);
-        const auto file = File::getCurrentWorkingDirectory().getChildFile (commandLine.unquoted());
+        const auto file = kf::File::getCurrentWorkingDirectory().getChildFile (commandLine.unquoted());
         if (commandLine.isNotEmpty() && file.hasFileExtension ("kalibre")) controller->open (file);
     }
 
@@ -113,9 +114,9 @@ public:
         window->content->checkSaved ([] { JUCEApplication::getInstance()->quit(); });
     }
 
-    void anotherInstanceStarted (const String& commandLine) override
+    void anotherInstanceStarted (const juce::String& commandLine) override
     {
-        const File f (commandLine.unquoted());
+        const kf::File f (commandLine.unquoted());
         if (f.hasFileExtension ("kalibre") && window)
             window->content->checkSaved ([this, f] { controller->open (f); });
     }

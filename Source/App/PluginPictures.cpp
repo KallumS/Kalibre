@@ -1,4 +1,5 @@
 #include "PluginPictures.h"
+#include "OwnTypes.h"
 #include "Folders.h"
 #include "Editors.h"
 #include "PluginApart.h"
@@ -10,9 +11,9 @@ using namespace juce;
 
 namespace
 {
-File& folderOverride()
+kf::File& folderOverride()
 {
-    static File f;
+    static kf::File f;
     return f;
 }
 
@@ -22,8 +23,8 @@ File& folderOverride()
 struct Cache
 {
     struct Entry { Image image; uint32 used = 0; };
-    std::map<String, Entry> images;     // by file
-    std::map<String, bool> exists;      // by file
+    std::map<kf::String, Entry> images;     // by file
+    std::map<kf::String, bool> exists;      // by file
     uint32 clock = 0;
 };
 Cache& cache()
@@ -48,12 +49,12 @@ Image smaller (const Image& img, int widest, int tallest)
                          Graphics::highResamplingQuality);
 }
 // Written beside, then moved over: a picture half written is never shown.
-bool write (const Image& picture, const File& f)
+bool write (const Image& picture, const kf::File& f)
 {
     const auto temp = f.getSiblingFile (f.getFileNameWithoutExtension() + ".writing");
     temp.deleteFile();
     {
-        FileOutputStream out (temp);
+        FileOutputStream out (toJuce (temp));
         PNGImageFormat png;
         if (! out.openedOk() || ! png.writeImageToStream (picture, out)) { temp.deleteFile(); return false; }
     }
@@ -62,25 +63,25 @@ bool write (const Image& picture, const File& f)
 }
 } // namespace
 
-File folder()
+juce::File folder()
 {
-    if (folderOverride() != File()) return folderOverride();
+    if (folderOverride() != kf::File()) return toJuce (folderOverride());
     return kf::folders::support().getChildFile ("Plug-in Pictures");
 }
 
-void setFolder (const File& f)
+void setFolder (const kf::File& f)
 {
     folderOverride() = f;
     cache() = {};
 }
 
-File fileFor (const String& name, const String& maker)
+juce::File fileFor (const kf::String& name, const kf::String& maker)
 {
-    const auto base = (maker.trim().isNotEmpty() ? maker.trim() + " - " : String()) + name.trim();
-    return folder().getChildFile (File::createLegalFileName (base) + ".png");
+    const auto base = (maker.trim().isNotEmpty() ? maker.trim() + " - " : kf::String()) + name.trim();
+    return folder().getChildFile (toJuce (kf::File::createLegalFileName (base) + ".png"));
 }
 
-File fileFor (const PluginDescription& d) { return fileFor (d.name, d.manufacturerName); }
+juce::File fileFor (const PluginDescription& d) { return fileFor (d.name, d.manufacturerName); }
 
 bool has (const PluginDescription& d)
 {
@@ -202,11 +203,11 @@ struct Taker::Current
 
 namespace
 {
-File marker() { return folder().getChildFile ("Taking.txt"); }
-File skippedFile() { return folder().getChildFile ("Skipped.txt"); }
-String& lastCrashName()
+kf::File marker() { return folder().getChildFile ("Taking.txt"); }
+kf::File skippedFile() { return folder().getChildFile ("Skipped.txt"); }
+kf::String& lastCrashName()
 {
-    static String n;
+    static kf::String n;
     return n;
 }
 
@@ -214,12 +215,12 @@ String& lastCrashName()
 void noteLastCrash()
 {
     if (! marker().existsAsFile()) return;
-    const auto id = StringArray::fromLines (marker().loadFileAsString())[0].trim();
+    const auto id = StringArray::fromLines (toJuce (marker().loadFileAsString()))[0].trim();
     // Its name, for the message line as Kalibre starts.
-    lastCrashName() = StringArray::fromLines (marker().loadFileAsString())[1].trim();
+    lastCrashName() = StringArray::fromLines (toJuce (marker().loadFileAsString()))[1].trim();
     marker().deleteFile();
     if (id.isEmpty()) return;
-    auto all = StringArray::fromLines (skippedFile().loadFileAsString());
+    auto all = StringArray::fromLines (toJuce (skippedFile().loadFileAsString()));
     all.removeEmptyStrings();
     all.addIfNotAlreadyThere (id);
     skippedFile().replaceWithText (all.joinIntoString ("\n") + "\n");
@@ -229,17 +230,17 @@ void noteLastCrash()
 StringArray Taker::skipped()
 {
     noteLastCrash();
-    auto all = StringArray::fromLines (skippedFile().loadFileAsString());
+    auto all = StringArray::fromLines (toJuce (skippedFile().loadFileAsString()));
     all.removeEmptyStrings();
     return all;
 }
 
-String Taker::closedKalibre()
+juce::String Taker::closedKalibre()
 {
     noteLastCrash();
     auto n = lastCrashName();
     lastCrashName() = {};
-    return n;
+    return toJuce (n);
 }
 
 Taker::Taker (PluginManager& pm, double sampleRate) : plugins (pm), rate (sampleRate > 0 ? sampleRate : 48000.0) {}
@@ -334,12 +335,12 @@ void Taker::next()
     marker().replaceWithText (desc.createIdentifierString() + "\n" + desc.name + "\n");
     current = std::make_unique<Current>();
     current->desc = desc;
-    String error;
+    juce::String error;   // the plug-in manager's, JUCE's for now
     current->instance = plugins.create (PluginManager::refFor (desc), rate, 512, error);
     if (! current->instance)
     {
         ++summary.failed;
-        summary.problems.add (desc.name + ": " + (error.isNotEmpty() ? error : String ("it didn't open")));
+        summary.problems.add (desc.name + ": " + (error.isNotEmpty() ? error : juce::String ("it didn't open")));
         current.reset();
         marker().deleteFile();
         startTimer (10);

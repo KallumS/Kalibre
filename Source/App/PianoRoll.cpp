@@ -1,4 +1,5 @@
 #include "PianoRoll.h"
+#include "OwnTypes.h"
 #include "ByLength.h"
 #include "ToolPicker.h"
 
@@ -237,7 +238,7 @@ void PianoRoll::paint (Graphics& g)
         }
         g.setColour (theme::text);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (String (bar + 1), (int) ((float) keyboardWidth() + timeline.x (start)) + 3, 0, 40, rulerHeight(), Justification::centredLeft, false);
+        g.drawText (juce::String (bar + 1), (int) ((float) keyboardWidth() + timeline.x (start)) + 3, 0, 40, rulerHeight(), Justification::centredLeft, false);
     }
     g.setColour (theme::ground);
     g.fillRect (0, 0, keyboardWidth(), rulerHeight());
@@ -302,20 +303,20 @@ void PianoRoll::paint (Graphics& g)
             if (const auto tone = shownTones.find (n.id); c.showChordTones && tone != shownTones.end() && r.getWidth() > 14 && rowHeight >= 9)
             {
                 g.setFont (theme::font (jmin (10.0f, rowHeight - 2)));
-                const auto label = String (tone->second);
-                badgeWidth = jmin (r.getWidth() - 2, (float) GlyphArrangement::getStringWidthInt (g.getCurrentFont(), label) + 6.0f);
+                const auto label = kf::String (tone->second);
+                badgeWidth = jmin (r.getWidth() - 2, (float) GlyphArrangement::getStringWidthInt (g.getCurrentFont(), toJuce (label)) + 6.0f);
                 auto badge = Rectangle<float> (r.getRight() - badgeWidth - 1, r.getY() + 1, badgeWidth, r.getHeight() - 2);
                 g.setColour (theme::ground);   // words are 7:1 on the ground in every theme
                 g.fillRoundedRectangle (badge, 2.0f);
                 const bool extension = label.containsAnyOf ("19") || label.startsWith ("#1") || label == "6";
                 g.setColour (extension ? theme::textSecondary : theme::text);
-                g.drawText (label, badge.toNearestInt(), Justification::centred, false);
+                g.drawText (toJuce (label), badge.toNearestInt(), Justification::centred, false);
             }
             if (rowHeight >= 11 && r.getWidth() - badgeWidth > 26)
             {
                 g.setColour (hollow ? theme::text : theme::ink);
                 g.setFont (theme::font (jmin (11.0f, rowHeight - 2)));
-                g.drawText (String (harmony::noteName (scale, shown.pitch)), r.withTrimmedRight (badgeWidth).reduced (3, 0).toNearestInt(), Justification::centredLeft, false);
+                g.drawText (juce::String (harmony::noteName (scale, shown.pitch)), r.withTrimmedRight (badgeWidth).reduced (3, 0).toNearestInt(), Justification::centredLeft, false);
             }
             if (moving && preview.action == roll::Action::CopyNotes) {}
         }
@@ -502,7 +503,7 @@ void PianoRoll::paint (Graphics& g)
                     g.fillRoundedRectangle (r, 3.0f);
                     g.setColour (theme::text);
                 }
-                g.drawFittedText (String (art.name), r.toNearestInt().reduced (3, 0), Justification::centredLeft, 1, 0.6f);
+                g.drawFittedText (juce::String (art.name), r.toNearestInt().reduced (3, 0), Justification::centredLeft, 1, 0.6f);
             }
         }
     }
@@ -528,7 +529,7 @@ void PianoRoll::paint (Graphics& g)
         {
             g.setColour (black ? theme::text : theme::ink);
             g.setFont (theme::font (jmin (11.0f, rowHeight)));
-            g.drawText (String (harmony::noteName (scale, p)), Rectangle<float> (2.0f, y, (float) keyboardWidth() - 6, rowHeight).toNearestInt(), Justification::centredRight, false);
+            g.drawText (juce::String (harmony::noteName (scale, p)), Rectangle<float> (2.0f, y, (float) keyboardWidth() - 6, rowHeight).toNearestInt(), Justification::centredRight, false);
         }
     }
     g.restoreState();
@@ -761,7 +762,7 @@ void PianoRoll::setVelocityAt (const MouseEvent& e)
     repaint();
 }
 
-String PianoRoll::laneName() const
+juce::String PianoRoll::laneName() const
 {
     switch (laneKind)
     {
@@ -776,7 +777,7 @@ String PianoRoll::laneName() const
         case 200: return "Note Bend (MPE)";
         case 201: return "Note Pressure (MPE)";
         case 202: return "Note Slide (MPE)";
-        default:  return "CC " + String (laneKind);
+        default:  return "CC " + juce::String (laneKind);
     }
 }
 
@@ -847,7 +848,7 @@ void PianoRoll::laneMenu()
     PopupMenu more;
     for (int cc = 0; cc < 128; ++cc)
         if (cc != 1 && cc != 2 && cc != 7 && cc != 11 && cc != 64)
-            more.addItem ("CC " + String (cc), true, laneKind == cc, [this, cc] { laneKind = cc; repaint(); });
+            more.addItem ("CC " + juce::String (cc), true, laneKind == cc, [this, cc] { laneKind = cc; repaint(); });
     m.addSubMenu ("Other Controllers", more);
     // Each note's own expression, for MPE tracks (decision 0042).
     m.addSeparator();
@@ -879,8 +880,8 @@ PopupMenu PianoRoll::articulationMenu()
     StringArray inSong;
     for (auto& map : c.project.articulationMaps)
     {
-        inSong.add (String (map.name));
-        maps.addItem (String (map.name), can, t && t->articulationMap == map.id, [this, track, map]
+        inSong.add (juce::String (map.name));
+        maps.addItem (juce::String (map.name), can, t && t->articulationMap == map.id, [this, track, map]
         {
             c.useArticulationMap (track, map);
             resized();
@@ -891,10 +892,10 @@ PopupMenu PianoRoll::articulationMenu()
     Folder top;
     for (auto& map : c.articulationLibrary())
     {
-        if (map.folder.empty() && inSong.contains (String (map.name))) continue;
+        if (map.folder.empty() && inSong.contains (juce::String (map.name))) continue;
         auto* at = &top;
         StringArray parts;
-        parts.addTokens (String (map.folder), "/", {});
+        parts.addTokens (juce::String (map.folder), "/", {});
         parts.removeEmptyStrings();
         for (auto& part : parts) at = &at->folders[part.toStdString()];
         at->maps.push_back (map);
@@ -905,10 +906,10 @@ PopupMenu PianoRoll::articulationMenu()
         {
             PopupMenu sub;
             fill (sub, inner);
-            into.addSubMenu (String (name), sub, can);
+            into.addSubMenu (juce::String (name), sub, can);
         }
         for (auto& map : f.maps)
-            into.addItem (String (map.name), can, false, [this, track, map]
+            into.addItem (juce::String (map.name), can, false, [this, track, map]
             {
                 c.useArticulationMap (track, map);
                 resized();
@@ -997,7 +998,7 @@ void PianoRoll::articulationMenu (const Note& n)
     PopupMenu m;
     m.addItem ("None", true, n.articulation < 0, [this, ids] { c.apply ("Articulation", [&] (Project& p) { edit::setArticulation (p, c.selectedClip, ids, -1); }); });
     for (size_t i = 0; i < map->articulations.size(); ++i)
-        m.addItem (String (map->articulations[i].name), true, n.articulation == (int) i, [this, ids, i]
+        m.addItem (juce::String (map->articulations[i].name), true, n.articulation == (int) i, [this, ids, i]
         {
             c.apply ("Articulation", [&] (Project& p) { edit::setArticulation (p, c.selectedClip, ids, (int) i); });
         });

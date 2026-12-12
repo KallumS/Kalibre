@@ -1,4 +1,5 @@
 #include "ArticulationManagerView.h"
+#include "OwnTypes.h"
 
 #include "Articulations.h"
 #include "Browse.h"
@@ -29,11 +30,11 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
     addAndMakeVisible (searchField);
     importFolderButton.onClick = [this]
     {
-        chooser = std::make_unique<FileChooser> ("Import a Folder of Articulation Maps", File::getSpecialLocation (File::userHomeDirectory));
+        chooser = std::make_unique<FileChooser> ("Import a Folder of Articulation Maps", juce::File::getSpecialLocation (juce::File::userHomeDirectory));
         chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories | FileBrowserComponent::canSelectMultipleItems,
                               [this] (const FileChooser& fc)
         {
-            Array<File> folders;
+            Array<juce::File> folders;
             for (auto& f : fc.getResults()) if (f.isDirectory()) folders.add (f);
             if (! folders.isEmpty()) importFolders (folders);
         });
@@ -44,7 +45,7 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
     addAndMakeVisible (delayLabel);
     delayField.setInputRestrictions (6, "-0123456789.");
     delayField.setTooltip ("The chosen articulations' delay in milliseconds: how much later they play (negative: earlier), "
-                           "for a library whose notes speak late. Kept in the library and in this song. Press " + String (ui::words().returnKey) + " to set it.");
+                           "for a library whose notes speak late. Kept in the library and in this song. Press " + juce::String (ui::words().returnKey) + " to set it.");
     delayField.setTitle ("Delay of the chosen articulations, in milliseconds");
     delayField.setJustification (Justification::centredRight);
     delayField.onReturnKey = [this] { applyDelay(); };
@@ -52,7 +53,7 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
     addAndMakeVisible (delayField);
     importButton.onClick = [this]
     {
-        chooser = std::make_unique<FileChooser> ("Import Articulation Maps", File::getSpecialLocation (File::userHomeDirectory), "*.expressionmap;*.plist;*.reabank");
+        chooser = std::make_unique<FileChooser> ("Import Articulation Maps", juce::File::getSpecialLocation (juce::File::userHomeDirectory), "*.expressionmap;*.plist;*.reabank");
         chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::canSelectMultipleItems,
                               [this] (const FileChooser& fc)
         {
@@ -66,7 +67,7 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
         if (auto* r = chosenRow(); r && c.focus())
         {
             c.useArticulationMap (c.focusTrack, r->map);
-            c.say ("The track " + String (c.focus()->name).quoted() + " uses " + String (r->map.name).quoted()
+            c.say ("The track " + kf::String (c.focus()->name).quoted() + " uses " + kf::String (r->map.name).quoted()
                    + ". Give notes articulations in the piano roll's articulation lane.", false, true);
             refresh();
         }
@@ -96,7 +97,7 @@ ArticulationManagerView::~ArticulationManagerView()
     c.removeChangeListener (this);
 }
 
-void ArticulationManagerView::importFolders (const Array<File>& folders)
+void ArticulationManagerView::importFolders (const Array<juce::File>& folders)
 {
     if (importing) return;
     const int count = Controller::countArticulationFiles (folders);
@@ -105,7 +106,7 @@ void ArticulationManagerView::importFolders (const Array<File>& folders)
         importing = true;
         importFolderButton.setEnabled (false);
         importButton.setEnabled (false);
-        c.say ("Reading " + String (count) + " articulation maps" + String::fromUTF8 ("\xe2\x80\xa6"), false, false, false);
+        c.say ("Reading " + kf::String (count) + " articulation maps" + kf::String::fromUTF8 ("\xe2\x80\xa6"), false, false, false);
         // Read off the message thread: a folder like Art Conductor's holds thousands.
         Thread::launch ([this, alive = alive, folders]
         {
@@ -123,12 +124,12 @@ void ArticulationManagerView::importFolders (const Array<File>& folders)
     };
     if (count < 2000) return go();
     // Thousands: each is in the library, and in the piano roll's menu, from then on.
-    auto* w = new AlertWindow (String::fromUTF8 ("Import ") + String (count) + " Maps?",
-                               folders[0].getFileName() + " holds " + String (count) + " articulation maps with its folders. Each will be in the library "
+    auto* w = new AlertWindow (juce::String::fromUTF8 ("Import ") + juce::String (count) + " Maps?",
+                               folders[0].getFileName() + " holds " + juce::String (count) + " articulation maps with its folders. Each will be in the library "
                                "and in the piano roll's menu, under its folder. To use a folder's maps only for the browser's patches, "
                                "add it as a maps folder there instead (right-click a patch, Maps Folders).",
                                MessageBoxIconType::NoIcon);
-    w->addButton ("Import " + String (count), 1, KeyPress (KeyPress::returnKey));
+    w->addButton ("Import " + juce::String (count), 1, KeyPress (KeyPress::returnKey));
     w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
     ui::present (w, ModalCallbackFunction::create ([go] (int r) { if (r == 1) go(); }), true);
 }
@@ -146,7 +147,7 @@ void ArticulationManagerView::refresh()
     words.removeEmptyStrings();
     auto wanted = [&words] (const ArticulationMap& m)
     {
-        const String text = String (m.name) + " " + String (m.folder);
+        const kf::String text = kf::String (m.name) + " " + kf::String (m.folder);
         for (auto& w : words) if (! text.containsIgnoreCase (w)) return false;
         return true;
     };
@@ -194,7 +195,7 @@ void ArticulationManagerView::articulationsChosen()
     const bool any = r != nullptr && first >= 0 && first < (int) r->map.articulations.size();
     delayField.setEnabled (any);
     delayLabel.setEnabled (any);
-    delayField.setText (any ? ui::number (r->map.articulations[(size_t) first].delayMs, 0) : String(), dontSendNotification);
+    delayField.setText (any ? ui::number (r->map.articulations[(size_t) first].delayMs, 0) : juce::String(), dontSendNotification);
 }
 
 void ArticulationManagerView::applyDelay()
@@ -236,37 +237,37 @@ void ArticulationManagerView::Maps::paintListBoxItem (int row, Graphics& g, int 
     g.setColour (theme::text);
     g.setFont (theme::font());
     const int nameW = r.map.folder.empty() ? w * 6 / 10 - 8 : w * 4 / 10 - 8;
-    g.drawText (String (r.map.name), 8, 0, nameW, h, Justification::centredLeft, true);
+    g.drawText (juce::String (r.map.name), 8, 0, nameW, h, Justification::centredLeft, true);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    const String where = r.inLibrary && r.inSong ? "Library, This Song" : r.inLibrary ? "Library" : "This Song";
-    const String tail = String ((int) r.map.articulations.size()) + ui::u8 (" \xc2\xb7 ") + where;
-    const int tailW = jmin (w * 4 / 10 - 8, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), tail) + 4);
-    g.drawText (tail, w - 8 - tailW, 0, tailW, h, Justification::centredRight, true);
+    const kf::String where = r.inLibrary && r.inSong ? "Library, This Song" : r.inLibrary ? "Library" : "This Song";
+    const kf::String tail = kf::String ((int) r.map.articulations.size()) + ui::u8 (" \xc2\xb7 ") + where;
+    const int tailW = jmin (w * 4 / 10 - 8, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), toJuce (tail)) + 4);
+    g.drawText (toJuce (tail), w - 8 - tailW, 0, tailW, h, Justification::centredRight, true);
     // Its folder (0185), its last parts if it's long: where it is in the library.
     if (! r.map.folder.empty())
     {
         // Its last parts when it's long: the library is what tells maps of one name apart.
         const int room = w - 8 - tailW - 6 - (8 + nameW + 6);
         StringArray parts;
-        parts.addTokens (String (r.map.folder), "/", {});
+        parts.addTokens (juce::String (r.map.folder), "/", {});
         parts.removeEmptyStrings();
-        String shown = parts.joinIntoString (ui::u8 (" \xe2\x80\xba "));
-        for (int from = 1; from < parts.size() && GlyphArrangement::getStringWidthInt (g.getCurrentFont(), shown) > room; ++from)
+        kf::String shown = parts.joinIntoString (ui::u8 (" \xe2\x80\xba "));
+        for (int from = 1; from < parts.size() && GlyphArrangement::getStringWidthInt (g.getCurrentFont(), toJuce (shown)) > room; ++from)
         {
             StringArray tail (parts);
             tail.removeRange (0, from);
             shown = ui::u8 ("\xe2\x80\xa6 \xe2\x80\xba ") + tail.joinIntoString (ui::u8 (" \xe2\x80\xba "));
         }
-        g.drawText (shown, 8 + nameW + 6, 0, room, h, Justification::centredRight, true);
+        g.drawText (toJuce (shown), 8 + nameW + 6, 0, room, h, Justification::centredRight, true);
     }
 }
 
-String ArticulationManagerView::Maps::getTooltipForRow (int row)
+juce::String ArticulationManagerView::Maps::getTooltipForRow (int row)
 {
     if (row < 0 || row >= (int) owner.rows.size()) return {};
     const auto& m = owner.rows[(size_t) row].map;
-    return m.folder.empty() ? String (m.name) : String (articulations::folderWords (m.folder)) + ui::u8 (" \xe2\x80\xba ") + String (m.name);
+    return m.folder.empty() ? juce::String (m.name) : juce::String (articulations::folderWords (m.folder)) + ui::u8 (" \xe2\x80\xba ") + juce::String (m.name);
 }
 
 int ArticulationManagerView::Arts::getNumRows()
@@ -285,30 +286,30 @@ void ArticulationManagerView::Arts::paintListBoxItem (int row, Graphics& g, int 
     g.fillRoundedRectangle (6.0f, (float) h * 0.25f, 6.0f, (float) h * 0.5f, 2.0f);
     g.setColour (theme::text);
     g.setFont (theme::font());
-    g.drawText (String (a.name), 18, 0, w * 4 / 10 - 18, h, Justification::centredLeft, true);
+    g.drawText (juce::String (a.name), 18, 0, w * 4 / 10 - 18, h, Justification::centredLeft, true);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    String sends = articulations::describe (a);
+    kf::String sends = articulations::describe (a);
     if (a.delayMs != 0) sends << ui::u8 (" \xc2\xb7 ") << ui::number (a.delayMs, 0) << " ms";
-    g.drawText (sends, w * 4 / 10, 0, w * 6 / 10 - 8, h, Justification::centredLeft, true);
+    g.drawText (toJuce (sends), w * 4 / 10, 0, w * 6 / 10 - 8, h, Justification::centredLeft, true);
 }
 
 void ArticulationManagerView::paint (Graphics& g)
 {
     g.fillAll (theme::ground);
-    String info;
+    kf::String info;
     if (auto* r = chosenRow())
-        info = String (r->map.name) + (r->map.folder.empty() ? String() : " (" + String (articulations::folderWords (r->map.folder)) + ")")
-               + ": " + String ((int) r->map.articulations.size()) + " articulations, what each sends before its note. "
+        info = kf::String (r->map.name) + (r->map.folder.empty() ? kf::String() : " (" + kf::String (articulations::folderWords (r->map.folder)) + ")")
+               + ": " + kf::String ((int) r->map.articulations.size()) + " articulations, what each sends before its note. "
                "Choose articulations to set their delay.";
     else
-        info = searchField.getText().isNotEmpty() ? String ("No map has those words in its name or folder.")
-                                                  : String ("No articulation maps yet. Import a Cubase expression map, a Logic articulation set or a Reaticulate bank, or a folder of them.");
+        info = searchField.getText().isNotEmpty() ? kf::String ("No map has those words in its name or folder.")
+                                                  : kf::String ("No articulation maps yet. Import a Cubase expression map, a Logic articulation set or a Reaticulate bank, or a folder of them.");
     if (auto* t = c.focus())
-        info << " The chosen track is " << String (t->name).quoted() << ".";
+        info << " The chosen track is " << kf::String (t->name).quoted() << ".";
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawFittedText (info, infoArea, Justification::centredLeft, 2);
+    g.drawFittedText (toJuce (info), infoArea, Justification::centredLeft, 2);
 }
 
 void ArticulationManagerView::resized()

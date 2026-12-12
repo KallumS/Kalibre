@@ -1,4 +1,5 @@
 #include "TransientQuestion.h"
+#include "OwnTypes.h"
 
 #include "AudioTools.h"
 #include "Edit.h"
@@ -43,7 +44,7 @@ public:
         g.setFont (theme::font());
         g.setColour (theme::text);
         auto r = getLocalBounds();
-        g.drawText ("Sensitivity  " + String (roundToInt (slider.getValue())) + "%", r.removeFromTop (theme::px (20)), Justification::centredLeft);
+        g.drawText ("Sensitivity  " + juce::String (roundToInt (slider.getValue())) + "%", r.removeFromTop (theme::px (20)), Justification::centredLeft);
         r.removeFromTop (theme::px (24));   // the slider
         g.setFont (theme::font (theme::smallPoints));
         g.setColour (theme::textSecondary);
@@ -52,7 +53,7 @@ public:
         g.drawText ("More hits", ends, Justification::centredRight);
         g.setFont (theme::font());
         g.setColour (theme::text);
-        g.drawText (said, r, Justification::centredLeft);
+        g.drawText (toJuce (said), r, Justification::centredLeft);
     }
 
     void resized() override
@@ -66,7 +67,7 @@ private:
     Controller& c;
     std::vector<Looked> looked;
     Slider slider;
-    String said;
+    kf::String said;
 
     // How many clips it makes at this sensitivity: the cuts the split itself would make.
     void count()
@@ -80,29 +81,29 @@ private:
             if (l.clip != 0) clips += edit::cutsAtSource (c.project, l.clip, seconds).size() + 1;
             else clips += (size_t) std::count_if (seconds.begin(), seconds.end(), [] (double s) { return s > 0.01; }) + 1;
         }
-        said = clips <= looked.size() ? String ("No hits found: nothing is split. Raise the sensitivity to find quieter ones.")
+        said = clips <= looked.size() ? kf::String ("No hits found: nothing is split. Raise the sensitivity to find quieter ones.")
                                       : "Makes " + clipsForHits ((int) clips, (int) hits) + ".";
-        setDescription (said);   // VoiceOver reads it too
+        setDescription (toJuce (said));   // VoiceOver reads it too
         repaint();
     }
 };
 } // namespace
 
-String clipsForHits (int clips, int hits)
+juce::String clipsForHits (int clips, int hits)
 {
     if (clips == hits + 1)
-        return String (clips) + " clips: one for each of the " + String (hits) + (hits == 1 ? " hit" : " hits")
+        return juce::String (clips) + " clips: one for each of the " + juce::String (hits) + (hits == 1 ? " hit" : " hits")
              + ", and one for what comes before the first";
-    if (clips == hits) return String (clips) + " clips, one for each hit";
-    return String (clips) + " clips, at " + String (hits) + (hits == 1 ? " hit" : " hits");
+    if (clips == hits) return juce::String (clips) + " clips, one for each hit";
+    return juce::String (clips) + " clips, at " + juce::String (hits) + (hits == 1 ? " hit" : " hits");
 }
 
-void askTransients (Controller& c, const String& title, std::vector<TransientSource> sources, std::function<void (double)> go)
+void askTransients (Controller& c, const kf::String& title, std::vector<TransientSource> sources, std::function<void (double)> go)
 {
     std::vector<Looked> looked;
     for (auto& s : sources)
     {
-        const auto file = s.clip != 0 ? [&] { const auto* cl = c.project.clip (s.clip); return cl ? c.fileOf (*cl, false) : File(); }() : s.file;
+        const auto file = s.clip != 0 ? [&] { const auto* cl = c.project.clip (s.clip); return cl ? c.fileOf (*cl, false) : kf::File(); }() : s.file;
         AudioBuffer<float> buf;
         double rate = 0;
         if (! Controller::readAudio (file, buf, rate) || rate <= 0) continue;
@@ -110,7 +111,7 @@ void askTransients (Controller& c, const String& title, std::vector<TransientSou
     }
     if (looked.empty()) { c.say ("Kalibre can't read that audio to find its hits.", true); return; }
     auto panel = std::make_shared<SensitivityPanel> (c, std::move (looked));
-    auto* w = new AlertWindow (title, "How readily a hit is found: higher finds more, the quiet ones too.", MessageBoxIconType::NoIcon);
+    auto* w = new AlertWindow (toJuce (title), "How readily a hit is found: higher finds more, the quiet ones too.", MessageBoxIconType::NoIcon);
     w->addCustomComponent (panel.get());
     w->addButton ("Split", 1, KeyPress (KeyPress::returnKey));
     w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));

@@ -1,4 +1,5 @@
 #include "LowerZone.h"
+#include "OwnTypes.h"
 #include "ByLength.h"
 #include "OrchestraDialogs.h"
 
@@ -38,8 +39,8 @@ LowerZone::LowerZone (Controller& ctrl)
         const Id id = t->id;
         const bool on = ! t->articulateByLength;
         c.apply ("Articulations by Length", [id, on] (Project& p) { if (auto* x = p.track (id)) x->articulateByLength = on; });
-        c.say (on ? String ("By Length: notes with no articulation of their own play one by how long they sound (shown outlined in the articulation lane). A note's own always wins.")
-                  : String ("By Length is off: notes play only the articulations chosen for them."), false, true);
+        c.say (on ? kf::String ("By Length: notes with no articulation of their own play one by how long they sound (shown outlined in the articulation lane). A note's own always wins.")
+                  : kf::String ("By Length is off: notes play only the articulations chosen for them."), false, true);
     };
     stepButton.onClick = [this] { c.setStepInput (stepButton.getToggleState()); };
     ccLanes.onClick = [this] { CcLanes::lanesMenu (c, &ccLanes); };
@@ -103,9 +104,9 @@ void LowerZone::updateAuto()
     const auto found = c.autoCcFor();
     autoCc.setEnabled (found.family != autocc::Family::None);
     autoCc.setTip (found.family != autocc::Family::None
-                       ? "Auto: draw CC1, CC11, CC7 and CC21 as AutoCC plays " + String (autocc::familyName (found.family))
-                             + " (from " + String (found.from).quoted() + "), replacing what those lanes have."
-                       : String ("Auto draws the CC lanes as AutoCC would play the notes. It needs a track named for its instrument, such as Violins, Horns or Flute."));
+                       ? "Auto: draw CC1, CC11, CC7 and CC21 as AutoCC plays " + juce::String (autocc::familyName (found.family))
+                             + " (from " + juce::String (found.from).quoted() + "), replacing what those lanes have."
+                       : juce::String ("Auto draws the CC lanes as AutoCC would play the notes. It needs a track named for its instrument, such as Violins, Horns or Flute."));
 }
 
 bool LowerZone::audioChosen() const
@@ -175,13 +176,13 @@ void LowerZone::show()
 
     const char* names[] { "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64" };
     const Tick values[] { PPQ * 4, PPQ * 2, PPQ, PPQ / 2, PPQ / 4, PPQ / 8, PPQ / 16 };
-    String label = String (c.grid) + " ticks";
+    kf::String label = kf::String (c.grid) + " ticks";
     for (int i = 0; i < 7; ++i)
     {
         if (values[i] == c.grid) label = names[i];
-        if (values[i] * 2 / 3 == c.grid) label = String (names[i]) + "T";
+        if (values[i] * 2 / 3 == c.grid) label = kf::String (names[i]) + "T";
     }
-    gridButton.setButtonText (label);
+    gridButton.setButtonText (toJuce (label));
     resized();
     repaint();
 }
@@ -195,7 +196,7 @@ void LowerZone::gridMenu()
         m.addItem (names[i], true, c.grid == values[i], [this, v = values[i]] { c.grid = v; show(); c.viewChanged(); });
     m.addSeparator();
     for (int i = 1; i < 7; ++i)
-        m.addItem (String (names[i]) + " Triplet", true, c.grid == values[i] * 2 / 3, [this, v = values[i] * 2 / 3] { c.grid = v; show(); c.viewChanged(); });
+        m.addItem (juce::String (names[i]) + " Triplet", true, c.grid == values[i] * 2 / 3, [this, v = values[i] * 2 / 3] { c.grid = v; show(); c.viewChanged(); });
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (&gridButton));
 }
 
@@ -209,7 +210,7 @@ void LowerZone::selectMenu()
     if (c.editor == EditorKind::Drums) only = NoteFrom::Drums;
     if (c.editor == EditorKind::Steps) only = NoteFrom::Steps;
     if (c.editor == EditorKind::Euclid) only = NoteFrom::Euclid;
-    auto add = [&] (const String& name, W w) { m.addItem (name, [this, w, only] { c.selectNotes (w, only); }); };
+    auto add = [&] (const juce::String& name, W w) { m.addItem (name, [this, w, only] { c.selectNotes (w, only); }); };
     const bool chordsToo = c.editor == EditorKind::PianoRoll || c.editor == EditorKind::Notation;
     if (chordsToo)
     {

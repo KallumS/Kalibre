@@ -212,7 +212,7 @@ int Controller::randomSettings (Id deviceId, unsigned seed)
     return changed;
 }
 
-// Written into a std::string, which grows by doubling: a kf::String grows only
+// Written into a std::string, which grows by doubling: JUCE's String grew only
 // as far as each append needs, so hundreds of thousands of lines were copied
 // whole at every one, and Kalibre froze at the end of a big library's report.
 juce::String randomReportText (const std::vector<PluginManager::PluginControls>& all, int* pluginCount, int* controlCount)

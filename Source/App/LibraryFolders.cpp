@@ -1,4 +1,5 @@
 #include "LibraryFolders.h"
+#include "OwnTypes.h"
 
 namespace kal
 {
@@ -48,10 +49,10 @@ void LibraryFoldersView::paintListBoxItem (int row, Graphics& g, int w, int h, b
     const auto& folders = library.settings().folders;
     if (row < 0 || row >= (int) folders.size()) return;
     if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
-    const File f (folders[(size_t) row]);
+    const kf::File f (folders[(size_t) row]);
     g.setColour (f.isDirectory() ? theme::text : theme::textSecondary);
     g.setFont (theme::font());
-    g.drawText (f.getFullPathName() + (f.isDirectory() ? String() : String ("  (not found)")), 10, 0, w - 20, h, Justification::centredLeft, true);
+    g.drawText (toJuce (f.getFullPathName()) + (f.isDirectory() ? juce::String() : juce::String ("  (not found)")), 10, 0, w - 20, h, Justification::centredLeft, true);
 }
 
 void LibraryFoldersView::paint (Graphics& g)
@@ -61,15 +62,15 @@ void LibraryFoldersView::paint (Graphics& g)
     g.setFont (theme::font());
     auto r = getLocalBounds().reduced (theme::px (16));
     g.drawFittedText ("Kalibre looks through these folders, and every folder inside them, for samples and MIDI files to list in the browser's "
-                      "Sounds tab. Nothing else on this " + String (ui::words().computer) + " is looked through.",
+                      "Sounds tab. Nothing else on this " + juce::String (ui::words().computer) + " is looked through.",
                       r.removeFromTop (theme::px (40)), Justification::topLeft, 3);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     const auto& sc = library.scanner();
-    const String state = sc.scanning() ? (sc.filesToRead() > 0 ? "Reading new sounds: " + String (sc.filesRead()) + " of " + String (sc.filesToRead())
-                                                               : "Checking " + String (sc.filesFound()) + " sounds for changes")
-                                       : String ((int) sc.index().items.size()) + " sounds found";
-    g.drawText (state, again.getRight() + theme::px (12), again.getY(), getWidth() - again.getRight() - theme::px (28), again.getHeight(), Justification::centredLeft, true);
+    const kf::String state = sc.scanning() ? (sc.filesToRead() > 0 ? "Reading new sounds: " + kf::String (sc.filesRead()) + " of " + kf::String (sc.filesToRead())
+                                                               : "Checking " + kf::String (sc.filesFound()) + " sounds for changes")
+                                       : kf::String ((int) sc.index().items.size()) + " sounds found";
+    g.drawText (toJuce (state), again.getRight() + theme::px (12), again.getY(), getWidth() - again.getRight() - theme::px (28), again.getHeight(), Justification::centredLeft, true);
 }
 
 void LibraryFoldersView::resized()

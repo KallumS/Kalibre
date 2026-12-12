@@ -152,6 +152,8 @@ public:
     int getTrailingIntValue() const;
     int getHexValue32() const;
 
+    // Room for this many bytes made at once, as JUCE's (kf's grows by doubling anyway).
+    void preallocateBytes (size_t numBytes) { text.reserve (numBytes); }
     String& operator+= (const String& other);
     String& operator+= (const char* other);
     String& operator+= (char32_t c);

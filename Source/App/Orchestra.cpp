@@ -334,7 +334,7 @@ bool Controller::saveTrackPreset (const std::vector<Id>& ids, const kf::File& f)
         return false;
     }
     say ("Saved " + kf::String ((int) tracks.size()) + (tracks.size() == 1 ? " track" : " tracks") + " as the preset " + f.getFileNameWithoutExtension().quoted()
-         + ": kf::File > Track Presets brings them into any song.");
+         + ": File > Track Presets brings them into any song.");
     return true;
 }
 

@@ -123,7 +123,7 @@ bool Controller::saveTemplate (const kf::String& name, bool keepMusic)
     const auto t = projecttools::asTemplate (project, keepMusic);
     const auto f = own (templatesFolder()).getChildFile (kf::File::createLegalFileName (name) + ".kalibre");
     if (! f.replaceWithText (kf::String (file::save (t)))) { say ("The template couldn't be saved.", true); return false; }
-    say ("Saved the template " + name.quoted() + ". kf::File > New from Template starts a song from it.");
+    say ("Saved the template " + name.quoted() + ". File > New from Template starts a song from it.");
     return true;
 }
 

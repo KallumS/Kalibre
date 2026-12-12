@@ -1,4 +1,5 @@
 #include "KeysPanel.h"
+#include "OwnTypes.h"
 
 namespace kal
 {
@@ -39,8 +40,8 @@ void KeysPanel::paintListBoxItem (int row, Graphics& g, int w, int h, bool selec
     g.setFont (theme::font());
     g.drawText (c.name, 8, 0, w - 90, h, Justification::centredLeft, true);
     g.setColour (row == capturing ? theme::text : theme::textSecondary);
-    const auto key = row == capturing ? String ("Press a key") + ui::u8 ("\xe2\x80\xa6") : keys.textFor (c.id);
-    g.drawText (key.isEmpty() ? ui::u8 ("\xe2\x80\x94") : key, w - 88, 0, 80, h, Justification::centredRight, false);
+    const auto key = row == capturing ? kf::String ("Press a key") + ui::u8 ("\xe2\x80\xa6") : keys.textFor (c.id);
+    g.drawText (key.isEmpty() ? ui::u8 ("\xe2\x80\x94") : toJuce (key), w - 88, 0, 80, h, Justification::centredRight, false);
 }
 
 void KeysPanel::listBoxItemClicked (int row, const MouseEvent&)

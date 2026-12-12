@@ -264,3 +264,18 @@ falling folder by folder; KalibreBench unchanged or better.
   swipe watcher. Left for the second pass: the arrangement, the browser,
   the device rack, the library, the mixer, the top bar, the menus and the
   rest (24 files), most of whose text goes straight to JUCE's drawing.
+- The views, second pass, by hand: the arrangement, the browser, the
+  device rack, the library, the mixer, the top bar, the menus, the piano
+  roll, the plug-in manager and its pictures, the sample editor, the
+  studio, the video view, the keys and the rest. Their text and files are
+  kf's; `toJuce` stands only where they're handed to JUCE's drawing,
+  menus, buttons, dialogs and file choosers. What a test reads as JUCE's
+  stays JUCE's (the plug-in manager's rows), and what the plug-in manager,
+  the sampler and the theme's tooltips take is converted at their door.
+  `tools/juce_uses.py`: Source/App 1643 uses to 1251.
+- A mistake the first passes made and this one mended: the word "File" in
+  words on screen ("File > New from Template", the File menu itself) had
+  been turned into the type's name, `kf::File`. The menus' test caught the
+  File menu; a check of every quoted text in Source found 13 more (the
+  agents' tool description, the message line's hints, the backup and
+  tempo dialogs) and some comments, all put back.

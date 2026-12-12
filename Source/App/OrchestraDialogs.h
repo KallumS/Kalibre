@@ -20,7 +20,7 @@ void playableRange (Controller&);
 // A new run at the cursor in the chosen clip, or the chosen run changed.
 void runDialog (Controller&, bool editChosen);
 // A chord typed over [start, end); `now` what's there.
-void typeChord (Controller&, Tick start, Tick end, const juce::String& now);
+void typeChord (Controller&, Tick start, Tick end, const kf::String& now);
 // Revoicing what's under [from, to), as a menu: Invert Up, Down, Open, Close, Fit, Voice Leading.
 juce::PopupMenu revoiceMenu (Controller&, Tick from, Tick to, bool typed);
 // The export queue: what's in it, to add to, take from, or do.

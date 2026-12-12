@@ -1,4 +1,5 @@
 #include "PreviewPlayer.h"
+#include "OwnTypes.h"
 
 #include "BuiltinInstruments.h"
 #include "Engine.h"
@@ -38,10 +39,10 @@ double PreviewPlayer::secondsToNextBeat (const Engine& e, const TempoMap& tempo)
 std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& item, bool sync, double songBpm, double rate)
 {
     auto out = std::make_unique<AudioBuffer<float>>();
-    const File file (item.path);
+    const kf::File file (item.path);
     if (item.kind == library::Kind::Midi)
     {
-        FileInputStream in (file);
+        FileInputStream in (toJuce (file));
         MidiFile mf;
         if (! in.openedOk() || ! mf.readFrom (in)) return nullptr;
         const double tpq = mf.getTimeFormat() > 0 ? mf.getTimeFormat() : 960.0;
@@ -86,7 +87,7 @@ std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& 
 
     AudioFormatManager fm;
     fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (file));
+    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (toJuce (file)));
     if (! r || r->sampleRate <= 0) return nullptr;
     const int fileFrames = (int) jmin<int64> (r->lengthInSamples, (int64) (longest * r->sampleRate));
     if (fileFrames <= 0) return nullptr;
@@ -135,7 +136,7 @@ std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& 
 void PreviewPlayer::play (const library::Item& item, bool sync, double songBpm)
 {
     const int id = ++requested;
-    path = String (item.path);
+    path = juce::String (item.path);
     const double rate = deviceRate.load();
     auto alivePtr = alive;
     pool.removeAllJobs (false, 0);

@@ -14,6 +14,7 @@
 #pragma once
 
 #include "Controller.h"
+#include "Text.h"
 #include "Theme.h"
 #include "PluginPictures.h"
 
@@ -34,7 +35,7 @@ public:
 
     struct Row
     {
-        juce::String name, maker, format, kind, file;
+        juce::String name, maker, format, kind, file;   // read by the tests as JUCE's
         bool on = true;
         PluginManager::Reason reason = PluginManager::Reason::Crashed;
         juce::String detail;
@@ -60,7 +61,7 @@ private:
                                                        "and close it, one after another. The pictures show in the browser under each plug-in's name. "
                                                        "Right-click chosen plug-ins to take theirs again." };
     std::unique_ptr<pictures::Taker> taker;
-    juce::String takingNow;   // "3 of 40: Serum" while pictures are taken
+    kf::String takingNow;   // "3 of 40: Serum" while pictures are taken
     void startPictures (std::vector<juce::PluginDescription>);
     theme::HouseButton onlyOff { "Only Turned Off", "Show only the plug-ins that are turned off.", true };
     // The list in three parts, or all of it (0131).

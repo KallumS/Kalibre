@@ -1,4 +1,5 @@
 #include "SampleEditor.h"
+#include "OwnTypes.h"
 
 #include "AudioTools.h"
 
@@ -176,7 +177,7 @@ std::pair<int, int> SampleEditor::range() const
     return { 0, audio.getNumSamples() };
 }
 
-void SampleEditor::run (const String& label, std::function<void (AudioBuffer<float>&, int, int)> op)
+void SampleEditor::run (const juce::String& label, std::function<void (AudioBuffer<float>&, int, int)> op)
 {
     const auto [a, b] = range();
     c.editAudio (c.selectedClip, label, a, b, std::move (op));
@@ -233,9 +234,9 @@ void SampleEditor::paint (Graphics& g)
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     const auto [a, b] = range();
-    const String what = selStart >= 0 && selEnd > selStart ? "Chosen: " : "The clip's part: ";
-    g.drawText (what + String ((b - a) / rate, 3) + " s  " + ui::u8 ("\xc2\xb7") + "  " + String ((int) hits.size()) + " hits  "
-                    + ui::u8 ("\xc2\xb7") + "  " + String (rate / 1000.0, 1) + " kHz, " + String (audio.getNumChannels()) + " ch",
+    const kf::String what = selStart >= 0 && selEnd > selStart ? "Chosen: " : "The clip's part: ";
+    g.drawText (toJuce (what) + juce::String ((b - a) / rate, 3) + " s  " + ui::u8 ("\xc2\xb7") + "  " + juce::String ((int) hits.size()) + " hits  "
+                    + ui::u8 ("\xc2\xb7") + "  " + juce::String (rate / 1000.0, 1) + " kHz, " + juce::String (audio.getNumChannels()) + " ch",
                 area.reduced (6, 4), Justification::bottomLeft, false);
 }
 

@@ -2,6 +2,7 @@
 // no space on them. Every command is here, with its key beside it.
 
 #include "KontaktLoad.h"
+#include "OwnTypes.h"
 #include "DeviceRack.h"
 #include "MidiLearn.h"
 #include "Song.h"
@@ -16,29 +17,29 @@ using namespace juce;
 
 namespace
 {
-PopupMenu::Item item (const String& name, std::function<void()> action, const String& keys = {}, bool enabled = true, bool ticked = false)
+PopupMenu::Item item (const kf::String& name, std::function<void()> action, const kf::String& keys = {}, bool enabled = true, bool ticked = false)
 {
-    PopupMenu::Item i (name);
+    PopupMenu::Item i (toJuce (name));
     i.setAction (std::move (action)).setEnabled (enabled).setTicked (ticked);
-    i.shortcutKeyDescription = keys;
+    i.shortcutKeyDescription = toJuce (keys);
     return i;
 }
 
-String cmd (const char* k)
+kf::String cmd (const char* k)
 {
    #if JUCE_MAC
     return ui::u8 ("\xe2\x8c\x98") + k;
    #else
-    return String ("Ctrl+") + k;
+    return kf::String ("Ctrl+") + k;
    #endif
 }
 
-String shiftCmd (const char* k)
+kf::String shiftCmd (const char* k)
 {
    #if JUCE_MAC
     return ui::u8 ("\xe2\x87\xa7\xe2\x8c\x98") + k;
    #else
-    return String ("Ctrl+Shift+") + k;
+    return kf::String ("Ctrl+Shift+") + k;
    #endif
 }
 } // namespace
@@ -55,10 +56,10 @@ void MainComponent::showAbout()
     ui::present (w, ModalCallbackFunction::create ([] (int) {}), true);
 }
 
-String MainComponent::aboutText()
+juce::String MainComponent::aboutText()
 {
     // Which build (0151): CI's number, as its Actions list shows it; 0 when made elsewhere.
-    return String (KALIBRE_VERSION) + (KALIBRE_BUILD == 0 ? " (made on this computer)" : "")
+    return juce::String (KALIBRE_VERSION) + (KALIBRE_BUILD == 0 ? " (made on this computer)" : "")
            + "\n\nA DAW made to be exactly right for one musician. "
              "What changed in each build is in docs/CHANGES.md, in Kalibre's repository.";
 }
@@ -85,7 +86,7 @@ PopupMenu MainComponent::appMenu()
     return m;
 }
 
-PopupMenu MainComponent::getMenuForIndex (int index, const String&)
+PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
 {
     PopupMenu m;
     auto& p = c.project;
@@ -117,7 +118,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             }
             if (found.isEmpty()) backups.addItem (item ("No backups yet: one is made every 15 minutes while there are changes", [] {}, {}, false));
             backups.addSeparator();
-            backups.addItem (item (String (ui::words().showInFiles).replace ("Show in", "Show Backups in"), [this]
+            backups.addItem (item (kf::String (ui::words().showInFiles).replace ("Show in", "Show Backups in"), [this]
             {
                 auto folder = c.backupsFolder();
                 folder.createDirectory();
@@ -126,17 +127,17 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             m.addSubMenu ("Open a Backup", backups);
             // Templates (decision 0041).
             PopupMenu templates;
-            for (auto& f : c.templatesFolder().findChildFiles (File::findFiles, false, "*.kalibre"))
+            for (auto& f : c.templatesFolder().findChildFiles (kf::File::findFiles, false, "*.kalibre"))
                 templates.addItem (item (f.getFileNameWithoutExtension(), [this, f] { checkSaved ([this, f] { c.newFromTemplate (f); }); }));
             if (templates.getNumItems() == 0) templates.addItem (item ("No templates yet: File > Save as Template", [] {}, {}, false));
             m.addSubMenu ("New from Template", templates);
             m.addSeparator();
             m.addItem (item ("Save", [this] { saveFile(); }, k ("save")));
-            m.addItem (item (ui::u8 ("Save As\xe2\x80\xa6"), [this] { c.file = File(); saveFile(); }, k ("saveAs")));
+            m.addItem (item (ui::u8 ("Save As\xe2\x80\xa6"), [this] { c.file = juce::File(); saveFile(); }, k ("saveAs")));
             m.addItem (item (ui::u8 ("Save as Template\xe2\x80\xa6"), [this]
             {
                 auto* w = new AlertWindow ("Save as Template", "New songs can start from this one's tracks, plug-ins and routing.", MessageBoxIconType::NoIcon);
-                w->addTextEditor ("name", c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : String ("My Template"));
+                w->addTextEditor ("name", c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("My Template"));
                 w->addButton ("Tracks and Plug-ins", 1, KeyPress (KeyPress::returnKey));
                 w->addButton ("With the Music Too", 2);
                 w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
@@ -155,7 +156,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             m.addItem (item ("Collect All Files and Save", [this] { if (! c.file.existsAsFile()) saveFile ([this] { c.collectAndSave(); }); else c.collectAndSave(); }));
             m.addItem (item (ui::u8 ("Relink Missing Files\xe2\x80\xa6"), [this]
             {
-                chooser = std::make_unique<FileChooser> ("Choose the folder the missing files are in (folders inside it are searched too)", File::getSpecialLocation (File::userHomeDirectory));
+                chooser = std::make_unique<FileChooser> ("Choose the folder the missing files are in (folders inside it are searched too)", toJuce (kf::File::getSpecialLocation (kf::File::userHomeDirectory)));
                 chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories, [this] (const FileChooser& fc)
                 {
                     if (fc.getResult().isDirectory()) c.relinkFrom (fc.getResult());
@@ -163,11 +164,11 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             }, {}, ! c.missingFiles().empty()));
             m.addItem (item (ui::u8 ("Archive the Project\xe2\x80\xa6"), [this]
             {
-                const String song = c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : String ("Untitled");
-                chooser = std::make_unique<FileChooser> ("Archive the project and its files", c.projectFolder().getParentDirectory().getChildFile (song + ".zip"), "*.zip");
+                const kf::String song = c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Untitled");
+                chooser = std::make_unique<FileChooser> ("Archive the project and its files", c.projectFolder().getParentDirectory().getChildFile (toJuce (song + ".zip")), "*.zip");
                 chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
                 {
-                    if (fc.getResult() != File()) c.archive (fc.getResult().withFileExtension (".zip"));
+                    if (fc.getResult() != juce::File()) c.archive (fc.getResult().withFileExtension (".zip"));
                 });
             }));
             m.addItem (item (ui::u8 ("Song Details\xe2\x80\xa6"), [this] { songDetails(); }));
@@ -175,8 +176,8 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             m.addItem (item ("Keep an Activity Log", [this]
             {
                 c.setKeepActivityLog (! c.keepActivityLog);
-                c.say (c.keepActivityLog ? String ("An activity log is kept beside each song: everything done in it, written when it's saved.")
-                                         : String ("No activity log is kept from now on. Choose Keep an Activity Log again to start it."), false, false, false);
+                c.say (c.keepActivityLog ? kf::String ("An activity log is kept beside each song: everything done in it, written when it's saved.")
+                                         : kf::String ("No activity log is kept from now on. Choose Keep an Activity Log again to start it."), false, false, false);
             }, {}, true, c.keepActivityLog));
             m.addSeparator();
             m.addItem (item (ui::u8 ("Import\xe2\x80\xa6"), [this] { importChoices(); }));   // every import in one window (0189)
@@ -198,8 +199,8 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
         }
         case 1:   // Edit
         {
-            m.addItem (item (c.history.canUndo() ? "Undo " + String (c.history.undoLabel()) : String ("Undo"), [this] { c.undo(); }, k ("undo"), c.history.canUndo()));
-            m.addItem (item (c.history.canRedo() ? "Redo " + String (c.history.redoLabel()) : String ("Redo"), [this] { c.redo(); }, k ("redo"), c.history.canRedo()));
+            m.addItem (item (c.history.canUndo() ? "Undo " + kf::String (c.history.undoLabel()) : kf::String ("Undo"), [this] { c.undo(); }, k ("undo"), c.history.canUndo()));
+            m.addItem (item (c.history.canRedo() ? "Redo " + kf::String (c.history.redoLabel()) : kf::String ("Redo"), [this] { c.redo(); }, k ("redo"), c.history.canRedo()));
             m.addSeparator();
             m.addItem (item ("Delete", [this] { c.deleteSelection(); }, k ("delete")));
             m.addItem (item ("Duplicate", [this] { c.duplicateSelection(); }, k ("duplicate")));
@@ -222,7 +223,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             }, {}, ! c.selectedNotes.empty()));
             PopupMenu transpose;
             for (int s : { 12, 7, 1, -1, -7, -12 })
-                transpose.addItem (item ((s > 0 ? "Up " : "Down ") + String (std::abs (s)), [this, s]
+                transpose.addItem (item ((s > 0 ? "Up " : "Down ") + kf::String (std::abs (s)), [this, s]
                 {
                     const Id cid = c.selectedClip;
                     auto ids = c.selectedNotes;
@@ -287,7 +288,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                     const int have = c.engine.devices().getCurrentAudioDevice()
                                        ? c.engine.devices().getCurrentAudioDevice()->getActiveOutputChannels().countNumberOfSetBits() : 2;
                     if (needed > have)
-                        c.say ("The mix is " + String (surround::name (f)) + ": switch on " + String (needed) + " outputs in the browser's Audio tab to hear every speaker. Exports have every channel.");
+                        c.say ("The mix is " + kf::String (surround::name (f)) + ": switch on " + kf::String (needed) + " outputs in the browser's Audio tab to hear every speaker. Exports have every channel.");
                 }, {}, true, p.surround == f));
             m.addSubMenu ("Mix Format", formats);
             m.addItem (item ("Add Return", [this] { c.addTrack (TrackKind::Return); }));
@@ -335,9 +336,9 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                     lib.addItem (item (ui::u8 (name), [this, way = way]
                     {
                         const auto track = c.focusTrack;
-                        auto start = File ("/Volumes/Music");
-                        if (! start.isDirectory()) start = File::getSpecialLocation (File::userDocumentsDirectory);
-                        chooser = std::make_unique<FileChooser> ("Choose an .nki to load into Kontakt", start, "*.nki;*.nksn");
+                        auto start = kf::File ("/Volumes/Music");
+                        if (! start.isDirectory()) start = kf::File::getSpecialLocation (kf::File::userDocumentsDirectory);
+                        chooser = std::make_unique<FileChooser> ("Choose an .nki to load into Kontakt", toJuce (start), "*.nki;*.nksn");
                         chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this, track, way] (const FileChooser& fc)
                         {
                             if (fc.getResult().existsAsFile()) kontakt::load (c, track, fc.getResult(), way);
@@ -377,14 +378,14 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                 for (size_t i = 0; i < map.articulations.size(); ++i)
                 {
                     const auto& a = map.articulations[i];
-                    one.addItem (item (String (a.name) + "  (key " + String (a.keyswitch) + ", " + ui::number (a.delayMs, 0) + ui::u8 (" ms)\xe2\x80\xa6"), [this, mid = map.id, i]
+                    one.addItem (item (kf::String (a.name) + "  (key " + kf::String (a.keyswitch) + ", " + ui::number (a.delayMs, 0) + ui::u8 (" ms)\xe2\x80\xa6"), [this, mid = map.id, i]
                     {
                         auto* m3 = c.project.articulationMap (mid);
                         if (! m3) return;
                         const auto& art = m3->articulations[i];
-                        auto* w = new AlertWindow (String (art.name), "Keyswitch note, and delay in milliseconds (negative plays it early):", MessageBoxIconType::NoIcon);
-                        w->addTextEditor ("name", String (art.name), "Name");
-                        w->addTextEditor ("key", String (art.keyswitch), "Keyswitch");
+                        auto* w = new AlertWindow (juce::String (art.name), "Keyswitch note, and delay in milliseconds (negative plays it early):", MessageBoxIconType::NoIcon);
+                        w->addTextEditor ("name", juce::String (art.name), "Name");
+                        w->addTextEditor ("key", juce::String (art.keyswitch), "Keyswitch");
                         w->addTextEditor ("delay", ui::number (art.delayMs, 0), "Delay (ms)");
                         w->addButton ("Set", 1, KeyPress (KeyPress::returnKey));
                         w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
@@ -415,7 +416,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
                             if (mm.id == mid) mm.articulations.push_back ({ "Articulation " + std::to_string (mm.articulations.size() + 1), 30 });
                     });
                 }));
-                maps.addSubMenu (String (map.name), one);
+                maps.addSubMenu (juce::String (map.name), one);
             }
             m.addSubMenu ("Articulation Maps", maps);
             break;
@@ -437,7 +438,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             m.addItem (item ("Count-in", [this] { c.apply ("Count-in", [] (Project& pr) { pr.metronome.countIn = ! pr.metronome.countIn; }); }, {}, true, p.metronome.countIn));
             PopupMenu sub;
             for (int s : { 1, 2, 3, 4 })
-                sub.addItem (item (s == 1 ? String ("Beats") : String ("Beats in ") + String (s), [this, s] { c.apply ("Click", [s] (Project& pr) { pr.metronome.subdivision = s; }); }, {}, true, p.metronome.subdivision == s));
+                sub.addItem (item (s == 1 ? kf::String ("Beats") : kf::String ("Beats in ") + kf::String (s), [this, s] { c.apply ("Click", [s] (Project& pr) { pr.metronome.subdivision = s; }); }, {}, true, p.metronome.subdivision == s));
             m.addSubMenu ("Metronome Clicks", sub);
             m.addSeparator();
             m.addItem (item ("Capture MIDI", [this] { c.captureMidi(); }, k ("capture")));
@@ -463,12 +464,12 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
         }
         case 4:   // Automation
         {
-            m.addItem (item (c.lastTouched.valid() ? "Automate " + c.lastTouched.name : String ("Automate the Last Touched Control"),
+            m.addItem (item (c.lastTouched.valid() ? "Automate " + c.lastTouched.name : kf::String ("Automate the Last Touched Control"),
                              [this] { c.automateLastTouched(); }, {}, c.lastTouched.valid()));
             PopupMenu mods;
             const char* kinds[] { "LFO", "ADSR Envelope", "ADR Envelope", "Envelope Follower", "Wavetable (Draw or Load a Sample)" };
             for (int k = 0; k < 5; ++k) mods.addItem (item (kinds[k], [this, k] { c.modulateLastTouched ((ModKind) k); }, {}, c.lastTouched.valid()));
-            m.addSubMenu (c.lastTouched.valid() ? "Modulate " + c.lastTouched.name : String ("Modulate the Last Touched Control"), mods);
+            m.addSubMenu (c.lastTouched.valid() ? "Modulate " + c.lastTouched.name : juce::String ("Modulate the Last Touched Control"), mods);
             m.addSeparator();
             m.addItem (item (c.lastTouched.valid() ? "MIDI Learn " + c.lastTouched.name + ui::u8 ("\xe2\x80\xa6") : ui::u8 ("MIDI Learn the Last Touched Control\xe2\x80\xa6"),
                              [this] { c.learnLastTouched(); }, k ("learn"), c.lastTouched.valid()));
@@ -476,9 +477,9 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             for (size_t i = 0; i < p.midiMappings.size(); ++i)
             {
                 const auto& mm = p.midiMappings[i];
-                const String key = (mm.controller == midimap::pitchBend ? String ("Pitch bend") : "CC " + String (mm.controller))
-                                 + (mm.channel > 0 ? ", channel " + String (mm.channel) : String());
-                maps.addItem (item ("Forget " + key + ui::u8 (" \xe2\x86\x92 ") + String (mm.name), [this, i] { c.forgetMapping (i); }));
+                const kf::String key = (mm.controller == midimap::pitchBend ? kf::String ("Pitch bend") : "CC " + kf::String (mm.controller))
+                                 + (mm.channel > 0 ? ", channel " + kf::String (mm.channel) : kf::String());
+                maps.addItem (item ("Forget " + key + ui::u8 (" \xe2\x86\x92 ") + kf::String (mm.name), [this, i] { c.forgetMapping (i); }));
             }
             if (maps.getNumItems() == 0) maps.addItem (item ("None yet", [] {}, {}, false));
             m.addSubMenu ("MIDI Mappings", maps);
@@ -486,7 +487,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             const auto* t = c.focus();
             const char* modes[] { "Off", "Read", "Touch", "Latch", "Write", "Trim" };
             for (int i = 0; i < 6; ++i)
-                m.addItem (item (String ("Mode: ") + modes[i], [this, i] { c.apply ("Automation Mode", [this, i] (Project& pr) { if (auto* x = pr.track (c.focusTrack)) x->autoMode = (AutoMode) i; }); },
+                m.addItem (item (kf::String ("Mode: ") + modes[i], [this, i] { c.apply ("Automation Mode", [this, i] (Project& pr) { if (auto* x = pr.track (c.focusTrack)) x->autoMode = (AutoMode) i; }); },
                                  {}, t != nullptr, t && (int) t->autoMode == i));
             break;
         }
@@ -519,7 +520,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             m.addSeparator();
             // Workspaces (decision 0045): the window's layout, by name.
             PopupMenu spaces, remove;
-            for (auto& f : workspacesFolder().findChildFiles (File::findFiles, false, "*.json"))
+            for (auto& f : workspacesFolder().findChildFiles (kf::File::findFiles, false, "*.json"))
             {
                 spaces.addItem (item (f.getFileNameWithoutExtension(), [this, f] { loadWorkspace (f); }));
                 remove.addItem (item (f.getFileNameWithoutExtension(), [this, f] { f.deleteFile(); c.say ("Deleted the workspace " + f.getFileNameWithoutExtension().quoted() + "."); }));
@@ -540,7 +541,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             m.addSubMenu ("Workspaces", spaces);
             PopupMenu sizes;
             for (int s : theme::textSizes())
-                sizes.addItem (item (String (s) + "%", [this, s] { setTextSize ((float) s / 100.0f); }, s == 100 ? k ("actualSize") : String(), true, roundToInt (theme::scale() * 100) == s));
+                sizes.addItem (item (kf::String (s) + "%", [this, s] { setTextSize ((float) s / 100.0f); }, s == 100 ? k ("actualSize") : kf::String(), true, roundToInt (theme::scale() * 100) == s));
             m.addSubMenu ("Text Size", sizes);
             // Themes (0132): the window's colours, every one of them.
             PopupMenu themes;
@@ -552,7 +553,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
         case 6:   // Scripts
         {
             const auto folder = c.scriptsFolder();
-            Array<File> scripts = folder.findChildFiles (File::findFiles, false, "*.lua");
+            Array<juce::File> scripts = folder.findChildFiles (juce::File::findFiles, false, "*.lua");
             scripts.sort();
             for (auto& f : scripts)
                 m.addItem (item (f.getFileNameWithoutExtension(), [this, f] { c.runScript (f); }));
@@ -562,16 +563,16 @@ PopupMenu MainComponent::getMenuForIndex (int index, const String&)
             m.addItem (item ("Add the Example Scripts", [this, folder]
             {
                #if JUCE_MAC
-                const auto examples = File::getSpecialLocation (File::currentApplicationFile)
+                const auto examples = kf::File::getSpecialLocation (kf::File::currentApplicationFile)
                                          .getChildFile ("Contents/Resources/Scripts");
                #else
                 // Beside Kalibre.exe, as the zip unpacks (decision 0129).
-                const auto examples = File::getSpecialLocation (File::currentExecutableFile).getSiblingFile ("Scripts");
+                const auto examples = kf::File::getSpecialLocation (kf::File::currentExecutableFile).getSiblingFile ("Scripts");
                #endif
                 int copied = 0;
-                for (auto& f : examples.findChildFiles (File::findFiles, false, "*.lua"))
-                    if (f.copyFileTo (folder.getChildFile (f.getFileName()))) ++copied;
-                c.say (copied > 0 ? "Added " + String (copied) + " example scripts to the Scripts menu."
+                for (auto& f : examples.findChildFiles (kf::File::findFiles, false, "*.lua"))
+                    if (f.copyFileTo (folder.getChildFile (toJuce (f.getFileName())))) ++copied;
+                c.say (copied > 0 ? "Added " + kf::String (copied) + " example scripts to the Scripts menu."
                                   : "The examples are in the Scripts folder of Kalibre's source; copy them to the Scripts folder.");
             }));
             break;

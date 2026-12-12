@@ -1,4 +1,5 @@
 #include "OrchestraDialogs.h"
+#include "OwnTypes.h"
 
 #include "NoteNames.h"
 #include "Runs.h"
@@ -10,18 +11,18 @@ using namespace juce;
 
 namespace
 {
-const String ellipsis = String::fromUTF8 ("\xe2\x80\xa6");
+const kf::String ellipsis = kf::String::fromUTF8 ("\xe2\x80\xa6");
 
-AlertWindow* ask (const String& title, const String& message)
+AlertWindow* ask (const kf::String& title, const kf::String& message)
 {
-    return new AlertWindow (title, message, MessageBoxIconType::NoIcon);
+    return new AlertWindow (toJuce (title), toJuce (message), MessageBoxIconType::NoIcon);
 }
 
-ToggleButton* tick (AlertWindow* w, const String& name, bool on)
+ToggleButton* tick (AlertWindow* w, const kf::String& name, bool on)
 {
-    auto* b = new ToggleButton (name);
+    auto* b = new ToggleButton (toJuce (name));
     b->setName ({});
-    b->setTitle (name);
+    b->setTitle (toJuce (name));
     b->setToggleState (on, dontSendNotification);
     b->setSize (320, 24);
     w->addCustomComponent (b);
@@ -49,12 +50,12 @@ void renameTracks (Controller& c)
     const auto ids = chosenOrFocus (c);
     if (ids.empty()) { c.say ("Choose the tracks to name first.", true); return; }
     const auto* first = c.project.track (ids.front());
-    String base = first ? String (first->name) : String ("Track");
+    kf::String base = first ? kf::String (first->name) : kf::String ("Track");
     // "Horn 1" suggests "Horn".
     base = base.trimCharactersAtEnd ("0123456789").trim();
-    auto* w = ask (ids.size() == 1 ? "Rename the Track" : "Rename " + String ((int) ids.size()) + " Tracks",
-                   ids.size() == 1 ? String ("Its new name:") : "One name for them all, numbered in their order: Horn becomes Horn 1, Horn 2" + ellipsis);
-    w->addTextEditor ("name", base);
+    auto* w = ask (ids.size() == 1 ? "Rename the Track" : "Rename " + kf::String ((int) ids.size()) + " Tracks",
+                   ids.size() == 1 ? kf::String ("Its new name:") : "One name for them all, numbered in their order: Horn becomes Horn 1, Horn 2" + ellipsis);
+    w->addTextEditor ("name", toJuce (base));
     w->addButton ("Rename", 1, KeyPress (KeyPress::returnKey));
     w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
     ui::present (w, ModalCallbackFunction::create ([&c, w, ids] (int r)
@@ -83,11 +84,11 @@ void playableRange (Controller& c)
     if (ids.empty()) { c.say ("Choose a track first.", true); return; }
     const auto* t = c.project.track (ids.front());
     const auto range = t ? notetools::rangeOf (*t) : notetools::PlayRange {};
-    const String by = t && t->rangeLow < 0 && range.known() ? " (as its name, " + String (notetools::instrumentIn (t->name)) + ", says)" : String();
+    const kf::String by = t && t->rangeLow < 0 && range.known() ? " (as its name, " + kf::String (notetools::instrumentIn (t->name)) + ", says)" : kf::String();
     auto* w = ask ("Playable Range", "The lowest and highest notes the instrument plays" + by
                    + ". The piano roll dims the keys outside them. Leave both empty for what the track's name says.");
-    w->addTextEditor ("low", range.known() ? String (notes::name (range.low)) : String(), "Lowest");
-    w->addTextEditor ("high", range.known() ? String (notes::name (range.high)) : String(), "Highest");
+    w->addTextEditor ("low", range.known() ? juce::String (notes::name (range.low)) : juce::String(), "Lowest");
+    w->addTextEditor ("high", range.known() ? juce::String (notes::name (range.high)) : juce::String(), "Highest");
     w->addButton ("Set", 1, KeyPress (KeyPress::returnKey));
     w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
     ui::present (w, ModalCallbackFunction::create ([&c, w, ids] (int r)
@@ -119,15 +120,15 @@ void runDialog (Controller& c, bool editChosen)
     }
     auto* w = ask (chosen ? "Edit the Run" : "Add a Run",
                    "A fast line from one note to another, as one thing: change it here again later. Middle C is C3.");
-    w->addTextEditor ("from", String (notes::name (r.from)), "From");
-    w->addTextEditor ("to", String (notes::name (r.to)), "To");
-    w->addTextEditor ("beats", String ((double) r.length / PPQ, 3).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."), "Length in Beats");
+    w->addTextEditor ("from", juce::String (notes::name (r.from)), "From");
+    w->addTextEditor ("to", juce::String (notes::name (r.to)), "To");
+    w->addTextEditor ("beats", juce::String ((double) r.length / PPQ, 3).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."), "Length in Beats");
     StringArray scales;
-    for (auto s : runs::allScales) scales.add (String (runs::name (s)));
+    for (auto s : runs::allScales) scales.add (juce::String (runs::name (s)));
     w->addComboBox ("scale", scales, "Through");
     w->getComboBoxComponent ("scale")->setSelectedItemIndex ((int) r.scale, dontSendNotification);
-    w->addTextEditor ("v0", String (r.velocityFrom), "Starting Velocity");
-    w->addTextEditor ("v1", String (r.velocityTo), "Ending Velocity");
+    w->addTextEditor ("v0", juce::String (r.velocityFrom), "Starting Velocity");
+    w->addTextEditor ("v1", juce::String (r.velocityTo), "Ending Velocity");
     w->addButton (chosen ? "Change" : "Add", 1, KeyPress (KeyPress::returnKey));
     if (chosen) w->addButton ("Make Ordinary Notes", 2);
     w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
@@ -150,11 +151,11 @@ void runDialog (Controller& c, bool editChosen)
 }
 
 //==============================================================================
-void typeChord (Controller& c, Tick start, Tick end, const String& now)
+void typeChord (Controller& c, Tick start, Tick end, const kf::String& now)
 {
-    auto* w = ask ("Type a Chord", "From " + String (c.project.tempo.formatBarBeat (start)) + " to " + String (c.project.tempo.formatBarBeat (end))
+    auto* w = ask ("Type a Chord", "From " + kf::String (c.project.tempo.formatBarBeat (start)) + " to " + kf::String (c.project.tempo.formatBarBeat (end))
                    + ": Cm7, F#dim, Bbsus4, G7b9, C/E. Empty gives it back to the chords Kalibre hears.");
-    w->addTextEditor ("chord", now);
+    w->addTextEditor ("chord", toJuce (now));
     w->addButton ("Type", 1, KeyPress (KeyPress::returnKey));
     w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
     ui::present (w, ModalCallbackFunction::create ([&c, w, start, end] (int r)
@@ -181,14 +182,14 @@ namespace
 {
 const char* whatNames[] { "The Mix", "Every Track", "Stems That Add Up to the Mix", "A Seamless Loop of the Loop Range", "The MIDI", "The Notation (MusicXML)" };
 
-String describe (const ExportJob& j)
+kf::String describe (const ExportJob& j)
 {
-    String s = String (j.name) + ": " + whatNames[(int) j.what];
+    kf::String s = kf::String (j.name) + ": " + whatNames[(int) j.what];
     const bool audio = j.what != ExportJob::What::Midi && j.what != ExportJob::What::MusicXml;
     if (audio)
     {
         if (j.what == ExportJob::What::AddingStems) s << ", 32-bit float WAV";
-        else s << ", " << String (j.format).toUpperCase() << (j.format == "mp3" ? String() : ", " + String (j.bitDepth) + (j.bitDepth == 32 ? "-bit float" : "-bit"));
+        else s << ", " << kf::String (j.format).toUpperCase() << (j.format == "mp3" ? kf::String() : ", " + kf::String (j.bitDepth) + (j.bitDepth == 32 ? "-bit float" : "-bit"));
         if (j.what != ExportJob::What::Loop) s << (j.span == ExportJob::Span::Loop ? ", the loop range" : ", the whole song");
         if (j.loudness < 0) s << ", " << ui::number (j.loudness, 0) << " LUFS";
     }
@@ -274,15 +275,15 @@ struct QueueList : public Viewport
 AlertWindow* exportQueueWindow (const Controller& c)
 {
     StringArray lines;
-    for (auto& j : c.project.exportQueue) lines.add (String (lines.size() + 1) + ". " + describe (j));
+    for (auto& j : c.project.exportQueue) lines.add (juce::String (lines.size() + 1) + ". " + toJuce (describe (j)));
     if (lines.isEmpty()) lines.add ("Nothing yet.");
     auto* w = ask ("Export Queue", "The exports you make each time (the mix, the stems, a loop), done again in one go.");
     w->addCustomComponent (new QueueList (lines));
     // Always the same four buttons, so each stays where it is; dimmed when there's nothing to do.
     const bool any = ! c.project.exportQueue.empty();
-    w->addButton ("Add an Export" + ellipsis, 1);
+    w->addButton (toJuce ("Add an Export" + ellipsis), 1);
     w->addButton ("Take the Last One Out", 2);
-    w->addButton ("Export Everything" + ellipsis, 3, KeyPress (KeyPress::returnKey));
+    w->addButton (toJuce ("Export Everything" + ellipsis), 3, KeyPress (KeyPress::returnKey));
     w->addButton ("Close", 0, KeyPress (KeyPress::escapeKey));
     w->getButton (1)->setEnabled (any);
     w->getButton (2)->setEnabled (any);
@@ -298,7 +299,7 @@ void exportQueue (Controller& c, std::unique_ptr<FileChooser>& chooser)
         if (r == 1) addExport (c, [&c, &chooser] { exportQueue (c, chooser); });
         if (r == 2 && ! c.project.exportQueue.empty())
         {
-            const String gone = c.project.exportQueue.empty() ? String() : String (c.project.exportQueue.back().name);
+            const kf::String gone = c.project.exportQueue.empty() ? kf::String() : kf::String (c.project.exportQueue.back().name);
             c.apply ("Take Out of the Export Queue", [] (Project& p) { if (! p.exportQueue.empty()) p.exportQueue.pop_back(); });
             c.say ("Took " + gone.quoted() + " out of the export queue.", false, true);   // with Undo (the UAT)
             exportQueue (c, chooser);
@@ -336,7 +337,7 @@ void rememberLibrary (Controller& c)
 
 void importLibrary (Controller& c, std::unique_ptr<FileChooser>& chooser)
 {
-    chooser = std::make_unique<FileChooser> ("Bring in library settings someone shared", File::getSpecialLocation (File::userDocumentsDirectory), "*.json");
+    chooser = std::make_unique<FileChooser> ("Bring in library settings someone shared", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.json");
     chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [&c] (const FileChooser& fc)
     {
         if (fc.getResult().existsAsFile()) c.importLibraryDatabase (fc.getResult());
@@ -345,10 +346,10 @@ void importLibrary (Controller& c, std::unique_ptr<FileChooser>& chooser)
 
 void shareLibrary (Controller& c, std::unique_ptr<FileChooser>& chooser)
 {
-    chooser = std::make_unique<FileChooser> ("Save the library settings, to share", File::getSpecialLocation (File::userDocumentsDirectory).getChildFile ("Library Settings.json"), "*.json");
+    chooser = std::make_unique<FileChooser> ("Save the library settings, to share", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Library Settings.json"), "*.json");
     chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [&c] (const FileChooser& fc)
     {
-        if (fc.getResult() != File()) c.exportLibraryDatabase (fc.getResult().withFileExtension (".json"));
+        if (fc.getResult() != juce::File()) c.exportLibraryDatabase (fc.getResult().withFileExtension (".json"));
     });
 }
 
@@ -370,9 +371,9 @@ struct TrackTicks : public Viewport
         {
             if (t.kind != TrackKind::Track || t.id == except) continue;
             // Its folder's name before it: "Strings: Violin 1".
-            String name (t.name);
-            if (const auto* f = p.track (t.parent)) name = String (f->name) + ": " + name;
-            auto* b = new ToggleButton (name);
+            kf::String name (t.name);
+            if (const auto* f = p.track (t.parent)) name = kf::String (f->name) + ": " + name;
+            auto* b = new ToggleButton (toJuce (name));
             b->setBounds (4, y, width - 24, rowHeight);
             list->addAndMakeVisible (b);
             ticks.push_back ({ t.id, b });
@@ -414,7 +415,7 @@ void giveNotes (Controller& c)
         return;
     }
     const int n = (int) c.selectedNotes.size();
-    auto* w = ask ("Give the Chosen Notes To", "The " + String (n) + (n == 1 ? " note" : " notes")
+    auto* w = ask ("Give the Chosen Notes To", "The " + kf::String (n) + (n == 1 ? " note" : " notes")
                    + " chosen, copied to each track ticked at the same place in the song: into its clip there, or a new one.");
     w->addCustomComponent (list);
     auto* move = tick (w, "Take Them Out of This Clip", false);
@@ -438,27 +439,27 @@ void saveTrackPreset (Controller& c)
     const auto* first = c.project.track (ids.front());
     auto* w = ask ("Save a Track Preset", "The chosen tracks as they're set up (their plug-ins, sends and the returns they go to, routing, delays), "
                    "without their music. A folder brings everything in it.");
-    w->addTextEditor ("name", first ? String (first->name) : String ("My Tracks"));
+    w->addTextEditor ("name", first ? juce::String (first->name) : juce::String ("My Tracks"));
     w->addButton ("Save", 1, KeyPress (KeyPress::returnKey));
     w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
     ui::present (w, ModalCallbackFunction::create ([&c, w, ids] (int r)
     {
-        const auto name = File::createLegalFileName (w->getTextEditorContents ("name").trim());
-        if (r == 1 && name.isNotEmpty()) c.saveTrackPreset (ids, c.trackPresetsFolder().getChildFile (name + ".kalibretrack"));
+        const auto name = kf::File::createLegalFileName (w->getTextEditorContents ("name").trim());
+        if (r == 1 && name.isNotEmpty()) c.saveTrackPreset (ids, c.trackPresetsFolder().getChildFile (toJuce (name + ".kalibretrack")));
     }), true);
 }
 
 PopupMenu trackPresetsMenu (Controller& c)
 {
     PopupMenu m;
-    m.addItem ("Save the Chosen Tracks as a Preset" + ellipsis, [&c] { saveTrackPreset (c); });
+    m.addItem (toJuce ("Save the Chosen Tracks as a Preset" + ellipsis), [&c] { saveTrackPreset (c); });
     m.addSeparator();
-    auto found = c.trackPresetsFolder().findChildFiles (File::findFiles, false, "*.kalibretrack");
+    auto found = c.trackPresetsFolder().findChildFiles (kf::File::findFiles, false, "*.kalibretrack");
     found.sort();
     for (auto& f : found) m.addItem (f.getFileNameWithoutExtension(), [&c, f] { c.loadTrackPreset (f); });
     if (found.isEmpty()) m.addItem ("No track presets yet", false, false, [] {});
     m.addSeparator();
-    m.addItem (String (ui::words().showInFiles).replace ("Show in", "Show Track Presets in"), [&c] { c.trackPresetsFolder().revealToUser(); });
+    m.addItem (juce::String (ui::words().showInFiles).replace ("Show in", "Show Track Presets in"), [&c] { c.trackPresetsFolder().revealToUser(); });
     return m;
 }
 

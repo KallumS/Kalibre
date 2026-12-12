@@ -24,6 +24,7 @@
 #pragma once
 
 #include "PluginManager.h"
+#include "Files.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -37,10 +38,10 @@ namespace kal::pictures
 
 // Where they're kept. Tests give another folder.
 juce::File folder();
-void setFolder (const juce::File&);
+void setFolder (const kf::File&);
 
 // A plug-in's picture's file, whether there is one or not.
-juce::File fileFor (const juce::String& name, const juce::String& maker);
+juce::File fileFor (const kf::String& name, const kf::String& maker);
 juce::File fileFor (const juce::PluginDescription&);
 
 bool has (const juce::PluginDescription&);

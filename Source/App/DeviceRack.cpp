@@ -1,4 +1,5 @@
 #include "DeviceRack.h"
+#include "OwnTypes.h"
 #include "PluginMenu.h"
 #include "DrumMachine.h"
 #include "DrumPadsDevice.h"
@@ -28,8 +29,8 @@ using namespace juce;
 class PluginWindow : public DocumentWindow
 {
 public:
-    PluginWindow (const String& title, AudioProcessorEditor* editor, std::function<void()> closed)
-        : DocumentWindow (title, theme::ground, DocumentWindow::closeButton), onClosed (std::move (closed))
+    PluginWindow (const kf::String& title, AudioProcessorEditor* editor, std::function<void()> closed)
+        : DocumentWindow (toJuce (title), theme::ground, DocumentWindow::closeButton), onClosed (std::move (closed))
     {
         setUsingNativeTitleBar (true);
         setContentNonOwned (editor, true);
@@ -133,7 +134,7 @@ public:
             const bool off = ! d->windowOff;
             if (off && rack.isFloating (id)) rack.dock (id);
             c.apply (off ? "Plug-in Window Off" : "Plug-in Window On", [this, off] (Project& p) { if (auto* x = p.device (id)) x->windowOff = off; });
-            if (off) c.say (String (d->plugin.name) + "'s window is off: its memory is let go of, and it keeps playing. Click the eye to see it again.");
+            if (off) c.say (kf::String (d->plugin.name) + "'s window is off: its memory is let go of, and it keeps playing. Click the eye to see it again.");
         };
         ab.onClick = [this]
         {
@@ -211,11 +212,11 @@ public:
             auto* inst = c.engine.instance (id);
             const bool noControls = inst != nullptr && inst->getParameters().isEmpty();
             random.setEnabled (d->active && inst != nullptr && why.isEmpty() && ! noControls);
-            const String tip = noControls ? "No Random here: " + String (d->plugin.name) + " has no controls to set by chance."
+            const kf::String tip = noControls ? "No Random here: " + kf::String (d->plugin.name) + " has no controls to set by chance."
                              : why.isEmpty() ? "Set its controls by chance, for a new sound. Volume, tuning and pitch are left as they are. "
                                                "One undo step; click again for another."
-                                             : "No Random here: " + String (d->plugin.name) + " is " + why + ", whose controls are all volume, tuning or pitch.";
-            if (random.getTooltip() != theme::wrapTip (tip)) random.setTip (tip);
+                                             : "No Random here: " + kf::String (d->plugin.name) + " is " + why + ", whose controls are all volume, tuning or pitch.";
+            if (random.getTooltip() != theme::wrapTip (toJuce (tip))) random.setTip (toJuce (tip));
             random.setTitle ("Random Settings");
         }
         match.setToggleState (d->matchLoudness, dontSendNotification);
@@ -232,9 +233,9 @@ public:
         const bool eyeShown = windowOff.isVisible();
         windowOff.setVisible (d->plugin.format != "Kalibre");
         windowOff.setToggleState (d->windowOff, dontSendNotification);
-        const String eyeTip = d->windowOff ? "Its window is off, to save memory and the processor's time: it still plays. Click to show it again."
+        const kf::String eyeTip = d->windowOff ? "Its window is off, to save memory and the processor's time: it still plays. Click to show it again."
                                            : "Turn its window off, to save memory and the processor's time: it still plays, with its settings. Click again to see it.";
-        if (windowOff.getTooltip() != theme::wrapTip (eyeTip)) windowOff.setTip (eyeTip);
+        if (windowOff.getTooltip() != theme::wrapTip (toJuce (eyeTip))) windowOff.setTip (toJuce (eyeTip));
         if (windowOff.isVisible() != eyeShown) resized();
         ab.setButtonText (d->onB ? "Set B" : "Set A");
         ab.setTitle (d->onB ? "Settings B" : "Settings A");
@@ -268,7 +269,7 @@ public:
         if (! d || ! d->matchLoudness) return;
         const float db = c.engine.matchingDb (id);
         match.setTip ("Match Loudness: keeping what comes out as loud as what goes in (short-term, LUFS-S): "
-                      + String (db >= 0 ? "+" : "") + String (db, 1) + " dB now.");
+                      + juce::String (db >= 0 ? "+" : "") + juce::String (db, 1) + " dB now.");
     }
 
     // The width this panel takes at a height: the plug-in as shown, fitted.
@@ -283,7 +284,7 @@ public:
               + (windowOff.isVisible() ? theme::px (30) + 3 : 0)
               + theme::px (30) * 3 + 3 * 4 + random.idealWidth (theme::smallControl) + theme::px (26);
         const auto* d = device();
-        if (d) w += theme::px (14) + roundToInt (GlyphArrangement::getStringWidth (theme::font (theme::bodyPoints, true), String (d->plugin.name))) + 2;
+        if (d) w += theme::px (14) + roundToInt (GlyphArrangement::getStringWidth (theme::font (theme::bodyPoints, true), juce::String (d->plugin.name))) + 2;
         return w;
     }
 
@@ -401,15 +402,15 @@ public:
         if (d)
         {
             const char* roles[] { "MIDI effect", "Instrument", "Effect" };
-            g.drawFittedText (String (d->plugin.name), header.removeFromTop (header.getHeight() * 3 / 5), Justification::bottomLeft, 1);
+            g.drawFittedText (juce::String (d->plugin.name), header.removeFromTop (header.getHeight() * 3 / 5), Justification::bottomLeft, 1);
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            String sub = String (roles[(int) d->role]) + " " + ui::u8 ("\xc2\xb7") + " " + String (d->plugin.format);
+            kf::String sub = kf::String (roles[(int) d->role]) + " " + ui::u8 ("\xc2\xb7") + " " + kf::String (d->plugin.format);
             if (editor && fitted.scale < 0.995f) sub << " " << ui::u8 ("\xc2\xb7") << " " << roundToInt (fitted.scale * 100.0f) << "% to fit";
             // Too small to use (a JSFX drawn at its own size, 0133): where to see it whole.
             if (editor && fitted.scale < 0.6f) sub << " " << ui::u8 ("\xc2\xb7") << " " << ui::u8 ("\xe2\xa7\x89") << " shows it bigger";
-            if (const auto* from = c.project.track (d->sidechainFrom)) sub << " " << ui::u8 ("\xc2\xb7") << " sidechain: " << String (from->name);
-            g.drawFittedText (sub, header, Justification::topLeft, 1);
+            if (const auto* from = c.project.track (d->sidechainFrom)) sub << " " << ui::u8 ("\xc2\xb7") << " sidechain: " << kf::String (from->name);
+            g.drawFittedText (toJuce (sub), header, Justification::topLeft, 1);
             const auto body = getLocalBounds().withTrimmedTop (theme::px (30)).reduced (12);
             if (! d->active)
             {
@@ -498,7 +499,7 @@ public:
             for (int i = 0; i < inst->getNumPrograms() && i < 512; ++i)
             {
                 const auto name = inst->getProgramName (i);
-                programs.addItem (name.isEmpty() ? "Program " + String (i + 1) : name, true, inst->getCurrentProgram() == i, [this, i] { c.loadProgram (id, i); });
+                programs.addItem (name.isEmpty() ? "Program " + juce::String (i + 1) : name, true, inst->getCurrentProgram() == i, [this, i] { c.loadProgram (id, i); });
             }
             m.addSubMenu (d->plugin.format == "Kalibre" ? "Factory Presets" : "The Plug-in's Own", programs);
         }
@@ -525,7 +526,7 @@ public:
             sc.addItem ("None", true, d->sidechainFrom == 0, [this] { c.apply ("Sidechain", [this] (Project& p) { if (auto* x = p.device (id)) x->sidechainFrom = 0; }); });
             for (auto& t : c.project.tracks)
                 if (t.id != owner->id)
-                    sc.addItem (String (t.name), edit::canRoute (c.project, t.id, owner->id), d->sidechainFrom == t.id, [this, tid = t.id]
+                    sc.addItem (juce::String (t.name), edit::canRoute (c.project, t.id, owner->id), d->sidechainFrom == t.id, [this, tid = t.id]
                     {
                         c.apply ("Sidechain", [this, tid] (Project& p) { if (auto* x = p.device (id)) x->sidechainFrom = tid; });
                     });
@@ -539,9 +540,9 @@ public:
                 const int pairs = inst->getTotalNumOutputChannels() / 2;
                 int made = 0;
                 for (auto& t : c.project.tracks) if (t.sourceDevice == id) ++made;
-                m.addItem ("Its Other Outputs as Tracks (" + String (pairs - 1) + ")", made == 0, false, [this, pairs, ownerId = owner->id]
+                m.addItem ("Its Other Outputs as Tracks (" + juce::String (pairs - 1) + ")", made == 0, false, [this, pairs, ownerId = owner->id]
                 {
-                    const String name (device()->plugin.name);
+                    const kf::String name (device()->plugin.name);
                     c.apply ("Instrument Outputs", [this, pairs, ownerId, name] (Project& p)
                     {
                         Id after = ownerId;
@@ -549,7 +550,7 @@ public:
                         const Id parent = o ? o->parent : 0;
                         for (int k = 1; k < pairs; ++k)
                         {
-                            const Id t = edit::addTrack (p, TrackKind::Track, (name + " " + String (k * 2 + 1) + "-" + String (k * 2 + 2)).toStdString(), after, parent);
+                            const Id t = edit::addTrack (p, TrackKind::Track, (name + " " + kf::String (k * 2 + 1) + "-" + kf::String (k * 2 + 2)).toStdString(), after, parent);
                             if (auto* tr = p.track (t)) { tr->sourceDevice = id; tr->sourcePair = k; if (o) tr->colour = o->colour; }
                             after = t;
                         }
@@ -661,13 +662,13 @@ class ModulatorPanel : public Component
 public:
     ModulatorPanel (Controller& ctrl, Id track, Id mod) : c (ctrl), trackId (track), id (mod)
     {
-        auto knob = [this] (Slider& s, const String& name, double lo, double hi, double step)
+        auto knob = [this] (Slider& s, const kf::String& name, double lo, double hi, double step)
         {
             s.setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
             s.setTextBoxStyle (Slider::TextBoxBelow, false, theme::px (48), theme::px (14));
             s.setRange (lo, hi, step);
-            s.setTitle (name);
-            s.setTooltip (name);
+            s.setTitle (toJuce (name));
+            s.setTooltip (toJuce (name));
             s.onDragStart = [this] { before = c.project; };
             s.onValueChange = [this] { push(); };
             s.onDragEnd = [this] { if (! (before == c.project)) c.history.push (before, "Modulator"); };
@@ -740,25 +741,25 @@ public:
                 break;
         }
         if (! m->targets.empty()) amount.setValue (m->targets.front().amount, dontSendNotification);
-        kind.setButtonText (String (m->name) + ui::u8 (" \xe2\x96\xbe"));
+        kind.setButtonText (juce::String (m->name) + ui::u8 (" \xe2\x96\xbe"));
         power.setToggleState (m->on, dontSendNotification);
-        targetsButton.setButtonText (targetsText (*m));
+        targetsButton.setButtonText (toJuce (targetsText (*m)));
         print.setEnabled (modulation::printable (m->kind));
         static const char* shapes[] { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Random" };
-        shape.setButtonText (m->kind == ModKind::Lfo ? String (shapes[(int) m->shape])
-                           : m->kind == ModKind::Wavetable ? String ("Table") : String ("Source"));
+        shape.setButtonText (m->kind == ModKind::Lfo ? juce::String (shapes[(int) m->shape])
+                           : m->kind == ModKind::Wavetable ? juce::String ("Table") : juce::String ("Source"));
         shape.setVisible (m->kind == ModKind::Lfo || m->kind == ModKind::Wavetable || m->kind == ModKind::EnvelopeFollower);
         // Each knob named for what it is on this kind, over it (the UAT: four
         // numbers, their names only in tooltips, 0133).
         const bool cycle = m->kind == ModKind::Lfo || m->kind == ModKind::Wavetable;
         const bool follow = m->kind == ModKind::EnvelopeFollower;
-        const String names[] { cycle ? "Rate" : "Attack", cycle ? "Phase" : follow ? "Release" : "Decay",
+        const kf::String names[] { cycle ? "Rate" : "Attack", cycle ? "Phase" : follow ? "Release" : "Decay",
                                cycle ? "Both Ways" : follow ? "Gain" : "Sustain", "Amount" };
         Slider* knobs[] { &a, &b, &s3, &amount };
-        for (int i = 0; i < 4; ++i) { knobs[i]->setTitle (names[i]); knobs[i]->setTooltip (names[i]); }
+        for (int i = 0; i < 4; ++i) { knobs[i]->setTitle (toJuce (names[i])); knobs[i]->setTooltip (toJuce (names[i])); }
         const bool drawn = m->kind == ModKind::Wavetable;
         shapeView.setMouseCursor (drawn ? MouseCursor::CrosshairCursor : MouseCursor::NormalCursor);
-        shapeView.setTooltip (drawn ? "Drag across the shape to draw it. Shift-drag for a straight line." : String());
+        shapeView.setTooltip (drawn ? "Drag across the shape to draw it. Shift-drag for a straight line." : juce::String());
         // The shape is drawn from the modulator: drawn again when it changes.
         repaint();
         shapeView.repaint();
@@ -796,15 +797,15 @@ public:
     }
 
     // What it moves, each named with its plug-in: "Synth: Cutoff, Synth: Resonance".
-    String targetsText (const Modulator& m) const
+    kf::String targetsText (const Modulator& m) const
     {
         if (m.targets.empty()) return "Choose What It Moves";
-        String out;
+        kf::String out;
         for (auto& t : m.targets)
         {
             const auto* d = c.project.device (t.device);
-            out << (out.isEmpty() ? ui::u8 ("\xe2\x86\x92 ") : String (", "))
-                << (d ? String (d->plugin.name) + ": " : String()) << String (t.paramName);
+            out << (out.isEmpty() ? ui::u8 ("\xe2\x86\x92 ") : kf::String (", "))
+                << (d ? kf::String (d->plugin.name) + ": " : kf::String()) << kf::String (t.paramName);
         }
         return out;
     }
@@ -834,7 +835,7 @@ public:
         PopupMenu menu;
         const auto lt = c.lastTouched;
         const bool canTouch = lt.valid() && lt.isPlugin() && c.engine.instance (lt.device) != nullptr;
-        menu.addItem ("Add the Last Touched Control" + (canTouch ? " (" + lt.name + ")" : String()), canTouch, false,
+        menu.addItem ("Add the Last Touched Control" + (canTouch ? " (" + lt.name + ")" : juce::String()), canTouch, false,
                       [this, lt] { c.addModulatorTarget (trackId, id, lt.device, lt.param, lt.name); });
         if (auto* t = c.project.track (trackId))
         {
@@ -847,16 +848,16 @@ public:
                 const auto& ps = inst->getParameters();
                 for (int i = 0; i < ps.size(); ++i)
                 {
-                    const String name = ps[i]->getName (64);
+                    const kf::String name = ps[i]->getName (64);
                     if (name.isEmpty()) continue;
                     bool already = false;
                     for (auto& x : m->targets) already = already || (x.device == d.id && x.param == i);
-                    params.addItem (name, ! already, already, [this, dev = d.id, i, name] { c.addModulatorTarget (trackId, id, dev, i, name); });
+                    params.addItem (toJuce (name), ! already, already, [this, dev = d.id, i, name] { c.addModulatorTarget (trackId, id, dev, i, name); });
                 }
                 if (params.getNumItems() == 0) continue;
                 if (! any) menu.addSectionHeader ("Add a Control");
                 any = true;
-                menu.addSubMenu (String (d.plugin.name), params);
+                menu.addSubMenu (juce::String (d.plugin.name), params);
             }
             if (! any) menu.addItem ("No plug-ins on this track yet", false, false, nullptr);
         }
@@ -866,7 +867,7 @@ public:
             for (size_t i = 0; i < m->targets.size(); ++i)
             {
                 const auto* d = c.project.device (m->targets[i].device);
-                menu.addItem ((d ? String (d->plugin.name) + ": " : String()) + String (m->targets[i].paramName),
+                menu.addItem ((d ? juce::String (d->plugin.name) + ": " : juce::String()) + juce::String (m->targets[i].paramName),
                               [this, i] { c.removeModulatorTarget (trackId, id, i); });
             }
         }
@@ -889,7 +890,7 @@ public:
         {
             menu.addItem (ui::u8 ("Load a Sample as the Shape\xe2\x80\xa6"), [this]
             {
-                chooser = std::make_unique<FileChooser> ("Choose a sample", File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3");
+                chooser = std::make_unique<FileChooser> ("Choose a sample", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3");
                 chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
                 {
                     const auto f = fc.getResult();
@@ -928,7 +929,7 @@ public:
             menu.addItem ("This Track", true, m->sourceTrack == 0, [this] { c.apply ("Follow", [this] (Project&) { if (auto* x = mod()) x->sourceTrack = 0; }); });
             for (auto& t : c.project.tracks)
                 if (t.id != trackId)
-                    menu.addItem (String (t.name), true, m->sourceTrack == t.id, [this, tid = t.id] { c.apply ("Follow", [this, tid] (Project&) { if (auto* x = mod()) x->sourceTrack = tid; }); });
+                    menu.addItem (juce::String (t.name), true, m->sourceTrack == t.id, [this, tid = t.id] { c.apply ("Follow", [this, tid] (Project&) { if (auto* x = mod()) x->sourceTrack = tid; }); });
         }
         menu.showMenuAsync (PopupMenu::Options().withTargetComponent (&shape));
     }
@@ -1123,7 +1124,7 @@ void DeviceRack::float_ (Id device)
     auto* e = editors::open (*inst);
     Track* owner = nullptr;
     c.project.device (device, &owner);
-    const String title = String (d->plugin.name) + (owner ? ui::u8 (" \xe2\x80\x94 ") + String (owner->name) : String());
+    const kf::String title = kf::String (d->plugin.name) + (owner ? ui::u8 (" \xe2\x80\x94 ") + kf::String (owner->name) : kf::String());
     windows[device] = std::make_unique<PluginWindow> (title, e, [this, device] { dock (device); });
     windowFor[device] = inst;
     for (auto* p : panels) if (p->id == device) { p->update(); p->repaint(); }
@@ -1202,20 +1203,20 @@ void DeviceRack::addMenu (Controller& c, Id track, Component* target)
     const bool launcherTrack = onTrack && onTrack->isLauncher();
     PopupMenu midi, instruments, effects, kalibre;
     const auto types = c.engine.plugins().known().getTypes();
-    std::map<String, PopupMenu> byMaker[3];
+    std::map<kf::String, PopupMenu> byMaker[3];
     for (auto& d : types)
     {
         const auto role = c.engine.plugins().roleOf (d);
-        const auto maker = d.manufacturerName.isEmpty() ? String ("Other") : d.manufacturerName;
+        const auto maker = d.manufacturerName.isEmpty() ? kf::String ("Other") : d.manufacturerName;
         byMaker[(int) role][maker].addItem (d.name + "  (" + d.pluginFormatName + ")", [&c, track, d] { c.addPlugin (track, d); });
         // An instrument that sends MIDI (Riffer, Scaler) is a MIDI effect too: listed there as well (0069).
         if (role == DeviceRole::Instrument && c.engine.plugins().sendsMidi (d))
             byMaker[0][maker].addItem (d.name + "  (" + d.pluginFormatName + ")",
                                        [&c, track, d] { c.addPlugin (track, d, DeviceRole::MidiFx); });
     }
-    for (auto& [maker, menu] : byMaker[0]) midi.addSubMenu (maker, menu);
-    for (auto& [maker, menu] : byMaker[1]) instruments.addSubMenu (maker, menu);
-    for (auto& [maker, menu] : byMaker[2]) effects.addSubMenu (maker, menu);
+    for (auto& [maker, menu] : byMaker[0]) midi.addSubMenu (toJuce (maker), menu);
+    for (auto& [maker, menu] : byMaker[1]) instruments.addSubMenu (toJuce (maker), menu);
+    for (auto& [maker, menu] : byMaker[2]) effects.addSubMenu (toJuce (maker), menu);
     // Kalibre's own, in the same three parts (0131).
     PopupMenu ownMidi, ownInstruments, ownEffects;
     for (auto& d : pluginmenu::ownDevices())
@@ -1249,7 +1250,7 @@ void DeviceRack::addMenu (Controller& c, Id track, Component* target)
 void DeviceRack::changeListenerCallback (ChangeBroadcaster*)
 {
     // Rebuilt only when the devices or modulators changed; otherwise updated in place.
-    String shape;
+    kf::String shape;
     if (auto* t = c.focus())
     {
         shape << (int64) t->id << ":";
@@ -1265,7 +1266,7 @@ void DeviceRack::changeListenerCallback (ChangeBroadcaster*)
 void DeviceRack::rebuild()
 {
     const auto* t = c.focus();
-    String shape;
+    kf::String shape;
     // Panels whose plug-in is still here are kept, with their windows: making a
     // plug-in's window again each time another is added left some blank.
     std::map<Id, std::unique_ptr<DevicePanel>> keep;
@@ -1303,7 +1304,7 @@ void DeviceRack::rebuild()
             shape << (int64) m.id << (m.on ? "+" : "-") << (int) m.kind << "/" << (int) m.targets.size() << ",";
         }
     }
-    shownShape = shape;
+    shownShape = toJuce (shape);
     shownTrack = t ? t->id : 0;
     // Its window may take its size a moment later, so it's kept in view for a little while.
     if (fresh != 0) { reveal = fresh; revealUntil = Time::getMillisecondCounter() + 1500; }
@@ -1376,7 +1377,7 @@ bool DeviceRack::nameFits (Id device) const
     for (auto* p : panels)
         if (p->id == device)
             if (const auto* d = c.project.device (device))
-                return GlyphArrangement::getStringWidth (theme::font (theme::bodyPoints, true), String (d->plugin.name))
+                return GlyphArrangement::getStringWidth (theme::font (theme::bodyPoints, true), juce::String (d->plugin.name))
                        <= (float) (p->presets.getX() - theme::px (14));
     return false;
 }

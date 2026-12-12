@@ -34,7 +34,7 @@ TopBar::TopBar (Controller& ctrl) : c (ctrl)
     {
         auto& b = i == 0 ? songOne : songTwo;
         addAndMakeVisible (b);
-        b.setTitle ("Song Version " + String (i + 1));
+        b.setTitle ("Song Version " + juce::String (i + 1));
         b.setClickingTogglesState (false);
         b.onClick = [this, i] { c.chooseSongVersion (i); };
         b.onRightClick = [this, i] { songVersionMenu (i); };
@@ -136,9 +136,9 @@ const StringArray& TopBar::hideable()
 }
 
 // Each item's width on the bar, by name (the scale and chord at their narrowest).
-static int widthOf (const String& name)
+static int widthOf (const kf::String& name)
 {
-    static const std::map<String, int> w { { "Loop", 52 }, { "Punch", 64 }, { "Click", 56 }, { "Count-in", 82 }, { "Position", 130 },
+    static const std::map<kf::String, int> w { { "Loop", 52 }, { "Punch", 64 }, { "Click", 56 }, { "Count-in", 82 }, { "Position", 130 },
                                            { "Tempo", 80 }, { "Tap", 46 }, { "Time Signature", 56 }, { "Grid", 64 }, { "Scale", 150 },
                                            { "Chord", 170 }, { "Timer", 104 }, { "Play Chords", 104 }, { "Follow", 70 }, { "CPU", 56 }, { "Delay", 76 }, { "Song Versions", 64 }, { "Random", 80 } };
     auto it = w.find (name);
@@ -196,7 +196,7 @@ void TopBar::paint (Graphics& g)
     g.fillRect (0, getHeight() - 1, getWidth(), 1);
 }
 
-Component* TopBar::itemNamed (const String& name)
+Component* TopBar::itemNamed (const juce::String& name)
 {
     static const char* names[] { "Position", "Tempo", "Tap", "Time Signature", "Grid", "Scale", "Chord", "Timer", "Play Chords", "Follow", "CPU", "Delay", "Random" };
     Component* items[] { &position, &tempo, &tap, &signature, &grid, &scale, &chord, &timer, &playChords, &follow, &load, &cpu, &random };
@@ -298,31 +298,31 @@ void TopBar::update()
     {
         case TimeFormat::BarsBeats: position.label = "Bar.Beat"; position.value = p.tempo.formatBarBeat (now); break;
         case TimeFormat::Minutes:   position.label = "Minutes";  position.value = TempoMap::formatMinutes (seconds); break;
-        case TimeFormat::Samples:   position.label = "Samples";  position.value = String ((int64) std::llround (seconds * c.engine.sampleRate())); break;
+        case TimeFormat::Samples:   position.label = "Samples";  position.value = juce::String ((int64) std::llround (seconds * c.engine.sampleRate())); break;
         case TimeFormat::Timecode:  position.label = "Timecode"; position.value = TempoMap::formatTimecode (seconds, 25.0); break;
     }
-    tempo.value = String (p.tempo.bpmAt (now), p.tempo.bpmAt (now) == std::floor (p.tempo.bpmAt (now)) ? 0 : 2);
-    if (const String label = p.tempo.tempos().size() > 1 ? "Tempo (changes)" : "Tempo"; label != tempo.label)
+    tempo.value = juce::String (p.tempo.bpmAt (now), p.tempo.bpmAt (now) == std::floor (p.tempo.bpmAt (now)) ? 0 : 2);
+    if (const kf::String label = p.tempo.tempos().size() > 1 ? "Tempo (changes)" : "Tempo"; label != tempo.label)
     {
-        tempo.label = label;
+        tempo.label = toJuce (label);
         resized();
     }
     const auto& m = p.tempo.meterAt (now);
-    signature.value = String (m.numerator) + "/" + String (m.denominator);
+    signature.value = juce::String (m.numerator) + "/" + juce::String (m.denominator);
     scale.value = harmony::scaleName (p.scale);
 
     // The chord: what's played on a MIDI keyboard, only (0070); clips' chords are in the chord lane.
     const auto pitches = heldPitches();
-    auto name = String (harmony::chordName (pitches, p.scale));
-    if (name.isEmpty() && pitches.size() == 1) name = String (harmony::noteName (p.scale, pitches.front()));
-    chord.value = name.isEmpty() ? ui::u8 ("\xe2\x80\x94") : name;
+    auto name = kf::String (harmony::chordName (pitches, p.scale));
+    if (name.isEmpty() && pitches.size() == 1) name = kf::String (harmony::noteName (p.scale, pitches.front()));
+    chord.value = name.isEmpty() ? ui::u8 ("\xe2\x80\x94") : toJuce (name);
     {
         // The timer (0091): a stopwatch of the song's music-making; "Paused" while away.
-        const String shown (WorkClock::format (c.workClock.active));
-        const String label = c.workClock.idle ? "Paused" : "Making Music";
-        if (timer.value != shown || timer.label != label) { timer.value = shown; timer.label = label; timer.repaint(); }
+        const kf::String shown (WorkClock::format (c.workClock.active));
+        const kf::String label = c.workClock.idle ? "Paused" : "Making Music";
+        if (timer.value != toJuce (shown) || timer.label != toJuce (label)) { timer.value = toJuce (shown); timer.label = toJuce (label); timer.repaint(); }
     }
-    chord.setTitle ("Chord: " + (name.isEmpty() ? String ("none") : name));
+    chord.setTitle (toJuce ("Chord: " + (name.isEmpty() ? kf::String ("none") : name)));
     {
         // Song versions (0103): the one playing lit; 2 in the quieter grey until it's made.
         const int playing = p.songVersion;
@@ -330,17 +330,17 @@ void TopBar::update()
         songOne.setToggleState (playing == 0, dontSendNotification);
         songTwo.setToggleState (playing == 1, dontSendNotification);
         songTwo.setColour (TextButton::textColourOffId, two ? theme::text : theme::textSecondary);
-        const String tipOne = playing == 0 ? "Song version 1, playing." : "Song version 1. Click to play it: its plug-ins load again as they were, and version 2's are unloaded.";
-        const String tipTwo = ! two ? "Song version 2. Click to make it: a copy of the whole song to change freely, with 1 kept as it is. "
+        const kf::String tipOne = playing == 0 ? "Song version 1, playing." : "Song version 1. Click to play it: its plug-ins load again as they were, and version 2's are unloaded.";
+        const kf::String tipTwo = ! two ? "Song version 2. Click to make it: a copy of the whole song to change freely, with 1 kept as it is. "
                                       "The version not playing has its plug-ins unloaded and its audio let go of, so it costs almost nothing."
                             : playing == 1 ? "Song version 2, playing."
                                            : "Song version 2. Click to play it: its plug-ins load again as they were, and version 1's are unloaded.";
-        if (songOne.getTooltip() != theme::wrapTip (tipOne + " Right-click for more.")) songOne.setTip (tipOne + " Right-click for more.");
-        if (songTwo.getTooltip() != theme::wrapTip (tipTwo + " Right-click for more.")) songTwo.setTip (tipTwo + " Right-click for more.");
+        if (songOne.getTooltip() != theme::wrapTip (toJuce (tipOne + " Right-click for more."))) songOne.setTip (toJuce (tipOne + " Right-click for more."));
+        if (songTwo.getTooltip() != theme::wrapTip (toJuce (tipTwo + " Right-click for more."))) songTwo.setTip (toJuce (tipTwo + " Right-click for more."));
     }
 
     const int latency = c.engine.latencySamples();
-    cpu.value = String (latency * 1000.0 / jmax (1.0, c.engine.sampleRate()), 1) + " ms";
+    cpu.value = juce::String (latency * 1000.0 / jmax (1.0, c.engine.sampleRate()), 1) + " ms";
     // Measured as often as before; shown as the highest of the last few seconds, changed only that often.
     cpuPeak = jmax (cpuPeak, c.engine.cpu());
     const auto nowMs = Time::getMillisecondCounter();
@@ -350,7 +350,7 @@ void TopBar::update()
         cpuPeak = 0;
         cpuSince = nowMs;
     }
-    load.value = String (roundToInt (cpuShown * 100.0)) + "%";
+    load.value = juce::String (roundToInt (cpuShown * 100.0)) + "%";
 
     // The message line: a message until things move on, then what's chosen or pointed at.
     c.retireMessage();
@@ -364,18 +364,18 @@ void TopBar::update()
 
     follow.setToggleState (c.followPlayback, dontSendNotification);
     playChords.setToggleState (c.playChords, dontSendNotification);
-    const auto followText = c.followPlayback && c.followPages ? String ("Follow: Page") : String ("Follow");
-    if (follow.getButtonText() != followText) { follow.setButtonText (followText); resized(); }
+    const auto followText = c.followPlayback && c.followPages ? kf::String ("Follow: Page") : kf::String ("Follow");
+    if (follow.getButtonText() != toJuce (followText)) { follow.setButtonText (toJuce (followText)); resized(); }
     {
         const char* names[] { "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64" };
-        String g = String (c.arrangeGrid) + " ticks";
+        kf::String g = kf::String (c.arrangeGrid) + " ticks";
         for (int i = 0; i < 7; ++i)
         {
             const Tick v = PPQ * 4 >> i;
             if (v == c.arrangeGrid) g = names[i];
-            else if (v * 2 / 3 == c.arrangeGrid) g = String (names[i]) + "T";
+            else if (v * 2 / 3 == c.arrangeGrid) g = kf::String (names[i]) + "T";
         }
-        grid.value = c.snap ? g : String ("Off");
+        grid.value = c.snap ? toJuce (g) : juce::String ("Off");
     }
     for (auto* r : { &position, &tempo, &signature, &grid, &scale, &chord, &cpu, &load }) r->repaint();
     repaint();
@@ -402,7 +402,7 @@ void TopBar::songVersionMenu (int index)
     const bool two = c.project.songVersions() == 2;
     m.addItem (index == 0 ? "Play Song Version 1" : two ? "Play Song Version 2" : "New Song Version", index != c.project.songVersion,
                false, [this, index] { c.chooseSongVersion (index); });
-    m.addItem ("Delete Song Version " + String (index + 1), two, false, [this, index] { c.deleteSongVersion (index); });
+    m.addItem ("Delete Song Version " + juce::String (index + 1), two, false, [this, index] { c.deleteSongVersion (index); });
     m.addSeparator();
     m.addItem ("Show in the Bar...", [this] { showMenu(); });
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (index == 0 ? &songOne : &songTwo));
@@ -429,7 +429,7 @@ void TopBar::showMenu()
     });
     PopupMenu every;
     for (int s : { 1, 2, 5 })
-        every.addItem (s == 1 ? String ("Every Second") : "Every " + String (s) + " Seconds", true, c.cpuEverySeconds == s,
+        every.addItem (s == 1 ? juce::String ("Every Second") : "Every " + juce::String (s) + " Seconds", true, c.cpuEverySeconds == s,
                        [this, s] { c.cpuEverySeconds = s; cpuSince = 0; update(); });
     m.addSeparator();
     m.addSubMenu ("Change the CPU Reading", every);
@@ -437,14 +437,14 @@ void TopBar::showMenu()
     PopupMenu away;
     const int now = (int) std::lround (c.workClock.awayAfter / 60.0);
     for (int mins : { 1, 2, 3, 5, 10, 15 })
-        away.addItem (mins == 1 ? String ("1 Minute") : String (mins) + " Minutes", true, now == mins,
+        away.addItem (mins == 1 ? juce::String ("1 Minute") : juce::String (mins) + " Minutes", true, now == mins,
                       [this, mins] { c.workClock.setAwayMinutes (mins); update(); });
     m.addSubMenu ("Pause the Timer After", away);
     m.showMenuAsync (PopupMenu::Options());
 }
 
 //==============================================================================
-bool TopBar::inTransport (const String& name)
+bool TopBar::inTransport (const juce::String& name)
 {
     return name == "Loop" || name == "Punch" || name == "Click" || name == "Count-in";
 }
@@ -560,7 +560,7 @@ void TopBar::chooseGrid()
     {
         const Tick v = PPQ * 4 >> i;
         m.addItem (names[i], true, c.snap && c.arrangeGrid == v, [set, v] { set (v); });
-        if (i > 0) triplets.addItem (String (names[i]) + " Triplet", true, c.snap && c.arrangeGrid == v * 2 / 3, [set, v] { set (v * 2 / 3); });
+        if (i > 0) triplets.addItem (juce::String (names[i]) + " Triplet", true, c.snap && c.arrangeGrid == v * 2 / 3, [set, v] { set (v * 2 / 3); });
     }
     m.addSubMenu ("Triplets", triplets);
     m.addSeparator();
@@ -571,7 +571,7 @@ void TopBar::chooseGrid()
 void TopBar::editTempo()
 {
     auto* w = new AlertWindow ("Tempo", "BPM at the cursor (a change from there on):", MessageBoxIconType::NoIcon);
-    w->addTextEditor ("bpm", String (c.project.tempo.bpmAt (c.cursor), 2));
+    w->addTextEditor ("bpm", juce::String (c.project.tempo.bpmAt (c.cursor), 2));
     w->addButton ("Set", 1, KeyPress (KeyPress::returnKey));
     w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
     ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
@@ -592,7 +592,7 @@ void TopBar::editSignature()
 {
     auto* w = new AlertWindow ("Time Signature", "From the bar the cursor is in:", MessageBoxIconType::NoIcon);
     const auto& m = c.project.tempo.meterAt (c.cursor);
-    w->addTextEditor ("sig", String (m.numerator) + "/" + String (m.denominator));
+    w->addTextEditor ("sig", juce::String (m.numerator) + "/" + juce::String (m.denominator));
     w->addButton ("Set", 1, KeyPress (KeyPress::returnKey));
     w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
     ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
@@ -619,7 +619,7 @@ void TopBar::randomScale (unsigned seed)
         now.scale = rng.nextInt ((int) scaleview::scales.size());
     }
     c.apply ("Random Scale", [now] (Project& p) { p.scale.root = now.root; p.scale.scale = now.scale; });
-    c.say ("The scale is now " + String (harmony::scaleName (c.project.scale)) + ".", false, true);
+    c.say ("The scale is now " + kf::String (harmony::scaleName (c.project.scale)) + ".", false, true);
 }
 
 void TopBar::chooseScale()
@@ -653,7 +653,7 @@ void TopBar::chooseScale()
             }
             const auto best = ranked.front();
             c.apply ("Find Scale", [best] (Project& p) { p.scale.root = best.root; p.scale.scale = best.scale; });
-            c.say ("The notes fit " + String (harmony::scaleName (c.project.scale)) + " best.", false, true);
+            c.say ("The notes fit " + kf::String (harmony::scaleName (c.project.scale)) + " best.", false, true);
         }
     });
 }

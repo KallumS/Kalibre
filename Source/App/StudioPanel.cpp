@@ -1,4 +1,5 @@
 #include "StudioPanel.h"
+#include "OwnTypes.h"
 
 #include "NetworkMidi.h"
 #include "McpServer.h"
@@ -48,7 +49,7 @@ StudioPanel::StudioPanel (Controller& ctrl) : c (ctrl)
     replyPort.setTitle ("Reply port");
     agentsPort.setInputRestrictions (5, "0123456789");
     agentsPort.setTitle ("AI agents' port");
-    agentsOn.setTooltip (theme::wrapTip ("AI agents on this " + String (ui::words().computer) + " (Claude and others that speak MCP) can look at the song and change it: "
+    agentsOn.setTooltip (theme::wrapTip ("AI agents on this " + juce::String (ui::words().computer) + " (Claude and others that speak MCP) can look at the song and change it: "
                                          "make tracks, add plug-ins, write clips and notes. Each change is one undo step, said in the message line. "
                                          "Nothing from another computer can reach it."));
     for (auto* b : { &copyDesktop, &copyCode }) addAndMakeVisible (b);
@@ -60,7 +61,7 @@ StudioPanel::StudioPanel (Controller& ctrl) : c (ctrl)
     copyCode.onClick = [this]
     {
         SystemClipboard::copyTextToClipboard (McpServer::claudeCodeSetup());
-        c.say ("Copied. Paste it into " + String (ui::words().terminal) + " and press " + ui::words().returnKey + ": Claude Code can then reach Kalibre.");
+        c.say ("Copied. Paste it into " + kf::String (ui::words().terminal) + " and press " + ui::words().returnKey + ": Claude Code can then reach Kalibre.");
     };
     addAndMakeVisible (rescan);
     rescan.onClick = [this] { build(); };
@@ -114,10 +115,10 @@ void StudioPanel::build()
     linkStartStop.setToggleState (s.linkStartStop, dontSendNotification);
     oscOn.setToggleState (s.oscOn, dontSendNotification);
     agentsOn.setToggleState (s.mcpOn, dontSendNotification);
-    agentsPort.setText (String (s.mcpPort), false);
-    oscPort.setText (String (s.oscPort), false);
-    replyHost.setText (String (s.oscReplyHost), false);
-    replyPort.setText (String (s.oscReplyPort), false);
+    agentsPort.setText (juce::String (s.mcpPort), false);
+    oscPort.setText (juce::String (s.oscPort), false);
+    replyHost.setText (juce::String (s.oscReplyHost), false);
+    replyPort.setText (juce::String (s.oscReplyPort), false);
     resized();
     repaint();
 }
@@ -149,10 +150,10 @@ void StudioPanel::store()
         s.networkMidi = networkMidi.getToggleState();
         if (networkmidi::ownPort() != networkMidiListed || s.networkMidi != networkMidiListed)   // its port in the lists, or out of them
             MessageManager::callAsync ([sp = SafePointer<StudioPanel> (this)] { if (sp) { sp->build(); sp->resized(); } });
-        if (! networkmidi::setEnabled (s.networkMidi)) c.say ("The network MIDI session couldn't be switched " + String (s.networkMidi ? "on." : "off."), true);
+        if (! networkmidi::setEnabled (s.networkMidi)) c.say ("The network MIDI session couldn't be switched " + kf::String (s.networkMidi ? "on." : "off."), true);
         else if (! s.networkMidi) {}
         else if (networkmidi::ownPort())
-            c.say ("Network MIDI is on as " + networkmidi::sessionName().quoted() + " (port " + String (networkmidi::port())
+            c.say ("Network MIDI is on as " + networkmidi::sessionName().quoted() + " (port " + kf::String (networkmidi::port())
                    + "). On a Mac: Audio MIDI Setup > MIDI Studio > Network, choose it and click Connect; on an iPad, in the app's network MIDI. "
                    + "It's " + networkmidi::portName().quoted() + " in the lists above, for the clock.");
         else if (s.networkMidi) c.say ("Network MIDI is on as " + networkmidi::sessionName().quoted() + ". Connect from the other device, then click Look Again.");
@@ -171,23 +172,23 @@ void StudioPanel::store()
 
 void StudioPanel::timerCallback()
 {
-    String p;
+    kf::String p;
     if (c.engine.syncDevices.linkOn())
     {
         const int n = c.engine.syncDevices.linkPeers();
-        p = n == 0 ? "No one else in the session yet." : n == 1 ? "1 other in the session." : String (n) + " others in the session.";
+        p = n == 0 ? "No one else in the session yet." : n == 1 ? "1 other in the session." : kf::String (n) + " others in the session.";
     }
     if (c.studio.followClock.size() > 0 && c.engine.syncDevices.followedBpm() > 0)
-        p << (p.isEmpty() ? "" : " ") << "Following " << String (c.engine.syncDevices.followedBpm(), 2) << " BPM.";
+        p << (p.isEmpty() ? "" : " ") << "Following " << kf::String (c.engine.syncDevices.followedBpm(), 2) << " BPM.";
     if (networkmidi::ownPort())
     {
         const int n = networkmidi::peers();
-        p << (p.isEmpty() ? "" : " ") << "Network MIDI: " << (n == 0 ? String ("no one connected yet.") : n == 1 ? String ("1 connected.") : String (n) + " connected.");
+        p << (p.isEmpty() ? "" : " ") << "Network MIDI: " << (n == 0 ? kf::String ("no one connected yet.") : n == 1 ? kf::String ("1 connected.") : kf::String (n) + " connected.");
     }
-    if (p != peers) { peers = p; repaint(); }
+    if (toJuce (p) != peers) { peers = toJuce (p); repaint(); }
     if (agentsOn.getToggleState() != c.studio.mcpOn) agentsOn.setToggleState (c.studio.mcpOn, dontSendNotification);
-    const String a = c.agentsListening > 0 ? "Listening on this " + String (ui::words().computer) + ", port " + String (c.agentsListening) + "." : String ("Off.");
-    if (a != agentsStatus) { agentsStatus = a; repaint(); }
+    const kf::String a = c.agentsListening > 0 ? "Listening on this " + kf::String (ui::words().computer) + ", port " + kf::String (c.agentsListening) + "." : kf::String ("Off.");
+    if (toJuce (a) != agentsStatus) { agentsStatus = toJuce (a); repaint(); }
 }
 
 int StudioPanel::preferredHeight() const
@@ -223,12 +224,12 @@ void StudioPanel::resized()
     headings.clear();
     auto r = getLocalBounds().reduced (theme::px (4), theme::px (4));
     const int row = theme::px (24);
-    auto heading = [&] (const String& text) { headings.push_back ({ text, r.removeFromTop (row) }); };
+    auto heading = [&] (const juce::String& text) { headings.push_back ({ text, r.removeFromTop (row) }); };
     auto put = [&] (Component& comp) { comp.setBounds (r.removeFromTop (row).reduced (0, 2)); };
-    auto labelled = [&] (const String& label, Component& comp)
+    auto labelled = [&] (const kf::String& label, Component& comp)
     {
         auto line = r.removeFromTop (row);
-        headings.push_back ({ "~" + label, line.removeFromLeft (theme::px (70)) });
+        headings.push_back ({ toJuce ("~" + label), line.removeFromLeft (theme::px (70)) });
         comp.setBounds (line.reduced (0, 2));
     };
     heading ("Sync");

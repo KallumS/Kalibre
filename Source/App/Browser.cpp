@@ -29,7 +29,7 @@ struct Browser::PluginList : public ListBoxModel
     static std::string keyOf (const PluginDescription& d) { return d.createIdentifierString().toStdString(); }
     bool isFavourite (const PluginDescription& d) const { return s.favourites.count (keyOf (d)) > 0; }
 
-    void filter (const String& text)
+    void filter (const kf::String& text)
     {
         lines.clear();
         searching = text.isNotEmpty();
@@ -41,8 +41,8 @@ struct Browser::PluginList : public ListBoxModel
         {
             const auto& d = types.getReference (i);
             entries.push_back ({ d.name.toStdString(), d.manufacturerName.trim().toStdString(), (int) c.engine.plugins().roleOf (d), keyOf (d), {} });
-            if (text.isEmpty() || d.name.containsIgnoreCase (text) || d.manufacturerName.containsIgnoreCase (text)
-                || d.pluginFormatName.containsIgnoreCase (text) || d.category.containsIgnoreCase (text))
+            if (text.isEmpty() || d.name.containsIgnoreCase (toJuce (text)) || d.manufacturerName.containsIgnoreCase (toJuce (text))
+                || d.pluginFormatName.containsIgnoreCase (toJuce (text)) || d.category.containsIgnoreCase (toJuce (text)))
                 which.push_back (i);
         }
         groups = browse::arrange (entries, which, s);
@@ -84,15 +84,15 @@ struct Browser::PluginList : public ListBoxModel
 
     int getNumRows() override { return (int) lines.size(); }
 
-    static String roleName (int role)
+    static kf::String roleName (int role)
     {
         const char* names[] { "MIDI Effects", "Instruments", "Audio Effects" };
         return role >= 0 && role < 3 ? names[role] : "";
     }
-    String headingName (int g) const
+    kf::String headingName (int g) const
     {
         if (g < 0 || g >= (int) groups.size()) return {};
-        return groups[(size_t) g].kind >= 0 ? roleName (groups[(size_t) g].kind) : String (groups[(size_t) g].developer);
+        return groups[(size_t) g].kind >= 0 ? roleName (groups[(size_t) g].kind) : kf::String (groups[(size_t) g].developer);
     }
     static int starWidth() { return theme::px (20); }
 
@@ -113,10 +113,10 @@ struct Browser::PluginList : public ListBoxModel
             const int x = 8 + theme::px (8) + theme::px (6);
             g.setColour (theme::text);
             g.setFont (theme::font (theme::bodyPoints, true));
-            g.drawText (headingName (line.heading), x, 0, w - 60 - x, h, Justification::bottomLeft, true);
+            g.drawText (toJuce (headingName (line.heading)), x, 0, w - 60 - x, h, Justification::bottomLeft, true);
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (String (line.count), w - 60, 0, 52, h, Justification::bottomRight, false);
+            g.drawText (juce::String (line.count), w - 60, 0, 52, h, Justification::bottomRight, false);
             g.setColour (theme::rule);
             g.fillRect (8, h - 1, w - 16, 1);
             return;
@@ -151,7 +151,7 @@ struct Browser::PluginList : public ListBoxModel
         // Under its maker's heading, what it is instead of who made it.
         const auto under = s.grouping == browse::Grouping::ByDeveloper ? roleName ((int) c.engine.plugins().roleOf (*d)).dropLastCharacters (1)
                                                                        : d->manufacturerName;
-        g.drawText (under, x, h * 3 / 5, w - 62 - x, h * 2 / 5, Justification::topLeft, true);
+        g.drawText (toJuce (under), x, h * 3 / 5, w - 62 - x, h * 2 / 5, Justification::topLeft, true);
         g.drawText (d->pluginFormatName, w - 60, 0, 52, h, Justification::centredRight, false);
     }
 
@@ -170,7 +170,7 @@ struct Browser::PluginList : public ListBoxModel
     var getDragSourceDescription (const SparseSet<int>& rows) override
     {
         if (rows.isEmpty() || ! at (rows[0])) return {};
-        return "plugin:" + String (lines[(size_t) rows[0]].type);
+        return "plugin:" + juce::String (lines[(size_t) rows[0]].type);
     }
 
     void addToChosen (const PluginDescription& d)
@@ -211,7 +211,7 @@ struct Browser::PluginList : public ListBoxModel
         const auto file = Controller::pluginFile (d);
         m.addItem (ui::words().showInFiles, file.exists(), false, [file] { file.revealToUser(); });
         const auto picture = pictures::fileFor (d);
-        m.addItem (String (ui::words().showInFiles).replace ("Show in", "Show Picture in"), picture.existsAsFile(), false, [picture] { picture.revealToUser(); });
+        m.addItem (juce::String (ui::words().showInFiles).replace ("Show in", "Show Picture in"), picture.existsAsFile(), false, [picture] { picture.revealToUser(); });
         m.showMenuAsync (PopupMenu::Options());
     }
 
@@ -240,17 +240,17 @@ struct Browser::PluginList : public ListBoxModel
         else if (box) box->repaint();
     }
 
-    String getNameForRow (int row) override
+    juce::String getNameForRow (int row) override
     {
         if (row >= 0 && row < (int) lines.size() && lines[(size_t) row].heading >= 0)
-            return headingName (lines[(size_t) row].heading) + (isShut (lines[(size_t) row].heading) ? ", folded" : "");
+            return toJuce (headingName (lines[(size_t) row].heading) + (isShut (lines[(size_t) row].heading) ? ", folded" : ""));
         if (row >= 0 && row < (int) lines.size() && lines[(size_t) row].slice >= 0)
         {
             const auto* d = at (row);
-            return d ? "Picture of " + d->name : String();
+            return d ? "Picture of " + d->name : juce::String();
         }
         const auto* d = at (row);
-        return d ? d->name + (isFavourite (*d) ? ", favourite" : "") : String();
+        return d ? d->name + (isFavourite (*d) ? ", favourite" : "") : juce::String();
     }
 
     Controller& c;
@@ -275,12 +275,12 @@ struct Browser::PatchList : public ListBoxModel
     std::vector<browse::Group> groups;   // by player or by developer (0185)
     std::array<bool, patches::players> shut {};
     bool searching = false, reading = false, read = false;
-    String said;   // what was read, a line a player
+    kf::String said;   // what was read, a line a player
     ListBox* box = nullptr;
 
     bool isFavourite (const patches::Patch& p) const { return s.favourites.count (patchmaps::keyOf (p)) > 0; }
 
-    void filter (const String& text)
+    void filter (const kf::String& text)
     {
         lines.clear();
         searching = text.isNotEmpty();
@@ -311,10 +311,10 @@ struct Browser::PatchList : public ListBoxModel
         return group.kind >= 0 ? shut[(size_t) group.kind] : s.shut.count (group.developer) > 0;
     }
 
-    String headingName (int g) const
+    kf::String headingName (int g) const
     {
         if (g < 0 || g >= (int) groups.size()) return {};
-        return groups[(size_t) g].kind >= 0 ? String (patches::playerName ((patches::Player) groups[(size_t) g].kind)) : String (groups[(size_t) g].developer);
+        return groups[(size_t) g].kind >= 0 ? kf::String (patches::playerName ((patches::Player) groups[(size_t) g].kind)) : kf::String (groups[(size_t) g].developer);
     }
     static int starWidth() { return theme::px (20); }
 
@@ -334,11 +334,11 @@ struct Browser::PatchList : public ListBoxModel
         {
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawFittedText (reading ? String ("Reading the players' lists") + String::fromUTF8 ("\xe2\x80\xa6")
-                              : read ? (searching ? String ("No patch has those words.")
-                                       : s.favouritesOnly ? String ("No favourite patches yet. Click a patch's star to keep it here.")
-                                                          : String ("No players' patches found."))
-                                     : String(), 8, 0, w - 16, h, Justification::centredLeft, 2);
+            g.drawFittedText (reading ? juce::String ("Reading the players' lists") + juce::String::fromUTF8 ("\xe2\x80\xa6")
+                              : read ? (searching ? juce::String ("No patch has those words.")
+                                       : s.favouritesOnly ? juce::String ("No favourite patches yet. Click a patch's star to keep it here.")
+                                                          : juce::String ("No players' patches found."))
+                                     : juce::String(), 8, 0, w - 16, h, Justification::centredLeft, 2);
             return;
         }
         if (row < 0 || row >= (int) lines.size()) return;
@@ -355,10 +355,10 @@ struct Browser::PatchList : public ListBoxModel
             const int x = 8 + theme::px (8) + theme::px (6);
             g.setColour (theme::text);
             g.setFont (theme::font (theme::bodyPoints, true));
-            g.drawText (headingName (line.heading), x, 0, w - 60 - x, h, Justification::bottomLeft, true);
+            g.drawText (toJuce (headingName (line.heading)), x, 0, w - 60 - x, h, Justification::bottomLeft, true);
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (String (line.count), w - 60, 0, 52, h, Justification::bottomRight, false);
+            g.drawText (juce::String (line.count), w - 60, 0, 52, h, Justification::bottomRight, false);
             g.setColour (theme::rule);
             g.fillRect (8, h - 1, w - 16, 1);
             return;
@@ -371,15 +371,15 @@ struct Browser::PatchList : public ListBoxModel
         const int textW = w - x - 8 - pillWidth() - 6;
         g.setColour (theme::text);
         g.setFont (theme::font());
-        g.drawText (String (p->name), x, 0, textW, h * 3 / 5, Justification::bottomLeft, true);
+        g.drawText (juce::String (p->name), x, 0, textW, h * 3 / 5, Justification::bottomLeft, true);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        auto where = String (p->library) + (p->group.empty() ? String() : String::fromUTF8 (" \xe2\x80\xba ") + String (p->group));
+        auto where = kf::String (p->library) + (p->group.empty() ? kf::String() : kf::String::fromUTF8 (" \xe2\x80\xba ") + kf::String (p->group));
         // Under its maker's heading, which player too.
-        if (s.grouping == browse::Grouping::ByDeveloper) where = String (patches::playerName (p->player)) + String::fromUTF8 ("  \xc2\xb7  ") + where;
+        if (s.grouping == browse::Grouping::ByDeveloper) where = kf::String (patches::playerName (p->player)) + kf::String::fromUTF8 ("  \xc2\xb7  ") + where;
         // Its articulation map, when linked (0184), before where it is: it's what was chosen.
-        if (const auto map = mapOf (*p); map.isNotEmpty()) where = "Map: " + map + String::fromUTF8 ("  \xc2\xb7  ") + where;
-        g.drawText (where, x, h * 3 / 5, textW, h * 2 / 5, Justification::topLeft, true);
+        if (const auto map = mapOf (*p); map.isNotEmpty()) where = "Map: " + map + kf::String::fromUTF8 ("  \xc2\xb7  ") + where;
+        g.drawText (toJuce (where), x, h * 3 / 5, textW, h * 2 / 5, Justification::topLeft, true);
         // The one click to a track.
         const auto pill = pillArea (w, h).toFloat();
         g.setColour (theme::rule);
@@ -427,20 +427,20 @@ struct Browser::PatchList : public ListBoxModel
         m.addItem (ui::u8 ("Link This Library\xe2\x80\x99s Maps\xe2\x80\xa6"), ! maps->maps.empty(), false, [this, p] { linkLibrary (p); });
         m.addSubMenu ("Maps Folders", foldersMenu());
         m.addSeparator();
-        const File file (String (p.file));
+        const kf::File file (kf::String (p.file));
         m.addItem (ui::words().showInFiles, file.existsAsFile(), false, [file] { file.revealToUser(); });
         m.showMenuAsync (PopupMenu::Options());
     }
 
     //==========================================================================
     // Articulation maps linked to patches (0184).
-    String mapOf (const patches::Patch& p) const
+    kf::String mapOf (const patches::Patch& p) const
     {
         const auto it = links.maps.find (patchmaps::keyOf (p));
-        return it == links.maps.end() ? String() : File (String (it->second)).getFileNameWithoutExtension();
+        return it == links.maps.end() ? kf::String() : kf::File (kf::String (it->second)).getFileNameWithoutExtension();
     }
 
-    void link (const patches::Patch& p, const String& mapPath)
+    void link (const patches::Patch& p, const kf::String& mapPath)
     {
         if (mapPath.isEmpty()) links.maps.erase (patchmaps::keyOf (p));
         else links.maps[patchmaps::keyOf (p)] = mapPath.toStdString();
@@ -453,8 +453,8 @@ struct Browser::PatchList : public ListBoxModel
         PopupMenu m;
         const auto key = patchmaps::keyOf (p);
         const auto it = links.maps.find (key);
-        const String current = it == links.maps.end() ? String() : String (it->second);
-        if (current.isNotEmpty()) m.addItem (File (current).getFileNameWithoutExtension(), true, true, [] {});
+        const kf::String current = it == links.maps.end() ? kf::String() : kf::String (it->second);
+        if (current.isNotEmpty()) m.addItem (toJuce (kf::File (current).getFileNameWithoutExtension()), true, true, [] {});
         if (maps->maps.empty())
         {
             m.addItem (ui::u8 ("Add a Maps Folder\xe2\x80\xa6"), [this] { addFolder(); });
@@ -469,9 +469,9 @@ struct Browser::PatchList : public ListBoxModel
                 for (int i : guesses)
                 {
                     const auto& f = maps->maps[(size_t) i];
-                    const String path (f.path);
+                    const kf::String path (f.path);
                     if (path == current) continue;
-                    m.addItem (String (f.name) + "   (" + String (f.folders).fromLastOccurrenceOf ("/", false, false) + ")", [this, p, path] { link (p, path); });
+                    m.addItem (juce::String (f.name) + "   (" + juce::String (f.folders).fromLastOccurrenceOf ("/", false, false) + ")", [this, p, path] { link (p, path); });
                 }
             }
             else m.addItem ("No map has this library's and patch's names", false, false, [] {});
@@ -484,15 +484,15 @@ struct Browser::PatchList : public ListBoxModel
 
     void chooseMap (const patches::Patch& p)
     {
-        File start = links.folders.empty() ? File::getSpecialLocation (File::userHomeDirectory) : File (String (links.folders.front()));
-        chooser = std::make_unique<FileChooser> ("Choose the articulation map for " + String (p.name), start, "*.expressionmap;*.plist;*.reabank");
+        juce::File start = links.folders.empty() ? juce::File::getSpecialLocation (juce::File::userHomeDirectory) : juce::File (juce::String (links.folders.front()));
+        chooser = std::make_unique<FileChooser> ("Choose the articulation map for " + juce::String (p.name), start, "*.expressionmap;*.plist;*.reabank");
         chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this, p] (const FileChooser& fc)
         {
             const auto f = fc.getResult();
             if (! f.existsAsFile()) return;
             if (! patchsources::readMap (f)) return c.say (f.getFileName() + " isn't an articulation map Kalibre can read.", true);
             link (p, f.getFullPathName());
-            c.say (String (p.name) + "'s articulation map is " + f.getFileNameWithoutExtension() + ".");
+            c.say (kf::String (p.name) + "'s articulation map is " + f.getFileNameWithoutExtension() + ".");
         });
     }
 
@@ -501,8 +501,8 @@ struct Browser::PatchList : public ListBoxModel
         PopupMenu m;
         for (auto& f : links.folders)
         {
-            const String folder (f);
-            m.addItem ("Stop Looking in " + File (folder).getFileName(), [this, folder]
+            const kf::String folder (f);
+            m.addItem (toJuce ("Stop Looking in " + kf::File (folder).getFileName()), [this, folder]
             {
                 links.folders.erase (std::remove (links.folders.begin(), links.folders.end(), folder.toStdString()), links.folders.end());
                 patchsources::saveLinks (c, links);
@@ -517,7 +517,7 @@ struct Browser::PatchList : public ListBoxModel
     void addFolder()
     {
         chooser = std::make_unique<FileChooser> ("Choose a folder of articulation maps (Cubase expression maps)",
-                                                 File::getSpecialLocation (File::userHomeDirectory).getChildFile ("Downloads"));
+                                                 juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads"));
         chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories, [this] (const FileChooser& fc)
         {
             const auto f = fc.getResult();
@@ -533,7 +533,7 @@ struct Browser::PatchList : public ListBoxModel
     // sure ones or every guess.
     void linkLibrary (const patches::Patch& of)
     {
-        struct Pick { patches::Patch patch; String map; bool sure; };
+        struct Pick { patches::Patch patch; kf::String map; bool sure; };
         std::vector<Pick> picks;
         int unmatched = 0;
         for (auto& p : all)
@@ -542,31 +542,31 @@ struct Browser::PatchList : public ListBoxModel
             bool sure = false;
             const auto g = patchmaps::guesses (p, *maps, 1, &sure);
             if (g.empty()) { ++unmatched; continue; }
-            picks.push_back ({ p, String (maps->maps[(size_t) g.front()].path), sure });
+            picks.push_back ({ p, kf::String (maps->maps[(size_t) g.front()].path), sure });
         }
         const int sureCount = (int) std::count_if (picks.begin(), picks.end(), [] (const Pick& k) { return k.sure; });
         if (picks.empty())
-            return c.say ("Kalibre has no guesses for " + String (of.library).quoted() + "'s patches without maps"
-                          + (unmatched > 0 ? String (" (") + String (unmatched) + " have none)." : String (".")));
-        String text;
+            return c.say ("Kalibre has no guesses for " + kf::String (of.library).quoted() + "'s patches without maps"
+                          + (unmatched > 0 ? kf::String (" (") + kf::String (unmatched) + " have none)." : kf::String (".")));
+        kf::String text;
         int shown = 0;
         for (auto& k : picks)
         {
-            if (++shown > 60) { text << String::fromUTF8 ("\xe2\x80\xa6" "and ") << String ((int) picks.size() - 60) << " more.\n"; break; }
-            text << (k.sure ? String::fromUTF8 ("\xe2\x9c\x93 ") : String ("? ")) << String (k.patch.name) << String::fromUTF8 ("  \xe2\x86\x92  ")
-                 << File (k.map).getFileNameWithoutExtension() << "\n";
+            if (++shown > 60) { text << kf::String::fromUTF8 ("\xe2\x80\xa6" "and ") << kf::String ((int) picks.size() - 60) << " more.\n"; break; }
+            text << (k.sure ? kf::String::fromUTF8 ("\xe2\x9c\x93 ") : kf::String ("? ")) << kf::String (k.patch.name) << kf::String::fromUTF8 ("  \xe2\x86\x92  ")
+                 << kf::File (k.map).getFileNameWithoutExtension() << "\n";
         }
-        auto* w = new AlertWindow ("Link " + String (of.library) + String::fromUTF8 ("\xe2\x80\x99s maps?"),
-                                   String ((int) picks.size()) + " of its patches without a map have a guess; Kalibre is sure of the "
-                                   + String (sureCount) + String::fromUTF8 (" marked \xe2\x9c\x93.")
-                                   + (unmatched > 0 ? " " + String (unmatched) + " have no guess." : String())
+        auto* w = new AlertWindow ("Link " + juce::String (of.library) + juce::String::fromUTF8 ("\xe2\x80\x99s maps?"),
+                                   juce::String ((int) picks.size()) + " of its patches without a map have a guess; Kalibre is sure of the "
+                                   + juce::String (sureCount) + juce::String::fromUTF8 (" marked \xe2\x9c\x93.")
+                                   + (unmatched > 0 ? " " + juce::String (unmatched) + " have no guess." : juce::String())
                                    + " A link can be changed with a right-click.",
                                    MessageBoxIconType::NoIcon);
-        w->addTextBlock (text);
-        w->addButton ("Link the Sure Ones (" + String (sureCount) + ")", 1, KeyPress (KeyPress::returnKey));
-        w->addButton ("Link Every Guess (" + String ((int) picks.size()) + ")", 2);
+        w->addTextBlock (toJuce (text));
+        w->addButton (toJuce ("Link the Sure Ones (" + kf::String (sureCount) + ")"), 1, KeyPress (KeyPress::returnKey));
+        w->addButton (toJuce ("Link Every Guess (" + kf::String ((int) picks.size()) + ")"), 2);
         w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-        ui::present (w, ModalCallbackFunction::create ([this, picks, library = String (of.library)] (int r)
+        ui::present (w, ModalCallbackFunction::create ([this, picks, library = kf::String (of.library)] (int r)
         {
             if (r == 0) return;
             int linked = 0;
@@ -574,7 +574,7 @@ struct Browser::PatchList : public ListBoxModel
                 if (r == 2 || k.sure) { links.maps[patchmaps::keyOf (k.patch)] = k.map.toStdString(); ++linked; }
             patchsources::saveLinks (c, links);
             if (box) box->repaint();
-            c.say ("Linked " + String (linked) + " of " + library.quoted() + String::fromUTF8 ("\xe2\x80\x99s patches to their articulation maps."));
+            c.say ("Linked " + kf::String (linked) + " of " + library.quoted() + kf::String::fromUTF8 ("\xe2\x80\x99s patches to their articulation maps."));
         }), true);
     }
 
@@ -600,12 +600,12 @@ struct Browser::PatchList : public ListBoxModel
         if (onToggled) onToggled();   // with ★ Only on, it goes
     }
 
-    String getNameForRow (int row) override
+    juce::String getNameForRow (int row) override
     {
         if (row >= 0 && row < (int) lines.size() && lines[(size_t) row].heading >= 0)
-            return headingName (lines[(size_t) row].heading) + (isShut (lines[(size_t) row].heading) ? ", folded" : "");
+            return toJuce (headingName (lines[(size_t) row].heading) + (isShut (lines[(size_t) row].heading) ? ", folded" : ""));
         const auto* p = at (row);
-        return p ? String (p->name) + ", " + String (p->library) + (isFavourite (*p) ? ", favourite" : "") : String();
+        return p ? juce::String (p->name) + ", " + juce::String (p->library) + (isFavourite (*p) ? ", favourite" : "") : juce::String();
     }
 
     Controller& c;
@@ -616,18 +616,18 @@ struct Browser::PresetList : public ListBoxModel
 {
     PresetList (Controller& ctrl) : c (ctrl) {}
 
-    struct Entry { Id device; String plugin; File file; };
+    struct Entry { Id device; kf::String plugin; kf::File file; };
     std::vector<Entry> entries;
 
-    void refresh (const String& filter)
+    void refresh (const kf::String& filter)
     {
         entries.clear();
         const auto* t = c.project.track (c.focusTrack);
         if (! t) return;
         for (auto& d : t->devices)
             for (auto& f : c.presetsFor (d.plugin))
-                if (filter.isEmpty() || f.getFileNameWithoutExtension().containsIgnoreCase (filter) || String (d.plugin.name).containsIgnoreCase (filter))
-                    entries.push_back ({ d.id, String (d.plugin.name), f });
+                if (filter.isEmpty() || f.getFileNameWithoutExtension().containsIgnoreCase (toJuce (filter)) || juce::String (d.plugin.name).containsIgnoreCase (toJuce (filter)))
+                    entries.push_back ({ d.id, juce::String (d.plugin.name), f });
     }
 
     int getNumRows() override { return (int) entries.size(); }
@@ -639,10 +639,10 @@ struct Browser::PresetList : public ListBoxModel
         if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
         g.setColour (theme::text);
         g.setFont (theme::font());
-        g.drawText (e.file.getFileNameWithoutExtension(), 8, 0, w - 16, h * 3 / 5, Justification::bottomLeft, true);
+        g.drawText (toJuce (e.file.getFileNameWithoutExtension()), 8, 0, w - 16, h * 3 / 5, Justification::bottomLeft, true);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (e.plugin, 8, h * 3 / 5, w - 16, h * 2 / 5, Justification::topLeft, true);
+        g.drawText (toJuce (e.plugin), 8, h * 3 / 5, w - 16, h * 2 / 5, Justification::topLeft, true);
     }
 
     void listBoxItemDoubleClicked (int row, const MouseEvent&) override
@@ -662,8 +662,8 @@ struct Browser::PresetList : public ListBoxModel
         m.addItem (ui::words().showInFiles, [en] { en.file.revealToUser(); });
         m.addItem (ui::u8 ("Delete\xe2\x80\xa6"), [this, en]
         {
-            auto* w = new AlertWindow ("Delete the preset " + en.file.getFileNameWithoutExtension().quoted() + "?",
-                                       "It goes to " + String (ui::words().trash) + ".", MessageBoxIconType::NoIcon);
+            auto* w = new AlertWindow (toJuce ("Delete the preset " + en.file.getFileNameWithoutExtension().quoted() + "?"),
+                                       "It goes to " + juce::String (ui::words().trash) + ".", MessageBoxIconType::NoIcon);
             w->addButton ("Delete", 1, KeyPress (KeyPress::returnKey));
             w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
             ui::present (w, ModalCallbackFunction::create ([this, en] (int r)
@@ -697,8 +697,8 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     cores.onClick = [this]
     {
         c.engine.setParallel (cores.getToggleState());
-        c.say (cores.getToggleState() ? "The tracks play on " + String (c.engine.audioThreads()) + " cores at once."
-                                      : String ("Everything plays on one core, one track after another."));
+        c.say (cores.getToggleState() ? "The tracks play on " + kf::String (c.engine.audioThreads()) + " cores at once."
+                                      : kf::String ("Everything plays on one core, one track after another."));
     };
     presetsTab.onClick = [this] { showTab (Tab::Presets); };
     patchesTab.onClick = [this] { showTab (Tab::Patches); };
@@ -739,7 +739,7 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     plugins = std::make_unique<PluginList> (c, lists.plugins);
     plugins->box = &pluginBox;
     plugins->onToggled = [this] { refreshPlugins(); };
-    plugins->onChanged = [this] { listsFile().replaceWithText (String::fromUTF8 (browse::save (lists).c_str())); };
+    plugins->onChanged = [this] { listsFile().replaceWithText (juce::String::fromUTF8 (browse::save (lists).c_str())); };
     plugins->filter ({});
     pluginBox.setModel (plugins.get());
     pluginBox.setRowHeight (theme::px (34));
@@ -841,8 +841,8 @@ void Browser::readPatches()
             patches->filter (search.getText());
             patchBox.updateContent();
             patchBox.repaint();
-            c.say ("Patches: " + patches->said + (patches->links.maps.empty() ? String()
-                       : " " + String ((int) patches->links.maps.size()) + " patches linked to maps."), false, false, false);
+            c.say ("Patches: " + patches->said + (patches->links.maps.empty() ? kf::String()
+                       : " " + kf::String ((int) patches->links.maps.size()) + " patches linked to maps."), false, false, false);
         });
     });
 }
@@ -851,14 +851,14 @@ std::array<bool, 3> Browser::shutHeadings() const { return plugins->shut; }
 void Browser::setShutHeadings (std::array<bool, 3> shut) { plugins->shut = shut; refreshPlugins(); }
 void Browser::toggleHeading (int role) { plugins->toggleRole (role); }
 
-File Browser::listsFile() const
+juce::File Browser::listsFile() const
 {
     return c.engine.plugins().listFile().getSiblingFile ("Browser.json");
 }
 
 void Browser::orderChanged()
 {
-    listsFile().replaceWithText (String::fromUTF8 (browse::save (lists).c_str()));
+    listsFile().replaceWithText (juce::String::fromUTF8 (browse::save (lists).c_str()));
     showOrder();
     refreshPlugins();
     patches->filter (search.getText());
@@ -874,8 +874,8 @@ void Browser::showOrder()
     byDeveloper.setToggleState (o.grouping == browse::Grouping::ByDeveloper, dontSendNotification);
     favouritesOnly.setToggleState (o.favouritesOnly, dontSendNotification);
     // Short, to fit its quarter of the row; the menu says them in full.
-    const String name = o.shuffled ? "Shuffled" : o.order == browse::Order::ZToA ? "Z to A" : o.order == browse::Order::Listed ? "As Listed" : "A to Z";
-    orderButton.setButtonText (name + String::fromUTF8 (" \xe2\x96\xbe"));
+    const kf::String name = o.shuffled ? "Shuffled" : o.order == browse::Order::ZToA ? "Z to A" : o.order == browse::Order::Listed ? "As Listed" : "A to Z";
+    orderButton.setButtonText (toJuce (name) + juce::String::fromUTF8 (" \xe2\x96\xbe"));
 }
 
 PopupMenu Browser::orderMenu()
@@ -957,7 +957,7 @@ void Browser::showTab (Tab t)
     search.setVisible (t != Tab::Audio);
     cores.setVisible (t == Tab::Audio);
     cores.setToggleState (c.engine.isParallel(), dontSendNotification);
-    cores.setButtonText ("Use Every Core (" + String (ParallelGraph::coresToUse()) + ")");
+    cores.setButtonText ("Use Every Core (" + juce::String (ParallelGraph::coresToUse()) + ")");
     if (t == Tab::Audio && ! audio)
     {
         audio = std::make_unique<AudioDeviceSelectorComponent> (c.engine.devices(), 0, 16, 2, 16, true, true, true, false);

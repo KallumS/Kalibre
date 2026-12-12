@@ -1,4 +1,5 @@
 #include "MainComponent.h"
+#include "OwnTypes.h"
 #include "Folders.h"
 #include "FilePanels.h"
 #include "OrchestraDialogs.h"
@@ -22,7 +23,7 @@ static ApplicationProperties& settingsStore()
         o.folderName = "Kalibre";
         // Moved for a test or the benchmark (0191): the whole path, which JUCE takes as it is.
         // (Unmoved, Linux keeps this one file in ~/Kalibre, not ~/.config/Kalibre: as it always has.)
-        if (kf::folders::movedTo() != File()) o.folderName = kf::folders::support().getFullPathName();
+        if (kf::folders::movedTo() != juce::File()) o.folderName = kf::folders::support().getFullPathName();
         p.setStorageParameters (o);
         made = true;
     }
@@ -40,7 +41,7 @@ MainComponent::MainComponent (Controller& ctrl) : c (ctrl), top (ctrl), transpor
         const int percent = jlimit (0, 100, (int) (p * 100.0f));
         if (percent == shownPercent) return;
         shownPercent = percent == 100 ? -1 : percent;
-        c.say ("Exporting" + String (ui::u8 ("\xe2\x80\xa6 ")) + String (percent) + "%", false, false, false);   // not a line each in the activity log
+        c.say ("Exporting" + kf::String (ui::u8 ("\xe2\x80\xa6 ")) + kf::String (percent) + "%", false, false, false);   // not a line each in the activity log
         top.showNow();
     };
     // The top bar's timer (0091): the mouse moving or clicking in any of Kalibre's
@@ -115,10 +116,10 @@ MainComponent::~MainComponent()
         s->setValue ("browserWidth", browserWidth);
         s->setValue ("browser", browserShown);
         {
-            String shut;
+            kf::String shut;
             const auto h = browser.shutHeadings();
             for (int i = 0; i < 3; ++i) if (h[(size_t) i]) shut << i;
-            s->setValue ("pluginHeadingsShut", shut);
+            s->setValue ("pluginHeadingsShut", toJuce (shut));
             s->setValue ("pluginPictures", browser.picturesShown());
         }
         s->setValue ("zeroCrossings", c.zeroCrossings);
@@ -146,7 +147,7 @@ void MainComponent::changeListenerCallback (ChangeBroadcaster*)
         if (! lowerShown) showLowerZone();
     }
     if (auto* w = findParentComponentOfClass<DocumentWindow>())
-        w->setName ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : String ("Untitled")) + (c.dirty ? ui::u8 (" \xe2\x80\x94 Edited") : String()));
+        w->setName ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("Untitled")) + (c.dirty ? ui::u8 (" \xe2\x80\x94 Edited") : juce::String()));
     resized();
 }
 
@@ -221,7 +222,7 @@ void MainComponent::setTheme (int index)
     theme::usePalette (index);
     resized();
     repaint();
-    c.say ("Theme: " + String (theme::palettes()[(size_t) theme::currentPalette()].name) + ".");
+    c.say ("Theme: " + kf::String (theme::palettes()[(size_t) theme::currentPalette()].name) + ".");
 }
 
 void MainComponent::setTextSize (float s)
@@ -440,14 +441,14 @@ bool MainComponent::keyPressed (const KeyPress& k)
     return c.keys.handle (KeyPress (k.getKeyCode(), k.getModifiers().withoutMouseButtons(), 0));
 }
 
-File MainComponent::workspacesFolder() const
+juce::File MainComponent::workspacesFolder() const
 {
     auto f = c.scriptsFolder().getParentDirectory().getChildFile ("Workspaces");
     f.createDirectory();
     return f;
 }
 
-bool MainComponent::saveWorkspace (const String& name)
+bool MainComponent::saveWorkspace (const juce::String& name)
 {
     DynamicObject::Ptr o = new DynamicObject();
     o->setProperty ("browser", browserShown);
@@ -463,13 +464,13 @@ bool MainComponent::saveWorkspace (const String& name)
     o->setProperty ("sectionLane", c.showSectionLane);
     o->setProperty ("follow", c.followPlayback);
     o->setProperty ("zoom", arrange.timeline.pixelsPerTick);
-    const auto f = workspacesFolder().getChildFile (File::createLegalFileName (name) + ".json");
+    const auto f = workspacesFolder().getChildFile (juce::File::createLegalFileName (name) + ".json");
     if (! f.replaceWithText (JSON::toString (var (o.get())))) { c.say ("The workspace couldn't be saved.", true); return false; }
     c.say ("Saved the workspace " + name.quoted() + ": View > Workspaces brings it back.");
     return true;
 }
 
-bool MainComponent::loadWorkspace (const File& f)
+bool MainComponent::loadWorkspace (const juce::File& f)
 {
     const auto v = JSON::parse (f.loadFileAsString());
     if (! v.isObject()) return false;
@@ -500,7 +501,7 @@ bool MainComponent::loadWorkspace (const File& f)
 
 void MainComponent::importFiles()
 {
-    chooser = std::make_unique<FileChooser> ("Import", File::getSpecialLocation (File::userMusicDirectory), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.mid;*.midi");
+    chooser = std::make_unique<FileChooser> ("Import", juce::File::getSpecialLocation (juce::File::userMusicDirectory), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.mid;*.midi");
     chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::canSelectMultipleItems,
                           [this] (const FileChooser& fc)
     {
@@ -530,7 +531,7 @@ void MainComponent::registerKeys()
     if (platform::linuxOs) keys.add ("quit", "Quit Kalibre", K ('q', cmd, 0), [] { JUCEApplication::getInstance()->systemRequestedQuit(); });
     if (! platform::macOs) keys.add ("redo2", "Redo (Ctrl+Y)", K ('y', cmd, 0), [this] { c.redo(); });   // Windows' and Linux's own (0129, 0139)
     keys.add ("save", "Save", K ('s', cmd, 0), [this] { saveFile(); });
-    keys.add ("saveAs", "Save As", K ('s', cmd | shift, 0), [this] { c.file = File(); saveFile(); });
+    keys.add ("saveAs", "Save As", K ('s', cmd | shift, 0), [this] { c.file = juce::File(); saveFile(); });
     keys.add ("open", "Open", K ('o', cmd, 0), [this] { openFile(); });
     keys.add ("new", "New", K ('n', cmd, 0), [this] { checkSaved ([this] { c.newProject(); }); });
     keys.add ("addTrack", "Add Track", K ('t', cmd, 0), [this] { c.addTrack (TrackKind::Track); });
@@ -570,11 +571,11 @@ void MainComponent::registerKeys()
     for (int i = 0; i < tools::toolCount; ++i)
     {
         const auto tool = (tools::Tool) i;
-        const String name (tools::info (tool).name);
-        keys.add ("tool" + name.removeCharacters (" "), "Tool: " + name, i < 9 ? K ((juce_wchar) ('1' + i)) : K(),
+        const kf::String name (tools::info (tool).name);
+        keys.add (toJuce ("tool" + name.removeCharacters (" ")), toJuce ("Tool: " + name), i < 9 ? K ((juce_wchar) ('1' + i)) : K(),
                   [this, tool] { c.chooseToolEverywhere (tool); });
     }
-    keys.file = settingsStore().getUserSettings() ? settingsStore().getUserSettings()->getFile().getSiblingFile ("Keys.json") : File();
+    keys.file = settingsStore().getUserSettings() ? settingsStore().getUserSettings()->getFile().getSiblingFile ("Keys.json") : juce::File();
     keys.load();
 }
 
@@ -615,7 +616,7 @@ void MainComponent::saveFile (std::function<void()> then)
     chooser = std::make_unique<FileChooser> ("Save the project", c.projectFolder().getChildFile ("Untitled.kalibre"), "*.kalibre");
     chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this, then] (const FileChooser& fc)
     {
-        if (fc.getResult() == File()) return;
+        if (fc.getResult() == juce::File()) return;
         fc.getResult().getParentDirectory().createDirectory();
         if (c.saveAs (fc.getResult()) && then) then();
     });
@@ -623,11 +624,11 @@ void MainComponent::saveFile (std::function<void()> then)
 
 // Record the Tail and Export the Second Pass (0097): asked before every export
 // of audio, remembered for the next.
-static ToggleButton* exportTick (AlertWindow* w, const String& name, bool on)
+static ToggleButton* exportTick (AlertWindow* w, const kf::String& name, bool on)
 {
-    auto* b = new ToggleButton (name);
+    auto* b = new ToggleButton (toJuce (name));
     b->setName ({});   // the window would print its name again above it
-    b->setTitle (name);
+    b->setTitle (toJuce (name));
     b->setToggleState (on, dontSendNotification);
     b->setSize (420, 24);
     w->addCustomComponent (b);
@@ -645,7 +646,7 @@ void MainComponent::exportAudio (bool stems, double loudnessTarget)
     const bool tailWas = s ? s->getBoolValue ("exportTail", true) : true;
     const bool passWas = s ? s->getBoolValue ("exportSecondPass", false) : false;
     auto* w = new AlertWindow (stems ? "Export Every Track" : "Export the Mix",
-                               String (c.project.loop.on ? "The loop range." : "The whole song.") + "\n\n" + tailHelp + "\n\n" + passHelp,
+                               juce::String (c.project.loop.on ? "The loop range." : "The whole song.") + "\n\n" + tailHelp + "\n\n" + passHelp,
                                MessageBoxIconType::NoIcon);
     auto* tail = exportTick (w, "Record the Tail", tailWas);
     auto* pass = exportTick (w, "Export the Second Pass", passWas);
@@ -664,13 +665,13 @@ void MainComponent::exportAudio (bool stems, double loudnessTarget)
 void MainComponent::exportAudioTo (bool stems, double loudnessTarget, bool ringOut, bool secondPass)
 {
     chooser = std::make_unique<FileChooser> (stems ? "Export every track" : "Export the mix",
-                                             c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : String ("Mix")) + ".wav"),
+                                             c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("Mix")) + ".wav"),
                                              "*.wav;*.aiff;*.flac;*.mp3");
     chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting,
                           [this, stems, loudnessTarget, ringOut, secondPass] (const FileChooser& fc)
     {
         auto f = fc.getResult();
-        if (f == File()) return;
+        if (f == juce::File()) return;
         Engine::RenderOptions o;
         o.tail = 0;
         o.ringOut = ringOut;
@@ -683,7 +684,7 @@ void MainComponent::exportAudioTo (bool stems, double loudnessTarget, bool ringO
         if (o.format != "aiff" && o.format != "flac" && o.format != "mp3") o.format = "wav";
         if (o.format == "flac") o.bitDepth = 24;
         o.loudnessTarget = loudnessTarget;
-        c.say ("Exporting" + String (ui::u8 ("\xe2\x80\xa6")));
+        c.say ("Exporting" + kf::String (ui::u8 ("\xe2\x80\xa6")));
         // After the save panel has gone and the message shows, not inside its callback.
         MessageManager::callAsync ([safe = Component::SafePointer<MainComponent> (this), f, o, stems]
         {
@@ -741,7 +742,7 @@ void MainComponent::exportMidi()
     chooser = std::make_unique<FileChooser> ("Export MIDI", c.projectFolder().getChildFile ("Song.mid"), "*.mid");
     chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
     {
-        if (fc.getResult() != File()) c.exportMidi (fc.getResult().withFileExtension (".mid"));
+        if (fc.getResult() != juce::File()) c.exportMidi (fc.getResult().withFileExtension (".mid"));
     });
 }
 
@@ -749,11 +750,11 @@ void MainComponent::exportMidi()
 void MainComponent::exportBatch()
 {
     auto* w = new AlertWindow ("Export Several at Once", "Into one folder, named after the song. The loop range when it's on, otherwise the whole song.", MessageBoxIconType::NoIcon);
-    auto tick = [w] (const String& name, bool on)
+    auto tick = [w] (const kf::String& name, bool on)
     {
-        auto* b = new ToggleButton (name);
+        auto* b = new ToggleButton (toJuce (name));
         b->setName ({});   // the window would print its name again above it
-        b->setTitle (name);
+        b->setTitle (toJuce (name));
         b->setToggleState (on, dontSendNotification);
         b->setSize (300, 24);
         w->addCustomComponent (b);
@@ -787,9 +788,9 @@ void MainComponent::exportBatch()
         chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories, [this, b] (const FileChooser& fc)
         {
             if (! fc.getResult().isDirectory()) return;
-            const String song = c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : String ("Mix");
-            c.say ("Exporting" + String (ui::u8 ("\xe2\x80\xa6")));
-            c.exportBatch (fc.getResult().getChildFile (song + " " + Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M")), b);
+            const kf::String song = c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Mix");
+            c.say ("Exporting" + kf::String (ui::u8 ("\xe2\x80\xa6")));
+            c.exportBatch (fc.getResult().getChildFile (toJuce (song) + " " + Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M")), b);
         });
     }), true);
 }
@@ -936,7 +937,7 @@ void MainComponent::importChoices()
 
 void MainComponent::importMusicXml()
 {
-    chooser = std::make_unique<FileChooser> ("Import a score: each part becomes a track", File::getSpecialLocation (File::userDocumentsDirectory), "*.musicxml;*.xml;*.mxl");
+    chooser = std::make_unique<FileChooser> ("Import a score: each part becomes a track", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.musicxml;*.xml;*.mxl");
     chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
     {
         if (fc.getResult().existsAsFile()) c.importMusicXml (fc.getResult());
@@ -946,7 +947,7 @@ void MainComponent::importMusicXml()
 void MainComponent::openDawProject()
 {
     chooser = std::make_unique<FileChooser> ("Open a song from Bitwig, Studio One, Cubase or another program, as a new song",
-                                             File::getSpecialLocation (File::userDocumentsDirectory), "*.dawproject");
+                                             juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.dawproject");
     chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
     {
         if (fc.getResult().existsAsFile()) checkSaved ([this, f = fc.getResult()] { c.importDawProject (f); });
@@ -959,11 +960,11 @@ void MainComponent::importDawProjectTracks()
     const bool off = c.importTurnedOff;
     chooser = std::make_unique<FileChooser> (off ? "Choose one or more DAWprojects: their tracks are added to this song, turned off"
                                                  : "Choose one or more DAWprojects: their tracks are added to this song",
-                                             File::getSpecialLocation (File::userDocumentsDirectory), "*.dawproject");
+                                             juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.dawproject");
     chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::canSelectMultipleItems,
                           [this, off] (const FileChooser& fc)
     {
-        Array<File> files;
+        Array<juce::File> files;
         for (auto& f : fc.getResults()) if (f.existsAsFile()) files.add (f);
         if (! files.isEmpty()) c.importDawProjectTracks (files, off);
     });
@@ -971,7 +972,7 @@ void MainComponent::importDawProjectTracks()
 
 void MainComponent::importFinalCut()
 {
-    chooser = std::make_unique<FileChooser> ("Import a Final Cut XML", File::getSpecialLocation (File::userHomeDirectory), "*.xml;*.fcpxml");
+    chooser = std::make_unique<FileChooser> ("Import a Final Cut XML", juce::File::getSpecialLocation (juce::File::userHomeDirectory), "*.xml;*.fcpxml");
     chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
     {
         if (fc.getResult().existsAsFile()) c.importXml (fc.getResult());
@@ -980,7 +981,7 @@ void MainComponent::importFinalCut()
 
 void MainComponent::importVideo()
 {
-    chooser = std::make_unique<FileChooser> ("Import a video", File::getSpecialLocation (File::userMoviesDirectory), "*.mov;*.mp4;*.m4v");
+    chooser = std::make_unique<FileChooser> ("Import a video", juce::File::getSpecialLocation (juce::File::userMoviesDirectory), "*.mov;*.mp4;*.m4v");
     chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
     {
         if (fc.getResult().existsAsFile()) c.importVideo (fc.getResult(), c.cursor);
@@ -990,20 +991,20 @@ void MainComponent::importVideo()
 void MainComponent::exportMusicXml()
 {
     chooser = std::make_unique<FileChooser> ("Export the notes as MusicXML, for Dorico, MuseScore, Sibelius or Finale",
-                                             c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : String ("Song")) + ".musicxml"), "*.musicxml");
+                                             c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("Song")) + ".musicxml"), "*.musicxml");
     chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
     {
-        if (fc.getResult() != File()) c.exportMusicXml (fc.getResult().withFileExtension (".musicxml"));
+        if (fc.getResult() != juce::File()) c.exportMusicXml (fc.getResult().withFileExtension (".musicxml"));
     });
 }
 
 void MainComponent::exportDawProject()
 {
     chooser = std::make_unique<FileChooser> ("Export the song as a DAWproject, for Bitwig, Studio One, Cubase and others",
-                                             c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : String ("Song")) + ".dawproject"), "*.dawproject");
+                                             c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("Song")) + ".dawproject"), "*.dawproject");
     chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
     {
-        if (fc.getResult() != File()) c.exportDawProject (fc.getResult().withFileExtension (".dawproject"));
+        if (fc.getResult() != juce::File()) c.exportDawProject (fc.getResult().withFileExtension (".dawproject"));
     });
 }
 
@@ -1012,7 +1013,7 @@ void MainComponent::exportFinalCut()
     chooser = std::make_unique<FileChooser> ("Export the audio clips as Final Cut XML", c.projectFolder().getChildFile ("Song.xml"), "*.xml");
     chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
     {
-        if (fc.getResult() != File()) c.exportXml (fc.getResult().withFileExtension (".xml"));
+        if (fc.getResult() != juce::File()) c.exportXml (fc.getResult().withFileExtension (".xml"));
     });
 }
 
@@ -1021,14 +1022,14 @@ void MainComponent::songDetails()
 {
     const auto& m = c.project.metadata;
     auto* w = new AlertWindow ("Song Details", "Written into exported WAV and MP3 files.", MessageBoxIconType::NoIcon);
-    w->addTextEditor ("title", String (m.title), "Title");
-    w->addTextEditor ("artist", String (m.artist), "Artist");
-    w->addTextEditor ("album", String (m.album), "Album");
-    w->addTextEditor ("year", m.year > 0 ? String (m.year) : String(), "Year");
-    w->addTextEditor ("track", m.trackNumber > 0 ? String (m.trackNumber) : String(), "Track Number");
-    w->addTextEditor ("genre", String (m.genre), "Genre");
-    w->addTextEditor ("isrc", String (m.isrc), "ISRC");
-    w->addTextEditor ("comment", String (m.comment), "Comment");
+    w->addTextEditor ("title", juce::String (m.title), "Title");
+    w->addTextEditor ("artist", juce::String (m.artist), "Artist");
+    w->addTextEditor ("album", juce::String (m.album), "Album");
+    w->addTextEditor ("year", m.year > 0 ? juce::String (m.year) : juce::String(), "Year");
+    w->addTextEditor ("track", m.trackNumber > 0 ? juce::String (m.trackNumber) : juce::String(), "Track Number");
+    w->addTextEditor ("genre", juce::String (m.genre), "Genre");
+    w->addTextEditor ("isrc", juce::String (m.isrc), "ISRC");
+    w->addTextEditor ("comment", juce::String (m.comment), "Comment");
     w->addButton ("Keep", 1, KeyPress (KeyPress::returnKey));
     w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
     ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
@@ -1051,7 +1052,7 @@ void MainComponent::showShortcuts()
 {
     c.say ("Space play/stop " + ui::u8 ("\xc2\xb7") + " R record " + ui::u8 ("\xc2\xb7") + " L loop " + ui::u8 ("\xc2\xb7")
            + " " + ui::words().returnKey + " to start " + ui::u8 ("\xc2\xb7") + " Q quantise " + ui::u8 ("\xc2\xb7") + " D/E/X devices, editor, mixer "
-           + ui::u8 ("\xc2\xb7") + " F fit " + ui::u8 ("\xc2\xb7") + " M/S mute, solo " + ui::u8 ("\xc2\xb7") + " " + (! platform::macOs ? String ("Ctrl+Shift+R") : String ("Shift-Command-R")) + " capture MIDI");
+           + ui::u8 ("\xc2\xb7") + " F fit " + ui::u8 ("\xc2\xb7") + " M/S mute, solo " + ui::u8 ("\xc2\xb7") + " " + (! platform::macOs ? kf::String ("Ctrl+Shift+R") : kf::String ("Shift-Command-R")) + " capture MIDI");
 }
 
 } // namespace kal
