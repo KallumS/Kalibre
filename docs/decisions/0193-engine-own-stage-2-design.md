@@ -157,3 +157,32 @@ never heard.
   while open, the rate changed by another app; WASAPI and ASIO; ALSA, JACK
   and PipeWire; CoreMIDI, Windows MIDI Services and ALSA MIDI. JUCE's stay
   the default until each is as good (the parity aim).
+
+## Layer 6 as built, the rest so far (12 December)
+
+- The Mac, the rest: an output and an input on different devices joined
+  in a private aggregate device as JUCE joins them (output first, clocked
+  by it, drift corrected on the other; taken away when closed, a stale one
+  from a crash cleared); the device list followed (the device manager told,
+  and moving to another device when its own is unplugged mid-play); a rate
+  changed by another app followed (closed and opened again at it); dropouts
+  counted. Tested with a private stand-in device unplugged while playing.
+- `kf::coremidi` (new): the Mac's MIDI ports with JUCE's names and
+  identifiers (songs keep them), whole messages heard (long system
+  exclusive put together), sent now or held by CoreMIDI until their time
+  (MIDI clock, 0033, within 0.13 ms), ports coming and going followed. The
+  engine's inputs, sync and control surfaces use it through
+  `Source/Engine/OwnMidi.*` with the switch on. Tested with private ports
+  beside JUCE's own input.
+- Linux: `kf::alsa` (JUCE's "ALSA" listing, its settings, so its latency; a
+  thread of its own, real-time where allowed, the card's format converted)
+  and `kf::jack` (libjack loaded when needed, JACK's clients as devices,
+  played in JACK's callback, the server stopping said). "ALSA (Kalibre)" and
+  "JACK (Kalibre)" chosen in place of JUCE's with the switch on. Tested on
+  CI with an ALSA test device and a JACK server of their own. PipeWire is
+  reached through both, as with JUCE (which has no PipeWire of its own).
+- Not done: Windows (WASAPI; ASIO isn't in Kalibre's JUCE build, so nothing
+  to match): GitHub's Windows machines have no sound device, so it could be
+  built there but not played or compared; waiting on the musician's choice
+  of how to test it. MIDI on Linux (ALSA sequencer) and Windows stays
+  JUCE's.

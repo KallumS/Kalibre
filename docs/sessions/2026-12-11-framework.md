@@ -516,6 +516,23 @@ too; not from this change.) Then layer 6, begun with the Mac:
 microphone: same names, rates, sizes; 188 blocks a second at 256, latency
 1,364 both ways, workgroup on). Still to do in layer 6: listed in 0193.
 
+12 December, after it ("carry on with the rest of layer 6"): on the Mac, an
+input on another device joined as JUCE joins it (the speakers and the
+microphone: latency 1,800 in and 1,289 out, as JUCE's), devices followed in
+and out and a rate changed elsewhere followed (a private stand-in device
+unplugged while playing: quiet, told once, off the list, and the device
+manager moved to the speakers); then CoreMIDI (`kf::coremidi`: the same 5
+inputs and 4 outputs by the same names and identifiers as JUCE's, 12 kinds
+of message heard whole beside JUCE's input, a 300-byte system exclusive
+among them, clock held by CoreMIDI to within 0.13 ms), the engine, sync and
+surfaces through it with the switch on; sync and surface tests still pass.
+Then Linux, built and tested on CI only (no Linux here): `kf::alsa` and
+`kf::jack`, their tests making an ALSA test device and a JACK server of
+their own. Windows (WASAPI) waits: CI's Windows machines have no sound
+device to test it on. One device test failed once on this Mac right after a
+build, and passed in four runs after; and CI's macOS once had "ARA apart"
+0.127 apart on reopening (stage 1; not seen again).
+
 ### Still open in stage 1
 
 - CLAP apart and AU apart have no test plug-in made by the build in a
