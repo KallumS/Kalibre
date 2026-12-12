@@ -91,6 +91,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - The test that nothing is allocated on the audio thread counted with a
   per-thread flag, which could itself allocate on a thread's first use and
   crash the tests (CI's Mac, "Bus error"); it asks which thread by its id now.
+  And on macOS 15 (CI's) the allocator's logger isn't called at all, so the
+  counter saw nothing there; where that's so, it wraps each malloc zone's
+  own entry points instead while it watches.
 - Kalibre's own MIDI ports on Windows (`kf::winmidi`, WinMM) and Linux
   (`kf::alsamidi`, ALSA's sequencer), as on the Mac, with
   `KALIBRE_OWN_DEVICES=on`: the same names and identifiers as JUCE's, so

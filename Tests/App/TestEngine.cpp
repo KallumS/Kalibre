@@ -1895,22 +1895,88 @@ TEST ("quick changes (0193, layer 3): a song changed many times, a track at a ti
 }
 
 #if JUCE_MAC
-// Every allocation on a thread being watched, counted (stage 2, layer 5): the Mac's
-// allocator tells a logger of every malloc, which JUCE's buffers use as well as new.
-// The logger is called on every thread, so it asks which thread by pthread_self (no
-// thread_local: a thread's first touch of one can allocate, calling the logger again,
-// over and over until it crashes, as CI's Mac did, "Bus error").
+// Every allocation on a thread being watched, counted (stage 2, layer 5). Two ways, so it
+// counts on every macOS: the allocator's logger (malloc_logger), and each malloc zone's
+// own entry points wrapped while watching (macOS 15, CI's, doesn't call the logger: the
+// counter's own check saw nothing there). Which thread is asked by pthread_self, not a
+// thread_local: a thread's first touch of one can allocate, calling in again, over and
+// over until it crashes (CI's Mac, "Bus error").
 #include <pthread.h>
+#include <malloc/malloc.h>
+#include <mach/mach.h>
 extern "C" void (*malloc_logger) (uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t);
 namespace
 {
 std::atomic<pthread_t> watchedThread { nullptr };
 std::atomic<int> allocationsSeen { 0 };
+bool watched() { return watchedThread.load (std::memory_order_relaxed) == pthread_self(); }
 void countAllocation (uint32_t type, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t)
 {
-    if ((type & 2u) != 0 && watchedThread.load (std::memory_order_relaxed) == pthread_self())   // 2: an allocation
+    if ((type & 2u) != 0 && watched())   // 2: an allocation
         allocationsSeen.fetch_add (1, std::memory_order_relaxed);
 }
+
+// Each zone's malloc, calloc, realloc, valloc and memalign, wrapped to count, then put back.
+struct Original
+{
+    malloc_zone_t* zone = nullptr;
+    void* (*malloc) (malloc_zone_t*, size_t) = nullptr;
+    void* (*calloc) (malloc_zone_t*, size_t, size_t) = nullptr;
+    void* (*realloc) (malloc_zone_t*, void*, size_t) = nullptr;
+    void* (*valloc) (malloc_zone_t*, size_t) = nullptr;
+    void* (*memalign) (malloc_zone_t*, size_t, size_t) = nullptr;
+};
+Original originals[32];
+int count = 0;
+
+struct ZoneHooks
+{
+    static Original& of (malloc_zone_t* z)
+    {
+        for (int i = 0; i < count; ++i) if (originals[i].zone == z) return originals[i];
+        return originals[0];
+    }
+    static void seen() { if (watched()) allocationsSeen.fetch_add (1, std::memory_order_relaxed); }
+    static void* hMalloc (malloc_zone_t* z, size_t n) { seen(); return of (z).malloc (z, n); }
+    static void* hCalloc (malloc_zone_t* z, size_t a, size_t b) { seen(); return of (z).calloc (z, a, b); }
+    static void* hRealloc (malloc_zone_t* z, void* p, size_t n) { seen(); return of (z).realloc (z, p, n); }
+    static void* hValloc (malloc_zone_t* z, size_t n) { seen(); return of (z).valloc (z, n); }
+    static void* hMemalign (malloc_zone_t* z, size_t a, size_t n) { seen(); return of (z).memalign (z, a, n); }
+
+    static bool writable (malloc_zone_t* z, bool yes)
+    {
+        return vm_protect (mach_task_self(), (vm_address_t) z, sizeof (malloc_zone_t), 0,
+                           yes ? (VM_PROT_READ | VM_PROT_WRITE) : VM_PROT_READ) == KERN_SUCCESS;
+    }
+    ZoneHooks()
+    {
+        vm_address_t* zones = nullptr;
+        unsigned n = 0;
+        if (malloc_get_all_zones (mach_task_self(), nullptr, &zones, &n) != KERN_SUCCESS) return;
+        for (unsigned i = 0; i < n && count < 32; ++i)
+        {
+            auto* z = (malloc_zone_t*) zones[i];
+            if (z == nullptr || ! writable (z, true)) continue;
+            auto& o = originals[count++];
+            o = { z, z->malloc, z->calloc, z->realloc, z->valloc, z->memalign };
+            z->malloc = hMalloc; z->calloc = hCalloc; z->realloc = hRealloc; z->valloc = hValloc;
+            if (z->version >= 5 && z->memalign != nullptr) z->memalign = hMemalign;
+            writable (z, false);
+        }
+    }
+    ~ZoneHooks()
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            auto& o = originals[i];
+            if (! writable (o.zone, true)) continue;
+            o.zone->malloc = o.malloc; o.zone->calloc = o.calloc; o.zone->realloc = o.realloc; o.zone->valloc = o.valloc;
+            if (o.zone->version >= 5 && o.memalign != nullptr) o.zone->memalign = o.memalign;
+            writable (o.zone, false);
+        }
+        count = 0;
+    }
+};
 } // namespace
 
 namespace
@@ -1966,15 +2032,29 @@ int allocationsPlaying (bool dense, float& masterLevel, int& selfCheck, int* dro
         allocationsSeen = 0;
         malloc_logger = countAllocation;
         // The counter itself, checked: one allocation made while watching is seen.
-        watchedThread = pthread_self();
-        auto* probe = new std::vector<int> (100);
-        watchedThread = nullptr;
-        delete probe;
-        selfCheck = allocationsSeen.exchange (0);
+        auto probeOnce = [&]
+        {
+            watchedThread = pthread_self();
+            auto* probe = new std::vector<int> (100);
+            watchedThread = nullptr;
+            delete probe;
+            return allocationsSeen.exchange (0);
+        };
+        selfCheck = probeOnce();
+        // Where the logger isn't called (macOS 15), each zone wrapped instead; not otherwise
+        // (macOS 27 keeps its zones where they can't be written, and the logger works there).
+        std::unique_ptr<ZoneHooks> hooks;
+        if (selfCheck < 2)
+        {
+            hooks = std::make_unique<ZoneHooks>();
+            selfCheck = probeOnce();
+            std::printf ("  the allocator's logger wasn't called here: each malloc zone wrapped instead\n");
+        }
         watchedThread = pthread_self();
         for (int i = 0; i < 400; ++i, ++played) block();   // over four seconds, the loop wrapping
         watchedThread = nullptr;
         malloc_logger = nullptr;
+        hooks.reset();
     }).join();
     masterLevel = engine.fader (p.master.id) != nullptr ? engine.fader (p.master.id)->level.load() : 0.0f;
     int left = engine.audioGraph().midiDropped.load();
