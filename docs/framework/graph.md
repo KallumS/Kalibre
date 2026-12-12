@@ -53,7 +53,7 @@ None for layer 1: it's in use. Layer 2 (Kalibre's own nodes) will come behind
 
 | What you see | Why it happens | What to do |
 | --- | --- | --- |
-| Two tracks with the same part drift apart, or flam | a delay wrong where paths meet | `ParallelGraph::describe()` lists each connection's delay (`d<n>`); the core test "every path meeting at a node lines up" should fail too |
+| Two tracks with the same part drift apart, or flam | a delay wrong where paths meet | `ParallelGraph::describePlan()` lists each connection's delay (`d<n>`); the core test "every path meeting at a node lines up" should fail too |
 | A song plays, but slower than before, after a change | a loop: `shape.loop`, so JUCE's graph plays it | look for a send into itself |
 
 ## Parity with JUCE
