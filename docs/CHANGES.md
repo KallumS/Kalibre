@@ -76,6 +76,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   attaches a plug-in's window as soon as its holder is made, as JUCE's
   does: waiting until it showed, a window could stay blank for good (CI's
   Linux run, a plug-in apart).
+- Kalibre's own ALSA and WASAPI offer every sample rate JUCE's do (24, 64,
+  128, 256 and 512 kHz were missing: JUCE doubles 8, 11.025 and 12 kHz up
+  to 768 kHz). CI's Windows machine now allows recording, so the tests can
+  hear the virtual cable's other end, and they find it by the name this
+  VB-CABLE gives it ("Speakers (VB-Audio Virtual Cable)").
 - A plug-in helper that crashes on Linux is heard at once again: it no longer
   leaves a core dump for the system's crash reporter, which could take
   seconds, during which Kalibre couldn't tell it had gone (CI: 4.9 s).

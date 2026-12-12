@@ -315,6 +315,15 @@ jobs:
             & $devcon.FullName install "$dir\vbMmeCable64_win7.inf" VBAudioVACWDM | Out-Host
             if (-not (Installed)) { throw "VB-CABLE didn't install" }
           }
+          # Programs allowed to record (Windows' microphone privacy setting, off on this machine:
+          # JUCE's and Kalibre's both said "Couldn't open the input device!"), so the tests can
+          # listen to the cable's other end.
+          foreach ($key in "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone",
+                           "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone",
+                           "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\NonPackaged") {
+            New-Item -Path $key -Force | Out-Null
+            Set-ItemProperty -Path $key -Name Value -Value "Allow"
+          }
           foreach ($svc in "AudioEndpointBuilder", "Audiosrv") { Set-Service $svc -StartupType Automatic; Restart-Service $svc -Force }
           Get-CimInstance Win32_SoundDevice | Format-Table Name, Status | Out-String | Write-Host
       - name: App tests

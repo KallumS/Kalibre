@@ -22,8 +22,9 @@ namespace kf::alsa
 namespace
 {
 // JUCE's list of common rates, tried on each device.
-constexpr double commonRates[] { 8000, 11025, 12000, 16000, 22050, 32000, 44100, 48000,
-                                 88200, 96000, 176400, 192000, 352800, 384000, 705600, 768000 };
+// (SampleRateHelpers::getCommonSampleRates: 8000, 11025 and 12000, each doubled up to 768000.)
+constexpr double commonRates[] { 8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 64000, 88200,
+                                 96000, 128000, 176400, 192000, 256000, 352800, 384000, 512000, 705600, 768000 };
 
 void silent (const char*, int, const char*, int, const char*, ...) {}
 

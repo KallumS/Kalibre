@@ -34,8 +34,9 @@ namespace kf::wasapi
 namespace
 {
 // JUCE's common rates, each tried.
-constexpr double commonRates[] { 8000, 11025, 12000, 16000, 22050, 32000, 44100, 48000,
-                                 88200, 96000, 176400, 192000, 352800, 384000, 705600, 768000 };
+// (SampleRateHelpers::getCommonSampleRates: 8000, 11025 and 12000, each doubled up to 768000.)
+constexpr double commonRates[] { 8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 64000, 88200,
+                                 96000, 128000, 176400, 192000, 256000, 352800, 384000, 512000, 705600, 768000 };
 constexpr int maxChannelsToQuery = 64;   // JUCE's AudioChannelSet::maxChannelsOfNamedLayout
 constexpr DWORD eventCallback = 0x40000, autoConvertPcm = 0x80000000, srcDefaultQuality = 0x8000000;
 const HRESULT bufferSizeNotAligned = MAKE_HRESULT (1, 0x889, 0x19);

@@ -77,12 +77,18 @@ bool anyDevice()
     return true;
 }
 
+// VB-CABLE's two ends, as its driver names them: what's played into its output
+// ("Speakers (VB-Audio Virtual Cable)", or "CABLE Input …" in other versions) comes
+// back on its input ("CABLE Output (VB-Audio Virtual Cable)").
+bool isCableOut (const String& n) { return n.contains ("VB-Audio Virtual Cable") && ! n.contains ("16 Ch") && (n.startsWith ("Speakers") || n.startsWith ("CABLE Input")); }
+bool isCableIn (const String& n) { return n.startsWith ("CABLE Output"); }
+
 // The pair the tests play: VB-CABLE's two ends if they're there, else the defaults.
 std::pair<String, String> pairOf (AudioIODeviceType& t)
 {
     String out = t.getDeviceNames (false)[0], in = t.getDeviceNames (true)[0];
-    for (auto& n : t.getDeviceNames (false)) if (n.startsWith ("CABLE Input")) out = n;
-    for (auto& n : t.getDeviceNames (true)) if (n.startsWith ("CABLE Output")) in = n;
+    for (auto& n : t.getDeviceNames (false)) if (isCableOut (n)) out = n;
+    for (auto& n : t.getDeviceNames (true)) if (isCableIn (n)) in = n;
     return { out, in };
 }
 } // namespace
@@ -190,7 +196,7 @@ TEST ("devices (0193, layer 6): what Kalibre's own WASAPI plays into VB-CABLE co
     auto mine = ownKind (owndevices::wasapiTypeName);
     mine->scanForDevices();
     const auto [out, in] = pairOf (*mine);
-    if (! out.startsWith ("CABLE Input") || ! in.startsWith ("CABLE Output")) { std::printf ("  VB-CABLE isn't here\n"); return; }
+    if (! isCableOut (out) || ! isCableIn (in)) { std::printf ("  VB-CABLE isn't here\n"); return; }
     std::unique_ptr<AudioIODevice> d (mine->createDevice (out, in));
     CHECK (d != nullptr);
     if (d == nullptr) return;
