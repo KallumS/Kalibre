@@ -1,0 +1,97 @@
+// kf::String (decision 0194, layer 2 of stage 3): Kalibre's own text, on its own.
+// Against JUCE's String on the same text: Tests/App/TestText.cpp.
+#include "Check.h"
+#include "Text.h"
+
+#include <cmath>
+#include <string>
+
+using kf::String;
+
+namespace
+{
+std::string s (const String& t) { return t.toStdString(); }
+}
+
+TEST ("text: a kf::String is Core's std::string, nothing copied or changed")
+{
+    const std::string core = "Caf\xc3\xa9 \xf0\x9f\x8e\xb9";   // "Café 🎹"
+    const String t (core);
+    const std::string& back = t;
+    CHECK_EQ (back, core);
+    CHECK (&static_cast<const std::string&> (t) == &t.toStdString());
+    CHECK_EQ (t.getNumBytesAsUTF8(), (int) core.size());
+    CHECK_EQ (t.length(), 6);   // characters, not bytes
+}
+
+TEST ("text: counting, cutting and searching go by characters")
+{
+    const String t ("\xc3\xa9t\xc3\xa9 \xe2\x82\xac" "5");   // "été €5"
+    CHECK_EQ (t.length(), 6);
+    CHECK_EQ ((std::uint32_t) t[0], (std::uint32_t) 0xe9);
+    CHECK_EQ ((std::uint32_t) t[4], (std::uint32_t) 0x20ac);
+    CHECK_EQ ((std::uint32_t) t[9], (std::uint32_t) 0);
+    CHECK_EQ (s (t.substring (1, 3)), std::string ("t\xc3\xa9"));
+    CHECK_EQ (t.indexOf ("\xe2\x82\xac"), 4);
+    CHECK_EQ (t.indexOfChar (U'5'), 5);
+    CHECK_EQ (t.lastIndexOf ("\xc3\xa9"), 2);
+    CHECK_EQ (s (t.dropLastCharacters (2)), std::string ("\xc3\xa9t\xc3\xa9 "));
+    CHECK_EQ (s (t.getLastCharacters (2)), std::string ("\xe2\x82\xac" "5"));
+    CHECK_EQ (s (t.substring (40)), std::string());
+    CHECK_EQ (s (t.substring (-3, 1)), std::string ("\xc3\xa9"));
+}
+
+TEST ("text: broken bytes read as U+FFFD, as JUCE reads them")
+{
+    const String t (std::string ("a\xff" "b\xe2\x82" "c"));
+    CHECK_EQ (t.length(), 5);   // a, U+FFFD, b, U+FFFD (the two bytes of a cut-off euro), c
+    CHECK_EQ ((std::uint32_t) t[1], (std::uint32_t) 0xfffd);
+    CHECK_EQ ((std::uint32_t) t[3], (std::uint32_t) 0xfffd);
+    CHECK_EQ ((std::uint32_t) t[4], (std::uint32_t) 'c');
+}
+
+TEST ("text: JUCE's calls, by hand")
+{
+    CHECK_EQ (s (String ("  Lead Vox \t").trim()), std::string ("Lead Vox"));
+    CHECK_EQ (s (String ("Piano.wav").upToLastOccurrenceOf (".", false, false)), std::string ("Piano"));
+    CHECK_EQ (s (String ("a/b/c").fromLastOccurrenceOf ("/", false, false)), std::string ("c"));
+    CHECK_EQ (s (String ("a/b/c").fromFirstOccurrenceOf ("x", false, false)), std::string());
+    CHECK_EQ (s (String ("a/b/c").upToFirstOccurrenceOf ("x", false, false)), std::string ("a/b/c"));
+    CHECK_EQ (s (String ("kick").quoted()), std::string ("\"kick\""));
+    CHECK_EQ (s (String ("\"kick\"").unquoted()), std::string ("kick"));
+    CHECK_EQ (s (String ("7").paddedLeft ('0', 3)), std::string ("007"));
+    CHECK_EQ (s (String ("aXbx").replace ("x", "-", true)), std::string ("a-b-"));
+    CHECK (String ("Strings").containsIgnoreCase ("RING"));
+    CHECK (String ("Strings").startsWithIgnoreCase ("str"));
+    CHECK (String ("Strings.nki").endsWithIgnoreCase (".NKI"));
+    CHECK_EQ (String ("  -42 bars").getIntValue(), -42);
+    CHECK_EQ (String ("Track 12").getTrailingIntValue(), 12);
+    CHECK_EQ (String ("1.5e3").getDoubleValue(), 1500.0);
+    CHECK_EQ (String ("+.25").getDoubleValue(), 0.25);
+    CHECK (std::isnan (String ("nan").getDoubleValue()));
+    CHECK_EQ (String ("x").getDoubleValue(), 0.0);
+    CHECK_EQ (String ("ff").getHexValue32(), 255);
+    CHECK_EQ (s (String::toHexString (255)), std::string ("ff"));
+    CHECK_EQ (s (String (2.5)), std::string ("2.5"));
+    CHECK_EQ (s (String (1.0 / 3.0, 2)), std::string ("0.33"));
+    CHECK_EQ (s (String (-7)), std::string ("-7"));
+}
+
+TEST ("text: natural order puts Track 2 before Track 10, and ignores case unless asked")
+{
+    CHECK (String ("Track 2").compareNatural ("Track 10") < 0);
+    CHECK (String ("Track 10").compareNatural ("Track 2") > 0);
+    CHECK (String ("strings").compareNatural ("Strings") == 0);
+    CHECK (String ("strings").compareNatural ("Strings", true) != 0);
+    CHECK (String ("a01").compareNatural ("a1") != 0);
+}
+
+TEST ("text: half a character joined to the other half stays two broken ones, as JUCE's joining does")
+{
+    const String a (std::string ("a\xe2\x82")), b (std::string ("\x80" "b"));
+    CHECK_EQ ((a + b).length(), 4);   // a, U+FFFD, U+FFFD, b: never the U+2080 the bytes would make
+    String c (a);
+    c += b;
+    CHECK_EQ (c.length(), 4);
+    CHECK (String (std::string ("\xff")) == String (std::string ("\xe2\x82")));   // both read as U+FFFD
+}

@@ -77,3 +77,35 @@ falling folder by folder; KalibreBench unchanged or better.
 - Unlike stages 1 and 2 there's no switch: a moved file uses Kalibre's
   types for good. The switch is the proof before it, and git.
 - Files Kalibre saves keep their exact format; nothing new to migrate.
+
+## Layer 1 as built (12 December)
+
+- A clean Debug build on this Mac (8 cores) takes 231 s: 2,302 s of CPU
+  over 778 steps. Half of it (1,177 s) is JUCE's modules, compiled again
+  for every program that uses them: the app, its tests, KalibreRender and
+  KalibreBench each about 170 s, the test plug-ins about 130 s each. Then
+  the tests 331 s, the app 318 s, the engine 188 s, Core 152 s, the
+  framework 7 s. The slowest of Kalibre's own files take 9 to 11 s each
+  (`ProjectFile.cpp`, `Controller.cpp`, `Arrange.cpp`, `AgentTools.cpp`,
+  `Engine.cpp`). So the build's biggest saving in this stage is JUCE's
+  modules compiled once and shared, not the types; it's a candidate for
+  layer 6.
+- `tools/juce_uses.py`: 4,950 uses of JUCE's foundation types to begin
+  with (2,994 `String`, 889 `File`, 367 `toStdString`, 283
+  `MessageManager`, 210 `StringArray`); the app 2,337, the engine 1,349,
+  the app tests 1,093.
+- The app tests: 427 on the Mac, 416 on Windows, 417 on Linux (b2ce0c5).
+
+## Layer 2 as built (12 December)
+
+- `kf::String` (`Source/Framework/Text.*`, `docs/framework/text.md`):
+  UTF-8 in a `std::string`, a `const std::string&` to Core without a copy,
+  with about 80 of JUCE's calls under their names.
+- Proved against JUCE's `String`: 20,000 strings made by chance, about 80
+  calls each, and 20,000 numbers written and read back: no differences.
+  On the way: JUCE reads whole numbers with the C library's `atoi` (so a
+  "+" counts), compares broken bytes as the characters it reads them as,
+  and never joins half a character to the other half; Kalibre's does the
+  same.
+- One difference on purpose: JUCE stops writing a number with places at
+  48 characters; Kalibre's writes it whole.

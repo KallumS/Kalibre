@@ -1,0 +1,111 @@
+# Text (`kf::String`)
+
+**In one sentence:** the text everything in Kalibre is written in (track
+names, file names, plug-in names, the words on screen), held the way
+Kalibre's core holds it, so no text is converted where the two meet.
+
+**Status:** Kalibre's own, no JUCE (0194, layer 2 of stage 3); built and
+proved against JUCE's `String`; no file uses it yet (layer 6 moves them
+over, folder by folder).
+**Code:** `Source/Framework/Text.*` · **Tests:** `Tests/Framework/TestText.cpp`,
+`Tests/App/TestText.cpp` · **Decision:** 0194
+
+## What it does
+
+Kalibre's core (`Source/Core`: songs, notes, tempo, the edit rules) has
+always kept its text as plain UTF-8 in a `std::string`. The engine and the
+window used JUCE's `String`, so every time text crossed between them it was
+copied and converted: 266 `toStdString` calls in the app and engine, and
+139 `String::fromUTF8` calls going the other way.
+
+`kf::String` holds the same UTF-8 bytes in a `std::string`. Where Core asks
+for a `const std::string&`, a `kf::String` is one (nothing copied); a
+`std::string` from Core becomes a `kf::String` by being moved in. Its
+calls are the ones Kalibre used from JUCE's `String`, with the same names
+and the same answers, so moving a file over is mostly changing the type.
+
+The same answers means:
+
+- **Characters, not bytes.** `length()`, `substring`, `indexOf` and the
+  rest count characters (Unicode code points), as JUCE's do. "été" is 3
+  long, though it's 5 bytes.
+- **Broken bytes read as U+FFFD,** the replacement character, by JUCE's
+  rules (where a broken sequence ends and the next character starts).
+  JUCE's `String` replaces them when it's made; `kf::String` keeps the
+  bytes it was given (they may be Core's) and reads them the same way, so
+  every answer is the same. Two texts that differ only in which broken bytes
+  they hold are equal, as they'd be in JUCE.
+- **Case, spaces, letters and digits come from the C library** (`towupper`,
+  `towlower`, `iswspace`, `iswdigit`, `iswalnum`), as JUCE's do, so a
+  case-insensitive search gives the same answer JUCE's would on the same
+  system.
+- **Numbers** are read as JUCE reads them (whole numbers with the C
+  library's `atoi`; decimals by JUCE's rules: up to 18 figures, "nan",
+  "inf", read in the C locale whatever the machine's language) and written
+  as JUCE writes them ("%g" with no places, fixed with places).
+
+## How to use it
+
+```cpp
+kf::String name (track.name);                 // Core's std::string, copied once; std::move it to copy nothing
+core::setName (song, name);                    // a const std::string& to Core, nothing copied
+if (name.containsIgnoreCase ("strings")) ...
+auto stem = file.upToLastOccurrenceOf (".", false, false);
+auto n = kf::String ("Track ") + kf::String (12); // "Track 12"
+double v = kf::String ("1.5e3").getDoubleValue(); // 1500
+```
+
+Every call returns something sensible for any input: an index past the end
+is cut to the end, a search that finds nothing returns -1 (or the whole
+text, or nothing, as JUCE's does for that call), a number that isn't one
+reads as 0.
+
+`characters()` gives the text as code points (`std::u32string`), and
+`fromCharacters` makes it back, for code that walks characters itself.
+
+## Threads
+
+Any thread may use its own `kf::String`s. Not for the audio thread: almost
+every call makes a new string, which allocates. (JUCE's allocates too.)
+
+## Each system
+
+The same code on all three. What differs is what the C library calls a
+letter or a space outside plain English: on the Mac, `towupper` in the C
+locale changes only A-Z; on Linux and Windows it may change more. JUCE's
+`String` used the same calls, so Kalibre's text behaves on each system as
+it did.
+
+## Switches and settings
+
+None. Unlike stages 1 and 2's parts there's no switch: a file moved over
+uses `kf::String` for good, after the proof below.
+
+## When it goes wrong
+
+| What you see | Why it happens | What to do |
+| --- | --- | --- |
+| A name cut in the middle of a letter, or a "?" diamond (�) where an accented letter was | Text cut by bytes, not characters: code using `toStdString().substr` in place of `substring` | Use `substring` (characters); the parity test shows any call that differs from JUCE's |
+| A search that ignores case finds "e" but not "É" | The C library's rules in the C locale (the Mac's change only A-Z), as JUCE's did | Expected, and the same as before; a search that must fold every letter needs its own rule |
+| A number reads as 0 | It doesn't start with one (after spaces and a sign), as with JUCE's | Trim or cut to the number first |
+
+`kf::String` writes nothing to the log.
+
+## Parity with JUCE
+
+| Feature | Checked by | JUCE's way | Kalibre's own |
+| --- | --- | --- | --- |
+| Every call Kalibre uses: counting, comparing (and natural order), searching, cutting, trimming, case, replacing, quoting, padding, reading numbers, joining | "text (0194, layer 2): kf::String answers every call Kalibre uses as JUCE's String does" (20,000 strings made by chance: accents, emoji, Greek, unusual spaces, broken bytes, number-like text; about 80 calls each) | passes | passes: no differences |
+| Numbers written and read back | "text (0194, layer 2): numbers written as JUCE writes them" (20,000 numbers, every number of places, fixed and scientific) | passes | passes, but one difference on purpose: JUCE stops writing at 48 characters (1.8e308 with places comes out cut short); Kalibre's writes it whole |
+| Half a character joined to its other half | "text: half a character joined to the other half…" | two U+FFFD | the same |
+| Core's text handed over without a copy | "text: a kf::String is Core's std::string, nothing copied or changed" | (JUCE's converts) | better: no copy |
+
+## Measures
+
+Not yet: a speed measure comes when files use it (layer 6), against
+JUCE's `String` on the same work. Plain-ASCII text (most of Kalibre's)
+takes a fast path for length, `indexOf` and `startsWith`.
+
+## History
+
+- 12 December 2026: built and proved against JUCE's `String` (0194, layer 2).

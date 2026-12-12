@@ -15,6 +15,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   Windows, Linux). Stage 3 begins (0194): Kalibre's own text, files,
   threads and messages in place of JUCE's, measured first;
   `tools/juce_uses.py` counts JUCE's foundation types folder by folder.
+- Kalibre's own text, `kf::String` (0194, layer 2): the UTF-8 Core keeps,
+  with the calls Kalibre used from JUCE's String and the same answers,
+  proved on 20,000 strings made by chance. Nothing uses it yet. A clean
+  build measured first: 231 s here, half of it JUCE's modules compiled
+  again for each program.
 - Kalibre's own VST3 hosting on Linux holds the plug-in's window as JUCE's
   hosting does (0192, layer 6): it was drawn where its place had been when
   it opened, not where Kalibre had moved it since (CI's pictures showed it

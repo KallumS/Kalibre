@@ -1,0 +1,197 @@
+/*
+    kf::String - Kalibre's own text (decision 0194, layer 2 of stage 3).
+    docs/framework/text.md explains it in full.
+
+    UTF-8 in a std::string, as Core keeps its text, so the two meet without a
+    conversion: a kf::String is a `const std::string&` wherever Core asks for
+    one, and is made from a std::string by moving it in. The calls are the
+    ones Kalibre used from JUCE's String, under the same names, with the same
+    answers: counting, cutting, searching and comparing go by characters, not
+    bytes; broken bytes read as U+FFFD, as JUCE reads them; case and spaces are
+    the C library's (towupper, towlower, iswspace), as JUCE's are, so the
+    answers match JUCE's on each system. Proved against JUCE's String on the
+    same text (Tests/App/TestText.cpp), and on its own (Tests/Framework/TestText.cpp).
+
+    No JUCE. Not for the audio thread: most calls make a new string.
+*/
+
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace kf
+{
+
+class String
+{
+public:
+    String() = default;
+    String (const char* utf8) : text (utf8 != nullptr ? utf8 : "") {}
+    String (const std::string& utf8) : text (utf8) {}
+    String (std::string&& utf8) noexcept : text (std::move (utf8)) {}
+    String (std::string_view utf8) : text (utf8) {}
+    String (const char* utf8, std::size_t bytes) : text (utf8, bytes) {}
+
+    // Numbers, written as JUCE writes them: whole numbers plainly; a double with
+    // no places as a stream does ("%g", six figures), with places in fixed form
+    // (or scientific, if asked).
+    explicit String (int n);
+    explicit String (unsigned int n);
+    explicit String (long n);
+    explicit String (unsigned long n);
+    explicit String (long long n);
+    explicit String (unsigned long long n);
+    explicit String (float n) : String ((double) n) {}
+    explicit String (double n);
+    String (float n, int decimalPlaces, bool scientific = false) : String ((double) n, decimalPlaces, scientific) {}
+    String (double n, int decimalPlaces, bool scientific = false);
+
+    static String fromUTF8 (const char* utf8, int bytes = -1);
+    static String charToString (char32_t c);
+    static String repeatedString (const String& s, int times);
+    static String toHexString (long long n);
+    static String formatted (const char* format, ...);
+
+    // The bytes, as they are.
+    const std::string& toStdString() const noexcept { return text; }
+    operator const std::string&() const noexcept { return text; }
+    const char* toRawUTF8() const noexcept { return text.c_str(); }
+    int getNumBytesAsUTF8() const noexcept { return (int) text.size(); }
+
+    bool isEmpty() const noexcept { return text.empty() || text[0] == 0; }
+    bool isNotEmpty() const noexcept { return ! isEmpty(); }
+    int length() const;                      // characters
+    char32_t operator[] (int index) const;   // 0 past the end, as JUCE's
+    char32_t getLastCharacter() const;
+    int hashCode() const;
+    long long hashCode64() const;
+
+    // Comparing: by characters (code points), as JUCE's compare.
+    int compare (const String& other) const;
+    int compareIgnoreCase (const String& other) const;
+    int compareNatural (const String& other, bool isCaseSensitive = false) const;
+    bool equalsIgnoreCase (const String& other) const;
+
+    // Searching, by characters. An empty one is found at 0 by indexOf, as JUCE's.
+    bool contains (const String& other) const;
+    bool containsIgnoreCase (const String& other) const;
+    bool containsChar (char32_t c) const;
+    bool containsAnyOf (const String& chars) const;
+    bool containsOnly (const String& chars) const;
+    bool containsNonWhitespaceChars() const;
+    bool startsWith (const String& other) const;
+    bool startsWithIgnoreCase (const String& other) const;
+    bool startsWithChar (char32_t c) const;
+    bool endsWith (const String& other) const;
+    bool endsWithIgnoreCase (const String& other) const;
+    bool endsWithChar (char32_t c) const;
+    int indexOf (const String& other) const;
+    int indexOf (int startIndex, const String& other) const;
+    int indexOfIgnoreCase (const String& other) const;
+    int indexOfIgnoreCase (int startIndex, const String& other) const;
+    int indexOfChar (char32_t c) const;
+    int indexOfChar (int startIndex, char32_t c) const;
+    int lastIndexOf (const String& other) const;
+    int lastIndexOfIgnoreCase (const String& other) const;
+    int lastIndexOfChar (char32_t c) const;
+    int indexOfAnyOf (const String& chars, int startIndex = 0, bool ignoreCase = false) const;
+    int lastIndexOfAnyOf (const String& chars, bool ignoreCase = false) const;
+
+    // Cutting, by characters, kept within the text as JUCE's are.
+    String substring (int start) const;
+    String substring (int start, int end) const;
+    String dropLastCharacters (int count) const;
+    String getLastCharacters (int count) const;
+    String upToFirstOccurrenceOf (const String& sub, bool includeSub, bool ignoreCase) const;
+    String fromFirstOccurrenceOf (const String& sub, bool includeSub, bool ignoreCase) const;
+    String upToLastOccurrenceOf (const String& sub, bool includeSub, bool ignoreCase) const;
+    String fromLastOccurrenceOf (const String& sub, bool includeSub, bool ignoreCase) const;
+    String initialSectionContainingOnly (const String& chars) const;
+    String initialSectionNotContaining (const String& chars) const;
+
+    // Changing: each a new string.
+    String trim() const;
+    String trimStart() const;
+    String trimEnd() const;
+    String trimCharactersAtStart (const String& chars) const;
+    String trimCharactersAtEnd (const String& chars) const;
+    String toLowerCase() const;
+    String toUpperCase() const;
+    String replace (const String& what, const String& with, bool ignoreCase = false) const;
+    String replaceFirstOccurrenceOf (const String& what, const String& with, bool ignoreCase = false) const;
+    String replaceSection (int start, int count, const String& with) const;
+    String replaceCharacter (char32_t what, char32_t with) const;
+    String replaceCharacters (const String& what, const String& with) const;
+    String removeCharacters (const String& chars) const;
+    String retainCharacters (const String& chars) const;
+    String quoted (char32_t quote = '"') const;
+    String unquoted() const;
+    bool isQuotedString() const;
+    String paddedLeft (char32_t pad, int minimumLength) const;
+    String paddedRight (char32_t pad, int minimumLength) const;
+
+    // Reading numbers from the start, as JUCE's: spaces, a sign, digits; 0 if none.
+    int getIntValue() const;
+    long long getLargeIntValue() const;
+    double getDoubleValue() const;
+    float getFloatValue() const { return (float) getDoubleValue(); }
+    int getTrailingIntValue() const;
+    int getHexValue32() const;
+
+    String& operator+= (const String& other);
+    String& operator+= (const char* other);
+    String& operator+= (char32_t c);
+    String& operator+= (char c) { text += c; return *this; }
+    String& operator+= (int n) { return *this += String (n); }
+    String& operator+= (long long n) { return *this += String (n); }
+
+    void clear() noexcept { text.clear(); }
+    void swapWith (String& other) noexcept { text.swap (other.text); }
+
+    // Every character as a code point, broken bytes as U+FFFD; and back.
+    std::u32string characters() const;
+    static String fromCharacters (const std::u32string& chars);
+
+private:
+    std::string text;
+};
+
+String operator+ (const String& a, const String& b);
+String operator+ (const char* a, const String& b);
+String operator+ (const String& a, const char* b);
+String operator+ (String a, char32_t c);
+String operator+ (String a, char c);
+
+bool operator== (const String& a, const String& b) noexcept;
+bool operator== (const String& a, const char* b) noexcept;
+inline bool operator!= (const String& a, const String& b) noexcept { return ! (a == b); }
+inline bool operator!= (const String& a, const char* b) noexcept { return ! (a == b); }
+bool operator< (const String& a, const String& b);
+inline bool operator> (const String& a, const String& b) { return b < a; }
+inline bool operator<= (const String& a, const String& b) { return ! (b < a); }
+inline bool operator>= (const String& a, const String& b) { return ! (a < b); }
+
+namespace text
+{
+    // One character as JUCE's rules see it: the C library's, per code point.
+    bool isWhitespace (char32_t c);
+    bool isDigit (char32_t c);
+    bool isLetterOrDigit (char32_t c);
+    char32_t toUpper (char32_t c);
+    char32_t toLower (char32_t c);
+    // UTF-8 read as JUCE reads it: a broken sequence is U+FFFD, and the next
+    // character starts where JUCE's would.
+    char32_t next (const char*& p, const char* end);
+    void append (std::string& out, char32_t c);
+}
+
+} // namespace kf
+
+template <>
+struct std::hash<kf::String>
+{
+    std::size_t operator() (const kf::String& s) const noexcept { return std::hash<std::string>() (s.toStdString()); }
+};
