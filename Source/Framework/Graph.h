@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <vector>
 
 namespace kf::graph
@@ -43,7 +44,7 @@ struct Shape
     std::vector<int> outLatency;     // by node: how late its output is (inLatency + its own)
 
     // The delay a connection needs so its path lines up with the latest into the same node.
-    int delayOn (const Connection& c) const { return inLatency[(size_t) c.to] - outLatency[(size_t) c.from]; }
+    int delayOn (const Connection& c) const { return inLatency[(std::size_t) c.to] - outLatency[(std::size_t) c.from]; }
 };
 
 // `latency`: each node's own (one per node; its size is the number of nodes). `heard`: the
