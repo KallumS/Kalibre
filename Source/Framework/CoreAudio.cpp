@@ -9,6 +9,11 @@
 #include <chrono>
 #include <cmath>
 #include <thread>
+#include <cerrno>
+#include <cstdio>
+#include <cstdlib>
+#include <signal.h>
+#include <unistd.h>
 
 namespace kf::coreaudio
 {
@@ -112,15 +117,25 @@ int nextPowerOfTwo (int n)
     return p;
 }
 
-std::vector<int> bufferSizesOf (AudioObjectID id)
+std::vector<int> sizesIn (int lo, int hi)
 {
-    AudioValueRange range {};
-    if (! get (id, address (kAudioDevicePropertyBufferFrameSizeRange), range)) return {};
-    const int lo = (int) std::lround (range.mMinimum), hi = (int) std::lround (range.mMaximum);
     std::vector<int> sizes;
     for (int s = nextPowerOfTwo (lo); s <= hi && s > 0; s = nextPowerOfTwo (s + 1)) sizes.push_back (s);
     if (sizes.empty() && lo > 0) sizes.push_back (lo);
     return sizes;
+}
+
+AudioValueRange bufferRangeOf (AudioObjectID id)
+{
+    AudioValueRange range {};
+    get (id, address (kAudioDevicePropertyBufferFrameSizeRange), range);
+    return range;
+}
+
+std::vector<int> bufferSizesOf (AudioObjectID id)
+{
+    const auto range = bufferRangeOf (id);
+    return sizesIn ((int) std::lround (range.mMinimum), (int) std::lround (range.mMaximum));
 }
 
 // As JUCE names a channel: its own name, or "Input 3" / "Output 3"; and in an
@@ -185,7 +200,32 @@ int latencyOf (AudioObjectID id, bool input)
     if (! streams.empty()) get (streams.front(), address (kAudioStreamPropertyLatency), streamLatency);
     return (int) (latency + safety + buffer + streamLatency);
 }
+// A property of a CoreAudio object, watched until the handle goes.
+struct Watch
+{
+    AudioObjectID object;
+    AudioObjectPropertyAddress what;
+    std::function<void()> changed;
+
+    Watch (AudioObjectID o, AudioObjectPropertySelector s, std::function<void()> c)
+        : object (o), what (address (s, kAudioObjectPropertyScopeWildcard, kAudioObjectPropertyElementWildcard)), changed (std::move (c))
+    {
+        AudioObjectAddPropertyListener (object, &what, &told, this);
+    }
+    ~Watch() { AudioObjectRemovePropertyListener (object, &what, &told, this); }
+
+    static OSStatus told (AudioObjectID, UInt32, const AudioObjectPropertyAddress*, void* self)
+    {
+        if (auto& c = static_cast<Watch*> (self)->changed) c();
+        return noErr;
+    }
+};
 } // namespace
+
+std::shared_ptr<void> watchDevices (std::function<void()> changed)
+{
+    return std::make_shared<Watch> (kAudioObjectSystemObject, kAudioHardwarePropertyDevices, std::move (changed));
+}
 
 std::vector<Device> devices()
 {
@@ -196,6 +236,7 @@ std::vector<Device> devices()
         d.id = id;
         d.name = getString (id, address (kAudioObjectPropertyName));
         if (d.name.rfind ("_JucePrivateAggregateDevice_", 0) == 0) continue;   // JUCE's own, made while it plays
+        if (d.name.rfind (privatePrefix, 0) == 0) continue;                     // and Kalibre's
         d.uid = getString (id, address (kAudioDevicePropertyDeviceUID));
         d.ins = channels (id, true);
         d.outs = channels (id, false);
@@ -218,6 +259,20 @@ std::vector<Device> devices()
 std::uint32_t defaultOutput() { return defaultDevice (false); }
 std::uint32_t defaultInput() { return defaultDevice (true); }
 
+std::vector<double> sharedRates (const Device& output, const Device& input)
+{
+    std::vector<double> out;
+    for (double r : output.rates)
+        if (std::find (input.rates.begin(), input.rates.end(), r) != input.rates.end()) out.push_back (r);
+    return out;
+}
+
+std::vector<int> sharedBufferSizes (const Device& output, const Device& input)
+{
+    const auto a = bufferRangeOf (output.id), b = bufferRangeOf (input.id);
+    return sizesIn ((int) std::lround (std::max (a.mMinimum, b.mMinimum)), (int) std::lround (std::min (a.mMaximum, b.mMaximum)));
+}
+
 int defaultBufferSize (const Device& d)
 {
     if (d.bufferSizes.empty()) return 512;
@@ -237,6 +292,33 @@ struct Stream::Impl
     Callback callback;
     std::atomic<bool> playing { false };
     std::atomic<long long> blocks { 0 };
+    // What the callback sees of the device's channels (all of them, unless two devices were joined).
+    int inFirst = 0, inCount = 0, outFirst = 0, outCount = 0;
+    AudioObjectID aggregate = 0;   // a private aggregate made by open (output, input, …), destroyed by close
+    std::function<void (Event)> onEvent;
+    std::vector<std::unique_ptr<Watch>> watches;
+    std::atomic<int> overloads { 0 };
+
+    void tell (Event e) { if (onEvent) onEvent (e); }
+    void watch()
+    {
+        watches.clear();
+        watches.push_back (std::make_unique<Watch> (device, kAudioDevicePropertyDeviceIsAlive, [this]
+        {
+            UInt32 alive = 1;
+            if (get (device, address (kAudioDevicePropertyDeviceIsAlive), alive) && alive != 0) return;
+            playing = false;
+            tell (Event::gone);
+        }));
+        watches.push_back (std::make_unique<Watch> (device, kAudioDevicePropertyNominalSampleRate, [this]
+        {
+            Float64 now = 0;
+            if (! get (device, address (kAudioDevicePropertyNominalSampleRate), now) || std::abs (now - rate) < 0.5) return;
+            rate = now;
+            tell (Event::rateChanged);
+        }));
+        watches.push_back (std::make_unique<Watch> (device, kAudioDeviceProcessorOverload, [this] { overloads.fetch_add (1); }));
+    }
 
     static OSStatus ioProc (AudioObjectID, const AudioTimeStamp*, const AudioBufferList* in, const AudioTimeStamp*,
                             AudioBufferList* out, const AudioTimeStamp*, void* self)
@@ -274,7 +356,7 @@ struct Stream::Impl
                 }
             for (; ch < ins; ++ch) std::fill (inPtrs[(size_t) ch], inPtrs[(size_t) ch] + n, 0.0f);
             for (int c = 0; c < outs; ++c) std::fill (outPtrs[(size_t) c], outPtrs[(size_t) c] + n, 0.0f);
-            if (callback) callback (inConst.data(), ins, outPtrs.data(), outs, n);
+            if (callback) callback (inConst.data() + inFirst, inCount, outPtrs.data() + outFirst, outCount, n);
             ch = 0;
             if (out != nullptr)
                 for (UInt32 b = 0; b < out->mNumberBuffers; ++b)
@@ -342,11 +424,15 @@ std::string Stream::open (std::uint32_t device, double rate, int bufferSize)
     m.inConst.clear();
     for (int c = 0; c < m.ins; ++c) { m.inPtrs.push_back (m.inData.data() + (size_t) c * (size_t) m.capacity); m.inConst.push_back (m.inPtrs.back()); }
     for (int c = 0; c < m.outs; ++c) m.outPtrs.push_back (m.outData.data() + (size_t) c * (size_t) m.capacity);
+    m.inFirst = 0; m.inCount = m.ins;
+    m.outFirst = 0; m.outCount = m.outs;
+    m.overloads = 0;
     if (AudioDeviceCreateIOProcID (device, &Impl::ioProc, &m, &m.proc) != noErr || m.proc == nullptr)
     {
         m.device = 0;
         return "The audio device couldn't be opened.";
     }
+    m.watch();
     return {};
 }
 
@@ -371,21 +457,139 @@ void Stream::close()
 {
     stop();
     auto& m = *impl;
+    m.watches.clear();   // told nothing more about it
     if (m.proc != nullptr) AudioDeviceDestroyIOProcID (m.device, m.proc);
     m.proc = nullptr;
     m.device = 0;
     m.callback = nullptr;
+    if (m.aggregate != 0)
+    {
+        const auto status = AudioHardwareDestroyAggregateDevice (m.aggregate);
+        if (status != noErr) std::fprintf (stderr, "kf::coreaudio: the joined device wasn't taken away (%d)\n", (int) status);
+    }
+    m.aggregate = 0;
+}
+
+namespace
+{
+// A device's own sub-devices if it's an aggregate, or itself.
+std::vector<AudioObjectID> partsOf (AudioObjectID id)
+{
+    AudioClassID cls = 0;
+    if (get (id, address (kAudioObjectPropertyClass), cls) && cls == kAudioAggregateDeviceClassID)
+        if (auto subs = getArray<AudioObjectID> (id, address (kAudioAggregateDevicePropertyActiveSubDeviceList)); ! subs.empty()) return subs;
+    return { id };
+}
+
+// Private aggregates left by a Kalibre that's no longer running (a crash), taken away.
+void clearStaleAggregates()
+{
+    for (auto id : getArray<AudioObjectID> (kAudioObjectSystemObject, address (kAudioHardwarePropertyDevices)))
+    {
+        const auto name = getString (id, address (kAudioObjectPropertyName));
+        if (name.rfind (privatePrefix, 0) != 0) continue;
+        const int pid = std::atoi (name.c_str() + std::char_traits<char>::length (privatePrefix));
+        if (pid > 0 && pid != (int) getpid() && ::kill (pid, 0) != 0 && errno == ESRCH) AudioHardwareDestroyAggregateDevice (id);
+    }
+}
+
+void setString (CFMutableDictionaryRef d, const char* key, const std::string& value)
+{
+    auto k = CFStringCreateWithCString (nullptr, key, kCFStringEncodingUTF8);
+    auto v = CFStringCreateWithCString (nullptr, value.c_str(), kCFStringEncodingUTF8);
+    CFDictionarySetValue (d, k, v);
+    CFRelease (k);
+    CFRelease (v);
+}
+
+void setInt (CFMutableDictionaryRef d, const char* key, int value)
+{
+    auto k = CFStringCreateWithCString (nullptr, key, kCFStringEncodingUTF8);
+    auto v = CFNumberCreate (nullptr, kCFNumberIntType, &value);
+    CFDictionarySetValue (d, k, v);
+    CFRelease (k);
+    CFRelease (v);
+}
+} // namespace
+
+std::string Stream::open (std::uint32_t output, std::uint32_t input, double rate, int bufferSize)
+{
+    if (output == 0 || input == 0 || output == input) return open (output != 0 ? output : input, rate, bufferSize);
+    close();
+    clearStaleAggregates();
+    // The parts, the output's first (its clock leads, as JUCE's does), each once.
+    std::vector<AudioObjectID> parts;
+    for (auto id : partsOf (output)) if (std::find (parts.begin(), parts.end(), id) == parts.end()) parts.push_back (id);
+    for (auto id : partsOf (input)) if (std::find (parts.begin(), parts.end(), id) == parts.end()) parts.push_back (id);
+    auto firstOf = [&] (AudioObjectID device, bool in)
+    {
+        const auto first = partsOf (device).front();
+        int at = 0;
+        for (auto id : parts) { if (id == first) break; at += channels (id, in); }
+        return at;
+    };
+    const auto clock = getString (partsOf (output).front(), address (kAudioDevicePropertyDeviceUID));
+    auto subs = CFArrayCreateMutable (nullptr, 0, &kCFTypeArrayCallBacks);
+    for (auto id : parts)
+    {
+        auto sub = CFDictionaryCreateMutable (nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+        const auto uid = getString (id, address (kAudioDevicePropertyDeviceUID));
+        setString (sub, kAudioSubDeviceUIDKey, uid);
+        setInt (sub, kAudioSubDeviceDriftCompensationKey, uid != clock ? 1 : 0);
+        setInt (sub, kAudioSubDeviceDriftCompensationQualityKey, (int) kAudioSubDeviceDriftCompensationHighQuality);
+        CFArrayAppendValue (subs, sub);
+        CFRelease (sub);
+    }
+    auto description = CFDictionaryCreateMutable (nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    const auto name = std::string (privatePrefix) + std::to_string ((int) getpid());
+    auto uuid = CFUUIDCreate (nullptr);
+    auto uuidString = CFUUIDCreateString (nullptr, uuid);
+    setString (description, kAudioAggregateDeviceNameKey, name);
+    setString (description, kAudioAggregateDeviceUIDKey, toString (uuidString));
+    CFRelease (uuidString);
+    CFRelease (uuid);
+    setString (description, kAudioAggregateDeviceClockDeviceKey, clock);
+   #if defined(kAudioAggregateDeviceMainSubDeviceKey)
+    setString (description, kAudioAggregateDeviceMainSubDeviceKey, clock);
+   #else
+    setString (description, kAudioAggregateDeviceMasterSubDeviceKey, clock);
+   #endif
+    setInt (description, kAudioAggregateDeviceIsPrivateKey, 1);
+    auto key = CFStringCreateWithCString (nullptr, kAudioAggregateDeviceSubDeviceListKey, kCFStringEncodingUTF8);
+    CFDictionarySetValue (description, key, subs);
+    CFRelease (key);
+    CFRelease (subs);
+    AudioObjectID made = 0;
+    const auto status = AudioHardwareCreateAggregateDevice (description, &made);
+    CFRelease (description);
+    if (status != noErr || made == 0) return "The two audio devices couldn't be joined.";
+    // It takes a moment to be ready with all its channels.
+    const int wantIns = firstOf (input, true) + channels (input, true), wantOuts = channels (output, false);
+    for (int i = 0; i < 100 && (channels (made, true) < wantIns || channels (made, false) < wantOuts); ++i)
+        std::this_thread::sleep_for (std::chrono::milliseconds (10));
+    const auto error = open (made, rate, bufferSize);
+    if (! error.empty()) { AudioHardwareDestroyAggregateDevice (made); return error; }
+    auto& m = *impl;
+    m.aggregate = made;
+    m.outFirst = firstOf (output, false);
+    m.outCount = std::min (channels (output, false), std::max (0, m.outs - m.outFirst));
+    m.inFirst = firstOf (input, true);
+    m.inCount = std::min (channels (input, true), std::max (0, m.ins - m.inFirst));
+    return {};
 }
 
 bool Stream::isOpen() const { return impl->proc != nullptr; }
 bool Stream::isPlaying() const { return impl->playing; }
 double Stream::rate() const { return impl->rate; }
 int Stream::bufferSize() const { return impl->buffer; }
-int Stream::numIns() const { return impl->ins; }
-int Stream::numOuts() const { return impl->outs; }
+int Stream::numIns() const { return impl->inCount; }
+int Stream::numOuts() const { return impl->outCount; }
 int Stream::outputLatency() const { return impl->device != 0 && impl->outs > 0 ? latencyOf (impl->device, false) : 0; }
 int Stream::inputLatency() const { return impl->device != 0 && impl->ins > 0 ? latencyOf (impl->device, true) : 0; }
 long long Stream::blocks() const { return impl->blocks; }
+int Stream::overloads() const { return impl->overloads; }
+void Stream::onEvent (std::function<void (Event)> f) { impl->onEvent = std::move (f); }
+void Stream::simulate (Event e) { impl->tell (e); }
 
 void* Stream::copyWorkgroup() const
 {

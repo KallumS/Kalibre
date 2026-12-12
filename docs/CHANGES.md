@@ -76,6 +76,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   attaches a plug-in's window as soon as its holder is made, as JUCE's
   does: waiting until it showed, a window could stay blank for good (CI's
   Linux run, a plug-in apart).
+- Kalibre's own CoreAudio (`KALIBRE_OWN_DEVICES=on`) now plays an output and
+  an input on different devices (the MacBook's speakers and microphone, say)
+  joined in a private aggregate device, as JUCE's does, taken away again
+  when closed; follows devices plugged in and out (a device unplugged while
+  playing goes quiet and says so, and Kalibre moves to another); and starts
+  again at the new rate when another app changes it. Tests do each with a
+  private stand-in device, nothing the musician has set changed.
 - Stage 2, layer 6 begun: Kalibre's own CoreAudio on the Mac
   (`kf::coreaudio`, new), off unless `KALIBRE_OWN_DEVICES=on`. It lists the
   Mac's devices as JUCE's does (the same names, channel names, sample rates

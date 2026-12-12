@@ -21,4 +21,7 @@ bool wanted();
 // The kind of device to add to a device manager; nullptr where there's none yet.
 std::unique_ptr<juce::AudioIODeviceType> makeType();
 
+// Tests: as if another app had changed an own device's sample rate.
+void simulateRateChange (juce::AudioIODevice&);
+
 } // namespace kal::owndevices

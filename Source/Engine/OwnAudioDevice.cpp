@@ -43,24 +43,49 @@ StringArray toStrings (const std::vector<std::string>& v)
 class Device final : public AudioIODevice
 {
 public:
-    Device (const String& name, const ca::Device& d) : AudioIODevice (name, owndevices::typeName), info (d) {}
-    ~Device() override { close(); }
+    Device (const String& name, const ca::Device& d) : AudioIODevice (name, owndevices::typeName), info (d), inInfo (d) { listen(); }
+    // Outputs on one, inputs on another: joined when opened, as JUCE does.
+    Device (const String& name, const ca::Device& out, const ca::Device& in)
+        : AudioIODevice (name, owndevices::typeName), info (out), inInfo (in), joined (out.id != in.id) { listen(); }
+    ~Device() override
+    {
+        alive.reset();
+        close();
+    }
 
-    StringArray getOutputChannelNames() override { return toStrings (info.outNames); }
-    StringArray getInputChannelNames() override { return toStrings (info.inNames); }
-    Array<double> getAvailableSampleRates() override { Array<double> a; for (double r : info.rates) a.add (r); return a; }
-    Array<int> getAvailableBufferSizes() override { Array<int> a; for (int s : info.bufferSizes) a.add (s); return a; }
-    int getDefaultBufferSize() override { return ca::defaultBufferSize (info); }
+    StringArray getOutputChannelNames() override { return withOutputs ? toStrings (info.outNames) : StringArray(); }
+    StringArray getInputChannelNames() override { return withInputs ? toStrings (inInfo.inNames) : StringArray(); }
+    Array<double> getAvailableSampleRates() override
+    {
+        Array<double> a;
+        for (double r : joined ? ca::sharedRates (info, inInfo) : info.rates) a.add (r);
+        return a;
+    }
+    Array<int> getAvailableBufferSizes() override
+    {
+        Array<int> a;
+        for (int s : joined ? ca::sharedBufferSizes (info, inInfo) : info.bufferSizes) a.add (s);
+        return a;
+    }
+    int getDefaultBufferSize() override
+    {
+        const auto sizes = getAvailableBufferSizes();
+        return sizes.isEmpty() ? 512 : jlimit (sizes.getFirst(), sizes.getLast(), 512);
+    }
+    // As JUCE's: a device made for outputs only shows no inputs, and the other way round.
+    bool withOutputs = true, withInputs = true;
 
     String open (const BigInteger& inputs, const BigInteger& outputs, double rate, int bufferSize) override
     {
         close();
-        const auto error = stream.open (info.id, rate > 0 ? rate : info.rate, bufferSize > 0 ? bufferSize : getDefaultBufferSize());
+        const auto error = joined ? stream.open (info.id, inInfo.id, rate > 0 ? rate : info.rate, bufferSize > 0 ? bufferSize : getDefaultBufferSize())
+                                  : stream.open (info.id, rate > 0 ? rate : info.rate, bufferSize > 0 ? bufferSize : getDefaultBufferSize());
         lastError = String::fromUTF8 (error.c_str());
         if (lastError.isNotEmpty()) return lastError;
-        activeIns = inputs;
+        activeIns = withInputs ? inputs : BigInteger();
+        if (! withOutputs) activeOuts.clear();
         activeIns.setRange (stream.numIns(), 1024, false);   // only channels it has
-        activeOuts = outputs;
+        activeOuts = withOutputs ? outputs : BigInteger();
         activeOuts.setRange (stream.numOuts(), 1024, false);
         // Which of the device's channels the callback sees, in order, as JUCE gives only the active ones.
         inMap.clear();
@@ -76,6 +101,35 @@ public:
     {
         stop();
         stream.close();
+    }
+
+    int getXRunCount() const noexcept override { return stream.overloads(); }
+
+    // What happened to it while open, dealt with on the message thread as JUCE's does:
+    // gone, it's quiet and says so; its rate changed by another app, it starts again at that rate.
+    void listen()
+    {
+        stream.onEvent ([this, token = std::weak_ptr<bool> (alive)] (ca::Stream::Event e)
+        {
+            MessageManager::callAsync ([this, token, e]
+            {
+                if (token.expired()) return;
+                if (e == ca::Stream::Event::gone)
+                {
+                    auto* cb = callback.exchange (nullptr);
+                    if (cb != nullptr) { cb->audioDeviceError ("The audio device " + getName() + " was unplugged."); cb->audioDeviceStopped(); }
+                    return;
+                }
+                auto* cb = callback.load();
+                if (cb == nullptr || ! stream.isOpen()) return;
+                const double rate = stream.rate();
+                const int size = stream.bufferSize();
+                const auto ins = activeIns, outs = activeOuts;
+                close();
+                if (open (ins, outs, rate, size).isEmpty()) start (cb);
+                else cb->audioDeviceError (lastError);
+            });
+        });
     }
 
     bool isOpen() override { return stream.isOpen(); }
@@ -124,7 +178,8 @@ public:
     ca::Stream& raw() { return stream; }   // tests
 
 private:
-    ca::Device info;
+    ca::Device info, inInfo;
+    bool joined = false;
     ca::Stream stream;
     BigInteger activeIns, activeOuts;
     std::vector<int> inMap, outMap;
@@ -132,12 +187,31 @@ private:
     std::vector<float*> outsNow;
     std::atomic<AudioIODeviceCallback*> callback { nullptr };
     String lastError;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 
 class Type final : public AudioIODeviceType
 {
 public:
-    Type() : AudioIODeviceType (owndevices::typeName) {}
+    Type() : AudioIODeviceType (owndevices::typeName)
+    {
+        // A device plugged in or out: listed again, and the device manager told (it moves
+        // to another if the one playing went), on the message thread, as JUCE's does.
+        watch = ca::watchDevices ([token = std::weak_ptr<bool> (alive), this]
+        {
+            MessageManager::callAsync ([token, this]
+            {
+                if (token.expired()) return;
+                scanForDevices();
+                callDeviceChangeListeners();
+            });
+        });
+    }
+    ~Type() override
+    {
+        alive.reset();
+        watch.reset();
+    }
 
     void scanForDevices() override
     {
@@ -177,10 +251,12 @@ public:
     {
         if (! scanned) scanForDevices();
         const int o = outNames.indexOf (outputName), i = inNames.indexOf (inputName);
-        // One device for both, for now: the output's if there's one (a separate input device,
-        // which JUCE joins to it in an aggregate device, isn't done yet).
-        if (o >= 0) return new Device (outputName, all[outs[(size_t) o]]);
-        if (i >= 0) return new Device (inputName, all[ins[(size_t) i]]);
+        // Both: joined in a private aggregate device when opened, as JUCE does (one device if
+        // they're the same). One alone: only its direction, as JUCE's.
+        if (o >= 0 && i >= 0)
+            return new Device (outputName, all[outs[(size_t) o]], all[ins[(size_t) i]]);
+        if (o >= 0) { auto* d = new Device (outputName, all[outs[(size_t) o]]); d->withInputs = false; return d; }
+        if (i >= 0) { auto* d = new Device (inputName, all[ins[(size_t) i]]); d->withOutputs = false; return d; }
         return nullptr;
     }
 
@@ -189,9 +265,20 @@ private:
     std::vector<size_t> ins, outs;
     StringArray inNames, outNames;
     bool scanned = false;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
+    std::shared_ptr<void> watch;
 };
 } // namespace
 #endif
+
+void simulateRateChange (AudioIODevice& d)
+{
+   #if JUCE_MAC
+    if (auto* own = dynamic_cast<Device*> (&d)) own->raw().simulate (ca::Stream::Event::rateChanged);
+   #else
+    juce::ignoreUnused (d);
+   #endif
+}
 
 std::unique_ptr<AudioIODeviceType> makeType()
 {

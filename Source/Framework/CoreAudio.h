@@ -52,6 +52,19 @@ std::uint32_t defaultInput();
 // The buffer size JUCE would choose: 512, kept within the device's sizes.
 int defaultBufferSize (const Device&);
 
+// Sample rates both can run at (in the output's order), and the buffer sizes
+// within both their ranges: what the two joined can be opened with.
+std::vector<double> sharedRates (const Device& output, const Device& input);
+std::vector<int> sharedBufferSizes (const Device& output, const Device& input);
+
+// Tells `changed` (on one of CoreAudio's own threads, not the message thread)
+// whenever the Mac's list of devices changes: one plugged in or out, made or
+// taken away. Until the handle returned is let go.
+std::shared_ptr<void> watchDevices (std::function<void()> changed);
+
+// The start of the private aggregate devices' names, which `devices` leaves out.
+inline constexpr const char* privatePrefix = "_KalibrePrivateAggregate_";
+
 // Called on the device's thread for each block: `ins` and `outs` hold one
 // buffer per channel, `n` samples each. Outputs arrive cleared.
 using Callback = std::function<void (const float* const* ins, int numIns, float* const* outs, int numOuts, int n)>;
@@ -67,7 +80,19 @@ public:
     // Opens `device` (its inputs and outputs) at this rate and buffer size, or
     // says why not. Runs nothing until start().
     std::string open (std::uint32_t device, double rate, int bufferSize);
+    // Outputs on one device, inputs on another: the two joined in a private
+    // aggregate device, clocked by the output's, as JUCE does. The callback sees
+    // only the output device's outputs and the input device's inputs. One of
+    // them 0, or both the same: as open (device, …).
+    std::string open (std::uint32_t output, std::uint32_t input, double rate, int bufferSize);
     bool start (Callback);
+
+    // What happened to the device while open, told on one of CoreAudio's own
+    // threads: it's gone (unplugged; the callback isn't called again), or
+    // another app changed its sample rate (to `rate()`'s new value).
+    enum class Event { gone, rateChanged };
+    void onEvent (std::function<void (Event)>);
+    void simulate (Event);   // tests: as if it had happened
     void stop();
     void close();
 
@@ -82,8 +107,10 @@ public:
     int inputLatency() const;
     // The device's os_workgroup_t, retained (release with os_release), or nullptr.
     void* copyWorkgroup() const;
-    // Blocks played since start(), and blocks whose size wasn't the one asked (tests).
+    // Blocks played since start() (tests), and the device's overloads since open: CoreAudio
+    // calling for a block before the last was ready (a dropout).
     long long blocks() const;
+    int overloads() const;
 
 private:
     struct Impl;
