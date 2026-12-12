@@ -18,6 +18,10 @@ namespace juce { AudioWorkgroup makeRealAudioWorkgroup (OS_os_workgroup*); }
 #include "Jack.h"
 #endif
 
+#if JUCE_WINDOWS
+#include "Wasapi.h"
+#endif
+
 #include <cstdlib>
 
 using namespace juce;
@@ -27,7 +31,7 @@ namespace kal::owndevices
 
 bool wanted()
 {
-   #if JUCE_MAC || JUCE_LINUX
+   #if JUCE_MAC || JUCE_LINUX || JUCE_WINDOWS
     const char* v = std::getenv ("KALIBRE_OWN_DEVICES");
     return v != nullptr && (String (v) == "on" || String (v) == "1");
    #else
@@ -541,6 +545,178 @@ private:
 } // namespace
 #endif
 
+#if JUCE_WINDOWS
+namespace
+{
+namespace wa = kf::wasapi;
+
+StringArray winStrings (const std::vector<std::string>& v)
+{
+    StringArray s;
+    for (auto& x : v) s.add (String::fromUTF8 (x.c_str()));
+    return s;
+}
+
+String nameOf (wa::Mode m)
+{
+    return m == wa::Mode::shared ? wasapiTypeName : m == wa::Mode::exclusive ? wasapiExclusiveTypeName : wasapiLowLatencyTypeName;
+}
+
+std::vector<int> indicesOf (const BigInteger& b)
+{
+    std::vector<int> v;
+    for (int i = 0; i <= b.getHighestBit(); ++i) if (b[i]) v.push_back (i);
+    return v;
+}
+
+class WasapiDevice final : public AudioIODevice
+{
+public:
+    WasapiDevice (const String& name, wa::Mode m, const String& out, const String& in)
+        : AudioIODevice (name, nameOf (m)), outputId (out), inputId (in), mode (m),
+          info (wa::describe (out.toStdString(), in.toStdString(), m))
+    {
+        // The device gone, or its rate changed by another app: dealt with on the message
+        // thread as JUCE's does (gone: closed; a new rate: opened again at it).
+        stream.onEvent ([this, token = std::weak_ptr<bool> (alive)] (wa::Stream::Event e, bool byInput)
+        {
+            MessageManager::callAsync ([this, token, e, byInput]
+            {
+                if (token.expired()) return;
+                auto* cb = callback.load();
+                close();
+                if (e == wa::Stream::Event::gone)
+                {
+                    if (cb != nullptr) cb->audioDeviceError ("The audio device " + getName() + " was unplugged.");
+                    return;
+                }
+                info = wa::describe (outputId.toStdString(), inputId.toStdString(), mode);
+                const double newRate = byInput ? info.inRate : info.outRate;
+                if (open (lastIns, lastOuts, newRate, stream.bufferSize()).isEmpty() && cb != nullptr) start (cb);
+            });
+        });
+    }
+    ~WasapiDevice() override { alive.reset(); close(); }
+
+    bool ok() const { return info.ok; }
+
+    StringArray getOutputChannelNames() override { StringArray s; for (int i = 1; i <= info.outs; ++i) s.add ("Output channel " + String (i)); return s; }
+    StringArray getInputChannelNames() override { StringArray s; for (int i = 1; i <= info.ins; ++i) s.add ("Input channel " + String (i)); return s; }
+    Array<double> getAvailableSampleRates() override { Array<double> a; for (double r : info.rates) a.add (r); return a; }
+    Array<int> getAvailableBufferSizes() override { Array<int> a; for (int s : info.bufferSizes) a.add (s); return a; }
+    int getDefaultBufferSize() override { return info.defaultBufferSize; }
+
+    String open (const BigInteger& ins, const BigInteger& outs, double rate, int bufferSize) override
+    {
+        close();
+        lastIns = ins;
+        lastOuts = outs;
+        activeIns = inputId.isNotEmpty() ? ins : BigInteger();
+        activeOuts = outputId.isNotEmpty() ? outs : BigInteger();
+        activeIns.setRange (info.ins, 1024, false);
+        activeOuts.setRange (info.outs, 1024, false);
+        lastError = String::fromUTF8 (stream.open (outputId.toStdString(), inputId.toStdString(), mode,
+                                                   indicesOf (activeOuts), indicesOf (activeIns), rate, bufferSize).c_str());
+        return lastError;
+    }
+    void close() override { stop(); stream.close(); }
+    bool isOpen() override { return stream.isOpen(); }
+
+    void start (AudioIODeviceCallback* cb) override
+    {
+        if (cb == nullptr || ! stream.isOpen() || callback.load() != nullptr) return;
+        cb->audioDeviceAboutToStart (this);
+        callback.store (cb);
+        stream.start ([this] (const float* const* i, int ni, float* const* o, int no, int n)
+        {
+            if (auto* c = callback.load()) c->audioDeviceIOCallbackWithContext (i, ni, o, no, n, {});
+        });
+    }
+    void stop() override
+    {
+        stream.stop();
+        if (auto* cb = callback.exchange (nullptr)) cb->audioDeviceStopped();
+    }
+
+    bool isPlaying() override { return stream.isOpen() && callback.load() != nullptr; }
+    String getLastError() override { return lastError; }
+    int getCurrentBufferSizeSamples() override { return stream.bufferSize(); }
+    double getCurrentSampleRate() override { return stream.rate(); }
+    int getCurrentBitDepth() override { return 32; }
+    int getOutputLatencyInSamples() override { return stream.outputLatency(); }
+    int getInputLatencyInSamples() override { return stream.inputLatency(); }
+    BigInteger getActiveOutputChannels() const override { return activeOuts; }
+    BigInteger getActiveInputChannels() const override { return activeIns; }
+    int getXRunCount() const noexcept override { return stream.xruns(); }
+
+    String outputId, inputId;
+
+private:
+    wa::Mode mode;
+    wa::Description info;
+    wa::Stream stream;
+    BigInteger activeIns, activeOuts, lastIns, lastOuts;
+    std::atomic<AudioIODeviceCallback*> callback { nullptr };
+    String lastError;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
+};
+
+class WasapiType final : public AudioIODeviceType
+{
+public:
+    explicit WasapiType (wa::Mode m) : AudioIODeviceType (nameOf (m)), mode (m)
+    {
+        // A device plugged in or out, or a new default: listed again and the device manager
+        // told, on the message thread, if anything changed (as JUCE's).
+        watch = wa::watchDevices ([this, token = std::weak_ptr<bool> (alive)]
+        {
+            MessageManager::callAsync ([this, token]
+            {
+                if (token.expired()) return;
+                const StringArray a = outNames, b = outIds, c = inNames, d = inIds;
+                scanForDevices();
+                if (a != outNames || b != outIds || c != inNames || d != inIds) callDeviceChangeListeners();
+            });
+        });
+    }
+    ~WasapiType() override { alive.reset(); watch.reset(); }
+
+    void scanForDevices() override
+    {
+        const auto l = wa::list();
+        outIds = winStrings (l.outIds); outNames = winStrings (l.outNames);
+        inIds = winStrings (l.inIds); inNames = winStrings (l.inNames);
+        inNames.appendNumbersToDuplicates (false, false);
+        outNames.appendNumbersToDuplicates (false, false);
+        scanned = true;
+    }
+    StringArray getDeviceNames (bool wantInputs) const override { return wantInputs ? inNames : outNames; }
+    int getDefaultDeviceIndex (bool) const override { return 0; }
+    bool hasSeparateInputsAndOutputs() const override { return true; }
+    int getIndexOfDevice (AudioIODevice* device, bool asInput) const override
+    {
+        if (auto* d = dynamic_cast<WasapiDevice*> (device)) return asInput ? inIds.indexOf (d->inputId) : outIds.indexOf (d->outputId);
+        return -1;
+    }
+    AudioIODevice* createDevice (const String& outputName, const String& inputName) override
+    {
+        if (! scanned) scanForDevices();
+        const int o = outNames.indexOf (outputName), i = inNames.indexOf (inputName);
+        if (o < 0 && i < 0) return nullptr;
+        auto d = std::make_unique<WasapiDevice> (outputName.isNotEmpty() ? outputName : inputName, mode, outIds[o], inIds[i]);
+        return d->ok() ? d.release() : nullptr;
+    }
+
+private:
+    wa::Mode mode;
+    StringArray outNames, outIds, inNames, inIds;
+    bool scanned = false;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
+    std::shared_ptr<void> watch;
+};
+} // namespace
+#endif
+
 void simulateRateChange (AudioIODevice& d)
 {
    #if JUCE_MAC
@@ -569,6 +745,9 @@ std::vector<std::unique_ptr<AudioIODeviceType>> makeTypes()
     types.push_back (std::make_unique<AlsaType>());
     #endif
     types.push_back (std::make_unique<JackType>());
+   #elif JUCE_WINDOWS
+    for (auto m : { kf::wasapi::Mode::shared, kf::wasapi::Mode::exclusive, kf::wasapi::Mode::lowLatency })
+        types.push_back (std::make_unique<WasapiType> (m));
    #endif
     return types;
 }
@@ -578,6 +757,9 @@ String ownTypeFor (const String& juceTypeName)
     if (juceTypeName == "CoreAudio") return typeName;
     if (juceTypeName == "ALSA") return alsaTypeName;
     if (juceTypeName == "JACK") return jackTypeName;
+    if (juceTypeName == "Windows Audio") return wasapiTypeName;
+    if (juceTypeName == "Windows Audio (Exclusive Mode)") return wasapiExclusiveTypeName;
+    if (juceTypeName == "Windows Audio (Low Latency Mode)") return wasapiLowLatencyTypeName;
     return juceTypeName;
 }
 

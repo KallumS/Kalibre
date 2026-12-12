@@ -158,7 +158,8 @@ add_library(KalibreFramework STATIC
     Source/Framework/CoreMidi.cpp
     Source/Framework/Events.cpp
     Source/Framework/Graph.cpp
-    Source/Framework/Jack.cpp)
+    Source/Framework/Jack.cpp
+    Source/Framework/Wasapi.cpp)
 target_include_directories(KalibreFramework PUBLIC Source/Framework)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
 if(APPLE)
@@ -172,6 +173,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_compile_definitions(KalibreFramework PUBLIC KF_HAS_ALSA=1)
     endif()
     target_link_libraries(KalibreFramework PUBLIC ${CMAKE_DL_LIBS})
+endif()
+if(WIN32)
+    target_link_libraries(KalibreFramework PUBLIC ole32 avrt)
 endif()
 set_target_properties(KalibreFramework PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")

@@ -76,6 +76,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   attaches a plug-in's window as soon as its holder is made, as JUCE's
   does: waiting until it showed, a window could stay blank for good (CI's
   Linux run, a plug-in apart).
+- On Windows, Kalibre's own WASAPI (`kf::wasapi`, with
+  `KALIBRE_OWN_DEVICES=on`): JUCE's three "Windows Audio" ways (shared,
+  exclusive, low latency), each with a Kalibre's own in its place. CI's
+  Windows machine now has a virtual sound card (VB-CABLE, its driver's
+  signature checked first) so it can be tested, real sound through.
 - On Linux, Kalibre's own ALSA and JACK (`kf::alsa`, `kf::jack`, with
   `KALIBRE_OWN_DEVICES=on`): "ALSA (Kalibre)" and "JACK (Kalibre)" in place
   of JUCE's, the same devices by the same names, tested on CI with a test

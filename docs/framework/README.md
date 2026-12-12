@@ -41,6 +41,7 @@ judged against those five, and each has measures in the
 | The channel between processes | [apart-channel.md](apart-channel.md) | `Source/Framework/Apart.*` | Kalibre's own, no JUCE; tested; used by plug-ins apart |
 | The Mac's sound cards (stage 2) | [coreaudio.md](coreaudio.md) | `Source/Framework/CoreAudio.*`, `Source/Engine/OwnAudioDevice.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
 | Linux's sound cards (stage 2) | [alsa.md](alsa.md) | `Source/Framework/Alsa.*`, `Source/Engine/OwnAudioDevice.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
+| Windows' sound devices (stage 2) | [wasapi.md](wasapi.md) | `Source/Framework/Wasapi.*`, `Source/Engine/OwnAudioDevice.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
 | JACK (stage 2) | [jack.md](jack.md) | `Source/Framework/Jack.*`, `Source/Engine/OwnAudioDevice.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
 | The Mac's MIDI ports (stage 2) | [coremidi.md](coremidi.md) | `Source/Framework/CoreMidi.*`, `Source/Engine/OwnMidi.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
 | Room for a block's MIDI (stage 2) | [events.md](events.md) | `Source/Framework/Events.*` | Kalibre's own, no JUCE (0193, layer 5); in use: every node's MIDI room |

@@ -260,6 +260,53 @@ jobs:
           }
       - name: Core tests
         run: .\build\KalibreTests.exe
+      - name: A virtual sound card, for the tests of Kalibre's own WASAPI (0193, layer 6)
+        # GitHub's Windows machines have no sound device. VB-CABLE (VB-Audio's free virtual
+        # cable: what's played into "CABLE Input" comes back on "CABLE Output"), downloaded from
+        # VB-Audio's own site and installed only if its driver's signature checks out. If it
+        # can't be, the WASAPI tests say there's no device and the build goes on.
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zip = "$env:RUNNER_TEMP\vbcable.zip"; $dir = "$env:RUNNER_TEMP\vbcable"
+          Invoke-WebRequest -Uri "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip" -OutFile $zip
+          Write-Host "SHA-256:" (Get-FileHash $zip -Algorithm SHA256).Hash
+          Expand-Archive $zip -DestinationPath $dir -Force
+          Get-ChildItem $dir | Format-Table Name, Length | Out-String | Write-Host
+          # Microsoft's devcon, from the Windows Driver Kit on the machine, makes the device.
+          $devcon = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Tools" -Recurse -Filter devcon.exe -ErrorAction SilentlyContinue |
+                    Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+          if (-not $devcon) { throw "devcon (Windows Driver Kit) isn't on this machine" }
+          function Installed {
+            $d = @(Get-PnpDevice -Class MEDIA -ErrorAction SilentlyContinue | Where-Object { $_.HardwareID -contains "VBAudioVACWDM" })
+            $d | Format-Table Status, FriendlyName | Out-String | Write-Host
+            return ($d.Count -gt 0) -and -not ($d | Where-Object { $_.Status -ne "OK" })
+          }
+          # The driver's signed catalog, named in its .inf, checked before anything is installed.
+          function Checked ($inf, $signer) {
+            $name = (Select-String -Path "$dir\$inf" -Pattern '^\s*CatalogFile[^=]*=\s*(\S+)' | Select-Object -First 1).Matches[0].Groups[1].Value
+            $sig = Get-AuthenticodeSignature "$dir\$name"
+            Write-Host "${name}: $($sig.Status), $($sig.SignerCertificate.Subject)"
+            if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch $signer) { throw "$name isn't signed by $signer" }
+            return $sig
+          }
+          # The Windows 10 driver, signed by Microsoft; Windows Server may refuse it, then the
+          # Windows 7 one, signed by VB-Audio (its certificate trusted only once the signature checks out).
+          $null = Checked "vbMmeCable64_win10.inf" "Microsoft"
+          & $devcon.FullName install "$dir\vbMmeCable64_win10.inf" VBAudioVACWDM | Out-Host
+          if (-not (Installed)) {
+            & $devcon.FullName remove VBAudioVACWDM | Out-Host
+            $sig = Checked "vbMmeCable64_win7.inf" "VB-Audio|Vincent Burel"
+            $cer = "$env:RUNNER_TEMP\vbaudio.cer"
+            [IO.File]::WriteAllBytes($cer, $sig.SignerCertificate.Export("Cert"))
+            certutil -addstore "TrustedPublisher" $cer | Out-Host
+            & $devcon.FullName install "$dir\vbMmeCable64_win7.inf" VBAudioVACWDM | Out-Host
+            if (-not (Installed)) { throw "VB-CABLE didn't install" }
+          }
+          foreach ($svc in "AudioEndpointBuilder", "Audiosrv") { Set-Service $svc -StartupType Automatic; Restart-Service $svc -Force }
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status | Out-String | Write-Host
       - name: App tests
         timeout-minutes: 25
         shell: pwsh
