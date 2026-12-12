@@ -1,4 +1,5 @@
 #include "AraHost.h"
+#include "Messages.h"
 #include "PluginApart.h"
 
 namespace kal
@@ -292,7 +293,7 @@ struct Playback final : public ARA::Host::PlaybackControllerInterface
 };
 
 //==============================================================================
-class Session final : public AraSession, private Timer
+class Session final : public AraSession, private kf::Timer
 {
 public:
     Session (AudioPluginInstance& p, const std::string& archiveText, std::function<void()> ready, WhilePluginStopped stopped)
@@ -319,7 +320,7 @@ public:
             if (stopped) stopped (bind); else bind();
             // The plug-in's news (analysis done, content changed) only comes when asked for (ARA).
             startTimer (100);
-            if (onReady) MessageManager::callAsync (onReady);
+            if (onReady) kf::messages::post (onReady);
         });
     }
 

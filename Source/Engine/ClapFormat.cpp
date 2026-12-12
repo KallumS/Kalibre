@@ -1,4 +1,5 @@
 #include "ClapFormat.h"
+#include "Messages.h"
 
 #include <clap/clap.h>
 
@@ -191,7 +192,7 @@ public:
 };
 
 //==============================================================================
-class ClapInstance : public AudioPluginInstance, private Timer
+class ClapInstance : public AudioPluginInstance, private kf::Timer
 {
 public:
     ClapInstance (std::shared_ptr<Library> library, const clap_plugin_descriptor_t* d, const PluginDescription& desc)
@@ -209,7 +210,7 @@ public:
         host.request_callback = [] (const clap_host_t* h)
         {
             auto* s = self (h);
-            MessageManager::callAsync ([w = WeakReference<ClapInstance> (s)]
+            kf::messages::post ([w = WeakReference<ClapInstance> (s)]
             {
                 if (auto* i = w.get()) i->plugin->on_main_thread (i->plugin);
             });
@@ -700,7 +701,7 @@ public:
             ignoreUnused (msg);
         } };
         static const clap_host_thread_check_t threadCheck {
-            [] (const clap_host_t*) { return MessageManager::existsAndIsCurrentThread(); },
+            [] (const clap_host_t*) { return kf::messages::isThisTheMessageThread(); },
             [] (const clap_host_t*) { return onAudioThread; } };
         static const clap_host_params_t hostParams {
             [] (const clap_host_t* h, clap_param_rescan_flags) { self (h)->refreshParameterValues(); },
@@ -709,7 +710,7 @@ public:
         static const clap_host_latency_t hostLatency { [] (const clap_host_t* h) { self (h)->requestRestart(); } };
         static const clap_host_state_t hostState { [] (const clap_host_t* h)
         {
-            MessageManager::callAsync ([w = WeakReference<ClapInstance> (self (h))]
+            kf::messages::post ([w = WeakReference<ClapInstance> (self (h))]
             {
                 if (auto* i = w.get()) i->updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
             });
@@ -746,7 +747,7 @@ public:
     // A restart (after a latency change) is done on the message thread.
     void requestRestart()
     {
-        MessageManager::callAsync ([w = WeakReference<ClapInstance> (this)]
+        kf::messages::post ([w = WeakReference<ClapInstance> (this)]
         {
             auto* i = w.get();
             if (! i || ! i->plugin || ! i->active) return;
@@ -759,7 +760,7 @@ public:
         });
     }
 
-    struct PluginTimer : public Timer
+    struct PluginTimer : public kf::Timer
     {
         PluginTimer (ClapInstance& o, clap_id i) : owner (o), id (i) {}
         void timerCallback() override { if (owner.timers) owner.timers->on_timer (owner.plugin, id); }
@@ -941,7 +942,7 @@ AudioProcessorEditor* ClapInstance::createEditor()
 
 bool ClapInstance::requestResize (uint32_t w, uint32_t h)
 {
-    MessageManager::callAsync ([sp = editorWindow, w, h]
+    kf::messages::post ([sp = editorWindow, w, h]
     {
         if (auto* e = dynamic_cast<ClapEditor*> (sp.getComponent())) e->pluginResize (w, h);
     });

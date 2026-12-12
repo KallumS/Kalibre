@@ -1,4 +1,8 @@
 #include "SplitProcessor.h"
+#include "Messages.h"
+#include "Base64.h"
+#include "OwnTypes.h"
+#include "XmlElement.h"
 
 #include "Editors.h"
 #include "PluginManager.h"
@@ -27,7 +31,7 @@ public:
     }
     ~PartWindow() override { empty(); }
     void empty() { editors::empty (*this, content); }   // the plug-in told first, in its window (0056, 0186)
-    void closeButtonPressed() override { MessageManager::callAsync ([f = onClosed] { if (f) f(); }); }
+    void closeButtonPressed() override { kf::messages::post ([f = onClosed] { if (f) f(); }); }
     std::function<void()> onClosed;
 
 private:
@@ -319,10 +323,10 @@ void SplitProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
 //==============================================================================
 void SplitProcessor::getStateInformation (MemoryBlock& out)
 {
-    XmlElement xml (deviceName.removeCharacters (" "));
+    kf::XmlElement xml (own (deviceName.removeCharacters (" ")));
     for (auto* p : getParameters())
         if (auto* withId = dynamic_cast<AudioProcessorParameterWithID*> (p))
-            xml.setAttribute (withId->paramID, (double) p->getValue());
+            xml.setAttribute (own (withId->paramID), (double) p->getValue());
     for (int b = 0; b < maxParts; ++b)
         for (int i = 0; i < perPart; ++i)
         {
@@ -331,29 +335,29 @@ void SplitProcessor::getStateInformation (MemoryBlock& out)
             auto* e = xml.createNewChildElement ("Slot");
             e->setAttribute ("band", b);   // the part (the Multiband's name for it, kept)
             e->setAttribute ("index", i);
-            e->setAttribute ("ref", String (s.ref.description));
-            e->setAttribute ("format", String (s.ref.format));
-            e->setAttribute ("identifier", String (s.ref.identifier));
-            e->setAttribute ("name", String (s.ref.name));
+            e->setAttribute ("ref", kf::String (s.ref.description));
+            e->setAttribute ("format", kf::String (s.ref.format));
+            e->setAttribute ("identifier", kf::String (s.ref.identifier));
+            e->setAttribute ("name", kf::String (s.ref.name));
             e->setAttribute ("uid", s.ref.uid);
             if (s.plugin)
             {
                 MemoryBlock state;
                 s.plugin->getStateInformation (state);
-                e->setAttribute ("state", state.toBase64Encoding());
+                e->setAttribute ("state", kf::base64::blockToText (state.getData(), state.getSize()));
             }
         }
-    copyXmlToBinary (xml, out);
+    keepState (out, kf::xml::toBinary (xml));
 }
 
 void SplitProcessor::setStateInformation (const void* data, int size)
 {
-    auto xml = getXmlFromBinary (data, size);
-    if (! xml || ! xml->hasTagName (deviceName.removeCharacters (" "))) return;
+    auto xml = kf::xml::fromBinary (data, sizeOf (size));
+    if (! xml || ! xml->hasTagName (own (deviceName.removeCharacters (" ")))) return;
     for (auto* p : getParameters())
         if (auto* withId = dynamic_cast<AudioProcessorParameterWithID*> (p))
-            if (xml->hasAttribute (withId->paramID))
-                p->setValueNotifyingHost ((float) xml->getDoubleAttribute (withId->paramID));
+            if (xml->hasAttribute (own (withId->paramID)))
+                p->setValueNotifyingHost ((float) xml->getDoubleAttribute (own (withId->paramID)));
     for (auto* e : xml->getChildWithTagNameIterator ("Slot"))
     {
         const int b = jlimit (0, maxParts - 1, e->getIntAttribute ("band"));
@@ -367,9 +371,9 @@ void SplitProcessor::setStateInformation (const void* data, int size)
         String error;
         if (loadPlugin (b, i, r, error))
         {
-            MemoryBlock state;
-            state.fromBase64Encoding (e->getStringAttribute ("state"));
-            if (state.getSize() > 0) partsArray[(size_t) b].slots[(size_t) i].plugin->setStateInformation (state.getData(), (int) state.getSize());
+            std::string state;
+            kf::base64::blockFromText (e->getStringAttribute ("state"), state);
+            if (! state.empty()) partsArray[(size_t) b].slots[(size_t) i].plugin->setStateInformation (state.data(), (int) state.size());
         }
         else
         {

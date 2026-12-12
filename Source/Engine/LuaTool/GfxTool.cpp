@@ -1,4 +1,7 @@
 #include "GfxTool.h"
+#include "Messages.h"
+#include "OwnTypes.h"
+#include "Tree.h"
 #include "ToolSession.h"
 #include "Theme.h"
 
@@ -80,7 +83,7 @@ static GfxSession::Font& fontAt (GfxSession& s, int slot)
 }
 
 static double lineHeight (GfxSession& s, int slot) { return std::ceil (fontAt (s, slot).font.getHeight()); }
-static double measure (GfxSession& s, int slot, const String& text) { return GlyphArrangement::getStringWidth (fontAt (s, slot).font, text); }
+static double measure (GfxSession& s, int slot, const kf::String& text) { return GlyphArrangement::getStringWidth (fontAt (s, slot).font, toJuce (text)); }
 
 // ---- gfx ---------------------------------------------------------------------
 
@@ -154,7 +157,7 @@ static int g_setfont (lua_State* L)
     s.currentFont = slot;
     if (lua_isstring (L, 2))
     {
-        const String face = String::fromUTF8 (lua_tostring (L, 2));
+        const kf::String face = kf::String::fromUTF8 (lua_tostring (L, 2));
         const double size = jmax (1.0, luaL_optnumber (L, 3, 14));
         int flags = (int) luaL_optinteger (L, 4, 0);
         bool bold = false, italic = false;
@@ -185,7 +188,7 @@ static int g_getfont (lua_State* L)
 static int g_measurestr (lua_State* L)
 {
     auto& s = *self (L);
-    const auto text = String::fromUTF8 (luaL_tolstring (L, 1, nullptr));
+    const auto text = kf::String::fromUTF8 (luaL_tolstring (L, 1, nullptr));
     lua_pushnumber (L, measure (s, s.currentFont, text));
     lua_pushnumber (L, lineHeight (s, s.currentFont));
     return 2;
@@ -200,7 +203,7 @@ static int g_drawstr (lua_State* L)
     const int flags = (int) luaL_optinteger (L, 2, 0);
     const bool box = ! lua_isnoneornil (L, 3) && ! lua_isnoneornil (L, 4);
     const double right = box ? luaL_checknumber (L, 3) : 0, bottom = box ? luaL_checknumber (L, 4) : 0;
-    const auto text = String::fromUTF8 (luaL_tolstring (L, 1, nullptr));
+    const auto text = kf::String::fromUTF8 (luaL_tolstring (L, 1, nullptr));
     const double x0 = s.getnum ("x", 0), y0 = s.getnum ("y", 0);
     auto& f = fontAt (s, s.currentFont);
     const double w = measure (s, s.currentFont, text), h = lineHeight (s, s.currentFont);
@@ -221,7 +224,7 @@ static int g_drawstr (lua_State* L)
         s.g->setColour (colourNow (s));
         s.g->setFont (f.font);
         GlyphArrangement ga;
-        ga.addLineOfText (f.font, text, (float) x, (float) y + f.font.getAscent());
+        ga.addLineOfText (f.font, toJuce (text), (float) x, (float) y + f.font.getAscent());
         ga.draw (*s.g);
     }
     s.setnum ("x", x + w);
@@ -258,9 +261,9 @@ static int g_getchar (lua_State* L)
 static int g_showmenu (lua_State* L)
 {
     auto& s = *self (L);
-    const auto items = StringArray::fromTokens (String::fromUTF8 (luaL_checkstring (L, 1)), "|", "");
+    const auto items = StringArray::fromTokens (juce::String::fromUTF8 (luaL_checkstring (L, 1)), "|", "");
     std::vector<PopupMenu> stack (1);
-    std::vector<String> titles (1);
+    std::vector<juce::String> titles (1);   // a menu's words, for JUCE's menu
     int n = 0;
     for (auto field : items)
     {
@@ -348,13 +351,13 @@ static int r_get_action_context (lua_State* L)
 {
     const auto& spec = self (L)->processor.spec;
     lua_pushboolean (L, 0);
-    lua_pushstring (L, (String ("<embedded>/tools/") + spec.id + "/" + spec.script).toRawUTF8());
+    lua_pushstring (L, (kf::String ("<embedded>/tools/") + spec.id + "/" + spec.script).toRawUTF8());
     for (int i = 0; i < 5; ++i) lua_pushinteger (L, -1);
     lua_pushstring (L, "");
     return 8;
 }
 
-static String extKey (lua_State* L) { return String (luaL_checkstring (L, 1)) + "/" + luaL_checkstring (L, 2); }
+static kf::String extKey (lua_State* L) { return kf::String (luaL_checkstring (L, 1)) + "/" + luaL_checkstring (L, 2); }
 
 static int r_getext (lua_State* L)
 {
@@ -366,7 +369,7 @@ static int r_getext (lua_State* L)
 
 static int r_setext (lua_State* L)
 {
-    self (L)->processor.ext[extKey (L)] = String::fromUTF8 (luaL_checkstring (L, 3));
+    self (L)->processor.ext[extKey (L)] = kf::String::fromUTF8 (luaL_checkstring (L, 3));
     return 0;
 }
 
@@ -382,8 +385,8 @@ static int r_hasext (lua_State* L)
 // waiting for the click, which on Windows JUCE's own box did, so a script stopped there.
 static int r_message (lua_State* L)
 {
-    auto* w = new AlertWindow (String::fromUTF8 (luaL_optstring (L, 2, self (L)->processor.spec.name)),
-                               String::fromUTF8 (luaL_checkstring (L, 1)), MessageBoxIconType::NoIcon);
+    auto* w = new AlertWindow (juce::String::fromUTF8 (luaL_optstring (L, 2, self (L)->processor.spec.name)),
+                               juce::String::fromUTF8 (luaL_checkstring (L, 1)), MessageBoxIconType::NoIcon);
     w->addButton ("OK", 1, KeyPress (KeyPress::returnKey));
     ui::present (w, nullptr, true);
     lua_pushinteger (L, 1);
@@ -406,7 +409,7 @@ static int r_getos (lua_State* L)
 
 static int r_resource (lua_State* L)
 {
-    const auto d = File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("Kalibre").getChildFile (self (L)->processor.spec.name);
+    const auto d = kf::File::getSpecialLocation (kf::File::userApplicationDataDirectory).getChildFile ("Kalibre").getChildFile (self (L)->processor.spec.name);
     lua_pushstring (L, d.getFullPathName().toRawUTF8());
     return 1;
 }
@@ -430,7 +433,7 @@ bool GfxSession::call (int nargs, int nresults)
     lua_remove (L, base);
     if (rc != LUA_OK)
     {
-        failure = String::fromUTF8 (lua_tostring (L, -1) ? lua_tostring (L, -1) : "Unknown error.");
+        failure = kf::String::fromUTF8 (lua_tostring (L, -1) ? lua_tostring (L, -1) : "Unknown error.");
         lua_pop (L, 1);
         return false;
     }
@@ -479,7 +482,7 @@ GfxSession::GfxSession (GfxProcessor& p) : processor (p)
     for (auto& [name, fn] : reaperFns) reg (L, this, name, fn);
     lua_setglobal (L, "reaper");
 
-    const auto path = String ("<embedded>/tools/") + p.spec.id + "/" + p.spec.script;
+    const auto path = kf::String ("<embedded>/tools/") + p.spec.id + "/" + p.spec.script;
     lua_pushcfunction (L, [] (lua_State* l) -> int
     {
         lua_getglobal (l, "dofile");
@@ -545,18 +548,18 @@ void GfxSession::frame (int w, int h, double density, Component* menuOver)
     g.reset();
 }
 
-String GfxSession::run (const String& lua)
+kf::String GfxSession::run (const kf::String& lua)
 {
     if (L == nullptr) return "no script";
     if (luaL_loadstring (L, lua.toRawUTF8()) != LUA_OK)
     {
-        String e = String::fromUTF8 (lua_tostring (L, -1));
+        kf::String e = kf::String::fromUTF8 (lua_tostring (L, -1));
         lua_pop (L, 1);
         return e;
     }
     const auto before = failure;
     if (! call (0, 1)) { auto e = failure; failure = before; return e; }
-    String result = String::fromUTF8 (luaL_tolstring (L, -1, nullptr));
+    kf::String result = kf::String::fromUTF8 (luaL_tolstring (L, -1, nullptr));
     lua_pop (L, 2);
     return result;
 }
@@ -576,31 +579,30 @@ GfxProcessor::~GfxProcessor() { current.reset(); }
 
 void GfxProcessor::getStateInformation (MemoryBlock& dest)
 {
-    ValueTree root ("KalibreTool");
+    kf::ValueTree root ("KalibreTool");
     root.setProperty ("tool", spec.id, nullptr);
     root.setProperty ("editorWidth", editorWidth, nullptr);
     root.setProperty ("editorHeight", editorHeight, nullptr);
-    ValueTree e ("ext");
+    kf::ValueTree e ("ext");
     for (auto& kv : ext)
     {
-        ValueTree item ("item");
+        kf::ValueTree item ("item");
         item.setProperty ("key", kv.first, nullptr);
         item.setProperty ("value", kv.second, nullptr);
         e.addChild (item, -1, nullptr);
     }
     root.addChild (e, -1, nullptr);
-    MemoryOutputStream stream (dest, false);
-    root.writeToStream (stream);
+    keepState (dest, root.toBytes());
 }
 
 void GfxProcessor::setStateInformation (const void* data, int size)
 {
-    const auto root = ValueTree::readFromData (data, (size_t) size);
+    const auto root = kf::ValueTree::readFromData (data, sizeOf (size));
     if (! root.hasType ("KalibreTool")) return;
     editorWidth = root.getProperty ("editorWidth", 0);
     editorHeight = root.getProperty ("editorHeight", 0);
-    std::map<String, String> keep;
-    for (auto item : root.getChildWithName ("ext"))
+    std::map<kf::String, kf::String> keep;
+    for (const auto& item : root.getChildWithName ("ext"))
         keep[item.getProperty ("key").toString()] = item.getProperty ("value").toString();
     // The script reads its settings when it starts, so it starts again.
     auto restart = [this, keep] {
@@ -608,8 +610,8 @@ void GfxProcessor::setStateInformation (const void* data, int size)
         ext = keep;
         current = std::make_unique<GfxSession> (*this);
     };
-    if (MessageManager::getInstance()->isThisTheMessageThread()) restart();
-    else MessageManager::callAsync (restart);
+    if (kf::messages::isThisTheMessageThread()) restart();
+    else kf::messages::post (restart);
 }
 
 namespace
@@ -643,7 +645,7 @@ public:
             {
                 gr.setColour (theme::control);
                 gr.setFont (FontOptions (14.0f));
-                gr.drawFittedText (String (proc.spec.name) + " stopped:\n\n" + s->error(), getLocalBounds().reduced (16), Justification::topLeft, 40);
+                gr.drawFittedText (toJuce (kf::String (proc.spec.name) + " stopped:\n\n" + s->error()), getLocalBounds().reduced (16), Justification::topLeft, 40);
             }
         }
     }
@@ -718,7 +720,7 @@ public:
         else if (c == KeyPress::returnKey) code = 13;
         else if (c == KeyPress::tabKey) code = 9;
         else if (c == KeyPress::escapeKey) code = 27;
-        else if (c >= KeyPress::F1Key && c <= KeyPress::F12Key) code = packed (("f" + String (c - KeyPress::F1Key + 1)).toRawUTF8());
+        else if (c >= KeyPress::F1Key && c <= KeyPress::F12Key) code = packed (("f" + kf::String (c - KeyPress::F1Key + 1)).toRawUTF8());
         if (code != 0) { s->key (code, m); return true; }
         if (m & (4 | 32))
         {

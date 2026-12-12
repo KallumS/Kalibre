@@ -1,4 +1,7 @@
 #include "PluginManager.h"
+#include "Messages.h"
+#include "Threads.h"
+#include "MessageLoop.h"
 #include "PluginApart.h"
 #include "Vst3Host.h"
 #include "AuHost.h"
@@ -319,7 +322,7 @@ struct Outcome
 };
 
 // Runs the helper and waits for it, without a shell, its output thrown away.
-Outcome runHelper (const File& exe, const StringArray& args, const File& log, int timeoutMs, Thread& thread)
+Outcome runHelper (const File& exe, const StringArray& args, const File& log, int timeoutMs, kf::Thread& thread)
 {
    #if JUCE_WINDOWS
     std::vector<std::string> a;
@@ -371,7 +374,7 @@ Outcome runHelper (const File& exe, const StringArray& args, const File& log, in
             while (waitpid (pid, &status, 0) < 0 && errno == EINTR) {}
             return { stop ? Outcome::Cancelled : Outcome::TimedOut, 0 };
         }
-        Thread::sleep (15);
+        kf::Thread::sleep (15);
     }
    #endif
 }
@@ -395,7 +398,7 @@ String signalName (int64 sig)
 }
 } // namespace
 
-class PluginManager::Worker : public Thread
+class PluginManager::Worker : public kf::Thread
 {
 public:
     Worker (PluginManager& o, std::vector<Item> i) : Thread ("Kalibre plug-in scan"), owner (o), items (std::move (i)) {}
@@ -482,7 +485,7 @@ std::vector<PluginManager::Control> PluginManager::controlsOf (AudioProcessor& p
     return out;
 }
 
-class PluginManager::ControlsReader : public Thread
+class PluginManager::ControlsReader : public kf::Thread
 {
 public:
     ControlsReader (PluginManager& o, std::vector<Item> i, Progress p)
@@ -524,12 +527,12 @@ public:
             results.push_back (std::move (r));
         }
         tell (1.0f, {});
-        MessageManager::callAsync ([a = std::weak_ptr<bool> (alive), &o = owner] { if (a.lock()) o.finishControls(); });
+        kf::messages::post ([a = std::weak_ptr<bool> (alive), &o = owner] { if (a.lock()) o.finishControls(); });
     }
 
     void tell (float p, const String& what)
     {
-        MessageManager::callAsync ([a = std::weak_ptr<bool> (alive), cb = progress, p, what] { if (a.lock() && cb) cb (p, what); });
+        kf::messages::post ([a = std::weak_ptr<bool> (alive), cb = progress, p, what] { if (a.lock() && cb) cb (p, what); });
     }
 
     PluginManager& owner;
@@ -593,6 +596,7 @@ void PluginManager::finishControls()
 int PluginManager::runWorker (int argc, char* argv[])
 {
     if (argc < 5) return 2;
+    useJuceMessageLoop();   // kf's messages, here too (0194, layer 6)
     const bool readingControls = argc > 5 && String::fromUTF8 (argv[5]) == "controls";   // the Random Settings Report (0104)
     const String format = String::fromUTF8 (argv[2]);
     const String id = String::fromUTF8 (argv[3]);

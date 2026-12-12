@@ -1,4 +1,5 @@
 #include "ToolSession.h"
+#include "OwnTypes.h"
 #include "ToolProcessor.h"
 #include "EmbeddedLua.h"
 #include "Theme.h"
@@ -17,18 +18,18 @@ using namespace juce;
 // looked for beside them (tools/x.lua: the place stand-ins, imgui.lua).
 static const char* EMBEDDED = "<embedded>";
 
-static const embedded::File* findFile (const String& name)
+static const embedded::File* findFile (const kf::String& name)
 {
     for (const auto& f : embedded::files())
         if (name == f.name) return &f;
     return nullptr;
 }
 
-const embedded::File* resource (const String& asked)
+const embedded::File* resource (const kf::String& asked)
 {
     // Windows' separator too: Lua's package.config gives "\\" there, and scripts build paths with it (0129).
     const auto path = asked.replaceCharacter ('\\', '/');
-    if (! path.startsWith (String (EMBEDDED) + "/")) return nullptr;
+    if (! path.startsWith (kf::String (EMBEDDED) + "/")) return nullptr;
     const auto inside = path.fromFirstOccurrenceOf ("/", false, false);   // tools/<tool>/x.lua
     if (auto* f = findFile (inside)) return f;
     return findFile ("tools/" + inside.fromLastOccurrenceOf ("/", false, false));
@@ -62,7 +63,7 @@ namespace kal::tools
 
 int embeddedDofile (lua_State* L)
 {
-    const String path = String::fromUTF8 (luaL_checkstring (L, 1));
+    const kf::String path = kf::String::fromUTF8 (luaL_checkstring (L, 1));
     const auto* f = resource (path);
     if (f == nullptr)
     {
@@ -100,13 +101,13 @@ static int r_get_action_context (lua_State* L)
 {
     const auto& spec = self (L)->processor.spec;
     lua_pushboolean (L, 0);
-    lua_pushstring (L, (String (EMBEDDED) + "/tools/" + spec.id + "/" + spec.script).toRawUTF8());
+    lua_pushstring (L, (kf::String (EMBEDDED) + "/tools/" + spec.id + "/" + spec.script).toRawUTF8());
     lua_pushinteger (L, 0);
     lua_pushinteger (L, 0);
     return 4;
 }
 
-static int r_builtin (lua_State* L) { lua_pushstring (L, (String (EMBEDDED) + "/tools").toRawUTF8()); return 1; }
+static int r_builtin (lua_State* L) { lua_pushstring (L, (kf::String (EMBEDDED) + "/tools").toRawUTF8()); return 1; }
 
 static int r_getos (lua_State* L)
 {
@@ -125,7 +126,7 @@ static int r_new_array (lua_State* L) { lua_settop (L, 1); return 1; }
 
 static int r_getext (lua_State* L)
 {
-    const auto key = String (luaL_checkstring (L, 1)) + "/" + luaL_checkstring (L, 2);
+    const auto key = kf::String (luaL_checkstring (L, 1)) + "/" + luaL_checkstring (L, 2);
     const auto ext = self (L)->processor.extState();
     const auto it = ext.find (key);
     lua_pushstring (L, it == ext.end() ? "" : it->second.toRawUTF8());
@@ -134,16 +135,16 @@ static int r_getext (lua_State* L)
 
 static int r_setext (lua_State* L)
 {
-    const auto key = String (luaL_checkstring (L, 1)) + "/" + luaL_checkstring (L, 2);
-    self (L)->processor.setExt (key, String::fromUTF8 (luaL_checkstring (L, 3)));
+    const auto key = kf::String (luaL_checkstring (L, 1)) + "/" + luaL_checkstring (L, 2);
+    self (L)->processor.setExt (key, kf::String::fromUTF8 (luaL_checkstring (L, 3)));
     return 0;
 }
 
 // REAPER's message box, asked inside the main window (0002), never waiting for the click (0129).
 static int r_mb (lua_State* L)
 {
-    auto* w = new AlertWindow (String::fromUTF8 (luaL_optstring (L, 2, self (L)->processor.spec.name)),
-                               String::fromUTF8 (luaL_checkstring (L, 1)), MessageBoxIconType::NoIcon);
+    auto* w = new AlertWindow (juce::String::fromUTF8 (luaL_optstring (L, 2, self (L)->processor.spec.name)),
+                               juce::String::fromUTF8 (luaL_checkstring (L, 1)), MessageBoxIconType::NoIcon);
     w->addButton ("OK", 1, KeyPress (KeyPress::returnKey));
     ui::present (w, nullptr, true);
     lua_pushinteger (L, 1);
@@ -248,12 +249,12 @@ static int h_setWithSong (lua_State* L)
 
 static int h_exportDir (lua_State* L)
 {
-    const auto d = File::getSpecialLocation (File::userMusicDirectory).getChildFile (self (L)->processor.spec.name);
+    const auto d = kf::File::getSpecialLocation (kf::File::userMusicDirectory).getChildFile (self (L)->processor.spec.name);
     lua_pushstring (L, d.getFullPathName().toRawUTF8());
     return 1;
 }
-static int h_makeDir (lua_State* L) { File (String::fromUTF8 (luaL_checkstring (L, 1))).createDirectory(); return 0; }
-static int h_reveal (lua_State* L) { File (String::fromUTF8 (luaL_checkstring (L, 1))).revealToUser(); return 0; }
+static int h_makeDir (lua_State* L) { kf::File (kf::String::fromUTF8 (luaL_checkstring (L, 1))).createDirectory(); return 0; }
+static int h_reveal (lua_State* L) { kf::File (kf::String::fromUTF8 (luaL_checkstring (L, 1))).revealToUser(); return 0; }
 static int h_audition (lua_State* L) { self (L)->processor.audition (lua_toboolean (L, 1) != 0); return 0; }
 static int h_auditioning (lua_State* L) { lua_pushboolean (L, self (L)->processor.auditioning()); return 1; }
 static int h_setLoop (lua_State* L) { self (L)->processor.loop = lua_toboolean (L, 1) != 0; return 0; }
@@ -272,7 +273,7 @@ static int traceback (lua_State* L)
     return 1;
 }
 
-static bool call (lua_State* L, int nargs, int nresults, String& error)
+static bool call (lua_State* L, int nargs, int nresults, kf::String& error)
 {
     const int base = lua_gettop (L) - nargs;
     lua_pushcfunction (L, traceback);
@@ -284,7 +285,7 @@ static bool call (lua_State* L, int nargs, int nresults, String& error)
     lua_remove (L, base);
     if (rc != LUA_OK)
     {
-        error = String::fromUTF8 (lua_tostring (L, -1));
+        error = kf::String::fromUTF8 (lua_tostring (L, -1));
         lua_pop (L, 1);
         return false;
     }
@@ -314,7 +315,7 @@ ToolSession::ToolSession (ToolProcessor& p) : processor (p)
     // Copy (DAW Battle Pass's ideas): to the system's clipboard.
     ImGui::GetPlatformIO().Platform_SetClipboardTextFn = [] (ImGuiContext*, const char* text)
     {
-        SystemClipboard::copyTextToClipboard (String::fromUTF8 (text));
+        SystemClipboard::copyTextToClipboard (juce::String::fromUTF8 (text));
     };
 
     L = luaL_newstate();
@@ -359,12 +360,12 @@ ToolSession::ToolSession (ToolProcessor& p) : processor (p)
     reg (L, this, "auditionPosition", h_auditionPosition);
     lua_setglobal (L, "host");
 
-    const auto path = String (EMBEDDED) + "/tools/" + p.spec.id + "/" + p.spec.script;
+    const auto path = kf::String (EMBEDDED) + "/tools/" + p.spec.id + "/" + p.spec.script;
     const auto* f = resource (path);
     if (f == nullptr) { failure = "The window script is missing from Kalibre."; return; }
-    if (luaL_loadbuffer (L, f->data, (size_t) f->size, ("@" + String (p.spec.script)).toRawUTF8()) != LUA_OK)
+    if (luaL_loadbuffer (L, f->data, (size_t) f->size, ("@" + kf::String (p.spec.script)).toRawUTF8()) != LUA_OK)
     {
-        failure = String::fromUTF8 (lua_tostring (L, -1));
+        failure = kf::String::fromUTF8 (lua_tostring (L, -1));
         lua_pop (L, 1);
         return;
     }
@@ -381,7 +382,7 @@ ToolSession::~ToolSession()
     {
         use();
         lua_getfield (L, LUA_REGISTRYINDEX, "kal_atexit");
-        if (lua_isfunction (L, -1)) { String e; call (L, 0, 0, e); }
+        if (lua_isfunction (L, -1)) { kf::String e; call (L, 0, 0, e); }
         else lua_pop (L, 1);
         lua_close (L);
     }
@@ -408,16 +409,16 @@ void ToolSession::buildFonts (float scale)
         0x2212, 0x2212, 0x2318, 0x2318, 0x2325, 0x2325,
         0x266D, 0x266F,                   // flat, natural, sharp
         0 };
-    const StringArray candidates { "/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Helvetica.ttc",
+    const char* const candidates[] { "/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Helvetica.ttc",
                                    "/Library/Fonts/Arial Unicode.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
                                    "C:\\Windows\\Fonts\\segoeui.ttf" };
-    String face, boldFace;
+    kf::String face, boldFace;
     for (auto& c : candidates)
-        if (File (c).existsAsFile()) { face = c; break; }
+        if (kf::File (c).existsAsFile()) { face = c; break; }
     // Bold (DAW Battle Pass's headings): a bold face of its own; the regular one without.
     for (auto& c : { "/System/Library/Fonts/Supplemental/Arial Bold.ttf", "/Library/Fonts/Arial Bold.ttf",
                      "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "C:\\Windows\\Fonts\\segoeuib.ttf" })
-        if (File (c).existsAsFile()) { boldFace = c; break; }
+        if (kf::File (c).existsAsFile()) { boldFace = c; break; }
     if (boldFace.isEmpty()) boldFace = face;
 
     auto keys = state.fontSizes;
@@ -497,19 +498,19 @@ void ToolSession::frame (float width, float height, float scale)
     ImGui::Render();
 }
 
-String ToolSession::run (const String& lua)
+kf::String ToolSession::run (const kf::String& lua)
 {
     if (L == nullptr) return "no script";
     use();
     if (luaL_loadstring (L, lua.toRawUTF8()) != LUA_OK)
     {
-        String e = String::fromUTF8 (lua_tostring (L, -1));
+        kf::String e = kf::String::fromUTF8 (lua_tostring (L, -1));
         lua_pop (L, 1);
         return e;
     }
-    String e;
+    kf::String e;
     if (! call (L, 0, 1, e)) return e;
-    String result = String::fromUTF8 (luaL_tolstring (L, -1, nullptr));
+    kf::String result = kf::String::fromUTF8 (luaL_tolstring (L, -1, nullptr));
     lua_pop (L, 2);
     return result;
 }

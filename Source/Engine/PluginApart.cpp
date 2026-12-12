@@ -1,4 +1,6 @@
 // PluginApart: the stand-in (Kalibre's side) and the helper (the plug-in's
+#include "MessageLoop.h"
+#include "Messages.h"
 // side), in one file so the two never disagree about what they write.
 // See PluginApart.h, PluginApartWire.h and docs/framework/plugins-apart.md (0192).
 #include "PluginApart.h"
@@ -203,7 +205,7 @@ public:
     // Its words for a value are the plug-in's: asked for on the message thread; elsewhere a number.
     String getText (float v, int most) const override
     {
-        if (owner.hasGone() || ! MessageManager::existsAndIsCurrentThread()) return String (v, 3);
+        if (owner.hasGone() || ! kf::messages::isThisTheMessageThread()) return String (v, 3);
         MemoryOutputStream o;
         o.writeInt (index);
         o.writeFloat (v);
@@ -726,7 +728,7 @@ void PluginApart::handleAsyncUpdate()
 // the helper reads the recordings and answers the plug-in's ARA calls itself.
 namespace
 {
-class ApartAra final : public AraSession, private Timer
+class ApartAra final : public AraSession, private kf::Timer
 {
 public:
     ApartAra (PluginApart& s, std::string startedWith, std::function<void()> ready)
@@ -1101,7 +1103,7 @@ struct Helper : private AudioProcessorListener
                 std::_Exit (0);   // as the scanner's helper: a plug-in that crashes as it's let go of can't spoil anything
             }
             WaitableEvent done;
-            MessageManager::callAsync ([&]
+            kf::messages::post ([&]
             {
                 MemoryInputStream in (request, false);
                 MemoryOutputStream o (reply, false);
@@ -1219,6 +1221,7 @@ struct Helper : private AudioProcessorListener
 int PluginApart::runHelper (int argc, char* argv[])
 {
     runningAsHelper = true;
+    useJuceMessageLoop();   // kf's messages, here too (0194, layer 6)
     std::vector<std::string> args (argv, argv + argc);
     std::vector<std::string> rest (args.begin() + 1, args.end());
     // Its crash written where Kalibre said, naming its plug-in (layer 4, 0073).

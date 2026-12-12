@@ -1,4 +1,5 @@
 #include "OwnMidi.h"
+#include "Messages.h"
 #include "OwnAudioDevice.h"
 
 #if JUCE_MAC
@@ -42,7 +43,7 @@ Inputs::Inputs (Heard h) : impl (std::make_unique<Impl>())
     // A port plugged in or out: looked at again on the message thread.
     impl->watch = md::watchPorts ([this, token = std::weak_ptr<bool> (impl->alive)]
     {
-        MessageManager::callAsync ([this, token] { if (! token.expired()) refresh(); });
+        kf::messages::post ([this, token] { if (! token.expired()) refresh(); });
     });
    #endif
     refresh();

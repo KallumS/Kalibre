@@ -1,6 +1,7 @@
 // Kalibre Drums' window (decision 0105): the pads, each with its sound and its
 // row of steps; what's along the top; the chosen pad's plug-in beside them.
 #include "DrumMachine.h"
+#include "Messages.h"
 #include "NoteNames.h"
 
 #include "Editors.h"
@@ -380,7 +381,7 @@ public:
     {
         // A pad added or taken out: the rows made again once the edit that did it has returned.
         if (rows.size() != (int) proc.kit().pads.size())
-            MessageManager::callAsync ([sp = SafePointer<DrumMachineEditor> (this)] { if (sp) { sp->rebuild(); sp->setSize (sp->getWidth(), sp->preferredHeight()); } });
+            kf::messages::post ([sp = SafePointer<DrumMachineEditor> (this)] { if (sp) { sp->rebuild(); sp->setSize (sp->getWidth(), sp->preferredHeight()); } });
         else { for (auto* r : rows) r->update(); update(); }
         if (shown >= 0 && proc.padPlugin (shown) != shownPlugin) showPlugin (shown);
     }

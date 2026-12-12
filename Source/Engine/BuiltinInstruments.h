@@ -24,6 +24,7 @@
 #include "Model.h"
 #include "AudioTools.h"
 #include "Library.h"
+#include "XmlElement.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -64,8 +65,8 @@ protected:
     void addFloat (const juce::String& group, const juce::String& id, const juce::String& name, juce::NormalisableRange<float>, float def,
                    const juce::String& suffix = {});
     void addChoice (const juce::String& group, const juce::String& id, const juce::String& name, juce::StringArray, int def);
-    virtual void writeExtra (juce::XmlElement&) {}
-    virtual void readExtra (const juce::XmlElement&) {}
+    virtual void writeExtra (kf::XmlElement&) {}
+    virtual void readExtra (const kf::XmlElement&) {}
 };
 
 //==============================================================================
@@ -234,8 +235,8 @@ private:
     float bend = 0;
     void seedGrains();
 
-    void writeExtra (juce::XmlElement&) override;
-    void readExtra (const juce::XmlElement&) override;
+    void writeExtra (kf::XmlElement&) override;
+    void readExtra (const kf::XmlElement&) override;
 };
 
 } // namespace kal

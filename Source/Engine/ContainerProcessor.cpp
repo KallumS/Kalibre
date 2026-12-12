@@ -1,4 +1,7 @@
 #include "ContainerProcessor.h"
+#include "Base64.h"
+#include "OwnTypes.h"
+#include "XmlElement.h"
 
 #include "Editors.h"
 #include "PanLaw.h"
@@ -348,34 +351,34 @@ void ContainerProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& m
 //==============================================================================
 void ContainerProcessor::getStateInformation (MemoryBlock& out)
 {
-    XmlElement xml ("Container");
+    kf::XmlElement xml ("Container");
     for (auto* p : getParameters())
         if (auto* withId = dynamic_cast<AudioProcessorParameterWithID*> (p))
-            xml.setAttribute (withId->paramID, (double) p->getValue());
+            xml.setAttribute (own (withId->paramID), (double) p->getValue());
     for (int i = 0; i < slotCount; ++i)
     {
         const auto& s = slots[(size_t) i];
         if (! s.used()) continue;
         auto* e = xml.createNewChildElement ("Slot");
         e->setAttribute ("index", i);
-        e->setAttribute ("ref", String (s.ref.description));
-        e->setAttribute ("format", String (s.ref.format));
-        e->setAttribute ("identifier", String (s.ref.identifier));
-        e->setAttribute ("name", String (s.ref.name));
+        e->setAttribute ("ref", kf::String (s.ref.description));
+        e->setAttribute ("format", kf::String (s.ref.format));
+        e->setAttribute ("identifier", kf::String (s.ref.identifier));
+        e->setAttribute ("name", kf::String (s.ref.name));
         e->setAttribute ("uid", s.ref.uid);
         if (s.plugin)
         {
             MemoryBlock state;
             s.plugin->getStateInformation (state);
-            e->setAttribute ("state", state.toBase64Encoding());
+            e->setAttribute ("state", kf::base64::blockToText (state.getData(), state.getSize()));
         }
     }
-    copyXmlToBinary (xml, out);
+    keepState (out, kf::xml::toBinary (xml));
 }
 
 void ContainerProcessor::setStateInformation (const void* data, int size)
 {
-    auto xml = getXmlFromBinary (data, size);
+    auto xml = kf::xml::fromBinary (data, sizeOf (size));
     if (! xml || ! xml->hasTagName ("Container")) return;
     for (auto* e : xml->getChildWithTagNameIterator ("Slot"))
     {
@@ -389,9 +392,9 @@ void ContainerProcessor::setStateInformation (const void* data, int size)
         String error;
         if (loadPlugin (i, r, error))
         {
-            MemoryBlock state;
-            state.fromBase64Encoding (e->getStringAttribute ("state"));
-            if (state.getSize() > 0) slots[(size_t) i].plugin->setStateInformation (state.getData(), (int) state.getSize());
+            std::string state;
+            kf::base64::blockFromText (e->getStringAttribute ("state"), state);
+            if (! state.empty()) slots[(size_t) i].plugin->setStateInformation (state.data(), (int) state.size());
         }
         else
         {
@@ -402,8 +405,8 @@ void ContainerProcessor::setStateInformation (const void* data, int size)
     }
     for (auto* p : getParameters())
         if (auto* withId = dynamic_cast<AudioProcessorParameterWithID*> (p))
-            if (xml->hasAttribute (withId->paramID))
-                p->setValueNotifyingHost ((float) xml->getDoubleAttribute (withId->paramID));
+            if (xml->hasAttribute (own (withId->paramID)))
+                p->setValueNotifyingHost ((float) xml->getDoubleAttribute (own (withId->paramID)));
     updateLatency();
     if (onSlotsChanged) onSlotsChanged();
 }

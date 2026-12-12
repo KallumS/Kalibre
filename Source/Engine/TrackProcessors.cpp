@@ -1,4 +1,6 @@
 #include "TrackProcessors.h"
+#include "Messages.h"
+#include "Threads.h"
 #include "ParallelGraph.h"
 #include "AudioFiles.h"
 
@@ -240,7 +242,7 @@ File TrackSource::stopRecording()
 {
     writing = false;
     // The audio thread may be mid-write: give it a block to see the flag.
-    Thread::sleep (30);
+    kf::Thread::sleep (30);
     writer.reset();
     return recordFile;
 }

@@ -1,4 +1,8 @@
 #include "NoteSplitter.h"
+#include "Messages.h"
+#include "Base64.h"
+#include "OwnTypes.h"
+#include "XmlElement.h"
 #include <array>
 #include "MorphProcessor.h"
 #include "JsfxDevice.h"
@@ -474,7 +478,7 @@ public:
     }
     ~CornerWindow() override { empty(); }
     void empty() { editors::empty (*this, content); }   // the plug-in is told first, in its window (0056, 0186)
-    void closeButtonPressed() override { MessageManager::callAsync ([f = onClosed] { if (f) f(); }); }
+    void closeButtonPressed() override { kf::messages::post ([f = onClosed] { if (f) f(); }); }
     std::function<void()> onClosed;
 
 private:
@@ -717,7 +721,7 @@ void MorphProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
 
 void MorphProcessor::getStateInformation (MemoryBlock& out)
 {
-    XmlElement xml ("XYMorph");
+    kf::XmlElement xml ("XYMorph");
     xml.setAttribute ("x", (double) x->get());
     xml.setAttribute ("y", (double) y->get());
     for (int c = 0; c < 4; ++c)
@@ -728,27 +732,27 @@ void MorphProcessor::getStateInformation (MemoryBlock& out)
         if (corner.kind == Corner::Kind::Plugin && corner.plugin)
         {
             e->setAttribute ("kind", "plugin");
-            e->setAttribute ("ref", String (corner.ref.description));
-            e->setAttribute ("format", String (corner.ref.format));
-            e->setAttribute ("identifier", String (corner.ref.identifier));
-            e->setAttribute ("name", String (corner.ref.name));
+            e->setAttribute ("ref", kf::String (corner.ref.description));
+            e->setAttribute ("format", kf::String (corner.ref.format));
+            e->setAttribute ("identifier", kf::String (corner.ref.identifier));
+            e->setAttribute ("name", kf::String (corner.ref.name));
             e->setAttribute ("uid", corner.ref.uid);
             MemoryBlock state;
             corner.plugin->getStateInformation (state);
-            e->setAttribute ("state", state.toBase64Encoding());
+            e->setAttribute ("state", kf::base64::blockToText (state.getData(), state.getSize()));
         }
         else if (corner.kind == Corner::Kind::Sample)
         {
             e->setAttribute ("kind", "sample");
-            e->setAttribute ("file", corner.file.getFullPathName());
+            e->setAttribute ("file", own (corner.file.getFullPathName()));
         }
     }
-    copyXmlToBinary (xml, out);
+    keepState (out, kf::xml::toBinary (xml));
 }
 
 void MorphProcessor::setStateInformation (const void* data, int size)
 {
-    auto xml = getXmlFromBinary (data, size);
+    auto xml = kf::xml::fromBinary (data, sizeOf (size));
     if (! xml || ! xml->hasTagName ("XYMorph")) return;
     *x = (float) xml->getDoubleAttribute ("x", 0.0);
     *y = (float) xml->getDoubleAttribute ("y", 1.0);
@@ -756,7 +760,7 @@ void MorphProcessor::setStateInformation (const void* data, int size)
     {
         const int c = jlimit (0, 3, e->getIntAttribute ("index"));
         String error;
-        const auto kind = e->getStringAttribute ("kind");
+        const auto& kind = e->getStringAttribute ("kind");
         if (kind == "plugin")
         {
             PluginRef r;
@@ -767,9 +771,9 @@ void MorphProcessor::setStateInformation (const void* data, int size)
             r.uid = e->getIntAttribute ("uid");
             if (loadPlugin (c, r, error))
             {
-                MemoryBlock state;
-                state.fromBase64Encoding (e->getStringAttribute ("state"));
-                corners[(size_t) c].plugin->setStateInformation (state.getData(), (int) state.getSize());
+                std::string state;
+                kf::base64::blockFromText (e->getStringAttribute ("state"), state);
+                corners[(size_t) c].plugin->setStateInformation (state.data(), (int) state.size());
             }
             else
             {
@@ -779,7 +783,7 @@ void MorphProcessor::setStateInformation (const void* data, int size)
             }
         }
         else if (kind == "sample")
-            loadSample (c, File (e->getStringAttribute ("file")), error);
+            loadSample (c, File (toJuce (e->getStringAttribute ("file"))), error);
     }
 }
 

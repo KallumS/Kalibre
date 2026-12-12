@@ -3,6 +3,7 @@
 // what JUCE wrote, read by both, and the same text spoilt by chance (characters changed, added
 // and taken away), read by both, the same answer; a device's state in JUCE's binary wrapper and
 // as a ValueTree's bytes, cut short anywhere, read the same. Nothing written to disk.
+#include "Base64.h"
 #include "Check.h"
 #include "Json.h"
 #include "Tree.h"
@@ -451,5 +452,45 @@ TEST ("json (0194, layer 5): values made by chance, written by kf and by JUCE in
         }
     }
     std::printf ("    %d values written, %d spoilt texts read, %d differences\n", written, spoilt, failures);
+    CHECK_EQ (failures, 0);
+}
+
+//==============================================================================
+TEST ("base64 (0194, layer 6): bytes as text, JUCE's two ways, by kf and by JUCE: the same text, the same bytes back, from spoilt text too")
+{
+    failures = 0;
+    std::mt19937 rng (64);
+    const char* const junk[] = { "=", ".", "+", "/", " ", "\n", "-", "_", "#", "\xc3\xa9", "A", "z", "9", "==", "12." };
+    int blocks = 0;
+    for (int i = 0; i < 4000; ++i)
+    {
+        std::string bytes (rng() % (i % 10 == 0 ? 3000 : 40), '\0');
+        for (auto& c : bytes) c = (char) rng();
+        const juce::MemoryBlock mb (bytes.data(), bytes.size());
+        const auto jt = bytesOf (mb.toBase64Encoding()), kt = bytesOf (kf::base64::blockToText (bytes));
+        same (jt == kt, "a block as text", jt, kt);
+        const auto js = bytesOf (juce::Base64::toBase64 (bytes.data(), bytes.size())), ks = bytesOf (kf::base64::toBase64 (bytes.data(), bytes.size()));
+        same (js == ks, "base 64", js, ks);
+        for (int s = 0; s < 4; ++s)
+        {
+            // The length before the dot as written: a spoilt one can ask both for gigabytes.
+            const auto lengthPart = jt.substr (0, jt.find ('.') + 1);
+            auto text = s == 0 ? jt : lengthPart + spoil (jt.substr (lengthPart.size()), rng, junk, std::size (junk));
+            juce::MemoryBlock back;
+            const bool jok = back.fromBase64Encoding (juce::String::fromUTF8 (text.data(), (int) text.size()));
+            std::string kback;
+            const bool kok = kf::base64::blockFromText (kf::String (text), kback);
+            const auto jb = std::string (static_cast<const char*> (back.getData()), back.getSize());
+            same (jok == kok && jb == kback, "a block read back", text, "");
+            auto t64 = s == 0 ? js : spoil (js, rng, junk, std::size (junk));
+            juce::MemoryOutputStream out;
+            const bool j64 = juce::Base64::convertFromBase64 (out, juce::String::fromUTF8 (t64.data(), (int) t64.size()));
+            std::string k64;
+            const bool k64ok = kf::base64::fromBase64 (kf::String (t64), k64);
+            same (j64 == k64ok && std::string (static_cast<const char*> (out.getData()), out.getDataSize()) == k64, "base 64 read back", t64, "");
+        }
+        ++blocks;
+    }
+    std::printf ("    %d blocks, each written both ways and read back from itself and 3 spoilt copies, %d differences\n", blocks, failures);
     CHECK_EQ (failures, 0);
 }

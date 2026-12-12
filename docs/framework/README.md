@@ -50,7 +50,7 @@ judged against those five, and each has measures in the
 | Text (stage 3) | [text.md](text.md) | `Source/Framework/Text.*` | Kalibre's own, no JUCE (0194, layer 2); proved against JUCE's `String`; not used by any file yet |
 | Files and folders (stage 3) | [files.md](files.md) | `Source/Framework/Files.*` | Kalibre's own, no JUCE (0194, layer 3); proved against JUCE's `File`; not used by any file yet |
 | Threads, timers and messages (stage 3) | [threads.md](threads.md) | `Source/Framework/Threads.*`, `Source/Framework/Messages.*` | Kalibre's own, no JUCE (0194, layer 4); proved against JUCE's; on JUCE's message loop until Kalibre has its own window; not used by any file yet |
-| XML, JSON and device state (stage 3) | [xml-json.md](xml-json.md) | `Source/Framework/XmlElement.*`, `Source/Framework/Json.*`, `Source/Framework/Tree.*` | Kalibre's own, no JUCE (0194, layer 5); proved byte for byte against JUCE's `XmlElement`, `ValueTree` and `JSON`; not used by any file yet |
+| XML, JSON, base 64 and device state (stage 3) | [xml-json.md](xml-json.md) | `Source/Framework/XmlElement.*`, `Source/Framework/Json.*`, `Source/Framework/Tree.*`, `Source/Framework/Base64.*` | Kalibre's own, no JUCE (0194, layers 5 and 6); proved byte for byte against JUCE's `XmlElement`, `ValueTree`, `JSON`, `MemoryBlock` and `Base64`; every built-in device's state uses it |
 | The graph's shape (stage 2) | [graph.md](graph.md) | `Source/Framework/Graph.*` | Kalibre's own, no JUCE (0193, layer 1); in use by the parallel graph; JUCE's graph still holds the nodes |
 
 As stages start, a row is added here for each part.

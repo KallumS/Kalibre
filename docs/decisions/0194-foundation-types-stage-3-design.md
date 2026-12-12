@@ -180,3 +180,31 @@ falling folder by folder; KalibreBench unchanged or better.
   character (JUCE reads past the end of its memory); a DTD's own entities
   (no file Kalibre reads has any). A `kf::ValueTree` is a value, with no
   listeners or undo: the three devices only build one to save and read one.
+
+## Layer 6, first move: every device's state (12 December)
+
+- A test first, `Tests/App/TestOwnState.cpp`, run on JUCE's code and passing
+  there: each built-in instrument, Hardware Insert, Container, Multiband,
+  Stereo Split and X/Y Morph (a synth inside), with settings moved by
+  chance, saves exactly what JUCE's own reader reads and writes again, each
+  parameter as JUCE writes it; the drums keep their pad's synth in JUCE's
+  block text; 18 JSFX devices and every Lua and Gfx tool save JUCE's tree,
+  each value its kind; and each loads back.
+- Then those devices moved onto `kf::XmlElement`, `kf::xml`, `kf::ValueTree`
+  and the new `kf::base64`; the test passes unchanged. JUCE's names and the
+  host's block meet kf's in one place, `Source/Engine/OwnTypes.h`.
+- Found on JUCE's code, not changed: a parameter's value can come back a
+  last bit different once loaded (0.46841082 as 0.46841079; JUCE's ranges
+  round it), and Instrument Creator and Audio Gen change their own data
+  when loaded. The test compares those to a millionth, as they always were.
+- Then the engine's messages, timers and threads: every "on the message
+  thread" call is `kf::messages::post`, every timer that isn't part of a
+  window is a `kf::Timer`, and the scanner's and network MIDI's threads are
+  `kf::Thread`s. The bridge to JUCE's loop (`MessageLoop.*`) moved into the
+  engine, and the scanner's and plug-ins' helper programs install it too.
+  The Lua and Gfx tools keep their own text and files in kf's types; text
+  they hand to JUCE's drawing, menus and message boxes is converted there.
+- The engine's calls the app and the tests make (`luaToolError`,
+  `luaToolRun`) still take and give JUCE's text, converted inside the
+  engine, so no test changes; they change when the app's folder moves.
+- `Source/Engine`'s JUCE uses: 1,349 to 1,188.

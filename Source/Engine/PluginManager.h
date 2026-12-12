@@ -19,6 +19,7 @@
 #pragma once
 
 #include "Model.h"
+#include "Messages.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -31,7 +32,7 @@
 namespace kal
 {
 
-class PluginManager : private juce::Timer
+class PluginManager : private kf::Timer
 {
 public:
     // `folder` holds the saved list; empty means Application Support/Kalibre.

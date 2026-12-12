@@ -18,6 +18,7 @@
 #pragma once
 
 #include "Model.h"
+#include "OwnTypes.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -70,6 +71,7 @@ extern std::function<bool (juce::AudioPluginInstance&, const ToolBlock&)> insert
 
 // For the tests: the error the tool's script stopped with ("" while it runs),
 // and a line of Lua run in its state (what it returns, as text).
+// In JUCE's text for the app and the tests until their folders move (0194, layer 6).
 juce::String luaToolError (juce::AudioPluginInstance&);
 juce::String luaToolRun (juce::AudioPluginInstance&, const juce::String& lua);
 // How many frames a tool's script has drawn (tests: none while its window isn't on screen).

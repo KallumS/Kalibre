@@ -12,6 +12,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "Messages.h"
 
 #include <memory>
 
@@ -50,7 +51,7 @@ namespace kal::editors
 // window it began over, and Kalibre crashed there when that window had been
 // freed (-[NSWindow _latchViewForScrollEvent:]). Empty first: whatever it showed
 // (a plug-in's window) is closed by its owner as usual; only the window waits.
-class Retired : private juce::Timer, private juce::DeletedAtShutdown
+class Retired : private kf::Timer, private juce::DeletedAtShutdown
 {
 public:
     static inline int delayMs = 10000;   // tests shorten it

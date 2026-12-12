@@ -1,4 +1,8 @@
 #include "JsfxDevice.h"
+#include "Messages.h"
+#include "Base64.h"
+#include "OwnTypes.h"
+#include "Tree.h"
 #include "Folders.h"
 #include "Theme.h"
 
@@ -176,7 +180,7 @@ std::mutex liveLock;
 std::vector<JsfxProcessor*> live;   // every JSFX open, for their shared memory
 thread_local JsfxProcessor* running = nullptr;   // the one this thread is running now (no lock: the audio thread asks)
 
-class JsfxProcessor : public AudioPluginInstance, private Timer
+class JsfxProcessor : public AudioPluginInstance, private kf::Timer
 {
 public:
     explicit JsfxProcessor (const JsfxSpec& s) : AudioPluginInstance (busesFor (s.role)), spec (s)
@@ -333,26 +337,25 @@ public:
             applyHostChanges();
             state.reset (ysfx_save_state (fx));
         }
-        ValueTree root ("jsfx");
+        kf::ValueTree root ("jsfx");
         root.setProperty ("version", 1, nullptr);
         root.setProperty ("editorWidth", editorWidth, nullptr);
         root.setProperty ("editorHeight", editorHeight, nullptr);
         root.setProperty ("slidersShown", slidersShown, nullptr);
         if (state)
         {
-            ValueTree sliders ("sliders");
-            for (uint32_t i = 0; i < state->slider_count; ++i) sliders.setProperty (String (state->sliders[i].index), state->sliders[i].value, nullptr);
+            kf::ValueTree sliders ("sliders");
+            for (uint32_t i = 0; i < state->slider_count; ++i) sliders.setProperty (kf::String ((unsigned int) state->sliders[i].index), (double) state->sliders[i].value, nullptr);
             root.addChild (sliders, -1, nullptr);
-            root.setProperty ("data", Base64::toBase64 (state->data, state->data_size), nullptr);
+            root.setProperty ("data", kf::base64::toBase64 (state->data, state->data_size), nullptr);
         }
-        MemoryOutputStream stream (dest, false);
-        root.writeToStream (stream);
+        keepState (dest, root.toBytes());
     }
 
     void setStateInformation (const void* data, int size) override
     {
         if (error.isNotEmpty()) return;
-        const auto root = ValueTree::readFromData (data, (size_t) size);
+        const auto root = kf::ValueTree::readFromData (data, sizeOf (size));
         if (! root.hasType ("jsfx") || (int) root.getProperty ("version") != 1) return;
         editorWidth = root.getProperty ("editorWidth", 0);
         editorHeight = root.getProperty ("editorHeight", 0);
@@ -360,17 +363,14 @@ public:
         std::vector<ysfx_state_slider_t> sliders;
         const auto st = root.getChildWithName ("sliders");
         for (int i = 0; i < ysfx_max_sliders; ++i)
-            if (const var* v = st.getPropertyPointer (String (i))) sliders.push_back ({ (uint32_t) i, (ysfx_real) (double) *v });
-        MemoryBlock blob;
-        {
-            MemoryOutputStream out (blob, false);
-            Base64::convertFromBase64 (out, root.getProperty ("data").toString());
-        }
+            if (const kf::var* v = st.getPropertyPointer (kf::String (i))) sliders.push_back ({ (uint32_t) i, (ysfx_real) (double) *v });
+        std::string blob;
+        kf::base64::fromBase64 (root.getProperty ("data").toString(), blob);
         ysfx_state_t state {};
         state.sliders = sliders.data();
         state.slider_count = (uint32_t) sliders.size();
-        state.data = (uint8_t*) blob.getData();
-        state.data_size = blob.getSize();
+        state.data = (uint8_t*) blob.data();
+        state.data_size = blob.size();
         {
             const ScopedLock sl (lock);
             ysfx_load_state (fx, &state);
@@ -735,7 +735,7 @@ int exportBuffer (void* fx, const double* interleaved, long long frames, int cha
     for (int c = 0; c < buffer->getNumChannels(); ++c)
         for (int i = 0; i < (int) frames; ++i)
             buffer->setSample (c, i, (float) interleaved[(size_t) i * (size_t) channels + (size_t) c]);
-    MessageManager::callAsync ([owner, buffer, rate]
+    kf::messages::post ([owner, buffer, rate]
     {
         {
             const std::lock_guard<std::mutex> g (liveLock);
@@ -754,7 +754,7 @@ namespace
 double placementOf (void* fx, double* chain, double* flags)
 {
     JsfxProcessor* p = running != nullptr && (void*) running->effect() == fx ? running : nullptr;
-    if (p == nullptr && ! MessageManager::existsAndIsCurrentThread()) return 0;
+    if (p == nullptr && ! kf::messages::isThisTheMessageThread()) return 0;
     if (p == nullptr)
     {
         const std::lock_guard<std::mutex> g (liveLock);

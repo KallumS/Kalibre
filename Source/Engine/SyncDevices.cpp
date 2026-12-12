@@ -1,4 +1,5 @@
 #include "SyncDevices.h"
+#include "Messages.h"
 
 #include "NetworkMidi.h"
 #include "TrackProcessors.h"
@@ -59,7 +60,7 @@ int SyncDevices::linkPeers() const { return link ? (int) link->session.numPeers(
 
 void SyncDevices::command (Command::Kind kind, double value)
 {
-    MessageManager::callAsync ([this, kind, value] { if (onCommand) onCommand ({ kind, value }); });
+    kf::messages::post ([this, kind, value] { if (onCommand) onCommand ({ kind, value }); });
 }
 
 //==============================================================================

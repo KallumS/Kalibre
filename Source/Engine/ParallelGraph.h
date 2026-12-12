@@ -37,6 +37,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "Messages.h"
 
 #include <atomic>
 #include <functional>
@@ -89,7 +90,7 @@ private:
     std::atomic<bool> bypassed { false };
 };
 
-class ParallelGraph : public juce::AudioProcessorGraph, private juce::Timer
+class ParallelGraph : public juce::AudioProcessorGraph, private kf::Timer
 {
 public:
     explicit ParallelGraph (bool ownGraph = ownGraphWanted());

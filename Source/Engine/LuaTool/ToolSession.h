@@ -15,6 +15,7 @@
 #pragma once
 
 #include "ImGuiLua.h"
+#include "OwnTypes.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -38,7 +39,7 @@ public:
 
     ImDrawData* drawData() const;
     const juce::Image& atlas() const { return fontAtlas; }
-    const juce::String& error() const { return failure; }
+    const kf::String& error() const { return failure; }
 
     // input, in points (between frames)
     void mouseMove (float x, float y);
@@ -51,7 +52,7 @@ public:
     bool wantsKeyboard() const;
 
     // A chunk of Lua run in the script's state: what it returns, as text (tests).
-    juce::String run (const juce::String& lua);
+    kf::String run (const kf::String& lua);
 
     float minWidth() const { return state.minW; }
     float minHeight() const { return state.minH; }
@@ -67,7 +68,7 @@ private:
     ImGuiLuaState state;
     float fontScale = 0;
     juce::Image fontAtlas;
-    juce::String failure;
+    kf::String failure;
 };
 
 // `dofile` for the scripts: "<embedded>/tools/<tool>/x.lua" is the file

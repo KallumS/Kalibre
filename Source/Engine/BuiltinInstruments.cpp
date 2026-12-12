@@ -1,4 +1,7 @@
 #include "BuiltinInstruments.h"
+#include "Base64.h"
+#include "OwnTypes.h"
+#include "XmlElement.h"
 #include "NoteNames.h"
 #include "Trombolese.h"
 
@@ -458,18 +461,18 @@ void BuiltinInstrument::addChoice (const String& group, const String& id, const 
 
 void BuiltinInstrument::getStateInformation (MemoryBlock& m)
 {
-    XmlElement xml ("KalibreInstrument");
-    for (auto* p : params) xml.setAttribute (p->getParameterID(), p->getValue());
+    kf::XmlElement xml ("KalibreInstrument");
+    for (auto* p : params) xml.setAttribute (own (p->getParameterID()), p->getValue());
     writeExtra (xml);
-    copyXmlToBinary (xml, m);
+    keepState (m, kf::xml::toBinary (xml));
 }
 
 void BuiltinInstrument::setStateInformation (const void* data, int size)
 {
-    auto xml = getXmlFromBinary (data, size);
+    auto xml = kf::xml::fromBinary (data, sizeOf (size));
     if (! xml) return;
     for (auto* p : params)
-        if (xml->hasAttribute (p->getParameterID())) p->setValueNotifyingHost ((float) xml->getDoubleAttribute (p->getParameterID()));
+        if (xml->hasAttribute (own (p->getParameterID()))) p->setValueNotifyingHost ((float) xml->getDoubleAttribute (own (p->getParameterID())));
     readExtra (*xml);
 }
 
@@ -858,11 +861,11 @@ bool KalibreSampler::loadRandom (String& said)
     return false;
 }
 
-void KalibreSampler::writeExtra (XmlElement& x) { x.setAttribute ("sample", sampleFile.getFullPathName()); }
+void KalibreSampler::writeExtra (kf::XmlElement& x) { x.setAttribute ("sample", own (sampleFile.getFullPathName())); }
 
-void KalibreSampler::readExtra (const XmlElement& x)
+void KalibreSampler::readExtra (const kf::XmlElement& x)
 {
-    const File f (x.getStringAttribute ("sample"));
+    const File f (toJuce (x.getStringAttribute ("sample")));
     String error;
     if (f.existsAsFile() && f != sampleFile) load (f, error);
     else if (x.getStringAttribute ("sample").isEmpty() && sampleFile != File()) unload();   // undone back to none

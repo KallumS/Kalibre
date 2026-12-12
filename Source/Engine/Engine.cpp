@@ -1,4 +1,6 @@
 #include "Engine.h"
+#include "Messages.h"
+#include "Threads.h"
 #include "Folders.h"
 #include "OwnAudioDevice.h"
 #include "OwnMidi.h"
@@ -160,7 +162,7 @@ void Engine::audioDeviceAboutToStart (AudioIODevice* device)
     cache.setSampleRate (rate);
     player.audioDeviceAboutToStart (device);
     // The interface's channels may have changed: wire the outputs again.
-    MessageManager::callAsync ([this, alive = std::weak_ptr<bool> (aliveToken)]
+    kf::messages::post ([this, alive = std::weak_ptr<bool> (aliveToken)]
     {
         if (alive.expired()) return;
         shape.clear();
@@ -380,7 +382,7 @@ void Engine::incoming (const String& from, const MidiMessage& m)
         if (learning.load() && midimap::keyOf (bytes, channel, controller))
         {
             learning = false;
-            MessageManager::callAsync ([this, alive = std::weak_ptr<bool> (aliveToken), channel, controller] { if (! alive.expired() && onLearned) onLearned (channel, controller); });
+            kf::messages::post ([this, alive = std::weak_ptr<bool> (aliveToken), channel, controller] { if (! alive.expired() && onLearned) onLearned (channel, controller); });
             return;
         }
         const std::lock_guard<std::mutex> lock (mappingLock);
@@ -389,7 +391,7 @@ void Engine::incoming (const String& from, const MidiMessage& m)
         {
             const auto map = mappings[(size_t) index];
             const double value = midimap::normalised (bytes);
-            MessageManager::callAsync ([this, alive = std::weak_ptr<bool> (aliveToken), map, value] { if (! alive.expired() && onMapped) onMapped (map, value); });
+            kf::messages::post ([this, alive = std::weak_ptr<bool> (aliveToken), map, value] { if (! alive.expired() && onMapped) onMapped (map, value); });
             return;
         }
     }
@@ -399,14 +401,14 @@ void Engine::incoming (const String& from, const MidiMessage& m)
     {
         const int pitch = m.getNoteNumber(), velocity = m.getVelocity();
         const bool on = m.isNoteOn();
-        MessageManager::callAsync ([this, alive = std::weak_ptr<bool> (aliveToken), pitch, velocity, on] { if (! alive.expired() && onStepKey) onStepKey (pitch, velocity, on); });
+        kf::messages::post ([this, alive = std::weak_ptr<bool> (aliveToken), pitch, velocity, on] { if (! alive.expired() && onStepKey) onStepKey (pitch, velocity, on); });
     }
 
     if (chordInputOn.load() && (m.isNoteOn() || m.isNoteOff()))
     {
         const int pitch = m.getNoteNumber(), velocity = m.getVelocity();
         const bool on = m.isNoteOn();
-        MessageManager::callAsync ([this, alive = std::weak_ptr<bool> (aliveToken), pitch, velocity, on] { if (! alive.expired() && onChordKey) onChordKey (pitch, velocity, on); });
+        kf::messages::post ([this, alive = std::weak_ptr<bool> (aliveToken), pitch, velocity, on] { if (! alive.expired() && onChordKey) onChordKey (pitch, velocity, on); });
     }
 
     auto queued = m;
@@ -433,7 +435,7 @@ void Engine::audition (Id track, int pitch, int velocity, double seconds)
     on.setTimeStamp (Time::getMillisecondCounterHiRes() * 0.001);
     player.getMidiMessageCollector().addMessageToQueue (on);
     // The note-off comes later: only if this engine is still there then.
-    Timer::callAfterDelay ((int) (seconds * 1000), [this, pitch, life = std::weak_ptr<bool> (aliveToken)]
+    kf::Timer::callAfterDelay ((int) (seconds * 1000), [this, pitch, life = std::weak_ptr<bool> (aliveToken)]
     {
         if (life.expired()) return;
         auto off = MidiMessage::noteOff (1, pitch);
@@ -465,12 +467,12 @@ void Engine::touched (AudioProcessor* p, int index, float value, int gesture)
         if (auto* prm = p->getParameters()[index]) t.name = prm->getName (64);
         onTouched (t);
     };
-    if (MessageManager::existsAndIsCurrentThread())
+    if (kf::messages::isThisTheMessageThread())
     {
         if (quietTouches > 0) return;   // a state being put back, not a hand (0133)
         send();
     }
-    else MessageManager::callAsync (send);
+    else kf::messages::post (send);
 }
 
 void Engine::audioProcessorParameterChanged (AudioProcessor* p, int index, float value) { touched (p, index, value, 0); }
@@ -486,7 +488,7 @@ void Engine::audioProcessorParameterChangeGestureEnd (AudioProcessor* p, int ind
 void Engine::audioProcessorChanged (AudioProcessor* p, const ChangeDetails& d)
 {
     if (d.latencyChanged)
-        MessageManager::callAsync ([this, alive = std::weak_ptr<bool> (aliveToken), p]
+        kf::messages::post ([this, alive = std::weak_ptr<bool> (aliveToken), p]
         {
             if (alive.expired()) return;
             // The wrapper takes on the plug-in's new latency before the graph lines things up again.
@@ -497,7 +499,7 @@ void Engine::audioProcessorChanged (AudioProcessor* p, const ChangeDetails& d)
         });
     if (d.nonParameterStateChanged && onDevicePluginChanged)
         // Only while this engine lives: a message can arrive after it has gone (a test's engine, or a song closed).
-        MessageManager::callAsync ([this, alive = std::weak_ptr<bool> (aliveToken)] { if (! alive.expired() && onDevicePluginChanged) onDevicePluginChanged(); });
+        kf::messages::post ([this, alive = std::weak_ptr<bool> (aliveToken)] { if (! alive.expired() && onDevicePluginChanged) onDevicePluginChanged(); });
 }
 
 // Delay compensation and automation (0096): a track's lanes are drawn for the
@@ -1522,7 +1524,7 @@ bool Engine::render (const Project& project, const File& folder, const File& out
             for (auto& c : t.clips())
                 if (! c.isMidi() && ! cache.forClip (c, project.tempo, folder)) waiting = true;
         if (! waiting) break;
-        Thread::sleep (50);
+        kf::Thread::sleep (50);
     }
     sync (project, 0, folder);
 

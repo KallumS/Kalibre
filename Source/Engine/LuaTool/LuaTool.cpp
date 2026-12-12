@@ -1,4 +1,7 @@
 #include "LuaTool.h"
+#include "Messages.h"
+#include "OwnTypes.h"
+#include "Tree.h"
 #include "ToolProcessor.h"
 #include "ToolSession.h"
 #include "GfxTool.h"
@@ -79,17 +82,17 @@ static P* toolOf (AudioPluginInstance& instance)
     return hosted ? dynamic_cast<P*> (&hosted->inner()) : nullptr;
 }
 
-String luaToolError (AudioPluginInstance& instance)
+juce::String luaToolError (AudioPluginInstance& instance)
 {
-    if (auto* t = toolOf<tools::ToolProcessor> (instance)) return t->session() ? t->session()->error() : String ("no session");
-    if (auto* t = toolOf<tools::GfxProcessor> (instance)) return t->session() ? t->session()->error() : String ("no session");
+    if (auto* t = toolOf<tools::ToolProcessor> (instance)) return t->session() ? toJuce (t->session()->error()) : juce::String ("no session");
+    if (auto* t = toolOf<tools::GfxProcessor> (instance)) return t->session() ? toJuce (t->session()->error()) : juce::String ("no session");
     return "not a tool";
 }
 
-String luaToolRun (AudioPluginInstance& instance, const String& lua)
+juce::String luaToolRun (AudioPluginInstance& instance, const juce::String& lua)
 {
-    if (auto* t = toolOf<tools::ToolProcessor> (instance); t && t->session()) return t->session()->run (lua);
-    if (auto* t = toolOf<tools::GfxProcessor> (instance); t && t->session()) return t->session()->run (lua);
+    if (auto* t = toolOf<tools::ToolProcessor> (instance); t && t->session()) return toJuce (t->session()->run (own (lua)));
+    if (auto* t = toolOf<tools::GfxProcessor> (instance); t && t->session()) return toJuce (t->session()->run (own (lua)));
     return "not a tool";
 }
 
@@ -110,7 +113,7 @@ ToolProcessor::ToolProcessor (const LuaToolSpec& s)
 {
     out.ensureSize (8192);
     // The blocks the audio thread let go of, let go of here.
-    struct Collector : Timer
+    struct Collector : kf::Timer
     {
         explicit Collector (Swap<PlayBlock>& b) : swap (b) { startTimerHz (4); }
         void timerCallback() override { swap.collect(); }
@@ -158,13 +161,13 @@ double ToolProcessor::auditionFraction() const
     return b > 0 ? jlimit (0.0, 1.0, auditionShown.load() / b) : 0.0;
 }
 
-std::map<String, String> ToolProcessor::extState()
+std::map<kf::String, kf::String> ToolProcessor::extState()
 {
     const ScopedLock sl (extLock);
     return ext;
 }
 
-void ToolProcessor::setExt (const String& key, const String& value)
+void ToolProcessor::setExt (const kf::String& key, const kf::String& value)
 {
     const ScopedLock sl (extLock);
     ext[key] = value;
@@ -328,31 +331,30 @@ void ToolProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
 
 void ToolProcessor::getStateInformation (MemoryBlock& dest)
 {
-    ValueTree root ("KalibreTool");
+    kf::ValueTree root ("KalibreTool");
     root.setProperty ("tool", spec.id, nullptr);
     root.setProperty ("editorWidth", editorWidth, nullptr);
     root.setProperty ("editorHeight", editorHeight, nullptr);
-    ValueTree e ("ext");
+    kf::ValueTree e ("ext");
     for (auto& kv : extState())
     {
-        ValueTree item ("item");
+        kf::ValueTree item ("item");
         item.setProperty ("key", kv.first, nullptr);
         item.setProperty ("value", kv.second, nullptr);
         e.addChild (item, -1, nullptr);
     }
     root.addChild (e, -1, nullptr);
-    MemoryOutputStream stream (dest, false);
-    root.writeToStream (stream);
+    keepState (dest, root.toBytes());
 }
 
 void ToolProcessor::setStateInformation (const void* data, int size)
 {
-    const auto root = ValueTree::readFromData (data, (size_t) size);
+    const auto root = kf::ValueTree::readFromData (data, sizeOf (size));
     if (! root.hasType ("KalibreTool")) return;
     editorWidth = root.getProperty ("editorWidth", 0);
     editorHeight = root.getProperty ("editorHeight", 0);
-    std::map<String, String> keep;
-    for (auto item : root.getChildWithName ("ext"))
+    std::map<kf::String, kf::String> keep;
+    for (const auto& item : root.getChildWithName ("ext"))
         keep[item.getProperty ("key").toString()] = item.getProperty ("value").toString();
     withSong = keep["kalibre/withSong"] == "1";
     // The script reads its settings when it starts, so it starts again.
@@ -364,8 +366,8 @@ void ToolProcessor::setStateInformation (const void* data, int size)
         }
         current = std::make_unique<ToolSession> (*this);
     };
-    if (MessageManager::getInstance()->isThisTheMessageThread()) restart();
-    else MessageManager::callAsync (restart);
+    if (kf::messages::isThisTheMessageThread()) restart();
+    else kf::messages::post (restart);
 }
 
 // Draws ImGui's triangles with JUCE. ImGui's own smoothing is off, so every

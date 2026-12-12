@@ -2,6 +2,8 @@
 #pragma once
 
 #include "LuaTool.h"
+#include "OwnTypes.h"
+#include "Messages.h"
 #include "Swap.h"
 
 #include <array>
@@ -73,8 +75,8 @@ public:
     int sigNum() const { return songNum.load(); }
     int sigDen() const { return songDen.load(); }
 
-    std::map<juce::String, juce::String> extState();
-    void setExt (const juce::String& key, const juce::String& value);
+    std::map<kf::String, kf::String> extState();
+    void setExt (const kf::String& key, const kf::String& value);
 
     int editorWidth = 0, editorHeight = 0;
 
@@ -87,11 +89,11 @@ private:
     std::unique_ptr<ToolSession> current;
 
     juce::CriticalSection extLock;   // message thread only
-    std::map<juce::String, juce::String> ext;
+    std::map<kf::String, kf::String> ext;
 
     Swap<PlayBlock> block;
     int blockVersion = 0;
-    std::unique_ptr<juce::Timer> collector;
+    std::unique_ptr<kf::Timer> collector;
 
     // audio thread
     double sampleRate = 44100;

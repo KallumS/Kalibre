@@ -1,4 +1,5 @@
 #include "Vst3Host.h"
+#include "Messages.h"
 #include "Apart.h"
 #include "ClapFormat.h"   // the native view holder each system has (makeNativeHost)
 
@@ -1249,7 +1250,7 @@ public:
     }
 
 private:
-    struct Every final : private Timer
+    struct Every final : private kf::Timer
     {
         Linux::ITimerHandler* handler;
         Every (Linux::ITimerHandler* h, int ms) : handler (h) { startTimer (ms); }

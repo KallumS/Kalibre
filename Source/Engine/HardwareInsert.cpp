@@ -1,4 +1,8 @@
 #include "HardwareInsert.h"
+#include "Messages.h"
+#include "Base64.h"
+#include "OwnTypes.h"
+#include "XmlElement.h"
 
 #include "Theme.h"
 
@@ -109,7 +113,7 @@ void HardwareInsert::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
                 const int found = (int) (sampleClock + i - pingSent);
                 pingResult = found;
                 pingState = 0;
-                MessageManager::callAsync ([this, found]
+                kf::messages::post ([this, found]
                 {
                     params[Latency]->setValueNotifyingHost (params[Latency]->convertTo0to1 ((float) found));
                     applyLatency();
@@ -124,16 +128,16 @@ void HardwareInsert::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
 
 void HardwareInsert::getStateInformation (MemoryBlock& m)
 {
-    XmlElement x ("HardwareInsert");
-    for (auto* p : params) x.setAttribute (p->getParameterID(), p->getValue());
-    copyXmlToBinary (x, m);
+    kf::XmlElement x ("HardwareInsert");
+    for (auto* p : params) x.setAttribute (own (p->getParameterID()), p->getValue());
+    keepState (m, kf::xml::toBinary (x));
 }
 
 void HardwareInsert::setStateInformation (const void* d, int size)
 {
-    if (auto x = getXmlFromBinary (d, size))
+    if (auto x = kf::xml::fromBinary (d, sizeOf (size)))
         for (auto* p : params)
-            if (x->hasAttribute (p->getParameterID())) p->setValueNotifyingHost ((float) x->getDoubleAttribute (p->getParameterID()));
+            if (x->hasAttribute (own (p->getParameterID()))) p->setValueNotifyingHost ((float) x->getDoubleAttribute (own (p->getParameterID())));
     applyLatency();
 }
 

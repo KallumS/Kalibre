@@ -1,4 +1,5 @@
 #include "BattlePass.h"
+#include "OwnTypes.h"
 #include "Folders.h"
 #include "Editors.h"
 #include "LuaTool.h"
@@ -556,7 +557,7 @@ void BattlePass::frameNow()
         s->frame ((float) (tool->editorWidth > 0 ? tool->editorWidth : 920), (float) (tool->editorHeight > 0 ? tool->editorHeight : 780), scale);
 }
 
-String BattlePass::error() const { return tool->session() ? tool->session()->error() : String ("no session"); }
-String BattlePass::run (const String& lua) { return tool->session() ? tool->session()->run (lua) : String ("no session"); }
+String BattlePass::error() const { return tool->session() ? toJuce (tool->session()->error()) : String ("no session"); }
+String BattlePass::run (const String& lua) { return tool->session() ? toJuce (tool->session()->run (own (lua))) : String ("no session"); }
 
 } // namespace kal

@@ -1,16 +1,20 @@
-# XML, JSON and device state (`kf::XmlElement`, `kf::json`, `kf::ValueTree`)
+# XML, JSON and device state (`kf::XmlElement`, `kf::json`, `kf::ValueTree`, `kf::base64`)
 
 **In one sentence:** how Kalibre writes and reads its settings, the
 plug-in list, the window's layout, presets and its own devices' state, so
 that everything saved before opens exactly as it did.
 
-**Status:** Kalibre's own, no JUCE (0194, layer 5 of stage 3); built and
-proved byte for byte against JUCE's `XmlElement`, `XmlDocument`,
-`ValueTree`, `var` and `JSON`; no file uses them yet (layer 6 moves them
-over, folder by folder).
+**Status:** Kalibre's own, no JUCE (0194, layers 5 and 6 of stage 3);
+built and proved byte for byte against JUCE's `XmlElement`, `XmlDocument`,
+`ValueTree`, `var`, `JSON`, `MemoryBlock`'s text and `Base64`. Every
+built-in device saves and loads its state with them (layer 6's first move);
+the app's own files move next, folder by folder.
 **Code:** `Source/Framework/XmlElement.*`, `Source/Framework/Json.*`,
-`Source/Framework/Tree.*`, `serialiseDouble` in `Source/Framework/Text.*` ·
-**Tests:** `Tests/Framework/TestXml.cpp`, `Tests/App/TestOwnXml.cpp` ·
+`Source/Framework/Tree.*`, `Source/Framework/Base64.*`, `serialiseDouble`
+in `Source/Framework/Text.*`; where the engine's JUCE text meets kf's,
+`Source/Engine/OwnTypes.h` ·
+**Tests:** `Tests/Framework/TestXml.cpp`, `Tests/App/TestOwnXml.cpp`,
+`Tests/App/TestOwnState.cpp` ·
 **Decision:** 0194
 
 ## What it does
@@ -76,6 +80,15 @@ std::string saved = tree.toBytes();
 auto loaded = kf::ValueTree::readFromData (saved.data(), saved.size());
 int version = loaded.getProperty ("version");    // 0 if it isn't there
 
+// A block of bytes as text: JUCE's MemoryBlock way ("12.xyz…", in the
+// Container's, Split's, Morph's and the drums' plug-in states) and standard
+// base 64 (the JSFX devices' own data).
+kf::String text = kf::base64::blockToText (bytes.data(), bytes.size());
+std::string back;
+bool ok = kf::base64::blockFromText (text, back);
+kf::String b64 = kf::base64::toBase64 (bytes.data(), bytes.size());
+kf::base64::fromBase64 (b64, back);              // false at the first bad letter
+
 // JSON.
 kf::json::Value v = kf::json::Value::object();
 v["tempo"] = 120.0;
@@ -106,7 +119,17 @@ so a tag named `café` isn't read back on the Mac by either (the system says
 
 ## Switches and settings
 
-None. Until layer 6 moves each file over, Kalibre still uses JUCE's.
+None. The built-in devices use these (layer 6); the app's settings, plug-in
+list, workspace and presets still use JUCE's until their folders move.
+
+## Who uses it
+
+Every built-in device's saved state: the Kalibre Synth, Sampler and
+Trombolese, Hardware Insert, Container, Multiband, Stereo Split, X/Y Morph,
+Kalibre Drums and Drum Pads (the plug-ins inside), every JSFX device and
+every Lua and Gfx tool. The engine hands JUCE's names and the host's block
+across in `Source/Engine/OwnTypes.h` (`own`, `toJuce`, `keepState`), the one
+place the two meet until the devices stop being JUCE's processors.
 
 ## When it goes wrong
 
@@ -115,6 +138,7 @@ None. Until layer 6 moves each file over, Kalibre still uses JUCE's.
 | A setting or the plug-in list comes back empty | The file isn't XML any more (cut short, or edited by hand) | `parseXML` gives nothing for it, as JUCE's did; look at the file. The parity test spoils 24,000 files to check both give up in the same places |
 | A device opens with its defaults | Its state isn't the wrapper or the tree bytes (another device's, or damaged) | `xml::fromBinary` and `ValueTree::readFromData` give nothing back; as JUCE's |
 | A saved file differs from before by a byte | A change from JUCE's way slipped in | Run "xml (0194, layer 5)", "tree (0194, layer 5)" and "json (0194, layer 5)": they write random trees both ways and show the first difference |
+| A device in a song opens with its defaults | Its state was saved by a newer Kalibre, or is damaged | Run "state (0194, layer 6)": every device saved, read by JUCE's own reader and loaded back |
 
 ## Parity with JUCE
 
@@ -126,6 +150,8 @@ None. Until layer 6 moves each file over, Kalibre still uses JUCE's.
 | ValueTree bytes written and read, cut short | "tree (0194, layer 5)…": 3,000 trees, 15,769 cuts; every value read as int, int64, double, bool and text | passes | passes |
 | JSON written in every spacing, places and encoding | "json (0194, layer 5)…": 9,000 values | passes | passes (byte for byte) |
 | JSON read, and damaged, with JUCE's error messages | the same test: 18,000 spoilt texts | passes | passes |
+| Bytes as text, both of JUCE's ways, and spoilt | "base64 (0194, layer 6)…": 4,000 blocks | passes | passes (the same text, the same bytes back) |
+| Every built-in device's state: its form, each value's kind, loaded back | "state (0194, layer 6)…": the instruments, Hardware Insert, Container, Multiband, Stereo Split, X/Y Morph (with a synth inside), the drums with a synth on a pad, 18 JSFX devices and every Lua and Gfx tool; written first against JUCE's code, then run on kf's | passes | passes (byte for byte) |
 | A DTD's own entities (`<!ENTITY x "...">`) | not checked | JUCE expanded them | not here: no file Kalibre reads has one |
 | Text cut inside a character (damaged state) | left out of the tree test | JUCE reads past the end of its own memory there | kf reads the bytes it has |
 
@@ -141,3 +167,7 @@ before and after.
   this Mac (0194, layer 5). Found on the way: JUCE keeps a property's old
   value when the new one counts as equal (0.0 doesn't replace -0.0), which
   kf now does too.
+- 12 December 2026, Build 0 (local): layer 6's first move. `kf::base64`
+  added (JUCE's `MemoryBlock` text and `Base64`, proved on 4,000 blocks);
+  every built-in device's state written and read with kf, proved by a test
+  written first against JUCE's code: the same bytes.

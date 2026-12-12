@@ -20,6 +20,7 @@
 #pragma once
 
 #include "OwnMidi.h"
+#include "Messages.h"
 #include "AraHost.h"
 #include "Loudness.h"
 #include "MidiLearn.h"
@@ -40,7 +41,7 @@ namespace kal
 class Engine : public juce::AudioIODeviceCallback,
                private juce::MidiInputCallback,
                private juce::AudioProcessorListener,
-               private juce::Timer,
+               private kf::Timer,
                private juce::AudioPlayHead
 {
 public:

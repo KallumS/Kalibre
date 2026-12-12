@@ -1,5 +1,6 @@
 // Kalibre's own Audio Unit hosting (AuHost.h): the Mac's.
 #include "AuHost.h"
+#include "Messages.h"
 
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioUnit/AUCocoaUIView.h>
@@ -434,11 +435,11 @@ public:
     {
         const ScopedLock sl (lock);
         if (unit == nullptr) return;
-        if (MessageManager::getInstance()->isThisTheMessageThread()) cleanup();
+        if (kf::messages::isThisTheMessageThread()) cleanup();
         else
         {
             WaitableEvent done;
-            MessageManager::callAsync ([this, &done] { cleanup(); done.signal(); });
+            kf::messages::post ([this, &done] { cleanup(); done.signal(); });
             done.wait();
         }
     }
@@ -1363,7 +1364,7 @@ private:
             Component::SafePointer<Window> safe (this);
             Block cb = ^(AUViewControllerBase* controller) {
                 NSView* v = [[controller view] retain];
-                MessageManager::callAsync ([safe, v] {
+                kf::messages::post ([safe, v] {
                     if (auto* w = safe.getComponent()) w->embed (v);
                     [v release];
                 });
@@ -1420,7 +1421,7 @@ std::unique_ptr<AudioPluginInstance> create (const PluginDescription& d, double 
             done->signal();
         });
         for (int waited = 0; waited < 30'000 && ! done->wait (10); waited += 10)
-            if (MessageManager::getInstance()->isThisTheMessageThread()) CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0.01, true);
+            if (kf::messages::isThisTheMessageThread()) CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0.01, true);
         unit = result->first;
         err = result->second;
         if (unit == nullptr && err == noErr) err = -1;

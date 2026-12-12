@@ -11,6 +11,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- Kalibre's own framework, stage 3 layer 6 begun: every built-in device
+  (the instruments, Hardware Insert, Container, Multiband, Stereo Split,
+  X/Y Morph, the drums, the JSFX devices and the Lua and Gfx tools) now
+  saves and loads its settings with Kalibre's own code, not JUCE's. A test
+  written first on JUCE's code proves every saved song opens the same.
+- The engine's messages, timers and background threads, and the Lua and Gfx
+  tools' own text and files, moved onto Kalibre's own framework (stage 3
+  layer 6). Nothing changes for the musician.
 - A core test of the timers asked for at least 60 ticks a second from a
   10 ms timer; CI's busy Mac gave 25 (a command-line program's waits run
   late there, as they do for JUCE's). It now checks the timers tick again

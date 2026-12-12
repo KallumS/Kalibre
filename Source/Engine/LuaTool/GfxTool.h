@@ -14,6 +14,7 @@
 #pragma once
 
 #include "LuaTool.h"
+#include "OwnTypes.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -36,8 +37,8 @@ public:
     // density; `menuOver` is the window a menu opens over.
     void frame (int pixelWidth, int pixelHeight, double scale, juce::Component* menuOver);
     const juce::Image& picture() const { return image; }
-    const juce::String& error() const { return failure; }
-    juce::String run (const juce::String& lua);
+    const kf::String& error() const { return failure; }
+    kf::String run (const kf::String& lua);
 
     // input, in pixels (gfx's own: y down)
     struct Input { double x = -10000, y = -10000; int buttons = 0, mods = 0; double wheel = 0; } input;
@@ -48,7 +49,7 @@ public:
     GfxProcessor& processor;
 
     // what the gfx calls reach (GfxTool.cpp)
-    struct Font { juce::Font font { juce::FontOptions {} }; juce::String face; };
+    struct Font { juce::Font font { juce::FontOptions {} }; kf::String face; };
     std::map<int, Font> fonts;
     int currentFont = 1;
     bool needsClear = true, inFrame = false, windowOpen = false, wantRetina = false;
@@ -59,7 +60,7 @@ public:
     struct Key { int code, mods; };
     std::vector<Key> keys;
     size_t keyRead = 0;
-    juce::String failure;
+    kf::String failure;
     lua_State* L = nullptr;
     int deferredRef = -2, atexitRef = -2;   // LUA_NOREF
 
@@ -98,7 +99,7 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
 
-    std::map<juce::String, juce::String> ext;   // REAPER's ExtState, kept with the project
+    std::map<kf::String, kf::String> ext;   // REAPER's ExtState, kept with the project
     int editorWidth = 0, editorHeight = 0;
 
 private:

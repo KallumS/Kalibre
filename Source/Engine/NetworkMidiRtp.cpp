@@ -4,6 +4,7 @@
 // anyone, answers their clock sync, plays what they send, and sends them
 // what Kalibre sends the port (its clock), each at its time.
 #include "NetworkMidi.h"
+#include "Threads.h"
 
 #include "RtpMidi.h"
 
@@ -30,7 +31,7 @@ namespace
 {
 std::uint64_t now100us() { return (std::uint64_t) (Time::getMillisecondCounterHiRes() * 10.0); }
 
-class Session : private Thread
+class Session : private kf::Thread
 {
 public:
     Session() : Thread ("Kalibre network MIDI") {}

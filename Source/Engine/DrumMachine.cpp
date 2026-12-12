@@ -1,4 +1,7 @@
 #include "DrumMachine.h"
+#include "Base64.h"
+#include "OwnTypes.h"
+#include "XmlElement.h"
 
 #include "Editors.h"
 #include "Ideas.h"
@@ -164,8 +167,8 @@ void DrumMachine::setKit (drumkit::Kit k, StringArray* problems)
     for (size_t i = 0; i < current.pads.size(); ++i)
         if (pads[i].plugin && ! current.pads[i].pluginState.empty() && ! reuse[i])
         {
-            MemoryBlock m;
-            if (m.fromBase64Encoding (current.pads[i].pluginState)) pads[i].plugin->setStateInformation (m.getData(), (int) m.getSize());
+            std::string m;
+            if (kf::base64::blockFromText (kf::String (current.pads[i].pluginState), m)) pads[i].plugin->setStateInformation (m.data(), (int) m.size());
         }
     updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
     if (onKitChanged) onKitChanged();
@@ -421,7 +424,7 @@ void DrumMachine::getStateInformation (MemoryBlock& out)
         {
             MemoryBlock m;
             plug->getStateInformation (m);
-            k.pads[i].pluginState = m.toBase64Encoding().toStdString();
+            k.pads[i].pluginState = kf::base64::blockToText (m.getData(), m.getSize()).toStdString();
         }
     const auto text = drumkit::toJson (k);
     out.replaceAll (text.data(), text.size());
@@ -437,8 +440,8 @@ void DrumMachine::setStateInformation (const void* data, int size)
     for (size_t i = 0; i < kit.pads.size(); ++i)
         if (pads[i].plugin && ! kit.pads[i].pluginState.empty())
         {
-            MemoryBlock m;
-            if (m.fromBase64Encoding (kit.pads[i].pluginState)) pads[i].plugin->setStateInformation (m.getData(), (int) m.getSize());
+            std::string m;
+            if (kf::base64::blockFromText (kf::String (kit.pads[i].pluginState), m)) pads[i].plugin->setStateInformation (m.data(), (int) m.size());
         }
 }
 

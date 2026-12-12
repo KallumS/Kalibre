@@ -1,4 +1,7 @@
 #include "DrumPadsDevice.h"
+#include "Base64.h"
+#include "OwnTypes.h"
+#include "XmlElement.h"
 
 #include "DrumMachine.h"
 #include "Editors.h"
@@ -124,8 +127,8 @@ void DrumPadsProcessor::setKit (drumpads::Kit k, StringArray* problems)
                 inst->prepareToPlay (rate, block);
                 if (! pad.pluginState.empty())
                 {
-                    MemoryBlock m;
-                    if (m.fromBase64Encoding (pad.pluginState)) inst->setStateInformation (m.getData(), (int) m.getSize());
+                    std::string m;
+                    if (kf::base64::blockFromText (kf::String (pad.pluginState), m)) inst->setStateInformation (m.data(), (int) m.size());
                 }
                 next[(size_t) i] = Plugin (inst.release());
             }
@@ -389,7 +392,7 @@ void DrumPadsProcessor::getStateInformation (MemoryBlock& out)
         {
             MemoryBlock m;
             plug->getStateInformation (m);
-            k.pads[(size_t) i].pluginState = m.toBase64Encoding().toStdString();
+            k.pads[(size_t) i].pluginState = kf::base64::blockToText (m.getData(), m.getSize()).toStdString();
         }
     const auto text = drumpads::toJson (k);
     out.replaceAll (text.data(), text.size());
@@ -405,8 +408,8 @@ void DrumPadsProcessor::setStateInformation (const void* bytes, int size)
     for (int i = 0; i < pads; ++i)
         if (instances[(size_t) i] && ! k->pads[(size_t) i].pluginState.empty())
         {
-            MemoryBlock m;
-            if (m.fromBase64Encoding (k->pads[(size_t) i].pluginState)) instances[(size_t) i]->setStateInformation (m.getData(), (int) m.getSize());
+            std::string m;
+            if (kf::base64::blockFromText (kf::String (k->pads[(size_t) i].pluginState), m)) instances[(size_t) i]->setStateInformation (m.data(), (int) m.size());
         }
     if (! problems.isEmpty() && say) say ("Drum Pads: " + problems.joinIntoString (" "), true);
 }

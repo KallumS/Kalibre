@@ -1,4 +1,5 @@
 #include "OwnAudioDevice.h"
+#include "Messages.h"
 
 #if JUCE_MAC
 #include "CoreAudio.h"
@@ -122,7 +123,7 @@ public:
     {
         stream.onEvent ([this, token = std::weak_ptr<bool> (alive)] (ca::Stream::Event e)
         {
-            MessageManager::callAsync ([this, token, e]
+            kf::messages::post ([this, token, e]
             {
                 if (token.expired()) return;
                 if (e == ca::Stream::Event::gone)
@@ -210,7 +211,7 @@ public:
         // to another if the one playing went), on the message thread, as JUCE's does.
         watch = ca::watchDevices ([token = std::weak_ptr<bool> (alive), this]
         {
-            MessageManager::callAsync ([token, this]
+            kf::messages::post ([token, this]
             {
                 if (token.expired()) return;
                 scanForDevices();
@@ -427,11 +428,11 @@ public:
         // Patched elsewhere, or the server gone: dealt with on the message thread, as JUCE's.
         client.onConnectionsChanged ([this, token = std::weak_ptr<bool> (alive)]
         {
-            MessageManager::callAsync ([this, token] { if (! token.expired()) connectionsChanged(); });
+            kf::messages::post ([this, token] { if (! token.expired()) connectionsChanged(); });
         });
         client.onShutdown ([this, token = std::weak_ptr<bool> (alive)]
         {
-            MessageManager::callAsync ([this, token]
+            kf::messages::post ([this, token]
             {
                 if (token.expired()) return;
                 auto* cb = callback.exchange (nullptr);
@@ -580,7 +581,7 @@ public:
         // thread as JUCE's does (gone: closed; a new rate: opened again at it).
         stream.onEvent ([this, token = std::weak_ptr<bool> (alive)] (wa::Stream::Event e, bool byInput)
         {
-            MessageManager::callAsync ([this, token, e, byInput]
+            kf::messages::post ([this, token, e, byInput]
             {
                 if (token.expired()) return;
                 auto* cb = callback.load();
@@ -670,7 +671,7 @@ public:
         // told, on the message thread, if anything changed (as JUCE's).
         watch = wa::watchDevices ([this, token = std::weak_ptr<bool> (alive)]
         {
-            MessageManager::callAsync ([this, token]
+            kf::messages::post ([this, token]
             {
                 if (token.expired()) return;
                 const StringArray a = outNames, b = outIds, c = inNames, d = inIds;

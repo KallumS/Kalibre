@@ -1,4 +1,5 @@
 #include "ParallelGraph.h"
+#include "Messages.h"
 #include "Graph.h"
 #include "Apart.h"
 #include "Events.h"
@@ -502,7 +503,7 @@ void ParallelGraph::setNonRealtime (bool offline) noexcept
 void ParallelGraph::topologyChanged (UpdateKind kind)
 {
     if (! own || kind == UpdateKind::none) return;
-    if (kind == UpdateKind::sync && MessageManager::existsAndIsCurrentThread())
+    if (kind == UpdateKind::sync && kf::messages::isThisTheMessageThread())
     {
         const std::lock_guard<std::mutex> hold (ownLock);
         prepareOwnNodes();
@@ -588,7 +589,7 @@ void ParallelGraph::setWorkgroup (AudioWorkgroup wg)
 //==============================================================================
 void ParallelGraph::rebuild()
 {
-    if (MessageManager::existsAndIsCurrentThread()) refresh();
+    if (kf::messages::isThisTheMessageThread()) refresh();
     else if (own) needsPlan = true;
     else AudioProcessorGraph::rebuild();
 }
@@ -651,7 +652,7 @@ std::map<juce::uint32, int> ParallelGraph::latencyInto() const
 void ParallelGraph::prepareToPlay (double rate, int block)
 {
     // The plan goes first: the nodes are about to be prepared again.
-    if (MessageManager::existsAndIsCurrentThread()) install (nullptr);
+    if (kf::messages::isThisTheMessageThread()) install (nullptr);
     else
     {
         // From the device's thread, when no block is being played: just stop using it.
@@ -675,14 +676,14 @@ void ParallelGraph::prepareToPlay (double rate, int block)
     else AudioProcessorGraph::prepareToPlay (rate, block);
     prepared = true;
     needsPlan = true;
-    if (MessageManager::existsAndIsCurrentThread()) refresh();
+    if (kf::messages::isThisTheMessageThread()) refresh();
 }
 
 void ParallelGraph::releaseResources()
 {
     settingsVersion.fetch_add (1);
     prepared = false;
-    if (MessageManager::existsAndIsCurrentThread()) install (nullptr);
+    if (kf::messages::isThisTheMessageThread()) install (nullptr);
     else current.store (nullptr);
     if (own)
     {
