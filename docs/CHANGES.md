@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- Windows and Linux build again: the patch sources' search of every drive
+  (Engine's and UVI's libraries) had been moved onto Kalibre's own files,
+  which can't list drives yet; it uses JUCE's list again, converted. The
+  Mac never builds that code, so only CI saw it.
 - Kalibre decodes FLAC and Ogg Vorbis with its own copy of their decoders
   (stage 4 layer 4, 0195), built from the source JUCE already brings and
   kept apart from JUCE's copy: every file tried decodes to the same

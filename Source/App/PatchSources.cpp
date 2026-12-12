@@ -188,14 +188,18 @@ Array<kf::File> engineLibraries()
     return found;   // Engine isn't installed
 #else
     Array<kf::File> roots;
-    kf::File::findFileSystemRoots (roots);
+    {
+        Array<juce::File> jucesRoots;   // kf::File has no drive list yet: JUCE's, converted
+        juce::File::findFileSystemRoots (jucesRoots);
+        for (auto& r : jucesRoots) roots.add (kf::File (r));
+    }
     const auto home = kf::File::getSpecialLocation (kf::File::userHomeDirectory);
     for (auto* sub : { "Music", "Documents", "Desktop" }) roots.add (home.getChildFile (sub));
 
     auto consider = [&found] (const kf::File& dir)
     {
         if (dir.getFileName().endsWith (" Library") && dir.getChildFile ("instruments").isDirectory()
-            && ! dir.findChildFiles (kf::File::findFiles, false, "*.content").isEmpty() && ! found.contains (dir))
+            && ! dir.findChildFiles (kf::File::findFiles, false, "*.content").empty() && ! found.contains (dir))
             found.add (dir);
     };
     for (auto& root : roots)
@@ -259,9 +263,9 @@ kf::String readUvi (std::vector<Patch>& out)
     for (auto& v : kf::File ("/Volumes").findChildFiles (kf::File::findDirectories, false))
         if (! v.getFileName().startsWith ("com.apple")) folders.addIfNotAlreadyThere (v.getChildFile ("UVI"));
    #else
-    Array<kf::File> roots;
-    kf::File::findFileSystemRoots (roots);
-    for (auto& r : roots) folders.addIfNotAlreadyThere (r.getChildFile ("UVI"));
+    Array<juce::File> roots;   // kf::File has no drive list yet: JUCE's, converted
+    juce::File::findFileSystemRoots (roots);
+    for (auto& r : roots) folders.addIfNotAlreadyThere (kf::File (r).getChildFile ("UVI"));
    #endif
     folders.addIfNotAlreadyThere (kf::File::getSpecialLocation (kf::File::userMusicDirectory).getChildFile ("UVI"));
 
