@@ -3,15 +3,18 @@
 **In one sentence:** each plug-in in a helper process of its own, so a
 plug-in that crashes stops only its own sound, never Kalibre.
 
-**Status:** being built, layers 1 to 5 of 7 done (the channel; the helper
-and the stand-in; its window; crashes; speed). Nothing changes in Kalibre until the switch
-is on, and it's off.
+**Status:** built, layers 1 to 7 done (the channel; the helper and the
+stand-in; its window; crashes; speed; Kalibre's own hosting; ARA). Nothing
+changes in Kalibre until the switch is on, and it's off.
 **Code:** `Source/Framework/Apart.*` (layer 1, the channel);
 `Source/Engine/PluginApart.*` (the stand-in and the helper) and
 `PluginApartWire.h` (what they write to each other);
 `Source/Engine/PluginApartWindow.*` and `PluginApartWindowMac.mm` (its
-window); `Source/Engine/PluginApartWorkgroup.*` (the Mac's audio workgroup) · **Tests:**
-`Tests/App/TestApartPlugins.cpp` · **Decision:** 0192
+window); `Source/Engine/PluginApartWorkgroup.*` (the Mac's audio workgroup);
+`Source/Engine/AraHost.*` (ARA, layer 7); `Source/App/SwipeWatch.cpp` and
+`KontaktDrop*` (swipes and drops passed to a helper) · **Tests:**
+`Tests/App/TestApartPlugins.cpp`, `Tests/App/TestAra.cpp`,
+`Tests/App/TestOwnHosting.cpp`, `Tests/Framework/TestApart.cpp` · **Decision:** 0192
 
 ## What it does
 
@@ -41,7 +44,32 @@ Each layer is built, tested and documented before the next:
 | 4 | Crashes: the message line, Load Again, the helper's crash report naming the plug-in (below) | Done, tested on the Mac with a test device that crashes; CI tests Windows and Linux |
 | 5 | Speed: helpers shared (by developer, or all together, as the musician chooses); the helper joining Kalibre's audio workgroup on the Mac; the parallel graph doing other work while a helper plays | Done, tested on the Mac (below): the graph's other work while helpers play, an automated block in one call, the waits that sleep, the Mac's audio workgroup. Sharing: the musician chose one helper each, for now (0192) |
 | 6 | Kalibre's own VST3 and AU hosting, inside the helper, proved against JUCE's in the same helper ([vst3-host.md](vst3-host.md)) | Built: VST3 on every system, AU on the Mac; a test plug-in the build makes nulls through both hostings, in Kalibre and (VST3) in a helper, with the same states and windows; off unless `KALIBRE_OWN_HOSTING`. By hand with real plug-ins: to try |
-| 7 | ARA (Melodyne), through the ARA SDK's own IPC | |
+| 7 | ARA (Melodyne): its session in the helper, beside the plug-in; Kalibre sends the track's layout (below) | Built: the ARA test plug-in apart cancels against it in Kalibre, keeps the same archive and its news reaches Kalibre, and a crashed or hung helper isn't waited for; on CI (Mac, Windows); by hand with Melodyne: to try |
+
+## ARA apart (layer 7)
+
+An ARA plug-in (Melodyne) doesn't wait for sound to be played into it: it
+reads the track's recordings itself and plays its regions back edited
+(decision 0028, `AraHost.h`). Apart, its ARA session runs in its helper,
+beside it:
+
+- Kalibre works out what the plug-in's document should hold, as before, but
+  as plain data (`AraLayout`: the tempo entries, the bars, and for each
+  audio clip its file and where it plays), and sends it (`AraUpdate`) only
+  when it changes, with the plug-in stopped (`Release`, then `Prepare`), as
+  ARA asks.
+- The helper makes the document with JUCE's ARA hosting, as Kalibre does in
+  its own process, joins the plug-in to it (stopped while it's joined),
+  reads the recordings from the files itself, gives the tempo, and asks for
+  the plug-in's news several times a second.
+- Kalibre asks for the session's state (`AraState`: ready, the news
+  counted) 20 times a second, and its archive (`AraArchive`) when saving,
+  after a change of regions, and once a second at most while the plug-in
+  has news. The last archive is kept in Kalibre: a save after the helper
+  crashed keeps the edit.
+- `AraStart` begins it (with the archive the song kept); `AraEnd` ends it,
+  the plug-in stopped. A plug-in that doesn't offer ARA says so to
+  `AraStart`, and is an ordinary effect, as in Kalibre.
 
 ## How it's put together (layer 2)
 
@@ -215,11 +243,54 @@ wake, and one plug-in crashing would stop every other in its helper.
 Everything apart is the heaviest case: the switch is meant for the
 plug-ins that crash.
 
+**12 December: where the rest goes, and how low it can go.** A profile of
+64 synths apart at 64 samples: Kalibre's four audio threads spend about
+two thirds of their time in the system's wake call. Each ring wakes a
+real-time helper, and the waker waits while it's scheduled. Two changes,
+both kept:
+
+- **A side is rung only when it's asleep** (`Header::helperAsleep`,
+  `kalibreAsleep`; the header's version 2): it says so, then looks once
+  more, so no call is missed. A helper's answer rings Kalibre only if
+  Kalibre has gone to sleep, which while it lends its wait it hasn't.
+- **On the Mac (14.4 on) the helper sleeps on the call's number itself**
+  (`os_sync_wait_on_address`), woken in ~8 us where a socket's ring took
+  ~11 (a socket, not a pipe, so a ring to a crashed helper can't end Kalibre).
+  The doorbell stays, so each side still learns at once when the other
+  has gone. A helper learns Kalibre has gone within 0.1 s.
+- KalibreBench plays its blocks on a real-time thread, as the sound card's
+  is (it played on an ordinary one).
+
+Measured on the musician's Mac (M1, 8 cores, Release; `KalibreBench out --apart`):
+
+| | In Kalibre | Apart, 11 Dec | Apart, now |
+| --- | ---: | ---: | ---: |
+| 16 tracks, 64 samples | 2.4% | 21.8% | 20.4% |
+| 64 tracks, 64 samples | 8.3% | 80.8% | 76.7% |
+| 64 tracks, 128 samples | 7.9% | 43.9% | 41.9% |
+| 64 tracks, 512 samples | 7.4% | 15.8% | 15.6% |
+
+**The floor**, measured apart from Kalibre (64 real-time processes, each
+woken by its own number in shared memory, as Kalibre's helpers are): all
+64 woken and answered in about 190 us, 14% of a 64-sample block; woken by
+one call for all, 186 us. So of the 77%, about 14% is what a helper per
+plug-in must cost on this Mac, and the rest is Kalibre's own way of
+waiting: each ring is made inside the part of the graph that's ready,
+nested up to 16 deep, waits that sleep and wake, and graph threads that
+park and are woken. **The next step** (stage 1's open speed item): at the
+block's start, ring every plug-in apart whose inputs are already there
+(instruments, fed only MIDI) at once, from one thread, and collect their
+answers when the graph reaches them: "ring early, collect late". The
+musician's measure, "no more than a few percent higher", is met at 512
+samples for real plug-ins (they take far longer than Kalibre Synth's ~2 us
+a block, so the waking is a small part); at 64 samples with 64 cheap
+synths it isn't yet.
+
 ## Switches and settings
 
 - **`KALIBRE_PLUGINS_APART`**: `none` (the default: every plug-in in
   Kalibre, as now) or `all`: every plug-in from a file (VST3, AU, CLAP,
-  LV2, LADSPA) apart, except ARA ones (layer 7). Kalibre's own devices stay
+  LV2, LADSPA) apart, ARA ones too (layer 7). Kalibre's own devices stay
   in Kalibre. Tests set `PluginApart::rule()` themselves.
 - **`KALIBRE_OWN_HOSTING`** (`vst3`, `au`): Kalibre's own hosting
   (layer 6, [vst3-host.md](vst3-host.md)), in Kalibre and in each helper,
@@ -242,23 +313,23 @@ added to the other at 64 bits, leaves exact silence (the README's
 
 | Feature | Checked by | In Kalibre (JUCE's way) | Apart |
 | --- | --- | --- | --- |
-| Loading a plug-in, its error when it can't | app tests (`TestPlugins.cpp`), both ways | passes | Kalibre's devices pass; the error words, both ways on CI: not yet |
+| Loading a plug-in, its error when it can't | app tests (`TestPlugins.cpp`), both ways; a VST3 that isn't there, its words both ways ("says why in the same words") | passes | Kalibre's devices pass; the error words: test on CI |
 | Sound in and out, bit for bit | phase cancellation, Kalibre Synth apart against JUCE's way (`TestApartPlugins.cpp`, "cancels bit for bit") | passes | passes (Mac) |
 | A whole song, heavy automation and modulation, through the engine | phase cancellation: 4 synth tracks, 6 lanes and 2 LFOs each, rendered both ways ("a whole song") | passes | passes (Mac) |
 | MIDI in, and the MIDI a plug-in sends (Riffer, ScaleView) | phase cancellation and the MIDI out event for event, Arp Test ("test devices") | passes | passes (Mac) |
-| Parameters: automation, modulators (0148), last touched (0024), MIDI learn | the song's lanes and LFOs; Parameter Gain Test; names, steps and words ("parameters") | passes | automation and modulators pass (Mac); last touched, MIDI learn: not yet |
-| A plug-in's own knob turned, written as automation | its changes and gestures told to Kalibre's listeners after each block | passes | built; test with its window (layer 3) |
+| Parameters: automation, modulators (0148), last touched (0024), MIDI learn | the song's lanes and LFOs; Parameter Gain Test; names, steps and words ("parameters"); Kalibre Synth's Cutoff turned through the Controller, learned and moved by CC 74 ("last touched and MIDI learn") | passes | automation and modulators pass (Mac); last touched, MIDI learn: test on CI |
+| A plug-in's own knob turned, written as automation | Kalibre Test Plugin turns Width at its top note: the values and gestures Kalibre's listeners hear, both ways ("a knob the plug-in turns itself") | passes | test on CI |
 | States saved and restored, versions (0050), presets | a state given apart, read back, against JUCE's way ("parameters"); by hand: a song with Kontakt and SINE saved and opened | passes | Kalibre Synth passes (Mac); by hand: not yet |
-| Programs | built (set, rename); no test device has programs yet | passes | not yet |
+| Programs | Kalibre Test Plugin's programs: the list, the one chosen, renamed, its latency and sound after a change, its state ("programs") | passes | test on CI |
 | Latency and its compensation (0086) | Latency Test, 300 samples: told, and nulls ("test devices") | passes | passes (Mac) |
 | Sidechains, several outputs | Sidechain Test and Multi-Out Test, their second bus turned on, null ("test devices") | passes | passes (Mac) |
 | Its window in the rack, fitted (0056, 0058), in its own window, closed in place (0186) | "its own window": placed, followed, cut and shrunk, hidden and shown, sized as in Kalibre, closed; pictures looked at; by hand with real plug-ins on the Mac, Windows and Linux | passes | passes (Mac test); by hand: to try |
-| Typing in a plug-in's window; Space still plays | keys it doesn't use passed back to Kalibre | passes | built; by hand: to try |
-| Plug-in pictures (0138) | the helper's picture of its window ("its own window") | passes | passes (Mac) |
-| Kontakt's .nki drop (0182, 0190) | by hand on the Mac | passes | not yet: the drop lands on Kalibre's side |
-| Two-finger swipes sideways over a plug-in move the rack | Kalibre watches its own events only | passes | not yet |
-| Freeze, export, offline rendering | app tests, both ways | passes | not yet |
-| ARA (Melodyne) | by hand on the Mac | passes | not yet (layer 7) |
+| Typing in a plug-in's window; Space still plays | keys it doesn't use passed back to Kalibre | passes | built; no test yet; by hand: to try |
+| Plug-in pictures (0138) | the helper's picture of its window ("its own window"; "own hosting, VST3: apart", both hostings) | passes | passes (Mac); Linux: not yet, on CI's Xvfb the picture is of Kalibre's window behind the helper's, with either hosting |
+| Kontakt's .nki drop (0182, 0190) | Kalibre Test Plugin takes a dropped file into its state: dropped on its window in Kalibre and apart ("a file dropped", the Mac); by hand with Kontakt | passes | the helper drops it on the plug-in's own view (`DropFile`); test on CI; Kontakt by hand: to try |
+| Two-finger swipes sideways over a plug-in move the rack | the helper watches its own window's swipes as Kalibre does (the Mac's events; elsewhere its wheel) and passes them on; Kalibre gives them to the rack's watch ("a sideways swipe") | passes | Kalibre's side: test on CI; the swipe itself by hand: to try |
+| Freeze, export, offline rendering | a whole song rendered both ways ("a whole song"); one track frozen both ways ("freezing a track") | passes | the song passes (Mac); freezing: test on CI |
+| ARA (Melodyne) | Kalibre ARA Test Plugin apart against in Kalibre: sound cancelled, the same archive both ways, its news reaching Kalibre ("ARA apart", `TestAra.cpp`); by hand with Melodyne on the Mac | passes | built (layer 7); test: on CI; Melodyne by hand: to try |
 | CLAP plug-ins (Kalibre's own hosting, 0021) | app tests, both ways | passes | not yet |
 | A helper that crashes | silence at once, never a hang; every call answers at once ("a helper that goes") | Kalibre crashes | passes (Mac) |
 | A crash told, its report, its settings kept, Load Again | Crash Test, a device that crashes when asked: the message line, the report, a save after it, Load Again with the knob turned since ("a plug-in that crashes") | Kalibre crashes; the next start says so | passes (Mac) |
@@ -308,3 +379,11 @@ Speed (layer 5), above.
   musician's choice. Layer 6: Kalibre's own VST3 and AU hosting
   ([vst3-host.md](vst3-host.md)), proved with a test plug-in the build
   makes, in Kalibre and in a helper; off unless asked.
+- 12 December 2026: layer 7, ARA apart: the session in the helper, the
+  layout sent from Kalibre. The parity list's "not yet"s tested both ways
+  (freeze, load errors, programs, a plug-in's own knob, last touched and
+  MIDI learn, drops, swipes). Rings only to a side asleep. From an audit
+  of layers 1 to 7: a control call after a late one waits for that answer
+  (it landed over the next request); a hung ARA helper no longer holds
+  Kalibre's window; Load Again keeps an ARA plug-in's last edit; the
+  helper stops playing before its plug-in is released or joined to ARA.

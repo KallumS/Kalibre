@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "OwnMidi.h"
 #include "Controller.h"
 #include "Hui.h"
 #include "McpServer.h"
@@ -54,9 +55,9 @@ private:
     McpServer mcp { c };
     juce::SpinLock inputLock;
     juce::String mackieIn;
-    std::unique_ptr<juce::MidiOutput> mackieOut;
+    std::unique_ptr<ownmidi::Output> mackieOut;
     juce::String huiIn;
-    std::unique_ptr<juce::MidiOutput> huiOut;
+    std::unique_ptr<ownmidi::Output> huiOut;
     hui::Decoder huiDecoder;
     std::array<bool, 8> huiTouched {};
     int huiPlayShown = -1, huiStopShown = -1, huiRecordShown = -1, huiPingCountdown = 0;

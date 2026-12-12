@@ -25,6 +25,13 @@
     go of the nodes it no longer needs (not when rendering offline: what the
     delay lines hold would be lost). Like JUCE's own new graph after a change,
     the new plan's delay lines start empty.
+
+    Kalibre's own graph (stage 2, layer 2, decision 0193; `KALIBRE_OWN_GRAPH`):
+    JUCE's graph only holds the nodes and connections. It's never prepared,
+    so it prepares nothing and plays nothing; Kalibre prepares each node when
+    JUCE's graph would have (as it's added, or at the next change that asks
+    for it), as JUCE does, and no block is ever handed to JUCE's graph. With
+    no plan, a block is silence.
 */
 
 #pragma once
@@ -33,6 +40,8 @@
 
 #include <atomic>
 #include <functional>
+#include <optional>
+#include <set>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -41,11 +50,72 @@
 namespace kal
 {
 
+// While a node of Kalibre's own plan plays: the bytes its MIDI buffer was made
+// with, which nothing on the audio thread may add past (stage 2, layer 5). 0 when
+// not played by a plan (a render through JUCE's graph): then no limit is known.
+inline thread_local int midiRoomHere = 0;
+
+// Whether a message of `size` bytes still fits in `midi`, played by a plan.
+inline bool midiFits (const juce::MidiBuffer& midi, int size)
+{
+    return midiRoomHere <= 0 || midi.data.size() + 6 + size <= midiRoomHere;
+}
+
+// A part of the graph: a processor, its id, whether it's bypassed (layer 2 of 0193).
+// With JUCE's graph holding the parts, it stands for JUCE's node; with Kalibre's own,
+// it is the node, and owns its processor.
+class GraphNode : public juce::ReferenceCountedObject
+{
+public:
+    using Ptr = juce::ReferenceCountedObjectPtr<GraphNode>;
+    using NodeID = juce::AudioProcessorGraph::NodeID;
+    using JuceNode = juce::AudioProcessorGraph::Node;
+
+    const NodeID nodeID;
+    juce::AudioProcessor* getProcessor() const noexcept { return processor; }
+    bool isBypassed() const noexcept { return juceNode != nullptr ? juceNode->isBypassed() : bypassed.load(); }
+    void setBypassed (bool b) noexcept { if (juceNode != nullptr) juceNode->setBypassed (b); else bypassed = b; }
+    // Something besides the one holder asking holds it still: the graph, a plan, or JUCE's
+    // graph's last render (which keeps JUCE's node until its next block).
+    bool stillHeld() const noexcept { return getReferenceCount() > 1 || (juceNode != nullptr && juceNode->getReferenceCount() > 1); }
+
+    GraphNode (NodeID id, std::unique_ptr<juce::AudioProcessor> p) : nodeID (id), owned (std::move (p)), processor (owned.get()) {}
+    explicit GraphNode (JuceNode::Ptr n) : nodeID (n->nodeID), processor (n->getProcessor()), juceNode (std::move (n)) {}
+
+private:
+    std::unique_ptr<juce::AudioProcessor> owned;
+    juce::AudioProcessor* processor = nullptr;
+    JuceNode::Ptr juceNode;
+    std::atomic<bool> bypassed { false };
+};
+
 class ParallelGraph : public juce::AudioProcessorGraph, private juce::Timer
 {
 public:
-    ParallelGraph();
+    explicit ParallelGraph (bool ownGraph = ownGraphWanted());
     ~ParallelGraph() override;
+
+    // Kalibre's own graph (layer 2 of stage 2): `KALIBRE_OWN_GRAPH` set (and not "off" or "0").
+    static bool ownGraphWanted();
+    static std::optional<bool>& ownGraphForTests();   // tests: set, it wins over the switch
+    bool isOwn() const { return own; }
+
+    // Its parts are Kalibre's nodes (standing for JUCE's when JUCE's graph holds them).
+    using Node = GraphNode;
+    // The parts and connections, in id order (as JUCE's graph lists them).
+    std::vector<Node*> getNodes() const;
+    std::vector<Connection> getConnections() const;
+    Node* getNodeForId (NodeID) const;
+    bool isAnInputTo (NodeID source, NodeID destination) const;
+    void setNonRealtime (bool) noexcept override;
+
+    // As JUCE's graph's, and with Kalibre's own graph the nodes prepared as JUCE's would be.
+    Node::Ptr addNode (std::unique_ptr<juce::AudioProcessor>, std::optional<NodeID> = std::nullopt, UpdateKind = UpdateKind::sync);
+    Node::Ptr removeNode (NodeID, UpdateKind = UpdateKind::sync);
+    bool addConnection (const Connection&, UpdateKind = UpdateKind::sync);
+    bool removeConnection (const Connection&, UpdateKind = UpdateKind::sync);
+    bool disconnectNode (NodeID, UpdateKind = UpdateKind::sync);
+    void clear (UpdateKind = UpdateKind::sync);
 
     // Rebuilds JUCE's graph (message thread) and makes a plan for it.
     void rebuild();
@@ -81,22 +151,52 @@ public:
     // Nodes that must not run beside each other (the hardware insert's bus).
     std::function<bool (juce::AudioProcessor&)> runsAlone;
 
+    // The MIDI room a node needs in a block, in bytes, when more than every node
+    // is given (stage 2, layer 5): a track's source, from the busiest stretch of
+    // its song. What a node is handed from several is the sum of theirs. Asked
+    // on the message thread; a node's growing makes a new plan.
+    std::function<int (juce::AudioProcessor&)> midiRoomOf;
+    // Told each node's room once a plan is made (message thread), for a node that keeps
+    // MIDI buffers of its own: a plug-in played in pieces (TimedPlugin).
+    std::function<void (juce::AudioProcessor&, int)> madeMidiRoom;
+
+    // Tests and the window: MIDI messages left out of a block for want of room,
+    // never made room for on the audio thread (layer 5).
+    std::atomic<int> midiDropped { 0 };
+
     // Tests: blocks played by the plan, and how many threads took part in the last one.
     std::atomic<int> blocksByPlan { 0 }, threadsInLastBlock { 0 };
+    std::atomic<int> blocksByJuce { 0 };   // tests: blocks JUCE's graph played (none with Kalibre's own)
     std::atomic<int> parks { 0 };   // how often a helper went to sleep for want of work (0142; tests)
 
     struct Plan;
     juce::String describePlan() const;   // tests: each node, its latency and delayed inputs
 
 private:
+    const bool own;
+    // Every part, by id: the graph's own with Kalibre's (message thread), else standing for JUCE's.
+    std::map<juce::uint32, Node::Ptr> parts;
+    std::set<Connection> ownConnections;   // Kalibre's own graph's connections
+    juce::uint32 lastId = 0;
+    bool legal (const Connection&) const;
+    // Kalibre's own graph: the settings its nodes are prepared with, and which are.
+    std::mutex ownLock;
+    std::optional<std::pair<double, int>> ownSettings;
+    std::set<juce::uint32> ownPrepared;
+    void prepareOwnNodes();            // as JUCE's graph does on a rebuild (ownLock held)
+    void topologyChanged (UpdateKind);
+
     std::atomic<bool> parallel { true };
     std::atomic<Plan*> current { nullptr };
     std::atomic<int> busy { 0 };
     std::unique_ptr<Plan> owned;                 // the plan `current` points to (message thread)
+    // Kalibre's own graph: plans whose delay lines a newer plan takes on at its first
+    // block (a change isn't heard), kept until it has (message thread).
+    std::vector<std::unique_ptr<Plan>> retired;
     std::atomic<bool> needsPlan { false }, prepared { false };
     // Counts every prepare and release: a plan is used only with the settings it was made for.
     std::atomic<int> settingsVersion { 0 };
-    juce::String signature;
+    std::vector<juce::int64> signature;
 
     class Worker;
     std::vector<std::unique_ptr<Worker>> threads;
@@ -117,7 +217,7 @@ private:
     void install (std::unique_ptr<Plan>);
     void startWorkers();
     void stopWorkers();
-    juce::String currentSignature();
+    std::vector<juce::int64> currentSignature();
     void timerCallback() override;
     void work (Plan&, int numSamples, int who);
     friend class Worker;

@@ -65,6 +65,14 @@ private:
 // mouseWheelMove sees the swipes.
 std::shared_ptr<void> watchSidewaysSwipes (juce::Component& area, std::function<bool (float)> moved);
 
+// A sideways swipe made over a plug-in apart (0192) is seen in its helper, which passes it
+// here: given to the watch whose area holds `over`, in `moved`'s pixels. Whether one did and
+// used it. `swipeWatched`: whether a watch's area holds `over` (the helper keeps the swipe then).
+bool swipedOver (juce::Component& over, float px);
+bool swipeWatched (juce::Component& over);
+// Each system's own watch of the swipes it's given (SwipeWatch.cpp keeps the list).
+std::shared_ptr<void> watchNativeSwipes (juce::Component& area, std::function<bool (float)> moved);
+
 #if JUCE_LINUX
 // X's errors (a plug-in's window gone, a size it can't take) noted and passed
 // over: X's own handler ends the program (0139). Set as Kalibre starts, and

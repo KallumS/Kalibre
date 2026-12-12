@@ -873,8 +873,13 @@ TEST ("multi-core: a song played on every core comes out exactly as JUCE's own g
     enum Way { Juce, OneThread, EveryCore };
     auto render = [&] (Way way, const File& out)
     {
+        // JUCE's own graph as the reference: it plays only when it holds the nodes itself
+        // (with Kalibre's own graph, layer 2 of 0193, it's never prepared).
+        const auto was = ParallelGraph::ownGraphForTests();
+        if (way == Juce) ParallelGraph::ownGraphForTests() = false;
         PluginManager plugins;
         Engine engine (plugins);
+        ParallelGraph::ownGraphForTests() = was;
         engine.setParallel (way == EveryCore);
         engine.audioGraph().juceGraphOnly = way == Juce;
         String error;
@@ -905,6 +910,307 @@ TEST ("multi-core: a song played on every core comes out exactly as JUCE's own g
     if (worst >= 1.0e-5f) std::printf ("  largest difference %g\n", (double) worst);
     // One thread or every core: the same, sample for sample.
     CHECK_EQ (largest (a, b), 0.0f);
+}
+
+TEST ("own graph (0193, layer 2): a busy song rendered with Kalibre's own graph is the same, sample for sample, as with JUCE's holding the nodes, and JUCE's graph plays no block")
+{
+    const auto click = clickFile (0.25);
+    const auto p = busySong (click);
+    Engine::RenderOptions o;
+    o.start = 0; o.end = 3.0; o.tail = 0.5; o.dither = false; o.bitDepth = 32;
+    struct Result { int byPlan = 0, byJuce = 0; bool own = false; };
+    auto render = [&] (bool own, const File& out)
+    {
+        const auto was = ParallelGraph::ownGraphForTests();
+        ParallelGraph::ownGraphForTests() = own;
+        PluginManager plugins;
+        Engine engine (plugins);
+        ParallelGraph::ownGraphForTests() = was;
+        engine.setParallel (true);
+        String error;
+        CHECK (engine.render (p, tempFolder(), out, o, {}, error));
+        return Result { engine.audioGraph().blocksByPlan.load(), engine.audioGraph().blocksByJuce.load(), engine.audioGraph().isOwn() };
+    };
+    const auto juceHolds = tempFolder().getChildFile ("graph-juce-holds.wav");
+    const auto ownHolds = tempFolder().getChildFile ("graph-own.wav");
+    const auto a = render (false, juceHolds), b = render (true, ownHolds);
+    std::printf ("  JUCE's graph holding: %d blocks by the plan, %d by JUCE's; Kalibre's own: %d and %d\n", a.byPlan, a.byJuce, b.byPlan, b.byJuce);
+    CHECK (! a.own);
+    CHECK (b.own);
+    CHECK (b.byPlan > 100);
+    CHECK_EQ (b.byJuce, 0);
+    const auto x = readAll (juceHolds), y = readAll (ownHolds);
+    CHECK (x.getMagnitude (0, x.getNumSamples()) > 0.1f);
+    CHECK_EQ (x.getNumSamples(), y.getNumSamples());
+    CHECK_EQ (x.getNumChannels(), y.getNumChannels());
+    float worst = 0;
+    for (int ch = 0; ch < jmin (x.getNumChannels(), y.getNumChannels()); ++ch)
+        for (int i = 0; i < jmin (x.getNumSamples(), y.getNumSamples()); ++i)
+            worst = jmax (worst, std::abs (x.getSample (ch, i) - y.getSample (ch, i)));
+    CHECK_EQ (worst, 0.0f);
+}
+
+namespace
+{
+// A processor that writes down what it's asked: prepared (with what), released.
+struct Noted final : AudioProcessor
+{
+    explicit Noted (StringArray& l, String n) : AudioProcessor (BusesProperties().withInput ("In", AudioChannelSet::stereo()).withOutput ("Out", AudioChannelSet::stereo())), log (l), name (std::move (n)) {}
+    StringArray& log;
+    String name;
+    void prepareToPlay (double r, int b) override { log.add (name + " prepared " + String ((int) r) + "/" + String (b)); }
+    void releaseResources() override { log.add (name + " released"); }
+    void processBlock (AudioBuffer<float>&, MidiBuffer&) override {}
+    const String getName() const override { return name; }
+    double getTailLengthSeconds() const override { return 0; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const String&) override {}
+    void getStateInformation (MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
+} // namespace
+
+TEST ("own graph (0193, layer 2): each node is prepared and released when JUCE's graph would, and a node taken out is let go of with no block played")
+{
+    auto steps = [] (bool own)
+    {
+        StringArray log;
+        ParallelGraph g (own);
+        using Kind = AudioProcessorGraph::UpdateKind;
+        g.setPlayConfigDetails (0, 2, 48000, 256);
+        auto a = g.addNode (std::make_unique<Noted> (log, "A"));          // before the graph's prepared
+        log.add ("--- prepared");
+        g.prepareToPlay (48000, 256);
+        log.add ("--- B added");
+        auto b = g.addNode (std::make_unique<Noted> (log, "B"));          // now: prepared at once
+        log.add ("--- C added, no update");
+        auto c = g.addNode (std::make_unique<Noted> (log, "C"), {}, Kind::none);
+        log.add ("--- connected");
+        g.addConnection ({ { a->nodeID, 0 }, { b->nodeID, 0 } });           // an update: C prepared now
+        log.add ("--- new block size");
+        g.prepareToPlay (48000, 128);
+        log.add ("--- B taken out");
+        const ParallelGraph::Node::Ptr gone = g.removeNode (b->nodeID);
+        b = nullptr;
+        g.rebuild();
+        const bool held = gone->stillHeld();
+        log.add ("--- released");
+        g.releaseResources();
+        return std::make_pair (log, held);
+    };
+    const auto [juce, juceHeld] = steps (false);
+    const auto [own, ownHeld] = steps (true);
+    std::printf ("  JUCE's graph:\n    %s\n  Kalibre's own:\n    %s\n", juce.joinIntoString ("\n    ").toRawUTF8(), own.joinIntoString ("\n    ").toRawUTF8());
+    CHECK (juce.joinIntoString ("|") == own.joinIntoString ("|"));
+    // Taken out: Kalibre's own graph holds nothing of it once its plan is remade
+    // (JUCE's keeps it until it next plays a block).
+    CHECK (! ownHeld);
+    std::printf ("  B taken out, then still held by the graph: JUCE's way %s, Kalibre's own %s\n", juceHeld ? "yes" : "no", ownHeld ? "yes" : "no");
+}
+
+namespace
+{
+// A source (a slow ramp, the same however the blocks fall), and an effect late by `late`
+// samples that says so: through one and around it, delay compensation puts a line on
+// the quick path.
+struct Ramp final : AudioProcessor
+{
+    Ramp() : AudioProcessor (BusesProperties().withOutput ("Out", AudioChannelSet::stereo())) {}
+    int64 at = 0;
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    void processBlock (AudioBuffer<float>& b, MidiBuffer&) override
+    {
+        for (int i = 0; i < b.getNumSamples(); ++i, ++at)
+            for (int ch = 0; ch < b.getNumChannels(); ++ch) b.setSample (ch, i, (float) std::sin ((double) at * 0.01 + ch));
+    }
+    const String getName() const override { return "Ramp"; }
+    double getTailLengthSeconds() const override { return 0; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const String&) override {}
+    void getStateInformation (MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
+
+struct Late final : AudioProcessor
+{
+    explicit Late (int samples, bool midi = false)
+        : AudioProcessor (BusesProperties().withInput ("In", AudioChannelSet::stereo()).withOutput ("Out", AudioChannelSet::stereo())), late (samples), takesMidi (midi)
+    { setLatencySamples (late); }
+    int late;
+    bool takesMidi;
+    std::vector<float> ring[2];
+    size_t pos = 0;
+    void prepareToPlay (double, int) override { for (auto& r : ring) r.assign ((size_t) jmax (1, late), 0.0f); pos = 0; }
+    void releaseResources() override {}
+    void processBlock (AudioBuffer<float>& b, MidiBuffer&) override
+    {
+        if (late == 0) return;
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            for (int ch = 0; ch < jmin (2, b.getNumChannels()); ++ch)
+            {
+                const float in = b.getSample (ch, i);
+                b.setSample (ch, i, ring[ch][pos]);
+                ring[ch][pos] = in;
+            }
+            pos = (pos + 1) % (size_t) late;
+        }
+    }
+    const String getName() const override { return "Late"; }
+    double getTailLengthSeconds() const override { return 0; }
+    bool acceptsMidi() const override { return takesMidi; }
+    bool producesMidi() const override { return takesMidi; }
+    AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const String&) override {}
+    void getStateInformation (MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
+} // namespace
+
+TEST ("own graph (0193, layer 2): a change made while playing isn't heard: the delay lines go on with what they held")
+{
+    // 40 blocks of a ramp through a 300-sample effect and around it; in the second run an
+    // unconnected part is added after block 20 and the plan made again.
+    using IO = AudioProcessorGraph::AudioGraphIOProcessor;
+    auto play = [] (bool own, bool change)
+    {
+        ParallelGraph g (own);
+        g.setParallel (false);
+        g.setPlayConfigDetails (0, 2, 48000, 256);
+        g.prepareToPlay (48000, 256);
+        auto out = g.addNode (std::make_unique<IO> (IO::audioOutputNode));
+        auto ramp = g.addNode (std::make_unique<Ramp>());
+        auto late = g.addNode (std::make_unique<Late> (300));
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            g.addConnection ({ { ramp->nodeID, ch }, { late->nodeID, ch } });
+            g.addConnection ({ { late->nodeID, ch }, { out->nodeID, ch } });
+            g.addConnection ({ { ramp->nodeID, ch }, { out->nodeID, ch } });
+        }
+        g.rebuild();
+        AudioBuffer<float> all (2, 40 * 256), block (2, 256);
+        MidiBuffer midi;
+        for (int b = 0; b < 40; ++b)
+        {
+            if (change && b == 20)
+            {
+                g.addNode (std::make_unique<Late> (0));
+                g.rebuild();
+            }
+            block.clear();
+            g.processBlock (block, midi);
+            for (int ch = 0; ch < 2; ++ch) all.copyFrom (ch, b * 256, block, ch, 0, 256);
+        }
+        return all;
+    };
+    auto largest = [] (const AudioBuffer<float>& a, const AudioBuffer<float>& b)
+    {
+        float worst = 0;
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < a.getNumSamples(); ++i) worst = jmax (worst, std::abs (a.getSample (ch, i) - b.getSample (ch, i)));
+        return worst;
+    };
+    const auto ownSteady = play (true, false), ownChanged = play (true, true);
+    const auto juceSteady = play (false, false), juceChanged = play (false, true);
+    std::printf ("  the change heard: Kalibre's own %g, JUCE's graph %g (largest difference)\n", (double) largest (ownSteady, ownChanged), (double) largest (juceSteady, juceChanged));
+    CHECK (ownSteady.getMagnitude (0, 40 * 256) > 0.5f);
+    CHECK_EQ (largest (ownSteady, ownChanged), 0.0f);
+    // What it should be: both paths 300 samples late, added (JUCE's graph loses its first
+    // block's delayed sound to its handover block, so it isn't the reference here).
+    float off = 0;
+    for (int ch = 0; ch < 2; ++ch)
+        for (int i = 300; i < 40 * 256; ++i)
+            off = jmax (off, std::abs (ownSteady.getSample (ch, i) - 2.0f * (float) std::sin ((double) (i - 300) * 0.01 + ch)));
+    CHECK (off < 1.0e-5f);
+    if (off >= 1.0e-5f) std::printf ("  off from twice the ramp, 300 late, by %g\n", (double) off);
+    (void) juceSteady;
+}
+
+TEST ("own graph (0193, layer 2): Kalibre keeps the parts and connections by JUCE's graph's rules: ids, what may connect, what feeds what, taking out")
+{
+    using IO = AudioProcessorGraph::AudioGraphIOProcessor;
+    auto steps = [] (bool own)
+    {
+        StringArray log;
+        ParallelGraph g (own);
+        g.setPlayConfigDetails (0, 2, 48000, 256);
+        auto out = g.addNode (std::make_unique<IO> (IO::audioOutputNode));
+        auto midiIn = g.addNode (std::make_unique<IO> (IO::midiInputNode));
+        auto a = g.addNode (std::make_unique<Ramp>());
+        auto b = g.addNode (std::make_unique<Late> (10, true));
+        auto c = g.addNode (std::make_unique<Late> (0));
+        auto chosen = g.addNode (std::make_unique<Late> (0), AudioProcessorGraph::NodeID { 40 });
+        auto again = g.addNode (std::make_unique<Late> (0), AudioProcessorGraph::NodeID { 40 });   // taken
+        auto after = g.addNode (std::make_unique<Late> (0));
+        log.add ("ids " + String ((int) out->nodeID.uid) + " " + String ((int) midiIn->nodeID.uid) + " " + String ((int) a->nodeID.uid) + " "
+                 + String ((int) b->nodeID.uid) + " " + String ((int) c->nodeID.uid) + " " + String ((int) chosen->nodeID.uid) + " "
+                 + String (again == nullptr ? "refused" : "given") + " " + String ((int) after->nodeID.uid));
+        using C = AudioProcessorGraph::Connection;
+        const int m = AudioProcessorGraph::midiChannelIndex;
+        const std::vector<std::pair<String, C>> tries {
+            { "a0>b0", { { a->nodeID, 0 }, { b->nodeID, 0 } } },
+            { "a0>b0 again", { { a->nodeID, 0 }, { b->nodeID, 0 } } },
+            { "a5>b0 (no such channel)", { { a->nodeID, 5 }, { b->nodeID, 0 } } },
+            { "a0>b9", { { a->nodeID, 0 }, { b->nodeID, 9 } } },
+            { "b0>b1 (itself)", { { b->nodeID, 0 }, { b->nodeID, 1 } } },
+            { "midi>b", { { midiIn->nodeID, m }, { b->nodeID, m } } },
+            { "midi>c (takes none)", { { midiIn->nodeID, m }, { c->nodeID, m } } },
+            { "a midi>b (makes none)", { { a->nodeID, m }, { b->nodeID, m } } },
+            { "b0>c0", { { b->nodeID, 0 }, { c->nodeID, 0 } } },
+            { "c1>out1", { { c->nodeID, 1 }, { out->nodeID, 1 } } },
+            { "out0>a0 (out has no outputs)", { { out->nodeID, 0 }, { a->nodeID, 0 } } },
+            { "a0>nobody", { { a->nodeID, 0 }, { AudioProcessorGraph::NodeID { 999 }, 0 } } },
+        };
+        for (auto& [name, c] : tries) log.add (name + ": " + (g.addConnection (c) ? "yes" : "no"));
+        log.add (String ("a feeds out: ") + (g.isAnInputTo (a->nodeID, out->nodeID) ? "yes" : "no"));
+        log.add (String ("out feeds a: ") + (g.isAnInputTo (out->nodeID, a->nodeID) ? "yes" : "no"));
+        log.add (String ("c feeds b: ") + (g.isAnInputTo (c->nodeID, b->nodeID) ? "yes" : "no"));
+        auto list = [&]
+        {
+            StringArray s;
+            for (auto& c : g.getConnections())
+                s.add (String ((int) c.source.nodeID.uid) + ":" + String (c.source.channelIndex) + ">" + String ((int) c.destination.nodeID.uid) + ":" + String (c.destination.channelIndex));
+            return s.joinIntoString (" ");
+        };
+        log.add ("connections " + list());
+        log.add (String ("take b0>c0 out: ") + (g.removeConnection ({ { b->nodeID, 0 }, { c->nodeID, 0 } }) ? "yes" : "no"));
+        log.add (String ("take it out again: ") + (g.removeConnection ({ { b->nodeID, 0 }, { c->nodeID, 0 } }) ? "yes" : "no"));
+        log.add ("connections " + list());
+        log.add (String ("disconnect c: ") + (g.disconnectNode (c->nodeID) ? "yes" : "no") + "; again: " + (g.disconnectNode (c->nodeID) ? "yes" : "no"));
+        log.add (String ("remove b: ") + (g.removeNode (b->nodeID) != nullptr ? "yes" : "no") + "; again: " + (g.removeNode (b->nodeID) != nullptr ? "yes" : "no"));
+        log.add ("connections " + list());
+        log.add ("parts " + String ((int) g.getNodes().size()) + "; b found: " + (g.getNodeForId (b->nodeID) != nullptr ? "yes" : "no"));
+        auto next = g.addNode (std::make_unique<Late> (0));
+        log.add ("next id " + String ((int) next->nodeID.uid));
+        g.clear();
+        log.add ("cleared: parts " + String ((int) g.getNodes().size()) + ", connections " + String ((int) g.getConnections().size()));
+        return log;
+    };
+    const auto juce = steps (false), own = steps (true);
+    std::printf ("  JUCE's graph:\n    %s\n", juce.joinIntoString ("\n    ").toRawUTF8());
+    for (int i = 0; i < jmax (juce.size(), own.size()); ++i)
+        if (juce[i] != own[i]) std::printf ("  differs: JUCE's \"%s\", Kalibre's own \"%s\"\n", juce[i].toRawUTF8(), own[i].toRawUTF8());
+    CHECK (juce.joinIntoString ("|") == own.joinIntoString ("|"));
 }
 
 TEST ("multi-core: Use Every Core switched on and straight off again, many times, stops its workers every time")
@@ -1441,6 +1747,266 @@ TEST ("192 kHz: an interface running at 192 kHz plays and exports the song at 19
     CHECK (std::abs (hz - 440) < 2);
     engine.audioDeviceStopped();
 }
+
+namespace
+{
+// The engine started on an interface that isn't there, a song given to it, and the
+// clips' audio waited for (it's read on other threads, and taken up at the next change).
+void startWith (Engine& engine, FakeDevice& device, const Project& p)
+{
+    engine.audioDeviceAboutToStart (&device);
+    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    for (int tries = 0; tries < 100; ++tries)
+    {
+        engine.sync (p, 0, tempFolder());
+        bool waiting = false;
+        for (auto& t : p.tracks)
+            if (auto* src = engine.source (t.id))
+                if (auto* d = src->data.latest())
+                    for (auto& a : d->regionAudio) waiting = waiting || a == nullptr;
+        if (! waiting) break;
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+    }
+}
+
+// What each track plays, as the engine last made it: the same address when it kept it.
+std::map<Id, const TrackSource::Data*> playingData (const Engine& engine, const Project& p)
+{
+    std::map<Id, const TrackSource::Data*> m;
+    for (auto& t : p.tracks)
+        if (auto* src = engine.source (t.id)) m[t.id] = src->data.latest();
+    if (auto* src = engine.source (p.master.id)) m[p.master.id] = src->data.latest();
+    return m;
+}
+
+// Which tracks' data was made again, by name.
+String remade (const Project& p, const std::map<Id, const TrackSource::Data*>& before, const std::map<Id, const TrackSource::Data*>& after)
+{
+    StringArray names;
+    for (auto& [id, d] : after)
+        if (auto it = before.find (id); it == before.end() || it->second != d)
+        {
+            const auto* t = p.track (id);
+            names.add (t != nullptr ? String (t->name) : id == p.master.id ? String ("Master") : String ("?"));
+        }
+    names.sort (false);
+    return names.isEmpty() ? String ("none") : names.joinIntoString (", ");
+}
+} // namespace
+
+TEST ("quick changes (0193, layer 3): a change remakes what only the tracks it touched play; the rest keep theirs, rewired or not")
+{
+    const auto click = clickFile (0.25);
+    auto p = busySong (click);
+    PluginManager plugins;
+    Engine engine (plugins);
+    FakeDevice device (48000);
+    startWith (engine, device, p);
+    auto before = playingData (engine, p);
+    for (auto& [id, d] : before) CHECK (d != nullptr);
+    auto named = [&] (const char* name) { for (auto& t : p.tracks) if (t.name == name) return t.id; return Id (0); };
+    const Id keys = named ("Keys"), first = named ("Track 0"), second = named ("Track 1");
+    CHECK (keys != 0 && first != 0 && second != 0);
+    auto step = [&] (const char* what, std::function<void()> change, const String& expected)
+    {
+        change();
+        engine.sync (p, 0, tempFolder());
+        const auto after = playingData (engine, p);
+        const auto got = remade (p, before, after);
+        std::printf ("  %s: remade %s\n", what, got.toRawUTF8());
+        CHECK (got == expected);
+        before = after;
+    };
+    step ("nothing changed", [] {}, "none");
+    step ("a note moved on Keys", [&] { p.track (keys)->version().clips.front().midi.notes[2].start += PPQ / 4; }, "Keys");
+    step ("a fader moved on Track 0", [&] { p.track (first)->volumeDb = -7.5; }, "Track 0");
+    CHECK_EQ (engine.fader (first)->volumeDb, -7.5f);
+    step ("a track added (the song rewired)", [&] { edit::addTrack (p, TrackKind::Track, "New"); }, "New");
+    step ("a lane drawn on Track 1", [&]
+    {
+        AutoTarget target;
+        target.kind = AutoTarget::Kind::Pan;
+        auto& lane = edit::laneFor (*p.track (second), target, 0.5);
+        lane.points = { { 0, 0.2, 0.0, false }, { PPQ * 4, 0.8, 0.0, false } };
+    }, "Track 1");
+    step ("an effect added on Track 0 (rewired, its plug-ins changed)", [&] { edit::addDevice (p, first, kalibre ("test-gain:-3"), DeviceRole::AudioFx); }, "Track 0");
+    step ("the tempo changed", [&] { p.tempo.setTempoAt (0, 100); }, "Band, Keys, Master, New, Room, Track 0, Track 1, Track 2, Track 3, Track 4, Track 5");
+    // What Keys plays now has its moved note.
+    if (auto* d = engine.source (keys)->data.latest()) CHECK (! d->compiled.midi.empty());
+    engine.audioDeviceStopped();
+}
+
+TEST ("quick changes (0193, layer 3): a song changed many times, a track at a time, sounds as the same song given to a new engine, sample for sample")
+{
+    const auto click = clickFile (0.25);
+    auto p = busySong (click);
+    PluginManager plugins;
+    Engine engine (plugins);
+    FakeDevice device (48000);
+    startWith (engine, device, p);
+    // Changes of every kind, each given to the engine as the window gives them.
+    auto named = [&] (const char* name) { for (auto& t : p.tracks) if (t.name == name) return t.id; return Id (0); };
+    const Id keys = named ("Keys"), a = named ("Track 0"), b = named ("Track 4"), ret = named ("Room");
+    std::vector<std::function<void()>> changes {
+        [&] { p.track (keys)->version().clips.front().midi.notes[1].pitch += 5; },
+        [&] { p.track (a)->volumeDb = -4; },
+        [&] { edit::addDevice (p, a, kalibre ("test-latency:64"), DeviceRole::AudioFx); },
+        [&] { p.track (b)->mute = true; },
+        [&] { p.track (b)->mute = false; p.track (b)->pan = 0.5f; },
+        [&] { edit::addSend (p, keys, ret, -3.0); },
+        [&]
+        {
+            AutoTarget target;
+            target.kind = AutoTarget::Kind::Volume;
+            auto& lane = edit::laneFor (*p.track (keys), target, 0.5);
+            lane.points = { { 0, 0.3, 0.0, false }, { PPQ * 6, 0.9, 0.0, false } };
+        },
+        [&] { p.tempo.setTempoAt (PPQ * 2, 132); },
+        [&] { edit::addClip (p, b, audioClip (click, PPQ * 5, PPQ * 2)); },
+        [&] { p.track (keys)->version().clips.front().midi.notes[3].length *= 2; },
+    };
+    for (auto& change : changes)
+    {
+        change();
+        engine.sync (p, 0, tempFolder());
+        MessageManager::getInstance()->runDispatchLoopUntil (20);
+    }
+    Engine::RenderOptions o;
+    o.start = 0; o.end = 4.0; o.tail = 0.5; o.dither = false; o.bitDepth = 32;
+    const auto changed = tempFolder().getChildFile ("quick-changes-changed.wav");
+    const auto fresh = tempFolder().getChildFile ("quick-changes-fresh.wav");
+    String error;
+    CHECK (engine.render (p, tempFolder(), changed, o, {}, error));
+    engine.audioDeviceStopped();
+    {
+        PluginManager plugins2;
+        Engine engine2 (plugins2);
+        CHECK (engine2.render (p, tempFolder(), fresh, o, {}, error));
+    }
+    const auto x = readAll (changed), y = readAll (fresh);
+    CHECK (x.getMagnitude (0, x.getNumSamples()) > 0.1f);
+    CHECK_EQ (x.getNumSamples(), y.getNumSamples());
+    float worst = 0;
+    for (int ch = 0; ch < jmin (x.getNumChannels(), y.getNumChannels()); ++ch)
+        for (int i = 0; i < jmin (x.getNumSamples(), y.getNumSamples()); ++i)
+            worst = jmax (worst, std::abs (x.getSample (ch, i) - y.getSample (ch, i)));
+    if (worst != 0.0f) std::printf ("  largest difference %g\n", (double) worst);
+    CHECK_EQ (worst, 0.0f);
+}
+
+#if JUCE_MAC
+// Every allocation on a thread being watched, counted (stage 2, layer 5): the Mac's
+// allocator tells a logger of every malloc, which JUCE's buffers use as well as new.
+// The logger is called on every thread, so it asks which thread by pthread_self (no
+// thread_local: a thread's first touch of one can allocate, calling the logger again,
+// over and over until it crashes, as CI's Mac did, "Bus error").
+#include <pthread.h>
+extern "C" void (*malloc_logger) (uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t);
+namespace
+{
+std::atomic<pthread_t> watchedThread { nullptr };
+std::atomic<int> allocationsSeen { 0 };
+void countAllocation (uint32_t type, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t)
+{
+    if ((type & 2u) != 0 && watchedThread.load (std::memory_order_relaxed) == pthread_self())   // 2: an allocation
+        allocationsSeen.fetch_add (1, std::memory_order_relaxed);
+}
+} // namespace
+
+namespace
+{
+int allocationsPlaying (bool dense, float& masterLevel, int& selfCheck, int* dropped = nullptr)
+{
+    const auto click = clickFile (0.25);
+    auto p = busySong (click);
+    // Automation and a modulator on the synth, as the musician's songs have.
+    for (auto& t : p.tracks)
+        if (t.name == "Keys")
+        {
+            const Id synth = t.devices.front().id;
+            AutoTarget target;
+            target.kind = AutoTarget::Kind::DeviceParam;
+            target.device = synth;
+            target.param = 6;
+            auto& lane = edit::laneFor (t, target, 0.5);
+            for (Tick at = 0; at < PPQ * 8; at += PPQ / 4) lane.points.push_back ({ at, 0.5 + 0.4 * std::sin ((double) at / PPQ), 0.2, false });
+            AutoTarget vol;
+            vol.kind = AutoTarget::Kind::Volume;
+            edit::laneFor (t, vol, 0.9).points = { { 0, 0.7, 0.0, false }, { PPQ * 8, 0.9, 0.3, false } };
+            Modulator m;
+            m.id = p.newId();
+            m.targets = { { synth, 8, 0.3, "Env Amount" } };
+            t.modulators.push_back (m);
+        }
+    if (dense)
+        for (auto& t : p.tracks)
+            if (t.name == "Keys")
+                for (auto& c : t.clips())
+                    if (c.kind == Clip::Kind::Midi)
+                        for (int i = 0; i < 2000; ++i)   // a burst: a controller drawn as dense as it goes, all in one block
+                            c.midi.events.push_back ({ PPQ + i / 200, EventType::Controller, 0, 1 + i % 100, i % 128 });
+    p.loop = { 0, PPQ * 4, true };   // wrapping too
+    PluginManager plugins;
+    Engine engine (plugins);
+    engine.setParallel (false);   // every node on this thread, the one watched
+    FakeDevice device (48000);
+    startWith (engine, device, p);
+    engine.setLoop (true, 0.0, p.tempo.secondsAt (PPQ * 4));
+    engine.locate (0.0);
+    engine.play();
+    AudioBuffer<float> out (2, 512), in (2, 512);
+    in.clear();
+    float* outs[] { out.getWritePointer (0), out.getWritePointer (1) };
+    const float* ins[] { in.getReadPointer (0), in.getReadPointer (1) };
+    auto block = [&] { out.clear(); engine.audioDeviceIOCallbackWithContext (ins, 2, outs, 2, 512, {}); };
+    int played = 0;
+    std::thread ([&]
+    {
+        for (int i = 0; i < 40; ++i) block();   // first blocks: buffers grow to what the song needs
+        allocationsSeen = 0;
+        malloc_logger = countAllocation;
+        // The counter itself, checked: one allocation made while watching is seen.
+        watchedThread = pthread_self();
+        auto* probe = new std::vector<int> (100);
+        watchedThread = nullptr;
+        delete probe;
+        selfCheck = allocationsSeen.exchange (0);
+        watchedThread = pthread_self();
+        for (int i = 0; i < 400; ++i, ++played) block();   // over four seconds, the loop wrapping
+        watchedThread = nullptr;
+        malloc_logger = nullptr;
+    }).join();
+    masterLevel = engine.fader (p.master.id) != nullptr ? engine.fader (p.master.id)->level.load() : 0.0f;
+    int left = engine.audioGraph().midiDropped.load();
+    for (auto& t : p.tracks) if (auto* s = engine.source (t.id)) left += s->midiDropped.load();
+    if (dropped != nullptr) *dropped = left;
+    engine.stop();
+    engine.audioDeviceStopped();
+    std::printf ("  %d blocks played, the master at %.3f; %d allocations on the audio thread, %d MIDI messages left out\n", played, (double) masterLevel, allocationsSeen.load(), left);
+    return allocationsSeen.exchange (0);
+}
+} // namespace
+
+TEST ("audio thread (0193, layer 5): a busy song plays, notes, automation, modulators, sends, delays and all, with nothing allocated on the audio thread")
+{
+    float level = 0;
+    int selfCheck = 0;
+    const int seen = allocationsPlaying (false, level, selfCheck);
+    CHECK (selfCheck >= 2);   // the counter counts (the vector and its 100 ints)
+    CHECK (level > 0.01f);    // it played
+    CHECK_EQ (seen, 0);
+}
+
+TEST ("audio thread (0193, layer 5): a burst of MIDI, 2,000 controller moves in one block, is played with nothing allocated on the audio thread")
+{
+    float level = 0;
+    int selfCheck = 0, dropped = -1;
+    const int seen = allocationsPlaying (true, level, selfCheck, &dropped);
+    CHECK (level > 0.01f);
+    CHECK_EQ (seen, 0);
+    CHECK_EQ (dropped, 0);   // room made for all of it, beforehand: nothing left out
+}
+#endif
 
 namespace
 {

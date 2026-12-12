@@ -43,12 +43,12 @@ void Surfaces::configure()
         huiIn = String (s.huiIn);
     }
     huiOut.reset();
-    if (! s.huiOut.empty()) huiOut = MidiOutput::openDevice (String (s.huiOut));
+    if (! s.huiOut.empty()) huiOut = ownmidi::openOutput (String (s.huiOut));
     huiShown = {};
     huiPlayShown = huiStopShown = huiRecordShown = -1;
     if (huiOut) huiFeedback (true);
     mackieOut.reset();
-    if (! s.mackieOut.empty()) mackieOut = MidiOutput::openDevice (String (s.mackieOut));
+    if (! s.mackieOut.empty()) mackieOut = ownmidi::openOutput (String (s.mackieOut));
     shown = {};
     playShown = recordShown = cycleShown = -1;
     timeShown.clear();

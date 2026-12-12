@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include "OwnMidi.h"
 #include "AraHost.h"
 #include "Loudness.h"
 #include "MidiLearn.h"
@@ -231,7 +232,7 @@ private:
     juce::AudioProcessorPlayer player;
 
     using NodeID = juce::AudioProcessorGraph::NodeID;
-    using Node = juce::AudioProcessorGraph::Node;
+    using Node = ParallelGraph::Node;   // Kalibre's, standing for JUCE's unless the graph is its own (0193)
 
     struct TrackNodes
     {
@@ -261,11 +262,25 @@ private:
     std::atomic<int> startedInputs { 0 };   // the input channels of the device last started
     Id renderOnlyTrack = 0;   // rendering one track alone (decision 0080)
     std::map<Id, std::unique_ptr<AraSession>> araSessions;
+    // Kalibre's own MIDI inputs, when its own devices are asked for (0193, layer 6).
+    std::unique_ptr<ownmidi::Inputs> ownMidiInputs;
     std::set<Id> araTracks;
     Node::Ptr audioIn, audioOut, midiIn, metronomeNode;
     std::vector<std::pair<Node::Ptr, juce::uint32>> graveyard;   // let go of later (letGoOfOld)
     static bool readyToGo (const Node&, juce::uint32 buried, juce::uint32 now);
-    juce::String shape;   // the wiring last built
+    std::vector<juce::int64> shape;   // the wiring last built, as numbers (Engine::sync)
+    // What each track's playing data was last made from (Engine::sync, layer 3): a track
+    // that, and everything around it, hasn't changed since keeps its data.
+    struct Synced
+    {
+        Track track;
+        std::vector<const void*> uses;   // the nodes its data points at, by address: not held
+    };
+    std::map<Id, Synced> syncedTracks;
+    TempoMap syncedTempo;
+    std::vector<ArticulationMap> syncedMaps;
+    juce::File syncedFolder;
+    std::set<Id> syncedAra;
 
     double rate = 48000;
     int blockSize = 512;

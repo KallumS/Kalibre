@@ -1,0 +1,102 @@
+# The Mac's sound cards (`kf::coreaudio`)
+
+**In one sentence:** Kalibre talks to the Mac's audio interfaces itself,
+through CoreAudio, instead of through JUCE.
+
+**Status:** Kalibre's own, no JUCE (decision 0193, layer 6 of stage 2, first
+part). Off unless `KALIBRE_OWN_DEVICES=on`; JUCE's CoreAudio is the default.
+**Code:** `Source/Framework/CoreAudio.*`; given to JUCE's device manager by
+`Source/Engine/OwnAudioDevice.*` · **Tests:** `Tests/App/TestOwnDevices.cpp`
+("devices (0193, layer 6)") · **Decision:** 0193
+
+## What it does
+
+Lists the Mac's audio devices the way JUCE does, so Settings shows the same
+names, channels, sample rates and buffer sizes. Plays one device: CoreAudio
+calls Kalibre on its own real-time thread for each block, and Kalibre's
+engine fills the outputs and reads the inputs, one buffer per channel.
+
+The device's audio workgroup (macOS 11 and later) is handed to the engine,
+so the graph's worker threads join it and macOS treats them as real-time on
+the performance cores (0078), as with JUCE's.
+
+It's given to JUCE's `AudioDeviceManager` as one more kind of device,
+"CoreAudio (Kalibre)", so the engine, Settings' audio page and Audio.xml work
+unchanged.
+
+## How to use it
+
+```cpp
+#include "CoreAudio.h"
+namespace ca = kf::coreaudio;
+
+for (auto& d : ca::devices()) { /* d.name, d.outs, d.rates, d.bufferSizes … */ }
+ca::Stream s;
+if (auto error = s.open (ca::defaultOutput(), 48000, 256); error.empty())
+    s.start ([] (const float* const* ins, int numIns, float* const* outs, int numOuts, int n) { /* fill outs */ });
+s.close();
+```
+
+`open` returns a sentence saying why it couldn't (the device is gone, the
+rate isn't possible), or nothing. In the app: run with
+`KALIBRE_OWN_DEVICES=on` and the engine chooses "CoreAudio (Kalibre)".
+
+## Threads
+
+Listing, `open`, `start`, `stop` and `close` are for the message thread.
+The callback runs on CoreAudio's I/O thread: it copies the device's streams
+(interleaved or not) to one buffer per channel and back, allocating and
+locking nothing. `stop` returns once that thread has left the callback.
+
+## Each system
+
+Mac only. On Windows and Linux the file is empty and JUCE's devices are
+used (WASAPI; ALSA, JACK, and PipeWire through them, are later parts of
+layer 6).
+
+## Switches and settings
+
+`KALIBRE_OWN_DEVICES=on` (or `1`): the engine adds and chooses Kalibre's own
+CoreAudio when it starts its audio. Without it, JUCE's. Audio.xml keeps the
+kind chosen; with the switch off, Kalibre goes back to JUCE's CoreAudio and
+the same device by name.
+
+## When it goes wrong
+
+| What you see | Why it happens | What to do |
+| --- | --- | --- |
+| No sound, Settings shows the device | It didn't start (another app holds it in hog mode) | Settings' message says why; run without `KALIBRE_OWN_DEVICES` to compare |
+| A device called `_KalibrePrivateAggregate_…` in Audio MIDI Setup | Kalibre crashed while an input and output on different devices were joined | It's private to Kalibre and cleared the next time Kalibre opens a joined pair; or delete it there |
+| "The audio device … was unplugged." in the message line | The device went while playing | Kalibre moves to another device, as with JUCE's; plug it back and choose it in Settings |
+| A short gap when another app changes the sample rate | Kalibre's own starts again at the new rate, as JUCE's does | Nothing to do |
+
+A crash inside it shows `kf::coreaudio::Stream::Impl::play` under
+CoreAudio's I/O thread.
+
+## Parity with JUCE
+
+| Feature | Checked by | JUCE's way | Kalibre's own |
+| --- | --- | --- | --- |
+| The same devices, channel names, rates, buffer sizes, default size | "devices … lists the Mac's devices as JUCE's does" | passes | passes |
+| Blocks of the size asked, on time | "devices … plays the Mac's chosen output" (188 of 256 at 48 kHz in a second) | passes | passes |
+| The audio workgroup for the graph's workers | the same test | passes | passes |
+| Latency reported (the playhead, recording) | the same test (1,364 samples both) | passes | passes |
+| Chosen in Settings, kept in Audio.xml | "devices … the device manager plays through it" | passes | passes |
+| An input on another device than the output, joined in a private aggregate device, taken away when closed | "devices … an output and an input on different devices" (listing and opening; latencies 1,800 in, 1,289 out both) | passes | passes |
+| Devices plugged in or out: the list follows, Settings told | "devices … a device unplugged while playing" (a private stand-in device) | passes | passes |
+| A device unplugged mid-play: quiet, the message, another device | the same test and "… moves to another device when its own is unplugged" | passes | passes |
+| A rate changed by another app: started again at it | "… another app changing the device's sample rate" | passes | passes |
+| Dropouts counted (`getXRunCount`) | from CoreAudio's overload notice; by hand | passes | passes |
+
+## Measures
+
+None yet: the KalibreBench device measures (more tracks before a dropout
+at 64 samples) come once it can be chosen by default.
+
+## History
+
+- 12 December 2026: made (0193, layer 6, first part), tested on the
+  musician's MacBook Air (speakers and microphone).
+- 12 December 2026: an input on another device joined as JUCE joins it;
+  devices followed in and out; a rate changed elsewhere followed. The
+  MIDI ports are [coremidi.md](coremidi.md).

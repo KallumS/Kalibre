@@ -36,9 +36,18 @@ judged against those five, and each has measures in the
 | --- | --- | --- | --- |
 | Folders: where Kalibre keeps its files | [folders.md](folders.md) | `Source/Framework/Folders.*` | Kalibre's own; JUCE only builds the path |
 | The benchmark | [benchmark.md](benchmark.md) | `tools/Bench.cpp` | Runs on CI for every build (0191) |
-| Plug-ins apart (stage 1) | [plugins-apart.md](plugins-apart.md) | `Source/Engine/PluginApart.*` | Designed (0192); layers 1 to 6 of 7 done; off unless `KALIBRE_PLUGINS_APART=all` |
+| Plug-ins apart (stage 1) | [plugins-apart.md](plugins-apart.md) | `Source/Engine/PluginApart.*` | Designed (0192); layers 1 to 7 done (ARA apart, layer 7, 12 December); off unless `KALIBRE_PLUGINS_APART=all` |
 | Kalibre's own VST3 and AU hosting | [vst3-host.md](vst3-host.md) | `Source/Engine/Vst3Host.*`, `AuHost.*` | Built and tested against JUCE's (0192, layer 6); off unless `KALIBRE_OWN_HOSTING` |
 | The channel between processes | [apart-channel.md](apart-channel.md) | `Source/Framework/Apart.*` | Kalibre's own, no JUCE; tested; used by plug-ins apart |
+| The Mac's sound cards (stage 2) | [coreaudio.md](coreaudio.md) | `Source/Framework/CoreAudio.*`, `Source/Engine/OwnAudioDevice.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
+| Linux's sound cards (stage 2) | [alsa.md](alsa.md) | `Source/Framework/Alsa.*`, `Source/Engine/OwnAudioDevice.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
+| Windows' sound devices (stage 2) | [wasapi.md](wasapi.md) | `Source/Framework/Wasapi.*`, `Source/Engine/OwnAudioDevice.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
+| Windows' MIDI ports (stage 2) | [winmidi.md](winmidi.md) | `Source/Framework/WinMidi.*`, `Source/Framework/MidiTimed.h`, `Source/Engine/OwnMidi.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
+| Linux's MIDI ports (stage 2) | [alsamidi.md](alsamidi.md) | `Source/Framework/AlsaMidi.*`, `Source/Framework/MidiTimed.h`, `Source/Engine/OwnMidi.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
+| JACK (stage 2) | [jack.md](jack.md) | `Source/Framework/Jack.*`, `Source/Engine/OwnAudioDevice.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
+| The Mac's MIDI ports (stage 2) | [coremidi.md](coremidi.md) | `Source/Framework/CoreMidi.*`, `Source/Engine/OwnMidi.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
+| Room for a block's MIDI (stage 2) | [events.md](events.md) | `Source/Framework/Events.*` | Kalibre's own, no JUCE (0193, layer 5); in use: every node's MIDI room |
+| The graph's shape (stage 2) | [graph.md](graph.md) | `Source/Framework/Graph.*` | Kalibre's own, no JUCE (0193, layer 1); in use by the parallel graph; JUCE's graph still holds the nodes |
 
 As stages start, a row is added here for each part.
 

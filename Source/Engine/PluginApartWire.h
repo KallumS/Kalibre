@@ -15,7 +15,8 @@
       when bigger than the line (a Kontakt state can be 7 MB).
 
     Both sides are built from this one file, so they always agree; the
-    header's version is checked anyway.
+    channel's header (its magic and version) is checked by the helper as it
+    starts (`Answerer::agrees`). `version` here counts this layout's changes.
 */
 
 #pragma once
@@ -27,7 +28,7 @@
 
 namespace kal::wire
 {
-inline constexpr uint32_t version = 2;   // 2: the plug-in's window (layer 3)
+inline constexpr uint32_t version = 3;   // 2: the plug-in's window (layer 3); 3: ARA, drops, swipes (layer 7)
 
 inline constexpr int maxSamples = 4096;      // a longer block is sent in parts
 inline constexpr int maxChannels = 64;       // Kontakt's most outputs
@@ -113,6 +114,12 @@ struct Window
     struct Key { int32_t code = 0, modifiers = 0; uint32_t character = 0; };
     Key keys[maxKeys];
     std::atomic<uint32_t> keysWritten { 0 };
+
+    // Sideways swipes over it (two fingers on a trackpad), for Kalibre's rack to move, as when
+    // the plug-in is in Kalibre's own window. The helper keeps them only when Kalibre wants them.
+    std::atomic<int32_t> swipesWanted { 0 };
+    float swipes[maxKeys] = {};   // in pixels, positive: the content moves right
+    std::atomic<uint32_t> swipesWritten { 0 };
 };
 
 struct Sound
@@ -171,7 +178,14 @@ enum class Op : uint32_t
     CloseWindow,
     SetWindowSize,    // width, height → the size it took
     SetWindowScale,   // scale (Windows: a VST3 asked to draw smaller, 0129) → its size
-    WindowPicture     // → a PNG of its window as shown (the browser's pictures, 0138; tests)
+    WindowPicture,    // → a PNG of its window as shown (the browser's pictures, 0138; tests)
+    // ARA (layer 7): the plug-in's ARA session runs in the helper, beside it (AraHost.h).
+    AraStart,         // its archive (base64) → whether it offers ARA; joined to a document of its own
+    AraState,         // → ready, how many times it has told news
+    AraUpdate,        // the track's layout (AraLayout) → the document made to hold it
+    AraArchive,       // → its archive (base64)
+    AraEnd,           // the session ended, the plug-in stopped while it ends
+    DropFile          // a file's path, where (0-1 across and down) → dropped on its own view (Kontakt's .nki, 0190); what it did
 };
 
 struct Control

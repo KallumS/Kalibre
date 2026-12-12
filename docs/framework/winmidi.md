@@ -1,0 +1,84 @@
+# Windows' MIDI ports (`kf::winmidi`)
+
+**In one sentence:** Kalibre talks to Windows' MIDI keyboards and gear
+itself, through WinMM (as Kalibre's JUCE build does), instead of through JUCE.
+
+**Status:** Kalibre's own, no JUCE (decision 0193, layer 6 of stage 2). Off
+unless `KALIBRE_OWN_DEVICES=on`; JUCE's MIDI is the default.
+**Code:** `Source/Framework/WinMidi.*`, `Source/Framework/MidiTimed.h`; used
+by `Source/Engine/OwnMidi.*` · **Tests:** `Tests/App/TestOwnMidi.cpp`
+("MIDI devices (0193, layer 6) …") · **Decision:** 0193
+
+## What it does
+
+Lists WinMM's MIDI ports as JUCE does: named as the driver names them, its
+identifier the driver's interface path (or the name, where there's none),
+two of one name told apart ("-2"), in JUCE's order. Listens to an input (a
+long system exclusive message put back together from WinMM's buffers) and
+sends to an output, a long message handed over and waited for, as JUCE
+does. Timed by the same clock as JUCE's (the performance counter). Messages
+sent for a later time wait on the output's own thread (`kf::miditimed`),
+handed over without locking. WinMM says nothing when a port comes or goes,
+so the list is looked at once a second.
+
+Windows MIDI Services (the new MIDI 2.0 way) isn't in Kalibre's JUCE build
+either; when it is, it'll be here too.
+
+## How to use it
+
+```cpp
+#include "WinMidi.h"
+namespace wm = kf::winmidi;
+auto l = wm::sources();
+for (auto& p : l) { /* p.name, p.identifier */ }
+wm::Input in;
+in.open (l[0].identifier, [] (const std::uint8_t* bytes, int size, double seconds) { /* … */ });
+wm::Output out;
+out.open (wm::destinations()[0].identifier);
+out.send (noteOn, 3);                    // now
+out.send (clock, 1, wm::now() + 0.01);   // in 10 ms
+```
+
+## Threads
+
+Listing and opening on the message thread. What an input hears comes on
+WinMM's callback, where nothing allocates. `send` with a time doesn't lock;
+sent now, it may wait for a timed message being sent.
+
+## Each system
+
+Windows only. WinMM can't make ports of its own, so the tests use the ports
+there: on CI, Microsoft's GS Wavetable Synth (an output) and no inputs. The
+tests that need a port to send to and hear from run on the Mac and Linux.
+
+## Switches and settings
+
+`KALIBRE_OWN_DEVICES=on` (or `1`): Kalibre's own MIDI on, with Kalibre's own
+audio devices.
+
+## When it goes wrong
+
+| What you see | Why it happens | What to do |
+| --- | --- | --- |
+| A port won't open | Another program has it (WinMM ports take one at a time) | Close the other program |
+| A port plugged in appears a second later | WinMM tells nothing: the list is looked at once a second | Nothing |
+
+A crash inside it shows `kf::winmidi::Input::Impl::callback` on WinMM's thread.
+
+## Parity with JUCE
+
+| Feature | Checked by | JUCE's way | Kalibre's own |
+| --- | --- | --- | --- |
+| The same ports, names, identifiers and order | "… lists the system's ports with JUCE's names and identifiers" | passes | on CI |
+| Opens every output JUCE's does, sends now and at a time | "… opens every output JUCE's does" | passes | on CI |
+| Listens to every input | "… every MIDI input there is listened to" | passes | on CI |
+| The same clock | "… is on the same clock as JUCE's" | passes | on CI |
+| Messages heard whole, long system exclusive too | by hand, with a keyboard | passes | not yet checked |
+
+## Measures
+
+None yet.
+
+## History
+
+- 12 December 2026: made (0193, layer 6).

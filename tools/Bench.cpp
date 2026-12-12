@@ -2,11 +2,12 @@
 // every system (decision 0191, stage 0 of docs/research/OWN-FRAMEWORK.md).
 // What each measure means and how to read it: docs/framework/benchmark.md.
 //
-//   KalibreBench out-folder [--quick]
+//   KalibreBench out-folder [--quick | --apart | --changes | --automation [seconds [only]]]
 //
 // Writes out-folder/bench.json (every number, for comparing builds) and
 // out-folder/bench.md (a table, for people and CI's summary). --quick plays
 // shorter and makes smaller songs: a check that it runs, not numbers to keep.
+// --apart measures only plug-ins in Kalibre against apart (0192), for work on their speed.
 //
 // It touches none of the musician's files: Kalibre's folders are moved to a
 // scratch folder first (kf::folders, 0191) and that folder is deleted after.
@@ -20,6 +21,7 @@
 #include "Edit.h"
 #include "PluginManager.h"
 #include "PluginApart.h"
+#include "Apart.h"
 
 #include <algorithm>
 #include <atomic>
@@ -259,12 +261,18 @@ void audio (Results& r, int tracks, int blockSize, double seconds, bool automate
     rig.c.play();
     BlockRunner block (blockSize);
     const int warm = (int) (48000.0 * 0.5 / blockSize), count = (int) (48000.0 * seconds / blockSize);
-    for (int i = 0; i < warm; ++i) block.run (rig.engine);
+    const double blockUs = 1.0e6 * blockSize / 48000.0;
     std::vector<double> us;
     us.reserve ((size_t) count);
-    for (int i = 0; i < count; ++i) us.push_back (block.run (rig.engine));
+    // On a real-time thread, as a sound card's is: on an ordinary one, every helper woken
+    // (a real-time thread) took the core from it, which the musician's Kalibre never sees.
+    std::thread ([&]
+    {
+        kf::apart::makeRealtime ((int64_t) blockUs);
+        for (int i = 0; i < warm; ++i) block.run (rig.engine);
+        for (int i = 0; i < count; ++i) us.push_back (block.run (rig.engine));
+    }).join();
     const auto s = statsOf (us);
-    const double blockUs = 1.0e6 * blockSize / 48000.0;
     const auto name = String (automated ? "automated." : "audio.") + String (apart ? "apart." : "") + String (tracks) + "tracks." + String (blockSize);
     int late = 0;
     double mb = 0;
@@ -293,10 +301,11 @@ void audio (Results& r, int tracks, int blockSize, double seconds, bool automate
 // Changes while playing: a track with an instrument added while the engine
 // plays on another thread, as the audio thread does. How long the change takes
 // on the message thread, and the slowest block played while it happened.
-void changesWhilePlaying (Results& r, int tracks, int changes)
+void changesWhilePlaying (Results& r, int tracks, int changes, bool synths = true)
 {
     Rig rig;
-    rig.start (makeSong (tracks, 64, true), 256);
+    rig.start (makeSong (tracks, 64, synths, synths ? 0 : 50), 256);
+    const String big = synths ? "" : "big.";
     rig.c.play();
     std::atomic<bool> going { true }, changing { false };
     std::atomic<double> worstDuring { 0 }, worstBefore { 0 };
@@ -314,22 +323,46 @@ void changesWhilePlaying (Results& r, int tracks, int changes)
         }
     });
     std::this_thread::sleep_for (std::chrono::milliseconds (300));
-    std::vector<double> ms;
-    for (int i = 0; i < changes; ++i)
+    // Each change made `changes` times, the engine brought up to date after each.
+    auto time = [&] (std::function<void (int)> change)
+    {
+        std::vector<double> ms;
+        for (int i = 0; i < changes; ++i)
+        {
+            change (i);
+            changing = true;
+            const auto t0 = SteadyClock::now();
+            rig.c.refresh();
+            ms.push_back (msSince (t0));
+            changing = false;
+            MessageManager::getInstance()->runDispatchLoopUntil (30);
+        }
+        return statsOf (ms);
+    };
+    // The changes a musician makes most: a note moved, a fader moved. Neither changes
+    // what's connected to what, so neither should cost the whole song (stage 2, layer 3).
+    const auto note = time ([&] (int i)
+    {
+        auto& t = rig.c.project.tracks[(size_t) i % rig.c.project.tracks.size()];
+        if (! t.clips().empty() && ! t.version().clips.front().midi.notes.empty())
+            t.version().clips.front().midi.notes.front().pitch += (i % 2 == 0 ? 1 : -1);
+    });
+    const auto volume = time ([&] (int i)
+    {
+        rig.c.project.tracks[(size_t) i % rig.c.project.tracks.size()].volumeDb = -1.0 - (i % 6);
+    });
+    const auto s = time ([&] (int i)
     {
         const Id t = edit::addTrack (rig.c.project, TrackKind::Track, "Added " + std::to_string (i + 1));
         edit::addDevice (rig.c.project, t, synthRef(), DeviceRole::Instrument);
-        changing = true;
-        const auto t0 = SteadyClock::now();
-        rig.c.refresh();
-        ms.push_back (msSince (t0));
-        changing = false;
-        MessageManager::getInstance()->runDispatchLoopUntil (30);
-    }
+    });
     going = false;
     audioThread.join();
-    const auto s = statsOf (ms);
-    r.add ("change.addTrack", s.mean, "ms", "a track with Kalibre Synth added to a " + String (tracks) + "-track song while it plays: the engine brought up to date", detailOf (s));
+    const String song = String (tracks) + "-track song" + (synths ? "" : " (no plug-ins, in folders of 50)");
+    r.add ("change." + big + "note", note.mean, "ms", "a note moved on one track of a " + song + " while it plays: the engine brought up to date", detailOf (note));
+    r.add ("change." + big + "volume", volume.mean, "ms", "one track's fader moved in the same song: the engine brought up to date", detailOf (volume));
+    r.add ("change." + big + "addTrack", s.mean, "ms", "a track with Kalibre Synth added to a " + song + " while it plays: the engine brought up to date", detailOf (s));
+    if (! synths) return;
     auto* d = new DynamicObject();
     d->setProperty ("worstBlockBeforeUs", worstBefore.load());
     r.add ("change.worstBlock", worstDuring.load(), "us", "the slowest 256-sample block played while those changes were made (one lasts 5333 us)", var (d));
@@ -482,6 +515,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::strcmp (argv[1], PluginApart::helperFlag) == 0)
         return PluginApart::runHelper (argc, argv);
     const bool quick = argc > 2 && std::strcmp (argv[2], "--quick") == 0;
+    const bool apartOnly = argc > 2 && std::strcmp (argv[2], "--apart") == 0;
     // Kalibre's folders moved to a scratch folder before anything reads or writes one (0191).
     const auto scratch = File::getSpecialLocation (File::tempDirectory)
                              .getChildFile ("kalibre-bench-" + String (Time::currentTimeMillis()));
@@ -507,6 +541,47 @@ int main (int argc, char** argv)
     std::map<std::string, double> memoryAt;
     const auto started = SteadyClock::now();
     const double seconds = quick ? 1.0 : 8.0;
+    if (argc > 2 && std::strcmp (argv[2], "--apart-long") == 0)   // one long measure, to profile
+    {
+        audio (r, 64, 64, 20.0, false, true);
+        scratch.deleteRecursively();
+        return 0;
+    }
+    if (argc > 2 && std::strcmp (argv[2], "--automation") == 0)   // only automation's cost, for stage 2's layer 4
+    {
+        const double secs = argc > 3 ? std::atof (argv[3]) : 8.0;
+        if (! (argc > 4 && std::strcmp (argv[4], "only") == 0)) audio (r, 128, 128, secs);   // "only": the automated song alone, to profile
+        audio (r, 128, 128, secs, true);
+        out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --automation, Build " + build + " (" + config + "), "
+                                                                     + SystemStats::getCpuModel()));
+        std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
+        scratch.deleteRecursively();
+        return 0;
+    }
+    if (argc > 2 && std::strcmp (argv[2], "--changes") == 0)   // only the changes, for stage 2's layer 3
+    {
+        changesWhilePlaying (r, 128, 10);
+        changesWhilePlaying (r, 2000, 10, false);
+        out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --changes, Build " + build + " (" + config + "), "
+                                                                     + SystemStats::getCpuModel()));
+        std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
+        scratch.deleteRecursively();
+        return 0;
+    }
+    if (apartOnly)
+    {
+        for (int tracks : { 16, 64 })
+            for (int b : { 64, 128, 512 })
+            {
+                audio (r, tracks, b, 4.0);
+                audio (r, tracks, b, 4.0, false, true);
+            }
+        out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --apart, Build " + build + " (" + config + "), "
+                                                                     + SystemStats::getCpuModel()));
+        std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
+        scratch.deleteRecursively();
+        return 0;
+    }
     audio (r, 16, 64, seconds);
     audio (r, 64, 64, seconds);
     audio (r, 64, 512, seconds);

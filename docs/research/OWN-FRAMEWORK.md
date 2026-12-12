@@ -162,7 +162,18 @@ devices null exactly against JUCE's way. Layer 3, its window, is done:
 the helper's window kept over Kalibre's place for it. Layer 4, crashes, is
 done: the message line names the plug-in that stopped and why, Load Again
 brings it back as it was, and its helper writes a report naming it.
-
+Layer 5, speed: the graph lends a helper's wait to other work, an
+automated block goes in one call, helpers join the Mac's audio workgroup;
+one helper each (the musician's choice). Layer 6: Kalibre's own VST3 and AU
+hosting, off unless `KALIBRE_OWN_HOSTING`. Layer 7 (12 December): ARA apart,
+its session in the helper. Most rows of the parity list now have a test
+both ways (not yet: typed keys passed back, state versions and presets
+apart, CLAP), and CI runs every app test again with plug-ins apart and
+Kalibre's own hosting. Still open: Kalibre's own ARA hosting; CLAP and AU
+apart with a plug-in the build makes; Linux's pictures of a window in a
+helper; and speed at small blocks (64 synths at 64 samples: 8% in Kalibre,
+77% apart; the floor for a helper each is about 14%,
+[plugins-apart.md](../framework/plugins-apart.md), Speed).
 
 Each plug-in (or each player, as the musician chooses) runs in a helper
 process, as the scanner already does (0047); sound and MIDI pass through
@@ -180,7 +191,27 @@ have them); the time per block no more than a few percent higher. Plug-ins
 that must share a process (ARA, multi-output players feeding others) can be
 grouped into one helper.
 
-### Stage 2. The engine's own (L)
+### Stage 2. The engine's own (L): built 12 December (0193)
+
+Designed in decision 0193, in six layers, followed in
+[`docs/framework/graph.md`](../framework/graph.md). Layer 1, the graph's
+shape (order, delays, what's heard), is Kalibre's own and in use. Layer 2
+built behind `KALIBRE_OWN_GRAPH`: Kalibre holds, prepares and plays the
+graph's parts, and a change while playing isn't heard. Layer 3 done: a
+change remakes only what it touched (a note moved in a 2,000-track song,
+25 ms to 5 ms). Layer 4 done: automation costs a third
+of what it did, and modulators glide. Layer 5 done: each block's MIDI room
+made beforehand from the song (`kf::events`), so a dense burst no longer
+makes the audio thread ask for memory (a test counts every allocation there:
+none); the nodes still take JUCE's buffer types until stage 3. Layer 6
+built, behind `KALIBRE_OWN_DEVICES`: on the Mac, Kalibre's own
+CoreAudio (`kf::coreaudio`: the same devices, sizes, latency and workgroup
+as JUCE's, an input on another device joined, devices followed in and out)
+and CoreMIDI (`kf::coremidi`); on Linux, ALSA and JACK (`kf::alsa`,
+`kf::jack`) and ALSA's MIDI (`kf::alsamidi`); on Windows, WASAPI's three
+ways (`kf::wasapi`, tested on CI through a virtual sound card) and WinMM's
+MIDI (`kf::winmidi`). The switches stay off by default until each parity
+list is green.
 
 - **The graph**: Kalibre's own nodes, connections and delay compensation,
   built off the audio thread and swapped in whole (`Swap`), so adding a

@@ -152,9 +152,33 @@ endif()
 # Kalibre's own framework, the parts with no JUCE (decision 0191; docs/framework/).
 find_package(Threads REQUIRED)
 add_library(KalibreFramework STATIC
-    Source/Framework/Apart.cpp)
+    Source/Framework/Alsa.cpp
+    Source/Framework/AlsaMidi.cpp
+    Source/Framework/Apart.cpp
+    Source/Framework/CoreAudio.cpp
+    Source/Framework/CoreMidi.cpp
+    Source/Framework/Events.cpp
+    Source/Framework/Graph.cpp
+    Source/Framework/Jack.cpp
+    Source/Framework/Wasapi.cpp
+    Source/Framework/WinMidi.cpp)
 target_include_directories(KalibreFramework PUBLIC Source/Framework)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
+if(APPLE)
+    target_link_libraries(KalibreFramework PUBLIC "-framework CoreAudio" "-framework CoreMIDI" "-framework CoreFoundation")
+endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # ALSA when its headers are there (libasound2-dev); JACK is loaded when needed (dlopen).
+    find_package(ALSA)
+    if(ALSA_FOUND)
+        target_link_libraries(KalibreFramework PUBLIC ALSA::ALSA)
+        target_compile_definitions(KalibreFramework PUBLIC KF_HAS_ALSA=1)
+    endif()
+    target_link_libraries(KalibreFramework PUBLIC ${CMAKE_DL_LIBS})
+endif()
+if(WIN32)
+    target_link_libraries(KalibreFramework PUBLIC ole32 avrt winmm)
+endif()
 set_target_properties(KalibreFramework PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(KalibreFramework PRIVATE -Wall -Wextra)
@@ -165,6 +189,8 @@ if(KALIBRE_BUILD_TESTS)
     add_executable(KalibreTests
         Tests/TestMain.cpp
         Tests/Framework/TestApart.cpp
+        Tests/Framework/TestEvents.cpp
+        Tests/Framework/TestGraph.cpp
         Tests/TestTempo.cpp
         Tests/TestActivityLog.cpp
         Tests/TestEdit.cpp

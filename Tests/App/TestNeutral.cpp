@@ -712,6 +712,37 @@ TEST ("sample accurate: a plug-in's parameter changes on the very sample of a st
     CHECK_EQ (out.getSample (0, r1 + 100), 0.5f);
 }
 
+TEST ("modulation (0193, layer 4): a modulator moves a plug-in's parameter smoothly through the block, never in a jump at a block's start")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Id t = 0;
+    auto p = dcTrack (t, "dc-lfo");
+    const Id dev = edit::addDevice (p, t, { "Kalibre", "test-param-gain", "Gain" }, DeviceRole::AudioFx);
+    // A 4 Hz LFO taking the gain between 1 and 0.5: about 0.07 of it in each 512-sample
+    // block. Set once a block, the sound jumped that much at each block's start.
+    Modulator m;
+    m.id = p.newId();
+    m.kind = ModKind::Lfo;
+    m.sync = false;
+    m.rateHz = 4.0;
+    m.bipolar = false;
+    m.targets = { { dev, 0, -0.5, "Gain" } };
+    p.track (t)->modulators.push_back (m);
+    const auto out = render (engine, p, 1.5);
+    float jump = 0, low = 1, high = 0;
+    for (int i = (int) (0.25 * rate); i < (int) (1.25 * rate); ++i)
+    {
+        jump = jmax (jump, std::abs (out.getSample (0, i) - out.getSample (0, i - 1)));
+        low = jmin (low, out.getSample (0, i));
+        high = jmax (high, out.getSample (0, i));
+    }
+    std::printf ("  the sound between %.3f and %.3f; its largest jump from one sample to the next %.5f\n", (double) low, (double) high, (double) jump);
+    CHECK (high - low > 0.2f);   // it's moving
+    // In 16-sample steps: a 32nd of a block's movement at most, with room.
+    CHECK (jump < 0.005f);
+}
+
 // Plug-in delay compensation and automation (asked 19 November, night): the
 // sound reaching a fader or a plug-in is late by the plug-ins before it, so
 // its automation is read that much later too, and lands on the very sample

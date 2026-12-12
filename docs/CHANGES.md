@@ -9,6 +9,155 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 12 December 2026
+
+- Kalibre's own VST3 hosting on Linux holds the plug-in's window as JUCE's
+  hosting does (0192, layer 6): it was drawn where its place had been when
+  it opened, not where Kalibre had moved it since (CI's pictures showed it
+  20 pixels up and to the left). After the plug-in resizes itself, and once
+  attached, the holder's own window is put back where Kalibre shows it, as
+  JUCE's hosting does on Windows and Linux. CI keeps Windows' pictures too,
+  and both systems' pictures after the window is made bigger.
+- And when it moves inside Kalibre (the rack scrolled, the lower zone
+  reshaped), not only when it resizes: on Linux the plug-in was still drawn
+  where it had opened. The own-hosting window test's backdrop has room for
+  the window made bigger (its pictures were cut to 420 by 320).
+- The test of the own-hosted plug-in's window in its helper waits for it
+  to be drawn, as the in-process test does (on Linux it's mapped and
+  painted a while after it's shown), with JUCE's hosting in the same helper
+  first as the control.
+- ARA plug-ins (Melodyne) play apart (0192, layer 7): the ARA session runs
+  in the plug-in's helper, and Kalibre sends it the track's clips, tempo
+  and bars as one message, where the session was in Kalibre before. Its
+  edits, its news and its archive come back to Kalibre as before. When the
+  helper crashes, Kalibre doesn't wait for it and keeps the last edit it
+  gave. A plug-in is no longer bound to its ARA session while it's
+  prepared to play (ARA forbids it): it's stopped for the moment.
+- The last of stage 1's parity list tested both ways, in Kalibre and apart:
+  a track frozen; the words when a plug-in can't be opened; programs (the
+  list, the one chosen, renamed, its sound after); a knob the plug-in turns
+  itself reaching Kalibre's listeners; last touched and MIDI learn.
+- A file dropped on a plug-in apart (Kontakt's .nki, 0190) is dropped on
+  its own view in its helper, not on Kalibre's stand-in. Sideways swipes
+  over a plug-in apart move the rack as over one in Kalibre: its helper
+  sees them and passes them on.
+- CI runs every app test a second time with Kalibre's own way switched on
+  (plug-ins apart, Kalibre's own hosting), on all three systems, and shows
+  what failed in the run's summary. Recorded, not yet blocking.
+- Plug-ins apart, a little quicker at small blocks: Kalibre rings a helper
+  only when it's asleep, and a helper rings Kalibre only when Kalibre is;
+  on the Mac (14.4 on) a helper sleeps on the call's number itself, woken
+  more cheaply than through a socket. 64 synths apart at 64 samples: 80.8%
+  of real time to 76.7% (in Kalibre, 8.3%). KalibreBench plays its blocks
+  on a real-time thread as the sound card does, and `--apart` measures
+  only in Kalibre against apart. Where the rest goes, and the next step,
+  are in docs/framework/plugins-apart.md (Speed).
+- Stage 2 of Kalibre's own framework begun (0193): the engine's own. Its
+  first piece works out the graph's shape (the order the song's parts
+  play in, the delays that line paths up, what's heard when rendering) in
+  Kalibre's own code, `kf::graph`, used by the parallel graph in place of
+  the same work done on JUCE's graph. Nothing heard changes.
+- Plug-ins apart, from an audit of stage 1's seven layers: a request to a
+  helper made after one that wasn't answered in time waits for that
+  answer first (it could land over the new request); a hung ARA helper
+  (Melodyne) no longer holds Kalibre's window; Load Again after a crash
+  keeps Melodyne's edits made since the last save; a helper stops playing
+  its plug-in before releasing it or joining it to ARA, and Kalibre ends
+  an ARA session with its plug-in stopped; a helper from another build is
+  refused. Each with a test.
+- Stage 2, layer 2 planned (`docs/framework/graph.md`): Kalibre's own nodes
+  and connections, in five steps, with its parity list.
+- Stage 2, layer 2 begun, off unless `KALIBRE_OWN_GRAPH=on`: Kalibre
+  prepares and plays the graph's nodes itself, with no block handed to
+  JUCE's graph after a change. A song renders the same sample for sample,
+  and every node is prepared and released at the same moments as before.
+  CI's "own way" pass runs with it.
+- Kalibre's own VST3 hosting on Linux (off unless `KALIBRE_OWN_HOSTING`)
+  attaches a plug-in's window as soon as its holder is made, as JUCE's
+  does: waiting until it showed, a window could stay blank for good (CI's
+  Linux run, a plug-in apart).
+- A plug-in helper that crashes on Linux is heard at once again: it no longer
+  leaves a core dump for the system's crash reporter, which could take
+  seconds, during which Kalibre couldn't tell it had gone (CI: 4.9 s).
+- The test of a plug-in's window shown by its helper with Kalibre's hosting
+  counts a picture as drawn only if it shows the test plug-in: on CI's Linux
+  screen, JUCE's side once caught a file browser some other test had left
+  open there, and the test took that for the plug-in (failed twice).
+- The test that nothing is allocated on the audio thread counted with a
+  per-thread flag, which could itself allocate on a thread's first use and
+  crash the tests (CI's Mac, "Bus error"); it asks which thread by its id now.
+- Kalibre's own MIDI ports on Windows (`kf::winmidi`, WinMM) and Linux
+  (`kf::alsamidi`, ALSA's sequencer), as on the Mac, with
+  `KALIBRE_OWN_DEVICES=on`: the same names and identifiers as JUCE's, so
+  songs find their ports either way; MIDI clock to other gear held until its
+  time on a thread of the output's own. The MIDI tests now run on all three
+  systems (`Tests/App/TestOwnMidi.cpp`); CI's Linux machines load ALSA's
+  sequencer for them.
+- On Windows, Kalibre's own WASAPI (`kf::wasapi`, with
+  `KALIBRE_OWN_DEVICES=on`): JUCE's three "Windows Audio" ways (shared,
+  exclusive, low latency), each with a Kalibre's own in its place. CI's
+  Windows machine now has a virtual sound card (VB-CABLE, its driver's
+  signature checked first) so it can be tested, real sound through.
+- On Linux, Kalibre's own ALSA and JACK (`kf::alsa`, `kf::jack`, with
+  `KALIBRE_OWN_DEVICES=on`): "ALSA (Kalibre)" and "JACK (Kalibre)" in place
+  of JUCE's, the same devices by the same names, tested on CI with a test
+  device and a JACK server of their own (CI installs jackd2).
+- Kalibre's own CoreMIDI (`kf::coremidi`, with `KALIBRE_OWN_DEVICES=on`):
+  MIDI keyboards heard, and MIDI clock and control surface lights sent,
+  through the Mac's CoreMIDI itself, the same ports by the same names and
+  identifiers as JUCE's; a keyboard plugged in later heard too; clock handed
+  to the Mac with its time instead of a thread that waits.
+- Kalibre's own CoreAudio (`KALIBRE_OWN_DEVICES=on`) now plays an output and
+  an input on different devices (the MacBook's speakers and microphone, say)
+  joined in a private aggregate device, as JUCE's does, taken away again
+  when closed; follows devices plugged in and out (a device unplugged while
+  playing goes quiet and says so, and Kalibre moves to another); and starts
+  again at the new rate when another app changes it. Tests do each with a
+  private stand-in device, nothing the musician has set changed.
+- Stage 2, layer 6 begun: Kalibre's own CoreAudio on the Mac
+  (`kf::coreaudio`, new), off unless `KALIBRE_OWN_DEVICES=on`. It lists the
+  Mac's devices as JUCE's does (the same names, channel names, sample rates
+  and buffer sizes: a test compares every device), plays one with its
+  inputs and outputs at the size asked, hands its audio workgroup on to the
+  graph's workers, and reports the same latency as JUCE's. Settings' audio
+  page and Audio.xml work as before. Not yet: an input on another device
+  than the output, devices plugged in or out while open, Windows and Linux,
+  and MIDI devices.
+- Stage 2, layer 5: a burst of MIDI (2,000 controller moves in one block)
+  no longer makes the audio thread ask for memory, which can be heard as a
+  click. Each track's MIDI room is made beforehand from the busiest stretch
+  of its own song (`kf::events`, new); what's handed on from it gets as
+  much, plug-ins played in pieces too. Anything past the room (live input,
+  a plug-in's own MIDI) is left out and counted, never made room for while
+  playing. A test plays a busy song, notes, automation, modulators, sends,
+  delays and a loop, for 400 blocks and counts every allocation on the
+  audio thread: none, with JUCE's graph or Kalibre's own.
+- Stage 2, layer 4: automation costs about a third of what it did (128
+  automated tracks: 47% of the processor's time to 31%), and a modulator
+  (an LFO, an envelope) now glides a plug-in's knob through each block
+  instead of jumping once a block: a fast LFO no longer steps.
+- Stage 2, layer 3: a change remakes only what it touched. Moving a note in
+  a 2,000-track song brings the engine up to date in 5 ms, not 25; in a
+  128-track song about 1 ms. A track added with Kalibre's own graph:
+  26 ms at 2,000 tracks (JUCE's graph: 11 seconds). KalibreBench measures
+  a moved note and fader too, and `--changes` alone.
+- The test of a file dropped on a plug-in's window (Mac) reads the plug-in's
+  state as JUCE's VST3 hosting gives it (base64 inside its XML), not as
+  text: the drop always arrived, in Kalibre and apart, but the test
+  couldn't see it.
+- The graph's shape (`kf::graph`) builds on Linux again: its header says
+  where `size_t` comes from (CI's Linux app build stopped there).
+- Stage 2, layer 2 built (still off unless `KALIBRE_OWN_GRAPH=on`): Kalibre
+  holds the graph's parts and connections itself, by the same rules as
+  JUCE's graph, and a change made while playing is no longer heard (the
+  delay lines carry on; JUCE's graph emptied them). Off, nothing changes.
+- A UAT of stage 1 (`docs/uat/2026-12-12/`): a five-track song, every
+  plug-in apart (XO, Pianoteq, Serum, Apple's synth and effects), built by
+  an agent; it cancels against the same song in Kalibre. Pianoteq 9.2.1
+  stopped Kalibre in Kalibre's process, twice; apart it played.
+- Plug-ins apart: a program renamed shows the name the plug-in kept (some
+  don't take a new one), as in Kalibre; found by CI on the new programs test.
+
 ## 11 December 2026
 
 - Windows builds again: Kalibre's own VST3 hosting named JUCE's `Rectangle`

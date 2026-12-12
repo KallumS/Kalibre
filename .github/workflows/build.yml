@@ -36,6 +36,14 @@ jobs:
           sudo apt-get install -y ninja-build libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libxi-dev \
             libgl1-mesa-dev ladspa-sdk xvfb
+          # A JACK server for the tests of Kalibre's own JACK (0193, layer 6): each starts one of its own.
+          echo "jackd2 jackd/tweak_rt_limits boolean false" | sudo debconf-set-selections
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y jackd2
+          # ALSA's MIDI sequencer, for the tests of Kalibre's own MIDI (0193, layer 6):
+          # its kernel module, from the extra modules if the kernel doesn't have it.
+          # Without it those tests say so and stop.
+          sudo modprobe snd-seq-dummy || { sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe snd-seq-dummy; } || true
+          if [ -e /dev/snd/seq ]; then sudo chmod 666 /dev/snd/seq; ls -l /dev/snd/seq; else echo "no ALSA sequencer"; fi
       - name: Core tests (no JUCE)
         run: |
           cmake -B build-core -G Ninja -DKALIBRE_BUILD_APP=OFF -DCMAKE_BUILD_TYPE=Release
@@ -81,6 +89,14 @@ jobs:
           sudo apt-get install -y ninja-build g++-12 libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libxi-dev \
             libgl1-mesa-dev ladspa-sdk xvfb
+          # A JACK server for the tests of Kalibre's own JACK (0193, layer 6): each starts one of its own.
+          echo "jackd2 jackd/tweak_rt_limits boolean false" | sudo debconf-set-selections
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y jackd2
+          # ALSA's MIDI sequencer, for the tests of Kalibre's own MIDI (0193, layer 6):
+          # its kernel module, from the extra modules if the kernel doesn't have it.
+          # Without it those tests say so and stop.
+          sudo modprobe snd-seq-dummy || { sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe snd-seq-dummy; } || true
+          if [ -e /dev/snd/seq ]; then sudo chmod 666 /dev/snd/seq; ls -l /dev/snd/seq; else echo "no ALSA sequencer"; fi
       - name: Configure
         run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc-12 -DCMAKE_CXX_COMPILER=g++-12
       - name: Build
@@ -89,6 +105,24 @@ jobs:
         run: ./build/KalibreTests
       - name: App tests
         run: xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreAppTests_artefacts/Release/KalibreAppTests
+      - name: App tests, Kalibre's own way
+        # The parity aim (0191): every app test again with Kalibre's own way switched on,
+        # plug-ins apart, Kalibre's own hosting and its own graph (0193). Recorded, not yet blocking: the switches
+        # stay off by default until this is green on all three (docs/framework/README.md).
+        continue-on-error: true
+        env:
+          KALIBRE_PLUGINS_APART: all
+          KALIBRE_OWN_HOSTING: vst3
+          KALIBRE_OWN_GRAPH: "on"
+        run: |
+          set -o pipefail
+          xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreAppTests_artefacts/Release/KalibreAppTests 2>&1 | tee own-way.log
+      - name: Kalibre's own way, summed up
+        if: always()
+        shell: bash
+        run: |
+          { echo "### App tests with Kalibre's own way (plug-ins apart, own hosting, own graph)"; echo '```';
+            grep -aE "^FAIL|failure\(s\)|tests passed" own-way.log | head -60 || echo "no log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Benchmark (0191, docs/framework/benchmark.md)
         # Recorded, not yet judged: a shared runner's numbers wander (docs/framework/benchmark.md).
         continue-on-error: true
@@ -143,6 +177,24 @@ jobs:
         run: ./build/KalibreTests
       - name: App tests
         run: ./build/KalibreAppTests_artefacts/Release/KalibreAppTests
+      - name: App tests, Kalibre's own way
+        # The parity aim (0191): every app test again with Kalibre's own way switched on,
+        # plug-ins apart, Kalibre's own hosting and its own graph (0193). Recorded, not yet blocking: the switches
+        # stay off by default until this is green on all three (docs/framework/README.md).
+        continue-on-error: true
+        env:
+          KALIBRE_PLUGINS_APART: all
+          KALIBRE_OWN_HOSTING: vst3,au
+          KALIBRE_OWN_GRAPH: "on"
+        run: |
+          set -o pipefail
+          ./build/KalibreAppTests_artefacts/Release/KalibreAppTests 2>&1 | tee own-way.log
+      - name: Kalibre's own way, summed up
+        if: always()
+        shell: bash
+        run: |
+          { echo "### App tests with Kalibre's own way (plug-ins apart, own hosting, own graph)"; echo '```';
+            grep -aE "^FAIL|failure\(s\)|tests passed" own-way.log | head -60 || echo "no log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Benchmark (0191, docs/framework/benchmark.md)
         continue-on-error: true
         run: |
@@ -218,9 +270,88 @@ jobs:
           }
       - name: Core tests
         run: .\build\KalibreTests.exe
+      - name: A virtual sound card, for the tests of Kalibre's own WASAPI (0193, layer 6)
+        # GitHub's Windows machines have no sound device. VB-CABLE (VB-Audio's free virtual
+        # cable: what's played into "CABLE Input" comes back on "CABLE Output"), downloaded from
+        # VB-Audio's own site and installed only if its driver's signature checks out. If it
+        # can't be, the WASAPI tests say there's no device and the build goes on.
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zip = "$env:RUNNER_TEMP\vbcable.zip"; $dir = "$env:RUNNER_TEMP\vbcable"
+          Invoke-WebRequest -Uri "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip" -OutFile $zip
+          Write-Host "SHA-256:" (Get-FileHash $zip -Algorithm SHA256).Hash
+          Expand-Archive $zip -DestinationPath $dir -Force
+          Get-ChildItem $dir | Format-Table Name, Length | Out-String | Write-Host
+          # Microsoft's devcon, from the Windows Driver Kit on the machine, makes the device.
+          $devcon = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Tools" -Recurse -Filter devcon.exe -ErrorAction SilentlyContinue |
+                    Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+          if (-not $devcon) { throw "devcon (Windows Driver Kit) isn't on this machine" }
+          function Installed {
+            $d = @(Get-PnpDevice -Class MEDIA -ErrorAction SilentlyContinue | Where-Object { $_.HardwareID -contains "VBAudioVACWDM" })
+            $d | Format-Table Status, FriendlyName | Out-String | Write-Host
+            return ($d.Count -gt 0) -and -not ($d | Where-Object { $_.Status -ne "OK" })
+          }
+          # The driver's signed catalog, named in its .inf, checked before anything is installed.
+          function Checked ($inf, $signer) {
+            $name = (Select-String -Path "$dir\$inf" -Pattern '^\s*CatalogFile[^=]*=\s*(\S+)' | Select-Object -First 1).Matches[0].Groups[1].Value
+            $sig = Get-AuthenticodeSignature "$dir\$name"
+            Write-Host "${name}: $($sig.Status), $($sig.SignerCertificate.Subject)"
+            if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch $signer) { throw "$name isn't signed by $signer" }
+            return $sig
+          }
+          # The Windows 10 driver, signed by Microsoft; Windows Server may refuse it, then the
+          # Windows 7 one, signed by VB-Audio (its certificate trusted only once the signature checks out).
+          $null = Checked "vbMmeCable64_win10.inf" "Microsoft"
+          & $devcon.FullName install "$dir\vbMmeCable64_win10.inf" VBAudioVACWDM | Out-Host
+          if (-not (Installed)) {
+            & $devcon.FullName remove VBAudioVACWDM | Out-Host
+            $sig = Checked "vbMmeCable64_win7.inf" "VB-Audio|Vincent Burel"
+            $cer = "$env:RUNNER_TEMP\vbaudio.cer"
+            [IO.File]::WriteAllBytes($cer, $sig.SignerCertificate.Export("Cert"))
+            certutil -addstore "TrustedPublisher" $cer | Out-Host
+            & $devcon.FullName install "$dir\vbMmeCable64_win7.inf" VBAudioVACWDM | Out-Host
+            if (-not (Installed)) { throw "VB-CABLE didn't install" }
+          }
+          foreach ($svc in "AudioEndpointBuilder", "Audiosrv") { Set-Service $svc -StartupType Automatic; Restart-Service $svc -Force }
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status | Out-String | Write-Host
       - name: App tests
         timeout-minutes: 25
-        run: .\build\KalibreAppTests_artefacts\Release\KalibreAppTests.exe
+        shell: pwsh
+        # The own-hosting tests keep the plug-in windows' pictures they compare.
+        run: |
+          New-Item -ItemType Directory -Force -Path own-pictures | Out-Null
+          $env:KALIBRE_OWN_PICTURES = "$PWD\own-pictures"
+          .\build\KalibreAppTests_artefacts\Release\KalibreAppTests.exe
+          exit $LASTEXITCODE
+      - name: App tests, Kalibre's own way
+        # The parity aim (0191): every app test again with Kalibre's own way switched on,
+        # plug-ins apart, Kalibre's own hosting and its own graph (0193). Recorded, not yet blocking: the switches
+        # stay off by default until this is green on all three (docs/framework/README.md).
+        continue-on-error: true
+        timeout-minutes: 25
+        shell: pwsh
+        env:
+          KALIBRE_PLUGINS_APART: all
+          KALIBRE_OWN_HOSTING: vst3
+          KALIBRE_OWN_GRAPH: "on"
+        run: |
+          .\build\KalibreAppTests_artefacts\Release\KalibreAppTests.exe 2>&1 | Tee-Object -FilePath own-way.log
+          exit $LASTEXITCODE
+      - name: Kalibre's own way, summed up
+        if: always()
+        shell: bash
+        run: |
+          { echo "### App tests with Kalibre's own way (plug-ins apart, own hosting, own graph)"; echo '```';
+            grep -aE "^FAIL|failure\(s\)|tests passed" own-way.log | head -60 || echo "no log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: own-hosting-pictures-Windows
+          path: own-pictures
+          if-no-files-found: ignore
       - name: Benchmark (0191, docs/framework/benchmark.md)
         continue-on-error: true
         timeout-minutes: 15

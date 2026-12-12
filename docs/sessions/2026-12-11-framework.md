@@ -410,3 +410,163 @@ in `Tests/App/TestAra.cpp` on the Mac.
 - Found, not changed: the engine binds ARA after preparing the plug-in,
   and ends a session while it's prepared. ARA forbids both. Check by hand
   with Melodyne.
+
+## 12 December: CI first, then layer 7 built
+
+CI fixed first (the musician's ask): Windows' `Rectangle` (merged in #64);
+on Linux the own-hosted window held as JUCE's hosting holds it, and put
+back where Kalibre shows it when it moves; the window test's backdrop with
+room for the window made bigger; the test in a helper waiting for it to
+be drawn. Work goes on `claude/framework-stage-1-layer-7` (#65).
+
+**Layer 7 as built** (0192, "Layer 7 as built"): not the design above.
+Forwarding ~60 ARA calls both ways, each with its own threads, was the
+most fragile thing in stage 1, and a hang in it would be Kalibre's. Kalibre
+already keeps everything an ARA session needs in its own model, so the
+session itself runs in the helper (the same `AraHost` code), and Kalibre
+sends it an `AraLayout` (the track's clips, tempo and bars) on the control
+line when the song changes. Back come readiness, news (a counter) and the
+archive. Still Kalibre's own, no draft. Given up: nothing the musician
+sees; Kalibre can't call the plug-in's ARA interface itself (it never did).
+The bind-while-prepared bug is fixed on the way: the session binds, and
+ends, with the plug-in stopped (`WhilePluginStopped`; ending, in Kalibre's
+process too, from the audit below).
+
+**The parity list's "not yet"s, each tested both ways** (`TestApartPlugins.cpp`):
+freezing a track; a plug-in that can't be opened, its words; programs; a
+knob the plug-in turns itself; last touched and MIDI learn; a file dropped
+on its window (the Mac); sideways swipes (Kalibre's side). Two were built
+for it: `wire::Op::DropFile` (the helper drops it on the plug-in's own
+view) and swipes passed from the helper (`wire::Window::swipes`, the Mac's
+events watched in the helper as in Kalibre; elsewhere its wheel). Kalibre
+Test Plugin takes a dropped file into its state, for the test.
+
+**CI both ways**: every app test runs a second time with
+`KALIBRE_PLUGINS_APART=all` and `KALIBRE_OWN_HOSTING` on all three systems,
+not blocking yet; its failures go to the run's summary.
+
+### The audit of layers 1 to 7
+
+An independent read of the docs against the code found, and these were fixed
+with a test each: a control call made after one that missed its deadline
+could have the late answer land over its request (it now waits for it,
+`Caller::catchUp`); a hung ARA helper held Kalibre's window 2 s in every
+2.05 s (it's now asked at most every 2 s, for 0.25 s); Load Again lost an
+ARA plug-in's edits made since the last save; the helper released its
+plug-in, or joined it to ARA, while a block might still be playing (it
+now waits, `stop()`), and Kalibre's process ended a session with the
+plug-in playing. Also: the helper checks the channel is Kalibre's own
+(magic and version); the MIDI a plug-in answers with never grows its buffer
+on the audio thread; the pages' stale lines.
+
+### The UAT
+
+A five-track song with every plug-in apart, in a Release build:
+[`docs/uat/2026-12-12/`](../uat/2026-12-12/README.md). Everything played
+and cancelled against the same song in Kalibre (Serum aside: it starts at
+a random phase). Pianoteq 9.2.1 aborted Kalibre twice in Kalibre's process
+as the next track was added, and never apart: to try by hand.
+
+### Stage 2, layer 2 begun
+
+Behind `KALIBRE_OWN_GRAPH`: JUCE's graph is never prepared, so it only
+holds the nodes and connections; `ParallelGraph` prepares each node when
+JUCE's graph would have and plays every block (no handover block). Proved
+here, on the Mac, by two new tests: the same prepare and release steps both
+ways, and a busy song rendered sample for sample the same. CI's "own way"
+pass now runs every app test with it too. Then the rest of layer 2: Kalibre
+holds the parts and connections itself (`GraphNode`; a test runs the same
+add, connect and take-out steps both ways and they agree line for line),
+and a new plan takes on the delay lines, so a part added while playing
+isn't heard (with JUCE's graph the test heard it at full scale). Five
+"own graph" tests pass on the Mac. To read on CI: the own-way pass with it
+on.
+
+Then layer 3, measured first (KalibreBench `--changes`, new: a moved note
+and fader beside the added track, at 128 and 2,000 tracks). The time went
+on writing the wiring out as text (17 ms at 2,000 tracks, every change),
+making every track's data again (5 ms), and the graph's ten-a-second check,
+text too (10 ms). Now numbers, and a track's data made again only when
+something it's made from changed. A note moved at 2,000 tracks: 25 ms to
+5 ms. JUCE's graph took 11.4 s to add a track there (it rebuilds itself
+twice for each plug-in); Kalibre's own, 26 ms. Two "quick changes" tests:
+which tracks a change remakes (they failed on the old engine: every change
+remade all of them), and a song changed ten times rendering the same as
+one loaded fresh. CI also caught two of mine: Linux wanted `<cstddef>` in
+`Graph.h`, and the file-drop test read the plug-in's state wrongly (the
+drop itself worked). Then layer 4 (asked: "run the rest of the layers for stage 2"): profiled
+the automated song (KalibreBench `--automation`, new): the lanes' search
+for their place every sample was the biggest thing in it, more than the
+synth. Now read on from where they were (a core test: the same to the
+bit), and a plug-in's values only at its pieces' starts: 47.5% to 31% of
+real time. Modulators glide through the block in pieces (a test: a 4 Hz
+LFO's jump 0.033 to 0.001; it failed first). Then CI's Linux run showed
+Kalibre's own VST3 window apart blank where JUCE's drew: it attached only
+once its holder showed; now as soon as the holder's window exists, as JUCE's
+does. Then layer 5: a test counting every allocation on the audio thread
+(the Mac allocator's logger) while a busy song plays: none, but with a
+burst of 2,000 controller moves in a block, 10 (MIDI buffers growing).
+Now each track's room is made from its song beforehand (`kf::events`, new,
+with its page), passed down the plan and to plug-ins in pieces; past it,
+left out and counted. Both ways: none, nothing left out. (On this Mac the
+plug-in scan tests time out: they open the musician's installed plug-ins
+too; not from this change.) Then layer 6, begun with the Mac:
+`kf::coreaudio` and a device kind for JUCE's manager behind
+`KALIBRE_OWN_DEVICES`; tested against JUCE's on this Mac (speakers and
+microphone: same names, rates, sizes; 188 blocks a second at 256, latency
+1,364 both ways, workgroup on). Still to do in layer 6: listed in 0193.
+
+12 December, after it ("carry on with the rest of layer 6"): on the Mac, an
+input on another device joined as JUCE joins it (the speakers and the
+microphone: latency 1,800 in and 1,289 out, as JUCE's), devices followed in
+and out and a rate changed elsewhere followed (a private stand-in device
+unplugged while playing: quiet, told once, off the list, and the device
+manager moved to the speakers); then CoreMIDI (`kf::coremidi`: the same 5
+inputs and 4 outputs by the same names and identifiers as JUCE's, 12 kinds
+of message heard whole beside JUCE's input, a 300-byte system exclusive
+among them, clock held by CoreMIDI to within 0.13 ms), the engine, sync and
+surfaces through it with the switch on; sync and surface tests still pass.
+Then Linux, built and tested on CI only (no Linux here): `kf::alsa` and
+`kf::jack`, their tests making an ALSA test device and a JACK server of
+their own. Windows (WASAPI) waits: CI's Windows machines have no sound
+device to test it on. One device test failed once on this Mac right after a
+build, and passed in four runs after; and CI's macOS once had "ARA apart"
+0.127 apart on reopening (stage 1; not seen again).
+
+Then the rest of stage 2 (the musician: "a virtual sound card on CI", then
+"finish up everything for stage 2"): `kf::wasapi`, with CI's Windows job
+installing VB-CABLE so it can be played and heard; `kf::winmidi` and
+`kf::alsamidi`, the MIDI tests moved to `TestOwnMidi.cpp` to run on all
+three systems (7 pass on this Mac). Windows and Linux are built and tested
+on CI only. CI's runs for c0e44b4 showed two real faults, both fixed: on
+Linux a crashed helper's core dump kept Kalibre from hearing of the crash
+for 4.9 s (helpers now ask for none), and the audio-thread test's own
+counter could recurse and crash ("Bus error" on CI's Mac). Two timing
+tests (a hung helper at 8.65 ms on CI's Mac, against 5) and one Linux
+picture test failed. The picture test's "drawn" picture on JUCE's side was
+a file browser left open on CI's screen by another test (`file:///tmp/`),
+not the plug-in: the test now counts only a picture showing the test
+plug-in. Which test leaves that browser open isn't found yet (something
+revealing a file in /tmp). On this Mac the same test shows Kalibre's own
+hosting drawing the plug-in up to 4 shades in 255 off JUCE's, speckled:
+colour matching on the wide-colour screen (CI's Mac matches exactly); not
+seen, but not the same, so on stage 1's list.
+
+### Still open in stage 1
+
+- CLAP apart and AU apart have no test plug-in made by the build in a
+  helper (the test AU is registered only in Kalibre's process).
+- No test yet for typed keys passed back from a helper (Space plays), nor
+  for state versions and presets apart.
+- `triggerAsyncUpdate` on the audio thread when a helper's latency
+  changes or it goes (rare; JUCE posts a message under a lock).
+- Kalibre's own hosting doesn't do ARA yet (JUCE's does, apart or not).
+- Speed at small blocks (below).
+
+### To try on the Mac (layer 7)
+
+1. With `KALIBRE_PLUGINS_APART=all`: Melodyne on an audio track, Use ARA,
+   edit a note, save, close, open: the edit is there.
+2. The same, with the rack scrolled sideways by two fingers over Melodyne's
+   window.
+3. Kontakt apart: drop an .nki from the browser's Patches tab.

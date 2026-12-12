@@ -13,6 +13,11 @@
     What the plug-in keeps about its edits (Melodyne's notes) is stored in
     the project with the plug-in's own state, as an ARA archive.
 
+    A plug-in played apart (decision 0192, layer 7) has its session in its
+    helper: Kalibre works out the layout (AraLayout) and sends it; the
+    helper reads the recordings itself and answers the plug-in's ARA calls
+    there, so nothing in Kalibre waits on a plug-in's analysis or its crash.
+
     Built only when Kalibre is configured with KALIBRE_ARA (the ARA SDK is
     fetched then); otherwise every ARA plug-in works as an ordinary effect.
 */
@@ -25,9 +30,36 @@
 
 #include <functional>
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace kal
 {
+
+// What an ARA document holds for one track, worked out from the song: plain
+// data, so the same document can be made in a plug-in's helper (0192, layer 7).
+struct AraLayout
+{
+    struct Tempo { double seconds = 0, quarters = 0; };
+    struct Bar { int numerator = 4, denominator = 4; double quarters = 0; };
+    struct Region
+    {
+        juce::int64 clip = 0;
+        std::string file;   // the recording's whole path
+        double startInModification = 0, durationInModification = 0, startInPlayback = 0, duration = 0;
+    };
+    std::vector<Tempo> tempos;
+    std::vector<Bar> bars;
+    std::string trackName;
+    std::vector<Region> regions;
+
+    void write (juce::OutputStream&) const;
+    static AraLayout read (juce::InputStream&);
+};
+
+AraLayout araLayoutOf (const Project&, const Track&, const juce::File& projectFolder);
+
+using WhilePluginStopped = std::function<void (std::function<void()>)>;
 
 class AraSession
 {
@@ -37,10 +69,12 @@ public:
     // True once the plug-in has agreed to ARA and the document is made.
     virtual bool ready() const = 0;
 
-    // Makes the document match the track's audio clips (message thread).
+    // Makes the document match the track's audio clips (message thread), when they've changed.
     // `whilePluginStopped` runs a change with the plug-in unprepared, as ARA asks.
-    virtual void update (const Project&, const Track&, const juce::File& projectFolder,
-                         const std::function<void (std::function<void()>)>& whilePluginStopped) = 0;
+    void update (const Project&, const Track&, const juce::File& projectFolder, const WhilePluginStopped&);
+
+    // The document made to hold `layout` (what update does once it has worked it out).
+    virtual void apply (const AraLayout&, const WhilePluginStopped&) = 0;
 
     // The plug-in's ARA archive (base64), for saving with the project.
     virtual std::string archive() = 0;
@@ -48,12 +82,23 @@ public:
     // How many times the plug-in has told Kalibre something changed (its analysis,
     // its content): it tells Kalibre when Kalibre asks for its news, several times a second.
     virtual int heard() const = 0;
+
+private:
+    juce::MemoryBlock applied;   // the layout last applied, as bytes
 };
 
 bool araAvailable();
 
 // Starts ARA with a plug-in that offers it. `archive` restores its edits;
-// `onReady` is called on the message thread when the document exists.
-std::unique_ptr<AraSession> startAra (juce::AudioPluginInstance&, const std::string& archive, std::function<void()> onReady);
+// `onReady` is called on the message thread when the document exists. The plug-in
+// is joined to it while stopped (`whilePluginStopped`, if it's playing), as ARA asks.
+// A plug-in apart (PluginApart) gets its session in its helper (0192, layer 7).
+std::unique_ptr<AraSession> startAra (juce::AudioPluginInstance&, const std::string& archive, std::function<void()> onReady,
+                                      WhilePluginStopped whilePluginStopped = {});
+
+// The session in the plug-in's own process (the helper's, or Kalibre's): what startAra
+// gives a plug-in that isn't apart.
+std::unique_ptr<AraSession> startAraHere (juce::AudioPluginInstance&, const std::string& archive, std::function<void()> onReady,
+                                          WhilePluginStopped whilePluginStopped = {});
 
 } // namespace kal

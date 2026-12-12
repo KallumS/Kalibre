@@ -1264,6 +1264,36 @@ private:
 class RunLoop {};
 #endif
 
+#if JUCE_LINUX || JUCE_BSD
+// What holds the plug-in's window on Linux: an XEmbed set as JUCE's hosting
+// sets it (VST3PluginWindow), not as CLAP's. Kalibre keeps the size; when the
+// plug-in moves or resizes its window, the holder is put back where Kalibre
+// shows it. CLAP's lets the plug-in resize it and so never puts it back: a
+// window moved inside Kalibre after it opened was drawn where it had been.
+class X11Holder final : public clap::NativeHost
+{
+public:
+    Component& component() override { return embed; }
+    void* handle() override { return nullptr; }
+    unsigned long x11Window() override { return embed.getHostWindowID(); }
+    const char* api() const override { return "x11"; }
+
+private:
+    XEmbedComponent embed { XEmbedComponentOptions {}.withWantsKeyboardFocus (true)
+                                                     .withAllowForeignWidgetToResizeComponent (false)
+                                                     .withIgnoreXembedMapped() };
+};
+#endif
+
+std::unique_ptr<clap::NativeHost> makeHolder()
+{
+   #if JUCE_LINUX || JUCE_BSD
+    return std::make_unique<X11Holder>();
+   #else
+    return clap::makeNativeHost();
+   #endif
+}
+
 //==============================================================================
 // The plug-in's own window, inside Kalibre's (in the lower zone, or its
 // helper's): its view given the native view each system has, sized in the
@@ -1273,7 +1303,7 @@ class Window final : public AudioProcessorEditor, public IPlugFrame, public RunL
 {
 public:
     Window (Instance& owner, IPtr<IPlugView> v)
-        : AudioProcessorEditor (owner), ComponentMovementWatcher (this), view (std::move (v)), native (clap::makeNativeHost())
+        : AudioProcessorEditor (owner), ComponentMovementWatcher (this), view (std::move (v)), native (makeHolder())
     {
         setSize (10, 10);
         setOpaque (true);
@@ -1325,6 +1355,7 @@ public:
         const auto logical = toKalibre (*size);
         setSize (logical.getWidth(), logical.getHeight());
         native->component().setSize (logical.getWidth(), logical.getHeight());
+        updateHolder();
         // Answered with the size it has now, as the standard's workflow asks.
         auto now = toPlugin (getLocalBounds());
         if (now.getWidth() != before.getWidth() || now.getHeight() != before.getHeight() || ! inOnSize)
@@ -1385,7 +1416,11 @@ private:
     using ComponentMovementWatcher::componentMovedOrResized;
     void componentMovedOrResized (bool, bool wasResized) override
     {
-        if (inResize || ! wasResized || getTopLevelComponent()->getPeer() == nullptr) return;
+        if (inResize || getTopLevelComponent()->getPeer() == nullptr) return;
+        // Moved inside Kalibre (the rack scrolled, the lower zone reshaped): on
+        // Linux the holder's X window isn't told by JUCE, so it's put back here,
+        // or the plug-in is drawn where it was when it opened.
+        if (! wasResized) { updateHolder(); return; }
         if (view->canResize() == kResultTrue)
         {
             const auto wanted = toPlugin (getLocalBounds());
@@ -1429,7 +1464,10 @@ private:
         void* parent = holder.isShowing() ? native->handle() : nullptr;
         const auto type = kPlatformTypeHWND;
        #else
-        void* parent = holder.isShowing() ? (void*) (uintptr_t) native->x11Window() : nullptr;
+        // As soon as the holder's X window is there (it's made with the holder), as JUCE's
+        // hosting attaches: waiting until it showed, a window shown in a way that told this
+        // too early was never attached, and the plug-in stayed blank (CI, Linux, apart).
+        void* parent = (void*) (uintptr_t) native->x11Window();
         const auto type = kPlatformTypeX11EmbedWindowID;
        #endif
         if (parent == nullptr) return;
@@ -1437,6 +1475,18 @@ private:
         if (auto* peer = getPeer()) nativeScale = (float) peer->getPlatformScaleFactor();
         if (scale != nullptr) contentScale();
         else resizeToFit();
+        updateHolder();   // as JUCE's hosting does once attached
+    }
+
+    // The holder's native window put where the holder is now, as JUCE's
+    // hosting does after the plug-in resizes itself.
+    void updateHolder()
+    {
+       #if JUCE_WINDOWS
+        if (auto* h = dynamic_cast<HWNDComponent*> (&native->component())) h->updateHWNDBounds();
+       #elif JUCE_LINUX || JUCE_BSD
+        if (auto* e = dynamic_cast<XEmbedComponent*> (&native->component())) e->updateEmbeddedBounds();
+       #endif
     }
 
     void contentScale()

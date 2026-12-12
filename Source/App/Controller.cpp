@@ -462,7 +462,10 @@ void Controller::loadPluginsAgain()
         auto* stand = dynamic_cast<PluginApart*> (engine.instance (id));
         if (stand == nullptr || ! stand->hasGone()) continue;   // gone from the song, or loaded again since
         if (auto* d = project.device (id))
+        {
             if (auto s = engine.stateOf (id); ! s.empty()) d->state = s;   // the settings last kept
+            if (auto a = engine.araStateOf (id); ! a.empty()) d->araState = a;   // and its ARA edits (Melodyne's)
+        }
         again.push_back ({ id, stand->changedSinceKept() });
         engine.remake (id);
     }

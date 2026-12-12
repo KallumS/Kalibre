@@ -47,6 +47,7 @@ public:
     virtual void resize (int width, int height, juce::OutputStream& answer) = 0; // the size it took
     virtual void scale (float, juce::OutputStream& answer) = 0;
     virtual void picture (juce::OutputStream& answer) = 0;                     // a PNG of it as shown
+    virtual juce::AudioProcessorEditor& shown() = 0;                           // the plug-in's own window
 };
 
 // Each system's own (PluginApartWindowMac.mm on the Mac; PluginApartWindow.cpp elsewhere).

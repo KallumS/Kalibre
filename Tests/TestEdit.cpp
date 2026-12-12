@@ -1,3 +1,4 @@
+#include <random>
 #include "Check.h"
 #include "Edit.h"
 
@@ -203,6 +204,42 @@ TEST ("automation: values between points, steps and curves")
     edit::writeValue (lane, PPQ, PPQ * 3, 0.25);
     CHECK_EQ (lane.points.size(), size_t (3));
     CHECK (std::abs (edit::valueAt (lane, PPQ * 3, 0) - 0.25) < 1e-9);
+}
+
+TEST ("automation (0193, layer 4): a lane read on from where it was gives exactly the value read afresh, however the song moves")
+{
+    // Lanes made by chance: steps, curves, points on the same tick, one point, none.
+    std::mt19937 rng (193);
+    std::uniform_real_distribution<double> unit (0.0, 1.0);
+    int differ = 0, reads = 0;
+    for (int round = 0; round < 200; ++round)
+    {
+        AutomationLane lane;
+        const int count = round % 7 == 0 ? (int) (rng() % 3) : 2 + (int) (rng() % 60);
+        Tick at = (Tick) (rng() % (PPQ * 2));
+        for (int i = 0; i < count; ++i)
+        {
+            AutoPoint pt { at, unit (rng), rng() % 3 == 0 ? unit (rng) * 2.0 - 1.0 : 0.0, rng() % 5 == 0 };
+            lane.points.push_back (pt);   // kept in order; some on the same tick
+            at += rng() % 4 == 0 ? 0 : (Tick) (1 + rng() % (PPQ * 2));
+        }
+        // Played on, sample by sample, with jumps back (the loop, a locate) and forward.
+        size_t hint = 0;
+        double tick = -(double) PPQ;
+        for (int i = 0; i < 4000; ++i)
+        {
+            const auto r = rng() % 1000;
+            if (r == 0) tick = unit (rng) * (double) (at + PPQ);            // a jump anywhere
+            else if (r == 1) tick = -unit (rng) * PPQ;                        // before the start
+            else tick += unit (rng) * (r < 900 ? 2.0 : 300.0);               // a sample, or a block's worth
+            const double fresh = edit::valueAtTicks (lane, tick, 0.37);
+            const double onwards = edit::valueAtTicks (lane, tick, 0.37, hint);
+            ++reads;
+            if (fresh != onwards) ++differ;   // the same to the last bit
+        }
+    }
+    CHECK_EQ (differ, 0);
+    CHECK_EQ (reads, 800000);
 }
 
 TEST ("undo: one step per push, redo after undo")

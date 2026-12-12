@@ -38,11 +38,8 @@ void SyncDevices::configure (const ControlSettings& s)
     toNetwork = false;
     for (auto& id : s.clockOut)
         if (id == networkmidi::portId) toNetwork = true;   // Kalibre's own session (0129)
-        else if (auto out = MidiOutput::openDevice (String (id)))
-        {
-            out->startBackgroundThread();
+        else if (auto out = ownmidi::openOutput (String (id)))   // Kalibre's own or JUCE's (0193, layer 6)
             outputs.push_back (std::move (out));
-        }
     followId = String (s.followClock);
     follower.reset();
     mtcId = String (s.followMtc);

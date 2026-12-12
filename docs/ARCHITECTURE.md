@@ -183,7 +183,11 @@ performance core, each as soon as what feeds it is done (0078).
 - Automation is drawn sample by sample by the track's Source, which plays
   before everything it moves (0089). A plug-in's block is cut into pieces at
   its lanes' points by `TimedPlugin`; anything that adds automation reads the
-  Source's ticks (`ticksFor`, with its delay), never once a block.
+  Source's ticks (`ticksFor`, with its delay), never once a block. Lanes
+  are read on from where they were (`edit::valueAtTicks` with a hint the
+  Data keeps, stage 2 layer 4); a plug-in's values only where its pieces
+  start. A modulator glides its plug-in parameters through the block in the
+  same pieces (`TrackSource::glide`), not one jump a block.
 - At most 5000 tracks (`edit::maxTracks`, 0175), checked in `Controller::apply` (0088): a change that
   adds tracks some other way (a script, opening a file) checks too.
 - A gesture is one `Controller::apply` (one undo step). A tool's drag that shows its change as it goes ends in `Controller::applyLive` (0092).

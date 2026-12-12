@@ -397,12 +397,23 @@ public:
         AutomationLane lane;
         juce::AudioProcessorParameter* param = nullptr;
         TimedPlugin* host = nullptr;   // the plug-in's wrapper, which cuts its blocks where the lane says (0089)
+        mutable size_t hint = 0;       // where it was last read: the audio thread's own (layer 4)
+        mutable int curve = -1;        // which of its host's curves it drew this block
+    };
+
+    // A send's level lane, and the send it moves.
+    struct SendLane
+    {
+        AutomationLane lane;
+        SendGain* send = nullptr;
+        mutable size_t hint = 0;
     };
 
     struct ModulatorRun
     {
         Modulator mod;
         std::vector<juce::AudioProcessorParameter*> params;   // one per target
+        std::vector<TimedPlugin*> hosts;                      // each target's plug-in's wrapper: it glides there (layer 4)
         std::vector<float> bases;                             // where each sat before modulation
         std::atomic<float>* followLevel = nullptr;            // the followed track's level
     };
@@ -414,7 +425,10 @@ public:
         std::vector<ParamLane> params;
         bool hasVolume = false, hasPan = false, hasMute = false;
         AutomationLane volume, pan, mute;
-        std::vector<std::pair<AutomationLane, SendGain*>> sends;   // send levels, automated
+        // Where each was last read (stage 2, layer 4): read on from there, block after
+        // block, not searched for again each sample. Only the audio thread touches them.
+        mutable size_t volumeHint = 0, panHint = 0, muteHint = 0;
+        std::vector<SendLane> sends;   // send levels, automated
         std::vector<ModulatorRun> modulators;
         TempoMap tempo;
         bool audible = true;          // false when muted: notes still stop cleanly
@@ -427,6 +441,10 @@ public:
     };
 
     Swap<Data> data;
+    // The MIDI room this track's source needs in a block, in bytes, from the busiest
+    // stretch of its song (stage 2, layer 5): set with its data, read by the graph.
+    std::atomic<int> midiRoom { 0 };
+    std::atomic<int> midiDropped { 0 };   // messages left out for want of room (tests, the window)
 
     // Recording (message thread starts and stops; audio thread writes).
     // Its writing thread runs only once it records (thousands of tracks, 0175): none idle.
@@ -512,6 +530,7 @@ private:
     double secondsAt (juce::int64 sample) const;
     const std::vector<double>& ticksFor (const Data&, int delay, int n);
     std::uint32_t drawn = 0;
+    bool glide (TimedPlugin*, juce::AudioProcessorParameter&, float to, int n);
     void drawAutomation (const Data&, int samples);
 
     std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> writer;

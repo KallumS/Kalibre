@@ -1,5 +1,8 @@
 #include "Engine.h"
 #include "Folders.h"
+#include "OwnAudioDevice.h"
+#include "OwnMidi.h"
+#include "Events.h"
 #include "PluginApartWorkgroup.h"
 
 #include <unordered_map>
@@ -72,6 +75,8 @@ Engine::Engine (PluginManager& pm) : pluginManager (pm)
     networkmidi::setReceiver ([this] (const MidiMessage& m) { incoming (networkmidi::portId, m); });
     graph.setPlayHead (this);
     // The hardware insert shares the interface's bus: one at a time (decision 0078).
+    graph.midiRoomOf = [] (AudioProcessor& p) { auto* s = dynamic_cast<TrackSource*> (&p); return s != nullptr ? s->midiRoom.load() : 0; };
+    graph.madeMidiRoom = [] (AudioProcessor& p, int room) { if (auto* t = dynamic_cast<TimedPlugin*> (&p)) t->makeMidiRoom (room); };
     graph.runsAlone = [] (AudioProcessor& p)
     {
         if (auto* t = dynamic_cast<TimedPlugin*> (&p)) return dynamic_cast<HardwareInsert*> (&t->plugin()) != nullptr;
@@ -99,6 +104,7 @@ Engine::~Engine()
     stopTimer();
     deviceManager.removeAudioCallback (this);
     deviceManager.removeMidiInputDeviceCallback ({}, this);
+    ownMidiInputs.reset();
     player.setProcessor (nullptr);
     araSessions.clear();
     for (auto& [id, node] : allDevices)
@@ -110,11 +116,28 @@ String Engine::startAudio (bool withInputs)
 {
     auto settingsFile = kf::folders::support().getChildFile ("Audio.xml");
     std::unique_ptr<XmlElement> saved = parseXML (settingsFile);
+    // Kalibre's own devices (stage 2, layer 6), when asked for: one more kind in the
+    // manager, chosen over what Audio.xml last saved (the same devices by the same names).
+    const bool ownDevices = owndevices::wanted();
+    if (ownDevices)
+        for (auto& t : owndevices::makeTypes())
+            deviceManager.addAudioDeviceType (std::move (t));
     auto error = deviceManager.initialise (withInputs ? 2 : 0, 2, saved.get(), true);
+    if (const auto own = owndevices::ownTypeFor (deviceManager.getCurrentAudioDeviceType());
+        ownDevices && own != deviceManager.getCurrentAudioDeviceType())
+    {
+        auto setup = deviceManager.getAudioDeviceSetup();
+        deviceManager.setCurrentAudioDeviceType (own, true);
+        if (setup.outputDeviceName.isNotEmpty() || setup.inputDeviceName.isNotEmpty()) error = deviceManager.setAudioDeviceSetup (setup, true);
+    }
 
-    // Every MIDI keyboard plugged in is listened to.
-    for (auto& d : MidiInput::getAvailableDevices())
-        deviceManager.setMidiInputDeviceEnabled (d.identifier, true);
+    // Every MIDI keyboard plugged in is listened to: through Kalibre's own CoreMIDI
+    // when its own devices are asked for (0193, layer 6), each port by JUCE's identifier.
+    if (ownmidi::wanted())
+        ownMidiInputs = std::make_unique<ownmidi::Inputs> ([this] (const String& from, const MidiMessage& m) { incoming (from, m); });
+    else
+        for (auto& d : MidiInput::getAvailableDevices())
+            deviceManager.setMidiInputDeviceEnabled (d.identifier, true);
     // Every message comes here first: learned controllers, control surfaces and
     // sync are taken out; the rest is played into the tracks.
     deviceManager.addMidiInputDeviceCallback ({}, this);
@@ -544,7 +567,7 @@ void Engine::bury (Node::Ptr node)
 bool Engine::readyToGo (const Node& node, juce::uint32 buried, juce::uint32 now)
 {
     if (now - buried < 1500) return false;
-    if (node.getReferenceCount() > 1) return false;
+    if (node.stillHeld()) return false;   // by the graph, a plan, or JUCE's graph's last render
     if (auto* t = dynamic_cast<TimedPlugin*> (node.getProcessor()))
         if (t->plugin().getActiveEditor() != nullptr) return false;
     if (auto* p = node.getProcessor(); p != nullptr && p->getActiveEditor() != nullptr) return false;
@@ -827,8 +850,14 @@ void Engine::sync (const Project& project, Id live, const File& folder)
     {
         const auto p = playing.find (it->first);
         if (p != playing.end() && pluginOf (p->second) == araOwner[it->first]) { ++it; continue; }
+        // Ended with its plug-in stopped, as ARA asks (its regions leave the plug-in's renderers).
+        auto* owner = araOwner[it->first];
+        graph.suspendProcessing (true);
+        if (owner != nullptr) owner->releaseResources();
         araOwner.erase (it->first);
         it = araSessions.erase (it);
+        if (owner != nullptr) owner->prepareToPlay (rate, blockSize);
+        graph.suspendProcessing (false);
     }
     for (auto it = allDevices.begin(); it != allDevices.end();)
     {
@@ -855,38 +884,45 @@ void Engine::sync (const Project& project, Id live, const File& folder)
         return false;
     };
 
-    // The wiring, as text: rebuilt only when it changes.
-    String newShape;
-    newShape.preallocateBytes (all.size() * 160 + 256);   // thousands of tracks: no copy on each append (0175)
+    // The wiring, as numbers: rebuilt only when it changes. Each part after a mark of its
+    // own (no id or setting is ever one), so no two wirings give the same list. Numbers,
+    // not text: with thousands of tracks the text took longer than all the rest (layer 3).
+    std::vector<int64> newShape;
+    newShape.reserve (all.size() * 24 + 16);
+    constexpr int64 mark = std::numeric_limits<int64>::min();
+    struct M { enum : int64 { format = mark, source, trackStart, device, off, split, splitTo, send, trackEnd }; };
     const int busChannels = surround::channels (project.surround);
     const bool surroundMix = busChannels > 2;
     // Rendering one track (freeze, bounce, decision 0080): only it goes out, straight from its fader.
     const Id only = rendering ? renderOnlyTrack : 0;
-    newShape << "fmt" << busChannels << "/" << graph.getTotalNumOutputChannels() << (cue ? "cue" : "") << "only" << (int64) only << ";";
+    newShape.insert (newShape.end(), { M::format, busChannels, graph.getTotalNumOutputChannels(), cue ? 1 : 0, (int64) only });
     for (auto* t : all)
     {
         if (t->sourceDevice != 0)
             if (auto it = deviceNodes.find (t->sourceDevice); it != deviceNodes.end() && it->second)
-                newShape << "src" << (int64) t->sourceDevice << ":" << t->sourcePair << ":" << (int64) it->second->nodeID.uid << ";";
-        newShape << (int64) t->id << ":" << (int) t->kind << ":" << (int64) lookup.outputOf (t->id) << ":" << (t->id == live ? 1 : 0)
-                 << (t->armed ? "a" + String ((int) t->armFor) : String()) << (int) t->monitor << "/" << t->input.audioChannel << "[";
+                newShape.insert (newShape.end(), { M::source, (int64) t->sourceDevice, t->sourcePair, (int64) it->second->nodeID.uid });
+        newShape.insert (newShape.end(), { M::trackStart, (int64) t->id, (int) t->kind, (int64) lookup.outputOf (t->id), t->id == live ? 1 : 0,
+                                           t->armed ? 1 : 0, t->armed ? (int) t->armFor : 0, (int) t->monitor, t->input.audioChannel });
         // The node's own number too: a device replaced by another under the same id is rewired.
-        for (auto& d : t->devices) if (d.active && wantedDevices.count (d.id)) newShape << (int64) d.id << "#" << (int64) deviceNodes[d.id]->nodeID.uid << (int) d.role << (d.bypassed ? "b" : "") << "<" << (int64) d.sidechainFrom << ",";
-        for (auto& d : t->devices) if (! d.active && d.role == DeviceRole::AudioFx && d.offLatency > 0) newShape << "off" << (int64) d.id << ":" << heldSamples (d) << ",";
-        newShape << "]{";
+        for (auto& d : t->devices)
+            if (d.active && wantedDevices.count (d.id))
+                newShape.insert (newShape.end(), { M::device, (int64) d.id, (int64) deviceNodes[d.id]->nodeID.uid, (int) d.role, d.bypassed ? 1 : 0, (int64) d.sidechainFrom });
+        for (auto& d : t->devices)
+            if (! d.active && d.role == DeviceRole::AudioFx && d.offLatency > 0) newShape.insert (newShape.end(), { M::off, (int64) d.id, heldSamples (d) });
         // The Note Splitter's outputs (decision 0083).
         for (auto& d : t->devices)
             if (! d.midiTo.empty() && d.active && wantedDevices.count (d.id))
             {
-                newShape << "split" << (int64) d.id;
-                for (auto to : d.midiTo) newShape << ">" << (int64) to;
+                newShape.insert (newShape.end(), { M::split, (int64) d.id });
+                for (auto to : d.midiTo) newShape.insert (newShape.end(), { M::splitTo, (int64) to });
             }
-        for (auto& s : t->sends) newShape << (int64) s.target << (s.preFader ? "p" : "") << ",";
-        newShape << "}";
+        for (auto& s : t->sends) newShape.insert (newShape.end(), { M::send, (int64) s.target, s.preFader ? 1 : 0 });
+        newShape.push_back (M::trackEnd);
     }
-    if (newShape != shape)
+    const bool rewired = newShape != shape;
+    if (rewired)
     {
-        shape = newShape;
+        shape = std::move (newShape);
         for (auto& c : graph.getConnections()) graph.removeConnection (c, Kind::none);
 
         auto connectAudio = [&] (NodeID from, NodeID to)
@@ -1170,17 +1206,19 @@ void Engine::sync (const Project& project, Id live, const File& folder)
             if (! d.active || ! d.useAra || ! wantedDevices.count (d.id)) continue;
             auto* inst = instance (d.id);
             if (! inst) continue;
-            auto& session = araSessions[d.id];
-            if (! session) { session = startAra (*inst, d.araState, [this] { if (onAudioReady) onAudioReady(); }); araOwner[d.id] = inst; }
-            if (! session || ! session->ready()) continue;
-            session->update (project, *t, folder, [this, inst] (std::function<void()> change)
+            // A change ARA asks to be made with the plug-in stopped: joining it, its regions.
+            const auto whileStopped = [this, inst] (std::function<void()> change)
             {
                 graph.suspendProcessing (true);
                 inst->releaseResources();
                 change();
                 inst->prepareToPlay (rate, blockSize);
                 graph.suspendProcessing (false);
-            });
+            };
+            auto& session = araSessions[d.id];
+            if (! session) { session = startAra (*inst, d.araState, [this] { if (onAudioReady) onAudioReady(); }, whileStopped); araOwner[d.id] = inst; }
+            if (! session || ! session->ready()) continue;
+            session->update (project, *t, folder, whileStopped);
             araTracks.insert (t->id);
         }
     for (auto it = araSessions.begin(); it != araSessions.end();)
@@ -1188,6 +1226,80 @@ void Engine::sync (const Project& project, Id live, const File& folder)
 
     // What every track plays, and how its fader and sends are set.
     shared.anySolo = anySolo;
+    // What every track's playing data is made with besides the track itself: unchanged, a
+    // track that is too keeps its data (layer 3).
+    const bool sameAround = project.tempo == syncedTempo && project.articulationMaps == syncedMaps && folder == syncedFolder;
+    if (! sameAround) syncedTracks.clear();
+    // The parts of the graph a track's data points at: its fader, its sends, the plug-ins
+    // its lanes and modulators move, the faders its envelope followers hear. Rewiring
+    // the song leaves most tracks' the same, and those keep their data.
+    const auto usesOf = [&] (const Track& t, const TrackNodes& nodes)
+    {
+        std::vector<const void*> uses { nodes.fader.get() };
+        for (auto& [target, send] : nodes.sends) uses.insert (uses.end(), { (const void*) (intptr_t) target, send.get() });
+        const auto device = [&] (Id id)
+        {
+            const auto it = deviceNodes.find (id);
+            uses.push_back (it == deviceNodes.end() ? nullptr : it->second.get());
+        };
+        for (auto& lane : t.automation) device (lane.target.device);
+        for (auto& m : t.modulators)
+        {
+            for (auto& target : m.targets) device (target.device);
+            if (m.sourceTrack != 0)
+                if (auto it = tracks.find (m.sourceTrack); it != tracks.end()) uses.push_back (it->second.fader.get());
+        }
+        for (auto& d : t.devices) device (d.id);
+        return uses;
+    };
+    // A track's audio, as the cache has it now: asked for again, so it's kept, and compared
+    // with what its data holds (audio still being made when the data was is ready later).
+    const auto regionAudioOf = [&] (const Track& t, const TrackSource::Data& had)
+    {
+        std::vector<std::shared_ptr<const CachedAudio>> audio;
+        if (t.frozen && ! t.frozenFile.empty())
+        {
+            if (had.compiled.audio.empty()) return audio;
+            Clip frozen;
+            frozen.id = t.id;
+            frozen.kind = Clip::Kind::Audio;
+            frozen.audio.file = t.frozenFile;
+            audio.push_back (cache.forClip (frozen, project.tempo, folder));
+            return audio;
+        }
+        for (auto& r : had.compiled.audio)
+        {
+            const Clip* clip = project.clip (r.clip);
+            audio.push_back (clip ? cache.forClip (*clip, project.tempo, folder) : nullptr);
+        }
+        return audio;
+    };
+    // Where a track's live input goes, and which plug-in records what it's played.
+    const auto setUpSource = [&] (TrackSource& src, const Track& t)
+    {
+        src.keepInput (t.armedAudio() || t.monitor == Monitor::In);
+        // Armed for MIDI (decision 0064): the tap goes on the first instrument (what
+        // it's played, or what it sends), else the last MIDI effect.
+        TimedPlugin* tapAt = nullptr;
+        if (t.armedPlugins())
+        {
+            for (auto& d : t.devices)
+            {
+                if (! d.active || d.role == DeviceRole::AudioFx) continue;
+                auto it = deviceNodes.find (d.id);
+                if (it == deviceNodes.end() || ! it->second) continue;
+                auto* tp = dynamic_cast<TimedPlugin*> (it->second->getProcessor());
+                if (! tp) continue;
+                tapAt = tp;
+                if (d.role == DeviceRole::Instrument) break;
+            }
+        }
+        for (auto& d : t.devices)
+            if (auto it = deviceNodes.find (d.id); it != deviceNodes.end() && it->second)
+                if (auto* tp = dynamic_cast<TimedPlugin*> (it->second->getProcessor()))
+                    tp->tap = tp == tapAt ? static_cast<MidiTap*> (&src) : nullptr;
+        src.recordOutput = tapAt != nullptr;
+    };
     for (auto* t : all)
     {
         auto& nodes = tracks[t->id];
@@ -1220,6 +1332,19 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                     g->on = ! s.muted;
                 }
 
+        // A track whose playing data would come out the same keeps what it has (layer 3):
+        // the same track, tempo, articulation maps, song folder, plug-ins and wiring, and
+        // the same audio ready for it. A note moved on one track of thousands remakes one.
+        auto* source = dynamic_cast<TrackSource*> (nodes.source->getProcessor());
+        if (const auto* had = source ? source->data.latest() : nullptr; had != nullptr && sameAround)
+            if (auto last = syncedTracks.find (t->id); last != syncedTracks.end() && last->second.track == *t
+                && araTracks.count (t->id) == syncedAra.count (t->id) && last->second.uses == usesOf (*t, nodes)
+                && regionAudioOf (*t, *had) == had->regionAudio)
+            {
+                setUpSource (*source, *t);
+                continue;
+            }
+        syncedTracks[t->id] = { *t, usesOf (*t, nodes) };
         auto data = std::make_unique<TrackSource::Data>();
         data->compiled = playback::compile (project, *t);
         if (t->frozen && ! t->frozenFile.empty())
@@ -1301,6 +1426,10 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                 auto* inst = instance (target.device);
                 auto* p = inst ? inst->getParameters()[target.param] : nullptr;
                 run.params.push_back (p);
+                {
+                    auto node = deviceNodes.find (target.device);
+                    run.hosts.push_back (node != deviceNodes.end() && node->second ? dynamic_cast<TimedPlugin*> (node->second->getProcessor()) : nullptr);
+                }
                 // The base is where the parameter sits before any modulation;
                 // a parameter already modulated keeps the base it had.
                 float base = p ? p->getValue() : 0.5f;
@@ -1315,30 +1444,9 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                 if (auto* f = fader (m.sourceTrack)) run.followLevel = &f->level;
             data->modulators.push_back (std::move (run));
         }
-        if (auto* src = dynamic_cast<TrackSource*> (nodes.source->getProcessor()))
+        if (auto* src = source)
         {
-            src->keepInput (armedAudio || t->monitor == Monitor::In);
-            // Armed for MIDI (decision 0064): the tap goes on the first instrument (what
-            // it's played, or what it sends), else the last MIDI effect.
-            TimedPlugin* tapAt = nullptr;
-            if (t->armedPlugins())
-            {
-                for (auto& d : t->devices)
-                {
-                    if (! d.active || d.role == DeviceRole::AudioFx) continue;
-                    auto it = deviceNodes.find (d.id);
-                    if (it == deviceNodes.end() || ! it->second) continue;
-                    auto* tp = dynamic_cast<TimedPlugin*> (it->second->getProcessor());
-                    if (! tp) continue;
-                    tapAt = tp;
-                    if (d.role == DeviceRole::Instrument) break;
-                }
-            }
-            for (auto& d : t->devices)
-                if (auto it = deviceNodes.find (d.id); it != deviceNodes.end() && it->second)
-                    if (auto* tp = dynamic_cast<TimedPlugin*> (it->second->getProcessor()))
-                        tp->tap = tp == tapAt ? static_cast<MidiTap*> (src) : nullptr;
-            src->recordOutput = tapAt != nullptr;
+            setUpSource (*src, *t);
             // A parameter no longer modulated (its modulator removed, switched off or
             // printed, 0148) goes back to where it sat, not where the last block left it.
             if (const auto* old = src->data.latest())
@@ -1355,9 +1463,25 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                             if (auto* p = inst->getParameters()[ot.param])
                                 p->setValue (om.bases[k]);
                     }
+            {
+                // Room for its busiest stretch of MIDI (layer 5), a block as long as any
+                // device gives (4,096 samples at its rate) and doubled for a loop's wrap,
+                // which plays two stretches in a block; and a little for notes played late.
+                std::vector<double> times;
+                times.reserve (data->compiled.midi.size());
+                for (const auto& m : data->compiled.midi) times.push_back (m.seconds);
+                const double window = 4096.0 / (rate > 0 ? rate : 44100.0);
+                src->midiRoom = (int) kf::events::room (2 * kf::events::densest (times.data(), times.size(), window) + 256);
+            }
             src->data.post (std::move (data));
         }
     }
+    syncedTempo = project.tempo;
+    syncedMaps = project.articulationMaps;
+    syncedFolder = folder;
+    syncedAra = araTracks;
+    for (auto it = syncedTracks.begin(); it != syncedTracks.end();)
+        it = tracks.count (it->first) ? std::next (it) : syncedTracks.erase (it);
     // Audio no clip of this song asked for (the other song version's, an old warp) is let go of (0103).
     cache.forgetUnused();
 }

@@ -1,9 +1,12 @@
 #include "ParallelGraph.h"
+#include "Graph.h"
 #include "Apart.h"
+#include "Events.h"
 
 #include <algorithm>
 #include <bit>
 #include <map>
+#include <tuple>
 #include <set>
 #include <thread>
 
@@ -56,6 +59,7 @@ struct ParallelGraph::Plan
         int indegree = 0;
         AudioBuffer<float> buffer;
         MidiBuffer midi;
+        int midiRoom = 0;                       // the bytes `midi` was made with (JUCE doesn't say)
         std::vector<float*> ptrs;
     };
 
@@ -64,6 +68,10 @@ struct ParallelGraph::Plan
     {
         std::vector<float> ring, out;
         size_t pos = 0;
+        // The connection it's on: a newer plan takes on what a line on the same one holds.
+        juce::uint32 src = 0, dst = 0;
+        int srcChannel = 0, dstChannel = 0;
+        bool same (const Line& o) const { return src == o.src && dst == o.dst && srcChannel == o.srcChannel && dstChannel == o.dstChannel && ring.size() == o.ring.size(); }
         const float* run (const float* in, int n)
         {
             const size_t d = ring.size();
@@ -96,6 +104,27 @@ struct ParallelGraph::Plan
     int numSamples = 0;
 
     std::atomic<bool> handover { true };
+
+    // Kalibre's own graph: the plan before, whose delay lines this one takes on at its
+    // first block (pairs: this plan's line, that plan's), and whether it has played yet.
+    Plan* previous = nullptr;
+    std::vector<std::pair<int, int>> carry;
+    std::atomic<bool> played { false };
+
+    // The audio thread, at this plan's first block: what the lines before held, carried on.
+    void takeOnLines()
+    {
+        if (played.load (std::memory_order_acquire)) return;
+        if (previous != nullptr)
+            for (auto [mine, theirs] : carry)
+            {
+                auto& to = lines[(size_t) mine];
+                const auto& from = previous->lines[(size_t) theirs];
+                std::copy (from.ring.begin(), from.ring.end(), to.ring.begin());
+                to.pos = from.pos;
+            }
+        played.store (true, std::memory_order_release);
+    }
 
     void push (int i)
     {
@@ -152,6 +181,22 @@ struct ParallelGraph::Plan
         for (int r : roots) push (r);
     }
 
+    // MIDI added only within the room the buffer was made with (layer 5): what doesn't
+    // fit is left out and counted, never made room for here, on the audio thread.
+    std::atomic<int>* dropped = nullptr;
+    void addWithin (MidiBuffer& to, int room, const MidiBuffer& from)
+    {
+        for (const auto m : from)
+        {
+            if (to.data.size() + (int) kf::events::bytesPerMessage ((size_t) m.numBytes) > room)
+            {
+                if (dropped != nullptr) dropped->fetch_add (1, std::memory_order_relaxed);
+                continue;
+            }
+            to.addEvent (m.data, m.numBytes, m.samplePosition);
+        }
+    }
+
     // One node, its inputs gathered first. Whoever runs it hands on what it feeds.
     void run (int index)
     {
@@ -194,11 +239,11 @@ struct ParallelGraph::Plan
             }
         }
         it.midi.clear();
-        for (int src : it.midiFrom) it.midi.addEvents (items[(size_t) src].midi, 0, n, 0);
+        for (int src : it.midiFrom) addWithin (it.midi, it.midiRoom, items[(size_t) src].midi);
 
         switch (it.kind)
         {
-            case MidiIn:  it.midi.addEvents (*graphMidi, 0, n, 0); break;
+            case MidiIn:  addWithin (it.midi, it.midiRoom, *graphMidi); break;
             case AudioOut:
                 for (int ch = jmin (out.getNumChannels(), it.chans); --ch >= 0;) out.addFrom (ch, 0, it.buffer, ch, 0, n);
                 break;
@@ -214,6 +259,7 @@ struct ParallelGraph::Plan
                 else
                 {
                     const ScopedLock lock (p.getCallbackLock());
+                    const ScopedValueSetter<int> room (midiRoomHere, it.midiRoom);   // what Kalibre's own may add to it (layer 5)
                     if (it.node->isBypassed() && p.getBypassParameter() == nullptr) p.processBlockBypassed (view, it.midi);
                     else p.processBlock (view, it.midi);
                 }
@@ -288,9 +334,204 @@ int ParallelGraph::coresToUse()
     return jlimit (1, 12, cores);
 }
 
-ParallelGraph::ParallelGraph()
+ParallelGraph::ParallelGraph (bool ownGraph) : own (ownGraph)
 {
     startTimerHz (10);
+}
+
+std::optional<bool>& ParallelGraph::ownGraphForTests()
+{
+    static std::optional<bool> forced;
+    return forced;
+}
+
+bool ParallelGraph::ownGraphWanted()
+{
+    if (const auto forced = ownGraphForTests()) return *forced;
+    const auto v = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_GRAPH", {}).trim().toLowerCase();
+    return v.isNotEmpty() && v != "off" && v != "0" && v != "no";
+}
+
+//==============================================================================
+// Kalibre's own graph: JUCE's holds the nodes and connections and is never prepared,
+// so its rebuilds prepare nothing. Each node is prepared here, at the moment JUCE's
+// graph would have prepared it: when a change asks for an update now (`sync`, on the
+// message thread), when the settings change, or when the plan is next made.
+ParallelGraph::Node::Ptr ParallelGraph::addNode (std::unique_ptr<AudioProcessor> p, std::optional<NodeID> id, UpdateKind kind)
+{
+    if (p == nullptr) return {};
+    Node::Ptr node;
+    if (own)
+    {
+        // As JUCE's graph: the next id after the last, unless one is asked for (and free).
+        const NodeID next = id.value_or (NodeID { lastId + 1 });
+        if (parts.count (next.uid)) return {};
+        lastId = jmax (lastId, next.uid);
+        node = new Node (next, std::move (p));
+        // The graph's own ends know it from the start, as JUCE's graph does it.
+        if (auto* io = dynamic_cast<IOProc*> (node->getProcessor())) io->setParentGraph (this);
+    }
+    else
+    {
+        auto juceNode = AudioProcessorGraph::addNode (std::move (p), id, kind);
+        if (juceNode == nullptr) return {};
+        node = new Node (juceNode);
+    }
+    parts[node->nodeID.uid] = node;
+    topologyChanged (kind);
+    return node;
+}
+
+ParallelGraph::Node::Ptr ParallelGraph::removeNode (NodeID id, UpdateKind kind)
+{
+    const auto it = parts.find (id.uid);
+    if (it == parts.end()) return {};
+    Node::Ptr node = it->second;
+    parts.erase (it);
+    if (own)
+    {
+        // Its connections go with it, as in JUCE's graph.
+        for (auto c = ownConnections.begin(); c != ownConnections.end();)
+            c = c->source.nodeID == id || c->destination.nodeID == id ? ownConnections.erase (c) : std::next (c);
+    }
+    else AudioProcessorGraph::removeNode (id, kind);
+    topologyChanged (kind);
+    return node;
+}
+
+// As JUCE's graph allows a connection: two different parts there, channels each has,
+// audio to audio or MIDI to MIDI (a part that makes MIDI to one that takes it).
+bool ParallelGraph::legal (const Connection& c) const
+{
+    const auto* source = getNodeForId (c.source.nodeID);
+    const auto* dest = getNodeForId (c.destination.nodeID);
+    const int sc = c.source.channelIndex, dc = c.destination.channelIndex;
+    const bool sourceMidi = sc == midiChannelIndex, destMidi = dc == midiChannelIndex;
+    return sc >= 0 && dc >= 0 && source != dest && sourceMidi == destMidi && source != nullptr && dest != nullptr
+        && (sourceMidi ? source->getProcessor()->producesMidi() : sc < source->getProcessor()->getTotalNumOutputChannels())
+        && (destMidi ? dest->getProcessor()->acceptsMidi() : dc < dest->getProcessor()->getTotalNumInputChannels());
+}
+
+bool ParallelGraph::addConnection (const Connection& c, UpdateKind kind)
+{
+    bool done;
+    if (own) done = legal (c) && ownConnections.insert (c).second;
+    else done = AudioProcessorGraph::addConnection (c, kind);
+    if (done) topologyChanged (kind);
+    return done;
+}
+
+bool ParallelGraph::removeConnection (const Connection& c, UpdateKind kind)
+{
+    const bool done = own ? ownConnections.erase (c) == 1 : AudioProcessorGraph::removeConnection (c, kind);
+    if (done) topologyChanged (kind);
+    return done;
+}
+
+bool ParallelGraph::disconnectNode (NodeID id, UpdateKind kind)
+{
+    bool done = false;
+    if (own)
+    {
+        for (auto c = ownConnections.begin(); c != ownConnections.end();)
+        {
+            if (c->source.nodeID == id || c->destination.nodeID == id) { c = ownConnections.erase (c); done = true; }
+            else ++c;
+        }
+    }
+    else done = AudioProcessorGraph::disconnectNode (id, kind);
+    if (done) topologyChanged (kind);
+    return done;
+}
+
+void ParallelGraph::clear (UpdateKind kind)
+{
+    parts.clear();
+    ownConnections.clear();
+    if (! own) AudioProcessorGraph::clear (kind);
+    topologyChanged (kind);
+}
+
+std::vector<ParallelGraph::Node*> ParallelGraph::getNodes() const
+{
+    std::vector<Node*> all;
+    all.reserve (parts.size());
+    for (auto& [uid, n] : parts) all.push_back (n.get());
+    return all;
+}
+
+std::vector<AudioProcessorGraph::Connection> ParallelGraph::getConnections() const
+{
+    if (! own) return AudioProcessorGraph::getConnections();
+    return { ownConnections.begin(), ownConnections.end() };
+}
+
+ParallelGraph::Node* ParallelGraph::getNodeForId (NodeID id) const
+{
+    const auto it = parts.find (id.uid);
+    return it != parts.end() ? it->second.get() : nullptr;
+}
+
+bool ParallelGraph::isAnInputTo (NodeID source, NodeID destination) const
+{
+    if (! own) return AudioProcessorGraph::isAnInputTo (source, destination);
+    // Whether `source` feeds `destination`, directly or through others.
+    std::set<juce::uint32> seen;
+    std::vector<juce::uint32> look { destination.uid };
+    while (! look.empty())
+    {
+        const auto d = look.back();
+        look.pop_back();
+        for (auto& c : ownConnections)
+        {
+            if (c.destination.nodeID.uid != d) continue;
+            if (c.source.nodeID == source) return true;
+            if (seen.insert (c.source.nodeID.uid).second) look.push_back (c.source.nodeID.uid);
+        }
+    }
+    return false;
+}
+
+void ParallelGraph::setNonRealtime (bool offline) noexcept
+{
+    AudioProcessorGraph::setNonRealtime (offline);   // the graph's own flag (and JUCE's nodes)
+    if (own)
+        for (auto& [uid, n] : parts) n->getProcessor()->setNonRealtime (offline);
+}
+
+void ParallelGraph::topologyChanged (UpdateKind kind)
+{
+    if (! own || kind == UpdateKind::none) return;
+    if (kind == UpdateKind::sync && MessageManager::existsAndIsCurrentThread())
+    {
+        const std::lock_guard<std::mutex> hold (ownLock);
+        prepareOwnNodes();
+    }
+    else needsPlan = true;   // the timer makes the plan, and prepares them then
+}
+
+void ParallelGraph::prepareOwnNodes()
+{
+    // As JUCE's graph's NodeStates::applySettings: nodes taken out are forgotten (not
+    // released: JUCE's graph doesn't either), and each one not yet prepared is.
+    const auto& nodes = getNodes();
+    std::set<juce::uint32> there;
+    for (auto* n : nodes) there.insert (n->nodeID.uid);
+    for (auto it = ownPrepared.begin(); it != ownPrepared.end();)
+        it = there.count (*it) ? std::next (it) : ownPrepared.erase (it);
+    if (! ownSettings) return;
+    const auto [rate, block] = *ownSettings;
+    for (auto* n : nodes)
+    {
+        if (! ownPrepared.insert (n->nodeID.uid).second) continue;
+        auto* p = n->getProcessor();
+        p->setProcessingPrecision (AudioProcessor::singlePrecision);
+        p->setRateAndBufferSizeDetails (rate, block);
+        p->prepareToPlay (rate, block);
+    }
+    // The graph's own ends take on its channels (JUCE's graph does this after preparing).
+    for (auto* n : nodes)
+        if (auto* io = dynamic_cast<IOProc*> (n->getProcessor())) io->setParentGraph (this);
 }
 
 ParallelGraph::~ParallelGraph()
@@ -348,6 +589,7 @@ void ParallelGraph::setWorkgroup (AudioWorkgroup wg)
 void ParallelGraph::rebuild()
 {
     if (MessageManager::existsAndIsCurrentThread()) refresh();
+    else if (own) needsPlan = true;
     else AudioProcessorGraph::rebuild();
 }
 
@@ -355,16 +597,25 @@ void ParallelGraph::refresh()
 {
     // The version first: a prepare from the device's thread after this makes the plan stale.
     const int version = settingsVersion.load();
-    AudioProcessorGraph::rebuild();   // every node prepared for the current settings
+    if (own)
+    {
+        const std::lock_guard<std::mutex> hold (ownLock);
+        prepareOwnNodes();
+    }
+    else AudioProcessorGraph::rebuild();   // every node prepared for the current settings
     buildPlan (version);
     if (onRebuilt) onRebuilt();
 }
 
 void ParallelGraph::reset()
 {
-    AudioProcessorGraph::reset();
+    if (own) for (auto& [uid, n] : parts) n->getProcessor()->reset();
+    else AudioProcessorGraph::reset();
     if (auto* p = current.load())
+    {
         for (auto& line : p->lines) { std::fill (line.ring.begin(), line.ring.end(), 0.0f); line.pos = 0; }
+        p->played = true;   // emptied: nothing to take on from before
+    }
 }
 
 std::map<juce::uint32, int> ParallelGraph::latencyInto() const
@@ -407,7 +658,21 @@ void ParallelGraph::prepareToPlay (double rate, int block)
         current.store (nullptr);
     }
     settingsVersion.fetch_add (1);
-    AudioProcessorGraph::prepareToPlay (rate, block);
+    if (own)
+    {
+        // As JUCE's graph: new settings release every node, then each is prepared with them.
+        setRateAndBufferSizeDetails (rate, block);
+        const std::lock_guard<std::mutex> hold (ownLock);
+        const std::pair<double, int> next { rate, block };
+        if (ownSettings != next)
+        {
+            for (auto* n : getNodes()) n->getProcessor()->releaseResources();
+            ownPrepared.clear();
+        }
+        ownSettings = next;
+        prepareOwnNodes();
+    }
+    else AudioProcessorGraph::prepareToPlay (rate, block);
     prepared = true;
     needsPlan = true;
     if (MessageManager::existsAndIsCurrentThread()) refresh();
@@ -419,34 +684,84 @@ void ParallelGraph::releaseResources()
     prepared = false;
     if (MessageManager::existsAndIsCurrentThread()) install (nullptr);
     else current.store (nullptr);
-    AudioProcessorGraph::releaseResources();
+    if (own)
+    {
+        const std::lock_guard<std::mutex> hold (ownLock);
+        if (ownSettings)
+            for (auto* n : getNodes()) n->getProcessor()->releaseResources();
+        ownPrepared.clear();
+        ownSettings.reset();
+    }
+    else AudioProcessorGraph::releaseResources();
 }
 
 void ParallelGraph::timerCallback()
 {
+    // Plans whose lines have been taken on are let go of.
+    if (! retired.empty() && (owned == nullptr || owned->played.load())) retired.clear();
     // JUCE rebuilds by itself too (a node added without asking): keep up.
     if (! prepared.load()) return;
     if (needsPlan.load() || currentSignature() != signature) refresh();
 }
 
-String ParallelGraph::currentSignature()
+std::vector<juce::int64> ParallelGraph::currentSignature()
 {
-    String s;
-    s << getSampleRate() << "/" << getBlockSize() << "|";
-    for (auto* n : getNodes())
-        s << (int64) n->nodeID.uid << ":" << n->getProcessor()->getLatencySamples() << (n->isBypassed() ? "b" : "") << ",";
-    s << "|" << (int) getConnections().size();
+    // Numbers, not text: the timer asks ten times a second, and with thousands of parts the
+    // text took 10 ms of the window's thread each time (layer 3).
+    std::vector<int64> s;
+    const auto& nodes = getNodes();
+    s.reserve (nodes.size() * 3 + 4);
+    s.push_back ((int64) std::llround (getSampleRate() * 1000.0));
+    s.push_back (getBlockSize());
+    for (auto* n : nodes)
+    {
+        s.push_back ((int64) n->nodeID.uid);
+        s.push_back ((int64) n->getProcessor()->getLatencySamples() * 2 + (n->isBypassed() ? 1 : 0));
+        if (midiRoomOf) s.push_back (midiRoomOf (*n->getProcessor()));   // a song needing more MIDI room: a new plan (layer 5)
+    }
+    s.push_back (own ? (int64) ownConnections.size() : (int64) AudioProcessorGraph::getConnections().size());
     return s;
 }
 
 void ParallelGraph::install (std::unique_ptr<Plan> next)
 {
     Plan* raw = next.get();
+    // Kalibre's own graph: the new plan takes on the delay lines of the one playing (or,
+    // if that one hasn't played yet, of the one it was to take them from), line by line
+    // on the same connection, so a change made while playing isn't heard (JUCE's graph
+    // starts them empty).
+    Plan* source = nullptr;
+    if (own && raw != nullptr && owned != nullptr)
+    {
+        source = owned->played.load() || owned->previous == nullptr ? owned.get() : owned->previous;
+        // By connection: a song with thousands of lines finds each one's at once.
+        std::map<std::tuple<juce::uint32, juce::uint32, int, int>, int> had;
+        for (size_t j = 0; j < source->lines.size(); ++j)
+        {
+            const auto& l = source->lines[j];
+            had.emplace (std::tuple { l.src, l.dst, l.srcChannel, l.dstChannel }, (int) j);
+        }
+        for (size_t i = 0; i < raw->lines.size(); ++i)
+        {
+            const auto& l = raw->lines[i];
+            if (auto it = had.find ({ l.src, l.dst, l.srcChannel, l.dstChannel }); it != had.end() && l.same (source->lines[(size_t) it->second]))
+                raw->carry.push_back ({ (int) i, it->second });
+        }
+        raw->previous = source;
+    }
     current.store (raw);
     // The old one stays until the audio thread is done with whatever block it's in.
     const auto until = Time::getMillisecondCounter() + 1000;
     while (busy.load() != 0 && Time::getMillisecondCounter() < until) Thread::yield();
     if (busy.load() != 0) { next.release(); return; }   // stuck: better a leak than a crash
+    if (raw == nullptr) retired.clear();                         // nothing plays: nothing to take on
+    else if (source != nullptr && source == owned.get())
+    {
+        // Kept until taken on, but only its lines: nothing plays its parts now, so they're
+        // let go of at once (a part taken out isn't held for a block).
+        for (auto& it : owned->items) { it.node = nullptr; it.proc = nullptr; }
+        retired.push_back (std::move (owned));
+    }
     owned = std::move (next);
 }
 
@@ -470,57 +785,30 @@ void ParallelGraph::buildPlan (int version)
     std::vector<Node*> all;
     for (auto* n : nodes) { indexOf[n->nodeID.uid] = (int) all.size(); all.push_back (n); }
     const size_t count = all.size();
-    std::vector<std::set<int>> from (count), to (count);
+    // The shape (an order, what's heard when rendering, how late each path is): Kalibre's
+    // own, kf::graph (0193), as JUCE's graph would have it.
+    std::vector<int> latency (count, 0), heard;
+    std::vector<kf::graph::Connection> links;
+    for (size_t i = 0; i < count; ++i)
+    {
+        latency[i] = all[i]->getProcessor()->getLatencySamples();
+        if (auto* io = dynamic_cast<IOProc*> (all[i]->getProcessor()); io && io->getType() == IOProc::audioOutputNode) heard.push_back ((int) i);
+    }
     for (auto& c : connections)
     {
         auto s = indexOf.find (c.source.nodeID.uid), d = indexOf.find (c.destination.nodeID.uid);
-        if (s == indexOf.end() || d == indexOf.end() || s->second == d->second) continue;
-        from[(size_t) d->second].insert (s->second);
-        to[(size_t) s->second].insert (d->second);
+        if (s != indexOf.end() && d != indexOf.end()) links.push_back ({ s->second, d->second });
     }
-    // Rendering offline, what can't reach the output can't be heard: it isn't played.
-    std::vector<bool> keep (count, true);
-    if (isNonRealtime())
-    {
-        std::fill (keep.begin(), keep.end(), false);
-        std::vector<int> stack;
-        for (size_t i = 0; i < count; ++i)
-            if (auto* io = dynamic_cast<IOProc*> (all[i]->getProcessor()); io && io->getType() == IOProc::audioOutputNode) { keep[i] = true; stack.push_back ((int) i); }
-        while (! stack.empty())
-        {
-            const int i = stack.back();
-            stack.pop_back();
-            for (int s : from[(size_t) i]) if (! keep[(size_t) s]) { keep[(size_t) s] = true; stack.push_back (s); }
-        }
-        for (size_t i = 0; i < count; ++i)
-            if (! keep[i])
-            {
-                for (int nx : to[i]) from[(size_t) nx].erase ((int) i);
-                for (int pr : from[i]) to[(size_t) pr].erase ((int) i);
-                to[i].clear();
-                from[i].clear();
-            }
-    }
-    std::vector<int> order, waiting (count);
-    for (size_t i = 0; i < count; ++i) waiting[i] = (int) from[i].size();
-    for (size_t i = 0; i < count; ++i) if (waiting[i] == 0 && keep[i]) order.push_back ((int) i);
-    for (size_t k = 0; k < order.size(); ++k)
-        for (int nx : to[(size_t) order[k]])
-            if (--waiting[(size_t) nx] == 0) order.push_back (nx);
-    const auto kept = (size_t) std::count (keep.begin(), keep.end(), true);
-    if (order.size() != kept) { install (nullptr); return; }   // a loop: JUCE's graph plays it
+    const auto shape = kf::graph::shapeOf (latency, links, heard, isNonRealtime());
+    if (shape.loop) { install (nullptr); return; }   // a loop: JUCE's graph plays it (Kalibre's own: silence)
+    const auto& order = shape.order;
+    const auto& keep = shape.kept;
+    const auto& from = shape.fedBy;
+    const auto& to = shape.feeds;
+    const auto& inLatency = shape.inLatency;
+    const auto& total = shape.outLatency;
     std::vector<int> position (count, -1);
     for (size_t k = 0; k < order.size(); ++k) position[(size_t) order[k]] = (int) k;
-
-    // How late each node's output is, as JUCE's graph counts it.
-    std::vector<int> total (count, 0), inLatency (count, 0);
-    for (int i : order)
-    {
-        int m = 0;
-        for (int s : from[(size_t) i]) m = jmax (m, total[(size_t) s]);
-        inLatency[(size_t) i] = m;
-        total[(size_t) i] = m + all[(size_t) i]->getProcessor()->getLatencySamples();
-    }
 
     plan->items.resize (order.size());
     for (size_t k = 0; k < order.size(); ++k)
@@ -548,7 +836,6 @@ void ParallelGraph::buildPlan (int version)
         it.buffer.setSize (jmax (1, it.chans), block);
         it.buffer.clear();
         for (int ch = 0; ch < it.chans; ++ch) it.ptrs.push_back (it.buffer.getWritePointer (ch));
-        it.midi.ensureSize (8192);
         for (int nx : to[(size_t) i]) it.next.push_back (position[(size_t) nx]);
         it.indegree = (int) from[(size_t) i].size();
     }
@@ -575,10 +862,42 @@ void ParallelGraph::buildPlan (int version)
             Plan::Line line;
             line.ring.assign ((size_t) delay, 0.0f);
             line.out.assign ((size_t) block, 0.0f);
+            line.src = c.source.nodeID.uid;
+            line.dst = c.destination.nodeID.uid;
+            line.srcChannel = c.source.channelIndex;
+            line.dstChannel = c.destination.channelIndex;
             in.line = (int) plan->lines.size();
             plan->lines.push_back (std::move (line));
         }
         dst.audio.push_back (in);
+    }
+    // MIDI room (layer 5): each node's own, or what it's handed from all that feed it,
+    // whichever is more, made now so the audio thread never grows a buffer. Passed on
+    // until nothing changes (the items are in order, so once is usually enough).
+    {
+        std::vector<size_t> room (plan->items.size(), kf::events::room (0));
+        for (size_t k = 0; k < plan->items.size(); ++k)
+            if (midiRoomOf && plan->items[k].proc != nullptr)
+                room[k] = std::max (room[k], (size_t) std::max (0, midiRoomOf (*plan->items[k].proc)));
+        const auto own = room;
+        for (size_t pass = 0; pass < plan->items.size(); ++pass)
+        {
+            bool changed = false;
+            for (size_t k = 0; k < plan->items.size(); ++k)
+            {
+                size_t handed = 0;
+                for (int src : plan->items[k].midiFrom) handed += room[(size_t) src];
+                const size_t r = std::max (own[k], handed);
+                if (r != room[k]) { room[k] = r; changed = true; }
+            }
+            if (! changed) break;
+        }
+        for (size_t k = 0; k < plan->items.size(); ++k)
+        {
+            plan->items[k].midi.ensureSize ((size_t) room[k]);
+            plan->items[k].midiRoom = (int) room[k];
+            if (madeMidiRoom && plan->items[k].proc != nullptr) madeMidiRoom (*plan->items[k].proc, (int) room[k]);
+        }
     }
     // Each node's inputs by channel, and room to add them at 64 bits where several meet.
     for (auto& it : plan->items)
@@ -620,7 +939,9 @@ void ParallelGraph::buildPlan (int version)
     plan->out.setSize (jmax (1, getTotalNumOutputChannels()), block);
     // Rendering offline, JUCE's graph has nothing to let go of mid-render, and handing a
     // block to it would lose what the plan's delay lines hold.
-    plan->handover = ! isNonRealtime();
+    plan->handover = ! isNonRealtime() && ! own;
+    // Kalibre's own graph says how late its output is, as JUCE's graph does from its own.
+    if (own) setLatencySamples (jmax (0, plan->latency));
     install (std::move (plan));
     if (parallel.load()) startWorkers();
 }
@@ -699,14 +1020,24 @@ void ParallelGraph::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
     {
         // JUCE's graph plays this one (and after a new plan, lets go of old nodes).
         busy.store (0);
+        if (own && ! juceGraphOnly.load())
+        {
+            // Kalibre's own graph, with no plan for these settings yet: silence.
+            buffer.clear();
+            midi.clear();
+            return;
+        }
+        blocksByJuce.fetch_add (1);
         AudioProcessorGraph::processBlock (buffer, midi);
         return;
     }
     p->graphIn = &buffer;
     p->graphMidi = &midi;
+    p->dropped = &midiDropped;
     p->playHead = getPlayHead();
     p->numSamples = n;
     for (int ch = 0; ch < p->out.getNumChannels(); ++ch) FloatVectorOperations::clear (p->out.getWritePointer (ch), n);
+    p->takeOnLines();
     p->reset();
 
     const bool helpers = workerCount.load() > 0 && p->items.size() > 2;

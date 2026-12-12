@@ -4,6 +4,7 @@
 // the orchestral DAW has it do, and its window needn't be where the musician can see it.
 
 #include "KontaktLoad.h"
+#include "PluginApart.h"
 
 #import <AppKit/AppKit.h>
 #include <functional>
@@ -84,6 +85,8 @@ NSView* innermostTakingFiles (NSView* v)
 
 bool dropFile (juce::AudioProcessorEditor& editor, const juce::File& file, juce::Point<float> where, juce::String& said)
 {
+    // A plug-in apart (0192): its own view is in its helper, which drops it there, this same way.
+    if (auto* apart = dynamic_cast<PluginApartEditor*> (&editor)) return apart->dropFile (file, where, said);
     auto* peer = editor.getPeer();
     if (peer == nullptr) return false;
     auto* root = (NSView*) peer->getNativeHandle();
