@@ -1,4 +1,5 @@
 #include "AraHost.h"
+#include "Base64.h"
 #include "Messages.h"
 #include "PluginApart.h"
 
@@ -299,7 +300,7 @@ public:
     Session (AudioPluginInstance& p, const std::string& archiveText, std::function<void()> ready, WhilePluginStopped stopped)
         : plugin (p), onReady (std::move (ready))
     {
-        if (! archiveText.empty()) pendingArchive.fromBase64Encoding (archiveText);
+        if (! archiveText.empty()) { std::string bytes; if (kf::base64::blockFromText (kf::String (archiveText), bytes)) pendingArchive.replaceAll (bytes.data(), bytes.size()); }
         createARAFactoryAsync (plugin, [this, alive = std::weak_ptr<int> (token), stopped = std::move (stopped)] (ARAFactoryWrapper factory)
         {
             if (alive.expired() || factory.get() == nullptr) return;
@@ -401,11 +402,11 @@ public:
 
     std::string archive() override
     {
-        if (! document) return pendingArchive.getSize() > 0 ? pendingArchive.toBase64Encoding().toStdString() : std::string();
+        if (! document) return pendingArchive.getSize() > 0 ? kf::base64::blockToText (pendingArchive.getData(), pendingArchive.getSize()).toStdString() : std::string();
         MemoryOutputStream out;
         if (! document->getDocumentController().storeObjectsToArchive (Archiving::WriterConverter::toHostRef (&out), nullptr))
             return {};
-        return out.getMemoryBlock().toBase64Encoding().toStdString();
+        return kf::base64::blockToText (out.getData(), out.getDataSize()).toStdString();
     }
 
 private:

@@ -1,4 +1,7 @@
 #include "Vst3Host.h"
+#include "Base64.h"
+#include "OwnTypes.h"
+#include "XmlElement.h"
 #include "Messages.h"
 #include "Apart.h"
 #include "ClapFormat.h"   // the native view holder each system has (makeNativeHost)
@@ -699,30 +702,30 @@ public:
     {
         const MessageManagerLock lock;
         flushToController();
-        XmlElement state ("VST3PluginState");
+        kf::XmlElement state ("VST3PluginState");
         auto keep = [&] (auto& object, const char* name)
         {
             auto s = owned (new Stream());
             if (object->getState (s.get()) == kResultTrue)
-                state.createNewChildElement (name)->addTextElement (MemoryBlock (s->bytes.data(), s->bytes.size()).toBase64Encoding());
+                state.createNewChildElement (name)->addTextElement (kf::base64::blockToText (s->bytes.data(), s->bytes.size()));
         };
         keep (component, "IComponent");
         keep (controller, "IEditController");
-        AudioProcessor::copyXmlToBinary (state, out);
+        keepState (out, kf::xml::toBinary (state));
     }
     void setStateInformation (const void* data, int size) override
     {
         const MessageManagerLock lock;
         flushToController();
-        auto head = AudioProcessor::getXmlFromBinary (data, size);
+        auto head = kf::xml::fromBinary (data, sizeOf (size));
         if (head == nullptr) return;
         auto streamOf = [&] (const char* name) -> IPtr<Stream>
         {
             auto* e = head->getChildByName (name);
-            MemoryBlock m;
-            if (e == nullptr || ! m.fromBase64Encoding (e->getAllSubText())) return {};
+            std::string m;
+            if (e == nullptr || ! kf::base64::blockFromText (e->getAllSubText(), m)) return {};
             auto s = owned (new Stream());
-            s->bytes.assign (static_cast<const char*> (m.getData()), static_cast<const char*> (m.getData()) + m.getSize());
+            s->bytes.assign (m.begin(), m.end());
             return s;
         };
         auto componentState = streamOf ("IComponent");

@@ -1,4 +1,5 @@
 #include "Engine.h"
+#include "Base64.h"
 #include "Messages.h"
 #include "Threads.h"
 #include "Folders.h"
@@ -701,7 +702,7 @@ std::string Engine::stateOf (Id device, Id version) const
     MemoryBlock m;
     inst->getStateInformation (m);
     if (m.isEmpty()) return {};   // nothing to keep: what the song has stays (a plug-in whose helper had gone, 0192)
-    return m.toBase64Encoding().toStdString();
+    return kf::base64::blockToText (m.getData(), m.getSize()).toStdString();
 }
 
 void Engine::remake (Id device)
@@ -717,7 +718,7 @@ std::string Engine::stateOf (Id device) const
     MemoryBlock m;
     p->getStateInformation (m);
     if (m.isEmpty()) return {};   // nothing to keep: what the song has stays (a plug-in whose helper had gone, 0192)
-    return m.toBase64Encoding().toStdString();
+    return kf::base64::blockToText (m.getData(), m.getSize()).toStdString();
 }
 
 // A plug-in with a second input (a sidechain) gets it switched on, stereo if
@@ -752,11 +753,11 @@ Engine::Node::Ptr Engine::nodeForDevice (const Device& d, Id version, String& er
     if (! instance) return nullptr;
     if (! d.state.empty())
     {
-        MemoryBlock m;
-        if (m.fromBase64Encoding (d.state.str()))
+        std::string m;
+        if (kf::base64::blockFromText (kf::String (d.state.str()), m))
         {
             const QuietTouches quiet (*this);
-            instance->setStateInformation (m.getData(), (int) m.getSize());
+            instance->setStateInformation (m.data(), (int) m.size());
         }
     }
     // A ScaleView new to the song shows the song's scale (the UAT: "No scale selected", 0133).
@@ -1824,11 +1825,11 @@ bool Engine::renderOfflineFx (const Clip& clip, const File& source, const File& 
         if (! inst) return false;
         if (! d.state.empty())
         {
-            MemoryBlock m;
-            if (m.fromBase64Encoding (d.state.str()))
+            std::string m;
+            if (kf::base64::blockFromText (kf::String (d.state.str()), m))
             {
                 const QuietTouches quiet (*this);
-                inst->setStateInformation (m.getData(), (int) m.getSize());
+                inst->setStateInformation (m.data(), (int) m.size());
             }
         }
         inst->setNonRealtime (true);

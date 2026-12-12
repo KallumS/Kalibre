@@ -207,4 +207,13 @@ falling folder by folder; KalibreBench unchanged or better.
 - The engine's calls the app and the tests make (`luaToolError`,
   `luaToolRun`) still take and give JUCE's text, converted inside the
   engine, so no test changes; they change when the app's folder moves.
-- `Source/Engine`'s JUCE uses: 1,349 to 1,188.
+- Plug-ins' states in a song, ARA's archive and the VST3 host's own state
+  through `kf::base64` and `kf::xml` too.
+- What stays at JUCE's edge for now: most of the engine's remaining text is
+  in classes that are JUCE's (each processor's `getName`, a plug-in
+  format's descriptions, the sound-card types, editors). Converting it
+  only adds conversions; it goes when those classes stop being JUCE's
+  (Kalibre's own hosting and devices by default, then stage 5's window).
+  `tools/juce_uses.py` counts the lines that override JUCE's calls as
+  "edge", apart from what can move now.
+- `Source/Engine`'s JUCE uses: 1,349 to 1,179 (221 of them at the edge).

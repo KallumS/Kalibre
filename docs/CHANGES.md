@@ -19,6 +19,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - The engine's messages, timers and background threads, and the Lua and Gfx
   tools' own text and files, moved onto Kalibre's own framework (stage 3
   layer 6). Nothing changes for the musician.
+- Plug-ins' saved settings in a song, ARA's archive and Kalibre's own VST3
+  hosting's state are written and read with Kalibre's own base 64 and XML
+  (the same text as before, proved by the hosting test byte for byte).
+  `tools/juce_uses.py` now shows the uses at JUCE's edge (a JUCE class's
+  own calls) apart from those that can move now.
 - A core test of the timers asked for at least 60 ticks a second from a
   10 ms timer; CI's busy Mac gave 25 (a command-line program's waits run
   late there, as they do for JUCE's). It now checks the timers tick again
