@@ -79,6 +79,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - A plug-in helper that crashes on Linux is heard at once again: it no longer
   leaves a core dump for the system's crash reporter, which could take
   seconds, during which Kalibre couldn't tell it had gone (CI: 4.9 s).
+- The test of a plug-in's window shown by its helper with Kalibre's hosting
+  counts a picture as drawn only if it shows the test plug-in: on CI's Linux
+  screen, JUCE's side once caught a file browser some other test had left
+  open there, and the test took that for the plug-in (failed twice).
 - The test that nothing is allocated on the audio thread counted with a
   per-thread flag, which could itself allocate on a thread's first use and
   crash the tests (CI's Mac, "Bus error"); it asks which thread by its id now.

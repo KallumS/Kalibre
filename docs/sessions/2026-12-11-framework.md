@@ -543,8 +543,14 @@ Linux a crashed helper's core dump kept Kalibre from hearing of the crash
 for 4.9 s (helpers now ask for none), and the audio-thread test's own
 counter could recurse and crash ("Bus error" on CI's Mac). Two timing
 tests (a hung helper at 8.65 ms on CI's Mac, against 5) and one Linux
-picture test (JUCE's helper picture taken once, Kalibre's blank; usually
-both blank under Xvfb) failed once and are being watched.
+picture test failed. The picture test's "drawn" picture on JUCE's side was
+a file browser left open on CI's screen by another test (`file:///tmp/`),
+not the plug-in: the test now counts only a picture showing the test
+plug-in. Which test leaves that browser open isn't found yet (something
+revealing a file in /tmp). On this Mac the same test shows Kalibre's own
+hosting drawing the plug-in up to 4 shades in 255 off JUCE's, speckled:
+colour matching on the wide-colour screen (CI's Mac matches exactly); not
+seen, but not the same, so on stage 1's list.
 
 ### Still open in stage 1
 

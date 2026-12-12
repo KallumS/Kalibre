@@ -524,6 +524,18 @@ namespace
 // The test VST3 opened in a helper, by Kalibre's hosting or JUCE's, its window
 // shown, and the helper's picture of it once it's drawn (an X11 window on
 // Linux is mapped and painted a while after it's shown: up to 5 s given).
+// Whether a picture shows the test plug-in itself (its orange edge, its blue
+// middle) and not something else that was on the screen where it was taken:
+// under CI's Xvfb, where a helper's picture comes from the screen, JUCE's once
+// "showed" a file browser left open there (12 December), and the test took that
+// for the plug-in drawn.
+bool showsTestPlugin (const Image& img)
+{
+    if (! img.isValid() || img.getWidth() < 20 || img.getHeight() < 20) return false;
+    const auto edge = img.getPixelAt (1, img.getHeight() / 2), middle = img.getPixelAt (img.getWidth() / 2, img.getHeight() / 2);
+    return edge.getRed() > edge.getBlue() + 60 && middle.getBlue() > middle.getRed() + 60;
+}
+
 Image pictureApart (bool own)
 {
     const auto d = testVst3();   // an AU registered only here isn't known in a helper
@@ -576,11 +588,14 @@ TEST ("own hosting, VST3: apart, its own window is shown by its helper with Kali
                  byJuceApart.getWidth(), byJuceApart.getHeight(), pictures::looksBlank (byJuceApart) ? " (blank)" : "",
                  ownApart.getWidth(), ownApart.getHeight(), pictures::looksBlank (ownApart) ? " (blank)" : "", differing (byJuceApart, ownApart));
     CHECK (ownApart.isValid());
-    CHECK_EQ (differing (byJuceApart, ownApart), 0);   // Kalibre's hosting shows what JUCE's does, in the helper too
+    // Kalibre's hosting shows what JUCE's does, in the helper too (where what JUCE's shows is
+    // the plug-in: on Linux a stray window on Xvfb's screen can be caught instead, either way).
+    if (showsTestPlugin (byJuceApart) || showsTestPlugin (ownApart)) CHECK_EQ (differing (byJuceApart, ownApart), 0);
     // Drawn, where the helper's picture can be taken at all (JUCE's hosting there is the control).
     // On Linux under CI's Xvfb it can't yet, either way: the parity list's "plug-in pictures" row.
-    if (! pictures::looksBlank (byJuceApart)) CHECK (! pictures::looksBlank (ownApart));
+    if (showsTestPlugin (byJuceApart)) CHECK (showsTestPlugin (ownApart));
    #if ! JUCE_LINUX
     CHECK (! pictures::looksBlank (byJuceApart));
+    CHECK (showsTestPlugin (byJuceApart));
    #endif
 }
