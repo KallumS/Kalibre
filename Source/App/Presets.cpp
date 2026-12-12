@@ -39,15 +39,15 @@ static kf::String stateIn (const kf::File& f)
     return s.is_number() ? kf::json::toString (s) : kf::String();
 }
 
-File Controller::presetsFolder (const PluginRef& r) const
+juce::File Controller::presetsFolder (const PluginRef& r) const
 {
     return toJuce (own (scriptsFolder()).getParentDirectory().getChildFile ("Presets")
                        .getChildFile (safeName (r.manufacturer)).getChildFile (safeName (r.name)));
 }
 
-Array<File> Controller::presetsFor (const PluginRef& r) const
+Array<juce::File> Controller::presetsFor (const PluginRef& r) const
 {
-    auto files = presetsFolder (r).findChildFiles (File::findFiles, true, "*.kpreset");
+    auto files = presetsFolder (r).findChildFiles (kf::File::findFiles, true, "*.kpreset");
     files.sort();
     return files;
 }
@@ -102,7 +102,7 @@ Id Controller::presetOnNewTrack (Id fromDevice, const kf::File& f)
     const Id after = focusTrack;
     apply ("Preset " + name + " on a New Track", [&] (Project& p)
     {
-        track = edit::addTrack (p, TrackKind::Track, (String (ref.name) + " " + name).toStdString(), p.track (after) ? after : 0);
+        track = edit::addTrack (p, TrackKind::Track, (kf::String (ref.name) + " " + name).toStdString(), p.track (after) ? after : 0);
         const Id made = edit::addDevice (p, track, ref, role);
         if (auto* nd = p.device (made)) nd->state = kf::base64::blockToText (m).toStdString();
     });
@@ -155,7 +155,7 @@ void Controller::copyToOther (Id deviceId)
     const auto now = d->state;
     const bool onB = d->onB;
     apply (onB ? "Copy B to A" : "Copy A to B", [deviceId, now] (Project& p) { if (auto* x = p.device (deviceId)) x->stateB = now; });
-    say (String (onB ? "A" : "B") + " is now the same as " + (onB ? "B" : "A") + ".");
+    say (kf::String (onB ? "A" : "B") + " is now the same as " + (onB ? "B" : "A") + ".");
 }
 
 juce::String randomVerdict (const PluginManager::Control& c, const kf::String& plugin)
@@ -165,19 +165,19 @@ juce::String randomVerdict (const PluginManager::Control& c, const kf::String& p
     if (c.meta || ! c.automatable) return "not sound";                    // a host can't set it, or it sets others
     if (c.category == (int) C::inputGain || c.category == (int) C::outputGain) return "volume";
     if (c.category != (int) C::genericParameter) return "not sound";     // meters only read
-    return String (randomsong::whyKept (c.name.toStdString(), c.unit.toStdString(), plugin.toStdString()));
+    return juce::String (randomsong::whyKept (c.name.toStdString(), c.unit.toStdString(), plugin.toStdString()));
 }
 
-String Controller::whyNoRandom (Id deviceId) const
+juce::String Controller::whyNoRandom (Id deviceId) const
 {
-    auto in = [deviceId] (const Track& t) -> String
+    auto in = [deviceId] (const Track& t) -> kf::String
     {
-        for (auto& d : t.devices) if (d.id == deviceId) return String (randomsong::whyNoRandom (d.plugin.name));
+        for (auto& d : t.devices) if (d.id == deviceId) return kf::String (randomsong::whyNoRandom (d.plugin.name));
         return {};
     };
-    for (auto& t : project.tracks) if (auto w = in (t); w.isNotEmpty()) return w;
-    for (auto& t : project.cue) if (auto w = in (t); w.isNotEmpty()) return w;
-    return in (project.master);
+    for (auto& t : project.tracks) if (auto w = in (t); w.isNotEmpty()) return toJuce (w);
+    for (auto& t : project.cue) if (auto w = in (t); w.isNotEmpty()) return toJuce (w);
+    return toJuce (in (project.master));
 }
 
 int Controller::randomSettings (Id deviceId, unsigned seed)
@@ -188,7 +188,7 @@ int Controller::randomSettings (Id deviceId, unsigned seed)
     if (! d || ! inst) { say ("Switch the plug-in on first: its controls are set by chance while it's loaded.", true); return 0; }
     if (const auto why = randomsong::whyNoRandom (d->plugin.name); ! why.empty())
     {
-        say (String (d->plugin.name) + " is " + String (why) + ": its controls are all volume, tuning or pitch, so Random leaves it alone.", true);
+        say (kf::String (d->plugin.name) + " is " + kf::String (why) + ": its controls are all volume, tuning or pitch, so Random leaves it alone.", true);
         return 0;
     }
     const Project before = project;
@@ -203,25 +203,25 @@ int Controller::randomSettings (Id deviceId, unsigned seed)
         params[i]->setValueNotifyingHost (rng.nextFloat());
         ++changed;
     }
-    if (changed == 0) { say (String (d->plugin.name) + " has no controls chance may change.", true); return 0; }
+    if (changed == 0) { say (kf::String (d->plugin.name) + " has no controls chance may change.", true); return 0; }
     changedDevice = deviceId;
     pluginChanged (before, "Random Settings");
-    say (String (d->plugin.name) + ": " + String (changed) + (changed == 1 ? " control" : " controls") + " set by chance"
-         + (kept > 0 ? String ("; ") + String (kept) + " for volume, tuning and pitch (and settings that aren't the sound) left as they were."
-                     : String (".")), false, true);
+    say (kf::String (d->plugin.name) + ": " + kf::String (changed) + (changed == 1 ? " control" : " controls") + " set by chance"
+         + (kept > 0 ? kf::String ("; ") + kf::String (kept) + " for volume, tuning and pitch (and settings that aren't the sound) left as they were."
+                     : kf::String (".")), false, true);
     return changed;
 }
 
-// Written into a std::string, which grows by doubling: a juce::String grows only
+// Written into a std::string, which grows by doubling: a kf::String grows only
 // as far as each append needs, so hundreds of thousands of lines were copied
 // whole at every one, and Kalibre froze at the end of a big library's report.
-String randomReportText (const std::vector<PluginManager::PluginControls>& all, int* pluginCount, int* controlCount)
+juce::String randomReportText (const std::vector<PluginManager::PluginControls>& all, int* pluginCount, int* controlCount)
 {
     std::string text;
     size_t lines = 0;
     for (auto& pc : all) lines += pc.controls.size() + 2;
     text.reserve (lines * 48 + 512);
-    auto add = [&text] (const String& s) { text += s.toStdString(); };
+    auto add = [&text] (const kf::String& s) { text += s.toStdString(); };
     add ("Kalibre: Random Settings Report, " + Time::getCurrentTime().toString (true, true) + "\n\n"
          "Every control of every plug-in Kalibre has scanned, and whether a plug-in's Random button changes it\n"
          "(decision 0104). \"random\": chance may change it. \"kept\": it's left as it is, and why.\n\n");
@@ -235,7 +235,7 @@ String randomReportText (const std::vector<PluginManager::PluginControls>& all, 
             text += ": no Random, " + why + " ==\n\n";
             continue;
         }
-        if (pc.controls.empty()) { add (": " + (pc.problem.isNotEmpty() ? pc.problem : String ("no controls")) + " ==\n\n"); continue; }
+        if (pc.controls.empty()) { add (": " + (pc.problem.isNotEmpty() ? pc.problem : kf::String ("no controls")) + " ==\n\n"); continue; }
         text += " ==\n";
         for (auto& ctl : pc.controls)
         {
@@ -253,7 +253,7 @@ String randomReportText (const std::vector<PluginManager::PluginControls>& all, 
           + std::to_string (random) + " random, " + std::to_string (keptCount) + " kept.\n";
     if (pluginCount) *pluginCount = plugins;
     if (controlCount) *controlCount = random + keptCount;
-    return String::fromUTF8 (text.data(), (int) text.size());
+    return juce::String::fromUTF8 (text.data(), (int) text.size());
 }
 
 void Controller::randomSettingsReport (const kf::File& out)
@@ -261,9 +261,9 @@ void Controller::randomSettingsReport (const kf::File& out)
     auto& pm = engine.plugins();
     if (pm.readingControls() || pm.scanning()) { say ("Wait for the plug-ins being looked at now, then ask again."); return; }
     say ("Reading every plug-in's controls for the Random Settings Report" + ui::u8 ("\xe2\x80\xa6") + " Each opens in the helper, so this takes a few minutes.");
-    auto progress = [this] (float p, const String& what)
+    auto progress = [this] (float p, const kf::String& what)
     {
-        if (p < 1.0f) say ("Random Settings Report, " + String (roundToInt (p * 100)) + "%: reading " + what + ui::u8 ("\xe2\x80\xa6"));
+        if (p < 1.0f) say ("Random Settings Report, " + kf::String (roundToInt (p * 100)) + "%: reading " + what + ui::u8 ("\xe2\x80\xa6"));
     };
     pm.readControls (progress, [this, out] (std::vector<PluginManager::PluginControls> all)
     {
@@ -280,8 +280,8 @@ void Controller::randomSettingsReport (const kf::File& out)
                 if (alive.expired()) return;
                 if (! written) { say ("The Random Settings Report couldn't be written to " + out.getFullPathName() + ".", true); return; }
                 out.revealToUser();
-                say ("The Random Settings Report is on your Desktop: " + out.getFileName() + " (" + String (plugins) + " plug-ins, "
-                     + String (controls) + " controls).");
+                say ("The Random Settings Report is on your Desktop: " + out.getFileName() + " (" + kf::String (plugins) + " plug-ins, "
+                     + kf::String (controls) + " controls).");
             });
         });
     });

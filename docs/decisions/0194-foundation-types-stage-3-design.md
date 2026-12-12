@@ -251,3 +251,7 @@ falling folder by folder; KalibreBench unchanged or better.
   sockets and URLs), control surfaces (JUCE's OSC), keys (JUCE's key
   presses) and crash reports (signal-safe buffers filled from JUCE's text);
   each moves with the part of JUCE it's built on.
+- The orchestral tools (the export queue, the library database, track
+  presets, auto-freeze), audio editing and presets too; what they hand to
+  JUCE's WAV writer and the engine's rendering is converted there, until
+  stage 4.

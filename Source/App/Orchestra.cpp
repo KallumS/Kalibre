@@ -23,7 +23,7 @@ using namespace juce;
 
 namespace
 {
-String joinNames (const StringArray& names)
+kf::String joinNames (const StringArray& names)
 {
     if (names.size() <= 1) return names.joinIntoString ("");
     return names.joinIntoString (", ", 0, names.size() - 1) + " and " + names[names.size() - 1];
@@ -89,7 +89,7 @@ void Controller::removeDuplicateNotes()
     if (gone == 0) { say ("There are no duplicate notes here."); return; }
     apply ("Remove Duplicate Notes", [=] (Project& p) { notetools::removeDuplicates (p, cid, ids); });
     selectedNotes.clear();
-    say ("Removed " + String (gone) + (gone == 1 ? " duplicate note" : " duplicate notes") + ": each kept as one, the longest at the loudest.", false, true);
+    say ("Removed " + kf::String (gone) + (gone == 1 ? " duplicate note" : " duplicate notes") + ": each kept as one, the longest at the loudest.", false, true);
 }
 
 void Controller::renameTracks (const std::vector<Id>& ids, const kf::String& base)
@@ -112,7 +112,7 @@ void Controller::duplicateTracks (const std::vector<Id>& ids, int copies)
         if (std::find (ids.begin(), ids.end(), t.id) != ids.end() && ! t.isCue()) ordered.push_back (t.id);
     if (ordered.empty()) return;
     std::vector<Id> made;
-    apply (copies == 1 ? "Duplicate Tracks" : "Duplicate Tracks " + String (copies) + " Times", [&] (Project& p)
+    apply (copies == 1 ? "Duplicate Tracks" : "Duplicate Tracks " + kf::String (copies) + " Times", [&] (Project& p)
     {
         for (auto id : ordered)
         {
@@ -165,7 +165,7 @@ void Controller::carryOn()
         for (auto& t : p.tracks)
         {
             const bool in = std::find (tracks.begin(), tracks.end(), t.id) != tracks.end();
-            if (in) { t.armed = true; t.armFor = ArmFor::Midi; names.add (String (t.name)); }
+            if (in) { t.armed = true; t.armFor = ArmFor::Midi; names.add (juce::String (t.name)); }
             else if (t.armed && t.holdsClips()) t.armed = false;
         }
     });
@@ -215,7 +215,7 @@ void Controller::revoice (Tick from, Tick to, chords::Revoice how)
     if (changed == 0) { say (how == chords::Revoice::FitToChord ? "Nothing to change: type a chord on the harmony lane first, over notes that aren't in it." : "There are no chords there to revoice."); return; }
     const char* names[] { "Invert Up", "Invert Down", "Open the Voicing", "Close the Voicing", "Fit to the Chord", "Smooth Voice Leading" };
     apply (names[(int) how], [=] (Project& p) { chords::revoice (p, clips, from, to, how); });
-    say ("Revoiced " + String (changed) + (changed == 1 ? " chord." : " chords."), false, true);
+    say ("Revoiced " + kf::String (changed) + (changed == 1 ? " chord." : " chords."), false, true);
 }
 
 std::vector<harmony::ChordSpan> Controller::laneChords (const std::vector<harmony::ChordSpan>& heard) const
@@ -286,8 +286,8 @@ bool Controller::runFromChosenNotes()
     });
     selectedNotes.clear();
     if (const auto* now = clip()) for (auto& n : now->midi.notes) if (n.run == made) selectedNotes.insert (n.id);
-    say ("A run from " + String (harmony::noteName (project.scale, r->from)) + " to " + String (harmony::noteName (project.scale, r->to))
-         + ", in " + String (runs::name (r->scale)) + ". Edit the Run changes it.", false, true);
+    say ("A run from " + kf::String (harmony::noteName (project.scale, r->from)) + " to " + kf::String (harmony::noteName (project.scale, r->to))
+         + ", in " + kf::String (runs::name (r->scale)) + ". Edit the Run changes it.", false, true);
     sendChangeMessage();
     return true;
 }
@@ -314,9 +314,9 @@ const Run* Controller::chosenRun() const
 
 //==============================================================================
 // Track presets (0162).
-File Controller::trackPresetsFolder() const
+juce::File Controller::trackPresetsFolder() const
 {
-    const auto folder = presetsFolderForTracks != File() ? presetsFolderForTracks
+    const auto folder = presetsFolderForTracks != juce::File() ? presetsFolderForTracks
                                                    : engine.plugins().listFile().getParentDirectory().getChildFile ("Track Presets");
     folder.createDirectory();
     return folder;
@@ -328,13 +328,13 @@ bool Controller::saveTrackPreset (const std::vector<Id>& ids, const kf::File& f)
     storeDeviceStates();
     const auto tracks = presets::extract (project, ids);
     if (tracks.empty()) return false;
-    if (! f.replaceWithText (String::fromUTF8 (file::saveTrackPreset (tracks, presets::mapsUsed (project, tracks)).c_str())))
+    if (! f.replaceWithText (kf::String::fromUTF8 (file::saveTrackPreset (tracks, presets::mapsUsed (project, tracks)).c_str())))
     {
         say ("The preset couldn't be saved.", true);
         return false;
     }
-    say ("Saved " + String ((int) tracks.size()) + (tracks.size() == 1 ? " track" : " tracks") + " as the preset " + f.getFileNameWithoutExtension().quoted()
-         + ": File > Track Presets brings them into any song.");
+    say ("Saved " + kf::String ((int) tracks.size()) + (tracks.size() == 1 ? " track" : " tracks") + " as the preset " + f.getFileNameWithoutExtension().quoted()
+         + ": kf::File > Track Presets brings them into any song.");
     return true;
 }
 
@@ -352,7 +352,7 @@ bool Controller::loadTrackPreset (const kf::File& f)
     if (made.empty()) return false;
     selectedTracks = made;
     focusOn (made.front());
-    say ("Added " + f.getFileNameWithoutExtension().quoted() + ": " + String ((int) made.size()) + (made.size() == 1 ? " track." : " tracks."), false, true);
+    say ("Added " + f.getFileNameWithoutExtension().quoted() + ": " + kf::String ((int) made.size()) + (made.size() == 1 ? " track." : " tracks."), false, true);
     return true;
 }
 
@@ -368,7 +368,7 @@ void Controller::tidyByName()
     }
     if (moved == 0) { say ("Nothing to tidy: no track named for an orchestral instrument is out of place."); return; }
     apply ("Tidy by Name", [=] (Project& p) { presets::tidy (p, ids); });
-    say ("Put " + String (moved) + (moved == 1 ? " track" : " tracks") + " in score order, each family in a folder of its own: its section bus.", false, true);
+    say ("Put " + kf::String (moved) + (moved == 1 ? " track" : " tracks") + " in score order, each family in a folder of its own: its section bus.", false, true);
 }
 
 int Controller::giveChosenNotes (const std::vector<Id>& tracks, bool move)
@@ -377,25 +377,25 @@ int Controller::giveChosenNotes (const std::vector<Id>& tracks, bool move)
     const auto notes = selectedNotes;
     int given = 0;
     StringArray names;
-    for (Id t : tracks) if (const auto* tr = project.track (t)) names.add (String (tr->name));
+    for (Id t : tracks) if (const auto* tr = project.track (t)) names.add (juce::String (tr->name));
     apply (move ? "Move Notes To Tracks" : "Give Notes To Tracks", [&] (Project& p) { given = notetools::giveTo (p, cid, notes, tracks, move); });
     if (given == 0) { say ("Nothing was given: choose notes in a MIDI clip, and tracks other than its own.", true); return 0; }
     if (move) selectedNotes.clear();
     const int each = (int) notes.size();
-    String list = names.size() <= 1 ? names.joinIntoString ("")
+    kf::String list = names.size() <= 1 ? names.joinIntoString ("")
                                     : names.joinIntoString (", ", 0, names.size() - 1) + " and " + names[names.size() - 1];
-    say ((move ? "Moved " : "Gave ") + String (each) + (each == 1 ? " note" : " notes") + " to " + list + ".", false, true);
+    say ((move ? "Moved " : "Gave ") + kf::String (each) + (each == 1 ? " note" : " notes") + " to " + list + ".", false, true);
     return given;
 }
 
 namespace
 {
-String feelsSaid (const contextq::Counts& n)
+kf::String feelsSaid (const contextq::Counts& n)
 {
     StringArray parts;
-    if (n.straight > 0) parts.add (String (n.straight) + (n.straight == 1 ? " beat straight" : " beats straight"));
-    if (n.triplet > 0) parts.add (String (n.triplet) + (n.triplet == 1 ? " beat in triplets" : " beats in triplets"));
-    if (n.dotted > 0) parts.add (String (n.dotted) + (n.dotted == 1 ? " beat dotted" : " beats dotted"));
+    if (n.straight > 0) parts.add (juce::String (n.straight) + (n.straight == 1 ? " beat straight" : " beats straight"));
+    if (n.triplet > 0) parts.add (juce::String (n.triplet) + (n.triplet == 1 ? " beat in triplets" : " beats in triplets"));
+    if (n.dotted > 0) parts.add (juce::String (n.dotted) + (n.dotted == 1 ? " beat dotted" : " beats dotted"));
     return parts.joinIntoString (", ");
 }
 } // namespace
@@ -429,7 +429,7 @@ void Controller::contextQuantiseAudio (Id clipId)
         x->audio.markers = contextq::markers (x->audio, hits, p.tempo, contentStart, contentLength, value, &counts);
         if (x->audio.warp == WarpMode::Off) x->audio.warp = WarpMode::Granular;   // as Quantise Audio (0022)
     });
-    say ("Context Quantise: " + String ((int) hits.size()) + " hits with warp markers, " + feelsSaid (counts) + ". Undo, or clear the markers, to go back.", false, true);
+    say ("Context Quantise: " + kf::String ((int) hits.size()) + " hits with warp markers, " + feelsSaid (counts) + ". Undo, or clear the markers, to go back.", false, true);
 }
 
 int Controller::gatherable (Id folder) const
@@ -451,21 +451,21 @@ void Controller::gatherIntoFolder (Id folder)
         say ("Name the folder for a family (Strings, Woodwinds, Brass, Percussion, Keyboards & Harp, Voices) to move its tracks into it.", true);
         return;
     }
-    const String familyName (presets::familyName (family)), folderName (f->name);
+    const kf::String familyName (presets::familyName (family)), folderName (f->name);
     std::vector<Id> moved;
     apply ("Move the " + familyName + " Tracks Here", [&] (Project& p) { moved = presets::gather (p, folder); });
     if (moved.empty()) { say ("No tracks outside folders are " + familyName + "."); return; }
     StringArray names;
-    for (auto id : moved) if (const auto* t = project.track (id)) names.add (String (t->name));
-    say ("Moved " + String ((int) moved.size()) + (moved.size() == 1 ? " track" : " tracks") + " into " + folderName + ": "
+    for (auto id : moved) if (const auto* t = project.track (id)) names.add (juce::String (t->name));
+    say ("Moved " + kf::String ((int) moved.size()) + (moved.size() == 1 ? " track" : " tracks") + " into " + folderName + ": "
          + names.joinIntoString (", ") + ".", false, true);
 }
 
 //==============================================================================
 // The library database (0164).
-File Controller::libraryDatabasePath() const
+juce::File Controller::libraryDatabasePath() const
 {
-    if (libraryDatabaseFile != File()) return libraryDatabaseFile;
+    if (libraryDatabaseFile != juce::File()) return libraryDatabaseFile;
     return engine.plugins().listFile().getParentDirectory().getChildFile ("Library Settings.json");
 }
 
@@ -477,24 +477,24 @@ librarydb::Database Controller::libraryDatabase() const
 void Controller::saveLibraryDatabase (const librarydb::Database& db)
 {
     libraryDatabasePath().getParentDirectory().createDirectory();
-    libraryDatabasePath().replaceWithText (String::fromUTF8 (librarydb::save (db).c_str()));
+    libraryDatabasePath().replaceWithText (juce::String::fromUTF8 (librarydb::save (db).c_str()));
 }
 
-String Controller::libraryNameFor (Id track) const
+juce::String Controller::libraryNameFor (Id track) const
 {
     // The instrument's own name first (the UAT: the track's name was offered); a sampler's
     // is the one to change to the library's.
     const auto* t = project.track (track);
     if (! t) return {};
-    for (auto& d : t->devices) if (d.role == DeviceRole::Instrument) return String (d.plugin.name);
-    return String (t->name);
+    for (auto& d : t->devices) if (d.role == DeviceRole::Instrument) return juce::String (d.plugin.name);
+    return juce::String (t->name);
 }
 
-String Controller::trackFootnote (Id track) const
+juce::String Controller::trackFootnote (Id track) const
 {
     const auto* t = project.track (track);
     if (! t) return {};
-    if (t->isFolder()) return String ((int) project.childrenOf (track).size()) + " inside";
+    if (t->isFolder()) return juce::String ((int) project.childrenOf (track).size()) + " inside";
     if (t->frozen) return "Frozen";
     if (parked.count (track)) return "Unloaded until chosen";   // 0167
     return {};
@@ -510,7 +510,7 @@ bool Controller::applyLibrarySettings (Id track, bool quietIfNone, bool withMap)
     const auto* e = librarydb::match (db, instrument ? instrument->plugin : PluginRef {}, t->name);
     if (! e)
     {
-        if (! quietIfNone) say ("No library settings match " + String (t->name).quoted() + ". Set it up, then Track > Remember This Library's Settings.");
+        if (! quietIfNone) say ("No library settings match " + kf::String (t->name).quoted() + ". Set it up, then Track > Remember This Library's Settings.");
         return false;
     }
     auto entry = *e;
@@ -522,11 +522,11 @@ bool Controller::applyLibrarySettings (Id track, bool quietIfNone, bool withMap)
     }
     if (said.empty())
     {
-        if (! quietIfNone) say (String (t->name) + " has " + String (entry.library).quoted() + "'s settings already.");
+        if (! quietIfNone) say (kf::String (t->name) + " has " + kf::String (entry.library).quoted() + "'s settings already.");
         return false;
     }
     apply ("Library Settings", [=] (Project& p) { librarydb::apply (p, track, entry); });
-    say ("Library settings for " + String (entry.library).quoted() + ": " + String (said) + "." + (entry.notes.empty() ? String() : " " + String (entry.notes)), false, true);
+    say ("Library settings for " + kf::String (entry.library).quoted() + ": " + kf::String (said) + "." + (entry.notes.empty() ? kf::String() : " " + kf::String (entry.notes)), false, true);
     return true;
 }
 
@@ -554,7 +554,7 @@ bool Controller::followSine (bool everyTrack, Id onlyTrack)
         if (auto s = players::followSine (trial, track, state); ! s.empty()) said.push_back (s);
     if (said.empty()) return false;
     apply ("SINE Articulations", [states] (Project& p) { for (auto& [track, state] : states) players::followSine (p, track, state); });
-    say ("Articulation map: " + String (said.front()) + (said.size() > 1 ? " (and " + String ((int) said.size() - 1) + " more tracks)" : String()) + ".", false, true);
+    say ("Articulation map: " + kf::String (said.front()) + (said.size() > 1 ? " (and " + kf::String ((int) said.size() - 1) + " more tracks)" : kf::String()) + ".", false, true);
     return true;
 }
 
@@ -562,8 +562,8 @@ bool Controller::rememberLibrarySettings (Id track, const kf::String& library)
 {
     if (library.trim().isEmpty() || ! project.track (track)) return false;
     auto db = libraryDatabase();
-    String maker;
-    for (auto& d : project.track (track)->devices) if (d.role == DeviceRole::Instrument) { maker = String (d.plugin.manufacturer); break; }
+    kf::String maker;
+    for (auto& d : project.track (track)->devices) if (d.role == DeviceRole::Instrument) { maker = kf::String (d.plugin.manufacturer); break; }
     librarydb::put (db, librarydb::remember (project, track, library.trim().toStdString()));
     saveLibraryDatabase (db);
     say ("Remembered " + library.trim().quoted() + ": a track whose instrument or name says so gets these settings when its instrument is added.");
@@ -577,7 +577,7 @@ int Controller::importLibraryDatabase (const kf::File& f)
     auto db = libraryDatabase();
     const int n = librarydb::merge (db, from);
     saveLibraryDatabase (db);
-    say ("Brought in settings for " + String (n) + (n == 1 ? " library." : " libraries."));
+    say ("Brought in settings for " + kf::String (n) + (n == 1 ? " library." : " libraries."));
     return n;
 }
 
@@ -585,8 +585,8 @@ bool Controller::exportLibraryDatabase (const kf::File& f)
 {
     const auto db = libraryDatabase();
     if (db.entries.empty()) { say ("There are no library settings to share yet.", true); return false; }
-    const bool ok = f.replaceWithText (String::fromUTF8 (librarydb::save (db).c_str()));
-    say (ok ? "Saved the settings of " + String ((int) db.entries.size()) + " libraries to " + f.getFileName() + ", to share." : String ("The file couldn't be written."), ! ok);
+    const bool ok = f.replaceWithText (kf::String::fromUTF8 (librarydb::save (db).c_str()));
+    say (ok ? "Saved the settings of " + kf::String ((int) db.entries.size()) + " libraries to " + f.getFileName() + ", to share." : kf::String ("The file couldn't be written."), ! ok);
     return ok;
 }
 
@@ -603,9 +603,9 @@ std::vector<const Track*> stemTracks (const Project& p)
     return out;
 }
 
-String safeName (const String& s) { return s.replaceCharacters ("/\\:*?\"<>|", "---------").trim(); }
+kf::String safeName (const kf::String& s) { return s.replaceCharacters ("/\\:*?\"<>|", "---------").trim(); }
 
-bool writeWav (const File& f, const AudioBuffer<float>& audio, int samples, double rate, int bits, const std::unordered_map<String, String>& meta = {})
+bool writeWav (const juce::File& f, const AudioBuffer<float>& audio, int samples, double rate, int bits, const std::unordered_map<juce::String, juce::String>& meta = {})   // JUCE's writer, until stage 4
 {
     f.deleteFile();
     std::unique_ptr<OutputStream> out (f.createOutputStream().release());
@@ -623,8 +623,8 @@ bool writeWav (const File& f, const AudioBuffer<float>& audio, int samples, doub
 bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
 {
     folder.createDirectory();
-    const String song = file != File() ? file.getFileNameWithoutExtension() : String ("Mix");
-    const String base = safeName (song + " - " + String (j.name));
+    const juce::String song = file != juce::File() ? file.getFileNameWithoutExtension() : juce::String ("Mix");
+    const kf::String base = safeName (song + " - " + kf::String (j.name));
     Engine::RenderOptions o;
     o.tail = 0;
     o.ringOut = j.ringOut;
@@ -632,13 +632,13 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
     const bool loop = j.span == ExportJob::Span::Loop && project.loop.end > project.loop.start;
     o.start = loop ? project.tempo.secondsAt (project.loop.start) : 0.0;
     o.end = loop ? project.tempo.secondsAt (project.loop.end) : project.tempo.secondsAt (project.songEnd());
-    o.format = j.format == "mp3" || j.format == "flac" || j.format == "aiff" ? String (j.format) : String ("wav");
+    o.format = j.format == "mp3" || j.format == "flac" || j.format == "aiff" ? juce::String (j.format) : juce::String ("wav");
     o.bitDepth = j.bitDepth;
     o.dither = j.bitDepth < 32;
     if (j.sampleRate > 0) o.sampleRate = j.sampleRate;
     o.loudnessTarget = j.loudness;
     o.metadata = project.metadata;
-    const String ext = "." + o.format;
+    const kf::String ext = "." + o.format;
     switch (j.what)
     {
         case ExportJob::What::Mix:        return exportAudio (folder.getChildFile (base + ext), o, false);
@@ -665,8 +665,8 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
             o.secondPass = false;
             o.ringOut = false;
             o.tail = j.ringOut ? 4.0 : 0.0;   // every file the same length
-            const auto tmp = File::createTempFile ("kalibre-mix.wav");
-            String error;
+            const auto tmp = juce::File::createTempFile ("kalibre-mix.wav");
+            juce::String error;
             bool ok = engine.render (project, projectFolder(), tmp, o, [] (float) { return true; }, error);
             AudioBuffer<float> mix;
             double rate = 0;
@@ -682,7 +682,7 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
                 Project copy = project;
                 for (auto& x : copy.tracks) x.solo = x.id == t->id;
                 for (auto& d : copy.master.devices) d.bypassed = true;
-                const auto out = sub.getChildFile (safeName (String (t->name)) + ".wav");
+                const auto out = sub.getChildFile (safeName (kf::String (t->name)) + ".wav");
                 if (! engine.render (copy, projectFolder(), toJuce (out), o, [] (float) { return true; }, error)) { ok = false; continue; }
                 AudioBuffer<float> stem;
                 double r2 = 0;
@@ -705,7 +705,7 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
             audiotools::subtract (mix.getArrayOfWritePointers(), minus.data(), mix.getNumChannels(), mix.getNumSamples());
             ok = writeWav (toJuce (sub.getChildFile ("The Rest (Master and Shared Effects).wav")), mix, mix.getNumSamples(), rate, 32) && ok;
             syncEngine();
-            say (ok ? "Exported " + String (written) + " tracks and the rest into " + sub.getFileName() + ": played together, they're the mix exactly."
+            say (ok ? "Exported " + kf::String (written) + " tracks and the rest into " + sub.getFileName() + ": played together, they're the mix exactly."
                     : "Some stems couldn't be exported. " + error, ! ok);
             return ok;
         }
@@ -722,19 +722,19 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
             o.loudnessTarget = 0;
             o.tail = 0;
             const auto tailed = folder.getChildFile (base + " (With Tail).wav");
-            String error;
+            juce::String error;
             if (! engine.render (project, projectFolder(), toJuce (tailed), o, [] (float) { return true; }, error)) { say ("The loop couldn't be exported. " + error, true); syncEngine(); return false; }
             AudioBuffer<float> audio;
             double rate = 0;
             if (! readAudio (tailed, audio, rate)) { syncEngine(); return false; }
             const int loopLength = jlimit (1, audio.getNumSamples(), (int) std::llround ((o.end - o.start) * rate));
             audiotools::foldTail (audio.getArrayOfWritePointers(), audio.getNumChannels(), audio.getNumSamples(), loopLength);
-            const std::unordered_map<String, String> meta { { "NumSampleLoops", "1" }, { "Loop0Start", "0" },
-                                                            { "Loop0End", String (loopLength - 1) }, { "Loop0Type", "0" } };
+            const std::unordered_map<juce::String, juce::String> meta { { "NumSampleLoops", "1" }, { "Loop0Start", "0" },
+                                                                { "Loop0End", juce::String (loopLength - 1) }, { "Loop0Type", "0" } };
             const bool ok = writeWav (toJuce (folder.getChildFile (base + ".wav")), audio, loopLength, rate, j.bitDepth, meta);
             syncEngine();
             say (ok ? "Exported " + base + ".wav, a loop whose end runs into its start, and the range with its tail, for middleware that joins them itself."
-                    : String ("The loop couldn't be written."), ! ok);
+                    : kf::String ("The loop couldn't be written."), ! ok);
             return ok;
         }
     }
@@ -752,11 +752,11 @@ bool Controller::runExportQueue (const kf::File& folder)
         if (onExportProgress) onExportProgress ((float) done / (float) project.exportQueue.size());
         const bool fine = exportJob (j, folder);
         ok = fine && ok;
-        if (messageIsWarning || ! fine) warnings.add (String (j.name) + ": " + message);
+        if (messageIsWarning || ! fine) warnings.add (juce::String (j.name) + ": " + message);
         ++done;
     }
-    if (warnings.isEmpty()) say ("Did every export in the queue (" + String (done) + ") into " + folder.getFullPathName() + ".");
-    else say ("Did the exports in the queue (" + String (done) + ") into " + folder.getFullPathName() + ", but " + warnings.joinIntoString (" ") , true);
+    if (warnings.isEmpty()) say ("Did every export in the queue (" + kf::String (done) + ") into " + folder.getFullPathName() + ".");
+    else say ("Did the exports in the queue (" + kf::String (done) + ") into " + folder.getFullPathName() + ", but " + warnings.joinIntoString (" ") , true);
     return ok;
 }
 
@@ -851,16 +851,16 @@ void Controller::setAdaptiveLoading (bool on)
     storeEditingChoices();
     syncEngine();
     say (on ? "Instruments on tracks with nothing to play wait unloaded until the track is chosen, armed or given a clip: "
-              + String ((int) parked.size()) + (parked.size() == 1 ? " track waits now." : " tracks wait now.")
-            : String ("Every instrument is loaded."));
+              + kf::String ((int) parked.size()) + (parked.size() == 1 ? " track waits now." : " tracks wait now.")
+            : kf::String ("Every instrument is loaded."));
 }
 
 void Controller::setAdaptiveFreezing (bool on)
 {
     adaptiveFreezing = on;
     storeEditingChoices();
-    say (on ? String ("When a playback comes near the computer's limit, the heaviest tracks you aren't working on are frozen once it stops. Choose one to unfreeze it.")
-            : String ("Tracks are only frozen when you freeze them."));
+    say (on ? kf::String ("When a playback comes near the computer's limit, the heaviest tracks you aren't working on are frozen once it stops. Choose one to unfreeze it.")
+            : kf::String ("Tracks are only frozen when you freeze them."));
 }
 
 void Controller::freezeWhatsHeaviest()
@@ -882,7 +882,7 @@ void Controller::freezeWhatsHeaviest()
     for (auto& [l, id] : heavy)
     {
         if (load < 0.66) break;
-        const auto name = String (project.track (id)->name);
+        const auto name = juce::String (project.track (id)->name);
         freeze (id, true);
         if (project.track (id) && project.track (id)->frozen) { autoFrozen.insert (id); names.add (name); load -= l; }
     }
@@ -974,7 +974,7 @@ void Controller::setPlayChords (bool on)
     if (i < 0 || list[(size_t) i].start > cursor + PPQ * 64) i = 0;
     if (! list.empty() && (cursor < list[(size_t) i].start || cursor >= list[(size_t) i].end)) locate (list[(size_t) i].start);
     say ("Play Chords: play a chord on a MIDI keyboard and let go: it replaces the chord at the cursor, then the cursor moves to the next. "
-         + String ((int) list.size()) + (list.size() == 1 ? " chord" : " chords") + " to play. Click in the ruler to go back to one.");
+         + kf::String ((int) list.size()) + (list.size() == 1 ? " chord" : " chords") + " to play. Click in the ruler to go back to one.");
     sendChangeMessage();
 }
 
@@ -1014,13 +1014,13 @@ void Controller::playedChord()
     const auto slot = list[(size_t) i];
     playchords::Result r;
     apply ("Play a Chord", [&] (Project& p) { r = playchords::apply (p, clips, slot, played); });
-    const String where = String (project.tempo.formatBarBeat (slot.start));
-    String said = (r.name.empty() ? String ("A chord") : String (r.name)) + " at " + where + ".";
+    const kf::String where = kf::String (project.tempo.formatBarBeat (slot.start));
+    kf::String said = (r.name.empty() ? kf::String ("A chord") : kf::String (r.name)) + " at " + where + ".";
     if (r.midiNotes == 0 && r.audioPieces == 0) said = "Nothing to revoice at " + where + ": play two notes or more for MIDI chords.";
     else if (r.audioPieces > 0) said << " The audio there moved " << (r.semitones > 0 ? "up " : "down ") << std::abs (r.semitones) << (std::abs (r.semitones) == 1 ? " semitone." : " semitones.");
     if (! engine.isPlaying())
     {
-        if (i + 1 < (int) list.size()) { locate (list[(size_t) i + 1].start); said << " Next: " << String (project.tempo.formatBarBeat (list[(size_t) i + 1].start)) << "."; }
+        if (i + 1 < (int) list.size()) { locate (list[(size_t) i + 1].start); said << " Next: " << kf::String (project.tempo.formatBarBeat (list[(size_t) i + 1].start)) << "."; }
         else said << " That was the last one.";
     }
     say (said, false, true);

@@ -16,10 +16,10 @@ namespace kal
 {
 using namespace juce;
 
-File Controller::fileOf (const Clip& c, bool rendered) const
+juce::File Controller::fileOf (const Clip& c, bool rendered) const
 {
     const auto& name = rendered && ! c.audio.renderedFile.empty() ? c.audio.renderedFile : c.audio.file;
-    return File::isAbsolutePath (name) ? File (name) : projectFolder().getChildFile (name);
+    return juce::File::isAbsolutePath (name) ? juce::File (name) : projectFolder().getChildFile (name);
 }
 
 bool Controller::readAudio (const kf::File& f, AudioBuffer<float>& out, double& rate)
@@ -84,7 +84,7 @@ void Controller::normaliseClip (Id clipId)
     if (pk <= 0) { say ("The clip is silent."); return; }
     const double db = audiotools::normaliseGainDb (pk, -0.3);
     apply ("Normalise", [clipId, db] (Project& p) { if (auto* x = p.clip (clipId)) x->audio.gainDb = db; });
-    say ("Normalised: the clip's gain is " + String (db, 1) + " dB, its loudest peak at -0.3 dBFS. The file isn't changed.", false, true);
+    say ("Normalised: the clip's gain is " + kf::String (db, 1) + " dB, its loudest peak at -0.3 dBFS. The file isn't changed.", false, true);
 }
 
 void Controller::stripSilence (Id clipId, double thresholdDb)
@@ -100,7 +100,7 @@ void Controller::stripSilence (Id clipId, double thresholdDb)
     for (auto s : spans) secs.push_back ({ s.start / rate, s.end / rate });
     size_t made = 0;
     apply ("Strip Silence", [clipId, secs, &made] (Project& p) { made = edit::keepSourceSpans (p, clipId, secs).size(); });
-    say ("Strip Silence left " + String ((int) made) + (made == 1 ? " clip." : " clips."), false, true);
+    say ("Strip Silence left " + kf::String ((int) made) + (made == 1 ? " clip." : " clips."), false, true);
 }
 
 std::vector<double> Controller::hitsIn (Id clipId, double sensitivity)
@@ -148,17 +148,17 @@ void Controller::quantiseAudio (Id clipId, double strength)
         // Granular keeps the hits sharp (decision 0022).
         if (x->audio.warp == WarpMode::Off) x->audio.warp = WarpMode::Granular;
     });
-    say ("Quantised " + String ((int) hits.size()) + " hits to the grid with warp markers. Undo, or clear the markers, to go back.", false, true);
+    say ("Quantised " + kf::String ((int) hits.size()) + " hits to the grid with warp markers. Undo, or clear the markers, to go back.", false, true);
 }
 
 void Controller::renderOfflineFx (Id clipId)
 {
     const auto* cl = project.clip (clipId);
     if (! cl || cl->offlineFx.chain.empty()) return;
-    const File src = fileOf (*cl, false);
-    const auto out = recordingsFolder().getNonexistentChildFile (src.getFileNameWithoutExtension() + " fx", ".wav");
-    String error;
-    if (engine.renderOfflineFx (*cl, src, out, error))
+    const kf::File src = fileOf (*cl, false);
+    const auto out = recordingsFolder().getNonexistentChildFile (toJuce (src.getFileNameWithoutExtension() + " fx"), ".wav");
+    juce::String error;   // the engine's, JUCE's for now
+    if (engine.renderOfflineFx (*cl, toJuce (src), out, error))
     {
         apply ("Render Offline Effects", [clipId, out] (Project& p) { if (auto* x = p.clip (clipId)) x->audio.renderedFile = out.getFullPathName().toStdString(); });
         say ("Rendered. The clip plays the processed audio; the original is kept, and removing the effects brings it back.", false, true);

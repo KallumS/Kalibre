@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- The orchestral tools (the export queue, the library database, track
+  presets, freezing what's heaviest), audio editing and presets moved onto
+  Kalibre's own text and files (stage 3 layer 6).
 - The agents' tools, REAPER scripts, Random songs and Fix Note Timings and
   Volume moved onto Kalibre's own text and files (stage 3 layer 6).
 - The Controller (what every command goes through) takes Kalibre's own
