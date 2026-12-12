@@ -11,6 +11,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- Plug-ins apart: a plug-in turned off by hand isn't loaded in a helper
+  either, and says it's turned off; Take Pictures photographs a plug-in
+  apart from its helper's own picture of its window on the Mac and Windows,
+  where reading the screen gave Kalibre's window under it. The "taken out"
+  test asks which graph it has: Kalibre's own lets go of a plug-in once its
+  plan is replaced, not a block later as JUCE's. The three tests that
+  failed with Kalibre's own way switched on (0192).
 - A change that makes a track's MIDI denser (a controller drawn thick, a
   burst of notes) has room for it at once: the graph's plan is made again
   as the song changes, not when its timer next looks, up to a tenth of a

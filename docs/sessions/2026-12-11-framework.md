@@ -577,11 +577,26 @@ isn't held for deletion while its window is open (TestTrackKinds.cpp:1185);
 Take Pictures' plug-in window and plug-in go in the wrong order and too
 close together (TestPictures.cpp:167-169). On stage 1's list below.
 
-### Still open in stage 1
+Fixed the same day, at the musician's asking:
+- **Turned off, apart.** Kalibre sent the plug-in to its helper before
+  asking whether it was turned off, and the helper, with its own list,
+  loaded it. Now it's asked first, in Kalibre (`PluginManager::create`).
+  The test scans this Mac's own Audio Units too and runs past its minute
+  here, apart or not: checked on CI.
+- **Held while held.** Not plug-ins apart but Kalibre's own graph: the test
+  took for granted that a graph keeps a plug-in taken out until its next
+  block, as JUCE's does. Kalibre's own lets go once its plan is replaced,
+  which waits for any block still playing the old one, so it may go then.
+  The test now asks which graph it has; the window part is unchanged.
+- **Take Pictures, apart.** Two things. On the Mac and Windows the picture
+  was read from the screen, which gives Kalibre's window under the
+  helper's: now the helper is asked for its window's picture (its
+  `WindowPicture`, there since layer 3 but not used here); Linux reads the
+  screen as before. And the plug-in and its window are in the helper, which
+  ends whole: neither is ever deleted, so the order test, there, checks
+  that nothing of it was deleted in Kalibre.
 
-- The three "own way" failures above: the message for a plug-in turned off
-  by hand, deletion held while a window is open, and Take Pictures' order,
-  each with plug-ins apart.
+### Still open in stage 1
 
 - CLAP apart and AU apart have no test plug-in made by the build in a
   helper (the test AU is registered only in Kalibre's process).

@@ -1177,12 +1177,15 @@ TEST ("engine: a plug-in taken out is deleted only once nothing else holds it an
     const auto later = [] { return Time::getMillisecondCounter() + 60000; };
 
     // Taken out while JUCE's graph still holds it (no block played since): kept, however long.
+    // Kalibre's own graph (0193) holds nothing of it once its plan is replaced, which the
+    // sync did, waiting for any block playing the old one: then it may go, and does.
+    const bool held = ! engine.audioGraph().isOwn();
     edit::removeDevice (p, a);
     engine.sync (p, 0, folder());
     CHECK (engine.instance (a) == nullptr);
     CHECK_EQ (engine.waitingToGo(), before + 1);
     engine.letGoOfOld (later());
-    CHECK_EQ (engine.waitingToGo(), before + 1);
+    CHECK_EQ (engine.waitingToGo(), before + (held ? 1 : 0));
     // A block played, and JUCE's graph's timer: now it goes.
     playLive (engine, 0.05);
     MessageManager::getInstance()->runDispatchLoopUntil (700);

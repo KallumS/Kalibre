@@ -897,31 +897,36 @@ DeviceRole PluginManager::roleFor (const PluginDescription& d)
 std::unique_ptr<AudioPluginInstance> PluginManager::create (const PluginRef& ref, double sampleRate, int blockSize,
                                                             String& error)
 {
+    // A plug-in turned off isn't loaded: one that crashed a scan would crash Kalibre too.
+    // Asked here, before a helper is (plug-ins apart): the helper has its own list, and
+    // would load it (the turned-off test, run apart, on CI).
+    auto turnedOff = [&] (const PluginDescription& d)
+    {
+        if (! isBlocked (d.fileOrIdentifier)) return false;
+        auto it = reasons.find (d.fileOrIdentifier);
+        const auto why = it != reasons.end() ? it->second.reason : Reason::Crashed;
+        error = d.name + (why == Reason::TurnedOff ? String (" is turned off.")
+                                                   : " is turned off: it " + describe (why).replace ("Wouldn't", "wouldn't").replace ("Crashed", "crashed").replace ("Took", "took") + ".")
+              + " Turn it on in " + String (platform::inSettings ("Plug-in Manager")) + ".";
+        return true;
+    };
+    PluginDescription d;
+    const bool known = ref.format != "Kalibre" && descriptionFor (ref, d);
+    // The installed copy may have moved since the project was saved: find it by its id.
+    if (known && ! formatManager.doesPluginStillExist (d))
+        for (auto& k : list.getTypes())
+            if (k.uniqueId == d.uniqueId && k.pluginFormatName == d.pluginFormatName) { d = k; break; }
+    if (known && turnedOff (d)) return nullptr;
+
     // Plug-ins apart (0192): in a helper of its own, behind a stand-in, when the
     // rule says so (KALIBRE_PLUGINS_APART; off unless set). Never inside a helper.
     if (! PluginApart::inHelper() && PluginApart::rule() && PluginApart::rule() (ref))
         return PluginApart::create (ref, sampleRate, blockSize, error);
     if (ref.format == "Kalibre")
         return makeBuiltIn (ref, *this);
-
-    PluginDescription d;
-    if (! descriptionFor (ref, d))
+    if (! known)
     {
         error = "Nothing is known about this plug-in.";
-        return nullptr;
-    }
-    // The installed copy may have moved since the project was saved: find it by its id.
-    if (! formatManager.doesPluginStillExist (d))
-        for (auto& k : list.getTypes())
-            if (k.uniqueId == d.uniqueId && k.pluginFormatName == d.pluginFormatName) { d = k; break; }
-    // A plug-in turned off isn't loaded: one that crashed a scan would crash Kalibre too.
-    if (isBlocked (d.fileOrIdentifier))
-    {
-        auto it = reasons.find (d.fileOrIdentifier);
-        const auto why = it != reasons.end() ? it->second.reason : Reason::Crashed;
-        error = d.name + (why == Reason::TurnedOff ? String (" is turned off.")
-                                                   : " is turned off: it " + describe (why).replace ("Wouldn't", "wouldn't").replace ("Crashed", "crashed").replace ("Took", "took") + ".")
-              + " Turn it on in " + String (platform::inSettings ("Plug-in Manager")) + ".";
         return nullptr;
     }
     // Kalibre's own VST3 hosting, when chosen (0192, layer 6).

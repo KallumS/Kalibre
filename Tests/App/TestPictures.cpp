@@ -9,6 +9,7 @@
 #include "KontaktLoad.h"
 #include "MainComponent.h"
 #include "PatchMaps.h"
+#include "PluginApart.h"
 #include "PatchSources.h"
 #include "PluginManagerView.h"
 #include "PluginPictures.h"
@@ -163,10 +164,21 @@ TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, c
         // The plug-in is let go of well after its window, never in the same message: on the Mac
         // the window's last pieces are let go of after the message, and crashed when the
         // plug-in had gone with them (the musician's Mac, 26 November).
-        runFor (3000, [&] { return painterGone != 0; });
-        CHECK (painterWindowGone != 0 && painterGone != 0);
-        CHECK (painterGoneIn > painterWindowGoneIn);
-        CHECK ((juce::int32) (painterGone - painterWindowGone) >= 1500);
+        if (PluginApart::rule() && PluginApart::rule() (PluginManager::refFor (painter)))
+        {
+            // Apart (0192), the plug-in and its window are in its helper, which ends whole
+            // (_Exit) once Kalibre lets go of the stand-in: neither is deleted at all, so
+            // neither can go with the other.
+            runFor (2000);
+            CHECK_EQ (painterGone, (juce::uint32) 0);
+        }
+        else
+        {
+            runFor (3000, [&] { return painterGone != 0; });
+            CHECK (painterWindowGone != 0 && painterGone != 0);
+            CHECK (painterGoneIn > painterWindowGoneIn);
+            CHECK ((juce::int32) (painterGone - painterWindowGone) >= 1500);
+        }
         // Nothing left noted as having closed Kalibre.
         CHECK (pictures::Taker::skipped().isEmpty());
 

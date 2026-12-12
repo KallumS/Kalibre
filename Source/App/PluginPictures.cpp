@@ -1,6 +1,7 @@
 #include "PluginPictures.h"
 #include "Folders.h"
 #include "Editors.h"
+#include "PluginApart.h"
 #include "Theme.h"
 
 namespace kal::pictures
@@ -367,7 +368,15 @@ void Taker::shoot()
     if (w.generic() || w.content() == nullptr) ++summary.noWindow;
     else
     {
-        const auto img = grab (*w.content());
+        // A plug-in apart (0192) is shown by its helper, in a window of the helper's own
+        // over Kalibre's: on the Mac and Windows asked for, as Kalibre can't read another
+        // program's window there (it read its own, under it). X11 gives what's on the
+        // screen, the helper's window in front, as it always did.
+        Image img;
+       #if ! JUCE_LINUX
+        if (auto* apart = dynamic_cast<PluginApartEditor*> (w.content())) img = apart->picture();
+       #endif
+        if (img.isNull() || looksBlank (img)) img = grab (*w.content());
         if (img.isValid() && ! looksBlank (img) && keep (img, current->desc)) ++summary.taken;
         else
         {
