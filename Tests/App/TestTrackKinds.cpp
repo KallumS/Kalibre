@@ -1352,6 +1352,47 @@ TEST ("random: each pattern editor's Random writes a new pattern of its own each
     CHECK (rollKept() && ! mine (NoteFrom::Steps).empty());
 }
 
+TEST ("random: the drum grid's Random never gives the groove already there: 6,000 clicks, each one new (CI's Linux, bdfac40)")
+{
+    // Two of Good Idea's 99,999 seeds can make the same one-bar groove (about one
+    // click in a thousand): the click then changed nothing, and the test above
+    // failed now and then.
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Beat");
+    const Id clip = edit::addMidiClip (c.project, t, 0, PPQ * 4);
+    c.refresh();
+    c.selectClip (clip);
+    c.grid = PPQ / 4;
+    auto drums = [&]
+    {
+        std::vector<std::pair<Tick, int>> out;
+        for (auto& n : c.project.clip (clip)->midi.notes) if (n.from == NoteFrom::Drums) out.push_back ({ n.start, n.pitch });
+        std::sort (out.begin(), out.end());
+        return out;
+    };
+    DrumGrid grid (c);
+    grid.setSize (900, 400);
+    TextButton* random = nullptr;
+    for (auto* child : grid.getChildren())
+        if (auto* b = dynamic_cast<TextButton*> (child); b && b->getButtonText() == "Random") random = b;
+    CHECK (random != nullptr);
+    if (random == nullptr) return;
+    int same = 0;
+    auto before = drums();
+    for (int i = 0; i < 6000; ++i)
+    {
+        random->onClick();
+        const auto after = drums();
+        if (after == before) ++same;
+        before = after;
+    }
+    std::printf ("  6,000 clicks: %d gave the groove already there\n", same);
+    CHECK_EQ (same, 0);
+}
+
 TEST ("swing and gate: a drag of the drum grid's or step sequencer's slider moves their notes, is saved with the clip, and is one undo step")
 {
     PluginManager plugins;

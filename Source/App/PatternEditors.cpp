@@ -218,33 +218,54 @@ static String said (const ideas::Idea& idea)
 }
 
 // Good Idea's drums for as many bars as the grid shows, snapped onto its steps.
+// The hits a grid plays, by pitch and step: what a click of Random must change.
+static std::vector<std::pair<int, int>> hitsOf (const patterns::Grid& g)
+{
+    std::vector<std::pair<int, int>> hits;
+    for (auto& lane : g.lanes)
+        for (size_t i = 0; i < lane.velocity.size(); ++i)
+            if (lane.velocity[i] > 0) hits.push_back ({ lane.pitch, (int) i });
+    std::sort (hits.begin(), hits.end());
+    return hits;
+}
+
 void DrumGrid::random()
 {
     const auto* clip = c.project.clip (c.selectedClip);
     if (! clip || ! clip->isMidi()) { c.say ("Choose a MIDI clip to draw drums into."); return; }
     const auto& meter = c.project.tempo.meterAt (clip->start);
     const int bars = jlimit (1, 16, (int) (grid.stepTicks * grid.steps / jmax<Tick> (1, meter.barTicks())));
-    const auto idea = ideas::drums (bars, meter.numerator, meter.denominator, newSeed());
-    if (! idea.error.empty()) { c.say ("Good Idea's engine failed: " + String (idea.error), true); return; }
-    MidiData made;
     const Track* owner = nullptr;
     c.project.clip (clip->id, &owner);
     const auto kit = owner ? c.drumKitOn (owner->id) : std::nullopt;
-    for (auto n : idea.notes)
-    {
-        n.from = NoteFrom::Drums;
-        // Played by Kalibre Drums: each hit on the pad nearest its kind (0105).
-        if (kit)
-        {
-            const int pad = drumkit::padFor (*kit, n.pitch);
-            if (pad < 0) continue;
-            n.pitch = kit->pads[(size_t) pad].note;
-        }
-        made.notes.push_back (n);
-    }
     auto layout = grid;
     layout.lanes = kitLanes (grid.steps);
-    grid = patterns::readGrid (made, layout, 0, NoteFrom::Drums);
+    // A new groove every click, as it says: two of Good Idea's ideas can make the same
+    // one (about one click in a thousand for a bar), so another is asked for then.
+    const auto had = hitsOf (grid);
+    ideas::Idea idea;
+    patterns::Grid next;
+    for (int tries = 0; tries < 20; ++tries)
+    {
+        idea = ideas::drums (bars, meter.numerator, meter.denominator, newSeed());
+        if (! idea.error.empty()) { c.say ("Good Idea's engine failed: " + String (idea.error), true); return; }
+        MidiData made;
+        for (auto n : idea.notes)
+        {
+            n.from = NoteFrom::Drums;
+            // Played by Kalibre Drums: each hit on the pad nearest its kind (0105).
+            if (kit)
+            {
+                const int pad = drumkit::padFor (*kit, n.pitch);
+                if (pad < 0) continue;
+                n.pitch = kit->pads[(size_t) pad].note;
+            }
+            made.notes.push_back (n);
+        }
+        next = patterns::readGrid (made, layout, 0, NoteFrom::Drums);
+        if (hitsOf (next) != had) break;
+    }
+    grid = next;
     write ("Random Drums");
     c.say (said (idea), false, true);
     if (auto* parent = getParentComponent()) setSize (getWidth(), jmax (parent->getHeight(), preferredHeight()));

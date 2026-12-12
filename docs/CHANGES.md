@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- The drum grid's Random always gives a new groove: two of Good Idea's
+  ideas could make the same one (about one click in a thousand), so the
+  click changed nothing, and a test failed now and then on CI's Linux.
 - Kalibre's own framework, stage 3, layer 3: `kf::File`, files and folders
   without JUCE (`Source/Framework/Files.*`), proved against JUCE's `File`
   on 20,000 paths, 3,432 folder searches, 3,000 texts written byte for
