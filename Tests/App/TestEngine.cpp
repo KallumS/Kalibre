@@ -1750,6 +1750,152 @@ TEST ("192 kHz: an interface running at 192 kHz plays and exports the song at 19
 
 namespace
 {
+// The engine started on an interface that isn't there, a song given to it, and the
+// clips' audio waited for (it's read on other threads, and taken up at the next change).
+void startWith (Engine& engine, FakeDevice& device, const Project& p)
+{
+    engine.audioDeviceAboutToStart (&device);
+    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    for (int tries = 0; tries < 100; ++tries)
+    {
+        engine.sync (p, 0, tempFolder());
+        bool waiting = false;
+        for (auto& t : p.tracks)
+            if (auto* src = engine.source (t.id))
+                if (auto* d = src->data.latest())
+                    for (auto& a : d->regionAudio) waiting = waiting || a == nullptr;
+        if (! waiting) break;
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+    }
+}
+
+// What each track plays, as the engine last made it: the same address when it kept it.
+std::map<Id, const TrackSource::Data*> playingData (const Engine& engine, const Project& p)
+{
+    std::map<Id, const TrackSource::Data*> m;
+    for (auto& t : p.tracks)
+        if (auto* src = engine.source (t.id)) m[t.id] = src->data.latest();
+    if (auto* src = engine.source (p.master.id)) m[p.master.id] = src->data.latest();
+    return m;
+}
+
+// Which tracks' data was made again, by name.
+String remade (const Project& p, const std::map<Id, const TrackSource::Data*>& before, const std::map<Id, const TrackSource::Data*>& after)
+{
+    StringArray names;
+    for (auto& [id, d] : after)
+        if (auto it = before.find (id); it == before.end() || it->second != d)
+        {
+            const auto* t = p.track (id);
+            names.add (t != nullptr ? String (t->name) : id == p.master.id ? String ("Master") : String ("?"));
+        }
+    names.sort (false);
+    return names.isEmpty() ? String ("none") : names.joinIntoString (", ");
+}
+} // namespace
+
+TEST ("quick changes (0193, layer 3): a change remakes what only the tracks it touched play; the rest keep theirs, rewired or not")
+{
+    const auto click = clickFile (0.25);
+    auto p = busySong (click);
+    PluginManager plugins;
+    Engine engine (plugins);
+    FakeDevice device (48000);
+    startWith (engine, device, p);
+    auto before = playingData (engine, p);
+    for (auto& [id, d] : before) CHECK (d != nullptr);
+    auto named = [&] (const char* name) { for (auto& t : p.tracks) if (t.name == name) return t.id; return Id (0); };
+    const Id keys = named ("Keys"), first = named ("Track 0"), second = named ("Track 1");
+    CHECK (keys != 0 && first != 0 && second != 0);
+    auto step = [&] (const char* what, std::function<void()> change, const String& expected)
+    {
+        change();
+        engine.sync (p, 0, tempFolder());
+        const auto after = playingData (engine, p);
+        const auto got = remade (p, before, after);
+        std::printf ("  %s: remade %s\n", what, got.toRawUTF8());
+        CHECK (got == expected);
+        before = after;
+    };
+    step ("nothing changed", [] {}, "none");
+    step ("a note moved on Keys", [&] { p.track (keys)->version().clips.front().midi.notes[2].start += PPQ / 4; }, "Keys");
+    step ("a fader moved on Track 0", [&] { p.track (first)->volumeDb = -7.5; }, "Track 0");
+    CHECK_EQ (engine.fader (first)->volumeDb, -7.5f);
+    step ("a track added (the song rewired)", [&] { edit::addTrack (p, TrackKind::Track, "New"); }, "New");
+    step ("a lane drawn on Track 1", [&]
+    {
+        AutoTarget target;
+        target.kind = AutoTarget::Kind::Pan;
+        auto& lane = edit::laneFor (*p.track (second), target, 0.5);
+        lane.points = { { 0, 0.2, 0.0, false }, { PPQ * 4, 0.8, 0.0, false } };
+    }, "Track 1");
+    step ("an effect added on Track 0 (rewired, its plug-ins changed)", [&] { edit::addDevice (p, first, kalibre ("test-gain:-3"), DeviceRole::AudioFx); }, "Track 0");
+    step ("the tempo changed", [&] { p.tempo.setTempoAt (0, 100); }, "Band, Keys, Master, New, Room, Track 0, Track 1, Track 2, Track 3, Track 4, Track 5");
+    // What Keys plays now has its moved note.
+    if (auto* d = engine.source (keys)->data.latest()) CHECK (! d->compiled.midi.empty());
+    engine.audioDeviceStopped();
+}
+
+TEST ("quick changes (0193, layer 3): a song changed many times, a track at a time, sounds as the same song given to a new engine, sample for sample")
+{
+    const auto click = clickFile (0.25);
+    auto p = busySong (click);
+    PluginManager plugins;
+    Engine engine (plugins);
+    FakeDevice device (48000);
+    startWith (engine, device, p);
+    // Changes of every kind, each given to the engine as the window gives them.
+    auto named = [&] (const char* name) { for (auto& t : p.tracks) if (t.name == name) return t.id; return Id (0); };
+    const Id keys = named ("Keys"), a = named ("Track 0"), b = named ("Track 4"), ret = named ("Room");
+    std::vector<std::function<void()>> changes {
+        [&] { p.track (keys)->version().clips.front().midi.notes[1].pitch += 5; },
+        [&] { p.track (a)->volumeDb = -4; },
+        [&] { edit::addDevice (p, a, kalibre ("test-latency:64"), DeviceRole::AudioFx); },
+        [&] { p.track (b)->mute = true; },
+        [&] { p.track (b)->mute = false; p.track (b)->pan = 0.5f; },
+        [&] { edit::addSend (p, keys, ret, -3.0); },
+        [&]
+        {
+            AutoTarget target;
+            target.kind = AutoTarget::Kind::Volume;
+            auto& lane = edit::laneFor (*p.track (keys), target, 0.5);
+            lane.points = { { 0, 0.3, 0.0, false }, { PPQ * 6, 0.9, 0.0, false } };
+        },
+        [&] { p.tempo.setTempoAt (PPQ * 2, 132); },
+        [&] { edit::addClip (p, b, audioClip (click, PPQ * 5, PPQ * 2)); },
+        [&] { p.track (keys)->version().clips.front().midi.notes[3].length *= 2; },
+    };
+    for (auto& change : changes)
+    {
+        change();
+        engine.sync (p, 0, tempFolder());
+        MessageManager::getInstance()->runDispatchLoopUntil (20);
+    }
+    Engine::RenderOptions o;
+    o.start = 0; o.end = 4.0; o.tail = 0.5; o.dither = false; o.bitDepth = 32;
+    const auto changed = tempFolder().getChildFile ("quick-changes-changed.wav");
+    const auto fresh = tempFolder().getChildFile ("quick-changes-fresh.wav");
+    String error;
+    CHECK (engine.render (p, tempFolder(), changed, o, {}, error));
+    engine.audioDeviceStopped();
+    {
+        PluginManager plugins2;
+        Engine engine2 (plugins2);
+        CHECK (engine2.render (p, tempFolder(), fresh, o, {}, error));
+    }
+    const auto x = readAll (changed), y = readAll (fresh);
+    CHECK (x.getMagnitude (0, x.getNumSamples()) > 0.1f);
+    CHECK_EQ (x.getNumSamples(), y.getNumSamples());
+    float worst = 0;
+    for (int ch = 0; ch < jmin (x.getNumChannels(), y.getNumChannels()); ++ch)
+        for (int i = 0; i < jmin (x.getNumSamples(), y.getNumSamples()); ++i)
+            worst = jmax (worst, std::abs (x.getSample (ch, i) - y.getSample (ch, i)));
+    if (worst != 0.0f) std::printf ("  largest difference %g\n", (double) worst);
+    CHECK_EQ (worst, 0.0f);
+}
+
+namespace
+{
 // A song at 120 BPM: Kalibre Synth playing notes at (start beat, length in beats).
 Project synthSong (std::vector<std::pair<double, double>> notes)
 {

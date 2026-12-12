@@ -2,7 +2,7 @@
 // every system (decision 0191, stage 0 of docs/research/OWN-FRAMEWORK.md).
 // What each measure means and how to read it: docs/framework/benchmark.md.
 //
-//   KalibreBench out-folder [--quick | --apart]
+//   KalibreBench out-folder [--quick | --apart | --changes]
 //
 // Writes out-folder/bench.json (every number, for comparing builds) and
 // out-folder/bench.md (a table, for people and CI's summary). --quick plays
@@ -301,10 +301,11 @@ void audio (Results& r, int tracks, int blockSize, double seconds, bool automate
 // Changes while playing: a track with an instrument added while the engine
 // plays on another thread, as the audio thread does. How long the change takes
 // on the message thread, and the slowest block played while it happened.
-void changesWhilePlaying (Results& r, int tracks, int changes)
+void changesWhilePlaying (Results& r, int tracks, int changes, bool synths = true)
 {
     Rig rig;
-    rig.start (makeSong (tracks, 64, true), 256);
+    rig.start (makeSong (tracks, 64, synths, synths ? 0 : 50), 256);
+    const String big = synths ? "" : "big.";
     rig.c.play();
     std::atomic<bool> going { true }, changing { false };
     std::atomic<double> worstDuring { 0 }, worstBefore { 0 };
@@ -322,22 +323,46 @@ void changesWhilePlaying (Results& r, int tracks, int changes)
         }
     });
     std::this_thread::sleep_for (std::chrono::milliseconds (300));
-    std::vector<double> ms;
-    for (int i = 0; i < changes; ++i)
+    // Each change made `changes` times, the engine brought up to date after each.
+    auto time = [&] (std::function<void (int)> change)
+    {
+        std::vector<double> ms;
+        for (int i = 0; i < changes; ++i)
+        {
+            change (i);
+            changing = true;
+            const auto t0 = SteadyClock::now();
+            rig.c.refresh();
+            ms.push_back (msSince (t0));
+            changing = false;
+            MessageManager::getInstance()->runDispatchLoopUntil (30);
+        }
+        return statsOf (ms);
+    };
+    // The changes a musician makes most: a note moved, a fader moved. Neither changes
+    // what's connected to what, so neither should cost the whole song (stage 2, layer 3).
+    const auto note = time ([&] (int i)
+    {
+        auto& t = rig.c.project.tracks[(size_t) i % rig.c.project.tracks.size()];
+        if (! t.clips().empty() && ! t.version().clips.front().midi.notes.empty())
+            t.version().clips.front().midi.notes.front().pitch += (i % 2 == 0 ? 1 : -1);
+    });
+    const auto volume = time ([&] (int i)
+    {
+        rig.c.project.tracks[(size_t) i % rig.c.project.tracks.size()].volumeDb = -1.0 - (i % 6);
+    });
+    const auto s = time ([&] (int i)
     {
         const Id t = edit::addTrack (rig.c.project, TrackKind::Track, "Added " + std::to_string (i + 1));
         edit::addDevice (rig.c.project, t, synthRef(), DeviceRole::Instrument);
-        changing = true;
-        const auto t0 = SteadyClock::now();
-        rig.c.refresh();
-        ms.push_back (msSince (t0));
-        changing = false;
-        MessageManager::getInstance()->runDispatchLoopUntil (30);
-    }
+    });
     going = false;
     audioThread.join();
-    const auto s = statsOf (ms);
-    r.add ("change.addTrack", s.mean, "ms", "a track with Kalibre Synth added to a " + String (tracks) + "-track song while it plays: the engine brought up to date", detailOf (s));
+    const String song = String (tracks) + "-track song" + (synths ? "" : " (no plug-ins, in folders of 50)");
+    r.add ("change." + big + "note", note.mean, "ms", "a note moved on one track of a " + song + " while it plays: the engine brought up to date", detailOf (note));
+    r.add ("change." + big + "volume", volume.mean, "ms", "one track's fader moved in the same song: the engine brought up to date", detailOf (volume));
+    r.add ("change." + big + "addTrack", s.mean, "ms", "a track with Kalibre Synth added to a " + song + " while it plays: the engine brought up to date", detailOf (s));
+    if (! synths) return;
     auto* d = new DynamicObject();
     d->setProperty ("worstBlockBeforeUs", worstBefore.load());
     r.add ("change.worstBlock", worstDuring.load(), "us", "the slowest 256-sample block played while those changes were made (one lasts 5333 us)", var (d));
@@ -519,6 +544,16 @@ int main (int argc, char** argv)
     if (argc > 2 && std::strcmp (argv[2], "--apart-long") == 0)   // one long measure, to profile
     {
         audio (r, 64, 64, 20.0, false, true);
+        scratch.deleteRecursively();
+        return 0;
+    }
+    if (argc > 2 && std::strcmp (argv[2], "--changes") == 0)   // only the changes, for stage 2's layer 3
+    {
+        changesWhilePlaying (r, 128, 10);
+        changesWhilePlaying (r, 2000, 10, false);
+        out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --changes, Build " + build + " (" + config + "), "
+                                                                     + SystemStats::getCpuModel()));
+        std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
         scratch.deleteRecursively();
         return 0;
     }

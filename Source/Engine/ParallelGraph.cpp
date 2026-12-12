@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <bit>
 #include <map>
+#include <tuple>
 #include <set>
 #include <thread>
 
@@ -684,13 +685,21 @@ void ParallelGraph::timerCallback()
     if (needsPlan.load() || currentSignature() != signature) refresh();
 }
 
-String ParallelGraph::currentSignature()
+std::vector<juce::int64> ParallelGraph::currentSignature()
 {
-    String s;
-    s << getSampleRate() << "/" << getBlockSize() << "|";
-    for (auto* n : getNodes())
-        s << (int64) n->nodeID.uid << ":" << n->getProcessor()->getLatencySamples() << (n->isBypassed() ? "b" : "") << ",";
-    s << "|" << (int) getConnections().size();
+    // Numbers, not text: the timer asks ten times a second, and with thousands of parts the
+    // text took 10 ms of the window's thread each time (layer 3).
+    std::vector<int64> s;
+    const auto& nodes = getNodes();
+    s.reserve (nodes.size() * 3 + 4);
+    s.push_back ((int64) std::llround (getSampleRate() * 1000.0));
+    s.push_back (getBlockSize());
+    for (auto* n : nodes)
+    {
+        s.push_back ((int64) n->nodeID.uid);
+        s.push_back ((int64) n->getProcessor()->getLatencySamples() * 2 + (n->isBypassed() ? 1 : 0));
+    }
+    s.push_back (own ? (int64) ownConnections.size() : (int64) AudioProcessorGraph::getConnections().size());
     return s;
 }
 
@@ -705,9 +714,19 @@ void ParallelGraph::install (std::unique_ptr<Plan> next)
     if (own && raw != nullptr && owned != nullptr)
     {
         source = owned->played.load() || owned->previous == nullptr ? owned.get() : owned->previous;
+        // By connection: a song with thousands of lines finds each one's at once.
+        std::map<std::tuple<juce::uint32, juce::uint32, int, int>, int> had;
+        for (size_t j = 0; j < source->lines.size(); ++j)
+        {
+            const auto& l = source->lines[j];
+            had.emplace (std::tuple { l.src, l.dst, l.srcChannel, l.dstChannel }, (int) j);
+        }
         for (size_t i = 0; i < raw->lines.size(); ++i)
-            for (size_t j = 0; j < source->lines.size(); ++j)
-                if (raw->lines[i].same (source->lines[j])) { raw->carry.push_back ({ (int) i, (int) j }); break; }
+        {
+            const auto& l = raw->lines[i];
+            if (auto it = had.find ({ l.src, l.dst, l.srcChannel, l.dstChannel }); it != had.end() && l.same (source->lines[(size_t) it->second]))
+                raw->carry.push_back ({ (int) i, it->second });
+        }
         raw->previous = source;
     }
     current.store (raw);

@@ -480,7 +480,21 @@ add, connect and take-out steps both ways and they agree line for line),
 and a new plan takes on the delay lines, so a part added while playing
 isn't heard (with JUCE's graph the test heard it at full scale). Five
 "own graph" tests pass on the Mac. To read on CI: the own-way pass with it
-on. Next: layer 3.
+on.
+
+Then layer 3, measured first (KalibreBench `--changes`, new: a moved note
+and fader beside the added track, at 128 and 2,000 tracks). The time went
+on writing the wiring out as text (17 ms at 2,000 tracks, every change),
+making every track's data again (5 ms), and the graph's ten-a-second check,
+text too (10 ms). Now numbers, and a track's data made again only when
+something it's made from changed. A note moved at 2,000 tracks: 25 ms to
+5 ms. JUCE's graph took 11.4 s to add a track there (it rebuilds itself
+twice for each plug-in); Kalibre's own, 26 ms. Two "quick changes" tests:
+which tracks a change remakes (they failed on the old engine: every change
+remade all of them), and a song changed ten times rendering the same as
+one loaded fresh. CI also caught two of mine: Linux wanted `<cstddef>` in
+`Graph.h`, and the file-drop test read the plug-in's state wrongly (the
+drop itself worked). Next: layer 4, automation and modulation.
 
 ### Still open in stage 1
 

@@ -6,10 +6,11 @@ how much to delay each path so everything meeting at a mix lines up.
 **Status:** layer 1 in use (the shape is Kalibre's own). Layer 2 built
 behind `KALIBRE_OWN_GRAPH`: Kalibre holds, prepares and plays the parts
 itself, and JUCE's graph holds nothing. Off by default until its parity
-list passes on all three systems.
+list passes on all three systems. Layer 3 in use both ways: a change
+remakes only what it touched.
 **Code:** `Source/Framework/Graph.*`, used by `Source/Engine/ParallelGraph.*`
 (layer 2: `GraphNode`, and the own store in `ParallelGraph`) ·
-**Tests:** `Tests/Framework/TestGraph.cpp`; "own graph" in `Tests/App/TestEngine.cpp`;
+**Tests:** `Tests/Framework/TestGraph.cpp`; "own graph" and "quick changes" in `Tests/App/TestEngine.cpp`;
 the app's cancellation tests ·
 **Decision:** 0193
 
@@ -71,7 +72,9 @@ default; "off", "0" or "no" are off too). Tests set
 | The parts and connections kept by JUCE's rules | "own graph: Kalibre keeps the parts and connections…": ids, 12 connections tried, what feeds what, taking out, the same both ways | passes | passes (Mac) |
 | A change made while playing isn't heard | "own graph: a change made while playing isn't heard" | heard (lines start empty) | passes (Mac): not heard |
 | Every app test with it on | CI's "Kalibre's own way" pass | passes | on CI, not yet read |
-| A change rebuilds only what it touched | KalibreBench, changes while playing | rebuilds all | not yet (layer 3) |
+| A change remakes only the tracks it touched | "quick changes: a change remakes what only the tracks it touched play…": seven changes, which tracks' data is new | in use (layer 3) | in use (layer 3) |
+| A song changed many times sounds as one loaded fresh | "quick changes: a song changed many times…": ten changes, then a render against a new engine's, sample for sample | passes (Mac) | passes (Mac) |
+| A track added doesn't stop the window | KalibreBench `--changes`, 2,000 tracks | 11.4 s | 26 ms |
 
 ## Layer 2, as built (12 December)
 
@@ -112,10 +115,37 @@ bypass, sidechains, MIDI between tracks, the hardware insert playing alone
 (`runsAlone`), rendering only what's heard, plug-ins apart in it, a change
 while playing not heard, and KalibreBench's `audio.*` no worse.
 
+## Layer 3, as built (12 December)
+
+After every change the engine (`Engine::sync`) used to go through the
+whole song: it wrote the wiring out as text to see whether it had changed,
+and made every track's playing data again. Now:
+
+- **The wiring is a list of numbers** (`Engine::shape`), each part after a
+  mark of its own, so no two wirings give the same list. Rewired only
+  when it differs, as before.
+- **A track keeps its playing data** (`TrackSource::Data`) unless the
+  track itself changed, or the parts its data points at did (its fader,
+  its sends, the plug-ins its lanes and modulators move, the faders its
+  envelope followers hear: `usesOf`), or its audio became ready, or the
+  tempo, the articulation maps or the song's folder changed. Rewiring the
+  song keeps the rest. Faders, sends and what's soloed are still set on
+  every track every time: they're a few numbers each.
+- **The graph's own check for changes** (`ParallelGraph::currentSignature`,
+  ten times a second) is numbers too, and a new plan finds each delay
+  line's match at once.
+
+The numbers are in benchmark.md, "Changes, after layer 3". Two things
+still grow with the song when a track is added: the engine rewiring every
+connection, and the plan made again whole. Neither is heard: the plan
+goes in between blocks, its delay lines carried over (layer 2).
+
 ## Measures
 
-KalibreBench's `audio.*` and `changes.*` (benchmark.md): layer 1 changes none
-of them; layer 2 is measured against them.
+KalibreBench's `audio.*` and `change.*` (benchmark.md; `--changes` for the
+changes alone, at 128 and 2,000 tracks): layer 1 changes none of them;
+layer 2 is measured against them; layer 3 made `change.*` grow with the
+change, not the song.
 
 ## History
 
@@ -123,4 +153,6 @@ of them; layer 2 is measured against them.
   Then layer 2 behind `KALIBRE_OWN_GRAPH`: Kalibre prepares and plays the
   nodes; then holds them and their connections itself (`GraphNode`), by
   JUCE's rules; and a new plan takes on the delay lines, so a change while
-  playing isn't heard. CI's own-way pass runs with it.
+  playing isn't heard. CI's own-way pass runs with it. Then layer 3: the
+  wiring checked as numbers, and a track's data made again only when it
+  changed; a note moved in a 2,000-track song from 25 ms to 5 ms.

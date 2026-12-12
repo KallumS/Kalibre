@@ -265,7 +265,19 @@ private:
     Node::Ptr audioIn, audioOut, midiIn, metronomeNode;
     std::vector<std::pair<Node::Ptr, juce::uint32>> graveyard;   // let go of later (letGoOfOld)
     static bool readyToGo (const Node&, juce::uint32 buried, juce::uint32 now);
-    juce::String shape;   // the wiring last built
+    std::vector<juce::int64> shape;   // the wiring last built, as numbers (Engine::sync)
+    // What each track's playing data was last made from (Engine::sync, layer 3): a track
+    // that, and everything around it, hasn't changed since keeps its data.
+    struct Synced
+    {
+        Track track;
+        std::vector<const void*> uses;   // the nodes its data points at, by address: not held
+    };
+    std::map<Id, Synced> syncedTracks;
+    TempoMap syncedTempo;
+    std::vector<ArticulationMap> syncedMaps;
+    juce::File syncedFolder;
+    std::set<Id> syncedAra;
 
     double rate = 48000;
     int blockSize = 512;

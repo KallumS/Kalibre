@@ -39,6 +39,7 @@ cmake --build build --target KalibreBench     # a Release build for numbers to k
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --quick   # seconds: a check that it runs
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --apart   # only plug-ins in Kalibre against apart (0192)
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --apart-long   # one long measure (64 apart, 64 samples), to profile
+./build/KalibreBench_artefacts/Release/KalibreBench out-folder --changes   # only the changes, at 128 and 2,000 tracks (stage 2, layer 3)
 ```
 
 The blocks are played on a real-time thread, as a sound card's are (from
@@ -59,7 +60,9 @@ the run's summary page, and the files are in the run's artifacts.
 | `audio.<N>tracks.<block>.p99` | The slowest block in a hundred, in microseconds. One over the block's length (1,333 us at 64 samples) is a click. | Hundreds of tracks |
 | `automated.128tracks.128.*` | The same, for the automated song. Against `audio.128tracks.128.*`: what the automation and modulators cost. | Heavy automation and modulation |
 | `audio.apart.*`, `automated.apart.*` | The same songs with every Kalibre Synth apart, each in a helper of its own (0192), plus `.late` (blocks the helpers missed) and `.helperMB` (each helper's memory). Against the same measure without `apart`: what playing apart costs. | Rock-solid stability, without losing speed |
+| `change.note`, `change.volume` | A note moved, or a fader, on one track of the playing 128-track song: how long the message thread spends bringing the engine up to date. Neither changes what's connected to what. | A snappy window |
 | `change.addTrack` | A track with an instrument added to a playing 128-track song: how long the message thread spends bringing the engine up to date. | Hundreds of tracks; a snappy window |
+| `change.big.*` | The same three changes in a 2,000-track song (no plug-ins, in folders of 50): what grows with the song and what doesn't (`--changes` only). | Hundreds of tracks; a snappy window |
 | `change.worstBlock` | The slowest 256-sample block played while those changes were made. Over 5,333 us is a click. | Stability |
 | `song.save`, `song.read`, `song.size` | The big song written as a `.kalibre` file's text, read back, and the file's size. | Hundreds of tracks |
 | `song.open` | The engine made ready for the big song, and memory before and after (detail). | Hundreds of tracks |
@@ -127,6 +130,8 @@ What they say, against the musician's aims:
    5,000-track song, whose tracks have no instruments, took about 2.4 GB,
    roughly half a megabyte a track. Finding what that is comes first in
    stage 2.
+   *Since (12 December, stage 2 layer 3):* see "Changes, after layer 3"
+   below: a change now costs what it touches, about 1 ms at 128 tracks.
 5. **Playing plain tracks is in good shape**: 256 tracks of a synth at a
    third of real time, and changes while playing didn't come near a click.
 
@@ -147,3 +152,37 @@ What they say, against the musician's aims:
   added at the musician's asking.
 - 12 December 2026: blocks played on a real-time thread; `--apart` and
   `--apart-long` (plugins-apart.md, Speed).
+
+## Changes, after layer 3 (12 December, `--changes`, the musician's Mac, Release)
+
+Bringing the engine up to date after one change, on the message thread
+(the window waits that long). "Before" is the same build before stage 2's
+layer 3; JUCE's graph is the default today, Kalibre's own is
+`KALIBRE_OWN_GRAPH=on` (layer 2).
+
+| Change | Song | Before (own graph) | JUCE's graph now | Kalibre's own now |
+| --- | --- | ---: | ---: | ---: |
+| A note moved | 128 tracks | 2.9 ms | 1.5 ms | 1.2 ms |
+| A fader moved | 128 tracks | 2.3 ms | 0.9 ms | 1.0 ms |
+| A track added | 128 tracks | 6.8 ms | 221 ms | 6.0 ms |
+| A note moved | 2,000 tracks | 25.4 ms | 6.0 ms | 5.1 ms |
+| A fader moved | 2,000 tracks | 25.0 ms | 5.2 ms | 4.7 ms |
+| A track added | 2,000 tracks | 53.3 ms | **11,428 ms** | 25.8 ms |
+
+Where the time had gone, and what layer 3 did about it:
+
+- **The wiring, written out as text** to see whether it changed: 17 ms
+  at 2,000 tracks, for every change. Now a list of numbers: 0.1 ms.
+- **Every track's playing data made again** for every change: 5 ms at
+  2,000 tracks. Now only a track that changed, or whose plug-ins, sends
+  or followed faders did, or when the tempo or articulation maps change.
+- **The graph's check for changes**, ten times a second, also text: 10 ms
+  each time at 2,000 tracks, taken from the window. Now numbers.
+- **JUCE's graph rebuilding itself**, twice for each plug-in added: about
+  120 ms at 128 tracks, 11 seconds at 2,000. Kalibre's own graph doesn't:
+  the reason to switch it on.
+
+Still growing with the song when a track is added: the engine rewiring
+every connection (about 9 ms at 2,000 tracks) and making a new plan (about
+7 ms). Both could go further (only the connections that changed; a plan
+that keeps the parts it had).

@@ -68,3 +68,19 @@ never heard.
   not JUCE's.
 - Kept from JUCE on purpose: a part taken out is forgotten, not released;
   a loop isn't played (silence, where JUCE's graph played it).
+
+## Layer 3 as built (12 December)
+
+- The engine checks the wiring as numbers, not text, and keeps each
+  track's playing data unless the track, the parts its data points at,
+  its audio, the tempo, the articulation maps or the song's folder
+  changed. The graph's ten-a-second check is numbers too. In use both
+  ways: it isn't the graph's, it's the engine's.
+- Proved by which tracks' data a change makes new (seven kinds of change),
+  and by a song changed ten times rendering the same, sample for sample,
+  as the same song given to a new engine.
+- A note moved in a 2,000-track song: 25 ms to 5 ms. A track added: 53 ms
+  with Kalibre's own graph (now 26 ms), 11.4 s with JUCE's, which rebuilds
+  itself twice for every plug-in added.
+- Left for later: rewiring only the connections that changed, and a plan
+  that keeps the parts it had. Both under 10 ms at 2,000 tracks.

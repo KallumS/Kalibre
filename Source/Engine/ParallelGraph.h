@@ -172,7 +172,7 @@ private:
     std::atomic<bool> needsPlan { false }, prepared { false };
     // Counts every prepare and release: a plan is used only with the settings it was made for.
     std::atomic<int> settingsVersion { 0 };
-    juce::String signature;
+    std::vector<juce::int64> signature;
 
     class Worker;
     std::vector<std::unique_ptr<Worker>> threads;
@@ -193,7 +193,7 @@ private:
     void install (std::unique_ptr<Plan>);
     void startWorkers();
     void stopWorkers();
-    juce::String currentSignature();
+    std::vector<juce::int64> currentSignature();
     void timerCallback() override;
     void work (Plan&, int numSamples, int who);
     friend class Worker;

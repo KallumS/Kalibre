@@ -72,6 +72,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   JUCE's graph after a change. A song renders the same sample for sample,
   and every node is prepared and released at the same moments as before.
   CI's "own way" pass runs with it.
+- Stage 2, layer 3: a change remakes only what it touched. Moving a note in
+  a 2,000-track song brings the engine up to date in 5 ms, not 25; in a
+  128-track song about 1 ms. A track added with Kalibre's own graph:
+  26 ms at 2,000 tracks (JUCE's graph: 11 seconds). KalibreBench measures
+  a moved note and fader too, and `--changes` alone.
 - The test of a file dropped on a plug-in's window (Mac) reads the plug-in's
   state as JUCE's VST3 hosting gives it (base64 inside its XML), not as
   text: the drop always arrived, in Kalibre and apart, but the test
