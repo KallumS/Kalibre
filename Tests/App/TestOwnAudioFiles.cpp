@@ -1,6 +1,7 @@
 /*
     Stage 4 (0195), layer 1: the audio files Kalibre reads, measured first;
     layer 2: Kalibre's own WAV and AIFF reader (kf::audio) proved against JUCE's.
+    Layers 3 to 5: mapped reading; FLAC and Ogg; MP3, M4A and CAF through the system's decoder.
 
     A test set written by JUCE's own writers (nothing downloaded): WAV and AIFF
     at every depth Kalibre meets, 1 to 8 channels, 44.1 to 192 kHz, with loops,
@@ -13,8 +14,10 @@
 #include "Check.h"
 
 #include "AudioFormats.h"
+#include "Mp3Writer.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
+
 
 #include <chrono>
 #include <cmath>
@@ -896,4 +899,428 @@ TEST ("audio files (0195, layer 4): hundreds of made-up FLAC and Ogg files, whol
     CHECK (made > 450);
     CHECK (opened > 300);
     CHECK_EQ (mismatched, 0);
+}
+
+//==============================================================================
+// Layer 5: MP3, M4A, Apple Lossless, CAF and the rest, through the system's
+// own decoder (Core Audio on the Mac, Windows Media on Windows), against
+// JUCE's CoreAudioFormat and WindowsMediaAudioFormat.
+#if JUCE_MAC || JUCE_WINDOWS
+namespace
+{
+std::unique_ptr<AudioFormat> systemFormat()
+{
+   #if JUCE_MAC
+    return std::make_unique<CoreAudioFormat>();
+   #else
+    return std::make_unique<WindowsMediaAudioFormat>();
+   #endif
+}
+
+// The system's kinds for the set: MP3s by Kalibre's own MP3 writer (shine),
+// and on the Mac what afconvert makes from the set's WAVs; some damaged.
+std::vector<Made> writeSystemSet (const File& folder, const std::vector<Made>& set)
+{
+    std::vector<Made> made;
+    for (auto& m : set)
+    {
+        if (m.damaged || ! m.file.hasFileExtension ("wav") || m.bits != 16) continue;
+        std::unique_ptr<AudioFormatReader> r (WavAudioFormat().createReaderFor (m.file.createInputStream().release(), true));
+        if (r == nullptr) continue;
+        const auto stem = m.file.getFileNameWithoutExtension().fromFirstOccurrenceOf ("-", false, false);
+        if (m.channels <= 2)
+        {
+            AudioBuffer<float> audio ((int) r->numChannels, (int) r->lengthInSamples);
+            r->read (&audio, 0, audio.getNumSamples(), 0, true, true);
+            String error;
+            const auto mp3 = folder.getChildFile ("mp3-" + stem + ".mp3");
+            if (kal::writeMp3 (mp3, audio, r->sampleRate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 320, error))
+                made.push_back ({ mp3, m.channels, 16, m.rate, m.frames });
+        }
+       #if JUCE_MAC
+        struct Kind { const char* ext; StringArray args; int maxChannels; };
+        const Kind kinds[] = {
+            { "m4a",  { "-f", "m4af", "-d", "aac" }, 2 },
+            { "alac.m4a", { "-f", "m4af", "-d", "alac" }, 8 },
+            { "aac",  { "-f", "adts", "-d", "aac" }, 2 },
+            { "aac.caf", { "-f", "caff", "-d", "aac" }, 2 },
+            { "caf",  { "-f", "caff", "-d", "BEI16" }, 8 },
+        };
+        for (auto& k : kinds)
+        {
+            if (m.channels > k.maxChannels || m.rate > 96000) continue;
+            const auto out = folder.getChildFile (String (k.ext).upToFirstOccurrenceOf (".", false, false) + "-" + stem + "." + k.ext);
+            StringArray args { "/usr/bin/afconvert" };
+            args.addArray (k.args);
+            if (m.channels == 6) args.addArray ({ "-l", String (k.ext) == "caf" ? "MPEG_5_1_C" : "MPEG_5_1_A" });
+            if (m.channels == 8) args.addArray ({ "-l", String (k.ext) == "caf" ? "Atmos_5_1_2" : "MPEG_7_1_C" });
+            args.addArray ({ m.file.getFullPathName(), out.getFullPathName() });
+            ChildProcess p;
+            if (p.start (args) && p.waitForProcessToFinish (60000) && p.getExitCode() == 0 && out.existsAsFile())
+                made.push_back ({ out, m.channels, 16, m.rate, m.frames });
+        }
+       #endif
+    }
+    std::vector<Made> damaged;
+    for (auto& m : made)
+    {
+        if (m.channels != 2 || m.rate != 44100) continue;
+        MemoryBlock bytes;
+        m.file.loadFileAsData (bytes);
+        const auto stem = m.file.getFileNameWithoutExtension();
+        const auto ext = m.file.getFileExtension();
+        const auto cut = folder.getChildFile ("damaged-cut-" + stem + ext);
+        cut.replaceWithData (bytes.getData(), bytes.getSize() * 2 / 3);
+        damaged.push_back ({ cut, m.channels, m.bits, m.rate, m.frames, true });
+        const auto head = folder.getChildFile ("damaged-header-" + stem + ext);
+        head.replaceWithData (bytes.getData(), jmin<size_t> (bytes.getSize(), 300));
+        damaged.push_back ({ head, m.channels, m.bits, m.rate, m.frames, true });
+    }
+    made.insert (made.end(), damaged.begin(), damaged.end());
+    return made;
+}
+} // namespace
+#endif
+
+TEST ("audio files (0195, layer 5): every MP3, M4A, Apple Lossless, AAC and CAF in the test set reads the same through the system's own decoder as JUCE's, in any order, and is timed")
+{
+   #if JUCE_MAC || JUCE_WINDOWS
+    CHECK (kf::audio::Reader::hasSystemDecoder());
+    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set 5");
+    const auto set = writeSystemSet (folder, writeTestSet (folder));
+    auto format = systemFormat();
+    std::mt19937 rng (19507);
+    int compared = 0, opened = 0, juceOpened = 0, mismatched = 0;
+    struct Times { double juceOpen = 0, juceRead = 0, juceMiddle = 0, kfOpen = 0, kfRead = 0, kfMiddle = 0; int files = 0; };
+    std::map<String, Times> times;
+    for (auto& m : set)
+    {
+        ++compared;
+        auto clock = std::chrono::steady_clock::now();
+        std::unique_ptr<AudioFormatReader> j (format->createReaderFor (m.file.createInputStream().release(), true));
+        if (j != nullptr) ++juceOpened;
+        const double juceOpen = msSince (clock);
+        clock = std::chrono::steady_clock::now();
+        auto k = kf::audio::Reader::openSystem (m.file);
+        const double kfOpen = msSince (clock);
+        if (j != nullptr && k != nullptr) ++opened;
+
+        auto d = compareReaders (j.get(), k.get(), true, bytesOf (m.file));
+        if (d.empty() && j != nullptr && k != nullptr)
+            d = randomReadsDiffer (*j, *k, rng, 60);
+        if (! d.empty() && ++mismatched <= 20) std::printf ("    %s: %s\n", m.file.getFileName().toRawUTF8(), d.c_str());
+
+        if (m.damaged || j == nullptr || k == nullptr) continue;
+        std::unique_ptr<AudioFormatReader> jt (format->createReaderFor (m.file.createInputStream().release(), true));
+        auto kt = kf::audio::Reader::openSystem (m.file);
+        const int frames = (int) jt->lengthInSamples, chans = (int) jt->numChannels;
+        AudioBuffer<float> buffer (chans, jmax (1, frames));
+        auto time = [&] (auto&& fn) { const auto t0 = std::chrono::steady_clock::now(); fn(); return msSince (t0); };
+        auto& t = times[m.file.getFileName().upToFirstOccurrenceOf ("-", false, false)];
+        ++t.files;
+        t.juceOpen += juceOpen;
+        t.kfOpen += kfOpen;
+        t.juceRead += time ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        t.kfRead += time ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        const int second = jmin (frames / 2, (int) jt->sampleRate);
+        t.juceMiddle += time ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+        t.kfMiddle += time ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+    }
+    std::printf ("    %d files compared, %d opened by both, %d differ\n", compared, opened, mismatched);
+    for (auto& [kind, t] : times)
+        std::printf ("    %-5s %3d files   JUCE open %7.2f ms read %8.1f ms middle %7.1f ms   kf open %7.2f ms read %8.1f ms middle %7.1f ms\n",
+                     kind.toRawUTF8(), t.files, t.juceOpen, t.juceRead, t.juceMiddle, t.kfOpen, t.kfRead, t.kfMiddle);
+   #if JUCE_MAC
+    CHECK (opened >= 50);   // 50 whole files in the set; some damaged ones open too
+   #else
+    // Windows Server (CI's) may be without Windows Media's Wmvcore.dll: then
+    // JUCE's opens nothing either, and only "the same" can be checked.
+    if (juceOpened == 0) std::printf ("    Windows Media isn't on this machine: neither opened anything\n");
+    else CHECK (opened >= 8);
+   #endif
+    CHECK_EQ (mismatched, 0);
+    folder.deleteRecursively();
+   #else
+    // Linux has no decoder of its own: nothing is opened this way.
+    CHECK (! kf::audio::Reader::hasSystemDecoder());
+    CHECK (kf::audio::Reader::systemFromBytes (std::string (4096, 'x')) == nullptr);
+   #endif
+}
+
+#if JUCE_MAC
+namespace
+{
+void putBE32 (std::string& s, uint32 v) { for (int i = 3; i >= 0; --i) s.push_back ((char) (v >> (i * 8))); }
+void putBE64 (std::string& s, int64 v) { for (int i = 7; i >= 0; --i) s.push_back ((char) ((uint64) v >> (i * 8))); }
+void putBE16 (std::string& s, uint16 v) { s.push_back ((char) (v >> 8)); s.push_back ((char) v); }
+void chunk (std::string& s, const char* type, const std::string& body) { s.append (type, 4); putBE64 (s, (int64) body.size()); s += body; }
+
+std::string vlv (uint32 v)
+{
+    std::string out (1, (char) (v & 0x7f));
+    while ((v >>= 7) != 0) out.insert (out.begin(), (char) ((v & 0x7f) | 0x80));
+    return out;
+}
+
+// Text as a CAF tag: mostly words, sometimes accents, sometimes bytes that aren't UTF-8.
+std::string madeUpText (std::mt19937& rng)
+{
+    const char* words[] = { "tempo", "TEMPO", "artist", "Kalibre", "caf\xc3\xa9", "key signature", "time signature",
+                            "\xe2\x99\xab", "approximate duration in seconds", "", "120", "edit count", "\xff\xfe bad", "a\xc3" };
+    std::string s = words[rng() % std::size (words)];
+    if (rng() % 4 == 0) s += words[rng() % std::size (words)];
+    return s;
+}
+
+// A standard MIDI file with tempo, time and key events among notes and
+// controllers, as a "midi" chunk holds; sometimes one JUCE won't read.
+std::string madeUpMidi (std::mt19937& rng)
+{
+    auto pick = [&rng] (int n) { return (int) (rng() % (uint32) n); };
+    const int numTracks = 1 + pick (3);
+    const int fileType = pick (8) == 0 ? pick (4) : (numTracks == 1 ? 0 : 1);
+    std::string out;
+    if (pick (10) == 0) { out += "RIFF"; putBE32 (out, 1234); out += "RMIDdata"; }
+    out += "MThd";
+    putBE32 (out, pick (10) == 0 ? 8 : 6);
+    putBE16 (out, (uint16) fileType);
+    putBE16 (out, (uint16) numTracks);
+    putBE16 (out, (uint16) (pick (2) == 0 ? 480 : 960));
+    for (int t = 0; t < numTracks; ++t)
+    {
+        std::string track;
+        for (int e = pick (30); --e >= 0;)
+        {
+            track += vlv (pick (3) == 0 ? 0 : (uint32) pick (pick (10) == 0 ? 100000 : 2000));
+            switch (pick (9))
+            {
+                case 0: { const int us = pick (10) == 0 ? pick (3) : 300000 + pick (900000);
+                          track += "\xff\x51\x03"; track.push_back ((char) (us >> 16)); track.push_back ((char) (us >> 8)); track.push_back ((char) us); break; }
+                case 1: track += "\xff\x58\x04"; track.push_back ((char) (1 + pick (12))); track.push_back ((char) pick (6)); track += std::string ("\x18\x08", 2); break;
+                case 2: track += "\xff\x59\x02"; track.push_back ((char) (pick (8) == 0 ? pick (40) - 20 : pick (15) - 7)); track.push_back ((char) (pick (3) == 0)); break;
+                case 3: { const auto text = madeUpText (rng); track += "\xff\x01" + vlv ((uint32) text.size()) + text; break; }
+                case 4: { const std::string data (1 + (size_t) pick (6), '\x10'); track += "\xf0" + vlv ((uint32) data.size() + 1) + data + "\xf7"; break; }
+                case 5: track.push_back ((char) (0xc0 | pick (16))); track.push_back ((char) pick (128)); break;
+                default:
+                    if (pick (3) != 0) track.push_back ((char) (0x80 | (pick (3) << 4) | pick (16)));   // else running status
+                    track.push_back ((char) pick (128));
+                    track.push_back ((char) pick (128));
+                    break;
+            }
+        }
+        track += std::string ("\x00\xff\x2f\x00", 4);
+        out += pick (20) == 0 ? "XTrk" : "MTrk";
+        putBE32 (out, (uint32) track.size());
+        out += track;
+    }
+    if (pick (12) == 0) out += "junk";
+    if (pick (12) == 0) out.resize ((size_t) pick ((int) out.size() + 1));
+    return out;
+}
+
+// A CAF of plain samples with tags, a channel order and a tempo map chosen
+// by chance, as Logic's Apple Loops and other programs write; sometimes damaged.
+std::string madeUpCaf (std::mt19937& rng)
+{
+    auto pick = [&rng] (int n) { return (int) (rng() % (uint32) n); };
+    const int channels = pick (3) == 0 ? 1 + pick (12) : 1 + pick (2);
+    const int bits = pick (3) == 0 ? 32 : (pick (2) == 0 ? 16 : 24);
+    const bool isFloat = bits == 32 && pick (2) == 0, little = pick (2) == 0;
+    const double rates[] = { 44100, 48000, 96000, 22050, 8000 };
+    const int frames = pick (5) == 0 ? pick (50) : pick (30000);
+
+    std::string s = "caff";
+    putBE16 (s, 1);
+    putBE16 (s, 0);
+    {
+        std::string desc;
+        double rate = rates[pick ((int) std::size (rates))];
+        uint64 rateBits;
+        std::memcpy (&rateBits, &rate, 8);
+        putBE64 (desc, (int64) rateBits);
+        desc += "lpcm";
+        putBE32 (desc, (isFloat ? 1u : 0u) | (little ? 2u : 0u));
+        putBE32 (desc, (uint32) (channels * bits / 8));
+        putBE32 (desc, 1);
+        putBE32 (desc, (uint32) channels);
+        putBE32 (desc, (uint32) bits);
+        chunk (s, "desc", desc);
+    }
+
+    auto addTagChunks = [&]
+    {
+        switch (pick (6))
+        {
+            case 0:
+            {
+                std::string info;
+                const int n = pick (5);
+                putBE32 (info, (uint32) n);
+                for (int i = 0; i < n; ++i) { info += madeUpText (rng); info.push_back (0); info += madeUpText (rng); info.push_back (0); }
+                chunk (s, "info", info);
+                break;
+            }
+            case 1:
+            {
+                std::string uuid = pick (4) == 0 ? std::string (16, 'u')
+                                                 : std::string ("\x29\x81\x92\x73\xB5\xBF\x4A\xEF\xB7\x8D\x62\xD1\xEF\x90\xBB\x2C", 16);
+                const int n = pick (4);
+                putBE32 (uuid, (uint32) (n + pick (3)));
+                for (int i = 0; i < n; ++i) { uuid += madeUpText (rng); uuid.push_back (0); uuid += madeUpText (rng); uuid.push_back (0); }
+                chunk (s, "uuid", uuid);
+                break;
+            }
+            case 2: case 3: chunk (s, "midi", madeUpMidi (rng)); break;
+            case 4: chunk (s, "free", std::string ((size_t) pick (40), '\0')); break;
+            default: break;
+        }
+    };
+    for (int i = pick (4); --i >= 0;) addTagChunks();
+
+    if (pick (3) != 0)   // a channel order
+    {
+        // Core Audio's kAudioChannelLayoutTag_ numbers (CoreAudioTypes.h, whose AudioBuffer clashes with JUCE's here):
+        // Mono, Stereo, MPEG 5.1 A, C and D, AudioUnit 6.0, MPEG 7.1 C, DTS 6.0 A, Atmos 5.1.2 and 7.1.4,
+        // Ambisonic B, MidSide, SMPTE DTV, AAC 6.0, DTS 8.1 B, EAC3 7.1 H, Quadraphonic, TMH 10.2, Emagic 7.1.
+        static const uint32 tags[] = { 0x00640001u, 0x00650002u, 0x00790006u, 0x007b0006u, 0x007c0006u, 0x008b0006u, 0x00800008u,
+                                       0x00aa0006u, 0x00c20008u, 0x00c0000cu, 0x006b0004u, 0x00680002u, 0x00820008u, 0x008d0006u,
+                                       0x00b50009u, 0x00a70008u, 0x006c0004u, 0x00910010u, 0x00810008u };
+        constexpr uint32 useBitmap = 0x00010000u, useDescriptions = 0, discreteInOrder = 0x00930000u;
+        std::string chan;
+        uint32 tag;
+        std::vector<uint32> labels;
+        uint32 bitmap = 0;
+        switch (pick (6))
+        {
+            case 0: tag = useBitmap; bitmap = (uint32) rng() & (pick (2) == 0 ? 0x3fu : 0x3ffffu); break;
+            case 1:
+            {
+                tag = useDescriptions;
+                // Left, Right, Center, LFE, Ls, Rs, Mono, Rear Surround Left, Top Back Center, Ambisonic W,
+                // Discrete 0 and 7, Unknown, and a number Core Audio hasn't.
+                static const uint32 choices[] = { 1, 2, 3, 4, 5, 6, 0x2a, 0x21, 0x11, 0xc8, 0x10000, 0x10007, 0xffffffffu, 9999 };
+                for (int i = 0; i < channels; ++i) labels.push_back (choices[pick ((int) std::size (choices))]);
+                break;
+            }
+            case 2: tag = discreteInOrder | (uint32) channels; break;
+            case 3: tag = (190u << 16) | (uint32) channels; break;
+            default: tag = tags[pick ((int) std::size (tags))]; break;
+        }
+        putBE32 (chan, tag);
+        putBE32 (chan, bitmap);
+        putBE32 (chan, (uint32) labels.size());
+        for (auto l : labels) { putBE32 (chan, l); putBE32 (chan, 0); putBE32 (chan, 0); putBE32 (chan, 0); putBE32 (chan, 0); }
+        chunk (s, "chan", chan);
+    }
+
+    std::string data;
+    putBE32 (data, 0);   // edit count
+    const int bytesPerSample = bits / 8;
+    for (int i = 0; i < frames * channels; ++i)
+    {
+        const double v = std::sin (i * 0.0123 + (i % channels)) * 0.7;
+        if (isFloat)
+        {
+            const float f = (float) v;
+            uint32 b;
+            std::memcpy (&b, &f, 4);
+            for (int k = 0; k < 4; ++k) data.push_back ((char) (b >> ((little ? k : 3 - k) * 8)));
+        }
+        else
+        {
+            const auto n = (int32) (v * (bits == 16 ? 32767.0 : bits == 24 ? 8388607.0 : 2147483647.0));
+            for (int k = 0; k < bytesPerSample; ++k) data.push_back ((char) (n >> ((little ? k : bytesPerSample - 1 - k) * 8)));
+        }
+    }
+    const bool lastWithoutSize = pick (4) == 0;
+    if (lastWithoutSize) { s += "data"; putBE64 (s, -1); s += data; }
+    else
+    {
+        chunk (s, "data", data);
+        for (int i = pick (3); --i >= 0;) addTagChunks();   // tags after the samples
+    }
+
+    switch (pick (8))
+    {
+        case 0: s.resize ((size_t) pick ((int) s.size() + 1)); break;   // cut short
+        case 1: if (data.size() > 8) for (int i = pick (5) + 1; --i >= 0;) s[s.size() - 1 - (size_t) pick ((int) data.size() - 4)] = (char) rng(); break;
+        default: break;
+    }
+    return s;
+}
+} // namespace
+
+TEST ("audio files (0195, layer 5): thousands of made-up CAF files, with tags, tempo maps and channel orders chosen by chance, whole or damaged, read the same through Core Audio as JUCE's")
+{
+    std::mt19937 rng (19508);
+    CoreAudioFormat format;
+    int made = 0, opened = 0, withTags = 0, withMidi = 0, mismatched = 0;
+    for (int n = 0; n < 2500; ++n)
+    {
+        const auto bytes = madeUpCaf (rng);
+        ++made;
+        std::unique_ptr<AudioFormatReader> j (format.createReaderFor (new MemoryInputStream (bytes.data(), bytes.size(), false), true));
+        auto k = kf::audio::Reader::systemFromBytes (bytes);
+        if (j != nullptr && k != nullptr)
+        {
+            ++opened;
+            if (j->metadataValues.size() > 0) ++withTags;
+            if (j->metadataValues.containsKey ("midiDataBase64")) ++withMidi;
+        }
+        auto d = compareReaders (j.get(), k.get(), true, bytes);
+        if (d.empty() && j != nullptr && k != nullptr) d = randomReadsDiffer (*j, *k, rng, 20);
+        if (! d.empty() && ++mismatched <= 15) std::printf ("    case %d (%zu bytes): %s\n", n, bytes.size(), d.c_str());
+    }
+    std::printf ("    %d made-up CAF files, %d opened by both (%d with tags, %d with a tempo map), %d differ\n", made, opened, withTags, withMidi, mismatched);
+    CHECK (opened > 1200);
+    CHECK (withMidi > 100);
+    CHECK_EQ (mismatched, 0);
+}
+#endif
+
+// A folder of real music, when asked for (KALIBRE_AUDIO_FOLDER, and
+// KALIBRE_AUDIO_COUNT files at most, 300 unless said): every MP3, M4A, AAC
+// and CAF in it read the same through the system's decoder as JUCE's. CI
+// hasn't a folder like that, so it passes there having read nothing.
+TEST ("audio files (0195, layer 5): a folder of real music, when one is given, reads the same through the system's own decoder as JUCE's")
+{
+   #if JUCE_MAC || JUCE_WINDOWS
+    const auto where = SystemStats::getEnvironmentVariable ("KALIBRE_AUDIO_FOLDER", {});
+    if (where.isEmpty()) return;
+    const int most = SystemStats::getEnvironmentVariable ("KALIBRE_AUDIO_COUNT", "300").getIntValue();
+    auto format = systemFormat();
+    std::mt19937 rng (19509);
+    int compared = 0, opened = 0, mismatched = 0;
+    double juceMs = 0, kfMs = 0;
+    for (const auto& entry : RangedDirectoryIterator (File (where), true, "*.mp3;*.m4a;*.aac;*.caf;*.mp4", File::findFiles))
+    {
+        if (compared >= most) break;
+        const auto f = entry.getFile();
+        ++compared;
+        std::unique_ptr<AudioFormatReader> j (format->createReaderFor (f.createInputStream().release(), true));
+        auto k = kf::audio::Reader::openSystem (kf::File (f));
+        if (j != nullptr && k != nullptr) ++opened;
+        auto d = compareReaders (j.get(), k.get(), false, {});
+        if (d.empty() && j != nullptr && k != nullptr)
+        {
+            const auto length = (int) jmin<int64> (j->lengthInSamples, 600 * 48000);
+            const int chans = (int) j->numChannels;
+            AudioBuffer<float> a (chans, jmax (1, length)), b (chans, jmax (1, length));
+            auto t0 = std::chrono::steady_clock::now();
+            j->read (a.getArrayOfWritePointers(), chans, 0, length);
+            juceMs += msSince (t0);
+            t0 = std::chrono::steady_clock::now();
+            k->read (b.getArrayOfWritePointers(), chans, 0, length);
+            kfMs += msSince (t0);
+            for (int c = 0; c < chans && d.empty(); ++c)
+                if (std::memcmp (a.getReadPointer (c), b.getReadPointer (c), sizeof (float) * (size_t) length) != 0)
+                    d = "channel " + std::to_string (c) + " differs read whole";
+            if (d.empty()) d = randomReadsDiffer (*j, *k, rng, 10);
+        }
+        if (! d.empty() && ++mismatched <= 20) std::printf ("    %s: %s\n", f.getFileName().toRawUTF8(), d.c_str());
+    }
+    std::printf ("    %d files from %s, %d opened by both, %d differ; read whole: JUCE %.0f ms, kf %.0f ms\n",
+                 compared, where.toRawUTF8(), opened, mismatched, juceMs, kfMs);
+    CHECK_EQ (mismatched, 0);
+   #endif
 }

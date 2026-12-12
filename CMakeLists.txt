@@ -156,6 +156,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/AlsaMidi.cpp
     Source/Framework/Apart.cpp
     Source/Framework/AudioFormats.cpp
+    Source/Framework/AudioSystem.cpp
     Source/Framework/Base64.cpp
     Source/Framework/CoreAudio.cpp
     Source/Framework/CoreMidi.cpp
@@ -175,7 +176,8 @@ target_include_directories(KalibreFramework PUBLIC Source/Framework ThirdParty)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
 if(APPLE)
     target_link_libraries(KalibreFramework PUBLIC "-framework CoreAudio" "-framework CoreMIDI" "-framework CoreFoundation"
-                                             "-framework Foundation" "-framework AppKit" objc)   # Files.cpp: the Trash, Reveal
+                                             "-framework Foundation" "-framework AppKit" objc   # Files.cpp: the Trash, Reveal
+                                             "-framework AudioToolbox")   # AudioSystem.cpp: Core Audio's decoders
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # ALSA when its headers are there (libasound2-dev); JACK is loaded when needed (dlopen).
@@ -187,7 +189,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(KalibreFramework PUBLIC ${CMAKE_DL_LIBS})
 endif()
 if(WIN32)
-    target_link_libraries(KalibreFramework PUBLIC ole32 avrt winmm shell32)
+    target_link_libraries(KalibreFramework PUBLIC ole32 avrt winmm shell32)   # Windows Media's Wmvcore.dll is loaded when needed
 endif()
 set_target_properties(KalibreFramework PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")

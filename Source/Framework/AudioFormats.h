@@ -69,6 +69,18 @@ public:
     static std::unique_ptr<Reader> oggFromBytes (std::string bytes);
     static bool hasCodecs() noexcept;
 
+    // MP3, M4A (AAC and Apple Lossless), CAF and the rest (layer 5), through
+    // the system's own decoder as JUCE reads them: on the Mac Core Audio's,
+    // as CoreAudioFormat ("CoreAudio supported file", floats, a CAF file's
+    // tags under JUCE's names); on Windows Windows Media's, as
+    // WindowsMediaAudioFormat ("Windows Media"). Not tried by open() and
+    // fromBytes(), which keep to what Kalibre's own code reads; layer 6
+    // chooses as JUCE's AudioFormatManager does. nullptr where the system
+    // has no decoder (Linux: hasSystemDecoder()).
+    static std::unique_ptr<Reader> openSystem (const File& file);
+    static std::unique_ptr<Reader> systemFromBytes (std::string bytes);
+    static bool hasSystemDecoder() noexcept;
+
     ~Reader();
 
     String formatName;                // "WAV file" or "AIFF file", JUCE's names
@@ -94,7 +106,7 @@ public:
     void readMaxLevels (long long startSample, long long numSamples, Levels* results, int numChannelsToRead);
 
     struct Source;   // where the bytes come from: a file, memory, or a mapped file
-    struct Codec;    // a decoder for FLAC or Ogg (AudioCodecs.cpp)
+    struct Codec;    // a decoder: FLAC or Ogg (AudioCodecs.cpp), the system's (AudioSystem.cpp)
 
 private:
     Reader();
@@ -102,6 +114,7 @@ private:
     static std::unique_ptr<Reader> make (std::unique_ptr<Source>, int kinds);
     static std::unique_ptr<Reader> makeFlac (std::unique_ptr<Source>);   // AudioCodecs.cpp, or nullptr
     static std::unique_ptr<Reader> makeOgg (std::unique_ptr<Source>);
+    static std::unique_ptr<Reader> makeSystem (std::unique_ptr<Source>);   // AudioSystem.cpp
     bool readDecoded (float* const* dest, int numDestChannels, long long startSample, int numSamples, bool fillLeftover);
 
     // The frames from one sample on, from the map where they're all there,

@@ -516,6 +516,8 @@ std::unique_ptr<Reader> Reader::openFlac (const File& f)      { return makeFlac 
 std::unique_ptr<Reader> Reader::openOgg (const File& f)       { return makeOgg (openFile (f)); }
 std::unique_ptr<Reader> Reader::flacFromBytes (std::string b) { return makeFlac (std::make_unique<MemorySource> (std::move (b))); }
 std::unique_ptr<Reader> Reader::oggFromBytes (std::string b)  { return makeOgg (std::make_unique<MemorySource> (std::move (b))); }
+std::unique_ptr<Reader> Reader::openSystem (const File& f)     { return makeSystem (openFile (f)); }
+std::unique_ptr<Reader> Reader::systemFromBytes (std::string b) { return makeSystem (std::make_unique<MemorySource> (std::move (b))); }
 
 #if ! KF_AUDIO_CODECS
 // A build without the codecs' sources (the core build): no FLAC or Ogg.

@@ -143,4 +143,32 @@ reads nothing from disk (samples are read before they're played, as now).
   (Release, the Mac). Found: JUCE reads Ogg tags as Latin-1, so accents in
   UTF-8 tags come out wrong ("cafÃ©"); Kalibre's matches for now, to be
   mended deliberately at layer 6.
+- Layer 5, its first half (12 December): MP3, M4A, CAF and the rest through
+  the system's own decoder (`Reader::openSystem`, `AudioSystem.cpp`), with
+  the musician's yes to do the Mac's and Windows' parts. On the Mac Core
+  Audio's `ExtAudioFile`, driven as JUCE's `CoreAudioFormat` drives it,
+  with a CAF file's tags (`info`, `uuid`, and from `midi` the tempo, time
+  and key, through a small reader following JUCE's `MidiFile`) and a
+  surround file's channels put in JUCE's order. Proved: the set's 62 MP3,
+  M4A, Apple Lossless, AAC and CAF files (made by `afconvert` and
+  Kalibre's MP3 writer), 2500 CAF files made up by chance, and 250 real
+  MP3s from the musician's sample drive read the same as through JUCE's,
+  bit for bit; two planted faults (the channel order ignored, a tempo map
+  put in the wrong order) were caught by 145 and 277 files. Opening is
+  quicker, reading the same speed. On Windows, Windows Media as JUCE's
+  `WindowsMediaAudioFormat` drives it: compiled and proved on CI only.
+  Found on the way, for layer 6:
+  - JUCE's Windows reader is Windows Media (`IWMSyncReader`), not Media
+    Foundation as written above; Kalibre's follows JUCE's, so the samples
+    are the same.
+  - On Windows and Linux JUCE reads MP3 with a decoder of its own
+    (`MP3AudioFormat`, before Windows Media on Windows). Kalibre's MP3
+    there waits for the second half of this layer, which needs minimp3
+    (a download, so the musician's yes).
+  - JUCE 9 also reads Opus (`JUCE_USE_OPUS` is on unless turned off),
+    after Ogg Vorbis: not yet in Kalibre's.
+  - JUCE's `AudioFormatManager` picks a reader by the file's extension, in
+    order, and tries the next when one refuses: on the Mac a damaged
+    `.wav` JUCE's WAV reader refuses goes on to Core Audio, which may read
+    it. Layer 6 has to choose the same way, not by `open`'s first bytes.
 

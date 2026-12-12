@@ -11,6 +11,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- Kalibre's own audio files (stage 4, layer 5): MP3, M4A, Apple Lossless,
+  AAC and CAF read through the Mac's own decoder (Core Audio) and Windows'
+  (Windows Media), as JUCE reads them, a CAF's tempo and key and a surround
+  file's channel order too. Proved the same, sample for sample, on a test
+  set, 2500 made-up CAF files and 250 MP3s from the sample drive. Not used
+  by Kalibre yet (layer 6); Linux's MP3 waits for a yes to download minimp3.
 - Windows and Linux build again: the patch sources' search of every drive
   (Engine's and UVI's libraries) had been moved onto Kalibre's own files,
   which can't list drives yet; it uses JUCE's list again, converted. The

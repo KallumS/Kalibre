@@ -1,9 +1,9 @@
 # Audio files (`kf::audio`)
 
-**In one sentence:** Kalibre reads and writes its WAV and AIFF files itself, and decodes FLAC and Ogg Vorbis with its own copy of their decoders, getting exactly what JUCE gets, sample for sample and tag for tag.
+**In one sentence:** Kalibre reads and writes its WAV and AIFF files itself, decodes FLAC and Ogg Vorbis with its own copy of their decoders, and MP3, M4A and CAF with the Mac's and Windows' own, getting exactly what JUCE gets, sample for sample and tag for tag.
 
-**Status:** Kalibre's own, no JUCE; proved against JUCE's readers and writers (0195, layers 2 to 4); not used by any file yet (layer 6 switches it on).
-**Code:** `Source/Framework/AudioFormats.*`, `AudioSource.h`, `AudioCodecs.cpp`, `codecs/` · **Tests:** `Tests/Framework/TestAudioFormats.cpp` (on its own), `Tests/App/TestOwnAudioFiles.cpp` (against JUCE's) · **Decision:** 0195
+**Status:** Kalibre's own, no JUCE; proved against JUCE's readers and writers (0195, layers 2 to 5); not used by any file yet (layer 6 switches it on).
+**Code:** `Source/Framework/AudioFormats.*`, `AudioSource.h`, `AudioCodecs.cpp`, `codecs/`, `AudioSystem.cpp` · **Tests:** `Tests/Framework/TestAudioFormats.cpp` (on its own), `Tests/App/TestOwnAudioFiles.cpp` (against JUCE's) · **Decision:** 0195
 
 ## What it does
 
@@ -38,6 +38,23 @@ part does the same work without JUCE:
   same. FLAC gives 16- or 24-bit whole numbers, Ogg floats; Ogg's tags come
   under JUCE's names (`encoder`, `id3title`, `id3artist`, `id3album`,
   `id3comment`, `id3date`, `id3genre`, `id3trackNumber`).
+
+- **MP3, M4A (AAC and Apple Lossless), AAC, CAF and the rest** (layer 5)
+  are decoded by the system, as JUCE has them decoded: on the Mac by Core
+  Audio (`ExtAudioFile`), driven as JUCE's `CoreAudioFormat` drives it
+  (named "CoreAudio supported file", floats, read 8192 frames at a time);
+  on Windows by Windows Media (`IWMSyncReader`, from `Wmvcore.dll`), as
+  JUCE's `WindowsMediaAudioFormat` ("Windows Media", 16-bit). The same
+  decoder asked the same things gives the same samples, so these too are
+  the same bit for bit, not "near enough". On the Mac a CAF file's tags
+  come under JUCE's names: its `info` and `uuid` chunks as they are, and
+  from its `midi` chunk (Apple Loops have one) `tempo`, `time signature`,
+  `key signature`, their `... sequence` when there are several, and
+  `midiDataBase64`; and a surround file's channels are put in JUCE's
+  order (left, right, centre, LFE, ...) from the file's own, as JUCE's
+  `CoreAudioLayouts` does. Linux has no decoder of its own: there,
+  `openSystem` gives nothing (JUCE reads MP3 there with a decoder of its
+  own, which Kalibre doesn't have yet).
 
 A damaged file is treated as JUCE treats it: refused, or opened with what
 JUCE would have kept (a cut-short file opens with the length it really
@@ -99,6 +116,18 @@ if (auto r = kf::audio::Reader::openMapped (file))
 }
 ```
 
+MP3, M4A and the rest come through the system's decoder, asked for by name,
+as `open` keeps to what Kalibre's own code reads (layer 6 chooses as JUCE's
+`AudioFormatManager` does: by the file's extension, in JUCE's order):
+
+```cpp
+if (auto r = kf::audio::Reader::openSystem (file))   // nullptr on Linux, or when it can't be read
+{
+    const auto tempo = kf::audio::valueOf (r->metadata, "tempo");   // an Apple Loop's, from its CAF
+    r->read (channels, 2, 0, (int) r->lengthInSamples);
+}
+```
+
 `readMaxLevels` works on any reader, mapped or not. Silence before the
 start and past the end counts as 0, as with JUCE's ordinary reader, which
 is the one Kalibre uses for the Sounds tab today (JUCE's mapped reader
@@ -111,7 +140,9 @@ little room of its own for reading, so two threads need two readers; a
 mapped file can be opened by as many as want it). Not for the audio
 thread: opening a file and reading from it wait for the disk, and the
 reader and writer allocate. Kalibre reads samples before they're played,
-as it does now.
+as it does now. On Windows the system's reader starts COM on the thread
+that opens or reads (as JUCE's does), so open and read it on the same
+thread, or threads that have COM started.
 
 ## Each system
 
@@ -134,6 +165,14 @@ names with `nm` (and reads the Windows-only file's names from its source).
 The settings they're built with are JUCE's (`codecs/CodecSettings.h`, from
 `juce_flac_config.h`).
 
+The system's decoders: on the Mac, Core Audio (`AudioToolbox`, which
+`KalibreFramework` links), reading the file through Kalibre's own source,
+so a mapped file or bytes in memory work too. On Windows, Windows Media's
+`Wmvcore.dll`, loaded when a file is opened (Windows "N" editions haven't
+it without the Media Feature Pack: then nothing opens this way, as with
+JUCE). Windows Media there is JUCE's choice, the older reader rather than
+Media Foundation, kept so the samples are the same. Linux: none.
+
 ## Switches and settings
 
 None yet: nothing uses it until layer 6, which makes it the default once
@@ -148,6 +187,10 @@ every row below is green, with JUCE's kept behind
 | A WAV with Ogg Vorbis inside isn't opened | JUCE hands those to its Ogg reader; Kalibre's comes in layer 4 | Waits for layer 4 |
 | A mapped file read while another program cuts it short | The map ends where the file did when it was opened; the Mac and Linux stop Kalibre with a bus error (SIGBUS) if pages past the new end are read | Rare (a file being written while it plays); open it again once it's finished. Crash reports name `kf::audio::Reader::read` or `readMaxLevels` |
 | The build stops with "duplicate symbol" or "multiple definition" naming a FLAC, ogg or vorbis function | JUCE's codecs changed (a new JUCE) and a new global name isn't in `CodecNames.h`, so Kalibre's copy and JUCE's both define it | Run `python3 tools/codec_names.py` on a Mac and commit `CodecNames.h` |
+| An MP3 or M4A won't open on Linux | Linux has no decoder of its own; JUCE reads MP3 there with its own, which Kalibre's hasn't | Waits: a small permissive MP3 decoder (minimp3) is a new download, and needs the musician's yes (0195) |
+| On Windows no MP3 or WMA opens this way | `Wmvcore.dll` is missing (Windows N without the Media Feature Pack) | Install the Media Feature Pack; JUCE's reader needs it too |
+| A CAF file whose chunk sizes point backwards opens instead of hanging | JUCE's reader goes round such a chunk for ever; Kalibre's stops at it | Nothing: it's a damaged file |
+| A surround file read into fewer channels than it has puts nothing in some | JUCE's would write past the channels it was given (a crash, or worse); Kalibre's leaves those alone | Read all its channels |
 | An Ogg file's title or artist with accents reads "cafÃ©" | JUCE reads Ogg tags a byte per letter (Latin-1) though they're UTF-8; Kalibre's does the same for now, so they match | Deliberately mended once Kalibre's is the default (layer 6), with a test saying so |
 | ASWG tags (iXML) not kept when a file is written | The writer doesn't write iXML: Kalibre never writes ASWG tags | Read them, they're kept in memory; writing them is for later if wanted |
 
@@ -164,7 +207,12 @@ every row below is green, with JUCE's kept behind
 | Waveform levels (the Sounds tab's scan): 400 stretches of every file, the last running past the end | the same test, against JUCE's `readMaxLevels` | passes | passes, every stretch the same |
 | FLAC and Ogg: every one in the test set (16 and 24 bits, 1 to 8 channels, 44.1 to 192 kHz) decodes the same, header, tags and every sample bit for bit, read whole, in 60 random reads (on, back, before the start, past the end) and as waveform levels | app test "every FLAC and Ogg file in the test set reads the same through Kalibre's own decoders ..." | passes | passes (28 files, 0 differ) |
 | FLAC and Ogg made up by chance (channels, rates, lengths, compression, quality, tags with accents), whole or damaged (cut, bytes changed), each read in 25 random reads | app test "hundreds of made-up FLAC and Ogg files ..." | passes | passes (500 files, 463 opened, 0 differ) |
-| MP3, M4A and the rest | layer 5 | passes | not yet |
+| MP3, M4A (AAC), Apple Lossless (1 to 8 channels), AAC (ADTS and in CAF) and CAF (16-bit, with 5.1 and Atmos channel orders), made by `afconvert` and Kalibre's MP3 writer from the set's WAVs, and damaged ones: header, tags, every sample, in any order | app test "every MP3, M4A, Apple Lossless, AAC and CAF in the test set ..." (Mac: 62 files, 57 opening) | passes | passes |
+| CAF files made up by chance: tags (`info`, `uuid`, text that isn't UTF-8 too), tempo maps (`midi`: tempo, time and key events across tracks, sysex, running status, files JUCE won't read), channel orders (every kind: tags, bitmaps, descriptions, ambisonics), 1 to 12 channels, whole or damaged | app test "thousands of made-up CAF files ..." (2500; 1847 opening, 821 with a tempo map) | passes | passes |
+| Real music: 250 MP3s from the musician's sample drive, read whole and in random order | app test "a folder of real music ..." with `KALIBRE_AUDIO_FOLDER` | passes | passes |
+| MP3 through Windows Media on Windows | the same test-set test, on CI's Windows | passes | to be seen on CI |
+| MP3 on Linux, and on Windows JUCE's own MP3 decoder (JUCE tries it before Windows Media) | layer 5's other half | passes | not yet: needs minimp3 (a download) |
+| Opus (`.opus`; JUCE 9 reads it, `JUCE_USE_OPUS` is on by default) | - | passes | not yet |
 
 ## Measures
 
@@ -186,6 +234,17 @@ is the aim):
 | FLAC: open / read whole / a second from the middle | 0.82 / 49.7 / 30.4 ms | 0.64 / 47.0 / 28.6 ms |
 | Ogg: open / read whole / a second from the middle | 0.36 / 3.0 / 1.2 ms | 0.33 / 3.0 / 1.2 ms |
 
+MP3, M4A and the rest (Debug, as the decoder does nearly all the work;
+the same decoder, so the same speed is the aim, and opening is quicker as
+JUCE's reads the first bytes twice):
+
+| The set's system files | JUCE: open / read whole / a second from the middle | Kalibre's |
+| --- | --- | --- |
+| 8 MP3 | 7.1 / 10.1 / 5.6 ms | 2.5 / 9.7 / 5.4 ms |
+| 6 M4A (AAC) | 5.0 / 2.1 / 1.1 ms | 2.6 / 2.2 / 1.0 ms |
+| 12 Apple Lossless | 11.4 / 35.2 / 20.0 ms | 6.3 / 36.6 / 20.0 ms |
+| 250 MP3s from the sample drive, read whole | 2266 ms | 2254 ms |
+
 What Kalibre does today is the first column (JUCE's ordinary reader):
 Kalibre's mapped reader is 2 to 3 times faster at each. JUCE's own mapped
 scan is about 3% faster than Kalibre's mapped one, but leaves out silence
@@ -199,4 +258,5 @@ plain-ASCII names in `kf::String` no longer copies them, [text.md](text.md)).
 - 12 December 2026: the reader and writer, proved against JUCE's (0195, layer 2).
 - 12 December 2026: the files renamed `AudioFormats.*`, as `Source/Engine/AudioFiles.h` already had the name and a Release build picked the wrong one.
 - 12 December 2026: read from the file mapped into memory, `openMapped`, and waveform levels, `readMaxLevels`; whole words loaded at once (0195, layer 3).
+- 12 December 2026: MP3, M4A, CAF and the rest through the system's own decoder, Core Audio's and Windows Media's, driven as JUCE's are, CAF tags and surround channel order included (0195, layer 5).
 - 12 December 2026: FLAC and Ogg Vorbis, through Kalibre's own copy of libFLAC, libogg and libvorbis (`KalibreCodecs`, names made "kf_"), driven as JUCE's readers drive JUCE's (0195, layer 4).
