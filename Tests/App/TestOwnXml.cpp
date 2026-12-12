@@ -414,6 +414,12 @@ void compareJsonParsed (const std::string& text, const char* what)
     const auto ja = juce::JSON::fromString (juce::String::fromUTF8 (text.data(), (int) text.size()));
     const auto ka = kf::json::fromString (kf::String (text));
     const auto a = bytesOf (juce::JSON::toString (ja, true)), b = bytesOf (kf::json::toString (ka, true));
+    if (a != b && failures < 20)   // the text read, its bytes shown, so a difference on another system can be tried here
+    {
+        std::string shown;
+        for (unsigned char ch : text.substr (0, 200)) { char hex[8]; std::snprintf (hex, sizeof hex, ch < 32 || ch > 126 ? "\\x%02x" : "%c", ch); shown += hex; }
+        std::printf ("  fromString of: %s\n", shown.c_str());
+    }
     same (a == b, "fromString", a, b);
 }
 } // namespace
