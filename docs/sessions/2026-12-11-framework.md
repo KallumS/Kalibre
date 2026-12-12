@@ -500,7 +500,17 @@ for their place every sample was the biggest thing in it, more than the
 synth. Now read on from where they were (a core test: the same to the
 bit), and a plug-in's values only at its pieces' starts: 47.5% to 31% of
 real time. Modulators glide through the block in pieces (a test: a 4 Hz
-LFO's jump 0.033 to 0.001; it failed first). Next: layer 5.
+LFO's jump 0.033 to 0.001; it failed first). Then CI's Linux run showed
+Kalibre's own VST3 window apart blank where JUCE's drew: it attached only
+once its holder showed; now as soon as the holder's window exists, as JUCE's
+does. Then layer 5: a test counting every allocation on the audio thread
+(the Mac allocator's logger) while a busy song plays: none, but with a
+burst of 2,000 controller moves in a block, 10 (MIDI buffers growing).
+Now each track's room is made from its song beforehand (`kf::events`, new,
+with its page), passed down the plan and to plug-ins in pieces; past it,
+left out and counted. Both ways: none, nothing left out. (On this Mac the
+plug-in scan tests time out: they open the musician's installed plug-ins
+too; not from this change.) Next: layer 6.
 
 ### Still open in stage 1
 

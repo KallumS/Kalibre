@@ -15,6 +15,8 @@
 #include "CrashContext.h"
 #include "LoudnessMatch.h"
 #include "PluginApart.h"
+#include "ParallelGraph.h"
+#include "Swap.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -105,8 +107,8 @@ public:
         for (auto& c : curves) c.values.assign ((size_t) most, 0.0f);
         breaks.assign ((size_t) most, 0);
         curveSamples = 0;
-        pieceMidi.ensureSize (8192);
-        joinedMidi.ensureSize (8192);
+        midiRoomMade = 0;
+        makeMidiRoom (8192);
         changeSamples.assign ((size_t) PluginApart::maxChangesPerCall, 0);
         changeParams.assign ((size_t) PluginApart::maxChangesPerCall, 0);
         changeValues.assign ((size_t) PluginApart::maxChangesPerCall, 0.0f);
@@ -206,7 +208,25 @@ public:
     bool isBusesLayoutSupported (const BusesLayout& l) const override { return l == inner->getBusesLayout(); }
 
 private:
-    juce::MidiBuffer pieceMidi, joinedMidi;
+    // The block's MIDI in pieces and joined again, made as big as the graph says this
+    // plug-in may be handed (stage 2, layer 5), on the message thread, and taken by
+    // the audio thread at its next block: never grown there.
+    struct MidiPieces { juce::MidiBuffer piece, joined; int room = 0; };
+    Swap<MidiPieces> midiPieces;
+    int midiRoomMade = 0;   // message thread
+public:
+    // Message thread: room for `bytes` of MIDI in a block, if it hasn't that much.
+    void makeMidiRoom (int bytes)
+    {
+        if (bytes <= midiRoomMade) return;
+        auto m = std::make_unique<MidiPieces>();
+        m->piece.ensureSize ((size_t) bytes);
+        m->joined.ensureSize ((size_t) bytes);
+        m->room = bytes;
+        midiRoomMade = bytes;
+        midiPieces.post (std::move (m));
+    }
+private:
     PluginApart* apart = nullptr;   // a plug-in in its helper (0192): its pieces go in one call
     std::vector<int> changeSamples, changeParams;
     std::vector<float> changeValues;
@@ -219,6 +239,13 @@ private:
     {
         const int n = audio.getNumSamples();
         if (apart != nullptr && playApartInOneCall (audio, midi)) return;
+        auto* pieces = midiPieces.take();
+        if (pieces == nullptr) { inner->processBlock (audio, midi); return; }   // not prepared yet
+        auto& pieceMidi = pieces->piece;
+        auto& joinedMidi = pieces->joined;
+        const int room = pieces->room;
+        // Within the room made (layer 5): what doesn't fit is left out, not made room for here.
+        auto fits = [room] (const juce::MidiBuffer& b, int size) { return b.data.size() + 6 + size <= room; };
         joinedMidi.clear();
         int from = 0;
         while (from < n)
@@ -233,13 +260,15 @@ private:
             for (int i = from + 1; i < to; ++i) if (breaks[(size_t) i] != 0) { to = i; break; }
             pieceMidi.clear();
             for (const auto m : midi)
-                if (m.samplePosition >= from && m.samplePosition < to) pieceMidi.addEvent (m.data, m.numBytes, m.samplePosition - from);
+                if (m.samplePosition >= from && m.samplePosition < to && fits (pieceMidi, m.numBytes)) pieceMidi.addEvent (m.data, m.numBytes, m.samplePosition - from);
             juce::AudioBuffer<float> piece (audio.getArrayOfWritePointers(), audio.getNumChannels(), from, to - from);
             inner->processBlock (piece, pieceMidi);
-            for (const auto m : pieceMidi) joinedMidi.addEvent (m.data, m.numBytes, m.samplePosition + from);
+            for (const auto m : pieceMidi) if (fits (joinedMidi, m.numBytes)) joinedMidi.addEvent (m.data, m.numBytes, m.samplePosition + from);
             from = to;
         }
-        midi.swapWith (joinedMidi);
+        // Copied back, not swapped: the graph's buffer keeps the room it was made with.
+        midi.clear();
+        for (const auto m : joinedMidi) if (midiFits (midi, m.numBytes)) midi.addEvent (m.data, m.numBytes, m.samplePosition);
     }
 
 

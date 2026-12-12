@@ -153,6 +153,7 @@ endif()
 find_package(Threads REQUIRED)
 add_library(KalibreFramework STATIC
     Source/Framework/Apart.cpp
+    Source/Framework/Events.cpp
     Source/Framework/Graph.cpp)
 target_include_directories(KalibreFramework PUBLIC Source/Framework)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
@@ -166,6 +167,7 @@ if(KALIBRE_BUILD_TESTS)
     add_executable(KalibreTests
         Tests/TestMain.cpp
         Tests/Framework/TestApart.cpp
+        Tests/Framework/TestEvents.cpp
         Tests/Framework/TestGraph.cpp
         Tests/TestTempo.cpp
         Tests/TestActivityLog.cpp

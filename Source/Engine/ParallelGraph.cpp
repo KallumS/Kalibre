@@ -1,6 +1,7 @@
 #include "ParallelGraph.h"
 #include "Graph.h"
 #include "Apart.h"
+#include "Events.h"
 
 #include <algorithm>
 #include <bit>
@@ -58,6 +59,7 @@ struct ParallelGraph::Plan
         int indegree = 0;
         AudioBuffer<float> buffer;
         MidiBuffer midi;
+        int midiRoom = 0;                       // the bytes `midi` was made with (JUCE doesn't say)
         std::vector<float*> ptrs;
     };
 
@@ -179,6 +181,22 @@ struct ParallelGraph::Plan
         for (int r : roots) push (r);
     }
 
+    // MIDI added only within the room the buffer was made with (layer 5): what doesn't
+    // fit is left out and counted, never made room for here, on the audio thread.
+    std::atomic<int>* dropped = nullptr;
+    void addWithin (MidiBuffer& to, int room, const MidiBuffer& from)
+    {
+        for (const auto m : from)
+        {
+            if (to.data.size() + (int) kf::events::bytesPerMessage ((size_t) m.numBytes) > room)
+            {
+                if (dropped != nullptr) dropped->fetch_add (1, std::memory_order_relaxed);
+                continue;
+            }
+            to.addEvent (m.data, m.numBytes, m.samplePosition);
+        }
+    }
+
     // One node, its inputs gathered first. Whoever runs it hands on what it feeds.
     void run (int index)
     {
@@ -221,11 +239,11 @@ struct ParallelGraph::Plan
             }
         }
         it.midi.clear();
-        for (int src : it.midiFrom) it.midi.addEvents (items[(size_t) src].midi, 0, n, 0);
+        for (int src : it.midiFrom) addWithin (it.midi, it.midiRoom, items[(size_t) src].midi);
 
         switch (it.kind)
         {
-            case MidiIn:  it.midi.addEvents (*graphMidi, 0, n, 0); break;
+            case MidiIn:  addWithin (it.midi, it.midiRoom, *graphMidi); break;
             case AudioOut:
                 for (int ch = jmin (out.getNumChannels(), it.chans); --ch >= 0;) out.addFrom (ch, 0, it.buffer, ch, 0, n);
                 break;
@@ -241,6 +259,7 @@ struct ParallelGraph::Plan
                 else
                 {
                     const ScopedLock lock (p.getCallbackLock());
+                    const ScopedValueSetter<int> room (midiRoomHere, it.midiRoom);   // what Kalibre's own may add to it (layer 5)
                     if (it.node->isBypassed() && p.getBypassParameter() == nullptr) p.processBlockBypassed (view, it.midi);
                     else p.processBlock (view, it.midi);
                 }
@@ -698,6 +717,7 @@ std::vector<juce::int64> ParallelGraph::currentSignature()
     {
         s.push_back ((int64) n->nodeID.uid);
         s.push_back ((int64) n->getProcessor()->getLatencySamples() * 2 + (n->isBypassed() ? 1 : 0));
+        if (midiRoomOf) s.push_back (midiRoomOf (*n->getProcessor()));   // a song needing more MIDI room: a new plan (layer 5)
     }
     s.push_back (own ? (int64) ownConnections.size() : (int64) AudioProcessorGraph::getConnections().size());
     return s;
@@ -816,7 +836,6 @@ void ParallelGraph::buildPlan (int version)
         it.buffer.setSize (jmax (1, it.chans), block);
         it.buffer.clear();
         for (int ch = 0; ch < it.chans; ++ch) it.ptrs.push_back (it.buffer.getWritePointer (ch));
-        it.midi.ensureSize (8192);
         for (int nx : to[(size_t) i]) it.next.push_back (position[(size_t) nx]);
         it.indegree = (int) from[(size_t) i].size();
     }
@@ -851,6 +870,34 @@ void ParallelGraph::buildPlan (int version)
             plan->lines.push_back (std::move (line));
         }
         dst.audio.push_back (in);
+    }
+    // MIDI room (layer 5): each node's own, or what it's handed from all that feed it,
+    // whichever is more, made now so the audio thread never grows a buffer. Passed on
+    // until nothing changes (the items are in order, so once is usually enough).
+    {
+        std::vector<size_t> room (plan->items.size(), kf::events::room (0));
+        for (size_t k = 0; k < plan->items.size(); ++k)
+            if (midiRoomOf && plan->items[k].proc != nullptr)
+                room[k] = std::max (room[k], (size_t) std::max (0, midiRoomOf (*plan->items[k].proc)));
+        const auto own = room;
+        for (size_t pass = 0; pass < plan->items.size(); ++pass)
+        {
+            bool changed = false;
+            for (size_t k = 0; k < plan->items.size(); ++k)
+            {
+                size_t handed = 0;
+                for (int src : plan->items[k].midiFrom) handed += room[(size_t) src];
+                const size_t r = std::max (own[k], handed);
+                if (r != room[k]) { room[k] = r; changed = true; }
+            }
+            if (! changed) break;
+        }
+        for (size_t k = 0; k < plan->items.size(); ++k)
+        {
+            plan->items[k].midi.ensureSize ((size_t) room[k]);
+            plan->items[k].midiRoom = (int) room[k];
+            if (madeMidiRoom && plan->items[k].proc != nullptr) madeMidiRoom (*plan->items[k].proc, (int) room[k]);
+        }
     }
     // Each node's inputs by channel, and room to add them at 64 bits where several meet.
     for (auto& it : plan->items)
@@ -986,6 +1033,7 @@ void ParallelGraph::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
     }
     p->graphIn = &buffer;
     p->graphMidi = &midi;
+    p->dropped = &midiDropped;
     p->playHead = getPlayHead();
     p->numSamples = n;
     for (int ch = 0; ch < p->out.getNumChannels(); ++ch) FloatVectorOperations::clear (p->out.getWritePointer (ch), n);

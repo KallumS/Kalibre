@@ -50,6 +50,17 @@
 namespace kal
 {
 
+// While a node of Kalibre's own plan plays: the bytes its MIDI buffer was made
+// with, which nothing on the audio thread may add past (stage 2, layer 5). 0 when
+// not played by a plan (a render through JUCE's graph): then no limit is known.
+inline thread_local int midiRoomHere = 0;
+
+// Whether a message of `size` bytes still fits in `midi`, played by a plan.
+inline bool midiFits (const juce::MidiBuffer& midi, int size)
+{
+    return midiRoomHere <= 0 || midi.data.size() + 6 + size <= midiRoomHere;
+}
+
 // A part of the graph: a processor, its id, whether it's bypassed (layer 2 of 0193).
 // With JUCE's graph holding the parts, it stands for JUCE's node; with Kalibre's own,
 // it is the node, and owns its processor.
@@ -139,6 +150,19 @@ public:
 
     // Nodes that must not run beside each other (the hardware insert's bus).
     std::function<bool (juce::AudioProcessor&)> runsAlone;
+
+    // The MIDI room a node needs in a block, in bytes, when more than every node
+    // is given (stage 2, layer 5): a track's source, from the busiest stretch of
+    // its song. What a node is handed from several is the sum of theirs. Asked
+    // on the message thread; a node's growing makes a new plan.
+    std::function<int (juce::AudioProcessor&)> midiRoomOf;
+    // Told each node's room once a plan is made (message thread), for a node that keeps
+    // MIDI buffers of its own: a plug-in played in pieces (TimedPlugin).
+    std::function<void (juce::AudioProcessor&, int)> madeMidiRoom;
+
+    // Tests and the window: MIDI messages left out of a block for want of room,
+    // never made room for on the audio thread (layer 5).
+    std::atomic<int> midiDropped { 0 };
 
     // Tests: blocks played by the plan, and how many threads took part in the last one.
     std::atomic<int> blocksByPlan { 0 }, threadsInLastBlock { 0 };

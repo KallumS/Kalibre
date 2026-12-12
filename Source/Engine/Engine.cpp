@@ -1,5 +1,6 @@
 #include "Engine.h"
 #include "Folders.h"
+#include "Events.h"
 #include "PluginApartWorkgroup.h"
 
 #include <unordered_map>
@@ -72,6 +73,8 @@ Engine::Engine (PluginManager& pm) : pluginManager (pm)
     networkmidi::setReceiver ([this] (const MidiMessage& m) { incoming (networkmidi::portId, m); });
     graph.setPlayHead (this);
     // The hardware insert shares the interface's bus: one at a time (decision 0078).
+    graph.midiRoomOf = [] (AudioProcessor& p) { auto* s = dynamic_cast<TrackSource*> (&p); return s != nullptr ? s->midiRoom.load() : 0; };
+    graph.madeMidiRoom = [] (AudioProcessor& p, int room) { if (auto* t = dynamic_cast<TimedPlugin*> (&p)) t->makeMidiRoom (room); };
     graph.runsAlone = [] (AudioProcessor& p)
     {
         if (auto* t = dynamic_cast<TimedPlugin*> (&p)) return dynamic_cast<HardwareInsert*> (&t->plugin()) != nullptr;
@@ -1440,6 +1443,16 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                             if (auto* p = inst->getParameters()[ot.param])
                                 p->setValue (om.bases[k]);
                     }
+            {
+                // Room for its busiest stretch of MIDI (layer 5), a block as long as any
+                // device gives (4,096 samples at its rate) and doubled for a loop's wrap,
+                // which plays two stretches in a block; and a little for notes played late.
+                std::vector<double> times;
+                times.reserve (data->compiled.midi.size());
+                for (const auto& m : data->compiled.midi) times.push_back (m.seconds);
+                const double window = 4096.0 / (rate > 0 ? rate : 44100.0);
+                src->midiRoom = (int) kf::events::room (2 * kf::events::densest (times.data(), times.size(), window) + 256);
+            }
             src->data.post (std::move (data));
         }
     }

@@ -1,4 +1,5 @@
 #include "TrackProcessors.h"
+#include "ParallelGraph.h"
 #include "AudioFiles.h"
 
 #include "Edit.h"
@@ -287,6 +288,9 @@ void TrackSource::stopAll (MidiBuffer& midi, int at)
 // Sends one message, keeping count of the notes sounding so each is ended once.
 void TrackSource::emit (const Data& d, const std::uint8_t* bytes, int size, int at, MidiBuffer& midi)
 {
+    // Only within the room the graph made for this block (stage 2, layer 5): the rest
+    // is left out and counted, not made room for on the audio thread.
+    if (! midiFits (midi, size)) { midiDropped.fetch_add (1, std::memory_order_relaxed); return; }
     const int status = bytes[0] & 0xF0, ch = bytes[0] & 15;
     if (status == 0x90 && bytes[2] > 0)
     {

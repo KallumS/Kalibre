@@ -103,3 +103,34 @@ never heard.
 - Not done: a plug-in only modulated (no lanes) is now played in pieces,
   as an automated one always was; the values aren't smoothed sample by
   sample inside a piece (plug-ins take a parameter once a call).
+
+## Layer 5 as built (12 December)
+
+- Measured first: a test (`Tests/App/TestEngine.cpp`, "audio thread") plays
+  a busy song for 400 blocks on one thread, with the Mac's allocator telling
+  it of every allocation on that thread (checked first by one made on
+  purpose). A busy song with notes, automation, a modulator, sends, delays
+  and a loop: none. The same song with a burst of 2,000 controller moves in
+  one block: 10. JUCE's `MidiBuffer` grew past the 8 KB each node was given,
+  in the graph's gathering, in the track's source and in a plug-in played
+  in pieces (`TimedPlugin`, whose own buffers were also swapped into the
+  graph's place).
+- `kf::events` (new, no JUCE): the busiest stretch of a list of times, and
+  the room for that many messages. The engine works out each track's MIDI
+  room when its data is made (a 4,096-sample stretch, doubled for a loop's
+  wrap); the plan gives each node its own room or the sum of what feeds it,
+  whichever is more, and tells plug-ins played in pieces (theirs posted
+  through `Swap`, taken at their next block). A track whose room grows makes
+  a new plan (it's in the plan's signature).
+- On the audio thread, nothing is added past a buffer's room: the plan's
+  gathering, the track's source and the pieces leave it out and count it
+  (`ParallelGraph::midiDropped`, `TrackSource::midiDropped`). A
+  plug-in's buffer is copied back into the graph's, not swapped. The burst
+  plays with no allocation and nothing left out.
+- The 64-bit sums where signals meet were already the plan's (0081), with
+  JUCE's graph or Kalibre's own.
+- Not done: Kalibre's own buffer and event types in place of JUCE's
+  `AudioBuffer` and `MidiBuffer` between nodes. The nodes are still JUCE
+  processors and take JUCE's types; that changes with stage 3, when Kalibre
+  hosts its own plug-ins by default. A plug-in that adds more MIDI than
+  its room in one block still grows its buffer itself.

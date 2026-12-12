@@ -1894,6 +1894,114 @@ TEST ("quick changes (0193, layer 3): a song changed many times, a track at a ti
     CHECK_EQ (worst, 0.0f);
 }
 
+#if JUCE_MAC
+// Every allocation on a thread being watched, counted (stage 2, layer 5): the Mac's
+// allocator tells a logger of every malloc, which JUCE's buffers use as well as new.
+extern "C" void (*malloc_logger) (uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t);
+namespace
+{
+thread_local bool watchingAllocations = false;
+std::atomic<int> allocationsSeen { 0 };
+void countAllocation (uint32_t type, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t)
+{
+    if (watchingAllocations && (type & 2u) != 0) allocationsSeen.fetch_add (1, std::memory_order_relaxed);   // 2: an allocation
+}
+} // namespace
+
+namespace
+{
+int allocationsPlaying (bool dense, float& masterLevel, int& selfCheck, int* dropped = nullptr)
+{
+    const auto click = clickFile (0.25);
+    auto p = busySong (click);
+    // Automation and a modulator on the synth, as the musician's songs have.
+    for (auto& t : p.tracks)
+        if (t.name == "Keys")
+        {
+            const Id synth = t.devices.front().id;
+            AutoTarget target;
+            target.kind = AutoTarget::Kind::DeviceParam;
+            target.device = synth;
+            target.param = 6;
+            auto& lane = edit::laneFor (t, target, 0.5);
+            for (Tick at = 0; at < PPQ * 8; at += PPQ / 4) lane.points.push_back ({ at, 0.5 + 0.4 * std::sin ((double) at / PPQ), 0.2, false });
+            AutoTarget vol;
+            vol.kind = AutoTarget::Kind::Volume;
+            edit::laneFor (t, vol, 0.9).points = { { 0, 0.7, 0.0, false }, { PPQ * 8, 0.9, 0.3, false } };
+            Modulator m;
+            m.id = p.newId();
+            m.targets = { { synth, 8, 0.3, "Env Amount" } };
+            t.modulators.push_back (m);
+        }
+    if (dense)
+        for (auto& t : p.tracks)
+            if (t.name == "Keys")
+                for (auto& c : t.clips())
+                    if (c.kind == Clip::Kind::Midi)
+                        for (int i = 0; i < 2000; ++i)   // a burst: a controller drawn as dense as it goes, all in one block
+                            c.midi.events.push_back ({ PPQ + i / 200, EventType::Controller, 0, 1 + i % 100, i % 128 });
+    p.loop = { 0, PPQ * 4, true };   // wrapping too
+    PluginManager plugins;
+    Engine engine (plugins);
+    engine.setParallel (false);   // every node on this thread, the one watched
+    FakeDevice device (48000);
+    startWith (engine, device, p);
+    engine.setLoop (true, 0.0, p.tempo.secondsAt (PPQ * 4));
+    engine.locate (0.0);
+    engine.play();
+    AudioBuffer<float> out (2, 512), in (2, 512);
+    in.clear();
+    float* outs[] { out.getWritePointer (0), out.getWritePointer (1) };
+    const float* ins[] { in.getReadPointer (0), in.getReadPointer (1) };
+    auto block = [&] { out.clear(); engine.audioDeviceIOCallbackWithContext (ins, 2, outs, 2, 512, {}); };
+    int played = 0;
+    std::thread ([&]
+    {
+        for (int i = 0; i < 40; ++i) block();   // first blocks: buffers grow to what the song needs
+        malloc_logger = countAllocation;
+        // The counter itself, checked: one allocation made while watching is seen.
+        watchingAllocations = true;
+        auto* probe = new std::vector<int> (100);
+        watchingAllocations = false;
+        delete probe;
+        selfCheck = allocationsSeen.exchange (0);
+        watchingAllocations = true;
+        for (int i = 0; i < 400; ++i, ++played) block();   // over four seconds, the loop wrapping
+        watchingAllocations = false;
+        malloc_logger = nullptr;
+    }).join();
+    masterLevel = engine.fader (p.master.id) != nullptr ? engine.fader (p.master.id)->level.load() : 0.0f;
+    int left = engine.audioGraph().midiDropped.load();
+    for (auto& t : p.tracks) if (auto* s = engine.source (t.id)) left += s->midiDropped.load();
+    if (dropped != nullptr) *dropped = left;
+    engine.stop();
+    engine.audioDeviceStopped();
+    std::printf ("  %d blocks played, the master at %.3f; %d allocations on the audio thread, %d MIDI messages left out\n", played, (double) masterLevel, allocationsSeen.load(), left);
+    return allocationsSeen.exchange (0);
+}
+} // namespace
+
+TEST ("audio thread (0193, layer 5): a busy song plays, notes, automation, modulators, sends, delays and all, with nothing allocated on the audio thread")
+{
+    float level = 0;
+    int selfCheck = 0;
+    const int seen = allocationsPlaying (false, level, selfCheck);
+    CHECK (selfCheck >= 2);   // the counter counts (the vector and its 100 ints)
+    CHECK (level > 0.01f);    // it played
+    CHECK_EQ (seen, 0);
+}
+
+TEST ("audio thread (0193, layer 5): a burst of MIDI, 2,000 controller moves in one block, is played with nothing allocated on the audio thread")
+{
+    float level = 0;
+    int selfCheck = 0, dropped = -1;
+    const int seen = allocationsPlaying (true, level, selfCheck, &dropped);
+    CHECK (level > 0.01f);
+    CHECK_EQ (seen, 0);
+    CHECK_EQ (dropped, 0);   // room made for all of it, beforehand: nothing left out
+}
+#endif
+
 namespace
 {
 // A song at 120 BPM: Kalibre Synth playing notes at (start beat, length in beats).

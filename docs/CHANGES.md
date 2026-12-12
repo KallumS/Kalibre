@@ -76,6 +76,15 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   attaches a plug-in's window as soon as its holder is made, as JUCE's
   does: waiting until it showed, a window could stay blank for good (CI's
   Linux run, a plug-in apart).
+- Stage 2, layer 5: a burst of MIDI (2,000 controller moves in one block)
+  no longer makes the audio thread ask for memory, which can be heard as a
+  click. Each track's MIDI room is made beforehand from the busiest stretch
+  of its own song (`kf::events`, new); what's handed on from it gets as
+  much, plug-ins played in pieces too. Anything past the room (live input,
+  a plug-in's own MIDI) is left out and counted, never made room for while
+  playing. A test plays a busy song, notes, automation, modulators, sends,
+  delays and a loop, for 400 blocks and counts every allocation on the
+  audio thread: none, with JUCE's graph or Kalibre's own.
 - Stage 2, layer 4: automation costs about a third of what it did (128
   automated tracks: 47% of the processor's time to 31%), and a modulator
   (an LFO, an envelope) now glides a plug-in's knob through each block

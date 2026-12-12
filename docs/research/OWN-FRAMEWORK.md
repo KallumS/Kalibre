@@ -200,7 +200,11 @@ built behind `KALIBRE_OWN_GRAPH`: Kalibre holds, prepares and plays the
 graph's parts, and a change while playing isn't heard. Layer 3 done: a
 change remakes only what it touched (a note moved in a 2,000-track song,
 25 ms to 5 ms). Layer 4 done: automation costs a third
-of what it did, and modulators glide. Next: layer 5, buffers and MIDI.
+of what it did, and modulators glide. Layer 5 done: each block's MIDI room
+made beforehand from the song (`kf::events`), so a dense burst no longer
+makes the audio thread ask for memory (a test counts every allocation there:
+none); the nodes still take JUCE's buffer types until stage 3. Next: layer 6,
+the audio and MIDI devices.
 
 - **The graph**: Kalibre's own nodes, connections and delay compensation,
   built off the audio thread and swapped in whole (`Swap`), so adding a

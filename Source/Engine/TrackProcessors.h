@@ -441,6 +441,10 @@ public:
     };
 
     Swap<Data> data;
+    // The MIDI room this track's source needs in a block, in bytes, from the busiest
+    // stretch of its song (stage 2, layer 5): set with its data, read by the graph.
+    std::atomic<int> midiRoom { 0 };
+    std::atomic<int> midiDropped { 0 };   // messages left out for want of room (tests, the window)
 
     // Recording (message thread starts and stops; audio thread writes).
     // Its writing thread runs only once it records (thousands of tracks, 0175): none idle.
