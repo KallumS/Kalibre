@@ -166,7 +166,7 @@ TEST ("devices (0193, layer 6): Kalibre's own CoreAudio plays the Mac's chosen o
     std::unique_ptr<AudioIODevice> t (theirs->createDevice (name, {}));
     if (t != nullptr && t->open ({}, 3, rate, size).isEmpty())
     {
-        std::printf ("  JUCE's latency %d, Kalibre's %d\n", t->getOutputLatencyInSamples(), ownLatency);
+        std::printf ("  JUCE's latency %d at %d samples, Kalibre's %d at %d\n", t->getOutputLatencyInSamples(), t->getCurrentBufferSizeSamples(), ownLatency, size);
         CHECK_EQ (t->getOutputLatencyInSamples(), ownLatency);
         t->close();
     }
