@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- Kalibre's own framework, stage 3, layer 5: XML, JSON and device state
+  without JUCE (`kf::XmlElement`, `kf::json`, `kf::ValueTree`), written
+  and read byte for byte as JUCE's, so every song, setting and preset
+  saved before opens as it did; proved on random and deliberately damaged
+  files (0194, `docs/framework/xml-json.md`). Not used by Kalibre yet.
 - Kalibre's own framework, stage 3, layer 4: threads, timers and messages
   without JUCE (`kf::Thread`, `kf::Timer`, `kf::messages::post`,
   `kf::AsyncUpdater`, `kf::ChangeBroadcaster`), run on JUCE's message loop

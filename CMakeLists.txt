@@ -161,12 +161,15 @@ add_library(KalibreFramework STATIC
     Source/Framework/Files.cpp
     Source/Framework/Graph.cpp
     Source/Framework/Jack.cpp
+    Source/Framework/Json.cpp
     Source/Framework/Text.cpp
     Source/Framework/Threads.cpp
+    Source/Framework/Tree.cpp
     Source/Framework/Messages.cpp
     Source/Framework/Wasapi.cpp
-    Source/Framework/WinMidi.cpp)
-target_include_directories(KalibreFramework PUBLIC Source/Framework)
+    Source/Framework/WinMidi.cpp
+    Source/Framework/XmlElement.cpp)
+target_include_directories(KalibreFramework PUBLIC Source/Framework ThirdParty)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
 if(APPLE)
     target_link_libraries(KalibreFramework PUBLIC "-framework CoreAudio" "-framework CoreMIDI" "-framework CoreFoundation"
@@ -199,6 +202,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/Framework/TestGraph.cpp
         Tests/Framework/TestText.cpp
         Tests/Framework/TestThreads.cpp
+        Tests/Framework/TestXml.cpp
         Tests/TestTempo.cpp
         Tests/TestActivityLog.cpp
         Tests/TestEdit.cpp

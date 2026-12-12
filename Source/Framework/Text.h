@@ -186,6 +186,10 @@ namespace text
     // character starts where JUCE's would.
     char32_t next (const char*& p, const char* end);
     void append (std::string& out, char32_t c);
+    // A double as JUCE writes one in XML and JSON (its serialiseDouble): as few
+    // figures as read back the same, "1.0" for a whole one, an exponent past a
+    // million or below 0.00001; maxDecimalPlaces 0 or less for as many as needed.
+    String serialiseDouble (double, int maxDecimalPlaces = 0);
 }
 
 } // namespace kf

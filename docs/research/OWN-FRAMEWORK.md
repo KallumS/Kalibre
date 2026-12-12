@@ -235,9 +235,9 @@ than JUCE's, at 64 samples; a rebuild never heard.
 
 Begun 12 December, once stage 2 was green on every system: the design is
 0194 (six layers, measured first; `tools/juce_uses.py` counts what's left:
-4,950 uses of JUCE's foundation types to begin with). Layers 2 to 4,
-`kf::String`, `kf::File` and threads, timers and messages, are built and
-proved against JUCE's.
+4,950 uses of JUCE's foundation types to begin with). Layers 2 to 5,
+`kf::String`, `kf::File`, threads, timers and messages, and XML, JSON and
+device state, are built and proved against JUCE's.
 
 `kf::String` (UTF-8, as Core's `std::string` is), files and folders,
 threads, timers and the message loop, JSON and XML. Core's own types meet

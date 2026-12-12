@@ -1,6 +1,8 @@
 // kf::String: Kalibre's own text (decision 0194, layer 2 of stage 3). See Text.h and docs/framework/text.md.
 #include "Text.h"
 
+#include <cmath>
+
 #include <algorithm>
 #include <clocale>
 #include <cstdarg>
@@ -853,5 +855,96 @@ bool sameText (std::string_view a, std::string_view b)
 bool operator== (const String& a, const String& b) noexcept { return sameText (bytesOf (a.toStdString()), bytesOf (b.toStdString())); }
 bool operator== (const String& a, const char* b) noexcept { return sameText (bytesOf (a.toStdString()), std::string_view (b != nullptr ? b : "")); }
 bool operator< (const String& a, const String& b) { return a.compare (b) < 0; }
+
+//==============================================================================
+namespace
+{
+// JUCE's reduceLengthOfFloatString: trailing zeros after the point (keeping one),
+// and an exponent's "+" and leading zeros (or the whole exponent, if it's 0).
+std::string reduceLengthOfFloatString (const std::string& input)
+{
+    const size_t start = 0, end = input.size();
+    size_t trimStart = end, trimEnd = trimStart, exponentTrimStart = end, exponentTrimEnd = exponentTrimStart;
+    char currentChar = '\0';
+    for (size_t c = end - 1; c > start; --c)
+    {
+        currentChar = input[c];
+        if (currentChar == '0' && c + 1 == trimStart)
+        {
+            --trimStart;
+        }
+        else if (currentChar == '.')
+        {
+            if (trimStart == c + 1 && trimStart != end && input[trimStart] == '0')
+                ++trimStart;
+            break;
+        }
+        else if (currentChar == 'e' || currentChar == 'E')
+        {
+            auto cNext = c + 1;
+            if (cNext != end)
+            {
+                if (input[cNext] == '-') ++cNext;
+                exponentTrimStart = cNext;
+                if (cNext != end && input[cNext] == '+') ++cNext;
+                exponentTrimEnd = cNext;
+            }
+            while (cNext != end && input[cNext++] == '0')
+                exponentTrimEnd = cNext;
+            if (exponentTrimEnd == end)
+                exponentTrimStart = c;
+            trimStart = c;
+            trimEnd = trimStart;
+        }
+    }
+    auto part = [&] (size_t a, size_t b) { return input.substr (a, b - a); };
+    if ((trimStart != trimEnd && currentChar == '.') || exponentTrimStart != exponentTrimEnd)
+    {
+        if (trimStart == trimEnd)
+            return part (start, exponentTrimStart) + part (exponentTrimEnd, end);
+        if (exponentTrimStart == exponentTrimEnd)
+            return part (start, trimStart) + part (trimEnd, end);
+        if (trimEnd == exponentTrimStart)
+            return part (start, trimStart) + part (exponentTrimEnd, end);
+        return part (start, trimStart) + part (trimEnd, exponentTrimStart) + part (exponentTrimEnd, end);
+    }
+    return input;
+}
+} // namespace
+
+String text::serialiseDouble (double input, int maxDecimalPlaces)
+{
+    const auto absInput = std::abs (input);
+    if (absInput >= 1.0e6 || absInput <= 1.0e-5)
+        return String (reduceLengthOfFloatString (String (input, maxDecimalPlaces > 0 ? maxDecimalPlaces : 15, true).toStdString()));
+    const int intInput = (int) input;
+    if ((double) intInput == input)
+        return String (input, 1);
+    const int places = [absInput, maxDecimalPlaces]
+    {
+        if (maxDecimalPlaces > 0) return maxDecimalPlaces;
+        if (absInput < 1.0)
+        {
+            if (absInput >= 1.0e-3)
+            {
+                if (absInput >= 1.0e-1) return 16;
+                if (absInput >= 1.0e-2) return 17;
+                return 18;
+            }
+            if (absInput >= 1.0e-4) return 19;
+            return 20;
+        }
+        if (absInput < 1.0e3)
+        {
+            if (absInput < 1.0e1) return 15;
+            if (absInput < 1.0e2) return 14;
+            return 13;
+        }
+        if (absInput < 1.0e4) return 12;
+        if (absInput < 1.0e5) return 11;
+        return 10;
+    }();
+    return String (reduceLengthOfFloatString (String (input, places).toStdString()));
+}
 
 } // namespace kf

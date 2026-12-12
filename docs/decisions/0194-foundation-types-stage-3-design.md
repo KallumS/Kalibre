@@ -157,3 +157,26 @@ falling folder by folder; KalibreBench unchanged or better.
 - Not here: real-time priority (the graph's threads keep JUCE's until the
   engine moves, layer 6) and locks (the standard library's as each file
   moves).
+
+## Layer 5 as built (12 December)
+
+- `kf::XmlElement`, `kf::parseXML` and `kf::xml::toBinary`/`fromBinary`
+  (`Source/Framework/XmlElement.*`; named so, not `Xml.h`, which is Core's
+  MusicXML reader), `kf::ValueTree` and `kf::var` (`Source/Framework/Tree.*`),
+  `kf::json` over Core's nlohmann `ordered_json` (`Source/Framework/Json.*`),
+  and `kf::text::serialiseDouble`; `docs/framework/xml-json.md`. JUCE's
+  writer and reader kept step for step; the framework library now sees
+  `ThirdParty` for nlohmann.
+- Proved against JUCE's on this Mac, with nothing on disk: 12,000 random
+  trees written in random formats and 4,000 device states, byte for byte;
+  3,000 JUCE-written files read and 24,000 spoilt ones, the same answer;
+  3,000 ValueTrees written, read back and cut short 15,769 ways, every
+  value converted the same; 9,000 JSON values in every format and 18,000
+  spoilt texts read, with the same error messages.
+- Found by the test, now as JUCE: a property set again to a value that
+  counts as equal (0.0 for -0.0, or two doubles within epsilon) keeps the
+  old one.
+- Left as JUCE's own faults, not copied: a ValueTree cut in the middle of a
+  character (JUCE reads past the end of its memory); a DTD's own entities
+  (no file Kalibre reads has any). A `kf::ValueTree` is a value, with no
+  listeners or undo: the three devices only build one to save and read one.
