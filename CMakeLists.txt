@@ -155,6 +155,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/Alsa.cpp
     Source/Framework/AlsaMidi.cpp
     Source/Framework/Apart.cpp
+    Source/Framework/AudioFiles.cpp
     Source/Framework/Base64.cpp
     Source/Framework/CoreAudio.cpp
     Source/Framework/CoreMidi.cpp
@@ -198,6 +199,7 @@ if(KALIBRE_BUILD_TESTS)
     add_executable(KalibreTests
         Tests/TestMain.cpp
         Tests/Framework/TestApart.cpp
+        Tests/Framework/TestAudioFiles.cpp
         Tests/Framework/TestEvents.cpp
         Tests/Framework/TestFiles.cpp
         Tests/Framework/TestGraph.cpp

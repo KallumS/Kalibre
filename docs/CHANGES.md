@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- Kalibre's own WAV and AIFF reader and writer (stage 4 layer 2, decision
+  0195): every file in the test set, and thousands made up by chance,
+  read the same as with JUCE, tag for tag and sample for sample, and
+  written files are JUCE's byte for byte. Reading is 3 to 4 times faster.
+  Nothing uses it yet: layer 6 switches it on.
 - The rest of the views (the arrangement, the browser, the device rack,
   the library, the mixer, the menus, the plug-in manager and the others)
   keep their own text in Kalibre's types, converted only where JUCE draws

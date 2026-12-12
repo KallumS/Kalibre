@@ -90,3 +90,25 @@ reads nothing from disk (samples are read before they're played, as now).
   and nothing large goes in the repository.
 - A new download (minimp3) is asked for before layer 5, and only for
   systems without a decoder of their own.
+
+## Progress
+
+- Layer 1 (12 December): the test set, 165 files written by JUCE's own
+  writers in the app tests (WAV, AIFF, FLAC and Ogg at every depth, rate
+  and channel count, with tags, and 25 damaged on purpose), and JUCE's
+  times reading them. One thing learned: JUCE writes a 32-bit WAV as float
+  unless whole numbers are asked for, so the set's "32-bit" WAVs are float.
+- Layer 2 (12 December): `kf::audio`, Kalibre's own WAV and AIFF reader
+  and writer (`Source/Framework/AudioFiles.*`, `docs/framework/audio-files.md`),
+  each step following JUCE 9.0.5's. Proved: every WAV and AIFF in the set
+  and 3000 made-up ones, whole and damaged, read the same (header, every
+  tag, every float bit for bit); 20,000 made-up tag texts become the same
+  words; 3000 files written both ways, every depth, 1 to 10 channels, with
+  tags, in pieces with flushes, to memory and disk, are the same bytes.
+  A planted one-byte fault in the writer was caught by 13 of them. Kalibre's
+  reads the set 3 to 4 times faster (Debug). Two differences, both
+  outside what Kalibre does: a WAV holding Ogg Vorbis (JUCE hands it to
+  its Ogg reader; Kalibre's waits for layer 4), and ASWG's iXML isn't
+  written (Kalibre never writes it). JUCE 9 joins UTF-16 surrogates only
+  as a true pair, unlike older JUCE: the text test found it first.
+
