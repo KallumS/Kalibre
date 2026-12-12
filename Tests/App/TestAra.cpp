@@ -5,6 +5,8 @@
 // it's the reference; apart, through Kalibre's own ARA calls between
 // processes, it must cancel against it to exact silence and keep the same edit.
 #include "Check.h"
+#include "Controller.h"
+#include "Engine.h"
 #include "AraHost.h"
 #include "Edit.h"
 #include "PluginApart.h"
@@ -13,6 +15,9 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <cmath>
+#if ! JUCE_WINDOWS
+ #include <signal.h>
+#endif
 
 using namespace kal;
 using namespace juce;
@@ -70,7 +75,7 @@ PluginRef araTestPlugin()
 }
 
 // The recording twice on one track (the second half of it, then all of it), a tempo change between.
-Project song()
+Project araSong()
 {
     Project p;
     p.tempo.setTempoAt (0, 120);
@@ -148,7 +153,7 @@ Played play (bool apart, const std::string& archive = {}, float edit = -1.0f)
     if (session == nullptr) return result;
     CHECK (waitUntil ([&] { return session->ready(); }));
     p->prepareToPlay (rate, block);
-    const auto s = song();
+    const auto s = araSong();
     session->update (s, s.tracks.back(), folder(), [&] (std::function<void()> change)
     {
         p->releaseResources();
@@ -262,7 +267,7 @@ TEST ("ARA apart: its helper gone, Kalibre doesn't wait, and the edit it last ga
     if (session == nullptr) return;
     CHECK (waitUntil ([&] { return session->ready(); }));
     p->prepareToPlay (rate, block);
-    const auto s = song();
+    const auto s = araSong();
     const auto stopped = [&] (std::function<void()> change) { p->releaseResources(); change(); p->prepareToPlay (rate, block); };
     session->update (s, s.tracks.back(), folder(), stopped);
     CHECK (waitUntil ([&] { return session->heard() >= 2; }));
@@ -287,5 +292,97 @@ TEST ("ARA apart: its helper gone, Kalibre doesn't wait, and the edit it last ga
     CHECK (buffer.getMagnitude (0, block) == 0.0f);   // silence, at once
     session.reset();                                  // ends without asking its helper
 }
+
+TEST ("ARA apart: Load Again after its helper crashed brings back the edit it last gave, not the song's older one")
+{
+    const auto ref = araTestPlugin();
+    if (ref.identifier.empty()) { CHECK (false); return; }
+    const auto before = PluginApart::rule();
+    PluginApart::rule() = [] (const PluginRef&) { return true; };
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = araSong();
+    const Id t = c.project.tracks.back().id;
+    const Id dev = edit::addDevice (c.project, t, ref, DeviceRole::AudioFx);
+    c.refresh();
+    auto settle = [] (int ms) { MessageManager::getInstance()->runDispatchLoopUntil (ms); };
+    auto* stand = dynamic_cast<PluginApart*> (engine.instance (dev));
+    CHECK (stand != nullptr);
+    if (stand == nullptr) { PluginApart::rule() = before; return; }
+    for (int i = 0; i < 100 && engine.araStateOf (dev).empty(); ++i) { settle (50); c.refresh(); }
+    const auto first = engine.araStateOf (dev);
+    CHECK (! first.empty());
+    // An edit, then the helper crashes before the song is saved.
+    stand->getParameters()[0]->setValueNotifyingHost (0.8f);
+    AudioBuffer<float> buffer (2, block);
+    MidiBuffer midi;
+    stand->processBlock (buffer, midi);
+    settle (300);
+    const auto edited = engine.araStateOf (dev);
+    CHECK (! edited.empty());
+    CHECK (edited != first);
+    stand->helperProcess().stop();
+    stand->processBlock (buffer, midi);   // noticed
+    for (int i = 0; i < 100 && c.messageAction != "Load Again"; ++i) settle (20);
+    CHECK_EQ (c.messageAction, String ("Load Again"));
+    c.loadPluginsAgain();
+    const auto* d = c.project.device (dev);
+    CHECK (d != nullptr);
+    if (d != nullptr) CHECK (d->araState.str() == edited);   // what the new helper's session starts from
+    auto* again = dynamic_cast<PluginApart*> (engine.instance (dev));
+    CHECK (again != nullptr && again != stand && ! again->hasGone());
+    PluginApart::rule() = before;
+}
+
+#if ! JUCE_WINDOWS
+TEST ("ARA apart: its helper hung (not gone), Kalibre isn't held, and once it answers again each reply is its own call's")
+{
+    const auto ref = araTestPlugin();
+    if (ref.identifier.empty()) { CHECK (false); return; }
+    const auto before = PluginApart::rule();
+    PluginApart::rule() = [] (const PluginRef&) { return true; };
+    PluginManager pm;
+    String error;
+    auto p = pm.create (ref, rate, block, error);
+    PluginApart::rule() = before;
+    auto* stand = dynamic_cast<PluginApart*> (p.get());
+    CHECK (stand != nullptr);
+    if (stand == nullptr) return;
+    auto session = startAra (*p, {}, {});
+    CHECK (session != nullptr);
+    if (session == nullptr) return;
+    CHECK (waitUntil ([&] { return session->ready(); }));
+    MemoryBlock stateBefore;
+    p->getStateInformation (stateBefore);
+    const auto archiveBefore = session->archive();
+
+    const int pid = stand->helperProcess().processId();
+    ::kill (pid, SIGSTOP);   // hung: there, but answering nothing
+    const auto t0 = Time::getMillisecondCounterHiRes();
+    const bool readyWhileHung = session->ready();
+    const auto first = Time::getMillisecondCounterHiRes() - t0;
+    // Asked again and again, as Kalibre's syncs and timer would: not held each time.
+    const auto t1 = Time::getMillisecondCounterHiRes();
+    for (int i = 0; i < 20; ++i) { session->ready(); session->heard(); }
+    const auto archiveWhileHung = session->archive();
+    const auto again = Time::getMillisecondCounterHiRes() - t1;
+    std::printf ("  hung: the first question took %.0f ms; 40 more and the archive, %.0f ms\n", first, again);
+    CHECK (! readyWhileHung);
+    CHECK (first < 600.0);
+    CHECK (again < 300.0);
+    CHECK (archiveWhileHung == archiveBefore);   // the one it last gave
+    CHECK (! stand->hasGone());
+
+    ::kill (pid, SIGCONT);   // answering again: its late answers mustn't be taken for later calls'
+    CHECK (waitUntil ([&] { return session->ready(); }, 5000));
+    MemoryBlock stateAfter;
+    p->getStateInformation (stateAfter);
+    CHECK (stateAfter == stateBefore);
+    CHECK (session->archive() == archiveBefore);
+    p->releaseResources();
+    session.reset();
+}
+#endif
 
 #endif

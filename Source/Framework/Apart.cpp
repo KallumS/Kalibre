@@ -728,6 +728,17 @@ Caller::Result Caller::call (int64_t deadlineMicros, int64_t spinMicros)
     ++number;
     header.request.store (number, std::memory_order_seq_cst);
     if (header.helperAsleep.load (std::memory_order_seq_cst) != 0) wakeHelper (header, toHelper);
+    return await (deadlineMicros, spinMicros);
+}
+
+Caller::Result Caller::catchUp (int64_t deadlineMicros)
+{
+    if (answered()) return Result::Answered;
+    return await (deadlineMicros, 0);
+}
+
+Caller::Result Caller::await (int64_t deadlineMicros, int64_t spinMicros)
+{
     const int64_t start = nowMicros(), deadline = start + deadlineMicros;
     static thread_local int nested = 0;
     for (;;)

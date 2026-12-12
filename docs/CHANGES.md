@@ -57,6 +57,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   play in, the delays that line paths up, what's heard when rendering) in
   Kalibre's own code, `kf::graph`, used by the parallel graph in place of
   the same work done on JUCE's graph. Nothing heard changes.
+- Plug-ins apart, from an audit of stage 1's seven layers: a request to a
+  helper made after one that wasn't answered in time waits for that
+  answer first (it could land over the new request); a hung ARA helper
+  (Melodyne) no longer holds Kalibre's window; Load Again after a crash
+  keeps Melodyne's edits made since the last save; a helper stops playing
+  its plug-in before releasing it or joining it to ARA, and Kalibre ends
+  an ARA session with its plug-in stopped; a helper from another build is
+  refused. Each with a test.
 
 ## 11 December 2026
 

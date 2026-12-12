@@ -15,7 +15,8 @@
       when bigger than the line (a Kontakt state can be 7 MB).
 
     Both sides are built from this one file, so they always agree; the
-    header's version is checked anyway.
+    channel's header (its magic and version) is checked by the helper as it
+    starts (`Answerer::agrees`). `version` here counts this layout's changes.
 */
 
 #pragma once
@@ -27,7 +28,7 @@
 
 namespace kal::wire
 {
-inline constexpr uint32_t version = 2;   // 2: the plug-in's window (layer 3)
+inline constexpr uint32_t version = 3;   // 2: the plug-in's window (layer 3); 3: ARA, drops, swipes (layer 7)
 
 inline constexpr int maxSamples = 4096;      // a longer block is sent in parts
 inline constexpr int maxChannels = 64;       // Kontakt's most outputs

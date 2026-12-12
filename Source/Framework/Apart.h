@@ -246,12 +246,19 @@ public:
     Result call (int64_t deadlineMicros, int64_t spinMicros = 20);
     uint32_t lastCall() const { return number; }
 
+    // Whether the last call has been answered. A line whose request and answer share memory
+    // (the control line) mustn't be written again until it has: the late answer would land
+    // over the next request. `catchUp` waits for it, up to `deadlineMicros`, as `call` does.
+    bool answered() const { return header.answer.load (std::memory_order_acquire) == number; }
+    Result catchUp (int64_t deadlineMicros);
+
     // Not on the audio thread: waits until the helper says it's ready, or has gone.
     Result waitForHelper (int64_t timeoutMicros);
     // Asks the helper to end (it finishes the call it's in).
     void askToStop();
 
 private:
+    Result await (int64_t deadlineMicros, int64_t spinMicros);
     Header& header;
     Doorbell& toHelper;
     Doorbell& toKalibre;
@@ -272,6 +279,9 @@ public:
     void answered();
     // Once, when the helper is ready for calls.
     void ready();
+    // Whether Kalibre's side of the memory is the same channel as this one (its magic and
+    // version): a helper from another build of Kalibre won't answer.
+    bool agrees() const { return header.magic == Header::expectedMagic && header.version == Header::currentVersion; }
 
 private:
     Header& header;

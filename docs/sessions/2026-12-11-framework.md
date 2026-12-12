@@ -429,7 +429,8 @@ line when the song changes. Back come readiness, news (a counter) and the
 archive. Still Kalibre's own, no draft. Given up: nothing the musician
 sees; Kalibre can't call the plug-in's ARA interface itself (it never did).
 The bind-while-prepared bug is fixed on the way: the session binds, and
-ends, with the plug-in stopped (`WhilePluginStopped`).
+ends, with the plug-in stopped (`WhilePluginStopped`; ending, in Kalibre's
+process too, from the audit below).
 
 **The parity list's "not yet"s, each tested both ways** (`TestApartPlugins.cpp`):
 freezing a track; a plug-in that can't be opened, its words; programs; a
@@ -444,10 +445,28 @@ Test Plugin takes a dropped file into its state, for the test.
 `KALIBRE_PLUGINS_APART=all` and `KALIBRE_OWN_HOSTING` on all three systems,
 not blocking yet; its failures go to the run's summary.
 
+### The audit of layers 1 to 7
+
+An independent read of the docs against the code found, and these were fixed
+with a test each: a control call made after one that missed its deadline
+could have the late answer land over its request (it now waits for it,
+`Caller::catchUp`); a hung ARA helper held Kalibre's window 2 s in every
+2.05 s (it's now asked at most every 2 s, for 0.25 s); Load Again lost an
+ARA plug-in's edits made since the last save; the helper released its
+plug-in, or joined it to ARA, while a block might still be playing (it
+now waits, `stop()`), and Kalibre's process ended a session with the
+plug-in playing. Also: the helper checks the channel is Kalibre's own
+(magic and version); the MIDI a plug-in answers with never grows its buffer
+on the audio thread; the pages' stale lines.
+
 ### Still open in stage 1
 
 - CLAP apart and AU apart have no test plug-in made by the build in a
   helper (the test AU is registered only in Kalibre's process).
+- No test yet for typed keys passed back from a helper (Space plays), nor
+  for state versions and presets apart.
+- `triggerAsyncUpdate` on the audio thread when a helper's latency
+  changes or it goes (rare; JUCE posts a message under a lock).
 - Kalibre's own hosting doesn't do ARA yet (JUCE's does, apart or not).
 - Speed at small blocks (below).
 

@@ -37,7 +37,13 @@ The songs:
 cmake --build build --target KalibreBench     # a Release build for numbers to keep
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --quick   # seconds: a check that it runs
+./build/KalibreBench_artefacts/Release/KalibreBench out-folder --apart   # only plug-ins in Kalibre against apart (0192)
+./build/KalibreBench_artefacts/Release/KalibreBench out-folder --apart-long   # one long measure (64 apart, 64 samples), to profile
 ```
+
+The blocks are played on a real-time thread, as a sound card's are (from
+12 December; before, an ordinary one, so numbers from before then aren't
+quite comparable).
 
 (On the Mac, the program is `KalibreBench`, not an app; on Linux without a
 screen, under `xvfb-run`, as on CI.) It prints each number as it goes and
@@ -139,3 +145,5 @@ What they say, against the musician's aims:
 - 11 December 2026: made (0191), with the first numbers above. Measures for
   hundreds of tracks, automation and modulation, and an edit answered were
   added at the musician's asking.
+- 12 December 2026: blocks played on a real-time thread; `--apart` and
+  `--apart-long` (plugins-apart.md, Speed).

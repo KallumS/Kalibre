@@ -3,15 +3,18 @@
 **In one sentence:** each plug-in in a helper process of its own, so a
 plug-in that crashes stops only its own sound, never Kalibre.
 
-**Status:** being built, layers 1 to 5 of 7 done (the channel; the helper
-and the stand-in; its window; crashes; speed). Nothing changes in Kalibre until the switch
-is on, and it's off.
+**Status:** built, layers 1 to 7 done (the channel; the helper and the
+stand-in; its window; crashes; speed; Kalibre's own hosting; ARA). Nothing
+changes in Kalibre until the switch is on, and it's off.
 **Code:** `Source/Framework/Apart.*` (layer 1, the channel);
 `Source/Engine/PluginApart.*` (the stand-in and the helper) and
 `PluginApartWire.h` (what they write to each other);
 `Source/Engine/PluginApartWindow.*` and `PluginApartWindowMac.mm` (its
-window); `Source/Engine/PluginApartWorkgroup.*` (the Mac's audio workgroup) · **Tests:**
-`Tests/App/TestApartPlugins.cpp` · **Decision:** 0192
+window); `Source/Engine/PluginApartWorkgroup.*` (the Mac's audio workgroup);
+`Source/Engine/AraHost.*` (ARA, layer 7); `Source/App/SwipeWatch.cpp` and
+`KontaktDrop*` (swipes and drops passed to a helper) · **Tests:**
+`Tests/App/TestApartPlugins.cpp`, `Tests/App/TestAra.cpp`,
+`Tests/App/TestOwnHosting.cpp`, `Tests/Framework/TestApart.cpp` · **Decision:** 0192
 
 ## What it does
 
@@ -321,7 +324,7 @@ added to the other at 64 bits, leaves exact silence (the README's
 | Latency and its compensation (0086) | Latency Test, 300 samples: told, and nulls ("test devices") | passes | passes (Mac) |
 | Sidechains, several outputs | Sidechain Test and Multi-Out Test, their second bus turned on, null ("test devices") | passes | passes (Mac) |
 | Its window in the rack, fitted (0056, 0058), in its own window, closed in place (0186) | "its own window": placed, followed, cut and shrunk, hidden and shown, sized as in Kalibre, closed; pictures looked at; by hand with real plug-ins on the Mac, Windows and Linux | passes | passes (Mac test); by hand: to try |
-| Typing in a plug-in's window; Space still plays | keys it doesn't use passed back to Kalibre | passes | built; by hand: to try |
+| Typing in a plug-in's window; Space still plays | keys it doesn't use passed back to Kalibre | passes | built; no test yet; by hand: to try |
 | Plug-in pictures (0138) | the helper's picture of its window ("its own window"; "own hosting, VST3: apart", both hostings) | passes | passes (Mac); Linux: not yet, on CI's Xvfb the picture is of Kalibre's window behind the helper's, with either hosting |
 | Kontakt's .nki drop (0182, 0190) | Kalibre Test Plugin takes a dropped file into its state: dropped on its window in Kalibre and apart ("a file dropped", the Mac); by hand with Kontakt | passes | the helper drops it on the plug-in's own view (`DropFile`); test on CI; Kontakt by hand: to try |
 | Two-finger swipes sideways over a plug-in move the rack | the helper watches its own window's swipes as Kalibre does (the Mac's events; elsewhere its wheel) and passes them on; Kalibre gives them to the rack's watch ("a sideways swipe") | passes | Kalibre's side: test on CI; the swipe itself by hand: to try |
@@ -376,3 +379,11 @@ Speed (layer 5), above.
   musician's choice. Layer 6: Kalibre's own VST3 and AU hosting
   ([vst3-host.md](vst3-host.md)), proved with a test plug-in the build
   makes, in Kalibre and in a helper; off unless asked.
+- 12 December 2026: layer 7, ARA apart: the session in the helper, the
+  layout sent from Kalibre. The parity list's "not yet"s tested both ways
+  (freeze, load errors, programs, a plug-in's own knob, last touched and
+  MIDI learn, drops, swipes). Rings only to a side asleep. From an audit
+  of layers 1 to 7: a control call after a late one waits for that answer
+  (it landed over the next request); a hung ARA helper no longer holds
+  Kalibre's window; Load Again keeps an ARA plug-in's last edit; the
+  helper stops playing before its plug-in is released or joined to ARA.

@@ -827,8 +827,14 @@ void Engine::sync (const Project& project, Id live, const File& folder)
     {
         const auto p = playing.find (it->first);
         if (p != playing.end() && pluginOf (p->second) == araOwner[it->first]) { ++it; continue; }
+        // Ended with its plug-in stopped, as ARA asks (its regions leave the plug-in's renderers).
+        auto* owner = araOwner[it->first];
+        graph.suspendProcessing (true);
+        if (owner != nullptr) owner->releaseResources();
         araOwner.erase (it->first);
         it = araSessions.erase (it);
+        if (owner != nullptr) owner->prepareToPlay (rate, blockSize);
+        graph.suspendProcessing (false);
     }
     for (auto it = allDevices.begin(); it != allDevices.end();)
     {

@@ -369,7 +369,7 @@ PluginApart::PluginApart (std::unique_ptr<Lines> l, apart::Helper h, const Memor
         gesturesSeen[(size_t) i] = m.gestures.load();
     }
     pluginChangesSeen = wire::soundOf (lines->sound).pluginChanged.load();
-    midiAnswer.ensureSize (8192);
+    midiAnswer.ensureSize ((size_t) wire::maxMidiBytes);   // the most an answer carries: never grown on the audio thread
     hasWindow = in.readBool();
     ownHosting = in.readBool();
     made = true;
@@ -441,6 +441,10 @@ bool PluginApart::control (uint32_t op, const MemoryBlock& in, MemoryBlock& out,
         out.append (why.toRawUTF8(), why.getNumBytesAsUTF8());
         return false;
     };
+    // A call before this one that missed its deadline: its answer may still come, and would
+    // land over this request. Wait for it first (no longer than this call may wait).
+    if (! call.answered())
+        if (const auto r = call.catchUp (timeoutMicros); r != apart::Caller::Result::Answered) return fail (r);
     const size_t room = sizeof (c.data), total = in.getSize();
     size_t sent = 0;
     // A request bigger than the line goes in parts; the last carries the op.
@@ -484,7 +488,7 @@ void PluginApart::prepareToPlay (double r, int block)
         latencyHeard = in.readInt();
         setLatencySamples (latencyHeard);
     }
-    midiAnswer.ensureSize (8192);
+    midiAnswer.ensureSize ((size_t) wire::maxMidiBytes);   // the most an answer carries: never grown on the audio thread
 }
 
 void PluginApart::releaseResources()
@@ -736,7 +740,8 @@ public:
         if (! stand.hasGone()) stand.control ((uint32_t) wire::Op::AraEnd, none, answer, 10'000'000);
     }
 
-    bool ready() const override { poll(); return isReady && ! stand.hasGone(); }
+    // Not ready while its helper isn't answering (hung, or busy for long): the song's layout waits.
+    bool ready() const override { poll(); return isReady && ! stand.hasGone() && ! quiet(); }
     int heard() const override { poll(); return news; }
 
     void apply (const AraLayout& layout, const WhilePluginStopped& whilePluginStopped) override
@@ -756,11 +761,16 @@ public:
     std::string archive() override { fetchArchive(); return kept; }
 
 private:
+    // A helper that doesn't answer is asked again only after two seconds, and never held
+    // for long: Kalibre's window doesn't wait on a plug-in (AraHost.h).
+    bool quiet() const { return Time::getMillisecondCounter() < quietUntil; }
+    void wentQuiet() const { quietUntil = Time::getMillisecondCounter() + 2000; }
+
     void poll() const
     {
-        if (stand.hasGone()) return;
+        if (stand.hasGone() || quiet()) return;
         MemoryBlock none, answer;
-        if (! stand.control ((uint32_t) wire::Op::AraState, none, answer, 2'000'000)) return;
+        if (! stand.control ((uint32_t) wire::Op::AraState, none, answer, 250'000)) { wentQuiet(); return; }
         MemoryInputStream in (answer, false);
         isReady = in.readBool();
         news = in.readInt();
@@ -768,9 +778,9 @@ private:
 
     void fetchArchive()
     {
-        if (stand.hasGone() || ! isReady) return;
+        if (stand.hasGone() || ! isReady || quiet()) return;
         MemoryBlock none, answer;
-        if (! stand.control ((uint32_t) wire::Op::AraArchive, none, answer, 30'000'000)) return;
+        if (! stand.control ((uint32_t) wire::Op::AraArchive, none, answer, 30'000'000)) { wentQuiet(); return; }
         MemoryInputStream in (answer, false);
         kept = in.readString().toStdString();
         fetchedAt = Time::getMillisecondCounter();
@@ -790,6 +800,7 @@ private:
     std::function<void()> onReady;
     mutable bool isReady = false;
     mutable int news = 0;
+    mutable uint32 quietUntil = 0;
     bool told = false;
     uint32 fetchedAt = 0;
 };
@@ -817,6 +828,16 @@ struct Helper : private AudioProcessorListener
     std::unique_ptr<AudioPluginInstance> plugin;
     int parameterCount = 0;
     std::atomic<bool> prepared { false };
+    std::atomic<bool> inBlock { false };   // the sound thread is inside a block (the plug-in in use)
+
+    // Not played from here on, and any block being played finished first: so the plug-in can be
+    // released, re-laid-out or joined to its ARA session safely. Whether it had been prepared.
+    bool stop()
+    {
+        const bool was = prepared.exchange (false);
+        while (inBlock.load()) std::this_thread::yield();
+        return was;
+    }
     std::vector<uint32_t> fromKalibreSeen;
     uint32_t kalibreChangesSeen = 0;
     uint32 workgroupVersion = 0;   // of Kalibre's audio workgroup, as last fetched (layer 5)
@@ -830,7 +851,7 @@ struct Helper : private AudioProcessorListener
     // when Kalibre hasn't stopped it already.
     void whileStopped (const std::function<void()>& change)
     {
-        const bool was = prepared.exchange (false);
+        const bool was = stop();
         if (was) plugin->releaseResources();
         change();
         if (was) plugin->prepareToPlay (rate, block);
@@ -922,7 +943,7 @@ struct Helper : private AudioProcessorListener
                 const auto version = (uint32) in.readInt();
                 // Kalibre's audio workgroup, asked for again when its device has changed.
                 if (! offline && version != workgroupVersion && apartworkgroup::fetch (service)) workgroupVersion = version;
-                prepared = false;
+                stop();
                 plugin->setNonRealtime (offline);
                 plugin->setRateAndBufferSizeDetails (rate, block);
                 plugin->prepareToPlay (rate, block);
@@ -931,7 +952,7 @@ struct Helper : private AudioProcessorListener
                 o.writeInt (plugin->getLatencySamples());
                 return true;
             }
-            case wire::Op::Release: prepared = false; plugin->releaseResources(); return true;
+            case wire::Op::Release: stop(); plugin->releaseResources(); return true;
             case wire::Op::Reset: plugin->reset(); return true;
             case wire::Op::SetOffline: plugin->setNonRealtime (in.readBool()); return true;
             case wire::Op::GetState:
@@ -951,7 +972,7 @@ struct Helper : private AudioProcessorListener
             case wire::Op::CheckLayout: o.writeBool (plugin->checkBusesLayoutSupported (readLayout (in))); return true;
             case wire::Op::SetLayout:
             {
-                const bool was = prepared.exchange (false);   // not played while its buses change
+                const bool was = stop();   // not played while its buses change
                 const bool ok = plugin->setBusesLayout (readLayout (in));
                 if (was) plugin->prepareToPlay (rate, block);
                 prepared = was;
@@ -1105,8 +1126,10 @@ struct Helper : private AudioProcessorListener
             auto& w = s();
             w.inWorkgroup = apartworkgroup::joinNewest() ? 1 : 0;   // joined (again) before it plays
             const int n = jmin ((int) w.samples, wire::maxSamples), channels = jmin ((int) w.channels, wire::maxChannels);
+            inBlock = true;   // said before looking, so stop() either sees it or this sees it stopped
             if (! prepared.load() || plugin == nullptr)
             {
+                inBlock = false;
                 for (int c = 0; c < channels; ++c) std::fill (w.audio[c], w.audio[c] + n, 0.0f);
                 w.midiOut.count = 0; w.midiOut.bytes = 0;
                 sound->answered();
@@ -1178,6 +1201,7 @@ struct Helper : private AudioProcessorListener
                 mo.bytes += (uint32_t) m.numBytes;
             }
             w.latency = plugin->getLatencySamples();
+            inBlock = false;
             sound->answered();
         }
     }
@@ -1210,6 +1234,7 @@ int PluginApart::runHelper (int argc, char* argv[])
     h->controlOut = apart::Doorbell::adoptRinging (controlHanded.toKalibre);
     h->sound = std::make_unique<apart::Answerer> (h->soundMemory, h->soundIn, h->soundOut);
     h->control = std::make_unique<apart::Answerer> (h->controlMemory, h->controlIn, h->controlOut);
+    if (! h->sound->agrees() || ! h->control->agrees()) { std::fprintf (stderr, "plug-in helper: not the same channel as Kalibre's\n"); return 3; }
     h->plugins = new PluginManager();   // its own list, read from Kalibre's folder (never saved: _Exit)
     std::thread ([h] { h->controlling(); }).detach();
     h->control->ready();
