@@ -1,0 +1,95 @@
+/*
+    kf::coreaudio - the Mac's sound cards, through CoreAudio, in Kalibre's own
+    code (decision 0193, layer 6 of stage 2). docs/framework/coreaudio.md
+    explains it in full.
+
+    Lists the Mac's audio devices as JUCE's CoreAudio does (the same names,
+    channels, sample rates and buffer sizes), and plays one: Kalibre's callback
+    is called on CoreAudio's own real-time thread with a block of input and
+    room for a block of output, one buffer per channel, as JUCE gives them.
+    The device's audio workgroup is handed on, so the graph's workers can join
+    it (0078).
+
+    No JUCE. Mac only (the file is empty elsewhere). Listing, opening and
+    closing are for the message thread; the callback runs on the device's
+    thread, where nothing here allocates or locks.
+*/
+
+#pragma once
+
+#if defined(__APPLE__)
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace kf::coreaudio
+{
+
+struct Device
+{
+    std::uint32_t id = 0;               // CoreAudio's AudioObjectID
+    std::string name, uid;
+    int ins = 0, outs = 0;              // channels, over all its streams
+    std::vector<std::string> inNames, outNames;   // each channel's name as JUCE gives it ("Output 3" if it has none)
+    std::vector<double> rates;          // sample rates it can run at, as JUCE lists them
+    std::vector<int> bufferSizes;       // powers of two in its range, as JUCE lists them
+    double rate = 0;                    // what it runs at now
+    int bufferSize = 0;
+};
+
+// Every device with any channels, in CoreAudio's order (JUCE's own aggregate
+// devices left out, as JUCE does). Names as the Mac gives them: two the same
+// are told apart by the caller, per direction, as JUCE does (" (2)").
+std::vector<Device> devices();
+
+// The Mac's chosen device for each direction (0 if none).
+std::uint32_t defaultOutput();
+std::uint32_t defaultInput();
+
+// The buffer size JUCE would choose: 512, kept within the device's sizes.
+int defaultBufferSize (const Device&);
+
+// Called on the device's thread for each block: `ins` and `outs` hold one
+// buffer per channel, `n` samples each. Outputs arrive cleared.
+using Callback = std::function<void (const float* const* ins, int numIns, float* const* outs, int numOuts, int n)>;
+
+class Stream
+{
+public:
+    Stream();
+    ~Stream();
+    Stream (const Stream&) = delete;
+    Stream& operator= (const Stream&) = delete;
+
+    // Opens `device` (its inputs and outputs) at this rate and buffer size, or
+    // says why not. Runs nothing until start().
+    std::string open (std::uint32_t device, double rate, int bufferSize);
+    bool start (Callback);
+    void stop();
+    void close();
+
+    bool isOpen() const;
+    bool isPlaying() const;
+    double rate() const;
+    int bufferSize() const;
+    int numIns() const;
+    int numOuts() const;
+    // As JUCE counts it: the device's latency, its safety offset, a buffer, and its first stream's.
+    int outputLatency() const;
+    int inputLatency() const;
+    // The device's os_workgroup_t, retained (release with os_release), or nullptr.
+    void* copyWorkgroup() const;
+    // Blocks played since start(), and blocks whose size wasn't the one asked (tests).
+    long long blocks() const;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+};
+
+} // namespace kf::coreaudio
+
+#endif

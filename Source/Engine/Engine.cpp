@@ -1,5 +1,6 @@
 #include "Engine.h"
 #include "Folders.h"
+#include "OwnAudioDevice.h"
 #include "Events.h"
 #include "PluginApartWorkgroup.h"
 
@@ -113,7 +114,19 @@ String Engine::startAudio (bool withInputs)
 {
     auto settingsFile = kf::folders::support().getChildFile ("Audio.xml");
     std::unique_ptr<XmlElement> saved = parseXML (settingsFile);
+    // Kalibre's own devices (stage 2, layer 6), when asked for: one more kind in the
+    // manager, chosen over what Audio.xml last saved (the same devices by the same names).
+    const bool ownDevices = owndevices::wanted();
+    if (ownDevices)
+        if (auto t = owndevices::makeType())
+            deviceManager.addAudioDeviceType (std::move (t));
     auto error = deviceManager.initialise (withInputs ? 2 : 0, 2, saved.get(), true);
+    if (ownDevices && deviceManager.getCurrentAudioDeviceType() != owndevices::typeName)
+    {
+        auto setup = deviceManager.getAudioDeviceSetup();
+        deviceManager.setCurrentAudioDeviceType (owndevices::typeName, true);
+        if (setup.outputDeviceName.isNotEmpty()) error = deviceManager.setAudioDeviceSetup (setup, true);
+    }
 
     // Every MIDI keyboard plugged in is listened to.
     for (auto& d : MidiInput::getAvailableDevices())

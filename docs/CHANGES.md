@@ -76,6 +76,15 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   attaches a plug-in's window as soon as its holder is made, as JUCE's
   does: waiting until it showed, a window could stay blank for good (CI's
   Linux run, a plug-in apart).
+- Stage 2, layer 6 begun: Kalibre's own CoreAudio on the Mac
+  (`kf::coreaudio`, new), off unless `KALIBRE_OWN_DEVICES=on`. It lists the
+  Mac's devices as JUCE's does (the same names, channel names, sample rates
+  and buffer sizes: a test compares every device), plays one with its
+  inputs and outputs at the size asked, hands its audio workgroup on to the
+  graph's workers, and reports the same latency as JUCE's. Settings' audio
+  page and Audio.xml work as before. Not yet: an input on another device
+  than the output, devices plugged in or out while open, Windows and Linux,
+  and MIDI devices.
 - Stage 2, layer 5: a burst of MIDI (2,000 controller moves in one block)
   no longer makes the audio thread ask for memory, which can be heard as a
   click. Each track's MIDI room is made beforehand from the busiest stretch

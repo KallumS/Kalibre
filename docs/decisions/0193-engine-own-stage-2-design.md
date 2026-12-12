@@ -134,3 +134,26 @@ never heard.
   processors and take JUCE's types; that changes with stage 3, when Kalibre
   hosts its own plug-ins by default. A plug-in that adds more MIDI than
   its room in one block still grows its buffer itself.
+
+## Layer 6 as built, first part (12 December)
+
+- `kf::coreaudio` (new, no JUCE, Mac only): the Mac's devices listed as
+  JUCE's CoreAudio lists them (names, each channel's name, an aggregate
+  device's sub-devices after its channels, sample rates from JUCE's common
+  list within each range, buffer sizes the powers of two in range, 512 by
+  default), and a `Stream` that plays one device's inputs and outputs from
+  CoreAudio's own I/O thread, one buffer per channel, its streams
+  interleaved or not; nothing allocated there.
+- `Source/Engine/OwnAudioDevice.*`: the same given to JUCE's device
+  manager as one more kind of device, "CoreAudio (Kalibre)", so the engine
+  and Settings are unchanged. Chosen when `KALIBRE_OWN_DEVICES=on`, over
+  what Audio.xml saved.
+- Checked on the musician's Mac (`Tests/App/TestOwnDevices.cpp`): the same
+  devices and details as JUCE's; 188 blocks of 256 samples in a second at
+  48 kHz, none of another size; the workgroup handed on; latency 1,364
+  samples, as JUCE's; the device manager plays through it and saves it.
+- Not done yet: an input on another device than the output (JUCE joins them
+  in a private aggregate device), devices plugged in or out or changed
+  while open, the rate changed by another app; WASAPI and ASIO; ALSA, JACK
+  and PipeWire; CoreMIDI, Windows MIDI Services and ALSA MIDI. JUCE's stay
+  the default until each is as good (the parity aim).

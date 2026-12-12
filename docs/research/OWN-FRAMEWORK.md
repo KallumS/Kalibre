@@ -203,8 +203,11 @@ change remakes only what it touched (a note moved in a 2,000-track song,
 of what it did, and modulators glide. Layer 5 done: each block's MIDI room
 made beforehand from the song (`kf::events`), so a dense burst no longer
 makes the audio thread ask for memory (a test counts every allocation there:
-none); the nodes still take JUCE's buffer types until stage 3. Next: layer 6,
-the audio and MIDI devices.
+none); the nodes still take JUCE's buffer types until stage 3. Layer 6
+begun: Kalibre's own CoreAudio (`kf::coreaudio`, behind
+`KALIBRE_OWN_DEVICES`), the same devices, sizes, latency and workgroup as
+JUCE's; still to come: separate input devices, devices changing while open,
+Windows, Linux and MIDI devices.
 
 - **The graph**: Kalibre's own nodes, connections and delay compensation,
   built off the audio thread and swapped in whole (`Swap`), so adding a

@@ -510,7 +510,11 @@ Now each track's room is made from its song beforehand (`kf::events`, new,
 with its page), passed down the plan and to plug-ins in pieces; past it,
 left out and counted. Both ways: none, nothing left out. (On this Mac the
 plug-in scan tests time out: they open the musician's installed plug-ins
-too; not from this change.) Next: layer 6.
+too; not from this change.) Then layer 6, begun with the Mac:
+`kf::coreaudio` and a device kind for JUCE's manager behind
+`KALIBRE_OWN_DEVICES`; tested against JUCE's on this Mac (speakers and
+microphone: same names, rates, sizes; 188 blocks a second at 256, latency
+1,364 both ways, workgroup on). Still to do in layer 6: listed in 0193.
 
 ### Still open in stage 1
 

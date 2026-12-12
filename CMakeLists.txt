@@ -153,10 +153,14 @@ endif()
 find_package(Threads REQUIRED)
 add_library(KalibreFramework STATIC
     Source/Framework/Apart.cpp
+    Source/Framework/CoreAudio.cpp
     Source/Framework/Events.cpp
     Source/Framework/Graph.cpp)
 target_include_directories(KalibreFramework PUBLIC Source/Framework)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
+if(APPLE)
+    target_link_libraries(KalibreFramework PUBLIC "-framework CoreAudio" "-framework CoreFoundation")
+endif()
 set_target_properties(KalibreFramework PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(KalibreFramework PRIVATE -Wall -Wextra)
