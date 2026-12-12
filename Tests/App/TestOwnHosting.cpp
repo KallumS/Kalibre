@@ -519,7 +519,12 @@ TEST ("own hosting: its own window is as JUCE's hosting shows it: its size, resi
   }
 }
 
-TEST ("own hosting, VST3: apart, its own window is shown by its helper with Kalibre's hosting")
+namespace
+{
+// The test VST3 opened in a helper, by Kalibre's hosting or JUCE's, its window
+// shown, and the helper's picture of it once it's drawn (an X11 window on
+// Linux is mapped and painted a while after it's shown: up to 5 s given).
+Image pictureApart (bool own)
 {
     const auto d = testVst3();   // an AU registered only here isn't known in a helper
     PluginRef ref;
@@ -530,30 +535,45 @@ TEST ("own hosting, VST3: apart, its own window is shown by its helper with Kali
     const auto rule = PluginApart::rule();
     PluginApart::rule() = [&] (const PluginRef& r) { return r.identifier == ref.identifier; };
     PluginManager pm;
-    vst3::choose (true);
+    vst3::choose (own);
     String error;
     auto p = pm.create (ref, rate, block, error);
     vst3::choose (false);
     PluginApart::rule() = rule;
     auto* stand = dynamic_cast<PluginApart*> (p.get());
-    CHECK (stand != nullptr && stand->hostedByKalibre());
-    if (stand == nullptr) { std::printf ("    %s\n", error.toRawUTF8()); return; }
+    CHECK (stand != nullptr);
+    if (stand == nullptr) { std::printf ("    %s\n", error.toRawUTF8()); return {}; }
+    CHECK (stand->hostedByKalibre() == own);
     CHECK (p->hasEditor());
     editors::Owned shown (editors::open (*p));
     auto* standIn = dynamic_cast<PluginApartEditor*> (shown.get());
     CHECK (standIn != nullptr);
-    if (standIn == nullptr) return;
+    if (standIn == nullptr) return {};
     CHECK_EQ (shown->getWidth(), 400);
     CHECK_EQ (shown->getHeight(), 300);
+    Image img;
     {
         Backdrop window (140, 160, *shown);
         auto& w = stand->windowShared();
         CHECK (waitUntil ([&] { return w.open.load() == 1 && w.shownVisible.load() == 1; }));
-        const auto img = standIn->picture();
+        waitUntil ([&] { img = standIn->picture(); return img.isValid() && ! pictures::looksBlank (img); });
         if (auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_PICTURES", {}); folder.isNotEmpty() && img.isValid())
-            if (auto out = File (folder).getChildFile ("VST3 apart.png").createOutputStream()) PNGImageFormat().writeImageToStream (img, *out);
-        CHECK (img.isValid() && ! pictures::looksBlank (img));
+            if (auto out = File (folder).getChildFile (String ("VST3 apart ") + (own ? "own" : "juce") + ".png").createOutputStream())
+                PNGImageFormat().writeImageToStream (img, *out);
         window.removeChildComponent (shown.get());
     }
     shown.reset();
+    return img;
+}
+} // namespace
+
+TEST ("own hosting, VST3: apart, its own window is shown by its helper with Kalibre's hosting")
+{
+    // JUCE's hosting in the same helper first, as the control: Kalibre's must do as well.
+    const auto byJuceApart = pictureApart (false);
+    const auto ownApart = pictureApart (true);
+    std::printf ("  the helper's pictures: JUCE's hosting %dx%d%s, Kalibre's %dx%d%s, %d pixels differ\n",
+                 byJuceApart.getWidth(), byJuceApart.getHeight(), pictures::looksBlank (byJuceApart) ? " (blank)" : "",
+                 ownApart.getWidth(), ownApart.getHeight(), pictures::looksBlank (ownApart) ? " (blank)" : "", differing (byJuceApart, ownApart));
+    CHECK (ownApart.isValid() && ! pictures::looksBlank (ownApart));
 }

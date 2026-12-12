@@ -22,6 +22,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   reshaped), not only when it resizes: on Linux the plug-in was still drawn
   where it had opened. The own-hosting window test's backdrop has room for
   the window made bigger (its pictures were cut to 420 by 320).
+- The test of the own-hosted plug-in's window in its helper waits for it
+  to be drawn, as the in-process test does (on Linux it's mapped and
+  painted a while after it's shown), with JUCE's hosting in the same helper
+  first as the control.
 
 ## 11 December 2026
 
