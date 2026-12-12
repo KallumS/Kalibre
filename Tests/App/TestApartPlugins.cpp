@@ -23,6 +23,7 @@
 #include "KontaktLoad.h"
 #include "PluginClip.h"
 
+#include <algorithm>
 #include <chrono>
 
 using namespace kal;
@@ -1005,10 +1006,26 @@ TEST ("plug-ins apart: a file dropped on a plug-in's own window (Kontakt's .nki,
         const bool dropped = kontakt::dropFile (*shown, file, { 0.5f, 0.5f }, said);
         // JUCE gives a plug-in its drop a moment later, by a message (so a plug-in's own modal loop can't hold the system's drag).
         MemoryBlock state;
+        // The plug-in's own state, as JUCE's VST3 hosting gives it: its bytes in base64 inside
+        // JUCE's XML ("IComponent"). Looked for in the bytes themselves: they have a zero after
+        // their first word, so read as text they stop there.
         const auto names = [&]
         {
             p->getStateInformation (state);
-            return String::createStringFromData (state.getData(), (int) state.getSize()).contains (file.getFileName());
+            const std::string name = file.getFileName().toStdString();
+            auto within = [&] (const MemoryBlock& m)
+            {
+                const auto* b = static_cast<const char*> (m.getData());
+                return std::search (b, b + m.getSize(), name.begin(), name.end()) != b + m.getSize();
+            };
+            if (within (state)) return true;
+            if (auto xml = AudioProcessor::getXmlFromBinary (state.getData(), (int) state.getSize()))
+                for (auto* e : xml->getChildIterator())
+                {
+                    MemoryBlock inner;
+                    if (inner.fromBase64Encoding (e->getAllSubText().trim()) && within (inner)) return true;
+                }
+            return false;
         };
         const bool kept = waitFor (names);
         std::printf ("  %s: dropped %s (\"%s\"); its state %s the file\n", apart ? "apart" : "in Kalibre", dropped ? "yes" : "no", said.toRawUTF8(),
