@@ -480,11 +480,17 @@ TEST ("own hosting: its own window is as JUCE's hosting shows it: its size, resi
         Backdrop wa (120, 140, *a), wb (120 + a->getWidth() + 80, 140, *b);
         const auto picturesOf = [&] { return std::pair (pictures::grabNative (*a), pictures::grabNative (*b)); };
         CHECK (waitUntil ([&] { auto [x, y] = picturesOf(); return x.isValid() && ! pictures::looksBlank (x) && differing (x, y) == 0; }));
+        // KALIBRE_OWN_PICTURES=<folder> keeps the pictures compared (CI keeps Linux's and Windows').
+        const auto keep = [&] (const Image& juceOne, const Image& ownOne, const String& when)
+        {
+            if (auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_PICTURES", {}); folder.isNotEmpty())
+                for (auto [img, name] : { std::pair (juceOne, "juce"), std::pair (ownOne, "own") })
+                    if (img.isValid())
+                        if (auto out = File (folder).getChildFile (d.pluginFormatName + " " + name + when + ".png").createOutputStream())
+                            PNGImageFormat().writeImageToStream (img, *out);
+        };
         auto [x, y] = picturesOf();
-        if (auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_PICTURES", {}); folder.isNotEmpty())
-            for (auto [img, name] : { std::pair (x, "juce"), std::pair (y, "own") })
-                if (img.isValid())
-                    if (auto out = File (folder).getChildFile (d.pluginFormatName + " " + name + ".png").createOutputStream()) PNGImageFormat().writeImageToStream (img, *out);
+        keep (x, y, {});
         std::printf ("  pictures: %dx%d and %dx%d, %d pixels differ\n", x.getWidth(), x.getHeight(), y.getWidth(), y.getHeight(), differing (x, y));
         CHECK (! pictures::looksBlank (y));
 
@@ -495,6 +501,11 @@ TEST ("own hosting: its own window is as JUCE's hosting shows it: its size, resi
         CHECK_EQ (b->getWidth(), a->getWidth());
         CHECK_EQ (b->getHeight(), a->getHeight());
         CHECK (waitUntil ([&] { auto [p, q] = picturesOf(); return p.getWidth() == roundToInt ((float) a->getWidth() * pixels) && differing (p, q) == 0; }));
+        {
+            auto [p, q] = picturesOf();
+            std::printf ("  made bigger: %dx%d and %dx%d, %d pixels differ\n", p.getWidth(), p.getHeight(), q.getWidth(), q.getHeight(), differing (p, q));
+            keep (p, q, " bigger");
+        }
         wa.removeChildComponent (a.get());
         wb.removeChildComponent (b.get());
     }

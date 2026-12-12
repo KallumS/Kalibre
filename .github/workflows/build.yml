@@ -220,7 +220,19 @@ jobs:
         run: .\build\KalibreTests.exe
       - name: App tests
         timeout-minutes: 25
-        run: .\build\KalibreAppTests_artefacts\Release\KalibreAppTests.exe
+        shell: pwsh
+        # The own-hosting tests keep the plug-in windows' pictures they compare.
+        run: |
+          New-Item -ItemType Directory -Force -Path own-pictures | Out-Null
+          $env:KALIBRE_OWN_PICTURES = "$PWD\own-pictures"
+          .\build\KalibreAppTests_artefacts\Release\KalibreAppTests.exe
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: own-hosting-pictures-Windows
+          path: own-pictures
+          if-no-files-found: ignore
       - name: Benchmark (0191, docs/framework/benchmark.md)
         continue-on-error: true
         timeout-minutes: 15

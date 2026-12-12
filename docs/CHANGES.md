@@ -9,6 +9,16 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 12 December 2026
+
+- Kalibre's own VST3 hosting on Linux holds the plug-in's window as JUCE's
+  hosting does (0192, layer 6): it was drawn where its place had been when
+  it opened, not where Kalibre had moved it since (CI's pictures showed it
+  20 pixels up and to the left). After the plug-in resizes itself, and once
+  attached, the holder's own window is put back where Kalibre shows it, as
+  JUCE's hosting does on Windows and Linux. CI keeps Windows' pictures too,
+  and both systems' pictures after the window is made bigger.
+
 ## 11 December 2026
 
 - Windows builds again: Kalibre's own VST3 hosting named JUCE's `Rectangle`
