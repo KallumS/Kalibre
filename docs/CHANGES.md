@@ -52,6 +52,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   on a real-time thread as the sound card does, and `--apart` measures
   only in Kalibre against apart. Where the rest goes, and the next step,
   are in docs/framework/plugins-apart.md (Speed).
+- Stage 2 of Kalibre's own framework begun (0193): the engine's own. Its
+  first piece works out the graph's shape (the order the song's parts
+  play in, the delays that line paths up, what's heard when rendering) in
+  Kalibre's own code, `kf::graph`, used by the parallel graph in place of
+  the same work done on JUCE's graph. Nothing heard changes.
 
 ## 11 December 2026
 

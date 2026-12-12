@@ -39,6 +39,7 @@ judged against those five, and each has measures in the
 | Plug-ins apart (stage 1) | [plugins-apart.md](plugins-apart.md) | `Source/Engine/PluginApart.*` | Designed (0192); layers 1 to 7 done (ARA apart, layer 7, 12 December); off unless `KALIBRE_PLUGINS_APART=all` |
 | Kalibre's own VST3 and AU hosting | [vst3-host.md](vst3-host.md) | `Source/Engine/Vst3Host.*`, `AuHost.*` | Built and tested against JUCE's (0192, layer 6); off unless `KALIBRE_OWN_HOSTING` |
 | The channel between processes | [apart-channel.md](apart-channel.md) | `Source/Framework/Apart.*` | Kalibre's own, no JUCE; tested; used by plug-ins apart |
+| The graph's shape (stage 2) | [graph.md](graph.md) | `Source/Framework/Graph.*` | Kalibre's own, no JUCE (0193, layer 1); in use by the parallel graph; JUCE's graph still holds the nodes |
 
 As stages start, a row is added here for each part.
 

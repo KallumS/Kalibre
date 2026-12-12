@@ -1,0 +1,54 @@
+# 0193. The engine's own (stage 2): the graph first, its shape worked out by Kalibre
+
+## Context
+
+Stage 2 of Kalibre's own framework (`docs/research/OWN-FRAMEWORK.md`): the
+engine. Today Kalibre's song becomes a `juce::AudioProcessorGraph` (0016).
+Kalibre already plays it its own way on every core (`ParallelGraph`, 0078),
+with 64-bit sums where signals meet (0081), but JUCE's graph still holds
+the nodes and connections, prepares and releases them, and after every
+change plays one block itself, so it can let go of nodes it no longer
+needs. The musician's aims (0191): nothing lost or worse than with JUCE,
+hundreds of tracks, heavy automation and modulation, a window that never
+waits, rock-solid stability. Stage 1's way of working stays: layers, each
+built, tested and documented before the next; Kalibre's own behind a switch
+until every row of its parity list passes on all three systems.
+
+## Decision
+
+Six layers, in order of risk:
+
+1. **The graph's shape** (`kf::graph::shapeOf`, `Source/Framework/Graph.*`):
+   the order to play the nodes in, which can be heard when rendering, how
+   late each path is and the delay each connection needs (plug-in delay
+   compensation), and whether there's a loop. No JUCE. `ParallelGraph`
+   uses it in place of the same work it did on JUCE's graph, so it's in use
+   from the start, proved by the cancellation tests and its own core tests
+   (a thousand graphs made by chance: every path meeting at a node lines up).
+2. **Kalibre's own nodes and connections**: a graph Kalibre holds itself,
+   built off the audio thread, prepared, and swapped in whole (`Swap`),
+   with no block handed to JUCE's graph after a change. Behind
+   `KALIBRE_OWN_GRAPH` until the cancellation tests pass both ways on all
+   three systems.
+3. **A change rebuilds only what it touched**: a note moved on track 300 of
+   500 doesn't make a new plan for the other 499.
+4. **Automation and modulation**: each lane read from where the last block
+   left off, each modulator once a block, values smoothed sample by sample,
+   nothing allocated.
+5. **Buffers and MIDI**: `kf` buffers and events, 64-bit sums built in.
+6. **Audio and MIDI devices**: CoreAudio with its workgroup, WASAPI and
+   ASIO, ALSA, JACK and PipeWire; CoreMIDI, Windows MIDI Services, ALSA MIDI.
+
+Measures: the cancellation tests bit for bit both ways; more tracks before
+a dropout at 64 samples than with JUCE's graph (KalibreBench); a rebuild
+never heard.
+
+## Consequences
+
+- Layer 1 changes nothing the musician hears: the same order and delays,
+  now from code Kalibre owns and can test without JUCE.
+- Each later layer is off by default until its parity list is green;
+  `docs/framework/graph.md` keeps that list.
+- Plug-ins apart (stage 1) sit in the same graph: its lending (layer 5 of
+  0192) carries over, and stage 2's speed work ("ring early, collect late",
+  `plugins-apart.md`, Speed) belongs to layer 2 here.

@@ -190,7 +190,11 @@ have them); the time per block no more than a few percent higher. Plug-ins
 that must share a process (ARA, multi-output players feeding others) can be
 grouped into one helper.
 
-### Stage 2. The engine's own (L)
+### Stage 2. The engine's own (L): started 12 December (0193)
+
+Designed in decision 0193, in six layers, followed in
+[`docs/framework/graph.md`](../framework/graph.md). Layer 1, the graph's
+shape (order, delays, what's heard), is Kalibre's own and in use.
 
 - **The graph**: Kalibre's own nodes, connections and delay compensation,
   built off the audio thread and swapped in whole (`Swap`), so adding a

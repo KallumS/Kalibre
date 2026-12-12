@@ -194,3 +194,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0190. A track made from the browser is loaded; SINE's state written whole; Kontakt's .nki dropped on Kontakt's own view](0190-browser-tracks-loaded-sine-state-whole.md)
 - [0191. Kalibre's own framework begins: measured first, its folders in one place, every part documented](0191-own-framework-stage-0-measure-folders-documented.md)
 - [0192. Plug-ins apart (stage 1): each plug-in in a helper of its own, behind a stand-in](0192-plug-ins-apart-stage-1-design.md)
+- [0193. The engine's own (stage 2): the graph first, its shape worked out by Kalibre](0193-engine-own-stage-2-design.md)

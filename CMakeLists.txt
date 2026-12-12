@@ -152,7 +152,8 @@ endif()
 # Kalibre's own framework, the parts with no JUCE (decision 0191; docs/framework/).
 find_package(Threads REQUIRED)
 add_library(KalibreFramework STATIC
-    Source/Framework/Apart.cpp)
+    Source/Framework/Apart.cpp
+    Source/Framework/Graph.cpp)
 target_include_directories(KalibreFramework PUBLIC Source/Framework)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
 set_target_properties(KalibreFramework PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -165,6 +166,7 @@ if(KALIBRE_BUILD_TESTS)
     add_executable(KalibreTests
         Tests/TestMain.cpp
         Tests/Framework/TestApart.cpp
+        Tests/Framework/TestGraph.cpp
         Tests/TestTempo.cpp
         Tests/TestActivityLog.cpp
         Tests/TestEdit.cpp

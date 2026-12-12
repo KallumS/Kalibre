@@ -1,4 +1,5 @@
 #include "ParallelGraph.h"
+#include "Graph.h"
 #include "Apart.h"
 
 #include <algorithm>
@@ -470,57 +471,30 @@ void ParallelGraph::buildPlan (int version)
     std::vector<Node*> all;
     for (auto* n : nodes) { indexOf[n->nodeID.uid] = (int) all.size(); all.push_back (n); }
     const size_t count = all.size();
-    std::vector<std::set<int>> from (count), to (count);
+    // The shape (an order, what's heard when rendering, how late each path is): Kalibre's
+    // own, kf::graph (0193), as JUCE's graph would have it.
+    std::vector<int> latency (count, 0), heard;
+    std::vector<kf::graph::Connection> links;
+    for (size_t i = 0; i < count; ++i)
+    {
+        latency[i] = all[i]->getProcessor()->getLatencySamples();
+        if (auto* io = dynamic_cast<IOProc*> (all[i]->getProcessor()); io && io->getType() == IOProc::audioOutputNode) heard.push_back ((int) i);
+    }
     for (auto& c : connections)
     {
         auto s = indexOf.find (c.source.nodeID.uid), d = indexOf.find (c.destination.nodeID.uid);
-        if (s == indexOf.end() || d == indexOf.end() || s->second == d->second) continue;
-        from[(size_t) d->second].insert (s->second);
-        to[(size_t) s->second].insert (d->second);
+        if (s != indexOf.end() && d != indexOf.end()) links.push_back ({ s->second, d->second });
     }
-    // Rendering offline, what can't reach the output can't be heard: it isn't played.
-    std::vector<bool> keep (count, true);
-    if (isNonRealtime())
-    {
-        std::fill (keep.begin(), keep.end(), false);
-        std::vector<int> stack;
-        for (size_t i = 0; i < count; ++i)
-            if (auto* io = dynamic_cast<IOProc*> (all[i]->getProcessor()); io && io->getType() == IOProc::audioOutputNode) { keep[i] = true; stack.push_back ((int) i); }
-        while (! stack.empty())
-        {
-            const int i = stack.back();
-            stack.pop_back();
-            for (int s : from[(size_t) i]) if (! keep[(size_t) s]) { keep[(size_t) s] = true; stack.push_back (s); }
-        }
-        for (size_t i = 0; i < count; ++i)
-            if (! keep[i])
-            {
-                for (int nx : to[i]) from[(size_t) nx].erase ((int) i);
-                for (int pr : from[i]) to[(size_t) pr].erase ((int) i);
-                to[i].clear();
-                from[i].clear();
-            }
-    }
-    std::vector<int> order, waiting (count);
-    for (size_t i = 0; i < count; ++i) waiting[i] = (int) from[i].size();
-    for (size_t i = 0; i < count; ++i) if (waiting[i] == 0 && keep[i]) order.push_back ((int) i);
-    for (size_t k = 0; k < order.size(); ++k)
-        for (int nx : to[(size_t) order[k]])
-            if (--waiting[(size_t) nx] == 0) order.push_back (nx);
-    const auto kept = (size_t) std::count (keep.begin(), keep.end(), true);
-    if (order.size() != kept) { install (nullptr); return; }   // a loop: JUCE's graph plays it
+    const auto shape = kf::graph::shapeOf (latency, links, heard, isNonRealtime());
+    if (shape.loop) { install (nullptr); return; }   // a loop: JUCE's graph plays it
+    const auto& order = shape.order;
+    const auto& keep = shape.kept;
+    const auto& from = shape.fedBy;
+    const auto& to = shape.feeds;
+    const auto& inLatency = shape.inLatency;
+    const auto& total = shape.outLatency;
     std::vector<int> position (count, -1);
     for (size_t k = 0; k < order.size(); ++k) position[(size_t) order[k]] = (int) k;
-
-    // How late each node's output is, as JUCE's graph counts it.
-    std::vector<int> total (count, 0), inLatency (count, 0);
-    for (int i : order)
-    {
-        int m = 0;
-        for (int s : from[(size_t) i]) m = jmax (m, total[(size_t) s]);
-        inLatency[(size_t) i] = m;
-        total[(size_t) i] = m + all[(size_t) i]->getProcessor()->getLatencySamples();
-    }
 
     plan->items.resize (order.size());
     for (size_t k = 0; k < order.size(); ++k)
