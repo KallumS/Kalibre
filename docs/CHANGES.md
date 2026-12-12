@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 12 December 2026
 
+- A change that makes a track's MIDI denser (a controller drawn thick, a
+  burst of notes) has room for it at once: the graph's plan is made again
+  as the song changes, not when its timer next looks, up to a tenth of a
+  second later, during which a burst could be cut short. It was why the
+  "burst of MIDI" test failed now and then on CI's Mac (layer 5 of stage 2).
 - Stage 2 of Kalibre's own framework is green on every system (Mac,
   Windows, Linux). Stage 3 begins (0194): Kalibre's own text, files,
   threads and messages in place of JUCE's, measured first;

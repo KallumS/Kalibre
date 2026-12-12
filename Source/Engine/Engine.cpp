@@ -1300,6 +1300,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                     tp->tap = tp == tapAt ? static_cast<MidiTap*> (&src) : nullptr;
         src.recordOutput = tapAt != nullptr;
     };
+    bool roomChanged = false;   // a track's MIDI needing more room, or less: a new plan now (below)
     for (auto* t : all)
     {
         auto& nodes = tracks[t->id];
@@ -1471,11 +1472,16 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                 times.reserve (data->compiled.midi.size());
                 for (const auto& m : data->compiled.midi) times.push_back (m.seconds);
                 const double window = 4096.0 / (rate > 0 ? rate : 44100.0);
-                src->midiRoom = (int) kf::events::room (2 * kf::events::densest (times.data(), times.size(), window) + 256);
+                const int room = (int) kf::events::room (2 * kf::events::densest (times.data(), times.size(), window) + 256);
+                if (src->midiRoom.exchange (room) != room) roomChanged = true;
             }
             src->data.post (std::move (data));
         }
     }
+    // The room is made by the graph's plan, which is made again now rather than when the
+    // graph's timer next looks (up to a tenth of a second): a burst played before then was
+    // left out (layer 5; CI's Mac, the burst test, now and then).
+    if (roomChanged) graph.rebuild();
     syncedTempo = project.tempo;
     syncedMaps = project.articulationMaps;
     syncedFolder = folder;
