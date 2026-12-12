@@ -151,3 +151,7 @@ Nothing of JUCE's is replaced here: this is new. Its parity is the stand-in's
   going, on the Mac; real-time threads added after the first measures.
 - 12 December 2026: a side rung only when asleep (the header's version 2);
   on the Mac a helper woken on its call's number (plugins-apart.md, Speed).
+- 12 December 2026: on Linux the helper asks for no core dump
+  (`PR_SET_DUMPABLE`): the system's crash reporter could take seconds writing
+  one, and the doorbell stays open until it's done, so a crash was heard only
+  at the call's deadline (CI: 4.9 s of 5).

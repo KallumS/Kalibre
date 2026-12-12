@@ -25,6 +25,9 @@
  #include <poll.h>
  #include <spawn.h>
  #include <sys/mman.h>
+#if defined (__linux__)
+ #include <sys/prctl.h>
+#endif
  #include <sys/socket.h>
  #include <sys/stat.h>
  #include <sys/wait.h>
@@ -800,7 +803,16 @@ void Caller::askToStop()
 }
 
 //==============================================================================
-Answerer::Answerer (Memory& m, Doorbell& h, Doorbell& k) : header (headerOf (m)), toHelper (h), toKalibre (k) {}
+Answerer::Answerer (Memory& m, Doorbell& h, Doorbell& k) : header (headerOf (m)), toHelper (h), toKalibre (k)
+{
+   #if defined (__linux__)
+    // No core dump if the helper crashes: the system's crash reporter (Ubuntu's apport)
+    // can take seconds writing one, and until it's done the helper's doorbell stays
+    // open, so Kalibre would hear of the crash only at the call's deadline (CI, 12
+    // December: 4.9 s of 5). The helper's own report says what went wrong (layer 4).
+    ::prctl (PR_SET_DUMPABLE, 0, 0, 0, 0);
+   #endif
+}
 
 void Answerer::ready()
 {

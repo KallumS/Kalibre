@@ -1897,14 +1897,19 @@ TEST ("quick changes (0193, layer 3): a song changed many times, a track at a ti
 #if JUCE_MAC
 // Every allocation on a thread being watched, counted (stage 2, layer 5): the Mac's
 // allocator tells a logger of every malloc, which JUCE's buffers use as well as new.
+// The logger is called on every thread, so it asks which thread by pthread_self (no
+// thread_local: a thread's first touch of one can allocate, calling the logger again,
+// over and over until it crashes, as CI's Mac did, "Bus error").
+#include <pthread.h>
 extern "C" void (*malloc_logger) (uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t);
 namespace
 {
-thread_local bool watchingAllocations = false;
+std::atomic<pthread_t> watchedThread { nullptr };
 std::atomic<int> allocationsSeen { 0 };
 void countAllocation (uint32_t type, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t)
 {
-    if (watchingAllocations && (type & 2u) != 0) allocationsSeen.fetch_add (1, std::memory_order_relaxed);   // 2: an allocation
+    if ((type & 2u) != 0 && watchedThread.load (std::memory_order_relaxed) == pthread_self())   // 2: an allocation
+        allocationsSeen.fetch_add (1, std::memory_order_relaxed);
 }
 } // namespace
 
@@ -1958,16 +1963,17 @@ int allocationsPlaying (bool dense, float& masterLevel, int& selfCheck, int* dro
     std::thread ([&]
     {
         for (int i = 0; i < 40; ++i) block();   // first blocks: buffers grow to what the song needs
+        allocationsSeen = 0;
         malloc_logger = countAllocation;
         // The counter itself, checked: one allocation made while watching is seen.
-        watchingAllocations = true;
+        watchedThread = pthread_self();
         auto* probe = new std::vector<int> (100);
-        watchingAllocations = false;
+        watchedThread = nullptr;
         delete probe;
         selfCheck = allocationsSeen.exchange (0);
-        watchingAllocations = true;
+        watchedThread = pthread_self();
         for (int i = 0; i < 400; ++i, ++played) block();   // over four seconds, the loop wrapping
-        watchingAllocations = false;
+        watchedThread = nullptr;
         malloc_logger = nullptr;
     }).join();
     masterLevel = engine.fader (p.master.id) != nullptr ? engine.fader (p.master.id)->level.load() : 0.0f;
