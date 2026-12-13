@@ -304,3 +304,24 @@ TEST ("ui (0197, layer 2): a view's carrier is found from the view, its children
     Parent alone;
     CHECK (uikf::componentOf (alone) == nullptr);   // carried by nothing
 }
+
+TEST ("ui (0197, layer 2): a view and the views inside it hear of another theme, so what keeps a colour of its own takes the new one")
+{
+    struct Heard : kf::ui::View
+    {
+        int times = 0;
+        void themeChanged() override { ++times; }
+    };
+    struct Parent : Heard
+    {
+        Heard child;
+        Parent() { add (child); }
+    };
+    uikf::Carried<Parent> carried;
+    carried.setSize (300, 200);
+    CHECK_EQ (carried->times, 0);
+    // As a theme is chosen (theme::usePalette): JUCE tells every window's views.
+    carried.sendLookAndFeelChange();
+    CHECK_EQ (carried->times, 1);
+    CHECK_EQ (carried->child.times, 1);
+}

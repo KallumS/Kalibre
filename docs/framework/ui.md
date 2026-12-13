@@ -43,6 +43,9 @@ Layer 2 gives the views their own kind (`kf::ui`):
 - `kf::ui::Mouse` and `kf::ui::Wheel`: the mouse, in the view's own place.
 - `kf::ui::View`: a view's place, children, drawing (onto a `kf::draw::Canvas`),
   mouse, keys, and what a screen reader says of it (`Role`, a title, help).
+- `View::themeChanged`: the colours changed (another theme, 0132); a view
+  that set a colour of its own on something (a JUCE label's words) sets it
+  again. Its carrier passes JUCE's `lookAndFeelChanged` on.
 - `kf::ui::Peer`: what carries a view on screen. Today that's
   `uikf::JuceView` (`Source/App/UiJuce.h`), a JUCE Component for each view;
   in layer 6, Kalibre's own window.
@@ -150,6 +153,9 @@ way kept behind it.
 | The lower zone, holding its editors, the mixer and the meters as its own children | app tests "lower zone" (7), "editor bar" (UAT), "piano roll" (12), "notation" (3), "mixer" (3), "meters: ", "sample editor", "video", "drums: " (11), "window: " (13) | passes | passes |
 | A view inside another drawn on the graphics card (`setDrawnOnCard`) | app test "draw (0197, layer 2): a view inside another, marked heavy, is drawn on the graphics card..." | a carrier's switch | the view's own; its carrier follows |
 | The device rack's modulators and their shape picture, drawn on with the mouse | app tests "modulator" (8), "rack: " (4), "device rack" (2), "plug-in panels", "plug-in slots", "match loudness", "x/y morph" (2), "last touched" (2); KalibreRender's "21c-modulators" | the picture | the same, byte for byte |
+| The track headers (their buttons and name JUCE's inside them) | app tests "keep loaded: ", "frozen tracks: ", "track headers: ", "track names: ", "arrangement" (11), "UAT 9 December: a track waiting...", "folder" (16); KalibreRender's every arrangement, "55-arm-four-ways" | the pictures | the same, byte for byte |
+| The Plug-in Manager, the Keys window, File > Export... and Import..., Split at Transients' question | app tests "export: " (7), "import: File > Import...", "split at transients: " (2), "window: the keys are under Help..."; KalibreRender's "15-plugin-manager", "38-export-window", "38-import-window" (the Plug-in Manager's own test, "plug-ins: every list to choose...", is CI's: it isn't run on the musician's Mac) | the pictures | the same, byte for byte |
+| The devices' own panels: the Stereo Split's scope, the Multiband's spectrum, X/Y Morph's pad, Drum Pads' overview, the instruments' knobs, the Container's rows, the parts' columns, a JSFX's sliders | app tests "stereo split: " (3), "multiband: " (3), "x/y morph: " (2), "drum pads: " (9), "sampler: " (9), "synth: ", "built-in instruments: ...", "container: " (8), "jsfx: " (2), "family devices: a JSFX's sliders...", "...a Drawer's window...", "themes: " (7); KalibreRender's device pictures | the pictures | the same, byte for byte |
 | The browser and its Sounds tab (the frame, the tabs, the chosen sound's strip) | app tests "browser: " (7), "sounds: " (14, not the one through the audio device), "presets" (3), "pictures: " (4), "sampler: " (9); KalibreRender's browser and sounds pictures | the pictures | the same, but for the scan's progress line where it was caught |
 | The top bar (its readouts too) and the transport bar | app tests "top bar" (6), "transport" (3), "message line" (4), "timer" (7), "battle pass" (6), "song version" (2), "tempo" (15), "scale" (4), "Load Again" (2), "ui (0197" (5); KalibreRender's every picture, the top and bottom bands | the bars | the same, pixel for pixel, but for the running clock |
 | The drum grid, the step sequencer, the Euclidean editor, their swing and gate | app tests "drums: " (11), "steps: " (2), "euclidean: ", "random: " (12), "swing and gate" (2), "drum pads: " (9), "pattern" (5); KalibreRender's "3-drums", "4-steps", "5-euclidean", "42-kalibre-drums", "50-drum-pads" | the pictures | the same, byte for byte |
@@ -157,6 +163,7 @@ way kept behind it.
 | The mixer: its strips, the loudness panel, thousands of tracks | app tests "mixer" (3: the master's strip beside the loudness, thousands of tracks), "meters: playing", "cue"; KalibreRender's "7-mixer", "16-mixer-versions-and-cue" | the pictures | the same, byte for byte |
 | A view's tooltip | the mixer's Cue strip (`View::setTooltip`, shown by its carrier) | `SettableTooltipClient` | the same tip |
 | The Studio window, the Articulation Manager | app tests "articulation manager: " (2), "window: " (13), "agents: Kalibre listens..."; KalibreRender's "10-studio", "24-articulation-manager", "24b-articulation-folders" | the pictures | the same, byte for byte |
+| A view hears of another theme (`View::themeChanged`) | app test "ui (0197, layer 2): a view and the views inside it hear of another theme..."; "themes: " (7) | `lookAndFeelChanged` | passes |
 | A view knows when it's on screen (`isShowing`) | core test "ui (0197, layer 2): a view is showing when..." | `Component::isShowing` | passes |
 | The sample editor, Library Folders | app tests "draw (0197, layer 2): the sample editor..." (a drag chooses its range; waveform and spectrum on the card as JUCE draws them), "Library Folders takes..." | no test (the sample editor) | passes |
 | A view's pointer, help, frames and italic words | core test "ui (0197, layer 2): a view's pointer, its help, its frames..." | n/a | passes |
@@ -191,4 +198,6 @@ with the notation editor: 1,932.
   `componentOf` mended (it never found a view's carrier); the top bar, its
   readouts and the transport bar; the lower zone, `View::setDrawnOnCard`
   (the carrier's `drawOnCard` gone), the device rack's modulators, the
-  browser and its Sounds tab.
+  browser and its Sounds tab; the track headers, the Plug-in Manager, the
+  Keys window's holder, the Export, Import and Split at Transients
+  questions' panels, the devices' own panels, and `View::themeChanged`.

@@ -28,17 +28,17 @@ kf::String status (const PluginManagerView::Row& r) { return r.on ? kf::String (
 
 PluginManagerView::PluginManagerView (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Plug-in Manager");
+    describe (kf::ui::Role::none, "Plug-in Manager");
     list.setModel (this);
     list.setRowHeight (theme::px (24));
     list.setMultipleSelectionEnabled (true);
     list.setTitle ("Plug-ins");
-    addAndMakeVisible (list);
+    jucePart.add (list);
     search.setTitle ("Search plug-ins");
     search.setTextToShowWhenEmpty ("Search by name, maker or format", theme::textSecondary);
     search.onTextChange = [this] { refresh(); };
-    addAndMakeVisible (search);
-    for (auto* b : { &scanNew, &scanAgain, &turnOff, &turnOn, &reveal, &onlyOff, &report, &takePictures, &allKinds, &midiKind, &instrumentKind, &effectKind }) addAndMakeVisible (b);
+    jucePart.add (search);
+    for (auto* b : { &scanNew, &scanAgain, &turnOff, &turnOn, &reveal, &onlyOff, &report, &takePictures, &allKinds, &midiKind, &instrumentKind, &effectKind }) jucePart.add (*b);
     for (auto [b, kind] : { std::pair<theme::HouseButton*, std::optional<DeviceRole>> { &allKinds, std::nullopt }, { &midiKind, DeviceRole::MidiFx },
                             { &instrumentKind, DeviceRole::Instrument }, { &effectKind, DeviceRole::AudioFx } })
     {
@@ -118,6 +118,7 @@ PluginManagerView::PluginManagerView (Controller& ctrl) : c (ctrl)
 
 PluginManagerView::~PluginManagerView()
 {
+    *alive = false;
     taker.reset();
     c.engine.plugins().known().removeChangeListener (this);
     c.removeChangeListener (this);
@@ -142,17 +143,18 @@ void PluginManagerView::startPictures (std::vector<PluginDescription> list)
     if (auto* dev = c.engine.devices().getCurrentAudioDevice()) rate = dev->getCurrentSampleRate();
     // Kept from one run to the next: the plug-ins it's still to let go of go when their time comes.
     if (taker == nullptr) taker = std::make_unique<pictures::Taker> (c.engine.plugins(), rate);
-    SafePointer<PluginManagerView> safe (this);
+    auto alive = this->alive;
+    auto* safe = this;
     taker->start (std::move (todo),
-        [safe] (int done, int total, const kf::String& name)
+        [safe, alive] (int done, int total, const kf::String& name)
         {
-            if (! safe) return;
+            if (! *alive) return;
             safe->takingNow = juce::String (done) + " of " + juce::String (total) + ": " + name;
             safe->updateButtons();
         },
-        [safe] (const pictures::Taker::Summary& s)
+        [safe, alive] (const pictures::Taker::Summary& s)
         {
-            if (! safe) return;
+            if (! *alive) return;
             safe->takingNow = {};
             safe->updateButtons();
             kf::String said = s.stopped ? "Stopped taking pictures. " : kf::String();
@@ -267,7 +269,7 @@ void PluginManagerView::updateButtons()
     takePictures.setButtonText (taking ? "Stop Taking Pictures" : "Take Pictures");
     takePictures.setEnabled (taking || ! busy);
     resized();
-    repaint (infoArea);
+    repaint (uikf::toKf (infoArea));
 }
 
 void PluginManagerView::selectedRowsChanged (int)
@@ -368,8 +370,9 @@ void PluginManagerView::paintListBoxItem (int row, Graphics& g, int w, int h, bo
     }
 }
 
-void PluginManagerView::mouseDown (const MouseEvent& e)
+void PluginManagerView::mouseDown (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     if (! headerArea.contains (e.getPosition())) return;
     const auto x = columnEdges (headerArea.getWidth());
     const int at = e.x - headerArea.getX();
@@ -383,8 +386,9 @@ void PluginManagerView::mouseDown (const MouseEvent& e)
         }
 }
 
-void PluginManagerView::paint (Graphics& g)
+void PluginManagerView::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::ground);
 
     // What's chosen, or how many there are.
@@ -426,7 +430,7 @@ void PluginManagerView::paint (Graphics& g)
 
 void PluginManagerView::resized()
 {
-    auto r = getLocalBounds().reduced (theme::px (8), theme::px (6));
+    auto r = uikf::area (*this).reduced (theme::px (8), theme::px (6));
     auto bar = r.removeFromTop (theme::px (24));
     auto place = [&] (theme::HouseButton& b) { b.setBounds (bar.removeFromLeft (b.idealWidth (theme::smallControl))); bar.removeFromLeft (theme::px (4)); };
     place (scanNew);
@@ -458,7 +462,9 @@ PluginManagerWindow::PluginManagerWindow (Controller& c)
     : DocumentWindow ("Plug-in Manager", theme::ground, DocumentWindow::closeButton)
 {
     setUsingNativeTitleBar (true);
-    setContentOwned (new PluginManagerView (c), false);
+    auto* carried = new uikf::Carried<PluginManagerView> (c);
+    manager = &carried->get();
+    setContentOwned (carried, false);
     setResizable (true, false);
     setResizeLimits (720, 360, 10000, 10000);
     setSize (1040, 600);

@@ -7,6 +7,7 @@
 #include "PluginManager.h"
 #include "PluginMenu.h"
 #include "Theme.h"
+#include "UiJuce.h"
 
 namespace kal
 {
@@ -70,18 +71,19 @@ public:
 
 // All 128 pads, a row of four to a line, the highest at the top: those with a
 // sound lit, the soloed in the accent; the sixteen shown framed. Click or drag to show others.
-class Overview : public Component, public SettableTooltipClient
+// Kalibre's own view (kf::ui, 0197, layer 2).
+class Overview : public kf::ui::View
 {
 public:
     explicit Overview (DrumPadsEditor& e) : ed (e)
     {
         setTooltip (theme::wrapTip ("All 128 pads, the highest at the top. Click or drag to show sixteen others; or scroll over the pads."));
-        setTitle ("Pads");
+        describe (kf::ui::Role::none, "Pads");
     }
-    void paint (Graphics&) override;
-    void mouseDown (const MouseEvent& e) override { moveTo (e.position.y); }
-    void mouseDrag (const MouseEvent& e) override { moveTo (e.position.y); }
-    void mouseWheelMove (const MouseEvent&, const MouseWheelDetails&) override;
+    void paint (kf::draw::Canvas&) override;
+    void mouseDown (const kf::ui::Mouse& m) override { moveTo (m.position.y); }
+    void mouseDrag (const kf::ui::Mouse& m) override { moveTo (m.position.y); }
+    void mouseWheel (const kf::ui::Mouse&, const kf::ui::Wheel&) override;
     void moveTo (float y);
     float rowHeight() const { return (float) getHeight() / (float) (drumpads::padCount / drumpads::perRow); }
     DrumPadsEditor& ed;
@@ -387,7 +389,7 @@ public:
         for (int i = 0; i < drumpads::padCount; ++i)
         {
             const bool hit = proc.takeHit (i);
-            auto& o = overview.lit[(size_t) i];
+            auto& o = overview->lit[(size_t) i];
             if (hit || o > 0)
             {
                 o = hit ? 4 : o - 1;
@@ -521,7 +523,7 @@ public:
     }
 
     DrumPadsProcessor& proc;
-    Overview overview;
+    uikf::Carried<Overview> overview;   // Kalibre's own view (0197)
     OwnedArray<Tile> tiles;
     theme::HouseButton randomSamples { "Random Samples", "A drum sound for each of the sixteen pads shown, from your Sounds folders: a kick for the kick, "
                                                          "a snare for the snare. Pads playing plug-ins keep them. Click again for others." };
@@ -648,8 +650,9 @@ void Tile::filesDropped (const StringArray& files, int, int)
 }
 
 //==============================================================================
-void Overview::paint (Graphics& g)
+void Overview::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     const auto& k = ed.proc.kit();
     const float rh = rowHeight(), cw = (float) getWidth() / (float) drumpads::perRow;
     const int rows = drumpads::padCount / drumpads::perRow;
@@ -678,7 +681,7 @@ void Overview::moveTo (float y)
     ed.setView ((row - 1) * drumpads::perRow);   // the row clicked second from the bottom of the four shown
 }
 
-void Overview::mouseWheelMove (const MouseEvent&, const MouseWheelDetails& w) { ed.scroll (w.deltaY); }
+void Overview::mouseWheel (const kf::ui::Mouse&, const kf::ui::Wheel& w) { ed.scroll (w.deltaY); }
 } // namespace
 
 AudioProcessorEditor* DrumPadsProcessor::createEditor() { return new DrumPadsEditor (*this); }

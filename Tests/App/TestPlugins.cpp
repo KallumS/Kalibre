@@ -466,12 +466,12 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
     {
         Engine engine (pm);
         Controller c (engine);
-        PluginManagerView view (c);
+        uikf::Carried<PluginManagerView> view (c);
         view.setSize (1100, 500);
         auto names = [&view]
         {
             StringArray n;
-            for (auto& r : view.shownRows()) if (r.format.containsIgnoreCase ("fake")) n.add (r.name);
+            for (auto& r : view->shownRows()) if (r.format.containsIgnoreCase ("fake")) n.add (r.name);
             n.sort (true);
             return n;
         };

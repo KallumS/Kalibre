@@ -7,6 +7,8 @@
 #include "Trombolese.h"
 
 #include "Theme.h"
+#include "UiJuce.h"
+#include "Messages.h"
 
 namespace kal
 {
@@ -87,11 +89,12 @@ ADSR::Parameters adsr (float a, float d, float s, float r) { return { a, d, s, r
 
 //==============================================================================
 // Knobs in groups, laid out to whatever size the lower zone gives.
-class KnobPanel : public Component
+// Kalibre's own view (kf::ui, 0197, layer 2), its knobs and their names JUCE's inside it.
+class KnobPanel : public kf::ui::View
 {
 public:
     // Another theme (0132): the knobs' names take its colour.
-    void lookAndFeelChanged() override { for (auto* l : labels) l->setColour (Label::textColourId, theme::textSecondary); }
+    void themeChanged() override { for (auto* l : labels) l->setColour (Label::textColourId, theme::textSecondary); }
 
     explicit KnobPanel (BuiltinInstrument& p)
     {
@@ -106,7 +109,7 @@ public:
                 s->setTextBoxStyle (Slider::TextBoxBelow, false, 64, 14);
                 s->setTitle (prm->getName (64));
                 s->setTooltip (prm->getName (64));
-                addAndMakeVisible (s);
+                jucePart.add (*s);
                 attachments.add (new SliderParameterAttachment (*prm, *s));
                 // A choice of a few (Loop: Off, On) moves a step every 25 points of
                 // drag, not across 250 (the UAT: it took 200 to switch, 0133).
@@ -116,7 +119,7 @@ public:
                 l->setJustificationType (Justification::centred);
                 l->setFont (theme::font (theme::smallPoints));
                 l->setColour (Label::textColourId, theme::textSecondary);
-                addAndMakeVisible (l);
+                jucePart.add (*l);
                 group.indices.push_back (knobs.size() - 1);
             }
         }
@@ -138,8 +141,9 @@ public:
         return n;
     }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         g.fillAll (theme::sunken);
         g.setFont (theme::font (theme::smallPoints, true));
         for (auto& gr : groups)
@@ -159,7 +163,7 @@ public:
         // Each group a box across; its knobs in two rows, or in one when two
         // rows would leave the knobs too small to turn (the UAT: a short zone
         // overlapped their names and values, 0133).
-        auto r = getLocalBounds().reduced (6);
+        auto r = uikf::area (*this).reduced (6);
         const int rows = (r.getHeight() - 18 - 8) / 2 >= 14 + 52 ? 2 : 1;
         int total = 0, shownGroups = 0;
         for (auto& gr : groups)
@@ -194,6 +198,7 @@ private:
     OwnedArray<Slider> knobs;
     OwnedArray<Label> labels;
     OwnedArray<SliderParameterAttachment> attachments;
+    uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first
 };
 
 class SynthEditor : public AudioProcessorEditor
@@ -209,7 +214,7 @@ public:
     void resized() override { knobs.setBounds (getLocalBounds()); }
 
 private:
-    KnobPanel knobs;
+    uikf::Carried<KnobPanel> knobs;   // Kalibre's own view (0197)
 };
 
 class SamplerEditor : public AudioProcessorEditor,
@@ -231,7 +236,7 @@ public:
             b->onClick = [this, m] { chooseMode (m); };
             addAndMakeVisible (b);
         }
-        knobs.shows = [this] (const RangedAudioParameter& prm) { return showsKnob (prm.getParameterID()); };
+        knobs->shows = [this] (const RangedAudioParameter& prm) { return showsKnob (prm.getParameterID()); };
         showMode();
         addAndMakeVisible (loadButton);
         addAndMakeVisible (randomButton);
@@ -300,7 +305,7 @@ public:
     {
         const int now = (int) proc.mode();
         for (int m = 0; m < 3; ++m) modes[m]->setToggleState (m == now, dontSendNotification);
-        if (now != modeShown) { modeShown = now; knobs.refresh(); }
+        if (now != modeShown) { modeShown = now; knobs->refresh(); }
     }
 
     // A click on the waveform plays the sample from there; another click cuts it off (0117).
@@ -416,7 +421,7 @@ private:
     KalibreSampler& proc;
     String shown;
     std::vector<int> slices;
-    KnobPanel knobs;
+    uikf::Carried<KnobPanel> knobs;   // Kalibre's own view (0197)
     OwnedArray<theme::HouseButton> modes;
     int modeShown = -1;
     float previewShown = -1;
@@ -1111,7 +1116,7 @@ public:
     void resized() override { knobs.setBounds (getLocalBounds()); }
 
 private:
-    KnobPanel knobs;
+    uikf::Carried<KnobPanel> knobs;   // Kalibre's own view (0197)
 };
 } // namespace
 

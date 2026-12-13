@@ -7,6 +7,8 @@
 #include "PanLaw.h"
 #include "PluginManager.h"
 #include "Theme.h"
+#include "UiJuce.h"
+#include "Messages.h"
 
 #include <juce_dsp/juce_dsp.h>
 
@@ -416,16 +418,17 @@ namespace
 {
 // One plug-in's row: its name (click to see its window), On, Solo, Stereo/Mid/Side,
 // the band's two edges, its volume and pan, and a menu.
-class SlotRow : public Component
+// Kalibre's own view (kf::ui, 0197, layer 2), its buttons and knobs JUCE's inside it.
+class SlotRow : public kf::ui::View
 {
 public:
     SlotRow (ContainerProcessor& p, int index, std::function<void (int)> show) : proc (p), i (index), showWindow (std::move (show))
     {
         auto& s = proc.slot (i);
         name.onClick = [this] { if (proc.slot (i).used()) showWindow (i); else choose(); };
-        addAndMakeVisible (name);
+        jucePart.add (name);
         if (! s.used()) return;
-        for (auto* b : { &on, &solo }) { b->setClickingTogglesState (true); addAndMakeVisible (b); }
+        for (auto* b : { &on, &solo }) { b->setClickingTogglesState (true); jucePart.add (*b); }
         attachments.add (new ButtonParameterAttachment (*s.on, on));
         attachments.add (new ButtonParameterAttachment (*s.solo, solo));
         width.onClick = [this]
@@ -449,13 +452,13 @@ public:
             });
             m.showMenuAsync (PopupMenu::Options().withTargetComponent (&width));
         };
-        addAndMakeVisible (width);
+        jucePart.add (width);
         for (auto* k : { &low, &high, &gain, &pan })
         {
             k->setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
             k->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
             k->onValueChange = [this] { update(); };
-            addAndMakeVisible (k);
+            jucePart.add (*k);
         }
         low.setTitle ("Band Low");
         high.setTitle ("Band High");
@@ -470,16 +473,16 @@ public:
         gain.setDoubleClickReturnValue (true, 0.0);
         pan.setDoubleClickReturnValue (true, 0.0);
         menu.onClick = [this] { rowMenu(); };
-        addAndMakeVisible (menu);
+        jucePart.add (menu);
         update();
     }
 
     void choose()
     {
         if (! ContainerProcessor::choosePlugin) return;
-        ContainerProcessor::choosePlugin ([sp = SafePointer<SlotRow> (this)] (const PluginRef& r)
+        ContainerProcessor::choosePlugin ([sp = this, alive = alive] (const PluginRef& r)
         {
-            if (! sp) return;
+            if (! *alive) return;
             String error;
             auto& proc = sp->proc;
             const int at = sp->i;
@@ -515,8 +518,9 @@ public:
         repaint();
     }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         g.setColour (theme::rule);
         g.fillRect (0, getHeight() - 1, getWidth(), 1);
         if (! proc.slot (i).used()) return;
@@ -532,7 +536,7 @@ public:
 
     void resized() override
     {
-        auto r = getLocalBounds().reduced (2, 3);
+        auto r = uikf::area (*this).reduced (2, 3);
         const int k = r.getHeight(), gap = theme::px (14);
         menu.setBounds (r.removeFromRight (theme::px (26)));
         r.removeFromRight (gap);
@@ -569,6 +573,9 @@ public:
     String band;
     OwnedArray<ButtonParameterAttachment> attachments;
     OwnedArray<SliderParameterAttachment> sliderAttachments;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // a plug-in chosen reaches only a row still here
+    ~SlotRow() override { *alive = false; }
+    uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first
 };
 
 class ContainerEditor : public AudioProcessorEditor, private Timer, private ComponentListener
@@ -621,7 +628,7 @@ public:
         rows.clear();
         const int used = proc.firstEmpty();
         for (int i = 0; i < jmin (ContainerProcessor::slotCount, used + 1); ++i)
-            addAndMakeVisible (rows.add (new SlotRow (proc, i, [this] (int k) { show (k); })));
+            addAndMakeVisible (rows.add (new uikf::Carried<SlotRow> (proc, i, [this] (int k) { show (k); })));
         if (shown >= used || ! proc.slot (shown).plugin) shown = -1;
         if (shown < 0) for (int i = 0; i < used; ++i) if (proc.slot (i).plugin) { shown = i; break; }
         show (shown);
@@ -640,7 +647,7 @@ public:
                     inner = editors::open (*plug);
                     if (inner) { addAndMakeVisible (*inner); inner->addComponentListener (this); }
                 }
-        for (auto* r : rows) r->name.setToggleState (r->i == shown && inner != nullptr, dontSendNotification);
+        for (auto* r : rows) (*r)->name.setToggleState ((*r)->i == shown && inner != nullptr, dontSendNotification);
         fitToInner();
         repaint();
     }
@@ -660,18 +667,19 @@ public:
         g.drawText (reading.isNotEmpty() ? reading : String ("Plug-ins one after another; each on its band, the mid or the sides."),
                     readingArea, Justification::centredLeft, true);
         // Each column's name, centred over the first row's control.
-        if (! rows.isEmpty() && rows[0]->proc.slot (0).used())
+        if (! rows.isEmpty() && rows[0]->get().proc.slot (0).used())
         {
             g.setFont (theme::font (theme::smallPoints, true));
-            const auto* row = rows[0];
+            auto* carrier = rows[0];
+            const auto* row = &carrier->get();
             auto put = [&] (const char* text, Rectangle<int> under, Justification j = Justification::centredBottom)
             {
-                const auto b = under.translated (row->getX(), 0);
+                const auto b = under.translated (carrier->getX(), 0);
                 g.drawText (text, Rectangle<int> (b.getCentreX() - 30, headArea.getY(), 60, headArea.getHeight()), j, false);
             };
             put ("Low", row->low.getBounds());
             put ("High", row->high.getBounds());
-            g.drawText ("Band", row->bandArea.translated (row->getX(), 0).withY (headArea.getY()).withHeight (headArea.getHeight()), Justification::bottomLeft, false);
+            g.drawText ("Band", row->bandArea.translated (carrier->getX(), 0).withY (headArea.getY()).withHeight (headArea.getHeight()), Justification::bottomLeft, false);
             put ("Volume", row->gain.getBounds());
             put ("Pan", row->pan.getBounds());
         }
@@ -700,7 +708,7 @@ public:
     ContainerProcessor& proc;
     theme::HouseButton match { "Match Loudness", "Keep what comes out as loud as what goes in: short-term loudness (LUFS-S), K-weighted.", true };
     std::unique_ptr<ButtonParameterAttachment> matchAttachment;
-    OwnedArray<SlotRow> rows;
+    OwnedArray<uikf::Carried<SlotRow>> rows;   // Kalibre's own views (0197)
     Component::SafePointer<AudioProcessorEditor> inner;
     int shown = -1;
     String reading;

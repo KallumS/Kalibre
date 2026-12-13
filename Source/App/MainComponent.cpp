@@ -174,7 +174,7 @@ void MainComponent::showPluginManager()
         pluginWindow = std::make_unique<PluginManagerWindow> (c);
         if (auto* top = getTopLevelComponent()) pluginWindow->centreAroundComponent (top, pluginWindow->getWidth(), pluginWindow->getHeight());
     }
-    if (auto* view = dynamic_cast<PluginManagerView*> (pluginWindow->getContentComponent())) view->refresh();
+    if (auto* view = pluginWindow->manager) view->refresh();
     pluginWindow->setVisible (true);
     pluginWindow->toFront (true);
 }
@@ -806,7 +806,8 @@ void MainComponent::exportBatch()
 // and starts that one, which asks what it asked before.
 namespace
 {
-struct Choices : Component
+// Kalibre's own view (kf::ui, 0197, layer 2), its buttons JUCE's inside it.
+struct Choices : kf::ui::View
 {
     struct Group { const char* heading; std::vector<std::pair<const char*, int>> choices; };
     // A tick beside one of the buttons (the last of its group, so the row's other half is free).
@@ -822,7 +823,7 @@ struct Choices : Component
                 auto* b = buttons.add (new TextButton (ui::u8 (name)));
                 b->onClick = [choose, code = code] { choose (code); };
                 b->setEnabled (dimmed.count (code) == 0);
-                addAndMakeVisible (b);
+                jucePart.add (*b);
             }
         if (tickSpec.beside != 0)
         {
@@ -830,7 +831,7 @@ struct Choices : Component
             tick.setToggleState (tickSpec.on, dontSendNotification);
             tick.setTooltip (tickSpec.tip);
             tick.onClick = [this] { if (tickSpec.changed) tickSpec.changed (tick.getToggleState()); };
-            addAndMakeVisible (tick);
+            jucePart.add (tick);
         }
         int h = 0;
         for (auto& grp : groups) h += headingHeight + (int) ((grp.choices.size() + 1) / 2) * (rowHeight + gap);
@@ -856,8 +857,9 @@ struct Choices : Component
         }
     }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         g.setFont (FontOptions (theme::smallPoints, Font::bold));
         for (auto& [name, y] : headings)
         {
@@ -873,6 +875,7 @@ struct Choices : Component
     OwnedArray<TextButton> buttons;
     ToggleButton tick;
     std::vector<std::pair<const char*, int>> headings;
+    uikf::JuceChildren jucePart { *this };   // last: lets go of the buttons first
 };
 }
 
@@ -888,7 +891,7 @@ void MainComponent::exportChoices()
     Choices::Tick clean { 7, "Clean Up MusicXML's Timing",
                           "Clean Up MusicXML's Timing: written beat by beat, straight or triplets as played nearer, with the CC1 line's dynamics. Off: as played, squared to 1/32s.",
                           c.cleanMusicXml, [this] (bool on) { c.cleanMusicXml = on; c.storeEditingChoices(); } };
-    w->addCustomComponent (new Choices (std::move (groups), [w] (int code) { w->exitModalState (code); }, std::move (clean)));
+    w->addCustomComponent (new uikf::Carried<Choices> (std::move (groups), [w] (int code) { w->exitModalState (code); }, std::move (clean)));
     w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
     ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
     {
@@ -923,7 +926,7 @@ void MainComponent::importChoices()
                         "DAWproject Tracks: their plug-ins not loaded, so a big template takes no memory or processor time; their settings kept. "
                         "Choose tracks and Track > Activate Plug-ins to hear them.",
                         c.importTurnedOff, [this] (bool on) { c.importTurnedOff = on; c.storeEditingChoices(); } };
-    w->addCustomComponent (new Choices (std::move (groups), [w] (int code) { w->exitModalState (code); }, std::move (off)));
+    w->addCustomComponent (new uikf::Carried<Choices> (std::move (groups), [w] (int code) { w->exitModalState (code); }, std::move (off)));
     w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
     ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
     {

@@ -11,6 +11,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Each track's header, the Plug-in Manager, the Keys window, the panels in
+  the Export, Import and Split at Transients questions, and the devices'
+  own panels (the Stereo Split's scope, the Multiband's spectrum, X/Y
+  Morph's pad, Drum Pads' overview, the instruments' knobs, the
+  Container's rows, the parts' columns, a JSFX's sliders) are Kalibre's
+  own views; they look and work as before (0197, layer 2).
 - The test that a JSFX's own window follows the theme waits for the JSFX's
   first frame to cover the window: on CI's Mac it measured the window before
   ysfx had drawn (see-through, with scraps of colour), seen in the pictures

@@ -2,6 +2,7 @@
 
 #include <unordered_map>
 #include "OwnTypes.h"
+#include "DrawJuce.h"
 #include "PluginClip.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -364,6 +365,13 @@ Font font (float points, bool bold)
 }
 
 void drawFocusRing (Graphics& g, Rectangle<float> area, float radius)
+{
+    g.setColour (focusRing);
+    const auto w = (float) focusRingWidth;
+    g.drawRoundedRectangle (area.reduced (w * 0.5f), radius, w);
+}
+
+void drawFocusRing (Pen& g, Rectangle<float> area, float radius)
 {
     g.setColour (focusRing);
     const auto w = (float) focusRingWidth;

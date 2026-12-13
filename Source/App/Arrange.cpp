@@ -23,10 +23,10 @@ static Colour trackColour (const Track& t) { return Colour (t.colour); }
 //==============================================================================
 TrackHeader::TrackHeader (Arrange& a, Controller& ctrl, Id track) : id (track), arrange (a), c (ctrl)
 {
-    for (theme::HouseButton* b : std::initializer_list<theme::HouseButton*> { &version, &io, &mute, &solo, &arm, &keep, &fold }) addAndMakeVisible (b);
+    for (theme::HouseButton* b : std::initializer_list<theme::HouseButton*> { &version, &io, &mute, &solo, &arm, &keep, &fold }) jucePart.add (*b);
     io.setTitle ("Inputs and Outputs");
     io.onClick = [this] { if (c.optionAdds (id)) { refreshButtons(); return; } routingMenu(); };
-    addAndMakeVisible (name);
+    jucePart.add (name);
     name.setEditable (false, true);
     name.setFont (theme::font());
     name.setInterceptsMouseClicks (false, false);
@@ -107,8 +107,9 @@ void TrackHeader::update (const Track& t)
     repaint();
 }
 
-void TrackHeader::paint (Graphics& g)
+void TrackHeader::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     const auto* t = c.project.track (id);
     if (! t) return;
     const bool chosen = std::find (c.selectedTracks.begin(), c.selectedTracks.end(), id) != c.selectedTracks.end();
@@ -125,14 +126,14 @@ void TrackHeader::paint (Graphics& g)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (words, getLocalBounds().reduced (6, 2).withTrimmedLeft (depth * theme::px (10) + theme::px (t->isFolder() ? 30 : 10)),
+        g.drawText (words, uikf::area (*this).reduced (6, 2).withTrimmedLeft (depth * theme::px (10) + theme::px (t->isFolder() ? 30 : 10)),
                     Justification::bottomLeft, false);
     }
     if (t->delayMs != 0)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText ((t->delayMs > 0 ? "+" : "") + ui::number (t->delayMs, 0) + " ms", getLocalBounds().reduced (6, 2), Justification::bottomRight, false);
+        g.drawText ((t->delayMs > 0 ? "+" : "") + ui::number (t->delayMs, 0) + " ms", uikf::area (*this).reduced (6, 2), Justification::bottomRight, false);
     }
     g.setColour (theme::rule);
     g.fillRect (0, getHeight() - 1, getWidth(), 1);
@@ -145,7 +146,7 @@ juce::String TrackHeader::footnote() const
 
 void TrackHeader::resized()
 {
-    auto r = getLocalBounds().reduced (theme::px (4), theme::px (4)).withTrimmedLeft (depth * theme::px (10) + theme::px (6));
+    auto r = uikf::area (*this).reduced (theme::px (4), theme::px (4)).withTrimmedLeft (depth * theme::px (10) + theme::px (6));
     auto top = r.removeFromTop (theme::px (theme::smallControl));
     if (fold.isVisible()) { fold.setBounds (top.removeFromLeft (theme::px (22))); top.removeFromLeft (2); }
     const int b = theme::px (22);
@@ -461,8 +462,9 @@ void Arrange::trackPanelMenu()
     m.showMenuAsync (PopupMenu::Options());
 }
 
-void TrackHeader::mouseDown (const MouseEvent& e)
+void TrackHeader::mouseDown (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     dragging = false;
     if (e.mods.isPopupMenu())
     {
@@ -474,18 +476,21 @@ void TrackHeader::mouseDown (const MouseEvent& e)
     c.chooseTrack (id, e.mods, c.arrangeOrder());
 }
 
-void TrackHeader::mouseDrag (const MouseEvent& e)
+void TrackHeader::mouseDrag (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     if (e.getDistanceFromDragStart() > 6) dragging = true;
 }
 
-void TrackHeader::mouseUp (const MouseEvent& e)
+void TrackHeader::mouseUp (const kf::ui::Mouse& m)
 {
-    if (dragging) arrange.reorder (id, e.getEventRelativeTo (&arrange).y);
+    // Where it was let go, down the arrangement: the header's carrier sits in its column.
+    if (auto* carrier = uikf::componentOf (*this); dragging && carrier != nullptr)
+        arrange.reorder (id, arrange.getLocalPoint (carrier, Point<float> (m.position.x, m.position.y)).roundToInt().y);
     dragging = false;
 }
 
-void TrackHeader::mouseDoubleClick (const MouseEvent&) { name.showEditor(); }
+void TrackHeader::mouseDoubleClick (const kf::ui::Mouse&) { name.showEditor(); }
 
 //==============================================================================
 Arrange::Arrange (Controller& ctrl) : c (ctrl)
@@ -570,11 +575,11 @@ void Arrange::layoutRows()
     // Headers: one per track row on screen, made or reused; those scrolled out of
     // view are hidden, not updated (5000 tracks, 0175: only what's seen is worked on).
     for (int i = headers.size(); --i >= 0;)
-        if (! shown.count (headers[i]->id)) headers.remove (i);
+        if (! shown.count (headers[i]->get().id)) headers.remove (i);
     const int top = rulerHeight();
     headerColumn.setBounds (0, top, headerWidth(), jmax (0, getHeight() - top));
-    std::unordered_map<Id, TrackHeader*> byTrack;
-    for (auto* x : headers) byTrack[x->id] = x;
+    std::unordered_map<Id, uikf::Carried<TrackHeader>*> byTrack;
+    for (auto* x : headers) byTrack[x->get().id] = x;
     std::unordered_map<Id, const Track*> trackById;
     for (auto& t : c.project.tracks) trackById[t.id] = &t;
     for (auto& r : rows)
@@ -582,12 +587,12 @@ void Arrange::layoutRows()
         if (! r.isClips()) continue;
         const bool onScreen = r.y - scrollY + r.h > 0 && r.y - scrollY < headerColumn.getHeight();
         auto found = byTrack.find (r.track);
-        TrackHeader* h = found != byTrack.end() ? found->second : nullptr;
+        uikf::Carried<TrackHeader>* h = found != byTrack.end() ? found->second : nullptr;
         if (! onScreen) { if (h) h->setVisible (false); continue; }
-        if (! h) { h = headers.add (new TrackHeader (*this, c, r.track)); headerColumn.addAndMakeVisible (h); byTrack[r.track] = h; }
+        if (! h) { h = headers.add (new uikf::Carried<TrackHeader> (*this, c, r.track)); headerColumn.addAndMakeVisible (h); byTrack[r.track] = h; }
         h->setBounds (0, r.y - scrollY, headerWidth(), r.h);
         h->setVisible (true);
-        if (auto t = trackById.find (r.track); t != trackById.end()) h->update (*t->second);
+        if (auto t = trackById.find (r.track); t != trackById.end()) h->get().update (*t->second);
     }
     const auto lanes = laneArea();
     vbar.setRangeLimits (0, jmax (contentHeight + theme::px (80), lanes.getHeight()));

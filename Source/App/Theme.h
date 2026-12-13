@@ -46,6 +46,8 @@ inline juce::String number (double v, int places)
 }
 } // namespace kal::ui
 
+namespace kal { class Pen; }
+
 namespace kal::theme
 {
 using juce::Colour;
@@ -171,6 +173,7 @@ juce::Font font (float points = bodyPoints, bool bold = false);
 
 // A control reached with Tab is ringed in focusRing, inside its bounds.
 void drawFocusRing (juce::Graphics&, juce::Rectangle<float>, float radius = cornerRadius);
+void drawFocusRing (Pen&, juce::Rectangle<float>, float radius = cornerRadius);   // the same, in Kalibre's own view
 
 // Tooltips broken into lines of about 64 characters.
 juce::String wrapTip (const juce::String&);

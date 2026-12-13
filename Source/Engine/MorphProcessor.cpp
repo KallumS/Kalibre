@@ -21,6 +21,7 @@
 #include "Morph.h"
 #include "PluginManager.h"
 #include "Theme.h"
+#include "UiJuce.h"
 
 namespace kal
 {
@@ -789,20 +790,20 @@ void MorphProcessor::setStateInformation (const void* data, int size)
 //==============================================================================
 namespace
 {
-class Pad : public Component, private Timer
+class Pad : public kf::ui::View, private kf::Timer
 {
 public:
     explicit Pad (MorphProcessor& p) : proc (p)
     {
         setWantsKeyboardFocus (true);
-        setTitle ("X/Y pad");
-        setDescription ("Drag the point to morph between the four corners. The arrow keys move it.");
+        describe (kf::ui::Role::none, "X/Y pad", "Drag the point to morph between the four corners. The arrow keys move it.");
         startTimerHz (30);
     }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
-        auto r = getLocalBounds().toFloat().reduced (1.0f);
+        Pen g (canvas);
+        auto r = uikf::area (*this).toFloat().reduced (1.0f);
         g.setColour (theme::roll);
         g.fillRoundedRectangle (r, 6.0f);
         g.setColour (theme::rule);
@@ -830,26 +831,28 @@ public:
         g.fillEllipse (Rectangle<float> (16.0f, 16.0f).withCentre (point));
         g.setColour (theme::ink);
         g.drawEllipse (Rectangle<float> (16.0f, 16.0f).withCentre (point), 1.5f);
-        if (hasKeyboardFocus (false)) theme::drawFocusRing (g, r.expanded (0.0f), 6.0f);
+        if (hasKeyboardFocus()) theme::drawFocusRing (g, r.expanded (0.0f), 6.0f);
     }
 
-    void mouseDown (const MouseEvent& e) override
+    void mouseDown (const kf::ui::Mouse& m) override
     {
+        const uikf::Event e (m);
         dragging = true;
         proc.x->beginChangeGesture();
         proc.y->beginChangeGesture();
-        mouseDrag (e);
+        mouseDrag (m);
     }
 
-    void mouseDrag (const MouseEvent& e) override
+    void mouseDrag (const kf::ui::Mouse& m) override
     {
-        const auto r = getLocalBounds().toFloat().reduced (1.0f);
+        const uikf::Event e (m);
+        const auto r = uikf::area (*this).toFloat().reduced (1.0f);
         proc.x->setValueNotifyingHost (jlimit (0.0f, 1.0f, ((float) e.x - r.getX()) / r.getWidth()));
         proc.y->setValueNotifyingHost (jlimit (0.0f, 1.0f, (r.getBottom() - (float) e.y) / r.getHeight()));
         repaint();
     }
 
-    void mouseUp (const MouseEvent&) override
+    void mouseUp (const kf::ui::Mouse&) override
     {
         dragging = false;
         proc.x->endChangeGesture();
@@ -857,8 +860,9 @@ public:
         repaint();
     }
 
-    bool keyPressed (const KeyPress& k) override
+    bool keyPressed (const kf::ui::Key& key) override
     {
+        const auto k = uikf::toJuce (key);
         const float step = k.getModifiers().isShiftDown() ? 0.1f : 0.02f;
         if (k == KeyPress::leftKey)  { proc.x->setValueNotifyingHost (jmax (0.0f, proc.x->get() - step)); return true; }
         if (k == KeyPress::rightKey) { proc.x->setValueNotifyingHost (jmin (1.0f, proc.x->get() + step)); return true; }
@@ -962,7 +966,7 @@ public:
     }
 
     MorphProcessor& proc;
-    Pad pad;
+    uikf::Carried<Pad> pad;   // Kalibre's own view (0197)
     OwnedArray<theme::HouseButton> buttons;
     std::unique_ptr<FileChooser> chooser;
 };

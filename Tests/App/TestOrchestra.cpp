@@ -732,7 +732,7 @@ TEST ("keep loaded: a track's header button stops it being unloaded or frozen fo
         std::function<void (Component&)> find = [&] (Component& comp)
         {
             for (auto* ch : comp.getChildren())
-                if (auto* h = dynamic_cast<TrackHeader*> (ch); h && h->id == track)
+                if (auto* h = dynamic_cast<uikf::Carried<TrackHeader>*> (ch); h && h->get().id == track)
                 {
                     for (auto* b : h->getChildren())
                         if (auto* btn = dynamic_cast<Button*> (b); btn && btn->getTitle() == "Keep Loaded") found = btn;

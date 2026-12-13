@@ -17,20 +17,22 @@
 #include "Text.h"
 #include "Theme.h"
 #include "PluginPictures.h"
+#include "UiJuce.h"
 
 #include <optional>
 
 namespace kal
 {
 
-class PluginManagerView : public juce::Component, private juce::ListBoxModel, private juce::ChangeListener
+// Kalibre's own view (kf::ui, 0197, layer 2); its list, search and buttons JUCE's inside it.
+class PluginManagerView : public kf::ui::View, private juce::ListBoxModel, private juce::ChangeListener
 {
 public:
     explicit PluginManagerView (Controller&);
     ~PluginManagerView() override;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
-    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
     void refresh();
 
     struct Row
@@ -61,6 +63,7 @@ private:
                                                        "and close it, one after another. The pictures show in the browser under each plug-in's name. "
                                                        "Right-click chosen plug-ins to take theirs again." };
     std::unique_ptr<pictures::Taker> taker;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // the taker's news reaches only a view still here
     kf::String takingNow;   // "3 of 40: Serum" while pictures are taken
     void startPictures (std::vector<juce::PluginDescription>);
     theme::HouseButton onlyOff { "Only Turned Off", "Show only the plug-ins that are turned off.", true };
@@ -88,6 +91,7 @@ private:
     juce::SparseSet<int> selectionNow, selectionBefore;   // Option-click adds to the one before (decision 0053)
     juce::String getNameForRow (int row) override;
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    uikf::JuceChildren jucePart { *this };   // last: lets go of the list and buttons first
 };
 
 // The window it's shown in: closed with its close button, Command-W or Esc.
@@ -97,6 +101,7 @@ public:
     explicit PluginManagerWindow (Controller&);
     void closeButtonPressed() override { setVisible (false); }
     bool keyPressed (const juce::KeyPress&) override;
+    PluginManagerView* manager = nullptr;   // what it shows
 };
 
 } // namespace kal

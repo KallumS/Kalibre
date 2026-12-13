@@ -1,5 +1,6 @@
 #include "TransientQuestion.h"
 #include "OwnTypes.h"
+#include "UiJuce.h"
 
 #include "AudioTools.h"
 #include "Edit.h"
@@ -19,7 +20,8 @@ struct Looked
     double rate = 0;
 };
 
-class SensitivityPanel : public Component
+// Kalibre's own view (kf::ui, 0197, layer 2), its slider JUCE's inside it.
+class SensitivityPanel : public kf::ui::View
 {
 public:
     SensitivityPanel (Controller& ctrl, std::vector<Looked> l) : c (ctrl), looked (std::move (l))
@@ -32,18 +34,19 @@ public:
         slider.setTitle ("Sensitivity");
         slider.setTooltip (theme::wrapTip ("Higher finds more hits, the quiet ones too; lower, only the strongest. Double-click for the middle."));
         slider.onValueChange = [this] { count(); };
-        addAndMakeVisible (slider);
+        jucePart.add (slider);
         setSize (theme::px (420), theme::px (84));
         count();
     }
 
     double sensitivity() const { return slider.getValue() / 100.0; }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         g.setFont (theme::font());
         g.setColour (theme::text);
-        auto r = getLocalBounds();
+        auto r = uikf::area (*this);
         g.drawText ("Sensitivity  " + juce::String (roundToInt (slider.getValue())) + "%", r.removeFromTop (theme::px (20)), Justification::centredLeft);
         r.removeFromTop (theme::px (24));   // the slider
         g.setFont (theme::font (theme::smallPoints));
@@ -58,7 +61,7 @@ public:
 
     void resized() override
     {
-        auto r = getLocalBounds();
+        auto r = uikf::area (*this);
         r.removeFromTop (theme::px (20));
         slider.setBounds (r.removeFromTop (theme::px (24)));
     }
@@ -68,6 +71,7 @@ private:
     std::vector<Looked> looked;
     Slider slider;
     kf::String said;
+    uikf::JuceChildren jucePart { *this };   // last: lets go of the slider first
 
     // How many clips it makes at this sensitivity: the cuts the split itself would make.
     void count()
@@ -83,7 +87,7 @@ private:
         }
         said = clips <= looked.size() ? kf::String ("No hits found: nothing is split. Raise the sensitivity to find quieter ones.")
                                       : "Makes " + clipsForHits ((int) clips, (int) hits) + ".";
-        setDescription (toJuce (said));   // VoiceOver reads it too
+        describe (kf::ui::Role::none, {}, said);   // VoiceOver reads it too
         repaint();
     }
 };
@@ -110,7 +114,7 @@ void askTransients (Controller& c, const kf::String& title, std::vector<Transien
         looked.push_back ({ s.clip, audiotools::hitCandidates (buf.getArrayOfReadPointers(), buf.getNumChannels(), buf.getNumSamples(), rate), rate });
     }
     if (looked.empty()) { c.say ("Kalibre can't read that audio to find its hits.", true); return; }
-    auto panel = std::make_shared<SensitivityPanel> (c, std::move (looked));
+    auto panel = std::make_shared<uikf::Carried<SensitivityPanel>> (c, std::move (looked));
     auto* w = new AlertWindow (toJuce (title), "How readily a hit is found: higher finds more, the quiet ones too.", MessageBoxIconType::NoIcon);
     w->addCustomComponent (panel.get());
     w->addButton ("Split", 1, KeyPress (KeyPress::returnKey));
@@ -118,7 +122,7 @@ void askTransients (Controller& c, const kf::String& title, std::vector<Transien
     ui::present (w, ModalCallbackFunction::create ([&c, panel, go] (int r)
     {
         if (r != 1) return;
-        const double s = panel->sensitivity();
+        const double s = panel->get().sensitivity();
         c.setTransientSensitivity (s);
         go (s);
     }), true);

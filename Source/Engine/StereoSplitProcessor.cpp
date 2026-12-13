@@ -1,6 +1,8 @@
 #include "StereoSplitProcessor.h"
 
 #include "Theme.h"
+#include "UiJuce.h"
+#include "Messages.h"
 
 #include <juce_dsp/juce_dsp.h>
 
@@ -318,7 +320,7 @@ Colour frequencyColour (float t)
 // The vectorscope: the middle straight up, left and right on the diagonals, louder
 // further out; each frequency a dot at its place; the parts shaded behind, and
 // (Left, Middle, Right) their edges to drag, never past one another.
-class Scope : public Component, private Timer
+class Scope : public kf::ui::View, private kf::Timer
 {
 public:
     explicit Scope (StereoSplitProcessor& p) : proc (p) { picture.level.fill (-96.0f); startTimerHz (30); }
@@ -330,9 +332,10 @@ public:
     static float angleOf (float pan) { return std::atan (jlimit (-1.0f, 1.0f, pan)); }   // a sound's place: as on the scope
     float out (float db) const { return radius() * jlimit (0.0f, 1.0f, (db - floorDb) / -floorDb); }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
-        const auto bounds = getLocalBounds().toFloat();
+        Pen g (canvas);
+        const auto bounds = uikf::area (*this).toFloat();
         g.setColour (theme::roll);
         g.fillRoundedRectangle (bounds, theme::cornerRadius);
         const float R = radius();
@@ -450,23 +453,25 @@ public:
         return best;
     }
 
-    void mouseMove (const MouseEvent& e) override
+    void mouseMove (const kf::ui::Mouse& m) override
     {
+        const uikf::Event e (m);
         const int near = edgeNear (e.position);
         if (near != hovering) { hovering = near; repaint(); }
-        setMouseCursor (near >= 0 ? MouseCursor::DraggingHandCursor : MouseCursor::NormalCursor);
+        setMouseCursor (near >= 0 ? kf::ui::Cursor::Kind::draggingHand : kf::ui::Cursor::Kind::normal);
     }
-    void mouseExit (const MouseEvent&) override { hovering = -1; repaint(); }
-    void mouseDown (const MouseEvent& e) override { dragging = edgeNear (e.position); }
-    void mouseDrag (const MouseEvent& e) override
+    void mouseExit (const kf::ui::Mouse&) override { hovering = -1; repaint(); }
+    void mouseDown (const kf::ui::Mouse& m) override { const uikf::Event e (m); dragging = edgeNear (e.position); }
+    void mouseDrag (const kf::ui::Mouse& m) override
     {
+        const uikf::Event e (m);
         if (dragging < 0) return;
         const auto c = centre();
         const float a = jlimit (-MathConstants<float>::halfPi * 0.5f, MathConstants<float>::halfPi * 0.5f, std::atan2 (e.position.x - c.x, c.y - e.position.y));
         proc.setEdge (dragging, std::tan (a));   // kept apart from the other
         repaint();
     }
-    void mouseUp (const MouseEvent&) override { dragging = -1; repaint(); }
+    void mouseUp (const kf::ui::Mouse&) override { dragging = -1; repaint(); }
 
     StereoSplitProcessor& proc;
     StereoSplitProcessor::Picture picture;
@@ -525,7 +530,7 @@ public:
     StereoSplitProcessor& proc;
     theme::HouseButton lmr { "Left, Middle, Right", "Split by where each frequency sits: left of the left edge, between the edges, right of the right edge." };
     theme::HouseButton ms { "Middle and Sides", "Split into what both sides share and what differs between them." };
-    Scope scope;
+    uikf::Carried<Scope> scope;   // Kalibre's own view (0197)
     OwnedArray<Component> columns;
 };
 } // namespace

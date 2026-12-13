@@ -718,12 +718,12 @@ TEST ("frozen tracks: the header says Frozen, and stops saying it when unfrozen 
         Arrange arrange (c);
         arrange.setSize (1200, 500);
         arrange.resized();
-        TrackHeader* header = nullptr;
+        uikf::Carried<TrackHeader>* header = nullptr;
         std::function<void (Component&)> find = [&] (Component& comp)
         {
             for (auto* ch : comp.getChildren())
             {
-                if (auto* h = dynamic_cast<TrackHeader*> (ch); h && h->id == t) header = h;
+                if (auto* h = dynamic_cast<uikf::Carried<TrackHeader>*> (ch); h && h->get().id == t) header = h;
                 else find (*ch);
             }
         };
@@ -731,9 +731,9 @@ TEST ("frozen tracks: the header says Frozen, and stops saying it when unfrozen 
         CHECK (header != nullptr);
         if (header)
         {
-            CHECK_EQ (header->footnote(), String ("Frozen"));
+            CHECK_EQ (header->get().footnote(), String ("Frozen"));
             c.project.track (t)->frozen = false;
-            CHECK (header->footnote().isEmpty());
+            CHECK (header->get().footnote().isEmpty());
         }
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);

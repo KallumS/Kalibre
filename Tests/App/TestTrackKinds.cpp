@@ -2854,12 +2854,12 @@ TEST ("track names: double-click opens the name to type, and it stays open while
         Arrange arrange (c);
         arrange.setSize (1200, 500);
         arrange.resized();
-        TrackHeader* header = nullptr;
+        uikf::Carried<TrackHeader>* header = nullptr;
         std::function<void (Component&)> find = [&] (Component& comp)
         {
             for (auto* ch : comp.getChildren())
             {
-                if (auto* h = dynamic_cast<TrackHeader*> (ch); h && h->id == t) header = h;
+                if (auto* h = dynamic_cast<uikf::Carried<TrackHeader>*> (ch); h && h->get().id == t) header = h;
                 else find (*ch);
             }
         };
@@ -2875,7 +2875,7 @@ TEST ("track names: double-click opens the name to type, and it stays open while
         // The first click chose the track; the arrangement refreshes after.
         c.chooseTrack (t, {}, c.arrangeOrder());
         arrange.resized();
-        if (auto* tr = c.project.track (t)) header->update (*tr);
+        if (auto* tr = c.project.track (t)) header->get().update (*tr);
         CHECK (name->isBeingEdited());
         name->hideEditor (true);
     }
@@ -3256,7 +3256,7 @@ TEST ("arrangement: scrolled down, the tracks' headers never cover the Sections 
     {
         for (auto* ch : comp.getChildren())
         {
-            if (auto* h = dynamic_cast<TrackHeader*> (ch); h && h->isVisible())
+            if (auto* h = dynamic_cast<uikf::Carried<TrackHeader>*> (ch); h && h->isVisible())
             {
                 ++shown;
                 // Where it's drawn in the arrangement, cut to what shows of it.

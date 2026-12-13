@@ -7,6 +7,7 @@
 #include "Editors.h"
 #include "PluginManager.h"
 #include "Theme.h"
+#include "UiJuce.h"
 
 namespace kal
 {
@@ -391,13 +392,14 @@ void SplitProcessor::setStateInformation (const void* data, int size)
 namespace
 {
 // One part's column: its name and range, On, Solo, its volume, and its plug-ins.
-class PartColumn : public Component
+// Kalibre's own view (kf::ui, 0197, layer 2), its buttons and knob JUCE's inside it.
+class PartColumn : public kf::ui::View
 {
 public:
     PartColumn (SplitProcessor& p, int index) : proc (p), b (index)
     {
         const auto& part = proc.part (b);
-        for (auto* x : { &on, &solo }) { x->setClickingTogglesState (true); addAndMakeVisible (x); }
+        for (auto* x : { &on, &solo }) { x->setClickingTogglesState (true); jucePart.add (*x); }
         attachments.add (new ButtonParameterAttachment (*part.on, on));
         attachments.add (new ButtonParameterAttachment (*part.solo, solo));
         gain.setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
@@ -407,7 +409,7 @@ public:
         gainAttachment = std::make_unique<SliderParameterAttachment> (*part.gainDb, gain);
         gain.onValueChange = [this] { gain.setTooltip ("Volume: " + String (proc.part (b).gainDb->get(), 1) + " dB. Double-click for 0 dB."); };
         gain.onValueChange();
-        addAndMakeVisible (gain);
+        jucePart.add (gain);
         const int used = part.used();
         for (int i = 0; i < jmin (SplitProcessor::perPart, used + 1); ++i)
         {
@@ -422,7 +424,7 @@ public:
                 if (ModifierKeys::currentModifiers.isPopupMenu()) { slotMenu (i); return; }
                 proc.showWindow (b, i);
             };
-            addAndMakeVisible (button);
+            jucePart.add (*button);
         }
     }
 
@@ -448,13 +450,14 @@ public:
         m.showMenuAsync (PopupMenu::Options().withTargetComponent (slots[i]));
     }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         g.setColour (theme::lane);
-        g.fillRoundedRectangle (getLocalBounds().toFloat(), theme::cornerRadius);
+        g.fillRoundedRectangle (uikf::area (*this).toFloat(), theme::cornerRadius);
         g.setColour (theme::text);
         g.setFont (theme::font (theme::bodyPoints, true));
-        auto r = getLocalBounds().reduced (8, 6);
+        auto r = uikf::area (*this).reduced (8, 6);
         g.drawText (proc.partName (b), r.removeFromTop (18), Justification::centredLeft, false);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
@@ -463,7 +466,7 @@ public:
 
     void resized() override
     {
-        auto r = getLocalBounds().reduced (8, 6);
+        auto r = uikf::area (*this).reduced (8, 6);
         r.removeFromTop (36);
         auto row = r.removeFromTop (theme::px (24));
         on.setBounds (row.removeFromLeft (theme::px (36)));
@@ -483,9 +486,10 @@ public:
     std::unique_ptr<SliderParameterAttachment> gainAttachment;
     OwnedArray<ButtonParameterAttachment> attachments;
     OwnedArray<theme::HouseButton> slots;
+    uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first
 };
 } // namespace
 
-std::unique_ptr<Component> makePartColumn (SplitProcessor& p, int part) { return std::make_unique<PartColumn> (p, part); }
+std::unique_ptr<Component> makePartColumn (SplitProcessor& p, int part) { return std::make_unique<uikf::Carried<PartColumn>> (p, part); }
 
 } // namespace kal

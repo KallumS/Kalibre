@@ -280,6 +280,8 @@ public:
     virtual void paintOver (draw::Canvas&) {}
     virtual void resized() {}
     virtual void visibilityChanged() {}
+    // The colours changed (another theme): what keeps a colour of its own takes the new one.
+    virtual void themeChanged() {}
 
     virtual void mouseMove (const Mouse&) {}
     virtual void mouseEnter (const Mouse&) {}

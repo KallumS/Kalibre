@@ -64,23 +64,24 @@ void StudioWindow::showAgents()
 //==============================================================================
 namespace
 {
-struct KeysView : public Component
+// Kalibre's own view (kf::ui, 0197, layer 2), holding the keys' panel.
+struct KeysView : public kf::ui::View
 {
     explicit KeysView (Keys& k) : keys (k)
     {
-        setTitle ("Keys");
-        addAndMakeVisible (keys);
+        describe (kf::ui::Role::none, "Keys");
+        add (keys);
     }
-    void paint (Graphics& g) override { g.fillAll (theme::ground); }
-    void resized() override { keys.setBounds (getLocalBounds().reduced (theme::px (8))); }
-    uikf::Carried<KeysPanel> keys;   // Kalibre's own view (0197)
+    void paint (kf::draw::Canvas& canvas) override { Pen g (canvas); g.fillAll (theme::ground); }
+    void resized() override { uikf::place (keys, uikf::area (*this).reduced (theme::px (8))); }
+    KeysPanel keys;
 };
 } // namespace
 
 KeysWindow::KeysWindow (Keys& k)
-    : SettingsWindow ("Keys", new KeysView (k), 520, 680)
+    : SettingsWindow ("Keys", new uikf::Carried<KeysView> (k), 520, 680)
 {
-    keys = &dynamic_cast<KeysView*> (getContentComponent())->keys.get();
+    keys = &dynamic_cast<uikf::Carried<KeysView>&> (*getContentComponent())->keys;
 }
 
 } // namespace kal

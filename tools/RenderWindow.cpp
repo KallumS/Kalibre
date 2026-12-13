@@ -464,8 +464,8 @@ int main (int argc, char** argv)
             {
                 for (auto* ch : comp.getChildren())
                 {
-                    if (auto* h = dynamic_cast<TrackHeader*> (ch); h && h->isVisible()
-                        && std::find (armed.begin(), armed.end(), h->id) != armed.end())
+                    if (auto* h = dynamic_cast<uikf::Carried<TrackHeader>*> (ch); h && h->isVisible()
+                        && std::find (armed.begin(), armed.end(), h->get().id) != armed.end())
                         headers = headers.isEmpty() ? window.getLocalArea (h, h->getLocalBounds()) : headers.getUnion (window.getLocalArea (h, h->getLocalBounds()));
                     find (*ch);
                 }
@@ -831,9 +831,9 @@ int main (int argc, char** argv)
         shoot ("14-meters");
         // The Plug-in Manager's window (decision 0047), its contents drawn on their own.
         {
-            PluginManagerView manager (c);
+            uikf::Carried<PluginManagerView> manager (c);   // Kalibre's own view (0197)
             manager.setSize (1040, 560);
-            manager.refresh();
+            manager->refresh();
             MessageManager::getInstance()->runDispatchLoopUntil (50);
             auto image = manager.createComponentSnapshot (manager.getLocalBounds(), true, scale);
             PNGImageFormat png;

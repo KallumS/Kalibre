@@ -175,3 +175,20 @@ for the music (0002). Only what makes it.
   the tool box (a window of its own) wait for layers 4 and 6. Tests that
   looked for the browser among the window's JUCE children ask the window
   for it. JUCE's window side to move: 1,753.
+- Layer 2, the track headers, the Plug-in Manager and the devices' own
+  panels (13 December): Kalibre's views, their buttons, knobs and lists
+  JUCE's inside them: each track's header, the Plug-in Manager, the Keys
+  window's holder, the panels in the Export, Import and Split at Transients
+  questions, and inside the devices the Stereo Split's scope, the
+  Multiband's spectrum, X/Y Morph's pad, Drum Pads' overview, the built-in
+  instruments' knobs, the Container's rows, the parts' columns and a JSFX's
+  sliders. A view hears of another theme (`View::themeChanged`), so the
+  knobs' names still take its colour. The arrangement itself waits for
+  layer 6 with the device rack: files, plug-ins and Kalibre Drums' beats
+  are dropped on it and clips dragged out of it, and drag and drop is
+  layer 6's; so does the window (`MainComponent`), the drag container.
+  The devices' editors stay JUCE's `AudioProcessorEditor`s, the plug-in
+  window side, until layer 6; the Studio window's holder and the export
+  queue's list scroll, and wait for layer 4's scrolling view. Every
+  picture is byte for byte as before but for the clock. JUCE's window
+  side to move: 1,693.

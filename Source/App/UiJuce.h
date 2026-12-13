@@ -118,6 +118,7 @@ public:
     void resized() override;
     void moved() override;
     void visibilityChanged() override;
+    void lookAndFeelChanged() override { view.themeChanged(); }   // JUCE says a theme changed
     bool hitTest (int x, int y) override;
     void mouseMove (const juce::MouseEvent& e) override { view.mouseMove (toKf (e)); }
     void mouseEnter (const juce::MouseEvent& e) override { view.mouseEnter (toKf (e)); }

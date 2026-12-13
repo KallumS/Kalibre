@@ -5,6 +5,7 @@
 #include "Tree.h"
 #include "Folders.h"
 #include "Theme.h"
+#include "UiJuce.h"
 
 #include "EmbeddedLua.h"
 #include "components/graphics_view.h"
@@ -506,7 +507,8 @@ void SliderParameter::setValue (float v)
 // window (decision 0153): Legato Creator's settings are there and nowhere else. A row
 // each, its name, the control (a list for a choice) and its value; each moves the
 // slider's parameter, so automation, MIDI learn and last touched follow.
-class SliderPanel : public Component, private Timer
+// Kalibre's own view (kf::ui, 0197, layer 2); its button and the list that scrolls JUCE's inside it.
+class SliderPanel : public kf::ui::View, private kf::Timer
 {
 public:
     explicit SliderPanel (JsfxProcessor& p) : proc (p)
@@ -562,10 +564,10 @@ public:
             update();
             if (onFolded) onFolded();
         };
-        addAndMakeVisible (fold);
+        jucePart.add (fold);
         viewport.setViewedComponent (&content, false);
         viewport.setScrollBarsShown (true, false);
-        addChildComponent (viewport);
+        jucePart.add (viewport, false);
         update();
         pull();
         startTimerHz (15);
@@ -582,10 +584,10 @@ public:
         return open ? strip + jmin (rows.size(), mostRows) * rowHeight() + theme::px (8) : strip;
     }
 
-    void paint (Graphics& g) override { g.fillAll (theme::sunken); }
+    void paint (kf::draw::Canvas& canvas) override { Pen g (canvas); g.fillAll (theme::sunken); }
     void resized() override
     {
-        auto r = getLocalBounds().reduced (theme::px (8), 0);
+        auto r = uikf::area (*this).reduced (theme::px (8), 0);
         auto strip = r.removeFromTop (theme::px (28));
         fold.setBounds (strip.withSizeKeepingCentre (fold.idealWidth(), theme::px (22)).withX (strip.getX()));
         viewport.setBounds (r.withTrimmedBottom (theme::px (4)));
@@ -638,6 +640,7 @@ private:
         }
     }
     void timerCallback() override { pull(); }
+    uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first
 };
 
 // The JSFX's own drawing (ysfx's view), in the theme now: drawn into a picture
@@ -696,9 +699,9 @@ public:
         uint32_t dim[2] { (uint32_t) s.minWidth, (uint32_t) s.minHeight };
         if (p.loadError().isEmpty())
         {
-            sliders = std::make_unique<SliderPanel> (p);
-            if (sliders->count() > 0) addAndMakeVisible (*sliders);
-            sliders->onFolded = [this]
+            sliders = std::make_unique<uikf::Carried<SliderPanel>> (p);
+            if ((*sliders)->count() > 0) addAndMakeVisible (*sliders);
+            (*sliders)->onFolded = [this]
             {
                 const int drawing = drawingHeight;   // kept: the limits may resize the window first
                 setResizeLimits (proc.specification().minWidth, proc.specification().minHeight + panelHeight(), 4096, 4096);
@@ -731,17 +734,17 @@ public:
     void resized() override
     {
         auto r = getLocalBounds();
-        if (sliders && sliders->count() > 0) sliders->setBounds (r.removeFromTop (panelHeight()));
+        if (sliders && (*sliders)->count() > 0) sliders->setBounds (r.removeFromTop (panelHeight()));
         if (view) view->setBounds (r);
         drawingHeight = r.getHeight();
         message.setBounds (getLocalBounds().reduced (24));
     }
 
-    int panelHeight() const { return sliders ? sliders->idealHeight() : 0; }
+    int panelHeight() const { return sliders ? (*sliders)->idealHeight() : 0; }
 
 private:
     JsfxProcessor& proc;
-    std::unique_ptr<SliderPanel> sliders;
+    std::unique_ptr<uikf::Carried<SliderPanel>> sliders;   // Kalibre's own view (0197)
     std::unique_ptr<YsfxGraphicsView> view;
     int drawingHeight = 0;   // the JSFX's own window, under the sliders
     Label message;

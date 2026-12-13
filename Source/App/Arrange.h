@@ -27,22 +27,24 @@
 #include "Harmony.h"
 #include "Theme.h"
 #include "Timeline.h"
+#include "UiJuce.h"
 
 namespace kal
 {
 
 class Arrange;
 
-class TrackHeader : public juce::Component
+// Kalibre's own view (kf::ui, 0197, layer 2); its buttons and name JUCE's inside it.
+class TrackHeader : public kf::ui::View
 {
 public:
     TrackHeader (Arrange&, Controller&, Id);
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
+    void mouseDrag (const kf::ui::Mouse&) override;
+    void mouseUp (const kf::ui::Mouse&) override;
+    void mouseDoubleClick (const kf::ui::Mouse&) override;
     void update (const Track&);
     void refreshButtons();
     void showMenu();
@@ -79,6 +81,8 @@ private:
 public:
     void routingMenu();
     juce::String routingWords (const Track&) const;
+private:
+    uikf::JuceChildren jucePart { *this };   // last: lets go of the buttons first
 };
 
 class Arrange : public juce::Component,
@@ -140,7 +144,7 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;   // Import Audio Here, Split at Transients (0095)
     Tick trimShift = 0;        // Shift-drag resizing: how far the edge is from where the drag began (0095)
     bool shiftTrim = false;
-    juce::OwnedArray<TrackHeader> headers;
+    juce::OwnedArray<uikf::Carried<TrackHeader>> headers;
     // The headers' column, below the ruler and its lanes: scrolled headers are cut off at
     // its top, never drawn over the Sections and Chords lanes (0120).
     std::unique_ptr<juce::VBlankAttachment> vblank;

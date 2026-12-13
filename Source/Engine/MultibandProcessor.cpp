@@ -3,6 +3,8 @@
 #include "Editors.h"
 #include "PluginManager.h"
 #include "Theme.h"
+#include "UiJuce.h"
+#include "Messages.h"
 
 #include <juce_dsp/juce_dsp.h>
 
@@ -210,7 +212,7 @@ void MultibandProcessor::spectrum (std::array<float, points>& out)
 namespace
 {
 // The spectrum, its bands, and the crossovers to drag (never past one another).
-class SpectrumView : public Component, private Timer
+class SpectrumView : public kf::ui::View, private kf::Timer
 {
 public:
     explicit SpectrumView (MultibandProcessor& p) : proc (p) { levels.fill (-96.0f); startTimerHz (30); }
@@ -218,9 +220,10 @@ public:
     float xOf (float f) const { return (float) getWidth() * std::log (f / 20.0f) / std::log (1000.0f); }
     float hzAt (float x) const { return 20.0f * std::pow (1000.0f, jlimit (0.0f, 1.0f, x / (float) jmax (1, getWidth()))); }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
-        const auto r = getLocalBounds().toFloat();
+        Pen g (canvas);
+        const auto r = uikf::area (*this).toFloat();
         g.setColour (theme::roll);
         g.fillRoundedRectangle (r, theme::cornerRadius);
         const int count = proc.bands();
@@ -266,21 +269,23 @@ public:
         return best;
     }
 
-    void mouseMove (const MouseEvent& e) override
+    void mouseMove (const kf::ui::Mouse& m) override
     {
+        const uikf::Event e (m);
         const int near = crossoverNear (e.position.x);
         if (near != hovering) { hovering = near; repaint(); }
-        setMouseCursor (near >= 0 ? MouseCursor::LeftRightResizeCursor : MouseCursor::NormalCursor);
+        setMouseCursor (near >= 0 ? kf::ui::Cursor::Kind::leftRightResize : kf::ui::Cursor::Kind::normal);
     }
-    void mouseExit (const MouseEvent&) override { hovering = -1; repaint(); }
-    void mouseDown (const MouseEvent& e) override { dragging = crossoverNear (e.position.x); }
-    void mouseDrag (const MouseEvent& e) override
+    void mouseExit (const kf::ui::Mouse&) override { hovering = -1; repaint(); }
+    void mouseDown (const kf::ui::Mouse& m) override { const uikf::Event e (m); dragging = crossoverNear (e.position.x); }
+    void mouseDrag (const kf::ui::Mouse& m) override
     {
+        const uikf::Event e (m);
         if (dragging < 0) return;
         proc.setCrossover (dragging, hzAt (e.position.x));   // kept between its neighbours
         repaint();
     }
-    void mouseUp (const MouseEvent&) override { dragging = -1; repaint(); }
+    void mouseUp (const kf::ui::Mouse&) override { dragging = -1; repaint(); }
 
     MultibandProcessor& proc;
     std::array<float, MultibandProcessor::points> levels {};
@@ -338,7 +343,7 @@ public:
     }
 
     MultibandProcessor& proc;
-    SpectrumView view;
+    uikf::Carried<SpectrumView> view;   // Kalibre's own view (0197)
     OwnedArray<theme::HouseButton> counts;
     OwnedArray<Component> columns;
 };
