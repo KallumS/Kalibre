@@ -7,8 +7,9 @@
     256, a key's character from WM_CHAR, Ctrl as Command). Its tip is a
     window of its own beside the pointer, where JUCE put it.
 
-    Not yet: the system's input methods (IME), files dragged in (OLE) and the
-    screen reader (UI Automation). docs/framework/ui.md explains it.
+    Files dragged in from Explorer through OLE (IDropTarget). Not yet: the
+    system's input methods (IME) and the screen reader (UI Automation).
+    docs/framework/ui.md explains it.
 
     No JUCE. Windows only; the message thread only.
 */
@@ -47,6 +48,7 @@ public:
     // The close button: what's done then; by default, hidden.
     std::function<void()> onClose;
     void* hwnd() const;
+    void* dropTarget() const;   // its IDropTarget: what Explorer's drags are told (a test's)
     // Draws what's waiting now (a test's, before reading the pixels).
     void drawNow();
     // What it shows: its pixels, premultiplied 0xAARRGGBB, row by row (a test's look).

@@ -48,6 +48,9 @@ struct Connection
     Display* display = nullptr;
     std::map<::Window, LinuxWindow*> windows;
     Atom wmProtocols = 0, wmDelete = 0, netWmName = 0, utf8 = 0, netActive = 0;
+    // Files dragged in: the XDND protocol's names (freedesktop.org's XDND, version 5).
+    Atom xdndAware = 0, xdndEnter = 0, xdndPosition = 0, xdndStatus = 0, xdndLeave = 0, xdndDrop = 0, xdndFinished = 0,
+         xdndSelection = 0, xdndActionCopy = 0, xdndTypeList = 0, uriList = 0, dropped = 0;
     int users = 0;
 
     std::thread reader;
@@ -86,6 +89,18 @@ struct Connection
         netWmName = XInternAtom (display, "_NET_WM_NAME", False);
         utf8 = XInternAtom (display, "UTF8_STRING", False);
         netActive = XInternAtom (display, "_NET_ACTIVE_WINDOW", False);
+        xdndAware = XInternAtom (display, "XdndAware", False);
+        xdndEnter = XInternAtom (display, "XdndEnter", False);
+        xdndPosition = XInternAtom (display, "XdndPosition", False);
+        xdndStatus = XInternAtom (display, "XdndStatus", False);
+        xdndLeave = XInternAtom (display, "XdndLeave", False);
+        xdndDrop = XInternAtom (display, "XdndDrop", False);
+        xdndFinished = XInternAtom (display, "XdndFinished", False);
+        xdndSelection = XInternAtom (display, "XdndSelection", False);
+        xdndActionCopy = XInternAtom (display, "XdndActionCopy", False);
+        xdndTypeList = XInternAtom (display, "XdndTypeList", False);
+        uriList = XInternAtom (display, "text/uri-list", False);
+        dropped = XInternAtom (display, "KALIBRE_DROPPED_FILES", False);
         alive = std::make_shared<bool> (true);
         stopping = false;
         posted = false;
@@ -269,6 +284,37 @@ unsigned int fontCursorFor (Cursor::Kind k)
     return XC_left_ptr;
 }
 
+// A text/uri-list's files (file:// only), as JUCE's XDND reader took them.
+std::vector<String> filesOf (const std::string& list)
+{
+    std::vector<String> out;
+    size_t at = 0;
+    while (at < list.size())
+    {
+        auto end = list.find_first_of ("\r\n", at);
+        if (end == std::string::npos) end = list.size();
+        std::string line = list.substr (at, end - at);
+        at = list.find_first_not_of ("\r\n", end);
+        if (at == std::string::npos) at = list.size();
+        if (line.empty() || line[0] == '#' || line.rfind ("file://", 0) != 0) continue;
+        line = line.substr (7);
+        line = line.substr (std::min (line.find ('/'), line.size()));   // past the host, if one's named
+        std::string path;
+        for (size_t i = 0; i < line.size(); ++i)
+        {
+            const auto hex = [] (char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; };
+            if (line[i] == '%' && i + 2 < line.size() && hex (line[i + 1]) >= 0 && hex (line[i + 2]) >= 0)
+            {
+                path += (char) (hex (line[i + 1]) * 16 + hex (line[i + 2]));
+                i += 2;
+            }
+            else path += line[i];
+        }
+        if (! path.empty()) out.push_back (String (path));
+    }
+    return out;
+}
+
 draw::Rect unite (draw::Rect a, draw::Rect b)
 {
     if (a.empty()) return b;
@@ -295,6 +341,14 @@ struct LinuxWindow::Native
     ::Window tip = 0;
     String tipWords;
     int tipW = 0, tipH = 0;
+    // A drag from another program (XDND): its source, its files once read, where it is.
+    struct Dragged
+    {
+        ::Window source = 0;
+        bool hasFiles = false, read = false, asked = false, dropWaiting = false, placed = false;
+        std::vector<String> files;
+        draw::Point at;
+    } dragged;
     struct Frames : Timer
     {
         LinuxWindow* owner = nullptr;
@@ -365,6 +419,8 @@ LinuxWindow::LinuxWindow (View& content, Options o) : own (content), native (std
         native->win = XCreateWindow (d, RootWindow (d, screen), (int) o.frame.x, (int) o.frame.y, (unsigned) w, (unsigned) h, 0,
                                      CopyFromParent, InputOutput, CopyFromParent, CWBackPixmap | CWBitGravity | CWEventMask, &a);
         XSetWMProtocols (d, native->win, &conn.wmDelete, 1);
+        const Atom xdndVersion = 5;   // files may be dragged in (XDND)
+        XChangeProperty (d, native->win, conn.xdndAware, XA_ATOM, 32, PropModeReplace, (const unsigned char*) &xdndVersion, 1);
         XSizeHints* hints = XAllocSizeHints();
         hints->flags = PPosition | USPosition;
         hints->x = (int) o.frame.x;
@@ -653,10 +709,22 @@ void LinuxWindow::handle (const void* raw)
         case FocusIn: own.activeChanged (true); break;
         case FocusOut: own.activeChanged (false); break;
         case ClientMessage:
-            if (e.xclient.message_type == native->c->wmProtocols && (Atom) e.xclient.data.l[0] == native->c->wmDelete && native->closable)
+        {
+            auto& c = *native->c;
+            const auto type = e.xclient.message_type;
+            if (type == c.wmProtocols && (Atom) e.xclient.data.l[0] == c.wmDelete && native->closable)
             {
                 if (onClose) onClose(); else hide();
             }
+            else if (type == c.xdndEnter) dragEntered (&e);
+            else if (type == c.xdndPosition) dragMoved (&e);
+            else if (type == c.xdndLeave) dragLeft();
+            else if (type == c.xdndDrop) { native->dragged.dropWaiting = true; if (native->dragged.read || ! native->dragged.hasFiles) dropNow(); }
+            break;
+        }
+        case SelectionNotify:
+            if (e.xselection.property == native->c->dropped && native->dragged.asked) filesArrived();
+            else if (e.xselection.property == None && native->dragged.asked) { native->dragged.read = true; if (native->dragged.dropWaiting) dropNow(); }
             break;
         case EnterNotify:
             own.mouseMove ({ (float) e.xcrossing.x, (float) e.xcrossing.y }, keysOf (e.xcrossing.state), seconds (e.xcrossing.time));
@@ -719,6 +787,115 @@ void LinuxWindow::handle (const void* raw)
         }
         default: break;
     }
+}
+
+// ---- files dragged in from other programs (XDND, as JUCE's XWindowSystem read it) ----
+
+void LinuxWindow::dragEntered (const void* raw)
+{
+    const auto& e = *(const XEvent*) raw;
+    auto& c = *native->c;
+    auto& g = native->dragged;
+    g = {};
+    g.source = (::Window) e.xclient.data.l[0];
+    std::vector<Atom> types;
+    if ((e.xclient.data.l[1] & 1) != 0)
+    {
+        // More than three kinds: listed on the source's XdndTypeList.
+        Atom actual = 0;
+        int format = 0;
+        unsigned long count = 0, left = 0;
+        unsigned char* data = nullptr;
+        if (XGetWindowProperty (native->d, g.source, c.xdndTypeList, 0, 1024, False, XA_ATOM, &actual, &format, &count, &left, &data) == Success && data != nullptr)
+        {
+            for (unsigned long i = 0; i < count; ++i) types.push_back (((Atom*) data)[i]);
+            XFree (data);
+        }
+    }
+    else
+        for (int i = 2; i <= 4; ++i) if (e.xclient.data.l[i] != 0) types.push_back ((Atom) e.xclient.data.l[i]);
+    g.hasFiles = std::find (types.begin(), types.end(), c.uriList) != types.end();
+    if (g.hasFiles)
+    {
+        // Asked for at once (JUCE asked on the first move), read when the source answers.
+        g.asked = true;
+        XConvertSelection (native->d, c.xdndSelection, c.uriList, c.dropped, native->win, CurrentTime);
+        XFlush (native->d);
+    }
+}
+
+void LinuxWindow::dragMoved (const void* raw)
+{
+    const auto& e = *(const XEvent*) raw;
+    auto& c = *native->c;
+    auto& g = native->dragged;
+    if ((::Window) e.xclient.data.l[0] != g.source) return;
+    const int rx = (int) ((unsigned long) e.xclient.data.l[2] >> 16), ry = (int) (e.xclient.data.l[2] & 0xffff);
+    int x = 0, y = 0;
+    ::Window child = 0;
+    XTranslateCoordinates (native->d, RootWindow (native->d, DefaultScreen (native->d)), native->win, rx, ry, &x, &y, &child);
+    g.at = { (float) x, (float) y };
+    g.placed = true;
+    const bool taken = g.read && ! g.files.empty() && own.filesDragMove (g.files, g.at);
+    XEvent reply {};
+    reply.xclient.type = ClientMessage;
+    reply.xclient.display = native->d;
+    reply.xclient.window = g.source;
+    reply.xclient.message_type = c.xdndStatus;
+    reply.xclient.format = 32;
+    reply.xclient.data.l[0] = (long) native->win;
+    reply.xclient.data.l[1] = (taken ? 1 : 0) | 2;   // taken; and tell each move
+    reply.xclient.data.l[4] = taken ? (long) c.xdndActionCopy : 0;
+    XSendEvent (native->d, g.source, False, NoEventMask, &reply);
+    XFlush (native->d);
+}
+
+void LinuxWindow::dragLeft()
+{
+    auto& g = native->dragged;
+    if (g.read && ! g.files.empty()) own.filesDragExit (g.files);
+    g = {};
+}
+
+void LinuxWindow::filesArrived()
+{
+    auto& c = *native->c;
+    auto& g = native->dragged;
+    Atom actual = 0;
+    int format = 0;
+    unsigned long count = 0, left = 0;
+    unsigned char* data = nullptr;
+    std::string list;
+    if (XGetWindowProperty (native->d, native->win, c.dropped, 0, 1 << 20, True, AnyPropertyType, &actual, &format, &count, &left, &data) == Success && data != nullptr)
+    {
+        if (format == 8) list.assign ((const char*) data, count);
+        XFree (data);
+    }
+    g.files = filesOf (list);
+    g.read = true;
+    if (g.dropWaiting) { dropNow(); return; }
+    if (g.placed && ! g.files.empty()) own.filesDragMove (g.files, g.at);
+}
+
+void LinuxWindow::dropNow()
+{
+    auto& c = *native->c;
+    auto& g = native->dragged;
+    const auto source = g.source;
+    const bool taken = g.read && ! g.files.empty() && own.filesDropped (g.files, g.at);
+    g = {};
+    if (source == 0) return;
+    XEvent reply {};
+    reply.xclient.type = ClientMessage;
+    reply.xclient.display = native->d;
+    reply.xclient.window = source;
+    reply.xclient.message_type = c.xdndFinished;
+    reply.xclient.format = 32;
+    reply.xclient.data.l[0] = (long) native->win;
+    reply.xclient.data.l[1] = taken ? 1 : 0;
+    reply.xclient.data.l[2] = taken ? (long) c.xdndActionCopy : 0;
+    XSendEvent (native->d, source, False, NoEventMask, &reply);
+    XFlush (native->d);
 }
 
 } // namespace kf::ui

@@ -11,7 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
-- Kalibre's own window on Windows and Linux (0197, layer 6): a Win32 window drawn with Direct2D and DirectWrite, and an X11 window drawn with Cairo and Pango, each taking its system's mouse, wheel, keys and typing as JUCE's did and showing the tip where JUCE put it; the controls' drawing compared with JUCE's on all three systems. Linux's build now also needs libcairo2-dev and libpango1.0-dev. Not used by the app yet.
+- Kalibre's own window on Windows and Linux (0197, layer 6): a Win32 window drawn with Direct2D and DirectWrite, and an X11 window drawn with Cairo and Pango, each taking its system's mouse, wheel, keys, typing and files dragged in (from Explorer, or a file manager) as JUCE's did and showing the tip where JUCE put it; the controls' drawing compared with JUCE's on all three systems. Linux's build now also needs libcairo2-dev and libpango1.0-dev. Not used by the app yet.
 
 - Windows and Linux: Ctrl-A in a list where several can be chosen (the
   browser's, the Plug-in Manager's) chooses every row again, as before

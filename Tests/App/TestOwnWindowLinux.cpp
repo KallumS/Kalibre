@@ -16,6 +16,7 @@
 #include <vector>
 
 // X11's own names last.
+#include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/keysym.h>
 
@@ -207,5 +208,129 @@ TEST ("ui (0197, layer 6): the tip in a window of Kalibre's own on Linux: a wind
         }
     }
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+// Another program dragging files in: a source window of its own, on a
+// connection of its own, answering as a file manager does (XDND, version 5).
+TEST ("ui (0197, layer 6): files dragged from a file manager onto a window of Kalibre's own on Linux go to the view that takes them, as JUCE's peer sent them")
+{
+    std::vector<std::string> log;
+    struct Files : Logged, kf::ui::FileDropTarget
+    {
+        using Logged::Logged;
+        bool interestedInFiles (const std::vector<kf::String>& f) override { return ! f.empty() && f[0].endsWithIgnoreCase (".wav"); }
+        void fileDragEnter (const std::vector<kf::String>&, kf::draw::Point p) override { log.push_back ("enter " + std::to_string ((int) p.x) + "," + std::to_string ((int) p.y)); }
+        void fileDragExit (const std::vector<kf::String>&) override { log.push_back ("left"); }
+        void filesDropped (const std::vector<kf::String>& f, kf::draw::Point p) override
+        {
+            log.push_back ("dropped " + f[0].toStdString() + " " + std::to_string ((int) p.x) + "," + std::to_string ((int) p.y));
+        }
+    };
+    Logged root ("root", log);
+    Files lane ("lane", log);
+    root.add (lane);
+    lane.setBounds ({ 20, 30, 200, 60 });
+    kf::ui::LinuxWindow::Options o;
+    o.frame = { 200, 200, 320, 160 };
+    kf::ui::LinuxWindow xw (root, o);   // never shown
+    if (! xw.isConnected())
+    {
+        std::printf ("    no X server (DISPLAY unset): not tried\n");
+        return;
+    }
+    Display* fm = XOpenDisplay (nullptr);   // the file manager's own connection
+    CHECK (fm != nullptr);
+    if (fm == nullptr) return;
+    const auto target = (::Window) xw.xWindow();
+    const ::Window root0 = RootWindow (fm, DefaultScreen (fm));
+    const ::Window source = XCreateSimpleWindow (fm, root0, 0, 0, 10, 10, 0, 0, 0);
+    auto atom = [&] (const char* n) { return XInternAtom (fm, n, False); };
+    const Atom selection = atom ("XdndSelection"), uriList = atom ("text/uri-list");
+    {
+        Atom actual = 0;
+        int format = 0;
+        unsigned long count = 0, left = 0;
+        unsigned char* data = nullptr;
+        XGetWindowProperty (fm, target, atom ("XdndAware"), 0, 1, False, XA_ATOM, &actual, &format, &count, &left, &data);
+        CHECK (data != nullptr && count == 1 && *(Atom*) data == 5);
+        if (data != nullptr) XFree (data);
+    }
+    XSetSelectionOwner (fm, selection, source, CurrentTime);
+    std::string files = "file:///Music/kick%20drum.wav\r\n";
+    int status = -1, finished = -1;
+    // Each side takes its turn: Kalibre reads its messages, the file manager answers its own.
+    auto turns = [&]
+    {
+        for (int i = 0; i < 6; ++i)
+        {
+            XSync (fm, False);
+            xw.dispatchPending();
+            XSync (fm, False);
+            while (XPending (fm) > 0)
+            {
+                XEvent e;
+                XNextEvent (fm, &e);
+                if (e.type == SelectionRequest)
+                {
+                    const auto& r = e.xselectionrequest;
+                    XChangeProperty (fm, r.requestor, r.property, r.target, 8, PropModeReplace, (const unsigned char*) files.data(), (int) files.size());
+                    XEvent n {};
+                    n.xselection.type = SelectionNotify;
+                    n.xselection.requestor = r.requestor;
+                    n.xselection.selection = r.selection;
+                    n.xselection.target = r.target;
+                    n.xselection.property = r.property;
+                    n.xselection.time = r.time;
+                    XSendEvent (fm, r.requestor, False, NoEventMask, &n);
+                }
+                else if (e.type == ClientMessage && e.xclient.message_type == atom ("XdndStatus")) status = (int) (e.xclient.data.l[1] & 1);
+                else if (e.type == ClientMessage && e.xclient.message_type == atom ("XdndFinished")) finished = (int) (e.xclient.data.l[1] & 1);
+            }
+        }
+    };
+    auto send = [&] (const char* what, long l1, long l2)
+    {
+        XEvent e {};
+        e.xclient.type = ClientMessage;
+        e.xclient.display = fm;
+        e.xclient.window = target;
+        e.xclient.message_type = atom (what);
+        e.xclient.format = 32;
+        e.xclient.data.l[0] = (long) source;
+        e.xclient.data.l[1] = l1;
+        e.xclient.data.l[2] = l2;
+        XSendEvent (fm, target, False, NoEventMask, &e);
+        turns();
+    };
+    auto rootPlace = [&] (int x, int y)
+    {
+        int rx = 0, ry = 0;
+        ::Window child = 0;
+        XTranslateCoordinates (fm, target, root0, x, y, &rx, &ry, &child);
+        return (long) (((unsigned long) rx << 16) | (unsigned long) ry);
+    };
+    send ("XdndEnter", 5L << 24, (long) uriList);
+    send ("XdndPosition", 0, rootPlace (50, 50));
+    CHECK_EQ (status, 1);
+    send ("XdndPosition", 0, rootPlace (300, 150));   // past the lane: nothing takes it
+    CHECK_EQ (status, 0);
+    send ("XdndPosition", 0, rootPlace (60, 55));
+    CHECK_EQ (status, 1);
+    send ("XdndDrop", 0, CurrentTime);
+    CHECK_EQ (finished, 1);
+    kf::messages::runDispatchLoopUntil (20);
+    const std::vector<std::string> want { "enter 30,20", "left", "enter 40,25", "dropped /Music/kick drum.wav 40,25" };
+    CHECK_EQ (log.size(), want.size());
+    for (size_t i = 0; i < std::min (log.size(), want.size()); ++i) CHECK_EQ (log[i], want[i]);
+    // Not a sound: refused.
+    log.clear();
+    files = "file:///Music/notes.txt\r\n";
+    send ("XdndEnter", 5L << 24, (long) uriList);
+    send ("XdndPosition", 0, rootPlace (50, 50));
+    CHECK_EQ (status, 0);
+    send ("XdndLeave", 0, 0);
+    CHECK (log.empty());
+    XDestroyWindow (fm, source);
+    XCloseDisplay (fm);
 }
 #endif

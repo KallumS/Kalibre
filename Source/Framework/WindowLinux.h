@@ -9,8 +9,9 @@
     The X server's messages are read on the message thread: a small thread
     only waits for them to arrive and asks the message thread to read them.
 
-    Not yet: the system's input methods (XIM), files dragged in (XDND) and the
-    screen reader (AT-SPI). docs/framework/ui.md explains it.
+    Files dragged in from other programs by the XDND protocol (a file
+    manager's text/uri-list). Not yet: the system's input methods (XIM) and
+    the screen reader (AT-SPI). docs/framework/ui.md explains it.
 
     No JUCE. Linux only (built where X11, Cairo and Pango's headers are); the
     message thread only.
@@ -51,7 +52,7 @@ public:
     draw::Rect frame() const;
     // The window manager's close button: what's done then; by default, hidden.
     std::function<void()> onClose;
-    unsigned long xWindow() const;   // X11's Window
+    unsigned long xWindow() const;   // X11's Window (files may be dragged onto it: XdndAware)
     void* xDisplay() const;          // X11's Display*
     // Draws what's waiting now, and reads what the X server has sent (a test's).
     void drawNow();
@@ -81,6 +82,11 @@ private:
     Window own;
     std::unique_ptr<Native> native;
     void paintWaiting();
+    void dragEntered (const void* xEvent);
+    void dragMoved (const void* xEvent);
+    void dragLeft();
+    void filesArrived();
+    void dropNow();
 };
 
 } // namespace kf::ui

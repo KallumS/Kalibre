@@ -16,6 +16,8 @@
  #define NOMINMAX
 #endif
 #include <windows.h>
+#include <ole2.h>
+#include <shlobj.h>
 
 #include <cmath>
 
@@ -167,5 +169,108 @@ TEST ("ui (0197, layer 6): the tip in a window of Kalibre's own on Windows: a wi
         s.mouse (WM_LBUTTONUP, 0, 40, 50);
     }
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+namespace
+{
+// What Explorer hands a drop target: files, as CF_HDROP (the test's own, never the clipboard's).
+struct DraggedFiles : IDataObject
+{
+    LONG refs = 1;
+    std::wstring names;   // each ending in 0, the list in another
+    explicit DraggedFiles (std::initializer_list<const wchar_t*> files)
+    {
+        for (auto* f : files) { names += f; names += L'\0'; }
+        names += L'\0';
+    }
+    HRESULT STDMETHODCALLTYPE QueryInterface (REFIID id, void** out) override
+    {
+        if (id == __uuidof (IUnknown) || id == __uuidof (IDataObject)) { *out = static_cast<IDataObject*> (this); AddRef(); return S_OK; }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return (ULONG) InterlockedIncrement (&refs); }
+    ULONG STDMETHODCALLTYPE Release() override { return (ULONG) InterlockedDecrement (&refs); }   // on the test's stack
+    HRESULT STDMETHODCALLTYPE GetData (FORMATETC* f, STGMEDIUM* m) override
+    {
+        if (f->cfFormat != CF_HDROP || ! (f->tymed & TYMED_HGLOBAL)) return DV_E_FORMATETC;
+        const SIZE_T bytes = sizeof (DROPFILES) + names.size() * sizeof (wchar_t);
+        HGLOBAL g = GlobalAlloc (GHND, bytes);
+        auto* d = (DROPFILES*) GlobalLock (g);
+        d->pFiles = sizeof (DROPFILES);
+        d->fWide = TRUE;
+        std::memcpy ((char*) d + sizeof (DROPFILES), names.data(), names.size() * sizeof (wchar_t));
+        GlobalUnlock (g);
+        m->tymed = TYMED_HGLOBAL;
+        m->hGlobal = g;
+        m->pUnkForRelease = nullptr;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetDataHere (FORMATETC*, STGMEDIUM*) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE QueryGetData (FORMATETC* f) override { return f->cfFormat == CF_HDROP ? S_OK : DV_E_FORMATETC; }
+    HRESULT STDMETHODCALLTYPE GetCanonicalFormatEtc (FORMATETC*, FORMATETC* out) override { out->ptd = nullptr; return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE SetData (FORMATETC*, STGMEDIUM*, BOOL) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE EnumFormatEtc (DWORD, IEnumFORMATETC**) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE DAdvise (FORMATETC*, DWORD, IAdviseSink*, DWORD*) override { return OLE_E_ADVISENOTSUPPORTED; }
+    HRESULT STDMETHODCALLTYPE DUnadvise (DWORD) override { return OLE_E_ADVISENOTSUPPORTED; }
+    HRESULT STDMETHODCALLTYPE EnumDAdvise (IEnumSTATDATA**) override { return OLE_E_ADVISENOTSUPPORTED; }
+};
+} // namespace
+
+TEST ("ui (0197, layer 6): files dragged from Explorer onto a window of Kalibre's own on Windows go to the view that takes them, as JUCE's peer sent them")
+{
+    std::vector<std::string> log;
+    struct Files : Logged, kf::ui::FileDropTarget
+    {
+        using Logged::Logged;
+        bool interestedInFiles (const std::vector<kf::String>& f) override { return ! f.empty() && f[0].endsWithIgnoreCase (".wav"); }
+        void fileDragEnter (const std::vector<kf::String>&, kf::draw::Point p) override { log.push_back ("enter " + std::to_string ((int) p.x) + "," + std::to_string ((int) p.y)); }
+        void fileDragExit (const std::vector<kf::String>&) override { log.push_back ("left"); }
+        void filesDropped (const std::vector<kf::String>& f, kf::draw::Point p) override
+        {
+            log.push_back ("dropped " + f[0].toStdString() + " " + std::to_string ((int) p.x) + "," + std::to_string ((int) p.y));
+        }
+    };
+    Logged root ("root", log);
+    Files lane ("lane", log);
+    root.add (lane);
+    lane.setBounds ({ 20, 30, 200, 60 });
+    kf::ui::WindowsWindow::Options o;
+    o.frame = { 200, 200, 320, 160 };
+    kf::ui::WindowsWindow win (root, o);   // never shown
+    auto* target = (IDropTarget*) win.dropTarget();
+    CHECK (target != nullptr);
+    if (target == nullptr) return;
+    const float s = win.scale();
+    auto at = [&] (float x, float y)
+    {
+        POINT p { (LONG) std::lround (x * s), (LONG) std::lround (y * s) };
+        ClientToScreen ((HWND) win.hwnd(), &p);
+        return POINTL { p.x, p.y };
+    };
+    DraggedFiles kick { L"C:\\Music\\kick.wav" };
+    DWORD effect = DROPEFFECT_COPY;
+    CHECK (SUCCEEDED (target->DragEnter (&kick, 0, at (50, 50), &effect)));
+    CHECK_EQ (effect, (DWORD) DROPEFFECT_COPY);
+    effect = DROPEFFECT_COPY;
+    target->DragOver (0, at (300, 150), &effect);   // past the lane: nothing takes it
+    CHECK_EQ (effect, (DWORD) DROPEFFECT_NONE);
+    effect = DROPEFFECT_COPY;
+    target->DragOver (0, at (60, 55), &effect);
+    CHECK_EQ (effect, (DWORD) DROPEFFECT_COPY);
+    effect = DROPEFFECT_COPY;
+    target->Drop (&kick, 0, at (60, 55), &effect);
+    CHECK_EQ (effect, (DWORD) DROPEFFECT_COPY);
+    kf::messages::runDispatchLoopUntil (20);
+    const std::vector<std::string> want { "enter 30,20", "left", "enter 40,25", "dropped C:\\Music\\kick.wav 40,25" };
+    CHECK_EQ (log.size(), want.size());
+    for (size_t i = 0; i < std::min (log.size(), want.size()); ++i) CHECK_EQ (log[i], want[i]);
+    // Not a sound: refused.
+    log.clear();
+    DraggedFiles notes { L"C:\\Music\\notes.txt" };
+    effect = DROPEFFECT_COPY;
+    target->DragEnter (&notes, 0, at (50, 50), &effect);
+    CHECK_EQ (effect, (DWORD) DROPEFFECT_NONE);
+    target->DragLeave();
+    CHECK (log.empty());
 }
 #endif

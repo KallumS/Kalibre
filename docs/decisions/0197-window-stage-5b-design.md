@@ -405,6 +405,7 @@ for the music (0002). Only what makes it.
   for the mouse, the wheel's size (Windows half of 120 over 256 a notch,
   Linux 50/256), keys and typing, and put the tip where JUCE did. Tested
   by sending each system's own events to a window never shown; the
-  controls' drawing compared with JUCE's on all three. Not yet on Windows
-  and Linux: input methods, files dragged in, the screen reader. Their
+  controls' drawing compared with JUCE's on all three. Files dragged in:
+  OLE's drop target on Windows, the XDND protocol on Linux. Not yet on
+  Windows and Linux: input methods and the screen reader. Their
   tests only build and run on CI. Next: those, then layer 7.

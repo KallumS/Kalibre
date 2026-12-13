@@ -251,8 +251,10 @@ Layer 2 gives the views their own kind (`kf::ui`):
   type nothing, `WM_CHAR` for those that do, a number pad's digits by
   their scan code; with Ctrl or Alt the key's own character) and typing
   (a text box with the keys takes the characters first). Its tip is a
-  window of its own placed by JUCE's rules. Not yet: the system's input
-  methods, files dragged in, the screen reader.
+  window of its own placed by JUCE's rules. Files dragged in from Explorer
+  come through OLE (`IDropTarget`, `CF_HDROP`) to the view that takes them,
+  as JUCE's peer sent them. Not yet: the system's input methods, the
+  screen reader.
 - `kf::ui::LinuxWindow` (layer 6, `Source/Framework/WindowLinux.*`): Linux's
   half, an X11 window kept as a Cairo picture (`kf::draw::CairoCanvas`),
   told of the mouse (buttons 1 to 3 and the side buttons; the wheel's
@@ -260,8 +262,10 @@ Layer 2 gives the views their own kind (`kf::ui`):
   capitals, Ctrl as Command) and typing. A small thread only waits for the
   X server's messages; the message thread reads them. Its tip is a window
   the window manager leaves alone, placed by JUCE's rules. Built where
-  X11, Cairo and Pango's headers are (`KF_HAS_OWN_WINDOW_LINUX`). Not yet:
-  input methods (XIM), files dragged in (XDND), the screen reader (AT-SPI).
+  X11, Cairo and Pango's headers are (`KF_HAS_OWN_WINDOW_LINUX`). Files
+  dragged in from a file manager come by the XDND protocol (`XdndAware`
+  5; the `text/uri-list` asked for on entering, the moves answered, the
+  drop finished). Not yet: input methods (XIM), the screen reader (AT-SPI).
 - `kf::ui::MacWindow` (layer 6, `Source/Framework/WindowMac.*`): the Mac's
   half, an `NSWindow` whose view draws with the Mac's own drawing
   (`kf::draw::MacCanvas`) and tells the window of the mouse (left, right
@@ -542,6 +546,7 @@ they moved.
 | The Mac's own window takes the Mac's events to the views: clicks (with Shift), drags, right-clicks, the wheel's size, keys typed by the system, the arrows, Command-A before the menu bar, Japanese composed and set, the caret's place for the system | app test "ui (0197, layer 6): a window of Kalibre's own on the Mac takes the Mac's mouse, wheel, keys and typing..." (AppKit's own events, the window never shown) | JUCE's NSView peer | passes |
 | Windows' own window takes Windows' messages to the views: clicks (with Shift), drags, right-clicks, the wheel's size (60/256 a notch), characters typed, the arrows, Ctrl-A; what it keeps is Windows' own drawing; its tip's window | app tests "ui (0197, layer 6): a window of Kalibre's own on Windows ...", "... the tip in a window of Kalibre's own on Windows ..." (SendMessage, the window never shown) | JUCE's HWND peer | checked by CI's Windows |
 | Linux's own window takes X11's events to the views: clicks (with Shift), drags, right-clicks, the wheel's size (50/256 a notch), keys typed, the arrows, Ctrl-A; what it keeps is Linux's own drawing; its tip's window | app tests "ui (0197, layer 6): a window of Kalibre's own on Linux ...", "... the tip in a window of Kalibre's own on Linux ..." (XSendEvent under xvfb, the window never shown) | JUCE's X11 peer | checked by CI's Linux |
+| Files dragged in on Windows and Linux go to the view that takes them: entered, left past it, entered again, dropped; a file not taken refused | app tests "ui (0197, layer 6): files dragged from Explorer onto a window of Kalibre's own on Windows ..." (OLE's `IDropTarget` told directly), "... from a file manager onto a window of Kalibre's own on Linux ..." (a source window on a connection of its own, XDND step for step) | JUCE's peers | checked by CI |
 | The Mac's own window draws its views as the Mac's own drawing does | the same app test | n/a | 0 pixels apart (within the display's colour matching) |
 | The tip shows as JUCE's TooltipWindow showed it: after 600 ms at rest, not where pressed, gone on a press, the wheel or leaving, the next at once | core test "window (0197, layer 6): the tip shows as JUCE's TooltipWindow showed it..." | JUCE's TooltipWindow::timerCallback, read | passes |
 | The tip on the Mac: beside the pointer where JUCE put it, the same size, drawn as the theme's | app test "ui (0197, layer 6): the tip in a window of Kalibre's own on the Mac..." | JUCE's TooltipWindow, the theme's drawTooltip | same size and place; 0.9% of pixels far apart (the words' edges) |

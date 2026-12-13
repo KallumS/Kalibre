@@ -23,6 +23,8 @@
 #endif
 #include <windows.h>
 #include <windowsx.h>
+#include <ole2.h>
+#include <shellapi.h>
 #include <d2d1.h>
 #include <wrl/client.h>
 
@@ -33,6 +35,8 @@
 
 #pragma comment (lib, "user32.lib")
 #pragma comment (lib, "gdi32.lib")
+#pragma comment (lib, "ole32.lib")
+#pragma comment (lib, "shell32.lib")
 
 using Microsoft::WRL::ComPtr;
 
@@ -199,6 +203,86 @@ LRESULT CALLBACK tipProc (HWND h, UINT message, WPARAM w, LPARAM l)
     return DefWindowProcW (h, message, w, l);
 }
 
+// The files in what's dragged (CF_HDROP), as JUCE's peer read them.
+std::vector<String> filesIn (IDataObject* d)
+{
+    std::vector<String> out;
+    if (d == nullptr) return out;
+    FORMATETC format { CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
+    STGMEDIUM medium {};
+    if (FAILED (d->GetData (&format, &medium))) return out;
+    if (auto drop = (HDROP) GlobalLock (medium.hGlobal))
+    {
+        const UINT count = DragQueryFileW (drop, 0xffffffff, nullptr, 0);
+        for (UINT i = 0; i < count; ++i)
+        {
+            std::wstring name (DragQueryFileW (drop, i, nullptr, 0) + 1, L'\0');
+            DragQueryFileW (drop, i, name.data(), (UINT) name.size());
+            name.resize (wcslen (name.c_str()));
+            const int n = WideCharToMultiByte (CP_UTF8, 0, name.data(), (int) name.size(), nullptr, 0, nullptr, nullptr);
+            std::string u ((size_t) n, '\0');
+            WideCharToMultiByte (CP_UTF8, 0, name.data(), (int) name.size(), u.data(), n, nullptr, nullptr);
+            out.push_back (String (u));
+        }
+        GlobalUnlock (medium.hGlobal);
+    }
+    ReleaseStgMedium (&medium);
+    return out;
+}
+
+// Files dragged in from Explorer: OLE's drop target, telling the window as JUCE's peer told it.
+struct FileDrop : IDropTarget
+{
+    WindowsWindow* owner = nullptr;
+    LONG refs = 1;
+    std::vector<String> files;
+
+    HRESULT STDMETHODCALLTYPE QueryInterface (REFIID id, void** out) override
+    {
+        if (id == __uuidof (IUnknown) || id == __uuidof (IDropTarget)) { *out = static_cast<IDropTarget*> (this); AddRef(); return S_OK; }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return (ULONG) InterlockedIncrement (&refs); }
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        const auto r = InterlockedDecrement (&refs);
+        if (r == 0) delete this;
+        return (ULONG) r;
+    }
+    draw::Point local (POINTL p) const
+    {
+        POINT at { p.x, p.y };
+        if (owner->hwnd() != nullptr) ScreenToClient ((HWND) owner->hwnd(), &at);
+        return { (float) at.x / owner->scale(), (float) at.y / owner->scale() };
+    }
+    HRESULT STDMETHODCALLTYPE DragEnter (IDataObject* d, DWORD keys, POINTL p, DWORD* effect) override
+    {
+        files = filesIn (d);
+        return DragOver (keys, p, effect);
+    }
+    HRESULT STDMETHODCALLTYPE DragOver (DWORD, POINTL p, DWORD* effect) override
+    {
+        const bool taken = ! files.empty() && owner->window().filesDragMove (files, local (p));
+        *effect = taken ? DROPEFFECT_COPY : DROPEFFECT_NONE;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE DragLeave() override
+    {
+        if (! files.empty()) owner->window().filesDragExit (files);
+        files.clear();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE Drop (IDataObject* d, DWORD, POINTL p, DWORD* effect) override
+    {
+        if (files.empty()) files = filesIn (d);
+        const bool taken = ! files.empty() && owner->window().filesDropped (files, local (p));
+        *effect = taken ? DROPEFFECT_COPY : DROPEFFECT_NONE;
+        files.clear();
+        return S_OK;
+    }
+};
+
 constexpr const wchar_t* windowClass = L"KalibreOwnWindow";
 constexpr const wchar_t* tipClass = L"KalibreOwnTip";
 
@@ -247,6 +331,8 @@ struct WindowsWindow::Native
     char16_t highSurrogate = 0;
     HWND tip = nullptr;
     TipState tipState;
+    FileDrop* drop = nullptr;
+    bool ole = false;
     struct Frames : Timer
     {
         WindowsWindow* owner = nullptr;
@@ -313,6 +399,11 @@ WindowsWindow::WindowsWindow (View& content, Options o) : own (content), native 
     {
         if (const UINT dpi = GetDpiForWindow (native->h); dpi > 0) native->scale = (float) dpi / 96.0f;
         setFrame (o.frame);
+        // Files dragged in (OLE, as JUCE's peer: the message thread's apartment).
+        native->ole = SUCCEEDED (OleInitialize (nullptr));
+        native->drop = new FileDrop();
+        native->drop->owner = this;
+        RegisterDragDrop (native->h, native->drop);
     }
     const int pw = (int) std::lround (o.frame.w * native->scale), ph = (int) std::lround (o.frame.h * native->scale);
     native->sizeTo (pw, ph);
@@ -327,6 +418,12 @@ WindowsWindow::~WindowsWindow()
     framesWanted (false);
     own.setSystem (nullptr);
     if (native->tip != nullptr) DestroyWindow (native->tip);
+    if (native->drop != nullptr)
+    {
+        if (native->h != nullptr) RevokeDragDrop (native->h);
+        native->drop->Release();
+    }
+    if (native->ole) OleUninitialize();
     if (native->h != nullptr)
     {
         SetWindowLongPtrW (native->h, GWLP_USERDATA, 0);
@@ -335,6 +432,7 @@ WindowsWindow::~WindowsWindow()
 }
 
 void* WindowsWindow::hwnd() const { return native->h; }
+void* WindowsWindow::dropTarget() const { return static_cast<IDropTarget*> (native->drop); }
 float WindowsWindow::scale() const { return native->scale; }
 void* WindowsWindow::tipWindow() const { return native->tip != nullptr && IsWindowVisible (native->tip) ? native->tip : nullptr; }
 
