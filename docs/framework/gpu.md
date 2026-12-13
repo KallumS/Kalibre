@@ -100,6 +100,7 @@ are pointed at each step's first shape.
 | Windows: the views never draw on the card | No Direct3D 11 card (`makeRenderer` fell back to WARP, `onCard()` false), or 4x multisampling refused | Core test "gpu (0196" prints "drawn by ..." with the renderer's name |
 | Windows: a frame drawn by JUCE now and then | The card was lost (driver update, reset): the renderer starts again | Nothing: the next frame is the card's |
 | Linux: the views never draw on the card | No `libEGL.so.1` or Mesa's EGL (`libegl1`, `libegl-mesa0`), no OpenGL 3.3 core, or the card is Mesa's software (`onCard()` false) | Core test "gpu (0196" prints "drawn by OpenGL (...)" with the card's name; an OpenGL shader that won't compile is written to stderr |
+| Linux: a shape spills a pixel past where it's clipped | Mesa's software OpenGL applied the scissor to the pixel left of it (half its samples) | The shaders discard what's outside the step's clip (`clip` uniform); core test "gpu (0196, layer 3) ... inside its clip only" |
 | Linux: a dialog or another OpenGL view draws wrongly after the card drew | The renderer left its context current | It puts back what was current after each frame; check `restore()` |
 | The plug-in tests crash after a build change | `enable_language(OBJCXX)` in CMake changed how the test plug-ins built | Leave it out: `GpuMetal.mm` compiles as C++ by its extension |
 
@@ -110,7 +111,8 @@ are pointed at each step's first shape.
 | Whole-pixel rectangles, half-covered pixels, see-through colours, clipping | core test "gpu (0196, layer 3): ... exactly", every renderer | as drawn | exactly the same values (Metal and OpenGL on the Mac) |
 | Text pictures: where, which way up, see-through | core test "gpu (0196, layer 5): a text picture lands ...", every renderer | as made | pixel for pixel (Metal and OpenGL on the Mac) |
 | Rounded rectangles, ellipses, lines, filled paths (crossing ones too) | core test "gpu (0196, layer 3): rounded rectangles ..." | as drawn | covered where they should be, edges smoothed |
-| The piano roll, the arrangement, the meters | app test "draw (0196, layer 3)": card against JUCE's software | the pictures | Metal, and OpenGL on the Mac: 0.07%, 0.001% and 0% of pixels more than 8 of 255 apart; the most 16, 22 and 2 |
+| The piano roll, the arrangement, the meters | app test "draw (0196, layer 3)": card against JUCE's software | the pictures | Metal, and OpenGL on the Mac: 0.07%, 0.001% and 0% of pixels more than 8 of 255 apart; the most 16, 22 and 2. Direct3D 11 on CI's Windows: 0.066%, 0.001%, 0%; the most 15, 22, 3 |
+| The same core tests on Windows and Linux | core tests "gpu (0196" on CI, `KALIBRE_EXPECT_CARD=on` | as drawn | Direct3D 11 on CI's Windows: pass. Mesa's software OpenGL (llvmpipe) on CI's Linux: a scissored shape spilt half a pixel left of the scissor; the OpenGL shaders now cut to the clip themselves |
 | Their app tests with every frame on the card | the piano roll, arrangement, meters, tools, window and pictures tests with `KALIBRE_CARD_DRAWING=on KALIBRE_CARD_FROM=0` | pass | pass |
 | Speed on screen (5,000 tracks, a 100,000-note clip) | `KalibreBench --screen` | 1.5 / 229 / 4.7 ms a frame | 2.2 / **27** / 4.9 ms |
 

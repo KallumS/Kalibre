@@ -98,4 +98,19 @@ X11/Wayland, with accessibility from the start) gets its own record once
   The picture is copied back rather than shown by Metal itself, so the
   views' children (the track headers) and everything over them stay as
   they are; a layer of Metal's own in the window is 5b's.
-
+- Layer 4 (13 December): Direct3D 11 on Windows (`GpuD3D11.cpp`), the
+  same shaders in HLSL and the same steps; Windows' software Direct3D
+  (WARP) where there's no card, for the tests, with `onCard()` false so
+  the app draws with JUCE there. On CI's Windows the core tests pass and
+  the views are within the edges' smoothing of JUCE's: 0.066%, 0.001% and
+  0% of pixels more than 8 of 255 apart, the most 15, 22 and 3, as the
+  Mac's.
+- Layer 5 (13 December): OpenGL 3.3 on Linux (`GpuOpenGL.cpp`), through
+  EGL opened when needed (the desktop's display, or Mesa's surfaceless one
+  without a desktop), no OpenGL headers or link. The Mac builds it too,
+  through CGL, so its tests draw with Metal and OpenGL, and
+  `KALIBRE_CARD_RENDERER=opengl` draws the real views with it: the same
+  numbers as Metal's. A new test, text pictures land the right way up.
+  CI's Linux (Mesa's software OpenGL) let a scissored shape into the pixel
+  left of the scissor; the shaders cut to the clip themselves. CI sets
+  `KALIBRE_EXPECT_CARD=on`, so a renderer that doesn't start fails.

@@ -165,6 +165,7 @@ void main()
 
 const char* const shapeFragmentSource = R"(#version 330 core
 uniform vec2 size;
+uniform vec4 clip;   // x0, y0, x1, y1 from the top: the scissor's, kept exactly here too
 uniform sampler2D picture;
 flat in vec4 vQuad;
 flat in vec4 vShape;
@@ -195,6 +196,9 @@ void main()
 {
     // OpenGL counts rows from the bottom; the shapes are from the top.
     vec2 p = vec2 (gl_FragCoord.x, size.y - gl_FragCoord.y);
+    // Mesa's software OpenGL let a scissored shape into the pixel left of the
+    // scissor (half of its samples, CI's Linux): cut here too, exactly.
+    if (p.x < clip.x || p.y < clip.y || p.x > clip.z || p.y > clip.w) discard;
     float corner = vCornerThickness.x, thickness = vCornerThickness.y;
     float cover = 0.0;
     if (vKind == 0u) cover = span (p.x, vShape.x, vShape.z) * span (p.y, vShape.y, vShape.w);
@@ -227,6 +231,12 @@ uniform vec2 size;
 void main() { gl_Position = vec4 (point.x / size.x * 2.0 - 1.0, 1.0 - point.y / size.y * 2.0, 0.0, 1.0); }
 )";
 
+// The paths' counting pass: no colour written, every fragment kept (the stencil counts it).
+const char* const countFragmentSource = R"(#version 330 core
+layout (location = 0) out vec4 result;
+void main() { result = vec4 (0.0); }
+)";
+
 const char* const coverVertexSource = R"(#version 330 core
 uniform vec2 size;
 uniform vec4 rect;
@@ -239,9 +249,16 @@ void main()
 )";
 
 const char* const coverFragmentSource = R"(#version 330 core
+uniform vec2 size;
 uniform vec4 colour;
+uniform vec4 clip;
 layout (location = 0) out vec4 result;
-void main() { result = colour; }
+void main()
+{
+    vec2 p = vec2 (gl_FragCoord.x, size.y - gl_FragCoord.y);
+    if (p.x < clip.x || p.y < clip.y || p.x > clip.z || p.y > clip.w) discard;
+    result = colour;
+}
 )";
 
 constexpr gl::Sizei samples = 4;
@@ -449,7 +466,7 @@ private:
     std::string description = "OpenGL";
     bool hardware = true;
     gl::Uint shapeProgram = 0, pathProgram = 0, coverProgram = 0;
-    gl::Int shapeSize = -1, shapePicture = -1, pathSize = -1, coverSize = -1, coverRect = -1, coverColour = -1;
+    gl::Int shapeSize = -1, shapePicture = -1, shapeClip = -1, pathSize = -1, coverSize = -1, coverRect = -1, coverColour = -1, coverClip = -1;
     gl::Uint shapeArray = 0, pathArray = 0, emptyArray = 0, shapeBuffer = 0, pointBuffer = 0, blank = 0;
     gl::Uint multiFramebuffer = 0, multiColour = 0, multiStencil = 0, resolvedFramebuffer = 0, resolvedColour = 0;
     int targetWidth = 0, targetHeight = 0;
@@ -507,11 +524,13 @@ private:
         if (most < samples) return false;
 
         shapeProgram = program (shapeVertexSource, shapeFragmentSource);
-        pathProgram = program (pathVertexSource, coverFragmentSource);   // its colour is never written
+        pathProgram = program (pathVertexSource, countFragmentSource);
         coverProgram = program (coverVertexSource, coverFragmentSource);
         if (shapeProgram == 0 || pathProgram == 0 || coverProgram == 0) return false;
         shapeSize = f.GetUniformLocation (shapeProgram, "size");
         shapePicture = f.GetUniformLocation (shapeProgram, "picture");
+        shapeClip = f.GetUniformLocation (shapeProgram, "clip");
+        coverClip = f.GetUniformLocation (coverProgram, "clip");
         pathSize = f.GetUniformLocation (pathProgram, "size");
         coverSize = f.GetUniformLocation (coverProgram, "size");
         coverRect = f.GetUniformLocation (coverProgram, "rect");
@@ -594,6 +613,7 @@ private:
                 f.UseProgram (shapeProgram);
                 f.Uniform2f (shapeSize, (float) w, (float) h);
                 f.Uniform1i (shapePicture, 0);
+                f.Uniform4f (shapeClip, (float) x0, (float) y0, (float) x1, (float) y1);
                 f.BindTexture (gl::TEXTURE_2D, step.picture > 0 ? textureFor (*b.pictures[step.picture - 1]) : blank);
                 f.BindVertexArray (shapeArray);
                 f.BindBuffer (gl::ARRAY_BUFFER, shapeBuffer);
@@ -620,6 +640,7 @@ private:
                 f.Uniform2f (coverSize, (float) w, (float) h);
                 f.Uniform4f (coverRect, step.cover[0], step.cover[1], step.cover[2], step.cover[3]);
                 f.Uniform4f (coverColour, step.colour[0], step.colour[1], step.colour[2], step.colour[3]);
+                f.Uniform4f (coverClip, (float) x0, (float) y0, (float) x1, (float) y1);
                 f.BindVertexArray (emptyArray);
                 f.DrawArrays (gl::TRIANGLES, 0, 6);
             }

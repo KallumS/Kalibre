@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Linux's card drawing cuts shapes exactly to where they're clipped: Mesa's
+  software OpenGL let them half a pixel past it (CI's Linux, 0196 layer 5);
+  on Windows the tests name the graphics card that drew.
 - Linux draws the heavy views on the graphics card too, with OpenGL 3.3
   (stage 5, layer 5, 0196), still off unless `KALIBRE_CARD_DRAWING=on`;
   the Mac builds the same OpenGL drawing for its tests, and they now check

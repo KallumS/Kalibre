@@ -14,14 +14,17 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <d3dcompiler.h>
+#include <dxgi.h>
 #include <wrl/client.h>
 
 #include <algorithm>
 #include <cstring>
+#include <string>
 #include <unordered_map>
 
 #pragma comment (lib, "d3d11.lib")
 #pragma comment (lib, "d3dcompiler.lib")
+#pragma comment (lib, "dxgi.lib")
 
 namespace kf::gpu
 {
@@ -138,6 +141,19 @@ public:
         if (hr == E_INVALIDARG)   // Windows without Direct3D 11.1: ask for 11.0 alone
             hr = D3D11CreateDevice (nullptr, type, nullptr, flags, levels + 1, 1, D3D11_SDK_VERSION, &device, nullptr, &context);
         if (FAILED (hr)) return false;
+        // The card's own name, for the tests' and logs' "drawn by".
+        description = warp ? "Direct3D 11 (Windows' software drawing, WARP)" : "Direct3D 11";
+        {
+            ComPtr<IDXGIDevice> dxgi;
+            ComPtr<IDXGIAdapter> adapter;
+            DXGI_ADAPTER_DESC desc {};
+            if (SUCCEEDED (device.As (&dxgi)) && SUCCEEDED (dxgi->GetAdapter (&adapter)) && SUCCEEDED (adapter->GetDesc (&desc)))
+            {
+                char name[256] {};
+                WideCharToMultiByte (CP_UTF8, 0, desc.Description, -1, name, (int) sizeof name - 1, nullptr, nullptr);
+                description += std::string (" (") + name + ")";
+            }
+        }
 
         UINT quality = 0;
         if (FAILED (device->CheckMultisampleQualityLevels (colourFormat, samples, &quality)) || quality == 0) return false;
@@ -228,7 +244,7 @@ public:
         return true;
     }
 
-    const char* name() const override { return warp ? "Direct3D 11 (Windows' software drawing, WARP)" : "Direct3D 11"; }
+    const char* name() const override { return description.c_str(); }
     bool onCard() const override { return ! warp; }
 
     bool render (const Batch& b, Pixels& out) override
@@ -328,6 +344,7 @@ public:
 private:
     bool warp;
     bool lost = false;
+    std::string description;
     ComPtr<ID3D11Device> device;
     ComPtr<ID3D11DeviceContext> context;
     ComPtr<ID3D11VertexShader> shapeVS, pathVS, coverVS;
