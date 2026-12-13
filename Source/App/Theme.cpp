@@ -5,6 +5,9 @@
 #include "DrawJuce.h"
 #include "UiJuce.h"
 #include "PluginClip.h"
+#if JUCE_MAC
+ #include "WindowMac.h"
+#endif
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -414,6 +417,13 @@ LookAndFeel::LookAndFeel()
     };
     static SystemClip clip;
     kf::ui::setClipboard (&clip);
+   #if JUCE_MAC
+    // A window of Kalibre's own shows its menus as Kalibre's other menus are shown (0197 layer 6).
+    kf::ui::MacWindow::setMenuShower ([] (const kf::ui::Menu& menu, kf::draw::Rect area, const kf::ui::MenuShape&, std::function<void (int)> answer)
+    {
+        uikf::showAt (menu, juce::Rectangle<float> (area.x, area.y, area.w, area.h).getSmallestIntegerContainer(), std::move (answer));
+    });
+   #endif
 }
 
 LookAndFeel::~LookAndFeel()

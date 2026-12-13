@@ -22,7 +22,7 @@ slider's value, a track's name).
 **Code:** `Source/Framework/Ui.*`, `Source/Framework/Menu.*`,
 `Source/Framework/Question.*`, `Source/Framework/FilePanel.h`,
 `Source/Framework/Controls.*`, `Source/Framework/TextBox.*`,
-`Source/Framework/Window.*` (no JUCE),
+`Source/Framework/Window.*`, `Source/Framework/WindowMac.*` (no JUCE),
 `Source/App/UiJuce.*` (the bridge to JUCE's windows), `Source/App/MenusMac.mm`
 (the Mac's own menus); the counting in `tools/juce_uses.py --ui`, the measures in
 `tools/Bench.cpp` (`uiTimes`) · **Tests:** `Tests/Framework/TestUi.cpp`,
@@ -239,8 +239,23 @@ Layer 2 gives the views their own kind (`kf::ui`):
   view, or what holds it), away from what's greyed, hidden or taken out.
   A label's box typed into shows over it and closes as JUCE's Label's
   editor. The system's half, `kf::ui::WindowSystem`, draws it and tells
-  it of the mouse and keys: none yet (the Mac's next); the core tests
-  drive it with none.
+  it of the mouse and keys; the core tests drive it with none.
+- `kf::ui::MacWindow` (layer 6, `Source/Framework/WindowMac.*`): the Mac's
+  half, an `NSWindow` whose view draws with the Mac's own drawing
+  (`kf::draw::MacCanvas`) and tells the window of the mouse (left, right
+  and other buttons, drags, the wheel sized as JUCE's: a notch 10/256, a
+  trackpad's 0.5/256 a point; a pinch), the keys (by their characters,
+  letters in capitals, the arrows, pages, F-keys and the number pad in
+  Kalibre's codes; Command keys to the views before the menu bar) and
+  the system's typing (`NSTextInputClient`: when a text box has the keys
+  and no Command or Ctrl is held, the system types first: accents held,
+  Japanese, Chinese and Korean composed in place and underlined, then
+  set; where its caret is, for the system's list of choices). Its menus
+  are shown by the app (`MacWindow::setMenuShower`: Kalibre's menus, as
+  everywhere else). Titled, closable, resizable, full screen; shown
+  without taking the keys unless asked. Not yet: a screen reader's view
+  of it, drag and drop, the tip; nothing uses it yet (layer 7 switches
+  windows over).
 
 ## How to use it
 
@@ -457,6 +472,9 @@ they moved.
 | The keys in a window of Kalibre's own: on a click, to the parents, Tab's order, away from what's greyed, hidden or gone | core test "window (0197, layer 6): the keys go where JUCE sends them..." (JUCE's rules from its code: `grabKeyboardFocusInternal`, `FocusHelpers`, `handleKeyPress`) | JUCE's | the same rules |
 | A window of Kalibre's own draws its views as JUCE draws a tree: each in place, clipped, the hidden not, only the part asked; a part drawn again in the window's places | core test "window (0197, layer 6): drawn as JUCE draws a component's tree..." | `Component::paintEntireComponent` | the same order and clips |
 | A label's box typed into, in a window of Kalibre's own: over it, its words chosen, Return, Escape, a click elsewhere | core test "window (0197, layer 6): a label typed into shows its box over it..." | `Label`'s editor | the same |
+| The Mac's own window takes the Mac's events to the views: clicks (with Shift), drags, right-clicks, the wheel's size, keys typed by the system, the arrows, Command-A before the menu bar, Japanese composed and set, the caret's place for the system | app test "ui (0197, layer 6): a window of Kalibre's own on the Mac takes the Mac's mouse, wheel, keys and typing..." (AppKit's own events, the window never shown) | JUCE's NSView peer | passes |
+| The Mac's own window draws its views as the Mac's own drawing does | the same app test | n/a | 0 pixels apart (within the display's colour matching) |
+| Not yet in the Mac's own window | a screen reader's view, drag and drop, the tip, the question window | JUCE's | still JUCE's: nothing uses the window yet |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
 ## Measures
@@ -507,7 +525,8 @@ typed 0.078 ms, JUCE's 0.102 ms.
 
 - 13 December 2026: layer 6 begun: `kf::ui::Window`, a window's half
   that's the same on every system, held to JUCE's mouse rules event for
-  event; the system's half next. And the carrier's `hitTest` follows
+  event; then the Mac's half, `kf::ui::MacWindow`, and the Mac's own
+  drawing, `kf::draw::MacCanvas`. And the carrier's `hitTest` follows
   JUCE's for a view that lets clicks through (a track's name had caught
   them since layer 5).
 - 13 December 2026: layer 5: `kf::ui::TextBox` (JUCE's `TextEditor`'s

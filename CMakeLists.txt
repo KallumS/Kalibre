@@ -192,6 +192,10 @@ if(APPLE)
     # and they crashed ("own hosting: parameters ...").
     target_sources(KalibreFramework PRIVATE Source/Framework/GpuMetal.mm)
     set_source_files_properties(Source/Framework/GpuMetal.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    # Kalibre's own window on the Mac (0197 layer 6): Core Graphics, Core Text and AppKit.
+    target_sources(KalibreFramework PRIVATE Source/Framework/DrawMac.mm Source/Framework/WindowMac.mm)
+    set_source_files_properties(Source/Framework/WindowMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    target_link_libraries(KalibreFramework PUBLIC "-framework CoreGraphics" "-framework CoreText")
     target_link_libraries(KalibreFramework PUBLIC "-framework Metal")
     # kf::gpu's OpenGL renderer (layer 5), Linux's own, built here too for its tests.
     target_sources(KalibreFramework PRIVATE Source/Framework/GpuOpenGL.cpp)

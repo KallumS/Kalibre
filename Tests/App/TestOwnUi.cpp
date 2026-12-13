@@ -2561,3 +2561,98 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own sends the mouse where JUCE'
         }
     window.removeFromDesktop();
 }
+
+#if JUCE_MAC
+#include "DrawMac.h"
+
+// Kalibre's controls in a window of its own, drawn by the Mac's own drawing
+// (kf::draw::MacCanvas) and by JUCE's (its CoreGraphics image), side by side.
+TEST ("draw (0197, layer 6): the Mac's own drawing draws Kalibre's controls, in a window of Kalibre's own, as JUCE's drawing did")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        struct Ground : kf::ui::View
+        {
+            void paint (kf::draw::Canvas& c) override { c.setColour (kf::draw::Colour (theme::ground.getARGB())); c.fillAll(); }
+        } root;
+        theme::HouseButton play ("Play"), loop ("Loop");
+        theme::Slider fader (theme::Slider::LinearVertical, theme::Slider::TextBoxBelow), knob (theme::Slider::RotaryVerticalDrag, theme::Slider::NoTextBox);
+        theme::Label name ({}, "Delay (ms):");
+        theme::TextBox search;
+        theme::ComboBox list;
+        loop.setClickingTogglesState (true);
+        loop.setToggleState (true, dontSendNotification);
+        fader.setRange (-60, 6, 0.1);
+        fader.setValue (-12);
+        knob.setRange (0, 1, 0);
+        knob.setValue (0.3);
+        search.setTextToShowWhenEmpty ("Search", Colours::grey);
+        list.addItem ("Timecode 25", 1);
+        list.setSelectedId (1, dontSendNotification);
+        for (kf::ui::View* v : std::initializer_list<kf::ui::View*> { &play, &loop, &fader, &knob, &name, &search, &list })
+        {
+            v->setVisible (true);
+            root.add (*v);
+        }
+        play.setBounds (kf::draw::Rect { 10, 10, 80, 28 });
+        loop.setBounds (kf::draw::Rect { 100, 10, 80, 28 });
+        fader.setBounds (kf::draw::Rect { 200, 10, 50, 180 });
+        knob.setBounds (kf::draw::Rect { 260, 10, 60, 60 });
+        name.setBounds (kf::draw::Rect { 10, 50, 120, 24 });
+        search.setBounds (kf::draw::Rect { 10, 90, 170, 24 });
+        list.setBounds (kf::draw::Rect { 10, 130, 170, 24 });
+        kf::ui::Window window (root);
+        window.setSize (340, 200);
+
+        const float scale = 2.0f;
+        Image juce (Image::ARGB, 680, 400, true);
+        {
+            Graphics g (juce);
+            g.addTransform (AffineTransform::scale (scale));
+            kal::JuceCanvas canvas (g);
+            window.paint (canvas, { 0, 0, 340, 200 });
+        }
+        const auto mac = kf::draw::macPicture (340, 200, scale, [&] (kf::draw::Canvas& c) { window.paint (c, { 0, 0, 340, 200 }); });
+        const Image::BitmapData d (juce, Image::BitmapData::readOnly);
+        int apart = 0, far = 0;
+        Image diff (Image::ARGB, 680, 400, true);
+        for (int y = 0; y < 400; ++y)
+            for (int x = 0; x < 680; ++x)
+            {
+                const auto a = d.getPixelColour (x, y).getPixelARGB().getNativeARGB();
+                const auto b = mac[(size_t) y * 680 + (size_t) x];
+                int most = 0;
+                for (int s = 0; s < 32; s += 8) most = jmax (most, std::abs ((int) ((a >> s) & 0xff) - (int) ((b >> s) & 0xff)));
+                if (most > 8) ++apart;
+                if (most > 96) { ++far; diff.setPixelAt (x, y, Colours::red); }
+            }
+        std::printf ("    %d of %d pixels apart (more than 8 of 255), %d far apart (more than 96)\n", apart, 680 * 400, far);
+        if (const auto* out = std::getenv ("KALIBRE_TEST_PICTURES"))
+        {
+            Image macImage (Image::ARGB, 680, 400, true);
+            {
+                const Image::BitmapData m (macImage, Image::BitmapData::writeOnly);
+                for (int y = 0; y < 400; ++y)
+                    for (int x = 0; x < 680; ++x)
+                    {
+                        const auto p = mac[(size_t) y * 680 + (size_t) x];
+                        PixelARGB px; px.setARGB ((uint8) (p >> 24), (uint8) (p >> 16), (uint8) (p >> 8), (uint8) p);
+                        px.unpremultiply();
+                        m.setPixelColour (x, y, Colour (px.getRed(), px.getGreen(), px.getBlue(), px.getAlpha()));
+                    }
+            }
+            for (auto& [n, im] : std::initializer_list<std::pair<const char*, Image*>> { { "juce", &juce }, { "mac", &macImage }, { "far", &diff } })
+            {
+                File f (String (out) + "/controls-" + n + ".png");
+                f.deleteFile();
+                FileOutputStream s (f);
+                PNGImageFormat().writeImageToStream (*im, s);
+            }
+        }
+        // Edges smoothed differently are fine (the musician's word); the shapes, colours and words are where JUCE's were.
+        CHECK (far < 680 * 400 / 100);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+#endif

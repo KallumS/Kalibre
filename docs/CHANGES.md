@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Kalibre's own window on the Mac (0197 layer 6): an ordinary Mac window that
+  draws Kalibre's controls with the Mac's own drawing and takes the mouse,
+  keys and the Mac's typing (Japanese and Chinese input too) itself. Not
+  used for any of Kalibre's windows yet.
 - The start of Kalibre's own windows (0197 layer 6): the part that decides
   which view the mouse and keys go to, and draws them, is Kalibre's own and
   proved to send the mouse exactly where JUCE does. Nothing uses it yet.

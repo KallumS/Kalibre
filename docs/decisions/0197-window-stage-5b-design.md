@@ -363,5 +363,16 @@ for the music (0002). Only what makes it.
   "moved". Writing it found that JUCE's carrier of Kalibre's views
   ignored a view's letting clicks through (a track's name caught the
   clicks meant for its header since layer 5): mended, a test failing
-  first. Next: the system's half on the Mac (an NSWindow), then drag and
-  drop, the tip window, the question window, Windows and Linux.
+  first.
+- 13 December 2026, layer 6, the Mac: `kf::ui::MacWindow`, an NSWindow
+  carrying a `kf::ui::Window`, and `kf::draw::MacCanvas`, the Mac's own
+  drawing (Core Graphics and Core Text, colours in sRGB and words in
+  Lucida Grande as JUCE's). Held to: AppKit's own mouse, wheel and key
+  events and the system's typing (Japanese composed and set) reaching
+  Kalibre's views in an app test that never shows the window; its
+  picture the same as the canvas's; Kalibre's controls drawn by the Mac's
+  own drawing within 0.05% of pixels of JUCE's (the words' edges a touch
+  lighter). Found on the way: colours set in the display's own space
+  would have looked shifted on a wide-colour screen; they're sRGB, as
+  JUCE's. Next: a screen reader's view of it (NSAccessibility), drag and
+  drop, the tip window, the question window; then Windows and Linux.

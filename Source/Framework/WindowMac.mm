@@ -1,0 +1,507 @@
+/*
+    kf::ui::MacWindow - see WindowMac.h. JUCE's NSViewComponentPeer's ways
+    kept: a flipped view; the wheel's sizes (precise deltas * 0.5 / 256, a
+    wheel's notches * 10 / 256); keys by their characters ignoring modifiers,
+    letters in capitals; the system's typing first when a text box has the
+    keys and no Command or Ctrl is held, the key itself to the views only if
+    the system didn't type it; what's being composed typed in and chosen,
+    underlined, until it's done.
+*/
+
+#include "WindowMac.h"
+#include "DrawMac.h"
+#include "Messages.h"
+
+#import <AppKit/AppKit.h>
+
+#include <algorithm>
+#include <cmath>
+
+using namespace kf;
+using namespace kf::ui;
+
+namespace
+{
+MacWindow::MenuShower& menuShower()
+{
+    static MacWindow::MenuShower shower;
+    return shower;
+}
+
+float mainScreenHeight()
+{
+    NSArray<NSScreen*>* screens = [NSScreen screens];
+    return screens.count > 0 ? (float) screens[0].frame.size.height : 0.0f;
+}
+
+Modifiers keysOf (NSEventModifierFlags f)
+{
+    int m = 0;
+    if (f & NSEventModifierFlagShift) m |= Modifiers::shift;
+    if (f & NSEventModifierFlagControl) m |= Modifiers::ctrl;
+    if (f & NSEventModifierFlagOption) m |= Modifiers::alt;
+    if (f & NSEventModifierFlagCommand) m |= Modifiers::command;
+    return Modifiers (m);
+}
+
+int buttonsOf (NSUInteger pressed)
+{
+    int m = 0;
+    if (pressed & 1) m |= Modifiers::leftButton;
+    if (pressed & 2) m |= Modifiers::rightButton;
+    if (pressed & 4) m |= Modifiers::middleButton;
+    return m;
+}
+
+// A key as Kalibre's codes have it, from the Mac's characters (JUCE's way).
+Key keyOf (NSEvent* ev)
+{
+    NSString* plain = [ev charactersIgnoringModifiers];
+    NSString* typed = [ev characters];
+    const unichar c = plain.length > 0 ? [plain characterAtIndex: 0] : 0;
+    const unichar t = typed.length > 0 ? [typed characterAtIndex: 0] : 0;
+    auto mods = keysOf ([ev modifierFlags]);
+    const bool pad = ([ev modifierFlags] & NSEventModifierFlagNumericPad) != 0;
+    int code = c;
+    char32_t character = (t >= 0x20 && t < 0xF700 && t != 0x7f) ? (char32_t) t : 0;
+    switch (c)
+    {
+        case NSUpArrowFunctionKey: code = Key::up; character = 0; break;
+        case NSDownArrowFunctionKey: code = Key::down; character = 0; break;
+        case NSLeftArrowFunctionKey: code = Key::left; character = 0; break;
+        case NSRightArrowFunctionKey: code = Key::right; character = 0; break;
+        case NSPageUpFunctionKey: code = Key::pageUp; character = 0; break;
+        case NSPageDownFunctionKey: code = Key::pageDown; character = 0; break;
+        case NSHomeFunctionKey: code = Key::home; character = 0; break;
+        case NSEndFunctionKey: code = Key::end; character = 0; break;
+        case NSDeleteFunctionKey: code = Key::deleteForward; character = 0; break;
+        case NSInsertFunctionKey: code = Key::insert; character = 0; break;
+        case 0x7f: case 0x08: code = Key::backspace; character = 0; break;
+        case 0x03: case 0x0d: code = Key::enter; character = 0; break;
+        case 0x19: code = Key::tab; character = 0; mods = Modifiers (mods.flags | Modifiers::shift); break;   // Shift-Tab
+        case 0x09: code = Key::tab; character = 0; break;
+        case 0x1b: code = Key::escape; character = 0; break;
+        default:
+            if (c >= NSF1FunctionKey && c <= NSF35FunctionKey) { code = Key::F1 + (c - NSF1FunctionKey); character = 0; }
+            else if (c >= 'a' && c <= 'z') code = c - 'a' + 'A';
+            break;
+    }
+    if (pad && c >= '0' && c <= '9') code = Key::numberPad0 + (c - '0');
+    return Key (code, mods, character);
+}
+
+NSCursor* cursorFor (const Cursor& c)
+{
+    using K = Cursor::Kind;
+    switch (c.kind)
+    {
+        case K::crosshair: return [NSCursor crosshairCursor];
+        case K::draggingHand: return [NSCursor closedHandCursor];
+        case K::iBeam: return [NSCursor IBeamCursor];
+        case K::leftRightResize: return [NSCursor resizeLeftRightCursor];
+        case K::upDownResize: return [NSCursor resizeUpDownCursor];
+        case K::pointingHand: return [NSCursor pointingHandCursor];
+        case K::picture:
+        {
+            if (c.picture == nullptr) break;
+            const auto& p = *c.picture;
+            NSBitmapImageRep* rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes: nullptr pixelsWide: p.width pixelsHigh: p.height
+                                                                         bitsPerSample: 8 samplesPerPixel: 4 hasAlpha: YES isPlanar: NO
+                                                                        colorSpaceName: NSDeviceRGBColorSpace
+                                                                          bitmapFormat: NSBitmapFormatAlphaFirst
+                                                                           bytesPerRow: p.width * 4 bitsPerPixel: 32];
+            auto* bytes = [rep bitmapData];
+            for (int i = 0; i < p.width * p.height; ++i)
+            {
+                const auto px = p.argb[(size_t) i];   // premultiplied ARGB, as the rep keeps it
+                bytes[i * 4 + 0] = (unsigned char) (px >> 24);
+                bytes[i * 4 + 1] = (unsigned char) (px >> 16);
+                bytes[i * 4 + 2] = (unsigned char) (px >> 8);
+                bytes[i * 4 + 3] = (unsigned char) px;
+            }
+            NSImage* image = [[NSImage alloc] initWithSize: NSMakeSize (p.width / p.scale, p.height / p.scale)];
+            [image addRepresentation: rep];
+            return [[NSCursor alloc] initWithImage: image hotSpot: NSMakePoint (p.hotX, p.hotY)];
+        }
+        case K::normal: break;
+    }
+    return [NSCursor arrowCursor];
+}
+} // namespace
+
+// ---- the view ----
+
+@interface KalibreOwnView : NSView <NSTextInputClient>
+{
+@public
+    MacWindow* owner;
+    BOOL typedBySystem;     // the key being handled was typed by the system's input
+    NSRange composing;      // what's being composed, in the text box's characters
+    NSTrackingArea* tracking;
+}
+@end
+
+@interface KalibreOwnWindowDelegate : NSObject <NSWindowDelegate>
+{
+@public
+    MacWindow* owner;
+}
+@end
+
+struct MacWindow::Native
+{
+    NSWindow* window = nil;
+    KalibreOwnView* view = nil;
+    KalibreOwnWindowDelegate* delegate = nil;
+    NSTimer* frames = nil;
+    NSCursor* cursor = nil;
+};
+
+namespace
+{
+Window& ownOf (KalibreOwnView* v) { return v->owner->window(); }
+
+draw::Point pointOf (KalibreOwnView* v, NSEvent* ev)
+{
+    const NSPoint p = [v convertPoint: [ev locationInWindow] fromView: nil];
+    return { (float) p.x, (float) p.y };
+}
+
+Modifiers modsOf (NSEvent* ev, bool withButtons)
+{
+    auto m = keysOf ([ev modifierFlags]);
+    if (withButtons) m = Modifiers (m.flags | buttonsOf ([NSEvent pressedMouseButtons]));
+    return m;
+}
+} // namespace
+
+@implementation KalibreOwnView
+
+- (BOOL) isFlipped { return YES; }
+- (BOOL) acceptsFirstResponder { return YES; }
+- (BOOL) acceptsFirstMouse: (NSEvent*) ev { (void) ev; return YES; }
+- (BOOL) isOpaque { return NO; }
+
+- (void) drawRect: (NSRect) dirty
+{
+    if (owner == nullptr) return;
+    CGContextRef c = [[NSGraphicsContext currentContext] CGContext];
+    draw::MacCanvas canvas (c);
+    ownOf (self).paint (canvas, { (float) dirty.origin.x, (float) dirty.origin.y, (float) dirty.size.width, (float) dirty.size.height });
+}
+
+- (void) updateTrackingAreas
+{
+    if (tracking != nil) [self removeTrackingArea: tracking];
+    tracking = [[NSTrackingArea alloc] initWithRect: NSZeroRect
+                                            options: NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways
+                                                     | NSTrackingInVisibleRect | NSTrackingCursorUpdate
+                                              owner: self userInfo: nil];
+    [self addTrackingArea: tracking];
+    [super updateTrackingAreas];
+}
+
+- (void) setFrameSize: (NSSize) size
+{
+    [super setFrameSize: size];
+    if (owner != nullptr) ownOf (self).setSize ((float) size.width, (float) size.height);
+}
+
+// The mouse.
+- (void) mouseMoved: (NSEvent*) ev { ownOf (self).mouseMove (pointOf (self, ev), modsOf (ev, false), [ev timestamp]); }
+- (void) mouseEntered: (NSEvent*) ev { ownOf (self).mouseMove (pointOf (self, ev), modsOf (ev, false), [ev timestamp]); }
+- (void) mouseExited: (NSEvent*) ev { ownOf (self).mouseLeft ([ev timestamp]); }
+- (void) down: (NSEvent*) ev button: (int) b
+{
+    ownOf (self).mouseDown (pointOf (self, ev), Modifiers (keysOf ([ev modifierFlags]).flags | b), [ev timestamp]);
+}
+- (void) mouseDown: (NSEvent*) ev { [self down: ev button: Modifiers::leftButton]; }
+- (void) rightMouseDown: (NSEvent*) ev { [self down: ev button: Modifiers::rightButton]; }
+- (void) otherMouseDown: (NSEvent*) ev { [self down: ev button: Modifiers::middleButton]; }
+- (void) dragged: (NSEvent*) ev
+{
+    auto& w = ownOf (self);
+    w.mouseDrag (pointOf (self, ev), Modifiers (keysOf ([ev modifierFlags]).flags | buttonsOf ([NSEvent pressedMouseButtons])), [ev timestamp]);
+}
+- (void) mouseDragged: (NSEvent*) ev { [self dragged: ev]; }
+- (void) rightMouseDragged: (NSEvent*) ev { [self dragged: ev]; }
+- (void) otherMouseDragged: (NSEvent*) ev { [self dragged: ev]; }
+- (void) up: (NSEvent*) ev
+{
+    ownOf (self).mouseUp (pointOf (self, ev), keysOf ([ev modifierFlags]), [ev timestamp]);
+}
+- (void) mouseUp: (NSEvent*) ev { [self up: ev]; }
+- (void) rightMouseUp: (NSEvent*) ev { [self up: ev]; }
+- (void) otherMouseUp: (NSEvent*) ev { [self up: ev]; }
+
+- (void) scrollWheel: (NSEvent*) ev
+{
+    Wheel w;
+    if ([ev hasPreciseScrollingDeltas])
+    {
+        w.deltaX = 0.5f / 256.0f * (float) [ev scrollingDeltaX];
+        w.deltaY = 0.5f / 256.0f * (float) [ev scrollingDeltaY];
+        w.smooth = true;
+    }
+    else
+    {
+        w.deltaX = 10.0f / 256.0f * (float) [ev deltaX];
+        w.deltaY = 10.0f / 256.0f * (float) [ev deltaY];
+    }
+    w.reversed = [ev isDirectionInvertedFromDevice];
+    w.inertial = [ev momentumPhase] != NSEventPhaseNone;
+    ownOf (self).wheel (pointOf (self, ev), w, modsOf (ev, false), [ev timestamp]);
+}
+
+- (void) magnifyWithEvent: (NSEvent*) ev
+{
+    ownOf (self).magnify (pointOf (self, ev), 1.0f + (float) [ev magnification], modsOf (ev, false), [ev timestamp]);
+}
+
+- (void) cursorUpdate: (NSEvent*) ev
+{
+    (void) ev;
+    if (owner != nullptr) owner->cursorChanged (ownOf (self).underMouse() != nullptr ? ownOf (self).underMouse()->getMouseCursor() : Cursor {});
+}
+
+// The keys: the system's typing first for a text box (unless it's a command), then the views.
+- (void) keyDown: (NSEvent*) ev
+{
+    auto& w = ownOf (self);
+    const auto flags = [ev modifierFlags];
+    if (w.typingTarget() != nullptr && ! (flags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)))
+    {
+        typedBySystem = NO;
+        [self interpretKeyEvents: @[ev]];
+        if (typedBySystem || composing.length > 0) return;
+    }
+    if (! w.key (keyOf (ev))) [super keyDown: ev];
+}
+
+- (BOOL) performKeyEquivalent: (NSEvent*) ev
+{
+    // Command keys go to the views (and the app's own keys) before the menu bar's.
+    if ([[self window] firstResponder] != self) return NO;
+    if (([ev modifierFlags] & NSEventModifierFlagCommand) == 0) return NO;
+    return ownOf (self).key (keyOf (ev)) ? YES : NO;
+}
+
+// NSTextInputClient: the system's typing into the text box with the keys.
+- (kf::ui::TextInput*) inputTarget { return owner != nullptr ? ownOf (self).typingTarget() : nullptr; }
+
+- (void) insertText: (id) text replacementRange: (NSRange) replacement
+{
+    auto* t = [self inputTarget];
+    if (t == nullptr) return;
+    NSString* s = [text isKindOfClass: [NSAttributedString class]] ? [(NSAttributedString*) text string] : (NSString*) text;
+    if (composing.length > 0) t->chooseText ({ (int) composing.location, (int) (composing.location + composing.length) });
+    else if (replacement.location != NSNotFound) t->chooseText ({ (int) replacement.location, (int) (replacement.location + replacement.length) });
+    t->type (String ([s UTF8String]));
+    t->underline ({});
+    composing = NSMakeRange (0, 0);
+    typedBySystem = YES;
+}
+
+- (void) setMarkedText: (id) text selectedRange: (NSRange) chosen replacementRange: (NSRange) replacement
+{
+    auto* t = [self inputTarget];
+    if (t == nullptr) return;
+    NSString* s = [text isKindOfClass: [NSAttributedString class]] ? [(NSAttributedString*) text string] : (NSString*) text;
+    if (composing.length > 0) t->chooseText ({ (int) composing.location, (int) (composing.location + composing.length) });
+    else if (replacement.location != NSNotFound) t->chooseText ({ (int) replacement.location, (int) (replacement.location + replacement.length) });
+    const int start = t->chosenText().isEmpty() ? t->caretIndex() : t->chosenText().start;
+    t->type (String ([s UTF8String]));
+    const int length = (int) [s length];
+    composing = NSMakeRange ((NSUInteger) start, (NSUInteger) length);
+    // JUCE's: what's composed typed in, chosen as the system asks, underlined.
+    t->chooseText ({ start + (int) chosen.location, start + (int) (chosen.location + chosen.length) });
+    if (length > 0) t->underline ({ { start, start + length } });
+    else { t->underline ({}); composing = NSMakeRange (0, 0); }
+    typedBySystem = YES;
+}
+
+- (void) unmarkText
+{
+    if (auto* t = [self inputTarget]) t->underline ({});
+    composing = NSMakeRange (0, 0);
+}
+
+- (BOOL) hasMarkedText { return composing.length > 0; }
+- (NSRange) markedRange { return composing.length > 0 ? composing : NSMakeRange (NSNotFound, 0); }
+- (NSRange) selectedRange
+{
+    auto* t = [self inputTarget];
+    if (t == nullptr) return NSMakeRange (NSNotFound, 0);
+    const auto r = t->chosenText();
+    return r.isEmpty() ? NSMakeRange ((NSUInteger) t->caretIndex(), 0) : NSMakeRange ((NSUInteger) r.start, (NSUInteger) r.length());
+}
+- (NSArray<NSAttributedStringKey>*) validAttributesForMarkedText { return @[]; }
+
+- (NSAttributedString*) attributedSubstringForProposedRange: (NSRange) range actualRange: (NSRangePointer) actual
+{
+    auto* t = [self inputTarget];
+    if (t == nullptr) return nil;
+    const int n = t->characterCount();
+    const int a = std::min ((int) range.location, n), b = std::min ((int) (range.location + range.length), n);
+    if (actual != nullptr) *actual = NSMakeRange ((NSUInteger) a, (NSUInteger) (b - a));
+    const auto words = t->textIn ({ a, b });
+    return [[NSAttributedString alloc] initWithString: [NSString stringWithUTF8String: words.toRawUTF8()]];
+}
+
+- (NSRect) firstRectForCharacterRange: (NSRange) range actualRange: (NSRangePointer) actual
+{
+    (void) actual;
+    auto* t = [self inputTarget];
+    auto* v = owner != nullptr ? ownOf (self).focused() : nullptr;
+    if (t == nullptr || v == nullptr) return NSZeroRect;
+    const auto r = t->caretArea ((int) range.location);
+    const auto at = Window::toWindow (*v, { r.x, r.y });
+    const NSRect inView = NSMakeRect (at.x, at.y, std::max (1.0f, r.w), r.h);
+    return [[self window] convertRectToScreen: [self convertRect: inView toView: nil]];
+}
+
+- (NSUInteger) characterIndexForPoint: (NSPoint) screenPoint
+{
+    auto* t = [self inputTarget];
+    auto* v = owner != nullptr ? ownOf (self).focused() : nullptr;
+    if (t == nullptr || v == nullptr) return NSNotFound;
+    const NSPoint inWindow = [[self window] convertPointFromScreen: screenPoint];
+    const NSPoint inView = [self convertPoint: inWindow fromView: nil];
+    const auto local = Window::fromWindow (*v, { (float) inView.x, (float) inView.y });
+    return (NSUInteger) t->indexAt (local);
+}
+
+- (void) doCommandBySelector: (SEL) selector { (void) selector; }   // the key goes to the views instead
+
+@end
+
+@implementation KalibreOwnWindowDelegate
+
+- (BOOL) windowShouldClose: (NSWindow*) sender
+{
+    (void) sender;
+    if (owner->onClose) owner->onClose(); else owner->hide();
+    return NO;
+}
+- (void) windowDidBecomeKey: (NSNotification*) n { (void) n; owner->window().activeChanged (true); }
+- (void) windowDidResignKey: (NSNotification*) n { (void) n; owner->window().activeChanged (false); }
+
+@end
+
+// ---- MacWindow ----
+
+MacWindow::MacWindow (View& content, Options o) : own (content), native (std::make_unique<Native>())
+{
+    NSWindowStyleMask style = 0;
+    if (o.titled) style |= NSWindowStyleMaskTitled;
+    if (o.closable) style |= NSWindowStyleMaskClosable;
+    if (o.minimisable) style |= NSWindowStyleMaskMiniaturizable;
+    if (o.resizable) style |= NSWindowStyleMaskResizable;
+    if (! o.titled) style = NSWindowStyleMaskBorderless;
+    const NSRect frame = NSMakeRect (o.frame.x, mainScreenHeight() - o.frame.y - o.frame.h, o.frame.w, o.frame.h);
+    native->window = [[NSWindow alloc] initWithContentRect: frame styleMask: style backing: NSBackingStoreBuffered defer: NO];
+    [native->window setReleasedWhenClosed: NO];
+    [native->window setTitle: [NSString stringWithUTF8String: o.title.toRawUTF8()]];
+    [native->window setCollectionBehavior: NSWindowCollectionBehaviorFullScreenPrimary];
+    [native->window setAcceptsMouseMovedEvents: YES];
+    native->view = [[KalibreOwnView alloc] initWithFrame: NSMakeRect (0, 0, o.frame.w, o.frame.h)];
+    native->view->owner = this;
+    native->view->composing = NSMakeRange (0, 0);
+    [native->window setContentView: native->view];
+    [native->window makeFirstResponder: native->view];
+    native->delegate = [[KalibreOwnWindowDelegate alloc] init];
+    native->delegate->owner = this;
+    [native->window setDelegate: native->delegate];
+    own.setSize (o.frame.w, o.frame.h);
+    own.setSystem (this);
+}
+
+MacWindow::~MacWindow()
+{
+    framesWanted (false);
+    own.setSystem (nullptr);
+    native->view->owner = nullptr;
+    [native->window setDelegate: nil];
+    [native->window orderOut: nil];
+    [native->window close];
+}
+
+void MacWindow::show (bool takeKeys)
+{
+    if (takeKeys) [native->window makeKeyAndOrderFront: nil];
+    else [native->window orderFront: nil];
+}
+
+void MacWindow::hide() { [native->window orderOut: nil]; }
+bool MacWindow::isVisible() const { return [native->window isVisible]; }
+void MacWindow::setTitle (const String& t) { [native->window setTitle: [NSString stringWithUTF8String: t.toRawUTF8()]]; }
+
+void MacWindow::setFrame (draw::Rect r)
+{
+    const NSRect content = NSMakeRect (r.x, mainScreenHeight() - r.y - r.h, r.w, r.h);
+    [native->window setFrame: [native->window frameRectForContentRect: content] display: YES];
+}
+
+draw::Rect MacWindow::frame() const
+{
+    const NSRect c = [native->window contentRectForFrameRect: [native->window frame]];
+    return { (float) c.origin.x, mainScreenHeight() - (float) (c.origin.y + c.size.height), (float) c.size.width, (float) c.size.height };
+}
+
+void MacWindow::setFullScreen (bool on) { if (on != isFullScreen()) [native->window toggleFullScreen: nil]; }
+bool MacWindow::isFullScreen() const { return ([native->window styleMask] & NSWindowStyleMaskFullScreen) != 0; }
+void* MacWindow::nsWindow() const { return (__bridge void*) native->window; }
+void* MacWindow::nsView() const { return (__bridge void*) native->view; }
+void MacWindow::drawNow() { [native->view displayIfNeeded]; }
+
+void MacWindow::setMenuShower (MenuShower s) { menuShower() = std::move (s); }
+
+void MacWindow::redraw (draw::Rect r) { [native->view setNeedsDisplayInRect: NSMakeRect (r.x, r.y, r.w, r.h)]; }
+
+void MacWindow::cursorChanged (const Cursor& c)
+{
+    native->cursor = cursorFor (c);
+    NSPoint p = [native->window mouseLocationOutsideOfEventStream];
+    if (NSPointInRect ([native->view convertPoint: p fromView: nil], [native->view bounds])) [native->cursor set];
+}
+
+bool MacWindow::onScreen() const { return [native->window isVisible] && ! [native->window isMiniaturized]; }
+
+void MacWindow::typingChanged()
+{
+    native->view->composing = NSMakeRange (0, 0);
+    [[native->view inputContext] invalidateCharacterCoordinates];
+}
+
+void MacWindow::endComposing()
+{
+    native->view->composing = NSMakeRange (0, 0);
+    [[native->view inputContext] discardMarkedText];
+}
+
+void MacWindow::showMenu (const Menu& menu, draw::Rect beside, const MenuShape& shape, std::function<void (int)> answer)
+{
+    if (! menuShower()) { if (answer) answer (0); return; }
+    const auto o = screenOrigin();
+    menuShower() (menu, { beside.x + o.x, beside.y + o.y, beside.w, beside.h }, shape, std::move (answer));
+}
+
+void MacWindow::framesWanted (bool on)
+{
+    if (on == (native->frames != nil)) return;
+    if (! on) { [native->frames invalidate]; native->frames = nil; return; }
+    MacWindow* me = this;
+    native->frames = [NSTimer scheduledTimerWithTimeInterval: 1.0 / 60.0 repeats: YES block: ^(NSTimer*) { me->window().eachFrame(); }];
+}
+
+draw::Point MacWindow::screenOrigin() const
+{
+    const auto f = frame();
+    return { f.x, f.y };
+}
+
+void MacWindow::movePointerTo (draw::Point p)
+{
+    const auto o = screenOrigin();
+    CGWarpMouseCursorPosition (CGPointMake (p.x + o.x, p.y + o.y));
+}

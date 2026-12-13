@@ -1,0 +1,149 @@
+// A window of Kalibre's own on the Mac (0197, layer 6): kf::ui::MacWindow, told
+// of the Mac's own mouse and key events and the system's typing as AppKit tells
+// a view, never shown (so nothing on the musician's screen moves or loses the keys).
+
+#include "Check.h"
+#include "DrawMac.h"
+#include "TextBox.h"
+#include "WindowMac.h"
+
+#import <AppKit/AppKit.h>
+
+#include <string>
+#include <vector>
+
+namespace
+{
+struct Logged : kf::ui::View
+{
+    Logged (std::string n, std::vector<std::string>& l) : name (std::move (n)), log (l) {}
+    std::string name;
+    std::vector<std::string>& log;
+    std::string at (const kf::ui::Mouse& m) { return name + " " + std::to_string ((int) std::lround (m.position.x)) + "," + std::to_string ((int) std::lround (m.position.y)); }
+    void mouseDown (const kf::ui::Mouse& m) override { log.push_back ("down " + at (m) + (m.mods.isRightButtonDown() ? " right" : "") + (m.mods.isShiftDown() ? " shift" : "")); }
+    void mouseDrag (const kf::ui::Mouse& m) override { log.push_back ("drag " + at (m)); }
+    void mouseUp (const kf::ui::Mouse& m) override { log.push_back ("up " + at (m)); }
+    void mouseWheel (const kf::ui::Mouse& m, const kf::ui::Wheel& w) override
+    {
+        log.push_back ("wheel " + at (m) + " " + std::to_string ((int) std::lround (w.deltaY * 256)));
+    }
+    void paint (kf::draw::Canvas& c) override { c.setColour (kf::draw::Colour (colour)); c.fillRect (localBounds()); }
+    uint32_t colour = 0xff336699;
+};
+
+NSEvent* mouse (NSEventType type, NSWindow* w, float x, float yFromTop, NSEventModifierFlags flags = 0, double time = 1.0)
+{
+    const float h = (float) [[w contentView] frame].size.height;
+    return [NSEvent mouseEventWithType: type location: NSMakePoint (x, h - yFromTop) modifierFlags: flags timestamp: time
+                          windowNumber: [w windowNumber] context: nil eventNumber: 0 clickCount: 1 pressure: 1];
+}
+
+NSEvent* keyEvent (NSWindow* w, NSString* chars, NSString* plain, unsigned short code, NSEventModifierFlags flags = 0)
+{
+    return [NSEvent keyEventWithType: NSEventTypeKeyDown location: NSZeroPoint modifierFlags: flags timestamp: 1
+                        windowNumber: [w windowNumber] context: nil characters: chars charactersIgnoringModifiers: plain
+                           isARepeat: NO keyCode: code];
+}
+} // namespace
+
+TEST ("ui (0197, layer 6): a window of Kalibre's own on the Mac takes the Mac's mouse, wheel, keys and typing to its views, and draws them as the Mac's own drawing does")
+{
+    std::vector<std::string> log;
+    Logged root ("root", log), a ("a", log);
+    root.colour = 0xff202830;
+    kf::ui::TextBox box;
+    root.add (a);
+    root.add (box);
+    a.setBounds ({ 20, 30, 100, 40 });
+    box.setBounds ({ 20, 100, 200, 24 });
+    kf::ui::MacWindow::Options o;
+    o.title = "Kalibre's own";
+    o.frame = { 200, 200, 320, 160 };
+    kf::ui::MacWindow mac (root, o);   // never shown
+    auto* w = (__bridge NSWindow*) mac.nsWindow();
+    auto* v = (__bridge NSView*) mac.nsView();
+    CHECK (mac.window().width() == 320.0f && mac.window().height() == 160.0f);
+
+    // The mouse: AppKit's places (from the bottom) become the view's (from its top left).
+    [v mouseDown: mouse (NSEventTypeLeftMouseDown, w, 30, 40, NSEventModifierFlagShift, 1.0)];
+    [v mouseDragged: mouse (NSEventTypeLeftMouseDragged, w, 60, 55, 0, 1.1)];
+    [v mouseUp: mouse (NSEventTypeLeftMouseUp, w, 60, 55, 0, 1.2)];
+    [v rightMouseDown: mouse (NSEventTypeRightMouseDown, w, 25, 35, 0, 2.0)];
+    [v rightMouseUp: mouse (NSEventTypeRightMouseUp, w, 25, 35, 0, 2.1)];
+    const std::vector<std::string> want { "down a 10,10 shift", "drag a 40,25", "up a 40,25", "down a 5,5 right", "up a 5,5" };
+    CHECK_EQ (log.size(), want.size());
+    for (size_t i = 0; i < std::min (log.size(), want.size()); ++i) CHECK_EQ (log[i], want[i]);
+
+    // A wheel's notch, as JUCE sized it (10/256 a line).
+    log.clear();
+    CGEventRef cgWheel = CGEventCreateScrollWheelEvent (nullptr, kCGScrollEventUnitLine, 1, 1);
+    // Not in a window: its place is the screen's, which AppKit gives as the window's.
+    CGEventSetLocation (cgWheel, CGPointMake (30, (float) [[NSScreen screens][0] frame].size.height - 120));
+    NSEvent* wheel = [NSEvent eventWithCGEvent: cgWheel];
+    CFRelease (cgWheel);
+    if (wheel != nil)
+    {
+        [v scrollWheel: wheel];
+        CHECK (! log.empty());
+        if (! log.empty()) std::printf ("    a wheel's notch: %s\n", log.back().c_str());
+    }
+
+    // The keys: a click on the text box gives it them; the system types into it.
+    [v mouseDown: mouse (NSEventTypeLeftMouseDown, w, 30, 110, 0, 3.0)];
+    [v mouseUp: mouse (NSEventTypeLeftMouseUp, w, 30, 110, 0, 3.05)];
+    CHECK (mac.window().focused() == &box);
+    CHECK (mac.window().typingTarget() == &box);
+    for (NSString* ch in @[ @"C", @"e", @"l", @"l", @"o" ])
+        [v keyDown: keyEvent (w, ch, [ch lowercaseString], 0)];
+    kf::messages::runDispatchLoopUntil (20);
+    CHECK_EQ (box.getText(), kf::String ("Cello"));
+    // A key that types nothing goes to the box as a key: the caret left.
+    [v keyDown: keyEvent (w, [NSString stringWithFormat: @"%C", (unichar) NSLeftArrowFunctionKey],
+                          [NSString stringWithFormat: @"%C", (unichar) NSLeftArrowFunctionKey], 123)];
+    CHECK_EQ (box.getCaretPosition(), 4);
+    // Command-A: the views before the menu bar.
+    CHECK ([v performKeyEquivalent: keyEvent (w, @"a", @"a", 0, NSEventModifierFlagCommand)]);
+    CHECK (box.getHighlightedRegion() == (kf::ui::TextInput::Range { 0, 5 }));
+
+    // Composed (Japanese input): typed in, chosen, underlined; then done, in its place.
+    id<NSTextInputClient> client = (id<NSTextInputClient>) v;
+    box.setCaretPosition (5);
+    [client setMarkedText: @"か" selectedRange: NSMakeRange (1, 0) replacementRange: NSMakeRange (NSNotFound, 0)];
+    CHECK ([client hasMarkedText]);
+    CHECK_EQ (box.getText(), kf::String ("Celloか"));
+    CHECK ([client markedRange].location == 5 && [client markedRange].length == 1);
+    [client setMarkedText: @"かぞ" selectedRange: NSMakeRange (2, 0) replacementRange: NSMakeRange (NSNotFound, 0)];
+    CHECK_EQ (box.getText(), kf::String ("Celloかぞ"));
+    [client insertText: @"家族" replacementRange: NSMakeRange (NSNotFound, 0)];
+    CHECK (! [client hasMarkedText]);
+    CHECK_EQ (box.getText(), kf::String ("Cello家族"));
+    CHECK_EQ (box.getCaretPosition(), 7);
+    NSRange actual {};
+    NSAttributedString* part = [client attributedSubstringForProposedRange: NSMakeRange (5, 2) actualRange: &actual];
+    CHECK (part != nil && [[part string] isEqualToString: @"家族"]);
+    // Where the caret is, on the screen, for the system's list of choices: inside the window.
+    const NSRect caret = [client firstRectForCharacterRange: NSMakeRange (5, 0) actualRange: nullptr];
+    const NSRect win = [w frame];
+    CHECK (NSPointInRect (NSMakePoint (caret.origin.x, caret.origin.y + 1), win));
+
+    // Drawn: the view's picture is the Mac's own drawing of the window, pixel for pixel.
+    mac.window().content().repaint();
+    NSBitmapImageRep* rep = [v bitmapImageRepForCachingDisplayInRect: [v bounds]];
+    [v cacheDisplayInRect: [v bounds] toBitmapImageRep: rep];
+    const int pw = (int) [rep pixelsWide], ph = (int) [rep pixelsHigh];
+    const float scale = (float) pw / 320.0f;
+    const auto want2 = kf::draw::macPicture (320, 160, scale, [&] (kf::draw::Canvas& c) { mac.window().paint (c, { 0, 0, 320, 160 }); });
+    int apart = 0;
+    for (int y = 0; y < ph; ++y)
+        for (int x = 0; x < pw; ++x)
+        {
+            NSColor* c = [rep colorAtX: x y: y];   // the bytes as drawn (the cache keeps them unmatched)
+            const auto p = want2[(size_t) y * (size_t) pw + (size_t) x];
+            const int r = (int) std::lround ([c redComponent] * [c alphaComponent] * 255), g = (int) std::lround ([c greenComponent] * [c alphaComponent] * 255);
+            // Within the colour matching from sRGB to the display's space (as JUCE's colours
+            // are matched): on a wide-colour screen sRGB's 51, 102, 153 is 64, 101, 149.
+            if (std::abs (r - (int) ((p >> 16) & 0xff)) > 20 || std::abs (g - (int) ((p >> 8) & 0xff)) > 20) ++apart;
+        }
+    std::printf ("    drawn %dx%d: %d pixels apart from the Mac's own drawing of the window\n", pw, ph, apart);
+    CHECK (apart < pw * ph / 200);
+}

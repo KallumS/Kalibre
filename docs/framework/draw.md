@@ -77,6 +77,14 @@ shaper (`kal::juceMeasurer()`, `DrawJuce.cpp`), so letters joined, kerned
 or written right to left are where they're drawn; without it (the core
 tests) each character is 0.6 of the font's height.
 
+On the Mac, `kf::draw::MacCanvas` (`DrawMac.*`, 0197 layer 6) draws with
+the Mac's own Core Graphics and Core Text, as JUCE's own drawing did there
+(its colours in sRGB, its words in Lucida Grande, `drawFittedText` by
+JUCE's steps: one line, squeezed, more lines in a smaller font, cut with
+"..."). `kf::draw::macMeasurer()` lays a line out with Core Text, and
+`kf::draw::macPicture` draws into pixels (a test's picture). It's what a
+window of Kalibre's own draws with on the Mac.
+
 ## Threads
 
 The message thread, as JUCE's drawing. A `List` may be handed to another
@@ -109,6 +117,7 @@ it and the graphics card's.
 | Only what's seen is drawn | app test "draw (0196, layer 2): ... only the notes that can be seen" | 20,000 notes drawn | 47 |
 | The heavy views' app tests (tools, window, pictures, piano roll, arrangement, meters) | their tests | pass | pass |
 | A line laid out: where each character's caret goes | app test "ui (0197, layer 5): Kalibre's own text box..." (the caret's rectangle, JUCE's `TextEditor`'s, every step) | `ShapedText` | the same shaper, the same places |
+| The Mac's own drawing: Kalibre's controls in the theme (buttons, a toggle, a fader, a knob, a label, a text box, a combo box) | app test "draw (0197, layer 6): the Mac's own drawing draws Kalibre's controls..." | JUCE's CoreGraphics image | 0.05% of pixels far apart (the words' edges a touch lighter: the musician's word, they needn't match) |
 | A picture stretched to a rectangle | core test "draw (0197, layer 2): a picture is kept by a list, moved, and drawn by the graphics card..."; app test "draw (0197, layer 2): the sample editor..." | `drawImage`, stretched | the card's, its spectrum within 2 of 255 of JUCE's |
 
 ## History
@@ -119,5 +128,7 @@ it and the graphics card's.
   kept in a `List` and in the card's text cache.
 - 13 December 2026: pictures, `Picture` and `drawPicture` (0197, layer 2:
   the sample editor's spectrum; the icons and waveforms to come).
+- 13 December 2026: `MacCanvas`, `macMeasurer`, `macPicture` (0197,
+  layer 6): the Mac's own drawing, for Kalibre's own windows.
 - 13 December 2026: `Measurer` and `LineLayout` (0197, layer 5: a text
   box's caret and the words chosen), JUCE's shaper behind them.
