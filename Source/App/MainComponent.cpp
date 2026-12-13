@@ -228,6 +228,7 @@ void MainComponent::setTheme (int index)
     theme::usePalette (index);
     resized();
     repaint();
+    settingsChanged();
     c.say ("Theme: " + kf::String (theme::palettes()[(size_t) theme::currentPalette()].name) + ".");
 }
 
@@ -237,6 +238,15 @@ void MainComponent::setTextSize (float s)
     sendLookAndFeelChange();
     resized();
     repaint();
+    settingsChanged();
+}
+
+// The settings windows (each a window of its own since 0197 layer 7) drawn in the new colours and size.
+void MainComponent::settingsChanged()
+{
+    for (SettingsWindow* w : { (SettingsWindow*) pluginWindow.get(), (SettingsWindow*) articulationWindow.get(), (SettingsWindow*) libraryWindow.get(),
+                               (SettingsWindow*) studioWindow.get(), (SettingsWindow*) keysWindow.get() })
+        if (w != nullptr) w->themeChanged();
 }
 
 Rectangle<int> MainComponent::dividerArea() const

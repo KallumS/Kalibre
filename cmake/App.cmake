@@ -315,6 +315,7 @@ add_library(KalibreApp STATIC
     Source/App/McpServer.cpp
     Source/App/Surfaces.cpp
     Source/App/StudioPanel.cpp
+    Source/App/SettingsWindow.cpp
     Source/App/SettingsWindows.cpp
     Source/App/BattlePass.cpp)
 # ScaleView (KallumS/ScaleView, GPL-3.0, decision 0093), the same way: its source

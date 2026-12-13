@@ -618,12 +618,11 @@ int main (int argc, char** argv)
             MessageManager::getInstance()->runDispatchLoopUntil (50);
         shoot ("10b-patches");
         // The studio and the keys: windows of their own (0110).
-        auto shootWindow = [&] (DocumentWindow& w, const String& name)
+        auto shootWindow = [&] (SettingsWindow& w, const String& name)
         {
             w.setVisible (true);
             MessageManager::getInstance()->runDispatchLoopUntil (100);
-            auto* content = w.getContentComponent();
-            auto image = content->createComponentSnapshot (content->getLocalBounds(), true, scale);
+            auto image = w.snapshot (scale);
             PNGImageFormat png;
             const auto f = out.getChildFile (name + ".png");
             f.deleteFile();

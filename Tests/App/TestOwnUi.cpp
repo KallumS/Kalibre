@@ -3083,3 +3083,99 @@ TEST ("ui (0197, layer 6): a screen reader moves through a text box's words as J
     std::printf ("    %d places compared, %d apart\n", compared, apart);
     CHECK_EQ (apart, 0);
 }
+
+#include "ArticulationManagerView.h"
+#include "PluginManagerView.h"
+#include "SettingsWindows.h"
+#include <cstdlib>
+
+namespace
+{
+void juceWindowsOn (bool on)   // KALIBRE_JUCE_WINDOWS
+{
+   #if JUCE_WINDOWS
+    _putenv_s ("KALIBRE_JUCE_WINDOWS", on ? "on" : "");
+   #else
+    if (on) ::setenv ("KALIBRE_JUCE_WINDOWS", "on", 1);
+    else ::unsetenv ("KALIBRE_JUCE_WINDOWS");
+   #endif
+}
+} // namespace
+
+TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as in JUCE's window to the pixel, its title, closed with Command-W or Esc")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    Keys keys;
+    keys.add ("play", "Play or Stop", kf::ui::Key (kf::ui::Key::space), [] {});
+    keys.add ("undo", "Undo", kf::ui::Key ('z', kf::ui::Modifiers::command), [] {});
+
+    using Make = std::function<std::unique_ptr<SettingsWindow>()>;
+    const std::vector<std::pair<String, Make>> windows {
+        { "Studio", [&] { return std::make_unique<StudioWindow> (c); } },
+        { "Keys", [&] { return std::make_unique<KeysWindow> (keys); } },
+        { "Plug-in Manager", [&] { return std::make_unique<PluginManagerWindow> (c); } },
+        { "Articulation Manager", [&] { return std::make_unique<ArticulationManagerWindow> (c); } },
+    };
+    auto picture = [] (SettingsWindow& w)
+    {
+        w.setVisible (true);
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        return w.snapshot (1.0f);
+    };
+    for (auto& [title, make] : windows)
+    {
+        std::printf ("    %s\n", title.toRawUTF8());
+        juceWindowsOn (false);
+        auto own = make();
+        CHECK_EQ (own->getName(), title);
+       #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+        CHECK (own->ownWindow() != nullptr);
+        CHECK (own->juceWindow() == nullptr);
+       #endif
+        juceWindowsOn (true);
+        auto theirs = make();
+        juceWindowsOn (false);
+        CHECK (theirs->juceWindow() != nullptr);
+        CHECK_EQ (own->getWidth(), theirs->getWidth());
+        CHECK_EQ (own->getHeight(), theirs->getHeight());
+
+        // The same picture, pixel for pixel.
+        const auto a = picture (*own), b = picture (*theirs);
+        CHECK_EQ (a.getWidth(), b.getWidth());
+        CHECK_EQ (a.getHeight(), b.getHeight());
+        int apart = 0;
+        for (int y = 0; y < jmin (a.getHeight(), b.getHeight()); ++y)
+            for (int x = 0; x < jmin (a.getWidth(), b.getWidth()); ++x)
+                if (a.getPixelAt (x, y) != b.getPixelAt (x, y)) ++apart;
+        std::printf ("      %d x %d, %d pixels apart\n", a.getWidth(), a.getHeight(), apart);
+        CHECK_EQ (apart, 0);
+        theirs->setVisible (false);
+
+        // Command-W closes it, and Esc, as JUCE's did.
+        if (auto* w = own->ownWindow())
+        {
+            CHECK (own->isVisible());
+            CHECK (w->key (kf::ui::Key ('W', kf::ui::Modifiers (kf::ui::Modifiers::command))));
+            CHECK (! own->isVisible());
+            own->setVisible (true);
+            CHECK (own->isVisible());
+            CHECK (w->key (kf::ui::Key (kf::ui::Key::escape)));
+            CHECK (! own->isVisible());
+            // Other keys aren't its.
+            own->setVisible (true);
+            CHECK (! w->key (kf::ui::Key ('Q')));
+            CHECK (own->isVisible());
+        }
+        // Placed where it's asked, its content that size.
+        own->centreAroundComponent (nullptr, 500, 400);
+        CHECK_EQ (own->getScreenBounds().getWidth(), 500);
+        CHECK_EQ (own->getScreenBounds().getHeight(), 400);
+        own->setVisible (false);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}

@@ -460,25 +460,9 @@ void PluginManagerView::resized()
 
 //==============================================================================
 PluginManagerWindow::PluginManagerWindow (Controller& c)
-    : DocumentWindow ("Plug-in Manager", theme::ground, DocumentWindow::closeButton)
+    : SettingsWindow ("Plug-in Manager", std::make_unique<PluginManagerView> (c), 1040, 600, 720, 360)
 {
-    setUsingNativeTitleBar (true);
-    auto* carried = new uikf::Carried<PluginManagerView> (c);
-    manager = &carried->get();
-    setContentOwned (carried, false);
-    setResizable (true, false);
-    setResizeLimits (720, 360, 10000, 10000);
-    setSize (1040, 600);
-}
-
-bool PluginManagerWindow::keyPressed (const KeyPress& k)
-{
-    if (k == KeyPress ('w', ModifierKeys::commandModifier, 0) || k.getKeyCode() == KeyPress::escapeKey)
-    {
-        setVisible (false);
-        return true;
-    }
-    return DocumentWindow::keyPressed (k);
+    manager = &dynamic_cast<PluginManagerView&> (content());
 }
 
 } // namespace kal

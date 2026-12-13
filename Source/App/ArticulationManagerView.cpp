@@ -335,25 +335,9 @@ void ArticulationManagerView::resized()
 
 //==============================================================================
 ArticulationManagerWindow::ArticulationManagerWindow (Controller& c)
-    : DocumentWindow ("Articulation Manager", theme::ground, DocumentWindow::closeButton)
+    : SettingsWindow ("Articulation Manager", std::make_unique<ArticulationManagerView> (c), 900, 520, 640, 320)
 {
-    setUsingNativeTitleBar (true);
-    auto* carried = new uikf::Carried<ArticulationManagerView> (c);
-    manager = &carried->get();
-    setContentOwned (carried, false);
-    setResizable (true, false);
-    setResizeLimits (640, 320, 10000, 10000);
-    setSize (900, 520);
-}
-
-bool ArticulationManagerWindow::keyPressed (const KeyPress& k)
-{
-    if (k == KeyPress ('w', ModifierKeys::commandModifier, 0) || k.getKeyCode() == KeyPress::escapeKey)
-    {
-        setVisible (false);
-        return true;
-    }
-    return DocumentWindow::keyPressed (k);
+    manager = &dynamic_cast<ArticulationManagerView&> (content());
 }
 
 } // namespace kal

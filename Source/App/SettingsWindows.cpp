@@ -5,41 +5,21 @@ namespace kal
 {
 using namespace juce;
 
-SettingsWindow::SettingsWindow (const juce::String& title, Component* content, int w, int h)
-    : DocumentWindow (title, theme::ground, DocumentWindow::closeButton)
-{
-    setUsingNativeTitleBar (true);
-    setContentOwned (content, false);
-    setResizable (true, false);
-    setResizeLimits (360, 300, 10000, 10000);
-    setSize (w, h);
-}
-
-bool SettingsWindow::keyPressed (const KeyPress& k)
-{
-    if (k == KeyPress ('w', ModifierKeys::commandModifier, 0) || k.getKeyCode() == KeyPress::escapeKey)
-    {
-        setVisible (false);
-        return true;
-    }
-    return DocumentWindow::keyPressed (k);
-}
-
 //==============================================================================
 // The studio's settings are taller than most screens: they scroll.
-struct StudioWindow::View : public Component
+struct StudioWindow::View : public kf::ui::View
 {
     explicit View (Controller& c) : studio (c)
     {
-        setTitle ("Studio");
+        describe (kf::ui::Role::none, "Studio");
         viewport.setViewedComponent (&studio);
         viewport.setScrollBarsShown (true, false);
-        addAndMakeVisible (viewport.onScreen());
+        add (viewport);
+        viewport.setVisible (true);
     }
-    void paint (Graphics& g) override { g.fillAll (theme::ground); }
     void resized() override
     {
-        viewport.setBounds (getLocalBounds().reduced (theme::px (8)));
+        uikf::place (viewport, uikf::area (*this).reduced (theme::px (8)));
         studio.setSize (viewport.getWidth() - viewport.getScrollBarThickness(),
                         jmax (viewport.getHeight(), studio.preferredHeight()));
     }
@@ -49,9 +29,9 @@ struct StudioWindow::View : public Component
 };
 
 StudioWindow::StudioWindow (Controller& c)
-    : SettingsWindow ("Studio", new View (c), 560, 760)
+    : SettingsWindow ("Studio", std::make_unique<View> (c), 560, 760)
 {
-    view = dynamic_cast<View*> (getContentComponent());
+    view = &dynamic_cast<View&> (content());
     studio = &view->studio;
 }
 
@@ -79,9 +59,9 @@ struct KeysView : public kf::ui::View
 } // namespace
 
 KeysWindow::KeysWindow (Keys& k)
-    : SettingsWindow ("Keys", new uikf::Carried<KeysView> (k), 520, 680)
+    : SettingsWindow ("Keys", std::make_unique<KeysView> (k), 520, 680)
 {
-    keys = &dynamic_cast<uikf::Carried<KeysView>&> (*getContentComponent())->keys;
+    keys = &dynamic_cast<KeysView&> (content()).keys;
 }
 
 } // namespace kal

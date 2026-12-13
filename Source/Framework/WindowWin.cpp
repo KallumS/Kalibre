@@ -340,6 +340,7 @@ struct WindowsWindow::Native
     std::unique_ptr<WindowsAccess> access;   // the screen reader's way in, once one asks
     DWORD style = 0, exStyle = 0;
     bool closable = true;
+    draw::Point smallest;   // in points
     float scale = 1;
     // What's drawn, kept: a bitmap of the window's pixels, Direct2D drawing into it.
     HDC memory = nullptr;
@@ -415,6 +416,7 @@ WindowsWindow::WindowsWindow (View& content, Options o) : own (content), native 
 {
     registerClasses();
     native->closable = o.closable;
+    native->smallest = o.smallest;
     native->frames.owner = this;
     native->style = WS_OVERLAPPEDWINDOW;
     if (! o.resizable) native->style &= ~(DWORD) (WS_THICKFRAME | WS_MAXIMIZEBOX);
@@ -797,6 +799,18 @@ intptr_t WindowsWindow::handle (unsigned int message, uintptr_t wp, intptr_t lp)
             }
             return 0;
         }
+        case WM_GETMINMAXINFO:
+            if (native->smallest.x > 0 || native->smallest.y > 0)
+            {
+                // The least the content may be, as its frame: JUCE's setResizeLimits.
+                RECT outer { 0, 0, (LONG) std::lround (native->smallest.x * native->scale), (LONG) std::lround (native->smallest.y * native->scale) };
+                AdjustWindowRectExForDpi (&outer, native->style, FALSE, native->exStyle, (UINT) std::lround (native->scale * 96.0f));
+                auto* info = (MINMAXINFO*) l;
+                info->ptMinTrackSize.x = outer.right - outer.left;
+                info->ptMinTrackSize.y = outer.bottom - outer.top;
+                return 0;
+            }
+            break;
         case WM_DPICHANGED:
         {
             native->scale = (float) HIWORD (w) / 96.0f;

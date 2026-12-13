@@ -473,6 +473,12 @@ LinuxWindow::LinuxWindow (View& content, Options o) : own (content), native (std
             hints->min_width = hints->max_width = w;
             hints->min_height = hints->max_height = h;
         }
+        else if (o.smallest.x > 0 || o.smallest.y > 0)
+        {
+            hints->flags |= PMinSize;   // JUCE's setResizeLimits
+            hints->min_width = (int) std::lround (o.smallest.x * sc);
+            hints->min_height = (int) std::lround (o.smallest.y * sc);
+        }
         XSetWMNormalHints (d, native->win, hints);
         XFree (hints);
         conn.windows[native->win] = this;

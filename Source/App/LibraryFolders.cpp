@@ -89,25 +89,9 @@ void LibraryFoldersView::resized()
 }
 
 LibraryFoldersWindow::LibraryFoldersWindow (LibraryView& v)
-    : DocumentWindow ("Library Folders", theme::ground, DocumentWindow::closeButton)
+    : SettingsWindow ("Library Folders", std::make_unique<LibraryFoldersView> (v), 640, 380, 480, 300)
 {
-    setUsingNativeTitleBar (true);
-    auto* carried = new uikf::Carried<LibraryFoldersView> (v);
-    folders = &carried->get();
-    setContentOwned (carried, false);
-    setResizable (true, false);
-    setResizeLimits (480, 300, 10000, 10000);
-    setSize (640, 380);
-}
-
-bool LibraryFoldersWindow::keyPressed (const KeyPress& k)
-{
-    if (k == KeyPress ('w', ModifierKeys::commandModifier, 0) || k.getKeyCode() == KeyPress::escapeKey)
-    {
-        setVisible (false);
-        return true;
-    }
-    return DocumentWindow::keyPressed (k);
+    folders = &dynamic_cast<LibraryFoldersView&> (content());
 }
 
 } // namespace kal

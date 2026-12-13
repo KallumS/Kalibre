@@ -739,6 +739,7 @@ MacWindow::MacWindow (View& content, Options o) : own (content), native (std::ma
     [native->window setTitle: [NSString stringWithUTF8String: o.title.toRawUTF8()]];
     [native->window setCollectionBehavior: NSWindowCollectionBehaviorFullScreenPrimary];
     [native->window setAcceptsMouseMovedEvents: YES];
+    if (o.smallest.x > 0 || o.smallest.y > 0) [native->window setContentMinSize: NSMakeSize (o.smallest.x, o.smallest.y)];
     native->view = [[KalibreOwnView alloc] initWithFrame: NSMakeRect (0, 0, o.frame.w, o.frame.h)];
     native->view->owner = this;
     native->view->composing = NSMakeRange (0, 0);

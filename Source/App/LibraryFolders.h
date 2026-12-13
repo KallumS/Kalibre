@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "SettingsWindow.h"
 #include "LibraryView.h"
 #include "UiJuce.h"
 
@@ -38,13 +39,11 @@ private:
     void timerCallback() override { repaint(); }
 };
 
-class LibraryFoldersWindow : public juce::DocumentWindow
+class LibraryFoldersWindow : public SettingsWindow
 {
 public:
     explicit LibraryFoldersWindow (LibraryView&);
     LibraryFoldersView& view() { return *folders; }
-    void closeButtonPressed() override { setVisible (false); }
-    bool keyPressed (const juce::KeyPress&) override;
 
 private:
     LibraryFoldersView* folders = nullptr;

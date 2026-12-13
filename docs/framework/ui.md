@@ -83,6 +83,14 @@ Layer 2 gives the views their own kind (`kf::ui`):
   layer 6), and answers
   with the button's number and the question as it was left: what was typed,
   chosen and ticked. Every question in Kalibre is one.
+- `kal::SettingsWindow` (layer 7, `Source/App/SettingsWindow.*`): a
+  settings window (Studio, Keys, the Plug-in Manager, Library Folders, the
+  Articulation Manager) holding a view of Kalibre's own over the theme's
+  ground: a window of Kalibre's own on each system, or JUCE's
+  `DocumentWindow` with `KALIBRE_JUCE_WINDOWS=on`, with JUCE's names
+  (`setVisible`, `toFront`, `centreAroundComponent`), its smallest size, and
+  closed by its close button, Command-W or Esc. `snapshot` draws what it
+  shows into a picture (the guide's).
 - `kf::ui::FilePanel` (layer 3, `Source/Framework/FilePanel.h`): an Open or
   Save panel: open a file or several, choose a folder or several, or save
   one, with its title, where it starts and the kinds of file it shows. It's
@@ -478,6 +486,14 @@ do), so it's left out under CI's Linux without one.
   tried it. Windows' and Linux's menu bars are JUCE's until layer 6 gives
   Kalibre its own window.
 
+- `KALIBRE_JUCE_WINDOWS=on` (layer 7): the settings windows (Studio, Keys,
+  the Plug-in Manager, Library Folders, the Articulation Manager) are
+  JUCE's `DocumentWindow`s again, as before layer 7. Unset, each is a
+  window of Kalibre's own (`kal::SettingsWindow`, `Source/App/SettingsWindow.*`:
+  `MacWindow`, `WindowsWindow` or `LinuxWindow`, the view drawn straight
+  onto the screen by the system's own drawing). Kept for a few builds, then
+  stage 6 takes it away. The browser and the main window aren't switched yet.
+
 The keys, the views and the menus' contents are Kalibre's own with nothing to
 switch: they were proved the same as JUCE's (keys key for key, `Keys.json`
 byte for byte, the views pixel for pixel, each menu item for item) before
@@ -618,6 +634,14 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 13 December 2026: layer 7 begun: the settings windows (Studio, Keys, the
+  Plug-in Manager, Library Folders, the Articulation Manager) are windows
+  of Kalibre's own (`kal::SettingsWindow`), JUCE's behind
+  `KALIBRE_JUCE_WINDOWS=on`; each drawn as JUCE's window drew it, to the
+  pixel, its title, its smallest size (`Options::smallest` on each
+  system's window, JUCE's `setResizeLimits`), closed with its close button,
+  Command-W or Esc; drawn again when the theme or the text size changes,
+  which JUCE's weren't.
 - 13 December 2026: layer 2 goes on: `kf::draw::Justify` has the rest of
   JUCE's names (the same numbers as JUCE's `Justification`), and every
   placing of words in Kalibre's own code uses it (191 of JUCE's gone, the

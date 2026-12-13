@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "SettingsWindow.h"
 #include "Controller.h"
 #include "Text.h"
 #include "Theme.h"
@@ -95,12 +96,10 @@ private:
 };
 
 // The window it's shown in: closed with its close button, Command-W or Esc.
-class PluginManagerWindow : public juce::DocumentWindow
+class PluginManagerWindow : public SettingsWindow
 {
 public:
     explicit PluginManagerWindow (Controller&);
-    void closeButtonPressed() override { setVisible (false); }
-    bool keyPressed (const juce::KeyPress&) override;
     PluginManagerView* manager = nullptr;   // what it shows
 };
 

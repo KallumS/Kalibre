@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "SettingsWindow.h"
 #include "Controller.h"
 #include "Theme.h"
 #include "UiJuce.h"
@@ -85,13 +86,11 @@ private:
     uikf::JuceChildren jucePart { *this };
 };
 
-class ArticulationManagerWindow : public juce::DocumentWindow
+class ArticulationManagerWindow : public SettingsWindow
 {
 public:
     explicit ArticulationManagerWindow (Controller&);
     ArticulationManagerView& view() { return *manager; }
-    void closeButtonPressed() override { setVisible (false); }
-    bool keyPressed (const juce::KeyPress&) override;
 
 private:
     ArticulationManagerView* manager = nullptr;

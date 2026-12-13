@@ -39,6 +39,7 @@ public:
         String title;
         draw::Rect frame { 100, 100, 640, 480 };   // its content, on the screen, in points
         bool resizable = true, closable = true;
+        draw::Point smallest;   // the least its content may be resized to, in points (0: any)
     };
     LinuxWindow (View& content, Options);
     ~LinuxWindow() override;

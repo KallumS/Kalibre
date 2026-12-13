@@ -439,3 +439,12 @@ for the music (0002). Only what makes it.
   software, are identical to the pixel (drawn on the card they're the
   card's, run to run). JUCE's window side: 875 uses in 83 files (views
   595), from 1,104.
+- Layer 7 begun (13 December): the settings windows are switched. Each
+  (Studio, Keys, the Plug-in Manager, Library Folders, the Articulation
+  Manager) is `kal::SettingsWindow`: a window of Kalibre's own on each
+  system, JUCE's `DocumentWindow` with `KALIBRE_JUCE_WINDOWS=on`. An app
+  test opens four of them both ways and finds every pixel the same, the
+  same title and size, and Command-W and Esc closing them. Their views
+  were Kalibre's own already (layers 2 to 5), so nothing in them changed.
+  Next: the browser, then the main window, which need layer 2's last
+  views (the arrangement, the main window's own) moved first.
