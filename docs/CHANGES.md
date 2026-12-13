@@ -11,6 +11,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- The graphics card draws the arrangement, the piano roll and the meters
+  by default on all three systems (stage 5, layer 6, 0196), each frame
+  wherever it's drawn the quicker, measured as the view draws: a light
+  frame is JUCE's as quick as before (nothing kept now), a heavy one the
+  card's, only the part of the view that changed. The 100,000-note piano
+  roll draws four to five times quicker. `KALIBRE_SOFTWARE_DRAWING=on` goes
+  back to JUCE's drawing alone.
 - Linux's card drawing cuts shapes exactly to where they're clipped: Mesa's
   software OpenGL let them half a pixel past it (CI's Linux, 0196 layer 5);
   on Windows the tests name the graphics card that drew.

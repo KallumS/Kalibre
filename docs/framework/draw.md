@@ -4,9 +4,10 @@
 through one canvas of Kalibre's own, so what draws their pixels (JUCE's
 software today, the graphics card next) can change without them changing.
 
-**Status:** half-way: the views draw through `kf::draw`; JUCE's `Graphics`
-makes the pixels, or the graphics card for heavy frames on the Mac with
-`KALIBRE_CARD_DRAWING=on` ([gpu.md](gpu.md), layer 3).
+**Status:** the heavy views draw through `kf::draw`; JUCE's `Graphics`
+makes the pixels, or the graphics card when it's the quicker, on all three
+systems ([gpu.md](gpu.md), layers 3 to 6). `Counted` passes calls on and
+counts them; `Moved` passes them on moved, for a picture of part of a view.
 **Code:** `Source/Framework/Draw.*`, `Source/App/DrawJuce.*` · **Tests:**
 `Tests/App/TestOwnDraw.cpp` · **Decision:** 0196
 

@@ -109,6 +109,83 @@ public:
     virtual float textWidth (const String&, Font) = 0;
 };
 
+// Every call passed on to another canvas, and counted (0196, layer 6): how a
+// view's frame is known to be heavy without keeping its calls.
+class Counted : public Canvas
+{
+public:
+    explicit Counted (Canvas& to) : target (to) {}
+    size_t calls = 0;
+
+    void setColour (Colour c) override { ++calls; target.setColour (c); }
+    void setFont (Font f) override { ++calls; target.setFont (f); }
+    void fillAll() override { ++calls; target.fillAll(); }
+    void fillRect (Rect r) override { ++calls; target.fillRect (r); }
+    void drawRect (Rect r, float t) override { ++calls; target.drawRect (r, t); }
+    void fillRoundedRect (Rect r, float c) override { ++calls; target.fillRoundedRect (r, c); }
+    void drawRoundedRect (Rect r, float c, float t) override { ++calls; target.drawRoundedRect (r, c, t); }
+    void fillEllipse (Rect r) override { ++calls; target.fillEllipse (r); }
+    void drawEllipse (Rect r, float t) override { ++calls; target.drawEllipse (r, t); }
+    void drawLine (Point a, Point b, float t) override { ++calls; target.drawLine (a, b, t); }
+    void fillPath (const Path& p) override { ++calls; target.fillPath (p); }
+    void strokePath (const Path& p, Stroke s) override { ++calls; target.strokePath (p, s); }
+    void drawText (const String& t, Rect r, int j, bool e) override { ++calls; target.drawText (t, r, j, e); }
+    void drawFittedText (const String& t, Rect r, int j, int l, float m) override { ++calls; target.drawFittedText (t, r, j, l, m); }
+    void save() override { ++calls; target.save(); }
+    void restore() override { ++calls; target.restore(); }
+    void clipTo (Rect r) override { ++calls; target.clipTo (r); }
+    float textWidth (const String& t, Font f) override { return target.textWidth (t, f); }
+
+private:
+    Canvas& target;
+};
+
+// Every call passed on, moved by (-dx, -dy): a view drawn into a picture of only
+// the part of it asked for, whose top left is (dx, dy) in the view (0196, layer 6).
+class Moved : public Canvas
+{
+public:
+    Moved (Canvas& to, float x, float y) : target (to), dx (x), dy (y) {}
+
+    void setColour (Colour c) override { target.setColour (c); }
+    void setFont (Font f) override { target.setFont (f); }
+    void fillAll() override { target.fillAll(); }
+    void fillRect (Rect r) override { target.fillRect (m (r)); }
+    void drawRect (Rect r, float t) override { target.drawRect (m (r), t); }
+    void fillRoundedRect (Rect r, float c) override { target.fillRoundedRect (m (r), c); }
+    void drawRoundedRect (Rect r, float c, float t) override { target.drawRoundedRect (m (r), c, t); }
+    void fillEllipse (Rect r) override { target.fillEllipse (m (r)); }
+    void drawEllipse (Rect r, float t) override { target.drawEllipse (m (r), t); }
+    void drawLine (Point a, Point b, float t) override { target.drawLine (m (a), m (b), t); }
+    void fillPath (const Path& p) override { target.fillPath (m (p)); }
+    void strokePath (const Path& p, Stroke s) override { target.strokePath (m (p), s); }
+    void drawText (const String& t, Rect r, int j, bool e) override { target.drawText (t, m (r), j, e); }
+    void drawFittedText (const String& t, Rect r, int j, int l, float s) override { target.drawFittedText (t, m (r), j, l, s); }
+    void save() override { target.save(); }
+    void restore() override { target.restore(); }
+    void clipTo (Rect r) override { target.clipTo (m (r)); }
+    float textWidth (const String& t, Font f) override { return target.textWidth (t, f); }
+
+private:
+    Canvas& target;
+    float dx, dy;
+    Path moved;   // kept, so a path's points aren't made again each time
+    Rect m (Rect r) const { return { r.x - dx, r.y - dy, r.w, r.h }; }
+    Point m (Point p) const { return { p.x - dx, p.y - dy }; }
+    const Path& m (const Path& p)
+    {
+        moved.pieces.resize (p.pieces.size());
+        for (size_t i = 0; i < p.pieces.size(); ++i)
+        {
+            auto& to = moved.pieces[i];
+            to.closed = p.pieces[i].closed;
+            to.points.resize (p.pieces[i].points.size());
+            for (size_t k = 0; k < to.points.size(); ++k) to.points[k] = m (p.pieces[i].points[k]);
+        }
+        return moved;
+    }
+};
+
 // The calls kept, in order: drawn again onto any Canvas.
 class List : public Canvas
 {

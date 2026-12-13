@@ -178,7 +178,8 @@ kf::gpu::Pixels textPixels (const kf::gpu::TextItem& item, float margin, bool na
 
 bool cardDrawing()
 {
-    static const bool on = SystemStats::getEnvironmentVariable ("KALIBRE_CARD_DRAWING", {}) == "on";
+    // On by default (0196, layer 6); KALIBRE_SOFTWARE_DRAWING=on draws everything with JUCE, as before.
+    static const bool on = SystemStats::getEnvironmentVariable ("KALIBRE_SOFTWARE_DRAWING", {}) != "on";
     return on;
 }
 
@@ -194,9 +195,19 @@ kf::gpu::Renderer* CardDrawing::renderer()
 
 bool CardDrawing::render (int width, int height, float scale, bool nativeText, const std::function<void (Pen&)>& draw, kf::gpu::Pixels& out)
 {
+    Point<float> at;
+    return render ({ 0, 0, width, height }, scale, nativeText, draw, out, at);
+}
+
+bool CardDrawing::render (Rectangle<int> part, float scale, bool nativeText, const std::function<void (Pen&)>& draw,
+                          kf::gpu::Pixels& out, Point<float>& placedAt)
+{
     auto* r = renderer();
-    if (r == nullptr || width <= 0 || height <= 0) return false;
-    const int w = (int) std::ceil ((float) width * scale), h = (int) std::ceil ((float) height * scale);
+    if (r == nullptr || part.isEmpty()) return false;
+    // On whole pixels, so the picture lands on the screen's own.
+    const int x0 = (int) std::floor ((float) part.getX() * scale), y0 = (int) std::floor ((float) part.getY() * scale);
+    const int w = (int) std::ceil ((float) part.getRight() * scale) - x0, h = (int) std::ceil ((float) part.getBottom() * scale) - y0;
+    placedAt = { (float) x0 / scale, (float) y0 / scale };
     if (batch == nullptr || batch->width != w || batch->height != h || batch->scale != scale)
     {
         batch = std::make_unique<kf::gpu::Batch> (w, h, scale);
@@ -204,7 +215,8 @@ bool CardDrawing::render (int width, int height, float scale, bool nativeText, c
     }
     batch->clear();
     {
-        Pen pen (*batch);
+        kf::draw::Moved moved (*batch, placedAt.x, placedAt.y);
+        Pen pen (moved);
         draw (pen);
     }
     const bool drawn = r->render (*batch, out);
@@ -214,38 +226,165 @@ bool CardDrawing::render (int width, int height, float scale, bool nativeText, c
 
 size_t CardDrawing::cardFrom()
 {
-    static const size_t from = (size_t) SystemStats::getEnvironmentVariable ("KALIBRE_CARD_FROM", "4000").getLargeIntValue();
+    static const String set = SystemStats::getEnvironmentVariable ("KALIBRE_CARD_FROM", {});
+    static const size_t from = set.isEmpty() ? byTime : (size_t) set.getLargeIntValue();
     return from;
+}
+
+namespace
+{
+// JUCE's drawing, counted. If the frame began by covering the whole view with an
+// opaque colour, it stops (the calls after aren't drawn) once it passes `limit`
+// calls: the card draws the whole frame over it at once, so a view turning heavy
+// never waits for the software. (Counted, not timed: a clock read in here, even
+// every 32 calls, made the arrangement's frames 0.45 ms slower on the Mac.)
+class CountedJuce : public kf::draw::Canvas
+{
+public:
+    CountedJuce (Graphics& g, size_t limitCalls, float width, float height)
+        : canvas (g), limit (limitCalls), w (width), h (height) {}
+    // What was kept and not yet brought back is, so JUCE's state is as it began.
+    ~CountedJuce() { while (depth-- > 0) canvas.restore(); }
+    size_t calls = 0;
+    bool stopped = false;   // the calls past the limit weren't drawn
+    const double started = Time::getMillisecondCounterHiRes();
+    size_t drawnCalls = 0;  // when it stopped: the calls drawn
+    double drawnMs = 0;     // and how long they took
+
+    // How long JUCE takes a call, in this view.
+    double msPerCall() const
+    {
+        return stopped ? (drawnCalls > 0 ? drawnMs / (double) drawnCalls : 0.0)
+                       : (calls > 0 ? (Time::getMillisecondCounterHiRes() - started) / (double) calls : 0.0);
+    }
+
+    void setColour (kf::draw::Colour c) override { colour = c; if (pass()) canvas.setColour (c); }
+    void setFont (kf::draw::Font f) override { if (pass()) canvas.setFont (f); }
+    void fillAll() override { covers (true); if (pass()) canvas.fillAll(); }
+    void fillRect (kf::draw::Rect r) override { covers (r.x <= 0 && r.y <= 0 && r.x + r.w >= w && r.y + r.h >= h); if (pass()) canvas.fillRect (r); }
+    void drawRect (kf::draw::Rect r, float t) override { covers (false); if (pass()) canvas.drawRect (r, t); }
+    void fillRoundedRect (kf::draw::Rect r, float c) override { covers (false); if (pass()) canvas.fillRoundedRect (r, c); }
+    void drawRoundedRect (kf::draw::Rect r, float c, float t) override { covers (false); if (pass()) canvas.drawRoundedRect (r, c, t); }
+    void fillEllipse (kf::draw::Rect r) override { covers (false); if (pass()) canvas.fillEllipse (r); }
+    void drawEllipse (kf::draw::Rect r, float t) override { covers (false); if (pass()) canvas.drawEllipse (r, t); }
+    void drawLine (kf::draw::Point a, kf::draw::Point b, float t) override { covers (false); if (pass()) canvas.drawLine (a, b, t); }
+    void fillPath (const kf::draw::Path& p) override { covers (false); if (pass()) canvas.fillPath (p); }
+    void strokePath (const kf::draw::Path& p, kf::draw::Stroke st) override { covers (false); if (pass()) canvas.strokePath (p, st); }
+    void drawText (const kf::String& t, kf::draw::Rect r, int j, bool e) override { covers (false); if (pass()) canvas.drawText (t, r, j, e); }
+    void drawFittedText (const kf::String& t, kf::draw::Rect r, int j, int l, float m) override { covers (false); if (pass()) canvas.drawFittedText (t, r, j, l, m); }
+    void save() override { if (pass()) { canvas.save(); ++depth; } }
+    void restore() override { if (pass()) { canvas.restore(); --depth; } }
+    void clipTo (kf::draw::Rect r) override { if (! drawn) clipped = true; if (pass()) canvas.clipTo (r); }
+    float textWidth (const kf::String& t, kf::draw::Font f) override { return canvas.textWidth (t, f); }
+
+private:
+    JuceCanvas canvas;
+    size_t limit;
+    float w, h;
+    kf::draw::Colour colour;
+    bool drawn = false, opaque = false, clipped = false;
+    int depth = 0;
+
+    // Whether the frame's first drawing covered the view, opaque and unclipped.
+    void covers (bool whole)
+    {
+        if (drawn) return;
+        drawn = true;
+        opaque = whole && ! clipped && colour.alpha() == 255;
+    }
+    bool pass()
+    {
+        ++calls;
+        if (! stopped && opaque)
+        {
+            if (calls > limit) stop();
+        }
+        return ! stopped;
+    }
+    void stop()
+    {
+        stopped = true;
+        drawnCalls = calls - 1;
+        drawnMs = Time::getMillisecondCounterHiRes() - started;
+    }
+};
 }
 
 bool CardDrawing::paint (Graphics& g, const Component& view, const std::function<void (Pen&)>& draw)
 {
+    lastOnCard = false;
     if (! cardDrawing() || renderer() == nullptr || ! renderer()->onCard()) return false;
-    // Kept first: a light frame is quicker in software than the card's fixed cost
-    // (a picture made, copied back and put on screen, 3 to 4 ms on a Retina screen).
-    list.clear();
-    {
-        Pen pen (list);
-        draw (pen);
-    }
-    if (list.size() < cardFrom())
-    {
-        JuceCanvas canvas (g);
-        list.playTo (canvas);
-        return true;
-    }
+    const bool byCalls = from != byTime;
     const float scale = jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
-    if (! render (view.getWidth(), view.getHeight(), scale, true, [this] (Pen& p) { list.playTo (p.canvas); }, pixels)) return false;
-    if (! picture.isValid() || picture.getWidth() != pixels.width || picture.getHeight() != pixels.height)
-        picture = Image (Image::ARGB, pixels.width, pixels.height, false);
+    // The frame on the card, its calls counted on the way.
+    auto onCard = [&]
     {
-        const Image::BitmapData bits (picture, Image::BitmapData::writeOnly);
-        for (int y = 0; y < pixels.height; ++y)
-            std::memcpy (bits.getLinePointer (y), pixels.data.data() + (size_t) y * (size_t) pixels.width, (size_t) pixels.width * 4);
+        const double t0 = Time::getMillisecondCounterHiRes();
+        size_t calls = 0;
+        // Only the part JUCE asks for (a strip by the playhead, say): JUCE's own
+        // drawing passes over the rest as quickly.
+        const auto part = g.getClipBounds().getIntersection (view.getLocalBounds());
+        Point<float> at;
+        if (! render (part, scale, true, [&] (Pen& p)
+            {
+                kf::draw::Counted counted (p.canvas);
+                Pen pen (counted);
+                draw (pen);
+                calls = counted.calls;
+            }, pixels, at))
+            return false;
+        if (! picture.isValid() || picture.getWidth() != pixels.width || picture.getHeight() != pixels.height)
+            picture = Image (Image::ARGB, pixels.width, pixels.height, false);
+        {
+            const Image::BitmapData bits (picture, Image::BitmapData::writeOnly);
+            for (int y = 0; y < pixels.height; ++y)
+                std::memcpy (bits.getLinePointer (y), pixels.data.data() + (size_t) y * (size_t) pixels.width, (size_t) pixels.width * 4);
+        }
+        {
+            Graphics::ScopedSaveState keep (g);
+            g.setOpacity (1.0f);   // a picture is drawn with the colour's opacity: whatever JUCE began with
+            g.setImageResamplingQuality (Graphics::lowResamplingQuality);
+            g.drawImageTransformed (picture, AffineTransform::scale (1.0f / scale).translated (at));
+        }
+        cardMs = cardMs * 0.75 + (Time::getMillisecondCounterHiRes() - t0) * 0.25;
+        // Stays the card's while it's the quicker (by calls: while a frame has at least
+        // half as many, so scrolling past a sparse bar doesn't go back and forth).
+        heavy = byCalls ? (from == 0 || calls >= from / 2)
+                        : cardIsQuicker ((double) calls * softMsPerCall, cardMs, true);
+        lastOnCard = true;
+        return true;
+    };
+    if (heavy && onCard()) return true;
+    // JUCE draws it, timed and counted for the next. A light frame is quicker in
+    // software than the card's fixed cost (a picture made, copied back and put on
+    // screen, 3 to 4 ms on a Retina screen). Nothing is kept.
+    {
+        // By time: as many calls as the software draws in the card's time (and a margin),
+        // from the view's own time a call; until that's known, 4,000 (layer 3's measure).
+        // A view's first frame is JUCE's all through: stopping it part-way left JUCE's
+        // text drawing unready, and every frame after 0.6 ms slower (the arrangement
+        // on the Mac, 0196 layer 6).
+        const size_t limit = ! painted ? SIZE_MAX
+                           : byCalls ? from
+                           : softMsPerCall > 0 ? (size_t) std::min (1.0e9, cardMs * 1.25 / softMsPerCall) : (size_t) 4000;
+        painted = true;
+        CountedJuce counted (g, limit, (float) view.getWidth(), (float) view.getHeight());
+        {
+            Pen pen (counted);
+            draw (pen);
+        }
+        const double ms = Time::getMillisecondCounterHiRes() - counted.started;
+        if (counted.calls >= 32) softMsPerCall = counted.msPerCall();
+        heavy = byCalls ? (from == 0 || counted.calls >= from) : (counted.stopped || cardIsQuicker (ms, cardMs, false));
+        if (! counted.stopped) return true;
     }
-    Graphics::ScopedSaveState keep (g);
-    g.setImageResamplingQuality (Graphics::lowResamplingQuality);
-    g.drawImageTransformed (picture, AffineTransform::scale (1.0f / scale));
+    // Heavy part-way: the card draws the whole frame over what JUCE began.
+    if (onCard()) return true;
+    // The card couldn't (lost, out of memory): JUCE draws all of it.
+    heavy = false;
+    JuceCanvas canvas (g);
+    Pen pen (canvas);
+    draw (pen);
     return true;
 }
 }

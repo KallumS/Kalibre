@@ -2828,6 +2828,14 @@ settings ([Runs](#runs)). With Select, a chosen run's ends drag too.
   the loudness buttons (For Streaming, For Apple Music, For Broadcast).
 - **It sounds different with Use Every Core.** It shouldn't: switch it off in
   the Audio tab, and say which plug-in.
+- **The arrangement, the piano roll or the meters draw wrongly** (a
+  flicker, a smear, something in the wrong place). When there's a lot to
+  draw, the graphics card draws them. To see them drawn the old way, quit
+  Kalibre and open it from Terminal with
+  `KALIBRE_SOFTWARE_DRAWING=on open -a Kalibre` (on Windows, in a Command
+  Prompt: `set KALIBRE_SOFTWARE_DRAWING=on` then start Kalibre from it; on
+  Linux, `KALIBRE_SOFTWARE_DRAWING=on` before its command). If that fixes
+  it, say what you saw.
 - **Undo.** Every gesture is one step: ⌘Z, or **Undo** beside the message.
 
 ---

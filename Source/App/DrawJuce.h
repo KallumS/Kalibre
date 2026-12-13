@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 #include "Draw.h"
 #include "Gpu.h"
 
@@ -122,7 +124,7 @@ private:
 // (native: the system's own drawing, as on screen; else JUCE's software's).
 kf::gpu::Pixels textPixels (const kf::gpu::TextItem&, float margin, bool native);
 
-// Whether the heavy views draw on the graphics card (0196): KALIBRE_CARD_DRAWING=on.
+// Whether the heavy views draw on the graphics card (0196): yes, unless KALIBRE_SOFTWARE_DRAWING=on (layer 6).
 bool cardDrawing();
 
 // A view's drawing on the graphics card: the view's draw (Pen&) kept in a
@@ -131,19 +133,41 @@ class CardDrawing
 {
 public:
     // False where there's no card, or it's switched off: the view draws as before.
-    // The calls are kept first; only as many as the card draws faster than the
-    // software (cardFrom) go to the card, fewer are drawn by JUCE as before.
+    // Otherwise each frame goes where it's drawn the quicker, measured as the view
+    // draws (0196, layer 6): JUCE draws it, timed; one that takes longer than the
+    // card does is finished by the card (when it began by covering the view: else
+    // the next is the card's), and the next go to the card while the software,
+    // from the view's own time a call, would be slower. Nothing is kept: a light
+    // frame costs what it did.
     bool paint (juce::Graphics&, const juce::Component&, const std::function<void (Pen&)>& draw);
-    // How many calls a frame needs for the card to be the quicker (measured on the
-    // musician's Mac, 0196 layer 3); KALIBRE_CARD_FROM changes it, 0 for always.
+    // Or by the calls a frame makes: KALIBRE_CARD_FROM=n, from n calls on (0: every
+    // frame), until a frame has fewer than half; byTime when it isn't set.
+    static constexpr size_t byTime = SIZE_MAX;
     static size_t cardFrom();
+    size_t from = cardFrom();   // this view's (tests set it)
+    // Whether the card is the quicker for a frame the software would take softwareMs
+    // to draw and the card cardMs; a margin either way, so a frame near the line
+    // doesn't go back and forth.
+    static bool cardIsQuicker (double softwareMs, double cardMs, bool onCardNow)
+    {
+        return softwareMs > cardMs * (onCardNow ? 0.8 : 1.25);
+    }
     // The same, into pixels the size of the view times scale (for tests and the benchmark).
     bool render (int width, int height, float scale, bool nativeText, const std::function<void (Pen&)>& draw, kf::gpu::Pixels& out);
+    // Only the part of the view asked for (in points): `out` covers it from the whole
+    // pixel at or left of and above its corner, which is where it's set (in points).
+    bool render (juce::Rectangle<int> part, float scale, bool nativeText, const std::function<void (Pen&)>& draw,
+                 kf::gpu::Pixels& out, juce::Point<float>& placedAt);
     static kf::gpu::Renderer* renderer();
+    // Whether the last paint was the card's (for tests).
+    bool lastOnCard = false;
 
 private:
     std::unique_ptr<kf::gpu::Batch> batch;
-    kf::draw::List list;
+    bool heavy = false;          // the next frame is the card's
+    double cardMs = 4.0;         // a card frame's time, kept as it's measured (a picture made, copied back, put on screen)
+    double softMsPerCall = 0;    // the software's, from its last frames
+    bool painted = false;        // a first frame drawn
     kf::gpu::Pixels pixels;
     juce::Image picture;
 };

@@ -114,3 +114,23 @@ X11/Wayland, with accessibility from the start) gets its own record once
   CI's Linux (Mesa's software OpenGL) let a scissored shape into the pixel
   left of the scissor; the shaders cut to the clip themselves. CI sets
   `KALIBRE_EXPECT_CARD=on`, so a renderer that doesn't start fails.
+- Layer 6 (13 December): switched over. The card is on by default on all
+  three; `KALIBRE_SOFTWARE_DRAWING=on` draws with JUCE alone. Measuring
+  the switch found layer 3's way, every frame's calls kept first, cost a
+  light frame 0.7 ms (the arrangement 2.2 ms against JUCE's 1.5), against
+  this decision's "a layer that's slower isn't switched on". So nothing is
+  kept now: JUCE draws a frame, counted and timed (`kf::draw::Counted`,
+  `CountedJuce`), and a frame the software takes longer over than the card
+  sends the next to the card, which keeps them while the software, from
+  the view's own time a call, would be slower. A frame turning heavy part
+  way is finished by the card over what JUCE began (if it began by
+  covering the view), so it never waits for the software; a view's first
+  frame is JUCE's all through (stopping it left JUCE's text drawing
+  unready and every later frame 0.6 ms slower: a clock read in the loop
+  was suspected first, and wasn't it). The card draws only the part of a
+  view JUCE asks for (`kf::draw::Moved`). The card is made ready once the
+  window is up. On the Mac: the arrangement's median frame 1.32 to 1.40
+  ms (JUCE's 1.38 to 1.40), the 100,000-note piano roll 48 to 51 ms a heavy
+  frame (JUCE's 220), the mixer as before; the views' tests pass with the
+  card by default and with every frame on it. 5a is done; 5b (Kalibre's
+  own windows, controls, text and menus) next, with a record of its own.

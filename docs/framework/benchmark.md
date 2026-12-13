@@ -219,3 +219,11 @@ After layer 3, `KALIBRE_CARD_DRAWING=on` (heavy frames on the graphics
 card): `screen.arrangement.draw` 2.2 ms (56 frames a second),
 `screen.pianoRoll.draw` **27 ms (30 a second)**, `screen.mixer.draw` 4.9 ms (60).
 
+After layer 6, the card on by default, each frame where it's the quicker:
+`screen.arrangement.draw` 1.6 ms (median frame 1.32 to 1.40 ms, JUCE's
+alone 1.38 to 1.40), `screen.pianoRoll.draw` 47 to 49 ms (14 a second;
+JUCE's alone 220 ms, 2 a second), `screen.mixer.draw` 4.9 ms (60). The
+piano roll's heavy frames cost what they did after layer 3 (48 to 51 ms
+each, measured frame by frame); the mean differs in how many light
+refreshes fall in the window ([gpu.md](gpu.md)).
+

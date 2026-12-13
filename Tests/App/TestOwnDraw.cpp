@@ -221,3 +221,165 @@ TEST ("draw (0196, layer 3): the piano roll, the arrangement and the meters draw
         CHECK (l->over64 * 1000 < l->pixels);    // 999 in 1,000 within 64: only edges differ
     }
 }
+
+TEST ("draw (0196, layer 6): a light frame is JUCE's, nothing kept; after a heavy frame the next are the card's, until one is light again")
+{
+    if (! cardDrawing() || CardDrawing::renderer() == nullptr || ! CardDrawing::renderer()->onCard())
+    {
+        std::printf ("    the card doesn't draw here (switched off, or software only)\n");
+        return;
+    }
+    // A view of so many squares, each its own colour call and rectangle.
+    struct Squares : Component
+    {
+        int count = 10;
+        void draw (Pen& g)
+        {
+            for (int i = 0; i < count; ++i)
+            {
+                g.setColour (Colour (i == 0 ? 0xff3060c0 : 0xff102030));
+                g.fillRect (i == 0 ? Rectangle<int> (10, 10, 20, 20) : Rectangle<int> (100 + i % 200, 100, 1, 1));
+            }
+        }
+    } view;
+    view.setSize (400, 300);
+    CardDrawing card;
+    card.from = 4000;   // by calls, so the test doesn't depend on this machine's speed
+    Image image (Image::ARGB, 400, 300, true, SoftwareImageType());
+    auto frame = [&]
+    {
+        image.clear (image.getBounds());
+        Graphics g (image);
+        CHECK (card.paint (g, view, [&] (Pen& p) { view.draw (p); }));
+        CHECK_EQ (image.getPixelAt (15, 15).getARGB(), (uint32_t) 0xff3060c0);
+        return card.lastOnCard;
+    };
+    const int heavy = (int) card.from / 2 + 1;
+    CHECK (! frame());          // light: JUCE's
+    CHECK (! frame());
+    view.count = heavy;
+    CHECK (! frame());          // the first heavy frame is still JUCE's: it's only counted
+    CHECK (frame());            // the next is the card's
+    CHECK (frame());
+    view.count = 10;
+    CHECK (frame());            // still the card's: the last was heavy
+    CHECK (! frame());          // light again: JUCE's
+    view.count = (int) card.from / 3;
+    CHECK (! frame());          // a third of the way: JUCE's
+    view.count = heavy;
+    CHECK (! frame());
+    view.count = (int) card.from / 3;
+    CHECK (frame());            // more than half of a heavy frame's after one: still the card's
+    view.count = 10;
+    CHECK (frame());
+    CHECK (! frame());
+}
+
+TEST ("draw (0196, layer 6): a view that paints its whole background first is finished by the card on the frame it turns heavy, never all in software")
+{
+    if (! cardDrawing() || CardDrawing::renderer() == nullptr || ! CardDrawing::renderer()->onCard())
+    {
+        std::printf ("    the card doesn't draw here (switched off, or software only)\n");
+        return;
+    }
+    struct Covered : Component
+    {
+        int count = 10;
+        void draw (Pen& g)
+        {
+            g.fillAll (Colour (0xff202020));
+            g.saveState();
+            g.reduceClipRegion (Rectangle<int> (0, 0, 200, 300));
+            g.setColour (Colour (0x80ffffff));   // left see-through as the frame stops: the card's picture mustn't be
+            for (int i = 0; i < count; ++i)
+                g.fillRect (Rectangle<int> (100 + i % 50, 200, 1, 1));
+            g.restoreState();
+            g.setColour (Colour (0xff3060c0));
+            g.fillRect (Rectangle<int> (300, 10, 20, 20));   // past the clip: drawn whatever the clip was
+        }
+    } view;
+    view.setSize (400, 300);
+    CardDrawing card;
+    card.from = 4000;   // by calls, so the test doesn't depend on this machine's speed
+    Image image (Image::ARGB, 400, 300, true, SoftwareImageType());
+    auto frame = [&]
+    {
+        image.clear (image.getBounds());
+        Graphics g (image);
+        CHECK (card.paint (g, view, [&] (Pen& p) { view.draw (p); }));
+        CHECK_EQ (image.getPixelAt (310, 20).getARGB(), (uint32_t) 0xff3060c0);
+        CHECK_EQ (image.getPixelAt (5, 5).getARGB(), (uint32_t) 0xff202020);
+        return card.lastOnCard;
+    };
+    CHECK (! frame());          // the first frame is JUCE's all through, whatever it holds
+    view.count = (int) card.from + 10;
+    CHECK (frame());            // turned heavy part-way: the card finished it
+    CHECK (frame());
+}
+
+TEST ("draw (0196, layer 6): by default a frame goes to the card when the software takes longer than the card, and comes back when it would be quicker")
+{
+    CHECK (CardDrawing::cardFrom() == CardDrawing::byTime || SystemStats::getEnvironmentVariable ("KALIBRE_CARD_FROM", {}).isNotEmpty());
+    // The arrangement: 1.5 ms in software against the card's 4: the software's.
+    CHECK (! CardDrawing::cardIsQuicker (1.5, 4.0, false));
+    // The 100,000-note piano roll: 220 ms against 30: the card's.
+    CHECK (CardDrawing::cardIsQuicker (220.0, 30.0, false));
+    // Near the line, a margin either way: a frame doesn't go back and forth.
+    CHECK (! CardDrawing::cardIsQuicker (4.5, 4.0, false));   // not yet worth moving to the card
+    CHECK (CardDrawing::cardIsQuicker (4.5, 4.0, true));      // nor worth leaving it
+    CHECK (! CardDrawing::cardIsQuicker (3.0, 4.0, true));    // clearly quicker in software: back
+}
+
+TEST ("draw (0196, layer 6): when JUCE asks for only part of a view, the card draws only that part, in its place, as JUCE would")
+{
+    if (! cardDrawing() || CardDrawing::renderer() == nullptr || ! CardDrawing::renderer()->onCard())
+    {
+        std::printf ("    the card doesn't draw here (switched off, or software only)\n");
+        return;
+    }
+    // Whole-pixel squares in a pattern, and a path: the card's are JUCE's to the value.
+    struct Pattern : Component
+    {
+        void draw (Pen& g)
+        {
+            g.fillAll (Colour (0xff181818));
+            for (int y = 0; y < 30; ++y)
+                for (int x = 0; x < 40; ++x)
+                {
+                    g.setColour (Colour (0xff000000u | (uint32_t) (x * 6) << 16 | (uint32_t) (y * 8) << 8 | 0x40u));
+                    g.fillRect (x * 10, y * 10, 7, 7);
+                }
+        }
+    } view;
+    view.setSize (400, 300);
+    Image direct (Image::ARGB, 400, 300, true, SoftwareImageType());
+    {
+        Graphics g (direct);
+        JuceCanvas canvas (g);
+        Pen pen (canvas);
+        view.draw (pen);
+    }
+    CardDrawing card;
+    card.from = 0;   // every frame on the card
+    Image image (Image::ARGB, 400, 300, true, SoftwareImageType());
+    const Rectangle<int> part (123, 47, 101, 59);
+    for (int frame = 0; frame < 2; ++frame)
+    {
+        image.clear (image.getBounds());
+        Graphics g (image);
+        g.reduceClipRegion (part);
+        CHECK (card.paint (g, view, [&] (Pen& p) { view.draw (p); }));
+    }
+    CHECK (card.lastOnCard);
+    int differ = 0, outside = 0;
+    for (int y = 0; y < 300; ++y)
+        for (int x = 0; x < 400; ++x)
+        {
+            const auto got = image.getPixelAt (x, y).getARGB();
+            if (part.contains (x, y)) differ += got != direct.getPixelAt (x, y).getARGB() ? 1 : 0;
+            else outside += got != 0 ? 1 : 0;
+        }
+    std::printf ("    %d of %d pixels of the part differ, %d outside it drawn\n", differ, part.getWidth() * part.getHeight(), outside);
+    CHECK_EQ (differ, 0);
+    CHECK_EQ (outside, 0);
+}

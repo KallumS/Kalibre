@@ -1,4 +1,5 @@
 #include "MainComponent.h"
+#include "DrawJuce.h"
 #include "OwnTypes.h"
 #include "Folders.h"
 #include "FilePanels.h"
@@ -35,6 +36,9 @@ MainComponent::MainComponent (Controller& ctrl) : c (ctrl), top (ctrl), transpor
     ui::setHost (this);
     ui::setQuestionsBelow (&top);
     ui::placeFilePanelsAtTop();   // Open and Save near the top, over plug-ins' windows
+    // The graphics card made ready once the window is up, not on the first heavy
+    // frame (its shaders compiled: 30 ms or so, 0196 layer 6).
+    MessageManager::callAsync ([] { if (cardDrawing()) CardDrawing::renderer(); });
     // An export counts up in the message line as it's written (the UAT).
     c.onExportProgress = [this, shownPercent = -1] (float p) mutable
     {
