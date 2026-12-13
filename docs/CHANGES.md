@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- The tests' equality check keeps a copy of what it compares: it had kept a
+  reference into text that was already gone, so Windows' CI read a WAV's
+  tags back as nothing though Kalibre had read them right (found with the
+  address sanitizer, which named the same line).
 - Kalibre's own MP3 reader, for where JUCE reads MP3 with a decoder of its
   own (Linux, and Windows): it finds the frames as JUCE's does, so every
   file has the same length and every sample is in its place, and decodes

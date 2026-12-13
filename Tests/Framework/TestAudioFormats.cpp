@@ -5,7 +5,6 @@
 #include "AudioFormats.h"
 
 #include <cmath>
-#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -94,24 +93,6 @@ TEST ("audio files: loops, RIFF INFO tags and an ISRC written in a WAV are read 
     auto r = kf::audio::Reader::fromBytes (bytes);
     CHECK (r != nullptr);
     if (r == nullptr) return;
-    if (kf::audio::valueOf (r->metadata, "MetaDataSource").toStdString() != "WAV")
-    {
-        // What was written and what was read, for a system where this fails
-        // (Windows' CI, 12 December), to see which side lost the tags.
-        std::printf ("    %d bytes written; chunks:", (int) bytes.size());
-        auto le32 = [&bytes] (size_t at) { return at + 4 <= bytes.size() ? (unsigned) (unsigned char) bytes[at] | ((unsigned) (unsigned char) bytes[at + 1] << 8)
-                                                                             | ((unsigned) (unsigned char) bytes[at + 2] << 16) | ((unsigned) (unsigned char) bytes[at + 3] << 24) : 0u; };
-        std::printf (" RIFF size %u;", le32 (4));
-        for (size_t at = 12; at + 8 <= bytes.size();)
-        {
-            const auto length = le32 (at + 4);
-            std::printf (" %.4s (%u)", bytes.data() + at, length);
-            at += 8 + length + (length & 1);
-        }
-        std::printf ("\n    %d tags read:", (int) r->metadata.size());
-        for (auto& [k, v] : r->metadata) std::printf (" %s=%s", k.toStdString().c_str(), v.toStdString().c_str());
-        std::printf ("\n    %d tags given to the writer\n", (int) tags.size());
-    }
     CHECK_EQ (kf::audio::valueOf (r->metadata, "Loop0End").toStdString(), std::string ("999"));
     CHECK_EQ (kf::audio::valueOf (r->metadata, "INAM").toStdString(), std::string ("Caf\xc3\xa9 Song"));
     CHECK_EQ (kf::audio::valueOf (r->metadata, "IART").toStdString(), std::string ("Kalibre"));
