@@ -285,6 +285,51 @@ void ValueRange::setSkewForCentre (double centre)
     skew = std::log (0.5) / std::log ((centre - start) / (end - start));
 }
 
+namespace
+{
+std::vector<String> tipLines (const String& t)
+{
+    std::vector<String> lines;
+    std::string line;
+    for (char c : t.toStdString())
+    {
+        if (c == '\n') { lines.push_back (String (line)); line.clear(); }
+        else if (c != '\r') line += c;
+    }
+    lines.push_back (String (line));
+    return lines;
+}
+}
+
+// JUCE's LookAndFeel_V2 tip: its words and 14 by 6 points round them.
+draw::Point Look::tipSize (const String& t)
+{
+    float w = 0, h = 0;
+    for (auto& line : tipLines (t))
+    {
+        const auto l = draw::measurer().layOut (line, draw::Font { 13.0f });
+        w = std::max (w, l.width);
+        h += l.height();
+    }
+    return { std::ceil (w) + 14.0f, std::ceil (h) + 6.0f };
+}
+
+void Look::drawTip (draw::Canvas& c, const String& t, draw::Rect area)
+{
+    c.setColour (draw::Colour (0xffeeeebbu));
+    c.fillRect (area);
+    c.setColour (draw::Colour (0xff000000u));
+    c.drawRect (area, 1.0f);
+    float y = area.y + 3.0f;
+    for (auto& line : tipLines (t))
+    {
+        const auto l = draw::measurer().layOut (line, draw::Font { 13.0f });
+        c.setFont (draw::Font { 13.0f });
+        c.drawText (line, { area.x + 7.0f, y, area.w - 14.0f, l.height() }, draw::Justify::centredLeft, false);
+        y += l.height();
+    }
+}
+
 int Look::sliderThumbRadius (const Slider& s)
 {
     return std::min ({ 7, s.getHeight() / 2, s.getWidth() / 2 }) + 2;   // JUCE's LookAndFeel_V2's

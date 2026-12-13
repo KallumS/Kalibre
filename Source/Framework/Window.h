@@ -53,6 +53,10 @@ public:
     virtual bool pointerUnbounded() const { return false; }
     virtual void movePointerTo (draw::Point) {}
     virtual draw::Point screenOrigin() const { return {}; }   // the window's top left on the screen
+    // The tip shown when the pointer rests on a view (JUCE's TooltipWindow): these
+    // words beside the pointer (the window's place), until hideTip.
+    virtual void showTip (const String&, draw::Point pointer) { (void) pointer; }
+    virtual void hideTip() {}
 };
 
 class Window
@@ -63,7 +67,7 @@ public:
     Window (const Window&) = delete;
     Window& operator= (const Window&) = delete;
 
-    void setSystem (WindowSystem* s) { system = s; }
+    void setSystem (WindowSystem*);
     WindowSystem* getSystem() const { return system; }
     View& content() const { return root; }
     // The content fills the window.
@@ -111,6 +115,16 @@ public:
     // Tab: the keys to the next view that wants them (or the one before).
     bool moveFocus (bool forward);
 
+    // The tip (JUCE's TooltipWindow, as Kalibre had it: 600 ms; 0, none). It's
+    // looked at every 123 ms, as JUCE's: the view under the pointer's tip,
+    // shown once the pointer has rested that long (and not where it was
+    // pressed); hidden when the pointer leaves or a press or the wheel comes;
+    // while one shows (or for half a second after), the next view's at once.
+    void setTipDelay (int milliseconds);
+    // What the tips' timer does (a test calls it with its own clock).
+    void tipCheck (uint32_t nowMs);
+    const String& tipShowing() const { return tip.showing; }
+
 private:
     struct Carrier;
     struct Typing;
@@ -137,6 +151,8 @@ private:
     bool modalAttempt (draw::Point);
     void pointerTo (draw::Point, Modifiers, double time, bool force);
     void fakeMoveSoon();
+    void hideTip (uint32_t now);
+    struct TipTimer;
 
     View& root;
     WindowSystem* system = nullptr;
@@ -159,6 +175,16 @@ private:
     std::set<View*> framed;
     std::unique_ptr<Typing> typing;
     std::unique_ptr<View> overlay;   // over the content: the box typed into
+    struct Tip
+    {
+        int delay = 600;
+        String showing, lastUnder;
+        View* lastView = nullptr;
+        draw::Point lastPos { -1.0e6f, -1.0e6f }, lastDown { -1.0e6f, -1.0e6f };
+        uint32_t changed = 0, hidden = 0;
+        bool dismissed = false;
+    } tip;
+    std::unique_ptr<TipTimer> tipTimer;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 

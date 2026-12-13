@@ -209,6 +209,8 @@ public:
     void drawTextBoxOutline (kf::draw::Canvas&, const kf::ui::TextBox&) override;
     kf::draw::Font textBoxFont() override;
     TextBoxColours textBoxColours() override;
+    kf::draw::Point tipSize (const kf::String&) override;
+    void drawTip (kf::draw::Canvas&, const kf::String&, kf::draw::Rect) override;
     void useThemeColours();   // the theme's colours for everything JUCE draws (0132)
 
     juce::Font getTextButtonFont (juce::TextButton&, int) override;

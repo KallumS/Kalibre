@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Kalibre's own window shows a control's tip when the pointer rests on it,
+  by the same rules and in the same place as before (0197 layer 6; not used
+  by any window yet).
 - Kalibre's own window on the Mac (0197 layer 6): an ordinary Mac window that
   draws Kalibre's controls with the Mac's own drawing and takes the mouse,
   keys and the Mac's typing (Japanese and Chinese input too) itself. Not

@@ -62,6 +62,10 @@ public:
     void framesWanted (bool) override;
     draw::Point screenOrigin() const override;
     void movePointerTo (draw::Point) override;
+    void showTip (const String&, draw::Point pointer) override;
+    void hideTip() override;
+    // The tip's window while one shows (a test's look), else null.
+    void* tipWindow() const;
 
     struct Native;
 

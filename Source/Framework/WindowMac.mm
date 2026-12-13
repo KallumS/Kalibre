@@ -10,6 +10,7 @@
 
 #include "WindowMac.h"
 #include "DrawMac.h"
+#include "Controls.h"
 #include "Messages.h"
 
 #import <AppKit/AppKit.h>
@@ -148,8 +149,31 @@ NSCursor* cursorFor (const Cursor& c)
 }
 @end
 
+// The tip: the look's, drawn by the Mac's own drawing.
+@interface KalibreTipView : NSView
+{
+@public
+    kf::String words;
+}
+@end
+
+@implementation KalibreTipView
+- (BOOL) isFlipped { return YES; }
+- (BOOL) isOpaque { return NO; }
+- (void) drawRect: (NSRect) dirty
+{
+    (void) dirty;
+    auto* look = kf::ui::look();
+    if (look == nullptr) return;
+    draw::MacCanvas canvas ([[NSGraphicsContext currentContext] CGContext]);
+    const NSRect b = [self bounds];
+    look->drawTip (canvas, words, { 0, 0, (float) b.size.width, (float) b.size.height });
+}
+@end
+
 struct MacWindow::Native
 {
+    NSPanel* tip = nil;
     NSWindow* window = nil;
     KalibreOwnView* view = nil;
     KalibreOwnWindowDelegate* delegate = nil;
@@ -418,6 +442,7 @@ MacWindow::MacWindow (View& content, Options o) : own (content), native (std::ma
 
 MacWindow::~MacWindow()
 {
+    hideTip();
     framesWanted (false);
     own.setSystem (nullptr);
     native->view->owner = nullptr;
@@ -505,3 +530,51 @@ void MacWindow::movePointerTo (draw::Point p)
     const auto o = screenOrigin();
     CGWarpMouseCursorPosition (CGPointMake (p.x + o.x, p.y + o.y));
 }
+
+// JUCE's getTooltipBounds: beside the pointer, to its right and below unless
+// past the screen's middle, kept on the screen. A window of its own that
+// ignores the mouse and the keys, with the Mac's shadow, over the others.
+void MacWindow::showTip (const String& words, draw::Point pointer)
+{
+    auto* look = ui::look();
+    if (look == nullptr || words.isEmpty()) { hideTip(); return; }
+    const auto size = look->tipSize (words);
+    const auto o = screenOrigin();
+    const float px = pointer.x + o.x, py = pointer.y + o.y;
+    const float top = mainScreenHeight();
+    NSScreen* on = [native->window screen] ?: [NSScreen mainScreen];
+    for (NSScreen* s in [NSScreen screens])
+        if (NSPointInRect (NSMakePoint (px, top - py), [s frame])) on = s;
+    const NSRect sf = [on frame];
+    const float sx = (float) sf.origin.x, sy = top - (float) (sf.origin.y + sf.size.height), sw = (float) sf.size.width, sh = (float) sf.size.height;
+    float x = px > sx + sw / 2 ? px - (size.x + 12) : px + 24;
+    float y = py > sy + sh / 2 ? py - (size.y + 6) : py + 6;
+    x = std::clamp (x, sx, std::max (sx, sx + sw - size.x));
+    y = std::clamp (y, sy, std::max (sy, sy + sh - size.y));
+    const NSRect frame = NSMakeRect (x, top - y - size.y, size.x, size.y);
+    if (native->tip == nil)
+    {
+        native->tip = [[NSPanel alloc] initWithContentRect: frame styleMask: NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
+                                                   backing: NSBackingStoreBuffered defer: NO];
+        [native->tip setReleasedWhenClosed: NO];
+        [native->tip setOpaque: NO];
+        [native->tip setBackgroundColor: [NSColor clearColor]];
+        [native->tip setHasShadow: YES];
+        [native->tip setIgnoresMouseEvents: YES];
+        [native->tip setLevel: NSPopUpMenuWindowLevel];
+        [native->tip setHidesOnDeactivate: YES];
+        [native->tip setContentView: [[KalibreTipView alloc] initWithFrame: NSMakeRect (0, 0, size.x, size.y)]];
+    }
+    auto* view = (KalibreTipView*) [native->tip contentView];
+    view->words = words;
+    [native->tip setFrame: frame display: NO];
+    [view setNeedsDisplay: YES];
+    if (onScreen()) [native->tip orderFront: nil];
+}
+
+void MacWindow::hideTip()
+{
+    if (native->tip != nil) [native->tip orderOut: nil];
+}
+
+void* MacWindow::tipWindow() const { return native->tip != nil ? (__bridge void*) native->tip : nullptr; }

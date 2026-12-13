@@ -374,5 +374,8 @@ for the music (0002). Only what makes it.
   own drawing within 0.05% of pixels of JUCE's (the words' edges a touch
   lighter). Found on the way: colours set in the display's own space
   would have looked shifted on a wide-colour screen; they're sRGB, as
-  JUCE's. Next: a screen reader's view of it (NSAccessibility), drag and
-  drop, the tip window, the question window; then Windows and Linux.
+  JUCE's. Then the tip: JUCE's TooltipWindow's rules in the window
+  itself, and on the Mac a window of its own beside the pointer, the
+  same size and place as JUCE's. Next: a screen reader's view of it
+  (NSAccessibility), drag and drop, the question window; then Windows
+  and Linux.

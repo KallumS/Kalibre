@@ -375,3 +375,78 @@ TEST ("window (0197, layer 6): a label typed into shows its box over it, as JUCE
     CHECK_EQ (changes, 2);
     messages::runDispatchLoopUntil (20);
 }
+
+TEST ("window (0197, layer 6): the tip shows as JUCE's TooltipWindow showed it: after the pointer rests 600 ms, not where it was pressed, gone on a press, the next at once while one shows")
+{
+    struct Tips : Screen
+    {
+        std::vector<std::string> said;
+        void showTip (const String& t, draw::Point p) override { said.push_back ("show " + t.toStdString() + " " + num (p.x) + "," + num (p.y)); }
+        void hideTip() override { said.push_back ("hide"); }
+    } screen;
+    std::vector<std::string> log;
+    Told root ("root", log), a ("a", log), b ("b", log), plain ("plain", log);
+    root.add (a);
+    root.add (b);
+    root.add (plain);
+    a.setBounds ({ 0, 0, 50, 50 });
+    b.setBounds ({ 50, 0, 50, 50 });
+    plain.setBounds ({ 100, 0, 50, 50 });
+    a.setTooltip ("Play");
+    b.setTooltip ("Loop");
+    Window window (root);
+    window.setSize (200, 100);
+    window.setSystem (&screen);   // its timer never runs here (no messages): the test's own clock
+
+    uint32_t t = 10000;
+    auto tick = [&] (int ms) { for (int i = 0; i < ms; i += 123) window.tipCheck (t += 123); };
+    window.mouseMove ({ 10, 10 }, {}, 1.0);
+    window.tipCheck (t);
+    tick (400);
+    CHECK (screen.said.empty());   // not yet: 600 ms
+    tick (246);
+    CHECK_EQ (screen.said.size(), (size_t) 1);
+    if (! screen.said.empty()) CHECK_EQ (screen.said[0], std::string ("show Play 10,10"));
+    CHECK_EQ (window.tipShowing(), String ("Play"));
+
+    // Onto the next: shown at once while one shows.
+    window.mouseMove ({ 60, 10 }, {}, 2.0);
+    tick (123);
+    CHECK_EQ (screen.said.back(), std::string ("show Loop 60,10"));
+    // Onto a view with none: hidden; and back within half a second, at once again.
+    window.mouseMove ({ 110, 10 }, {}, 3.0);
+    tick (123);
+    CHECK_EQ (screen.said.back(), std::string ("hide"));
+    window.mouseMove ({ 20, 10 }, {}, 3.1);
+    tick (123);
+    CHECK_EQ (screen.said.back(), std::string ("show Play 20,10"));
+
+    // A press hides it, and it doesn't come back where the pointer was pressed.
+    window.mouseDown ({ 20, 10 }, left, 4.0);
+    window.mouseUp ({ 20, 10 }, {}, 4.1);
+    tick (123);
+    CHECK_EQ (screen.said.back(), std::string ("hide"));
+    const auto before = screen.said.size();
+    tick (2000);
+    CHECK_EQ (screen.said.size(), before);
+    // Moved a little (not quickly) off that place, long after: at once (JUCE's: its rest began at the press).
+    window.mouseMove ({ 22, 10 }, {}, 6.0);
+    tick (123);
+    CHECK_EQ (screen.said.back(), std::string ("show Play 22,10"));
+    // The wheel hides it too, and leaving the window.
+    window.wheel ({ 22, 10 }, Wheel {}, {}, 7.0);
+    tick (123);
+    CHECK_EQ (screen.said.back(), std::string ("hide"));
+    tick (1000);
+    CHECK_EQ (screen.said.back(), std::string ("show Play 22,10"));
+    window.mouseLeft (8.0);
+    tick (123);
+    CHECK_EQ (screen.said.back(), std::string ("hide"));
+    // None while a button's held.
+    window.mouseMove ({ 70, 10 }, {}, 9.0);
+    window.mouseDown ({ 70, 12 }, left, 9.1);
+    const auto held = screen.said.size();
+    tick (2000);
+    CHECK_EQ (screen.said.size(), held);
+    window.mouseUp ({ 70, 12 }, {}, 11.0);
+}

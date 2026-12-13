@@ -12,6 +12,7 @@
 #include "TextBox.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <tuple>
 
@@ -160,6 +161,17 @@ struct Overlay : View
 };
 } // namespace
 
+struct Window::TipTimer : kf::Timer
+{
+    explicit TipTimer (Window& w) : window (w) {}
+    void timerCallback() override
+    {
+        using namespace std::chrono;
+        window.tipCheck ((uint32_t) duration_cast<milliseconds> (steady_clock::now().time_since_epoch()).count());
+    }
+    Window& window;
+};
+
 Window::Window (View& content) : root (content)
 {
     overlay = std::make_unique<Overlay>();
@@ -169,6 +181,7 @@ Window::Window (View& content) : root (content)
 
 Window::~Window()
 {
+    tipTimer.reset();
     *alive = false;
     if (typing != nullptr)
     {
@@ -225,8 +238,65 @@ bool Window::showing (const View& v) const
     return p->isVisible() && (p == &root || p == overlay.get());
 }
 
+void Window::setSystem (WindowSystem* s)
+{
+    if (system != nullptr && tip.showing.isNotEmpty()) system->hideTip();
+    tip.showing = {};
+    system = s;
+    setTipDelay (tip.delay);
+}
+
+void Window::setTipDelay (int ms)
+{
+    tip.delay = ms;
+    if (system == nullptr || ms <= 0) { tipTimer.reset(); return; }
+    if (tipTimer == nullptr) tipTimer = std::make_unique<TipTimer> (*this);
+    if (! tipTimer->isTimerRunning()) tipTimer->startTimer (123);
+}
+
+// JUCE's TooltipWindow::timerCallback, for the one pointer in this window.
+void Window::tipCheck (uint32_t now)
+{
+    if (system == nullptr) return;
+    auto* view = pointerKnown ? under : nullptr;
+    // JUCE's getTipFor: none while a button's held, or while a box is typed into elsewhere (its modal).
+    String newTip;
+    if (view != nullptr && ! buttons.isAnyButtonDown() && (typing == nullptr || within (view, typing->box)))
+        newTip = view->getTooltip();
+    const bool movedQuickly = std::hypot (last.x - tip.lastPos.x, last.y - tip.lastPos.y) > 12.0f;
+    tip.lastPos = last;
+    const bool changed = newTip != tip.lastUnder || view != tip.lastView;
+    tip.lastView = view;
+    tip.lastUnder = newTip;
+    if (changed || tip.dismissed || movedQuickly) tip.changed = now;
+    auto show = [&]
+    {
+        if (tip.lastDown.x == tip.lastPos.x && tip.lastDown.y == tip.lastPos.y) return;   // not where it was pressed
+        tip.showing = newTip;
+        tip.dismissed = false;
+        system->showTip (newTip, last);
+    };
+    if (tip.showing.isNotEmpty() || now < tip.hidden + 500)
+    {
+        if (view == nullptr || tip.dismissed || newTip.isEmpty()) hideTip (now);
+        else if (changed) show();
+    }
+    else if (newTip.isNotEmpty() && newTip != tip.showing && now > tip.changed + (uint32_t) tip.delay)
+        show();
+}
+
+void Window::hideTip (uint32_t now)
+{
+    if (tip.showing.isEmpty()) return;
+    tip.showing = {};
+    tip.dismissed = false;
+    tip.hidden = now;
+    if (system != nullptr) system->hideTip();
+}
+
 void Window::forgetIn (View& top)
 {
+    if (tip.lastView != nullptr && within (tip.lastView, top)) tip.lastView = nullptr;
     if (focus != nullptr && within (focus, top))
     {
         auto* was = focus;
@@ -441,6 +511,8 @@ void Window::mouseDown (draw::Point p, Modifiers mods, double time)
     // JUCE's registerMouseDown.
     for (int i = 3; i > 0; --i) presses[i] = presses[i - 1];
     presses[0] = { p, time, mods.withOnlyButtons().flags };
+    tip.lastDown = p;
+    if (tip.showing.isNotEmpty()) tip.dismissed = true;
     movedFar = false;
     wheelTarget = nullptr;
     held = under;
@@ -518,6 +590,7 @@ void Window::wheel (draw::Point p, const Wheel& w, Modifiers mods, double time)
         wheelTarget = viewAt (p);
     }
     fakeMoveSoon();
+    if (tip.showing.isNotEmpty()) tip.dismissed = true;
     if (typing != nullptr && wheelTarget != nullptr && ! within (wheelTarget, typing->box)) return;
     // A wheel a view doesn't use goes on to its parent (View::passWheelOn).
     for (auto* v = wheelTarget; v != nullptr; v = v->parent())

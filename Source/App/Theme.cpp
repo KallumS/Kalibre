@@ -708,6 +708,32 @@ void LookAndFeel::drawTooltip (Graphics& g, const juce::String& t, int w, int h)
     layoutTip (t).draw (g, bounds.reduced (10.0f, 6.0f));
 }
 
+// The same tip in a window of Kalibre's own (0197 layer 6): laid out by the same rules, drawn on its canvas.
+kf::draw::Point LookAndFeel::tipSize (const kf::String& tip)
+{
+    const auto layout = layoutTip (tip);
+    return { std::ceil (layout.getWidth()) + 20.0f, std::ceil (layout.getHeight()) + 12.0f };
+}
+
+void LookAndFeel::drawTip (kf::draw::Canvas& c, const kf::String& t, kf::draw::Rect area)
+{
+    Pen g (c);
+    const auto bounds = Rectangle<float> (area.x, area.y, area.w, area.h);
+    g.setColour (raised);
+    g.fillRoundedRectangle (bounds, 4.0f);
+    g.setColour (rule);
+    g.drawRoundedRectangle (bounds.reduced (0.5f), 4.0f, 1.0f);
+    const auto layout = layoutTip (t);
+    const auto lines = StringArray::fromLines (toJuce (t));
+    g.setColour (text);
+    g.setFont (font());
+    for (int i = 0; i < layout.getNumLines() && i < lines.size(); ++i)
+    {
+        const auto y = layout.getLine (i).getLineBoundsY();
+        c.drawText (kal::own (lines[i]), { area.x + 10.0f, area.y + 6.0f + y.getStart(), area.w - 20.0f, y.getLength() }, kf::draw::Justify::centredLeft, false);
+    }
+}
+
 void LookAndFeel::drawScrollbar (Graphics& g, juce::ScrollBar&, int x, int y, int w, int h, bool vertical,
                                  int thumbStart, int thumbSize, bool over, bool down)
 {

@@ -5,6 +5,7 @@
 #include "Check.h"
 #include "DrawMac.h"
 #include "TextBox.h"
+#include "Theme.h"
 #include "WindowMac.h"
 
 #import <AppKit/AppKit.h>
@@ -146,4 +147,90 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own on the Mac takes the Mac's 
         }
     std::printf ("    drawn %dx%d: %d pixels apart from the Mac's own drawing of the window\n", pw, ph, apart);
     CHECK (apart < pw * ph / 200);
+}
+
+TEST ("ui (0197, layer 6): the tip in a window of Kalibre's own on the Mac: shown by the pointer after it rests, in the theme's look, gone on a press")
+{
+    kal::theme::LookAndFeel look;
+    juce::LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        std::vector<std::string> log;
+        Logged root ("root", log), a ("a", log);
+        root.add (a);
+        a.setBounds ({ 20, 30, 100, 40 });
+        a.setTooltip ("Plays from the start of the arrangement.");
+        kf::ui::MacWindow::Options o;
+        o.frame = { 200, 200, 320, 160 };
+        kf::ui::MacWindow mac (root, o);   // never shown, so nor is its tip
+        auto* w = (__bridge NSWindow*) mac.nsWindow();
+        auto* v = (__bridge NSView*) mac.nsView();
+        [v mouseMoved: mouse (NSEventTypeMouseMoved, w, 40, 50)];
+        uint32_t t = 100000;
+        mac.window().tipCheck (t);
+        CHECK (mac.tipWindow() == nullptr);
+        mac.window().tipCheck (t += 700);
+        CHECK (mac.tipWindow() != nullptr);
+        if (auto* tipWindow = (__bridge NSPanel*) mac.tipWindow())
+        {
+            CHECK (! [tipWindow isVisible]);
+            CHECK ([tipWindow ignoresMouseEvents]);
+            const auto size = look.tipSize ("Plays from the start of the arrangement.");
+            const NSRect f = [tipWindow frame];
+            CHECK_EQ ((float) f.size.width, size.x);
+            CHECK_EQ ((float) f.size.height, size.y);
+            // Beside the pointer as JUCE's getTooltipBounds puts it: 24 right, 6 below (the pointer's in the screen's top left half).
+            const float top = (float) [[NSScreen screens][0] frame].size.height;
+            CHECK_EQ ((float) f.origin.x, 200.0f + 40.0f + 24.0f);
+            CHECK_EQ (top - (float) (f.origin.y + f.size.height), 200.0f + 50.0f + 6.0f);
+            // Drawn as the look draws it, by the Mac's own drawing.
+            NSView* tv = [tipWindow contentView];
+            NSBitmapImageRep* rep = [tv bitmapImageRepForCachingDisplayInRect: [tv bounds]];
+            [tv cacheDisplayInRect: [tv bounds] toBitmapImageRep: rep];
+            const int pw = (int) [rep pixelsWide], ph = (int) [rep pixelsHigh];
+            const float scale = (float) pw / size.x;
+            const auto want = kf::draw::macPicture ((int) size.x, (int) size.y, scale, [&] (kf::draw::Canvas& c)
+                                                    { look.drawTip (c, "Plays from the start of the arrangement.", { 0, 0, size.x, size.y }); });
+            int apart = 0, inked = 0;
+            for (int y = 0; y < ph; ++y)
+                for (int x = 0; x < pw; ++x)
+                {
+                    NSColor* c = [rep colorAtX: x y: y];
+                    const auto p = want[(size_t) y * (size_t) pw + (size_t) x];
+                    const int r = (int) std::lround ([c redComponent] * [c alphaComponent] * 255);
+                    if (std::abs (r - (int) ((p >> 16) & 0xff)) > 20) ++apart;
+                    if (((p >> 16) & 0xff) > 0x80) ++inked;   // the words
+                }
+            std::printf ("    the tip %dx%d: %d pixels apart, %d in its words\n", pw, ph, apart, inked);
+            CHECK (apart < pw * ph / 100);
+            CHECK (inked > 50);
+            // And as JUCE's TooltipWindow drew it (the theme's drawTooltip), its size the same.
+            const auto juceBounds = look.getTooltipBounds ("Plays from the start of the arrangement.", { 0, 0 }, { 0, 0, 4000, 4000 });
+            CHECK_EQ ((float) juceBounds.getWidth(), size.x);
+            CHECK_EQ ((float) juceBounds.getHeight(), size.y);
+            juce::Image juceTip (juce::Image::ARGB, pw, ph, true);
+            {
+                juce::Graphics g (juceTip);
+                g.addTransform (juce::AffineTransform::scale (scale));
+                look.drawTooltip (g, "Plays from the start of the arrangement.", (int) size.x, (int) size.y);
+            }
+            const juce::Image::BitmapData d (juceTip, juce::Image::BitmapData::readOnly);
+            int far = 0;
+            for (int y = 0; y < ph; ++y)
+                for (int x = 0; x < pw; ++x)
+                {
+                    const auto a = d.getPixelColour (x, y).getPixelARGB().getNativeARGB();
+                    const auto b = want[(size_t) y * (size_t) pw + (size_t) x];
+                    int most = 0;
+                    for (int sh = 0; sh < 32; sh += 8) most = std::max (most, std::abs ((int) ((a >> sh) & 0xff) - (int) ((b >> sh) & 0xff)));
+                    if (most > 96) ++far;
+                }
+            std::printf ("    against JUCE's tip: %d of %d pixels far apart\n", far, pw * ph);
+            CHECK (far < pw * ph / 100);
+        }
+        [v mouseDown: mouse (NSEventTypeLeftMouseDown, w, 40, 50, 0, 2.0)];
+        mac.window().tipCheck (t += 123);
+        CHECK (mac.window().tipShowing().isEmpty());
+        [v mouseUp: mouse (NSEventTypeLeftMouseUp, w, 40, 50, 0, 2.1)];
+    }
+    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

@@ -88,6 +88,10 @@ public:
                      highlight { 0x401111eeu }, highlightedText { 0xff000000u }, caret { 0xff000000u }, shadow { 0x38000000u };
     };
     virtual TextBoxColours textBoxColours() { return {}; }
+    // The tip shown when the pointer rests on a view (a window of Kalibre's own,
+    // 0197 layer 6): its size for these words (each line its own), and drawn.
+    virtual draw::Point tipSize (const String&);
+    virtual void drawTip (draw::Canvas&, const String&, draw::Rect area);
 };
 void setLook (Look*);   // the app's; nullptr: plain
 Look* look();

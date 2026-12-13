@@ -253,8 +253,14 @@ Layer 2 gives the views their own kind (`kf::ui`):
   set; where its caret is, for the system's list of choices). Its menus
   are shown by the app (`MacWindow::setMenuShower`: Kalibre's menus, as
   everywhere else). Titled, closable, resizable, full screen; shown
-  without taking the keys unless asked. Not yet: a screen reader's view
-  of it, drag and drop, the tip; nothing uses it yet (layer 7 switches
+  without taking the keys unless asked. Its tip (`Window::setTipDelay`,
+  `WindowSystem::showTip`): JUCE's `TooltipWindow`'s rules, looked at
+  every 123 ms (shown once the pointer rests 600 ms, not where it was
+  pressed, hidden by a press, the wheel or leaving; the next at once
+  while one shows), drawn by the look (`Look::tipSize`, `Look::drawTip`)
+  in a window of its own beside the pointer, as JUCE's
+  `getTooltipBounds` placed it. Not yet: a screen reader's view of it,
+  drag and drop; nothing uses it yet (layer 7 switches
   windows over).
 
 ## How to use it
@@ -474,7 +480,9 @@ they moved.
 | A label's box typed into, in a window of Kalibre's own: over it, its words chosen, Return, Escape, a click elsewhere | core test "window (0197, layer 6): a label typed into shows its box over it..." | `Label`'s editor | the same |
 | The Mac's own window takes the Mac's events to the views: clicks (with Shift), drags, right-clicks, the wheel's size, keys typed by the system, the arrows, Command-A before the menu bar, Japanese composed and set, the caret's place for the system | app test "ui (0197, layer 6): a window of Kalibre's own on the Mac takes the Mac's mouse, wheel, keys and typing..." (AppKit's own events, the window never shown) | JUCE's NSView peer | passes |
 | The Mac's own window draws its views as the Mac's own drawing does | the same app test | n/a | 0 pixels apart (within the display's colour matching) |
-| Not yet in the Mac's own window | a screen reader's view, drag and drop, the tip, the question window | JUCE's | still JUCE's: nothing uses the window yet |
+| The tip shows as JUCE's TooltipWindow showed it: after 600 ms at rest, not where pressed, gone on a press, the wheel or leaving, the next at once | core test "window (0197, layer 6): the tip shows as JUCE's TooltipWindow showed it..." | JUCE's TooltipWindow::timerCallback, read | passes |
+| The tip on the Mac: beside the pointer where JUCE put it, the same size, drawn as the theme's | app test "ui (0197, layer 6): the tip in a window of Kalibre's own on the Mac..." | JUCE's TooltipWindow, the theme's drawTooltip | same size and place; 0.9% of pixels far apart (the words' edges) |
+| Not yet in the Mac's own window | a screen reader's view, drag and drop, the question window | JUCE's | still JUCE's: nothing uses the window yet |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
 ## Measures
