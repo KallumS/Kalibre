@@ -16,6 +16,7 @@
 #import <AppKit/AppKit.h>
 
 #include <algorithm>
+#include <map>
 #include <cmath>
 
 using namespace kf;
@@ -171,8 +172,255 @@ NSCursor* cursorFor (const Cursor& c)
 }
 @end
 
+// A view as the Mac's screen reader finds it: JUCE's AccessibilityElement's
+// answers (juce_Accessibility_mac.mm), from the view's own (its role, title,
+// description, help, value, actions), as Kalibre's JUCE carrier gives them.
+@interface KalibreOwnElement : NSAccessibilityElement
+{
+@public
+    kf::ui::View* view;
+    MacWindow* owner;
+}
+@end
+
+namespace
+{
+using kf::ui::Role;
+
+bool checkable (const View& v) { return v.tickState() >= 0; }
+TextInput* textOf (const View& v) { return dynamic_cast<TextInput*> (const_cast<View*> (&v)); }
+
+// JUCE's AccessibilityRole for the view (the carrier's createAccessibilityHandler), then the Mac's.
+NSAccessibilityRole roleOf (const View& v)
+{
+    if (auto* t = textOf (v); t != nullptr && t->readOnly()) return NSAccessibilityStaticTextRole;
+    switch (v.role())
+    {
+        case Role::window: case Role::dialog: case Role::menu: return NSAccessibilityWindowRole;
+        case Role::none: case Role::group: return NSAccessibilityGroupRole;
+        case Role::label: case Role::text: return NSAccessibilityStaticTextRole;
+        case Role::tree: case Role::list: case Role::table: return NSAccessibilityOutlineRole;
+        case Role::listItem: case Role::treeItem: return NSAccessibilityRowRole;
+        case Role::button: return NSAccessibilityButtonRole;
+        case Role::toggle: return NSAccessibilityCheckBoxRole;
+        case Role::radio: return NSAccessibilityRadioButtonRole;
+        case Role::comboBox: return NSAccessibilityPopUpButtonRole;
+        case Role::image: return NSAccessibilityImageRole;
+        case Role::slider: return NSAccessibilitySliderRole;
+        case Role::textBox: return NSAccessibilityTextAreaRole;
+        case Role::menuItem: return NSAccessibilityMenuItemRole;
+        case Role::scrollBar: return NSAccessibilityScrollBarRole;
+    }
+    return NSAccessibilityUnknownRole;
+}
+
+NSString* ns (const kf::String& s) { return [NSString stringWithUTF8String: s.toRawUTF8()] ?: @""; }
+
+bool editableText (const View& v)
+{
+    auto* t = textOf (v);
+    return t != nullptr && ! t->readOnly() && v.role() == Role::textBox;
+}
+
+// JUCE's getAccessibilityValueFromInterfaces, in the carrier's order of interfaces.
+id valueOf (const View& v)
+{
+    if (checkable (v))
+    {
+        const bool on = v.tickState() > 0;
+        if (v.role() == Role::toggle || v.role() == Role::radio) return on ? @YES : @NO;
+        return on ? @"On" : @"Off";
+    }
+    if (auto* t = textOf (v))
+    {
+        const int n = t->characterCount();
+        if (t->hidesText()) return [@"" stringByPaddingToLength: (NSUInteger) n withString: @"*" startingAtIndex: 0];
+        return ns (t->textIn ({ 0, n }));
+    }
+    if (v.listRowCount() >= 0 || v.chosenState() >= 0) return nil;
+    if (auto words = v.spokenValue()) return ns (*words);
+    if (auto n = v.number()) return ns (n->text);
+    return nil;
+}
+
+bool hasValue (const View& v)
+{
+    return checkable (v) || textOf (v) != nullptr || (v.listRowCount() < 0 && v.chosenState() < 0 && (v.spokenValue() || v.number()));
+}
+
+bool pressable (const View& v)
+{
+    const auto r = v.role();
+    return r == Role::button || r == Role::toggle || r == Role::radio || r == Role::menuItem || r == Role::listItem
+        || r == Role::treeItem || r == Role::comboBox;
+}
+bool togglable (const View& v) { return v.tickState() >= 0 || v.chosenState() >= 0; }
+bool ranged (const View& v)
+{
+    if (v.listRowCount() >= 0 || v.chosenState() >= 0 || v.spokenValue() || textOf (v) != nullptr) return false;
+    const auto n = v.number();
+    return n && n->minimum < n->maximum;
+}
+} // namespace
+
+@implementation KalibreOwnElement
+
+- (BOOL) isAccessibilityElement { return view != nullptr && view->role() != Role::window; }
+- (BOOL) isAccessibilityEnabled { return view != nullptr && view->isEnabled(); }
+- (NSAccessibilityRole) accessibilityRole { return view != nullptr ? roleOf (*view) : nil; }
+- (NSAccessibilitySubrole) accessibilitySubrole
+{
+    if (view == nullptr) return nil;
+    if (auto* t = textOf (*view); t != nullptr && t->hidesText()) return NSAccessibilitySecureTextFieldSubrole;
+    switch (view->role())
+    {
+        case Role::window: return NSAccessibilityStandardWindowSubrole;
+        case Role::dialog: return NSAccessibilityDialogSubrole;
+        case Role::toggle: return NSAccessibilityToggleSubrole;
+        case Role::listItem: case Role::treeItem: return NSAccessibilityOutlineRowSubrole;
+        default: return NSAccessibilityUnknownRole;
+    }
+}
+- (NSString*) accessibilityLabel { return view != nullptr ? ns (view->description()) : nil; }
+- (NSString*) accessibilityTitle
+{
+    if (view == nullptr) return nil;
+    NSString* t = ns (view->heardTitle());
+    return [[self accessibilityValue] isEqual: t] ? @"" : t;
+}
+- (NSString*) accessibilityHelp { return view != nullptr ? ns (view->heardHelp()) : nil; }
+- (id) accessibilityValue { return view != nullptr ? valueOf (*view) : nil; }
+- (void) setAccessibilityValue: (id) value
+{
+    if (view == nullptr || ! [value isKindOfClass: [NSString class]]) return;
+    const kf::String s ([(NSString*) value UTF8String]);
+    if (editableText (*view)) { textOf (*view)->setAllText (s); return; }
+    if (view->number() && ! view->spokenValue()) view->setNumberText (s);
+}
+- (id) accessibilityParent { return owner != nullptr ? NSAccessibilityUnignoredAncestor ((__bridge id) owner->nsView()) : nil; }
+- (NSArray*) accessibilityChildren { return @[]; }
+- (id) accessibilityWindow { return owner != nullptr ? (__bridge id) owner->nsWindow() : nil; }
+- (id) accessibilityTopLevelUIElement { return [self accessibilityWindow]; }
+- (NSRect) accessibilityFrame
+{
+    if (view == nullptr || owner == nullptr) return NSZeroRect;
+    const auto a = owner->window().areaOf (*view);
+    NSView* host = (__bridge NSView*) owner->nsView();
+    return [[host window] convertRectToScreen: [host convertRect: NSMakeRect (a.x, a.y, a.w, a.h) toView: nil]];
+}
+- (BOOL) isAccessibilityFocused { return view != nullptr && owner != nullptr && owner->window().focused() == view; }
+- (void) setAccessibilityFocused: (BOOL) focused
+{
+    if (view == nullptr) return;
+    if (focused) { view->focusAction(); if (view != nullptr) view->grabKeyboardFocus(); }
+    else view->giveAwayKeyboardFocus();
+}
+- (BOOL) accessibilityPerformPress
+{
+    if (view == nullptr) return NO;
+    if (checkable (*view) && togglable (*view) && view->toggle()) return YES;
+    return pressable (*view) && view->activate();
+}
+- (BOOL) accessibilityPerformShowMenu { return view != nullptr && view->role() == Role::comboBox && view->activate(); }
+- (BOOL) step: (double) sign
+{
+    if (view == nullptr || ! ranged (*view)) return NO;
+    const auto n = *view->number();
+    view->setNumber (std::clamp (n.value + sign * n.step, n.minimum, n.maximum));
+    return YES;
+}
+- (BOOL) accessibilityPerformIncrement { return [self step: 1]; }
+- (BOOL) accessibilityPerformDecrement { return [self step: -1]; }
+- (BOOL) isAccessibilityExpanded { return view != nullptr && view->expandedState() > 0; }
+
+// A text box's words (JUCE's text interface).
+- (NSInteger) accessibilityNumberOfCharacters { auto* t = view != nullptr ? textOf (*view) : nullptr; return t != nullptr ? t->characterCount() : 0; }
+- (NSRange) accessibilitySelectedTextRange
+{
+    auto* t = view != nullptr ? textOf (*view) : nullptr;
+    if (t == nullptr) return NSMakeRange (0, 0);
+    const auto r = t->chosenText();
+    return r.isEmpty() ? NSMakeRange ((NSUInteger) t->caretIndex(), 0) : NSMakeRange ((NSUInteger) r.start, (NSUInteger) r.length());
+}
+- (void) setAccessibilitySelectedTextRange: (NSRange) r
+{
+    if (auto* t = view != nullptr ? textOf (*view) : nullptr) t->chooseText ({ (int) r.location, (int) (r.location + r.length) });
+}
+- (NSString*) accessibilityStringForRange: (NSRange) r
+{
+    auto* t = view != nullptr ? textOf (*view) : nullptr;
+    if (t == nullptr) return nil;
+    if (t->hidesText()) return [@"" stringByPaddingToLength: r.length withString: @"*" startingAtIndex: 0];
+    return ns (t->textIn ({ (int) r.location, (int) (r.location + r.length) }));
+}
+- (NSString*) accessibilitySelectedText { return [self accessibilityStringForRange: [self accessibilitySelectedTextRange]]; }
+- (NSInteger) accessibilityInsertionPointLineNumber { return 0; }
+
+// A list's rows (JUCE's table interface): each row's element while it's on
+// screen, a stand-in "Offscreen Row" otherwise; those chosen; one column.
+// JUCE's rows find no list above them (a screen reader's tree is one list),
+// so each says it's row 0.
+- (NSInteger) accessibilityRowCount { return view != nullptr ? std::max (0, view->listRowCount()) : 0; }
+- (NSInteger) accessibilityColumnCount { return view != nullptr && view->listRowCount() >= 0 ? 1 : 0; }
+- (NSArray*) accessibilityRows
+{
+    if (view == nullptr || owner == nullptr || view->listRowCount() < 0) return nil;
+    NSMutableArray* rows = [NSMutableArray array];
+    for (int row = 0, n = view->listRowCount(); row < n; ++row)
+    {
+        if (auto* r = view->listRowView (row)) [rows addObject: (__bridge id) owner->accessibilityElementFor (*r)];
+        else [rows addObject: [NSAccessibilityElement accessibilityElementWithRole: NSAccessibilityRowRole frame: NSZeroRect
+                                                                           label: @"Offscreen Row" parent: self]];
+    }
+    return rows;
+}
+- (NSArray*) accessibilitySelectedRows
+{
+    NSMutableArray* chosen = [NSMutableArray array];
+    for (id r in [self accessibilityRows])
+        if ([r isKindOfClass: [KalibreOwnElement class]] && ((KalibreOwnElement*) r)->view != nullptr && ((KalibreOwnElement*) r)->view->chosenState() > 0)
+            [chosen addObject: r];
+    return chosen;
+}
+- (void) setAccessibilitySelectedRows: (NSArray*) chosen
+{
+    for (id r in [self accessibilityRows])
+        if ([r isKindOfClass: [KalibreOwnElement class]])
+            if (auto* v = ((KalibreOwnElement*) r)->view; v != nullptr && v->chosenState() >= 0 && (v->chosenState() > 0) != (bool) [chosen containsObject: r])
+                v->toggle();
+}
+- (id) accessibilityHeader { return nil; }
+- (NSInteger) accessibilityIndex { return 0; }
+- (NSRange) accessibilityRowIndexRange { return NSMakeRange (NSNotFound, 0); }
+- (NSRange) accessibilityColumnIndexRange { return NSMakeRange (NSNotFound, 0); }
+- (NSInteger) accessibilityDisclosureLevel { return 0; }
+
+- (BOOL) isAccessibilitySelectorAllowed: (SEL) selector
+{
+    if (view == nullptr) return NO;
+    const auto& v = *view;
+    for (SEL table : { @selector (accessibilityRowCount), @selector (accessibilityRows), @selector (accessibilitySelectedRows),
+                       @selector (accessibilityColumnCount), @selector (accessibilityHeader) })
+        if (selector == table) return v.listRowCount() >= 0;
+    for (SEL cell : { @selector (accessibilityRowIndexRange), @selector (accessibilityColumnIndexRange), @selector (accessibilityIndex),
+                      @selector (accessibilityDisclosureLevel) })
+        if (selector == cell) return v.chosenState() >= 0;
+    if (selector == @selector (accessibilityValue)) return hasValue (v);
+    if (selector == @selector (setAccessibilityValue:)) return editableText (v) || (v.number() && ! v.spokenValue() && v.listRowCount() < 0 && v.chosenState() < 0 && ! textOf (v));
+    if (selector == @selector (accessibilityPerformIncrement) || selector == @selector (accessibilityPerformDecrement)) return ranged (v);
+    if (selector == @selector (accessibilityPerformPress)) return (checkable (v) && togglable (v)) || pressable (v);
+    if (selector == @selector (accessibilityPerformShowMenu)) return v.role() == Role::comboBox;
+    if (selector == @selector (isAccessibilityExpanded)) return v.expandedState() >= 0;
+    for (SEL text : { @selector (accessibilityNumberOfCharacters), @selector (accessibilitySelectedTextRange), @selector (setAccessibilitySelectedTextRange:),
+                      @selector (accessibilityStringForRange:), @selector (accessibilitySelectedText), @selector (accessibilityInsertionPointLineNumber) })
+        if (selector == text) return textOf (v) != nullptr;
+    return [super isAccessibilitySelectorAllowed: selector];
+}
+@end
+
 struct MacWindow::Native
 {
+    std::map<const View*, KalibreOwnElement*> elements;
     NSPanel* tip = nil;
     NSWindow* window = nil;
     KalibreOwnView* view = nil;
@@ -203,6 +451,32 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
 
 - (BOOL) isFlipped { return YES; }
 - (BOOL) acceptsFirstResponder { return YES; }
+
+// A screen reader's way in: every heard view, in JUCE's order.
+- (BOOL) isAccessibilityElement { return NO; }
+- (NSArray*) accessibilityChildren
+{
+    if (owner == nullptr) return @[];
+    NSMutableArray* all = [NSMutableArray array];
+    for (auto* v : owner->window().heardInOrder())
+        [all addObject: (__bridge id) owner->accessibilityElementFor (*v)];
+    return all;
+}
+- (id) accessibilityFocusedUIElement
+{
+    if (owner == nullptr) return nil;
+    for (auto* v = owner->window().focused(); v != nullptr; v = v->parent())
+        if (Window::isHeard (*v)) return (__bridge id) owner->accessibilityElementFor (*v);
+    return self;
+}
+- (id) accessibilityHitTest: (NSPoint) screen
+{
+    if (owner == nullptr) return self;
+    const NSPoint inView = [self convertPoint: [[self window] convertPointFromScreen: screen] fromView: nil];
+    for (auto* v = owner->window().viewAt ({ (float) inView.x, (float) inView.y }); v != nullptr; v = v->parent())
+        if (Window::isHeard (*v)) return (__bridge id) owner->accessibilityElementFor (*v);
+    return self;
+}
 - (BOOL) acceptsFirstMouse: (NSEvent*) ev { (void) ev; return YES; }
 - (BOOL) isOpaque { return NO; }
 
@@ -481,6 +755,8 @@ MacWindow::MacWindow (View& content, Options o) : own (content), native (std::ma
 MacWindow::~MacWindow()
 {
     hideTip();
+    for (auto& [v, e] : native->elements) { e->view = nullptr; e->owner = nullptr; }
+    native->elements.clear();
     framesWanted (false);
     own.setSystem (nullptr);
     native->view->owner = nullptr;
@@ -616,3 +892,43 @@ void MacWindow::hideTip()
 }
 
 void* MacWindow::tipWindow() const { return native->tip != nil ? (__bridge void*) native->tip : nullptr; }
+
+// ---- the screen reader ----
+
+void* MacWindow::accessibilityElementFor (View& v)
+{
+    auto& e = native->elements[&v];
+    if (e == nil)
+    {
+        e = [[KalibreOwnElement alloc] init];
+        e->view = &v;
+        e->owner = this;
+    }
+    return (__bridge void*) e;
+}
+
+void MacWindow::viewGone (View& v)
+{
+    const auto it = native->elements.find (&v);
+    if (it == native->elements.end()) return;
+    KalibreOwnElement* e = it->second;
+    e->view = nullptr;
+    e->owner = nullptr;
+    native->elements.erase (it);
+    NSAccessibilityPostNotification (e, NSAccessibilityUIElementDestroyedNotification);
+}
+
+// What changed, told to the screen reader as JUCE's notifyAccessibilityEvent tells it.
+void MacWindow::heard (View& v, Heard what)
+{
+    id element = (__bridge id) accessibilityElementFor (v);
+    switch (what)
+    {
+        case Heard::described: NSAccessibilityPostNotification (element, NSAccessibilityTitleChangedNotification); break;
+        case Heard::value: case Heard::text: NSAccessibilityPostNotification (element, NSAccessibilityValueChangedNotification); break;
+        case Heard::textChosen: NSAccessibilityPostNotification (element, NSAccessibilitySelectedTextChangedNotification); break;
+        case Heard::rowsChosen: NSAccessibilityPostNotification (element, NSAccessibilitySelectedRowsChangedNotification); break;
+        case Heard::structure: case Heard::shown: NSAccessibilityPostNotification ((__bridge id) nsView(), NSAccessibilityLayoutChangedNotification); break;
+        case Heard::focus: NSAccessibilityPostNotification (element, NSAccessibilityFocusedUIElementChangedNotification); break;
+    }
+}

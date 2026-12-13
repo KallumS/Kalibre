@@ -62,8 +62,12 @@ public:
     void framesWanted (bool) override;
     draw::Point screenOrigin() const override;
     void movePointerTo (draw::Point) override;
+    void heard (View&, Heard) override;
+    void viewGone (View&) override;
     void showTip (const String&, draw::Point pointer) override;
     void hideTip() override;
+    // A view as the Mac's screen reader finds it (an NSAccessibilityElement), made when first asked.
+    void* accessibilityElementFor (View&);
     // The tip's window while one shows (a test's look), else null.
     void* tipWindow() const;
 

@@ -272,8 +272,15 @@ Layer 2 gives the views their own kind (`kf::ui`):
   Mac the view takes file URLs from the Finder. Not as JUCE's: the
   picture stays inside its window (JUCE's could leave it; Kalibre's drags
   are all within the main window), and Escape doesn't take the keys
-  from the view that has them. Not yet: a screen reader's view of it;
-  nothing uses it yet (layer 7 switches
+  from the view that has them. A screen reader (VoiceOver) finds it as
+  it found JUCE's (`Window::heardInOrder`, `WindowSystem::heard` and
+  `viewGone`; on the Mac an `NSAccessibilityElement` per view): one list
+  under the window in JUCE's order (the content, then each showing
+  view by its place, greyed ones too, those not heard left out), each
+  with JUCE's role, subrole, title, label, help, value and actions
+  (press, show menu, step a slider, set a text box's words, a list's
+  rows and those chosen), and told of changes (value, title, chosen
+  words and rows, layout, the keys). Nothing uses it yet (layer 7 switches
   windows over).
 
 ## How to use it
@@ -498,7 +505,8 @@ they moved.
 | A drag within a window: entered, moved, left, dropped, to the first interested target up from the pointer, after the source | app test "ui (0197, layer 6): a drag in a window of Kalibre's own is told to the views as JUCE's DragAndDropContainer told them, event for event" | JUCE's DragAndDropContainer, side by side | 37 events identical |
 | Escape ends a drag; the target told it left; nothing dropped | core test "window (0197, layer 6): a drag within the window goes where JUCE's DragAndDropContainer takes it..." | JUCE's DragImageComponent::keyPressed, read | passes |
 | Files from the system: the first interested view up from the pointer, entered, moved, left, the drop a moment later | core test "window (0197, layer 6): files dragged in from the system..."; app test "ui (0197, layer 6): files dragged from the Finder onto a window of Kalibre's own on the Mac..." | JUCE's ComponentPeer::handleDragMove and its Mac peer, read | passes |
-| Not yet in the Mac's own window | a screen reader's view, the question window | JUCE's | still JUCE's: nothing uses the window yet |
+| The Mac's screen reader finds the same controls, in the same order, saying the same: roles, titles, labels, help, values, greyed, what each can do, a list's rows and the chosen one; and pressing, stepping, typing and choosing a row do the same | app test "ui (0197, layer 6): the Mac's screen reader finds a window of Kalibre's own as it found JUCE's..." | JUCE's AccessibilityHandler and its Mac elements, side by side | 24 controls identical, before and after |
+| Not yet in the Mac's own window | the question window | JUCE's | still JUCE's: nothing uses the window yet |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
 ## Measures

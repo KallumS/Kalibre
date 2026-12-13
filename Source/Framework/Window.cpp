@@ -272,6 +272,7 @@ void Window::attach (View& v)
 void Window::detach (View& v)
 {
     for (auto* k : v.children()) detach (*k);
+    if (system != nullptr) system->viewGone (v);
     framed.erase (&v);
     if (v.peer() == carrierOf (v)) v.setPeer (nullptr);
     carriers.erase (&v);
@@ -708,6 +709,34 @@ std::vector<View*> Window::focusOrder (View& in) const
         for (auto* c : here) { all.push_back (c); gather (*c); }
     };
     gather (in);
+    return all;
+}
+
+bool Window::isHeard (const View& v)
+{
+    return ! (v.unheard() && v.chosenState() < 0);
+}
+
+std::vector<View*> Window::heardInOrder() const
+{
+    std::vector<View*> all;
+    if (! root.isVisible()) return all;
+    all.push_back (&root);
+    std::function<void (View&)> gather = [&] (View& parent)
+    {
+        std::vector<View*> here;
+        for (auto* c : parent.children())
+            if (c->isVisible()) here.push_back (c);
+        std::stable_sort (here.begin(), here.end(), [] (const View* a, const View* b)
+        {
+            const auto ab = whole (a->bounds()), bb = whole (b->bounds());
+            return std::make_tuple (ab.y, ab.x) < std::make_tuple (bb.y, bb.x);
+        });
+        for (auto* c : here) { all.push_back (c); gather (*c); }
+    };
+    gather (root);
+    if (typing != nullptr) { all.push_back (&typing->box); }
+    all.erase (std::remove_if (all.begin(), all.end(), [] (View* v) { return ! isHeard (*v); }), all.end());
     return all;
 }
 

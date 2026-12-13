@@ -11,6 +11,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- VoiceOver reads Kalibre's own window as it read the old one: the same
+  controls, names, values and actions (0197 layer 6; not used by any window yet).
 - Kalibre's own window carries drags (a clip, a list's rows, a plug-in) and
   files dragged in from the Finder, told to the views just as before (0197
   layer 6; not used by any window yet).

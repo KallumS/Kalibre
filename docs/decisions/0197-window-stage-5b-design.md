@@ -378,6 +378,8 @@ for the music (0002). Only what makes it.
   itself, and on the Mac a window of its own beside the pointer, the
   same size and place as JUCE's. Then drag and drop: within a window
   as JUCE's DragAndDropContainer (37 events identical side by side), and
-  files from the Finder as JUCE's peer took them. Next: a screen
-  reader's view of it (NSAccessibility), the question window; then
-  Windows and Linux.
+  files from the Finder as JUCE's peer took them. Then VoiceOver: an
+  NSAccessibilityElement per view, found and read as JUCE's were (24
+  controls identical side by side, and the same after a screen reader
+  presses, steps, types and chooses a row). Next: the question window;
+  then Windows and Linux.

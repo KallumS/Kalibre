@@ -50,6 +50,7 @@ public:
     // What a screen reader should hear of a view.
     enum class Heard { described, value, text, textChosen, rowsChosen, structure, focus, shown };
     virtual void heard (View&, Heard) {}
+    virtual void viewGone (View&) {}   // taken out of the window (a screen reader's element for it goes)
     virtual void framesWanted (bool) {}
     virtual void setPointerUnbounded (bool) {}
     virtual bool pointerUnbounded() const { return false; }
@@ -116,6 +117,12 @@ public:
     TextBox* typingBox() const;
     // Tab: the keys to the next view that wants them (or the one before).
     bool moveFocus (bool forward);
+    // What a screen reader finds in the window, in order, as JUCE's
+    // AccessibilityHandler::getChildren for a window: one list, the content
+    // first, then each showing view (greyed ones too) by its place, top to
+    // bottom and left to right, followed by its own; those not heard left out.
+    std::vector<View*> heardInOrder() const;
+    static bool isHeard (const View&);
 
     // The tip (JUCE's TooltipWindow, as Kalibre had it: 600 ms; 0, none). It's
     // looked at every 123 ms, as JUCE's: the view under the pointer's tip,

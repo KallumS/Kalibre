@@ -6,6 +6,7 @@
 #include "DrawMac.h"
 #include "TextBox.h"
 #include "Theme.h"
+#include "UiJuce.h"
 #include "WindowMac.h"
 
 #import <AppKit/AppKit.h>
@@ -316,4 +317,202 @@ TEST ("ui (0197, layer 6): files dragged from the Finder onto a window of Kalibr
     CHECK ([v draggingEntered: drag] == NSDragOperationNone);
     CHECK (log.empty());
     [board releaseGlobally];
+}
+
+namespace
+{
+// The same controls twice: once carried by JUCE, once by a window of Kalibre's own.
+struct Heard
+{
+    struct Root : kf::ui::View {} root;
+    kal::theme::HouseButton play { "Play" }, loop { "Loop" }, greyed { "Record" };
+    kal::theme::TickBox metronome { kf::String ("Metronome") };
+    kal::theme::Slider fader { kal::theme::Slider::LinearVertical, kal::theme::Slider::TextBoxBelow };
+    kal::theme::ComboBox list { "Frame Rate" };
+    kal::theme::Label name { {}, "Delay (ms):" };
+    kal::theme::TextBox search;
+    struct Box : kf::ui::View { Box() { describe (kf::ui::Role::group, "Transport"); } } box;
+    struct Sounds : kal::theme::ListBoxModel
+    {
+        int getNumRows() override { return 30; }
+        void paintListBoxItem (int, kal::Pen&, int, int, bool) override {}
+        kf::String getNameForRow (int row) override { return kf::String (("Sound " + std::to_string (row + 1)).c_str()); }
+    } sounds;
+    kal::theme::ListBox list2 { "Sounds", &sounds };
+    kal::theme::HouseButton inBox { "Stop" };
+    Heard()
+    {
+        loop.setClickingTogglesState (true);
+        loop.setToggleState (true, juce::dontSendNotification);
+        play.setTooltip ("Plays from the cursor.");
+        greyed.setEnabled (false);
+        fader.setRange (-60, 6, 0.5);
+        fader.setValue (-12);
+        list.addItem ("Timecode 25", 1);
+        list.addItem ("Timecode 30", 2);
+        list.setSelectedId (1, juce::dontSendNotification);
+        search.setText ("Cello", false);
+        for (kf::ui::View* v : std::initializer_list<kf::ui::View*> { &play, &loop, &greyed, &metronome, &fader, &list, &name, &search, &box, &list2 })
+        {
+            v->setVisible (true);
+            root.add (*v);
+        }
+        inBox.setVisible (true);
+        box.add (inBox);
+        root.setBounds ({ 0, 0, 400, 400 });
+        play.setBounds (kf::draw::Rect { 10, 10, 80, 28 });
+        loop.setBounds (kf::draw::Rect { 100, 10, 80, 28 });
+        greyed.setBounds (kf::draw::Rect { 190, 10, 80, 28 });
+        metronome.setBounds (kf::draw::Rect { 10, 50, 120, 24 });
+        fader.setBounds (kf::draw::Rect { 300, 50, 50, 180 });
+        list.setBounds (kf::draw::Rect { 10, 90, 170, 24 });
+        name.setBounds (kf::draw::Rect { 10, 130, 120, 24 });
+        search.setBounds (kf::draw::Rect { 10, 170, 170, 24 });
+        box.setBounds (kf::draw::Rect { 10, 210, 200, 60 });
+        inBox.setBounds (kf::draw::Rect { 5, 5, 80, 28 });
+        list2.setBounds (kf::draw::Rect { 220, 240, 170, 100 });
+        list2.setRowHeight (20);
+        list2.selectRow (2);
+    }
+};
+
+// A stand-in for the system's window under JUCE (never shown, never taking the
+// keys), with a view of its own so JUCE's screen reader side has a window to hang on.
+struct HeardPeer : juce::ComponentPeer
+{
+    HeardPeer (juce::Component& c) : ComponentPeer (c, 0), handle ([[NSView alloc] initWithFrame: NSMakeRect (0, 0, 400, 300)]) {}
+    NSView* handle;
+    juce::Rectangle<int> area;
+    void* getNativeHandle() const override { return (__bridge void*) handle; }
+    void setVisible (bool) override {}
+    void setTitle (const juce::String&) override {}
+    void setBounds (const juce::Rectangle<int>& b, bool) override { area = b; handleMovedOrResized(); }
+    juce::Rectangle<int> getBounds() const override { return area; }
+    juce::Point<float> localToGlobal (juce::Point<float> p) override { return p + area.getPosition().toFloat(); }
+    juce::Point<float> globalToLocal (juce::Point<float> p) override { return p - area.getPosition().toFloat(); }
+    using ComponentPeer::localToGlobal;
+    using ComponentPeer::globalToLocal;
+    void setMinimised (bool) override {}
+    bool isMinimised() const override { return false; }
+    bool isShowing() const override { return true; }
+    void setFullScreen (bool) override {}
+    bool isFullScreen() const override { return false; }
+    void setIcon (const juce::Image&) override {}
+    bool contains (juce::Point<int> p, bool) const override { return area.withZeroOrigin().contains (p); }
+    juce::ComponentPeer::OptionalBorderSize getFrameSizeIfPresent() const override { return {}; }
+    juce::BorderSize<int> getFrameSize() const override { return {}; }
+    bool setAlwaysOnTop (bool) override { return true; }
+    void toFront (bool) override {}
+    void toBehind (ComponentPeer*) override {}
+    bool isFocused() const override { return true; }
+    void grabFocus() override {}
+    void textInputRequired (juce::Point<int>, juce::TextInputTarget&) override {}
+    void repaint (const juce::Rectangle<int>&) override {}
+    void performAnyPendingRepaintsNow() override {}
+    void setAlpha (float) override {}
+    juce::StringArray getAvailableRenderingEngines() override { return { "Software" }; }
+};
+
+struct HeardWindow : juce::Component
+{
+    juce::ComponentPeer* createNewPeer (const juce::DesktopWindowOptions&) override { return new HeardPeer (*this); }
+};
+
+std::string said (id x)
+{
+    if (x == nil) return "nil";
+    return [[x description] UTF8String];
+}
+
+std::string allowed (id e)
+{
+    std::string s;
+    for (auto [sel, name] : std::initializer_list<std::pair<SEL, const char*>> {
+             { @selector (accessibilityValue), "value" }, { @selector (setAccessibilityValue:), "set" },
+             { @selector (accessibilityPerformPress), "press" }, { @selector (accessibilityPerformShowMenu), "menu" },
+             { @selector (accessibilityPerformIncrement), "up" }, { @selector (accessibilityNumberOfCharacters), "text" } })
+        if ([e isAccessibilitySelectorAllowed: sel]) s += std::string (" ") + name;
+    return s;
+}
+
+std::vector<std::string> describeAll (NSArray* elements)
+{
+    std::vector<std::string> out;
+    for (id e in elements)
+        out.push_back (said ([e accessibilityRole]) + " / " + said ([e accessibilitySubrole]) + " | title " + said ([e accessibilityTitle])
+                       + " | label " + said ([e accessibilityLabel]) + " | help " + said ([e accessibilityHelp])
+                       + " | value " + ([e isAccessibilitySelectorAllowed: @selector (accessibilityValue)] ? said ([e accessibilityValue]) : "-")
+                       + " | " + ([e isAccessibilityElement] ? "element" : "not") + ([e isAccessibilityEnabled] ? " enabled" : " greyed")
+                       + " |" + allowed (e)
+                       + ([e isAccessibilitySelectorAllowed: @selector (accessibilityRowCount)]
+                              ? " | rows " + std::to_string ([e accessibilityRowCount]) + " chosen " + std::to_string ([[e accessibilitySelectedRows] count])
+                                    + " shown " + std::to_string ([[e accessibilityRows] count])
+                              : "")
+                       + ([e isAccessibilitySelectorAllowed: @selector (accessibilityIndex)] ? " | row " + std::to_string ([e accessibilityIndex]) : "")
+                       + ([e isAccessibilitySelected] ? " | chosen" : ""));
+    return out;
+}
+} // namespace
+
+TEST ("ui (0197, layer 6): the Mac's screen reader finds a window of Kalibre's own as it found JUCE's, control for control: roles, names, values, what it can do")
+{
+    kal::theme::LookAndFeel look;
+    juce::LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        Heard viaJuce, viaOwn;
+        HeardWindow top;
+        top.setBounds (0, 0, 400, 300);
+        kal::uikf::JuceView carrier (viaJuce.root);
+        top.addAndMakeVisible (carrier);
+        carrier.setBounds (0, 0, 400, 300);
+        top.addToDesktop (0);
+        kf::ui::MacWindow::Options o;
+        o.frame = { 200, 200, 400, 300 };
+        kf::ui::MacWindow mac (viaOwn.root, o);   // never shown
+        auto* handler = top.getAccessibilityHandler();
+        CHECK (handler != nullptr);
+        if (handler == nullptr) return;
+        id juceTop = (__bridge id) handler->getNativeImplementation();
+        NSArray* juceAll = [juceTop accessibilityChildren];
+        NSArray* ownAll = [(__bridge NSView*) mac.nsView() accessibilityChildren];
+        auto compare = [&] (const char* when)
+        {
+            const auto a = describeAll ([juceTop accessibilityChildren]), b = describeAll ([(__bridge NSView*) mac.nsView() accessibilityChildren]);
+            CHECK_EQ (b.size(), a.size());
+            for (size_t i = 0; i < std::max (a.size(), b.size()); ++i)
+            {
+                const auto& x = i < a.size() ? a[i] : std::string ("(none)");
+                const auto& y = i < b.size() ? b[i] : std::string ("(none)");
+                if (x != y) { std::printf ("    %s, %zu apart:\n      JUCE's:    %s\n      Kalibre's: %s\n", when, i, x.c_str(), y.c_str()); CHECK (false); }
+            }
+        };
+        std::printf ("    %d heard through JUCE, %d through Kalibre's own\n", (int) [juceAll count], (int) [ownAll count]);
+        compare ("at first");
+        // What a screen reader does: the same done to both.
+        auto act = [&] (std::function<void (NSArray*)> f) { f ([juceTop accessibilityChildren]); f ([(__bridge NSView*) mac.nsView() accessibilityChildren]); };
+        auto find = [] (NSArray* all, NSString* role, NSString* title) -> id
+        {
+            for (id e in all)
+                if ([[e accessibilityRole] isEqual: role] && (title == nil || [[e accessibilityTitle] isEqual: title])) return e;
+            return nil;
+        };
+        act ([&] (NSArray* all) { [find (all, NSAccessibilityButtonRole, @"Loop") accessibilityPerformPress]; });
+        act ([&] (NSArray* all) { [find (all, NSAccessibilitySliderRole, nil) accessibilityPerformIncrement]; });
+        act ([&] (NSArray* all) { [find (all, NSAccessibilityTextAreaRole, nil) setAccessibilityValue: @"Viola"]; });
+        act ([&] (NSArray* all)
+        {
+            id outline = find (all, NSAccessibilityOutlineRole, nil);
+            NSArray* rows = [outline accessibilityRows];
+            [outline setAccessibilitySelectedRows: @[rows[5]]];
+        });
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+        compare ("after pressing, stepping, typing");
+        CHECK (! viaOwn.loop.getToggleState());
+        CHECK_EQ (viaOwn.fader.getValue(), -11.5);
+        CHECK_EQ (viaOwn.search.getText(), kf::String ("Viola"));
+        CHECK_EQ (viaOwn.list2.getSelectedRow(), 5);
+        CHECK_EQ (viaJuce.list2.getSelectedRow(), 5);
+        top.removeFromDesktop();
+    }
+    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
