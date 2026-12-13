@@ -198,3 +198,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0194. The foundation types (stage 3): text, files, threads and messages, measured first](0194-foundation-types-stage-3-design.md)
 - [0195. Audio files (stage 4): Kalibre's own readers and writers, measured first](0195-audio-files-stage-4-design.md)
 - [0196. The window (stage 5): the heavy views drawn by the graphics card first, measured on screen](0196-window-stage-5-design.md)
+- [0197. The window, the rest (stage 5b): Kalibre's own views, menus, controls, text and windows, a layer at a time](0197-window-stage-5b-design.md)

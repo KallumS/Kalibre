@@ -2,7 +2,7 @@
 // every system (decision 0191, stage 0 of docs/research/OWN-FRAMEWORK.md).
 // What each measure means and how to read it: docs/framework/benchmark.md.
 //
-//   KalibreBench out-folder [--quick | --apart | --changes | --automation [seconds [only]] | --screen [seconds]]
+//   KalibreBench out-folder [--quick | --apart | --changes | --automation [seconds [only]] | --screen [seconds] | --ui]
 //
 // Writes out-folder/bench.json (every number, for comparing builds) and
 // out-folder/bench.md (a table, for people and CI's summary). --quick plays
@@ -26,6 +26,7 @@
 #include "Apart.h"
 #include "Arrange.h"
 #include "PianoRoll.h"
+#include "SettingsWindows.h"
 
 #include <algorithm>
 #include <atomic>
@@ -650,6 +651,104 @@ String markdown (const Results& r, const String& heading)
 }
 } // namespace
 
+// The rest of the window as it is (stage 5b, 0197, layer 1): what Kalibre's own
+// menus, questions, windows and text boxes are held to. Each timed from asking
+// to drawn, the first not counted. Nothing when there's no screen (menus and
+// windows need one).
+void uiTimes (Results& r, const Project& song, int times)
+{
+    if (Desktop::getInstance().getDisplays().getPrimaryDisplay() == nullptr)
+    {
+        std::printf ("  no screen: menus and windows aren't measured\n");
+        return;
+    }
+    Rig rig;
+    rig.c.project = song;
+    rig.c.refresh();
+    MainComponent w (rig.c);
+    w.setSize (1600, 1000);
+    w.setOpaque (true);
+    w.addToDesktop (ComponentPeer::windowAppearsOnTaskbar);
+    w.setTopLeftPosition (40, 40);
+    w.setVisible (true);
+    MessageManager::getInstance()->runDispatchLoopUntil (300);
+    auto settle = [] { MessageManager::getInstance()->runDispatchLoopUntil (30); };
+    auto measure = [&] (const String& name, const String& about, std::function<double()> once)
+    {
+        (void) once();   // the first warms caches: not counted
+        std::vector<double> ms;
+        for (int i = 0; i < times; ++i) ms.push_back (once());
+        const auto s = statsOf (ms);
+        r.add (name, s.mean, "ms", about, detailOf (s));
+    };
+
+    // A menu: the Edit menu, from asked to drawn on screen.
+    measure ("ui.menu", "the Edit menu, from asked for to drawn on screen", [&]
+    {
+        const int before = Desktop::getInstance().getNumComponents();
+        const auto t0 = SteadyClock::now();
+        auto menu = w.getMenuForIndex (1, "Edit");
+        menu.showMenuAsync (PopupMenu::Options().withTargetComponent (&w));
+        Component* shown = nullptr;
+        for (int i = 0; i < 500 && shown == nullptr; ++i)
+        {
+            MessageManager::getInstance()->runDispatchLoopUntil (1);
+            if (Desktop::getInstance().getNumComponents() > before)
+                shown = Desktop::getInstance().getComponent (Desktop::getInstance().getNumComponents() - 1);
+        }
+        if (shown != nullptr) (void) shown->createComponentSnapshot (shown->getLocalBounds(), true, 1.0f);
+        const double ms = msSince (t0);
+        PopupMenu::dismissAllActiveMenus();
+        settle();
+        return ms;
+    });
+
+    // A question in the window (0002): the tempo's, from asked to drawn.
+    measure ("ui.question", "a question asked in the window (the tempo's), from asked to drawn", [&]
+    {
+        const auto t0 = SteadyClock::now();
+        auto* q = new AlertWindow ("Tempo", "BPM at the cursor (a change from there on):", MessageBoxIconType::NoIcon);
+        q->addTextEditor ("bpm", "120.00");
+        q->addButton ("Set", 1, KeyPress (KeyPress::returnKey));
+        q->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+        ui::present (q, nullptr, true);
+        (void) w.createComponentSnapshot (w.getLocalBounds(), true, 1.0f);
+        const double ms = msSince (t0);
+        q->exitModalState (0);
+        settle();
+        return ms;
+    });
+
+    // A settings window: the Studio's, made, shown and drawn.
+    measure ("ui.settingsWindow", "a settings window (File > Studio...), made, shown and drawn", [&]
+    {
+        const auto t0 = SteadyClock::now();
+        auto studio = std::make_unique<StudioWindow> (rig.c);
+        studio->setVisible (true);
+        (void) studio->createComponentSnapshot (studio->getLocalBounds(), true, 1.0f);
+        const double ms = msSince (t0);
+        studio.reset();
+        settle();
+        return ms;
+    });
+
+    // A character typed into a text box, and the box drawn again.
+    TextEditor box;
+    box.setBounds (20, 60, 300, 28);
+    w.addAndMakeVisible (box);
+    box.grabKeyboardFocus();
+    measure ("ui.type", "a character typed into a text box and the box drawn again", [&]
+    {
+        const auto t0 = SteadyClock::now();
+        box.keyPressed (KeyPress ('a', ModifierKeys(), 'a'));
+        (void) box.createComponentSnapshot (box.getLocalBounds(), true, 1.0f);
+        const double ms = msSince (t0);
+        if (box.getTotalNumChars() > 200) box.clear();
+        return ms;
+    });
+    w.removeChildComponent (&box);
+}
+
 int main (int argc, char** argv)
 {
     // The plug-in scanner runs the program it's in again as its helper (0047).
@@ -697,6 +796,17 @@ int main (int argc, char** argv)
         if (! (argc > 4 && std::strcmp (argv[4], "only") == 0)) audio (r, 128, 128, secs);   // "only": the automated song alone, to profile
         audio (r, 128, 128, secs, true);
         out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --automation, Build " + build + " (" + config + "), "
+                                                                     + SystemStats::getCpuModel()));
+        std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
+        scratch.deleteRecursively();
+        return 0;
+    }
+    if (argc > 2 && std::strcmp (argv[2], "--ui") == 0)   // only menus, questions, windows and typing, for stage 5b (0197)
+    {
+        Project big;
+        bigSong (r, 500, 10, big);
+        uiTimes (r, big, 10);
+        out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --ui, Build " + build + " (" + config + "), "
                                                                      + SystemStats::getCpuModel()));
         std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
         scratch.deleteRecursively();
@@ -762,6 +872,7 @@ int main (int argc, char** argv)
     memoryAt["window"] = peakMemoryMB();
     if (! big.tracks.empty()) screen (r, big, quick ? 1.0 : 4.0);
     memoryAt["screen"] = peakMemoryMB();
+    if (! big.tracks.empty()) uiTimes (r, big, quick ? 3 : 10);
     auto* mem = new DynamicObject();
     for (auto& [section, mb] : memoryAt) mem->setProperty (Identifier (String ("after_") + section), mb);
     r.add ("memory.peak", peakMemoryMB(), "MB", "the most memory the benchmark held at once (detail: the peak after each section)", var (mem));

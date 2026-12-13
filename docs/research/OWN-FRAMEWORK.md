@@ -279,6 +279,11 @@ panels that look native.
   on each system's own (AppKit, Win32, X11 and Wayland), with accessibility
   from the start. Only when 5a is done and the gain is clear.
 
+5a was done on 13 December (0196, layers 1 to 6: the card on by default on
+all three systems). 5b was begun the same day (0197): seven layers, the
+first counting what's left (2,024 uses of JUCE's window side in 115 files)
+and measuring JUCE's (`ui.*`, and what a screen reader finds).
+
 ### Stage 6. JUCE gone (S, once the rest is done)
 
 The CMake fetch removed. Kalibre no longer needs JUCE's licence. (It stays

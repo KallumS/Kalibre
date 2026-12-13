@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Stage 5b begun (0197): the rest of the window (views, menus, questions,
+  controls, text, windows) to be Kalibre's own, a layer at a time. Layer 1
+  counts what's left (`tools/juce_uses.py --ui`: 2,024 uses), measures
+  JUCE's (`KalibreBench --ui`: a menu, a question, a settings window, a
+  typed character) and what a screen reader finds in the window (a test).
 - The graphics card draws the arrangement, the piano roll and the meters
   by default on all three systems (stage 5, layer 6, 0196), each frame
   wherever it's drawn the quicker, measured as the view draws: a light

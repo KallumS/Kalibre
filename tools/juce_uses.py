@@ -4,6 +4,7 @@
     python3 tools/juce_uses.py            # a table: each folder, each type
     python3 tools/juce_uses.py --files    # the 25 files with the most, and their counts
     python3 tools/juce_uses.py --audio    # JUCE's audio-file classes, file by file (stage 4, 0195)
+    python3 tools/juce_uses.py --ui       # JUCE's window side, by kind and file by file (stage 5b, 0197)
 
 Stage 3 moves Kalibre's text, files, threads, timers, messages, JSON and XML
 from JUCE's types to Kalibre's own (kf::String, kf::File, ...); this is the
@@ -68,9 +69,56 @@ def audio():
     print(f"{total:6}  in Kalibre's own code (stage 4 takes this to 0)")
 
 
+# JUCE's window side (stage 5b, 0197), in the layer that replaces each.
+UI_KINDS = {
+    "views (layer 2)": ["Component", "MouseEvent", "MouseWheelDetails", "KeyPress", "ModifierKeys", "Desktop",
+                        "ComponentPeer", "FocusChangeType", "Graphics", "Image", "Font", "FontOptions", "Path",
+                        "GlyphArrangement", "AttributedString", "TextLayout", "AffineTransform", "Justification",
+                        "VBlankAttachment", "FileDragAndDropTarget", "DragAndDropContainer", "DragAndDropTarget",
+                        "TooltipClient", "SettableTooltipClient"],
+    "menus and questions (layer 3)": ["PopupMenu", "MenuBarModel", "AlertWindow", "NativeMessageBox", "FileChooser",
+                                      "ModalComponentManager", "CallOutBox"],
+    "controls (layer 4)": ["Button", "TextButton", "ToggleButton", "DrawableButton", "ShapeButton", "Slider", "ComboBox",
+                           "Label", "ListBox", "ListBoxModel", "TableListBox", "TreeView", "TreeViewItem", "Viewport",
+                           "ScrollBar", "TooltipWindow", "LookAndFeel", "LookAndFeel_V4", "GroupComponent",
+                           "ProgressBar", "TabbedComponent", "TabbedButtonBar"],
+    "text (layer 5)": ["TextEditor", "CodeEditorComponent", "TextInputTarget"],
+    "windows (layer 6)": ["DocumentWindow", "ResizableWindow", "TopLevelWindow", "DialogWindow", "ComponentBoundsConstrainer",
+                          "ResizableCornerComponent", "ResizableBorderComponent", "AccessibilityHandler",
+                          "AccessibilityRole", "JUCEApplication", "JUCEApplicationBase"],
+}
+UI_PATTERNS = {kind: re.compile(r"(?<![\w:])(?:juce::)?(" + "|".join(names) + r")\b") for kind, names in UI_KINDS.items()}
+UI_OWN = re.compile(r"\bkf::(ui|draw|gpu)::\w+|^\s*#include.*$|//.*$", re.M)
+UI_FOLDERS = ["Source/App", "Source/Engine", "Source/Script"]
+
+
+def ui():
+    per_file = {}
+    for folder in UI_FOLDERS:
+        for path in sorted(sources(folder)):
+            text = UI_OWN.sub("", open(path, encoding="utf-8", errors="replace").read())
+            c = {kind: len(p.findall(text)) for kind, p in UI_PATTERNS.items()}
+            if sum(c.values()):
+                per_file[path] = c
+    if "--files" in sys.argv:
+        for path, c in sorted(per_file.items(), key=lambda kv: -sum(kv[1].values())):
+            print(f"{sum(c.values()):6}  {path}  " + ", ".join(f"{k.split(' (')[0]} {n}" for k, n in c.items() if n))
+        return
+    total = 0
+    for kind in UI_KINDS:
+        n = sum(c[kind] for c in per_file.values())
+        files = sum(1 for c in per_file.values() if c[kind])
+        total += n
+        print(f"{n:7}  {kind}, in {files} files")
+    print(f"{total:7}  JUCE's window side in Kalibre's own code, in {len(per_file)} files (stage 5b takes this to 0)")
+
+
 def main():
     if "--audio" in sys.argv:
         audio()
+        return
+    if "--ui" in sys.argv:
+        ui()
         return
     per_file, edges = {}, {}
     for folder in FOLDERS:

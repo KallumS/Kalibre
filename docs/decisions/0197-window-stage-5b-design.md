@@ -1,0 +1,102 @@
+# 0197. The window, the rest (stage 5b): Kalibre's own views, menus, controls, text and windows, a layer at a time
+
+## Context
+
+Stage 5a (0196) is done: the heavy views draw on the graphics card on all
+three systems, each frame wherever it's the quicker. The rest of the window
+is still JUCE's: the views themselves (`Component`), their mouse and keys,
+menus, questions, controls, text boxes, file panels and windows. Counted on
+13 December, in `Source/App` and `Source/Engine`:
+
+| JUCE's | Uses | | JUCE's | Uses |
+| --- | --- | --- | --- | --- |
+| `KeyPress` | 275 | | `Path` | 58 |
+| `MouseEvent` | 210 | | `AlertWindow` | 44 |
+| `PopupMenu` | 209 | | `DocumentWindow` | 42 |
+| `Graphics` | 188 | | `Font` | 37 |
+| `Component` | 172 (52 files) | | `LookAndFeel` | 35 |
+| `FileChooser` | 81 | | `Desktop` | 25 |
+| `Image` | 77 | | `ListBox`, `TextButton`, `Label`, `ToggleButton` | 22, 21, 21, 20 |
+| `Slider` | 75 | | `TextEditor`, `ComboBox`, `GlyphArrangement` | 16, 15, 14 |
+
+The plan (`docs/research/OWN-FRAMEWORK.md`) calls 5b larger than every
+stage before it together, with the most risk: text input in every
+language, screen readers, high-DPI screens, menus and file panels that look
+native. And the musician's aims stand: nothing lost or worse than JUCE's, a
+window that answers within a frame, rock-solid.
+
+## Decision
+
+5b in seven layers, in order, each built, tested and documented before the
+next, every build a Kalibre to use, JUCE's way behind a switch until each
+part's parity list is green on all three systems:
+
+1. **Measured, and counted.** `tools/juce_uses.py --ui` counts JUCE's
+   window side, folder by folder and file by file: the number that goes
+   down. KalibreBench's `ui.*`: the time to open a menu, a question, a
+   settings window, and to type a character into a text box, beside
+   `response.*` and `screen.*`. And a screen reader's view, counted: every
+   control the app tests can reach, its role and the name a screen reader
+   says (JUCE's accessibility tree), so Kalibre's own can be held to at
+   least as many named.
+2. **`kf::ui`: one way to be a view.** A view, its children, bounds, mouse
+   and keys in Kalibre's own types (`kf::ui::Mouse`, `kf::ui::Key` in place
+   of `MouseEvent` and `KeyPress`), focus, and its role and name for screen
+   readers, drawn with `kf::draw` (0196). First carried by a JUCE
+   `Component` (`JuceView`), so the views move onto it a file at a time and
+   nothing changes; proved by the app tests and KalibreRender's pictures,
+   byte for byte.
+3. **Menus and questions.** `kf::ui::Menu` in place of `PopupMenu`, shown
+   by each system's own menus (AppKit's `NSMenu`, Win32's popup menus, and
+   on Linux Kalibre's own, drawn with `kf::draw`), the menu bar too; the
+   questions (`AlertWindow`) as `kf::ui` views inside the main window, as
+   0002 has them; file panels each system's own (the Mac's already are:
+   `FilePanelsMac.mm`; Windows' `IFileDialog`; Linux's through the desktop
+   portal, else Kalibre's own).
+4. **Controls.** Buttons, toggles, sliders, lists, combo boxes, labels,
+   scroll views and tooltips of Kalibre's own, drawn with `kf::draw` (on
+   the card when it's quicker), keyboard and screen readers from the start.
+   Proved against JUCE's: pictures, every key, every mouse rule, and the
+   screen reader's view from layer 1.
+5. **Text.** `kf::ui::TextBox`: typing in every language through each
+   system's own input (macOS's `NSTextInputClient`, Windows' TSF, IBus and
+   XIM on Linux), selection, undo, copy and paste, right to left; text laid
+   out and drawn by each system's own (Core Text, DirectWrite, HarfBuzz and
+   FreeType, as JUCE does on Linux). The hardest layer: proved against
+   JUCE's `TextEditor` key by key, and by hand in the languages the
+   musician uses.
+6. **Windows.** `kf::ui::Window` of each system's own (an `NSWindow` whose
+   view draws straight into a Metal layer, so the card's pictures needn't
+   be copied back as in 5a; a Win32 window with a DXGI swap chain; X11 and
+   Wayland with EGL), with high-DPI screens, drag and drop, full screen,
+   and the screen readers' own bridges (NSAccessibility, UI Automation,
+   AT-SPI). Plug-ins' windows stay in their helpers (0192).
+7. **Switched over**, a window at a time: the settings windows first, then
+   the browser, then the main window; JUCE's behind
+   `KALIBRE_JUCE_WINDOWS=on` for a few builds, then stage 6.
+
+What isn't changed in 5b: what's on screen, where, its colours (0132), its
+words (Apple's guidelines), the piano roll's mouse rules (0009), one window
+for the music (0002). Only what makes it.
+
+## Consequences
+
+- Each layer can be stopped after: the views on `kf::ui` (2) are worth
+  having even on JUCE's windows, as `kf::draw` was.
+- Kalibre's own text input and screen-reader bridges are where JUCE's
+  years of fixes are hardest to match; layer 5 and 6's parity lists are the
+  longest, and nothing switches until they're green.
+- Linux and Windows are tried on CI only, unless the musician has them;
+  the Mac's are tried by hand from each build's "To try" list.
+
+## Progress
+
+- Layer 1 (13 December): counted and measured. `tools/juce_uses.py --ui`:
+  2,024 uses of JUCE's window side in 115 files (views 1,348, menus and
+  questions 342, controls 258, text 16, windows 60). `KalibreBench --ui` on
+  the musician's Mac: a menu 10.6 ms from asked for to drawn, a question
+  13.6 ms, a settings window 17.3 ms, a typed character 0.08 ms. App test
+  "ui (0197, layer 1)": a screen reader finds 98 elements in the demo
+  song's window, 72 of them controls, and can say a name for 70 (not the
+  arrangement's two scroll bars); Kalibre's own is held to as many and no
+  more unnamed.
