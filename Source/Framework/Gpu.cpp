@@ -308,8 +308,9 @@ void Batch::drawFittedText (const kf::String& t, kf::draw::Rect r, int justify, 
     text (item, r);
 }
 
-#if ! defined (__APPLE__) && ! defined (_WIN32)
-// Layer 5 brings OpenGL. The Mac's is GpuMetal.mm (layer 3), Windows' GpuD3D11.cpp (layer 4).
-std::unique_ptr<Renderer> makeRenderer() { return nullptr; }
+// makeRenderer: the Mac's in GpuMetal.mm (layer 3), Windows' in GpuD3D11.cpp (4),
+// Linux's in GpuOpenGL.cpp (5).
+#if defined (_WIN32)
+std::unique_ptr<Renderer> makeOpenGLRenderer() { return nullptr; }
 #endif
 }

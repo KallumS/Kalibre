@@ -187,7 +187,13 @@ template <typename View> Likeness cardAgainstJuce (View& view, const char* name)
 
 TEST ("draw (0196, layer 3): the piano roll, the arrangement and the meters drawn by the graphics card look as JUCE's drawing, within its edges' smoothing")
 {
-    if (CardDrawing::renderer() == nullptr) { std::printf ("    no graphics card to draw with here\n"); return; }
+    if (CardDrawing::renderer() == nullptr)
+    {
+        std::printf ("    no graphics card to draw with here\n");
+        CHECK (SystemStats::getEnvironmentVariable ("KALIBRE_EXPECT_CARD", {}) != "on");
+        return;
+    }
+    std::printf ("    drawn by %s\n", CardDrawing::renderer()->name());
     DrawSong s (400);
     PianoRoll roll (s.c);
     roll.setSize (1200, 700);

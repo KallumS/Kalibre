@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Linux draws the heavy views on the graphics card too, with OpenGL 3.3
+  (stage 5, layer 5, 0196), still off unless `KALIBRE_CARD_DRAWING=on`;
+  the Mac builds the same OpenGL drawing for its tests, and they now check
+  that text pictures land the right way up. CI's tests fail if no card
+  drawing starts, instead of passing quietly.
 - Windows draws the heavy views on the graphics card too, with Direct3D 11
   (stage 5, layer 4, 0196): the same shapes, paths and text pictures as the
   Mac's Metal, still off unless `KALIBRE_CARD_DRAWING=on`. Where there's no

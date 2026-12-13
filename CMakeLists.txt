@@ -187,6 +187,14 @@ if(APPLE)
     target_sources(KalibreFramework PRIVATE Source/Framework/GpuMetal.mm)
     set_source_files_properties(Source/Framework/GpuMetal.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(KalibreFramework PUBLIC "-framework Metal")
+    # kf::gpu's OpenGL renderer (layer 5), Linux's own, built here too for its tests.
+    target_sources(KalibreFramework PRIVATE Source/Framework/GpuOpenGL.cpp)
+    target_link_libraries(KalibreFramework PUBLIC "-framework OpenGL")
+endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # kf::gpu's OpenGL 3.3 renderer (stage 5, layer 5, 0196): EGL and OpenGL opened when it starts.
+    target_sources(KalibreFramework PRIVATE Source/Framework/GpuOpenGL.cpp)
+    target_link_libraries(KalibreFramework PUBLIC ${CMAKE_DL_LIBS})
 endif()
 if(WIN32)
     # kf::gpu's Direct3D 11 renderer (stage 5, layer 4, 0196); its shaders compiled when it starts.

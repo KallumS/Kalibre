@@ -185,7 +185,10 @@ bool cardDrawing()
 kf::gpu::Renderer* CardDrawing::renderer()
 {
     // Made once, on the message thread, the first time a view asks.
-    static auto r = kf::gpu::makeRenderer();
+    // KALIBRE_CARD_RENDERER=opengl: OpenGL where the system has another (the Mac),
+    // to try Linux's renderer on the real views.
+    static auto r = SystemStats::getEnvironmentVariable ("KALIBRE_CARD_RENDERER", {}) == "opengl"
+                        ? kf::gpu::makeOpenGLRenderer() : kf::gpu::makeRenderer();
     return r.get();
 }
 

@@ -6,9 +6,30 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <memory>
+#include <vector>
 
 namespace
 {
+// Every renderer this system has: its own (Metal, Direct3D 11, OpenGL) and, on the
+// Mac, OpenGL too, so Linux's renderer is tested where Kalibre is made (layer 5).
+std::vector<std::unique_ptr<kf::gpu::Renderer>> renderers()
+{
+    std::vector<std::unique_ptr<kf::gpu::Renderer>> all;
+    if (auto r = kf::gpu::makeRenderer()) all.push_back (std::move (r));
+#if defined (__APPLE__)
+    if (auto r = kf::gpu::makeOpenGLRenderer()) all.push_back (std::move (r));
+#endif
+    if (all.empty()) std::printf ("    no graphics card to draw with here\n");
+    // CI says where there must be one (KALIBRE_EXPECT_CARD=on).
+    if (const char* expect = std::getenv ("KALIBRE_EXPECT_CARD"); expect != nullptr && std::string (expect) == "on")
+        CHECK (! all.empty());
+    for (auto& r : all) std::printf ("    drawn by %s\n", r->name());
+    return all;
+}
+
 uint32_t at (const kf::gpu::Pixels& p, int x, int y) { return p.data[(size_t) y * (size_t) p.width + (size_t) x]; }
 int alphaAt (const kf::gpu::Pixels& p, int x, int y) { return (int) (at (p, x, y) >> 24); }
 }
@@ -41,9 +62,8 @@ TEST ("draw (0196): a list keeps every call and plays them back in order")
 
 TEST ("gpu (0196, layer 3): the graphics card draws whole-pixel rectangles exactly, half-covered pixels half, inside its clip only")
 {
-    auto renderer = kf::gpu::makeRenderer();
-    if (renderer == nullptr) { std::printf ("    no graphics card to draw with here\n"); return; }
-    std::printf ("    drawn by %s\n", renderer->name());
+    for (auto& renderer : renderers())
+    {
     kf::gpu::Batch b (64, 48, 1.0f);
     b.setColour (kf::draw::Colour (0xff204080));
     b.fillRect ({ 4, 4, 10, 10 });               // whole pixels: exactly
@@ -77,12 +97,13 @@ TEST ("gpu (0196, layer 3): the graphics card draws whole-pixel rectangles exact
     CHECK_EQ (at (out, 40, 35), (uint32_t) 0xff00ff00);
     CHECK_EQ (at (out, 44, 35), (uint32_t) 0xff00ff00);
     CHECK_EQ (at (out, 45, 35), (uint32_t) 0);
+    }
 }
 
 TEST ("gpu (0196, layer 3): rounded rectangles, ellipses, lines and filled paths cover what they should, with smoothed edges")
 {
-    auto renderer = kf::gpu::makeRenderer();
-    if (renderer == nullptr) return;
+    for (auto& renderer : renderers())
+    {
     kf::gpu::Batch b (100, 100, 2.0f);   // two pixels a point, as a Retina screen
     b.setColour (kf::draw::Colour (0xffffffff));
     b.fillRoundedRect ({ 5, 5, 20, 10 }, 4.0f);
@@ -115,4 +136,41 @@ TEST ("gpu (0196, layer 3): rounded rectangles, ellipses, lines and filled paths
     int part = 0;
     for (auto px : out.data) if ((px >> 24) > 0 && (px >> 24) < 255) ++part;
     CHECK (part > 40);
+    }
+}
+
+TEST ("gpu (0196, layer 5): a text picture lands pixel for pixel where the box is, the right way up, see-through where it is")
+{
+    for (auto& renderer : renderers())
+    {
+        kf::gpu::Batch b (64, 48, 1.0f);
+        // A made-up "text" picture: each pixel's own colour says where it came from.
+        b.makeText = [] (const kf::gpu::TextItem&, float)
+        {
+            kf::gpu::Pixels p;
+            p.width = 6;
+            p.height = 4;
+            for (int y = 0; y < p.height; ++y)
+                for (int x = 0; x < p.width; ++x)
+                    p.data.push_back (x == 5 && y == 3 ? 0x40200000u : 0xff000000u | (uint32_t) (y * 40) << 8 | (uint32_t) (x * 40));
+            return p;
+        };
+        b.setColour (kf::draw::Colour (0xffff0000));
+        b.fillRect ({ 0, 0, 64, 48 });
+        b.drawText ("Bar", { 20, 10, 30, 12 }, kf::draw::centredLeft, true);
+        kf::gpu::Pixels out;
+        CHECK (renderer->render (b, out));
+        // The picture covers the box grown by the margin (4 points): from (16, 6).
+        for (int y = 0; y < 3; ++y)
+            for (int x = 0; x < 6; ++x)
+                CHECK_EQ (at (out, 16 + x, 6 + y), 0xff000000u | (uint32_t) (y * 40) << 8 | (uint32_t) (x * 40));
+        // Over red, the see-through corner: a quarter of its own, the rest red.
+        const auto corner = at (out, 21, 9);
+        CHECK_EQ (corner >> 24, (uint32_t) 255);
+        CHECK (std::abs ((int) ((corner >> 16) & 255) - (0x20 + 191)) <= 1);
+        // Outside it: the red underneath.
+        CHECK_EQ (at (out, 15, 6), (uint32_t) 0xffff0000);
+        CHECK_EQ (at (out, 22, 6), (uint32_t) 0xffff0000);
+        CHECK_EQ (at (out, 16, 10), (uint32_t) 0xffff0000);
+    }
 }

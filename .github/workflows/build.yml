@@ -18,6 +18,11 @@ on:
 permissions:
   contents: write
 
+env:
+  # The graphics-card tests fail, rather than pass quietly, where no renderer starts:
+  # Metal on the Mac, Direct3D 11 (WARP) on Windows, Mesa's OpenGL on Linux (0196).
+  KALIBRE_EXPECT_CARD: "on"
+
 jobs:
   linux:
     name: Tests (Linux)
@@ -35,7 +40,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libxi-dev \
-            libgl1-mesa-dev ladspa-sdk xvfb
+            libgl1-mesa-dev libegl1 libegl-mesa0 ladspa-sdk xvfb
           # A JACK server for the tests of Kalibre's own JACK (0193, layer 6): each starts one of its own.
           echo "jackd2 jackd/tweak_rt_limits boolean false" | sudo debconf-set-selections
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y jackd2
@@ -88,7 +93,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build g++-12 libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libxi-dev \
-            libgl1-mesa-dev ladspa-sdk xvfb
+            libgl1-mesa-dev libegl1 libegl-mesa0 ladspa-sdk xvfb
           # A JACK server for the tests of Kalibre's own JACK (0193, layer 6): each starts one of its own.
           echo "jackd2 jackd/tweak_rt_limits boolean false" | sudo debconf-set-selections
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y jackd2

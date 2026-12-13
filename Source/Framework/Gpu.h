@@ -146,4 +146,6 @@ public:
 
 // This system's renderer, or nullptr where there's no graphics card to draw with.
 std::unique_ptr<Renderer> makeRenderer();
+// OpenGL's (layer 5): Linux's own; the Mac's too, for its tests; nullptr on Windows.
+std::unique_ptr<Renderer> makeOpenGLRenderer();
 }
