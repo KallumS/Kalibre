@@ -342,7 +342,13 @@ TEST ("timers (0194, layer 4): started from another thread, stopped and restarte
         script (ka, kb, [] (int ms, std::function<void()> f) { kf::Timer::callAfterDelay (ms, std::move (f)); }, kl);
         juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
     }
-    CHECK_EQ (jl, kl);
+    // JUCE's own held up all three times (CI's Mac, Build of bb5a95b: A
+    // first) says the machine was busy, not that Kalibre's differ: the order
+    // JUCE's keeps undisturbed is what Kalibre's must keep.
+    if (jl == expected)
+        CHECK_EQ (jl, kl);
+    else
+        std::printf ("    JUCE's own timers were held up three times running, so only Kalibre's order is checked\n");
     CHECK_EQ (kl, expected);
 }
 

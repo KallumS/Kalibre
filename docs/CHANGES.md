@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Two tests that failed only on CI: the file panel's on Windows asked for
+  "/tmp/a.wav" where Windows (and JUCE) give it the current drive; the
+  timers' on the Mac failed when JUCE's own timers, not Kalibre's, were
+  held up three times running (Kalibre's order is still checked).
 - Every slider and knob in Kalibre is Kalibre's own now (0197 layer 4): the
   mixer's faders and knobs, the rack's modulators, the step, Euclid and drum
   editors, the built-in instruments, JSFX sliders and the rest drag, reset,

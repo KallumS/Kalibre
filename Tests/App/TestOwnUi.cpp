@@ -526,7 +526,7 @@ TEST ("ui (0197, layer 3): a file panel of Kalibre's own asks the system for wha
     CHECK (none.getResult() == juce::File());
     CHECK (none.getResults().empty());
     P::Chosen two { { kf::File ("/tmp/a.wav"), kf::File ("/tmp/b.wav") } };
-    CHECK_EQ (String (two.getResult().getFullPathName()), String ("/tmp/a.wav"));
+    CHECK_EQ (String (two.getResult().getFullPathName()), juce::File ("/tmp/a.wav").getFullPathName());   // on Windows, the current drive's, as JUCE's
     CHECK_EQ ((int) two.getResults().size(), 2);
 }
 
