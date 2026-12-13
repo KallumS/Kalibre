@@ -181,7 +181,16 @@ jobs:
       - name: Core tests
         run: ./build/KalibreTests
       - name: App tests
-        run: ./build/KalibreAppTests_artefacts/Release/KalibreAppTests
+        # The theme tests keep the devices' pictures they measure (0198).
+        run: |
+          mkdir -p own-pictures
+          KALIBRE_OWN_PICTURES="$PWD/own-pictures" ./build/KalibreAppTests_artefacts/Release/KalibreAppTests
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-pictures-macOS
+          path: own-pictures
+          if-no-files-found: ignore
       - name: App tests, Kalibre's own way
         # The parity aim (0191): every app test again with Kalibre's own way switched on,
         # plug-ins apart, Kalibre's own hosting and its own graph (0193). Recorded, not yet blocking: the switches

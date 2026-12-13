@@ -2268,6 +2268,7 @@ TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawin
                 }
             mean /= (double) ((im.getHeight() + 1) / 2) * ((im.getWidth() + 1) / 2);
         }
+        std::printf ("    %s: the window %dx%d, %d colours\n", theme::palettes()[(size_t) palette].name, e->getWidth(), e->getHeight(), (int) colours.size());
         // What turning a frame into the theme costs, on a Retina screen (twice the pixels each way).
         {
             auto big = e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f).convertedToFormat (Image::ARGB);
@@ -2277,8 +2278,9 @@ TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawin
             theme::deviceColours (again);
             std::printf ("    a %dx%d frame into the theme: %.2f ms\n", again.getWidth(), again.getHeight(), Time::getMillisecondCounterHiRes() - t0);
         }
-        // KALIBRE_TEST_PICTURES=<folder>: the window as it looked, to see.
-        const auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_TEST_PICTURES", {});
+        // KALIBRE_TEST_PICTURES=<folder>: the window as it looked, to see (on CI, KALIBRE_OWN_PICTURES's folder, kept).
+        auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_TEST_PICTURES", {});
+        if (folder.isEmpty()) folder = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_PICTURES", {});
         if (folder.isNotEmpty())
         {
             const auto f = File (folder).getChildFile ("reverberator-" + String (theme::palettes()[(size_t) palette].name).replaceCharacter (' ', '-') + ".png");

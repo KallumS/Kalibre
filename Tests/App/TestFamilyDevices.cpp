@@ -1414,7 +1414,8 @@ TEST ("themes: the family's Lua tools follow the theme, ImGui's (Midi Catalogue)
             for (int y = 0; y < im.getHeight(); y += 3)
                 for (int x = 0; x < im.getWidth(); x += 3, ++n) mean += im.getPixelAt (x, y).getPerceivedBrightness();
             mean /= jmax (1, n);
-            const auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_TEST_PICTURES", {});
+            auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_TEST_PICTURES", {});
+            if (folder.isEmpty()) folder = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_PICTURES", {});   // CI keeps them
             if (folder.isNotEmpty())
             {
                 const auto f = File (folder).getChildFile (String (id) + "-" + String (theme::palettes()[(size_t) palette].name).replaceCharacter (' ', '-') + ".png");
