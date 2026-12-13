@@ -9,6 +9,7 @@
 #include "TextBox.h"
 #include "Window.h"
 
+#include <algorithm>
 #include <string>
 
 using namespace kf;

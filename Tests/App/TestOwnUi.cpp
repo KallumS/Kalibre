@@ -1360,9 +1360,23 @@ struct ComboRig
         const auto m = ModifierKeys (ModifierKeys::leftButtonModifier);
         const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 10.0f, 8.0f }, m, MouseInputSource::defaultPressure,
                             0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, Time (3000000), { 10.0f, 8.0f }, Time (3000000), 1, false);
-        comp.mouseDown (e);
-        comp.mouseUp (e);
-        waitForMenu (comp.isEnabled());
+        // JUCE's PopupMenu shuts itself when the app isn't in front and none of its
+        // views has the keys (MenuWindow::checkButtonState), as CI's Mac sometimes
+        // has it: there (only there: never taking the keys from the musician's own
+        // apps) the tests' app is brought to the front first, and if a menu shut
+        // itself so anyway, clicked once more. The same for JUCE's and Kalibre's.
+        const bool onCI = std::getenv ("CI") != nullptr;
+        if (onCI) Process::makeForegroundProcess();
+        for (int attempt = 0; attempt < 2; ++attempt)
+        {
+            comp.mouseDown (e);
+            comp.mouseUp (e);
+            waitForMenu (comp.isEnabled());
+            if (menuWindow() != nullptr || ! comp.isEnabled() || ! onCI || Process::isForegroundProcess()) break;
+            std::printf ("    the app wasn't in front, so the menu shut itself: brought to the front, clicked again\n");
+            Process::makeForegroundProcess();
+            settle();
+        }
         auto* w = menuWindow();
         log.add (w != nullptr ? "a menu " + String (w->getWidth() >= comp.getWidth() ? "as wide" : "narrower") : "no menu");
         if (w == nullptr) return;
