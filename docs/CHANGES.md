@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- On the Mac, with `KALIBRE_OWN_MENUS=on`, the menu bar is the Mac's own too,
+  made from Kalibre's menus as each opens, and it writes each command's key
+  beside it, which it didn't before (0197 layer 3). Off unless asked.
 - Every Open and Save panel is asked for in Kalibre's own way
   (`kf::ui::FilePanel`, 0197 layer 3); each is still the system's own panel,
   as before.

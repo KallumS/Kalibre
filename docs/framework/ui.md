@@ -196,8 +196,13 @@ do), so it's left out under CI's Linux without one.
 
 - `KALIBRE_OWN_MENUS=on` (the Mac): every menu Kalibre opens (right-clicks,
   buttons' menus) is the Mac's own, drawn by the Mac, in place of JUCE's
-  drawn one. Off by default until the musician has tried it. The menu bar
-  is still JUCE's for now.
+  drawn one, and so is the menu bar (`uikf::setMacMenuBar`): Kalibre's
+  menus, each made again as it opens (its ticks and greyed items as they
+  are now), with Kalibre's keys written beside the items, which JUCE's menu
+  bar never showed. The keys stay Kalibre's (Help > Keys...): the menu bar
+  writes them but doesn't take them. Off by default until the musician has
+  tried it. Windows' and Linux's menu bars are JUCE's until layer 6 gives
+  Kalibre its own window.
 
 The keys, the views and the menus' contents are Kalibre's own with nothing to
 switch: they were proved the same as JUCE's (keys key for key, `Keys.json`
@@ -251,6 +256,7 @@ they moved.
 | Every question in Kalibre: the export and import windows, Save the changes?, the renames, Track Delay, Tempo, Time Signature, Insert Bars, the export queue, Give To, runs, chords, presets, templates, workspaces, Fix Note Timings, Split at Transients, Link maps, a Lua tool's message | app tests "export: " (7), "import: ", "split at transients: " (2), "window: " (13), "UAT" (60), "UAT 9 December: the export queue" (2), "track presets: ", "fix note timings" (4), "tools: " (11), "sampler: " (9), "drum pads: " (9), "drums: " (11), "lua" (2), "folder" (16), "arrangement" (11), "top bar" (6), "random: " (12), "agents: " (8); KalibreRender's question pictures, with JUCE drawing (`KALIBRE_SOFTWARE_DRAWING=on`) | the pictures | the same, byte for byte |
 | A file panel asks the system for what JUCE's `FileChooser` was asked (open, several, a folder, save and its overwrite warning), and a cancel reads as before | app test "ui (0197, layer 3): a file panel of Kalibre's own asks the system for what JUCE's FileChooser was asked..." | `FileChooser`'s flags | the same flags; an empty file when cancelled |
 | A file panel opens on the Mac near the top of the screen, above plug-ins' windows | by hand (a panel can't be driven by a test) | `FilePanelsMac.mm` | the same: still the system's own panel |
+| The Mac's menu bar (`KALIBRE_OWN_MENUS=on`): Kalibre's menus, made again as each opens, keys written beside them, the items doing what they say, the app menu's Hide and Quit | app test "ui (0197, layer 3): the Mac's own menu bar holds Kalibre's menus..." | JUCE's (no keys written) | passes; keys written |
 | A menu opens quickly | `ui.menu` | 10.6 ms | 8.2 ms (Kalibre's menu, shown by JUCE's) |
 | A question opens quickly | `ui.question` | 13.6 ms | 12.7 ms (Kalibre's question, asked as JUCE's) |
 | A settings window opens quickly | `ui.settingsWindow` | 17.3 ms | not yet |
@@ -269,7 +275,9 @@ step): 1,496 (menus and questions 342 → 145), and 194 in the bridges; with
 every question Kalibre's own: 1,300 (menus and questions 106), 221 in the
 bridges. Then (Release, the musician's Mac): a menu 8.2 ms, a question 12.7 ms.
 With every file panel Kalibre's own: 1,219 (menus and questions 25), 224 in
-the bridges.
+the bridges. With the Mac's own menu bar: 1,218 (menus and questions 24: the
+menu bar on Windows and Linux, Lua's waiting menu, JUCE's look for what JUCE
+still draws, all layer 6's).
 
 ## History
 
@@ -279,7 +287,8 @@ the bridges.
   JUCE's `PopupMenu` or, with `KALIBRE_OWN_MENUS=on`, the Mac's own; then
   `kf::ui::Question`, every question in Kalibre made one, asked inside the
   window as JUCE's `AlertWindow`; then `kf::ui::FilePanel`, every file panel
-  one, kept by what asks (`uikf::FilePanels`) and still the system's own.
+  one, kept by what asks (`uikf::FilePanels`) and still the system's own;
+  then the Mac's own menu bar, with `KALIBRE_OWN_MENUS=on`.
 - 13 December 2026: layer 2 begun: `kf::ui` (keys, mouse, views), the JUCE
   bridge (`UiJuce`), and the first to move: the keys and the Meters tab; then
   the notation editor, its JUCE buttons and CC lanes inside it as `Foreign`;

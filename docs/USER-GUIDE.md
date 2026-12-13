@@ -2841,6 +2841,11 @@ settings ([Runs](#runs)). With Select, a chosen run's ends drag too.
   Prompt: `set KALIBRE_SOFTWARE_DRAWING=on` then start Kalibre from it; on
   Linux, `KALIBRE_SOFTWARE_DRAWING=on` before its command). If that fixes
   it, say what you saw.
+- **To try the Mac's own menus** (they'll replace Kalibre's drawn ones once
+  you're happy with them): quit Kalibre and open it from Terminal with
+  `KALIBRE_OWN_MENUS=on open -a Kalibre`. Every right-click menu and the
+  menu bar are then the Mac's own, and the menu bar shows each command's
+  key beside it. If anything is missing or wrong, say what.
 - **Undo.** Every gesture is one step: ⌘Z, or **Undo** beside the message.
 
 ---

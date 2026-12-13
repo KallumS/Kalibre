@@ -529,3 +529,55 @@ TEST ("ui (0197, layer 3): a file panel of Kalibre's own asks the system for wha
     CHECK_EQ (String (two.getResult().getFullPathName()), String ("/tmp/a.wav"));
     CHECK_EQ ((int) two.getResults().size(), 2);
 }
+
+#if JUCE_MAC
+TEST ("ui (0197, layer 3): the Mac's own menu bar holds Kalibre's menus, made again as each opens, its keys written beside them, its items doing what they say")
+{
+    int made = 0, opened = 0;
+    bool looping = false;
+    uikf::MacMenuBar bar;
+    bar.names = [] { return std::vector<kf::String> { "File", "Transport" }; };
+    bar.menu = [&] (int index)
+    {
+        ++made;
+        kf::ui::Menu m;
+        if (index == 0)
+        {
+            kf::ui::Menu::Item open ("Open");
+            open.setAction ([&] { ++opened; }).setKeys (ui::u8 ("\xe2\x8c\x98O"));
+            m.addItem (open);
+            m.addSeparator();
+            m.addItem ("Close", false, false, [] {});
+        }
+        else
+            m.addItem ("Loop", true, looping, [&] { looping = ! looping; });
+        return m;
+    };
+    bar.app.addItem ("About Kalibre", [] {});
+    uikf::setMacMenuBar (&bar);
+
+    auto said = uikf::describeMacMenuBar();
+    auto has = [&] (const char* line) { return std::find (said.begin(), said.end(), kf::String (ui::u8 (line))) != said.end(); };
+    const kf::String app (uikf::macAppName());
+    CHECK (has ("File > Open (\xe2\x8c\x98O)"));
+    CHECK (has ("File > -"));
+    CHECK (has ("File > Close [greyed]"));
+    CHECK (has ("Transport > Loop"));
+    CHECK (std::find (said.begin(), said.end(), app + " > About Kalibre") != said.end());   // Kalibre's own, first, no keys
+    CHECK (std::find (said.begin(), said.end(), app + " > Quit " + app + ui::u8 (" (\xe2\x8c\x98Q)")) != said.end());
+
+    // Chosen: its action, after; opened again, its tick is as it is now.
+    CHECK (uikf::chooseInMacMenuBar ("File", "Open"));
+    CHECK (uikf::chooseInMacMenuBar ("Transport", "Loop"));
+    for (int i = 0; i < 20 && (opened == 0 || ! looping); ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    CHECK_EQ (opened, 1);
+    CHECK (looping);
+    said = uikf::describeMacMenuBar();
+    CHECK (has ("Transport > Loop [ticked]"));
+    CHECK (made >= 4);
+
+    uikf::setMacMenuBar (nullptr);
+    said = uikf::describeMacMenuBar();
+    CHECK (std::none_of (said.begin(), said.end(), [] (auto& l) { return l.startsWith ("File"); }));
+}
+#endif

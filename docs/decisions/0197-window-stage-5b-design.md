@@ -231,3 +231,15 @@ for the music (0002). Only what makes it.
   Linux): nothing would be better for Kalibre drawing its own. JUCE's
   window side to move: 1,219 (menus and questions 106 → 25: the menu bar,
   Lua's waiting menu, and JUCE's own look for what it still draws).
+- 13 December 2026, layer 3, the menu bar: on the Mac, with
+  `KALIBRE_OWN_MENUS=on`, the menu bar is the Mac's own, made from
+  Kalibre's menus (`MainComponent::menuFor`) each time one opens, so its
+  ticks and greyed items are current; it writes Kalibre's keys beside the
+  items (JUCE's menu bar wrote none, as Kalibre's keys aren't JUCE's
+  command manager's) but leaves the keys to Kalibre, so none runs twice;
+  the app menu keeps the Mac's Hide and Quit. Windows' and Linux's menu bars
+  stay JUCE's `MenuBarComponent` until layer 6, when Kalibre's own window
+  draws its own. Layer 3 is done but for what only layer 6 can take:
+  JUCE's menu bar on Windows and Linux, the look JUCE draws its menus and
+  questions with, and Lua's `gfx.showmenu`, which waits for its answer.
+  JUCE's window side to move: 1,218.

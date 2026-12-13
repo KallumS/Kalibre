@@ -220,7 +220,20 @@ private:
 std::vector<kf::String> describeMacMenu (const kf::ui::Menu&);
 void showMacMenu (const kf::ui::Menu&, std::optional<juce::Rectangle<int>> screenArea, Answer);
 // Tests: after ms, chooses the open Mac menu's item at index (-1 lets go of it).
-void chooseInMacMenu (int index, int ms);   // the NSMenu made for it, as Menu::describe writes it (tests)
+void chooseInMacMenu (int index, int ms);
+
+// The menu bar, the Mac's own (KALIBRE_OWN_MENUS=on): Kalibre's menus, each made
+// as it opens, and the app's own menu (Kalibre's items, then Hide, Quit...).
+struct MacMenuBar
+{
+    std::function<std::vector<kf::String>()> names;
+    std::function<kf::ui::Menu (int)> menu;
+    kf::ui::Menu app;
+};
+void setMacMenuBar (const MacMenuBar*);   // nullptr: the app's own menu alone
+std::vector<kf::String> describeMacMenuBar();   // tests: "File > New (⌘N)", each menu as when it opens
+bool chooseInMacMenuBar (const kf::String& menu, const kf::String& item);   // tests
+kf::String macAppName();   // the app menu's title   // the NSMenu made for it, as Menu::describe writes it (tests)
 #endif
 
 // The JUCE Component on screen for a view (its carrier), for what still needs

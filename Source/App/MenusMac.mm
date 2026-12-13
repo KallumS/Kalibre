@@ -11,6 +11,11 @@
 #include <optional>
 #include <vector>
 
+namespace kal::uikf
+{
+void fillMenu (NSMenu*, const kf::ui::Menu&, id target, SEL action, std::vector<const kf::ui::Menu::Item*>& items, bool keys);
+}
+
 // Told which item was chosen: its place in the list of every item.
 @interface KalibreMenuTarget : NSObject
 @property (nonatomic) NSInteger chosen;
@@ -54,9 +59,10 @@ struct Built
     std::vector<const kf::ui::Menu::Item*> items;   // by tag
 };
 
-NSMenu* build (const kf::ui::Menu& menu, KalibreMenuTarget* target, std::vector<const kf::ui::Menu::Item*>& items)
+// The menu's items into m: each chosen one tells target its tag, its place in items.
+// keys: written beside the item; the menu bar's app menu writes none (the Mac would take them).
+void fill (NSMenu* m, const kf::ui::Menu& menu, id target, SEL action, std::vector<const kf::ui::Menu::Item*>& items, bool keys = true)
 {
-    NSMenu* m = [[NSMenu alloc] initWithTitle: @""];
     m.autoenablesItems = NO;
     for (auto& item : menu.items())
     {
@@ -80,17 +86,37 @@ NSMenu* build (const kf::ui::Menu& menu, KalibreMenuTarget* target, std::vector<
             i.attributedTitle = [[NSAttributedString alloc] initWithString: ns (item.text)
                                                                 attributes: @{ NSForegroundColorAttributeName: colour }];
         }
-        if (item.keys.isNotEmpty()) setKeys (i, item.keys);
-        if (item.sub != nullptr) i.submenu = build (*item.sub, target, items);
+        if (keys && item.keys.isNotEmpty()) setKeys (i, item.keys);
+        if (item.sub != nullptr)
+        {
+            NSMenu* sub = [[NSMenu alloc] initWithTitle: ns (item.text)];
+            fill (sub, *item.sub, target, action, items, keys);
+            i.submenu = sub;
+        }
         else
         {
             i.target = target;
-            i.action = @selector (choose:);
+            i.action = action;
             i.tag = (NSInteger) items.size();
             items.push_back (&item);
         }
         [m addItem: i];
     }
+}
+
+} // namespace
+
+void fillMenu (NSMenu* m, const kf::ui::Menu& menu, id target, SEL action, std::vector<const kf::ui::Menu::Item*>& items, bool keys)
+{
+    fill (m, menu, target, action, items, keys);
+}
+
+namespace
+{
+NSMenu* build (const kf::ui::Menu& menu, KalibreMenuTarget* target, std::vector<const kf::ui::Menu::Item*>& items)
+{
+    NSMenu* m = [[NSMenu alloc] initWithTitle: @""];
+    fill (m, menu, target, @selector (choose:), items);
     return m;
 }
 } // namespace
@@ -125,11 +151,9 @@ void showMacMenu (const kf::ui::Menu& menu, std::optional<juce::Rectangle<int>> 
     });
 }
 
-// What the NSMenu holds, written as kf::ui::Menu::describe writes the menu (tests).
-std::vector<kf::String> describeMacMenu (const kf::ui::Menu& menu)
+// What an NSMenu holds, written as kf::ui::Menu::describe writes a menu.
+static std::vector<kf::String> describeNSMenu (NSMenu* menu, const std::vector<const kf::ui::Menu::Item*>& items)
 {
-    KalibreMenuTarget* target = [[KalibreMenuTarget alloc] init];
-    std::vector<const kf::ui::Menu::Item*> items;
     std::vector<kf::String> out;
     std::function<void (NSMenu*, kf::String)> walk = [&] (NSMenu* m, kf::String prefix)
     {
@@ -157,8 +181,17 @@ std::vector<kf::String> describeMacMenu (const kf::ui::Menu& menu)
             if (i.submenu != nil) walk (i.submenu, prefix + title + " > ");
         }
     };
-    walk (build (menu, target, items), {});
+    walk (menu, {});
     return out;
+}
+
+// What the NSMenu made from a menu holds (tests).
+std::vector<kf::String> describeMacMenu (const kf::ui::Menu& menu)
+{
+    KalibreMenuTarget* target = [[KalibreMenuTarget alloc] init];
+    std::vector<const kf::ui::Menu::Item*> items;
+    NSMenu* m = build (menu, target, items);
+    return describeNSMenu (m, items);
 }
 } // namespace kal::uikf
 
@@ -177,3 +210,144 @@ void chooseInMacMenu (int index, int ms)
     [[NSRunLoop mainRunLoop] addTimer: t forMode: NSRunLoopCommonModes];
 }
 } // namespace kal::uikf
+
+// ---- The menu bar (layer 3) ----
+
+// One of the menu bar's menus (File, Edit...): made again from Kalibre's each time
+// it opens, so its ticks and greyed items are as they are now. Its keys are written
+// beside its items but left to Kalibre (Help > Keys...), as JUCE's menu bar left them.
+@interface KalibreMenuBarMenu : NSObject <NSMenuDelegate>
+{
+@public
+    std::function<kf::ui::Menu()> source;
+    std::shared_ptr<kf::ui::Menu> shown;
+    std::vector<const kf::ui::Menu::Item*> items;
+}
+- (void) choose: (NSMenuItem*) item;
+@end
+
+@implementation KalibreMenuBarMenu
+- (void) menuNeedsUpdate: (NSMenu*) menu
+{
+    [menu removeAllItems];
+    items.clear();
+    shown = std::make_shared<kf::ui::Menu> (source ? source() : kf::ui::Menu());
+    kal::uikf::fillMenu (menu, *shown, self, @selector (choose:), items, true);
+}
+- (BOOL) menuHasKeyEquivalent: (NSMenu*) menu forEvent: (NSEvent*) event target: (id*) target action: (SEL*) action
+{
+    return NO;   // Kalibre's own keys take them
+}
+- (void) choose: (NSMenuItem*) item
+{
+    if (item.tag < 0 || item.tag >= (NSInteger) items.size()) return;
+    if (auto action = items[(size_t) item.tag]->action) juce::MessageManager::callAsync (action);
+}
+@end
+
+namespace kal::uikf
+{
+namespace
+{
+NSMutableArray* menuBarMenus = nil;   // the delegates (an NSMenu holds its delegate weakly)
+std::shared_ptr<kf::ui::Menu> appShown;
+KalibreMenuBarMenu* appTarget = nil;
+
+NSMenuItem* standard (NSMenu* menu, NSString* title, SEL action, NSString* key, NSEventModifierFlags mods = NSEventModifierFlagCommand)
+{
+    NSMenuItem* i = [[NSMenuItem alloc] initWithTitle: title action: action keyEquivalent: key];
+    i.keyEquivalentModifierMask = mods;
+    i.target = NSApp;
+    [menu addItem: i];
+    return i;
+}
+} // namespace
+
+void setMacMenuBar (const MacMenuBar* bar)
+{
+    NSMenu* main = [[NSMenu alloc] initWithTitle: @"Main"];
+    menuBarMenus = [NSMutableArray array];
+
+    // The app's own menu: Kalibre's items (About Kalibre, the settings), then the Mac's.
+    NSString* app = NSProcessInfo.processInfo.processName;
+    NSMenu* appMenu = [[NSMenu alloc] initWithTitle: app];
+    appTarget = [[KalibreMenuBarMenu alloc] init];
+    [menuBarMenus addObject: appTarget];
+    if (bar != nullptr && ! bar->app.isEmpty())
+    {
+        appShown = std::make_shared<kf::ui::Menu> (bar->app);
+        fillMenu (appMenu, *appShown, appTarget, @selector (choose:), appTarget->items, false);
+        [appMenu addItem: [NSMenuItem separatorItem]];
+    }
+    NSMenuItem* services = [[NSMenuItem alloc] initWithTitle: @"Services" action: nil keyEquivalent: @""];
+    NSMenu* servicesMenu = [[NSMenu alloc] initWithTitle: @"Services"];
+    services.submenu = servicesMenu;
+    [appMenu addItem: services];
+    NSApp.servicesMenu = servicesMenu;
+    [appMenu addItem: [NSMenuItem separatorItem]];
+    standard (appMenu, [@"Hide " stringByAppendingString: app], @selector (hide:), @"h");
+    standard (appMenu, @"Hide Others", @selector (hideOtherApplications:), @"h", NSEventModifierFlagCommand | NSEventModifierFlagOption);
+    standard (appMenu, @"Show All", @selector (unhideAllApplications:), @"");
+    [appMenu addItem: [NSMenuItem separatorItem]];
+    standard (appMenu, [@"Quit " stringByAppendingString: app], @selector (terminate:), @"q");
+    NSMenuItem* appItem = [[NSMenuItem alloc] initWithTitle: app action: nil keyEquivalent: @""];
+    appItem.submenu = appMenu;
+    [main addItem: appItem];
+
+    // Kalibre's menus, each made as it opens.
+    if (bar != nullptr && bar->names)
+    {
+        const auto names = bar->names();
+        for (int index = 0; index < (int) names.size(); ++index)
+        {
+            KalibreMenuBarMenu* d = [[KalibreMenuBarMenu alloc] init];
+            d->source = [menuFor = bar->menu, index] { return menuFor ? menuFor (index) : kf::ui::Menu(); };
+            [menuBarMenus addObject: d];
+            NSMenu* m = [[NSMenu alloc] initWithTitle: ns (names[(size_t) index])];
+            m.delegate = d;
+            NSMenuItem* top = [[NSMenuItem alloc] initWithTitle: ns (names[(size_t) index]) action: nil keyEquivalent: @""];
+            top.submenu = m;
+            [main addItem: top];
+        }
+    }
+    NSApp.mainMenu = main;
+}
+
+std::vector<kf::String> describeMacMenuBar()
+{
+    std::vector<kf::String> out;
+    NSMenu* main = NSApp.mainMenu;
+    for (NSInteger t = 0; t < main.numberOfItems; ++t)
+    {
+        NSMenuItem* top = [main itemAtIndex: t];
+        NSMenu* m = top.submenu;
+        if (m == nil) continue;
+        KalibreMenuBarMenu* d = t == 0 ? appTarget : (KalibreMenuBarMenu*) m.delegate;
+        if (t > 0 && d != nil) [d menuNeedsUpdate: m];   // as when it opens
+        const kf::String name (top.title.UTF8String);
+        for (auto& line : describeNSMenu (m, d != nil ? d->items : std::vector<const kf::ui::Menu::Item*>()))
+            out.push_back (name + " > " + line);
+    }
+    return out;
+}
+
+bool chooseInMacMenuBar (const kf::String& menu, const kf::String& item)
+{
+    NSMenu* main = NSApp.mainMenu;
+    for (NSMenuItem* top in main.itemArray)
+    {
+        if (kf::String (top.title.UTF8String) != menu || top.submenu == nil) continue;
+        if (auto* d = (KalibreMenuBarMenu*) top.submenu.delegate) [d menuNeedsUpdate: top.submenu];
+        const NSInteger i = [top.submenu indexOfItemWithTitle: ns (item)];
+        if (i < 0) return false;
+        [top.submenu performActionForItemAtIndex: i];
+        return true;
+    }
+    return false;
+}
+} // namespace kal::uikf
+
+namespace kal::uikf
+{
+kf::String macAppName() { return kf::String (NSProcessInfo.processInfo.processName.UTF8String); }
+}

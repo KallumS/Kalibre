@@ -5,6 +5,7 @@
 #pragma once
 
 #include "MainComponent.h"
+#include "OwnTypes.h"
 
 namespace kal
 {
@@ -24,9 +25,7 @@ public:
         setResizeLimits (900, 560, 10000, 10000);
         centreWithSize (jmin (1440, Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea.getWidth() - 40),
                         jmin (900, Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea.getHeight() - 40));
-       #if JUCE_MAC
-        MenuBarModel::setMacMainMenu (content, &extraAppMenu);
-       #endif
+        useMenuBar();
         setVisible (true);
         Component::SafePointer<MainComponent> safe (content);
         if (askFirstRun) MessageManager::callAsync ([safe] { if (safe) safe->firstRun(); });
@@ -35,7 +34,32 @@ public:
     ~MainWindow() override
     {
        #if JUCE_MAC
-        MenuBarModel::setMacMainMenu (nullptr);
+        if (uikf::ownMenus()) uikf::setMacMenuBar (nullptr);
+        else MenuBarModel::setMacMainMenu (nullptr);
+       #endif
+    }
+
+    // The Mac's menu bar: Kalibre's menus (MainComponent::menuFor), shown by the Mac
+    // itself with KALIBRE_OWN_MENUS=on (0197, layer 3), otherwise by JUCE's.
+    void useMenuBar()
+    {
+       #if JUCE_MAC
+        if (uikf::ownMenus())
+        {
+            uikf::MacMenuBar bar;
+            bar.names = [c = content]
+            {
+                std::vector<kf::String> names;
+                for (auto& n : c->getMenuBarNames()) names.push_back (own (n));
+                return names;
+            };
+            bar.menu = [c = content] (int index) { return c->menuFor (index); };
+            bar.app = content->appMenu();
+            uikf::setMacMenuBar (&bar);
+            return;
+        }
+        extraAppMenu = uikf::toJuce (content->appMenu());
+        MenuBarModel::setMacMainMenu (content, &extraAppMenu);
        #endif
     }
 

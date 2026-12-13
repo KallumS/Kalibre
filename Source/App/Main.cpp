@@ -55,8 +55,7 @@ public:
         keepXErrorsQuiet();   // an X error is noted, never the end of Kalibre (0139)
        #endif
        #if JUCE_MAC
-        window->extraAppMenu = uikf::toJuce (window->content->appMenu());
-        MenuBarModel::setMacMainMenu (window->content, &window->extraAppMenu);
+        window->useMenuBar();
        #endif
         if (error.isNotEmpty()) controller->say ("The audio device didn't start: " + error + " Choose one under Audio in the browser.", true);
         else if (plugins->known().getNumTypes() == 0)
