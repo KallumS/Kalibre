@@ -11,7 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
-- Tests: the window test's missing header added (Windows' build stopped on it), and the combo box test on CI's Mac brings the tests to the front before a menu and clicks once more if the menu shut itself because they weren't (JUCE's menus close themselves then; Build 772).
+- Tests: the window test's missing header added (Windows' build stopped on it), and the combo box test uses a menu as soon as it shows: when the tests aren't the app in front (CI's Windows always, CI's Mac now and then) JUCE's menus close themselves 50 ms after opening, and the test had waited 60 ms (Builds 772, 777).
 
 - Kalibre's own window on Windows and Linux (0197, layer 6): a Win32 window drawn with Direct2D and DirectWrite, and an X11 window drawn with Cairo and Pango, each taking its system's mouse, wheel, keys, typing and files dragged in (from Explorer, or a file manager) as JUCE's did and showing the tip where JUCE put it; the controls' drawing compared with JUCE's on all three systems. Linux's build now also needs libcairo2-dev and libpango1.0-dev. Not used by the app yet.
 

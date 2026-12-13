@@ -1352,31 +1352,22 @@ struct ComboRig
     void waitForMenu (bool shown)
     {
         // Up to 3 s: on CI's Windows, JUCE's first menu in a list took longer than half a second to show.
-        for (int i = 0; i < 150 && (menuWindow() != nullptr) != shown; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
-        settle();
+        // Looked for every few milliseconds, and used at once: when the tests' app isn't in front (CI's
+        // Windows always, CI's Mac now and then) JUCE's PopupMenu shuts itself on its first look
+        // round, 50 ms after it opens (MenuWindow::checkButtonState), JUCE's menus and Kalibre's alike.
+        const auto until = Time::getMillisecondCounter() + 3000;
+        while ((menuWindow() != nullptr) != shown && Time::getMillisecondCounter() < until)
+            MessageManager::getInstance()->runDispatchLoopUntil (2);
+        if (! shown) settle();
     }
     void chooseFromMenu (Component& comp, StringArray& log, int downs, bool escape)
     {
         const auto m = ModifierKeys (ModifierKeys::leftButtonModifier);
         const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 10.0f, 8.0f }, m, MouseInputSource::defaultPressure,
                             0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, Time (3000000), { 10.0f, 8.0f }, Time (3000000), 1, false);
-        // JUCE's PopupMenu shuts itself when the app isn't in front and none of its
-        // views has the keys (MenuWindow::checkButtonState), as CI's Mac sometimes
-        // has it: there (only there: never taking the keys from the musician's own
-        // apps) the tests' app is brought to the front first, and if a menu shut
-        // itself so anyway, clicked once more. The same for JUCE's and Kalibre's.
-        const bool onCI = std::getenv ("CI") != nullptr;
-        if (onCI) Process::makeForegroundProcess();
-        for (int attempt = 0; attempt < 2; ++attempt)
-        {
-            comp.mouseDown (e);
-            comp.mouseUp (e);
-            waitForMenu (comp.isEnabled());
-            if (menuWindow() != nullptr || ! comp.isEnabled() || ! onCI || Process::isForegroundProcess()) break;
-            std::printf ("    the app wasn't in front, so the menu shut itself: brought to the front, clicked again\n");
-            Process::makeForegroundProcess();
-            settle();
-        }
+        comp.mouseDown (e);
+        comp.mouseUp (e);
+        waitForMenu (comp.isEnabled());
         auto* w = menuWindow();
         log.add (w != nullptr ? "a menu " + String (w->getWidth() >= comp.getWidth() ? "as wide" : "narrower") : "no menu");
         if (w == nullptr) return;
