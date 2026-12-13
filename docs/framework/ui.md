@@ -108,6 +108,8 @@ Layer 2 gives the views their own kind (`kf::ui`):
   `jucePart.add (button)` beside JUCE's children); in a JUCE Component,
   `addAndMakeVisible (button.onScreen())`. Like JUCE's, it's hidden until
   added.
+- `View::mouseWheel`: a wheel a view doesn't use goes on to its parent, as
+  JUCE's (a view that uses only some calls `passWheelOn()`).
 - `View::setEnabled` (layer 4): greyed, it and its children (JUCE's
   `setEnabled`); `View::setMouseClickGrabsKeyboardFocus`;
   `View::focusCause` (Tab, a click, or asked for); `View::tickState` and
@@ -305,6 +307,7 @@ they moved.
 | Toggles and radio groups, by click and by the code, told in JUCE's order | the same app test; the core test | `TextButton` | the same order |
 | A screen reader hears a button as JUCE's: role, name, description, help, tick and "On"/"Off", press and toggle; drawn the same off, on, greyed and armed for audio and MIDI | app test "ui (0197, layer 4): a screen reader hears Kalibre's own button as JUCE's, and it's drawn as JUCE's was" | `TextButton` | the same; 0 pixels differ |
 | A tick box clicks, takes Return, is greyed, and is told set by the code only when asked, as JUCE's `ToggleButton`; a screen reader hears the same; drawn the same off, on and greyed | app test "ui (0197, layer 4): Kalibre's own tick box clicks, takes Return..."; core test "ui (0197, layer 4): a tick box ticks and unticks..." | `ToggleButton` | the same; 0 pixels differ; the Studio and Export windows' renders identical |
+| A wheel over a view that doesn't use it scrolls what holds it | app test "ui (0197, layer 4): a wheel over a view that doesn't use it scrolls..." (failed first: it was lost) | a JUCE `Component` in a `Viewport` | the same |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
 ## Measures

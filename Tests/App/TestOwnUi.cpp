@@ -957,3 +957,34 @@ TEST ("ui (0197, layer 4): Kalibre's own tick box clicks, takes Return, is heard
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+TEST ("ui (0197, layer 4): a wheel over a view that doesn't use it scrolls what holds it, as over a JUCE Component")
+{
+    Viewport port;
+    port.setBounds (0, 0, 200, 100);
+    Component juceInside;
+    juceInside.setBounds (0, 0, 200, 1000);
+    kf::ui::View ownInside;
+    ownInside.setBounds ({ 0, 0, 200, 1000 });
+    uikf::JuceView ownCarrier (ownInside);
+    MouseWheelDetails wheel;
+    wheel.deltaX = 0.0f;
+    wheel.deltaY = -0.5f;
+    wheel.isReversed = false;
+    wheel.isSmooth = false;
+    wheel.isInertial = false;
+    int moved[2] {};
+    for (int k = 0; k < 2; ++k)
+    {
+        Component& inside = k == 0 ? juceInside : (Component&) ownCarrier;
+        port.setViewedComponent (&inside, false);
+        port.setViewPosition (0, 0);
+        const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 50.0f, 50.0f }, ModifierKeys(), MouseInputSource::defaultPressure,
+                            0.0f, 0.0f, 0.0f, 0.0f, &inside, &inside, Time::getCurrentTime(), { 50.0f, 50.0f }, Time::getCurrentTime(), 0, false);
+        inside.mouseWheelMove (e, wheel);
+        moved[k] = port.getViewPositionY();
+        port.setViewedComponent (nullptr, false);
+    }
+    CHECK (moved[0] > 0);
+    CHECK_EQ (moved[1], moved[0]);
+}

@@ -244,7 +244,9 @@ bool JuceView::hitTest (int x, int y) { return view.hitTest ({ (float) x, (float
 
 void JuceView::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
 {
+    view.wheelPassedOn (true);
     view.mouseWheel (toKf (e), toKf (w));
+    if (view.wheelPassedOn (true)) Component::mouseWheelMove (e, w);   // to its parent, as JUCE's
 }
 
 namespace

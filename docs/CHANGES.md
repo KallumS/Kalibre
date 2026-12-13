@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Fixed: the mouse wheel over a part of the window made Kalibre's own (since
+  0197 layer 2), such as the Studio window's settings, didn't scroll what
+  holds it; it goes on to it now, as it did.
 - The ticks in File > Studio... and the Export and Import windows, and those
   windows' buttons, are Kalibre's own now (0197 layer 4): the same to look
   at, click and hear with a screen reader as JUCE's, pixel for pixel.

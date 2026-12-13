@@ -301,7 +301,11 @@ public:
     virtual void mouseDrag (const Mouse&) {}
     virtual void mouseUp (const Mouse&) {}
     virtual void mouseDoubleClick (const Mouse&) {}
-    virtual void mouseWheel (const Mouse&, const Wheel&) {}
+    // A wheel the view doesn't use goes on to its parent, as JUCE's (what scrolls
+    // it, a view or JUCE's Viewport): one that uses only some calls passWheelOn().
+    virtual void mouseWheel (const Mouse&, const Wheel&) { passWheelOn(); }
+    void passWheelOn() { wheelPassed = true; }
+    bool wheelPassedOn (bool reset) { const bool was = wheelPassed; if (reset) wheelPassed = false; return was; }
     virtual void mouseMagnify (const Mouse&, float scale) { (void) scale; }   // a trackpad's pinch
     // True if the key was this view's; false passes it to the parent.
     virtual bool keyPressed (const Key&) { return false; }
@@ -326,6 +330,7 @@ public:
 private:
     draw::Rect box;
     bool visible = true, opaque = false, wantsKeys = false, mouseSelf = true, mouseChildren = true, card = false;
+    bool wheelPassed = false;
     bool enabled = true, clickKeys = true;
     Focus cause = Focus::asked;
     View* up = nullptr;
