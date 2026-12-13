@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Writes Source/Framework/codecs/CodecNames.h: "kf_" in front of every
 global name in Kalibre's own copy of FLAC, libogg and libvorbis (0195,
-layer 4), so it and JUCE's copy can be in one program.
+layer 4) and of libopus and opusfile (layer 5), so it and JUCE's copy can be
+in one program.
 
-Builds the three codec files without the names, for both of the Mac's
+Builds the codec files without the names, for both of the Mac's
 processors (Apple silicon and Intel, which between them use every one of
 FLAC's processor-specific files), lists each object's global names with
 `nm`, and adds what's only built on Windows (win_utf8_io.c, read from the
@@ -21,7 +22,8 @@ names = set()
 
 with tempfile.TemporaryDirectory() as tmp:
     for arch in ('arm64', 'x86_64'):
-        for source, compiler in (('KfFlac.c', 'clang'), ('KfOgg.c', 'clang'), ('KfVorbis.cpp', 'clang++')):
+        for source, compiler in (('KfFlac.c', 'clang'), ('KfOgg.c', 'clang'), ('KfVorbis.cpp', 'clang++'),
+                                 ('KfOpus.c', 'clang'), ('KfOpusFile.c', 'clang')):
             out = os.path.join(tmp, f'{source}-{arch}.o')
             args = [compiler, '-arch', arch, '-c', '-O1', '-DKF_CODEC_NAMES_OFF', '-I' + codecs, '-I' + modules,
                     os.path.join(codecs, source), '-o', out]
@@ -42,7 +44,8 @@ for m in re.finditer(r'^(?!static)[A-Za-z_][\w \*]*?\b([A-Za-z_]\w*)\s*\([^;{]*\
 
 with open(os.path.join(codecs, 'CodecNames.h'), 'w') as f:
     f.write('// Made by tools/codec_names.py: "kf_" in front of every global name in\n'
-            '// Kalibre\'s own copy of FLAC, libogg and libvorbis (0195, layer 4).\n'
+            '// Kalibre\'s own copy of FLAC, libogg and libvorbis (0195, layer 4)\n'
+            '// and of libopus and opusfile (layer 5).\n'
             '#pragma once\n\n')
     for n in sorted(names):
         f.write(f'#define {n} kf_{n}\n')

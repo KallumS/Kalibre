@@ -516,16 +516,19 @@ std::unique_ptr<Reader> Reader::openFlac (const File& f)      { return makeFlac 
 std::unique_ptr<Reader> Reader::openOgg (const File& f)       { return makeOgg (openFile (f)); }
 std::unique_ptr<Reader> Reader::flacFromBytes (std::string b) { return makeFlac (std::make_unique<MemorySource> (std::move (b))); }
 std::unique_ptr<Reader> Reader::oggFromBytes (std::string b)  { return makeOgg (std::make_unique<MemorySource> (std::move (b))); }
+std::unique_ptr<Reader> Reader::openOpus (const File& f)       { return makeOpus (openFile (f)); }
+std::unique_ptr<Reader> Reader::opusFromBytes (std::string b)  { return makeOpus (std::make_unique<MemorySource> (std::move (b))); }
 std::unique_ptr<Reader> Reader::openMp3 (const File& f)        { return makeMp3 (openFile (f)); }
 std::unique_ptr<Reader> Reader::mp3FromBytes (std::string b)   { return makeMp3 (std::make_unique<MemorySource> (std::move (b))); }
 std::unique_ptr<Reader> Reader::openSystem (const File& f)     { return makeSystem (openFile (f)); }
 std::unique_ptr<Reader> Reader::systemFromBytes (std::string b) { return makeSystem (std::make_unique<MemorySource> (std::move (b))); }
 
 #if ! KF_AUDIO_CODECS
-// A build without the codecs' sources (the core build): no FLAC, Ogg or MP3.
+// A build without the codecs' sources (the core build): no FLAC, Ogg, Opus or MP3.
 std::unique_ptr<Reader> Reader::makeFlac (std::unique_ptr<Source>) { return nullptr; }
 std::unique_ptr<Reader> Reader::makeOgg (std::unique_ptr<Source>)  { return nullptr; }
 std::unique_ptr<Reader> Reader::makeMp3 (std::unique_ptr<Source>)  { return nullptr; }
+std::unique_ptr<Reader> Reader::makeOpus (std::unique_ptr<Source>) { return nullptr; }
 bool Reader::hasCodecs() noexcept { return false; }
 #endif
 std::unique_ptr<Reader> Reader::openWav (const File& f)       { return make (openFile (f), wavKind); }

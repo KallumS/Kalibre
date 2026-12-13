@@ -1,10 +1,12 @@
 /*
-    kf::audio - FLAC and Ogg Vorbis (decision 0195, layer 4).
+    kf::audio - FLAC and Ogg Vorbis (decision 0195, layer 4), and Opus
+    (layer 5).
 
-    Decoded by Kalibre's own copy of libFLAC and libvorbis
+    Decoded by Kalibre's own copy of libFLAC, libvorbis and opusfile
     (Source/Framework/codecs, the sources JUCE carries, their names made
-    "kf_..."), driven step for step as JUCE 9.0.5's FlacReader and OggReader
-    drive JUCE's copy (juce_FlacAudioFormat.cpp, juce_OggVorbisAudioFormat.cpp):
+    "kf_..."), driven step for step as JUCE 9.0.5's FlacReader, OggReader and
+    OpusReader drive JUCE's copy (juce_FlacAudioFormat.cpp,
+    juce_OggVorbisAudioFormat.cpp, juce_OpusAudioFormat.cpp):
     the same reservoir, the same seeks and the same callbacks, so a file
     decodes to the same samples here as there, whole or damaged. Built only
     in the app's build (cmake/App.cmake), where the sources are.
@@ -27,6 +29,7 @@ extern "C"
 {
  #include "flac/all.h"
  #include "ogg/include/ogg/ogg.h"
+ #include "opus/opusfile/include/opusfile.h"
 }
 
 namespace kf::vorbis
@@ -392,6 +395,160 @@ struct OggCodec final : Reader::Codec
     Room reservoir;
     Span buffered;
 };
+
+//==============================================================================
+// Opus, as JUCE's OpusReader: always 48 kHz floats, the channels put in
+// JUCE's order.
+struct OpusCodec final : Reader::Codec
+{
+    OpusCodec (Reader& r, Reader::Source& in) : reader (r), input (in)
+    {
+        reader.sampleRate = 0;
+        reader.usesFloatingPointData = true;
+
+        const OpusFileCallbacks callbacks { readCallback, seekCallback, tellCallback, nullptr };
+        int err = 0;
+        file = op_open_callbacks (&input, &callbacks, nullptr, 0, &err);
+
+        if (file == nullptr)
+            return;
+
+        const auto channels = op_channel_count (file, -1);
+        // JUCE's knows Opus's channel orders for 1 to 8 channels only; with
+        // more it uses an order that isn't there (an empty std::optional),
+        // which can crash. Kalibre's refuses such a file (audio-files.md).
+        if (channels < 1 || channels > 8)
+            return;
+
+        reader.lengthInSamples = op_pcm_total (file, -1);
+        reader.numChannels = (unsigned int) channels;
+        setChannelOrder (channels);
+        reader.bitsPerSample = 32;
+        reader.sampleRate = 48000.0;
+
+        if (const auto* tags = op_tags (file, -1))
+        {
+            addMetadataItem (tags, "ENCODER",     "encoder");
+            addMetadataItem (tags, "TITLE",       "id3title");
+            addMetadataItem (tags, "ARTIST",      "id3artist");
+            addMetadataItem (tags, "ALBUM",       "id3album");
+            addMetadataItem (tags, "COMMENT",     "id3comment");
+            addMetadataItem (tags, "DATE",        "id3date");
+            addMetadataItem (tags, "GENRE",       "id3genre");
+            addMetadataItem (tags, "TRACKNUMBER", "id3trackNumber");
+        }
+
+        reservoir.setSize (channels, (int) std::max (0LL, std::min<long long> (reader.lengthInSamples, 4096)));
+        interleaved.resize ((size_t) reservoir.samples * (size_t) channels);
+    }
+
+    ~OpusCodec() override { if (file != nullptr) op_free (file); }
+
+    // Opus keeps Vorbis's channel order; JUCE puts the channels in the order
+    // of its own channel types (AudioChannelSet: left 1, right 2, centre 3,
+    // LFE 4, left and right surround 5 and 6, centre surround 9, the sides 10
+    // and 11, the rears 20 and 21), as getOpusChannels and OpusChannelMapping
+    // do.
+    void setChannelOrder (int channels)
+    {
+        static constexpr int types[9][8] = { {}, { 3 }, { 1, 2 }, { 1, 3, 2 }, { 1, 2, 5, 6 }, { 1, 3, 2, 5, 6 },
+                                             { 1, 3, 2, 5, 6, 4 }, { 1, 3, 2, 5, 6, 9, 4 }, { 1, 3, 2, 10, 11, 20, 21, 4 } };
+        opusIndexOf.resize ((size_t) channels);
+        for (int i = 0; i < channels; ++i)
+            opusIndexOf[(size_t) i] = i;
+        std::sort (opusIndexOf.begin(), opusIndexOf.end(), [&] (int a, int b) { return types[channels][a] < types[channels][b]; });
+    }
+
+    void addMetadataItem (const OpusTags* tags, const char* name, const char* metadataName)
+    {
+        // As with Ogg Vorbis: JUCE takes the tag's bytes one per character
+        // (Latin-1), so UTF-8 "é" comes out as "Ã©"; kept the same here.
+        if (const char* value = opus_tags_query (tags, name, 0))
+        {
+            std::string text;
+            for (const unsigned char* p = reinterpret_cast<const unsigned char*> (value); *p != 0; ++p)
+            {
+                if (*p < 0x80) text += (char) *p;
+                else { text += (char) (0xc0 | (*p >> 6)); text += (char) (0x80 | (*p & 0x3f)); }
+            }
+            reader.metadata[String (metadataName)] = String (text);
+        }
+    }
+
+    bool readSamples (int* const* dest, int numDest, int startOffset, long long startSample, int numSamples) override
+    {
+        auto readFrom = [&] (Span span)
+        {
+            const auto first = span.start - buffered.start;
+            const auto writeAt = (long long) startOffset + (span.start - startSample);
+            for (int i = std::min (numDest, reservoir.numChannels()); --i >= 0;)
+                if (dest[i] != nullptr)
+                    std::memcpy (dest[i] + writeAt, reservoir.channel (i) + first, (size_t) span.length() * sizeof (float));
+        };
+
+        auto fill = [this] (long long requestedStart)
+        {
+            const auto newStart = std::max (0LL, requestedStart);
+            buffered = Span::of (newStart, newStart + reservoir.samples);
+
+            if (buffered.start != op_pcm_tell (file))
+                op_pcm_seek (file, buffered.start);
+
+            const int channels = (int) reader.numChannels;
+            int offset = 0;
+            int numToRead = (int) buffered.length();
+
+            while (numToRead > 0)
+            {
+                const auto samples = op_read_float (file, interleaved.data(), numToRead * channels, nullptr);
+                if (samples <= 0) break;
+
+                for (int i = std::min (channels, reservoir.numChannels()); --i >= 0;)
+                {
+                    auto* to = reinterpret_cast<float*> (reservoir.channel (i) + offset);   // the reservoir holds the floats' bits
+                    const auto from = opusIndexOf[(size_t) i];
+                    for (int j = 0; j < samples; ++j)
+                        to[j] = interleaved[(size_t) (j * channels + from)];
+                }
+
+                numToRead -= samples;
+                offset += samples;
+            }
+
+            if (numToRead > 0)
+                for (int i = 0; i < reservoir.numChannels(); ++i)
+                    std::fill (reservoir.channel (i) + offset, reservoir.channel (i) + offset + numToRead, 0);
+        };
+
+        const auto rest = bufferedRead (Span::of (startSample, startSample + numSamples), [this] { return buffered; }, readFrom, fill);
+        zeroRest (dest, numDest, startOffset, startSample, rest);
+        return true;
+    }
+
+    static int readCallback (void* source, unsigned char* ptr, int bytes)
+    {
+        return static_cast<Reader::Source*> (source)->read (ptr, bytes);
+    }
+
+    static int seekCallback (void* source, opus_int64 offset, int whence)
+    {
+        auto* in = static_cast<Reader::Source*> (source);
+        if (whence == SEEK_CUR) offset += in->position;
+        else if (whence == SEEK_END) offset += in->total;
+        in->setPosition (offset);
+        return 0;   // JUCE's streams' setPosition says yes
+    }
+
+    static opus_int64 tellCallback (void* source) { return (opus_int64) static_cast<Reader::Source*> (source)->position; }
+
+    Reader& reader;
+    Reader::Source& input;
+    OggOpusFile* file = nullptr;
+    std::vector<int> opusIndexOf;   // for each of JUCE's channels, Opus's
+    std::vector<float> interleaved;
+    Room reservoir;
+    Span buffered;
+};
 } // namespace
 
 bool Reader::hasCodecs() noexcept { return true; }
@@ -404,6 +561,17 @@ std::unique_ptr<Reader> Reader::makeFlac (std::unique_ptr<Source> in)
     r->formatName = "FLAC file";
     r->codec = std::make_unique<FlacCodec> (*r, *r->source);
     if (r->sampleRate > 0) return r;   // as FlacAudioFormat::createReaderFor
+    return nullptr;
+}
+
+std::unique_ptr<Reader> Reader::makeOpus (std::unique_ptr<Source> in)
+{
+    if (in == nullptr) return nullptr;
+    std::unique_ptr<Reader> r (new Reader());
+    r->source = std::move (in);
+    r->formatName = "Opus file";
+    r->codec = std::make_unique<OpusCodec> (*r, *r->source);
+    if (r->sampleRate > 0) return r;   // as OpusAudioFormat::createReaderFor
     return nullptr;
 }
 

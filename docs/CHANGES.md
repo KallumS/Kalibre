@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Kalibre's own framework reads Opus files (`.opus`) with its own copy of
+  the Opus decoder, the one JUCE carries, getting the same sound bit for
+  bit as JUCE's reader on 400 made-up files of 1 to 8 channels, whole or
+  damaged; not used by Kalibre yet (decision 0195, layer 5).
 - The tests' equality check keeps a copy of what it compares: it had kept a
   reference into text that was already gone, so Windows' CI read a WAV's
   tags back as nothing though Kalibre had read them right (found with the

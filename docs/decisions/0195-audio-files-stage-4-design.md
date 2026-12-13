@@ -196,4 +196,12 @@ reads nothing from disk (samples are read before they're played, as now).
     (Kalibre's reads them whole), below -60 dB.
   - A file of only a Xing frame opens in JUCE's with no channels and
     crashes when read; Kalibre's refuses it.
+- Layer 5, Opus (13 December): read by Kalibre's own copy of libopus 1.6.1
+  and opusfile, the sources JUCE carries (no download), built with JUCE's
+  settings (`codecs/OpusSettings.h`) and driven as JUCE's `OpusReader`
+  (`Reader::openOpus`). Proved against JUCE's reader on 400 files made up
+  by JUCE's writer, 1 to 8 channels, whole or damaged: 0 differ, bit for
+  bit. A file of more than 8 channels, where JUCE's has no channel order
+  and may crash, is refused. With this, everything JUCE reads Kalibre's
+  own code or the system's reads; layer 6 switches over.
 

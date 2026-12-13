@@ -1,6 +1,6 @@
 # Audio files (`kf::audio`)
 
-**In one sentence:** Kalibre reads and writes its WAV and AIFF files itself, decodes FLAC and Ogg Vorbis with its own copy of their decoders, MP3 with its own reader where JUCE has one of its own, and MP3, M4A and CAF with the Mac's and Windows' own, getting what JUCE gets, sample for sample and tag for tag (MP3 to within the last bits of a float).
+**In one sentence:** Kalibre reads and writes its WAV and AIFF files itself, decodes FLAC, Ogg Vorbis and Opus with its own copy of their decoders, MP3 with its own reader where JUCE has one of its own, and MP3, M4A and CAF with the Mac's and Windows' own, getting what JUCE gets, sample for sample and tag for tag (MP3 to within the last bits of a float).
 
 **Status:** Kalibre's own, no JUCE; proved against JUCE's readers and writers (0195, layers 2 to 5); not used by any file yet (layer 6 switches it on).
 **Code:** `Source/Framework/AudioFormats.*`, `AudioSource.h`, `AudioCodecs.cpp`, `codecs/`, `AudioSystem.cpp` · **Tests:** `Tests/Framework/TestAudioFormats.cpp` (on its own), `Tests/App/TestOwnAudioFiles.cpp` (against JUCE's) · **Decision:** 0195
@@ -77,6 +77,16 @@ part does the same work without JUCE:
   Kalibre's reads them whole. Layer 1 is almost never used, and the
   difference is below -60 dB.
 
+- **Opus** (layer 5), which JUCE 9 reads: by Kalibre's own copy of
+  libopus and opusfile, the sources JUCE carries (libopus 1.6.1, BSD), built
+  with JUCE's settings, driven as JUCE's `OpusReader` drives JUCE's copy.
+  Always 48 kHz floats, as Opus decodes; 1 to 8 channels, put in JUCE's
+  order (Opus keeps Vorbis's order: left, centre, right, ...; JUCE's is
+  left, right, centre, LFE, ...); the tags as Ogg Vorbis's. The same
+  decoder, so the same samples, bit for bit. A file of more than 8
+  channels: JUCE's reader has no order for it and may crash; Kalibre's
+  refuses it.
+
 A damaged file is treated as JUCE treats it: refused, or opened with what
 JUCE would have kept (a cut-short file opens with the length it really
 has; a chunk whose size runs past the end stops the reading there, and in
@@ -149,6 +159,13 @@ if (auto r = kf::audio::Reader::openMp3 (file))      // "MP3 file", as JUCE's na
     r->read (channels, 2, 0, (int) r->lengthInSamples);
 ```
 
+Opus, by name too (`opusFromBytes` for bytes in memory):
+
+```cpp
+if (auto r = kf::audio::Reader::openOpus (file))     // "Opus file", always 48 kHz
+    r->read (channels, 2, 0, (int) r->lengthInSamples);
+```
+
 ```cpp
 if (auto r = kf::audio::Reader::openSystem (file))   // nullptr on Linux, or when it can't be read
 {
@@ -189,12 +206,18 @@ names can't be in one program, so Kalibre's copy has "kf_" put in front
 of every global name (`kf_FLAC__stream_decoder_new`) by
 `Source/Framework/codecs/CodecNames.h`, and its libvorbis is built inside
 `kf::vorbis`. `CodecNames.h` is made by `tools/codec_names.py`, which
-builds the three files for both kinds of Mac processor and lists their
+builds the codec files for both kinds of Mac processor and lists their
 names with `nm` (and reads the Windows-only file's names from its source).
 The settings they're built with are JUCE's (`codecs/CodecSettings.h`, from
 `juce_flac_config.h`). minimp3 (`codecs/KfMp3.c`, fetched by
 `cmake/App.cmake` at a fixed commit) is built into `KalibreCodecs` too,
-its names made "kf_" by `codecs/KfMp3.h`.
+its names made "kf_" by `codecs/KfMp3.h`. libopus and opusfile
+(`codecs/KfOpus.c`, `KfOpusFile.c`) are JUCE's files, included in JUCE's
+order with JUCE's settings (`codecs/OpusSettings.h`, from
+`juce_opus_config.h`: the floating-point build, NEON on Apple silicon and
+64-bit Arm, SSE2 on 64-bit Intel), their names in `CodecNames.h` too;
+opusfile reads its pages with Kalibre's libogg. JUCE's Opus writer
+(libopusenc) isn't built: Kalibre doesn't write Opus.
 
 The system's decoders: on the Mac, Core Audio (`AudioToolbox`, which
 `KalibreFramework` links), reading the file through Kalibre's own source,
@@ -249,7 +272,8 @@ every row below is green, with JUCE's kept behind
 | Real music: 300 MP3s from the musician's sample drive through Kalibre's own MP3 reader | app test "a folder of real MP3s ..." with `KALIBRE_AUDIO_FOLDER` | passes | passes (worst 0.0000013) |
 | A granule whose bits run out in a sign, with intensity stereo: where it starts | read from JUCE's code and copied; no test file reaches it yet | passes | copied, not proved |
 | Layer 1 samples longer than 9 bits | deliberately not the same: JUCE's drops their lowest bits | drops them | reads them whole |
-| Opus (`.opus`; JUCE 9 reads it, `JUCE_USE_OPUS` is on by default) | - | passes | not yet |
+| Opus (`.opus`; JUCE 9 reads it): 400 made up by chance by JUCE's writer (1 to 8 channels, every rate it takes, any quality, tags with accents), whole or damaged (cut, bytes changed, the start lost, not Opus at all), header, tags and every sample bit for bit, read whole and in 25 random reads; one read from disk; ten of 20 seconds, timed | app test "hundreds of made-up Opus files ..." (194 opening, 42 of them surround) | passes | passes (0 differ) |
+| Opus of more than 8 channels | read from JUCE's code: it has no channel order for them | may crash | refuses the file |
 
 ## Measures
 
@@ -290,6 +314,10 @@ the decoders differ, so speed is measured, not assumed):
 | The set's 95 MP3s: open / read whole / a second from the middle | 4.1 / 31.6 / 24.1 ms | 3.4 / 21.8 / 16.5 ms |
 | 300 MP3s from the sample drive, read whole | 2787 ms | 1856 ms |
 
+Opus (Debug; the decoder is the same, so only the reading around it can
+differ): ten made-up files of 20 seconds, open / read whole / a second
+from the middle: JUCE's 1.4 / 1754 / 94 ms, Kalibre's 1.9 / 1754 / 93 ms.
+
 What Kalibre does today is the first column (JUCE's ordinary reader):
 Kalibre's mapped reader is 2 to 3 times faster at each. JUCE's own mapped
 scan is about 3% faster than Kalibre's mapped one, but leaves out silence
@@ -306,3 +334,4 @@ plain-ASCII names in `kf::String` no longer copies them, [text.md](text.md)).
 - 12 December 2026: MP3, M4A, CAF and the rest through the system's own decoder, Core Audio's and Windows Media's, driven as JUCE's are, CAF tags and surround channel order included (0195, layer 5).
 - 12 December 2026: FLAC and Ogg Vorbis, through Kalibre's own copy of libFLAC, libogg and libvorbis (`KalibreCodecs`, names made "kf_"), driven as JUCE's readers drive JUCE's (0195, layer 4).
 - 13 December 2026: MP3 by Kalibre's own reader where JUCE uses its own (Linux, Windows): JUCE's frame finding copied step for step, each frame decoded by minimp3 with JUCE's decoder's ways where they differ; a third faster than JUCE's (0195, layer 5).
+- 13 December 2026: Opus, by Kalibre's own copy of libopus and opusfile, driven as JUCE's `OpusReader` drives JUCE's: the same samples bit for bit; more than 8 channels refused rather than risked (0195, layer 5).

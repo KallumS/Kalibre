@@ -951,6 +951,138 @@ TEST ("audio files (0195, layer 4): hundreds of made-up FLAC and Ogg files, whol
 }
 
 //==============================================================================
+// Layer 5: Opus, by Kalibre's own copy of opusfile, against JUCE's
+// OpusAudioFormat (JUCE 9 reads it; the same decoder, so the same bits).
+namespace
+{
+// An Opus file written by JUCE's writer with settings chosen by chance:
+// 1 to 8 channels, any rate it takes (it resamples to 48 kHz), any quality,
+// tags with accents; sometimes damaged. Empty when JUCE wouldn't write it.
+std::string madeUpOpus (std::mt19937& rng, int frames)
+{
+    auto pick = [&rng] (int n) { return (int) (rng() % (uint32) n); };
+    const int channels = pick (3) == 0 ? 1 + pick (8) : 1 + pick (2);
+    const double rates[] = { 48000, 44100, 8000, 11025, 12000, 16000, 22050, 24000, 32000, 88200, 96000, 176400, 192000 };
+    const double rate = rates[pick (3) == 0 ? pick ((int) std::size (rates)) : pick (2)];
+    if (frames < 0) frames = pick (4) == 0 ? pick (2000) : pick (60000);
+
+    AudioBuffer<float> audio (channels, frames);
+    for (int c = 0; c < channels; ++c)
+    {
+        const double f = 50.0 + pick (5000);
+        for (int i = 0; i < frames; ++i)
+            audio.setSample (c, i, pick (8) == 0 ? (float) ((int) (rng() % 20001) - 10000) / 9000.0f
+                                                 : (float) (0.6 * std::sin (2.0 * 3.14159265358979 * f * i / rate)));
+    }
+
+    std::unordered_map<String, String> meta;
+    if (pick (2) == 0)
+    {
+        const char* keys[] = { "encoder", "id3title", "id3artist", "id3album", "id3comment", "id3date", "id3genre", "id3trackNumber" };
+        const char* texts[] = { "Kalibre", "caf\xc3\xa9", "\xe2\x99\xab tune", "12", "", "\xf0\x9f\x8e\xb9 keys" };
+        for (int i = pick (5); --i >= 0;)
+            meta[keys[pick ((int) std::size (keys))]] = String::fromUTF8 (texts[pick ((int) std::size (texts))]);
+    }
+
+    MemoryBlock mb;
+    {
+        std::unique_ptr<OutputStream> out = std::make_unique<MemoryOutputStream> (mb, false);
+        auto options = AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels).withBitsPerSample (32)
+                                                 .withMetadataValues (meta).withQualityOptionIndex (pick (11));
+        auto w = OpusAudioFormat().createWriterFor (out, options);
+        if (w == nullptr) return {};
+        w->writeFromAudioSampleBuffer (audio, 0, frames);
+    }
+    std::string bytes ((const char*) mb.getData(), mb.getSize());
+    if (bytes.empty()) return bytes;
+
+    switch (pick (7))
+    {
+        case 0: case 1: case 2: break;   // left whole
+        case 3: bytes.resize ((size_t) pick ((int) bytes.size())); break;
+        case 4: for (int i = pick (6) + 1; --i >= 0;) bytes[(size_t) pick ((int) bytes.size())] = (char) rng(); break;
+        case 5: bytes = bytes.substr ((size_t) pick ((int) bytes.size())); break;   // the start lost
+        default: bytes.resize ((size_t) std::max (0, (int) bytes.size() - pick (300))); break;
+    }
+    return bytes;
+}
+
+std::unique_ptr<AudioFormatReader> juceOpus (const std::string& bytes)
+{
+    return std::unique_ptr<AudioFormatReader> (OpusAudioFormat().createReaderFor (new MemoryInputStream (bytes.data(), bytes.size(), false), true));
+}
+} // namespace
+
+TEST ("audio files (0195, layer 5): hundreds of made-up Opus files, 1 to 8 channels, whole or damaged, decode the same by Kalibre's own decoder as by JUCE's, and are timed")
+{
+    CHECK (kf::audio::Reader::hasCodecs());
+    std::mt19937 rng (19513);
+    int made = 0, opened = 0, mismatched = 0, surround = 0;
+    for (int n = 0; n < 400; ++n)
+    {
+        const auto bytes = n % 50 == 49 ? std::string (2000, (char) rng()) : madeUpOpus (rng, -1);   // and now and then not Opus at all
+        if (bytes.empty()) continue;
+        ++made;
+        auto j = juceOpus (bytes);
+        auto k = kf::audio::Reader::opusFromBytes (bytes);
+        if (j != nullptr && k != nullptr)
+        {
+            ++opened;
+            if (j->numChannels > 2) ++surround;
+        }
+        auto d = compareReaders (j.get(), k.get(), true, bytes);
+        if (d.empty() && j != nullptr && k != nullptr) d = randomReadsDiffer (*j, *k, rng, 25);
+        if (! d.empty() && ++mismatched <= 15) std::printf ("    case %d (%zu bytes): %s\n", n, bytes.size(), d.c_str());
+    }
+
+    // Timed: ten whole files of 20 seconds, read whole and a second from the middle.
+    double juceOpen = 0, juceRead = 0, juceMiddle = 0, kfOpen = 0, kfRead = 0, kfMiddle = 0;
+    int timed = 0;
+    for (int n = 0; n < 40 && timed < 10; ++n)
+    {
+        const auto bytes = madeUpOpus (rng, 20 * 48000);
+        auto time = [] (auto&& fn) { const auto t0 = std::chrono::steady_clock::now(); fn(); return msSince (t0); };
+        std::unique_ptr<AudioFormatReader> j;
+        std::unique_ptr<kf::audio::Reader> k;
+        const double jo = time ([&] { j = juceOpus (bytes); });
+        const double ko = time ([&] { k = kf::audio::Reader::opusFromBytes (bytes); });
+        if (j == nullptr || k == nullptr || j->lengthInSamples < 10 * 48000) continue;
+        ++timed;
+        juceOpen += jo;
+        kfOpen += ko;
+        const int frames = (int) j->lengthInSamples, chans = (int) j->numChannels;
+        AudioBuffer<float> a (chans, frames), b (chans, frames);
+        juceRead += time ([&] { j->read (a.getArrayOfWritePointers(), chans, 0, frames); });
+        kfRead += time ([&] { k->read (b.getArrayOfWritePointers(), chans, 0, frames); });
+        for (int c = 0; c < chans; ++c)
+            if (std::memcmp (a.getReadPointer (c), b.getReadPointer (c), (size_t) frames * sizeof (float)) != 0 && ++mismatched <= 15)
+                std::printf ("    timed file %d: channel %d differs\n", n, c);
+        juceMiddle += time ([&] { j->read (a.getArrayOfWritePointers(), chans, frames / 4, 48000); });
+        kfMiddle += time ([&] { k->read (b.getArrayOfWritePointers(), chans, frames / 4, 48000); });
+    }
+    std::printf ("    %d made-up files, %d opened by both (%d of 3 to 8 channels), %d differ\n", made, opened, surround, mismatched);
+    std::printf ("    %d files of 20 s   JUCE open %7.2f ms read %8.1f ms middle %7.1f ms   kf open %7.2f ms read %8.1f ms middle %7.1f ms\n",
+                 timed, juceOpen, juceRead, juceMiddle, kfOpen, kfRead, kfMiddle);
+    // From disk too, through openOpus.
+    {
+        const auto f = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("made-up.opus");
+        f.getParentDirectory().createDirectory();
+        const auto bytes = madeUpOpus (rng, 48000);
+        CHECK (f.replaceWithData (bytes.data(), bytes.size()));
+        std::unique_ptr<AudioFormatReader> j (OpusAudioFormat().createReaderFor (f.createInputStream().release(), true));
+        auto k = kf::audio::Reader::openOpus (f);
+        CHECK (j != nullptr && k != nullptr);
+        CHECK_EQ (compareReaders (j.get(), k.get(), true, bytes), std::string());
+        f.deleteFile();
+    }
+    CHECK (made > 350);
+    CHECK (opened > 150);   // about half are damaged past opening, for both
+    CHECK (surround > 20);
+    CHECK (timed == 10);
+    CHECK_EQ (mismatched, 0);
+}
+
+//==============================================================================
 // Layer 5: MP3, M4A, Apple Lossless, CAF and the rest, through the system's
 // own decoder (Core Audio on the Mac, Windows Media on Windows), against
 // JUCE's CoreAudioFormat and WindowsMediaAudioFormat.

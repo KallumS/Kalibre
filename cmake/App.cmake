@@ -44,7 +44,9 @@ add_library(KalibreCodecs STATIC
     Source/Framework/codecs/KfFlac.c
     Source/Framework/codecs/KfOgg.c
     Source/Framework/codecs/KfVorbis.cpp
-    Source/Framework/codecs/KfMp3.c)
+    Source/Framework/codecs/KfMp3.c
+    Source/Framework/codecs/KfOpus.c
+    Source/Framework/codecs/KfOpusFile.c)
 target_include_directories(KalibreCodecs PRIVATE Source/Framework/codecs ${juce_SOURCE_DIR}/modules ${minimp3_SOURCE_DIR})
 target_compile_features(KalibreCodecs PRIVATE cxx_std_20)
 set_target_properties(KalibreCodecs PROPERTIES POSITION_INDEPENDENT_CODE ON)

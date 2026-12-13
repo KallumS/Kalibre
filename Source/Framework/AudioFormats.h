@@ -67,6 +67,11 @@ public:
     static std::unique_ptr<Reader> openOgg (const File& file);
     static std::unique_ptr<Reader> flacFromBytes (std::string bytes);
     static std::unique_ptr<Reader> oggFromBytes (std::string bytes);
+    // Opus (layer 5), as JUCE 9's OpusAudioFormat reads it, by Kalibre's own
+    // copy of opusfile: 48 kHz floats, 1 to 8 channels in JUCE's order.
+    // Asked for by name, as open() doesn't try it. "Opus file".
+    static std::unique_ptr<Reader> openOpus (const File& file);
+    static std::unique_ptr<Reader> opusFromBytes (std::string bytes);
     static bool hasCodecs() noexcept;
 
     // MP3, M4A (AAC and Apple Lossless), CAF and the rest (layer 5), through
@@ -123,6 +128,7 @@ private:
     static std::unique_ptr<Reader> make (std::unique_ptr<Source>, int kinds);
     static std::unique_ptr<Reader> makeFlac (std::unique_ptr<Source>);   // AudioCodecs.cpp, or nullptr
     static std::unique_ptr<Reader> makeOgg (std::unique_ptr<Source>);
+    static std::unique_ptr<Reader> makeOpus (std::unique_ptr<Source>);   // AudioCodecs.cpp, or nullptr
     static std::unique_ptr<Reader> makeSystem (std::unique_ptr<Source>);   // AudioSystem.cpp
     static std::unique_ptr<Reader> makeMp3 (std::unique_ptr<Source>);      // AudioMp3.cpp, or nullptr
     bool readDecoded (float* const* dest, int numDestChannels, long long startSample, int numSamples, bool fillLeftover);
