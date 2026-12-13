@@ -601,12 +601,12 @@ TEST ("notation: four bars fill the staff's width, not a tenth of it each (UAT)"
         for (int b = 0; b < 4; ++b) edit::addNote (c.project, clip, { 0, PPQ * 4 * b, PPQ * 4, 72, 90 });
         c.refresh();
         c.selectClip (clip);
-        NotationView view (c);
+        uikf::Carried<NotationView> view (c);   // on screen as the lower zone has it (0197)
         view.setSize (1400, 500);
         c.sendChangeMessage();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         view.createComponentSnapshot (view.getLocalBounds());
-        const float end = view.xOfTick (PPQ * 16);
+        const float end = view->xOfTick (PPQ * 16);
         CHECK (end > 1400 * 0.75f);
         CHECK (end <= 1400.0f);
     }

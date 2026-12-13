@@ -107,6 +107,21 @@ AccessibilityRole toJuce (kf::ui::Role r)
 
 // ---- JuceView ----
 
+// What carries a Foreign view: its own JUCE Component, a child of the carrier.
+struct JuceView::ForeignPeer : kf::ui::Peer
+{
+    explicit ForeignPeer (Foreign& f) : view (f) { view.setPeer (this); }
+    ~ForeignPeer() override { if (view.peer() == this) view.setPeer (nullptr); }
+    Foreign& view;
+    void placed() override { view.component.setBounds (toJuce (view.bounds())); }
+    void shown() override { view.component.setVisible (view.isVisible()); }
+    void redraw (kf::draw::Rect r) override { view.component.repaint (toJuce (r)); }
+    void childAdded (kf::ui::View&, int) override { jassertfalse; }   // a foreign view's children are JUCE's
+    void childRemoved (kf::ui::View&) override {}
+    void giveKeys() override { view.component.grabKeyboardFocus(); }
+    bool holdsKeys() const override { return view.component.hasKeyboardFocus (true); }
+};
+
 JuceView::JuceView (kf::ui::View& v) : view (v)
 {
     view.setPeer (this);
@@ -122,6 +137,7 @@ JuceView::JuceView (kf::ui::View& v) : view (v)
 JuceView::~JuceView()
 {
     kids.clear();
+    foreign.clear();
     if (view.peer() == this) view.setPeer (nullptr);
 }
 
@@ -204,6 +220,15 @@ void JuceView::redraw (kf::draw::Rect r) { Component::repaint (toJuce (r)); }
 
 void JuceView::childAdded (kf::ui::View& child, int index)
 {
+    if (auto* f = dynamic_cast<Foreign*> (&child))
+    {
+        auto carrier = std::make_unique<ForeignPeer> (*f);
+        carrier->placed();
+        addChildComponent (f->component, index);
+        carrier->shown();
+        foreign.push_back (std::move (carrier));
+        return;
+    }
     auto carrier = std::make_unique<JuceView> (child);
     // JUCE's order is back to front, as the view's is.
     addChildComponent (*carrier, index);
@@ -212,6 +237,13 @@ void JuceView::childAdded (kf::ui::View& child, int index)
 
 void JuceView::childRemoved (kf::ui::View& child)
 {
+    for (auto it = foreign.begin(); it != foreign.end(); ++it)
+        if (&(*it)->view == &child)
+        {
+            removeChildComponent (&(*it)->view.component);
+            foreign.erase (it);
+            return;
+        }
     for (auto it = kids.begin(); it != kids.end(); ++it)
         if (&(*it)->view == &child)
         {

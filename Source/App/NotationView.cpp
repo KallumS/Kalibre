@@ -1,4 +1,5 @@
 #include "NotationView.h"
+#include "DrawJuce.h"
 #include "OwnTypes.h"
 
 namespace kal
@@ -8,8 +9,15 @@ using notation::Value;
 
 NotationView::NotationView (Controller& ctrl) : c (ctrl), lanes (ctrl)
 {
-    setTitle ("Notation");
-    addAndMakeVisible (lanes);
+    describe (kf::ui::Role::none, "Notation");
+    setVisible (false);   // as a JUCE Component begins: the lower zone shows it
+    auto addJuce = [this] (Component& comp)
+    {
+        comp.setVisible (true);
+        foreign.push_back (std::make_unique<uikf::Foreign> (comp));
+        add (*foreign.back());
+    };
+    addJuce (lanes);
     lanes.xOf = [this] (Tick t) { return xOfClipTick (t); };
     lanes.tickAt = [this] (float x) { return clipTickAt (x); };
     const char* names[] { "1", "1/2", "1/4", "1/8", "1/16", "1/32" };
@@ -20,10 +28,10 @@ NotationView::NotationView (Controller& ctrl) : c (ctrl), lanes (ctrl)
         b->setRadioGroupId (77);
         b->setClickingTogglesState (true);
         b->onClick = [this, i] { value = (Value) i; };
-        addAndMakeVisible (b);
+        addJuce (*b);
     }
     values[2]->setToggleState (true, dontSendNotification);
-    for (auto* b : { &dotted, &triplet, &rest }) addAndMakeVisible (b);
+    for (auto* b : { &dotted, &triplet, &rest }) addJuce (*b);
     rest.onClick = [this]
     {
         c.locate (c.cursor + notation::ticksOf (value, dotted.getToggleState(), triplet.getToggleState()));
@@ -104,20 +112,27 @@ Tick NotationView::clipTickAt (float x) const
     return clip->offset + tickX.back().first;
 }
 
+// A JUCE child's place, set as a view's (its Foreign keeps the two the same).
+static void place (std::vector<std::unique_ptr<uikf::Foreign>>& foreign, Component& comp, Rectangle<int> r)
+{
+    for (auto& f : foreign)
+        if (&f->component == &comp) { f->setBounds ((float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight()); return; }
+}
+
 void NotationView::resized()
 {
-    auto top = getLocalBounds().reduced (theme::px (8)).removeFromTop (theme::px (24));
-    for (auto* b : values) { b->setBounds (top.removeFromLeft (theme::px (40))); top.removeFromLeft (4); }
+    auto top = uikf::area (*this).reduced (theme::px (8)).removeFromTop (theme::px (24));
+    for (auto* b : values) { place (foreign, *b, top.removeFromLeft (theme::px (40))); top.removeFromLeft (4); }
     top.removeFromLeft (8);
-    for (auto* b : { &dotted, &triplet }) { b->setBounds (top.removeFromLeft (theme::px (30))); top.removeFromLeft (4); }
-    rest.setBounds (top.removeFromLeft (rest.idealWidth (theme::smallControl)));
+    for (auto* b : { &dotted, &triplet }) { place (foreign, *b, top.removeFromLeft (theme::px (30))); top.removeFromLeft (4); }
+    place (foreign, rest, top.removeFromLeft (rest.idealWidth (theme::smallControl)));
     lanes.gutter = theme::px (16) + 36;
-    lanes.setBounds (getLocalBounds().removeFromBottom (lanesHeight()));
+    place (foreign, lanes, uikf::area (*this).removeFromBottom (lanesHeight()));
 }
 
 Rectangle<int> NotationView::staffArea() const
 {
-    return getLocalBounds().withTrimmedTop (theme::px (40)).withTrimmedBottom (lanesHeight()).reduced (theme::px (16), 0);
+    return uikf::area (*this).withTrimmedTop (theme::px (40)).withTrimmedBottom (lanesHeight()).reduced (theme::px (16), 0);
 }
 
 float NotationView::yOfStep (int step) const
@@ -142,8 +157,9 @@ Tick NotationView::tickAtX (float x) const
     return best;
 }
 
-void NotationView::paint (Graphics& g)
+void NotationView::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::roll);
     placed.clear();
     tickX.clear();
@@ -275,15 +291,18 @@ void NotationView::paint (Graphics& g)
     }
 }
 
-void NotationView::mouseDown (const MouseEvent& e)
+void NotationView::mouseDown (const kf::ui::Mouse& m)
 {
+    // JUCE's whole-pixel place, as the click was before (0197: the same rules).
+    const Point<float> position (m.position.x, m.position.y);
+    const Point<int> at = position.roundToInt();   // as JUCE's MouseEvent's x, y and getPosition
     auto* clip = c.clip();
-    if (! clip || ! clip->isMidi() || ! staffArea().contains (e.getPosition())) return;
+    if (! clip || ! clip->isMidi() || ! staffArea().contains (at)) return;
     const Id cid = clip->id;
-    if (e.mods.isPopupMenu())
+    if (m.isPopupMenu())
     {
         for (auto& p : placed)
-            if (p.r.expanded (3).contains (e.position))
+            if (p.r.expanded (3).contains (position))
             {
                 std::set<Id> gone;
                 for (auto& n : clip->midi.notes)
@@ -295,7 +314,7 @@ void NotationView::mouseDown (const MouseEvent& e)
     }
     // A click on a note chooses it.
     for (auto& p : placed)
-        if (p.r.expanded (2).contains (e.position))
+        if (p.r.expanded (2).contains (position))
         {
             c.selectedNotes.clear();
             for (auto& n : clip->midi.notes)
@@ -305,20 +324,20 @@ void NotationView::mouseDown (const MouseEvent& e)
             return;
         }
     // Otherwise a new note at the cursor (or where clicked, if past the last note).
-    const int step = stepAt ((float) e.y);
-    const int nudge = e.mods.isAltDown() ? 1 : e.mods.isShiftDown() ? -1 : 0;
+    const int step = stepAt ((float) at.y);
+    const int nudge = m.mods.isAltDown() ? 1 : m.mods.isShiftDown() ? -1 : 0;
     const int pitch = notation::pitchAtStep (step, clef, c.project.scale, nudge);
     const Tick len = notation::ticksOf (value, dotted.getToggleState(), triplet.getToggleState());
-    Tick at = c.cursor - (clip->start - clip->offset);
-    const Tick clicked = tickAtX ((float) e.x);
-    if (at < clip->offset || at >= clip->offset + clip->length) at = clicked;
+    Tick when = c.cursor - (clip->start - clip->offset);
+    const Tick clicked = tickAtX ((float) at.x);
+    if (when < clip->offset || when >= clip->offset + clip->length) when = clicked;
     Note n;
-    n.start = at;
+    n.start = when;
     n.length = len;
     n.pitch = pitch;
     c.apply ("Add Note", [&] (Project& p) { edit::addNote (p, cid, n); });
     c.engine.audition (c.focusTrack, pitch, 100, 0.3);
-    c.locate (clip->start - clip->offset + at + len);
+    c.locate (clip->start - clip->offset + when + len);
 }
 
 } // namespace kal

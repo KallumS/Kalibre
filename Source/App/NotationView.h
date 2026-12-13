@@ -13,18 +13,22 @@
 #include "Controller.h"
 #include "Notation.h"
 #include "Theme.h"
+#include "Ui.h"
+#include "UiJuce.h"
 
 namespace kal
 {
 
-class NotationView : public juce::Component, private juce::ChangeListener, private juce::Timer
+// Kalibre's own view (kf::ui, 0197, layer 2), on screen in a uikf::JuceView
+// (LowerZone's Carried<NotationView>); its buttons and CC lanes still JUCE's.
+class NotationView : public kf::ui::View, private juce::ChangeListener, private kf::Timer
 {
 public:
     explicit NotationView (Controller&);
     ~NotationView() override;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
-    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
 
 private:
     Controller& c;
@@ -46,6 +50,8 @@ private:
     int stepAt (float y) const;
     Tick tickAtX (float x) const;
     CcLanes lanes;
+    // The JUCE ones above, in this view (after them: they go first).
+    std::vector<std::unique_ptr<uikf::Foreign>> foreign;
     int lanesHeight() const;
     float xOfClipTick (Tick) const;       // where a clip tick falls, between the glyphs either side
     Tick clipTickAt (float x) const;

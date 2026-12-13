@@ -75,6 +75,7 @@ public:
     void fillEllipse (juce::Rectangle<float> r) { canvas.fillEllipse (rect (r)); }
     void fillEllipse (float x, float y, float w, float h) { canvas.fillEllipse ({ x, y, w, h }); }
     void drawEllipse (float x, float y, float w, float h, float thickness) { canvas.drawEllipse ({ x, y, w, h }, thickness); }
+    void drawEllipse (juce::Rectangle<float> r, float thickness) { canvas.drawEllipse (rect (r), thickness); }
     void drawLine (float x1, float y1, float x2, float y2, float thickness = 1.0f) { canvas.drawLine ({ x1, y1 }, { x2, y2 }, thickness); }
     void drawLine (juce::Line<float> l, float thickness = 1.0f) { drawLine (l.getStartX(), l.getStartY(), l.getEndX(), l.getEndY(), thickness); }
     // JUCE's: a one-pixel-wide rectangle.

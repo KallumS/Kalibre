@@ -117,3 +117,7 @@ for the music (0002). Only what makes it.
   1,935 after. The screen-reader test now sets the window the same each time
   (the browser on Plug-ins, the lower zone on Devices): run after other
   tests, it had counted what their settings left shown.
+- Layer 2, the notation editor (13 December): `NotationView` a `kf::ui::View`;
+  its note-value buttons and CC lanes, still JUCE's until layer 4, inside it
+  as `uikf::Foreign`. KalibreRender's three notation pictures and the Meters
+  tab's are pixel for pixel as before. JUCE's window side to move: 1,932.

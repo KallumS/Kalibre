@@ -71,7 +71,7 @@ private:
     juce::Viewport drumsView, euclidView;
     StepSequencer steps;
     EuclidEditor euclid;
-    NotationView notation;
+    uikf::Carried<NotationView> notation;   // Kalibre's own view (0197)
     Mixer mixer;
     SampleEditor sample;
     OfflineFxView offline;

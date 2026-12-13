@@ -28,6 +28,20 @@ inline juce::Rectangle<int> toJuce (kf::draw::Rect r)
     return juce::Rectangle<float> (r.x, r.y, r.w, r.h).getSmallestIntegerContainer();
 }
 
+// A JUCE Component inside a Kalibre view, until it's Kalibre's own (its
+// buttons and lists, layer 4): placed, shown and hidden as a view is.
+// `Foreign rest { restButton }; add (rest);`
+class Foreign : public kf::ui::View
+{
+public:
+    explicit Foreign (juce::Component& c) : component (c) {}
+    juce::Component& component;
+};
+
+// Where a view is, as JUCE's Rectangle (its own place, from 0, 0), for a view's
+// layout code that still works in JUCE's rectangles.
+inline juce::Rectangle<int> area (const kf::ui::View& v) { return { 0, 0, v.getWidth(), v.getHeight() }; }
+
 // A kf::ui::View on screen in a JUCE Component, and its children each in one of
 // their own, made as they're added. The view isn't owned; it outlives this.
 class JuceView : public juce::Component, private kf::ui::Peer
@@ -62,6 +76,8 @@ public:
 
 private:
     std::vector<std::unique_ptr<JuceView>> kids;
+    struct ForeignPeer;
+    std::vector<std::unique_ptr<ForeignPeer>> foreign;
     bool placing = false;   // JUCE moved it: not told back
     bool onCard = false;
     CardDrawing card;
@@ -93,6 +109,6 @@ public:
     template <typename... Args>
     explicit Carried (Args&&... args) : Holding<V> (std::forward<Args> (args)...), JuceView (Holding<V>::held) {}
     V& get() { return Holding<V>::held; }
-    V* operator->() { return &Holding<V>::held; }
+    V* operator->() { return &get(); }
 };
 } // namespace kal::uikf

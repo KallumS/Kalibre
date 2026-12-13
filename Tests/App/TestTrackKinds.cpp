@@ -1658,7 +1658,7 @@ TEST ("notation: the playhead moves across the staff while playing, round a loop
     for (int i = 0; i < 4; ++i) { Note n; n.start = PPQ * i; n.length = PPQ; n.pitch = 72; edit::addNote (c.project, clip, n); }
     c.refresh();
     c.selectClip (clip);
-    NotationView view (c);
+    uikf::Carried<NotationView> view (c);   // on screen as the lower zone has it (0197)
     view.setSize (1000, 400);
     bool on = false;
     auto drawnAt = [&] (double beats)
@@ -1668,7 +1668,7 @@ TEST ("notation: the playhead moves across the staff while playing, round a loop
         engine.locate (c.project.tempo.secondsAt ((Tick) (beats * PPQ)));
         if (on) engine.play();
         view.createComponentSnapshot (view.getLocalBounds());
-        return view.shownPlayheadX;
+        return view->shownPlayheadX;
     };
     CHECK (drawnAt (1.0) < 0);                 // stopped: none
     on = true;
