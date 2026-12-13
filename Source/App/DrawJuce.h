@@ -8,9 +8,12 @@
 #pragma once
 
 #include "Draw.h"
+#include "Gpu.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <functional>
+#include <memory>
 #include <vector>
 
 namespace kal
@@ -114,4 +117,35 @@ public:
 private:
     std::vector<juce::Font> fonts { juce::Font (juce::FontOptions()) };
 };
+
+// A text item's pixels, drawn by JUCE as drawText or drawFittedText would
+// (native: the system's own drawing, as on screen; else JUCE's software's).
+kf::gpu::Pixels textPixels (const kf::gpu::TextItem&, float margin, bool native);
+
+// Whether the heavy views draw on the graphics card (0196): KALIBRE_CARD_DRAWING=on.
+bool cardDrawing();
+
+// A view's drawing on the graphics card: the view's draw (Pen&) kept in a
+// batch, drawn by the card, and the picture put where the view is.
+class CardDrawing
+{
+public:
+    // False where there's no card, or it's switched off: the view draws as before.
+    // The calls are kept first; only as many as the card draws faster than the
+    // software (cardFrom) go to the card, fewer are drawn by JUCE as before.
+    bool paint (juce::Graphics&, const juce::Component&, const std::function<void (Pen&)>& draw);
+    // How many calls a frame needs for the card to be the quicker (measured on the
+    // musician's Mac, 0196 layer 3); KALIBRE_CARD_FROM changes it, 0 for always.
+    static size_t cardFrom();
+    // The same, into pixels the size of the view times scale (for tests and the benchmark).
+    bool render (int width, int height, float scale, bool nativeText, const std::function<void (Pen&)>& draw, kf::gpu::Pixels& out);
+    static kf::gpu::Renderer* renderer();
+
+private:
+    std::unique_ptr<kf::gpu::Batch> batch;
+    kf::draw::List list;
+    kf::gpu::Pixels pixels;
+    juce::Image picture;
+};
 }
+

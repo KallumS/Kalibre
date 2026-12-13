@@ -215,3 +215,7 @@ After layer 2 (only what's seen drawn): `screen.pianoRoll.draw` 229 ms
 nearly all its 100,000 notes are on screen; zoomed in, only the few
 dozen seen are drawn now.
 
+After layer 3, `KALIBRE_CARD_DRAWING=on` (heavy frames on the graphics
+card): `screen.arrangement.draw` 2.2 ms (56 frames a second),
+`screen.pianoRoll.draw` **27 ms (30 a second)**, `screen.mixer.draw` 4.9 ms (60).
+

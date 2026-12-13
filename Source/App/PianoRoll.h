@@ -40,6 +40,7 @@ public:
     void paint (juce::Graphics&) override;
     // What paint draws, onto any canvas (kf::draw, 0196).
     void draw (Pen&);
+    CardDrawing card;   // on the graphics card, when it's on (0196)
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;

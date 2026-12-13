@@ -1,0 +1,118 @@
+// kf::draw's List and kf::gpu's Batch and renderer (stage 5, decision 0196).
+
+#include "Check.h"
+#include "Draw.h"
+#include "Gpu.h"
+
+#include <cmath>
+#include <cstdio>
+
+namespace
+{
+uint32_t at (const kf::gpu::Pixels& p, int x, int y) { return p.data[(size_t) y * (size_t) p.width + (size_t) x]; }
+int alphaAt (const kf::gpu::Pixels& p, int x, int y) { return (int) (at (p, x, y) >> 24); }
+}
+
+TEST ("draw (0196): a list keeps every call and plays them back in order")
+{
+    kf::draw::List list;
+    list.setColour (kf::draw::Colour (0xff102030));
+    list.fillRect ({ 1, 2, 3, 4 });
+    list.save();
+    list.clipTo ({ 0, 0, 10, 10 });
+    kf::draw::Path p;
+    p.moveTo (0, 0); p.lineTo (5, 0); p.lineTo (0, 5); p.close();
+    list.fillPath (p);
+    list.drawText ("Bar 1", { 0, 0, 40, 12 }, kf::draw::centredLeft, true);
+    list.drawFittedText ("Two\nlines", { 0, 0, 40, 30 }, kf::draw::centred, 2, 0.6f);
+    list.restore();
+    kf::draw::List copy;
+    list.playTo (copy);
+    CHECK_EQ (copy.size(), list.size());
+    CHECK_EQ (copy.paths.size(), (size_t) 1);
+    CHECK (copy.paths[0].path.pieces[0].closed);
+    CHECK_EQ (copy.texts.size(), (size_t) 2);
+    CHECK (copy.texts[1].text == kf::String ("Two\nlines"));
+    CHECK_EQ (copy.texts[1].extra, 2);
+    CHECK (std::abs (copy.texts[1].minScale - 0.6f) < 1.0e-6f);
+    CHECK_EQ (copy.calls[0].colour, (uint32_t) 0xff102030);
+    CHECK (copy.calls[1].f[2] == 3.0f);
+}
+
+TEST ("gpu (0196, layer 3): the graphics card draws whole-pixel rectangles exactly, half-covered pixels half, inside its clip only")
+{
+    auto renderer = kf::gpu::makeRenderer();
+    if (renderer == nullptr) { std::printf ("    no graphics card to draw with here\n"); return; }
+    std::printf ("    drawn by %s\n", renderer->name());
+    kf::gpu::Batch b (64, 48, 1.0f);
+    b.setColour (kf::draw::Colour (0xff204080));
+    b.fillRect ({ 4, 4, 10, 10 });               // whole pixels: exactly
+    b.setColour (kf::draw::Colour (0xffffffff));
+    b.fillRect ({ 20.5f, 4, 10, 10 });           // starts half way into a pixel
+    b.setColour (kf::draw::Colour (0x80ff0000));
+    b.fillRect ({ 4, 20, 10, 10 });              // half see-through, premultiplied
+    b.save();
+    b.clipTo ({ 40, 0, 5, 48 });                 // only 40 to 45 may be drawn
+    b.setColour (kf::draw::Colour (0xff00ff00));
+    b.fillRect ({ 30, 30, 30, 10 });
+    b.restore();
+    kf::gpu::Pixels out;
+    CHECK (renderer->render (b, out));
+    CHECK_EQ (out.width, 64);
+    CHECK_EQ (at (out, 4, 4), (uint32_t) 0xff204080);
+    CHECK_EQ (at (out, 13, 13), (uint32_t) 0xff204080);
+    CHECK_EQ (at (out, 14, 13), (uint32_t) 0);
+    CHECK_EQ (at (out, 3, 4), (uint32_t) 0);
+    // Half of pixel 20 covered: half white.
+    CHECK (std::abs (alphaAt (out, 20, 8) - 128) <= 1);
+    CHECK_EQ (at (out, 21, 8), (uint32_t) 0xffffffff);
+    CHECK (std::abs (alphaAt (out, 30, 8) - 128) <= 1);
+    // Half see-through red, premultiplied as JUCE keeps it.
+    const auto red = at (out, 8, 24);
+    CHECK (std::abs ((int) (red >> 24) - 128) <= 1);
+    CHECK (std::abs ((int) ((red >> 16) & 255) - 128) <= 1);
+    CHECK_EQ ((red >> 8) & 255, (uint32_t) 0);
+    // The clip.
+    CHECK_EQ (at (out, 39, 35), (uint32_t) 0);
+    CHECK_EQ (at (out, 40, 35), (uint32_t) 0xff00ff00);
+    CHECK_EQ (at (out, 44, 35), (uint32_t) 0xff00ff00);
+    CHECK_EQ (at (out, 45, 35), (uint32_t) 0);
+}
+
+TEST ("gpu (0196, layer 3): rounded rectangles, ellipses, lines and filled paths cover what they should, with smoothed edges")
+{
+    auto renderer = kf::gpu::makeRenderer();
+    if (renderer == nullptr) return;
+    kf::gpu::Batch b (100, 100, 2.0f);   // two pixels a point, as a Retina screen
+    b.setColour (kf::draw::Colour (0xffffffff));
+    b.fillRoundedRect ({ 5, 5, 20, 10 }, 4.0f);
+    b.fillEllipse ({ 30, 5, 10, 10 });
+    b.drawLine ({ 5, 30 }, { 45, 30 }, 2.0f);
+    kf::draw::Path tri;
+    tri.moveTo (5, 35); tri.lineTo (25, 35); tri.lineTo (5, 45); tri.close();
+    b.fillPath (tri);
+    // A path that crosses itself: filled where it winds round (JUCE's non-zero).
+    kf::draw::Path star;
+    star.moveTo (35, 35); star.lineTo (45, 45); star.lineTo (45, 35); star.lineTo (35, 45); star.close();
+    b.fillPath (star);
+    kf::gpu::Pixels out;
+    CHECK (renderer->render (b, out));
+    // Inside each: solid. Their corners and outsides: clear.
+    CHECK_EQ (alphaAt (out, 30, 20), 255);        // the rounded rectangle's middle
+    CHECK_EQ (alphaAt (out, 10, 10), 0);          // its corner, rounded away
+    CHECK_EQ (alphaAt (out, 70, 20), 255);        // the ellipse's middle
+    CHECK_EQ (alphaAt (out, 61, 11), 0);          // outside its circle
+    CHECK_EQ (alphaAt (out, 40, 60), 255);        // on the line (y 29 to 31 points)
+    CHECK_EQ (alphaAt (out, 40, 64), 0);
+    CHECK_EQ (alphaAt (out, 14, 72), 255);        // inside the triangle
+    CHECK_EQ (alphaAt (out, 45, 87), 0);          // past its long side
+    // The bow tie's diagonals cross at (80, 80); its sides are at x 70 and 90.
+    CHECK_EQ (alphaAt (out, 74, 80), 255);        // its left wing
+    CHECK_EQ (alphaAt (out, 86, 80), 255);        // its right wing
+    CHECK_EQ (alphaAt (out, 80, 74), 0);          // above the crossing: outside
+    CHECK_EQ (alphaAt (out, 80, 86), 0);          // below it
+    // Edges smoothed: some pixels part covered.
+    int part = 0;
+    for (auto px : out.data) if ((px >> 24) > 0 && (px >> 24) < 255) ++part;
+    CHECK (part > 40);
+}

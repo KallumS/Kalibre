@@ -173,13 +173,20 @@ add_library(KalibreFramework STATIC
     Source/Framework/Wasapi.cpp
     Source/Framework/WinMidi.cpp
     Source/Framework/XmlElement.cpp
-    Source/Framework/Draw.cpp)
+    Source/Framework/Draw.cpp
+    Source/Framework/Gpu.cpp)
 target_include_directories(KalibreFramework PUBLIC Source/Framework ThirdParty)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
 if(APPLE)
     target_link_libraries(KalibreFramework PUBLIC "-framework CoreAudio" "-framework CoreMIDI" "-framework CoreFoundation"
                                              "-framework Foundation" "-framework AppKit" objc   # Files.cpp: the Trash, Reveal
                                              "-framework AudioToolbox")   # AudioSystem.cpp: Core Audio's decoders
+    # kf::gpu's Metal renderer (stage 5, 0196). Compiled as C++ by its .mm, as the
+    # app's own are: enable_language(OBJCXX) changed how the test plug-ins built
+    # and they crashed ("own hosting: parameters ...").
+    target_sources(KalibreFramework PRIVATE Source/Framework/GpuMetal.mm)
+    set_source_files_properties(Source/Framework/GpuMetal.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    target_link_libraries(KalibreFramework PUBLIC "-framework Metal")
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # ALSA when its headers are there (libasound2-dev); JACK is loaded when needed (dlopen).
@@ -207,6 +214,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/Framework/TestEvents.cpp
         Tests/Framework/TestFiles.cpp
         Tests/Framework/TestGraph.cpp
+        Tests/Framework/TestGpu.cpp
         Tests/Framework/TestText.cpp
         Tests/Framework/TestThreads.cpp
         Tests/Framework/TestXml.cpp

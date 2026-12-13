@@ -86,4 +86,16 @@ X11/Wayland, with accessibility from the start) gets its own record once
   each (ColorSync's profile looked up every time). That's layer 3's work.
   Also found: KalibreRender wrote the musician's real settings and an
   autosave when run on the Mac; its folders are now a scratch folder's.
+- Layer 3 (13 December): `kf::gpu` (`Batch`, the Metal renderer) and
+  `CardDrawing`; behind `KALIBRE_CARD_DRAWING=on`. Within the edges'
+  smoothing of JUCE's pictures (at most 22 of 255; 0.07% of the piano
+  roll's pixels more than 8 apart). Measured on screen, every frame on the
+  card cost a fixed 3 to 4 ms (the picture made, copied back, put on
+  screen), more than the software's 1.5 ms arrangement: so a frame's calls
+  are kept first and only frames of 4,000 calls or more go to the card.
+  Then: arrangement 2.2 ms, mixer 4.9 ms (as before, within the noise),
+  the 100,000-note piano roll 27 ms, 30 frames a second (229 ms, 2 before).
+  The picture is copied back rather than shown by Metal itself, so the
+  views' children (the track headers) and everything over them stay as
+  they are; a layer of Metal's own in the window is 5b's.
 

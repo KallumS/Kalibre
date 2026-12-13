@@ -77,6 +77,7 @@ void MetersView::panel (Pen& g, Rectangle<float> r, const juce::String& title)
 
 void MetersView::paint (Graphics& graphics)
 {
+    if (card.paint (graphics, *this, [this] (Pen& g) { draw (g); })) return;
     JuceCanvas canvas (graphics);
     Pen g (canvas);
     draw (g);

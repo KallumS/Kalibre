@@ -148,4 +148,102 @@ kf::draw::Path Pen::pathOf (const juce::Path& p)
     }
     return out;
 }
+
+kf::gpu::Pixels textPixels (const kf::gpu::TextItem& item, float margin, bool native)
+{
+    kf::gpu::Pixels out;
+    const float s = item.scale;
+    out.width = (int) std::ceil ((item.boxWidth + margin * 2) * s + item.offsetX);
+    out.height = (int) std::ceil ((item.boxHeight + margin * 2) * s + item.offsetY);
+    if (out.width <= 0 || out.height <= 0 || out.width > 16384 || out.height > 16384) return {};
+    Image image = native ? Image (Image::ARGB, out.width, out.height, true, NativeImageType())
+                         : Image (Image::ARGB, out.width, out.height, true, SoftwareImageType());
+    {
+        Graphics g (image);
+        g.addTransform (AffineTransform::scale (s).translated (item.offsetX + margin * s, item.offsetY + margin * s));
+        g.setColour (juce::Colour (item.argb));
+        g.setFont (JuceCanvas::fontFor (item.font));
+        const auto text = toJuceText (item.text);
+        if (item.fitted)
+            g.drawFittedText (text, Rectangle<int> (0, 0, (int) item.boxWidth, (int) item.boxHeight), Justification (item.justify), item.maxLines, item.minScale);
+        else
+            g.drawText (text, Rectangle<float> (0, 0, item.boxWidth, item.boxHeight), Justification (item.justify), item.ellipsis);
+    }
+    out.data.resize ((size_t) out.width * (size_t) out.height);
+    const Image::BitmapData bits (image, Image::BitmapData::readOnly);
+    for (int y = 0; y < out.height; ++y)
+        std::memcpy (out.data.data() + (size_t) y * (size_t) out.width, bits.getLinePointer (y), (size_t) out.width * 4);
+    return out;
 }
+
+bool cardDrawing()
+{
+    static const bool on = SystemStats::getEnvironmentVariable ("KALIBRE_CARD_DRAWING", {}) == "on";
+    return on;
+}
+
+kf::gpu::Renderer* CardDrawing::renderer()
+{
+    // Made once, on the message thread, the first time a view asks.
+    static auto r = kf::gpu::makeRenderer();
+    return r.get();
+}
+
+bool CardDrawing::render (int width, int height, float scale, bool nativeText, const std::function<void (Pen&)>& draw, kf::gpu::Pixels& out)
+{
+    auto* r = renderer();
+    if (r == nullptr || width <= 0 || height <= 0) return false;
+    const int w = (int) std::ceil ((float) width * scale), h = (int) std::ceil ((float) height * scale);
+    if (batch == nullptr || batch->width != w || batch->height != h || batch->scale != scale)
+    {
+        batch = std::make_unique<kf::gpu::Batch> (w, h, scale);
+        batch->makeText = [nativeText] (const kf::gpu::TextItem& item, float margin) { return textPixels (item, margin, nativeText); };
+    }
+    batch->clear();
+    {
+        Pen pen (*batch);
+        draw (pen);
+    }
+    const bool drawn = r->render (*batch, out);
+    batch->forgetUnused();
+    return drawn;
+}
+
+size_t CardDrawing::cardFrom()
+{
+    static const size_t from = (size_t) SystemStats::getEnvironmentVariable ("KALIBRE_CARD_FROM", "4000").getLargeIntValue();
+    return from;
+}
+
+bool CardDrawing::paint (Graphics& g, const Component& view, const std::function<void (Pen&)>& draw)
+{
+    if (! cardDrawing() || renderer() == nullptr) return false;
+    // Kept first: a light frame is quicker in software than the card's fixed cost
+    // (a picture made, copied back and put on screen, 3 to 4 ms on a Retina screen).
+    list.clear();
+    {
+        Pen pen (list);
+        draw (pen);
+    }
+    if (list.size() < cardFrom())
+    {
+        JuceCanvas canvas (g);
+        list.playTo (canvas);
+        return true;
+    }
+    const float scale = jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    if (! render (view.getWidth(), view.getHeight(), scale, true, [this] (Pen& p) { list.playTo (p.canvas); }, pixels)) return false;
+    if (! picture.isValid() || picture.getWidth() != pixels.width || picture.getHeight() != pixels.height)
+        picture = Image (Image::ARGB, pixels.width, pixels.height, false);
+    {
+        const Image::BitmapData bits (picture, Image::BitmapData::writeOnly);
+        for (int y = 0; y < pixels.height; ++y)
+            std::memcpy (bits.getLinePointer (y), pixels.data.data() + (size_t) y * (size_t) pixels.width, (size_t) pixels.width * 4);
+    }
+    Graphics::ScopedSaveState keep (g);
+    g.setImageResamplingQuality (Graphics::lowResamplingQuality);
+    g.drawImageTransformed (picture, AffineTransform::scale (1.0f / scale));
+    return true;
+}
+}
+

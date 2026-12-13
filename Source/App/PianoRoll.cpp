@@ -182,6 +182,7 @@ void PianoRoll::timerCallback()
 //==============================================================================
 void PianoRoll::paint (Graphics& graphics)
 {
+    if (card.paint (graphics, *this, [this] (Pen& g) { draw (g); })) return;
     JuceCanvas canvas (graphics);
     Pen g (canvas);
     draw (g);

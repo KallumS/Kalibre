@@ -98,6 +98,7 @@ public:
     // What paint and paintOverChildren draw, onto any canvas (kf::draw, 0196).
     void draw (Pen&);
     void drawOver (Pen&);
+    CardDrawing card, cardOver;   // on the graphics card, when it's on (0196)
     void resized() override;
 
     void mouseDown (const juce::MouseEvent&) override;

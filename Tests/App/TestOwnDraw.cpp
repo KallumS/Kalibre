@@ -55,10 +55,13 @@ int count (const kf::draw::List& list, kf::draw::List::Op op)
 // back through JUCE: the two pictures, byte for byte.
 template <typename View> bool sameThroughList (View& view)
 {
+    // JUCE's own drawing, as paint() is without the graphics card.
     Image direct (Image::ARGB, view.getWidth(), view.getHeight(), true, SoftwareImageType());
     {
         Graphics g (direct);
-        view.paint (g);
+        JuceCanvas canvas (g);
+        Pen pen (canvas);
+        view.draw (pen);
     }
     kf::draw::List list;
     {
@@ -139,4 +142,76 @@ TEST ("draw (0196, layer 2): the piano roll and the arrangement draw only the no
     const int rects = count (lanes, kf::draw::List::Op::FillRect);
     std::printf ("    arrangement: %d rectangles drawn, %d calls\n", rects, (int) lanes.size());
     CHECK (rects < 2000);
+}
+
+namespace
+{
+struct Likeness { int pixels = 0, over8 = 0, over64 = 0, worst = 0; };
+
+// The view drawn by JUCE's software and by the graphics card (with JUCE's
+// software text), compared pixel by pixel.
+template <typename View> Likeness cardAgainstJuce (View& view, const char* name)
+{
+    // JUCE's own drawing, as paint() is without the graphics card.
+    Image direct (Image::ARGB, view.getWidth(), view.getHeight(), true, SoftwareImageType());
+    {
+        Graphics g (direct);
+        JuceCanvas canvas (g);
+        Pen pen (canvas);
+        view.draw (pen);
+    }
+    CardDrawing card;
+    kf::gpu::Pixels out;
+    Likeness l;
+    if (! card.render (view.getWidth(), view.getHeight(), 1.0f, false, [&] (Pen& g) { view.draw (g); }, out)) return l;
+    const Image::BitmapData a (direct, Image::BitmapData::readOnly);
+    for (int y = 0; y < direct.getHeight(); ++y)
+    {
+        auto* row = (const uint32_t*) a.getLinePointer (y);
+        for (int x = 0; x < direct.getWidth(); ++x)
+        {
+            const uint32_t p = row[x], q = out.data[(size_t) y * (size_t) out.width + (size_t) x];
+            int d = 0;
+            for (int k = 0; k < 32; k += 8) d = std::max (d, std::abs ((int) ((p >> k) & 255) - (int) ((q >> k) & 255)));
+            ++l.pixels;
+            l.over8 += d > 8 ? 1 : 0;
+            l.over64 += d > 64 ? 1 : 0;
+            l.worst = std::max (l.worst, d);
+        }
+    }
+    std::printf ("    %s: %d pixels, %.3f%% differ by more than 8 of 255, %.3f%% by more than 64, the most %d\n", name, l.pixels,
+                 100.0 * l.over8 / l.pixels, 100.0 * l.over64 / l.pixels, l.worst);
+    return l;
+}
+}
+
+TEST ("draw (0196, layer 3): the piano roll, the arrangement and the meters drawn by the graphics card look as JUCE's drawing, within its edges' smoothing")
+{
+    if (CardDrawing::renderer() == nullptr) { std::printf ("    no graphics card to draw with here\n"); return; }
+    DrawSong s (400);
+    PianoRoll roll (s.c);
+    roll.setSize (1200, 700);
+    roll.timeline.startTick = 0;
+    roll.timeline.pixelsPerTick = 100.0 / PPQ;
+    roll.rowHeight = 12;
+    roll.scrollPitch = 80;
+    const auto r = cardAgainstJuce (roll, "piano roll");
+
+    Arrange arrange (s.c);
+    arrange.setSize (1400, 600);
+    arrange.timeline.startTick = 0;
+    arrange.timeline.pixelsPerTick = 100.0 / PPQ;
+    s.c.refresh();
+    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    const auto a = cardAgainstJuce (arrange, "arrangement");
+
+    MetersView meters (s.c);
+    meters.setSize (900, 400);
+    const auto m = cardAgainstJuce (meters, "meters");
+    for (auto* l : { &r, &a, &m })
+    {
+        CHECK (l->pixels > 0);
+        CHECK (l->over8 * 100 < l->pixels);      // 99 in 100 pixels within 8 of 255
+        CHECK (l->over64 * 1000 < l->pixels);    // 999 in 1,000 within 64: only edges differ
+    }
 }

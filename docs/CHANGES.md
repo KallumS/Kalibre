@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- The graphics card can draw the arrangement, the piano roll and the
+  Meters tab on the Mac when a frame has a lot in it (decision 0196, layer
+  3), switched on with `KALIBRE_CARD_DRAWING=on` for now: a piano roll
+  showing a whole 100,000-note clip scrolls at 30 frames a second instead
+  of 2, and looks the same.
 - The arrangement, the piano roll and the Meters tab draw through
   Kalibre's own drawing layer (`kf::draw`, decision 0196, layer 2), the
   same pixels as before. They now draw only the notes that can be seen:

@@ -1219,6 +1219,7 @@ void Arrange::drawTake (Pen& g, const Track& t, int index, Rectangle<int> r)
 
 void Arrange::paint (Graphics& graphics)
 {
+    if (card.paint (graphics, *this, [this] (Pen& g) { draw (g); })) return;
     JuceCanvas canvas (graphics);
     Pen g (canvas);
     draw (g);
@@ -1378,6 +1379,7 @@ void Arrange::draw (Pen& g)
 
 void Arrange::paintOverChildren (Graphics& graphics)
 {
+    if (cardOver.paint (graphics, *this, [this] (Pen& g) { drawOver (g); })) return;
     JuceCanvas canvas (graphics);
     Pen g (canvas);
     drawOver (g);
