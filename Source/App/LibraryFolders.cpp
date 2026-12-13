@@ -52,7 +52,7 @@ void LibraryFoldersView::paintListBoxItem (int row, Pen& g, int w, int h, bool s
     const kf::File f (folders[(size_t) row]);
     g.setColour (f.isDirectory() ? theme::text : theme::textSecondary);
     g.setFont (theme::font());
-    g.drawText (toJuce (f.getFullPathName()) + (f.isDirectory() ? juce::String() : juce::String ("  (not found)")), 10, 0, w - 20, h, Justification::centredLeft, true);
+    g.drawText (toJuce (f.getFullPathName()) + (f.isDirectory() ? juce::String() : juce::String ("  (not found)")), 10, 0, w - 20, h, kf::draw::centredLeft, true);
 }
 
 void LibraryFoldersView::paint (kf::draw::Canvas& canvas)
@@ -64,14 +64,14 @@ void LibraryFoldersView::paint (kf::draw::Canvas& canvas)
     auto r = uikf::area (*this).reduced (theme::px (16));
     g.drawFittedText ("Kalibre looks through these folders, and every folder inside them, for samples and MIDI files to list in the browser's "
                       "Sounds tab. Nothing else on this " + juce::String (ui::words().computer) + " is looked through.",
-                      r.removeFromTop (theme::px (40)), Justification::topLeft, 3);
+                      r.removeFromTop (theme::px (40)), kf::draw::topLeft, 3);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     const auto& sc = library.scanner();
     const kf::String state = sc.scanning() ? (sc.filesToRead() > 0 ? "Reading new sounds: " + kf::String (sc.filesRead()) + " of " + kf::String (sc.filesToRead())
                                                                : "Checking " + kf::String (sc.filesFound()) + " sounds for changes")
                                        : kf::String ((int) sc.index().items.size()) + " sounds found";
-    g.drawText (toJuce (state), again.getRight() + theme::px (12), again.getY(), getWidth() - again.getRight() - theme::px (28), again.getHeight(), Justification::centredLeft, true);
+    g.drawText (toJuce (state), again.getRight() + theme::px (12), again.getY(), getWidth() - again.getRight() - theme::px (28), again.getHeight(), kf::draw::centredLeft, true);
 }
 
 void LibraryFoldersView::resized()

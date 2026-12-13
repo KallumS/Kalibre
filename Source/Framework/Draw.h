@@ -57,6 +57,8 @@ enum Justify : int
     left = 1, right = 2, centredX = 4,
     top = 8, bottom = 16, centredY = 32,
     centred = centredX | centredY, centredLeft = left | centredY, centredRight = right | centredY, topLeft = left | top,
+    topRight = right | top, bottomLeft = left | bottom, bottomRight = right | bottom,
+    centredTop = centredX | top, centredBottom = centredX | bottom,
 };
 
 struct Font

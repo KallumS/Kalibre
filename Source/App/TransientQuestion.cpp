@@ -47,16 +47,16 @@ public:
         g.setFont (theme::font());
         g.setColour (theme::text);
         auto r = uikf::area (*this);
-        g.drawText ("Sensitivity  " + juce::String (roundToInt (slider.getValue())) + "%", r.removeFromTop (theme::px (20)), Justification::centredLeft);
+        g.drawText ("Sensitivity  " + juce::String (roundToInt (slider.getValue())) + "%", r.removeFromTop (theme::px (20)), kf::draw::centredLeft);
         r.removeFromTop (theme::px (24));   // the slider
         g.setFont (theme::font (theme::smallPoints));
         g.setColour (theme::textSecondary);
         auto ends = r.removeFromTop (theme::px (16));
-        g.drawText ("Fewer hits", ends, Justification::centredLeft);
-        g.drawText ("More hits", ends, Justification::centredRight);
+        g.drawText ("Fewer hits", ends, kf::draw::centredLeft);
+        g.drawText ("More hits", ends, kf::draw::centredRight);
         g.setFont (theme::font());
         g.setColour (theme::text);
-        g.drawText (toJuce (said), r, Justification::centredLeft);
+        g.drawText (toJuce (said), r, kf::draw::centredLeft);
     }
 
     void resized() override

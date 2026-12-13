@@ -40,13 +40,13 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
     };
     arts.setMultipleSelectionEnabled (true);
     delayLabel.setFont (theme::font (theme::smallPoints));
-    delayLabel.setJustificationType (Justification::centredRight);
+    delayLabel.setJustificationType (kf::draw::centredRight);
     jucePart.add (delayLabel);
     delayField.setInputRestrictions (6, "-0123456789.");
     delayField.setTooltip ("The chosen articulations' delay in milliseconds: how much later they play (negative: earlier), "
                            "for a library whose notes speak late. Kept in the library and in this song. Press " + juce::String (ui::words().returnKey) + " to set it.");
     delayField.setTitle ("Delay of the chosen articulations, in milliseconds");
-    delayField.setJustification (Justification::centredRight);
+    delayField.setJustification (kf::draw::centredRight);
     delayField.onReturnKey = [this] { applyDelay(); };
     delayField.onFocusLost = [this] { applyDelay(); };
     jucePart.add (delayField);
@@ -235,13 +235,13 @@ void ArticulationManagerView::Maps::paintListBoxItem (int row, Pen& g, int w, in
     g.setColour (theme::text);
     g.setFont (theme::font());
     const int nameW = r.map.folder.empty() ? w * 6 / 10 - 8 : w * 4 / 10 - 8;
-    g.drawText (juce::String (r.map.name), 8, 0, nameW, h, Justification::centredLeft, true);
+    g.drawText (juce::String (r.map.name), 8, 0, nameW, h, kf::draw::centredLeft, true);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     const kf::String where = r.inLibrary && r.inSong ? "Library, This Song" : r.inLibrary ? "Library" : "This Song";
     const kf::String tail = kf::String ((int) r.map.articulations.size()) + ui::u8 (" \xc2\xb7 ") + where;
     const int tailW = jmin (w * 4 / 10 - 8, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), toJuce (tail)) + 4);
-    g.drawText (toJuce (tail), w - 8 - tailW, 0, tailW, h, Justification::centredRight, true);
+    g.drawText (toJuce (tail), w - 8 - tailW, 0, tailW, h, kf::draw::centredRight, true);
     // Its folder (0185), its last parts if it's long: where it is in the library.
     if (! r.map.folder.empty())
     {
@@ -257,7 +257,7 @@ void ArticulationManagerView::Maps::paintListBoxItem (int row, Pen& g, int w, in
             tail.removeRange (0, from);
             shown = ui::u8 ("\xe2\x80\xa6 \xe2\x80\xba ") + tail.joinIntoString (ui::u8 (" \xe2\x80\xba "));
         }
-        g.drawText (toJuce (shown), 8 + nameW + 6, 0, room, h, Justification::centredRight, true);
+        g.drawText (toJuce (shown), 8 + nameW + 6, 0, room, h, kf::draw::centredRight, true);
     }
 }
 
@@ -284,12 +284,12 @@ void ArticulationManagerView::Arts::paintListBoxItem (int row, Pen& g, int w, in
     g.fillRoundedRectangle (6.0f, (float) h * 0.25f, 6.0f, (float) h * 0.5f, 2.0f);
     g.setColour (theme::text);
     g.setFont (theme::font());
-    g.drawText (juce::String (a.name), 18, 0, w * 4 / 10 - 18, h, Justification::centredLeft, true);
+    g.drawText (juce::String (a.name), 18, 0, w * 4 / 10 - 18, h, kf::draw::centredLeft, true);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     kf::String sends = articulations::describe (a);
     if (a.delayMs != 0) sends << ui::u8 (" \xc2\xb7 ") << ui::number (a.delayMs, 0) << " ms";
-    g.drawText (toJuce (sends), w * 4 / 10, 0, w * 6 / 10 - 8, h, Justification::centredLeft, true);
+    g.drawText (toJuce (sends), w * 4 / 10, 0, w * 6 / 10 - 8, h, kf::draw::centredLeft, true);
 }
 
 void ArticulationManagerView::paint (kf::draw::Canvas& canvas)
@@ -308,7 +308,7 @@ void ArticulationManagerView::paint (kf::draw::Canvas& canvas)
         info << " The chosen track is " << kf::String (t->name).quoted() << ".";
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawFittedText (toJuce (info), infoArea, Justification::centredLeft, 2);
+    g.drawFittedText (toJuce (info), infoArea, kf::draw::centredLeft, 2);
 }
 
 void ArticulationManagerView::resized()

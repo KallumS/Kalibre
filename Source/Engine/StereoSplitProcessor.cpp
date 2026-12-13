@@ -356,7 +356,7 @@ public:
         auto label = [&] (const String& text, float angle, float r)
         {
             g.setColour (theme::textSecondary);
-            g.drawText (text, Rectangle<float> (80, 14).withCentre (at (angle, r)), Justification::centred, false);
+            g.drawText (text, Rectangle<float> (80, 14).withCentre (at (angle, r)), kf::draw::centred, false);
         };
         if (lmr)
         {
@@ -386,9 +386,9 @@ public:
         g.drawLine (c.x - R, c.y, c.x + R, c.y, 1.0f);
         for (float a : { -half * 0.5f, 0.0f, half * 0.5f }) g.drawLine (Line<float> (c, at (a, R)), 1.0f);
         g.setColour (theme::textSecondary);
-        g.drawText ("L", Rectangle<float> (14, 14).withCentre (at (-half * 0.5f, R + 9)), Justification::centred, false);
-        g.drawText ("M", Rectangle<float> (14, 14).withCentre (at (0.0f, R + 9)), Justification::centred, false);
-        g.drawText ("R", Rectangle<float> (14, 14).withCentre (at (half * 0.5f, R + 9)), Justification::centred, false);
+        g.drawText ("L", Rectangle<float> (14, 14).withCentre (at (-half * 0.5f, R + 9)), kf::draw::centred, false);
+        g.drawText ("M", Rectangle<float> (14, 14).withCentre (at (0.0f, R + 9)), kf::draw::centred, false);
+        g.drawText ("R", Rectangle<float> (14, 14).withCentre (at (half * 0.5f, R + 9)), kf::draw::centred, false);
 
         // The samples: a sound panned to one side on its diagonal, the opposite of each other out at the sides.
         g.setColour (theme::scrollGrab);
@@ -422,12 +422,12 @@ public:
                 g.fillEllipse (Rectangle<float> (12.0f, 12.0f).withCentre (at (a, R * 0.8f)));
                 g.setColour (theme::text);
                 const auto tp = at (a, R * 0.8f) + Point<float> (k == 0 ? -46.0f : 46.0f, -12.0f);
-                g.drawText (StereoSplitProcessor::panText (proc.edge (k)), Rectangle<float> (70, 14).withCentre (tp), Justification::centred, false);
+                g.drawText (StereoSplitProcessor::panText (proc.edge (k)), Rectangle<float> (70, 14).withCentre (tp), kf::draw::centred, false);
             }
         // What the dots are.
         auto key = bounds.reduced (10, 4).removeFromBottom (14);
         g.setColour (theme::textSecondary);
-        g.drawText ("Low", key.removeFromLeft (28), Justification::centredLeft, false);
+        g.drawText ("Low", key.removeFromLeft (28), kf::draw::centredLeft, false);
         for (int i = 0; i < 7; ++i)
         {
             g.setColour (frequencyColour ((float) i / 6.0f));
@@ -435,8 +435,8 @@ public:
         }
         g.setColour (theme::textSecondary);
         key.removeFromLeft (4);
-        g.drawText ("High", key.removeFromLeft (32), Justification::centredLeft, false);
-        g.drawText ("Louder further out", key, Justification::centredRight, false);
+        g.drawText ("High", key.removeFromLeft (32), kf::draw::centredLeft, false);
+        g.drawText ("Louder further out", key, kf::draw::centredRight, false);
     }
 
     int edgeNear (Point<float> m) const

@@ -97,7 +97,7 @@ public:
         g.drawFittedText ("Drag in samples, or clips from the arrangement. Click a clip, a column's number or a row's letter to choose what plays with the song; "
                           + String (ui::words().option) + ui::words().join + "click a number or letter to play only that.",
                           getLocalBounds().reduced (theme::px (8)).removeFromTop (theme::px (28)),
-                          Justification::centredLeft, 2);
+                          kf::draw::centredLeft, 2);
 
         auto header = [&] (juce::Rectangle<int> r, const String& name, launcher::Lit lit)
         {
@@ -112,7 +112,7 @@ public:
             }
             g.setColour (lit == launcher::Lit::Empty ? theme::textSecondary : theme::ink);
             g.setFont (theme::font (theme::bodyPoints, true));
-            g.drawText (name, r, Justification::centred, false);
+            g.drawText (name, r, kf::draw::centred, false);
         };
         for (int c = 0; c < grid.columns; ++c) header (columnHeader (c), columnName (c), launcher::state (grid, launcher::Line::Column, c));
         for (int r = 0; r < grid.rows; ++r) header (rowHeader (r), rowName (r), launcher::state (grid, launcher::Line::Row, r));
@@ -145,10 +145,10 @@ public:
                 {
                     g.setColour (s.on ? theme::ink : theme::text);
                     g.setFont (theme::font (theme::smallPoints, true));
-                    g.drawFittedText (String (s.name), words.removeFromTop (words.getHeight() / 2), Justification::bottomLeft, 1, 1.0f);
+                    g.drawFittedText (String (s.name), words.removeFromTop (words.getHeight() / 2), kf::draw::bottomLeft, 1, 1.0f);
                     g.setColour (s.on ? theme::ink : theme::textSecondary);
                     g.setFont (theme::font (theme::smallPoints));
-                    g.drawFittedText (length, words, Justification::topLeft, 1);
+                    g.drawFittedText (length, words, kf::draw::topLeft, 1);
                 }
                 else
                 {
@@ -156,10 +156,10 @@ public:
                     g.setFont (theme::font (theme::smallPoints));
                     const int lw = jmin (words.getWidth() / 2, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), length) + theme::px (4));
                     g.setColour (s.on ? theme::ink : theme::textSecondary);
-                    g.drawFittedText (length, words.removeFromRight (lw), Justification::centredRight, 1, 1.0f);
+                    g.drawFittedText (length, words.removeFromRight (lw), kf::draw::centredRight, 1, 1.0f);
                     g.setColour (s.on ? theme::ink : theme::text);
                     g.setFont (theme::font (theme::smallPoints, true));
-                    g.drawFittedText (String (s.name), words, Justification::centredLeft, 1, 1.0f);
+                    g.drawFittedText (String (s.name), words, kf::draw::centredLeft, 1, 1.0f);
                 }
                 // Where in it the song is.
                 if (s.on && playing)

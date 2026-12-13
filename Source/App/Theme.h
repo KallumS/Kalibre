@@ -372,7 +372,7 @@ public:
     void setText (const juce::String& t, juce::NotificationType) { kf::ui::Label::setText (kf::String (t.toStdString())); }
     juce::String getText() const { return juce::String::fromUTF8 (kf::ui::Label::getText().toRawUTF8()); }
     void setFont (const juce::Font& f) { kf::ui::Label::setFont ({ f.getHeightInPoints(), f.isBold(), f.isItalic() }); }
-    void setJustificationType (juce::Justification j) { kf::ui::Label::setJustificationType (j.getFlags()); }
+    void setJustificationType (int justify) { kf::ui::Label::setJustificationType (justify); }   // kf::draw::Justify
     // JUCE's colour ids, by their JUCE names.
     enum ColourIds { backgroundColourId = juce::Label::backgroundColourId, textColourId = juce::Label::textColourId,
                      outlineColourId = juce::Label::outlineColourId };
@@ -397,7 +397,7 @@ public:
     juce::String getHighlightedText() const { return kal::toJuce (kf::ui::TextBox::getHighlightedText()); }
     void setTextToShowWhenEmpty (const juce::String& t, juce::Colour c) { kf::ui::TextBox::setTextToShowWhenEmpty (kal::own (t), kf::draw::Colour (c.getARGB())); }
     void setInputRestrictions (int maxLength, const juce::String& allowed = {}) { kf::ui::TextBox::setInputRestrictions (maxLength, kal::own (allowed)); }
-    void setJustification (juce::Justification j) { kf::ui::TextBox::setJustification (j.getFlags()); }
+    void setJustification (int justify) { kf::ui::TextBox::setJustification (justify); }   // kf::draw::Justify
     void setFont (const juce::Font& f) { kf::ui::TextBox::setFont ({ f.getHeightInPoints(), f.isBold(), f.isItalic() }); }
     void setTitle (const juce::String& t) { describe (isReadOnly() ? kf::ui::Role::text : kf::ui::Role::textBox, kal::own (t), description()); }
     void insertTextAtCaret (const juce::String& t) { kf::ui::TextBox::insertTextAtCaret (kal::own (t)); }

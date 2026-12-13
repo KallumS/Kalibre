@@ -421,6 +421,8 @@ LookAndFeel::LookAndFeel()
     };
     static SystemClip clip;
     kf::ui::setClipboard (&clip);
+    // The keys held now, as JUCE knows them while its windows carry the views.
+    kf::ui::setModifiersSource ([] { return kf::ui::Modifiers (juce::ModifierKeys::currentModifiers.getRawFlags()); });
     // A window of Kalibre's own shows its menus as Kalibre's other menus are shown (0197 layer 6).
     auto menus = [] (const kf::ui::Menu& menu, kf::draw::Rect area, const kf::ui::MenuShape&, std::function<void (int)> answer)
     {
@@ -472,7 +474,7 @@ void LookAndFeel::drawButton (kf::draw::Canvas& c, const kf::ui::Button& b, bool
 
     g.setFont (font (b.getHeight() < px (24) ? smallPoints : bodyPoints));
     g.setColour (b.isEnabled() ? ink : edge);
-    g.drawText (toJuce (b.getButtonText()), Rectangle<int> (0, 0, b.getWidth(), b.getHeight()).reduced (2, 0), Justification::centred, true);
+    g.drawText (toJuce (b.getButtonText()), Rectangle<int> (0, 0, b.getWidth(), b.getHeight()).reduced (2, 0), kf::draw::centred, true);
 }
 
 float LookAndFeel::buttonWidth (const kf::ui::Button& b, float height)
@@ -598,7 +600,7 @@ void LookAndFeel::drawButtonText (Graphics& g, TextButton& b, bool, bool)
     g.setFont (f);
     g.setColour (b.isEnabled() ? ink : edge);
     const auto area = b.getLocalBounds();
-    g.drawText (b.getButtonText(), area.reduced (2, 0), Justification::centred, true);
+    g.drawText (b.getButtonText(), area.reduced (2, 0), kf::draw::centred, true);
     // No bar under a chosen button's label: the user didn't want it (16 November).
 }
 
@@ -646,7 +648,7 @@ void LookAndFeel::drawTickBox (kf::draw::Canvas& c, const kf::ui::TickBox& b, bo
     g.setColour (enabled ? text : textSecondary);
     g.setFont (font());
     g.drawFittedText (toJuce (b.getButtonText()), Rectangle<int> (0, 0, b.getWidth(), b.getHeight()).withTrimmedLeft (roundToInt (w) + 8),
-                      Justification::centredLeft, 1);
+                      kf::draw::centredLeft, 1);
 }
 
 void LookAndFeel::drawToggleButton (Graphics& g, ToggleButton& b, bool highlighted, bool down)
@@ -656,7 +658,7 @@ void LookAndFeel::drawToggleButton (Graphics& g, ToggleButton& b, bool highlight
                  highlighted, down);
     g.setColour (b.isEnabled() ? text : textSecondary);
     g.setFont (font());
-    g.drawFittedText (b.getButtonText(), b.getLocalBounds().withTrimmedLeft (roundToInt (boxSize) + 8), Justification::centredLeft, 1);
+    g.drawFittedText (b.getButtonText(), b.getLocalBounds().withTrimmedLeft (roundToInt (boxSize) + 8), kf::draw::centredLeft, 1);
 }
 
 Font LookAndFeel::getPopupMenuFont() { return font(); }
@@ -687,13 +689,13 @@ void LookAndFeel::drawMenuBarItem (Graphics& g, int w, int h, int, const juce::S
     }
     g.setColour (text);
     g.setFont (getMenuBarFont (bar, 0, t));
-    g.drawFittedText (t, 0, 0, w, h, Justification::centred, 1);
+    g.drawFittedText (t, 0, 0, w, h, kf::draw::centred, 1);
 }
 
 static TextLayout layoutTip (const kf::String& t)
 {
     AttributedString s;
-    s.setJustification (Justification::topLeft);
+    s.setJustification (kf::draw::topLeft);
     s.append (toJuce (t), font(), text);
     TextLayout layout;
     layout.createLayoutWithBalancedLineLengths (s, 10000.0f);
@@ -922,7 +924,7 @@ void LookAndFeel::drawSliderValue (kf::draw::Canvas& c, const kf::ui::Slider& s,
     g.setColour (text.withMultipliedAlpha (s.isEnabled() ? 1.0f : 0.5f));
     g.setFont (f);
     const auto area = Rectangle<int> ((int) box.x, (int) box.y, (int) box.w, (int) box.h).reduced (5, 1);
-    g.drawFittedText (toJuce (words), area, Justification::centred, jmax (1, (int) ((float) area.getHeight() / f.getHeight())), 0.0f);
+    g.drawFittedText (toJuce (words), area, kf::draw::centred, jmax (1, (int) ((float) area.getHeight() / f.getHeight())), 0.0f);
 }
 
 // A combo box as drawComboBox drew JUCE's, above.
@@ -959,7 +961,7 @@ void LookAndFeel::drawComboBoxText (kf::draw::Canvas& c, const kf::ui::ComboBox&
     g.setFont (f);
     // JUCE's draws the nothing-chosen words in the label's own place from the box's corner.
     const auto area = (nothingChosen ? Rectangle<int> ((int) at.w, (int) at.h) : Rectangle<int> ((int) at.x, (int) at.y, (int) at.w, (int) at.h)).reduced (5, 1);
-    g.drawFittedText (toJuce (words), area, Justification::centredLeft, jmax (1, (int) ((float) area.getHeight() / f.getHeight())), 0.0f);
+    g.drawFittedText (toJuce (words), area, kf::draw::centredLeft, jmax (1, (int) ((float) area.getHeight() / f.getHeight())), 0.0f);
 }
 
 // A label as JUCE's LookAndFeel_V2::drawLabel drew it in this look (its
@@ -978,7 +980,7 @@ void LookAndFeel::drawLabel (kf::draw::Canvas& c, const kf::ui::Label& l)
     const auto a = l.textArea();
     const auto area = Rectangle<int> ((int) a.x, (int) a.y, (int) a.w, (int) a.h);
     if (! l.isBeingEdited())   // the box typed into covers it, as JUCE's Label
-        g.drawFittedText (toJuce (l.getText()), area, Justification (l.getJustificationType()),
+        g.drawFittedText (toJuce (l.getText()), area, l.getJustificationType(),
                           jmax (1, (int) ((float) area.getHeight() / f.getHeight())), l.getMinimumHorizontalScale());
     g.setColour ((l.getOutlineColour() ? Colour (l.getOutlineColour()->argb) : Colours::transparentBlack).withMultipliedAlpha (alpha));
     g.drawRect (bounds);

@@ -11,6 +11,7 @@
 #pragma once
 
 #include "WorkClock.h"
+#include "Ui.h"
 #include "Files.h"
 #include "Library.h"
 #include "RandomSong.h"
@@ -356,8 +357,8 @@ public:
     // the last one clicked to this one (in `order`, as that view lists the
     // tracks); Option-click (Alt) adds it; Shift-Option-click takes it out;
     // Command-click adds or takes it away.
-    void chooseTrack (Id, const juce::ModifierKeys&, const std::vector<Id>& order);
-    void chooseClip (Id, const juce::ModifierKeys&);
+    void chooseTrack (Id, kf::ui::Modifiers, const std::vector<Id>& order);
+    void chooseClip (Id, kf::ui::Modifiers);
     Id trackAnchor = 0, clipAnchor = 0;   // the last clicked without Shift
     // Option-click on a track's button (mute, solo, a version...) adds the
     // track to the selection instead of pressing it. True when it did.

@@ -824,7 +824,7 @@ public:
                             .withPosition (pos[0] < 0.5f ? r.getX() + 6.0f : r.getCentreX() + 2.0f,
                                            pos[1] > 0.5f ? r.getY() + 4.0f : r.getBottom() - 22.0f);
             g.setColour (theme::text);
-            g.drawFittedText (label, area.toNearestInt(), pos[0] < 0.5f ? Justification::centredLeft : Justification::centredRight, 1);
+            g.drawFittedText (label, area.toNearestInt(), pos[0] < 0.5f ? kf::draw::centredLeft : kf::draw::centredRight, 1);
         }
         const auto point = Point<float> (r.getX() + proc.x->get() * r.getWidth(), r.getBottom() - proc.y->get() * r.getHeight());
         g.setColour (dragging ? theme::accent : theme::control);
@@ -862,12 +862,13 @@ public:
 
     bool keyPressed (const kf::ui::Key& key) override
     {
-        const auto k = uikf::toJuce (key);
-        const float step = k.getModifiers().isShiftDown() ? 0.1f : 0.02f;
-        if (k == KeyPress::leftKey)  { proc.x->setValueNotifyingHost (jmax (0.0f, proc.x->get() - step)); return true; }
-        if (k == KeyPress::rightKey) { proc.x->setValueNotifyingHost (jmin (1.0f, proc.x->get() + step)); return true; }
-        if (k == KeyPress::upKey)    { proc.y->setValueNotifyingHost (jmin (1.0f, proc.y->get() + step)); return true; }
-        if (k == KeyPress::downKey)  { proc.y->setValueNotifyingHost (jmax (0.0f, proc.y->get() - step)); return true; }
+        using K = kf::ui::Key;
+        const auto& k = key;
+        const float step = k.modifiers().isShiftDown() ? 0.1f : 0.02f;
+        if (k == K::left)  { proc.x->setValueNotifyingHost (jmax (0.0f, proc.x->get() - step)); return true; }
+        if (k == K::right) { proc.x->setValueNotifyingHost (jmin (1.0f, proc.x->get() + step)); return true; }
+        if (k == K::up)    { proc.y->setValueNotifyingHost (jmin (1.0f, proc.y->get() + step)); return true; }
+        if (k == K::down)  { proc.y->setValueNotifyingHost (jmax (0.0f, proc.y->get() - step)); return true; }
         return false;
     }
 
@@ -889,7 +890,7 @@ public:
             // A corner with a plug-in: its window. Empty or a sample, or a right-click: what it plays.
             b->onClick = [this, c]
             {
-                if (! ModifierKeys::currentModifiers.isPopupMenu() && proc.corner (c).plugin != nullptr) proc.showCornerWindow (c);
+                if (! kf::ui::modifiersNow().isPopupMenu() && proc.corner (c).plugin != nullptr) proc.showCornerWindow (c);
                 else cornerMenu (c);
             };
             addAndMakeVisible (b->onScreen());

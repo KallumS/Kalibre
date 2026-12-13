@@ -19,10 +19,10 @@ void TopBar::Readout::paint (kf::draw::Canvas& canvas)
     auto area = uikf::area (*this).reduced (8, 2);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawText (label, area.removeFromTop (area.getHeight() * 2 / 5), Justification::centredLeft, false);
+    g.drawText (label, area.removeFromTop (area.getHeight() * 2 / 5), kf::draw::centredLeft, false);
     g.setColour (theme::text);
     g.setFont (theme::font (big ? 20.0f : 15.0f, true));
-    g.drawFittedText (value, area, Justification::centredLeft, 1, 0.8f);
+    g.drawFittedText (value, area, kf::draw::centredLeft, 1, 0.8f);
 }
 
 TopBar::TopBar (Controller& ctrl) : c (ctrl)
@@ -80,7 +80,7 @@ TopBar::TopBar (Controller& ctrl) : c (ctrl)
     follow.onClick = [this]
     {
         // Click: scroll along (or stop following); Shift-click: turn the page at the edge (0070).
-        const bool pages = ModifierKeys::getCurrentModifiers().isShiftDown();
+        const bool pages = kf::ui::modifiersNow().isShiftDown();
         if (pages) { c.followPlayback = ! (c.followPlayback && c.followPages); c.followPages = c.followPlayback; }
         else { c.followPlayback = ! (c.followPlayback && ! c.followPages); c.followPages = false; }
         c.viewChanged();
@@ -89,7 +89,7 @@ TopBar::TopBar (Controller& ctrl) : c (ctrl)
     tap.onClick = [this] { c.tapTempo(); };
     playChords.onClick = [this] { c.setPlayChords (! c.playChords); update(); };
     // A click: a new song by chance; Shift-click: random tracks added to this one (0119).
-    random.onClick = [this] { if (c.onRandomSong) c.onRandomSong (ModifierKeys::currentModifiers.isShiftDown()); };
+    random.onClick = [this] { if (c.onRandomSong) c.onRandomSong (kf::ui::modifiersNow().isShiftDown()); };
     undoMessage.onClick = [this] { c.undo(); };
     actMessage.onClick = [this] { if (auto act = c.onMessageAction) act(); };
 
@@ -192,7 +192,7 @@ void TopBar::paint (kf::draw::Canvas& canvas)
         g.setFont (theme::font (theme::smallPoints));
         auto textArea = r.withTrimmedRight ((undoMessage.isVisible() ? undoMessage.getWidth() + theme::px (12) : 0)
                                             + (actMessage.isVisible() ? actMessage.getWidth() + theme::px (12) : 0));
-        g.drawFittedText (line, textArea, Justification::centredLeft, 1);
+        g.drawFittedText (line, textArea, kf::draw::centredLeft, 1);
     }
     g.setColour (theme::rule);
     g.fillRect (0, getHeight() - 1, getWidth(), 1);

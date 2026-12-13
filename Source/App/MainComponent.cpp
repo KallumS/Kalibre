@@ -838,7 +838,7 @@ struct Choices : kf::ui::View
         for (auto& [name, y] : headings)
         {
             g.setColour (theme::textOnRaised);   // 7.8:1 on a raised panel
-            g.drawText (name, 0, y + 4, getWidth(), headingHeight - 6, Justification::bottomLeft);
+            g.drawText (name, 0, y + 4, getWidth(), headingHeight - 6, kf::draw::bottomLeft);
             g.setColour (theme::rule);
             g.fillRect (0, y + headingHeight - 2, getWidth(), 1);
         }

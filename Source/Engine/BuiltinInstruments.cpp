@@ -116,7 +116,7 @@ public:
                 if (auto* choice = dynamic_cast<AudioParameterChoice*> (prm); choice && choice->choices.size() <= 6)
                     s->setMouseDragSensitivity (jmax (20, 25 * (choice->choices.size() - 1)));
                 auto* l = labels.add (new theme::Label ({}, prm->getName (32)));
-                l->setJustificationType (Justification::centred);
+                l->setJustificationType (kf::draw::centred);
                 l->setFont (theme::font (theme::smallPoints));
                 l->setColour (theme::Label::textColourId, theme::textSecondary);
                 jucePart.add (*l);
@@ -154,7 +154,7 @@ public:
             g.setColour (theme::text);
             // A copy: cutting the heading off the box itself moved it down every time it was drawn.
             auto box = gr.box;
-            g.drawText (gr.name, box.removeFromTop (18).reduced (8, 0), Justification::centredLeft, false);
+            g.drawText (gr.name, box.removeFromTop (18).reduced (8, 0), kf::draw::centredLeft, false);
         }
     }
 
@@ -341,7 +341,7 @@ public:
         if (data.getNumSamples() == 0)
         {
             g.setColour (theme::textSecondary);
-            g.drawFittedText ("Drop a sample here, from the browser or " + String (ui::words().fileManager) + ", or click Load Sample or Random Sample.", w, Justification::centred, 2);
+            g.drawFittedText ("Drop a sample here, from the browser or " + String (ui::words().fileManager) + ", or click Load Sample or Random Sample.", w, kf::draw::centred, 2);
             return;
         }
         const int n = data.getNumSamples();
@@ -368,7 +368,7 @@ public:
                 g.fillRect (x, (float) w.getY(), 1.0f, (float) w.getHeight());
                 g.setColour (theme::textSecondary);
                 g.drawText (MidiMessage::getMidiNoteName (roundToInt (proc.value (KalibreSampler::Root)) + (int) k, true, true, notes::middleCOctave),
-                            Rectangle<float> (x + 2.0f, (float) w.getBottom() - 16.0f, 40.0f, 14.0f), Justification::centredLeft, false);
+                            Rectangle<float> (x + 2.0f, (float) w.getBottom() - 16.0f, 40.0f, 14.0f), kf::draw::centredLeft, false);
             }
         if (how == KalibreSampler::PlayMode::Granular)
         {
@@ -384,7 +384,7 @@ public:
         const String modeName = how == KalibreSampler::PlayMode::Slices ? "Slices: " + String ((int) slices.size()) + ", a key each from the root"
                               : how == KalibreSampler::PlayMode::Granular ? String ("Granular: the grains start at Position")
                               : String ("Keys: across the keyboard from the root");
-        g.drawText (proc.file().getFileName() + "   " + modeName + "   (click to hear it from there)", w.reduced (6, 4), Justification::topLeft, true);
+        g.drawText (proc.file().getFileName() + "   " + modeName + "   (click to hear it from there)", w.reduced (6, 4), kf::draw::topLeft, true);
     }
 
     // The top row: the modes on the left, Load Sample and Random Sample on the right;

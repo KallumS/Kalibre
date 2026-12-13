@@ -177,7 +177,7 @@ public:
         g.fillRect (uikf::area (*this).removeFromTop (3).reduced (4, 0));
         g.setColour (theme::text);
         g.setFont (theme::font (theme::smallPoints, true));
-        g.drawFittedText (juce::String (t->name), uikf::area (*this).removeFromTop (theme::px (22)).reduced (4, 2), Justification::centred, 1);
+        g.drawFittedText (juce::String (t->name), uikf::area (*this).removeFromTop (theme::px (22)).reduced (4, 2), kf::draw::centred, 1);
         // The meter, beside the fader.
         auto m = meterArea();
         g.setColour (theme::roll);
@@ -205,7 +205,7 @@ public:
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
             g.drawText ("CPU " + ui::number (cpu * 100.0, cpu < 0.1 ? 1 : 0) + "%", uikf::area (*this).removeFromBottom (theme::px (16)).reduced (4, 0),
-                        Justification::centredLeft, false);
+                        kf::draw::centredLeft, false);
         }
         if (held > 1.0f)
         {
@@ -292,9 +292,9 @@ public:
             uikf::show (m, uikf::componentOf (*this));
             return;
         }
-        if (onChosen) onChosen (id, e.mods); else c.focusOn (id);
+        if (onChosen) onChosen (id, mouse.mods); else c.focusOn (id);
     }
-    std::function<void (Id, const ModifierKeys&)> onChosen;
+    std::function<void (Id, kf::ui::Modifiers)> onChosen;
 
     Controller& c;
     Id id;
@@ -348,7 +348,7 @@ void LoudnessPanel::paint (kf::draw::Canvas& canvas)
     auto r = uikf::area (*this).reduced (theme::px (10), theme::px (8));
     g.setColour (theme::text);
     g.setFont (theme::font (theme::bodyPoints, true));
-    g.drawText ("Loudness", r.removeFromTop (theme::px (20)), Justification::centredLeft, false);
+    g.drawText ("Loudness", r.removeFromTop (theme::px (20)), kf::draw::centredLeft, false);
     r.removeFromTop (theme::px (4));
     auto value = [] (double v, int places = 1) { return v <= -99.0 ? ui::u8 ("\xe2\x80\x94") : ui::number (v, places); };
     struct Line { const char* name; kf::String text; const char* unit; };
@@ -361,11 +361,11 @@ void LoudnessPanel::paint (kf::draw::Canvas& canvas)
         auto row = r.removeFromTop (theme::px (20));
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (line.name, row, Justification::centredLeft, false);
+        g.drawText (line.name, row, kf::draw::centredLeft, false);
         g.setColour (kf::String (line.name) == "True peak" && heldPeak > -1.0f ? theme::warnText : theme::text);
         g.setFont (theme::font (theme::bodyPoints, true));
         const bool none = line.text == ui::u8 ("\xe2\x80\x94");
-        g.drawText (toJuce (line.text) + (juce::String (line.unit).isEmpty() || none ? juce::String() : " " + juce::String (line.unit)), row, Justification::centredRight, false);
+        g.drawText (toJuce (line.text) + (juce::String (line.unit).isEmpty() || none ? juce::String() : " " + juce::String (line.unit)), row, kf::draw::centredRight, false);
     }
     // Correlation: a bar from -1 to +1; left of centre is out of phase.
     r.removeFromTop (theme::px (4));
@@ -391,7 +391,7 @@ void LoudnessPanel::paint (kf::draw::Canvas& canvas)
         g.setColour (theme::rule);
         g.fillRect (graph.getX(), yOf (ref), graph.getWidth(), 1.0f);
         g.setColour (theme::textSecondary);
-        g.drawText (juce::String ((int) ref), graph.withY (yOf (ref) - 13).withHeight (12).toNearestInt(), Justification::topRight, false);
+        g.drawText (juce::String ((int) ref), graph.withY (yOf (ref) - 13).withHeight (12).toNearestInt(), kf::draw::topRight, false);
     }
     if (history.size() > 1)
     {
@@ -463,7 +463,7 @@ void Mixer::rebuild()
     jucePart.add (*strips.add (new Strip (c, c.project.master.id)));
     for (auto& t : c.project.cue) { jucePart.add (*strips.add (take (t))); shape << "cue"; }
     kept.clear();   // tracks gone
-    for (auto* s : strips) s->onChosen = [this] (Id id, const ModifierKeys& mods) { choose (id, mods); };
+    for (auto* s : strips) s->onChosen = [this] (Id id, kf::ui::Modifiers mods) { choose (id, mods); };
     resized();
     for (auto* s : strips) if (stale.count (s->id) && inSight (*s)) { s->update(); stale.erase (s->id); }
 }
@@ -494,7 +494,7 @@ void Mixer::changeListenerCallback (ChangeBroadcaster*)
     repaint();
 }
 
-void Mixer::choose (Id id, const ModifierKeys& mods)
+void Mixer::choose (Id id, kf::ui::Modifiers mods)
 {
     // As in the arrangement (decision 0053), in the mixer's own order.
     std::vector<Id> order;

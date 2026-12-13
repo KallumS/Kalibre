@@ -429,3 +429,13 @@ for the music (0002). Only what makes it.
   nothing there; AT-SPI is left for after the switch, an improvement on
   JUCE. With that, layer 6 has what JUCE's windows had on all three
   systems; next, layer 2's remaining views, then the switch (layer 7).
+- Layer 2 goes on (13 December): where words sit in their box is
+  Kalibre's own (`kf::draw::Justify`, the same numbers as JUCE's
+  `Justification`, every one of JUCE's names), in every view, 191 of
+  JUCE's gone; which keys are held now too (`kf::ui::modifiersNow`, JUCE's
+  `ModifierKeys::currentModifiers`: JUCE's asked while its windows carry
+  the views, else what Kalibre's own window was last told), and choosing
+  tracks and clips takes Kalibre's own modifiers. The pictures, drawn in
+  software, are identical to the pixel (drawn on the card they're the
+  card's, run to run). JUCE's window side: 875 uses in 83 files (views
+  595), from 1,104.

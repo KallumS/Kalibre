@@ -2274,7 +2274,7 @@ TEST ("ui (0197, layer 5): Kalibre's own text box is typed into, keyed, clicked,
     {
         TextBoxRig rig (k.where);
         rig.juce.setJustification (k.just);
-        rig.own.setJustification (k.just);
+        rig.own.setJustification (k.just.getFlags());
         if (k.limit > 0) { rig.juce.setInputRestrictions (k.limit, k.allowed); rig.own.setInputRestrictions (k.limit, k.allowed); }
         if (String (k.hint).isNotEmpty())
         {

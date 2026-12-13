@@ -196,11 +196,11 @@ public:
         String status = proc.pinging() ? String ("Listening for the click") + ui::u8 ("\xe2\x80\xa6")
                       : proc.pingResult.load() == -1 ? String ("No click came back. Check the cables and the channels.")
                       : "Round trip: " + String (lat) + " samples (" + String (lat * 1000.0 / jmax (1.0, proc.getSampleRate()), 1) + " ms)";
-        g.drawFittedText (status, getLocalBounds().reduced (12).removeFromBottom (40), Justification::centredLeft, 2);
+        g.drawFittedText (status, getLocalBounds().reduced (12).removeFromBottom (40), kf::draw::centredLeft, 2);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         g.drawFittedText ("Out to the hardware, back in; Ping measures the delay so everything stays in time.",
-                          getLocalBounds().reduced (12).removeFromTop (34), Justification::topLeft, 2);
+                          getLocalBounds().reduced (12).removeFromTop (34), kf::draw::topLeft, 2);
     }
 
     void resized() override

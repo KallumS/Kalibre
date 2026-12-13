@@ -650,7 +650,7 @@ public:
             {
                 gr.setColour (theme::control);
                 gr.setFont (FontOptions (14.0f));
-                gr.drawFittedText (toJuce (kf::String (proc.spec.name) + " stopped:\n\n" + s->error()), getLocalBounds().reduced (16), Justification::topLeft, 40);
+                gr.drawFittedText (toJuce (kf::String (proc.spec.name) + " stopped:\n\n" + s->error()), getLocalBounds().reduced (16), kf::draw::topLeft, 40);
             }
         }
     }

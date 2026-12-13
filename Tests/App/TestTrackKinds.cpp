@@ -680,7 +680,7 @@ TEST ("choosing: Shift-click a range of tracks, Option-click adds, Command-click
     std::vector<Id> t;
     for (int i = 0; i < 5; ++i) t.push_back (edit::addTrack (c.project, TrackKind::Track, "T" + std::to_string (i)));
     c.refresh();
-    const ModifierKeys none, shift (ModifierKeys::shiftModifier), option (ModifierKeys::altModifier), cmd (ModifierKeys::commandModifier);
+    const kf::ui::Modifiers none, shift (kf::ui::Modifiers::shift), option (kf::ui::Modifiers::alt), cmd (kf::ui::Modifiers::command);
     const auto order = c.arrangeOrder();
     auto chosen = [&c] { auto s = c.selectedTracks; std::sort (s.begin(), s.end()); return s; };
 
@@ -701,7 +701,7 @@ TEST ("choosing: Shift-click a range of tracks, Option-click adds, Command-click
     c.chooseTrack (t[3], cmd, order);
     CHECK (chosen() == (std::vector<Id> { t[2], t[4] }));
     // Shift-Option takes one out.
-    c.chooseTrack (t[4], ModifierKeys (ModifierKeys::shiftModifier | ModifierKeys::altModifier), order);
+    c.chooseTrack (t[4], kf::ui::Modifiers (kf::ui::Modifiers::shift | kf::ui::Modifiers::alt), order);
     CHECK (chosen() == (std::vector<Id> { t[2] }));
     // A plain click chooses only that one.
     c.chooseTrack (t[0], none, order);
@@ -729,7 +729,7 @@ TEST ("choosing: Shift-click clips takes every clip between the two, across trac
     const Id b1 = edit::addMidiClip (c.project, b, PPQ * 4, PPQ * 4);
     const Id c1 = edit::addMidiClip (c.project, d, PPQ * 12, PPQ * 4);
     c.refresh();
-    const ModifierKeys none, shift (ModifierKeys::shiftModifier), option (ModifierKeys::altModifier);
+    const kf::ui::Modifiers none, shift (kf::ui::Modifiers::shift), option (kf::ui::Modifiers::alt);
 
     c.chooseClip (a1, none);
     c.chooseClip (c1, shift);
@@ -737,7 +737,7 @@ TEST ("choosing: Shift-click clips takes every clip between the two, across trac
     CHECK (! c.selectedClips.count (a3));
     c.chooseClip (a3, option);
     CHECK_EQ (c.selectedClips.size(), size_t (5));
-    c.chooseClip (a2, ModifierKeys (ModifierKeys::shiftModifier | ModifierKeys::altModifier));
+    c.chooseClip (a2, kf::ui::Modifiers (kf::ui::Modifiers::shift | kf::ui::Modifiers::alt));
     CHECK (c.selectedClips == (std::set<Id> { a1, a3, b1, c1 }));
     c.chooseClip (b1, none);
     CHECK (c.selectedClips == (std::set<Id> { b1 }));

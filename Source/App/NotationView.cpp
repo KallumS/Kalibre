@@ -156,7 +156,7 @@ void NotationView::paint (kf::draw::Canvas& canvas)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font());
-        g.drawFittedText ("Choose a MIDI clip to see and write it as notation.", a, Justification::centred, 2);
+        g.drawFittedText ("Choose a MIDI clip to see and write it as notation.", a, kf::draw::centred, 2);
         return;
     }
     // The staff.
@@ -165,9 +165,9 @@ void NotationView::paint (kf::draw::Canvas& canvas)
     g.setColour (theme::text);
     g.setFont (theme::font (28.0f));
     g.drawText (clef == notation::Clef::Treble ? juce::String::fromUTF8 ("\xf0\x9d\x84\x9e") : juce::String::fromUTF8 ("\xf0\x9d\x84\xa2"),
-                Rectangle<float> ((float) a.getX(), yOfStep (8) - 10, 30, yOfStep (0) - yOfStep (8) + 20).toNearestInt(), Justification::centred, false);
+                Rectangle<float> ((float) a.getX(), yOfStep (8) - 10, 30, yOfStep (0) - yOfStep (8) + 20).toNearestInt(), kf::draw::centred, false);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawText (clef == notation::Clef::Treble ? "Treble" : "Bass", a.getX(), (int) yOfStep (-4), 60, 14, Justification::centredLeft, false);
+    g.drawText (clef == notation::Clef::Treble ? "Treble" : "Bass", a.getX(), (int) yOfStep (-4), 60, 14, kf::draw::centredLeft, false);
 
     float x = (float) a.getX() + 40;
     // A quarter note's width: at least 34 points, more so up to four bars
@@ -180,13 +180,13 @@ void NotationView::paint (kf::draw::Canvas& canvas)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (juce::String (bar.index + 1), (int) x, (int) yOfStep (12), 30, 12, Justification::centredLeft, false);
+        g.drawText (juce::String (bar.index + 1), (int) x, (int) yOfStep (12), 30, 12, kf::draw::centredLeft, false);
         if (bar.index == bars.front().index || bar.numerator != bars.front().numerator)
         {
             g.setColour (theme::text);
             g.setFont (theme::font (16.0f, true));
-            g.drawText (juce::String (bar.numerator), (int) x, (int) yOfStep (8) - 2, 18, (int) lineGap() * 2, Justification::centred, false);
-            g.drawText (juce::String (bar.denominator), (int) x, (int) yOfStep (4) - 2, 18, (int) lineGap() * 2, Justification::centred, false);
+            g.drawText (juce::String (bar.numerator), (int) x, (int) yOfStep (8) - 2, 18, (int) lineGap() * 2, kf::draw::centred, false);
+            g.drawText (juce::String (bar.denominator), (int) x, (int) yOfStep (4) - 2, 18, (int) lineGap() * 2, kf::draw::centred, false);
             x += 24;
         }
         for (auto& gl : bar.glyphs)
@@ -200,7 +200,7 @@ void NotationView::paint (kf::draw::Canvas& canvas)
                 g.setFont (theme::font (18.0f));
                 const char* restGlyph = gl.duration.value == Value::Whole ? "\xf0\x9d\x84\xbb" : gl.duration.value == Value::Half ? "\xf0\x9d\x84\xbc"
                                       : gl.duration.value == Value::Quarter ? "\xf0\x9d\x84\xbd" : gl.duration.value == Value::Eighth ? "\xf0\x9d\x84\xbe" : "\xf0\x9d\x84\xbf";
-                g.drawText (juce::String::fromUTF8 (restGlyph), Rectangle<float> (x, yOfStep (6), 18, yOfStep (2) - yOfStep (6)).toNearestInt(), Justification::centred, false);
+                g.drawText (juce::String::fromUTF8 (restGlyph), Rectangle<float> (x, yOfStep (6), 18, yOfStep (2) - yOfStep (6)).toNearestInt(), kf::draw::centred, false);
             }
             else
             {
@@ -224,7 +224,7 @@ void NotationView::paint (kf::draw::Canvas& canvas)
                         g.setFont (theme::font (14.0f));
                         const auto acc = gl.spelled[i].accidental;
                         g.drawText (acc > 1 ? juce::String ("x") : acc == 1 ? juce::String::fromUTF8 ("\xe2\x99\xaf") : acc == -1 ? juce::String::fromUTF8 ("\xe2\x99\xad") : juce::String::fromUTF8 ("\xe2\x99\xad\xe2\x99\xad"),
-                                    Rectangle<float> (x - 13, y - 9, 12, 18).toNearestInt(), Justification::centredRight, false);
+                                    Rectangle<float> (x - 13, y - 9, 12, 18).toNearestInt(), kf::draw::centredRight, false);
                     }
                     if (gl.duration.dotted) g.fillEllipse (x + lineGap() * 1.6f, y - 1.5f, 3.0f, 3.0f);
                     stemTop = jmin (stemTop, y);

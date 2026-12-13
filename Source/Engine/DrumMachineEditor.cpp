@@ -40,7 +40,7 @@ public:
         addAndMakeVisible (name.onScreen());
         name.onClick = [this]
         {
-            if (ModifierKeys::currentModifiers.isPopupMenu()) return;
+            if (kf::ui::modifiersNow().isPopupMenu()) return;
             proc.audition (i);
             if (proc.kit().pads[(size_t) i].hasPlugin()) show (i);
         };
@@ -108,13 +108,13 @@ public:
         if (said.isEmpty())
         {
             g.setColour (theme::textSecondary);
-            g.drawFittedText ("Drop a sound or a plug-in", src, Justification::centredLeft, 1);
+            g.drawFittedText ("Drop a sound or a plug-in", src, kf::draw::centredLeft, 1);
         }
         else
         {
             g.setColour (proc.padSounds (i) ? theme::text : theme::warnText);
             g.drawFittedText ((pad.hasPlugin() ? String (ui::u8 ("\xe2\x99\xab ")) : String()) + said
-                              + (proc.padSounds (i) ? String() : String (" (missing)")), src, Justification::centredLeft, 1);
+                              + (proc.padSounds (i) ? String() : String (" (missing)")), src, kf::draw::centredLeft, 1);
         }
         const auto steps = stepArea();
         const auto& g8 = k.pattern;
@@ -493,7 +493,7 @@ public:
         g.fillAll (theme::sunken);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText ("Swing", swing.getBounds().translated (swing.getWidth() + 2, 0).withWidth (40), Justification::centredLeft, false);
+        g.drawText ("Swing", swing.getBounds().translated (swing.getWidth() + 2, 0).withWidth (40), kf::draw::centredLeft, false);
     }
 
     void resized() override

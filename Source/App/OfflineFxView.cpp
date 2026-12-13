@@ -100,14 +100,14 @@ void OfflineFxView::paint (kf::draw::Canvas& canvas)
     g.setColour (theme::text);
     g.setFont (theme::font (theme::bodyPoints, true));
     g.drawText ("Offline effects of " + (cl ? juce::String (cl->name.empty() ? "the clip" : cl->name) : juce::String ("the clip")),
-                uikf::area (*this).removeFromTop (theme::px (32)).reduced (theme::px (10), 0), Justification::centredLeft, true);
+                uikf::area (*this).removeFromTop (theme::px (32)).reduced (theme::px (10), 0), kf::draw::centredLeft, true);
     g.setFont (theme::font (theme::smallPoints));
     g.setColour (theme::textSecondary);
     int x = 0;
     for (auto& s : slots)
     {
         const int w = s->editor ? s->editor->getWidth() : theme::px (200);
-        g.drawText (s->name, viewport.getX() + x - viewport.getViewPositionX() + 4, viewport.getY() - theme::px (16), w, theme::px (14), Justification::centredLeft, true);
+        g.drawText (s->name, viewport.getX() + x - viewport.getViewPositionX() + 4, viewport.getY() - theme::px (16), w, theme::px (14), kf::draw::centredLeft, true);
         x += w + theme::px (8);
     }
 }

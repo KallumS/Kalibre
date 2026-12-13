@@ -234,7 +234,7 @@ void ToolBox::paint (Graphics& g)
         if (! info.modes.empty()) name << ui::u8 (" \xe2\x96\xbe");
         g.setColour (ink);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (toJuce (name), cell.withTop (cell.getY() + (float) theme::px (32)).toNearestInt(), Justification::centredTop, true);
+        g.drawText (toJuce (name), cell.withTop (cell.getY() + (float) theme::px (32)).toNearestInt(), kf::draw::centredTop, true);
     }
     // What the tool under the pointer does (or the one in use), and its mode.
     const auto tool = hovered >= 0 ? shown[(size_t) hovered] : state.tool;
@@ -252,7 +252,7 @@ void ToolBox::paint (Graphics& g)
     g.fillRect (text.getX(), text.getY() - theme::px (2), text.getWidth(), 1);
     g.setColour (theme::textOnRaised);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawFittedText (toJuce (help), text, Justification::centredLeft, 2, 1.0f);
+    g.drawFittedText (toJuce (help), text, kf::draw::centredLeft, 2, 1.0f);
 }
 
 void ToolBox::mouseMove (const MouseEvent& e)

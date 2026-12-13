@@ -133,18 +133,18 @@ struct LibraryView::Strip : public kf::ui::View   // Kalibre's own view (0197)
             g.setFont (theme::font (theme::smallPoints));
             g.drawFittedText (view.s.autoPlay ? "Click a sound to hear it. Up and Down hear the next."
                                               : "Auto-Play is off: click a sound to choose it, then click here to hear it.",
-                              inner.toNearestInt(), Justification::centredLeft, 2);
+                              inner.toNearestInt(), kf::draw::centredLeft, 2);
             return;
         }
         g.setColour (theme::text);
         g.setFont (theme::font (theme::bodyPoints, true));
-        g.drawText (juce::File (path).getFileNameWithoutExtension(), inner.removeFromTop ((float) theme::px (16)), Justification::centredLeft, true);
+        g.drawText (juce::File (path).getFileNameWithoutExtension(), inner.removeFromTop ((float) theme::px (16)), kf::draw::centredLeft, true);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         const auto drum = view.drumOf (*it);
-        g.drawText (toJuce (details (*it, &drum)), inner.removeFromTop ((float) theme::px (14)), Justification::centredLeft, true);
+        g.drawText (toJuce (details (*it, &drum)), inner.removeFromTop ((float) theme::px (14)), kf::draw::centredLeft, true);
         if (const auto h = heard (*it); h.isNotEmpty())
-            g.drawText (toJuce (h), inner.removeFromTop ((float) theme::px (14)), Justification::centredLeft, true);
+            g.drawText (toJuce (h), inner.removeFromTop ((float) theme::px (14)), kf::draw::centredLeft, true);
         inner.removeFromTop (4);
         drawSound (g, *it, inner, theme::control);
         if (view.preview->playingPath() == kf::String (path))
@@ -190,10 +190,10 @@ struct LibraryView::Model : public theme::ListBoxModel
             g.setColour (theme::text);
             g.setFont (theme::font());
             const int countW = theme::px (40);
-            g.drawText (library::nameOf (r.path), x + starWidth(), 0, w - x - starWidth() - countW - starWidth(), h, Justification::centredLeft, true);
+            g.drawText (library::nameOf (r.path), x + starWidth(), 0, w - x - starWidth() - countW - starWidth(), h, kf::draw::centredLeft, true);
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (juce::String (r.count), w - countW - starWidth(), 0, countW - 4, h, Justification::centredRight, false);
+            g.drawText (juce::String (r.count), w - countW - starWidth(), 0, countW - 4, h, kf::draw::centredRight, false);
             if (fav) drawStar (g, Rectangle<int> (w - starWidth(), 0, starWidth(), h).toFloat(), true);
             return;
         }
@@ -204,13 +204,13 @@ struct LibraryView::Model : public theme::ListBoxModel
         const int textW = w - textX - thumbW - 8;
         g.setColour (theme::text);
         g.setFont (theme::font());
-        g.drawText (juce::File (r.path).getFileNameWithoutExtension(), textX, 0, textW, h * 3 / 5, Justification::bottomLeft, true);
+        g.drawText (juce::File (r.path).getFileNameWithoutExtension(), textX, 0, textW, h * 3 / 5, kf::draw::bottomLeft, true);
         if (it)
         {
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
             const auto drum = view.drumOf (*it);
-            g.drawText (toJuce (details (*it, &drum)), textX, h * 3 / 5, textW, h * 2 / 5, Justification::topLeft, true);
+            g.drawText (toJuce (details (*it, &drum)), textX, h * 3 / 5, textW, h * 2 / 5, kf::draw::topLeft, true);
             drawSound (g, *it, Rectangle<int> (w - thumbW - 6, 4, thumbW, h - 8).toFloat(), theme::edge);
         }
     }
@@ -280,14 +280,14 @@ struct LibraryView::List : public theme::ListBox
     using theme::ListBox::keyPressed;
     bool keyPressed (const kf::ui::Key& key) override
     {
-        const auto k = uikf::toJuce (key);
-        const int code = k.getKeyCode();
+        using K = kf::ui::Key;
+        const int code = key.code();
         const int row = getSelectedRow();
-        if ((code == KeyPress::leftKey || code == KeyPress::rightKey) && row >= 0 && row < (int) view.rows.size())
+        if ((code == K::left || code == K::right) && row >= 0 && row < (int) view.rows.size())
         {
             const auto& r = view.rows[(size_t) row];
-            if (r.type == library::Row::Type::Folder && r.open == (code == KeyPress::leftKey)) { view.toggleOpen (row); return true; }
-            if (r.type == library::Row::Type::Item && code == KeyPress::leftKey)
+            if (r.type == library::Row::Type::Folder && r.open == (code == K::left)) { view.toggleOpen (row); return true; }
+            if (r.type == library::Row::Type::Item && code == K::left)
             {
                 // To its folder.
                 for (int i = row - 1; i >= 0; --i)
@@ -295,8 +295,8 @@ struct LibraryView::List : public theme::ListBox
             }
             return true;
         }
-        const bool moves = code == KeyPress::upKey || code == KeyPress::downKey || code == KeyPress::pageUpKey
-                        || code == KeyPress::pageDownKey || code == KeyPress::homeKey || code == KeyPress::endKey;
+        const bool moves = code == K::up || code == K::down || code == K::pageUp
+                        || code == K::pageDown || code == K::home || code == K::end;
         const bool used = kf::ui::ListBox::keyPressed (key);
         if (moves && used)
         {
@@ -717,13 +717,13 @@ void LibraryView::paint (kf::draw::Canvas& canvas)
     g.setFont (theme::font (theme::smallPoints));
     auto r = uikf::area (*this);
     const int top = editFolders.getBottom() + theme::px (4);
-    g.drawText (lastStatus.isEmpty() ? status() : lastStatus, r.getX(), top, r.getWidth(), theme::px (16), Justification::centredLeft, true);
+    g.drawText (lastStatus.isEmpty() ? status() : lastStatus, r.getX(), top, r.getWidth(), theme::px (16), kf::draw::centredLeft, true);
     if (s.folders.empty())
     {
         g.setColour (theme::text);
         g.setFont (theme::font());
         g.drawFittedText ("Choose the folders with your samples and MIDI files: Kalibre lists every sound in them, to hear and drag into songs.",
-                          listBox.getBounds().reduced (theme::px (10)).withHeight (theme::px (60)), Justification::topLeft, 4);
+                          listBox.getBounds().reduced (theme::px (10)).withHeight (theme::px (60)), kf::draw::topLeft, 4);
     }
 }
 

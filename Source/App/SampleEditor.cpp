@@ -201,7 +201,7 @@ void SampleEditor::paint (kf::draw::Canvas& canvas)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font());
-        g.drawFittedText ("The clip's audio file couldn't be read.", area, Justification::centred, 2);
+        g.drawFittedText ("The clip's audio file couldn't be read.", area, kf::draw::centred, 2);
         return;
     }
     // The part the clip plays.
@@ -245,7 +245,7 @@ void SampleEditor::paint (kf::draw::Canvas& canvas)
     const kf::String what = selStart >= 0 && selEnd > selStart ? "Chosen: " : "The clip's part: ";
     g.drawText (toJuce (what) + juce::String ((b - a) / rate, 3) + " s  " + ui::u8 ("\xc2\xb7") + "  " + juce::String ((int) hits.size()) + " hits  "
                     + ui::u8 ("\xc2\xb7") + "  " + juce::String (rate / 1000.0, 1) + " kHz, " + juce::String (audio.getNumChannels()) + " ch",
-                area.reduced (6, 4), Justification::bottomLeft, false);
+                area.reduced (6, 4), kf::draw::bottomLeft, false);
 }
 
 void SampleEditor::resized()

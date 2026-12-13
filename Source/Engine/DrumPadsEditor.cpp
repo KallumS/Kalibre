@@ -412,26 +412,26 @@ public:
         g.setColour (theme::textSecondary);
         g.drawText ("Pads " + String (drumpads::noteName (k.view)) + " to " + String (drumpads::noteName (k.view + drumpads::shown - 1))
                         + "  (" + String (k.view) + " to " + String (k.view + drumpads::shown - 1) + ")",
-                    rangeArea, Justification::centredLeft, true);
+                    rangeArea, kf::draw::centredLeft, true);
         // The chosen pad: its name, its note, its sound.
         const auto& p = k.pads[(size_t) proc.selected];
         auto h = headArea;
         g.setColour (theme::text);
         g.setFont (theme::font (theme::bodyPoints, true));
-        g.drawFittedText (padName (k, proc.selected), h.removeFromTop (h.getHeight() / 2), Justification::centredLeft, 1);
+        g.drawFittedText (padName (k, proc.selected), h.removeFromTop (h.getHeight() / 2), kf::draw::centredLeft, 1);
         g.setFont (theme::font (theme::smallPoints));
         g.setColour (theme::textSecondary);
-        g.drawFittedText ("Played by " + noteText (proc.selected), h, Justification::centredLeft, 1);
+        g.drawFittedText ("Played by " + noteText (proc.selected), h, kf::draw::centredLeft, 1);
         const auto said = soundOf (p);
         g.setColour (said.isEmpty() ? theme::textSecondary : proc.padSounds (proc.selected) ? theme::text : theme::warnText);
         g.drawFittedText (said.isEmpty() ? String ("No sound: drop one on the pad") : said + (proc.padSounds (proc.selected) ? String() : String (" (missing)")),
-                          soundArea, Justification::centredLeft, 1);
+                          soundArea, kf::draw::centredLeft, 1);
         g.setColour (theme::textSecondary);
-        g.drawFittedText ("Volume", volumeLabel.withHeight (volumeLabel.getHeight() / 2), Justification::centredLeft, 1);
-        g.drawFittedText ("Pan", panLabel.withHeight (panLabel.getHeight() / 2), Justification::centredLeft, 1);
+        g.drawFittedText ("Volume", volumeLabel.withHeight (volumeLabel.getHeight() / 2), kf::draw::centredLeft, 1);
+        g.drawFittedText ("Pan", panLabel.withHeight (panLabel.getHeight() / 2), kf::draw::centredLeft, 1);
         g.setColour (theme::text);
-        g.drawFittedText (volumeText (p.volumeDb), volumeLabel.withTrimmedTop (volumeLabel.getHeight() / 2), Justification::centredLeft, 1);
-        g.drawFittedText (panText (p.pan), panLabel.withTrimmedTop (panLabel.getHeight() / 2), Justification::centredLeft, 1);
+        g.drawFittedText (volumeText (p.volumeDb), volumeLabel.withTrimmedTop (volumeLabel.getHeight() / 2), kf::draw::centredLeft, 1);
+        g.drawFittedText (panText (p.pan), panLabel.withTrimmedTop (panLabel.getHeight() / 2), kf::draw::centredLeft, 1);
     }
 
     void resized() override
@@ -589,27 +589,27 @@ void Tile::paint (Graphics& g)
     g.setColour (theme::textSecondary);
     const auto note = String (drumpads::noteName (i));
     const int noteW = theme::px (30);
-    g.drawText (note, top.removeFromRight (noteW), Justification::centredRight, false);
+    g.drawText (note, top.removeFromRight (noteW), kf::draw::centredRight, false);
     g.setFont (theme::font (theme::smallPoints, true));
     g.setColour (drumpads::heard (k, i) ? theme::text : theme::textSecondary);
-    g.drawFittedText (padName (k, i), top, Justification::centredLeft, 1);
+    g.drawFittedText (padName (k, i), top, kf::draw::centredLeft, 1);
     g.setFont (theme::font (theme::smallPoints));
     const auto said = soundOf (p);
     // Short, the sound's line shares its row with M and S (the UAT, 0133).
     const bool compact = getHeight() < theme::px (52);
     auto mid = r.removeFromTop (theme::px (15));
     if (compact) mid = mid.withTrimmedRight (2 * theme::px (22));
-    if (said.isEmpty()) { g.setColour (theme::textSecondary); g.drawFittedText ("Empty", mid, Justification::centredLeft, 1); }
+    if (said.isEmpty()) { g.setColour (theme::textSecondary); g.drawFittedText ("Empty", mid, kf::draw::centredLeft, 1); }
     else
     {
         const bool sounds = ed.proc.padSounds (i);
         g.setColour (sounds ? theme::text : theme::warnText);
-        g.drawFittedText (said + (sounds ? String() : String (" (missing)")), mid, Justification::centredLeft, 1);
+        g.drawFittedText (said + (sounds ? String() : String (" (missing)")), mid, kf::draw::centredLeft, 1);
     }
     if (p.choke > 0 && ! compact)
     {
         g.setColour (theme::textSecondary);
-        g.drawText ("Choke " + String (p.choke), r.removeFromBottom (theme::px (16)).withTrimmedRight (2 * theme::px (22)), Justification::centredLeft, false);
+        g.drawText ("Choke " + String (p.choke), r.removeFromBottom (theme::px (16)).withTrimmedRight (2 * theme::px (22)), kf::draw::centredLeft, false);
     }
 }
 

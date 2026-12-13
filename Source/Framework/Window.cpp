@@ -558,6 +558,7 @@ void Window::pointerTo (draw::Point p, Modifiers mods, double time, bool force)
 
 void Window::mouseMove (draw::Point p, Modifiers mods, double time)
 {
+    noteModifiers (mods);
     buttons = mods.withOnlyButtons();
     pointerTo (p, mods, time, false);
 }
@@ -577,6 +578,7 @@ void Window::fakeMoveSoon()
 
 void Window::mouseDown (draw::Point p, Modifiers mods, double time)
 {
+    noteModifiers (mods);
     modalAttempt (p);
     pointerTo (p, mods, time, false);   // moved there first, as JUCE's setButtons
     ++events;
@@ -613,6 +615,7 @@ void Window::mouseDown (draw::Point p, Modifiers mods, double time)
 
 void Window::mouseDrag (draw::Point p, Modifiers mods, double time)
 {
+    noteModifiers (mods);
     if (held == nullptr || ! buttons.isAnyButtonDown()) { mouseMove (p, mods, time); return; }
     if (p == last) return;   // JUCE tells a drag only when it moved
     last = p;
@@ -628,6 +631,7 @@ void Window::mouseDrag (draw::Point p, Modifiers mods, double time)
 
 void Window::mouseUp (draw::Point p, Modifiers mods, double time)
 {
+    noteModifiers (mods.withoutButtons());   // the button let go
     if (held == nullptr) pointerTo (p, mods, time, false);
     last = p;
     lastTime = time;
@@ -658,6 +662,7 @@ void Window::mouseLeft (double time)
 
 void Window::wheel (draw::Point p, const Wheel& w, Modifiers mods, double time)
 {
+    noteModifiers (mods);
     // JUCE's handleWheel: the pointer moved there first; an inertial spin keeps
     // going to the view the fingers left.
     if (wheelTarget == nullptr || ! w.inertial)
@@ -795,6 +800,7 @@ bool Window::moveFocus (bool forward)
 
 bool Window::key (const Key& k)
 {
+    noteModifiers (Modifiers (k.modifiers().flags | (modifiersNow().flags & Modifiers::allButtons)));
     // JUCE's DragImageComponent: Escape ends a drag, dropping nothing.
     if (drag != nullptr && k.code() == Key::escape) { endDrag (true); return true; }
     for (auto* v = focus; v != nullptr; v = v->parent())

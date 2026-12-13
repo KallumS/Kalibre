@@ -568,3 +568,30 @@ TEST ("window (0197, layer 6): files dragged in from the system go where JUCE's 
     CHECK (window.filesDragExit (wav) == false);
     CHECK_EQ (log.back(), std::string ("left arrange"));
 }
+
+TEST ("window (0197, layer 6): the keys and buttons held now are what the window was last told, as JUCE's ModifierKeys::currentModifiers")
+{
+    setModifiersSource ({});   // no app here: Kalibre's own
+    View root;
+    root.setBounds ({ 0, 0, 100, 100 });
+    Window w (root);
+    w.setSize (100, 100);
+    w.mouseDown ({ 10, 10 }, Modifiers (Modifiers::shift | Modifiers::leftButton), 1.0);
+    CHECK (modifiersNow().isShiftDown());
+    CHECK (modifiersNow().isLeftButtonDown());
+    CHECK (! modifiersNow().isPopupMenu());
+    w.mouseUp ({ 10, 10 }, Modifiers (Modifiers::shift | Modifiers::leftButton), 1.1);
+    CHECK (modifiersNow().isShiftDown());
+    CHECK (! modifiersNow().isAnyButtonDown());   // let go
+    w.mouseDown ({ 10, 10 }, Modifiers (Modifiers::rightButton), 1.2);
+    CHECK (modifiersNow().isPopupMenu());
+    w.mouseUp ({ 10, 10 }, Modifiers (Modifiers::rightButton), 1.3);
+    w.key (Key ('A', Modifiers (Modifiers::alt), 'a'));
+    CHECK (modifiersNow().isAltDown());
+    CHECK (! modifiersNow().isShiftDown());
+    // The app's source, when set, is asked instead (JUCE's, while its windows carry the views).
+    setModifiersSource ([] { return Modifiers (Modifiers::ctrl); });
+    CHECK (modifiersNow().isCtrlDown());
+    setModifiersSource ({});
+    noteModifiers ({});
+}

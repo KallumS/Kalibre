@@ -718,7 +718,7 @@ public:
         else
         {
             message.setText (p.loadError(), dontSendNotification);
-            message.setJustificationType (Justification::centred);
+            message.setJustificationType (kf::draw::centred);
             message.setColour (theme::Label::textColourId, theme::text);
             addAndMakeVisible (message.onScreen());
         }

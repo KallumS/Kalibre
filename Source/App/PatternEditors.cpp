@@ -70,9 +70,9 @@ void FeelControls::paint (kf::draw::Canvas& canvas)
     for (auto* s : { &swing, &gate })
     {
         g.setColour (theme::textSecondary);
-        g.drawText (s->getTitle(), Rectangle<int> (s->getX() - labelWidth(), 0, labelWidth() - theme::px (4), getHeight()), Justification::centredRight, false);
+        g.drawText (s->getTitle(), Rectangle<int> (s->getX() - labelWidth(), 0, labelWidth() - theme::px (4), getHeight()), kf::draw::centredRight, false);
         g.setColour (theme::text);
-        g.drawText (juce::String (roundToInt (s->getValue())) + "%", Rectangle<int> (s->getRight() + theme::px (4), 0, valueWidth(), getHeight()), Justification::centredLeft, false);
+        g.drawText (juce::String (roundToInt (s->getValue())) + "%", Rectangle<int> (s->getRight() + theme::px (4), 0, valueWidth(), getHeight()), kf::draw::centredLeft, false);
     }
 }
 
@@ -99,7 +99,7 @@ static void emptyMessage (Pen& g, Rectangle<int> r, const kf::String& text)
 {
     g.setColour (theme::textSecondary);
     g.setFont (theme::font());
-    g.drawFittedText (toJuce (text), r.reduced (20), Justification::centred, 3);
+    g.drawFittedText (toJuce (text), r.reduced (20), kf::draw::centred, 3);
 }
 
 // The step of a pattern `steps` long being played in the chosen clip, or -1.
@@ -331,7 +331,7 @@ void DrumGrid::paint (kf::draw::Canvas& canvas)
         const float y = (float) area.getY() + (float) l * rowH;
         g.setColour (theme::text);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (lane.name, Rectangle<float> (6.0f, y, (float) nameWidth() - 10.0f, rowH).toNearestInt(), Justification::centredLeft, true);
+        g.drawText (lane.name, Rectangle<float> (6.0f, y, (float) nameWidth() - 10.0f, rowH).toNearestInt(), kf::draw::centredLeft, true);
         for (int s = 0; s < grid.steps; ++s)
         {
             auto cell = Rectangle<float> ((float) area.getX() + (float) s * colW, y, colW, rowH).reduced (1.5f);
@@ -354,7 +354,7 @@ void DrumGrid::paint (kf::draw::Canvas& canvas)
                 if (kind != noteopt::Kind::Velocity && noteopt::notPlain (kind, value) && colW >= (float) theme::px (34))
                 {
                     g.setFont (theme::font (theme::smallPoints));
-                    g.drawText (noteopt::format (kind, value), cell.withTrimmedLeft (5).toNearestInt(), Justification::centred, false);
+                    g.drawText (noteopt::format (kind, value), cell.withTrimmedLeft (5).toNearestInt(), kf::draw::centred, false);
                 }
             }
             if (s == playing)
@@ -601,10 +601,10 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
             if (kind != noteopt::Kind::Velocity)
             {
                 g.setFont (theme::font (theme::smallPoints));
-                g.drawText (noteopt::format (kind, stepValue (s, kind)), bar.withTrimmedBottom (4).toNearestInt().removeFromBottom (16), Justification::centred, false);
+                g.drawText (noteopt::format (kind, stepValue (s, kind)), bar.withTrimmedBottom (4).toNearestInt().removeFromBottom (16), kf::draw::centred, false);
             }
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (juce::String (harmony::noteName (scale, s.pitch)), bar.removeFromTop (16).toNearestInt(), Justification::centred, false);
+            g.drawText (juce::String (harmony::noteName (scale, s.pitch)), bar.removeFromTop (16).toNearestInt(), kf::draw::centred, false);
             if (s.tie)
             {
                 g.setColour (theme::accent);
@@ -613,7 +613,7 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
         }
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (juce::String (i + 1), cell.toNearestInt().removeFromTop (14), Justification::centred, false);
+        g.drawText (juce::String (i + 1), cell.toNearestInt().removeFromTop (14), kf::draw::centred, false);
     }
 }
 
@@ -913,7 +913,7 @@ void EuclidEditor::paint (kf::draw::Canvas& canvas)
     g.setFont (theme::font (theme::smallPoints));
     g.drawText (c.project.clip (c.selectedClip) ? "Turn a dial and let go: the rhythm is written into the chosen clip, one step per grid line."
                                                 : "Choose a MIDI clip for the rhythms to go into.",
-                area.removeFromTop (theme::px (28)).withRight ((int) feel.bounds().x - theme::px (8)), Justification::centredLeft, true);
+                area.removeFromTop (theme::px (28)).withRight ((int) feel.bounds().x - theme::px (8)), kf::draw::centredLeft, true);
     area.removeFromTop (theme::px (8));
     const int rowH = theme::px (90);
     const auto playing = litSteps();
@@ -929,7 +929,7 @@ void EuclidEditor::paint (kf::draw::Canvas& canvas)
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         for (auto* k : { rp->stepsKnob.get(), rp->pulsesKnob.get(), rp->rotationKnob.get() })
-            if (k) g.drawText (k->getTitle(), k->getX(), k->getY() - theme::px (16), k->getWidth(), theme::px (16), Justification::centred, false);
+            if (k) g.drawText (k->getTitle(), k->getX(), k->getY() - theme::px (16), k->getWidth(), theme::px (16), kf::draw::centred, false);
         const auto hits = patterns::euclid (rp->steps, rp->pulses, rp->rotation);
         const auto centre = circle.getCentre();
         const float radius = circle.getWidth() * 0.5f;

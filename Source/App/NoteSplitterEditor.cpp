@@ -83,10 +83,10 @@ void NoteSplitterEditor::paint (Graphics& g)
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     g.drawFittedText ("A chord's notes, top to bottom, each to a track's MIDI input: the top note to output 1. "
-                      "The chord still goes on to this track's own instruments.", textArea, Justification::topLeft, 3);
+                      "The chord still goes on to this track's own instruments.", textArea, kf::draw::topLeft, 3);
     g.setColour (theme::text);
     g.setFont (theme::font());
-    g.drawText (juce::String (shown) + (shown == 1 ? " output" : " outputs"), countArea, Justification::centredLeft, false);
+    g.drawText (juce::String (shown) + (shown == 1 ? " output" : " outputs"), countArea, kf::draw::centredLeft, false);
     // Each output's number and which note it takes.
     for (int k = 0; k < targets.size(); ++k)
     {
@@ -94,10 +94,10 @@ void NoteSplitterEditor::paint (Graphics& g)
         const Rectangle<int> label (textArea.getX(), b.getY(), b.getX() - textArea.getX() - theme::px (8), b.getHeight());
         g.setColour (theme::text);
         g.setFont (theme::font());
-        g.drawText (juce::String (k + 1), label.withWidth (theme::px (22)), Justification::centredLeft, false);
+        g.drawText (juce::String (k + 1), label.withWidth (theme::px (22)), kf::draw::centredLeft, false);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (noteName (k, targets.size()), label.withTrimmedLeft (theme::px (22)), Justification::centredLeft, true);
+        g.drawText (noteName (k, targets.size()), label.withTrimmedLeft (theme::px (22)), kf::draw::centredLeft, true);
     }
 }
 

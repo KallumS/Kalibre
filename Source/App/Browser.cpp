@@ -122,10 +122,10 @@ struct Browser::PluginList : public theme::ListBoxModel
             const int x = 8 + theme::px (8) + theme::px (6);
             g.setColour (theme::text);
             g.setFont (theme::font (theme::bodyPoints, true));
-            g.drawText (toJuce (headingName (line.heading)), x, 0, w - 60 - x, h, Justification::bottomLeft, true);
+            g.drawText (toJuce (headingName (line.heading)), x, 0, w - 60 - x, h, kf::draw::bottomLeft, true);
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (juce::String (line.count), w - 60, 0, 52, h, Justification::bottomRight, false);
+            g.drawText (juce::String (line.count), w - 60, 0, 52, h, kf::draw::bottomRight, false);
             g.setColour (theme::rule);
             g.fillRect (8, h - 1, w - 16, 1);
             return;
@@ -153,14 +153,14 @@ struct Browser::PluginList : public theme::ListBoxModel
         const int x = 4 + starWidth() + 2;
         g.setColour (theme::text);
         g.setFont (theme::font());
-        g.drawText (d->name, x, 0, w - 62 - x, h * 3 / 5, Justification::bottomLeft, true);
+        g.drawText (d->name, x, 0, w - 62 - x, h * 3 / 5, kf::draw::bottomLeft, true);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         // Under its maker's heading, what it is instead of who made it.
         const auto under = s.grouping == browse::Grouping::ByDeveloper ? roleName ((int) c.engine.plugins().roleOf (*d)).dropLastCharacters (1)
                                                                        : d->manufacturerName;
-        g.drawText (toJuce (under), x, h * 3 / 5, w - 62 - x, h * 2 / 5, Justification::topLeft, true);
-        g.drawText (d->pluginFormatName, w - 60, 0, 52, h, Justification::centredRight, false);
+        g.drawText (toJuce (under), x, h * 3 / 5, w - 62 - x, h * 2 / 5, kf::draw::topLeft, true);
+        g.drawText (d->pluginFormatName, w - 60, 0, 52, h, kf::draw::centredRight, false);
     }
 
     // A row of a picture chosen is its plug-in chosen.
@@ -346,7 +346,7 @@ struct Browser::PatchList : public theme::ListBoxModel
                               : read ? (searching ? juce::String ("No patch has those words.")
                                        : s.favouritesOnly ? juce::String ("No favourite patches yet. Click a patch's star to keep it here.")
                                                           : juce::String ("No players' patches found."))
-                                     : juce::String(), 8, 0, w - 16, h, Justification::centredLeft, 2);
+                                     : juce::String(), 8, 0, w - 16, h, kf::draw::centredLeft, 2);
             return;
         }
         if (row < 0 || row >= (int) lines.size()) return;
@@ -363,10 +363,10 @@ struct Browser::PatchList : public theme::ListBoxModel
             const int x = 8 + theme::px (8) + theme::px (6);
             g.setColour (theme::text);
             g.setFont (theme::font (theme::bodyPoints, true));
-            g.drawText (toJuce (headingName (line.heading)), x, 0, w - 60 - x, h, Justification::bottomLeft, true);
+            g.drawText (toJuce (headingName (line.heading)), x, 0, w - 60 - x, h, kf::draw::bottomLeft, true);
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (juce::String (line.count), w - 60, 0, 52, h, Justification::bottomRight, false);
+            g.drawText (juce::String (line.count), w - 60, 0, 52, h, kf::draw::bottomRight, false);
             g.setColour (theme::rule);
             g.fillRect (8, h - 1, w - 16, 1);
             return;
@@ -379,7 +379,7 @@ struct Browser::PatchList : public theme::ListBoxModel
         const int textW = w - x - 8 - pillWidth() - 6;
         g.setColour (theme::text);
         g.setFont (theme::font());
-        g.drawText (juce::String (p->name), x, 0, textW, h * 3 / 5, Justification::bottomLeft, true);
+        g.drawText (juce::String (p->name), x, 0, textW, h * 3 / 5, kf::draw::bottomLeft, true);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         auto where = kf::String (p->library) + (p->group.empty() ? kf::String() : kf::String::fromUTF8 (" \xe2\x80\xba ") + kf::String (p->group));
@@ -387,13 +387,13 @@ struct Browser::PatchList : public theme::ListBoxModel
         if (s.grouping == browse::Grouping::ByDeveloper) where = kf::String (patches::playerName (p->player)) + kf::String::fromUTF8 ("  \xc2\xb7  ") + where;
         // Its articulation map, when linked (0184), before where it is: it's what was chosen.
         if (const auto map = mapOf (*p); map.isNotEmpty()) where = "Map: " + map + kf::String::fromUTF8 ("  \xc2\xb7  ") + where;
-        g.drawText (toJuce (where), x, h * 3 / 5, textW, h * 2 / 5, Justification::topLeft, true);
+        g.drawText (toJuce (where), x, h * 3 / 5, textW, h * 2 / 5, kf::draw::topLeft, true);
         // The one click to a track.
         const auto pill = pillArea (w, h).toFloat();
         g.setColour (theme::rule);
         g.drawRoundedRectangle (pill.reduced (0.5f), pill.getHeight() * 0.5f, 1.0f);
         g.setColour (theme::text);
-        g.drawText ("+ Track", pill.toNearestInt(), Justification::centred, false);
+        g.drawText ("+ Track", pill.toNearestInt(), kf::draw::centred, false);
     }
 
     Rectangle<int> pillArea (int w, int h) const
@@ -643,10 +643,10 @@ struct Browser::PresetList : public theme::ListBoxModel
         if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
         g.setColour (theme::text);
         g.setFont (theme::font());
-        g.drawText (toJuce (e.file.getFileNameWithoutExtension()), 8, 0, w - 16, h * 3 / 5, Justification::bottomLeft, true);
+        g.drawText (toJuce (e.file.getFileNameWithoutExtension()), 8, 0, w - 16, h * 3 / 5, kf::draw::bottomLeft, true);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (toJuce (e.plugin), 8, h * 3 / 5, w - 16, h * 2 / 5, Justification::topLeft, true);
+        g.drawText (toJuce (e.plugin), 8, h * 3 / 5, w - 16, h * 2 / 5, kf::draw::topLeft, true);
     }
 
     void listBoxItemDoubleClicked (int row, const uikf::Event&) override

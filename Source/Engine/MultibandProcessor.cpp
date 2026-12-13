@@ -234,7 +234,7 @@ public:
             g.fillRect (Rectangle<float> (x0, r.getY() + 1, x1 - x0, r.getHeight() - 2));
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (MultibandProcessor::bandName (b, count), Rectangle<float> (x0 + 6, r.getY() + 4, x1 - x0 - 12, 14), Justification::centredLeft, true);
+            g.drawText (MultibandProcessor::bandName (b, count), Rectangle<float> (x0 + 6, r.getY() + 4, x1 - x0 - 12, 14), kf::draw::centredLeft, true);
         }
         // The input's spectrum.
         Path curve;
@@ -256,7 +256,7 @@ public:
             g.fillRoundedRectangle (Rectangle<float> (12.0f, 22.0f).withCentre ({ x, r.getCentreY() }), 4.0f);
             g.setColour (theme::text);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (hz (proc.crossoverHz (k)), Rectangle<float> (x + 6, r.getBottom() - 18, 70, 14), Justification::centredLeft, false);
+            g.drawText (hz (proc.crossoverHz (k)), Rectangle<float> (x + 6, r.getBottom() - 18, 70, 14), kf::draw::centredLeft, false);
         }
     }
 

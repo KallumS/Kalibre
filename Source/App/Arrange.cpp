@@ -126,13 +126,13 @@ void TrackHeader::paint (kf::draw::Canvas& canvas)
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         g.drawText (words, uikf::area (*this).reduced (6, 2).withTrimmedLeft (depth * theme::px (10) + theme::px (t->isFolder() ? 30 : 10)),
-                    Justification::bottomLeft, false);
+                    kf::draw::bottomLeft, false);
     }
     if (t->delayMs != 0)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText ((t->delayMs > 0 ? "+" : "") + ui::number (t->delayMs, 0) + " ms", uikf::area (*this).reduced (6, 2), Justification::bottomRight, false);
+        g.drawText ((t->delayMs > 0 ? "+" : "") + ui::number (t->delayMs, 0) + " ms", uikf::area (*this).reduced (6, 2), kf::draw::bottomRight, false);
     }
     g.setColour (theme::rule);
     g.fillRect (0, getHeight() - 1, getWidth(), 1);
@@ -470,7 +470,7 @@ void TrackHeader::mouseDown (const kf::ui::Mouse& m)
         return;
     }
     // Shift-click a range, Option-click adds, Command-click adds or takes away (decision 0053).
-    c.chooseTrack (id, e.mods, c.arrangeOrder());
+    c.chooseTrack (id, m.mods, c.arrangeOrder());
 }
 
 void TrackHeader::mouseDrag (const kf::ui::Mouse& m)
@@ -724,13 +724,13 @@ void Arrange::drawRuler (Pen& g, Rectangle<int> r)
             g.fillRect (x, (float) r.getY() + theme::px (4), 1.0f, (float) theme::px (16));
             g.setColour (theme::text);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (juce::String (bar + 1), barNumberArea (bar).withY (r.getY() + theme::px (2)), Justification::centredLeft, false);
+            g.drawText (juce::String (bar + 1), barNumberArea (bar).withY (r.getY() + theme::px (2)), kf::draw::centredLeft, false);
         }
         if (bar == 0 || tempo.meterAtBar (bar - 1).numerator != m.numerator || tempo.meterAtBar (bar - 1).denominator != m.denominator)
             if (bar > 0 || tempo.meters().size() > 1)
             {
                 g.setColour (theme::textSecondary);
-                g.drawText (juce::String (m.numerator) + "/" + juce::String (m.denominator), (int) x + 4, r.getY() + theme::px (18), 40, theme::px (12), Justification::centredLeft, false);
+                g.drawText (juce::String (m.numerator) + "/" + juce::String (m.denominator), (int) x + 4, r.getY() + theme::px (18), 40, theme::px (12), kf::draw::centredLeft, false);
             }
     }
     // Markers.
@@ -742,7 +742,7 @@ void Arrange::drawRuler (Pen& g, Rectangle<int> r)
         p.addTriangle (x, (float) r.getY() + theme::px (20), x + 6, (float) r.getY() + theme::px (14), x, (float) r.getY() + theme::px (8));
         g.fillPath (p);
         g.setColour (theme::text);
-        g.drawText (juce::String (mk.name), markerNameArea (mk).withY (r.getY() + theme::px (8)), Justification::centredLeft, true);
+        g.drawText (juce::String (mk.name), markerNameArea (mk).withY (r.getY() + theme::px (8)), kf::draw::centredLeft, true);
     }
     g.restoreState();
     g.setColour (theme::rule);
@@ -786,7 +786,7 @@ void Arrange::drawSectionLane (Pen& g, Rectangle<int> r)
     g.fillRect (r);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawText (c.project.sections.empty() ? "Sections (right-click)" : "Sections", r.withWidth (headerWidth()).reduced (8, 0), Justification::centredLeft, false);
+    g.drawText (c.project.sections.empty() ? "Sections (right-click)" : "Sections", r.withWidth (headerWidth()).reduced (8, 0), kf::draw::centredLeft, false);
     g.saveState();
     g.reduceClipRegion (r.withLeft (headerWidth()));
     for (size_t i = 0; i < c.project.sections.size(); ++i)
@@ -799,7 +799,7 @@ void Arrange::drawSectionLane (Pen& g, Rectangle<int> r)
         g.setColour (col);
         g.fillRect (box.withWidth (3.0f));
         g.setColour (theme::text);
-        g.drawText (juce::String (sec.name), box.toNearestInt().withTrimmedLeft (8), Justification::centredLeft, true);
+        g.drawText (juce::String (sec.name), box.toNearestInt().withTrimmedLeft (8), kf::draw::centredLeft, true);
     }
     // A section being Shift-dragged: where it would land.
     if (drag == Drag::Section)
@@ -817,7 +817,7 @@ void Arrange::drawSectionLane (Pen& g, Rectangle<int> r)
         g.setColour (theme::playhead);
         g.fillRect (x, (float) r.getY() + 2, 2.0f, (float) r.getHeight() - 4);
         g.setColour (theme::text);
-        g.drawText (ui::u8 ("\xe2\x96\xb6 Video"), Rectangle<float> (x + 4, (float) r.getY(), 80, (float) r.getHeight()).toNearestInt(), Justification::centredLeft, false);
+        g.drawText (ui::u8 ("\xe2\x96\xb6 Video"), Rectangle<float> (x + 4, (float) r.getY(), 80, (float) r.getHeight()).toNearestInt(), kf::draw::centredLeft, false);
     }
     g.restoreState();
     g.setColour (theme::rule);
@@ -923,7 +923,7 @@ void Arrange::drawChordLane (Pen& g, Rectangle<int> r)
     g.fillRect (r);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawText ("Chords", r.withWidth (headerWidth()).reduced (8, 0), Justification::centredLeft, false);
+    g.drawText ("Chords", r.withWidth (headerWidth()).reduced (8, 0), kf::draw::centredLeft, false);
     g.saveState();
     g.reduceClipRegion (r.withLeft (laneArea().getX()));
     for (size_t i = 0; i < chords.size(); ++i)
@@ -941,7 +941,7 @@ void Arrange::drawChordLane (Pen& g, Rectangle<int> r)
             g.drawRoundedRectangle (box.reduced (0.5f), 3.0f, 1.0f);
         }
         g.setColour (sounding ? theme::ink : theme::text);
-        g.drawFittedText (juce::String (ch.name), box.toNearestInt().reduced (4, 0), Justification::centredLeft, 1, 0.7f);
+        g.drawFittedText (juce::String (ch.name), box.toNearestInt().reduced (4, 0), kf::draw::centredLeft, 1, 0.7f);
     }
     if (drag == Drag::ChordEdge)
     {
@@ -957,7 +957,7 @@ void Arrange::drawTempoLane (Pen& g, Rectangle<int> r)
     g.fillRect (r);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawText ("Tempo", r.withWidth (headerWidth()).reduced (8, 0), Justification::centredLeft, false);
+    g.drawText ("Tempo", r.withWidth (headerWidth()).reduced (8, 0), kf::draw::centredLeft, false);
     const auto& tempo = c.project.tempo;
     double lo = 1e9, hi = 0;
     for (auto& tp : tempo.tempos()) { lo = std::min (lo, tp.bpm); hi = std::max (hi, tp.bpm); }
@@ -979,7 +979,7 @@ void Arrange::drawTempoLane (Pen& g, Rectangle<int> r)
         // Kept inside the lane: at small text sizes the top value was cut off.
         g.setFont (theme::font (theme::smallPoints));
         const int labelH = theme::px (12);
-        g.drawText (juce::String (tp.bpm, 1), (int) x + 6, jmax (r.getY(), (int) yOf (tp.bpm) - labelH - 2), 60, labelH, Justification::centredLeft, false);
+        g.drawText (juce::String (tp.bpm, 1), (int) x + 6, jmax (r.getY(), (int) yOf (tp.bpm) - labelH - 2), 60, labelH, kf::draw::centredLeft, false);
         g.setColour (theme::control);
     }
     g.restoreState();
@@ -1019,7 +1019,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<floa
         g.drawRoundedRectangle ({ badge.getX(), badge.getY(), w, h }, h * 0.5f, 1.3f);
         g.drawRoundedRectangle ({ badge.getRight() - w, badge.getY(), w, h }, h * 0.5f, 1.3f);
     }
-    g.drawText (toJuce (label), title.toNearestInt().reduced (4, 0), Justification::centredLeft, true);
+    g.drawText (toJuce (label), title.toNearestInt().reduced (4, 0), kf::draw::centredLeft, true);
 
     g.saveState();
     g.reduceClipRegion (r.toNearestInt());
@@ -1036,7 +1036,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<floa
             moves.addIfNotAlreadyThere (l.target.paramName.empty() ? juce::String ("a control") : juce::String (l.target.paramName));
         kf::String text = names.isEmpty() ? kf::String ("No effects yet") : names.joinIntoString (", ");
         if (! moves.isEmpty()) text << "\nAutomated: " << moves.joinIntoString (", ");
-        g.drawFittedText (toJuce (text), r.toNearestInt().reduced (6, 4), Justification::centredLeft, 3);
+        g.drawFittedText (toJuce (text), r.toNearestInt().reduced (6, 4), kf::draw::centredLeft, 3);
     }
     else if (clip.isMidi())
     {
@@ -1150,7 +1150,7 @@ void Arrange::drawAutomation (Pen& g, const Track& t, const AutomationLane& lane
                 : lane.target.kind == AutoTarget::Kind::Pan ? "Pan"
                 : kf::String (lane.target.paramName);
     if (const auto* d = const_cast<Project&> (c.project).device (lane.target.device)) name = kf::String (d->plugin.name) + ": " + name;
-    g.drawFittedText (toJuce (name), header.reduced (theme::px (14) + c.project.depth (t.id) * theme::px (10), 2), Justification::centredLeft, 2);
+    g.drawFittedText (toJuce (name), header.reduced (theme::px (14) + c.project.depth (t.id) * theme::px (10), 2), kf::draw::centredLeft, 2);
     g.setColour (theme::rule);
     g.fillRect (header.getX(), header.getBottom() - 1, getWidth(), 1);
 
@@ -1185,7 +1185,7 @@ void Arrange::drawTake (Pen& g, const Track& t, int index, Rectangle<int> r)
     g.fillRect (header);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawText (juce::String (take.name), header.reduced (theme::px (14) + c.project.depth (t.id) * theme::px (10), 2), Justification::centredLeft, true);
+    g.drawText (juce::String (take.name), header.reduced (theme::px (14) + c.project.depth (t.id) * theme::px (10), 2), kf::draw::centredLeft, true);
     g.setColour (theme::rule);
     g.fillRect (0, r.getBottom() - 1, getWidth(), 1);
 
@@ -1322,7 +1322,7 @@ void Arrange::draw (Pen& g)
                 g.setColour (theme::ground);
                 g.fillRoundedRectangle (tag, 3.0f);
                 g.setColour (theme::text);
-                g.drawText (toJuce (label), tag.toNearestInt(), Justification::centred, false);
+                g.drawText (toJuce (label), tag.toNearestInt(), kf::draw::centred, false);
             }
         // The take being recorded, growing to the playhead in the arm's colour (the UAT).
         if (t->armed && t->holdsClips())
@@ -1336,7 +1336,7 @@ void Arrange::draw (Pen& g)
                 g.drawRoundedRectangle (take.reduced (0.5f), 4.0f, 1.0f);
                 g.setColour (theme::text);
                 g.setFont (theme::font (theme::smallPoints));
-                g.drawText ("Recording", take.reduced (6, 2).toNearestInt(), Justification::topLeft, false);
+                g.drawText ("Recording", take.reduced (6, 2).toNearestInt(), kf::draw::topLeft, false);
             }
         g.setColour (theme::lane);
         g.fillRect (lanes.getX(), rr.getBottom() - 1, lanes.getWidth(), 1);
@@ -1647,7 +1647,7 @@ void Arrange::mouseDown (const MouseEvent& e)
         // Select's Click Adds or Takes Away: a plain click is a Command-click (decision 0092).
         const bool adds = c.arrangeTool.tool == tools::Tool::Select && c.arrangeTool.mode() == tools::selectmode::ClickAddsOrRemoves
                           && ! (e.mods.isShiftDown() || e.mods.isAltDown() || e.mods.isCommandDown());
-        c.chooseClip (clip->id, adds ? e.mods.withFlags (ModifierKeys::commandModifier) : e.mods);
+        c.chooseClip (clip->id, kf::ui::Modifiers (e.mods.getRawFlags() | (adds ? kf::ui::Modifiers::command : 0)));
         c.focusOn (owner->id);
         if (owner->locked || clip->locked) return;
         if (! clip->isMidi() || owner->isFx())
@@ -1712,7 +1712,7 @@ void Arrange::mouseDown (const MouseEvent& e)
     const bool adds = e.mods.isShiftDown() || e.mods.isAltDown() || e.mods.isCommandDown();
     boxBefore = c.selectedClips;
     boxAdds = e.mods.isShiftDown() || e.mods.isCommandDown();
-    c.chooseTrack (row->track, e.mods, c.arrangeOrder());
+    c.chooseTrack (row->track, kf::ui::Modifiers (e.mods.getRawFlags()), c.arrangeOrder());
     if (! adds) c.selectedClips.clear();
     if (e.mods.isPopupMenu()) { laneMenu (*row, e.getPosition()); return; }
     c.locate (c.arrangeSnap (tickAt ((float) e.x)));
@@ -1826,7 +1826,7 @@ void Arrange::mouseDrag (const MouseEvent& e)
                         g.fillRoundedRectangle (chip.getBounds().toFloat().reduced (1.0f), 4.0f);
                         g.setColour (theme::ink);
                         g.setFont (theme::font (theme::smallPoints, true));
-                        g.drawFittedText (toJuce (name), chip.getBounds().reduced (theme::px (6), 0), Justification::centredLeft, 1);
+                        g.drawFittedText (toJuce (name), chip.getBounds().reduced (theme::px (6), 0), kf::draw::centredLeft, 1);
                     }
                     const Id id = dragClip;
                     drag = Drag::None;

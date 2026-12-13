@@ -57,6 +57,10 @@ Layer 2 gives the views their own kind (`kf::ui`):
   chose in Help > Keys... (`Keys.json`) read the same. Proved on 2,324 keys
   against JUCE's own, and `Keys.json` written byte for byte as before.
 - `kf::ui::Mouse` and `kf::ui::Wheel`: the mouse, in the view's own place.
+- `kf::ui::modifiersNow()`: the keys and buttons held now, as JUCE's
+  `ModifierKeys::currentModifiers`: while JUCE's windows carry the views the
+  app's source answers (`setModifiersSource`, JUCE's own), else what a window
+  of Kalibre's own was last told with the mouse or a key (`noteModifiers`).
 - `kf::ui::View`: a view's place, children, drawing (onto a `kf::draw::Canvas`),
   mouse, keys, and what a screen reader says of it (`Role`, a title, help).
 - `View::themeChanged`: the colours changed (another theme, 0132); a view
@@ -614,6 +618,14 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 13 December 2026: layer 2 goes on: `kf::draw::Justify` has the rest of
+  JUCE's names (the same numbers as JUCE's `Justification`), and every
+  placing of words in Kalibre's own code uses it (191 of JUCE's gone, the
+  guide's pictures unchanged); `kf::ui::modifiersNow` in place of JUCE's
+  `ModifierKeys::currentModifiers` (JUCE's asked while its windows carry
+  the views, else what Kalibre's own window was last told); keys read in
+  Kalibre's own codes where views had turned them back into JUCE's;
+  `Controller::chooseTrack` and `chooseClip` take `kf::ui::Modifiers`.
 - 13 December 2026: Windows' screen reader through UI Automation
   (`kf::ui::WindowsAccess`), compared with JUCE's providers side by side;
   `kf::ui::heard`, the rules every system's screen reader shares, with

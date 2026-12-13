@@ -2197,7 +2197,7 @@ void Controller::bounceInPlace (const std::set<Id>& chosen)
     say ("Bounced to audio on a new track under each, through its plug-ins; the clips are muted, not gone.", false, true);
 }
 
-void Controller::chooseTrack (Id id, const ModifierKeys& mods, const std::vector<Id>& order)
+void Controller::chooseTrack (Id id, kf::ui::Modifiers mods, const std::vector<Id>& order)
 {
     auto sel = selectedTracks;
     const auto at = [&order] (Id x) { return std::find (order.begin(), order.end(), x); };
@@ -2238,10 +2238,10 @@ void Controller::chooseTrack (Id id, const ModifierKeys& mods, const std::vector
 
 bool Controller::optionAdds (Id track)
 {
-    const auto mods = ModifierKeys::currentModifiers;
+    const auto mods = kf::ui::modifiersNow();
     if (! mods.isAltDown()) return false;
     // Option adds it; Shift-Option takes it out.
-    chooseTrack (track, ModifierKeys (ModifierKeys::altModifier | (mods.isShiftDown() ? ModifierKeys::shiftModifier : 0)), {});
+    chooseTrack (track, kf::ui::Modifiers (kf::ui::Modifiers::alt | (mods.isShiftDown() ? kf::ui::Modifiers::shift : 0)), {});
     return true;
 }
 
@@ -2252,7 +2252,7 @@ std::vector<Id> Controller::arrangeOrder() const
     return order;
 }
 
-void Controller::chooseClip (Id id, const ModifierKeys& mods)
+void Controller::chooseClip (Id id, kf::ui::Modifiers mods)
 {
     const Track* owner = nullptr;
     const auto* clip = project.clip (id, &owner);

@@ -244,7 +244,7 @@ void PianoRoll::draw (Pen& g)
         }
         g.setColour (theme::text);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (juce::String (bar + 1), (int) ((float) keyboardWidth() + timeline.x (start)) + 3, 0, 40, rulerHeight(), Justification::centredLeft, false);
+        g.drawText (juce::String (bar + 1), (int) ((float) keyboardWidth() + timeline.x (start)) + 3, 0, 40, rulerHeight(), kf::draw::centredLeft, false);
     }
     g.setColour (theme::ground);
     g.fillRect (0, 0, keyboardWidth(), rulerHeight());
@@ -255,7 +255,7 @@ void PianoRoll::draw (Pen& g)
         g.setFont (theme::font());
         g.drawFittedText (clip ? "This is an audio clip. Choose a MIDI clip to edit its notes."
                                : "Choose a MIDI clip, or double-click an empty lane to make one.",
-                          area.reduced (20), Justification::centred, 3);
+                          area.reduced (20), kf::draw::centred, 3);
     }
     else
     {
@@ -319,13 +319,13 @@ void PianoRoll::draw (Pen& g)
                 g.fillRoundedRectangle (badge, 2.0f);
                 const bool extension = label.containsAnyOf ("19") || label.startsWith ("#1") || label == "6";
                 g.setColour (extension ? theme::textSecondary : theme::text);
-                g.drawText (toJuce (label), badge.toNearestInt(), Justification::centred, false);
+                g.drawText (toJuce (label), badge.toNearestInt(), kf::draw::centred, false);
             }
             if (rowHeight >= 11 && r.getWidth() - badgeWidth > 26)
             {
                 g.setColour (hollow ? theme::text : theme::ink);
                 g.setFont (theme::font (jmin (11.0f, rowHeight - 2)));
-                g.drawText (juce::String (harmony::noteName (scale, shown.pitch)), r.withTrimmedRight (badgeWidth).reduced (3, 0).toNearestInt(), Justification::centredLeft, false);
+                g.drawText (juce::String (harmony::noteName (scale, shown.pitch)), r.withTrimmedRight (badgeWidth).reduced (3, 0).toNearestInt(), kf::draw::centredLeft, false);
             }
             if (moving && preview.action == roll::Action::CopyNotes) {}
         }
@@ -477,7 +477,7 @@ void PianoRoll::draw (Pen& g)
                 {
                     g.setColour (theme::text);
                     g.drawText (noteopt::format (kind, v), Rectangle<float> (x + 6.0f, (float) va.getY() + 3.0f, (float) theme::px (40), 14.0f).toNearestInt(),
-                                Justification::topLeft, false);
+                                kf::draw::topLeft, false);
                     lastLabel = x;
                 }
             }
@@ -513,7 +513,7 @@ void PianoRoll::draw (Pen& g)
                     g.fillRoundedRectangle (r, 3.0f);
                     g.setColour (theme::text);
                 }
-                g.drawFittedText (juce::String (art.name), r.toNearestInt().reduced (3, 0), Justification::centredLeft, 1, 0.6f);
+                g.drawFittedText (juce::String (art.name), r.toNearestInt().reduced (3, 0), kf::draw::centredLeft, 1, 0.6f);
             }
         }
     }
@@ -539,7 +539,7 @@ void PianoRoll::draw (Pen& g)
         {
             g.setColour (black ? theme::text : theme::ink);
             g.setFont (theme::font (jmin (11.0f, rowHeight)));
-            g.drawText (juce::String (harmony::noteName (scale, p)), Rectangle<float> (2.0f, y, (float) keyboardWidth() - 6, rowHeight).toNearestInt(), Justification::centredRight, false);
+            g.drawText (juce::String (harmony::noteName (scale, p)), Rectangle<float> (2.0f, y, (float) keyboardWidth() - 6, rowHeight).toNearestInt(), kf::draw::centredRight, false);
         }
     }
     g.restoreState();
@@ -547,9 +547,9 @@ void PianoRoll::draw (Pen& g)
     g.fillRect (0, lanesTop() - velocityHeight() - articulationHeight(), keyboardWidth(), velocityHeight() + articulationHeight());
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawFittedText (laneName() + ui::u8 (" \xe2\x96\xbe"), Rectangle<int> (0, lanesTop() - velocityHeight(), keyboardWidth(), velocityHeight()).reduced (4), Justification::topLeft, 3);
+    g.drawFittedText (laneName() + ui::u8 (" \xe2\x96\xbe"), Rectangle<int> (0, lanesTop() - velocityHeight(), keyboardWidth(), velocityHeight()).reduced (4), kf::draw::topLeft, 3);
     if (articulationHeight() > 0)
-        g.drawText ("Artic.", Rectangle<int> (0, lanesTop() - velocityHeight() - articulationHeight(), keyboardWidth(), articulationHeight()).reduced (4, 0), Justification::centredLeft, false);
+        g.drawText ("Artic.", Rectangle<int> (0, lanesTop() - velocityHeight() - articulationHeight(), keyboardWidth(), articulationHeight()).reduced (4, 0), kf::draw::centredLeft, false);
 
     // The playhead.
     if (c.engine.isPlaying() && clip)

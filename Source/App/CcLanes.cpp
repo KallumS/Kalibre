@@ -79,13 +79,13 @@ void CcLanes::paint (kf::draw::Canvas& canvas)
         auto name = r.withWidth (gutter).reduced (theme::px (4), 2);
         g.setColour (theme::text);
         g.setFont (theme::font (theme::smallPoints, true));
-        g.drawText ("CC " + juce::String (cc) + ui::u8 (" \xe2\x96\xbe"), name.removeFromTop (theme::px (14)), Justification::topLeft, false);
+        g.drawText ("CC " + juce::String (cc) + ui::u8 (" \xe2\x96\xbe"), name.removeFromTop (theme::px (14)), kf::draw::topLeft, false);
         const auto what = controllers::name (cc);
         if (what != "Undefined" && name.getHeight() >= theme::px (12))
         {
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawFittedText (juce::String (what), name, Justification::topLeft, 2, 0.8f);
+            g.drawFittedText (juce::String (what), name, kf::draw::topLeft, 2, 0.8f);
         }
 
         // Its values: each holds until the next.
@@ -136,7 +136,7 @@ void CcLanes::paint (kf::draw::Canvas& canvas)
             g.setFont (theme::font (jmin (theme::bodyPoints, (float) values.getHeight() * 0.6f), true).italicised());
             for (auto& mk : reading.marks)
                 g.drawText (juce::String (mk.mark), Rectangle<float> (xOf (mk.tick) + 1.0f, (float) values.getY(), (float) theme::px (24), (float) values.getHeight()).toNearestInt(),
-                            Justification::centredLeft, false);
+                            kf::draw::centredLeft, false);
         }
         g.restoreState();
     }

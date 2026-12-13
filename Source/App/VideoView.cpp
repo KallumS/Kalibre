@@ -91,7 +91,7 @@ void VideoView::paint (kf::draw::Canvas& canvas)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font());
-        g.drawFittedText (toJuce (note), uikf::area (*this).reduced (20), Justification::centred, 2);
+        g.drawFittedText (toJuce (note), uikf::area (*this).reduced (20), kf::draw::centred, 2);
     }
 }
 

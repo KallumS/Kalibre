@@ -526,11 +526,11 @@ public:
         if (! proc.slot (i).used()) return;
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (band, bandArea, Justification::centredLeft, true);
+        g.drawText (band, bandArea, kf::draw::centredLeft, true);
         if (proc.slot (i).plugin == nullptr)
         {
             g.setColour (theme::warnText);
-            g.drawText ("Missing: passes the sound by", name.getBounds().translated (0, 0), Justification::centredRight, true);
+            g.drawText ("Missing: passes the sound by", name.getBounds().translated (0, 0), kf::draw::centredRight, true);
         }
     }
 
@@ -665,21 +665,21 @@ public:
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         g.drawText (reading.isNotEmpty() ? reading : String ("Plug-ins one after another; each on its band, the mid or the sides."),
-                    readingArea, Justification::centredLeft, true);
+                    readingArea, kf::draw::centredLeft, true);
         // Each column's name, centred over the first row's control.
         if (! rows.isEmpty() && rows[0]->get().proc.slot (0).used())
         {
             g.setFont (theme::font (theme::smallPoints, true));
             auto* carrier = rows[0];
             const auto* row = &carrier->get();
-            auto put = [&] (const char* text, Rectangle<int> under, Justification j = Justification::centredBottom)
+            auto put = [&] (const char* text, Rectangle<int> under, int j = kf::draw::centredBottom)
             {
                 const auto b = under.translated (carrier->getX(), 0);
                 g.drawText (text, Rectangle<int> (b.getCentreX() - 30, headArea.getY(), 60, headArea.getHeight()), j, false);
             };
             put ("Low", row->low.getBounds());
             put ("High", row->high.getBounds());
-            g.drawText ("Band", row->bandArea.translated (carrier->getX(), 0).withY (headArea.getY()).withHeight (headArea.getHeight()), Justification::bottomLeft, false);
+            g.drawText ("Band", row->bandArea.translated (carrier->getX(), 0).withY (headArea.getY()).withHeight (headArea.getHeight()), kf::draw::bottomLeft, false);
             put ("Volume", row->gain.getBounds());
             put ("Pan", row->pan.getBounds());
         }

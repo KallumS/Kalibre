@@ -1,4 +1,5 @@
 #include "ClapFormat.h"
+#include "Draw.h"
 #include "Messages.h"
 
 #include <clap/clap.h>
@@ -879,7 +880,7 @@ public:
         {
             g.fillAll (Colour (0xff1A1D23));
             g.setColour (Colour (0xffB0B6C0));
-            g.drawFittedText ("This plug-in's window can't be shown here.", getLocalBounds(), Justification::centred, 2);
+            g.drawFittedText ("This plug-in's window can't be shown here.", getLocalBounds(), kf::draw::centred, 2);
         }
     }
 

@@ -205,19 +205,19 @@ void StudioPanel::paint (kf::draw::Canvas& canvas)
     {
         g.setColour (text.startsWith ("~") ? theme::textSecondary : theme::text);
         g.setFont (text.startsWith ("~") ? theme::font (theme::smallPoints) : theme::font (theme::bodyPoints, true));
-        g.drawFittedText (text.trimCharactersAtStart ("~"), r, Justification::centredLeft, 2);
+        g.drawFittedText (text.trimCharactersAtStart ("~"), r, kf::draw::centredLeft, 2);
     }
     if (agentsStatus.isNotEmpty())
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawFittedText (agentsStatus, agentsStatusArea, Justification::centredLeft, 2);
+        g.drawFittedText (agentsStatus, agentsStatusArea, kf::draw::centredLeft, 2);
     }
     if (peers.isNotEmpty())
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawFittedText (peers, linkStartStop.getBounds().translated (0, linkStartStop.getHeight()), Justification::centredLeft, 2);
+        g.drawFittedText (peers, linkStartStop.getBounds().translated (0, linkStartStop.getHeight()), kf::draw::centredLeft, 2);
     }
 }
 

@@ -142,7 +142,7 @@ public:
         };
         ab.onClick = [this]
         {
-            if (ModifierKeys::currentModifiers.isPopupMenu()) return;
+            if (kf::ui::modifiersNow().isPopupMenu()) return;
             c.switchAB (id);
         };
         presets.onClick = [this] { presetMenu(); };
@@ -406,7 +406,7 @@ public:
         if (d)
         {
             const char* roles[] { "MIDI effect", "Instrument", "Effect" };
-            g.drawFittedText (juce::String (d->plugin.name), header.removeFromTop (header.getHeight() * 3 / 5), Justification::bottomLeft, 1);
+            g.drawFittedText (juce::String (d->plugin.name), header.removeFromTop (header.getHeight() * 3 / 5), kf::draw::bottomLeft, 1);
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
             kf::String sub = kf::String (roles[(int) d->role]) + " " + ui::u8 ("\xc2\xb7") + " " + kf::String (d->plugin.format);
@@ -414,31 +414,31 @@ public:
             // Too small to use (a JSFX drawn at its own size, 0133): where to see it whole.
             if (editor && fitted.scale < 0.6f) sub << " " << ui::u8 ("\xc2\xb7") << " " << ui::u8 ("\xe2\xa7\x89") << " shows it bigger";
             if (const auto* from = c.project.track (d->sidechainFrom)) sub << " " << ui::u8 ("\xc2\xb7") << " sidechain: " << kf::String (from->name);
-            g.drawFittedText (toJuce (sub), header, Justification::topLeft, 1);
+            g.drawFittedText (toJuce (sub), header, kf::draw::topLeft, 1);
             const auto body = getLocalBounds().withTrimmedTop (theme::px (30)).reduced (12);
             if (! d->active)
             {
                 g.setColour (theme::textSecondary);
                 g.setFont (theme::font());
-                g.drawFittedText ("Off: unloaded, settings kept. Switch it on to load it again.", body, Justification::centred, 4);
+                g.drawFittedText ("Off: unloaded, settings kept. Switch it on to load it again.", body, kf::draw::centred, 4);
             }
             else if (! c.engine.instance (id))
             {
                 g.setColour (theme::warnText);
                 g.setFont (theme::font());
-                g.drawFittedText ("This plug-in isn't installed, or didn't load. Its settings are kept.", body, Justification::centred, 4);
+                g.drawFittedText ("This plug-in isn't installed, or didn't load. Its settings are kept.", body, kf::draw::centred, 4);
             }
             else if (d->windowOff && d->plugin.format != "Kalibre")
             {
                 g.setColour (theme::textSecondary);
                 g.setFont (theme::font());
-                g.drawFittedText ("Window off, to save memory: it still plays. Click the eye above to see it.", body, Justification::centred, 4);
+                g.drawFittedText ("Window off, to save memory: it still plays. Click the eye above to see it.", body, kf::draw::centred, 4);
             }
             else if (rack.isFloating (id))
             {
                 g.setColour (theme::textSecondary);
                 g.setFont (theme::font());
-                g.drawFittedText ("In a window of its own. Close that window, or click the window button above, to bring it back.", body, Justification::centred, 4);
+                g.drawFittedText ("In a window of its own. Close that window, or click the window button above, to bring it back.", body, kf::draw::centred, 4);
             }
         }
     }
@@ -973,7 +973,7 @@ public:
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         for (auto* k : { &a, &b, &s3, &amount })
-            g.drawText (k->getTitle(), k->getX(), k->getY() - theme::px (14), k->getWidth(), theme::px (14), Justification::centred, false);
+            g.drawText (k->getTitle(), k->getX(), k->getY() - theme::px (14), k->getWidth(), theme::px (14), kf::draw::centred, false);
     }
 
     // Its shape, drawn under the kind and the targets (0148); a wavetable's
@@ -1084,7 +1084,7 @@ DeviceRack::DeviceRack (Controller& ctrl) : c (ctrl)
     // A click: the track's devices replaced by chance; Shift-click: added to them (0119).
     random.onClick = [this]
     {
-        c.randomDevices (c.focusTrack, (unsigned) Random::getSystemRandom().nextInt (1 << 30) + 1u, ! ModifierKeys::currentModifiers.isShiftDown());
+        c.randomDevices (c.focusTrack, (unsigned) Random::getSystemRandom().nextInt (1 << 30) + 1u, ! kf::ui::modifiersNow().isShiftDown());
     };
     MorphProcessor::choosePlugin = [this] (std::function<void (const PluginRef&)> chosen)
     {
@@ -1409,7 +1409,7 @@ void DeviceRack::paint (Graphics& g)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font());
-        g.drawFittedText ("Choose a track to see its plug-ins.", getLocalBounds(), Justification::centred, 2);
+        g.drawFittedText ("Choose a track to see its plug-ins.", getLocalBounds(), kf::draw::centred, 2);
     }
 }
 

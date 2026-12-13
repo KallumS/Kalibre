@@ -280,4 +280,18 @@ Clipboard& clipboard()
     return appClipboard != nullptr ? *appClipboard : own;
 }
 
+namespace
+{
+std::function<Modifiers()>& modifiersSource()
+{
+    static std::function<Modifiers()> source;
+    return source;
+}
+Modifiers lastModifiers;
+}
+
+void setModifiersSource (std::function<Modifiers()> s) { modifiersSource() = std::move (s); }
+void noteModifiers (Modifiers m) { lastModifiers = m; }
+Modifiers modifiersNow() { return modifiersSource() ? modifiersSource()() : lastModifiers; }
+
 } // namespace kf::ui

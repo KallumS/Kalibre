@@ -550,7 +550,7 @@ void Arrange::paintTool (Pen& g)
                 g.fillPath (arrow);
                 g.setFont (theme::font (theme::smallPoints));
                 g.drawText (juce::String ("Bar ") + juce::String (c.project.tempo.formatBarBeat (d.downTick)) + ui::u8 (" \xe2\x86\x92 here"),
-                            Rectangle<float> (to + 4, y + 4, 160, 16).toNearestInt(), Justification::centredLeft, false);
+                            Rectangle<float> (to + 4, y + 4, 160, 16).toNearestInt(), kf::draw::centredLeft, false);
             }
         }
     }

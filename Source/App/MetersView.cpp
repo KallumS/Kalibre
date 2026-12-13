@@ -73,7 +73,7 @@ void MetersView::panel (Pen& g, Rectangle<float> r, const juce::String& title)
     g.fillRoundedRectangle (r, 5.0f);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints, true));
-    g.drawText (title, r.reduced (8, 4).removeFromTop (16), Justification::topLeft, false);
+    g.drawText (title, r.reduced (8, 4).removeFromTop (16), kf::draw::topLeft, false);
 }
 
 void MetersView::paint (kf::draw::Canvas& canvas)
@@ -107,7 +107,7 @@ void MetersView::drawSpectrum (Pen& g, Rectangle<float> r)
         g.setColour (theme::lane);
         g.drawVerticalLine ((int) x, area.getY(), area.getBottom());
         g.setColour (theme::textSecondary);
-        g.drawText (hz >= 1000 ? ui::number (hz / 1000.0, 0) + "k" : juce::String ((int) hz), (int) x - 14, (int) area.getBottom(), 28, 12, Justification::centred, false);
+        g.drawText (hz >= 1000 ? ui::number (hz / 1000.0, 0) + "k" : juce::String ((int) hz), (int) x - 14, (int) area.getBottom(), 28, 12, kf::draw::centred, false);
     }
     if (spectrum.empty()) return;
     auto yOf = [&] (float db) { return area.getBottom() - jlimit (0.0f, 1.0f, (db + 90.0f) / 90.0f) * area.getHeight(); };
@@ -174,8 +174,8 @@ void MetersView::drawPhase (Pen& g, Rectangle<float> r)
     g.fillRect (x - 2, bar.getY(), 4.0f, bar.getHeight());
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawText ("-1", bar.translated (0, -14), Justification::centredLeft, false);
-    g.drawText ("+1", bar.translated (0, -14), Justification::centredRight, false);
+    g.drawText ("-1", bar.translated (0, -14), kf::draw::centredLeft, false);
+    g.drawText ("+1", bar.translated (0, -14), kf::draw::centredRight, false);
 }
 
 void MetersView::drawTuner (Pen& g, Rectangle<float> r)
@@ -187,18 +187,18 @@ void MetersView::drawTuner (Pen& g, Rectangle<float> r)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font());
-        g.drawFittedText ("Play a single note into the chosen track (arm it to hear its input).", area.toNearestInt(), Justification::centred, 3);
+        g.drawFittedText ("Play a single note into the chosen track (arm it to hear its input).", area.toNearestInt(), kf::draw::centred, 3);
         return;
     }
     const bool inTune = std::abs (tunerCents) < 3.0;
     g.setColour (theme::text);
     g.setFont (theme::font (theme::bodyPoints * 2.4f, true));
     const auto name = MidiMessage::getMidiNoteName (tunerNote, true, true, notes::middleCOctave);
-    g.drawText (name, area.removeFromTop (area.getHeight() * 0.5f), Justification::centred, false);
+    g.drawText (name, area.removeFromTop (area.getHeight() * 0.5f), kf::draw::centred, false);
     g.setFont (theme::font (theme::smallPoints));
     g.setColour (theme::textSecondary);
     g.drawText (juce::String (tunerHz, 1) + " Hz  " + ui::u8 ("\xc2\xb7") + "  " + (tunerCents >= 0 ? "+" : "") + ui::number (tunerCents, 0) + " cents",
-                area.removeFromBottom (16), Justification::centred, false);
+                area.removeFromBottom (16), kf::draw::centred, false);
     // The needle: -50 to +50 cents; in tune is lit.
     auto scale = area.reduced (area.getWidth() * 0.08f, area.getHeight() * 0.25f);
     g.setColour (theme::lane);

@@ -509,4 +509,12 @@ struct Clipboard
 void setClipboard (Clipboard*);   // the app's; nullptr: Kalibre's own
 Clipboard& clipboard();
 
+// The modifier keys and mouse buttons held now (JUCE's
+// ModifierKeys::currentModifiers): what the app's source says while JUCE's
+// windows carry the views (it asks JUCE), else what a window of Kalibre's own
+// was last told with an event.
+Modifiers modifiersNow();
+void setModifiersSource (std::function<Modifiers()>);   // the app's; none: Kalibre's own
+void noteModifiers (Modifiers);
+
 } // namespace kf::ui

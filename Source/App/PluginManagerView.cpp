@@ -367,7 +367,7 @@ void PluginManagerView::paintListBoxItem (int row, Pen& g, int w, int h, bool se
         if (i == 4) col = r.on ? theme::textSecondary : r.reason == PluginManager::Reason::TurnedOff ? theme::text : theme::warnText;
         g.setColour (col);
         g.setFont (theme::font (i == 5 ? theme::smallPoints : theme::bodyPoints, i == 4 && ! r.on));
-        g.drawText (toJuce (cells[i]), x[(size_t) i] + 8, 0, x[(size_t) i + 1] - x[(size_t) i] - 12, h, Justification::centredLeft, true);
+        g.drawText (toJuce (cells[i]), x[(size_t) i] + 8, 0, x[(size_t) i + 1] - x[(size_t) i] - 12, h, kf::draw::centredLeft, true);
     }
 }
 
@@ -412,7 +412,7 @@ void PluginManagerView::paint (kf::draw::Canvas& canvas)
     }
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawFittedText (toJuce (info), infoArea, Justification::centredLeft, 2);
+    g.drawFittedText (toJuce (info), infoArea, kf::draw::centredLeft, 2);
 
     // The column heads: click one to sort by it.
     g.setColour (theme::sunken);
@@ -423,7 +423,7 @@ void PluginManagerView::paint (kf::draw::Canvas& canvas)
     {
         const auto cell = Rectangle<int> (headerArea.getX() + x[(size_t) i] + 8, headerArea.getY(), x[(size_t) i + 1] - x[(size_t) i] - 12, headerArea.getHeight());
         g.setColour (sortColumn == i ? theme::text : theme::textSecondary);
-        g.drawText (juce::String (columnNames[i]) + (sortColumn == i ? ui::u8 (sortUp ? " \xe2\x96\xb4" : " \xe2\x96\xbe") : juce::String()), cell, Justification::centredLeft, true);
+        g.drawText (juce::String (columnNames[i]) + (sortColumn == i ? ui::u8 (sortUp ? " \xe2\x96\xb4" : " \xe2\x96\xbe") : juce::String()), cell, kf::draw::centredLeft, true);
     }
     g.setColour (theme::rule);
     g.fillRect (headerArea.getX(), headerArea.getBottom() - 1, headerArea.getWidth(), 1);

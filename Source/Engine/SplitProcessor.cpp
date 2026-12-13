@@ -421,7 +421,7 @@ public:
             button->onClick = [this, i, filled]
             {
                 if (! filled) { choose (i); return; }
-                if (ModifierKeys::currentModifiers.isPopupMenu()) { slotMenu (i); return; }
+                if (kf::ui::modifiersNow().isPopupMenu()) { slotMenu (i); return; }
                 proc.showWindow (b, i);
             };
             jucePart.add (*button);
@@ -458,10 +458,10 @@ public:
         g.setColour (theme::text);
         g.setFont (theme::font (theme::bodyPoints, true));
         auto r = uikf::area (*this).reduced (8, 6);
-        g.drawText (proc.partName (b), r.removeFromTop (18), Justification::centredLeft, false);
+        g.drawText (proc.partName (b), r.removeFromTop (18), kf::draw::centredLeft, false);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (proc.partDetail (b), r.removeFromTop (14), Justification::centredLeft, true);
+        g.drawText (proc.partDetail (b), r.removeFromTop (14), kf::draw::centredLeft, true);
     }
 
     void resized() override

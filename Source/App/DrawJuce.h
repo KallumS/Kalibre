@@ -85,19 +85,19 @@ public:
     void fillPath (const juce::Path& p) { canvas.fillPath (pathOf (p)); }
     void strokePath (const juce::Path&, const juce::PathStrokeType&);
 
-    void drawText (const juce::String& t, juce::Rectangle<int> r, juce::Justification j, bool ellipsis = true) { drawText (t, r.toFloat(), j, ellipsis); }
-    void drawText (const juce::String& t, int x, int y, int w, int h, juce::Justification j, bool ellipsis = true) { drawText (t, juce::Rectangle<int> (x, y, w, h), j, ellipsis); }
-    void drawText (const juce::String& t, juce::Rectangle<float> r, juce::Justification j, bool ellipsis = true)
+    void drawText (const juce::String& t, juce::Rectangle<int> r, int justify, bool ellipsis = true) { drawText (t, r.toFloat(), justify, ellipsis); }
+    void drawText (const juce::String& t, int x, int y, int w, int h, int justify, bool ellipsis = true) { drawText (t, juce::Rectangle<int> (x, y, w, h), justify, ellipsis); }
+    void drawText (const juce::String& t, juce::Rectangle<float> r, int justify, bool ellipsis = true)
     {
-        canvas.drawText (kf::String (t.toStdString()), rect (r), j.getFlags(), ellipsis);
+        canvas.drawText (kf::String (t.toStdString()), rect (r), justify, ellipsis);
     }
-    void drawFittedText (const juce::String& t, juce::Rectangle<int> r, juce::Justification j, int maxLines, float minScale = 0.0f)
+    void drawFittedText (const juce::String& t, juce::Rectangle<int> r, int justify, int maxLines, float minScale = 0.0f)
     {
-        canvas.drawFittedText (kf::String (t.toStdString()), rect (r.toFloat()), j.getFlags(), maxLines, minScale);
+        canvas.drawFittedText (kf::String (t.toStdString()), rect (r.toFloat()), justify, maxLines, minScale);
     }
-    void drawFittedText (const juce::String& t, int x, int y, int w, int h, juce::Justification j, int maxLines, float minScale = 0.0f)
+    void drawFittedText (const juce::String& t, int x, int y, int w, int h, int justify, int maxLines, float minScale = 0.0f)
     {
-        drawFittedText (t, juce::Rectangle<int> (x, y, w, h), j, maxLines, minScale);
+        drawFittedText (t, juce::Rectangle<int> (x, y, w, h), justify, maxLines, minScale);
     }
 
     void saveState() { canvas.save(); fonts.push_back (fonts.back()); }

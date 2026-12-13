@@ -39,10 +39,10 @@ void KeysPanel::paintListBoxItem (int row, Pen& g, int w, int h, bool selected)
     if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
     g.setColour (theme::text);
     g.setFont (theme::font());
-    g.drawText (toJuce (c.name), 8, 0, w - 90, h, Justification::centredLeft, true);
+    g.drawText (toJuce (c.name), 8, 0, w - 90, h, kf::draw::centredLeft, true);
     g.setColour (row == capturing ? theme::text : theme::textSecondary);
     const auto key = row == capturing ? kf::String ("Press a key") + ui::u8 ("\xe2\x80\xa6") : keys.textFor (c.id);
-    g.drawText (key.isEmpty() ? ui::u8 ("\xe2\x80\x94") : toJuce (key), w - 88, 0, 80, h, Justification::centredRight, false);
+    g.drawText (key.isEmpty() ? ui::u8 ("\xe2\x80\x94") : toJuce (key), w - 88, 0, 80, h, kf::draw::centredRight, false);
 }
 
 void KeysPanel::listBoxItemClicked (int row, const uikf::Event&)
@@ -72,7 +72,7 @@ void KeysPanel::paint (kf::draw::Canvas& canvas)
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     g.drawFittedText ("Click a command, then press its new key. Esc leaves it; Delete takes its key away.",
-                      uikf::area (*this).removeFromTop (theme::px (34)), Justification::topLeft, 2);
+                      uikf::area (*this).removeFromTop (theme::px (34)), kf::draw::topLeft, 2);
 }
 
 void KeysPanel::resized()

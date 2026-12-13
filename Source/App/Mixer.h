@@ -67,7 +67,7 @@ private:
     juce::Range<int> lastSeen;
     bool inSight (const Strip&) const;
     void rebuild();
-    void choose (Id, const juce::ModifierKeys&);
+    void choose (Id, kf::ui::Modifiers);
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void timerCallback() override;
     uikf::JuceChildren jucePart { *this };
