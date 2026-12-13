@@ -210,6 +210,7 @@ public:
     kf::draw::Font textBoxFont() override;
     TextBoxColours textBoxColours() override;
     kf::draw::Point tipSize (const kf::String&) override;
+    kf::ui::QuestionStyle questionStyle() override;
     void drawTip (kf::draw::Canvas&, const kf::String&, kf::draw::Rect) override;
     void useThemeColours();   // the theme's colours for everything JUCE draws (0132)
 
@@ -523,7 +524,7 @@ void setHost (juce::Component*);
 juce::Component* host();
 // Questions are shown near the top, just under this (the top bar), across the
 // middle; plug-ins' windows step aside meanwhile, in the rack and their own.
-void present (juce::AlertWindow*, juce::ModalComponentManager::Callback*, bool deleteWhenDismissed);
+void present (juce::Component*, juce::ModalComponentManager::Callback*, bool deleteWhenDismissed);
 void setQuestionsBelow (juce::Component*);
 juce::Rectangle<int> questionBounds (juce::Rectangle<int> host, juce::Rectangle<int> above, juce::Rectangle<int> question);
 } // namespace kal::ui

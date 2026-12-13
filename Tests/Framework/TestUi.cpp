@@ -681,3 +681,43 @@ TEST ("ui (0197, layer 5): a text box keeps to its restrictions, its words are f
     CHECK (! box.takesTyping());
     box.setPeer (nullptr);
 }
+
+#include "QuestionView.h"
+
+TEST ("ui (0197, layer 6): a question's window of Kalibre's own answers once, with what was typed, chosen and ticked, by its buttons, its keys or the question's closer")
+{
+    using kf::ui::Question;
+    Question q ("Give To", "The tracks to give the notes to.");
+    q.addText ("name", "Strings").addChoice ("Scale", { "Major", "Minor" }, "Scale", 0).addTick ("Keep", false)
+     .addTicks ("Tracks", { "Violins", "Violas", "Cellos" }, 3, 300)
+     .addButton ("Give", 1, Question::Key::returnKey).addButton ("Cancel", 0, Question::Key::escapeKey);
+    kf::ui::QuestionView w (q, 1440, 900);
+    CHECK_EQ (w.buttonCount(), 2);
+    CHECK (w.firstTextBox() == w.textBox ("name"));
+    CHECK (w.textBox ("none") == nullptr);
+    std::vector<int> answers;
+    w.onAnswer = [&] (int r) { answers.push_back (r); };
+    w.textBox ("name")->setText ("Low Strings", false);
+    w.choice ("Scale")->setSelectedItemIndex (1, kf::ui::ComboBox::Notify::none);
+    w.tick ("Keep")->setToggleState (true, false);
+    const auto a = w.answered();
+    CHECK_EQ (a.text ("name"), kf::String ("Low Strings"));
+    CHECK_EQ (a.chosen ("Scale"), 1);
+    CHECK (a.ticked ("Keep"));
+    CHECK_EQ (q.text ("name"), kf::String ("Strings"));   // the question asked is untouched
+
+    // Escape: its button's key, answered once however often it's told.
+    CHECK (w.keyPressed (kf::ui::Key (kf::ui::Key::escape)));
+    kf::messages::runDispatchLoopUntil (50);   // a button clicked by its key is clicked a moment later, as JUCE's
+    w.answer (5);
+    w.question().closer() (6);
+    CHECK (answers == std::vector<int> { 0 });
+    CHECK (w.isAnswered());
+
+    // A panel's own button closes it, through the question's closer.
+    kf::ui::QuestionView v (q, 1440, 900);
+    int got = -1;
+    v.onAnswer = [&] (int r) { got = r; };
+    q.closer() (7);
+    CHECK_EQ (got, 7);
+}

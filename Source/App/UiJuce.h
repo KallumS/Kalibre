@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "QuestionView.h"
 #include "DrawJuce.h"
 #include "FilePanel.h"
 #include "Menu.h"
@@ -248,13 +249,16 @@ void showAt (const kf::ui::Menu&, juce::Rectangle<int> screenArea, Answer = {});
 void showAtPointer (const kf::ui::Menu&, juce::Component* over, Answer = {}); // at the pointer, in this one's look
 bool ownMenus();   // KALIBRE_OWN_MENUS=on: each system's own
 
-// Questions (0197, layer 3): Kalibre's own, asked inside the main window as
-// JUCE's AlertWindow (ui::present). The answer is the button's number and the
+// Questions (0197, layer 3): Kalibre's own, asked inside the main window
+// (ui::present), in a window of Kalibre's own since layer 6 (kf::ui::QuestionView,
+// laid out as JUCE's AlertWindow was). The answer is the button's number and the
 // question as it was left: what was typed, chosen and ticked.
 using Answered = std::function<void (int, const kf::ui::Question&)>;
 void ask (const kf::ui::Question&, Answered = {});
-// JUCE's window for a question, not shown (renders and tests); it owns what it holds.
+// JUCE's window for the same question, not shown (the parity tests); it owns what it holds.
 std::unique_ptr<juce::AlertWindow> toJuce (const kf::ui::Question&);
+// The question asked over this window now, Kalibre's own (0197 layer 6), or none.
+kf::ui::QuestionView* askedIn (juce::Component& host);
 
 // File panels (layer 3): the system's own Open and Save panels, asked for
 // Kalibre's FilePanel. Kept by what asks (a member, as JUCE's FileChooser

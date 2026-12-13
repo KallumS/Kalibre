@@ -510,21 +510,17 @@ TEST ("export: Export the Mix asks first, with Record the Tail and Export the Se
         MainComponent w (c);
         w.setSize (1440, 900);
         w.exportAudio (false);
-        AlertWindow* asked = nullptr;
-        for (auto* ch : w.getChildren()) if (auto* a = dynamic_cast<AlertWindow*> (ch)) asked = a;
+        auto* asked = uikf::askedIn (w);
         CHECK (asked != nullptr);
         if (asked)
         {
-            CHECK_EQ (asked->getName(), String ("Export the Mix"));
-            StringArray ticks;
-            for (int i = 0; i < asked->getNumCustomComponents(); ++i)
-                if (auto* b = dynamic_cast<ToggleButton*> (asked->getCustomComponent (i))) ticks.add (b->getButtonText());
-            CHECK (ticks.contains ("Record the Tail"));
-            CHECK (ticks.contains ("Export the Second Pass"));
-            asked->exitModalState (0);   // Cancel: nothing exported, nothing asked after
+            CHECK_EQ (toJuce (asked->question().title), String ("Export the Mix"));
+            CHECK (asked->tick ("Record the Tail") != nullptr);
+            CHECK (asked->tick ("Export the Second Pass") != nullptr);
+            asked->answer (0);   // Cancel: nothing exported, nothing asked after
         }
         // The question is let go of on the message loop: a busy machine (the Mac on CI) takes longer.
-        auto asking = [&w] { for (auto* ch : w.getChildren()) if (dynamic_cast<AlertWindow*> (ch)) return true; return false; };
+        auto asking = [&w] { return uikf::askedIn (w) != nullptr; };
         for (int i = 0; i < 100 && asking(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
         CHECK (! asking());
     }
@@ -554,16 +550,12 @@ TEST ("export: File > Export... is one item; its window holds every export, each
         CHECK (! items.contains ("Clean Up MusicXML's Timing"));
         CHECK (items.contains (ui::u8 ("Import\xe2\x80\xa6")));   // the imports have a window of their own too (0189)
 
-        auto asked = [&w]() -> AlertWindow*
-        {
-            for (auto* ch : w.getChildren()) if (auto* a = dynamic_cast<AlertWindow*> (ch)) return a;
-            return nullptr;
-        };
+        auto asked = [&w] { return uikf::askedIn (w); };
         w.exportChoices();
         auto* x = asked();
         CHECK (x != nullptr);
         if (x == nullptr) return;
-        CHECK_EQ (x->getName(), String ("Export"));
+        CHECK_EQ (toJuce (x->question().title), String ("Export"));
         StringArray buttons;
         kf::ui::TickBox* clean = nullptr;
         kf::ui::Button* mix = nullptr;
@@ -578,7 +570,7 @@ TEST ("export: File > Export... is one item; its window holds every export, each
             else if (auto* b = dynamic_cast<Button*> (&comp)) buttons.add (b->getButtonText());
             for (auto* ch : comp.getChildren()) walk (*ch);
         };
-        walk (*x);
+        walk (*uikf::componentOf (*x));
         for (auto* want : { "The Mix\xe2\x80\xa6", "For Streaming (-14 LUFS)\xe2\x80\xa6", "For Apple Music (-16 LUFS)\xe2\x80\xa6",
                             "For Broadcast (-23 LUFS)\xe2\x80\xa6", "Every Track\xe2\x80\xa6", "MIDI\xe2\x80\xa6", "MusicXML\xe2\x80\xa6",
                             "A DAWproject\xe2\x80\xa6", "Final Cut XML\xe2\x80\xa6", "Several at Once\xe2\x80\xa6", "The Export Queue\xe2\x80\xa6" })
@@ -598,14 +590,14 @@ TEST ("export: File > Export... is one item; its window holds every export, each
         for (int i = 0; i < 100; ++i)
         {
             MessageManager::getInstance()->runDispatchLoopUntil (20);
-            if (auto* a = asked(); a && a->getName() == "Export the Mix") break;
+            if (auto* a = asked(); a && toJuce (a->question().title) == "Export the Mix") break;
         }
         auto* next = asked();
         CHECK (next != nullptr);
         if (next)
         {
-            CHECK_EQ (next->getName(), String ("Export the Mix"));
-            next->exitModalState (0);
+            CHECK_EQ (toJuce (next->question().title), String ("Export the Mix"));
+            next->answer (0);
         }
         for (int i = 0; i < 100 && asked(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
         CHECK (asked() == nullptr);
@@ -634,16 +626,12 @@ TEST ("import: File > Import... is one item; its window holds every import, DAWp
         CHECK_EQ (imports, 1);
         CHECK (items.contains ("Remove the Video"));   // not an import: it stays
 
-        auto asked = [&w]() -> AlertWindow*
-        {
-            for (auto* ch : w.getChildren()) if (auto* a = dynamic_cast<AlertWindow*> (ch)) return a;
-            return nullptr;
-        };
+        auto asked = [&w] { return uikf::askedIn (w); };
         w.importChoices();
         auto* x = asked();
         CHECK (x != nullptr);
         if (x == nullptr) return;
-        CHECK_EQ (x->getName(), String ("Import"));
+        CHECK_EQ (toJuce (x->question().title), String ("Import"));
         StringArray buttons;
         kf::ui::TickBox* off = nullptr;
         kf::ui::Button* tracks = nullptr;
@@ -658,7 +646,7 @@ TEST ("import: File > Import... is one item; its window holds every import, DAWp
             else if (auto* b = dynamic_cast<Button*> (&comp)) buttons.add (b->getButtonText());
             for (auto* ch : comp.getChildren()) walk (*ch);
         };
-        walk (*x);
+        walk (*uikf::componentOf (*x));
         for (auto* want : { "Audio or MIDI\xe2\x80\xa6", "MusicXML\xe2\x80\xa6", "A DAWproject as a New Song\xe2\x80\xa6",
                             "Final Cut XML\xe2\x80\xa6", "DAWproject Tracks\xe2\x80\xa6", "Video\xe2\x80\xa6", "Cancel" })
             CHECK (buttons.contains (ui::u8 (want)));
@@ -674,7 +662,7 @@ TEST ("import: File > Import... is one item; its window holds every import, DAWp
             CHECK_EQ (c.importTurnedOff, ! was);
             off->setToggleState (was, true);
         }
-        x->exitModalState (0);
+        x->answer (0);
         for (int i = 0; i < 100 && asked(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
         CHECK (asked() == nullptr);
     }

@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Every question Kalibre asks (Save the changes?, Rename the Section, the
+  Export and Import windows, Split at Transients, the export queue) is in
+  Kalibre's own question window now, in place of JUCE's: laid out to the
+  same pixel, answering Return and Escape as before, the box to type in
+  ready with its words chosen (0197 layer 6).
 - VoiceOver reads Kalibre's own window as it read the old one: the same
   controls, names, values and actions (0197 layer 6; not used by any window yet).
 - Kalibre's own window carries drags (a clip, a list's rows, a plug-in) and

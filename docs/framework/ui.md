@@ -9,20 +9,21 @@ and depends on no one else's framework.
 counted, and JUCE's numbers measured. Layer 2 has begun: Kalibre's own keys,
 mouse and views (`kf::ui`), carried on screen by JUCE's Component; the keys
 (`Keys`, Help > Keys...), the Meters tab and the notation editor are Kalibre's own.
-Layer 3 is done but for what only layer 6 can take: every menu is Kalibre's
-own `kf::ui::Menu`, every question its own `kf::ui::Question`, every file
-panel its own `kf::ui::FilePanel`. Layer 4 has begun: every button is
+Layer 3 is done: every menu is Kalibre's
+own `kf::ui::Menu`, every question its own `kf::ui::Question` (asked in
+Kalibre's own question window, `kf::ui::QuestionView`, since layer 6), every
+file panel its own `kf::ui::FilePanel`. Layer 4 has begun: every button is
 Kalibre's own `kf::ui::Button` (`HouseButton`), every tick box its own
 `kf::ui::TickBox`, every slider and knob its own `kf::ui::Slider`, and
 every list to choose from its own `kf::ui::ComboBox`, drawn by the theme's
-`Look`. Layer 4 is done. Layer 5 is done but for the question window's
-fields (layer 6's, with the window): every box typed into is Kalibre's own
+`Look`. Layer 4 is done. Layer 5 is done: every box typed into is Kalibre's own
 `kf::ui::TextBox` (the search boxes, the delay, the Studio's ports, a
-slider's value, a track's name).
+slider's value, a track's name, a question's fields).
 **Code:** `Source/Framework/Ui.*`, `Source/Framework/Menu.*`,
 `Source/Framework/Question.*`, `Source/Framework/FilePanel.h`,
 `Source/Framework/Controls.*`, `Source/Framework/TextBox.*`,
-`Source/Framework/Window.*`, `Source/Framework/WindowMac.*` (no JUCE),
+`Source/Framework/Window.*`, `Source/Framework/WindowMac.*`,
+`Source/Framework/QuestionView.*` (no JUCE),
 `Source/App/UiJuce.*` (the bridge to JUCE's windows), `Source/App/MenusMac.mm`
 (the Mac's own menus); the counting in `tools/juce_uses.py --ui`, the measures in
 `tools/Bench.cpp` (`uiTimes`) · **Tests:** `Tests/Framework/TestUi.cpp`,
@@ -73,7 +74,8 @@ Layer 2 gives the views their own kind (`kf::ui`):
   from, a tick, a list of ticks that scrolls, a list of lines read through, a
   block of words, a panel of Kalibre's own) and its buttons (one taking
   Return, one Escape, any greyed). `uikf::ask` asks it inside the main
-  window (0002), today as JUCE's `AlertWindow` built from it, and answers
+  window (0002), in Kalibre's own question window (`kf::ui::QuestionView`,
+  layer 6), and answers
   with the button's number and the question as it was left: what was typed,
   chosen and ticked. Every question in Kalibre is one.
 - `kf::ui::FilePanel` (layer 3, `Source/Framework/FilePanel.h`): an Open or
@@ -282,6 +284,21 @@ Layer 2 gives the views their own kind (`kf::ui`):
   rows and those chosen), and told of changes (value, title, chosen
   words and rows, layout, the keys). Nothing uses it yet (layer 7 switches
   windows over).
+- `kf::ui::QuestionView` (layer 6, `Source/Framework/QuestionView.*`): a
+  question's window, Kalibre's own, in place of JUCE's `AlertWindow`: laid
+  out by `AlertWindow::updateLayout`'s sums (its width from the words, the
+  title and words broken into lines, balanced when there are more than
+  expected; each field below with its label above it; more words in a box
+  of their own; the buttons centred along the bottom, as wide as their
+  words), drawn as `LookAndFeel_V4::drawAlertBox` drew it, in the look's
+  colours and JUCE's alert fonts (`Look::questionStyle`). Its fields are
+  Kalibre's own text boxes, lists, ticks and scrolled lists. A button's key
+  clicks it, Escape answers 0 when no button takes it, Return clicks the
+  only button; dragged by its background, kept inside its parent.
+  `answered()` is the question as it's left. `uikf::ask` shows it over the
+  main window as it showed JUCE's (`ui::present`: plug-ins step aside, the
+  rest waits for the answer, the first box to type in ready with its words
+  chosen, 0133); `uikf::askedIn` finds it (tests, renders).
 
 ## How to use it
 
@@ -506,7 +523,9 @@ they moved.
 | Escape ends a drag; the target told it left; nothing dropped | core test "window (0197, layer 6): a drag within the window goes where JUCE's DragAndDropContainer takes it..." | JUCE's DragImageComponent::keyPressed, read | passes |
 | Files from the system: the first interested view up from the pointer, entered, moved, left, the drop a moment later | core test "window (0197, layer 6): files dragged in from the system..."; app test "ui (0197, layer 6): files dragged from the Finder onto a window of Kalibre's own on the Mac..." | JUCE's ComponentPeer::handleDragMove and its Mac peer, read | passes |
 | The Mac's screen reader finds the same controls, in the same order, saying the same: roles, titles, labels, help, values, greyed, what each can do, a list's rows and the chosen one; and pressing, stepping, typing and choosing a row do the same | app test "ui (0197, layer 6): the Mac's screen reader finds a window of Kalibre's own as it found JUCE's..." | JUCE's AccessibilityHandler and its Mac elements, side by side | 24 controls identical, before and after |
-| Not yet in the Mac's own window | the question window | JUCE's | still JUCE's: nothing uses the window yet |
+| A question's window is laid out as JUCE's AlertWindow: its size, every field, label and button in the same place | app test "ui (0197, layer 6): a question's window of Kalibre's own is laid out as JUCE's AlertWindow was, part for part" (four questions: fields, title only, one box, a panel with words, lines and ticks) | `AlertWindow::updateLayout` | identical, to the pixel |
+| A question's keys: a button's own key, Escape with none, Return with one button, other keys passed on; drawn the same | app test "ui (0197, layer 6): a question's window of Kalibre's own answers Return, Escape and its buttons' keys as JUCE's AlertWindow did..." (each key sent to both) | `AlertWindow::keyPressed`, `drawAlertBox` | 9 keys answered the same; 0 pixels apart (fields), 32 of 162,900 (more words: a line breaks a pixel apart) |
+| A question's first box ready, its words chosen, typing replaces them and no key reaches the shortcuts (the UAT, 0133) | app test "ui (0197, layer 6): a question's window of Kalibre's own has its field ready..." | `ui::present` with JUCE's | passes |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
 ## Measures
@@ -533,8 +552,10 @@ never saw `HouseButton` (222 uses in 39 files), which was JUCE's
 until layer 5). With every list Kalibre's own: see the 0197 record. With
 every box typed into Kalibre's own (layer 5): text 23 uses in 2 files
 (`Theme.*`: JUCE's `TextEditor` colour ids the look reads, and the
-question window's own fields, which go with it in layer 6); a character
-typed 0.078 ms, JUCE's 0.102 ms.
+question window's own fields, which went with it in layer 6); a character
+typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
+(layer 6), JUCE's `AlertWindow` is used only by the parity tests
+(`uikf::toJuce` of a question) and the theme's colours for it.
 
 ## History
 
@@ -560,7 +581,9 @@ typed 0.078 ms, JUCE's 0.102 ms.
   event; then the Mac's half, `kf::ui::MacWindow`, and the Mac's own
   drawing, `kf::draw::MacCanvas`. And the carrier's `hitTest` follows
   JUCE's for a view that lets clicks through (a track's name had caught
-  them since layer 5).
+  them since layer 5). Then the tip, drag and drop, and VoiceOver in the
+  window; then Kalibre's own question window, `kf::ui::QuestionView`,
+  asking every question in Kalibre in place of JUCE's `AlertWindow`.
 - 13 December 2026: layer 5: `kf::ui::TextBox` (JUCE's `TextEditor`'s
   rules for a line), `kf::ui::TextInput` (the system's typing and a screen
   reader through the carrier), `kf::ui::clipboard()`, `kf::draw::Measurer`

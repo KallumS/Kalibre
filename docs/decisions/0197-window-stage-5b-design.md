@@ -381,5 +381,17 @@ for the music (0002). Only what makes it.
   files from the Finder as JUCE's peer took them. Then VoiceOver: an
   NSAccessibilityElement per view, found and read as JUCE's were (24
   controls identical side by side, and the same after a screen reader
-  presses, steps, types and chooses a row). Next: the question window;
-  then Windows and Linux.
+  presses, steps, types and chooses a row).
+- 13 December 2026, layer 6, the question window: `kf::ui::QuestionView`,
+  Kalibre's own, asks every question in Kalibre in place of JUCE's
+  `AlertWindow` (whose last tick boxes and text boxes go with it, ending
+  layers 3 and 5). Laid out by `AlertWindow::updateLayout`'s sums, side by
+  side with JUCE's for four questions: the same size and every part in
+  the same place, to the pixel (JUCE rounds halves to even; so does it).
+  Each of nine keys answered as JUCE's answered it; drawn 0 pixels apart,
+  and 32 of 162,900 where more words are broken into lines. Its words in
+  a box as the theme drew JUCE's (JUCE meant them see-through; the theme's
+  box showed anyway, so it stays as the musician knows it). The UAT's rule
+  (0133) held: the first box ready, its words chosen, "Verse" typed through
+  the window replacing them. The guide's renders of questions draw it.
+  Next: Windows and Linux.

@@ -1019,12 +1019,61 @@ struct Answering : public ModalComponentManager::Callback
     Component::SafePointer<Component> window;
     Answered answer;
 };
+
+// Kalibre's own question window (0197 layer 6), carried over the main window as
+// JUCE's AlertWindow was: laid out for the screen it's on, as JUCE's was.
+struct KeptQuestion { std::unique_ptr<kf::ui::QuestionView> asked; };
+struct QuestionCarrier : private KeptQuestion, public JuceView
+{
+    QuestionCarrier (const kf::ui::Question& q, juce::Rectangle<int> screen)
+        : KeptQuestion { std::make_unique<kf::ui::QuestionView> (q, (float) screen.getWidth(), (float) screen.getHeight()) },
+          JuceView (*KeptQuestion::asked)
+    {
+        setName (kal::toJuce (q.title));
+        setBounds (uikf::toJuce (KeptQuestion::asked->bounds()));
+        KeptQuestion::asked->onAnswer = [this] (int r) { exitModalState (r); };
+    }
+    kf::ui::QuestionView& question() { return *KeptQuestion::asked; }
+};
+
+struct AnsweringOwn : public ModalComponentManager::Callback
+{
+    AnsweringOwn (QuestionCarrier& w, Answered a) : window (&w), answer (std::move (a)) {}
+    void modalStateFinished (int r) override
+    {
+        auto* w = static_cast<QuestionCarrier*> (window.getComponent());
+        const auto answered = w != nullptr ? w->question().answered() : kf::ui::Question();
+        if (answer) answer (r, answered);
+    }
+    Component::SafePointer<Component> window;
+    Answered answer;
+};
+
+juce::Rectangle<int> questionScreen()
+{
+    if (auto* d = Desktop::getInstance().getDisplays().getPrimaryDisplay()) return d->userArea;
+    if (auto* h = ui::host()) return h->getLocalBounds();
+    return { 0, 0, 1440, 900 };
+}
 } // namespace
 
 void ask (const kf::ui::Question& q, Answered answer)
 {
-    auto* w = new QuestionWindow (q);
-    ui::present (w, new Answering (*w, std::move (answer)), true);
+    auto* w = new QuestionCarrier (q, questionScreen());
+    ui::present (w, new AnsweringOwn (*w, std::move (answer)), true);
+    // A field to type in is ready, its words chosen, so typing replaces them (0133).
+    if (auto* t = w->question().firstTextBox(); t != nullptr && t->isShowing())
+    {
+        t->grabKeyboardFocus();
+        t->selectAll();
+    }
+}
+
+kf::ui::QuestionView* askedIn (juce::Component& host)
+{
+    for (auto* ch : host.getChildren())
+        if (auto* own = dynamic_cast<QuestionCarrier*> (ch)) return &own->question();
+    return nullptr;
 }
 
 std::unique_ptr<juce::AlertWindow> toJuce (const kf::ui::Question& q)

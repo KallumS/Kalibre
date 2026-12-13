@@ -484,16 +484,14 @@ TEST ("ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow bui
         int result = -1;
         kf::ui::Question answered;
         uikf::ask (q, [&] (int r, const kf::ui::Question& a) { result = r; answered = a; });
-        AlertWindow* asked = nullptr;
-        for (auto* ch : w.getChildren()) if (auto* a = dynamic_cast<AlertWindow*> (ch)) asked = a;
+        auto* asked = uikf::askedIn (w);
         CHECK (asked != nullptr);
         if (asked != nullptr)
         {
-            asked->getTextEditor ("ms")->setText ("-40");
-            asked->getComboBoxComponent ("Scale")->setSelectedItemIndex (1);
-            for (int i = 0; i < asked->getNumCustomComponents(); ++i)
-                if (auto* b = dynamic_cast<ToggleButton*> (asked->getCustomComponent (i))) b->setToggleState (true, dontSendNotification);
-            asked->exitModalState (1);
+            asked->textBox ("ms")->setText ("-40");
+            asked->choice ("Scale")->setSelectedItemIndex (1);
+            asked->tick ("Tail")->setToggleState (true, false);
+            asked->answer (1);
         }
         for (int i = 0; i < 100 && result < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
         CHECK_EQ (result, 1);
@@ -2704,6 +2702,216 @@ TEST ("ui (0197, layer 6): a drag in a window of Kalibre's own is told to the vi
             break;
         }
     window.removeFromDesktop();
+}
+
+// The UAT of 23 November (0133): Rename the Section opened, "Verse" was typed,
+// and its letters went to the window's shortcuts. In Kalibre's own window too,
+// the field is ready and its words chosen; typing replaces them.
+TEST ("ui (0197, layer 6): a question's window of Kalibre's own has its field ready, its words chosen, so typing replaces them and no key reaches the shortcuts (0133)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        StandInWindow host;   // no window shown, none takes the keys from the musician's apps
+        host.setBounds (0, 0, 1000, 700);
+        host.addToDesktop (0);
+        host.setVisible (true);
+        ui::setHost (&host);
+        kf::ui::Question q ("Rename the Section", {});
+        q.addText ("name", "Section 1").addButton ("Rename", 1, kf::ui::Question::Key::returnKey).addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+        int result = -1;
+        String typed;
+        uikf::ask (q, [&] (int r, const kf::ui::Question& a) { result = r; typed = toJuce (a.text ("name")); });
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        auto* asked = uikf::askedIn (host);
+        CHECK (asked != nullptr);
+        if (asked != nullptr)
+        {
+            auto* field = asked->firstTextBox();
+            CHECK (field != nullptr && field->hasKeyboardFocus());
+            CHECK_EQ (toJuce (field->getHighlightedText()), String ("Section 1"));
+            // Typed as the system types: through the window's peer, to what has the keys.
+            auto* peer = host.getPeer();
+            for (auto ch : String ("Verse"))
+                peer->handleKeyPress (KeyPress ((int) ch, {}, ch));
+            peer->handleKeyPress (KeyPress (KeyPress::returnKey));
+            for (int i = 0; i < 100 && result < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+            CHECK_EQ (result, 1);
+            CHECK_EQ (typed, String ("Verse"));
+        }
+        for (int i = 0; i < 100 && uikf::askedIn (host) != nullptr; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        CHECK (uikf::askedIn (host) == nullptr);
+        ui::setHost (nullptr);
+        host.removeFromDesktop();
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+// A question's window of Kalibre's own beside JUCE's AlertWindow built for the
+// same question: the window's size, and every part's place.
+TEST ("ui (0197, layer 6): a question's window of Kalibre's own is laid out as JUCE's AlertWindow was, part for part")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        const auto screen = Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;
+        auto panel = std::make_shared<kf::ui::View>();
+        panel->setBounds ({ 0, 0, 380, 90 });
+        std::vector<kf::ui::Question> questions;
+        {
+            kf::ui::Question q ("Track Delay", "Milliseconds. Negative plays the track early.");
+            q.addText ("ms", "12", "Delay").addChoice ("Scale", { "Major", "Minor", "Dorian" }, "Scale", 1).addTick ("Record the Tail", true, 420)
+             .addButton ("OK", 1, kf::ui::Question::Key::returnKey).addButton ("Other", 2).addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+            questions.push_back (q);
+        }
+        {
+            kf::ui::Question q ("Save the changes to this project?", {});
+            q.addButton ("Save", 1, kf::ui::Question::Key::returnKey).addButton ("Don't Save", 2).addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+            questions.push_back (q);
+        }
+        {
+            kf::ui::Question q ("Rename the Section", {});
+            q.addText ("name", "Chorus").addButton ("OK", 1, kf::ui::Question::Key::returnKey).addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+            questions.push_back (q);
+        }
+        {
+            kf::ui::Question q ("Export the Mix", "Every track as it plays now, mixed into one file, from the start of the song to its end, or to the end of the loop if one is set.");
+            q.addView (panel).addWords ("The file is written beside the project, with the song's name, unless another place is chosen; a mix already there is kept, and this one numbered after it.")
+             .addLines ({ "One", "Two", "Three", "Four", "Five" }, 3, 360).addTicks ("Tracks", { "Piano", "Strings", "Drums" }, 2, 300)
+             .addButton ("Export", 1, kf::ui::Question::Key::returnKey).addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+            questions.push_back (q);
+        }
+        for (auto& q : questions)
+        {
+            auto theirs = uikf::toJuce (q);
+            kf::ui::QuestionView mine (q, (float) screen.getWidth(), (float) screen.getHeight());
+            StringArray a, b;
+            a.add ("window " + String (theirs->getWidth()) + "x" + String (theirs->getHeight()));
+            b.add ("window " + String (mine.getWidth()) + "x" + String (mine.getHeight()));
+            for (auto& f : q.fields())
+                if (f.kind == kf::ui::Question::Field::Kind::text)
+                {
+                    a.add ("text " + toJuce (f.name) + " " + theirs->getTextEditor (toJuce (f.name))->getBounds().toString());
+                    b.add ("text " + toJuce (f.name) + " " + uikf::toJuce (mine.textBox (f.name)->bounds()).toString());
+                }
+                else if (f.kind == kf::ui::Question::Field::Kind::choice)
+                {
+                    a.add ("choice " + toJuce (f.name) + " " + theirs->getComboBoxComponent (toJuce (f.name))->getBounds().toString());
+                    b.add ("choice " + toJuce (f.name) + " " + uikf::toJuce (mine.choice (f.name)->bounds()).toString());
+                }
+            // The rest, in order: JUCE's custom parts and words; Kalibre's the same kinds.
+            for (auto* c : theirs->getChildren())
+            {
+                const bool textBox = dynamic_cast<TextEditor*> (c) != nullptr && theirs->getTextEditor (c->getName()) == c;
+                if (! textBox && dynamic_cast<TextButton*> (c) == nullptr && dynamic_cast<ComboBox*> (c) == nullptr && dynamic_cast<Label*> (c) == nullptr)
+                    a.add ("part " + c->getBounds().toString());
+            }
+            for (auto* c : mine.children())
+                if (dynamic_cast<kf::ui::TextBox*> (c) == nullptr && dynamic_cast<kf::ui::ComboBox*> (c) == nullptr
+                    && (dynamic_cast<kf::ui::Button*> (c) == nullptr || dynamic_cast<kf::ui::TickBox*> (c) != nullptr))
+                    b.add ("part " + uikf::toJuce (c->bounds()).toString());
+            for (int i = 0; i < theirs->getNumButtons(); ++i) a.add ("button " + theirs->getButton (i)->getButtonText() + " " + theirs->getButton (i)->getBounds().toString());
+            for (int i = 0; i < mine.buttonCount(); ++i) b.add ("button " + toJuce (mine.button (i)->getButtonText()) + " " + uikf::toJuce (mine.button (i)->bounds()).toString());
+            std::printf ("    %s\n      JUCE's:    %s\n      Kalibre's: %s\n", toJuce (q.title).toRawUTF8(), a.joinIntoString (" | ").toRawUTF8(), b.joinIntoString (" | ").toRawUTF8());
+            CHECK_EQ (b.joinIntoString ("\n"), a.joinIntoString ("\n"));
+        }
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+// The same question asked both ways, a key pressed in each: the answer each gives.
+TEST ("ui (0197, layer 6): a question's window of Kalibre's own answers Return, Escape and its buttons' keys as JUCE's AlertWindow did, and is drawn as it was")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        using Q = kf::ui::Question;
+        const auto screen = Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;
+        auto settle = [] { MessageManager::getInstance()->runDispatchLoopUntil (60); };
+        struct Case { Q q; KeyPress key; const char* what; };
+        std::vector<Case> cases;
+        auto okCancel = [] { Q q ("Rename the Section", {}); q.addText ("name", "Chorus").addButton ("OK", 1, Q::Key::returnKey).addButton ("Cancel", 0, Q::Key::escapeKey); return q; };
+        auto unkeyed = [] { Q q ("Save the changes to this project?", {}); q.addButton ("Save", 1).addButton ("Don't Save", 2).addButton ("Cancel", 3); return q; };
+        auto one = [] { Q q ("The Export Queue Is Done", "Every file is written."); q.addButton ("OK", 1); return q; };
+        auto greyed = [] { Q q ("Track Delay", {}); q.addButton ("OK", 1, Q::Key::returnKey).addButton ("Cancel", 0, Q::Key::escapeKey); q.setEnabled (0, false); return q; };
+        cases.push_back ({ okCancel(), KeyPress (KeyPress::returnKey), "Return, OK keyed" });
+        cases.push_back ({ okCancel(), KeyPress (KeyPress::escapeKey), "Escape, Cancel keyed" });
+        cases.push_back ({ okCancel(), KeyPress ('a'), "a letter" });
+        cases.push_back ({ okCancel(), KeyPress (KeyPress::returnKey, ModifierKeys::shiftModifier, 0), "Shift-Return" });
+        cases.push_back ({ unkeyed(), KeyPress (KeyPress::escapeKey), "Escape, none keyed" });
+        cases.push_back ({ unkeyed(), KeyPress (KeyPress::returnKey), "Return, none keyed, three buttons" });
+        cases.push_back ({ one(), KeyPress (KeyPress::returnKey), "Return, one button" });
+        cases.push_back ({ one(), KeyPress (KeyPress::escapeKey), "Escape, one button" });
+        cases.push_back ({ greyed(), KeyPress (KeyPress::returnKey), "Return, its button greyed" });
+        for (auto& c : cases)
+        {
+            Component holder;
+            holder.setSize (screen.getWidth(), screen.getHeight());
+            auto theirs = uikf::toJuce (c.q);
+            holder.addAndMakeVisible (*theirs);
+            int juceAnswer = -1, ownAnswer = -1;
+            theirs->enterModalState (false, ModalCallbackFunction::create ([&juceAnswer] (int r) { juceAnswer = r; }), false);
+            const bool juceTook = static_cast<Component&> (*theirs).keyPressed (c.key);   // AlertWindow hides it; Component shows it
+            settle();
+            if (theirs->isCurrentlyModal()) theirs->exitModalState (-1);
+            settle();
+
+            kf::ui::QuestionView mine (c.q, (float) screen.getWidth(), (float) screen.getHeight());
+            mine.onAnswer = [&ownAnswer] (int r) { ownAnswer = r; };
+            const bool ownTook = mine.keyPressed (uikf::toKf (c.key));
+            settle();
+            std::printf ("    %s: JUCE's %s, answered %d; Kalibre's %s, answered %d\n", c.what, juceTook ? "took it" : "passed it on", juceAnswer,
+                         ownTook ? "took it" : "passed it on", ownAnswer);
+            CHECK_EQ (ownTook, juceTook);
+            CHECK_EQ (ownAnswer, juceAnswer);
+        }
+
+        // Drawn: each window alone, on the same ground.
+        Q plain ("Track Delay", "Milliseconds. Negative plays the track early.");
+        plain.addText ("ms", "12", "Delay").addChoice ("Scale", { "Major", "Minor", "Dorian" }, "Scale", 1).addTick ("Record the Tail", true, 420)
+             .addButton ("OK", 1, Q::Key::returnKey).addButton ("Other", 2).addButton ("Cancel", 0, Q::Key::escapeKey);
+        Q full ("Export the Queue", "Every file in the queue, written one after another.");
+        full.addWords ("The files are written beside the project, with the song's name, unless another place is chosen; one already there is kept, and this one numbered after it.")
+            .addLines ({ "The Mix", "Every Track", "MIDI", "MusicXML", "A DAWproject" }, 3, 360).addTicks ("Tracks", { "Piano", "Strings", "Drums", "Bass" }, 2, 300)
+            .addButton ("Export", 1, Q::Key::returnKey).addButton ("Cancel", 0, Q::Key::escapeKey);
+        int n = 0;
+        for (auto* q : { &plain, &full })
+        {
+            auto theirs = uikf::toJuce (*q);
+            kf::ui::QuestionView mine (*q, (float) screen.getWidth(), (float) screen.getHeight());
+            uikf::JuceView carrier (mine);
+            carrier.setBounds (uikf::toJuce (mine.bounds()));
+            CHECK_EQ (carrier.getBounds().withZeroOrigin(), theirs->getBounds().withZeroOrigin());
+            const auto pj = theirs->createComponentSnapshot (theirs->getLocalBounds(), true, 1.0f);
+            const auto po = carrier.createComponentSnapshot (carrier.getLocalBounds(), true, 1.0f);
+            int apart = 0, far = 0;
+            for (int y = 0; y < pj.getHeight(); ++y)
+                for (int x = 0; x < pj.getWidth(); ++x)
+                {
+                    const auto a = pj.getPixelAt (x, y).getARGB(), b = po.getPixelAt (x, y).getARGB();
+                    int most = 0;
+                    for (int sh = 0; sh < 32; sh += 8) most = jmax (most, std::abs ((int) ((a >> sh) & 0xff) - (int) ((b >> sh) & 0xff)));
+                    if (most > 8) ++apart;
+                    if (most > 96) ++far;
+                }
+            std::printf ("    %s drawn: %d of %d pixels apart (more than 8 of 255), %d far apart (more than 96)\n", toJuce (q->title).toRawUTF8(),
+                         apart, pj.getWidth() * pj.getHeight(), far);
+            if (const auto* out = std::getenv ("KALIBRE_TEST_PICTURES"))
+            {
+                PNGImageFormat png;
+                for (auto [name, image] : { std::pair { "juce", pj }, std::pair { "own", po } })
+                {
+                    juce::File f = juce::File (out).getChildFile ("question-" + String (n) + "-" + name + ".png");
+                    f.deleteFile();
+                    FileOutputStream stream (f);
+                    png.writeImageToStream (image, stream);
+                }
+            }
+            ++n;
+            CHECK (far < pj.getWidth() * pj.getHeight() / 50);   // the words may sit a pixel apart; nothing else
+        }
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 #if JUCE_MAC

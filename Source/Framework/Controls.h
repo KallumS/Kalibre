@@ -37,6 +37,17 @@ class ScrollBar;
 class TextBox;
 
 // How controls look and measure: the app's theme.
+// How a question's window looks (kf::ui::QuestionView, 0197 layer 6): JUCE's
+// LookAndFeel_V4 sizes, the look's colours. The fonts' heights as JUCE's
+// FontOptions had them (for its sizing sums) and as points (to draw).
+struct QuestionStyle
+{
+    draw::Font title { 15.3f, true }, message { 13.6f }, label { 10.2f };
+    float titleHeight = 18, messageHeight = 16, labelHeight = 12;
+    draw::Colour background { 0xff323e44u }, text { 0xffffffffu }, outline { 0xff66737au }, fieldOutline { 0xff66737au };
+    float buttonHeight = 40;
+};
+
 class Look
 {
 public:
@@ -90,6 +101,7 @@ public:
     virtual TextBoxColours textBoxColours() { return {}; }
     // The tip shown when the pointer rests on a view (a window of Kalibre's own,
     // 0197 layer 6): its size for these words (each line its own), and drawn.
+    virtual QuestionStyle questionStyle() { return {}; }
     virtual draw::Point tipSize (const String&);
     virtual void drawTip (draw::Canvas&, const String&, draw::Rect area);
 };

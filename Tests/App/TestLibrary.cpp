@@ -646,12 +646,11 @@ TEST ("split at transients: a Sensitivity, said with how many clips it makes as 
     host.setSize (1000, 700);
     ui::setHost (&host);
     askTransients (c, "Split at Transients", { { one, {} } }, [&c, one] (double s) { c.splitAtTransients (one, s); });
-    AlertWindow* asked = nullptr;
-    for (auto* ch : host.getChildren()) if (auto* a = dynamic_cast<AlertWindow*> (ch)) asked = a;
+    auto* asked = uikf::askedIn (host);
     CHECK (asked != nullptr);
     theme::Slider* slider = nullptr;
     std::function<void (Component&)> find = [&] (Component& comp) { for (auto* ch : comp.getChildren()) { if (auto* s = uikf::viewIn<theme::Slider> (ch)) slider = s; else find (*ch); } };
-    if (asked) find (*asked);
+    if (asked) find (*uikf::componentOf (*asked));
     CHECK (slider != nullptr);
     if (asked && slider)
     {
@@ -660,7 +659,7 @@ TEST ("split at transients: a Sensitivity, said with how many clips it makes as 
         CHECK_EQ (panel->getDescription(), String ("Makes 2 clips, one for each hit."));
         slider->setValue (100.0, sendNotificationSync);
         CHECK_EQ (panel->getDescription(), String ("Makes 4 clips, one for each hit."));
-        asked->exitModalState (1);
+        asked->answer (1);
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         CHECK_EQ (c.project.track (t)->clips().size(), (size_t) 4);
         CHECK_EQ (c.transientSensitivity, 1.0);

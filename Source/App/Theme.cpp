@@ -708,6 +708,26 @@ void LookAndFeel::drawTooltip (Graphics& g, const juce::String& t, int w, int h)
     layoutTip (t).draw (g, bounds.reduced (10.0f, 6.0f));
 }
 
+// A question's window of Kalibre's own (0197 layer 6): JUCE's AlertWindow's
+// fonts (LookAndFeel_V4's) and the theme's colours, as it had them.
+kf::ui::QuestionStyle LookAndFeel::questionStyle()
+{
+    kf::ui::QuestionStyle s;
+    auto points = [] (const juce::Font& f) { return kf::draw::Font { f.getHeightInPoints(), f.isBold() }; };
+    s.title = points (getAlertWindowTitleFont());
+    s.message = points (getAlertWindowMessageFont());
+    s.label = points (getAlertWindowFont());
+    s.titleHeight = getAlertWindowTitleFont().getHeight();
+    s.messageHeight = getAlertWindowMessageFont().getHeight();
+    s.labelHeight = getAlertWindowFont().getHeight();
+    s.background = kf::draw::Colour (findColour (AlertWindow::backgroundColourId).getARGB());
+    s.text = kf::draw::Colour (findColour (AlertWindow::textColourId).getARGB());
+    s.outline = kf::draw::Colour (findColour (AlertWindow::outlineColourId).getARGB());
+    s.fieldOutline = kf::draw::Colour (findColour (juce::ComboBox::outlineColourId).getARGB());
+    s.buttonHeight = (float) getAlertWindowButtonHeight();
+    return s;
+}
+
 // The same tip in a window of Kalibre's own (0197 layer 6): laid out by the same rules, drawn on its canvas.
 kf::draw::Point LookAndFeel::tipSize (const kf::String& tip)
 {
@@ -1237,7 +1257,7 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
 };
 } // namespace
 
-void present (juce::AlertWindow* w, juce::ModalComponentManager::Callback* cb, bool deleteWhenDismissed)
+void present (juce::Component* w, juce::ModalComponentManager::Callback* cb, bool deleteWhenDismissed)
 {
     auto aside = std::make_unique<PluginsAside>();
     aside->inner.reset (cb);

@@ -180,7 +180,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/Question.cpp
     Source/Framework/Controls.cpp
     Source/Framework/TextBox.cpp
-    Source/Framework/Window.cpp)
+    Source/Framework/Window.cpp Source/Framework/QuestionView.cpp)
 target_include_directories(KalibreFramework PUBLIC Source/Framework ThirdParty)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
 if(APPLE)

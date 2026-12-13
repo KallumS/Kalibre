@@ -140,11 +140,10 @@ TEST ("random: the Random button is at the top right of the top bar, and asks to
             c.apply ("Change", [] (Project& p) { p.tempo.setTempoAt (0, 99); });
             random->triggerClick();
             MessageManager::getInstance()->runDispatchLoopUntil (50);
-            AlertWindow* asked = nullptr;
-            for (auto* ch : w.getChildren()) if (auto* a = dynamic_cast<AlertWindow*> (ch)) asked = a;
+            auto* asked = uikf::askedIn (w);
             CHECK (asked != nullptr);
             CHECK_EQ (c.project.tempo.bpmAt (0), 99.0);
-            if (asked) asked->exitModalState (2);   // Don't Save: the random song comes
+            if (asked) asked->answer (2);   // Don't Save: the random song comes
             for (int i = 0; i < 100 && c.project.tracks.size() < 4; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
             CHECK (c.project.tracks.size() >= 4);
         }

@@ -9,9 +9,10 @@
     was typed, chosen and ticked.
 
     It's only what the question holds; it's shown by the window's side, inside
-    the main window (no extra windows, 0002): today JUCE's AlertWindow built
-    from it, Kalibre's own window later (layer 6). Its fields keep JUCE's
-    AlertWindow's order: the words typed, the lists, then the rest, as added.
+    the main window (no extra windows, 0002): in Kalibre's own question window,
+    kf::ui::QuestionView (QuestionView.h, layer 6), laid out as JUCE's
+    AlertWindow was. Its fields keep AlertWindow's order: the words typed, the
+    lists, then the rest, as added.
 
     No JUCE. The message thread only.
 */

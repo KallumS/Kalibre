@@ -419,10 +419,13 @@ int main (int argc, char** argv)
             ExportJob stems; stems.name = "Stems"; stems.what = ExportJob::What::AddingStems;
             ExportJob loop; loop.name = "Game Loop"; loop.what = ExportJob::What::Loop; loop.span = ExportJob::Span::Loop;
             c.project.exportQueue = { mix, stems, loop };
-            auto w = uikf::toJuce (orchestra::exportQueueWindow (c));
-            w->setVisible (true);
+            const auto screen = Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;   // as asked (0197 layer 6)
+            kf::ui::QuestionView queue (orchestra::exportQueueWindow (c), (float) screen.getWidth(), (float) screen.getHeight());
+            uikf::JuceView w (queue);
+            w.setBounds (uikf::toJuce (queue.bounds()));
+            w.setVisible (true);
             MessageManager::getInstance()->runDispatchLoopUntil (50);
-            auto image = w->createComponentSnapshot (w->getLocalBounds(), true, scale);
+            auto image = w.createComponentSnapshot (w.getLocalBounds(), true, scale);
             PNGImageFormat png;
             const auto f = out.getChildFile ("61-export-queue.png");
             f.deleteFile();
@@ -583,13 +586,11 @@ int main (int argc, char** argv)
         shoot ("9-takes");
         // A question near the top, under the top bar (0110).
         {
-            auto* q = new AlertWindow ("Save the changes to this project?", "If you don't, they're lost.", MessageBoxIconType::NoIcon);
-            q->addButton ("Save", 1, KeyPress (KeyPress::returnKey));
-            q->addButton ("Don't Save", 2);
-            q->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-            ui::present (q, nullptr, true);
+            kf::ui::Question q ("Save the changes to this project?", "If you don't, they're lost.");   // Kalibre's own window (0197 layer 6)
+            q.addButton ("Save", 1, kf::ui::Question::Key::returnKey).addButton ("Don't Save", 2).addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+            uikf::ask (q);
             shoot ("44-question-at-the-top");
-            q->exitModalState (0);
+            q.closer() (0);
             MessageManager::getInstance()->runDispatchLoopUntil (50);
         }
         // Split at Transients' question (decision 0130): its Sensitivity, and how many clips it makes.
@@ -1381,24 +1382,21 @@ int main (int argc, char** argv)
         {
             window.exportChoices();
             shoot ("38-export-window");
-            for (auto* ch : window.getChildren())
-                if (auto* a = dynamic_cast<AlertWindow*> (ch)) a->exitModalState (0);
+            if (auto* a = uikf::askedIn (window)) a->answer (0);
             MessageManager::getInstance()->runDispatchLoopUntil (50);
         }
         // File > Import...: every import in one window (0189).
         {
             window.importChoices();
             shoot ("38-import-window");
-            for (auto* ch : window.getChildren())
-                if (auto* a = dynamic_cast<AlertWindow*> (ch)) a->exitModalState (0);
+            if (auto* a = uikf::askedIn (window)) a->answer (0);
             MessageManager::getInstance()->runDispatchLoopUntil (50);
         }
         // What Export the Mix asks first (0097).
         {
             window.exportAudio (false);
             shoot ("38-export-question");
-            for (auto* ch : window.getChildren())
-                if (auto* a = dynamic_cast<AlertWindow*> (ch)) a->exitModalState (0);
+            if (auto* a = uikf::askedIn (window)) a->answer (0);
             MessageManager::getInstance()->runDispatchLoopUntil (50);
         }
             // Kalibre Sampler cutting a drum loop at its hits, a key each (0095).
