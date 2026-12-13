@@ -9,7 +9,7 @@
 
     Files dragged in from Explorer through OLE (IDropTarget); the system's
     input methods through IMM32, composed in the text box as JUCE's peer did.
-    Not yet: the screen reader (UI Automation).
+    The screen reader through UI Automation (WindowsAccess, AccessWin.h).
     docs/framework/ui.md explains it.
 
     No JUCE. Windows only; the message thread only.
@@ -62,6 +62,11 @@ public:
     void imeComposing (const String& text, int caretInText = -1);
     void imeDone (const String& text);
     bool isComposing() const;
+    // The screen reader's way in (UI Automation): the window's provider
+    // (IRawElementProviderFragmentRoot*) and a view's (IRawElementProviderFragment*),
+    // not counted; WM_GETOBJECT answers with the first.
+    void* accessibilityRoot();
+    void* accessibilityElementFor (View&);
 
     using MenuShower = std::function<void (const Menu&, draw::Rect screenArea, const MenuShape&, std::function<void (int)>)>;
     static void setMenuShower (MenuShower);
@@ -78,6 +83,8 @@ public:
     void movePointerTo (draw::Point) override;
     void showTip (const String&, draw::Point pointer) override;
     void hideTip() override;
+    void heard (View&, Heard) override;
+    void viewGone (View&) override;
 
     struct Native;
     // One of the system's messages for the window (its window procedure's).

@@ -420,3 +420,12 @@ for the music (0002). Only what makes it.
   Windows (UI Automation) and Linux (AT-SPI); Wayland and drawing straight
   to the GPU wait for after the switch (X11 runs under Wayland through
   XWayland, as JUCE's windows do today).
+- 13 December 2026, layer 6: Windows' screen reader. UI Automation's
+  providers for Kalibre's own window (`kf::ui::WindowsAccess`), answering as
+  JUCE's did for the same controls, compared with JUCE's own providers side
+  by side in a test; a text box's words moved through by JUCE's rules,
+  ported (`kf::ui::heard::textBoundary`) and proved against JUCE's at 2592
+  places. JUCE's Linux windows had no screen reader, so Kalibre's lose
+  nothing there; AT-SPI is left for after the switch, an improvement on
+  JUCE. With that, layer 6 has what JUCE's windows had on all three
+  systems; next, layer 2's remaining views, then the switch (layer 7).

@@ -258,8 +258,16 @@ Layer 2 gives the views their own kind (`kf::ui`):
   settled on put in its place, the list of choices beside the caret.
   Full screen as JUCE's peer (no frame, the whole of its screen, back as
   it was). Its menus are shown by the app (`WindowsWindow::setMenuShower`,
-  Kalibre's menus as everywhere else). Not yet: the screen reader (UI
-  Automation).
+  Kalibre's menus as everywhere else). Its screen reader (Narrator, NVDA,
+  JAWS) through UI Automation (`kf::ui::WindowsAccess`,
+  `Source/Framework/AccessWin.*`): the window the root, every heard view a
+  child of it in `heardInOrder`'s order, each answering its control type,
+  name, description, help and state as JUCE's `AccessibilityNativeHandle`
+  did, with the patterns JUCE's carrier gave it (Invoke, Toggle, Value,
+  RangeValue, SelectionItem, ExpandCollapse, and Text for a box's words,
+  moved through by letter, word and line by `kf::ui::heard`'s port of
+  JUCE's `AccessibilityTextHelpers`). Not as JUCE's: a list's Selection,
+  Grid and Scroll patterns (its rows are each chosen through their own).
 - `kf::ui::LinuxWindow` (layer 6, `Source/Framework/WindowLinux.*`): Linux's
   half, an X11 window kept as a Cairo picture (`kf::draw::CairoCanvas`),
   told of the mouse (buttons 1 to 3 and the side buttons; the wheel's
@@ -276,7 +284,8 @@ Layer 2 gives the views their own kind (`kf::ui`):
   accents and the Compose key), which JUCE's window had not: what it
   composes it shows itself, then types in. Full screen as JUCE's
   (`_NET_WM_STATE_FULLSCREEN`). Its menus are shown by the app
-  (`LinuxWindow::setMenuShower`). Not yet: the screen reader (AT-SPI).
+  (`LinuxWindow::setMenuShower`). No screen reader yet: JUCE's Linux
+  windows had none either; AT-SPI would be past it.
 - `kf::ui::MacWindow` (layer 6, `Source/Framework/WindowMac.*`): the Mac's
   half, an `NSWindow` whose view draws with the Mac's own drawing
   (`kf::draw::MacCanvas`) and tells the window of the mouse (left, right
@@ -558,6 +567,8 @@ they moved.
 | Windows' own window takes Windows' messages to the views: clicks (with Shift), drags, right-clicks, the wheel's size (60/256 a notch), characters typed, the arrows, Ctrl-A; what it keeps is Windows' own drawing; its tip's window | app tests "ui (0197, layer 6): a window of Kalibre's own on Windows ...", "... the tip in a window of Kalibre's own on Windows ..." (SendMessage, the window never shown) | JUCE's HWND peer | checked by CI's Windows |
 | Linux's own window takes X11's events to the views: clicks (with Shift), drags, right-clicks, the wheel's size (50/256 a notch), keys typed, the arrows, Ctrl-A; what it keeps is Linux's own drawing; its tip's window | app tests "ui (0197, layer 6): a window of Kalibre's own on Linux ...", "... the tip in a window of Kalibre's own on Linux ..." (XSendEvent under xvfb, the window never shown) | JUCE's X11 peer | checked by CI's Linux |
 | Windows' own window composes typing with the input method: what's composed typed over what's chosen and underlined, the caret where the system says, what's settled on put in its place, typing going on after it | app test "ui (0197, layer 6): a window of Kalibre's own on Windows takes Windows' mouse, wheel, keys and typing..." (Japanese, the IME's steps told directly) | JUCE's HWND peer's `handleImeComposition` | checked by CI's Windows |
+| Windows' screen reader finds the same controls, in the same order, saying the same: control types, names, descriptions, help, greyed, ticks, values, ranges, a text box's words, rows chosen, what each can do; and invoking, stepping, choosing words and choosing a row do the same | app test "ui (0197, layer 6): Windows' screen reader finds a window of Kalibre's own as it found JUCE's..." (JUCE's own UI Automation providers and Kalibre's, side by side) | JUCE's `AccessibilityNativeHandle` and its UIA providers | checked by CI's Windows |
+| A screen reader moves through a text box's words as JUCE's did: by letter, word, line and the whole, from every place, each way, with and without the spaces after a word | app test "ui (0197, layer 6): a screen reader moves through a text box's words as JUCE's did..." (`kf::ui::heard::textBoundary` against JUCE's `AccessibilityTextHelpers::findTextBoundary`) | JUCE's own, called | 2592 places, 0 apart |
 | Full screen and back on Windows and Linux, as JUCE's peers did it; menus shown beside the view, on the screen, by the app's own | app tests "ui (0197, layer 6): a window of Kalibre's own on Windows goes full screen and back...", "... on Linux goes full screen and back..." | JUCE's peers' `setFullScreen` | checked by CI |
 | Files dragged in on Windows and Linux go to the view that takes them: entered, left past it, entered again, dropped; a file not taken refused | app tests "ui (0197, layer 6): files dragged from Explorer onto a window of Kalibre's own on Windows ..." (OLE's `IDropTarget` told directly), "... from a file manager onto a window of Kalibre's own on Linux ..." (a source window on a connection of its own, XDND step for step) | JUCE's peers | checked by CI |
 | The Mac's own window draws its views as the Mac's own drawing does | the same app test | n/a | 0 pixels apart (within the display's colour matching) |
@@ -603,6 +614,10 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 13 December 2026: Windows' screen reader through UI Automation
+  (`kf::ui::WindowsAccess`), compared with JUCE's providers side by side;
+  `kf::ui::heard`, the rules every system's screen reader shares, with
+  JUCE's text boundaries ported and proved place for place.
 - 13 December 2026: layer 6 on Windows and Linux: their menus shown by
   the app's (`setMenuShower`, as the Mac's), full screen as JUCE's peers,
   input methods (IMM32 on Windows, composed in place; XIM on Linux, which

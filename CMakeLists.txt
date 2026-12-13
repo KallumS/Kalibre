@@ -222,8 +222,9 @@ if(WIN32)
     target_sources(KalibreFramework PRIVATE Source/Framework/GpuD3D11.cpp)
     target_link_libraries(KalibreFramework PUBLIC d3d11 d3dcompiler)
     # Kalibre's own window on Windows (0197 layer 6): Win32, Direct2D and DirectWrite.
-    target_sources(KalibreFramework PRIVATE Source/Framework/DrawWin.cpp Source/Framework/WindowWin.cpp)
-    target_link_libraries(KalibreFramework PUBLIC d2d1 dwrite windowscodecs user32 gdi32)
+    # Its screen reader through UI Automation; typing through IMM32; files through OLE.
+    target_sources(KalibreFramework PRIVATE Source/Framework/DrawWin.cpp Source/Framework/WindowWin.cpp Source/Framework/AccessWin.cpp)
+    target_link_libraries(KalibreFramework PUBLIC d2d1 dwrite windowscodecs user32 gdi32 imm32 ole32 oleaut32 shell32 uiautomationcore)
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # ALSA when its headers are there (libasound2-dev); JACK is loaded when needed (dlopen).

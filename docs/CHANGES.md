@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Kalibre's own window on Windows works with screen readers (Narrator, NVDA, JAWS) as the JUCE version's did: every control named and read the same, buttons pressed, faders stepped, a text box's words read letter by letter, word by word, and rows chosen (0197 layer 6). On Linux neither version has a screen reader yet.
 - Kalibre's own window on Windows and Linux (0197 layer 6): its menus shown as Kalibre's others are, full screen and back, typing through the system's input method (Japanese, Chinese and Korean composed in place on Windows; IBus, fcitx and the Compose key on Linux, which the JUCE version's window couldn't), and on Linux sized for sharp screens as JUCE sized it. Not yet what the musician uses: the switch is layer 7.
 - Tests: the window test's missing header added (Windows' build stopped on it), and the combo box test uses a menu as soon as it shows: when the tests aren't the app in front (CI's Windows always, CI's Mac now and then) JUCE's menus close themselves 50 ms after opening, and the test had waited 60 ms (Builds 772, 777).
 

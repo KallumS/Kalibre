@@ -3027,3 +3027,59 @@ TEST ("draw (0197, layer 6): the system's own drawing draws Kalibre's controls, 
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 #endif
+
+#include "Heard.h"
+#include <juce_gui_basics/native/accessibility/juce_AccessibilityTextHelpers.h>
+
+namespace
+{
+// Words as JUCE's screen reader side reads a text box's.
+struct WordsForJuce : juce::AccessibilityTextInterface
+{
+    juce::String t;
+    bool isDisplayingProtectedText() const override { return false; }
+    bool isReadOnly() const override { return true; }
+    int getTotalNumCharacters() const override { return t.length(); }
+    juce::Range<int> getSelection() const override { return {}; }
+    void setSelection (juce::Range<int>) override {}
+    int getTextInsertionOffset() const override { return 0; }
+    juce::String getText (juce::Range<int> r) const override { return t.substring (r.getStart(), r.getEnd()); }
+    void setText (const juce::String&) override {}
+    juce::RectangleList<int> getTextBounds (juce::Range<int>) const override { return {}; }
+    int getOffsetAtPoint (juce::Point<int>) const override { return 0; }
+};
+} // namespace
+
+TEST ("ui (0197, layer 6): a screen reader moves through a text box's words as JUCE's did: by letter, word, line and the whole, from every place, each way")
+{
+    using ATH = juce::AccessibilityTextHelpers;
+    namespace h = kf::ui::heard;
+    int compared = 0, apart = 0;
+    for (const char* words : { "", "Cello", "  two  words ", "a\nb\n\nlast line", "x y\tz\n", "\n\nstart", "\xc3\xa9t\xc3\xa9 \xc3\xbc\nzwei drei" })
+    {
+        WordsForJuce j;
+        j.t = juce::String::fromUTF8 (words);
+        const auto own = h::charactersOf (kf::String (words));
+        CHECK_EQ ((int) own.size(), j.t.length());
+        for (int p = -1; p <= j.t.length() + 1; ++p)
+            for (int b = 0; b < 4; ++b)
+                for (int forwards = 0; forwards < 2; ++forwards)
+                    for (int include = 0; include < 2; ++include)
+                        for (int spaces = 0; spaces < 2; ++spaces)
+                        {
+                            const int juceAt = ATH::findTextBoundary (j, p, (ATH::BoundaryType) b,
+                                                                      forwards ? ATH::Direction::forwards : ATH::Direction::backwards,
+                                                                      include ? ATH::IncludeThisBoundary::yes : ATH::IncludeThisBoundary::no,
+                                                                      spaces ? ATH::IncludeWhitespaceAfterWords::yes : ATH::IncludeWhitespaceAfterWords::no);
+                            const int ownAt = h::textBoundary (own, p, (h::Boundary) b, forwards, include, spaces);
+                            ++compared;
+                            if (juceAt != ownAt)
+                            {
+                                if (++apart <= 10) std::printf ("    \"%s\" from %d, boundary %d, %s%s%s: JUCE %d, Kalibre %d\n", words, p, b, forwards ? "forwards" : "back",
+                                                                include ? ", this one" : "", spaces ? ", spaces after" : "", juceAt, ownAt);
+                            }
+                        }
+    }
+    std::printf ("    %d places compared, %d apart\n", compared, apart);
+    CHECK_EQ (apart, 0);
+}

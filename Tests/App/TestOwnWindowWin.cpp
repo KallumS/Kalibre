@@ -11,6 +11,7 @@
 #if JUCE_WINDOWS
 #include "DrawWin.h"
 #include "WindowWin.h"
+#include "HeardRig.h"
 
 #ifndef NOMINMAX
  #define NOMINMAX
@@ -18,10 +19,13 @@
 #include <windows.h>
 #include <ole2.h>
 #include <shlobj.h>
+#include <uiautomation.h>
 
 #include <cmath>
 
+#include <cstdio>
 #include <cstring>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -337,5 +341,308 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own on Windows goes full screen
     {
         kal::uikf::showAt (m, juce::Rectangle<float> (area.x, area.y, area.w, area.h).getSmallestIntegerContainer(), std::move (answer));
     });
+}
+
+namespace
+{
+std::string narrowed (const wchar_t* w)
+{
+    if (w == nullptr) return {};
+    const int len = (int) wcslen (w);
+    const int n = WideCharToMultiByte (CP_UTF8, 0, w, len, nullptr, 0, nullptr, nullptr);
+    std::string u ((size_t) n, '\0');
+    WideCharToMultiByte (CP_UTF8, 0, w, len, u.data(), n, nullptr, nullptr);
+    return u;
+}
+
+std::string saidOf (VARIANT& v)
+{
+    std::string s;
+    if (v.vt == VT_BSTR) s = "\"" + narrowed (v.bstrVal) + "\"";
+    else if (v.vt == VT_BOOL) s = v.boolVal ? "yes" : "no";
+    else if (v.vt == VT_I4) s = std::to_string (v.lVal);
+    else if (v.vt == VT_EMPTY) s = "-";
+    else s = "?";
+    VariantClear (&v);
+    return s;
+}
+
+template <class I>
+I* patternOf (IRawElementProviderSimple* e, PATTERNID id)
+{
+    IUnknown* u = nullptr;
+    if (FAILED (e->GetPatternProvider (id, &u)) || u == nullptr) return nullptr;
+    I* p = nullptr;
+    u->QueryInterface (__uuidof (I), (void**) &p);
+    u->Release();
+    return p;
+}
+
+// What a screen reader hears of one element: its properties and its patterns' answers.
+std::string describeElement (IRawElementProviderFragment* f)
+{
+    IRawElementProviderSimple* e = nullptr;
+    f->QueryInterface (__uuidof (IRawElementProviderSimple), (void**) &e);
+    if (e == nullptr) return "(no element)";
+    std::string s;
+    for (auto [id, name] : std::initializer_list<std::pair<PROPERTYID, const char*>> {
+             { UIA_ControlTypePropertyId, "type" }, { UIA_NamePropertyId, "name" }, { UIA_FullDescriptionPropertyId, "description" },
+             { UIA_HelpTextPropertyId, "help" }, { UIA_IsEnabledPropertyId, "enabled" }, { UIA_IsPasswordPropertyId, "password" },
+             { UIA_IsKeyboardFocusablePropertyId, "focusable" }, { UIA_IsDialogPropertyId, "dialog" } })
+    {
+        VARIANT v;
+        VariantInit (&v);
+        e->GetPropertyValue (id, &v);
+        s += std::string (name) + " " + saidOf (v) + " | ";
+    }
+    if (auto* p = patternOf<IInvokeProvider> (e, UIA_InvokePatternId)) { s += "invoke | "; p->Release(); }
+    if (auto* p = patternOf<IToggleProvider> (e, UIA_TogglePatternId))
+    {
+        ToggleState t {};
+        p->get_ToggleState (&t);
+        s += "toggle " + std::to_string ((int) t) + " | ";
+        p->Release();
+    }
+    if (auto* p = patternOf<IValueProvider> (e, UIA_ValuePatternId))
+    {
+        BSTR b = nullptr;
+        BOOL ro = FALSE;
+        p->get_Value (&b);
+        p->get_IsReadOnly (&ro);
+        s += "value \"" + narrowed (b) + "\"" + (ro ? " read-only" : "") + " | ";
+        SysFreeString (b);
+        p->Release();
+    }
+    if (auto* p = patternOf<IRangeValueProvider> (e, UIA_RangeValuePatternId))
+    {
+        double v = 0, lo = 0, hi = 0, step = 0;
+        p->get_Value (&v);
+        p->get_Minimum (&lo);
+        p->get_Maximum (&hi);
+        p->get_SmallChange (&step);
+        char t[96];
+        std::snprintf (t, sizeof (t), "range %g in %g..%g by %g | ", v, lo, hi, step);
+        s += t;
+        p->Release();
+    }
+    if (auto* p = patternOf<ISelectionItemProvider> (e, UIA_SelectionItemPatternId))
+    {
+        BOOL on = FALSE;
+        p->get_IsSelected (&on);
+        s += std::string ("row") + (on ? " chosen" : "") + " | ";
+        p->Release();
+    }
+    if (auto* p = patternOf<IExpandCollapseProvider> (e, UIA_ExpandCollapsePatternId))
+    {
+        ExpandCollapseState x {};
+        p->get_ExpandCollapseState (&x);
+        s += "expands " + std::to_string ((int) x) + " | ";
+        p->Release();
+    }
+    if (auto* p = patternOf<ITextProvider> (e, UIA_TextPatternId))
+    {
+        ITextRangeProvider* all = nullptr;
+        p->get_DocumentRange (&all);
+        BSTR b = nullptr;
+        if (all != nullptr) { all->GetText (-1, &b); all->Release(); }
+        s += "text \"" + narrowed (b) + "\" | ";
+        SysFreeString (b);
+        p->Release();
+    }
+    UiaRect r {};
+    f->get_BoundingRectangle (&r);
+    char size[48];
+    std::snprintf (size, sizeof (size), "%gx%g", r.width, r.height);
+    s += size;
+    e->Release();
+    return s;
+}
+
+// Every element under a root, as a screen reader walks them: first child, then each next.
+std::vector<IRawElementProviderFragment*> childrenOf (IRawElementProviderFragment* root)
+{
+    std::vector<IRawElementProviderFragment*> all;
+    IRawElementProviderFragment* c = nullptr;
+    root->Navigate (NavigateDirection_FirstChild, &c);
+    while (c != nullptr && all.size() < 200)
+    {
+        all.push_back (c);
+        IRawElementProviderFragment* next = nullptr;
+        c->Navigate (NavigateDirection_NextSibling, &next);
+        c = next;
+    }
+    return all;
+}
+
+void releaseAll (std::vector<IRawElementProviderFragment*>& all)
+{
+    for (auto* c : all) c->Release();
+    all.clear();
+}
+
+IRawElementProviderFragment* named (const std::vector<IRawElementProviderFragment*>& all, const char* name)
+{
+    for (auto* c : all)
+    {
+        IRawElementProviderSimple* e = nullptr;
+        c->QueryInterface (__uuidof (IRawElementProviderSimple), (void**) &e);
+        if (e == nullptr) continue;
+        VARIANT v;
+        VariantInit (&v);
+        e->GetPropertyValue (UIA_NamePropertyId, &v);
+        e->Release();
+        const bool match = v.vt == VT_BSTR && narrowed (v.bstrVal) == name;
+        VariantClear (&v);
+        if (match) return c;
+    }
+    return nullptr;
+}
+
+IRawElementProviderFragment* ofType (const std::vector<IRawElementProviderFragment*>& all, int type)
+{
+    for (auto* c : all)
+    {
+        IRawElementProviderSimple* e = nullptr;
+        c->QueryInterface (__uuidof (IRawElementProviderSimple), (void**) &e);
+        if (e == nullptr) continue;
+        VARIANT v;
+        VariantInit (&v);
+        e->GetPropertyValue (UIA_ControlTypePropertyId, &v);
+        e->Release();
+        if (v.vt == VT_I4 && v.lVal == type) return c;
+    }
+    return nullptr;
+}
+} // namespace
+
+TEST ("ui (0197, layer 6): Windows' screen reader finds a window of Kalibre's own as it found JUCE's, control for control: types, names, values, what it can do")
+{
+    OleInitialize (nullptr);
+    kal::theme::LookAndFeel look;
+    juce::LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        Heard viaJuce, viaOwn;
+        juce::Component top;
+        top.setBounds (0, 0, 400, 300);
+        kal::uikf::JuceView carrier (viaJuce.root);
+        top.addAndMakeVisible (carrier);
+        carrier.setBounds (0, 0, 400, 300);
+        top.addToDesktop (0);   // never shown
+        kf::ui::WindowsWindow::Options o;
+        o.frame = { 200, 200, 400, 300 };
+        kf::ui::WindowsWindow win (viaOwn.root, o);   // never shown
+        auto* handler = top.getAccessibilityHandler();
+        CHECK (handler != nullptr);
+        if (handler == nullptr) { top.removeFromDesktop(); return; }
+        // JUCE's provider: its first interface is IRawElementProviderSimple, as ours.
+        IRawElementProviderFragment* juceTop = nullptr;
+        reinterpret_cast<IRawElementProviderSimple*> (handler->getNativeImplementation())
+            ->QueryInterface (__uuidof (IRawElementProviderFragment), (void**) &juceTop);
+        IRawElementProviderFragment* ownTop = nullptr;
+        static_cast<IRawElementProviderFragmentRoot*> (win.accessibilityRoot())->QueryInterface (__uuidof (IRawElementProviderFragment), (void**) &ownTop);
+        CHECK (juceTop != nullptr && ownTop != nullptr);
+        if (juceTop == nullptr || ownTop == nullptr) { top.removeFromDesktop(); return; }
+
+        auto compare = [&] (const char* when)
+        {
+            auto a = childrenOf (juceTop), b = childrenOf (ownTop);
+            std::printf ("    %s: %d heard through JUCE, %d through Kalibre's own\n", when, (int) a.size(), (int) b.size());
+            CHECK_EQ (b.size(), a.size());
+            for (size_t i = 0; i < std::max (a.size(), b.size()); ++i)
+            {
+                const auto x = i < a.size() ? describeElement (a[i]) : std::string ("(none)");
+                const auto y = i < b.size() ? describeElement (b[i]) : std::string ("(none)");
+                if (x != y) { std::printf ("    %s, %zu apart:\n      JUCE's:    %s\n      Kalibre's: %s\n", when, i, x.c_str(), y.c_str()); CHECK (false); }
+            }
+            releaseAll (a);
+            releaseAll (b);
+        };
+        compare ("at first");
+
+        // What a screen reader does, the same done to both.
+        auto act = [&] (std::function<void (const std::vector<IRawElementProviderFragment*>&)> f)
+        {
+            for (auto* t : { juceTop, ownTop })
+            {
+                auto all = childrenOf (t);
+                f (all);
+                releaseAll (all);
+            }
+        };
+        act ([] (const std::vector<IRawElementProviderFragment*>& all)
+        {
+            if (auto* loop = named (all, "Loop"))
+            {
+                IRawElementProviderSimple* e = nullptr;
+                loop->QueryInterface (__uuidof (IRawElementProviderSimple), (void**) &e);
+                if (auto* p = patternOf<IInvokeProvider> (e, UIA_InvokePatternId)) { p->Invoke(); p->Release(); }
+                e->Release();
+            }
+        });
+        act ([] (const std::vector<IRawElementProviderFragment*>& all)
+        {
+            if (auto* fader = ofType (all, UIA_SliderControlTypeId))
+            {
+                IRawElementProviderSimple* e = nullptr;
+                fader->QueryInterface (__uuidof (IRawElementProviderSimple), (void**) &e);
+                if (auto* p = patternOf<IRangeValueProvider> (e, UIA_RangeValuePatternId))
+                {
+                    double v = 0, step = 0;
+                    p->get_Value (&v);
+                    p->get_SmallChange (&step);
+                    p->SetValue (v + step);
+                    p->Release();
+                }
+                e->Release();
+            }
+        });
+        act ([] (const std::vector<IRawElementProviderFragment*>& all)
+        {
+            // The text box's first three letters chosen, through its words' range.
+            if (auto* box = ofType (all, UIA_EditControlTypeId))
+            {
+                IRawElementProviderSimple* e = nullptr;
+                box->QueryInterface (__uuidof (IRawElementProviderSimple), (void**) &e);
+                if (auto* p = patternOf<ITextProvider> (e, UIA_TextPatternId))
+                {
+                    ITextRangeProvider* r = nullptr;
+                    p->get_DocumentRange (&r);
+                    if (r != nullptr)
+                    {
+                        int moved = 0;
+                        r->MoveEndpointByUnit (TextPatternRangeEndpoint_End, TextUnit_Character, -2, &moved);
+                        r->Select();
+                        r->Release();
+                    }
+                    p->Release();
+                }
+                e->Release();
+            }
+        });
+        act ([] (const std::vector<IRawElementProviderFragment*>& all)
+        {
+            if (auto* row = named (all, "Sound 4"))
+            {
+                IRawElementProviderSimple* e = nullptr;
+                row->QueryInterface (__uuidof (IRawElementProviderSimple), (void**) &e);
+                if (auto* p = patternOf<ISelectionItemProvider> (e, UIA_SelectionItemPatternId)) { p->Select(); p->Release(); }
+                e->Release();
+            }
+        });
+        kf::messages::runDispatchLoopUntil (20);
+        compare ("after pressing, stepping, choosing words and a row");
+        CHECK (! viaOwn.loop.getToggleState());
+        CHECK_EQ (viaOwn.fader.getValue(), -11.5);
+        CHECK (viaOwn.search.getHighlightedRegion() == (kf::ui::TextInput::Range { 0, 3 }));
+        CHECK_EQ (viaJuce.search.getHighlightedRegion().start, 0);
+        CHECK_EQ (viaJuce.search.getHighlightedRegion().end, 3);
+        CHECK_EQ (viaOwn.list2.getSelectedRow(), 3);
+        CHECK_EQ (viaJuce.list2.getSelectedRow(), 3);
+        juceTop->Release();
+        ownTop->Release();
+        top.removeFromDesktop();
+    }
+    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+    OleUninitialize();
 }
 #endif

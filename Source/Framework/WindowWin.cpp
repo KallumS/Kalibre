@@ -8,6 +8,7 @@
 */
 
 #include "WindowWin.h"
+#include "AccessWin.h"
 #include "Controls.h"
 #include "DrawWin.h"
 #include "Messages.h"
@@ -26,6 +27,7 @@
 #include <ole2.h>
 #include <shellapi.h>
 #include <imm.h>
+#include <uiautomation.h>
 #include <d2d1.h>
 #include <wrl/client.h>
 
@@ -335,6 +337,7 @@ void registerClasses()
 struct WindowsWindow::Native
 {
     HWND h = nullptr;
+    std::unique_ptr<WindowsAccess> access;   // the screen reader's way in, once one asks
     DWORD style = 0, exStyle = 0;
     bool closable = true;
     float scale = 1;
@@ -442,6 +445,8 @@ WindowsWindow::~WindowsWindow()
     hideTip();
     framesWanted (false);
     own.setSystem (nullptr);
+    if (native->access != nullptr && native->h != nullptr) UiaReturnRawElementProvider (native->h, 0, 0, nullptr);
+    native->access.reset();
     if (native->tip != nullptr) DestroyWindow (native->tip);
     if (native->drop != nullptr)
     {
@@ -459,6 +464,28 @@ WindowsWindow::~WindowsWindow()
 void* WindowsWindow::hwnd() const { return native->h; }
 void* WindowsWindow::dropTarget() const { return static_cast<IDropTarget*> (native->drop); }
 float WindowsWindow::scale() const { return native->scale; }
+
+void* WindowsWindow::accessibilityRoot()
+{
+    if (native->access == nullptr) native->access = std::make_unique<WindowsAccess> (*this);
+    return native->access->root();
+}
+
+void* WindowsWindow::accessibilityElementFor (View& v)
+{
+    if (native->access == nullptr) native->access = std::make_unique<WindowsAccess> (*this);
+    return native->access->elementFor (v);
+}
+
+void WindowsWindow::heard (View& v, Heard what)
+{
+    if (native->access != nullptr) native->access->heard (v, what);
+}
+
+void WindowsWindow::viewGone (View& v)
+{
+    if (native->access != nullptr) native->access->gone (v);
+}
 
 // Full screen as JUCE's peer: no frame, the whole of its screen; back as it was after.
 void WindowsWindow::setFullScreen (bool on)
@@ -740,6 +767,14 @@ intptr_t WindowsWindow::handle (unsigned int message, uintptr_t wp, intptr_t lp)
     auto* h = native->h;
     switch (message)
     {
+        case WM_GETOBJECT:
+        {
+            // A screen reader asking for the window: UI Automation's root, as JUCE's peer answered.
+            if (native->access == nullptr) native->access = std::make_unique<WindowsAccess> (*this);
+            intptr_t result = 0;
+            if (native->access->answer (wp, lp, result)) return result;
+            break;
+        }
         case WM_PAINT:
         {
             PAINTSTRUCT ps;
