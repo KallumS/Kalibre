@@ -2019,8 +2019,29 @@ TEST ("audio files (0195, layer 5): hundreds of made-up MP3s, with tags, Xing fr
             if (((uint8) m.bytes[1] & 6) != 2 && m.bytes[0] == (char) 0xff) ++layer12;
         }
         const auto d = mp3sDiffer (j.get(), k.get(), rng, 25, closeness);
-        if (! d.empty() && ++mismatched <= 20) std::printf ("    made-up MP3 %d (%d bytes%s): %s\n", i, (int) m.bytes.size(), m.cut ? ", cut" : "", d.c_str());
+        if (! d.empty() && ++mismatched <= 20)
+        {
+            std::printf ("    made-up MP3 %d (%d bytes%s): %s\n", i, (int) m.bytes.size(), m.cut ? ", cut" : "", d.c_str());
+            // The file itself, for the first few, so a failure on another system
+            // (whose encoder rounds otherwise) can be read again here: save the
+            // text as a .b64 file in a folder and set KALIBRE_MP3_REPLAY to it.
+            if (mismatched <= 4 && m.bytes.size() <= 40000)
+                std::printf ("    bytes %d: %s\n", i, Base64::toBase64 (m.bytes.data(), m.bytes.size()).toRawUTF8());
+        }
     }
+    // Files from such a failure, read again.
+    if (const auto replay = SystemStats::getEnvironmentVariable ("KALIBRE_MP3_REPLAY", {}); replay.isNotEmpty())
+        for (const auto& entry : RangedDirectoryIterator (File (replay), false, "*.b64", File::findFiles))
+        {
+            MemoryOutputStream decoded;
+            Base64::convertFromBase64 (decoded, entry.getFile().loadFileAsString().trim());
+            const std::string bytes ((const char*) decoded.getData(), decoded.getDataSize());
+            auto j = juceMp3 (bytes);
+            auto k = kf::audio::Reader::mp3FromBytes (bytes);
+            const auto d = mp3sDiffer (j.get(), k.get(), rng, 200, closeness);
+            std::printf ("    replayed %s (%d bytes): %s\n", entry.getFile().getFileName().toRawUTF8(), (int) bytes.size(), d.empty() ? "the same" : d.c_str());
+            if (! d.empty()) ++mismatched;
+        }
     std::printf ("    %d made up (%d cut short), %d opened by both (%d of layer 1 or 2), %d differ; the most two samples differed by: %.2e; %d end in a frame JUCE gives up on\n",
                  made, cut, opened, layer12, mismatched, closeness.worst, closeness.filesUsingEnd);
     CHECK (opened > 300);

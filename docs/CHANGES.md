@@ -11,6 +11,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Tests: the check that a hung plug-in helper holds the audio thread no
+  longer than its deadline now calls from a real-time thread, as Kalibre's
+  audio thread is; on an ordinary thread a busy CI Mac woke it 3 ms late.
+  The made-up MP3 test prints a failing file's bytes, and reads such files
+  again with `KALIBRE_MP3_REPLAY`, so a difference found on Linux's CI can
+  be looked at on the Mac.
 - Every sound Kalibre writes (exports as WAV, AIFF or FLAC, recordings,
   freezes, bounces, sample edits) is now written by Kalibre's own code,
   byte for byte the same files as before. Recording no longer makes the
