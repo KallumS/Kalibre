@@ -7,6 +7,7 @@
 #include "Theme.h"
 
 #include <map>
+#include <set>
 
 using namespace kal;
 using namespace juce;
@@ -1236,6 +1237,269 @@ TEST ("ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into,
         rig.juce.setEnabled (false);
         rig.own.setEnabled (false);
         CHECK_EQ (rig.pixelsApart(), 0);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+namespace
+{
+// A combo box of JUCE's and one of Kalibre's own, side by side, each told the
+// same and asked what it said.
+struct WheelCatcher : Component
+{
+    int wheels = 0;
+    void mouseWheelMove (const MouseEvent&, const MouseWheelDetails&) override { ++wheels; }
+};
+
+struct ComboRig
+{
+    WheelCatcher holder;
+    ComboBox juce;
+    kf::ui::View ownParent;
+    theme::ComboBox own;
+    std::unique_ptr<uikf::JuceView> ownCarrier;
+    StringArray juceSaid, ownSaid;
+    Rectangle<int> place;
+
+    explicit ComboRig (Rectangle<int> where) : place (where)
+    {
+        holder.setBounds (0, 0, 600, 300);
+        holder.addToDesktop (0);
+        holder.setVisible (true);
+        holder.addAndMakeVisible (juce);
+        juce.setBounds (where);
+        ownParent.setBounds ({ 0, 0, 600, 300 });
+        own.setVisible (true);
+        ownParent.add (own);
+        own.setBounds (where);
+        ownCarrier = std::make_unique<uikf::JuceView> (ownParent);
+        holder.addAndMakeVisible (*ownCarrier);
+        ownCarrier->toBack();
+        juce.onChange = [this] { juceSaid.add ("change " + juce.getText() + " " + String (juce.getSelectedId()) + " " + String (juce.getSelectedItemIndex())); };
+        own.onChange = [this] { ownSaid.add ("change " + own.getText() + " " + String (own.getSelectedId()) + " " + String (own.getSelectedItemIndex())); };
+    }
+    ~ComboRig() { PopupMenu::dismissAllActiveMenus(); settle(); holder.removeFromDesktop(); }
+    Component& ownComp() { return *uikf::componentOf (own); }
+    void settle() { MessageManager::getInstance()->runDispatchLoopUntil (60); }
+    void said (const String& what) { juceSaid.add (what); ownSaid.add (what); }
+
+    void key (KeyPress k)
+    {
+        const bool j = static_cast<Component&> (juce).keyPressed (k);
+        const bool o = ownComp().keyPressed (k);
+        juceSaid.add (k.getTextDescription() + (j ? " used" : " not used"));
+        ownSaid.add (k.getTextDescription() + (o ? " used" : " not used"));
+        settle();
+    }
+    void click (ModifierKeys m)
+    {
+        for (int k = 0; k < 2; ++k)
+        {
+            Component& comp = k == 0 ? (Component&) juce : ownComp();
+            const auto t = Time (1000000);
+            const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 10.0f, 8.0f }, m, MouseInputSource::defaultPressure,
+                                0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, t, { 10.0f, 8.0f }, t, 1, false);
+            comp.mouseEnter (e);
+            comp.mouseDown (e);
+            comp.mouseUp (e.withNewPosition (Point<float> (10.0f, 8.0f)));
+            comp.mouseExit (e);
+        }
+        settle();
+    }
+    void wheel (float dy)
+    {
+        MouseWheelDetails w;
+        w.deltaX = 0.0f; w.deltaY = dy; w.isReversed = false; w.isSmooth = false; w.isInertial = false;
+        for (int k = 0; k < 2; ++k)
+        {
+            Component& comp = k == 0 ? (Component&) juce : ownComp();
+            const auto before = holder.wheels;
+            const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 10.0f, 8.0f }, ModifierKeys(), MouseInputSource::defaultPressure,
+                                0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, Time (2000000), { 10.0f, 8.0f }, Time (2000000), 0, false);
+            comp.mouseWheelMove (e, w);
+            (k == 0 ? juceSaid : ownSaid).add (holder.wheels > before ? "wheel passed on" : "wheel kept");
+        }
+        settle();
+    }
+    // The menu showing (modal while it shows), waited for; chosen by the keys
+    // (Down n times, Return) or Escape.
+    static Component* menuWindow()
+    {
+        auto* mm = ModalComponentManager::getInstance();
+        return mm->getNumModalComponents() > 0 ? mm->getModalComponent (0) : nullptr;
+    }
+    void waitForMenu (bool shown)
+    {
+        for (int i = 0; i < 25 && (menuWindow() != nullptr) != shown; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        settle();
+    }
+    void chooseFromMenu (Component& comp, StringArray& log, int downs, bool escape)
+    {
+        const auto m = ModifierKeys (ModifierKeys::leftButtonModifier);
+        const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 10.0f, 8.0f }, m, MouseInputSource::defaultPressure,
+                            0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, Time (3000000), { 10.0f, 8.0f }, Time (3000000), 1, false);
+        comp.mouseDown (e);
+        comp.mouseUp (e);
+        waitForMenu (comp.isEnabled());
+        auto* w = menuWindow();
+        log.add (w != nullptr ? "a menu " + String (w->getWidth() >= comp.getWidth() ? "as wide" : "narrower") : "no menu");
+        if (w == nullptr) return;
+        for (int i = 0; i < downs; ++i) w->keyPressed (KeyPress (KeyPress::downKey));
+        w->keyPressed (KeyPress (escape ? KeyPress::escapeKey : KeyPress::returnKey));
+        waitForMenu (false);
+        log.add (menuWindow() == nullptr ? "menu gone" : "menu still there");
+        log.add (comp.hasKeyboardFocus (true) ? "has the keys" : "hasn't the keys");
+    }
+    void choose (int downs, bool escape)
+    {
+        chooseFromMenu (juce, juceSaid, downs, escape);
+        chooseFromMenu (ownComp(), ownSaid, downs, escape);
+        juceSaid.add (juce.isPopupActive() ? "open" : "shut");
+        ownSaid.add (own.isPopupActive() ? "open" : "shut");
+    }
+    void state()
+    {
+        juceSaid.add ("now " + juce.getText() + " " + String (juce.getSelectedId()) + " " + String (juce.getSelectedItemIndex()) + " of " + String (juce.getNumItems()));
+        ownSaid.add ("now " + own.getText() + " " + String (own.getSelectedId()) + " " + String (own.getSelectedItemIndex()) + " of " + String (own.getNumItems()));
+    }
+    static String heard (Component& c)
+    {
+        auto* h = c.getAccessibilityHandler();
+        if (h == nullptr) return "nothing";
+        const auto s = h->getCurrentState();
+        String out = String ((int) h->getRole()) + " " + h->getTitle() + " / " + h->getHelp();
+        if (auto* v = h->getValueInterface()) out << " = " << v->getCurrentValueAsString() << (v->isReadOnly() ? " (read only)" : "");
+        out << (s.isExpandable() ? " expandable" : "") << (s.isExpanded() ? " open" : "") << (s.isCollapsed() ? " shut" : "") << (s.isFocusable() ? " focusable" : "");
+        const auto& a = h->getActions();
+        out << (a.contains (AccessibilityActionType::press) ? " press" : "") << (a.contains (AccessibilityActionType::showMenu) ? " showMenu" : "")
+            << (a.contains (AccessibilityActionType::toggle) ? " toggle" : "");
+        return out;
+    }
+    int pixelsApart (bool focused = false)
+    {
+        Component::unfocusAllComponents();
+        if (focused) juce.grabKeyboardFocus();
+        const auto pj = holder.createComponentSnapshot (place, true, 1.0f);
+        juce.setVisible (false);
+        if (focused) ownComp().grabKeyboardFocus();
+        const auto po = holder.createComponentSnapshot (place, true, 1.0f);
+        juce.setVisible (true);
+        Component::unfocusAllComponents();
+        int differ = 0;
+        for (int y = 0; y < pj.getHeight(); ++y)
+            for (int x = 0; x < pj.getWidth(); ++x)
+                if (const auto a = pj.getPixelAt (x, y), b = po.getPixelAt (x, y); a.getAlpha() == 255 && b.getAlpha() == 255 && a != b) ++differ;
+        return differ;
+    }
+};
+} // namespace
+
+TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keyed, wheeled and set as JUCE's, heard and drawn the same")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    struct Kind { const char* name; Rectangle<int> where; std::function<void (ComboRig&)> fill; };
+    const Kind kinds[] {
+        { "the Studio's timecode", { 20, 20, 140, 22 }, [] (ComboRig& r)
+          {
+              r.juce.addItemList ({ "24 fps", "25 fps", "29.97 fps drop", "30 fps" }, 1);
+              r.own.addItemList ({ "24 fps", "25 fps", "29.97 fps drop", "30 fps" }, 1);
+          } },
+        { "a MIDI port", { 20, 20, 220, 26 }, [] (ComboRig& r)
+          {
+              r.juce.addItem ("None", 1);
+              r.own.addItem ("None", 1);
+              r.juce.addSeparator(); r.own.addSeparator();
+              r.juce.addSectionHeading ("Ports"); r.own.addSectionHeading ("Ports");
+              int id = 2;
+              for (auto* n : { "IAC Bus 1", "Network Session", "Launchpad", "Keystep" }) { r.juce.addItem (n, id); r.own.addItem (n, id); ++id; }
+              r.juce.setItemEnabled (3, false);
+              r.own.setItemEnabled (3, false);
+          } },
+        { "a JSFX list", { 20, 20, 220, 22 }, [] (ComboRig& r)
+          {
+              for (auto* n : { "Sine", "Triangle", "Saw", "Square", "Noise" }) { r.juce.addItem (n, r.juce.getNumItems() + 1); r.own.addItem (n, r.own.getNumItems() + 1); }
+          } },
+    };
+    for (auto& k : kinds)
+    {
+        std::printf ("  %s\n", k.name);
+        ComboRig r (k.where);
+        k.fill (r);
+        r.juce.setTitle ("Timecode"); r.own.setTitle ("Timecode");
+        r.juce.setTooltip ("Frames a second"); r.own.setTooltip ("Frames a second");
+        r.state();
+        // Set from code: at once, a moment later (once however many), or not told.
+        r.juce.setSelectedId (2, sendNotificationSync); r.own.setSelectedId (2, sendNotificationSync);
+        r.said ("set sync");
+        r.juce.setSelectedId (1, sendNotificationAsync); r.own.setSelectedId (1, sendNotificationAsync);
+        r.juce.setSelectedItemIndex (2); r.own.setSelectedItemIndex (2);
+        r.said ("set async twice");
+        r.settle();
+        r.juce.setSelectedId (4, dontSendNotification); r.own.setSelectedId (4, dontSendNotification);
+        r.juce.setSelectedId (4); r.own.setSelectedId (4);
+        r.settle();
+        r.state();
+        // Words that are an item's choose it; others leave nothing chosen.
+        r.juce.setText ("25 fps"); r.own.kf::ui::ComboBox::setText ("25 fps");
+        r.juce.setText ("Free words"); r.own.kf::ui::ComboBox::setText ("Free words");
+        r.settle();
+        r.state();
+        // The keys: the next item that can be chosen, a modifier held not this box's.
+        r.juce.setSelectedItemIndex (0, dontSendNotification); r.own.setSelectedItemIndex (0, dontSendNotification);
+        for (auto kp : { KeyPress (KeyPress::downKey), KeyPress (KeyPress::downKey), KeyPress (KeyPress::rightKey), KeyPress (KeyPress::upKey),
+                         KeyPress (KeyPress::leftKey), KeyPress (KeyPress::downKey, ModifierKeys::shiftModifier, 0), KeyPress (KeyPress::spaceKey) })
+            r.key (kp);
+        for (int i = 0; i < 6; ++i) r.key (KeyPress (KeyPress::downKey));   // stops at the end
+        r.state();
+        // The wheel: passed on unless asked for; then a fifth of a notch an item.
+        r.wheel (1.0f);
+        r.juce.setScrollWheelEnabled (true); r.own.setScrollWheelEnabled (true);
+        for (auto d : { 0.1f, 0.15f, 0.5f, -0.3f, -1.0f }) { r.wheel (d); r.state(); }
+        // A click: its menu, as wide as it, the chosen one under the keys; Down, Return chooses the next.
+        r.choose (1, false);
+        r.state();
+        r.choose (0, true);   // Escape: nothing changes
+        r.state();
+        r.juce.juce::Component::setEnabled (false); r.own.setEnabled (false);
+        r.choose (1, false);   // greyed: no menu
+        r.juce.juce::Component::setEnabled (true); r.own.setEnabled (true);
+        // Return shows the menu too.
+        r.key (KeyPress (KeyPress::returnKey));
+        r.juceSaid.add (r.juce.isPopupActive() ? "open" : "shut");
+        r.ownSaid.add (r.own.isPopupActive() ? "open" : "shut");
+        r.juce.hidePopup(); r.own.hidePopup();
+        r.settle();
+        // Cleared: nothing chosen; the menu says so.
+        r.juce.clear (dontSendNotification); r.own.clear (dontSendNotification);
+        r.state();
+        r.choose (0, true);
+        CHECK_EQ (r.ownSaid.joinIntoString (" | "), r.juceSaid.joinIntoString (" | "));
+        if (r.ownSaid != r.juceSaid)
+            for (int i = 0; i < jmax (r.ownSaid.size(), r.juceSaid.size()); ++i)
+                if (r.ownSaid[i] != r.juceSaid[i])
+                {
+                    for (int j = jmax (0, i - 4); j < jmin (i + 6, jmax (r.ownSaid.size(), r.juceSaid.size())); ++j)
+                        std::printf ("    %d: JUCE's %s, Kalibre's %s\n", j, r.juceSaid[j].toRawUTF8(), r.ownSaid[j].toRawUTF8());
+                    break;
+                }
+
+        // Heard by a screen reader the same.
+        k.fill (r);
+        r.juce.setSelectedId (2, dontSendNotification); r.own.setSelectedId (2, dontSendNotification);
+        CHECK_EQ (ComboRig::heard (r.ownComp()), ComboRig::heard (r.juce));
+
+        // Drawn: chosen, words not an item's, nothing chosen with words for that, greyed, the pointer over it.
+        CHECK_EQ (r.pixelsApart(), 0);
+        r.juce.setText ("Free words"); r.own.kf::ui::ComboBox::setText ("Free words");
+        CHECK_EQ (r.pixelsApart(), 0);
+        r.juce.setSelectedId (0, dontSendNotification); r.own.setSelectedId (0, dontSendNotification);
+        r.juce.setTextWhenNothingSelected ("Choose..."); r.own.setTextWhenNothingSelected ("Choose...");
+        CHECK_EQ (r.pixelsApart(), 0);
+        r.juce.setSelectedId (3, dontSendNotification); r.own.setSelectedId (3, dontSendNotification);
+        CHECK_EQ (r.pixelsApart (true), 0);   // holding the keys
+        r.juce.juce::Component::setEnabled (false); r.own.setEnabled (false);
+        CHECK_EQ (r.pixelsApart(), 0);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

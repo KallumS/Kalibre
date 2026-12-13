@@ -872,13 +872,13 @@ TEST ("family devices: a JSFX's sliders that REAPER would show are shown above i
         CHECK (ed != nullptr);
         if (! ed) return;
         std::vector<theme::Slider*> sliders;
-        std::vector<ComboBox*> lists;
+        std::vector<theme::ComboBox*> lists;
         std::function<void (Component&)> find = [&] (Component& c)
         {
             for (auto* ch : c.getChildren())
             {
                 if (auto* s = uikf::viewIn<theme::Slider> (ch)) sliders.push_back (s);
-                if (auto* l = dynamic_cast<ComboBox*> (ch)) lists.push_back (l);
+                if (auto* l = uikf::viewIn<theme::ComboBox> (ch)) lists.push_back (l);
                 find (*ch);
             }
         };

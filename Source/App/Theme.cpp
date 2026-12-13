@@ -487,10 +487,10 @@ void LookAndFeel::useThemeColours()
     setColour (AlertWindow::backgroundColourId, raised);
     setColour (AlertWindow::textColourId, text);
     setColour (AlertWindow::outlineColourId, rule);
-    setColour (ComboBox::backgroundColourId, control);
-    setColour (ComboBox::textColourId, ink);
-    setColour (ComboBox::arrowColourId, ink);
-    setColour (ComboBox::outlineColourId, edge);
+    setColour (juce::ComboBox::backgroundColourId, control);
+    setColour (juce::ComboBox::textColourId, ink);
+    setColour (juce::ComboBox::arrowColourId, ink);
+    setColour (juce::ComboBox::outlineColourId, edge);
     setColour (TextEditor::backgroundColourId, sunken);
     setColour (TextEditor::textColourId, text);
     setColour (TextEditor::outlineColourId, edge);
@@ -718,7 +718,7 @@ void LookAndFeel::drawStretchableLayoutResizerBar (Graphics& g, int w, int h, bo
         g.fillEllipse (Rectangle<float> (3.0f, 3.0f).withCentre (vertical ? c.translated (0, (float) i * 6) : c.translated ((float) i * 6, 0)));
 }
 
-void LookAndFeel::drawComboBox (Graphics& g, int w, int h, bool down, int, int, int, int, ComboBox& box)
+void LookAndFeel::drawComboBox (Graphics& g, int w, int h, bool down, int, int, int, int, juce::ComboBox& box)
 {
     const auto area = Rectangle<int> (w, h).toFloat().reduced (1.0f);
     const auto radius = jmin (cornerRadius, area.getHeight() * 0.3f);
@@ -732,9 +732,9 @@ void LookAndFeel::drawComboBox (Graphics& g, int w, int h, bool down, int, int, 
     if (box.hasKeyboardFocus (true)) drawFocusRing (g, area, radius);
 }
 
-Font LookAndFeel::getComboBoxFont (ComboBox& b) { return font (b.getHeight() < px (24) ? smallPoints : bodyPoints); }
+Font LookAndFeel::getComboBoxFont (juce::ComboBox& b) { return font (b.getHeight() < px (24) ? smallPoints : bodyPoints); }
 
-void LookAndFeel::positionComboBoxText (ComboBox& box, Label& label)
+void LookAndFeel::positionComboBoxText (juce::ComboBox& box, Label& label)
 {
     label.setBounds (4, 0, box.getWidth() - 22, box.getHeight());
     label.setFont (getComboBoxFont (box));
@@ -846,6 +846,43 @@ void LookAndFeel::drawSliderValue (kf::draw::Canvas& c, const kf::ui::Slider& s,
     g.setFont (f);
     const auto area = Rectangle<int> ((int) box.x, (int) box.y, (int) box.w, (int) box.h).reduced (5, 1);
     g.drawFittedText (toJuce (words), area, Justification::centred, jmax (1, (int) ((float) area.getHeight() / f.getHeight())), 0.0f);
+}
+
+// A combo box as drawComboBox drew JUCE's, above.
+void LookAndFeel::drawComboBox (kf::draw::Canvas& c, const kf::ui::ComboBox& box, bool down)
+{
+    Pen g (c);
+    const auto area = Rectangle<int> (box.getWidth(), box.getHeight()).toFloat().reduced (1.0f);
+    const auto radius = jmin (cornerRadius, area.getHeight() * 0.3f);
+    g.setColour (down ? controlHeld : (box.isOver() ? controlHover : control));
+    g.fillRoundedRectangle (area, radius);
+    Path arrow;
+    const auto ax = area.getRight() - 12.0f, ay = area.getCentreY();
+    arrow.addTriangle (ax - 4.0f, ay - 2.0f, ax + 4.0f, ay - 2.0f, ax, ay + 3.0f);
+    g.setColour (ink);
+    g.fillPath (arrow);
+    if (box.hasKeyboardFocus()) drawFocusRing (g, area, radius);
+}
+
+// positionComboBoxText's place, above.
+kf::draw::Rect LookAndFeel::comboBoxTextArea (const kf::ui::ComboBox& box)
+{
+    return { 4.0f, 0.0f, (float) (box.getWidth() - 22), (float) box.getHeight() };
+}
+
+// Its words as JUCE's Label drew them (LookAndFeel_V2::drawLabel, its border
+// 1, 5, 1, 5, centred left), in getComboBoxFont's size; faint, as
+// drawComboBoxTextWhenNothingSelected, when nothing is chosen.
+void LookAndFeel::drawComboBoxText (kf::draw::Canvas& c, const kf::ui::ComboBox& box, kf::draw::Rect at, const kf::String& words, bool nothingChosen)
+{
+    Pen g (c);
+    const auto f = font (box.getHeight() < px (24) ? smallPoints : bodyPoints);
+    const auto alpha = nothingChosen ? 0.5f : (box.isEnabled() ? 1.0f : 0.5f);
+    g.setColour (ink.withMultipliedAlpha (alpha));
+    g.setFont (f);
+    // JUCE's draws the nothing-chosen words in the label's own place from the box's corner.
+    const auto area = (nothingChosen ? Rectangle<int> ((int) at.w, (int) at.h) : Rectangle<int> ((int) at.x, (int) at.y, (int) at.w, (int) at.h)).reduced (5, 1);
+    g.drawFittedText (toJuce (words), area, Justification::centredLeft, jmax (1, (int) ((float) area.getHeight() / f.getHeight())), 0.0f);
 }
 
 // JUCE's LookAndFeel_V4's, which this look was.

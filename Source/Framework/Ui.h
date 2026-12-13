@@ -174,6 +174,16 @@ enum class Role
 };
 
 class View;
+class Menu;
+
+// How a list shown beside a view is laid out (a combo box's, JUCE's
+// getOptionsForComboBoxPopupMenu): at least as wide, its items this high,
+// one column, its chosen item seen and first under the keys.
+struct MenuShape
+{
+    int minimumWidth = 0, itemHeight = 0, chosen = 0;
+    bool oneColumn = false;
+};
 
 // What carries a view on screen: JUCE's Component today, Kalibre's window later.
 // How a box being typed into looks (a slider's value, until layer 5 the
@@ -216,6 +226,12 @@ public:
     virtual void setPointerUnbounded (bool) {}
     virtual bool pointerUnbounded() const { return false; }
     virtual void movePointerTo (draw::Point) {}
+    // A menu beside the view, answered with the id chosen (0: none), never
+    // after the view is gone; dismissMenus closes any menu showing.
+    virtual void showMenu (const Menu&, const MenuShape&, std::function<void (int)> answer) { if (answer) answer (0); }
+    virtual void dismissMenus() {}
+    // What a screen reader says of the view's value changed (JUCE's valueChanged event).
+    virtual void valueSaid() {}
 };
 
 class View
@@ -341,6 +357,10 @@ public:
     virtual void setNumber (double) {}
     virtual void setNumberText (const String&) {}
     virtual int tickState() const { return -1; }   // -1 none, 0 not, 1 ticked
+    // Words a screen reader reads as the value and can't change (a combo box's choice).
+    virtual std::optional<String> spokenValue() const { return std::nullopt; }
+    // Opens to show more (a combo box's list): -1 not, 0 shut, 1 open.
+    virtual int expandedState() const { return -1; }
     // What a screen reader's "toggle" does; false if nothing.
     virtual bool toggle() { return false; }
     // What a screen reader's "press" does (a button's click); false if nothing.

@@ -93,7 +93,7 @@ void StudioPanel::build()
     sendClock.setToggleState (s.sendClock, dontSendNotification);
     sendMtc.setToggleState (s.sendMtc, dontSendNotification);
     mtcRate.setSelectedItemIndex (s.mtcRate, dontSendNotification);
-    auto fill = [] (ComboBox& box, const Array<MidiDeviceInfo>& list, const std::string& chosen)
+    auto fill = [] (theme::ComboBox& box, const Array<MidiDeviceInfo>& list, const std::string& chosen)
     {
         box.clear (dontSendNotification);
         box.addItem ("None", 1);
@@ -133,7 +133,7 @@ void StudioPanel::store()
     s.sendClock = sendClock.getToggleState();
     s.sendMtc = sendMtc.getToggleState();
     s.mtcRate = jmax (0, mtcRate.getSelectedItemIndex());
-    auto chosen = [] (ComboBox& box, const Array<MidiDeviceInfo>& list)
+    auto chosen = [] (theme::ComboBox& box, const Array<MidiDeviceInfo>& list)
     {
         const int i = box.getSelectedId() - 2;
         return i >= 0 && i < list.size() ? list[i].identifier.toStdString() : std::string();
@@ -228,7 +228,7 @@ void StudioPanel::resized()
     const int row = theme::px (24);
     auto heading = [&] (const juce::String& text) { headings.push_back ({ text, r.removeFromTop (row) }); };
     auto put = [&] (auto& comp) { comp.setBounds (r.removeFromTop (row).reduced (0, 2)); };
-    auto labelled = [&] (const kf::String& label, Component& comp)
+    auto labelled = [&] (const kf::String& label, auto& comp)
     {
         auto line = r.removeFromTop (row);
         headings.push_back ({ toJuce ("~" + label), line.removeFromLeft (theme::px (70)) });

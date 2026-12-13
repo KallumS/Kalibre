@@ -276,8 +276,19 @@ struct NumberValue : AccessibilityValueInterface
     JuceView& carrier;
 };
 
+// Words read as the value, not changed by a screen reader (a combo box's choice, as JUCE's).
+struct SpokenValue : AccessibilityTextValueInterface
+{
+    explicit SpokenValue (JuceView& c) : carrier (c) {}
+    bool isReadOnly() const override { return true; }
+    String getCurrentValueAsString() const override { return String::fromUTF8 (carrier.view.spokenValue().value_or (kf::String()).toRawUTF8()); }
+    void setValueAsString (const String&) override {}
+    JuceView& carrier;
+};
+
 AccessibilityHandler::Interfaces interfacesFor (JuceView& c)
 {
+    if (c.view.spokenValue().has_value()) return AccessibilityHandler::Interfaces (std::make_unique<SpokenValue> (c));
     if (c.view.number().has_value()) return AccessibilityHandler::Interfaces (std::make_unique<NumberValue> (c));
     if (c.view.tickState() >= 0) return AccessibilityHandler::Interfaces (std::make_unique<TickValue> (c));
     return {};
@@ -296,6 +307,8 @@ struct ViewAccessibility : AccessibilityHandler
             state = state.withCheckable();
             if (t > 0) state = state.withChecked();
         }
+        if (const auto x = carrier.view.expandedState(); x >= 0)
+            state = x > 0 ? state.withExpandable().withExpanded() : state.withExpandable().withCollapsed();
         return state;
     }
     JuceView& carrier;
@@ -370,6 +383,11 @@ std::unique_ptr<AccessibilityHandler> JuceView::createAccessibilityHandler()
         actions.addAction (AccessibilityActionType::press, [this] { view.activate(); });
     if (view.tickState() >= 0)
         actions.addAction (AccessibilityActionType::toggle, [this] { view.toggle(); });
+    if (r == R::comboBox)
+    {
+        actions.addAction (AccessibilityActionType::press, [this] { view.activate(); });
+        actions.addAction (AccessibilityActionType::showMenu, [this] { view.activate(); });
+    }
     return std::make_unique<ViewAccessibility> (*this, toJuce (r), std::move (actions));
 }
 
@@ -529,6 +547,28 @@ void showAtPointer (const kf::ui::Menu& menu, Component* over, Answer answer)
     if (over == nullptr) { show (menu, std::move (answer)); return; }
     if (! shownOwn (menu, std::nullopt, answer))
         showJuce (menu, PopupMenu::Options().withTargetComponent (over).withMousePosition(), std::move (answer));
+}
+
+// A view's menu beside it (a combo box's list), laid out as JUCE's
+// getOptionsForComboBoxPopupMenu; answered only while the view is there.
+void JuceView::showMenu (const kf::ui::Menu& menu, const kf::ui::MenuShape& shape, std::function<void (int)> answer)
+{
+    Answer once = [safe = Component::SafePointer<JuceView> (this), answer = std::move (answer)] (int r) { if (safe != nullptr && answer) answer (r); };
+    if (shownOwn (menu, getScreenBounds(), once)) return;
+    auto options = PopupMenu::Options().withTargetComponent (this)
+                                       .withItemThatMustBeVisible (shape.chosen)
+                                       .withInitiallySelectedItem (shape.chosen)
+                                       .withMinimumWidth (shape.minimumWidth);
+    if (shape.oneColumn) options = options.withMaximumNumColumns (1);
+    if (shape.itemHeight > 0) options = options.withStandardItemHeight (shape.itemHeight);
+    showJuce (menu, options, std::move (once));
+}
+
+void JuceView::dismissMenus() { PopupMenu::dismissAllActiveMenus(); }
+
+void JuceView::valueSaid()
+{
+    if (auto* h = getAccessibilityHandler()) h->notifyAccessibilityEvent (AccessibilityEvent::valueChanged);
 }
 
 // ---- Questions (layer 3) ----

@@ -17,17 +17,21 @@
 #pragma once
 
 #include "Draw.h"
+#include "Menu.h"
+#include "Messages.h"
 #include "Ui.h"
 
 #include <functional>
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace kf::ui
 {
 class Button;
 class TickBox;
 class Slider;
+class ComboBox;
 
 // How controls look and measure: the app's theme.
 class Look
@@ -50,6 +54,14 @@ public:
     virtual TextEditStyle sliderTyping (const Slider&) = 0;
     // How far a linear slider's track stops short of its ends (JUCE's thumb radius).
     virtual int sliderThumbRadius (const Slider&);
+    // A combo box, down: held; its words' place in it (JUCE's
+    // positionComboBoxText) and its words there (as JUCE's Label drew them),
+    // faint when nothing is chosen (its words for that). Its list's items are
+    // as high as that place.
+    virtual void drawComboBox (draw::Canvas&, const ComboBox&, bool down) = 0;
+    virtual draw::Rect comboBoxTextArea (const ComboBox& b) { return comboBoxTextAreaPlain (b); }
+    static draw::Rect comboBoxTextAreaPlain (const ComboBox&);
+    virtual void drawComboBoxText (draw::Canvas&, const ComboBox&, draw::Rect area, const String&, bool nothingChosen) = 0;
 };
 void setLook (Look*);   // the app's; nullptr: plain
 Look* look();
@@ -146,6 +158,93 @@ class TickBox : public Button
 public:
     explicit TickBox (const String& text = {});
     void paint (draw::Canvas&) override;
+};
+
+// One of a list, chosen from a menu shown beside it (JUCE's ComboBox, by its
+// rules): a click shows the list, its choice ticked and under the keys; the
+// arrow keys move to the next one that can be chosen, Return shows the list;
+// the wheel only when asked. Each item has an id (not 0, which is "none") and
+// its words; a change is told a moment later (once, however many), at once
+// if asked, or not at all. A screen reader hears a combo box, its choice, and
+// can open it. Kalibre's never let words be typed in.
+class ComboBox : public View, private AsyncUpdater
+{
+public:
+    enum class Notify { none, sync, async };   // JUCE's NotificationType
+
+    explicit ComboBox (const String& title = {});
+    ~ComboBox() override;
+
+    void addItem (const String& text, int id);
+    void addItemList (const std::vector<String>& texts, int firstId);
+    void addSeparator();
+    void addSectionHeading (const String&);
+    void setItemEnabled (int id, bool);
+    bool isItemEnabled (int id) const;
+    void changeItemText (int id, const String&);
+    void clear (Notify = Notify::async);
+
+    int getNumItems() const;
+    String getItemText (int index) const;
+    int getItemId (int index) const;
+    int indexOfItemId (int id) const;
+
+    int getSelectedId() const;
+    void setSelectedId (int id, Notify = Notify::async);
+    int getSelectedItemIndex() const;
+    void setSelectedItemIndex (int index, Notify = Notify::async);
+    String getText() const { return words; }
+    void setText (const String&, Notify = Notify::async);
+    void setTextWhenNothingSelected (const String&);
+    const String& getTextWhenNothingSelected() const { return nothingWords; }
+    void setTextWhenNoChoicesAvailable (const String& t) { noChoicesWords = t; }
+    void setScrollWheelEnabled (bool e) { wheelEnabled = e; }
+    void setTitle (const String&);
+    const String& getTitle() const { return titleText; }
+
+    void showPopup();
+    void hidePopup();
+    bool isPopupActive() const { return menuActive; }
+    bool isButtonDown() const { return buttonDown; }
+    bool isOver() const { return over; }
+    // The menu shown: its items, the chosen one ticked.
+    Menu popupMenu() const;
+
+    std::function<void()> onChange;
+
+    void paint (draw::Canvas&) override;
+    void resized() override {}
+    void mouseEnter (const Mouse&) override;
+    void mouseExit (const Mouse&) override;
+    void mouseDown (const Mouse&) override;
+    void mouseDrag (const Mouse&) override;
+    void mouseUp (const Mouse&) override;
+    void mouseWheel (const Mouse&, const Wheel&) override;
+    bool keyPressed (const Key&) override;
+    void focusGained() override { repaint(); }
+    void focusLost() override { repaint(); }
+    void enablementChanged() override;
+    std::optional<String> spokenValue() const override { return words; }
+    int expandedState() const override { return menuActive ? 1 : 0; }
+    bool activate() override { showPopup(); return true; }
+
+private:
+    struct Entry { int id = 0; String text; bool enabled = true; int kind = 0; };   // kind: 0 item, 1 separator, 2 heading
+    std::vector<Entry> entries;
+    int currentId = 0;
+    String words, nothingWords, noChoicesWords, titleText;
+    bool buttonDown = false, menuActive = false, wheelEnabled = false, over = false;
+    float wheelSum = 0;
+    std::shared_ptr<bool> alive;
+
+    const Entry* entryFor (int id) const;
+    Entry* entryFor (int id);
+    const Entry* entryAt (int index) const;
+    bool selectIfEnabled (int index);
+    bool nudge (int delta);
+    void showPopupIfNotActive();
+    void sendChange (Notify);
+    void handleAsyncUpdate() override;
 };
 
 // A range of values and how they spread along a slider (JUCE's

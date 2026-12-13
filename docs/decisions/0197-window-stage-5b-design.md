@@ -284,3 +284,16 @@ for the music (0002). Only what makes it.
   passed to what holds it (the Studio window didn't scroll over its
   settings); mended, a test failing first. JUCE's window side to move:
   1,132.
+- 13 December 2026, layer 4, combo boxes: `kf::ui::ComboBox` follows JUCE's
+  `ComboBox` for what Kalibre uses (items by id, separators and headings,
+  items that can't be chosen, words that aren't an item's, its menu, keys,
+  wheel, notifications); its list is shown by the window's side
+  (`Peer::showMenu`: JUCE's PopupMenu laid out as
+  getOptionsForComboBoxPopupMenu, or the Mac's own when
+  KALIBRE_OWN_MENUS=on). Held to JUCE's in an app test across the Studio's
+  timecode, a MIDI port list and a JSFX list, message for message, menu for
+  menu, a screen reader's view the same, and drawn with no pixel apart
+  (focused and not). The Studio settings and JSFX devices use it. Kalibre's
+  own controls now tell a screen reader of a changed value
+  (`Peer::valueSaid`), as JUCE's did. Left: the questions' lists (JUCE's
+  AlertWindow, until layer 5).

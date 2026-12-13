@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Every list to choose from is Kalibre's own now (0197 layer 4): the Studio
+  settings' timecode, clock and controller ports, and JSFX devices' lists
+  open, choose, take the arrow keys and read to VoiceOver exactly as
+  before, proved against JUCE's; they look the same. VoiceOver now hears
+  when a slider, a tick or a list changes, as it did with JUCE's.
 - Two tests that failed only on CI: the file panel's on Windows asked for
   "/tmp/a.wav" where Windows (and JUCE) give it the current drive; the
   timers' on the Mac failed when JUCE's own timers, not Kalibre's, were

@@ -525,7 +525,7 @@ public:
             content.addAndMakeVisible (row->name);
             if (! param->choices().isEmpty())
             {
-                row->list = std::make_unique<ComboBox>();
+                row->list = std::make_unique<theme::ComboBox>();
                 row->list->setTitle (param->getName (64));
                 for (int k = 0; k < param->choices().size(); ++k) row->list->addItem (param->choices()[k], k + 1);
                 row->list->onChange = [row]
@@ -536,7 +536,7 @@ public:
                     row->param->setValueNotifyingHost ((float) row->param->fromYsfx ((double) k));
                     row->param->endChangeGesture();
                 };
-                content.addAndMakeVisible (*row->list);
+                content.addAndMakeVisible (row->list->onScreen());
             }
             else
             {
@@ -610,7 +610,7 @@ private:
         SliderParameter* param = nullptr;
         Label name;
         std::unique_ptr<theme::Slider> knob;
-        std::unique_ptr<ComboBox> list;
+        std::unique_ptr<theme::ComboBox> list;
         bool syncing = false;
     };
     JsfxProcessor& proc;

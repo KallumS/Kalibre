@@ -13,8 +13,9 @@ Layer 3 is done but for what only layer 6 can take: every menu is Kalibre's
 own `kf::ui::Menu`, every question its own `kf::ui::Question`, every file
 panel its own `kf::ui::FilePanel`. Layer 4 has begun: every button is
 Kalibre's own `kf::ui::Button` (`HouseButton`), every tick box its own
-`kf::ui::TickBox`, and every slider and knob its own `kf::ui::Slider`,
-drawn by the theme's `Look`.
+`kf::ui::TickBox`, every slider and knob its own `kf::ui::Slider`, and
+every list to choose from its own `kf::ui::ComboBox`, drawn by the theme's
+`Look`.
 **Code:** `Source/Framework/Ui.*`, `Source/Framework/Menu.*`,
 `Source/Framework/Question.*`, `Source/Framework/FilePanel.h`,
 `Source/Framework/Controls.*` (no JUCE),
@@ -113,6 +114,19 @@ Layer 2 gives the views their own kind (`kf::ui`):
   the carrier (`Peer::startTyping`). `theme::Slider` is one with JUCE's names
   (`LinearVertical`, `TextBoxBelow`...); `uikf::SliderAttachment` ties it to a
   device's setting as JUCE's `SliderParameterAttachment`.
+- `kf::ui::ComboBox` (layer 4): one of a list, by JUCE's `ComboBox`'s rules:
+  a click shows the list beside it (`Peer::showMenu`, as wide as it, its
+  items as high as its words' place, the chosen one ticked and under the
+  keys), a choice takes the keys; the arrow keys move to the next item that
+  can be chosen (none with a modifier held), Return shows the list; the
+  wheel only when asked (a fifth of a notch an item), otherwise passed on.
+  Items by id (0 is "none"), separators and headings; words not an item's
+  leave nothing chosen. A change is told a moment later, once however many
+  (`kf::AsyncUpdater`), at once, or not. A screen reader hears a combo box,
+  its choice (read only), open or shut, and can open it. Kalibre's never
+  take typed words. `theme::ComboBox` keeps JUCE's names.
+- A screen reader is told when a slider's value, a toggle's tick or a
+  combo box's choice changes (`Peer::valueSaid`), as JUCE's are.
 - `kf::ui::Look`: how controls look and measure, the app's: `theme::LookAndFeel`
   is one, made the look of Kalibre's controls when it's made, so a button
   is drawn as JUCE's `TextButton` was in Kalibre's theme, pixel for pixel.
@@ -329,6 +343,9 @@ they moved.
 | A slider is heard by a screen reader as JUCE's: role, name, help, value and its words, range and step; set by it as a gesture | the same app test | `Slider` | the same |
 | A slider is drawn as JUCE's in the theme: the fader, knobs, the swing, the boxes' words, greyed | the same app test (solid pixels); the renders | `Slider` | 0 solid pixels apart; the edges' smoothing differs a little (as allowed); every render identical |
 | Velocity drags (Ctrl, Option or Command held) | not held to JUCE's in a test: JUCE's moves the real pointer | `Slider` | the same code, line for line |
+| A combo box is set from code (at once, a moment later, not told), keyed, wheeled, clicked, chosen from its menu (and Escaped), greyed and cleared as JUCE's, told in the same order: the Studio's timecode, a MIDI port list (a separator, a heading, an item that can't be chosen), a JSFX list | app test "ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from..." | `ComboBox` | the same, message for message |
+| A combo box is heard as JUCE's: role, name, help, its choice read only, open or shut, press and show menu | the same app test | `ComboBox` | the same |
+| A combo box is drawn as JUCE's in the theme: chosen, words not an item's, nothing chosen, holding the keys, greyed | the same app test (solid pixels); the renders | `ComboBox` | 0 pixels apart; every render identical |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
 ## Measures
@@ -352,7 +369,7 @@ never saw `HouseButton` (222 uses in 39 files), which was JUCE's
 `TextButton` underneath until now. With every tick box Kalibre's own: 1,175
 (controls 231). With every slider and knob Kalibre's own: 1,132 (controls
 185), 249 in the bridges (a slider's box typed into is JUCE's `Label` there
-until layer 5).
+until layer 5). With every list Kalibre's own: see the 0197 record.
 
 ## History
 
@@ -368,7 +385,8 @@ until layer 5).
   machines, the built-in instruments, Container, the splitters, Hardware
   Insert, JSFX sliders, Split at Transients' sensitivity), and
   `uikf::SliderAttachment`; and the wheel over a view that doesn't use it
-  passed on to what holds it (lost since layer 2).
+  passed on to what holds it (lost since layer 2); then `kf::ui::ComboBox`,
+  the Studio settings' seven lists and JSFX devices' lists made one.
 
 - 13 December 2026: begun (0197, layer 1): counted and measured.
 - 13 December 2026: layer 3 begun: `kf::ui::Menu`, every menu in Kalibre

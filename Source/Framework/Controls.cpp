@@ -95,7 +95,9 @@ void Button::setToggleState (bool shouldBeOn, bool notify)
         sendClick();
         if (! *watch) return;
         if (onStateChange) onStateChange();
+        if (! *watch) return;
     }
+    if (auto* p = peer()) p->valueSaid();   // as JUCE's Button tells a screen reader
 }
 
 void Button::clicked()
@@ -436,6 +438,8 @@ void Slider::sendValueChanged()
     if (valueHeard) valueHeard();
     if (! *watch) return;
     if (onValueChange) onValueChange();
+    if (! *watch) return;
+    if (auto* p = peer()) p->valueSaid();   // as JUCE's Slider tells a screen reader
 }
 
 void Slider::sendDragStart()
@@ -822,5 +826,320 @@ void Slider::setNumber (double v)
 }
 
 void Slider::setNumberText (const String& t) { setNumber (getValueFromText (t)); }
+
+} // namespace kf::ui
+
+
+// ---- ComboBox: JUCE's ComboBox's rules (juce_ComboBox.cpp) ----
+
+namespace kf::ui
+{
+
+draw::Rect Look::comboBoxTextAreaPlain (const ComboBox& b)
+{
+    // JUCE's LookAndFeel_V2::positionComboBoxText.
+    return { 1.0f, 1.0f, (float) (b.getWidth() + 3 - b.getHeight()), (float) (b.getHeight() - 2) };
+}
+
+ComboBox::ComboBox (const String& title)
+    : noChoicesWords ("(no choices)"), titleText (title), alive (std::make_shared<bool> (true))
+{
+    setWantsKeyboardFocus (true);   // its words can't be typed in
+    describe (Role::comboBox, titleText);
+}
+
+ComboBox::~ComboBox()
+{
+    *alive = false;
+    hidePopup();
+}
+
+void ComboBox::setTitle (const String& t)
+{
+    titleText = t;
+    describe (Role::comboBox, titleText, description());
+}
+
+void ComboBox::addItem (const String& text, int id)
+{
+    if (! text.isEmpty() && id != 0)
+        entries.push_back ({ id, text, true, 0 });
+}
+
+void ComboBox::addItemList (const std::vector<String>& texts, int firstId)
+{
+    for (auto& t : texts) entries.push_back ({ firstId++, t, true, 0 });
+}
+
+void ComboBox::addSeparator() { entries.push_back ({ 0, {}, true, 1 }); }
+
+void ComboBox::addSectionHeading (const String& t)
+{
+    if (! t.isEmpty()) entries.push_back ({ 0, t, true, 2 });
+}
+
+ComboBox::Entry* ComboBox::entryFor (int id)
+{
+    if (id != 0)
+        for (auto& e : entries)
+            if (e.kind == 0 && e.id == id) return &e;
+    return nullptr;
+}
+
+const ComboBox::Entry* ComboBox::entryFor (int id) const { return const_cast<ComboBox*> (this)->entryFor (id); }
+
+const ComboBox::Entry* ComboBox::entryAt (int index) const
+{
+    int n = 0;
+    for (auto& e : entries)
+        if (e.kind == 0 && n++ == index) return &e;
+    return nullptr;
+}
+
+void ComboBox::setItemEnabled (int id, bool on)
+{
+    if (auto* e = entryFor (id)) e->enabled = on;
+}
+
+bool ComboBox::isItemEnabled (int id) const
+{
+    auto* e = entryFor (id);
+    return e != nullptr && e->enabled;
+}
+
+void ComboBox::changeItemText (int id, const String& t)
+{
+    if (auto* e = entryFor (id)) e->text = t;
+}
+
+void ComboBox::clear (Notify n)
+{
+    entries.clear();
+    setSelectedItemIndex (-1, n);
+}
+
+int ComboBox::getNumItems() const
+{
+    int n = 0;
+    for (auto& e : entries) n += e.kind == 0 ? 1 : 0;
+    return n;
+}
+
+String ComboBox::getItemText (int index) const
+{
+    auto* e = entryAt (index);
+    return e != nullptr ? e->text : String();
+}
+
+int ComboBox::getItemId (int index) const
+{
+    auto* e = entryAt (index);
+    return e != nullptr ? e->id : 0;
+}
+
+int ComboBox::indexOfItemId (int id) const
+{
+    if (id == 0) return -1;
+    int n = 0;
+    for (auto& e : entries)
+    {
+        if (e.kind != 0) continue;
+        if (e.id == id) return n;
+        ++n;
+    }
+    return -1;
+}
+
+int ComboBox::getSelectedId() const
+{
+    if (auto* e = entryFor (currentId))
+        if (words == e->text) return e->id;
+    return 0;
+}
+
+int ComboBox::getSelectedItemIndex() const
+{
+    auto index = indexOfItemId (currentId);
+    if (words != getItemText (index)) index = -1;
+    return index;
+}
+
+void ComboBox::setSelectedItemIndex (int index, Notify n) { setSelectedId (getItemId (index), n); }
+
+void ComboBox::setSelectedId (int id, Notify n)
+{
+    auto* e = entryFor (id);
+    const auto newWords = e != nullptr ? e->text : String();
+    if (currentId != id || words != newWords)
+    {
+        words = newWords;
+        currentId = id;
+        repaint();
+        sendChange (n);
+    }
+}
+
+bool ComboBox::selectIfEnabled (int index)
+{
+    if (auto* e = entryAt (index); e != nullptr && e->enabled)
+    {
+        setSelectedItemIndex (index);
+        return true;
+    }
+    return false;
+}
+
+bool ComboBox::nudge (int delta)
+{
+    for (int i = getSelectedItemIndex() + delta; i >= 0 && i < getNumItems(); i += delta)
+        if (selectIfEnabled (i)) return true;
+    return false;
+}
+
+void ComboBox::setText (const String& t, Notify n)
+{
+    for (auto& e : entries)
+        if (e.kind == 0 && e.text == t) { setSelectedId (e.id, n); return; }
+    currentId = 0;
+    repaint();
+    if (words != t)
+    {
+        words = t;
+        sendChange (n);
+    }
+}
+
+void ComboBox::setTextWhenNothingSelected (const String& t)
+{
+    if (nothingWords != t) { nothingWords = t; repaint(); }
+}
+
+Menu ComboBox::popupMenu() const
+{
+    Menu m;
+    const auto chosen = getSelectedId();
+    for (auto& e : entries)
+    {
+        if (e.kind == 1) m.addSeparator();
+        else if (e.kind == 2) m.addSectionHeader (e.text);
+        else m.addItem (e.id, e.text, e.enabled, e.id == chosen);
+    }
+    if (m.getNumItems() == 0) m.addItem (1, noChoicesWords, false, false);
+    return m;
+}
+
+void ComboBox::showPopupIfNotActive()
+{
+    if (menuActive) return;
+    menuActive = true;
+    // A moment later, as JUCE's: the click that asked may be closing another menu.
+    messages::post ([watch = alive, this] { if (*watch) showPopup(); });
+    repaint();
+}
+
+void ComboBox::showPopup()
+{
+    if (! isEnabled()) return;
+    menuActive = true;
+    auto* p = peer();
+    if (p == nullptr) { menuActive = false; return; }
+    MenuShape shape;
+    shape.minimumWidth = getWidth();
+    shape.itemHeight = (int) (look() != nullptr ? look()->comboBoxTextArea (*this) : Look::comboBoxTextAreaPlain (*this)).h;
+    shape.chosen = getSelectedId();
+    shape.oneColumn = true;
+    p->showMenu (popupMenu(), shape, [watch = alive, this] (int result)
+    {
+        if (! *watch) return;
+        hidePopup();
+        if (result != 0) setSelectedId (result);
+        if (*watch && getWantsKeyboardFocus() && ! hasKeyboardFocus()) grabKeyboardFocus();
+    });
+}
+
+void ComboBox::hidePopup()
+{
+    if (! menuActive) return;
+    menuActive = false;
+    if (auto* p = peer()) p->dismissMenus();
+    repaint();
+}
+
+void ComboBox::sendChange (Notify n)
+{
+    if (n != Notify::none) triggerAsyncUpdate();
+    if (n == Notify::sync) handleUpdateNowIfNeeded();
+}
+
+void ComboBox::handleAsyncUpdate()
+{
+    auto watch = alive;
+    if (onChange) onChange();
+    if (! *watch) return;
+    if (auto* p = peer()) p->valueSaid();
+}
+
+void ComboBox::paint (draw::Canvas& c)
+{
+    const auto area = look() != nullptr ? look()->comboBoxTextArea (*this) : Look::comboBoxTextAreaPlain (*this);
+    if (auto* l = look())
+    {
+        l->drawComboBox (c, *this, buttonDown);
+        if (! nothingWords.isEmpty() && words.isEmpty()) l->drawComboBoxText (c, *this, area, nothingWords, true);
+        if (! words.isEmpty()) l->drawComboBoxText (c, *this, area, words, false);
+        return;
+    }
+    c.setColour (draw::Colour (buttonDown ? 0xff4a4a4au : 0xff3a3a3au));
+    c.fillRect (localBounds());
+    c.setColour (draw::Colour (0xffffffffu));
+    c.drawText (words.isEmpty() ? nothingWords : words, area, draw::Justify::centredLeft, true);
+}
+
+void ComboBox::mouseEnter (const Mouse&) { over = true; repaint(); }
+void ComboBox::mouseExit (const Mouse&) { over = false; repaint(); }
+
+void ComboBox::mouseDown (const Mouse& m)
+{
+    buttonDown = isEnabled() && ! m.isPopupMenu();
+    repaint();
+    if (buttonDown) showPopupIfNotActive();
+}
+
+void ComboBox::mouseDrag (const Mouse& m)
+{
+    if (buttonDown && m.movedSinceDown) showPopupIfNotActive();
+}
+
+void ComboBox::mouseUp (const Mouse& m)
+{
+    if (! buttonDown) { repaint(); return; }
+    buttonDown = false;
+    repaint();
+    if (hitTest (m.position)) showPopupIfNotActive();
+}
+
+void ComboBox::mouseWheel (const Mouse&, const Wheel& w)
+{
+    if (menuActive || ! wheelEnabled || w.deltaY == 0.0f) { passWheelOn(); return; }
+    wheelSum += w.deltaY * 5.0f;
+    while (wheelSum > 1.0f) { wheelSum -= 1.0f; nudge (-1); }
+    while (wheelSum < -1.0f) { wheelSum += 1.0f; nudge (1); }
+}
+
+bool ComboBox::keyPressed (const Key& k)
+{
+    // JUCE's KeyPress == keyCode: no modifier held.
+    if (k.modifiers().isAnyKeyDown()) return false;
+    if (k.code() == Key::up || k.code() == Key::left) { nudge (-1); return true; }
+    if (k.code() == Key::down || k.code() == Key::right) { nudge (1); return true; }
+    if (k.code() == Key::enter) { showPopupIfNotActive(); return true; }
+    return false;
+}
+
+void ComboBox::enablementChanged()
+{
+    if (! isEnabled()) hidePopup();
+    repaint();
+}
 
 } // namespace kf::ui

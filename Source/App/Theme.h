@@ -195,6 +195,9 @@ public:
     void drawSliderValue (kf::draw::Canvas&, const kf::ui::Slider&, kf::draw::Rect, const kf::String&) override;
     kf::ui::TextEditStyle sliderTyping (const kf::ui::Slider&) override;
     int sliderThumbRadius (const kf::ui::Slider&) override;
+    void drawComboBox (kf::draw::Canvas&, const kf::ui::ComboBox&, bool down) override;
+    kf::draw::Rect comboBoxTextArea (const kf::ui::ComboBox&) override;
+    void drawComboBoxText (kf::draw::Canvas&, const kf::ui::ComboBox&, kf::draw::Rect, const kf::String&, bool nothingChosen) override;
     void useThemeColours();   // the theme's colours for everything JUCE draws (0132)
 
     juce::Font getTextButtonFont (juce::TextButton&, int) override;
@@ -340,6 +343,35 @@ public:
     }
     void setTitle (const juce::String& t) { kf::ui::Slider::setTitle (kf::String (t.toStdString())); }
     void setTextValueSuffix (const juce::String& s) { kf::ui::Slider::setTextValueSuffix (kf::String (s.toStdString())); }
+};
+
+// One of a list, Kalibre's own (kf::ui::ComboBox, 0197 layer 4), with JUCE's
+// names so a view's code moves across unchanged.
+class ComboBox : public JuceNamed<kf::ui::ComboBox>
+{
+public:
+    explicit ComboBox (const juce::String& title = {}) : JuceNamed (kf::String (title.toStdString())) {}
+
+    static Notify notify (juce::NotificationType n)
+    {
+        return n == juce::dontSendNotification ? Notify::none : n == juce::sendNotificationAsync || n == juce::sendNotification ? Notify::async : Notify::sync;
+    }
+    using kf::ui::ComboBox::addItem;
+    void addItem (const juce::String& t, int id) { kf::ui::ComboBox::addItem (kf::String (t.toStdString()), id); }
+    void addItem (const char* t, int id) { addItem (juce::String (t), id); }
+    void addItemList (const juce::StringArray& list, int firstId)
+    {
+        std::vector<kf::String> texts;
+        for (auto& t : list) texts.emplace_back (t.toStdString());
+        kf::ui::ComboBox::addItemList (texts, firstId);
+    }
+    void clear (juce::NotificationType n = juce::sendNotificationAsync) { kf::ui::ComboBox::clear (notify (n)); }
+    void setSelectedId (int id, juce::NotificationType n = juce::sendNotificationAsync) { kf::ui::ComboBox::setSelectedId (id, notify (n)); }
+    void setSelectedItemIndex (int i, juce::NotificationType n = juce::sendNotificationAsync) { kf::ui::ComboBox::setSelectedItemIndex (i, notify (n)); }
+    void setTitle (const juce::String& t) { kf::ui::ComboBox::setTitle (kf::String (t.toStdString())); }
+    juce::String getTitle() const { return juce::String::fromUTF8 (kf::ui::ComboBox::getTitle().toRawUTF8()); }
+    juce::String getText() const { return juce::String::fromUTF8 (kf::ui::ComboBox::getText().toRawUTF8()); }
+    juce::String getItemText (int i) const { return juce::String::fromUTF8 (kf::ui::ComboBox::getItemText (i).toRawUTF8()); }
 };
 
 } // namespace kal::theme

@@ -180,6 +180,9 @@ private:
     void setPointerUnbounded (bool) override;
     bool pointerUnbounded() const override;
     void movePointerTo (kf::draw::Point) override;
+    void showMenu (const kf::ui::Menu&, const kf::ui::MenuShape&, std::function<void (int)>) override;
+    void dismissMenus() override;
+    void valueSaid() override;
     std::unique_ptr<juce::VBlankAttachment> vblank;
     // A box typed into (a slider's value): JUCE's Label's own editor until layer 5.
     struct TypingBox;

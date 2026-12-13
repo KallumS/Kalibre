@@ -29,7 +29,7 @@ private:
     juce::Array<juce::MidiDeviceInfo> ins, outs;
     juce::OwnedArray<theme::TickBox> clockOuts;
     theme::TickBox sendClock { "Clock and Song Position" }, sendMtc { "Timecode (MTC)" };
-    juce::ComboBox mtcRate, follow, mackieIn, mackieOut, followMtc, huiIn, huiOut;
+    theme::ComboBox mtcRate, follow, mackieIn, mackieOut, followMtc, huiIn, huiOut;
     theme::TickBox sendMmc { "Machine Control (MMC)" }, followMmc { "Obey Machine Control" }, networkMidi { "Network MIDI" };
     bool networkMidiListed = false;   // Kalibre's own session's port in the lists (0129)
     theme::TickBox link { "Ableton Link" }, linkStartStop { "Share Start and Stop" };
