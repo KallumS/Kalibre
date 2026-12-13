@@ -54,11 +54,11 @@ std::vector<DragAndDropTarget*> tilesOf (Component& ed)
     return out;
 }
 
-Button* buttonNamed (Component& in, const String& text)
+theme::HouseButton* buttonNamed (Component& in, const String& text)
 {
     for (auto* ch : in.getChildren())
     {
-        if (auto* b = dynamic_cast<Button*> (ch); b && b->getButtonText() == text) return b;
+        if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText() == text) return b;
         if (auto* b = buttonNamed (*ch, text)) return b;
     }
     return nullptr;

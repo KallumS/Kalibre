@@ -243,3 +243,20 @@ for the music (0002). Only what makes it.
   JUCE's menu bar on Windows and Linux, the look JUCE draws its menus and
   questions with, and Lua's `gfx.showmenu`, which waits for its answer.
   JUCE's window side to move: 1,218.
+- 13 December 2026, layer 4 begun, buttons: `kf::ui::Button` (no JUCE)
+  clicks by JUCE's `Button`'s rules (down and up on it; let go off it,
+  none; greyed, none; `triggerClick` a moment later, shown held; toggles
+  and radio groups told in JUCE's order), and a screen reader hears it as
+  JUCE's (a button, with a tick and "On"/"Off" when it toggles; a radio
+  button in a group). How it looks is the app's, through `kf::ui::Look`,
+  which Kalibre's theme is: a button is drawn as JUCE's `TextButton` was,
+  0 pixels apart. `HouseButton` is one now, so every button in Kalibre is
+  Kalibre's own; held to itself as it was on `TextButton`, click for click,
+  key for key, in an app test. A JUCE parent holds one by its carrier
+  (`button.onScreen()`); a device's on/off settings tie to it through
+  `uikf::ButtonAttachment`. Its `onStateChange` hears on and off only:
+  JUCE's also heard the pointer come over it, which nothing in Kalibre
+  used. The renders are as before but for the clock, the playhead and the
+  battle pass's motion, and 2 pixels of one question's corner. JUCE's
+  window side to move: 1,182 (the count had never seen `HouseButton`, 222
+  uses, `TextButton` underneath).

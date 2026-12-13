@@ -892,7 +892,7 @@ public:
                 if (! ModifierKeys::currentModifiers.isPopupMenu() && proc.corner (c).plugin != nullptr) proc.showCornerWindow (c);
                 else cornerMenu (c);
             };
-            addAndMakeVisible (b);
+            addAndMakeVisible (b->onScreen());
         }
         proc.onCornersChanged = [sp = SafePointer<MorphEditor> (this)] { if (sp) sp->refresh(); };
         proc.onWindowsChanged = [sp = SafePointer<MorphEditor> (this)] { if (sp) sp->refresh(); };

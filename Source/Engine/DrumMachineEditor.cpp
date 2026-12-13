@@ -12,6 +12,8 @@
 #include "PluginMenu.h"
 #include "Theme.h"
 
+#include <cmath>
+
 namespace kal
 {
 using namespace juce;
@@ -35,7 +37,7 @@ class PadRow : public Component, public DragAndDropTarget, public FileDragAndDro
 public:
     PadRow (DrumMachine& p, int index, std::function<void (int)> showPlugin) : proc (p), i (index), show (std::move (showPlugin))
     {
-        addAndMakeVisible (name);
+        addAndMakeVisible (name.onScreen());
         name.onClick = [this]
         {
             if (ModifierKeys::currentModifiers.isPopupMenu()) return;
@@ -44,7 +46,7 @@ public:
         };
         name.setTitle ("Pad");
         name.onRightClick = [this] { menu(); };   // the pad's menu, as on its row (the UAT, 0133)
-        addAndMakeVisible (mute);
+        addAndMakeVisible (mute.onScreen());
         mute.setClickingTogglesState (false);
         mute.onClick = [this] { change ("Mute Pad", [] (drumkit::Pad& pad, drumkit::Kit&) { pad.mute = ! pad.mute; }); };
         for (auto* k : { &volume, &pan })
@@ -319,12 +321,16 @@ public:
     explicit DragOut (DrumMachine& p) : HouseButton ("Drag to Timeline", "Drag the pattern onto a track in the arrangement: it becomes a clip "
                                                                           "the drum grid opens. On its own track, the device's own pattern is switched off, so it isn't heard twice."),
                                         proc (p) {}
-    void mouseDrag (const MouseEvent& e) override
+    void mouseDrag (const kf::ui::Mouse& e) override
     {
-        if (e.getDistanceFromDragStart() < 6) return;
-        if (auto* dc = DragAndDropContainer::findParentDragContainerFor (this))
+        const auto d = e.offsetFromDown();
+        if (std::lround (std::hypot (d.x, d.y)) < 6) return;   // JUCE's getDistanceFromDragStart
+        // Drag and drop is JUCE's until layer 6: from what carries the button.
+        auto* from = uikf::componentOf (*this);
+        if (from == nullptr) return;
+        if (auto* dc = DragAndDropContainer::findParentDragContainerFor (from))
             if (! dc->isDragAndDropActive())
-                dc->startDragging ("drums:" + String::toHexString ((pointer_sized_int) &proc), this);
+                dc->startDragging ("drums:" + String::toHexString ((pointer_sized_int) &proc), from);
     }
     DrumMachine& proc;
 };
@@ -334,7 +340,7 @@ class DrumMachineEditor : public AudioProcessorEditor, private Timer
 public:
     explicit DrumMachineEditor (DrumMachine& p) : AudioProcessorEditor (p), proc (p), dragOut (p)
     {
-        for (auto* b : { &playPattern, &steps, &randomBeat, &randomSamples, &clear, &addPad, (theme::HouseButton*) &dragOut }) addAndMakeVisible (b);
+        for (auto* b : { &playPattern, &steps, &randomBeat, &randomSamples, &clear, &addPad, (theme::HouseButton*) &dragOut }) addAndMakeVisible (b->onScreen());
         playPattern.setClickingTogglesState (false);
         playPattern.onClick = [this] { kitChange ("Play Pattern", [] (drumkit::Kit& k) { k.playsPattern = ! k.playsPattern; }); };
         steps.onClick = [this] { stepsMenu(); };
@@ -493,7 +499,7 @@ public:
     {
         auto r = getLocalBounds().reduced (8);
         auto top = r.removeFromTop (theme::px (24));
-        auto place = [&] (Component& c, int w) { c.setBounds (top.removeFromLeft (w)); top.removeFromLeft (4); };
+        auto place = [&] (auto& c, int w) { c.setBounds (top.removeFromLeft (w)); top.removeFromLeft (4); };
         place (playPattern, playPattern.idealWidth (theme::smallControl));
         place (steps, steps.idealWidth (theme::smallControl));
         place (swing, theme::px (24));

@@ -7,6 +7,8 @@
 #include "Engine.h"
 #include "JsfxDevice.h"
 #include "PluginManager.h"
+#include "Theme.h"
+#include "UiJuce.h"
 #include "ReaperScripts.h"
 #include "Theme.h"
 
@@ -969,21 +971,21 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
     theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
-        auto controls = [] (Component& root, std::vector<Slider*>& sliders, Button*& fold)
+        auto controls = [] (Component& root, std::vector<Slider*>& sliders, theme::HouseButton*& fold)
         {
             std::function<void (Component&)> find = [&] (Component& c)
             {
                 for (auto* ch : c.getChildren())
                 {
                     if (auto* s = dynamic_cast<Slider*> (ch); s && s->isShowing()) sliders.push_back (s);
-                    if (auto* b = dynamic_cast<Button*> (ch); b && b->getTitle() == "Sliders") fold = b;
+                    if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getTitle() == "Sliders") fold = b;
                     find (*ch);
                 }
             };
             find (root);
         };
         // A click arrives as a message: waited for, as a busy computer (CI's Mac) can take longer than a moment.
-        auto click = [] (Button& b)
+        auto click = [] (theme::HouseButton& b)
         {
             const auto was = b.getButtonText();
             b.triggerClick();
@@ -1004,7 +1006,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
             screen.setVisible (true);
             screen.addAndMakeVisible (*ed);
             std::vector<Slider*> sliders;
-            Button* fold = nullptr;
+            theme::HouseButton* fold = nullptr;
             controls (*ed, sliders, fold);
             CHECK (fold != nullptr);
             if (! fold) return;
@@ -1026,7 +1028,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
         {
             editors::Owned ed (editors::open (*again));
             std::vector<Slider*> sliders;
-            Button* fold = nullptr;
+            theme::HouseButton* fold = nullptr;
             controls (*ed, sliders, fold);
             CHECK (fold != nullptr && fold->getButtonText() == "Hide Sliders");
         }
@@ -1034,7 +1036,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
         auto eq = makeJsfx (jsfxRef (spec ("eq-drawer")));
         {
             editors::Owned ed (editors::open (*eq));
-            Button* fold = nullptr;
+            theme::HouseButton* fold = nullptr;
             std::vector<Slider*> sliders;
             controls (*ed, sliders, fold);
             CHECK (fold != nullptr && fold->getButtonText() == "Show Sliders (52)");
@@ -1048,7 +1050,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
         auto lc = makeJsfx (jsfxRef (spec ("legato-creator")));
         {
             editors::Owned ed (editors::open (*lc));
-            Button* fold = nullptr;
+            theme::HouseButton* fold = nullptr;
             std::vector<Slider*> sliders;
             controls (*ed, sliders, fold);
             CHECK (fold != nullptr && fold->getButtonText() == "Hide Sliders");

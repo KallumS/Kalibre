@@ -243,7 +243,7 @@ void CcLanes::laneMenu (int cc)
     uikf::show (m);
 }
 
-void CcLanes::lanesMenu (Controller& c, Component* target)
+void CcLanes::lanesMenu (Controller& c, const kf::ui::View* target)
 {
     if (! ownerOf (c)) { c.say ("Choose a MIDI clip to show its controller lanes."); return; }
     uikf::show (lanesOf (c), target);

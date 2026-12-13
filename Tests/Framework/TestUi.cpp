@@ -3,6 +3,7 @@
 // own KeyPress in Tests/App/TestOwnUi.cpp.
 
 #include "Check.h"
+#include "Controls.h"
 #include "Menu.h"
 #include "Question.h"
 #include "Ui.h"
@@ -278,4 +279,86 @@ TEST ("ui (0197, layer 3): a question holds its fields and buttons, gives back w
     const Question copy = q;     // a copy closes the same question
     copy.closer() (4);
     CHECK_EQ (closedWith, 4);
+}
+
+TEST ("ui (0197, layer 4): a button clicks as JUCE's: down and up on it, not when let go off it, greyed never; a toggle and a radio group as JUCE's")
+{
+    View parent;
+    parent.setBounds (0, 0, 300, 40);
+    Button a ("A"), b ("B"), c ("C");
+    std::vector<std::string> said;
+    for (auto* x : { &a, &b, &c })
+    {
+        x->setBounds (0, 0, 80, 28);
+        parent.add (*x);
+        x->onClick = [&said, x] { said.push_back ("click " + x->getButtonText().toStdString() + (x->getToggleState() ? " on" : " off")); };
+    }
+    auto at = [] (float x, float y) { Mouse m; m.position = { x, y }; m.mods = Modifiers (Modifiers::leftButton); return m; };
+    auto clickAt = [&] (Button& x, float upX)
+    {
+        x.mouseEnter (at (10, 10));
+        x.mouseDown (at (10, 10));
+        x.mouseDrag (at (upX, 10));
+        x.mouseUp (at (upX, 10));
+        x.mouseExit (at (upX, 10));
+    };
+    clickAt (a, 20);
+    CHECK_EQ (said.size(), (size_t) 1);
+    clickAt (a, 200);   // let go off it
+    CHECK_EQ (said.size(), (size_t) 1);
+    a.setEnabled (false);
+    clickAt (a, 20);
+    CHECK_EQ (said.size(), (size_t) 1);
+    parent.setEnabled (false);   // a parent greyed greys its children
+    a.setEnabled (true);
+    CHECK (! a.isEnabled());
+    parent.setEnabled (true);
+    CHECK (a.isEnabled());
+
+    // A toggle: on, off; set by the code, as clicked only when asked.
+    said.clear();
+    a.setClickingTogglesState (true);
+    CHECK_EQ (a.tickState(), 0);
+    clickAt (a, 20);
+    clickAt (a, 20);
+    CHECK_EQ (said.size(), (size_t) 2);
+    if (said.size() == 2) { CHECK_EQ (said[0], std::string ("click A on")); CHECK_EQ (said[1], std::string ("click A off")); }
+    a.setToggleState (true, false);
+    CHECK_EQ (said.size(), (size_t) 2);
+    a.setToggleState (false, true);
+    CHECK_EQ (said.size(), (size_t) 3);
+    CHECK (a.role() == Role::button);   // JUCE's: a button that toggles is a button with a tick
+
+    // A radio group: one on; the one turned off told first, then the one clicked.
+    said.clear();
+    for (auto* x : { &a, &b, &c }) { x->setClickingTogglesState (true); x->setRadioGroupId (5); }   // JUCE's: a click turns one on only if it toggles
+    CHECK (a.role() == Role::radio);
+    clickAt (a, 20);
+    clickAt (c, 20);
+    CHECK (! a.getToggleState() && ! b.getToggleState() && c.getToggleState());
+    CHECK_EQ (said.size(), (size_t) 3);
+    if (said.size() == 3)
+    {
+        CHECK_EQ (said[0], std::string ("click A on"));
+        CHECK_EQ (said[1], std::string ("click A off"));
+        CHECK_EQ (said[2], std::string ("click C on"));
+    }
+    clickAt (c, 20);   // already on: still a click, as JUCE's
+    CHECK_EQ (said.size(), (size_t) 4);
+
+    // What's tied to it hears first; a screen reader's toggle sets it as a click.
+    std::vector<std::string> order;
+    Button t ("T");
+    t.setClickingTogglesState (true);
+    t.clickHeard = [&] { order.push_back ("heard"); };
+    t.onClick = [&] { order.push_back ("click"); };
+    CHECK (t.toggle());
+    CHECK (t.getToggleState());
+    CHECK_EQ (order.size(), (size_t) 2);
+    if (order.size() == 2) { CHECK_EQ (order[0], std::string ("heard")); CHECK_EQ (order[1], std::string ("click")); }
+    // A button's title is its words unless it's given one.
+    CHECK_EQ (t.title().toStdString(), std::string ("T"));
+    t.setTitle ("Toggle");
+    t.setButtonText ("U");
+    CHECK_EQ (t.title().toStdString(), std::string ("Toggle"));
 }

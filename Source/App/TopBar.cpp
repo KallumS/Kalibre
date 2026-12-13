@@ -218,7 +218,7 @@ void TopBar::resized()
     const int gap = theme::px (6);
     const int ch = jmin (h, theme::px (28));
     auto shown = [&] (const char* name) { return ! hidden.contains (name); };
-    auto place = [&] (Component& comp, int w) { comp.setBounds (r.removeFromLeft (w).withSizeKeepingCentre (w, ch)); r.removeFromLeft (gap); };
+    auto place = [&] (auto& comp, int w) { comp.setBounds (r.removeFromLeft (w).withSizeKeepingCentre (w, ch)); r.removeFromLeft (gap); };
     auto readout = [&] (kf::ui::View& v, int w) { uikf::place (v, r.removeFromLeft (w)); r.removeFromLeft (gap); };
     // The Random button, at the very top right, on the first row however many there are (0101).
     if (shown ("Random"))
@@ -336,7 +336,6 @@ void TopBar::update()
         const bool two = p.songVersions() == 2;
         songOne.setToggleState (playing == 0, dontSendNotification);
         songTwo.setToggleState (playing == 1, dontSendNotification);
-        songTwo.setColour (TextButton::textColourOffId, two ? theme::text : theme::textSecondary);
         const kf::String tipOne = playing == 0 ? "Song version 1, playing." : "Song version 1. Click to play it: its plug-ins load again as they were, and version 2's are unloaded.";
         const kf::String tipTwo = ! two ? "Song version 2. Click to make it: a copy of the whole song to change freely, with 1 kept as it is. "
                                       "The version not playing has its plug-ins unloaded and its audio let go of, so it costs almost nothing."
@@ -526,9 +525,9 @@ void TransportBar::resized()
     // In the middle: Go to Start, Go to End, Stop, Play, Record; a gap; Loop, Punch, Click, Count-in.
     const int gap = theme::px (6);
     const int ch = theme::px (28);
-    std::vector<std::pair<Component*, int>> row { { &start, theme::px (32) }, { &end, theme::px (32) }, { &stopButton, theme::px (32) },
+    std::vector<std::pair<theme::HouseButton*, int>> row { { &start, theme::px (32) }, { &end, theme::px (32) }, { &stopButton, theme::px (32) },
                                                   { &playButton, theme::px (40) }, { &recordButton, theme::px (32) } };
-    std::vector<std::pair<Component*, int>> toggles;
+    std::vector<std::pair<theme::HouseButton*, int>> toggles;
     for (auto* b : { &loop, &punch, &click, &countIn })
     {
         const bool shown = ! c.hiddenInTopBar.contains (b->getButtonText());

@@ -234,12 +234,12 @@ public:
         {
             auto* b = modes.add (new theme::HouseButton (modeNames[m], tips[m]));
             b->onClick = [this, m] { chooseMode (m); };
-            addAndMakeVisible (b);
+            addAndMakeVisible (b->onScreen());
         }
         knobs->shows = [this] (const RangedAudioParameter& prm) { return showsKnob (prm.getParameterID()); };
         showMode();
-        addAndMakeVisible (loadButton);
-        addAndMakeVisible (randomButton);
+        addAndMakeVisible (loadButton.onScreen());
+        addAndMakeVisible (randomButton.onScreen());
         randomButton.onClick = [this]
         {
             String said;

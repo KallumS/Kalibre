@@ -233,6 +233,17 @@ public:
     }
     bool takesMouse() const { return mouseSelf; }
     bool childrenTakeMouse() const { return mouseChildren; }
+    // A click takes the keys (when it wants them); a button's doesn't (Tab still comes to it).
+    void setMouseClickGrabsKeyboardFocus (bool g) { clickKeys = g; if (carrier != nullptr) carrier->flagsChanged(); }
+    bool getMouseClickGrabsKeyboardFocus() const { return clickKeys; }
+    // Greyed: it, and what it holds, takes no clicks or keys (JUCE's setEnabled).
+    void setEnabled (bool);
+    bool isEnabled() const;   // its own and every parent's
+    bool isEnabledItself() const { return enabled; }
+    // How the keys last came to it (in focusGained): Tab, a click, or asked for.
+    enum class Focus { asked, mouse, tab };
+    Focus focusCause() const { return cause; }
+    void setFocusCause (Focus f) { cause = f; }   // by what carries it, before focusGained
 
     void add (View&, int index = -1);   // a child, in front of those before it
     void remove (View&);
@@ -296,6 +307,11 @@ public:
     virtual bool keyPressed (const Key&) { return false; }
     virtual void focusGained() {}
     virtual void focusLost() {}
+    virtual void enablementChanged() {}
+    // A screen reader's tick: none (it can't be ticked), or ticked or not (a toggle).
+    virtual int tickState() const { return -1; }   // -1 none, 0 not, 1 ticked
+    // What a screen reader's "toggle" does; false if nothing.
+    virtual bool toggle() { return false; }
     // What a screen reader's "press" does (a button's click); false if nothing.
     virtual bool activate() { return false; }
 
@@ -310,6 +326,8 @@ public:
 private:
     draw::Rect box;
     bool visible = true, opaque = false, wantsKeys = false, mouseSelf = true, mouseChildren = true, card = false;
+    bool enabled = true, clickKeys = true;
+    Focus cause = Focus::asked;
     View* up = nullptr;
     std::vector<View*> kids;
     Peer* carrier = nullptr;

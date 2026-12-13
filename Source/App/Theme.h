@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "Platform.h"
+#include "Controls.h"
 
 namespace kal::ui
 {
@@ -47,6 +48,7 @@ inline juce::String number (double v, int places)
 } // namespace kal::ui
 
 namespace kal { class Pen; }
+namespace kal::uikf { class JuceView; }
 
 namespace kal::theme
 {
@@ -178,10 +180,15 @@ void drawFocusRing (Pen&, juce::Rectangle<float>, float radius = cornerRadius); 
 // Tooltips broken into lines of about 64 characters.
 juce::String wrapTip (const juce::String&);
 
-class LookAndFeel : public juce::LookAndFeel_V4
+// JUCE's look for what JUCE still draws, and Kalibre's own controls' (kf::ui::Look,
+// 0197 layer 4): made, it's the look of Kalibre's own controls until it goes.
+class LookAndFeel : public juce::LookAndFeel_V4, public kf::ui::Look
 {
 public:
     LookAndFeel();
+    ~LookAndFeel() override;
+    void drawButton (kf::draw::Canvas&, const kf::ui::Button&, bool over, bool down) override;
+    float buttonWidth (const kf::ui::Button&, float height) override;
     void useThemeColours();   // the theme's colours for everything JUCE draws (0132)
 
     juce::Font getTextButtonFont (juce::TextButton&, int) override;
@@ -229,23 +236,51 @@ public:
 // only when the keyboard brought it the focus (Tab, as with the Mac's
 // keyboard navigation): a button that was just given the focus back by the
 // window lets Space play (the musician's report: Space pressed Devices).
-class HouseButton : public juce::TextButton
+//
+// Kalibre's own (kf::ui::Button, 0197 layer 4), drawn by the theme. It keeps
+// JUCE's names (and takes JUCE's strings and rectangles) while the code
+// around it is JUCE's. In a Kalibre view it's a child like any other
+// (add (button)); in a JUCE Component, addAndMakeVisible (button.onScreen()).
+class HouseButton : public kf::ui::Button
 {
 public:
     HouseButton (const juce::String& label, const juce::String& tip = {}, bool toggles = false);
+    ~HouseButton() override;
     void setTip (const juce::String&);
     int idealWidth (int height = controlHeight);
-    bool keyPressed (const juce::KeyPress&) override;
+    bool keyPressed (const kf::ui::Key&) override;
     // A right-click calls this instead of pressing the button (a pad's name
-    // opens the pad's menu, 0133). Unset, a right-click does nothing.
+    // opens the pad's menu, 0133).
     std::function<void()> onRightClick;
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-    void focusGained (FocusChangeType) override;
-    void focusLost (FocusChangeType) override;
+    void mouseDown (const kf::ui::Mouse&) override;
+    void mouseUp (const kf::ui::Mouse&) override;
+    void focusGained() override;
+    void focusLost() override;
+
+    // On screen in a JUCE Component: what carries it there (made once).
+    juce::Component& onScreen();
+
+    // JUCE's names and types.
+    void setButtonText (const juce::String&);
+    juce::String getButtonText() const;
+    juce::String getTitle() const;
+    void setTooltip (const juce::String&);
+    using kf::ui::Button::setToggleState;
+    void setToggleState (bool on, juce::NotificationType n) { kf::ui::Button::setToggleState (on, n != juce::dontSendNotification); }
+    using kf::ui::View::setBounds;
+    void setBounds (juce::Rectangle<int>);
+    void setBounds (int x, int y, int w, int h) { setBounds (juce::Rectangle<int> (x, y, w, h)); }
+    juce::Rectangle<int> getBounds() const;
+    juce::Rectangle<int> getLocalBounds() const { return { 0, 0, getWidth(), getHeight() }; }
+    int getX() const { return (int) bounds().x; }
+    int getY() const { return (int) bounds().y; }
+    int getRight() const { return getX() + getWidth(); }
+    int getBottom() const { return getY() + getHeight(); }
+    void setOnColour (std::optional<juce::Colour> left, std::optional<juce::Colour> right = {});
 
 private:
     bool byKeyboard = false;   // the focus came by Tab
+    std::unique_ptr<uikf::JuceView> carrier;
 };
 
 } // namespace kal::theme

@@ -124,16 +124,16 @@ TEST ("random: the Random button is at the top right of the top bar, and asks to
         c.newProject();
         MainComponent w (c);
         w.setSize (1440, 900);
-        Button* random = nullptr;
+        theme::HouseButton* random = nullptr;
         // The top bar's (the pattern editors have Random buttons of their own).
         for (auto* ch : w.getChildren())
             if (ch == uikf::componentOf (w.topBar()))
                 for (auto* b : ch->getChildren())
-                    if (auto* btn = dynamic_cast<Button*> (b); btn && btn->getButtonText() == "Random") random = btn;
+                    if (auto* btn = uikf::viewIn<theme::HouseButton> (b); btn && btn->getButtonText() == "Random") random = btn;
         CHECK (random != nullptr);
         if (random)
         {
-            const auto at = w.getLocalArea (random->getParentComponent(), random->getBounds());
+            const auto at = w.getLocalArea (uikf::componentOf (*random)->getParentComponent(), random->getBounds());
             CHECK (at.getRight() > w.getWidth() - 40);
             CHECK (at.getY() < 80);
             // A changed song: the question comes first, and the song stays until it's answered.
@@ -339,9 +339,9 @@ TEST ("song versions: 1 and 2 sit left of Random in the top bar; clicking 2 make
         CHECK (bar != nullptr);
         if (bar)
         {
-            Button* random = nullptr;
+            theme::HouseButton* random = nullptr;
             for (auto* b : uikf::componentOf (*bar)->getChildren())
-                if (auto* btn = dynamic_cast<Button*> (b); btn && btn->getButtonText() == "Random") random = btn;
+                if (auto* btn = uikf::viewIn<theme::HouseButton> (b); btn && btn->getButtonText() == "Random") random = btn;
             CHECK (random != nullptr);
             CHECK (bar->songOne.isVisible() && bar->songTwo.isVisible());
             CHECK (bar->songOne.getRight() < bar->songTwo.getX());
@@ -444,11 +444,11 @@ TEST ("random settings: the Random button sits in each plug-in's header, beside 
         rack.setSize (1200, 400);
         rack.rebuild();
         rack.resized();
-        std::function<Button* (Component&, const String&)> find = [&] (Component& comp, const String& title) -> Button*
+        std::function<theme::HouseButton* (Component&, const String&)> find = [&] (Component& comp, const String& title) -> theme::HouseButton*
         {
             for (auto* ch : comp.getChildren())
             {
-                if (auto* b = dynamic_cast<Button*> (ch); b && b->getTitle() == title) return b;
+                if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getTitle() == title) return b;
                 if (auto* b = find (*ch, title)) return b;
             }
             return nullptr;

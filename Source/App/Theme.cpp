@@ -3,6 +3,7 @@
 #include <unordered_map>
 #include "OwnTypes.h"
 #include "DrawJuce.h"
+#include "UiJuce.h"
 #include "PluginClip.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -399,7 +400,55 @@ juce::String wrapTip (const juce::String& text)
 }
 
 //==============================================================================
-LookAndFeel::LookAndFeel() { useThemeColours(); }
+LookAndFeel::LookAndFeel()
+{
+    useThemeColours();
+    kf::ui::setLook (this);
+}
+
+LookAndFeel::~LookAndFeel()
+{
+    if (kf::ui::look() == this) kf::ui::setLook (nullptr);
+}
+
+// Kalibre's own button (0197 layer 4), drawn as JUCE's TextButton was in this look.
+void LookAndFeel::drawButton (kf::draw::Canvas& c, const kf::ui::Button& b, bool highlighted, bool down)
+{
+    Pen g (c);
+    const auto on = b.getToggleState();
+    const bool ownOn = on && b.onFill.has_value();
+    const auto onFill = ownOn ? Colour (b.onFill->argb) : accent;
+    auto fill = on ? onFill : control;
+    if (! b.isEnabled()) fill = rule;
+    else if (down) fill = on ? (ownOn ? onFill.darker (0.2f) : accentHeld) : controlHeld;
+    else if (highlighted) fill = on ? (ownOn ? onFill.brighter (0.08f) : accentHover) : controlHover;
+
+    const auto area = Rectangle<float> (0.0f, 0.0f, (float) b.getWidth(), (float) b.getHeight()).reduced (1.0f);
+    const auto radius = jmin (cornerRadius, area.getHeight() * 0.3f);
+    g.setColour (fill);
+    g.fillRoundedRectangle (area, radius);
+    if (ownOn && b.onFillRight.has_value() && b.isEnabled())
+    {
+        Colour two (b.onFillRight->argb);
+        if (down) two = two.darker (0.2f); else if (highlighted) two = two.brighter (0.08f);
+        g.saveState();
+        g.reduceClipRegion (area.withLeft (area.getCentreX()).toNearestInt());
+        g.setColour (two);
+        g.fillRoundedRectangle (area, radius);
+        g.restoreState();
+    }
+    if (b.hasKeyboardFocus()) drawFocusRing (g, area, radius);
+
+    g.setFont (font (b.getHeight() < px (24) ? smallPoints : bodyPoints));
+    g.setColour (b.isEnabled() ? ink : edge);
+    g.drawText (toJuce (b.getButtonText()), Rectangle<int> (0, 0, b.getWidth(), b.getHeight()).reduced (2, 0), Justification::centred, true);
+}
+
+float LookAndFeel::buttonWidth (const kf::ui::Button& b, float height)
+{
+    const auto w = GlyphArrangement::getStringWidthInt (font(), toJuce (b.getButtonText()));
+    return (float) jmax (roundToInt (height), w + 2 * px (buttonPadding));
+}
 
 void LookAndFeel::useThemeColours()
 {
@@ -735,59 +784,84 @@ void LookAndFeel::drawTextEditorOutline (Graphics& g, int w, int h, TextEditor& 
 }
 
 //==============================================================================
-HouseButton::HouseButton (const juce::String& label, const juce::String& tip, bool toggles) : TextButton (label)
+HouseButton::HouseButton (const juce::String& label, const juce::String& tip, bool toggles) : kf::ui::Button (own (label))
 {
     setMouseClickGrabsKeyboardFocus (false);
     setWantsKeyboardFocus (true);
     setClickingTogglesState (toggles);
     setTip (tip.isEmpty() ? label : tip);
+    setVisible (false);   // as JUCE's: shown when added (addAndMakeVisible, JuceChildren::add)
 }
+
+HouseButton::~HouseButton() = default;
 
 void HouseButton::setTip (const juce::String& tip)
 {
     setTooltip (wrapTip (tip));
-    setDescription (tip);
-    setTitle (getButtonText().length() <= 2 ? tip.upToFirstOccurrenceOf (".", false, false) : getButtonText());
+    setDescription (own (tip));
+    setTitle (own (getButtonText().length() <= 2 ? tip.upToFirstOccurrenceOf (".", false, false) : getButtonText()));
+    setHelp (own (wrapTip (tip)));   // a screen reader's help is the tip, as JUCE's buttons'
+}
+
+void HouseButton::setTooltip (const juce::String& t) { kf::ui::View::setTooltip (own (t)); setHelp (own (t)); }
+void HouseButton::setButtonText (const juce::String& t) { kf::ui::Button::setButtonText (own (t)); }
+juce::String HouseButton::getButtonText() const { return toJuce (kf::ui::Button::getButtonText()); }
+juce::String HouseButton::getTitle() const { return toJuce (title()); }
+void HouseButton::setBounds (juce::Rectangle<int> r) { kf::ui::View::setBounds (kf::draw::Rect { (float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight() }); }
+juce::Rectangle<int> HouseButton::getBounds() const { return { getX(), getY(), getWidth(), getHeight() }; }
+
+void HouseButton::setOnColour (std::optional<juce::Colour> left, std::optional<juce::Colour> right)
+{
+    auto colour = [] (std::optional<juce::Colour> c) { return c ? std::optional<kf::draw::Colour> (kf::draw::Colour (c->getARGB())) : std::nullopt; };
+    setOnColours (colour (left), colour (right));
 }
 
 int HouseButton::idealWidth (int height)
 {
-    return getLookAndFeel().getTextButtonWidthToFitText (*this, px (height));
+    return roundToInt (kf::ui::Button::idealWidth ((float) px (height)));
 }
 
-void HouseButton::focusGained (FocusChangeType how)
+juce::Component& HouseButton::onScreen()
 {
-    byKeyboard = how == focusChangedByTabKey;
-    TextButton::focusGained (how);
+    if (carrier == nullptr) carrier = std::make_unique<uikf::JuceView> (*this);
+    return *carrier;
 }
 
-void HouseButton::focusLost (FocusChangeType how)
+void HouseButton::focusGained()
+{
+    byKeyboard = focusCause() == Focus::tab;
+    kf::ui::Button::focusGained();
+}
+
+void HouseButton::focusLost()
 {
     byKeyboard = false;
-    TextButton::focusLost (how);
+    kf::ui::Button::focusLost();
 }
 
-void HouseButton::mouseDown (const juce::MouseEvent& e)
+void HouseButton::mouseDown (const kf::ui::Mouse& e)
 {
-    if (e.mods.isPopupMenu() && onRightClick) { onRightClick(); return; }
-    juce::TextButton::mouseDown (e);
+    if (e.isPopupMenu() && onRightClick) { onRightClick(); return; }
+    kf::ui::Button::mouseDown (e);
 }
 
-void HouseButton::mouseUp (const juce::MouseEvent& e)
+void HouseButton::mouseUp (const kf::ui::Mouse& e)
 {
-    if (e.mods.isPopupMenu() && onRightClick) return;
-    juce::TextButton::mouseUp (e);
+    if (e.isPopupMenu() && onRightClick) return;
+    kf::ui::Button::mouseUp (e);
 }
 
-bool HouseButton::keyPressed (const KeyPress& key)
+bool HouseButton::keyPressed (const kf::ui::Key& key)
 {
-    if (key == KeyPress::spaceKey || key == KeyPress::returnKey)
+    using K = kf::ui::Key;
+    const bool plain = ! key.modifiers().isAnyKeyDown();
+    if (plain && (key.code() == K::space || key.code() == K::enter))
     {
         if (byKeyboard && isEnabled()) { triggerClick(); return true; }
         return false;   // the window's: Play, Go to the Start
     }
-    if (key == KeyPress::escapeKey && hasKeyboardFocus (false)) { giveAwayKeyboardFocus(); return true; }
-    return TextButton::keyPressed (key);
+    if (plain && key.code() == K::escape && hasKeyboardFocus()) { giveAwayKeyboardFocus(); return true; }
+    return kf::ui::Button::keyPressed (key);
 }
 
 } // namespace kal::theme

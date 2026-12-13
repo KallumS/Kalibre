@@ -17,7 +17,7 @@ juce::String NoteSplitterEditor::noteName (int output, int outputs)
 NoteSplitterEditor::NoteSplitterEditor (NoteSplitterProcessor& p, Controller& ctrl) : AudioProcessorEditor (p), proc (p), c (ctrl)
 {
     setTitle ("Note Splitter");
-    for (auto* b : { &fewer, &more, &makeTracks }) addAndMakeVisible (b);
+    for (auto* b : { &fewer, &more, &makeTracks }) addAndMakeVisible (b->onScreen());
     fewer.setTitle ("Fewer Outputs");
     more.setTitle ("More Outputs");
     fewer.onClick = [this] { if (auto* d = c.project.device (device())) c.setSplitterOutputs (device(), (int) d->midiTo.size() - 1); };
@@ -58,7 +58,7 @@ void NoteSplitterEditor::refresh()
                         m.addItem (juce::String (t.name), true, dev->midiTo[(size_t) k] == t.id, [this, k, id = t.id] { c.setSplitterTarget (device(), k, id); });
                 uikf::show (m, b);
             };
-            addAndMakeVisible (b);
+            addAndMakeVisible (b->onScreen());
         }
         setSize (getWidth(), theme::px (96) + n * theme::px (30));
     }

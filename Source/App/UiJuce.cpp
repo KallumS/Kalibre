@@ -247,6 +247,39 @@ void JuceView::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
     view.mouseWheel (toKf (e), toKf (w));
 }
 
+namespace
+{
+// A view as a screen reader hears it: JUCE's handler, with a toggle's tick (as JUCE's buttons have).
+// A toggle's value, "On" or "Off", as JUCE's buttons say it.
+struct TickValue : AccessibilityTextValueInterface
+{
+    explicit TickValue (JuceView& c) : carrier (c) {}
+    bool isReadOnly() const override { return true; }
+    String getCurrentValueAsString() const override { return carrier.view.tickState() > 0 ? "On" : "Off"; }
+    void setValueAsString (const String&) override {}
+    JuceView& carrier;
+};
+
+struct ViewAccessibility : AccessibilityHandler
+{
+    ViewAccessibility (JuceView& c, AccessibilityRole r, AccessibilityActions a)
+        : AccessibilityHandler (c, r, std::move (a),
+                                c.view.tickState() >= 0 ? Interfaces (std::make_unique<TickValue> (c)) : Interfaces {}),
+          carrier (c) {}
+    AccessibleState getCurrentState() const override
+    {
+        auto state = AccessibilityHandler::getCurrentState();
+        if (const auto t = carrier.view.tickState(); t >= 0)
+        {
+            state = state.withCheckable();
+            if (t > 0) state = state.withChecked();
+        }
+        return state;
+    }
+    JuceView& carrier;
+};
+} // namespace
+
 std::unique_ptr<AccessibilityHandler> JuceView::createAccessibilityHandler()
 {
     using R = kf::ui::Role;
@@ -254,7 +287,9 @@ std::unique_ptr<AccessibilityHandler> JuceView::createAccessibilityHandler()
     AccessibilityActions actions;
     if (r == R::button || r == R::toggle || r == R::radio || r == R::menuItem || r == R::listItem || r == R::treeItem)
         actions.addAction (AccessibilityActionType::press, [this] { view.activate(); });
-    return std::make_unique<AccessibilityHandler> (*this, toJuce (r), std::move (actions));
+    if (view.tickState() >= 0)
+        actions.addAction (AccessibilityActionType::toggle, [this] { view.toggle(); });
+    return std::make_unique<ViewAccessibility> (*this, toJuce (r), std::move (actions));
 }
 
 void JuceView::placed()
@@ -329,6 +364,8 @@ void JuceView::flagsChanged()
     setOpaque (view.isOpaque());
     setWantsKeyboardFocus (view.getWantsKeyboardFocus());
     setInterceptsMouseClicks (view.takesMouse(), view.childrenTakeMouse());
+    setMouseClickGrabsKeyboardFocus (view.getMouseClickGrabsKeyboardFocus());
+    Component::setEnabled (view.isEnabledItself());   // JUCE greys its children, as the view's are
 }
 
 // ---- Menus (layer 3) ----
@@ -633,4 +670,27 @@ void FilePanels::open (const kf::ui::FilePanel& p, Answer answer)
         if (answer) answer (chosen);
     });
 }
+} // namespace kal::uikf
+
+// ---- Controls (layer 4) ----
+namespace kal::uikf
+{
+ButtonAttachment::ButtonAttachment (juce::RangedAudioParameter& param, kf::ui::Button& b, juce::UndoManager* um)
+    : button (b),
+      attachment (param, [this] (float f)
+      {
+          const juce::ScopedValueSetter<bool> svs (ignoring, true);
+          button.setToggleState (f >= 0.5f, true);
+      }, um)
+{
+    sendInitialUpdate();
+    button.clickHeard = [this]
+    {
+        if (! ignoring) attachment.setValueAsCompleteGesture (button.getToggleState() ? 1.0f : 0.0f);
+    };
+}
+
+ButtonAttachment::~ButtonAttachment() { button.clickHeard = nullptr; }
+
+void ButtonAttachment::sendInitialUpdate() { attachment.sendInitialUpdate(); }
 } // namespace kal::uikf

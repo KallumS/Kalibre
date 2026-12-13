@@ -581,3 +581,283 @@ TEST ("ui (0197, layer 3): the Mac's own menu bar holds Kalibre's menus, made ag
     CHECK (std::none_of (said.begin(), said.end(), [] (auto& l) { return l.startsWith ("File"); }));
 }
 #endif
+
+// ---- Layer 4: controls ----
+namespace
+{
+// HouseButton as it was, on JUCE's TextButton (before 0197 layer 4), to hold Kalibre's own to.
+struct JuceHouseButton : TextButton
+{
+    JuceHouseButton (const String& label, const String& tip = {}, bool toggles = false) : TextButton (label)
+    {
+        setMouseClickGrabsKeyboardFocus (false);
+        setWantsKeyboardFocus (true);
+        setClickingTogglesState (toggles);
+        const auto t = tip.isEmpty() ? label : tip;
+        setTooltip (theme::wrapTip (t));
+        setDescription (t);
+        setTitle (getButtonText().length() <= 2 ? t.upToFirstOccurrenceOf (".", false, false) : getButtonText());
+    }
+    std::function<void()> onRightClick;
+    bool byKeyboard = false;
+    void focusGained (FocusChangeType how) override { byKeyboard = how == focusChangedByTabKey; TextButton::focusGained (how); }
+    void focusLost (FocusChangeType how) override { byKeyboard = false; TextButton::focusLost (how); }
+    void mouseDown (const MouseEvent& e) override { if (e.mods.isPopupMenu() && onRightClick) { onRightClick(); return; } TextButton::mouseDown (e); }
+    void mouseUp (const MouseEvent& e) override { if (e.mods.isPopupMenu() && onRightClick) return; TextButton::mouseUp (e); }
+    bool keyPressed (const KeyPress& key) override
+    {
+        if (key == KeyPress::spaceKey || key == KeyPress::returnKey)
+        {
+            if (byKeyboard && isEnabled()) { triggerClick(); return true; }
+            return false;
+        }
+        if (key == KeyPress::escapeKey && hasKeyboardFocus (false)) { giveAwayKeyboardFocus(); return true; }
+        return TextButton::keyPressed (key);
+    }
+};
+
+// Three of JUCE's and three of Kalibre's own, side by side on the desktop, each
+// writing down what it was told, so the same hands give the same story.
+struct ButtonRig
+{
+    Component holder;
+    OwnedArray<JuceHouseButton> juce;
+    std::vector<std::unique_ptr<theme::HouseButton>> own;
+    StringArray juceSaid, ownSaid;
+
+    ButtonRig (bool toggles, int group = 0)
+    {
+        holder.setBounds (0, 0, 400, 120);
+        holder.addToDesktop (0);
+        holder.setVisible (true);
+        for (int i = 0; i < 3; ++i)
+        {
+            const String name = "B" + String (i);
+            auto* j = juce.add (new JuceHouseButton (name, "Button " + name + ". Does a thing.", toggles));
+            j->onClick = [this, j, name] { juceSaid.add ("click " + name + (j->getToggleState() ? " on" : " off")); };
+            j->onRightClick = [this, name] { juceSaid.add ("right " + name); };
+            if (group != 0) j->setRadioGroupId (group);
+            holder.addAndMakeVisible (j);
+            j->setBounds (10 + i * 120, 10, 100, 28);
+
+            own.push_back (std::make_unique<theme::HouseButton> (name, "Button " + name + ". Does a thing.", toggles));
+            auto* o = own.back().get();
+            o->onClick = [this, o, name] { ownSaid.add ("click " + name + (o->getToggleState() ? " on" : " off")); };
+            o->onRightClick = [this, name] { ownSaid.add ("right " + name); };
+            if (group != 0) o->setRadioGroupId (group);
+            o->setBounds (10 + i * 120, 60, 100, 28);
+        }
+        // Kalibre's own radio group is among its siblings: one view holds the three.
+        ownParent.setBounds (0, 0, 400, 120);
+        for (auto& o : own) { o->setVisible (true); ownParent.add (*o); }
+        holder.addAndMakeVisible (ownCarrier);
+    }
+    ~ButtonRig() { holder.removeFromDesktop(); }
+
+    kf::ui::View ownParent;
+    uikf::JuceView ownCarrier { ownParent };
+
+    // By touch: JUCE asks where a mouse's pointer really is on the screen, not where the event says.
+    // A gesture, sent to each button as its window sends it: down, drags, up, at
+    // points from its top left. JUCE's own asks whether the screen's real pointer
+    // is over it when it's dragged, so only gestures that stay on it are sent to
+    // JUCE's (juceToo); Kalibre's is held to JUCE's rule as its code writes it.
+    enum Step { down, drag, up };
+    void gesture (int i, std::vector<std::tuple<Step, Point<int>, ModifierKeys>> steps, bool juceToo = true)
+    {
+        auto send = [&] (Component& comp)
+        {
+            Point<int> from;
+            for (auto& [step, p, m] : steps)
+            {
+                if (step == down) from = p;
+                const MouseEvent e (Desktop::getInstance().getMainMouseSource(), p.toFloat(), m, MouseInputSource::defaultPressure,
+                                    0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, Time::getCurrentTime(), from.toFloat(), Time::getCurrentTime(), 1,
+                                    step == drag);
+                if (step == down) { comp.mouseEnter (e); comp.mouseDown (e); }
+                else if (step == drag) comp.mouseDrag (e);
+                else comp.mouseUp (e);
+            }
+            settle();
+        };
+        if (juceToo) send (*juce[i]);
+        send (*uikf::componentOf (*own[(size_t) i]));
+    }
+    void settle() { MessageManager::getInstance()->runDispatchLoopUntil (150); }
+    String compare() { return juceSaid.joinIntoString (", ") + " | " + ownSaid.joinIntoString (", "); }
+    void forget() { juceSaid.clear(); ownSaid.clear(); }
+};
+} // namespace
+
+TEST ("ui (0197, layer 4): Kalibre's own button takes clicks, drags off, keys, toggles and radio groups as JUCE's did")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    const ModifierKeys left (ModifierKeys::leftButtonModifier), none;
+    const ModifierKeys right (ModifierKeys::rightButtonModifier | ModifierKeys::popupMenuClickModifier);
+    {
+        ButtonRig rig (false);
+        auto same = [&] (const char* what)
+        {
+            rig.settle();
+            CHECK_EQ (rig.ownSaid.joinIntoString (", "), rig.juceSaid.joinIntoString (", "));
+            if (rig.ownSaid != rig.juceSaid) std::printf ("    %s: %s\n", what, rig.compare().toRawUTF8());
+            rig.forget();
+        };
+        // A click: down and up inside.
+        using R = ButtonRig;
+        rig.gesture (0, { { R::down, { 50, 14 }, left }, { R::up, { 50, 14 }, left } });
+        CHECK_EQ (rig.juceSaid.joinIntoString (", "), String ("click B0 off"));
+        same ("click");
+        // Dragged off and let go outside: nothing (JUCE's rule: a click only if
+        // it went down on the button and comes up over it).
+        rig.gesture (0, { { R::down, { 50, 14 }, left }, { R::drag, { 150, 60 }, left }, { R::up, { 150, 60 }, left } }, false);
+        rig.settle();
+        CHECK (rig.ownSaid.isEmpty());
+        rig.forget();
+        // Dragged off and back: a click.
+        rig.gesture (1, { { R::down, { 50, 14 }, left }, { R::drag, { 150, 14 }, left }, { R::drag, { 60, 10 }, left }, { R::up, { 60, 10 }, left } }, false);
+        rig.settle();
+        CHECK_EQ (rig.ownSaid.joinIntoString (", "), String ("click B1 off"));
+        rig.forget();
+        // A right-click with onRightClick: that, not a click.
+        rig.gesture (2, { { R::down, { 50, 14 }, right }, { R::up, { 50, 14 }, right } });
+        CHECK_EQ (rig.juceSaid.joinIntoString (", "), String ("right B2"));
+        same ("right-click");
+        // Greyed: nothing.
+        rig.juce[0]->setEnabled (false);
+        rig.own[0]->setEnabled (false);
+        rig.gesture (0, { { R::down, { 50, 14 }, left }, { R::up, { 50, 14 }, left } });
+        rig.juce[0]->triggerClick();
+        rig.own[0]->triggerClick();
+        CHECK (rig.juceSaid.isEmpty());
+        same ("greyed");
+        rig.juce[0]->setEnabled (true);
+        rig.own[0]->setEnabled (true);
+        // triggerClick: after, not now.
+        rig.juce[1]->triggerClick();
+        rig.own[1]->triggerClick();
+        CHECK (rig.juceSaid.isEmpty() && rig.ownSaid.isEmpty());
+        same ("triggerClick");
+        // Keys: Space and Return are the window's unless Tab brought the focus.
+        auto keys = [&] (int i, bool byTab, KeyPress k)
+        {
+            auto& j = *rig.juce[i];
+            auto& carrier = *uikf::componentOf (*rig.own[i]);
+            for (Component* c : { (Component*) &j, &carrier })
+            {
+                c->grabKeyboardFocus();
+                if (byTab) c->focusGained (Component::focusChangedByTabKey);
+                rig.holder.getPeer()->handleKeyPress (k);
+                rig.settle();
+            }
+        };
+        keys (1, false, KeyPress (KeyPress::spaceKey));
+        keys (1, false, KeyPress (KeyPress::returnKey));
+        CHECK (rig.juceSaid.isEmpty());
+        same ("keys, clicked into");
+        keys (1, true, KeyPress (KeyPress::spaceKey));
+        keys (1, true, KeyPress (KeyPress::returnKey));
+        CHECK_EQ (rig.juceSaid.size(), 2);
+        same ("keys, by Tab");
+        keys (1, true, KeyPress (KeyPress::returnKey, ModifierKeys::shiftModifier, 0));
+        same ("Shift-Return, by Tab");
+        // Escape lets the keys go.
+        keys (2, true, KeyPress (KeyPress::escapeKey));
+        CHECK_EQ (rig.juce[2]->hasKeyboardFocus (false), rig.own[2]->hasKeyboardFocus());
+        // Set by the code: as though clicked only when asked.
+        rig.juce[0]->setToggleState (true, dontSendNotification);
+        rig.own[0]->setToggleState (true, dontSendNotification);
+        rig.juce[0]->setToggleState (false, sendNotification);
+        rig.own[0]->setToggleState (false, sendNotification);
+        same ("set by the code");
+    }
+    {
+        ButtonRig rig (true);
+        auto same = [&] (const char* what)
+        {
+            rig.settle();
+            CHECK_EQ (rig.ownSaid.joinIntoString (", "), rig.juceSaid.joinIntoString (", "));
+            if (rig.ownSaid != rig.juceSaid) std::printf ("    %s: %s\n", what, rig.compare().toRawUTF8());
+            rig.forget();
+        };
+        for (int k = 0; k < 2; ++k)
+            rig.gesture (0, { { ButtonRig::down, { 50, 14 }, left }, { ButtonRig::up, { 50, 14 }, left } });
+        CHECK_EQ (rig.juceSaid.joinIntoString (", "), String ("click B0 on, click B0 off"));
+        same ("toggles");
+    }
+    {
+        ButtonRig rig (true, 7);
+        auto same = [&] (const char* what)
+        {
+            rig.settle();
+            CHECK_EQ (rig.ownSaid.joinIntoString (", "), rig.juceSaid.joinIntoString (", "));
+            if (rig.ownSaid != rig.juceSaid) std::printf ("    %s: %s\n", what, rig.compare().toRawUTF8());
+            rig.forget();
+        };
+        for (int i : { 0, 2, 2, 1 })
+            rig.gesture (i, { { ButtonRig::down, { 50, 14 }, left }, { ButtonRig::up, { 50, 14 }, left } });
+        same ("a radio group");
+        rig.juce[0]->setToggleState (true, dontSendNotification);
+        rig.own[0]->setToggleState (true, dontSendNotification);
+        for (int i = 0; i < 3; ++i) CHECK_EQ (rig.own[(size_t) i]->getToggleState(), rig.juce[i]->getToggleState());
+        same ("a radio group, set by the code");
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST ("ui (0197, layer 4): a screen reader hears Kalibre's own button as JUCE's, and it's drawn as JUCE's was")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    for (bool toggles : { false, true })
+    {
+        ButtonRig rig (toggles);
+        for (int i = 0; i < 3; ++i)
+        {
+            auto& j = *rig.juce[i];
+            auto& o = *rig.own[(size_t) i];
+            if (i == 1) { j.setToggleState (true, dontSendNotification); o.setToggleState (true, dontSendNotification); }
+            if (i == 2) { j.setEnabled (false); o.setEnabled (false); }
+            auto* hj = j.getAccessibilityHandler();
+            auto* ho = uikf::componentOf (o)->getAccessibilityHandler();
+            CHECK (hj != nullptr && ho != nullptr);
+            if (hj == nullptr || ho == nullptr) continue;
+            CHECK (hj->getRole() == ho->getRole());
+            CHECK_EQ (ho->getValueInterface() != nullptr, hj->getValueInterface() != nullptr);
+            if (ho->getValueInterface() && hj->getValueInterface())
+                CHECK_EQ (ho->getValueInterface()->getCurrentValueAsString(), hj->getValueInterface()->getCurrentValueAsString());
+            CHECK_EQ (ho->getTitle(), hj->getTitle());
+            CHECK_EQ (ho->getDescription(), hj->getDescription());
+            CHECK_EQ (ho->getHelp(), hj->getHelp());
+            const auto sj = hj->getCurrentState(), so = ho->getCurrentState();
+            CHECK_EQ (so.isCheckable(), sj.isCheckable());
+            CHECK_EQ (so.isChecked(), sj.isChecked());
+            CHECK_EQ (so.isFocusable(), sj.isFocusable());
+            CHECK_EQ (ho->getActions().contains (AccessibilityActionType::press), hj->getActions().contains (AccessibilityActionType::press));
+            CHECK_EQ (ho->getActions().contains (AccessibilityActionType::toggle), hj->getActions().contains (AccessibilityActionType::toggle));
+            // Drawn: the same pixels (off, on, greyed).
+            const auto pj = j.createComponentSnapshot (j.getLocalBounds(), true, 1.0f);
+            const auto po = uikf::componentOf (o)->createComponentSnapshot ({ 0, 0, 100, 28 }, true, 1.0f);
+            int differ = 0;
+            for (int y = 0; y < pj.getHeight(); ++y)
+                for (int x = 0; x < pj.getWidth(); ++x)
+                    if (pj.getPixelAt (x, y) != po.getPixelAt (x, y)) ++differ;
+            CHECK_EQ (differ, 0);
+        }
+        // Armed for audio and MIDI: its own colours, left and right.
+        rig.own[0]->setOnColour (theme::armAudio, theme::armMidi);
+        rig.own[0]->setToggleState (true, dontSendNotification);
+        rig.juce[0]->getProperties().set ("onColour", (int64) theme::armAudio.getARGB());
+        rig.juce[0]->getProperties().set ("onColour2", (int64) theme::armMidi.getARGB());
+        rig.juce[0]->setToggleState (true, dontSendNotification);
+        const auto pj = rig.juce[0]->createComponentSnapshot ({ 0, 0, 100, 28 }, true, 1.0f);
+        const auto po = uikf::componentOf (*rig.own[0])->createComponentSnapshot ({ 0, 0, 100, 28 }, true, 1.0f);
+        int differ = 0;
+        for (int y = 0; y < 28; ++y)
+            for (int x = 0; x < 100; ++x)
+                if (pj.getPixelAt (x, y) != po.getPixelAt (x, y)) ++differ;
+        CHECK_EQ (differ, 0);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}

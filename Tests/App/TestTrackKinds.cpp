@@ -1311,7 +1311,7 @@ TEST ("random: each pattern editor's Random writes a new pattern of its own each
     auto press = [] (Component& editor)
     {
         for (auto* child : editor.getChildren())
-            if (auto* b = dynamic_cast<TextButton*> (child); b && b->getButtonText() == "Random") { b->triggerClick(); break; }
+            if (auto* b = uikf::viewIn<theme::HouseButton> (child); b && b->getButtonText() == "Random") { b->triggerClick(); break; }
         MessageManager::getInstance()->runDispatchLoopUntil (20);
     };
     auto mine = [&] (NoteFrom who)
@@ -1375,9 +1375,9 @@ TEST ("random: the drum grid's Random never gives the groove already there: 6,00
     };
     uikf::Carried<DrumGrid> grid (c);   // Kalibre's own view (0197)
     grid.setSize (900, 400);
-    TextButton* random = nullptr;
+    theme::HouseButton* random = nullptr;
     for (auto* child : grid.getChildren())
-        if (auto* b = dynamic_cast<TextButton*> (child); b && b->getButtonText() == "Random") random = b;
+        if (auto* b = uikf::viewIn<theme::HouseButton> (child); b && b->getButtonText() == "Random") random = b;
     CHECK (random != nullptr);
     if (random == nullptr) return;
     int same = 0;
@@ -1743,7 +1743,7 @@ TEST ("top bar: right-click hides what isn't wanted; the Grid is the arrangement
     {
         for (auto* parent : { (Component*) &bar, (Component*) &transport })
             for (auto* ch : parent->getChildren())
-                if (auto* b = dynamic_cast<Button*> (ch); b && b->getButtonText() == text) return b->isVisible();
+                if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText() == text) return b->isVisible();
         return false;
     };
     CHECK (shownNamed ("Tap") && shownNamed ("Punch") && shownNamed ("Count-in"));
@@ -1761,9 +1761,9 @@ TEST ("top bar: right-click hides what isn't wanted; the Grid is the arrangement
     CHECK_EQ (c.snapTick (PPQ * 3), Tick (PPQ * 3));
 
     // Follow: a click scrolls, a Shift-click turns pages, and each clicked again stops following.
-    Button* follow = nullptr;
+    theme::HouseButton* follow = nullptr;
     for (auto* ch : bar.getChildren())
-        if (auto* b = dynamic_cast<Button*> (ch); b && b->getButtonText().startsWith ("Follow")) follow = b;
+        if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText().startsWith ("Follow")) follow = b;
     CHECK (follow != nullptr);
     if (! follow) return;
     c.followPlayback = false;
@@ -2032,11 +2032,11 @@ TEST ("track headers: an I/O button beside M, S and R says where the track liste
     arrange.setSize (1200, 600);
     c.refresh();
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    std::function<Button* (Component&)> find = [&] (Component& p) -> Button*
+    std::function<theme::HouseButton* (Component&)> find = [&] (Component& p) -> theme::HouseButton*
     {
         for (auto* ch : p.getChildren())
         {
-            if (auto* b = dynamic_cast<Button*> (ch); b && b->getButtonText() == "I/O" && b->isVisible()
+            if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText() == "I/O" && b->isVisible()
                 && b->getTooltip().contains ("Reverb")) return b;
             if (auto* f = find (*ch)) return f;
         }
@@ -2944,8 +2944,8 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
     std::vector<Component*> inside;
     all (*editor, inside);
     for (auto* comp : inside) CHECK (comp == editor.get() || dynamic_cast<AudioProcessorEditor*> (comp) == nullptr);
-    Button* a = nullptr;
-    for (auto* comp : inside) if (auto* b = dynamic_cast<Button*> (comp); b && b->getButtonText() == "A") a = b;
+    theme::HouseButton* a = nullptr;
+    for (auto* comp : inside) if (auto* b = uikf::viewIn<theme::HouseButton> (comp); b && b->getButtonText() == "A") a = b;
     CHECK (a != nullptr);
     if (! a) return;
     CHECK (! a->getToggleState());
@@ -3124,7 +3124,10 @@ TEST ("sampler: a sound dragged from the browser onto Kalibre Sampler in the rac
             if (auto* d = dynamic_cast<DragAndDropTarget*> (&comp)) panel = d;
         for (auto* ch : comp.getChildren()) walk (*ch);
     };
-    walk (rack);
+    // Made when the rack hears of the change, after its first drawing (the font's first
+    // loading, about 20 ms in a test build) when it's just been put on screen: waited for.
+    for (int i = 0; i < 40 && (walk (rack), panel == nullptr); ++i)
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
     CHECK (panel != nullptr);
     if (! panel) return;
     const auto wav = clickFile (0.25);
@@ -3198,12 +3201,12 @@ TEST ("sampler: Keys, Slices and Granular are buttons along its top; each shows 
         walk (*editor);
         return names;
     };
-    auto button = [&] (const String& name) -> Button*
+    auto button = [&] (const String& name) -> theme::HouseButton*
     {
-        Button* found = nullptr;
+        theme::HouseButton* found = nullptr;
         std::function<void (Component&)> walk = [&] (Component& c)
         {
-            if (auto* b = dynamic_cast<Button*> (&c); b && b->getButtonText() == name) found = b;
+            if (auto* b = uikf::viewIn<theme::HouseButton> (&c); b && b->getButtonText() == name) found = b;
             for (auto* ch : c.getChildren()) walk (*ch);
         };
         walk (*editor);
@@ -3317,13 +3320,13 @@ TEST ("rack: a device put in a window of its own keeps its panel's width, so the
     c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
     MessageManager::getInstance()->runDispatchLoopUntil (100);
     const Id dev = c.project.track (t)->devices.front().id;
-    auto findButton = [&] (const String& title) -> Button*
+    auto findButton = [&] (const String& title) -> theme::HouseButton*
     {
-        std::function<Button* (Component&)> look = [&] (Component& from) -> Button*
+        std::function<theme::HouseButton* (Component&)> look = [&] (Component& from) -> theme::HouseButton*
         {
             for (auto* ch : from.getChildren())
             {
-                if (auto* b = dynamic_cast<Button*> (ch)) if (b->getTitle().startsWith (title) && b->isVisible()) return b;
+                if (auto* b = uikf::viewIn<theme::HouseButton> (ch)) if (b->getTitle().startsWith (title) && b->isVisible()) return b;
                 if (auto* b = look (*ch)) return b;
             }
             return nullptr;
@@ -3333,15 +3336,15 @@ TEST ("rack: a device put in a window of its own keeps its panel's width, so the
     auto* button = findButton ("Move its window out");
     CHECK (button != nullptr);
     if (! button) { ui::setHost (nullptr); return; }
-    const auto before = button->getScreenBounds();
+    const auto before = uikf::componentOf (*button)->getScreenBounds();
     button->triggerClick();
     MessageManager::getInstance()->runDispatchLoopUntil (200);
     CHECK (rack.isFloating (dev));
     auto* after = findButton ("Put its window back");
     CHECK (after != nullptr);
-    if (after) CHECK_EQ (after->getScreenBounds().toString(), before.toString());
+    if (after) CHECK_EQ (uikf::componentOf (*after)->getScreenBounds().toString(), before.toString());
     auto* random = findButton ("Random Settings");
-    if (random) CHECK (! random->getScreenBounds().contains (before.getCentre()));
+    if (random) CHECK (! uikf::componentOf (*random)->getScreenBounds().contains (before.getCentre()));
     rack.dock (dev);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     host.removeChildComponent (&rack);

@@ -11,6 +11,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Every button in Kalibre is Kalibre's own now (0197 layer 4): it looks,
+  clicks, takes keys and is heard by a screen reader as before, proved
+  against the old one click for click and pixel for pixel. A test that
+  waited a fixed 50 ms for the rack to show a new device now waits for it:
+  its first drawing loads the font, about 20 ms in a test build, JUCE's
+  button or Kalibre's alike.
 - On the Mac, with `KALIBRE_OWN_MENUS=on`, the menu bar is the Mac's own too,
   made from Kalibre's menus as each opens, and it writes each command's key
   beside it, which it didn't before (0197 layer 3). Off unless asked.

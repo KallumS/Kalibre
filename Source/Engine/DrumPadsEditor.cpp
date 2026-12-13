@@ -102,7 +102,7 @@ public:
         addAndMakeVisible (overview);
         for (int s = 0; s < drumpads::shown; ++s) addAndMakeVisible (tiles.add (new Tile (*this, s)));
         for (auto* b : { &randomSamples, &unsolo, &rename, &chooseSample, &pluginButton, &clearSound, &chokeButton, &pluginNote, &mute, &solo })
-            addAndMakeVisible (b);
+            addAndMakeVisible (b->onScreen());
         randomSamples.onClick = [this] { fill(); };
         unsolo.onClick = [this] { kitChange ("Unsolo All", [] (drumpads::Kit& k) { for (auto& pad : k.pads) pad.solo = false; }); };
         rename.onClick = [this] { askName (proc.selected); };
@@ -463,7 +463,7 @@ public:
         headArea = strip.removeFromTop (theme::px (36));
         soundArea = strip.removeFromTop (theme::px (20));
         strip.removeFromTop (gap);
-        auto pair = [&] (Component& a, Component& b)
+        auto pair = [&] (auto& a, auto& b)
         {
             auto row = strip.removeFromTop (line);
             a.setBounds (row.removeFromLeft ((row.getWidth() - gap) / 2));
@@ -551,7 +551,7 @@ Tile::Tile (DrumPadsEditor& e, int s) : ed (e), slot (s)
     for (auto* b : { &mute, &solo })
     {
         b->setClickingTogglesState (false);
-        addAndMakeVisible (b);
+        addAndMakeVisible (b->onScreen());
     }
     mute.onClick = [this] { ed.toggleMute (pad()); };
     solo.onClick = [this] { ed.toggleSolo (pad()); };

@@ -475,9 +475,9 @@ TEST ("plug-ins apart: a plug-in that crashes stops only itself: the message lin
         uikf::Carried<TopBar> bar (c);
         bar.setSize (1500, bar->preferredHeight());
         settle (300);   // its timer brings it up to date
-        Button* loadAgain = nullptr;
+        theme::HouseButton* loadAgain = nullptr;
         for (auto* ch : bar.getChildren())
-            if (auto* b = dynamic_cast<Button*> (ch); b != nullptr && b->isVisible() && b->getButtonText() == "Load Again") loadAgain = b;
+            if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b != nullptr && b->isVisible() && b->getButtonText() == "Load Again") loadAgain = b;
         CHECK (loadAgain != nullptr);
         const auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_APART_PICTURES", {});
         if (folder.isNotEmpty())

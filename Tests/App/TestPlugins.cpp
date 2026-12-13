@@ -478,11 +478,11 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
         CHECK_EQ (names().joinIntoString (","), String ("Arp,Echo,Good Synth,Riffer"));
         auto click = [&view] (const String& text)
         {
-            std::function<Button* (Component&)> find = [&] (Component& comp) -> Button*
+            std::function<theme::HouseButton* (Component&)> find = [&] (Component& comp) -> theme::HouseButton*
             {
                 for (auto* ch : comp.getChildren())
                 {
-                    if (auto* b = dynamic_cast<Button*> (ch); b && b->getButtonText() == text) return b;
+                    if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText() == text) return b;
                     if (auto* b = find (*ch)) return b;
                 }
                 return nullptr;

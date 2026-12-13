@@ -29,8 +29,8 @@ struct BarButton : public theme::HouseButton
 {
     using theme::HouseButton::HouseButton;
     std::function<void()> onRightClick;
-    void mouseDown (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu()) { if (onRightClick) onRightClick(); return; } HouseButton::mouseDown (e); }
-    void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) HouseButton::mouseUp (e); }
+    void mouseDown (const kf::ui::Mouse& e) override { if (e.mods.isPopupMenu()) { if (onRightClick) onRightClick(); return; } HouseButton::mouseDown (e); }
+    void mouseUp (const kf::ui::Mouse& e) override { if (! e.mods.isPopupMenu()) HouseButton::mouseUp (e); }
 };
 
 /*
@@ -168,7 +168,7 @@ public:
 private:
     void chooseGrid();
     std::vector<int> heldPitches() const;
-    struct Item { kf::ui::View* view = nullptr; juce::Component* button = nullptr; };
+    struct Item { kf::ui::View* view = nullptr; theme::HouseButton* button = nullptr; };
     Item itemNamed (const juce::String&);
     int lineHeight() const;
     uikf::JuceChildren jucePart { *this };

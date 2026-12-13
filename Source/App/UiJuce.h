@@ -11,6 +11,9 @@
 #include "Question.h"
 #include "Ui.h"
 
+#include "Controls.h"
+
+#include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <memory>
@@ -55,6 +58,13 @@ class JuceChildren
 public:
     explicit JuceChildren (kf::ui::View& owner) : owner (owner) {}
     ~JuceChildren() { for (auto& f : held) owner.remove (*f); }
+    // A view of Kalibre's own (its controls, as they move): a child of the owner.
+    void add (kf::ui::View& v, bool visible = true)
+    {
+        v.setVisible (visible);
+        owner.add (v);
+    }
+    void remove (kf::ui::View& v) { owner.remove (v); }
     void add (juce::Component& c, bool visible = true)
     {
         c.setVisible (visible);
@@ -134,7 +144,12 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void mouseMagnify (const juce::MouseEvent& e, float scale) override { view.mouseMagnify (toKf (e), scale); }
     bool keyPressed (const juce::KeyPress& k) override { return view.keyPressed (toKf (k)); }
-    void focusGained (FocusChangeType) override { view.focusGained(); }
+    void focusGained (FocusChangeType how) override
+    {
+        view.setFocusCause (how == focusChangedByTabKey ? kf::ui::View::Focus::tab
+                            : how == focusChangedByMouseClick ? kf::ui::View::Focus::mouse : kf::ui::View::Focus::asked);
+        view.focusGained();
+    }
     void focusLost (FocusChangeType) override { view.focusLost(); }
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
@@ -191,7 +206,7 @@ void show (const kf::ui::Menu&, juce::Component* beside, Answer = {});       // 
 void show (const kf::ui::Menu&, const kf::ui::View* beside, Answer = {});    // beside a view on screen
 void showAt (const kf::ui::Menu&, juce::Rectangle<int> screenArea, Answer = {});
 void showAtPointer (const kf::ui::Menu&, juce::Component* over, Answer = {}); // at the pointer, in this one's look
-bool ownMenus();
+bool ownMenus();   // KALIBRE_OWN_MENUS=on: each system's own
 
 // Questions (0197, layer 3): Kalibre's own, asked inside the main window as
 // JUCE's AlertWindow (ui::present). The answer is the button's number and the
@@ -215,9 +230,9 @@ public:
     static int flagsFor (const kf::ui::FilePanel&);
 private:
     std::unique_ptr<juce::FileChooser> chooser;
-};   // KALIBRE_OWN_MENUS=on: each system's own
+};
 #if JUCE_MAC
-std::vector<kf::String> describeMacMenu (const kf::ui::Menu&);
+std::vector<kf::String> describeMacMenu (const kf::ui::Menu&);   // the NSMenu made for it, as Menu::describe writes it (tests)
 void showMacMenu (const kf::ui::Menu&, std::optional<juce::Rectangle<int>> screenArea, Answer);
 // Tests: after ms, chooses the open Mac menu's item at index (-1 lets go of it).
 void chooseInMacMenu (int index, int ms);
@@ -233,12 +248,36 @@ struct MacMenuBar
 void setMacMenuBar (const MacMenuBar*);   // nullptr: the app's own menu alone
 std::vector<kf::String> describeMacMenuBar();   // tests: "File > New (⌘N)", each menu as when it opens
 bool chooseInMacMenuBar (const kf::String& menu, const kf::String& item);   // tests
-kf::String macAppName();   // the app menu's title   // the NSMenu made for it, as Menu::describe writes it (tests)
+kf::String macAppName();   // the app menu's title
 #endif
+
+// Controls (layer 4): a device's on/off setting tied to Kalibre's own button,
+// as JUCE's ButtonParameterAttachment ties it to JUCE's: the button follows
+// the setting, and a click sets it, one undo step.
+class ButtonAttachment
+{
+public:
+    ButtonAttachment (juce::RangedAudioParameter&, kf::ui::Button&, juce::UndoManager* = nullptr);
+    ~ButtonAttachment();
+    void sendInitialUpdate();
+private:
+    kf::ui::Button& button;
+    juce::ParameterAttachment attachment;
+    bool ignoring = false;
+};
 
 // The JUCE Component on screen for a view (its carrier), for what still needs
 // one: a menu shown beside it, a call-out. nullptr if it isn't on screen.
 juce::Component* componentOf (const kf::ui::View&);
+
+// The view a JUCE Component carries, if it's one of this kind (tests: Kalibre's
+// own button among a window's children, where JUCE's Button was).
+template <typename V>
+V* viewIn (juce::Component* c)
+{
+    if (auto* carrier = dynamic_cast<JuceView*> (c)) return dynamic_cast<V*> (&carrier->view);
+    return nullptr;
+}
 
 // A view of this kind in a JUCE Component's tree, its own or carried (tests, the benchmark).
 template <typename V>

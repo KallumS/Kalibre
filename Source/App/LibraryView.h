@@ -67,7 +67,7 @@ public:
     // What's shown, and doing what a click or a key does (also for tests).
     const std::vector<library::Row>& shown() const { return rows; }
     juce::ListBox& list() { return listBox; }
-    juce::Button& autoPlayToggle() { return autoPlayButton; }
+    theme::HouseButton& autoPlayToggle() { return autoPlayButton; }
     void refreshRows();
     // Chooses the row's sound and, with Auto-Play on (or `play`), plays it.
     void hear (int row, bool play = false);

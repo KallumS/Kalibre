@@ -45,7 +45,7 @@ public:
     void mouseUp (const kf::ui::Mouse&) override;
 
     // The menu of lanes to show or hide on the chosen clip's track.
-    static void lanesMenu (Controller&, juce::Component* target);
+    static void lanesMenu (Controller&, const kf::ui::View* target);
     static kf::ui::Menu lanesOf (Controller&);
 
 private:

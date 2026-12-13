@@ -9,10 +9,13 @@ and depends on no one else's framework.
 counted, and JUCE's numbers measured. Layer 2 has begun: Kalibre's own keys,
 mouse and views (`kf::ui`), carried on screen by JUCE's Component; the keys
 (`Keys`, Help > Keys...), the Meters tab and the notation editor are Kalibre's own.
-Layer 3 has begun: every menu is Kalibre's own `kf::ui::Menu`, every question
-its own `kf::ui::Question`, every file panel its own `kf::ui::FilePanel`.
+Layer 3 is done but for what only layer 6 can take: every menu is Kalibre's
+own `kf::ui::Menu`, every question its own `kf::ui::Question`, every file
+panel its own `kf::ui::FilePanel`. Layer 4 has begun: every button is
+Kalibre's own `kf::ui::Button` (`HouseButton`), drawn by the theme's `Look`.
 **Code:** `Source/Framework/Ui.*`, `Source/Framework/Menu.*`,
-`Source/Framework/Question.*`, `Source/Framework/FilePanel.h` (no JUCE),
+`Source/Framework/Question.*`, `Source/Framework/FilePanel.h`,
+`Source/Framework/Controls.*` (no JUCE),
 `Source/App/UiJuce.*` (the bridge to JUCE's windows), `Source/App/MenusMac.mm`
 (the Mac's own menus); the counting in `tools/juce_uses.py --ui`, the measures in
 `tools/Bench.cpp` (`uiTimes`) · **Tests:** `Tests/Framework/TestUi.cpp`,
@@ -74,6 +77,35 @@ Layer 2 gives the views their own kind (`kf::ui`):
   asks for it through JUCE's, which asks each system's own. The answer is
   Kalibre's files (`kf::File`), none if cancelled. Every file panel in
   Kalibre is one.
+- `kf::ui::Button` (layer 4, `Source/Framework/Controls.*`): a button, by
+  JUCE's `Button`'s rules: a click is down and up on it (let go off it,
+  none; dragged off and back, one); Return clicks it; greyed, nothing;
+  `triggerClick` clicks it a moment later, shown held; one that toggles
+  turns on and off, and in a radio group (its siblings with the same
+  number) turns the others off first, each told as JUCE's are
+  (`setToggleState (on, notify)`: `onClick`, then `onStateChange`, which
+  hears only on and off, not the pointer over it as JUCE's did: nothing in
+  Kalibre used that). A screen reader hears it as JUCE's: a button (one
+  that toggles has a tick, "On" or "Off"), a radio button in a group, its
+  words as its name unless given one, its tip as its help; press and
+  toggle. `clickHeard` is for what's tied to it (a device's setting,
+  `uikf::ButtonAttachment`, as JUCE's `ButtonParameterAttachment`).
+- `kf::ui::Look`: how controls look and measure, the app's: `theme::LookAndFeel`
+  is one, made the look of Kalibre's controls when it's made, so a button
+  is drawn as JUCE's `TextButton` was in Kalibre's theme, pixel for pixel.
+- `theme::HouseButton` (`Source/App/Theme.*`): Kalibre's button, a
+  `kf::ui::Button` with the house's rules over it: Space and Return press it
+  only when Tab brought it the keys (a click doesn't take them), Escape lets
+  them go, a right-click can do something of its own. It keeps JUCE's names
+  and takes JUCE's strings and rectangles while the code around it is
+  JUCE's. In a Kalibre view it's a child like any other (`add (button)`, or
+  `jucePart.add (button)` beside JUCE's children); in a JUCE Component,
+  `addAndMakeVisible (button.onScreen())`. Like JUCE's, it's hidden until
+  added.
+- `View::setEnabled` (layer 4): greyed, it and its children (JUCE's
+  `setEnabled`); `View::setMouseClickGrabsKeyboardFocus`;
+  `View::focusCause` (Tab, a click, or asked for); `View::tickState` and
+  `View::toggle` for a screen reader's tick.
 - `kf::ui::Peer`: what carries a view on screen. Today that's
   `uikf::JuceView` (`Source/App/UiJuce.h`), a JUCE Component for each view;
   in layer 6, Kalibre's own window.
@@ -262,6 +294,12 @@ they moved.
 | A settings window opens quickly | `ui.settingsWindow` | 17.3 ms | not yet |
 | Typing shows at once | `ui.type` | 0.08 ms a character | not yet |
 
+| A button clicks as JUCE's: a click, let go off it, dragged off and back, a right-click of its own, greyed, `triggerClick` a moment later | core test "ui (0197, layer 4): a button clicks as JUCE's..."; app test "ui (0197, layer 4): Kalibre's own button takes clicks, drags off, keys, toggles and radio groups as JUCE's did" (against `HouseButton` as it was, on `TextButton`) | `TextButton` | the same, click for click (JUCE's drags are judged by the screen's real pointer, so those are held to JUCE's rule as its code writes it) |
+| A button's keys: Space and Return only when Tab brought the keys, Shift-Return as JUCE's, Escape lets them go | the same app test | `HouseButton` on `TextButton` | the same |
+| Toggles and radio groups, by click and by the code, told in JUCE's order | the same app test; the core test | `TextButton` | the same order |
+| A screen reader hears a button as JUCE's: role, name, description, help, tick and "On"/"Off", press and toggle; drawn the same off, on, greyed and armed for audio and MIDI | app test "ui (0197, layer 4): a screen reader hears Kalibre's own button as JUCE's, and it's drawn as JUCE's was" | `TextButton` | the same; 0 pixels differ |
+| A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
+
 ## Measures
 
 `ui.*` on the musician's Mac (Release, 13 December, before layer 2): a
@@ -277,9 +315,18 @@ bridges. Then (Release, the musician's Mac): a menu 8.2 ms, a question 12.7 ms.
 With every file panel Kalibre's own: 1,219 (menus and questions 25), 224 in
 the bridges. With the Mac's own menu bar: 1,218 (menus and questions 24: the
 menu bar on Windows and Linux, Lua's waiting menu, JUCE's look for what JUCE
-still draws, all layer 6's).
+still draws, all layer 6's). With every button Kalibre's own (layer 4's
+first step): 1,182 (views 842, controls 240), 229 in the bridges. The count
+never saw `HouseButton` (222 uses in 39 files), which was JUCE's
+`TextButton` underneath until now.
 
 ## History
+
+- 13 December 2026: layer 4 begun: `kf::ui::Button` and `kf::ui::Look`;
+  `HouseButton` made one, so every button in Kalibre is Kalibre's own,
+  drawn by the theme as JUCE's was; `View::setEnabled`, `focusCause`,
+  `tickState`; `uikf::ButtonAttachment` for a device's on/off setting;
+  `uikf::viewIn` for tests to find Kalibre's own among JUCE's children.
 
 - 13 December 2026: begun (0197, layer 1): counted and measured.
 - 13 December 2026: layer 3 begun: `kf::ui::Menu`, every menu in Kalibre

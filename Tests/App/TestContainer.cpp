@@ -3,6 +3,8 @@
 #include "Check.h"
 #include "ContainerProcessor.h"
 #include "PluginManager.h"
+#include "Theme.h"
+#include "UiJuce.h"
 
 #include <cmath>
 
@@ -297,10 +299,10 @@ TEST ("container: it takes the size of the plug-in shown, when one is added and 
     CHECK (r.c.loadPlugin (1, samplerRef(), e));
     MessageManager::getInstance()->runDispatchLoopUntil (20);
     // Chosen by its name: shown whole.
-    Button* samplerName = nullptr;
+    theme::HouseButton* samplerName = nullptr;
     std::function<void (Component&)> walk = [&] (Component& c)
     {
-        if (auto* b = dynamic_cast<Button*> (&c); b && b->getButtonText() == "Kalibre Sampler") samplerName = b;
+        if (auto* b = uikf::viewIn<theme::HouseButton> (&c); b && b->getButtonText() == "Kalibre Sampler") samplerName = b;
         for (auto* ch : c.getChildren()) walk (*ch);
     };
     walk (*editor);

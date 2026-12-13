@@ -163,7 +163,7 @@ TEST ("modulators: a follower isn't printed; the rack shows each modulator's kin
         {
             for (auto* ch : in.getChildren())
             {
-                if (auto* b = dynamic_cast<Button*> (ch); b && b->isVisible()) buttons[b->getTitle()] = b->getButtonText();
+                if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->isVisible()) buttons[b->getTitle()] = b->getButtonText();
                 find (*ch);
             }
         };

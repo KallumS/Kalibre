@@ -51,7 +51,7 @@ public:
     LibraryView& library() { return *sounds; }
     juce::ListBox& pluginList() { return pluginBox; }   // tests
     juce::ListBox& patchList() { return patchBox; }     // tests
-    juce::Button& lookAgainButton() { return readAgain; }   // tests
+    theme::HouseButton& lookAgainButton() { return readAgain; }   // tests
     // The players' patches read again (in the background): by Look Again, and the first time the
     // Patches tab is shown when none were kept. Those kept (Patches.json, 0187) are shown instead
     // when there are some; false when there aren't.
@@ -70,9 +70,9 @@ public:
     browse::Settings& pluginOrder() { return lists.plugins; }
     browse::Settings& patchOrder() { return lists.patches; }
     void orderChanged();   // shown again, and kept
-    juce::Button& byTypeButton() { return byType; }            // tests
-    juce::Button& byDeveloperButton() { return byDeveloper; }
-    juce::Button& favouritesOnlyButton() { return favouritesOnly; }
+    theme::HouseButton& byTypeButton() { return byType; }            // tests
+    theme::HouseButton& byDeveloperButton() { return byDeveloper; }
+    theme::HouseButton& favouritesOnlyButton() { return favouritesOnly; }
     kf::ui::Menu orderMenu();                                 // the order button's menu
 
 private:

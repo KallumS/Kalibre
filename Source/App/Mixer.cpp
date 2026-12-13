@@ -243,8 +243,8 @@ public:
         }
         else pan.setBounds (knobs.withSizeKeepingCentre (theme::px (40), theme::px (40)));
         auto row = r.removeFromTop (theme::px (24));
-        std::vector<Button*> shown;
-        for (auto* b : std::initializer_list<Button*> { &mute, &solo, &phase }) if (b->isVisible()) shown.push_back (b);
+        std::vector<theme::HouseButton*> shown;
+        for (auto* b : std::initializer_list<theme::HouseButton*> { &mute, &solo, &phase }) if (b->isVisible()) shown.push_back (b);
         const int bw = (row.getWidth() - 4) / jmax (1, (int) shown.size());
         for (auto* b : shown) b->setBounds (row.removeFromLeft (bw).reduced (1));
         mono.setBounds (r.removeFromTop (theme::px (22)).reduced (1));

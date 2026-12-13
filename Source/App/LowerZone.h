@@ -53,8 +53,8 @@ private:
     {
         using theme::HouseButton::HouseButton;
         std::function<void()> onRightClick;
-        void mouseDown (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu()) { if (onRightClick) onRightClick(); return; } HouseButton::mouseDown (e); }
-        void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) HouseButton::mouseUp (e); }
+        void mouseDown (const kf::ui::Mouse& e) override { if (e.mods.isPopupMenu()) { if (onRightClick) onRightClick(); return; } HouseButton::mouseDown (e); }
+        void mouseUp (const kf::ui::Mouse& e) override { if (! e.mods.isPopupMenu()) HouseButton::mouseUp (e); }
     };
     MenuButton quantise { "Quantise", "Move the chosen notes (or all of them) onto the grid. (Q) Right-click for Context Quantise: each beat to the grid it was played to, straight, triplet or dotted. (Shift-Q)" };
     theme::HouseButton legato { "Legato", "Lengthen the chosen notes up to the next one." };

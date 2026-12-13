@@ -400,8 +400,8 @@ public:
     {
         const auto& part = proc.part (b);
         for (auto* x : { &on, &solo }) { x->setClickingTogglesState (true); jucePart.add (*x); }
-        attachments.add (new ButtonParameterAttachment (*part.on, on));
-        attachments.add (new ButtonParameterAttachment (*part.solo, solo));
+        attachments.add (new uikf::ButtonAttachment (*part.on, on));
+        attachments.add (new uikf::ButtonAttachment (*part.solo, solo));
         gain.setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
         gain.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
         gain.setTitle (proc.partName (b) + " Volume");
@@ -484,7 +484,7 @@ public:
     theme::HouseButton solo { "S", "Solo: with any part soloed, only those are heard.", true };
     Slider gain;
     std::unique_ptr<SliderParameterAttachment> gainAttachment;
-    OwnedArray<ButtonParameterAttachment> attachments;
+    OwnedArray<uikf::ButtonAttachment> attachments;
     OwnedArray<theme::HouseButton> slots;
     uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first
 };

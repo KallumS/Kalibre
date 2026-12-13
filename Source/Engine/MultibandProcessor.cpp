@@ -308,7 +308,7 @@ public:
         {
             auto* b = counts.add (new theme::HouseButton (String (n) + " Bands", "Split the sound into " + String (n) + " bands."));
             b->onClick = [this, n] { proc.setBands (n); };
-            addAndMakeVisible (b);
+            addAndMakeVisible (b->onScreen());
         }
         addAndMakeVisible (view);
         proc.onChanged = [sp = SafePointer<MultibandEditor> (this)] { if (sp) sp->rebuild(); };

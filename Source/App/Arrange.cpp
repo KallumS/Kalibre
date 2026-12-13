@@ -78,9 +78,8 @@ void TrackHeader::update (const Track& t)
     arm.setToggleState (t.armed, dontSendNotification);
     // Red for audio, blue for MIDI, half each for both; "In" for MIDI input (decisions 0064, 0065).
     const auto how = t.armFor;
-    arm.getProperties().set ("onColour", (int64) (how == ArmFor::Audio || how == ArmFor::Both ? theme::armAudio : theme::armMidi).getARGB());
-    if (how == ArmFor::Both) arm.getProperties().set ("onColour2", (int64) theme::armMidi.getARGB());
-    else arm.getProperties().remove ("onColour2");
+    arm.setOnColour (how == ArmFor::Audio || how == ArmFor::Both ? theme::armAudio : theme::armMidi,
+                     how == ArmFor::Both ? std::optional<juce::Colour> (theme::armMidi) : std::nullopt);
     arm.setButtonText (t.armed && how == ArmFor::MidiInput ? "In" : "R");
     const kf::String ways = "Click: audio (red). Right-click: MIDI, as the instrument plays it (blue). Shift-click: both. Shift-right-click: MIDI as it comes in.";
     arm.setTip (! t.armed ? "Arm for recording. " + toJuce (ways)

@@ -68,7 +68,7 @@ private:
     {
         using HouseButton::HouseButton;
         bool right = false, shift = false;
-        void mouseDown (const juce::MouseEvent& e) override { right = e.mods.isPopupMenu(); shift = e.mods.isShiftDown(); HouseButton::mouseDown (e); }
+        void mouseDown (const kf::ui::Mouse& e) override { right = e.mods.isPopupMenu(); shift = e.mods.isShiftDown(); HouseButton::mouseDown (e); }
     };
     ArmButton arm { "R", "Arm for recording.", true };
     // Loading and freezing as needed (0167): lit, the track is never unloaded or frozen for you.

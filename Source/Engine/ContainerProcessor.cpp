@@ -429,8 +429,8 @@ public:
         jucePart.add (name);
         if (! s.used()) return;
         for (auto* b : { &on, &solo }) { b->setClickingTogglesState (true); jucePart.add (*b); }
-        attachments.add (new ButtonParameterAttachment (*s.on, on));
-        attachments.add (new ButtonParameterAttachment (*s.solo, solo));
+        attachments.add (new uikf::ButtonAttachment (*s.on, on));
+        attachments.add (new uikf::ButtonAttachment (*s.solo, solo));
         width.onClick = [this]
         {
             kf::ui::Menu m;
@@ -571,7 +571,7 @@ public:
     Slider low, high, gain, pan;
     Rectangle<int> bandArea;
     String band;
-    OwnedArray<ButtonParameterAttachment> attachments;
+    OwnedArray<uikf::ButtonAttachment> attachments;
     OwnedArray<SliderParameterAttachment> sliderAttachments;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // a plug-in chosen reaches only a row still here
     ~SlotRow() override { *alive = false; }
@@ -584,8 +584,8 @@ public:
     explicit ContainerEditor (ContainerProcessor& p) : AudioProcessorEditor (p), proc (p)
     {
         match.setClickingTogglesState (true);
-        matchAttachment = std::make_unique<ButtonParameterAttachment> (*proc.matchLoudness, match);
-        addAndMakeVisible (match);
+        matchAttachment = std::make_unique<uikf::ButtonAttachment> (*proc.matchLoudness, match);
+        addAndMakeVisible (match.onScreen());
         proc.onSlotsChanged = [sp = SafePointer<ContainerEditor> (this)] { if (sp) sp->rebuild(); };
         setResizable (true, false);
         setSize (1000, 300);
@@ -707,7 +707,7 @@ public:
 
     ContainerProcessor& proc;
     theme::HouseButton match { "Match Loudness", "Keep what comes out as loud as what goes in: short-term loudness (LUFS-S), K-weighted.", true };
-    std::unique_ptr<ButtonParameterAttachment> matchAttachment;
+    std::unique_ptr<uikf::ButtonAttachment> matchAttachment;
     OwnedArray<uikf::Carried<SlotRow>> rows;   // Kalibre's own views (0197)
     Component::SafePointer<AudioProcessorEditor> inner;
     int shown = -1;

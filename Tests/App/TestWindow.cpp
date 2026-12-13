@@ -184,7 +184,7 @@ TEST ("window: lays out at its smallest and at 200% text without anything off th
                     for (auto* child : comp.getChildren())
                     {
                         if (! child->isVisible()) continue;
-                        if (dynamic_cast<Button*> (child) != nullptr)
+                        if (uikf::viewIn<theme::HouseButton> (child) != nullptr)
                         {
                             const auto b = child->getBounds();
                             if (b.getRight() > comp.getWidth() + 1)
@@ -693,7 +693,7 @@ TEST ("lower zone: the clip launcher is gone; a workspace saved showing it opens
         // No Launcher tab, and G does nothing to the zone.
         std::function<bool (Component&)> hasLauncher = [&] (Component& comp)
         {
-            if (auto* b = dynamic_cast<Button*> (&comp); b && b->getButtonText() == "Launcher") return true;
+            if (auto* b = uikf::viewIn<theme::HouseButton> (&comp); b && b->getButtonText() == "Launcher") return true;
             for (auto* ch : comp.getChildren()) if (hasLauncher (*ch)) return true;
             return false;
         };
@@ -749,7 +749,7 @@ TEST ("window: the keys are under Help and the studio in the File menu, each a w
         // The browser has Plug-ins, Presets, Sounds and Audio; no Keys, no Studio.
         std::function<void (Component&, StringArray&)> buttons = [&] (Component& comp, StringArray& found)
         {
-            if (auto* b = dynamic_cast<Button*> (&comp)) found.add (b->getButtonText());
+            if (auto* b = uikf::viewIn<theme::HouseButton> (&comp)) found.add (b->getButtonText());
             for (auto* ch : comp.getChildren()) buttons (*ch, found);
         };
         StringArray inBrowser;
@@ -936,10 +936,10 @@ TEST ("window: Space plays even when a button holds the keyboard focus, as one d
         c.viewChanged();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         // The lower zone's Devices tab, given the focus as the window gives it back (not by Tab).
-        Button* devices = nullptr;
+        theme::HouseButton* devices = nullptr;
         std::function<void (Component&)> find = [&] (Component& comp)
         {
-            if (auto* b = dynamic_cast<Button*> (&comp); b && b->getButtonText() == "Devices") devices = b;
+            if (auto* b = uikf::viewIn<theme::HouseButton> (&comp); b && b->getButtonText() == "Devices") devices = b;
             for (auto* ch : comp.getChildren()) find (*ch);
         };
         find (w);
@@ -947,13 +947,13 @@ TEST ("window: Space plays even when a button holds the keyboard focus, as one d
         if (devices && w.getPeer())
         {
             devices->grabKeyboardFocus();
-            CHECK (devices->hasKeyboardFocus (false));
+            CHECK (devices->hasKeyboardFocus());
             w.getPeer()->handleKeyPress (KeyPress (KeyPress::spaceKey));
             CHECK (c.engine.isPlaying());               // Space played
             CHECK (c.zoneTab == ZoneTab::Editor);       // and didn't press Devices
             c.stop();
             // Reached with Tab, the button is the keyboard's: Space presses it.
-            static_cast<Component*> (devices)->focusGained (Component::focusChangedByTabKey);
+            static_cast<Component*> (uikf::componentOf (*devices))->focusGained (Component::focusChangedByTabKey);
             w.getPeer()->handleKeyPress (KeyPress (KeyPress::spaceKey));
             // The click is posted: a loaded Mac runner can take a while to deliver it.
             for (int i = 0; i < 40 && c.zoneTab != ZoneTab::Devices; ++i)
@@ -1001,7 +1001,7 @@ TEST ("window: View > Text Size offers 50%, 75%, 90%, 100%, 110%, 125%, 150% and
                     for (auto* child : comp.getChildren())
                     {
                         if (! child->isVisible()) continue;
-                        if (dynamic_cast<Button*> (child) != nullptr)
+                        if (uikf::viewIn<theme::HouseButton> (child) != nullptr)
                         {
                             const auto b = child->getBounds();
                             if (b.getRight() > comp.getWidth() + 1)

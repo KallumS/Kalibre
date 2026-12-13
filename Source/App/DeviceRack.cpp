@@ -72,9 +72,10 @@ class CameraButton : public theme::HouseButton
 public:
     CameraButton() : HouseButton ({}, "Take a picture of the plug-in's window, for the browser: it's shown at its own size for a moment, "
                                       "and the picture goes under its name in the Plug-ins tab.") {}
-    void paintButton (Graphics& g, bool over, bool down) override
+    void paint (kf::draw::Canvas& canvas) override
     {
-        HouseButton::paintButton (g, over, down);
+        HouseButton::paint (canvas);
+        Pen g (canvas);
         // A camera: a body, its top bump and a lens.
         const auto b = getLocalBounds().toFloat();
         const float s = jmin (b.getWidth(), b.getHeight()) * 0.56f;
@@ -98,9 +99,10 @@ class EyeButton : public theme::HouseButton
 {
 public:
     EyeButton() : HouseButton ({}, {}, true) {}
-    void paintButton (Graphics& g, bool over, bool down) override
+    void paint (kf::draw::Canvas& canvas) override
     {
-        HouseButton::paintButton (g, over, down);
+        HouseButton::paint (canvas);
+        Pen g (canvas);
         const auto b = getLocalBounds().toFloat();
         const float s = jmin (b.getWidth(), b.getHeight()) * 0.62f;
         const auto c = b.getCentre();
@@ -123,11 +125,11 @@ class DevicePanel : public Component, public DragAndDropTarget, private Componen
 public:
     DevicePanel (Controller& ctrl, Id dev, DeviceRack& r) : c (ctrl), id (dev), rack (r)
     {
-        for (auto* b : { &power, &bypass, &random, &menu, &ab, &presets, &window, &match }) addAndMakeVisible (b);
-        addChildComponent (camera);
+        for (auto* b : { &power, &bypass, &random, &menu, &ab, &presets, &window, &match }) addAndMakeVisible (b->onScreen());
+        addChildComponent (camera.onScreen());
         camera.setTitle ("Take a Picture");
         camera.onClick = [this] { rack.photograph (id); };
-        addChildComponent (windowOff);
+        addChildComponent (windowOff.onScreen());
         windowOff.setTitle ("Window Off");
         windowOff.onClick = [this]
         {
@@ -1075,10 +1077,10 @@ DeviceRack::DeviceRack (Controller& ctrl) : c (ctrl)
         viewport.setViewPosition (jlimit (0, strip.getWidth() - viewport.getViewWidth(), viewport.getViewPositionX() - roundToInt (dx)), 0);
         return true;
     });
-    strip.addAndMakeVisible (add);
-    add.onClick = [this] { addMenu (c, c.focusTrack, &add); };
+    strip.addAndMakeVisible (add.onScreen());
+    add.onClick = [this] { addMenu (c, c.focusTrack, &add.onScreen()); };
     // Devices by chance (0102).
-    strip.addAndMakeVisible (random);
+    strip.addAndMakeVisible (random.onScreen());
     // A click: the track's devices replaced by chance; Shift-click: added to them (0119).
     random.onClick = [this]
     {

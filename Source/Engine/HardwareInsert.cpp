@@ -164,9 +164,9 @@ public:
                     });
                 uikf::show (m, b);
             };
-            addAndMakeVisible (b);
+            addAndMakeVisible (b->onScreen());
         }
-        addAndMakeVisible (pingButton);
+        addAndMakeVisible (pingButton.onScreen());
         pingButton.onClick = [this] { proc.ping(); startTimerHz (10); refresh(); };
         gain.setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
         gain.setTextBoxStyle (Slider::TextBoxBelow, false, 64, 14);

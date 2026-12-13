@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cwctype>
+#include <functional>
 
 namespace kf::ui
 {
@@ -194,6 +195,28 @@ void View::remove (View& child)
 
 void View::repaint() { repaint (localBounds()); }
 void View::repaint (draw::Rect r) { if (carrier != nullptr) carrier->redraw (r); }
+void View::setEnabled (bool e)
+{
+    if (e == enabled) return;
+    enabled = e;
+    if (carrier != nullptr) carrier->flagsChanged();
+    // Its own and its children's, as JUCE tells each.
+    std::function<void (View&)> tell = [&] (View& v)
+    {
+        v.enablementChanged();
+        v.repaint();
+        for (auto* k : v.kids) if (k->enabled) tell (*k);
+    };
+    tell (*this);
+}
+
+bool View::isEnabled() const
+{
+    for (auto* v = this; v != nullptr; v = v->up)
+        if (! v->enabled) return false;
+    return true;
+}
+
 void View::grabKeyboardFocus() { if (carrier != nullptr) carrier->giveKeys(); }
 bool View::hasKeyboardFocus() const { return carrier != nullptr && carrier->holdsKeys(); }
 

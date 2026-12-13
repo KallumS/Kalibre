@@ -236,12 +236,12 @@ TEST ("drums: right-clicking a pad's name opens its menu, as right-clicking the 
         ed->setSize (1100, 400);
         ed->addToDesktop (0);
         ed->setVisible (true);
-        Button* name = nullptr;
+        theme::HouseButton* name = nullptr;
         std::function<void (Component&)> find = [&] (Component& in)
         {
             for (auto* ch : in.getChildren())
             {
-                if (auto* b = dynamic_cast<Button*> (ch); b && b->getButtonText() == "Kick" && ! name) name = b;
+                if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText() == "Kick" && ! name) name = b;
                 find (*ch);
             }
         };
@@ -251,9 +251,9 @@ TEST ("drums: right-clicking a pad's name opens its menu, as right-clicking the 
         {
             const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 5.0f, 5.0f },
                                 ModifierKeys (ModifierKeys::rightButtonModifier | ModifierKeys::popupMenuClickModifier),
-                                MouseInputSource::defaultPressure, 0, 0, 0, 0, name, name, Time::getCurrentTime(), { 5.0f, 5.0f },
+                                MouseInputSource::defaultPressure, 0, 0, 0, 0, uikf::componentOf (*name), uikf::componentOf (*name), Time::getCurrentTime(), { 5.0f, 5.0f },
                                 Time::getCurrentTime(), 1, false);
-            static_cast<Component*> (name)->mouseDown (e);
+            uikf::componentOf (*name)->mouseDown (e);
             // The menu comes up asynchronously: a loaded Mac runner can take a while.
             for (int i = 0; i < 40 && Component::getCurrentlyModalComponent() == nullptr; ++i)
                 MessageManager::getInstance()->runDispatchLoopUntil (25);
@@ -335,7 +335,7 @@ TEST ("drum pads: in a short lower zone every one of the sixteen pads shown is w
         int tiles = 0;
         for (auto* ch : ed->getChildren())
             if (ch->getWidth() >= theme::px (100) && ch->getHeight() >= theme::px (30) && ch->getHeight() < theme::px (100)
-                && dynamic_cast<Button*> (ch) == nullptr && dynamic_cast<Slider*> (ch) == nullptr)
+                && uikf::viewIn<theme::HouseButton> (ch) == nullptr && dynamic_cast<Slider*> (ch) == nullptr)
             {
                 ++tiles;
                 CHECK (ed->getLocalBounds().contains (ch->getBounds()));
@@ -545,7 +545,7 @@ TEST ("editor bar: at 1110 points wide (1440 with the browser open) every button
         zone->resized();
         int shown = 0;
         for (auto* ch : zone.getChildren())
-            if (auto* b = dynamic_cast<Button*> (ch); b && b->isVisible())
+            if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->isVisible())
             {
                 ++shown;
                 CHECK (zone.getLocalBounds().contains (b->getBounds()));
@@ -870,9 +870,9 @@ TEST ("mixer with thousands of tracks: strips are kept when one is added; those 
         CHECK (view != nullptr);
         if (! view) return;
         auto* row = view->getViewedComponent();
-        auto muteOf = [] (Component* strip) -> Button*
+        auto muteOf = [] (Component* strip) -> theme::HouseButton*
         {
-            for (auto* ch : strip->getChildren()) if (auto* b = dynamic_cast<Button*> (ch); b && b->getTitle() == "Mute") return b;
+            for (auto* ch : strip->getChildren()) if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getTitle() == "Mute") return b;
             return nullptr;
         };
         auto* first = row->getChildComponent (0);
@@ -949,7 +949,7 @@ TEST ("steps: Random on a bass track writes its tune down where the bass plays, 
     uikf::Carried<StepSequencer> steps (c);   // Kalibre's own view (0197)
     steps.setSize (900, 400);
     for (auto* ch : steps.getChildren())
-        if (auto* b = dynamic_cast<Button*> (ch); b && b->getButtonText() == "Random") b->triggerClick();
+        if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText() == "Random") b->triggerClick();
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     std::vector<int> pitches;
     for (auto& n : c.project.clip (fresh)->midi.notes) if (n.from == NoteFrom::Steps) pitches.push_back (n.pitch);

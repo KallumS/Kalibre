@@ -492,8 +492,8 @@ public:
     {
         lmr.onClick = [this] { proc.setMode (StereoSplitProcessor::Mode::leftMiddleRight); };
         ms.onClick = [this] { proc.setMode (StereoSplitProcessor::Mode::middleSides); };
-        addAndMakeVisible (lmr);
-        addAndMakeVisible (ms);
+        addAndMakeVisible (lmr.onScreen());
+        addAndMakeVisible (ms.onScreen());
         addAndMakeVisible (scope);
         proc.onChanged = [sp = SafePointer<StereoSplitEditor> (this)] { if (sp) sp->rebuild(); };
         setResizable (true, false);
