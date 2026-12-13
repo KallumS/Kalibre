@@ -66,7 +66,7 @@ void MetersView::timerCallback()
     repaint();
 }
 
-void MetersView::panel (Graphics& g, Rectangle<float> r, const juce::String& title)
+void MetersView::panel (Pen& g, Rectangle<float> r, const juce::String& title)
 {
     g.setColour (theme::roll);
     g.fillRoundedRectangle (r, 5.0f);
@@ -75,7 +75,14 @@ void MetersView::panel (Graphics& g, Rectangle<float> r, const juce::String& tit
     g.drawText (title, r.reduced (8, 4).removeFromTop (16), Justification::topLeft, false);
 }
 
-void MetersView::paint (Graphics& g)
+void MetersView::paint (Graphics& graphics)
+{
+    JuceCanvas canvas (graphics);
+    Pen g (canvas);
+    draw (g);
+}
+
+void MetersView::draw (Pen& g)
 {
     g.fillAll (theme::sunken);
     auto r = getLocalBounds().toFloat().reduced (8);
@@ -89,7 +96,7 @@ void MetersView::paint (Graphics& g)
     drawTuner (g, r);
 }
 
-void MetersView::drawSpectrum (Graphics& g, Rectangle<float> r)
+void MetersView::drawSpectrum (Pen& g, Rectangle<float> r)
 {
     panel (g, r, "Spectrum (master)");
     auto area = r.reduced (10).withTrimmedTop (14).withTrimmedBottom (12);
@@ -120,7 +127,7 @@ void MetersView::drawSpectrum (Graphics& g, Rectangle<float> r)
     g.strokePath (peak, PathStrokeType (1.2f));
 }
 
-void MetersView::drawScope (Graphics& g, Rectangle<float> r)
+void MetersView::drawScope (Pen& g, Rectangle<float> r)
 {
     panel (g, r, "Oscilloscope (master)");
     auto area = r.reduced (10).withTrimmedTop (14);
@@ -142,7 +149,7 @@ void MetersView::drawScope (Graphics& g, Rectangle<float> r)
     }
 }
 
-void MetersView::drawPhase (Graphics& g, Rectangle<float> r)
+void MetersView::drawPhase (Pen& g, Rectangle<float> r)
 {
     panel (g, r, "Phase (master)");
     auto area = r.reduced (10).withTrimmedTop (14).withTrimmedBottom (18);
@@ -171,7 +178,7 @@ void MetersView::drawPhase (Graphics& g, Rectangle<float> r)
     g.drawText ("+1", bar.translated (0, -14), Justification::centredRight, false);
 }
 
-void MetersView::drawTuner (Graphics& g, Rectangle<float> r)
+void MetersView::drawTuner (Pen& g, Rectangle<float> r)
 {
     const auto* t = c.project.track (c.focusTrack);
     panel (g, r, "Tuner (" + (t ? juce::String (t->name) : juce::String ("no track chosen")) + ")");

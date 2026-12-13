@@ -11,6 +11,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- The arrangement, the piano roll and the Meters tab draw through
+  Kalibre's own drawing layer (`kf::draw`, decision 0196, layer 2), the
+  same pixels as before. They now draw only the notes that can be seen:
+  a clip of 20,000 notes drew all of them on every frame, and now draws
+  the few dozen on screen.
+- KalibreRender (the tool that makes the user guide's pictures) no longer
+  writes Kalibre's real settings, studio file and an autosave when it's run
+  on a Mac: its folders are a scratch folder's, as the tests' are.
 - Stage 5, the window, begins (decision 0196): KalibreBench now measures
   the real window on the real screen (`--screen`, `screen.*`): how long
   each frame takes to draw and how many reach the screen a second. The

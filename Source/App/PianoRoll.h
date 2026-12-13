@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include "DrawJuce.h"
 #include "CcLanes.h"
 #include "Controller.h"
 #include "NoteOptions.h"
@@ -37,6 +38,8 @@ public:
     ~PianoRoll() override;
 
     void paint (juce::Graphics&) override;
+    // What paint draws, onto any canvas (kf::draw, 0196).
+    void draw (Pen&);
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -153,7 +156,7 @@ private:
     bool toolDown (const juce::MouseEvent&);
     void toolDragTo (const juce::MouseEvent&);
     void toolUp (const juce::MouseEvent&);
-    void paintTool (juce::Graphics&);
+    void paintTool (Pen&);
     Tick toolSnap (Tick rel, bool free) const;      // to the editors' grid, in the clip's own ticks
     Tick toolSnapDown (Tick rel, bool free) const;
     void eraseNoteAt (juce::Point<int>);
@@ -168,7 +171,7 @@ private:
     std::pair<Id, RunPart> runAt (juce::Point<int>) const;
     // With Select: the chosen run's handle under the pointer, if any (its ends drag with Select too).
     std::pair<Id, RunPart> chosenRunHandleAt (juce::Point<int>) const;
-    void paintRuns (juce::Graphics&);
+    void paintRuns (Pen&);
     void runDragTo (const juce::MouseEvent&);
 public:
     void showToolBox (juce::Point<int> screen);

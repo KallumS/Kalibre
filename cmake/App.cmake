@@ -265,6 +265,7 @@ add_library(KalibreApp STATIC
     Source/Engine/AraHost.cpp
     Source/Engine/SyncDevices.cpp
     Source/App/Theme.cpp
+    Source/App/DrawJuce.cpp
     Source/App/Controller.cpp
     Source/App/ReaperScripts.cpp
     Source/App/AudioEditing.cpp
@@ -435,7 +436,7 @@ if(KALIBRE_BUILD_TESTS)
     Tests/App/TestNeutral.cpp Tests/App/TestOrchestra.cpp Tests/App/TestPatches.cpp Tests/App/TestLibrary.cpp Tests/App/TestAgents.cpp Tests/App/TestRandom.cpp Tests/App/TestDrums.cpp Tests/App/TestDrumPads.cpp Tests/App/TestNetworkMidi.cpp
     Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp
     Tests/App/TestApartPlugins.cpp Tests/App/TestOwnHosting.cpp Tests/App/TestOwnDevices.cpp Tests/App/TestOwnDevicesLinux.cpp Tests/App/TestOwnDevicesWindows.cpp Tests/App/TestOwnMidi.cpp Tests/App/TestText.cpp Tests/App/TestOwnFiles.cpp Tests/App/TestOwnThreads.cpp Tests/App/TestOwnXml.cpp Tests/App/TestOwnState.cpp
-    Tests/App/TestOwnAudioFiles.cpp
+    Tests/App/TestOwnAudioFiles.cpp Tests/App/TestOwnDraw.cpp
     Tests/App/TestAra.cpp)
     target_include_directories(KalibreAppTests PRIVATE Tests)
     if(APPLE)

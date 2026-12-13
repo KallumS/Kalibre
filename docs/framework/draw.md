@@ -1,0 +1,90 @@
+# Drawing (`kf::draw`)
+
+**In one sentence:** the arrangement, the piano roll and the meters draw
+through one canvas of Kalibre's own, so what draws their pixels (JUCE's
+software today, the graphics card next) can change without them changing.
+
+**Status:** half-way: the views draw through `kf::draw`; JUCE's `Graphics`
+still makes the pixels (0196, layer 2). The graphics card comes in layers 3 to 6.
+**Code:** `Source/Framework/Draw.*`, `Source/App/DrawJuce.*` · **Tests:**
+`Tests/App/TestOwnDraw.cpp` · **Decision:** 0196
+
+## What it does
+
+The views that draw the most, the arrangement (with its ruler, lanes, clips
+and their notes and waveforms), the piano roll (with its velocity, controller
+and articulation lanes) and the Meters tab, used to draw straight onto JUCE's
+`Graphics`. They now draw onto a `kf::draw::Canvas`: the dozen calls they
+use (a colour, a font, rectangles plain and rounded, ellipses, lines, shapes
+of lines, text in a box, and where drawing may go). A `kf::draw::List`
+keeps the calls in order to be drawn again; `JuceCanvas` draws them with
+JUCE's `Graphics`, giving the same pixels as before, byte for byte
+(checked against all of KalibreRender's pictures, and by a test).
+
+Because the calls can be kept and counted, the views now draw only what
+can be seen: a clip of 20,000 notes drew all 20,000 in the piano roll and
+the arrangement, and now draws the 47 on screen.
+
+What isn't here yet: the track headers, the mixer's strips, the devices
+and every other control still draw with JUCE (stage 5b).
+
+## How to use it
+
+A view keeps JUCE's `paint`, which makes a `JuceCanvas` and a `Pen` and calls
+the view's own `draw (Pen&)`. A `Pen` has the calls of JUCE's `Graphics` the
+views use, with JUCE's types, so a view's drawing code reads as before:
+
+```cpp
+void PianoRoll::paint (juce::Graphics& graphics)
+{
+    JuceCanvas canvas (graphics);
+    Pen g (canvas);
+    draw (g);
+}
+
+// Kept, counted, drawn again:
+kf::draw::List list;
+Pen pen (list);
+roll.draw (pen);
+list.playTo (someOtherCanvas);
+```
+
+A `Pen` takes only straight-line shapes; a curve is made into lines as
+JUCE's own drawing would (none of these views draws one today).
+
+## Threads
+
+The message thread, as JUCE's drawing. A `List` may be handed to another
+thread once it's made; it doesn't share anything.
+
+## Each system
+
+The same on all three. Text keeps JUCE's own measuring (`GlyphArrangement`)
+until the graphics card draws it.
+
+## Switches and settings
+
+None yet: `JuceCanvas` is the only drawer. Layer 6 adds the switch between
+it and the graphics card's.
+
+## When it goes wrong
+
+| What you see | Why it happens | What to do |
+| --- | --- | --- |
+| A view looks different from before stage 5 | A `Pen` call doesn't pass on what JUCE's did (an overload, a font, a saved state) | Run the app test "draw (0196, layer 2): ... give JUCE's own pictures"; compare KalibreRender's pictures with an older build's, byte for byte |
+| A note at a view's edge is missing | The view leaves out what can't be seen, with two points to spare: something drawn wider than its note | `TestOwnDraw.cpp`; widen the margin in `PianoRoll::draw` or `Arrange::drawClip` |
+| The piano roll is slow with a whole huge clip in view | Every note is on screen (zoomed out); the software drawing does each one | `KalibreBench --screen`; the graphics card (layer 3 on) is the fix |
+
+## Parity
+
+| Feature | Checked by | JUCE's | Kalibre's |
+| --- | --- | --- | --- |
+| The piano roll, the arrangement and the meters, drawn through a kept list | app test "draw (0196, layer 2): ... JUCE's own pictures, byte for byte" | the pictures | the same, byte for byte |
+| Every one of KalibreRender's 105 pictures | compared byte for byte with the build before | the pictures | the same (the 10 that move by themselves, the battle pass and a playing step, aside) |
+| Only what's seen is drawn | app test "draw (0196, layer 2): ... only the notes that can be seen" | 20,000 notes drawn | 47 |
+| The heavy views' app tests (tools, window, pictures, piano roll, arrangement, meters) | their tests | pass | pass |
+
+## History
+
+- 13 December 2026: made (0196, layer 2); the arrangement, the piano roll
+  and the meters draw through it; only the notes that can be seen are drawn.

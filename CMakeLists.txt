@@ -172,7 +172,8 @@ add_library(KalibreFramework STATIC
     Source/Framework/Messages.cpp
     Source/Framework/Wasapi.cpp
     Source/Framework/WinMidi.cpp
-    Source/Framework/XmlElement.cpp)
+    Source/Framework/XmlElement.cpp
+    Source/Framework/Draw.cpp)
 target_include_directories(KalibreFramework PUBLIC Source/Framework ThirdParty)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
 if(APPLE)

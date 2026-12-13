@@ -180,7 +180,14 @@ void PianoRoll::timerCallback()
 }
 
 //==============================================================================
-void PianoRoll::paint (Graphics& g)
+void PianoRoll::paint (Graphics& graphics)
+{
+    JuceCanvas canvas (graphics);
+    Pen g (canvas);
+    draw (g);
+}
+
+void PianoRoll::draw (Pen& g)
 {
     g.fillAll (theme::roll);
     const Track* owner = nullptr;
@@ -282,6 +289,9 @@ void PianoRoll::paint (Graphics& g)
             const bool chosen = c.selectedNotes.count (n.id) > 0 || (gesture && gesture->selection().count (n.id) && preview.action != roll::Action::Select);
             const bool doomed = preview.action == roll::Action::RemoveNotes && preview.notes.count (n.id);
             auto r = Rectangle<float> (xOf (shown.start), yOf (shown.pitch) + 1.0f, jmax (3.0f, xOf (shown.end()) - xOf (shown.start) - 1.0f), rowHeight - 2.0f);
+            // Only what can be seen (0196): a clip of 100,000 notes drew every one, a
+            // frame a second. Two points spare for the outline's half outside the note.
+            if (! r.expanded (2.0f).intersects (area.toFloat())) continue;
             const float shade = 0.55f + 0.45f * (float) shown.velocity / 127.0f;
             // A muted note (decision 0092) is hollow: its outline only.
             const bool hollow = shown.muted && ! chosen && ! doomed;
@@ -331,6 +341,7 @@ void PianoRoll::paint (Graphics& g)
                     const Tick a = pass + n.start;
                     if (a >= clip->offset + clip->length) continue;
                     const Tick b = std::min ({ a + n.length, pass + clip->loopLength, clip->offset + clip->length });
+                    if (xOf (a) > (float) area.getRight() + 2.0f || xOf (a) + jmax (3.0f, xOf (b) - xOf (a) - 1.0f) < (float) area.getX() - 2.0f) continue;
                     g.fillRoundedRectangle (Rectangle<float> (xOf (a), yOf (n.pitch) + 1.0f, jmax (3.0f, xOf (b) - xOf (a) - 1.0f), rowHeight - 2.0f), 2.0f);
                 }
             g.setColour (theme::edge);
@@ -552,7 +563,12 @@ void PianoRoll::paint (Graphics& g)
         }
     }
     if (hasKeyboardFocus (false))
-        theme::drawFocusRing (g, getLocalBounds().toFloat(), 2.0f);
+    {
+        // theme::drawFocusRing's, onto the pen.
+        g.setColour (theme::focusRing);
+        const auto w = (float) theme::focusRingWidth;
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (w * 0.5f), 2.0f, w);
+    }
 }
 
 //==============================================================================

@@ -1,0 +1,173 @@
+// kf::draw: one way for Kalibre's heavy views to draw (stage 5, layer 2, decision 0196).
+//
+// The arrangement, the piano roll and the meters draw through a Canvas: the
+// handful of calls they use (colours, rectangles plain and rounded, ellipses,
+// lines, paths, text in a box, clipping). A Canvas is played onto whatever
+// draws the pixels: JUCE's Graphics today (Source/App/DrawJuce.h), the graphics
+// card later (layer 3 on). A List keeps the calls, to be drawn again or by
+// another thread's drawer. No JUCE here (docs/framework/draw.md).
+
+#pragma once
+
+#include "Text.h"
+
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+namespace kf::draw
+{
+// A colour as JUCE's Colour keeps it: 0xAARRGGBB, not premultiplied.
+struct Colour
+{
+    uint32_t argb = 0xff000000;
+    constexpr Colour() = default;
+    constexpr explicit Colour (uint32_t a) : argb (a) {}
+    constexpr uint8_t alpha() const { return (uint8_t) (argb >> 24); }
+    constexpr uint8_t red() const { return (uint8_t) (argb >> 16); }
+    constexpr uint8_t green() const { return (uint8_t) (argb >> 8); }
+    constexpr uint8_t blue() const { return (uint8_t) argb; }
+    bool operator== (const Colour&) const = default;
+};
+
+struct Point { float x = 0, y = 0; bool operator== (const Point&) const = default; };
+
+struct Rect
+{
+    float x = 0, y = 0, w = 0, h = 0;
+    float right() const { return x + w; }
+    float bottom() const { return y + h; }
+    bool empty() const { return w <= 0 || h <= 0; }
+    bool overlaps (const Rect& o) const { return x < o.right() && o.x < right() && y < o.bottom() && o.y < bottom(); }
+    bool operator== (const Rect&) const = default;
+};
+
+// Where text sits in its box, as JUCE's Justification's flags.
+enum Justify : int
+{
+    left = 1, right = 2, centredX = 4,
+    top = 8, bottom = 16, centredY = 32,
+    centred = centredX | centredY, centredLeft = left | centredY, centredRight = right | centredY, topLeft = left | top,
+};
+
+struct Font
+{
+    float height = 13.0f;   // its height in points (JUCE's FontOptions::withPointHeight)
+    bool bold = false;
+    bool operator== (const Font&) const = default;
+};
+
+// A shape of lines (and curves already made into lines): moves start a new piece.
+struct Path
+{
+    struct Piece { std::vector<Point> points; bool closed = false; };
+    std::vector<Piece> pieces;
+    void moveTo (float x, float y) { pieces.push_back ({ { { x, y } }, false }); }
+    void lineTo (float x, float y) { if (pieces.empty()) moveTo (x, y); else pieces.back().points.push_back ({ x, y }); }
+    void close() { if (! pieces.empty()) pieces.back().closed = true; }
+    bool empty() const { return pieces.empty(); }
+    Rect bounds() const;
+};
+
+// How a path's outline is drawn (JUCE's PathStrokeType, its default joints and ends).
+struct Stroke
+{
+    float thickness = 1.0f;
+    enum class Joint { Mitered, Curved, Beveled } joint = Joint::Mitered;
+    enum class End { Butt, Square, Rounded } end = End::Butt;
+    bool operator== (const Stroke&) const = default;
+};
+
+// What a view draws onto. Coordinates are the view's own, in points.
+class Canvas
+{
+public:
+    virtual ~Canvas() = default;
+    virtual void setColour (Colour) = 0;
+    virtual void setFont (Font) = 0;
+    virtual void fillAll() = 0;
+    virtual void fillRect (Rect) = 0;
+    virtual void drawRect (Rect, float thickness) = 0;
+    virtual void fillRoundedRect (Rect, float corner) = 0;
+    virtual void drawRoundedRect (Rect, float corner, float thickness) = 0;
+    virtual void fillEllipse (Rect) = 0;
+    virtual void drawEllipse (Rect, float thickness) = 0;
+    virtual void drawLine (Point from, Point to, float thickness) = 0;
+    virtual void fillPath (const Path&) = 0;
+    virtual void strokePath (const Path&, Stroke) = 0;
+    // One line of text in a box (JUCE's drawText, with "..." when it doesn't fit).
+    virtual void drawText (const String&, Rect, int justify, bool ellipsis) = 0;
+    // Text over at most maxLines lines, squeezed to fit, no narrower than
+    // minScale (0: JUCE's own 0.7) of its width (JUCE's drawFittedText).
+    virtual void drawFittedText (const String&, Rect, int justify, int maxLines, float minScale) = 0;
+    // save() keeps the colour, the font and where drawing may go; restore()
+    // brings back the last kept. clipTo narrows where drawing may go.
+    virtual void save() = 0;
+    virtual void restore() = 0;
+    virtual void clipTo (Rect) = 0;
+    // The text's width in the font, for laying out (the drawer's own measure).
+    virtual float textWidth (const String&, Font) = 0;
+};
+
+// The calls kept, in order: drawn again onto any Canvas.
+class List : public Canvas
+{
+public:
+    enum class Op : uint8_t { Colour, Font, FillAll, FillRect, DrawRect, FillRounded, DrawRounded, Ellipse, DrawEllipse, Line,
+                              FillPath, StrokePath, Text, FittedText, Save, Restore, Clip };
+    struct Call
+    {
+        Op op;
+        int32_t a = 0;          // the justification, line count, or index into paths or texts
+        float f[6] {};          // the rectangle (x, y, w, h), then a corner or thickness
+        uint32_t colour = 0;    // the colour
+    };
+
+    void setColour (Colour c) override { calls.push_back ({ Op::Colour, 0, {}, c.argb }); }
+    void setFont (Font f) override { calls.push_back ({ Op::Font, f.bold ? 1 : 0, { f.height } }); }
+    void fillAll() override { calls.push_back ({ Op::FillAll }); }
+    void fillRect (Rect r) override { add (Op::FillRect, r); }
+    void drawRect (Rect r, float t) override { add (Op::DrawRect, r, t); }
+    void fillRoundedRect (Rect r, float c) override { add (Op::FillRounded, r, c); }
+    void drawRoundedRect (Rect r, float c, float t) override { add (Op::DrawRounded, r, c, t); }
+    void fillEllipse (Rect r) override { add (Op::Ellipse, r); }
+    void drawEllipse (Rect r, float t) override { add (Op::DrawEllipse, r, t); }
+    void drawLine (Point a, Point b, float t) override { calls.push_back ({ Op::Line, 0, { a.x, a.y, b.x, b.y, t } }); }
+    void fillPath (const Path& p) override { paths.push_back ({ p, {} }); calls.push_back ({ Op::FillPath, (int32_t) paths.size() - 1 }); }
+    void strokePath (const Path& p, Stroke s) override { paths.push_back ({ p, s }); calls.push_back ({ Op::StrokePath, (int32_t) paths.size() - 1 }); }
+    void drawText (const String& t, Rect r, int j, bool e) override
+    {
+        texts.push_back ({ t, j, e ? 1 : 0 });
+        add (Op::Text, r);
+        calls.back().a = (int32_t) texts.size() - 1;
+    }
+    void drawFittedText (const String& t, Rect r, int j, int lines, float minScale) override
+    {
+        texts.push_back ({ t, j, lines, minScale });
+        add (Op::FittedText, r);
+        calls.back().a = (int32_t) texts.size() - 1;
+    }
+    void save() override { calls.push_back ({ Op::Save }); }
+    void restore() override { calls.push_back ({ Op::Restore }); }
+    void clipTo (Rect r) override { add (Op::Clip, r); }
+    // Measured by the Canvas it will be drawn on, when given one.
+    float textWidth (const String& t, Font f) override;
+
+    // Every call again, in order, onto another canvas.
+    void playTo (Canvas&) const;
+    void clear() { calls.clear(); paths.clear(); texts.clear(); }
+    size_t size() const { return calls.size(); }
+
+    // The canvas whose textWidth this list asks (it can't measure by itself).
+    Canvas* measurer = nullptr;
+
+    struct KeptPath { Path path; Stroke stroke; };
+    struct KeptText { String text; int justify = 0; int extra = 0; float minScale = 0; };
+    std::vector<Call> calls;
+    std::vector<KeptPath> paths;
+    std::vector<KeptText> texts;
+
+private:
+    void add (Op op, Rect r, float c = 0, float t = 0) { calls.push_back ({ op, 0, { r.x, r.y, r.w, r.h, c, t } }); }
+};
+}

@@ -687,7 +687,7 @@ const std::vector<float>& Arrange::peaksFor (const juce::String& file)
     return out;
 }
 
-void Arrange::drawRuler (Graphics& g, Rectangle<int> r)
+void Arrange::drawRuler (Pen& g, Rectangle<int> r)
 {
     g.setColour (theme::ground);
     g.fillRect (r);
@@ -777,7 +777,7 @@ Rectangle<int> Arrange::markerNameArea (const Marker& mk) const
 
 int Arrange::sectionLaneHeight() const { return c.showSectionLane ? theme::px (20) : 0; }
 
-void Arrange::drawSectionLane (Graphics& g, Rectangle<int> r)
+void Arrange::drawSectionLane (Pen& g, Rectangle<int> r)
 {
     g.setColour (theme::sunken);
     g.fillRect (r);
@@ -914,7 +914,7 @@ void Arrange::chordLaneMenu (Tick at)
     m.showMenuAsync (PopupMenu::Options());
 }
 
-void Arrange::drawChordLane (Graphics& g, Rectangle<int> r)
+void Arrange::drawChordLane (Pen& g, Rectangle<int> r)
 {
     g.setColour (theme::sunken);
     g.fillRect (r);
@@ -948,7 +948,7 @@ void Arrange::drawChordLane (Graphics& g, Rectangle<int> r)
     g.restoreState();
 }
 
-void Arrange::drawTempoLane (Graphics& g, Rectangle<int> r)
+void Arrange::drawTempoLane (Pen& g, Rectangle<int> r)
 {
     g.setColour (theme::sunken);
     g.fillRect (r);
@@ -982,7 +982,7 @@ void Arrange::drawTempoLane (Graphics& g, Rectangle<int> r)
     g.restoreState();
 }
 
-void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle<float> r, bool chosen)
+void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<float> r, bool chosen)
 {
     const auto col = clip.colour ? Colour (clip.colour) : trackColour (t);
     g.setColour (theme::underWords (col, clip.muted ? 0.35f : 0.55f).withAlpha (0.9f));
@@ -992,7 +992,7 @@ void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle
     auto title = r.removeFromTop (jmin (16.0f, r.getHeight() * 0.4f));
     // The name bar, a shade deeper: drag it to move the clip (0141).
     {
-        Graphics::ScopedSaveState keep (g);
+        Pen::ScopedSaveState keep (g);
         g.reduceClipRegion (title.toNearestInt());
         g.setColour (theme::underWords (col, clip.muted ? 0.2f : 0.32f).withAlpha (0.95f));
         g.fillRoundedRectangle (title.withHeight (title.getHeight() + 6.0f).reduced (1.0f), 3.5f);
@@ -1042,6 +1042,8 @@ void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle
         const float rowH = jmax (1.0f, r.getHeight() / (float) (hi - lo + 1));
         g.setColour (theme::text.withAlpha (clip.muted ? 0.4f : 0.9f));
         const Tick content = clip.loopLength > 0 ? clip.loopLength : std::numeric_limits<Tick>::max() / 4;
+        // Only what can be seen (0196): a clip of 100,000 notes drew every one.
+        const auto seen = laneArea();
         for (Tick base = clip.start - clip.offset; base < clip.end(); base += content)
         {
             for (auto& n : clip.midi.notes)
@@ -1049,6 +1051,7 @@ void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle
                 const Tick a = base + n.start;
                 if (a + n.length < clip.start || a >= clip.end()) continue;
                 const float x0 = xOf (a), x1 = xOf (std::min (a + n.length, clip.end()));
+                if (x0 > (float) seen.getRight() + 1.0f || x0 + jmax (1.0f, x1 - x0 - 1.0f) < (float) seen.getX() - 1.0f) continue;
                 g.fillRect (x0, r.getBottom() - (float) (n.pitch - lo + 1) * rowH, jmax (1.0f, x1 - x0 - 1.0f), jmax (1.0f, rowH - 0.5f));
             }
             if (clip.loopLength <= 0) break;
@@ -1129,7 +1132,7 @@ void Arrange::drawClip (Graphics& g, const Track& t, const Clip& clip, Rectangle
     g.restoreState();
 }
 
-void Arrange::drawAutomation (Graphics& g, const Track& t, const AutomationLane& lane, Rectangle<int> r)
+void Arrange::drawAutomation (Pen& g, const Track& t, const AutomationLane& lane, Rectangle<int> r)
 {
     g.setColour (theme::sunken);
     g.fillRect (r);
@@ -1166,7 +1169,7 @@ void Arrange::drawAutomation (Graphics& g, const Track& t, const AutomationLane&
     g.restoreState();
 }
 
-void Arrange::drawTake (Graphics& g, const Track& t, int index, Rectangle<int> r)
+void Arrange::drawTake (Pen& g, const Track& t, int index, Rectangle<int> r)
 {
     const auto& v = t.version();
     const auto& take = v.takes[(size_t) index];
@@ -1214,7 +1217,14 @@ void Arrange::drawTake (Graphics& g, const Track& t, int index, Rectangle<int> r
     g.restoreState();
 }
 
-void Arrange::paint (Graphics& g)
+void Arrange::paint (Graphics& graphics)
+{
+    JuceCanvas canvas (graphics);
+    Pen g (canvas);
+    draw (g);
+}
+
+void Arrange::draw (Pen& g)
 {
     g.fillAll (theme::roll);
     const auto lanes = laneArea();
@@ -1366,7 +1376,14 @@ void Arrange::paint (Graphics& g)
     g.fillRect (headerWidth() - 1, rulerHeight(), 1, getHeight());
 }
 
-void Arrange::paintOverChildren (Graphics& g)
+void Arrange::paintOverChildren (Graphics& graphics)
+{
+    JuceCanvas canvas (graphics);
+    Pen g (canvas);
+    drawOver (g);
+}
+
+void Arrange::drawOver (Pen& g)
 {
     const auto lanes = laneArea();
     // The cursor (where Play starts) and the playhead.

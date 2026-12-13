@@ -74,4 +74,16 @@ X11/Wayland, with accessibility from the start) gets its own record once
   piano roll with a 100,000-note clip **448 ms (1.4 a second)**: it draws
   every note, on screen or not. The software drawing keeps up wherever it
   draws only what's seen; layer 2's list lets a test count what's drawn.
+- Layer 2 (13 December): `kf::draw` (`Canvas`, `List`), `JuceCanvas` and
+  `Pen` (Source/App/DrawJuce.*); the arrangement, the piano roll and the
+  meters draw through it. KalibreRender's 105 pictures are the same byte
+  for byte (bar the 10 that move by themselves), and a test plays a kept
+  list back to JUCE's own picture. Counting the calls found the views
+  drew every note of a clip, seen or not: a test (20,000 notes, 47 seen)
+  failed, and now passes. On screen the piano roll went from 448 to 229 ms
+  a frame; the rest is real: zoomed out, all 100,000 notes are on screen,
+  about 70 to a column of pixels, and Core Graphics makes a colour for
+  each (ColorSync's profile looked up every time). That's layer 3's work.
+  Also found: KalibreRender wrote the musician's real settings and an
+  autosave when run on the Mac; its folders are now a scratch folder's.
 

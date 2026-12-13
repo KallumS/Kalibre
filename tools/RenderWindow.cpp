@@ -3,6 +3,7 @@
 //
 //   KalibreRender out-folder [scale]
 
+#include "Folders.h"
 #include "MessageLoop.h"
 #include "AudioFiles.h"
 #include "../Tests/App/Demo.h"
@@ -80,6 +81,12 @@ int main (int argc, char** argv)
 {
     // The user guide's pictures in the Mac's words, wherever they're drawn (0139).
     platform::wordsInstead() = &platform::mac;
+    // Kalibre's folders moved to a scratch folder before anything reads or writes
+    // one (0191), as the benchmark's and the app tests' are: run on the musician's
+    // Mac, the renderer wrote their real settings and an autosave (13 December).
+    const auto scratch = File::getSpecialLocation (File::tempDirectory)
+                             .getChildFile ("kalibre-render-" + String (Time::currentTimeMillis()));
+    kf::folders::useInstead (scratch);
     ScopedJuceInitialiser_GUI gui;
     kal::useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
     theme::LookAndFeel look;
@@ -1543,7 +1550,7 @@ int main (int argc, char** argv)
         shoot ("8-text-75");
         window.setTextSize (0.5f);
         shoot ("8-text-50");
-        window.setTextSize (1.0f);   // and not left at 200% for the app's next run
+        window.setTextSize (1.0f);
         // The Random button's song (decision 0101), from Kalibre's own instruments.
         c.randomSong ({}, 4242);
         window.hideBrowser();
@@ -1554,5 +1561,7 @@ int main (int argc, char** argv)
         shoot ("40-random-song");
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
+    scratch.deleteRecursively();
+    kf::folders::useInstead ({});
     return 0;
 }

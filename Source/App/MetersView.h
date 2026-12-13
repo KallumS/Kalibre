@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "DrawJuce.h"
 #include "Controller.h"
 #include "Theme.h"
 
@@ -24,6 +25,8 @@ class MetersView : public juce::Component, private juce::Timer
 public:
     explicit MetersView (Controller&);
     void paint (juce::Graphics&) override;
+    // What paint draws, onto any canvas (kf::draw, 0196).
+    void draw (Pen&);
     void visibilityChanged() override { if (isVisible()) startTimerHz (30); else stopTimer(); }
 
 private:
@@ -36,11 +39,11 @@ private:
     double correlation = 0;
 
     void timerCallback() override;
-    void drawSpectrum (juce::Graphics&, juce::Rectangle<float>);
-    void drawScope (juce::Graphics&, juce::Rectangle<float>);
-    void drawPhase (juce::Graphics&, juce::Rectangle<float>);
-    void drawTuner (juce::Graphics&, juce::Rectangle<float>);
-    void panel (juce::Graphics&, juce::Rectangle<float>, const juce::String& title);
+    void drawSpectrum (Pen&, juce::Rectangle<float>);
+    void drawScope (Pen&, juce::Rectangle<float>);
+    void drawPhase (Pen&, juce::Rectangle<float>);
+    void drawTuner (Pen&, juce::Rectangle<float>);
+    void panel (Pen&, juce::Rectangle<float>, const juce::String& title);
 };
 
 } // namespace kal

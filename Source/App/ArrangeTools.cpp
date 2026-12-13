@@ -470,7 +470,7 @@ void Arrange::toolMove (const MouseEvent& e)
 }
 
 //==============================================================================
-void Arrange::paintTool (Graphics& g)
+void Arrange::paintTool (Pen& g)
 {
     const auto lanes = laneArea();
     g.saveState();

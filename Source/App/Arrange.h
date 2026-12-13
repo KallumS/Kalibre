@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include "DrawJuce.h"
 #include "Controller.h"
 #include "Harmony.h"
 #include "Theme.h"
@@ -94,6 +95,9 @@ public:
 
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
+    // What paint and paintOverChildren draw, onto any canvas (kf::draw, 0196).
+    void draw (Pen&);
+    void drawOver (Pen&);
     void resized() override;
 
     void mouseDown (const juce::MouseEvent&) override;
@@ -117,7 +121,7 @@ public:
     int headerWidth() const { return juce::jmax (150, theme::px (220)); }
     int rulerHeight() const;
     int sectionLaneHeight() const;
-    void drawSectionLane (juce::Graphics&, juce::Rectangle<int>);
+    void drawSectionLane (Pen&, juce::Rectangle<int>);
     void sectionMenu (Id section, Tick at);
     void trackPanelMenu();
     int laneHeightOf (const Track& t) const { return theme::px (juce::jlimit (t.isFolder() ? 28 : 36, 240, t.height)); }
@@ -210,12 +214,12 @@ private:
     const Clip* clipAt (juce::Point<int>, const Track** owner = nullptr) const;
 
     void layoutRows();
-    void drawRuler (juce::Graphics&, juce::Rectangle<int>);
-    void drawChordLane (juce::Graphics&, juce::Rectangle<int>);
-    void drawTempoLane (juce::Graphics&, juce::Rectangle<int>);
-    void drawClip (juce::Graphics&, const Track&, const Clip&, juce::Rectangle<float>, bool chosen);
-    void drawAutomation (juce::Graphics&, const Track&, const AutomationLane&, juce::Rectangle<int>);
-    void drawTake (juce::Graphics&, const Track&, int take, juce::Rectangle<int>);
+    void drawRuler (Pen&, juce::Rectangle<int>);
+    void drawChordLane (Pen&, juce::Rectangle<int>);
+    void drawTempoLane (Pen&, juce::Rectangle<int>);
+    void drawClip (Pen&, const Track&, const Clip&, juce::Rectangle<float>, bool chosen);
+    void drawAutomation (Pen&, const Track&, const AutomationLane&, juce::Rectangle<int>);
+    void drawTake (Pen&, const Track&, int take, juce::Rectangle<int>);
     int swipeTake = -1;
     Tick swipeFrom = 0, swipeTo = 0;
     const std::vector<float>& peaksFor (const juce::String& file);
@@ -251,7 +255,7 @@ private:
     void toolDragTo (const juce::MouseEvent&);
     void toolUp (const juce::MouseEvent&);
     void toolMove (const juce::MouseEvent&);
-    void paintTool (juce::Graphics&);
+    void paintTool (Pen&);
     juce::Rectangle<int> rowBounds (const Row&) const;
     double automationValueAt (const Row&, int y) const;
     void eraseAt (juce::Point<int>);

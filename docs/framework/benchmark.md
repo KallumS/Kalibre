@@ -210,3 +210,8 @@ doesn't: it draws every one of the clip's notes on every frame, the ones
 off screen too, so a clip of 100,000 notes takes half a second a frame.
 Layer 2 starts there.
 
+After layer 2 (only what's seen drawn): `screen.pianoRoll.draw` 229 ms
+(2.1 frames a second). The measure shows the whole clip, zoomed out, so
+nearly all its 100,000 notes are on screen; zoomed in, only the few
+dozen seen are drawn now.
+

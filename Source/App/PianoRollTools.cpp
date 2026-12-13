@@ -522,7 +522,7 @@ std::pair<Id, PianoRoll::RunPart> PianoRoll::runAt (Point<int> p) const
     return { 0, NoPart };
 }
 
-void PianoRoll::paintRuns (Graphics& g)
+void PianoRoll::paintRuns (Pen& g)
 {
     const auto* clip = c.project.clip (c.selectedClip);
     if (! clip || clip->midi.runs.empty()) return;
@@ -550,7 +550,7 @@ void PianoRoll::paintRuns (Graphics& g)
     g.restoreState();
 }
 
-void PianoRoll::paintTool (Graphics& g)
+void PianoRoll::paintTool (Pen& g)
 {
     if (! toolDrag) return;
     const auto& d = *toolDrag;
