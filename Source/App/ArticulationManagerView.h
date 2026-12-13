@@ -66,12 +66,12 @@ private:
     theme::HouseButton importButton { juce::String::fromUTF8 ("Import\xe2\x80\xa6"), "Read Cubase expression maps (.expressionmap), Logic articulation sets (.plist) or Reaticulate banks (.reabank) into the library." };
     theme::HouseButton importFolderButton { juce::String::fromUTF8 ("Import Folder\xe2\x80\xa6"), "Read every map in a folder and the folders inside it, such as Art Conductor's. "
                                                                                                 "Each map keeps its folder, shown beside it and in the piano roll's menu." };
-    juce::TextEditor searchField;   // the maps by name or folder (0185)
+    theme::TextBox searchField;   // the maps by name or folder (0185)
     theme::HouseButton useButton { "Use on Track", "Use the chosen map on the chosen track: its notes can then be given articulations in the piano roll." };
     theme::HouseButton removeButton { "Remove from Library", "Take the chosen maps out of the library. Songs that use them keep their own copies." };
     // The chosen articulations' delay (decision 0082): later, or earlier when negative.
     theme::Label delayLabel { {}, "Delay (ms):" };
-    juce::TextEditor delayField;
+    theme::TextBox delayField;
     void articulationsChosen();
     void applyDelay();
     uikf::FilePanels chooser;

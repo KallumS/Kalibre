@@ -329,3 +329,25 @@ for the music (0002). Only what makes it.
   (`Theme.*`), which draw and name what's still JUCE's: a track's name
   typed into and the questions' boxes (layer 5), the tip window and the
   look itself (layer 6). They go with those layers.
+- 13 December 2026, layer 5: `kf::ui::TextBox`, JUCE's `TextEditor` for
+  one line, line for line: its keys (`TextEditorKeyMapper`), its mouse,
+  its undo steps (a new one after a moved caret or a fifth of a second's
+  pause), its restrictions, its menu, its border and indents, scrolled to
+  keep the caret in sight, the caret's blink. Laid out by JUCE's shaper
+  through `kf::draw::Measurer`, so the caret sits where JUCE's sat. The
+  system's typing (an accent held, Japanese, Chinese, Korean, dictation)
+  and a screen reader reach it through `kf::ui::TextInput`, which the
+  carrier hands on as JUCE's `TextInputTarget` and
+  `AccessibilityTextInterface`. Held to JUCE's in an app test across three
+  of Kalibre's boxes (a search box with its hint, the Articulation
+  Manager's delay, right-justified and restricted, a narrow port box that
+  scrolls): message for message, the caret to the pixel, 0 pixels apart
+  drawn, heard the same. One difference, kept: letters from another font
+  (家) are drawn at their own size, where JUCE's editor squeezed them to
+  the first font's height. The search boxes, the delay and the Studio's
+  ports use it; a slider's value and a track's name are typed into one
+  (`Peer::startTyping`, as JUCE's `Label` showed its editor, so
+  `kf::ui::Label` is editable). Every render identical; a letter typed and
+  drawn 0.078 ms (JUCE's 0.102 ms, `ui.typeOwn`). `juce_uses.py --ui` text:
+  23 in 2 files, the theme's colour ids and the question window's fields,
+  which go with the window in layer 6.

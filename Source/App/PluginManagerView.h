@@ -50,7 +50,7 @@ public:
 private:
     Controller& c;
     theme::ListBox list;
-    juce::TextEditor search;
+    theme::TextBox search;
     theme::HouseButton scanNew { "Scan for New Plug-ins", "Look for plug-ins installed since the last scan. Each is opened in a helper, so one that crashes can't close Kalibre." };
     theme::HouseButton scanAgain { "Scan Again", "Look at the chosen plug-ins again, as if new: for one that crashed before and has been updated since." };
     theme::HouseButton turnOff { "Turn Off", "Leave the chosen plug-ins out of the browser and the menus, and never load them." };

@@ -6,6 +6,7 @@
 #include "Controls.h"
 #include "Menu.h"
 #include "Question.h"
+#include "TextBox.h"
 #include "Ui.h"
 
 #include <limits>
@@ -532,4 +533,151 @@ TEST ("ui (0197, layer 4): a list's chosen rows are kept as runs, added, taken o
     s.removeRange (50, std::numeric_limits<int>::max());
     CHECK_EQ (s.size(), 50);
     CHECK_EQ (s.last(), 49);
+}
+
+namespace
+{
+struct TypedInto : Told
+{
+    std::vector<std::string> said;
+    std::vector<std::string> menu;
+    std::function<void (int)> answer;
+    void textSaid() override { said.push_back ("text"); }
+    void showMenu (const Menu& m, const MenuShape&, std::function<void (int)> a) override
+    {
+        menu.clear();
+        for (auto& i : m.items()) menu.push_back (i.isSeparator() ? "-" : i.text.toStdString() + (i.enabled ? "" : " (greyed)"));
+        answer = std::move (a);
+    }
+};
+
+Key typed (char32_t c) { return Key ((int) c, {}, c); }
+}
+
+TEST ("ui (0197, layer 5): a text box types, moves its caret, chooses, deletes and undoes by JUCE's TextEditor's keys")
+{
+    TextBox box;
+    TypedInto peer;
+    box.setPeer (&peer);
+    box.setBounds (0, 0, 300, 24);
+    box.grabKeyboardFocus();
+    std::vector<std::string> told;
+    box.onTextChange = [&] { told.push_back ("change " + box.getText().toStdString()); };
+    box.onReturnKey = [&] { told.push_back ("return"); };
+    box.onEscapeKey = [&] { told.push_back ("escape"); };
+    for (char32_t c : std::u32string (U"hello world")) CHECK (box.keyPressed (typed (c)));
+    CHECK_EQ (box.getText().toStdString(), std::string ("hello world"));
+    CHECK_EQ (box.getCaretPosition(), 11);
+    messages::runDispatchLoopUntil (20);
+    CHECK_EQ ((int) told.size(), 11);   // told after each, a moment later
+    CHECK_EQ (told.back(), std::string ("change hello world"));
+    told.clear();
+
+    // Alt (Ctrl on Windows and Linux) moves by words; Shift chooses.
+    CHECK (box.keyPressed (Key (Key::left, Modifiers::alt)));
+    CHECK_EQ (box.getCaretPosition(), 6);
+    CHECK (box.keyPressed (Key (Key::left, Modifiers::alt | Modifiers::shift)));
+    CHECK_EQ (box.getHighlightedRegion().start, 0);
+    CHECK_EQ (box.getHighlightedRegion().end, 6);
+    CHECK_EQ (box.getHighlightedText().toStdString(), std::string ("hello "));
+    // Typing replaces what's chosen.
+    CHECK (box.keyPressed (typed (U'J')));
+    CHECK_EQ (box.getText().toStdString(), std::string ("Jworld"));
+    CHECK_EQ (box.getCaretPosition(), 1);
+    // Backspace, Delete; Home and End.
+    CHECK (box.keyPressed (Key (Key::backspace)));
+    CHECK_EQ (box.getText().toStdString(), std::string ("world"));
+    CHECK (box.keyPressed (Key (Key::deleteForward)));
+    CHECK_EQ (box.getText().toStdString(), std::string ("orld"));
+    CHECK (box.keyPressed (Key (Key::end)));
+    CHECK_EQ (box.getCaretPosition(), 4);
+    CHECK (box.keyPressed (Key (Key::home, Modifiers::shift)));
+    CHECK_EQ (box.getHighlightedRegion().length(), 4);
+
+    // Undo goes back a step at a time: a key moving the caret begins a new
+    // one; typing and deleting without a pause are one (as JUCE's).
+    CHECK (box.keyPressed (Key ('Z', Modifiers::command)));
+    CHECK_EQ (box.getText().toStdString(), std::string ("hello world"));
+    CHECK (box.keyPressed (Key ('Z', Modifiers::command)));
+    CHECK_EQ (box.getText().toStdString(), std::string (""));
+    CHECK (! box.undo());   // nothing left
+    CHECK (box.keyPressed (Key ('Z', Modifiers::command | Modifiers::shift)));
+    CHECK_EQ (box.getText().toStdString(), std::string ("hello world"));
+    // A pause of a fifth of a second begins a new step.
+    box.selectAll();
+    for (char32_t c : std::u32string (U"ab")) box.keyPressed (typed (c));
+    messages::runDispatchLoopUntil (400);   // the 350 ms check finds the pause
+    box.keyPressed (typed (U'c'));
+    CHECK (box.keyPressed (Key ('Y', Modifiers::command)) && box.getText() == "abc");   // nothing to redo
+    CHECK (box.undo());
+    CHECK_EQ (box.getText().toStdString(), std::string ("ab"));
+    CHECK (box.undo());
+    CHECK_EQ (box.getText().toStdString(), std::string ("hello world"));
+    box.setText ("world", false);
+
+    // Copy and paste through the clipboard.
+    box.selectAll();
+    CHECK (box.keyPressed (Key ('C', Modifiers::command)));
+    CHECK_EQ (clipboard().text().toStdString(), std::string ("world"));
+    CHECK (box.keyPressed (Key (Key::end)));
+    CHECK (box.keyPressed (Key ('V', Modifiers::command)));
+    CHECK_EQ (box.getText().toStdString(), std::string ("worldworld"));
+
+    // Return and Escape are told, and taken.
+    messages::runDispatchLoopUntil (20);
+    told.clear();
+    CHECK (box.keyPressed (Key (Key::enter)));
+    CHECK (box.keyPressed (Key (Key::escape)));
+    messages::runDispatchLoopUntil (20);
+    CHECK (told == std::vector<std::string> ({ "return", "escape" }));
+    // A key it has no use for goes on.
+    CHECK (! box.keyPressed (Key (Key::F1)));
+    box.setPeer (nullptr);
+}
+
+TEST ("ui (0197, layer 5): a text box keeps to its restrictions, its words are found by the mouse, and its menu is JUCE's")
+{
+    TextBox box;
+    TypedInto peer;
+    box.setPeer (&peer);
+    box.setBounds (0, 0, 200, 24);
+    box.grabKeyboardFocus();
+    box.setInputRestrictions (5, "0123456789");
+    box.insertTextAtCaret ("12a34567");
+    CHECK_EQ (box.getText().toStdString(), std::string ("12345"));
+    box.keyPressed (typed (U'9'));
+    CHECK_EQ (box.getText().toStdString(), std::string ("12345"));   // full
+
+    // The plain measure: each character 0.6 of the font's height, after the border (1) and indent (4).
+    box.setInputRestrictions (0);
+    box.setText ("one two", false);
+    const float w = box.getFont().height * 0.6f;
+    Mouse m;
+    m.mods = Modifiers (Modifiers::leftButton);
+    m.position = { 5.0f + w * 2.2f, 10.0f };
+    box.mouseDown (m);
+    box.mouseUp (m);
+    CHECK_EQ (box.getCaretPosition(), 2);
+    m.clicks = 2;
+    box.mouseDoubleClick (m);
+    CHECK_EQ (box.getHighlightedText().toStdString(), std::string ("one"));
+    // Past the end, the end.
+    m.clicks = 1;
+    m.position = { 190.0f, 10.0f };
+    box.mouseDown (m);
+    CHECK_EQ (box.getCaretPosition(), 7);
+
+    // A right-click: JUCE's menu, Undo greyed until there's something to undo.
+    m.mods = Modifiers (Modifiers::rightButton);
+    box.mouseDown (m);
+    CHECK (peer.menu == std::vector<std::string> ({ "Cut", "Copy (greyed)", "Paste", "Delete", "-", "Select All", "-", "Undo (greyed)", "Redo (greyed)" }));
+    peer.answer (0x1006);   // Select All
+    CHECK_EQ (box.getHighlightedRegion().length(), 7);
+    // Read only: nothing typed, only copied and chosen.
+    box.setReadOnly (true);
+    CHECK (! box.keyPressed (typed (U'x')));
+    CHECK (box.keyPressed (Key ('A', Modifiers::command)));
+    CHECK_EQ (box.getText().toStdString(), std::string ("one two"));
+    CHECK (! box.takesTyping());
+    box.setPeer (nullptr);
 }

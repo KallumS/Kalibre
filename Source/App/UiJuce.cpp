@@ -329,8 +329,39 @@ struct RowCell : AccessibilityCellInterface
     JuceView& carrier;
 };
 
+// A text box's words, read and moved by a screen reader (JUCE's TextEditorTextInterface).
+struct TextReader : AccessibilityTextInterface
+{
+    explicit TextReader (JuceView& c) : carrier (c) {}
+    kf::ui::TextInput& in() const { return *carrier.textInput(); }
+    bool isDisplayingProtectedText() const override { return in().hidesText(); }
+    bool isReadOnly() const override { return in().readOnly(); }
+    int getTotalNumCharacters() const override { return in().characterCount(); }
+    Range<int> getSelection() const override { return carrier.getHighlightedRegion(); }
+    void setSelection (Range<int> r) override { carrier.setHighlightedRegion (r); }
+    String getText (Range<int> r) const override
+    {
+        if (isDisplayingProtectedText()) return String::repeatedString ("*", getTotalNumCharacters());
+        return carrier.getTextInRange (r);
+    }
+    void setText (const String& t) override { in().setAllText (kal::own (t)); }
+    int getTextInsertionOffset() const override { return in().caretIndex(); }
+    RectangleList<int> getTextBounds (Range<int> r) const override
+    {
+        RectangleList<int> global;
+        for (auto& a : carrier.getTextBounds (r)) global.add (carrier.localAreaToGlobal (a));
+        return global;
+    }
+    int getOffsetAtPoint (Point<int> p) const override
+    {
+        return in().indexAt (toKf (carrier.getLocalPoint (nullptr, p).toFloat()));
+    }
+    JuceView& carrier;
+};
+
 AccessibilityHandler::Interfaces interfacesFor (JuceView& c)
 {
+    if (c.textInput() != nullptr) return AccessibilityHandler::Interfaces (std::make_unique<TextReader> (c));
     if (c.view.listRowCount() >= 0) return AccessibilityHandler::Interfaces (std::make_unique<RowsTable> (c));
     if (c.view.chosenState() >= 0) return AccessibilityHandler::Interfaces (std::make_unique<RowCell> (c));
     if (c.view.spokenValue().has_value()) return AccessibilityHandler::Interfaces (std::make_unique<SpokenValue> (c));
@@ -369,50 +400,69 @@ struct ViewAccessibility : AccessibilityHandler
 };
 } // namespace
 
-// JUCE's Label, its editor shown at once over the whole view, gone once it closes.
-struct JuceView::TypingBox : Label
+// Kalibre's own text box over the whole view, as JUCE's Label showed its
+// editor: its words all chosen, the keys given to it, and (as the Label went
+// modal) a click anywhere else closing it with its words kept. Done is told
+// only if the words changed, as the Label's onTextChange was. Gone once closed.
+struct JuceView::TypingBox
 {
-    explicit TypingBox (JuceView& o) : owner (o) { setInterceptsMouseClicks (false, true); }
-    void paint (Graphics&) override {}   // the view draws its own words
-    void editorAboutToBeHidden (TextEditor*) override
-    {
-        MessageManager::callAsync ([safe = Component::SafePointer<JuceView> (&owner)]
-        {
-            if (safe == nullptr || safe->typingBox == nullptr || safe->typingBox->isBeingEdited()) return;
-            safe->removeChildComponent (safe->typingBox.get());
-            safe->typingBox.reset();
-        });
-        owner.repaint();
-    }
-    JuceView& owner;
+    kf::ui::TextBox box;
+    std::unique_ptr<JuceView> carrier;
+    kf::String original;
+    std::function<void (const kf::String&)> done;
+    bool closing = false;
 };
 
 void JuceView::startTyping (const kf::String& text, const kf::ui::TextEditStyle& style, std::function<void (const kf::String&)> done)
 {
     if (typing()) return;
-    if (typingBox != nullptr) removeChildComponent (typingBox.get());
-    typingBox = std::make_unique<TypingBox> (*this);
-    auto& l = *typingBox;
-    l.setJustificationType (style.justify != 0 ? Justification (style.justify) : Justification::centred);
-    if (style.numbers) l.setKeyboardType (TextInputTarget::decimalKeyboard);
-    l.setFont (kal::JuceCanvas::fontFor (style.font));
-    l.setColour (Label::backgroundColourId, Colours::transparentBlack);
-    l.setColour (Label::outlineColourId, Colours::transparentBlack);
-    l.setColour (TextEditor::textColourId, Colour (style.text.argb));
-    l.setColour (TextEditor::backgroundColourId, Colour (style.background.argb));
-    l.setColour (TextEditor::outlineColourId, Colour (style.outline.argb));
-    l.setColour (TextEditor::highlightColourId, Colour (style.highlight.argb));
-    l.setText (String::fromUTF8 (text.toRawUTF8()), dontSendNotification);
-    l.setEditable (true, false, false);
-    l.onTextChange = [&l, done] { done (kf::String (l.getText().toStdString())); };
-    addAndMakeVisible (l);
-    l.setBounds (getLocalBounds());
+    if (typingBox != nullptr && typingBox->carrier != nullptr) removeChildComponent (typingBox->carrier.get());
+    typingBox = std::make_unique<TypingBox>();
+    auto& t = *typingBox;
+    t.original = text;
+    t.done = std::move (done);
+    t.box.setFont (style.font);
+    kf::ui::TextBox::Colours c;
+    c.text = style.text;
+    c.background = style.background;
+    c.outline = style.outline;
+    c.highlight = style.highlight;
+    t.box.setColours (c);
+    t.box.setKeyboardType (style.numbers);
+    t.box.setText (text, false);
+    t.box.setBounds (view.localBounds());
+    t.carrier = std::make_unique<JuceView> (t.box);
+    addAndMakeVisible (*t.carrier);
+    const Component::SafePointer<JuceView> safe (this);
+    t.box.onReturnKey = [safe] { if (safe != nullptr) safe->finishTyping (false); };
+    t.box.onEscapeKey = [safe] { if (safe != nullptr) safe->finishTyping (true); };
+    t.box.onFocusLost = [safe] { if (safe != nullptr) safe->finishTyping (false); };
+    t.carrier->whenInputOutside = [safe] { if (safe != nullptr) safe->finishTyping (false); };
+    t.carrier->grabKeyboardFocus();
+    t.box.setHighlightedRegion ({ 0, t.box.getTotalNumChars() });
     repaint();
-    l.showEditor();
+    t.carrier->enterModalState (false);
+    t.carrier->grabKeyboardFocus();
 }
 
-void JuceView::endTyping (bool discard) { if (typingBox != nullptr) typingBox->hideEditor (discard); }
-bool JuceView::typing() const { return typingBox != nullptr && typingBox->isBeingEdited(); }
+void JuceView::finishTyping (bool discard)
+{
+    if (typingBox == nullptr || typingBox->closing) return;
+    auto& t = *typingBox;
+    t.closing = true;
+    const auto words = t.box.getText();
+    const bool changed = ! discard && words != t.original;
+    auto done = std::move (t.done);
+    t.carrier->exitModalState (0);
+    removeChildComponent (t.carrier.get());
+    // Gone a moment later: this may be its own key or focus being told.
+    MessageManager::callAsync ([gone = std::shared_ptr<TypingBox> (std::move (typingBox))] { (void) gone; });
+    repaint();
+    if (changed && done) done (words);
+}
+
+void JuceView::endTyping (bool discard) { finishTyping (discard); }
+bool JuceView::typing() const { return typingBox != nullptr && ! typingBox->closing; }
 
 void JuceView::setPointerUnbounded (bool on) { Desktop::getInstance().getMainMouseSource().enableUnboundedMouseMovement (on, false); }
 
@@ -446,6 +496,8 @@ std::unique_ptr<AccessibilityHandler> JuceView::createAccessibilityHandler()
         actions.addAction (AccessibilityActionType::press, [this] { view.activate(); });
         actions.addAction (AccessibilityActionType::showMenu, [this] { view.activate(); });
     }
+    if (auto* t = textInput(); t != nullptr && t->readOnly())
+        return std::make_unique<ViewAccessibility> (*this, AccessibilityRole::staticText, std::move (actions));
     return std::make_unique<ViewAccessibility> (*this, toJuce (r), std::move (actions));
 }
 
@@ -612,6 +664,13 @@ void showAtPointer (const kf::ui::Menu& menu, Component* over, Answer answer)
 void JuceView::showMenu (const kf::ui::Menu& menu, const kf::ui::MenuShape& shape, std::function<void (int)> answer)
 {
     Answer once = [safe = Component::SafePointer<JuceView> (this), answer = std::move (answer)] (int r) { if (safe != nullptr && answer) answer (r); };
+    if (shape.atPointer)
+    {
+        if (shownOwn (menu, std::nullopt, once)) return;
+        auto at = PopupMenu::Options().withTargetComponent (this).withMousePosition();
+        showJuce (menu, at, std::move (once));
+        return;
+    }
     if (shownOwn (menu, getScreenBounds(), once)) return;
     auto options = PopupMenu::Options().withTargetComponent (this)
                                        .withItemThatMustBeVisible (shape.chosen)
@@ -627,6 +686,99 @@ void JuceView::dismissMenus() { PopupMenu::dismissAllActiveMenus(); }
 void JuceView::valueSaid()
 {
     if (auto* h = getAccessibilityHandler()) h->notifyAccessibilityEvent (AccessibilityEvent::valueChanged);
+}
+
+void JuceView::textSaid()
+{
+    if (auto* h = getAccessibilityHandler()) h->notifyAccessibilityEvent (AccessibilityEvent::textChanged);
+}
+
+void JuceView::textChosenSaid()
+{
+    if (auto* h = getAccessibilityHandler()) h->notifyAccessibilityEvent (AccessibilityEvent::textSelectionChanged);
+}
+
+void JuceView::typingChanged()
+{
+    if (auto* p = getPeer()) p->refreshTextInputTarget();
+    invalidateAccessibilityHandler();   // read only: heard as words, not a box to type in
+}
+
+void JuceView::endComposing()
+{
+    if (auto* p = getPeer()) p->closeInputMethodContext();
+}
+
+// The system's typing, passed to the text box (TextInput's places are JUCE's).
+Range<int> JuceView::getHighlightedRegion() const
+{
+    auto* t = textInput();
+    if (t == nullptr) return {};
+    const auto r = t->chosenText();
+    return { r.start, r.end };
+}
+
+void JuceView::setHighlightedRegion (const Range<int>& r)
+{
+    if (auto* t = textInput()) t->chooseText ({ r.getStart(), r.getEnd() });
+}
+
+void JuceView::setTemporaryUnderlining (const Array<Range<int>>& ranges)
+{
+    auto* t = textInput();
+    if (t == nullptr) return;
+    std::vector<kf::ui::TextInput::Range> under;
+    for (auto& r : ranges) under.push_back ({ r.getStart(), r.getEnd() });
+    t->underline (std::move (under));
+}
+
+String JuceView::getTextInRange (const Range<int>& r) const
+{
+    auto* t = textInput();
+    return t != nullptr ? kal::toJuce (t->textIn ({ r.getStart(), r.getEnd() })) : String();
+}
+
+void JuceView::insertTextAtCaret (const String& s)
+{
+    if (auto* t = textInput()) t->type (kal::own (s));
+}
+
+int JuceView::getCaretPosition() const
+{
+    auto* t = textInput();
+    return t != nullptr ? t->caretIndex() : 0;
+}
+
+Rectangle<int> JuceView::getCaretRectangleForCharIndex (int i) const
+{
+    auto* t = textInput();
+    return t != nullptr ? toJuce (t->caretArea (i)) : Rectangle<int>();
+}
+
+int JuceView::getTotalNumChars() const
+{
+    auto* t = textInput();
+    return t != nullptr ? t->characterCount() : 0;
+}
+
+int JuceView::getCharIndexForPoint (Point<int> p) const
+{
+    auto* t = textInput();
+    return t != nullptr ? t->indexAt (toKf (p.toFloat())) : 0;
+}
+
+RectangleList<int> JuceView::getTextBounds (Range<int> r) const
+{
+    RectangleList<int> list;
+    if (auto* t = textInput())
+        for (auto& a : t->textAreas ({ r.getStart(), r.getEnd() })) list.add (toJuce (a));
+    return list;
+}
+
+TextInputTarget::VirtualKeyboardType JuceView::getKeyboardType()
+{
+    auto* t = textInput();
+    return t != nullptr && t->numbersKeyboard() ? decimalKeyboard : textKeyboard;
 }
 
 void JuceView::rowsChosenSaid()

@@ -1078,16 +1078,29 @@ struct SliderRig
         for (auto* ch : c.getChildren()) if (auto* e = editorIn (*ch)) return e;
         return nullptr;
     }
+    // The box typed into over Kalibre's own slider: a text box of its own (0197 layer 5).
+    static kf::ui::TextBox* ownBoxIn (Component& c)
+    {
+        if (auto* v = dynamic_cast<uikf::JuceView*> (&c))
+            if (auto* b = dynamic_cast<kf::ui::TextBox*> (&v->view)) return b;
+        for (auto* ch : c.getChildren()) if (auto* b = ownBoxIn (*ch)) return b;
+        return nullptr;
+    }
     void type (const String& words, bool escape)
     {
         juce.showTextBox();
         own.showTextBox();
-        for (Component* c : { (Component*) &juce, &ownComp() })
-            if (auto* ed = editorIn (*c))
-            {
-                ed->setText (words, false);
-                ed->keyPressed (KeyPress (escape ? KeyPress::escapeKey : KeyPress::returnKey));
-            }
+        const auto key = KeyPress (escape ? KeyPress::escapeKey : KeyPress::returnKey);
+        if (auto* ed = editorIn (juce))
+        {
+            ed->setText (words, false);
+            ed->keyPressed (key);
+        }
+        if (auto* box = ownBoxIn (ownComp()))
+        {
+            box->setText (kal::own (words), false);
+            uikf::componentOf (*box)->keyPressed (key);
+        }
         settle();
     }
     void settle() { MessageManager::getInstance()->runDispatchLoopUntil (60); }
@@ -2123,6 +2136,270 @@ TEST ("ui (0197, layer 4): Kalibre's own list is chosen from by clicks, keys and
                         std::printf ("    %d: JUCE's %s\n       Kalibre's %s\n", j, r.juceSaid[j].toRawUTF8(), r.ownSaid[j].toRawUTF8());
                     break;
                 }
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+namespace
+{
+// JUCE's TextEditor and Kalibre's own text box side by side, given the same
+// keys, clicks and system typing, each writing down what it was told.
+struct TextBoxRig
+{
+    SolidGround holder;
+    TextEditor juce;
+    kf::ui::View ownParent;
+    theme::TextBox own;
+    std::unique_ptr<uikf::JuceView> ownCarrier;
+    StringArray juceSaid, ownSaid;
+    Rectangle<int> place;
+
+    explicit TextBoxRig (Rectangle<int> where) : place (where)
+    {
+        holder.setBounds (0, 0, 600, 200);
+        holder.addToDesktop (0);
+        holder.setVisible (true);
+        holder.addAndMakeVisible (juce);
+        juce.setBounds (where);
+        ownParent.setBounds ({ 0, 0, 600, 200 });
+        own.setVisible (true);
+        ownParent.add (own);
+        own.setBounds (where);
+        ownCarrier = std::make_unique<uikf::JuceView> (ownParent);
+        holder.addAndMakeVisible (*ownCarrier);
+        ownCarrier->toBack();
+        juce.onTextChange = [this] { juceSaid.add ("change " + juce.getText()); };
+        juce.onReturnKey = [this] { juceSaid.add ("return"); };
+        juce.onEscapeKey = [this] { juceSaid.add ("escape"); };
+        juce.onFocusLost = [this] { juceSaid.add ("focus lost"); };
+        own.onTextChange = [this] { ownSaid.add ("change " + own.getText()); };
+        own.onReturnKey = [this] { ownSaid.add ("return"); };
+        own.onEscapeKey = [this] { ownSaid.add ("escape"); };
+        own.onFocusLost = [this] { ownSaid.add ("focus lost"); };
+    }
+    ~TextBoxRig() { holder.removeFromDesktop(); }
+    Component& ownComp() { return *uikf::componentOf (own); }
+    TextInputTarget& ownInput() { return *dynamic_cast<TextInputTarget*> (&ownComp()); }
+
+    // What each holds: its words, caret, what's chosen and where the caret is drawn.
+    static String state (TextInputTarget& t, const String& text, bool place)
+    {
+        const auto r = t.getHighlightedRegion();
+        return text + " | caret " + String (t.getCaretPosition()) + " | chosen " + String (r.getStart()) + "-" + String (r.getEnd())
+               + (place ? " | at " + t.getCaretRectangleForCharIndex (t.getCaretPosition()).toString() : String());
+    }
+    String juceState (bool place = true) { return state (juce, juce.getText(), place); }
+    String ownState (bool place = true) { return state (ownInput(), own.getText(), place); }
+
+    void keys (std::initializer_list<KeyPress> ks)
+    {
+        for (auto& k : ks) { juce.keyPressed (k); ownComp().keyPressed (k); }
+        settle();
+    }
+    void typeKeys (const String& s)
+    {
+        for (auto c : s) keys ({ KeyPress ((int) c, 0, c) });
+    }
+    // The system's typing: what's composed underlined, then put in place of it.
+    void system (juce::Range<int> replace, const String& t, bool composing)
+    {
+        for (TextInputTarget* tt : { (TextInputTarget*) &juce, &ownInput() })
+        {
+            tt->setHighlightedRegion (replace);
+            tt->insertTextAtCaret (t);
+            if (composing) tt->setTemporaryUnderlining ({ juce::Range<int>::withStartAndLength (replace.getStart(), t.length()) });
+            else tt->setTemporaryUnderlining ({});
+        }
+        settle();
+    }
+    enum Step { down, drag, up, dbl, triple };
+    void gesture (std::vector<std::tuple<Step, Point<float>, ModifierKeys>> steps)
+    {
+        for (int k = 0; k < 2; ++k)
+        {
+            Component& comp = k == 0 ? (Component&) juce : ownComp();
+            Point<float> from;
+            int n = 0;
+            for (auto& [step, p, m] : steps)
+            {
+                if (step == down) from = p;
+                const auto t = Time (1000000 + ++n * 10);
+                const int clicks = step == dbl ? 2 : step == triple ? 3 : 1;
+                const MouseEvent e (Desktop::getInstance().getMainMouseSource(), p, m, MouseInputSource::defaultPressure,
+                                    0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, t, from, t, clicks, step == drag && p != from);
+                if (step == down) comp.mouseDown (e);
+                else if (step == drag) comp.mouseDrag (e);
+                else if (step == up) comp.mouseUp (e);
+                else comp.mouseDoubleClick (e);
+            }
+        }
+        settle();
+    }
+    void settle() { MessageManager::getInstance()->runDispatchLoopUntil (40); }
+    int pixelsApart()
+    {
+        ownCarrier->setVisible (false);
+        const auto pj = holder.createComponentSnapshot (place, true, 1.0f);
+        ownCarrier->setVisible (true);
+        juce.setVisible (false);
+        const auto po = holder.createComponentSnapshot (place, true, 1.0f);
+        juce.setVisible (true);
+        int differ = 0;
+        for (int y = 0; y < pj.getHeight(); ++y)
+            for (int x = 0; x < pj.getWidth(); ++x)
+                if (pj.getPixelAt (x, y) != po.getPixelAt (x, y)) ++differ;
+        return differ;
+    }
+};
+}
+
+TEST ("ui (0197, layer 5): Kalibre's own text box is typed into, keyed, clicked, undone and typed into by the system as JUCE's TextEditor, told, heard and drawn the same")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    const ModifierKeys left (ModifierKeys::leftButtonModifier), shiftLeft (ModifierKeys::leftButtonModifier | ModifierKeys::shiftModifier);
+    using R = TextBoxRig;
+    struct Kind { const char* name; Rectangle<int> where; Justification just; int limit; const char* allowed; const char* hint; };
+    const Kind kinds[] {
+        { "a search box", { 20, 20, 220, 24 }, Justification::topLeft, 0, "", "Search" },
+        { "the delay box", { 20, 20, 70, 24 }, Justification::centredRight, 6, "-0123456789.", "" },
+        { "a port box, narrow", { 20, 20, 48, 22 }, Justification::topLeft, 0, "", "" },
+    };
+    for (auto& k : kinds)
+    {
+        TextBoxRig rig (k.where);
+        rig.juce.setJustification (k.just);
+        rig.own.setJustification (k.just);
+        if (k.limit > 0) { rig.juce.setInputRestrictions (k.limit, k.allowed); rig.own.setInputRestrictions (k.limit, k.allowed); }
+        if (String (k.hint).isNotEmpty())
+        {
+            rig.juce.setTextToShowWhenEmpty (k.hint, theme::textSecondary);
+            rig.own.setTextToShowWhenEmpty (k.hint, theme::textSecondary);
+        }
+        rig.juce.setTitle ("Search");
+        rig.own.setTitle ("Search");
+        rig.juce.setTooltip ("Type to find.");
+        rig.own.setTooltip ("Type to find.");
+        auto same = [&] (const char* what, bool place = true)
+        {
+            const auto sj = rig.juceSaid.joinIntoString (", "), so = rig.ownSaid.joinIntoString (", ");
+            const auto stj = rig.juceState (place), sto = rig.ownState (place);
+            CHECK_EQ (so, sj);
+            CHECK_EQ (sto, stj);
+            if (so != sj || sto != stj)
+                std::printf ("    %s, %s:\n      JUCE's %s [%s]\n      own    %s [%s]\n", k.name, what, stj.toRawUTF8(), sj.toRawUTF8(), sto.toRawUTF8(), so.toRawUTF8());
+            rig.juceSaid.clear();
+            rig.ownSaid.clear();
+        };
+        auto drawnSame = [&] (const char* what)
+        {
+            const auto apart = rig.pixelsApart();
+            CHECK_EQ (apart, 0);
+            if (apart != 0) std::printf ("    %s, %s: %d pixels differ\n", k.name, what, apart);
+        };
+        same ("made");
+        drawnSame ("empty");
+
+        // Typed, letter by letter, with what's not allowed and too many.
+        rig.typeKeys ("12.5 beats, -3x and more words to scroll along");
+        same ("typed");
+        drawnSame ("typed");
+        // Keys: words, ends, choosing with Shift, deleting.
+        rig.keys ({ KeyPress (KeyPress::homeKey) });
+        same ("Home");
+        rig.keys ({ KeyPress (KeyPress::rightKey, ModifierKeys::altModifier, 0), KeyPress (KeyPress::rightKey, ModifierKeys::altModifier, 0) });
+        same ("a word right twice");
+        rig.keys ({ KeyPress (KeyPress::rightKey, ModifierKeys::altModifier | ModifierKeys::shiftModifier, 0) });
+        same ("a word chosen");
+        drawnSame ("a word chosen");
+        rig.keys ({ KeyPress (KeyPress::backspaceKey) });
+        same ("Backspace");
+        rig.keys ({ KeyPress (KeyPress::endKey, ModifierKeys::shiftModifier, 0), KeyPress (KeyPress::leftKey, ModifierKeys::shiftModifier, 0) });
+        same ("chosen to the end, less one");
+        rig.typeKeys ("7");
+        same ("typed over");
+        rig.keys ({ KeyPress (KeyPress::leftKey), KeyPress (KeyPress::leftKey), KeyPress (KeyPress::deleteKey), KeyPress (KeyPress::backspaceKey, ModifierKeys::altModifier, 0) });
+        same ("deleted, a word back");
+        rig.keys ({ KeyPress (KeyPress::homeKey), KeyPress (KeyPress::backspaceKey) });
+        same ("Backspace at the start");
+        rig.keys ({ KeyPress (KeyPress::endKey), KeyPress (KeyPress::deleteKey) });
+        same ("Delete at the end");
+        // Undo, redo.
+        rig.keys ({ KeyPress ('z', ModifierKeys::commandModifier, 0) });
+        same ("undone");
+        rig.keys ({ KeyPress ('z', ModifierKeys::commandModifier, 0) });
+        same ("undone again");
+        rig.keys ({ KeyPress ('z', ModifierKeys::commandModifier | ModifierKeys::shiftModifier, 0) });
+        same ("redone");
+        rig.keys ({ KeyPress ('a', ModifierKeys::commandModifier, 0) });
+        same ("Select All");
+        drawnSame ("all chosen");
+        // Return and Escape, told.
+        rig.keys ({ KeyPress (KeyPress::returnKey), KeyPress (KeyPress::escapeKey) });
+        same ("Return, Escape");
+        // The mouse: a click, Shift-click, a drag, a double- and triple-click.
+        const auto w = (float) k.where.getWidth(), h = (float) k.where.getHeight();
+        rig.gesture ({ { R::down, { w * 0.4f, h * 0.5f }, left }, { R::up, { w * 0.4f, h * 0.5f }, left } });
+        same ("a click");
+        rig.gesture ({ { R::down, { w * 0.8f, h * 0.5f }, shiftLeft }, { R::up, { w * 0.8f, h * 0.5f }, shiftLeft } });
+        same ("Shift-click");
+        rig.gesture ({ { R::down, { w * 0.2f, h * 0.4f }, left }, { R::drag, { w * 0.5f, h * 0.6f }, left }, { R::drag, { w * 0.7f, h * 0.5f }, left },
+                       { R::up, { w * 0.7f, h * 0.5f }, left } });
+        same ("a drag");
+        rig.gesture ({ { R::down, { w * 0.3f, h * 0.5f }, left }, { R::up, { w * 0.3f, h * 0.5f }, left }, { R::dbl, { w * 0.3f, h * 0.5f }, left } });
+        same ("a double-click");
+        rig.gesture ({ { R::triple, { w * 0.3f, h * 0.5f }, left } });
+        same ("a triple-click");
+        rig.gesture ({ { R::down, { w + 40.0f, h * 0.5f }, left }, { R::up, { w + 40.0f, h * 0.5f }, left } });
+        same ("a click past the end");
+        // The system's typing: an accent held (é in place of e), and words composed, then chosen.
+        rig.keys ({ KeyPress (KeyPress::endKey) });
+        rig.typeKeys ("e");
+        const int end = rig.juce.getTotalNumChars();
+        rig.system ({ end - 1, end }, String::fromUTF8 ("\xc3\xa9"), false);
+        same ("an accent held");
+        // Letters from another font (Japanese, Chinese) are drawn at their own
+        // size, where JUCE's editor squeezed them to its font's old height:
+        // the same words, caret and choice, not the same place (0197 layer 5).
+        rig.system ({ end, end }, String::fromUTF8 ("\xe3\x81\x8b"), true);
+        same ("composing", false);
+        rig.system ({ end, end + 1 }, String::fromUTF8 ("\xe5\xae\xb6"), false);
+        same ("composed", false);
+        // Set from outside, told only when asked.
+        rig.juce.setText ("4", false);
+        rig.own.setText ("4", false);
+        rig.settle();
+        same ("set, not told");
+        drawnSame ("set");
+        rig.juce.setText ("", true);
+        rig.own.setText ("", true);
+        rig.settle();
+        same ("emptied, told");
+
+        // Heard as JUCE's: an editable text box, its name and tip, its words.
+        auto* hj = rig.juce.getAccessibilityHandler();
+        auto* ho = rig.ownComp().getAccessibilityHandler();
+        CHECK (hj != nullptr && ho != nullptr);
+        if (hj != nullptr && ho != nullptr)
+        {
+            CHECK (ho->getRole() == hj->getRole());
+            CHECK_EQ (ho->getTitle(), hj->getTitle());
+            CHECK_EQ (ho->getHelp(), hj->getHelp());
+            CHECK ((ho->getTextInterface() != nullptr) == (hj->getTextInterface() != nullptr));
+            rig.juce.setText ("heard words", false);
+            rig.own.setText ("heard words", false);
+            if (auto* tj = hj->getTextInterface())
+                if (auto* to = ho->getTextInterface())
+                {
+                    CHECK_EQ (to->getTotalNumCharacters(), tj->getTotalNumCharacters());
+                    CHECK_EQ (to->getText ({ 0, 5 }), tj->getText ({ 0, 5 }));
+                    CHECK_EQ (to->getTextInsertionOffset(), tj->getTextInsertionOffset());
+                    to->setSelection ({ 2, 7 });
+                    tj->setSelection ({ 2, 7 });
+                    CHECK (to->getSelection() == tj->getSelection());
+                    CHECK (to->isReadOnly() == tj->isReadOnly());
+                }
+        }
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

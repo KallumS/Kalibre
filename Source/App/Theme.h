@@ -27,6 +27,8 @@
 
 #include "Platform.h"
 #include "Controls.h"
+#include "TextBox.h"
+#include "OwnTypes.h"
 
 namespace kal::ui
 {
@@ -203,6 +205,10 @@ public:
     int defaultScrollbarWidth() override { return 8; }   // JUCE's LookAndFeel_V4's
     kf::draw::Colour listBackground() override;
     kf::draw::Colour listOutline() override;
+    void drawTextBoxBackground (kf::draw::Canvas&, const kf::ui::TextBox&) override;
+    void drawTextBoxOutline (kf::draw::Canvas&, const kf::ui::TextBox&) override;
+    kf::draw::Font textBoxFont() override;
+    TextBoxColours textBoxColours() override;
     void useThemeColours();   // the theme's colours for everything JUCE draws (0132)
 
     juce::Font getTextButtonFont (juce::TextButton&, int) override;
@@ -373,6 +379,41 @@ public:
         if (id == juce::Label::textColourId) setTextColour (k);
         else if (id == juce::Label::backgroundColourId) setBackgroundColour (k);
         else if (id == juce::Label::outlineColourId) setOutlineColour (k);
+    }
+};
+
+// A box to type a line into, Kalibre's own (kf::ui::TextBox, 0197 layer 5),
+// with JUCE's TextEditor's names.
+class TextBox : public JuceNamed<kf::ui::TextBox>
+{
+public:
+    TextBox() = default;
+    void setText (const juce::String& t, bool sendTextChangeMessage = true) { kf::ui::TextBox::setText (kal::own (t), sendTextChangeMessage); }
+    void setText (const juce::String& t, juce::NotificationType n) { setText (t, n != juce::dontSendNotification); }
+    juce::String getText() const { return kal::toJuce (kf::ui::TextBox::getText()); }
+    juce::String getHighlightedText() const { return kal::toJuce (kf::ui::TextBox::getHighlightedText()); }
+    void setTextToShowWhenEmpty (const juce::String& t, juce::Colour c) { kf::ui::TextBox::setTextToShowWhenEmpty (kal::own (t), kf::draw::Colour (c.getARGB())); }
+    void setInputRestrictions (int maxLength, const juce::String& allowed = {}) { kf::ui::TextBox::setInputRestrictions (maxLength, kal::own (allowed)); }
+    void setJustification (juce::Justification j) { kf::ui::TextBox::setJustification (j.getFlags()); }
+    void setFont (const juce::Font& f) { kf::ui::TextBox::setFont ({ f.getHeightInPoints(), f.isBold(), f.isItalic() }); }
+    void setTitle (const juce::String& t) { describe (isReadOnly() ? kf::ui::Role::text : kf::ui::Role::textBox, kal::own (t), description()); }
+    void insertTextAtCaret (const juce::String& t) { kf::ui::TextBox::insertTextAtCaret (kal::own (t)); }
+    bool hasKeyboardFocus (bool) const { return kf::ui::View::hasKeyboardFocus(); }
+    // A tip: shown when the pointer rests on it, and a screen reader's help (JUCE's editor's).
+    void setTooltip (const juce::String& t) { kf::ui::View::setTooltip (kal::own (t)); }
+    // JUCE's colour ids, by their JUCE names.
+    void setColour (int id, juce::Colour c)
+    {
+        auto own = getColours();
+        const kf::draw::Colour k (c.getARGB());
+        if (id == juce::TextEditor::backgroundColourId) own.background = k;
+        else if (id == juce::TextEditor::textColourId) own.text = k;
+        else if (id == juce::TextEditor::outlineColourId) own.outline = k;
+        else if (id == juce::TextEditor::focusedOutlineColourId) own.focusedOutline = k;
+        else if (id == juce::TextEditor::highlightColourId) own.highlight = k;
+        else if (id == juce::TextEditor::highlightedTextColourId) own.highlightedText = k;
+        else if (id == juce::CaretComponent::caretColourId) own.caret = k;
+        setColours (own);
     }
 };
 

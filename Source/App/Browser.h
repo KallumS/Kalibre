@@ -86,7 +86,7 @@ private:
     theme::HouseButton scan { ui::u8 ("Scan"), "Look for plug-ins installed since the last scan." };
     theme::HouseButton picturesButton { "Pictures", "Show each plug-in's picture under its name. Off: names only. "
                                                     "Pictures are taken in the Plug-in Manager, or with the camera button on a plug-in.", true };
-    juce::TextEditor search;
+    theme::TextBox search;
     // The Plug-ins and Patches tabs' order (0185), as the Sounds tab's buttons.
     theme::HouseButton byType { "By Type", "Under headings by type: instruments and effects, or each player's patches." };
     theme::HouseButton byDeveloper { "By Developer", "Under a heading for each developer, A to Z." };

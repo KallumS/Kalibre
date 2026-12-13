@@ -32,6 +32,32 @@ std::shared_ptr<Picture> Picture::make (int width, int height)
     return p;
 }
 
+namespace
+{
+struct PlainMeasurer : Measurer
+{
+    LineLayout layOut (const String& t, Font f) override
+    {
+        LineLayout l;
+        const int n = t.length();
+        for (int i = 0; i <= n; ++i) l.carets.push_back ((float) i * f.height * 0.6f);
+        l.width = l.carets.back();
+        l.ascent = f.height * 0.8f;
+        l.descent = f.height * 0.2f;
+        return l;
+    }
+};
+Measurer* appMeasurer = nullptr;
+}
+
+void setMeasurer (Measurer* m) { appMeasurer = m; }
+
+Measurer& measurer()
+{
+    static PlainMeasurer plain;
+    return appMeasurer != nullptr ? *appMeasurer : plain;
+}
+
 float List::textWidth (const String& t, Font f)
 {
     return measurer != nullptr ? measurer->textWidth (t, f) : 0.0f;

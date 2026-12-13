@@ -34,6 +34,7 @@ class Slider;
 class ComboBox;
 class Label;
 class ScrollBar;
+class TextBox;
 
 // How controls look and measure: the app's theme.
 class Look
@@ -75,6 +76,18 @@ public:
     // ListBox colour ids, LookAndFeel_V2's: white, black).
     virtual draw::Colour listBackground() { return draw::Colour (0xffffffffu); }
     virtual draw::Colour listOutline() { return draw::Colour (0xff000000u); }
+    // A text box's ground and outline (JUCE's fillTextEditorBackground and
+    // drawTextEditorOutline; LookAndFeel_V2's at first), and its font and
+    // colours where it has none of its own (JUCE's TextEditor colour ids).
+    virtual void drawTextBoxBackground (draw::Canvas&, const TextBox&);
+    virtual void drawTextBoxOutline (draw::Canvas&, const TextBox&);
+    virtual draw::Font textBoxFont() { return draw::Font { 10.5f }; }
+    struct TextBoxColours
+    {
+        draw::Colour background { 0xffffffffu }, text { 0xff000000u }, outline { 0x00000000u }, focusedOutline { 0x00000000u },
+                     highlight { 0x401111eeu }, highlightedText { 0xff000000u }, caret { 0xff000000u }, shadow { 0x38000000u };
+    };
+    virtual TextBoxColours textBoxColours() { return {}; }
 };
 void setLook (Look*);   // the app's; nullptr: plain
 Look* look();
@@ -203,17 +216,34 @@ public:
     // The words' place, inside its border.
     draw::Rect textArea() const;
 
+    // Typed into, as JUCE's editable Label: on a click or a double-click as
+    // asked, or showEditor(); a text box over it, its words all chosen; its
+    // words changed (and onTextChange told, if they differ) on Return or when
+    // the keys go elsewhere, not on Escape (0197 layer 5).
+    void setEditable (bool onSingleClick, bool onDoubleClick = false) { editSingle = onSingleClick; editDouble = onDoubleClick; }
+    void showEditor();
+    void hideEditor (bool discard);
+    bool isBeingEdited() const;
+    std::function<void()> onTextChange;
+
     void paint (draw::Canvas&) override;
     void enablementChanged() override { repaint(); }
+    void mouseUp (const Mouse&) override;
+    void mouseDoubleClick (const Mouse&) override;
     std::optional<String> spokenValue() const override { return words; }
 
 private:
     String words;
+    bool editSingle = false, editDouble = false;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
     draw::Font font { 15.0f };   // JUCE's Label's own
     int justify = draw::Justify::centredLeft;
     Border border;
     float minScale = 0;
     std::optional<draw::Colour> textColour, backColour, lineColour;
+
+public:
+    ~Label() override { *alive = false; }
 };
 
 // A scroll bar (JUCE's ScrollBar, by its rules, without its arrow buttons,

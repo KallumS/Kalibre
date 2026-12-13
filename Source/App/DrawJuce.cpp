@@ -94,6 +94,72 @@ float JuceCanvas::textWidth (const kf::String& t, kf::draw::Font f)
     return (float) GlyphArrangement::getStringWidthInt (fontFor (f), toJuceText (t));
 }
 
+namespace
+{
+struct JuceMeasurer : kf::draw::Measurer
+{
+    kf::draw::LineLayout layOut (const kf::String& t, kf::draw::Font f) override
+    {
+        const auto font = JuceCanvas::fontFor (f);
+        const auto text = toJuceText (t);
+        const int n = text.length();
+        kf::draw::LineLayout out;
+        out.carets.assign ((size_t) n + 1, 0.0f);
+        out.ascent = font.getAscent();
+        out.descent = font.getDescent();
+        if (n == 0) return out;
+        // As JUCE's TextEditor shapes a paragraph (its updateBaseShapedTextOptions).
+        const detail::ShapedText shaped (text, detail::ShapedText::Options {}.withFont (font)
+                                                                                .withTrailingWhitespacesShouldFit (true)
+                                                                                .withDrawLinesInFull());
+        const auto& lines = shaped.getLineMetricsForGlyphRange();
+        if (! lines.isEmpty())
+        {
+            const auto& m = lines.front().value;
+            out.ascent = m.maxAscent;
+            out.descent = m.maxDescent;
+            out.width = m.effectiveLineLength;
+        }
+        // Each character's left and right, from the glyphs made of it (a
+        // ligature's characters share its width), and which way it reads.
+        std::vector<float> lo ((size_t) n, std::numeric_limits<float>::max()), hi ((size_t) n, std::numeric_limits<float>::lowest());
+        std::vector<char> ltr ((size_t) n, 1), seen ((size_t) n, 0);
+        for (int64 g = 0; g < shaped.getNumGlyphs(); ++g)
+        {
+            const auto range = shaped.getTextRange (g);
+            const auto bounds = shaped.getGlyphsBounds ({ g, g + 1 }).getBounds();
+            const auto len = (float) std::max ((int64) 1, range.getLength());
+            const bool l = shaped.isLtr (g);
+            for (auto i = range.getStart(); i < range.getEnd() && i < n; ++i)
+            {
+                const auto k = (float) (i - range.getStart());
+                const float a = l ? bounds.getX() + bounds.getWidth() * k / len : bounds.getRight() - bounds.getWidth() * (k + 1) / len;
+                const float b = a + bounds.getWidth() / len;
+                lo[(size_t) i] = std::min (lo[(size_t) i], a);
+                hi[(size_t) i] = std::max (hi[(size_t) i], b);
+                ltr[(size_t) i] = l ? 1 : 0;
+                seen[(size_t) i] = 1;
+            }
+        }
+        float last = 0.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            if (! seen[(size_t) i]) { out.carets[(size_t) i] = last; continue; }
+            out.carets[(size_t) i] = ltr[(size_t) i] ? lo[(size_t) i] : hi[(size_t) i];
+            last = ltr[(size_t) i] ? hi[(size_t) i] : lo[(size_t) i];
+        }
+        out.carets[(size_t) n] = last;
+        return out;
+    }
+};
+}
+
+kf::draw::Measurer& juceMeasurer()
+{
+    static JuceMeasurer m;
+    return m;
+}
+
 kf::draw::PictureRef pictureOf (const Image& image)
 {
     if (! image.isValid()) return {};

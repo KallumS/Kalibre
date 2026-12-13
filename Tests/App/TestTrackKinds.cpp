@@ -2866,8 +2866,8 @@ TEST ("track names: double-click opens the name to type, and it stays open while
         find (arrange);
         CHECK (header != nullptr);
         if (! header) return;
-        Label* name = nullptr;
-        for (auto* ch : header->getChildren()) if (auto* l = dynamic_cast<Label*> (ch)) name = l;
+        kf::ui::Label* name = nullptr;
+        for (auto* ch : header->get().children()) if (auto* l = dynamic_cast<kf::ui::Label*> (ch)) name = l;
         CHECK (name != nullptr);
         if (! name) return;
         name->showEditor();                                     // as the double-click does

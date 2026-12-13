@@ -404,6 +404,16 @@ LookAndFeel::LookAndFeel()
 {
     useThemeColours();
     kf::ui::setLook (this);
+    // Kalibre's own text box lays its words out with JUCE's shaper, and copies
+    // through the system's clipboard (JUCE's), until Kalibre's own windows.
+    kf::draw::setMeasurer (&kal::juceMeasurer());
+    struct SystemClip : kf::ui::Clipboard
+    {
+        void copyText (const kf::String& t) override { juce::SystemClipboard::copyTextToClipboard (kal::toJuce (t)); }
+        kf::String text() override { return kal::own (juce::SystemClipboard::getTextFromClipboard()); }
+    };
+    static SystemClip clip;
+    kf::ui::setClipboard (&clip);
 }
 
 LookAndFeel::~LookAndFeel()
@@ -900,8 +910,9 @@ void LookAndFeel::drawLabel (kf::draw::Canvas& c, const kf::ui::Label& l)
     g.setFont (f);
     const auto a = l.textArea();
     const auto area = Rectangle<int> ((int) a.x, (int) a.y, (int) a.w, (int) a.h);
-    g.drawFittedText (toJuce (l.getText()), area, Justification (l.getJustificationType()),
-                      jmax (1, (int) ((float) area.getHeight() / f.getHeight())), l.getMinimumHorizontalScale());
+    if (! l.isBeingEdited())   // the box typed into covers it, as JUCE's Label
+        g.drawFittedText (toJuce (l.getText()), area, Justification (l.getJustificationType()),
+                          jmax (1, (int) ((float) area.getHeight() / f.getHeight())), l.getMinimumHorizontalScale());
     g.setColour ((l.getOutlineColour() ? Colour (l.getOutlineColour()->argb) : Colours::transparentBlack).withMultipliedAlpha (alpha));
     g.drawRect (bounds);
 }
@@ -909,6 +920,38 @@ void LookAndFeel::drawLabel (kf::draw::Canvas& c, const kf::ui::Label& l)
 // A list's ground and outline, the theme's (read when drawn: themes change them).
 kf::draw::Colour LookAndFeel::listBackground() { return kf::draw::Colour (sunken.getARGB()); }
 kf::draw::Colour LookAndFeel::listOutline() { return kf::draw::Colour (rule.getARGB()); }
+
+// Kalibre's own text box (0197 layer 5), drawn as JUCE's TextEditor was in this look.
+void LookAndFeel::drawTextBoxBackground (kf::draw::Canvas& c, const kf::ui::TextBox& b)
+{
+    c.setColour (kf::draw::Colour (sunken.getARGB()));
+    c.fillRoundedRect ({ 0.0f, 0.0f, (float) b.getWidth(), (float) b.getHeight() }, 4.0f);
+}
+
+void LookAndFeel::drawTextBoxOutline (kf::draw::Canvas& c, const kf::ui::TextBox& b)
+{
+    const bool focused = b.hasKeyboardFocus();
+    c.setColour (kf::draw::Colour ((focused ? focusRing : edge).getARGB()));
+    c.drawRoundedRect (kf::draw::Rect { 0.5f, 0.5f, (float) b.getWidth() - 1.0f, (float) b.getHeight() - 1.0f }, 4.0f, focused ? 2.0f : 1.0f);
+}
+
+// JUCE's TextEditor's own font: 14 high (not 14 points).
+kf::draw::Font LookAndFeel::textBoxFont() { return { juce::Font (juce::FontOptions (14.0f)).getHeightInPoints() }; }
+
+kf::ui::Look::TextBoxColours LookAndFeel::textBoxColours()
+{
+    const auto k = [this] (int id) { return kf::draw::Colour (findColour (id).getARGB()); };
+    TextBoxColours c;
+    c.background = k (juce::TextEditor::backgroundColourId);
+    c.text = k (juce::TextEditor::textColourId);
+    c.outline = k (juce::TextEditor::outlineColourId);
+    c.focusedOutline = k (juce::TextEditor::focusedOutlineColourId);
+    c.highlight = k (juce::TextEditor::highlightColourId);
+    c.highlightedText = k (juce::TextEditor::highlightedTextColourId);
+    c.caret = k (juce::CaretComponent::caretColourId);
+    c.shadow = k (juce::TextEditor::shadowColourId);
+    return c;
+}
 
 void ListBoxModel::paintListBoxItem (int row, kf::draw::Canvas& c, int w, int h, bool s)
 {

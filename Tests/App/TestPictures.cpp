@@ -273,12 +273,12 @@ TEST ("browser: a heading folds its plug-ins away and back; while searching, eve
         CHECK_EQ (rows().joinIntoString ("|"), String ("Instruments, folded|Audio Effects|Zeta Verb"));
         CHECK (browser->shutHeadings()[1]);
         // Searching shows what's found, folded or not.
-        for (auto* ch : uikf::componentOf (*browser)->getChildren())
-            if (auto* ed = dynamic_cast<TextEditor*> (ch)) { ed->setText ("alpha", true); }
+        for (auto* ch : browser->children())
+            if (auto* ed = dynamic_cast<kf::ui::TextBox*> (ch)) { ed->setText ("alpha", true); }
         runFor (200);
         CHECK_EQ (rows().joinIntoString ("|"), String ("Instruments|Alpha Synth"));
-        for (auto* ch : uikf::componentOf (*browser)->getChildren())
-            if (auto* ed = dynamic_cast<TextEditor*> (ch)) { ed->setText ({}, true); }
+        for (auto* ch : browser->children())
+            if (auto* ed = dynamic_cast<kf::ui::TextBox*> (ch)) { ed->setText ({}, true); }
         runFor (200);
         browser->toggleHeading (1);
         CHECK_EQ (rows().joinIntoString ("|"), String ("Instruments|Alpha Synth|Audio Effects|Zeta Verb"));

@@ -184,5 +184,8 @@ private:
     kf::gpu::Pixels pixels;
     juce::Image picture;
 };
+// JUCE's shaper laying out a line for Kalibre's own text box (0197 layer 5):
+// the same ShapedText JUCE's TextEditor laid its words out with.
+kf::draw::Measurer& juceMeasurer();
 }
 

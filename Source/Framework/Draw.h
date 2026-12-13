@@ -67,6 +67,28 @@ struct Font
     bool operator== (const Font&) const = default;
 };
 
+// One line of text laid out as it will be drawn (its shaping: kerning,
+// letters joined, right to left; 0197, layer 5): where the caret stands before
+// each character (carets[i], the edge it starts on; carets[n] after the last),
+// how wide it is, and how far it reaches above and below its baseline.
+struct LineLayout
+{
+    std::vector<float> carets;
+    float width = 0, ascent = 0, descent = 0;
+    float height() const { return ascent + descent; }
+};
+
+// What lays text out: the app's drawing's own shaper (JUCE's today); without
+// one, each character 0.6 of the font's height wide, for tests without JUCE.
+class Measurer
+{
+public:
+    virtual ~Measurer() = default;
+    virtual LineLayout layOut (const String&, Font) = 0;
+};
+void setMeasurer (Measurer*);   // the app's; nullptr: the plain one
+Measurer& measurer();
+
 // A shape of lines (and curves already made into lines): moves start a new piece.
 struct Path
 {

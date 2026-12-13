@@ -261,4 +261,23 @@ void View::onEachFrame (std::function<void()> f)
     if (carrier != nullptr) carrier->framesWanted();
 }
 
+namespace
+{
+struct OwnClipboard : Clipboard
+{
+    String words;
+    void copyText (const String& t) override { words = t; }
+    String text() override { return words; }
+};
+Clipboard* appClipboard = nullptr;
+}
+
+void setClipboard (Clipboard* c) { appClipboard = c; }
+
+Clipboard& clipboard()
+{
+    static OwnClipboard own;
+    return appClipboard != nullptr ? *appClipboard : own;
+}
+
 } // namespace kf::ui

@@ -34,13 +34,13 @@ private:
     bool networkMidiListed = false;   // Kalibre's own session's port in the lists (0129)
     theme::TickBox link { "Ableton Link" }, linkStartStop { "Share Start and Stop" };
     theme::TickBox oscOn { "OSC" };
-    juce::TextEditor oscPort, replyHost, replyPort;
+    theme::TextBox oscPort, replyHost, replyPort;
     theme::HouseButton rescan { "Look Again", "Look again for MIDI ports plugged in since." };
     juce::String peers;
 
     // AI agents through MCP (decision 0099).
     theme::TickBox agentsOn { "Let AI Agents Control Kalibre" };
-    juce::TextEditor agentsPort;
+    theme::TextBox agentsPort;
     theme::HouseButton copyDesktop { "Copy Setup for Claude Desktop",
                                      "Copies what to paste into Claude Desktop's settings (Settings > Developer > Edit Config), so it can reach Kalibre." };
     theme::HouseButton copyCode { "Copy Command for Claude Code", "Copies the command that tells Claude Code how to reach Kalibre." };

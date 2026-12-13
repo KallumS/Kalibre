@@ -11,6 +11,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Every box you type into is Kalibre's own now (0197 layer 5): the
+  browser's, the Plug-in Manager's and the Articulation Manager's search
+  boxes, the articulations' delay, the Studio's ports, a slider's typed
+  value and a track's name. They take the same keys, clicks, undo steps and
+  right-click menu as before, accents and Japanese or Chinese typing too,
+  and a screen reader reads them the same. They look the same, but
+  Japanese and Chinese letters are now drawn at their proper size rather
+  than squeezed. A letter typed shows a little sooner (0.078 ms, was 0.102).
 - The browser's plug-ins, patches, presets and sounds, the Library
   Folders, the keys, the Plug-in Manager and the Articulation Manager's
   lists are Kalibre's own now (0197 layer 4): chosen, scrolled, dragged

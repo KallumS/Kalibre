@@ -15,10 +15,13 @@ panel its own `kf::ui::FilePanel`. Layer 4 has begun: every button is
 Kalibre's own `kf::ui::Button` (`HouseButton`), every tick box its own
 `kf::ui::TickBox`, every slider and knob its own `kf::ui::Slider`, and
 every list to choose from its own `kf::ui::ComboBox`, drawn by the theme's
-`Look`.
+`Look`. Layer 4 is done. Layer 5 is done but for the question window's
+fields (layer 6's, with the window): every box typed into is Kalibre's own
+`kf::ui::TextBox` (the search boxes, the delay, the Studio's ports, a
+slider's value, a track's name).
 **Code:** `Source/Framework/Ui.*`, `Source/Framework/Menu.*`,
 `Source/Framework/Question.*`, `Source/Framework/FilePanel.h`,
-`Source/Framework/Controls.*` (no JUCE),
+`Source/Framework/Controls.*`, `Source/Framework/TextBox.*` (no JUCE),
 `Source/App/UiJuce.*` (the bridge to JUCE's windows), `Source/App/MenusMac.mm`
 (the Mac's own menus); the counting in `tools/juce_uses.py --ui`, the measures in
 `tools/Bench.cpp` (`uiTimes`) · **Tests:** `Tests/Framework/TestUi.cpp`,
@@ -110,8 +113,8 @@ Layer 2 gives the views their own kind (`kf::ui`):
   value or a reset one of its own). A screen reader hears a slider, its
   value in its words, and can set it. `kf::ui::ValueRange` is JUCE's
   `NormalisableRange`: an interval, a skew, or a device setting's own
-  mapping. Until layer 5 the box typed into is JUCE's own `Label`'s, shown by
-  the carrier (`Peer::startTyping`). `theme::Slider` is one with JUCE's names
+  mapping. The box typed into is Kalibre's own `kf::ui::TextBox`, shown over
+  it by the carrier (`Peer::startTyping`) as JUCE's `Label` showed its editor. `theme::Slider` is one with JUCE's names
   (`LinearVertical`, `TextBoxBelow`...); `uikf::SliderAttachment` ties it to a
   device's setting as JUCE's `SliderParameterAttachment`.
 - `kf::ui::ComboBox` (layer 4): one of a list, by JUCE's `ComboBox`'s rules:
@@ -128,9 +131,42 @@ Layer 2 gives the views their own kind (`kf::ui`):
 - `kf::ui::Label` (layer 4): words in a box, as JUCE's `Label` draws them:
   its font (JUCE's own 15 high when none is set), its justification, inside
   its border (1, 5, 1, 5), squeezed and wrapped by JUCE's drawFittedText's
-  rules, greyed with what holds it; its own colours or the look's. Not typed
-  into yet: a track's name, which is, stays JUCE's until layer 5.
+  rules, greyed with what holds it; its own colours or the look's. Typed
+  into as JUCE's editable `Label` (layer 5: `setEditable`, `showEditor`,
+  `isBeingEdited`, `onTextChange`): a track's name on a double-click.
   `theme::Label` takes JUCE's colour ids, fonts and justifications.
+- `kf::ui::TextBox` (layer 5, `Source/Framework/TextBox.*`): a line to type
+  into, JUCE's `TextEditor` line for line (and its `TextEditorKeyMapper`):
+  the arrow keys, Home and End, with Shift to choose, by words with Option
+  (Ctrl on Windows and Linux), to the ends with Command on the Mac;
+  Backspace and Delete (a word back with Option); Command-A, C, X, V, Z,
+  Shift-Z and Y; a click places the caret, Shift-click and a drag choose,
+  a double-click a word, a triple-click the line; a right-click JUCE's menu
+  (Cut, Copy, Paste, Delete, Select All, Undo, Redo). Undo goes back in
+  JUCE's steps: a moved caret, a click or a fifth of a second's pause
+  starts a new one. Restrictions (`setInputRestrictions`: how many, which
+  characters), its justification, read only, a hint while empty, its own
+  colours or the look's (`Look::textBoxColours`, drawn by
+  `drawTextBoxBackground` and `drawTextBoxOutline`). Told a moment later,
+  as JUCE's: `onTextChange` (each change), `onReturnKey`, `onEscapeKey`,
+  `onFocusLost`. Its words, caret and chosen part are where JUCE's were
+  (its border 1, 1, 1, 3 and indents 4, scrolled to keep the caret in
+  sight), laid out by the drawing's own shaper (`kf::draw::measurer()`), so
+  kerning, letters joined and right-to-left words put the caret where the
+  letters are. The caret blinks every 380 ms while it has the keys. One
+  line only: Kalibre has no box of several lines. `theme::TextBox` keeps
+  JUCE's names and colour ids.
+- `kf::ui::TextInput`: what a box typed into says to the system's typing
+  and to a screen reader (JUCE's `TextInputTarget` and
+  `AccessibilityTextInterface` in Kalibre's words). The carrier
+  (`uikf::JuceView`) is the system's `TextInputTarget` for it, so an
+  accent held down, Japanese, Chinese and Korean input, dictation and the
+  emoji picker type into it as into JUCE's editor, and a screen reader
+  reads, chooses and sets its words. `Peer::textSaid`, `textChosenSaid`,
+  `typingChanged` and `endComposing` tell the system.
+- `kf::ui::clipboard()`: the system's clipboard's words (JUCE's
+  `SystemClipboard` set by the theme until layer 6; without one, a
+  clipboard of Kalibre's own, as the core tests use).
 - `kf::ui::ScrollBar` and `kf::ui::Viewport` (layer 4): a scroll bar and a
   scroll view, JUCE's line for line. The bar shows only when asked for and
   there's something to scroll (unless it doesn't hide); its thumb is never
@@ -391,6 +427,12 @@ they moved.
 | A list is chosen from as JUCE's: rows set, keys (arrows, pages, Home, End, Shift, Return, Delete, Backspace, Command-A, a letter) one and several at a time, clicks (plain, Command, Shift, right-click on chosen and not, a double-click, chosen on letting go, toggling clicks), drags (its model asked for the same rows), the wheel, rows trimmed and grown, taller rows, an outline, scrolled to a row and half way, where a point is | app test "ui (0197, layer 4): Kalibre's own list is chosen from..." | `ListBox` | the same, message for message |
 | A list is heard as JUCE's: a table of its rows, each named, its tip, chosen, one or several, focus, press and toggle, its place; a screen reader's focus, toggle and press | the same app test | `ListBox` | the same |
 | A list is drawn as JUCE's in the theme: its rows (the model's), chosen, scrolled, its bar, its outline | the same app test (each alone on a solid ground); the renders (the browser's plug-ins, patches and sounds, the Plug-in Manager) | `ListBox` | 0 pixels apart; every render identical |
+| A text box is typed into (letters, what may not be typed, too many), keyed (Home, End, words with Option and Shift, Backspace and Delete, a word back, at the start and the end), undone and redone, all chosen, Return and Escape, clicked, Shift-clicked, dragged, double- and triple-clicked, clicked past the end, typed into by the system (an accent held, words composed then chosen), set told and not: a search box, the delay box (right, restricted), a narrow port box (scrolled), told the same, the caret in the same place | app test "ui (0197, layer 5): Kalibre's own text box is typed into, keyed, clicked, undone and typed into by the system as JUCE's TextEditor..."; core tests "ui (0197, layer 5): a text box..." (2) | `TextEditor` | the same, message for message, the caret to the pixel |
+| A text box is drawn as JUCE's in the theme: empty with its hint, typed, a word chosen, all chosen, scrolled, right-justified | the same app test (each alone on a solid ground); the renders (the browser's, the Plug-in Manager's and the Articulation Manager's search boxes, the Studio's ports) | `TextEditor` | 0 pixels apart; every render identical |
+| Letters from another font (Japanese, Chinese) | the same app test: the same words, caret and choice | squeezed to its font's old height (its `withDefaultMetrics`), so 家 drew smaller than the letters beside it | drawn at their own size, as everywhere else Kalibre draws words; the caret a little taller beside them |
+| A text box is heard as JUCE's: an editable text box (a read-only one as words), its name, its tip, its words, its caret, its choice set | the same app test | `TextEditor` | the same |
+| A slider's value typed into, a track's name typed into: Return keeps it, Escape doesn't, a click elsewhere keeps it, told only if it changed | app tests "ui (0197, layer 4): Kalibre's own slider..." (typed into, Escaped), "track names: double-click opens the name to type..." | `Label`'s editor | Kalibre's own text box, the same |
+| A character typed shows at once | `ui.type`, `ui.typeOwn` (Release, the musician's Mac) | 0.102 ms | 0.078 ms |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
 ## Measures
@@ -414,7 +456,11 @@ never saw `HouseButton` (222 uses in 39 files), which was JUCE's
 `TextButton` underneath until now. With every tick box Kalibre's own: 1,175
 (controls 231). With every slider and knob Kalibre's own: 1,132 (controls
 185), 249 in the bridges (a slider's box typed into is JUCE's `Label` there
-until layer 5). With every list Kalibre's own: see the 0197 record.
+until layer 5). With every list Kalibre's own: see the 0197 record. With
+every box typed into Kalibre's own (layer 5): text 23 uses in 2 files
+(`Theme.*`: JUCE's `TextEditor` colour ids the look reads, and the
+question window's own fields, which go with it in layer 6); a character
+typed 0.078 ms, JUCE's 0.102 ms.
 
 ## History
 
@@ -435,6 +481,13 @@ until layer 5). With every list Kalibre's own: see the 0197 record.
   `kf::ui::Label`, the instruments' knob names, JSFX settings' names and
   load errors, and the articulations' delay made one.
 
+- 13 December 2026: layer 5: `kf::ui::TextBox` (JUCE's `TextEditor`'s
+  rules for a line), `kf::ui::TextInput` (the system's typing and a screen
+  reader through the carrier), `kf::ui::clipboard()`, `kf::draw::Measurer`
+  (JUCE's shaper lays a line out); the search boxes, the Articulation
+  Manager's delay and the Studio's ports made one; a slider's value and a
+  track's name typed into one (`Peer::startTyping`), `kf::ui::Label`
+  editable; `MenuShape::atPointer` for a text box's menu.
 - 13 December 2026: begun (0197, layer 1): counted and measured.
 - 13 December 2026: layer 3 begun: `kf::ui::Menu`, every menu in Kalibre
   made one (the menu bar's built as one and handed to JUCE's), shown by

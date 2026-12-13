@@ -183,15 +183,17 @@ struct MenuShape
 {
     int minimumWidth = 0, itemHeight = 0, chosen = 0;
     bool oneColumn = false;
+    bool atPointer = false;   // where the pointer is, not beside the view (a text box's menu)
 };
 
 // What carries a view on screen: JUCE's Component today, Kalibre's window later.
-// How a box being typed into looks (a slider's value, until layer 5 the
-// system's own text box shown by the carrier, as JUCE's Label's).
+// How a box being typed into looks (a slider's value, a track's name): a
+// text box of Kalibre's own shown by the carrier over the view, as JUCE's
+// Label showed its editor (0197 layer 5).
 struct TextEditStyle
 {
     draw::Font font;
-    draw::Colour text, background, outline, highlight;
+    std::optional<draw::Colour> text, background, outline, highlight;   // none: the look's for a text box
     int justify = 0;   // draw::Justify; 0: centred
     bool numbers = false;   // a keyboard for numbers, where the system has one
 };
@@ -236,6 +238,14 @@ public:
     // and structureChanged events).
     virtual void rowsChosenSaid() {}
     virtual void structureSaid() {}
+    // A text box's words, or what's chosen in them and its caret, changed;
+    // and (typingChanged) whether it takes typing, so the system's typing
+    // (accents held, other languages' input) knows where it goes. endComposing:
+    // what the system was composing is dropped (the caret moved).
+    virtual void textSaid() {}
+    virtual void textChosenSaid() {}
+    virtual void typingChanged() {}
+    virtual void endComposing() {}
     // A drag begun from the view, carrying words, its picture these children's
     // (a list's rows) as JUCE's ListBox makes it, held at grabbedAt (in the
     // view). JUCE's DragAndDropContainer carries it until layer 6.
@@ -419,5 +429,48 @@ private:
     std::function<void()> frame;
     Cursor pointer;
 };
+
+// What a box typed into says to the system's typing (accents held, other
+// languages' input, dictation) and to a screen reader: JUCE's TextInputTarget
+// and AccessibilityTextInterface, in Kalibre's words (0197, layer 5). Places
+// count characters; areas are in the view's own place.
+class TextInput
+{
+public:
+    virtual ~TextInput() = default;
+    struct Range
+    {
+        int start = 0, end = 0;
+        int length() const { return end - start; }
+        bool isEmpty() const { return end <= start; }
+        bool operator== (const Range&) const = default;
+    };
+    virtual bool takesTyping() const = 0;   // not read-only: the system's typing comes here (JUCE's isTextInputActive)
+    virtual bool readOnly() const = 0;
+    virtual bool hidesText() const { return false; }   // a password's
+    virtual bool numbersKeyboard() const { return false; }
+    virtual Range chosenText() const = 0;
+    virtual void chooseText (Range) = 0;
+    virtual String textIn (Range) const = 0;
+    virtual void type (const String&) = 0;   // in place of what's chosen, at the caret
+    virtual void setAllText (const String&) = 0;   // a screen reader's
+    virtual int caretIndex() const = 0;
+    virtual int characterCount() const = 0;
+    virtual draw::Rect caretArea (int index) const = 0;
+    virtual int indexAt (draw::Point) const = 0;
+    virtual std::vector<draw::Rect> textAreas (Range) const = 0;
+    virtual void underline (std::vector<Range>) = 0;   // what the system is composing
+};
+
+// The system's clipboard's words (JUCE's SystemClipboard until Kalibre's own
+// windows, layer 6); without one set, a clipboard of Kalibre's own.
+struct Clipboard
+{
+    virtual ~Clipboard() = default;
+    virtual void copyText (const String&) = 0;
+    virtual String text() = 0;
+};
+void setClipboard (Clipboard*);   // the app's; nullptr: Kalibre's own
+Clipboard& clipboard();
 
 } // namespace kf::ui

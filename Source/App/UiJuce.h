@@ -31,6 +31,7 @@ kf::ui::Wheel toKf (const juce::MouseWheelDetails&);
 juce::AccessibilityRole toJuce (kf::ui::Role);
 juce::MouseCursor toJuce (const kf::ui::Cursor&);
 juce::MouseWheelDetails toJuce (const kf::ui::Wheel&);
+inline kf::draw::Point toKf (juce::Point<float> p) { return { p.x, p.y }; }
 inline kf::draw::Rect toKf (juce::Rectangle<float> r) { return { r.getX(), r.getY(), r.getWidth(), r.getHeight() }; }
 inline kf::draw::Rect toKf (juce::Rectangle<int> r) { return { (float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight() }; }
 inline juce::Rectangle<int> toJuce (kf::draw::Rect r)
@@ -116,7 +117,7 @@ inline void place (kf::ui::View& v, juce::Rectangle<int> r) { v.setBounds (toKf 
 
 // A kf::ui::View on screen in a JUCE Component, and its children each in one of
 // their own, made as they're added. The view isn't owned; it outlives this.
-class JuceView : public juce::Component, public juce::TooltipClient, public kf::ui::Peer   // public: componentOf finds it from a view's peer
+class JuceView : public juce::Component, public juce::TooltipClient, public juce::TextInputTarget, public kf::ui::Peer   // public: componentOf finds it from a view's peer
 {
 public:
     explicit JuceView (kf::ui::View&);
@@ -152,6 +153,25 @@ public:
     }
     void focusLost (FocusChangeType) override { view.focusLost(); }
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
+    // Modal (a box typed into), a click elsewhere: what's done then.
+    std::function<void()> whenInputOutside;
+    void inputAttemptWhenModal() override { if (whenInputOutside) whenInputOutside(); }
+
+    // A text box's (kf::ui::TextInput, 0197 layer 5): what the system's typing
+    // (an accent held, other languages' input) asks of it, as JUCE's TextEditor.
+    kf::ui::TextInput* textInput() const { return dynamic_cast<kf::ui::TextInput*> (&view); }
+    bool isTextInputActive() const override { auto* t = textInput(); return t != nullptr && t->takesTyping(); }
+    juce::Range<int> getHighlightedRegion() const override;
+    void setHighlightedRegion (const juce::Range<int>&) override;
+    void setTemporaryUnderlining (const juce::Array<juce::Range<int>>&) override;
+    juce::String getTextInRange (const juce::Range<int>&) const override;
+    void insertTextAtCaret (const juce::String&) override;
+    int getCaretPosition() const override;
+    juce::Rectangle<int> getCaretRectangleForCharIndex (int) const override;
+    int getTotalNumChars() const override;
+    int getCharIndexForPoint (juce::Point<int>) const override;
+    juce::RectangleList<int> getTextBounds (juce::Range<int>) const override;
+    VirtualKeyboardType getKeyboardType() override;
 
 private:
     std::vector<std::unique_ptr<JuceView>> kids;
@@ -185,11 +205,16 @@ private:
     void valueSaid() override;
     void rowsChosenSaid() override;
     void structureSaid() override;
+    void textSaid() override;
+    void textChosenSaid() override;
+    void typingChanged() override;
+    void endComposing() override;
     void startDrag (const kf::String&, const std::vector<const kf::ui::View*>&, kf::draw::Point grabbedAt) override;
     std::unique_ptr<juce::VBlankAttachment> vblank;
-    // A box typed into (a slider's value): JUCE's Label's own editor until layer 5.
+    // A box typed into over it (a slider's value, a track's name): Kalibre's own (layer 5).
     struct TypingBox;
     std::unique_ptr<TypingBox> typingBox;
+    void finishTyping (bool discard);
 };
 // A view and its carrier in one, for a JUCE parent that holds its children by
 // value while the views move across a file at a time: `Carried<MetersView>

@@ -1169,10 +1169,45 @@ draw::Rect Label::textArea() const
              (float) (getWidth() - border.left - border.right), (float) (getHeight() - border.top - border.bottom) };
 }
 
+bool Label::isBeingEdited() const { return peer() != nullptr && peer()->typing(); }
+
+void Label::showEditor()
+{
+    if (peer() == nullptr || isBeingEdited()) return;
+    TextEditStyle style;
+    style.font = font;
+    peer()->startTyping (words, style, [watch = alive, this] (const String& t)
+    {
+        if (! *watch) return;
+        setText (t);
+        if (onTextChange) onTextChange();
+    });
+    repaint();
+}
+
+void Label::hideEditor (bool discard)
+{
+    if (isBeingEdited()) peer()->endTyping (discard);
+    repaint();
+}
+
+void Label::mouseUp (const Mouse& m)
+{
+    // JUCE's: a click (not a drag, not held long) on it, when editable by a click.
+    if (editSingle && isEnabled() && hitTest (m.position) && ! (m.movedSinceDown || m.isPopupMenu()))
+        showEditor();
+}
+
+void Label::mouseDoubleClick (const Mouse& m)
+{
+    if (editDouble && isEnabled() && ! m.isPopupMenu()) showEditor();
+}
+
 void Label::paint (draw::Canvas& c)
 {
     if (auto* l = look()) { l->drawLabel (c, *this); return; }
     if (backColour) { c.setColour (*backColour); c.fillRect (localBounds()); }
+    if (isBeingEdited()) return;
     c.setColour (textColour.value_or (draw::Colour (0xff000000u)).withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f));
     c.setFont (font);
     const auto area = textArea();

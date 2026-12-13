@@ -69,6 +69,14 @@ spectrogram = std::move (picture);               // a PictureRef, kept
 g.drawPicture (spectrogram, area.toFloat());      // Pen: stretched to the area
 ```
 
+A line of words laid out (0197 layer 5, for a text box's caret):
+`kf::draw::measurer().layOut (words, font)` gives each character's left edge
+(`LineLayout::carets`, one more than the characters: the last is the line's
+end), the line's width and its ascent and descent. The app sets JUCE's
+shaper (`kal::juceMeasurer()`, `DrawJuce.cpp`), so letters joined, kerned
+or written right to left are where they're drawn; without it (the core
+tests) each character is 0.6 of the font's height.
+
 ## Threads
 
 The message thread, as JUCE's drawing. A `List` may be handed to another
@@ -100,6 +108,7 @@ it and the graphics card's.
 | Every one of KalibreRender's 105 pictures | compared byte for byte with the build before | the pictures | the same (the 10 that move by themselves, the battle pass and a playing step, aside) |
 | Only what's seen is drawn | app test "draw (0196, layer 2): ... only the notes that can be seen" | 20,000 notes drawn | 47 |
 | The heavy views' app tests (tools, window, pictures, piano roll, arrangement, meters) | their tests | pass | pass |
+| A line laid out: where each character's caret goes | app test "ui (0197, layer 5): Kalibre's own text box..." (the caret's rectangle, JUCE's `TextEditor`'s, every step) | `ShapedText` | the same shaper, the same places |
 | A picture stretched to a rectangle | core test "draw (0197, layer 2): a picture is kept by a list, moved, and drawn by the graphics card..."; app test "draw (0197, layer 2): the sample editor..." | `drawImage`, stretched | the card's, its spectrum within 2 of 255 of JUCE's |
 
 ## History
@@ -110,3 +119,5 @@ it and the graphics card's.
   kept in a `List` and in the card's text cache.
 - 13 December 2026: pictures, `Picture` and `drawPicture` (0197, layer 2:
   the sample editor's spectrum; the icons and waveforms to come).
+- 13 December 2026: `Measurer` and `LineLayout` (0197, layer 5: a text
+  box's caret and the words chosen), JUCE's shaper behind them.
