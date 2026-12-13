@@ -868,6 +868,8 @@ struct Com
     T* p = nullptr;
     Com() = default;
     Com (const Com&) = delete;
+    Com (Com&& other) noexcept : p (other.p) { other.p = nullptr; }
+    Com& operator= (const Com&) = delete;
     ~Com() { reset(); }
     void reset() { if (p != nullptr) p->Release(); p = nullptr; }
     T** put() { reset(); return &p; }

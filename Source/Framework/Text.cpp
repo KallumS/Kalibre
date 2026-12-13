@@ -1,4 +1,5 @@
 // kf::String: Kalibre's own text (decision 0194, layer 2 of stage 3). See Text.h and docs/framework/text.md.
+#include <cstdint>
 #include "Text.h"
 
 #include <cmath>
@@ -182,14 +183,17 @@ double readDouble (const U& t)
         bool positive = true;
         if (at (k) == '-') { positive = false; ++k; }
         else if (at (k) == '+') ++k;
-        int e = 0;
+        // JUCE gathers these in an int and lets it overflow, which wraps
+        // round in practice; here the wrapping is done on purpose, in
+        // unsigned arithmetic, so every compiler gives the same.
+        std::uint32_t digits = 0;
         while (at (k) >= '0' && at (k) <= '9')
         {
-            const int d = (int) (at (k) - '0');
-            if (d != 0 || e != 0) e = e * 10 + d;
+            const auto d = (std::uint32_t) (at (k) - '0');
+            if (d != 0 || digits != 0) digits = digits * 10u + d;
             ++k;
         }
-        e = extraExponent + (positive ? e : -e);
+        int e = (int) ((std::uint32_t) extraExponent + (positive ? digits : 0u - digits));
         if (e < 0)
         {
             if (e < std::numeric_limits<double>::min_exponent10 - 1) return negative ? -0.0 : 0.0;

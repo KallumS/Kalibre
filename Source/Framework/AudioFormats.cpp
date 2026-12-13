@@ -798,6 +798,7 @@ std::unique_ptr<Reader> Reader::makeFrom (std::unique_ptr<Source> in, int kinds)
         auto& s = *in;
         s.setPosition (0);
         Metadata m;   // emplace: the first of a name stays, as JUCE's std::map does
+        bool foundSound = false;
 
         if (s.readIntLE() == chunk ("FORM"))
         {
@@ -853,7 +854,7 @@ std::unique_ptr<Reader> Reader::makeFrom (std::unique_ptr<Source> in, int kinds)
                     }
                     else if (type == chunk ("SSND"))
                     {
-                        gotData = true;
+                        gotData = foundSound = true;
                         const auto offset = s.readIntBE();
                         r->dataStart = s.position + 4 + offset;
                         r->lengthInSamples = r->bytesPerFrame > 0 ? std::min (r->lengthInSamples, (long long) length / (long long) r->bytesPerFrame) : 0;
@@ -985,6 +986,13 @@ std::unique_ptr<Reader> Reader::makeFrom (std::unique_ptr<Source> in, int kinds)
 
         if (! m.empty()) m.emplace ("MetaDataSource", "AIFF");
         r->metadata = std::move (m);
+
+        // A damaged file whose sound chunk was never reached: JUCE's reader
+        // opens it all the same but never sets where its sound starts, so it
+        // reads from whatever was in that memory (the file's own header, on
+        // the Mac; the last file's start, on Linux). Kalibre's reads silence.
+        if (! foundSound)
+            r->dataStart = s.total;
 
         if (valid (*r))
         {

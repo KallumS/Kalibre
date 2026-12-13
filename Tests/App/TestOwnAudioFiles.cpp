@@ -264,18 +264,67 @@ std::string samplesDiffer (AudioFormatReader& j, kf::audio::Reader& k, int64 sta
     return {};
 }
 
+// Whether JUCE's AIFF reader reaches the sound chunk, walking the chunks as
+// it does: it stops at a chunk longer than what's left of the file, a
+// version or rate it can't take, or a compression it doesn't know. If it
+// doesn't, it reads from a place it never set (whatever was in that memory),
+// so only what's said about the file can be compared, not what's read.
+bool juceFindsAiffSound (const std::string& b)
+{
+    auto be32 = [&b] (size_t at) { return at + 4 <= b.size() ? ((uint32) (uint8) b[at] << 24) | ((uint32) (uint8) b[at + 1] << 16) | ((uint32) (uint8) b[at + 2] << 8) | (uint32) (uint8) b[at + 3] : 0u; };
+    auto is = [&b] (size_t at, const char* t) { return at + 4 <= b.size() && std::memcmp (b.data() + at, t, 4) == 0; };
+    if (! is (0, "FORM") || ! (is (8, "AIFF") || is (8, "AIFC"))) return false;
+    const int64 end = 8 + (int64) (int32) be32 (4);
+    int64 at = 12;
+    while (at < end && at < (int64) b.size())
+    {
+        const auto length = be32 ((size_t) at + 4);
+        const int64 body = at + 8;
+        if ((int64) length > (int64) b.size() - body) return false;
+        if (is ((size_t) at, "SSND")) return true;
+        if (is ((size_t) at, "FVER") && be32 ((size_t) body) != 0 && be32 ((size_t) body) != 0xa2805140u) return false;
+        if (is ((size_t) at, "COMM"))
+        {
+            const auto byte0 = (uint8) (body + 8 < (int64) b.size() ? b[(size_t) body + 8] : 0);
+            const auto byte1 = (uint8) (body + 9 < (int64) b.size() ? b[(size_t) body + 9] : 0);
+            if ((byte0 & 0x80) != 0 || byte0 <= 0x3F || byte0 > 0x40 || (byte0 == 0x40 && byte1 > 0x1C)) return false;
+            if (length > 18 && ! (is ((size_t) body + 18, "NONE") || is ((size_t) body + 18, "twos") || is ((size_t) body + 18, "sowt")
+                                  || is ((size_t) body + 18, "fl32") || is ((size_t) body + 18, "FL32")))
+                return false;
+        }
+        const int64 chunkEnd = body + length;
+        at = chunkEnd + (chunkEnd & 1);
+    }
+    return false;
+}
+
+// Where JUCE's AIFF reader never reached the sound: Kalibre's reads silence.
+std::string silentWhereNoSound (kf::audio::Reader& k)
+{
+    const int channels = (int) k.numChannels;
+    const int num = (int) jmin<int64> (k.lengthInSamples, 200'000);
+    if (channels <= 0 || num <= 0) return {};
+    std::vector<std::vector<float>> b ((size_t) channels, std::vector<float> ((size_t) num, 7.0f));
+    std::vector<float*> pb;
+    for (auto& c : b) pb.push_back (c.data());
+    k.read (pb.data(), channels, 0, num);
+    for (int c = 0; c < channels; ++c)
+        for (int i = 0; i < num; ++i)
+            if (b[(size_t) c][(size_t) i] != 0.0f)
+                return "no sound chunk, but kf read " + std::to_string (b[(size_t) c][(size_t) i]) + " at frame " + std::to_string (i);
+    return {};
+}
+
 // Everything both readers say about one file; empty when they agree.
 std::string compareReaders (AudioFormatReader* j, kf::audio::Reader* k, bool readAll, const std::string& bytes)
 {
-    if (headerOf (j) != headerOf (k)
-        && ! (j != nullptr && k != nullptr && j->getFormatName() == "AIFF file" && bytes.find ("SSND") == std::string::npos))
+    const bool aiffWithoutSound = j != nullptr && k != nullptr && j->getFormatName() == "AIFF file" && ! juceFindsAiffSound (bytes);
+    if (headerOf (j) != headerOf (k) && ! aiffWithoutSound)
         return "JUCE: " + headerOf (j) + "; kf: " + headerOf (k);
     if (j == nullptr || k == nullptr) return {};
     if (j->getFormatName().toStdString() != k->formatName.toStdString()) return "named " + j->getFormatName().toStdString() + " and " + k->formatName.toStdString();
     if (auto d = differenceIn (metadataOf (*j), metadataOf (*k)); ! d.empty()) return "metadata: " + d;
-    // An AIFF without its sound chunk: JUCE reads from a place it never set,
-    // so only what's said about it is compared, not what's read.
-    if (j->getFormatName() == "AIFF file" && bytes.find ("SSND") == std::string::npos) return {};
+    if (aiffWithoutSound) return silentWhereNoSound (*k);
     const auto length = j->lengthInSamples;
     if (readAll && length > 0 && length < 20'000'000)
         if (auto d = samplesDiffer (*j, *k, 0, (int) length); ! d.empty()) return d;
@@ -683,7 +732,7 @@ TEST ("audio files (0195, layer 3): every WAV and AIFF read from the file mapped
 
         auto d = compareReaders (j.get(), k.get(), true, bytesOf (m.file));
         if (d.empty() && j != nullptr && k != nullptr && j->lengthInSamples > 0 && j->lengthInSamples < 20'000'000
-            && (j->getFormatName() != "AIFF file" || bytesOf (m.file).find ("SSND") != std::string::npos))
+            && (j->getFormatName() != "AIFF file" || juceFindsAiffSound (bytesOf (m.file))))
             d = levelsDiffer (*j, *k);
         if (! d.empty() && ++mismatched <= 20) std::printf ("    %s: %s\n", m.file.getFileName().toRawUTF8(), d.c_str());
 

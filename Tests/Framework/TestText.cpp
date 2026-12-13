@@ -77,6 +77,23 @@ TEST ("text: JUCE's calls, by hand")
     CHECK_EQ (s (String (-7)), std::string ("-7"));
 }
 
+TEST ("text: an exponent too long for an int wraps round as JUCE's does, the same on every system")
+{
+    // JUCE's readDoubleValue gathers an exponent's digits in an int and lets
+    // it overflow, which C++ leaves undefined: each compiler may do as it
+    // likes. In practice it wraps round, modulo 2^32, and JUCE's JSON reader
+    // has given that on Linux's GCC (where Kalibre's copy gave something
+    // else). So Kalibre wraps on purpose, in arithmetic C++ defines.
+    CHECK_EQ (String ("1e4294967297").getDoubleValue(), 10.0);       // 2^32 + 1 wraps to 1
+    CHECK_EQ (String ("2e4294967296").getDoubleValue(), 2.0);        // 2^32 wraps to 0
+    CHECK_EQ (String ("3e2147483648").getDoubleValue(), 0.0);        // 2^31 wraps below zero
+    const auto negative = String ("-35821693E3360636690").getDoubleValue();
+    CHECK_EQ (negative, 0.0);
+    CHECK (std::signbit (negative));
+    CHECK_EQ (String ("5e-4294967295").getDoubleValue(), 50.0);      // -(2^32 - 1) wraps to 1
+    CHECK_EQ (String ("7e-2147483648").getDoubleValue(), 0.0);       // -(2^31) stays below zero
+}
+
 TEST ("text: natural order puts Track 2 before Track 10, and ignores case unless asked")
 {
     CHECK (String ("Track 2").compareNatural ("Track 10") < 0);

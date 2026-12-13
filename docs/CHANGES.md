@@ -9,6 +9,19 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 13 December 2026
+
+- CI's builds, which had failed on every system since stage 4's layer 2:
+  Windows builds again (the Windows Media reader's helper couldn't be
+  returned from a function); Kalibre's own AIFF reader reads silence from a
+  damaged AIFF whose sound chunk it never reaches, instead of the file's
+  own header bytes (JUCE's reads from a place it never set, whatever was in
+  that memory, which is why Linux's results differed from the Mac's); and
+  a number in a JSON or text file with an exponent too long for an int is
+  read as JUCE's code reads it in practice, the same on every system (it
+  had been left to each compiler). Windows' tag test now prints what it
+  wrote and read when it fails, to find why only Windows loses them.
+
 ## 12 December 2026
 
 - Kalibre's own audio files (stage 4, layer 5): MP3, M4A, Apple Lossless,
