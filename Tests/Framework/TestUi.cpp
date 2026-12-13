@@ -9,6 +9,7 @@
 #include "TextBox.h"
 #include "Ui.h"
 
+#include <chrono>
 #include <limits>
 
 using namespace kf;
@@ -485,13 +486,18 @@ TEST ("ui (0197, layer 4): a scroll bar held beside its thumb goes a page at onc
     Mouse m;
     m.mods = Modifiers (Modifiers::leftButton);
     m.position = { 5, 190 };   // below the thumb
+    const auto downAt = std::chrono::steady_clock::now();
     bar.mouseDown (m);
     CHECK_EQ (bar.getCurrentRangeStart(), 100.0);   // a page at once
     messages::runDispatchLoopUntil (300);
     CHECK_EQ (bar.getCurrentRangeStart(), 100.0);   // not yet again
-    messages::runDispatchLoopUntil (300);           // 600 ms: 400, then 40 ms apart
+    // Then after 400 ms, and every 40: three more pages by about 480 ms. Waited
+    // for, not counted at a set time: CI's busy Mac fires timers late.
+    for (int i = 0; i < 150 && bar.getCurrentRangeStart() < 400.0; ++i) messages::runDispatchLoopUntil (20);
+    const auto took = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - downAt).count();
     const double after = bar.getCurrentRangeStart();
-    CHECK (after >= 400.0 && after <= 700.0);
+    CHECK (after >= 400.0);
+    CHECK (took >= 400.0);   // never before JUCE's 400 ms
     bar.mouseUp (m);
     messages::runDispatchLoopUntil (200);
     CHECK_EQ (bar.getCurrentRangeStart(), after);   // let go: no more
@@ -720,4 +726,37 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own answers once, wi
     v.onAnswer = [&] (int r) { got = r; };
     q.closer() (7);
     CHECK_EQ (got, 7);
+}
+
+// A knob's angles as JUCE's Slider has them (pi * 1.2f in floats): worked out in
+// doubles they differed in the last bit, and on Windows and Linux a pan knob at
+// its centre drew no dot where JUCE's drew one (CI, 13 December).
+TEST ("ui (0197, layer 4): a knob turns through JUCE's angles, to the bit")
+{
+    using namespace kf::ui;
+    struct Angles : Look
+    {
+        float start = 0, end = 0;
+        void drawButton (kf::draw::Canvas&, const Button&, bool, bool) override {}
+        float buttonWidth (const Button&, float h) override { return h; }
+        void drawTickBox (kf::draw::Canvas&, const TickBox&, bool, bool) override {}
+        void drawLinearSlider (kf::draw::Canvas&, const Slider&, kf::draw::Rect, float) override {}
+        void drawRotarySlider (kf::draw::Canvas&, const Slider&, kf::draw::Rect, float, float s, float e) override { start = s; end = e; }
+        void drawSliderValue (kf::draw::Canvas&, const Slider&, kf::draw::Rect, const kf::String&) override {}
+        TextEditStyle sliderTyping (const Slider&) override { return {}; }
+        void drawComboBox (kf::draw::Canvas&, const ComboBox&, bool) override {}
+        void drawComboBoxText (kf::draw::Canvas&, const ComboBox&, kf::draw::Rect, const kf::String&, bool) override {}
+        void drawLabel (kf::draw::Canvas&, const Label&) override {}
+        void drawScrollbar (kf::draw::Canvas&, const ScrollBar&, kf::draw::Rect, bool, int, int, bool, bool) override {}
+    } angles;
+    auto* before = look();
+    setLook (&angles);
+    Slider knob (Slider::Style::rotaryHorizontalVerticalDrag, Slider::TextBox::none);
+    knob.setBounds ({ 0, 0, 40, 40 });
+    kf::draw::List drawn;
+    knob.paint (drawn);
+    setLook (before);
+    const float pi = 3.14159265358979323846f;   // JUCE's MathConstants<float>::pi
+    CHECK (angles.start == pi * 1.2f);
+    CHECK (angles.end == pi * 2.8f);
 }

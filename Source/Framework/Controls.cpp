@@ -392,8 +392,9 @@ struct Slider::DragNote
     std::shared_ptr<bool> watch;
 };
 
+// The knob's angles worked out as JUCE's (MathConstants<float>::pi * 1.2f), to the bit.
 Slider::Slider (Style s, TextBox t)
-    : style (s), boxPlace (t), startAngle ((float) (pi * 1.2)), endAngle ((float) (pi * 2.8)), alive (std::make_shared<bool> (true))
+    : style (s), boxPlace (t), startAngle ((float) pi * 1.2f), endAngle ((float) pi * 2.8f), alive (std::make_shared<bool> (true))
 {
     setWantsKeyboardFocus (false);
     makeBox();
@@ -2255,8 +2256,9 @@ bool ListBox::keyPressed (const Key& key)
     {
         if (model != nullptr) model->deleteKeyPressed (lastRowSelected);
     }
-    else if (multipleSelection && (c == 'A' || c == 'a') && key.modifiers().isCommandDown()
-             && ! key.modifiers().isShiftDown() && ! key.modifiers().isAltDown() && ! key.modifiers().isCtrlDown())
+    // Command-A alone, as JUCE's KeyPress ('a', commandModifier): Ctrl-A on Windows and Linux,
+    // where Command is Ctrl (asking for Command and no Ctrl there missed it).
+    else if (multipleSelection && (c == 'A' || c == 'a') && (key.modifiers().flags & Modifiers::allKeys) == Modifiers::command)
     {
         selectRangeOfRows (0, std::numeric_limits<int>::max());
     }

@@ -1351,7 +1351,8 @@ struct ComboRig
     }
     void waitForMenu (bool shown)
     {
-        for (int i = 0; i < 25 && (menuWindow() != nullptr) != shown; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        // Up to 3 s: on CI's Windows, JUCE's first menu in a list took longer than half a second to show.
+        for (int i = 0; i < 150 && (menuWindow() != nullptr) != shown; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
         settle();
     }
     void chooseFromMenu (Component& comp, StringArray& log, int downs, bool escape)

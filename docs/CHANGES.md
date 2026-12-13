@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Windows and Linux: Ctrl-A in a list where several can be chosen (the
+  browser's, the Plug-in Manager's) chooses every row again, as before
+  layer 4; a pan knob at its centre shows its dot again. Two tests made to
+  wait for CI's slower machines (a scroll bar's repeat, a list's menu).
 - Every question Kalibre asks (Save the changes?, Rename the Section, the
   Export and Import windows, Split at Transients, the export queue) is in
   Kalibre's own question window now, in place of JUCE's: laid out to the
