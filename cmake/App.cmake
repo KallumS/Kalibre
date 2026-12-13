@@ -28,11 +28,24 @@ FetchContent_MakeAvailable(juce)
 # made "kf_..." (Source/Framework/codecs/CodecNames.h, tools/codec_names.py),
 # so it and JUCE's copy can be in one program. Only the app build has them
 # (the core build fetches nothing); kf::audio reads FLAC and Ogg with them.
+# minimp3 (CC0), a small MP3 frame decoder, downloaded with the musician's
+# yes (12 December): MP3 where the system has no decoder of its own that
+# JUCE uses (Linux, and Windows, where JUCE reads MP3 itself). Pinned to one
+# commit; only minimp3.h, the decoder, is built (codecs/KfMp3.c).
+FetchContent_Declare(minimp3
+    GIT_REPOSITORY https://github.com/lieff/minimp3.git
+    GIT_TAG        4d4fc5c9cf7446eab24f14dde6e322891dc82135)
+FetchContent_GetProperties(minimp3)
+if(NOT minimp3_POPULATED)
+    FetchContent_Populate(minimp3)
+endif()
+
 add_library(KalibreCodecs STATIC
     Source/Framework/codecs/KfFlac.c
     Source/Framework/codecs/KfOgg.c
-    Source/Framework/codecs/KfVorbis.cpp)
-target_include_directories(KalibreCodecs PRIVATE Source/Framework/codecs ${juce_SOURCE_DIR}/modules)
+    Source/Framework/codecs/KfVorbis.cpp
+    Source/Framework/codecs/KfMp3.c)
+target_include_directories(KalibreCodecs PRIVATE Source/Framework/codecs ${juce_SOURCE_DIR}/modules ${minimp3_SOURCE_DIR})
 target_compile_features(KalibreCodecs PRIVATE cxx_std_20)
 set_target_properties(KalibreCodecs PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
@@ -40,9 +53,11 @@ if(MSVC)
 else()
     target_compile_options(KalibreCodecs PRIVATE -w)
 endif()
-target_sources(KalibreFramework PRIVATE Source/Framework/AudioCodecs.cpp)
+target_sources(KalibreFramework PRIVATE Source/Framework/AudioCodecs.cpp Source/Framework/AudioMp3.cpp)
 set_source_files_properties(Source/Framework/AudioCodecs.cpp PROPERTIES
     INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${juce_SOURCE_DIR}/modules/juce_audio_formats/codecs")
+set_source_files_properties(Source/Framework/AudioMp3.cpp PROPERTIES
+    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${minimp3_SOURCE_DIR}")
 target_compile_definitions(KalibreFramework PUBLIC KF_AUDIO_CODECS=1)
 target_link_libraries(KalibreFramework PUBLIC KalibreCodecs)
 

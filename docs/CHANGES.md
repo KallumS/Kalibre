@@ -11,6 +11,15 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Kalibre's own MP3 reader, for where JUCE reads MP3 with a decoder of its
+  own (Linux, and Windows): it finds the frames as JUCE's does, so every
+  file has the same length and every sample is in its place, and decodes
+  them with minimp3 (a small free decoder, downloaded with the musician's
+  yes), following JUCE's decoder where the two differ. Proved against
+  JUCE's on 98 MP3s at every rate, 504 made up and damaged, and 300 real
+  MP3s from the sample drive, all the same to within a millionth in real
+  music; a third faster. Not used by any file yet (stage 4, layer 6 makes
+  it the default) (0195, layer 5).
 - CI's builds, which had failed on every system since stage 4's layer 2:
   Windows builds again (the Windows Media reader's helper couldn't be
   returned from a function); Kalibre's own AIFF reader reads silence from a

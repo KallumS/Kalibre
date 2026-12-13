@@ -77,6 +77,15 @@ public:
     // fromBytes(), which keep to what Kalibre's own code reads; layer 6
     // chooses as JUCE's AudioFormatManager does. nullptr where the system
     // has no decoder (Linux: hasSystemDecoder()).
+    // MP3 by Kalibre's own reader, as JUCE's MP3AudioFormat reads it (the
+    // second half of layer 5): JUCE's way of finding frames, so the same
+    // length and every sample at the same place, each frame decoded by
+    // minimp3, which agrees with JUCE's decoder to within the last bits of
+    // a float. Where JUCE reads MP3 itself: Linux, and Windows (before
+    // Windows Media). Only in the app's build (hasCodecs()). "MP3 file".
+    static std::unique_ptr<Reader> openMp3 (const File& file);
+    static std::unique_ptr<Reader> mp3FromBytes (std::string bytes);
+
     static std::unique_ptr<Reader> openSystem (const File& file);
     static std::unique_ptr<Reader> systemFromBytes (std::string bytes);
     static bool hasSystemDecoder() noexcept;
@@ -106,7 +115,7 @@ public:
     void readMaxLevels (long long startSample, long long numSamples, Levels* results, int numChannelsToRead);
 
     struct Source;   // where the bytes come from: a file, memory, or a mapped file
-    struct Codec;    // a decoder: FLAC or Ogg (AudioCodecs.cpp), the system's (AudioSystem.cpp)
+    struct Codec;    // a decoder: FLAC or Ogg (AudioCodecs.cpp), MP3 (AudioMp3.cpp), the system's (AudioSystem.cpp)
 
 private:
     Reader();
@@ -115,6 +124,7 @@ private:
     static std::unique_ptr<Reader> makeFlac (std::unique_ptr<Source>);   // AudioCodecs.cpp, or nullptr
     static std::unique_ptr<Reader> makeOgg (std::unique_ptr<Source>);
     static std::unique_ptr<Reader> makeSystem (std::unique_ptr<Source>);   // AudioSystem.cpp
+    static std::unique_ptr<Reader> makeMp3 (std::unique_ptr<Source>);      // AudioMp3.cpp, or nullptr
     bool readDecoded (float* const* dest, int numDestChannels, long long startSample, int numSamples, bool fillLeftover);
 
     // The frames from one sample on, from the map where they're all there,

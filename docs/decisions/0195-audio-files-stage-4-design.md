@@ -171,4 +171,29 @@ reads nothing from disk (samples are read before they're played, as now).
     order, and tries the next when one refuses: on the Mac a damaged
     `.wav` JUCE's WAV reader refuses goes on to Core Audio, which may read
     it. Layer 6 has to choose the same way, not by `open`'s first bytes.
+- Layer 5, its second half (13 December): MP3 by Kalibre's own reader
+  (`Reader::openMp3`, `AudioMp3.cpp`), for where JUCE uses its own
+  `MP3AudioFormat` (Linux, Windows), with the musician's yes to download
+  minimp3 (CC0, at a fixed commit). JUCE's `MP3Reader` and `MP3Stream`
+  are followed step for step to find the frames, so lengths and places are
+  the same; minimp3 decodes each frame, with JUCE's decoder's ways copied
+  where they differ (`codecs/KfMp3.c`). Proved against JUCE's reader: 98
+  MP3s of every rate from shine, Kalibre's own encoder (worst difference 0.0000036), 504 made up by chance
+  with junk, false headers and damage (worst 0.00054), and 300 real MP3s
+  from the sample drive (worst 0.0000013); a third faster than JUCE's.
+  Found on the way:
+  - JUCE's decoder windows each granule's tail with its own block's
+    window, as the standard does; minimp3 with the next block's, the same
+    only while block types come in an encoder's order. Kalibre's keeps the
+    tails windowed, as JUCE's.
+  - JUCE's short blocks leave out the third window when working out how
+    many subbands to turn into sound (`jmax (max[0], max[1], max[3])`,
+    where `max[2]` belongs): where the third window reaches highest, its
+    top is silent. 11 of the 300 real MP3s have such a block; Kalibre's
+    does the same, so they read the same.
+  - JUCE's layer 1 reader reads 16 bits at a time, so samples longer than
+    9 bits lose their lowest bits: kept as a deliberate difference
+    (Kalibre's reads them whole), below -60 dB.
+  - A file of only a Xing frame opens in JUCE's with no channels and
+    crashes when read; Kalibre's refuses it.
 

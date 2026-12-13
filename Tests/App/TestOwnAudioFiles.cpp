@@ -1373,3 +1373,560 @@ TEST ("audio files (0195, layer 5): a folder of real music, when one is given, r
     CHECK_EQ (mismatched, 0);
    #endif
 }
+
+// Layer 5, its second half: MP3 by Kalibre's own reader (minimp3 decoding
+// frames found as JUCE finds them), against JUCE's own MP3 decoder
+// (MP3AudioFormat, which JUCE uses on Linux and, before Windows Media, on
+// Windows), on every system. Two decoders never agree to the last bit, so
+// samples are compared within a tolerance; lengths and places exactly.
+extern "C"
+{
+ #include <layer3.h>
+}
+
+namespace
+{
+// How near two MP3 decoders' floats must be: 1/1024 of full scale (-60 dB),
+// or of the sample where it's louder than full scale (damaged frames can
+// decode to thousands). minimp3 and JUCE's decoder, given the same bits,
+// agree to about 1/250000 in real encoders' files and real music; the most
+// seen in made-up ones is about 1/2000, from false layer 1 headers in their
+// damaged bytes, where JUCE's reader drops a long sample's lowest bits and
+// Kalibre's doesn't (audio-files.md). A sample in the wrong place, a frame
+// missing or decoded another way differs by far more.
+constexpr float mp3Tolerance = 1.0f / 1024.0f;
+
+// MP3 by shine (Kalibre's own encoder, the one MP3 export uses), at any rate
+// it takes: MPEG 1 (32 to 48 kHz), MPEG 2 (16 to 24 kHz) and MPEG 2.5 (8 to
+// 12 kHz), mono or stereo. Empty when shine won't take the rate and bitrate.
+std::string shineMp3 (const AudioBuffer<float>& audio, int rate, int kbps, bool mono)
+{
+    if (shine_check_config (rate, kbps) < 0) return {};
+    shine_config_t config {};
+    shine_set_config_mpeg_defaults (&config.mpeg);
+    config.wave.channels = mono ? PCM_MONO : PCM_STEREO;
+    config.wave.samplerate = rate;
+    config.mpeg.mode = mono ? MONO : JOINT_STEREO;
+    config.mpeg.bitr = kbps;
+    shine_t encoder = shine_initialise (&config);
+    if (! encoder) return {};
+    std::string out;
+    const int perPass = shine_samples_per_pass (encoder);
+    std::vector<int16_t> left ((size_t) perPass), right ((size_t) perPass);
+    for (int pos = 0; pos < audio.getNumSamples(); pos += perPass)
+    {
+        for (int i = 0; i < perPass; ++i)
+        {
+            const int at = pos + i;
+            auto sample = [&] (int ch) { return at < audio.getNumSamples() ? (int16_t) roundToInt (jlimit (-1.0f, 1.0f, audio.getSample (jmin (ch, audio.getNumChannels() - 1), at)) * 32767.0f) : (int16_t) 0; };
+            left[(size_t) i] = sample (0);
+            right[(size_t) i] = sample (1);
+        }
+        int16_t* channels[2] { left.data(), right.data() };
+        int written = 0;
+        if (auto* data = shine_encode_buffer (encoder, channels, &written); data && written > 0) out.append ((const char*) data, (size_t) written);
+    }
+    int written = 0;
+    if (auto* data = shine_flush (encoder, &written); data && written > 0) out.append ((const char*) data, (size_t) written);
+    shine_close (encoder);
+    return out;
+}
+
+// The bitrates shine takes at a rate: MPEG 1's or MPEG 2's (and 2.5's).
+std::vector<int> shineBitrates (int rate)
+{
+    if (rate >= 32000) return { 32, 64, 128, 192, 320 };
+    return { 8, 16, 32, 64, 128, 160 };
+}
+
+// Where each layer 3 frame starts in a clean stream (shine's, after any tag).
+std::vector<size_t> frameStarts (const std::string& b, size_t from)
+{
+    static const int kbps[2][16] = { { 0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0 },
+                                     { 0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0 } };
+    static const int rates[4][3] = { { 11025, 12000, 8000 }, { 0, 0, 0 }, { 22050, 24000, 16000 }, { 44100, 48000, 32000 } };
+    std::vector<size_t> starts;
+    for (size_t p = from; p + 4 <= b.size();)
+    {
+        const auto h1 = (uint8) b[p + 1], h2 = (uint8) b[p + 2];
+        if ((uint8) b[p] != 0xff || (h1 & 0xe0) != 0xe0) break;
+        const int version = (h1 >> 3) & 3, mpeg1 = version == 3 ? 1 : 0;
+        const int rate = rates[version][(h2 >> 2) & 3], rateKbps = kbps[mpeg1][h2 >> 4];
+        if (rate == 0 || rateKbps == 0) break;
+        const int size = (mpeg1 ? 144000 : 72000) * rateKbps / rate + ((h2 >> 1) & 1);
+        starts.push_back (p);
+        p += (size_t) size;
+    }
+    return starts;
+}
+
+// Whether every frame is as long as its header says, to the end of the
+// file (the last may be cut short). shine, at some rates and bitrates
+// (mono at its highest; 32 kHz at 192 kbps), writes frames longer or
+// shorter than their headers say: JUCE then finds frames inside others and
+// decodes them, as minimp3 won't, so such a file isn't one to compare
+// decoders by.
+bool wellFormed (const std::string& b)
+{
+    const auto starts = frameStarts (b, 0);
+    if (starts.empty()) return false;
+    const auto last = starts.back();
+    const auto next = frameStarts (b.substr (last), 0);
+    if (next.size() != 1) return false;
+    const auto h2 = (uint8) b[last + 2], h1 = (uint8) b[last + 1];
+    static const int kbps[2][16] = { { 0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0 },
+                                     { 0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0 } };
+    static const int rates[4][3] = { { 11025, 12000, 8000 }, { 0, 0, 0 }, { 22050, 24000, 16000 }, { 44100, 48000, 32000 } };
+    const int version = (h1 >> 3) & 3, mpeg1 = version == 3 ? 1 : 0;
+    const int size = (mpeg1 ? 144000 : 72000) * kbps[mpeg1][h2 >> 4] / rates[version][(h2 >> 2) & 3] + ((h2 >> 1) & 1);
+    return last + (size_t) size + 8 >= b.size();   // the last frame reaches the end, or nearly (shine's last is a few bytes shy)
+}
+
+// An ID3v2 tag of some length: what JUCE steps over, or (broken) not.
+std::string id3Tag (std::mt19937& rng, bool broken)
+{
+    const int length = 10 + (int) (rng() % 3000);
+    std::string t = "ID3";
+    t += (char) 3;
+    t += (char) 0;
+    t += (char) 0;
+    for (int shift : { 21, 14, 7, 0 }) t += (char) ((length >> shift) & 0x7f);
+    if (broken) t[6] = (char) 0x80;
+    for (int i = 0; i < length; ++i) t += (char) (rng() % 0x7f);   // never 0xff, so never a frame's start
+    return t;
+}
+
+// A Xing or Info frame made from a frame's header: what LAME puts first,
+// with the count of frames (true, wrong or missing).
+std::string vbrFrame (const std::string& b, size_t at, std::mt19937& rng, int frames)
+{
+    std::string f = b.substr (at, 4);
+    const auto h1 = (uint8) f[1], h3 = (uint8) f[3];
+    const bool mpeg1 = ((h1 >> 3) & 1) != 0, mono = ((h3 >> 6) & 3) == 3;
+    const int offset = mpeg1 ? (mono ? 21 : 36) : (mono ? 13 : 21);
+    const auto starts = frameStarts (b, at);
+    const size_t size = starts.size() > 1 ? starts[1] - starts[0] : 104;
+    f.resize (std::max<size_t> (size, (size_t) offset + 16), '\0');
+    std::memcpy (f.data() + offset, rng() % 2 ? "Xing" : "Info", 4);
+    // Always with its count of frames: without one, JUCE reads a count it
+    // never set (whatever was in memory), which nothing can match.
+    f[(size_t) offset + 7] = 1;
+    for (int i = 0; i < 4; ++i) f[(size_t) offset + 8 + (size_t) i] = (char) ((frames >> (24 - 8 * i)) & 0xff);
+    return f;
+}
+
+// Layer 1 or 2 frames, which nothing Kalibre has writes: headers of every
+// kind JUCE reads; layer 1 frames with sound by chance, written bit by bit
+// within each frame's bits (allocations, scale factors, samples), layer 2
+// frames silent (every allocation 0). Valid frames only: a frame asking for
+// more bits than it has is refused by minimp3 and read past its end by JUCE.
+std::string layer12Frames (std::mt19937& rng)
+{
+    const int layer = 1 + (int) (rng() % 2);
+    const int version = (int) (rng() % 3);   // 0 MPEG 2.5, 1 MPEG 2, 2 MPEG 1
+    const int versionBits[] = { 0, 2, 3 };
+    const int sr = (int) (rng() % 3), bitrate = 1 + (int) (rng() % 14);
+    const int modes[] = { 0, 2, 3 };   // stereo, dual channel, mono (no joint stereo's shared bands)
+    const int mode = modes[rng() % 3];
+    const int channels = mode == 3 ? 1 : 2;
+    const bool crc = rng() % 2 == 0;
+    static const int l1[2][15] = { { 0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256 },
+                                   { 0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448 } };
+    static const int l2[2][15] = { { 0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160 },
+                                   { 0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384 } };
+    static const int rates[3][3] = { { 11025, 12000, 8000 }, { 22050, 24000, 16000 }, { 44100, 48000, 32000 } };
+    const int mpeg1 = version == 2 ? 1 : 0, rate = rates[version][sr];
+    std::string out;
+    const int count = 5 + (int) (rng() % 120);
+    for (int n = 0; n < count; ++n)
+    {
+        const int padding = (int) (rng() % 2);
+        const int size = layer == 1 ? ((l1[mpeg1][bitrate] * 12000) / rate + padding) * 4
+                                    : (l2[mpeg1][bitrate] * 144000) / rate + padding;
+        std::string f ((size_t) size, '\0');
+        f[0] = (char) 0xff;
+        f[1] = (char) (0xe0 | (versionBits[version] << 3) | ((4 - layer) << 1) | (crc ? 0 : 1));
+        f[2] = (char) ((bitrate << 4) | (sr << 2) | (padding << 1));
+        f[3] = (char) (mode << 6);
+        if (layer == 1)
+        {
+            int bit = (crc ? 6 : 4) * 8;
+            const int budget = size * 8;
+            auto put = [&f, &bit] (uint32 v, int bits)
+            {
+                for (int i = bits; --i >= 0; ++bit)
+                    if ((v >> i) & 1) f[(size_t) (bit >> 3)] = (char) ((uint8) f[(size_t) (bit >> 3)] | (0x80 >> (bit & 7)));
+            };
+            int alloc[32][2] {};
+            int needed = bit + 32 * channels * 4;
+            for (int sb = 0; sb < 32; ++sb)
+                for (int ch = 0; ch < channels; ++ch)
+                {
+                    // Up to 9 bits a sample: JUCE's layer 1 reader looks
+                    // through a 16-bit window, so a longer sample that starts
+                    // late in a byte loses its lowest bits there (Kalibre's
+                    // reads them; the test after this one shows that).
+                    const int a = rng() % 3 == 0 ? 1 + (int) (rng() % 8) : 0;
+                    if (a > 0 && needed + 6 + 12 * (a + 1) <= budget) { alloc[sb][ch] = a; needed += 6 + 12 * (a + 1); }
+                }
+            for (int sb = 0; sb < 32; ++sb)
+                for (int ch = 0; ch < channels; ++ch) put ((uint32) alloc[sb][ch], 4);
+            for (int sb = 0; sb < 32; ++sb)
+                for (int ch = 0; ch < channels; ++ch)
+                    if (alloc[sb][ch] > 0) put (rng() % 63, 6);
+            for (int s = 0; s < 12; ++s)
+                for (int sb = 0; sb < 32; ++sb)
+                    for (int ch = 0; ch < channels; ++ch)
+                        if (const int nb = alloc[sb][ch] + 1; alloc[sb][ch] > 0)
+                            put ((uint32) (rng() % ((1u << nb) - 1)), nb);   // never all ones, which isn't a sample
+        }
+        out += f;
+    }
+    return out;
+}
+
+// One MP3 made up by chance from shine's: a tag or not (whole or broken), a
+// Xing frame or not, bytes between frames, a second stream of another kind
+// after it, a free-format frame in the middle, cut short; or layer 1 or 2.
+struct MadeUpMp3 { std::string bytes; bool cut = false; };
+
+MadeUpMp3 madeUpMp3 (std::mt19937& rng)
+{
+    auto pick = [&rng] (int n) { return (int) (rng() % (uint32) n); };
+    MadeUpMp3 m;
+    if (pick (8) == 0)
+    {
+        m.bytes = layer12Frames (rng);
+    }
+    else
+    {
+        const int rates[] = { 8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000 };
+        auto stream = [&] (int rate)
+        {
+            const auto rates2 = shineBitrates (rate);
+            const bool mono = pick (2) == 0;
+            const auto audio = sound (mono ? 1 : 2, 200 + pick (rate * 2), rate, rng);
+            auto bytes = shineMp3 (audio, rate, rates2[(size_t) pick ((int) rates2.size())], mono);
+            return wellFormed (bytes) ? bytes : std::string();
+        };
+        const int rate = rates[pick (9)];
+        auto body = stream (rate);
+        if (body.empty()) return m;
+        auto starts = frameStarts (body, 0);
+
+        if (pick (3) == 0 && starts.size() > 3)   // bytes between frames (never 0xff)
+        {
+            for (int k = 1 + pick (3); --k >= 0;)
+            {
+                const auto at = starts[(size_t) (1 + pick ((int) starts.size() - 1))];
+                // Only before a frame that doesn't reach back into the frames
+                // before it: JUCE would take the stray bytes as its bit
+                // reservoir, and both decoders decode nonsense there.
+                const bool mpeg1 = ((uint8) body[at + 1] & 8) != 0;
+                const bool crc = ((uint8) body[at + 1] & 1) == 0;
+                const auto side = at + (crc ? 6u : 4u);
+                const int mainDataBegin = mpeg1 ? (((uint8) body[side] << 1) | ((uint8) body[side + 1] >> 7)) : (uint8) body[side];
+                if (mainDataBegin != 0) continue;
+                std::string junk ((size_t) (1 + pick (pick (4) == 0 ? 3000 : 40)), '\0');
+                for (auto& c : junk) c = (char) pick (0xff);
+                body.insert (at, junk);
+                starts = frameStarts (body, 0);   // only up to the junk now; enough for the next
+                if (starts.size() < 3) break;
+            }
+        }
+        if (pick (6) == 0)   // a second stream of another kind after it
+            body += stream (rates[pick (9)]);
+        if (frameStarts (body, 0).empty()) return m;
+        if (pick (10) == 0 && starts.size() > 4)   // a free-format frame: JUCE stops there
+            body[starts[starts.size() / 2] + 2] = (char) ((uint8) body[starts[starts.size() / 2] + 2] & 0x0f);
+        if (pick (3) == 0)
+            body = vbrFrame (body, 0, rng, pick (4) == 0 ? pick (1000) : (int) starts.size()) + body;
+        m.bytes = body;
+    }
+    if (pick (3) == 0) m.bytes = id3Tag (rng, pick (5) == 0) + m.bytes;
+    if (pick (4) == 0 && m.bytes.size() > 8)
+    {
+        m.bytes.resize ((size_t) pick ((int) m.bytes.size()));
+        m.cut = true;
+    }
+    return m;
+}
+
+// The same stretch read by both, within the tolerance; the largest
+// difference within it kept. One exception: a frame the file doesn't hold
+// all of (cut short; shine's last frame is a few bytes shy too) is decoded
+// from what JUCE's buffer held before, by both: two decoders don't agree on
+// such bits. So near where JUCE's sound stops for good (a frame either
+// side), they may differ by more, and a read reaching there may run out on
+// one side only.
+struct Closeness { float worst = 0; int64 endFrom = -1, endTo = -1; bool usedEnd = false; int filesUsingEnd = 0; };
+
+std::string closeEnough (AudioFormatReader& j, kf::audio::Reader& k, int64 start, int num, Closeness& c)
+{
+    const int channels = (int) j.numChannels + 1;
+    std::vector<std::vector<float>> a ((size_t) channels, std::vector<float> ((size_t) num, 7.0f));
+    std::vector<std::vector<float>> b ((size_t) channels, std::vector<float> ((size_t) num, 7.0f));
+    std::vector<float*> pa, pb;
+    for (int ch = 0; ch < channels; ++ch) { pa.push_back (a[(size_t) ch].data()); pb.push_back (b[(size_t) ch].data()); }
+    const bool okA = j.read (pa.data(), channels, start, num);
+    const bool okB = k.read (pb.data(), channels, start, num);
+    // Where JUCE's sound stops in this read, if it does, with silence after
+    // to the read's end: after a seek in an MPEG-2 file JUCE's reader puts
+    // everything later than a whole read does (it counts each frame as 1152
+    // samples, and Kalibre's does the same), so the end found in the whole
+    // read isn't where this read's sound ends.
+    int64 localEnd = -1;
+    {
+        int last = -1;
+        for (int ch = 0; ch < (int) j.numChannels; ++ch)
+            for (int i = num; --i > last;)
+                if (a[(size_t) ch][(size_t) i] != 0.0f && a[(size_t) ch][(size_t) i] != 7.0f) { last = i; break; }
+        if (last >= 0 && last < num - 576) localEnd = start + last + 1;
+    }
+    const auto nearTheEnd = [&c, localEnd] (int64 at)
+    {
+        return (at >= c.endFrom && at < c.endTo) || (localEnd >= 0 && at >= localEnd - 1152 && at < localEnd + 1152);
+    };
+    if (okA != okB)
+    {
+        if (! nearTheEnd (start + num - 1) && ! (start + num > c.endTo && c.endTo >= 0) && localEnd < 0)
+            return "read gave " + std::to_string (okA) + " and " + std::to_string (okB);
+        c.usedEnd = true;
+        // The side that ran out returns before filling the channels the
+        // file hasn't (as JUCE's read does): those are left as they were.
+        for (int ch = (int) j.numChannels; ch < channels; ++ch)
+            for (int i = 0; i < num; ++i)
+            {
+                if (a[(size_t) ch][(size_t) i] == 7.0f) a[(size_t) ch][(size_t) i] = 0.0f;
+                if (b[(size_t) ch][(size_t) i] == 7.0f) b[(size_t) ch][(size_t) i] = 0.0f;
+            }
+    }
+    for (int ch = 0; ch < channels; ++ch)
+        for (int i = 0; i < num; ++i)
+        {
+            // Relative above full scale: rounding is, and damaged frames can
+            // decode to values in the thousands.
+            const float d = std::abs (a[(size_t) ch][(size_t) i] - b[(size_t) ch][(size_t) i])
+                          / jmax (1.0f, std::abs (a[(size_t) ch][(size_t) i]));
+            if (nearTheEnd (start + i)) { if (d > mp3Tolerance) c.usedEnd = true; continue; }
+            if (d <= mp3Tolerance) { c.worst = jmax (c.worst, d); continue; }
+            return "channel " + std::to_string (ch) + ", frame " + std::to_string (start + i) + ": JUCE "
+                 + std::to_string (a[(size_t) ch][(size_t) i]) + ", kf " + std::to_string (b[(size_t) ch][(size_t) i]);
+        }
+    return {};
+}
+
+// Everything about one MP3: what's said of it exactly, then every sample
+// read whole, then reads in a random order (seeks onwards, back, past the end).
+std::string mp3sDiffer (AudioFormatReader* j, kf::audio::Reader* k, std::mt19937& rng, int reads, Closeness& total)
+{
+    // A Xing frame with nothing after it: JUCE's reader has no channels,
+    // and reading it crashes. Kalibre's refuses such a file.
+    if (j != nullptr && j->numChannels == 0)
+        return k == nullptr ? std::string() : "JUCE has no channels; kf: " + headerOf (k);
+    if (headerOf (j) != headerOf (k)) return "JUCE: " + headerOf (j) + "; kf: " + headerOf (k);
+    if (j == nullptr || k == nullptr) return {};
+    if (j->getFormatName().toStdString() != k->formatName.toStdString()) return "named " + j->getFormatName().toStdString() + " and " + k->formatName.toStdString();
+    if (auto d = differenceIn (metadataOf (*j), metadataOf (*k)); ! d.empty()) return "metadata: " + d;
+    Closeness c;
+    const auto finish = [&] (std::string d)
+    {
+        total.worst = jmax (total.worst, c.worst);
+        total.filesUsingEnd += c.usedEnd ? 1 : 0;
+        return d;
+    };
+    const auto length = (int) jmin<int64> (j->lengthInSamples, 20'000'000);
+    const int reach = length + 23'000;   // no read goes further
+    {
+        // Where JUCE's sound stops for good, read whole as far as any read
+        // below reaches: a stream can run on past the length its Xing frame
+        // claims, and both readers decode on to its end.
+        AudioBuffer<float> whole ((int) j->numChannels, reach);
+        whole.clear();
+        j->read (whole.getArrayOfWritePointers(), (int) j->numChannels, 0, whole.getNumSamples());
+        int64 last = -1;
+        for (int ch = 0; ch < whole.getNumChannels(); ++ch)
+            for (int i = whole.getNumSamples(); --i > last;)
+                if (whole.getSample (ch, i) != 0.0f) { last = i; break; }
+        c.endFrom = last + 1 - 1152;
+        c.endTo = last + 1 + 1152;
+    }
+    if (auto d = closeEnough (*j, *k, 0, length + 3000, c); ! d.empty()) return finish ("read whole: " + d);
+    auto pick = [&rng] (int n) { return n <= 0 ? 0 : (int) (rng() % (uint32) n); };
+    int64 next = 0;
+    for (int i = 0; i < reads; ++i)
+    {
+        int64 start;
+        switch (pick (5))
+        {
+            case 0: case 1: start = next; break;
+            case 2: start = pick (length + 200) - 100; break;
+            case 3: start = next - pick (5000); break;
+            default: start = length - pick (3000); break;
+        }
+        int num = 1 + (pick (4) == 0 ? pick (20000) : pick (2000));
+        if (start + num > length - 3000) num += 3000;   // near the end: on into the silence after, to see where it starts
+        if (start >= reach) start = next = length;
+        num = (int) jmin<int64> (num, reach - start);
+        if (auto d = closeEnough (*j, *k, start, num, c); ! d.empty())
+            return finish ("read " + std::to_string (i) + " (" + std::to_string (start) + ", " + std::to_string (num) + "): " + d);
+        next = start + num;
+    }
+    return finish ({});
+}
+
+std::unique_ptr<AudioFormatReader> juceMp3 (const std::string& bytes)
+{
+    return std::unique_ptr<AudioFormatReader> (MP3AudioFormat().createReaderFor (new MemoryInputStream (bytes.data(), bytes.size(), true), true));
+}
+} // namespace
+
+TEST ("audio files (0195, layer 5): MP3s of every rate, mono and stereo, read through Kalibre's own MP3 reader as through JUCE's: the same length, every sample in its place and within the decoders' rounding, in any order, and timed")
+{
+    if (! kf::audio::Reader::hasCodecs()) return;
+    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set MP3");
+    folder.deleteRecursively();
+    folder.createDirectory();
+    std::mt19937 rng (19510);
+    struct One { File file; bool cut = false; };
+    std::vector<One> set;
+    int malformed = 0;
+    // shine's, at every rate it takes, mono and stereo, low to high bitrates.
+    for (const int rate : { 8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000 })
+        for (const bool mono : { true, false })
+            for (const int kbps : shineBitrates (rate))
+            {
+                if (kbps > 64 && rate < 16000) continue;
+                const auto bytes = shineMp3 (sound (mono ? 1 : 2, (int) (rate * 0.8) + (int) (rng() % 999), rate, rng), rate, kbps, mono);
+                if (bytes.empty()) continue;
+                if (! wellFormed (bytes)) { ++malformed; continue; }
+                const auto f = folder.getChildFile ("mp3-" + String (rate) + "-" + (mono ? "mono" : "stereo") + "-" + String (kbps) + ".mp3");
+                f.replaceWithData (bytes.data(), bytes.size());
+                set.push_back ({ f });
+            }
+    // Kalibre's export, with its ID3 tag; cut short; only the start.
+    for (const double rate : { 44100.0, 48000.0, 96000.0 })
+    {
+        const auto f = folder.getChildFile ("export-" + String ((int) rate) + ".mp3");
+        String error;
+        if (kal::writeMp3 (f, sound (2, (int) rate, rate, rng), rate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 192, error))
+            set.push_back ({ f });
+    }
+    for (size_t i = 0, n = set.size(); i < n; ++i)
+    {
+        if (! set[i].file.getFileName().contains ("44100-stereo") && ! set[i].file.getFileName().startsWith ("export-44100")) continue;
+        MemoryBlock bytes;
+        set[i].file.loadFileAsData (bytes);
+        const auto stem = set[i].file.getFileNameWithoutExtension();
+        const auto cut = folder.getChildFile ("damaged-cut-" + stem + ".mp3");
+        cut.replaceWithData (bytes.getData(), bytes.getSize() * 2 / 3);
+        set.push_back ({ cut, true });
+        const auto head = folder.getChildFile ("damaged-header-" + stem + ".mp3");
+        head.replaceWithData (bytes.getData(), jmin<size_t> (bytes.getSize(), 300));
+        set.push_back ({ head, true });
+    }
+
+    int compared = 0, opened = 0, mismatched = 0;
+    Closeness closeness;
+    double juceOpen = 0, juceRead = 0, juceMiddle = 0, kfOpen = 0, kfRead = 0, kfMiddle = 0;
+    for (auto& one : set)
+    {
+        ++compared;
+        auto clock = std::chrono::steady_clock::now();
+        std::unique_ptr<AudioFormatReader> j (MP3AudioFormat().createReaderFor (one.file.createInputStream().release(), true));
+        juceOpen += msSince (clock);
+        clock = std::chrono::steady_clock::now();
+        auto k = kf::audio::Reader::openMp3 (kf::File (one.file));
+        kfOpen += msSince (clock);
+        if (j != nullptr && k != nullptr) ++opened;
+        const auto d = mp3sDiffer (j.get(), k.get(), rng, 60, closeness);
+        if (! d.empty() && ++mismatched <= 20) std::printf ("    %s: %s\n", one.file.getFileName().toRawUTF8(), d.c_str());
+
+        if (one.cut || j == nullptr || k == nullptr) continue;
+        std::unique_ptr<AudioFormatReader> jt (MP3AudioFormat().createReaderFor (one.file.createInputStream().release(), true));
+        auto kt = kf::audio::Reader::openMp3 (kf::File (one.file));
+        const int frames = (int) jt->lengthInSamples, chans = (int) jt->numChannels;
+        AudioBuffer<float> buffer (chans, jmax (1, frames));
+        auto time = [&] (auto&& fn) { const auto t0 = std::chrono::steady_clock::now(); fn(); return msSince (t0); };
+        juceRead += time ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        kfRead += time ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, 0, frames); });
+        const int second = jmin (frames / 2, (int) jt->sampleRate);
+        juceMiddle += time ([&] { jt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+        kfMiddle += time ([&] { kt->read (buffer.getArrayOfWritePointers(), chans, frames / 4, second); });
+    }
+    std::printf ("    %d of shine's MP3s left out, not well formed\n", malformed);
+    std::printf ("    %d MP3s compared, %d opened by both, %d differ; the most two samples differed by: %.2e (allowed %.2e); %d end in a frame JUCE gives up on\n",
+                 compared, opened, mismatched, closeness.worst, mp3Tolerance, closeness.filesUsingEnd);
+    std::printf ("    JUCE open %7.2f ms read %8.1f ms middle %7.1f ms   kf open %7.2f ms read %8.1f ms middle %7.1f ms\n",
+                 juceOpen, juceRead, juceMiddle, kfOpen, kfRead, kfMiddle);
+    CHECK (opened >= 60);
+    CHECK_EQ (mismatched, 0);
+    folder.deleteRecursively();
+}
+
+TEST ("audio files (0195, layer 5): hundreds of made-up MP3s, with tags, Xing frames, bytes between frames, streams of two kinds, layers 1 and 2, whole or cut short, read through Kalibre's own MP3 reader as through JUCE's")
+{
+    if (! kf::audio::Reader::hasCodecs()) return;
+    std::mt19937 rng (19511);
+    int made = 0, opened = 0, mismatched = 0, cut = 0, layer12 = 0;
+    Closeness closeness;
+    for (int i = 0; i < 600; ++i)
+    {
+        const auto m = madeUpMp3 (rng);
+        if (m.bytes.empty()) continue;
+        ++made;
+        if (m.cut) ++cut;
+        auto j = juceMp3 (m.bytes);
+        auto k = kf::audio::Reader::mp3FromBytes (m.bytes);
+        if (j != nullptr && k != nullptr)
+        {
+            ++opened;
+            if (((uint8) m.bytes[1] & 6) != 2 && m.bytes[0] == (char) 0xff) ++layer12;
+        }
+        const auto d = mp3sDiffer (j.get(), k.get(), rng, 25, closeness);
+        if (! d.empty() && ++mismatched <= 20) std::printf ("    made-up MP3 %d (%d bytes%s): %s\n", i, (int) m.bytes.size(), m.cut ? ", cut" : "", d.c_str());
+    }
+    std::printf ("    %d made up (%d cut short), %d opened by both (%d of layer 1 or 2), %d differ; the most two samples differed by: %.2e; %d end in a frame JUCE gives up on\n",
+                 made, cut, opened, layer12, mismatched, closeness.worst, closeness.filesUsingEnd);
+    CHECK (opened > 300);
+    CHECK_EQ (mismatched, 0);
+}
+
+TEST ("audio files (0195, layer 5): a folder of real MP3s, when one is given, reads through Kalibre's own MP3 reader as through JUCE's")
+{
+    const auto where = SystemStats::getEnvironmentVariable ("KALIBRE_AUDIO_FOLDER", {});
+    if (where.isEmpty() || ! kf::audio::Reader::hasCodecs()) return;
+    const int most = SystemStats::getEnvironmentVariable ("KALIBRE_AUDIO_COUNT", "300").getIntValue();
+    std::mt19937 rng (19512);
+    int compared = 0, opened = 0, mismatched = 0;
+    Closeness closeness;
+    double juceMs = 0, kfMs = 0;
+    for (const auto& entry : RangedDirectoryIterator (File (where), true, "*.mp3", File::findFiles))
+    {
+        if (compared >= most) break;
+        const auto f = entry.getFile();
+        ++compared;
+        std::unique_ptr<AudioFormatReader> j (MP3AudioFormat().createReaderFor (f.createInputStream().release(), true));
+        auto k = kf::audio::Reader::openMp3 (kf::File (f));
+        if (j != nullptr && k != nullptr)
+        {
+            ++opened;
+            const auto length = (int) jmin<int64> (j->lengthInSamples, 600 * 48000);
+            const int chans = (int) j->numChannels;
+            AudioBuffer<float> a (chans, jmax (1, length));
+            auto t0 = std::chrono::steady_clock::now();
+            j->read (a.getArrayOfWritePointers(), chans, 0, length);
+            juceMs += msSince (t0);
+            t0 = std::chrono::steady_clock::now();
+            k->read (a.getArrayOfWritePointers(), chans, 0, length);
+            kfMs += msSince (t0);
+            j.reset (MP3AudioFormat().createReaderFor (f.createInputStream().release(), true));
+            k = kf::audio::Reader::openMp3 (kf::File (f));
+        }
+        const auto d = mp3sDiffer (j.get(), k.get(), rng, 10, closeness);
+        if (! d.empty() && ++mismatched <= 20) std::printf ("    %s: %s\n", f.getFileName().toRawUTF8(), d.c_str());
+    }
+    std::printf ("    %d MP3s from %s, %d opened by both, %d differ; the most two samples differed by: %.2e; %d end in a frame JUCE gives up on; read whole: JUCE %.0f ms, kf %.0f ms\n",
+                 compared, where.toRawUTF8(), opened, mismatched, closeness.worst, closeness.filesUsingEnd, juceMs, kfMs);
+    CHECK_EQ (mismatched, 0);
+}
