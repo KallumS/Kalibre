@@ -2917,10 +2917,23 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own answers Return, 
 
 #if JUCE_MAC
 #include "DrawMac.h"
+#define KALIBRE_SYSTEM_DRAWING 1
+static std::vector<uint32_t> systemPicture (int w, int h, float s, const std::function<void (kf::draw::Canvas&)>& p) { return kf::draw::macPicture (w, h, s, p); }
+#elif JUCE_WINDOWS
+#include "DrawWin.h"
+#define KALIBRE_SYSTEM_DRAWING 1
+static std::vector<uint32_t> systemPicture (int w, int h, float s, const std::function<void (kf::draw::Canvas&)>& p) { return kf::draw::windowsPicture (w, h, s, p); }
+#elif KF_HAS_OWN_WINDOW_LINUX
+#include "DrawLinux.h"
+#define KALIBRE_SYSTEM_DRAWING 1
+static std::vector<uint32_t> systemPicture (int w, int h, float s, const std::function<void (kf::draw::Canvas&)>& p) { return kf::draw::linuxPicture (w, h, s, p); }
+#endif
 
-// Kalibre's controls in a window of its own, drawn by the Mac's own drawing
-// (kf::draw::MacCanvas) and by JUCE's (its CoreGraphics image), side by side.
-TEST ("draw (0197, layer 6): the Mac's own drawing draws Kalibre's controls, in a window of Kalibre's own, as JUCE's drawing did")
+#if KALIBRE_SYSTEM_DRAWING
+// Kalibre's controls in a window of its own, drawn by the system's own drawing
+// (the Mac's Core Graphics, Windows' Direct2D, Linux's Cairo) and by JUCE's,
+// side by side.
+TEST ("draw (0197, layer 6): the system's own drawing draws Kalibre's controls, in a window of Kalibre's own, as JUCE's drawing did")
 {
     theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
@@ -2966,7 +2979,7 @@ TEST ("draw (0197, layer 6): the Mac's own drawing draws Kalibre's controls, in 
             kal::JuceCanvas canvas (g);
             window.paint (canvas, { 0, 0, 340, 200 });
         }
-        const auto mac = kf::draw::macPicture (340, 200, scale, [&] (kf::draw::Canvas& c) { window.paint (c, { 0, 0, 340, 200 }); });
+        const auto mac = systemPicture (340, 200, scale, [&] (kf::draw::Canvas& c) { window.paint (c, { 0, 0, 340, 200 }); });
         const Image::BitmapData d (juce, Image::BitmapData::readOnly);
         int apart = 0, far = 0;
         Image diff (Image::ARGB, 680, 400, true);
@@ -2995,7 +3008,7 @@ TEST ("draw (0197, layer 6): the Mac's own drawing draws Kalibre's controls, in 
                         m.setPixelColour (x, y, Colour (px.getRed(), px.getGreen(), px.getBlue(), px.getAlpha()));
                     }
             }
-            for (auto& [n, im] : std::initializer_list<std::pair<const char*, Image*>> { { "juce", &juce }, { "mac", &macImage }, { "far", &diff } })
+            for (auto& [n, im] : std::initializer_list<std::pair<const char*, Image*>> { { "juce", &juce }, { "own", &macImage }, { "far", &diff } })
             {
                 File f (String (out) + "/controls-" + n + ".png");
                 f.deleteFile();

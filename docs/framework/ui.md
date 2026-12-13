@@ -23,6 +23,7 @@ slider's value, a track's name, a question's fields).
 `Source/Framework/Question.*`, `Source/Framework/FilePanel.h`,
 `Source/Framework/Controls.*`, `Source/Framework/TextBox.*`,
 `Source/Framework/Window.*`, `Source/Framework/WindowMac.*`,
+`Source/Framework/WindowWin.*`, `Source/Framework/WindowLinux.*`,
 `Source/Framework/QuestionView.*` (no JUCE),
 `Source/App/UiJuce.*` (the bridge to JUCE's windows), `Source/App/MenusMac.mm`
 (the Mac's own menus); the counting in `tools/juce_uses.py --ui`, the measures in
@@ -242,6 +243,25 @@ Layer 2 gives the views their own kind (`kf::ui`):
   A label's box typed into shows over it and closes as JUCE's Label's
   editor. The system's half, `kf::ui::WindowSystem`, draws it and tells
   it of the mouse and keys; the core tests drive it with none.
+- `kf::ui::WindowsWindow` (layer 6, `Source/Framework/WindowWin.*`): Windows'
+  half, a Win32 window kept as a bitmap Direct2D draws into
+  (`kf::draw::D2DCanvas`), told of the mouse (left, right, middle and side
+  buttons, held while dragged; the wheel as JUCE's: half the system's 120
+  over 256, sideways the other way), the keys (`WM_KEYDOWN` for those that
+  type nothing, `WM_CHAR` for those that do, a number pad's digits by
+  their scan code; with Ctrl or Alt the key's own character) and typing
+  (a text box with the keys takes the characters first). Its tip is a
+  window of its own placed by JUCE's rules. Not yet: the system's input
+  methods, files dragged in, the screen reader.
+- `kf::ui::LinuxWindow` (layer 6, `Source/Framework/WindowLinux.*`): Linux's
+  half, an X11 window kept as a Cairo picture (`kf::draw::CairoCanvas`),
+  told of the mouse (buttons 1 to 3 and the side buttons; the wheel's
+  notch 50/256, as JUCE's), the keys by their KeySym (letters in
+  capitals, Ctrl as Command) and typing. A small thread only waits for the
+  X server's messages; the message thread reads them. Its tip is a window
+  the window manager leaves alone, placed by JUCE's rules. Built where
+  X11, Cairo and Pango's headers are (`KF_HAS_OWN_WINDOW_LINUX`). Not yet:
+  input methods (XIM), files dragged in (XDND), the screen reader (AT-SPI).
 - `kf::ui::MacWindow` (layer 6, `Source/Framework/WindowMac.*`): the Mac's
   half, an `NSWindow` whose view draws with the Mac's own drawing
   (`kf::draw::MacCanvas`) and tells the window of the mouse (left, right
@@ -411,6 +431,10 @@ Kalibre's key codes are the same on every system (JUCE's are each system's
 own); the bridge turns one into the other. A key a system hasn't (the Mac's
 Insert) stays as JUCE has it.
 
+A window of Kalibre's own has each system's half: `MacWindow` (AppKit),
+`WindowsWindow` (Win32) and `LinuxWindow` (X11), each tested by sending it
+the system's own events without showing it (Linux's under `xvfb-run`).
+
 The counts are the same everywhere. `ui.*` needs a screen (menus and windows
 do), so it's left out under CI's Linux without one.
 
@@ -516,6 +540,8 @@ they moved.
 | A window of Kalibre's own draws its views as JUCE draws a tree: each in place, clipped, the hidden not, only the part asked; a part drawn again in the window's places | core test "window (0197, layer 6): drawn as JUCE draws a component's tree..." | `Component::paintEntireComponent` | the same order and clips |
 | A label's box typed into, in a window of Kalibre's own: over it, its words chosen, Return, Escape, a click elsewhere | core test "window (0197, layer 6): a label typed into shows its box over it..." | `Label`'s editor | the same |
 | The Mac's own window takes the Mac's events to the views: clicks (with Shift), drags, right-clicks, the wheel's size, keys typed by the system, the arrows, Command-A before the menu bar, Japanese composed and set, the caret's place for the system | app test "ui (0197, layer 6): a window of Kalibre's own on the Mac takes the Mac's mouse, wheel, keys and typing..." (AppKit's own events, the window never shown) | JUCE's NSView peer | passes |
+| Windows' own window takes Windows' messages to the views: clicks (with Shift), drags, right-clicks, the wheel's size (60/256 a notch), characters typed, the arrows, Ctrl-A; what it keeps is Windows' own drawing; its tip's window | app tests "ui (0197, layer 6): a window of Kalibre's own on Windows ...", "... the tip in a window of Kalibre's own on Windows ..." (SendMessage, the window never shown) | JUCE's HWND peer | checked by CI's Windows |
+| Linux's own window takes X11's events to the views: clicks (with Shift), drags, right-clicks, the wheel's size (50/256 a notch), keys typed, the arrows, Ctrl-A; what it keeps is Linux's own drawing; its tip's window | app tests "ui (0197, layer 6): a window of Kalibre's own on Linux ...", "... the tip in a window of Kalibre's own on Linux ..." (XSendEvent under xvfb, the window never shown) | JUCE's X11 peer | checked by CI's Linux |
 | The Mac's own window draws its views as the Mac's own drawing does | the same app test | n/a | 0 pixels apart (within the display's colour matching) |
 | The tip shows as JUCE's TooltipWindow showed it: after 600 ms at rest, not where pressed, gone on a press, the wheel or leaving, the next at once | core test "window (0197, layer 6): the tip shows as JUCE's TooltipWindow showed it..." | JUCE's TooltipWindow::timerCallback, read | passes |
 | The tip on the Mac: beside the pointer where JUCE put it, the same size, drawn as the theme's | app test "ui (0197, layer 6): the tip in a window of Kalibre's own on the Mac..." | JUCE's TooltipWindow, the theme's drawTooltip | same size and place; 0.9% of pixels far apart (the words' edges) |
@@ -584,6 +610,8 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   them since layer 5). Then the tip, drag and drop, and VoiceOver in the
   window; then Kalibre's own question window, `kf::ui::QuestionView`,
   asking every question in Kalibre in place of JUCE's `AlertWindow`.
+  Then Windows' and Linux's halves, `kf::ui::WindowsWindow` and
+  `kf::ui::LinuxWindow`, with their own drawing.
 - 13 December 2026: layer 5: `kf::ui::TextBox` (JUCE's `TextEditor`'s
   rules for a line), `kf::ui::TextInput` (the system's typing and a screen
   reader through the carrier), `kf::ui::clipboard()`, `kf::draw::Measurer`

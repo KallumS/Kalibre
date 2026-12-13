@@ -1,0 +1,724 @@
+/*
+    kf::ui::LinuxWindow - see WindowLinux.h. JUCE's LinuxComponentPeer and
+    XWindowSystem (juce_XWindowSystem_linux.cpp) read for its rules: buttons
+    1 to 3 and 8, 9 (back, forward), 4 and 5 the wheel (50/256 a notch, up
+    and down only), a press brings the window to the front; keys by their
+    KeySym, the letters' codes in capitals, Ctrl as Command.
+*/
+
+#include "WindowLinux.h"
+#include "Controls.h"
+#include "DrawLinux.h"
+#include "Messages.h"
+
+#include <algorithm>
+#include <cmath>
+#include <condition_variable>
+#include <cstring>
+#include <map>
+#include <mutex>
+#include <thread>
+
+#include <poll.h>
+#include <unistd.h>
+
+// X11's own names (Window, Cursor, None, KeyPress...) come last, after Kalibre's.
+#include <cairo.h>
+#include <cairo-xlib.h>
+#include <X11/Xatom.h>
+#include <X11/Xlib.h>
+#include <X11/Xutil.h>
+#include <X11/cursorfont.h>
+#include <X11/keysym.h>
+
+namespace kf::ui
+{
+namespace
+{
+LinuxWindow::MenuShower& menuShower()
+{
+    static LinuxWindow::MenuShower s;
+    return s;
+}
+
+// One connection to the X server for the process, shared by Kalibre's windows.
+// A thread of its own waits for the server's messages; the message thread reads them.
+struct Connection
+{
+    Display* display = nullptr;
+    std::map<::Window, LinuxWindow*> windows;
+    Atom wmProtocols = 0, wmDelete = 0, netWmName = 0, utf8 = 0, netActive = 0;
+    int users = 0;
+
+    std::thread reader;
+    std::mutex lock;
+    std::condition_variable told;
+    bool posted = false, stopping = false;
+    int wake[2] { -1, -1 };
+    std::shared_ptr<bool> alive;
+
+    ~Connection()
+    {
+        // A window left open at the end: the reader stopped, not left running.
+        if (! reader.joinable()) return;
+        {
+            std::lock_guard<std::mutex> l (lock);
+            stopping = true;
+        }
+        told.notify_all();
+        if (wake[1] >= 0) { const char c = 0; (void) ::write (wake[1], &c, 1); }
+        reader.join();
+    }
+
+    static Connection& get()
+    {
+        static Connection c;
+        return c;
+    }
+
+    void use()
+    {
+        if (users++ > 0) return;
+        display = XOpenDisplay (nullptr);
+        if (display == nullptr) return;
+        wmProtocols = XInternAtom (display, "WM_PROTOCOLS", False);
+        wmDelete = XInternAtom (display, "WM_DELETE_WINDOW", False);
+        netWmName = XInternAtom (display, "_NET_WM_NAME", False);
+        utf8 = XInternAtom (display, "UTF8_STRING", False);
+        netActive = XInternAtom (display, "_NET_ACTIVE_WINDOW", False);
+        alive = std::make_shared<bool> (true);
+        stopping = false;
+        posted = false;
+        if (::pipe (wake) != 0) wake[0] = wake[1] = -1;
+        reader = std::thread ([this] { waitForServer(); });
+    }
+
+    void release()
+    {
+        if (--users > 0 || display == nullptr) return;
+        {
+            std::lock_guard<std::mutex> l (lock);
+            stopping = true;
+        }
+        told.notify_all();
+        if (wake[1] >= 0) { const char c = 0; (void) ::write (wake[1], &c, 1); }
+        if (reader.joinable()) reader.join();
+        if (wake[0] >= 0) ::close (wake[0]);
+        if (wake[1] >= 0) ::close (wake[1]);
+        wake[0] = wake[1] = -1;
+        *alive = false;
+        XCloseDisplay (display);
+        display = nullptr;
+    }
+
+    // The reader: waits for the server's messages (no X11 calls here), then asks
+    // the message thread to read them, and waits until it has.
+    void waitForServer()
+    {
+        const int fd = ConnectionNumber (display);
+        for (;;)
+        {
+            {
+                std::unique_lock<std::mutex> l (lock);
+                told.wait (l, [this] { return ! posted || stopping; });
+                if (stopping) return;
+            }
+            pollfd fds[2] { { fd, POLLIN, 0 }, { wake[0], POLLIN, 0 } };
+            if (::poll (fds, wake[0] >= 0 ? 2 : 1, -1) < 0) continue;
+            if (wake[0] >= 0 && (fds[1].revents & POLLIN) != 0)
+            {
+                char c;
+                (void) ::read (wake[0], &c, 1);
+                std::lock_guard<std::mutex> l (lock);
+                if (stopping) return;
+                continue;
+            }
+            if ((fds[0].revents & (POLLIN | POLLHUP | POLLERR)) == 0) continue;
+            {
+                std::lock_guard<std::mutex> l (lock);
+                posted = true;
+            }
+            auto still = alive;
+            if (! messages::post ([this, still] { if (*still) read(); }))
+            {
+                std::lock_guard<std::mutex> l (lock);
+                posted = false;
+                return;
+            }
+        }
+    }
+
+    // On the message thread: every message waiting, to its window.
+    void read()
+    {
+        if (display == nullptr) return;
+        while (XPending (display) > 0)
+        {
+            XEvent e;
+            XNextEvent (display, &e);
+            route (e);
+        }
+        {
+            std::lock_guard<std::mutex> l (lock);
+            posted = false;
+        }
+        told.notify_all();
+    }
+
+    void route (const XEvent& e)
+    {
+        for (auto& [w, owner] : windows)
+            if (w == e.xany.window || owner->tipWindow() == e.xany.window) { owner->handle (&e); return; }
+    }
+};
+
+// A key as Kalibre's codes have it, from its KeySym (JUCE's way on Linux).
+char32_t unicodeOf (KeySym s)
+{
+    if ((s >= 0x20 && s <= 0x7e) || (s >= 0xa0 && s <= 0xff)) return (char32_t) s;
+    if ((s & 0xff000000) == 0x01000000) return (char32_t) (s & 0x00ffffff);
+    return 0;
+}
+
+String utf8Of (char32_t c)
+{
+    std::string u;
+    if (c < 0x80) u += (char) c;
+    else if (c < 0x800) { u += (char) (0xc0 | (c >> 6)); u += (char) (0x80 | (c & 0x3f)); }
+    else if (c < 0x10000) { u += (char) (0xe0 | (c >> 12)); u += (char) (0x80 | ((c >> 6) & 0x3f)); u += (char) (0x80 | (c & 0x3f)); }
+    else { u += (char) (0xf0 | (c >> 18)); u += (char) (0x80 | ((c >> 12) & 0x3f)); u += (char) (0x80 | ((c >> 6) & 0x3f)); u += (char) (0x80 | (c & 0x3f)); }
+    return String (u);
+}
+
+Modifiers keysOf (unsigned int state)
+{
+    int m = 0;
+    if (state & ShiftMask) m |= Modifiers::shift;
+    if (state & ControlMask) m |= Modifiers::ctrl;   // Command, on Linux
+    if (state & Mod1Mask) m |= Modifiers::alt;
+    return Modifiers (m);
+}
+
+int buttonsOf (unsigned int state)
+{
+    int m = 0;
+    if (state & Button1Mask) m |= Modifiers::leftButton;
+    if (state & Button2Mask) m |= Modifiers::middleButton;
+    if (state & Button3Mask) m |= Modifiers::rightButton;
+    return m;
+}
+
+Key keyOf (XKeyEvent& ev)
+{
+    char typed[32] = {};
+    KeySym sym = 0;
+    XLookupString (&ev, typed, (int) sizeof (typed) - 1, &sym, nullptr);
+    const auto mods = keysOf (ev.state);
+    int code = 0;
+    char32_t character = 0;
+    switch (sym)
+    {
+        case XK_Up: case XK_KP_Up: code = Key::up; break;
+        case XK_Down: case XK_KP_Down: code = Key::down; break;
+        case XK_Left: case XK_KP_Left: code = Key::left; break;
+        case XK_Right: case XK_KP_Right: code = Key::right; break;
+        case XK_Prior: case XK_KP_Prior: code = Key::pageUp; break;
+        case XK_Next: case XK_KP_Next: code = Key::pageDown; break;
+        case XK_Home: case XK_KP_Home: code = Key::home; break;
+        case XK_End: case XK_KP_End: code = Key::end; break;
+        case XK_Insert: case XK_KP_Insert: code = Key::insert; break;
+        case XK_Delete: code = Key::deleteForward; break;
+        case XK_KP_Delete: code = Key::numberPadDelete; break;
+        case XK_BackSpace: code = Key::backspace; break;
+        case XK_Return: case XK_KP_Enter: code = Key::enter; break;
+        case XK_Tab: case XK_ISO_Left_Tab: code = Key::tab; break;
+        case XK_Escape: code = Key::escape; break;
+        case XK_KP_Add: code = Key::numberPadAdd; character = '+'; break;
+        case XK_KP_Subtract: code = Key::numberPadSubtract; character = '-'; break;
+        case XK_KP_Multiply: code = Key::numberPadMultiply; character = '*'; break;
+        case XK_KP_Divide: code = Key::numberPadDivide; character = '/'; break;
+        case XK_KP_Separator: code = Key::numberPadSeparator; break;
+        case XK_KP_Decimal: code = Key::numberPadDecimalPoint; character = '.'; break;
+        case XK_KP_Equal: code = Key::numberPadEquals; character = '='; break;
+        default:
+            if (sym >= XK_KP_0 && sym <= XK_KP_9) { code = Key::numberPad0 + (int) (sym - XK_KP_0); character = (char32_t) ('0' + (sym - XK_KP_0)); }
+            else if (sym >= XK_F1 && sym <= XK_F35) code = Key::F1 + (int) (sym - XK_F1);
+            else if (const auto u = unicodeOf (sym); u != 0)
+            {
+                character = u;
+                code = (u >= 'a' && u <= 'z') ? (int) (u - 'a' + 'A') : (int) u;
+            }
+            break;
+    }
+    return Key (code, mods, character);
+}
+
+unsigned int fontCursorFor (Cursor::Kind k)
+{
+    using K = Cursor::Kind;
+    switch (k)
+    {
+        case K::crosshair: return XC_crosshair;
+        case K::draggingHand: return XC_fleur;
+        case K::iBeam: return XC_xterm;
+        case K::leftRightResize: return XC_sb_h_double_arrow;
+        case K::upDownResize: return XC_sb_v_double_arrow;
+        case K::pointingHand: return XC_hand2;
+        case K::picture: case K::normal: break;
+    }
+    return XC_left_ptr;
+}
+
+draw::Rect unite (draw::Rect a, draw::Rect b)
+{
+    if (a.empty()) return b;
+    if (b.empty()) return a;
+    const float x = std::min (a.x, b.x), y = std::min (a.y, b.y);
+    return { x, y, std::max (a.right(), b.right()) - x, std::max (a.bottom(), b.bottom()) - y };
+}
+} // namespace
+
+struct LinuxWindow::Native
+{
+    Connection* c = nullptr;
+    Display* d = nullptr;
+    ::Window win = 0;
+    bool mapped = false;
+    bool closable = true;
+    cairo_surface_t* back = nullptr;   // what's drawn, kept: the window copies from it
+    cairo_surface_t* onScreen = nullptr;
+    int width = 0, height = 0;
+    draw::Rect dirty;
+    bool paintPosted = false;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
+    ::Cursor cursor = 0;
+    ::Window tip = 0;
+    String tipWords;
+    int tipW = 0, tipH = 0;
+    struct Frames : Timer
+    {
+        LinuxWindow* owner = nullptr;
+        void timerCallback() override { owner->window().eachFrame(); }
+    } frames;
+
+    void sizeTo (int w, int h)
+    {
+        w = std::max (1, w);
+        h = std::max (1, h);
+        if (back != nullptr && w == width && h == height) return;
+        if (back != nullptr) cairo_surface_destroy (back);
+        if (onScreen != nullptr) { cairo_surface_destroy (onScreen); onScreen = nullptr; }
+        back = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, w, h);
+        width = w;
+        height = h;
+    }
+
+    // What's drawn, copied to the window.
+    void show (draw::Rect r)
+    {
+        if (! mapped || d == nullptr || win == 0) return;
+        if (onScreen == nullptr)
+        {
+            XWindowAttributes a;
+            XGetWindowAttributes (d, win, &a);
+            onScreen = cairo_xlib_surface_create (d, win, a.visual, width, height);
+        }
+        auto* cr = cairo_create (onScreen);
+        cairo_set_operator (cr, CAIRO_OPERATOR_SOURCE);
+        cairo_set_source_surface (cr, back, 0, 0);
+        cairo_rectangle (cr, std::floor (r.x), std::floor (r.y), std::ceil (r.w) + 1, std::ceil (r.h) + 1);
+        cairo_fill (cr);
+        cairo_destroy (cr);
+        cairo_surface_flush (onScreen);
+        XFlush (d);
+    }
+
+    // Messages the server sent while Kalibre talked to it: read soon.
+    void readLeftovers()
+    {
+        if (d == nullptr || XQLength (d) == 0) return;
+        auto still = alive;
+        auto* conn = c;
+        messages::post ([still, conn] { if (*still) conn->read(); });
+    }
+};
+
+LinuxWindow::LinuxWindow (View& content, Options o) : own (content), native (std::make_unique<Native>())
+{
+    auto& conn = Connection::get();
+    conn.use();
+    native->c = &conn;
+    native->d = conn.display;
+    native->closable = o.closable;
+    native->frames.owner = this;
+    const int w = std::max (1, (int) o.frame.w), h = std::max (1, (int) o.frame.h);
+    native->sizeTo (w, h);
+    if (native->d != nullptr)
+    {
+        auto* d = native->d;
+        const int screen = DefaultScreen (d);
+        XSetWindowAttributes a {};
+        a.background_pixmap = None;
+        a.bit_gravity = NorthWestGravity;
+        a.event_mask = ExposureMask | KeyPressMask | KeyReleaseMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask
+                     | EnterWindowMask | LeaveWindowMask | StructureNotifyMask | FocusChangeMask;
+        native->win = XCreateWindow (d, RootWindow (d, screen), (int) o.frame.x, (int) o.frame.y, (unsigned) w, (unsigned) h, 0,
+                                     CopyFromParent, InputOutput, CopyFromParent, CWBackPixmap | CWBitGravity | CWEventMask, &a);
+        XSetWMProtocols (d, native->win, &conn.wmDelete, 1);
+        XSizeHints* hints = XAllocSizeHints();
+        hints->flags = PPosition | USPosition;
+        hints->x = (int) o.frame.x;
+        hints->y = (int) o.frame.y;
+        if (! o.resizable)
+        {
+            hints->flags |= PMinSize | PMaxSize;
+            hints->min_width = hints->max_width = w;
+            hints->min_height = hints->max_height = h;
+        }
+        XSetWMNormalHints (d, native->win, hints);
+        XFree (hints);
+        conn.windows[native->win] = this;
+        setTitle (o.title);
+        XFlush (d);
+    }
+    own.setSize ((float) w, (float) h);
+    own.setSystem (this);
+}
+
+LinuxWindow::~LinuxWindow()
+{
+    *native->alive = false;
+    hideTip();
+    framesWanted (false);
+    own.setSystem (nullptr);
+    if (native->d != nullptr)
+    {
+        if (native->tip != 0) XDestroyWindow (native->d, native->tip);
+        native->c->windows.erase (native->win);
+        if (native->onScreen != nullptr) cairo_surface_destroy (native->onScreen);
+        XDestroyWindow (native->d, native->win);
+        if (native->cursor != 0) XFreeCursor (native->d, native->cursor);
+        XFlush (native->d);
+    }
+    if (native->back != nullptr) cairo_surface_destroy (native->back);
+    native->c->release();
+}
+
+bool LinuxWindow::isConnected() const { return native->d != nullptr && native->win != 0; }
+unsigned long LinuxWindow::xWindow() const { return (unsigned long) native->win; }
+void* LinuxWindow::xDisplay() const { return native->d; }
+unsigned long LinuxWindow::tipWindow() const { return native->tip != 0 && ! native->tipWords.isEmpty() ? (unsigned long) native->tip : 0; }
+
+void LinuxWindow::show (bool takeKeys)
+{
+    if (! isConnected()) return;
+    XMapRaised (native->d, native->win);
+    if (takeKeys)
+    {
+        // Asked of the window manager, as JUCE's toFront: _NET_ACTIVE_WINDOW.
+        XEvent e {};
+        e.xclient.type = ClientMessage;
+        e.xclient.window = native->win;
+        e.xclient.message_type = native->c->netActive;
+        e.xclient.format = 32;
+        e.xclient.data.l[0] = 2;
+        e.xclient.data.l[1] = CurrentTime;
+        XSendEvent (native->d, RootWindow (native->d, DefaultScreen (native->d)), False,
+                    SubstructureRedirectMask | SubstructureNotifyMask, &e);
+    }
+    XFlush (native->d);
+}
+
+void LinuxWindow::hide()
+{
+    if (! isConnected()) return;
+    XUnmapWindow (native->d, native->win);
+    XFlush (native->d);
+}
+
+bool LinuxWindow::isVisible() const { return native->mapped; }
+
+void LinuxWindow::setTitle (const String& t)
+{
+    if (! isConnected()) return;
+    const auto& u = t.toStdString();
+    XStoreName (native->d, native->win, u.c_str());
+    XChangeProperty (native->d, native->win, native->c->netWmName, native->c->utf8, 8, PropModeReplace,
+                     (const unsigned char*) u.data(), (int) u.size());
+}
+
+void LinuxWindow::setFrame (draw::Rect r)
+{
+    if (! isConnected()) return;
+    XMoveResizeWindow (native->d, native->win, (int) r.x, (int) r.y, (unsigned) std::max (1.0f, r.w), (unsigned) std::max (1.0f, r.h));
+    XFlush (native->d);
+}
+
+draw::Rect LinuxWindow::frame() const
+{
+    if (! isConnected()) return { 0, 0, (float) native->width, (float) native->height };
+    int x = 0, y = 0;
+    ::Window child = 0;
+    XTranslateCoordinates (native->d, native->win, RootWindow (native->d, DefaultScreen (native->d)), 0, 0, &x, &y, &child);
+    native->readLeftovers();
+    return { (float) x, (float) y, (float) native->width, (float) native->height };
+}
+
+void LinuxWindow::setMenuShower (MenuShower s) { menuShower() = std::move (s); }
+
+void LinuxWindow::redraw (draw::Rect r)
+{
+    native->dirty = unite (native->dirty, r);
+    if (native->paintPosted) return;
+    native->paintPosted = true;
+    auto still = native->alive;
+    messages::post ([this, still] { if (*still) paintWaiting(); });
+}
+
+void LinuxWindow::paintWaiting()
+{
+    native->paintPosted = false;
+    auto area = native->dirty;
+    native->dirty = {};
+    if (area.empty() || native->back == nullptr) return;
+    auto* cr = cairo_create (native->back);
+    cairo_rectangle (cr, area.x, area.y, area.w, area.h);
+    cairo_clip (cr);
+    cairo_save (cr);
+    cairo_set_operator (cr, CAIRO_OPERATOR_CLEAR);
+    cairo_paint (cr);
+    cairo_restore (cr);
+    {
+        draw::CairoCanvas canvas (cr);
+        own.paint (canvas, area);
+    }
+    cairo_destroy (cr);
+    cairo_surface_flush (native->back);
+    native->show (area);
+    native->readLeftovers();
+}
+
+void LinuxWindow::drawNow()
+{
+    paintWaiting();
+    dispatchPending();
+}
+
+void LinuxWindow::dispatchPending()
+{
+    if (native->d == nullptr) return;
+    XSync (native->d, False);
+    native->c->read();
+}
+
+std::vector<uint32_t> LinuxWindow::picture() const
+{
+    std::vector<uint32_t> out ((size_t) native->width * (size_t) native->height, 0);
+    if (native->back == nullptr) return out;
+    cairo_surface_flush (native->back);
+    const auto* data = cairo_image_surface_get_data (native->back);
+    const int stride = cairo_image_surface_get_stride (native->back);
+    for (int y = 0; y < native->height; ++y)
+        std::memcpy (out.data() + (size_t) y * (size_t) native->width, data + (size_t) y * (size_t) stride, (size_t) native->width * 4);
+    return out;
+}
+
+void LinuxWindow::cursorChanged (const Cursor& c)
+{
+    if (! isConnected()) return;
+    if (native->cursor != 0) XFreeCursor (native->d, native->cursor);
+    native->cursor = XCreateFontCursor (native->d, fontCursorFor (c.kind));
+    XDefineCursor (native->d, native->win, native->cursor);
+    XFlush (native->d);
+}
+
+bool LinuxWindow::onScreen() const { return native->mapped; }
+
+void LinuxWindow::showMenu (const Menu& menu, draw::Rect beside, const MenuShape& shape, std::function<void (int)> answer)
+{
+    if (! menuShower()) { if (answer) answer (0); return; }
+    const auto o = screenOrigin();
+    menuShower() (menu, { beside.x + o.x, beside.y + o.y, beside.w, beside.h }, shape, std::move (answer));
+}
+
+void LinuxWindow::framesWanted (bool on)
+{
+    if (on) native->frames.startTimerHz (60);
+    else native->frames.stopTimer();
+}
+
+draw::Point LinuxWindow::screenOrigin() const
+{
+    const auto f = frame();
+    return { f.x, f.y };
+}
+
+void LinuxWindow::movePointerTo (draw::Point p)
+{
+    if (! isConnected()) return;
+    XWarpPointer (native->d, None, native->win, 0, 0, 0, 0, (int) p.x, (int) p.y);
+    XFlush (native->d);
+}
+
+// JUCE's getTooltipBounds: beside the pointer, to its right and below unless
+// past the screen's middle, kept on the screen. A window of its own the window
+// manager leaves alone (override-redirect), drawn by the look.
+void LinuxWindow::showTip (const String& words, draw::Point pointer)
+{
+    auto* look = ui::look();
+    if (look == nullptr || words.isEmpty() || ! isConnected()) { hideTip(); return; }
+    const auto size = look->tipSize (words);
+    const auto o = screenOrigin();
+    const float px = pointer.x + o.x, py = pointer.y + o.y;
+    auto* d = native->d;
+    const int screen = DefaultScreen (d);
+    const float sw = (float) DisplayWidth (d, screen), sh = (float) DisplayHeight (d, screen);
+    float x = px > sw / 2 ? px - (size.x + 12) : px + 24;
+    float y = py > sh / 2 ? py - (size.y + 6) : py + 6;
+    x = std::clamp (x, 0.0f, std::max (0.0f, sw - size.x));
+    y = std::clamp (y, 0.0f, std::max (0.0f, sh - size.y));
+    native->tipW = std::max (1, (int) std::ceil (size.x));
+    native->tipH = std::max (1, (int) std::ceil (size.y));
+    native->tipWords = words;
+    if (native->tip == 0)
+    {
+        XSetWindowAttributes a {};
+        a.override_redirect = True;
+        a.background_pixmap = None;
+        a.event_mask = ExposureMask;
+        native->tip = XCreateWindow (d, RootWindow (d, screen), (int) x, (int) y, (unsigned) native->tipW, (unsigned) native->tipH, 0,
+                                     CopyFromParent, InputOutput, CopyFromParent, CWOverrideRedirect | CWBackPixmap | CWEventMask, &a);
+    }
+    else XMoveResizeWindow (d, native->tip, (int) x, (int) y, (unsigned) native->tipW, (unsigned) native->tipH);
+    if (onScreen()) XMapRaised (d, native->tip);
+    XFlush (d);
+}
+
+void LinuxWindow::hideTip()
+{
+    native->tipWords = {};
+    if (native->tip != 0 && native->d != nullptr)
+    {
+        XUnmapWindow (native->d, native->tip);
+        XFlush (native->d);
+    }
+}
+
+void LinuxWindow::handle (const void* raw)
+{
+    const auto& e = *(const XEvent*) raw;
+    auto* d = native->d;
+    if (native->tip != 0 && e.xany.window == native->tip)
+    {
+        if (e.type == Expose && e.xexpose.count == 0 && ! native->tipWords.isEmpty())
+            if (auto* look = ui::look())
+            {
+                XWindowAttributes a;
+                XGetWindowAttributes (d, native->tip, &a);
+                auto* s = cairo_xlib_surface_create (d, native->tip, a.visual, native->tipW, native->tipH);
+                auto* cr = cairo_create (s);
+                {
+                    draw::CairoCanvas canvas (cr);
+                    look->drawTip (canvas, native->tipWords, { 0, 0, (float) native->tipW, (float) native->tipH });
+                }
+                cairo_destroy (cr);
+                cairo_surface_flush (s);
+                cairo_surface_destroy (s);
+                XFlush (d);
+            }
+        return;
+    }
+    const auto seconds = [] (::Time t) { return (double) t / 1000.0; };
+    switch (e.type)
+    {
+        case Expose:
+            redraw ({ (float) e.xexpose.x, (float) e.xexpose.y, (float) e.xexpose.width, (float) e.xexpose.height });
+            break;
+        case ConfigureNotify:
+            if (e.xconfigure.width != native->width || e.xconfigure.height != native->height)
+            {
+                native->sizeTo (e.xconfigure.width, e.xconfigure.height);
+                own.setSize ((float) native->width, (float) native->height);
+                redraw ({ 0, 0, (float) native->width, (float) native->height });
+            }
+            break;
+        case MapNotify:
+            native->mapped = true;
+            redraw ({ 0, 0, (float) native->width, (float) native->height });
+            break;
+        case UnmapNotify:
+            native->mapped = false;
+            hideTip();
+            break;
+        case FocusIn: own.activeChanged (true); break;
+        case FocusOut: own.activeChanged (false); break;
+        case ClientMessage:
+            if (e.xclient.message_type == native->c->wmProtocols && (Atom) e.xclient.data.l[0] == native->c->wmDelete && native->closable)
+            {
+                if (onClose) onClose(); else hide();
+            }
+            break;
+        case EnterNotify:
+            own.mouseMove ({ (float) e.xcrossing.x, (float) e.xcrossing.y }, keysOf (e.xcrossing.state), seconds (e.xcrossing.time));
+            break;
+        case LeaveNotify:
+            if (e.xcrossing.mode == NotifyNormal && (e.xcrossing.state & (Button1Mask | Button2Mask | Button3Mask)) == 0)
+                own.mouseLeft (seconds (e.xcrossing.time));
+            break;
+        case MotionNotify:
+        {
+            const draw::Point p { (float) e.xmotion.x, (float) e.xmotion.y };
+            const int buttons = buttonsOf (e.xmotion.state);
+            if (buttons != 0) own.mouseDrag (p, Modifiers (keysOf (e.xmotion.state).flags | buttons), seconds (e.xmotion.time));
+            else own.mouseMove (p, keysOf (e.xmotion.state), seconds (e.xmotion.time));
+            break;
+        }
+        case ButtonPress:
+        {
+            const draw::Point p { (float) e.xbutton.x, (float) e.xbutton.y };
+            const auto keys = keysOf (e.xbutton.state);
+            const double t = seconds (e.xbutton.time);
+            if (e.xbutton.button == Button4 || e.xbutton.button == Button5)
+            {
+                Wheel w;
+                w.deltaY = e.xbutton.button == Button4 ? 50.0f / 256.0f : -50.0f / 256.0f;
+                own.wheel (p, w, keys, t);
+                break;
+            }
+            int button = 0;
+            switch (e.xbutton.button)
+            {
+                case Button1: button = Modifiers::leftButton; break;
+                case Button2: button = Modifiers::middleButton; break;
+                case Button3: button = Modifiers::rightButton; break;
+                case 8: button = Modifiers::back; break;
+                case 9: button = Modifiers::forward; break;
+                default: break;
+            }
+            if (button == 0) break;
+            own.mouseDown (p, Modifiers (keys.flags | buttonsOf (e.xbutton.state) | button), t);
+            break;
+        }
+        case ButtonRelease:
+            if (e.xbutton.button >= Button4 && e.xbutton.button <= 7) break;   // the wheel's notches come as presses
+            own.mouseUp ({ (float) e.xbutton.x, (float) e.xbutton.y }, keysOf (e.xbutton.state), seconds (e.xbutton.time));
+            break;
+        case KeyPress:
+        {
+            auto copy = e.xkey;
+            const auto k = keyOf (copy);
+            // The system's typing first for a text box (unless it's a command), then the views, as the Mac's.
+            if (auto* t = own.typingTarget(); t != nullptr && ! k.modifiers().isCtrlDown() && ! k.modifiers().isAltDown()
+                                                && k.character() >= 0x20 && k.character() != 0x7f)
+            {
+                t->type (utf8Of (k.character()));
+                break;
+            }
+            if (k.isValid()) own.key (k);
+            break;
+        }
+        default: break;
+    }
+}
+
+} // namespace kf::ui

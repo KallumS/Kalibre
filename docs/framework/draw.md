@@ -85,6 +85,17 @@ JUCE's steps: one line, squeezed, more lines in a smaller font, cut with
 `kf::draw::macPicture` draws into pixels (a test's picture). It's what a
 window of Kalibre's own draws with on the Mac.
 
+On Windows, `kf::draw::D2DCanvas` (`DrawWin.*`) draws the same calls with
+Windows' own Direct2D, its words with DirectWrite in Verdana (JUCE's
+sans-serif there), smoothed in grey, by the same steps;
+`kf::draw::windowsMeasurer()` and `kf::draw::windowsPicture` are its
+measurer and pixels. On Linux, `kf::draw::CairoCanvas` (`DrawLinux.*`)
+draws with Cairo and its words with Pango, as GTK programs do, in the first
+of JUCE's choices the machine has (Verdana, Bitstream Vera Sans, Luxi Sans,
+Liberation Sans, DejaVu Sans), unhinted, smoothed in grey;
+`kf::draw::linuxMeasurer()` and `kf::draw::linuxPicture`. Each is what a
+window of Kalibre's own draws with on that system.
+
 ## Threads
 
 The message thread, as JUCE's drawing. A `List` may be handed to another
@@ -93,7 +104,10 @@ thread once it's made; it doesn't share anything.
 ## Each system
 
 The same on all three. Text keeps JUCE's own measuring (`GlyphArrangement`)
-until the graphics card draws it.
+until the graphics card draws it. A window of Kalibre's own draws with the
+system's own drawing: Core Graphics and Core Text on the Mac, Direct2D and
+DirectWrite on Windows, Cairo and Pango on Linux (built where their headers
+are: `libcairo2-dev libpango1.0-dev`, `KF_HAS_OWN_WINDOW_LINUX`).
 
 ## Switches and settings
 
@@ -117,10 +131,14 @@ it and the graphics card's.
 | Only what's seen is drawn | app test "draw (0196, layer 2): ... only the notes that can be seen" | 20,000 notes drawn | 47 |
 | The heavy views' app tests (tools, window, pictures, piano roll, arrangement, meters) | their tests | pass | pass |
 | A line laid out: where each character's caret goes | app test "ui (0197, layer 5): Kalibre's own text box..." (the caret's rectangle, JUCE's `TextEditor`'s, every step) | `ShapedText` | the same shaper, the same places |
-| The Mac's own drawing: Kalibre's controls in the theme (buttons, a toggle, a fader, a knob, a label, a text box, a combo box) | app test "draw (0197, layer 6): the Mac's own drawing draws Kalibre's controls..." | JUCE's CoreGraphics image | 0.05% of pixels far apart (the words' edges a touch lighter: the musician's word, they needn't match) |
+| The system's own drawing: Kalibre's controls in the theme (buttons, a toggle, a fader, a knob, a label, a text box, a combo box) | app test "draw (0197, layer 6): the system's own drawing draws Kalibre's controls..." (on each system) | JUCE's image | on the Mac 0.05% of pixels far apart (the words' edges a touch lighter: the musician's word, they needn't match); Windows and Linux held to under 1% by CI |
 | A picture stretched to a rectangle | core test "draw (0197, layer 2): a picture is kept by a list, moved, and drawn by the graphics card..."; app test "draw (0197, layer 2): the sample editor..." | `drawImage`, stretched | the card's, its spectrum within 2 of 255 of JUCE's |
 
 ## History
+
+- 13 December 2026: Windows' and Linux's own drawing (0197, layer 6):
+  `D2DCanvas` (Direct2D, DirectWrite) and `CairoCanvas` (Cairo, Pango),
+  each with its measurer and pictures; the controls' test on all three.
 
 - 13 December 2026: made (0196, layer 2); the arrangement, the piano roll
   and the meters draw through it; only the notes that can be seen are drawn.

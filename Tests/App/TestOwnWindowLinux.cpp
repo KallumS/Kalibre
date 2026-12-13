@@ -1,0 +1,211 @@
+// A window of Kalibre's own on Linux (0197, layer 6): kf::ui::LinuxWindow, sent
+// X11's own mouse and key events (XSendEvent to its window) and read as the
+// message thread reads them, never shown. Under xvfb on CI; with no X server
+// (DISPLAY unset) it says so and stops.
+
+#include "Check.h"
+#include "TextBox.h"
+#include "Theme.h"
+#include "UiJuce.h"
+
+#if KF_HAS_OWN_WINDOW_LINUX
+#include "DrawLinux.h"
+#include "WindowLinux.h"
+
+#include <string>
+#include <vector>
+
+// X11's own names last.
+#include <X11/Xlib.h>
+#include <X11/keysym.h>
+
+namespace
+{
+struct Logged : kf::ui::View
+{
+    Logged (std::string n, std::vector<std::string>& l) : name (std::move (n)), log (l) {}
+    std::string name;
+    std::vector<std::string>& log;
+    std::string at (const kf::ui::Mouse& m) { return name + " " + std::to_string ((int) std::lround (m.position.x)) + "," + std::to_string ((int) std::lround (m.position.y)); }
+    void mouseDown (const kf::ui::Mouse& m) override { log.push_back ("down " + at (m) + (m.mods.isRightButtonDown() ? " right" : "") + (m.mods.isShiftDown() ? " shift" : "")); }
+    void mouseDrag (const kf::ui::Mouse& m) override { log.push_back ("drag " + at (m)); }
+    void mouseUp (const kf::ui::Mouse& m) override { log.push_back ("up " + at (m)); }
+    void mouseWheel (const kf::ui::Mouse& m, const kf::ui::Wheel& w) override
+    {
+        log.push_back ("wheel " + at (m) + " " + std::to_string ((int) std::lround (w.deltaY * 256)));
+    }
+    void paint (kf::draw::Canvas& c) override { c.setColour (kf::draw::Colour (colour)); c.fillRect (localBounds()); }
+    uint32_t colour = 0xff336699;
+};
+
+// X11's events, sent to the window's own program (an empty mask: the one that made it).
+struct Sender
+{
+    kf::ui::LinuxWindow& w;
+    Display* d = (Display*) w.xDisplay();
+    ::Window win = (::Window) w.xWindow();
+    ::Time time = 1000;
+
+    void send (XEvent& e)
+    {
+        e.xany.window = win;
+        e.xany.display = d;
+        e.xany.send_event = True;
+        XSendEvent (d, win, False, 0, &e);
+        w.dispatchPending();
+    }
+    void button (int type, unsigned int which, int x, int y, unsigned int state, ::Time t)
+    {
+        XEvent e {};
+        e.type = type;
+        e.xbutton.button = which;
+        e.xbutton.x = x;
+        e.xbutton.y = y;
+        e.xbutton.state = state;
+        e.xbutton.time = t;
+        e.xbutton.same_screen = True;
+        send (e);
+    }
+    void motion (int x, int y, unsigned int state, ::Time t)
+    {
+        XEvent e {};
+        e.type = MotionNotify;
+        e.xmotion.x = x;
+        e.xmotion.y = y;
+        e.xmotion.state = state;
+        e.xmotion.time = t;
+        e.xmotion.same_screen = True;
+        send (e);
+    }
+    void key (KeySym sym, unsigned int state)
+    {
+        XEvent e {};
+        e.type = KeyPress;
+        e.xkey.keycode = XKeysymToKeycode (d, sym);
+        e.xkey.state = state;
+        e.xkey.time = ++time;
+        e.xkey.same_screen = True;
+        send (e);
+    }
+};
+} // namespace
+
+TEST ("ui (0197, layer 6): a window of Kalibre's own on Linux takes X11's mouse, wheel, keys and typing to its views, and draws them as Linux's own drawing does")
+{
+    std::vector<std::string> log;
+    Logged root ("root", log), a ("a", log);
+    root.colour = 0xff202830;
+    kf::ui::TextBox box;
+    root.add (a);
+    root.add (box);
+    a.setBounds ({ 20, 30, 100, 40 });
+    box.setBounds ({ 20, 100, 200, 24 });
+    kf::ui::LinuxWindow::Options o;
+    o.title = "Kalibre's own";
+    o.frame = { 200, 200, 320, 160 };
+    kf::ui::LinuxWindow xw (root, o);   // never shown
+    if (! xw.isConnected())
+    {
+        std::printf ("    no X server (DISPLAY unset): not tried\n");
+        return;
+    }
+    CHECK (xw.window().width() == 320.0f && xw.window().height() == 160.0f);
+    Sender s { xw };
+
+    // The mouse: X11's places are the view's own, from the window's top left.
+    s.button (ButtonPress, Button1, 30, 40, ShiftMask, 1000);
+    s.motion (60, 55, Button1Mask, 1100);
+    s.button (ButtonRelease, Button1, 60, 55, Button1Mask, 1200);
+    s.button (ButtonPress, Button3, 25, 35, 0, 2000);
+    s.button (ButtonRelease, Button3, 25, 35, Button3Mask, 2100);
+    const std::vector<std::string> want { "down a 10,10 shift", "drag a 40,25", "up a 40,25", "down a 5,5 right", "up a 5,5" };
+    CHECK_EQ (log.size(), want.size());
+    for (size_t i = 0; i < std::min (log.size(), want.size()); ++i) CHECK_EQ (log[i], want[i]);
+
+    // A wheel's notch, as JUCE sized it on Linux (50/256), up; and down.
+    log.clear();
+    s.button (ButtonPress, Button4, 30, 140, 0, 2500);
+    s.button (ButtonRelease, Button4, 30, 140, 0, 2501);
+    s.button (ButtonPress, Button5, 30, 140, 0, 2600);
+    CHECK_EQ (log.size(), (size_t) 2);
+    if (log.size() == 2)
+    {
+        CHECK_EQ (log[0], std::string ("wheel root 30,140 50"));
+        CHECK_EQ (log[1], std::string ("wheel root 30,140 -50"));
+    }
+
+    // The keys: a click on the text box gives it them; X11's keys type into it.
+    s.button (ButtonPress, Button1, 30, 110, 0, 3000);
+    s.button (ButtonRelease, Button1, 30, 110, Button1Mask, 3050);
+    CHECK (xw.window().focused() == &box);
+    CHECK (xw.window().typingTarget() == &box);
+    s.key (XK_c, ShiftMask);
+    for (KeySym k : { XK_e, XK_l, XK_l, XK_o }) s.key (k, 0);
+    kf::messages::runDispatchLoopUntil (20);
+    CHECK_EQ (box.getText(), kf::String ("Cello"));
+    // A key that types nothing goes to the box as a key: the caret left.
+    s.key (XK_Left, 0);
+    CHECK_EQ (box.getCaretPosition(), 4);
+    // Ctrl-A, Command on Linux: everything chosen.
+    s.key (XK_a, ControlMask);
+    CHECK (box.getHighlightedRegion() == (kf::ui::TextInput::Range { 0, 5 }));
+
+    // Drawn: what the window keeps is Linux's own drawing of the window, pixel for pixel.
+    xw.window().content().repaint();
+    xw.drawNow();
+    const auto shown = xw.picture();
+    const auto want2 = kf::draw::linuxPicture (320, 160, 1.0f, [&] (kf::draw::Canvas& c) { xw.window().paint (c, { 0, 0, 320, 160 }); });
+    int apart = 0;
+    for (size_t i = 0; i < std::min (shown.size(), want2.size()); ++i)
+        if (shown[i] != want2[i]) ++apart;
+    std::printf ("    drawn 320x160: %d pixels apart from Linux's own drawing of the window\n", apart);
+    CHECK_EQ (shown.size(), want2.size());
+    CHECK (apart < 320 * 160 / 200);
+}
+
+TEST ("ui (0197, layer 6): the tip in a window of Kalibre's own on Linux: a window of its own after the pointer rests, its size the look's, gone on a press")
+{
+    kal::theme::LookAndFeel look;
+    juce::LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        std::vector<std::string> log;
+        Logged root ("root", log), a ("a", log);
+        root.add (a);
+        a.setBounds ({ 20, 30, 100, 40 });
+        a.setTooltip ("Plays from the start of the arrangement.");
+        kf::ui::LinuxWindow::Options o;
+        o.frame = { 200, 200, 320, 160 };
+        kf::ui::LinuxWindow xw (root, o);   // never shown, so nor is its tip
+        if (! xw.isConnected())
+        {
+            std::printf ("    no X server (DISPLAY unset): not tried\n");
+        }
+        else
+        {
+            Sender s { xw };
+            s.motion (40, 50, 0, 1000);
+            uint32_t t = 100000;
+            xw.window().tipCheck (t);
+            CHECK (xw.tipWindow() == 0);
+            xw.window().tipCheck (t += 700);
+            CHECK (xw.tipWindow() != 0);
+            if (const auto tip = (::Window) xw.tipWindow())
+            {
+                XWindowAttributes at {};
+                XGetWindowAttributes ((Display*) xw.xDisplay(), tip, &at);
+                const auto size = look.tipSize ("Plays from the start of the arrangement.");
+                CHECK_EQ (at.width, (int) std::ceil (size.x));
+                CHECK_EQ (at.height, (int) std::ceil (size.y));
+                CHECK (at.override_redirect);
+                CHECK (at.map_state == IsUnmapped);
+            }
+            s.button (ButtonPress, Button1, 40, 50, 0, 2000);
+            xw.window().tipCheck (t += 123);
+            CHECK (xw.window().tipShowing().isEmpty());
+            CHECK (xw.tipWindow() == 0);
+            s.button (ButtonRelease, Button1, 40, 50, Button1Mask, 2100);
+        }
+    }
+    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+#endif

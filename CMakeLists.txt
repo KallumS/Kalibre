@@ -205,11 +205,25 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # kf::gpu's OpenGL 3.3 renderer (stage 5, layer 5, 0196): EGL and OpenGL opened when it starts.
     target_sources(KalibreFramework PRIVATE Source/Framework/GpuOpenGL.cpp)
     target_link_libraries(KalibreFramework PUBLIC ${CMAKE_DL_LIBS})
+    # Kalibre's own window on Linux (0197 layer 6): X11, Cairo and Pango, when
+    # their headers are there (libx11-dev libcairo2-dev libpango1.0-dev).
+    find_package(PkgConfig)
+    if(PKG_CONFIG_FOUND)
+        pkg_check_modules(KF_OWN_WINDOW IMPORTED_TARGET pangocairo cairo-xlib x11)
+    endif()
+    if(KF_OWN_WINDOW_FOUND)
+        target_sources(KalibreFramework PRIVATE Source/Framework/DrawLinux.cpp Source/Framework/WindowLinux.cpp)
+        target_link_libraries(KalibreFramework PUBLIC PkgConfig::KF_OWN_WINDOW)
+        target_compile_definitions(KalibreFramework PUBLIC KF_HAS_OWN_WINDOW_LINUX=1)
+    endif()
 endif()
 if(WIN32)
     # kf::gpu's Direct3D 11 renderer (stage 5, layer 4, 0196); its shaders compiled when it starts.
     target_sources(KalibreFramework PRIVATE Source/Framework/GpuD3D11.cpp)
     target_link_libraries(KalibreFramework PUBLIC d3d11 d3dcompiler)
+    # Kalibre's own window on Windows (0197 layer 6): Win32, Direct2D and DirectWrite.
+    target_sources(KalibreFramework PRIVATE Source/Framework/DrawWin.cpp Source/Framework/WindowWin.cpp)
+    target_link_libraries(KalibreFramework PUBLIC d2d1 dwrite windowscodecs user32 gdi32)
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # ALSA when its headers are there (libasound2-dev); JACK is loaded when needed (dlopen).

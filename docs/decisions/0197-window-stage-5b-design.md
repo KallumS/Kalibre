@@ -394,4 +394,17 @@ for the music (0002). Only what makes it.
   box showed anyway, so it stays as the musician knows it). The UAT's rule
   (0133) held: the first box ready, its words chosen, "Verse" typed through
   the window replacing them. The guide's renders of questions draw it.
-  Next: Windows and Linux.
+- 13 December 2026, layer 6: Windows' and Linux's halves. Each system draws
+  with its own drawing, as the Mac's does: Windows with Direct2D and its
+  words with DirectWrite (Verdana, JUCE's sans-serif there); Linux with
+  Cairo and Pango, as GTK programs draw, in the first of JUCE's fonts the
+  machine has. `kf::ui::WindowsWindow` is a Win32 window kept as a bitmap;
+  `kf::ui::LinuxWindow` an X11 window kept as a Cairo picture, a small
+  thread waiting for the X server's messages and the message thread reading
+  them (only the message thread talks to Xlib). Both follow JUCE's peers
+  for the mouse, the wheel's size (Windows half of 120 over 256 a notch,
+  Linux 50/256), keys and typing, and put the tip where JUCE did. Tested
+  by sending each system's own events to a window never shown; the
+  controls' drawing compared with JUCE's on all three. Not yet on Windows
+  and Linux: input methods, files dragged in, the screen reader. Their
+  tests only build and run on CI. Next: those, then layer 7.
