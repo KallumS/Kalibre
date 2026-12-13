@@ -746,6 +746,32 @@ void uiTimes (Results& r, const Project& song, int times)
         return ms;
     });
     w.removeChildComponent (&box);
+
+    // A device's frame (a JSFX's, 760 by 480 on a Retina screen) turned into the theme
+    // (theme::deviceColours): its ground, words in a few greys, a meter's gradient.
+    Image frame (Image::ARGB, 1520, 960, true);
+    {
+        Graphics g (frame);
+        g.fillAll (Colour (0xff111419));
+        Random rnd (7);
+        for (int i = 0; i < 400; ++i)
+        {
+            g.setColour (Colour (0xff8b929d).interpolatedWith (Colour (0xffDDE1E7), rnd.nextFloat()));
+            g.setFont (FontOptions (12.0f + rnd.nextFloat() * 10.0f));
+            g.drawText ("Chain Link Fence", rnd.nextInt (1400), rnd.nextInt (940), 200, 20, Justification::left);
+        }
+        g.setGradientFill (ColourGradient (Colour (0xff1C1F29), 0, 600, Colour (0xffF4A848), 1520, 600, false));
+        g.fillRect (0, 600, 1520, 120);
+    }
+    theme::usePalette (4);   // a light one: every colour moves
+    measure ("ui.deviceTheme", "a device's 1520x960 frame (a JSFX's on a Retina screen) turned into the theme", [&]
+    {
+        auto copy = frame.createCopy();
+        const auto t0 = SteadyClock::now();
+        theme::deviceColours (copy);
+        return msSince (t0);
+    });
+    theme::usePalette (0);
 }
 
 int main (int argc, char** argv)

@@ -2230,3 +2230,72 @@ TEST ("export: one engine exporting the same song twice makes the same file, sam
     for (int i = 0; i < jmin (x.getNumSamples(), y.getNumSamples()); ++i) worst = jmax (worst, std::abs (x.getSample (0, i) - y.getSample (0, i)));
     CHECK_EQ (worst, 0.0f);
 }
+
+#include "Theme.h"
+#include <set>
+
+TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawing comes out light in a light theme, and as it was in Kalibre's first")
+{
+    const JsfxSpec* rev = nullptr;
+    for (auto& s : jsfxDevices()) if (String (s.id).containsIgnoreCase ("reverberator")) rev = &s;
+    CHECK (rev != nullptr);
+    if (! rev) return;
+    // The drawing's mean brightness (0 to 1), and how many colours it has (so it's
+    // the JSFX's own drawing, not only the ground behind it).
+    auto look = [&] (int palette)
+    {
+        theme::usePalette (palette);
+        auto inst = makeJsfx (jsfxRef (*rev));
+        inst->prepareToPlay (48000, 512);
+        editors::Owned e (editors::open (*inst));
+        double mean = 0;
+        std::set<uint32> colours;
+        if (! e) return std::pair<double, size_t> (0, 0);
+        e->setOpaque (true);
+        // ysfx draws on a thread of its own, on a timer: waited for.
+        for (int i = 0; i < 40 && colours.size() < 16; ++i)
+        {
+            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            const auto im = e->createComponentSnapshot (e->getLocalBounds(), true, 1.0f);
+            colours.clear();
+            mean = 0;
+            for (int y = 0; y < im.getHeight(); y += 2)
+                for (int x = 0; x < im.getWidth(); x += 2)
+                {
+                    const auto c = im.getPixelAt (x, y);
+                    colours.insert (c.getARGB());
+                    mean += c.getPerceivedBrightness();
+                }
+            mean /= (double) ((im.getHeight() + 1) / 2) * ((im.getWidth() + 1) / 2);
+        }
+        // What turning a frame into the theme costs, on a Retina screen (twice the pixels each way).
+        {
+            auto big = e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f).convertedToFormat (Image::ARGB);
+            theme::deviceColours (big);   // the colours met once
+            auto again = big.createCopy();
+            const double t0 = Time::getMillisecondCounterHiRes();
+            theme::deviceColours (again);
+            std::printf ("    a %dx%d frame into the theme: %.2f ms\n", again.getWidth(), again.getHeight(), Time::getMillisecondCounterHiRes() - t0);
+        }
+        // KALIBRE_TEST_PICTURES=<folder>: the window as it looked, to see.
+        const auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_TEST_PICTURES", {});
+        if (folder.isNotEmpty())
+        {
+            const auto f = File (folder).getChildFile ("reverberator-" + String (theme::palettes()[(size_t) palette].name).replaceCharacter (' ', '-') + ".png");
+            f.deleteFile();
+            FileOutputStream out (f);
+            PNGImageFormat().writeImageToStream (e->createComponentSnapshot (e->getLocalBounds(), true, 1.0f), out);
+        }
+        return std::pair<double, size_t> (mean, colours.size());
+    };
+    int light = 0;
+    for (int i = 0; i < (int) theme::palettes().size(); ++i) if (theme::palettes()[(size_t) i].light) light = i;
+    const auto first = look (0), lit = look (light);
+    if (SystemStats::getEnvironmentVariable ("KALIBRE_TEST_PICTURES", {}).isNotEmpty()) look (1);
+    theme::usePalette (0);
+    std::printf ("    Midnight Yellow: brightness %.2f, %d colours; %s: %.2f, %d colours\n", first.first, (int) first.second,
+                 theme::palettes()[(size_t) light].name, lit.first, (int) lit.second);
+    CHECK (first.second >= 16 && lit.second >= 16);   // the JSFX drew
+    CHECK (first.first < 0.35);                        // dark, as Reverberator draws itself
+    CHECK (lit.first > 0.6);                           // light, as the theme is
+}

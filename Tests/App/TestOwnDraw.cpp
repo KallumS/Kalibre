@@ -425,3 +425,42 @@ TEST ("draw (0196, layer 6): the window isn't held while the graphics card gets 
     LookAndFeel::setDefaultLookAndFeel (nullptr);
     CardDrawing::remakeWith (nullptr);   // the usual way again
 }
+
+TEST ("arrangement: audio and MIDI clips are drawn at 85% opacity, so the grid shows through them")
+{
+    DrawSong s (16);
+    Clip audio;
+    audio.kind = Clip::Kind::Audio;
+    audio.start = PPQ * 8;
+    audio.length = PPQ * 8;
+    audio.name = "Take";
+    audio.audio.file = "/nowhere/take.wav";
+    audio.audio.sourceLength = 4.0;
+    const Id t2 = edit::addTrack (s.c.project, TrackKind::Track, "Audio");
+    edit::addClip (s.c.project, t2, audio);
+    s.c.refresh();
+    Arrange arrange (s.c);
+    arrange.setSize (1400, 600);
+    arrange.timeline.startTick = 0;
+    arrange.timeline.pixelsPerTick = 60.0 / PPQ;
+    MessageManager::getInstance()->runDispatchLoopUntil (20);
+    kf::draw::List list;
+    {
+        Pen pen (list);
+        arrange.draw (pen);
+    }
+    // Each clip's body (corners of 4) and name bar (3.5): the colour they're filled with.
+    using Op = kf::draw::List::Op;
+    uint32_t colour = 0;
+    int bodies = 0, bars = 0;
+    for (const auto& call : list.calls)
+    {
+        if (call.op == Op::Colour) colour = call.colour;
+        if (call.op != Op::FillRounded) continue;
+        const bool body = call.f[4] == 4.0f, bar = call.f[4] == 3.5f;
+        if (! body && ! bar) continue;
+        (body ? bodies : bars)++;
+        CHECK_EQ ((int) (colour >> 24), 217);   // 85% of 255
+    }
+    CHECK (bodies >= 2 && bars >= 2);           // the MIDI clip and the audio one
+}

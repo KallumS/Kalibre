@@ -640,6 +640,33 @@ private:
     void timerCallback() override { pull(); }
 };
 
+// The JSFX's own drawing (ysfx's view), in the theme now: drawn into a picture
+// as ysfx draws it, each colour turned to the theme's (theme::deviceColours),
+// then onto the screen. The JSFX and ysfx are as they were.
+class ThemedGraphicsView : public YsfxGraphicsView
+{
+public:
+    void paint (Graphics& g) override
+    {
+        const float scale = jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+        const int w = jmax (1, roundToInt ((float) getWidth() * scale)), h = jmax (1, roundToInt ((float) getHeight() * scale));
+        if (! picture.isValid() || picture.getWidth() != w || picture.getHeight() != h)
+            picture = Image (Image::ARGB, w, h, true, SoftwareImageType());
+        else
+            picture.clear (picture.getBounds());
+        {
+            Graphics into (picture);
+            into.addTransform (AffineTransform::scale (scale));
+            YsfxGraphicsView::paint (into);
+        }
+        theme::deviceColours (picture);
+        g.drawImageTransformed (picture, AffineTransform::scale (1.0f / scale));
+    }
+
+private:
+    Image picture;
+};
+
 class JsfxEditor : public AudioProcessorEditor, public DragAndDropTarget
 {
 public:
@@ -677,7 +704,7 @@ public:
                 setResizeLimits (proc.specification().minWidth, proc.specification().minHeight + panelHeight(), 4096, 4096);
                 setSize (getWidth(), drawing + panelHeight());
             };
-            view = std::make_unique<YsfxGraphicsView>();
+            view = std::make_unique<ThemedGraphicsView>();
             view->setEffect (p.effect());
             addAndMakeVisible (*view);
             ysfx_get_gfx_dim (p.effect(), dim);
@@ -686,7 +713,7 @@ public:
         {
             message.setText (p.loadError(), dontSendNotification);
             message.setJustificationType (Justification::centred);
-            message.setColour (Label::textColourId, Colour (0xffdde1e7));
+            message.setColour (Label::textColourId, theme::text);
             addAndMakeVisible (message);
         }
         const int top = panelHeight();
@@ -698,7 +725,9 @@ public:
         setSize (w, h);
     }
 
-    void paint (Graphics& g) override { g.fillAll (Colour (proc.specification().background)); }
+    void paint (Graphics& g) override { g.fillAll (theme::deviceColour (Colour (proc.specification().background))); }
+    // Another theme (0132): the words in it.
+    void lookAndFeelChanged() override { message.setColour (Label::textColourId, theme::text); }
     void resized() override
     {
         auto r = getLocalBounds();

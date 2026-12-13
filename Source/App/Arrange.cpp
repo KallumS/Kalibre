@@ -986,7 +986,9 @@ void Arrange::drawTempoLane (Pen& g, Rectangle<int> r)
 void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<float> r, bool chosen)
 {
     const auto col = clip.colour ? Colour (clip.colour) : trackColour (t);
-    g.setColour (theme::underWords (col, clip.muted ? 0.35f : 0.55f).withAlpha (0.9f));
+    // 85% opaque, the grid showing through (the musician's ask, 13 December).
+    constexpr float opacity = 0.85f;
+    g.setColour (theme::underWords (col, clip.muted ? 0.35f : 0.55f).withAlpha (opacity));
     g.fillRoundedRectangle (r, 4.0f);
     g.setColour (chosen ? theme::accent : col.withMultipliedBrightness (0.9f));
     g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, chosen ? 2.0f : 1.0f);
@@ -995,7 +997,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<floa
     {
         Pen::ScopedSaveState keep (g);
         g.reduceClipRegion (title.toNearestInt());
-        g.setColour (theme::underWords (col, clip.muted ? 0.2f : 0.32f).withAlpha (0.95f));
+        g.setColour (theme::underWords (col, clip.muted ? 0.2f : 0.32f).withAlpha (opacity));
         g.fillRoundedRectangle (title.withHeight (title.getHeight() + 6.0f).reduced (1.0f), 3.5f);
     }
     g.setColour (col.withAlpha (0.6f));

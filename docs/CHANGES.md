@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Kalibre's devices follow the theme: the family's JSFX (Reverberator, the
+  Drawers...) and tools (Midi Catalogue, Orchestration Helper...) take its
+  grounds, words and highlight colour, light in a light theme (0198).
+- Clips in the arrangement are 85% opaque, so the grid shows through them (0198).
+
 - The piano roll, its CC lanes, Help > Keys..., the video and the offline
   effects are drawn and worked by Kalibre's own views (stage 5b, layer 2),
   each working as before; the tools keep their own pointers.

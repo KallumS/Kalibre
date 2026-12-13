@@ -118,6 +118,16 @@ Colour veil();
 // A colour faded by `depth` (1: itself): toward black in dark themes, toward the ground in light ones.
 Colour fade (Colour, float depth);
 
+// The family's devices draw with colours of their own (a JSFX's @gfx, a Lua
+// tool's ImGui): each such colour as it is in the theme now. Greys follow the
+// theme's ramp from its darkest ground to its brightest words (in a light theme
+// their dark grounds come out light, their light words dark); a colour keeps its
+// hue, light or dark enough to read on the theme's ground; their yellow, Kalibre's
+// first accent, is the theme's accent. In Midnight Yellow, very nearly as they were.
+Colour deviceColour (Colour);
+// The same for each pixel of a picture a device drew (JUCE's premultiplied ARGB).
+void deviceColours (juce::Image&);
+
 // Track colours offered (all R < G < B except the warm ones, which are content).
 inline const juce::Array<Colour>& trackColours()
 {

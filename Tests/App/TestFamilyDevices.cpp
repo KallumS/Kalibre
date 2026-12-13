@@ -1379,3 +1379,55 @@ TEST ("family devices: Audio Gen listens to a drum loop dropped on its window: i
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+TEST ("themes: the family's Lua tools follow the theme, ImGui's (Midi Catalogue) and gfx's (Orchestration Helper): dark in Kalibre's first, light in a light one")
+{
+    int light = 0;
+    for (int i = 0; i < (int) theme::palettes().size(); ++i) if (theme::palettes()[(size_t) i].light) light = i;
+    for (const char* id : { "midi-catalogue", "orchestration-helper" })
+    {
+        auto look = [&] (int palette)
+        {
+            theme::usePalette (palette);
+            PluginManager plugins;
+            Engine engine (plugins);
+            Controller c (engine);
+            c.project = Project();
+            const Id t = edit::addTrack (c.project, TrackKind::Track, "Tool");
+            PluginRef ref;
+            for (auto& s : luaTools()) if (String (s.id) == id) ref = luaToolRef (s);
+            const Id dev = edit::addDevice (c.project, t, ref, DeviceRole::MidiFx);
+            c.refresh();
+            auto* inst = engine.instance (dev);
+            double mean = -1;
+            if (! inst) return mean;
+            editors::Owned e (editors::open (*inst));
+            if (! e) return mean;
+            e->setSize (900, 600);
+            // A gfx tool draws only on screen (as the UAT found): the window shown for the test.
+            e->addToDesktop (0);
+            e->setVisible (true);
+            for (int k = 0; k < 10; ++k) MessageManager::getInstance()->runDispatchLoopUntil (50);
+            const auto im = e->createComponentSnapshot (e->getLocalBounds(), true, 1.0f);
+            mean = 0;
+            int n = 0;
+            for (int y = 0; y < im.getHeight(); y += 3)
+                for (int x = 0; x < im.getWidth(); x += 3, ++n) mean += im.getPixelAt (x, y).getPerceivedBrightness();
+            mean /= jmax (1, n);
+            const auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_TEST_PICTURES", {});
+            if (folder.isNotEmpty())
+            {
+                const auto f = File (folder).getChildFile (String (id) + "-" + String (theme::palettes()[(size_t) palette].name).replaceCharacter (' ', '-') + ".png");
+                f.deleteFile();
+                FileOutputStream out (f);
+                PNGImageFormat().writeImageToStream (im, out);
+            }
+            return mean;
+        };
+        const double first = look (0), lit = look (light);
+        theme::usePalette (0);
+        std::printf ("    %s: Midnight Yellow %.2f, %s %.2f\n", id, first, theme::palettes()[(size_t) light].name, lit);
+        CHECK (first >= 0 && first < 0.35);
+        CHECK (lit > 0.6);
+    }
+}

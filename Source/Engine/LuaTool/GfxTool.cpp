@@ -640,7 +640,12 @@ public:
         if (auto* s = proc.session())
         {
             if (s->picture().isValid())
-                gr.drawImage (s->picture(), getLocalBounds().toFloat(), RectanglePlacement::stretchToFit);
+            {
+                // In the theme now: a copy, each colour turned to the theme's.
+                themed = s->picture().createCopy();
+                theme::deviceColours (themed);
+                gr.drawImage (themed, getLocalBounds().toFloat(), RectanglePlacement::stretchToFit);
+            }
             if (s->error().isNotEmpty())
             {
                 gr.setColour (theme::control);
@@ -740,6 +745,7 @@ public:
 private:
     GfxProcessor& proc;
     int fresh = 0, letGo = 0;
+    Image themed;   // the picture in the theme now
 
     double density() const
     {

@@ -1,4 +1,6 @@
 #include "Theme.h"
+
+#include <unordered_map>
 #include "OwnTypes.h"
 #include "PluginClip.h"
 
@@ -144,6 +146,161 @@ int currentPalette() { return paletteNow; }
 Colour fade (Colour c, float depth)
 {
     return palettes()[(size_t) paletteNow].light ? c.interpolatedWith (ground, 0.9f * (1.0f - depth)) : c.withMultipliedBrightness (depth);
+}
+
+namespace
+{
+// A device's colour in the theme now, worked out once (deviceColour keeps them).
+Colour themedForDevice (Colour c)
+{
+    const auto& house = palettes().front();
+    const auto& now = palettes()[(size_t) paletteNow];
+    // Nothing is swapped for the theme's colour of the same name: a grey is a button's
+    // fill in one tool and words in another (Orchestration Helper writes its families in
+    // Kalibre's control grey), and Porcelain's light accent wants dark words where the
+    // ramp makes them light. The ramp keeps every pair as far apart as they were.
+    // The ramp: the house greys by brightness, each standing for the same in the theme now;
+    // past its ends, toward black and white (swapped in a light theme).
+    struct Stop { double y; Colour now; };
+    std::vector<Stop> ramp;
+    // Grounds and words only (not the ink on the accent, nor raised menus, which a
+    // light theme makes lighter than its ground), each one further from the ground
+    // than the last in the theme now too, so edges between them stay smooth.
+    const Colour Palette::* roles[] { &Palette::roll, &Palette::sunken, &Palette::lane, &Palette::ground,
+                                      &Palette::rule, &Palette::scrollGrab, &Palette::edge,
+                                      &Palette::textSecondary, &Palette::text, &Palette::playhead };
+    std::vector<Stop> all;
+    for (auto role : roles) all.push_back ({ luminance (house.*role), now.*role });
+    std::sort (all.begin(), all.end(), [] (const Stop& a, const Stop& b) { return a.y < b.y; });
+    ramp.push_back ({ 0.0, now.light ? Colours::white : Colours::black });
+    for (const auto& stop : all)
+    {
+        const double was = luminance (ramp.back().now), is = luminance (stop.now);
+        if (ramp.size() == 1 || (now.light ? is <= was : is >= was)) ramp.push_back (stop);
+    }
+    ramp.push_back ({ 1.0, now.light ? Colours::black : Colours::white });
+
+    const double y = luminance (c);
+    size_t i = 1;
+    while (i + 1 < ramp.size() && ramp[i].y < y) ++i;
+    const auto& lo = ramp[i - 1];
+    const auto& hi = ramp[i];
+    const double t = hi.y > lo.y ? juce::jlimit (0.0, 1.0, (y - lo.y) / (hi.y - lo.y)) : 0.0;
+    const Colour grey = lo.now.interpolatedWith (hi.now, (float) t);
+    const double target = luminance (lo.now) + t * (luminance (hi.now) - luminance (lo.now));
+
+    // A colour: its hue, the house accent's yellow turned to the theme's accent, as bright as the ramp says.
+    float h, sat, l;
+    c.getHSL (h, sat, l);
+    const float chroma = (float) (std::max ({ c.getFloatRed(), c.getFloatGreen(), c.getFloatBlue() })
+                                - std::min ({ c.getFloatRed(), c.getFloatGreen(), c.getFloatBlue() }));
+    float dh = std::abs (h - house.accent.getHue());
+    dh = std::min (dh, 1.0f - dh);
+    // All the way or not at all: part of the way round the wheel is a hue neither
+    // chose (Reverberator's orange came out olive in Porcelain, on its way to blue).
+    // The family's highlights run from Kalibre's yellow to Reverberator's orange.
+    if (dh < 0.08f && sat >= 0.3f) h = now.accent.getHue();
+    float a = 0, b = 1;
+    for (int k = 0; k < 20; ++k)
+    {
+        const float m = (a + b) * 0.5f;
+        (luminance (Colour::fromHSL (h, sat, m, 1.0f)) < target ? a : b) = m;
+    }
+    const Colour tinted = Colour::fromHSL (h, sat, (a + b) * 0.5f, 1.0f);
+    // Greys (and near) are the ramp's own; colours keep theirs.
+    const float colourful = juce::jlimit (0.0f, 1.0f, (chroma - 0.05f) / 0.10f);
+    return grey.interpolatedWith (tinted, colourful).withAlpha (c.getAlpha());
+}
+
+struct DeviceColours
+{
+    int palette = -1;
+    std::unordered_map<uint32, uint32> made;
+    // In front of it, a table of the last colour met at each of 64K places (a frame
+    // meets the same few thousand over and over): most pixels found in one look.
+    std::vector<uint64> quick = std::vector<uint64> (65536, 0);
+    void fresh()
+    {
+        if (palette == paletteNow) return;
+        made.clear();
+        std::fill (quick.begin(), quick.end(), 0);
+        palette = paletteNow;
+    }
+    uint32 get (uint32 argb)   // opaque
+    {
+        const uint32 slot = ((argb * 2654435761u) >> 16) & 0xffffu;
+        const uint64 q = quick[slot];
+        if ((uint32) (q >> 32) == argb) return (uint32) q;
+        if (made.size() > 65536) made.clear();
+        uint32 out;
+        if (auto it = made.find (argb); it != made.end()) out = it->second;
+        else made.emplace (argb, out = themedForDevice (Colour (argb)).getARGB());
+        quick[slot] = ((uint64) argb << 32) | out;
+        return out;
+    }
+};
+
+DeviceColours& deviceColourCache()
+{
+    // The message thread's (where devices draw); another thread has its own.
+    thread_local DeviceColours cache;
+    return cache;
+}
+} // namespace
+
+Colour deviceColour (Colour c)
+{
+    if (c.getAlpha() == 0) return c;
+    // Kept without their alpha, which stays as it was.
+    auto& cache = deviceColourCache();
+    cache.fresh();
+    return Colour (cache.get (c.getARGB() | 0xff000000u)).withAlpha (c.getAlpha());
+}
+
+void deviceColours (juce::Image& image)
+{
+    if (! image.isValid()) return;
+    static_assert (sizeof (PixelARGB) == 4);
+    if (image.getFormat() != Image::ARGB)
+    {
+        for (int y = 0; y < image.getHeight(); ++y)
+            for (int x = 0; x < image.getWidth(); ++x)
+            {
+                const auto c = image.getPixelAt (x, y);
+                image.setPixelAt (x, y, deviceColour (c));
+            }
+        return;
+    }
+    auto& cache = deviceColourCache();
+    cache.fresh();
+    const Image::BitmapData bits (image, Image::BitmapData::readWrite);
+    uint32 lastIn = 0, lastOut = 0;
+    for (int y = 0; y < bits.height; ++y)
+    {
+        auto* line = bits.getLinePointer (y);
+        for (int x = 0; x < bits.width; ++x)
+        {
+            auto* px = reinterpret_cast<PixelARGB*> (line + x * bits.pixelStride);
+            // Opaque (nearly all): read and written as the 32-bit word it is (0xAARRGGBB).
+            auto* word = reinterpret_cast<uint32*> (px);
+            const uint32 raw = *word;
+            if ((raw >> 24) == 0xffu)
+            {
+                if (raw != lastIn) { lastIn = raw; lastOut = cache.get (raw); }
+                *word = lastOut | 0xff000000u;
+                continue;
+            }
+            const uint8 alpha = px->getAlpha();
+            if (alpha == 0) continue;
+            PixelARGB plain = *px;
+            plain.unpremultiply();
+            const uint32 in = (plain.getNativeARGB() & 0x00ffffffu) | 0xff000000u;
+            if (in != lastIn) { lastIn = in; lastOut = cache.get (in); }
+            PixelARGB out (alpha, (uint8) ((lastOut >> 16) & 255), (uint8) ((lastOut >> 8) & 255), (uint8) (lastOut & 255));
+            out.premultiply();
+            *px = out;
+        }
+    }
 }
 
 Colour veil()

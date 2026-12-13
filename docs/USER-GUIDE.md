@@ -254,7 +254,10 @@ Yellow (the one Kalibre starts with), Violet Lime, Crimson Night, Obsidian
 (nearly black), Porcelain (white, with dark words), Cobalt Flare, Emerald
 Glow, Ember Gold, Frostbite, Copper Tide and Plum Gold. The one chosen is
 ticked and kept for next time. Track colours stay as they are, and every word
-stays easy to read in all of them.
+stays easy to read in all of them. Kalibre's own devices follow it too, the
+family's JSFX and tools included (Reverberator, the Drawers, Midi Catalogue,
+Orchestration Helper...): their grounds and words take the theme's, light in
+a light theme, and their highlights the theme's colour (0198).
 
 ![Every theme: the arrangement and the piano roll in each](guide/themes.png)
 
@@ -514,6 +517,8 @@ inside folders. A folded folder shows where its tracks have clips.
 | **⌘**-scroll, or pinch | Zoom in and out, around the pointer. |
 | **F** | Zoom to fit the whole song. |
 | The Hand and Zoom tools | [Section 6](#6-the-toolbox). |
+
+Clips are see-through a little (85%), so the grid shows through them (0198).
 
 ### Making clips
 

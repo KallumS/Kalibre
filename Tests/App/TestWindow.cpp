@@ -82,6 +82,48 @@ TEST ("themes: names on a section, a clip or a note read at 7:1 in every theme, 
     theme::usePalette (0);
 }
 
+TEST ("themes: the family's devices (their JSFX and Lua tools) follow the theme: their grounds and words take its own, a light theme makes them light with dark words, a colour keeps its hue, their yellow is the theme's accent")
+{
+    // The devices' own colours: Reverberator's ground and words, Legato Creator's green, Midular's yellow.
+    const Colour ground (0xff1C1F29), words (0xffE0EBFA), green (0xff73E69E), yellow (0xffFFF28C);
+    for (int i = 0; i < (int) theme::palettes().size(); ++i)
+    {
+        theme::usePalette (i);
+        const bool light = theme::palettes()[(size_t) i].light;
+        const auto g = theme::deviceColour (ground), w = theme::deviceColour (words);
+        const auto gr = theme::deviceColour (green), y = theme::deviceColour (yellow);
+        std::printf ("    %s\n", theme::palettes()[(size_t) i].name);
+        CHECK (theme::contrast (w, g) >= 7.0);                                   // words read as Kalibre's do
+        CHECK (theme::contrast (g, theme::sunken) < 1.35);                       // the ground is the theme's
+        CHECK (light ? theme::luminance (g) > theme::luminance (w) : theme::luminance (g) < theme::luminance (w));
+        CHECK (std::abs (gr.getHue() - green.getHue()) < 0.03f);                 // green stays green
+        CHECK (theme::contrast (gr, g) >= 3.0);                                  // and shows on the ground
+        const float dh = std::abs (y.getHue() - theme::accent.getHue());
+        CHECK (std::min (dh, 1.0f - dh) < 0.04f);                                // yellow is the accent
+        // A tool drawn with Kalibre's own first colours (Midi Catalogue's and Orchestration
+        // Helper's buttons: grey, yellow when on, dark words on both; words in the grey too):
+        // its accent the theme's own, and every pair of them still reading.
+        const auto& house = theme::palettes().front();
+        const auto fill = theme::deviceColour (house.control), on = theme::deviceColour (house.accent);
+        const auto ink = theme::deviceColour (house.ink), page = theme::deviceColour (house.ground);
+        const float onHue = std::abs (on.getHue() - theme::accent.getHue());
+        CHECK (std::min (onHue, 1.0f - onHue) < 0.04f);
+        CHECK (theme::contrast (ink, fill) >= 7.0);
+        CHECK (theme::contrast (ink, on) >= 4.5);
+        CHECK (theme::contrast (fill, page) >= 4.5);   // the grey as words on the tool's ground
+    }
+    theme::usePalette (0);
+    // Midnight Yellow, Kalibre's first: as the devices drew them, within a shade.
+    for (auto c : { ground, words, Colour (0xff525C6E), Colour (0xff9EA8BA), green })
+    {
+        const auto d = theme::deviceColour (c);
+        CHECK (std::abs ((int) d.getRed() - (int) c.getRed()) <= 8);
+        CHECK (std::abs ((int) d.getGreen() - (int) c.getGreen()) <= 8);
+        CHECK (std::abs ((int) d.getBlue() - (int) c.getBlue()) <= 8);
+    }
+    CHECK (theme::deviceColour (ground.withAlpha (0.5f)).getAlpha() == ground.withAlpha (0.5f).getAlpha());
+}
+
 TEST ("themes: View > Themes sets every colour and the window's look, and draws it again; kept for next time (0132)")
 {
     theme::LookAndFeel look;

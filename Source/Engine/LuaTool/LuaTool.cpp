@@ -379,9 +379,10 @@ void drawImGui(juce::Graphics &g, ImDrawData *dd, const juce::Image &atlas)
     if (!dd || !atlas.isValid()) return;
     const ImVec2 white = ImGui::GetIO().Fonts->TexUvWhitePixel;
     const float aw = (float)atlas.getWidth(), ah = (float)atlas.getHeight();
+    // The tool's own colours in the theme now (theme::deviceColour).
     auto colour = [](ImU32 c) {
-        return juce::Colour((juce::uint8)(c & 255), (juce::uint8)((c >> 8) & 255),
-                            (juce::uint8)((c >> 16) & 255), (juce::uint8)((c >> 24) & 255));
+        return theme::deviceColour(juce::Colour((juce::uint8)(c & 255), (juce::uint8)((c >> 8) & 255),
+                                                (juce::uint8)((c >> 16) & 255), (juce::uint8)((c >> 24) & 255)));
     };
     for (int l = 0; l < dd->CmdListsCount; ++l) {
         const ImDrawList *list = dd->CmdLists[l];
