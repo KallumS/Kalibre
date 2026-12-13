@@ -273,10 +273,16 @@ std::vector<int> sharedBufferSizes (const Device& output, const Device& input)
     return sizesIn ((int) std::lround (std::max (a.mMinimum, b.mMinimum)), (int) std::lround (std::min (a.mMaximum, b.mMaximum)));
 }
 
+std::vector<int> bufferSizes (const Device& d)
+{
+    return bufferSizesOf (d.id);
+}
+
 int defaultBufferSize (const Device& d)
 {
-    if (d.bufferSizes.empty()) return 512;
-    return std::clamp (512, d.bufferSizes.front(), d.bufferSizes.back());
+    const auto sizes = bufferSizes (d);
+    if (sizes.empty()) return 512;
+    return std::clamp (512, sizes.front(), sizes.back());
 }
 
 //==============================================================================

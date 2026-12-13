@@ -76,7 +76,7 @@ public:
     Array<int> getAvailableBufferSizes() override
     {
         Array<int> a;
-        for (int s : joined ? ca::sharedBufferSizes (info, inInfo) : info.bufferSizes) a.add (s);
+        for (int s : joined ? ca::sharedBufferSizes (info, inInfo) : ca::bufferSizes (info)) a.add (s);
         return a;
     }
     int getDefaultBufferSize() override

@@ -123,6 +123,23 @@ struct Counter final : public AudioIODeviceCallback
 };
 } // namespace
 
+TEST ("devices (0193, layer 6): a device's buffer sizes are read from it when asked, as JUCE's are, not kept from the scan")
+{
+    // CI's Mac (Builds of 6fd0671 to 9b583d4, now and then): its virtual
+    // sound device's range read 15 to 15 for a moment during the scan, and
+    // 15 to 4096 just after. JUCE asks the device each time, so it offered
+    // 16 to 4096 and opened at 16; Kalibre's had kept [15] and opened at 15,
+    // its latency one sample short of JUCE's.
+    for (auto d : kf::coreaudio::devices())
+    {
+        if (d.outs == 0) continue;
+        const auto fresh = d.bufferSizes;
+        d.bufferSizes = { 15 };   // what a scan at the wrong moment kept
+        CHECK_EQ (kf::coreaudio::bufferSizes (d), fresh);
+        CHECK_EQ (kf::coreaudio::defaultBufferSize (d), fresh.empty() ? 512 : jlimit (fresh.front(), fresh.back(), 512));
+    }
+}
+
 TEST ("devices (0193, layer 6): Kalibre's own CoreAudio plays the Mac's chosen output: blocks of the size asked, on time, its workgroup handed on, its latency as JUCE reports it")
 {
     std::unique_ptr<AudioIODeviceType> theirs (AudioIODeviceType::createAudioIODeviceType_CoreAudio());

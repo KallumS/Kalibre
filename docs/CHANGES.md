@@ -21,6 +21,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   read as JUCE's code reads it in practice, the same on every system (it
   had been left to each compiler). Windows' tag test now prints what it
   wrote and read when it fails, to find why only Windows loses them.
+- Kalibre's own CoreAudio asks the device for its buffer sizes each time,
+  as JUCE does, instead of keeping the list from when it looked for
+  devices. A device whose range was changing at that moment (CI's virtual
+  one) made Kalibre's open at 15 samples where JUCE's opened at 16: the
+  latency test that failed now and then on CI's Mac.
 
 ## 12 December 2026
 

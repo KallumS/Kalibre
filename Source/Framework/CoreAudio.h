@@ -35,7 +35,7 @@ struct Device
     int ins = 0, outs = 0;              // channels, over all its streams
     std::vector<std::string> inNames, outNames;   // each channel's name as JUCE gives it ("Output 3" if it has none)
     std::vector<double> rates;          // sample rates it can run at, as JUCE lists them
-    std::vector<int> bufferSizes;       // powers of two in its range, as JUCE lists them
+    std::vector<int> bufferSizes;       // powers of two in its range at the scan (bufferSizes() reads them now)
     double rate = 0;                    // what it runs at now
     int bufferSize = 0;
 };
@@ -49,7 +49,12 @@ std::vector<Device> devices();
 std::uint32_t defaultOutput();
 std::uint32_t defaultInput();
 
-// The buffer size JUCE would choose: 512, kept within the device's sizes.
+// The buffer sizes it can run at, read from the device now, as JUCE reads
+// them each time it's asked (a device's range can change after the scan, or
+// be caught changing by it): powers of two within its range.
+std::vector<int> bufferSizes (const Device&);
+
+// The buffer size JUCE would choose: 512, kept within the device's sizes now.
 int defaultBufferSize (const Device&);
 
 // Sample rates both can run at (in the output's order), and the buffer sizes
