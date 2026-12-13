@@ -253,8 +253,13 @@ Layer 2 gives the views their own kind (`kf::ui`):
   (a text box with the keys takes the characters first). Its tip is a
   window of its own placed by JUCE's rules. Files dragged in from Explorer
   come through OLE (`IDropTarget`, `CF_HDROP`) to the view that takes them,
-  as JUCE's peer sent them. Not yet: the system's input methods, the
-  screen reader.
+  as JUCE's peer sent them. The system's input methods (IMM32, as JUCE's
+  peer used): what's composed typed in place and underlined, then what's
+  settled on put in its place, the list of choices beside the caret.
+  Full screen as JUCE's peer (no frame, the whole of its screen, back as
+  it was). Its menus are shown by the app (`WindowsWindow::setMenuShower`,
+  Kalibre's menus as everywhere else). Not yet: the screen reader (UI
+  Automation).
 - `kf::ui::LinuxWindow` (layer 6, `Source/Framework/WindowLinux.*`): Linux's
   half, an X11 window kept as a Cairo picture (`kf::draw::CairoCanvas`),
   told of the mouse (buttons 1 to 3 and the side buttons; the wheel's
@@ -265,7 +270,13 @@ Layer 2 gives the views their own kind (`kf::ui`):
   X11, Cairo and Pango's headers are (`KF_HAS_OWN_WINDOW_LINUX`). Files
   dragged in from a file manager come by the XDND protocol (`XdndAware`
   5; the `text/uri-list` asked for on entering, the moves answered, the
-  drop finished). Not yet: input methods (XIM), the screen reader (AT-SPI).
+  drop finished). In points, not pixels: the screen's scale as JUCE
+  worked it out (`GDK_SCALE`, else its dots per inch over 96, rounded).
+  The system's input method through XIM (IBus, fcitx, or X11's own for
+  accents and the Compose key), which JUCE's window had not: what it
+  composes it shows itself, then types in. Full screen as JUCE's
+  (`_NET_WM_STATE_FULLSCREEN`). Its menus are shown by the app
+  (`LinuxWindow::setMenuShower`). Not yet: the screen reader (AT-SPI).
 - `kf::ui::MacWindow` (layer 6, `Source/Framework/WindowMac.*`): the Mac's
   half, an `NSWindow` whose view draws with the Mac's own drawing
   (`kf::draw::MacCanvas`) and tells the window of the mouse (left, right
@@ -546,6 +557,8 @@ they moved.
 | The Mac's own window takes the Mac's events to the views: clicks (with Shift), drags, right-clicks, the wheel's size, keys typed by the system, the arrows, Command-A before the menu bar, Japanese composed and set, the caret's place for the system | app test "ui (0197, layer 6): a window of Kalibre's own on the Mac takes the Mac's mouse, wheel, keys and typing..." (AppKit's own events, the window never shown) | JUCE's NSView peer | passes |
 | Windows' own window takes Windows' messages to the views: clicks (with Shift), drags, right-clicks, the wheel's size (60/256 a notch), characters typed, the arrows, Ctrl-A; what it keeps is Windows' own drawing; its tip's window | app tests "ui (0197, layer 6): a window of Kalibre's own on Windows ...", "... the tip in a window of Kalibre's own on Windows ..." (SendMessage, the window never shown) | JUCE's HWND peer | checked by CI's Windows |
 | Linux's own window takes X11's events to the views: clicks (with Shift), drags, right-clicks, the wheel's size (50/256 a notch), keys typed, the arrows, Ctrl-A; what it keeps is Linux's own drawing; its tip's window | app tests "ui (0197, layer 6): a window of Kalibre's own on Linux ...", "... the tip in a window of Kalibre's own on Linux ..." (XSendEvent under xvfb, the window never shown) | JUCE's X11 peer | checked by CI's Linux |
+| Windows' own window composes typing with the input method: what's composed typed over what's chosen and underlined, the caret where the system says, what's settled on put in its place, typing going on after it | app test "ui (0197, layer 6): a window of Kalibre's own on Windows takes Windows' mouse, wheel, keys and typing..." (Japanese, the IME's steps told directly) | JUCE's HWND peer's `handleImeComposition` | checked by CI's Windows |
+| Full screen and back on Windows and Linux, as JUCE's peers did it; menus shown beside the view, on the screen, by the app's own | app tests "ui (0197, layer 6): a window of Kalibre's own on Windows goes full screen and back...", "... on Linux goes full screen and back..." | JUCE's peers' `setFullScreen` | checked by CI |
 | Files dragged in on Windows and Linux go to the view that takes them: entered, left past it, entered again, dropped; a file not taken refused | app tests "ui (0197, layer 6): files dragged from Explorer onto a window of Kalibre's own on Windows ..." (OLE's `IDropTarget` told directly), "... from a file manager onto a window of Kalibre's own on Linux ..." (a source window on a connection of its own, XDND step for step) | JUCE's peers | checked by CI |
 | The Mac's own window draws its views as the Mac's own drawing does | the same app test | n/a | 0 pixels apart (within the display's colour matching) |
 | The tip shows as JUCE's TooltipWindow showed it: after 600 ms at rest, not where pressed, gone on a press, the wheel or leaving, the next at once | core test "window (0197, layer 6): the tip shows as JUCE's TooltipWindow showed it..." | JUCE's TooltipWindow::timerCallback, read | passes |
@@ -590,6 +603,11 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 13 December 2026: layer 6 on Windows and Linux: their menus shown by
+  the app's (`setMenuShower`, as the Mac's), full screen as JUCE's peers,
+  input methods (IMM32 on Windows, composed in place; XIM on Linux, which
+  JUCE's had not), and Linux's window in points, by the screen's scale as
+  JUCE worked it out; `TextBox::underlined` for tests.
 - 13 December 2026: layer 4 begun: `kf::ui::Button` and `kf::ui::Look`;
   `HouseButton` made one, so every button in Kalibre is Kalibre's own,
   drawn by the theme as JUCE's was; `View::setEnabled`, `focusCause`,

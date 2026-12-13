@@ -159,6 +159,7 @@ public:
     int indexAt (draw::Point p) const override;
     std::vector<draw::Rect> textAreas (Range) const override;
     void underline (std::vector<Range> r) override { composing = std::move (r); repaint(); }
+    const std::vector<Range>& underlined() const { return composing; }   // what the system is composing
 
 private:
     String words;

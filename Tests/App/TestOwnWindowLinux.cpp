@@ -45,7 +45,9 @@ struct Sender
     kf::ui::LinuxWindow& w;
     Display* d = (Display*) w.xDisplay();
     ::Window win = (::Window) w.xWindow();
+    float s = w.scale();   // the places below are points; X11's are pixels
     ::Time time = 1000;
+    int px (int points) const { return (int) std::lround ((float) points * s); }
 
     void send (XEvent& e)
     {
@@ -60,8 +62,8 @@ struct Sender
         XEvent e {};
         e.type = type;
         e.xbutton.button = which;
-        e.xbutton.x = x;
-        e.xbutton.y = y;
+        e.xbutton.x = px (x);
+        e.xbutton.y = px (y);
         e.xbutton.state = state;
         e.xbutton.time = t;
         e.xbutton.same_screen = True;
@@ -71,8 +73,8 @@ struct Sender
     {
         XEvent e {};
         e.type = MotionNotify;
-        e.xmotion.x = x;
-        e.xmotion.y = y;
+        e.xmotion.x = px (x);
+        e.xmotion.y = px (y);
         e.xmotion.state = state;
         e.xmotion.time = t;
         e.xmotion.same_screen = True;
@@ -135,7 +137,9 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own on Linux takes X11's mouse,
         CHECK_EQ (log[1], std::string ("wheel root 30,140 -50"));
     }
 
-    // The keys: a click on the text box gives it them; X11's keys type into it.
+    // The keys: a click on the text box gives it them; X11's keys type into it
+    // (through the input method when one answers, as plain keys are).
+    std::printf ("    an input method: %s\n", xw.hasInputMethod() ? "yes" : "no");
     s.button (ButtonPress, Button1, 30, 110, 0, 3000);
     s.button (ButtonRelease, Button1, 30, 110, Button1Mask, 3050);
     CHECK (xw.window().focused() == &box);
@@ -155,13 +159,13 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own on Linux takes X11's mouse,
     xw.window().content().repaint();
     xw.drawNow();
     const auto shown = xw.picture();
-    const auto want2 = kf::draw::linuxPicture (320, 160, 1.0f, [&] (kf::draw::Canvas& c) { xw.window().paint (c, { 0, 0, 320, 160 }); });
+    const auto want2 = kf::draw::linuxPicture (320, 160, xw.scale(), [&] (kf::draw::Canvas& c) { xw.window().paint (c, { 0, 0, 320, 160 }); });
     int apart = 0;
     for (size_t i = 0; i < std::min (shown.size(), want2.size()); ++i)
         if (shown[i] != want2[i]) ++apart;
-    std::printf ("    drawn 320x160: %d pixels apart from Linux's own drawing of the window\n", apart);
+    std::printf ("    drawn 320x160 at %.2f pixels a point: %d pixels apart from Linux's own drawing of the window\n", xw.scale(), apart);
     CHECK_EQ (shown.size(), want2.size());
-    CHECK (apart < 320 * 160 / 200);
+    CHECK (apart < (int) shown.size() / 200);
 }
 
 TEST ("ui (0197, layer 6): the tip in a window of Kalibre's own on Linux: a window of its own after the pointer rests, its size the look's, gone on a press")
@@ -306,7 +310,7 @@ TEST ("ui (0197, layer 6): files dragged from a file manager onto a window of Ka
     {
         int rx = 0, ry = 0;
         ::Window child = 0;
-        XTranslateCoordinates (fm, target, root0, x, y, &rx, &ry, &child);
+        XTranslateCoordinates (fm, target, root0, (int) std::lround (x * xw.scale()), (int) std::lround (y * xw.scale()), &rx, &ry, &child);
         return (long) (((unsigned long) rx << 16) | (unsigned long) ry);
     };
     send ("XdndEnter", 5L << 24, (long) uriList);
@@ -332,5 +336,68 @@ TEST ("ui (0197, layer 6): files dragged from a file manager onto a window of Ka
     CHECK (log.empty());
     XDestroyWindow (fm, source);
     XCloseDisplay (fm);
+}
+
+TEST ("ui (0197, layer 6): a window of Kalibre's own on Linux goes full screen and back, and shows its menus beside the view, where the app's menus are shown")
+{
+    std::vector<std::string> log;
+    Logged root ("root", log);
+    kf::ui::LinuxWindow::Options o;
+    o.frame = { 200, 200, 320, 160 };
+    kf::ui::LinuxWindow xw (root, o);   // never shown
+    if (! xw.isConnected())
+    {
+        std::printf ("    no X server (DISPLAY unset): not tried\n");
+        return;
+    }
+    auto* d = (Display*) xw.xDisplay();
+    const int screen = DefaultScreen (d);
+    const float sw = (float) DisplayWidth (d, screen) / xw.scale(), sh = (float) DisplayHeight (d, screen) / xw.scale();
+    xw.setFullScreen (true);
+    xw.dispatchPending();
+    CHECK (xw.isFullScreen());
+    CHECK_EQ (xw.window().width(), sw);
+    CHECK_EQ (xw.window().height(), sh);
+    {
+        // The window manager told, as JUCE told it.
+        Atom actual = 0;
+        int format = 0;
+        unsigned long count = 0, left = 0;
+        unsigned char* data = nullptr;
+        XGetWindowProperty (d, (::Window) xw.xWindow(), XInternAtom (d, "_NET_WM_STATE", False), 0, 8, False, XA_ATOM, &actual, &format, &count, &left, &data);
+        CHECK (data != nullptr && count == 1 && *(Atom*) data == XInternAtom (d, "_NET_WM_STATE_FULLSCREEN", False));
+        if (data != nullptr) XFree (data);
+    }
+    xw.setFullScreen (false);
+    xw.dispatchPending();
+    CHECK (! xw.isFullScreen());
+    CHECK_EQ (xw.window().width(), 320.0f);
+    CHECK_EQ (xw.window().height(), 160.0f);
+    const auto f = xw.frame();
+    CHECK_EQ (f.x, 200.0f);
+    CHECK_EQ (f.y, 200.0f);
+
+    // A menu beside a view: on the screen, the window's place added, answered once.
+    kf::draw::Rect shownAt;
+    int answered = -1;
+    kf::ui::LinuxWindow::setMenuShower ([&] (const kf::ui::Menu& m, kf::draw::Rect area, const kf::ui::MenuShape&, std::function<void (int)> answer)
+    {
+        shownAt = area;
+        CHECK_EQ (m.getNumItems(), 2);
+        answer (2);
+    });
+    kf::ui::Menu menu;
+    menu.addItem (1, "Cut");
+    menu.addItem (2, "Copy");
+    xw.showMenu (menu, { 10, 20, 30, 40 }, {}, [&] (int r) { answered = r; });
+    CHECK_EQ (answered, 2);
+    CHECK_EQ (shownAt.x, 210.0f);
+    CHECK_EQ (shownAt.y, 220.0f);
+    CHECK_EQ (shownAt.w, 30.0f);
+    // The app's again, as Theme.cpp sets it.
+    kf::ui::LinuxWindow::setMenuShower ([] (const kf::ui::Menu& m, kf::draw::Rect area, const kf::ui::MenuShape&, std::function<void (int)> answer)
+    {
+        kal::uikf::showAt (m, juce::Rectangle<float> (area.x, area.y, area.w, area.h).getSmallestIntegerContainer(), std::move (answer));
+    });
 }
 #endif

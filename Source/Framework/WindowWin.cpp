@@ -25,6 +25,7 @@
 #include <windowsx.h>
 #include <ole2.h>
 #include <shellapi.h>
+#include <imm.h>
 #include <d2d1.h>
 #include <wrl/client.h>
 
@@ -37,6 +38,7 @@
 #pragma comment (lib, "gdi32.lib")
 #pragma comment (lib, "ole32.lib")
 #pragma comment (lib, "shell32.lib")
+#pragma comment (lib, "imm32.lib")
 
 using Microsoft::WRL::ComPtr;
 
@@ -66,6 +68,25 @@ String utf8Of (char32_t c)
     else if (c < 0x800) { u += (char) (0xc0 | (c >> 6)); u += (char) (0x80 | (c & 0x3f)); }
     else if (c < 0x10000) { u += (char) (0xe0 | (c >> 12)); u += (char) (0x80 | ((c >> 6) & 0x3f)); u += (char) (0x80 | (c & 0x3f)); }
     else { u += (char) (0xf0 | (c >> 18)); u += (char) (0x80 | ((c >> 12) & 0x3f)); u += (char) (0x80 | ((c >> 6) & 0x3f)); u += (char) (0x80 | (c & 0x3f)); }
+    return String (u);
+}
+
+int characterCount (const String& s)
+{
+    int n = 0;
+    for (unsigned char c : s.toStdString()) if ((c & 0xc0) != 0x80) ++n;
+    return n;
+}
+
+String readComposition (HIMC c, DWORD which)
+{
+    const LONG bytes = ImmGetCompositionStringW (c, which, nullptr, 0);
+    if (bytes <= 0) return {};
+    std::wstring w ((size_t) bytes / sizeof (wchar_t), L'\0');
+    ImmGetCompositionStringW (c, which, w.data(), (DWORD) bytes);
+    const int n = WideCharToMultiByte (CP_UTF8, 0, w.data(), (int) w.size(), nullptr, 0, nullptr, nullptr);
+    std::string u ((size_t) n, '\0');
+    WideCharToMultiByte (CP_UTF8, 0, w.data(), (int) w.size(), u.data(), n, nullptr, nullptr);
     return String (u);
 }
 
@@ -333,6 +354,10 @@ struct WindowsWindow::Native
     TipState tipState;
     FileDrop* drop = nullptr;
     bool ole = false;
+    bool fullScreen = false;
+    int composeStart = 0, composeLength = 0;   // what the input method is composing, in the text box
+    DWORD styleBefore = 0;
+    RECT placeBefore {};
     struct Frames : Timer
     {
         WindowsWindow* owner = nullptr;
@@ -434,6 +459,107 @@ WindowsWindow::~WindowsWindow()
 void* WindowsWindow::hwnd() const { return native->h; }
 void* WindowsWindow::dropTarget() const { return static_cast<IDropTarget*> (native->drop); }
 float WindowsWindow::scale() const { return native->scale; }
+
+// Full screen as JUCE's peer: no frame, the whole of its screen; back as it was after.
+void WindowsWindow::setFullScreen (bool on)
+{
+    auto* h = native->h;
+    if (h == nullptr || on == native->fullScreen) return;
+    native->fullScreen = on;
+    if (on)
+    {
+        native->styleBefore = (DWORD) GetWindowLongPtrW (h, GWL_STYLE);
+        GetWindowRect (h, &native->placeBefore);
+        MONITORINFO m {};
+        m.cbSize = sizeof (m);
+        GetMonitorInfoW (MonitorFromWindow (h, MONITOR_DEFAULTTONEAREST), &m);
+        SetWindowLongPtrW (h, GWL_STYLE, (LONG_PTR) ((native->styleBefore & ~(DWORD) WS_OVERLAPPEDWINDOW) | WS_POPUP));
+        SetWindowPos (h, HWND_TOP, m.rcMonitor.left, m.rcMonitor.top, m.rcMonitor.right - m.rcMonitor.left, m.rcMonitor.bottom - m.rcMonitor.top,
+                      SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    }
+    else
+    {
+        SetWindowLongPtrW (h, GWL_STYLE, (LONG_PTR) native->styleBefore);
+        const auto& r = native->placeBefore;
+        SetWindowPos (h, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER);
+    }
+}
+
+bool WindowsWindow::isFullScreen() const { return native->fullScreen; }
+
+// What the input method composes, typed in its place and underlined, as JUCE's
+// peer did and the Mac's own window does; the caret where the system puts it.
+void WindowsWindow::imeComposing (const String& text, int caretInText)
+{
+    auto* t = own.typingTarget();
+    if (t == nullptr) return;
+    auto& n = *native;
+    if (n.composeLength > 0) t->chooseText ({ n.composeStart, n.composeStart + n.composeLength });
+    const int start = t->chosenText().isEmpty() ? t->caretIndex() : t->chosenText().start;
+    t->type (text);
+    const int length = characterCount (text);
+    n.composeStart = start;
+    n.composeLength = length;
+    const int caret = caretInText < 0 ? length : std::min (caretInText, length);
+    t->chooseText ({ start + caret, start + caret });
+    if (length > 0) t->underline ({ { start, start + length } });
+    else { t->underline ({}); n.composeLength = 0; }
+}
+
+// What it composed, set: in place of the composing, no longer underlined.
+void WindowsWindow::imeDone (const String& text)
+{
+    auto* t = own.typingTarget();
+    if (t == nullptr) return;
+    auto& n = *native;
+    if (n.composeLength > 0) t->chooseText ({ n.composeStart, n.composeStart + n.composeLength });
+    if (n.composeLength > 0 || text.isNotEmpty()) t->type (text);
+    t->underline ({});
+    n.composeLength = 0;
+}
+
+bool WindowsWindow::isComposing() const { return native->composeLength > 0; }
+
+// The system's list of choices beside the caret.
+void WindowsWindow::placeInputMethod()
+{
+    auto* t = own.typingTarget();
+    auto* v = own.focused();
+    if (t == nullptr || v == nullptr || native->h == nullptr) return;
+    HIMC c = ImmGetContext (native->h);
+    if (c == nullptr) return;
+    const auto r = t->caretArea (native->composeLength > 0 ? native->composeStart : t->caretIndex());
+    const auto at = Window::toWindow (*v, { r.x, r.y });
+    const float s = native->scale;
+    COMPOSITIONFORM f {};
+    f.dwStyle = CFS_POINT;
+    f.ptCurrentPos = { (LONG) std::lround (at.x * s), (LONG) std::lround (at.y * s) };
+    ImmSetCompositionWindow (c, &f);
+    CANDIDATEFORM cf {};
+    cf.dwIndex = 0;
+    cf.dwStyle = CFS_EXCLUDE;
+    cf.ptCurrentPos = { (LONG) std::lround (at.x * s), (LONG) std::lround ((at.y + r.h) * s) };
+    cf.rcArea = { (LONG) std::lround (at.x * s), (LONG) std::lround (at.y * s), (LONG) std::lround ((at.x + std::max (1.0f, r.w)) * s), (LONG) std::lround ((at.y + r.h) * s) };
+    ImmSetCandidateWindow (c, &cf);
+    ImmReleaseContext (native->h, c);
+}
+
+void WindowsWindow::typingChanged()
+{
+    native->composeLength = 0;
+    placeInputMethod();
+}
+
+void WindowsWindow::endComposing()
+{
+    if (native->h != nullptr)
+        if (HIMC c = ImmGetContext (native->h))
+        {
+            ImmNotifyIME (c, NI_COMPOSITIONSTR, CPS_CANCEL, 0);
+            ImmReleaseContext (native->h, c);
+        }
+    native->composeLength = 0;
+}
 void* WindowsWindow::tipWindow() const { return native->tip != nullptr && IsWindowVisible (native->tip) ? native->tip : nullptr; }
 
 void WindowsWindow::show (bool takeKeys)
@@ -726,6 +852,34 @@ intptr_t WindowsWindow::handle (unsigned int message, uintptr_t wp, intptr_t lp)
             }
             break;
         }
+        case WM_IME_SETCONTEXT:
+            // What's composed is drawn in the text box, not in the system's own little window.
+            if (own.typingTarget() != nullptr) return (intptr_t) DefWindowProcW (h, message, w, l & ~(LPARAM) ISC_SHOWUICOMPOSITIONWINDOW);
+            break;
+        case WM_IME_STARTCOMPOSITION:
+            if (own.typingTarget() == nullptr) break;
+            placeInputMethod();
+            return 0;
+        case WM_IME_COMPOSITION:
+        {
+            if (own.typingTarget() == nullptr) break;
+            HIMC c = ImmGetContext (h);
+            if (c == nullptr) break;
+            if ((l & GCS_RESULTSTR) != 0) imeDone (readComposition (c, GCS_RESULTSTR));
+            if ((l & GCS_COMPSTR) != 0)
+            {
+                const int caret = (l & GCS_CURSORPOS) != 0 ? (int) LOWORD (ImmGetCompositionStringW (c, GCS_CURSORPOS, nullptr, 0)) : -1;
+                imeComposing (readComposition (c, GCS_COMPSTR), caret);
+            }
+            ImmReleaseContext (h, c);
+            placeInputMethod();
+            return 0;
+        }
+        case WM_IME_ENDCOMPOSITION:
+            if (own.typingTarget() == nullptr) break;
+            if (auto* t = own.typingTarget()) t->underline ({});
+            native->composeLength = 0;
+            return 0;
         case WM_SYSCHAR:
             if ((keysNow() & Modifiers::alt) != 0) return 0;   // already sent as a key, as JUCE's
             break;

@@ -7,8 +7,9 @@
     256, a key's character from WM_CHAR, Ctrl as Command). Its tip is a
     window of its own beside the pointer, where JUCE put it.
 
-    Files dragged in from Explorer through OLE (IDropTarget). Not yet: the
-    system's input methods (IME) and the screen reader (UI Automation).
+    Files dragged in from Explorer through OLE (IDropTarget); the system's
+    input methods through IMM32, composed in the text box as JUCE's peer did.
+    Not yet: the screen reader (UI Automation).
     docs/framework/ui.md explains it.
 
     No JUCE. Windows only; the message thread only.
@@ -45,6 +46,8 @@ public:
     void setFrame (draw::Rect contentOnScreen);
     draw::Rect frame() const;
     float scale() const;   // pixels a point
+    void setFullScreen (bool);
+    bool isFullScreen() const;
     // The close button: what's done then; by default, hidden.
     std::function<void()> onClose;
     void* hwnd() const;
@@ -54,6 +57,11 @@ public:
     // What it shows: its pixels, premultiplied 0xAARRGGBB, row by row (a test's look).
     std::vector<uint32_t> picture() const;
     void* tipWindow() const;   // the tip's HWND while one shows, else null
+    // The input method's steps (WM_IME_COMPOSITION's composing and result strings;
+    // a test's too): composed text typed in place and underlined, then set.
+    void imeComposing (const String& text, int caretInText = -1);
+    void imeDone (const String& text);
+    bool isComposing() const;
 
     using MenuShower = std::function<void (const Menu&, draw::Rect screenArea, const MenuShape&, std::function<void (int)>)>;
     static void setMenuShower (MenuShower);
@@ -62,6 +70,8 @@ public:
     void redraw (draw::Rect) override;
     void cursorChanged (const Cursor&) override;
     bool onScreen() const override;
+    void typingChanged() override;
+    void endComposing() override;
     void showMenu (const Menu&, draw::Rect beside, const MenuShape&, std::function<void (int)> answer) override;
     void framesWanted (bool) override;
     draw::Point screenOrigin() const override;
@@ -77,6 +87,7 @@ private:
     Window own;
     std::unique_ptr<Native> native;
     void paintWaiting();
+    void placeInputMethod();
 };
 
 } // namespace kf::ui

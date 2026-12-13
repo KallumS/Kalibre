@@ -124,6 +124,25 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own on Windows takes Windows' m
     SetKeyboardState (keys);
     CHECK (box.getHighlightedRegion() == (kf::ui::TextInput::Range { 0, 5 }));
 
+    // The input method (Japanese here): what it composes typed in place of what's
+    // chosen and underlined, then what it settles on put in its place.
+    const kf::String ka (std::string ("\xe3\x81\x8b")), kan (std::string ("\xe3\x81\x8b\xe3\x82\x93")), kanji (std::string ("\xe6\xbc\xa2"));
+    win.imeComposing (ka);
+    CHECK_EQ (box.getText(), ka);
+    win.imeComposing (kan, 2);
+    CHECK_EQ (box.getText(), kan);
+    CHECK (win.isComposing());
+    CHECK_EQ (box.underlined().size(), (size_t) 1);
+    if (box.underlined().size() == 1) CHECK (box.underlined()[0] == (kf::ui::TextInput::Range { 0, 2 }));
+    CHECK_EQ (box.getCaretPosition(), 2);
+    win.imeDone (kanji);
+    CHECK_EQ (box.getText(), kanji);
+    CHECK (box.underlined().empty());
+    CHECK (! win.isComposing());
+    // Typing after it goes on from it, as ever.
+    s.typed (L'!');
+    CHECK_EQ (box.getText(), kanji + kf::String ("!"));
+
     // Drawn: what the window keeps is Windows' own drawing of the window, pixel for pixel.
     win.window().content().repaint();
     win.drawNow();
@@ -272,5 +291,51 @@ TEST ("ui (0197, layer 6): files dragged from Explorer onto a window of Kalibre'
     CHECK_EQ (effect, (DWORD) DROPEFFECT_NONE);
     target->DragLeave();
     CHECK (log.empty());
+}
+
+TEST ("ui (0197, layer 6): a window of Kalibre's own on Windows goes full screen and back, and shows its menus beside the view, where the app's menus are shown")
+{
+    std::vector<std::string> log;
+    Logged root ("root", log);
+    kf::ui::WindowsWindow::Options o;
+    o.frame = { 200, 200, 320, 160 };
+    kf::ui::WindowsWindow win (root, o);   // never shown
+    auto* h = (HWND) win.hwnd();
+    MONITORINFO m {};
+    m.cbSize = sizeof (m);
+    GetMonitorInfoW (MonitorFromWindow (h, MONITOR_DEFAULTTONEAREST), &m);
+    const float s = win.scale();
+    win.setFullScreen (true);
+    CHECK (win.isFullScreen());
+    CHECK (std::abs (win.window().width() - (float) (m.rcMonitor.right - m.rcMonitor.left) / s) < 1.0f);
+    CHECK (std::abs (win.window().height() - (float) (m.rcMonitor.bottom - m.rcMonitor.top) / s) < 1.0f);
+    CHECK ((GetWindowLongPtrW (h, GWL_STYLE) & WS_CAPTION) != WS_CAPTION);   // no frame
+    win.setFullScreen (false);
+    CHECK (! win.isFullScreen());
+    CHECK (std::abs (win.window().width() - 320.0f) < 1.0f && std::abs (win.window().height() - 160.0f) < 1.0f);
+    const auto f = win.frame();
+    CHECK (std::abs (f.x - 200.0f) < 1.0f && std::abs (f.y - 200.0f) < 1.0f);
+
+    // A menu beside a view: on the screen, the window's place added, answered once.
+    kf::draw::Rect shownAt;
+    int answered = -1;
+    kf::ui::WindowsWindow::setMenuShower ([&] (const kf::ui::Menu& menu, kf::draw::Rect area, const kf::ui::MenuShape&, std::function<void (int)> answer)
+    {
+        shownAt = area;
+        CHECK_EQ (menu.getNumItems(), 2);
+        answer (2);
+    });
+    kf::ui::Menu menu;
+    menu.addItem (1, "Cut");
+    menu.addItem (2, "Copy");
+    win.showMenu (menu, { 10, 20, 30, 40 }, {}, [&] (int r) { answered = r; });
+    CHECK_EQ (answered, 2);
+    CHECK (std::abs (shownAt.x - (f.x + 10.0f)) < 1.0f && std::abs (shownAt.y - (f.y + 20.0f)) < 1.0f);
+    CHECK_EQ (shownAt.w, 30.0f);
+    // The app's again, as Theme.cpp sets it.
+    kf::ui::WindowsWindow::setMenuShower ([] (const kf::ui::Menu& m, kf::draw::Rect area, const kf::ui::MenuShape&, std::function<void (int)> answer)
+    {
+        kal::uikf::showAt (m, juce::Rectangle<float> (area.x, area.y, area.w, area.h).getSmallestIntegerContainer(), std::move (answer));
+    });
 }
 #endif

@@ -10,8 +10,11 @@
     only waits for them to arrive and asks the message thread to read them.
 
     Files dragged in from other programs by the XDND protocol (a file
-    manager's text/uri-list). Not yet: the system's input methods (XIM) and
-    the screen reader (AT-SPI). docs/framework/ui.md explains it.
+    manager's text/uri-list). The system's input method through XIM (IBus,
+    fcitx, or X11's own for accents), which JUCE's had not: what it composes
+    shown by it, then typed in. Points, not pixels: the screen's scale as
+    JUCE worked it out. Full screen as JUCE's. Not yet: the screen reader
+    (AT-SPI). docs/framework/ui.md explains it.
 
     No JUCE. Linux only (built where X11, Cairo and Pango's headers are); the
     message thread only.
@@ -34,7 +37,7 @@ public:
     struct Options
     {
         String title;
-        draw::Rect frame { 100, 100, 640, 480 };   // its content, on the screen
+        draw::Rect frame { 100, 100, 640, 480 };   // its content, on the screen, in points
         bool resizable = true, closable = true;
     };
     LinuxWindow (View& content, Options);
@@ -49,7 +52,10 @@ public:
     bool isVisible() const;
     void setTitle (const String&);
     void setFrame (draw::Rect contentOnScreen);
-    draw::Rect frame() const;
+    draw::Rect frame() const;   // in points: pixels over scale()
+    float scale() const;        // pixels a point (GDK_SCALE, else the screen's dpi over 96, as JUCE)
+    void setFullScreen (bool);
+    bool isFullScreen() const;
     // The window manager's close button: what's done then; by default, hidden.
     std::function<void()> onClose;
     unsigned long xWindow() const;   // X11's Window (files may be dragged onto it: XdndAware)
@@ -60,6 +66,7 @@ public:
     // What it shows: its pixels, premultiplied 0xAARRGGBB, row by row (a test's look).
     std::vector<uint32_t> picture() const;
     unsigned long tipWindow() const;   // the tip's X11 window while one shows, else 0
+    bool hasInputMethod() const;       // an input method answered (XIM)
 
     using MenuShower = std::function<void (const Menu&, draw::Rect screenArea, const MenuShape&, std::function<void (int)>)>;
     static void setMenuShower (MenuShower);

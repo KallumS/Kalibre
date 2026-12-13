@@ -409,3 +409,14 @@ for the music (0002). Only what makes it.
   OLE's drop target on Windows, the XDND protocol on Linux. Not yet on
   Windows and Linux: input methods and the screen reader. Their
   tests only build and run on CI. Next: those, then layer 7.
+- 13 December 2026, layer 6: Windows' and Linux's windows show their menus
+  as the Mac's does (the app's, `setMenuShower`; each system's own menus
+  stay behind `KALIBRE_OWN_MENUS`, layer 3), go full screen as JUCE's
+  peers did, and take the system's input method: IMM32 on Windows (what's
+  composed typed in place and underlined, as JUCE's peer did), XIM on
+  Linux (IBus, fcitx, the Compose key; JUCE's had none). Linux's window
+  works in points by the screen's scale as JUCE worked it out (`GDK_SCALE`,
+  else dots per inch over 96). Left of layer 6: the screen reader on
+  Windows (UI Automation) and Linux (AT-SPI); Wayland and drawing straight
+  to the GPU wait for after the switch (X11 runs under Wayland through
+  XWayland, as JUCE's windows do today).

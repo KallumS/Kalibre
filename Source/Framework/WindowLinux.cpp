@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <cmath>
 #include <condition_variable>
+#include <clocale>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <mutex>
@@ -52,6 +54,7 @@ struct Connection
     Atom xdndAware = 0, xdndEnter = 0, xdndPosition = 0, xdndStatus = 0, xdndLeave = 0, xdndDrop = 0, xdndFinished = 0,
          xdndSelection = 0, xdndActionCopy = 0, xdndTypeList = 0, uriList = 0, dropped = 0;
     int users = 0;
+    XIM im = nullptr;   // the system's input method (IBus, fcitx, or X11's own for accents), if one answers
 
     std::thread reader;
     std::mutex lock;
@@ -101,6 +104,7 @@ struct Connection
         xdndTypeList = XInternAtom (display, "XdndTypeList", False);
         uriList = XInternAtom (display, "text/uri-list", False);
         dropped = XInternAtom (display, "KALIBRE_DROPPED_FILES", False);
+        openInputMethod();
         alive = std::make_shared<bool> (true);
         stopping = false;
         posted = false;
@@ -122,8 +126,23 @@ struct Connection
         if (wake[1] >= 0) ::close (wake[1]);
         wake[0] = wake[1] = -1;
         *alive = false;
+        if (im != nullptr) { XCloseIM (im); im = nullptr; }
         XCloseDisplay (display);
         display = nullptr;
+    }
+
+    // In the user's own language's character set only while it opens (the
+    // numbers' and the rest of the program's locale untouched): XMODIFIERS names it.
+    void openInputMethod()
+    {
+        const std::string was = ::setlocale (LC_CTYPE, nullptr) != nullptr ? ::setlocale (LC_CTYPE, nullptr) : "C";
+        if (::setlocale (LC_CTYPE, "") != nullptr && XSupportsLocale())
+        {
+            XSetLocaleModifiers ("");
+            im = XOpenIM (display, nullptr, nullptr, nullptr);
+            if (im == nullptr) { XSetLocaleModifiers ("@im=none"); im = XOpenIM (display, nullptr, nullptr, nullptr); }
+        }
+        ::setlocale (LC_CTYPE, was.c_str());
     }
 
     // The reader: waits for the server's messages (no X11 calls here), then asks
@@ -171,6 +190,7 @@ struct Connection
         {
             XEvent e;
             XNextEvent (display, &e);
+            if (XFilterEvent (&e, None)) continue;   // the input method's: what it composes comes back as keys
             route (e);
         }
         {
@@ -315,6 +335,19 @@ std::vector<String> filesOf (const std::string& list)
     return out;
 }
 
+// JUCE's scale for a screen: the desktop's own (GDK_SCALE, as GNOME's setting is
+// read), else its dots per inch over 96, rounded, as Chromium and JUCE do.
+float scaleOf (Display* d)
+{
+    if (const char* g = std::getenv ("GDK_SCALE"); g != nullptr && std::atof (g) > 0) return (float) std::atof (g);
+    if (d == nullptr) return 1;
+    const int s = DefaultScreen (d);
+    const int wmm = DisplayWidthMM (d, s), hmm = DisplayHeightMM (d, s);
+    if (wmm <= 0 || hmm <= 0) return 1;
+    const double dpi = ((DisplayWidth (d, s) * 25.4) / wmm + (DisplayHeight (d, s) * 25.4) / hmm) / 2.0;
+    return (float) std::max (1.0, std::round (dpi / 96.0));
+}
+
 draw::Rect unite (draw::Rect a, draw::Rect b)
 {
     if (a.empty()) return b;
@@ -333,11 +366,15 @@ struct LinuxWindow::Native
     bool closable = true;
     cairo_surface_t* back = nullptr;   // what's drawn, kept: the window copies from it
     cairo_surface_t* onScreen = nullptr;
-    int width = 0, height = 0;
+    int width = 0, height = 0;   // pixels
+    float scale = 1;             // pixels a point (JUCE's: the desktop's own, else the screen's dpi over 96)
+    bool fullScreen = false;
+    draw::Rect beforeFullScreen;
     draw::Rect dirty;
     bool paintPosted = false;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
     ::Cursor cursor = 0;
+    XIC ic = nullptr;   // this window's input context: the system shows what it composes, then types it in
     ::Window tip = 0;
     String tipWords;
     int tipW = 0, tipH = 0;
@@ -367,9 +404,12 @@ struct LinuxWindow::Native
         height = h;
     }
 
-    // What's drawn, copied to the window.
+    draw::Point pointOf (int x, int y) const { return { (float) x / scale, (float) y / scale }; }
+
+    // What's drawn, copied to the window (r in points).
     void show (draw::Rect r)
     {
+        r = { r.x * scale, r.y * scale, r.w * scale, r.h * scale };
         if (! mapped || d == nullptr || win == 0) return;
         if (onScreen == nullptr)
         {
@@ -405,7 +445,9 @@ LinuxWindow::LinuxWindow (View& content, Options o) : own (content), native (std
     native->d = conn.display;
     native->closable = o.closable;
     native->frames.owner = this;
-    const int w = std::max (1, (int) o.frame.w), h = std::max (1, (int) o.frame.h);
+    native->scale = scaleOf (native->d);
+    const float sc = native->scale;
+    const int w = std::max (1, (int) std::lround (o.frame.w * sc)), h = std::max (1, (int) std::lround (o.frame.h * sc));
     native->sizeTo (w, h);
     if (native->d != nullptr)
     {
@@ -416,15 +458,15 @@ LinuxWindow::LinuxWindow (View& content, Options o) : own (content), native (std
         a.bit_gravity = NorthWestGravity;
         a.event_mask = ExposureMask | KeyPressMask | KeyReleaseMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask
                      | EnterWindowMask | LeaveWindowMask | StructureNotifyMask | FocusChangeMask;
-        native->win = XCreateWindow (d, RootWindow (d, screen), (int) o.frame.x, (int) o.frame.y, (unsigned) w, (unsigned) h, 0,
+        native->win = XCreateWindow (d, RootWindow (d, screen), (int) std::lround (o.frame.x * sc), (int) std::lround (o.frame.y * sc), (unsigned) w, (unsigned) h, 0,
                                      CopyFromParent, InputOutput, CopyFromParent, CWBackPixmap | CWBitGravity | CWEventMask, &a);
         XSetWMProtocols (d, native->win, &conn.wmDelete, 1);
         const Atom xdndVersion = 5;   // files may be dragged in (XDND)
         XChangeProperty (d, native->win, conn.xdndAware, XA_ATOM, 32, PropModeReplace, (const unsigned char*) &xdndVersion, 1);
         XSizeHints* hints = XAllocSizeHints();
         hints->flags = PPosition | USPosition;
-        hints->x = (int) o.frame.x;
-        hints->y = (int) o.frame.y;
+        hints->x = (int) std::lround (o.frame.x * sc);
+        hints->y = (int) std::lround (o.frame.y * sc);
         if (! o.resizable)
         {
             hints->flags |= PMinSize | PMaxSize;
@@ -434,10 +476,30 @@ LinuxWindow::LinuxWindow (View& content, Options o) : own (content), native (std
         XSetWMNormalHints (d, native->win, hints);
         XFree (hints);
         conn.windows[native->win] = this;
+        if (conn.im != nullptr)
+        {
+            XIMStyles* styles = nullptr;
+            bool rootStyle = false;
+            if (XGetIMValues (conn.im, XNQueryInputStyle, &styles, nullptr) == nullptr && styles != nullptr)
+            {
+                for (unsigned short i = 0; i < styles->count_styles; ++i)
+                    if (styles->supported_styles[i] == (XIMPreeditNothing | XIMStatusNothing)) rootStyle = true;
+                XFree (styles);
+            }
+            if (rootStyle)
+                native->ic = XCreateIC (conn.im, XNInputStyle, XIMPreeditNothing | XIMStatusNothing,
+                                        XNClientWindow, native->win, XNFocusWindow, native->win, nullptr);
+            if (native->ic != nullptr)
+            {
+                long wanted = 0;   // the events the input method needs, added to the window's
+                XGetICValues (native->ic, XNFilterEvents, &wanted, nullptr);
+                XSelectInput (d, native->win, a.event_mask | wanted);
+            }
+        }
         setTitle (o.title);
         XFlush (d);
     }
-    own.setSize ((float) w, (float) h);
+    own.setSize ((float) w / sc, (float) h / sc);
     own.setSystem (this);
 }
 
@@ -450,6 +512,7 @@ LinuxWindow::~LinuxWindow()
     if (native->d != nullptr)
     {
         if (native->tip != 0) XDestroyWindow (native->d, native->tip);
+        if (native->ic != nullptr) XDestroyIC (native->ic);
         native->c->windows.erase (native->win);
         if (native->onScreen != nullptr) cairo_surface_destroy (native->onScreen);
         XDestroyWindow (native->d, native->win);
@@ -459,6 +522,40 @@ LinuxWindow::~LinuxWindow()
     if (native->back != nullptr) cairo_surface_destroy (native->back);
     native->c->release();
 }
+
+float LinuxWindow::scale() const { return native->scale; }
+bool LinuxWindow::hasInputMethod() const { return native->ic != nullptr; }
+
+// Full screen as JUCE's: the window manager told (_NET_WM_STATE_FULLSCREEN) and
+// the window set to the screen's size itself; back to where it was after.
+void LinuxWindow::setFullScreen (bool on)
+{
+    if (on == native->fullScreen || ! isConnected()) return;
+    auto* d = native->d;
+    const Atom state = XInternAtom (d, "_NET_WM_STATE", False), full = XInternAtom (d, "_NET_WM_STATE_FULLSCREEN", False);
+    if (on) native->beforeFullScreen = frame();
+    native->fullScreen = on;
+    if (native->mapped)
+    {
+        XEvent e {};
+        e.xclient.type = ClientMessage;
+        e.xclient.window = native->win;
+        e.xclient.message_type = state;
+        e.xclient.format = 32;
+        e.xclient.data.l[0] = on ? 1 : 0;   // _NET_WM_STATE_ADD, _REMOVE
+        e.xclient.data.l[1] = (long) full;
+        e.xclient.data.l[3] = 1;
+        XSendEvent (d, RootWindow (d, DefaultScreen (d)), False, SubstructureRedirectMask | SubstructureNotifyMask, &e);
+    }
+    else if (on) XChangeProperty (d, native->win, state, XA_ATOM, 32, PropModeReplace, (const unsigned char*) &full, 1);
+    else XDeleteProperty (d, native->win, state);
+    const int s = DefaultScreen (d);
+    if (on) setFrame ({ 0, 0, (float) DisplayWidth (d, s) / native->scale, (float) DisplayHeight (d, s) / native->scale });
+    else setFrame (native->beforeFullScreen);
+    XFlush (d);
+}
+
+bool LinuxWindow::isFullScreen() const { return native->fullScreen; }
 
 bool LinuxWindow::isConnected() const { return native->d != nullptr && native->win != 0; }
 unsigned long LinuxWindow::xWindow() const { return (unsigned long) native->win; }
@@ -506,18 +603,21 @@ void LinuxWindow::setTitle (const String& t)
 void LinuxWindow::setFrame (draw::Rect r)
 {
     if (! isConnected()) return;
-    XMoveResizeWindow (native->d, native->win, (int) r.x, (int) r.y, (unsigned) std::max (1.0f, r.w), (unsigned) std::max (1.0f, r.h));
+    const float sc = native->scale;
+    XMoveResizeWindow (native->d, native->win, (int) std::lround (r.x * sc), (int) std::lround (r.y * sc),
+                       (unsigned) std::max (1L, std::lround (r.w * sc)), (unsigned) std::max (1L, std::lround (r.h * sc)));
     XFlush (native->d);
 }
 
 draw::Rect LinuxWindow::frame() const
 {
-    if (! isConnected()) return { 0, 0, (float) native->width, (float) native->height };
+    const float sc = native->scale;
+    if (! isConnected()) return { 0, 0, (float) native->width / sc, (float) native->height / sc };
     int x = 0, y = 0;
     ::Window child = 0;
     XTranslateCoordinates (native->d, native->win, RootWindow (native->d, DefaultScreen (native->d)), 0, 0, &x, &y, &child);
     native->readLeftovers();
-    return { (float) x, (float) y, (float) native->width, (float) native->height };
+    return { (float) x / sc, (float) y / sc, (float) native->width / sc, (float) native->height / sc };
 }
 
 void LinuxWindow::setMenuShower (MenuShower s) { menuShower() = std::move (s); }
@@ -538,6 +638,7 @@ void LinuxWindow::paintWaiting()
     native->dirty = {};
     if (area.empty() || native->back == nullptr) return;
     auto* cr = cairo_create (native->back);
+    cairo_scale (cr, native->scale, native->scale);   // points
     cairo_rectangle (cr, area.x, area.y, area.w, area.h);
     cairo_clip (cr);
     cairo_save (cr);
@@ -612,7 +713,7 @@ draw::Point LinuxWindow::screenOrigin() const
 void LinuxWindow::movePointerTo (draw::Point p)
 {
     if (! isConnected()) return;
-    XWarpPointer (native->d, None, native->win, 0, 0, 0, 0, (int) p.x, (int) p.y);
+    XWarpPointer (native->d, None, native->win, 0, 0, 0, 0, (int) std::lround (p.x * native->scale), (int) std::lround (p.y * native->scale));
     XFlush (native->d);
 }
 
@@ -628,13 +729,16 @@ void LinuxWindow::showTip (const String& words, draw::Point pointer)
     const float px = pointer.x + o.x, py = pointer.y + o.y;
     auto* d = native->d;
     const int screen = DefaultScreen (d);
-    const float sw = (float) DisplayWidth (d, screen), sh = (float) DisplayHeight (d, screen);
+    const float sc = native->scale;
+    const float sw = (float) DisplayWidth (d, screen) / sc, sh = (float) DisplayHeight (d, screen) / sc;
     float x = px > sw / 2 ? px - (size.x + 12) : px + 24;
     float y = py > sh / 2 ? py - (size.y + 6) : py + 6;
     x = std::clamp (x, 0.0f, std::max (0.0f, sw - size.x));
     y = std::clamp (y, 0.0f, std::max (0.0f, sh - size.y));
-    native->tipW = std::max (1, (int) std::ceil (size.x));
-    native->tipH = std::max (1, (int) std::ceil (size.y));
+    native->tipW = std::max (1, (int) std::ceil (size.x * sc));
+    native->tipH = std::max (1, (int) std::ceil (size.y * sc));
+    x *= sc;
+    y *= sc;
     native->tipWords = words;
     if (native->tip == 0)
     {
@@ -674,8 +778,9 @@ void LinuxWindow::handle (const void* raw)
                 auto* s = cairo_xlib_surface_create (d, native->tip, a.visual, native->tipW, native->tipH);
                 auto* cr = cairo_create (s);
                 {
+                    cairo_scale (cr, native->scale, native->scale);
                     draw::CairoCanvas canvas (cr);
-                    look->drawTip (canvas, native->tipWords, { 0, 0, (float) native->tipW, (float) native->tipH });
+                    look->drawTip (canvas, native->tipWords, { 0, 0, (float) native->tipW / native->scale, (float) native->tipH / native->scale });
                 }
                 cairo_destroy (cr);
                 cairo_surface_flush (s);
@@ -688,26 +793,29 @@ void LinuxWindow::handle (const void* raw)
     switch (e.type)
     {
         case Expose:
-            redraw ({ (float) e.xexpose.x, (float) e.xexpose.y, (float) e.xexpose.width, (float) e.xexpose.height });
+        {
+            const float sc = native->scale;
+            redraw ({ (float) e.xexpose.x / sc, (float) e.xexpose.y / sc, (float) e.xexpose.width / sc, (float) e.xexpose.height / sc });
+        }
             break;
         case ConfigureNotify:
             if (e.xconfigure.width != native->width || e.xconfigure.height != native->height)
             {
                 native->sizeTo (e.xconfigure.width, e.xconfigure.height);
-                own.setSize ((float) native->width, (float) native->height);
-                redraw ({ 0, 0, (float) native->width, (float) native->height });
+                own.setSize ((float) native->width / native->scale, (float) native->height / native->scale);
+                redraw ({ 0, 0, own.width(), own.height() });
             }
             break;
         case MapNotify:
             native->mapped = true;
-            redraw ({ 0, 0, (float) native->width, (float) native->height });
+            redraw ({ 0, 0, own.width(), own.height() });
             break;
         case UnmapNotify:
             native->mapped = false;
             hideTip();
             break;
-        case FocusIn: own.activeChanged (true); break;
-        case FocusOut: own.activeChanged (false); break;
+        case FocusIn: if (native->ic != nullptr) XSetICFocus (native->ic); own.activeChanged (true); break;
+        case FocusOut: if (native->ic != nullptr) XUnsetICFocus (native->ic); own.activeChanged (false); break;
         case ClientMessage:
         {
             auto& c = *native->c;
@@ -727,7 +835,7 @@ void LinuxWindow::handle (const void* raw)
             else if (e.xselection.property == None && native->dragged.asked) { native->dragged.read = true; if (native->dragged.dropWaiting) dropNow(); }
             break;
         case EnterNotify:
-            own.mouseMove ({ (float) e.xcrossing.x, (float) e.xcrossing.y }, keysOf (e.xcrossing.state), seconds (e.xcrossing.time));
+            own.mouseMove (native->pointOf (e.xcrossing.x, e.xcrossing.y), keysOf (e.xcrossing.state), seconds (e.xcrossing.time));
             break;
         case LeaveNotify:
             if (e.xcrossing.mode == NotifyNormal && (e.xcrossing.state & (Button1Mask | Button2Mask | Button3Mask)) == 0)
@@ -735,7 +843,7 @@ void LinuxWindow::handle (const void* raw)
             break;
         case MotionNotify:
         {
-            const draw::Point p { (float) e.xmotion.x, (float) e.xmotion.y };
+            const draw::Point p = native->pointOf (e.xmotion.x, e.xmotion.y);
             const int buttons = buttonsOf (e.xmotion.state);
             if (buttons != 0) own.mouseDrag (p, Modifiers (keysOf (e.xmotion.state).flags | buttons), seconds (e.xmotion.time));
             else own.mouseMove (p, keysOf (e.xmotion.state), seconds (e.xmotion.time));
@@ -743,7 +851,7 @@ void LinuxWindow::handle (const void* raw)
         }
         case ButtonPress:
         {
-            const draw::Point p { (float) e.xbutton.x, (float) e.xbutton.y };
+            const draw::Point p = native->pointOf (e.xbutton.x, e.xbutton.y);
             const auto keys = keysOf (e.xbutton.state);
             const double t = seconds (e.xbutton.time);
             if (e.xbutton.button == Button4 || e.xbutton.button == Button5)
@@ -769,11 +877,29 @@ void LinuxWindow::handle (const void* raw)
         }
         case ButtonRelease:
             if (e.xbutton.button >= Button4 && e.xbutton.button <= 7) break;   // the wheel's notches come as presses
-            own.mouseUp ({ (float) e.xbutton.x, (float) e.xbutton.y }, keysOf (e.xbutton.state), seconds (e.xbutton.time));
+            own.mouseUp (native->pointOf (e.xbutton.x, e.xbutton.y), keysOf (e.xbutton.state), seconds (e.xbutton.time));
             break;
         case KeyPress:
         {
             auto copy = e.xkey;
+            // What the input method typed (its composing done, or a letter it made of
+            // several keys): UTF-8, straight to the text box, as the Mac's insertText.
+            if (native->ic != nullptr)
+            {
+                char typed[256] = {};
+                KeySym sym = 0;
+                Status status = 0;
+                auto ev = e.xkey;
+                const int n = Xutf8LookupString (native->ic, &ev, typed, (int) sizeof (typed) - 1, &sym, &status);
+                const bool chars = status == XLookupChars || status == XLookupBoth;
+                const auto mods = keysOf (ev.state);
+                if (chars && n > 0 && (e.xkey.keycode == 0 || n > 1 || (unsigned char) typed[0] >= 0x80)
+                    && ! mods.isCtrlDown() && ! mods.isAltDown())
+                {
+                    if (auto* t = own.typingTarget()) { t->type (String (std::string (typed, (size_t) n))); break; }
+                }
+                if (e.xkey.keycode == 0) break;   // nothing more in it than what it typed
+            }
             const auto k = keyOf (copy);
             // The system's typing first for a text box (unless it's a command), then the views, as the Mac's.
             if (auto* t = own.typingTarget(); t != nullptr && ! k.modifiers().isCtrlDown() && ! k.modifiers().isAltDown()
@@ -834,7 +960,7 @@ void LinuxWindow::dragMoved (const void* raw)
     int x = 0, y = 0;
     ::Window child = 0;
     XTranslateCoordinates (native->d, RootWindow (native->d, DefaultScreen (native->d)), native->win, rx, ry, &x, &y, &child);
-    g.at = { (float) x, (float) y };
+    g.at = native->pointOf (x, y);
     g.placed = true;
     const bool taken = g.read && ! g.files.empty() && own.filesDragMove (g.files, g.at);
     XEvent reply {};
