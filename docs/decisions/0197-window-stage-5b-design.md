@@ -139,3 +139,7 @@ for the music (0002). Only what makes it.
   its first found Spectrum chosen before a clip made no picture until the
   button was pressed again. `PluginClip` stays JUCE's until layer 6: it holds
   the plug-ins' own windows. JUCE's window side to move: 1,858.
+- Layer 2, the Studio window and the Articulation Manager (13 December):
+  Kalibre's views, their controls JUCE's inside them; `View::isShowing`.
+  KalibreRender's pictures of both are byte for byte as before. JUCE's
+  window side to move: 1,852.

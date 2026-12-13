@@ -10,10 +10,10 @@ using namespace juce;
 
 StudioPanel::StudioPanel (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Studio");
+    describe (kf::ui::Role::none, "Studio");
     for (auto* t : { &sendClock, &sendMtc, &link, &linkStartStop, &oscOn, &sendMmc, &followMmc, &networkMidi, &agentsOn })
     {
-        addAndMakeVisible (t);
+        jucePart.add (*t);
         t->onClick = [this] { store(); };
     }
     sendClock.setTooltip (theme::wrapTip ("Send 24 clock pulses a beat, with Start, Stop and Song Position, to the ports ticked above."));
@@ -32,13 +32,13 @@ StudioPanel::StudioPanel (Controller& ctrl) : c (ctrl)
     followMtc.setTooltip (theme::wrapTip ("Chase timecode from a video machine or another computer: Kalibre starts, stops and locates with it."));
     for (auto* box : { &mtcRate, &follow, &mackieIn, &mackieOut, &followMtc, &huiIn, &huiOut })
     {
-        addAndMakeVisible (box);
+        jucePart.add (*box);
         box->onChange = [this] { store(); };
     }
     follow.setTooltip (theme::wrapTip ("Follow another machine's clock: its tempo, Start, Stop and Song Position move Kalibre."));
     for (auto* e : { &oscPort, &replyHost, &replyPort, &agentsPort })
     {
-        addAndMakeVisible (e);
+        jucePart.add (*e);
         e->onReturnKey = [this] { store(); };
         e->onFocusLost = [this] { store(); };
     }
@@ -52,7 +52,7 @@ StudioPanel::StudioPanel (Controller& ctrl) : c (ctrl)
     agentsOn.setTooltip (theme::wrapTip ("AI agents on this " + juce::String (ui::words().computer) + " (Claude and others that speak MCP) can look at the song and change it: "
                                          "make tracks, add plug-ins, write clips and notes. Each change is one undo step, said in the message line. "
                                          "Nothing from another computer can reach it."));
-    for (auto* b : { &copyDesktop, &copyCode }) addAndMakeVisible (b);
+    for (auto* b : { &copyDesktop, &copyCode }) jucePart.add (*b);
     copyDesktop.onClick = [this]
     {
         SystemClipboard::copyTextToClipboard (McpServer::desktopSetup());
@@ -63,10 +63,10 @@ StudioPanel::StudioPanel (Controller& ctrl) : c (ctrl)
         SystemClipboard::copyTextToClipboard (McpServer::claudeCodeSetup());
         c.say ("Copied. Paste it into " + kf::String (ui::words().terminal) + " and press " + ui::words().returnKey + ": Claude Code can then reach Kalibre.");
     };
-    addAndMakeVisible (rescan);
+    jucePart.add (rescan);
     rescan.onClick = [this] { build(); };
     build();
-    startTimerHz (2);
+    startTimer (500);
 }
 
 void StudioPanel::build()
@@ -81,13 +81,14 @@ void StudioPanel::build()
         outs.add ({ networkmidi::portName(), networkmidi::portId });
     }
     const auto& s = c.studio;
+    for (auto* t : clockOuts) jucePart.remove (*t);
     clockOuts.clear();
     for (auto& d : outs)
     {
         auto* t = clockOuts.add (new ToggleButton (d.name));
         t->setToggleState (std::find (s.clockOut.begin(), s.clockOut.end(), d.identifier.toStdString()) != s.clockOut.end(), dontSendNotification);
         t->onClick = [this] { store(); };
-        addAndMakeVisible (t);
+        jucePart.add (*t);
     }
     sendClock.setToggleState (s.sendClock, dontSendNotification);
     sendMtc.setToggleState (s.sendMtc, dontSendNotification);
@@ -149,7 +150,7 @@ void StudioPanel::store()
     {
         s.networkMidi = networkMidi.getToggleState();
         if (networkmidi::ownPort() != networkMidiListed || s.networkMidi != networkMidiListed)   // its port in the lists, or out of them
-            MessageManager::callAsync ([sp = SafePointer<StudioPanel> (this)] { if (sp) { sp->build(); sp->resized(); } });
+            MessageManager::callAsync ([this, there = std::weak_ptr<int> (alive)] { if (! there.expired()) { build(); resized(); } });
         if (! networkmidi::setEnabled (s.networkMidi)) c.say ("The network MIDI session couldn't be switched " + kf::String (s.networkMidi ? "on." : "off."), true);
         else if (! s.networkMidi) {}
         else if (networkmidi::ownPort())
@@ -196,8 +197,9 @@ int StudioPanel::preferredHeight() const
     return theme::px (24) * (28 + outs.size()) + theme::px (200);
 }
 
-void StudioPanel::paint (Graphics& g)
+void StudioPanel::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::ground);
     for (auto& [text, r] : headings)
     {
@@ -222,7 +224,7 @@ void StudioPanel::paint (Graphics& g)
 void StudioPanel::resized()
 {
     headings.clear();
-    auto r = getLocalBounds().reduced (theme::px (4), theme::px (4));
+    auto r = uikf::area (*this).reduced (theme::px (4), theme::px (4));
     const int row = theme::px (24);
     auto heading = [&] (const juce::String& text) { headings.push_back ({ text, r.removeFromTop (row) }); };
     auto put = [&] (Component& comp) { comp.setBounds (r.removeFromTop (row).reduced (0, 2)); };

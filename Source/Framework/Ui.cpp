@@ -197,6 +197,17 @@ void View::repaint (draw::Rect r) { if (carrier != nullptr) carrier->redraw (r);
 void View::grabKeyboardFocus() { if (carrier != nullptr) carrier->giveKeys(); }
 bool View::hasKeyboardFocus() const { return carrier != nullptr && carrier->holdsKeys(); }
 
+bool View::isShowing() const
+{
+    const Peer* on = nullptr;   // the nearest carrier: a child's own, or what carries its parent
+    for (auto* v = this; v != nullptr; v = v->up)
+    {
+        if (! v->visible) return false;
+        if (on == nullptr) on = v->carrier;
+    }
+    return on != nullptr && on->onScreen();
+}
+
 void View::describe (Role r, const String& title, const String& description)
 {
     if (r == what && title == name && description == about) return;

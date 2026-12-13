@@ -16,16 +16,18 @@
 
 #include "Controller.h"
 #include "Theme.h"
+#include "UiJuce.h"
 
 namespace kal
 {
 
-class ArticulationManagerView : public juce::Component, private juce::ChangeListener
+// Kalibre's own view (kf::ui, 0197, layer 2); its lists, fields and buttons JUCE's until layer 4.
+class ArticulationManagerView : public kf::ui::View, private juce::ChangeListener
 {
 public:
     explicit ArticulationManagerView (Controller&);
     ~ArticulationManagerView() override;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
     void refresh();
 
@@ -80,14 +82,19 @@ private:
     const Row* chosenRow() const;
     void chosenChanged();
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    uikf::JuceChildren jucePart { *this };
 };
 
 class ArticulationManagerWindow : public juce::DocumentWindow
 {
 public:
     explicit ArticulationManagerWindow (Controller&);
+    ArticulationManagerView& view() { return *manager; }
     void closeButtonPressed() override { setVisible (false); }
     bool keyPressed (const juce::KeyPress&) override;
+
+private:
+    ArticulationManagerView* manager = nullptr;
 };
 
 } // namespace kal

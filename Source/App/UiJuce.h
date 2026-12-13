@@ -154,6 +154,7 @@ private:
     void flagsChanged() override;
     void framesWanted() override;
     void cursorChanged() override { setMouseCursor (toJuce (view.getMouseCursor())); }
+    bool onScreen() const override { return isShowing(); }
     std::unique_ptr<juce::VBlankAttachment> vblank;
 };
 // A view and its carrier in one, for a JUCE parent that holds its children by

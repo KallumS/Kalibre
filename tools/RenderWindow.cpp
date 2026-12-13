@@ -856,12 +856,12 @@ int main (int argc, char** argv)
             // Two articulations given their own delays (decision 0082).
             c.setArticulationDelay ("Violins", { 0 }, -40);
             c.setArticulationDelay ("Violins", { 2 }, 25);
-            ArticulationManagerView manager (c);
+            uikf::Carried<ArticulationManagerView> manager (c);   // Kalibre's own view (0197)
             manager.setSize (900, 420);
-            manager.refresh();
-            for (int i = 0; i < (int) manager.shownRows().size(); ++i)
-                if (manager.shownRows()[(size_t) i].map.name == "Violins") manager.choose (i);
-            manager.chooseArticulation (0);
+            manager->refresh();
+            for (int i = 0; i < (int) manager->shownRows().size(); ++i)
+                if (manager->shownRows()[(size_t) i].map.name == "Violins") manager->choose (i);
+            manager->chooseArticulation (0);
             MessageManager::getInstance()->runDispatchLoopUntil (50);
             auto image = manager.createComponentSnapshot (manager.getLocalBounds(), true, scale);
             PNGImageFormat png;
@@ -881,9 +881,9 @@ int main (int argc, char** argv)
                     fixtures.getChildFile ("Test Strings.expressionmap").copyFileTo (top.getChildFile (lib).getChildFile ("Strings.expressionmap"));
                 }
                 c.importArticulationMaps ({ top });
-                manager.refresh();
-                for (int i = 0; i < (int) manager.shownRows().size(); ++i)
-                    if (String (manager.shownRows()[(size_t) i].map.folder).contains ("Albion")) { manager.choose (i); break; }
+                manager->refresh();
+                for (int i = 0; i < (int) manager->shownRows().size(); ++i)
+                    if (String (manager->shownRows()[(size_t) i].map.folder).contains ("Albion")) { manager->choose (i); break; }
                 MessageManager::getInstance()->runDispatchLoopUntil (50);
                 const auto folders = manager.createComponentSnapshot (manager.getLocalBounds(), true, scale);
                 const auto g = out.getChildFile ("24b-articulation-folders.png");

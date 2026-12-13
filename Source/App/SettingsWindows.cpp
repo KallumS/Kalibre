@@ -41,10 +41,10 @@ struct StudioWindow::View : public Component
     {
         viewport.setBounds (getLocalBounds().reduced (theme::px (8)));
         studio.setSize (viewport.getWidth() - viewport.getScrollBarThickness(),
-                        jmax (viewport.getHeight(), studio.preferredHeight()));
+                        jmax (viewport.getHeight(), studio->preferredHeight()));
     }
 
-    StudioPanel studio;
+    uikf::Carried<StudioPanel> studio;   // Kalibre's own view (0197)
     Viewport viewport;
 };
 
@@ -52,7 +52,7 @@ StudioWindow::StudioWindow (Controller& c)
     : SettingsWindow ("Studio", new View (c), 560, 760)
 {
     view = dynamic_cast<View*> (getContentComponent());
-    studio = &view->studio;
+    studio = &view->studio.get();
 }
 
 void StudioWindow::showAgents()

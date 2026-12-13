@@ -84,7 +84,8 @@ struct Told : Peer
     void described() override { log.push_back ("described"); }
     void framesWanted() override { log.push_back ("frames"); }
     void cursorChanged() override { log.push_back ("cursor"); }
-    bool keys = false;
+    bool onScreen() const override { return screen; }
+    bool keys = false, screen = true;
 };
 
 struct Sized : View
@@ -179,4 +180,24 @@ TEST ("ui (0197, layer 2): a view's pointer, its help, its frames and its italic
     kept.playTo (again);
     CHECK (again.calls.size() == 3);
     CHECK (again.calls[0].a == 3 && again.calls[1].a == 2 && again.calls[2].a == 1);
+}
+
+TEST ("ui (0197, layer 2): a view is showing when it and its parents are visible and what carries them is on screen")
+{
+    Told told;
+    Sized root, child;
+    CHECK (! root.isShowing());   // carried by nothing
+    root.setPeer (&told);
+    root.add (child);
+    CHECK (root.isShowing());
+    CHECK (child.isShowing());    // by its parent's carrier
+    root.setVisible (false);
+    CHECK (! child.isShowing());
+    root.setVisible (true);
+    child.setVisible (false);
+    CHECK (! child.isShowing());
+    child.setVisible (true);
+    told.screen = false;          // its window hidden
+    CHECK (! root.isShowing());
+    CHECK (! child.isShowing());
 }

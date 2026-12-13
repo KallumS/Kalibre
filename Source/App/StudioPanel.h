@@ -9,15 +9,17 @@
 
 #include "Controller.h"
 #include "Theme.h"
+#include "UiJuce.h"
 
 namespace kal
 {
 
-class StudioPanel : public juce::Component, private juce::Timer
+// Kalibre's own view (kf::ui, 0197, layer 2); its controls JUCE's until layer 4.
+class StudioPanel : public kf::ui::View, private kf::Timer
 {
 public:
     explicit StudioPanel (Controller&);
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
     int preferredHeight() const;
     int agentsTop() const { return agentsOn.getY() - juce::roundToInt (theme::px (24) * 1.5f); }   // where AI Agents begins
@@ -49,6 +51,8 @@ private:
     void store();
     void timerCallback() override;
     std::vector<std::pair<juce::String, juce::Rectangle<int>>> headings;
+    std::shared_ptr<int> alive = std::make_shared<int> (0);   // for what's called later, once it's gone
+    uikf::JuceChildren jucePart { *this };
 };
 
 } // namespace kal

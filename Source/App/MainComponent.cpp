@@ -217,7 +217,7 @@ void MainComponent::showArticulationManager()
         articulationWindow = std::make_unique<ArticulationManagerWindow> (c);
         if (auto* top = getTopLevelComponent()) articulationWindow->centreAroundComponent (top, articulationWindow->getWidth(), articulationWindow->getHeight());
     }
-    if (auto* view = dynamic_cast<ArticulationManagerView*> (articulationWindow->getContentComponent())) view->refresh();
+    articulationWindow->view().refresh();
     articulationWindow->setVisible (true);
     articulationWindow->toFront (true);
 }

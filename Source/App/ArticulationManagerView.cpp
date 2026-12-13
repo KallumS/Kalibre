@@ -12,7 +12,7 @@ using namespace juce;
 
 ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Articulation Manager");
+    describe (kf::ui::Role::none, "Articulation Manager");
     maps.setModel (&mapsModel);
     arts.setModel (&artsModel);
     maps.setMultipleSelectionEnabled (true);
@@ -21,13 +21,13 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
     for (auto* l : { &maps, &arts })
     {
         l->setRowHeight (theme::px (24));
-        addAndMakeVisible (l);
+        jucePart.add (*l);
     }
-    for (auto* b : { &importButton, &importFolderButton, &useButton, &removeButton }) addAndMakeVisible (b);
+    for (auto* b : { &importButton, &importFolderButton, &useButton, &removeButton }) jucePart.add (*b);
     searchField.setTextToShowWhenEmpty ("Search", theme::textSecondary);
     searchField.setTitle ("Search the maps by name or folder");
     searchField.onTextChange = [this] { refresh(); };
-    addAndMakeVisible (searchField);
+    jucePart.add (searchField);
     importFolderButton.onClick = [this]
     {
         chooser = std::make_unique<FileChooser> ("Import a Folder of Articulation Maps", juce::File::getSpecialLocation (juce::File::userHomeDirectory));
@@ -42,7 +42,7 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
     arts.setMultipleSelectionEnabled (true);
     delayLabel.setFont (theme::font (theme::smallPoints));
     delayLabel.setJustificationType (Justification::centredRight);
-    addAndMakeVisible (delayLabel);
+    jucePart.add (delayLabel);
     delayField.setInputRestrictions (6, "-0123456789.");
     delayField.setTooltip ("The chosen articulations' delay in milliseconds: how much later they play (negative: earlier), "
                            "for a library whose notes speak late. Kept in the library and in this song. Press " + juce::String (ui::words().returnKey) + " to set it.");
@@ -50,7 +50,7 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
     delayField.setJustification (Justification::centredRight);
     delayField.onReturnKey = [this] { applyDelay(); };
     delayField.onFocusLost = [this] { applyDelay(); };
-    addAndMakeVisible (delayField);
+    jucePart.add (delayField);
     importButton.onClick = [this]
     {
         chooser = std::make_unique<FileChooser> ("Import Articulation Maps", juce::File::getSpecialLocation (juce::File::userHomeDirectory), "*.expressionmap;*.plist;*.reabank");
@@ -226,7 +226,7 @@ void ArticulationManagerView::chosenChanged()
     bool anyLibrary = false;
     for (int i = 0; i < (int) rows.size(); ++i) anyLibrary |= maps.isRowSelected (i) && rows[(size_t) i].inLibrary;
     removeButton.setEnabled (anyLibrary);
-    repaint (infoArea);
+    repaint (infoArea.getX(), infoArea.getY(), infoArea.getWidth(), infoArea.getHeight());
 }
 
 void ArticulationManagerView::Maps::paintListBoxItem (int row, Graphics& g, int w, int h, bool selected)
@@ -294,8 +294,9 @@ void ArticulationManagerView::Arts::paintListBoxItem (int row, Graphics& g, int 
     g.drawText (toJuce (sends), w * 4 / 10, 0, w * 6 / 10 - 8, h, Justification::centredLeft, true);
 }
 
-void ArticulationManagerView::paint (Graphics& g)
+void ArticulationManagerView::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::ground);
     kf::String info;
     if (auto* r = chosenRow())
@@ -314,7 +315,7 @@ void ArticulationManagerView::paint (Graphics& g)
 
 void ArticulationManagerView::resized()
 {
-    auto r = getLocalBounds().reduced (theme::px (8), theme::px (6));
+    auto r = uikf::area (*this).reduced (theme::px (8), theme::px (6));
     auto bar = r.removeFromTop (theme::px (24));
     for (auto* b : { &importButton, &importFolderButton, &useButton, &removeButton })
     {
@@ -339,7 +340,9 @@ ArticulationManagerWindow::ArticulationManagerWindow (Controller& c)
     : DocumentWindow ("Articulation Manager", theme::ground, DocumentWindow::closeButton)
 {
     setUsingNativeTitleBar (true);
-    setContentOwned (new ArticulationManagerView (c), false);
+    auto* carried = new uikf::Carried<ArticulationManagerView> (c);
+    manager = &carried->get();
+    setContentOwned (carried, false);
     setResizable (true, false);
     setResizeLimits (640, 320, 10000, 10000);
     setSize (900, 520);

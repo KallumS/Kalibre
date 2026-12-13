@@ -193,6 +193,7 @@ public:
     virtual void flagsChanged() {}                      // opaque, wants keys, takes the mouse
     virtual void framesWanted() {}                      // the view's eachFrame was set or cleared
     virtual void cursorChanged() {}
+    virtual bool onScreen() const { return true; }      // it and what holds it are showing (JUCE's isShowing)
 };
 
 class View
@@ -215,6 +216,8 @@ public:
 
     void setVisible (bool);
     bool isVisible() const { return visible; }
+    // Visible, its parents too, and carried on screen (JUCE's isShowing): what's hidden needn't keep up.
+    bool isShowing() const;
     // Every point of it drawn, nothing behind seen through.
     void setOpaque (bool o) { opaque = o; if (carrier != nullptr) carrier->flagsChanged(); }
     bool isOpaque() const { return opaque; }
