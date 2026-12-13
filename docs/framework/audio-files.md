@@ -125,7 +125,10 @@ recording.write (channels, numSamples);   // from the audio thread: no wait, loc
 `Reader::openAny` tries each kind whose extensions the file has, in JUCE's
 order (WAV, AIFF, FLAC, Ogg Vorbis, Opus, then the Mac's Core Audio and
 MP3, or MP3 and Windows Media), the next when one refuses, so an MP3 named
-`.wav` opens on the Mac as it did. WAV and AIFF are read mapped.
+`.wav` opens on the Mac as it did. WAV and AIFF are read mapped. One
+difference, on purpose: a WAV, AIFF, FLAC or Ogg file named `.mp3` is read
+as what its first bytes say it is. JUCE's MP3 reader finds false frames in
+such bytes and plays noise.
 
 ```cpp
 #include "AudioFormats.h"
@@ -279,6 +282,9 @@ doesn't change. Recordings still go through Kalibre's threaded writer. For a few
 | An M4A won't open on Linux | Linux has no decoder of its own, and JUCE's has none either | Nothing to do: the same as with JUCE |
 | An MP3 sounds slightly different from JUCE's reading of it (below -60 dB) | A layer 1 MP3 (very rare) with long samples, which JUCE's reader cuts short; or a decoding difference not yet found | Run the app test "a folder of real MP3s ..." with `KALIBRE_AUDIO_FOLDER` on the file's folder: it names the file and sample. `codecs/KfMp3.c` lists the JUCE ways already copied |
 | An MP3 opens with JUCE but not with Kalibre's reader | A file of only a Xing frame: JUCE's opens it with no channels and crashes reading it; Kalibre's refuses it | Nothing: it has no sound |
+| A tiny MP3 (a Xing frame and a frame cut short) opens with no channels in JUCE on some machines, and with sound in Kalibre | JUCE's reader looks for a second Xing frame, reads 194 bytes into a buffer it never cleared, and finds whatever was left there | Nothing: Kalibre reads it by its frames |
+| A damaged MP3 sounds different from JUCE's reading inside a damaged frame | JUCE's decoder and minimp3, given the same damaged bits (a false header's frame, one JUCE's decoder gives up on part way), agree on where everything is but not on the noise in it | Nothing; the made-up MP3 test allows 1 file in 100 to differ this way, and nothing else |
+| A `.mp3` file plays as a WAV, AIFF, FLAC or Ogg file | It is one, renamed | Nothing: JUCE played it as noise |
 | On Windows no MP3 or WMA opens this way | `Wmvcore.dll` is missing (Windows N without the Media Feature Pack) | Install the Media Feature Pack; JUCE's reader needs it too |
 | A CAF file whose chunk sizes point backwards opens instead of hanging | JUCE's reader goes round such a chunk for ever; Kalibre's stops at it | Nothing: it's a damaged file |
 | A surround file read into fewer channels than it has puts nothing in some | JUCE's would write past the channels it was given (a crash, or worse); Kalibre's leaves those alone | Read all its channels |
@@ -303,12 +309,14 @@ doesn't change. Recordings still go through Kalibre's threaded writer. For a few
 | Real music: 250 MP3s from the musician's sample drive, read whole and in random order | app test "a folder of real music ..." with `KALIBRE_AUDIO_FOLDER` | passes | passes |
 | MP3 through Windows Media on Windows | the same test-set test, on CI's Windows | passes | to be seen on CI |
 | MP3 by Kalibre's own reader, where JUCE uses its own: 98 MP3s at every rate (8 to 48 kHz, MPEG 1, 2 and 2.5), mono and stereo, low to high bitrates, from shine (Kalibre's own MP3 encoder, as MP3 export uses), with Kalibre's export's ID3 tag, cut short, and only the start: length, header, every sample in its place within 1/1024, read whole and in random order | app test "MP3s of every rate ..." (95 opening; worst 0.0000036) | passes | passes |
-| MP3s made up by chance: tags, Xing frames, junk between frames, streams of two kinds, false headers, layers 1 and 2, cut short | app test "hundreds of made-up MP3s ..." (504, 484 opening; worst 0.00054, layer 1's lost bits) | passes | passes |
+| MP3s made up by chance: tags, Xing frames, junk between frames, streams of two kinds, false headers, layers 1 and 2, cut short | app test "hundreds of made-up MP3s ..." (504, 484 opening; worst 0.00054, layer 1's lost bits). Lengths, places, reads and headers exactly; the sound inside damaged frames may differ in 1 file in 100 (CI's Release builds made 3 of 509); a file whose result in JUCE comes from memory it never set is left out | passes | passes |
 | Real music: 300 MP3s from the musician's sample drive through Kalibre's own MP3 reader | app test "a folder of real MP3s ..." with `KALIBRE_AUDIO_FOLDER` | passes | passes (worst 0.0000013) |
 | A granule whose bits run out in a sign, with intensity stereo: where it starts | read from JUCE's code and copied; no test file reaches it yet | passes | copied, not proved |
 | Layer 1 samples longer than 9 bits | deliberately not the same: JUCE's drops their lowest bits | drops them | reads them whole |
 | Opus (`.opus`; JUCE 9 reads it): 400 made up by chance by JUCE's writer (1 to 8 channels, every rate it takes, any quality, tags with accents), whole or damaged (cut, bytes changed, the start lost, not Opus at all), header, tags and every sample bit for bit, read whole and in 25 random reads; one read from disk; ten of 20 seconds, timed | app test "hundreds of made-up Opus files ..." (194 opening, 42 of them surround) | passes | passes (0 differ) |
 | Any file, chosen by its extension as JUCE's `AudioFormatManager` chooses: the whole test set, Core Audio's set, Opus and MP3, and each again under another kind's extension (an MP3 named `.wav`, upper case, `.txt`, none) | app test "any file, of every kind and with the wrong extension too, ..." (478 files, 405 opening) | passes | passes (0 differ) |
+| A WAV, AIFF, FLAC or Ogg file named `.mp3` | the same test: compared with what JUCE reads from its bytes alone (11 such files on the Mac) | noise, from false MP3 frames | **better**: read as what it is |
+| AIFF cue notes (COMT), short and long texts | core test "an AIFF's cue notes ..." (under AddressSanitizer too) | as written | the same bytes (a length written wrong on Windows before 13 December) |
 | Read into a buffer as Kalibre's code reads (JUCE's `read` into an `AudioBuffer`: mono into stereo, one side, 1 to 4 channels, before the start, past the end), the tags, the list of files the Sounds tab looks for, and the copy into 32-bit float WAV (0079) | app test "Kalibre's way in reads into buffers as JUCE's did ..." (150 files, 12 ways each, 40 copies) | passes | passes (0 differ, the copies byte for byte) |
 | The sampler, drums, Drum Pads, Clip Launcher, X/Y Morph, Warp, freeze, bounce, the Sounds tab's scan, ARA, DAWproject import on Kalibre's own reader | their app tests (61) | passes | passes |
 | FLAC written: 120 made by chance (1 to 8 channels, 16 and 24 bits, 8 to 192 kHz, every quality option, written in pieces) | app test "Kalibre's own FLAC writer, its export writer and its threaded writer ..." | passes | passes, byte for byte |

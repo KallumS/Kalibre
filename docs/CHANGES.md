@@ -11,6 +11,15 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Fixes from CI: an AIFF's cue notes had their lengths written wrong on
+  Windows (Kalibre read a copy of the text that was already gone; caught on
+  the Mac too by AddressSanitizer, with a new core test); a WAV, AIFF, FLAC
+  or Ogg file named `.mp3` is read as what it is, not as JUCE's noise; the
+  made-up MP3 test leaves out the one file whose JUCE result comes from
+  memory JUCE never set, and allows the sound inside damaged frames to
+  differ in 1 file in 100, all else exact; the JSON test allows for JUCE
+  reading "-+3" otherwise on Windows (Kalibre reads it one way everywhere);
+  a test that overdue timers come most overdue first, as JUCE's.
 - The graphics card can draw the arrangement, the piano roll and the
   Meters tab on the Mac when a frame has a lot in it (decision 0196, layer
   3), switched on with `KALIBRE_CARD_DRAWING=on` for now: a piano roll

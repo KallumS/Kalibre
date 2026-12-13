@@ -586,6 +586,21 @@ std::unique_ptr<Reader> Reader::openAny (const File& f)
         return make (openFile (f), kind);
     };
 
+    // A WAV, AIFF, FLAC or Ogg file named .mp3 (renamed by hand, or by a
+    // download): read as what its first bytes say it is. JUCE's MP3 reader
+    // finds false frames in such bytes and plays noise (0195, layer 6).
+    if (has ({ ".mp3" }))
+    {
+        unsigned char head[4] {};
+        if (auto in = openFile (f); in != nullptr && in->total >= 12 && in->readAt (0, head, 4) == 4)
+        {
+            const auto is = [&head] (const char* m) { return std::memcmp (head, m, 4) == 0; };
+            if (is ("RIFF") || is ("RF64")) { if (auto r = wavOrAiff (wavKind)) return r; }
+            else if (is ("FORM"))           { if (auto r = wavOrAiff (aiffKind)) return r; }
+            else if (is ("fLaC"))           { if (auto r = openFlac (f)) return r; }
+            else if (is ("OggS"))           { if (auto r = openOgg (f)) return r; if (auto r = openOpus (f)) return r; }
+        }
+    }
     if (has ({ ".wav", ".bwf" }))   if (auto r = wavOrAiff (wavKind)) return r;
     if (has ({ ".aiff", ".aif" }))  if (auto r = wavOrAiff (aiffKind)) return r;
     if (has ({ ".flac" }))          if (auto r = openFlac (f)) return r;
@@ -1710,7 +1725,7 @@ std::string comtFrom (const Metadata& m)
         const auto prefix = "CueNote" + String (i);
         out.intBE (intOf (m, prefix + "TimeStamp", "0"));
         out.shortBE (intOf (m, prefix + "Identifier", "0"));
-        const auto& text = valueOf (m, prefix + "Text").toStdString();
+        const std::string text = valueOf (m, prefix + "Text").toStdString();
         const auto length = std::min<size_t> (std::strlen (text.c_str()), 65534);
         out.shortBE ((int) length + 1);
         out.b.append (text.c_str(), length);

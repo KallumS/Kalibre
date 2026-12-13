@@ -125,3 +125,31 @@ TEST ("audio files: what isn't a WAV or AIFF, or is only the start of one, is re
     CHECK (kf::audio::Reader::open (kf::File ("/no/such/folder/sound.wav")) == nullptr);
     CHECK (kf::audio::Reader::openMapped (kf::File ("/no/such/folder/sound.wav")) == nullptr);
 }
+
+TEST ("audio files: an AIFF's cue notes, short and long, are written with their own lengths and read back")
+{
+    // Windows' CI found a note's length written wrong: the writer kept a
+    // reference into a copy of the text that was already gone (decision 0195).
+    using Format = kf::audio::WriterOptions::SampleFormat;
+    const std::string longText (300, 'x');
+    kf::audio::Metadata tags { { "NumCueNotes", "3" }, { "CueNote0Text", "3" }, { "CueNote1Text", "Kalibre" }, { "CueNote2Text", longText } };
+    const auto bytes = written (true, 16, Format::automatic, tone (1, 100), tags);
+    const auto comt = bytes.find ("COMT");
+    CHECK (comt != std::string::npos);
+    if (comt == std::string::npos) return;
+    // Each note: a time (4 bytes), an identifier (2), then its length with the 0 that ends it (2).
+    const auto lengthAt = [&bytes] (size_t at) { return ((unsigned char) bytes[at] << 8) | (unsigned char) bytes[at + 1]; };
+    size_t at = comt + 10;
+    for (const auto& text : { std::string ("3"), std::string ("Kalibre"), longText })
+    {
+        CHECK_EQ (lengthAt (at + 6), (int) text.size() + 1);
+        CHECK_EQ (bytes.substr (at + 8, text.size()), text);
+        at += 8 + text.size() + 1;
+        at += at & 1;
+    }
+    auto r = kf::audio::Reader::fromBytes (bytes);
+    CHECK (r != nullptr);
+    if (r == nullptr) return;
+    CHECK_EQ (kf::audio::valueOf (r->metadata, "CueNote1Text").toStdString(), std::string ("Kalibre"));
+    CHECK_EQ (kf::audio::valueOf (r->metadata, "CueNote2Text").toStdString(), longText);
+}

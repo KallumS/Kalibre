@@ -272,6 +272,33 @@ TEST ("timers (0194, layer 4): after the message thread is held up, kf's catch u
     CHECK (k.count - kBefore <= 6);
 }
 
+TEST ("timers (0194, layer 4): when the message thread was held up past several timers, the most overdue comes first, as JUCE's")
+{
+    // CI's busy Mac held Kalibre's message thread long enough that a timer
+    // due at 10 ms and one due at 150 ms were both late, and Kalibre's
+    // called them the other way round from JUCE's.
+    auto script = [] (auto& late, auto& early, auto& again, std::vector<std::string>& log)
+    {
+        late.startTimer (150);
+        early.startTimer (10);
+        again.startTimer (60);
+        kf::Thread::sleep (250);   // the message thread held up
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+        late.stopTimer(); early.stopTimer(); again.stopTimer();
+        log.push_back ("end");
+    };
+    struct J final : public juce::Timer { std::vector<std::string>* log; std::string name; void timerCallback() override { log->push_back (name); stopTimer(); } };
+    struct K final : public kf::Timer { std::vector<std::string>* log; std::string name; void timerCallback() override { log->push_back (name); stopTimer(); } };
+    std::vector<std::string> jl, kl;
+    J j1, j2, j3; K k1, k2, k3;
+    j1.log = j2.log = j3.log = &jl; k1.log = k2.log = k3.log = &kl;
+    j1.name = k1.name = "150"; j2.name = k2.name = "10"; j3.name = k3.name = "60";
+    script (j1, j2, j3, jl);
+    script (k1, k2, k3, kl);
+    CHECK_EQ (jl, kl);
+    CHECK_EQ (kl, (std::vector<std::string> { "10", "60", "150", "end" }));
+}
+
 TEST ("timers (0194, layer 4): started from another thread, stopped and restarted in a callback, callAfterDelay in order, as JUCE's")
 {
     auto script = [] (auto& timerA, auto& timerB, auto callAfterDelay, std::vector<std::string>& log)
