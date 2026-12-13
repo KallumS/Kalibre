@@ -1,4 +1,5 @@
 #include "Warp.h"
+#include "AudioFiles.h"
 
 #include "AudioTools.h"
 
@@ -47,9 +48,7 @@ size_t AudioCache::bytesHeld() const
 
 bool AudioCache::describe (const File& f, double& seconds, double& sampleRate, int& channels)
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+    auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0) return false;
     seconds = (double) r->lengthInSamples / r->sampleRate;
     sampleRate = r->sampleRate;
@@ -59,13 +58,11 @@ bool AudioCache::describe (const File& f, double& seconds, double& sampleRate, i
 
 std::shared_ptr<const CachedAudio> AudioCache::load (const File& f)
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+    auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0) return nullptr;
     const auto frames = (int) jmin<int64> (r->lengthInSamples, (int64) (r->sampleRate * 60 * 30));
     AudioBuffer<float> raw (2, frames);
-    r->read (&raw, 0, frames, 0, true, r->numChannels > 1);
+    audiofile::read (*r, raw, 0, frames, 0, true, r->numChannels > 1);
     if (r->numChannels == 1) raw.copyFrom (1, 0, raw, 0, 0, frames);
 
     auto out = std::make_shared<CachedAudio>();

@@ -3,6 +3,7 @@
 // renders the track, hands it the notes as they were sent, and writes back
 // what it found.
 #include "Controller.h"
+#include "AudioFiles.h"
 #include "OwnTypes.h"
 
 #include "NoteFixer.h"
@@ -112,13 +113,11 @@ bool Controller::fixNoteTimingsAndVolume (Id clipId, const NoteFixOptions& o)
             say ("The track couldn't be rendered to fix its notes. " + error, true);
             return false;
         }
-        AudioFormatManager fm;
-        fm.registerBasicFormats();
-        if (std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (render)); r)
+        if (auto r = audiofile::open (render); r)
         {
             rate = r->sampleRate;
             AudioBuffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
-            r->read (&b, 0, b.getNumSamples(), 0, true, true);
+            audiofile::read (*r, b, 0, b.getNumSamples(), 0, true, true);
             mono.resize ((size_t) b.getNumSamples());
             for (int i = 0; i < b.getNumSamples(); ++i)
             {

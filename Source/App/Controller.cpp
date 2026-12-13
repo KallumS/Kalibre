@@ -1568,10 +1568,8 @@ bool Controller::printFromDevice (AudioPluginInstance& from, const AudioBuffer<f
 
 double Controller::tempoOfAudioFile (const kf::File& f)
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (toJuce (f)));
-    return audioFileTempo (toJuce (f.getFileName()), r ? r->metadataValues : StringPairArray());
+    auto r = audiofile::open (toJuce (f));
+    return audioFileTempo (toJuce (f.getFileName()), r ? audiofile::metadataOf (*r) : StringPairArray());
 }
 
 bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std::function<Id (Project&)> makeTrack, const kf::String& label,
@@ -2147,13 +2145,11 @@ void Controller::bounceInPlace (const std::set<Id>& chosen)
         // Its tail kept to where it goes quiet, never shorter than the clips.
         double seconds = end - start, rate = engine.sampleRate();
         {
-            AudioFormatManager fm;
-            fm.registerBasicFormats();
-            if (std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (out)); r)
+            if (auto r = audiofile::open (out); r)
             {
                 rate = r->sampleRate;
                 AudioBuffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
-                r->read (&b, 0, b.getNumSamples(), 0, true, true);
+                audiofile::read (*r, b, 0, b.getNumSamples(), 0, true, true);
                 int last = 0;
                 for (int i = b.getNumSamples(); --i >= 0;)
                 {

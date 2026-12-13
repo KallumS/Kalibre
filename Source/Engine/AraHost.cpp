@@ -1,4 +1,5 @@
 #include "AraHost.h"
+#include "AudioFiles.h"
 #include "Base64.h"
 #include "Messages.h"
 #include "PluginApart.h"
@@ -135,9 +136,7 @@ struct Source
     Source (ARA::Host::DocumentController& dc, const File& f, const String& id)
         : file (f), persistentId (id.toStdString())
     {
-        AudioFormatManager fm;
-        fm.registerBasicFormats();
-        reader.reset (fm.createReaderFor (f));
+        reader = audiofile::open (f);
         auto props = ARAHostModel::AudioSource::getEmptyProperties();
         props.name = name.c_str();
         props.persistentID = persistentId.c_str();
@@ -160,7 +159,7 @@ struct Source
 
     File file;
     std::string persistentId, name { "audio" };
-    std::unique_ptr<AudioFormatReader> reader;
+    std::unique_ptr<kf::audio::Reader> reader;
     std::mutex mutex;
     std::unique_ptr<ARAHostModel::AudioSource> source;
 };

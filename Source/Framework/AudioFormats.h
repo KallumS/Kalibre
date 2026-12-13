@@ -95,6 +95,40 @@ public:
     static std::unique_ptr<Reader> systemFromBytes (std::string bytes);
     static bool hasSystemDecoder() noexcept;
 
+    // Any file, chosen as JUCE's AudioFormatManager (registerBasicFormats)
+    // chooses (layer 6): each kind whose extensions the file has, in JUCE's
+    // order, WAV (.wav .bwf), AIFF (.aiff .aif), FLAC, Ogg Vorbis, Opus,
+    // then on the Mac Core Audio and MP3, elsewhere MP3 and, on Windows,
+    // Windows Media; the next tried when one refuses. WAV and AIFF are read
+    // from the file mapped into memory where it can be. Null if none reads it.
+    static std::unique_ptr<Reader> openAny (const File& file);
+    // The extensions the system's decoder is offered, as JUCE lists them
+    // (".m4a", ...): Core Audio's own list, or Windows Media's; none on Linux.
+    static const std::vector<String>& systemExtensions();
+    // Every extension openAny tries, in its order, with repeats: as JUCE's
+    // formats list theirs (for AudioFormatManager::getWildcardForAllFormats).
+    static std::vector<String> allExtensions();
+
+    // Another decoder inside Kalibre's reader, so code reading sound needn't
+    // know whose it is (JUCE's readers, behind KALIBRE_JUCE_AUDIO_FILES=on,
+    // come this way). readSamples is JUCE's AudioFormatReader::readSamples:
+    // whole numbers, or a float's bits when usesFloatingPointData.
+    struct Decoder
+    {
+        virtual ~Decoder() = default;
+        virtual bool readSamples (int* const* dest, int numDestChannels, int startOffset, long long startSample, int numSamples) = 0;
+    };
+    struct Header
+    {
+        String formatName;
+        double sampleRate = 0;
+        unsigned int numChannels = 0, bitsPerSample = 0;
+        long long lengthInSamples = 0;
+        bool usesFloatingPointData = false;
+        Metadata metadata;
+    };
+    static std::unique_ptr<Reader> fromDecoder (std::unique_ptr<Decoder>, Header);
+
     ~Reader();
 
     String formatName;                // "WAV file" or "AIFF file", JUCE's names

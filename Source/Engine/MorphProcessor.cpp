@@ -1,4 +1,5 @@
 #include "NoteSplitter.h"
+#include "AudioFiles.h"
 #include "Messages.h"
 #include "Base64.h"
 #include "OwnTypes.h"
@@ -543,13 +544,11 @@ bool MorphProcessor::loadPlugin (int c, const PluginRef& ref, String& error)
 
 bool MorphProcessor::loadSample (int c, const File& f, String& error)
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> reader (fm.createReaderFor (f));
+    auto reader = audiofile::open (f);
     if (! reader) { error = "That file isn't audio Kalibre can read."; return false; }
     const auto frames = (int) jmin<int64> (reader->lengthInSamples, (int64) (reader->sampleRate * 60));
     AudioBuffer<float> buf (2, frames);
-    reader->read (&buf, 0, frames, 0, true, true);
+    audiofile::read (*reader, buf, 0, frames, 0, true, true);
     closeCornerWindow (c);
     {
         const ScopedLock sl (cornerLock);

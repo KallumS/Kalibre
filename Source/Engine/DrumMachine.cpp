@@ -1,4 +1,5 @@
 #include "DrumMachine.h"
+#include "AudioFiles.h"
 #include "Base64.h"
 #include "OwnTypes.h"
 #include "XmlElement.h"
@@ -61,13 +62,11 @@ void DrumMachine::perform (const String& label, std::function<void()> change)
 std::shared_ptr<const AudioBuffer<float>> readDrumSound (const std::string& path, double rate, String& error)
 {
     if (path.empty()) return nullptr;
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (File (String (path))));
+    auto r = audiofile::open (File (String (path)));
     if (! r || r->sampleRate <= 0) { error = File (String (path)).getFileName() + " isn't an audio file Kalibre can read."; return nullptr; }
     if (r->lengthInSamples > (int64) r->sampleRate * 30) { error = File (String (path)).getFileName() + " is longer than 30 seconds: a drum is a short sound."; return nullptr; }
     AudioBuffer<float> raw (2, (int) r->lengthInSamples);
-    r->read (&raw, 0, raw.getNumSamples(), 0, true, true);
+    audiofile::read (*r, raw, 0, raw.getNumSamples(), 0, true, true);
     if (r->numChannels == 1) raw.copyFrom (1, 0, raw, 0, 0, raw.getNumSamples());
     auto out = std::make_shared<AudioBuffer<float>>();
     if (std::abs (r->sampleRate - rate) < 0.5)

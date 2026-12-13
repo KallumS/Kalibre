@@ -24,12 +24,10 @@ juce::File Controller::fileOf (const Clip& c, bool rendered) const
 
 bool Controller::readAudio (const kf::File& f, AudioBuffer<float>& out, double& rate)
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (toJuce (f)));
+    auto r = audiofile::open (toJuce (f));
     if (! r || r->lengthInSamples <= 0 || r->lengthInSamples > (int64) 48000 * 60 * 60) return false;
     out.setSize ((int) jlimit (1u, 2u, r->numChannels), (int) r->lengthInSamples);
-    r->read (&out, 0, (int) r->lengthInSamples, 0, true, out.getNumChannels() > 1);
+    audiofile::read (*r, out, 0, (int) r->lengthInSamples, 0, true, out.getNumChannels() > 1);
     rate = r->sampleRate;
     return true;
 }

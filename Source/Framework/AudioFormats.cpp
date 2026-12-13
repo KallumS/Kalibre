@@ -525,14 +525,96 @@ std::unique_ptr<Reader> Reader::systemFromBytes (std::string b) { return makeSys
 
 #if ! KF_AUDIO_CODECS
 // A build without the codecs' sources (the core build): no FLAC, Ogg, Opus or MP3.
+std::unique_ptr<Reader> Reader::makeOpus (std::unique_ptr<Source>) { return nullptr; }
 std::unique_ptr<Reader> Reader::makeFlac (std::unique_ptr<Source>) { return nullptr; }
 std::unique_ptr<Reader> Reader::makeOgg (std::unique_ptr<Source>)  { return nullptr; }
 std::unique_ptr<Reader> Reader::makeMp3 (std::unique_ptr<Source>)  { return nullptr; }
-std::unique_ptr<Reader> Reader::makeOpus (std::unique_ptr<Source>) { return nullptr; }
 bool Reader::hasCodecs() noexcept { return false; }
 #endif
 std::unique_ptr<Reader> Reader::openWav (const File& f)       { return make (openFile (f), wavKind); }
 std::unique_ptr<Reader> Reader::openAiff (const File& f)      { return make (openFile (f), aiffKind); }
+namespace
+{
+struct ForeignCodec final : Reader::Codec
+{
+    explicit ForeignCodec (std::unique_ptr<Reader::Decoder> d) : decoder (std::move (d)) {}
+    bool readSamples (int* const* dest, int numDest, int startOffset, long long startSample, int numSamples) override
+    {
+        return decoder->readSamples (dest, numDest, startOffset, startSample, numSamples);
+    }
+    std::unique_ptr<Reader::Decoder> decoder;
+};
+}
+
+std::unique_ptr<Reader> Reader::fromDecoder (std::unique_ptr<Decoder> d, Header h)
+{
+    if (d == nullptr) return nullptr;
+    std::unique_ptr<Reader> r (new Reader());
+    r->formatName = std::move (h.formatName);
+    r->sampleRate = h.sampleRate;
+    r->numChannels = h.numChannels;
+    r->bitsPerSample = h.bitsPerSample;
+    r->lengthInSamples = h.lengthInSamples;
+    r->usesFloatingPointData = h.usesFloatingPointData;
+    r->metadata = std::move (h.metadata);
+    r->codec = std::make_unique<ForeignCodec> (std::move (d));
+    return r;
+}
+
+std::unique_ptr<Reader> Reader::openAny (const File& f)
+{
+    // AudioFormatManager::createReaderFor (File): every registered format
+    // whose extensions the file has (AudioFormat::canHandleFile), in order,
+    // until one opens it.
+    auto has = [&f] (std::initializer_list<const char*> extensions)
+    {
+        for (auto* e : extensions)
+            if (f.hasFileExtension (e)) return true;
+        return false;
+    };
+    auto system = [&]() -> std::unique_ptr<Reader>
+    {
+        for (const auto& e : systemExtensions())
+            if (f.hasFileExtension (e)) return openSystem (f);
+        return nullptr;
+    };
+    auto wavOrAiff = [&f] (int kind) -> std::unique_ptr<Reader>
+    {
+        if (auto mapped = MappedSource::map (f))
+            return make (std::move (mapped), kind);
+        return make (openFile (f), kind);
+    };
+
+    if (has ({ ".wav", ".bwf" }))   if (auto r = wavOrAiff (wavKind)) return r;
+    if (has ({ ".aiff", ".aif" }))  if (auto r = wavOrAiff (aiffKind)) return r;
+    if (has ({ ".flac" }))          if (auto r = openFlac (f)) return r;
+    if (has ({ ".ogg" }))           if (auto r = openOgg (f)) return r;
+    if (has ({ ".opus" }))          if (auto r = openOpus (f)) return r;
+   #if defined (__APPLE__)
+    if (auto r = system()) return r;
+    if (has ({ ".mp3" }))           if (auto r = openMp3 (f)) return r;
+   #else
+    if (has ({ ".mp3" }))           if (auto r = openMp3 (f)) return r;
+    if (auto r = system()) return r;
+   #endif
+    return nullptr;
+}
+
+std::vector<String> Reader::allExtensions()
+{
+    std::vector<String> out;
+    for (auto* e : { ".wav", ".bwf", ".aiff", ".aif", ".flac", ".ogg", ".opus" })
+        out.push_back (e);
+   #if defined (__APPLE__)
+    for (const auto& e : systemExtensions()) out.push_back (e);
+    out.push_back (".mp3");
+   #else
+    out.push_back (".mp3");
+    for (const auto& e : systemExtensions()) out.push_back (e);
+   #endif
+    return out;
+}
+
 std::unique_ptr<Reader> Reader::openMapped (const File& f)
 {
     auto mapped = MappedSource::map (f);

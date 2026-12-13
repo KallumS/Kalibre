@@ -766,6 +766,30 @@ struct CoreAudioCodec final : Reader::Codec
 
 bool Reader::hasSystemDecoder() noexcept { return true; }
 
+const std::vector<String>& Reader::systemExtensions()
+{
+    // As JUCE's CoreAudioFormat: every extension Core Audio's file reader
+    // knows (kAudioFileGlobalInfo_AllExtensions), with a dot.
+    static const std::vector<String> list = []
+    {
+        std::vector<String> out;
+        CFArrayRef extensions = nullptr;
+        UInt32 size = sizeof (extensions);
+        if (AudioFileGetGlobalInfo (kAudioFileGlobalInfo_AllExtensions, 0, nullptr, &size, &extensions) != noErr || extensions == nullptr)
+            return out;
+        for (CFIndex i = 0; i < CFArrayGetCount (extensions); ++i)
+        {
+            auto text = (CFStringRef) CFArrayGetValueAtIndex (extensions, i);
+            char buffer[64] = {};
+            if (CFStringGetCString (text, buffer, sizeof (buffer), kCFStringEncodingUTF8))
+                out.push_back (String ("." + std::string (buffer)));
+        }
+        CFRelease (extensions);
+        return out;
+    }();
+    return list;
+}
+
 std::unique_ptr<Reader> Reader::makeSystem (std::unique_ptr<Source> in)
 {
     if (in == nullptr) return nullptr;
@@ -1045,6 +1069,13 @@ struct WindowsMediaCodec final : Reader::Codec
 
 bool Reader::hasSystemDecoder() noexcept { return true; }
 
+const std::vector<String>& Reader::systemExtensions()
+{
+    // WindowsMediaAudioFormat's own list.
+    static const std::vector<String> list { ".mp3", ".wmv", ".asf", ".wm", ".wma" };
+    return list;
+}
+
 std::unique_ptr<Reader> Reader::makeSystem (std::unique_ptr<Source> in)
 {
     if (in == nullptr) return nullptr;
@@ -1059,5 +1090,6 @@ std::unique_ptr<Reader> Reader::makeSystem (std::unique_ptr<Source> in)
 #else
 bool Reader::hasSystemDecoder() noexcept { return false; }
 std::unique_ptr<Reader> Reader::makeSystem (std::unique_ptr<Source>) { return nullptr; }
+const std::vector<String>& Reader::systemExtensions() { static const std::vector<String> none; return none; }
 #endif
 } // namespace kf::audio

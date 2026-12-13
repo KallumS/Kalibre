@@ -204,4 +204,14 @@ reads nothing from disk (samples are read before they're played, as now).
   bit. A file of more than 8 channels, where JUCE's has no channel order
   and may crash, is refused. With this, everything JUCE reads Kalibre's
   own code or the system's reads; layer 6 switches over.
+- Layer 6, reading (13 December): every place Kalibre reads sound (13
+  files: the sampler, drums, Morph, Clip Launcher, Warp, ARA, the preview,
+  the Sounds tab, import, bounce, note fixing, the rack) opens it with
+  `kal::audiofile::open`, which is Kalibre's `Reader::openAny`, choosing as
+  JUCE's `AudioFormatManager` does (by extension, in its order, the next
+  when one refuses), or JUCE's own inside the same reader with
+  `KALIBRE_JUCE_AUDIO_FILES=on`. Proved: 478 files, each kind and each under
+  wrong extensions, read the same as through `AudioFormatManager`; reads
+  into buffers as JUCE's `read` did, the tags, the Sounds tab's list and
+  the float WAV copy byte for byte; the 61 app tests that read sound pass.
 

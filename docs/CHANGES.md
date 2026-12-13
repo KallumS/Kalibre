@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Every sound Kalibre reads (samples, clips, the Sounds tab, imports,
+  bounces) is now read by Kalibre's own code instead of JUCE's, chosen by
+  the file's extension as JUCE chose; the same sound, sample for sample.
+  `KALIBRE_JUCE_AUDIO_FILES=on` brings back JUCE's for a few builds
+  (decision 0195, layer 6).
 - Kalibre's own framework reads Opus files (`.opus`) with its own copy of
   the Opus decoder, the one JUCE carries, getting the same sound bit for
   bit as JUCE's reader on 400 made-up files of 1 to 8 channels, whole or

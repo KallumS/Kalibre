@@ -2,7 +2,7 @@
 
 **In one sentence:** Kalibre reads and writes its WAV and AIFF files itself, decodes FLAC, Ogg Vorbis and Opus with its own copy of their decoders, MP3 with its own reader where JUCE has one of its own, and MP3, M4A and CAF with the Mac's and Windows' own, getting what JUCE gets, sample for sample and tag for tag (MP3 to within the last bits of a float).
 
-**Status:** Kalibre's own, no JUCE; proved against JUCE's readers and writers (0195, layers 2 to 5); not used by any file yet (layer 6 switches it on).
+**Status:** Kalibre's own, no JUCE; proved against JUCE's readers and writers (0195, layers 2 to 5); every sound Kalibre reads comes through it (layer 6), JUCE's kept behind `KALIBRE_JUCE_AUDIO_FILES=on`; writing switches next.
 **Code:** `Source/Framework/AudioFormats.*`, `AudioSource.h`, `AudioCodecs.cpp`, `codecs/`, `AudioSystem.cpp` · **Tests:** `Tests/Framework/TestAudioFormats.cpp` (on its own), `Tests/App/TestOwnAudioFiles.cpp` (against JUCE's) · **Decision:** 0195
 
 ## What it does
@@ -93,6 +93,24 @@ has; a chunk whose size runs past the end stops the reading there, and in
 a WAV the tags gathered so far are dropped, as JUCE drops them).
 
 ## How to use it
+
+In Kalibre's engine and app, a sound file is opened in one place,
+`kal::audiofile::open` (`Source/Engine/AudioFiles.h`), which is
+`Reader::openAny` unless `KALIBRE_JUCE_AUDIO_FILES=on`:
+
+```cpp
+if (auto r = kal::audiofile::open (file))             // any kind, chosen as JUCE's AudioFormatManager chooses
+{
+    juce::AudioBuffer<float> buffer (2, (int) r->lengthInSamples);
+    kal::audiofile::read (*r, buffer, 0, buffer.getNumSamples(), 0, true, true);   // as JUCE's read into a buffer
+    const auto tempo = audioFileTempo (name, kal::audiofile::metadataOf (*r));
+}
+```
+
+`Reader::openAny` tries each kind whose extensions the file has, in JUCE's
+order (WAV, AIFF, FLAC, Ogg Vorbis, Opus, then the Mac's Core Audio and
+MP3, or MP3 and Windows Media), the next when one refuses, so an MP3 named
+`.wav` opens on the Mac as it did. WAV and AIFF are read mapped.
 
 ```cpp
 #include "AudioFormats.h"
@@ -229,9 +247,10 @@ Media Foundation, kept so the samples are the same. Linux: none.
 
 ## Switches and settings
 
-None yet: nothing uses it until layer 6, which makes it the default once
-every row below is green, with JUCE's kept behind
-`KALIBRE_JUCE_AUDIO_FILES=on` for a few builds.
+`KALIBRE_JUCE_AUDIO_FILES=on` (read once, as Kalibre opens): every sound
+read through JUCE's `AudioFormatManager` again, as before layer 6, inside
+the same reader (`Reader::fromDecoder`), so the rest of Kalibre doesn't
+change. For a few builds, in case a file reads wrongly; then it goes.
 
 ## When it goes wrong
 
@@ -273,6 +292,9 @@ every row below is green, with JUCE's kept behind
 | A granule whose bits run out in a sign, with intensity stereo: where it starts | read from JUCE's code and copied; no test file reaches it yet | passes | copied, not proved |
 | Layer 1 samples longer than 9 bits | deliberately not the same: JUCE's drops their lowest bits | drops them | reads them whole |
 | Opus (`.opus`; JUCE 9 reads it): 400 made up by chance by JUCE's writer (1 to 8 channels, every rate it takes, any quality, tags with accents), whole or damaged (cut, bytes changed, the start lost, not Opus at all), header, tags and every sample bit for bit, read whole and in 25 random reads; one read from disk; ten of 20 seconds, timed | app test "hundreds of made-up Opus files ..." (194 opening, 42 of them surround) | passes | passes (0 differ) |
+| Any file, chosen by its extension as JUCE's `AudioFormatManager` chooses: the whole test set, Core Audio's set, Opus and MP3, and each again under another kind's extension (an MP3 named `.wav`, upper case, `.txt`, none) | app test "any file, of every kind and with the wrong extension too, ..." (478 files, 405 opening) | passes | passes (0 differ) |
+| Read into a buffer as Kalibre's code reads (JUCE's `read` into an `AudioBuffer`: mono into stereo, one side, 1 to 4 channels, before the start, past the end), the tags, the list of files the Sounds tab looks for, and the copy into 32-bit float WAV (0079) | app test "Kalibre's way in reads into buffers as JUCE's did ..." (150 files, 12 ways each, 40 copies) | passes | passes (0 differ, the copies byte for byte) |
+| The sampler, drums, Drum Pads, Clip Launcher, X/Y Morph, Warp, freeze, bounce, the Sounds tab's scan, ARA, DAWproject import on Kalibre's own reader | their app tests (61) | passes | passes |
 | Opus of more than 8 channels | read from JUCE's code: it has no channel order for them | may crash | refuses the file |
 
 ## Measures
@@ -334,4 +356,5 @@ plain-ASCII names in `kf::String` no longer copies them, [text.md](text.md)).
 - 12 December 2026: MP3, M4A, CAF and the rest through the system's own decoder, Core Audio's and Windows Media's, driven as JUCE's are, CAF tags and surround channel order included (0195, layer 5).
 - 12 December 2026: FLAC and Ogg Vorbis, through Kalibre's own copy of libFLAC, libogg and libvorbis (`KalibreCodecs`, names made "kf_"), driven as JUCE's readers drive JUCE's (0195, layer 4).
 - 13 December 2026: MP3 by Kalibre's own reader where JUCE uses its own (Linux, Windows): JUCE's frame finding copied step for step, each frame decoded by minimp3 with JUCE's decoder's ways where they differ; a third faster than JUCE's (0195, layer 5).
+- 13 December 2026: every sound Kalibre reads comes through `kal::audiofile::open`, Kalibre's own reader chosen as JUCE's `AudioFormatManager` chooses (`Reader::openAny`), JUCE's behind `KALIBRE_JUCE_AUDIO_FILES=on` (0195, layer 6).
 - 13 December 2026: Opus, by Kalibre's own copy of libopus and opusfile, driven as JUCE's `OpusReader` drives JUCE's: the same samples bit for bit; more than 8 channels refused rather than risked (0195, layer 5).

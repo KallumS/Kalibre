@@ -1,4 +1,5 @@
 #include "DeviceRack.h"
+#include "AudioFiles.h"
 #include "OwnTypes.h"
 #include "PluginMenu.h"
 #include "DrumMachine.h"
@@ -895,12 +896,10 @@ public:
                 {
                     const auto f = fc.getResult();
                     if (! f.existsAsFile()) return;
-                    AudioFormatManager fm;
-                    fm.registerBasicFormats();
-                    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+                    auto r = audiofile::open (f);
                     if (! r) return;
                     AudioBuffer<float> buf (1, (int) jmin<int64> (r->lengthInSamples, (int64) r->sampleRate * 30));
-                    r->read (&buf, 0, buf.getNumSamples(), 0, true, false);
+                    audiofile::read (*r, buf, 0, buf.getNumSamples(), 0, true, false);
                     auto table = modulation::tableFromSamples (buf.getReadPointer (0), buf.getNumSamples());
                     c.apply ("Wavetable from Sample", [this, table, f] (Project&) { if (auto* x = mod()) { x->table = table; x->tableFile = f.getFullPathName().toStdString(); } });
                 });

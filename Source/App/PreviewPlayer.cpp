@@ -1,4 +1,5 @@
 #include "PreviewPlayer.h"
+#include "AudioFiles.h"
 #include "OwnTypes.h"
 
 #include "BuiltinInstruments.h"
@@ -85,14 +86,12 @@ std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& 
         return out;
     }
 
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (toJuce (file)));
+    auto r = audiofile::open (toJuce (file));
     if (! r || r->sampleRate <= 0) return nullptr;
     const int fileFrames = (int) jmin<int64> (r->lengthInSamples, (int64) (longest * r->sampleRate));
     if (fileFrames <= 0) return nullptr;
     AudioBuffer<float> raw (2, fileFrames);
-    r->read (&raw, 0, fileFrames, 0, true, r->numChannels > 1);
+    audiofile::read (*r, raw, 0, fileFrames, 0, true, r->numChannels > 1);
     if (r->numChannels == 1) raw.copyFrom (1, 0, raw, 0, 0, fileFrames);
 
     // To the device's rate.

@@ -1,4 +1,5 @@
 #include "ClipLauncherDevice.h"
+#include "AudioFiles.h"
 
 #include "AudioTools.h"
 #include "Library.h"
@@ -43,10 +44,8 @@ void ClipLauncherProcessor::perform (const String& label, std::function<void()> 
 std::shared_ptr<const AudioBuffer<float>> ClipLauncherProcessor::readSound (const String& path, double rate, String& error,
                                                                              double* sourceSeconds, double maxSeconds)
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
     const File file (path);
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (file));
+    auto r = audiofile::open (file);
     if (! r || r->sampleRate <= 0 || r->lengthInSamples <= 0) { error = file.getFileName() + " isn't an audio file Kalibre can read."; return nullptr; }
     if ((double) r->lengthInSamples > r->sampleRate * maxSeconds)
     {
@@ -55,7 +54,7 @@ std::shared_ptr<const AudioBuffer<float>> ClipLauncherProcessor::readSound (cons
     }
     if (sourceSeconds) *sourceSeconds = (double) r->lengthInSamples / r->sampleRate;
     AudioBuffer<float> raw (2, (int) r->lengthInSamples);
-    r->read (&raw, 0, raw.getNumSamples(), 0, true, true);
+    audiofile::read (*r, raw, 0, raw.getNumSamples(), 0, true, true);
     if (r->numChannels == 1) raw.copyFrom (1, 0, raw, 0, 0, raw.getNumSamples());
     auto out = std::make_shared<AudioBuffer<float>>();
     if (std::abs (r->sampleRate - rate) < 0.5) *out = std::move (raw);

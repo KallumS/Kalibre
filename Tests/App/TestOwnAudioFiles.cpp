@@ -14,6 +14,7 @@
 #include "Check.h"
 
 #include "AudioFormats.h"
+#include "AudioFiles.h"
 #include "Mp3Writer.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -2061,4 +2062,139 @@ TEST ("audio files (0195, layer 5): a folder of real MP3s, when one is given, re
     std::printf ("    %d MP3s from %s, %d opened by both, %d differ; the most two samples differed by: %.2e; %d end in a frame JUCE gives up on; read whole: JUCE %.0f ms, kf %.0f ms\n",
                  compared, where.toRawUTF8(), opened, mismatched, closeness.worst, closeness.filesUsingEnd, juceMs, kfMs);
     CHECK_EQ (mismatched, 0);
+}
+
+//==============================================================================
+// Layer 6: one way in for any file, chosen as JUCE's AudioFormatManager
+// chooses (by extension, in its order, the next tried when one refuses).
+TEST ("audio files (0195, layer 6): any file, of every kind and with the wrong extension too, is read by Kalibre's openAny as JUCE's AudioFormatManager reads it")
+{
+    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set 6");
+    auto set = writeTestSet (folder);
+   #if JUCE_MAC || JUCE_WINDOWS
+    const auto system = writeSystemSet (folder, set);
+    set.insert (set.end(), system.begin(), system.end());
+   #endif
+    std::mt19937 rng (19516);
+    // Opus and MP3 (shine's, as Kalibre's export writes) of their own.
+    for (int i = 0; i < 6; ++i)
+    {
+        const auto opus = madeUpOpus (rng, 30000);
+        if (! opus.empty())
+        {
+            const auto f = folder.getChildFile ("made-" + String (i) + ".opus");
+            f.replaceWithData (opus.data(), opus.size());
+            set.push_back ({ f, 0, 0, 48000, 0, false });
+        }
+        const auto audio = sound (1 + i % 2, 30000 + 1000 * i, 44100, rng);
+        const auto mp3 = shineMp3 (audio, 44100, 128, i % 2 == 0);
+        const auto f = folder.getChildFile ("shine-" + String (i) + ".mp3");
+        f.replaceWithData (mp3.data(), mp3.size());
+        set.push_back ({ f, 0, 0, 44100, 0, false });
+    }
+    // Every file again under an extension not its own (an MP3 named .wav,
+    // a WAV named .flac, an upper-case one, one Kalibre doesn't know).
+    const char* extensions[] = { ".wav", ".WAV", ".bwf", ".aif", ".aiff", ".flac", ".ogg", ".opus", ".mp3", ".m4a", ".caf", ".txt", "" };
+    const auto count = set.size();
+    for (size_t i = 0; i < count; ++i)
+    {
+        const auto copy = folder.getChildFile ("renamed-" + String ((int) i) + extensions[rng() % std::size (extensions)]);
+        set[i].file.copyFileTo (copy);
+        set.push_back ({ copy, 0, 0, 0, 0, true });
+    }
+
+    AudioFormatManager manager;
+    manager.registerBasicFormats();
+    Closeness closeness;
+    std::map<std::string, int> kinds;
+    int compared = 0, opened = 0, mismatched = 0;
+    for (auto& m : set)
+    {
+        ++compared;
+        std::unique_ptr<AudioFormatReader> j (manager.createReaderFor (m.file));
+        auto k = kf::audio::Reader::openAny (kf::File (m.file));
+        std::string d;
+        if (j != nullptr && k != nullptr)
+        {
+            ++opened;
+            ++kinds[k->formatName.toStdString()];
+            if (j->getFormatName() == "MP3 file")   // JUCE's own MP3 decoder against minimp3: within their rounding
+                d = mp3sDiffer (j.get(), k.get(), rng, 20, closeness);
+            else if (const auto bytes = bytesOf (m.file); (d = compareReaders (j.get(), k.get(), true, bytes)).empty()
+                       && ! (j->getFormatName() == "AIFF file" && ! juceFindsAiffSound (bytes)))   // JUCE's reads memory it never set
+                d = randomReadsDiffer (*j, *k, rng, 20);
+        }
+        else if ((j == nullptr) != (k == nullptr))
+            d = j == nullptr ? "only Kalibre's opened it, as " + k->formatName.toStdString()
+                             : "only JUCE's opened it, as " + j->getFormatName().toStdString();
+        if (! d.empty() && ++mismatched <= 20) std::printf ("    %s: %s\n", m.file.getFileName().toRawUTF8(), d.c_str());
+    }
+    std::printf ("    %d files, %d opened by both, %d differ:", compared, opened, mismatched);
+    for (auto& [kind, n] : kinds) std::printf (" %s %d,", kind.c_str(), n);
+    std::printf ("\n");
+    CHECK (opened > 150);
+    CHECK_EQ (mismatched, 0);
+    folder.deleteRecursively();
+}
+
+TEST ("audio files (0195, layer 6): Kalibre's way in reads into buffers as JUCE's did (mono into stereo, one side, many channels), lists the same files and copies to float WAV byte for byte")
+{
+    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set 6b");
+    const auto set = writeTestSet (folder);
+    AudioFormatManager manager;
+    manager.registerBasicFormats();
+    std::mt19937 rng (19517);
+    int compared = 0, mismatched = 0, copies = 0;
+    auto say = [&] (const File& f, const std::string& d) { if (++mismatched <= 20) std::printf ("    %s: %s\n", f.getFileName().toRawUTF8(), d.c_str()); };
+    for (auto& m : set)
+    {
+        std::unique_ptr<AudioFormatReader> j (manager.createReaderFor (m.file));
+        auto k = kal::audiofile::open (m.file);
+        if ((j == nullptr) != (k == nullptr)) { say (m.file, "opened by one only"); continue; }
+        if (j == nullptr) continue;
+        if (j->getFormatName() == "AIFF file" && ! juceFindsAiffSound (bytesOf (m.file))) continue;   // JUCE reads memory it never set
+        ++compared;
+        if (kal::audiofile::metadataOf (*k) != j->metadataValues) say (m.file, "tags differ");
+        for (int t = 0; t < 12; ++t)
+        {
+            const int channels = 1 + (int) (rng() % 4);
+            const bool left = rng() % 3 != 0, right = rng() % 3 != 0;
+            const int length = (int) jmin<int64> (j->lengthInSamples, 200000);
+            const int num = 1 + (int) (rng() % (uint32) jmax (1, length));
+            const int64 start = (int64) (rng() % (uint32) (length + 400)) - 200;
+            const int offset = (int) (rng() % 50);
+            AudioBuffer<float> a (channels, offset + num), b (channels, offset + num);
+            for (int c = 0; c < channels; ++c)
+                for (int i = 0; i < offset + num; ++i) { a.setSample (c, i, 3.0f); b.setSample (c, i, 3.0f); }
+            const bool okJ = j->read (&a, offset, num, start, left, right);
+            const bool okK = kal::audiofile::read (*k, b, offset, num, start, left, right);
+            if (okJ != okK) { say (m.file, "one read failed"); break; }
+            bool same = true;
+            for (int c = 0; c < channels && same; ++c)
+                same = std::memcmp (a.getReadPointer (c), b.getReadPointer (c), sizeof (float) * (size_t) (offset + num)) == 0;
+            if (! same) { say (m.file, "read into " + std::to_string (channels) + " channels (" + (left ? "L" : "") + (right ? "R" : "") + ") differs"); break; }
+        }
+        // Copied into Kalibre's own format (0079): the same bytes as JUCE's writeFromAudioReader gave.
+        if (! m.damaged && copies < 40)
+        {
+            ++copies;
+            const auto ours = folder.getChildFile ("copy-kf.wav"), theirs = folder.getChildFile ("copy-juce.wav");
+            CHECK (kal::audiofile::convertToFloatWav (m.file, ours));
+            {
+                theirs.deleteFile();
+                std::unique_ptr<OutputStream> out (theirs.createOutputStream().release());
+                auto w = WavAudioFormat().createWriterFor (out, AudioFormatWriterOptions().withSampleRate (j->sampleRate).withNumChannels ((int) j->numChannels)
+                                                                  .withBitsPerSample (32).withSampleFormat (AudioFormatWriterOptions::SampleFormat::floatingPoint));
+                CHECK (w != nullptr && w->writeFromAudioReader (*j, 0, j->lengthInSamples));
+            }
+            if (bytesOf (ours) != bytesOf (theirs)) say (m.file, "its float WAV copy differs");
+        }
+    }
+    const auto wildcard = kal::audiofile::wildcardForAll();
+    if (wildcard != manager.getWildcardForAllFormats())
+        say (folder, "the list of files differs: " + wildcard.toStdString() + " / " + manager.getWildcardForAllFormats().toStdString());
+    std::printf ("    %d files read into buffers 12 ways each, %d copied to float WAV, %d differ\n", compared, copies, mismatched);
+    CHECK (compared > 100);
+    CHECK_EQ (mismatched, 0);
+    folder.deleteRecursively();
 }

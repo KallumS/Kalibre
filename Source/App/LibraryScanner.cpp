@@ -1,6 +1,7 @@
 #include "LibraryScanner.h"
 
 #include <fstream>
+#include "AudioFiles.h"
 #include "AudioTools.h"
 #include "Loudness.h"
 
@@ -55,9 +56,7 @@ LibraryScanner::~LibraryScanner()
 
 String LibraryScanner::wildcard()
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    return fm.getWildcardForAllFormats() + ";*.mid;*.midi";
+    return audiofile::wildcardForAll() + ";*.mid;*.midi";
 }
 
 void LibraryScanner::scan (const std::vector<std::string>& toScan)
@@ -79,11 +78,11 @@ void LibraryScanner::scan (const std::vector<std::string>& toScan)
 // What the scan hears in a sample (0095): its loudness (BS.1770, as the
 // master's meter), its loudest sample, its note, and, when its name and file
 // don't say, its tempo. The first minute is enough.
-void LibraryScanner::listen (AudioFormatReader& r, library::Item& it)
+void LibraryScanner::listen (kf::audio::Reader& r, library::Item& it)
 {
     const int n = (int) jmin<int64> (r.lengthInSamples, (int64) (r.sampleRate * 60.0));
     AudioBuffer<float> buf (jmax (1, jmin (2, (int) r.numChannels)), n);
-    if (! r.read (&buf, 0, n, 0, true, buf.getNumChannels() > 1)) return;
+    if (! audiofile::read (r, buf, 0, n, 0, true, buf.getNumChannels() > 1)) return;
     if (buf.getNumChannels() == 2 && r.numChannels == 1) buf.copyFrom (1, 0, buf, 0, 0, n);
 
     const float top = buf.getMagnitude (0, n);
@@ -114,13 +113,13 @@ void LibraryScanner::listen (AudioFormatReader& r, library::Item& it)
 
 // A sound read by the last version of the scan (0095): only its hit's shape (0106)
 // added, from as much as a drum could be (8.5 seconds), not all of it heard again.
-bool LibraryScanner::topUp (const File& f, library::Item& it, AudioFormatManager& fm)
+bool LibraryScanner::topUp (const File& f, library::Item& it)
 {
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+    auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0 || r->lengthInSamples <= 0) return false;
     const int n = (int) jmin<int64> (r->lengthInSamples, (int64) (r->sampleRate * 8.5));
     AudioBuffer<float> buf (jmax (1, jmin (2, (int) r->numChannels)), n);
-    if (! r->read (&buf, 0, n, 0, true, buf.getNumChannels() > 1)) return false;
+    if (! audiofile::read (*r, buf, 0, n, 0, true, buf.getNumChannels() > 1)) return false;
     std::vector<float> mono ((size_t) n);
     for (int i = 0; i < n; ++i)
         mono[(size_t) i] = buf.getNumChannels() > 1 && r->numChannels > 1 ? 0.5f * (buf.getSample (0, i) + buf.getSample (1, i)) : buf.getSample (0, i);
@@ -133,7 +132,7 @@ bool LibraryScanner::topUp (const File& f, library::Item& it, AudioFormatManager
     return true;
 }
 
-bool LibraryScanner::analyse (const File& f, library::Item& it, AudioFormatManager& fm)
+bool LibraryScanner::analyse (const File& f, library::Item& it)
 {
     it.path = f.getFullPathName().toStdString();
     it.size = f.getSize();
@@ -171,12 +170,12 @@ bool LibraryScanner::analyse (const File& f, library::Item& it, AudioFormatManag
     }
 
     it.kind = library::Kind::Audio;
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+    auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0 || r->lengthInSamples <= 0) return false;
     it.sampleRate = r->sampleRate;
     it.channels = (int) r->numChannels;
     it.seconds = (double) r->lengthInSamples / r->sampleRate;
-    it.bpm = audioFileTempo (f.getFileName(), r->metadataValues);
+    it.bpm = audioFileTempo (f.getFileName(), audiofile::metadataOf (*r));
     // The waveform: the loudest of each of twice as many stretches as columns.
     // A long file is sampled a window at a time, so a whole album scans quickly.
     const int stretches = library::peakColumns * 2;
@@ -190,10 +189,10 @@ bool LibraryScanner::analyse (const File& f, library::Item& it, AudioFormatManag
         const auto from = total * i / stretches;
         auto count = total * (i + 1) / stretches - from;
         if (sampled) count = jmin<int64> (count, 4096);
-        juce::Range<float> levels[2];
+        kf::audio::Reader::Levels levels[2];
         r->readMaxLevels (from, count, levels, channels);
         float m = 0;
-        for (int c = 0; c < channels; ++c) m = jmax (m, std::abs (levels[c].getStart()), std::abs (levels[c].getEnd()));
+        for (int c = 0; c < channels; ++c) m = jmax (m, std::abs (levels[c].lowest), std::abs (levels[c].highest));
         loudest.push_back (m);
     }
     it.peaks = library::peaksFrom (loudest);
@@ -235,8 +234,6 @@ void LibraryScanner::run()
         const ScopedLock sl (lock);
         folders = this->folders;
     }
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
     const auto pattern = wildcard();
 
     // Every readable file under the folders, with its size and date.
@@ -289,8 +286,8 @@ void LibraryScanner::run()
         const auto cached = work.items.find (path);
         const bool onlyShape = cached != work.items.end() && cached->second.size == info.first && cached->second.modified == info.second
                             && cached->second.kind == library::Kind::Audio && cached->second.analysis == 2;
-        if (onlyShape) { item = cached->second; if (! topUp (File (path), item, fm)) item.analysis = library::analysisVersion; }
-        else analyse (File (path), item, fm);
+        if (onlyShape) { item = cached->second; if (! topUp (File (path), item)) item.analysis = library::analysisVersion; }
+        else analyse (File (path), item);
         ++analysed;
         item.size = info.first;
         item.modified = info.second;

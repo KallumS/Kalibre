@@ -1,4 +1,5 @@
 #include "BuiltinInstruments.h"
+#include "AudioFiles.h"
 #include "Base64.h"
 #include "OwnTypes.h"
 #include "XmlElement.h"
@@ -769,13 +770,11 @@ void KalibreSampler::seedGrains()
 
 bool KalibreSampler::load (const File& f, String& error)
 {
-    AudioFormatManager fm;
-    fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> reader (fm.createReaderFor (f));
+    auto reader = audiofile::open (f);
     if (! reader) { error = "It isn't an audio file Kalibre can read."; return false; }
     if (reader->lengthInSamples > (int64) reader->sampleRate * 600) { error = "It's longer than ten minutes."; return false; }
     AudioBuffer<float> b (2, (int) reader->lengthInSamples);
-    reader->read (&b, 0, b.getNumSamples(), 0, true, true);
+    audiofile::read (*reader, b, 0, b.getNumSamples(), 0, true, true);
     if (reader->numChannels == 1) b.copyFrom (1, 0, b, 0, 0, b.getNumSamples());
     // Its hits, found once here, so a slice sensitivity can be chosen while it plays (0095).
     auto hits = audiotools::hitCandidates (b.getArrayOfReadPointers(), 2, b.getNumSamples(), reader->sampleRate);

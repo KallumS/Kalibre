@@ -14,6 +14,7 @@
 #pragma once
 
 #include "Library.h"
+#include "AudioFormats.h"
 #include "Files.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -56,9 +57,9 @@ public:
     // "*.wav;*.flac;...;*.mid;*.midi": every file this Mac's Kalibre can read.
     static juce::String wildcard();
     // What the browser shows about one file; false if it can't be read.
-    static bool analyse (const juce::File&, library::Item&, juce::AudioFormatManager&);
-    static void listen (juce::AudioFormatReader&, library::Item&);
-    static bool topUp (const juce::File&, library::Item&, juce::AudioFormatManager&);
+    static bool analyse (const juce::File&, library::Item&);
+    static void listen (kf::audio::Reader&, library::Item&);
+    static bool topUp (const juce::File&, library::Item&);
 
     // Tests: wait for the scan to finish, handing its results over.
     bool waitUntilDone (int milliseconds);
