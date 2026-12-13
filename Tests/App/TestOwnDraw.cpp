@@ -2,6 +2,9 @@
 // canvas, the same pictures as JUCE's Graphics drew, and only what's seen.
 
 #include "Check.h"
+
+#include <chrono>
+#include <thread>
 #include "Arrange.h"
 #include "Controller.h"
 #include "DrawJuce.h"
@@ -382,4 +385,43 @@ TEST ("draw (0196, layer 6): when JUCE asks for only part of a view, the card dr
     std::printf ("    %d of %d pixels of the part differ, %d outside it drawn\n", differ, part.getWidth() * part.getHeight(), outside);
     CHECK_EQ (differ, 0);
     CHECK_EQ (outside, 0);
+}
+
+#include "MainComponent.h"
+
+TEST ("draw (0196, layer 6): the window isn't held while the graphics card gets ready: a message sent as it opens is answered within three frames")
+{
+    // Making the card's renderer took 45 to 330 ms on the musician's Mac with its
+    // shaders compiled afresh, and longer on CI's; done on the message thread, the
+    // window froze as it opened. Here a renderer that takes 300 ms to make.
+    if (! cardDrawing()) return;
+    CardDrawing::remakeWith ([]
+    {
+        std::this_thread::sleep_for (std::chrono::milliseconds (300));
+        return kf::gpu::makeRenderer();
+    });
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        MainComponent w (c);
+        std::atomic<bool> answered { false };
+        const auto t0 = Time::getMillisecondCounterHiRes();
+        MessageManager::callAsync ([&] { answered = true; });
+        double ms = 0;
+        while (! answered && ms < 2000)
+        {
+            MessageManager::getInstance()->runDispatchLoopUntil (1);
+            ms = Time::getMillisecondCounterHiRes() - t0;
+        }
+        std::printf ("    answered after %.1f ms\n", ms);
+        CHECK (answered.load());
+        CHECK (ms < 50.0);
+        // The card is there for the views that want it, once it's ready.
+        CHECK ((CardDrawing::renderer() != nullptr) == (kf::gpu::makeRenderer() != nullptr));
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+    CardDrawing::remakeWith (nullptr);   // the usual way again
 }

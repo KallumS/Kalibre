@@ -159,7 +159,12 @@ public:
     // pixel at or left of and above its corner, which is where it's set (in points).
     bool render (juce::Rectangle<int> part, float scale, bool nativeText, const std::function<void (Pen&)>& draw,
                  kf::gpu::Pixels& out, juce::Point<float>& placedAt);
-    static kf::gpu::Renderer* renderer();
+    static kf::gpu::Renderer* renderer();          // waits, if it's still being made
+    static kf::gpu::Renderer* rendererIfReady();   // nullptr while it's being made
+    // Made ready, on a thread of its own, before a view needs it (the window calls this as it opens).
+    static void getReady();
+    // For tests: the renderer made again, by this (a slow one, say).
+    static void remakeWith (std::function<std::unique_ptr<kf::gpu::Renderer>()>);
     // Whether the last paint was the card's (for tests).
     bool lastOnCard = false;
 

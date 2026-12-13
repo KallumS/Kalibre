@@ -121,6 +121,7 @@ are pointed at each step's first shape.
 | What you see | Why it happens | What to do |
 | --- | --- | --- |
 | A view looks wrong, or flickers, with the card | A renderer's fault the tests don't cover | `KALIBRE_SOFTWARE_DRAWING=on` draws with JUCE; then compare, and app test "draw (0196" |
+| The window pauses for a moment as Kalibre opens | The card's renderer was made on the window's thread (its shaders compiled: 45 to 330 ms on the musician's Mac, more on CI's) | Made on a thread of its own since 13 December (`CardDrawing::getReady`); the views draw in software until it's ready. App test "draw (0196, layer 6): the window isn't held while the graphics card gets ready..." |
 | A view is slow on a computer whose card is slow | The card's time is measured: a view goes back to JUCE while JUCE would be the quicker | Nothing; `KALIBRE_SOFTWARE_DRAWING=on` to rule it out |
 | A view looks slightly different with the card on | The card smooths edges from the distance to them; Core Graphics by area | App test "draw (0196, layer 3) ... within its edges' smoothing": up to 22 of 255 at an edge |
 | A view is blank or old with the card on | The card couldn't draw (no Metal device, a command failed): `render` returned false | The view falls back to JUCE's drawing; check `KalibreTests "gpu (0196"` |
@@ -165,3 +166,8 @@ same work a heavy frame (the card's 48 to 51 ms for 175,000 shapes in
 both, measured frame by frame); they differ in how many light refreshes
 (the view's other parts) fall in the window. Against JUCE alone it's 220
 ms, 2 frames a second: the card's is four to five times quicker either way.
+- 13 December 2026: the renderer made on a thread of its own as the window
+  opens (`CardDrawing::getReady`), not on the window's: making it held the
+  window 45 to 330 ms, and on CI's Mac long enough that a test's click wasn't
+  answered in time ("transport: Go to End..."). Until it's ready the views
+  draw in software (`rendererIfReady`).

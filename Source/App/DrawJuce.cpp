@@ -2,6 +2,9 @@
 
 #include "DrawJuce.h"
 
+#include <atomic>
+#include <thread>
+
 #include <cmath>
 
 using namespace juce;
@@ -183,14 +186,64 @@ bool cardDrawing()
     return on;
 }
 
+namespace
+{
+// KALIBRE_CARD_RENDERER=opengl: OpenGL where the system has another (the Mac),
+// to try Linux's renderer on the real views.
+std::unique_ptr<kf::gpu::Renderer> makeTheRenderer()
+{
+    return SystemStats::getEnvironmentVariable ("KALIBRE_CARD_RENDERER", {}) == "opengl"
+               ? kf::gpu::makeOpenGLRenderer() : kf::gpu::makeRenderer();
+}
+
+// The renderer, made on a thread of its own as the window opens (getReady), so
+// the window isn't held while its shaders are compiled (45 to 330 ms on the
+// musician's Mac, more on CI's). Only the message thread asks for it.
+struct Made
+{
+    std::function<std::unique_ptr<kf::gpu::Renderer>()> make = makeTheRenderer;
+    std::unique_ptr<kf::gpu::Renderer> renderer;
+    std::atomic<bool> made { false };
+    std::thread maker;
+    ~Made() { if (maker.joinable()) maker.join(); }
+    void finish() { if (maker.joinable()) maker.join(); }   // waits, if it's being made
+};
+Made& made() { static Made m; return m; }
+}
+
 kf::gpu::Renderer* CardDrawing::renderer()
 {
-    // Made once, on the message thread, the first time a view asks.
-    // KALIBRE_CARD_RENDERER=opengl: OpenGL where the system has another (the Mac),
-    // to try Linux's renderer on the real views.
-    static auto r = SystemStats::getEnvironmentVariable ("KALIBRE_CARD_RENDERER", {}) == "opengl"
-                        ? kf::gpu::makeOpenGLRenderer() : kf::gpu::makeRenderer();
-    return r.get();
+    auto& m = made();
+    m.finish();
+    if (! m.made) { m.renderer = m.make(); m.made = true; }
+    return m.renderer.get();
+}
+
+kf::gpu::Renderer* CardDrawing::rendererIfReady()
+{
+    auto& m = made();
+    if (m.maker.joinable() && ! m.made) return nullptr;   // still being made: this frame is the software's
+    return renderer();
+}
+
+void CardDrawing::getReady()
+{
+    auto& m = made();
+    if (! cardDrawing() || m.made || m.maker.joinable()) return;
+    m.maker = std::thread ([&m]
+    {
+        m.renderer = m.make();
+        m.made = true;
+    });
+}
+
+void CardDrawing::remakeWith (std::function<std::unique_ptr<kf::gpu::Renderer>()> make)
+{
+    auto& m = made();
+    m.finish();
+    m.renderer.reset();
+    m.made = false;
+    m.make = make != nullptr ? std::move (make) : makeTheRenderer;
 }
 
 bool CardDrawing::render (int width, int height, float scale, bool nativeText, const std::function<void (Pen&)>& draw, kf::gpu::Pixels& out)
@@ -313,7 +366,8 @@ private:
 bool CardDrawing::paint (Graphics& g, const Component& view, const std::function<void (Pen&)>& draw)
 {
     lastOnCard = false;
-    if (! cardDrawing() || renderer() == nullptr || ! renderer()->onCard()) return false;
+    auto* ready = cardDrawing() ? rendererIfReady() : nullptr;
+    if (ready == nullptr || ! ready->onCard()) return false;
     const bool byCalls = from != byTime;
     const float scale = jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     // The frame on the card, its calls counted on the way.

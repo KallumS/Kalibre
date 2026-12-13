@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- The window no longer pauses as Kalibre opens: the graphics card is made
+  ready on a thread of its own (it held the window 45 to 330 ms; on CI's
+  Mac, long enough to fail a test, "transport: Go to End...").
 - Kalibre's own keys, mouse and views begun (0197, layer 2, `kf::ui`): the
   keys in Help > Keys... are Kalibre's own, kept in `Keys.json` exactly as
   before (every key proved the same as JUCE's), and the Meters tab and the
