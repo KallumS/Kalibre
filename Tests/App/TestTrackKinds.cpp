@@ -1323,7 +1323,7 @@ TEST ("random: each pattern editor's Random writes a new pattern of its own each
     auto rollKept = [&] { return std::any_of (c.project.clip (clip)->midi.notes.begin(), c.project.clip (clip)->midi.notes.end(),
                                               [] (const Note& n) { return n.from == NoteFrom::Roll && n.pitch == 48; }); };
 
-    DrumGrid drums (c);
+    uikf::Carried<DrumGrid> drums (c);   // Kalibre's own view (0197)
     drums.setSize (900, 400);
     press (drums);
     const auto first = mine (NoteFrom::Drums);
@@ -1335,7 +1335,7 @@ TEST ("random: each pattern editor's Random writes a new pattern of its own each
     c.undo();
     CHECK (mine (NoteFrom::Drums) == first);               // one undo step each
 
-    StepSequencer steps (c);
+    uikf::Carried<StepSequencer> steps (c);   // Kalibre's own view (0197)
     steps.setSize (900, 400);
     press (steps);
     const auto tune = mine (NoteFrom::Steps);
@@ -1344,7 +1344,7 @@ TEST ("random: each pattern editor's Random writes a new pattern of its own each
     CHECK (rollKept());
     CHECK (! mine (NoteFrom::Drums).empty());               // the drums are still there
 
-    EuclidEditor euclid (c);
+    uikf::Carried<EuclidEditor> euclid (c);   // Kalibre's own view (0197)
     euclid.setSize (900, 400);
     press (euclid);
     const auto rhythm = mine (NoteFrom::Euclid);
@@ -1373,7 +1373,7 @@ TEST ("random: the drum grid's Random never gives the groove already there: 6,00
         std::sort (out.begin(), out.end());
         return out;
     };
-    DrumGrid grid (c);
+    uikf::Carried<DrumGrid> grid (c);   // Kalibre's own view (0197)
     grid.setSize (900, 400);
     TextButton* random = nullptr;
     for (auto* child : grid.getChildren())
@@ -1415,12 +1415,11 @@ TEST ("swing and gate: a drag of the drum grid's or step sequencer's slider move
 
     auto drag = [] (Component& editor, int which, double to)
     {
-        for (auto* child : editor.getChildren())
-            if (auto* f = dynamic_cast<FeelControls*> (child))
+        if (auto* f = uikf::find<FeelControls> (editor))   // Kalibre's own view (0197): its sliders in its carrier
             {
                 f->began();
                 int k = 0;
-                for (auto* s : f->getChildren())
+                for (auto* s : uikf::componentOf (*f)->getChildren())
                     if (auto* slider = dynamic_cast<Slider*> (s); slider && k++ == which) slider->setValue (to, sendNotificationSync);   // as a mouse drag does
                 f->ended();
             }
@@ -1432,7 +1431,7 @@ TEST ("swing and gate: a drag of the drum grid's or step sequencer's slider move
         return Note {};
     };
 
-    DrumGrid drums (c);
+    uikf::Carried<DrumGrid> drums (c);   // Kalibre's own view (0197)
     drums.setSize (1000, 400);
     drag (drums, 0, 50);                                   // swing 50%
     CHECK_EQ (hatAt (1).start, PPQ / 4 + PPQ / 8);           // the off-step half a step late
@@ -1446,7 +1445,7 @@ TEST ("swing and gate: a drag of the drum grid's or step sequencer's slider move
     c.undo();
     CHECK_EQ (hatAt (1).start, PPQ / 4);
 
-    StepSequencer steps (c);
+    uikf::Carried<StepSequencer> steps (c);   // Kalibre's own view (0197)
     steps.setSize (1000, 400);
     {
         // Two steps on.

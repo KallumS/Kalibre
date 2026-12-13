@@ -106,6 +106,8 @@ TEST ("tools: Control-right-click opens the toolbox over the arrangement; a clic
     box->mouseUp (event (*box, p, left, p, false));
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     CHECK (s.c.arrangeTool.tool == Tool::Split);
+    // JUCE lets a modal window go a moment after it's dismissed: waited for (the toolbox flake, 13 December).
+    for (int ms = 0; openToolBox() != nullptr && ms < 2000; ms += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
     CHECK (openToolBox() == nullptr);
     CHECK (s.c.message.contains ("Split"));
     // The piano roll keeps its own tool.

@@ -9,15 +9,15 @@ namespace kal
 using namespace juce;
 
 // The menu of what to set, on the button that shows it (decisions 0061, 0063).
-static void optionMenu (theme::HouseButton& b, noteopt::Kind now, std::function<void (noteopt::Kind)> pick)
+static void optionMenu (theme::HouseButton& b, noteopt::Kind now, std::function<void()> relayout, std::function<void (noteopt::Kind)> pick)
 {
     PopupMenu m;
-    noteopt::addTo (m, now, [&b, pick] (noteopt::Kind k)
+    noteopt::addTo (m, now, [&b, pick, relayout] (noteopt::Kind k)
     {
         b.setButtonText (noteopt::name (k) + juce::String::fromUTF8 (" \xe2\x96\xbe"));
         b.setTip (noteopt::tip (k));
         b.setSize (b.idealWidth (theme::smallControl), b.getHeight());   // the new name, whole
-        if (auto* parent = b.getParentComponent()) parent->resized();     // what's beside it moves along
+        relayout();                                                       // what's beside it moves along
         pick (k);
     }, true);
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (&b));
@@ -36,7 +36,7 @@ FeelControls::FeelControls()
         s.onDragStart = [this] { if (began) began(); };
         s.onValueChange = [this] { repaint(); if (changed) changed (swing.getValue() / 100.0, gate.getValue() / 100.0); };
         s.onDragEnd = [this] { if (ended) ended(); };
-        addAndMakeVisible (s);
+        jucePart.add (s);
     };
     setUp (swing, 0, 75, "Swing", "Swing: every second step played late, by up to three quarters of a step.");
     setUp (gate, 5, 100, "Gate", "Gate: how long each note sounds, as a share of its step.");
@@ -53,7 +53,7 @@ int FeelControls::idealWidth() const { return 2 * (labelWidth() + sliderWidth() 
 
 void FeelControls::resized()
 {
-    auto r = getLocalBounds();
+    auto r = uikf::area (*this);
     for (auto* s : { &swing, &gate })
     {
         r.removeFromLeft (labelWidth());
@@ -62,8 +62,9 @@ void FeelControls::resized()
     }
 }
 
-void FeelControls::paint (Graphics& g)
+void FeelControls::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.setFont (theme::font (theme::smallPoints));
     for (auto* s : { &swing, &gate })
     {
@@ -93,7 +94,7 @@ static void setStepValue (patterns::Step& s, noteopt::Kind k, double v)
 // A drag of `dy` pixels up, in the option's own units: its whole range over 127 pixels.
 static double perPixel (noteopt::Kind k) { return (noteopt::highest (k) - noteopt::lowest (k)) / 127.0; }
 
-static void emptyMessage (Graphics& g, Rectangle<int> r, const kf::String& text)
+static void emptyMessage (Pen& g, Rectangle<int> r, const kf::String& text)
 {
     g.setColour (theme::textSecondary);
     g.setFont (theme::font());
@@ -117,7 +118,7 @@ static int playingStep (Controller& c, Tick stepTicks, int steps)
 }
 
 // The column being played: lit behind its cells.
-static void lightColumn (Graphics& g, Rectangle<float> column)
+static void lightColumn (Pen& g, Rectangle<float> column)
 {
     g.setColour (theme::playhead.withAlpha (0.22f));
     g.fillRoundedRectangle (column, 4.0f);
@@ -126,19 +127,19 @@ static void lightColumn (Graphics& g, Rectangle<float> column)
 //==============================================================================
 DrumGrid::DrumGrid (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Drum grid");
+    describe (kf::ui::Role::none, "Drum grid");
     // Swing and gate: a drag is one undo step (decision 0063).
     feel.began = [this] { before = c.project; };
     feel.changed = [this] (double sw, double gt) { grid.swing = sw; grid.gate = gt; if (c.project.clip (c.selectedClip)) write ({}); };
     feel.ended = [this] { if (! (before == c.project)) c.history.push (before, "Swing and Gate"); c.refresh(); };
-    addAndMakeVisible (option);
-    option.onClick = [this] { optionMenu (option, kind, [this] (noteopt::Kind k) { kind = k; repaint(); }); };
-    addAndMakeVisible (randomise);
+    jucePart.add (option);
+    option.onClick = [this] { optionMenu (option, kind, [this] { resized(); }, [this] (noteopt::Kind k) { kind = k; repaint(); }); };
+    jucePart.add (randomise);
     randomise.onClick = [this] { random(); };
-    addAndMakeVisible (feel);
+    add (feel);
     c.addChangeListener (this);
     read();
-    startTimerHz (30);
+    startTimer (33);
 }
 
 DrumGrid::~DrumGrid() { c.removeChangeListener (this); }
@@ -199,7 +200,7 @@ void DrumGrid::write (const juce::String& label)
     else c.apply (label, doWrite);
 }
 
-Rectangle<int> DrumGrid::cellArea() const { return getLocalBounds().withTrimmedTop (topHeight()).withTrimmedLeft (nameWidth()).reduced (0, 4); }
+Rectangle<int> DrumGrid::cellArea() const { return uikf::area (*this).withTrimmedTop (topHeight()).withTrimmedLeft (nameWidth()).reduced (0, 4); }
 
 void DrumGrid::resized()
 {
@@ -269,7 +270,7 @@ void DrumGrid::random()
     grid = next;
     write ("Random Drums");
     c.say (said (idea), false, true);
-    if (auto* parent = getParentComponent()) setSize (getWidth(), jmax (parent->getHeight(), preferredHeight()));
+    if (onTaller) onTaller();
     repaint();
 }
 
@@ -307,11 +308,12 @@ void DrumGrid::setValueAt (int l, int s, double v)
     }
 }
 
-void DrumGrid::paint (Graphics& g)
+void DrumGrid::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::roll);
     const auto* clip = c.project.clip (c.selectedClip);
-    if (! clip || ! clip->isMidi()) { emptyMessage (g, getLocalBounds(), "Choose a MIDI clip to draw drums into."); return; }
+    if (! clip || ! clip->isMidi()) { emptyMessage (g, uikf::area (*this), "Choose a MIDI clip to draw drums into."); return; }
     const auto area = cellArea();
     const int lanes = (int) grid.lanes.size();
     if (lanes == 0) return;
@@ -377,8 +379,9 @@ void DrumGrid::paint (Graphics& g)
     }
 }
 
-void DrumGrid::mouseDown (const MouseEvent& e)
+void DrumGrid::mouseDown (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     const auto area = cellArea();
     const int lanes = (int) grid.lanes.size();
     if (lanes == 0 || ! area.contains (e.getPosition())) return;
@@ -399,16 +402,18 @@ void DrumGrid::mouseDown (const MouseEvent& e)
     repaint();
 }
 
-void DrumGrid::mouseDrag (const MouseEvent& e)
+void DrumGrid::mouseDrag (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     if (dragLane < 0) return;
     setValueAt (dragLane, dragStep, dragStartValue - e.getDistanceFromDragStartY() * perPixel (kind));
     write ({});
     repaint();
 }
 
-void DrumGrid::mouseUp (const MouseEvent& e)
+void DrumGrid::mouseUp (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     if (dragLane >= 0)
     {
         if (e.getDistanceFromDragStart() < 3)
@@ -432,7 +437,7 @@ void DrumGrid::changeListenerCallback (ChangeBroadcaster*)
 //==============================================================================
 StepSequencer::StepSequencer (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Step sequencer");
+    describe (kf::ui::Role::none, "Step sequencer");
     // Swing, and a gate every step takes: a drag is one undo step (decision 0063).
     feel.began = [this] { before = c.project; };
     feel.changed = [this] (double sw, double gt)
@@ -443,14 +448,14 @@ StepSequencer::StepSequencer (Controller& ctrl) : c (ctrl)
         if (c.project.clip (c.selectedClip)) write ({});
     };
     feel.ended = [this] { if (! (before == c.project)) c.history.push (before, "Swing and Gate"); c.refresh(); };
-    addAndMakeVisible (option);
-    option.onClick = [this] { optionMenu (option, kind, [this] (noteopt::Kind k) { kind = k; repaint(); }); };
-    addAndMakeVisible (randomise);
+    jucePart.add (option);
+    option.onClick = [this] { optionMenu (option, kind, [this] { resized(); }, [this] (noteopt::Kind k) { kind = k; repaint(); }); };
+    jucePart.add (randomise);
     randomise.onClick = [this] { random(); };
-    addAndMakeVisible (feel);
+    add (feel);
     c.addChangeListener (this);
     read();
-    startTimerHz (30);
+    startTimer (33);
 }
 
 StepSequencer::~StepSequencer() { c.removeChangeListener (this); }
@@ -493,7 +498,7 @@ void StepSequencer::write (const juce::String& label)
 
 Rectangle<int> StepSequencer::cellsArea() const
 {
-    return getLocalBounds().reduced (theme::px (12), theme::px (12)).withTrimmedTop (theme::px (30));
+    return uikf::area (*this).reduced (theme::px (12), theme::px (12)).withTrimmedTop (theme::px (30));
 }
 
 void StepSequencer::resized()
@@ -542,11 +547,12 @@ int StepSequencer::stepAt (int x) const
     return s >= 0 && s < n ? s : -1;
 }
 
-void StepSequencer::paint (Graphics& g)
+void StepSequencer::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::roll);
     const auto* clip = c.project.clip (c.selectedClip);
-    if (! clip || ! clip->isMidi()) { emptyMessage (g, getLocalBounds(), "Choose a MIDI clip to sequence."); return; }
+    if (! clip || ! clip->isMidi()) { emptyMessage (g, uikf::area (*this), "Choose a MIDI clip to sequence."); return; }
     const auto area = cellsArea();
     const int n = (int) seq.steps.size();
     const float w = (float) area.getWidth() / (float) n;
@@ -610,8 +616,9 @@ void StepSequencer::paint (Graphics& g)
     }
 }
 
-void StepSequencer::mouseDown (const MouseEvent& e)
+void StepSequencer::mouseDown (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     const int s = stepAt (e.x);
     if (s < 0) return;
     // A double-click's second press: the tie, in mouseDoubleClick.
@@ -637,8 +644,9 @@ void StepSequencer::mouseDown (const MouseEvent& e)
     dragValue = stepValue (step, kind);
 }
 
-void StepSequencer::mouseDrag (const MouseEvent& e)
+void StepSequencer::mouseDrag (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     if (dragStep < 0) return;
     auto& step = seq.steps[(size_t) dragStep];
     const int d = -e.getDistanceFromDragStartY() / 6;
@@ -666,8 +674,9 @@ void StepSequencer::mouseDrag (const MouseEvent& e)
     repaint();
 }
 
-void StepSequencer::mouseUp (const MouseEvent& e)
+void StepSequencer::mouseUp (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     if (dragStep >= 0 && ! changed && e.getDistanceFromDragStart() < 3)
     {
         seq.steps[(size_t) dragStep].on = false;
@@ -678,8 +687,9 @@ void StepSequencer::mouseUp (const MouseEvent& e)
     c.refresh();
 }
 
-void StepSequencer::mouseDoubleClick (const MouseEvent& e)
+void StepSequencer::mouseDoubleClick (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     const int s = stepAt (e.x);
     if (s < 0) return;
     // What the first click did (on or off) is undone: the tie is the one step.
@@ -711,11 +721,11 @@ EuclidEditor::EuclidEditor (Controller& ctrl) : c (ctrl)
         if (auto* clip = c.project.clip (c.selectedClip)) { clip->euclidFeel = { sw, gt }; applyAll ({}); }
     };
     feel.ended = [this] { if (! (before == c.project)) c.history.push (before, "Swing and Gate"); c.refresh(); };
-    setTitle ("Euclidean sequencer");
-    addAndMakeVisible (addRow);
-    addAndMakeVisible (randomise);
+    describe (kf::ui::Role::none, "Euclidean sequencer");
+    jucePart.add (addRow);
+    jucePart.add (randomise);
     randomise.onClick = [this] { random(); };
-    addAndMakeVisible (feel);
+    add (feel);
     addRow.onClick = [this]
     {
         auto r = std::make_unique<Row>();
@@ -723,7 +733,7 @@ EuclidEditor::EuclidEditor (Controller& ctrl) : c (ctrl)
         r->pitch = pitches[rows.size() % 8];
         rows.push_back (std::move (r));
         build();
-        if (auto* p2 = getParentComponent()) setSize (getWidth(), jmax (p2->getHeight(), preferredHeight()));
+        if (onTaller) onTaller();
     };
     // Kick, snare and hat to start.
     for (auto [p, steps, pulses, rot] : { std::tuple { 36, 16, 4, 0 }, { 38, 16, 2, 4 }, { 42, 16, 7, 0 } })
@@ -733,7 +743,7 @@ EuclidEditor::EuclidEditor (Controller& ctrl) : c (ctrl)
         rows.push_back (std::move (r));
     }
     build();
-    startTimerHz (30);
+    startTimer (33);
 }
 
 EuclidEditor::~EuclidEditor() { c.removeChangeListener (this); }
@@ -776,7 +786,7 @@ void EuclidEditor::build()
                 s->setTextBoxStyle (Slider::TextBoxBelow, false, theme::px (40), theme::px (16));
                 s->onDragEnd = [this, &r] { apply (r); };
                 s->onValueChange = [this, &r] { r.steps = (int) r.stepsKnob->getValue(); r.pulses = jmin ((int) r.pulsesKnob->getValue(), r.steps); r.rotation = (int) r.rotationKnob->getValue(); repaint(); };
-                addAndMakeVisible (*s);
+                jucePart.add (*s);
                 return s;
             };
             r.stepsKnob = make (1, 32, r.steps, "Steps");
@@ -790,7 +800,7 @@ void EuclidEditor::build()
                     m.addItem (k.name, true, k.pitch == r.pitch, [this, &r, k] { r.pitch = k.pitch; r.name = k.name; r.drum->setButtonText (k.name); apply (r); });
                 m.showMenuAsync (PopupMenu::Options().withTargetComponent (r.drum.get()));
             };
-            addAndMakeVisible (*r.drum);
+            jucePart.add (*r.drum);
         }
     }
     resized();
@@ -870,13 +880,13 @@ void EuclidEditor::apply (Row& r)
 
 void EuclidEditor::resized()
 {
-    auto area = getLocalBounds().reduced (theme::px (12));
+    auto area = uikf::area (*this).reduced (theme::px (12));
     auto top = area.removeFromTop (theme::px (28));
     addRow.setBounds (top.removeFromRight (addRow.idealWidth()));
     top.removeFromRight (theme::px (6));
     randomise.setBounds (top.removeFromRight (randomise.idealWidth()));
     top.removeFromRight (theme::px (18));
-    feel.setBounds (top.removeFromRight (feel.idealWidth()));
+    uikf::place (feel, top.removeFromRight (feel.idealWidth()));
     area.removeFromTop (theme::px (8));
     const int rowH = theme::px (90);
     for (auto& rp : rows)
@@ -893,15 +903,16 @@ void EuclidEditor::resized()
     }
 }
 
-void EuclidEditor::paint (Graphics& g)
+void EuclidEditor::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::roll);
-    auto area = getLocalBounds().reduced (theme::px (12));
+    auto area = uikf::area (*this).reduced (theme::px (12));
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     g.drawText (c.project.clip (c.selectedClip) ? "Turn a dial and let go: the rhythm is written into the chosen clip, one step per grid line."
                                                 : "Choose a MIDI clip for the rhythms to go into.",
-                area.removeFromTop (theme::px (28)).withRight (feel.getX() - theme::px (8)), Justification::centredLeft, true);
+                area.removeFromTop (theme::px (28)).withRight ((int) feel.bounds().x - theme::px (8)), Justification::centredLeft, true);
     area.removeFromTop (theme::px (8));
     const int rowH = theme::px (90);
     const auto playing = litSteps();

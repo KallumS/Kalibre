@@ -300,8 +300,8 @@ TEST ("euclidean: every row's dials line up and fit, each named (Steps, Hits, Ro
         Engine engine (plugins);
         Controller c (engine);
         c.project = Project();
-        EuclidEditor euclid (c);
-        euclid.setSize (1100, euclid.preferredHeight());
+        uikf::Carried<EuclidEditor> euclid (c);   // Kalibre's own view (0197)
+        euclid.setSize (1100, euclid->preferredHeight());
         std::vector<Slider*> dials;
         for (auto* ch : euclid.getChildren())
             if (auto* s = dynamic_cast<Slider*> (ch)) dials.push_back (s);
@@ -624,7 +624,7 @@ TEST ("steps: a double-click to tie a step is one undo step, the step left on (U
     c.grid = PPQ / 4;
     c.refresh();
     c.selectClip (clip);
-    StepSequencer steps (c);
+    uikf::Carried<StepSequencer> steps (c);   // Kalibre's own view (0197)
     steps.setSize (900, 400);
     const auto cells = steps.getLocalBounds().reduced (theme::px (12)).withTrimmedTop (theme::px (30));
     const Point<int> at (cells.getX() + cells.getWidth() * 7 / 32, cells.getCentreY());
@@ -946,7 +946,7 @@ TEST ("steps: Random on a bass track writes its tune down where the bass plays, 
     c.grid = PPQ / 4;
     c.refresh();
     c.selectClip (fresh);
-    StepSequencer steps (c);
+    uikf::Carried<StepSequencer> steps (c);   // Kalibre's own view (0197)
     steps.setSize (900, 400);
     for (auto* ch : steps.getChildren())
         if (auto* b = dynamic_cast<Button*> (ch); b && b->getButtonText() == "Random") b->triggerClick();

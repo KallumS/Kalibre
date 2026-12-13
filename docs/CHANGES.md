@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- The drum grid, step sequencer and Euclidean editor are Kalibre's own views
+  (0197, layer 2). Menus from the piano roll, its CC lanes and the mixer's
+  Cue strip open beside what was clicked again, not at the pointer.
+
 - The mixer, its channel strips and the loudness panel are Kalibre's own
   views (0197, layer 2); they look as they did, pixel for pixel. The CI
   Mac's theme-test pictures are kept, to see why its JSFX picture differs.

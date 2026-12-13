@@ -51,6 +51,7 @@ LowerZone::LowerZone (Controller& ctrl)
         addChildComponent (comp);
     drumsView.setViewedComponent (&drums, false);
     euclidView.setViewedComponent (&euclid, false);
+    drums->onTaller = euclid->onTaller = [this] { resized(); };
     for (auto* v : { &drumsView, &euclidView }) v->setScrollBarsShown (true, false);
 
     devicesTab.onClick = [this] { c.zoneTab = ZoneTab::Devices; show(); };
@@ -310,8 +311,8 @@ void LowerZone::resized()
     sample.setBounds (r);
     // These two scroll when there's more than fits.
     const int inner = r.getWidth() - drumsView.getScrollBarThickness();
-    drums.setSize (inner, jmax (r.getHeight(), drums.preferredHeight()));
-    euclid.setSize (inner, jmax (r.getHeight(), euclid.preferredHeight()));
+    drums.setSize (inner, jmax (r.getHeight(), drums->preferredHeight()));
+    euclid.setSize (inner, jmax (r.getHeight(), euclid->preferredHeight()));
 }
 
 } // namespace kal

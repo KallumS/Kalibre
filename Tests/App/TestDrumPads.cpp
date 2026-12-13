@@ -231,9 +231,9 @@ TEST ("drum pads: an edit is one undo step; on its track the drum grid's rows ar
         c.editor = EditorKind::PianoRoll;
         c.selectClip (clip);
         CHECK (c.editor == EditorKind::Drums);
-        DrumGrid grid (c);
+        uikf::Carried<DrumGrid> grid (c);   // Kalibre's own view (0197)
         grid.setSize (900, 400);
-        CHECK_EQ (grid.preferredHeight(), 3 * theme::px (24) + 8 + theme::px (34));
+        CHECK_EQ (grid->preferredHeight(), 3 * theme::px (24) + 8 + theme::px (34));
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

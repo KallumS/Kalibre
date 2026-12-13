@@ -304,9 +304,9 @@ TEST ("drums: on a track playing Kalibre Drums the drum grid's rows are the kit'
         k.pads[0].name = "Big Kick";
         d->setKit (k);
         c.selectClip (clip);
-        DrumGrid grid (c);
+        uikf::Carried<DrumGrid> grid (c);   // Kalibre's own view (0197)
         grid.setSize (900, 400);
-        CHECK_EQ (grid.preferredHeight(), 8 * theme::px (24) + 8 + theme::px (34));   // eight pads, not General MIDI's eleven
+        CHECK_EQ (grid->preferredHeight(), 8 * theme::px (24) + 8 + theme::px (34));   // eight pads, not General MIDI's eleven
         auto* random = buttonNamed (grid, "Random");
         CHECK (random != nullptr);
         if (! random) return;

@@ -284,3 +284,21 @@ TEST ("ui (0197, layer 2): the keys the musician chose are kept in Keys.json as 
     CHECK (uikf::toJuce (again.keyFor ("mixer")) == KeyPress::createFromDescription ("shift + cursor up"));
     folder.deleteRecursively();
 }
+
+TEST ("ui (0197, layer 2): a view's carrier is found from the view, its children's too, so a menu opens beside the view and not at the pointer")
+{
+    struct Child : kf::ui::View {};
+    struct Parent : kf::ui::View
+    {
+        Child child;
+        Parent() { add (child); }
+    };
+    uikf::Carried<Parent> carried;
+    carried.setSize (300, 200);
+    CHECK (uikf::componentOf (carried.get()) == &carried);
+    auto* childCarrier = uikf::componentOf (carried->child);
+    CHECK (childCarrier != nullptr);
+    CHECK (childCarrier != nullptr && childCarrier->getParentComponent() == &carried);
+    Parent alone;
+    CHECK (uikf::componentOf (alone) == nullptr);   // carried by nothing
+}

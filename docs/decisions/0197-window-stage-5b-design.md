@@ -149,3 +149,12 @@ for the music (0002). Only what makes it.
   view of its own (layer 4); the master's and the Cue's sit beside it. A
   view has a tooltip (`View::setTooltip`). The mixer's pictures are byte for
   byte as before. JUCE's window side to move: 1,842.
+- Layer 2, the pattern editors (13 December): the drum grid, the step
+  sequencer, the Euclidean editor and their swing and gate are Kalibre's
+  views; the two that scroll ask the lower zone to size them again
+  (`onTaller`) in place of reaching for their JUCE parent. Their tests
+  found `uikf::componentOf` never found a carrier (`Peer` was a private
+  base, so the cast failed): every menu asked to open beside a moved view
+  opened at the pointer. Mended, with a test that failed first. The
+  toolbox test now waits for JUCE to let the toolbox go (it went 10 ms
+  after the test looked). JUCE's window side to move: 1,814.

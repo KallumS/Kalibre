@@ -13,6 +13,7 @@
 #include "NoteOptions.h"
 #include "Patterns.h"
 #include "Theme.h"
+#include "UiJuce.h"
 
 namespace kal
 {
@@ -20,7 +21,8 @@ namespace kal
 // Swing and gate for a pattern (decision 0063): two small sliders, each
 // named and showing its value. A drag is one undo step: `began`, `changed`
 // as it moves, `ended`.
-class FeelControls : public juce::Component
+// Kalibre's own views (kf::ui, 0197, layer 2); their sliders and buttons JUCE's until layer 4.
+class FeelControls : public kf::ui::View
 {
 public:
     FeelControls();
@@ -28,11 +30,12 @@ public:
     std::function<void (double swing, double gate)> changed;
     void set (const PatternFeel&);
     int idealWidth() const;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
 
 private:
     juce::Slider swing, gate;
+    uikf::JuceChildren jucePart { *this };
     int labelWidth() const { return theme::px (44); }
     int valueWidth() const { return theme::px (40); }
     int sliderWidth() const { return theme::px (90); }
@@ -43,17 +46,18 @@ private:
 // Shift-click for an accent, right-click to clear it, drag up or down on a
 // hit to change how hard - or, chosen from the menu at the top left, its
 // chance of playing, random velocity range or random timing (decision 0061).
-class DrumGrid : public juce::Component, private juce::ChangeListener, private juce::Timer
+class DrumGrid : public kf::ui::View, private juce::ChangeListener, private kf::Timer
 {
 public:
     explicit DrumGrid (Controller&);
     ~DrumGrid() override;
     int preferredHeight() const { return (int) grid.lanes.size() * theme::px (24) + 8 + topHeight(); }
+    std::function<void()> onTaller;   // preferredHeight changed: the viewport it's in sizes it again
     void resized() override;
-    void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
+    void paint (kf::draw::Canvas&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
+    void mouseDrag (const kf::ui::Mouse&) override;
+    void mouseUp (const kf::ui::Mouse&) override;
 
 protected:
     Controller& c;
@@ -79,6 +83,7 @@ protected:
     int lit = -1;   // the step being played, or -1
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void timerCallback() override;
+    uikf::JuceChildren jucePart { *this };
 };
 
 // Steps: one note a step. Click to switch a step on or off, drag up or down
@@ -87,16 +92,16 @@ protected:
 // left chooses what Option-drag sets: velocity, chance of playing, random
 // velocity range or random timing; with any but velocity, a plain drag sets
 // it too (decision 0061).
-class StepSequencer : public juce::Component, private juce::ChangeListener, private juce::Timer
+class StepSequencer : public kf::ui::View, private juce::ChangeListener, private kf::Timer
 {
 public:
     explicit StepSequencer (Controller&);
     ~StepSequencer() override;
-    void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void paint (kf::draw::Canvas&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
+    void mouseDrag (const kf::ui::Mouse&) override;
+    void mouseUp (const kf::ui::Mouse&) override;
+    void mouseDoubleClick (const kf::ui::Mouse&) override;
 
 private:
     Controller& c;
@@ -120,19 +125,21 @@ private:
     int lit = -1;
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void timerCallback() override;
+    uikf::JuceChildren jucePart { *this };
 };
 
 // Euclidean: for each drum, how many steps, how many hits spread as evenly as
 // they go, and where the pattern starts. Shown as a circle and written to the
 // clip as you turn the dials. Random rolls them all (decision 0062).
-class EuclidEditor : public juce::Component, private juce::ChangeListener, private juce::Timer
+class EuclidEditor : public kf::ui::View, private juce::ChangeListener, private kf::Timer
 {
 public:
     explicit EuclidEditor (Controller&);
     ~EuclidEditor() override;
     // The top line, its gaps and the margins (60), then a row each: the last row whole (0133).
     int preferredHeight() const { return theme::px (60) + (int) rows.size() * theme::px (90); }
-    void paint (juce::Graphics&) override;
+    std::function<void()> onTaller;   // preferredHeight changed: the viewport it's in sizes it again
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
 
 private:
@@ -159,6 +166,7 @@ private:
     std::vector<int> litSteps() const;
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void timerCallback() override;
+    uikf::JuceChildren jucePart { *this };
 };
 
 } // namespace kal

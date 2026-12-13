@@ -67,10 +67,10 @@ private:
 
     DeviceRack devices;
     uikf::Carried<PianoRoll> roll;   // Kalibre's own view (0197)
-    DrumGrid drums;
+    uikf::Carried<DrumGrid> drums;        // Kalibre's own views (0197)
     juce::Viewport drumsView, euclidView;
-    StepSequencer steps;
-    EuclidEditor euclid;
+    uikf::Carried<StepSequencer> steps;
+    uikf::Carried<EuclidEditor> euclid;
     uikf::Carried<NotationView> notation;   // Kalibre's own view (0197)
     uikf::Carried<Mixer> mixer;   // Kalibre's own view (0197)
     uikf::Carried<SampleEditor> sample;   // Kalibre's own view (0197)

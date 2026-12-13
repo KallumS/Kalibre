@@ -102,7 +102,7 @@ inline void place (kf::ui::View& v, juce::Rectangle<int> r) { v.setBounds (toKf 
 
 // A kf::ui::View on screen in a JUCE Component, and its children each in one of
 // their own, made as they're added. The view isn't owned; it outlives this.
-class JuceView : public juce::Component, public juce::TooltipClient, private kf::ui::Peer
+class JuceView : public juce::Component, public juce::TooltipClient, public kf::ui::Peer   // public: componentOf finds it from a view's peer
 {
 public:
     explicit JuceView (kf::ui::View&);
