@@ -43,8 +43,10 @@ void drawDisclosure (Graphics& g, Rectangle<float> r, bool open)
     g.fillPath (p);
 }
 
-// The waveform, or the notes, of an item, in `r`.
-void drawSound (Graphics& g, const library::Item& it, Rectangle<float> r, Colour colour)
+// The waveform, or the notes, of an item, in `r`: onto JUCE's Graphics (the list's
+// rows) or a Pen (the strip, Kalibre's own view).
+template <typename G>
+void drawSound (G& g, const library::Item& it, Rectangle<float> r, Colour colour)
 {
     g.setColour (colour);
     if (it.kind == library::Kind::Audio)
@@ -109,13 +111,14 @@ kf::String heard (const library::Item& it)
 
 //==============================================================================
 // The chosen (or playing) sound, large, with the playhead.
-struct LibraryView::Strip : public Component
+struct LibraryView::Strip : public kf::ui::View   // Kalibre's own view (0197)
 {
-    explicit Strip (LibraryView& v) : view (v) { setTitle ("The chosen sound"); }
+    explicit Strip (LibraryView& v) : view (v) { describe (kf::ui::Role::none, "The chosen sound"); }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
-        auto r = getLocalBounds().toFloat();
+        Pen g (canvas);
+        auto r = uikf::area (*this).toFloat();
         g.setColour (theme::sunken);
         g.fillRoundedRectangle (r, 4);
         g.setColour (theme::rule);
@@ -156,7 +159,7 @@ struct LibraryView::Strip : public Component
     }
 
     // A click on the chosen sound plays it, or stops it (the way to hear one with Auto-Play off).
-    void mouseDown (const MouseEvent&) override { view.playChosen(); }
+    void mouseDown (const kf::ui::Mouse&) override { view.playChosen(); }
 
     LibraryView& view;
 };
@@ -314,17 +317,17 @@ juce::File LibraryView::defaultStore()
 LibraryView::LibraryView (Controller& ctrl)
     : c (ctrl), listPtr (makeList()), listBox (*listPtr)
 {
-    setTitle ("Sounds");
+    describe (kf::ui::Role::group, "Sounds");
     preview = std::make_unique<PreviewPlayer> (c.engine);
     preview->nextBeat = [this] { return PreviewPlayer::secondsToNextBeat (c.engine, c.project.tempo); };
     strip = std::make_unique<Strip> (*this);
-    addAndMakeVisible (*strip);
+    add (*strip);
     model = std::make_unique<Model> (*this);
     listBox.setModel (model.get());
     listBox.setRowHeight (theme::px (34));
     listBox.setTitle ("Sounds");
     listBox.setOutlineThickness (1);
-    addAndMakeVisible (listBox);
+    jucePart.add (listBox);
 
     for (auto* b : { &foldersView, &flatView })
     {
@@ -332,8 +335,8 @@ LibraryView::LibraryView (Controller& ctrl)
         b->setClickingTogglesState (true);
     }
     for (auto* b : { &foldersView, &flatView, &favouritesOnly, &drumsButton, &orderButton, &syncButton, &autoPlayButton, &editFolders })
-        addAndMakeVisible (b);
-    addChildComponent (chooseButton);
+        jucePart.add (*b);
+    jucePart.add (chooseButton, false);
     foldersView.onClick = [this] { if (s.flat) { s.flat = false; saveSettings(); refreshRows(); } };
     flatView.onClick = [this] { if (! s.flat) { s.flat = true; saveSettings(); refreshRows(); } };
     favouritesOnly.onClick = [this] { s.favouritesOnly = favouritesOnly.getToggleState(); saveSettings(); refreshRows(); };
@@ -707,11 +710,12 @@ void LibraryView::timerCallback()
     if (preview->progress() >= 0 || preview->isPlaying()) strip->repaint();
 }
 
-void LibraryView::paint (Graphics& g)
+void LibraryView::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    auto r = getLocalBounds();
+    auto r = uikf::area (*this);
     const int top = editFolders.getBottom() + theme::px (4);
     g.drawText (lastStatus.isEmpty() ? status() : lastStatus, r.getX(), top, r.getWidth(), theme::px (16), Justification::centredLeft, true);
     if (s.folders.empty())
@@ -725,7 +729,7 @@ void LibraryView::paint (Graphics& g)
 
 void LibraryView::resized()
 {
-    auto r = getLocalBounds();
+    auto r = uikf::area (*this);
     auto row = [&] (std::initializer_list<theme::HouseButton*> buttons)
     {
         auto line = r.removeFromTop (theme::px (24));
@@ -737,7 +741,7 @@ void LibraryView::resized()
     row ({ &foldersView, &flatView, &favouritesOnly, &drumsButton });
     row ({ &orderButton, &syncButton, &autoPlayButton, &editFolders });
     r.removeFromTop (theme::px (20));   // the status line
-    strip->setBounds (r.removeFromTop (theme::px (106)));
+    uikf::place (*strip, r.removeFromTop (theme::px (106)));
     r.removeFromTop (theme::px (6));
     listBox.setBounds (r);
     if (chooseButton.isVisible())

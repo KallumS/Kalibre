@@ -76,7 +76,7 @@ PopupMenu MainComponent::appMenu()
     {
         browserShown = true;
         browser.setVisible (true);
-        browser.showTab (Browser::Tab::Audio);
+        browser->showTab (Browser::Tab::Audio);
         resized();
     }, cmd (",")));
     // Scanning is in the Plug-in Manager; one place for it, one menu item (0069).

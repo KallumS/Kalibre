@@ -111,8 +111,7 @@ public:
     kf::ui::View& view;
     // The child carrying a child view (nullptr if it isn't one of this one's).
     JuceView* carrierOf (const kf::ui::View&) const;
-    // On the graphics card when it's quicker (0196), for heavy views.
-    void drawOnCard (bool on) { onCard = on; }
+    CardDrawing& drawing() { return card; }   // how it was last drawn (tests)
 
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
@@ -139,8 +138,7 @@ private:
     struct ForeignPeer;
     std::vector<std::unique_ptr<ForeignPeer>> foreign;
     bool placing = false;   // JUCE moved it: not told back
-    bool onCard = false;
-    CardDrawing card;
+    CardDrawing card;   // for a view drawn on the card (View::setDrawnOnCard, 0196)
 
     void placed() override;
     void shown() override;

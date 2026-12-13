@@ -753,7 +753,7 @@ TEST ("window: the keys are under Help and the studio in the File menu, each a w
             for (auto* ch : comp.getChildren()) buttons (*ch, found);
         };
         StringArray inBrowser;
-        for (auto* ch : w.getChildren()) if (dynamic_cast<Browser*> (ch) != nullptr) buttons (*ch, inBrowser);
+        buttons (*uikf::componentOf (w.browserPanel()), inBrowser);
         CHECK (inBrowser.contains ("Plug-ins") && inBrowser.contains ("Presets") && inBrowser.contains ("Sounds") && inBrowser.contains ("Audio"));
         CHECK (! inBrowser.contains ("Keys"));
         CHECK (! inBrowser.contains ("Studio"));
@@ -841,8 +841,7 @@ TEST ("browser: plug-ins under MIDI Effects, Instruments and Audio Effects; righ
         MainComponent w (c);
         w.setSize (1440, 900);
         w.showBrowser (Browser::Tab::Plugins);
-        Browser* browser = nullptr;
-        for (auto* ch : w.getChildren()) if (auto* b = dynamic_cast<Browser*> (ch)) browser = b;
+        Browser* browser = &w.browserPanel();
         CHECK (browser != nullptr);
         if (! browser) return;
         auto* model = browser->pluginList().getListBoxModel();

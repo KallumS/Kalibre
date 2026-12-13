@@ -27,6 +27,7 @@
 #include "LibraryScanner.h"
 #include "PreviewPlayer.h"
 #include "Theme.h"
+#include "UiJuce.h"
 
 namespace kal
 {
@@ -34,12 +35,13 @@ namespace kal
 // A favourite's star, filled when it is one: the Sounds tab's, the Plug-ins and Patches tabs' too (0185).
 void drawFavouriteStar (juce::Graphics&, juce::Rectangle<float>, bool on);
 
-class LibraryView : public juce::Component, private juce::Timer
+// Kalibre's own view (kf::ui, 0197, layer 2); its list and buttons JUCE's until layer 4.
+class LibraryView : public kf::ui::View, private kf::Timer
 {
 public:
     explicit LibraryView (Controller&);
     ~LibraryView() override;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
 
     void setFilter (const juce::String&);
@@ -122,6 +124,7 @@ private:
     std::unique_ptr<juce::ListBox> makeList();
     friend struct Model;
     friend struct List;
+    uikf::JuceChildren jucePart { *this };
 };
 
 } // namespace kal

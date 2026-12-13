@@ -639,14 +639,11 @@ int main (int argc, char** argv)
         window.showBrowser (Browser::Tab::Plugins);
         shoot ("31-browser-plugins");
         // A heading folded away (0138).
-        for (auto* ch : window.getChildren())
-            if (auto* b = dynamic_cast<Browser*> (ch)) b->setShutHeadings ({ false, true, false });
+        window.browserPanel().setShutHeadings ({ false, true, false });
         shoot ("31-browser-plugins-folded");
-        for (auto* ch : window.getChildren())
-            if (auto* b = dynamic_cast<Browser*> (ch)) b->setShutHeadings ({ false, false, false });
+        window.browserPanel().setShutHeadings ({ false, false, false });
         // By developer, with a favourite (0185); then as it was.
-        for (auto* ch : window.getChildren())
-            if (auto* b = dynamic_cast<Browser*> (ch))
+        if (auto* b = &window.browserPanel())
             {
                 const auto keep = b->pluginOrder();
                 b->pluginOrder().grouping = browse::Grouping::ByDeveloper;

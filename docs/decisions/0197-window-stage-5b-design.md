@@ -165,3 +165,13 @@ for the music (0002). Only what makes it.
   parent. The song versions test now puts its hidden buttons back: the
   window kept that choice in the tests' settings, and the screen reader
   test after it found two buttons fewer. JUCE's window side to move: 1,778.
+- Layer 2, the lower zone, the rack's modulators, the browser and its
+  Sounds tab (13 December): Kalibre's views, holding their Kalibre children
+  directly; a heavy view now says itself that it's drawn on the graphics
+  card (`View::setDrawnOnCard`), so the piano roll and meters inside the
+  lower zone still are. The device rack and its plug-in panels stay JUCE's
+  until layer 6, as `PluginClip` does: they hold the plug-ins' own windows
+  and take drops, and drag and drop is layer 6's; the browser's lists and
+  the tool box (a window of its own) wait for layers 4 and 6. Tests that
+  looked for the browser among the window's JUCE children ask the window
+  for it. JUCE's window side to move: 1,753.

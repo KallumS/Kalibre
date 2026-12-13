@@ -24,6 +24,7 @@
 #include "Controller.h"
 #include "LibraryView.h"
 #include "Theme.h"
+#include "UiJuce.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -32,12 +33,13 @@
 namespace kal
 {
 
-class Browser : public juce::Component, private juce::ChangeListener
+// Kalibre's own view (kf::ui, 0197, layer 2); its lists and buttons JUCE's until layer 4.
+class Browser : public kf::ui::View, private juce::ChangeListener
 {
 public:
     explicit Browser (Controller&);
     ~Browser() override;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
     void visibilityChanged() override;
 
@@ -114,6 +116,7 @@ private:
 
     void refreshPlugins();
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    uikf::JuceChildren jucePart { *this };
 };
 
 } // namespace kal

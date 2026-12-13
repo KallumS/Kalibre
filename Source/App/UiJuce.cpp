@@ -205,7 +205,7 @@ JuceView* JuceView::carrierOf (const kf::ui::View& child) const
 
 void JuceView::paint (Graphics& g)
 {
-    if (onCard && cardDrawing() && card.paint (g, *this, [this] (Pen& p) { view.paint (p.canvas); }))
+    if (view.isDrawnOnCard() && cardDrawing() && card.paint (g, *this, [this] (Pen& p) { view.paint (p.canvas); }))
         return;
     JuceCanvas canvas (g);
     view.paint (canvas);

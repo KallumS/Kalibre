@@ -683,17 +683,17 @@ struct Browser::PresetList : public ListBoxModel
 //==============================================================================
 Browser::Browser (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Browser");
+    describe (kf::ui::Role::group, "Browser");
     for (auto* b : { &pluginsTab, &presetsTab, &patchesTab, &filesTab, &audioTab })
     {
         b->setRadioGroupId (3);
         b->setClickingTogglesState (true);
-        addAndMakeVisible (b);
+        jucePart.add (*b);
     }
     pluginsTab.onClick = [this] { showTab (Tab::Plugins); };
     filesTab.onClick = [this] { showTab (Tab::Files); };
     audioTab.onClick = [this] { showTab (Tab::Audio); };
-    addChildComponent (cores);
+    jucePart.add (cores, false);
     cores.onClick = [this]
     {
         c.engine.setParallel (cores.getToggleState());
@@ -702,7 +702,7 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     };
     presetsTab.onClick = [this] { showTab (Tab::Presets); };
     patchesTab.onClick = [this] { showTab (Tab::Patches); };
-    addAndMakeVisible (search);
+    jucePart.add (search);
     search.setTextToShowWhenEmpty ("Search", theme::textSecondary);
     search.setTitle ("Search");
     search.onTextChange = [this]
@@ -717,9 +717,9 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
         patchBox.updateContent();
         repaint();
     };
-    addAndMakeVisible (scan);
+    jucePart.add (scan);
     scan.onClick = [this] { c.scanPlugins(); };
-    addAndMakeVisible (picturesButton);
+    jucePart.add (picturesButton);
     picturesButton.setToggleState (true, dontSendNotification);
     picturesButton.onClick = [this] { showPictures (picturesButton.getToggleState()); };
 
@@ -730,7 +730,7 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
         b->setRadioGroupId (42);
         b->setClickingTogglesState (true);
     }
-    for (auto* b : { &byType, &byDeveloper, &favouritesOnly, &orderButton }) addChildComponent (b);
+    for (auto* b : { &byType, &byDeveloper, &favouritesOnly, &orderButton }) jucePart.add (*b, false);
     byType.onClick = [this] { shownOrder().grouping = browse::Grouping::ByType; orderChanged(); };
     byDeveloper.onClick = [this] { shownOrder().grouping = browse::Grouping::ByDeveloper; orderChanged(); };
     favouritesOnly.onClick = [this] { shownOrder().favouritesOnly = favouritesOnly.getToggleState(); orderChanged(); };
@@ -744,14 +744,15 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     pluginBox.setModel (plugins.get());
     pluginBox.setRowHeight (theme::px (34));
     pluginBox.setTitle ("Plug-ins");
-    addAndMakeVisible (pluginBox);
+    jucePart.add (pluginBox);
     sounds = std::make_unique<LibraryView> (c);
-    addChildComponent (*sounds);
+    sounds->setVisible (false);
+    add (*sounds);
     presets = std::make_unique<PresetList> (c);
     presetBox.setModel (presets.get());
     presetBox.setRowHeight (theme::px (34));
     presetBox.setTitle ("Presets");
-    addChildComponent (presetBox);
+    jucePart.add (presetBox, false);
     patches = std::make_unique<PatchList> (c, lists.patches);
     patches->box = &patchBox;
     patches->onToggled = [this] { patches->filter (search.getText()); patchBox.updateContent(); patchBox.repaint(); };
@@ -760,8 +761,8 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     patchBox.setModel (patches.get());
     patchBox.setRowHeight (theme::px (34));
     patchBox.setTitle ("Patches");
-    addChildComponent (patchBox);
-    addChildComponent (readAgain);
+    jucePart.add (patchBox, false);
+    jucePart.add (readAgain, false);
     readAgain.onClick = [this] { readPatches(); };
     c.addChangeListener (this);
 
@@ -961,15 +962,16 @@ void Browser::showTab (Tab t)
     if (t == Tab::Audio && ! audio)
     {
         audio = std::make_unique<AudioDeviceSelectorComponent> (c.engine.devices(), 0, 16, 2, 16, true, true, true, false);
-        addAndMakeVisible (*audio);
+        jucePart.add (*audio);
     }
     if (audio) audio->setVisible (t == Tab::Audio);
     resized();
     repaint();
 }
 
-void Browser::paint (Graphics& g)
+void Browser::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::ground);
     g.setColour (theme::rule);
     g.fillRect (getWidth() - 1, 0, 1, getHeight());
@@ -977,7 +979,7 @@ void Browser::paint (Graphics& g)
 
 void Browser::resized()
 {
-    auto r = getLocalBounds().reduced (theme::px (8));
+    auto r = uikf::area (*this).reduced (theme::px (8));
     // A row of three, then two.
     auto placeRow = [&] (std::initializer_list<theme::HouseButton*> row)
     {
@@ -1030,7 +1032,7 @@ void Browser::resized()
         r.removeFromTop (theme::px (6));
     }
     pluginBox.setBounds (r);
-    sounds->setBounds (r);
+    uikf::place (*sounds, r);
     presetBox.setBounds (r);
     patchBox.setBounds (r);
     if (tab == Tab::Audio)

@@ -111,8 +111,8 @@ public:
     void showPluginManager();
     void showArticulationManager();
     void showLibraryFolders();
-    LibraryView& library() { return browser.library(); }
-    Browser& browserPanel() { return browser; }   // renders, tests
+    LibraryView& library() { return browser->library(); }
+    Browser& browserPanel() { return browser.get(); }   // renders, tests
     // What to drag to widen, narrow, shut or open the browser (0094): its right
     // edge while it's shown; shut, a thin bar at the window's left edge.
     juce::Rectangle<int> browserHandle() const;
@@ -142,8 +142,8 @@ private:
     uikf::Carried<TopBar> top;   // Kalibre's own view (0197)
     uikf::Carried<TransportBar> transport;   // along the bottom, under the lower zone (0095); Kalibre's own view (0197)
     Arrange arrange;
-    LowerZone lower;
-    Browser browser;
+    uikf::Carried<LowerZone> lower;   // Kalibre's own view (0197)
+    uikf::Carried<Browser> browser;   // Kalibre's own view (0197)
     Surfaces surfaces;
     std::unique_ptr<juce::MenuBarComponent> menuBar;   // on Linux and Windows; the Mac uses its own
     std::unique_ptr<juce::FileChooser> chooser;

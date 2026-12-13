@@ -14,18 +14,18 @@ LowerZone::LowerZone (Controller& ctrl)
     {
         b->setRadioGroupId (1);
         b->setClickingTogglesState (true);
-        addAndMakeVisible (b);
+        jucePart.add (*b);
     }
     for (auto* b : { &rollTab, &drumsTab, &stepsTab, &euclidTab, &notationTab })
     {
         b->setRadioGroupId (2);
         b->setClickingTogglesState (true);
-        addChildComponent (b);
+        jucePart.add (*b, false);
     }
-    for (theme::HouseButton* b : std::initializer_list<theme::HouseButton*> { &gridButton, &snapButton, &quantise, &legato, &selectButton, &ccLanes, &autoCc }) addChildComponent (b);
+    for (theme::HouseButton* b : std::initializer_list<theme::HouseButton*> { &gridButton, &snapButton, &quantise, &legato, &selectButton, &ccLanes, &autoCc }) jucePart.add (*b, false);
     selectButton.onClick = [this] { selectMenu(); };
-    addChildComponent (stepButton);
-    addChildComponent (byLength);
+    jucePart.add (stepButton, false);
+    jucePart.add (byLength, false);
     byLength.setTitle ("Articulations by Length");
     byLength.onClick = [this]
     {
@@ -45,10 +45,15 @@ LowerZone::LowerZone (Controller& ctrl)
     stepButton.onClick = [this] { c.setStepInput (stepButton.getToggleState()); };
     ccLanes.onClick = [this] { CcLanes::lanesMenu (c, &ccLanes); };
     autoCc.onClick = [this] { c.autoCc(); };
-    meters.drawOnCard (true);   // on the graphics card when it's quicker (0196)
-    roll.drawOnCard (true);
-    for (auto* comp : std::initializer_list<Component*> { &devices, &roll, &drumsView, &steps, &euclidView, &notation, &mixer, &sample, &offline, &meters, &videoView })
-        addChildComponent (comp);
+    meters.setDrawnOnCard (true);   // on the graphics card when it's quicker (0196)
+    roll.setDrawnOnCard (true);
+    for (auto* comp : std::initializer_list<Component*> { &devices, &drumsView, &euclidView })
+        jucePart.add (*comp, false);
+    for (auto* v : std::initializer_list<kf::ui::View*> { &roll, &steps, &notation, &mixer, &sample, &offline, &meters, &videoView })
+    {
+        v->setVisible (false);
+        add (*v);
+    }
     drumsView.setViewedComponent (&drums, false);
     euclidView.setViewedComponent (&euclid, false);
     drums->onTaller = euclid->onTaller = [this] { resized(); };
@@ -93,7 +98,7 @@ void LowerZone::changeListenerCallback (ChangeBroadcaster*)
     const bool wantsByLength = c.zoneTab == ZoneTab::Editor && ! audioChosen()
                                && (c.editor == EditorKind::PianoRoll || c.editor == EditorKind::Notation)
                                && t && c.project.articulationMap (t->articulationMap) != nullptr;
-    if (c.zoneTab != shownTab || c.editor != shownEditor || audioChosen() != shownAudio || c.offlineClip != offline->shown()
+    if (c.zoneTab != shownTab || c.editor != shownEditor || audioChosen() != shownAudio || c.offlineClip != offline.shown()
         || videoTab.isVisible() == c.project.video.file.empty() || byLength.isVisible() != wantsByLength) show();
     byLength.setToggleState (t && t->articulateByLength, dontSendNotification);
     snapButton.setToggleState (c.snap, dontSendNotification);
@@ -155,7 +160,7 @@ void LowerZone::show()
     autoCc.setVisible (withLanes);
     updateAuto();
     sample.setVisible (audio);
-    if (audio) sample->load();
+    if (audio) sample.load();
     rollTab.setToggleState (c.editor == EditorKind::PianoRoll, dontSendNotification);
     drumsTab.setToggleState (c.editor == EditorKind::Drums, dontSendNotification);
     stepsTab.setToggleState (c.editor == EditorKind::Steps, dontSendNotification);
@@ -166,8 +171,8 @@ void LowerZone::show()
     // A clip's offline effects take the Devices tab while they're being set (decision 0039).
     if (c.offlineClip != 0 && ! c.project.clip (c.offlineClip)) c.offlineClip = 0;
     const bool offlineShown = c.zoneTab == ZoneTab::Devices && c.offlineClip != 0;
-    if (offlineShown) offline->open (c.offlineClip);
-    else if (offline->shown() != 0) offline->close();
+    if (offlineShown) offline.open (c.offlineClip);
+    else if (offline.shown() != 0) offline.close();
     offline.setVisible (offlineShown);
     devices.setVisible (c.zoneTab == ZoneTab::Devices && ! offlineShown);
     mixer.setVisible (c.zoneTab == ZoneTab::Mixer);
@@ -254,8 +259,9 @@ void LowerZone::selectMenu()
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (&selectButton));
 }
 
-void LowerZone::paint (Graphics& g)
+void LowerZone::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::ground);
     g.setColour (theme::rule);
     g.fillRect (0, barHeight - 1, getWidth(), 1);
@@ -263,7 +269,7 @@ void LowerZone::paint (Graphics& g)
 
 void LowerZone::resized()
 {
-    auto r = getLocalBounds();
+    auto r = uikf::area (*this);
     const int rowH = theme::px (36), gap = theme::px (4), part = theme::px (12);
     const bool editing = c.zoneTab == ZoneTab::Editor && ! shownAudio;
     std::vector<theme::HouseButton*> tabs { &devicesTab, &editorTab, &mixerTab, &metersTab };
@@ -306,9 +312,10 @@ void LowerZone::resized()
             place (autoCc);
         }
     }
-    for (auto* comp : std::initializer_list<Component*> { &devices, &roll, &drumsView, &steps, &euclidView, &notation, &mixer, &offline, &meters, &videoView })
+    for (auto* comp : std::initializer_list<Component*> { &devices, &drumsView, &euclidView })
         comp->setBounds (r);
-    sample.setBounds (r);
+    for (auto* v : std::initializer_list<kf::ui::View*> { &roll, &steps, &notation, &mixer, &sample, &offline, &meters, &videoView })
+        uikf::place (*v, r);
     // These two scroll when there's more than fits.
     const int inner = r.getWidth() - drumsView.getScrollBarThickness();
     drums.setSize (inner, jmax (r.getHeight(), drums->preferredHeight()));

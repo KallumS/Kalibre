@@ -35,7 +35,7 @@ namespace kal
 
 // Kalibre's own view (kf::ui, 0197, layer 2): on screen in a uikf::JuceView
 // (LowerZone's Carried<PianoRoll>), on the graphics card when it's quicker
-// (its carrier's drawOnCard). Its mouse code is as it was (0009): the mouse
+// (View::setDrawnOnCard). Its mouse code is as it was (0009): the mouse
 // comes as Kalibre's and is read through uikf::Event, JUCE's names.
 class PianoRoll : public kf::ui::View, private juce::ChangeListener, private kf::Timer
 {

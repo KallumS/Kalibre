@@ -74,8 +74,8 @@ MainComponent::MainComponent (Controller& ctrl) : c (ctrl), top (ctrl), transpor
         {
             // The Plug-ins tab's headings as they were left, folded or open (0138).
             const auto shut = s->getValue ("pluginHeadingsShut");
-            browser.setShutHeadings ({ shut.contains ("0"), shut.contains ("1"), shut.contains ("2") });
-            browser.showPictures (s->getBoolValue ("pluginPictures", true));
+            browser->setShutHeadings ({ shut.contains ("0"), shut.contains ("1"), shut.contains ("2") });
+            browser->showPictures (s->getBoolValue ("pluginPictures", true));
         }
         c.zeroCrossings = s->getBoolValue ("zeroCrossings", false);
         c.workClock.setAwayMinutes (s->getIntValue ("awayMinutes", 3));
@@ -96,7 +96,7 @@ MainComponent::MainComponent (Controller& ctrl) : c (ctrl), top (ctrl), transpor
     registerKeys();
     c.onShowPluginManager = [this] { showPluginManager(); };
     c.onShowArticulationManager = [this] { showArticulationManager(); };
-    browser.library().onEditFolders = [this] { showLibraryFolders(); };
+    browser->library().onEditFolders = [this] { showLibraryFolders(); };
     c.addChangeListener (this);
     setSize (1440, 900);
 }
@@ -123,10 +123,10 @@ MainComponent::~MainComponent()
         s->setValue ("browser", browserShown);
         {
             kf::String shut;
-            const auto h = browser.shutHeadings();
+            const auto h = browser->shutHeadings();
             for (int i = 0; i < 3; ++i) if (h[(size_t) i]) shut << i;
             s->setValue ("pluginHeadingsShut", toJuce (shut));
-            s->setValue ("pluginPictures", browser.picturesShown());
+            s->setValue ("pluginPictures", browser->picturesShown());
         }
         s->setValue ("zeroCrossings", c.zeroCrossings);
         s->setValue ("awayMinutes", (int) std::lround (c.workClock.awayAfter / 60.0));
@@ -161,7 +161,7 @@ void MainComponent::showBrowser (Browser::Tab tab)
 {
     browserShown = true;
     browser.setVisible (true);
-    browser.showTab (tab);
+    browser->showTab (tab);
     resized();
 }
 
@@ -183,7 +183,7 @@ void MainComponent::showLibraryFolders()
 {
     if (! libraryWindow)
     {
-        libraryWindow = std::make_unique<LibraryFoldersWindow> (browser.library());
+        libraryWindow = std::make_unique<LibraryFoldersWindow> (browser->library());
         if (auto* top = getTopLevelComponent()) libraryWindow->centreAroundComponent (top, libraryWindow->getWidth(), libraryWindow->getHeight());
     }
     libraryWindow->view().refresh();
@@ -208,7 +208,7 @@ void MainComponent::startBattlePass (int afterMs)
 void MainComponent::firstRun()
 {
     // Which folders to look in for sounds, asked once (decision 0094).
-    browser.library().askOnFirstRun ([this] { showBrowser (Browser::Tab::Files); });
+    browser->library().askOnFirstRun ([this] { showBrowser (Browser::Tab::Files); });
 }
 
 void MainComponent::showArticulationManager()
@@ -458,7 +458,7 @@ bool MainComponent::saveWorkspace (const juce::String& name)
 {
     DynamicObject::Ptr o = new DynamicObject();
     o->setProperty ("browser", browserShown);
-    o->setProperty ("browserTab", (int) browser.shownTab());
+    o->setProperty ("browserTab", (int) browser->shownTab());
     o->setProperty ("lowerHeight", lowerHeight);
     o->setProperty ("lowerShown", lowerShown);
     o->setProperty ("browserWidth", browserWidth);
@@ -482,7 +482,7 @@ bool MainComponent::loadWorkspace (const juce::File& f)
     if (! v.isObject()) return false;
     browserShown = (bool) v.getProperty ("browser", browserShown);
     browser.setVisible (browserShown);
-    browser.showTab (Browser::tabFromNumber ((int) v.getProperty ("browserTab", 0)));
+    browser->showTab (Browser::tabFromNumber ((int) v.getProperty ("browserTab", 0)));
     lowerHeight = (int) v.getProperty ("lowerHeight", lowerHeight);
     lowerShown = (bool) v.getProperty ("lowerShown", true);
     lower.setVisible (lowerShown);

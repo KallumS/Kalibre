@@ -549,3 +549,46 @@ TEST ("draw (0197, layer 2): the sample editor is Kalibre's own view: a drag cho
     }
     dir.deleteRecursively();
 }
+
+TEST ("draw (0197, layer 2): a view inside another, marked heavy, is drawn on the graphics card; one not marked by JUCE, as before")
+{
+    if (! cardDrawing() || CardDrawing::renderer() == nullptr || ! CardDrawing::renderer()->onCard())
+    {
+        std::printf ("    the card doesn't draw here (switched off, or software only)\n");
+        return;
+    }
+    struct Square : kf::ui::View
+    {
+        void paint (kf::draw::Canvas& canvas) override
+        {
+            Pen g (canvas);
+            g.setColour (Colour (0xff3060c0));
+            g.fillRect (Rectangle<int> (10, 10, 20, 20));
+        }
+    };
+    struct Zone : kf::ui::View
+    {
+        Square heavy, light;
+        Zone()
+        {
+            heavy.setDrawnOnCard (true);
+            add (heavy);
+            add (light);
+            heavy.setBounds ({ 0, 0, 100, 100 });
+            light.setBounds ({ 100, 0, 100, 100 });
+        }
+    };
+    uikf::Carried<Zone> zone;
+    zone.setSize (200, 100);
+    auto* heavy = dynamic_cast<uikf::JuceView*> (uikf::componentOf (zone->heavy));
+    auto* light = dynamic_cast<uikf::JuceView*> (uikf::componentOf (zone->light));
+    CHECK (heavy != nullptr && light != nullptr);
+    if (! heavy || ! light) return;
+    heavy->drawing().from = light->drawing().from = 0;   // every frame the card's, if the view is drawn there
+    Image shot;
+    for (int i = 0; i < 3; ++i) shot = zone.createComponentSnapshot (zone.getLocalBounds(), true, 1.0f);
+    CHECK (heavy->drawing().lastOnCard);
+    CHECK (! light->drawing().lastOnCard);
+    CHECK_EQ (shot.getPixelAt (15, 15).getARGB(), (uint32_t) 0xff3060c0);    // the card's square
+    CHECK_EQ (shot.getPixelAt (115, 15).getARGB(), (uint32_t) 0xff3060c0);   // JUCE's
+}

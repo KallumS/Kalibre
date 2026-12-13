@@ -538,11 +538,11 @@ TEST ("editor bar: at 1110 points wide (1440 with the browser open) every button
         c.selectClip (clip);
         c.zoneTab = ZoneTab::Editor;
         c.editor = EditorKind::PianoRoll;
-        LowerZone zone (c);
+        uikf::Carried<LowerZone> zone (c);
         zone.setSize (1110, 400);
         c.sendChangeMessage();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        zone.resized();
+        zone->resized();
         int shown = 0;
         for (auto* ch : zone.getChildren())
             if (auto* b = dynamic_cast<Button*> (ch); b && b->isVisible())

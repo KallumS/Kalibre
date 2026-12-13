@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- The lower zone, the device rack's modulators, the browser and its Sounds
+  tab are Kalibre's own views (0197, layer 2); they look and work as before.
+
 - The top bar, its readouts and the transport bar along the bottom are
   Kalibre's own views (0197, layer 2); they look and work as before.
 

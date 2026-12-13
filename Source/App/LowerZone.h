@@ -23,15 +23,16 @@
 namespace kal
 {
 
-class LowerZone : public juce::Component, private juce::ChangeListener
+// Kalibre's own view (kf::ui, 0197, layer 2); its buttons JUCE's until layer 4.
+class LowerZone : public kf::ui::View, private juce::ChangeListener
 {
 public:
     explicit LowerZone (Controller&);
     ~LowerZone() override;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
 
-    PianoRoll& pianoRoll() { return roll.get(); }
+    PianoRoll& pianoRoll() { return roll; }
 
 private:
     Controller& c;
@@ -66,17 +67,17 @@ private:
     void updateAuto();
 
     DeviceRack devices;
-    uikf::Carried<PianoRoll> roll;   // Kalibre's own view (0197)
-    uikf::Carried<DrumGrid> drums;        // Kalibre's own views (0197)
+    PianoRoll roll;
+    uikf::Carried<DrumGrid> drums;   // in JUCE's scrolling Viewports until those are Kalibre's
     juce::Viewport drumsView, euclidView;
-    uikf::Carried<StepSequencer> steps;
+    StepSequencer steps;
     uikf::Carried<EuclidEditor> euclid;
-    uikf::Carried<NotationView> notation;   // Kalibre's own view (0197)
-    uikf::Carried<Mixer> mixer;   // Kalibre's own view (0197)
-    uikf::Carried<SampleEditor> sample;   // Kalibre's own view (0197)
-    uikf::Carried<OfflineFxView> offline;   // Kalibre's own view (0197)
-    uikf::Carried<MetersView> meters;   // Kalibre's own view (0197)
-    uikf::Carried<VideoView> videoView;   // Kalibre's own view (0197)
+    NotationView notation;
+    Mixer mixer;
+    SampleEditor sample;
+    OfflineFxView offline;
+    MetersView meters;
+    VideoView videoView;
     bool shownAudio = false;
     int barHeight = 36;   // one row of tabs and tools, or two when they don't fit (0133)
     bool audioChosen() const;
@@ -87,6 +88,7 @@ private:
     void gridMenu();
     void selectMenu();
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    uikf::JuceChildren jucePart { *this };
 };
 
 } // namespace kal

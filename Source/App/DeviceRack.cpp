@@ -628,37 +628,37 @@ public:
 
 //==============================================================================
 // A modulator's shape, drawn; a wavetable's is drawn on with the mouse (0149).
-class ShapeView : public Component, public SettableTooltipClient
+class ShapeView : public kf::ui::View   // Kalibre's own view (0197)
 {
 public:
-    std::function<void (Graphics&, juce::Rectangle<float>)> draw;
+    std::function<void (Pen&, juce::Rectangle<float>)> draw;
     // Each point the mouse reaches: across the cycle (0-1), up and down (-1..1);
     // `down` on the press, `straight` with Shift held (a line from the press).
     std::function<bool (double across, double value, bool down, bool straight)> drawAt;
     std::function<void()> finished;
 
-    void paint (Graphics& g) override { if (draw) draw (g, getLocalBounds().toFloat()); }
-    void mouseDown (const MouseEvent& e) override { pressed = send (e, true); }
-    void mouseDrag (const MouseEvent& e) override { if (pressed) send (e, false); }
-    void mouseUp (const MouseEvent&) override { if (pressed && finished) finished(); pressed = false; }
+    void paint (kf::draw::Canvas& canvas) override { Pen g (canvas); if (draw) draw (g, uikf::area (*this).toFloat()); }
+    void mouseDown (const kf::ui::Mouse& e) override { pressed = send (e, true); }
+    void mouseDrag (const kf::ui::Mouse& e) override { if (pressed) send (e, false); }
+    void mouseUp (const kf::ui::Mouse&) override { if (pressed && finished) finished(); pressed = false; }
 
     // Where the line sits in the picture: its middle, 0.42 of the height either way.
     static float yFor (juce::Rectangle<float> r, double v) { return r.getCentreY() - (float) v * r.getHeight() * 0.42f; }
 
 private:
     bool pressed = false;
-    bool send (const MouseEvent& e, bool down)
+    bool send (const kf::ui::Mouse& e, bool down)
     {
-        const auto r = getLocalBounds().toFloat();
+        const auto r = uikf::area (*this).toFloat();
         if (! drawAt || r.isEmpty()) return false;
-        const double across = jlimit (0.0, 1.0, (double) (e.position.x - r.getX()) / r.getWidth());
-        const double value = jlimit (-1.0, 1.0, (double) (r.getCentreY() - e.position.y) / (r.getHeight() * 0.42));
+        const double across = jlimit (0.0, 1.0, (double) (e.x() - r.getX()) / r.getWidth());
+        const double value = jlimit (-1.0, 1.0, (double) (r.getCentreY() - e.y()) / (r.getHeight() * 0.42));
         return drawAt (across, value, down, e.mods.isShiftDown());
     }
 };
 
 //==============================================================================
-class ModulatorPanel : public Component
+class ModulatorPanel : public kf::ui::View   // Kalibre's own view (0197); its knobs and buttons JUCE's until layer 4
 {
 public:
     ModulatorPanel (Controller& ctrl, Id track, Id mod) : c (ctrl), trackId (track), id (mod)
@@ -673,16 +673,16 @@ public:
             s.onDragStart = [this] { before = c.project; };
             s.onValueChange = [this] { push(); };
             s.onDragEnd = [this] { if (! (before == c.project)) c.history.push (before, "Modulator"); };
-            addAndMakeVisible (s);
+            jucePart.add (s);
         };
         knob (a, "Rate or attack", 0.0, 1.0, 0.001);
         knob (b, "Decay or release", 0.0, 1.0, 0.001);
         knob (s3, "Sustain or gain", 0.0, 1.0, 0.001);
         knob (amount, "Amount", -1.0, 1.0, 0.01);
-        for (auto* b : { &kind, &power, &targetsButton, &print, &shape, &remove }) addAndMakeVisible (b);
-        addAndMakeVisible (shapeView);
-        shapeView.setTitle ("Shape Picture");
-        shapeView.draw = [this] (Graphics& g, juce::Rectangle<float> r) { drawShape (g, r); };
+        for (auto* b : { &kind, &power, &targetsButton, &print, &shape, &remove }) jucePart.add (*b);
+        add (shapeView);
+        shapeView.describe (kf::ui::Role::none, "Shape Picture");
+        shapeView.draw = [this] (Pen& g, juce::Rectangle<float> r) { drawShape (g, r); };
         shapeView.drawAt = [this] (double across, double value, bool down, bool straight) { return drawAt (across, value, down, straight); };
         shapeView.finished = [this]
         {
@@ -759,7 +759,7 @@ public:
         Slider* knobs[] { &a, &b, &s3, &amount };
         for (int i = 0; i < 4; ++i) { knobs[i]->setTitle (toJuce (names[i])); knobs[i]->setTooltip (toJuce (names[i])); }
         const bool drawn = m->kind == ModKind::Wavetable;
-        shapeView.setMouseCursor (drawn ? MouseCursor::CrosshairCursor : MouseCursor::NormalCursor);
+        shapeView.setMouseCursor (drawn ? kf::ui::Cursor::Kind::crosshair : kf::ui::Cursor::Kind::normal);
         shapeView.setTooltip (drawn ? "Drag across the shape to draw it. Shift-drag for a straight line." : juce::String());
         // The shape is drawn from the modulator: drawn again when it changes.
         repaint();
@@ -963,10 +963,11 @@ public:
         return true;
     }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         g.setColour (theme::raised);
-        g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+        g.fillRoundedRectangle (uikf::area (*this).toFloat(), 6.0f);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         for (auto* k : { &a, &b, &s3, &amount })
@@ -975,7 +976,7 @@ public:
 
     // Its shape, drawn under the kind and the targets (0148); a wavetable's
     // at every point of its table, so what's drawn is what's seen (0149).
-    void drawShape (Graphics& g, juce::Rectangle<float> pic)
+    void drawShape (Pen& g, juce::Rectangle<float> pic)
     {
         auto* m = mod();
         if (! m) return;
@@ -1008,7 +1009,7 @@ public:
 
     void resized() override
     {
-        auto r = getLocalBounds().reduced (6, 4);
+        auto r = uikf::area (*this).reduced (6, 4);
         auto top = r.removeFromTop (theme::px (22));
         remove.setBounds (top.removeFromRight (theme::px (24)).reduced (1));
         power.setBounds (top.removeFromRight (theme::px (24)).reduced (1));
@@ -1019,7 +1020,7 @@ public:
         // the rest, big enough to draw on (0149).
         const int fixed = theme::px (22) + 2 + theme::px (4);
         const int rowH = jmax (theme::px (50), jmin (theme::px (14) + theme::px (100), (r.getHeight() - fixed - theme::px (30)) / 2));
-        shapeView.setBounds (r.removeFromTop (jlimit (theme::px (30), theme::px (140), r.getHeight() - fixed - 2 * rowH)));
+        uikf::place (shapeView, r.removeFromTop (jlimit (theme::px (30), theme::px (140), r.getHeight() - fixed - 2 * rowH)));
         r.removeFromTop (2);
         auto row = r.removeFromTop (theme::px (22)).reduced (0, 1);
         if (shape.isVisible())
@@ -1056,6 +1057,7 @@ public:
     theme::HouseButton remove { ui::u8 ("\xc3\x97"), "Remove this modulator." };
     std::unique_ptr<FileChooser> chooser;
     Project before;
+    uikf::JuceChildren jucePart { *this };
 };
 
 //==============================================================================
@@ -1298,7 +1300,7 @@ void DeviceRack::rebuild()
         shape << "|";
         for (auto& m : t->modulators)
         {
-            auto* p = modulators.add (new ModulatorPanel (c, t->id, m.id));
+            auto* p = modulators.add (new uikf::Carried<ModulatorPanel> (c, t->id, m.id));
             strip.addAndMakeVisible (p);
             shape << (int64) m.id << (m.on ? "+" : "-") << (int) m.kind << "/" << (int) m.targets.size() << ",";
         }

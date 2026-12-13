@@ -260,6 +260,11 @@ public:
     void setTooltip (const String& t) { tip = t; }
     const String& getTooltip() const { return tip; }
 
+    // Heavy to draw (a piano roll full of notes, the meters): drawn on the graphics
+    // card when that's quicker than by the processor (0196). What carries it decides.
+    void setDrawnOnCard (bool on) { card = on; }
+    bool isDrawnOnCard() const { return card; }
+
     // The pointer over it (JUCE's names).
     void setMouseCursor (const Cursor&);
     const Cursor& getMouseCursor() const { return pointer; }
@@ -302,7 +307,7 @@ public:
 
 private:
     draw::Rect box;
-    bool visible = true, opaque = false, wantsKeys = false, mouseSelf = true, mouseChildren = true;
+    bool visible = true, opaque = false, wantsKeys = false, mouseSelf = true, mouseChildren = true, card = false;
     View* up = nullptr;
     std::vector<View*> kids;
     Peer* carrier = nullptr;

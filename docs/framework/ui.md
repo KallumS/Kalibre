@@ -61,8 +61,10 @@ class MetersView : public kf::ui::View, private kf::Timer
 ```
 
 On screen, in a JUCE parent: `uikf::Carried<MetersView> meters { c };` is a
-JUCE Component carrying the view (`meters.get()` is the view;
-`meters.drawOnCard (true)` draws it on the graphics card when it's quicker).
+JUCE Component carrying the view (`meters.get()` is the view). A heavy
+view says so itself, `setDrawnOnCard (true)`, and is drawn on the graphics
+card when that's quicker, carried alone or inside another view (the lower
+zone's piano roll and meters).
 A view's children are carried by children of the carrier, made as they're
 added. JUCE controls inside a Kalibre view (buttons, until layer 4 makes
 them Kalibre's) go in through a `uikf::JuceChildren jucePart { *this };`
@@ -145,6 +147,10 @@ way kept behind it.
 | The notation editor: drawn, clicked to add, choose and remove notes, its playhead | app tests "otation" (4), "message line: a message gives way..."; KalibreRender's 6-notation, 20-auto-cc-notation, 23-starting-blocks-notation | passes | passes: the pictures pixel for pixel as before |
 | The piano roll: every tool, the mouse rules (0009), keys, the CC lanes drawn and drawn in, the lane under the notes, scrolling to notes moved | app tests "iano roll" (12), "tools: " (11), "auto cc: ", "articulation manager: ", "UAT 9 December: the piano roll scrolls...", "draw (0196" (8); KalibreRender's piano-roll pictures | passes | passes: with JUCE drawing everything (`KALIBRE_SOFTWARE_DRAWING=on`) every picture as before; on the card, notes' corners smoothed a little differently (0196 allows it) |
 | The Keys panel, the video, the offline effects | app tests "keys: ", "a key can be given", "lower zone" (7), "window: " (13) | passes | passes |
+| The lower zone, holding its editors, the mixer and the meters as its own children | app tests "lower zone" (7), "editor bar" (UAT), "piano roll" (12), "notation" (3), "mixer" (3), "meters: ", "sample editor", "video", "drums: " (11), "window: " (13) | passes | passes |
+| A view inside another drawn on the graphics card (`setDrawnOnCard`) | app test "draw (0197, layer 2): a view inside another, marked heavy, is drawn on the graphics card..." | a carrier's switch | the view's own; its carrier follows |
+| The device rack's modulators and their shape picture, drawn on with the mouse | app tests "modulator" (8), "rack: " (4), "device rack" (2), "plug-in panels", "plug-in slots", "match loudness", "x/y morph" (2), "last touched" (2); KalibreRender's "21c-modulators" | the picture | the same, byte for byte |
+| The browser and its Sounds tab (the frame, the tabs, the chosen sound's strip) | app tests "browser: " (7), "sounds: " (14, not the one through the audio device), "presets" (3), "pictures: " (4), "sampler: " (9); KalibreRender's browser and sounds pictures | the pictures | the same, but for the scan's progress line where it was caught |
 | The top bar (its readouts too) and the transport bar | app tests "top bar" (6), "transport" (3), "message line" (4), "timer" (7), "battle pass" (6), "song version" (2), "tempo" (15), "scale" (4), "Load Again" (2), "ui (0197" (5); KalibreRender's every picture, the top and bottom bands | the bars | the same, pixel for pixel, but for the running clock |
 | The drum grid, the step sequencer, the Euclidean editor, their swing and gate | app tests "drums: " (11), "steps: " (2), "euclidean: ", "random: " (12), "swing and gate" (2), "drum pads: " (9), "pattern" (5); KalibreRender's "3-drums", "4-steps", "5-euclidean", "42-kalibre-drums", "50-drum-pads" | the pictures | the same, byte for byte |
 | A menu opens beside the view that asked (`componentOf`) | app test "ui (0197, layer 2): a view's carrier is found from the view..." (failed first: it found none, so the piano roll's, the CC lanes' and the Cue strip's menus opened at the pointer) | beside it | beside it |
@@ -183,4 +189,6 @@ with the notation editor: 1,932.
   Articulation Manager, and `View::isShowing`; the mixer, its strips and
   the loudness panel, and `View::setTooltip`; the pattern editors; and
   `componentOf` mended (it never found a view's carrier); the top bar, its
-  readouts and the transport bar.
+  readouts and the transport bar; the lower zone, `View::setDrawnOnCard`
+  (the carrier's `drawOnCard` gone), the device rack's modulators, the
+  browser and its Sounds tab.
