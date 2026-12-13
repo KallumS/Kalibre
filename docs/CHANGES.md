@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Stage 5, the window, begins (decision 0196): KalibreBench now measures
+  the real window on the real screen (`--screen`, `screen.*`): how long
+  each frame takes to draw and how many reach the screen a second. The
+  first numbers: the arrangement and the mixer keep up with the screen;
+  the piano roll with a 100,000-note clip manages about one frame a second.
 - Tests: the check that a hung plug-in helper holds the audio thread no
   longer than its deadline now calls from a real-time thread, as Kalibre's
   audio thread is; on an ordinary thread a busy CI Mac woke it 3 ms late.

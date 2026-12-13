@@ -263,6 +263,8 @@ over once every parity list is green.
 
 ### Stage 5. The window (XL): last, and in two parts
 
+Begun 13 December (0196): measured on screen first.
+
 The largest job by far (JUCE's drawing, windows and controls are about
 260,000 lines), with the most risk: text input in every language,
 VoiceOver and the other screen readers, high-DPI screens, menus and file

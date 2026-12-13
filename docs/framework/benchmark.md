@@ -40,6 +40,7 @@ cmake --build build --target KalibreBench     # a Release build for numbers to k
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --apart   # only plug-ins in Kalibre against apart (0192)
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --apart-long   # one long measure (64 apart, 64 samples), to profile
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --changes   # only the changes, at 128 and 2,000 tracks (stage 2, layer 3)
+./build/KalibreBench_artefacts/Release/KalibreBench out-folder --screen [seconds]   # only the window on the real screen (stage 5, 0196); a window opens for a few seconds
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --automation [seconds [only]]   # 128 tracks plain and automated (layer 4); "only": the automated alone, to profile
 ```
 
@@ -69,6 +70,7 @@ the run's summary page, and the files are in the run's artifacts.
 | `song.open` | The engine made ready for the big song, and memory before and after (detail). | Hundreds of tracks |
 | `window.arrangement`, `window.pianoRoll`, `window.mixer` | The whole window, 1600 x 1000, drawn into a picture: the big song's arrangement, its 100,000-note clip in the piano roll, the mixer. | A snappy window |
 | `response.edit` | A note moved in the big song (one undo step, as a drag ends) and the window drawn again: what the musician waits for after every gesture. One frame is 16.7 ms. | A snappy window |
+| `screen.arrangement.*`, `screen.pianoRoll.*`, `screen.mixer.*` | The real window on the real screen (0196), the system's own drawing: the big song's arrangement scrolled down its tracks, its 100,000-note clip scrolled along in the piano roll, the mixer drawn again every refresh as its meters are while playing. Each moved once a screen refresh for a few seconds. `.draw` is each frame's drawing (ms), `.fps` the frames that reached the screen a second (the screen's own refreshes in detail). Left out where there's no screen. | A snappy window |
 | `memory.peak` | The most memory held, with the peak after each section (detail). | Hundreds of tracks; stability |
 
 ## Reading the numbers
@@ -85,8 +87,7 @@ the run's summary page, and the files are in the run's artifacts.
 - **The window's numbers are JUCE's own software drawing**, into a picture,
   the same on every system. On screen the Mac draws through Core Graphics,
   which is different. They're good for comparing builds, not for saying
-  how many frames a second the musician sees. A measure of the real window
-  on screen comes with stage 5.
+  how many frames a second the musician sees: `screen.*` is that (stage 5, 0196).
 - **The engine plays its graph on several threads** (0078). The `threads`
   in each `audio.*` measure's detail says how many.
 
@@ -156,6 +157,8 @@ What they say, against the musician's aims:
   added at the musician's asking.
 - 12 December 2026: blocks played on a real-time thread; `--apart` and
   `--apart-long` (plugins-apart.md, Speed).
+- 13 December 2026: `screen.*` and `--screen`, the window measured on the
+  real screen (stage 5, layer 1, 0196).
 
 ## Changes, after layer 3 (12 December, `--changes`, the musician's Mac, Release)
 
@@ -190,3 +193,20 @@ Still growing with the song when a track is added: the engine rewiring
 every connection (about 9 ms at 2,000 tracks) and making a new plan (about
 7 ms). Both could go further (only the connections that changed; a plan
 that keeps the parts it had).
+
+## The window on screen, before stage 5 (13 December, `--screen 4`, the musician's Mac, Release)
+
+The real window, 1600 x 1000, on the Mac's screen (60 refreshes a second),
+drawn by JUCE through Core Graphics as Kalibre is today (0196, layer 1):
+
+| Measure | Value |
+| --- | ---: |
+| `screen.arrangement.draw` / `.fps` | 1.5 ms / 56 frames a second (5,000 tracks, scrolled) |
+| `screen.pianoRoll.draw` / `.fps` | **448 ms / 1.4 frames a second** (a 100,000-note clip, scrolled along) |
+| `screen.mixer.draw` / `.fps` | 4.7 ms / 60 frames a second |
+
+The arrangement and the mixer keep up with the screen. The piano roll
+doesn't: it draws every one of the clip's notes on every frame, the ones
+off screen too, so a clip of 100,000 notes takes half a second a frame.
+Layer 2 starts there.
+

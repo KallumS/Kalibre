@@ -2,12 +2,13 @@
 // every system (decision 0191, stage 0 of docs/research/OWN-FRAMEWORK.md).
 // What each measure means and how to read it: docs/framework/benchmark.md.
 //
-//   KalibreBench out-folder [--quick | --apart | --changes | --automation [seconds [only]]]
+//   KalibreBench out-folder [--quick | --apart | --changes | --automation [seconds [only]] | --screen [seconds]]
 //
 // Writes out-folder/bench.json (every number, for comparing builds) and
 // out-folder/bench.md (a table, for people and CI's summary). --quick plays
 // shorter and makes smaller songs: a check that it runs, not numbers to keep.
 // --apart measures only plug-ins in Kalibre against apart (0192), for work on their speed.
+// --screen measures only the window on the real screen (stage 5, 0196).
 //
 // It touches none of the musician's files: Kalibre's folders are moved to a
 // scratch folder first (kf::folders, 0191) and that folder is deleted after.
@@ -23,6 +24,8 @@
 #include "PluginManager.h"
 #include "PluginApart.h"
 #include "Apart.h"
+#include "Arrange.h"
+#include "PianoRoll.h"
 
 #include <algorithm>
 #include <atomic>
@@ -463,6 +466,145 @@ void window (Results& r, const Project& song, int frames)
     time ("window.mixer", "the whole window with the mixer open");
 }
 
+// The window on the real screen (stage 5, 0196, layer 1): the system's own drawing,
+// as the musician sees it, where window.* above is JUCE's software drawing into a
+// picture. Each view is moved once a screen refresh (as a scroll or a meter
+// would), for a few seconds: how long each frame took to draw, and how many
+// frames a second reached the screen. Nothing when there's no screen.
+struct Timed : public Component
+{
+    explicit Timed (Component& inside) { addAndMakeVisible (inside); }
+    void resized() override { if (auto* c = getChildComponent (0)) c->setBounds (getLocalBounds()); }
+    void paint (Graphics&) override { started = SteadyClock::now(); }
+    // A system may draw a frame in several pieces (JUCE paints each changed
+    // rectangle): the pieces drawn in one refresh are one frame.
+    void paintOverChildren (Graphics&) override
+    {
+        const double ms = msSince (started);
+        if (! frames.empty() && lastRefresh == refresh) frames.back() += ms;
+        else frames.push_back (ms);
+        lastRefresh = refresh;
+    }
+    SteadyClock::time_point started;
+    std::vector<double> frames;
+    int refresh = 0, lastRefresh = -1;
+};
+
+template <typename View> View* findView (Component& in)
+{
+    if (auto* v = dynamic_cast<View*> (&in)) return v;
+    for (auto* c : in.getChildren())
+        if (auto* v = findView<View> (*c)) return v;
+    return nullptr;
+}
+
+MouseEvent wheelEventFor (Component& c)
+{
+    const auto at = c.getLocalBounds().getCentre().toFloat();
+    return MouseEvent (Desktop::getInstance().getMainMouseSource(), at, ModifierKeys(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                       &c, &c, Time::getCurrentTime(), at, Time::getCurrentTime(), 0, false);
+}
+
+// One clip far bigger than the rest, for the piano roll.
+void addBigClip (Project& big, int count)
+{
+    if (big.tracks.size() <= 1) return;
+    auto one = makeSong (1, count, false);
+    auto& t = big.tracks[1];
+    if (! t.clips().empty() && ! one.tracks.empty() && ! one.tracks[0].clips().empty())
+    {
+        auto& notes = t.version().clips.front().midi.notes;
+        notes = one.tracks[0].clips().front().midi.notes;
+        for (auto& n : notes) n.id = big.newId();
+    }
+}
+
+void screen (Results& r, const Project& song, double seconds)
+{
+    if (Desktop::getInstance().getDisplays().getPrimaryDisplay() == nullptr)
+    {
+        std::printf ("  no screen: the window isn't measured on screen\n");
+        return;
+    }
+    Rig rig;
+    rig.c.project = song;
+    rig.c.focusTrack = rig.c.project.tracks[1].id;
+    rig.c.selectedTracks = { rig.c.focusTrack };
+    rig.c.refresh();
+    MainComponent w (rig.c);
+    Timed timed (w);
+    timed.setSize (1600, 1000);
+    timed.setOpaque (true);
+    timed.addToDesktop (ComponentPeer::windowAppearsOnTaskbar);
+    timed.setTopLeftPosition (40, 40);
+    timed.setVisible (true);
+    MessageManager::getInstance()->runDispatchLoopUntil (500);
+
+    // step: moves the view a little, as a frame of a scroll would.
+    auto measure = [&] (const String& name, const String& about, std::function<void()> step)
+    {
+        timed.resized();
+        MessageManager::getInstance()->runDispatchLoopUntil (200);
+        timed.frames.clear();
+        timed.lastRefresh = -1;
+        int refreshes = 0;
+        // Once a screen refresh, as JUCE's own animations are driven.
+        VBlankAttachment vblank (&timed, [&] { timed.refresh = ++refreshes; step(); });
+        const auto t0 = SteadyClock::now();
+        MessageManager::getInstance()->runDispatchLoopUntil ((int) (seconds * 1000.0));
+        const double took = msSince (t0) / 1000.0;
+        const auto s = statsOf (timed.frames);
+        auto d = detailOf (s);
+        if (auto* o = d.getDynamicObject())
+        {
+            o->setProperty ("framesPerSecond", (double) timed.frames.size() / took);
+            o->setProperty ("refreshesPerSecond", (double) refreshes / took);
+        }
+        r.add (name + ".draw", s.mean, "ms", about + ": each frame's drawing, on screen", d);
+        r.add (name + ".fps", (double) timed.frames.size() / took, "frames/s", about + ": frames that reached the screen a second (the screen's refreshes in detail)", d);
+    };
+
+    auto* arrange = findView<Arrange> (w);
+    if (arrange != nullptr)
+    {
+        int frame = 0;
+        measure ("screen.arrangement", "the big song's arrangement scrolled down its tracks", [&]
+        {
+            // Down a track and a half a frame, back up every 200 frames.
+            MouseWheelDetails wheel { 0.0f, (frame++ / 200) % 2 == 0 ? -0.15f : 0.15f, false, false, false };
+            arrange->mouseWheelMove (wheelEventFor (*arrange), wheel);
+        });
+    }
+    // The track with the most notes, its clip in the piano roll, scrolled along.
+    Id biggest = 0;
+    for (size_t most = 0; auto& t : rig.c.project.tracks)
+        for (auto& cl : t.clips())
+            if (cl.midi.notes.size() > most) { most = cl.midi.notes.size(); biggest = cl.id; }
+    if (biggest != 0)
+    {
+        rig.c.selectClip (biggest);
+        rig.c.editor = EditorKind::PianoRoll;
+        rig.c.zoneTab = ZoneTab::Editor;
+        rig.c.viewChanged();
+        MessageManager::getInstance()->runDispatchLoopUntil (200);
+        if (auto* roll = findView<PianoRoll> (w))
+        {
+            int frame = 0;
+            measure ("screen.pianoRoll", "its biggest clip in the piano roll, scrolled along", [&]
+            {
+                MouseWheelDetails wheel { (frame++ / 200) % 2 == 0 ? -0.5f : 0.5f, 0.0f, false, false, false };
+                roll->mouseWheelMove (wheelEventFor (*roll), wheel);
+            });
+        }
+    }
+    rig.c.zoneTab = ZoneTab::Mixer;
+    rig.c.viewChanged();
+    MessageManager::getInstance()->runDispatchLoopUntil (200);
+    // The mixer drawn again every refresh, as its meters are while playing.
+    measure ("screen.mixer", "the mixer, its meters drawn every refresh", [&] { w.repaint(); });
+    timed.removeFromDesktop();
+}
+
 double processMemoryMB (int pid)
 {
     if (pid <= 0) return 0;
@@ -560,6 +702,18 @@ int main (int argc, char** argv)
         scratch.deleteRecursively();
         return 0;
     }
+    if (argc > 2 && std::strcmp (argv[2], "--screen") == 0)   // only the window on screen, for stage 5 (0196)
+    {
+        Project big;
+        bigSong (r, 5000, 20, big);
+        addBigClip (big, 100000);
+        screen (r, big, argc > 3 ? std::atof (argv[3]) : 4.0);
+        out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --screen, Build " + build + " (" + config + "), "
+                                                                     + SystemStats::getCpuModel()));
+        std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
+        scratch.deleteRecursively();
+        return 0;
+    }
     if (argc > 2 && std::strcmp (argv[2], "--changes") == 0)   // only the changes, for stage 2's layer 3
     {
         changesWhilePlaying (r, 128, 10);
@@ -602,21 +756,12 @@ int main (int argc, char** argv)
     memoryAt["changes"] = peakMemoryMB();
     Project big;
     bigSong (r, quick ? 500 : 5000, quick ? 10 : 20, big);
-    // One clip far bigger than the rest, for the piano roll.
-    if (big.tracks.size() > 1)
-    {
-        auto one = makeSong (1, quick ? 10000 : 100000, false);
-        auto& t = big.tracks[1];
-        if (! t.clips().empty() && ! one.tracks.empty() && ! one.tracks[0].clips().empty())
-        {
-            auto& notes = t.version().clips.front().midi.notes;
-            notes = one.tracks[0].clips().front().midi.notes;
-            for (auto& n : notes) n.id = big.newId();
-        }
-    }
+    addBigClip (big, quick ? 10000 : 100000);
     memoryAt["song"] = peakMemoryMB();
     if (! big.tracks.empty()) window (r, big, quick ? 3 : 20);
     memoryAt["window"] = peakMemoryMB();
+    if (! big.tracks.empty()) screen (r, big, quick ? 1.0 : 4.0);
+    memoryAt["screen"] = peakMemoryMB();
     auto* mem = new DynamicObject();
     for (auto& [section, mb] : memoryAt) mem->setProperty (Identifier (String ("after_") + section), mb);
     r.add ("memory.peak", peakMemoryMB(), "MB", "the most memory the benchmark held at once (detail: the peak after each section)", var (mem));

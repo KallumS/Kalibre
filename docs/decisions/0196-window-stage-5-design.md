@@ -1,0 +1,77 @@
+# 0196. The window (stage 5): the heavy views drawn by the graphics card first, measured on screen
+
+## Context
+
+Stage 5 of Kalibre's own framework (`docs/research/OWN-FRAMEWORK.md`), the
+largest: JUCE's drawing, windows and controls are about 260,000 lines, and
+the riskiest (text input in every language, screen readers, high-DPI
+screens, menus and file panels that look native). The plan splits it:
+5a, the heavy views drawn on the graphics card inside today's windows,
+where the speed is; 5b, the rest, only once 5a is done and its gain clear.
+
+Every view draws today through JUCE's `Graphics`, in software (Core
+Graphics on the Mac). The benchmark's window numbers (0191) are JUCE's
+software drawing into a picture: 20 ms for each of the arrangement of the
+5,000-track song, its 100,000-note clip in the piano roll, and the mixer.
+They don't say what the musician sees on screen, so stage 5 starts by
+measuring that. The heavy views use few of `Graphics`' calls (counted on
+13 December): colours, rectangles (plain and rounded, filled and
+outlined), ellipses, paths (filled and stroked), lines, text in a box,
+clipping and saved states. Arrangement 213 calls, piano roll 106,
+meters 48.
+
+## Decision
+
+5a in six layers, in order, each built, tested and documented before the
+next, as in stages 1 to 4:
+
+1. **Measured on screen.** The real window, on the real screen, through
+   JUCE's drawing as today: the time each frame takes to draw and how many
+   frames a second reach the screen, while the 5,000-track arrangement
+   scrolls, the 100,000-note piano roll scrolls, and the mixer's meters
+   move at 128 tracks. Added to KalibreBench (`screen.*`) and to the app
+   tests where a screen is there.
+2. **`kf::draw`: one way to draw** (`Source/Framework/Draw.*`): a canvas
+   with the calls the heavy views use, and a list it records them into.
+   The arrangement, the piano roll, the meters and the waveforms draw
+   through it; played back through JUCE's `Graphics` it gives the same
+   pictures as today, byte for byte (KalibreRender's pictures compared).
+3. **The Mac's graphics card** (`kf::gpu`, Metal): the recorded list drawn
+   by Metal into a layer of the view's own, inside today's window:
+   rectangles and rounded rectangles as instances of one shape, paths cut
+   into triangles, text from a cache of glyphs drawn once by Core Text.
+   Proved against layer 2's software pictures (every pixel within the
+   edges' smoothing) and measured on screen against layer 1.
+4. **Windows**: the same on Direct3D 11.
+5. **Linux**: the same on OpenGL 3.3 (Vulkan is far more code for these
+   shapes, and OpenGL is what every Linux desktop draws with); proved on
+   CI's Linux under its software OpenGL.
+6. **Switched over**: the graphics card by default once its parity list is
+   green on all three, software kept behind `KALIBRE_SOFTWARE_DRAWING=on`
+   for a few builds.
+
+What isn't changed in 5a: what the views draw, their mouse rules (0009),
+their colours from `Theme.h` (0132); only how the pixels are made.
+5b (Kalibre's own windows, controls, text and menus on AppKit, Win32 and
+X11/Wayland, with accessibility from the start) gets its own record once
+5a's numbers are in, as the plan says.
+
+## Consequences
+
+- The heavy views' drawing leaves the main thread's software rasteriser:
+  scrolling a 5,000-track song should keep up with the screen. Measured,
+  not assumed: a layer that's slower isn't switched on.
+- A second way of drawing is code to keep: layer 2's list keeps the views
+  written once, whichever draws them.
+- Text drawn from a glyph cache can differ from Core Text's own in the
+  last fraction of a pixel; the parity list says how much is allowed.
+
+## Progress
+
+- Layer 1 (13 December): `KalibreBench --screen` and `screen.*` in every
+  run. On the musician's Mac (Release, 60 Hz): the arrangement of 5,000
+  tracks 1.5 ms a frame (56 frames a second), the mixer 4.7 ms (60), the
+  piano roll with a 100,000-note clip **448 ms (1.4 a second)**: it draws
+  every note, on screen or not. The software drawing keeps up wherever it
+  draws only what's seen; layer 2's list lets a test count what's drawn.
+
