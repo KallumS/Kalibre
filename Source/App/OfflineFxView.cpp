@@ -1,4 +1,5 @@
 #include "OfflineFxView.h"
+#include "DrawJuce.h"
 #include "OwnTypes.h"
 
 namespace kal
@@ -7,11 +8,12 @@ using namespace juce;
 
 OfflineFxView::OfflineFxView (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Offline Effects");
-    addAndMakeVisible (viewport);
+    describe (kf::ui::Role::none, "Offline Effects");
+    setVisible (false);   // as a JUCE Component begins: the lower zone shows it
+    jucePart.add (viewport);
     viewport.setViewedComponent (&strip, false);
     viewport.setScrollBarsShown (false, true);
-    for (auto* b : { &render, &done }) addAndMakeVisible (b);
+    for (auto* b : { &render, &done }) jucePart.add (*b);
     render.onClick = [this] { const Id id = clip; keepSettings(); c.renderOfflineFx (id); };
     done.onClick = [this] { close(); c.offlineClip = 0; c.viewChanged(); };
 }
@@ -89,14 +91,15 @@ void OfflineFxView::close()
     clip = 0;
 }
 
-void OfflineFxView::paint (Graphics& g)
+void OfflineFxView::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::sunken);
     const auto* cl = c.project.clip (clip);
     g.setColour (theme::text);
     g.setFont (theme::font (theme::bodyPoints, true));
     g.drawText ("Offline effects of " + (cl ? juce::String (cl->name.empty() ? "the clip" : cl->name) : juce::String ("the clip")),
-                getLocalBounds().removeFromTop (theme::px (32)).reduced (theme::px (10), 0), Justification::centredLeft, true);
+                uikf::area (*this).removeFromTop (theme::px (32)).reduced (theme::px (10), 0), Justification::centredLeft, true);
     g.setFont (theme::font (theme::smallPoints));
     g.setColour (theme::textSecondary);
     int x = 0;
@@ -110,11 +113,11 @@ void OfflineFxView::paint (Graphics& g)
 
 void OfflineFxView::resized()
 {
-    auto bar = getLocalBounds().removeFromTop (theme::px (32)).reduced (theme::px (8), theme::px (4));
+    auto bar = uikf::area (*this).removeFromTop (theme::px (32)).reduced (theme::px (8), theme::px (4));
     done.setBounds (bar.removeFromRight (done.idealWidth (theme::smallControl)));
     bar.removeFromRight (theme::px (6));
     render.setBounds (bar.removeFromRight (render.idealWidth (theme::smallControl)));
-    auto area = getLocalBounds().withTrimmedTop (theme::px (50)).reduced (theme::px (8), 0);
+    auto area = uikf::area (*this).withTrimmedTop (theme::px (50)).reduced (theme::px (8), 0);
     viewport.setBounds (area);
     // Each window fitted to the zone's height, like the track's own (decision 0002).
     int x = 0;

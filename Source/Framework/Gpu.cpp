@@ -12,7 +12,8 @@ namespace kf::gpu
 std::string TextItem::key() const
 {
     char head[256];
-    std::snprintf (head, sizeof head, "%08x|%.3f|%d|%.3f|%.3f|%.4f|%.4f|%d|%d|%d|%d|%.3f|%.3f|", argb, font.height, font.bold ? 1 : 0,
+    std::snprintf (head, sizeof head, "%08x|%.3f|%d%d|%.3f|%.3f|%.4f|%.4f|%d|%d|%d|%d|%.3f|%.3f|", argb, font.height, font.bold ? 1 : 0,
+                   font.italic ? 1 : 0,
                    boxWidth, boxHeight, offsetX, offsetY, justify, maxLines, fitted ? 1 : 0, ellipsis ? 1 : 0, minScale, scale);
     return std::string (head) + text.toStdString();
 }

@@ -33,7 +33,7 @@ void List::playTo (Canvas& to) const
         switch (c.op)
         {
             case Op::Colour: to.setColour (Colour (c.colour)); break;
-            case Op::Font: to.setFont ({ c.f[0], c.a != 0 }); break;
+            case Op::Font: to.setFont ({ c.f[0], (c.a & 1) != 0, (c.a & 2) != 0 }); break;
             case Op::FillAll: to.fillAll(); break;
             case Op::FillRect: to.fillRect (r); break;
             case Op::DrawRect: to.drawRect (r, c.f[4]); break;

@@ -41,7 +41,7 @@ const Note* PianoRoll::noteUnder (Point<int> p) const
 }
 
 //==============================================================================
-bool PianoRoll::toolDown (const MouseEvent& e)
+bool PianoRoll::toolDown (const uikf::Event& e)
 {
     auto* clip = c.clip();
     if (! clip || ! clip->isMidi() || ! noteArea().contains (e.getPosition())) return false;
@@ -231,7 +231,7 @@ bool PianoRoll::toolDown (const MouseEvent& e)
 
 // The Run tool's drag (0171): the run made again as it goes, through the
 // scale, so what's heard is what's seen; one undo step when let go.
-void PianoRoll::runDragTo (const MouseEvent& e)
+void PianoRoll::runDragTo (const uikf::Event& e)
 {
     auto& d = *toolDrag;
     if (! d.moved) return;
@@ -287,7 +287,7 @@ void PianoRoll::runDragTo (const MouseEvent& e)
     repaint();
 }
 
-void PianoRoll::toolDragTo (const MouseEvent& e)
+void PianoRoll::toolDragTo (const uikf::Event& e)
 {
     if (! toolDrag) return;
     auto& d = *toolDrag;
@@ -355,7 +355,7 @@ void PianoRoll::toolDragTo (const MouseEvent& e)
     }
 }
 
-void PianoRoll::toolUp (const MouseEvent& e)
+void PianoRoll::toolUp (const uikf::Event& e)
 {
     if (! toolDrag) return;
     auto d = *toolDrag;

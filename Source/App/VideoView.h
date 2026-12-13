@@ -13,7 +13,9 @@
 #pragma once
 
 #include "Controller.h"
+#include "Messages.h"
 #include "Theme.h"
+#include "UiJuce.h"
 
 #if JUCE_MAC || JUCE_WINDOWS
  #define KALIBRE_VIDEO 1
@@ -25,12 +27,13 @@
 namespace kal
 {
 
-class VideoView : public juce::Component, private juce::Timer
+// Kalibre's own view (kf::ui, 0197, layer 2); the film itself JUCE's VideoComponent for now.
+class VideoView : public kf::ui::View, private kf::Timer
 {
 public:
     explicit VideoView (Controller&);
     ~VideoView() override;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
     void visibilityChanged() override;
 
@@ -40,6 +43,7 @@ private:
    #if KALIBRE_VIDEO
     std::unique_ptr<juce::VideoComponent> video;
    #endif
+    uikf::JuceChildren jucePart { *this };
     void timerCallback() override;
     void load();
 };

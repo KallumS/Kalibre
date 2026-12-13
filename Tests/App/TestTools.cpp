@@ -262,15 +262,15 @@ TEST ("tools: in the piano roll, Draw, Erase, Mute, Split, Drumstick and Line; S
     c.grid = PPQ / 2;
     c.refresh();
     c.selectClip (clip);
-    PianoRoll roll (c);
+    uikf::Carried<PianoRoll> roll (c);
     roll.setSize (1200, 700);
-    roll.timeline.startTick = 0;
-    roll.timeline.pixelsPerTick = 100.0 / PPQ;
-    roll.rowHeight = 12;
-    roll.scrollPitch = 72;
+    roll->timeline.startTick = 0;
+    roll->timeline.pixelsPerTick = 100.0 / PPQ;
+    roll->rowHeight = 12;
+    roll->scrollPitch = 72;
     auto at = [&] (Tick t, int pitch)
     {
-        return Point<int> (theme::px (56) + roundToInt (roll.timeline.x (t)), theme::px (20) + roundToInt ((72.0f - (float) pitch) * 12.0f) + 6);
+        return Point<int> (theme::px (56) + roundToInt (roll->timeline.x (t)), theme::px (20) + roundToInt ((72.0f - (float) pitch) * 12.0f) + 6);
     };
     auto notes = [&] { return c.project.clip (clip)->midi.notes; };
 
@@ -329,15 +329,15 @@ TEST ("tools: the Run tool draws a run along the scale; its ends and its line dr
     c.project.scale = {};   // C major
     c.refresh();
     c.selectClip (clip);
-    PianoRoll roll (c);
+    uikf::Carried<PianoRoll> roll (c);
     roll.setSize (1400, 700);
-    roll.timeline.startTick = 0;
-    roll.timeline.pixelsPerTick = 100.0 / PPQ;
-    roll.rowHeight = 12;
-    roll.scrollPitch = 84;
+    roll->timeline.startTick = 0;
+    roll->timeline.pixelsPerTick = 100.0 / PPQ;
+    roll->rowHeight = 12;
+    roll->scrollPitch = 84;
     auto at = [&] (Tick t, int pitch)
     {
-        return Point<int> (theme::px (56) + roundToInt (roll.timeline.x (t)), theme::px (20) + roundToInt ((84.0f - (float) pitch) * 12.0f) + 6);
+        return Point<int> (theme::px (56) + roundToInt (roll->timeline.x (t)), theme::px (20) + roundToInt ((84.0f - (float) pitch) * 12.0f) + 6);
     };
     auto runs = [&] () -> const std::vector<Run>& { return c.project.clip (clip)->midi.runs; };
     auto notes = [&] () -> const std::vector<Note>& { return c.project.clip (clip)->midi.notes; };

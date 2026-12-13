@@ -40,7 +40,8 @@ void JuceCanvas::setColour (kf::draw::Colour c) { g.setColour (juce::Colour (c.a
 juce::Font JuceCanvas::fontFor (kf::draw::Font f)
 {
     auto font = juce::Font (FontOptions().withPointHeight (f.height));
-    return f.bold ? font.boldened() : font;
+    if (f.bold) font = font.boldened();
+    return f.italic ? font.italicised() : font;
 }
 
 void JuceCanvas::setFont (kf::draw::Font f) { g.setFont (fontFor (f)); }
@@ -95,7 +96,7 @@ float JuceCanvas::textWidth (const kf::String& t, kf::draw::Font f)
 void Pen::setFont (const juce::Font& f)
 {
     fonts.back() = f;
-    canvas.setFont ({ f.getHeightInPoints(), f.isBold() });
+    canvas.setFont ({ f.getHeightInPoints(), f.isBold(), f.isItalic() });
 }
 
 void Pen::fillAll (juce::Colour c)

@@ -22,6 +22,9 @@ inline juce::ModifierKeys toJuce (kf::ui::Modifiers m) { return juce::ModifierKe
 kf::ui::Mouse toKf (const juce::MouseEvent&);
 kf::ui::Wheel toKf (const juce::MouseWheelDetails&);
 juce::AccessibilityRole toJuce (kf::ui::Role);
+juce::MouseCursor toJuce (const kf::ui::Cursor&);
+juce::MouseWheelDetails toJuce (const kf::ui::Wheel&);
+inline kf::draw::Rect toKf (juce::Rectangle<float> r) { return { r.getX(), r.getY(), r.getWidth(), r.getHeight() }; }
 inline kf::draw::Rect toKf (juce::Rectangle<int> r) { return { (float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight() }; }
 inline juce::Rectangle<int> toJuce (kf::draw::Rect r)
 {
@@ -38,9 +41,64 @@ public:
     juce::Component& component;
 };
 
+// A Kalibre view's JUCE children (its buttons and lists until layer 4), each
+// in a Foreign. Placed and shown by their own setBounds and setVisible, as
+// before: `JuceChildren jucePart { *this }; jucePart.add (button);` in place of
+// addAndMakeVisible (button), jucePart.add (list, false) of addChildComponent.
+// Declared after the components it holds (it goes first).
+class JuceChildren
+{
+public:
+    explicit JuceChildren (kf::ui::View& owner) : owner (owner) {}
+    ~JuceChildren() { for (auto& f : held) owner.remove (*f); }
+    void add (juce::Component& c, bool visible = true)
+    {
+        c.setVisible (visible);
+        held.push_back (std::make_unique<Foreign> (c));
+        owner.add (*held.back());
+    }
+    void remove (juce::Component& c)
+    {
+        for (auto it = held.begin(); it != held.end(); ++it)
+            if (&(*it)->component == &c) { owner.remove (**it); held.erase (it); return; }
+    }
+
+private:
+    kf::ui::View& owner;
+    std::vector<std::unique_ptr<Foreign>> held;
+};
+
+// JUCE's MouseEvent's names over Kalibre's Mouse, so a view's mouse code (the
+// piano roll's rules are the musician's, 0009) moves across unchanged:
+// `void mouseDown (const kf::ui::Mouse& m) override { const uikf::Event e (m); ... }`.
+// Whole-pixel x and y as JUCE rounds them.
+struct Event
+{
+    explicit Event (const kf::ui::Mouse&);
+    const kf::ui::Mouse& mouse;
+    juce::Point<float> position, mouseDownPosition;
+    int x = 0, y = 0;
+    juce::ModifierKeys mods;
+    float pressure = 0;
+    juce::Point<int> getPosition() const { return { x, y }; }
+    juce::Point<int> getMouseDownPosition() const { return mouseDownPosition.roundToInt(); }
+    int getMouseDownX() const { return getMouseDownPosition().x; }
+    int getMouseDownY() const { return getMouseDownPosition().y; }
+    juce::Point<int> getOffsetFromDragStart() const { return getPosition() - getMouseDownPosition(); }
+    int getDistanceFromDragStart() const { return juce::roundToInt (position.getDistanceFrom (mouseDownPosition)); }
+    int getDistanceFromDragStartX() const { return getOffsetFromDragStart().x; }
+    int getDistanceFromDragStartY() const { return getOffsetFromDragStart().y; }
+    juce::Point<int> getScreenPosition() const { return juce::Point<float> (mouse.screenPosition.x, mouse.screenPosition.y).roundToInt(); }
+    int getNumberOfClicks() const { return mouse.clicks; }
+    bool mouseWasDraggedSinceMouseDown() const { return mouse.movedSinceDown; }
+};
+
 // Where a view is, as JUCE's Rectangle (its own place, from 0, 0), for a view's
 // layout code that still works in JUCE's rectangles.
 inline juce::Rectangle<int> area (const kf::ui::View& v) { return { 0, 0, v.getWidth(), v.getHeight() }; }
+// Its place in its parent, the same way; and set from one.
+inline juce::Rectangle<int> boundsOf (const kf::ui::View& v) { return toJuce (v.bounds()); }
+inline void place (kf::ui::View& v, juce::Rectangle<int> r) { v.setBounds (toKf (r)); }
 
 // A kf::ui::View on screen in a JUCE Component, and its children each in one of
 // their own, made as they're added. The view isn't owned; it outlives this.
@@ -69,9 +127,10 @@ public:
     void mouseUp (const juce::MouseEvent& e) override { view.mouseUp (toKf (e)); }
     void mouseDoubleClick (const juce::MouseEvent& e) override { view.mouseDoubleClick (toKf (e)); }
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void mouseMagnify (const juce::MouseEvent& e, float scale) override { view.mouseMagnify (toKf (e), scale); }
     bool keyPressed (const juce::KeyPress& k) override { return view.keyPressed (toKf (k)); }
-    void focusGained (FocusChangeType) override { view.keysGained(); }
-    void focusLost (FocusChangeType) override { view.keysLost(); }
+    void focusGained (FocusChangeType) override { view.focusGained(); }
+    void focusLost (FocusChangeType) override { view.focusLost(); }
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
 private:
@@ -89,8 +148,13 @@ private:
     void childRemoved (kf::ui::View&) override;
     void giveKeys() override { grabKeyboardFocus(); }
     bool holdsKeys() const override { return hasKeyboardFocus (false); }
+    void dropKeys() override { giveAwayKeyboardFocus(); }
+    bool mouseHeld() const override { return isMouseButtonDown(); }
     void described() override;
     void flagsChanged() override;
+    void framesWanted() override;
+    void cursorChanged() override { setMouseCursor (toJuce (view.getMouseCursor())); }
+    std::unique_ptr<juce::VBlankAttachment> vblank;
 };
 // A view and its carrier in one, for a JUCE parent that holds its children by
 // value while the views move across a file at a time: `Carried<MetersView>
@@ -111,4 +175,19 @@ public:
     V& get() { return Holding<V>::held; }
     V* operator->() { return &get(); }
 };
+// The JUCE Component on screen for a view (its carrier), for what still needs
+// one: a menu shown beside it, a call-out. nullptr if it isn't on screen.
+juce::Component* componentOf (const kf::ui::View&);
+
+// A view of this kind in a JUCE Component's tree, its own or carried (tests, the benchmark).
+template <typename V>
+V* find (juce::Component& root)
+{
+    if (auto* v = dynamic_cast<V*> (&root)) return v;
+    if (auto* carrier = dynamic_cast<JuceView*> (&root))
+        if (auto* v = dynamic_cast<V*> (&carrier->view)) return v;
+    for (auto* child : root.getChildren())
+        if (auto* v = find<V> (*child)) return v;
+    return nullptr;
+}
 } // namespace kal::uikf

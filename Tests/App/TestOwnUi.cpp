@@ -188,8 +188,9 @@ TEST ("ui (0197, layer 2): a Kalibre view carried by JUCE is placed, drawn, clic
     Clicked button;
     root.setBounds (0, 0, 300, 200);
     button.setBounds (20, 30, 80, 24);
-    button.setWantsKeys (true);
+    button.setWantsKeyboardFocus (true);
     button.describe (kf::ui::Role::button, "Play", "Starts the song");
+    button.setHelp ("Space");
     root.add (button);
     uikf::JuceView carrier (root);
     auto* b = carrier.carrierOf (button);
@@ -226,7 +227,8 @@ TEST ("ui (0197, layer 2): a Kalibre view carried by JUCE is placed, drawn, clic
     {
         CHECK (h->getRole() == AccessibilityRole::button);
         CHECK_EQ (h->getTitle(), String ("Play"));
-        CHECK_EQ (h->getHelp(), String ("Starts the song"));
+        CHECK_EQ (h->getDescription(), String ("Starts the song"));
+        CHECK_EQ (h->getHelp(), String ("Space"));
         CHECK (h->getActions().invoke (AccessibilityActionType::press));
         CHECK_EQ (button.presses, 1);
     }

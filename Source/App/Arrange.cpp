@@ -1,4 +1,5 @@
 #include "Arrange.h"
+#include "UiJuce.h"
 #include "OwnTypes.h"
 
 #include <unordered_map>
@@ -1467,7 +1468,7 @@ void Arrange::mouseMove (const MouseEvent& e)
     // A tool's own pointer over the lanes (decision 0092).
     if (c.arrangeTool.tool != tools::Tool::Select && ! (c.arrangeTool.tool == tools::Tool::Draw && over))
     {
-        setMouseCursor (toolicons::cursor (c.arrangeTool.tool));
+        setMouseCursor (uikf::toJuce (toolicons::cursor (c.arrangeTool.tool)));
         toolMove (e);
         return;
     }

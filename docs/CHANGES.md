@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- The piano roll, its CC lanes, Help > Keys..., the video and the offline
+  effects are drawn and worked by Kalibre's own views (stage 5b, layer 2),
+  each working as before; the tools keep their own pointers.
+
 - The window no longer pauses as Kalibre opens: the graphics card is made
   ready on a thread of its own (it held the window 45 to 330 ms; on CI's
   Mac, long enough to fail a test, "transport: Go to End...").

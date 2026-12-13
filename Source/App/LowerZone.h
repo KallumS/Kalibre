@@ -31,7 +31,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
-    PianoRoll& pianoRoll() { return roll; }
+    PianoRoll& pianoRoll() { return roll.get(); }
 
 private:
     Controller& c;
@@ -66,7 +66,7 @@ private:
     void updateAuto();
 
     DeviceRack devices;
-    PianoRoll roll;
+    uikf::Carried<PianoRoll> roll;   // Kalibre's own view (0197)
     DrumGrid drums;
     juce::Viewport drumsView, euclidView;
     StepSequencer steps;
@@ -74,9 +74,9 @@ private:
     uikf::Carried<NotationView> notation;   // Kalibre's own view (0197)
     Mixer mixer;
     SampleEditor sample;
-    OfflineFxView offline;
+    uikf::Carried<OfflineFxView> offline;   // Kalibre's own view (0197)
     uikf::Carried<MetersView> meters;   // Kalibre's own view (0197)
-    VideoView videoView;
+    uikf::Carried<VideoView> videoView;   // Kalibre's own view (0197)
     bool shownAudio = false;
     int barHeight = 36;   // one row of tabs and tools, or two when they don't fit (0133)
     bool audioChosen() const;

@@ -54,6 +54,7 @@ struct Font
 {
     float height = 13.0f;   // its height in points (JUCE's FontOptions::withPointHeight)
     bool bold = false;
+    bool italic = false;   // the CC lanes' marks (0197: a view moved needed it)
     bool operator== (const Font&) const = default;
 };
 
@@ -201,7 +202,7 @@ public:
     };
 
     void setColour (Colour c) override { calls.push_back ({ Op::Colour, 0, {}, c.argb }); }
-    void setFont (Font f) override { calls.push_back ({ Op::Font, f.bold ? 1 : 0, { f.height } }); }
+    void setFont (Font f) override { calls.push_back ({ Op::Font, (f.bold ? 1 : 0) | (f.italic ? 2 : 0), { f.height } }); }
     void fillAll() override { calls.push_back ({ Op::FillAll }); }
     void fillRect (Rect r) override { add (Op::FillRect, r); }
     void drawRect (Rect r, float t) override { add (Op::DrawRect, r, t); }

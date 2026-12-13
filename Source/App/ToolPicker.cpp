@@ -1,4 +1,6 @@
 #include "ToolPicker.h"
+
+#include <cstring>
 #include "OwnTypes.h"
 
 using namespace juce;
@@ -123,13 +125,14 @@ void draw (Graphics& g, tools::Tool t, Rectangle<float> r, Colour colour)
     drawIcon (g, iconFor (t), r, colour, 1.7f);
 }
 
-MouseCursor cursor (tools::Tool t)
+kf::ui::Cursor cursor (tools::Tool t)
 {
-    if (t == Tool::Select) return MouseCursor::NormalCursor;
-    if (t == Tool::Hand) return MouseCursor::DraggingHandCursor;
-    if (t == Tool::Range) return MouseCursor::IBeamCursor;
+    using K = kf::ui::Cursor::Kind;
+    if (t == Tool::Select) return K::normal;
+    if (t == Tool::Hand) return K::draggingHand;
+    if (t == Tool::Range) return K::iBeam;
     // Ink with a light edge, so it shows on the dark ground and on clips; drawn twice the size for sharp screens.
-    static std::map<int, MouseCursor> made;
+    static std::map<int, kf::ui::Cursor> made;
     if (auto it = made.find ((int) t); it != made.end()) return it->second;
     constexpr int size = 48;
     Image im (Image::ARGB, size, size, true);
@@ -153,7 +156,18 @@ MouseCursor cursor (tools::Tool t)
     else if (t == Tool::Glue) hot = { 21, 13 };
     else if (t == Tool::Play) hot = { 7, 4 };
     const float k = (float) (size - 6) / 24.0f;
-    const MouseCursor mc (ScaledImage (im, 2.0), Point<int> (roundToInt ((3 + hot.x * k) / 2.0f), roundToInt ((3 + hot.y * k) / 2.0f)));
+    auto picture = std::make_shared<kf::ui::Cursor::Picture>();
+    picture->width = picture->height = size;
+    picture->scale = 2.0f;
+    picture->hotX = roundToInt ((3 + hot.x * k) / 2.0f);
+    picture->hotY = roundToInt ((3 + hot.y * k) / 2.0f);
+    picture->argb.resize ((size_t) size * size);
+    {
+        const Image::BitmapData d (im, Image::BitmapData::readOnly);
+        for (int y = 0; y < size; ++y)
+            std::memcpy (picture->argb.data() + (size_t) y * size, d.getLinePointer (y), (size_t) size * 4);
+    }
+    const kf::ui::Cursor mc (std::move (picture));
     made.emplace ((int) t, mc);
     return mc;
 }

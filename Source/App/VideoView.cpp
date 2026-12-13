@@ -1,4 +1,5 @@
 #include "VideoView.h"
+#include "DrawJuce.h"
 #include "OwnTypes.h"
 
 namespace kal
@@ -7,10 +8,17 @@ using namespace juce;
 
 VideoView::VideoView (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Video");
+    describe (kf::ui::Role::none, "Video");
+    setVisible (false);   // as a JUCE Component begins: the lower zone shows it
 }
 
-VideoView::~VideoView() { stopTimer(); }
+VideoView::~VideoView()
+{
+    stopTimer();
+   #if KALIBRE_VIDEO
+    if (video) jucePart.remove (*video);
+   #endif
+}
 
 void VideoView::visibilityChanged()
 {
@@ -29,12 +37,18 @@ void VideoView::load()
     if (c.project.video.file == loaded) return;
     loaded = c.project.video.file;
    #if KALIBRE_VIDEO
+    if (video) jucePart.remove (*video);
     video.reset();
     if (loaded.empty()) { repaint(); return; }
     video = std::make_unique<VideoComponent> (false);
-    addAndMakeVisible (*video);
+    jucePart.add (*video);
     const auto r = video->load (c.resolve (loaded));
-    if (r.failed()) { c.say ("The video couldn't be opened. " + r.getErrorMessage(), true); video.reset(); }
+    if (r.failed())
+    {
+        c.say ("The video couldn't be opened. " + r.getErrorMessage(), true);
+        jucePart.remove (*video);
+        video.reset();
+    }
     else video->setAudioVolume (0.0f);   // its sound is on a track of its own
     resized();
    #endif
@@ -64,8 +78,9 @@ void VideoView::timerCallback()
    #endif
 }
 
-void VideoView::paint (Graphics& g)
+void VideoView::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::roll);
     kf::String note;
     if (c.project.video.file.empty()) note = "No video yet: File > Import Video.";
@@ -76,7 +91,7 @@ void VideoView::paint (Graphics& g)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font());
-        g.drawFittedText (toJuce (note), getLocalBounds().reduced (20), Justification::centred, 2);
+        g.drawFittedText (toJuce (note), uikf::area (*this).reduced (20), Justification::centred, 2);
     }
 }
 
@@ -86,7 +101,7 @@ void VideoView::resized()
     if (video)
     {
         // The film's own shape, as big as fits.
-        auto r = getLocalBounds().reduced (6);
+        auto r = uikf::area (*this).reduced (6);
         const auto size = video->getVideoNativeSize();
         if (! size.isEmpty())
         {

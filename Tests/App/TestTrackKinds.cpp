@@ -1285,11 +1285,11 @@ TEST ("auto cc: only on a track named for an instrument AutoCC knows; then the c
     roll.setSize (1000, 700);
     MessageManager::getInstance()->runDispatchLoopUntil (20);
     CcLanes* lanes = nullptr;
-    for (auto* child : roll.getChildren()) if (auto* l = dynamic_cast<CcLanes*> (child)) lanes = l;
+    for (auto* child : roll.children()) if (auto* l = dynamic_cast<CcLanes*> (child)) lanes = l;
     CHECK (lanes != nullptr);
     if (! lanes) return;
     CHECK (lanes->shown() == std::vector<int> ({ 1, 11, 7, 21 }));
-    CHECK (lanes->getHeight() > 0 && lanes->getBottom() == roll.getHeight());
+    CHECK (lanes->getHeight() > 0 && (int) lanes->bounds().bottom() == roll.getHeight());
 }
 
 #include "PatternEditors.h"
@@ -2901,9 +2901,9 @@ TEST ("piano roll: a clip's notes wear its own track's colour, whichever track i
         c.refresh();
         c.selectClip (clip);
         c.focusTrack = chords;   // a track added or chosen since: the clip still open
-        PianoRoll roll (c);
+        uikf::Carried<PianoRoll> roll (c);
         roll.setSize (1100, 400);
-        roll.showClip();
+        roll->showClip();
         const auto image = roll.createComponentSnapshot (roll.getLocalBounds());
         int red = 0, blue = 0;
         for (int y = 0; y < image.getHeight(); ++y)

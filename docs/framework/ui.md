@@ -64,10 +64,21 @@ On screen, in a JUCE parent: `uikf::Carried<MetersView> meters { c };` is a
 JUCE Component carrying the view (`meters.get()` is the view;
 `meters.drawOnCard (true)` draws it on the graphics card when it's quicker).
 A view's children are carried by children of the carrier, made as they're
-added. A JUCE control inside a Kalibre view (a button, until layer 4 makes
-them Kalibre's) goes in as a `uikf::Foreign`: `add (*new uikf::Foreign
-(button))`, placed and shown as a view is; `uikf::area (view)` gives a view's
-place as JUCE's rectangle for layout code that still uses them. `uikf::toKf` and `uikf::toJuce` turn keys, modifiers and the mouse
+added. JUCE controls inside a Kalibre view (buttons, until layer 4 makes
+them Kalibre's) go in through a `uikf::JuceChildren jucePart { *this };`
+member, declared after them: `jucePart.add (button)` in place of
+`addAndMakeVisible`, `jucePart.add (button, false)` in place of
+`addChildComponent`; the layout goes on calling `button.setBounds` and
+`setVisible` as before. `uikf::area (view)` gives a view's place as JUCE's
+rectangle, `uikf::place (child, rect)` places a child view from one.
+Mouse code written for JUCE's `MouseEvent` reads Kalibre's `Mouse` through
+`const uikf::Event e (m);`, with JUCE's names (`e.x`, `e.mods`,
+`e.getPosition()`, `e.getDistanceFromDragStart()`), whole pixels rounded as
+JUCE rounds them: the piano roll's rules (0009) moved without a change.
+A view sets its pointer with `setMouseCursor` (one of the system's, or a
+picture of its own: the tools' pencil, scissors and so on), asks for each
+refresh of the screen with `onEachFrame` (a playhead), and in a test or the
+benchmark `uikf::find<PianoRoll> (window)` finds a view, carried or not. `uikf::toKf` and `uikf::toJuce` turn keys, modifiers and the mouse
 from JUCE's into Kalibre's and back, at the edges still JUCE's.
 
 A view keeps JUCE's names where it has JUCE's meaning (`getWidth`,
@@ -132,6 +143,9 @@ way kept behind it.
 | Keys run their commands; one given to another command is taken from the first | app tests "window: a key can be given to another command...", "keys: Home and End...", "tools: " | passes | passes |
 | A view placed, drawn, clicked, given keys, named and pressed by a screen reader | app test "ui (0197, layer 2): a Kalibre view carried by JUCE..." | passes | passes |
 | The notation editor: drawn, clicked to add, choose and remove notes, its playhead | app tests "otation" (4), "message line: a message gives way..."; KalibreRender's 6-notation, 20-auto-cc-notation, 23-starting-blocks-notation | passes | passes: the pictures pixel for pixel as before |
+| The piano roll: every tool, the mouse rules (0009), keys, the CC lanes drawn and drawn in, the lane under the notes, scrolling to notes moved | app tests "iano roll" (12), "tools: " (11), "auto cc: ", "articulation manager: ", "UAT 9 December: the piano roll scrolls...", "draw (0196" (8); KalibreRender's piano-roll pictures | passes | passes: with JUCE drawing everything (`KALIBRE_SOFTWARE_DRAWING=on`) every picture as before; on the card, notes' corners smoothed a little differently (0196 allows it) |
+| The Keys panel, the video, the offline effects | app tests "keys: ", "a key can be given", "lower zone" (7), "window: " (13) | passes | passes |
+| A view's pointer, help, frames and italic words | core test "ui (0197, layer 2): a view's pointer, its help, its frames..." | n/a | passes |
 | The Meters tab drawn | app tests "draw (0196" (pixel for pixel through a kept list; on the card within the edges' smoothing) | passes | passes |
 | A screen reader finds every control and can say its name | app test "ui (0197, layer 1)" | 74 controls in the demo song's window (the browser on Plug-ins, the lower zone on Devices), 72 named (the arrangement's two scroll bars aren't) | passes with the Meters tab Kalibre's (it says "Meters" as before) |
 | A menu opens quickly | `ui.menu` | 10.6 ms | not yet |
@@ -154,4 +168,6 @@ with the notation editor: 1,932.
 - 13 December 2026: begun (0197, layer 1): counted and measured.
 - 13 December 2026: layer 2 begun: `kf::ui` (keys, mouse, views), the JUCE
   bridge (`UiJuce`), and the first to move: the keys and the Meters tab; then
-  the notation editor, its JUCE buttons and CC lanes inside it as `Foreign`.
+  the notation editor, its JUCE buttons and CC lanes inside it as `Foreign`;
+  then the CC lanes, the piano roll, the Keys panel, the video and the
+  offline effects; `JuceChildren`, `uikf::Event`, pointers, `onEachFrame`.

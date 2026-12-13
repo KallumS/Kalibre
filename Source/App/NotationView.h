@@ -50,8 +50,7 @@ private:
     int stepAt (float y) const;
     Tick tickAtX (float x) const;
     CcLanes lanes;
-    // The JUCE ones above, in this view (after them: they go first).
-    std::vector<std::unique_ptr<uikf::Foreign>> foreign;
+    uikf::JuceChildren jucePart { *this };   // the JUCE ones above (after them: it goes first)
     int lanesHeight() const;
     float xOfClipTick (Tick) const;       // where a clip tick falls, between the glyphs either side
     Tick clipTickAt (float x) const;

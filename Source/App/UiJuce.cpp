@@ -1,5 +1,8 @@
 #include "UiJuce.h"
 
+#include <cstring>
+#include <map>
+
 namespace kal::uikf
 {
 using namespace juce;
@@ -70,6 +73,55 @@ kf::ui::Mouse toKf (const MouseEvent& e)
     return m;
 }
 
+Event::Event (const kf::ui::Mouse& m)
+    : mouse (m), position (m.position.x, m.position.y), mouseDownPosition (m.downPosition.x, m.downPosition.y),
+      x (roundToInt (m.position.x)), y (roundToInt (m.position.y)), mods (toJuce (m.mods)), pressure (m.pressure)
+{
+}
+
+MouseCursor toJuce (const kf::ui::Cursor& c)
+{
+    using K = kf::ui::Cursor::Kind;
+    switch (c.kind)
+    {
+        case K::normal: return MouseCursor::NormalCursor;
+        case K::crosshair: return MouseCursor::CrosshairCursor;
+        case K::draggingHand: return MouseCursor::DraggingHandCursor;
+        case K::iBeam: return MouseCursor::IBeamCursor;
+        case K::leftRightResize: return MouseCursor::LeftRightResizeCursor;
+        case K::upDownResize: return MouseCursor::UpDownResizeCursor;
+        case K::pointingHand: return MouseCursor::PointingHandCursor;
+        case K::picture: break;
+    }
+    if (c.picture == nullptr) return MouseCursor::NormalCursor;
+    // Made once for each picture: the system keeps its cursor.
+    static std::map<const void*, MouseCursor> made;
+    if (auto it = made.find (c.picture.get()); it != made.end()) return it->second;
+    const auto& p = *c.picture;
+    Image im (Image::ARGB, p.width, p.height, true);
+    {
+        const Image::BitmapData d (im, Image::BitmapData::writeOnly);
+        for (int y = 0; y < p.height; ++y)
+            std::memcpy (d.getLinePointer (y), p.argb.data() + (size_t) y * (size_t) p.width, (size_t) p.width * 4);
+    }
+    const MouseCursor mc (ScaledImage (im, (double) p.scale), Point<int> (p.hotX, p.hotY));
+    made.emplace (c.picture.get(), mc);
+    return mc;
+}
+
+MouseWheelDetails toJuce (const kf::ui::Wheel& w)
+{
+    MouseWheelDetails d;
+    d.deltaX = w.deltaX;
+    d.deltaY = w.deltaY;
+    d.isReversed = w.reversed;
+    d.isSmooth = w.smooth;
+    d.isInertial = w.inertial;
+    return d;
+}
+
+Component* componentOf (const kf::ui::View& v) { return dynamic_cast<JuceView*> (v.peer()); }
+
 kf::ui::Wheel toKf (const MouseWheelDetails& w)
 {
     return { w.deltaX, w.deltaY, w.isReversed, w.isSmooth, w.isInertial };
@@ -131,11 +183,14 @@ JuceView::JuceView (kf::ui::View& v) : view (v)
     Component::setVisible (view.isVisible());
     flagsChanged();
     described();
+    framesWanted();
+    cursorChanged();
     for (int i = 0; i < (int) view.children().size(); ++i) childAdded (*view.children()[(size_t) i], i);
 }
 
 JuceView::~JuceView()
 {
+    vblank.reset();
     kids.clear();
     foreign.clear();
     if (view.peer() == this) view.setPeer (nullptr);
@@ -222,10 +277,9 @@ void JuceView::childAdded (kf::ui::View& child, int index)
 {
     if (auto* f = dynamic_cast<Foreign*> (&child))
     {
+        // Its bounds and showing are its own (set by its setBounds and setVisible), not the Foreign's.
         auto carrier = std::make_unique<ForeignPeer> (*f);
-        carrier->placed();
         addChildComponent (f->component, index);
-        carrier->shown();
         foreign.push_back (std::move (carrier));
         return;
     }
@@ -253,9 +307,17 @@ void JuceView::childRemoved (kf::ui::View& child)
         }
 }
 
+void JuceView::framesWanted()
+{
+    if (view.eachFrame() && vblank == nullptr)
+        vblank = std::make_unique<VBlankAttachment> (this, [this] { if (view.eachFrame()) view.eachFrame()(); });
+    else if (! view.eachFrame()) vblank.reset();
+}
+
 void JuceView::described()
 {
     setTitle (view.title().toStdString());
+    setDescription (view.description().toStdString());
     setHelpText (view.help().toStdString());
     invalidateAccessibilityHandler();
 }
@@ -263,7 +325,7 @@ void JuceView::described()
 void JuceView::flagsChanged()
 {
     setOpaque (view.isOpaque());
-    setWantsKeyboardFocus (view.getWantsKeys());
+    setWantsKeyboardFocus (view.getWantsKeyboardFocus());
     setInterceptsMouseClicks (view.takesMouse(), view.childrenTakeMouse());
 }
 } // namespace kal::uikf

@@ -13,6 +13,7 @@
 // It touches none of the musician's files: Kalibre's folders are moved to a
 // scratch folder first (kf::folders, 0191) and that folder is deleted after.
 
+#include "UiJuce.h"
 #include "Folders.h"
 #include "MessageLoop.h"
 #include "BuiltinInstruments.h"
@@ -491,13 +492,8 @@ struct Timed : public Component
     int refresh = 0, lastRefresh = -1;
 };
 
-template <typename View> View* findView (Component& in)
-{
-    if (auto* v = dynamic_cast<View*> (&in)) return v;
-    for (auto* c : in.getChildren())
-        if (auto* v = findView<View> (*c)) return v;
-    return nullptr;
-}
+// A view, JUCE's or Kalibre's own carried (0197).
+template <typename View> View* findView (Component& in) { return uikf::find<View> (in); }
 
 MouseEvent wheelEventFor (Component& c)
 {
@@ -593,8 +589,11 @@ void screen (Results& r, const Project& song, double seconds)
             int frame = 0;
             measure ("screen.pianoRoll", "its biggest clip in the piano roll, scrolled along", [&]
             {
-                MouseWheelDetails wheel { (frame++ / 200) % 2 == 0 ? -0.5f : 0.5f, 0.0f, false, false, false };
-                roll->mouseWheelMove (wheelEventFor (*roll), wheel);
+                kf::ui::Mouse m;
+                m.position = { roll->getWidth() / 2.0f, roll->getHeight() / 2.0f };
+                kf::ui::Wheel wheel;
+                wheel.deltaX = (frame++ / 200) % 2 == 0 ? -0.5f : 0.5f;
+                roll->mouseWheel (m, wheel);
             });
         }
     }

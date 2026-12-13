@@ -8,14 +8,14 @@ using namespace juce;
 
 KeysPanel::KeysPanel (Keys& k) : keys (k)
 {
-    setTitle ("Keys");
+    describe (kf::ui::Role::none, "Keys");
     setWantsKeyboardFocus (true);
     list.setModel (this);
     list.setRowHeight (theme::px (24));
     list.setTitle ("Commands and their keys");
     list.setWantsKeyboardFocus (false);
-    addAndMakeVisible (list);
-    for (auto* b : { &resetOne, &resetAll }) addAndMakeVisible (b);
+    jucePart.add (list);
+    for (auto* b : { &resetOne, &resetAll }) jucePart.add (*b);
     resetOne.onClick = [this]
     {
         const int row = list.getSelectedRow();
@@ -52,30 +52,32 @@ void KeysPanel::listBoxItemClicked (int row, const MouseEvent&)
     refresh();
 }
 
-bool KeysPanel::keyPressed (const KeyPress& k)
+bool KeysPanel::keyPressed (const kf::ui::Key& k)
 {
+    using K = kf::ui::Key;
     if (capturing < 0 || capturing >= (int) keys.all().size()) return false;
     const auto id = keys.all()[(size_t) capturing].id;
     capturing = -1;
-    if (k.getKeyCode() == KeyPress::escapeKey) { refresh(); return true; }
-    if (k.getKeyCode() == KeyPress::deleteKey || k.getKeyCode() == KeyPress::backspaceKey) keys.set (id, {});
-    else keys.set (id, uikf::toKf (k).withoutCharacter());
+    if (k.code() == K::escape) { refresh(); return true; }
+    if (k.code() == K::deleteForward || k.code() == K::backspace) keys.set (id, {});
+    else keys.set (id, k.withoutCharacter());
     refresh();
     return true;
 }
 
-void KeysPanel::paint (Graphics& g)
+void KeysPanel::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::ground);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     g.drawFittedText ("Click a command, then press its new key. Esc leaves it; Delete takes its key away.",
-                      getLocalBounds().removeFromTop (theme::px (34)), Justification::topLeft, 2);
+                      uikf::area (*this).removeFromTop (theme::px (34)), Justification::topLeft, 2);
 }
 
 void KeysPanel::resized()
 {
-    auto r = getLocalBounds();
+    auto r = uikf::area (*this);
     r.removeFromTop (theme::px (36));
     auto bottom = r.removeFromBottom (theme::px (28));
     resetOne.setBounds (bottom.removeFromLeft (resetOne.idealWidth (theme::smallControl)));

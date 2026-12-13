@@ -11,11 +11,13 @@
 #include "Controller.h"
 #include "Editors.h"
 #include "Theme.h"
+#include "UiJuce.h"
 
 namespace kal
 {
 
-class OfflineFxView : public juce::Component
+// Kalibre's own view (kf::ui, 0197, layer 2); the plug-ins' editors and its buttons JUCE's.
+class OfflineFxView : public kf::ui::View
 {
 public:
     explicit OfflineFxView (Controller&);
@@ -25,7 +27,7 @@ public:
     void close();          // keeps their settings and lets them go
     Id shown() const { return clip; }
 
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
 
 private:
@@ -43,6 +45,7 @@ private:
     juce::Component strip;
     theme::HouseButton render { "Render", "Keep these settings and render the clip through its effects." };
     theme::HouseButton done { "Done", "Keep these settings and go back to the track's plug-ins." };
+    uikf::JuceChildren jucePart { *this };
     void keepSettings();
 };
 

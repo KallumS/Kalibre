@@ -194,16 +194,36 @@ void View::remove (View& child)
 
 void View::repaint() { repaint (localBounds()); }
 void View::repaint (draw::Rect r) { if (carrier != nullptr) carrier->redraw (r); }
-void View::takeKeys() { if (carrier != nullptr) carrier->giveKeys(); }
-bool View::hasKeys() const { return carrier != nullptr && carrier->holdsKeys(); }
+void View::grabKeyboardFocus() { if (carrier != nullptr) carrier->giveKeys(); }
+bool View::hasKeyboardFocus() const { return carrier != nullptr && carrier->holdsKeys(); }
 
-void View::describe (Role r, const String& title, const String& help)
+void View::describe (Role r, const String& title, const String& description)
 {
-    if (r == what && title == name && help == more) return;
+    if (r == what && title == name && description == about) return;
     what = r;
     name = title;
+    about = description;
+    if (carrier != nullptr) carrier->described();
+}
+
+void View::setHelp (const String& help)
+{
+    if (help == more) return;
     more = help;
     if (carrier != nullptr) carrier->described();
+}
+
+void View::setMouseCursor (const Cursor& c)
+{
+    if (c == pointer) return;
+    pointer = c;
+    if (carrier != nullptr) carrier->cursorChanged();
+}
+
+void View::onEachFrame (std::function<void()> f)
+{
+    frame = std::move (f);
+    if (carrier != nullptr) carrier->framesWanted();
 }
 
 } // namespace kf::ui

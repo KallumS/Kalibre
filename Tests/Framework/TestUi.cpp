@@ -82,6 +82,8 @@ struct Told : Peer
     void giveKeys() override { log.push_back ("keys"); keys = true; }
     bool holdsKeys() const override { return keys; }
     void described() override { log.push_back ("described"); }
+    void framesWanted() override { log.push_back ("frames"); }
+    void cursorChanged() override { log.push_back ("cursor"); }
     bool keys = false;
 };
 
@@ -110,8 +112,8 @@ TEST ("ui (0197, layer 2): a view tells its carrier what changed, and keeps its 
     CHECK (root.children().size() == 3 && root.children()[0] == &c && root.children()[2] == &b);
     CHECK (a.parent() == &root);
     root.repaint();
-    root.takeKeys();
-    CHECK (root.hasKeys());
+    root.grabKeyboardFocus();
+    CHECK (root.hasKeyboardFocus());
     root.remove (a);
     CHECK (a.parent() == nullptr && root.children().size() == 2);
     root.describe (Role::group, "Root");
@@ -136,4 +138,45 @@ TEST ("ui (0197, layer 2): a right-click opens a menu, and on the Mac a Ctrl-cli
    #else
     CHECK (! Modifiers (Modifiers::leftButton | Modifiers::ctrl).isPopupMenu());
    #endif
+}
+
+TEST ("ui (0197, layer 2): a view's pointer, its help, its frames and its italic words reach its carrier and the drawing kept")
+{
+    View v;
+    Told t;
+    v.setPeer (&t);
+    t.log.clear();
+    // The pointer: told once for each change, not for the same again.
+    v.setMouseCursor (Cursor::Kind::crosshair);
+    v.setMouseCursor (Cursor::Kind::crosshair);
+    auto pic = std::make_shared<Cursor::Picture>();
+    pic->width = pic->height = 2;
+    pic->argb.assign (4, 0xff000000u);
+    pic->hotX = 1;
+    v.setMouseCursor (Cursor (pic));
+    CHECK (v.getMouseCursor().kind == Cursor::Kind::picture && v.getMouseCursor().picture == pic);
+    CHECK (Cursor (pic) == Cursor (pic));
+    CHECK (! (Cursor (pic) == Cursor (std::make_shared<Cursor::Picture> (*pic))));   // another picture is another cursor
+    // A screen reader's description and help, apart (JUCE's description and help text).
+    v.describe (Role::slider, "Volume", "The track's level");
+    v.setHelp ("Drag up or down");
+    CHECK (v.description() == String ("The track's level") && v.help() == String ("Drag up or down"));
+    // Each frame: wanted, then not.
+    int frames = 0;
+    v.onEachFrame ([&] { ++frames; });
+    v.eachFrame()();
+    v.onEachFrame (nullptr);
+    CHECK (frames == 1 && ! v.eachFrame());
+    CHECK (t.log == std::vector<std::string> ({ "cursor", "cursor", "described", "described", "frames", "frames" }));
+    CHECK (! v.isMouseButtonDown());   // no carrier holding a button down
+    v.setPeer (nullptr);
+
+    // Italic words kept and drawn again as they were.
+    draw::List kept, again;
+    kept.setFont ({ 13.0f, true, true });
+    kept.setFont ({ 11.0f, false, true });
+    kept.setFont ({ 12.0f, true, false });
+    kept.playTo (again);
+    CHECK (again.calls.size() == 3);
+    CHECK (again.calls[0].a == 3 && again.calls[1].a == 2 && again.calls[2].a == 1);
 }

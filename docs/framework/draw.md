@@ -90,3 +90,5 @@ it and the graphics card's.
 
 - 13 December 2026: made (0196, layer 2); the arrangement, the piano roll
   and the meters draw through it; only the notes that can be seen are drawn.
+- 13 December 2026: `Font::italic` (0197, layer 2: the CC lanes' marks),
+  kept in a `List` and in the card's text cache.

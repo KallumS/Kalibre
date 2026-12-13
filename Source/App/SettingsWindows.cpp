@@ -73,14 +73,14 @@ struct KeysView : public Component
     }
     void paint (Graphics& g) override { g.fillAll (theme::ground); }
     void resized() override { keys.setBounds (getLocalBounds().reduced (theme::px (8))); }
-    KeysPanel keys;
+    uikf::Carried<KeysPanel> keys;   // Kalibre's own view (0197)
 };
 } // namespace
 
 KeysWindow::KeysWindow (Keys& k)
     : SettingsWindow ("Keys", new KeysView (k), 520, 680)
 {
-    keys = &dynamic_cast<KeysView*> (getContentComponent())->keys;
+    keys = &dynamic_cast<KeysView*> (getContentComponent())->keys.get();
 }
 
 } // namespace kal

@@ -1,4 +1,5 @@
 #include "CcLanes.h"
+#include "DrawJuce.h"
 #include "OwnTypes.h"
 #include "Dynamics.h"
 
@@ -17,8 +18,7 @@ static const Track* ownerOf (const Controller& c)
 
 CcLanes::CcLanes (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Controller lanes");
-    setDescription ("Drag in a lane to draw its values; right-drag to clear. Click a lane's name to change or remove it.");
+    describe (kf::ui::Role::none, "Controller lanes", "Drag in a lane to draw its values; right-drag to clear. Click a lane's name to change or remove it.");
 }
 
 std::vector<int> CcLanes::shown() const
@@ -55,8 +55,9 @@ int CcLanes::laneAt (int y) const
     return jlimit (0, n - 1, y / jmax (1, getHeight() / n));
 }
 
-void CcLanes::paint (Graphics& g)
+void CcLanes::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     const auto* clip = c.project.clip (c.selectedClip);
     const auto lanes = shown();
     if (! clip || lanes.empty() || ! xOf) return;
@@ -140,25 +141,29 @@ void CcLanes::paint (Graphics& g)
     }
 }
 
-void CcLanes::mouseDown (const MouseEvent& e)
+// JUCE's MouseEvent's whole-pixel x and y, as these were.
+static int wholeX (const kf::ui::Mouse& m) { return roundToInt (m.position.x); }
+static int wholeY (const kf::ui::Mouse& m) { return roundToInt (m.position.y); }
+
+void CcLanes::mouseDown (const kf::ui::Mouse& e)
 {
     const auto lanes = shown();
     if (lanes.empty() || ! c.clip()) return;
-    const int i = laneAt (e.y);
+    const int i = laneAt (wholeY (e));
     if (i < 0) return;
-    if (e.x < gutter) { laneMenu (lanes[(size_t) i]); return; }
+    if (wholeX (e) < gutter) { laneMenu (lanes[(size_t) i]); return; }
     before = c.project;
     drawing = lanes[(size_t) i];
     lastTick = -1;
     drawAt (e);
 }
 
-void CcLanes::mouseDrag (const MouseEvent& e)
+void CcLanes::mouseDrag (const kf::ui::Mouse& e)
 {
     if (drawing >= 0) drawAt (e);
 }
 
-void CcLanes::mouseUp (const MouseEvent&)
+void CcLanes::mouseUp (const kf::ui::Mouse&)
 {
     if (drawing < 0) return;
     drawing = -1;
@@ -168,7 +173,7 @@ void CcLanes::mouseUp (const MouseEvent&)
 }
 
 // What was there is replaced from the last point to this one; a right-drag only clears.
-void CcLanes::drawAt (const MouseEvent& e)
+void CcLanes::drawAt (const kf::ui::Mouse& e)
 {
     auto* clip = c.clip();
     if (! clip || ! tickAt) return;
@@ -177,7 +182,7 @@ void CcLanes::drawAt (const MouseEvent& e)
     if (it == lanes.end()) return;
     const auto values = laneArea ((int) (it - lanes.begin())).withTrimmedLeft (gutter).reduced (0, 3);
     const Tick step = jmax<Tick> (PPQ / 32, c.grid / 4);
-    const Tick tick = jlimit<Tick> (clip->offset, clip->offset + clip->length - 1, (tickAt ((float) e.x) / step) * step);
+    const Tick tick = jlimit<Tick> (clip->offset, clip->offset + clip->length - 1, (tickAt ((float) wholeX (e)) / step) * step);
     const Tick from = lastTick < 0 ? tick : jmin (lastTick, tick), to = lastTick < 0 ? tick : jmax (lastTick, tick);
     auto& evs = clip->midi.events;
     evs.erase (std::remove_if (evs.begin(), evs.end(), [&] (const MidiEvent& ev)
@@ -185,13 +190,13 @@ void CcLanes::drawAt (const MouseEvent& e)
         return ev.type == EventType::Controller && ev.number == drawing && ev.tick >= from && ev.tick <= to
             && (ev.tick != lastTick || lastTick == tick);   // the point just drawn stays
     }), evs.end());
-    if (! e.mods.isPopupMenu())
+    if (! e.isPopupMenu())
     {
         MidiEvent ev;
         ev.tick = tick;
         ev.type = EventType::Controller;
         ev.number = drawing;
-        ev.value = jlimit (0, 127, roundToInt (127.0 * (values.getBottom() - e.y) / jmax (1, values.getHeight())));
+        ev.value = jlimit (0, 127, roundToInt (127.0 * (values.getBottom() - wholeY (e)) / jmax (1, values.getHeight())));
         evs.push_back (ev);
         edit::sortNotes (clip->midi);
     }

@@ -3,6 +3,7 @@
 //
 //   KalibreRender out-folder [scale]
 
+#include "UiJuce.h"
 #include "Folders.h"
 #include "MessageLoop.h"
 #include "AudioFiles.h"
@@ -1059,9 +1060,9 @@ int main (int argc, char** argv)
                 c.focusTrack = c.project.tracks[1].id;
                 c.selectClip (clip);
                 c.refresh();
-                PianoRoll roll (c);
+                uikf::Carried<PianoRoll> roll (c);
                 roll.setSize (1100, 420);
-                roll.showLane (-6);
+                roll->showLane (-6);
                 MessageManager::getInstance()->runDispatchLoopUntil (50);
                 auto image = roll.createComponentSnapshot (roll.getLocalBounds(), true, scale);
                 PNGImageFormat png;

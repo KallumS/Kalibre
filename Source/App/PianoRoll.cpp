@@ -23,17 +23,16 @@ static bool isBlack (int pitch)
 
 PianoRoll::PianoRoll (Controller& ctrl) : c (ctrl), lanes (ctrl)
 {
-    addAndMakeVisible (lanes);
+    add (lanes);
     lanes.xOf = [this] (Tick t) { return xOf (t); };
     lanes.tickAt = [this] (float x) { return relAt (x); };
     setWantsKeyboardFocus (true);
-    setTitle ("Piano roll");
-    setDescription ("Click to add a note, right-click to remove one, drag to move or stretch. Shift-drag chooses, right-drag removes.");
+    describe (kf::ui::Role::none, "Piano roll", "Click to add a note, right-click to remove one, drag to move or stretch. Shift-drag chooses, right-drag removes.");
     timeline.pixelsPerTick = 0.12;
     c.addChangeListener (this);
     startTimerHz (30);
     // The playhead on every refresh of the screen, at its place between ticks and blocks (0121).
-    vblank = std::make_unique<VBlankAttachment> (this, [this]
+    onEachFrame ([this]
     {
         if (! c.engine.isPlaying()) return;
         const float x = playheadX();
@@ -68,18 +67,18 @@ int PianoRoll::ccHeight() const
 
 Rectangle<int> PianoRoll::noteArea() const
 {
-    return getLocalBounds().withTrimmedLeft (keyboardWidth()).withTrimmedTop (rulerHeight())
+    return uikf::area (*this).withTrimmedLeft (keyboardWidth()).withTrimmedTop (rulerHeight())
                            .withTrimmedBottom (velocityHeight() + articulationHeight() + ccHeight());
 }
 
 Rectangle<int> PianoRoll::velocityArea() const
 {
-    return getLocalBounds().withTrimmedLeft (keyboardWidth()).withTrimmedBottom (ccHeight()).removeFromBottom (velocityHeight());
+    return uikf::area (*this).withTrimmedLeft (keyboardWidth()).withTrimmedBottom (ccHeight()).removeFromBottom (velocityHeight());
 }
 
 Rectangle<int> PianoRoll::articulationArea() const
 {
-    return getLocalBounds().withTrimmedLeft (keyboardWidth()).withTrimmedBottom (velocityHeight() + ccHeight()).removeFromBottom (articulationHeight());
+    return uikf::area (*this).withTrimmedLeft (keyboardWidth()).withTrimmedBottom (velocityHeight() + ccHeight()).removeFromBottom (articulationHeight());
 }
 
 Tick PianoRoll::base() const
@@ -162,30 +161,28 @@ void PianoRoll::resized()
 {
     if (shownClip != c.selectedClip) showClip();
     lanes.gutter = keyboardWidth();
-    lanes.setBounds (getLocalBounds().removeFromBottom (ccHeight()));
+    uikf::place (lanes, uikf::area (*this).removeFromBottom (ccHeight()));
 }
 
 void PianoRoll::changeListenerCallback (ChangeBroadcaster*)
 {
     if (shownClip != c.selectedClip) showClip();
     else followChanges();
-    lanes.setBounds (getLocalBounds().removeFromBottom (ccHeight()));
+    uikf::place (lanes, uikf::area (*this).removeFromBottom (ccHeight()));
     lanes.repaint();
     repaint();
 }
 
 void PianoRoll::timerCallback()
 {
-    if (c.engine.isPlaying()) repaint (noteArea());
+    if (c.engine.isPlaying()) repaint (uikf::toKf (noteArea()));
 }
 
 //==============================================================================
-void PianoRoll::paint (Graphics& graphics)
+void PianoRoll::paint (kf::draw::Canvas& canvas)
 {
-    if (card.paint (graphics, *this, [this] (Pen& g) { draw (g); })) return;
-    JuceCanvas canvas (graphics);
-    Pen g (canvas);
-    draw (g);
+    Pen pen (canvas);
+    draw (pen);
 }
 
 void PianoRoll::draw (Pen& g)
@@ -563,17 +560,17 @@ void PianoRoll::draw (Pen& g)
             g.fillRect (x - 0.5f, 0.0f, 2.0f, (float) getHeight());
         }
     }
-    if (hasKeyboardFocus (false))
+    if (hasKeyboardFocus())
     {
         // theme::drawFocusRing's, onto the pen.
         g.setColour (theme::focusRing);
         const auto w = (float) theme::focusRingWidth;
-        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (w * 0.5f), 2.0f, w);
+        g.drawRoundedRectangle (uikf::area (*this).toFloat().reduced (w * 0.5f), 2.0f, w);
     }
 }
 
 //==============================================================================
-roll::Pointer PianoRoll::pointerFor (const MouseEvent& e) const
+roll::Pointer PianoRoll::pointerFor (const uikf::Event& e) const
 {
     roll::Pointer p;
     p.tick = relAt ((float) e.x);
@@ -602,8 +599,9 @@ roll::Settings PianoRoll::settings() const
     return s;
 }
 
-void PianoRoll::mouseDown (const MouseEvent& e)
+void PianoRoll::mouseDown (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     grabKeyboardFocus();
     toolDrag.reset();
     // Control-right-click: the toolbox (decision 0092). Control-click alone stays the Mac's right-click.
@@ -647,8 +645,9 @@ void PianoRoll::mouseDown (const MouseEvent& e)
     repaint();
 }
 
-void PianoRoll::mouseDrag (const MouseEvent& e)
+void PianoRoll::mouseDrag (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     if (toolDrag) { toolDragTo (e); return; }
     if (velocityDrag) { if (laneKind >= 0) drawLaneValue (e); else setVelocityAt (e); return; }
     if (e.y < rulerHeight() && ! gesture) { c.locate (c.snapTick (base() + relAt ((float) e.x))); return; }
@@ -668,8 +667,9 @@ void PianoRoll::mouseDrag (const MouseEvent& e)
     repaint();
 }
 
-void PianoRoll::mouseUp (const MouseEvent& e)
+void PianoRoll::mouseUp (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     if (toolDrag) { toolUp (e); return; }
     if (velocityDrag)
     {
@@ -757,7 +757,7 @@ void PianoRoll::commit (const roll::Outcome& o)
     c.viewChanged();
 }
 
-void PianoRoll::setVelocityAt (const MouseEvent& e)
+void PianoRoll::setVelocityAt (const uikf::Event& e)
 {
     auto* clip = c.clip();
     if (! clip) return;
@@ -942,7 +942,7 @@ PopupMenu PianoRoll::articulationMenu()
     return maps;
 }
 
-void PianoRoll::drawLaneValue (const MouseEvent& e)
+void PianoRoll::drawLaneValue (const uikf::Event& e)
 {
     auto* clip = c.clip();
     if (! clip) return;
@@ -1022,10 +1022,11 @@ void PianoRoll::articulationMenu (const Note& n)
     m.showMenuAsync (PopupMenu::Options());
 }
 
-void PianoRoll::mouseMove (const MouseEvent& e)
+void PianoRoll::mouseMove (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     const auto* clip = c.project.clip (c.selectedClip);
-    if (! clip || ! noteArea().contains (e.getPosition())) { c.hover (0); setMouseCursor (MouseCursor::NormalCursor); return; }
+    if (! clip || ! noteArea().contains (e.getPosition())) { c.hover (0); setMouseCursor (kf::ui::Cursor::Kind::normal); return; }
     roll::Zone zone;
     const auto* note = roll::noteAt (clip->midi.notes, relAt ((float) e.x), pitchAt ((float) e.y), timeline.ticksFor ((float) theme::px (6)), &zone);
     // The note under the pointer, for the message line (0070).
@@ -1034,21 +1035,22 @@ void PianoRoll::mouseMove (const MouseEvent& e)
     {
         // A run's end to drag, its line to move, or empty space to draw a new one.
         const auto part = runAt (e.getPosition()).second;
-        setMouseCursor (part == RunStart || part == RunEnd ? MouseCursor::CrosshairCursor
-                        : part == RunLine ? MouseCursor::DraggingHandCursor : toolicons::cursor (tools::Tool::Run));
+        setMouseCursor (part == RunStart || part == RunEnd ? kf::ui::Cursor (kf::ui::Cursor::Kind::crosshair)
+                        : part == RunLine ? kf::ui::Cursor (kf::ui::Cursor::Kind::draggingHand) : toolicons::cursor (tools::Tool::Run));
         return;
     }
     if (c.rollTool.tool != tools::Tool::Select) { setMouseCursor (toolicons::cursor (c.rollTool.tool)); return; }
-    if (chosenRunHandleAt (e.getPosition()).first != 0) { setMouseCursor (MouseCursor::CrosshairCursor); return; }   // a chosen run's end
+    if (chosenRunHandleAt (e.getPosition()).first != 0) { setMouseCursor (kf::ui::Cursor (kf::ui::Cursor::Kind::crosshair)); return; }   // a chosen run's end
     if (note)
-        setMouseCursor (zone == roll::Zone::Body ? MouseCursor::DraggingHandCursor : MouseCursor::LeftRightResizeCursor);
-    else setMouseCursor (MouseCursor::NormalCursor);
+        setMouseCursor (zone == roll::Zone::Body ? kf::ui::Cursor (kf::ui::Cursor::Kind::draggingHand) : kf::ui::Cursor (kf::ui::Cursor::Kind::leftRightResize));
+    else setMouseCursor (kf::ui::Cursor::Kind::normal);
 }
 
-void PianoRoll::mouseExit (const MouseEvent&) { c.hover (0); }
+void PianoRoll::mouseExit (const kf::ui::Mouse&) { c.hover (0); }
 
-void PianoRoll::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
+void PianoRoll::mouseWheel (const kf::ui::Mouse& m, const kf::ui::Wheel& w)
 {
+    const uikf::Event e (m);
     if (e.mods.isCommandDown() || e.mods.isCtrlDown())
         timeline.zoomAround ((float) (e.x - keyboardWidth()), w.deltaY > 0 ? 1.15 : 1 / 1.15);
     else if (e.mods.isAltDown())
@@ -1063,36 +1065,38 @@ void PianoRoll::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
     repaint();
 }
 
-void PianoRoll::mouseMagnify (const MouseEvent& e, float s)
+void PianoRoll::mouseMagnify (const kf::ui::Mouse& m, float s)
 {
+    const uikf::Event e (m);
     timeline.zoomAround ((float) (e.x - keyboardWidth()), s);
     repaint();
 }
 
-bool PianoRoll::keyPressed (const KeyPress& k)
+bool PianoRoll::keyPressed (const kf::ui::Key& k)
 {
+    using K = kf::ui::Key;
     auto* clip = c.clip();
     if (! clip) return false;
     const auto ids = c.selectedNotes;
     const Id cid = c.selectedClip;
-    const int code = k.getKeyCode();
-    const bool shift = k.getModifiers().isShiftDown();
-    if (code == KeyPress::deleteKey || code == KeyPress::backspaceKey) { c.deleteSelection(); return true; }
-    if (code == KeyPress::upKey || code == KeyPress::downKey)
+    const int code = k.code();
+    const bool shift = k.modifiers().isShiftDown();
+    if (code == K::deleteForward || code == K::backspace) { c.deleteSelection(); return true; }
+    if (code == K::up || code == K::down)
     {
         if (ids.empty()) return false;
-        const int d = (code == KeyPress::upKey ? 1 : -1) * (shift ? 12 : 1);
+        const int d = (code == K::up ? 1 : -1) * (shift ? 12 : 1);
         c.apply ("Transpose", [=] (Project& p) { edit::transpose (p, cid, ids, d); });
         return true;
     }
-    if (code == KeyPress::leftKey || code == KeyPress::rightKey)
+    if (code == K::left || code == K::right)
     {
         if (ids.empty()) return false;
-        const Tick d = (code == KeyPress::rightKey ? 1 : -1) * (shift ? c.project.tempo.meterAt (c.cursor).barTicks() : c.grid);
+        const Tick d = (code == K::right ? 1 : -1) * (shift ? c.project.tempo.meterAt (c.cursor).barTicks() : c.grid);
         c.apply ("Move Notes", [=] (Project& p) { edit::moveNotes (p, cid, ids, d, 0); });
         return true;
     }
-    if (code == KeyPress::escapeKey)
+    if (code == K::escape)
     {
         if (! c.selectedNotes.empty()) { c.selectedNotes.clear(); c.viewChanged(); return true; }
         giveAwayKeyboardFocus();

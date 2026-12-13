@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include "Ui.h"
+
 #include "Controller.h"
 #include "Theme.h"
 #include "Toolbox.h"
@@ -25,7 +27,7 @@ namespace toolicons
 // Drawn in a 24-point square, in `colour`.
 void draw (juce::Graphics&, tools::Tool, juce::Rectangle<float>, juce::Colour);
 // The pointer for a tool; Select keeps the area's own.
-juce::MouseCursor cursor (tools::Tool);
+kf::ui::Cursor cursor (tools::Tool);   // Kalibre's own (0197); uikf::toJuce for a JUCE view
 } // namespace toolicons
 
 class ToolBox : public juce::Component

@@ -143,6 +143,27 @@ struct Wheel
     bool inertial = false;          // still moving after the fingers left
 };
 
+// The mouse pointer over a view: one of the system's own, or a picture of
+// Kalibre's (the tools' pencil, scissors...), its hot spot where it points.
+struct Cursor
+{
+    enum class Kind { normal, crosshair, draggingHand, iBeam, leftRightResize, upDownResize, pointingHand, picture };
+    struct Picture
+    {
+        int width = 0, height = 0;          // in pixels
+        std::vector<uint32_t> argb;         // premultiplied, as kf::gpu::Pixels
+        float scale = 1;                    // pixels to a point
+        int hotX = 0, hotY = 0;             // in points
+    };
+    Kind kind = Kind::normal;
+    std::shared_ptr<const Picture> picture;   // for Kind::picture; the same picture is the same cursor
+
+    Cursor() = default;
+    Cursor (Kind k) : kind (k) {}
+    explicit Cursor (std::shared_ptr<const Picture> p) : kind (Kind::picture), picture (std::move (p)) {}
+    bool operator== (const Cursor& o) const { return kind == o.kind && picture == o.picture; }
+};
+
 // What a screen reader calls a view.
 enum class Role
 {
@@ -166,8 +187,12 @@ public:
     virtual void childRemoved (View&) = 0;
     virtual void giveKeys() = 0;
     virtual bool holdsKeys() const = 0;
+    virtual void dropKeys() {}
+    virtual bool mouseHeld() const { return false; }   // a button down on the view (not its children)
     virtual void described() {}                         // its role, title or help changed
     virtual void flagsChanged() {}                      // opaque, wants keys, takes the mouse
+    virtual void framesWanted() {}                      // the view's eachFrame was set or cleared
+    virtual void cursorChanged() {}
 };
 
 class View
@@ -194,10 +219,10 @@ public:
     void setOpaque (bool o) { opaque = o; if (carrier != nullptr) carrier->flagsChanged(); }
     bool isOpaque() const { return opaque; }
     // Takes the keys when clicked, and Tab comes to it.
-    void setWantsKeys (bool w) { wantsKeys = w; if (carrier != nullptr) carrier->flagsChanged(); }
-    bool getWantsKeys() const { return wantsKeys; }
+    void setWantsKeyboardFocus (bool w) { wantsKeys = w; if (carrier != nullptr) carrier->flagsChanged(); }
+    bool getWantsKeyboardFocus() const { return wantsKeys; }
     // Mouse over it goes to it (and its children), or passes through to what's behind.
-    void setTakesMouse (bool self, bool children)
+    void setInterceptsMouseClicks (bool self, bool children)
     {
         mouseSelf = self;
         mouseChildren = children;
@@ -214,14 +239,29 @@ public:
     // Drawn again, soon, on the message thread: all of it, or a part.
     void repaint();
     void repaint (draw::Rect);
-    void takeKeys();
-    bool hasKeys() const;
+    void repaint (int x, int y, int w, int h) { repaint (draw::Rect { (float) x, (float) y, (float) w, (float) h }); }
+    void grabKeyboardFocus();
+    bool isMouseButtonDown() const { return carrier != nullptr && carrier->mouseHeld(); }
+    void giveAwayKeyboardFocus() { if (carrier != nullptr) carrier->dropKeys(); }
+    bool hasKeyboardFocus() const;
 
-    // What a screen reader says: its role, its name, and more if it helps.
-    void describe (Role r, const String& title, const String& help = {});
+    // What a screen reader says: its role, its name, what it is (its description),
+    // and a tip (help), as JUCE's title, description and help text.
+    void describe (Role r, const String& title, const String& description = {});
+    void setHelp (const String&);
     Role role() const { return what; }
     const String& title() const { return name; }
+    const String& description() const { return about; }
     const String& help() const { return more; }
+
+    // The pointer over it (JUCE's names).
+    void setMouseCursor (const Cursor&);
+    const Cursor& getMouseCursor() const { return pointer; }
+
+    // Called on each refresh of the screen while the view is on one (JUCE's
+    // VBlankAttachment): a playhead drawn where it is. Empty: none.
+    void onEachFrame (std::function<void()>);
+    const std::function<void()>& eachFrame() const { return frame; }
 
     // Drawn, onto any canvas: the view's own place, its top left at 0, 0.
     virtual void paint (draw::Canvas&) {}
@@ -238,10 +278,11 @@ public:
     virtual void mouseUp (const Mouse&) {}
     virtual void mouseDoubleClick (const Mouse&) {}
     virtual void mouseWheel (const Mouse&, const Wheel&) {}
+    virtual void mouseMagnify (const Mouse&, float scale) { (void) scale; }   // a trackpad's pinch
     // True if the key was this view's; false passes it to the parent.
     virtual bool keyPressed (const Key&) { return false; }
-    virtual void keysGained() {}
-    virtual void keysLost() {}
+    virtual void focusGained() {}
+    virtual void focusLost() {}
     // What a screen reader's "press" does (a button's click); false if nothing.
     virtual bool activate() { return false; }
 
@@ -260,7 +301,9 @@ private:
     std::vector<View*> kids;
     Peer* carrier = nullptr;
     Role what = Role::none;
-    String name, more;
+    String name, about, more;
+    std::function<void()> frame;
+    Cursor pointer;
 };
 
 } // namespace kf::ui

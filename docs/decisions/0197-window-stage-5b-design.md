@@ -121,3 +121,13 @@ for the music (0002). Only what makes it.
   its note-value buttons and CC lanes, still JUCE's until layer 4, inside it
   as `uikf::Foreign`. KalibreRender's three notation pictures and the Meters
   tab's are pixel for pixel as before. JUCE's window side to move: 1,932.
+- Layer 2, the piano roll (13 December): `PianoRoll` and its `CcLanes`, the
+  Keys panel, `VideoView` and `OfflineFxView` are Kalibre's views. The piano
+  roll's mouse code reads Kalibre's mouse through `uikf::Event` (JUCE's
+  names over it), so its rules (0009) are as they were, proved by the tools'
+  and piano roll's tests; its playhead follows the screen through
+  `View::onEachFrame`, its pointers (the tools' pictures included) through
+  `kf::ui::Cursor`. JUCE controls inside a view go in by `uikf::JuceChildren`.
+  Words can be italic in `kf::draw` (the CC lanes' marks). JUCE's window
+  side to move: 1,859. The musician's word (13 December): the window needn't
+  match JUCE's pixel for pixel; edges smoothed differently are fine.

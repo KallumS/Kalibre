@@ -46,6 +46,7 @@ LowerZone::LowerZone (Controller& ctrl)
     ccLanes.onClick = [this] { CcLanes::lanesMenu (c, &ccLanes); };
     autoCc.onClick = [this] { c.autoCc(); };
     meters.drawOnCard (true);   // on the graphics card when it's quicker (0196)
+    roll.drawOnCard (true);
     for (auto* comp : std::initializer_list<Component*> { &devices, &roll, &drumsView, &steps, &euclidView, &notation, &mixer, &sample, &offline, &meters, &videoView })
         addChildComponent (comp);
     drumsView.setViewedComponent (&drums, false);
@@ -91,7 +92,7 @@ void LowerZone::changeListenerCallback (ChangeBroadcaster*)
     const bool wantsByLength = c.zoneTab == ZoneTab::Editor && ! audioChosen()
                                && (c.editor == EditorKind::PianoRoll || c.editor == EditorKind::Notation)
                                && t && c.project.articulationMap (t->articulationMap) != nullptr;
-    if (c.zoneTab != shownTab || c.editor != shownEditor || audioChosen() != shownAudio || c.offlineClip != offline.shown()
+    if (c.zoneTab != shownTab || c.editor != shownEditor || audioChosen() != shownAudio || c.offlineClip != offline->shown()
         || videoTab.isVisible() == c.project.video.file.empty() || byLength.isVisible() != wantsByLength) show();
     byLength.setToggleState (t && t->articulateByLength, dontSendNotification);
     snapButton.setToggleState (c.snap, dontSendNotification);
@@ -164,8 +165,8 @@ void LowerZone::show()
     // A clip's offline effects take the Devices tab while they're being set (decision 0039).
     if (c.offlineClip != 0 && ! c.project.clip (c.offlineClip)) c.offlineClip = 0;
     const bool offlineShown = c.zoneTab == ZoneTab::Devices && c.offlineClip != 0;
-    if (offlineShown) offline.open (c.offlineClip);
-    else if (offline.shown() != 0) offline.close();
+    if (offlineShown) offline->open (c.offlineClip);
+    else if (offline->shown() != 0) offline->close();
     offline.setVisible (offlineShown);
     devices.setVisible (c.zoneTab == ZoneTab::Devices && ! offlineShown);
     mixer.setVisible (c.zoneTab == ZoneTab::Mixer);
