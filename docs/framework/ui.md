@@ -5,12 +5,14 @@ views (menus, questions, buttons, sliders, text boxes and the windows
 themselves) made by Kalibre, so it answers as quickly as the heavy views do
 and depends on no one else's framework.
 
-**Status:** JUCE's, being replaced (0197, stage 5b). Layer 1 is done: what's
-to replace counted, and JUCE's numbers measured, so Kalibre's own can be held
-to them. No `kf::ui` code yet.
-**Code:** none yet (layer 2 starts `Source/Framework/Ui.*`); the counting in
-`tools/juce_uses.py --ui`, the measures in `tools/Bench.cpp` (`uiTimes`) ·
-**Tests:** `Tests/App/TestOwnUi.cpp` · **Decision:** 0197
+**Status:** half-way (0197, stage 5b). Layer 1 is done: what's to replace
+counted, and JUCE's numbers measured. Layer 2 has begun: Kalibre's own keys,
+mouse and views (`kf::ui`), carried on screen by JUCE's Component; the keys
+(`Keys`, Help > Keys...) and the Meters tab are Kalibre's own.
+**Code:** `Source/Framework/Ui.*` (no JUCE), `Source/App/UiJuce.*` (the bridge
+to JUCE's windows); the counting in `tools/juce_uses.py --ui`, the measures in
+`tools/Bench.cpp` (`uiTimes`) · **Tests:** `Tests/Framework/TestUi.cpp`,
+`Tests/App/TestOwnUi.cpp` · **Decision:** 0197
 
 ## What it does
 
@@ -31,9 +33,53 @@ changes:
 - App test "ui (0197, layer 1)": what a screen reader finds in the window,
   every control and whether it can say a name for it.
 
+Layer 2 gives the views their own kind (`kf::ui`):
+
+- `kf::ui::Key`: a key pressed, its modifiers and the character it typed. Its
+  text ("command + shift + Z", "cursor left", "numpad 3") is JUCE's, written
+  and read as JUCE's `KeyPress` writes and reads it, so the keys the musician
+  chose in Help > Keys... (`Keys.json`) read the same. Proved on 2,324 keys
+  against JUCE's own, and `Keys.json` written byte for byte as before.
+- `kf::ui::Mouse` and `kf::ui::Wheel`: the mouse, in the view's own place.
+- `kf::ui::View`: a view's place, children, drawing (onto a `kf::draw::Canvas`),
+  mouse, keys, and what a screen reader says of it (`Role`, a title, help).
+- `kf::ui::Peer`: what carries a view on screen. Today that's
+  `uikf::JuceView` (`Source/App/UiJuce.h`), a JUCE Component for each view;
+  in layer 6, Kalibre's own window.
+
 ## How to use it
 
-Nothing to use yet. To count and measure:
+A view of Kalibre's own:
+
+```cpp
+class MetersView : public kf::ui::View, private kf::Timer
+{
+    void paint (kf::draw::Canvas& c) override { Pen g (c); draw (g); }
+    void visibilityChanged() override { if (isVisible()) startTimerHz (30); else stopTimer(); }
+    bool keyPressed (const kf::ui::Key& k) override { return k == kf::ui::Key::space; }
+};
+```
+
+On screen, in a JUCE parent: `uikf::Carried<MetersView> meters { c };` is a
+JUCE Component carrying the view (`meters.get()` is the view;
+`meters.drawOnCard (true)` draws it on the graphics card when it's quicker).
+A view's children are carried by children of the carrier, made as they're
+added. `uikf::toKf` and `uikf::toJuce` turn keys, modifiers and the mouse
+from JUCE's into Kalibre's and back, at the edges still JUCE's.
+
+A view keeps JUCE's names where it has JUCE's meaning (`getWidth`,
+`getHeight`, `setSize`, `setVisible`, `repaint`), so a view's code moves
+across with few changes, as kf::String did.
+
+Keys, written and read:
+
+```cpp
+kf::ui::Key undo ('z', kf::ui::Modifiers::command);
+undo.description();                                   // "command + Z" on the Mac, "ctrl + Z" elsewhere
+kf::ui::Key::fromDescription ("shift + cursor up");   // as JUCE reads it
+```
+
+To count and measure:
 
 ```sh
 python3 tools/juce_uses.py --ui            # by layer
@@ -47,12 +93,23 @@ The message thread, as JUCE's.
 
 ## Each system
 
+A key's text is each system's as JUCE has it: "option + command + " on the
+Mac, "alt + " elsewhere, and the Command modifier is Ctrl on Windows and
+Linux. A right-click opens a menu everywhere, and a Ctrl-click on the Mac.
+Kalibre's key codes are the same on every system (JUCE's are each system's
+own); the bridge turns one into the other. A key a system hasn't (the Mac's
+Insert) stays as JUCE has it.
+
 The counts are the same everywhere. `ui.*` needs a screen (menus and windows
 do), so it's left out under CI's Linux without one.
 
 ## Switches and settings
 
-None yet. Each layer brings its own, JUCE's way kept behind it.
+None yet. The keys and the Meters tab are Kalibre's own with nothing to
+switch: they were proved the same as JUCE's (keys key for key, `Keys.json`
+byte for byte, the meters pixel for pixel) before they moved. Later layers,
+which replace what the musician sees and touches, bring a switch each, JUCE's
+way kept behind it.
 
 ## When it goes wrong
 
@@ -60,12 +117,19 @@ None yet. Each layer brings its own, JUCE's way kept behind it.
 | --- | --- | --- |
 | The screen-reader test finds no controls | JUCE gives a view's screen-reader side only once it's in a window on screen | The test puts the window on screen; under CI's Linux, `xvfb-run` gives it one |
 | `ui.*` missing from a benchmark | No screen | Run it where there is one |
+| A key chosen in Help > Keys... doesn't work, or the menus show the wrong key | Kalibre's key differs from JUCE's | App test "ui (0197, layer 2): every key is written and read as JUCE's..." prints any that differ |
+| A view of Kalibre's own doesn't answer the mouse, or isn't drawn | Its carrier wasn't told (a view not added to its parent, or hidden) | `JuceView::carrierOf` finds a child's carrier; app test "ui (0197, layer 2): a Kalibre view carried by JUCE..." |
 
 ## Parity with JUCE
 
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
-| A screen reader finds every control and can say its name | app test "ui (0197, layer 1)" | 72 controls in the demo song's window, 70 named (the arrangement's two scroll bars aren't) | not yet |
+| Every key, written and read as JUCE's, matching as JUCE's | app test "ui (0197, layer 2): every key is written and read as JUCE's KeyPress writes and reads it" | passes | passes: 2,324 keys (every named key, letter, digit and sign, with seven sets of modifiers), none different |
+| The keys the musician chose, kept and read back | app test "ui (0197, layer 2): the keys the musician chose are kept in Keys.json as JUCE kept them" | passes | passes: byte for byte |
+| Keys run their commands; one given to another command is taken from the first | app tests "window: a key can be given to another command...", "keys: Home and End...", "tools: " | passes | passes |
+| A view placed, drawn, clicked, given keys, named and pressed by a screen reader | app test "ui (0197, layer 2): a Kalibre view carried by JUCE..." | passes | passes |
+| The Meters tab drawn | app tests "draw (0196" (pixel for pixel through a kept list; on the card within the edges' smoothing) | passes | passes |
+| A screen reader finds every control and can say its name | app test "ui (0197, layer 1)" | 74 controls in the demo song's window (the browser on Plug-ins, the lower zone on Devices), 72 named (the arrangement's two scroll bars aren't) | passes with the Meters tab Kalibre's (it says "Meters" as before) |
 | A menu opens quickly | `ui.menu` | 10.6 ms | not yet |
 | A question opens quickly | `ui.question` | 13.6 ms | not yet |
 | A settings window opens quickly | `ui.settingsWindow` | 17.3 ms | not yet |
@@ -77,8 +141,11 @@ None yet. Each layer brings its own, JUCE's way kept behind it.
 menu 10.6 ms, a question 13.6 ms, a settings window 17.3 ms, a character
 typed 0.08 ms. JUCE's window side in Kalibre's own code: 2,024 uses in 115
 files (views 1,348, menus and questions 342, controls 258, text 16,
-windows 60).
+windows 60), of which 57 in the bridge (`DrawJuce`), kept until layer 6:
+1,967 to move. After layer 2's first step (Keys and the Meters tab): 1,935.
 
 ## History
 
 - 13 December 2026: begun (0197, layer 1): counted and measured.
+- 13 December 2026: layer 2 begun: `kf::ui` (keys, mouse, views), the JUCE
+  bridge (`UiJuce`), and the first to move: the keys and the Meters tab.

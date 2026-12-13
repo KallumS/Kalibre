@@ -10,6 +10,7 @@
 #include "Controller.h"
 #include "DeviceRack.h"
 #include "MetersView.h"
+#include "UiJuce.h"
 #include "Mixer.h"
 #include "VideoView.h"
 #include "OfflineFxView.h"
@@ -74,7 +75,7 @@ private:
     Mixer mixer;
     SampleEditor sample;
     OfflineFxView offline;
-    MetersView meters;
+    uikf::Carried<MetersView> meters;   // Kalibre's own view (0197)
     VideoView videoView;
     bool shownAudio = false;
     int barHeight = 36;   // one row of tabs and tools, or two when they don't fit (0133)

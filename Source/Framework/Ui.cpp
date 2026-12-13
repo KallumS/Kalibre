@@ -1,0 +1,209 @@
+#include "Ui.h"
+
+#include <algorithm>
+#include <cwctype>
+
+namespace kf::ui
+{
+
+bool Modifiers::isPopupMenu() const
+{
+   #if defined (__APPLE__)
+    return (flags & (rightButton | ctrl)) != 0;
+   #else
+    return (flags & rightButton) != 0;
+   #endif
+}
+
+namespace
+{
+char32_t lower (char32_t c) { return (char32_t) std::towlower ((wint_t) c); }
+char32_t upper (char32_t c) { return (char32_t) std::towupper ((wint_t) c); }
+bool letterOrDigit (char32_t c) { return std::iswalnum ((wint_t) c) != 0; }
+
+// JUCE's String::containsWholeWordIgnoreCase: the word, its ends not next to a letter or digit.
+bool hasWord (const std::u32string& text, const std::u32string& word)
+{
+    if (word.empty() || word.size() > text.size()) return false;
+    for (size_t i = 0; i + word.size() <= text.size(); ++i)
+    {
+        bool same = true;
+        for (size_t j = 0; j < word.size() && same; ++j)
+            same = lower (text[i + j]) == lower (word[j]);
+        if (same && (i == 0 || ! letterOrDigit (text[i - 1]))
+                 && (i + word.size() == text.size() || ! letterOrDigit (text[i + word.size()])))
+            return true;
+    }
+    return false;
+}
+
+std::u32string wide (const char* ascii) { return std::u32string (ascii, ascii + std::char_traits<char>::length (ascii)); }
+
+struct Named { const char* name; int code; };
+// JUCE's names, in JUCE's order (the first that's in a description is the key).
+const Named names[] = {
+    { "spacebar", Key::space }, { "return", Key::enter }, { "escape", Key::escape }, { "backspace", Key::backspace },
+    { "cursor left", Key::left }, { "cursor right", Key::right }, { "cursor up", Key::up }, { "cursor down", Key::down },
+    { "page up", Key::pageUp }, { "page down", Key::pageDown }, { "home", Key::home }, { "end", Key::end },
+    { "delete", Key::deleteForward }, { "insert", Key::insert }, { "tab", Key::tab },
+    { "play", Key::play }, { "stop", Key::stop }, { "fast forward", Key::fastForward }, { "rewind", Key::rewind },
+};
+
+struct ModifierName { const char* name; int flag; };
+const ModifierName modifierNames[] = {
+    { "ctrl", Modifiers::ctrl }, { "control", Modifiers::ctrl }, { "ctl", Modifiers::ctrl },
+    { "shift", Modifiers::shift }, { "shft", Modifiers::shift },
+    { "alt", Modifiers::alt }, { "option", Modifiers::alt },
+    { "command", Modifiers::command }, { "cmd", Modifiers::command },
+};
+
+const char* const numberPadPrefix = "numpad ";
+}
+
+bool Key::operator== (const Key& o) const
+{
+    return mods.flags == o.mods.flags
+        && (text == o.text || text == 0 || o.text == 0)
+        && (keyCode == o.keyCode
+            || (keyCode < 256 && o.keyCode < 256 && lower ((char32_t) keyCode) == lower ((char32_t) o.keyCode)));
+}
+
+String Key::description() const
+{
+    if (keyCode <= 0) return {};
+    if (text == U'/' && keyCode != numberPadDivide) return "/";   // as JUCE: the modifiers left out
+    std::string d;
+    if (mods.isCtrlDown()) d += "ctrl + ";
+    if (mods.isShiftDown()) d += "shift + ";
+   #if defined (__APPLE__)
+    if (mods.isAltDown()) d += "option + ";
+    if (mods.isCommandDown()) d += "command + ";
+   #else
+    if (mods.isAltDown()) d += "alt + ";
+   #endif
+    for (auto& n : names)
+        if (keyCode == n.code) return d + n.name;
+    auto number = [] (int n) { return std::to_string (n); };
+    if (keyCode >= F1 && keyCode < F1 + 35) return d + "F" + number (1 + keyCode - F1);
+    if (keyCode >= numberPad0 && keyCode <= numberPad0 + 9) return d + numberPadPrefix + number (keyCode - numberPad0);
+    if (keyCode >= 33 && keyCode < 176) return d + String::charToString (upper ((char32_t) keyCode)).toStdString();
+    switch (keyCode)
+    {
+        case numberPadAdd: return d + numberPadPrefix + "+";
+        case numberPadSubtract: return d + numberPadPrefix + "-";
+        case numberPadMultiply: return d + numberPadPrefix + "*";
+        case numberPadDivide: return d + numberPadPrefix + "/";
+        case numberPadSeparator: return d + numberPadPrefix + "separator";
+        case numberPadDecimalPoint: return d + numberPadPrefix + ".";
+        case numberPadEquals: return d + numberPadPrefix + "=";
+        case numberPadDelete: return d + numberPadPrefix + "delete";
+        default: break;
+    }
+    return d + "#" + String::toHexString ((long long) keyCode).toStdString();
+}
+
+Key Key::fromDescription (const String& desc)
+{
+    const auto text = desc.characters();
+    int m = 0;
+    for (auto& n : modifierNames)
+        if (hasWord (text, wide (n.name))) m |= n.flag;
+
+    int code = 0;
+    for (auto& n : names)
+        if (hasWord (text, wide (n.name))) { code = n.code; break; }
+
+    if (code == 0 && desc.containsIgnoreCase (numberPadPrefix))
+    {
+        switch (desc.trimEnd().getLastCharacter())
+        {
+            case U'0': case U'1': case U'2': case U'3': case U'4':
+            case U'5': case U'6': case U'7': case U'8': case U'9':
+                code = numberPad0 + (int) (desc.trimEnd().getLastCharacter() - U'0'); break;
+            case U'+': code = numberPadAdd; break;
+            case U'-': code = numberPadSubtract; break;
+            case U'*': code = numberPadMultiply; break;
+            case U'/': code = numberPadDivide; break;
+            case U'.': code = numberPadDecimalPoint; break;
+            case U'=': code = numberPadEquals; break;
+            default:
+                if (desc.endsWith ("separator")) code = numberPadSeparator;
+                else if (desc.endsWith ("delete")) code = numberPadDelete;
+        }
+    }
+
+    if (code == 0)
+    {
+        if (! desc.containsChar (U'#'))   // as JUCE: "#f1" isn't F1
+            for (int i = 1; i <= 35; ++i)
+                if (hasWord (text, wide (("f" + std::to_string (i)).c_str()))) code = F1 + i - 1;
+        if (code == 0)
+        {
+            const int hex = desc.fromFirstOccurrenceOf ("#", false, false).retainCharacters ("0123456789abcdefABCDEF").getHexValue32();
+            code = hex > 0 ? hex : (int) upper (desc.getLastCharacter());
+        }
+    }
+    return Key (code, Modifiers (m), 0);
+}
+
+// ---- View ----
+
+View::View() = default;
+
+View::~View()
+{
+    if (up != nullptr) up->remove (*this);
+    for (auto* k : kids) k->up = nullptr;
+}
+
+void View::setBounds (draw::Rect r)
+{
+    if (r == box) return;
+    const bool sized = r.w != box.w || r.h != box.h;
+    box = r;
+    if (carrier != nullptr) carrier->placed();
+    if (sized) resized();
+}
+
+void View::setVisible (bool v)
+{
+    if (v == visible) return;
+    visible = v;
+    if (carrier != nullptr) carrier->shown();
+    visibilityChanged();
+}
+
+void View::add (View& child, int index)
+{
+    if (child.up == this) return;
+    if (child.up != nullptr) child.up->remove (child);
+    child.up = this;
+    if (index < 0 || index > (int) kids.size()) index = (int) kids.size();
+    kids.insert (kids.begin() + index, &child);
+    if (carrier != nullptr) carrier->childAdded (child, index);
+}
+
+void View::remove (View& child)
+{
+    auto it = std::find (kids.begin(), kids.end(), &child);
+    if (it == kids.end()) return;
+    kids.erase (it);
+    child.up = nullptr;
+    if (carrier != nullptr) carrier->childRemoved (child);
+}
+
+void View::repaint() { repaint (localBounds()); }
+void View::repaint (draw::Rect r) { if (carrier != nullptr) carrier->redraw (r); }
+void View::takeKeys() { if (carrier != nullptr) carrier->giveKeys(); }
+bool View::hasKeys() const { return carrier != nullptr && carrier->holdsKeys(); }
+
+void View::describe (Role r, const String& title, const String& help)
+{
+    if (r == what && title == name && help == more) return;
+    what = r;
+    name = title;
+    more = help;
+    if (carrier != nullptr) carrier->described();
+}
+
+} // namespace kf::ui

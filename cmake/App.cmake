@@ -266,6 +266,7 @@ add_library(KalibreApp STATIC
     Source/Engine/SyncDevices.cpp
     Source/App/Theme.cpp
     Source/App/DrawJuce.cpp
+    Source/App/UiJuce.cpp
     Source/App/Controller.cpp
     Source/App/ReaperScripts.cpp
     Source/App/AudioEditing.cpp

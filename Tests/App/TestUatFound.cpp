@@ -1,6 +1,7 @@
 // What the full UAT of 23 November found (decision 0133), each first as a
 // test that failed.
 #include "Check.h"
+#include "UiJuce.h"
 #include "Controller.h"
 #include "Edit.h"
 #include "Engine.h"
@@ -95,10 +96,10 @@ TEST ("last touched: switching to B and back, loading a preset or a state, isn't
 TEST ("keys: Home and End are named as the Mac names them, not 'home' and 'end'; forward Delete isn't shown as Delete (UAT)")
 {
     Keys k;
-    k.add ("a", "Stop and Go to the Start", KeyPress (KeyPress::homeKey), [] {});
-    k.add ("b", "Go to the End", KeyPress (KeyPress::endKey), [] {});
-    k.add ("c", "Delete", KeyPress (KeyPress::backspaceKey), [] {});
-    k.add ("d", "Delete (Forward)", KeyPress (KeyPress::deleteKey), [] {});
+    k.add ("a", "Stop and Go to the Start", uikf::toKf (KeyPress (KeyPress::homeKey)), [] {});
+    k.add ("b", "Go to the End", uikf::toKf (KeyPress (KeyPress::endKey)), [] {});
+    k.add ("c", "Delete", uikf::toKf (KeyPress (KeyPress::backspaceKey)), [] {});
+    k.add ("d", "Delete (Forward)", uikf::toKf (KeyPress (KeyPress::deleteKey)), [] {});
     CHECK (k.textFor ("a") != "home" && k.textFor ("a").isNotEmpty());
     CHECK (k.textFor ("b") != "end" && k.textFor ("b").isNotEmpty());
     CHECK (k.textFor ("a").substring (0, 1) != "h");

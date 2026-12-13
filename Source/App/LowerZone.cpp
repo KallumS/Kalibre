@@ -45,6 +45,7 @@ LowerZone::LowerZone (Controller& ctrl)
     stepButton.onClick = [this] { c.setStepInput (stepButton.getToggleState()); };
     ccLanes.onClick = [this] { CcLanes::lanesMenu (c, &ccLanes); };
     autoCc.onClick = [this] { c.autoCc(); };
+    meters.drawOnCard (true);   // on the graphics card when it's quicker (0196)
     for (auto* comp : std::initializer_list<Component*> { &devices, &roll, &drumsView, &steps, &euclidView, &notation, &mixer, &sample, &offline, &meters, &videoView })
         addChildComponent (comp);
     drumsView.setViewedComponent (&drums, false);

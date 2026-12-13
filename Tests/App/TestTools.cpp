@@ -1,6 +1,7 @@
 // The toolbox (decision 0092): Control-right-click opens it over the arrangement
 // and the piano roll; each tool, driven with the mouse, is one undo step.
 #include "Check.h"
+#include "UiJuce.h"
 #include "Arrange.h"
 #include "Controller.h"
 #include "Edit.h"
@@ -427,19 +428,19 @@ TEST ("tools: the number keys choose tools in Cubase's order, in each area that 
         MainComponent w (s.c);
         s.c.keys.file = File();   // not kept
         s.c.keys.resetAll();
-        CHECK (s.c.keys.handle (KeyPress ('3')));
+        CHECK (s.c.keys.handle (uikf::toKf (KeyPress ('3'))));
         CHECK (s.c.arrangeTool.tool == Tool::Split);
         CHECK (s.c.rollTool.tool == Tool::Split);
-        CHECK (s.c.keys.handle (KeyPress ('8')));
+        CHECK (s.c.keys.handle (uikf::toKf (KeyPress ('8'))));
         CHECK (s.c.arrangeTool.tool == Tool::Draw);
-        CHECK (s.c.keys.handle (KeyPress ('1')));
+        CHECK (s.c.keys.handle (uikf::toKf (KeyPress ('1'))));
         CHECK (s.c.arrangeTool.tool == Tool::Select && s.c.rollTool.tool == Tool::Select);
         // Every tool is in the Keys tab; the Drumstick, given a key, is the piano roll's alone.
         int listed = 0;
         for (auto& k : s.c.keys.all()) listed += k.name.startsWith ("Tool: ") ? 1 : 0;
         CHECK_EQ (listed, tools::toolCount);
-        s.c.keys.set ("toolDrumstick", KeyPress ('k'));
-        CHECK (s.c.keys.handle (KeyPress ('k')));
+        s.c.keys.set ("toolDrumstick", uikf::toKf (KeyPress ('k')));
+        CHECK (s.c.keys.handle (uikf::toKf (KeyPress ('k'))));
         CHECK (s.c.rollTool.tool == Tool::Drumstick);
         CHECK (s.c.arrangeTool.tool == Tool::Select);
         s.c.keys.resetAll();

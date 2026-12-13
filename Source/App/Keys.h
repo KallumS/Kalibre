@@ -5,11 +5,15 @@
     Help > Keys... (click it, press the new key). A key given to one
     command is taken from whichever had it. The choices are kept with the
     app, in Application Support/Kalibre/Keys.json, and the menus show them.
+
+    Kalibre's own keys (kf::ui::Key, stage 5b, 0197), written in Keys.json as
+    JUCE wrote them, through kf::json; no JUCE here.
 */
 
 #pragma once
 
-#include <juce_gui_basics/juce_gui_basics.h>
+#include "Files.h"
+#include "Ui.h"
 
 #include <functional>
 #include <vector>
@@ -22,21 +26,21 @@ class Keys
 public:
     struct Command
     {
-        juce::String id, name;
-        juce::KeyPress defaultKey, key;
+        kf::String id, name;
+        kf::ui::Key defaultKey, key;
         std::function<void()> run;
     };
 
-    void add (const juce::String& id, const juce::String& name, juce::KeyPress defaultKey, std::function<void()> run);
-    bool handle (const juce::KeyPress&);                 // runs the command with this key, if any
-    juce::KeyPress keyFor (const juce::String& id) const;
-    juce::String textFor (const juce::String& id) const; // for the menus: "⌘T", "R"
-    void set (const juce::String& id, const juce::KeyPress&);
-    void reset (const juce::String& id);
+    void add (const kf::String& id, const kf::String& name, kf::ui::Key defaultKey, std::function<void()> run);
+    bool handle (const kf::ui::Key&);                    // runs the command with this key, if any
+    kf::ui::Key keyFor (const kf::String& id) const;
+    kf::String textFor (const kf::String& id) const;     // for the menus: "⌘T", "R"
+    void set (const kf::String& id, const kf::ui::Key&);
+    void reset (const kf::String& id);
     void resetAll();
     std::vector<Command>& all() { return commands; }
 
-    juce::File file;   // where they're kept; empty: not kept
+    kf::File file;   // where they're kept; empty: not kept
     void load();
     void save() const;
     std::function<void()> onChange;

@@ -174,7 +174,8 @@ add_library(KalibreFramework STATIC
     Source/Framework/WinMidi.cpp
     Source/Framework/XmlElement.cpp
     Source/Framework/Draw.cpp
-    Source/Framework/Gpu.cpp)
+    Source/Framework/Gpu.cpp
+    Source/Framework/Ui.cpp)
 target_include_directories(KalibreFramework PUBLIC Source/Framework ThirdParty)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
 if(APPLE)
@@ -230,6 +231,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/Framework/TestGpu.cpp
         Tests/Framework/TestText.cpp
         Tests/Framework/TestThreads.cpp
+        Tests/Framework/TestUi.cpp
         Tests/Framework/TestXml.cpp
         Tests/TestTempo.cpp
         Tests/TestActivityLog.cpp

@@ -1,4 +1,5 @@
 #include "Check.h"
+#include "UiJuce.h"
 
 #include <set>
 #include "Demo.h"
@@ -191,14 +192,14 @@ TEST ("window: a key can be given to another command, the menus say so, and a wo
         MainComponent window (c);
         c.keys.file = File();   // not kept
         // M mutes; give it to the mixer instead, and Mute loses it.
-        c.keys.set ("mixer", KeyPress ('m'));
+        c.keys.set ("mixer", uikf::toKf (KeyPress ('m')));
         CHECK (! c.keys.keyFor ("mute").isValid());
         c.zoneTab = ZoneTab::Devices;
         CHECK (window.keyPressed (KeyPress ('m')));
         CHECK (c.zoneTab == ZoneTab::Mixer);
-        CHECK_EQ (c.keys.textFor ("mixer"), String ("M"));
+        CHECK_EQ (c.keys.textFor ("mixer"), kf::String ("M"));
         c.keys.resetAll();
-        CHECK (c.keys.keyFor ("mute") == KeyPress ('m'));
+        CHECK (c.keys.keyFor ("mute") == uikf::toKf (KeyPress ('m')));
 
         // A workspace: the meters at 200 points high, then something else, then back.
         c.zoneTab = ZoneTab::Meters;

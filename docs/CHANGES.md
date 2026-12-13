@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Kalibre's own keys, mouse and views begun (0197, layer 2, `kf::ui`): the
+  keys in Help > Keys... are Kalibre's own, kept in `Keys.json` exactly as
+  before (every key proved the same as JUCE's), and the Meters tab is a view
+  of Kalibre's own, drawn as before. JUCE still puts them on screen.
 - Stage 5b begun (0197): the rest of the window (views, menus, questions,
   controls, text, windows) to be Kalibre's own, a layer at a time. Layer 1
   counts what's left (`tools/juce_uses.py --ui`: 2,024 uses), measures

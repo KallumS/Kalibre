@@ -96,7 +96,24 @@ for the music (0002). Only what makes it.
   questions 342, controls 258, text 16, windows 60). `KalibreBench --ui` on
   the musician's Mac: a menu 10.6 ms from asked for to drawn, a question
   13.6 ms, a settings window 17.3 ms, a typed character 0.08 ms. App test
-  "ui (0197, layer 1)": a screen reader finds 98 elements in the demo
-  song's window, 72 of them controls, and can say a name for 70 (not the
-  arrangement's two scroll bars); Kalibre's own is held to as many and no
+  "ui (0197, layer 1)": a screen reader finds 100 elements in the demo
+  song's window (the browser on its Plug-ins tab, the lower zone on Devices,
+  set by the test so earlier tests' settings can't change it), 74 of them
+  controls, and can say a name for 72 (not the arrangement's two scroll bars); Kalibre's own is held to as many and no
   more unnamed.
+- Layer 2 (13 December), begun: `kf::ui` (`Source/Framework/Ui.*`, no JUCE):
+  `Key` (JUCE's text for a key, written and read as JUCE's `KeyPress` does,
+  2,324 keys proved the same; Kalibre's own codes, the same on every system),
+  `Modifiers`, `Mouse`, `Wheel`, `Role`, `View` and `Peer`; the bridge
+  (`Source/App/UiJuce.*`): `JuceView`, a JUCE Component carrying a view, its
+  children each in one of their own, with the screen reader's role, title,
+  help and press; `Carried<V>` for a JUCE parent holding a view by value.
+  Views keep JUCE's names where they mean what JUCE's do (`getWidth`,
+  `setSize`, `repaint`), so their code moves with few changes. First moved:
+  `Keys` (Help > Keys..., `Keys.json` through kf::json, byte for byte as
+  JUCE wrote it) and the Meters tab (`MetersView`, a `kf::ui::View` with a
+  `kf::Timer`, pixel for pixel as before). `tools/juce_uses.py --ui` now
+  keeps the bridges (`UiJuce`, `DrawJuce`) apart: 1,967 uses to move before,
+  1,935 after. The screen-reader test now sets the window the same each time
+  (the browser on Plug-ins, the lower zone on Devices): run after other
+  tests, it had counted what their settings left shown.

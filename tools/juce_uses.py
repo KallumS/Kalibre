@@ -90,6 +90,8 @@ UI_KINDS = {
 UI_PATTERNS = {kind: re.compile(r"(?<![\w:])(?:juce::)?(" + "|".join(names) + r")\b") for kind, names in UI_KINDS.items()}
 UI_OWN = re.compile(r"\bkf::(ui|draw|gpu)::\w+|^\s*#include.*$|//.*$", re.M)
 UI_FOLDERS = ["Source/App", "Source/Engine", "Source/Script"]
+# The bridges that carry Kalibre's own on JUCE's until its windows are Kalibre's (layer 6).
+UI_KEPT = ("Source/App/UiJuce.", "Source/App/DrawJuce.")
 
 
 def ui():
@@ -100,9 +102,13 @@ def ui():
             c = {kind: len(p.findall(text)) for kind, p in UI_PATTERNS.items()}
             if sum(c.values()):
                 per_file[path] = c
+    kept = {p: c for p, c in per_file.items() if p.startswith(UI_KEPT)}
+    per_file = {p: c for p, c in per_file.items() if not p.startswith(UI_KEPT)}
     if "--files" in sys.argv:
         for path, c in sorted(per_file.items(), key=lambda kv: -sum(kv[1].values())):
             print(f"{sum(c.values()):6}  {path}  " + ", ".join(f"{k.split(' (')[0]} {n}" for k, n in c.items() if n))
+        for path, c in sorted(kept.items()):
+            print(f"{sum(c.values()):6}  {path}  (kept: the bridge to JUCE's windows, until layer 6)")
         return
     total = 0
     for kind in UI_KINDS:
@@ -111,6 +117,7 @@ def ui():
         total += n
         print(f"{n:7}  {kind}, in {files} files")
     print(f"{total:7}  JUCE's window side in Kalibre's own code, in {len(per_file)} files (stage 5b takes this to 0)")
+    print(f"{sum(sum(c.values()) for c in kept.values()):7}  in the bridges to JUCE's windows (UiJuce, DrawJuce), kept until layer 6")
 
 
 def main():

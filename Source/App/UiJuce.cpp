@@ -1,0 +1,237 @@
+#include "UiJuce.h"
+
+namespace kal::uikf
+{
+using namespace juce;
+using kf::ui::Key;
+
+namespace
+{
+// JUCE's codes for the keys that type nothing, and Kalibre's. JUCE's are the
+// system's own (a Mac's function keys, Windows' virtual keys, X11's keysyms).
+const std::vector<std::pair<int, int>>& keyCodes()
+{
+    static const auto table = []
+    {
+        std::vector<std::pair<int, int>> t {
+            { KeyPress::spaceKey, Key::space }, { KeyPress::escapeKey, Key::escape }, { KeyPress::returnKey, Key::enter },
+            { KeyPress::tabKey, Key::tab }, { KeyPress::backspaceKey, Key::backspace }, { KeyPress::deleteKey, Key::deleteForward },
+            { KeyPress::insertKey, Key::insert }, { KeyPress::upKey, Key::up }, { KeyPress::downKey, Key::down },
+            { KeyPress::leftKey, Key::left }, { KeyPress::rightKey, Key::right }, { KeyPress::pageUpKey, Key::pageUp },
+            { KeyPress::pageDownKey, Key::pageDown }, { KeyPress::homeKey, Key::home }, { KeyPress::endKey, Key::end },
+            { KeyPress::playKey, Key::play }, { KeyPress::stopKey, Key::stop }, { KeyPress::fastForwardKey, Key::fastForward },
+            { KeyPress::rewindKey, Key::rewind },
+            { KeyPress::numberPadAdd, Key::numberPadAdd }, { KeyPress::numberPadSubtract, Key::numberPadSubtract },
+            { KeyPress::numberPadMultiply, Key::numberPadMultiply }, { KeyPress::numberPadDivide, Key::numberPadDivide },
+            { KeyPress::numberPadSeparator, Key::numberPadSeparator }, { KeyPress::numberPadDecimalPoint, Key::numberPadDecimalPoint },
+            { KeyPress::numberPadEquals, Key::numberPadEquals }, { KeyPress::numberPadDelete, Key::numberPadDelete },
+        };
+        for (int i = 0; i < 16; ++i) t.push_back ({ KeyPress::F1Key + i, Key::F1 + i });
+        for (int i = 0; i < 8; ++i) t.push_back ({ KeyPress::F17Key + i, Key::F1 + 16 + i });
+        for (int i = 0; i < 11; ++i) t.push_back ({ KeyPress::F25Key + i, Key::F1 + 24 + i });
+        for (int i = 0; i < 10; ++i) t.push_back ({ KeyPress::numberPad0 + i, Key::numberPad0 + i });
+        return t;
+    }();
+    return table;
+}
+}
+
+kf::ui::Key toKf (const KeyPress& k)
+{
+    int code = k.getKeyCode();
+    // A key this system hasn't (JUCE's -1: the Mac's Insert) stays as JUCE has it.
+    for (auto& [juce, own] : keyCodes())
+        if (juce == code && juce > 0) { code = own; break; }
+    return Key (code, toKf (k.getModifiers()), (char32_t) k.getTextCharacter());
+}
+
+KeyPress toJuce (const kf::ui::Key& k)
+{
+    int code = k.code();
+    for (auto& [juce, own] : keyCodes())
+        if (own == code) { code = juce; break; }
+    return KeyPress (code, toJuce (k.modifiers()), (juce_wchar) k.character());
+}
+
+kf::ui::Mouse toKf (const MouseEvent& e)
+{
+    kf::ui::Mouse m;
+    m.position = { e.position.x, e.position.y };
+    const auto screen = e.getScreenPosition().toFloat();
+    m.screenPosition = { screen.x, screen.y };
+    m.downPosition = { e.mouseDownPosition.x, e.mouseDownPosition.y };
+    m.mods = toKf (e.mods);
+    m.clicks = e.getNumberOfClicks();
+    m.time = (double) e.eventTime.toMilliseconds() / 1000.0;
+    m.downTime = (double) e.mouseDownTime.toMilliseconds() / 1000.0;
+    m.movedSinceDown = e.mouseWasDraggedSinceMouseDown();
+    m.source = e.source.isTouch() ? kf::ui::Mouse::Source::touch : e.source.isPen() ? kf::ui::Mouse::Source::pen : kf::ui::Mouse::Source::mouse;
+    m.pressure = e.isPressureValid() ? e.pressure : 0.0f;
+    return m;
+}
+
+kf::ui::Wheel toKf (const MouseWheelDetails& w)
+{
+    return { w.deltaX, w.deltaY, w.isReversed, w.isSmooth, w.isInertial };
+}
+
+AccessibilityRole toJuce (kf::ui::Role r)
+{
+    using R = kf::ui::Role;
+    switch (r)
+    {
+        case R::none: return AccessibilityRole::unspecified;
+        case R::group: return AccessibilityRole::group;
+        case R::button: return AccessibilityRole::button;
+        case R::toggle: return AccessibilityRole::toggleButton;
+        case R::radio: return AccessibilityRole::radioButton;
+        case R::slider: return AccessibilityRole::slider;
+        case R::comboBox: return AccessibilityRole::comboBox;
+        case R::text: return AccessibilityRole::staticText;
+        case R::textBox: return AccessibilityRole::editableText;
+        case R::list: return AccessibilityRole::list;
+        case R::listItem: return AccessibilityRole::listItem;
+        case R::tree: return AccessibilityRole::tree;
+        case R::treeItem: return AccessibilityRole::treeItem;
+        case R::table: return AccessibilityRole::table;
+        case R::scrollBar: return AccessibilityRole::scrollBar;
+        case R::menu: return AccessibilityRole::popupMenu;
+        case R::menuItem: return AccessibilityRole::menuItem;
+        case R::image: return AccessibilityRole::image;
+        case R::window: return AccessibilityRole::window;
+        case R::dialog: return AccessibilityRole::dialogWindow;
+        case R::label: return AccessibilityRole::label;
+    }
+    return AccessibilityRole::unspecified;
+}
+
+// ---- JuceView ----
+
+JuceView::JuceView (kf::ui::View& v) : view (v)
+{
+    view.setPeer (this);
+    placing = true;
+    setBounds (toJuce (view.bounds()));
+    placing = false;
+    Component::setVisible (view.isVisible());
+    flagsChanged();
+    described();
+    for (int i = 0; i < (int) view.children().size(); ++i) childAdded (*view.children()[(size_t) i], i);
+}
+
+JuceView::~JuceView()
+{
+    kids.clear();
+    if (view.peer() == this) view.setPeer (nullptr);
+}
+
+JuceView* JuceView::carrierOf (const kf::ui::View& child) const
+{
+    for (auto& k : kids)
+        if (&k->view == &child) return k.get();
+    return nullptr;
+}
+
+void JuceView::paint (Graphics& g)
+{
+    if (onCard && cardDrawing() && card.paint (g, *this, [this] (Pen& p) { view.paint (p.canvas); }))
+        return;
+    JuceCanvas canvas (g);
+    view.paint (canvas);
+}
+
+void JuceView::paintOverChildren (Graphics& g)
+{
+    JuceCanvas canvas (g);
+    view.paintOver (canvas);
+}
+
+// JUCE placed it (a JUCE parent's layout): the view is told, without telling back.
+void JuceView::resized()
+{
+    if (placing) return;
+    placing = true;
+    view.setBounds (toKf (getBounds()));
+    placing = false;
+}
+
+void JuceView::moved() { resized(); }
+
+void JuceView::visibilityChanged()
+{
+    if (! placing && isVisible() != view.isVisible())
+    {
+        placing = true;
+        view.setVisible (isVisible());
+        placing = false;
+    }
+}
+
+bool JuceView::hitTest (int x, int y) { return view.hitTest ({ (float) x, (float) y }); }
+
+void JuceView::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
+{
+    view.mouseWheel (toKf (e), toKf (w));
+}
+
+std::unique_ptr<AccessibilityHandler> JuceView::createAccessibilityHandler()
+{
+    using R = kf::ui::Role;
+    const auto r = view.role();
+    AccessibilityActions actions;
+    if (r == R::button || r == R::toggle || r == R::radio || r == R::menuItem || r == R::listItem || r == R::treeItem)
+        actions.addAction (AccessibilityActionType::press, [this] { view.activate(); });
+    return std::make_unique<AccessibilityHandler> (*this, toJuce (r), std::move (actions));
+}
+
+void JuceView::placed()
+{
+    if (placing) return;
+    placing = true;
+    setBounds (toJuce (view.bounds()));
+    placing = false;
+}
+
+void JuceView::shown()
+{
+    if (placing) return;
+    placing = true;
+    Component::setVisible (view.isVisible());
+    placing = false;
+}
+
+void JuceView::redraw (kf::draw::Rect r) { Component::repaint (toJuce (r)); }
+
+void JuceView::childAdded (kf::ui::View& child, int index)
+{
+    auto carrier = std::make_unique<JuceView> (child);
+    // JUCE's order is back to front, as the view's is.
+    addChildComponent (*carrier, index);
+    kids.push_back (std::move (carrier));
+}
+
+void JuceView::childRemoved (kf::ui::View& child)
+{
+    for (auto it = kids.begin(); it != kids.end(); ++it)
+        if (&(*it)->view == &child)
+        {
+            removeChildComponent (it->get());
+            kids.erase (it);
+            return;
+        }
+}
+
+void JuceView::described()
+{
+    setTitle (view.title().toStdString());
+    setHelpText (view.help().toStdString());
+    invalidateAccessibilityHandler();
+}
+
+void JuceView::flagsChanged()
+{
+    setOpaque (view.isOpaque());
+    setWantsKeyboardFocus (view.getWantsKeys());
+    setInterceptsMouseClicks (view.takesMouse(), view.childrenTakeMouse());
+}
+} // namespace kal::uikf

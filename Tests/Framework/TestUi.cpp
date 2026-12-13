@@ -1,0 +1,139 @@
+// kf::ui (stage 5b, layer 2, decision 0197): keys, written and read as JUCE's,
+// and views, their children and what's told to their carrier. Against JUCE's
+// own KeyPress in Tests/App/TestOwnUi.cpp.
+
+#include "Check.h"
+#include "Ui.h"
+
+using namespace kf;
+using namespace kf::ui;
+
+TEST ("ui (0197, layer 2): keys are written as JUCE writes them, and read back the same")
+{
+   #if defined (__APPLE__)
+    CHECK_EQ (Key ('Z', Modifiers (Modifiers::command | Modifiers::shift)).description().toStdString(), std::string ("shift + command + Z"));
+    CHECK_EQ (Key ('K', Modifiers (Modifiers::alt)).description().toStdString(), std::string ("option + K"));
+   #else
+    CHECK_EQ (Key ('Z', Modifiers (Modifiers::command | Modifiers::shift)).description().toStdString(), std::string ("ctrl + shift + Z"));
+    CHECK_EQ (Key ('K', Modifiers (Modifiers::alt)).description().toStdString(), std::string ("alt + K"));
+   #endif
+    CHECK_EQ (Key (Key::space).description().toStdString(), std::string ("spacebar"));
+    CHECK_EQ (Key (Key::left).description().toStdString(), std::string ("cursor left"));
+    CHECK_EQ (Key (Key::F1 + 4).description().toStdString(), std::string ("F5"));
+    CHECK_EQ (Key (Key::numberPad0 + 3).description().toStdString(), std::string ("numpad 3"));
+    CHECK_EQ (Key (Key::numberPadSubtract).description().toStdString(), std::string ("numpad -"));
+    CHECK_EQ (Key ('r').description().toStdString(), std::string ("R"));
+    CHECK_EQ (Key ('/', {}, U'/').description().toStdString(), std::string ("/"));
+    CHECK (! Key().isValid());
+    CHECK (Key().description().isEmpty());
+
+    // Every key that has a name, and the letters and digits, with every modifier: read back the same.
+    std::vector<int> codes { Key::space, Key::escape, Key::enter, Key::tab, Key::backspace, Key::deleteForward, Key::insert,
+                             Key::up, Key::down, Key::left, Key::right, Key::pageUp, Key::pageDown, Key::home, Key::end,
+                             Key::play, Key::stop, Key::fastForward, Key::rewind,
+                             Key::numberPadAdd, Key::numberPadSubtract, Key::numberPadMultiply, Key::numberPadDivide,
+                             Key::numberPadSeparator, Key::numberPadDecimalPoint, Key::numberPadEquals, Key::numberPadDelete };
+    for (int i = 0; i < 35; ++i) codes.push_back (Key::F1 + i);
+    for (int i = 0; i < 10; ++i) codes.push_back (Key::numberPad0 + i);
+    for (char c = 'A'; c <= 'Z'; ++c) codes.push_back (c);
+    for (char c = '0'; c <= '9'; ++c) codes.push_back (c);
+    for (char c : std::string ("[];',.=-`\\")) codes.push_back (c);
+    int checked = 0;
+    for (int code : codes)
+        for (int m : { 0, (int) Modifiers::shift, (int) Modifiers::command, (int) Modifiers::alt,
+                       (int) (Modifiers::command | Modifiers::shift), (int) (Modifiers::ctrl | Modifiers::alt | Modifiers::shift) })
+        {
+            const Key k (code, Modifiers (m));
+            const auto back = Key::fromDescription (k.description());
+            // As JUCE reads it: "numpad delete" has "delete" in it, which is found first.
+            if (code == Key::numberPadDelete) { CHECK (back.code() == Key::deleteForward); continue; }
+            if (! (back.code() == code && back.modifiers() == k.modifiers()))
+                std::printf ("    %s read back as %d, %d\n", k.description().toRawUTF8(), back.code(), back.modifiers().flags);
+            CHECK (back.code() == code && back.modifiers() == k.modifiers());
+            ++checked;
+        }
+    CHECK (checked > 600);
+    // JUCE's other names for the modifiers.
+    CHECK (Key::fromDescription ("Ctrl+Shift+T") == Key ('T', Modifiers (Modifiers::ctrl | Modifiers::shift)));
+    CHECK (Key::fromDescription ("cmd + option + F12") == Key (Key::F1 + 11, Modifiers (Modifiers::command | Modifiers::alt)));
+}
+
+TEST ("ui (0197, layer 2): a key matches as JUCE's does: letters whatever their case, a typed character only if both have one")
+{
+    CHECK (Key ('a') == Key ('A'));
+    CHECK (Key ('a', {}, U'a') == Key ('A'));
+    CHECK (Key ('a', {}, U'a') != Key ('A', {}, U'A'));
+    CHECK (Key ('S', Modifiers (Modifiers::command)) != Key ('S'));
+    CHECK (Key (Key::space) == Key::space);
+    CHECK (! (Key (Key::space, Modifiers (Modifiers::shift)) == Key::space));
+    CHECK (Key (Key::F1) != Key (Key::F1 + 1));
+}
+
+namespace
+{
+struct Told : Peer
+{
+    std::vector<std::string> log;
+    void placed() override { log.push_back ("bounds"); }
+    void shown() override { log.push_back ("visible"); }
+    void redraw (draw::Rect r) override { log.push_back ("repaint " + std::to_string ((int) r.w) + "x" + std::to_string ((int) r.h)); }
+    void childAdded (View& v, int i) override { log.push_back ("add " + v.title().toStdString() + " at " + std::to_string (i)); }
+    void childRemoved (View& v) override { log.push_back ("remove " + v.title().toStdString()); }
+    void giveKeys() override { log.push_back ("keys"); keys = true; }
+    bool holdsKeys() const override { return keys; }
+    void described() override { log.push_back ("described"); }
+    bool keys = false;
+};
+
+struct Sized : View
+{
+    int resizes = 0;
+    void resized() override { ++resizes; }
+};
+}
+
+TEST ("ui (0197, layer 2): a view tells its carrier what changed, and keeps its children in order")
+{
+    Told told;
+    Sized root;
+    root.setPeer (&told);
+    root.setBounds (0, 0, 200, 100);
+    root.setBounds (10, 0, 200, 100);   // moved, not resized
+    CHECK_EQ (root.resizes, 1);
+    View a, b, c;
+    a.describe (Role::button, "A");
+    b.describe (Role::button, "B");
+    c.describe (Role::slider, "C");
+    root.add (a);
+    root.add (b);
+    root.add (c, 0);
+    CHECK (root.children().size() == 3 && root.children()[0] == &c && root.children()[2] == &b);
+    CHECK (a.parent() == &root);
+    root.repaint();
+    root.takeKeys();
+    CHECK (root.hasKeys());
+    root.remove (a);
+    CHECK (a.parent() == nullptr && root.children().size() == 2);
+    root.describe (Role::group, "Root");
+    root.describe (Role::group, "Root");   // the same: nothing told
+    root.setVisible (false);
+    const std::vector<std::string> expected { "bounds", "bounds", "add A at 0", "add B at 1", "add C at 0",
+                                              "repaint 200x100", "keys", "remove A", "described", "visible" };
+    CHECK (told.log == expected);
+    {
+        View d;
+        root.add (d);
+    }   // gone: taken out of its parent
+    CHECK (root.children().size() == 2);
+}
+
+TEST ("ui (0197, layer 2): a right-click opens a menu, and on the Mac a Ctrl-click too")
+{
+    CHECK (Modifiers (Modifiers::rightButton).isPopupMenu());
+    CHECK (! Modifiers (Modifiers::leftButton).isPopupMenu());
+   #if defined (__APPLE__)
+    CHECK (Modifiers (Modifiers::leftButton | Modifiers::ctrl).isPopupMenu());
+   #else
+    CHECK (! Modifiers (Modifiers::leftButton | Modifiers::ctrl).isPopupMenu());
+   #endif
+}

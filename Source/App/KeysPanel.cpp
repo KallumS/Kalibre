@@ -1,4 +1,5 @@
 #include "KeysPanel.h"
+#include "UiJuce.h"
 #include "OwnTypes.h"
 
 namespace kal
@@ -38,7 +39,7 @@ void KeysPanel::paintListBoxItem (int row, Graphics& g, int w, int h, bool selec
     if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
     g.setColour (theme::text);
     g.setFont (theme::font());
-    g.drawText (c.name, 8, 0, w - 90, h, Justification::centredLeft, true);
+    g.drawText (toJuce (c.name), 8, 0, w - 90, h, Justification::centredLeft, true);
     g.setColour (row == capturing ? theme::text : theme::textSecondary);
     const auto key = row == capturing ? kf::String ("Press a key") + ui::u8 ("\xe2\x80\xa6") : keys.textFor (c.id);
     g.drawText (key.isEmpty() ? ui::u8 ("\xe2\x80\x94") : toJuce (key), w - 88, 0, 80, h, Justification::centredRight, false);
@@ -58,7 +59,7 @@ bool KeysPanel::keyPressed (const KeyPress& k)
     capturing = -1;
     if (k.getKeyCode() == KeyPress::escapeKey) { refresh(); return true; }
     if (k.getKeyCode() == KeyPress::deleteKey || k.getKeyCode() == KeyPress::backspaceKey) keys.set (id, {});
-    else keys.set (id, KeyPress (k.getKeyCode(), k.getModifiers().withoutMouseButtons(), 0));
+    else keys.set (id, uikf::toKf (k).withoutCharacter());
     refresh();
     return true;
 }

@@ -2178,7 +2178,7 @@ void Arrange::clipMenu (Id id)
     {
         PopupMenu::Item join ("Join");
         join.setEnabled (c.selectedClips.size() > 1).setAction ([this] { c.join (c.selectedClips); });
-        join.shortcutKeyDescription = c.keys.textFor ("join");
+        join.shortcutKeyDescription = toJuce (c.keys.textFor ("join"));
         m.addItem (join);
     }
     m.addItem ("Split at Cursor", clip->start < c.cursor && clip->end() > c.cursor, false, [this] { c.splitAtCursor(); });

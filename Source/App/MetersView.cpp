@@ -11,7 +11,8 @@ using namespace juce;
 
 MetersView::MetersView (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Meters");
+    describe (kf::ui::Role::none, "Meters");
+    setVisible (false);   // as a JUCE Component begins: the lower zone shows it
 }
 
 void MetersView::timerCallback()
@@ -75,10 +76,8 @@ void MetersView::panel (Pen& g, Rectangle<float> r, const juce::String& title)
     g.drawText (title, r.reduced (8, 4).removeFromTop (16), Justification::topLeft, false);
 }
 
-void MetersView::paint (Graphics& graphics)
+void MetersView::paint (kf::draw::Canvas& canvas)
 {
-    if (card.paint (graphics, *this, [this] (Pen& g) { draw (g); })) return;
-    JuceCanvas canvas (graphics);
     Pen g (canvas);
     draw (g);
 }
@@ -86,7 +85,7 @@ void MetersView::paint (Graphics& graphics)
 void MetersView::draw (Pen& g)
 {
     g.fillAll (theme::sunken);
-    auto r = getLocalBounds().toFloat().reduced (8);
+    auto r = Rectangle<float> (0, 0, (float) getWidth(), (float) getHeight()).reduced (8);
     auto top = r.removeFromTop (r.getHeight() * 0.55f);
     drawSpectrum (g, top.removeFromLeft (top.getWidth() * 0.62f));
     top.removeFromLeft (8);

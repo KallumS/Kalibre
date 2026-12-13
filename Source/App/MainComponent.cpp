@@ -1,5 +1,6 @@
 #include "MainComponent.h"
 #include "DrawJuce.h"
+#include "UiJuce.h"
 #include "OwnTypes.h"
 #include "Folders.h"
 #include "FilePanels.h"
@@ -442,7 +443,7 @@ bool MainComponent::keyPressed (const KeyPress& k)
         if ((ch == '-' || k.getKeyCode() == '-' || k.getKeyCode() == KeyPress::numberPadSubtract) && c.stepRest()) return true;
     }
     // Every key is the user's to change (decision 0045), in Help > Keys...
-    return c.keys.handle (KeyPress (k.getKeyCode(), k.getModifiers().withoutMouseButtons(), 0));
+    return c.keys.handle (uikf::toKf (k).withoutCharacter());
 }
 
 juce::File MainComponent::workspacesFolder() const
@@ -516,19 +517,19 @@ void MainComponent::importFiles()
 
 void MainComponent::registerKeys()
 {
-    using K = KeyPress;
-    const auto cmd = ModifierKeys::commandModifier, shift = ModifierKeys::shiftModifier;
+    using K = kf::ui::Key;   // Kalibre's own keys (0197)
+    const int cmd = kf::ui::Modifiers::command, shift = kf::ui::Modifiers::shift;
     auto& keys = c.keys;
     auto zone = [this] (ZoneTab t) { return [this, t] { c.zoneTab = t; shownZoneTab = t; showLowerZone(); c.viewChanged(); }; };
-    keys.add ("play", "Play or Stop", K (K::spaceKey), [this] { c.togglePlay(); });
-    keys.add ("start", "Go to the Start", K (K::returnKey), [this] { c.goToStart(); });
-    keys.add ("end", "Go to the End", K (K::endKey), [this] { c.goToEnd(); });
-    keys.add ("stopStart", "Stop and Go to the Start", K (K::homeKey), [this] { c.stopAndGoToStart(); });
+    keys.add ("play", "Play or Stop", K (K::space), [this] { c.togglePlay(); });
+    keys.add ("start", "Go to the Start", K (K::enter), [this] { c.goToStart(); });
+    keys.add ("end", "Go to the End", K (K::end), [this] { c.goToEnd(); });
+    keys.add ("stopStart", "Stop and Go to the Start", K (K::home), [this] { c.stopAndGoToStart(); });
     keys.add ("record", "Record", K ('r'), [this] { c.record(); });
     keys.add ("loop", "Loop", K ('l'), [this] { c.toggleLoop(); });
-    keys.add ("dismiss", "Let Go of the Choice", K (K::escapeKey), [this] { c.selectedNotes.clear(); c.selectedClips.clear(); c.range = {}; c.dismiss(); });
-    keys.add ("delete", "Delete", K (K::backspaceKey), [this] { c.deleteSelection(); });
-    keys.add ("delete2", "Delete (Forward)", K (K::deleteKey), [this] { c.deleteSelection(); });
+    keys.add ("dismiss", "Let Go of the Choice", K (K::escape), [this] { c.selectedNotes.clear(); c.selectedClips.clear(); c.range = {}; c.dismiss(); });
+    keys.add ("delete", "Delete", K (K::backspace), [this] { c.deleteSelection(); });
+    keys.add ("delete2", "Delete (Forward)", K (K::deleteForward), [this] { c.deleteSelection(); });
     keys.add ("undo", "Undo", K ('z', cmd, 0), [this] { c.undo(); });
     keys.add ("redo", "Redo", K ('z', cmd | shift, 0), [this] { c.redo(); });
     // Linux's Quit, as its programs have it (0139); the Mac's is the system's, Windows' Alt+F4.

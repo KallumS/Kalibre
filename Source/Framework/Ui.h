@@ -1,0 +1,266 @@
+/*
+    kf::ui - Kalibre's own views: keys, the mouse, and a view's place, its
+    children, its drawing and what a screen reader says of it (stage 5b,
+    layer 2, decision 0197). docs/framework/ui.md explains it in full.
+
+    A View is carried by a Peer: JUCE's Component today (Source/App/UiJuce.h,
+    JuceView), Kalibre's own window later (layer 6). The view doesn't know
+    which: it asks its peer to draw it again, to take the keys, and is told of
+    the mouse and keys in Kalibre's own types, Key and Mouse.
+
+    Key keeps JUCE's text for a key ("command + shift + Z", "cursor left",
+    "F5", "numpad 3"), written and read as JUCE's KeyPress writes and reads
+    it, so the keys the musician chose (Keys.json) read the same; and it
+    matches another key as JUCE's does (letters whatever their case, a
+    character typed matching a key with none). Its codes are Kalibre's own,
+    the same on every system; the bridge turns JUCE's into them.
+
+    No JUCE. The message thread only.
+*/
+
+#pragma once
+
+#include "Draw.h"
+#include "Text.h"
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <vector>
+
+namespace kf::ui
+{
+// The modifier keys and mouse buttons down, as JUCE's ModifierKeys' flags (so
+// they turn into each other unchanged). `command` is the Mac's Command key;
+// on Windows and Linux it is Ctrl, as JUCE has it.
+struct Modifiers
+{
+    enum : int
+    {
+        none = 0, shift = 1, ctrl = 2, alt = 4,
+        leftButton = 16, rightButton = 32, middleButton = 64, back = 128, forward = 256,
+       #if defined (__APPLE__)
+        command = 8,
+       #else
+        command = ctrl,
+       #endif
+        allKeys = shift | ctrl | alt | command,
+        allButtons = leftButton | rightButton | middleButton | back | forward,
+    };
+    int flags = 0;
+
+    constexpr Modifiers() = default;
+    constexpr Modifiers (int f) : flags (f) {}   // from the flags, as JUCE's ModifierKeys
+    bool isShiftDown() const { return (flags & shift) != 0; }
+    bool isCtrlDown() const { return (flags & ctrl) != 0; }
+    bool isAltDown() const { return (flags & alt) != 0; }
+    bool isCommandDown() const { return (flags & command) != 0; }
+    bool isAnyKeyDown() const { return (flags & allKeys) != 0; }
+    bool isAnyButtonDown() const { return (flags & allButtons) != 0; }
+    bool isLeftButtonDown() const { return (flags & leftButton) != 0; }
+    bool isRightButtonDown() const { return (flags & rightButton) != 0; }
+    bool isMiddleButtonDown() const { return (flags & middleButton) != 0; }
+    // A right-click, or on the Mac a Ctrl-click too: what opens a menu.
+    bool isPopupMenu() const;
+    Modifiers withoutButtons() const { return Modifiers (flags & ~allButtons); }
+    Modifiers withOnlyButtons() const { return Modifiers (flags & allButtons); }
+    bool operator== (const Modifiers&) const = default;
+};
+
+// A key pressed, with the modifiers held and the character it typed (if any).
+class Key
+{
+public:
+    // Kalibre's codes for the keys that type nothing. A key that types a
+    // character has that character as its code (a letter in upper case).
+    enum : int
+    {
+        space = ' ', escape = 0x1b, enter = 0x0d, tab = 9, backspace = 8, deleteForward = 0x7f,
+        named = 0x110000,   // past Unicode: these are no character
+        insert = named, up, down, left, right, pageUp, pageDown, home, end,
+        play, stop, fastForward, rewind,
+        F1 = named + 0x100,   // F1 to F35, one after another
+        numberPad0 = named + 0x200,   // to numberPad9
+        numberPadAdd = numberPad0 + 10, numberPadSubtract, numberPadMultiply, numberPadDivide,
+        numberPadSeparator, numberPadDecimalPoint, numberPadEquals, numberPadDelete,
+    };
+
+    Key() = default;
+    explicit Key (int code, Modifiers m = {}, char32_t character = 0) : keyCode (code), mods (m), text (character) {}
+
+    int code() const { return keyCode; }
+    Modifiers modifiers() const { return mods; }
+    char32_t character() const { return text; }
+    bool isValid() const { return keyCode != 0; }
+    Key withoutCharacter() const { return Key (keyCode, mods.withoutButtons(), 0); }
+
+    // As JUCE's KeyPress::operator==: the same modifiers; the same character,
+    // or one of them without; the same code, or letters whatever their case.
+    bool operator== (const Key&) const;
+    bool operator!= (const Key& other) const { return ! (*this == other); }
+    // A key with no modifiers held.
+    bool operator== (int otherCode) const { return keyCode == otherCode && ! mods.isAnyKeyDown(); }
+
+    // JUCE's text for it ("ctrl + shift + Z", "cursor up", "spacebar", "F5",
+    // "numpad 3"), as JUCE's KeyPress::getTextDescription writes it on this
+    // system ("option + command + " on the Mac, "alt + " elsewhere).
+    String description() const;
+    // Read back, as JUCE's KeyPress::createFromDescription reads it.
+    static Key fromDescription (const String&);
+
+private:
+    int keyCode = 0;
+    Modifiers mods;
+    char32_t text = 0;
+};
+
+// The mouse, as a view is told of it: where, in the view's own place, and what's held.
+struct Mouse
+{
+    draw::Point position;          // in the view, from its top left
+    draw::Point screenPosition;    // on the screen
+    draw::Point downPosition;      // where the button went down, in the view
+    Modifiers mods;
+    int clicks = 1;                // 2 for a double-click's second
+    double time = 0;               // seconds, the system's clock
+    double downTime = 0;
+    bool movedSinceDown = false;   // dragged further than a click's few pixels
+    enum class Source { mouse, touch, pen } source = Source::mouse;
+    float pressure = 0;            // a pen's, 0 to 1; 0 when not known
+
+    float x() const { return position.x; }
+    float y() const { return position.y; }
+    draw::Point offsetFromDown() const { return { position.x - downPosition.x, position.y - downPosition.y }; }
+    bool isPopupMenu() const { return mods.isPopupMenu(); }
+};
+
+// A wheel or a trackpad's swipe.
+struct Wheel
+{
+    float deltaX = 0, deltaY = 0;   // as JUCE's MouseWheelDetails: about 1 for a notch's worth
+    bool reversed = false;          // the system's "natural" scrolling
+    bool smooth = false;            // a trackpad's, not a wheel's notches
+    bool inertial = false;          // still moving after the fingers left
+};
+
+// What a screen reader calls a view.
+enum class Role
+{
+    none,           // nothing to say: a picture, a box of other things
+    group, button, toggle, radio, slider, comboBox, text, textBox, list, listItem,
+    tree, treeItem, table, scrollBar, menu, menuItem, image, window, dialog, label,
+};
+
+class View;
+
+// What carries a view on screen: JUCE's Component today, Kalibre's window later.
+class Peer
+{
+public:
+    virtual ~Peer() = default;
+    // Named apart from a view's own (and JUCE's Component's), so one class can be both.
+    virtual void placed() = 0;                          // its bounds changed
+    virtual void shown() = 0;                           // shown or hidden
+    virtual void redraw (draw::Rect) = 0;
+    virtual void childAdded (View&, int index) = 0;
+    virtual void childRemoved (View&) = 0;
+    virtual void giveKeys() = 0;
+    virtual bool holdsKeys() const = 0;
+    virtual void described() {}                         // its role, title or help changed
+    virtual void flagsChanged() {}                      // opaque, wants keys, takes the mouse
+};
+
+class View
+{
+public:
+    View();
+    virtual ~View();
+    View (const View&) = delete;
+    View& operator= (const View&) = delete;
+
+    // Its place in its parent, in points.
+    void setBounds (draw::Rect);
+    void setBounds (float x, float y, float w, float h) { setBounds (draw::Rect { x, y, w, h }); }
+    draw::Rect bounds() const { return box; }
+    draw::Rect localBounds() const { return { 0, 0, box.w, box.h }; }
+    // JUCE's names, and JUCE's whole points, so a view's code moves across unchanged.
+    int getWidth() const { return (int) box.w; }
+    int getHeight() const { return (int) box.h; }
+    void setSize (int w, int h) { setBounds (draw::Rect { box.x, box.y, (float) w, (float) h }); }
+
+    void setVisible (bool);
+    bool isVisible() const { return visible; }
+    // Every point of it drawn, nothing behind seen through.
+    void setOpaque (bool o) { opaque = o; if (carrier != nullptr) carrier->flagsChanged(); }
+    bool isOpaque() const { return opaque; }
+    // Takes the keys when clicked, and Tab comes to it.
+    void setWantsKeys (bool w) { wantsKeys = w; if (carrier != nullptr) carrier->flagsChanged(); }
+    bool getWantsKeys() const { return wantsKeys; }
+    // Mouse over it goes to it (and its children), or passes through to what's behind.
+    void setTakesMouse (bool self, bool children)
+    {
+        mouseSelf = self;
+        mouseChildren = children;
+        if (carrier != nullptr) carrier->flagsChanged();
+    }
+    bool takesMouse() const { return mouseSelf; }
+    bool childrenTakeMouse() const { return mouseChildren; }
+
+    void add (View&, int index = -1);   // a child, in front of those before it
+    void remove (View&);
+    View* parent() const { return up; }
+    const std::vector<View*>& children() const { return kids; }
+
+    // Drawn again, soon, on the message thread: all of it, or a part.
+    void repaint();
+    void repaint (draw::Rect);
+    void takeKeys();
+    bool hasKeys() const;
+
+    // What a screen reader says: its role, its name, and more if it helps.
+    void describe (Role r, const String& title, const String& help = {});
+    Role role() const { return what; }
+    const String& title() const { return name; }
+    const String& help() const { return more; }
+
+    // Drawn, onto any canvas: the view's own place, its top left at 0, 0.
+    virtual void paint (draw::Canvas&) {}
+    // What's drawn over its children.
+    virtual void paintOver (draw::Canvas&) {}
+    virtual void resized() {}
+    virtual void visibilityChanged() {}
+
+    virtual void mouseMove (const Mouse&) {}
+    virtual void mouseEnter (const Mouse&) {}
+    virtual void mouseExit (const Mouse&) {}
+    virtual void mouseDown (const Mouse&) {}
+    virtual void mouseDrag (const Mouse&) {}
+    virtual void mouseUp (const Mouse&) {}
+    virtual void mouseDoubleClick (const Mouse&) {}
+    virtual void mouseWheel (const Mouse&, const Wheel&) {}
+    // True if the key was this view's; false passes it to the parent.
+    virtual bool keyPressed (const Key&) { return false; }
+    virtual void keysGained() {}
+    virtual void keysLost() {}
+    // What a screen reader's "press" does (a button's click); false if nothing.
+    virtual bool activate() { return false; }
+
+    // Whether a point (in its own place) is part of it, for the mouse.
+    virtual bool hitTest (draw::Point p) const { return p.x >= 0 && p.y >= 0 && p.x < box.w && p.y < box.h; }
+
+    // The carrier. Set by whoever puts the view on screen; a child's is made
+    // by its parent's peer when it's added.
+    Peer* peer() const { return carrier; }
+    void setPeer (Peer* p) { carrier = p; }
+
+private:
+    draw::Rect box;
+    bool visible = true, opaque = false, wantsKeys = false, mouseSelf = true, mouseChildren = true;
+    View* up = nullptr;
+    std::vector<View*> kids;
+    Peer* carrier = nullptr;
+    Role what = Role::none;
+    String name, more;
+};
+
+} // namespace kf::ui

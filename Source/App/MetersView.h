@@ -15,19 +15,22 @@
 
 #include "DrawJuce.h"
 #include "Controller.h"
+#include "Messages.h"
 #include "Theme.h"
+#include "Ui.h"
 
 namespace kal
 {
 
-class MetersView : public juce::Component, private juce::Timer
+// Kalibre's own view (kf::ui, 0197, layer 2): on screen in a uikf::JuceView
+// (LowerZone's Carried<MetersView>), on the graphics card when it's quicker.
+class MetersView : public kf::ui::View, private kf::Timer
 {
 public:
     explicit MetersView (Controller&);
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     // What paint draws, onto any canvas (kf::draw, 0196).
     void draw (Pen&);
-    CardDrawing card;   // on the graphics card, when it's on (0196)
     void visibilityChanged() override { if (isVisible()) startTimerHz (30); else stopTimer(); }
 
 private:

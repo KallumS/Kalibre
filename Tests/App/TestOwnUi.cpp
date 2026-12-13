@@ -51,12 +51,15 @@ void walk (AccessibilityHandler& h, ReaderView& v, int depth = 0)
     {
         ++v.controls;
         ++v.byRole[role];
+        if (std::getenv ("KALIBRE_UI_LIST") != nullptr)
+            std::printf ("      %s \"%s\" in %s\n", role.toRawUTF8(), h.getTitle().toRawUTF8(),
+                         typeid (*h.getComponent().getParentComponent()).name());
         if (h.getTitle().trim().isNotEmpty()) ++v.named;
         else
         {
             ++v.unnamedByRole[role];
-            v.unnamed.add (role + " in " + h.getComponent().getParentComponent()->getComponentID()
-                           + " " + String (typeid (*h.getComponent().getParentComponent()).name()));
+            auto& parent = *h.getComponent().getParentComponent();
+            v.unnamed.add (role + " in " + parent.getComponentID() + " " + String (typeid (parent).name()));
         }
     }
     if (depth < 40)
@@ -77,6 +80,11 @@ TEST ("ui (0197, layer 1): a screen reader finds the window's controls, and can 
         c.refresh();
         MainComponent w (c);
         w.setSize (1600, 1000);
+        // The same window every time, whatever an earlier test left in the settings:
+        // the browser on its Plug-ins tab, the lower zone on Devices.
+        w.showBrowser (Browser::Tab::Plugins);
+        c.zoneTab = ZoneTab::Devices;
+        c.viewChanged();
         // JUCE gives a view's screen-reader side only once it's in a window on screen.
         w.addToDesktop (ComponentPeer::windowAppearsOnTaskbar);
         w.setVisible (true);
@@ -89,13 +97,188 @@ TEST ("ui (0197, layer 1): a screen reader finds the window's controls, and can 
         std::printf ("    %d elements; %d controls, %d with a name a screen reader says\n    %s\n", v.all, v.controls, v.named,
                      roles.dropLastCharacters (2).toRawUTF8());
         for (int i = 0; i < jmin (12, v.unnamed.size()); ++i) std::printf ("    unnamed: %s\n", v.unnamed[i].toRawUTF8());
-        // JUCE's, counted on 13 December (layer 1), the demo song: 98 elements, 72
-        // controls (50 buttons, 11 radio buttons, 8 text boxes, a list, 2 scroll
-        // bars), 70 named: only the arrangement's two scroll bars weren't. Kalibre's
+        // JUCE's, counted on 13 December (layer 1), the demo song: 100 elements, 74
+        // controls (52 buttons, 11 radio buttons, 8 text boxes, a list, 2 scroll
+        // bars), 72 named: only the arrangement's two scroll bars weren't. Kalibre's
         // own is held to as many controls and no more unnamed.
-        CHECK (v.controls >= 72);
+        CHECK (v.controls >= 74);
         CHECK (v.controls - v.named <= 2);
         w.removeFromDesktop();
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+// ---- Layer 2: kf::ui's keys and views, against JUCE's ----
+
+#include "UiJuce.h"
+
+TEST ("ui (0197, layer 2): every key is written and read as JUCE's KeyPress writes and reads it, and matches as it does")
+{
+    std::vector<int> codes { KeyPress::spaceKey, KeyPress::escapeKey, KeyPress::returnKey, KeyPress::tabKey, KeyPress::deleteKey,
+                             KeyPress::backspaceKey, KeyPress::insertKey, KeyPress::upKey, KeyPress::downKey, KeyPress::leftKey,
+                             KeyPress::rightKey, KeyPress::pageUpKey, KeyPress::pageDownKey, KeyPress::homeKey, KeyPress::endKey,
+                             KeyPress::playKey, KeyPress::stopKey, KeyPress::fastForwardKey, KeyPress::rewindKey,
+                             KeyPress::numberPadAdd, KeyPress::numberPadSubtract, KeyPress::numberPadMultiply, KeyPress::numberPadDivide,
+                             KeyPress::numberPadSeparator, KeyPress::numberPadDecimalPoint, KeyPress::numberPadEquals, KeyPress::numberPadDelete };
+    for (int i = 0; i < 16; ++i) codes.push_back (KeyPress::F1Key + i);
+    for (int i = 0; i < 8; ++i) codes.push_back (KeyPress::F17Key + i);
+    for (int i = 0; i < 11; ++i) codes.push_back (KeyPress::F25Key + i);
+    for (int i = 0; i < 10; ++i) codes.push_back (KeyPress::numberPad0 + i);
+    for (int c = 33; c < 127; ++c) codes.push_back (c);
+    const int mods[] = { 0, ModifierKeys::shiftModifier, ModifierKeys::commandModifier, ModifierKeys::altModifier, ModifierKeys::ctrlModifier,
+                         ModifierKeys::commandModifier | ModifierKeys::shiftModifier,
+                         ModifierKeys::ctrlModifier | ModifierKeys::altModifier | ModifierKeys::shiftModifier };
+    int checked = 0, differ = 0;
+    for (int code : codes)
+        for (int m : mods)
+            for (juce_wchar typed : { (juce_wchar) 0, (juce_wchar) '/' })
+            {
+                const KeyPress juce (code, ModifierKeys (m), typed);
+                const auto own = uikf::toKf (juce);
+                const auto text = juce.getTextDescription();
+                const auto ownText = own.description();
+                const auto back = KeyPress::createFromDescription (text);
+                const auto ownBack = uikf::toJuce (kf::ui::Key::fromDescription (ownText));
+                const bool same = ownText == kf::String (text.toStdString())
+                               && ownBack.getKeyCode() == back.getKeyCode()
+                               && ownBack.getModifiers() == back.getModifiers()
+                               && uikf::toJuce (own) == juce;
+                if (! same && ++differ <= 8)
+                    std::printf ("    %s: JUCE's \"%s\" -> %d %d, Kalibre's \"%s\" -> %d %d\n", text.toRawUTF8(), text.toRawUTF8(),
+                                 back.getKeyCode(), back.getModifiers().getRawFlags(), ownText.toRawUTF8(), ownBack.getKeyCode(),
+                                 ownBack.getModifiers().getRawFlags());
+                ++checked;
+            }
+    std::printf ("    %d keys written and read, %d differ from JUCE's\n", checked, differ);
+    CHECK (checked > 2000);
+    CHECK_EQ (differ, 0);
+
+    // Matching: Kalibre's answer is JUCE's, for pairs of keys alike and not.
+    const KeyPress pairs[][2] = {
+        { KeyPress ('a'), KeyPress ('A') }, { KeyPress ('a', {}, 'a'), KeyPress ('A', {}, 'A') }, { KeyPress ('a', {}, 'a'), KeyPress ('A') },
+        { KeyPress ('S', ModifierKeys::commandModifier, 0), KeyPress ('S') }, { KeyPress (KeyPress::F1Key), KeyPress (KeyPress::F2Key) },
+        { KeyPress (KeyPress::spaceKey, ModifierKeys::shiftModifier, 0), KeyPress (KeyPress::spaceKey, ModifierKeys::shiftModifier, ' ') },
+    };
+    for (auto& p : pairs)
+        CHECK ((uikf::toKf (p[0]) == uikf::toKf (p[1])) == (p[0] == p[1]));
+}
+
+namespace
+{
+struct Clicked : kf::ui::View
+{
+    int downs = 0, ups = 0, keys = 0, presses = 0, paints = 0;
+    kf::ui::Mouse last;
+    void mouseDown (const kf::ui::Mouse& m) override { ++downs; last = m; }
+    void mouseUp (const kf::ui::Mouse& m) override { ++ups; last = m; }
+    bool keyPressed (const kf::ui::Key& k) override { ++keys; return k == kf::ui::Key::space; }
+    bool activate() override { ++presses; return true; }
+    void paint (kf::draw::Canvas& c) override
+    {
+        ++paints;
+        c.setColour (kf::draw::Colour (0xff336699));
+        c.fillAll();
+    }
+};
+}
+
+TEST ("ui (0197, layer 2): a Kalibre view carried by JUCE is placed, drawn, clicked, given keys and named as a JUCE one is")
+{
+    kf::ui::View root;
+    Clicked button;
+    root.setBounds (0, 0, 300, 200);
+    button.setBounds (20, 30, 80, 24);
+    button.setWantsKeys (true);
+    button.describe (kf::ui::Role::button, "Play", "Starts the song");
+    root.add (button);
+    uikf::JuceView carrier (root);
+    auto* b = carrier.carrierOf (button);
+    CHECK (b != nullptr);
+    if (b == nullptr) return;
+    CHECK (b->getBounds() == Rectangle<int> (20, 30, 80, 24));
+    CHECK (b->getWantsKeyboardFocus());
+    // The view moved: its carrier too. JUCE moved the carrier: the view too.
+    button.setBounds (25, 30, 80, 24);
+    CHECK_EQ (b->getX(), 25);
+    b->setBounds (40, 50, 60, 20);
+    CHECK (button.bounds() == (kf::draw::Rect { 40, 50, 60, 20 }));
+    // Drawn as it draws.
+    const auto picture = carrier.createComponentSnapshot (carrier.getLocalBounds(), true, 1.0f);
+    CHECK (button.paints >= 1);
+    CHECK (picture.getPixelAt (45, 55) == Colour (0xff336699));
+    CHECK (picture.getPixelAt (10, 10).getAlpha() == 0);
+    // A click, in the view's own place.
+    auto source = Desktop::getInstance().getMainMouseSource();
+    const MouseEvent down (source, { 5.0f, 6.0f }, ModifierKeys (ModifierKeys::leftButtonModifier), 0, 0, 0, 0, 0, b, b,
+                           Time::getCurrentTime(), { 5.0f, 6.0f }, Time::getCurrentTime(), 1, false);
+    b->mouseDown (down);
+    CHECK_EQ (button.downs, 1);
+    CHECK (button.last.position == (kf::draw::Point { 5.0f, 6.0f }) && button.last.mods.isLeftButtonDown() && ! button.last.isPopupMenu());
+    CHECK (b->keyPressed (KeyPress (KeyPress::spaceKey)));
+    CHECK (! b->keyPressed (KeyPress ('x')));
+    CHECK_EQ (button.keys, 2);
+    // What a screen reader is told, and its press (JUCE tells it only of what's on screen).
+    carrier.addToDesktop (0);
+    carrier.setVisible (true);
+    auto* h = b->getAccessibilityHandler();
+    CHECK (h != nullptr);
+    if (h != nullptr)
+    {
+        CHECK (h->getRole() == AccessibilityRole::button);
+        CHECK_EQ (h->getTitle(), String ("Play"));
+        CHECK_EQ (h->getHelp(), String ("Starts the song"));
+        CHECK (h->getActions().invoke (AccessibilityActionType::press));
+        CHECK_EQ (button.presses, 1);
+    }
+    button.describe (kf::ui::Role::toggle, "Loop");
+    h = b->getAccessibilityHandler();
+    CHECK (h != nullptr && h->getRole() == AccessibilityRole::toggleButton && h->getTitle() == "Loop");
+    // Taken out: its carrier goes.
+    root.remove (button);
+    CHECK (carrier.carrierOf (button) == nullptr && carrier.getNumChildComponents() == 0);
+}
+
+#include "Folders.h"
+#include "Keys.h"
+
+TEST ("ui (0197, layer 2): the keys the musician chose are kept in Keys.json as JUCE kept them, and read back the same")
+{
+    auto folder = kf::folders::support().getChildFile ("keys-0197");   // under KALIBRE_FOLDERS in tests
+    folder.deleteRecursively();
+    Keys keys;
+    const int cmd = kf::ui::Modifiers::command, shift = kf::ui::Modifiers::shift;
+    keys.add ("play", "Play or Stop", kf::ui::Key (kf::ui::Key::space), [] {});
+    keys.add ("undo", "Undo", kf::ui::Key ('z', cmd), [] {});
+    keys.add ("mixer", "Mixer", kf::ui::Key ('x'), [] {});
+    keys.add ("left", "Left", kf::ui::Key (kf::ui::Key::left, shift), [] {});
+    keys.file = folder.getChildFile ("Keys.json");
+    keys.set ("mixer", kf::ui::Key ('m'));
+    keys.set ("left", kf::ui::Key (kf::ui::Key::F1 + 4, cmd | shift));
+    keys.set ("play", {});
+    // JUCE's way, as Keys was before: a DynamicObject of descriptions through JSON::toString.
+    DynamicObject::Ptr o = new DynamicObject();
+    o->setProperty ("play", String());
+    o->setProperty ("mixer", KeyPress ('m').getTextDescription());
+    o->setProperty ("left", KeyPress (KeyPress::F5Key, ModifierKeys (ModifierKeys::commandModifier | ModifierKeys::shiftModifier), 0).getTextDescription());
+    const auto juceText = JSON::toString (var (o.get()));
+    const auto written = keys.file.loadFileAsString();
+    std::printf ("    %s\n", written.replace ("\n", " ").toRawUTF8());
+    CHECK_EQ (String (written.toStdString()), juceText);
+    // Read back, and a file JUCE wrote with its other spellings.
+    Keys again;
+    again.add ("play", "Play or Stop", kf::ui::Key (kf::ui::Key::space), [] {});
+    again.add ("undo", "Undo", kf::ui::Key ('z', cmd), [] {});
+    again.add ("mixer", "Mixer", kf::ui::Key ('x'), [] {});
+    again.add ("left", "Left", kf::ui::Key (kf::ui::Key::left, shift), [] {});
+    again.file = keys.file;
+    again.load();
+    CHECK (! again.keyFor ("play").isValid());
+    CHECK (again.keyFor ("undo") == kf::ui::Key ('Z', cmd));
+    CHECK (again.keyFor ("mixer") == uikf::toKf (KeyPress ('m')));
+    CHECK (uikf::toJuce (again.keyFor ("left")) == KeyPress::createFromDescription (o->getProperty ("left").toString()));
+    folder.getChildFile ("Keys.json").replaceWithText ("{\"undo\": \"Cmd+Option+U\", \"mixer\": \"shift + cursor up\"}");
+    again.load();
+    CHECK (uikf::toJuce (again.keyFor ("undo")) == KeyPress::createFromDescription ("Cmd+Option+U"));
+    CHECK (uikf::toJuce (again.keyFor ("mixer")) == KeyPress::createFromDescription ("shift + cursor up"));
+    folder.deleteRecursively();
 }
