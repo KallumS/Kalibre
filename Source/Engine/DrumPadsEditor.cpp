@@ -8,6 +8,7 @@
 #include "PluginMenu.h"
 #include "Theme.h"
 #include "UiJuce.h"
+#include "OwnTypes.h"
 
 namespace kal
 {
@@ -232,10 +233,9 @@ public:
 
     void chooseFile (int pad)
     {
-        chooser = std::make_unique<FileChooser> ("Choose a sample for " + padName (proc.kit(), pad), File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg");
-        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
-                              [sp = SafePointer<DrumPadsEditor> (this), pad] (const FileChooser& fc)
-                              { if (sp && fc.getResult().existsAsFile()) sp->setSample (pad, fc.getResult().getFullPathName()); });
+        chooser.open ({ kf::ui::FilePanel::Kind::open, own ("Choose a sample for " + padName (proc.kit(), pad)), {}, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg" },
+                              [sp = SafePointer<DrumPadsEditor> (this), pad] (const kf::ui::FilePanel::Chosen& fc)
+                              { if (sp && fc.getResult().existsAsFile()) sp->setSample (pad, toJuce (fc.getResult().getFullPathName())); });
     }
 
     void askName (int pad)
@@ -542,7 +542,7 @@ public:
     Rectangle<int> rangeArea, headArea, soundArea, volumeLabel, panLabel;
     Component::SafePointer<AudioProcessorEditor> inner;
     AudioPluginInstance* shownPlugin = nullptr;
-    std::unique_ptr<FileChooser> chooser;
+    uikf::FilePanels chooser;
 };
 
 //==============================================================================

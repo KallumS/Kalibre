@@ -509,3 +509,23 @@ TEST ("ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow bui
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+TEST ("ui (0197, layer 3): a file panel of Kalibre's own asks the system for what JUCE's FileChooser was asked: open, several, a folder, save")
+{
+    using F = FileBrowserComponent;
+    using P = kf::ui::FilePanel;
+    CHECK_EQ (uikf::FilePanels::flagsFor ({ P::Kind::open, "Open", {}, "*.kalibre" }), F::openMode | F::canSelectFiles);
+    CHECK_EQ (uikf::FilePanels::flagsFor ({ P::Kind::open, "Import", {}, "*.wav", true }), F::openMode | F::canSelectFiles | F::canSelectMultipleItems);
+    CHECK_EQ (uikf::FilePanels::flagsFor ({ P::Kind::folder, "Where" }), F::openMode | F::canSelectDirectories);
+    CHECK_EQ (uikf::FilePanels::flagsFor ({ P::Kind::folder, "Folders", {}, {}, true }), F::openMode | F::canSelectDirectories | F::canSelectMultipleItems);
+    CHECK_EQ (uikf::FilePanels::flagsFor ({ P::Kind::save, "Save" }), F::saveMode | F::warnAboutOverwriting);
+
+    // Nothing chosen (cancelled) reads as JUCE's did: an empty file, no files.
+    P::Chosen none;
+    CHECK (none.getResult() == kf::File());
+    CHECK (none.getResult() == juce::File());
+    CHECK (none.getResults().empty());
+    P::Chosen two { { kf::File ("/tmp/a.wav"), kf::File ("/tmp/b.wav") } };
+    CHECK_EQ (String (two.getResult().getFullPathName()), String ("/tmp/a.wav"));
+    CHECK_EQ ((int) two.getResults().size(), 2);
+}

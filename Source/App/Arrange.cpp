@@ -2492,11 +2492,9 @@ void Arrange::laneMenu (const Row& row, Point<int> at)
         // A sample brought in as a clip for each of its hits (0095).
         m.addItem (ui::u8 ("Import Audio Here, Split at Transients\xe2\x80\xa6"), [this, id = t->id, tick]
         {
-            chooser = std::make_unique<FileChooser> ("Import, Split at Transients", juce::File::getSpecialLocation (juce::File::userMusicDirectory),
-                                                     "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.m4a;*.caf");
-            chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this, id, tick] (const FileChooser& fc)
+            chooser.open ({ kf::ui::FilePanel::Kind::open, "Import, Split at Transients", own (juce::File::getSpecialLocation (juce::File::userMusicDirectory)), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.m4a;*.caf" }, [this, id, tick] (const kf::ui::FilePanel::Chosen& fc)
             {
-                const auto f = fc.getResult();
+                const auto f = toJuce (fc.getResult());
                 if (f.existsAsFile())   // how sensitive, with how many clips it makes (0130)
                     askTransients (c, "Import, Split at Transients", { { 0, f } }, [this, f, id, tick] (double s) { c.importSplit (f, id, tick, s); });
             });

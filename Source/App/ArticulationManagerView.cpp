@@ -30,12 +30,11 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
     jucePart.add (searchField);
     importFolderButton.onClick = [this]
     {
-        chooser = std::make_unique<FileChooser> ("Import a Folder of Articulation Maps", juce::File::getSpecialLocation (juce::File::userHomeDirectory));
-        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories | FileBrowserComponent::canSelectMultipleItems,
-                              [this] (const FileChooser& fc)
+        chooser.open ({ kf::ui::FilePanel::Kind::folder, "Import a Folder of Articulation Maps", own (juce::File::getSpecialLocation (juce::File::userHomeDirectory)), {}, true },
+                              [this] (const kf::ui::FilePanel::Chosen& fc)
         {
             Array<juce::File> folders;
-            for (auto& f : fc.getResults()) if (f.isDirectory()) folders.add (f);
+            for (auto& f : fc.getResults()) if (f.isDirectory()) folders.add (toJuce (f));
             if (! folders.isEmpty()) importFolders (folders);
         });
     };
@@ -53,12 +52,13 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
     jucePart.add (delayField);
     importButton.onClick = [this]
     {
-        chooser = std::make_unique<FileChooser> ("Import Articulation Maps", juce::File::getSpecialLocation (juce::File::userHomeDirectory), "*.expressionmap;*.plist;*.reabank");
-        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::canSelectMultipleItems,
-                              [this] (const FileChooser& fc)
+        chooser.open ({ kf::ui::FilePanel::Kind::open, "Import Articulation Maps", own (juce::File::getSpecialLocation (juce::File::userHomeDirectory)), "*.expressionmap;*.plist;*.reabank", true },
+                              [this] (const kf::ui::FilePanel::Chosen& fc)
         {
-            if (fc.getResults().isEmpty()) return;
-            c.importArticulationMaps (fc.getResults());
+            if (fc.getResults().empty()) return;
+            Array<juce::File> files;
+            for (auto& f : fc.getResults()) files.add (toJuce (f));
+            c.importArticulationMaps (files);
             refresh();
         });
     };

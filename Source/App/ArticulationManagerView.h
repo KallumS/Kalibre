@@ -74,7 +74,7 @@ private:
     juce::TextEditor delayField;
     void articulationsChosen();
     void applyDelay();
-    std::unique_ptr<juce::FileChooser> chooser;
+    uikf::FilePanels chooser;
     std::vector<Row> rows;
     bool importing = false;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // for the maps read in the background

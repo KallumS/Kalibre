@@ -220,3 +220,14 @@ for the music (0002). Only what makes it.
   draws them in layer 6, when its text boxes and lists (layers 4 and 5)
   are its own. Left in layer 3: the file panels and the menu bar. JUCE's
   window side to move: 1,300 (menus and questions 145 → 106).
+- 13 December 2026, layer 3, file panels: `kf::ui::FilePanel` (no JUCE)
+  says what's asked (open one or several, a folder or several, save, its
+  title, where it starts, the kinds of file) and answers Kalibre's own
+  files. Every file panel in Kalibre is one, kept by what asks
+  (`uikf::FilePanels`, a member as JUCE's `FileChooser` was, so a panel
+  open when its device goes is let go of unanswered). It stays the
+  system's own panel, through JUCE's, which already asks each system for
+  its own (the Mac's NSOpenPanel, Windows' file dialog, the desktop's on
+  Linux): nothing would be better for Kalibre drawing its own. JUCE's
+  window side to move: 1,219 (menus and questions 106 → 25: the menu bar,
+  Lua's waiting menu, and JUCE's own look for what it still draws).

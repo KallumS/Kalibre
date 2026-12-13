@@ -6,6 +6,7 @@
 #pragma once
 
 #include "DrawJuce.h"
+#include "FilePanel.h"
 #include "Menu.h"
 #include "Question.h"
 #include "Ui.h"
@@ -198,7 +199,23 @@ bool ownMenus();
 using Answered = std::function<void (int, const kf::ui::Question&)>;
 void ask (const kf::ui::Question&, Answered = {});
 // JUCE's window for a question, not shown (renders and tests); it owns what it holds.
-std::unique_ptr<juce::AlertWindow> toJuce (const kf::ui::Question&);   // KALIBRE_OWN_MENUS=on: each system's own
+std::unique_ptr<juce::AlertWindow> toJuce (const kf::ui::Question&);
+
+// File panels (layer 3): the system's own Open and Save panels, asked for
+// Kalibre's FilePanel. Kept by what asks (a member, as JUCE's FileChooser
+// was): when it goes, so does a panel still open, unanswered.
+class FilePanels
+{
+public:
+    using Answer = std::function<void (const kf::ui::FilePanel::Chosen&)>;
+    FilePanels();
+    ~FilePanels();
+    void open (const kf::ui::FilePanel&, Answer);
+    // JUCE's flags for a panel (tests).
+    static int flagsFor (const kf::ui::FilePanel&);
+private:
+    std::unique_ptr<juce::FileChooser> chooser;
+};   // KALIBRE_OWN_MENUS=on: each system's own
 #if JUCE_MAC
 std::vector<kf::String> describeMacMenu (const kf::ui::Menu&);
 void showMacMenu (const kf::ui::Menu&, std::optional<juce::Rectangle<int>> screenArea, Answer);

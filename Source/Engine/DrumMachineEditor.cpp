@@ -2,6 +2,7 @@
 // row of steps; what's along the top; the chosen pad's plug-in beside them.
 #include "DrumMachine.h"
 #include "UiJuce.h"
+#include "OwnTypes.h"
 #include "Messages.h"
 #include "NoteNames.h"
 
@@ -238,9 +239,8 @@ public:
         m.addSeparator();
         m.addItem ("Choose a Sample...", [this]
         {
-            chooser = std::make_unique<FileChooser> ("Choose a sample for " + String (proc.kit().pads[(size_t) i].name), File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg");
-            chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
-                                  [sp = SafePointer<PadRow> (this)] (const FileChooser& fc) { if (sp && fc.getResult().existsAsFile()) sp->setSample (fc.getResult().getFullPathName()); });
+            chooser.open ({ kf::ui::FilePanel::Kind::open, own ("Choose a sample for " + String (proc.kit().pads[(size_t) i].name)), {}, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg" },
+                                  [sp = SafePointer<PadRow> (this)] (const kf::ui::FilePanel::Chosen& fc) { if (sp && fc.getResult().existsAsFile()) sp->setSample (toJuce (fc.getResult().getFullPathName())); });
         });
         // Instruments, under their heading, by maker (0131).
         m.addSubMenu ("Play It with a Plug-in", pluginmenu::forSlot (proc.pluginManager(), { DeviceRole::Instrument },
@@ -309,7 +309,7 @@ public:
     drumkit::Kit before;
     int painting = -1;
     bool dropping = false;
-    std::unique_ptr<FileChooser> chooser;
+    uikf::FilePanels chooser;
 };
 
 // Dragged onto the arrangement: the pattern as a clip there (decision 0105).

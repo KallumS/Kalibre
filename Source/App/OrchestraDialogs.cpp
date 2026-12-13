@@ -237,7 +237,7 @@ kf::ui::Question exportQueueWindow (const Controller& c)
     return w;
 }
 
-void exportQueue (Controller& c, std::unique_ptr<FileChooser>& chooser)
+void exportQueue (Controller& c, uikf::FilePanels& chooser)
 {
     uikf::ask (exportQueueWindow (c), [&c, &chooser] (int r, const kf::ui::Question&)
     {
@@ -251,8 +251,7 @@ void exportQueue (Controller& c, std::unique_ptr<FileChooser>& chooser)
         }
         if (r == 3 && ! c.project.exportQueue.empty())
         {
-            chooser = std::make_unique<FileChooser> ("Choose where the exports go", c.projectFolder());
-            chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories, [&c] (const FileChooser& fc)
+            chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose where the exports go", own (c.projectFolder()) }, [&c] (const kf::ui::FilePanel::Chosen& fc)
             {
                 if (! fc.getResult().isDirectory()) return;
                 c.say ("Exporting" + ellipsis);
@@ -279,19 +278,17 @@ void rememberLibrary (Controller& c)
     });
 }
 
-void importLibrary (Controller& c, std::unique_ptr<FileChooser>& chooser)
+void importLibrary (Controller& c, uikf::FilePanels& chooser)
 {
-    chooser = std::make_unique<FileChooser> ("Bring in library settings someone shared", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.json");
-    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [&c] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Bring in library settings someone shared", own (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)), "*.json" }, [&c] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult().existsAsFile()) c.importLibraryDatabase (fc.getResult());
     });
 }
 
-void shareLibrary (Controller& c, std::unique_ptr<FileChooser>& chooser)
+void shareLibrary (Controller& c, uikf::FilePanels& chooser)
 {
-    chooser = std::make_unique<FileChooser> ("Save the library settings, to share", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Library Settings.json"), "*.json");
-    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [&c] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Save the library settings, to share", own (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Library Settings.json")), "*.json" }, [&c] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult() != juce::File()) c.exportLibraryDatabase (fc.getResult().withFileExtension (".json"));
     });

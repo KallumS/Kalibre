@@ -922,12 +922,11 @@ public:
         });
         m.addItem (ui::u8 ("Load Sample\xe2\x80\xa6"), [this, c]
         {
-            chooser = std::make_unique<FileChooser> ("Choose a sample", File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg");
-            chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
-                                  [sp = SafePointer<MorphEditor> (this), c] (const FileChooser& fc)
+            chooser.open ({ kf::ui::FilePanel::Kind::open, "Choose a sample", {}, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg" },
+                                  [sp = SafePointer<MorphEditor> (this), c] (const kf::ui::FilePanel::Chosen& fc)
             {
                 String error;
-                if (sp && fc.getResult().existsAsFile()) sp->proc.loadSample (c, fc.getResult(), error);
+                if (sp && fc.getResult().existsAsFile()) sp->proc.loadSample (c, toJuce (fc.getResult()), error);
             });
         });
         m.addItem ("Show Its Window", proc.corner (c).plugin != nullptr, false, [this, c] { proc.showCornerWindow (c); });
@@ -968,7 +967,7 @@ public:
     MorphProcessor& proc;
     uikf::Carried<Pad> pad;   // Kalibre's own view (0197)
     OwnedArray<theme::HouseButton> buttons;
-    std::unique_ptr<FileChooser> chooser;
+    uikf::FilePanels chooser;
 };
 } // namespace
 

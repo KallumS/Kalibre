@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Every Open and Save panel is asked for in Kalibre's own way
+  (`kf::ui::FilePanel`, 0197 layer 3); each is still the system's own panel,
+  as before.
 - Every question Kalibre asks (Save the changes?, the renames, Track Delay,
   Tempo, the export and import windows, the export queue, Give To...) is
   Kalibre's own (`kf::ui::Question`, 0197 layer 3), asked inside the window

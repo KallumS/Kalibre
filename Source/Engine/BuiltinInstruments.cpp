@@ -249,10 +249,9 @@ public:
         };
         loadButton.onClick = [this]
         {
-            chooser = std::make_unique<FileChooser> ("Choose a sample", proc.file().getParentDirectory(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg");
-            chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+            chooser.open ({ kf::ui::FilePanel::Kind::open, "Choose a sample", own (proc.file().getParentDirectory()), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg" }, [this] (const kf::ui::FilePanel::Chosen& fc)
             {
-                if (fc.getResult().existsAsFile()) loadFile (fc.getResult());
+                if (fc.getResult().existsAsFile()) loadFile (toJuce (fc.getResult()));
             });
         };
         proc.onLoaded = [sp = SafePointer<SamplerEditor> (this)] { if (sp) sp->repaint(); };
@@ -428,7 +427,7 @@ private:
     theme::HouseButton loadButton { ui::u8 ("Load Sample\xe2\x80\xa6"), "Choose the sample to play." };
     theme::HouseButton randomButton { "Random Sample", "Any sound from your Sounds folders: a loop, a one-shot, a note, a texture. "
                                                        "A melodic one plays in tune: its Root Note is set to the note it is. Click again for another." };
-    std::unique_ptr<FileChooser> chooser;
+    uikf::FilePanels chooser;
 };
 } // namespace
 

@@ -604,3 +604,33 @@ std::unique_ptr<juce::AlertWindow> toJuce (const kf::ui::Question& q)
     return std::make_unique<QuestionWindow> (q);
 }
 } // namespace kal::uikf
+
+namespace kal::uikf
+{
+FilePanels::FilePanels() = default;
+FilePanels::~FilePanels() = default;
+
+int FilePanels::flagsFor (const kf::ui::FilePanel& p)
+{
+    using F = FileBrowserComponent;
+    switch (p.kind)
+    {
+        case kf::ui::FilePanel::Kind::save: return F::saveMode | F::warnAboutOverwriting;
+        case kf::ui::FilePanel::Kind::folder: return F::openMode | F::canSelectDirectories | (p.several ? F::canSelectMultipleItems : 0);
+        case kf::ui::FilePanel::Kind::open: break;
+    }
+    return F::openMode | F::canSelectFiles | (p.several ? F::canSelectMultipleItems : 0);
+}
+
+void FilePanels::open (const kf::ui::FilePanel& p, Answer answer)
+{
+    chooser = std::make_unique<FileChooser> (kal::toJuce (p.title), kal::toJuce (p.start), kal::toJuce (p.patterns));
+    chooser->launchAsync (flagsFor (p), [answer = std::move (answer)] (const FileChooser& fc)
+    {
+        kf::ui::FilePanel::Chosen chosen;
+        for (auto& f : fc.getResults())
+            if (f != juce::File()) chosen.files.push_back (kal::own (f));
+        if (answer) answer (chosen);
+    });
+}
+} // namespace kal::uikf

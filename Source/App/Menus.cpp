@@ -160,8 +160,7 @@ kf::ui::Menu MainComponent::menuFor (int index)
             m.addItem (item ("Collect All Files and Save", [this] { if (! c.file.existsAsFile()) saveFile ([this] { c.collectAndSave(); }); else c.collectAndSave(); }));
             m.addItem (item (ui::u8 ("Relink Missing Files\xe2\x80\xa6"), [this]
             {
-                chooser = std::make_unique<FileChooser> ("Choose the folder the missing files are in (folders inside it are searched too)", toJuce (kf::File::getSpecialLocation (kf::File::userHomeDirectory)));
-                chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories, [this] (const FileChooser& fc)
+                chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose the folder the missing files are in (folders inside it are searched too)", own (toJuce (kf::File::getSpecialLocation (kf::File::userHomeDirectory))) }, [this] (const kf::ui::FilePanel::Chosen& fc)
                 {
                     if (fc.getResult().isDirectory()) c.relinkFrom (fc.getResult());
                 });
@@ -169,8 +168,7 @@ kf::ui::Menu MainComponent::menuFor (int index)
             m.addItem (item (ui::u8 ("Archive the Project\xe2\x80\xa6"), [this]
             {
                 const kf::String song = c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Untitled");
-                chooser = std::make_unique<FileChooser> ("Archive the project and its files", c.projectFolder().getParentDirectory().getChildFile (toJuce (song + ".zip")), "*.zip");
-                chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
+                chooser.open ({ kf::ui::FilePanel::Kind::save, "Archive the project and its files", own (c.projectFolder().getParentDirectory().getChildFile (toJuce (song + ".zip"))), "*.zip" }, [this] (const kf::ui::FilePanel::Chosen& fc)
                 {
                     if (fc.getResult() != juce::File()) c.archive (fc.getResult().withFileExtension (".zip"));
                 });
@@ -342,8 +340,7 @@ kf::ui::Menu MainComponent::menuFor (int index)
                         const auto track = c.focusTrack;
                         auto start = kf::File ("/Volumes/Music");
                         if (! start.isDirectory()) start = kf::File::getSpecialLocation (kf::File::userDocumentsDirectory);
-                        chooser = std::make_unique<FileChooser> ("Choose an .nki to load into Kontakt", toJuce (start), "*.nki;*.nksn");
-                        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this, track, way] (const FileChooser& fc)
+                        chooser.open ({ kf::ui::FilePanel::Kind::open, "Choose an .nki to load into Kontakt", own (toJuce (start)), "*.nki;*.nksn" }, [this, track, way] (const kf::ui::FilePanel::Chosen& fc)
                         {
                             if (fc.getResult().existsAsFile()) kontakt::load (c, track, fc.getResult(), way);
                         });

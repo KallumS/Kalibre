@@ -634,9 +634,8 @@ bool LibraryView::newTrackFrom (const std::string& path, NewTrack how)
 //==============================================================================
 void LibraryView::chooseFolders (std::function<void()> then)
 {
-    chooser = std::make_unique<FileChooser> ("Choose the folders with your samples and MIDI files", juce::File::getSpecialLocation (juce::File::userMusicDirectory));
-    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories | FileBrowserComponent::canSelectMultipleItems,
-                          [this, then] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose the folders with your samples and MIDI files", own (juce::File::getSpecialLocation (juce::File::userMusicDirectory)), {}, true },
+                          [this, then] (const kf::ui::FilePanel::Chosen& fc)
     {
         int added = 0;
         for (auto& f : fc.getResults())

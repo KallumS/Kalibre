@@ -3,6 +3,7 @@
 // on; a line along a playing clip shows where in it the song is.
 #include "ClipLauncherDevice.h"
 #include "UiJuce.h"
+#include "OwnTypes.h"
 
 #include "Platform.h"
 #include "Theme.h"
@@ -232,11 +233,11 @@ public:
 
     void chooseFile (int column, int row)
     {
-        chooser = std::make_unique<FileChooser> ("Choose a sound for the Clip Launcher", File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg");
         SafePointer<ClipLauncherEditor> sp (this);
-        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [sp, column, row] (const FileChooser& fc)
+        chooser.open ({ kf::ui::FilePanel::Kind::open, "Choose a sound for the Clip Launcher", {}, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg" },
+                      [sp, column, row] (const kf::ui::FilePanel::Chosen& fc)
         {
-            if (sp && fc.getResult().existsAsFile()) sp->proc.dropFile (column, row, fc.getResult().getFullPathName());
+            if (sp && fc.getResult().existsAsFile()) sp->proc.dropFile (column, row, toJuce (fc.getResult().getFullPathName()));
         });
     }
 
@@ -301,7 +302,7 @@ public:
     }
 
     ClipLauncherProcessor& proc;
-    std::unique_ptr<FileChooser> chooser;
+    uikf::FilePanels chooser;
     bool dropping = false, wasPlaying = false;
     Hit dropAt;
 };

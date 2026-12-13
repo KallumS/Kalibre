@@ -507,9 +507,8 @@ bool MainComponent::loadWorkspace (const juce::File& f)
 
 void MainComponent::importFiles()
 {
-    chooser = std::make_unique<FileChooser> ("Import", juce::File::getSpecialLocation (juce::File::userMusicDirectory), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.mid;*.midi");
-    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::canSelectMultipleItems,
-                          [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import", own (juce::File::getSpecialLocation (juce::File::userMusicDirectory)), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.mid;*.midi", true },
+                          [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         Id track = c.focusTrack;
         for (auto& f : fc.getResults()) { c.importFile (f, track, c.cursor); track = 0; }
@@ -604,8 +603,7 @@ void MainComponent::openFile()
 {
     checkSaved ([this]
     {
-        chooser = std::make_unique<FileChooser> ("Open a project", c.projectFolder(), "*.kalibre");
-        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+        chooser.open ({ kf::ui::FilePanel::Kind::open, "Open a project", own (c.projectFolder()), "*.kalibre" }, [this] (const kf::ui::FilePanel::Chosen& fc)
         {
             if (fc.getResult().existsAsFile()) c.open (fc.getResult());
         });
@@ -619,8 +617,7 @@ void MainComponent::saveFile (std::function<void()> then)
         if (c.save() && then) then();
         return;
     }
-    chooser = std::make_unique<FileChooser> ("Save the project", c.projectFolder().getChildFile ("Untitled.kalibre"), "*.kalibre");
-    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this, then] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Save the project", own (c.projectFolder().getChildFile ("Untitled.kalibre")), "*.kalibre" }, [this, then] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult() == juce::File()) return;
         fc.getResult().getParentDirectory().createDirectory();
@@ -662,13 +659,10 @@ void MainComponent::exportAudio (bool stems, double loudnessTarget)
 
 void MainComponent::exportAudioTo (bool stems, double loudnessTarget, bool ringOut, bool secondPass)
 {
-    chooser = std::make_unique<FileChooser> (stems ? "Export every track" : "Export the mix",
-                                             c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("Mix")) + ".wav"),
-                                             "*.wav;*.aiff;*.flac;*.mp3");
-    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting,
-                          [this, stems, loudnessTarget, ringOut, secondPass] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, kf::String (stems ? "Export every track" : "Export the mix"), own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("Mix")) + ".wav")), "*.wav;*.aiff;*.flac;*.mp3" },
+                          [this, stems, loudnessTarget, ringOut, secondPass] (const kf::ui::FilePanel::Chosen& fc)
     {
-        auto f = fc.getResult();
+        auto f = toJuce (fc.getResult());
         if (f == juce::File()) return;
         Engine::RenderOptions o;
         o.tail = 0;
@@ -737,8 +731,7 @@ void MainComponent::randomSong (bool addTo)
 
 void MainComponent::exportMidi()
 {
-    chooser = std::make_unique<FileChooser> ("Export MIDI", c.projectFolder().getChildFile ("Song.mid"), "*.mid");
-    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export MIDI", own (c.projectFolder().getChildFile ("Song.mid")), "*.mid" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult() != juce::File()) c.exportMidi (fc.getResult().withFileExtension (".mid"));
     });
@@ -771,8 +764,7 @@ void MainComponent::exportBatch()
         b.midi = asked.ticked ("The MIDI");
         b.loudness = asked.ticked ("The Mix at -14 LUFS (for streaming)") ? -14.0 : 0.0;
         if (r != 1) return;
-        chooser = std::make_unique<FileChooser> ("Choose where the exports go", c.projectFolder());
-        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories, [this, b] (const FileChooser& fc)
+        chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose where the exports go", own (c.projectFolder()) }, [this, b] (const kf::ui::FilePanel::Chosen& fc)
         {
             if (! fc.getResult().isDirectory()) return;
             const kf::String song = c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Mix");
@@ -925,8 +917,7 @@ void MainComponent::importChoices()
 
 void MainComponent::importMusicXml()
 {
-    chooser = std::make_unique<FileChooser> ("Import a score: each part becomes a track", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.musicxml;*.xml;*.mxl");
-    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import a score: each part becomes a track", own (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)), "*.musicxml;*.xml;*.mxl" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult().existsAsFile()) c.importMusicXml (fc.getResult());
     });
@@ -934,9 +925,7 @@ void MainComponent::importMusicXml()
 
 void MainComponent::openDawProject()
 {
-    chooser = std::make_unique<FileChooser> ("Open a song from Bitwig, Studio One, Cubase or another program, as a new song",
-                                             juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.dawproject");
-    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Open a song from Bitwig, Studio One, Cubase or another program, as a new song", own (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)), "*.dawproject" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult().existsAsFile()) checkSaved ([this, f = fc.getResult()] { c.importDawProject (f); });
     });
@@ -946,22 +935,19 @@ void MainComponent::openDawProject()
 void MainComponent::importDawProjectTracks()
 {
     const bool off = c.importTurnedOff;
-    chooser = std::make_unique<FileChooser> (off ? "Choose one or more DAWprojects: their tracks are added to this song, turned off"
-                                                 : "Choose one or more DAWprojects: their tracks are added to this song",
-                                             juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.dawproject");
-    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::canSelectMultipleItems,
-                          [this, off] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, kf::String (off ? "Choose one or more DAWprojects: their tracks are added to this song, turned off"
+                                                        : "Choose one or more DAWprojects: their tracks are added to this song"), own (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)), "*.dawproject", true },
+                          [this, off] (const kf::ui::FilePanel::Chosen& fc)
     {
         Array<juce::File> files;
-        for (auto& f : fc.getResults()) if (f.existsAsFile()) files.add (f);
+        for (auto& f : fc.getResults()) if (f.existsAsFile()) files.add (toJuce (f));
         if (! files.isEmpty()) c.importDawProjectTracks (files, off);
     });
 }
 
 void MainComponent::importFinalCut()
 {
-    chooser = std::make_unique<FileChooser> ("Import a Final Cut XML", juce::File::getSpecialLocation (juce::File::userHomeDirectory), "*.xml;*.fcpxml");
-    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import a Final Cut XML", own (juce::File::getSpecialLocation (juce::File::userHomeDirectory)), "*.xml;*.fcpxml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult().existsAsFile()) c.importXml (fc.getResult());
     });
@@ -969,8 +955,7 @@ void MainComponent::importFinalCut()
 
 void MainComponent::importVideo()
 {
-    chooser = std::make_unique<FileChooser> ("Import a video", juce::File::getSpecialLocation (juce::File::userMoviesDirectory), "*.mov;*.mp4;*.m4v");
-    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import a video", own (juce::File::getSpecialLocation (juce::File::userMoviesDirectory)), "*.mov;*.mp4;*.m4v" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult().existsAsFile()) c.importVideo (fc.getResult(), c.cursor);
     });
@@ -978,9 +963,7 @@ void MainComponent::importVideo()
 
 void MainComponent::exportMusicXml()
 {
-    chooser = std::make_unique<FileChooser> ("Export the notes as MusicXML, for Dorico, MuseScore, Sibelius or Finale",
-                                             c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("Song")) + ".musicxml"), "*.musicxml");
-    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the notes as MusicXML, for Dorico, MuseScore, Sibelius or Finale", own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("Song")) + ".musicxml")), "*.musicxml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult() != juce::File()) c.exportMusicXml (fc.getResult().withFileExtension (".musicxml"));
     });
@@ -988,9 +971,7 @@ void MainComponent::exportMusicXml()
 
 void MainComponent::exportDawProject()
 {
-    chooser = std::make_unique<FileChooser> ("Export the song as a DAWproject, for Bitwig, Studio One, Cubase and others",
-                                             c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("Song")) + ".dawproject"), "*.dawproject");
-    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the song as a DAWproject, for Bitwig, Studio One, Cubase and others", own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("Song")) + ".dawproject")), "*.dawproject" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult() != juce::File()) c.exportDawProject (fc.getResult().withFileExtension (".dawproject"));
     });
@@ -998,8 +979,7 @@ void MainComponent::exportDawProject()
 
 void MainComponent::exportFinalCut()
 {
-    chooser = std::make_unique<FileChooser> ("Export the audio clips as Final Cut XML", c.projectFolder().getChildFile ("Song.xml"), "*.xml");
-    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the audio clips as Final Cut XML", own (c.projectFolder().getChildFile ("Song.xml")), "*.xml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult() != juce::File()) c.exportXml (fc.getResult().withFileExtension (".xml"));
     });

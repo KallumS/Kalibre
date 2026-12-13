@@ -271,7 +271,7 @@ struct Browser::PatchList : public ListBoxModel
     std::shared_ptr<patchmaps::Index> maps = std::make_shared<patchmaps::Index>();   // the maps folders' maps (0184)
     patchmaps::Links links;                                                         // each patch's map, and the folders
     std::function<void()> readAgain;                                                // the maps folders changed
-    std::unique_ptr<FileChooser> chooser;
+    uikf::FilePanels chooser;
     std::vector<Line> lines;
     std::vector<browse::Group> groups;   // by player or by developer (0185)
     std::array<bool, patches::players> shut {};
@@ -486,8 +486,7 @@ struct Browser::PatchList : public ListBoxModel
     void chooseMap (const patches::Patch& p)
     {
         juce::File start = links.folders.empty() ? juce::File::getSpecialLocation (juce::File::userHomeDirectory) : juce::File (juce::String (links.folders.front()));
-        chooser = std::make_unique<FileChooser> ("Choose the articulation map for " + juce::String (p.name), start, "*.expressionmap;*.plist;*.reabank");
-        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this, p] (const FileChooser& fc)
+        chooser.open ({ kf::ui::FilePanel::Kind::open, own ("Choose the articulation map for " + juce::String (p.name)), own (start), "*.expressionmap;*.plist;*.reabank" }, [this, p] (const kf::ui::FilePanel::Chosen& fc)
         {
             const auto f = fc.getResult();
             if (! f.existsAsFile()) return;
@@ -517,9 +516,7 @@ struct Browser::PatchList : public ListBoxModel
 
     void addFolder()
     {
-        chooser = std::make_unique<FileChooser> ("Choose a folder of articulation maps (Cubase expression maps)",
-                                                 juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads"));
-        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories, [this] (const FileChooser& fc)
+        chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose a folder of articulation maps (Cubase expression maps)", own (juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads")) }, [this] (const kf::ui::FilePanel::Chosen& fc)
         {
             const auto f = fc.getResult();
             if (! f.isDirectory()) return;

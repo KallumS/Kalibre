@@ -105,7 +105,7 @@ private:
     theme::HouseButton autoPlayButton { "Auto-Play", "Choosing a sound plays it. Off: choosing is silent; click the sound's picture above the list to hear it.", true };
     theme::HouseButton editFolders { juce::String::fromUTF8 ("Folders\xe2\x80\xa6"), "Choose the folders Kalibre looks in for sounds, or take one out." };
     theme::HouseButton chooseButton { juce::String::fromUTF8 ("Choose Folders\xe2\x80\xa6"), "Choose the folders with your samples and MIDI files." };
-    std::unique_ptr<juce::FileChooser> chooser;
+    uikf::FilePanels chooser;
 
     struct Strip;
     struct Model;

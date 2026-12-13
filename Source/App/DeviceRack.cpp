@@ -892,10 +892,9 @@ public:
         {
             menu.addItem (ui::u8 ("Load a Sample as the Shape\xe2\x80\xa6"), [this]
             {
-                chooser = std::make_unique<FileChooser> ("Choose a sample", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3");
-                chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& fc)
+                chooser.open ({ kf::ui::FilePanel::Kind::open, "Choose a sample", {}, "*.wav;*.aif;*.aiff;*.flac;*.mp3" }, [this] (const kf::ui::FilePanel::Chosen& fc)
                 {
-                    const auto f = fc.getResult();
+                    const auto f = toJuce (fc.getResult());
                     if (! f.existsAsFile()) return;
                     auto r = audiofile::open (f);
                     if (! r) return;
@@ -1056,7 +1055,7 @@ public:
     double pressPhase = 0, pressValue = 0, lastPhase = 0, lastValue = 0;
     theme::HouseButton shape { "Shape", "Its shape, or what it follows." };
     theme::HouseButton remove { ui::u8 ("\xc3\x97"), "Remove this modulator." };
-    std::unique_ptr<FileChooser> chooser;
+    uikf::FilePanels chooser;
     Project before;
     uikf::JuceChildren jucePart { *this };
 };

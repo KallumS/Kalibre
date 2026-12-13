@@ -148,7 +148,7 @@ private:
     uikf::Carried<Browser> browser;   // Kalibre's own view (0197)
     Surfaces surfaces;
     std::unique_ptr<juce::MenuBarComponent> menuBar;   // on Linux and Windows; the Mac uses its own
-    std::unique_ptr<juce::FileChooser> chooser;
+    uikf::FilePanels chooser;
     std::unique_ptr<PluginManagerWindow> pluginWindow;
     std::unique_ptr<ArticulationManagerWindow> articulationWindow;
     std::unique_ptr<LibraryFoldersWindow> libraryWindow;
