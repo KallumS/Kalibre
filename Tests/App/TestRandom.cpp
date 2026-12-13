@@ -127,7 +127,7 @@ TEST ("random: the Random button is at the top right of the top bar, and asks to
         Button* random = nullptr;
         // The top bar's (the pattern editors have Random buttons of their own).
         for (auto* ch : w.getChildren())
-            if (dynamic_cast<TopBar*> (ch))
+            if (ch == uikf::componentOf (w.topBar()))
                 for (auto* b : ch->getChildren())
                     if (auto* btn = dynamic_cast<Button*> (b); btn && btn->getButtonText() == "Random") random = btn;
         CHECK (random != nullptr);
@@ -298,10 +298,10 @@ TEST ("random: the Scale menu's Random Scale chooses another root and scale, one
     Engine engine (plugins);
     Controller c (engine);
     c.newProject();
-    TopBar bar (c);
+    uikf::Carried<TopBar> bar (c);
     const auto was = c.project.scale;
     const auto before = c.history.size();
-    bar.randomScale (7);
+    bar->randomScale (7);
     CHECK (! (c.project.scale.root == was.root && c.project.scale.scale == was.scale));
     CHECK_EQ (c.history.size(), before + 1);
     CHECK (c.message.contains ("The scale is now"));
@@ -335,13 +335,12 @@ TEST ("song versions: 1 and 2 sit left of Random in the top bar; clicking 2 make
         c.newProject();
         MainComponent w (c);
         w.setSize (1440, 900);
-        TopBar* bar = nullptr;
-        for (auto* ch : w.getChildren()) if (auto* b = dynamic_cast<TopBar*> (ch)) bar = b;
+        TopBar* bar = &w.topBar();
         CHECK (bar != nullptr);
         if (bar)
         {
             Button* random = nullptr;
-            for (auto* b : bar->getChildren())
+            for (auto* b : uikf::componentOf (*bar)->getChildren())
                 if (auto* btn = dynamic_cast<Button*> (b); btn && btn->getButtonText() == "Random") random = btn;
             CHECK (random != nullptr);
             CHECK (bar->songOne.isVisible() && bar->songTwo.isVisible());
@@ -363,6 +362,7 @@ TEST ("song versions: 1 and 2 sit left of Random in the top bar; clicking 2 make
             c.hiddenInTopBar.add ("Song Versions");
             bar->resized();
             CHECK (! bar->songOne.isVisible() && ! bar->songTwo.isVisible());
+            c.hiddenInTopBar.removeString ("Song Versions");   // not kept in the settings for the tests after
         }
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);

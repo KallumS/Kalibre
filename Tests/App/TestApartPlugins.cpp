@@ -472,8 +472,8 @@ TEST ("plug-ins apart: a plug-in that crashes stops only itself: the message lin
     theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
-        TopBar bar (c);
-        bar.setSize (1500, bar.preferredHeight());
+        uikf::Carried<TopBar> bar (c);
+        bar.setSize (1500, bar->preferredHeight());
         settle (300);   // its timer brings it up to date
         Button* loadAgain = nullptr;
         for (auto* ch : bar.getChildren())

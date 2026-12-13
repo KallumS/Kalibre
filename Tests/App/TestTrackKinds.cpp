@@ -1698,8 +1698,8 @@ TEST ("message line: a message gives way to what's chosen, or what the pointer i
     c.selectedClips.clear();
     c.selectedNotes.clear();
 
-    TopBar bar (c);
-    bar.setSize (1600, bar.preferredHeight());
+    uikf::Carried<TopBar> bar (c);
+    bar.setSize (1600, bar->preferredHeight());
     c.say ("Deleted the track.");
     c.retireMessage();
     CHECK_EQ (c.message, String ("Deleted the track."));
@@ -1735,9 +1735,9 @@ TEST ("top bar: right-click hides what isn't wanted; the Grid is the arrangement
     Engine engine (plugins);
     Controller c (engine);
     c.project = Project();
-    TopBar bar (c);
+    uikf::Carried<TopBar> bar (c);
     bar.setSize (1800, 200);
-    TransportBar transport (c);   // Loop, Punch, Click and Count-in are along the bottom (0095)
+    uikf::Carried<TransportBar> transport (c);   // Loop, Punch, Click and Count-in are along the bottom (0095)
     transport.setSize (1800, 44);
     auto shownNamed = [&] (const String& text)
     {
@@ -1748,8 +1748,8 @@ TEST ("top bar: right-click hides what isn't wanted; the Grid is the arrangement
     };
     CHECK (shownNamed ("Tap") && shownNamed ("Punch") && shownNamed ("Count-in"));
     c.hiddenInTopBar = { "Tap", "Punch", "Count-in" };
-    bar.resized();
-    transport.resized();
+    bar->resized();
+    transport->resized();
     CHECK (! shownNamed ("Tap") && ! shownNamed ("Punch") && ! shownNamed ("Count-in"));
     CHECK (shownNamed ("Loop"));
     CHECK (TopBar::hideable().contains ("Grid"));
@@ -2741,7 +2741,7 @@ TEST ("the timer: the song's music-making time beside the chord, counting while 
     c.tickWorkClock (t);
     CHECK (! c.workClock.idle);
     // On the top bar, beside the chord.
-    TopBar bar (c);
+    uikf::Carried<TopBar> bar (c);
     bar.setSize (1600, 60);
     MessageManager::getInstance()->runDispatchLoopUntil (120);
     Component* timer = nullptr;

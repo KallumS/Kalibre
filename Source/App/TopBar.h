@@ -19,6 +19,7 @@
 #include "BattlePass.h"
 #include "Controller.h"
 #include "Theme.h"
+#include "UiJuce.h"
 
 namespace kal
 {
@@ -39,14 +40,15 @@ struct BarButton : public theme::HouseButton
     in, and the message line). Right-click it for the same menu as the top
     bar's: Loop, Punch, Click and Count-in can be hidden.
 */
-class TransportBar : public juce::Component, private juce::ChangeListener, private juce::Timer
+// Kalibre's own view (kf::ui, 0197, layer 2); its buttons JUCE's until layer 4.
+class TransportBar : public kf::ui::View, private juce::ChangeListener, private kf::Timer
 {
 public:
     explicit TransportBar (Controller&);
     ~TransportBar() override;
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
-    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
     int preferredHeight() const { return theme::px (44); }
     std::function<void()> onMenu;   // the bar's right-click menu (the top bar's)
     void update();
@@ -65,18 +67,21 @@ private:
     Controller& c;
     void changeListenerCallback (juce::ChangeBroadcaster*) override { update(); }
     void timerCallback() override { update(); }
+    uikf::JuceChildren jucePart { *this };
 };
 
-class TopBar : public juce::Component, private juce::ChangeListener, private juce::Timer
+// Kalibre's own view (kf::ui, 0197, layer 2), its readouts too; its buttons JUCE's until layer 4.
+class TopBar : public kf::ui::View, private juce::ChangeListener, private kf::Timer
 {
 public:
     explicit TopBar (Controller&);
     ~TopBar() override;
 
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
     int preferredHeight() const;
-    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
+    std::function<void()> onLayout;   // its height may have changed: the window lays out again
     // The message line drawn now, not when the message thread is next free:
     // while it's busy writing an export (the UAT).
     void showNow();
@@ -88,7 +93,7 @@ public:
     juce::String shownLine() const { return line; }    // what the message line says (tests)
     // The timer clicked seven times in a row: the secret (DAW Battle Pass, 0111).
     std::function<void()> onSecret;
-    juce::Component& timerReadout() { return timer; }   // tests
+    kf::ui::View& timerReadout() { return timer; }   // tests
 
     enum class TimeFormat { BarsBeats, Minutes, Samples, Timecode };
     TimeFormat timeFormat = TimeFormat::BarsBeats;
@@ -115,22 +120,24 @@ public:
 private:
     void songVersionMenu (int index);
 
-    struct Readout : public juce::Component, public juce::SettableTooltipClient
+    struct Readout : public kf::ui::View
     {
         juce::String label, value;
-        std::function<void (const juce::MouseEvent&)> onDown, onDrag, onDouble;
-        std::function<void (const juce::MouseWheelDetails&)> onWheel;
+        std::function<void (const uikf::Event&)> onDown, onDrag, onDouble;
+        std::function<void (const kf::ui::Wheel&)> onWheel;
         std::function<void()> onRightClick;
-        bool big = false;
-        void paint (juce::Graphics&) override;
-        void mouseDown (const juce::MouseEvent& e) override
+        bool big = false, over = false;   // over: the pointer is (its edge drawn)
+        void paint (kf::draw::Canvas&) override;
+        void mouseEnter (const kf::ui::Mouse&) override { over = true; repaint(); }
+        void mouseExit (const kf::ui::Mouse&) override { over = false; repaint(); }
+        void mouseDown (const kf::ui::Mouse& m) override
         {
-            if (e.mods.isPopupMenu() && onRightClick) { onRightClick(); return; }
-            if (onDown) onDown (e);
+            if (m.isPopupMenu() && onRightClick) { onRightClick(); return; }
+            if (onDown) onDown (uikf::Event (m));
         }
-        void mouseDrag (const juce::MouseEvent& e) override { if (onDrag) onDrag (e); }
-        void mouseDoubleClick (const juce::MouseEvent& e) override { if (onDouble) onDouble (e); }
-        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { if (onWheel) onWheel (w); }
+        void mouseDrag (const kf::ui::Mouse& m) override { if (onDrag) onDrag (uikf::Event (m)); }
+        void mouseDoubleClick (const kf::ui::Mouse& m) override { if (onDouble) onDouble (uikf::Event (m)); }
+        void mouseWheel (const kf::ui::Mouse&, const kf::ui::Wheel& w) override { if (onWheel) onWheel (w); }
     };
     Readout position, tempo, signature, grid, scale, chord, timer, cpu, load;
     SecretClicks secret;
@@ -161,8 +168,10 @@ public:
 private:
     void chooseGrid();
     std::vector<int> heldPitches() const;
-    juce::Component* itemNamed (const juce::String&);
+    struct Item { kf::ui::View* view = nullptr; juce::Component* button = nullptr; };
+    Item itemNamed (const juce::String&);
     int lineHeight() const;
+    uikf::JuceChildren jucePart { *this };
 };
 
 } // namespace kal

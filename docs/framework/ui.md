@@ -145,6 +145,7 @@ way kept behind it.
 | The notation editor: drawn, clicked to add, choose and remove notes, its playhead | app tests "otation" (4), "message line: a message gives way..."; KalibreRender's 6-notation, 20-auto-cc-notation, 23-starting-blocks-notation | passes | passes: the pictures pixel for pixel as before |
 | The piano roll: every tool, the mouse rules (0009), keys, the CC lanes drawn and drawn in, the lane under the notes, scrolling to notes moved | app tests "iano roll" (12), "tools: " (11), "auto cc: ", "articulation manager: ", "UAT 9 December: the piano roll scrolls...", "draw (0196" (8); KalibreRender's piano-roll pictures | passes | passes: with JUCE drawing everything (`KALIBRE_SOFTWARE_DRAWING=on`) every picture as before; on the card, notes' corners smoothed a little differently (0196 allows it) |
 | The Keys panel, the video, the offline effects | app tests "keys: ", "a key can be given", "lower zone" (7), "window: " (13) | passes | passes |
+| The top bar (its readouts too) and the transport bar | app tests "top bar" (6), "transport" (3), "message line" (4), "timer" (7), "battle pass" (6), "song version" (2), "tempo" (15), "scale" (4), "Load Again" (2), "ui (0197" (5); KalibreRender's every picture, the top and bottom bands | the bars | the same, pixel for pixel, but for the running clock |
 | The drum grid, the step sequencer, the Euclidean editor, their swing and gate | app tests "drums: " (11), "steps: " (2), "euclidean: ", "random: " (12), "swing and gate" (2), "drum pads: " (9), "pattern" (5); KalibreRender's "3-drums", "4-steps", "5-euclidean", "42-kalibre-drums", "50-drum-pads" | the pictures | the same, byte for byte |
 | A menu opens beside the view that asked (`componentOf`) | app test "ui (0197, layer 2): a view's carrier is found from the view..." (failed first: it found none, so the piano roll's, the CC lanes' and the Cue strip's menus opened at the pointer) | beside it | beside it |
 | The mixer: its strips, the loudness panel, thousands of tracks | app tests "mixer" (3: the master's strip beside the loudness, thousands of tracks), "meters: playing", "cue"; KalibreRender's "7-mixer", "16-mixer-versions-and-cue" | the pictures | the same, byte for byte |
@@ -181,4 +182,5 @@ with the notation editor: 1,932.
   then the sample editor and Library Folders; the Studio window and the
   Articulation Manager, and `View::isShowing`; the mixer, its strips and
   the loudness panel, and `View::setTooltip`; the pattern editors; and
-  `componentOf` mended (it never found a view's carrier).
+  `componentOf` mended (it never found a view's carrier); the top bar, its
+  readouts and the transport bar.

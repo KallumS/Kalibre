@@ -121,8 +121,8 @@ public:
     juce::Rectangle<int> lowerHandle() const { return dividerArea(); }
     juce::Rectangle<int> lowerBounds() const { return lower.getBounds(); }
     juce::Rectangle<int> transportBounds() const { return transport.getBounds(); }
-    TransportBar& transportBar() { return transport; }
-    TopBar& topBar() { return top; }
+    TransportBar& transportBar() { return transport.get(); }
+    TopBar& topBar() { return top.get(); }
     void showLowerZone();
     void hideLowerZone();
     bool lowerShown = true;
@@ -139,8 +139,8 @@ public:
 private:
     Controller& c;
     ActivityWatch activity { c };
-    TopBar top;
-    TransportBar transport;   // along the bottom, under the lower zone (0095)
+    uikf::Carried<TopBar> top;   // Kalibre's own view (0197)
+    uikf::Carried<TransportBar> transport;   // along the bottom, under the lower zone (0095); Kalibre's own view (0197)
     Arrange arrange;
     LowerZone lower;
     Browser browser;

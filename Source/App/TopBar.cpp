@@ -8,13 +8,14 @@ namespace kal
 {
 using namespace juce;
 
-void TopBar::Readout::paint (Graphics& g)
+void TopBar::Readout::paint (kf::draw::Canvas& canvas)
 {
-    auto r = getLocalBounds().toFloat().reduced (1.0f);
+    Pen g (canvas);
+    auto r = uikf::area (*this).toFloat().reduced (1.0f);
     g.setColour (theme::sunken);
     g.fillRoundedRectangle (r, 5.0f);
-    if (isMouseOver()) { g.setColour (theme::edge); g.drawRoundedRectangle (r, 5.0f, 1.0f); }
-    auto area = getLocalBounds().reduced (8, 2);
+    if (over) { g.setColour (theme::edge); g.drawRoundedRectangle (r, 5.0f, 1.0f); }
+    auto area = uikf::area (*this).reduced (8, 2);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     g.drawText (label, area.removeFromTop (area.getHeight() * 2 / 5), Justification::centredLeft, false);
@@ -27,29 +28,28 @@ TopBar::TopBar (Controller& ctrl) : c (ctrl)
 {
     for (auto* b : { &playChords, &follow, &tap, &random })
     {
-        addAndMakeVisible (b);
+        jucePart.add (*b);
         b->onRightClick = [this] { showMenu(); };
     }
     for (int i = 0; i < 2; ++i)
     {
         auto& b = i == 0 ? songOne : songTwo;
-        addAndMakeVisible (b);
+        jucePart.add (b);
         b.setTitle ("Song Version " + juce::String (i + 1));
         b.setClickingTogglesState (false);
         b.onClick = [this, i] { c.chooseSongVersion (i); };
         b.onRightClick = [this, i] { songVersionMenu (i); };
     }
-    addAndMakeVisible (undoMessage);
-    addChildComponent (actMessage);
+    jucePart.add (undoMessage);
+    jucePart.add (actMessage, false);
     for (auto* r : { &position, &tempo, &signature, &grid, &scale, &chord, &timer, &cpu, &load })
     {
-        addAndMakeVisible (r);
-        r->setRepaintsOnMouseActivity (true);
+        add (*r);
         r->onRightClick = [this] { showMenu(); };
     }
     grid.label = "Grid";
     grid.setTooltip (theme::wrapTip ("The arrangement's grid: where clips, the cursor and the loop snap to. Click to choose. The editors have their own, in the lower zone."));
-    grid.onDown = [this] (const MouseEvent&) { chooseGrid(); };
+    grid.onDown = [this] (const uikf::Event&) { chooseGrid(); };
     position.label = "Position";
     tempo.label = "Tempo";
     signature.label = "Time";
@@ -61,7 +61,7 @@ TopBar::TopBar (Controller& ctrl) : c (ctrl)
                                       "and pauses after 3 minutes with nothing happening (8 minutes while the song plays), or the minutes you choose: right-click the bar. "
                                       "The mouse counts only while Kalibre is the app in front. Saved with the song."));
     // Nothing says so: seven left clicks in a row open DAW Battle Pass (0111).
-    timer.onDown = [this] (const MouseEvent& e)
+    timer.onDown = [this] (const uikf::Event& e)
     {
         if (e.mods.isLeftButtonDown() && ! e.mods.isPopupMenu() && secret.click (Time::getMillisecondCounter()) && onSecret) onSecret();
     };
@@ -92,36 +92,35 @@ TopBar::TopBar (Controller& ctrl) : c (ctrl)
     undoMessage.onClick = [this] { c.undo(); };
     actMessage.onClick = [this] { if (auto act = c.onMessageAction) act(); };
 
-    position.onDown = [this] (const MouseEvent&)
+    position.onDown = [this] (const uikf::Event&)
     {
         timeFormat = (TimeFormat) (((int) timeFormat + 1) % 4);
         update();
     };
-    tempo.onDown = [this] (const MouseEvent&) { dragStartBpm = c.project.tempo.bpmAt (c.cursor); };
-    tempo.onDrag = [this] (const MouseEvent& e)
+    tempo.onDown = [this] (const uikf::Event&) { dragStartBpm = c.project.tempo.bpmAt (c.cursor); };
+    tempo.onDrag = [this] (const uikf::Event& e)
     {
         const double step = e.mods.isShiftDown() ? 0.01 : 0.1;
         const double bpm = jlimit (TempoMap::minBpm, TempoMap::maxBpm, std::round ((dragStartBpm - e.getDistanceFromDragStartY() * step * 2) * 100.0) / 100.0);
         c.project.tempo.setTempoAt (c.project.tempo.tempos().size() == 1 ? 0 : c.project.tempo.tempos().front().tick, bpm);
         c.refresh();
     };
-    tempo.onWheel = [this] (const MouseWheelDetails& w)
+    tempo.onWheel = [this] (const kf::ui::Wheel& w)
     {
         const double bpm = std::round (c.project.tempo.bpmAt (0) + (w.deltaY > 0 ? 1 : -1));
         c.apply ("Tempo", [bpm] (Project& p) { p.tempo.setTempoAt (0, bpm); });
     };
-    tempo.onDouble = [this] (const MouseEvent&) { editTempo(); };
-    signature.onDouble = [this] (const MouseEvent&) { editSignature(); };
-    signature.onDown = [this] (const MouseEvent& e) { if (e.getNumberOfClicks() == 1) {} };
-    scale.onDown = [this] (const MouseEvent&) { chooseScale(); };
-    chord.onDown = [this] (const MouseEvent&)
+    tempo.onDouble = [this] (const uikf::Event&) { editTempo(); };
+    signature.onDouble = [this] (const uikf::Event&) { editSignature(); };
+    scale.onDown = [this] (const uikf::Event&) { chooseScale(); };
+    chord.onDown = [this] (const uikf::Event&)
     {
         // Clicking the chord plays it.
         for (int p : heldPitches()) c.engine.audition (c.focusTrack, p, 90, 0.8);
     };
 
     c.addChangeListener (this);
-    startTimerHz (20);
+    startTimer (50);
     update();
 }
 
@@ -167,25 +166,27 @@ void TopBar::showNow()
 {
     update();
     repaint();
-    if (auto* peer = getPeer()) peer->performAnyPendingRepaintsNow();
+    if (auto* carrier = uikf::componentOf (*this))
+        if (auto* peer = carrier->getPeer()) peer->performAnyPendingRepaintsNow();
 }
 
-void TopBar::mouseDown (const MouseEvent& e)
+void TopBar::mouseDown (const kf::ui::Mouse& e)
 {
-    if (e.mods.isPopupMenu()) { showMenu(); return; }
+    if (e.isPopupMenu()) { showMenu(); return; }
     // Clicking the message line puts the message away (it shows what's chosen instead).
-    if (e.y >= getHeight() - lineHeight() && c.message.isNotEmpty()) c.dismiss();
+    if (e.y() >= (float) (getHeight() - lineHeight()) && c.message.isNotEmpty()) c.dismiss();
 }
 
-void TopBar::paint (Graphics& g)
+void TopBar::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::ground);
     const int barsHeight = getHeight() - lineHeight();
     g.setColour (theme::rule);
     g.fillRect (0, barsHeight - 1, getWidth(), 1);
     if (line.isNotEmpty())
     {
-        auto r = getLocalBounds().withTop (barsHeight).reduced (theme::px (12), 0);
+        auto r = uikf::area (*this).withTop (barsHeight).reduced (theme::px (12), 0);
         g.setColour (lineIsMessage ? (c.messageIsWarning ? theme::warnText : theme::text) : theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         auto textArea = r.withTrimmedRight ((undoMessage.isVisible() ? undoMessage.getWidth() + theme::px (12) : 0)
@@ -196,13 +197,14 @@ void TopBar::paint (Graphics& g)
     g.fillRect (0, getHeight() - 1, getWidth(), 1);
 }
 
-Component* TopBar::itemNamed (const juce::String& name)
+TopBar::Item TopBar::itemNamed (const juce::String& name)
 {
     static const char* names[] { "Position", "Tempo", "Tap", "Time Signature", "Grid", "Scale", "Chord", "Timer", "Play Chords", "Follow", "CPU", "Delay", "Random" };
-    Component* items[] { &position, &tempo, &tap, &signature, &grid, &scale, &chord, &timer, &playChords, &follow, &load, &cpu, &random };
-    if (name == "Song Versions") return &songOne;   // songTwo follows it
+    const Item items[] { { &position }, { &tempo }, { nullptr, &tap }, { &signature }, { &grid }, { &scale }, { &chord }, { &timer },
+                         { nullptr, &playChords }, { nullptr, &follow }, { &load }, { &cpu }, { nullptr, &random } };
+    if (name == "Song Versions") return { nullptr, &songOne };   // songTwo follows it
     for (size_t i = 0; i < std::size (names); ++i) if (name == names[i]) return items[i];
-    return nullptr;
+    return {};
 }
 
 void TopBar::resized()
@@ -210,13 +212,13 @@ void TopBar::resized()
     const auto& hidden = c.hiddenInTopBar;
     const bool twoRows = getWidth() < oneRowWidth (hidden);
     const int rowH = theme::px (48);
-    auto r = getLocalBounds().removeFromTop (rowH).reduced (theme::px (8), theme::px (6));
+    auto r = uikf::area (*this).removeFromTop (rowH).reduced (theme::px (8), theme::px (6));
     const int h = r.getHeight();
     const int gap = theme::px (6);
     const int ch = jmin (h, theme::px (28));
     auto shown = [&] (const char* name) { return ! hidden.contains (name); };
     auto place = [&] (Component& comp, int w) { comp.setBounds (r.removeFromLeft (w).withSizeKeepingCentre (w, ch)); r.removeFromLeft (gap); };
-    auto readout = [&] (Component& comp, int w) { comp.setBounds (r.removeFromLeft (w)); r.removeFromLeft (gap); };
+    auto readout = [&] (kf::ui::View& v, int w) { uikf::place (v, r.removeFromLeft (w)); r.removeFromLeft (gap); };
     // The Random button, at the very top right, on the first row however many there are (0101).
     if (shown ("Random"))
     {
@@ -236,16 +238,16 @@ void TopBar::resized()
     // Where the song is, and what it's in (the transport is at the bottom of the window, 0095).
     if (shown ("Position")) readout (position, theme::px (130));
     // Wide enough for "Tempo (changes)" when the song has them (the UAT saw "Tempo (chan", 0133).
-    if (shown ("Tempo")) { tempo.setBounds (r.removeFromLeft (theme::px (tempo.label == "Tempo" ? 80 : 116))); r.removeFromLeft (gap / 2); }
+    if (shown ("Tempo")) { uikf::place (tempo, r.removeFromLeft (theme::px (tempo.label == "Tempo" ? 80 : 116))); r.removeFromLeft (gap / 2); }
     if (shown ("Tap")) place (tap, tap.idealWidth());
     if (shown ("Time Signature")) readout (signature, theme::px (56));
     if (shown ("Grid")) readout (grid, theme::px (64));
     // Too narrow for one row: the scale, the chord and the rest take a second.
-    if (twoRows) r = getLocalBounds().withTop (rowH).removeFromTop (rowH).reduced (theme::px (8), theme::px (6));
+    if (twoRows) r = uikf::area (*this).withTop (rowH).removeFromTop (rowH).reduced (theme::px (8), theme::px (6));
     else r.removeFromLeft (gap);
 
-    if (shown ("Delay")) { cpu.setBounds (r.removeFromRight (theme::px (76))); r.removeFromRight (gap); }
-    if (shown ("CPU")) { load.setBounds (r.removeFromRight (theme::px (56))); r.removeFromRight (gap); }
+    if (shown ("Delay")) { uikf::place (cpu, r.removeFromRight (theme::px (76))); r.removeFromRight (gap); }
+    if (shown ("CPU")) { uikf::place (load, r.removeFromRight (theme::px (56))); r.removeFromRight (gap); }
     if (shown ("Follow"))
     {
         const int fw = follow.idealWidth();
@@ -261,18 +263,22 @@ void TopBar::resized()
     // The timer just right of the chord (0091), its room kept before the chord takes the rest.
     const int timerWidth = shown ("Timer") ? theme::px (104) + gap : 0;
     const int each = jmax (theme::px (100), (r.getWidth() - gap - timerWidth) / 2);
-    if (shown ("Scale")) { scale.setBounds (r.removeFromLeft (jmin (each, theme::px (190)))); r.removeFromLeft (gap); }
-    if (shown ("Chord")) { chord.setBounds (r.removeFromLeft (jmax (0, jmin (r.getWidth() - timerWidth, theme::px (220))))); r.removeFromLeft (gap); }
-    if (shown ("Timer")) timer.setBounds (r.removeFromLeft (jmin (r.getWidth(), theme::px (104))));
+    if (shown ("Scale")) { uikf::place (scale, r.removeFromLeft (jmin (each, theme::px (190)))); r.removeFromLeft (gap); }
+    if (shown ("Chord")) { uikf::place (chord, r.removeFromLeft (jmax (0, jmin (r.getWidth() - timerWidth, theme::px (220))))); r.removeFromLeft (gap); }
+    if (shown ("Timer")) uikf::place (timer, r.removeFromLeft (jmin (r.getWidth(), theme::px (104))));
 
     // Hidden by choice; and anything that still can't fit is hidden rather than squashed.
     for (auto& name : hideable())
-        if (auto* comp = itemNamed (name))
-            comp->setVisible (shown (name.toRawUTF8()) && comp->getRight() <= getWidth() - theme::px (4) && comp->getWidth() >= theme::px (24));
+    {
+        const auto item = itemNamed (name);
+        const auto fits = [&] (int right, int width) { return shown (name.toRawUTF8()) && right <= getWidth() - theme::px (4) && width >= theme::px (24); };
+        if (item.view) item.view->setVisible (fits ((int) item.view->bounds().right(), (int) item.view->bounds().w));
+        else if (item.button) item.button->setVisible (fits (item.button->getRight(), item.button->getWidth()));
+    }
     songTwo.setVisible (songOne.isVisible());
 
     const int barsHeight = (twoRows ? 2 : 1) * rowH;
-    auto m = getLocalBounds().withTop (barsHeight).reduced (theme::px (12), theme::px (2));
+    auto m = uikf::area (*this).withTop (barsHeight).reduced (theme::px (12), theme::px (2));
     const int uw = undoMessage.idealWidth (theme::smallControl);
     undoMessage.setBounds (m.withLeft (m.getRight() - uw).withSizeKeepingCentre (uw, theme::px (20)));
     if (undoMessage.isVisible()) m.removeFromRight (uw + theme::px (8));   // Load Again beside Undo, or at the end
@@ -283,7 +289,7 @@ void TopBar::resized()
 void TopBar::changeListenerCallback (ChangeBroadcaster*)
 {
     resized();
-    if (auto* p = getParentComponent()) p->resized();
+    if (onLayout) onLayout();
     update();
 }
 
@@ -322,7 +328,7 @@ void TopBar::update()
         const kf::String label = c.workClock.idle ? "Paused" : "Making Music";
         if (timer.value != toJuce (shown) || timer.label != toJuce (label)) { timer.value = toJuce (shown); timer.label = toJuce (label); timer.repaint(); }
     }
-    chord.setTitle (toJuce ("Chord: " + (name.isEmpty() ? kf::String ("none") : name)));
+    chord.describe (kf::ui::Role::none, "Chord: " + (name.isEmpty() ? kf::String ("none") : name));
     {
         // Song versions (0103): the one playing lit; 2 in the quieter grey until it's made.
         const int playing = p.songVersion;
@@ -418,14 +424,14 @@ void TopBar::showMenu()
             if (c.hiddenInTopBar.contains (name)) c.hiddenInTopBar.removeString (name);
             else c.hiddenInTopBar.add (name);
             resized();
-            if (auto* p = getParentComponent()) p->resized();
+            if (onLayout) onLayout();
             repaint();
         });
     m.addItem ("Show Everything", ! c.hiddenInTopBar.isEmpty(), false, [this]
     {
         c.hiddenInTopBar.clear();
         resized();
-        if (auto* p = getParentComponent()) p->resized();
+        if (onLayout) onLayout();
     });
     PopupMenu every;
     for (int s : { 1, 2, 5 })
@@ -451,10 +457,10 @@ bool TopBar::inTransport (const juce::String& name)
 
 TransportBar::TransportBar (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Transport");
+    describe (kf::ui::Role::none, "Transport");
     for (auto* b : { &start, &end, &stopButton, &playButton, &recordButton, &loop, &punch, &click, &countIn })
     {
-        addAndMakeVisible (b);
+        jucePart.add (*b);
         b->onRightClick = [this] { if (onMenu) onMenu(); };
     }
     playButton.setTitle ("Play");
@@ -472,15 +478,15 @@ TransportBar::TransportBar (Controller& ctrl) : c (ctrl)
     click.onClick = [this] { c.apply ("Metronome", [] (Project& p) { p.metronome.on = ! p.metronome.on; }); };
     countIn.onClick = [this] { c.apply ("Count-in", [] (Project& p) { p.metronome.countIn = ! p.metronome.countIn; }); };
     c.addChangeListener (this);
-    startTimerHz (20);
+    startTimer (50);
     update();
 }
 
 TransportBar::~TransportBar() { c.removeChangeListener (this); }
 
-void TransportBar::mouseDown (const MouseEvent& e)
+void TransportBar::mouseDown (const kf::ui::Mouse& m)
 {
-    if (e.mods.isPopupMenu() && onMenu) onMenu();
+    if (m.isPopupMenu() && onMenu) onMenu();
 }
 
 void TransportBar::update()
@@ -500,8 +506,9 @@ void TransportBar::update()
     if (changed) resized();
 }
 
-void TransportBar::paint (Graphics& g)
+void TransportBar::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::ground);
     g.setColour (theme::rule);
     g.fillRect (0, 0, getWidth(), 1);
@@ -565,7 +572,7 @@ void TopBar::chooseGrid()
     m.addSubMenu ("Triplets", triplets);
     m.addSeparator();
     m.addItem ("Snap to the Grid", true, c.snap, [this] { c.snap = ! c.snap; c.viewChanged(); update(); });
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&grid));
+    m.showMenuAsync (PopupMenu::Options().withTargetComponent (uikf::componentOf (grid)));
 }
 
 void TopBar::editTempo()
@@ -636,7 +643,7 @@ void TopBar::chooseScale()
     m.addItem (2000, "Shade the Scale in the Piano Roll", true, c.project.scale.highlight);
     m.addItem (2001, "Find the Scale from the Notes");
     m.addItem (2002, "Random Scale");   // any root, any scale (0102)
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&scale), [this] (int r)
+    m.showMenuAsync (PopupMenu::Options().withTargetComponent (uikf::componentOf (scale)), [this] (int r)
     {
         if (r <= 0) return;
         if (r < 1000) c.apply ("Scale", [r] (Project& p) { p.scale.root = r - 1; });

@@ -205,9 +205,9 @@ TEST ("battle pass: seven left clicks in a row on the Making Music timer open it
             auto& timer = w.topBar().timerReadout();
             auto click = [&]
             {
-                const auto at = timer.getLocalBounds().getCentre().toFloat();
-                MouseEvent e (Desktop::getInstance().getMainMouseSource(), at, ModifierKeys (ModifierKeys::leftButtonModifier), 1.0f,
-                              0, 0, 0, 0, &timer, &timer, Time::getCurrentTime(), at, Time::getCurrentTime(), 1, false);
+                kf::ui::Mouse e;
+                e.position = e.downPosition = { (float) timer.getWidth() / 2, (float) timer.getHeight() / 2 };
+                e.mods.flags = kf::ui::Modifiers::leftButton;
                 timer.mouseDown (e);
             };
             for (int i = 0; i < 6; ++i) click();

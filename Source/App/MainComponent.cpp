@@ -47,14 +47,15 @@ MainComponent::MainComponent (Controller& ctrl) : c (ctrl), top (ctrl), transpor
         if (percent == shownPercent) return;
         shownPercent = percent == 100 ? -1 : percent;
         c.say ("Exporting" + kf::String (ui::u8 ("\xe2\x80\xa6 ")) + kf::String (percent) + "%", false, false, false);   // not a line each in the activity log
-        top.showNow();
+        top->showNow();
     };
     // The top bar's timer (0091): the mouse moving or clicking in any of Kalibre's
     // windows is someone there; over another app, it isn't.
     Desktop::getInstance().addGlobalMouseListener (&activity);
     addAndMakeVisible (top);
+    top->onLayout = [this] { resized(); };
     addAndMakeVisible (transport);
-    transport.onMenu = [this] { top.showMenu(); };
+    transport->onMenu = [this] { top->showMenu(); };
     c.onRandomSong = [this] (bool addTo) { randomSong (addTo); };
     c.soundsIndex = [this] { return &library().scanner().index(); };
     addAndMakeVisible (arrange);
@@ -102,7 +103,7 @@ MainComponent::MainComponent (Controller& ctrl) : c (ctrl), top (ctrl), transpor
 
 MainComponent::~MainComponent()
 {
-    top.onSecret = nullptr;
+    top->onSecret = nullptr;
     battlePass.reset();   // its script saves as it goes, while the song is still here
     Desktop::getInstance().removeGlobalMouseListener (&activity);
     c.onRandomSong = nullptr;
@@ -198,7 +199,7 @@ void MainComponent::startBattlePass (int afterMs)
     {
         if (safe == nullptr || safe->battlePass) return;
         safe->battlePass = std::make_unique<BattlePass> (safe->c);
-        safe->top.onSecret = [p = safe.getComponent()] { if (p->battlePass) p->battlePass->show(); };
+        safe->top->onSecret = [p = safe.getComponent()] { if (p->battlePass) p->battlePass->show(); };
     };
     if (afterMs <= 0) start();
     else Timer::callAfterDelay (afterMs, start);
@@ -299,9 +300,9 @@ void MainComponent::resized()
     auto r = getLocalBounds();
     if (menuBar) menuBar->setBounds (r.removeFromTop (theme::px (24)));
     top.setBounds (r.getX(), r.getY(), r.getWidth(), 1);
-    top.setBounds (r.removeFromTop (top.preferredHeight()));
+    top.setBounds (r.removeFromTop (top->preferredHeight()));
     // The transport, along the bottom under everything (asked for, 0095).
-    transport.setBounds (r.removeFromBottom (transport.preferredHeight()));
+    transport.setBounds (r.removeFromBottom (transport->preferredHeight()));
     if (browserShown)
     {
         // Its width is the musician's: drag its edge (decision 0094).

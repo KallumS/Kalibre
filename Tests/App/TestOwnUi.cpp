@@ -84,6 +84,8 @@ TEST ("ui (0197, layer 1): a screen reader finds the window's controls, and can 
         // the browser on its Plug-ins tab, the lower zone on Devices.
         w.showBrowser (Browser::Tab::Plugins);
         c.zoneTab = ZoneTab::Devices;
+        c.hiddenInTopBar.clear();   // everything on the top bar
+        w.resized();
         c.viewChanged();
         // JUCE gives a view's screen-reader side only once it's in a window on screen.
         w.addToDesktop (ComponentPeer::windowAppearsOnTaskbar);

@@ -158,3 +158,10 @@ for the music (0002). Only what makes it.
   opened at the pointer. Mended, with a test that failed first. The
   toolbox test now waits for JUCE to let the toolbox go (it went 10 ms
   after the test looked). JUCE's window side to move: 1,814.
+- Layer 2, the top bar and the transport bar (13 December): both Kalibre's
+  views, the top bar's readouts (position, tempo, time, grid, scale, chord,
+  the timer, CPU, delay) too, drawn and dragged as before; the bar asks the
+  window to lay out again (`onLayout`) in place of reaching for its JUCE
+  parent. The song versions test now puts its hidden buttons back: the
+  window kept that choice in the tests' settings, and the screen reader
+  test after it found two buttons fewer. JUCE's window side to move: 1,778.
