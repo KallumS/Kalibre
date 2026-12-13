@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- The start of Kalibre's own windows (0197 layer 6): the part that decides
+  which view the mouse and keys go to, and draws them, is Kalibre's own and
+  proved to send the mouse exactly where JUCE does. Nothing uses it yet.
 - A click on a track's name chooses and drags the track again, as before
   layer 5: the name, now Kalibre's own, had been catching the click
   itself. Kalibre's own views that let clicks through to what's behind

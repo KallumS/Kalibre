@@ -179,7 +179,8 @@ add_library(KalibreFramework STATIC
     Source/Framework/Menu.cpp
     Source/Framework/Question.cpp
     Source/Framework/Controls.cpp
-    Source/Framework/TextBox.cpp)
+    Source/Framework/TextBox.cpp
+    Source/Framework/Window.cpp)
 target_include_directories(KalibreFramework PUBLIC Source/Framework ThirdParty)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
 if(APPLE)
@@ -236,6 +237,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/Framework/TestText.cpp
         Tests/Framework/TestThreads.cpp
         Tests/Framework/TestUi.cpp
+        Tests/Framework/TestWindow.cpp
         Tests/Framework/TestXml.cpp
         Tests/TestTempo.cpp
         Tests/TestActivityLog.cpp

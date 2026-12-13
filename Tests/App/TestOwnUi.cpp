@@ -5,6 +5,7 @@
 #include "Demo.h"
 #include "MainComponent.h"
 #include "Theme.h"
+#include "Window.h"
 
 #include <map>
 #include <set>
@@ -2402,4 +2403,161 @@ TEST ("ui (0197, layer 5): Kalibre's own text box is typed into, keyed, clicked,
         }
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+// ---- Layer 6: a window of Kalibre's own ----
+
+namespace
+{
+// A view that writes down the mouse it's told, the same in either carrier.
+struct MouseTold : kf::ui::View
+{
+    MouseTold (std::string n, StringArray& l) : name (std::move (n)), log (l) {}
+    std::string name;
+    StringArray& log;
+    void say (const char* what, const kf::ui::Mouse& m, bool clicks = false)
+    {
+        String s = String (what) + " " + String (name) + " " + String (roundToInt (m.position.x)) + "," + String (roundToInt (m.position.y));
+        if (clicks) s << " x" << m.clicks << (m.movedSinceDown ? " moved" : "") << " from " << roundToInt (m.downPosition.x) << "," << roundToInt (m.downPosition.y);
+        log.add (s);
+    }
+    void mouseEnter (const kf::ui::Mouse& m) override { say ("enter", m); }
+    void mouseExit (const kf::ui::Mouse& m) override { say ("exit", m); }
+    void mouseMove (const kf::ui::Mouse& m) override { say ("move", m); }
+    void mouseDown (const kf::ui::Mouse& m) override { say ("down", m, true); }
+    void mouseDrag (const kf::ui::Mouse& m) override { say ("drag", m, true); }
+    void mouseUp (const kf::ui::Mouse& m) override { say ("up", m, true); }
+    void mouseDoubleClick (const kf::ui::Mouse& m) override { say ("double", m, true); }
+    void mouseWheel (const kf::ui::Mouse& m, const kf::ui::Wheel&) override { say ("wheel", m); passWheelOn(); }
+};
+
+// A stand-in for the system's window under JUCE's carrier: JUCE's own mouse
+// rules run (MouseInputSource, through the peer), but no window is shown and
+// none takes the keys from the musician's apps.
+struct StandInPeer : ComponentPeer
+{
+    StandInPeer (Component& c) : ComponentPeer (c, 0) {}
+    Rectangle<int> area;
+    void* getNativeHandle() const override { return nullptr; }
+    void setVisible (bool) override {}
+    void setTitle (const String&) override {}
+    void setBounds (const Rectangle<int>& b, bool) override { area = b; handleMovedOrResized(); }
+    Rectangle<int> getBounds() const override { return area; }
+    Point<float> localToGlobal (Point<float> p) override { return p + area.getPosition().toFloat(); }
+    Point<float> globalToLocal (Point<float> p) override { return p - area.getPosition().toFloat(); }
+    using ComponentPeer::localToGlobal;
+    using ComponentPeer::globalToLocal;
+    void setMinimised (bool) override {}
+    bool isMinimised() const override { return false; }
+    bool isShowing() const override { return true; }
+    void setFullScreen (bool) override {}
+    bool isFullScreen() const override { return false; }
+    void setIcon (const Image&) override {}
+    bool contains (Point<int> p, bool) const override { return area.withZeroOrigin().contains (p); }
+    OptionalBorderSize getFrameSizeIfPresent() const override { return {}; }
+    BorderSize<int> getFrameSize() const override { return {}; }
+    bool setAlwaysOnTop (bool) override { return true; }
+    void toFront (bool) override {}
+    void toBehind (ComponentPeer*) override {}
+    bool isFocused() const override { return true; }
+    void grabFocus() override {}
+    void textInputRequired (Point<int>, TextInputTarget&) override {}
+    void repaint (const Rectangle<int>&) override {}
+    void performAnyPendingRepaintsNow() override {}
+    void setAlpha (float) override {}
+    StringArray getAvailableRenderingEngines() override { return { "Software" }; }
+};
+
+struct StandInWindow : Component
+{
+    ComponentPeer* createNewPeer (const DesktopWindowOptions&) override { return new StandInPeer (*this); }
+};
+
+// The same views twice: one tree carried by JUCE (a window on the desktop, off
+// the screen, told of the mouse through its peer, as the system tells it), one
+// by a kf::ui::Window.
+struct TreeOf
+{
+    StringArray log;
+    MouseTold root { "root", log }, a { "a", log }, a1 { "a1", log }, b { "b", log }, p { "p", log }, p1 { "p1", log };
+    TreeOf()
+    {
+        root.add (a);
+        a.add (a1);
+        root.add (b);
+        root.add (p);
+        p.add (p1);
+        root.setBounds ({ 0, 0, 400, 300 });
+        a.setBounds ({ 10, 10, 100, 50 });
+        a1.setBounds ({ 5, 5, 20, 20 });
+        b.setBounds ({ 50, 30, 100, 50 });
+        p.setBounds ({ 200, 100, 80, 80 });
+        p1.setBounds ({ 10, 10, 20, 20 });
+        p.setInterceptsMouseClicks (false, true);
+    }
+};
+} // namespace
+
+TEST ("ui (0197, layer 6): a window of Kalibre's own sends the mouse where JUCE's sends it, event for event: enter, exit, moves, presses kept, drags, clicks counted, let through, the wheel passed on")
+{
+    TreeOf juceTree, ownTree;
+    StandInWindow window;
+    window.setBounds (0, 0, 400, 300);
+    uikf::JuceView carrier (juceTree.root);
+    window.addAndMakeVisible (carrier);
+    carrier.setBounds (0, 0, 400, 300);
+    window.addToDesktop (0);
+    window.setVisible (true);
+    kf::ui::Window own (ownTree.root);
+    own.setSize (400, 300);
+    auto* peer = window.getPeer();
+    CHECK (peer != nullptr);
+    if (peer == nullptr) return;
+
+    const ModifierKeys none, left (ModifierKeys::leftButtonModifier);
+    const int64 t0 = 3000000000;
+    enum Step { move, press, drag, letGo, wheel };
+    const std::vector<std::tuple<Step, Point<float>, int>> steps {
+        { move, { 20, 20 }, 0 }, { move, { 22, 21 }, 10 }, { move, { 70, 40 }, 20 },      // into a1, then b in front of a
+        { press, { 70, 40 }, 100 }, { drag, { 72, 41 }, 120 }, { drag, { 5, 5 }, 140 }, { letGo, { 5, 5 }, 160 },
+        { move, { 70, 40 }, 300 }, { press, { 70, 40 }, 1000 }, { letGo, { 70, 40 }, 1050 },   // a double-click
+        { press, { 72, 41 }, 1200 }, { letGo, { 72, 41 }, 1250 },
+        { press, { 72, 41 }, 1400 }, { letGo, { 72, 41 }, 1450 },                         // a third
+        { press, { 72, 41 }, 3000 }, { letGo, { 72, 41 }, 3500 },                         // held long
+        { move, { 205, 105 }, 4000 }, { move, { 215, 115 }, 4010 }, { move, { 290, 190 }, 4020 },   // let through but for p1
+        { wheel, { 20, 20 }, 5000 },
+        { press, { 215, 115 }, 6000 }, { drag, { 230, 140 }, 6050 }, { drag, { 20, 20 }, 6100 }, { letGo, { 20, 20 }, 6150 },
+    };
+    for (auto& [step, at, ms] : steps)
+    {
+        const auto t = t0 + ms;
+        const double s = (double) t / 1000.0;
+        const kf::draw::Point p { at.x, at.y };
+        switch (step)
+        {
+            case move: peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, at, none, 0, 0, t); own.mouseMove (p, {}, s); break;
+            case press: peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, at, left, 0, 0, t); own.mouseDown (p, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), s); break;
+            case drag: peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, at, left, 0, 0, t); own.mouseDrag (p, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), s); break;
+            case letGo: peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, at, none, 0, 0, t); own.mouseUp (p, {}, s); break;
+            case wheel:
+            {
+                MouseWheelDetails w;
+                w.deltaX = 0; w.deltaY = 0.5f; w.isReversed = false; w.isSmooth = false; w.isInertial = false;
+                peer->handleMouseWheel (MouseInputSource::InputSourceType::mouse, at, t, w);
+                own.wheel (p, kf::ui::Wheel { 0, 0.5f }, {}, s);
+                break;
+            }
+        }
+    }
+    MessageManager::getInstance()->runDispatchLoopUntil (50);
+    std::printf ("    JUCE's: %s\n    Kalibre's: %s\n", juceTree.log.joinIntoString (" | ").toRawUTF8(), ownTree.log.joinIntoString (" | ").toRawUTF8());
+    CHECK_EQ (ownTree.log.size(), juceTree.log.size());
+    for (int i = 0; i < jmin (ownTree.log.size(), juceTree.log.size()); ++i)
+        if (ownTree.log[i] != juceTree.log[i])
+        {
+            std::printf ("    first apart at %d: JUCE's \"%s\", Kalibre's \"%s\"\n", i, juceTree.log[i].toRawUTF8(), ownTree.log[i].toRawUTF8());
+            CHECK (false);
+            break;
+        }
+    window.removeFromDesktop();
 }

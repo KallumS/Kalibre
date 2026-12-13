@@ -21,7 +21,8 @@ fields (layer 6's, with the window): every box typed into is Kalibre's own
 slider's value, a track's name).
 **Code:** `Source/Framework/Ui.*`, `Source/Framework/Menu.*`,
 `Source/Framework/Question.*`, `Source/Framework/FilePanel.h`,
-`Source/Framework/Controls.*`, `Source/Framework/TextBox.*` (no JUCE),
+`Source/Framework/Controls.*`, `Source/Framework/TextBox.*`,
+`Source/Framework/Window.*` (no JUCE),
 `Source/App/UiJuce.*` (the bridge to JUCE's windows), `Source/App/MenusMac.mm`
 (the Mac's own menus); the counting in `tools/juce_uses.py --ui`, the measures in
 `tools/Bench.cpp` (`uiTimes`) · **Tests:** `Tests/Framework/TestUi.cpp`,
@@ -221,6 +222,25 @@ Layer 2 gives the views their own kind (`kf::ui`):
 - `kf::ui::Peer`: what carries a view on screen. Today that's
   `uikf::JuceView` (`Source/App/UiJuce.h`), a JUCE Component for each view;
   in layer 6, Kalibre's own window.
+- `kf::ui::Window` (layer 6, `Source/Framework/Window.*`): a window of
+  Kalibre's own, its half that's the same on every system. It carries a
+  tree of views itself (every view's `Peer`), draws them onto any canvas
+  (each in its place, clipped to it, only the part asked for), and sends
+  the mouse and keys where JUCE sent them: the front-most view under the
+  pointer that takes clicks (one that lets them through takes them only
+  where a child of it would), enter and exit, a move before a press
+  somewhere new, a press kept by its view until let go, a click's count
+  (400 ms, within 8 points), "moved" after 4 points or 0.3 s held, the
+  double-click after the second let go, the wheel passed on to the
+  parents and an inertial spin kept to the view the fingers left, a move
+  told again a moment after a wheel. The keys: to the view holding them,
+  then its parents, then Tab (by place, top then left, round to the
+  start), then `keysLeft` (the app's own keys); taken on a click (by the
+  view, or what holds it), away from what's greyed, hidden or taken out.
+  A label's box typed into shows over it and closes as JUCE's Label's
+  editor. The system's half, `kf::ui::WindowSystem`, draws it and tells
+  it of the mouse and keys: none yet (the Mac's next); the core tests
+  drive it with none.
 
 ## How to use it
 
@@ -433,6 +453,10 @@ they moved.
 | A text box is heard as JUCE's: an editable text box (a read-only one as words), its name, its tip, its words, its caret, its choice set | the same app test | `TextEditor` | the same |
 | A slider's value typed into, a track's name typed into: Return keeps it, Escape doesn't, a click elsewhere keeps it, told only if it changed | app tests "ui (0197, layer 4): Kalibre's own slider..." (typed into, Escaped), "track names: double-click opens the name to type..." | `Label`'s editor | Kalibre's own text box, the same |
 | A character typed shows at once | `ui.type`, `ui.typeOwn` (Release, the musician's Mac) | 0.102 ms | 0.078 ms |
+| A window of Kalibre's own sends the mouse where JUCE's does: enter, exit, moves (and a move before a press somewhere new), presses kept by their view, drags, clicks counted (single, double, triple, held long), clicks let through, the wheel passed on | app test "ui (0197, layer 6): a window of Kalibre's own sends the mouse where JUCE's sends it, event for event..." (JUCE's own `MouseInputSource` through a stand-in for the system's window, no window shown); core test "window (0197, layer 6): the mouse goes where JUCE sends it..." | `ComponentPeer::handleMouseEvent` | the same, event for event (50 events) |
+| The keys in a window of Kalibre's own: on a click, to the parents, Tab's order, away from what's greyed, hidden or gone | core test "window (0197, layer 6): the keys go where JUCE sends them..." (JUCE's rules from its code: `grabKeyboardFocusInternal`, `FocusHelpers`, `handleKeyPress`) | JUCE's | the same rules |
+| A window of Kalibre's own draws its views as JUCE draws a tree: each in place, clipped, the hidden not, only the part asked; a part drawn again in the window's places | core test "window (0197, layer 6): drawn as JUCE draws a component's tree..." | `Component::paintEntireComponent` | the same order and clips |
+| A label's box typed into, in a window of Kalibre's own: over it, its words chosen, Return, Escape, a click elsewhere | core test "window (0197, layer 6): a label typed into shows its box over it..." | `Label`'s editor | the same |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
 ## Measures
@@ -481,6 +505,11 @@ typed 0.078 ms, JUCE's 0.102 ms.
   `kf::ui::Label`, the instruments' knob names, JSFX settings' names and
   load errors, and the articulations' delay made one.
 
+- 13 December 2026: layer 6 begun: `kf::ui::Window`, a window's half
+  that's the same on every system, held to JUCE's mouse rules event for
+  event; the system's half next. And the carrier's `hitTest` follows
+  JUCE's for a view that lets clicks through (a track's name had caught
+  them since layer 5).
 - 13 December 2026: layer 5: `kf::ui::TextBox` (JUCE's `TextEditor`'s
   rules for a line), `kf::ui::TextInput` (the system's typing and a screen
   reader through the carrier), `kf::ui::clipboard()`, `kf::draw::Measurer`

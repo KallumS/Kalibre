@@ -351,3 +351,17 @@ for the music (0002). Only what makes it.
   drawn 0.078 ms (JUCE's 0.102 ms, `ui.typeOwn`). `juce_uses.py --ui` text:
   23 in 2 files, the theme's colour ids and the question window's fields,
   which go with the window in layer 6.
+- 13 December 2026, layer 6 begun: `kf::ui::Window`, the half of a window
+  that's the same on every system: it carries a tree of Kalibre's views
+  itself (no JUCE Component), draws them onto any canvas, and sends the
+  mouse and keys by JUCE's rules (MouseInputSource, getComponentAt and
+  hitTest, grabKeyboardFocusInternal, FocusHelpers, handleKeyPress),
+  with a label's box typed into over it. Held to JUCE's in an app test
+  that drives JUCE's own mouse dispatch through a stand-in for the
+  system's window (so no window shows and none takes the keys): 50
+  events, the same, in the same order, with the same places, counts and
+  "moved". Writing it found that JUCE's carrier of Kalibre's views
+  ignored a view's letting clicks through (a track's name caught the
+  clicks meant for its header since layer 5): mended, a test failing
+  first. Next: the system's half on the Mac (an NSWindow), then drag and
+  drop, the tip window, the question window, Windows and Linux.

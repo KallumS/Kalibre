@@ -1,0 +1,377 @@
+// kf::ui::Window (stage 5b, layer 6, decision 0197): a window of Kalibre's own
+// carrying its views with no screen, held to JUCE's rules (MouseInputSource,
+// Component, FocusHelpers, ComponentPeer::handleKeyPress). Against JUCE's own
+// carrier, side by side, in Tests/App/TestOwnUi.cpp.
+
+#include "Check.h"
+#include "Controls.h"
+#include "Messages.h"
+#include "TextBox.h"
+#include "Window.h"
+
+#include <string>
+
+using namespace kf;
+using namespace kf::ui;
+
+namespace
+{
+std::string num (float f) { return std::to_string ((int) std::lround (f)); }
+
+// A view that writes down what it's told.
+struct Told : View
+{
+    Told (std::string n, std::vector<std::string>& l) : name (std::move (n)), log (l) {}
+    std::string name;
+    std::vector<std::string>& log;
+    bool usesKeys = false;
+    void say (const char* what, const Mouse& m, bool withClicks = false)
+    {
+        auto s = std::string (what) + " " + name + " " + num (m.position.x) + "," + num (m.position.y);
+        if (withClicks) s += " x" + std::to_string (m.clicks) + (m.movedSinceDown ? " moved" : "");
+        log.push_back (s);
+    }
+    void mouseEnter (const Mouse& m) override { say ("enter", m); }
+    void mouseExit (const Mouse& m) override { say ("exit", m); }
+    void mouseMove (const Mouse& m) override { say ("move", m); }
+    void mouseDown (const Mouse& m) override { say ("down", m, true); }
+    void mouseDrag (const Mouse& m) override { say ("drag", m, true); }
+    void mouseUp (const Mouse& m) override { say ("up", m, true); }
+    void mouseDoubleClick (const Mouse& m) override { say ("double", m, true); }
+    void mouseWheel (const Mouse&, const Wheel&) override { log.push_back ("wheel " + name); passWheelOn(); }
+    bool keyPressed (const Key& k) override
+    {
+        log.push_back ("key " + name + " " + k.description().toStdString());
+        return usesKeys;
+    }
+    void focusGained() override { log.push_back ("gained " + name); }
+    void focusLost() override { log.push_back ("lost " + name); }
+    void paint (draw::Canvas& c) override { c.fillRect (localBounds()); }
+};
+
+struct Screen : WindowSystem
+{
+    std::vector<draw::Rect> redrawn;
+    Cursor cursor;
+    int typingChanges = 0;
+    void redraw (draw::Rect r) override { redrawn.push_back (r); }
+    void cursorChanged (const Cursor& c) override { cursor = c; }
+    void typingChanged() override { ++typingChanges; }
+};
+
+const Modifiers left (Modifiers::leftButton);
+} // namespace
+
+TEST ("window (0197, layer 6): the mouse goes where JUCE sends it: the front-most view under it, a press kept by its view, enter and exit, clicks let through")
+{
+    std::vector<std::string> log;
+    Told root ("root", log), a ("a", log), a1 ("a1", log), b ("b", log), p ("p", log), p1 ("p1", log);
+    root.add (a);
+    a.add (a1);
+    root.add (b);   // in front of a
+    root.add (p);
+    p.add (p1);
+    a.setBounds (10, 10, 100, 50);
+    a1.setBounds (5, 5, 20, 20);
+    b.setBounds (50, 30, 100, 50);
+    p.setBounds (200, 100, 80, 80);
+    p1.setBounds (10, 10, 20, 20);
+    p.setInterceptsMouseClicks (false, true);   // lets clicks through but for its child
+    Window w (root);
+    Screen screen;
+    w.setSystem (&screen);
+    w.setSize (300, 200);
+
+    w.mouseMove ({ 20, 20 }, {}, 1.0);
+    CHECK_EQ (log.size(), (size_t) 2);
+    if (log.size() == 2) { CHECK_EQ (log[0], std::string ("enter a1 5,5")); CHECK_EQ (log[1], std::string ("move a1 5,5")); }
+    log.clear();
+    w.mouseMove ({ 70, 40 }, {}, 1.1);   // b is in front of a
+    CHECK_EQ (log.size(), (size_t) 3);
+    if (log.size() == 3)
+    {
+        CHECK_EQ (log[0], std::string ("exit a1 55,25"));
+        CHECK_EQ (log[1], std::string ("enter b 20,10"));
+        CHECK_EQ (log[2], std::string ("move b 20,10"));
+    }
+
+    // Pressed on b, dragged off it: b keeps it, no exit until let go.
+    log.clear();
+    w.mouseDown ({ 70, 40 }, left, 2.0);
+    w.mouseDrag ({ 72, 41 }, left, 2.05);   // a click's few pixels: not moved
+    w.mouseDrag ({ 5, 5 }, left, 2.1);
+    w.mouseUp ({ 5, 5 }, {}, 2.15);
+    CHECK_EQ (log.size(), (size_t) 6);
+    if (log.size() == 6)
+    {
+        CHECK_EQ (log[0], std::string ("down b 20,10 x1"));
+        CHECK_EQ (log[1], std::string ("drag b 22,11 x1"));
+        CHECK_EQ (log[2], std::string ("drag b -45,-25 x1 moved"));
+        CHECK_EQ (log[3], std::string ("up b -45,-25 x1 moved"));
+        CHECK_EQ (log[4], std::string ("exit b -45,-25"));
+        CHECK_EQ (log[5], std::string ("enter root 5,5"));
+    }
+
+    // A double-click: the second press counts 2, told after it's let go. A press
+    // somewhere new is a move there first, as JUCE's.
+    log.clear();
+    w.mouseDown ({ 70, 40 }, left, 3.0);
+    w.mouseUp ({ 70, 40 }, {}, 3.05);
+    w.mouseDown ({ 72, 41 }, left, 3.2);
+    w.mouseUp ({ 72, 41 }, {}, 3.25);
+    std::vector<std::string> want { "exit root 70,40", "enter b 20,10", "move b 20,10", "down b 20,10 x1", "up b 20,10 x1",
+                                    "move b 22,11", "down b 22,11 x2", "up b 22,11 x2", "double b 22,11 x2" };
+    CHECK_EQ (log.size(), want.size());
+    for (size_t i = 0; i < std::min (log.size(), want.size()); ++i) CHECK_EQ (log[i], want[i]);
+    // Too slow (past 400 ms), or held long (past 300 ms): one click, and held long is "moved".
+    log.clear();
+    w.mouseDown ({ 70, 40 }, left, 4.0);
+    w.mouseUp ({ 70, 40 }, {}, 4.5);
+    CHECK_EQ (log.size(), (size_t) 3);
+    if (log.size() == 3) CHECK_EQ (log[2], std::string ("up b 20,10 x1 moved"));
+
+    // A view that lets clicks through: what's behind takes them, but for its child.
+    log.clear();
+    CHECK (w.viewAt ({ 205, 105 }) == &root);
+    CHECK (w.viewAt ({ 215, 115 }) == &p1);
+    CHECK (w.viewAt ({ 290, 190 }) == &root);
+    b.setVisible (false);
+    CHECK (w.viewAt ({ 70, 40 }) == &a);   // hidden: what's behind
+    b.setVisible (true);
+
+    // The pointer leaves the window: the view under it is told.
+    log.clear();
+    w.mouseMove ({ 215, 115 }, {}, 5.0);
+    w.mouseLeft (5.1);
+    CHECK (w.underMouse() == nullptr);
+    CHECK (! log.empty() && log.back() == "exit p1 5,5");
+
+    // A wheel a view doesn't use goes on to its parent (the pointer moved there first).
+    log.clear();
+    w.wheel ({ 20, 20 }, Wheel { 0, 1 }, {}, 6.0);
+    CHECK_EQ (log.size(), (size_t) 5);
+    if (log.size() == 5) { CHECK_EQ (log[2], std::string ("wheel a1")); CHECK_EQ (log[4], std::string ("wheel root")); }
+    // A moment later, the view under it is told again (JUCE's fake move).
+    log.clear();
+    messages::runDispatchLoopUntil (20);
+    CHECK_EQ (log.size(), (size_t) 1);
+    if (log.size() == 1) CHECK_EQ (log[0], std::string ("move a1 5,5"));
+
+    // The pointer's shape is the view's under it.
+    b.setMouseCursor (Cursor::Kind::pointingHand);
+    w.mouseMove ({ 70, 40 }, {}, 7.0);
+    CHECK (screen.cursor == Cursor (Cursor::Kind::pointingHand));
+    w.mouseMove ({ 20, 20 }, {}, 7.1);
+    CHECK (screen.cursor == Cursor());
+}
+
+TEST ("window (0197, layer 6): the keys go where JUCE sends them: taken on a click, to the parents if unused, Tab in order of place, away from what's greyed or gone")
+{
+    std::vector<std::string> log;
+    Told root ("root", log), form ("form", log), one ("one", log), two ("two", log), three ("three", log), label ("label", log);
+    root.add (form);
+    form.add (two);
+    form.add (one);
+    form.add (three);
+    form.add (label);
+    form.setBounds (0, 0, 300, 200);
+    one.setBounds (10, 10, 50, 20);     // top left: first by place, though added second
+    two.setBounds (100, 10, 50, 20);
+    three.setBounds (10, 50, 50, 20);
+    label.setBounds (100, 50, 50, 20);
+    for (auto* v : { &one, &two, &three }) v->setWantsKeyboardFocus (true);
+    form.setWantsKeyboardFocus (true);
+    Window w (root);
+    Screen screen;
+    w.setSystem (&screen);
+    w.setSize (300, 200);
+    std::vector<std::string> left_;
+    w.keysLeft = [&] (const Key& k) { left_.push_back (k.description().toStdString()); return true; };
+
+    w.mouseDown ({ 20, 20 }, left, 1.0);
+    w.mouseUp ({ 20, 20 }, {}, 1.05);
+    CHECK (w.focused() == &one);
+    CHECK (one.hasKeyboardFocus());
+    CHECK (one.focusCause() == View::Focus::mouse);
+    // A click on what doesn't want the keys: its parent takes them, as JUCE's.
+    w.mouseDown ({ 110, 60 }, left, 2.0);
+    w.mouseUp ({ 110, 60 }, {}, 2.05);
+    CHECK (w.focused() == &form);
+
+    // A key unused goes to the parents, then the app's.
+    one.grabKeyboardFocus();
+    log.clear();
+    CHECK (w.key (Key ('A', {}, 'a')));
+    CHECK_EQ (log.size(), (size_t) 3);
+    if (log.size() == 3) { CHECK_EQ (log[0], std::string ("key one A")); CHECK_EQ (log[2], std::string ("key root A")); }
+    CHECK_EQ (left_.size(), (size_t) 1);
+    one.usesKeys = true;
+    left_.clear();
+    w.key (Key ('B', {}, 'b'));
+    CHECK (left_.empty());
+    one.usesKeys = false;
+
+    // Tab: by place (top, then left), round to the start; Shift-Tab back.
+    w.key (Key (Key::tab));
+    CHECK (w.focused() == &two);
+    CHECK (two.focusCause() == View::Focus::tab);
+    w.key (Key (Key::tab));
+    CHECK (w.focused() == &three);
+    w.key (Key (Key::tab));
+    CHECK (w.focused() == &form);   // round to the start: form wants them too, and is first
+    w.key (Key (Key::tab));
+    CHECK (w.focused() == &one);
+    w.key (Key (Key::tab, Modifiers (Modifiers::shift)));
+    CHECK (w.focused() == &form);
+    w.key (Key (Key::tab, Modifiers (Modifiers::shift)));
+    CHECK (w.focused() == &three);   // back past the start: the last
+
+    // Greyed or hidden while holding the keys: they go to the parent.
+    log.clear();
+    three.setEnabled (false);
+    CHECK (w.focused() == &form);
+    CHECK (! log.empty() && log.front() == "lost three");
+    three.setEnabled (true);
+    two.grabKeyboardFocus();
+    two.setVisible (false);
+    CHECK (w.focused() == &form);
+    two.setVisible (true);
+
+    // Taken out while holding them: told it lost them, and none holds them.
+    one.grabKeyboardFocus();
+    log.clear();
+    form.remove (one);
+    CHECK (w.focused() == nullptr);
+    CHECK (! log.empty() && log.back() == "lost one");
+    CHECK (one.peer() == nullptr);
+    CHECK (screen.typingChanges > 0);
+}
+
+TEST ("window (0197, layer 6): drawn as JUCE draws a component's tree: each in its place, clipped to it, the hidden not, and only what's asked drawn again")
+{
+    std::vector<std::string> log;
+    Told root ("root", log), a ("a", log), a1 ("a1", log), b ("b", log);
+    root.add (a);
+    a.add (a1);
+    root.add (b);
+    a.setBounds (10, 10, 100, 50);
+    a1.setBounds (5, 5, 20, 20);
+    b.setBounds (200, 100, 50, 50);
+    Window w (root);
+    Screen screen;
+    w.setSystem (&screen);
+    w.setSize (300, 200);
+
+    draw::List list;
+    w.paint (list, { 0, 0, 300, 200 });
+    std::vector<draw::Rect> filled, clips;
+    for (auto& c : list.calls)
+    {
+        if (c.op == draw::List::Op::FillRect) filled.push_back ({ c.f[0], c.f[1], c.f[2], c.f[3] });
+        if (c.op == draw::List::Op::Clip) clips.push_back ({ c.f[0], c.f[1], c.f[2], c.f[3] });
+    }
+    CHECK_EQ (filled.size(), (size_t) 4);
+    if (filled.size() == 4)
+    {
+        CHECK (filled[0] == (draw::Rect { 0, 0, 300, 200 }));
+        CHECK (filled[1] == (draw::Rect { 10, 10, 100, 50 }));
+        CHECK (filled[2] == (draw::Rect { 15, 15, 20, 20 }));   // in the window's places
+        CHECK (filled[3] == (draw::Rect { 200, 100, 50, 50 }));
+    }
+    // Only what's asked: b's part alone leaves a and a1 out.
+    list.clear();
+    w.paint (list, { 210, 110, 10, 10 });
+    int fills = 0;
+    for (auto& c : list.calls) if (c.op == draw::List::Op::FillRect) ++fills;
+    CHECK_EQ (fills, 2);
+    // Hidden: not drawn.
+    b.setVisible (false);
+    list.clear();
+    w.paint (list, { 0, 0, 300, 200 });
+    fills = 0;
+    for (auto& c : list.calls) if (c.op == draw::List::Op::FillRect) ++fills;
+    CHECK_EQ (fills, 3);
+
+    // Drawn again: a view's part in the window's places, clipped by what holds it.
+    screen.redrawn.clear();
+    a1.repaint (10, 10, 100, 100);
+    CHECK_EQ (screen.redrawn.size(), (size_t) 1);
+    if (screen.redrawn.size() == 1) CHECK (screen.redrawn[0] == (draw::Rect { 25, 25, 10, 10 }));
+    screen.redrawn.clear();
+    b.repaint();   // hidden: nothing
+    CHECK (screen.redrawn.empty());
+    // Moved: where it was and where it is.
+    a1.setBounds (40, 5, 20, 20);
+    CHECK_EQ (screen.redrawn.size(), (size_t) 2);
+    if (screen.redrawn.size() == 2)
+    {
+        CHECK (screen.redrawn[0] == (draw::Rect { 15, 15, 20, 20 }));
+        CHECK (screen.redrawn[1] == (draw::Rect { 50, 15, 20, 20 }));
+    }
+}
+
+TEST ("window (0197, layer 6): a label typed into shows its box over it, as JUCE's Label's editor: Return keeps the words, Escape doesn't, a click elsewhere keeps them")
+{
+    std::vector<std::string> log;
+    Told root ("root", log);
+    Label name ("Bass");
+    name.setEditable (false, true);
+    root.add (name);
+    name.setBounds (20, 20, 120, 24);
+    Window w (root);
+    Screen screen;
+    w.setSystem (&screen);
+    w.setSize (300, 200);
+    int changes = 0;
+    name.onTextChange = [&] { ++changes; };
+
+    // Double-clicked: the box over it, its words all chosen, holding the keys.
+    w.mouseDown ({ 30, 30 }, left, 1.0);
+    w.mouseUp ({ 30, 30 }, {}, 1.02);
+    w.mouseDown ({ 30, 30 }, left, 1.1);
+    w.mouseUp ({ 30, 30 }, {}, 1.12);
+    CHECK (name.isBeingEdited());
+    auto* box = w.typingBox();
+    CHECK (box != nullptr);
+    if (box == nullptr) return;
+    CHECK (box->bounds() == (draw::Rect { 20, 20, 120, 24 }));
+    CHECK (w.focused() == box);
+    CHECK (box->getHighlightedRegion() == (TextInput::Range { 0, 4 }));
+    CHECK (w.typingTarget() == box);
+    CHECK (w.viewAt ({ 30, 30 }) == box);
+    // Typed over, Return (told a moment later, as JUCE's): the label's words, told once.
+    for (auto ch : std::string ("Cello")) w.key (Key (ch >= 'a' ? ch - 32 : ch, {}, (char32_t) ch));
+    w.key (Key (Key::enter));
+    messages::runDispatchLoopUntil (20);
+    CHECK (! name.isBeingEdited());
+    CHECK_EQ (name.getText(), String ("Cello"));
+    CHECK_EQ (changes, 1);
+    messages::runDispatchLoopUntil (20);
+    CHECK (w.typingBox() == nullptr);
+
+    // Escape: nothing kept, nothing told.
+    name.showEditor();
+    for (auto ch : std::string ("Viola")) w.key (Key (ch >= 'a' ? ch - 32 : ch, {}, (char32_t) ch));
+    w.key (Key (Key::escape));
+    messages::runDispatchLoopUntil (20);
+    CHECK (! name.isBeingEdited());
+    CHECK_EQ (name.getText(), String ("Cello"));
+    CHECK_EQ (changes, 1);
+    messages::runDispatchLoopUntil (20);
+
+    // A click elsewhere: kept, then the click goes where it was.
+    name.showEditor();
+    for (auto ch : std::string ("Harp")) w.key (Key (ch >= 'a' ? ch - 32 : ch, {}, (char32_t) ch));
+    log.clear();
+    w.mouseDown ({ 250, 150 }, left, 5.0);
+    CHECK_EQ (name.getText(), String ("Harp"));
+    CHECK_EQ (changes, 2);
+    CHECK (! log.empty() && log.back().rfind ("down root", 0) == 0);
+    w.mouseUp ({ 250, 150 }, {}, 5.05);
+    messages::runDispatchLoopUntil (20);
+    // Unchanged words aren't told.
+    name.showEditor();
+    w.key (Key (Key::enter));
+    CHECK_EQ (changes, 2);
+    messages::runDispatchLoopUntil (20);
+}

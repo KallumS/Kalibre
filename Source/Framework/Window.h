@@ -1,0 +1,165 @@
+/*
+    kf::ui::Window - a window of Kalibre's own: what carries its views on
+    screen in place of JUCE's Component (stage 5b, layer 6, decision 0197).
+    docs/framework/ui.md explains it in full.
+
+    The window is in two halves. This one, the same on every system, carries
+    a tree of kf::ui views: it is every view's Peer, draws them onto any
+    canvas, finds what's under the mouse, sends the mouse, the keys and the
+    keys' focus where JUCE sent them (JUCE's MouseInputSource and Component
+    rules, line for line where Kalibre's views rely on them: a click's count,
+    a drag, enter and exit, focus on a click, Tab), and shows the box typed
+    into over a view. The other half is the system's (WindowSystem): an
+    NSWindow, a Win32 window, an X11 one; it tells this half of the mouse
+    and keys and draws what this half paints. The core tests drive this
+    half with no screen at all.
+
+    No JUCE. The message thread only.
+*/
+
+#pragma once
+
+#include "Ui.h"
+
+#include <map>
+#include <memory>
+#include <set>
+
+namespace kf::ui
+{
+class TextBox;
+
+// What a window of Kalibre's own asks of the system showing it. Places are in
+// the window's points, from its top left.
+class WindowSystem
+{
+public:
+    virtual ~WindowSystem() = default;
+    virtual void redraw (draw::Rect) = 0;
+    virtual void cursorChanged (const Cursor&) {}
+    virtual bool onScreen() const { return true; }
+    // The view taking typing changed (or whether it takes it); what's being
+    // composed is dropped.
+    virtual void typingChanged() {}
+    virtual void endComposing() {}
+    // A menu beside an area (or at the pointer), answered once.
+    virtual void showMenu (const Menu&, draw::Rect beside, const MenuShape&, std::function<void (int)> answer) { if (answer) answer (0); }
+    virtual void dismissMenus() {}
+    // What a screen reader should hear of a view.
+    enum class Heard { described, value, text, textChosen, rowsChosen, structure, focus, shown };
+    virtual void heard (View&, Heard) {}
+    virtual void framesWanted (bool) {}
+    virtual void setPointerUnbounded (bool) {}
+    virtual bool pointerUnbounded() const { return false; }
+    virtual void movePointerTo (draw::Point) {}
+    virtual draw::Point screenOrigin() const { return {}; }   // the window's top left on the screen
+};
+
+class Window
+{
+public:
+    explicit Window (View& content);
+    ~Window();
+    Window (const Window&) = delete;
+    Window& operator= (const Window&) = delete;
+
+    void setSystem (WindowSystem* s) { system = s; }
+    WindowSystem* getSystem() const { return system; }
+    View& content() const { return root; }
+    // The content fills the window.
+    void setSize (float width, float height);
+    float width() const { return root.bounds().w; }
+    float height() const { return root.bounds().h; }
+
+    // Drawn: everything showing in `area`, onto a canvas whose places are the window's.
+    void paint (draw::Canvas&, draw::Rect area);
+
+    // The mouse, as the system says it: where, the buttons and keys held (buttons
+    // only while down), when (seconds). As JUCE's MouseInputSource: a press
+    // stays with the view it began on until let go; a click's count is JUCE's
+    // (400 ms, within 8 points, the same buttons).
+    void mouseMove (draw::Point, Modifiers, double time);
+    void mouseDown (draw::Point, Modifiers, double time);
+    void mouseDrag (draw::Point, Modifiers, double time);
+    void mouseUp (draw::Point, Modifiers, double time);
+    void mouseLeft (double time);   // the pointer left the window
+    void wheel (draw::Point, const Wheel&, Modifiers, double time);
+    void magnify (draw::Point, float scale, Modifiers, double time);
+    // A key: to the view with the keys, then to its parents, then Tab moves the
+    // keys on, then keysLeft (the app's own keys). True if used.
+    bool key (const Key&);
+    std::function<bool (const Key&)> keysLeft;
+    // The window took the keys from other windows, or gave them up.
+    void activeChanged (bool active);
+    bool isActive() const { return active; }
+    // Each refresh of the screen: the views' eachFrame.
+    void eachFrame();
+
+    View* focused() const { return focus; }
+    View* underMouse() const { return under; }
+    View* pressed() const { return held; }
+    // The view the system's typing goes to (accents held, other languages' input).
+    TextInput* typingTarget() const;
+    // What's under a point (the window's), by JUCE's getComponentAt.
+    View* viewAt (draw::Point) const;
+    // A view's place in the window, and back.
+    static draw::Point toWindow (const View&, draw::Point);
+    static draw::Point fromWindow (const View&, draw::Point);
+    draw::Rect areaOf (const View&) const;   // its bounds in the window
+    // The box typed into over a view, while there is one (startTyping).
+    TextBox* typingBox() const;
+    // Tab: the keys to the next view that wants them (or the one before).
+    bool moveFocus (bool forward);
+
+private:
+    struct Carrier;
+    struct Typing;
+    friend struct Carrier;
+
+    void attach (View&);
+    void detach (View&);
+    Carrier* carrierOf (const View&) const;
+    void invalidate (const View&, draw::Rect local);
+    void paintView (View&, draw::Canvas&, draw::Rect area);
+    View* viewAtIn (View&, draw::Point local) const;
+    bool hits (View&, draw::Point local) const;
+    void setUnder (View*, draw::Point, double time);
+    Mouse eventFor (View&, draw::Point at, Modifiers, double time, int clicks, bool moved) const;
+    void grabFocus (View&, View::Focus cause, bool canTryParent);
+    void takeFocus (View*, View::Focus cause);
+    bool focusable (const View&) const;
+    std::vector<View*> focusOrder (View& in) const;
+    bool showing (const View&) const;
+    bool within (const View* v, const View& top) const;
+    void forgetIn (View&);
+    void updateCursor();
+    void framesChanged();
+    bool modalAttempt (draw::Point);
+    void pointerTo (draw::Point, Modifiers, double time, bool force);
+    void fakeMoveSoon();
+
+    View& root;
+    WindowSystem* system = nullptr;
+    std::map<const View*, std::unique_ptr<Carrier>> carriers;
+    View* focus = nullptr;
+    View* under = nullptr;
+    View* held = nullptr;
+    View* wheelTarget = nullptr;
+    bool active = true;
+    Modifiers buttons;
+    draw::Point last;
+    // JUCE's recent presses, for a click's count.
+    struct Press { draw::Point at; double time = -1; int buttons = 0; };
+    Press presses[4];
+    bool movedFar = false;
+    int clickCount = 1;
+    double lastTime = 0;
+    uint64_t events = 0;   // each thing the pointer did, so a fake move a moment later knows if it's stale
+    bool pointerKnown = false;
+    std::set<View*> framed;
+    std::unique_ptr<Typing> typing;
+    std::unique_ptr<View> overlay;   // over the content: the box typed into
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
+};
+
+} // namespace kf::ui
