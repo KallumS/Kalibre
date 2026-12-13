@@ -399,6 +399,24 @@ const char* const jsonSpoilers[] = {
 
 int unsignedOnWindows = 0;
 
+// A minus followed by what isn't a digit ("-+3", "--5"): JUCE's readers
+// take that character as a digit, its code less '0', which on Windows
+// (where JUCE's characters are unsigned) wraps to about 4 billion and
+// elsewhere is a small negative number. Kalibre's reads it the one way on
+// every system, as JUCE does on the Mac and Linux, so a file reads the
+// same everywhere. Only where JUCE's answer differs on Windows is it let be.
+bool minusBeforeNonDigit (const std::string& text)
+{
+    for (size_t i = 0; i + 1 < text.size(); ++i)
+        if (text[i] == '-')
+        {
+            size_t n = i + 1;
+            while (n < text.size() && juce::CharacterFunctions::isWhitespace ((juce::juce_wchar) (unsigned char) text[n])) ++n;
+            if (n < text.size() && (text[n] < '0' || text[n] > '9')) return true;
+        }
+    return false;
+}
+
 void compareJsonParsed (const std::string& text, const char* what)
 {
     juce::var jv;
@@ -411,26 +429,16 @@ void compareJsonParsed (const std::string& text, const char* what)
     else
     {
         const auto a = bytesOf (juce::JSON::toString (jv)), b = bytesOf (kf::json::toString (kv));
+       #if JUCE_WINDOWS
+        if (a != b && minusBeforeNonDigit (text)) { ++unsignedOnWindows; return; }
+       #endif
         same (a == b, what, a, b);
     }
     const auto ja = juce::JSON::fromString (juce::String::fromUTF8 (text.data(), (int) text.size()));
     const auto ka = kf::json::fromString (kf::String (text));
     const auto a = bytesOf (juce::JSON::toString (ja, true)), b = bytesOf (kf::json::toString (ka, true));
    #if JUCE_WINDOWS
-    // A minus followed by what isn't a digit ("-+3", "--5"): JUCE's lenient
-    // reader takes that character as a digit, its code less '0', which on
-    // Windows (where JUCE's characters are unsigned) wraps to about 4 billion
-    // and elsewhere is a small negative number. Kalibre's reads it the one
-    // way on every system, as JUCE does on the Mac and Linux, so a file
-    // reads the same everywhere.
-    if (a != b)
-        for (size_t i = 0; i + 1 < text.size(); ++i)
-            if (text[i] == '-')
-            {
-                size_t n = i + 1;
-                while (n < text.size() && juce::CharacterFunctions::isWhitespace ((juce::juce_wchar) (unsigned char) text[n])) ++n;
-                if (n < text.size() && (text[n] < '0' || text[n] > '9')) { ++unsignedOnWindows; return; }
-            }
+    if (a != b && minusBeforeNonDigit (text)) { ++unsignedOnWindows; return; }
    #endif
     if (a != b && failures < 20)   // the text read, its bytes shown, so a difference on another system can be tried here
     {

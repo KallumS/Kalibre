@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- The JSON test's allowance for JUCE reading "-+3" otherwise on Windows
+  covers JUCE's strict reader too; the Transient Shuffler test says, if it
+  ever loses a drop again, whether the device's drawing had stopped.
 - The timers test that checks their order gives each side three tries:
   CI's busy Mac held up JUCE's half once and Kalibre's once, which
   reorders any timers; both must still show the right order.

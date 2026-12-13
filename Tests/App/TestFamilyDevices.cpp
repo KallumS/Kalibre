@@ -551,6 +551,15 @@ TEST ("family devices: Transient Shuffler takes samples dragged in from the Soun
         const double frame = jsfxVariable (*inst, "gfx_seen");
         waitFor ([&] { return jsfxVariable (*inst, "gfx_seen") != frame; }, 5000);
     }
+    if (jsfxArray (*inst, "s_len", 1) <= 0)
+    {
+        // CI's Linux lost the second drop once (1c7f6ba), every later wait
+        // timing out too: say whether the JSFX's drawing was still going.
+        const double before = jsfxVariable (*inst, "gfx_seen");
+        waitFor ([] { return false; }, 1000);
+        std::printf ("    the click wasn't taken: the JSFX drew %s in the second after (its clock %.3f, then %.3f)\n",
+                     jsfxVariable (*inst, "gfx_seen") != before ? "on" : "nothing", before, jsfxVariable (*inst, "gfx_seen"));
+    }
     CHECK (jsfxArray (*inst, "s_len", 0) > 40000);   // A: the pad, a second long
     CHECK (jsfxArray (*inst, "s_len", 1) > 40000);   // B: the click
     CHECK (waitFor ([&] { return jsfxArray (*inst, "s_len", 2) > 0; }, 5000));   // A with B's attack, made
