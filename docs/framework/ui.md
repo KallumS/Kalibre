@@ -125,6 +125,12 @@ Layer 2 gives the views their own kind (`kf::ui`):
   (`kf::AsyncUpdater`), at once, or not. A screen reader hears a combo box,
   its choice (read only), open or shut, and can open it. Kalibre's never
   take typed words. `theme::ComboBox` keeps JUCE's names.
+- `kf::ui::Label` (layer 4): words in a box, as JUCE's `Label` draws them:
+  its font (JUCE's own 15 high when none is set), its justification, inside
+  its border (1, 5, 1, 5), squeezed and wrapped by JUCE's drawFittedText's
+  rules, greyed with what holds it; its own colours or the look's. Not typed
+  into yet: a track's name, which is, stays JUCE's until layer 5.
+  `theme::Label` takes JUCE's colour ids, fonts and justifications.
 - A screen reader is told when a slider's value, a toggle's tick or a
   combo box's choice changes (`Peer::valueSaid`), as JUCE's are.
 - `kf::ui::Look`: how controls look and measure, the app's: `theme::LookAndFeel`
@@ -341,11 +347,13 @@ they moved.
 | A wheel over a view that doesn't use it scrolls what holds it | app test "ui (0197, layer 4): a wheel over a view that doesn't use it scrolls..." (failed first: it was lost) | a JUCE `Component` in a `Viewport` | the same |
 | A slider is dragged, clicked, Option-clicked, double-clicked, wheeled, keyed, typed into (and Escaped) as JUCE's, told in the same order with the same values: the mixer's fader (skewed, " dB"), a pan knob, a step's swing, a modulator's knob, a JSFX slider | app test "ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into..."; core test "ui (0197, layer 4): a slider maps, snaps, drags..." | `Slider` | the same, value for value |
 | A slider is heard by a screen reader as JUCE's: role, name, help, value and its words, range and step; set by it as a gesture | the same app test | `Slider` | the same |
-| A slider is drawn as JUCE's in the theme: the fader, knobs, the swing, the boxes' words, greyed | the same app test (solid pixels); the renders | `Slider` | 0 solid pixels apart; the edges' smoothing differs a little (as allowed); every render identical |
+| A slider is drawn as JUCE's in the theme: the fader, knobs, the swing, the boxes' words, greyed | the same app test (each alone on a solid ground); the renders | `Slider` | 0 pixels apart; every render identical |
 | Velocity drags (Ctrl, Option or Command held) | not held to JUCE's in a test: JUCE's moves the real pointer | `Slider` | the same code, line for line |
 | A combo box is set from code (at once, a moment later, not told), keyed, wheeled, clicked, chosen from its menu (and Escaped), greyed and cleared as JUCE's, told in the same order: the Studio's timecode, a MIDI port list (a separator, a heading, an item that can't be chosen), a JSFX list | app test "ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from..." | `ComboBox` | the same, message for message |
 | A combo box is heard as JUCE's: role, name, help, its choice read only, open or shut, press and show menu | the same app test | `ComboBox` | the same |
-| A combo box is drawn as JUCE's in the theme: chosen, words not an item's, nothing chosen, holding the keys, greyed | the same app test (solid pixels); the renders | `ComboBox` | 0 pixels apart; every render identical |
+| A combo box is drawn as JUCE's in the theme: chosen, words not an item's, nothing chosen, holding the keys, greyed | the same app test (each alone on a solid ground); the renders | `ComboBox` | 0 pixels apart; every render identical |
+| A label is drawn as JUCE's: the articulations' "Delay (ms):", an instrument knob's name squeezed to fit, a JSFX setting's name, a JSFX's load error over several lines; greyed; its words changed | app test "ui (0197, layer 4): Kalibre's own label draws its words..." (each alone on a solid ground) | `Label` | 0 pixels apart |
+| A label is heard as JUCE's: its words as its name and value, its tip | the same app test | `Label` | the same |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
 ## Measures
@@ -386,7 +394,9 @@ until layer 5). With every list Kalibre's own: see the 0197 record.
   Insert, JSFX sliders, Split at Transients' sensitivity), and
   `uikf::SliderAttachment`; and the wheel over a view that doesn't use it
   passed on to what holds it (lost since layer 2); then `kf::ui::ComboBox`,
-  the Studio settings' seven lists and JSFX devices' lists made one.
+  the Studio settings' seven lists and JSFX devices' lists made one; then
+  `kf::ui::Label`, the instruments' knob names, JSFX settings' names and
+  load errors, and the articulations' delay made one.
 
 - 13 December 2026: begun (0197, layer 1): counted and measured.
 - 13 December 2026: layer 3 begun: `kf::ui::Menu`, every menu in Kalibre

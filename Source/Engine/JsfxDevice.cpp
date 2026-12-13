@@ -522,7 +522,7 @@ public:
             row->name.setText (param->getName (64), dontSendNotification);
             row->name.setColour (Label::textColourId, theme::textSecondary);
             row->name.setFont (theme::font (theme::smallPoints));
-            content.addAndMakeVisible (row->name);
+            content.addAndMakeVisible (row->name.onScreen());
             if (! param->choices().isEmpty())
             {
                 row->list = std::make_unique<theme::ComboBox>();
@@ -608,7 +608,7 @@ private:
     struct Row
     {
         SliderParameter* param = nullptr;
-        Label name;
+        theme::Label name;
         std::unique_ptr<theme::Slider> knob;
         std::unique_ptr<theme::ComboBox> list;
         bool syncing = false;
@@ -717,7 +717,7 @@ public:
             message.setText (p.loadError(), dontSendNotification);
             message.setJustificationType (Justification::centred);
             message.setColour (Label::textColourId, theme::text);
-            addAndMakeVisible (message);
+            addAndMakeVisible (message.onScreen());
         }
         const int top = panelHeight();
         const int w = p.editorWidth > 0 ? p.editorWidth : (int) jmax<uint32_t> (dim[0], (uint32_t) s.minWidth);
@@ -747,7 +747,7 @@ private:
     std::unique_ptr<uikf::Carried<SliderPanel>> sliders;   // Kalibre's own view (0197)
     std::unique_ptr<YsfxGraphicsView> view;
     int drawingHeight = 0;   // the JSFX's own window, under the sliders
-    Label message;
+    theme::Label message;
 };
 
 AudioProcessorEditor* JsfxProcessor::createEditor() { return new JsfxEditor (*this); }

@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include <cmath>
+
 #include "Text.h"
 
 #include <cstdint>
@@ -27,6 +29,13 @@ struct Colour
     constexpr uint8_t red() const { return (uint8_t) (argb >> 16); }
     constexpr uint8_t green() const { return (uint8_t) (argb >> 8); }
     constexpr uint8_t blue() const { return (uint8_t) argb; }
+    // Its alpha times this, as JUCE's Colour::withMultipliedAlpha rounds it (halves to even, its roundToInt).
+    Colour withMultipliedAlpha (float m) const
+    {
+        const float a = (float) alpha() / 255.0f * m;
+        const uint32_t byte = a <= 0.0f ? 0u : a >= 1.0f ? 255u : (uint32_t) (int) std::nearbyint ((double) (a * 255.0f));
+        return Colour ((argb & 0x00ffffffu) | (byte << 24));
+    }
     bool operator== (const Colour&) const = default;
 };
 

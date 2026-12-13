@@ -1143,3 +1143,40 @@ void ComboBox::enablementChanged()
 }
 
 } // namespace kf::ui
+
+
+// ---- Label: JUCE's Label, its words only (juce_Label.cpp) ----
+
+namespace kf::ui
+{
+
+Label::Label (const String& text) : words (text)
+{
+    describe (Role::label, words);
+}
+
+void Label::setText (const String& t)
+{
+    if (t == words) return;
+    words = t;
+    describe (Role::label, words, description());
+    repaint();
+}
+
+draw::Rect Label::textArea() const
+{
+    return { (float) border.left, (float) border.top,
+             (float) (getWidth() - border.left - border.right), (float) (getHeight() - border.top - border.bottom) };
+}
+
+void Label::paint (draw::Canvas& c)
+{
+    if (auto* l = look()) { l->drawLabel (c, *this); return; }
+    if (backColour) { c.setColour (*backColour); c.fillRect (localBounds()); }
+    c.setColour (textColour.value_or (draw::Colour (0xff000000u)).withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f));
+    c.setFont (font);
+    const auto area = textArea();
+    c.drawFittedText (words, area, justify, std::max (1, (int) (area.h / font.height)), minScale);
+}
+
+} // namespace kf::ui

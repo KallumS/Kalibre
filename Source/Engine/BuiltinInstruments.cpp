@@ -115,7 +115,7 @@ public:
                 // drag, not across 250 (the UAT: it took 200 to switch, 0133).
                 if (auto* choice = dynamic_cast<AudioParameterChoice*> (prm); choice && choice->choices.size() <= 6)
                     s->setMouseDragSensitivity (jmax (20, 25 * (choice->choices.size() - 1)));
-                auto* l = labels.add (new Label ({}, prm->getName (32)));
+                auto* l = labels.add (new theme::Label ({}, prm->getName (32)));
                 l->setJustificationType (Justification::centred);
                 l->setFont (theme::font (theme::smallPoints));
                 l->setColour (Label::textColourId, theme::textSecondary);
@@ -196,7 +196,7 @@ private:
     std::vector<G> groups;
     std::vector<RangedAudioParameter*> knobParams;
     OwnedArray<theme::Slider> knobs;
-    OwnedArray<Label> labels;
+    OwnedArray<theme::Label> labels;
     OwnedArray<uikf::SliderAttachment> attachments;
     uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first
 };

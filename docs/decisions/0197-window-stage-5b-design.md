@@ -297,3 +297,10 @@ for the music (0002). Only what makes it.
   own controls now tell a screen reader of a changed value
   (`Peer::valueSaid`), as JUCE's did. Left: the questions' lists (JUCE's
   AlertWindow, until layer 5).
+- 13 December 2026, layer 4, labels: `kf::ui::Label`, JUCE's `Label` for
+  its words only (typing into one waits for layer 5, so a track's name
+  stays JUCE's); held to JUCE's on every pixel and for a screen reader.
+  A correction to the sliders' line above: their pictures were compared
+  with Kalibre's showing through JUCE's, which made the edges look
+  slightly apart; compared each alone on a solid ground, sliders, combo
+  boxes and labels are identical to JUCE's, every pixel.

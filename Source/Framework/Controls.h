@@ -32,6 +32,7 @@ class Button;
 class TickBox;
 class Slider;
 class ComboBox;
+class Label;
 
 // How controls look and measure: the app's theme.
 class Look
@@ -62,6 +63,8 @@ public:
     virtual draw::Rect comboBoxTextArea (const ComboBox& b) { return comboBoxTextAreaPlain (b); }
     static draw::Rect comboBoxTextAreaPlain (const ComboBox&);
     virtual void drawComboBoxText (draw::Canvas&, const ComboBox&, draw::Rect area, const String&, bool nothingChosen) = 0;
+    // A label's words (JUCE's drawLabel), its colours where it has none of its own.
+    virtual void drawLabel (draw::Canvas&, const Label&) = 0;
 };
 void setLook (Look*);   // the app's; nullptr: plain
 Look* look();
@@ -158,6 +161,49 @@ class TickBox : public Button
 public:
     explicit TickBox (const String& text = {});
     void paint (draw::Canvas&) override;
+};
+
+// Words in a box (JUCE's Label, not typed into: layer 5 brings that): in
+// its font, placed by its justification inside its border (1, 5, 1, 5),
+// squeezed to fit as JUCE's drawFittedText does; greyed with what holds it.
+// A screen reader hears a label, its words as its name and value.
+class Label : public View
+{
+public:
+    explicit Label (const String& text = {});
+
+    void setText (const String&);
+    const String& getText() const { return words; }
+    void setFont (draw::Font f) { font = f; repaint(); }
+    draw::Font getFont() const { return font; }
+    void setJustificationType (int j) { justify = j; repaint(); }
+    int getJustificationType() const { return justify; }
+    struct Border { int top = 1, left = 5, bottom = 1, right = 5; };
+    void setBorderSize (Border b) { border = b; repaint(); }
+    Border getBorderSize() const { return border; }
+    void setMinimumHorizontalScale (float s) { minScale = s; repaint(); }
+    float getMinimumHorizontalScale() const { return minScale; }
+    // Its own colours; none: the look's.
+    void setTextColour (std::optional<draw::Colour> c) { textColour = c; repaint(); }
+    void setBackgroundColour (std::optional<draw::Colour> c) { backColour = c; repaint(); }
+    void setOutlineColour (std::optional<draw::Colour> c) { lineColour = c; repaint(); }
+    std::optional<draw::Colour> getTextColour() const { return textColour; }
+    std::optional<draw::Colour> getBackgroundColour() const { return backColour; }
+    std::optional<draw::Colour> getOutlineColour() const { return lineColour; }
+    // The words' place, inside its border.
+    draw::Rect textArea() const;
+
+    void paint (draw::Canvas&) override;
+    void enablementChanged() override { repaint(); }
+    std::optional<String> spokenValue() const override { return words; }
+
+private:
+    String words;
+    draw::Font font { 15.0f };   // JUCE's Label's own
+    int justify = draw::Justify::centredLeft;
+    Border border;
+    float minScale = 0;
+    std::optional<draw::Colour> textColour, backColour, lineColour;
 };
 
 // One of a list, chosen from a menu shown beside it (JUCE's ComboBox, by its

@@ -473,7 +473,7 @@ void LookAndFeel::useThemeColours()
     setColour (ToggleButton::textColourId, text);
     setColour (ToggleButton::tickColourId, ink);
     setColour (ToggleButton::tickDisabledColourId, edge);
-    setColour (Label::textColourId, text);
+    setColour (juce::Label::textColourId, text);
     setColour (PopupMenu::backgroundColourId, raised);
     setColour (PopupMenu::textColourId, text);
     setColour (PopupMenu::headerTextColourId, textOnRaised);
@@ -523,7 +523,7 @@ void LookAndFeel::useThemeColours()
 }
 
 Font LookAndFeel::getTextButtonFont (TextButton&, int) { return font(); }
-Font LookAndFeel::getLabelFont (Label& l) { return l.getFont().withHeight (l.getFont().getHeight()); }
+Font LookAndFeel::getLabelFont (juce::Label& l) { return l.getFont().withHeight (l.getFont().getHeight()); }
 
 int LookAndFeel::getTextButtonWidthToFitText (TextButton& b, int buttonHeight)
 {
@@ -734,11 +734,11 @@ void LookAndFeel::drawComboBox (Graphics& g, int w, int h, bool down, int, int, 
 
 Font LookAndFeel::getComboBoxFont (juce::ComboBox& b) { return font (b.getHeight() < px (24) ? smallPoints : bodyPoints); }
 
-void LookAndFeel::positionComboBoxText (juce::ComboBox& box, Label& label)
+void LookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
 {
     label.setBounds (4, 0, box.getWidth() - 22, box.getHeight());
     label.setFont (getComboBoxFont (box));
-    label.setColour (Label::textColourId, ink);
+    label.setColour (juce::Label::textColourId, ink);
 }
 
 void LookAndFeel::drawLinearSlider (Graphics& g, int x, int y, int w, int h, float pos, float, float,
@@ -885,6 +885,27 @@ void LookAndFeel::drawComboBoxText (kf::draw::Canvas& c, const kf::ui::ComboBox&
     g.drawFittedText (toJuce (words), area, Justification::centredLeft, jmax (1, (int) ((float) area.getHeight() / f.getHeight())), 0.0f);
 }
 
+// A label as JUCE's LookAndFeel_V2::drawLabel drew it in this look (its
+// colours where it has none: the background and outline clear, the words
+// the theme's text).
+void LookAndFeel::drawLabel (kf::draw::Canvas& c, const kf::ui::Label& l)
+{
+    Pen g (c);
+    const auto bounds = Rectangle<int> (l.getWidth(), l.getHeight());
+    g.setColour (l.getBackgroundColour() ? Colour (l.getBackgroundColour()->argb) : Colours::transparentBlack);
+    g.fillRect (bounds);
+    const auto alpha = l.isEnabled() ? 1.0f : 0.5f;
+    const auto f = kal::JuceCanvas::fontFor (l.getFont());
+    g.setColour ((l.getTextColour() ? Colour (l.getTextColour()->argb) : text).withMultipliedAlpha (alpha));
+    g.setFont (f);
+    const auto a = l.textArea();
+    const auto area = Rectangle<int> ((int) a.x, (int) a.y, (int) a.w, (int) a.h);
+    g.drawFittedText (toJuce (l.getText()), area, Justification (l.getJustificationType()),
+                      jmax (1, (int) ((float) area.getHeight() / f.getHeight())), l.getMinimumHorizontalScale());
+    g.setColour ((l.getOutlineColour() ? Colour (l.getOutlineColour()->argb) : Colours::transparentBlack).withMultipliedAlpha (alpha));
+    g.drawRect (bounds);
+}
+
 // JUCE's LookAndFeel_V4's, which this look was.
 int LookAndFeel::sliderThumbRadius (const kf::ui::Slider& s)
 {
@@ -903,13 +924,13 @@ kf::ui::TextEditStyle LookAndFeel::sliderTyping (const kf::ui::Slider&)
     return t;
 }
 
-Label* LookAndFeel::createSliderTextBox (juce::Slider& s)
+juce::Label* LookAndFeel::createSliderTextBox (juce::Slider& s)
 {
     auto* l = LookAndFeel_V4::createSliderTextBox (s);
     l->setFont (font (smallPoints));
-    l->setColour (Label::textColourId, text);
-    l->setColour (Label::backgroundColourId, Colours::transparentBlack);
-    l->setColour (Label::outlineColourId, Colours::transparentBlack);
+    l->setColour (juce::Label::textColourId, text);
+    l->setColour (juce::Label::backgroundColourId, Colours::transparentBlack);
+    l->setColour (juce::Label::outlineColourId, Colours::transparentBlack);
     return l;
 }
 

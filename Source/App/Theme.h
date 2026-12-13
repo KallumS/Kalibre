@@ -198,6 +198,7 @@ public:
     void drawComboBox (kf::draw::Canvas&, const kf::ui::ComboBox&, bool down) override;
     kf::draw::Rect comboBoxTextArea (const kf::ui::ComboBox&) override;
     void drawComboBoxText (kf::draw::Canvas&, const kf::ui::ComboBox&, kf::draw::Rect, const kf::String&, bool nothingChosen) override;
+    void drawLabel (kf::draw::Canvas&, const kf::ui::Label&) override;
     void useThemeColours();   // the theme's colours for everything JUCE draws (0132)
 
     juce::Font getTextButtonFont (juce::TextButton&, int) override;
@@ -343,6 +344,29 @@ public:
     }
     void setTitle (const juce::String& t) { kf::ui::Slider::setTitle (kf::String (t.toStdString())); }
     void setTextValueSuffix (const juce::String& s) { kf::ui::Slider::setTextValueSuffix (kf::String (s.toStdString())); }
+};
+
+// Words in a box, Kalibre's own (kf::ui::Label, 0197 layer 4), with JUCE's
+// names: JUCE's Label's colour ids, its fonts and justification.
+class Label : public JuceNamed<kf::ui::Label>
+{
+public:
+    explicit Label (const juce::String& name = {}, const juce::String& text = {}) : JuceNamed (kf::String (text.toStdString()))
+    {
+        (void) name;
+        setFont (juce::Font (juce::FontOptions (15.0f)));   // JUCE's Label's own: 15 high, not 15 points
+    }
+    void setText (const juce::String& t, juce::NotificationType) { kf::ui::Label::setText (kf::String (t.toStdString())); }
+    juce::String getText() const { return juce::String::fromUTF8 (kf::ui::Label::getText().toRawUTF8()); }
+    void setFont (const juce::Font& f) { kf::ui::Label::setFont ({ f.getHeightInPoints(), f.isBold(), f.isItalic() }); }
+    void setJustificationType (juce::Justification j) { kf::ui::Label::setJustificationType (j.getFlags()); }
+    void setColour (int id, juce::Colour c)
+    {
+        const kf::draw::Colour k (c.getARGB());
+        if (id == juce::Label::textColourId) setTextColour (k);
+        else if (id == juce::Label::backgroundColourId) setBackgroundColour (k);
+        else if (id == juce::Label::outlineColourId) setOutlineColour (k);
+    }
 };
 
 // One of a list, Kalibre's own (kf::ui::ComboBox, 0197 layer 4), with JUCE's

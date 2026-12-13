@@ -70,7 +70,7 @@ private:
     theme::HouseButton useButton { "Use on Track", "Use the chosen map on the chosen track: its notes can then be given articulations in the piano roll." };
     theme::HouseButton removeButton { "Remove from Library", "Take the chosen maps out of the library. Songs that use them keep their own copies." };
     // The chosen articulations' delay (decision 0082): later, or earlier when negative.
-    juce::Label delayLabel { {}, "Delay (ms):" };
+    theme::Label delayLabel { {}, "Delay (ms):" };
     juce::TextEditor delayField;
     void articulationsChosen();
     void applyDelay();

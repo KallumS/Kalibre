@@ -11,6 +11,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- The words beside the built-in instruments' knobs, JSFX devices' settings
+  and the Articulation Manager's delay are Kalibre's own now (0197 layer 4),
+  drawn exactly as before. The tests that hold Kalibre's own sliders, lists
+  and labels to JUCE's now picture each alone on a solid ground: before,
+  JUCE's picture had Kalibre's showing through it, which looked like small
+  differences at the edges. There are none: every pixel is the same.
 - Every list to choose from is Kalibre's own now (0197 layer 4): the Studio
   settings' timecode, clock and controller ports, and JSFX devices' lists
   open, choose, take the arrow keys and read to VoiceOver exactly as

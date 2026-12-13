@@ -433,19 +433,20 @@ TEST ("sampler: in a short lower zone it lays itself out, its knobs in one row, 
         ed->setSize (900, 170);
         CHECK_EQ (ed->getHeight(), 170);
         std::vector<theme::Slider*> knobs;
-        std::vector<Label*> labels;
+        std::vector<Component*> labels;   // their carriers (Kalibre's own, 0197)
         std::function<void (Component&)> find = [&] (Component& in)
         {
             for (auto* ch : in.getChildren())
             {
                 if (! ch->isVisible()) continue;
                 if (auto* s = uikf::viewIn<theme::Slider> (ch)) knobs.push_back (s);
-                if (auto* l = dynamic_cast<Label*> (ch); l && uikf::viewIn<theme::Slider> (l->getParentComponent()) == nullptr) labels.push_back (l);
+                if (uikf::viewIn<theme::Label> (ch) != nullptr) labels.push_back (ch);
                 find (*ch);
             }
         };
         find (*ed);
         CHECK (knobs.size() >= 8);
+        CHECK (labels.size() >= 8);
         for (auto* k : knobs)
         {
             CHECK (k->getHeight() >= 40);   // a dial and its value

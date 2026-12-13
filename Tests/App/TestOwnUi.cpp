@@ -993,9 +993,16 @@ TEST ("ui (0197, layer 4): a wheel over a view that doesn't use it scrolls what 
 namespace
 {
 // A JUCE Slider and Kalibre's own, set up alike, side by side, each writing down what it was told.
+// A solid ground for comparing pictures: what isn't painted shows it.
+struct SolidGround : Component
+{
+    SolidGround() { setOpaque (true); }
+    void paint (Graphics& g) override { g.fillAll (theme::ground); }
+};
+
 struct SliderRig
 {
-    Component holder;
+    SolidGround holder;   // painted solid (below), so every pixel counts
     Slider juce;
     kf::ui::View ownParent;
     theme::Slider own;
@@ -1086,15 +1093,17 @@ struct SliderRig
     void settle() { MessageManager::getInstance()->runDispatchLoopUntil (60); }
     int pixelsApart()
     {
+        // Each alone on a solid ground: what one doesn't paint shows the ground, not the other.
+        ownCarrier->setVisible (false);
         const auto pj = holder.createComponentSnapshot (place, true, 1.0f);
+        ownCarrier->setVisible (true);
         juce.setVisible (false);
         const auto po = holder.createComponentSnapshot (place, true, 1.0f);
         juce.setVisible (true);
-        // Solid pixels: the edges' smoothing may differ (the musician's word: it needn't match JUCE's).
         int differ = 0;
         for (int y = 0; y < pj.getHeight(); ++y)
             for (int x = 0; x < pj.getWidth(); ++x)
-                if (const auto a = pj.getPixelAt (x, y), b = po.getPixelAt (x, y); a.getAlpha() == 255 && b.getAlpha() == 255 && a != b) ++differ;
+                if (pj.getPixelAt (x, y) != po.getPixelAt (x, y)) ++differ;
         return differ;
     }
 };
@@ -1245,7 +1254,7 @@ namespace
 {
 // A combo box of JUCE's and one of Kalibre's own, side by side, each told the
 // same and asked what it said.
-struct WheelCatcher : Component
+struct WheelCatcher : SolidGround
 {
     int wheels = 0;
     void mouseWheelMove (const MouseEvent&, const MouseWheelDetails&) override { ++wheels; }
@@ -1253,7 +1262,7 @@ struct WheelCatcher : Component
 
 struct ComboRig
 {
-    WheelCatcher holder;
+    WheelCatcher holder;   // painted solid (below), so every pixel counts
     ComboBox juce;
     kf::ui::View ownParent;
     theme::ComboBox own;
@@ -1379,7 +1388,10 @@ struct ComboRig
     {
         Component::unfocusAllComponents();
         if (focused) juce.grabKeyboardFocus();
+        // Each alone on a solid ground: what one doesn't paint shows the ground, not the other.
+        ownCarrier->setVisible (false);
         const auto pj = holder.createComponentSnapshot (place, true, 1.0f);
+        ownCarrier->setVisible (true);
         juce.setVisible (false);
         if (focused) ownComp().grabKeyboardFocus();
         const auto po = holder.createComponentSnapshot (place, true, 1.0f);
@@ -1388,7 +1400,7 @@ struct ComboRig
         int differ = 0;
         for (int y = 0; y < pj.getHeight(); ++y)
             for (int x = 0; x < pj.getWidth(); ++x)
-                if (const auto a = pj.getPixelAt (x, y), b = po.getPixelAt (x, y); a.getAlpha() == 255 && b.getAlpha() == 255 && a != b) ++differ;
+                if (pj.getPixelAt (x, y) != po.getPixelAt (x, y)) ++differ;
         return differ;
     }
 };
@@ -1500,6 +1512,88 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
         CHECK_EQ (r.pixelsApart (true), 0);   // holding the keys
         r.juce.juce::Component::setEnabled (false); r.own.setEnabled (false);
         CHECK_EQ (r.pixelsApart(), 0);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST ("ui (0197, layer 4): Kalibre's own label draws its words as JUCE's did, squeezed, wrapped, greyed, and is heard the same")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    struct Kind { const char* name; Rectangle<int> where; const char* words; std::function<void (Label&, theme::Label&)> set; };
+    const Kind kinds[] {
+        { "the articulations' delay", { 10, 10, 90, 22 }, "Delay (ms):", [] (Label& j, theme::Label& o)
+          {
+              for (auto* f : { &j }) { f->setFont (theme::font (theme::smallPoints)); f->setJustificationType (Justification::centredRight); }
+              o.setFont (theme::font (theme::smallPoints)); o.setJustificationType (Justification::centredRight);
+          } },
+        { "an instrument knob's name", { 10, 10, 64, 14 }, "Filter Envelope Amount", [] (Label& j, theme::Label& o)
+          {
+              j.setJustificationType (Justification::centred); j.setFont (theme::font (theme::smallPoints)); j.setColour (Label::textColourId, theme::textSecondary);
+              o.setJustificationType (Justification::centred); o.setFont (theme::font (theme::smallPoints)); o.setColour (Label::textColourId, theme::textSecondary);
+          } },
+        { "a JSFX setting's name", { 10, 10, 140, 22 }, "Transition time (ms)", [] (Label& j, theme::Label& o)
+          {
+              j.setColour (Label::textColourId, theme::textSecondary); j.setFont (theme::font (theme::smallPoints));
+              o.setColour (Label::textColourId, theme::textSecondary); o.setFont (theme::font (theme::smallPoints));
+          } },
+        { "a JSFX's load error", { 10, 10, 360, 160 }, "This JSFX couldn't be loaded: line 12: unknown function 'gfx_blurt' in @gfx, and its "
+                                                         "@init section refers to a file that isn't in its folder (Effects/Data/missing.wav).",
+          [] (Label& j, theme::Label& o)
+          {
+              j.setJustificationType (Justification::centred); j.setColour (Label::textColourId, theme::text);
+              o.setJustificationType (Justification::centred); o.setColour (Label::textColourId, theme::text);
+          } },
+    };
+    for (auto& k : kinds)
+    {
+        std::printf ("  %s\n", k.name);
+        // A solid ground, so every pixel counts (a label is see-through).
+        struct Ground : Component { void paint (Graphics& g) override { g.fillAll (theme::ground); } } holder;
+        holder.setOpaque (true);
+        holder.setBounds (0, 0, 600, 300);
+        holder.addToDesktop (0);
+        holder.setVisible (true);
+        Label juce ({}, k.words);
+        kf::ui::View ownParent;
+        theme::Label own ({}, k.words);
+        holder.addAndMakeVisible (juce);
+        juce.setBounds (k.where);
+        ownParent.setBounds ({ 0, 0, 600, 300 });
+        own.setVisible (true);
+        ownParent.add (own);
+        own.setBounds (k.where);
+        uikf::JuceView ownCarrier (ownParent);
+        holder.addAndMakeVisible (ownCarrier);
+        ownCarrier.toBack();
+        k.set (juce, own);
+        auto apart = [&]
+        {
+            // Each alone on the ground: a label is see-through.
+            own.setVisible (false);
+            const auto pj = holder.createComponentSnapshot (k.where, true, 1.0f);
+            own.setVisible (true);
+            juce.setVisible (false);
+            const auto po = holder.createComponentSnapshot (k.where, true, 1.0f);
+            juce.setVisible (true);
+            int differ = 0;
+            for (int y = 0; y < pj.getHeight(); ++y)
+                for (int x = 0; x < pj.getWidth(); ++x)
+                    if (pj.getPixelAt (x, y) != po.getPixelAt (x, y)) ++differ;
+            return differ;
+        };
+        CHECK_EQ (apart(), 0);
+        own.setText ("Something else", dontSendNotification);
+        CHECK (apart() > 20);   // the comparison sees the words
+        own.setText (k.words, dontSendNotification);
+        juce.setEnabled (false); own.setEnabled (false);
+        CHECK_EQ (apart(), 0);
+        juce.setEnabled (true); own.setEnabled (true);
+        juce.setText ("Changed", dontSendNotification); own.setText ("Changed", dontSendNotification);
+        CHECK_EQ (apart(), 0);
+        juce.setTooltip ("A tip"); own.setTooltip ("A tip");
+        CHECK_EQ (ComboRig::heard (*uikf::componentOf (own)), ComboRig::heard (juce));
+        holder.removeFromDesktop();
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
