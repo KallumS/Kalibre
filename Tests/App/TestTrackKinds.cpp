@@ -1420,7 +1420,7 @@ TEST ("swing and gate: a drag of the drum grid's or step sequencer's slider move
                 f->began();
                 int k = 0;
                 for (auto* s : uikf::componentOf (*f)->getChildren())
-                    if (auto* slider = dynamic_cast<Slider*> (s); slider && k++ == which) slider->setValue (to, sendNotificationSync);   // as a mouse drag does
+                    if (auto* slider = uikf::viewIn<theme::Slider> (s); slider && k++ == which) slider->setValue (to, sendNotificationSync);   // as a mouse drag does
                 f->ended();
             }
         MessageManager::getInstance()->runDispatchLoopUntil (20);
@@ -3195,7 +3195,7 @@ TEST ("sampler: Keys, Slices and Granular are buttons along its top; each shows 
         StringArray names;
         std::function<void (Component&)> walk = [&] (Component& c)
         {
-            if (auto* k = dynamic_cast<Slider*> (&c); k && k->isVisible()) names.add (k->getTitle());
+            if (auto* k = uikf::viewIn<theme::Slider> (&c); k && k->isVisible()) names.add (k->getTitle());
             for (auto* ch : c.getChildren()) walk (*ch);
         };
         walk (*editor);

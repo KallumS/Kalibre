@@ -649,13 +649,13 @@ TEST ("split at transients: a Sensitivity, said with how many clips it makes as 
     AlertWindow* asked = nullptr;
     for (auto* ch : host.getChildren()) if (auto* a = dynamic_cast<AlertWindow*> (ch)) asked = a;
     CHECK (asked != nullptr);
-    Slider* slider = nullptr;
-    std::function<void (Component&)> find = [&] (Component& comp) { for (auto* ch : comp.getChildren()) { if (auto* s = dynamic_cast<Slider*> (ch)) slider = s; else find (*ch); } };
+    theme::Slider* slider = nullptr;
+    std::function<void (Component&)> find = [&] (Component& comp) { for (auto* ch : comp.getChildren()) { if (auto* s = uikf::viewIn<theme::Slider> (ch)) slider = s; else find (*ch); } };
     if (asked) find (*asked);
     CHECK (slider != nullptr);
     if (asked && slider)
     {
-        auto* panel = slider->getParentComponent();
+        auto* panel = uikf::componentOf (*slider)->getParentComponent();
         slider->setValue (0.0, sendNotificationSync);
         CHECK_EQ (panel->getDescription(), String ("Makes 2 clips, one for each hit."));
         slider->setValue (100.0, sendNotificationSync);

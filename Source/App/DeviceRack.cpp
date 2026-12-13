@@ -666,10 +666,10 @@ class ModulatorPanel : public kf::ui::View   // Kalibre's own view (0197); its k
 public:
     ModulatorPanel (Controller& ctrl, Id track, Id mod) : c (ctrl), trackId (track), id (mod)
     {
-        auto knob = [this] (Slider& s, const kf::String& name, double lo, double hi, double step)
+        auto knob = [this] (theme::Slider& s, const kf::String& name, double lo, double hi, double step)
         {
-            s.setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
-            s.setTextBoxStyle (Slider::TextBoxBelow, false, theme::px (48), theme::px (14));
+            s.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
+            s.setTextBoxStyle (theme::Slider::TextBoxBelow, false, theme::px (48), theme::px (14));
             s.setRange (lo, hi, step);
             s.setTitle (toJuce (name));
             s.setTooltip (toJuce (name));
@@ -759,7 +759,7 @@ public:
         const bool follow = m->kind == ModKind::EnvelopeFollower;
         const kf::String names[] { cycle ? "Rate" : "Attack", cycle ? "Phase" : follow ? "Release" : "Decay",
                                cycle ? "Both Ways" : follow ? "Gain" : "Sustain", "Amount" };
-        Slider* knobs[] { &a, &b, &s3, &amount };
+        theme::Slider* knobs[] { &a, &b, &s3, &amount };
         for (int i = 0; i < 4; ++i) { knobs[i]->setTitle (toJuce (names[i])); knobs[i]->setTooltip (toJuce (names[i])); }
         const bool drawn = m->kind == ModKind::Wavetable;
         shapeView.setMouseCursor (drawn ? kf::ui::Cursor::Kind::crosshair : kf::ui::Cursor::Kind::normal);
@@ -1034,7 +1034,7 @@ public:
         // The four knobs two by two, each under its name (the musician, 0148):
         // bigger than four in a row, and using the rack's height.
         r.removeFromTop (theme::px (4));
-        Slider* knobs[] { &a, &b, &s3, &amount };
+        theme::Slider* knobs[] { &a, &b, &s3, &amount };
         for (int row = 0; row < 2; ++row)
         {
             auto line = r.removeFromTop (rowH);
@@ -1047,7 +1047,7 @@ public:
 
     Controller& c;
     Id trackId, id;
-    Slider a, b, s3, amount;
+    theme::Slider a, b, s3, amount;
     theme::HouseButton kind { "LFO", "Its kind: LFO, envelope, follower or wavetable. Also On, Print and Remove." };
     theme::HouseButton power { ui::u8 ("\xe2\x8f\xbb"), "Switch the modulator off (its targets left where they sit) or on." };
     theme::HouseButton targetsButton { "Choose What It Moves", "What it moves: the last touched control, or any control of this track's plug-ins. Click to add or take away." };

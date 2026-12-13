@@ -116,8 +116,8 @@ public:
         solo.onClick = [this] { toggleSolo (proc.selected); };
         for (auto* k : { &volume, &pan })
         {
-            k->setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
-            k->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+            k->setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
+            k->setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
             k->onDragStart = [this] { dragging = true; before = proc.kit(); };
             k->onValueChange = [this] { knobMoved(); };
             k->onDragEnd = [this]
@@ -127,7 +127,7 @@ public:
                 proc.setKit (before);
                 proc.perform ("Pad Volume and Pan", [this, after] { proc.setKit (after); });
             };
-            addAndMakeVisible (k);
+            addAndMakeVisible (k->onScreen());
         }
         volume.setRange (-36.0, 12.0, 0.1);
         volume.setDoubleClickReturnValue (true, 0.0);
@@ -536,7 +536,7 @@ public:
     theme::HouseButton pluginNote { "Sends C3", "The note the pad's plug-in is sent each time the pad is played." };
     theme::HouseButton mute { "M", "Mute the chosen pad.", true };
     theme::HouseButton solo { "S", "Solo the chosen pad: only soloed pads are heard.", true };
-    Slider volume, pan;
+    theme::Slider volume, pan;
     drumpads::Kit before;
     bool dragging = false;
     Rectangle<int> rangeArea, headArea, soundArea, volumeLabel, panLabel;

@@ -27,10 +27,10 @@ static void optionMenu (theme::HouseButton& b, noteopt::Kind now, std::function<
 //==============================================================================
 FeelControls::FeelControls()
 {
-    auto setUp = [this] (Slider& s, double lo, double hi, const kf::String& name, const kf::String& tip)
+    auto setUp = [this] (theme::Slider& s, double lo, double hi, const kf::String& name, const kf::String& tip)
     {
-        s.setSliderStyle (Slider::LinearHorizontal);
-        s.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+        s.setSliderStyle (theme::Slider::LinearHorizontal);
+        s.setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
         s.setRange (lo, hi, 1.0);
         s.setTitle (toJuce (name));
         s.setTooltip (toJuce (tip));
@@ -779,12 +779,12 @@ void EuclidEditor::build()
         {
             auto make = [this, &r] (int lo, int hi, int value, const kf::String& name)
             {
-                auto s = std::make_unique<Slider> (Slider::RotaryHorizontalVerticalDrag, Slider::TextBoxBelow);
+                auto s = std::make_unique<theme::Slider> (theme::Slider::RotaryHorizontalVerticalDrag, theme::Slider::TextBoxBelow);
                 s->setRange (lo, hi, 1);
                 s->setValue (value, dontSendNotification);
                 s->setTitle (toJuce (name));
                 s->setTooltip (toJuce (name));
-                s->setTextBoxStyle (Slider::TextBoxBelow, false, theme::px (40), theme::px (16));
+                s->setTextBoxStyle (theme::Slider::TextBoxBelow, false, theme::px (40), theme::px (16));
                 s->onDragEnd = [this, &r] { apply (r); };
                 s->onValueChange = [this, &r] { r.steps = (int) r.stepsKnob->getValue(); r.pulses = jmin ((int) r.pulsesKnob->getValue(), r.steps); r.rotation = (int) r.rotationKnob->getValue(); repaint(); };
                 jucePart.add (*s);

@@ -455,8 +455,8 @@ public:
         jucePart.add (width);
         for (auto* k : { &low, &high, &gain, &pan })
         {
-            k->setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
-            k->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+            k->setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
+            k->setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
             k->onValueChange = [this] { update(); };
             jucePart.add (*k);
         }
@@ -464,10 +464,10 @@ public:
         high.setTitle ("Band High");
         gain.setTitle ("Volume");
         pan.setTitle ("Pan");
-        sliderAttachments.add (new SliderParameterAttachment (*s.low, low));
-        sliderAttachments.add (new SliderParameterAttachment (*s.high, high));
-        sliderAttachments.add (new SliderParameterAttachment (*s.gainDb, gain));
-        sliderAttachments.add (new SliderParameterAttachment (*s.pan, pan));
+        sliderAttachments.add (new uikf::SliderAttachment (*s.low, low));
+        sliderAttachments.add (new uikf::SliderAttachment (*s.high, high));
+        sliderAttachments.add (new uikf::SliderAttachment (*s.gainDb, gain));
+        sliderAttachments.add (new uikf::SliderAttachment (*s.pan, pan));
         low.setDoubleClickReturnValue (true, 20.0);
         high.setDoubleClickReturnValue (true, 20000.0);
         gain.setDoubleClickReturnValue (true, 0.0);
@@ -568,11 +568,11 @@ public:
     theme::HouseButton solo { "S", "Solo: with any soloed, only those play.", true };
     theme::HouseButton width { "Stereo", "What it hears and changes: all of it, only the middle, only the sides, or both sides as one (Mono)." };
     theme::HouseButton menu { ui::u8 ("\xe2\x8b\xaf"), "Show its window, replace, move or remove it." };
-    Slider low, high, gain, pan;
+    theme::Slider low, high, gain, pan;
     Rectangle<int> bandArea;
     String band;
     OwnedArray<uikf::ButtonAttachment> attachments;
-    OwnedArray<SliderParameterAttachment> sliderAttachments;
+    OwnedArray<uikf::SliderAttachment> sliderAttachments;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // a plug-in chosen reaches only a row still here
     ~SlotRow() override { *alive = false; }
     uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first

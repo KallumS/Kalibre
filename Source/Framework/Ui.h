@@ -25,6 +25,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <memory>
 #include <vector>
 
@@ -175,6 +176,16 @@ enum class Role
 class View;
 
 // What carries a view on screen: JUCE's Component today, Kalibre's window later.
+// How a box being typed into looks (a slider's value, until layer 5 the
+// system's own text box shown by the carrier, as JUCE's Label's).
+struct TextEditStyle
+{
+    draw::Font font;
+    draw::Colour text, background, outline, highlight;
+    int justify = 0;   // draw::Justify; 0: centred
+    bool numbers = false;   // a keyboard for numbers, where the system has one
+};
+
 class Peer
 {
 public:
@@ -194,6 +205,17 @@ public:
     virtual void framesWanted() {}                      // the view's eachFrame was set or cleared
     virtual void cursorChanged() {}
     virtual bool onScreen() const { return true; }      // it and what holds it are showing (JUCE's isShowing)
+    // A box to type into over the whole view, its words all chosen (JUCE's
+    // Label's editor): done with the words on Return or when the keys go
+    // elsewhere, not on Escape. endTyping: closed, its words kept or not.
+    virtual void startTyping (const String&, const TextEditStyle&, std::function<void (const String&)> done) { (void) done; }
+    virtual void endTyping (bool discard) { (void) discard; }
+    virtual bool typing() const { return false; }
+    // A velocity drag's: the pointer hidden and free of the screen's edges
+    // (JUCE's enableUnboundedMouseMovement); put back at a point in the view.
+    virtual void setPointerUnbounded (bool) {}
+    virtual bool pointerUnbounded() const { return false; }
+    virtual void movePointerTo (draw::Point) {}
 };
 
 class View
@@ -313,6 +335,11 @@ public:
     virtual void focusLost() {}
     virtual void enablementChanged() {}
     // A screen reader's tick: none (it can't be ticked), or ticked or not (a toggle).
+    // A number a screen reader reads and sets (a slider's): none for most views.
+    struct Number { double value = 0, minimum = 0, maximum = 1, step = 0; String text; };
+    virtual std::optional<Number> number() const { return std::nullopt; }
+    virtual void setNumber (double) {}
+    virtual void setNumberText (const String&) {}
     virtual int tickState() const { return -1; }   // -1 none, 0 not, 1 ticked
     // What a screen reader's "toggle" does; false if nothing.
     virtual bool toggle() { return false; }

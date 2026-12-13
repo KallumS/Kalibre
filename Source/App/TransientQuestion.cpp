@@ -26,8 +26,8 @@ class SensitivityPanel : public kf::ui::View
 public:
     SensitivityPanel (Controller& ctrl, std::vector<Looked> l) : c (ctrl), looked (std::move (l))
     {
-        slider.setSliderStyle (Slider::LinearHorizontal);
-        slider.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+        slider.setSliderStyle (theme::Slider::LinearHorizontal);
+        slider.setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
         slider.setRange (0.0, 100.0, 1.0);
         slider.setValue (c.transientSensitivity * 100.0, dontSendNotification);
         slider.setDoubleClickReturnValue (true, 50.0);
@@ -69,7 +69,7 @@ public:
 private:
     Controller& c;
     std::vector<Looked> looked;
-    Slider slider;
+    theme::Slider slider;
     kf::String said;
     uikf::JuceChildren jucePart { *this };   // last: lets go of the slider first
 

@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Every slider and knob in Kalibre is Kalibre's own now (0197 layer 4): the
+  mixer's faders and knobs, the rack's modulators, the step, Euclid and drum
+  editors, the built-in instruments, JSFX sliders and the rest drag, reset,
+  scroll and take typed values exactly as before, proved against JUCE's
+  value for value; they look the same.
 - Fixed: the mouse wheel over a part of the window made Kalibre's own (since
   0197 layer 2), such as the Studio window's settings, didn't scroll what
   holds it; it goes on to it now, as it did.

@@ -402,11 +402,11 @@ public:
         for (auto* x : { &on, &solo }) { x->setClickingTogglesState (true); jucePart.add (*x); }
         attachments.add (new uikf::ButtonAttachment (*part.on, on));
         attachments.add (new uikf::ButtonAttachment (*part.solo, solo));
-        gain.setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
-        gain.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+        gain.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
+        gain.setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
         gain.setTitle (proc.partName (b) + " Volume");
         gain.setDoubleClickReturnValue (true, 0.0);
-        gainAttachment = std::make_unique<SliderParameterAttachment> (*part.gainDb, gain);
+        gainAttachment = std::make_unique<uikf::SliderAttachment> (*part.gainDb, gain);
         gain.onValueChange = [this] { gain.setTooltip ("Volume: " + String (proc.part (b).gainDb->get(), 1) + " dB. Double-click for 0 dB."); };
         gain.onValueChange();
         jucePart.add (gain);
@@ -482,8 +482,8 @@ public:
     int b;
     theme::HouseButton on { "On", "Its plug-ins on, or passed by.", true };
     theme::HouseButton solo { "S", "Solo: with any part soloed, only those are heard.", true };
-    Slider gain;
-    std::unique_ptr<SliderParameterAttachment> gainAttachment;
+    theme::Slider gain;
+    std::unique_ptr<uikf::SliderAttachment> gainAttachment;
     OwnedArray<uikf::ButtonAttachment> attachments;
     OwnedArray<theme::HouseButton> slots;
     uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first

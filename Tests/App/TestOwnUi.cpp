@@ -988,3 +988,254 @@ TEST ("ui (0197, layer 4): a wheel over a view that doesn't use it scrolls what 
     CHECK (moved[0] > 0);
     CHECK_EQ (moved[1], moved[0]);
 }
+
+namespace
+{
+// A JUCE Slider and Kalibre's own, set up alike, side by side, each writing down what it was told.
+struct SliderRig
+{
+    Component holder;
+    Slider juce;
+    kf::ui::View ownParent;
+    theme::Slider own;
+    std::unique_ptr<uikf::JuceView> ownCarrier;
+    StringArray juceSaid, ownSaid;
+    Rectangle<int> place;
+
+    SliderRig (Slider::SliderStyle js, Slider::TextEntryBoxPosition jb, theme::Slider::Style os, theme::Slider::Box ob, Rectangle<int> where)
+        : juce (js, jb), own (os, ob), place (where)
+    {
+        holder.setBounds (0, 0, 600, 400);
+        holder.addToDesktop (0);
+        holder.setVisible (true);
+        holder.addAndMakeVisible (juce);
+        juce.setBounds (where);
+        ownParent.setBounds ({ 0, 0, 600, 400 });
+        own.setVisible (true);
+        ownParent.add (own);
+        own.setBounds (where);
+        ownCarrier = std::make_unique<uikf::JuceView> (ownParent);
+        holder.addAndMakeVisible (*ownCarrier);
+        ownCarrier->toBack();
+        juce.onValueChange = [this] { juceSaid.add ("value " + juce.getTextFromValue (juce.getValue())); };
+        juce.onDragStart = [this] { juceSaid.add ("start"); };
+        juce.onDragEnd = [this] { juceSaid.add ("end " + juce.getTextFromValue (juce.getValue())); };
+        own.onValueChange = [this] { ownSaid.add ("value " + String::fromUTF8 (own.getTextFromValue (own.getValue()).toRawUTF8())); };
+        own.onDragStart = [this] { ownSaid.add ("start"); };
+        own.onDragEnd = [this] { ownSaid.add ("end " + String::fromUTF8 (own.getTextFromValue (own.getValue()).toRawUTF8())); };
+    }
+    ~SliderRig() { holder.removeFromDesktop(); }
+    Component& ownComp() { return *uikf::componentOf (own); }
+
+    void both (std::function<void (Slider&)> j, std::function<void (theme::Slider&)> o) { j (juce); o (own); }
+    enum Step { down, drag, up, dbl };
+    void gesture (std::vector<std::tuple<Step, Point<float>, ModifierKeys>> steps)
+    {
+        for (int k = 0; k < 2; ++k)
+        {
+            Component& comp = k == 0 ? (Component&) juce : ownComp();
+            Point<float> from;
+            int n = 0;
+            for (auto& [step, p, m] : steps)
+            {
+                if (step == down) from = p;
+                const auto t = Time (1000000 + ++n * 10);
+                const MouseEvent e (Desktop::getInstance().getMainMouseSource(), p, m, MouseInputSource::defaultPressure,
+                                    0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, t, from, t, step == dbl ? 2 : 1, step == drag && p != from);
+                if (step == down) { comp.mouseEnter (e); comp.mouseDown (e); }
+                else if (step == drag) comp.mouseDrag (e);
+                else if (step == up) { comp.mouseUp (e); comp.mouseExit (e); }
+                else comp.mouseDoubleClick (e);
+            }
+        }
+        settle();
+    }
+    void wheel (float dy, int when)
+    {
+        MouseWheelDetails w;
+        w.deltaX = 0.0f; w.deltaY = dy; w.isReversed = false; w.isSmooth = false; w.isInertial = false;
+        for (int k = 0; k < 2; ++k)
+        {
+            Component& comp = k == 0 ? (Component&) juce : ownComp();
+            const auto t = Time (5000000 + when * 1000);
+            const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 10.0f, 10.0f }, ModifierKeys(), MouseInputSource::defaultPressure,
+                                0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, t, { 10.0f, 10.0f }, t, 0, false);
+            comp.mouseWheelMove (e, w);
+        }
+        settle();
+    }
+    static TextEditor* editorIn (Component& c)
+    {
+        if (auto* e = dynamic_cast<TextEditor*> (&c)) return e;
+        for (auto* ch : c.getChildren()) if (auto* e = editorIn (*ch)) return e;
+        return nullptr;
+    }
+    void type (const String& words, bool escape)
+    {
+        juce.showTextBox();
+        own.showTextBox();
+        for (Component* c : { (Component*) &juce, &ownComp() })
+            if (auto* ed = editorIn (*c))
+            {
+                ed->setText (words, false);
+                ed->keyPressed (KeyPress (escape ? KeyPress::escapeKey : KeyPress::returnKey));
+            }
+        settle();
+    }
+    void settle() { MessageManager::getInstance()->runDispatchLoopUntil (60); }
+    int pixelsApart()
+    {
+        const auto pj = holder.createComponentSnapshot (place, true, 1.0f);
+        juce.setVisible (false);
+        const auto po = holder.createComponentSnapshot (place, true, 1.0f);
+        juce.setVisible (true);
+        // Solid pixels: the edges' smoothing may differ (the musician's word: it needn't match JUCE's).
+        int differ = 0;
+        for (int y = 0; y < pj.getHeight(); ++y)
+            for (int x = 0; x < pj.getWidth(); ++x)
+                if (const auto a = pj.getPixelAt (x, y), b = po.getPixelAt (x, y); a.getAlpha() == 255 && b.getAlpha() == 255 && a != b) ++differ;
+        return differ;
+    }
+};
+} // namespace
+
+TEST ("ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into, reset and keyed as JUCE's, heard and drawn the same")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    const ModifierKeys left (ModifierKeys::leftButtonModifier), none;
+    const ModifierKeys altLeft (ModifierKeys::leftButtonModifier | ModifierKeys::altModifier);
+    using R = SliderRig;
+    struct Kind
+    {
+        const char* name;
+        Slider::SliderStyle js; Slider::TextEntryBoxPosition jb; theme::Slider::Style os; theme::Slider::Box ob;
+        Rectangle<int> where; int boxW, boxH;
+        double lo, hi, step, skewMid, dflt; const char* suffix;
+    };
+    const Kind kinds[] {
+        { "the mixer's fader", Slider::LinearVertical, Slider::TextBoxBelow, theme::Slider::LinearVertical, theme::Slider::TextBoxBelow,
+          { 20, 20, 60, 220 }, 60, 16, -60.0, 6.0, 0.1, -12.0, 0.0, " dB" },
+        { "a pan knob", Slider::RotaryHorizontalVerticalDrag, Slider::NoTextBox, theme::Slider::RotaryHorizontalVerticalDrag, theme::Slider::NoTextBox,
+          { 20, 20, 40, 40 }, 0, 0, -1.0, 1.0, 0.01, 0.0, 0.0, "" },
+        { "a step's swing", Slider::LinearHorizontal, Slider::NoTextBox, theme::Slider::LinearHorizontal, theme::Slider::NoTextBox,
+          { 20, 20, 150, 24 }, 0, 0, 0.0, 100.0, 1.0, 0.0, 50.0, "" },
+        { "a modulator's knob", Slider::RotaryHorizontalVerticalDrag, Slider::TextBoxBelow, theme::Slider::RotaryHorizontalVerticalDrag, theme::Slider::TextBoxBelow,
+          { 20, 20, 56, 64 }, 48, 14, 0.0, 1.0, 0.001, 0.0, 0.5, "" },
+        { "a JSFX slider", Slider::LinearHorizontal, Slider::TextBoxRight, theme::Slider::LinearHorizontal, theme::Slider::TextBoxRight,
+          { 20, 20, 300, 24 }, 64, 20, 0.0, 20000.0, 0.0, 1000.0, 440.0, " Hz" },
+    };
+    for (auto& k : kinds)
+    {
+        SliderRig rig (k.js, k.jb, k.os, k.ob, k.where);
+        rig.juce.setTextBoxStyle (k.jb, false, k.boxW, k.boxH);
+        rig.own.setTextBoxStyle (k.ob, false, k.boxW, k.boxH);
+        rig.juce.setRange (k.lo, k.hi, k.step);
+        rig.own.setRange (k.lo, k.hi, k.step);
+        if (k.skewMid != 0.0) { rig.juce.setSkewFactorFromMidPoint (k.skewMid); rig.own.setSkewFactorFromMidPoint (k.skewMid); }
+        rig.juce.setDoubleClickReturnValue (true, k.dflt);
+        rig.own.setDoubleClickReturnValue (true, k.dflt);
+        rig.juce.setTextValueSuffix (k.suffix);
+        rig.own.setTextValueSuffix (k.suffix);
+        rig.juce.setTitle ("Level");
+        rig.own.setTitle ("Level");
+        rig.juce.setTooltip ("The level.");
+        rig.own.setTooltip ("The level.");
+        rig.juce.setValue (k.dflt, dontSendNotification);
+        rig.own.setValue (k.dflt, dontSendNotification);
+        auto same = [&] (const char* what)
+        {
+            const auto sj = rig.juceSaid.joinIntoString (", "), so = rig.ownSaid.joinIntoString (", ");
+            CHECK_EQ (so, sj);
+            CHECK_EQ (rig.own.getValue(), rig.juce.getValue());
+            if (so != sj || rig.own.getValue() != rig.juce.getValue())
+                std::printf ("    %s, %s: JUCE's %s (%g) | own %s (%g)\n", k.name, what, sj.toRawUTF8(), rig.juce.getValue(), so.toRawUTF8(), rig.own.getValue());
+            rig.juceSaid.clear();
+            rig.ownSaid.clear();
+        };
+        same ("set up");
+        CHECK_EQ (String::fromUTF8 (rig.own.boxText().toRawUTF8()), rig.juce.getTextFromValue (rig.juce.getValue()));
+
+        const auto w = (float) k.where.getWidth(), h = (float) k.where.getHeight();
+        // A click, then a drag across and back, and let go off it.
+        rig.gesture ({ { R::down, { w * 0.3f, h * 0.3f }, left }, { R::up, { w * 0.3f, h * 0.3f }, left } });
+        same ("a click");
+        rig.gesture ({ { R::down, { w * 0.5f, h * 0.5f }, left }, { R::drag, { w * 0.7f, h * 0.2f }, left }, { R::drag, { w * 0.1f, h * 0.9f }, left },
+                       { R::drag, { w * 2.0f, -h }, left }, { R::up, { w * 2.0f, -h }, left } });
+        same ("a drag, off it");
+        // Option-click and double-click: back to its default.
+        rig.gesture ({ { R::down, { w * 0.9f, h * 0.1f }, left }, { R::drag, { w * 0.95f, h * 0.05f }, left }, { R::up, { w * 0.95f, h * 0.05f }, left } });
+        rig.juceSaid.clear(); rig.ownSaid.clear();
+        rig.gesture ({ { R::down, { w * 0.2f, h * 0.8f }, altLeft }, { R::up, { w * 0.2f, h * 0.8f }, altLeft } });
+        same ("Option-click");
+        rig.both ([] (Slider& s) { s.setValue (s.getMaximum(), dontSendNotification); }, [] (theme::Slider& s) { s.setValue (s.getMaximum(), dontSendNotification); });
+        rig.gesture ({ { R::dbl, { w * 0.5f, h * 0.5f }, left } });
+        same ("a double-click");
+        // The wheel, up and down, and the same moment twice (once).
+        rig.wheel (0.5f, 1);
+        rig.wheel (-0.25f, 2);
+        rig.wheel (-0.25f, 2);
+        same ("the wheel");
+        // The arrow keys.
+        for (auto key : { KeyPress::upKey, KeyPress::upKey, KeyPress::leftKey })
+        {
+            static_cast<Component&> (rig.juce).keyPressed (KeyPress (key));
+            rig.ownComp().keyPressed (KeyPress (key));
+        }
+        rig.settle();
+        same ("arrow keys");
+        // Set by the code: told when asked, at once or a moment later.
+        rig.both ([] (Slider& s) { s.setValue (s.getMinimum(), sendNotificationSync); }, [] (theme::Slider& s) { s.setValue (s.getMinimum(), sendNotificationSync); });
+        rig.both ([] (Slider& s) { s.setValue (s.getMaximum()); }, [] (theme::Slider& s) { s.setValue (s.getMaximum()); });
+        rig.settle();
+        same ("set by the code");
+        // Typed into its box: Return keeps it, Escape doesn't.
+        if (k.ob != theme::Slider::NoTextBox)
+        {
+            rig.type (String (k.lo + (k.hi - k.lo) * 0.25) + k.suffix, false);
+            same ("typed");
+            rig.type ("1", true);
+            same ("typed, Escape");
+            CHECK (rig.own.getValue() != 1.0 || k.lo + (k.hi - k.lo) * 0.25 == 1.0);
+        }
+        // A screen reader.
+        auto* hj = rig.juce.getAccessibilityHandler();
+        auto* ho = rig.ownComp().getAccessibilityHandler();
+        CHECK (hj != nullptr && ho != nullptr);
+        if (hj != nullptr && ho != nullptr)
+        {
+            CHECK (ho->getRole() == hj->getRole());
+            CHECK_EQ (ho->getTitle(), hj->getTitle());
+            CHECK_EQ (ho->getHelp(), hj->getHelp());
+            auto* vj = hj->getValueInterface();
+            auto* vo = ho->getValueInterface();
+            CHECK (vj != nullptr && vo != nullptr);
+            if (vj && vo)
+            {
+                CHECK_EQ (vo->getCurrentValue(), vj->getCurrentValue());
+                CHECK_EQ (vo->getCurrentValueAsString(), vj->getCurrentValueAsString());
+                CHECK_EQ (vo->getRange().getMinimumValue(), vj->getRange().getMinimumValue());
+                CHECK_EQ (vo->getRange().getMaximumValue(), vj->getRange().getMaximumValue());
+                CHECK_EQ (vo->getRange().getInterval(), vj->getRange().getInterval());
+                vj->setValue (k.dflt);
+                vo->setValue (k.dflt);
+                rig.settle();
+                same ("a screen reader set it");
+            }
+        }
+        // Drawn: the same solid pixels at a few values, and greyed.
+        for (double p : { 0.0, 0.37, 0.5, 1.0 })
+        {
+            const auto v = rig.juce.proportionOfLengthToValue (p);
+            rig.juce.setValue (v, dontSendNotification);
+            rig.own.setValue (v, dontSendNotification);
+            const auto differ = rig.pixelsApart();
+            CHECK_EQ (differ, 0);
+            if (differ != 0) std::printf ("    %s at %g: %d pixels differ\n", k.name, p, differ);
+        }
+        rig.juce.setEnabled (false);
+        rig.own.setEnabled (false);
+        CHECK_EQ (rig.pixelsApart(), 0);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}

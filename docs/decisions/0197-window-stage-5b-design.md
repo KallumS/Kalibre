@@ -268,3 +268,19 @@ for the music (0002). Only what makes it.
   JUCE's names while the code around them is JUCE's. JUCE's window side to
   move: 1,175. What's left of JUCE's tick boxes is the questions' own,
   built as JUCE's `AlertWindow` until layer 6.
+- 13 December 2026, layer 4, sliders: `kf::ui::Slider` and
+  `kf::ui::ValueRange` follow JUCE's `Slider` and `NormalisableRange` line
+  for line for what Kalibre uses (linear and rotary, the boxes left, right,
+  above and below, skew, velocity drags, the wheel, the keys, double-click
+  and Option-click, typed values); held to JUCE's in an app test across five
+  of Kalibre's own sliders, value for value and message for message, and a
+  screen reader hears the same. Drawn by the theme: no solid pixel apart,
+  the rounded edges' smoothing a little different (the musician's word: it
+  needn't match), every render identical. The box typed into stays JUCE's
+  `Label` in the bridge (`Peer::startTyping`) until layer 5 makes text
+  Kalibre's own. Every slider and knob in Kalibre moved; device settings tie
+  to them through `uikf::SliderAttachment`. Found on the way, from layer 2:
+  a wheel over one of Kalibre's own views that doesn't use it was lost, not
+  passed to what holds it (the Studio window didn't scroll over its
+  settings); mended, a test failing first. JUCE's window side to move:
+  1,132.

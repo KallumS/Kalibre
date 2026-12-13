@@ -262,11 +262,31 @@ struct TickValue : AccessibilityTextValueInterface
     JuceView& carrier;
 };
 
+// A number a screen reader reads and sets (a slider's), as JUCE's Slider's.
+struct NumberValue : AccessibilityValueInterface
+{
+    explicit NumberValue (JuceView& c) : carrier (c) {}
+    kf::ui::View::Number now() const { return carrier.view.number().value_or (kf::ui::View::Number {}); }
+    bool isReadOnly() const override { return false; }
+    double getCurrentValue() const override { return now().value; }
+    void setValue (double v) override { carrier.view.setNumber (v); }
+    String getCurrentValueAsString() const override { return String::fromUTF8 (now().text.toRawUTF8()); }
+    void setValueAsString (const String& t) override { carrier.view.setNumberText (kf::String (t.toStdString())); }
+    AccessibleValueRange getRange() const override { const auto n = now(); return { { n.minimum, n.maximum }, n.step }; }
+    JuceView& carrier;
+};
+
+AccessibilityHandler::Interfaces interfacesFor (JuceView& c)
+{
+    if (c.view.number().has_value()) return AccessibilityHandler::Interfaces (std::make_unique<NumberValue> (c));
+    if (c.view.tickState() >= 0) return AccessibilityHandler::Interfaces (std::make_unique<TickValue> (c));
+    return {};
+}
+
 struct ViewAccessibility : AccessibilityHandler
 {
     ViewAccessibility (JuceView& c, AccessibilityRole r, AccessibilityActions a)
-        : AccessibilityHandler (c, r, std::move (a),
-                                c.view.tickState() >= 0 ? Interfaces (std::make_unique<TickValue> (c)) : Interfaces {}),
+        : AccessibilityHandler (c, r, std::move (a), interfacesFor (c)),
           carrier (c) {}
     AccessibleState getCurrentState() const override
     {
@@ -281,6 +301,65 @@ struct ViewAccessibility : AccessibilityHandler
     JuceView& carrier;
 };
 } // namespace
+
+// JUCE's Label, its editor shown at once over the whole view, gone once it closes.
+struct JuceView::TypingBox : Label
+{
+    explicit TypingBox (JuceView& o) : owner (o) { setInterceptsMouseClicks (false, true); }
+    void paint (Graphics&) override {}   // the view draws its own words
+    void editorAboutToBeHidden (TextEditor*) override
+    {
+        MessageManager::callAsync ([safe = Component::SafePointer<JuceView> (&owner)]
+        {
+            if (safe == nullptr || safe->typingBox == nullptr || safe->typingBox->isBeingEdited()) return;
+            safe->removeChildComponent (safe->typingBox.get());
+            safe->typingBox.reset();
+        });
+        owner.repaint();
+    }
+    JuceView& owner;
+};
+
+void JuceView::startTyping (const kf::String& text, const kf::ui::TextEditStyle& style, std::function<void (const kf::String&)> done)
+{
+    if (typing()) return;
+    if (typingBox != nullptr) removeChildComponent (typingBox.get());
+    typingBox = std::make_unique<TypingBox> (*this);
+    auto& l = *typingBox;
+    l.setJustificationType (style.justify != 0 ? Justification (style.justify) : Justification::centred);
+    if (style.numbers) l.setKeyboardType (TextInputTarget::decimalKeyboard);
+    l.setFont (kal::JuceCanvas::fontFor (style.font));
+    l.setColour (Label::backgroundColourId, Colours::transparentBlack);
+    l.setColour (Label::outlineColourId, Colours::transparentBlack);
+    l.setColour (TextEditor::textColourId, Colour (style.text.argb));
+    l.setColour (TextEditor::backgroundColourId, Colour (style.background.argb));
+    l.setColour (TextEditor::outlineColourId, Colour (style.outline.argb));
+    l.setColour (TextEditor::highlightColourId, Colour (style.highlight.argb));
+    l.setText (String::fromUTF8 (text.toRawUTF8()), dontSendNotification);
+    l.setEditable (true, false, false);
+    l.onTextChange = [&l, done] { done (kf::String (l.getText().toStdString())); };
+    addAndMakeVisible (l);
+    l.setBounds (getLocalBounds());
+    repaint();
+    l.showEditor();
+}
+
+void JuceView::endTyping (bool discard) { if (typingBox != nullptr) typingBox->hideEditor (discard); }
+bool JuceView::typing() const { return typingBox != nullptr && typingBox->isBeingEdited(); }
+
+void JuceView::setPointerUnbounded (bool on) { Desktop::getInstance().getMainMouseSource().enableUnboundedMouseMovement (on, false); }
+
+bool JuceView::pointerUnbounded() const
+{
+    for (auto& ms : Desktop::getInstance().getMouseSources())
+        if (ms.isUnboundedMouseMovementEnabled()) return true;
+    return false;
+}
+
+void JuceView::movePointerTo (kf::draw::Point p)
+{
+    Desktop::getInstance().getMainMouseSource().setScreenPosition (localPointToGlobal (Point<float> (p.x, p.y)));
+}
 
 std::unique_ptr<AccessibilityHandler> JuceView::createAccessibilityHandler()
 {
@@ -695,4 +774,45 @@ ButtonAttachment::ButtonAttachment (juce::RangedAudioParameter& param, kf::ui::B
 ButtonAttachment::~ButtonAttachment() { button.clickHeard = nullptr; }
 
 void ButtonAttachment::sendInitialUpdate() { attachment.sendInitialUpdate(); }
+
+SliderAttachment::SliderAttachment (juce::RangedAudioParameter& param, kf::ui::Slider& s, juce::UndoManager* um)
+    : slider (s),
+      attachment (param, [this] (float f)
+      {
+          const juce::ScopedValueSetter<bool> svs (ignoring, true);
+          slider.setValue (f, kf::ui::Slider::Notify::sync);
+      }, um)
+{
+    slider.valueFromTextFunction = [&param] (const kf::String& t)
+    {
+        return (double) param.convertFrom0to1 (param.getValueForText (juce::String::fromUTF8 (t.toRawUTF8())));
+    };
+    slider.textFromValueFunction = [&param] (double v) { return kf::String (param.getText (param.convertTo0to1 ((float) v), 0).toStdString()); };
+    slider.setDoubleClickReturnValue (true, param.convertFrom0to1 (param.getDefaultValue()));
+    // The setting's own mapping, at float, as JUCE's.
+    auto range = param.getNormalisableRange();
+    kf::ui::ValueRange r;
+    r.start = range.start;
+    r.end = range.end;
+    r.interval = range.interval;
+    r.skew = range.skew;
+    r.symmetricSkew = range.symmetricSkew;
+    r.from0to1 = [range] (double start, double end, double v) mutable { range.start = (float) start; range.end = (float) end; return (double) range.convertFrom0to1 ((float) v); };
+    r.to0to1 = [range] (double start, double end, double v) mutable { range.start = (float) start; range.end = (float) end; return (double) range.convertTo0to1 ((float) v); };
+    r.snap = [range] (double start, double end, double v) mutable { range.start = (float) start; range.end = (float) end; return (double) range.snapToLegalValue ((float) v); };
+    slider.setNormalisableRange (std::move (r));
+    sendInitialUpdate();
+    slider.valueHeard = [this] { if (! ignoring) attachment.setValueAsPartOfGesture ((float) slider.getValue()); };
+    slider.dragStartHeard = [this] { attachment.beginGesture(); };
+    slider.dragEndHeard = [this] { attachment.endGesture(); };
+}
+
+SliderAttachment::~SliderAttachment()
+{
+    slider.valueHeard = nullptr;
+    slider.dragStartHeard = nullptr;
+    slider.dragEndHeard = nullptr;
+}
+
+void SliderAttachment::sendInitialUpdate() { attachment.sendInitialUpdate(); }
 } // namespace kal::uikf

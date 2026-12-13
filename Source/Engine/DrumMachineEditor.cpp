@@ -51,8 +51,8 @@ public:
         mute.onClick = [this] { change ("Mute Pad", [] (drumkit::Pad& pad, drumkit::Kit&) { pad.mute = ! pad.mute; }); };
         for (auto* k : { &volume, &pan })
         {
-            k->setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
-            k->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+            k->setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
+            k->setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
             k->onDragStart = [this] { before = proc.kit(); };
             k->onValueChange = [this]
             {
@@ -69,7 +69,7 @@ public:
                 proc.setKit (before);
                 proc.perform ("Pad Volume and Pan", [this, after] { proc.setKit (after); });
             };
-            addAndMakeVisible (k);
+            addAndMakeVisible (k->onScreen());
         }
         volume.setRange (-36.0, 12.0, 0.1);
         volume.setDoubleClickReturnValue (true, 0.0);
@@ -307,7 +307,7 @@ public:
     std::function<void (int)> show;
     theme::HouseButton name { "Pad", "" };
     theme::HouseButton mute { "M", "Mute this pad.", true };
-    Slider volume, pan;
+    theme::Slider volume, pan;
     drumkit::Kit before;
     int painting = -1;
     bool dropping = false;
@@ -348,15 +348,15 @@ public:
         randomSamples.onClick = [this] { fill(); };
         clear.onClick = [this] { kitChange ("Clear Pattern", [] (drumkit::Kit& k) { for (auto& l : k.pattern.lanes) std::fill (l.velocity.begin(), l.velocity.end(), 0); }); };
         addPad.onClick = [this] { kitChange ("Add Pad", [] (drumkit::Kit& k) { drumkit::addPad (k); }); };
-        swing.setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
-        swing.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+        swing.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
+        swing.setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
         swing.setRange (0.0, 0.75, 0.01);
         swing.setTitle ("Swing");
         swing.setTooltip ("Swing: every second step played later, by up to three quarters of a step.");
         swing.onDragStart = [this] { swingBefore = proc.kit(); };
         swing.onValueChange = [this] { auto k = proc.kit(); k.pattern.swing = swing.getValue(); proc.setKit (k); };
         swing.onDragEnd = [this] { const auto after = proc.kit(); proc.setKit (swingBefore); proc.perform ("Swing", [this, after] { proc.setKit (after); }); };
-        addAndMakeVisible (swing);
+        addAndMakeVisible (swing.onScreen());
         proc.onKitChanged = [sp = SafePointer<DrumMachineEditor> (this)] { if (sp) sp->kitChanged(); };
         rowView.setViewedComponent (&rowHolder, false);
         rowView.setScrollBarsShown (true, false);
@@ -537,7 +537,7 @@ public:
     theme::HouseButton clear { "Clear", "Take every hit out of the pattern." };
     theme::HouseButton addPad { "+ Pad", "Another pad, on the next drum's note." };
     DragOut dragOut;
-    Slider swing;
+    theme::Slider swing;
     drumkit::Kit swingBefore;
     OwnedArray<PadRow> rows;
     Component rowHolder;

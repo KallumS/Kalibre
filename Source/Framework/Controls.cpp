@@ -3,6 +3,8 @@
 #include "Messages.h"
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <vector>
 
 namespace kf::ui
@@ -231,5 +233,594 @@ void TickBox::paint (draw::Canvas& c)
     c.setColour (draw::Colour (0xffffffffu));
     c.drawText (getButtonText(), { s + 10.0f, 0.0f, localBounds().w - s - 10.0f, localBounds().h }, draw::centredLeft, true);
 }
+
+} // namespace kf::ui
+
+namespace kf::ui
+{
+// ---- ValueRange (JUCE's NormalisableRange<double>) ----
+
+namespace
+{
+double clamp01 (double v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+}
+
+double ValueRange::convertTo0to1 (double v) const
+{
+    if (to0to1) return clamp01 (to0to1 (start, end, v));
+    const auto proportion = clamp01 ((v - start) / (end - start));
+    if (skew == 1.0) return proportion;
+    if (! symmetricSkew) return std::pow (proportion, skew);
+    const auto fromMiddle = 2.0 * proportion - 1.0;
+    return (1.0 + std::pow (std::abs (fromMiddle), skew) * (fromMiddle < 0 ? -1.0 : 1.0)) / 2.0;
+}
+
+double ValueRange::convertFrom0to1 (double proportion) const
+{
+    proportion = clamp01 (proportion);
+    if (from0to1) return from0to1 (start, end, proportion);
+    if (! symmetricSkew)
+    {
+        if (skew != 1.0 && proportion > 0) proportion = std::exp (std::log (proportion) / skew);
+        return start + (end - start) * proportion;
+    }
+    auto fromMiddle = 2.0 * proportion - 1.0;
+    if (skew != 1.0 && fromMiddle != 0)
+        fromMiddle = std::exp (std::log (std::abs (fromMiddle)) / skew) * (fromMiddle < 0 ? -1.0 : 1.0);
+    return start + (end - start) / 2.0 * (1.0 + fromMiddle);
+}
+
+double ValueRange::snapToLegalValue (double v) const
+{
+    if (snap) return snap (start, end, v);
+    if (interval > 0) v = start + interval * std::floor ((v - start) / interval + 0.5);
+    return (v <= start || end <= start) ? start : (v >= end ? end : v);
+}
+
+void ValueRange::setSkewForCentre (double centre)
+{
+    symmetricSkew = false;
+    skew = std::log (0.5) / std::log ((centre - start) / (end - start));
+}
+
+int Look::sliderThumbRadius (const Slider& s)
+{
+    return std::min ({ 7, s.getHeight() / 2, s.getWidth() / 2 }) + 2;   // JUCE's LookAndFeel_V2's
+}
+
+// ---- Slider ----
+
+namespace
+{
+constexpr double pi = 3.14159265358979323846;
+bool nearly (double a, double b)   // JUCE's approximatelyEqual
+{
+    if (a == b) return true;
+    const auto diff = std::abs (a - b);
+    return diff < std::numeric_limits<double>::min() || diff < std::numeric_limits<double>::epsilon() * std::max (std::abs (a), std::abs (b));
+}
+double smallestAngleBetween (double a1, double a2)
+{
+    return std::min ({ std::abs (a1 - a2), std::abs (a1 + 2 * pi - a2), std::abs (a2 + 2 * pi - a1) });
+}
+}
+
+// Its value in words, typed into on a click (JUCE's slider's Label): the
+// screen reader passes over it, and the wheel over it does nothing, as JUCE's.
+class Slider::ValueBox : public View
+{
+public:
+    explicit ValueBox (Slider& s) : slider (s) { setWantsKeyboardFocus (false); }
+    void paint (draw::Canvas& c) override
+    {
+        if (peer() != nullptr && peer()->typing()) return;   // the box typed into covers it
+        if (auto* l = look()) { l->drawSliderValue (c, slider, localBounds(), slider.boxText()); return; }
+        c.setColour (draw::Colour (slider.isEnabled() ? 0xffffffffu : 0x80ffffffu));
+        c.drawFittedText (slider.boxText(), localBounds(), draw::centred, 1, 0.0f);
+    }
+    void mouseWheel (const Mouse&, const Wheel&) override {}
+    void mouseUp (const Mouse& m) override
+    {
+        if (slider.editable && isEnabled() && hitTest (m.position) && ! (m.movedSinceDown || m.isPopupMenu()))
+            startTyping();
+    }
+    void startTyping()
+    {
+        if (peer() == nullptr || peer()->typing()) return;
+        const auto style = look() != nullptr ? look()->sliderTyping (slider) : TextEditStyle {};
+        peer()->startTyping (slider.boxText(), style, [watch = slider.alive, this] (const String& t)
+        {
+            if (*watch) slider.textTyped (t);
+        });
+    }
+    void endTyping (bool discard) { if (peer() != nullptr && peer()->typing()) peer()->endTyping (discard); }
+    Slider& slider;
+};
+
+struct Slider::DragNote
+{
+    explicit DragNote (Slider& s) : slider (s), watch (s.alive) { slider.sendDragStart(); }
+    ~DragNote() { if (*watch) slider.sendDragEnd(); }
+    Slider& slider;
+    std::shared_ptr<bool> watch;
+};
+
+Slider::Slider (Style s, TextBox t)
+    : style (s), boxPlace (t), startAngle ((float) (pi * 1.2)), endAngle ((float) (pi * 2.8)), alive (std::make_shared<bool> (true))
+{
+    setWantsKeyboardFocus (false);
+    makeBox();
+    updateText();
+    describeAgain();
+}
+
+Slider::~Slider()
+{
+    *alive = false;
+    if (box != nullptr) remove (*box);
+}
+
+void Slider::describeAgain() { describe (Role::slider, titleText, descriptionText); }
+
+void Slider::makeBox()
+{
+    if (box != nullptr) { remove (*box); box.reset(); }
+    if (boxPlace != TextBox::none)
+    {
+        box = std::make_unique<ValueBox> (*this);
+        add (*box);
+    }
+    resized();
+    repaint();
+}
+
+void Slider::setSliderStyle (Style s)
+{
+    if (style == s) return;
+    style = s;
+    makeBox();
+}
+
+void Slider::setRange (double minimum, double maximum, double interval)
+{
+    auto r = range;
+    r.start = minimum;
+    r.end = maximum;
+    r.interval = interval;
+    r.from0to1 = r.to0to1 = r.snap = nullptr;
+    range = r;
+    updateRange();
+}
+
+void Slider::setNormalisableRange (ValueRange r) { range = std::move (r); updateRange(); }
+void Slider::setSkewFactor (double f, bool symmetric) { range.skew = f; range.symmetricSkew = symmetric; }
+void Slider::setSkewFactorFromMidPoint (double v) { range.setSkewForCentre (v); }
+
+void Slider::updateRange()
+{
+    if (fixedPlaces == -1)
+    {
+        // As JUCE's: the places needed to show every value at this interval.
+        places = 7;
+        if (! nearly (range.interval, 0.0))
+        {
+            int v = std::abs ((int) std::lround (range.interval * 10000000));
+            while ((v % 10) == 0 && places > 0) { --places; v /= 10; }
+        }
+    }
+    setValue (getValue(), Notify::none);
+    updateText();
+}
+
+void Slider::setValue (double v, Notify n)
+{
+    v = constrained (v);
+    if (nearly (v, value)) return;
+    if (box != nullptr) box->endTyping (true);
+    value = v;
+    updateText();
+    repaint();
+    tell (n);
+}
+
+void Slider::tell (Notify n)
+{
+    if (n == Notify::none) return;
+    if (n == Notify::sync) { sendValueChanged(); return; }
+    messages::post ([watch = alive, this] { if (*watch) sendValueChanged(); });
+}
+
+void Slider::sendValueChanged()
+{
+    auto watch = alive;
+    if (valueHeard) valueHeard();
+    if (! *watch) return;
+    if (onValueChange) onValueChange();
+}
+
+void Slider::sendDragStart()
+{
+    auto watch = alive;
+    if (dragStartHeard) dragStartHeard();
+    if (! *watch) return;
+    if (onDragStart) onDragStart();
+}
+
+void Slider::sendDragEnd()
+{
+    dragging = false;
+    auto watch = alive;
+    if (dragEndHeard) dragEndHeard();
+    if (! *watch) return;
+    if (onDragEnd) onDragEnd();
+}
+
+void Slider::setDoubleClickReturnValue (bool enabled, double v, Modifiers singleClick)
+{
+    doubleClickToValue = enabled;
+    doubleClickValue = v;
+    singleClickMods = singleClick;
+}
+
+void Slider::setTextBoxStyle (TextBox place, bool readOnly, int width, int height)
+{
+    if (boxPlace == place && editable == ! readOnly && boxWidth == width && boxHeight == height) return;
+    boxPlace = place;
+    editable = ! readOnly;
+    boxWidth = width;
+    boxHeight = height;
+    makeBox();
+}
+
+void Slider::setTextBoxIsEditable (bool e) { editable = e; }
+void Slider::showTextBox() { if (box != nullptr) box->startTyping(); }
+void Slider::hideTextBox (bool discard) { if (box != nullptr) { box->endTyping (discard); if (discard) updateText(); } }
+
+void Slider::setTextValueSuffix (const String& s)
+{
+    if (suffix == s) return;
+    suffix = s;
+    updateText();
+}
+
+void Slider::setNumDecimalPlacesToDisplay (int p)
+{
+    fixedPlaces = std::max (0, p);
+    places = fixedPlaces;
+    updateText();
+}
+
+String Slider::getTextFromValue (double v) const
+{
+    if (textFromValueFunction) return textFromValueFunction (v) + suffix;
+    const int dp = getNumDecimalPlacesToDisplay();
+    if (dp > 0) return String (v, dp) + suffix;
+    return String ((int) std::lround (v)) + suffix;   // JUCE's roundToInt
+}
+
+double Slider::getValueFromText (const String& text) const
+{
+    auto t = text.trimStart();
+    if (t.endsWith (suffix)) t = t.substring (0, t.length() - suffix.length());
+    if (valueFromTextFunction) return valueFromTextFunction (t);
+    while (t.startsWithChar ('+')) t = t.substring (1).trimStart();
+    return t.initialSectionContainingOnly ("0123456789.,-").getDoubleValue();
+}
+
+String Slider::boxText() const { return getTextFromValue (value); }
+void Slider::updateText() { if (box != nullptr) box->repaint(); }
+
+void Slider::textTyped (const String& t)
+{
+    // As JUCE's: a value typed is a gesture of its own.
+    const auto v = getValueFromText (t);
+    if (! nearly (v, value))
+    {
+        DragNote note (*this);
+        setValue (v, Notify::sync);
+    }
+    updateText();
+}
+
+void Slider::setMouseDragSensitivity (int p) { pixelsForFull = std::max (1, p); }
+
+void Slider::setVelocityModeParameters (double sensitivity, int threshold, double offset, bool userCanPressKeyToSwapMode, int modifiers)
+{
+    velocitySensitivity = sensitivity;
+    velocityThreshold = threshold;
+    velocityOffset = offset;
+    userKeySwaps = userCanPressKeyToSwapMode;
+    swapModifiers = modifiers;
+}
+
+void Slider::setRotaryParameters (float start, float end, bool stop)
+{
+    startAngle = start;
+    endAngle = end;
+    stopAtEnd = stop;
+}
+
+draw::Rect Slider::boxArea() const { return box != nullptr ? box->bounds() : draw::Rect {}; }
+
+// JUCE's LookAndFeel_V2::getSliderLayout.
+void Slider::resized()
+{
+    const int w = getWidth(), h = getHeight();
+    const bool sideways = boxPlace == TextBox::left || boxPlace == TextBox::right;
+    const int minX = sideways ? 30 : 0, minY = sideways ? 0 : 15;
+    const int tw = std::max (0, std::min (boxWidth, w - minX)), th = std::max (0, std::min (boxHeight, h - minY));
+    int ax = 0, ay = 0, aw = w, ah = h;
+    if (box != nullptr)
+    {
+        int bx = boxPlace == TextBox::left ? 0 : (boxPlace == TextBox::right ? w - tw : (w - tw) / 2);
+        int by = boxPlace == TextBox::above ? 0 : (boxPlace == TextBox::below ? h - th : (h - th) / 2);
+        box->setBounds ((float) bx, (float) by, (float) tw, (float) th);
+    }
+    if (boxPlace == TextBox::left) { ax += tw; aw -= tw; }
+    else if (boxPlace == TextBox::right) aw -= tw;
+    else if (boxPlace == TextBox::above) { ay += th; ah -= th; }
+    else if (boxPlace == TextBox::below) ah -= th;
+    const int indent = look() != nullptr ? look()->sliderThumbRadius (*this) : std::min ({ 7, h / 2, w / 2 }) + 2;
+    if (isHorizontal()) { ax += indent; aw -= 2 * indent; }
+    else if (isVertical()) { ay += indent; ah -= 2 * indent; }
+    // JUCE's Rectangle::reduce stops at nothing.
+    aw = std::max (0, aw);
+    ah = std::max (0, ah);
+    area = { (float) ax, (float) ay, (float) aw, (float) ah };
+    if (isHorizontal()) { regionStart = (float) ax; regionSize = (float) aw; }
+    else if (isVertical()) { regionStart = (float) ay; regionSize = (float) ah; }
+}
+
+float Slider::linearPos (double v) const
+{
+    double pos;
+    if (range.end <= range.start) pos = 0.5;
+    else if (v < range.start) pos = 0.0;
+    else if (v > range.end) pos = 1.0;
+    else pos = valueToProportionOfLength (v);
+    if (isVertical()) pos = 1.0 - pos;
+    return (float) (regionStart + pos * regionSize);
+}
+
+float Slider::getPositionOfValue (double v) const { return linearPos (v); }
+
+void Slider::paint (draw::Canvas& c)
+{
+    if (isRotary())
+    {
+        const auto pos = (float) valueToProportionOfLength (value);
+        if (auto* l = look()) { l->drawRotarySlider (c, *this, area, pos, startAngle, endAngle); return; }
+        c.setColour (draw::Colour (0xff3a3a3au));
+        c.fillEllipse (area);
+        return;
+    }
+    if (auto* l = look()) { l->drawLinearSlider (c, *this, area, linearPos (value)); return; }
+    c.setColour (draw::Colour (0xff3a3a3au));
+    c.fillRect (area);
+}
+
+void Slider::mouseEnter (const Mouse&) { over = true; repaint(); }
+void Slider::mouseExit (const Mouse&) { over = false; repaint(); }
+
+bool Slider::isAbsoluteDragMode (Modifiers m) const
+{
+    return velocityBased == (userKeySwaps && (m.flags & swapModifiers) != 0);
+}
+
+bool Slider::canDoubleClickToValue() const
+{
+    return doubleClickToValue && range.start <= doubleClickValue && range.end >= doubleClickValue;
+}
+
+void Slider::returnToDefault()
+{
+    if (! canDoubleClickToValue()) return;
+    DragNote note (*this);
+    setValue (doubleClickValue, Notify::sync);
+}
+
+void Slider::mouseDown (const Mouse& m)
+{
+    useDragEvents = false;
+    dragStart = lastDragged = m.position;
+    if (dragging) sendDragEnd();   // a drag never let go of (JUCE's currentDrag.reset())
+    if (! isEnabled()) return;
+    if (canDoubleClickToValue() && singleClickMods.flags != 0 && m.mods.withoutButtons().flags == singleClickMods.flags)
+    {
+        returnToDefault();
+        return;
+    }
+    if (range.end > range.start)
+    {
+        useDragEvents = true;
+        if (box != nullptr) box->endTyping (true);
+        lastAngle = startAngle + (endAngle - startAngle) * valueToProportionOfLength (value);
+        valueWhenLastDragged = value;
+        valueOnMouseDown = valueWhenLastDragged;
+        dragging = true;
+        sendDragStart();
+        repaint();
+        mouseDrag (m);
+    }
+}
+
+void Slider::handleRotaryDrag (const Mouse& m)
+{
+    const auto dx = m.position.x - (area.x + std::floor (area.w / 2));
+    const auto dy = m.position.y - (area.y + std::floor (area.h / 2));
+    if (dx * dx + dy * dy <= 25.0f) return;
+    auto angle = std::atan2 ((double) dx, (double) -dy);
+    while (angle < 0.0) angle += 2 * pi;
+    if (stopAtEnd && m.movedSinceDown)
+    {
+        if (std::abs (angle - lastAngle) > pi) angle += angle >= lastAngle ? -2 * pi : 2 * pi;
+        if (angle >= lastAngle) angle = std::min (angle, (double) std::max (startAngle, endAngle));
+        else angle = std::max (angle, (double) std::min (startAngle, endAngle));
+    }
+    else
+    {
+        while (angle < startAngle) angle += 2 * pi;
+        if (angle > endAngle)
+            angle = smallestAngleBetween (angle, startAngle) <= smallestAngleBetween (angle, endAngle) ? startAngle : endAngle;
+    }
+    const auto proportion = (angle - startAngle) / (endAngle - startAngle);
+    valueWhenLastDragged = proportionOfLengthToValue (clamp01 (proportion));
+    lastAngle = angle;
+}
+
+void Slider::handleAbsoluteDrag (const Mouse& m)
+{
+    const auto mousePos = (isHorizontal() || style == Style::rotaryHorizontalDrag) ? m.position.x : m.position.y;
+    double newPos = 0;
+    if (style == Style::rotaryHorizontalDrag || style == Style::rotaryVerticalDrag || ((isHorizontal() || isVertical()) && ! snapsToMouse))
+    {
+        const auto diff = (style == Style::rotaryHorizontalDrag || isHorizontal()) ? m.position.x - dragStart.x : dragStart.y - m.position.y;
+        newPos = valueToProportionOfLength (valueOnMouseDown) + diff * (1.0 / pixelsForFull);
+    }
+    else if (style == Style::rotaryHorizontalVerticalDrag)
+    {
+        const auto diff = (m.position.x - dragStart.x) + (dragStart.y - m.position.y);
+        newPos = valueToProportionOfLength (valueOnMouseDown) + diff * (1.0 / pixelsForFull);
+    }
+    else
+    {
+        newPos = (mousePos - regionStart) / (double) regionSize;
+        if (isVertical()) newPos = 1.0 - newPos;
+    }
+    newPos = (isRotary() && ! stopAtEnd) ? newPos - std::floor (newPos) : clamp01 (newPos);
+    valueWhenLastDragged = proportionOfLengthToValue (newPos);
+}
+
+void Slider::handleVelocityDrag (const Mouse& m)
+{
+    const bool horizontal = isHorizontal() || style == Style::rotaryHorizontalDrag;
+    const auto diff = style == Style::rotaryHorizontalVerticalDrag
+                          ? (m.position.x - lastDragged.x) + (lastDragged.y - m.position.y)
+                          : (horizontal ? m.position.x - lastDragged.x : m.position.y - lastDragged.y);
+    const auto maxSpeed = std::max (200.0, (double) regionSize);
+    auto speed = std::clamp ((double) std::abs (diff), 0.0, maxSpeed);
+    if (nearly (speed, 0.0)) return;
+    speed = 0.2 * velocitySensitivity
+              * (1.0 + std::sin (pi * (1.5 + std::min (0.5, velocityOffset + std::max (0.0, speed - velocityThreshold) / maxSpeed))));
+    if (diff < 0) speed = -speed;
+    if (isVertical() || style == Style::rotaryVerticalDrag) speed = -speed;
+    auto newPos = valueToProportionOfLength (valueWhenLastDragged) + speed;
+    newPos = (isRotary() && ! stopAtEnd) ? newPos - std::floor (newPos) : clamp01 (newPos);
+    valueWhenLastDragged = proportionOfLengthToValue (newPos);
+    if (peer() != nullptr) peer()->setPointerUnbounded (true);
+}
+
+void Slider::mouseDrag (const Mouse& m)
+{
+    if (! isEnabled() || ! useDragEvents || ! (range.end > range.start)) return;
+    auto mode = DragMode::notDragging;
+    if (style == Style::rotary) handleRotaryDrag (m);
+    else if (isAbsoluteDragMode (m.mods) || (range.end - range.start) / regionSize < range.interval)
+    {
+        mode = DragMode::absoluteDrag;
+        handleAbsoluteDrag (m);
+    }
+    else
+    {
+        mode = DragMode::velocityDrag;
+        handleVelocityDrag (m);
+    }
+    (void) mode;   // JUCE's snapValue does nothing with it
+    valueWhenLastDragged = std::clamp (valueWhenLastDragged, range.start, range.end);
+    setValue (valueWhenLastDragged, onlyOnRelease ? Notify::none : Notify::sync);
+    lastDragged = m.position;
+}
+
+void Slider::restoreMouseIfHidden()
+{
+    auto* p = peer();
+    if (p == nullptr || ! p->pointerUnbounded()) return;
+    p->setPointerUnbounded (false);
+    if (isRotary())
+    {
+        const auto delta = (float) (pixelsForFull * (valueToProportionOfLength (valueOnMouseDown) - valueToProportionOfLength (value)));
+        auto at = dragStart;
+        if (style == Style::rotaryHorizontalDrag) at.x -= delta;
+        else if (style == Style::rotaryVerticalDrag) at.y += delta;
+        else { at.x += delta / -2.0f; at.y += delta / 2.0f; }
+        at.x = std::clamp (at.x, 4.0f, std::max (4.0f, (float) getWidth() - 4.0f));
+        at.y = std::clamp (at.y, 4.0f, std::max (4.0f, (float) getHeight() - 4.0f));
+        dragStart = lastDragged = at;
+        valueOnMouseDown = valueWhenLastDragged;
+        p->movePointerTo (at);
+    }
+    else
+    {
+        const auto pos = linearPos (value);
+        p->movePointerTo ({ isHorizontal() ? pos : (float) getWidth() / 2.0f, isVertical() ? pos : (float) getHeight() / 2.0f });
+    }
+}
+
+void Slider::mouseUp (const Mouse&)
+{
+    if (isEnabled() && useDragEvents && range.end > range.start)
+    {
+        restoreMouseIfHidden();
+        if (onlyOnRelease && ! nearly (valueOnMouseDown, value)) tell (Notify::async);
+    }
+    if (dragging) sendDragEnd();
+    repaint();
+}
+
+void Slider::mouseDoubleClick (const Mouse&)
+{
+    if (isEnabled()) returnToDefault();
+}
+
+void Slider::mouseWheel (const Mouse& m, const Wheel& w)
+{
+    if (! isEnabled() || ! wheelEnabled) { passWheelOn(); return; }
+    // Some systems send a wheel twice: one a moment.
+    if (m.time == lastWheelTime) return;
+    lastWheelTime = m.time;
+    if (! (range.end > range.start) || m.mods.isAnyButtonDown()) return;
+    if (box != nullptr) box->endTyping (false);
+    const auto amount = (std::abs (w.deltaX) > std::abs (w.deltaY) ? -w.deltaX : w.deltaY) * (w.reversed ? -1.0f : 1.0f);
+    auto newPos = valueToProportionOfLength (value) + amount * 0.15;
+    newPos = (isRotary() && ! stopAtEnd) ? newPos - std::floor (newPos) : clamp01 (newPos);
+    const auto delta = proportionOfLengthToValue (newPos) - value;
+    if (nearly (delta, 0.0)) return;
+    const auto v = value + std::max (range.interval, std::abs (delta)) * (delta < 0 ? -1.0 : 1.0);
+    DragNote note (*this);
+    setValue (v, Notify::sync);
+}
+
+bool Slider::keyPressed (const Key& k)
+{
+    if (k.modifiers().isAnyKeyDown()) return false;
+    const auto step = ! nearly (range.interval, 0.0) ? range.interval : (range.end - range.start) * 0.01;
+    double change = 0;
+    if (k.code() == Key::right || k.code() == Key::up) change = step;
+    else if (k.code() == Key::left || k.code() == Key::down) change = -step;
+    if (nearly (change, 0.0)) return false;
+    setValue (value + change, Notify::sync);
+    return true;
+}
+
+void Slider::enablementChanged() { repaint(); }
+
+std::optional<View::Number> Slider::number() const
+{
+    Number n;
+    n.value = value;
+    n.minimum = range.start;
+    n.maximum = range.end;
+    n.step = ! nearly (range.interval, 0.0) ? range.interval : (range.end - range.start) * 0.01;
+    n.text = getTextFromValue (value);
+    return n;
+}
+
+void Slider::setNumber (double v)
+{
+    DragNote note (*this);
+    setValue (v, Notify::sync);
+}
+
+void Slider::setNumberText (const String& t) { setNumber (getValueFromText (t)); }
 
 } // namespace kf::ui

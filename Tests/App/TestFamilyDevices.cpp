@@ -871,13 +871,13 @@ TEST ("family devices: a JSFX's sliders that REAPER would show are shown above i
         editors::Owned ed (editors::open (*inst));
         CHECK (ed != nullptr);
         if (! ed) return;
-        std::vector<Slider*> sliders;
+        std::vector<theme::Slider*> sliders;
         std::vector<ComboBox*> lists;
         std::function<void (Component&)> find = [&] (Component& c)
         {
             for (auto* ch : c.getChildren())
             {
-                if (auto* s = dynamic_cast<Slider*> (ch)) sliders.push_back (s);
+                if (auto* s = uikf::viewIn<theme::Slider> (ch)) sliders.push_back (s);
                 if (auto* l = dynamic_cast<ComboBox*> (ch)) lists.push_back (l);
                 find (*ch);
             }
@@ -971,13 +971,13 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
     theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
-        auto controls = [] (Component& root, std::vector<Slider*>& sliders, theme::HouseButton*& fold)
+        auto controls = [] (Component& root, std::vector<theme::Slider*>& sliders, theme::HouseButton*& fold)
         {
             std::function<void (Component&)> find = [&] (Component& c)
             {
                 for (auto* ch : c.getChildren())
                 {
-                    if (auto* s = dynamic_cast<Slider*> (ch); s && s->isShowing()) sliders.push_back (s);
+                    if (auto* s = uikf::viewIn<theme::Slider> (ch); s && s->isShowing()) sliders.push_back (s);
                     if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getTitle() == "Sliders") fold = b;
                     find (*ch);
                 }
@@ -1005,7 +1005,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
             screen.addToDesktop (0);
             screen.setVisible (true);
             screen.addAndMakeVisible (*ed);
-            std::vector<Slider*> sliders;
+            std::vector<theme::Slider*> sliders;
             theme::HouseButton* fold = nullptr;
             controls (*ed, sliders, fold);
             CHECK (fold != nullptr);
@@ -1027,7 +1027,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
         again->setStateInformation (saved.getData(), (int) saved.getSize());
         {
             editors::Owned ed (editors::open (*again));
-            std::vector<Slider*> sliders;
+            std::vector<theme::Slider*> sliders;
             theme::HouseButton* fold = nullptr;
             controls (*ed, sliders, fold);
             CHECK (fold != nullptr && fold->getButtonText() == "Hide Sliders");
@@ -1037,7 +1037,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
         {
             editors::Owned ed (editors::open (*eq));
             theme::HouseButton* fold = nullptr;
-            std::vector<Slider*> sliders;
+            std::vector<theme::Slider*> sliders;
             controls (*ed, sliders, fold);
             CHECK (fold != nullptr && fold->getButtonText() == "Show Sliders (52)");
             const int before = ed->getHeight();
@@ -1051,7 +1051,7 @@ TEST ("family devices: a Drawer's window has its own controls, so REAPER's slide
         {
             editors::Owned ed (editors::open (*lc));
             theme::HouseButton* fold = nullptr;
-            std::vector<Slider*> sliders;
+            std::vector<theme::Slider*> sliders;
             controls (*ed, sliders, fold);
             CHECK (fold != nullptr && fold->getButtonText() == "Hide Sliders");
         }

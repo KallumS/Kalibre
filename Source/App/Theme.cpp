@@ -497,14 +497,14 @@ void LookAndFeel::useThemeColours()
     setColour (TextEditor::focusedOutlineColourId, focusRing);
     setColour (TextEditor::highlightColourId, rule);
     setColour (CaretComponent::caretColourId, text);
-    setColour (Slider::thumbColourId, control);
-    setColour (Slider::trackColourId, rule);
-    setColour (Slider::backgroundColourId, sunken);
-    setColour (Slider::textBoxTextColourId, text);
-    setColour (Slider::textBoxBackgroundColourId, sunken);
-    setColour (Slider::textBoxOutlineColourId, rule);
-    setColour (Slider::rotarySliderFillColourId, control);
-    setColour (Slider::rotarySliderOutlineColourId, rule);
+    setColour (juce::Slider::thumbColourId, control);
+    setColour (juce::Slider::trackColourId, rule);
+    setColour (juce::Slider::backgroundColourId, sunken);
+    setColour (juce::Slider::textBoxTextColourId, text);
+    setColour (juce::Slider::textBoxBackgroundColourId, sunken);
+    setColour (juce::Slider::textBoxOutlineColourId, rule);
+    setColour (juce::Slider::rotarySliderFillColourId, control);
+    setColour (juce::Slider::rotarySliderOutlineColourId, rule);
     setColour (ListBox::backgroundColourId, sunken);
     setColour (ListBox::outlineColourId, rule);
     setColour (ListBox::textColourId, text);
@@ -742,9 +742,9 @@ void LookAndFeel::positionComboBoxText (ComboBox& box, Label& label)
 }
 
 void LookAndFeel::drawLinearSlider (Graphics& g, int x, int y, int w, int h, float pos, float, float,
-                                    Slider::SliderStyle style, Slider& s)
+                                    juce::Slider::SliderStyle style, juce::Slider& s)
 {
-    const bool vertical = style == Slider::LinearVertical;
+    const bool vertical = style == juce::Slider::LinearVertical;
     const auto r = Rectangle<int> (x, y, w, h).toFloat();
     const float track = 4.0f;
     auto rail = vertical ? Rectangle<float> (track, r.getHeight()).withCentre (r.getCentre())
@@ -765,7 +765,7 @@ void LookAndFeel::drawLinearSlider (Graphics& g, int x, int y, int w, int h, flo
     if (s.hasKeyboardFocus (false)) drawFocusRing (g, thumb.expanded (3.0f), 4.0f);
 }
 
-void LookAndFeel::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float pos, float start, float end, Slider& s)
+void LookAndFeel::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float pos, float start, float end, juce::Slider& s)
 {
     const auto r = Rectangle<int> (x, y, w, h).toFloat().reduced (3.0f);
     const auto size = jmin (r.getWidth(), r.getHeight());
@@ -788,7 +788,85 @@ void LookAndFeel::drawRotarySlider (Graphics& g, int x, int y, int w, int h, flo
     if (s.hasKeyboardFocus (false)) drawFocusRing (g, r.withSizeKeepingCentre (size + 4, size + 4), size * 0.5f);
 }
 
-Label* LookAndFeel::createSliderTextBox (Slider& s)
+// Kalibre's own slider (0197 layer 4), drawn as JUCE's was in this look.
+void LookAndFeel::drawLinearSlider (kf::draw::Canvas& c, const kf::ui::Slider& s, kf::draw::Rect a, float pos)
+{
+    Pen g (c);
+    const bool vertical = s.isVertical();
+    const auto r = Rectangle<int> ((int) a.x, (int) a.y, (int) a.w, (int) a.h).toFloat();
+    const float track = 4.0f;
+    auto rail = vertical ? Rectangle<float> (track, r.getHeight()).withCentre (r.getCentre())
+                         : Rectangle<float> (r.getWidth(), track).withCentre (r.getCentre());
+    g.setColour (sunken);
+    g.fillRoundedRectangle (rail, 2.0f);
+    g.setColour (edge);
+    g.drawRoundedRectangle (rail, 2.0f, 1.0f);
+    const float thumbLong = 10.0f, thumbShort = vertical ? jmin (r.getWidth(), 22.0f) : jmin (r.getHeight(), 18.0f);
+    auto thumb = vertical ? Rectangle<float> (thumbShort, thumbLong).withCentre ({ r.getCentreX(), pos })
+                          : Rectangle<float> (thumbLong, thumbShort).withCentre ({ pos, r.getCentreY() });
+    const bool held = s.isMouseButtonDown();
+    g.setColour (held ? accent : (s.isOver() ? controlHover : control));
+    g.fillRoundedRectangle (thumb, 3.0f);
+    g.setColour (ink);
+    if (vertical) g.fillRect (thumb.withSizeKeepingCentre (thumb.getWidth() - 6.0f, 1.5f));
+    else g.fillRect (thumb.withSizeKeepingCentre (1.5f, thumb.getHeight() - 6.0f));
+    if (s.hasKeyboardFocus()) drawFocusRing (g, thumb.expanded (3.0f), 4.0f);
+}
+
+void LookAndFeel::drawRotarySlider (kf::draw::Canvas& canvas, const kf::ui::Slider& s, kf::draw::Rect a, float pos, float start, float end)
+{
+    Pen g (canvas);
+    const auto r = Rectangle<int> ((int) a.x, (int) a.y, (int) a.w, (int) a.h).toFloat().reduced (3.0f);
+    const auto size = jmin (r.getWidth(), r.getHeight());
+    const auto c = r.getCentre();
+    const auto radius = size * 0.5f;
+    const auto angle = start + pos * (end - start);
+    Path back;
+    back.addCentredArc (c.x, c.y, radius - 2.0f, radius - 2.0f, 0.0f, start, end, true);
+    g.setColour (rule);
+    g.strokePath (back, PathStrokeType (3.0f, PathStrokeType::curved, PathStrokeType::rounded));
+    // A pan knob fills from the centre.
+    const bool centred = s.getMinimum() < 0 && s.getMaximum() > 0;
+    const float from = centred ? (start + end) * 0.5f : start;
+    Path value;
+    value.addCentredArc (c.x, c.y, radius - 2.0f, radius - 2.0f, 0.0f, jmin (from, angle), jmax (from, angle), true);
+    g.setColour (s.isMouseButtonDown() ? accent : control);
+    g.strokePath (value, PathStrokeType (3.0f, PathStrokeType::curved, PathStrokeType::rounded));
+    g.setColour (text);
+    g.drawLine (c.x, c.y, c.x + (radius - 5.0f) * std::sin (angle), c.y - (radius - 5.0f) * std::cos (angle), 2.0f);
+    if (s.hasKeyboardFocus()) drawFocusRing (g, r.withSizeKeepingCentre (size + 4, size + 4), size * 0.5f);
+}
+
+// A slider's value as JUCE's Label drew it (LookAndFeel_V2::drawLabel) in this look.
+void LookAndFeel::drawSliderValue (kf::draw::Canvas& c, const kf::ui::Slider& s, kf::draw::Rect box, const kf::String& words)
+{
+    Pen g (c);
+    const auto f = font (smallPoints);
+    g.setColour (text.withMultipliedAlpha (s.isEnabled() ? 1.0f : 0.5f));
+    g.setFont (f);
+    const auto area = Rectangle<int> ((int) box.x, (int) box.y, (int) box.w, (int) box.h).reduced (5, 1);
+    g.drawFittedText (toJuce (words), area, Justification::centred, jmax (1, (int) ((float) area.getHeight() / f.getHeight())), 0.0f);
+}
+
+// JUCE's LookAndFeel_V4's, which this look was.
+int LookAndFeel::sliderThumbRadius (const kf::ui::Slider& s)
+{
+    return jmin (12, s.isHorizontal() ? (int) ((float) s.getHeight() * 0.5f) : (int) ((float) s.getWidth() * 0.5f));
+}
+
+kf::ui::TextEditStyle LookAndFeel::sliderTyping (const kf::ui::Slider&)
+{
+    kf::ui::TextEditStyle t;
+    t.font = { smallPoints * textScale };
+    t.text = kf::draw::Colour (findColour (juce::Slider::textBoxTextColourId).getARGB());
+    t.background = kf::draw::Colour (findColour (juce::Slider::textBoxBackgroundColourId).getARGB());
+    t.outline = kf::draw::Colour (findColour (juce::Slider::textBoxOutlineColourId).getARGB());
+    t.highlight = kf::draw::Colour (findColour (juce::Slider::textBoxHighlightColourId).getARGB());
+    t.numbers = true;
+    return t;
+}
+
+Label* LookAndFeel::createSliderTextBox (juce::Slider& s)
 {
     auto* l = LookAndFeel_V4::createSliderTextBox (s);
     l->setFont (font (smallPoints));

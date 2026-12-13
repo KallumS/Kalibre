@@ -190,6 +190,11 @@ public:
     void drawButton (kf::draw::Canvas&, const kf::ui::Button&, bool over, bool down) override;
     float buttonWidth (const kf::ui::Button&, float height) override;
     void drawTickBox (kf::draw::Canvas&, const kf::ui::TickBox&, bool over, bool down) override;
+    void drawLinearSlider (kf::draw::Canvas&, const kf::ui::Slider&, kf::draw::Rect, float pos) override;
+    void drawRotarySlider (kf::draw::Canvas&, const kf::ui::Slider&, kf::draw::Rect, float pos, float start, float end) override;
+    void drawSliderValue (kf::draw::Canvas&, const kf::ui::Slider&, kf::draw::Rect, const kf::String&) override;
+    kf::ui::TextEditStyle sliderTyping (const kf::ui::Slider&) override;
+    int sliderThumbRadius (const kf::ui::Slider&) override;
     void useThemeColours();   // the theme's colours for everything JUCE draws (0132)
 
     juce::Font getTextButtonFont (juce::TextButton&, int) override;
@@ -266,8 +271,8 @@ public:
         kf::ui::View::setTooltip (k);
         this->setHelp (k);   // a screen reader's help is the tip, as JUCE's buttons'
     }
-    using Control::setToggleState;
-    void setToggleState (bool on, juce::NotificationType n) { Control::setToggleState (on, n != juce::dontSendNotification); }
+    template <typename C = Control> void setToggleState (bool on, juce::NotificationType n) { C::setToggleState (on, n != juce::dontSendNotification); }
+    template <typename C = Control> void setToggleState (bool on, bool notify) { C::setToggleState (on, notify); }
     using kf::ui::View::setBounds;
     void setBounds (juce::Rectangle<int> r) { kf::ui::View::setBounds (kf::draw::Rect { (float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight() }); }
     void setBounds (int x, int y, int w, int h) { setBounds (juce::Rectangle<int> (x, y, w, h)); }
@@ -312,6 +317,30 @@ private:
 
 // A tick and its words (JUCE's ToggleButton's place): Kalibre's own, drawn by the theme.
 using TickBox = JuceNamed<kf::ui::TickBox>;
+
+// A slider or a knob (JUCE's Slider's place): Kalibre's own, drawn by the
+// theme, with JUCE's names for its kinds and its box.
+class Slider : public JuceNamed<kf::ui::Slider>
+{
+public:
+    using Style = kf::ui::Slider::Style;
+    using Box = kf::ui::Slider::TextBox;
+    static constexpr Style LinearHorizontal = Style::linearHorizontal, LinearVertical = Style::linearVertical,
+                           Rotary = Style::rotary, RotaryHorizontalDrag = Style::rotaryHorizontalDrag,
+                           RotaryVerticalDrag = Style::rotaryVerticalDrag, RotaryHorizontalVerticalDrag = Style::rotaryHorizontalVerticalDrag;
+    static constexpr Box NoTextBox = Box::none, TextBoxLeft = Box::left, TextBoxRight = Box::right,
+                         TextBoxAbove = Box::above, TextBoxBelow = Box::below;
+
+    explicit Slider (Style s = LinearHorizontal, Box b = TextBoxLeft) : JuceNamed (s, b) {}
+
+    using kf::ui::Slider::setValue;
+    void setValue (double v, juce::NotificationType n)
+    {
+        kf::ui::Slider::setValue (v, n == juce::dontSendNotification ? Notify::none : n == juce::sendNotificationAsync ? Notify::async : Notify::sync);
+    }
+    void setTitle (const juce::String& t) { kf::ui::Slider::setTitle (kf::String (t.toStdString())); }
+    void setTextValueSuffix (const juce::String& s) { kf::ui::Slider::setTextValueSuffix (kf::String (s.toStdString())); }
+};
 
 } // namespace kal::theme
 

@@ -34,7 +34,7 @@ public:
     void resized() override;
 
 private:
-    juce::Slider swing, gate;
+    theme::Slider swing, gate;
     uikf::JuceChildren jucePart { *this };
     int labelWidth() const { return theme::px (44); }
     int valueWidth() const { return theme::px (40); }
@@ -149,7 +149,7 @@ private:
         int pitch = 36;
         juce::String name;
         int steps = 16, pulses = 4, rotation = 0, velocity = 100;
-        std::unique_ptr<juce::Slider> stepsKnob, pulsesKnob, rotationKnob;
+        std::unique_ptr<theme::Slider> stepsKnob, pulsesKnob, rotationKnob;
         std::unique_ptr<theme::HouseButton> drum;
     };
     std::vector<std::unique_ptr<Row>> rows;

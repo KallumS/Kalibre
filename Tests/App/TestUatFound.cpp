@@ -302,9 +302,9 @@ TEST ("euclidean: every row's dials line up and fit, each named (Steps, Hits, Ro
         c.project = Project();
         uikf::Carried<EuclidEditor> euclid (c);   // Kalibre's own view (0197)
         euclid.setSize (1100, euclid->preferredHeight());
-        std::vector<Slider*> dials;
+        std::vector<theme::Slider*> dials;
         for (auto* ch : euclid.getChildren())
-            if (auto* s = dynamic_cast<Slider*> (ch)) dials.push_back (s);
+            if (auto* s = uikf::viewIn<theme::Slider> (ch)) dials.push_back (s);
         CHECK (dials.size() >= 6);
         std::set<int> xs;
         for (auto* d : dials)
@@ -335,7 +335,7 @@ TEST ("drum pads: in a short lower zone every one of the sixteen pads shown is w
         int tiles = 0;
         for (auto* ch : ed->getChildren())
             if (ch->getWidth() >= theme::px (100) && ch->getHeight() >= theme::px (30) && ch->getHeight() < theme::px (100)
-                && uikf::viewIn<theme::HouseButton> (ch) == nullptr && dynamic_cast<Slider*> (ch) == nullptr)
+                && uikf::viewIn<theme::HouseButton> (ch) == nullptr && uikf::viewIn<theme::Slider> (ch) == nullptr)
             {
                 ++tiles;
                 CHECK (ed->getLocalBounds().contains (ch->getBounds()));
@@ -408,7 +408,7 @@ TEST ("modulators: an LFO's knobs are named Rate, Phase, Both Ways and Amount, o
         {
             for (auto* ch : in.getChildren())
             {
-                if (auto* s = dynamic_cast<Slider*> (ch)) titles.add (s->getTitle());
+                if (auto* s = uikf::viewIn<theme::Slider> (ch)) titles.add (s->getTitle());
                 find (*ch);
             }
         };
@@ -432,15 +432,15 @@ TEST ("sampler: in a short lower zone it lays itself out, its knobs in one row, 
         // As short as the rack gives it in a short zone: it takes the size, not shown smaller.
         ed->setSize (900, 170);
         CHECK_EQ (ed->getHeight(), 170);
-        std::vector<Slider*> knobs;
+        std::vector<theme::Slider*> knobs;
         std::vector<Label*> labels;
         std::function<void (Component&)> find = [&] (Component& in)
         {
             for (auto* ch : in.getChildren())
             {
                 if (! ch->isVisible()) continue;
-                if (auto* s = dynamic_cast<Slider*> (ch)) knobs.push_back (s);
-                if (auto* l = dynamic_cast<Label*> (ch); l && dynamic_cast<Slider*> (l->getParentComponent()) == nullptr) labels.push_back (l);
+                if (auto* s = uikf::viewIn<theme::Slider> (ch)) knobs.push_back (s);
+                if (auto* l = dynamic_cast<Label*> (ch); l && uikf::viewIn<theme::Slider> (l->getParentComponent()) == nullptr) labels.push_back (l);
                 find (*ch);
             }
         };
@@ -449,7 +449,7 @@ TEST ("sampler: in a short lower zone it lays itself out, its knobs in one row, 
         for (auto* k : knobs)
         {
             CHECK (k->getHeight() >= 40);   // a dial and its value
-            const auto kb = ed->getLocalArea (k->getParentComponent(), k->getBounds());
+            const auto kb = ed->getLocalArea (uikf::componentOf (*k)->getParentComponent(), k->getBounds());
             CHECK (ed->getLocalBounds().contains (kb));
             for (auto* l : labels)
                 CHECK (! ed->getLocalArea (l->getParentComponent(), l->getBounds()).intersects (kb));
@@ -471,12 +471,12 @@ TEST ("sampler: an Off/On knob (Loop) switches with a short drag, not two hundre
         if (! inst) return;
         std::unique_ptr<AudioProcessorEditor> ed (inst->createEditorIfNeeded());
         ed->setSize (1000, 300);
-        Slider* loop = nullptr;
+        theme::Slider* loop = nullptr;
         std::function<void (Component&)> find = [&] (Component& in)
         {
             for (auto* ch : in.getChildren())
             {
-                if (auto* s = dynamic_cast<Slider*> (ch); s && s->getTitle() == "Loop") loop = s;
+                if (auto* s = uikf::viewIn<theme::Slider> (ch); s && s->getTitle() == "Loop") loop = s;
                 find (*ch);
             }
         };

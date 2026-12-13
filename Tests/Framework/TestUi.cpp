@@ -383,3 +383,86 @@ TEST ("ui (0197, layer 4): a tick box ticks and unticks when clicked, and a scre
     CHECK (! t.getToggleState());
     CHECK_EQ (heard, 2);
 }
+
+TEST ("ui (0197, layer 4): a slider maps, snaps, drags, resets, wheels and keys by JUCE's Slider's rules")
+{
+    // The range: an interval to snap to, a skew from a middle value (the mixer's fader), as JUCE's NormalisableRange.
+    ValueRange r;
+    r.start = -60;
+    r.end = 6;
+    r.interval = 0.1;
+    r.setSkewForCentre (-12.0);
+    CHECK (std::abs (r.convertFrom0to1 (0.5) - -12.0) < 1e-9);
+    CHECK (std::abs (r.convertTo0to1 (-12.0) - 0.5) < 1e-9);
+    CHECK (std::abs (r.snapToLegalValue (-3.04) - -3.0) < 1e-9);
+    CHECK_EQ (r.snapToLegalValue (100.0), 6.0);
+
+    Slider s (Slider::Style::linearHorizontal, Slider::TextBox::none);
+    s.setBounds (0, 0, 120, 20);
+    s.setRange (0, 100, 1);
+    std::vector<std::string> said;
+    s.onValueChange = [&] { said.push_back ("value " + s.getTextFromValue (s.getValue()).toStdString()); };
+    s.onDragStart = [&] { said.push_back ("start"); };
+    s.onDragEnd = [&] { said.push_back ("end"); };
+    // Its track stops short of its ends by the thumb's radius (no Look: JUCE's LookAndFeel_V2's, 9 here).
+    CHECK_EQ (s.sliderArea().x, 9.0f);
+    CHECK_EQ (s.sliderArea().w, 102.0f);
+    Mouse m;
+    m.mods = Modifiers (Modifiers::leftButton);
+    auto at = [&] (float x) { m.position = { x, 10 }; return m; };
+    s.mouseDown (at (60));      // a linear slider jumps to the pointer
+    s.mouseDrag (at (500));     // and stops at its end
+    s.mouseUp (at (500));
+    CHECK_EQ (s.getValue(), 100.0);
+    CHECK_EQ (said.size(), (size_t) 4);
+    if (said.size() == 4)
+    {
+        CHECK_EQ (said[0], std::string ("start"));
+        CHECK_EQ (said[1], std::string ("value 50"));
+        CHECK_EQ (said[2], std::string ("value 100"));
+        CHECK_EQ (said[3], std::string ("end"));
+    }
+    // Double-click, or Option-click: back to its default, a gesture of its own.
+    said.clear();
+    s.setDoubleClickReturnValue (true, 25.0);
+    s.mouseDoubleClick (at (10));
+    CHECK_EQ (s.getValue(), 25.0);
+    s.setValue (80, Slider::Notify::none);
+    Mouse alt = at (10);
+    alt.mods = Modifiers (Modifiers::leftButton | Modifiers::alt);
+    s.mouseDown (alt);
+    s.mouseUp (alt);
+    CHECK_EQ (s.getValue(), 25.0);
+    // The wheel: a notch moves 15% of the way, at least a step; the same moment twice, once.
+    s.setValue (50, Slider::Notify::none);
+    Wheel w;
+    w.deltaY = 1.0f;
+    m.time = 1.0;
+    m.mods = {};   // JUCE's: not while a button's held
+    s.mouseWheel (m, w);
+    s.mouseWheel (m, w);
+    CHECK_EQ (s.getValue(), 65.0);
+    // The arrow keys: a step each, none with a modifier held.
+    CHECK (s.keyPressed (Key (Key::up)));
+    CHECK (! s.keyPressed (Key (Key::up, Modifiers (Modifiers::shift))));
+    CHECK_EQ (s.getValue(), 66.0);
+    // A knob: up and to the right, 250 points for the whole range.
+    Slider k (Slider::Style::rotaryHorizontalVerticalDrag, Slider::TextBox::none);
+    k.setBounds (0, 0, 40, 40);
+    k.setRange (0, 1, 0);
+    m.position = { 20, 20 };
+    k.mouseDown (m);
+    m.position = { 45, -5 };   // 25 right and 25 up: 50 of 250
+    k.mouseDrag (m);
+    k.mouseUp (m);
+    CHECK (std::abs (k.getValue() - 0.2) < 1e-9);
+    // Its words: a suffix, decimals from the interval; read back as JUCE's.
+    Slider f (Slider::Style::linearVertical, Slider::TextBox::below);
+    f.setRange (-60, 6, 0.1);
+    f.setTextValueSuffix (" dB");
+    f.setValue (-3.26, Slider::Notify::none);
+    CHECK_EQ (f.boxText().toStdString(), std::string ("-3.3 dB"));
+    CHECK_EQ (f.getValueFromText ("+4.5 dB"), 4.5);
+    CHECK (f.role() == Role::slider);
+    CHECK (f.number().has_value() && f.number()->step == 0.1);
+}

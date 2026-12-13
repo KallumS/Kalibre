@@ -105,12 +105,12 @@ public:
             for (auto* prm : g.params)
             {
                 knobParams.push_back (prm);
-                auto* s = knobs.add (new Slider (Slider::RotaryHorizontalVerticalDrag, Slider::TextBoxBelow));
-                s->setTextBoxStyle (Slider::TextBoxBelow, false, 64, 14);
+                auto* s = knobs.add (new theme::Slider (theme::Slider::RotaryHorizontalVerticalDrag, theme::Slider::TextBoxBelow));
+                s->setTextBoxStyle (theme::Slider::TextBoxBelow, false, 64, 14);
                 s->setTitle (prm->getName (64));
                 s->setTooltip (prm->getName (64));
                 jucePart.add (*s);
-                attachments.add (new SliderParameterAttachment (*prm, *s));
+                attachments.add (new uikf::SliderAttachment (*prm, *s));
                 // A choice of a few (Loop: Off, On) moves a step every 25 points of
                 // drag, not across 250 (the UAT: it took 200 to switch, 0133).
                 if (auto* choice = dynamic_cast<AudioParameterChoice*> (prm); choice && choice->choices.size() <= 6)
@@ -195,9 +195,9 @@ private:
     struct G { String name; std::vector<int> indices; Rectangle<int> box; };
     std::vector<G> groups;
     std::vector<RangedAudioParameter*> knobParams;
-    OwnedArray<Slider> knobs;
+    OwnedArray<theme::Slider> knobs;
     OwnedArray<Label> labels;
-    OwnedArray<SliderParameterAttachment> attachments;
+    OwnedArray<uikf::SliderAttachment> attachments;
     uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first
 };
 

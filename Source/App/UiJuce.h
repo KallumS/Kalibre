@@ -174,7 +174,16 @@ private:
     void framesWanted() override;
     void cursorChanged() override { setMouseCursor (toJuce (view.getMouseCursor())); }
     bool onScreen() const override { return isShowing(); }
+    void startTyping (const kf::String&, const kf::ui::TextEditStyle&, std::function<void (const kf::String&)>) override;
+    void endTyping (bool discard) override;
+    bool typing() const override;
+    void setPointerUnbounded (bool) override;
+    bool pointerUnbounded() const override;
+    void movePointerTo (kf::draw::Point) override;
     std::unique_ptr<juce::VBlankAttachment> vblank;
+    // A box typed into (a slider's value): JUCE's Label's own editor until layer 5.
+    struct TypingBox;
+    std::unique_ptr<TypingBox> typingBox;
 };
 // A view and its carrier in one, for a JUCE parent that holds its children by
 // value while the views move across a file at a time: `Carried<MetersView>
@@ -262,6 +271,21 @@ public:
     void sendInitialUpdate();
 private:
     kf::ui::Button& button;
+    juce::ParameterAttachment attachment;
+    bool ignoring = false;
+};
+
+// A device's setting tied to one of Kalibre's own sliders, as JUCE's
+// SliderParameterAttachment: its range, its words, its default on a
+// double-click, a drag one gesture.
+class SliderAttachment
+{
+public:
+    SliderAttachment (juce::RangedAudioParameter&, kf::ui::Slider&, juce::UndoManager* = nullptr);
+    ~SliderAttachment();
+    void sendInitialUpdate();
+private:
+    kf::ui::Slider& slider;
     juce::ParameterAttachment attachment;
     bool ignoring = false;
 };

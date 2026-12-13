@@ -27,6 +27,7 @@ namespace kf::ui
 {
 class Button;
 class TickBox;
+class Slider;
 
 // How controls look and measure: the app's theme.
 class Look
@@ -39,6 +40,16 @@ public:
     virtual float buttonWidth (const Button&, float height) = 0;
     // A tick box and its words.
     virtual void drawTickBox (draw::Canvas&, const TickBox&, bool over, bool down) = 0;
+    // A slider's track and thumb, pos the thumb's place in points along the
+    // area (across for a horizontal one, down for a vertical); or a knob, pos
+    // 0 to 1 from its start angle to its end (radians, clockwise from 12).
+    virtual void drawLinearSlider (draw::Canvas&, const Slider&, draw::Rect area, float pos) = 0;
+    virtual void drawRotarySlider (draw::Canvas&, const Slider&, draw::Rect area, float pos, float startAngle, float endAngle) = 0;
+    // A slider's value, in its box (the box's own canvas), and how it looks typed into.
+    virtual void drawSliderValue (draw::Canvas&, const Slider&, draw::Rect box, const String&) = 0;
+    virtual TextEditStyle sliderTyping (const Slider&) = 0;
+    // How far a linear slider's track stops short of its ends (JUCE's thumb radius).
+    virtual int sliderThumbRadius (const Slider&);
 };
 void setLook (Look*);   // the app's; nullptr: plain
 Look* look();
@@ -135,6 +146,166 @@ class TickBox : public Button
 public:
     explicit TickBox (const String& text = {});
     void paint (draw::Canvas&) override;
+};
+
+// A range of values and how they spread along a slider (JUCE's
+// NormalisableRange<double>): an interval to snap to, a skew, or the app's
+// own mapping (a device setting's).
+struct ValueRange
+{
+    double start = 0, end = 10, interval = 0, skew = 1;
+    bool symmetricSkew = false;
+    using Map = std::function<double (double start, double end, double value)>;
+    Map from0to1, to0to1, snap;   // when set, used in place of the above
+
+    double convertTo0to1 (double) const;
+    double convertFrom0to1 (double) const;
+    double snapToLegalValue (double) const;
+    void setSkewForCentre (double centre);   // convertFrom0to1 (0.5) gives it
+};
+
+// A slider or a knob (JUCE's Slider, by its rules): dragged (a linear one
+// jumps to the pointer; a knob follows up and right), the wheel, the arrow
+// keys when it has them, double-click (or Option-click) to its default, and
+// its value typed into its box. Ctrl, Option or Command dragged: by speed
+// (JUCE's velocity mode).
+class Slider : public View
+{
+public:
+    enum class Style { linearHorizontal, linearVertical, rotary, rotaryHorizontalDrag, rotaryVerticalDrag, rotaryHorizontalVerticalDrag };
+    enum class TextBox { none, left, right, above, below };
+    enum class Notify { none, sync, async };   // JUCE's NotificationType
+    enum class DragMode { notDragging, absoluteDrag, velocityDrag };
+
+    explicit Slider (Style = Style::linearHorizontal, TextBox = TextBox::left);
+    ~Slider() override;
+
+    void setSliderStyle (Style);
+    Style getSliderStyle() const { return style; }
+    bool isHorizontal() const { return style == Style::linearHorizontal; }
+    bool isVertical() const { return style == Style::linearVertical; }
+    bool isRotary() const { return ! isHorizontal() && ! isVertical(); }
+
+    void setRange (double minimum, double maximum, double interval = 0);
+    void setNormalisableRange (ValueRange);
+    const ValueRange& getNormalisableRange() const { return range; }
+    double getMinimum() const { return range.start; }
+    double getMaximum() const { return range.end; }
+    double getInterval() const { return range.interval; }
+    void setSkewFactor (double, bool symmetric = false);
+    void setSkewFactorFromMidPoint (double);
+
+    // Its value, snapped into its range; told (onValueChange) only when it changes.
+    void setValue (double, Notify = Notify::async);
+    double getValue() const { return value; }
+    std::function<void()> onValueChange, onDragStart, onDragEnd;
+    // What's tied to it (a device's setting) hears first, as JUCE's listeners.
+    std::function<void()> valueHeard, dragStartHeard, dragEndHeard;
+
+    // Double-click (or a click with these keys) for this value.
+    void setDoubleClickReturnValue (bool enabled, double, Modifiers singleClick = Modifiers (Modifiers::alt));
+    double getDoubleClickReturnValue() const { return doubleClickValue; }
+    bool isDoubleClickReturnEnabled() const { return doubleClickToValue; }
+
+    // Its box: where, typed into or not, how big (JUCE's setTextBoxStyle).
+    void setTextBoxStyle (TextBox, bool readOnly, int width, int height);
+    TextBox getTextBoxPosition() const { return boxPlace; }
+    void setTextBoxIsEditable (bool);
+    bool isTextBoxEditable() const { return editable; }
+    void showTextBox();                      // typed into now
+    void hideTextBox (bool discard);
+    void setTextValueSuffix (const String&);
+    const String& getTextValueSuffix() const { return suffix; }
+    void setNumDecimalPlacesToDisplay (int);
+    int getNumDecimalPlacesToDisplay() const { return fixedPlaces == -1 ? places : fixedPlaces; }
+    std::function<String (double)> textFromValueFunction;
+    std::function<double (const String&)> valueFromTextFunction;
+    String getTextFromValue (double) const;
+    double getValueFromText (const String&) const;
+    String boxText() const;   // what its box shows now
+
+    void setMouseDragSensitivity (int pixelsForFullRange);
+    int getMouseDragSensitivity() const { return pixelsForFull; }
+    void setVelocityBasedMode (bool v) { velocityBased = v; }
+    void setVelocityModeParameters (double sensitivity = 1.0, int threshold = 1, double offset = 0.0,
+                                    bool userCanPressKeyToSwapMode = true,
+                                    int modifiersToSwapModes = Modifiers::ctrl | Modifiers::alt | Modifiers::command);
+    void setRotaryParameters (float startAngle, float endAngle, bool stopAtEnd);
+    void setScrollWheelEnabled (bool e) { wheelEnabled = e; }
+    void setSliderSnapsToMousePosition (bool s) { snapsToMouse = s; }
+    void setChangeNotificationOnlyOnRelease (bool r) { onlyOnRelease = r; }
+
+    double proportionOfLengthToValue (double p) const { return range.convertFrom0to1 (p); }
+    double valueToProportionOfLength (double v) const { return range.convertTo0to1 (v); }
+    float getPositionOfValue (double) const;   // a linear one's: its place along it, in points
+    // The track or knob's area, and its box's (JUCE's LookAndFeel_V2::getSliderLayout).
+    draw::Rect sliderArea() const { return area; }
+    draw::Rect boxArea() const;
+    bool isDragging() const { return dragging; }
+    bool isMouseOverOrDragging() const { return over || dragging; }
+    bool isOver() const { return over; }
+
+    void paint (draw::Canvas&) override;
+    void resized() override;
+    void mouseEnter (const Mouse&) override;
+    void mouseExit (const Mouse&) override;
+    void mouseDown (const Mouse&) override;
+    void mouseDrag (const Mouse&) override;
+    void mouseUp (const Mouse&) override;
+    void mouseDoubleClick (const Mouse&) override;
+    void mouseWheel (const Mouse&, const Wheel&) override;
+    bool keyPressed (const Key&) override;
+    void enablementChanged() override;
+    std::optional<Number> number() const override;
+    void setNumber (double) override;
+    void setNumberText (const String&) override;
+
+    void setTitle (const String& t) { titleText = t; describeAgain(); }
+    void setDescription (const String& d) { descriptionText = d; describeAgain(); }
+    const String& getTitle() const { return titleText; }
+
+    class ValueBox;
+
+private:
+    Style style;
+    TextBox boxPlace;
+    ValueRange range;
+    double value = 0, doubleClickValue = 0, valueWhenLastDragged = 0, valueOnMouseDown = 0, lastAngle = 0;
+    double velocitySensitivity = 1.0, velocityOffset = 0;
+    int velocityThreshold = 1, swapModifiers = Modifiers::ctrl | Modifiers::alt | Modifiers::command;
+    float startAngle, endAngle;
+    bool stopAtEnd = true;
+    draw::Point dragStart, lastDragged;
+    float regionStart = 0, regionSize = 1;
+    int pixelsForFull = 250, places = 7, fixedPlaces = -1, boxWidth = 80, boxHeight = 20;
+    double lastWheelTime = -1;
+    draw::Rect area;
+    String suffix, titleText, descriptionText;
+    Modifiers singleClickMods;
+    bool doubleClickToValue = false, velocityBased = false, userKeySwaps = true, onlyOnRelease = false;
+    bool wheelEnabled = true, snapsToMouse = true, editable = true, useDragEvents = false, dragging = false, over = false;
+    std::unique_ptr<ValueBox> box;
+    std::shared_ptr<bool> alive;
+
+    void updateRange();
+    void updateText();
+    void tell (Notify);
+    void sendValueChanged();
+    void sendDragStart();
+    void sendDragEnd();
+    void makeBox();
+    double constrained (double v) const { return range.snapToLegalValue (v); }
+    float linearPos (double) const;
+    void handleRotaryDrag (const Mouse&);
+    void handleAbsoluteDrag (const Mouse&);
+    void handleVelocityDrag (const Mouse&);
+    bool isAbsoluteDragMode (Modifiers) const;
+    bool canDoubleClickToValue() const;
+    void returnToDefault();
+    void restoreMouseIfHidden();
+    void textTyped (const String&);
+    void describeAgain();
+    struct DragNote;   // JUCE's ScopedDragNotification
 };
 
 } // namespace kf::ui

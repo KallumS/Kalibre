@@ -12,8 +12,9 @@ mouse and views (`kf::ui`), carried on screen by JUCE's Component; the keys
 Layer 3 is done but for what only layer 6 can take: every menu is Kalibre's
 own `kf::ui::Menu`, every question its own `kf::ui::Question`, every file
 panel its own `kf::ui::FilePanel`. Layer 4 has begun: every button is
-Kalibre's own `kf::ui::Button` (`HouseButton`), and every tick box its own
-`kf::ui::TickBox`, drawn by the theme's `Look`.
+Kalibre's own `kf::ui::Button` (`HouseButton`), every tick box its own
+`kf::ui::TickBox`, and every slider and knob its own `kf::ui::Slider`,
+drawn by the theme's `Look`.
 **Code:** `Source/Framework/Ui.*`, `Source/Framework/Menu.*`,
 `Source/Framework/Question.*`, `Source/Framework/FilePanel.h`,
 `Source/Framework/Controls.*` (no JUCE),
@@ -96,6 +97,22 @@ Layer 2 gives the views their own kind (`kf::ui`):
   hears a toggle. `theme::TickBox` is one with JUCE's names (as
   `HouseButton`'s, from `theme::JuceNamed`); the Studio window's and the
   Export and Import windows' ticks are.
+- `kf::ui::Slider` (layer 4): a slider or a knob, by JUCE's `Slider`'s
+  rules: a linear one jumps to the pointer, a knob follows it up and to the
+  right (250 points for the whole range, or as set); Ctrl, Option or Command
+  held, by speed (JUCE's velocity mode, the pointer hidden and put back);
+  double-click or Option-click for its default; the wheel 15% of the way a
+  notch, at least a step; the arrow keys a step when it has the keys; its
+  value typed into its box (Return keeps it, Escape doesn't, a click away
+  keeps it). Each change told as JUCE's (`onValueChange`, at once or a
+  moment later; `onDragStart` and `onDragEnd` around a gesture, a typed
+  value or a reset one of its own). A screen reader hears a slider, its
+  value in its words, and can set it. `kf::ui::ValueRange` is JUCE's
+  `NormalisableRange`: an interval, a skew, or a device setting's own
+  mapping. Until layer 5 the box typed into is JUCE's own `Label`'s, shown by
+  the carrier (`Peer::startTyping`). `theme::Slider` is one with JUCE's names
+  (`LinearVertical`, `TextBoxBelow`...); `uikf::SliderAttachment` ties it to a
+  device's setting as JUCE's `SliderParameterAttachment`.
 - `kf::ui::Look`: how controls look and measure, the app's: `theme::LookAndFeel`
   is one, made the look of Kalibre's controls when it's made, so a button
   is drawn as JUCE's `TextButton` was in Kalibre's theme, pixel for pixel.
@@ -308,6 +325,10 @@ they moved.
 | A screen reader hears a button as JUCE's: role, name, description, help, tick and "On"/"Off", press and toggle; drawn the same off, on, greyed and armed for audio and MIDI | app test "ui (0197, layer 4): a screen reader hears Kalibre's own button as JUCE's, and it's drawn as JUCE's was" | `TextButton` | the same; 0 pixels differ |
 | A tick box clicks, takes Return, is greyed, and is told set by the code only when asked, as JUCE's `ToggleButton`; a screen reader hears the same; drawn the same off, on and greyed | app test "ui (0197, layer 4): Kalibre's own tick box clicks, takes Return..."; core test "ui (0197, layer 4): a tick box ticks and unticks..." | `ToggleButton` | the same; 0 pixels differ; the Studio and Export windows' renders identical |
 | A wheel over a view that doesn't use it scrolls what holds it | app test "ui (0197, layer 4): a wheel over a view that doesn't use it scrolls..." (failed first: it was lost) | a JUCE `Component` in a `Viewport` | the same |
+| A slider is dragged, clicked, Option-clicked, double-clicked, wheeled, keyed, typed into (and Escaped) as JUCE's, told in the same order with the same values: the mixer's fader (skewed, " dB"), a pan knob, a step's swing, a modulator's knob, a JSFX slider | app test "ui (0197, layer 4): Kalibre's own slider is dragged, wheeled, typed into..."; core test "ui (0197, layer 4): a slider maps, snaps, drags..." | `Slider` | the same, value for value |
+| A slider is heard by a screen reader as JUCE's: role, name, help, value and its words, range and step; set by it as a gesture | the same app test | `Slider` | the same |
+| A slider is drawn as JUCE's in the theme: the fader, knobs, the swing, the boxes' words, greyed | the same app test (solid pixels); the renders | `Slider` | 0 solid pixels apart; the edges' smoothing differs a little (as allowed); every render identical |
+| Velocity drags (Ctrl, Option or Command held) | not held to JUCE's in a test: JUCE's moves the real pointer | `Slider` | the same code, line for line |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
 ## Measures
@@ -329,7 +350,9 @@ still draws, all layer 6's). With every button Kalibre's own (layer 4's
 first step): 1,182 (views 842, controls 240), 229 in the bridges. The count
 never saw `HouseButton` (222 uses in 39 files), which was JUCE's
 `TextButton` underneath until now. With every tick box Kalibre's own: 1,175
-(controls 231).
+(controls 231). With every slider and knob Kalibre's own: 1,132 (controls
+185), 249 in the bridges (a slider's box typed into is JUCE's `Label` there
+until layer 5).
 
 ## History
 
@@ -339,7 +362,13 @@ never saw `HouseButton` (222 uses in 39 files), which was JUCE's
   `tickState`; `uikf::ButtonAttachment` for a device's on/off setting;
   `uikf::viewIn` for tests to find Kalibre's own among JUCE's children;
   then `kf::ui::TickBox`, the Studio window's ticks and the Export and
-  Import windows' buttons and ticks Kalibre's own.
+  Import windows' buttons and ticks Kalibre's own; then `kf::ui::Slider` and
+  `kf::ui::ValueRange`, every slider and knob in Kalibre made one (the
+  mixer, the rack's modulators, the step and Euclid editors, the drum
+  machines, the built-in instruments, Container, the splitters, Hardware
+  Insert, JSFX sliders, Split at Transients' sensitivity), and
+  `uikf::SliderAttachment`; and the wheel over a view that doesn't use it
+  passed on to what holds it (lost since layer 2).
 
 - 13 December 2026: begun (0197, layer 1): counted and measured.
 - 13 December 2026: layer 3 begun: `kf::ui::Menu`, every menu in Kalibre

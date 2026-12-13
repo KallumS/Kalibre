@@ -168,10 +168,10 @@ public:
         }
         addAndMakeVisible (pingButton.onScreen());
         pingButton.onClick = [this] { proc.ping(); startTimerHz (10); refresh(); };
-        gain.setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
-        gain.setTextBoxStyle (Slider::TextBoxBelow, false, 64, 14);
-        gainAttachment = std::make_unique<SliderParameterAttachment> (*proc.param (HardwareInsert::InputGain), gain);
-        addAndMakeVisible (gain);
+        gain.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
+        gain.setTextBoxStyle (theme::Slider::TextBoxBelow, false, 64, 14);
+        gainAttachment = std::make_unique<uikf::SliderAttachment> (*proc.param (HardwareInsert::InputGain), gain);
+        addAndMakeVisible (gain.onScreen());
         setResizable (true, false);
         setResizeLimits (260, 160, 2000, 1200);
         setSize (420, 220);
@@ -216,8 +216,8 @@ private:
     HardwareInsert& proc;
     OwnedArray<theme::HouseButton> choosers;
     theme::HouseButton pingButton { "Ping", "Send a click through the hardware and measure how long it takes to come back." };
-    Slider gain;
-    std::unique_ptr<SliderParameterAttachment> gainAttachment;
+    theme::Slider gain;
+    std::unique_ptr<uikf::SliderAttachment> gainAttachment;
 };
 } // namespace
 

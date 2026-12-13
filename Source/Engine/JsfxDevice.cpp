@@ -540,18 +540,18 @@ public:
             }
             else
             {
-                row->knob = std::make_unique<Slider> (Slider::LinearHorizontal, Slider::TextBoxRight);
+                row->knob = std::make_unique<theme::Slider> (theme::Slider::LinearHorizontal, theme::Slider::TextBoxRight);
                 auto* s = row->knob.get();
                 s->setTitle (param->getName (64));
                 s->setRange (0.0, 1.0, 0.0);
-                s->setTextBoxStyle (Slider::TextBoxRight, false, theme::px (64), theme::px (20));
-                s->textFromValueFunction = [row] (double v) { return row->param->getText ((float) v, 0); };
-                s->valueFromTextFunction = [row] (const String& t) { return (double) row->param->getValueForText (t); };
+                s->setTextBoxStyle (theme::Slider::TextBoxRight, false, theme::px (64), theme::px (20));
+                s->textFromValueFunction = [row] (double v) { return kf::String (row->param->getText ((float) v, 0)); };
+                s->valueFromTextFunction = [row] (const kf::String& t) { return (double) row->param->getValueForText (String::fromUTF8 (t.toRawUTF8())); };
                 s->setDoubleClickReturnValue (true, row->param->getDefaultValue());
                 s->onDragStart = [row] { row->param->beginChangeGesture(); };
                 s->onValueChange = [row] { if (! row->syncing) row->param->setValueNotifyingHost ((float) row->knob->getValue()); };
                 s->onDragEnd = [row] { row->param->endChangeGesture(); };
-                content.addAndMakeVisible (*s);
+                content.addAndMakeVisible (s->onScreen());
             }
         }
         // Folded or open (0154): the Drawers draw their own controls for these, so they start folded.
@@ -609,7 +609,7 @@ private:
     {
         SliderParameter* param = nullptr;
         Label name;
-        std::unique_ptr<Slider> knob;
+        std::unique_ptr<theme::Slider> knob;
         std::unique_ptr<ComboBox> list;
         bool syncing = false;
     };

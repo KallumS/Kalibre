@@ -11,15 +11,15 @@ class ChannelStrip : public kf::ui::View
 public:
     ChannelStrip (Controller& ctrl, Id track) : c (ctrl), id (track)
     {
-        fader.setSliderStyle (Slider::LinearVertical);
-        fader.setTextBoxStyle (Slider::TextBoxBelow, false, theme::px (60), theme::px (16));
+        fader.setSliderStyle (theme::Slider::LinearVertical);
+        fader.setTextBoxStyle (theme::Slider::TextBoxBelow, false, theme::px (60), theme::px (16));
         fader.setRange (-60.0, 6.0, 0.1);
         fader.setSkewFactorFromMidPoint (-12.0);
         fader.setDoubleClickReturnValue (true, 0.0);
         fader.setTextValueSuffix (" dB");
         fader.setTitle ("Volume");
-        pan.setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
-        pan.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+        pan.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
+        pan.setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
         pan.setRange (-1.0, 1.0, 0.01);
         pan.setDoubleClickReturnValue (true, 0.0);
         pan.setTitle ("Pan");
@@ -56,8 +56,8 @@ public:
             };
         }
         // Front to back, in a surround mix (decision 0040).
-        depth.setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
-        depth.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+        depth.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
+        depth.setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
         depth.setRange (-1.0, 1.0, 0.01);
         depth.setDoubleClickReturnValue (true, 1.0);
         depth.setTitle ("Front to Back");
@@ -137,7 +137,7 @@ public:
         sends.clear();
         for (auto& s : t->sends)
         {
-            auto* k = sends.add (new Slider (Slider::RotaryHorizontalVerticalDrag, Slider::NoTextBox));
+            auto* k = sends.add (new theme::Slider (theme::Slider::RotaryHorizontalVerticalDrag, theme::Slider::NoTextBox));
             k->setRange (-60.0, 6.0, 0.1);
             k->setValue (s.gainDb, dontSendNotification);
             const auto* target = c.project.track (s.target);
@@ -298,11 +298,11 @@ public:
 
     Controller& c;
     Id id;
-    Slider fader, pan, depth;
+    theme::Slider fader, pan, depth;
     theme::HouseButton mute { "M", "Mute.", true }, solo { "S", "Solo.", true }, phase { ui::u8 ("\xc3\x98"), "Invert the polarity.", true };
     theme::HouseButton mono { "Mono", "Mono: both sides play the two mixed together.", true };
     OwnedArray<theme::HouseButton> versions;
-    OwnedArray<Slider> sends;
+    OwnedArray<theme::Slider> sends;
     float meter[2] {}, rms[2] {};
     float held = 0;
     double cpu = 0;
