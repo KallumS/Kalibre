@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- The timers test that checks their order gives each side three tries:
+  CI's busy Mac held up JUCE's half once and Kalibre's once, which
+  reorders any timers; both must still show the right order.
 - Fixes from CI: an AIFF's cue notes had their lengths written wrong on
   Windows (Kalibre read a copy of the text that was already gone; caught on
   the Mac too by AddressSanitizer, with a new core test); a WAV, AIFF, FLAC

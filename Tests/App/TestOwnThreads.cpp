@@ -320,14 +320,30 @@ TEST ("timers (0194, layer 4): started from another thread, stopped and restarte
         void timerCallback() override { log->push_back ("B"); if (++n == 2) startTimer (300); if (n == 3) stopTimer(); } };
     struct KB final : public kf::Timer { std::vector<std::string>* log; int n = 0;
         void timerCallback() override { log->push_back ("B"); if (++n == 2) startTimer (300); if (n == 3) stopTimer(); } };
+    // CI's busy Mac has also held the message thread up for 150 ms and more
+    // in one half or the other (JUCE's, Build of d4efd5f; Kalibre's, of
+    // 1406cce), which reorders any timers: so each side gets three tries
+    // to show its order undisturbed, and both must.
+    const std::vector<std::string> expected { "B", "B", "A", "after 220", "B", "after 500" };
     std::vector<std::string> jl, kl;
-    JA ja; JB jb; KA ka; KB kb;
-    ja.log = jb.log = &jl;
-    ka.log = kb.log = &kl;
-    script (ja, jb, [] (int ms, std::function<void()> f) { juce::Timer::callAfterDelay (ms, std::move (f)); }, jl);
-    script (ka, kb, [] (int ms, std::function<void()> f) { kf::Timer::callAfterDelay (ms, std::move (f)); }, kl);
+    for (int attempt = 0; attempt < 3 && jl != expected; ++attempt)
+    {
+        jl.clear();
+        JA ja; JB jb;
+        ja.log = jb.log = &jl;
+        script (ja, jb, [] (int ms, std::function<void()> f) { juce::Timer::callAfterDelay (ms, std::move (f)); }, jl);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    }
+    for (int attempt = 0; attempt < 3 && kl != expected; ++attempt)
+    {
+        kl.clear();
+        KA ka; KB kb;
+        ka.log = kb.log = &kl;
+        script (ka, kb, [] (int ms, std::function<void()> f) { kf::Timer::callAfterDelay (ms, std::move (f)); }, kl);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    }
     CHECK_EQ (jl, kl);
-    CHECK_EQ (kl, (std::vector<std::string> { "B", "B", "A", "after 220", "B", "after 500" }));
+    CHECK_EQ (kl, expected);
 }
 
 TEST ("messages (0194, layer 4): an async update comes where it was first asked for among the messages, once, as JUCE's")
