@@ -26,6 +26,7 @@
 namespace kf::ui
 {
 class Button;
+class TickBox;
 
 // How controls look and measure: the app's theme.
 class Look
@@ -36,6 +37,8 @@ public:
     virtual void drawButton (draw::Canvas&, const Button&, bool over, bool down) = 0;
     // The width a button's words need at this height.
     virtual float buttonWidth (const Button&, float height) = 0;
+    // A tick box and its words.
+    virtual void drawTickBox (draw::Canvas&, const TickBox&, bool over, bool down) = 0;
 };
 void setLook (Look*);   // the app's; nullptr: plain
 Look* look();
@@ -110,6 +113,10 @@ public:
     // The width its words need at this height (the Look's measure).
     float idealWidth (float height);
 
+protected:
+    Role ownRole = Role::button;   // what a screen reader calls it outside a radio group
+    void describeAgain();
+
 private:
     String words, givenTitle, givenDescription;
     bool on = false, clickToggles = false, over = false, down = false, flashing = false;
@@ -118,8 +125,16 @@ private:
 
     void clicked();   // toggled if it toggles, else sendClick
     void sendClick();
-    void describeAgain();
     void turnOffOthers (bool notify);
+};
+
+// A tick and its words beside it (JUCE's ToggleButton): a click ticks it and
+// unticks it; a screen reader hears a toggle.
+class TickBox : public Button
+{
+public:
+    explicit TickBox (const String& text = {});
+    void paint (draw::Canvas&) override;
 };
 
 } // namespace kf::ui

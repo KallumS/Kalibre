@@ -12,7 +12,8 @@ mouse and views (`kf::ui`), carried on screen by JUCE's Component; the keys
 Layer 3 is done but for what only layer 6 can take: every menu is Kalibre's
 own `kf::ui::Menu`, every question its own `kf::ui::Question`, every file
 panel its own `kf::ui::FilePanel`. Layer 4 has begun: every button is
-Kalibre's own `kf::ui::Button` (`HouseButton`), drawn by the theme's `Look`.
+Kalibre's own `kf::ui::Button` (`HouseButton`), and every tick box its own
+`kf::ui::TickBox`, drawn by the theme's `Look`.
 **Code:** `Source/Framework/Ui.*`, `Source/Framework/Menu.*`,
 `Source/Framework/Question.*`, `Source/Framework/FilePanel.h`,
 `Source/Framework/Controls.*` (no JUCE),
@@ -90,6 +91,11 @@ Layer 2 gives the views their own kind (`kf::ui`):
   words as its name unless given one, its tip as its help; press and
   toggle. `clickHeard` is for what's tied to it (a device's setting,
   `uikf::ButtonAttachment`, as JUCE's `ButtonParameterAttachment`).
+- `kf::ui::TickBox` (layer 4): a tick and its words beside it, JUCE's
+  `ToggleButton`: a click ticks and unticks it, Return too; a screen reader
+  hears a toggle. `theme::TickBox` is one with JUCE's names (as
+  `HouseButton`'s, from `theme::JuceNamed`); the Studio window's and the
+  Export and Import windows' ticks are.
 - `kf::ui::Look`: how controls look and measure, the app's: `theme::LookAndFeel`
   is one, made the look of Kalibre's controls when it's made, so a button
   is drawn as JUCE's `TextButton` was in Kalibre's theme, pixel for pixel.
@@ -298,6 +304,7 @@ they moved.
 | A button's keys: Space and Return only when Tab brought the keys, Shift-Return as JUCE's, Escape lets them go | the same app test | `HouseButton` on `TextButton` | the same |
 | Toggles and radio groups, by click and by the code, told in JUCE's order | the same app test; the core test | `TextButton` | the same order |
 | A screen reader hears a button as JUCE's: role, name, description, help, tick and "On"/"Off", press and toggle; drawn the same off, on, greyed and armed for audio and MIDI | app test "ui (0197, layer 4): a screen reader hears Kalibre's own button as JUCE's, and it's drawn as JUCE's was" | `TextButton` | the same; 0 pixels differ |
+| A tick box clicks, takes Return, is greyed, and is told set by the code only when asked, as JUCE's `ToggleButton`; a screen reader hears the same; drawn the same off, on and greyed | app test "ui (0197, layer 4): Kalibre's own tick box clicks, takes Return..."; core test "ui (0197, layer 4): a tick box ticks and unticks..." | `ToggleButton` | the same; 0 pixels differ; the Studio and Export windows' renders identical |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
 ## Measures
@@ -318,7 +325,8 @@ menu bar on Windows and Linux, Lua's waiting menu, JUCE's look for what JUCE
 still draws, all layer 6's). With every button Kalibre's own (layer 4's
 first step): 1,182 (views 842, controls 240), 229 in the bridges. The count
 never saw `HouseButton` (222 uses in 39 files), which was JUCE's
-`TextButton` underneath until now.
+`TextButton` underneath until now. With every tick box Kalibre's own: 1,175
+(controls 231).
 
 ## History
 
@@ -326,7 +334,9 @@ never saw `HouseButton` (222 uses in 39 files), which was JUCE's
   `HouseButton` made one, so every button in Kalibre is Kalibre's own,
   drawn by the theme as JUCE's was; `View::setEnabled`, `focusCause`,
   `tickState`; `uikf::ButtonAttachment` for a device's on/off setting;
-  `uikf::viewIn` for tests to find Kalibre's own among JUCE's children.
+  `uikf::viewIn` for tests to find Kalibre's own among JUCE's children;
+  then `kf::ui::TickBox`, the Studio window's ticks and the Export and
+  Import windows' buttons and ticks Kalibre's own.
 
 - 13 December 2026: begun (0197, layer 1): counted and measured.
 - 13 December 2026: layer 3 begun: `kf::ui::Menu`, every menu in Kalibre

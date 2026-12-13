@@ -85,7 +85,7 @@ void StudioPanel::build()
     clockOuts.clear();
     for (auto& d : outs)
     {
-        auto* t = clockOuts.add (new ToggleButton (d.name));
+        auto* t = clockOuts.add (new theme::TickBox (kf::String (d.name.toStdString())));
         t->setToggleState (std::find (s.clockOut.begin(), s.clockOut.end(), d.identifier.toStdString()) != s.clockOut.end(), dontSendNotification);
         t->onClick = [this] { store(); };
         jucePart.add (*t);
@@ -227,7 +227,7 @@ void StudioPanel::resized()
     auto r = uikf::area (*this).reduced (theme::px (4), theme::px (4));
     const int row = theme::px (24);
     auto heading = [&] (const juce::String& text) { headings.push_back ({ text, r.removeFromTop (row) }); };
-    auto put = [&] (Component& comp) { comp.setBounds (r.removeFromTop (row).reduced (0, 2)); };
+    auto put = [&] (auto& comp) { comp.setBounds (r.removeFromTop (row).reduced (0, 2)); };
     auto labelled = [&] (const kf::String& label, Component& comp)
     {
         auto line = r.removeFromTop (row);

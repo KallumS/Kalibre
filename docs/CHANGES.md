@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- The ticks in File > Studio... and the Export and Import windows, and those
+  windows' buttons, are Kalibre's own now (0197 layer 4): the same to look
+  at, click and hear with a screen reader as JUCE's, pixel for pixel.
 - Every button in Kalibre is Kalibre's own now (0197 layer 4): it looks,
   clicks, takes keys and is heard by a screen reader as before, proved
   against the old one click for click and pixel for pixel. A test that

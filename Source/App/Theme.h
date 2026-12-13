@@ -189,6 +189,7 @@ public:
     ~LookAndFeel() override;
     void drawButton (kf::draw::Canvas&, const kf::ui::Button&, bool over, bool down) override;
     float buttonWidth (const kf::ui::Button&, float height) override;
+    void drawTickBox (kf::draw::Canvas&, const kf::ui::TickBox&, bool over, bool down) override;
     void useThemeColours();   // the theme's colours for everything JUCE draws (0132)
 
     juce::Font getTextButtonFont (juce::TextButton&, int) override;
@@ -231,17 +232,64 @@ public:
 };
 
 //==============================================================================
+// What carries one of Kalibre's own controls in a JUCE Component (made once).
+class Carrier
+{
+public:
+    Carrier();
+    ~Carrier();
+    juce::Component& of (kf::ui::View&);
+private:
+    std::unique_ptr<uikf::JuceView> held;
+};
+
+// One of Kalibre's own controls (0197 layer 4) with JUCE's names, taking JUCE's
+// strings and rectangles while the code around it is JUCE's. In a Kalibre view
+// it's a child like any other (add (it), or jucePart.add (it) beside JUCE's
+// children); in a JUCE Component, addAndMakeVisible (it.onScreen()). Like
+// JUCE's, it's hidden until added.
+template <typename Control>
+class JuceNamed : public Control
+{
+public:
+    template <typename... Args>
+    explicit JuceNamed (Args&&... args) : Control (std::forward<Args> (args)...) { this->setVisible (false); }
+
+    juce::Component& onScreen() { return carrier.of (*this); }
+
+    void setButtonText (const juce::String& t) { Control::setButtonText (kf::String (t.toStdString())); }
+    juce::String getButtonText() const { return juce::String::fromUTF8 (Control::getButtonText().toRawUTF8()); }
+    juce::String getTitle() const { return juce::String::fromUTF8 (this->title().toRawUTF8()); }
+    void setTooltip (const juce::String& t)
+    {
+        const kf::String k (t.toStdString());
+        kf::ui::View::setTooltip (k);
+        this->setHelp (k);   // a screen reader's help is the tip, as JUCE's buttons'
+    }
+    using Control::setToggleState;
+    void setToggleState (bool on, juce::NotificationType n) { Control::setToggleState (on, n != juce::dontSendNotification); }
+    using kf::ui::View::setBounds;
+    void setBounds (juce::Rectangle<int> r) { kf::ui::View::setBounds (kf::draw::Rect { (float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight() }); }
+    void setBounds (int x, int y, int w, int h) { setBounds (juce::Rectangle<int> (x, y, w, h)); }
+    juce::Rectangle<int> getBounds() const { return { getX(), getY(), this->getWidth(), this->getHeight() }; }
+    juce::Rectangle<int> getLocalBounds() const { return { 0, 0, this->getWidth(), this->getHeight() }; }
+    int getX() const { return (int) this->bounds().x; }
+    int getY() const { return (int) this->bounds().y; }
+    int getRight() const { return getX() + this->getWidth(); }
+    int getBottom() const { return getY() + this->getHeight(); }
+
+private:
+    Carrier carrier;   // goes before the control it carries
+};
+
+//==============================================================================
 // A house button: dark ink on light grey, yellow when on, a title for
 // VoiceOver, its tip shown when the pointer rests on it. Space presses it
 // only when the keyboard brought it the focus (Tab, as with the Mac's
 // keyboard navigation): a button that was just given the focus back by the
 // window lets Space play (the musician's report: Space pressed Devices).
-//
-// Kalibre's own (kf::ui::Button, 0197 layer 4), drawn by the theme. It keeps
-// JUCE's names (and takes JUCE's strings and rectangles) while the code
-// around it is JUCE's. In a Kalibre view it's a child like any other
-// (add (button)); in a JUCE Component, addAndMakeVisible (button.onScreen()).
-class HouseButton : public kf::ui::Button
+// Kalibre's own (kf::ui::Button, 0197 layer 4), drawn by the theme.
+class HouseButton : public JuceNamed<kf::ui::Button>
 {
 public:
     HouseButton (const juce::String& label, const juce::String& tip = {}, bool toggles = false);
@@ -256,32 +304,14 @@ public:
     void mouseUp (const kf::ui::Mouse&) override;
     void focusGained() override;
     void focusLost() override;
-
-    // On screen in a JUCE Component: what carries it there (made once).
-    juce::Component& onScreen();
-
-    // JUCE's names and types.
-    void setButtonText (const juce::String&);
-    juce::String getButtonText() const;
-    juce::String getTitle() const;
-    void setTooltip (const juce::String&);
-    using kf::ui::Button::setToggleState;
-    void setToggleState (bool on, juce::NotificationType n) { kf::ui::Button::setToggleState (on, n != juce::dontSendNotification); }
-    using kf::ui::View::setBounds;
-    void setBounds (juce::Rectangle<int>);
-    void setBounds (int x, int y, int w, int h) { setBounds (juce::Rectangle<int> (x, y, w, h)); }
-    juce::Rectangle<int> getBounds() const;
-    juce::Rectangle<int> getLocalBounds() const { return { 0, 0, getWidth(), getHeight() }; }
-    int getX() const { return (int) bounds().x; }
-    int getY() const { return (int) bounds().y; }
-    int getRight() const { return getX() + getWidth(); }
-    int getBottom() const { return getY() + getHeight(); }
     void setOnColour (std::optional<juce::Colour> left, std::optional<juce::Colour> right = {});
 
 private:
     bool byKeyboard = false;   // the focus came by Tab
-    std::unique_ptr<uikf::JuceView> carrier;
 };
+
+// A tick and its words (JUCE's ToggleButton's place): Kalibre's own, drawn by the theme.
+using TickBox = JuceNamed<kf::ui::TickBox>;
 
 } // namespace kal::theme
 

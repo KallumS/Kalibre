@@ -14,7 +14,7 @@
 namespace kal
 {
 
-// Kalibre's own view (kf::ui, 0197, layer 2); its controls JUCE's until layer 4.
+// Kalibre's own view (kf::ui, 0197, layer 2); its ticks and buttons Kalibre's own (layer 4).
 class StudioPanel : public kf::ui::View, private kf::Timer
 {
 public:
@@ -27,19 +27,19 @@ public:
 private:
     Controller& c;
     juce::Array<juce::MidiDeviceInfo> ins, outs;
-    juce::OwnedArray<juce::ToggleButton> clockOuts;
-    juce::ToggleButton sendClock { "Clock and Song Position" }, sendMtc { "Timecode (MTC)" };
+    juce::OwnedArray<theme::TickBox> clockOuts;
+    theme::TickBox sendClock { "Clock and Song Position" }, sendMtc { "Timecode (MTC)" };
     juce::ComboBox mtcRate, follow, mackieIn, mackieOut, followMtc, huiIn, huiOut;
-    juce::ToggleButton sendMmc { "Machine Control (MMC)" }, followMmc { "Obey Machine Control" }, networkMidi { "Network MIDI" };
+    theme::TickBox sendMmc { "Machine Control (MMC)" }, followMmc { "Obey Machine Control" }, networkMidi { "Network MIDI" };
     bool networkMidiListed = false;   // Kalibre's own session's port in the lists (0129)
-    juce::ToggleButton link { "Ableton Link" }, linkStartStop { "Share Start and Stop" };
-    juce::ToggleButton oscOn { "OSC" };
+    theme::TickBox link { "Ableton Link" }, linkStartStop { "Share Start and Stop" };
+    theme::TickBox oscOn { "OSC" };
     juce::TextEditor oscPort, replyHost, replyPort;
     theme::HouseButton rescan { "Look Again", "Look again for MIDI ports plugged in since." };
     juce::String peers;
 
     // AI agents through MCP (decision 0099).
-    juce::ToggleButton agentsOn { "Let AI Agents Control Kalibre" };
+    theme::TickBox agentsOn { "Let AI Agents Control Kalibre" };
     juce::TextEditor agentsPort;
     theme::HouseButton copyDesktop { "Copy Setup for Claude Desktop",
                                      "Copies what to paste into Claude Desktop's settings (Settings > Developer > Edit Config), so it can reach Kalibre." };

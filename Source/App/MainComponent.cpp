@@ -779,7 +779,7 @@ void MainComponent::exportBatch()
 // and starts that one, which asks what it asked before.
 namespace
 {
-// Kalibre's own view (kf::ui, 0197, layer 2), its buttons JUCE's inside it.
+// Kalibre's own view (kf::ui, 0197, layer 2), its buttons and tick Kalibre's own (layer 4).
 struct Choices : kf::ui::View
 {
     struct Group { const char* heading; std::vector<std::pair<const char*, int>> choices; };
@@ -793,18 +793,19 @@ struct Choices : kf::ui::View
         for (auto& grp : groups)
             for (auto& [name, code] : grp.choices)
             {
-                auto* b = buttons.add (new TextButton (ui::u8 (name)));
+                auto* b = buttons.add (new kf::ui::Button (kf::String (name)));
                 b->onClick = [choose, code = code] { choose (code); };
                 b->setEnabled (dimmed.count (code) == 0);
-                jucePart.add (*b);
+                add (*b);
             }
         if (tickSpec.beside != 0)
         {
-            tick.setButtonText (tickSpec.name);
+            tick.setButtonText (ui::u8 (tickSpec.name));
             tick.setToggleState (tickSpec.on, dontSendNotification);
-            tick.setTooltip (tickSpec.tip);
+            tick.setTooltip (ui::u8 (tickSpec.tip));
             tick.onClick = [this] { if (tickSpec.changed) tickSpec.changed (tick.getToggleState()); };
-            jucePart.add (tick);
+            tick.setVisible (true);
+            add (tick);
         }
         int h = 0;
         for (auto& grp : groups) h += headingHeight + (int) ((grp.choices.size() + 1) / 2) * (rowHeight + gap);
@@ -825,7 +826,7 @@ struct Choices : kf::ui::View
                 buttons[i]->setBounds (col * (columnWidth + gap), y, columnWidth, rowHeight);
                 if (col == 1 || k + 1 == grp.choices.size()) y += rowHeight + gap;
                 if (tickSpec.beside != 0 && grp.choices[k].second == tickSpec.beside)   // the tick sits beside its button
-                    tick.setBounds (columnWidth + gap, buttons[i]->getY(), columnWidth, rowHeight);
+                    tick.setBounds (columnWidth + gap, (int) buttons[i]->bounds().y, columnWidth, rowHeight);
             }
         }
     }
@@ -845,10 +846,9 @@ struct Choices : kf::ui::View
 
     std::vector<Group> groups;
     Tick tickSpec;
-    OwnedArray<TextButton> buttons;
-    ToggleButton tick;
+    OwnedArray<kf::ui::Button> buttons;
+    theme::TickBox tick;
     std::vector<std::pair<const char*, int>> headings;
-    uikf::JuceChildren jucePart { *this };   // last: lets go of the buttons first
 };
 }
 

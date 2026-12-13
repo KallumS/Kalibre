@@ -565,16 +565,17 @@ TEST ("export: File > Export... is one item; its window holds every export, each
         if (x == nullptr) return;
         CHECK_EQ (x->getName(), String ("Export"));
         StringArray buttons;
-        ToggleButton* clean = nullptr;
-        Button* mix = nullptr;
+        kf::ui::TickBox* clean = nullptr;
+        kf::ui::Button* mix = nullptr;
         std::function<void (Component&)> walk = [&] (Component& comp)
         {
-            if (auto* t = dynamic_cast<ToggleButton*> (&comp)) { if (t->getButtonText() == "Clean Up MusicXML's Timing") clean = t; }
-            else if (auto* b = dynamic_cast<Button*> (&comp))
+            if (auto* t = uikf::viewIn<kf::ui::TickBox> (&comp)) { if (t->getButtonText() == "Clean Up MusicXML's Timing") clean = t; }
+            else if (auto* own = uikf::viewIn<kf::ui::Button> (&comp))
             {
-                buttons.add (b->getButtonText());
-                if (b->getButtonText() == ui::u8 ("The Mix\xe2\x80\xa6")) mix = b;
+                buttons.add (toJuce (own->getButtonText()));
+                if (toJuce (own->getButtonText()) == ui::u8 ("The Mix\xe2\x80\xa6")) mix = own;
             }
+            else if (auto* b = dynamic_cast<Button*> (&comp)) buttons.add (b->getButtonText());
             for (auto* ch : comp.getChildren()) walk (*ch);
         };
         walk (*x);
@@ -588,7 +589,7 @@ TEST ("export: File > Export... is one item; its window holds every export, each
         if (clean)
         {
             CHECK_EQ (clean->getToggleState(), c.cleanMusicXml);
-            clean->setToggleState (! c.cleanMusicXml, sendNotificationSync);
+            clean->setToggleState (! c.cleanMusicXml, true);
             CHECK_EQ (clean->getToggleState(), c.cleanMusicXml);
         }
         // Choosing The Mix... closes it and asks what Export the Mix asked before.
@@ -644,16 +645,17 @@ TEST ("import: File > Import... is one item; its window holds every import, DAWp
         if (x == nullptr) return;
         CHECK_EQ (x->getName(), String ("Import"));
         StringArray buttons;
-        ToggleButton* off = nullptr;
-        Button* tracks = nullptr;
+        kf::ui::TickBox* off = nullptr;
+        kf::ui::Button* tracks = nullptr;
         std::function<void (Component&)> walk = [&] (Component& comp)
         {
-            if (auto* t = dynamic_cast<ToggleButton*> (&comp)) { if (t->getButtonText() == "Bring Them In Turned Off") off = t; }
-            else if (auto* b = dynamic_cast<Button*> (&comp))
+            if (auto* t = uikf::viewIn<kf::ui::TickBox> (&comp)) { if (t->getButtonText() == "Bring Them In Turned Off") off = t; }
+            else if (auto* own = uikf::viewIn<kf::ui::Button> (&comp))
             {
-                buttons.add (b->getButtonText());
-                if (b->getButtonText() == ui::u8 ("DAWproject Tracks\xe2\x80\xa6")) tracks = b;
+                buttons.add (toJuce (own->getButtonText()));
+                if (toJuce (own->getButtonText()) == ui::u8 ("DAWproject Tracks\xe2\x80\xa6")) tracks = own;
             }
+            else if (auto* b = dynamic_cast<Button*> (&comp)) buttons.add (b->getButtonText());
             for (auto* ch : comp.getChildren()) walk (*ch);
         };
         walk (*x);
@@ -665,12 +667,12 @@ TEST ("import: File > Import... is one item; its window holds every import, DAWp
         if (off && tracks)
         {
             CHECK_EQ (off->getToggleState(), c.importTurnedOff);
-            CHECK_EQ (off->getY(), tracks->getY());
-            CHECK (off->getX() > tracks->getRight());
+            CHECK_EQ (off->bounds().y, tracks->bounds().y);
+            CHECK (off->bounds().x > tracks->bounds().x + tracks->bounds().w);
             const bool was = c.importTurnedOff;
-            off->setToggleState (! was, sendNotificationSync);
+            off->setToggleState (! was, true);
             CHECK_EQ (c.importTurnedOff, ! was);
-            off->setToggleState (was, sendNotificationSync);
+            off->setToggleState (was, true);
         }
         x->exitModalState (0);
         for (int i = 0; i < 100 && asked(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);

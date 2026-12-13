@@ -362,3 +362,24 @@ TEST ("ui (0197, layer 4): a button clicks as JUCE's: down and up on it, not whe
     t.setButtonText ("U");
     CHECK_EQ (t.title().toStdString(), std::string ("Toggle"));
 }
+
+TEST ("ui (0197, layer 4): a tick box ticks and unticks when clicked, and a screen reader hears a toggle, as JUCE's ToggleButton")
+{
+    TickBox t ("Send Clock");
+    t.setBounds (0, 0, 200, 24);
+    CHECK (t.role() == Role::toggle);
+    CHECK_EQ (t.tickState(), 0);
+    int heard = 0;
+    t.onClick = [&] { ++heard; };
+    Mouse m;
+    m.position = { 8, 12 };
+    m.mods = Modifiers (Modifiers::leftButton);
+    t.mouseDown (m);
+    t.mouseUp (m);
+    CHECK (t.getToggleState());
+    CHECK_EQ (t.tickState(), 1);
+    t.mouseDown (m);
+    t.mouseUp (m);
+    CHECK (! t.getToggleState());
+    CHECK_EQ (heard, 2);
+}

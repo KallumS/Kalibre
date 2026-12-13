@@ -260,3 +260,11 @@ for the music (0002). Only what makes it.
   battle pass's motion, and 2 pixels of one question's corner. JUCE's
   window side to move: 1,182 (the count had never seen `HouseButton`, 222
   uses, `TextButton` underneath).
+- 13 December 2026, layer 4, tick boxes: `kf::ui::TickBox`, JUCE's
+  `ToggleButton` (a click and Return tick and untick it; a screen reader
+  hears a toggle), drawn by the theme as JUCE's was, 0 pixels apart; the
+  Studio window's ticks and the Export and Import windows' buttons and
+  ticks are Kalibre's own. `theme::JuceNamed` gives Kalibre's controls
+  JUCE's names while the code around them is JUCE's. JUCE's window side to
+  move: 1,175. What's left of JUCE's tick boxes is the questions' own,
+  built as JUCE's `AlertWindow` until layer 6.

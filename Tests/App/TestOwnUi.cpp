@@ -861,3 +861,99 @@ TEST ("ui (0197, layer 4): a screen reader hears Kalibre's own button as JUCE's,
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+TEST ("ui (0197, layer 4): Kalibre's own tick box clicks, takes Return, is heard by a screen reader and is drawn as JUCE's ToggleButton was")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        Component holder;
+        holder.setBounds (0, 0, 300, 100);
+        holder.addToDesktop (0);
+        holder.setVisible (true);
+        ToggleButton juce ("Send Clock");
+        juce.setTooltip ("Send clock to the ports ticked.");
+        holder.addAndMakeVisible (juce);
+        juce.setBounds (10, 10, 200, 24);
+        theme::TickBox own ("Send Clock");
+        own.setTooltip ("Send clock to the ports ticked.");
+        kf::ui::View ownParent;
+        ownParent.setBounds (0, 0, 300, 100);
+        own.setBounds (10, 50, 200, 24);
+        own.setVisible (true);
+        ownParent.add (own);
+        uikf::JuceView carrier (ownParent);
+        holder.addAndMakeVisible (carrier);
+        StringArray juceSaid, ownSaid;
+        juce.onClick = [&] { juceSaid.add (juce.getToggleState() ? "on" : "off"); };
+        own.onClick = [&] { ownSaid.add (own.getToggleState() ? "on" : "off"); };
+        auto& ownComp = *uikf::componentOf (own);
+        auto click = [] (Component& comp, Point<int> at)
+        {
+            const ModifierKeys left (ModifierKeys::leftButtonModifier);
+            const MouseEvent e (Desktop::getInstance().getMainMouseSource(), at.toFloat(), left, MouseInputSource::defaultPressure,
+                                0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, Time::getCurrentTime(), at.toFloat(), Time::getCurrentTime(), 1, false);
+            comp.mouseEnter (e);
+            comp.mouseDown (e);
+            comp.mouseUp (e);
+            comp.mouseExit (e);
+        };
+        auto settle = [] { MessageManager::getInstance()->runDispatchLoopUntil (150); };
+        // Clicked twice: on, then off; Return: on; greyed, nothing.
+        for (auto* comp : { (Component*) &juce, &ownComp }) { click (*comp, { 8, 12 }); click (*comp, { 100, 12 }); }
+        static_cast<Component&> (juce).keyPressed (KeyPress (KeyPress::returnKey));
+        ownComp.keyPressed (KeyPress (KeyPress::returnKey));
+        settle();
+        juce.setEnabled (false);
+        own.setEnabled (false);
+        for (auto* comp : { (Component*) &juce, &ownComp }) click (*comp, { 8, 12 });
+        settle();
+        CHECK_EQ (juceSaid.joinIntoString (", "), String ("on, off, on"));
+        CHECK_EQ (ownSaid.joinIntoString (", "), juceSaid.joinIntoString (", "));
+        // Set by the code: told only when asked.
+        juce.setEnabled (true);
+        own.setEnabled (true);
+        juce.setToggleState (false, dontSendNotification);
+        own.setToggleState (false, dontSendNotification);
+        juce.setToggleState (true, sendNotificationSync);
+        own.setToggleState (true, sendNotificationSync);
+        CHECK_EQ (ownSaid.joinIntoString (", "), juceSaid.joinIntoString (", "));
+
+        // A screen reader: the same role, name, help, tick, actions.
+        for (bool on : { false, true })
+        {
+            juce.setToggleState (on, dontSendNotification);
+            own.setToggleState (on, dontSendNotification);
+            auto* hj = juce.getAccessibilityHandler();
+            auto* ho = ownComp.getAccessibilityHandler();
+            CHECK (hj != nullptr && ho != nullptr);
+            if (hj == nullptr || ho == nullptr) break;
+            CHECK (hj->getRole() == ho->getRole());
+            CHECK_EQ (ho->getTitle(), hj->getTitle());
+            CHECK_EQ (ho->getHelp(), hj->getHelp());
+            CHECK_EQ (ho->getCurrentState().isCheckable(), hj->getCurrentState().isCheckable());
+            CHECK_EQ (ho->getCurrentState().isChecked(), hj->getCurrentState().isChecked());
+            CHECK_EQ (ho->getActions().contains (AccessibilityActionType::toggle), hj->getActions().contains (AccessibilityActionType::toggle));
+            CHECK_EQ (ho->getActions().contains (AccessibilityActionType::press), hj->getActions().contains (AccessibilityActionType::press));
+        }
+
+        // Drawn: the same pixels, off, on, greyed.
+        for (int k = 0; k < 4; ++k)
+        {
+            const bool on = k == 1 || k == 3, greyed = k >= 2;
+            juce.setToggleState (on, dontSendNotification);
+            own.setToggleState (on, dontSendNotification);
+            juce.setEnabled (! greyed);
+            own.setEnabled (! greyed);
+            const auto pj = juce.createComponentSnapshot (juce.getLocalBounds(), true, 1.0f);
+            const auto po = ownComp.createComponentSnapshot ({ 0, 0, 200, 24 }, true, 1.0f);
+            int differ = 0;
+            for (int y = 0; y < pj.getHeight(); ++y)
+                for (int x = 0; x < pj.getWidth(); ++x)
+                    if (pj.getPixelAt (x, y) != po.getPixelAt (x, y)) ++differ;
+            CHECK_EQ (differ, 0);
+        }
+        holder.removeFromDesktop();
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}

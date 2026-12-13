@@ -591,6 +591,33 @@ void LookAndFeel::drawTickBox (Graphics& g, Component& c, float x, float y, floa
     if (c.hasKeyboardFocus (false)) drawFocusRing (g, box.expanded (3.0f), 4.0f);
 }
 
+// Kalibre's own tick box (0197 layer 4), drawn as JUCE's ToggleButton was in this look.
+void LookAndFeel::drawTickBox (kf::draw::Canvas& c, const kf::ui::TickBox& b, bool highlighted, bool)
+{
+    Pen g (c);
+    const auto w = (float) jmin (px (16), b.getHeight() - 4), h = w;
+    Rectangle<float> box (2.0f, ((float) b.getHeight() - w) * 0.5f, w, h);
+    const bool ticked = b.getToggleState(), enabled = b.isEnabled();
+    g.setColour (ticked ? accent : (highlighted ? frameHover : sunken));
+    g.fillRoundedRectangle (box, 3.0f);
+    g.setColour (ticked ? accentHeld : edge);
+    g.drawRoundedRectangle (box.reduced (0.5f), 3.0f, 1.0f);
+    if (ticked)
+    {
+        Path p;
+        p.startNewSubPath (box.getX() + w * 0.22f, box.getCentreY());
+        p.lineTo (box.getX() + w * 0.43f, box.getBottom() - h * 0.25f);
+        p.lineTo (box.getRight() - w * 0.2f, box.getY() + h * 0.25f);
+        g.setColour (enabled ? ink : edge);
+        g.strokePath (p, PathStrokeType (2.0f));
+    }
+    if (b.hasKeyboardFocus()) drawFocusRing (g, box.expanded (3.0f), 4.0f);
+    g.setColour (enabled ? text : textSecondary);
+    g.setFont (font());
+    g.drawFittedText (toJuce (b.getButtonText()), Rectangle<int> (0, 0, b.getWidth(), b.getHeight()).withTrimmedLeft (roundToInt (w) + 8),
+                      Justification::centredLeft, 1);
+}
+
 void LookAndFeel::drawToggleButton (Graphics& g, ToggleButton& b, bool highlighted, bool down)
 {
     const auto boxSize = (float) jmin (px (16), b.getHeight() - 4);
@@ -784,13 +811,21 @@ void LookAndFeel::drawTextEditorOutline (Graphics& g, int w, int h, TextEditor& 
 }
 
 //==============================================================================
-HouseButton::HouseButton (const juce::String& label, const juce::String& tip, bool toggles) : kf::ui::Button (own (label))
+Carrier::Carrier() = default;
+Carrier::~Carrier() = default;
+
+juce::Component& Carrier::of (kf::ui::View& v)
+{
+    if (held == nullptr) held = std::make_unique<uikf::JuceView> (v);
+    return *held;
+}
+
+HouseButton::HouseButton (const juce::String& label, const juce::String& tip, bool toggles) : JuceNamed (own (label))
 {
     setMouseClickGrabsKeyboardFocus (false);
     setWantsKeyboardFocus (true);
     setClickingTogglesState (toggles);
     setTip (tip.isEmpty() ? label : tip);
-    setVisible (false);   // as JUCE's: shown when added (addAndMakeVisible, JuceChildren::add)
 }
 
 HouseButton::~HouseButton() = default;
@@ -803,12 +838,6 @@ void HouseButton::setTip (const juce::String& tip)
     setHelp (own (wrapTip (tip)));   // a screen reader's help is the tip, as JUCE's buttons'
 }
 
-void HouseButton::setTooltip (const juce::String& t) { kf::ui::View::setTooltip (own (t)); setHelp (own (t)); }
-void HouseButton::setButtonText (const juce::String& t) { kf::ui::Button::setButtonText (own (t)); }
-juce::String HouseButton::getButtonText() const { return toJuce (kf::ui::Button::getButtonText()); }
-juce::String HouseButton::getTitle() const { return toJuce (title()); }
-void HouseButton::setBounds (juce::Rectangle<int> r) { kf::ui::View::setBounds (kf::draw::Rect { (float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight() }); }
-juce::Rectangle<int> HouseButton::getBounds() const { return { getX(), getY(), getWidth(), getHeight() }; }
 
 void HouseButton::setOnColour (std::optional<juce::Colour> left, std::optional<juce::Colour> right)
 {
@@ -819,12 +848,6 @@ void HouseButton::setOnColour (std::optional<juce::Colour> left, std::optional<j
 int HouseButton::idealWidth (int height)
 {
     return roundToInt (kf::ui::Button::idealWidth ((float) px (height)));
-}
-
-juce::Component& HouseButton::onScreen()
-{
-    if (carrier == nullptr) carrier = std::make_unique<uikf::JuceView> (*this);
-    return *carrier;
 }
 
 void HouseButton::focusGained()

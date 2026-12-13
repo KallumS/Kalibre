@@ -2,6 +2,7 @@
 
 #include "Messages.h"
 
+#include <algorithm>
 #include <vector>
 
 namespace kf::ui
@@ -38,7 +39,7 @@ void Button::setDescription (const String& d) { givenDescription = d; describeAg
 void Button::describeAgain()
 {
     // JUCE's: a radio button in a group, else a button (one that toggles has a tick).
-    const auto r = group != 0 ? Role::radio : Role::button;
+    const auto r = group != 0 ? Role::radio : ownRole;
     describe (r, givenTitle.isEmpty() ? words : givenTitle, givenDescription);
 }
 
@@ -210,6 +211,25 @@ float Button::idealWidth (float height)
 {
     if (auto* l = look()) return l->buttonWidth (*this, height);
     return height;
+}
+
+// ---- TickBox ----
+
+TickBox::TickBox (const String& text) : Button (text)
+{
+    setClickingTogglesState (true);
+    ownRole = Role::toggle;   // JUCE's ToggleButton's
+    describeAgain();
+}
+
+void TickBox::paint (draw::Canvas& c)
+{
+    if (auto* l = look()) { l->drawTickBox (c, *this, isOver(), isDown()); return; }
+    const float s = std::min (16.0f, localBounds().h - 4.0f);
+    c.setColour (draw::Colour (getToggleState() ? 0xff4a7bd0u : 0xff3a3a3au));
+    c.fillRect ({ 2.0f, (localBounds().h - s) * 0.5f, s, s });
+    c.setColour (draw::Colour (0xffffffffu));
+    c.drawText (getButtonText(), { s + 10.0f, 0.0f, localBounds().w - s - 10.0f, localBounds().h }, draw::centredLeft, true);
 }
 
 } // namespace kf::ui
