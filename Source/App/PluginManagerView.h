@@ -25,7 +25,7 @@ namespace kal
 {
 
 // Kalibre's own view (kf::ui, 0197, layer 2); its list, search and buttons JUCE's inside it.
-class PluginManagerView : public kf::ui::View, private juce::ListBoxModel, private juce::ChangeListener
+class PluginManagerView : public kf::ui::View, private theme::ListBoxModel, private juce::ChangeListener
 {
 public:
     explicit PluginManagerView (Controller&);
@@ -49,7 +49,7 @@ public:
 
 private:
     Controller& c;
-    juce::ListBox list;
+    theme::ListBox list;
     juce::TextEditor search;
     theme::HouseButton scanNew { "Scan for New Plug-ins", "Look for plug-ins installed since the last scan. Each is opened in a helper, so one that crashes can't close Kalibre." };
     theme::HouseButton scanAgain { "Scan Again", "Look at the chosen plug-ins again, as if new: for one that crashed before and has been updated since." };
@@ -85,11 +85,11 @@ private:
     void showFileAsMenu();
 
     int getNumRows() override { return (int) rows.size(); }
-    void paintListBoxItem (int row, juce::Graphics&, int w, int h, bool selected) override;
+    void paintListBoxItem (int row, Pen&, int w, int h, bool selected) override;
     void selectedRowsChanged (int) override;
-    void listBoxItemClicked (int row, const juce::MouseEvent&) override;
+    void listBoxItemClicked (int row, const uikf::Event&) override;
     juce::SparseSet<int> selectionNow, selectionBefore;   // Option-click adds to the one before (decision 0053)
-    juce::String getNameForRow (int row) override;
+    kf::String getNameForRow (int row) override;
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     uikf::JuceChildren jucePart { *this };   // last: lets go of the list and buttons first
 };

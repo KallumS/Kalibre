@@ -13,7 +13,7 @@ using namespace juce;
 // The plug-ins under three headings (0125): MIDI Effects, Instruments, Audio
 // Effects. A heading folds its plug-ins away when clicked (0138); a plug-in
 // with a picture has it under its name, over the rows after it (`slice`).
-struct Browser::PluginList : public ListBoxModel
+struct Browser::PluginList : public theme::ListBoxModel
 {
     PluginList (Controller& ctrl, browse::Settings& order) : c (ctrl), s (order) {}
 
@@ -24,8 +24,16 @@ struct Browser::PluginList : public ListBoxModel
     std::array<bool, 3> shut {};   // the roles' headings folded away
     bool searching = false;
     bool showPictures = true;   // the Pictures button: off, names only
-    ListBox* box = nullptr;
+    theme::ListBox* box = nullptr;
     static constexpr int pictureRows = 4;   // a picture's height, in rows
+    // Each plug-in's picture as a kf::draw picture, made once (kept with the image it's of).
+    std::map<const void*, std::pair<juce::Image, kf::draw::PictureRef>> pictureCache;
+    const kf::draw::PictureRef& pictureFor (const juce::Image& img)
+    {
+        auto& kept = pictureCache[img.getPixelData().get()];
+        if (kept.second == nullptr) kept = { img, pictureOf (img) };
+        return kept.second;
+    }
 
     static std::string keyOf (const PluginDescription& d) { return d.createIdentifierString().toStdString(); }
     bool isFavourite (const PluginDescription& d) const { return s.favourites.count (keyOf (d)) > 0; }
@@ -97,7 +105,7 @@ struct Browser::PluginList : public ListBoxModel
     }
     static int starWidth() { return theme::px (20); }
 
-    void paintListBoxItem (int row, Graphics& g, int w, int h, bool selected) override
+    void paintListBoxItem (int row, Pen& g, int w, int h, bool selected) override
     {
         if (row < 0 || row >= (int) lines.size()) return;
         const auto& line = lines[(size_t) row];
@@ -133,12 +141,11 @@ struct Browser::PluginList : public ListBoxModel
             const Rectangle<float> room (8.0f, 2.0f, (float) (w - 16), (float) (pictureRows * h - 8));
             const auto shown = RectanglePlacement (RectanglePlacement::xLeft | RectanglePlacement::yTop | RectanglePlacement::onlyReduceInSize)
                                    .appliedTo (img.getBounds().toFloat(), room);
-            Graphics::ScopedSaveState keep (g);
-            g.setOrigin (0, -line.slice * h);
-            g.setImageResamplingQuality (Graphics::highResamplingQuality);
-            g.drawImage (img, shown);
+            // Moved up by the rows above, as kf's picture (made once a picture, kept).
+            const auto moved = shown.translated (0.0f, (float) (-line.slice * h));
+            g.drawPicture (pictureFor (img), moved);
             g.setColour (theme::rule);
-            g.drawRect (shown.expanded (0.5f), 1.0f);
+            g.drawRect (moved.expanded (0.5f), 1.0f);
             return;
         }
         // Its star (0185): click it to keep the plug-in as a favourite.
@@ -181,14 +188,14 @@ struct Browser::PluginList : public ListBoxModel
         c.addPlugin (track, d);
     }
 
-    void listBoxItemDoubleClicked (int row, const MouseEvent&) override
+    void listBoxItemDoubleClicked (int row, const uikf::Event&) override
     {
         if (const auto* d = at (row)) addToChosen (*d);
     }
 
     // A heading clicked opens or folds it; a plug-in right-clicked: a new track
     // with it, the chosen track, or where its file is.
-    void listBoxItemClicked (int row, const MouseEvent& e) override
+    void listBoxItemClicked (int row, const uikf::Event& e) override
     {
         if (row >= 0 && row < (int) lines.size() && lines[(size_t) row].heading >= 0)
         {
@@ -241,7 +248,7 @@ struct Browser::PluginList : public ListBoxModel
         else if (box) box->repaint();
     }
 
-    juce::String getNameForRow (int row) override
+    kf::String getNameForRow (int row) override
     {
         if (row >= 0 && row < (int) lines.size() && lines[(size_t) row].heading >= 0)
             return toJuce (headingName (lines[(size_t) row].heading) + (isShut (lines[(size_t) row].heading) ? ", folded" : ""));
@@ -262,7 +269,7 @@ struct Browser::PluginList : public ListBoxModel
 // Every sampler player's patches (0183), under a heading for each player that
 // folds away as the Plug-ins tab's do. A patch's "+ Track" puts it on a track of
 // its own; a double-click does too.
-struct Browser::PatchList : public ListBoxModel
+struct Browser::PatchList : public theme::ListBoxModel
 {
     PatchList (Controller& ctrl, browse::Settings& order) : c (ctrl), s (order) {}
 
@@ -277,7 +284,7 @@ struct Browser::PatchList : public ListBoxModel
     std::array<bool, patches::players> shut {};
     bool searching = false, reading = false, read = false;
     kf::String said;   // what was read, a line a player
-    ListBox* box = nullptr;
+    theme::ListBox* box = nullptr;
 
     bool isFavourite (const patches::Patch& p) const { return s.favourites.count (patchmaps::keyOf (p)) > 0; }
 
@@ -329,7 +336,7 @@ struct Browser::PatchList : public ListBoxModel
 
     static int pillWidth() { return theme::px (58); }
 
-    void paintListBoxItem (int row, Graphics& g, int w, int h, bool selected) override
+    void paintListBoxItem (int row, Pen& g, int w, int h, bool selected) override
     {
         if (lines.empty())
         {
@@ -397,12 +404,12 @@ struct Browser::PatchList : public ListBoxModel
 
     void add (const patches::Patch& p) { patchsources::addOnNewTrack (c, p); }
 
-    void listBoxItemDoubleClicked (int row, const MouseEvent&) override
+    void listBoxItemDoubleClicked (int row, const uikf::Event&) override
     {
         if (const auto* p = at (row)) add (*p);
     }
 
-    void listBoxItemClicked (int row, const MouseEvent& e) override
+    void listBoxItemClicked (int row, const uikf::Event& e) override
     {
         if (row >= 0 && row < (int) lines.size() && lines[(size_t) row].heading >= 0)
         {
@@ -597,7 +604,7 @@ struct Browser::PatchList : public ListBoxModel
         if (onToggled) onToggled();   // with ★ Only on, it goes
     }
 
-    juce::String getNameForRow (int row) override
+    kf::String getNameForRow (int row) override
     {
         if (row >= 0 && row < (int) lines.size() && lines[(size_t) row].heading >= 0)
             return toJuce (headingName (lines[(size_t) row].heading) + (isShut (lines[(size_t) row].heading) ? ", folded" : ""));
@@ -609,7 +616,7 @@ struct Browser::PatchList : public ListBoxModel
     browse::Settings& s;
 };
 
-struct Browser::PresetList : public ListBoxModel
+struct Browser::PresetList : public theme::ListBoxModel
 {
     PresetList (Controller& ctrl) : c (ctrl) {}
 
@@ -629,7 +636,7 @@ struct Browser::PresetList : public ListBoxModel
 
     int getNumRows() override { return (int) entries.size(); }
 
-    void paintListBoxItem (int row, Graphics& g, int w, int h, bool selected) override
+    void paintListBoxItem (int row, Pen& g, int w, int h, bool selected) override
     {
         if (row < 0 || row >= (int) entries.size()) return;
         const auto& e = entries[(size_t) row];
@@ -642,13 +649,13 @@ struct Browser::PresetList : public ListBoxModel
         g.drawText (toJuce (e.plugin), 8, h * 3 / 5, w - 16, h * 2 / 5, Justification::topLeft, true);
     }
 
-    void listBoxItemDoubleClicked (int row, const MouseEvent&) override
+    void listBoxItemDoubleClicked (int row, const uikf::Event&) override
     {
         if (row >= 0 && row < (int) entries.size()) c.loadPreset (entries[(size_t) row].device, entries[(size_t) row].file);
     }
 
     // Right-click, as the Sounds tab (0125): load it, on a new track, show it, delete it.
-    void listBoxItemClicked (int row, const MouseEvent& e) override
+    void listBoxItemClicked (int row, const uikf::Event& e) override
     {
         if (! e.mods.isPopupMenu() || row < 0 || row >= (int) entries.size()) return;
         const auto en = entries[(size_t) row];

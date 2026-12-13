@@ -71,6 +71,10 @@ public:
     // JUCE's LookAndFeel_V2's: twice its width; a scroll view's bars 18 wide.
     virtual int minimumScrollbarThumbSize (const ScrollBar&);
     virtual int defaultScrollbarWidth() { return 18; }
+    // A list's ground and outline where it has none of its own (JUCE's
+    // ListBox colour ids, LookAndFeel_V2's: white, black).
+    virtual draw::Colour listBackground() { return draw::Colour (0xffffffffu); }
+    virtual draw::Colour listOutline() { return draw::Colour (0xff000000u); }
 };
 void setLook (Look*);   // the app's; nullptr: plain
 Look* look();
@@ -590,6 +594,136 @@ private:
     void textTyped (const String&);
     void describeAgain();
     struct DragNote;   // JUCE's ScopedDragNotification
+};
+
+// Rows chosen in a list: whole numbers kept as runs (JUCE's SparseSet<int>).
+class RowSet
+{
+public:
+    void clear() { runs.clear(); }
+    bool isEmpty() const { return runs.empty(); }
+    int size() const;                    // how many numbers
+    int operator[] (int index) const;    // the index'th, smallest first; 0 if none
+    bool contains (int) const;
+    void addRange (int start, int end);      // start to end, not end
+    void removeRange (int start, int end);
+    int first() const { return runs.empty() ? 0 : runs.front().first; }
+    int last() const { return runs.empty() ? 0 : runs.back().second - 1; }
+    const std::vector<std::pair<int, int>>& ranges() const { return runs; }
+    bool operator== (const RowSet& o) const { return runs == o.runs; }
+    bool operator!= (const RowSet& o) const { return runs != o.runs; }
+
+private:
+    std::vector<std::pair<int, int>> runs;   // sorted, apart: start, end (not in it)
+};
+
+// What a list shows (JUCE's ListBoxModel): its rows, each drawn by it.
+class ListBoxModel
+{
+public:
+    virtual ~ListBoxModel() = default;
+    virtual int getNumRows() = 0;
+    virtual void paintListBoxItem (int row, draw::Canvas&, int width, int height, bool chosen) = 0;
+    virtual void listBoxItemClicked (int, const Mouse&) {}
+    virtual void listBoxItemDoubleClicked (int, const Mouse&) {}
+    virtual void backgroundClicked (const Mouse&) {}
+    virtual void selectedRowsChanged (int /*lastRowSelected*/) {}
+    virtual void deleteKeyPressed (int) {}
+    virtual void returnKeyPressed (int) {}
+    virtual void listWasScrolled() {}
+    // Words for a drag of these rows (empty: they aren't dragged).
+    virtual String getDragSourceDescription (const RowSet&) { return {}; }
+    virtual String getTooltipForRow (int) { return {}; }
+    // What a screen reader calls the row.
+    virtual String getNameForRow (int row) { return "Row " + String (row + 1); }
+};
+
+// A list of rows, chosen by clicks and keys, scrolled, dragged from: JUCE's
+// ListBox, line for line. Its rows are views made only for those on screen,
+// used again as it scrolls.
+class ListBox : public View
+{
+public:
+    explicit ListBox (const String& name = {}, ListBoxModel* = nullptr);
+    ~ListBox() override;
+
+    void setModel (ListBoxModel*);
+    ListBoxModel* getListBoxModel() const { return model; }
+    const String& getName() const { return listName; }
+    // The model's rows changed: asked again.
+    void updateContent();
+
+    void setMultipleSelectionEnabled (bool b) { multipleSelection = b; }
+    void setClickingTogglesRowSelection (bool b) { alwaysFlipSelection = b; }
+    void setRowSelectedOnMouseDown (bool b) { selectOnMouseDown = b; }
+    bool getRowSelectedOnMouseDown() const { return selectOnMouseDown; }
+
+    void selectRow (int row, bool dontScroll = false, bool deselectOthersFirst = true);
+    void selectRangeOfRows (int firstRow, int lastRow, bool dontScrollToShowThisRange = false);
+    void deselectRow (int);
+    void deselectAllRows();
+    void flipRowSelection (int);
+    RowSet getSelectedRows() const { return selected; }
+    void setSelectedRows (const RowSet&, bool tellModel = true);
+    bool isRowSelected (int row) const { return selected.contains (row); }
+    int getNumSelectedRows() const { return selected.size(); }
+    int getSelectedRow (int index = 0) const;
+    int getLastRowSelected() const { return isRowSelected (lastRowSelected) ? lastRowSelected : -1; }
+    void selectRowsBasedOnModifierKeys (int row, Modifiers, bool isMouseUpEvent);
+
+    void setVerticalPosition (double proportion);
+    double getVerticalPosition() const;
+    void scrollToEnsureRowIsOnscreen (int row);
+    ScrollBar& getVerticalScrollBar();
+    ScrollBar& getHorizontalScrollBar();
+    int getRowContainingPosition (int x, int y) const;
+    int getInsertionIndexForPosition (int x, int y) const;
+    // A row's place, in the list's own (relative: where it's scrolled to).
+    draw::Rect getRowPosition (int row, bool relativeToComponentTopLeft) const;
+    int getVisibleRowWidth() const;
+    int getVisibleContentWidth() const;
+    void setRowHeight (int);
+    int getRowHeight() const { return rowHeight; }
+    int getNumRowsOnScreen() const;
+    void setOutlineThickness (int);
+    int getOutlineThickness() const { return outlineThickness; }
+    void setMinimumContentWidth (int);
+    void repaintRow (int);
+    Viewport& getViewport();
+    // Its own ground and outline (else the look's).
+    void setBackgroundColour (std::optional<draw::Colour> c) { background = c; repaint(); }
+    void setOutlineColour (std::optional<draw::Colour> c) { outline = c; repaint(); }
+    draw::Colour backgroundColour() const;
+    draw::Colour outlineColour() const;
+
+    void paint (draw::Canvas&) override;
+    void paintOver (draw::Canvas&) override;
+    void resized() override;
+    void visibilityChanged() override;
+    bool keyPressed (const Key&) override;
+    void mouseWheel (const Mouse&, const Wheel&) override;
+    void mouseUp (const Mouse&) override;
+    int listRowCount() const override;
+    View* listRowView (int) const override;
+    int listRowOf (const View&) const override;
+    void showListRow (int row) override { scrollToEnsureRowIsOnscreen (row); }
+
+    class Row;
+
+private:
+    class Rows;
+    friend class Row;
+    friend class Rows;
+    std::unique_ptr<Rows> rows;
+    ListBoxModel* model = nullptr;
+    RowSet selected;
+    int totalItems = 0, rowHeight = 22, minimumRowWidth = 0, outlineThickness = 0, lastRowSelected = -1;
+    bool multipleSelection = false, alwaysFlipSelection = false, hasDoneInitialUpdate = false, selectOnMouseDown = true;
+    std::optional<draw::Colour> background, outline;
+    String listName;
+
+    void selectRowInternal (int row, bool dontScroll, bool deselectOthersFirst, bool isMouseClick);
+    void startDragAndDrop (const View& from, const Mouse&, const RowSet&, const String& description);
 };
 
 } // namespace kf::ui

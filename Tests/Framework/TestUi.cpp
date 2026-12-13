@@ -8,6 +8,8 @@
 #include "Question.h"
 #include "Ui.h"
 
+#include <limits>
+
 using namespace kf;
 using namespace kf::ui;
 
@@ -506,4 +508,28 @@ TEST ("ui (0197, layer 4): a scroll bar held beside its thumb goes a page at onc
     CHECK (! bar.isVisible());
     bar.setAutoHide (false);
     CHECK (bar.isVisible());
+}
+
+TEST ("ui (0197, layer 4): a list's chosen rows are kept as runs, added, taken out and counted as JUCE's SparseSet")
+{
+    RowSet s;
+    CHECK (s.isEmpty());
+    s.addRange (2, 5);
+    s.addRange (8, 10);
+    s.addRange (5, 6);   // touching: one run
+    CHECK_EQ ((int) s.ranges().size(), 2);
+    CHECK_EQ (s.size(), 6);
+    CHECK_EQ (s[0], 2);
+    CHECK_EQ (s[3], 5);
+    CHECK_EQ (s[4], 8);
+    CHECK_EQ (s[6], 0);   // past the end
+    CHECK (s.contains (5) && ! s.contains (6) && s.contains (9) && ! s.contains (10));
+    s.removeRange (3, 9);
+    CHECK_EQ (s.size(), 2);
+    CHECK (s.contains (2) && s.contains (9) && ! s.contains (3) && ! s.contains (8));
+    s.addRange (0, 100);
+    CHECK_EQ ((int) s.ranges().size(), 1);
+    s.removeRange (50, std::numeric_limits<int>::max());
+    CHECK_EQ (s.size(), 50);
+    CHECK_EQ (s.last(), 49);
 }

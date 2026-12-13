@@ -282,7 +282,7 @@ void PluginManagerView::selectedRowsChanged (int)
 
 // Shift-click chooses a range and Command-click adds or takes away (the list
 // does both); Option-click adds the row to what was chosen (decision 0053).
-void PluginManagerView::listBoxItemClicked (int row, const MouseEvent& e)
+void PluginManagerView::listBoxItemClicked (int row, const uikf::Event& e)
 {
     if (e.mods.isPopupMenu() && row >= 0 && row < (int) rows.size())
     {
@@ -336,7 +336,7 @@ void PluginManagerView::showFileAsMenu()
     uikf::show (m);
 }
 
-juce::String PluginManagerView::getNameForRow (int row)
+kf::String PluginManagerView::getNameForRow (int row)
 {
     if (row < 0 || row >= (int) rows.size()) return {};
     const auto& r = rows[(size_t) row];
@@ -352,7 +352,7 @@ std::vector<int> PluginManagerView::columnEdges (int width) const
     return x;
 }
 
-void PluginManagerView::paintListBoxItem (int row, Graphics& g, int w, int h, bool selected)
+void PluginManagerView::paintListBoxItem (int row, Pen& g, int w, int h, bool selected)
 {
     if (row < 0 || row >= (int) rows.size()) return;
     const auto& r = rows[(size_t) row];

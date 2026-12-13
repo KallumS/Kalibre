@@ -11,6 +11,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- The browser's plug-ins, patches, presets and sounds, the Library
+  Folders, the keys, the Plug-in Manager and the Articulation Manager's
+  lists are Kalibre's own now (0197 layer 4): chosen, scrolled, dragged
+  from and heard by a screen reader exactly as before, held to JUCE's list
+  by a test that does all of it to both and compares what each says and
+  draws.
 - Everything that scrolls in the window (the arrangement's bars, the mixer,
   the device rack, the offline effects, the drum grid, the Euclidean
   editor, the Studio settings, the drum machine's pads and JSFX settings)

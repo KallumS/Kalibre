@@ -146,6 +146,22 @@ Layer 2 gives the views their own kind (`kf::ui`):
   part inside (a plug-in's window, the drum machine's rows) goes in a view
   through `uikf::JuceChildren`. `theme::ScrollBar` and `theme::Viewport`
   keep JUCE's names (`getViewArea` as a JUCE rectangle).
+- `kf::ui::ListBox` and `kf::ui::ListBoxModel` (layer 4): a list, JUCE's
+  `ListBox` line for line. Rows are views made only for those in sight and
+  used again as it scrolls (in a `kf::ui::Viewport`); chosen rows are a
+  `kf::ui::RowSet` (JUCE's `SparseSet`). A click chooses (Command flips one,
+  Shift a run, right-click keeps what's chosen, a chosen one among several
+  is chosen alone on letting go), arrows, pages, Home, End (with Shift for
+  several), Return, Delete and Command-A as JUCE's; a row dragged asks its
+  model for words and hands them to JUCE's `DragAndDropContainer`
+  (`Peer::startDrag`, the rows' picture as JUCE makes it) until layer 6. A
+  screen reader finds its rows as a table (`View::listRowCount` and
+  friends): each row's name and tip from the model, chosen or not, one or
+  several, focus, press and toggle; it's told when the choice changes and,
+  50 ms after scrolling, that its rows did. `theme::ListBox` and
+  `theme::ListBoxModel` keep JUCE's names: a model draws with a `Pen`, hears
+  clicks as `uikf::Event`, gives drags as JUCE's `var`; its tips and row
+  names are Kalibre's `String`.
 - A screen reader is told when a slider's value, a toggle's tick or a
   combo box's choice changes (`Peer::valueSaid`), as JUCE's are.
 - `kf::ui::Look`: how controls look and measure, the app's: `theme::LookAndFeel`
@@ -372,6 +388,9 @@ they moved.
 | A scroll view is set, wheeled (up, down, sideways, Shift, Option, Command, tiny), keyed (arrows, pages, Home, End, with Shift, a letter), its thumb dragged, its track clicked and held, its content shrunk and grown, the view grown, its steps and bars' thickness changed, as JUCE's, told the same: a tall editor, a wide strip, both ways | app test "ui (0197, layer 4): Kalibre's own scroll view and scroll bars..." | `Viewport`, `ScrollBar` | the same, message for message |
 | A scroll bar is drawn and heard as JUCE's in the theme | the same app test (each alone on a solid ground); the renders | `ScrollBar` | 0 pixels apart; every render identical |
 | A scroll bar held beside its thumb pages at once, again after 400 ms, every 40 ms, until let go; a dragged thumb moves by its share | core test "ui (0197, layer 4): a scroll bar held beside its thumb..." | `ScrollBar` | as JUCE's code |
+| A list is chosen from as JUCE's: rows set, keys (arrows, pages, Home, End, Shift, Return, Delete, Backspace, Command-A, a letter) one and several at a time, clicks (plain, Command, Shift, right-click on chosen and not, a double-click, chosen on letting go, toggling clicks), drags (its model asked for the same rows), the wheel, rows trimmed and grown, taller rows, an outline, scrolled to a row and half way, where a point is | app test "ui (0197, layer 4): Kalibre's own list is chosen from..." | `ListBox` | the same, message for message |
+| A list is heard as JUCE's: a table of its rows, each named, its tip, chosen, one or several, focus, press and toggle, its place; a screen reader's focus, toggle and press | the same app test | `ListBox` | the same |
+| A list is drawn as JUCE's in the theme: its rows (the model's), chosen, scrolled, its bar, its outline | the same app test (each alone on a solid ground); the renders (the browser's plug-ins, patches and sounds, the Plug-in Manager) | `ListBox` | 0 pixels apart; every render identical |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
 ## Measures

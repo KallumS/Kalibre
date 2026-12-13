@@ -45,24 +45,24 @@ public:
 
 private:
     Controller& c;
-    struct Maps : public juce::ListBoxModel
+    struct Maps : public theme::ListBoxModel
     {
         ArticulationManagerView& owner;
         explicit Maps (ArticulationManagerView& o) : owner (o) {}
         int getNumRows() override { return (int) owner.rows.size(); }
-        void paintListBoxItem (int row, juce::Graphics&, int w, int h, bool selected) override;
+        void paintListBoxItem (int row, Pen&, int w, int h, bool selected) override;
         void selectedRowsChanged (int) override { owner.chosenChanged(); }
-        juce::String getTooltipForRow (int row) override;
+        kf::String getTooltipForRow (int row) override;
     } mapsModel { *this };
-    struct Arts : public juce::ListBoxModel
+    struct Arts : public theme::ListBoxModel
     {
         ArticulationManagerView& owner;
         explicit Arts (ArticulationManagerView& o) : owner (o) {}
         int getNumRows() override;
-        void paintListBoxItem (int row, juce::Graphics&, int w, int h, bool selected) override;
+        void paintListBoxItem (int row, Pen&, int w, int h, bool selected) override;
         void selectedRowsChanged (int) override { owner.articulationsChosen(); }
     } artsModel { *this };
-    juce::ListBox maps, arts;
+    theme::ListBox maps, arts;
     theme::HouseButton importButton { juce::String::fromUTF8 ("Import\xe2\x80\xa6"), "Read Cubase expression maps (.expressionmap), Logic articulation sets (.plist) or Reaticulate banks (.reabank) into the library." };
     theme::HouseButton importFolderButton { juce::String::fromUTF8 ("Import Folder\xe2\x80\xa6"), "Read every map in a folder and the folders inside it, such as Art Conductor's. "
                                                                                                 "Each map keeps its folder, shown beside it and in the piano roll's menu." };

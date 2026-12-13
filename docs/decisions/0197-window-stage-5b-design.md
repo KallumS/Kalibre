@@ -312,3 +312,13 @@ for the music (0002). Only what makes it.
   settings, the drum machine's rows and JSFX's sliders scroll in them;
   JUCE parts inside (plug-ins' windows, the drum machine's rows) go in
   through `uikf::JuceChildren`. Left: the questions' lists (layer 5).
+- 13 December 2026, layer 4, lists: `kf::ui::ListBox`, JUCE's line for
+  line, held to JUCE's message for message, on every pixel and for a
+  screen reader (its rows as a table). The browser's plug-ins, patches,
+  presets and sounds, the library's folders, the keys, the Plug-in
+  Manager and the Articulation Manager's two lists use it. A row dragged
+  still travels by JUCE's DragAndDropContainer, its words handed over by
+  `Peer::startDrag`, until layer 6 makes dragging Kalibre's. The tip that
+  shows when the pointer rests (JUCE's TooltipWindow, a window of its own)
+  moves with the windows, in layer 6; the tips themselves are Kalibre's
+  views' already.

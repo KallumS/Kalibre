@@ -49,8 +49,8 @@ public:
     void showTab (Tab);
     Tab shownTab() const { return tab; }
     LibraryView& library() { return *sounds; }
-    juce::ListBox& pluginList() { return pluginBox; }   // tests
-    juce::ListBox& patchList() { return patchBox; }     // tests
+    theme::ListBox& pluginList() { return pluginBox; }   // tests
+    theme::ListBox& patchList() { return patchBox; }     // tests
     theme::HouseButton& lookAgainButton() { return readAgain; }   // tests
     // The players' patches read again (in the background): by Look Again, and the first time the
     // Patches tab is shown when none were kept. Those kept (Patches.json, 0187) are shown instead
@@ -101,17 +101,17 @@ private:
     struct PresetList;
     struct PatchList;
     std::unique_ptr<PatchList> patches;
-    juce::ListBox patchBox;
+    theme::ListBox patchBox;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // for the patches read in the background
     std::unique_ptr<PresetList> presets;
-    juce::ListBox presetBox;
+    theme::ListBox presetBox;
     std::unique_ptr<PluginList> plugins;
     std::unique_ptr<LibraryView> sounds;
     std::unique_ptr<juce::AudioDeviceSelectorComponent> audio;
     // Every performance core, or the audio thread alone (decision 0078).
     theme::HouseButton cores { "Use Every Core", "Play the tracks on all the " + juce::String (ui::words().computer) + "'s performance cores at once, not one after another. "
                                                   "Off: everything on one core, as before.", true };
-    juce::ListBox pluginBox;
+    theme::ListBox pluginBox;
     Tab tab = Tab::Plugins;
 
     void refreshPlugins();

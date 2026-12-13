@@ -232,6 +232,17 @@ public:
     virtual void dismissMenus() {}
     // What a screen reader says of the view's value changed (JUCE's valueChanged event).
     virtual void valueSaid() {}
+    // A list's chosen rows changed, or what's in it (JUCE's rowSelectionChanged
+    // and structureChanged events).
+    virtual void rowsChosenSaid() {}
+    virtual void structureSaid() {}
+    // A drag begun from the view, carrying words, its picture these children's
+    // (a list's rows) as JUCE's ListBox makes it, held at grabbedAt (in the
+    // view). JUCE's DragAndDropContainer carries it until layer 6.
+    virtual void startDrag (const String& description, const std::vector<const View*>& pictured, draw::Point grabbedAt)
+    {
+        (void) description; (void) pictured; (void) grabbedAt;
+    }
 };
 
 class View
@@ -308,7 +319,10 @@ public:
     const String& help() const { return more; }
     // The tip shown when the pointer rests on it (JUCE's tooltip; its own, not its children's).
     void setTooltip (const String& t) { tip = t; }
-    const String& getTooltip() const { return tip; }
+    virtual String getTooltip() const { return tip; }
+    // The name and tip a screen reader says now (a list's row asks its list each time).
+    virtual String heardTitle() const { return name; }
+    virtual String heardHelp() const { return more; }
 
     // Heavy to draw (a piano roll full of notes, the meters): drawn on the graphics
     // card when that's quicker than by the processor (0196). What carries it decides.
@@ -368,6 +382,20 @@ public:
     virtual bool toggle() { return false; }
     // What a screen reader's "press" does (a button's click); false if nothing.
     virtual bool activate() { return false; }
+    // A list, as a screen reader finds its rows (JUCE's table interface): how
+    // many (-1: not a list), a row's view while it's on screen, a view's row,
+    // and a row scrolled to.
+    virtual int listRowCount() const { return -1; }
+    virtual View* listRowView (int) const { return nullptr; }
+    virtual int listRowOf (const View&) const { return -1; }
+    virtual void showListRow (int) {}
+    // One of a list's rows: -1 not one; 0 can be chosen, 1 chosen; whether
+    // several can be; not heard at all (a spare row past the end); what a
+    // screen reader's "focus" does (chooses it).
+    virtual int chosenState() const { return -1; }
+    virtual bool choosesSeveral() const { return false; }
+    virtual bool unheard() const { return false; }
+    virtual bool focusAction() { return false; }
 
     // Whether a point (in its own place) is part of it, for the mouse.
     virtual bool hitTest (draw::Point p) const { return p.x >= 0 && p.y >= 0 && p.x < box.w && p.y < box.h; }

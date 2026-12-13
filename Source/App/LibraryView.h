@@ -33,7 +33,7 @@ namespace kal
 {
 
 // A favourite's star, filled when it is one: the Sounds tab's, the Plug-ins and Patches tabs' too (0185).
-void drawFavouriteStar (juce::Graphics&, juce::Rectangle<float>, bool on);
+void drawFavouriteStar (Pen&, juce::Rectangle<float>, bool on);
 
 // Kalibre's own view (kf::ui, 0197, layer 2); its list and buttons JUCE's until layer 4.
 class LibraryView : public kf::ui::View, private kf::Timer
@@ -66,7 +66,7 @@ public:
 
     // What's shown, and doing what a click or a key does (also for tests).
     const std::vector<library::Row>& shown() const { return rows; }
-    juce::ListBox& list() { return listBox; }
+    theme::ListBox& list() { return listBox; }
     theme::HouseButton& autoPlayToggle() { return autoPlayButton; }
     void refreshRows();
     // Chooses the row's sound and, with Auto-Play on (or `play`), plays it.
@@ -112,8 +112,8 @@ private:
     struct List;
     std::unique_ptr<Strip> strip;
     std::unique_ptr<Model> model;
-    std::unique_ptr<juce::ListBox> listPtr;
-    juce::ListBox& listBox;
+    std::unique_ptr<theme::ListBox> listPtr;
+    theme::ListBox& listBox;
 
     double songBpm() const;
     void orderMenu();
@@ -121,7 +121,7 @@ private:
     void folderMenu (int row);
     void timerCallback() override;
     juce::String status() const;
-    std::unique_ptr<juce::ListBox> makeList();
+    std::unique_ptr<theme::ListBox> makeList();
     friend struct Model;
     friend struct List;
     uikf::JuceChildren jucePart { *this };

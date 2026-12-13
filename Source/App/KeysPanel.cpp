@@ -32,7 +32,7 @@ void KeysPanel::refresh()
     repaint();
 }
 
-void KeysPanel::paintListBoxItem (int row, Graphics& g, int w, int h, bool selected)
+void KeysPanel::paintListBoxItem (int row, Pen& g, int w, int h, bool selected)
 {
     if (row < 0 || row >= (int) keys.all().size()) return;
     const auto& c = keys.all()[(size_t) row];
@@ -45,7 +45,7 @@ void KeysPanel::paintListBoxItem (int row, Graphics& g, int w, int h, bool selec
     g.drawText (key.isEmpty() ? ui::u8 ("\xe2\x80\x94") : toJuce (key), w - 88, 0, 80, h, Justification::centredRight, false);
 }
 
-void KeysPanel::listBoxItemClicked (int row, const MouseEvent&)
+void KeysPanel::listBoxItemClicked (int row, const uikf::Event&)
 {
     capturing = row;
     grabKeyboardFocus();

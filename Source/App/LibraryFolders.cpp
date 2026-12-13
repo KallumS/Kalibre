@@ -44,7 +44,7 @@ void LibraryFoldersView::remove (int row)
 
 int LibraryFoldersView::getNumRows() { return (int) library.settings().folders.size(); }
 
-void LibraryFoldersView::paintListBoxItem (int row, Graphics& g, int w, int h, bool selected)
+void LibraryFoldersView::paintListBoxItem (int row, Pen& g, int w, int h, bool selected)
 {
     const auto& folders = library.settings().folders;
     if (row < 0 || row >= (int) folders.size()) return;

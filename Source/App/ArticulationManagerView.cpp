@@ -227,7 +227,7 @@ void ArticulationManagerView::chosenChanged()
     repaint (infoArea.getX(), infoArea.getY(), infoArea.getWidth(), infoArea.getHeight());
 }
 
-void ArticulationManagerView::Maps::paintListBoxItem (int row, Graphics& g, int w, int h, bool selected)
+void ArticulationManagerView::Maps::paintListBoxItem (int row, Pen& g, int w, int h, bool selected)
 {
     if (row < 0 || row >= (int) owner.rows.size()) return;
     const auto& r = owner.rows[(size_t) row];
@@ -261,7 +261,7 @@ void ArticulationManagerView::Maps::paintListBoxItem (int row, Graphics& g, int 
     }
 }
 
-juce::String ArticulationManagerView::Maps::getTooltipForRow (int row)
+kf::String ArticulationManagerView::Maps::getTooltipForRow (int row)
 {
     if (row < 0 || row >= (int) owner.rows.size()) return {};
     const auto& m = owner.rows[(size_t) row].map;
@@ -274,7 +274,7 @@ int ArticulationManagerView::Arts::getNumRows()
     return r ? (int) r->map.articulations.size() : 0;
 }
 
-void ArticulationManagerView::Arts::paintListBoxItem (int row, Graphics& g, int w, int h, bool selected)
+void ArticulationManagerView::Arts::paintListBoxItem (int row, Pen& g, int w, int h, bool selected)
 {
     auto* r = owner.chosenRow();
     if (! r || row < 0 || row >= (int) r->map.articulations.size()) return;

@@ -183,6 +183,9 @@ private:
     void showMenu (const kf::ui::Menu&, const kf::ui::MenuShape&, std::function<void (int)>) override;
     void dismissMenus() override;
     void valueSaid() override;
+    void rowsChosenSaid() override;
+    void structureSaid() override;
+    void startDrag (const kf::String&, const std::vector<const kf::ui::View*>&, kf::draw::Point grabbedAt) override;
     std::unique_ptr<juce::VBlankAttachment> vblank;
     // A box typed into (a slider's value): JUCE's Label's own editor until layer 5.
     struct TypingBox;

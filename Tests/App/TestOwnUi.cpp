@@ -1839,3 +1839,290 @@ TEST ("ui (0197, layer 4): Kalibre's own scroll view and scroll bars scroll by t
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+namespace
+{
+// What both lists show: rows of words, drawn the same through JUCE's Graphics and Kalibre's Pen.
+struct ListData
+{
+    int rows = 40;
+    StringArray* log = nullptr;
+    template <typename G> static void paintRow (G& g, int row, int w, int h, bool selected)
+    {
+        g.fillAll (selected ? theme::accent : ((row % 2) != 0 ? theme::raised : theme::sunken));
+        g.setColour (selected ? theme::ground : theme::text);
+        g.setFont (Font (FontOptions (14.0f)));
+        g.drawText ("Row number " + String (row), 6, 0, w - 12, h, Justification::centredLeft, true);
+    }
+    static String rowsOf (const SparseSet<int>& s)
+    {
+        String out;
+        for (int i = 0; i < s.getNumRanges(); ++i) out << s.getRange (i).getStart() << "-" << s.getRange (i).getEnd() << " ";
+        return out.trim();
+    }
+};
+
+struct JuceListModel : ListBoxModel, ListData
+{
+    int getNumRows() override { return rows; }
+    void paintListBoxItem (int row, Graphics& g, int w, int h, bool s) override { paintRow (g, row, w, h, s); }
+    void listBoxItemClicked (int row, const MouseEvent& e) override { log->add ("clicked " + String (row) + " at " + e.getPosition().toString()); }
+    void listBoxItemDoubleClicked (int row, const MouseEvent&) override { log->add ("double-clicked " + String (row)); }
+    void selectedRowsChanged (int last) override { log->add ("chosen, last " + String (last)); }
+    void deleteKeyPressed (int row) override { log->add ("delete " + String (row)); }
+    void returnKeyPressed (int row) override { log->add ("return " + String (row)); }
+    void listWasScrolled() override { log->add ("scrolled"); }
+    var getDragSourceDescription (const SparseSet<int>& r) override { log->add ("drag? " + rowsOf (r)); return {}; }
+    String getTooltipForRow (int row) override { return row == 2 ? "The second's tip" : String(); }
+    String getNameForRow (int row) override { return row == 1 ? String ("Called one") : ListBoxModel::getNameForRow (row); }
+};
+
+struct OwnListModel : theme::ListBoxModel, ListData
+{
+    int getNumRows() override { return rows; }
+    void paintListBoxItem (int row, Pen& g, int w, int h, bool s) override { paintRow (g, row, w, h, s); }
+    void listBoxItemClicked (int row, const uikf::Event& e) override { log->add ("clicked " + String (row) + " at " + e.getPosition().toString()); }
+    void listBoxItemDoubleClicked (int row, const uikf::Event&) override { log->add ("double-clicked " + String (row)); }
+    void selectedRowsChanged (int last) override { log->add ("chosen, last " + String (last)); }
+    void deleteKeyPressed (int row) override { log->add ("delete " + String (row)); }
+    void returnKeyPressed (int row) override { log->add ("return " + String (row)); }
+    void listWasScrolled() override { log->add ("scrolled"); }
+    var getDragSourceDescription (const SparseSet<int>& r) override { log->add ("drag? " + rowsOf (r)); return {}; }
+    kf::String getTooltipForRow (int row) override { return row == 2 ? kf::String ("The second's tip") : kf::String(); }
+    kf::String getNameForRow (int row) override { return row == 1 ? kf::String ("Called one") : kf::ui::ListBoxModel::getNameForRow (row); }
+};
+
+struct ListRig
+{
+    SolidGround holder;
+    ListBox juce { "Sounds" };
+    JuceListModel juceModel;
+    kf::ui::View ownParent;
+    theme::ListBox own { "Sounds" };
+    OwnListModel ownModel;
+    std::unique_ptr<uikf::JuceView> ownCarrier;
+    StringArray juceSaid, ownSaid;
+    Rectangle<int> place { 10, 10, 220, 200 };
+
+    ListRig()
+    {
+        holder.setBounds (0, 0, 500, 400);
+        holder.addToDesktop (0);
+        holder.setVisible (true);
+        juceModel.log = &juceSaid;
+        ownModel.log = &ownSaid;
+        juce.setModel (&juceModel);
+        own.setModel (&ownModel);
+        holder.addAndMakeVisible (juce);
+        juce.setBounds (place);
+        ownParent.setBounds ({ 0, 0, 500, 400 });
+        own.setVisible (true);
+        ownParent.add (own);
+        own.setBounds (place);
+        ownCarrier = std::make_unique<uikf::JuceView> (ownParent);
+        holder.addAndMakeVisible (*ownCarrier);
+        ownCarrier->toBack();
+        settle();
+        juceSaid.clear(); ownSaid.clear();
+    }
+    ~ListRig() { juce.setModel (nullptr); own.setModel (nullptr); holder.removeFromDesktop(); }
+    void settle (int ms = 80) { MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+    Component& ownComp() { return *uikf::componentOf (own); }
+    void both (const String& what, std::function<void (ListBox&)> j, std::function<void (theme::ListBox&)> o)
+    {
+        juceSaid.add (what); ownSaid.add (what);
+        j (juce); o (own);
+        settle();
+        state();
+    }
+    void state()
+    {
+        juceSaid.add ("  " + ListData::rowsOf (juce.getSelectedRows()) + " last " + String (juce.getLastRowSelected()) + " row0 " + String (juce.getSelectedRow())
+                      + " at " + String (juce.getViewport()->getViewPositionY()) + (juce.getVerticalScrollBar().isVisible() ? " bar" : "")
+                      + " width " + String (juce.getVisibleRowWidth()) + " on screen " + String (juce.getNumRowsOnScreen()));
+        ownSaid.add ("  " + ListData::rowsOf (own.getSelectedRows()) + " last " + String (own.getLastRowSelected()) + " row0 " + String (own.getSelectedRow())
+                     + " at " + String (own.getViewport().getViewPositionY()) + (own.getVerticalScrollBar().isVisible() ? " bar" : "")
+                     + " width " + String (own.getVisibleRowWidth()) + " on screen " + String (own.getNumRowsOnScreen()));
+    }
+    void key (KeyPress k)
+    {
+        both ("key " + k.getTextDescription(), [&] (ListBox& l) { juceSaid.add (l.keyPressed (k) ? "  used" : "  not used"); },
+              [&] (theme::ListBox& l) { ownSaid.add (l.keyPressed (k) ? "  used" : "  not used"); });
+    }
+    // Pressed on a row at a point in the list, let go there (or dragged to another, or a double-click).
+    void click (Point<int> at, ModifierKeys mods, Point<int> dragTo = {}, bool twice = false)
+    {
+        auto send = [&] (Component& list)
+        {
+            auto* hit = list.getComponentAt (at);
+            if (hit == nullptr) return;
+            const auto local = hit->getLocalPoint (&list, at).toFloat();
+            const auto to = dragTo.isOrigin() ? local : hit->getLocalPoint (&list, dragTo).toFloat();
+            auto ev = [&] (Point<float> p, ModifierKeys m, bool moved, int clicks)
+            {
+                return MouseEvent (Desktop::getInstance().getMainMouseSource(), p, m, MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f,
+                                   hit, hit, Time (4000000), local, Time (4000000), clicks, moved);
+            };
+            const auto down = mods.withFlags (mods.isPopupMenu() ? 0 : ModifierKeys::leftButtonModifier);
+            hit->mouseDown (ev (local, down, false, 1));
+            if (! dragTo.isOrigin()) hit->mouseDrag (ev (to, down, true, 1));
+            hit->mouseUp (ev (to, mods.withoutMouseButtons(), ! dragTo.isOrigin(), 1));
+            if (twice)
+            {
+                hit->mouseDown (ev (local, down, false, 2));
+                hit->mouseUp (ev (local, mods.withoutMouseButtons(), false, 2));
+                hit->mouseDoubleClick (ev (local, mods.withoutMouseButtons(), false, 2));
+            }
+        };
+        both ("click " + at.toString() + " mods " + String (mods.getRawFlags()) + (dragTo.isOrigin() ? "" : " to " + dragTo.toString()) + (twice ? " twice" : ""),
+              [&] (ListBox&) { send (juce); }, [&] (theme::ListBox&) { send (ownComp()); });
+    }
+    void wheel (float dy)
+    {
+        MouseWheelDetails w;
+        w.deltaX = 0.0f; w.deltaY = dy; w.isReversed = false; w.isSmooth = false; w.isInertial = false;
+        auto send = [&] (Component& list)
+        {
+            auto* hit = list.getComponentAt (Point<int> (40, 40));
+            const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 40.0f, 40.0f }, ModifierKeys(), MouseInputSource::defaultPressure,
+                                0.0f, 0.0f, 0.0f, 0.0f, hit, hit, Time (5000000), { 40.0f, 40.0f }, Time (5000000), 0, false);
+            hit->mouseWheelMove (e, w);
+        };
+        both ("wheel " + String (dy), [&] (ListBox&) { send (juce); }, [&] (theme::ListBox&) { send (ownComp()); });
+    }
+    static String heard (Component& list)
+    {
+        auto* h = list.getAccessibilityHandler();
+        if (h == nullptr) return "nothing";
+        String out = String ((int) h->getRole()) + " " + h->getTitle();
+        if (auto* t = h->getTableInterface())
+        {
+            out << " rows " << t->getNumRows() << " columns " << t->getNumColumns();
+            for (int r = 0; r < t->getNumRows(); ++r)
+                if (auto* rh = t->getRowHandler (r))
+                {
+                    const auto s = rh->getCurrentState();
+                    const auto& a = rh->getActions();
+                    const auto span = t->getRowSpan (*rh);
+                    auto* cell = rh->getCellInterface();
+                    out << " | " << r << ": " << (int) rh->getRole() << " " << rh->getTitle() << " / " << rh->getHelp()
+                        << (s.isIgnored() ? " ignored" : "") << (s.isSelectable() ? " selectable" : "") << (s.isMultiSelectable() ? " several" : "")
+                        << (s.isSelected() ? " selected" : "") << (s.isAccessibleOffscreen() ? " offscreen" : "")
+                        << (a.contains (AccessibilityActionType::focus) ? " focus" : "") << (a.contains (AccessibilityActionType::press) ? " press" : "")
+                        << (a.contains (AccessibilityActionType::toggle) ? " toggle" : "")
+                        << " span " << (span.hasValue() ? String (span->begin) + "+" + String (span->num) : String ("none"))
+                        << (cell != nullptr && cell->getTableHandler() == h ? " in it" : " not in it");
+                }
+        }
+        return out;
+    }
+    int pixelsApart()
+    {
+        Component::unfocusAllComponents();
+        ownCarrier->setVisible (false);
+        const auto pj = holder.createComponentSnapshot (place, true, 1.0f);
+        ownCarrier->setVisible (true);
+        juce.setVisible (false);
+        const auto po = holder.createComponentSnapshot (place, true, 1.0f);
+        juce.setVisible (true);
+        int differ = 0;
+        for (int y = 0; y < pj.getHeight(); ++y)
+            for (int x = 0; x < pj.getWidth(); ++x)
+                if (pj.getPixelAt (x, y) != po.getPixelAt (x, y)) ++differ;
+        return differ;
+    }
+};
+} // namespace
+
+TEST ("ui (0197, layer 4): Kalibre's own list is chosen from by clicks, keys and a screen reader, scrolled and drawn as JUCE's, its model told the same")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        ListRig r;
+        r.state();
+        CHECK_EQ (r.pixelsApart(), 0);
+        r.both ("select 3", [] (ListBox& l) { l.selectRow (3); }, [] (theme::ListBox& l) { l.selectRow (3); });
+        r.both ("select 15", [] (ListBox& l) { l.selectRow (15); }, [] (theme::ListBox& l) { l.selectRow (15); });
+        r.both ("select 0 unscrolled", [] (ListBox& l) { l.selectRow (0, true); }, [] (theme::ListBox& l) { l.selectRow (0, true); });
+        CHECK_EQ (r.pixelsApart(), 0);
+        for (auto k : { KeyPress (KeyPress::downKey), KeyPress (KeyPress::downKey), KeyPress (KeyPress::pageDownKey), KeyPress (KeyPress::endKey),
+                        KeyPress (KeyPress::homeKey), KeyPress (KeyPress::upKey), KeyPress (KeyPress::downKey, ModifierKeys::shiftModifier, 0),
+                        KeyPress (KeyPress::returnKey), KeyPress (KeyPress::deleteKey), KeyPress (KeyPress::backspaceKey),
+                        KeyPress ('a', ModifierKeys::commandModifier, 0), KeyPress ('x') })
+            r.key (k);
+        r.both ("several", [] (ListBox& l) { l.setMultipleSelectionEnabled (true); }, [] (theme::ListBox& l) { l.setMultipleSelectionEnabled (true); });
+        for (auto k : { KeyPress (KeyPress::downKey, ModifierKeys::shiftModifier, 0), KeyPress (KeyPress::downKey, ModifierKeys::shiftModifier, 0),
+                        KeyPress (KeyPress::pageDownKey, ModifierKeys::shiftModifier, 0), KeyPress (KeyPress::upKey, ModifierKeys::shiftModifier, 0),
+                        KeyPress ('a', ModifierKeys::commandModifier, 0), KeyPress (KeyPress::upKey), KeyPress (KeyPress::homeKey, ModifierKeys::shiftModifier, 0) })
+            r.key (k);
+        CHECK_EQ (r.pixelsApart(), 0);
+        r.both ("top", [] (ListBox& l) { l.selectRow (0); }, [] (theme::ListBox& l) { l.selectRow (0); });
+        const ModifierKeys none, cmd (ModifierKeys::commandModifier), shift (ModifierKeys::shiftModifier), right (ModifierKeys::rightButtonModifier);
+        r.click ({ 40, 30 }, none);
+        r.click ({ 40, 75 }, cmd);
+        r.click ({ 40, 140 }, shift);
+        r.click ({ 40, 140 }, right);
+        r.click ({ 40, 185 }, right);
+        r.click ({ 40, 75 }, none);            // on one chosen among several: chosen alone on letting go
+        r.click ({ 40, 52 }, none, {}, true);  // a double-click
+        r.click ({ 40, 52 }, none, { 40, 120 });   // dragged: its model asked for words
+        r.click ({ 40, 120 }, none, { 40, 160 });  // one not chosen, dragged
+        CHECK_EQ (r.pixelsApart(), 0);
+        for (float dy : { -0.25f, -1.0f, -3.0f, 0.5f, 10.0f })
+            r.wheel (dy);
+        r.both ("toggling clicks", [] (ListBox& l) { l.setClickingTogglesRowSelection (true); }, [] (theme::ListBox& l) { l.setClickingTogglesRowSelection (true); });
+        r.click ({ 40, 30 }, none);
+        r.click ({ 40, 30 }, none);
+        r.both ("chosen on letting go", [] (ListBox& l) { l.setClickingTogglesRowSelection (false); l.setRowSelectedOnMouseDown (false); },
+                [] (theme::ListBox& l) { l.setClickingTogglesRowSelection (false); l.setRowSelectedOnMouseDown (false); });
+        r.click ({ 40, 52 }, none);
+        r.click ({ 40, 96 }, none, { 40, 140 });
+        r.both ("several chosen", [] (ListBox& l) { SparseSet<int> s; s.addRange ({ 2, 5 }); s.addRange ({ 30, 33 }); l.setSelectedRows (s); },
+                [] (theme::ListBox& l) { SparseSet<int> s; s.addRange ({ 2, 5 }); s.addRange ({ 30, 33 }); l.setSelectedRows (s); });
+        r.both ("fewer rows", [&] (ListBox& l) { r.juceModel.rows = 4; l.updateContent(); }, [&] (theme::ListBox& l) { r.ownModel.rows = 4; l.updateContent(); });
+        CHECK_EQ (r.pixelsApart(), 0);
+        CHECK_EQ (ListRig::heard (r.ownComp()), ListRig::heard (r.juce));
+        r.both ("many rows, taller, outlined", [&] (ListBox& l) { r.juceModel.rows = 300; l.updateContent(); l.setRowHeight (30); l.setOutlineThickness (2); },
+                [&] (theme::ListBox& l) { r.ownModel.rows = 300; l.updateContent(); l.setRowHeight (30); l.setOutlineThickness (2); });
+        CHECK_EQ (r.pixelsApart(), 0);
+        r.both ("150 in sight", [] (ListBox& l) { l.scrollToEnsureRowIsOnscreen (150); }, [] (theme::ListBox& l) { l.scrollToEnsureRowIsOnscreen (150); });
+        r.both ("half way", [] (ListBox& l) { l.setVerticalPosition (0.5); }, [] (theme::ListBox& l) { l.setVerticalPosition (0.5); });
+        r.juceSaid.add ("where " + String (r.juce.getVerticalPosition(), 4) + " " + String (r.juce.getRowContainingPosition (30, 100)) + " "
+                        + String (r.juce.getInsertionIndexForPosition (30, 100)) + " " + r.juce.getRowPosition (150, true).toString());
+        const auto rp = r.own.getRowPosition (150, true);
+        r.ownSaid.add ("where " + String (r.own.getVerticalPosition(), 4) + " " + String (r.own.getRowContainingPosition (30, 100)) + " "
+                       + String (r.own.getInsertionIndexForPosition (30, 100)) + " " + Rectangle<int> ((int) rp.x, (int) rp.y, (int) rp.w, (int) rp.h).toString());
+        CHECK_EQ (r.pixelsApart(), 0);
+        CHECK_EQ (ListRig::heard (r.ownComp()), ListRig::heard (r.juce));
+        // A screen reader's actions on a row in sight: focus chooses it, toggle flips it, press is Return.
+        auto act = [&] (AccessibilityActionType a, const String& what)
+        {
+            r.both (what, [&] (ListBox& l)
+                    {
+                        auto* t = l.getAccessibilityHandler()->getTableInterface();
+                        if (auto* h = t->getRowHandler (155)) h->getActions().invoke (a);
+                    },
+                    [&] (theme::ListBox&)
+                    {
+                        auto* t = r.ownComp().getAccessibilityHandler()->getTableInterface();
+                        if (auto* h = t->getRowHandler (155)) h->getActions().invoke (a);
+                    });
+        };
+        act (AccessibilityActionType::focus, "heard: focus 155");
+        act (AccessibilityActionType::toggle, "heard: toggle 155");
+        act (AccessibilityActionType::toggle, "heard: toggle 155 again");
+        act (AccessibilityActionType::press, "heard: press 155");
+        CHECK_EQ (ListRig::heard (r.ownComp()), ListRig::heard (r.juce));
+        CHECK_EQ (r.ownSaid.joinIntoString (" | "), r.juceSaid.joinIntoString (" | "));
+        if (r.ownSaid != r.juceSaid)
+            for (int i = 0; i < jmax (r.ownSaid.size(), r.juceSaid.size()); ++i)
+                if (r.ownSaid[i] != r.juceSaid[i])
+                {
+                    for (int j = jmax (0, i - 3); j < jmin (i + 5, jmax (r.ownSaid.size(), r.juceSaid.size())); ++j)
+                        std::printf ("    %d: JUCE's %s\n       Kalibre's %s\n", j, r.juceSaid[j].toRawUTF8(), r.ownSaid[j].toRawUTF8());
+                    break;
+                }
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}

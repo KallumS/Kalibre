@@ -848,7 +848,7 @@ TEST ("browser: plug-ins under MIDI Effects, Instruments and Audio Effects; righ
         if (! browser) return;
         auto* model = browser->pluginList().getListBoxModel();
         StringArray rows;
-        for (int i = 0; i < model->getNumRows(); ++i) rows.add (model->getNameForRow (i));
+        for (int i = 0; i < model->getNumRows(); ++i) rows.add (String::fromUTF8 (model->getNameForRow (i).toRawUTF8()));
         // Instruments before Audio Effects, each A to Z under its heading.
         // Instruments (Kalibre's own among them) before Audio Effects, each A to Z under its heading.
         const int inst = rows.indexOf ("Instruments"), fx = rows.indexOf ("Audio Effects");

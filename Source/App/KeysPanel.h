@@ -16,7 +16,7 @@ namespace kal
 {
 
 // Kalibre's own view (kf::ui, 0197, layer 2); its list and buttons JUCE's until layer 4.
-class KeysPanel : public kf::ui::View, private juce::ListBoxModel
+class KeysPanel : public kf::ui::View, private theme::ListBoxModel
 {
 public:
     KeysPanel (Keys&);
@@ -27,15 +27,15 @@ public:
 
 private:
     Keys& keys;
-    juce::ListBox list;
+    theme::ListBox list;
     theme::HouseButton resetOne { "Default Key", "Give the chosen command its usual key back." };
     theme::HouseButton resetAll { "All Defaults", "Every command back to its usual key." };
     int capturing = -1;
     uikf::JuceChildren jucePart { *this };
 
     int getNumRows() override { return (int) keys.all().size(); }
-    void paintListBoxItem (int row, juce::Graphics&, int w, int h, bool selected) override;
-    void listBoxItemClicked (int row, const juce::MouseEvent&) override;
+    void paintListBoxItem (int row, Pen&, int w, int h, bool selected) override;
+    void listBoxItemClicked (int row, const uikf::Event&) override;
 };
 
 } // namespace kal

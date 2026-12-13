@@ -505,9 +505,9 @@ void LookAndFeel::useThemeColours()
     setColour (juce::Slider::textBoxOutlineColourId, rule);
     setColour (juce::Slider::rotarySliderFillColourId, control);
     setColour (juce::Slider::rotarySliderOutlineColourId, rule);
-    setColour (ListBox::backgroundColourId, sunken);
-    setColour (ListBox::outlineColourId, rule);
-    setColour (ListBox::textColourId, text);
+    setColour (juce::ListBox::backgroundColourId, sunken);
+    setColour (juce::ListBox::outlineColourId, rule);
+    setColour (juce::ListBox::textColourId, text);
     setColour (TreeView::backgroundColourId, sunken);
     setColour (TreeView::selectedItemBackgroundColourId, rule);
     setColour (TableHeaderComponent::backgroundColourId, raised);
@@ -905,6 +905,42 @@ void LookAndFeel::drawLabel (kf::draw::Canvas& c, const kf::ui::Label& l)
     g.setColour ((l.getOutlineColour() ? Colour (l.getOutlineColour()->argb) : Colours::transparentBlack).withMultipliedAlpha (alpha));
     g.drawRect (bounds);
 }
+
+// A list's ground and outline, the theme's (read when drawn: themes change them).
+kf::draw::Colour LookAndFeel::listBackground() { return kf::draw::Colour (sunken.getARGB()); }
+kf::draw::Colour LookAndFeel::listOutline() { return kf::draw::Colour (rule.getARGB()); }
+
+void ListBoxModel::paintListBoxItem (int row, kf::draw::Canvas& c, int w, int h, bool s)
+{
+    Pen g (c);
+    paintListBoxItem (row, g, w, h, s);
+}
+void ListBoxModel::listBoxItemClicked (int row, const kf::ui::Mouse& m) { listBoxItemClicked (row, uikf::Event (m)); }
+void ListBoxModel::listBoxItemDoubleClicked (int row, const kf::ui::Mouse& m) { listBoxItemDoubleClicked (row, uikf::Event (m)); }
+
+static juce::SparseSet<int> toJuce (const kf::ui::RowSet& r)
+{
+    juce::SparseSet<int> s;
+    for (auto& run : r.ranges()) s.addRange ({ run.first, run.second });
+    return s;
+}
+
+kf::String ListBoxModel::getDragSourceDescription (const kf::ui::RowSet& r)
+{
+    const auto v = getDragSourceDescription (toJuce (r));
+    return v.isString() ? kf::String (v.toString().toStdString()) : kf::String();
+}
+
+bool ListBox::keyPressed (const juce::KeyPress& k) { return keyPressed (uikf::toKf (k)); }
+
+void ListBox::setSelectedRows (const juce::SparseSet<int>& s, juce::NotificationType n)
+{
+    kf::ui::RowSet r;
+    for (int i = 0; i < s.getNumRanges(); ++i) r.addRange (s.getRange (i).getStart(), s.getRange (i).getEnd());
+    kf::ui::ListBox::setSelectedRows (r, n != juce::dontSendNotification);
+}
+
+juce::SparseSet<int> ListBox::getSelectedRows() const { return toJuce (kf::ui::ListBox::getSelectedRows()); }
 
 // A scroll bar as drawScrollbar drew JUCE's, above.
 void LookAndFeel::drawScrollbar (kf::draw::Canvas& c, const kf::ui::ScrollBar&, kf::draw::Rect a, bool vertical,

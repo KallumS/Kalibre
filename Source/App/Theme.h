@@ -48,7 +48,7 @@ inline juce::String number (double v, int places)
 } // namespace kal::ui
 
 namespace kal { class Pen; }
-namespace kal::uikf { class JuceView; }
+namespace kal::uikf { class JuceView; struct Event; }
 
 namespace kal::theme
 {
@@ -201,6 +201,8 @@ public:
     void drawLabel (kf::draw::Canvas&, const kf::ui::Label&) override;
     void drawScrollbar (kf::draw::Canvas&, const kf::ui::ScrollBar&, kf::draw::Rect, bool vertical, int thumbStart, int thumbSize, bool over, bool down) override;
     int defaultScrollbarWidth() override { return 8; }   // JUCE's LookAndFeel_V4's
+    kf::draw::Colour listBackground() override;
+    kf::draw::Colour listOutline() override;
     void useThemeColours();   // the theme's colours for everything JUCE draws (0132)
 
     juce::Font getTextButtonFont (juce::TextButton&, int) override;
@@ -386,6 +388,37 @@ public:
     void setRangeLimits (double lo, double hi, juce::NotificationType n = juce::sendNotificationAsync) { kf::ui::ScrollBar::setRangeLimits (lo, hi, notifyOf (n)); }
     bool setCurrentRange (double start, double size, juce::NotificationType n = juce::sendNotificationAsync) { return kf::ui::ScrollBar::setCurrentRange (start, size, notifyOf (n)); }
     void setCurrentRangeStart (double s, juce::NotificationType n = juce::sendNotificationAsync) { kf::ui::ScrollBar::setCurrentRangeStart (s, notifyOf (n)); }
+};
+
+// A list, Kalibre's own (kf::ui::ListBox, 0197 layer 4), with JUCE's names:
+// its model draws with a Pen, hears clicks as JUCE's MouseEvent's names, and
+// gives a drag JUCE's var and SparseSet.
+class ListBoxModel : public kf::ui::ListBoxModel
+{
+public:
+    virtual void paintListBoxItem (int row, Pen&, int width, int height, bool selected) = 0;
+    virtual void listBoxItemClicked (int, const uikf::Event&) {}
+    virtual void listBoxItemDoubleClicked (int, const uikf::Event&) {}
+    virtual juce::var getDragSourceDescription (const juce::SparseSet<int>&) { return {}; }
+
+    void paintListBoxItem (int, kf::draw::Canvas&, int, int, bool) final;
+    void listBoxItemClicked (int, const kf::ui::Mouse&) final;
+    void listBoxItemDoubleClicked (int, const kf::ui::Mouse&) final;
+    kf::String getDragSourceDescription (const kf::ui::RowSet&) final;
+};
+
+class ListBox : public JuceNamed<kf::ui::ListBox>
+{
+public:
+    explicit ListBox (const juce::String& name = {}, ListBoxModel* m = nullptr) : JuceNamed (kf::String (name.toStdString()), m) {}
+    using kf::ui::ListBox::keyPressed;
+    bool keyPressed (const juce::KeyPress&);
+    using kf::ui::ListBox::setSelectedRows;
+    void setSelectedRows (const juce::SparseSet<int>&, juce::NotificationType = juce::sendNotification);
+    juce::SparseSet<int> getSelectedRows() const;
+    using kf::ui::ListBox::selectRangeOfRows;
+    void setTitle (const juce::String& t) { describe (kf::ui::Role::list, kf::String (t.toStdString())); }
+    ListBoxModel* getListBoxModel() const { return dynamic_cast<ListBoxModel*> (kf::ui::ListBox::getListBoxModel()); }
 };
 
 class Viewport : public JuceNamed<kf::ui::Viewport>

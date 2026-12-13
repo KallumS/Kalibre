@@ -286,8 +286,53 @@ struct SpokenValue : AccessibilityTextValueInterface
     JuceView& carrier;
 };
 
+// A list's rows for a screen reader (JUCE's ListBox's TableInterface).
+struct RowsTable : AccessibilityTableInterface
+{
+    explicit RowsTable (JuceView& c) : carrier (c) {}
+    int getNumRows() const override { return std::max (0, carrier.view.listRowCount()); }
+    int getNumColumns() const override { return 1; }
+    const AccessibilityHandler* getHeaderHandler() const override { return nullptr; }
+    const AccessibilityHandler* getRowHandler (int row) const override
+    {
+        if (auto* v = carrier.view.listRowView (row))
+            if (auto* comp = componentOf (*v)) return comp->getAccessibilityHandler();
+        return nullptr;
+    }
+    const AccessibilityHandler* getCellHandler (int, int) const override { return nullptr; }
+    Optional<Span> getRowSpan (const AccessibilityHandler& h) const override
+    {
+        if (auto* jv = dynamic_cast<const JuceView*> (&h.getComponent()))
+            if (const int row = carrier.view.listRowOf (jv->view); row != -1) return Span { row, 1 };
+        return nullopt;
+    }
+    Optional<Span> getColumnSpan (const AccessibilityHandler&) const override { return Span { 0, 1 }; }
+    void showCell (const AccessibilityHandler& h) const override
+    {
+        if (const auto row = getRowSpan (h)) carrier.view.showListRow (row->begin);
+    }
+    JuceView& carrier;
+};
+
+// One of a list's rows, its list found above it (JUCE's RowCellInterface).
+struct RowCell : AccessibilityCellInterface
+{
+    explicit RowCell (JuceView& c) : carrier (c) {}
+    int getDisclosureLevel() const override { return 0; }
+    const AccessibilityHandler* getTableHandler() const override
+    {
+        for (auto* p = carrier.getParentComponent(); p != nullptr; p = p->getParentComponent())
+            if (auto* jv = dynamic_cast<JuceView*> (p); jv != nullptr && jv->view.listRowCount() >= 0)
+                return jv->getAccessibilityHandler();
+        return nullptr;
+    }
+    JuceView& carrier;
+};
+
 AccessibilityHandler::Interfaces interfacesFor (JuceView& c)
 {
+    if (c.view.listRowCount() >= 0) return AccessibilityHandler::Interfaces (std::make_unique<RowsTable> (c));
+    if (c.view.chosenState() >= 0) return AccessibilityHandler::Interfaces (std::make_unique<RowCell> (c));
     if (c.view.spokenValue().has_value()) return AccessibilityHandler::Interfaces (std::make_unique<SpokenValue> (c));
     if (c.view.number().has_value()) return AccessibilityHandler::Interfaces (std::make_unique<NumberValue> (c));
     if (c.view.tickState() >= 0) return AccessibilityHandler::Interfaces (std::make_unique<TickValue> (c));
@@ -299,9 +344,18 @@ struct ViewAccessibility : AccessibilityHandler
     ViewAccessibility (JuceView& c, AccessibilityRole r, AccessibilityActions a)
         : AccessibilityHandler (c, r, std::move (a), interfacesFor (c)),
           carrier (c) {}
+    String getTitle() const override { return String::fromUTF8 (carrier.view.heardTitle().toRawUTF8()); }
+    String getHelp() const override { return String::fromUTF8 (carrier.view.heardHelp().toRawUTF8()); }
     AccessibleState getCurrentState() const override
     {
+        if (carrier.view.unheard()) return AccessibleState().withIgnored();
         auto state = AccessibilityHandler::getCurrentState();
+        if (const auto chosen = carrier.view.chosenState(); chosen >= 0)
+        {
+            state = state.withAccessibleOffscreen();
+            state = carrier.view.choosesSeveral() ? state.withMultiSelectable() : state.withSelectable();
+            if (chosen > 0) state = state.withSelected();
+        }
         if (const auto t = carrier.view.tickState(); t >= 0)
         {
             state = state.withCheckable();
@@ -378,11 +432,15 @@ std::unique_ptr<AccessibilityHandler> JuceView::createAccessibilityHandler()
 {
     using R = kf::ui::Role;
     const auto r = view.role();
+    // Not heard, its children are (a list's scroll view, as JUCE's ListViewport).
+    if (view.unheard() && view.chosenState() < 0) return createIgnoredAccessibilityHandler (*this);
     AccessibilityActions actions;
     if (r == R::button || r == R::toggle || r == R::radio || r == R::menuItem || r == R::listItem || r == R::treeItem)
         actions.addAction (AccessibilityActionType::press, [this] { view.activate(); });
-    if (view.tickState() >= 0)
+    if (view.tickState() >= 0 || view.chosenState() >= 0)
         actions.addAction (AccessibilityActionType::toggle, [this] { view.toggle(); });
+    if (view.chosenState() >= 0)
+        actions.addAction (AccessibilityActionType::focus, [this] { view.focusAction(); });
     if (r == R::comboBox)
     {
         actions.addAction (AccessibilityActionType::press, [this] { view.activate(); });
@@ -569,6 +627,52 @@ void JuceView::dismissMenus() { PopupMenu::dismissAllActiveMenus(); }
 void JuceView::valueSaid()
 {
     if (auto* h = getAccessibilityHandler()) h->notifyAccessibilityEvent (AccessibilityEvent::valueChanged);
+}
+
+void JuceView::rowsChosenSaid()
+{
+    if (auto* h = getAccessibilityHandler()) h->notifyAccessibilityEvent (AccessibilityEvent::rowSelectionChanged);
+}
+
+void JuceView::structureSaid()
+{
+    if (auto* h = getAccessibilityHandler()) h->notifyAccessibilityEvent (AccessibilityEvent::structureChanged);
+}
+
+// A drag of a list's rows, JUCE's ListBox's way: their picture at twice the
+// size, see-through, carried by JUCE's DragAndDropContainer (until layer 6).
+void JuceView::startDrag (const kf::String& description, const std::vector<const kf::ui::View*>& pictured, kf::draw::Point grabbedAt)
+{
+    auto* dragContainer = DragAndDropContainer::findParentDragContainerFor (this);
+    if (dragContainer == nullptr) { jassertfalse; return; }
+    std::vector<Component*> rowComps;
+    for (auto* v : pictured)
+        if (auto* comp = componentOf (*v)) rowComps.push_back (comp);
+    Rectangle<int> imageArea;
+    for (auto* rowComp : rowComps)
+    {
+        const auto pos = getLocalPoint (rowComp, Point<int>());
+        imageArea = imageArea.getUnion ({ pos.x, pos.y, rowComp->getWidth(), rowComp->getHeight() });
+    }
+    imageArea = imageArea.getIntersection (getLocalBounds());
+    const auto additionalScale = 2.0f;
+    const auto listScale = Component::getApproximateScaleFactorForComponent (this) * additionalScale;
+    Image snapshot (Image::ARGB, roundToInt ((float) imageArea.getWidth() * listScale), roundToInt ((float) imageArea.getHeight() * listScale), true);
+    for (auto* rowComp : rowComps)
+    {
+        Graphics g (snapshot);
+        g.setOrigin ((getLocalPoint (rowComp, Point<int>()) - imageArea.getPosition()) * additionalScale);
+        const auto rowScale = Component::getApproximateScaleFactorForComponent (rowComp) * additionalScale;
+        if (g.reduceClipRegion (rowComp->getLocalBounds() * rowScale))
+        {
+            g.beginTransparencyLayer (0.6f);
+            g.addTransform (AffineTransform::scale (rowScale));
+            rowComp->paintEntireComponent (g, false);
+            g.endTransparencyLayer();
+        }
+    }
+    auto p = imageArea.getPosition() - Point<float> (grabbedAt.x, grabbedAt.y).toInt();
+    dragContainer->startDragging (String::fromUTF8 (description.toRawUTF8()), this, ScaledImage (snapshot, additionalScale), true, &p);
 }
 
 // ---- Questions (layer 3) ----

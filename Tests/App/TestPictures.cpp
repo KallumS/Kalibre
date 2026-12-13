@@ -261,15 +261,15 @@ TEST ("browser: a heading folds its plug-ins away and back; while searching, eve
         auto rows = [&]
         {
             StringArray r;
-            for (int i = 0; i < model->getNumRows(); ++i) r.add (model->getNameForRow (i));
+            for (int i = 0; i < model->getNumRows(); ++i) r.add (String::fromUTF8 (model->getNameForRow (i).toRawUTF8()));
             return r;
         };
         CHECK_EQ (rows().joinIntoString ("|"), String ("Instruments|Alpha Synth|Audio Effects|Zeta Verb"));
 
         // Click Instruments: folded away, the heading stays with its count.
-        model->listBoxItemClicked (0, MouseEvent (Desktop::getInstance().getMainMouseSource(), {}, ModifierKeys (ModifierKeys::leftButtonModifier),
-                                                   MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, &list, &list,
-                                                   Time::getCurrentTime(), {}, Time::getCurrentTime(), 1, false));
+        model->listBoxItemClicked (0, uikf::toKf (MouseEvent (Desktop::getInstance().getMainMouseSource(), {}, ModifierKeys (ModifierKeys::leftButtonModifier),
+                                                   MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, &list.onScreen(), &list.onScreen(),
+                                                   Time::getCurrentTime(), {}, Time::getCurrentTime(), 1, false)));
         CHECK_EQ (rows().joinIntoString ("|"), String ("Instruments, folded|Audio Effects|Zeta Verb"));
         CHECK (browser->shutHeadings()[1]);
         // Searching shows what's found, folded or not.
@@ -524,15 +524,16 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
     {
         auto* model = b.pluginList().getListBoxModel();
         StringArray r;
-        for (int i = 0; i < model->getNumRows(); ++i) r.add (model->getNameForRow (i));
+        for (int i = 0; i < model->getNumRows(); ++i) r.add (String::fromUTF8 (model->getNameForRow (i).toRawUTF8()));
         return r.joinIntoString ("|");
     };
-    auto click = [] (ListBox& list, int row, int x, bool right = false)
+    auto click = [] (theme::ListBox& list, int row, int x, bool right = false)   // Kalibre's own list (0197 layer 4)
     {
-        list.getListBoxModel()->listBoxItemClicked (row, MouseEvent (Desktop::getInstance().getMainMouseSource(), { (float) x, 5.0f },
+        auto* comp = &list.onScreen();
+        list.getListBoxModel()->listBoxItemClicked (row, uikf::toKf (MouseEvent (Desktop::getInstance().getMainMouseSource(), { (float) x, 5.0f },
                                                                      ModifierKeys (right ? ModifierKeys::rightButtonModifier : ModifierKeys::leftButtonModifier),
-                                                                     MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, &list, &list,
-                                                                     Time::getCurrentTime(), { (float) x, 5.0f }, Time::getCurrentTime(), 1, false));
+                                                                     MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, comp, comp,
+                                                                     Time::getCurrentTime(), { (float) x, 5.0f }, Time::getCurrentTime(), 1, false)));
     };
     {
         PluginManager plugins (folder);
@@ -648,7 +649,7 @@ TEST ("browser: the patches found are kept, and shown at once next time with not
     // At once: no waiting for the players' lists or the drives (none here has the Engine patch).
     auto* model = browser->patchList().getListBoxModel();
     StringArray rows;
-    for (int i = 0; i < model->getNumRows(); ++i) rows.add (model->getNameForRow (i));
+    for (int i = 0; i < model->getNumRows(); ++i) rows.add (String::fromUTF8 (model->getNameForRow (i).toRawUTF8()));
     CHECK (rows.contains ("Violins I, Berlin Symphonic Strings"));
     CHECK (rows.contains ("Anvil, Dark Era 2"));
     CHECK (browser->lookAgainButton().isEnabled());   // not reading

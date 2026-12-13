@@ -24,7 +24,7 @@ kf::String duration (double seconds)
     return kf::String (s / 60) + ":" + kf::String (s % 60).paddedLeft ('0', 2);
 }
 
-void drawStar (Graphics& g, Rectangle<float> r, bool on)
+void drawStar (Pen& g, Rectangle<float> r, bool on)
 {
     Path p;
     const float size = jmin (r.getWidth(), r.getHeight()) * 0.42f;
@@ -33,7 +33,7 @@ void drawStar (Graphics& g, Rectangle<float> r, bool on)
     else { g.setColour (theme::edge); g.strokePath (p, PathStrokeType (1.2f)); }
 }
 
-void drawDisclosure (Graphics& g, Rectangle<float> r, bool open)
+void drawDisclosure (Pen& g, Rectangle<float> r, bool open)
 {
     Path p;
     const auto c = r.getCentre();
@@ -165,10 +165,10 @@ struct LibraryView::Strip : public kf::ui::View   // Kalibre's own view (0197)
     LibraryView& view;
 };
 
-void drawFavouriteStar (Graphics& g, Rectangle<float> r, bool on) { drawStar (g, r, on); }
+void drawFavouriteStar (Pen& g, Rectangle<float> r, bool on) { drawStar (g, r, on); }
 
 //==============================================================================
-struct LibraryView::Model : public ListBoxModel
+struct LibraryView::Model : public theme::ListBoxModel
 {
     explicit Model (LibraryView& v) : view (v) {}
 
@@ -177,7 +177,7 @@ struct LibraryView::Model : public ListBoxModel
     int indent (const library::Row& r) const { return theme::px (6) + r.depth * theme::px (12); }
     int starWidth() const { return theme::px (20); }
 
-    void paintListBoxItem (int row, Graphics& g, int w, int h, bool selected) override
+    void paintListBoxItem (int row, Pen& g, int w, int h, bool selected) override
     {
         if (row < 0 || row >= (int) view.rows.size()) return;
         const auto& r = view.rows[(size_t) row];
@@ -215,7 +215,7 @@ struct LibraryView::Model : public ListBoxModel
         }
     }
 
-    void listBoxItemClicked (int row, const MouseEvent& e) override
+    void listBoxItemClicked (int row, const uikf::Event& e) override
     {
         if (row < 0 || row >= (int) view.rows.size()) return;
         const auto r = view.rows[(size_t) row];
@@ -229,7 +229,7 @@ struct LibraryView::Model : public ListBoxModel
         const int x = indent (r);
         if (r.type == library::Row::Type::Folder)
         {
-            if (e.x >= e.eventComponent->getWidth() - starWidth() && view.s.favourites.count (r.path) > 0) { view.toggleFavourite (r.path); return; }
+            if (e.x >= view.listBox.getVisibleContentWidth() - starWidth() && view.s.favourites.count (r.path) > 0) { view.toggleFavourite (r.path); return; }
             view.toggleOpen (row);
             return;
         }
@@ -237,7 +237,7 @@ struct LibraryView::Model : public ListBoxModel
         view.hear (row);
     }
 
-    void listBoxItemDoubleClicked (int row, const MouseEvent& e) override
+    void listBoxItemDoubleClicked (int row, const uikf::Event& e) override
     {
         if (row < 0 || row >= (int) view.rows.size() || e.mods.isPopupMenu()) return;
         const auto& r = view.rows[(size_t) row];
@@ -258,12 +258,12 @@ struct LibraryView::Model : public ListBoxModel
         return r.type == library::Row::Type::Item ? var ("file:" + juce::String (r.path)) : var();
     }
 
-    juce::String getTooltipForRow (int row) override
+    kf::String getTooltipForRow (int row) override
     {
         return row >= 0 && row < (int) view.rows.size() ? juce::String (view.rows[(size_t) row].path) : juce::String();
     }
 
-    juce::String getNameForRow (int row) override
+    kf::String getNameForRow (int row) override
     {
         return row >= 0 && row < (int) view.rows.size() ? juce::String (library::nameOf (view.rows[(size_t) row].path)) : juce::String();
     }
@@ -273,12 +273,14 @@ struct LibraryView::Model : public ListBoxModel
 
 //==============================================================================
 // Up and Down hear the next sound; Left and Right shut and open folders.
-struct LibraryView::List : public ListBox
+struct LibraryView::List : public theme::ListBox
 {
-    explicit List (LibraryView& v) : ListBox ("Sounds", nullptr), view (v) {}
+    explicit List (LibraryView& v) : theme::ListBox ("Sounds", nullptr), view (v) {}
 
-    bool keyPressed (const KeyPress& k) override
+    using theme::ListBox::keyPressed;
+    bool keyPressed (const kf::ui::Key& key) override
     {
+        const auto k = uikf::toJuce (key);
         const int code = k.getKeyCode();
         const int row = getSelectedRow();
         if ((code == KeyPress::leftKey || code == KeyPress::rightKey) && row >= 0 && row < (int) view.rows.size())
@@ -295,7 +297,7 @@ struct LibraryView::List : public ListBox
         }
         const bool moves = code == KeyPress::upKey || code == KeyPress::downKey || code == KeyPress::pageUpKey
                         || code == KeyPress::pageDownKey || code == KeyPress::homeKey || code == KeyPress::endKey;
-        const bool used = ListBox::keyPressed (k);
+        const bool used = kf::ui::ListBox::keyPressed (key);
         if (moves && used)
         {
             const int now = getSelectedRow();
@@ -307,7 +309,7 @@ struct LibraryView::List : public ListBox
     LibraryView& view;
 };
 
-std::unique_ptr<ListBox> LibraryView::makeList() { return std::make_unique<List> (*this); }
+std::unique_ptr<theme::ListBox> LibraryView::makeList() { return std::make_unique<List> (*this); }
 
 //==============================================================================
 juce::File LibraryView::defaultStore()
