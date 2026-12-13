@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Windows draws the heavy views on the graphics card too, with Direct3D 11
+  (stage 5, layer 4, 0196): the same shapes, paths and text pictures as the
+  Mac's Metal, still off unless `KALIBRE_CARD_DRAWING=on`. Where there's no
+  card, Windows' own software Direct3D draws for the tests and JUCE for the
+  app.
 - The JSON test's allowance for JUCE reading "-+3" otherwise on Windows
   covers JUCE's strict reader too; the Transient Shuffler test says, if it
   ever loses a drop again, whether the device's drawing had stopped.

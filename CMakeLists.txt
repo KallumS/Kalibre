@@ -188,6 +188,11 @@ if(APPLE)
     set_source_files_properties(Source/Framework/GpuMetal.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(KalibreFramework PUBLIC "-framework Metal")
 endif()
+if(WIN32)
+    # kf::gpu's Direct3D 11 renderer (stage 5, layer 4, 0196); its shaders compiled when it starts.
+    target_sources(KalibreFramework PRIVATE Source/Framework/GpuD3D11.cpp)
+    target_link_libraries(KalibreFramework PUBLIC d3d11 d3dcompiler)
+endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # ALSA when its headers are there (libasound2-dev); JACK is loaded when needed (dlopen).
     find_package(ALSA)

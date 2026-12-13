@@ -139,6 +139,9 @@ public:
     // Into `out` (premultiplied BGRA, width x height), cleared to transparent first.
     virtual bool render (const Batch&, Pixels& out) = 0;
     virtual const char* name() const = 0;
+    // False where the "card" is the system drawing in software (Windows' WARP, on
+    // a computer without one): right for the tests, slower than JUCE for the app.
+    virtual bool onCard() const { return true; }
 };
 
 // This system's renderer, or nullptr where there's no graphics card to draw with.

@@ -3,9 +3,9 @@
 **In one sentence:** when a view has a lot to draw, the graphics card draws
 it, so a piano roll full of notes keeps moving instead of stalling.
 
-**Status:** half-way: Metal on the Mac (0196, layer 3), off unless
-`KALIBRE_CARD_DRAWING=on`; Windows and Linux draw as before (layers 4 and 5).
-**Code:** `Source/Framework/Gpu.*`, `Source/Framework/GpuMetal.mm`,
+**Status:** Metal on the Mac (0196, layer 3) and Direct3D 11 on Windows
+(layer 4), off unless `KALIBRE_CARD_DRAWING=on`; Linux draws as before (layer 5).
+**Code:** `Source/Framework/Gpu.*`, `Source/Framework/GpuMetal.mm`, `Source/Framework/GpuD3D11.cpp`,
 `Source/App/DrawJuce.*` (`CardDrawing`) · **Tests:** `Tests/Framework/TestGpu.cpp`,
 `Tests/App/TestOwnDraw.cpp` · **Decision:** 0196
 
@@ -22,8 +22,10 @@ when there are many (4,000 or more, `cardFrom`), they go to the card:
   the stencil, so a shape that crosses itself fills as JUCE's does), and
   into pictures of text, drawn once by the Mac's own text drawing and kept
   between frames;
-- the Metal renderer draws the batch, four samples a pixel, and hands the
-  picture back; JUCE puts it where the view is.
+- the renderer (Metal on the Mac, Direct3D 11 on Windows) draws the batch,
+  four samples a pixel, and hands the picture back; JUCE puts it where the
+  view is. Both use the same shaders, written twice (Metal's language and
+  HLSL), and the same steps.
 
 Fewer calls are drawn by JUCE as before: the card's own cost (a picture
 made, copied back and put on screen) is 3 to 4 ms a frame on a Retina
@@ -47,7 +49,10 @@ CardDrawing().render (width, height, 2.0f, false, [&] (Pen& g) { view.draw (g); 
 ```
 
 `kf::gpu::makeRenderer()` is nullptr where there's no card to draw with
-(and on Windows and Linux until layers 4 and 5): the views draw as before.
+(and on Linux until layer 5): the views draw as before. On a Windows
+computer without a graphics card it is Windows' own software Direct3D
+(WARP): the tests draw with it, but `onCard()` is false and the views draw
+with JUCE, which is quicker there.
 
 ## Threads
 
@@ -57,7 +62,12 @@ The message thread. The renderer waits for the card to finish each frame.
 
 Mac: Metal, on the Apple silicon Macs Kalibre is for (the card's memory is
 the computer's, so the picture comes back without a copy across).
-Windows and Linux: not yet.
+Windows: Direct3D 11 (feature level 11.0, Windows 7 and later with its
+update; every Windows 10 and 11). Its shaders are compiled when Kalibre
+first draws on the card (`D3DCompile`, part of Windows). If the card is lost
+(a driver update, the card reset), the next frame starts the renderer
+again; that frame is drawn by JUCE.
+Linux: not yet (layer 5).
 
 ## Switches and settings
 
@@ -72,6 +82,8 @@ Windows and Linux: not yet.
 | --- | --- | --- |
 | A view looks slightly different with the card on | The card smooths edges from the distance to them; Core Graphics by area | App test "draw (0196, layer 3) ... within its edges' smoothing": up to 22 of 255 at an edge |
 | A view is blank or old with the card on | The card couldn't draw (no Metal device, a command failed): `render` returned false | The view falls back to JUCE's drawing; check `KalibreTests "gpu (0196"` |
+| Windows: the views never draw on the card | No Direct3D 11 card (`makeRenderer` fell back to WARP, `onCard()` false), or 4x multisampling refused | Core test "gpu (0196" prints "drawn by ..." with the renderer's name |
+| Windows: a frame drawn by JUCE now and then | The card was lost (driver update, reset): the renderer starts again | Nothing: the next frame is the card's |
 | The plug-in tests crash after a build change | `enable_language(OBJCXX)` in CMake changed how the test plug-ins built | Leave it out: `GpuMetal.mm` compiles as C++ by its extension |
 
 ## Parity
@@ -88,3 +100,5 @@ Windows and Linux: not yet.
 
 - 13 December 2026: made (0196, layer 3): the batch, the Metal renderer,
   `CardDrawing`; heavy frames only.
+- 13 December 2026: Direct3D 11 on Windows (layer 4), WARP for the tests
+  where there's no card.

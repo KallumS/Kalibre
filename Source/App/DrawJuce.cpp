@@ -217,7 +217,7 @@ size_t CardDrawing::cardFrom()
 
 bool CardDrawing::paint (Graphics& g, const Component& view, const std::function<void (Pen&)>& draw)
 {
-    if (! cardDrawing() || renderer() == nullptr) return false;
+    if (! cardDrawing() || renderer() == nullptr || ! renderer()->onCard()) return false;
     // Kept first: a light frame is quicker in software than the card's fixed cost
     // (a picture made, copied back and put on screen, 3 to 4 ms on a Retina screen).
     list.clear();
