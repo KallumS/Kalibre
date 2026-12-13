@@ -245,7 +245,7 @@ threads, timers and the message loop, JSON and XML. Core's own types meet
 the App's without conversions. Done file by file, a folder per pull request.
 Measure: build time, and the app tests.
 
-### Stage 4. Audio files (M)
+### Stage 4. Audio files (M): done 13 December (0195)
 
 WAV, AIFF and Broadcast WAV of Kalibre's own (simple formats, and the ones
 most used); FLAC, Ogg and MP3 reading through small, permissively licensed

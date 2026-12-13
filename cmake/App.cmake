@@ -42,6 +42,7 @@ endif()
 
 add_library(KalibreCodecs STATIC
     Source/Framework/codecs/KfFlac.c
+    Source/Framework/codecs/KfFlacEncoder.c
     Source/Framework/codecs/KfOgg.c
     Source/Framework/codecs/KfVorbis.cpp
     Source/Framework/codecs/KfMp3.c

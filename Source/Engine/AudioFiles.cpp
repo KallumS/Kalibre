@@ -112,16 +112,67 @@ String wildcardForAll()
     return extensions.joinIntoString (";");
 }
 
-std::unique_ptr<AudioFormatWriter> floatWav (const File& f, double rate, int channels)
+namespace
 {
-    f.getParentDirectory().createDirectory();
-    f.deleteFile();
+// JUCE's writer inside Kalibre's (KALIBRE_JUCE_AUDIO_FILES=on).
+struct JuceEncoder final : kf::audio::Writer::Encoder
+{
+    explicit JuceEncoder (std::unique_ptr<AudioFormatWriter> w) : writer (std::move (w)) {}
+    bool writeInts (const int* const* data, int n) override { return writer->write (const_cast<const int**> (data), n); }
+    bool takesFloats() const override { return true; }
+    bool writeFloats (const float* const* data, int channels, int n) override { return writer->writeFromFloatArrays (data, channels, n); }
+    bool flush() override { return writer->flush(); }
+    std::unique_ptr<AudioFormatWriter> writer;
+};
+
+std::unique_ptr<kf::audio::Writer> juceWriter (const String& format, const File& f, double rate, int channels, int bits,
+                                               const std::unordered_map<String, String>& tags, bool asFloat)
+{
+    std::unique_ptr<AudioFormat> fmt;
+    if (format == "aiff") fmt = std::make_unique<AiffAudioFormat>();
+    else if (format == "flac") fmt = std::make_unique<FlacAudioFormat>();
+    else fmt = std::make_unique<WavAudioFormat>();
     std::unique_ptr<OutputStream> stream (f.createOutputStream().release());
     if (! stream) return nullptr;
-    WavAudioFormat wav;
-    return wav.createWriterFor (stream, AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (jmax (1, channels))
-                                            .withBitsPerSample (32)
-                                            .withSampleFormat (AudioFormatWriterOptions::SampleFormat::floatingPoint));
+    auto options = AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels).withBitsPerSample (bits).withMetadataValues (tags);
+    if (asFloat) options = options.withSampleFormat (AudioFormatWriterOptions::SampleFormat::floatingPoint);
+    auto w = fmt->createWriterFor (stream, options);
+    if (! w) return nullptr;
+    const bool floating = w->isFloatingPoint();
+    return kf::audio::Writer::fromEncoder (std::make_unique<JuceEncoder> (std::move (w)), channels, bits, rate, floating);
+}
+}
+
+std::unique_ptr<kf::audio::Writer> writer (const String& format, const File& f, double rate, int channels, int bits,
+                                           const std::unordered_map<String, String>& tags, bool asFloat)
+{
+    f.deleteFile();
+    if (usingJuce()) return juceWriter (format, f, rate, channels, bits, tags, asFloat);
+    kf::audio::WriterOptions o;
+    o.sampleRate = rate;
+    o.numChannels = channels;
+    o.bitsPerSample = bits;
+    if (asFloat) o.sampleFormat = kf::audio::WriterOptions::SampleFormat::floatingPoint;
+    for (const auto& [key, value] : tags) o.metadata[own (key)] = own (value);
+    if (format == "aiff") return kf::audio::Writer::aiff (own (f), o);
+    if (format == "flac") return kf::audio::Writer::flac (own (f), o);
+    return kf::audio::Writer::wav (own (f), o);
+}
+
+std::unique_ptr<kf::audio::Writer> floatWav (const File& f, double rate, int channels)
+{
+    f.getParentDirectory().createDirectory();
+    return writer ("wav", f, rate, jmax (1, channels), 32, {}, true);
+}
+
+bool write (kf::audio::Writer& w, const AudioBuffer<float>& source, int startSample, int numSamples)
+{
+    // writeFromAudioSampleBuffer: the source's own channels, from startSample.
+    const int channels = source.getNumChannels();
+    if (channels <= 0) return false;
+    std::vector<const float*> chans ((size_t) channels);
+    for (int i = 0; i < channels; ++i) chans[(size_t) i] = source.getReadPointer (i, startSample);
+    return w.write (chans.data(), channels, numSamples);
 }
 
 bool isFloatWav (const File& f)
@@ -145,6 +196,7 @@ bool convertToFloatWav (const File& source, const File& destination)
     {
         auto w = floatWav (part, r->sampleRate, (int) r->numChannels);
         if (! w) { part.deleteFile(); return false; }
+        auto writeBlock = [&w] (const AudioBuffer<float>& b, int n) { return write (*w, b, 0, n); };
         // AudioFormatWriter::writeFromAudioReader: blocks of up to 16384
         // frames (less with many channels), whole numbers made floats as
         // JUCE's reader makes them.
@@ -155,7 +207,7 @@ bool convertToFloatWav (const File& source, const File& destination)
         {
             const int n = (int) jmin<int64> (block, r->lengthInSamples - at);
             if (! r->read (buffer.getArrayOfWritePointers(), channels, at, n)
-                || ! w->writeFromAudioSampleBuffer (buffer, 0, n))
+                || ! writeBlock (buffer, n))
             {
                 w.reset();
                 part.deleteFile();

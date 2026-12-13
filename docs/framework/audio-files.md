@@ -2,7 +2,7 @@
 
 **In one sentence:** Kalibre reads and writes its WAV and AIFF files itself, decodes FLAC, Ogg Vorbis and Opus with its own copy of their decoders, MP3 with its own reader where JUCE has one of its own, and MP3, M4A and CAF with the Mac's and Windows' own, getting what JUCE gets, sample for sample and tag for tag (MP3 to within the last bits of a float).
 
-**Status:** Kalibre's own, no JUCE; proved against JUCE's readers and writers (0195, layers 2 to 5); every sound Kalibre reads comes through it (layer 6), JUCE's kept behind `KALIBRE_JUCE_AUDIO_FILES=on`; writing switches next.
+**Status:** Kalibre's own, no JUCE; proved against JUCE's readers and writers (0195, layers 2 to 5); every sound Kalibre reads and writes goes through it (layer 6), JUCE's kept behind `KALIBRE_JUCE_AUDIO_FILES=on`; MP3 export is still shine's.
 **Code:** `Source/Framework/AudioFormats.*`, `AudioSource.h`, `AudioCodecs.cpp`, `codecs/`, `AudioSystem.cpp` · **Tests:** `Tests/Framework/TestAudioFormats.cpp` (on its own), `Tests/App/TestOwnAudioFiles.cpp` (against JUCE's) · **Decision:** 0195
 
 ## What it does
@@ -105,6 +105,21 @@ if (auto r = kal::audiofile::open (file))             // any kind, chosen as JUC
     kal::audiofile::read (*r, buffer, 0, buffer.getNumSamples(), 0, true, true);   // as JUCE's read into a buffer
     const auto tempo = audioFileTempo (name, kal::audiofile::metadataOf (*r));
 }
+```
+
+Writing goes the same way: `kal::audiofile::writer ("wav" | "aiff" |
+"flac", file, rate, channels, bits, tags)` for exports, `floatWav` for
+Kalibre's own files, `audiofile::write` as JUCE's
+`writeFromAudioSampleBuffer`. Recordings go through
+`kf::audio::ThreadedWriter` (`AudioWriting.h`): the audio thread copies
+into its ring and goes on; its own thread writes to the file.
+
+```cpp
+if (auto w = kal::audiofile::writer ("flac", file, 48000, 2, 24))   // Writer::flac: JUCE's FlacWriter's bytes
+    kal::audiofile::write (*w, buffer, 0, buffer.getNumSamples());
+
+kf::audio::ThreadedWriter recording (kal::audiofile::floatWav (file, 48000, 2), 1 << 17);
+recording.write (channels, numSamples);   // from the audio thread: no wait, lock or allocation
 ```
 
 `Reader::openAny` tries each kind whose extensions the file has, in JUCE's
@@ -248,9 +263,10 @@ Media Foundation, kept so the samples are the same. Linux: none.
 ## Switches and settings
 
 `KALIBRE_JUCE_AUDIO_FILES=on` (read once, as Kalibre opens): every sound
-read through JUCE's `AudioFormatManager` again, as before layer 6, inside
-the same reader (`Reader::fromDecoder`), so the rest of Kalibre doesn't
-change. For a few builds, in case a file reads wrongly; then it goes.
+read through JUCE's `AudioFormatManager` and written by JUCE's writers
+again, as before layer 6, inside the same reader and writer
+(`Reader::fromDecoder`, `Writer::fromEncoder`), so the rest of Kalibre
+doesn't change. Recordings still go through Kalibre's threaded writer. For a few builds, in case a file reads wrongly; then it goes.
 
 ## When it goes wrong
 
@@ -295,6 +311,10 @@ change. For a few builds, in case a file reads wrongly; then it goes.
 | Any file, chosen by its extension as JUCE's `AudioFormatManager` chooses: the whole test set, Core Audio's set, Opus and MP3, and each again under another kind's extension (an MP3 named `.wav`, upper case, `.txt`, none) | app test "any file, of every kind and with the wrong extension too, ..." (478 files, 405 opening) | passes | passes (0 differ) |
 | Read into a buffer as Kalibre's code reads (JUCE's `read` into an `AudioBuffer`: mono into stereo, one side, 1 to 4 channels, before the start, past the end), the tags, the list of files the Sounds tab looks for, and the copy into 32-bit float WAV (0079) | app test "Kalibre's way in reads into buffers as JUCE's did ..." (150 files, 12 ways each, 40 copies) | passes | passes (0 differ, the copies byte for byte) |
 | The sampler, drums, Drum Pads, Clip Launcher, X/Y Morph, Warp, freeze, bounce, the Sounds tab's scan, ARA, DAWproject import on Kalibre's own reader | their app tests (61) | passes | passes |
+| FLAC written: 120 made by chance (1 to 8 channels, 16 and 24 bits, 8 to 192 kHz, every quality option, written in pieces) | app test "Kalibre's own FLAC writer, its export writer and its threaded writer ..." | passes | passes, byte for byte |
+| The export's writer: WAV (with the Song Details' tags), AIFF and FLAC at 8, 16, 24 and 32 bits, to disk, as the export called JUCE's (AIFF at 32 and FLAC at 8 or 32 refused by both) | the same test (60 files) | passes | passes, byte for byte |
+| Recordings through the threaded writer, fed in blocks from another thread, against the same sound written at once; a full ring refuses as JUCE's `AbstractFifo` does | the same test (6 recordings) | passes | passes, byte for byte; the audio thread never waits or locks (JUCE's woke its thread with a lock) |
+| Exports, stems, seamless loops, freezes, bounces, recording, summing, note fixing, the Random song on Kalibre's own writers | their app tests | passes | passes |
 | Opus of more than 8 channels | read from JUCE's code: it has no channel order for them | may crash | refuses the file |
 
 ## Measures
@@ -356,5 +376,6 @@ plain-ASCII names in `kf::String` no longer copies them, [text.md](text.md)).
 - 12 December 2026: MP3, M4A, CAF and the rest through the system's own decoder, Core Audio's and Windows Media's, driven as JUCE's are, CAF tags and surround channel order included (0195, layer 5).
 - 12 December 2026: FLAC and Ogg Vorbis, through Kalibre's own copy of libFLAC, libogg and libvorbis (`KalibreCodecs`, names made "kf_"), driven as JUCE's readers drive JUCE's (0195, layer 4).
 - 13 December 2026: MP3 by Kalibre's own reader where JUCE uses its own (Linux, Windows): JUCE's frame finding copied step for step, each frame decoded by minimp3 with JUCE's decoder's ways where they differ; a third faster than JUCE's (0195, layer 5).
+- 13 December 2026: every sound Kalibre writes too: exports (WAV, AIFF, FLAC by Kalibre's own copy of libFLAC's encoder), its own 32-bit float files, and recordings through `kf::audio::ThreadedWriter` (0195, layer 6). `tools/juce_uses.py --audio` counts 0 of JUCE's audio-file classes left in Kalibre's own code.
 - 13 December 2026: every sound Kalibre reads comes through `kal::audiofile::open`, Kalibre's own reader chosen as JUCE's `AudioFormatManager` chooses (`Reader::openAny`), JUCE's behind `KALIBRE_JUCE_AUDIO_FILES=on` (0195, layer 6).
 - 13 December 2026: Opus, by Kalibre's own copy of libopus and opusfile, driven as JUCE's `OpusReader` drives JUCE's: the same samples bit for bit; more than 8 channels refused rather than risked (0195, layer 5).

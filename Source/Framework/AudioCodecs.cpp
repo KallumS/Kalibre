@@ -551,6 +551,114 @@ struct OpusCodec final : Reader::Codec
 };
 } // namespace
 
+//==============================================================================
+// FLAC written as JUCE's FlacWriter writes it.
+namespace
+{
+struct FlacEncoder final : Writer::Encoder
+{
+    FlacEncoder (Writer::Sink& s, const WriterOptions& o) : sink (s), channels ((unsigned) std::max (0, o.numChannels)),
+                                                            bits ((unsigned) o.bitsPerSample), streamStart (std::max (0LL, s.position))
+    {
+        encoder = FLAC__stream_encoder_new();
+        if (o.qualityOptionIndex > 0)
+            FLAC__stream_encoder_set_compression_level (encoder, (uint32_t) std::min (8, o.qualityOptionIndex));
+        FLAC__stream_encoder_set_do_mid_side_stereo (encoder, channels == 2);
+        FLAC__stream_encoder_set_loose_mid_side_stereo (encoder, channels == 2);
+        FLAC__stream_encoder_set_channels (encoder, channels);
+        FLAC__stream_encoder_set_bits_per_sample (encoder, std::min (24u, bits));
+        FLAC__stream_encoder_set_sample_rate (encoder, (unsigned int) o.sampleRate);
+        FLAC__stream_encoder_set_blocksize (encoder, 0);
+        FLAC__stream_encoder_set_do_escape_coding (encoder, true);
+        ok = FLAC__stream_encoder_init_stream (encoder, writeCallback, seekCallback, tellCallback, metadataCallback, this)
+               == FLAC__STREAM_ENCODER_INIT_STATUS_OK;
+    }
+
+    ~FlacEncoder() override
+    {
+        if (ok) FLAC__stream_encoder_finish (encoder);
+        FLAC__stream_encoder_delete (encoder);
+    }
+
+    bool writeInts (const int* const* data, int numSamples) override
+    {
+        if (! ok) return false;
+        const int shift = 32 - (int) bits;
+        if (shift > 0)
+        {
+            // JUCE's: each channel shifted down to its bits, until a null one.
+            temp.resize ((size_t) channels * (size_t) numSamples);
+            pointers.assign ((size_t) channels + 1, nullptr);
+            for (unsigned int i = 0; i < channels; ++i)
+            {
+                if (data[i] == nullptr) break;
+                auto* d = temp.data() + i * (size_t) numSamples;
+                pointers[i] = d;
+                for (int j = 0; j < numSamples; ++j) d[j] = data[i][j] >> shift;
+            }
+            return FLAC__stream_encoder_process (encoder, (const FLAC__int32**) pointers.data(), (unsigned) numSamples) != 0;
+        }
+        return FLAC__stream_encoder_process (encoder, (const FLAC__int32**) data, (unsigned) numSamples) != 0;
+    }
+
+    static void pack (uint32_t v, unsigned char* b, int bytes)
+    {
+        b += bytes;
+        for (int i = 0; i < bytes; ++i) { *(--b) = (unsigned char) (v & 0xff); v >>= 8; }
+    }
+
+    void writeMetadata (const FLAC__StreamMetadata* metadata)
+    {
+        // JUCE's writeMetaData: the STREAMINFO block written again over the first.
+        const auto& info = metadata->data.stream_info;
+        unsigned char b[4 + FLAC__STREAM_METADATA_STREAMINFO_LENGTH];
+        unsigned char* buffer = b + 4;
+        const unsigned int channelsMinus1 = info.channels - 1, bitsMinus1 = info.bits_per_sample - 1;
+        pack (FLAC__STREAM_METADATA_STREAMINFO_LENGTH, b, 4);
+        pack (info.min_blocksize, buffer, 2);
+        pack (info.max_blocksize, buffer + 2, 2);
+        pack (info.min_framesize, buffer + 4, 3);
+        pack (info.max_framesize, buffer + 7, 3);
+        buffer[10] = (unsigned char) ((info.sample_rate >> 12) & 0xff);
+        buffer[11] = (unsigned char) ((info.sample_rate >> 4) & 0xff);
+        buffer[12] = (unsigned char) (((info.sample_rate & 0x0f) << 4) | (channelsMinus1 << 1) | (bitsMinus1 >> 4));
+        buffer[13] = (unsigned char) (((bitsMinus1 & 0x0f) << 4) | (unsigned int) ((info.total_samples >> 32) & 0x0f));
+        pack ((uint32_t) info.total_samples, buffer + 14, 4);
+        std::memcpy (buffer + 18, info.md5sum, 16);
+        sink.position = streamStart + 4;
+        sink.write (b, sizeof (b));
+    }
+
+    static FLAC__StreamEncoderWriteStatus writeCallback (const FLAC__StreamEncoder*, const FLAC__byte buffer[], size_t bytes, unsigned, unsigned, void* me)
+    {
+        return static_cast<FlacEncoder*> (me)->sink.write (buffer, bytes) ? FLAC__STREAM_ENCODER_WRITE_STATUS_OK
+                                                                          : FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
+    }
+    static FLAC__StreamEncoderSeekStatus seekCallback (const FLAC__StreamEncoder*, FLAC__uint64, void*) { return FLAC__STREAM_ENCODER_SEEK_STATUS_UNSUPPORTED; }
+    static FLAC__StreamEncoderTellStatus tellCallback (const FLAC__StreamEncoder*, FLAC__uint64* at, void* me)
+    {
+        *at = (FLAC__uint64) static_cast<FlacEncoder*> (me)->sink.position;
+        return FLAC__STREAM_ENCODER_TELL_STATUS_OK;
+    }
+    static void metadataCallback (const FLAC__StreamEncoder*, const FLAC__StreamMetadata* m, void* me) { static_cast<FlacEncoder*> (me)->writeMetadata (m); }
+
+    Writer::Sink& sink;
+    FLAC__StreamEncoder* encoder = nullptr;
+    unsigned int channels, bits;
+    long long streamStart;
+    bool ok = false;
+    std::vector<int> temp;
+    std::vector<int*> pointers;
+};
+} // namespace
+
+std::unique_ptr<Writer::Encoder> Writer::makeFlacEncoder (Sink& sink, const WriterOptions& o)
+{
+    auto e = std::make_unique<FlacEncoder> (sink, o);
+    if (! e->ok) return nullptr;
+    return e;
+}
+
 bool Reader::hasCodecs() noexcept { return true; }
 
 std::unique_ptr<Reader> Reader::makeFlac (std::unique_ptr<Source> in)

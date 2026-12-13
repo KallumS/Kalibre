@@ -182,7 +182,6 @@ TrackSource::~TrackSource()
 {
     writing = false;
     writer.reset();
-    writerThread.stopThread (2000);
 }
 
 void TrackSource::prepareToPlay (double rate, int block)
@@ -233,8 +232,7 @@ void TrackSource::startRecording (const File& f, double rate)
     recordFile = f;
     recordStart = 0;
     recordBegun = false;
-    if (! writerThread.isThreadRunning()) writerThread.startThread();
-    writer = std::make_unique<AudioFormatWriter::ThreadedWriter> (w.release(), writerThread, 1 << 17);
+    writer = std::make_unique<kf::audio::ThreadedWriter> (std::move (w), 1 << 17);
     writing = true;
 }
 

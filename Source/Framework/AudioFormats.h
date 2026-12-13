@@ -31,6 +31,22 @@ namespace kf::audio
 // A file's metadata: names as JUCE's readers give them, each with its text.
 using Metadata = std::map<String, String>;
 
+// The names of the tags Kalibre reads and writes itself, as JUCE's
+// WavAudioFormat names them.
+namespace tags
+{
+    inline constexpr const char* acidOneShot = "acid one shot";
+    inline constexpr const char* acidTempo = "acid tempo";
+    inline constexpr const char* riffInfoArtist = "IART";
+    inline constexpr const char* riffInfoComment = "CMNT";
+    inline constexpr const char* riffInfoDateCreated = "ICRD";
+    inline constexpr const char* riffInfoGenre = "GENR";
+    inline constexpr const char* riffInfoProductName = "IPRD";
+    inline constexpr const char* riffInfoTitle = "INAM";
+    inline constexpr const char* riffInfoTrackNumber = "TRCK";
+    inline constexpr const char* internationalStandardRecordingCode = "international standard recording code";
+}
+
 // A value, or the fallback when the file doesn't have it.
 String valueOf (const Metadata&, const String& name, const String& fallback = {});
 
@@ -233,6 +249,10 @@ struct WriterOptions
     enum class SampleFormat { automatic, integral, floatingPoint };
     SampleFormat sampleFormat = SampleFormat::automatic;
 
+    // FLAC: JUCE's quality option, 0 (its default level, 5) or 1 to 8 (the
+    // compression level). Ignored by WAV and AIFF.
+    int qualityOptionIndex = 0;
+
     // Tags, by JUCE's names: in a WAV the Broadcast WAV fields ("bwav ..."),
     // loops ("NumSampleLoops", "Loop0Start" ...), instrument, cues, their
     // labels, notes and regions, RIFF INFO ("INAM", "IART" ...), the ISRC,
@@ -257,25 +277,59 @@ public:
     static std::unique_ptr<Writer> wavInMemory (std::string& bytes, const WriterOptions&);
     static std::unique_ptr<Writer> aiffInMemory (std::string& bytes, const WriterOptions&);
 
+    // FLAC (layer 6), as JUCE's FlacWriter writes it, by Kalibre's own copy
+    // of libFLAC: 16 or 24 bits, byte for byte the same file. No tags, as
+    // JUCE's writes none. Null without the codecs (the core build).
+    static std::unique_ptr<Writer> flac (const File& file, const WriterOptions&);
+    static std::unique_ptr<Writer> flacInMemory (std::string& bytes, const WriterOptions&);
+
+    // Another encoder inside Kalibre's writer, so code writing sound needn't
+    // know whose it is (JUCE's writers, behind KALIBRE_JUCE_AUDIO_FILES=on).
+    // writeInts is JUCE's AudioFormatWriter::write: 32-bit whole numbers,
+    // left-justified, or a float's bits when it writes floats; with
+    // takesFloats, floats come to writeFloats as they are instead.
+    struct Encoder
+    {
+        virtual ~Encoder() = default;   // finishes the file
+        virtual bool writeInts (const int* const* data, int numSamples) = 0;
+        virtual bool takesFloats() const { return false; }
+        virtual bool writeFloats (const float* const*, int /*numChannels*/, int /*numSamples*/) { return false; }
+        virtual bool flush() { return true; }
+    };
+    static std::unique_ptr<Writer> fromEncoder (std::unique_ptr<Encoder>, int numChannels, int bitsPerSample,
+                                                double sampleRate, bool floatingPoint);
+
     ~Writer();
 
     // Channels the file has and the caller doesn't are written as silence.
     bool write (const float* const* channels, int numSourceChannels, int numSamples);
 
+    // 32-bit whole numbers, left-justified (a 16-bit sample is its value
+    // times 65536), or a float's bits for a float file: JUCE's
+    // AudioFormatWriter::write. A null channel, and every one after, is silence.
+    bool write (const int* const* data, int numSamples) { return writeInts (data, numSamples); }
+
     // The header with the length so far (also done when destroyed).
     bool flush();
 
     long long samplesWritten() const noexcept { return (long long) lengthInSamples; }
+    int getNumChannels() const noexcept { return (int) numChannels; }
+    int getBitsPerSample() const noexcept { return (int) bitsPerSample; }
+    double getSampleRate() const noexcept { return sampleRate; }
+    bool isFloatingPoint() const noexcept { return floating; }
 
     struct Sink;   // where the bytes go: a file or memory
 
 private:
     Writer();
     static std::unique_ptr<Writer> make (std::unique_ptr<Sink>, const WriterOptions&, bool aiff);
+    static std::unique_ptr<Writer> makeFlac (std::unique_ptr<Sink>, const WriterOptions&);
+    static std::unique_ptr<Encoder> makeFlacEncoder (Sink&, const WriterOptions&);   // AudioCodecs.cpp, or nullptr
     void writeHeader();
     bool writeInts (const int* const* data, int numSamples);
 
     std::unique_ptr<Sink> sink;
+    std::unique_ptr<Encoder> encoder;   // FLAC, or another's: then sink is only what it writes to
     bool isAiff = false, floating = false, failed = false;
     unsigned int numChannels = 0, bitsPerSample = 0;
     double sampleRate = 0;

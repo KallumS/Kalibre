@@ -1546,7 +1546,7 @@ bool Controller::printFromDevice (AudioPluginInstance& from, const AudioBuffer<f
     file.getParentDirectory().createDirectory();
     {
         auto writer = audiofile::floatWav (file, rate, audio.getNumChannels());
-        if (! writer || ! writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples()))
+        if (! writer || ! audiofile::write (*writer, audio, 0, audio.getNumSamples()))
         {
             say ("The printed sound couldn't be written to the song's Audio folder.", true);
             return false;
@@ -2853,7 +2853,7 @@ void Controller::captureAudio (double seconds)
     const auto f = recordingsFolder().getNonexistentChildFile (juce::String (t->name) + " Capture", ".wav");
     auto w = audiofile::floatWav (f, engine.sampleRate(), 2);   // decision 0079
     if (! w) { say ("The captured audio couldn't be saved.", true); return; }
-    w->writeFromAudioSampleBuffer (audio, first, audio.getNumSamples() - first);
+    audiofile::write (*w, audio, first, audio.getNumSamples() - first);
     w.reset();
     importFile (f, t->id, cursor);
     say ("Captured the last " + kf::String ((audio.getNumSamples() - first) / engine.sampleRate(), 1) + " seconds at the cursor.", false, true);

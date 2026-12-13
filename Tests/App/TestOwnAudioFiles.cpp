@@ -15,6 +15,7 @@
 
 #include "AudioFormats.h"
 #include "AudioFiles.h"
+#include "AudioWriting.h"
 #include "Mp3Writer.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -25,6 +26,7 @@
 #include <cstdio>
 #include <cstring>
 #include <random>
+#include <thread>
 
 using namespace juce;
 
@@ -2195,6 +2197,142 @@ TEST ("audio files (0195, layer 6): Kalibre's way in reads into buffers as JUCE'
         say (folder, "the list of files differs: " + wildcard.toStdString() + " / " + manager.getWildcardForAllFormats().toStdString());
     std::printf ("    %d files read into buffers 12 ways each, %d copied to float WAV, %d differ\n", compared, copies, mismatched);
     CHECK (compared > 100);
+    CHECK_EQ (mismatched, 0);
+    folder.deleteRecursively();
+}
+
+TEST ("audio files (0195, layer 6): Kalibre's own FLAC writer, its export writer and its threaded writer write byte for byte what JUCE's did")
+{
+    std::mt19937 rng (19518);
+    auto pick = [&rng] (int n) { return (int) (rng() % (uint32) n); };
+    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Audio File Set 6c");
+    folder.deleteRecursively();
+    folder.createDirectory();
+    int flacs = 0, exports = 0, mismatched = 0;
+    auto say = [&] (const std::string& d) { if (++mismatched <= 20) std::printf ("    %s\n", d.c_str()); };
+
+    // FLAC, to memory: every depth, 1 to 8 channels, every quality, in pieces.
+    for (int n = 0; n < 120; ++n)
+    {
+        const int channels = pick (3) == 0 ? 1 + pick (8) : 1 + pick (2);
+        const int bits = pick (2) == 0 ? 16 : 24;
+        const double rates[] = { 44100, 48000, 96000, 22050, 8000, 192000 };
+        const double rate = rates[pick ((int) std::size (rates))];
+        const int quality = pick (10);
+        const int frames = pick (5) == 0 ? pick (300) : pick (40000);
+        const auto audio = sound (channels, jmax (1, frames), rate, rng);
+        MemoryBlock theirs;
+        {
+            std::unique_ptr<OutputStream> out = std::make_unique<MemoryOutputStream> (theirs, false);
+            auto w = FlacAudioFormat().createWriterFor (out, AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels)
+                                                                 .withBitsPerSample (bits).withQualityOptionIndex (quality));
+            CHECK (w != nullptr);
+            for (int at = 0; at < frames;)
+            {
+                const int len = jmin (frames - at, 1 + (int) (rng() % 5000));
+                w->writeFromAudioSampleBuffer (audio, at, len);
+                at += len;
+            }
+        }
+        std::string ours;
+        {
+            kf::audio::WriterOptions o;
+            o.sampleRate = rate;
+            o.numChannels = channels;
+            o.bitsPerSample = bits;
+            o.qualityOptionIndex = quality;
+            auto w = kf::audio::Writer::flacInMemory (ours, o);
+            CHECK (w != nullptr);
+            for (int at = 0; at < frames;)
+            {
+                const int len = jmin (frames - at, 1 + (int) (rng() % 5000));
+                std::vector<const float*> chans;
+                for (int c = 0; c < channels; ++c) chans.push_back (audio.getReadPointer (c, at));
+                w->write (chans.data(), channels, len);
+                at += len;
+            }
+        }
+        ++flacs;
+        if (ours != std::string ((const char*) theirs.getData(), theirs.getSize()))
+            say ("FLAC " + std::to_string (channels) + " ch, " + std::to_string (bits) + " bits, quality " + std::to_string (quality)
+                 + ", " + std::to_string (frames) + " frames: " + std::to_string (ours.size()) + " bytes against " + std::to_string (theirs.getSize()));
+    }
+
+    // The export's writer, to disk, against JUCE's AudioFormat writers as the export used them.
+    const char* keys[] = { "IART", "INAM", "IPRD", "IGNR", "ICMT", "ICRD", "IPRT", "ISRC" };
+    for (int n = 0; n < 60; ++n)
+    {
+        const char* formats[] = { "wav", "aiff", "flac" };
+        const String format = formats[n % 3];
+        const int depths[] = { 16, 24, 32, 8 };
+        const int bits = depths[pick (4)];
+        const int channels = 1 + pick (2);
+        const double rate = pick (2) == 0 ? 44100.0 : 48000.0;
+        std::unordered_map<String, String> tags;
+        if (format == "wav")
+            for (int i = pick (5); --i >= 0;) tags[keys[pick ((int) std::size (keys))]] = String::fromUTF8 ("Kalibre caf\xc3\xa9 ") + String (pick (100));
+        const auto audio = sound (channels, 2000 + pick (20000), rate, rng);
+        const auto ourFile = folder.getChildFile ("ours." + format), theirFile = folder.getChildFile ("theirs." + format);
+        bool ourMade = false, theirMade = false;
+        {
+            auto w = kal::audiofile::writer (format, ourFile, rate, channels, bits, tags);
+            if (w) { ourMade = true; kal::audiofile::write (*w, audio, 0, audio.getNumSamples()); }
+        }
+        {
+            theirFile.deleteFile();
+            std::unique_ptr<AudioFormat> fmt;
+            if (format == "aiff") fmt = std::make_unique<AiffAudioFormat>();
+            else if (format == "flac") fmt = std::make_unique<FlacAudioFormat>();
+            else fmt = std::make_unique<WavAudioFormat>();
+            std::unique_ptr<OutputStream> stream (theirFile.createOutputStream().release());
+            auto w = fmt->createWriterFor (stream, AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (channels).withBitsPerSample (bits).withMetadataValues (tags));
+            if (w) { theirMade = true; w->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples()); }
+        }
+        ++exports;
+        if (ourMade != theirMade) say (format.toStdString() + " at " + std::to_string (bits) + " bits: made by one only");
+        else if (ourMade && bytesOf (ourFile) != bytesOf (theirFile)) say (format.toStdString() + " at " + std::to_string (bits) + " bits differs");
+    }
+
+    // The threaded writer, fed in blocks from a thread of its own as the audio thread feeds it.
+    for (int n = 0; n < 6; ++n)
+    {
+        const auto audio = sound (2, 48000 * 3 + pick (1000), 48000, rng);
+        const auto threaded = folder.getChildFile ("threaded.wav"), direct = folder.getChildFile ("direct.wav");
+        {
+            auto w = kal::audiofile::floatWav (direct, 48000, 2);
+            kal::audiofile::write (*w, audio, 0, audio.getNumSamples());
+        }
+        int refused = 0;
+        {
+            kf::audio::ThreadedWriter tw (kal::audiofile::floatWav (threaded, 48000, 2), 1 << 17);
+            std::thread audioThread ([&]
+            {
+                for (int at = 0; at < audio.getNumSamples();)
+                {
+                    const int len = jmin (audio.getNumSamples() - at, 32 + (at % 480));
+                    const float* chans[] = { audio.getReadPointer (0, at), audio.getReadPointer (1, at) };
+                    if (tw.write (chans, len)) at += len;
+                    else { ++refused; std::this_thread::sleep_for (std::chrono::milliseconds (1)); }
+                }
+            });
+            audioThread.join();
+        }
+        if (bytesOf (threaded) != bytesOf (direct)) say ("the threaded writer's file differs (" + std::to_string (refused) + " blocks waited for room)");
+    }
+    // A ring of 1000 frames holds 999 at most, as JUCE's AbstractFifo: 1000 at once is refused, 999 taken.
+    {
+        std::string bytes;
+        kf::audio::WriterOptions o;
+        o.numChannels = 1;
+        o.bitsPerSample = 32;
+        std::vector<float> block (1000, 0.25f);
+        const float* chans[] = { block.data() };
+        kf::audio::ThreadedWriter tw (kf::audio::Writer::wavInMemory (bytes, o), 1000);
+        CHECK (! tw.write (chans, 1000));
+        CHECK (tw.write (chans, 999));
+    }
+
+    std::printf ("    %d FLACs and %d exports written both ways, 6 recordings through the threaded writer, %d differ\n", flacs, exports, mismatched);
     CHECK_EQ (mismatched, 0);
     folder.deleteRecursively();
 }

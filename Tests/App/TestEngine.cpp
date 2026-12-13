@@ -1460,7 +1460,7 @@ TEST ("32-bit float: imported audio that isn't is copied into the song's Audio f
         AudioBuffer<float> b (2, 10);
         b.clear();
         b.setSample (0, 1, 1.5f);   // over 0 dB, kept
-        if (w) w->writeFromAudioSampleBuffer (b, 0, 10);
+        if (w) audiofile::write (*w, b, 0, 10);
     }
     CHECK (floatWav (rec));
     CHECK (readAll (rec).getSample (0, 1) > 1.4f);

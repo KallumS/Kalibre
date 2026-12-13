@@ -4,6 +4,7 @@
 //   KalibreRender out-folder [scale]
 
 #include "MessageLoop.h"
+#include "AudioFiles.h"
 #include "../Tests/App/Demo.h"
 #include "BuiltinInstruments.h"
 #include "Modulation.h"
@@ -186,11 +187,8 @@ int main (int argc, char** argv)
                 b.setSample (0, i, v);
                 b.setSample (1, i, v);
             }
-            WavAudioFormat wavFormat;
-            wav.deleteFile();
-            std::unique_ptr<OutputStream> os (wav.createOutputStream().release());
-            if (auto w = wavFormat.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (2).withBitsPerSample (16)))
-                w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+            if (auto w = audiofile::writer ("wav", wav, 48000, 2, 16))
+                audiofile::write (*w, b, 0, b.getNumSamples());
             const Id vox = edit::addTrack (c.project, TrackKind::Track, "Vocal");
             c.project.track (vox)->colour = 0xffE07A86;
             Clip rec;
@@ -719,16 +717,14 @@ int main (int argc, char** argv)
             const auto lib = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-render-library");
             lib.deleteRecursively();
             const auto sounds = lib.getChildFile ("Sounds");
-            WavAudioFormat wavOut;
             auto write = [&] (const String& name, double seconds, std::function<float (double)> fn)
             {
                 const auto f = sounds.getChildFile (name);
                 f.getParentDirectory().createDirectory();
                 AudioBuffer<float> b (2, (int) (seconds * 48000));
                 for (int i = 0; i < b.getNumSamples(); ++i) { const float v = fn (i / 48000.0); b.setSample (0, i, v); b.setSample (1, i, v); }
-                std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-                if (auto w = wavOut.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (2).withBitsPerSample (24)))
-                    w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+                if (auto w = audiofile::writer ("wav", f, 48000, 2, 24))
+                    audiofile::write (*w, b, 0, b.getNumSamples());
             };
             Random rnd (7);
             const double pi = MathConstants<double>::pi;
@@ -1293,13 +1289,8 @@ int main (int argc, char** argv)
                     AudioBuffer<float> b (2, (int) (48000 * seconds));
                     for (int i = 0; i < b.getNumSamples(); ++i)
                         for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, 0.2f * (float) std::sin (i * 0.05));
-                    WavAudioFormat wav;
-                    std::unique_ptr<OutputStream> os (f.createOutputStream());
-                    if (std::unique_ptr<AudioFormatWriter> w (wav.createWriterFor (os.get(), 48000, 2, 24, {}, 0)); w)
-                    {
-                        os.release();
-                        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
-                    }
+                    if (auto w = audiofile::writer ("wav", f, 48000, 2, 24))
+                        audiofile::write (*w, b, 0, b.getNumSamples());
                     return f.getFullPathName().toStdString();
                 };
                 auto g = cl->grid();
@@ -1428,10 +1419,8 @@ int main (int argc, char** argv)
                         b.setSample (1, i, v);
                     }
                     loopFile.deleteFile();
-                    WavAudioFormat wavOut;
-                    std::unique_ptr<OutputStream> os (loopFile.createOutputStream().release());
-                    if (auto w = wavOut.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (2).withBitsPerSample (24)))
-                        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+                    if (auto w = audiofile::writer ("wav", loopFile, 48000, 2, 24))
+                        audiofile::write (*w, b, 0, b.getNumSamples());
                 }
                 if (auto* sampler = dynamic_cast<KalibreSampler*> (c.engine.instance (dev)))
                 {
@@ -1466,10 +1455,8 @@ int main (int argc, char** argv)
                         for (int n = 0; n < b.getNumSamples(); ++n)
                             for (int ch = 0; ch < 2; ++ch) b.setSample (ch, n, (float) (0.5 * std::sin (n * 0.05 * (i + 1)) * std::exp (-n / 2000.0)));
                         f.deleteFile();
-                        WavAudioFormat wavOut;
-                        std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-                        if (auto w = wavOut.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (2).withBitsPerSample (24)))
-                            w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+                        if (auto w = audiofile::writer ("wav", f, 48000, 2, 24))
+                            audiofile::write (*w, b, 0, b.getNumSamples());
                         kit.pads[(size_t) i].sample = f.getFullPathName().toStdString();
                     }
                     kit.pads[2].plugin = synthRef();
@@ -1513,10 +1500,8 @@ int main (int argc, char** argv)
                         for (int i = 0; i < b.getNumSamples(); ++i)
                             for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, (float) (0.5 * std::sin (i * 0.04 * (++n % 7 + 1)) * std::exp (-i / 1500.0)));
                         f.deleteFile();
-                        WavAudioFormat wavOut;
-                        std::unique_ptr<OutputStream> os (f.createOutputStream().release());
-                        if (auto w = wavOut.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (2).withBitsPerSample (24)))
-                            w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+                        if (auto w = audiofile::writer ("wav", f, 48000, 2, 24))
+                            audiofile::write (*w, b, 0, b.getNumSamples());
                         kit.pads[(size_t) pad].sample = f.getFullPathName().toStdString();
                     }
                     kit.pads[39].plugin = synthRef();

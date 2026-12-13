@@ -20,6 +20,7 @@
 #pragma once
 
 #include "PanLaw.h"
+#include "AudioWriting.h"
 #include "Capture.h"
 #include "Loudness.h"
 #include "Modulation.h"
@@ -448,7 +449,7 @@ public:
 
     // Recording (message thread starts and stops; audio thread writes).
     // Its writing thread runs only once it records (thousands of tracks, 0175): none idle.
-    bool writerRunning() const { return writerThread.isThreadRunning(); }
+    bool writerRunning() const { return writer != nullptr; }   // the writer's thread lives as long as it
     void startRecording (const juce::File&, double rate);
     juce::File stopRecording();
     bool isRecording() const { return writer != nullptr; }
@@ -533,8 +534,7 @@ private:
     bool glide (TimedPlugin*, juce::AudioProcessorParameter&, float to, int n);
     void drawAutomation (const Data&, int samples);
 
-    std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> writer;
-    juce::TimeSliceThread writerThread { "Kalibre recording" };
+    std::unique_ptr<kf::audio::ThreadedWriter> writer;
     double recordStart = 0;
     std::atomic<bool> recordBegun { false };
     juce::File recordFile;

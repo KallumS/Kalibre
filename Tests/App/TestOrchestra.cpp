@@ -96,7 +96,7 @@ File clickFile (const String& name, double at, float level = 1.0f)
         b.setSample (1, (int) (at * 48000) + i, level * std::sin ((float) i * 0.1f));
     }
     auto w = audiofile::floatWav (f, 48000, 2);
-    w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    audiofile::write (*w, b, 0, b.getNumSamples());
     return f;
 }
 
@@ -279,7 +279,7 @@ TEST ("fx tracks: a clip turns the track's effects on over the master while it l
         for (int i = 0; i < b.getNumSamples(); ++i)
             for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, 0.5f * std::sin ((float) i * 0.05f));
         auto w = audiofile::floatWav (toneFile, 48000, 2);
-        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+        audiofile::write (*w, b, 0, b.getNumSamples());
     }
     const Id keys = edit::addTrack (c.project, TrackKind::Track, "Keys");
     auto clip = audioClip (toneFile, 0, PPQ * 8);
@@ -381,7 +381,7 @@ TEST ("fx tracks: each clip has its own automation of the track's effects, and t
         for (int i = 0; i < b.getNumSamples(); ++i)
             for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, 0.5f * std::sin ((float) i * 0.05f));
         auto w = audiofile::floatWav (toneFile, 48000, 2);
-        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+        audiofile::write (*w, b, 0, b.getNumSamples());
     }
     const Id keys = edit::addTrack (c.project, TrackKind::Track, "Keys");
     auto clip = audioClip (toneFile, 0, PPQ * 8);

@@ -1496,13 +1496,6 @@ void Engine::sync (const Project& project, Id live, const File& folder)
 }
 
 //==============================================================================
-static std::unique_ptr<AudioFormat> formatFor (const String& name)
-{
-    if (name == "aiff") return std::make_unique<AiffAudioFormat>();
-    if (name == "flac") return std::make_unique<FlacAudioFormat>();
-    return std::make_unique<WavAudioFormat>();
-}
-
 bool Engine::render (const Project& project, const File& folder, const File& out, const RenderOptions& o,
                      std::function<bool (float)> progress, String& error)
 {
@@ -1543,8 +1536,7 @@ bool Engine::render (const Project& project, const File& folder, const File& out
 
     out.deleteFile();
     const bool mp3 = o.format == "mp3";
-    auto fmt = formatFor (o.format);
-    std::unique_ptr<AudioFormatWriter> writer;
+    std::unique_ptr<kf::audio::Writer> writer;
     if (! mp3)
     {
         // The song's details: RIFF INFO and ISRC in a WAV (decision 0041).
@@ -1553,20 +1545,17 @@ bool Engine::render (const Project& project, const File& folder, const File& out
         if (o.format == "wav")
         {
             auto put = [&tags] (const char* key, const std::string& v) { if (! v.empty()) tags[key] = String (v); };
-            put (WavAudioFormat::riffInfoTitle, m.title);
-            put (WavAudioFormat::riffInfoArtist, m.artist);
-            put (WavAudioFormat::riffInfoProductName, m.album);
-            put (WavAudioFormat::riffInfoGenre, m.genre);
-            put (WavAudioFormat::riffInfoComment, m.comment);
-            if (m.year > 0) put (WavAudioFormat::riffInfoDateCreated, std::to_string (m.year));
-            if (m.trackNumber > 0) put (WavAudioFormat::riffInfoTrackNumber, std::to_string (m.trackNumber));
-            put (WavAudioFormat::internationalStandardRecordingCode, m.isrc);
+            put (kf::audio::tags::riffInfoTitle, m.title);
+            put (kf::audio::tags::riffInfoArtist, m.artist);
+            put (kf::audio::tags::riffInfoProductName, m.album);
+            put (kf::audio::tags::riffInfoGenre, m.genre);
+            put (kf::audio::tags::riffInfoComment, m.comment);
+            if (m.year > 0) put (kf::audio::tags::riffInfoDateCreated, std::to_string (m.year));
+            if (m.trackNumber > 0) put (kf::audio::tags::riffInfoTrackNumber, std::to_string (m.trackNumber));
+            put (kf::audio::tags::internationalStandardRecordingCode, m.isrc);
         }
-        std::unique_ptr<OutputStream> stream (out.createOutputStream().release());
-        if (stream)
-            writer = fmt->createWriterFor (stream, AudioFormatWriterOptions().withSampleRate (renderRate)
-                                                       .withNumChannels (outChannels).withBitsPerSample (o.bitDepth)
-                                                       .withMetadataValues (tags));
+        writer = audiofile::writer (o.format == "aiff" || o.format == "flac" ? String (o.format) : String ("wav"),
+                                    out, renderRate, outChannels, o.bitDepth, tags);
     }
     if (! writer && ! mp3)
     {
@@ -1706,7 +1695,7 @@ bool Engine::render (const Project& project, const File& folder, const File& out
         {
             if (! writeMp3 (out, result, renderRate, o.metadata, o.mp3Kbps, error)) cancelled = true;
         }
-        else if (writer->isFloatingPoint()) writer->writeFromAudioSampleBuffer (result, 0, frames);
+        else if (writer->isFloatingPoint()) audiofile::write (*writer, result, 0, frames);
         else
         {
             // Whole words, each the nearest step of the file's word length (the audio
@@ -1807,7 +1796,7 @@ bool Engine::renderClips (const Project& project, Id trackId, const std::set<Id>
     }
     out.deleteFile();
     auto w = audiofile::floatWav (out, rate, 2);
-    if (! w || ! w->writeFromAudioSampleBuffer (b, 0, frames)) { error = "The file couldn't be written."; return false; }
+    if (! w || ! audiofile::write (*w, b, 0, frames)) { error = "The file couldn't be written."; return false; }
     if (peak <= 0) peak = 1;
     return true;
 }
@@ -1863,7 +1852,7 @@ bool Engine::renderOfflineFx (const Clip& clip, const File& source, const File& 
     }
     auto writer = audiofile::floatWav (out, rate, 2);   // decision 0079
     if (! writer) { error = "The file couldn't be written."; return false; }
-    writer->writeFromAudioSampleBuffer (result, 0, result.getNumSamples());
+    audiofile::write (*writer, result, 0, result.getNumSamples());
     return true;
 }
 

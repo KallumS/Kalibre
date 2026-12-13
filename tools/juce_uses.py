@@ -3,6 +3,7 @@
 
     python3 tools/juce_uses.py            # a table: each folder, each type
     python3 tools/juce_uses.py --files    # the 25 files with the most, and their counts
+    python3 tools/juce_uses.py --audio    # JUCE's audio-file classes, file by file (stage 4, 0195)
 
 Stage 3 moves Kalibre's text, files, threads, timers, messages, JSON and XML
 from JUCE's types to Kalibre's own (kf::String, kf::File, ...); this is the
@@ -42,7 +43,35 @@ def count(path, edge=False):
     return {t: len(p.findall(text)) for t, p in PATTERNS.items()}
 
 
+AUDIO = re.compile(r"(?<![\w:])(?:juce::)?(AudioFormatManager|AudioFormatReader|AudioFormatWriter|AudioFormatWriterOptions|"
+                   r"AudioFormat|WavAudioFormat|AiffAudioFormat|FlacAudioFormat|OggVorbisAudioFormat|OpusAudioFormat|"
+                   r"MP3AudioFormat|CoreAudioFormat|WindowsMediaAudioFormat|MemoryMappedAudioFormatReader|"
+                   r"AudioFormatReaderSource|AudioSubsectionReader|BufferingAudioReader)\b")
+# Where JUCE's are still meant to be: the switch back to them (KALIBRE_JUCE_AUDIO_FILES)
+# and the tests that compare Kalibre's own with them.
+AUDIO_KEPT = ("Source/Engine/AudioFiles.cpp", "Tests/")
+
+
+def audio():
+    total = 0
+    for folder in FOLDERS:
+        for path in sorted(sources(folder)):
+            text = "\n".join(l for l in open(path, encoding="utf-8", errors="replace").read().split("\n")
+                             if not l.lstrip().startswith("//"))
+            n = len(AUDIO.findall(text))
+            if n == 0:
+                continue
+            kept = path.startswith(AUDIO_KEPT)
+            print(f"{n:6}  {path}" + ("  (kept: the switch back, or a test against JUCE)" if kept else ""))
+            if not kept:
+                total += n
+    print(f"{total:6}  in Kalibre's own code (stage 4 takes this to 0)")
+
+
 def main():
+    if "--audio" in sys.argv:
+        audio()
+        return
     per_file, edges = {}, {}
     for folder in FOLDERS:
         for path in sources(folder):

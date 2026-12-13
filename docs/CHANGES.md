@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Every sound Kalibre writes (exports as WAV, AIFF or FLAC, recordings,
+  freezes, bounces, sample edits) is now written by Kalibre's own code,
+  byte for byte the same files as before. Recording no longer makes the
+  audio thread take a lock to wake the writer (decision 0195, layer 6).
 - Every sound Kalibre reads (samples, clips, the Sounds tab, imports,
   bounces) is now read by Kalibre's own code instead of JUCE's, chosen by
   the file's extension as JUCE chose; the same sound, sample for sample.

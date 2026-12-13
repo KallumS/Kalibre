@@ -525,6 +525,7 @@ std::unique_ptr<Reader> Reader::systemFromBytes (std::string b) { return makeSys
 
 #if ! KF_AUDIO_CODECS
 // A build without the codecs' sources (the core build): no FLAC, Ogg, Opus or MP3.
+std::unique_ptr<Writer::Encoder> Writer::makeFlacEncoder (Sink&, const WriterOptions&) { return nullptr; }
 std::unique_ptr<Reader> Reader::makeOpus (std::unique_ptr<Source>) { return nullptr; }
 std::unique_ptr<Reader> Reader::makeFlac (std::unique_ptr<Source>) { return nullptr; }
 std::unique_ptr<Reader> Reader::makeOgg (std::unique_ptr<Source>)  { return nullptr; }
@@ -1391,28 +1392,6 @@ bool Reader::read (float* const* dest, int numDestChannels, long long startSampl
 //==============================================================================
 // The writer, as JUCE's WavAudioFormatWriter and AiffAudioFormatWriter.
 
-struct Writer::Sink
-{
-    virtual ~Sink() = default;
-    virtual bool writeAt (long long at, const void* data, size_t n) = 0;
-    long long position = 0;
-
-    bool write (const void* data, size_t n)
-    {
-        if (n == 0) return true;
-        if (! writeAt (position, data, n)) return false;
-        position += (long long) n;
-        return true;
-    }
-    bool write (const std::string& b) { return write (b.data(), b.size()); }
-    void writeByte (unsigned char b) { write (&b, 1); }
-    void writeZeros (size_t n) { const std::string z (n, '\0'); write (z); }
-    void intLE (int v)   { const unsigned char b[4] = { (unsigned char) v, (unsigned char) (v >> 8), (unsigned char) (v >> 16), (unsigned char) ((uint32_t) v >> 24) }; write (b, 4); }
-    void intBE (int v)   { const unsigned char b[4] = { (unsigned char) ((uint32_t) v >> 24), (unsigned char) (v >> 16), (unsigned char) (v >> 8), (unsigned char) v }; write (b, 4); }
-    void shortLE (int v) { const unsigned char b[2] = { (unsigned char) v, (unsigned char) (v >> 8) }; write (b, 2); }
-    void shortBE (int v) { const unsigned char b[2] = { (unsigned char) (v >> 8), (unsigned char) v }; write (b, 2); }
-    void int64LE (long long v) { for (int i = 0; i < 8; ++i) writeByte ((unsigned char) ((uint64_t) v >> (i * 8))); }
-};
 
 namespace
 {
@@ -1783,6 +1762,11 @@ Writer::Writer() = default;
 
 Writer::~Writer()
 {
+    if (encoder != nullptr)
+    {
+        encoder.reset();   // finishes the file, then the sink closes it
+        return;
+    }
     if (sink != nullptr)
     {
         if (isAiff && (bytesWritten & 1) != 0) sink->writeByte (0);
@@ -1794,6 +1778,35 @@ std::unique_ptr<Writer> Writer::wav (const File& f, const WriterOptions& o)     
 std::unique_ptr<Writer> Writer::aiff (const File& f, const WriterOptions& o)               { return make (createFile (f), o, true); }
 std::unique_ptr<Writer> Writer::wavInMemory (std::string& bytes, const WriterOptions& o)  { return make (std::make_unique<MemorySink> (bytes), o, false); }
 std::unique_ptr<Writer> Writer::aiffInMemory (std::string& bytes, const WriterOptions& o) { return make (std::make_unique<MemorySink> (bytes), o, true); }
+
+std::unique_ptr<Writer> Writer::flac (const File& f, const WriterOptions& o)               { return makeFlac (createFile (f), o); }
+std::unique_ptr<Writer> Writer::flacInMemory (std::string& bytes, const WriterOptions& o)  { return makeFlac (std::make_unique<MemorySink> (bytes), o); }
+
+std::unique_ptr<Writer> Writer::makeFlac (std::unique_ptr<Sink> sink, const WriterOptions& o)
+{
+    // FlacAudioFormat::createWriterFor: 16 or 24 bits, and an encoder that starts.
+    if (sink == nullptr || ! (o.bitsPerSample == 16 || o.bitsPerSample == 24)) return nullptr;
+    std::unique_ptr<Writer> w (new Writer());
+    w->sink = std::move (sink);
+    w->numChannels = (unsigned int) std::max (0, o.numChannels);
+    w->bitsPerSample = (unsigned int) o.bitsPerSample;
+    w->sampleRate = o.sampleRate;
+    w->encoder = makeFlacEncoder (*w->sink, o);
+    if (w->encoder == nullptr) return nullptr;
+    return w;
+}
+
+std::unique_ptr<Writer> Writer::fromEncoder (std::unique_ptr<Encoder> e, int channels, int bits, double rate, bool floatingPoint)
+{
+    if (e == nullptr) return nullptr;
+    std::unique_ptr<Writer> w (new Writer());
+    w->encoder = std::move (e);
+    w->numChannels = (unsigned int) std::max (0, channels);
+    w->bitsPerSample = (unsigned int) bits;
+    w->sampleRate = rate;
+    w->floating = floatingPoint;
+    return w;
+}
 
 std::unique_ptr<Writer> Writer::make (std::unique_ptr<Sink> sink, const WriterOptions& o, bool aiff)
 {
@@ -1999,6 +2012,7 @@ void Writer::writeHeader()
 
 bool Writer::flush()
 {
+    if (encoder != nullptr) return encoder->flush();
     const auto end = sink->position;
     writeHeader();
     sink->position = end;
@@ -2008,6 +2022,13 @@ bool Writer::flush()
 bool Writer::writeInts (const int* const* data, int numSamples)
 {
     if (failed) return false;
+    if (encoder != nullptr)
+    {
+        if (numSamples <= 0) return true;
+        if (! encoder->writeInts (data, numSamples)) return false;
+        lengthInSamples += (unsigned long long) numSamples;
+        return true;
+    }
     const auto bytesPerSample = (size_t) bitsPerSample / 8;
     const auto bytes = numChannels * (size_t) numSamples * bitsPerSample / 8;
     block.resize (bytes);
@@ -2055,6 +2076,13 @@ bool Writer::write (const float* const* channels, int numSourceChannels, int num
 {
     if (numSamples <= 0) return true;
     if (numSourceChannels <= 0) return false;
+
+    if (encoder != nullptr && encoder->takesFloats())
+    {
+        if (! encoder->writeFloats (channels, numSourceChannels, numSamples)) return false;
+        lengthInSamples += (unsigned long long) numSamples;
+        return true;
+    }
 
     std::vector<const int*> chans ((size_t) numSourceChannels + 1, nullptr);
 

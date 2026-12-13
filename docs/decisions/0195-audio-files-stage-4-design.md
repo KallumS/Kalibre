@@ -214,4 +214,15 @@ reads nothing from disk (samples are read before they're played, as now).
   wrong extensions, read the same as through `AudioFormatManager`; reads
   into buffers as JUCE's `read` did, the tags, the Sounds tab's list and
   the float WAV copy byte for byte; the 61 app tests that read sound pass.
+- Layer 6, writing (13 December): exports, Kalibre's own float WAVs and
+  the picture tool write through `kal::audiofile::writer` and `floatWav`
+  (Kalibre's `Writer`, FLAC by its own copy of libFLAC's encoder, the
+  files of JUCE's first FLAC unit), recordings through
+  `kf::audio::ThreadedWriter`, whose audio thread side waits for nothing
+  (JUCE's woke its thread with a lock). Proved byte for byte: 120 FLACs,
+  60 exports as the export called JUCE's, 6 recordings fed from another
+  thread; and the app tests that write. `tools/juce_uses.py --audio`: 0 of
+  JUCE's audio-file classes in Kalibre's own code (76 before), only the
+  switch back and the tests comparing with JUCE. Stage 4 is done; JUCE's
+  readers and writers go with the switch after a few builds.
 

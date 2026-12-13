@@ -13,8 +13,8 @@ double audioFileTempo (const String& fileName, const StringPairArray& metadata)
 {
     if (const double named = library::tempoFromName (File::createFileWithoutCheckingPath (fileName).getFileNameWithoutExtension().toStdString()); named > 0)
         return named;
-    if (metadata.getValue (WavAudioFormat::acidOneShot, "0").getIntValue() != 0) return 0;
-    const double acid = metadata.getValue (WavAudioFormat::acidTempo, "0").getDoubleValue();
+    if (metadata.getValue (kf::audio::tags::acidOneShot, "0").getIntValue() != 0) return 0;
+    const double acid = metadata.getValue (kf::audio::tags::acidTempo, "0").getDoubleValue();
     return acid >= 40 && acid <= 300 ? acid : 0;
 }
 

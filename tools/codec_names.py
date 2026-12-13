@@ -22,7 +22,7 @@ names = set()
 
 with tempfile.TemporaryDirectory() as tmp:
     for arch in ('arm64', 'x86_64'):
-        for source, compiler in (('KfFlac.c', 'clang'), ('KfOgg.c', 'clang'), ('KfVorbis.cpp', 'clang++'),
+        for source, compiler in (('KfFlac.c', 'clang'), ('KfFlacEncoder.c', 'clang'), ('KfOgg.c', 'clang'), ('KfVorbis.cpp', 'clang++'),
                                  ('KfOpus.c', 'clang'), ('KfOpusFile.c', 'clang')):
             out = os.path.join(tmp, f'{source}-{arch}.o')
             args = [compiler, '-arch', arch, '-c', '-O1', '-DKF_CODEC_NAMES_OFF', '-I' + codecs, '-I' + modules,

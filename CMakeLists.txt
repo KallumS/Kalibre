@@ -156,6 +156,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/AlsaMidi.cpp
     Source/Framework/Apart.cpp
     Source/Framework/AudioFormats.cpp
+    Source/Framework/AudioWriting.cpp
     Source/Framework/AudioSystem.cpp
     Source/Framework/Base64.cpp
     Source/Framework/CoreAudio.cpp

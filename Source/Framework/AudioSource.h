@@ -82,4 +82,28 @@ struct Reader::Codec
     virtual bool readSamples (int* const* dest, int numDestChannels, int startOffset, long long startSample, int numSamples) = 0;
 };
 
+// Where a kf::audio::Writer's bytes go: a file or memory.
+struct Writer::Sink
+{
+    virtual ~Sink() = default;
+    virtual bool writeAt (long long at, const void* data, size_t n) = 0;
+    long long position = 0;
+
+    bool write (const void* data, size_t n)
+    {
+        if (n == 0) return true;
+        if (! writeAt (position, data, n)) return false;
+        position += (long long) n;
+        return true;
+    }
+    bool write (const std::string& b) { return write (b.data(), b.size()); }
+    void writeByte (unsigned char b) { write (&b, 1); }
+    void writeZeros (size_t n) { const std::string z (n, '\0'); write (z); }
+    void intLE (int v)   { const unsigned char b[4] = { (unsigned char) v, (unsigned char) (v >> 8), (unsigned char) (v >> 16), (unsigned char) ((uint32_t) v >> 24) }; write (b, 4); }
+    void intBE (int v)   { const unsigned char b[4] = { (unsigned char) ((uint32_t) v >> 24), (unsigned char) (v >> 16), (unsigned char) (v >> 8), (unsigned char) v }; write (b, 4); }
+    void shortLE (int v) { const unsigned char b[2] = { (unsigned char) v, (unsigned char) (v >> 8) }; write (b, 2); }
+    void shortBE (int v) { const unsigned char b[2] = { (unsigned char) (v >> 8), (unsigned char) v }; write (b, 2); }
+    void int64LE (long long v) { for (int i = 0; i < 8; ++i) writeByte ((unsigned char) ((uint64_t) v >> (i * 8))); }
+};
+
 } // namespace kf::audio

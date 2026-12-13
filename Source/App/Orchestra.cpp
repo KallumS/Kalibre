@@ -605,18 +605,11 @@ std::vector<const Track*> stemTracks (const Project& p)
 
 kf::String safeName (const kf::String& s) { return s.replaceCharacters ("/\\:*?\"<>|", "---------").trim(); }
 
-bool writeWav (const juce::File& f, const AudioBuffer<float>& audio, int samples, double rate, int bits, const std::unordered_map<juce::String, juce::String>& meta = {})   // JUCE's writer, until stage 4
+bool writeWav (const juce::File& f, const AudioBuffer<float>& audio, int samples, double rate, int bits, const std::unordered_map<juce::String, juce::String>& meta = {})
 {
-    f.deleteFile();
-    std::unique_ptr<OutputStream> out (f.createOutputStream().release());
-    if (! out) return false;
     const int depth = bits == 32 ? 32 : bits == 16 ? 16 : 24;
-    auto options = AudioFormatWriterOptions().withSampleRate (rate).withNumChannels (audio.getNumChannels())
-                                             .withBitsPerSample (depth).withMetadataValues (meta);
-    if (depth == 32) options = options.withSampleFormat (AudioFormatWriterOptions::SampleFormat::floatingPoint);
-    WavAudioFormat wav;
-    auto w = wav.createWriterFor (out, options);
-    return w && w->writeFromAudioSampleBuffer (audio, 0, samples);
+    auto w = audiofile::writer ("wav", f, rate, audio.getNumChannels(), depth, meta, depth == 32);
+    return w && audiofile::write (*w, audio, 0, samples);
 }
 } // namespace
 

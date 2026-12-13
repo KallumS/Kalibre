@@ -1,4 +1,4 @@
-// FLAC's decoder, Kalibre's own copy (CodecSettings.h says how and why).
+// FLAC's decoder and what it shares with the encoder (KfFlacEncoder.c), Kalibre's own copy (CodecSettings.h says how and why).
 #include "CodecSettings.h"
 
 #if defined (__clang__) || defined (__GNUC__)   // not Kalibre's code: its warnings are upstream's (the build adds -w)

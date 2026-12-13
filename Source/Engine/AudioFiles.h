@@ -39,8 +39,20 @@ juce::StringPairArray metadataOf (const kf::audio::Reader&);
 // AudioFormatManager::getWildcardForAllFormats gives it.
 juce::String wildcardForAll();
 
-// A writer for a 32-bit float WAV (the file is replaced); null if it can't be made.
-std::unique_ptr<juce::AudioFormatWriter> floatWav (const juce::File&, double sampleRate, int channels);
+// A writer for a 32-bit float WAV (the file is replaced, its folder made);
+// null if it can't be made. Kalibre's own, or JUCE's with
+// KALIBRE_JUCE_AUDIO_FILES=on (decision 0195, layer 6).
+std::unique_ptr<kf::audio::Writer> floatWav (const juce::File&, double sampleRate, int channels);
+
+// A writer for an export: "wav", "aiff" or "flac", at 8 to 32 bits (a WAV
+// at 32 is float), with the tags JUCE's writers take (WAV only). The file
+// is replaced. Null if that kind can't hold it (AIFF at 32 bits, FLAC at
+// other than 16 or 24) or it can't be written.
+std::unique_ptr<kf::audio::Writer> writer (const juce::String& format, const juce::File&, double sampleRate, int channels, int bits,
+                                           const std::unordered_map<juce::String, juce::String>& tags = {}, bool asFloat = false);
+
+// As JUCE's AudioFormatWriter::writeFromAudioSampleBuffer.
+bool write (kf::audio::Writer&, const juce::AudioBuffer<float>&, int startSample, int numSamples);
 
 // Whether the file is a 32-bit float WAV already.
 bool isFloatWav (const juce::File&);
