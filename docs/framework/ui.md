@@ -145,6 +145,8 @@ way kept behind it.
 | The notation editor: drawn, clicked to add, choose and remove notes, its playhead | app tests "otation" (4), "message line: a message gives way..."; KalibreRender's 6-notation, 20-auto-cc-notation, 23-starting-blocks-notation | passes | passes: the pictures pixel for pixel as before |
 | The piano roll: every tool, the mouse rules (0009), keys, the CC lanes drawn and drawn in, the lane under the notes, scrolling to notes moved | app tests "iano roll" (12), "tools: " (11), "auto cc: ", "articulation manager: ", "UAT 9 December: the piano roll scrolls...", "draw (0196" (8); KalibreRender's piano-roll pictures | passes | passes: with JUCE drawing everything (`KALIBRE_SOFTWARE_DRAWING=on`) every picture as before; on the card, notes' corners smoothed a little differently (0196 allows it) |
 | The Keys panel, the video, the offline effects | app tests "keys: ", "a key can be given", "lower zone" (7), "window: " (13) | passes | passes |
+| The mixer: its strips, the loudness panel, thousands of tracks | app tests "mixer" (3: the master's strip beside the loudness, thousands of tracks), "meters: playing", "cue"; KalibreRender's "7-mixer", "16-mixer-versions-and-cue" | the pictures | the same, byte for byte |
+| A view's tooltip | the mixer's Cue strip (`View::setTooltip`, shown by its carrier) | `SettableTooltipClient` | the same tip |
 | The Studio window, the Articulation Manager | app tests "articulation manager: " (2), "window: " (13), "agents: Kalibre listens..."; KalibreRender's "10-studio", "24-articulation-manager", "24b-articulation-folders" | the pictures | the same, byte for byte |
 | A view knows when it's on screen (`isShowing`) | core test "ui (0197, layer 2): a view is showing when..." | `Component::isShowing` | passes |
 | The sample editor, Library Folders | app tests "draw (0197, layer 2): the sample editor..." (a drag chooses its range; waveform and spectrum on the card as JUCE draws them), "Library Folders takes..." | no test (the sample editor) | passes |
@@ -175,4 +177,5 @@ with the notation editor: 1,932.
   then the CC lanes, the piano roll, the Keys panel, the video and the
   offline effects; `JuceChildren`, `uikf::Event`, pointers, `onEachFrame`;
   then the sample editor and Library Folders; the Studio window and the
-  Articulation Manager, and `View::isShowing`.
+  Articulation Manager, and `View::isShowing`; the mixer, its strips and
+  the loudness panel, and `View::setTooltip`.

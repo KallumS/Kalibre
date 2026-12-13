@@ -5,7 +5,7 @@ namespace kal
 {
 using namespace juce;
 
-class ChannelStrip : public Component, public SettableTooltipClient
+class ChannelStrip : public kf::ui::View
 {
 public:
     ChannelStrip (Controller& ctrl, Id track) : c (ctrl), id (track)
@@ -25,7 +25,7 @@ public:
         pan.setTooltip ("Pan. Double-click for the centre.");
         for (auto* s : { &fader, &pan })
         {
-            addAndMakeVisible (s);
+            jucePart.add (*s);
             // Moved while playing, it writes automation (Touch, Latch, Write, Trim).
             auto target = [s, this]
             {
@@ -64,8 +64,8 @@ public:
         depth.onDragStart = [this] { before = c.project; };
         depth.onValueChange = [this] { if (auto* t = c.project.track (id)) t->frontBack = depth.getValue(); if (auto* f = c.engine.fader (id)) f->frontBack = (float) depth.getValue(); c.dirty = true; };
         depth.onDragEnd = [this] { if (! (before == c.project)) c.history.push (before, "Surround Position"); c.refresh(); };
-        addChildComponent (depth);
-        for (auto* b : { &mute, &solo, &phase, &mono }) addAndMakeVisible (b);
+        jucePart.add (depth, false);
+        for (auto* b : { &mute, &solo, &phase, &mono }) jucePart.add (*b);
         mono.onClick = [this] { if (c.optionAdds (id)) { update(); return; } c.apply ("Mono", [this] (Project& p) { if (auto* t = p.track (id)) t->mono = ! t->mono; }); };
         mono.setTitle ("Mono");
         // Versions 1 to 4 (decision 0050): click one to hear it; with several
@@ -83,7 +83,7 @@ public:
                 const bool many = sel.size() > 1 && std::find (sel.begin(), sel.end(), id) != sel.end();
                 c.chooseVersion (many ? sel : std::vector<Id> { id }, i);
             };
-            addChildComponent (b);
+            jucePart.add (*b, false);
         }
         // Option-click on any button adds the track to the selection instead (decision 0053).
         mute.onClick = [this]
@@ -132,6 +132,7 @@ public:
             mono.setTip ("Mono, heard only: exports stay stereo.");
         }
         // Sends, as small knobs.
+        for (auto* k : sends) jucePart.remove (*k);
         sends.clear();
         for (auto& s : t->sends)
         {
@@ -151,30 +152,31 @@ public:
                 c.refresh();
             };
             k->onDragEnd = [this, k, sendTarget] { if (! (before == c.project)) c.history.push (before, "Send"); c.writeAutomation (id, sendTarget(), (k->getValue() + 60.0) / 66.0, 2); };
-            addAndMakeVisible (k);
+            jucePart.add (*k);
         }
         resized();
         repaint();
     }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         const auto* t = c.project.track (id);
         if (! t) return;
         const bool focused = c.focusTrack == id;
         const bool chosen = focused || std::find (c.selectedTracks.begin(), c.selectedTracks.end(), id) != c.selectedTracks.end();
         g.setColour (chosen ? theme::raised : theme::sunken);
-        g.fillRoundedRectangle (getLocalBounds().toFloat(), 5.0f);
+        g.fillRoundedRectangle (uikf::area (*this).toFloat(), 5.0f);
         if (focused)
         {
             g.setColour (theme::edge);
-            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 5.0f, 1.0f);
+            g.drawRoundedRectangle (uikf::area (*this).toFloat().reduced (0.5f), 5.0f, 1.0f);
         }
         g.setColour (Colour (t->colour));
-        g.fillRect (getLocalBounds().removeFromTop (3).reduced (4, 0));
+        g.fillRect (uikf::area (*this).removeFromTop (3).reduced (4, 0));
         g.setColour (theme::text);
         g.setFont (theme::font (theme::smallPoints, true));
-        g.drawFittedText (juce::String (t->name), getLocalBounds().removeFromTop (theme::px (22)).reduced (4, 2), Justification::centred, 1);
+        g.drawFittedText (juce::String (t->name), uikf::area (*this).removeFromTop (theme::px (22)).reduced (4, 2), Justification::centred, 1);
         // The meter, beside the fader.
         auto m = meterArea();
         g.setColour (theme::roll);
@@ -201,7 +203,7 @@ public:
         {
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText ("CPU " + ui::number (cpu * 100.0, cpu < 0.1 ? 1 : 0) + "%", getLocalBounds().removeFromBottom (theme::px (16)).reduced (4, 0),
+            g.drawText ("CPU " + ui::number (cpu * 100.0, cpu < 0.1 ? 1 : 0) + "%", uikf::area (*this).removeFromBottom (theme::px (16)).reduced (4, 0),
                         Justification::centredLeft, false);
         }
         if (held > 1.0f)
@@ -214,7 +216,7 @@ public:
 
     Rectangle<int> meterArea() const
     {
-        auto r = getLocalBounds().reduced (4).withTrimmedTop (topHeight());
+        auto r = uikf::area (*this).reduced (4).withTrimmedTop (topHeight());
         r.removeFromBottom (theme::px (32));
         return r.removeFromRight (theme::px (10));
     }
@@ -230,7 +232,7 @@ public:
 
     void resized() override
     {
-        auto r = getLocalBounds().reduced (4);
+        auto r = uikf::area (*this).reduced (4);
         r.removeFromTop (theme::px (22));
         auto knobs = r.removeFromTop (theme::px (40));
         if (depth.isVisible())
@@ -272,19 +274,21 @@ public:
         if (auto* f = c.engine.fader (id)) { rms[0] = f->rmsL.load(); rms[1] = f->rmsR.load(); }
         const double now = c.engine.trackCpu (id);
         if (std::abs (now - cpu) > 0.0005) { cpu = now; repaint(); }
-        repaint (meterArea().expanded (2));
+        const auto m = meterArea().expanded (2);
+        repaint (m.getX(), m.getY(), m.getWidth(), m.getHeight());
     }
 
     // Shift-click chooses every strip from the last one clicked to this one;
     // Command-click adds or takes away one.
-    void mouseDown (const MouseEvent& e) override
+    void mouseDown (const kf::ui::Mouse& mouse) override
     {
+        const uikf::Event e (mouse);
         const auto* t = c.project.track (id);
         if (e.mods.isPopupMenu() && t && t->isCue())
         {
             PopupMenu m;
             m.addItem ("Remove the Cue Track", [this] { c.apply ("Remove the Cue Track", [] (Project& p) { p.cue.clear(); }); });
-            m.showMenuAsync (PopupMenu::Options().withTargetComponent (this));
+            m.showMenuAsync (PopupMenu::Options().withTargetComponent (uikf::componentOf (*this)));
             return;
         }
         if (onChosen) onChosen (id, e.mods); else c.focusOn (id);
@@ -302,13 +306,14 @@ public:
     float held = 0;
     double cpu = 0;
     Project before;
+    uikf::JuceChildren jucePart { *this };
 };
 
 //==============================================================================
 LoudnessPanel::LoudnessPanel (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Loudness");
-    addAndMakeVisible (reset);
+    describe (kf::ui::Role::none, "Loudness");
+    jucePart.add (reset);
     reset.onClick = [this]
     {
         if (auto* f = c.engine.fader (c.project.master.id)) f->resetLoudness = true;
@@ -334,11 +339,12 @@ void LoudnessPanel::tick()
     repaint();
 }
 
-void LoudnessPanel::paint (Graphics& g)
+void LoudnessPanel::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.setColour (theme::sunken);
-    g.fillRoundedRectangle (getLocalBounds().toFloat(), 5.0f);
-    auto r = getLocalBounds().reduced (theme::px (10), theme::px (8));
+    g.fillRoundedRectangle (uikf::area (*this).toFloat(), 5.0f);
+    auto r = uikf::area (*this).reduced (theme::px (10), theme::px (8));
     g.setColour (theme::text);
     g.setFont (theme::font (theme::bodyPoints, true));
     g.drawText ("Loudness", r.removeFromTop (theme::px (20)), Justification::centredLeft, false);
@@ -404,20 +410,20 @@ void LoudnessPanel::paint (Graphics& g)
 
 void LoudnessPanel::resized()
 {
-    reset.setBounds (getLocalBounds().reduced (theme::px (10), theme::px (8)).removeFromBottom (theme::px (28)).removeFromLeft (reset.idealWidth()));
+    reset.setBounds (uikf::area (*this).reduced (theme::px (10), theme::px (8)).removeFromBottom (theme::px (28)).removeFromLeft (reset.idealWidth()));
 }
 
 //==============================================================================
 Mixer::Mixer (Controller& ctrl) : c (ctrl), loudness (ctrl)
 {
-    addAndMakeVisible (loudness);
-    setTitle ("Mixer");
-    addAndMakeVisible (viewport);
+    add (loudness);
+    describe (kf::ui::Role::none, "Mixer");
+    jucePart.add (viewport);
     viewport.setViewedComponent (&strip, false);
     viewport.setScrollBarsShown (false, true);
     c.addChangeListener (this);
     rebuild();
-    startTimerHz (24);
+    startTimer (1000 / 24);
 }
 
 Mixer::~Mixer() { c.removeChangeListener (this); }
@@ -426,22 +432,23 @@ void Mixer::rebuild()
 {
     // The strips already made are kept, by track (unless its sends changed, which
     // shapes the strip): adding one track to thousands makes one strip (0175).
-    std::map<Id, std::unique_ptr<ChannelStrip>> kept;
+    std::map<Id, std::unique_ptr<Strip>> kept;
     while (! strips.isEmpty())
     {
-        std::unique_ptr<ChannelStrip> s (strips.removeAndReturn (strips.size() - 1));
-        const Id id = s->id;
+        std::unique_ptr<Strip> s (strips.removeAndReturn (strips.size() - 1));
+        jucePart.remove (*s);   // the master and Cue's, beside the viewport
+        const Id id = s->get().id;
         if (id != c.project.master.id) kept[id] = std::move (s);
     }
     shape.clear();
     shape.preallocateBytes (c.project.tracks.size() * 24 + 64);
-    const auto take = [&] (const Track& t) -> ChannelStrip*
+    const auto take = [&] (const Track& t) -> Strip*
     {
         auto it = kept.find (t.id);
         const bool same = it != kept.end() && sendsOf.count (t.id) && sendsOf[t.id] == (int) t.sends.size();
         sendsOf[t.id] = (int) t.sends.size();
         if (same) { auto* s = it->second.release(); kept.erase (it); stale.insert (t.id); return s; }
-        return new ChannelStrip (c, t.id);
+        return new Strip (c, t.id);
     };
     for (auto& t : c.project.tracks)
     {
@@ -452,15 +459,15 @@ void Mixer::rebuild()
     // The master, and the Cue track after it (decision 0051), stay in sight
     // beside the loudness, however many tracks scroll (the UAT: the master's
     // strip had gone past the end, its meter with it).
-    addAndMakeVisible (strips.add (new ChannelStrip (c, c.project.master.id)));
-    for (auto& t : c.project.cue) { addAndMakeVisible (strips.add (take (t))); shape << "cue"; }
+    jucePart.add (*strips.add (new Strip (c, c.project.master.id)));
+    for (auto& t : c.project.cue) { jucePart.add (*strips.add (take (t))); shape << "cue"; }
     kept.clear();   // tracks gone
-    for (auto* s : strips) s->onChosen = [this] (Id id, const ModifierKeys& mods) { choose (id, mods); };
+    for (auto* s : strips) (*s)->onChosen = [this] (Id id, const ModifierKeys& mods) { choose (id, mods); };
     resized();
-    for (auto* s : strips) if (stale.count (s->id) && inSight (*s)) { s->update(); stale.erase (s->id); }
+    for (auto* s : strips) if (stale.count ((*s)->id) && inSight (*s)) { (*s)->update(); stale.erase ((*s)->id); }
 }
 
-bool Mixer::inSight (const ChannelStrip& s) const
+bool Mixer::inSight (const Strip& s) const
 {
     if (s.getParentComponent() != &strip) return true;   // the master and Cue, always
     const auto seen = viewport.getViewArea();
@@ -479,8 +486,8 @@ void Mixer::changeListenerCallback (ChangeBroadcaster*)
     else
         for (auto* x : strips)
         {
-            if (inSight (*x)) { x->update(); stale.erase (x->id); }
-            else stale.insert (x->id);
+            if (inSight (*x)) { (*x)->update(); stale.erase ((*x)->id); }
+            else stale.insert ((*x)->id);
         }
     repaint();
 }
@@ -489,7 +496,7 @@ void Mixer::choose (Id id, const ModifierKeys& mods)
 {
     // As in the arrangement (decision 0053), in the mixer's own order.
     std::vector<Id> order;
-    for (auto* s : strips) order.push_back (s->id);
+    for (auto* s : strips) order.push_back ((*s)->id);
     c.chooseTrack (id, mods, order);
 }
 
@@ -502,36 +509,38 @@ void Mixer::timerCallback()
     for (auto* s : strips)
     {
         if (! inSight (*s)) continue;
-        if (moved && stale.count (s->id)) { s->update(); stale.erase (s->id); }
-        s->tick();
+        if (moved && stale.count ((*s)->id)) { (*s)->update(); stale.erase ((*s)->id); }
+        (*s)->tick();
     }
     loudness.tick();
 }
 
-void Mixer::paint (Graphics& g) { g.fillAll (theme::ground); }
+void Mixer::paint (kf::draw::Canvas& canvas) { Pen (canvas).fillAll (theme::ground); }
 
 Rectangle<int> Mixer::stripShown (Id id) const
 {
     for (auto* s : strips)
-        if (s->id == id)
+        if ((*s)->id == id)
         {
-            auto r = getLocalArea (s, s->getLocalBounds());
-            if (s->getParentComponent() == &strip) r = r.getIntersection (viewport.getBounds());
-            return r.getIntersection (getLocalBounds());
+            auto r = s->getBounds();   // beside the viewport: in the mixer's own place
+            if (s->getParentComponent() == &strip)
+                r = r.translated (viewport.getX() - viewport.getViewPositionX(), viewport.getY() - viewport.getViewPositionY())
+                     .getIntersection (viewport.getBounds());
+            return r.getIntersection (uikf::area (*this));
         }
     return {};
 }
 
 void Mixer::resized()
 {
-    auto area = getLocalBounds().reduced (theme::px (8), theme::px (6));
-    loudness.setBounds (area.removeFromRight (theme::px (220)));
+    auto area = uikf::area (*this).reduced (theme::px (8), theme::px (6));
+    uikf::place (loudness, area.removeFromRight (theme::px (220)));
     area.removeFromRight (theme::px (8));
     const int w = theme::px (84);
     const int h = jmax (theme::px (200), area.getHeight() - viewport.getScrollBarThickness());
     // The master and Cue strips, from the right; the tracks scroll in what's left.
-    std::vector<ChannelStrip*> pinned;
-    for (auto* s : strips) if (s->getParentComponent() == this) pinned.push_back (s);
+    std::vector<Strip*> pinned;
+    for (auto* s : strips) if (s->getParentComponent() != &strip) pinned.push_back (s);
     for (auto it = pinned.rbegin(); it != pinned.rend(); ++it)
     {
         (*it)->setBounds (area.removeFromRight (w).withHeight (h));

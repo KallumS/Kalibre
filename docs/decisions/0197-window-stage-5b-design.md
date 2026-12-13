@@ -143,3 +143,9 @@ for the music (0002). Only what makes it.
   Kalibre's views, their controls JUCE's inside them; `View::isShowing`.
   KalibreRender's pictures of both are byte for byte as before. JUCE's
   window side to move: 1,852.
+- Layer 2, the mixer (13 December): `Mixer`, its `ChannelStrip`s and the
+  `LoudnessPanel` are Kalibre's views. The strips that scroll stay in JUCE's
+  viewport, each carried (`uikf::Carried`), until Kalibre has a scrolling
+  view of its own (layer 4); the master's and the Cue's sit beside it. A
+  view has a tooltip (`View::setTooltip`). The mixer's pictures are byte for
+  byte as before. JUCE's window side to move: 1,842.

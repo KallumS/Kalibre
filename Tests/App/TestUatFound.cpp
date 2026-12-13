@@ -839,14 +839,14 @@ TEST ("mixer: with more tracks than fit, the Master's strip is all there, meter 
         c.project = Project();
         for (int i = 0; i < 12; ++i) edit::addTrack (c.project, TrackKind::Track, "Track " + std::to_string (i + 1));
         c.refresh();
-        Mixer mixer (c);
+        uikf::Carried<Mixer> mixer (c);   // Kalibre's own view (0197)
         mixer.setSize (1100, 300);
         mixer.resized();
-        const auto master = mixer.stripShown (c.project.master.id);
+        const auto master = mixer->stripShown (c.project.master.id);
         CHECK_EQ (master.getWidth(), theme::px (84));
         CHECK (master.getRight() <= mixer.getWidth() - theme::px (220));
         // A track's strip, scrolled out of sight at the far end: not all there.
-        CHECK (mixer.stripShown (c.project.tracks.back().id).getWidth() < theme::px (84));
+        CHECK (mixer->stripShown (c.project.tracks.back().id).getWidth() < theme::px (84));
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -862,7 +862,7 @@ TEST ("mixer with thousands of tracks: strips are kept when one is added; those 
         c.project = Project();
         for (int i = 0; i < 60; ++i) edit::addTrack (c.project, TrackKind::Track, "Track " + std::to_string (i + 1));
         c.refresh();
-        Mixer mixer (c);
+        uikf::Carried<Mixer> mixer (c);   // Kalibre's own view (0197)
         mixer.setSize (1100, 300);
         mixer.resized();
         Viewport* view = nullptr;

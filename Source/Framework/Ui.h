@@ -256,6 +256,9 @@ public:
     const String& title() const { return name; }
     const String& description() const { return about; }
     const String& help() const { return more; }
+    // The tip shown when the pointer rests on it (JUCE's tooltip; its own, not its children's).
+    void setTooltip (const String& t) { tip = t; }
+    const String& getTooltip() const { return tip; }
 
     // The pointer over it (JUCE's names).
     void setMouseCursor (const Cursor&);
@@ -304,7 +307,7 @@ private:
     std::vector<View*> kids;
     Peer* carrier = nullptr;
     Role what = Role::none;
-    String name, about, more;
+    String name, about, more, tip;
     std::function<void()> frame;
     Cursor pointer;
 };

@@ -72,7 +72,7 @@ private:
     StepSequencer steps;
     EuclidEditor euclid;
     uikf::Carried<NotationView> notation;   // Kalibre's own view (0197)
-    Mixer mixer;
+    uikf::Carried<Mixer> mixer;   // Kalibre's own view (0197)
     uikf::Carried<SampleEditor> sample;   // Kalibre's own view (0197)
     uikf::Carried<OfflineFxView> offline;   // Kalibre's own view (0197)
     uikf::Carried<MetersView> meters;   // Kalibre's own view (0197)
