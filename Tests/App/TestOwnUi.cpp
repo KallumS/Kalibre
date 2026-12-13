@@ -420,3 +420,92 @@ TEST ("ui (0197, layer 3): the Mac's own menu, chosen in, does the item's action
     CHECK_EQ (open (-1), String ("answered 0"));
 }
 #endif
+
+TEST ("ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow built by the same calls, part for part, and answers what was typed, chosen and ticked")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        kf::ui::Question q ("Track Delay", "Milliseconds. Negative plays the track early.");
+        q.addText ("ms", "12", "Delay")
+         .addChoice ("Scale", { "Major", "Minor", "Dorian" }, "Scale", 1)
+         .addTick ("Record the Tail", true, 420)
+         .addButton ("OK", 1, kf::ui::Question::Key::returnKey)
+         .addButton ("Other", 2)
+         .addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+        q.setEnabled (2, false);
+        auto mine = uikf::toJuce (q);
+
+        AlertWindow theirs ("Track Delay", "Milliseconds. Negative plays the track early.", MessageBoxIconType::NoIcon);
+        theirs.addTextEditor ("ms", "12", "Delay");
+        theirs.addComboBox ("Scale", { "Major", "Minor", "Dorian" }, "Scale");
+        theirs.getComboBoxComponent ("Scale")->setSelectedItemIndex (1, dontSendNotification);
+        ToggleButton tick ("Record the Tail");
+        tick.setName ({});
+        tick.setTitle ("Record the Tail");
+        tick.setToggleState (true, dontSendNotification);
+        tick.setSize (420, 24);
+        theirs.addCustomComponent (&tick);
+        theirs.addButton ("OK", 1, KeyPress (KeyPress::returnKey));
+        theirs.addButton ("Other", 2);
+        theirs.addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+        theirs.getButton (1)->setEnabled (false);
+
+        auto parts = [] (AlertWindow& w)
+        {
+            StringArray out;
+            out.add (w.getName() + " " + w.getBounds().toString());
+            for (auto* c : w.getChildren())
+            {
+                String what = c->getBounds().toString() + " " + c->getTitle() + " " + (c->isEnabled() ? "on" : "off");
+                if (auto* b = dynamic_cast<Button*> (c)) what << " button " << b->getButtonText() << (b->getToggleState() ? " ticked" : "");
+                if (auto* t = dynamic_cast<TextEditor*> (c)) what << " text " << t->getText();
+                if (auto* cb = dynamic_cast<ComboBox*> (c)) what << " choice " << cb->getText();
+                out.add (what);
+            }
+            return out.joinIntoString ("\n");
+        };
+        CHECK_EQ (parts (*mine), parts (theirs));
+        theirs.removeCustomComponent (0);
+    }
+    {
+        // Asked in the window: typed, chosen and ticked, then OK.
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        MainComponent w (c);
+        w.setSize (1440, 900);
+        kf::ui::Question q ("Track Delay", {});
+        q.addText ("ms", "12").addChoice ("Scale", { "Major", "Minor" }).addTick ("Tail", false)
+         .addButton ("OK", 1, kf::ui::Question::Key::returnKey).addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+        int result = -1;
+        kf::ui::Question answered;
+        uikf::ask (q, [&] (int r, const kf::ui::Question& a) { result = r; answered = a; });
+        AlertWindow* asked = nullptr;
+        for (auto* ch : w.getChildren()) if (auto* a = dynamic_cast<AlertWindow*> (ch)) asked = a;
+        CHECK (asked != nullptr);
+        if (asked != nullptr)
+        {
+            asked->getTextEditor ("ms")->setText ("-40");
+            asked->getComboBoxComponent ("Scale")->setSelectedItemIndex (1);
+            for (int i = 0; i < asked->getNumCustomComponents(); ++i)
+                if (auto* b = dynamic_cast<ToggleButton*> (asked->getCustomComponent (i))) b->setToggleState (true, dontSendNotification);
+            asked->exitModalState (1);
+        }
+        for (int i = 0; i < 100 && result < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        CHECK_EQ (result, 1);
+        CHECK_EQ (String (answered.text ("ms")), String ("-40"));
+        CHECK_EQ (answered.chosen ("Scale"), 1);
+        CHECK (answered.ticked ("Tail"));
+
+        // A panel's own button closes it (the closer), and the question asked first is untouched.
+        result = -1;
+        uikf::ask (q, [&] (int r, const kf::ui::Question&) { result = r; });
+        q.closer() (7);
+        for (int i = 0; i < 100 && result < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        CHECK_EQ (result, 7);
+        CHECK_EQ (String (q.text ("ms")), String ("12"));
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}

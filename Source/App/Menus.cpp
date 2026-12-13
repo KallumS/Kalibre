@@ -52,9 +52,9 @@ StringArray MainComponent::getMenuBarNames()
 
 void MainComponent::showAbout()
 {
-    auto* w = new AlertWindow ("Kalibre", aboutText(), MessageBoxIconType::NoIcon);
-    w->addButton ("OK", 1, KeyPress (KeyPress::returnKey));
-    ui::present (w, ModalCallbackFunction::create ([] (int) {}), true);
+    kf::ui::Question w ("Kalibre", own (aboutText()));
+    w.addButton ("OK", 1, kf::ui::Question::Key::returnKey);
+    uikf::ask (w);
 }
 
 juce::String MainComponent::aboutText()
@@ -140,15 +140,15 @@ kf::ui::Menu MainComponent::menuFor (int index)
             m.addItem (item (ui::u8 ("Save As\xe2\x80\xa6"), [this] { c.file = juce::File(); saveFile(); }, k ("saveAs")));
             m.addItem (item (ui::u8 ("Save as Template\xe2\x80\xa6"), [this]
             {
-                auto* w = new AlertWindow ("Save as Template", "New songs can start from this one's tracks, plug-ins and routing.", MessageBoxIconType::NoIcon);
-                w->addTextEditor ("name", c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("My Template"));
-                w->addButton ("Tracks and Plug-ins", 1, KeyPress (KeyPress::returnKey));
-                w->addButton ("With the Music Too", 2);
-                w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-                ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
+                kf::ui::Question w ("Save as Template", "New songs can start from this one's tracks, plug-ins and routing.");
+                w.addText ("name", own (c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("My Template")));
+                w.addButton ("Tracks and Plug-ins", 1, kf::ui::Question::Key::returnKey);
+                w.addButton ("With the Music Too", 2);
+                w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+                uikf::ask (w, [this] (int r, const kf::ui::Question& asked)
                 {
-                    if (r > 0) c.saveTemplate (w->getTextEditorContents ("name").trim(), r == 2);
-                }), true);
+                    if (r > 0) c.saveTemplate (toJuce (asked.text ("name")).trim(), r == 2);
+                });
             }));
             m.addSubMenu ("Track Presets", orchestra::trackPresetsMenu (c));   // decision 0162
             m.addItem (item (ui::u8 ("Articulation Manager\xe2\x80\xa6"), [this] { showArticulationManager(); }));
@@ -256,21 +256,21 @@ kf::ui::Menu MainComponent::menuFor (int index)
             m.addItem (item ("Ripple Editing", [this] { c.ripple = ! c.ripple; c.say (c.ripple ? "Ripple editing is on: deleting a clip pulls the later clips on its track back." : "Ripple editing is off."); }, {}, true, c.ripple));
             m.addItem (item (ui::u8 ("Insert Bars at the Cursor\xe2\x80\xa6"), [this]
             {
-                auto* w = new AlertWindow ("Insert Bars", "Empty bars go in at the cursor's bar; everything after moves later.", MessageBoxIconType::NoIcon);
-                w->addTextEditor ("bars", "4");
-                w->addButton ("Insert", 1, KeyPress (KeyPress::returnKey));
-                w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-                ui::present (w, ModalCallbackFunction::create ([this, w] (int ok)
+                kf::ui::Question w ("Insert Bars", "Empty bars go in at the cursor's bar; everything after moves later.");
+                w.addText ("bars", "4");
+                w.addButton ("Insert", 1, kf::ui::Question::Key::returnKey);
+                w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+                uikf::ask (w, [this] (int ok, const kf::ui::Question& asked)
                 {
                     if (ok != 1) return;
-                    const int bars = jlimit (1, 999, w->getTextEditorContents ("bars").getIntValue());
+                    const int bars = jlimit (1, 999, toJuce (asked.text ("bars")).getIntValue());
                     const int bar = c.project.tempo.barAt (c.cursor);
                     c.apply ("Insert Bars", [bar, bars] (Project& pr)
                     {
                         const Tick at = pr.tempo.barStart (bar);
                         song::insertTime (pr, at, pr.tempo.barStart (bar + bars) - at);
                     });
-                }), true);
+                });
             }));
             const bool range = p.loop.end > p.loop.start;
             m.addItem (item ("Delete the Loop Range's Bars", [this] { const Tick a = c.project.loop.start, b = c.project.loop.end; c.apply ("Delete Bars", [a, b] (Project& pr) { song::removeTime (pr, a, b); }); }, {}, range));
@@ -387,18 +387,18 @@ kf::ui::Menu MainComponent::menuFor (int index)
                         auto* m3 = c.project.articulationMap (mid);
                         if (! m3) return;
                         const auto& art = m3->articulations[i];
-                        auto* w = new AlertWindow (juce::String (art.name), "Keyswitch note, and delay in milliseconds (negative plays it early):", MessageBoxIconType::NoIcon);
-                        w->addTextEditor ("name", juce::String (art.name), "Name");
-                        w->addTextEditor ("key", juce::String (art.keyswitch), "Keyswitch");
-                        w->addTextEditor ("delay", ui::number (art.delayMs, 0), "Delay (ms)");
-                        w->addButton ("Set", 1, KeyPress (KeyPress::returnKey));
-                        w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-                        ui::present (w, ModalCallbackFunction::create ([this, w, mid, i] (int ok)
+                        kf::ui::Question w (own (juce::String (art.name)), "Keyswitch note, and delay in milliseconds (negative plays it early):");
+                        w.addText ("name", own (juce::String (art.name)), "Name");
+                        w.addText ("key", own (juce::String (art.keyswitch)), "Keyswitch");
+                        w.addText ("delay", own (ui::number (art.delayMs, 0)), "Delay (ms)");
+                        w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
+                        w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+                        uikf::ask (w, [this, mid, i] (int ok, const kf::ui::Question& asked)
                         {
                             if (ok != 1) return;
-                            const auto name = w->getTextEditorContents ("name").toStdString();
-                            const int key = jlimit (-1, 127, w->getTextEditorContents ("key").getIntValue());
-                            const double delay = jlimit (-1000.0, 1000.0, w->getTextEditorContents ("delay").getDoubleValue());
+                            const auto name = asked.text ("name").toStdString();
+                            const int key = jlimit (-1, 127, toJuce (asked.text ("key")).getIntValue());
+                            const double delay = jlimit (-1000.0, 1000.0, toJuce (asked.text ("delay")).getDoubleValue());
                             c.apply ("Articulation", [=] (Project& pr)
                             {
                                 for (auto& mm : pr.articulationMaps)
@@ -409,7 +409,7 @@ kf::ui::Menu MainComponent::menuFor (int index)
                                         mm.articulations[i].delayMs = delay;
                                     }
                             });
-                        }), true);
+                        });
                     }));
                 }
                 one.addItem (item ("Add an Articulation", [this, mid = map.id]
@@ -532,14 +532,14 @@ kf::ui::Menu MainComponent::menuFor (int index)
             if (spaces.getNumItems() > 0) spaces.addSeparator();
             spaces.addItem (item (ui::u8 ("Save This Layout as a Workspace\xe2\x80\xa6"), [this]
             {
-                auto* w = new AlertWindow ("Save a Workspace", "The browser, the lower zone and its height, the lanes and the zoom, by name.", MessageBoxIconType::NoIcon);
-                w->addTextEditor ("name", "Mixing");
-                w->addButton ("Save", 1, KeyPress (KeyPress::returnKey));
-                w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-                ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
+                kf::ui::Question w ("Save a Workspace", "The browser, the lower zone and its height, the lanes and the zoom, by name.");
+                w.addText ("name", "Mixing");
+                w.addButton ("Save", 1, kf::ui::Question::Key::returnKey);
+                w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+                uikf::ask (w, [this] (int r, const kf::ui::Question& asked)
                 {
-                    if (r == 1 && w->getTextEditorContents ("name").trim().isNotEmpty()) saveWorkspace (w->getTextEditorContents ("name").trim());
-                }), true);
+                    if (r == 1 && toJuce (asked.text ("name")).trim().isNotEmpty()) saveWorkspace (toJuce (asked.text ("name")).trim());
+                });
             }));
             if (remove.getNumItems() > 0) spaces.addSubMenu ("Delete a Workspace", remove);
             m.addSubMenu ("Workspaces", spaces);

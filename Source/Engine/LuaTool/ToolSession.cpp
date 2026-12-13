@@ -3,6 +3,7 @@
 #include "ToolProcessor.h"
 #include "EmbeddedLua.h"
 #include "Theme.h"
+#include "UiJuce.h"
 
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -143,10 +144,9 @@ static int r_setext (lua_State* L)
 // REAPER's message box, asked inside the main window (0002), never waiting for the click (0129).
 static int r_mb (lua_State* L)
 {
-    auto* w = new AlertWindow (juce::String::fromUTF8 (luaL_optstring (L, 2, self (L)->processor.spec.name)),
-                               juce::String::fromUTF8 (luaL_checkstring (L, 1)), MessageBoxIconType::NoIcon);
-    w->addButton ("OK", 1, KeyPress (KeyPress::returnKey));
-    ui::present (w, nullptr, true);
+    kf::ui::Question w (kf::String (luaL_optstring (L, 2, self (L)->processor.spec.name)), kf::String (luaL_checkstring (L, 1)));
+    w.addButton ("OK", 1, kf::ui::Question::Key::returnKey);
+    uikf::ask (w);
     lua_pushinteger (L, 1);
     return 1;
 }

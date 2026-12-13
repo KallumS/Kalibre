@@ -663,18 +663,16 @@ void LibraryView::chooseFolders (std::function<void()> then)
 void LibraryView::askOnFirstRun (std::function<void()> chose)
 {
     if (s.asked || ! s.folders.empty()) return;
-    auto* w = new AlertWindow ("Where are your samples and MIDI files?",
-                               "Kalibre lists the sounds in the folders you choose, in the browser's Sounds tab, to hear and drag into songs. "
-                               "Only those folders are looked through. You can change them any time from " + juce::String (ui::words().settingsMenu) + ", under Library Folders.",
-                               MessageBoxIconType::NoIcon);
-    w->addButton (u8 ("Choose Folders\xe2\x80\xa6"), 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Not Now", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([this, chose] (int r)
+    kf::ui::Question w ("Where are your samples and MIDI files?", own ("Kalibre lists the sounds in the folders you choose, in the browser's Sounds tab, to hear and drag into songs. "
+                               "Only those folders are looked through. You can change them any time from " + juce::String (ui::words().settingsMenu) + ", under Library Folders."));
+    w.addButton (own (u8 ("Choose Folders\xe2\x80\xa6")), 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Not Now", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this, chose] (int r, const kf::ui::Question& asked)
     {
         s.asked = true;
         saveSettings();
         if (r == 1) chooseFolders (chose);
-    }), true);
+    });
 }
 
 juce::String LibraryView::status() const

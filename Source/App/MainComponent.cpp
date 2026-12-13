@@ -589,15 +589,15 @@ void MainComponent::registerKeys()
 void MainComponent::checkSaved (std::function<void()> then)
 {
     if (! c.dirty) { then(); return; }
-    auto* w = new AlertWindow ("Save the changes to this project?", "If you don't, they're lost.", MessageBoxIconType::NoIcon);
-    w->addButton ("Save", 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Don't Save", 2);
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([this, then] (int r)
+    kf::ui::Question w ("Save the changes to this project?", "If you don't, they're lost.");
+    w.addButton ("Save", 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Don't Save", 2);
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this, then] (int r, const kf::ui::Question& asked)
     {
         if (r == 1) saveFile (then);
         else if (r == 2) then();
-    }), true);
+    });
 }
 
 void MainComponent::openFile()
@@ -630,15 +630,9 @@ void MainComponent::saveFile (std::function<void()> then)
 
 // Record the Tail and Export the Second Pass (0097): asked before every export
 // of audio, remembered for the next.
-static ToggleButton* exportTick (AlertWindow* w, const kf::String& name, bool on)
+static void exportTick (kf::ui::Question& w, const kf::String& name, bool on)
 {
-    auto* b = new ToggleButton (toJuce (name));
-    b->setName ({});   // the window would print its name again above it
-    b->setTitle (toJuce (name));
-    b->setToggleState (on, dontSendNotification);
-    b->setSize (420, 24);
-    w->addCustomComponent (b);
-    return b;
+    w.addTick (name, on, 420);
 }
 
 static const char* tailHelp = "Record the Tail: after the end nothing new plays, and what's still sounding (releases, reverbs, delays) "
@@ -651,21 +645,19 @@ void MainComponent::exportAudio (bool stems, double loudnessTarget)
     auto* s = settingsStore().getUserSettings();
     const bool tailWas = s ? s->getBoolValue ("exportTail", true) : true;
     const bool passWas = s ? s->getBoolValue ("exportSecondPass", false) : false;
-    auto* w = new AlertWindow (stems ? "Export Every Track" : "Export the Mix",
-                               juce::String (c.project.loop.on ? "The loop range." : "The whole song.") + "\n\n" + tailHelp + "\n\n" + passHelp,
-                               MessageBoxIconType::NoIcon);
-    auto* tail = exportTick (w, "Record the Tail", tailWas);
-    auto* pass = exportTick (w, "Export the Second Pass", passWas);
-    w->addButton (ui::u8 ("Choose Where\xe2\x80\xa6"), 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([this, w, tail, pass, stems, loudnessTarget] (int r)
+    kf::ui::Question w (stems ? "Export Every Track" : "Export the Mix",
+                        kf::String (c.project.loop.on ? "The loop range." : "The whole song.") + "\n\n" + tailHelp + "\n\n" + passHelp);
+    exportTick (w, "Record the Tail", tailWas);
+    exportTick (w, "Export the Second Pass", passWas);
+    w.addButton (ui::u8 ("Choose Where\xe2\x80\xa6"), 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this, stems, loudnessTarget] (int r, const kf::ui::Question& asked)
     {
-        const bool ringOut = tail->getToggleState(), secondPass = pass->getToggleState();
-        for (int i = w->getNumCustomComponents(); --i >= 0;) delete w->getCustomComponent (i);
+        const bool ringOut = asked.ticked ("Record the Tail"), secondPass = asked.ticked ("Export the Second Pass");
         if (r != 1) return;
         if (auto* st = settingsStore().getUserSettings()) { st->setValue ("exportTail", ringOut); st->setValue ("exportSecondPass", secondPass); }
         exportAudioTo (stems, loudnessTarget, ringOut, secondPass);
-    }), true);
+    });
 }
 
 void MainComponent::exportAudioTo (bool stems, double loudnessTarget, bool ringOut, bool secondPass)
@@ -755,40 +747,29 @@ void MainComponent::exportMidi()
 // Several exports in one go (decision 0041): chosen with ticks, into a folder.
 void MainComponent::exportBatch()
 {
-    auto* w = new AlertWindow ("Export Several at Once", "Into one folder, named after the song. The loop range when it's on, otherwise the whole song.", MessageBoxIconType::NoIcon);
-    auto tick = [w] (const kf::String& name, bool on)
-    {
-        auto* b = new ToggleButton (toJuce (name));
-        b->setName ({});   // the window would print its name again above it
-        b->setTitle (toJuce (name));
-        b->setToggleState (on, dontSendNotification);
-        b->setSize (300, 24);
-        w->addCustomComponent (b);
-        return b;
-    };
-    auto* wav = tick ("The Mix as WAV", true);
-    auto* mp3 = tick ("The Mix as MP3 (320 kb/s)", true);
-    auto* stems = tick ("Every Track as WAV", false);
-    auto* midi = tick ("The MIDI", false);
-    auto* loud = tick ("The Mix at -14 LUFS (for streaming)", false);
+    kf::ui::Question w ("Export Several at Once", "Into one folder, named after the song. The loop range when it's on, otherwise the whole song.");
+    w.addTick ("The Mix as WAV", true, 300);
+    w.addTick ("The Mix as MP3 (320 kb/s)", true, 300);
+    w.addTick ("Every Track as WAV", false, 300);
+    w.addTick ("The MIDI", false, 300);
+    w.addTick ("The Mix at -14 LUFS (for streaming)", false, 300);
     auto* settings = settingsStore().getUserSettings();
-    auto* tail = exportTick (w, "Record the Tail", settings ? settings->getBoolValue ("exportTail", true) : true);
-    auto* pass = exportTick (w, "Export the Second Pass", settings ? settings->getBoolValue ("exportSecondPass", false) : false);
-    w->addButton (ui::u8 ("Choose the Folder\xe2\x80\xa6"), 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([this, w, wav, mp3, stems, midi, loud, tail, pass] (int r)
+    exportTick (w, "Record the Tail", settings ? settings->getBoolValue ("exportTail", true) : true);
+    exportTick (w, "Export the Second Pass", settings ? settings->getBoolValue ("exportSecondPass", false) : false);
+    w.addButton (ui::u8 ("Choose the Folder\xe2\x80\xa6"), 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this] (int r, const kf::ui::Question& asked)
     {
         Controller::Batch b;
-        b.ringOut = tail->getToggleState();
-        b.secondPass = pass->getToggleState();
+        b.ringOut = asked.ticked ("Record the Tail");
+        b.secondPass = asked.ticked ("Export the Second Pass");
         if (r == 1)
             if (auto* st = settingsStore().getUserSettings()) { st->setValue ("exportTail", b.ringOut); st->setValue ("exportSecondPass", b.secondPass); }
-        b.mixWav = wav->getToggleState();
-        b.mixMp3 = mp3->getToggleState();
-        b.stems = stems->getToggleState();
-        b.midi = midi->getToggleState();
-        b.loudness = loud->getToggleState() ? -14.0 : 0.0;
-        for (int i = w->getNumCustomComponents(); --i >= 0;) delete w->getCustomComponent (i);
+        b.mixWav = asked.ticked ("The Mix as WAV");
+        b.mixMp3 = asked.ticked ("The Mix as MP3 (320 kb/s)");
+        b.stems = asked.ticked ("Every Track as WAV");
+        b.midi = asked.ticked ("The MIDI");
+        b.loudness = asked.ticked ("The Mix at -14 LUFS (for streaming)") ? -14.0 : 0.0;
         if (r != 1) return;
         chooser = std::make_unique<FileChooser> ("Choose where the exports go", c.projectFolder());
         chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories, [this, b] (const FileChooser& fc)
@@ -798,7 +779,7 @@ void MainComponent::exportBatch()
             c.say ("Exporting" + kf::String (ui::u8 ("\xe2\x80\xa6")));
             c.exportBatch (fc.getResult().getChildFile (toJuce (song) + " " + Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M")), b);
         });
-    }), true);
+    });
 }
 
 // File > Export... (0181) and File > Import... (0189): every export, and every import,
@@ -881,7 +862,7 @@ struct Choices : kf::ui::View
 
 void MainComponent::exportChoices()
 {
-    auto* w = new AlertWindow ("Export", "Choose what to export: each asks where it goes.", MessageBoxIconType::NoIcon);
+    kf::ui::Question w ("Export", "Choose what to export: each asks where it goes.");
     std::vector<Choices::Group> groups {
         { "The Mix",            { { "The Mix\xe2\x80\xa6", 1 }, { "For Streaming (-14 LUFS)\xe2\x80\xa6", 2 },
                                   { "For Apple Music (-16 LUFS)\xe2\x80\xa6", 3 }, { "For Broadcast (-23 LUFS)\xe2\x80\xa6", 4 } } },
@@ -891,11 +872,10 @@ void MainComponent::exportChoices()
     Choices::Tick clean { 7, "Clean Up MusicXML's Timing",
                           "Clean Up MusicXML's Timing: written beat by beat, straight or triplets as played nearer, with the CC1 line's dynamics. Off: as played, squared to 1/32s.",
                           c.cleanMusicXml, [this] (bool on) { c.cleanMusicXml = on; c.storeEditingChoices(); } };
-    w->addCustomComponent (new uikf::Carried<Choices> (std::move (groups), [w] (int code) { w->exitModalState (code); }, std::move (clean)));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
+    w.addView (std::make_shared<Choices> (std::move (groups), w.closer(), std::move (clean)));
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this] (int r, const kf::ui::Question&)
     {
-        for (int i = w->getNumCustomComponents(); --i >= 0;) delete w->getCustomComponent (i);
         switch (r)
         {
             case 1:  exportAudio (false); break;
@@ -911,12 +891,12 @@ void MainComponent::exportChoices()
             case 11: orchestra::exportQueue (c, chooser); break;   // 0165
             default: break;
         }
-    }), true);
+    });
 }
 
 void MainComponent::importChoices()
 {
-    auto* w = new AlertWindow ("Import", "Choose what to bring in: each asks for its files.", MessageBoxIconType::NoIcon);
+    kf::ui::Question w ("Import", "Choose what to bring in: each asks for its files.");
     std::vector<Choices::Group> groups {
         { "Audio and Notes",      { { "Audio or MIDI\xe2\x80\xa6", 1 }, { "MusicXML\xe2\x80\xa6", 2 } } },
         { "From Other Programs",  { { "A DAWproject as a New Song\xe2\x80\xa6", 3 }, { "Final Cut XML\xe2\x80\xa6", 4 },
@@ -926,11 +906,10 @@ void MainComponent::importChoices()
                         "DAWproject Tracks: their plug-ins not loaded, so a big template takes no memory or processor time; their settings kept. "
                         "Choose tracks and Track > Activate Plug-ins to hear them.",
                         c.importTurnedOff, [this] (bool on) { c.importTurnedOff = on; c.storeEditingChoices(); } };
-    w->addCustomComponent (new uikf::Carried<Choices> (std::move (groups), [w] (int code) { w->exitModalState (code); }, std::move (off)));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
+    w.addView (std::make_shared<Choices> (std::move (groups), w.closer(), std::move (off)));
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this] (int r, const kf::ui::Question&)
     {
-        for (int i = w->getNumCustomComponents(); --i >= 0;) delete w->getCustomComponent (i);
         switch (r)
         {
             case 1: importFiles(); break;
@@ -941,7 +920,7 @@ void MainComponent::importChoices()
             case 6: importVideo(); break;
             default: break;
         }
-    }), true);
+    });
 }
 
 void MainComponent::importMusicXml()
@@ -1030,31 +1009,31 @@ void MainComponent::exportFinalCut()
 void MainComponent::songDetails()
 {
     const auto& m = c.project.metadata;
-    auto* w = new AlertWindow ("Song Details", "Written into exported WAV and MP3 files.", MessageBoxIconType::NoIcon);
-    w->addTextEditor ("title", juce::String (m.title), "Title");
-    w->addTextEditor ("artist", juce::String (m.artist), "Artist");
-    w->addTextEditor ("album", juce::String (m.album), "Album");
-    w->addTextEditor ("year", m.year > 0 ? juce::String (m.year) : juce::String(), "Year");
-    w->addTextEditor ("track", m.trackNumber > 0 ? juce::String (m.trackNumber) : juce::String(), "Track Number");
-    w->addTextEditor ("genre", juce::String (m.genre), "Genre");
-    w->addTextEditor ("isrc", juce::String (m.isrc), "ISRC");
-    w->addTextEditor ("comment", juce::String (m.comment), "Comment");
-    w->addButton ("Keep", 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
+    kf::ui::Question w ("Song Details", "Written into exported WAV and MP3 files.");
+    w.addText ("title", own (juce::String (m.title)), "Title");
+    w.addText ("artist", own (juce::String (m.artist)), "Artist");
+    w.addText ("album", own (juce::String (m.album)), "Album");
+    w.addText ("year", own (m.year > 0 ? juce::String (m.year) : juce::String()), "Year");
+    w.addText ("track", own (m.trackNumber > 0 ? juce::String (m.trackNumber) : juce::String()), "Track Number");
+    w.addText ("genre", own (juce::String (m.genre)), "Genre");
+    w.addText ("isrc", own (juce::String (m.isrc)), "ISRC");
+    w.addText ("comment", own (juce::String (m.comment)), "Comment");
+    w.addButton ("Keep", 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this] (int r, const kf::ui::Question& asked)
     {
         if (r != 1) return;
         Metadata m;
-        m.title = w->getTextEditorContents ("title").trim().toStdString();
-        m.artist = w->getTextEditorContents ("artist").trim().toStdString();
-        m.album = w->getTextEditorContents ("album").trim().toStdString();
-        m.year = w->getTextEditorContents ("year").getIntValue();
-        m.trackNumber = w->getTextEditorContents ("track").getIntValue();
-        m.genre = w->getTextEditorContents ("genre").trim().toStdString();
-        m.isrc = w->getTextEditorContents ("isrc").trim().toStdString();
-        m.comment = w->getTextEditorContents ("comment").trim().toStdString();
+        m.title = asked.text ("title").trim().toStdString();
+        m.artist = asked.text ("artist").trim().toStdString();
+        m.album = asked.text ("album").trim().toStdString();
+        m.year = toJuce (asked.text ("year")).getIntValue();
+        m.trackNumber = toJuce (asked.text ("track")).getIntValue();
+        m.genre = asked.text ("genre").trim().toStdString();
+        m.isrc = asked.text ("isrc").trim().toStdString();
+        m.comment = asked.text ("comment").trim().toStdString();
         c.apply ("Song Details", [m] (Project& p) { p.metadata = m; });
-    }), true);
+    });
 }
 
 void MainComponent::showShortcuts()

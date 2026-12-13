@@ -114,18 +114,18 @@ void askTransients (Controller& c, const kf::String& title, std::vector<Transien
         looked.push_back ({ s.clip, audiotools::hitCandidates (buf.getArrayOfReadPointers(), buf.getNumChannels(), buf.getNumSamples(), rate), rate });
     }
     if (looked.empty()) { c.say ("Kalibre can't read that audio to find its hits.", true); return; }
-    auto panel = std::make_shared<uikf::Carried<SensitivityPanel>> (c, std::move (looked));
-    auto* w = new AlertWindow (toJuce (title), "How readily a hit is found: higher finds more, the quiet ones too.", MessageBoxIconType::NoIcon);
-    w->addCustomComponent (panel.get());
-    w->addButton ("Split", 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([&c, panel, go] (int r)
+    auto panel = std::make_shared<SensitivityPanel> (c, std::move (looked));
+    kf::ui::Question w (title, "How readily a hit is found: higher finds more, the quiet ones too.");
+    w.addView (panel);
+    w.addButton ("Split", 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [&c, panel, go] (int r, const kf::ui::Question&)
     {
         if (r != 1) return;
-        const double s = panel->get().sensitivity();
+        const double s = panel->sensitivity();
         c.setTransientSensitivity (s);
         go (s);
-    }), true);
+    });
 }
 
 } // namespace kal

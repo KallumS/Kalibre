@@ -11,6 +11,7 @@
 
 #include "Controller.h"
 #include "Menu.h"
+#include "Question.h"
 
 namespace kal::orchestra
 {
@@ -30,7 +31,7 @@ void exportQueue (Controller&, std::unique_ptr<juce::FileChooser>&);
 // places however long the queue or its names (the UAT: a blind click landed on
 // Take the Last One Out once the list had widened it). Delete its custom
 // components with it.
-juce::AlertWindow* exportQueueWindow (const Controller&);
+kf::ui::Question exportQueueWindow (const Controller&);
 void rememberLibrary (Controller&);
 void importLibrary (Controller&, std::unique_ptr<juce::FileChooser>&);
 void shareLibrary (Controller&, std::unique_ptr<juce::FileChooser>&);

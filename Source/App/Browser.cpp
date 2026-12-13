@@ -557,17 +557,16 @@ struct Browser::PatchList : public ListBoxModel
             text << (k.sure ? kf::String::fromUTF8 ("\xe2\x9c\x93 ") : kf::String ("? ")) << kf::String (k.patch.name) << kf::String::fromUTF8 ("  \xe2\x86\x92  ")
                  << kf::File (k.map).getFileNameWithoutExtension() << "\n";
         }
-        auto* w = new AlertWindow ("Link " + juce::String (of.library) + juce::String::fromUTF8 ("\xe2\x80\x99s maps?"),
-                                   juce::String ((int) picks.size()) + " of its patches without a map have a guess; Kalibre is sure of the "
-                                   + juce::String (sureCount) + juce::String::fromUTF8 (" marked \xe2\x9c\x93.")
-                                   + (unmatched > 0 ? " " + juce::String (unmatched) + " have no guess." : juce::String())
-                                   + " A link can be changed with a right-click.",
-                                   MessageBoxIconType::NoIcon);
-        w->addTextBlock (toJuce (text));
-        w->addButton (toJuce ("Link the Sure Ones (" + kf::String (sureCount) + ")"), 1, KeyPress (KeyPress::returnKey));
-        w->addButton (toJuce ("Link Every Guess (" + kf::String ((int) picks.size()) + ")"), 2);
-        w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-        ui::present (w, ModalCallbackFunction::create ([this, picks, library = kf::String (of.library)] (int r)
+        kf::ui::Question w (own ("Link " + juce::String (of.library) + juce::String::fromUTF8 ("\xe2\x80\x99s maps?")),
+                            own (juce::String ((int) picks.size()) + " of its patches without a map have a guess; Kalibre is sure of the "
+                                 + juce::String (sureCount) + juce::String::fromUTF8 (" marked \xe2\x9c\x93.")
+                                 + (unmatched > 0 ? " " + juce::String (unmatched) + " have no guess." : juce::String())
+                                 + " A link can be changed with a right-click."));
+        w.addWords (text);
+        w.addButton ("Link the Sure Ones (" + kf::String (sureCount) + ")", 1, kf::ui::Question::Key::returnKey);
+        w.addButton ("Link Every Guess (" + kf::String ((int) picks.size()) + ")", 2);
+        w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+        uikf::ask (w, [this, picks, library = kf::String (of.library)] (int r, const kf::ui::Question&)
         {
             if (r == 0) return;
             int linked = 0;
@@ -576,7 +575,7 @@ struct Browser::PatchList : public ListBoxModel
             patchsources::saveLinks (c, links);
             if (box) box->repaint();
             c.say ("Linked " + kf::String (linked) + " of " + library.quoted() + kf::String::fromUTF8 ("\xe2\x80\x99s patches to their articulation maps."));
-        }), true);
+        });
     }
 
     std::function<void()> onToggled;
@@ -663,17 +662,16 @@ struct Browser::PresetList : public ListBoxModel
         m.addItem (ui::words().showInFiles, [en] { en.file.revealToUser(); });
         m.addItem (ui::u8 ("Delete\xe2\x80\xa6"), [this, en]
         {
-            auto* w = new AlertWindow (toJuce ("Delete the preset " + en.file.getFileNameWithoutExtension().quoted() + "?"),
-                                       "It goes to " + juce::String (ui::words().trash) + ".", MessageBoxIconType::NoIcon);
-            w->addButton ("Delete", 1, KeyPress (KeyPress::returnKey));
-            w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-            ui::present (w, ModalCallbackFunction::create ([this, en] (int r)
+            kf::ui::Question w (own (toJuce ("Delete the preset " + en.file.getFileNameWithoutExtension().quoted() + "?")), own ("It goes to " + juce::String (ui::words().trash) + "."));
+            w.addButton ("Delete", 1, kf::ui::Question::Key::returnKey);
+            w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+            uikf::ask (w, [this, en] (int r, const kf::ui::Question& asked)
             {
                 if (r != 1) return;
                 en.file.moveToTrash();
                 c.say ("Deleted the preset " + en.file.getFileNameWithoutExtension().quoted() + ".");
                 c.viewChanged();
-            }), true);
+            });
         });
         uikf::show (m);
     }

@@ -180,19 +180,19 @@ void TrackHeader::versionMenu()
         if (r == 1001) { c.storeDeviceStates(); c.apply ("New Version", [this] (Project& p) { edit::newEmptyVersion (p, id); }); }
         if (r == 1002)
         {
-            auto* w = new AlertWindow ("Rename Version", {}, MessageBoxIconType::NoIcon);
-            w->addTextEditor ("name", juce::String (c.project.track (id)->version().name));
-            w->addButton ("Rename", 1, KeyPress (KeyPress::returnKey));
-            w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-            ui::present (w, ModalCallbackFunction::create ([this, w] (int ok)
+            kf::ui::Question w ("Rename Version", {});
+            w.addText ("name", own (juce::String (c.project.track (id)->version().name)));
+            w.addButton ("Rename", 1, kf::ui::Question::Key::returnKey);
+            w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+            uikf::ask (w, [this] (int ok, const kf::ui::Question& asked)
             {
                 if (ok != 1) return;
-                const auto text = w->getTextEditorContents ("name").toStdString();
+                const auto text = asked.text ("name").toStdString();
                 c.apply ("Rename Version", [this, text] (Project& p)
                 {
                     if (auto* t2 = p.track (id)) edit::renameVersion (p, id, t2->activeVersion, text);
                 });
-            }), true);
+            });
         }
         if (r == 1003)
         {
@@ -257,16 +257,16 @@ void TrackHeader::showMenu()
     m.addSubMenu ("Colour", colours);
     m.addItem (ui::u8 ("Track Delay\xe2\x80\xa6"), [this]
     {
-        auto* w = new AlertWindow ("Track Delay", "Milliseconds. Negative plays the track early, for sounds that are slow to start.", MessageBoxIconType::NoIcon);
-        w->addTextEditor ("ms", ui::number (c.project.track (id)->delayMs, 0));
-        w->addButton ("Set", 1, KeyPress (KeyPress::returnKey));
-        w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-        ui::present (w, ModalCallbackFunction::create ([this, w] (int ok)
+        kf::ui::Question w ("Track Delay", "Milliseconds. Negative plays the track early, for sounds that are slow to start.");
+        w.addText ("ms", own (ui::number (c.project.track (id)->delayMs, 0)));
+        w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
+        w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+        uikf::ask (w, [this] (int ok, const kf::ui::Question& asked)
         {
             if (ok != 1) return;
-            const double ms = jlimit (-2000.0, 2000.0, w->getTextEditorContents ("ms").getDoubleValue());
+            const double ms = jlimit (-2000.0, 2000.0, toJuce (asked.text ("ms")).getDoubleValue());
             c.apply ("Track Delay", [this, ms] (Project& p) { if (auto* tr = p.track (id)) tr->delayMs = ms; });
-        }), true);
+        });
     });
     const char* modes[] { "Off", "Read", "Touch", "Latch", "Write", "Trim" };
     for (int i = 0; i < 6; ++i)
@@ -416,36 +416,34 @@ juce::String TrackHeader::routingWords (const Track& t) const
 // The track panel's own menu, under the tracks: a new one goes at the end,
 // outside any folder.
 // Fix Note Timings and Volume (decision 0085): how, then the track is rendered quietly and its notes fixed.
-AlertWindow* Arrange::fixNotesDialog (const Controller::NoteFixOptions& o)
+kf::ui::Question Arrange::fixNotesDialog (const Controller::NoteFixOptions& o)
 {
-    auto* w = new AlertWindow ("Fix Note Timings and Volume",
-                               "Kalibre renders the track quietly, finds where each note is really heard and how loud, deletes the render, "
-                               "and fixes the notes so each lands where it's written and matches the others of its articulation.",
-                               MessageBoxIconType::NoIcon);
-    w->addComboBox ("timing", { "Give Each Note Its Own Delay (It Stays on the Grid)", "Move the Notes", "Leave the Timing Alone" }, "Timing");
-    w->addComboBox ("volume", { "CC7 (Volume)", "CC11 (Expression)", "Velocity", "Leave the Volume Alone" }, "Volume");
-    w->addComboBox ("align", { "The Attack", "The Very Start of the Sound" }, "Line Up");
-    w->getComboBoxComponent ("timing")->setSelectedItemIndex ((int) o.timing, dontSendNotification);
-    w->getComboBoxComponent ("volume")->setSelectedItemIndex ((int) o.volume, dontSendNotification);
-    w->getComboBoxComponent ("align")->setSelectedItemIndex (o.toAttack ? 0 : 1, dontSendNotification);
-    w->addButton ("Fix", 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+    kf::ui::Question w ("Fix Note Timings and Volume", "Kalibre renders the track quietly, finds where each note is really heard and how loud, deletes the render, "
+                               "and fixes the notes so each lands where it's written and matches the others of its articulation.");
+    w.addChoice ("timing", { "Give Each Note Its Own Delay (It Stays on the Grid)", "Move the Notes", "Leave the Timing Alone" }, "Timing");
+    w.addChoice ("volume", { "CC7 (Volume)", "CC11 (Expression)", "Velocity", "Leave the Volume Alone" }, "Volume");
+    w.addChoice ("align", { "The Attack", "The Very Start of the Sound" }, "Line Up");
+    w.choose ("timing", (int) o.timing);
+    w.choose ("volume", (int) o.volume);
+    w.choose ("align", o.toAttack ? 0 : 1);
+    w.addButton ("Fix", 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
     return w;
 }
 
 void Arrange::fixNotes (Id clip)
 {
-    auto* w = fixNotesDialog (c.lastNoteFix);
-    ui::present (w, ModalCallbackFunction::create ([this, w, clip] (int ok)
+    const auto w = fixNotesDialog (c.lastNoteFix);
+    uikf::ask (w, [this, clip] (int ok, const kf::ui::Question& asked)
     {
         if (ok != 1) return;
         Controller::NoteFixOptions chosen;
-        chosen.timing = (Controller::NoteFixOptions::Timing) jmax (0, w->getComboBoxComponent ("timing")->getSelectedItemIndex());
-        chosen.volume = (Controller::NoteFixOptions::Volume) jmax (0, w->getComboBoxComponent ("volume")->getSelectedItemIndex());
-        chosen.toAttack = w->getComboBoxComponent ("align")->getSelectedItemIndex() != 1;
+        chosen.timing = (Controller::NoteFixOptions::Timing) jmax (0, asked.chosen ("timing"));
+        chosen.volume = (Controller::NoteFixOptions::Volume) jmax (0, asked.chosen ("volume"));
+        chosen.toAttack = asked.chosen ("align") != 1;
         c.lastNoteFix = chosen;
         c.fixNoteTimingsAndVolume (clip, chosen);
-    }), true);
+    });
 }
 
 void Arrange::trackPanelMenu()
@@ -859,16 +857,16 @@ void Arrange::sectionMenu (Id id, Tick at)
         const Section* s = nullptr;
         for (auto& x : c.project.sections) if (x.id == id) s = &x;
         if (! s) return;
-        auto* w = new AlertWindow ("Rename the Section", {}, MessageBoxIconType::NoIcon);
-        w->addTextEditor ("name", juce::String (s->name));
-        w->addButton ("Rename", 1, KeyPress (KeyPress::returnKey));
-        w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-        ui::present (w, ModalCallbackFunction::create ([this, id, w] (int ok)
+        kf::ui::Question w ("Rename the Section", {});
+        w.addText ("name", own (juce::String (s->name)));
+        w.addButton ("Rename", 1, kf::ui::Question::Key::returnKey);
+        w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+        uikf::ask (w, [this, id] (int ok, const kf::ui::Question& asked)
         {
             if (ok != 1) return;
-            const auto name = w->getTextEditorContents ("name").toStdString();
+            const auto name = asked.text ("name").toStdString();
             c.apply ("Rename Section", [id, name] (Project& p) { for (auto& x : p.sections) if (x.id == id) x.name = name; });
-        }), true);
+        });
     });
     m.addItem ("Loop It", [this, a = sec->start, b = sec->end]
     {
@@ -2328,14 +2326,14 @@ void Arrange::clipMenu (Id id)
         warp.addSeparator();
         warp.addItem (ui::u8 ("The File's Tempo\xe2\x80\xa6"), [this, id]
         {
-            auto* w = new AlertWindow ("The File's Tempo", "BPM the audio was played at. It's stretched to the project's tempo.", MessageBoxIconType::NoIcon);
-            w->addTextEditor ("bpm", juce::String (c.project.clip (id)->audio.sourceBpm, 2));
-            w->addButton ("Set", 1, KeyPress (KeyPress::returnKey));
-            w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-            ui::present (w, ModalCallbackFunction::create ([this, id, w] (int ok)
+            kf::ui::Question w ("The File's Tempo", "BPM the audio was played at. It's stretched to the project's tempo.");
+            w.addText ("bpm", own (juce::String (c.project.clip (id)->audio.sourceBpm, 2)));
+            w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
+            w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+            uikf::ask (w, [this, id] (int ok, const kf::ui::Question& asked)
             {
                 if (ok != 1) return;
-                const double bpm = w->getTextEditorContents ("bpm").getDoubleValue();
+                const double bpm = toJuce (asked.text ("bpm")).getDoubleValue();
                 if (bpm < 20 || bpm > 400) return;
                 c.apply ("File Tempo", [id, bpm] (Project& p)
                 {
@@ -2345,7 +2343,7 @@ void Arrange::clipMenu (Id id)
                     if (cl->audio.warp == WarpMode::Off) cl->audio.warp = WarpMode::Spectral;
                     cl->length = (Tick) std::llround (cl->audio.sourceLength * bpm / 60.0 * PPQ) - cl->offset;
                 });
-            }), true);
+            });
         });
         warp.addItem ("Add a Warp Marker at the Cursor", clip->start <= c.cursor && clip->end() > c.cursor, false, [this, id]
         {

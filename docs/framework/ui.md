@@ -9,8 +9,10 @@ and depends on no one else's framework.
 counted, and JUCE's numbers measured. Layer 2 has begun: Kalibre's own keys,
 mouse and views (`kf::ui`), carried on screen by JUCE's Component; the keys
 (`Keys`, Help > Keys...), the Meters tab and the notation editor are Kalibre's own.
-Layer 3 has begun: every menu is Kalibre's own `kf::ui::Menu`.
-**Code:** `Source/Framework/Ui.*`, `Source/Framework/Menu.*` (no JUCE),
+Layer 3 has begun: every menu is Kalibre's own `kf::ui::Menu`, every question
+its own `kf::ui::Question`.
+**Code:** `Source/Framework/Ui.*`, `Source/Framework/Menu.*`,
+`Source/Framework/Question.*` (no JUCE),
 `Source/App/UiJuce.*` (the bridge to JUCE's windows), `Source/App/MenusMac.mm`
 (the Mac's own menus); the counting in `tools/juce_uses.py --ui`, the measures in
 `tools/Bench.cpp` (`uiTimes`) · **Tests:** `Tests/Framework/TestUi.cpp`,
@@ -56,6 +58,14 @@ Layer 2 gives the views their own kind (`kf::ui`):
   is one, the menu bar's too. `uikf::show` shows it: today as JUCE's
   `PopupMenu` (`uikf::toJuce`), or on the Mac as the Mac's own menu
   (`NSMenu`, `Source/App/MenusMac.mm`) with `KALIBRE_OWN_MENUS=on`.
+- `kf::ui::Question` (layer 3, `Source/Framework/Question.*`): what a question
+  holds: its title and words, its fields (words to type, a list to choose
+  from, a tick, a list of ticks that scrolls, a list of lines read through, a
+  block of words, a panel of Kalibre's own) and its buttons (one taking
+  Return, one Escape, any greyed). `uikf::ask` asks it inside the main
+  window (0002), today as JUCE's `AlertWindow` built from it, and answers
+  with the button's number and the question as it was left: what was typed,
+  chosen and ticked. Every question in Kalibre is one.
 - `kf::ui::Peer`: what carries a view on screen. Today that's
   `uikf::JuceView` (`Source/App/UiJuce.h`), a JUCE Component for each view;
   in layer 6, Kalibre's own window.
@@ -110,6 +120,24 @@ m.addSeparator();
 m.addSubMenu ("Colour", colours);
 uikf::show (m, &button, [this] (int chosen) { if (chosen == 1) rename(); });
 ```
+
+A question, asked in the window, answered with what was typed:
+
+```cpp
+kf::ui::Question q ("Track Delay", "Milliseconds. Negative plays the track early.");
+q.addText ("ms", "0");
+q.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
+q.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+uikf::ask (q, [this] (int r, const kf::ui::Question& asked)
+{
+    if (r == 1) setDelay (asked.text ("ms").getDoubleValue());
+});
+```
+
+A panel of Kalibre's own goes in with `q.addView (panel)`; a button of the
+panel's own closes the question with `q.closer()` (File > Export...'s
+buttons). `uikf::toJuce (q)` gives JUCE's window without asking (renders,
+tests).
 
 `uikf::show (m)` opens it at the pointer, `uikf::show (m, view)` beside a
 Kalibre view, `uikf::showAt (m, screenArea)` beside a place on screen,
@@ -204,8 +232,10 @@ they moved.
 | A menu shown, let go of, answers 0 and does nothing | the same app test | passes | passes |
 | The Mac's own menu (`KALIBRE_OWN_MENUS=on`): opened, chosen in, its item's action done and then the answer given; let go of, 0 | app test "ui (0197, layer 3): the Mac's own menu, chosen in..." (failed first: the answer came before the action) | the order | the same order |
 | Every menu in Kalibre (the arrangement's, the rack's, the browser's, the piano roll's, the devices', the menu bar's) | app tests "window: " (13), "plug-in slots", "drums: " (11), "top bar" (6), "iano roll" (12), "articulation" (3), "pictures: " (4), "tools: " (11), "device rack" (2), "rack: " (4), "modulator" (8), "scale" (4), "song version" (2), "sampler: " (9), "x/y morph: " (2), "container: " (8), "clip launcher" (9), "lower zone" (7), "drum pads: " (9), "CC lane", "mixer" (3), "presets" (3); the plug-in menus' "plug-ins: " tests on CI | passes | passes |
-| A menu opens quickly | `ui.menu` | 10.6 ms | not yet |
-| A question opens quickly | `ui.question` | 13.6 ms | not yet |
+| A question holds what JUCE's AlertWindow does, part for part (words, lists, ticks, buttons, greyed, keys), and answers what was typed, chosen and ticked; a panel's own button closes it | core test "ui (0197, layer 3): a question holds its fields and buttons..."; app test "ui (0197, layer 3): a question of Kalibre's own is JUCE's AlertWindow built by the same calls..." | `AlertWindow` | the same, part for part |
+| Every question in Kalibre: the export and import windows, Save the changes?, the renames, Track Delay, Tempo, Time Signature, Insert Bars, the export queue, Give To, runs, chords, presets, templates, workspaces, Fix Note Timings, Split at Transients, Link maps, a Lua tool's message | app tests "export: " (7), "import: ", "split at transients: " (2), "window: " (13), "UAT" (60), "UAT 9 December: the export queue" (2), "track presets: ", "fix note timings" (4), "tools: " (11), "sampler: " (9), "drum pads: " (9), "drums: " (11), "lua" (2), "folder" (16), "arrangement" (11), "top bar" (6), "random: " (12), "agents: " (8); KalibreRender's question pictures, with JUCE drawing (`KALIBRE_SOFTWARE_DRAWING=on`) | the pictures | the same, byte for byte |
+| A menu opens quickly | `ui.menu` | 10.6 ms | 8.2 ms (Kalibre's menu, shown by JUCE's) |
+| A question opens quickly | `ui.question` | 13.6 ms | 12.7 ms (Kalibre's question, asked as JUCE's) |
 | A settings window opens quickly | `ui.settingsWindow` | 17.3 ms | not yet |
 | Typing shows at once | `ui.type` | 0.08 ms a character | not yet |
 
@@ -218,14 +248,18 @@ files (views 1,348, menus and questions 342, controls 258, text 16,
 windows 60), of which 57 in the bridge (`DrawJuce`), kept until layer 6:
 1,967 to move. After layer 2's first step (Keys and the Meters tab): 1,935;
 with the notation editor: 1,932. With every menu Kalibre's own (layer 3's first
-step): 1,496 (menus and questions 342 → 145), and 194 in the bridges.
+step): 1,496 (menus and questions 342 → 145), and 194 in the bridges; with
+every question Kalibre's own: 1,300 (menus and questions 106), 221 in the
+bridges. Then (Release, the musician's Mac): a menu 8.2 ms, a question 12.7 ms.
 
 ## History
 
 - 13 December 2026: begun (0197, layer 1): counted and measured.
 - 13 December 2026: layer 3 begun: `kf::ui::Menu`, every menu in Kalibre
   made one (the menu bar's built as one and handed to JUCE's), shown by
-  JUCE's `PopupMenu` or, with `KALIBRE_OWN_MENUS=on`, the Mac's own.
+  JUCE's `PopupMenu` or, with `KALIBRE_OWN_MENUS=on`, the Mac's own; then
+  `kf::ui::Question`, every question in Kalibre made one, asked inside the
+  window as JUCE's `AlertWindow`.
 - 13 December 2026: layer 2 begun: `kf::ui` (keys, mouse, views), the JUCE
   bridge (`UiJuce`), and the first to move: the keys and the Meters tab; then
   the notation editor, its JUCE buttons and CC lanes inside it as `Foreign`;

@@ -208,3 +208,15 @@ for the music (0002). Only what makes it.
   menus never do. Left in layer 3: the questions, the file panels and the
   menu bar itself. JUCE's window side to move: 1,496 (menus and questions
   342 → 145).
+- 13 December 2026, layer 3, questions: `kf::ui::Question` (no JUCE) holds
+  what a question holds (its words, the fields to fill in: words, lists,
+  ticks, a list of ticks that scrolls, lines read through, a block of
+  words, a panel of Kalibre's own; its buttons, one on Return, one on
+  Escape, any greyed) and gives back what was typed, chosen and ticked.
+  Every question in Kalibre is one: `uikf::ask` asks it inside the main
+  window, as before (0002), as JUCE's `AlertWindow` built from it, proved
+  part for part against the same window built by JUCE's own calls; the
+  questions' pictures are byte for byte as before. Kalibre's own window
+  draws them in layer 6, when its text boxes and lists (layers 4 and 5)
+  are its own. Left in layer 3: the file panels and the menu bar. JUCE's
+  window side to move: 1,300 (menus and questions 145 → 106).

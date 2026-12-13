@@ -578,42 +578,42 @@ void TopBar::chooseGrid()
 
 void TopBar::editTempo()
 {
-    auto* w = new AlertWindow ("Tempo", "BPM at the cursor (a change from there on):", MessageBoxIconType::NoIcon);
-    w->addTextEditor ("bpm", juce::String (c.project.tempo.bpmAt (c.cursor), 2));
-    w->addButton ("Set", 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
+    kf::ui::Question w ("Tempo", "BPM at the cursor (a change from there on):");
+    w.addText ("bpm", own (juce::String (c.project.tempo.bpmAt (c.cursor), 2)));
+    w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this] (int r, const kf::ui::Question& asked)
     {
         if (r == 1)
         {
-            const double bpm = w->getTextEditorContents ("bpm").getDoubleValue();
+            const double bpm = toJuce (asked.text ("bpm")).getDoubleValue();
             if (bpm >= TempoMap::minBpm && bpm <= TempoMap::maxBpm)
             {
                 const Tick at = c.cursor <= 0 ? 0 : c.snapDown (c.cursor);
                 c.apply ("Tempo", [=] (Project& p) { p.tempo.setTempoAt (at, bpm); });
             }
         }
-    }), true);
+    });
 }
 
 void TopBar::editSignature()
 {
-    auto* w = new AlertWindow ("Time Signature", "From the bar the cursor is in:", MessageBoxIconType::NoIcon);
+    kf::ui::Question w ("Time Signature", "From the bar the cursor is in:");
     const auto& m = c.project.tempo.meterAt (c.cursor);
-    w->addTextEditor ("sig", juce::String (m.numerator) + "/" + juce::String (m.denominator));
-    w->addButton ("Set", 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([this, w] (int r)
+    w.addText ("sig", own (juce::String (m.numerator) + "/" + juce::String (m.denominator)));
+    w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this] (int r, const kf::ui::Question& asked)
     {
         if (r != 1) return;
-        const auto t = w->getTextEditorContents ("sig");
+        const auto t = toJuce (asked.text ("sig"));
         const int num = t.upToFirstOccurrenceOf ("/", false, false).getIntValue();
         const int den = t.fromFirstOccurrenceOf ("/", false, false).getIntValue();
         const int bar = c.project.tempo.barAt (c.cursor);
         c.apply ("Time Signature", [=] (Project& p) { p.tempo.setMeterAt (bar, num, den); });
         if (c.project.tempo.meterAtBar (bar).numerator != num)
             c.say ("Write it as beats/note value, like 7/8. The note value is 1, 2, 4, 8, 16 or 32.", true);
-    }), true);
+    });
 }
 
 void TopBar::randomScale (unsigned seed)

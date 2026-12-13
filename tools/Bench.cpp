@@ -686,8 +686,7 @@ void uiTimes (Results& r, const Project& song, int times)
     {
         const int before = Desktop::getInstance().getNumComponents();
         const auto t0 = SteadyClock::now();
-        auto menu = w.getMenuForIndex (1, "Edit");
-        menu.showMenuAsync (PopupMenu::Options().withTargetComponent (&w));
+        uikf::show (w.menuFor (1), &w);   // Kalibre's own (0197, layer 3), shown by JUCE's
         Component* shown = nullptr;
         for (int i = 0; i < 500 && shown == nullptr; ++i)
         {
@@ -706,14 +705,14 @@ void uiTimes (Results& r, const Project& song, int times)
     measure ("ui.question", "a question asked in the window (the tempo's), from asked to drawn", [&]
     {
         const auto t0 = SteadyClock::now();
-        auto* q = new AlertWindow ("Tempo", "BPM at the cursor (a change from there on):", MessageBoxIconType::NoIcon);
-        q->addTextEditor ("bpm", "120.00");
-        q->addButton ("Set", 1, KeyPress (KeyPress::returnKey));
-        q->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-        ui::present (q, nullptr, true);
+        kf::ui::Question q ("Tempo", "BPM at the cursor (a change from there on):");   // Kalibre's own (0197, layer 3)
+        q.addText ("bpm", "120.00");
+        q.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
+        q.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+        uikf::ask (q);
         (void) w.createComponentSnapshot (w.getLocalBounds(), true, 1.0f);
         const double ms = msSince (t0);
-        q->exitModalState (0);
+        q.closer() (0);
         settle();
         return ms;
     });

@@ -231,7 +231,7 @@ private:
     void clipMenu (Id clip);
     void fixNotes (Id clip);   // Fix Note Timings and Volume (decision 0085)
 public:
-    static juce::AlertWindow* fixNotesDialog (const Controller::NoteFixOptions&);
+    static kf::ui::Question fixNotesDialog (const Controller::NoteFixOptions&);
 private:
     void laneMenu (const Row&, juce::Point<int>);
 

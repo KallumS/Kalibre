@@ -274,16 +274,16 @@ public:
 
     void rename()
     {
-        auto* w = new AlertWindow ("Rename the Pad", {}, MessageBoxIconType::NoIcon);
-        w->addTextEditor ("name", proc.kit().pads[(size_t) i].name);
-        w->addButton ("Rename", 1, KeyPress (KeyPress::returnKey));
-        w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-        ui::present (w, ModalCallbackFunction::create ([sp = SafePointer<PadRow> (this), w] (int r)
+        kf::ui::Question w ("Rename the Pad", {});
+        w.addText ("name", kf::String (proc.kit().pads[(size_t) i].name));
+        w.addButton ("Rename", 1, kf::ui::Question::Key::returnKey);
+        w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+        uikf::ask (w, [sp = SafePointer<PadRow> (this)] (int r, const kf::ui::Question& asked)
         {
             if (r != 1 || ! sp) return;
-            const auto n = w->getTextEditorContents ("name").trim().toStdString();
+            const auto n = asked.text ("name").trim().toStdString();
             if (! n.empty()) sp->change ("Rename Pad", [n] (drumkit::Pad& p, drumkit::Kit&) { p.name = n; });
-        }), true);
+        });
     }
 
     void change (const String& label, std::function<void (drumkit::Pad&, drumkit::Kit&)> f)

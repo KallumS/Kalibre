@@ -324,9 +324,9 @@ public:
         if (! loaded)
         {
             // Asked inside the main window, never in one of its own (decision 0002).
-            auto* w = new AlertWindow ("The sample couldn't be loaded", error, MessageBoxIconType::NoIcon);
-            w->addButton ("OK", 1, KeyPress (KeyPress::returnKey));
-            ui::present (w, nullptr, true);
+            kf::ui::Question w ("The sample couldn't be loaded", own (error));
+            w.addButton ("OK", 1, kf::ui::Question::Key::returnKey);
+            uikf::ask (w);
         }
         repaint();
     }

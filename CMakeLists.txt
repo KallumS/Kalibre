@@ -176,7 +176,8 @@ add_library(KalibreFramework STATIC
     Source/Framework/Draw.cpp
     Source/Framework/Gpu.cpp
     Source/Framework/Ui.cpp
-    Source/Framework/Menu.cpp)
+    Source/Framework/Menu.cpp
+    Source/Framework/Question.cpp)
 target_include_directories(KalibreFramework PUBLIC Source/Framework ThirdParty)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
 if(APPLE)

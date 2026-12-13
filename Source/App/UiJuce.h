@@ -7,6 +7,7 @@
 
 #include "DrawJuce.h"
 #include "Menu.h"
+#include "Question.h"
 #include "Ui.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -189,7 +190,15 @@ void show (const kf::ui::Menu&, juce::Component* beside, Answer = {});       // 
 void show (const kf::ui::Menu&, const kf::ui::View* beside, Answer = {});    // beside a view on screen
 void showAt (const kf::ui::Menu&, juce::Rectangle<int> screenArea, Answer = {});
 void showAtPointer (const kf::ui::Menu&, juce::Component* over, Answer = {}); // at the pointer, in this one's look
-bool ownMenus();   // KALIBRE_OWN_MENUS=on: each system's own
+bool ownMenus();
+
+// Questions (0197, layer 3): Kalibre's own, asked inside the main window as
+// JUCE's AlertWindow (ui::present). The answer is the button's number and the
+// question as it was left: what was typed, chosen and ticked.
+using Answered = std::function<void (int, const kf::ui::Question&)>;
+void ask (const kf::ui::Question&, Answered = {});
+// JUCE's window for a question, not shown (renders and tests); it owns what it holds.
+std::unique_ptr<juce::AlertWindow> toJuce (const kf::ui::Question&);   // KALIBRE_OWN_MENUS=on: each system's own
 #if JUCE_MAC
 std::vector<kf::String> describeMacMenu (const kf::ui::Menu&);
 void showMacMenu (const kf::ui::Menu&, std::optional<juce::Rectangle<int>> screenArea, Answer);

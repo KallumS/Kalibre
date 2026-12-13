@@ -1,4 +1,5 @@
 #include "GfxTool.h"
+#include "UiJuce.h"
 #include "Messages.h"
 #include "OwnTypes.h"
 #include "Tree.h"
@@ -385,10 +386,9 @@ static int r_hasext (lua_State* L)
 // waiting for the click, which on Windows JUCE's own box did, so a script stopped there.
 static int r_message (lua_State* L)
 {
-    auto* w = new AlertWindow (juce::String::fromUTF8 (luaL_optstring (L, 2, self (L)->processor.spec.name)),
-                               juce::String::fromUTF8 (luaL_checkstring (L, 1)), MessageBoxIconType::NoIcon);
-    w->addButton ("OK", 1, KeyPress (KeyPress::returnKey));
-    ui::present (w, nullptr, true);
+    kf::ui::Question w (kf::String (luaL_optstring (L, 2, self (L)->processor.spec.name)), kf::String (luaL_checkstring (L, 1)));
+    w.addButton ("OK", 1, kf::ui::Question::Key::returnKey);
+    uikf::ask (w);
     lua_pushinteger (L, 1);
     return 1;
 }

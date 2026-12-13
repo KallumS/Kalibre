@@ -1,5 +1,6 @@
 #include "UiJuce.h"
 #include "OwnTypes.h"
+#include "Theme.h"
 
 #include <cstring>
 #include <map>
@@ -410,5 +411,196 @@ void showAtPointer (const kf::ui::Menu& menu, Component* over, Answer answer)
     if (over == nullptr) { show (menu, std::move (answer)); return; }
     if (! shownOwn (menu, std::nullopt, answer))
         showJuce (menu, PopupMenu::Options().withTargetComponent (over).withMousePosition(), std::move (answer));
+}
+
+// ---- Questions (layer 3) ----
+
+namespace
+{
+// A panel of Kalibre's own, kept alive by the window that carries it.
+struct KeptView { std::shared_ptr<kf::ui::View> view; };
+struct HeldView : private KeptView, public JuceView
+{
+    explicit HeldView (std::shared_ptr<kf::ui::View> v) : KeptView { std::move (v) }, JuceView (*KeptView::view) {}
+};
+
+// Lines read through, in a list of a fixed size that scrolls when there are many:
+// the window and its buttons stay where they are (the export queue, 0169).
+struct LinesList : public Viewport
+{
+    static constexpr int rowHeight = 22;
+
+    struct Lines : public Component
+    {
+        StringArray lines;
+        void paint (Graphics& g) override
+        {
+            auto& lf = getLookAndFeel();
+            g.setColour (lf.findColour (AlertWindow::textColourId));
+            g.setFont (lf.getAlertWindowMessageFont());
+            for (int i = 0; i < lines.size(); ++i)
+                g.drawText (lines[i], 4, i * rowHeight, getWidth() - 8, rowHeight, Justification::centredLeft, true);
+        }
+    };
+
+    LinesList (const StringArray& lines, int rows, int width, const juce::String& title)
+    {
+        auto* l = new Lines();
+        l->lines = lines;
+        l->setSize (width - getScrollBarThickness(), jmax (1, lines.size()) * rowHeight);
+        setViewedComponent (l, true);
+        setScrollBarsShown (true, false);
+        setSize (width, rows * rowHeight);
+        setTitle (title);
+    }
+};
+
+// A list of ticks in a box that scrolls (Give To's tracks: a template's hundreds keep
+// the window one size, as the export queue's).
+struct TickList : public Viewport
+{
+    static constexpr int rowHeight = 26;
+    std::vector<ToggleButton*> ticks;
+
+    TickList (const kf::ui::Question::Field& f)
+    {
+        auto* list = new Component();
+        int y = 0;
+        for (size_t i = 0; i < f.items.size(); ++i)
+        {
+            auto* b = new ToggleButton (kal::toJuce (f.items[i]));
+            b->setToggleState (f.ons[i], dontSendNotification);
+            b->setBounds (4, y, f.width - 24, rowHeight);
+            list->addAndMakeVisible (b);
+            ticks.push_back (b);
+            y += rowHeight;
+        }
+        list->setSize (f.width - getScrollBarThickness(), std::max (rowHeight, y));
+        setViewedComponent (list, true);
+        setScrollBarsShown (true, false);
+        setSize (f.width, f.rows * rowHeight);
+        setTitle (kal::toJuce (f.name));
+    }
+    ~TickList() override
+    {
+        if (auto* list = getViewedComponent()) list->deleteAllChildren();
+    }
+};
+
+// JUCE's AlertWindow holding a Kalibre question, and the parts it adds of its own.
+struct QuestionWindow : public AlertWindow
+{
+    explicit QuestionWindow (const kf::ui::Question& q)
+        : AlertWindow (kal::toJuce (q.title), kal::toJuce (q.message), MessageBoxIconType::NoIcon), question (q)
+    {
+        using Kind = kf::ui::Question::Field::Kind;
+        for (auto& f : question.fields())
+        {
+            switch (f.kind)
+            {
+                case Kind::text: addTextEditor (kal::toJuce (f.name), kal::toJuce (f.text), kal::toJuce (f.label)); break;
+                case Kind::choice:
+                {
+                    StringArray items;
+                    for (auto& i : f.items) items.add (kal::toJuce (i));
+                    addComboBox (kal::toJuce (f.name), items, kal::toJuce (f.label));
+                    getComboBoxComponent (kal::toJuce (f.name))->setSelectedItemIndex (f.chosen, dontSendNotification);
+                    break;
+                }
+                case Kind::tick:
+                {
+                    auto* b = new ToggleButton (kal::toJuce (f.name));
+                    b->setName ({});   // the window would print its name again above it
+                    b->setTitle (kal::toJuce (f.name));
+                    b->setToggleState (f.on, dontSendNotification);
+                    b->setSize (f.width, 24);
+                    own (b);
+                    break;
+                }
+                case Kind::view: own (new HeldView (f.view)); break;
+                case Kind::words: addTextBlock (kal::toJuce (f.text)); break;
+                case Kind::ticks: own (new TickList (f)); break;
+                case Kind::lines:
+                {
+                    StringArray lines;
+                    for (auto& l : f.items) lines.add (kal::toJuce (l));
+                    own (new LinesList (lines, f.rows, f.width, kal::toJuce (f.name)));
+                    break;
+                }
+            }
+        }
+        int index = 0;
+        for (auto& b : question.buttons())
+        {
+            const auto key = b.key == kf::ui::Question::Key::returnKey ? KeyPress (KeyPress::returnKey)
+                           : b.key == kf::ui::Question::Key::escapeKey ? KeyPress (KeyPress::escapeKey) : KeyPress();
+            addButton (kal::toJuce (b.text), b.result, key);
+            getButton (index++)->setEnabled (b.enabled);
+        }
+        question.setCloser ([safe = Component::SafePointer<AlertWindow> (this)] (int r) { if (safe) safe->exitModalState (r); });
+    }
+
+    ~QuestionWindow() override
+    {
+        question.setCloser ({});
+        while (getNumCustomComponents() > 0) removeCustomComponent (0);   // JUCE's lists forget them before they go
+    }
+
+    // What was typed, chosen and ticked, read from JUCE's fields.
+    void readBack()
+    {
+        using Kind = kf::ui::Question::Field::Kind;
+        int ownIndex = 0;
+        for (auto& f : question.fields())
+        {
+            switch (f.kind)
+            {
+                case Kind::text: f.text = kal::own (getTextEditorContents (kal::toJuce (f.name))); break;
+                case Kind::choice: f.chosen = getComboBoxComponent (kal::toJuce (f.name))->getSelectedItemIndex(); break;
+                case Kind::tick: f.on = static_cast<ToggleButton*> (owned[ownIndex++])->getToggleState(); break;
+                case Kind::view: case Kind::lines: ++ownIndex; break;
+                case Kind::words: break;
+                case Kind::ticks:
+                {
+                    auto* list = static_cast<TickList*> (owned[ownIndex++]);
+                    for (size_t i = 0; i < list->ticks.size() && i < f.ons.size(); ++i) f.ons[i] = list->ticks[i]->getToggleState();
+                    break;
+                }
+            }
+        }
+    }
+
+    void own (Component* c) { owned.add (c); addCustomComponent (c); }
+
+    kf::ui::Question question;
+    OwnedArray<Component> owned;
+};
+
+// Read back before the window goes, then answered.
+struct Answering : public ModalComponentManager::Callback
+{
+    Answering (QuestionWindow& w, Answered a) : window (&w), answer (std::move (a)) {}
+    void modalStateFinished (int r) override
+    {
+        auto* w = static_cast<QuestionWindow*> (window.getComponent());
+        if (w == nullptr) { if (answer) answer (r, {}); return; }
+        w->readBack();
+        const auto answered = w->question;
+        if (answer) answer (r, answered);
+    }
+    Component::SafePointer<Component> window;
+    Answered answer;
+};
+} // namespace
+
+void ask (const kf::ui::Question& q, Answered answer)
+{
+    auto* w = new QuestionWindow (q);
+    ui::present (w, new Answering (*w, std::move (answer)), true);
+}
+
+std::unique_ptr<juce::AlertWindow> toJuce (const kf::ui::Question& q)
+{
+    return std::make_unique<QuestionWindow> (q);
 }
 } // namespace kal::uikf

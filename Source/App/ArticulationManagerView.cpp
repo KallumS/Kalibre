@@ -124,14 +124,12 @@ void ArticulationManagerView::importFolders (const Array<juce::File>& folders)
     };
     if (count < 2000) return go();
     // Thousands: each is in the library, and in the piano roll's menu, from then on.
-    auto* w = new AlertWindow (juce::String::fromUTF8 ("Import ") + juce::String (count) + " Maps?",
-                               folders[0].getFileName() + " holds " + juce::String (count) + " articulation maps with its folders. Each will be in the library "
+    kf::ui::Question w (own (juce::String::fromUTF8 ("Import ") + juce::String (count) + " Maps?"), own (folders[0].getFileName() + " holds " + juce::String (count) + " articulation maps with its folders. Each will be in the library "
                                "and in the piano roll's menu, under its folder. To use a folder's maps only for the browser's patches, "
-                               "add it as a maps folder there instead (right-click a patch, Maps Folders).",
-                               MessageBoxIconType::NoIcon);
-    w->addButton ("Import " + juce::String (count), 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    ui::present (w, ModalCallbackFunction::create ([go] (int r) { if (r == 1) go(); }), true);
+                               "add it as a maps folder there instead (right-click a patch, Maps Folders)."));
+    w.addButton (own ("Import " + juce::String (count)), 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [go] (int r, const kf::ui::Question& asked) { if (r == 1) go(); });
 }
 
 void ArticulationManagerView::changeListenerCallback (ChangeBroadcaster*) { if (isShowing()) refresh(); }

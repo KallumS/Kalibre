@@ -240,16 +240,16 @@ public:
 
     void askName (int pad)
     {
-        auto* w = new AlertWindow ("Rename the Pad", {}, MessageBoxIconType::NoIcon);
-        w->addTextEditor ("name", padName (proc.kit(), pad));
-        w->addButton ("Rename", 1, KeyPress (KeyPress::returnKey));
-        w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-        ui::present (w, ModalCallbackFunction::create ([sp = SafePointer<DrumPadsEditor> (this), w, pad] (int r)
+        kf::ui::Question w ("Rename the Pad", {});
+        w.addText ("name", kf::String (padName (proc.kit(), pad)));
+        w.addButton ("Rename", 1, kf::ui::Question::Key::returnKey);
+        w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+        uikf::ask (w, [sp = SafePointer<DrumPadsEditor> (this), pad] (int r, const kf::ui::Question& asked)
         {
             if (r != 1 || ! sp) return;
-            const auto n = w->getTextEditorContents ("name").trim().toStdString();
+            const auto n = asked.text ("name").trim().toStdString();
             sp->change (pad, "Rename Pad", [n] (drumpads::Pad& p) { p.name = n; });   // empty: its note's name again
-        }), true);
+        });
     }
 
     kf::ui::Menu pluginMenu (int pad)

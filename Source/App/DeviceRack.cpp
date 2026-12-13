@@ -480,14 +480,14 @@ public:
         kf::ui::Menu m;
         m.addItem (ui::u8 ("Save Preset\xe2\x80\xa6"), inst != nullptr, false, [this]
         {
-            auto* w = new AlertWindow ("Save a Preset", "A name for the plug-in's settings as they are now.", MessageBoxIconType::NoIcon);
-            w->addTextEditor ("name", "My Preset");
-            w->addButton ("Save", 1, KeyPress (KeyPress::returnKey));
-            w->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-            ui::present (w, ModalCallbackFunction::create ([this, w] (int ok)
+            kf::ui::Question w ("Save a Preset", "A name for the plug-in's settings as they are now.");
+            w.addText ("name", "My Preset");
+            w.addButton ("Save", 1, kf::ui::Question::Key::returnKey);
+            w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+            uikf::ask (w, [this] (int ok, const kf::ui::Question& asked)
             {
-                if (ok == 1 && w->getTextEditorContents ("name").trim().isNotEmpty()) c.savePreset (id, w->getTextEditorContents ("name").trim());
-            }), true);
+                if (ok == 1 && toJuce (asked.text ("name")).trim().isNotEmpty()) c.savePreset (id, toJuce (asked.text ("name")).trim());
+            });
         });
         m.addSeparator();
         const auto files = c.presetsFor (d->plugin);

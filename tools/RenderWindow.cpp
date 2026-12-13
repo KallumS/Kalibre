@@ -419,11 +419,10 @@ int main (int argc, char** argv)
             ExportJob stems; stems.name = "Stems"; stems.what = ExportJob::What::AddingStems;
             ExportJob loop; loop.name = "Game Loop"; loop.what = ExportJob::What::Loop; loop.span = ExportJob::Span::Loop;
             c.project.exportQueue = { mix, stems, loop };
-            std::unique_ptr<AlertWindow> w (orchestra::exportQueueWindow (c));
+            auto w = uikf::toJuce (orchestra::exportQueueWindow (c));
             w->setVisible (true);
             MessageManager::getInstance()->runDispatchLoopUntil (50);
             auto image = w->createComponentSnapshot (w->getLocalBounds(), true, scale);
-            for (int i = w->getNumCustomComponents(); --i >= 0;) delete w->getCustomComponent (i);
             PNGImageFormat png;
             const auto f = out.getChildFile ("61-export-queue.png");
             f.deleteFile();
@@ -1035,7 +1034,7 @@ int main (int argc, char** argv)
         }
         // Fix Note Timings and Volume's question (decision 0085).
         {
-            std::unique_ptr<AlertWindow> w (Arrange::fixNotesDialog ({}));
+            auto w = uikf::toJuce (Arrange::fixNotesDialog ({}));
             w->setVisible (true);
             MessageManager::getInstance()->runDispatchLoopUntil (50);
             auto image = w->createComponentSnapshot (w->getLocalBounds(), true, scale);

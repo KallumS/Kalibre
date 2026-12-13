@@ -4,6 +4,7 @@
 
 #include "Check.h"
 #include "Menu.h"
+#include "Question.h"
 #include "Ui.h"
 
 using namespace kf;
@@ -239,4 +240,42 @@ TEST ("ui (0197, layer 3): a menu keeps JUCE's rules: no separator first or twic
     CHECK_EQ (said[6], String ("Some > Red =9"));
     m.clear();
     CHECK (m.isEmpty());
+}
+
+TEST ("ui (0197, layer 3): a question holds its fields and buttons, gives back what was typed, chosen and ticked, and closes only once asked")
+{
+    using kf::ui::Question;
+    Question q ("Track Delay", "Milliseconds.");
+    q.addText ("ms", "12", "Delay")
+     .addChoice ("Scale", { "Major", "Minor" }, "Scale", 1)
+     .addTick ("Record the Tail", true)
+     .addButton ("OK", 1, Question::Key::returnKey)
+     .addButton ("Cancel", 0, Question::Key::escapeKey);
+    q.setEnabled (1, false);
+    const std::vector<kf::String> wanted { "Track Delay: Milliseconds.", "text ms = 12 (Delay)", "choice Scale: Major|Minor = 1 (Scale)",
+                                           "tick Record the Tail [on]", "button OK =1 (return) [greyed]", "button Cancel =0 (escape)" };
+    CHECK (q.describe() == wanted);
+    CHECK_EQ (q.text ("ms"), kf::String ("12"));
+    CHECK_EQ (q.chosen ("Scale"), 1);
+    CHECK (q.ticked ("Record the Tail"));
+    q.setText ("ms", "-5");
+    q.choose ("Scale", 0);
+    q.tick ("Record the Tail", false);
+    CHECK_EQ (q.text ("ms"), kf::String ("-5"));
+    CHECK_EQ (q.chosen ("Scale"), 0);
+    CHECK (! q.ticked ("Record the Tail"));
+    CHECK_EQ (q.text ("none"), kf::String());
+    CHECK_EQ (q.chosen ("none"), -1);
+    CHECK (! q.ticked ("Scale"));   // a field of another kind isn't found
+
+    int closedWith = -1;
+    const auto close = q.closer();
+    close (3);
+    CHECK_EQ (closedWith, -1);   // not asked yet: nothing
+    q.setCloser ([&] (int r) { closedWith = r; });
+    close (3);
+    CHECK_EQ (closedWith, 3);
+    const Question copy = q;     // a copy closes the same question
+    copy.closer() (4);
+    CHECK_EQ (closedWith, 4);
 }

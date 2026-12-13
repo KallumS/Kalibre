@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Every question Kalibre asks (Save the changes?, the renames, Track Delay,
+  Tempo, the export and import windows, the export queue, Give To...) is
+  Kalibre's own (`kf::ui::Question`, 0197 layer 3), asked inside the window
+  as before; nothing to see differs.
 - Every menu in Kalibre (right-clicks, buttons' menus, the plug-in menus and
   the menu bar) is built as Kalibre's own (`kf::ui::Menu`, 0197 layer 3) and
   shown as before; nothing to see differs. With `KALIBRE_OWN_MENUS=on` the

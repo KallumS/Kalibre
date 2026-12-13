@@ -7,6 +7,7 @@
 #include "AudioFiles.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
+#include "UiJuce.h"
 #include "Edit.h"
 #include "Engine.h"
 #include "OrchestraDialogs.h"
@@ -1001,7 +1002,7 @@ TEST ("UAT 9 December: the export queue's window and its buttons stay put howeve
     struct Shape { juce::Rectangle<int> window; std::vector<juce::Rectangle<int>> buttons; std::vector<bool> on; };
     auto shape = [&c]
     {
-        std::unique_ptr<AlertWindow> w (orchestra::exportQueueWindow (c));
+        auto w = uikf::toJuce (orchestra::exportQueueWindow (c));
         Shape s;
         s.window = w->getBounds();
         for (int i = 0; i < w->getNumChildComponents(); ++i)
@@ -1010,7 +1011,6 @@ TEST ("UAT 9 December: the export queue's window and its buttons stay put howeve
                 s.buttons.push_back (b->getBounds());
                 s.on.push_back (b->isEnabled());
             }
-        for (int i = w->getNumCustomComponents(); --i >= 0;) delete w->getCustomComponent (i);
         return s;
     };
     const auto empty = shape();
