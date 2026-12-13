@@ -2562,6 +2562,150 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own sends the mouse where JUCE'
     window.removeFromDesktop();
 }
 
+// A drag within a window, JUCE's DragAndDropContainer's way and Kalibre's own,
+// side by side: the same source, targets and steps, the same things told.
+TEST ("ui (0197, layer 6): a drag in a window of Kalibre's own is told to the views as JUCE's DragAndDropContainer told them, event for event")
+{
+    StringArray juceLog, ownLog;
+    // JUCE's side: components.
+    struct JuceTarget : Component, DragAndDropTarget
+    {
+        JuceTarget (String n, StringArray& l, String w) : name (n), log (l), wants (w) {}
+        String name; StringArray& log; String wants;
+        String at (const SourceDetails& d) { return String (d.localPosition.x) + "," + String (d.localPosition.y); }
+        bool isInterestedInDragSource (const SourceDetails& d) override { return wants.isEmpty() || d.description.toString() == wants; }
+        void itemDragEnter (const SourceDetails& d) override { log.add ("enter " + name + " " + at (d)); }
+        void itemDragMove (const SourceDetails& d) override { log.add ("over " + name + " " + at (d)); }
+        void itemDragExit (const SourceDetails&) override { log.add ("left " + name); }
+        void itemDropped (const SourceDetails& d) override { log.add ("dropped " + d.description.toString() + " on " + name + " " + at (d)); }
+    };
+    struct JuceSource : Component
+    {
+        JuceSource (StringArray& l) : log (l) {}
+        StringArray& log; String what = "clip";
+        void mouseDown (const MouseEvent& e) override { log.add ("down " + e.getPosition().toString()); }
+        void mouseDrag (const MouseEvent& e) override
+        {
+            log.add ("drag " + e.getPosition().toString());
+            if (auto* c = DragAndDropContainer::findParentDragContainerFor (this))
+                if (! c->isDragAndDropActive() && e.getDistanceFromDragStart() > 3)
+                {
+                    Image chip (Image::ARGB, 40, 20, true);
+                    Point<int> offset (-10, -5);
+                    c->startDragging (what, this, ScaledImage (chip), false, &offset);
+                }
+        }
+        void mouseUp (const MouseEvent& e) override { log.add ("up " + e.getPosition().toString()); }
+    };
+    struct JuceWindow : StandInWindow, DragAndDropContainer {};
+    JuceWindow window;
+    JuceSource source (juceLog);
+    JuceTarget lane ("lane", juceLog, {}), rack ("rack", juceLog, "plugin"), lanes ("lanes", juceLog, {});
+    Component inLane;
+    window.setBounds (0, 0, 400, 300);
+    window.addAndMakeVisible (source);
+    window.addAndMakeVisible (lanes);
+    lanes.addAndMakeVisible (lane);
+    lane.addAndMakeVisible (inLane);
+    window.addAndMakeVisible (rack);
+    source.setBounds (0, 0, 100, 100);
+    lanes.setBounds (100, 0, 200, 200);
+    lane.setBounds (0, 50, 200, 50);
+    inLane.setBounds (20, 10, 30, 30);
+    rack.setBounds (300, 0, 100, 300);
+    window.addToDesktop (0);
+    window.setVisible (true);
+
+    // Kalibre's side: views.
+    struct OwnTarget : kf::ui::View, kf::ui::DropTarget
+    {
+        OwnTarget (String n, StringArray& l, String w) : name (n), log (l), wants (w) {}
+        String name; StringArray& log; String wants;
+        String at (const kf::ui::DragItem& d) { return String (roundToInt (d.at.x)) + "," + String (roundToInt (d.at.y)); }
+        bool interestedInDrag (const kf::ui::DragItem& d) override { return wants.isEmpty() || toJuce (d.description) == wants; }
+        void dragEnter (const kf::ui::DragItem& d) override { log.add ("enter " + name + " " + at (d)); }
+        void dragMove (const kf::ui::DragItem& d) override { log.add ("over " + name + " " + at (d)); }
+        void dragExit (const kf::ui::DragItem&) override { log.add ("left " + name); }
+        void dropped (const kf::ui::DragItem& d) override { log.add ("dropped " + toJuce (d.description) + " on " + name + " " + at (d)); }
+    };
+    struct OwnSource : kf::ui::View
+    {
+        OwnSource (StringArray& l) : log (l) {}
+        StringArray& log; kf::ui::Window* window = nullptr; String what = "clip";
+        String at (const kf::ui::Mouse& m) { return String (roundToInt (m.position.x)) + ", " + String (roundToInt (m.position.y)); }
+        void mouseDown (const kf::ui::Mouse& m) override { log.add ("down " + at (m)); }
+        void mouseDrag (const kf::ui::Mouse& m) override
+        {
+            log.add ("drag " + at (m));
+            const float dx = m.position.x - m.downPosition.x, dy = m.position.y - m.downPosition.y;
+            if (! window->isDragging() && std::sqrt (dx * dx + dy * dy) > 3)
+                window->startDrag (kal::own (what), *this, std::make_shared<kf::draw::List>(), { 0, 0, 40, 20 }, { -10, -5 });
+        }
+        void mouseUp (const kf::ui::Mouse& m) override { log.add ("up " + at (m)); }
+    };
+    kf::ui::View root, ownInLane;
+    OwnSource ownSource (ownLog);
+    OwnTarget ownLane ("lane", ownLog, {}), ownRack ("rack", ownLog, "plugin"), ownLanes ("lanes", ownLog, {});
+    root.add (ownSource);
+    root.add (ownLanes);
+    ownLanes.add (ownLane);
+    ownLane.add (ownInLane);
+    root.add (ownRack);
+    ownSource.setBounds ({ 0, 0, 100, 100 });
+    ownLanes.setBounds ({ 100, 0, 200, 200 });
+    ownLane.setBounds ({ 0, 50, 200, 50 });
+    ownInLane.setBounds ({ 20, 10, 30, 30 });
+    ownRack.setBounds ({ 300, 0, 100, 300 });
+    kf::ui::Window own (root);
+    own.setSize (400, 300);
+    ownSource.window = &own;
+
+    auto* peer = window.getPeer();
+    CHECK (peer != nullptr);
+    if (peer == nullptr) return;
+    const ModifierKeys none, left (ModifierKeys::leftButtonModifier);
+    int64 t = 4000000000;
+    auto run = [&] (const std::vector<std::pair<char, Point<float>>>& steps)
+    {
+        for (auto& [step, at] : steps)
+        {
+            t += 40;
+            const double s = (double) t / 1000.0;
+            const kf::draw::Point p { at.x, at.y };
+            const auto mods = step == 'u' || step == 'm' ? none : left;
+            peer->handleMouseEvent (MouseInputSource::InputSourceType::mouse, at, mods, 0, 0, t);
+            switch (step)
+            {
+                case 'm': own.mouseMove (p, {}, s); break;
+                case 'd': own.mouseDown (p, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), s); break;
+                case 'g': own.mouseDrag (p, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), s); break;
+                default: own.mouseUp (p, {}, s); break;
+            }
+        }
+        MessageManager::getInstance()->runDispatchLoopUntil (300);   // JUCE's drag is gone 200 ms after (its timer)
+    };
+    // A clip: over the lanes, into a lane (and the view in it), over the rack (not for clips), back, dropped in the lane.
+    run ({ { 'm', { 20, 20 } }, { 'd', { 20, 20 } }, { 'g', { 22, 20 } }, { 'g', { 30, 22 } }, { 'g', { 150, 20 } },
+           { 'g', { 150, 70 } }, { 'g', { 130, 70 } }, { 'g', { 350, 70 } }, { 'g', { 360, 80 } }, { 'g', { 160, 75 } }, { 'u', { 160, 75 } } });
+    // A plug-in: dropped on the rack.
+    source.what = "plugin"; ownSource.what = "plugin";
+    run ({ { 'm', { 20, 20 } }, { 'd', { 20, 20 } }, { 'g', { 30, 20 } }, { 'g', { 350, 20 } }, { 'g', { 351, 21 } }, { 'u', { 351, 21 } } });
+    // Let go over nothing.
+    source.what = "clip"; ownSource.what = "clip";
+    run ({ { 'm', { 20, 20 } }, { 'd', { 20, 20 } }, { 'g', { 30, 20 } }, { 'g', { 150, 70 } }, { 'g', { 50, 250 } }, { 'u', { 50, 250 } } });
+    MessageManager::getInstance()->runDispatchLoopUntil (400);
+    std::printf ("    JUCE's: %s\n    Kalibre's: %s\n", juceLog.joinIntoString (" | ").toRawUTF8(), ownLog.joinIntoString (" | ").toRawUTF8());
+    CHECK_EQ (ownLog.size(), juceLog.size());
+    for (int i = 0; i < jmin (ownLog.size(), juceLog.size()); ++i)
+        if (ownLog[i] != juceLog[i])
+        {
+            std::printf ("    first apart at %d: JUCE's \"%s\", Kalibre's \"%s\"\n", i, juceLog[i].toRawUTF8(), ownLog[i].toRawUTF8());
+            CHECK (false);
+            break;
+        }
+    window.removeFromDesktop();
+}
+
 #if JUCE_MAC
 #include "DrawMac.h"
 

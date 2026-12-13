@@ -291,6 +291,8 @@ public:
 
     // Every call again, in order, onto another canvas.
     void playTo (Canvas&) const;
+    // ...each colour and picture at this opacity (a drag's picture, 0197 layer 6).
+    void playTo (Canvas&, float opacity) const;
     void clear() { calls.clear(); paths.clear(); texts.clear(); pictures.clear(); }
     size_t size() const { return calls.size(); }
 

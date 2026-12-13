@@ -63,14 +63,23 @@ float List::textWidth (const String& t, Font f)
     return measurer != nullptr ? measurer->textWidth (t, f) : 0.0f;
 }
 
-void List::playTo (Canvas& to) const
+void List::playTo (Canvas& to) const { playTo (to, 1.0f); }
+
+void List::playTo (Canvas& to, float opacity) const
 {
     for (auto& c : calls)
     {
         const Rect r { c.f[0], c.f[1], c.f[2], c.f[3] };
         switch (c.op)
         {
-            case Op::Colour: to.setColour (Colour (c.colour)); break;
+            case Op::Colour:
+            {
+                auto colour = c.colour;
+                if (opacity < 1.0f)
+                    colour = (colour & 0x00ffffffu) | ((uint32_t) std::lround ((float) (colour >> 24) * opacity) << 24);
+                to.setColour (Colour (colour));
+                break;
+            }
             case Op::Font: to.setFont ({ c.f[0], (c.a & 1) != 0, (c.a & 2) != 0 }); break;
             case Op::FillAll: to.fillAll(); break;
             case Op::FillRect: to.fillRect (r); break;
@@ -97,7 +106,7 @@ void List::playTo (Canvas& to) const
             case Op::Save: to.save(); break;
             case Op::Restore: to.restore(); break;
             case Op::Clip: to.clipTo (r); break;
-            case Op::Picture: to.drawPicture (pictures[(size_t) c.a], r, c.f[4]); break;
+            case Op::Picture: to.drawPicture (pictures[(size_t) c.a], r, c.f[4] * opacity); break;
         }
     }
 }

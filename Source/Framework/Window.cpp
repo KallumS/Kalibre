@@ -58,6 +58,15 @@ struct Window::Typing
 };
 
 // Each view's carrier in this window.
+namespace
+{
+draw::Rect unite (draw::Rect a, draw::Rect b)
+{
+    const float x = std::min (a.x, b.x), y = std::min (a.y, b.y);
+    return { x, y, std::max (a.x + a.w, b.x + b.w) - x, std::max (a.y + a.h, b.y + b.h) - y };
+}
+} // namespace
+
 struct Window::Carrier : Peer
 {
     Carrier (Window& w, View& v) : window (w), view (v), was (whole (v.bounds())) {}
@@ -147,6 +156,31 @@ struct Window::Carrier : Peer
     void textChosenSaid() override { if (window.system != nullptr) window.system->heard (view, WindowSystem::Heard::textChosen); }
     void typingChanged() override { if (window.system != nullptr && window.focus == &view) window.system->typingChanged(); }
     void endComposing() override { if (window.system != nullptr && window.focus == &view) window.system->endComposing(); }
+
+    // A list's rows dragged (JUCE's ListBox's way): their picture see-through
+    // (60%), held where the pointer grabbed them.
+    void startDrag (const String& description, const std::vector<const View*>& pictured, draw::Point grabbedAt) override
+    {
+        auto picture = std::make_shared<draw::List>();
+        draw::Rect area;
+        bool first = true;
+        for (auto* v : pictured)
+        {
+            if (window.carriers.count (v) == 0) continue;
+            const auto at = toWindow (*v, {}), mine = toWindow (view, {});
+            const auto b = whole (v->bounds());
+            const draw::Rect r { at.x - mine.x, at.y - mine.y, b.w, b.h };
+            area = first ? r : unite (area, r);
+            first = false;
+            picture->save();
+            picture->clipTo (r);
+            draw::Moved moved (*picture, -r.x, -r.y);
+            window.paintView (const_cast<View&> (*v), moved, { 0, 0, b.w, b.h });
+            picture->restore();
+        }
+        area = intersect (area, { 0, 0, view.bounds().w, view.bounds().h });
+        window.startDrag (description, view, picture, area, { area.x - grabbedAt.x, area.y - grabbedAt.y }, 0.6f);
+    }
 };
 
 // ---- the tree ----
@@ -160,6 +194,32 @@ struct Overlay : View
     Overlay() { setInterceptsMouseClicks (false, true); }
 };
 } // namespace
+
+// What's dragged: its picture over everything, never taking the mouse.
+struct Window::DragPicture : View
+{
+    DragPicture (std::shared_ptr<const draw::List> p, draw::Rect a, float o) : picture (std::move (p)), area (a), opacity (o)
+    {
+        setInterceptsMouseClicks (false, false);
+    }
+    void paint (draw::Canvas& c) override
+    {
+        draw::Moved moved (c, area.x, area.y);
+        picture->playTo (moved, opacity);
+    }
+    std::shared_ptr<const draw::List> picture;
+    draw::Rect area;
+    float opacity;
+};
+
+struct Window::Drag
+{
+    String description;
+    View* source = nullptr;
+    View* over = nullptr;   // JUCE's currentlyOverComp
+    draw::Point offset;     // the picture's top left from the pointer
+    std::unique_ptr<DragPicture> picture;
+};
 
 struct Window::TipTimer : kf::Timer
 {
@@ -182,6 +242,7 @@ Window::Window (View& content) : root (content)
 Window::~Window()
 {
     tipTimer.reset();
+    if (drag != nullptr) { overlay->remove (*drag->picture); drag.reset(); }
     *alive = false;
     if (typing != nullptr)
     {
@@ -296,6 +357,17 @@ void Window::hideTip (uint32_t now)
 
 void Window::forgetIn (View& top)
 {
+    // JUCE's: a drag whose source is gone ends, telling no one; a target gone isn't told.
+    if (drag != nullptr && drag->over != nullptr && within (drag->over, top)) drag->over = nullptr;
+    if (drag != nullptr && drag->source != nullptr && within (drag->source, top) && &top != drag->picture.get())
+    {
+        drag->over = nullptr;
+        drag->source = nullptr;
+        auto gone = alive;
+        messages::post ([this, gone] { if (*gone && drag != nullptr && drag->source == nullptr) endDrag (true); });
+    }
+    if (fileTarget != nullptr && within (fileTarget, top)) fileTarget = nullptr;
+    if (fileUnder != nullptr && within (fileUnder, top)) fileUnder = nullptr;
     if (tip.lastView != nullptr && within (tip.lastView, top)) tip.lastView = nullptr;
     if (focus != nullptr && within (focus, top))
     {
@@ -549,6 +621,8 @@ void Window::mouseDrag (draw::Point p, Modifiers mods, double time)
     movedFar = movedFar || std::sqrt (dx * dx + dy * dy) >= dragDistance;
     const bool moved = movedFar || time > presses[0].time + longPressSeconds;
     held->mouseDrag (eventFor (*held, p, mods, time, moved ? 1 : clickCount, moved));
+    // A drag follows, after its source is told (JUCE's DragImageComponent listens to it).
+    if (drag != nullptr) dragTo (p, false);
 }
 
 void Window::mouseUp (draw::Point p, Modifiers mods, double time)
@@ -568,6 +642,7 @@ void Window::mouseUp (draw::Point p, Modifiers mods, double time)
         // JUCE's double-click: told after the second let go, to the view it began on.
         if (clicks >= 2 && carrierOf (*target) != nullptr)
             target->mouseDoubleClick (eventFor (*target, p, oldMods, time, clicks, moved));
+        if (drag != nullptr) dragTo (p, true);
     }
     // What's under the pointer now, as JUCE looks again once the buttons are up.
     pointerTo (p, mods.withoutButtons(), time, false);
@@ -691,6 +766,8 @@ bool Window::moveFocus (bool forward)
 
 bool Window::key (const Key& k)
 {
+    // JUCE's DragImageComponent: Escape ends a drag, dropping nothing.
+    if (drag != nullptr && k.code() == Key::escape) { endDrag (true); return true; }
     for (auto* v = focus; v != nullptr; v = v->parent())
     {
         if (v->keyPressed (k)) return true;
@@ -784,6 +861,150 @@ void Window::Carrier::endTyping (bool discard)
     messages::post ([gone] { (void) gone; });
     view.repaint();
     if (changed && done) done (words);
+}
+
+// ---- drag and drop ----
+
+View* Window::dragTarget() const { return drag != nullptr ? drag->over : nullptr; }
+
+void Window::startDrag (const String& description, View& source, std::shared_ptr<const draw::List> picture,
+                        draw::Rect area, draw::Point offset, float opacity)
+{
+    // JUCE's: one at a time, and only while a press is held.
+    if (drag != nullptr || held == nullptr || ! buttons.isAnyButtonDown()) return;
+    drag = std::make_unique<Drag>();
+    drag->description = description;
+    drag->source = &source;
+    // The pointer stays on the picture (JUCE's getConstrainedPoint).
+    drag->offset = { -std::clamp (-offset.x, 0.0f, area.w), -std::clamp (-offset.y, 0.0f, area.h) };
+    drag->picture = std::make_unique<DragPicture> (std::move (picture), area, opacity);
+    drag->picture->setBounds ({ 0, 0, area.w, area.h });
+    overlay->add (*drag->picture);
+    dragTo (presses[0].at, false);   // where the press was, as JUCE's starts it
+}
+
+std::tuple<DropTarget*, View*, draw::Point> Window::dropTargetAt (draw::Point p) const
+{
+    if (drag == nullptr) return {};
+    for (auto* v = viewAtIn (root, p); v != nullptr; v = v->parent())
+        if (auto* t = dynamic_cast<DropTarget*> (v))
+        {
+            const DragItem item { drag->description, drag->source, fromWindow (*v, p) };
+            if (t->interestedInDrag (item)) return { t, v, item.at };
+        }
+    return {};
+}
+
+// JUCE's DragImageComponent::updateLocation, and mouseUp's drop.
+void Window::dragTo (draw::Point p, bool dropping)
+{
+    auto gone = alive;
+    auto& pic = *drag->picture;
+    pic.setBounds ({ std::round (p.x + drag->offset.x), std::round (p.y + drag->offset.y), pic.area.w, pic.area.h });
+    if (dropping)
+    {
+        pic.setVisible (false);
+        const auto [target, targetView, at] = dropTargetAt (p);
+        const DragItem item { drag->description, drag->source, at };
+        drag->over = nullptr;
+        endDrag (false);
+        if (target != nullptr && *gone) target->dropped (item);
+        return;
+    }
+    const auto [target, targetView, at] = dropTargetAt (p);
+    const DragItem item { drag->description, drag->source, at };
+    pic.setVisible (target == nullptr || target->drawDragPictureOver());
+    if (targetView != drag->over)
+    {
+        if (auto* last = dynamic_cast<DropTarget*> (drag->over))
+            if (drag->source != nullptr && last->interestedInDrag (item)) last->dragExit (item);
+        if (! *gone || drag == nullptr) return;
+        drag->over = targetView;
+        if (target != nullptr && target->interestedInDrag (item)) target->dragEnter (item);
+        if (! *gone || drag == nullptr) return;
+    }
+    if (auto* now = dynamic_cast<DropTarget*> (drag->over))
+        if (now->interestedInDrag (item)) now->dragMove (item);
+}
+
+void Window::endDrag (bool cancelled)
+{
+    if (drag == nullptr) return;
+    auto d = std::move (drag);
+    overlay->remove (*d->picture);
+    // JUCE's ~DragImageComponent: the one it's over told it left (not after a drop).
+    if (auto* t = dynamic_cast<DropTarget*> (d->over))
+    {
+        const DragItem item { d->description, d->source, {} };
+        if (d->source != nullptr && t->interestedInDrag (item)) t->dragExit (item);
+    }
+    (void) cancelled;
+}
+
+// JUCE's DragHelpers::findDragAndDropTarget: the first file target up from the
+// view, interested (or the one already told).
+View* Window::fileTargetFor (View* v, const std::vector<String>& files, View* lastOne) const
+{
+    for (; v != nullptr; v = v->parent())
+        if (auto* t = dynamic_cast<FileDropTarget*> (v))
+            if (v == lastOne || t->interestedInFiles (files)) return v;
+    return nullptr;
+}
+
+// JUCE's ComponentPeer::handleDragMove.
+bool Window::filesDragMove (const std::vector<String>& files, draw::Point p)
+{
+    auto* underNow = (p.x < 0 && p.y < 0) ? nullptr : viewAtIn (root, p);
+    auto* lastTarget = fileTarget;
+    View* newTarget = nullptr;
+    if (! fileUnderKnown || underNow != fileUnder)
+    {
+        fileUnder = underNow;
+        fileUnderKnown = true;
+        newTarget = fileTargetFor (underNow, files, lastTarget);
+        if (newTarget != lastTarget)
+        {
+            if (lastTarget != nullptr) dynamic_cast<FileDropTarget*> (lastTarget)->fileDragExit (files);
+            fileTarget = nullptr;
+            if (newTarget != nullptr && carrierOf (*newTarget) != nullptr)
+            {
+                fileTarget = newTarget;
+                dynamic_cast<FileDropTarget*> (newTarget)->fileDragEnter (files, fromWindow (*newTarget, p));
+            }
+        }
+    }
+    else
+        newTarget = lastTarget;
+    if (newTarget == nullptr || newTarget != fileTarget) return false;
+    dynamic_cast<FileDropTarget*> (newTarget)->fileDragMove (files, fromWindow (*newTarget, p));
+    return true;
+}
+
+bool Window::filesDragExit (const std::vector<String>& files)
+{
+    const bool used = filesDragMove (files, { -1, -1 });
+    fileUnder = nullptr;
+    fileUnderKnown = false;
+    return used;
+}
+
+bool Window::filesDropped (const std::vector<String>& files, draw::Point p)
+{
+    filesDragMove (files, p);
+    auto* target = fileTarget;
+    fileTarget = nullptr;
+    fileUnder = nullptr;
+    fileUnderKnown = false;
+    if (target == nullptr) return false;
+    // Told a moment later, as JUCE's (a drop that asks a question mustn't hold up the system's drag).
+    const auto at = fromWindow (*target, p);
+    auto gone = alive;
+    messages::post ([this, gone, target, files, at]
+    {
+        if (! *gone || carriers.count (target) == 0) return;
+        dynamic_cast<FileDropTarget*> (target)->filesDropped (files, at);
+    });
+    return true;
 }
 
 } // namespace kf::ui

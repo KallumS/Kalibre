@@ -24,6 +24,8 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <tuple>
+#include <vector>
 
 namespace kf::ui
 {
@@ -125,6 +127,23 @@ public:
     void tipCheck (uint32_t nowMs);
     const String& tipShowing() const { return tip.showing; }
 
+    // A drag within the window (JUCE's DragAndDropContainer::startDragging):
+    // begun while a press is held, from `source`, its picture these calls (in
+    // the source's places) drawn see-through with `offset` from the pointer.
+    // It follows the pointer; the first interested DropTarget under it, or
+    // among that one's parents, is told it entered, moved, left, and of the
+    // drop where the press is let go. Escape, or the source gone, ends it.
+    void startDrag (const String& description, View& source, std::shared_ptr<const draw::List> picture,
+                    draw::Rect pictureArea, draw::Point offset, float opacity = 1.0f);
+    bool isDragging() const { return drag != nullptr; }
+    View* dragTarget() const;
+    // Files dragged in from the system (JUCE's ComponentPeer::handleDragMove,
+    // handleDragExit and handleDragDrop): true if a view takes them. The drop is
+    // told a moment later (a message), as JUCE's.
+    bool filesDragMove (const std::vector<String>&, draw::Point);
+    bool filesDragExit (const std::vector<String>&);
+    bool filesDropped (const std::vector<String>&, draw::Point);
+
 private:
     struct Carrier;
     struct Typing;
@@ -152,6 +171,12 @@ private:
     void pointerTo (draw::Point, Modifiers, double time, bool force);
     void fakeMoveSoon();
     void hideTip (uint32_t now);
+    struct Drag;
+    struct DragPicture;
+    void dragTo (draw::Point, bool dropping);
+    void endDrag (bool cancelled);
+    std::tuple<DropTarget*, View*, draw::Point> dropTargetAt (draw::Point) const;
+    View* fileTargetFor (View*, const std::vector<String>&, View* last) const;
     struct TipTimer;
 
     View& root;
@@ -185,6 +210,10 @@ private:
         bool dismissed = false;
     } tip;
     std::unique_ptr<TipTimer> tipTimer;
+    std::unique_ptr<Drag> drag;
+    View* fileTarget = nullptr;
+    View* fileUnder = nullptr;
+    bool fileUnderKnown = false;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 

@@ -259,8 +259,21 @@ Layer 2 gives the views their own kind (`kf::ui`):
   pressed, hidden by a press, the wheel or leaving; the next at once
   while one shows), drawn by the look (`Look::tipSize`, `Look::drawTip`)
   in a window of its own beside the pointer, as JUCE's
-  `getTooltipBounds` placed it. Not yet: a screen reader's view of it,
-  drag and drop; nothing uses it yet (layer 7 switches
+  `getTooltipBounds` placed it. Drag and drop: `DragItem`, `DropTarget`
+  (JUCE's `DragAndDropTarget`) and `FileDropTarget` (its
+  `FileDragAndDropTarget`). `Window::startDrag` carries a drag as JUCE's
+  `DragAndDropContainer` (its picture a `draw::List` drawn see-through
+  over everything, following the pointer; the first interested target
+  up from the pointer told it entered, moved, left, dropped, after the
+  source is told of the mouse; Escape ends it; a list's rows dragged
+  through `Peer::startDrag` at 60%). Files from the system go through
+  `Window::filesDragMove`, `filesDragExit` and `filesDropped` by JUCE's
+  `ComponentPeer::handleDragMove` (the drop told a moment later); on the
+  Mac the view takes file URLs from the Finder. Not as JUCE's: the
+  picture stays inside its window (JUCE's could leave it; Kalibre's drags
+  are all within the main window), and Escape doesn't take the keys
+  from the view that has them. Not yet: a screen reader's view of it;
+  nothing uses it yet (layer 7 switches
   windows over).
 
 ## How to use it
@@ -482,7 +495,10 @@ they moved.
 | The Mac's own window draws its views as the Mac's own drawing does | the same app test | n/a | 0 pixels apart (within the display's colour matching) |
 | The tip shows as JUCE's TooltipWindow showed it: after 600 ms at rest, not where pressed, gone on a press, the wheel or leaving, the next at once | core test "window (0197, layer 6): the tip shows as JUCE's TooltipWindow showed it..." | JUCE's TooltipWindow::timerCallback, read | passes |
 | The tip on the Mac: beside the pointer where JUCE put it, the same size, drawn as the theme's | app test "ui (0197, layer 6): the tip in a window of Kalibre's own on the Mac..." | JUCE's TooltipWindow, the theme's drawTooltip | same size and place; 0.9% of pixels far apart (the words' edges) |
-| Not yet in the Mac's own window | a screen reader's view, drag and drop, the question window | JUCE's | still JUCE's: nothing uses the window yet |
+| A drag within a window: entered, moved, left, dropped, to the first interested target up from the pointer, after the source | app test "ui (0197, layer 6): a drag in a window of Kalibre's own is told to the views as JUCE's DragAndDropContainer told them, event for event" | JUCE's DragAndDropContainer, side by side | 37 events identical |
+| Escape ends a drag; the target told it left; nothing dropped | core test "window (0197, layer 6): a drag within the window goes where JUCE's DragAndDropContainer takes it..." | JUCE's DragImageComponent::keyPressed, read | passes |
+| Files from the system: the first interested view up from the pointer, entered, moved, left, the drop a moment later | core test "window (0197, layer 6): files dragged in from the system..."; app test "ui (0197, layer 6): files dragged from the Finder onto a window of Kalibre's own on the Mac..." | JUCE's ComponentPeer::handleDragMove and its Mac peer, read | passes |
+| Not yet in the Mac's own window | a screen reader's view, the question window | JUCE's | still JUCE's: nothing uses the window yet |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
 ## Measures

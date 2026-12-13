@@ -248,11 +248,47 @@ public:
     virtual void endComposing() {}
     // A drag begun from the view, carrying words, its picture these children's
     // (a list's rows) as JUCE's ListBox makes it, held at grabbedAt (in the
-    // view). JUCE's DragAndDropContainer carries it until layer 6.
+    // view). JUCE's DragAndDropContainer carries it, or a window of Kalibre's own.
     virtual void startDrag (const String& description, const std::vector<const View*>& pictured, draw::Point grabbedAt)
     {
         (void) description; (void) pictured; (void) grabbedAt;
     }
+};
+
+// Something dragged within Kalibre's windows (JUCE's DragAndDropTarget::SourceDetails):
+// its words, the view it came from, and where it is in the view it's over.
+struct DragItem
+{
+    String description;
+    View* source = nullptr;
+    draw::Point at;
+};
+
+// A view that takes things dragged within Kalibre (JUCE's DragAndDropTarget):
+// found under the pointer or among its parents, the first interested.
+class DropTarget
+{
+public:
+    virtual ~DropTarget() = default;
+    virtual bool interestedInDrag (const DragItem&) = 0;
+    virtual void dragEnter (const DragItem&) {}
+    virtual void dragMove (const DragItem&) {}
+    virtual void dragExit (const DragItem&) {}
+    virtual void dropped (const DragItem&) = 0;
+    // Whether the dragged thing's picture still shows over it.
+    virtual bool drawDragPictureOver() { return true; }
+};
+
+// A view that takes files dragged in from the system (JUCE's FileDragAndDropTarget).
+class FileDropTarget
+{
+public:
+    virtual ~FileDropTarget() = default;
+    virtual bool interestedInFiles (const std::vector<String>&) = 0;
+    virtual void fileDragEnter (const std::vector<String>&, draw::Point) {}
+    virtual void fileDragMove (const std::vector<String>&, draw::Point) {}
+    virtual void fileDragExit (const std::vector<String>&) {}
+    virtual void filesDropped (const std::vector<String>&, draw::Point) = 0;
 };
 
 class View

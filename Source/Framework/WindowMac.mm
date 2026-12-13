@@ -397,6 +397,43 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
 
 - (void) doCommandBySelector: (SEL) selector { (void) selector; }   // the key goes to the views instead
 
+// Files dragged in from the Finder (JUCE's sendDragCallback): to the views that take them.
+- (std::vector<kf::String>) filesIn: (id<NSDraggingInfo>) sender
+{
+    std::vector<kf::String> files;
+    NSArray* urls = [[sender draggingPasteboard] readObjectsForClasses: @[[NSURL class]]
+                                                               options: @{ NSPasteboardURLReadingFileURLsOnlyKey: @YES }];
+    for (NSURL* u in urls)
+        if ([u isFileURL]) files.push_back (kf::String ([[u path] UTF8String]));
+    return files;
+}
+- (draw::Point) placeOf: (id<NSDraggingInfo>) sender
+{
+    const NSPoint p = [self convertPoint: [sender draggingLocation] fromView: nil];
+    return { (float) std::lround (p.x), (float) std::lround (p.y) };   // JUCE's: whole points
+}
+- (NSDragOperation) draggingUpdated: (id<NSDraggingInfo>) sender
+{
+    if (owner == nullptr) return NSDragOperationNone;
+    const auto files = [self filesIn: sender];
+    if (files.empty()) return NSDragOperationNone;
+    return ownOf (self).filesDragMove (files, [self placeOf: sender]) ? NSDragOperationGeneric : NSDragOperationNone;
+}
+- (NSDragOperation) draggingEntered: (id<NSDraggingInfo>) sender { return [self draggingUpdated: sender]; }
+- (void) draggingExited: (id<NSDraggingInfo>) sender
+{
+    if (owner == nullptr) return;
+    const auto files = [self filesIn: sender];
+    if (! files.empty()) ownOf (self).filesDragExit (files);
+}
+- (void) draggingEnded: (id<NSDraggingInfo>) sender { [self draggingExited: sender]; }
+- (BOOL) performDragOperation: (id<NSDraggingInfo>) sender
+{
+    if (owner == nullptr) return NO;
+    const auto files = [self filesIn: sender];
+    return ! files.empty() && ownOf (self).filesDropped (files, [self placeOf: sender]);
+}
+
 @end
 
 @implementation KalibreOwnWindowDelegate
@@ -431,6 +468,7 @@ MacWindow::MacWindow (View& content, Options o) : own (content), native (std::ma
     native->view = [[KalibreOwnView alloc] initWithFrame: NSMakeRect (0, 0, o.frame.w, o.frame.h)];
     native->view->owner = this;
     native->view->composing = NSMakeRange (0, 0);
+    [native->view registerForDraggedTypes: @[NSPasteboardTypeFileURL]];
     [native->window setContentView: native->view];
     [native->window makeFirstResponder: native->view];
     native->delegate = [[KalibreOwnWindowDelegate alloc] init];

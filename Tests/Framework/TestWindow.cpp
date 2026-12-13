@@ -450,3 +450,120 @@ TEST ("window (0197, layer 6): the tip shows as JUCE's TooltipWindow showed it: 
     CHECK_EQ (screen.said.size(), held);
     window.mouseUp ({ 70, 12 }, {}, 11.0);
 }
+
+TEST ("window (0197, layer 6): a drag within the window goes where JUCE's DragAndDropContainer takes it: entered, moved, left, dropped on the first interested view up from the pointer; Escape ends it")
+{
+    std::vector<std::string> log;
+    struct Bin : Told, DropTarget
+    {
+        Bin (std::string n, std::vector<std::string>& l, bool p) : Told (std::move (n), l), picky (p) {}
+        bool picky;
+        std::string at (const DragItem& d) { return num (d.at.x) + "," + num (d.at.y); }
+        bool interestedInDrag (const DragItem& d) override { return ! picky || d.description == String ("clip"); }
+        void dragEnter (const DragItem& d) override { log.push_back ("enter " + name + " " + at (d)); }
+        void dragMove (const DragItem& d) override { log.push_back ("over " + name + " " + at (d)); }
+        void dragExit (const DragItem&) override { log.push_back ("left " + name); }
+        void dropped (const DragItem& d) override { log.push_back ("dropped " + d.description.toStdString() + " on " + name + " " + at (d)); }
+    };
+    struct Source : Told
+    {
+        using Told::Told;
+        std::function<void()> begin;
+        void mouseDrag (const Mouse& m) override { Told::mouseDrag (m); if (begin) { auto b = std::move (begin); b(); } }
+    };
+    Told root ("root", log);
+    Source source ("source", log);
+    Bin any ("any", log, false), clipsOnly ("clips", log, true);
+    Told inside ("inside", log);   // a child of `any`, no target itself: the drop goes up to `any`
+    root.add (source);
+    root.add (any);
+    root.add (clipsOnly);
+    any.add (inside);
+    source.setBounds ({ 0, 0, 50, 50 });
+    any.setBounds ({ 100, 0, 50, 50 });
+    inside.setBounds ({ 10, 10, 20, 20 });
+    clipsOnly.setBounds ({ 200, 0, 50, 50 });
+    Window window (root);
+    window.setSize (300, 100);
+    Screen screen;
+    window.setSystem (&screen);
+    auto picture = std::make_shared<draw::List>();
+    picture->fillRect ({ 0, 0, 50, 50 });
+    source.begin = [&] { window.startDrag ("file", source, picture, { 0, 0, 50, 50 }, { -10, -10 }); };
+
+    window.mouseDown ({ 10, 10 }, left, 1.0);
+    window.mouseDrag ({ 20, 10 }, left, 1.1);
+    CHECK (window.isDragging());
+    window.mouseDrag ({ 115, 15 }, left, 1.2);     // into `inside`: `any` is the target
+    window.mouseDrag ({ 116, 15 }, left, 1.3);
+    window.mouseDrag ({ 215, 15 }, left, 1.4);     // `clips` isn't interested in "file"
+    window.mouseDrag ({ 120, 20 }, left, 1.5);
+    log.erase (std::remove_if (log.begin(), log.end(), [] (auto& l) { return l.rfind ("drag ", 0) == 0 || l.rfind ("move ", 0) == 0
+                                                                          || l.rfind ("enter source", 0) == 0 || l.rfind ("enter root", 0) == 0
+                                                                          || l.rfind ("down ", 0) == 0 || l.rfind ("gained", 0) == 0; }), log.end());
+    const std::vector<std::string> want { "enter any 15,15", "over any 15,15", "over any 16,15", "left any", "enter any 20,20", "over any 20,20" };
+    CHECK_EQ (log.size(), want.size());
+    for (size_t i = 0; i < std::min (log.size(), want.size()); ++i) CHECK_EQ (log[i], want[i]);
+    // The picture follows the pointer, held where it was grabbed (10 points in).
+    log.clear();
+    window.mouseUp ({ 120, 20 }, {}, 1.6);
+    CHECK (! window.isDragging());
+    CHECK (std::find (log.begin(), log.end(), "dropped file on any 20,20") != log.end());
+    CHECK (std::find (log.begin(), log.end(), "left any") == log.end());   // not after a drop
+    const auto upAt = std::find (log.begin(), log.end(), "up source 120,20 x1 moved");
+    CHECK (upAt != log.end() && upAt < std::find (log.begin(), log.end(), "dropped file on any 20,20"));   // the source first
+
+    // Escape ends one: the one it's over is told it left, nothing's dropped.
+    log.clear();
+    source.begin = [&] { window.startDrag ("clip", source, picture, { 0, 0, 50, 50 }, { -10, -10 }); };
+    window.mouseDown ({ 10, 10 }, left, 3.0);
+    window.mouseDrag ({ 215, 15 }, left, 3.1);
+    CHECK (window.dragTarget() == &clipsOnly);
+    CHECK (window.key (Key (Key::escape)));
+    CHECK (! window.isDragging());
+    window.mouseUp ({ 215, 15 }, {}, 3.2);
+    CHECK (std::find (log.begin(), log.end(), "left clips") != log.end());
+    CHECK (std::none_of (log.begin(), log.end(), [] (auto& l) { return l.rfind ("dropped", 0) == 0; }));
+}
+
+TEST ("window (0197, layer 6): files dragged in from the system go where JUCE's ComponentPeer sends them: the first interested view up from the pointer, the drop a moment later")
+{
+    std::vector<std::string> log;
+    struct Files : Told, FileDropTarget
+    {
+        Files (std::string n, std::vector<std::string>& l, std::string w) : Told (std::move (n), l), wants (std::move (w)) {}
+        std::string wants;
+        bool interestedInFiles (const std::vector<String>& f) override { return ! f.empty() && f[0].endsWithIgnoreCase (String (wants)); }
+        void fileDragEnter (const std::vector<String>&, draw::Point p) override { log.push_back ("enter " + name + " " + num (p.x) + "," + num (p.y)); }
+        void fileDragMove (const std::vector<String>&, draw::Point p) override { log.push_back ("over " + name + " " + num (p.x) + "," + num (p.y)); }
+        void fileDragExit (const std::vector<String>&) override { log.push_back ("left " + name); }
+        void filesDropped (const std::vector<String>& f, draw::Point p) override { log.push_back ("dropped " + f[0].toStdString() + " on " + name + " " + num (p.x) + "," + num (p.y)); }
+    };
+    Told root ("root", log), lane ("lane", log);
+    Files arrange ("arrange", log, ".wav"), rack ("rack", log, ".vst3");
+    root.add (arrange);
+    root.add (rack);
+    arrange.add (lane);
+    arrange.setBounds ({ 0, 0, 100, 100 });
+    lane.setBounds ({ 0, 50, 100, 20 });
+    rack.setBounds ({ 100, 0, 100, 100 });
+    Window window (root);
+    window.setSize (200, 100);
+    const std::vector<String> wav { "/Music/kick.wav" };
+    CHECK (window.filesDragMove (wav, { 10, 60 }));   // over the lane: the arrangement takes it
+    CHECK (window.filesDragMove (wav, { 11, 60 }));
+    CHECK (! window.filesDragMove (wav, { 150, 60 }));   // the rack doesn't want a .wav
+    CHECK (window.filesDragMove (wav, { 20, 20 }));
+    CHECK (window.filesDropped (wav, { 30, 20 }));
+    CHECK (std::find (log.begin(), log.end(), "dropped /Music/kick.wav on arrange 30,20") == log.end());   // not yet
+    kf::messages::runDispatchLoopUntil (20);
+    const std::vector<std::string> want { "enter arrange 10,60", "over arrange 10,60", "over arrange 11,60", "left arrange",
+                                          "enter arrange 20,20", "over arrange 20,20", "over arrange 30,20", "dropped /Music/kick.wav on arrange 30,20" };
+    CHECK_EQ (log.size(), want.size());
+    for (size_t i = 0; i < std::min (log.size(), want.size()); ++i) CHECK_EQ (log[i], want[i]);
+    // Out of the window again: told it left.
+    log.clear();
+    window.filesDragMove (wav, { 20, 20 });
+    CHECK (window.filesDragExit (wav) == false);
+    CHECK_EQ (log.back(), std::string ("left arrange"));
+}

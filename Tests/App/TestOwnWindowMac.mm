@@ -47,6 +47,38 @@ NSEvent* keyEvent (NSWindow* w, NSString* chars, NSString* plain, unsigned short
 }
 } // namespace
 
+// What the Finder hands a view when files are dragged over it (a private
+// pasteboard of the test's own, never the system's clipboard).
+@interface KalibreTestDragging : NSObject <NSDraggingInfo>
+{
+@public
+    NSPasteboard* board;
+    NSPoint where;   // in the window
+    NSWindow* window;
+}
+@end
+
+@implementation KalibreTestDragging
+- (NSWindow*) draggingDestinationWindow { return window; }
+- (NSDragOperation) draggingSourceOperationMask { return NSDragOperationEvery; }
+- (NSPoint) draggingLocation { return where; }
+- (NSPoint) draggedImageLocation { return where; }
+- (NSImage*) draggedImage { return nil; }
+- (NSPasteboard*) draggingPasteboard { return board; }
+- (id) draggingSource { return nil; }
+- (NSInteger) draggingSequenceNumber { return 1; }
+- (void) slideDraggedImageTo: (NSPoint) p { (void) p; }
+- (NSArray<NSURL*>*) namesOfPromisedFilesDroppedAtDestination: (NSURL*) d { (void) d; return @[]; }
+@synthesize draggingFormation;
+@synthesize animatesToDestination;
+@synthesize numberOfValidItemsForDrop;
+@synthesize springLoadingHighlight;
+- (void) enumerateDraggingItemsWithOptions: (NSDraggingItemEnumerationOptions) o forView: (NSView*) v classes: (NSArray<Class>*) c
+                             searchOptions: (NSDictionary<NSPasteboardReadingOptionKey, id>*) s
+                                usingBlock: (void (^) (NSDraggingItem*, NSInteger, BOOL*)) b { (void) o; (void) v; (void) c; (void) s; (void) b; }
+- (void) resetSpringLoading {}
+@end
+
 TEST ("ui (0197, layer 6): a window of Kalibre's own on the Mac takes the Mac's mouse, wheel, keys and typing to its views, and draws them as the Mac's own drawing does")
 {
     std::vector<std::string> log;
@@ -233,4 +265,55 @@ TEST ("ui (0197, layer 6): the tip in a window of Kalibre's own on the Mac: show
         [v mouseUp: mouse (NSEventTypeLeftMouseUp, w, 40, 50, 0, 2.1)];
     }
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST ("ui (0197, layer 6): files dragged from the Finder onto a window of Kalibre's own on the Mac go to the view that takes them, as JUCE's peer sent them")
+{
+    std::vector<std::string> log;
+    struct Files : Logged, kf::ui::FileDropTarget
+    {
+        using Logged::Logged;
+        bool interestedInFiles (const std::vector<kf::String>& f) override { return ! f.empty() && f[0].endsWithIgnoreCase (".wav"); }
+        void fileDragEnter (const std::vector<kf::String>&, kf::draw::Point p) override { log.push_back ("enter " + std::to_string ((int) p.x) + "," + std::to_string ((int) p.y)); }
+        void fileDragExit (const std::vector<kf::String>&) override { log.push_back ("left"); }
+        void filesDropped (const std::vector<kf::String>& f, kf::draw::Point p) override
+        {
+            log.push_back ("dropped " + f[0].toStdString() + " " + std::to_string ((int) p.x) + "," + std::to_string ((int) p.y));
+        }
+    };
+    Logged root ("root", log);
+    Files lane ("lane", log);
+    root.add (lane);
+    lane.setBounds ({ 20, 30, 200, 60 });
+    kf::ui::MacWindow::Options o;
+    o.frame = { 200, 200, 320, 160 };
+    kf::ui::MacWindow mac (root, o);   // never shown
+    auto* w = (__bridge NSWindow*) mac.nsWindow();
+    id<NSDraggingDestination> v = (id<NSDraggingDestination>) (__bridge NSView*) mac.nsView();
+    CHECK ([[(__bridge NSView*) mac.nsView() registeredDraggedTypes] containsObject: NSPasteboardTypeFileURL]);
+
+    NSPasteboard* board = [NSPasteboard pasteboardWithUniqueName];
+    [board clearContents];
+    [board writeObjects: @[[NSURL fileURLWithPath: @"/Volumes/Music/kick.wav"]]];
+    KalibreTestDragging* drag = [[KalibreTestDragging alloc] init];
+    drag->board = board;
+    drag->window = w;
+    drag->where = NSMakePoint (50, 160 - 50);   // the window's places are from its bottom
+    CHECK ([v draggingEntered: drag] == NSDragOperationGeneric);
+    drag->where = NSMakePoint (300, 160 - 150);   // past the lane: nothing takes it
+    CHECK ([v draggingUpdated: drag] == NSDragOperationNone);
+    drag->where = NSMakePoint (60, 160 - 55);
+    CHECK ([v draggingUpdated: drag] == NSDragOperationGeneric);
+    CHECK ([v performDragOperation: drag]);
+    kf::messages::runDispatchLoopUntil (20);
+    const std::vector<std::string> want { "enter 30,20", "left", "enter 40,25", "dropped /Volumes/Music/kick.wav 40,25" };
+    CHECK_EQ (log.size(), want.size());
+    for (size_t i = 0; i < std::min (log.size(), want.size()); ++i) CHECK_EQ (log[i], want[i]);
+    // Not a sound: refused.
+    log.clear();
+    [board clearContents];
+    [board writeObjects: @[[NSURL fileURLWithPath: @"/Volumes/Music/notes.txt"]]];
+    CHECK ([v draggingEntered: drag] == NSDragOperationNone);
+    CHECK (log.empty());
+    [board releaseGlobally];
 }

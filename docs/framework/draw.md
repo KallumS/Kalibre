@@ -128,6 +128,8 @@ it and the graphics card's.
   kept in a `List` and in the card's text cache.
 - 13 December 2026: pictures, `Picture` and `drawPicture` (0197, layer 2:
   the sample editor's spectrum; the icons and waveforms to come).
+- 13 December 2026: `List::playTo (Canvas&, float opacity)` (0197, layer
+  6): a dragged thing's picture, see-through.
 - 13 December 2026: `MacCanvas`, `macMeasurer`, `macPicture` (0197,
   layer 6): the Mac's own drawing, for Kalibre's own windows.
 - 13 December 2026: `Measurer` and `LineLayout` (0197, layer 5: a text
