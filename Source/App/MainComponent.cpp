@@ -185,7 +185,7 @@ void MainComponent::showLibraryFolders()
         libraryWindow = std::make_unique<LibraryFoldersWindow> (browser.library());
         if (auto* top = getTopLevelComponent()) libraryWindow->centreAroundComponent (top, libraryWindow->getWidth(), libraryWindow->getHeight());
     }
-    if (auto* view = dynamic_cast<LibraryFoldersView*> (libraryWindow->getContentComponent())) view->refresh();
+    libraryWindow->view().refresh();
     libraryWindow->setVisible (true);
     libraryWindow->toFront (true);
 }

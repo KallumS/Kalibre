@@ -13,6 +13,7 @@
 #include "MetersView.h"
 #include "PianoRoll.h"
 #include "PluginManager.h"
+#include "SampleEditor.h"
 
 using namespace juce;
 using namespace kal;
@@ -463,4 +464,88 @@ TEST ("arrangement: audio and MIDI clips are drawn at 85% opacity, so the grid s
         CHECK_EQ ((int) (colour >> 24), 217);   // 85% of 255
     }
     CHECK (bodies >= 2 && bars >= 2);           // the MIDI clip and the audio one
+}
+
+TEST ("draw (0197, layer 2): the sample editor is Kalibre's own view: a drag chooses a range, and its waveform and spectrum (a picture) look on the card as JUCE draws them")
+{
+    // Two seconds that rise in pitch: a spectrum with something in it.
+    const auto dir = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreSampleEditorTest");
+    dir.deleteRecursively();
+    dir.createDirectory();
+    const auto file = dir.getChildFile ("Rise.wav");
+    {
+        AudioBuffer<float> b (2, 96000);
+        double phase = 0;
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            phase += MathConstants<double>::twoPi * (200.0 + 4000.0 * i / b.getNumSamples()) / 48000.0;
+            for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, 0.5f * (float) std::sin (phase));
+        }
+        WavAudioFormat wav;
+        std::unique_ptr<OutputStream> os (file.createOutputStream().release());
+        auto w = wav.createWriterFor (os, AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (2).withBitsPerSample (24));
+        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    }
+    PluginManager plugins;
+    Engine engine { plugins };
+    Controller c { engine };
+    c.project = Project();
+    const auto track = edit::addTrack (c.project, TrackKind::Track, "Audio");
+    Clip clip;
+    clip.kind = Clip::Kind::Audio;
+    clip.start = 0;
+    clip.length = PPQ * 4;
+    clip.audio.file = file.getFullPathName().toStdString();
+    clip.audio.sourceLength = 2.0;
+    const auto id = edit::addClip (c.project, track, clip);
+    c.refresh();
+    c.selectClip (id);
+
+    uikf::Carried<SampleEditor> carried (c);
+    auto& editor = carried.get();
+    carried.setSize (1000, 300);
+    editor.load();
+    CHECK (editor.chosen().first < 0);
+
+    // A drag across the middle half of the waveform: about the middle second.
+    kf::ui::Mouse m;
+    m.position = m.downPosition = { 258.0f, 150.0f };
+    editor.mouseDown (m);
+    m.position = { 742.0f, 150.0f };
+    m.movedSinceDown = true;
+    editor.mouseDrag (m);
+    editor.mouseUp (m);
+    const auto [from, to] = editor.chosen();
+    CHECK (std::abs (from - 24000) < 600);
+    CHECK (std::abs (to - 72000) < 600);
+
+    struct Drawn
+    {
+        SampleEditor& e;
+        int getWidth() const { return e.getWidth(); }
+        int getHeight() const { return e.getHeight(); }
+        void draw (Pen& g) { e.paint (g.canvas); }
+    } drawn { editor };
+    if (CardDrawing::renderer() == nullptr)
+    {
+        std::printf ("    no graphics card to draw with here\n");
+        return;
+    }
+    const auto wave = cardAgainstJuce (drawn, "sample editor, its waveform");
+    editor.spectral = true;
+    editor.load();
+    kf::draw::List list;
+    {
+        Pen pen (list);
+        drawn.draw (pen);
+    }
+    CHECK_EQ (count (list, kf::draw::List::Op::Picture), 1);
+    const auto spectrum = cardAgainstJuce (drawn, "sample editor, its spectrum");
+    for (auto* l : { &wave, &spectrum })
+    {
+        CHECK (l->pixels > 0);
+        CHECK (l->over8 * 50 < l->pixels);       // 49 in 50 pixels within 8 of 255 (a stretched picture smooths a little differently)
+        CHECK (l->over64 * 500 < l->pixels);
+    }
+    dir.deleteRecursively();
 }

@@ -98,6 +98,9 @@ public:
     void restore() override { if (state.size() > 1) state.pop_back(); }
     void clipTo (kf::draw::Rect) override;
     float textWidth (const kf::String&, kf::draw::Font) override { return 0; }
+    // Drawn as the card draws text, its own pixels one for one: a picture at
+    // another size or opacity is made so once (smoothed) and kept, as text is.
+    void drawPicture (const kf::draw::PictureRef&, kf::draw::Rect, float opacity) override;
 
     // Ready for a renderer: the calls since the last clear().
     std::vector<Shape> shapes;
@@ -125,6 +128,7 @@ private:
     void addShape (Shape s);
     void segment (kf::draw::Point a, kf::draw::Point b, float thickness, bool squareEnds);
     void text (TextItem, kf::draw::Rect box);
+    void place (const Pixels&, float x, float y);
     struct Kept { Pixels pixels; uint32_t lastFrame = 0; };
     std::map<std::string, Kept> kept;
     std::map<const Pixels*, uint32_t> pictureIndex;

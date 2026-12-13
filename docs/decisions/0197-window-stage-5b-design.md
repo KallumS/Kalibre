@@ -131,3 +131,11 @@ for the music (0002). Only what makes it.
   Words can be italic in `kf::draw` (the CC lanes' marks). JUCE's window
   side to move: 1,859. The musician's word (13 December): the window needn't
   match JUCE's pixel for pixel; edges smoothed differently are fine.
+- Layer 2, the sample editor and Library Folders (13 December): both
+  Kalibre's views. `kf::draw` draws pictures (`Picture`, `drawPicture`):
+  the sample editor's spectrum, and the icons and waveforms of the views to
+  come. The card draws a picture as it draws text, a copy at the size drawn
+  made once and kept, so no renderer changed. The sample editor had no test;
+  its first found Spectrum chosen before a clip made no picture until the
+  button was pressed again. `PluginClip` stays JUCE's until layer 6: it holds
+  the plug-ins' own windows. JUCE's window side to move: 1,858.

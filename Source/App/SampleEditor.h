@@ -14,24 +14,27 @@
 
 #include "Controller.h"
 #include "Theme.h"
+#include "UiJuce.h"
 
 namespace kal
 {
 
-class SampleEditor : public juce::Component, private juce::ChangeListener
+// Kalibre's own view (kf::ui, 0197, layer 2); its buttons JUCE's until layer 4.
+class SampleEditor : public kf::ui::View, private juce::ChangeListener
 {
 public:
     explicit SampleEditor (Controller&);
     ~SampleEditor() override;
 
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
+    void mouseDrag (const kf::ui::Mouse&) override;
+    void mouseUp (const kf::ui::Mouse&) override;
 
     bool spectral = false;
     void load();   // read the chosen clip's file again
+    std::pair<int, int> chosen() const { return { selStart, selEnd }; }   // the range dragged across, in samples (-1: none; tests)
 
 private:
     Controller& c;
@@ -57,7 +60,7 @@ private:
     std::vector<float> peaks;      // two a pixel column, at the last width
     int peaksWidth = 0;
     std::vector<int> hits;         // samples
-    juce::Image spectrogram;
+    kf::draw::PictureRef spectrogram;
     int selStart = -1, selEnd = -1, dragFrom = -1;
 
     juce::Rectangle<int> waveArea() const;
@@ -69,6 +72,7 @@ private:
     std::pair<int, int> range() const;
     void run (const juce::String& label, std::function<void (juce::AudioBuffer<float>&, int, int)>);
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    uikf::JuceChildren jucePart { *this };
 };
 
 } // namespace kal

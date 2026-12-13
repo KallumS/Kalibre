@@ -3,6 +3,7 @@
 #include "Draw.h"
 
 #include <algorithm>
+#include <atomic>
 #include <limits>
 
 namespace kf::draw
@@ -18,6 +19,17 @@ Rect Path::bounds() const
         }
     if (x0 > x1) return {};
     return { x0, y0, x1 - x0, y1 - y0 };
+}
+
+std::shared_ptr<Picture> Picture::make (int width, int height)
+{
+    static std::atomic<uint64_t> next { 0 };
+    auto p = std::make_shared<Picture>();
+    p->width = std::max (0, width);
+    p->height = std::max (0, height);
+    p->pixels.assign ((size_t) p->width * (size_t) p->height, 0u);
+    p->id = ++next;
+    return p;
 }
 
 float List::textWidth (const String& t, Font f)
@@ -59,6 +71,7 @@ void List::playTo (Canvas& to) const
             case Op::Save: to.save(); break;
             case Op::Restore: to.restore(); break;
             case Op::Clip: to.clipTo (r); break;
+            case Op::Picture: to.drawPicture (pictures[(size_t) c.a], r, c.f[4]); break;
         }
     }
 }

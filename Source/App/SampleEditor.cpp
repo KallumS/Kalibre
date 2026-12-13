@@ -9,7 +9,7 @@ using namespace juce;
 
 SampleEditor::SampleEditor (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Sample Editor");
+    describe (kf::ui::Role::none, "Sample Editor");
     for (auto* b : { &waveButton, &spectrumButton })
     {
         b->setRadioGroupId (7);
@@ -17,10 +17,10 @@ SampleEditor::SampleEditor (Controller& ctrl) : c (ctrl)
     }
     waveButton.setToggleState (true, dontSendNotification);
     waveButton.onClick = [this] { spectral = false; repaint(); };
-    spectrumButton.onClick = [this] { spectral = true; if (spectrogram.isNull()) makeSpectrogram(); repaint(); };
+    spectrumButton.onClick = [this] { spectral = true; if (spectrogram == nullptr) makeSpectrogram(); repaint(); };
     for (auto* b : { &waveButton, &spectrumButton, &normalise, &gainButton, &silenceButton, &reverseButton, &fadeInButton,
                      &fadeOutButton, &invertButton, &dcButton, &stripButton, &quantiseButton, &zeroButton })
-        addAndMakeVisible (b);
+        jucePart.add (*b);
     zeroButton.setClickingTogglesState (false);
     zeroButton.onClick = [this] { c.zeroCrossings = ! c.zeroCrossings; c.viewChanged(); };
     zeroButton.setToggleState (c.zeroCrossings, dontSendNotification);
@@ -78,7 +78,12 @@ void SampleEditor::load()
     }
     const auto f = c.fileOf (*cl, false);
     const auto path = f.getFullPathName().toStdString();
-    if (cl->id == loadedClip && path == loadedFile && loadedSensitivity == c.transientSensitivity) { repaint(); return; }
+    if (cl->id == loadedClip && path == loadedFile && loadedSensitivity == c.transientSensitivity)
+    {
+        if (spectral && spectrogram == nullptr) makeSpectrogram();
+        repaint();
+        return;
+    }
     loadedSensitivity = c.transientSensitivity;
     if (cl->id != loadedClip) selStart = selEnd = -1;
     loadedClip = cl->id;
@@ -95,7 +100,7 @@ void SampleEditor::load()
 
 Rectangle<int> SampleEditor::waveArea() const
 {
-    return getLocalBounds().withTrimmedTop (theme::px (36)).reduced (theme::px (8), theme::px (4));
+    return uikf::area (*this).withTrimmedTop (theme::px (36)).reduced (theme::px (8), theme::px (4));
 }
 
 int SampleEditor::sampleAt (float x) const
@@ -140,7 +145,7 @@ void SampleEditor::makeSpectrogram()
     const int size = 2048;
     const int columns = jlimit (64, 1600, n / 512);
     const int rows = 256;
-    spectrogram = Image (Image::RGB, columns, rows, true);
+    auto picture = kf::draw::Picture::make (columns, rows);
     std::vector<float> mono ((size_t) size);
     // Rows on a log scale of frequency, 30 Hz to the top.
     const double top = rate / 2, bottom = 30.0;
@@ -160,9 +165,10 @@ void SampleEditor::makeSpectrogram()
             const int bin = jlimit (0, (int) db.size() - 1, (int) (hz / rate * size));
             const float level = jlimit (0.0f, 1.0f, (db[(size_t) bin] + 96.0f) / 96.0f);
             // From the ground to the controls' grey: brightness is loudness (never the accent).
-            spectrogram.setPixelAt (x, y, theme::roll.interpolatedWith (theme::playhead, level * level));
+            picture->pixels[(size_t) y * (size_t) columns + (size_t) x] = theme::roll.interpolatedWith (theme::playhead, level * level).withAlpha ((uint8) 255).getARGB();
         }
     }
+    spectrogram = std::move (picture);
 }
 
 std::pair<int, int> SampleEditor::range() const
@@ -183,8 +189,9 @@ void SampleEditor::run (const juce::String& label, std::function<void (AudioBuff
     c.editAudio (c.selectedClip, label, a, b, std::move (op));
 }
 
-void SampleEditor::paint (Graphics& g)
+void SampleEditor::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::sunken);
     const auto area = waveArea();
     g.setColour (theme::roll);
@@ -204,8 +211,8 @@ void SampleEditor::paint (Graphics& g)
         g.setColour (theme::lane);
         g.fillRect (Rectangle<float> (xOf (a), (float) area.getY(), xOf (b) - xOf (a), (float) area.getHeight()));
     }
-    if (spectral && spectrogram.isValid())
-        g.drawImage (spectrogram, area.toFloat(), RectanglePlacement::stretchToFit);
+    if (spectral && spectrogram != nullptr)
+        g.drawPicture (spectrogram, area.toFloat());
     else
     {
         if (peaksWidth != area.getWidth()) makePeaks();
@@ -242,7 +249,7 @@ void SampleEditor::paint (Graphics& g)
 
 void SampleEditor::resized()
 {
-    auto bar = getLocalBounds().removeFromTop (theme::px (36)).reduced (theme::px (8), theme::px (4));
+    auto bar = uikf::area (*this).removeFromTop (theme::px (36)).reduced (theme::px (8), theme::px (4));
     for (auto* b : { &waveButton, &spectrumButton, &normalise, &gainButton, &silenceButton, &reverseButton, &fadeInButton,
                      &fadeOutButton, &invertButton, &dcButton, &stripButton, &quantiseButton, &zeroButton })
     {
@@ -254,16 +261,18 @@ void SampleEditor::resized()
     peaksWidth = 0;
 }
 
-void SampleEditor::mouseDown (const MouseEvent& e)
+void SampleEditor::mouseDown (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     if (! waveArea().contains (e.getPosition())) return;
     dragFrom = sampleAt ((float) e.x);
     selStart = selEnd = -1;
     repaint();
 }
 
-void SampleEditor::mouseDrag (const MouseEvent& e)
+void SampleEditor::mouseDrag (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     if (dragFrom < 0) return;
     // The range's ends on zero crossings, when that's on (decision 0054).
     auto onZero = [this] (int at)
@@ -278,6 +287,6 @@ void SampleEditor::mouseDrag (const MouseEvent& e)
     repaint();
 }
 
-void SampleEditor::mouseUp (const MouseEvent&) { dragFrom = -1; }
+void SampleEditor::mouseUp (const kf::ui::Mouse&) { dragFrom = -1; }
 
 } // namespace kal

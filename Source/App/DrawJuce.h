@@ -42,6 +42,7 @@ public:
     void restore() override { g.restoreState(); }
     void clipTo (kf::draw::Rect) override;
     float textWidth (const kf::String&, kf::draw::Font) override;
+    void drawPicture (const kf::draw::PictureRef&, kf::draw::Rect, float opacity) override;
 
     // The font Kalibre's theme makes for a kf::draw::Font (theme::font's way).
     static juce::Font fontFor (kf::draw::Font);
@@ -103,6 +104,8 @@ public:
     void restoreState() { canvas.restore(); if (fonts.size() > 1) fonts.pop_back(); }
     void reduceClipRegion (juce::Rectangle<int> r) { canvas.clipTo (rect (r.toFloat())); }
     void reduceClipRegion (int x, int y, int w, int h) { reduceClipRegion (juce::Rectangle<int> (x, y, w, h)); }
+    // A picture stretched to fill the rectangle (JUCE's drawImage, stretchToFit), at the colour's opacity.
+    void drawPicture (const kf::draw::PictureRef& p, juce::Rectangle<float> r, float opacity = 1.0f) { canvas.drawPicture (p, rect (r), opacity); }
 
     // As JUCE's Graphics::ScopedSaveState.
     struct ScopedSaveState
@@ -120,6 +123,10 @@ public:
 private:
     std::vector<juce::Font> fonts { juce::Font (juce::FontOptions()) };
 };
+
+// A JUCE image's pixels as a kf::draw picture (made once: keep it), and a picture as JUCE's image.
+kf::draw::PictureRef pictureOf (const juce::Image&);
+juce::Image imageOf (const kf::draw::Picture&);
 
 // A text item's pixels, drawn by JUCE as drawText or drawFittedText would
 // (native: the system's own drawing, as on screen; else JUCE's software's).

@@ -9,6 +9,15 @@
 
 namespace kf::gpu
 {
+namespace
+{
+uint64_t nextPixelsId()
+{
+    static uint64_t made = 0;   // the message thread's, where batches are made
+    return ++made;
+}
+}
+
 std::string TextItem::key() const
 {
     char head[256];
@@ -263,12 +272,15 @@ void Batch::text (TextItem item, kf::draw::Rect box)
     auto it = kept.find (key);
     if (it == kept.end())
     {
-        static uint64_t made = 0;
         it = kept.emplace (key, Kept { makeText (item, textMargin), frame }).first;
-        it->second.pixels.id = ++made;
+        it->second.pixels.id = nextPixelsId();
     }
     it->second.lastFrame = frame;
-    const auto& pixels = it->second.pixels;
+    place (it->second.pixels, x0, y0);
+}
+
+void Batch::place (const Pixels& pixels, float x0, float y0)
+{
     if (pixels.empty()) return;
     uint32_t index;
     if (auto found = pictureIndex.find (&pixels); found != pictureIndex.end()) index = found->second;
@@ -287,6 +299,77 @@ void Batch::text (TextItem item, kf::draw::Rect box)
     s.quad[3] = s.shape[3] = y0 + (float) pixels.height;
     s.colour[0] = s.colour[1] = s.colour[2] = s.colour[3] = 1.0f;
     addShape (s);
+}
+
+void Batch::drawPicture (const kf::draw::PictureRef& pic, kf::draw::Rect to, float opacity)
+{
+    if (pic == nullptr || pic->empty() || to.empty() || opacity <= 0) return;
+    opacity = std::min (1.0f, opacity);
+    // On whole pixels, as JUCE puts a stretched picture near enough.
+    const float fx0 = to.x * scale, fy0 = to.y * scale, fx1 = to.right() * scale, fy1 = to.bottom() * scale;
+    const int x0 = (int) std::lround (fx0), y0 = (int) std::lround (fy0);
+    const int w = std::max (1, (int) std::lround (fx1) - x0), h = std::max (1, (int) std::lround (fy1) - y0);
+    // Only the part drawing may reach is made (a picture can be far larger than the view).
+    const auto& clip = state.back().clip;
+    const int vx0 = std::max (x0, clip[0]), vy0 = std::max (y0, clip[1]);
+    const int vx1 = std::min (x0 + w, clip[2]), vy1 = std::min (y0 + h, clip[3]);
+    if (vx1 <= vx0 || vy1 <= vy0) return;
+    char head[160];
+    std::snprintf (head, sizeof head, "picture|%llu|%d|%d|%d|%d|%d|%d|%.4f", (unsigned long long) pic->id, w, h, vx0 - x0, vy0 - y0,
+                   vx1 - vx0, vy1 - vy0, opacity);
+    auto it = kept.find (head);
+    if (it == kept.end())
+    {
+        Pixels made;
+        made.width = vx1 - vx0;
+        made.height = vy1 - vy0;
+        made.data.resize ((size_t) made.width * (size_t) made.height);
+        made.id = nextPixelsId();
+        const bool same = w == pic->width && h == pic->height;
+        const uint32_t o = (uint32_t) std::lround (opacity * 256.0f);
+        auto fade = [o] (uint32_t p)
+        {
+            if (o >= 256) return p;
+            const uint32_t rb = ((p & 0x00ff00ffu) * o >> 8) & 0x00ff00ffu, ag = (((p >> 8) & 0x00ff00ffu) * o) & 0xff00ff00u;
+            return rb | ag;
+        };
+        for (int y = 0; y < made.height; ++y)
+        {
+            auto* out = made.data.data() + (size_t) y * (size_t) made.width;
+            const int dy = vy0 - y0 + y;
+            if (same)
+            {
+                const auto* in = pic->pixels.data() + (size_t) dy * (size_t) pic->width + (size_t) (vx0 - x0);
+                for (int x = 0; x < made.width; ++x) out[x] = fade (in[x]);
+                continue;
+            }
+            // Smoothed: each pixel from the four nearest, by how near (premultiplied, so edges don't darken).
+            const float sy = std::clamp (((float) dy + 0.5f) * (float) pic->height / (float) h - 0.5f, 0.0f, (float) (pic->height - 1));
+            const int ya = (int) sy, yb = std::min (ya + 1, pic->height - 1);
+            const float ty = sy - (float) ya;
+            const auto* rowA = pic->pixels.data() + (size_t) ya * (size_t) pic->width;
+            const auto* rowB = pic->pixels.data() + (size_t) yb * (size_t) pic->width;
+            for (int x = 0; x < made.width; ++x)
+            {
+                const int dx = vx0 - x0 + x;
+                const float sx = std::clamp (((float) dx + 0.5f) * (float) pic->width / (float) w - 0.5f, 0.0f, (float) (pic->width - 1));
+                const int xa = (int) sx, xb = std::min (xa + 1, pic->width - 1);
+                const float tx = sx - (float) xa;
+                uint32_t p = 0;
+                for (int shift = 0; shift < 32; shift += 8)
+                {
+                    auto ch = [shift] (uint32_t v) { return (float) ((v >> shift) & 0xffu); };
+                    const float top = ch (rowA[xa]) + (ch (rowA[xb]) - ch (rowA[xa])) * tx;
+                    const float bottom = ch (rowB[xa]) + (ch (rowB[xb]) - ch (rowB[xa])) * tx;
+                    p |= (uint32_t) std::lround (top + (bottom - top) * ty) << shift;
+                }
+                out[x] = fade (p);
+            }
+        }
+        it = kept.emplace (head, Kept { std::move (made), frame }).first;
+    }
+    it->second.lastFrame = frame;
+    place (it->second.pixels, (float) vx0, (float) vy0);
 }
 
 void Batch::drawText (const kf::String& t, kf::draw::Rect r, int justify, bool ellipsis)

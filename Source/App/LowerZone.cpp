@@ -154,7 +154,7 @@ void LowerZone::show()
     autoCc.setVisible (withLanes);
     updateAuto();
     sample.setVisible (audio);
-    if (audio) sample.load();
+    if (audio) sample->load();
     rollTab.setToggleState (c.editor == EditorKind::PianoRoll, dontSendNotification);
     drumsTab.setToggleState (c.editor == EditorKind::Drums, dontSendNotification);
     stepsTab.setToggleState (c.editor == EditorKind::Steps, dontSendNotification);

@@ -174,3 +174,54 @@ TEST ("gpu (0196, layer 5): a text picture lands pixel for pixel where the box i
         CHECK_EQ (at (out, 16, 10), (uint32_t) 0xffff0000);
     }
 }
+
+TEST ("draw (0197, layer 2): a picture is kept by a list, moved, and drawn by the graphics card pixel for pixel, stretched smoothly, at its opacity")
+{
+    // Four by two: red on the left, blue on the right.
+    auto picture = kf::draw::Picture::make (4, 2);
+    for (int y = 0; y < 2; ++y)
+        for (int x = 0; x < 4; ++x) picture->pixels[(size_t) (y * 4 + x)] = x < 2 ? 0xffff0000u : 0xff0000ffu;
+    CHECK (picture->id != 0);
+    CHECK (kf::draw::Picture::make (1, 1)->id != picture->id);
+
+    kf::draw::List list;
+    list.drawPicture (picture, { 1, 1, 4, 2 }, 1.0f);
+    kf::draw::List copy;
+    list.playTo (copy);
+    CHECK_EQ (copy.pictures.size(), (size_t) 1);
+    CHECK (copy.pictures[0] == picture);
+    CHECK (copy.calls[0].op == kf::draw::List::Op::Picture);
+    kf::draw::List moved;
+    kf::draw::Moved m (moved, 1, 1);
+    m.drawPicture (picture, { 1, 1, 4, 2 }, 0.5f);
+    CHECK (moved.calls[0].f[0] == 0.0f && moved.calls[0].f[1] == 0.0f && moved.calls[0].f[4] == 0.5f);
+
+    for (auto& renderer : renderers())
+    {
+        kf::gpu::Batch b (16, 8, 1.0f);
+        b.drawPicture (picture, { 2, 1, 4, 2 }, 1.0f);    // its own size: pixel for pixel
+        b.drawPicture (picture, { 0, 4, 8, 2 }, 1.0f);    // twice as wide: smoothed
+        b.drawPicture (picture, { 10, 1, 4, 2 }, 0.5f);   // half see-through
+        b.drawPicture (picture, { 2, 1, 4, 2 }, 1.0f);    // again: the same kept copy
+        CHECK_EQ (b.pictures.size(), (size_t) 3);
+        kf::gpu::Pixels out;
+        CHECK (renderer->render (b, out));
+        CHECK_EQ (at (out, 2, 1), (uint32_t) 0xffff0000);
+        CHECK_EQ (at (out, 3, 2), (uint32_t) 0xffff0000);
+        CHECK_EQ (at (out, 4, 1), (uint32_t) 0xff0000ff);
+        CHECK_EQ (at (out, 5, 2), (uint32_t) 0xff0000ff);
+        CHECK_EQ (alphaAt (out, 1, 1), 0);
+        CHECK_EQ (alphaAt (out, 6, 1), 0);
+        CHECK_EQ (alphaAt (out, 2, 3), 0);
+        // Stretched: its ends as they were, the middle between, more of the nearer.
+        CHECK_EQ (at (out, 0, 4), (uint32_t) 0xffff0000);
+        CHECK_EQ (at (out, 7, 5), (uint32_t) 0xff0000ff);
+        const auto three = at (out, 3, 4), four = at (out, 4, 4);
+        CHECK_EQ (three >> 24, (uint32_t) 255);
+        CHECK (((three >> 16) & 255) > (three & 255) && (three & 255) > 0);
+        CHECK ((four & 255) > ((four >> 16) & 255) && ((four >> 16) & 255) > 0);
+        // At half: half its alpha, premultiplied.
+        CHECK (std::abs ((int) (at (out, 10, 1) >> 24) - 128) <= 1);
+        CHECK (std::abs ((int) ((at (out, 10, 1) >> 16) & 255) - 128) <= 1);
+    }
+}

@@ -73,7 +73,7 @@ private:
     EuclidEditor euclid;
     uikf::Carried<NotationView> notation;   // Kalibre's own view (0197)
     Mixer mixer;
-    SampleEditor sample;
+    uikf::Carried<SampleEditor> sample;   // Kalibre's own view (0197)
     uikf::Carried<OfflineFxView> offline;   // Kalibre's own view (0197)
     uikf::Carried<MetersView> meters;   // Kalibre's own view (0197)
     uikf::Carried<VideoView> videoView;   // Kalibre's own view (0197)

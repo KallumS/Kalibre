@@ -138,6 +138,7 @@ are pointed at each step's first shape.
 | --- | --- | --- | --- |
 | Whole-pixel rectangles, half-covered pixels, see-through colours, clipping | core test "gpu (0196, layer 3): ... exactly", every renderer | as drawn | exactly the same values (Metal and OpenGL on the Mac) |
 | Text pictures: where, which way up, see-through | core test "gpu (0196, layer 5): a text picture lands ...", every renderer | as made | pixel for pixel (Metal and OpenGL on the Mac) |
+| A view's pictures (`drawPicture`): its own size, stretched, see-through | core test "draw (0197, layer 2): a picture is kept by a list, moved, and drawn by the graphics card...", every renderer | JUCE's `drawImage` | pixel for pixel at its own size; stretched, smoothed (made once on the processor and kept, as text is, so no renderer changed) |
 | Rounded rectangles, ellipses, lines, filled paths (crossing ones too) | core test "gpu (0196, layer 3): rounded rectangles ..." | as drawn | covered where they should be, edges smoothed |
 | The piano roll, the arrangement, the meters | app test "draw (0196, layer 3)": card against JUCE's software | the pictures | Metal, and OpenGL on the Mac: 0.07%, 0.001% and 0% of pixels more than 8 of 255 apart; the most 16, 22 and 2. Direct3D 11 on CI's Windows: 0.066%, 0.001%, 0%; the most 15, 22, 3 |
 | The same core tests on Windows and Linux | core tests "gpu (0196" on CI, `KALIBRE_EXPECT_CARD=on` | as drawn | Direct3D 11 on CI's Windows: pass. Mesa's software OpenGL (llvmpipe) on CI's Linux: a scissored shape spilt half a pixel left of the scissor; the OpenGL shaders now cut to the clip themselves |
@@ -157,6 +158,9 @@ are pointed at each step's first shape.
   the Mac too for its tests.
 - 13 December 2026: on by default (layer 6), each frame where it's quicker,
   measured; only the part asked for; nothing kept for a light frame.
+- 13 December 2026: a view's own pictures (0197, layer 2): drawn as text
+  is, its pixels one for one; a picture at another size or opacity made so
+  once, smoothed, on the processor, and kept, only the part that can be seen.
 
 ## The piano roll's number
 

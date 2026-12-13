@@ -54,6 +54,21 @@ list.playTo (someOtherCanvas);
 A `Pen` takes only straight-line shapes; a curve is made into lines as
 JUCE's own drawing would (none of these views draws one today).
 
+A picture (a spectrogram, an icon, a film's frame) is a `kf::draw::Picture`:
+its pixels made once, premultiplied `0xAARRGGBB`, with a number of its own.
+Keep the `PictureRef` while it's the same picture; new pixels are a new one.
+`drawPicture (picture, rect, opacity)` stretches it to the rectangle,
+smoothed. `pictureOf (juce::Image)` makes one from JUCE's image (once, then
+keep it); JUCE's drawer keeps its own copy of each by its number, the card
+its own (`docs/framework/gpu.md`).
+
+```cpp
+auto picture = kf::draw::Picture::make (columns, rows);
+picture->pixels[y * columns + x] = 0xff202830;   // opaque: premultiplied is the same
+spectrogram = std::move (picture);               // a PictureRef, kept
+g.drawPicture (spectrogram, area.toFloat());      // Pen: stretched to the area
+```
+
 ## Threads
 
 The message thread, as JUCE's drawing. A `List` may be handed to another
@@ -85,6 +100,7 @@ it and the graphics card's.
 | Every one of KalibreRender's 105 pictures | compared byte for byte with the build before | the pictures | the same (the 10 that move by themselves, the battle pass and a playing step, aside) |
 | Only what's seen is drawn | app test "draw (0196, layer 2): ... only the notes that can be seen" | 20,000 notes drawn | 47 |
 | The heavy views' app tests (tools, window, pictures, piano roll, arrangement, meters) | their tests | pass | pass |
+| A picture stretched to a rectangle | core test "draw (0197, layer 2): a picture is kept by a list, moved, and drawn by the graphics card..."; app test "draw (0197, layer 2): the sample editor..." | `drawImage`, stretched | the card's, its spectrum within 2 of 255 of JUCE's |
 
 ## History
 
@@ -92,3 +108,5 @@ it and the graphics card's.
   and the meters draw through it; only the notes that can be seen are drawn.
 - 13 December 2026: `Font::italic` (0197, layer 2: the CC lanes' marks),
   kept in a `List` and in the card's text cache.
+- 13 December 2026: pictures, `Picture` and `drawPicture` (0197, layer 2:
+  the sample editor's spectrum; the icons and waveforms to come).

@@ -79,6 +79,22 @@ struct Stroke
     bool operator== (const Stroke&) const = default;
 };
 
+// A picture: pixels made once and drawn many times (a spectrogram, an icon, a
+// film's frame; 0197, layer 2). 0xAARRGGBB premultiplied, as kf::gpu::Pixels and
+// JUCE's ARGB images keep them, row by row from the top. Not changed once drawn:
+// new pixels are a new picture. Each has its own number, by which a drawer
+// keeps its copy (on the card, or as JUCE's image).
+struct Picture
+{
+    int width = 0, height = 0;
+    std::vector<uint32_t> pixels;
+    uint64_t id = 0;
+    bool empty() const { return width <= 0 || height <= 0; }
+    // Transparent, width by height, with a new number.
+    static std::shared_ptr<Picture> make (int width, int height);
+};
+using PictureRef = std::shared_ptr<const Picture>;
+
 // What a view draws onto. Coordinates are the view's own, in points.
 class Canvas
 {
@@ -108,6 +124,9 @@ public:
     virtual void clipTo (Rect) = 0;
     // The text's width in the font, for laying out (the drawer's own measure).
     virtual float textWidth (const String&, Font) = 0;
+    // A picture stretched to fill `to` (JUCE's drawImage with stretchToFit), at
+    // `opacity` (0 to 1): smoothed where it's made larger or smaller.
+    virtual void drawPicture (const PictureRef&, Rect to, float opacity) = 0;
 };
 
 // Every call passed on to another canvas, and counted (0196, layer 6): how a
@@ -136,6 +155,7 @@ public:
     void restore() override { ++calls; target.restore(); }
     void clipTo (Rect r) override { ++calls; target.clipTo (r); }
     float textWidth (const String& t, Font f) override { return target.textWidth (t, f); }
+    void drawPicture (const PictureRef& p, Rect r, float o) override { ++calls; target.drawPicture (p, r, o); }
 
 private:
     Canvas& target;
@@ -166,6 +186,7 @@ public:
     void restore() override { target.restore(); }
     void clipTo (Rect r) override { target.clipTo (m (r)); }
     float textWidth (const String& t, Font f) override { return target.textWidth (t, f); }
+    void drawPicture (const PictureRef& p, Rect r, float o) override { target.drawPicture (p, m (r), o); }
 
 private:
     Canvas& target;
@@ -192,7 +213,7 @@ class List : public Canvas
 {
 public:
     enum class Op : uint8_t { Colour, Font, FillAll, FillRect, DrawRect, FillRounded, DrawRounded, Ellipse, DrawEllipse, Line,
-                              FillPath, StrokePath, Text, FittedText, Save, Restore, Clip };
+                              FillPath, StrokePath, Text, FittedText, Save, Restore, Clip, Picture };
     struct Call
     {
         Op op;
@@ -230,10 +251,16 @@ public:
     void clipTo (Rect r) override { add (Op::Clip, r); }
     // Measured by the Canvas it will be drawn on, when given one.
     float textWidth (const String& t, Font f) override;
+    void drawPicture (const PictureRef& p, Rect r, float o) override
+    {
+        pictures.push_back (p);
+        add (Op::Picture, r, o);
+        calls.back().a = (int32_t) pictures.size() - 1;
+    }
 
     // Every call again, in order, onto another canvas.
     void playTo (Canvas&) const;
-    void clear() { calls.clear(); paths.clear(); texts.clear(); }
+    void clear() { calls.clear(); paths.clear(); texts.clear(); pictures.clear(); }
     size_t size() const { return calls.size(); }
 
     // The canvas whose textWidth this list asks (it can't measure by itself).
@@ -244,6 +271,7 @@ public:
     std::vector<Call> calls;
     std::vector<KeptPath> paths;
     std::vector<KeptText> texts;
+    std::vector<PictureRef> pictures;
 
 private:
     void add (Op op, Rect r, float c = 0, float t = 0) { calls.push_back ({ op, 0, { r.x, r.y, r.w, r.h, c, t } }); }

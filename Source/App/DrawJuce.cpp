@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <thread>
+#include <unordered_map>
 
 #include <cmath>
 
@@ -91,6 +92,54 @@ void JuceCanvas::clipTo (kf::draw::Rect r) { g.reduceClipRegion (intRect (r)); }
 float JuceCanvas::textWidth (const kf::String& t, kf::draw::Font f)
 {
     return (float) GlyphArrangement::getStringWidthInt (fontFor (f), toJuceText (t));
+}
+
+kf::draw::PictureRef pictureOf (const Image& image)
+{
+    if (! image.isValid()) return {};
+    const auto argb = image.convertedToFormat (Image::ARGB);
+    auto p = kf::draw::Picture::make (argb.getWidth(), argb.getHeight());
+    const Image::BitmapData data (argb, Image::BitmapData::readOnly);
+    for (int y = 0; y < p->height; ++y)
+        std::memcpy (p->pixels.data() + (size_t) y * (size_t) p->width, data.getLinePointer (y), (size_t) p->width * 4);
+    return p;
+}
+
+Image imageOf (const kf::draw::Picture& p)
+{
+    Image image (Image::ARGB, std::max (1, p.width), std::max (1, p.height), true);
+    if (p.empty()) return image;
+    Image::BitmapData data (image, Image::BitmapData::writeOnly);
+    for (int y = 0; y < p.height; ++y)
+        std::memcpy (data.getLinePointer (y), p.pixels.data() + (size_t) y * (size_t) p.width, (size_t) p.width * 4);
+    return image;
+}
+
+void JuceCanvas::drawPicture (const kf::draw::PictureRef& p, kf::draw::Rect r, float opacity)
+{
+    if (p == nullptr || p->empty() || r.empty() || opacity <= 0) return;
+    // JUCE's copy of each picture, kept while the picture is (the message thread's);
+    // let go as JUCE shuts down, before it counts what's left.
+    struct Kept { std::weak_ptr<const kf::draw::Picture> picture; Image image; };
+    struct Images : DeletedAtShutdown
+    {
+        ~Images() override { instance() = nullptr; }
+        static Images*& instance() { static Images* i = nullptr; return i; }
+        std::unordered_map<uint64_t, Kept> kept;
+    };
+    if (Images::instance() == nullptr) Images::instance() = new Images();
+    auto& kept = Images::instance()->kept;
+    auto it = kept.find (p->id);
+    if (it == kept.end())
+    {
+        for (auto i = kept.begin(); i != kept.end();)
+            i = i->second.picture.expired() ? kept.erase (i) : std::next (i);
+        it = kept.emplace (p->id, Kept { p, imageOf (*p) }).first;
+    }
+    g.saveState();
+    g.setOpacity (std::min (1.0f, opacity));
+    g.drawImage (it->second.image, juceRect (r), RectanglePlacement::stretchToFit);
+    g.restoreState();
 }
 
 void Pen::setFont (const juce::Font& f)
@@ -330,6 +379,11 @@ public:
     void restore() override { if (pass()) { canvas.restore(); --depth; } }
     void clipTo (kf::draw::Rect r) override { if (! drawn) clipped = true; if (pass()) canvas.clipTo (r); }
     float textWidth (const kf::String& t, kf::draw::Font f) override { return canvas.textWidth (t, f); }
+    void drawPicture (const kf::draw::PictureRef& p, kf::draw::Rect r, float o) override
+    {
+        covers (false);   // a picture may be see-through
+        if (pass()) canvas.drawPicture (p, r, o);
+    }
 
 private:
     JuceCanvas canvas;
