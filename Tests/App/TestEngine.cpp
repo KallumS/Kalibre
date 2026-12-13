@@ -2252,22 +2252,31 @@ TEST ("themes: a JSFX's own window follows the theme: Reverberator's dark drawin
         std::set<uint32> colours;
         if (! e) return std::pair<double, size_t> (0, 0);
         e->setOpaque (true);
-        // ysfx draws on a thread of its own, on a timer: waited for.
-        for (int i = 0; i < 40 && colours.size() < 16; ++i)
+        // ysfx draws on a thread of its own, on a timer: waited for, until its frame
+        // covers the window (every pixel it draws is opaque). Before it, the window is
+        // see-through, with scraps of colour enough to look drawn: CI's Mac measured
+        // that (brightness 0.00, 106 colours) before its first frame came.
+        double opaque = 0;
+        for (int i = 0; i < 200 && (colours.size() < 16 || opaque < 0.95); ++i)
         {
             MessageManager::getInstance()->runDispatchLoopUntil (50);
             const auto im = e->createComponentSnapshot (e->getLocalBounds(), true, 1.0f);
             colours.clear();
             mean = 0;
+            opaque = 0;
             for (int y = 0; y < im.getHeight(); y += 2)
                 for (int x = 0; x < im.getWidth(); x += 2)
                 {
                     const auto c = im.getPixelAt (x, y);
                     colours.insert (c.getARGB());
                     mean += c.getPerceivedBrightness();
+                    opaque += c.getAlpha() == 255 ? 1 : 0;
                 }
-            mean /= (double) ((im.getHeight() + 1) / 2) * ((im.getWidth() + 1) / 2);
+            const double n = (double) ((im.getHeight() + 1) / 2) * ((im.getWidth() + 1) / 2);
+            mean /= n;
+            opaque /= n;
         }
+        CHECK (opaque >= 0.95);   // the JSFX's frame came
         std::printf ("    %s: the window %dx%d, %d colours\n", theme::palettes()[(size_t) palette].name, e->getWidth(), e->getHeight(), (int) colours.size());
         // What turning a frame into the theme costs, on a Retina screen (twice the pixels each way).
         {

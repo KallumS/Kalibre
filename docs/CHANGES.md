@@ -11,6 +11,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- The test that a JSFX's own window follows the theme waits for the JSFX's
+  first frame to cover the window: on CI's Mac it measured the window before
+  ysfx had drawn (see-through, with scraps of colour), seen in the pictures
+  CI now keeps (test-pictures-macOS).
+
 - The lower zone, the device rack's modulators, the browser and its Sounds
   tab are Kalibre's own views (0197, layer 2); they look and work as before.
 
