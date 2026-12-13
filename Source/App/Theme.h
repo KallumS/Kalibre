@@ -364,6 +364,9 @@ public:
     juce::String getText() const { return juce::String::fromUTF8 (kf::ui::Label::getText().toRawUTF8()); }
     void setFont (const juce::Font& f) { kf::ui::Label::setFont ({ f.getHeightInPoints(), f.isBold(), f.isItalic() }); }
     void setJustificationType (juce::Justification j) { kf::ui::Label::setJustificationType (j.getFlags()); }
+    // JUCE's colour ids, by their JUCE names.
+    enum ColourIds { backgroundColourId = juce::Label::backgroundColourId, textColourId = juce::Label::textColourId,
+                     outlineColourId = juce::Label::outlineColourId };
     void setColour (int id, juce::Colour c)
     {
         const kf::draw::Colour k (c.getARGB());

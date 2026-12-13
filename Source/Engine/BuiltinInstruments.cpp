@@ -94,7 +94,7 @@ class KnobPanel : public kf::ui::View
 {
 public:
     // Another theme (0132): the knobs' names take its colour.
-    void themeChanged() override { for (auto* l : labels) l->setColour (Label::textColourId, theme::textSecondary); }
+    void themeChanged() override { for (auto* l : labels) l->setColour (theme::Label::textColourId, theme::textSecondary); }
 
     explicit KnobPanel (BuiltinInstrument& p)
     {
@@ -118,7 +118,7 @@ public:
                 auto* l = labels.add (new theme::Label ({}, prm->getName (32)));
                 l->setJustificationType (Justification::centred);
                 l->setFont (theme::font (theme::smallPoints));
-                l->setColour (Label::textColourId, theme::textSecondary);
+                l->setColour (theme::Label::textColourId, theme::textSecondary);
                 jucePart.add (*l);
                 group.indices.push_back (knobs.size() - 1);
             }

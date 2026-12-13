@@ -520,7 +520,7 @@ public:
             auto* row = rows.add (new Row());
             row->param = param;
             row->name.setText (param->getName (64), dontSendNotification);
-            row->name.setColour (Label::textColourId, theme::textSecondary);
+            row->name.setColour (theme::Label::textColourId, theme::textSecondary);
             row->name.setFont (theme::font (theme::smallPoints));
             row->name.setVisible (true);
             content.add (row->name);
@@ -719,7 +719,7 @@ public:
         {
             message.setText (p.loadError(), dontSendNotification);
             message.setJustificationType (Justification::centred);
-            message.setColour (Label::textColourId, theme::text);
+            message.setColour (theme::Label::textColourId, theme::text);
             addAndMakeVisible (message.onScreen());
         }
         const int top = panelHeight();
@@ -733,7 +733,7 @@ public:
 
     void paint (Graphics& g) override { g.fillAll (theme::deviceColour (Colour (proc.specification().background))); }
     // Another theme (0132): the words in it.
-    void lookAndFeelChanged() override { message.setColour (Label::textColourId, theme::text); }
+    void lookAndFeelChanged() override { message.setColour (theme::Label::textColourId, theme::text); }
     void resized() override
     {
         auto r = getLocalBounds();

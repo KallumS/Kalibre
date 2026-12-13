@@ -322,3 +322,10 @@ for the music (0002). Only what makes it.
   shows when the pointer rests (JUCE's TooltipWindow, a window of its own)
   moves with the windows, in layer 6; the tips themselves are Kalibre's
   views' already.
+- 13 December 2026: layer 4 done. Every control in Kalibre's window is
+  Kalibre's own, each held to JUCE's by a side-by-side test (messages,
+  pixels, a screen reader). `tools/juce_uses.py --ui` still counts 165
+  "controls" in 6 files: the theme's JUCE look and its JUCE-named wrappers
+  (`Theme.*`), which draw and name what's still JUCE's: a track's name
+  typed into and the questions' boxes (layer 5), the tip window and the
+  look itself (layer 6). They go with those layers.
