@@ -32,27 +32,27 @@ struct StudioWindow::View : public Component
     explicit View (Controller& c) : studio (c)
     {
         setTitle ("Studio");
-        viewport.setViewedComponent (&studio, false);
+        viewport.setViewedComponent (&studio);
         viewport.setScrollBarsShown (true, false);
-        addAndMakeVisible (viewport);
+        addAndMakeVisible (viewport.onScreen());
     }
     void paint (Graphics& g) override { g.fillAll (theme::ground); }
     void resized() override
     {
         viewport.setBounds (getLocalBounds().reduced (theme::px (8)));
         studio.setSize (viewport.getWidth() - viewport.getScrollBarThickness(),
-                        jmax (viewport.getHeight(), studio->preferredHeight()));
+                        jmax (viewport.getHeight(), studio.preferredHeight()));
     }
 
-    uikf::Carried<StudioPanel> studio;   // Kalibre's own view (0197)
-    Viewport viewport;
+    StudioPanel studio;   // Kalibre's own view (0197)
+    theme::Viewport viewport;   // Kalibre's own (0197 layer 4)
 };
 
 StudioWindow::StudioWindow (Controller& c)
     : SettingsWindow ("Studio", new View (c), 560, 760)
 {
     view = dynamic_cast<View*> (getContentComponent());
-    studio = &view->studio.get();
+    studio = &view->studio;
 }
 
 void StudioWindow::showAgents()

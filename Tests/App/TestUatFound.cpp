@@ -866,18 +866,18 @@ TEST ("mixer with thousands of tracks: strips are kept when one is added; those 
         uikf::Carried<Mixer> mixer (c);   // Kalibre's own view (0197)
         mixer.setSize (1100, 300);
         mixer.resized();
-        Viewport* view = nullptr;
-        for (auto* ch : mixer.getChildren()) if (auto* v = dynamic_cast<Viewport*> (ch)) view = v;
+        theme::Viewport* view = nullptr;   // Kalibre's own (0197 layer 4)
+        for (auto* ch : mixer->children()) if (auto* v = dynamic_cast<theme::Viewport*> (ch)) view = v;
         CHECK (view != nullptr);
         if (! view) return;
         auto* row = view->getViewedComponent();
-        auto muteOf = [] (Component* strip) -> theme::HouseButton*
+        auto muteOf = [] (kf::ui::View* strip) -> theme::HouseButton*
         {
-            for (auto* ch : strip->getChildren()) if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getTitle() == "Mute") return b;
+            for (auto* ch : strip->children()) if (auto* b = dynamic_cast<theme::HouseButton*> (ch); b && b->getTitle() == "Mute") return b;
             return nullptr;
         };
-        auto* first = row->getChildComponent (0);
-        auto* far = row->getChildComponent (50);
+        auto* first = row->children()[0];
+        auto* far = row->children()[50];
         CHECK (muteOf (first) != nullptr && muteOf (far) != nullptr);
         if (! muteOf (first) || ! muteOf (far)) return;
         // Both muted: the one in sight shows it at once.
@@ -886,16 +886,16 @@ TEST ("mixer with thousands of tracks: strips are kept when one is added; those 
         MessageManager::getInstance()->runDispatchLoopUntil (20);
         CHECK (muteOf (first)->getToggleState());
         // Scrolled to the far one: it shows it too.
-        view->setViewPosition (far->getX(), 0);
+        view->setViewPosition ((int) far->bounds().x, 0);
         MessageManager::getInstance()->runDispatchLoopUntil (150);
         CHECK (muteOf (far)->getToggleState());
         // A track added: the strips already there are kept, not made again.
         c.addTrack (TrackKind::Track);
         MessageManager::getInstance()->runDispatchLoopUntil (20);
         bool kept = false;
-        for (auto* ch : row->getChildren()) kept |= ch == first;
+        for (auto* ch : row->children()) kept |= ch == first;
         CHECK (kept);
-        CHECK_EQ (row->getNumChildComponents(), 61);
+        CHECK_EQ ((int) row->children().size(), 61);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

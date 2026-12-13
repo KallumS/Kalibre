@@ -11,7 +11,7 @@ OfflineFxView::OfflineFxView (Controller& ctrl) : c (ctrl)
     describe (kf::ui::Role::none, "Offline Effects");
     setVisible (false);   // as a JUCE Component begins: the lower zone shows it
     jucePart.add (viewport);
-    viewport.setViewedComponent (&strip, false);
+    viewport.setViewedComponent (&strip);
     viewport.setScrollBarsShown (false, true);
     for (auto* b : { &render, &done }) jucePart.add (*b);
     render.onClick = [this] { const Id id = clip; keepSettings(); c.renderOfflineFx (id); };
@@ -46,7 +46,7 @@ void OfflineFxView::open (Id clipId)
             auto* e = editors::open (*slot->plugin);
             slot->editor.reset (e);
             slot->natural = e->getBounds();
-            strip.addAndMakeVisible (*e);
+            stripPart.add (*e);
         }
         else slot->name << " (" << error << ")";
         slots.push_back (std::move (slot));
@@ -84,6 +84,7 @@ void OfflineFxView::close()
     if (clip != 0) keepSettings();
     for (auto& s : slots)
     {
+        if (s->editor) stripPart.remove (*s->editor);
         s->editor.reset();
         if (s->plugin) s->plugin->releaseResources();
     }

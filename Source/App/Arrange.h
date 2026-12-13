@@ -91,7 +91,7 @@ class Arrange : public juce::Component,
                 public juce::FileDragAndDropTarget,
                 public juce::DragAndDropTarget,
                 public juce::TooltipClient,
-                private juce::ScrollBar::Listener
+                private kf::ui::ScrollBar::Listener
 {
 public:
     explicit Arrange (Controller&);
@@ -150,7 +150,7 @@ private:
     std::unique_ptr<juce::VBlankAttachment> vblank;
     float playheadX() const { return (float) headerWidth() + timeline.xAt (c.playheadExact()); }
     juce::Component headerColumn;
-    juce::ScrollBar vbar { true }, hbar { false };
+    theme::ScrollBar vbar { true }, hbar { false };   // Kalibre's own (0197 layer 4)
     int scrollY = 0;
 
     // A row is a track's clips, one of its automation lanes, or one of its takes.
@@ -275,7 +275,7 @@ private:
     void timerCallback() override;
     float lastPlayheadX = -1;
     int chordSounding = -1;   // the chord lane's lit chord: the whole lane drawn again when it changes (the UAT)
-    void scrollBarMoved (juce::ScrollBar*, double) override;
+    void scrollBarMoved (kf::ui::ScrollBar*, double) override;
 };
 
 } // namespace kal

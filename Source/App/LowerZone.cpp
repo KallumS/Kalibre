@@ -48,16 +48,16 @@ LowerZone::LowerZone (Controller& ctrl)
     autoCc.onClick = [this] { c.autoCc(); };
     meters.setDrawnOnCard (true);   // on the graphics card when it's quicker (0196)
     roll.setDrawnOnCard (true);
-    for (auto* comp : std::initializer_list<Component*> { &devices, &drumsView, &euclidView })
-        jucePart.add (*comp, false);
+    jucePart.add (devices, false);
+    for (auto* v : { &drumsView, &euclidView }) jucePart.add (*v, false);
     for (auto* v : std::initializer_list<kf::ui::View*> { &roll, &steps, &notation, &mixer, &sample, &offline, &meters, &videoView })
     {
         v->setVisible (false);
         add (*v);
     }
-    drumsView.setViewedComponent (&drums, false);
-    euclidView.setViewedComponent (&euclid, false);
-    drums->onTaller = euclid->onTaller = [this] { resized(); };
+    drumsView.setViewedComponent (&drums);
+    euclidView.setViewedComponent (&euclid);
+    drums.onTaller = euclid.onTaller = [this] { resized(); };
     for (auto* v : { &drumsView, &euclidView }) v->setScrollBarsShown (true, false);
 
     devicesTab.onClick = [this] { c.zoneTab = ZoneTab::Devices; show(); };
@@ -313,14 +313,14 @@ void LowerZone::resized()
             place (autoCc);
         }
     }
-    for (auto* comp : std::initializer_list<Component*> { &devices, &drumsView, &euclidView })
-        comp->setBounds (r);
+    devices.setBounds (r);
+    for (auto* v : { &drumsView, &euclidView }) uikf::place (*v, r);
     for (auto* v : std::initializer_list<kf::ui::View*> { &roll, &steps, &notation, &mixer, &sample, &offline, &meters, &videoView })
         uikf::place (*v, r);
     // These two scroll when there's more than fits.
     const int inner = r.getWidth() - drumsView.getScrollBarThickness();
-    drums.setSize (inner, jmax (r.getHeight(), drums->preferredHeight()));
-    euclid.setSize (inner, jmax (r.getHeight(), euclid->preferredHeight()));
+    drums.setSize (inner, jmax (r.getHeight(), drums.preferredHeight()));
+    euclid.setSize (inner, jmax (r.getHeight(), euclid.preferredHeight()));
 }
 
 } // namespace kal

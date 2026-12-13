@@ -485,8 +485,8 @@ TEST ("devices: a plug-in's window scrolled out of the rack's view isn't shown, 
         win.setVisible (true);
         rack->rebuild();
         MessageManager::getInstance()->runDispatchLoopUntil (100);
-        Viewport* view = nullptr;
-        for (auto* ch : rack->getChildren()) if (auto* v = dynamic_cast<Viewport*> (ch)) view = v;
+        theme::Viewport* view = nullptr;   // Kalibre's own (0197 layer 4)
+        for (auto* ch : rack->getChildren()) if (auto* v = uikf::viewIn<theme::Viewport> (ch)) view = v;
         CHECK (view != nullptr);
         // Can it be drawn: on the Mac, its own view with nothing above it hidden.
         auto shown = [&] (Id d) { return rack->onScreen (d); };

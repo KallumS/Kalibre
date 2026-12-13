@@ -164,6 +164,7 @@ void View::setBounds (draw::Rect r)
     box = r;
     if (carrier != nullptr) carrier->placed();
     if (sized) resized();
+    if (up != nullptr) up->childBoundsChanged (*this);
 }
 
 void View::setVisible (bool v)

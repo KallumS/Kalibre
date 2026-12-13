@@ -304,3 +304,11 @@ for the music (0002). Only what makes it.
   with Kalibre's showing through JUCE's, which made the edges look
   slightly apart; compared each alone on a solid ground, sliders, combo
   boxes and labels are identical to JUCE's, every pixel.
+- 13 December 2026, layer 4, scrolling: `kf::ui::ScrollBar` and
+  `kf::ui::Viewport`, JUCE's line for line, held to JUCE's in three shapes
+  (tall, wide, both) message for message, on every pixel and for a screen
+  reader. The arrangement's two bars, the mixer, the device rack, the
+  offline effects, the drum grid and Euclidean editors, the Studio
+  settings, the drum machine's rows and JSFX's sliders scroll in them;
+  JUCE parts inside (plug-ins' windows, the drum machine's rows) go in
+  through `uikf::JuceChildren`. Left: the questions' lists (layer 5).

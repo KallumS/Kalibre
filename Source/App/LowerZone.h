@@ -68,10 +68,10 @@ private:
 
     DeviceRack devices;
     PianoRoll roll;
-    uikf::Carried<DrumGrid> drums;   // in JUCE's scrolling Viewports until those are Kalibre's
-    juce::Viewport drumsView, euclidView;
+    DrumGrid drums;
     StepSequencer steps;
-    uikf::Carried<EuclidEditor> euclid;
+    EuclidEditor euclid;
+    theme::Viewport drumsView, euclidView;   // Kalibre's own (0197 layer 4): they scroll when taller than the zone
     NotationView notation;
     Mixer mixer;
     SampleEditor sample;

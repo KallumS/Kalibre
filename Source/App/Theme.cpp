@@ -482,8 +482,8 @@ void LookAndFeel::useThemeColours()
     setColour (TooltipWindow::backgroundColourId, raised);
     setColour (TooltipWindow::textColourId, text);
     setColour (TooltipWindow::outlineColourId, rule);
-    setColour (ScrollBar::thumbColourId, scrollGrab);
-    setColour (ScrollBar::trackColourId, sunken);
+    setColour (juce::ScrollBar::thumbColourId, scrollGrab);
+    setColour (juce::ScrollBar::trackColourId, sunken);
     setColour (AlertWindow::backgroundColourId, raised);
     setColour (AlertWindow::textColourId, text);
     setColour (AlertWindow::outlineColourId, rule);
@@ -688,7 +688,7 @@ void LookAndFeel::drawTooltip (Graphics& g, const juce::String& t, int w, int h)
     layoutTip (t).draw (g, bounds.reduced (10.0f, 6.0f));
 }
 
-void LookAndFeel::drawScrollbar (Graphics& g, ScrollBar&, int x, int y, int w, int h, bool vertical,
+void LookAndFeel::drawScrollbar (Graphics& g, juce::ScrollBar&, int x, int y, int w, int h, bool vertical,
                                  int thumbStart, int thumbSize, bool over, bool down)
 {
     g.setColour (sunken);
@@ -904,6 +904,19 @@ void LookAndFeel::drawLabel (kf::draw::Canvas& c, const kf::ui::Label& l)
                       jmax (1, (int) ((float) area.getHeight() / f.getHeight())), l.getMinimumHorizontalScale());
     g.setColour ((l.getOutlineColour() ? Colour (l.getOutlineColour()->argb) : Colours::transparentBlack).withMultipliedAlpha (alpha));
     g.drawRect (bounds);
+}
+
+// A scroll bar as drawScrollbar drew JUCE's, above.
+void LookAndFeel::drawScrollbar (kf::draw::Canvas& c, const kf::ui::ScrollBar&, kf::draw::Rect a, bool vertical,
+                                 int thumbStart, int thumbSize, bool over, bool down)
+{
+    Pen g (c);
+    const int x = (int) a.x, y = (int) a.y, w = (int) a.w, h = (int) a.h;
+    g.setColour (sunken);
+    g.fillRect (Rectangle<int> (x, y, w, h));
+    const auto thumb = vertical ? Rectangle<int> (x, thumbStart, w, thumbSize) : Rectangle<int> (thumbStart, y, thumbSize, h);
+    g.setColour (down ? control : (over ? edge : scrollGrab));
+    g.fillRoundedRectangle (thumb.toFloat().reduced (2.0f), 3.0f);
 }
 
 // JUCE's LookAndFeel_V4's, which this look was.

@@ -1597,3 +1597,245 @@ TEST ("ui (0197, layer 4): Kalibre's own label draws its words as JUCE's did, sq
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+namespace
+{
+// Stripes, so where it's scrolled to shows.
+struct JuceStripes : Component
+{
+    void paint (Graphics& g) override
+    {
+        for (int y = 0; y < getHeight(); y += 20)
+            for (int x = 0; x < getWidth(); x += 30)
+            {
+                g.setColour (((x / 30 + y / 20) % 2) != 0 ? Colour (0xff5a6a7au) : Colour (0xffc0a060u).withRotatedHue ((float) y / 4000.0f));
+                g.fillRect (x, y, 30, 20);
+            }
+    }
+};
+
+struct OwnStripes : kf::ui::View
+{
+    void paint (kf::draw::Canvas& c) override
+    {
+        for (int y = 0; y < getHeight(); y += 20)
+            for (int x = 0; x < getWidth(); x += 30)
+            {
+                c.setColour (kf::draw::Colour ((((x / 30 + y / 20) % 2) != 0 ? Colour (0xff5a6a7au) : Colour (0xffc0a060u).withRotatedHue ((float) y / 4000.0f)).getARGB()));
+                c.fillRect ({ (float) x, (float) y, 30.0f, 20.0f });
+            }
+    }
+};
+
+struct ViewportRig
+{
+    struct Port : Viewport
+    {
+        StringArray* log = nullptr;
+        void visibleAreaChanged (const Rectangle<int>& r) override { if (log) log->add ("seen " + r.toString()); }
+    };
+    SolidGround holder;
+    Port juce;
+    JuceStripes juceContent;
+    kf::ui::View ownParent;
+    theme::Viewport own;
+    OwnStripes ownContent;
+    std::unique_ptr<uikf::JuceView> ownCarrier;
+    StringArray juceSaid, ownSaid;
+    Rectangle<int> place;
+
+    ViewportRig (Rectangle<int> where, int w, int h, bool vertical, bool horizontal) : place (where)
+    {
+        holder.setBounds (0, 0, 700, 500);
+        holder.addToDesktop (0);
+        holder.setVisible (true);
+        holder.addAndMakeVisible (juce);
+        juce.log = &juceSaid;
+        juce.setBounds (where);
+        juceContent.setSize (w, h);
+        juce.setViewedComponent (&juceContent, false);
+        juce.setScrollBarsShown (vertical, horizontal);
+        ownParent.setBounds ({ 0, 0, 700, 500 });
+        own.setVisible (true);
+        ownParent.add (own);
+        own.setBounds (where);
+        own.onVisibleAreaChanged = [this] (kf::draw::Rect r) { ownSaid.add ("seen " + Rectangle<int> ((int) r.x, (int) r.y, (int) r.w, (int) r.h).toString()); };
+        ownContent.setSize (w, h);
+        own.setViewedComponent (&ownContent);
+        own.setScrollBarsShown (vertical, horizontal);
+        ownCarrier = std::make_unique<uikf::JuceView> (ownParent);
+        holder.addAndMakeVisible (*ownCarrier);
+        ownCarrier->toBack();
+        juceSaid.clear(); ownSaid.clear();
+    }
+    ~ViewportRig() { holder.removeFromDesktop(); }
+    void settle (int ms = 60) { MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+    void state (const String& after)
+    {
+        auto say = [&] (StringArray& log, Point<int> pos, bool vb, bool hb, int vs, int vl, int hs, int hl, Rectangle<int> area)
+        {
+            log.add (after + ": at " + pos.toString() + (vb ? " | bar " + String (vs) + "+" + String (vl) : "") + (hb ? " _ bar " + String (hs) + "+" + String (hl) : "")
+                     + " seeing " + area.toString());
+        };
+        auto& jv = juce.getVerticalScrollBar(); auto& jh = juce.getHorizontalScrollBar();
+        auto& ov = own.getVerticalScrollBar(); auto& oh = own.getHorizontalScrollBar();
+        // JUCE's thumb, through its accessibility: where it starts and how long, from the bar's own sums.
+        auto thumbOf = [] (ScrollBar& b) -> std::pair<int, int>
+        {
+            const int len = b.isVertical() ? b.getHeight() : b.getWidth();
+            const int minThumb = jmin (b.getWidth(), b.getHeight()) * 2;
+            if (len < 32 + minThumb) return { 0, 0 };
+            const double total = b.getRangeLimit().getLength(), seen = b.getCurrentRangeSize();
+            int size = roundToInt (total > 0 ? (seen * len) / total : len);
+            if (size < minThumb) size = jmin (minThumb, len - 1);
+            if (size > len) size = len;
+            int start = 0;
+            if (total > seen) start += roundToInt (((b.getCurrentRangeStart() - b.getMinimumRangeLimit()) * (len - size)) / (total - seen));
+            return { start, size };
+        };
+        const auto [jvs, jvl] = thumbOf (jv);
+        const auto [jhs, jhl] = thumbOf (jh);
+        say (juceSaid, juce.getViewPosition(), jv.isVisible(), jh.isVisible(), jvs, jvl, jhs, jhl, juce.getViewArea());
+        say (ownSaid, own.getViewPosition(), ov.isVisible(), oh.isVisible(), ov.thumbStartPosition(), ov.thumbLength(), oh.thumbStartPosition(), oh.thumbLength(), own.getViewArea());
+    }
+    void wheel (float dx, float dy, ModifierKeys m)
+    {
+        MouseWheelDetails w;
+        w.deltaX = dx; w.deltaY = dy; w.isReversed = false; w.isSmooth = false; w.isInertial = false;
+        for (int k = 0; k < 2; ++k)
+        {
+            Component& comp = k == 0 ? (Component&) juceContent : *uikf::componentOf (ownContent);
+            const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 10.0f, 10.0f }, m, MouseInputSource::defaultPressure,
+                                0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, Time (2000000), { 10.0f, 10.0f }, Time (2000000), 0, false);
+            comp.mouseWheelMove (e, w);
+        }
+        settle();
+    }
+    void key (KeyPress k)
+    {
+        juceSaid.add (k.getTextDescription() + (juce.keyPressed (k) ? " used" : " not used"));
+        ownSaid.add (k.getTextDescription() + (uikf::componentOf (own)->keyPressed (k) ? " used" : " not used"));
+        settle();
+    }
+    // On a scroll bar: down at a point along it, dragged to another, held, let go.
+    void onBar (bool vertical, int at, int to, int holdMs)
+    {
+        Component& jb = vertical ? (Component&) juce.getVerticalScrollBar() : (Component&) juce.getHorizontalScrollBar();
+        Component& ob = *uikf::componentOf (vertical ? (kf::ui::View&) own.getVerticalScrollBar() : (kf::ui::View&) own.getHorizontalScrollBar());
+        auto ev = [&] (Component& c, int p, bool down)
+        {
+            const Point<float> pt = vertical ? Point<float> (4.0f, (float) p) : Point<float> ((float) p, 4.0f);
+            const Point<float> from = vertical ? Point<float> (4.0f, (float) at) : Point<float> ((float) at, 4.0f);
+            return MouseEvent (Desktop::getInstance().getMainMouseSource(), pt, down ? ModifierKeys (ModifierKeys::leftButtonModifier) : ModifierKeys(),
+                               MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, Time (3000000), from, Time (3000000), 1, p != at);
+        };
+        jb.mouseDown (ev (jb, at, true));
+        ob.mouseDown (ev (ob, at, true));
+        if (to != at) { jb.mouseDrag (ev (jb, to, true)); ob.mouseDrag (ev (ob, to, true)); }
+        settle (holdMs);
+        jb.mouseUp (ev (jb, to, false));
+        ob.mouseUp (ev (ob, to, false));
+        settle();
+    }
+    int pixelsApart()
+    {
+        ownCarrier->setVisible (false);
+        const auto pj = holder.createComponentSnapshot (place, true, 1.0f);
+        ownCarrier->setVisible (true);
+        juce.setVisible (false);
+        const auto po = holder.createComponentSnapshot (place, true, 1.0f);
+        juce.setVisible (true);
+        int differ = 0;
+        for (int y = 0; y < pj.getHeight(); ++y)
+            for (int x = 0; x < pj.getWidth(); ++x)
+                if (pj.getPixelAt (x, y) != po.getPixelAt (x, y)) ++differ;
+        return differ;
+    }
+};
+} // namespace
+
+TEST ("ui (0197, layer 4): Kalibre's own scroll view and scroll bars scroll by the wheel, the keys, dragging and clicking as JUCE's, told, heard and drawn the same")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    struct Kind { const char* name; Rectangle<int> where; int w, h; bool vertical, horizontal; };
+    const Kind kinds[] {
+        { "a tall editor (the Studio, the drum grid)", { 10, 10, 220, 160 }, 210, 900, true, false },
+        { "a wide strip (the mixer, the rack)", { 10, 10, 400, 150 }, 1500, 140, false, true },
+        { "both ways", { 10, 10, 300, 200 }, 900, 700, true, true },
+    };
+    const ModifierKeys none, shift (ModifierKeys::shiftModifier), alt (ModifierKeys::altModifier), cmd (ModifierKeys::commandModifier);
+    for (auto& k : kinds)
+    {
+        std::printf ("  %s\n", k.name);
+        ViewportRig r (k.where, k.w, k.h, k.vertical, k.horizontal);
+        r.settle();
+        r.state ("start");
+        CHECK_EQ (r.pixelsApart(), 0);
+        for (auto [x, y] : { std::pair (0, 130), std::pair (5000, 5000), std::pair (-40, -40), std::pair (77, 401) })
+        {
+            r.juce.setViewPosition (x, y); r.own.setViewPosition (x, y);
+            r.settle();
+            r.state ("set " + String (x) + "," + String (y));
+        }
+        CHECK_EQ (r.pixelsApart(), 0);
+        for (auto [dx, dy, m] : { std::tuple (0.0f, -0.25f, none), std::tuple (0.0f, 0.001f, none), std::tuple (-0.3f, 0.0f, none), std::tuple (0.0f, -0.5f, shift),
+                                  std::tuple (0.2f, -0.2f, none), std::tuple (0.0f, -1.0f, alt), std::tuple (0.0f, 1.0f, cmd), std::tuple (0.0f, 3.0f, none) })
+        {
+            r.wheel (dx, dy, m);
+            r.state ("wheel " + String (dx) + "," + String (dy) + " " + String (m.getRawFlags()));
+        }
+        for (auto kp : { KeyPress (KeyPress::downKey), KeyPress (KeyPress::pageDownKey), KeyPress (KeyPress::endKey), KeyPress (KeyPress::rightKey),
+                         KeyPress (KeyPress::upKey, ModifierKeys::shiftModifier, 0), KeyPress (KeyPress::homeKey), KeyPress (KeyPress::leftKey), KeyPress ('a') })
+        {
+            r.key (kp);
+            r.state ("key");
+        }
+        CHECK_EQ (r.pixelsApart(), 0);
+        // The bars: the thumb dragged, the track clicked (a page), held (page after page).
+        for (bool vertical : { true, false })
+        {
+            if (! (vertical ? k.vertical : k.horizontal)) continue;
+            r.onBar (vertical, 6, 46, 60);
+            r.state ("thumb dragged");
+            r.onBar (vertical, vertical ? k.where.getHeight() - 20 : k.where.getWidth() - 20, vertical ? k.where.getHeight() - 20 : k.where.getWidth() - 20, 60);
+            r.state ("track clicked");
+            r.juce.setViewPosition (0, 0); r.own.setViewPosition (0, 0);
+            r.onBar (vertical, vertical ? k.where.getHeight() - 20 : k.where.getWidth() - 20, vertical ? k.where.getHeight() - 20 : k.where.getWidth() - 20, 1500);
+            r.state ("track held");
+            CHECK_EQ (r.pixelsApart(), 0);
+        }
+        // A screen reader: its bars.
+        CHECK_EQ (ComboRig::heard (*uikf::componentOf (k.vertical ? (kf::ui::View&) r.own.getVerticalScrollBar() : (kf::ui::View&) r.own.getHorizontalScrollBar())),
+                  ComboRig::heard (k.vertical ? (Component&) r.juce.getVerticalScrollBar() : (Component&) r.juce.getHorizontalScrollBar()));
+        // The content resized, then the view: the bars come and go, the place kept in range.
+        r.juceContent.setSize (k.w / 2, k.h / 2); r.ownContent.setSize (k.w / 2, k.h / 2);
+        r.settle();
+        r.state ("content halved");
+        r.juceContent.setSize (100, 100); r.ownContent.setSize (100, 100);
+        r.settle();
+        r.state ("content small");
+        r.juceContent.setSize (k.w, k.h); r.ownContent.setSize (k.w, k.h);
+        r.juce.setViewPosition (k.w, k.h); r.own.setViewPosition (k.w, k.h);
+        r.juce.setSize (k.where.getWidth() + 60, k.where.getHeight() + 40); r.own.setSize (k.where.getWidth() + 60, k.where.getHeight() + 40);
+        r.settle();
+        r.state ("view grown at the end");
+        r.juce.setSingleStepSizes (5, 7); r.own.setSingleStepSizes (5, 7);
+        r.wheel (0.1f, 0.1f, none);
+        r.state ("small steps");
+        r.juce.setScrollBarThickness (14); r.own.setScrollBarThickness (14);
+        r.settle();
+        r.state ("thicker bars");
+        CHECK_EQ (r.pixelsApart(), 0);
+        CHECK_EQ (r.ownSaid.joinIntoString (" | "), r.juceSaid.joinIntoString (" | "));
+        if (r.ownSaid != r.juceSaid)
+            for (int i = 0; i < jmax (r.ownSaid.size(), r.juceSaid.size()); ++i)
+                if (r.ownSaid[i] != r.juceSaid[i])
+                {
+                    for (int j = jmax (0, i - 3); j < jmin (i + 5, jmax (r.ownSaid.size(), r.juceSaid.size())); ++j)
+                        std::printf ("    %d: JUCE's %s\n       Kalibre's %s\n", j, r.juceSaid[j].toRawUTF8(), r.ownSaid[j].toRawUTF8());
+                    break;
+                }
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}

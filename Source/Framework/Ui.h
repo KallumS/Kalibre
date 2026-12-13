@@ -252,7 +252,8 @@ public:
     int getHeight() const { return (int) box.h; }
     void setSize (int w, int h) { setBounds (draw::Rect { box.x, box.y, (float) w, (float) h }); }
 
-    void setVisible (bool);
+    // Virtual, as JUCE's: a scroll bar keeps its own say (asked for, and only when there's somewhere to go).
+    virtual void setVisible (bool);
     bool isVisible() const { return visible; }
     // Visible, its parents too, and carried on screen (JUCE's isShowing): what's hidden needn't keep up.
     bool isShowing() const;
@@ -329,6 +330,8 @@ public:
     virtual void paintOver (draw::Canvas&) {}
     virtual void resized() {}
     virtual void visibilityChanged() {}
+    // A child moved or was resized (JUCE's childBoundsChanged): a scroll view's content.
+    virtual void childBoundsChanged (View&) {}
     // The colours changed (another theme): what keeps a colour of its own takes the new one.
     virtual void themeChanged() {}
 

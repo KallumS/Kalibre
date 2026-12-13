@@ -494,8 +494,8 @@ Arrange::Arrange (Controller& ctrl) : c (ctrl)
 {
     headerColumn.setInterceptsMouseClicks (false, true);
     addAndMakeVisible (headerColumn);
-    addAndMakeVisible (vbar);
-    addAndMakeVisible (hbar);
+    addAndMakeVisible (vbar.onScreen());
+    addAndMakeVisible (hbar.onScreen());
     vbar.setAutoHide (false);
     hbar.setAutoHide (false);
     vbar.addListener (this);
@@ -511,7 +511,7 @@ Arrange::Arrange (Controller& ctrl) : c (ctrl)
 
 Arrange::~Arrange() { c.removeChangeListener (this); }
 
-void Arrange::scrollBarMoved (ScrollBar* bar, double v)
+void Arrange::scrollBarMoved (kf::ui::ScrollBar* bar, double v)
 {
     if (bar == &vbar) { scrollY = (int) v; layoutRows(); }
     else timeline.startTick = v;

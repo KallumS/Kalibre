@@ -522,7 +522,8 @@ public:
             row->name.setText (param->getName (64), dontSendNotification);
             row->name.setColour (Label::textColourId, theme::textSecondary);
             row->name.setFont (theme::font (theme::smallPoints));
-            content.addAndMakeVisible (row->name.onScreen());
+            row->name.setVisible (true);
+            content.add (row->name);
             if (! param->choices().isEmpty())
             {
                 row->list = std::make_unique<theme::ComboBox>();
@@ -536,7 +537,8 @@ public:
                     row->param->setValueNotifyingHost ((float) row->param->fromYsfx ((double) k));
                     row->param->endChangeGesture();
                 };
-                content.addAndMakeVisible (row->list->onScreen());
+                row->list->setVisible (true);
+                content.add (*row->list);
             }
             else
             {
@@ -551,7 +553,8 @@ public:
                 s->onDragStart = [row] { row->param->beginChangeGesture(); };
                 s->onValueChange = [row] { if (! row->syncing) row->param->setValueNotifyingHost ((float) row->knob->getValue()); };
                 s->onDragEnd = [row] { row->param->endChangeGesture(); };
-                content.addAndMakeVisible (s->onScreen());
+                s->setVisible (true);
+                content.add (*s);
             }
         }
         // Folded or open (0154): the Drawers draw their own controls for these, so they start folded.
@@ -565,7 +568,7 @@ public:
             if (onFolded) onFolded();
         };
         jucePart.add (fold);
-        viewport.setViewedComponent (&content, false);
+        viewport.setViewedComponent (&content);
         viewport.setScrollBarsShown (true, false);
         jucePart.add (viewport, false);
         update();
@@ -593,7 +596,7 @@ public:
         viewport.setBounds (r.withTrimmedBottom (theme::px (4)));
         const int w = viewport.getWidth() - (rows.size() > mostRows ? viewport.getScrollBarThickness() : 0);
         content.setSize (jmax (0, w), rows.size() * rowHeight());
-        auto c = content.getLocalBounds();
+        auto c = uikf::area (content);
         const int nameWidth = jmin (theme::px (170), c.getWidth() / 3);
         for (auto* row : rows)
         {
@@ -614,9 +617,9 @@ private:
         bool syncing = false;
     };
     JsfxProcessor& proc;
-    OwnedArray<Row> rows;
-    Component content;
-    Viewport viewport;
+    kf::ui::View content;       // the sliders, one under another
+    OwnedArray<Row> rows;       // after it: they go first
+    theme::Viewport viewport;   // Kalibre's own (0197 layer 4)
     theme::HouseButton fold { "Show Sliders", "REAPER's sliders for this effect. Each can be automated; a Drawer's window has the same controls." };
     bool open = true;
 

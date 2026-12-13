@@ -358,9 +358,9 @@ public:
         swing.onDragEnd = [this] { const auto after = proc.kit(); proc.setKit (swingBefore); proc.perform ("Swing", [this, after] { proc.setKit (after); }); };
         addAndMakeVisible (swing.onScreen());
         proc.onKitChanged = [sp = SafePointer<DrumMachineEditor> (this)] { if (sp) sp->kitChanged(); };
-        rowView.setViewedComponent (&rowHolder, false);
+        rowView.setViewedComponent (&rowHolder);
         rowView.setScrollBarsShown (true, false);
-        addAndMakeVisible (rowView);
+        addAndMakeVisible (rowView.onScreen());
         setResizable (true, false);
         rebuild();
         setSize (1100, preferredHeight());
@@ -377,9 +377,10 @@ public:
 
     void rebuild()
     {
+        for (auto* r : rows) rowPart.remove (*r);
         rows.clear();
         for (int i = 0; i < (int) proc.kit().pads.size(); ++i)
-            rowHolder.addAndMakeVisible (rows.add (new PadRow (proc, i, [this] (int k) { showPlugin (k); })));
+            rowPart.add (*rows.add (new PadRow (proc, i, [this] (int k) { showPlugin (k); })));
         update();
         resized();
     }
@@ -513,11 +514,11 @@ public:
         const int stepsWidth = proc.kit().pattern.steps * theme::px (22);
         auto list = r.removeFromLeft (jmin (r.getWidth(), theme::px (nameWidth + sourceWidth + 3 * smallWidth) + 16 + stepsWidth));
         // The pads in a list that scrolls when the panel is shorter than they are (the UAT found the 8th hidden).
-        rowView.setBounds (list);
+        uikf::place (rowView, list);
         const int needed = rows.size() * theme::px (rowHeight);
         const int scrollbar = needed > list.getHeight() ? rowView.getScrollBarThickness() : 0;
         rowHolder.setSize (list.getWidth() - scrollbar, needed);
-        auto inside = rowHolder.getLocalBounds();
+        auto inside = uikf::area (rowHolder);
         for (auto* row : rows) row->setBounds (inside.removeFromTop (theme::px (rowHeight)));
         if (inner)
         {
@@ -539,9 +540,10 @@ public:
     DragOut dragOut;
     theme::Slider swing;
     drumkit::Kit swingBefore;
-    OwnedArray<PadRow> rows;
-    Component rowHolder;
-    Viewport rowView;
+    kf::ui::View rowHolder;                   // the pads' rows, one under another
+    uikf::JuceChildren rowPart { rowHolder };   // they're JUCE's still
+    OwnedArray<PadRow> rows;                  // after it: they go first
+    theme::Viewport rowView;                  // Kalibre's own (0197 layer 4)
     Component::SafePointer<AudioProcessorEditor> inner;
     AudioPluginInstance* shownPlugin = nullptr;
     int shown = -1, lastStep = -2;

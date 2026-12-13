@@ -193,7 +193,7 @@ TEST ("window: lays out at its smallest and at 200% text without anything off th
                             CHECK (b.getRight() <= comp.getWidth() + 1);
                             CHECK (b.getHeight() >= 18);
                         }
-                        if (dynamic_cast<Viewport*> (child) == nullptr) walk (*child);
+                        if (uikf::viewIn<theme::Viewport> (child) == nullptr) walk (*child);
                     }
                 };
                 walk (w);
@@ -1012,7 +1012,7 @@ TEST ("window: View > Text Size offers 50%, 75%, 90%, 100%, 110%, 125%, 150% and
                             CHECK (b.getRight() <= comp.getWidth() + 1);
                             CHECK (b.getHeight() >= roundToInt (18 * scale));
                         }
-                        if (dynamic_cast<Viewport*> (child) == nullptr) walk (*child);
+                        if (uikf::viewIn<theme::Viewport> (child) == nullptr) walk (*child);
                     }
                 };
                 walk (w);

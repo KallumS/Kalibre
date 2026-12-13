@@ -1066,21 +1066,21 @@ public:
 DeviceRack::DeviceRack (Controller& ctrl) : c (ctrl)
 {
     setTitle ("Devices");
-    addAndMakeVisible (viewport);
-    viewport.setViewedComponent (&strip, false);
+    addAndMakeVisible (viewport.onScreen());
+    viewport.setViewedComponent (&strip);
     viewport.setScrollBarsShown (false, true);
-    viewport.moved = [this] { placeEditors(); };
+    viewport.onVisibleAreaChanged = [this] (kf::draw::Rect) { placeEditors(); };
     // Two fingers sideways move the rack, over the plug-ins' windows too.
-    swipes = watchSidewaysSwipes (viewport, [this] (float dx)
+    swipes = watchSidewaysSwipes (viewport.onScreen(), [this] (float dx)
     {
         if (strip.getWidth() <= viewport.getViewWidth()) return false;
         viewport.setViewPosition (jlimit (0, strip.getWidth() - viewport.getViewWidth(), viewport.getViewPositionX() - roundToInt (dx)), 0);
         return true;
     });
-    strip.addAndMakeVisible (add.onScreen());
+    stripPart.add (add);
     add.onClick = [this] { addMenu (c, c.focusTrack, &add.onScreen()); };
     // Devices by chance (0102).
-    strip.addAndMakeVisible (random.onScreen());
+    stripPart.add (random);
     // A click: the track's devices replaced by chance; Shift-click: added to them (0119).
     random.onClick = [this]
     {
@@ -1274,6 +1274,7 @@ void DeviceRack::rebuild()
     while (! panels.isEmpty())
     {
         std::unique_ptr<DevicePanel> p (panels.removeAndReturn (panels.size() - 1));
+        stripPart.remove (*p);   // put back below if kept
         keep[p->id] = std::move (p);
     }
     modulators.clear();
@@ -1293,15 +1294,15 @@ void DeviceRack::rebuild()
                 if (sameTrack) fresh = d.id;
             }
             panels.add (p);
-            strip.addAndMakeVisible (p);
+            stripPart.add (*p);
             p->update();
             shape << (int64) d.id << (d.active ? "a" : "o") << (c.engine.instance (d.id) ? "i" : "-") << ",";
         }
         shape << "|";
         for (auto& m : t->modulators)
         {
-            auto* p = modulators.add (new uikf::Carried<ModulatorPanel> (c, t->id, m.id));
-            strip.addAndMakeVisible (p);
+            auto* p = modulators.add (new ModulatorPanel (c, t->id, m.id));
+            strip.add (*p);
             shape << (int64) m.id << (m.on ? "+" : "-") << (int) m.kind << "/" << (int) m.targets.size() << ",";
         }
     }

@@ -11,6 +11,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Everything that scrolls in the window (the arrangement's bars, the mixer,
+  the device rack, the offline effects, the drum grid, the Euclidean
+  editor, the Studio settings, the drum machine's pads and JSFX settings)
+  scrolls in Kalibre's own scroll view now (0197 layer 4), held to JUCE's
+  by a test that scrolls both every way and compares what each says and
+  draws: the same, pixel for pixel.
 - The words beside the built-in instruments' knobs, JSFX devices' settings
   and the Articulation Manager's delay are Kalibre's own now (0197 layer 4),
   drawn exactly as before. The tests that hold Kalibre's own sliders, lists

@@ -466,3 +466,44 @@ TEST ("ui (0197, layer 4): a slider maps, snaps, drags, resets, wheels and keys 
     CHECK (f.role() == Role::slider);
     CHECK (f.number().has_value() && f.number()->step == 0.1);
 }
+
+TEST ("ui (0197, layer 4): a scroll bar held beside its thumb goes a page at once, then again after 400 ms and every 40 ms, until let go, as JUCE's")
+{
+    ScrollBar bar (true);
+    bar.setVisible (true);
+    bar.setBounds (0, 0, 10, 200);
+    bar.setRangeLimits (0, 10000, ScrollBar::Notify::none);
+    bar.setCurrentRange (0, 100, ScrollBar::Notify::none);
+    CHECK (bar.isVisible());
+    int told = 0;
+    struct Counter : ScrollBar::Listener { int* n; void scrollBarMoved (ScrollBar*, double) override { ++*n; } } counter;
+    counter.n = &told;
+    bar.addListener (&counter);
+    Mouse m;
+    m.mods = Modifiers (Modifiers::leftButton);
+    m.position = { 5, 190 };   // below the thumb
+    bar.mouseDown (m);
+    CHECK_EQ (bar.getCurrentRangeStart(), 100.0);   // a page at once
+    messages::runDispatchLoopUntil (300);
+    CHECK_EQ (bar.getCurrentRangeStart(), 100.0);   // not yet again
+    messages::runDispatchLoopUntil (300);           // 600 ms: 400, then 40 ms apart
+    const double after = bar.getCurrentRangeStart();
+    CHECK (after >= 400.0 && after <= 700.0);
+    bar.mouseUp (m);
+    messages::runDispatchLoopUntil (200);
+    CHECK_EQ (bar.getCurrentRangeStart(), after);   // let go: no more
+    CHECK (told >= 3);   // each move told, a moment later
+    // The thumb dragged: the range moves by the pixels' share of what's left.
+    bar.setCurrentRange (0, 100, ScrollBar::Notify::none);
+    m.position = { 5, 1 };
+    bar.mouseDown (m);
+    m.position = { 5, 51 };
+    bar.mouseDrag (m);
+    bar.mouseUp (m);
+    CHECK (std::abs (bar.getCurrentRangeStart() - 50.0 * 9900.0 / (200.0 - bar.thumbLength())) < 1e-6);
+    // All of it seen: hidden (it auto-hides), unless asked not to.
+    bar.setCurrentRange (0, 10000, ScrollBar::Notify::none);
+    CHECK (! bar.isVisible());
+    bar.setAutoHide (false);
+    CHECK (bar.isVisible());
+}

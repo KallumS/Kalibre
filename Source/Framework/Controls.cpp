@@ -1180,3 +1180,447 @@ void Label::paint (draw::Canvas& c)
 }
 
 } // namespace kf::ui
+
+// ---- ScrollBar and Viewport: JUCE's (juce_ScrollBar.cpp, juce_Viewport.cpp) ----
+
+namespace kf::ui
+{
+
+namespace
+{
+// JUCE's roundToInt: to the nearest, halves to even.
+int roundJ (double v) { return (int) std::nearbyint (v); }
+}
+
+int Look::minimumScrollbarThumbSize (const ScrollBar& s) { return std::min (s.getWidth(), s.getHeight()) * 2; }
+
+static int minimumThumb (const ScrollBar& s)
+{
+    return look() != nullptr ? look()->minimumScrollbarThumbSize (s) : std::min (s.getWidth(), s.getHeight()) * 2;
+}
+
+ScrollBar::ScrollBar (bool v) : vertical (v)
+{
+    describe (Role::scrollBar, {});
+    View::setVisible (false);   // JUCE's: shown once asked for
+}
+
+ScrollBar::~ScrollBar() = default;
+
+void ScrollBar::removeListener (Listener* l)
+{
+    listeners.erase (std::remove (listeners.begin(), listeners.end(), l), listeners.end());
+}
+
+void ScrollBar::setOrientation (bool v)
+{
+    if (vertical == v) return;
+    vertical = v;
+    updateThumbPosition();
+}
+
+void ScrollBar::setRangeLimits (double mn, double mx, Notify n)
+{
+    const double e = std::max (mn, mx);
+    if (totalStart != mn || totalEnd != e)
+    {
+        totalStart = mn;
+        totalEnd = e;
+        setRange (seenStart, seenEnd, n);
+        updateThumbPosition();
+    }
+}
+
+bool ScrollBar::setRange (double start, double end, Notify n)
+{
+    end = std::max (start, end);
+    const double len = end - start;
+    double cs = totalStart, ce = totalEnd;   // JUCE's Range::constrainRange
+    if (totalEnd - totalStart > len)
+    {
+        const double lo = totalStart, hi = totalEnd - len;
+        cs = start < lo ? lo : (hi < start ? hi : start);
+        ce = cs + len;
+    }
+    if (seenStart == cs && seenEnd == ce) return false;
+    seenStart = cs;
+    seenEnd = ce;
+    updateThumbPosition();
+    if (n != Notify::none) triggerAsyncUpdate();
+    if (n == Notify::sync) handleUpdateNowIfNeeded();
+    return true;
+}
+
+bool ScrollBar::setCurrentRange (double start, double size, Notify n) { return setRange (start, start + size, n); }
+void ScrollBar::setCurrentRangeStart (double s, Notify n) { setRange (s, s + (seenEnd - seenStart), n); }
+bool ScrollBar::moveScrollbarInSteps (int k, Notify n) { return setRange (seenStart + k * singleStep, seenEnd + k * singleStep, n); }
+
+bool ScrollBar::moveScrollbarInPages (int k, Notify n)
+{
+    const double len = seenEnd - seenStart;
+    return setRange (seenStart + k * len, seenEnd + k * len, n);
+}
+
+bool ScrollBar::scrollToTop (Notify n) { return setRange (totalStart, totalStart + (seenEnd - seenStart), n); }
+bool ScrollBar::scrollToBottom (Notify n) { return setRange (totalEnd - (seenEnd - seenStart), totalEnd, n); }
+
+void ScrollBar::setAutoHide (bool h)
+{
+    autohides = h;
+    updateThumbPosition();
+}
+
+void ScrollBar::setVisible (bool v)
+{
+    if (userVisible == v) return;
+    userVisible = v;
+    View::setVisible (shouldShow());
+}
+
+bool ScrollBar::shouldShow() const
+{
+    if (! userVisible) return false;
+    const double seenLen = seenEnd - seenStart;
+    return ! autohides || (totalEnd - totalStart > seenLen && seenLen > 0.0);
+}
+
+void ScrollBar::updateThumbPosition()
+{
+    const int minThumb = minimumThumb (*this);
+    const double total = totalEnd - totalStart, seenLen = seenEnd - seenStart;
+    int newSize = roundJ (total > 0 ? (seenLen * thumbAreaSize) / total : thumbAreaSize);
+    if (newSize < minThumb) newSize = std::min (minThumb, thumbAreaSize - 1);
+    if (newSize > thumbAreaSize) newSize = thumbAreaSize;
+    int newStart = thumbAreaStart;
+    if (total > seenLen)
+        newStart += roundJ (((seenStart - totalStart) * (thumbAreaSize - newSize)) / (total - seenLen));
+    View::setVisible (shouldShow());
+    if (thumbStart != newStart || thumbSize != newSize)
+    {
+        thumbStart = newStart;
+        thumbSize = newSize;
+        repaint();
+    }
+}
+
+void ScrollBar::resized()
+{
+    // Kalibre's look shows no arrow buttons (JUCE's LookAndFeel_V3 and V4).
+    const int length = vertical ? getHeight() : getWidth();
+    if (length < 32 + minimumThumb (*this)) { thumbAreaStart = length / 2; thumbAreaSize = 0; }
+    else { thumbAreaStart = 0; thumbAreaSize = length; }
+    updateThumbPosition();
+}
+
+void ScrollBar::paint (draw::Canvas& c)
+{
+    if (thumbAreaSize <= 0) return;
+    const int thumb = thumbAreaSize > minimumThumb (*this) ? thumbSize : 0;
+    const draw::Rect area = vertical ? draw::Rect { 0.0f, (float) thumbAreaStart, (float) getWidth(), (float) thumbAreaSize }
+                                     : draw::Rect { (float) thumbAreaStart, 0.0f, (float) thumbAreaSize, (float) getHeight() };
+    const bool down = peer() != nullptr ? peer()->mouseHeld() : held;   // JUCE's isMouseButtonDown
+    if (auto* l = look()) { l->drawScrollbar (c, *this, area, vertical, thumbStart, thumb, over, down); return; }
+    c.setColour (draw::Colour (0xff202020u));
+    c.fillRect (area);
+    c.setColour (draw::Colour (0xff808080u));
+    if (thumb > 0)
+        c.fillRect (vertical ? draw::Rect { 0.0f, (float) thumbStart, (float) getWidth(), (float) thumb }
+                             : draw::Rect { (float) thumbStart, 0.0f, (float) thumb, (float) getHeight() });
+}
+
+void ScrollBar::mouseDown (const Mouse& m)
+{
+    held = true;
+    repaint();
+    isDraggingThumb = false;
+    lastMousePos = roundJ (vertical ? m.position.y : m.position.x);   // JUCE's MouseEvent's whole x and y
+    dragStartMousePos = lastMousePos;
+    dragStartRange = seenStart;
+    if (dragStartMousePos < thumbStart) { moveScrollbarInPages (-1); startTimer (400); }
+    else if (dragStartMousePos >= thumbStart + thumbSize) { moveScrollbarInPages (1); startTimer (400); }
+    else isDraggingThumb = thumbAreaSize > minimumThumb (*this) && thumbAreaSize > thumbSize;
+}
+
+void ScrollBar::mouseDrag (const Mouse& m)
+{
+    const int pos = roundJ (vertical ? m.position.y : m.position.x);
+    if (isDraggingThumb && lastMousePos != pos && thumbAreaSize > thumbSize)
+    {
+        const int delta = pos - dragStartMousePos;
+        setCurrentRangeStart (dragStartRange + delta * ((totalEnd - totalStart) - (seenEnd - seenStart)) / (thumbAreaSize - thumbSize));
+    }
+    lastMousePos = pos;
+}
+
+void ScrollBar::mouseUp (const Mouse&)
+{
+    isDraggingThumb = false;
+    held = false;
+    stopTimer();
+    repaint();
+}
+
+void ScrollBar::mouseWheel (const Mouse&, const Wheel& w)
+{
+    float increment = 10.0f * (vertical ? w.deltaY : w.deltaX);
+    if (increment < 0) increment = std::min (increment, -1.0f);
+    else if (increment > 0) increment = std::max (increment, 1.0f);
+    setRange (seenStart - singleStep * increment, seenEnd - singleStep * increment, Notify::async);
+}
+
+void ScrollBar::timerCallback()
+{
+    // JUCE's isMouseButtonDown: the pointer's button really held on it.
+    if (! (peer() != nullptr ? peer()->mouseHeld() : held)) { stopTimer(); return; }
+    startTimer (40);
+    const double len = seenEnd - seenStart;
+    if (lastMousePos < thumbStart) setRange (seenStart - len, seenEnd - len, Notify::async);
+    else if (lastMousePos > thumbStart + thumbSize) setCurrentRangeStart (seenEnd);
+}
+
+bool ScrollBar::keyPressed (const Key& k)
+{
+    if (! isVisible() || k.modifiers().isAnyKeyDown()) return false;
+    switch (k.code())
+    {
+        case Key::up: case Key::left: return moveScrollbarInSteps (-1);
+        case Key::down: case Key::right: return moveScrollbarInSteps (1);
+        case Key::pageUp: return moveScrollbarInPages (-1);
+        case Key::pageDown: return moveScrollbarInPages (1);
+        case Key::home: return scrollToTop();
+        case Key::end: return scrollToBottom();
+        default: return false;
+    }
+}
+
+std::optional<View::Number> ScrollBar::number() const
+{
+    Number n;
+    n.value = seenStart;
+    n.minimum = totalStart;
+    n.maximum = totalEnd;
+    n.step = singleStep;
+    n.text = String (seenStart);
+    return n;
+}
+
+void ScrollBar::handleAsyncUpdate()
+{
+    const double start = seenStart;
+    for (auto* l : std::vector<Listener*> (listeners))
+        if (std::find (listeners.begin(), listeners.end(), l) != listeners.end()) l->scrollBarMoved (this, start);
+}
+
+// ---- Viewport ----
+
+Viewport::Viewport() : holder (*this)
+{
+    add (holder);
+    add (vbar);
+    add (hbar);
+    setInterceptsMouseClicks (false, true);
+    setWantsKeyboardFocus (true);
+    vbar.addListener (this);
+    hbar.addListener (this);
+    updateVisibleArea();
+}
+
+Viewport::~Viewport()
+{
+    if (content != nullptr) holder.remove (*content);
+}
+
+void Viewport::setViewedComponent (View* v)
+{
+    if (content == v) return;
+    if (content != nullptr) holder.remove (*content);
+    content = v;
+    if (content != nullptr)
+    {
+        holder.add (*content);
+        content->setVisible (true);
+        setViewPosition (0, 0);
+    }
+    updateVisibleArea();
+}
+
+int Viewport::getScrollBarThickness() const
+{
+    if (thickness > 0) return thickness;
+    return look() != nullptr ? look()->defaultScrollbarWidth() : 18;
+}
+
+void Viewport::setScrollBarThickness (int t)
+{
+    const int before = getScrollBarThickness();
+    thickness = std::max (0, t);
+    if (getScrollBarThickness() != before) updateVisibleArea();
+}
+
+int Viewport::getViewPositionX() const { return (int) seen.x; }
+int Viewport::getViewPositionY() const { return (int) seen.y; }
+
+draw::Point Viewport::toContentPosition (int x, int y) const
+{
+    const auto cb = content->bounds();
+    return { (float) std::max (std::min (0, holder.getWidth() - (int) cb.w), std::min (0, -x)),
+             (float) std::max (std::min (0, holder.getHeight() - (int) cb.h), std::min (0, -y)) };
+}
+
+void Viewport::setViewPosition (int x, int y)
+{
+    if (content == nullptr) return;
+    const auto p = toContentPosition (x, y);
+    const auto b = content->bounds();
+    content->setBounds ({ p.x, p.y, b.w, b.h });
+}
+
+void Viewport::setScrollBarsShown (bool v, bool h, bool av, bool ah)
+{
+    allowV = av;
+    allowH = ah;
+    if (showV != v || showH != h)
+    {
+        showV = v;
+        showH = h;
+        updateVisibleArea();
+    }
+}
+
+void Viewport::setSingleStepSizes (int x, int y)
+{
+    if (stepX != x || stepY != y)
+    {
+        stepX = x;
+        stepY = y;
+        updateVisibleArea();
+    }
+}
+
+void Viewport::updateVisibleArea()
+{
+    const int bar = getScrollBarThickness();
+    const int w = getWidth(), h = getHeight();
+    const bool canShowAny = w > bar && h > bar;
+    const bool canShowH = showH && canShowAny, canShowV = showV && canShowAny;
+    bool hVisible = false, vVisible = false;
+    draw::Rect area;
+    auto contains = [] (draw::Rect outer, draw::Rect inner)
+    {
+        return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
+    };
+    for (int i = 3; --i >= 0;)
+    {
+        hVisible = canShowH && ! hbar.autoHides();
+        vVisible = canShowV && ! vbar.autoHides();
+        area = { 0.0f, 0.0f, (float) w, (float) h };
+        if (content != nullptr && ! contains (area, content->bounds()))
+        {
+            const auto cb = content->bounds();
+            hVisible = canShowH && (hVisible || cb.x < 0 || cb.x + cb.w > area.w);
+            vVisible = canShowV && (vVisible || cb.y < 0 || cb.y + cb.h > area.h);
+            if (vVisible) area.w = (float) (w - bar);
+            if (hVisible) area.h = (float) (h - bar);
+            if (! contains (area, cb))
+            {
+                hVisible = canShowH && (hVisible || cb.x + cb.w > area.w);
+                vVisible = canShowV && (vVisible || cb.y + cb.h > area.h);
+            }
+        }
+        if (vVisible) area.w = (float) (w - bar);
+        if (hVisible) area.h = (float) (h - bar);
+        if (content == nullptr) { holder.setBounds (area); break; }
+        const auto before = content->bounds();
+        holder.setBounds (area);
+        if (before == content->bounds()) break;   // the content changed its size: again
+    }
+    const auto cb = content != nullptr ? content->bounds() : draw::Rect {};
+    int originX = -(int) cb.x, originY = -(int) cb.y;
+    hbar.setBounds ({ area.x, area.h, area.w, (float) bar });
+    hbar.setRangeLimits (0.0, cb.w);
+    hbar.setCurrentRange (originX, area.w);
+    hbar.setSingleStepSize (stepX);
+    if (canShowH && ! hVisible) originX = 0;
+    vbar.setBounds ({ area.w, area.y, (float) bar, area.h });
+    vbar.setRangeLimits (0.0, cb.h);
+    vbar.setCurrentRange (originY, area.h);
+    vbar.setSingleStepSize (stepY);
+    if (canShowV && ! vVisible) originY = 0;
+    // Shown after the ranges are set, as JUCE's (no flicker at the edges).
+    hbar.setVisible (hVisible);
+    vbar.setVisible (vVisible);
+    if (content != nullptr)
+    {
+        const auto p = toContentPosition (originX, originY);
+        if (p.x != cb.x || p.y != cb.y)
+        {
+            content->setBounds ({ p.x, p.y, cb.w, cb.h });   // comes back here
+            return;
+        }
+    }
+    const draw::Rect visible { (float) originX, (float) originY,
+                               std::min (cb.w - (float) originX, area.w), std::min (cb.h - (float) originY, area.h) };
+    if (! (visible == seen))
+    {
+        seen = visible;
+        if (onVisibleAreaChanged) onVisibleAreaChanged (visible);
+    }
+    hbar.tellNow();
+    vbar.tellNow();
+}
+
+void Viewport::scrollBarMoved (ScrollBar* moved, double start)
+{
+    const auto cb = content != nullptr ? content->bounds() : draw::Rect {};
+    const int n = roundJ (start);
+    if (moved == &hbar)
+    {
+        if (-(int) cb.x == n) return;
+        setViewPosition (n, getViewPositionY());
+    }
+    else if (moved == &vbar)
+    {
+        if (-(int) cb.y == n) return;
+        setViewPosition (getViewPositionX(), n);
+    }
+}
+
+static int rescaleWheel (float distance, int step)
+{
+    if (std::abs (distance) <= std::numeric_limits<float>::min()) return 0;
+    distance *= 14.0f * (float) step;
+    return roundJ ((double) (distance < 0 ? std::min (distance, -1.0f) : std::max (distance, 1.0f)));
+}
+
+bool Viewport::useWheel (const Mouse& m, const Wheel& w)
+{
+    if (m.mods.isAltDown() || m.mods.isCtrlDown() || m.mods.isCommandDown()) return false;
+    const bool canV = allowV || vbar.isVisible(), canH = allowH || hbar.isVisible();
+    if (! canH && ! canV) return false;
+    const int dx = rescaleWheel (w.deltaX, stepX), dy = rescaleWheel (w.deltaY, stepY);
+    int x = getViewPositionX(), y = getViewPositionY();
+    if (dx != 0 && dy != 0 && canH && canV) { x -= dx; y -= dy; }
+    else if (canH && (dx != 0 || m.mods.isShiftDown() || ! canV)) x -= dx != 0 ? dx : dy;
+    else if (canV && dy != 0) y -= dy;
+    if (x == getViewPositionX() && y == getViewPositionY()) return false;
+    setViewPosition (x, y);
+    return true;
+}
+
+void Viewport::mouseWheel (const Mouse& m, const Wheel& w)
+{
+    if (! useWheel (m, w)) passWheelOn();
+}
+
+bool Viewport::keyPressed (const Key& k)
+{
+    if (k.modifiers().isAnyKeyDown()) return false;
+    const int c = k.code();
+    const bool upDown = c == Key::up || c == Key::down || c == Key::pageUp || c == Key::pageDown || c == Key::home || c == Key::end;
+    if (vbar.isVisible() && upDown) return vbar.keyPressed (k);
+    const bool leftRight = c == Key::left || c == Key::right;
+    if (hbar.isVisible() && (upDown || leftRight)) return hbar.keyPressed (k);
+    return false;
+}
+
+} // namespace kf::ui

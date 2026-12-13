@@ -33,6 +33,7 @@ class TickBox;
 class Slider;
 class ComboBox;
 class Label;
+class ScrollBar;
 
 // How controls look and measure: the app's theme.
 class Look
@@ -65,6 +66,11 @@ public:
     virtual void drawComboBoxText (draw::Canvas&, const ComboBox&, draw::Rect area, const String&, bool nothingChosen) = 0;
     // A label's words (JUCE's drawLabel), its colours where it has none of its own.
     virtual void drawLabel (draw::Canvas&, const Label&) = 0;
+    // A scroll bar: its track (area) and its thumb (start and size along it, 0: none).
+    virtual void drawScrollbar (draw::Canvas&, const ScrollBar&, draw::Rect area, bool vertical, int thumbStart, int thumbSize, bool over, bool down) = 0;
+    // JUCE's LookAndFeel_V2's: twice its width; a scroll view's bars 18 wide.
+    virtual int minimumScrollbarThumbSize (const ScrollBar&);
+    virtual int defaultScrollbarWidth() { return 18; }
 };
 void setLook (Look*);   // the app's; nullptr: plain
 Look* look();
@@ -204,6 +210,139 @@ private:
     Border border;
     float minScale = 0;
     std::optional<draw::Colour> textColour, backColour, lineColour;
+};
+
+// A scroll bar (JUCE's ScrollBar, by its rules, without its arrow buttons,
+// which Kalibre's look never shows): a range and the part of it seen; the
+// thumb dragged, a click beside it a page that way (again and again while
+// held), the wheel ten steps a notch, the arrow, page, Home and End keys.
+// Hidden while all of the range is seen (unless asked not to). A move is
+// told a moment later (once, however many), at once, or not. A screen
+// reader hears a scroll bar and can move it.
+class ScrollBar : public View, private AsyncUpdater, private Timer
+{
+public:
+    enum class Notify { none, sync, async };
+    struct Listener
+    {
+        virtual ~Listener() = default;
+        virtual void scrollBarMoved (ScrollBar*, double newRangeStart) = 0;
+    };
+
+    explicit ScrollBar (bool vertical);
+    ~ScrollBar() override;
+
+    bool isVertical() const { return vertical; }
+    void setOrientation (bool vertical);
+    void setRangeLimits (double minimum, double maximum, Notify = Notify::async);
+    double getMinimumRangeLimit() const { return totalStart; }
+    double getMaximumRangeLimit() const { return totalEnd; }
+    bool setCurrentRange (double start, double size, Notify = Notify::async);
+    void setCurrentRangeStart (double, Notify = Notify::async);
+    double getCurrentRangeStart() const { return seenStart; }
+    double getCurrentRangeSize() const { return seenEnd - seenStart; }
+    void setSingleStepSize (double s) { singleStep = s; }
+    double getSingleStepSize() const { return singleStep; }
+    bool moveScrollbarInSteps (int, Notify = Notify::async);
+    bool moveScrollbarInPages (int, Notify = Notify::async);
+    bool scrollToTop (Notify = Notify::async);
+    bool scrollToBottom (Notify = Notify::async);
+    void setAutoHide (bool);
+    bool autoHides() const { return autohides; }
+    // Asked to show (shown only when there's somewhere to go, unless it doesn't hide).
+    void setVisible (bool) override;
+    void addListener (Listener* l) { listeners.push_back (l); }
+    void removeListener (Listener*);
+    // A move not yet told, told now.
+    void tellNow() { handleUpdateNowIfNeeded(); }
+    int thumbStartPosition() const { return thumbStart; }
+    int thumbLength() const { return thumbSize; }
+    bool isOver() const { return over; }
+
+    void paint (draw::Canvas&) override;
+    void resized() override;
+    void mouseEnter (const Mouse&) override { over = true; repaint(); }
+    void mouseExit (const Mouse&) override { over = false; repaint(); }
+    void mouseDown (const Mouse&) override;
+    void mouseDrag (const Mouse&) override;
+    void mouseUp (const Mouse&) override;
+    void mouseWheel (const Mouse&, const Wheel&) override;
+    bool keyPressed (const Key&) override;
+    std::optional<Number> number() const override;
+    void setNumber (double v) override { setCurrentRangeStart (v); }
+
+private:
+    bool vertical, isDraggingThumb = false, autohides = true, userVisible = false, over = false, held = false;
+    double totalStart = 0, totalEnd = 1, seenStart = 0, seenEnd = 1, singleStep = 0.1, dragStartRange = 0;
+    int thumbAreaStart = 0, thumbAreaSize = 0, thumbStart = 0, thumbSize = 0, dragStartMousePos = 0, lastMousePos = 0;
+    std::vector<Listener*> listeners;
+
+    bool setRange (double start, double end, Notify);
+    bool shouldShow() const;
+    void updateThumbPosition();
+    void handleAsyncUpdate() override;
+    void timerCallback() override;
+};
+
+// A view seen through a window onto it, scrolled (JUCE's Viewport, by its
+// rules): its scroll bars shown when needed, the wheel (14 points a notch
+// times its step; Shift sideways; not with Option, Ctrl or Command held),
+// the arrow, page, Home and End keys it's passed; told when what's seen
+// changes. It doesn't take clicks itself; what it holds does.
+class Viewport : public View, private ScrollBar::Listener
+{
+public:
+    Viewport();
+    ~Viewport() override;
+
+    // What it shows (not owned), or none.
+    void setViewedComponent (View*);
+    View* getViewedComponent() const { return content; }
+    void setViewPosition (int x, int y);
+    int getViewPositionX() const;
+    int getViewPositionY() const;
+    // What's seen of it, in its own place.
+    draw::Rect getViewArea() const { return seen; }
+    int getViewWidth() const { return (int) seen.w; }
+    int getViewHeight() const { return (int) seen.h; }
+    int getMaximumVisibleWidth() const { return holder.getWidth(); }
+    int getMaximumVisibleHeight() const { return holder.getHeight(); }
+    void setScrollBarsShown (bool vertical, bool horizontal, bool allowVerticalWithout = false, bool allowHorizontalWithout = false);
+    void setScrollBarThickness (int);   // 0: the look's
+    int getScrollBarThickness() const;
+    void setSingleStepSizes (int x, int y);
+    ScrollBar& getVerticalScrollBar() { return vbar; }
+    ScrollBar& getHorizontalScrollBar() { return hbar; }
+    const ScrollBar& getVerticalScrollBar() const { return vbar; }
+    const ScrollBar& getHorizontalScrollBar() const { return hbar; }
+    // Called when what's seen changes (JUCE's visibleAreaChanged).
+    std::function<void (draw::Rect)> onVisibleAreaChanged;
+
+    void resized() override { updateVisibleArea(); }
+    void themeChanged() override { if (thickness <= 0) updateVisibleArea(); }
+    void mouseWheel (const Mouse&, const Wheel&) override;
+    bool keyPressed (const Key&) override;
+    // Uses the wheel if it can scroll that way (JUCE's useMouseWheelMoveIfNeeded).
+    bool useWheel (const Mouse&, const Wheel&);
+
+private:
+    struct Holder final : View
+    {
+        Viewport& owner;
+        explicit Holder (Viewport& o) : owner (o) { setInterceptsMouseClicks (false, true); }
+        void childBoundsChanged (View&) override { owner.updateVisibleArea(); }
+    };
+    Holder holder;
+    ScrollBar vbar { true }, hbar { false };
+    View* content = nullptr;
+    int thickness = 0, stepX = 16, stepY = 16;
+    bool showV = true, showH = true, allowV = false, allowH = false;
+    draw::Rect seen;   // JUCE's lastVisibleArea: none at first
+    bool updating = false;
+
+    draw::Point toContentPosition (int x, int y) const;
+    void updateVisibleArea();
+    void scrollBarMoved (ScrollBar*, double) override;
 };
 
 // One of a list, chosen from a menu shown beside it (JUCE's ComboBox, by its

@@ -606,16 +606,16 @@ TEST ("drums: every pad can be reached in a short panel: the rows scroll (found 
         DrumMachine d (plugins);
         std::unique_ptr<AudioProcessorEditor> ed (d.createEditor());
         ed->setSize (1100, 200);   // shorter than eight rows
-        Viewport* view = nullptr;
-        std::function<void (Component&)> find = [&] (Component& in) { for (auto* ch : in.getChildren()) { if (auto* v = dynamic_cast<Viewport*> (ch)) view = v; else find (*ch); } };
+        theme::Viewport* view = nullptr;   // Kalibre's own (0197 layer 4)
+        std::function<void (Component&)> find = [&] (Component& in) { for (auto* ch : in.getChildren()) { if (auto* v = uikf::viewIn<theme::Viewport> (ch)) view = v; else find (*ch); } };
         find (*ed);
         CHECK (view != nullptr);
         if (! view) return;
         auto* list = view->getViewedComponent();
-        CHECK (list != nullptr && list->getNumChildComponents() == 8);
+        CHECK (list != nullptr && list->children().size() == 8);
         CHECK (list->getHeight() > view->getHeight());     // more than shows: it scrolls
         CHECK (view->getVerticalScrollBar().isVisible());
-        CHECK (ed->getLocalBounds().contains (view->getBounds()));
+        CHECK (ed->getLocalBounds().contains (uikf::componentOf (*view)->getBounds()));
         d.editorBeingDeleted (ed.get());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);

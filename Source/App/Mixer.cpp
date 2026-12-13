@@ -420,7 +420,7 @@ Mixer::Mixer (Controller& ctrl) : c (ctrl), loudness (ctrl)
     add (loudness);
     describe (kf::ui::Role::none, "Mixer");
     jucePart.add (viewport);
-    viewport.setViewedComponent (&strip, false);
+    viewport.setViewedComponent (&strip);
     viewport.setScrollBarsShown (false, true);
     c.addChangeListener (this);
     rebuild();
@@ -437,8 +437,8 @@ void Mixer::rebuild()
     while (! strips.isEmpty())
     {
         std::unique_ptr<Strip> s (strips.removeAndReturn (strips.size() - 1));
-        jucePart.remove (*s);   // the master and Cue's, beside the viewport
-        const Id id = s->get().id;
+        if (auto* p = s->parent()) p->remove (*s);   // the master and Cue's beside the viewport, the rest in it
+        const Id id = s->id;
         if (id != c.project.master.id) kept[id] = std::move (s);
     }
     shape.clear();
@@ -454,7 +454,7 @@ void Mixer::rebuild()
     for (auto& t : c.project.tracks)
     {
         if (t.hidden) continue;
-        strip.addAndMakeVisible (strips.add (take (t)));
+        strip.add (*strips.add (take (t)));
         shape << (int64) t.id << (int) t.sends.size() << ",";
     }
     // The master, and the Cue track after it (decision 0051), stay in sight
@@ -463,16 +463,17 @@ void Mixer::rebuild()
     jucePart.add (*strips.add (new Strip (c, c.project.master.id)));
     for (auto& t : c.project.cue) { jucePart.add (*strips.add (take (t))); shape << "cue"; }
     kept.clear();   // tracks gone
-    for (auto* s : strips) (*s)->onChosen = [this] (Id id, const ModifierKeys& mods) { choose (id, mods); };
+    for (auto* s : strips) s->onChosen = [this] (Id id, const ModifierKeys& mods) { choose (id, mods); };
     resized();
-    for (auto* s : strips) if (stale.count ((*s)->id) && inSight (*s)) { (*s)->update(); stale.erase ((*s)->id); }
+    for (auto* s : strips) if (stale.count (s->id) && inSight (*s)) { s->update(); stale.erase (s->id); }
 }
 
 bool Mixer::inSight (const Strip& s) const
 {
-    if (s.getParentComponent() != &strip) return true;   // the master and Cue, always
+    if (s.parent() != &strip) return true;   // the master and Cue, always
     const auto seen = viewport.getViewArea();
-    return s.getRight() >= seen.getX() && s.getX() <= seen.getRight();
+    const auto b = uikf::toJuce (s.bounds());
+    return b.getRight() >= seen.getX() && b.getX() <= seen.getRight();
 }
 
 void Mixer::changeListenerCallback (ChangeBroadcaster*)
@@ -487,8 +488,8 @@ void Mixer::changeListenerCallback (ChangeBroadcaster*)
     else
         for (auto* x : strips)
         {
-            if (inSight (*x)) { (*x)->update(); stale.erase ((*x)->id); }
-            else stale.insert ((*x)->id);
+            if (inSight (*x)) { x->update(); stale.erase (x->id); }
+            else stale.insert (x->id);
         }
     repaint();
 }
@@ -497,7 +498,7 @@ void Mixer::choose (Id id, const ModifierKeys& mods)
 {
     // As in the arrangement (decision 0053), in the mixer's own order.
     std::vector<Id> order;
-    for (auto* s : strips) order.push_back ((*s)->id);
+    for (auto* s : strips) order.push_back (s->id);
     c.chooseTrack (id, mods, order);
 }
 
@@ -510,8 +511,8 @@ void Mixer::timerCallback()
     for (auto* s : strips)
     {
         if (! inSight (*s)) continue;
-        if (moved && stale.count ((*s)->id)) { (*s)->update(); stale.erase ((*s)->id); }
-        (*s)->tick();
+        if (moved && stale.count (s->id)) { s->update(); stale.erase (s->id); }
+        s->tick();
     }
     loudness.tick();
 }
@@ -521,10 +522,10 @@ void Mixer::paint (kf::draw::Canvas& canvas) { Pen (canvas).fillAll (theme::grou
 Rectangle<int> Mixer::stripShown (Id id) const
 {
     for (auto* s : strips)
-        if ((*s)->id == id)
+        if (s->id == id)
         {
-            auto r = s->getBounds();   // beside the viewport: in the mixer's own place
-            if (s->getParentComponent() == &strip)
+            auto r = uikf::toJuce (s->bounds());   // beside the viewport: in the mixer's own place
+            if (s->parent() == &strip)
                 r = r.translated (viewport.getX() - viewport.getViewPositionX(), viewport.getY() - viewport.getViewPositionY())
                      .getIntersection (viewport.getBounds());
             return r.getIntersection (uikf::area (*this));
@@ -541,17 +542,17 @@ void Mixer::resized()
     const int h = jmax (theme::px (200), area.getHeight() - viewport.getScrollBarThickness());
     // The master and Cue strips, from the right; the tracks scroll in what's left.
     std::vector<Strip*> pinned;
-    for (auto* s : strips) if (s->getParentComponent() != &strip) pinned.push_back (s);
+    for (auto* s : strips) if (s->parent() != &strip) pinned.push_back (s);
     for (auto it = pinned.rbegin(); it != pinned.rend(); ++it)
     {
-        (*it)->setBounds (area.removeFromRight (w).withHeight (h));
+        uikf::place (**it, area.removeFromRight (w).withHeight (h));
         area.removeFromRight (theme::px (12));   // each stands apart
     }
     viewport.setBounds (area);
     int x = 0;
     for (auto* s : strips)
     {
-        if (s->getParentComponent() != &strip) continue;
+        if (s->parent() != &strip) continue;
         s->setBounds (x, 0, w, h);
         x += w + theme::px (4);
     }

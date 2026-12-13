@@ -131,6 +131,21 @@ Layer 2 gives the views their own kind (`kf::ui`):
   rules, greyed with what holds it; its own colours or the look's. Not typed
   into yet: a track's name, which is, stays JUCE's until layer 5.
   `theme::Label` takes JUCE's colour ids, fonts and justifications.
+- `kf::ui::ScrollBar` and `kf::ui::Viewport` (layer 4): a scroll bar and a
+  scroll view, JUCE's line for line. The bar shows only when asked for and
+  there's something to scroll (unless it doesn't hide); its thumb is never
+  shorter than twice its thickness; a click beside the thumb goes a page,
+  held it goes on after 400 ms, every 40 ms, until let go; the wheel moves
+  ten steps a notch (at least one); arrows, Page Up and Down, Home and End
+  move it. Moves are told a moment later (`kf::AsyncUpdater`). The view
+  holds one view of Kalibre's (not owned), shows its bars when it's bigger,
+  in three passes as JUCE's (the content may change its size when the bars
+  take room), scrolls by the wheel (14 pixels a step, Shift sideways,
+  Option, Control and Command left for others) and the keys, and tells
+  `onVisibleAreaChanged`. The theme draws the bar (8 wide, V4's). A JUCE
+  part inside (a plug-in's window, the drum machine's rows) goes in a view
+  through `uikf::JuceChildren`. `theme::ScrollBar` and `theme::Viewport`
+  keep JUCE's names (`getViewArea` as a JUCE rectangle).
 - A screen reader is told when a slider's value, a toggle's tick or a
   combo box's choice changes (`Peer::valueSaid`), as JUCE's are.
 - `kf::ui::Look`: how controls look and measure, the app's: `theme::LookAndFeel`
@@ -354,6 +369,9 @@ they moved.
 | A combo box is drawn as JUCE's in the theme: chosen, words not an item's, nothing chosen, holding the keys, greyed | the same app test (each alone on a solid ground); the renders | `ComboBox` | 0 pixels apart; every render identical |
 | A label is drawn as JUCE's: the articulations' "Delay (ms):", an instrument knob's name squeezed to fit, a JSFX setting's name, a JSFX's load error over several lines; greyed; its words changed | app test "ui (0197, layer 4): Kalibre's own label draws its words..." (each alone on a solid ground) | `Label` | 0 pixels apart |
 | A label is heard as JUCE's: its words as its name and value, its tip | the same app test | `Label` | the same |
+| A scroll view is set, wheeled (up, down, sideways, Shift, Option, Command, tiny), keyed (arrows, pages, Home, End, with Shift, a letter), its thumb dragged, its track clicked and held, its content shrunk and grown, the view grown, its steps and bars' thickness changed, as JUCE's, told the same: a tall editor, a wide strip, both ways | app test "ui (0197, layer 4): Kalibre's own scroll view and scroll bars..." | `Viewport`, `ScrollBar` | the same, message for message |
+| A scroll bar is drawn and heard as JUCE's in the theme | the same app test (each alone on a solid ground); the renders | `ScrollBar` | 0 pixels apart; every render identical |
+| A scroll bar held beside its thumb pages at once, again after 400 ms, every 40 ms, until let go; a dragged thumb moves by its share | core test "ui (0197, layer 4): a scroll bar held beside its thumb..." | `ScrollBar` | as JUCE's code |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
 
 ## Measures

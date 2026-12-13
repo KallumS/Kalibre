@@ -199,6 +199,8 @@ public:
     kf::draw::Rect comboBoxTextArea (const kf::ui::ComboBox&) override;
     void drawComboBoxText (kf::draw::Canvas&, const kf::ui::ComboBox&, kf::draw::Rect, const kf::String&, bool nothingChosen) override;
     void drawLabel (kf::draw::Canvas&, const kf::ui::Label&) override;
+    void drawScrollbar (kf::draw::Canvas&, const kf::ui::ScrollBar&, kf::draw::Rect, bool vertical, int thumbStart, int thumbSize, bool over, bool down) override;
+    int defaultScrollbarWidth() override { return 8; }   // JUCE's LookAndFeel_V4's
     void useThemeColours();   // the theme's colours for everything JUCE draws (0132)
 
     juce::Font getTextButtonFont (juce::TextButton&, int) override;
@@ -367,6 +369,39 @@ public:
         else if (id == juce::Label::backgroundColourId) setBackgroundColour (k);
         else if (id == juce::Label::outlineColourId) setOutlineColour (k);
     }
+};
+
+// A scroll bar and a scroll view, Kalibre's own (kf::ui::ScrollBar and
+// kf::ui::Viewport, 0197 layer 4), with JUCE's names.
+inline kf::ui::ScrollBar::Notify notifyOf (juce::NotificationType n)
+{
+    using N = kf::ui::ScrollBar::Notify;
+    return n == juce::dontSendNotification ? N::none : n == juce::sendNotificationSync ? N::sync : N::async;
+}
+
+class ScrollBar : public JuceNamed<kf::ui::ScrollBar>
+{
+public:
+    explicit ScrollBar (bool vertical) : JuceNamed (vertical) {}
+    void setRangeLimits (double lo, double hi, juce::NotificationType n = juce::sendNotificationAsync) { kf::ui::ScrollBar::setRangeLimits (lo, hi, notifyOf (n)); }
+    bool setCurrentRange (double start, double size, juce::NotificationType n = juce::sendNotificationAsync) { return kf::ui::ScrollBar::setCurrentRange (start, size, notifyOf (n)); }
+    void setCurrentRangeStart (double s, juce::NotificationType n = juce::sendNotificationAsync) { kf::ui::ScrollBar::setCurrentRangeStart (s, notifyOf (n)); }
+};
+
+class Viewport : public JuceNamed<kf::ui::Viewport>
+{
+public:
+    Viewport() = default;
+    // Not owned: Kalibre never handed JUCE's its content to delete.
+    void setViewedComponent (kf::ui::View* v, bool owned = false) { jassert (! owned); (void) owned; kf::ui::Viewport::setViewedComponent (v); }
+    juce::Rectangle<int> getViewArea() const
+    {
+        const auto r = kf::ui::Viewport::getViewArea();
+        return { (int) r.x, (int) r.y, (int) r.w, (int) r.h };
+    }
+    juce::Point<int> getViewPosition() const { return { getViewPositionX(), getViewPositionY() }; }
+    using kf::ui::Viewport::setViewPosition;
+    void setViewPosition (juce::Point<int> p) { setViewPosition (p.x, p.y); }
 };
 
 // One of a list, Kalibre's own (kf::ui::ComboBox, 0197 layer 4), with JUCE's
