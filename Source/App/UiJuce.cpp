@@ -240,7 +240,21 @@ void JuceView::visibilityChanged()
     }
 }
 
-bool JuceView::hitTest (int x, int y) { return view.hitTest ({ (float) x, (float) y }); }
+// The view's own test, then JUCE's Component::hitTest's rule for one that lets
+// clicks through (setInterceptsMouseClicks): itself not, its children perhaps.
+bool JuceView::hitTest (int x, int y)
+{
+    if (! view.hitTest ({ (float) x, (float) y })) return false;
+    if (view.takesMouse()) return true;
+    if (view.childrenTakeMouse())
+        for (int i = getNumChildComponents(); --i >= 0;)
+        {
+            auto& child = *getChildComponent (i);
+            const auto p = child.getLocalPoint (this, Point<int> (x, y));
+            if (child.isVisible() && child.getLocalBounds().contains (p) && child.hitTest (p.x, p.y)) return true;
+        }
+    return false;
+}
 
 void JuceView::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
 {

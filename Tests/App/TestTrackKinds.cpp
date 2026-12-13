@@ -2840,6 +2840,46 @@ TEST ("piano roll: in a short lower zone the notes keep the most room: at least 
     }
 }
 
+TEST ("track names: a click on a track's name goes to its header, to choose and drag the track (the name lets clicks through, as JUCE's Label did)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Track 1");
+        c.refresh();
+        Arrange arrange (c);
+        arrange.setSize (1200, 500);
+        arrange.resized();
+        uikf::Carried<TrackHeader>* header = nullptr;
+        std::function<void (Component&)> find = [&] (Component& comp)
+        {
+            for (auto* ch : comp.getChildren())
+            {
+                if (auto* h = dynamic_cast<uikf::Carried<TrackHeader>*> (ch); h && h->get().id == t) header = h;
+                else find (*ch);
+            }
+        };
+        find (arrange);
+        CHECK (header != nullptr);
+        if (! header) return;
+        kf::ui::Label* name = nullptr;
+        for (auto* ch : header->get().children()) if (auto* l = dynamic_cast<kf::ui::Label*> (ch)) name = l;
+        CHECK (name != nullptr);
+        if (! name) return;
+        const auto b = name->bounds();
+        const auto at = Point<float> (b.x + b.w / 2, b.y + b.h / 2);
+        auto* under = header->getComponentAt (at);
+        CHECK (under != nullptr);
+        CHECK (under != uikf::componentOf (*name));
+        CHECK (under == header);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
 TEST ("track names: double-click opens the name to type, and it stays open while the arrangement refreshes (found in the UAT)")
 {
     theme::LookAndFeel look;

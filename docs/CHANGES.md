@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- A click on a track's name chooses and drags the track again, as before
+  layer 5: the name, now Kalibre's own, had been catching the click
+  itself. Kalibre's own views that let clicks through to what's behind
+  them now do (a test failed first).
 - Every box you type into is Kalibre's own now (0197 layer 5): the
   browser's, the Plug-in Manager's and the Articulation Manager's search
   boxes, the articulations' delay, the Studio's ports, a slider's typed
