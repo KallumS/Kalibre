@@ -15,6 +15,7 @@
 #pragma once
 
 #include "Controller.h"
+#include "Menu.h"
 #include "Theme.h"
 #include "Ui.h"
 
@@ -45,7 +46,7 @@ public:
 
     // The menu of lanes to show or hide on the chosen clip's track.
     static void lanesMenu (Controller&, juce::Component* target);
-    static juce::PopupMenu lanesOf (Controller&);
+    static kf::ui::Menu lanesOf (Controller&);
 
 private:
     Controller& c;

@@ -1,4 +1,5 @@
 #include "OrchestraDialogs.h"
+#include "UiJuce.h"
 #include "OwnTypes.h"
 
 #include "NoteNames.h"
@@ -164,9 +165,9 @@ void typeChord (Controller& c, Tick start, Tick end, const kf::String& now)
     }), true);
 }
 
-PopupMenu revoiceMenu (Controller& c, Tick from, Tick to, bool typed)
+kf::ui::Menu revoiceMenu (Controller& c, Tick from, Tick to, bool typed)
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     using R = chords::Revoice;
     m.addItem ("Invert Up", [&c, from, to] { c.revoice (from, to, R::InvertUp); });
     m.addItem ("Invert Down", [&c, from, to] { c.revoice (from, to, R::InvertDown); });
@@ -449,9 +450,9 @@ void saveTrackPreset (Controller& c)
     }), true);
 }
 
-PopupMenu trackPresetsMenu (Controller& c)
+kf::ui::Menu trackPresetsMenu (Controller& c)
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     m.addItem (toJuce ("Save the Chosen Tracks as a Preset" + ellipsis), [&c] { saveTrackPreset (c); });
     m.addSeparator();
     auto found = c.trackPresetsFolder().findChildFiles (kf::File::findFiles, false, "*.kalibretrack");

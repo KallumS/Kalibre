@@ -1,4 +1,5 @@
 #include "PluginMenu.h"
+#include "UiJuce.h"
 
 #include "Platform.h"
 #include "PluginManager.h"
@@ -32,9 +33,9 @@ const char* heading (DeviceRole r)
     return "";
 }
 
-PopupMenu make (PluginManager& pm, std::initializer_list<DeviceRole> kinds, std::function<void (const PluginDescription&, DeviceRole)> chosen)
+kf::ui::Menu make (PluginManager& pm, std::initializer_list<DeviceRole> kinds, std::function<void (const PluginDescription&, DeviceRole)> chosen)
 {
-    std::map<String, PopupMenu> byMaker[3];
+    std::map<String, kf::ui::Menu> byMaker[3];
     const auto wants = [&kinds] (DeviceRole r) { for (auto k : kinds) if (k == r) return true; return false; };
     for (auto& d : pm.known().getTypes())
     {
@@ -46,7 +47,7 @@ PopupMenu make (PluginManager& pm, std::initializer_list<DeviceRole> kinds, std:
         if (role == DeviceRole::Instrument && pm.sendsMidi (d) && wants (DeviceRole::MidiFx))
             byMaker[(int) DeviceRole::MidiFx][maker].addItem (label, [chosen, d] { chosen (d, DeviceRole::MidiFx); });
     }
-    PopupMenu m;
+    kf::ui::Menu m;
     for (auto role : { DeviceRole::MidiFx, DeviceRole::Instrument, DeviceRole::AudioFx })
     {
         if (! wants (role) || byMaker[(int) role].empty()) continue;
@@ -89,29 +90,29 @@ const std::vector<OwnDevice>& ownDevices()
     return all;
 }
 
-PopupMenu forSlot (PluginManager& pm, std::initializer_list<DeviceRole> kinds, std::function<void (const PluginRef&, DeviceRole)> chosen)
+kf::ui::Menu forSlot (PluginManager& pm, std::initializer_list<DeviceRole> kinds, std::function<void (const PluginRef&, DeviceRole)> chosen)
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     const auto wants = [&kinds] (DeviceRole r) { for (auto k : kinds) if (k == r) return true; return false; };
     // The scanned ones, in their three parts, by maker.
     if (! pm.known().getTypes().isEmpty())
     {
         auto scanned = make (pm, kinds, [chosen] (const PluginDescription& d, DeviceRole r) { chosen (PluginManager::refFor (d), r); });
         bool any = false;
-        for (PopupMenu::MenuItemIterator it (scanned); it.next();) any = any || it.getItem().isEnabled;
-        if (any) for (PopupMenu::MenuItemIterator it (scanned); it.next();) m.addItem (it.getItem());
+        for (auto& i : scanned.items()) any = any || i.enabled;
+        if (any) for (auto& i : scanned.items()) m.addItem (i);
     }
     // Kalibre's own, in the same parts, under one heading.
     for (auto role : { DeviceRole::MidiFx, DeviceRole::Instrument, DeviceRole::AudioFx })
     {
         if (! wants (role)) continue;
-        PopupMenu own;
+        kf::ui::Menu own;
         for (auto& d : ownDevices())
             if (d.role == role && ! d.holdsPlugins && ! (role == DeviceRole::AudioFx && d.ref.identifier == hardwareInsertRef().identifier))
                 own.addItem (d.shortName, [chosen, ref = d.ref, role] { chosen (ref, role); });
         if (own.getNumItems() == 0) continue;
         m.addSectionHeader (String ("Kalibre: ") + heading (role));
-        for (PopupMenu::MenuItemIterator it (own); it.next();) m.addItem (it.getItem());
+        for (auto& i : own.items()) m.addItem (i);
     }
     return m;
 }

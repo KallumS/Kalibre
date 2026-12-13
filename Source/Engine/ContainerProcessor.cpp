@@ -433,7 +433,7 @@ public:
         attachments.add (new ButtonParameterAttachment (*s.solo, solo));
         width.onClick = [this]
         {
-            PopupMenu m;
+            kf::ui::Menu m;
             const auto* w = proc.slot (i).width;
             const char* tips[] { "Stereo: all of it", "Mid: only the middle (what both sides share)", "Side: only the sides (where they differ)" };
             const bool isMono = proc.slot (i).mono->get();
@@ -450,7 +450,7 @@ public:
                 proc.slot (i).mono->setValueNotifyingHost (1.0f);
                 update();
             });
-            m.showMenuAsync (PopupMenu::Options().withTargetComponent (&width));
+            uikf::show (m, &width);
         };
         jucePart.add (width);
         for (auto* k : { &low, &high, &gain, &pan })
@@ -494,7 +494,7 @@ public:
 
     void rowMenu()
     {
-        PopupMenu m;
+        kf::ui::Menu m;
         m.addItem ("Show Its Window", proc.slot (i).plugin != nullptr, false, [this] { showWindow (i); });
         m.addItem (ui::u8 ("Replace\xe2\x80\xa6"), [this] { choose(); });
         m.addSeparator();
@@ -502,7 +502,7 @@ public:
         m.addItem ("Move Down", i + 1 < proc.firstEmpty(), false, [this] { proc.moveSlot (i, i + 1); });
         m.addSeparator();
         m.addItem ("Remove", [this] { proc.clearSlot (i); });
-        m.showMenuAsync (PopupMenu::Options().withTargetComponent (&menu));
+        uikf::show (m, &menu);
     }
 
     void update()

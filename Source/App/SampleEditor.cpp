@@ -1,4 +1,5 @@
 #include "SampleEditor.h"
+#include "UiJuce.h"
 #include "OwnTypes.h"
 
 #include "AudioTools.h"
@@ -36,7 +37,7 @@ SampleEditor::SampleEditor (Controller& ctrl) : c (ctrl)
     dcButton.onClick = [this] { run ("Remove DC", [] (AudioBuffer<float>& b, int s, int e) { audiotools::removeDc (b.getArrayOfWritePointers(), b.getNumChannels(), s, e); }); };
     gainButton.onClick = [this]
     {
-        PopupMenu m;
+        kf::ui::Menu m;
         for (double db : { -12.0, -6.0, -3.0, -1.0, 1.0, 3.0, 6.0, 12.0 })
             m.addItem ((db > 0 ? "+" : "") + ui::number (db, 0) + " dB", [this, db]
             {
@@ -53,7 +54,7 @@ SampleEditor::SampleEditor (Controller& ctrl) : c (ctrl)
                                               Decibels::decibelsToGain ((float) audiotools::normaliseGainDb (pk)));
             });
         });
-        m.showMenuAsync (PopupMenu::Options().withTargetComponent (&gainButton));
+        uikf::show (m, &gainButton);
     };
     c.addChangeListener (this);
 }

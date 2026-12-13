@@ -1,4 +1,5 @@
 #include "ToolPicker.h"
+#include "UiJuce.h"
 
 #include <cstring>
 #include "OwnTypes.h"
@@ -289,13 +290,12 @@ void ToolBox::modesMenu (tools::Tool t)
 {
     const auto& info = tools::info (t);
     const auto& state = area == tools::Area::Arrange ? c.arrangeTool : c.rollTool;
-    PopupMenu m;
+    kf::ui::Menu m;
     m.addSectionHeader (info.name);
     for (int i = 0; i < (int) info.modes.size(); ++i)
         m.addItem (i + 1, info.modes[(size_t) i].name, true, state.tool == t && state.modeOf (t) == i);
     SafePointer<ToolBox> self (this);
-    m.showMenuAsync (PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (cellBounds ((int) (std::find (shown.begin(), shown.end(), t) - shown.begin())))),
-                     [self, t] (int r)
+    uikf::showAt (m, localAreaToGlobal (cellBounds ((int) (std::find (shown.begin(), shown.end(), t) - shown.begin()))), [self, t] (int r)
     {
         if (! self) return;
         if (r > 0) self->pick (t, r - 1);

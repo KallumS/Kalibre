@@ -1,4 +1,5 @@
 #include "PatternEditors.h"
+#include "UiJuce.h"
 #include "OwnTypes.h"
 
 #include "Harmony.h"
@@ -11,7 +12,7 @@ using namespace juce;
 // The menu of what to set, on the button that shows it (decisions 0061, 0063).
 static void optionMenu (theme::HouseButton& b, noteopt::Kind now, std::function<void()> relayout, std::function<void (noteopt::Kind)> pick)
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     noteopt::addTo (m, now, [&b, pick, relayout] (noteopt::Kind k)
     {
         b.setButtonText (noteopt::name (k) + juce::String::fromUTF8 (" \xe2\x96\xbe"));
@@ -20,7 +21,7 @@ static void optionMenu (theme::HouseButton& b, noteopt::Kind now, std::function<
         relayout();                                                       // what's beside it moves along
         pick (k);
     }, true);
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&b));
+    uikf::show (m, &b);
 }
 
 //==============================================================================
@@ -795,10 +796,10 @@ void EuclidEditor::build()
             r.drum = std::make_unique<theme::HouseButton> (r.name, "Choose the drum this rhythm plays.");
             r.drum->onClick = [this, &r]
             {
-                PopupMenu m;
+                kf::ui::Menu m;
                 for (auto& k : patterns::standardKit (1))
                     m.addItem (k.name, true, k.pitch == r.pitch, [this, &r, k] { r.pitch = k.pitch; r.name = k.name; r.drum->setButtonText (k.name); apply (r); });
-                m.showMenuAsync (PopupMenu::Options().withTargetComponent (r.drum.get()));
+                uikf::show (m, r.drum.get());
             };
             jucePart.add (*r.drum);
         }

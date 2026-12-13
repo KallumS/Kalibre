@@ -909,7 +909,7 @@ public:
 
     void cornerMenu (int c)
     {
-        PopupMenu m;
+        kf::ui::Menu m;
         m.addItem (ui::u8 ("Load Plug-in\xe2\x80\xa6"), [this, c]
         {
             if (MorphProcessor::choosePlugin)
@@ -933,7 +933,7 @@ public:
         m.addItem ("Show Its Window", proc.corner (c).plugin != nullptr, false, [this, c] { proc.showCornerWindow (c); });
         m.addSeparator();
         m.addItem ("Clear", proc.corner (c).kind != MorphProcessor::Corner::Kind::Empty, false, [this, c] { proc.clearCorner (c); });
-        m.showMenuAsync (PopupMenu::Options().withTargetComponent (buttons[c]));
+        uikf::show (m, buttons[c]);
     }
 
     // Each letter lit while its corner's window is open; "A..." when a click asks what it plays.

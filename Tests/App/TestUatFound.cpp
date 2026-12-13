@@ -205,14 +205,14 @@ TEST ("plug-in slots: with nothing scanned, a slot's menu offers Kalibre's own d
         walk (m);
         return out;
     };
-    const auto instruments = names (pluginmenu::forSlot (plugins, { DeviceRole::Instrument }, [] (const PluginRef&, DeviceRole) {}));
+    const auto instruments = names (uikf::toJuce (pluginmenu::forSlot (plugins, { DeviceRole::Instrument }, [] (const PluginRef&, DeviceRole) {})));
     CHECK (instruments.contains ("Kalibre Synth"));
     CHECK (instruments.contains ("Kalibre Sampler"));
     CHECK (instruments.contains ("Trombolese"));
     CHECK (! instruments.joinIntoString ("|").contains ("Drum Pads"));
     CHECK (! instruments.joinIntoString ("|").contains ("X/Y Morph"));
     CHECK (! instruments.joinIntoString ("|").contains ("Scan for plug-ins first"));
-    const auto effects = names (pluginmenu::forSlot (plugins, { DeviceRole::AudioFx }, [] (const PluginRef&, DeviceRole) {}));
+    const auto effects = names (uikf::toJuce (pluginmenu::forSlot (plugins, { DeviceRole::AudioFx }, [] (const PluginRef&, DeviceRole) {})));
     CHECK (effects.contains ("Reverberator"));
     CHECK (! effects.joinIntoString ("|").contains ("Container"));
     CHECK (! effects.joinIntoString ("|").contains ("Multiband"));

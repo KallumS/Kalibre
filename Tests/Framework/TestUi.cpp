@@ -3,6 +3,7 @@
 // own KeyPress in Tests/App/TestOwnUi.cpp.
 
 #include "Check.h"
+#include "Menu.h"
 #include "Ui.h"
 
 using namespace kf;
@@ -200,4 +201,42 @@ TEST ("ui (0197, layer 2): a view is showing when it and its parents are visible
     told.screen = false;          // its window hidden
     CHECK (! root.isShowing());
     CHECK (! child.isShowing());
+}
+
+TEST ("ui (0197, layer 3): a menu keeps JUCE's rules: no separator first or twice running, an empty submenu greyed, separators not counted")
+{
+    Menu m;
+    m.addSeparator();                       // first: left out
+    CHECK (m.isEmpty());
+    int done = 0;
+    m.addItem ("Cut", [&] { ++done; });
+    m.addSeparator();
+    m.addSeparator();                       // twice running: once
+    m.addItem (7, "Paste", false, true);
+    m.addSectionHeader ("Colours");
+    Menu empty;
+    m.addSubMenu ("Nothing", empty);        // nothing in it: greyed
+    Menu some;
+    some.addItem (9, "Red");
+    m.addSubMenu ("Some", some);
+    m.addSubMenu ("Off", some, false);
+    CHECK_EQ (m.items().size(), (size_t) 7);
+    CHECK_EQ (m.getNumItems(), 6);
+    CHECK (! m.items()[4].enabled);
+    CHECK (m.items()[5].enabled);
+    CHECK (! m.items()[6].enabled);
+    CHECK (m.find (9) != nullptr && m.find (9)->text == "Red");
+    CHECK (m.find (7) != nullptr && ! m.find (7)->enabled && m.find (7)->ticked);
+    CHECK (m.find (0) == nullptr);
+    CHECK (m.find (8) == nullptr);
+    m.items()[0].action();
+    CHECK_EQ (done, 1);
+    const auto said = m.describe();
+    CHECK_EQ (said.size(), (size_t) 9);
+    CHECK_EQ (said[1], String ("-"));
+    CHECK_EQ (said[2], String ("Paste [ticked] [greyed] =7"));
+    CHECK_EQ (said[3], String ("# Colours"));
+    CHECK_EQ (said[6], String ("Some > Red =9"));
+    m.clear();
+    CHECK (m.isEmpty());
 }

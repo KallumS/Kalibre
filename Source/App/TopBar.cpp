@@ -1,4 +1,5 @@
 #include "TopBar.h"
+#include "UiJuce.h"
 #include "OwnTypes.h"
 
 #include "Harmony.h"
@@ -404,19 +405,19 @@ std::vector<int> TopBar::heldPitches() const
 // Right-click the bar: what it shows, and how often the CPU reading changes (0070).
 void TopBar::songVersionMenu (int index)
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     const bool two = c.project.songVersions() == 2;
     m.addItem (index == 0 ? "Play Song Version 1" : two ? "Play Song Version 2" : "New Song Version", index != c.project.songVersion,
                false, [this, index] { c.chooseSongVersion (index); });
     m.addItem ("Delete Song Version " + juce::String (index + 1), two, false, [this, index] { c.deleteSongVersion (index); });
     m.addSeparator();
     m.addItem ("Show in the Bar...", [this] { showMenu(); });
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (index == 0 ? &songOne : &songTwo));
+    uikf::show (m, index == 0 ? &songOne : &songTwo);
 }
 
 void TopBar::showMenu()
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     m.addSectionHeader ("Show in the Bar");
     for (auto& name : hideable())
         m.addItem (name, true, ! c.hiddenInTopBar.contains (name), [this, name]
@@ -433,20 +434,20 @@ void TopBar::showMenu()
         resized();
         if (onLayout) onLayout();
     });
-    PopupMenu every;
+    kf::ui::Menu every;
     for (int s : { 1, 2, 5 })
         every.addItem (s == 1 ? juce::String ("Every Second") : "Every " + juce::String (s) + " Seconds", true, c.cpuEverySeconds == s,
                        [this, s] { c.cpuEverySeconds = s; cpuSince = 0; update(); });
     m.addSeparator();
     m.addSubMenu ("Change the CPU Reading", every);
     // The timer's "minutes before you count as away", as the battle pass's Stats page has it (0091).
-    PopupMenu away;
+    kf::ui::Menu away;
     const int now = (int) std::lround (c.workClock.awayAfter / 60.0);
     for (int mins : { 1, 2, 3, 5, 10, 15 })
         away.addItem (mins == 1 ? juce::String ("1 Minute") : juce::String (mins) + " Minutes", true, now == mins,
                       [this, mins] { c.workClock.setAwayMinutes (mins); update(); });
     m.addSubMenu ("Pause the Timer After", away);
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
 //==============================================================================
@@ -560,7 +561,7 @@ void TransportBar::resized()
 // The arrangement's grid (0070): 1/1 to 1/64, triplets, or off.
 void TopBar::chooseGrid()
 {
-    PopupMenu m, triplets;
+    kf::ui::Menu m, triplets;
     const char* names[] { "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64" };
     auto set = [this] (Tick v) { c.arrangeGrid = v; c.snap = true; c.viewChanged(); update(); };
     for (int i = 0; i < 7; ++i)
@@ -572,7 +573,7 @@ void TopBar::chooseGrid()
     m.addSubMenu ("Triplets", triplets);
     m.addSeparator();
     m.addItem ("Snap to the Grid", true, c.snap, [this] { c.snap = ! c.snap; c.viewChanged(); update(); });
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (uikf::componentOf (grid)));
+    uikf::show (m, uikf::componentOf (grid));
 }
 
 void TopBar::editTempo()
@@ -631,7 +632,7 @@ void TopBar::randomScale (unsigned seed)
 
 void TopBar::chooseScale()
 {
-    PopupMenu m, roots, scales;
+    kf::ui::Menu m, roots, scales;
     for (size_t i = 0; i < scaleview::roots.size(); ++i)
         roots.addItem ((int) i + 1, scaleview::roots[i].name, true, (int) i == c.project.scale.root);
     for (size_t i = 0; i < scaleview::scales.size(); ++i)
@@ -643,7 +644,7 @@ void TopBar::chooseScale()
     m.addItem (2000, "Shade the Scale in the Piano Roll", true, c.project.scale.highlight);
     m.addItem (2001, "Find the Scale from the Notes");
     m.addItem (2002, "Random Scale");   // any root, any scale (0102)
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (uikf::componentOf (scale)), [this] (int r)
+    uikf::show (m, uikf::componentOf (scale), [this] (int r)
     {
         if (r <= 0) return;
         if (r < 1000) c.apply ("Scale", [r] (Project& p) { p.scale.root = r - 1; });

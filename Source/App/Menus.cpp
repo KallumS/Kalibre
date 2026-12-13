@@ -2,6 +2,7 @@
 // no space on them. Every command is here, with its key beside it.
 
 #include "KontaktLoad.h"
+#include "UiJuce.h"
 #include "OwnTypes.h"
 #include "DeviceRack.h"
 #include "MidiLearn.h"
@@ -17,11 +18,11 @@ using namespace juce;
 
 namespace
 {
-PopupMenu::Item item (const kf::String& name, std::function<void()> action, const kf::String& keys = {}, bool enabled = true, bool ticked = false)
+kf::ui::Menu::Item item (const kf::String& name, std::function<void()> action, const kf::String& keys = {}, bool enabled = true, bool ticked = false)
 {
-    PopupMenu::Item i (toJuce (name));
+    kf::ui::Menu::Item i (name);
     i.setAction (std::move (action)).setEnabled (enabled).setTicked (ticked);
-    i.shortcutKeyDescription = toJuce (keys);
+    i.keys = keys;
     return i;
 }
 
@@ -64,9 +65,9 @@ juce::String MainComponent::aboutText()
              "What changed in each build is in docs/CHANGES.md, in Kalibre's repository.";
 }
 
-PopupMenu MainComponent::appMenu()
+kf::ui::Menu MainComponent::appMenu()
 {
-    PopupMenu m;
+    kf::ui::Menu m;
    #if JUCE_MAC
     // First in the Kalibre menu, as on every Mac app; on Windows and Linux it's Help's (0136, 0139).
     m.addItem (item ("About Kalibre", [] { showAbout(); }));
@@ -86,9 +87,12 @@ PopupMenu MainComponent::appMenu()
     return m;
 }
 
-PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
+// JUCE's menu bar asks for a menu by its place: Kalibre's own, made JUCE's (layer 3).
+PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&) { return uikf::toJuce (menuFor (index)); }
+
+kf::ui::Menu MainComponent::menuFor (int index)
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     auto& p = c.project;
     auto k = [this] (const char* id) { return c.keys.textFor (id); };   // the key it has now (decision 0045)
     switch (index)
@@ -109,7 +113,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
                 });
             }));
             // Backups (decision 0073): every 15 minutes while it has changed.
-            PopupMenu backups;
+            kf::ui::Menu backups;
             const auto found = c.backups();
             for (int i = 0; i < jmin (12, found.size()); ++i)
             {
@@ -126,7 +130,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             }));
             m.addSubMenu ("Open a Backup", backups);
             // Templates (decision 0041).
-            PopupMenu templates;
+            kf::ui::Menu templates;
             for (auto& f : c.templatesFolder().findChildFiles (kf::File::findFiles, false, "*.kalibre"))
                 templates.addItem (item (f.getFileNameWithoutExtension(), [this, f] { checkSaved ([this, f] { c.newFromTemplate (f); }); }));
             if (templates.getNumItems() == 0) templates.addItem (item ("No templates yet: File > Save as Template", [] {}, {}, false));
@@ -149,7 +153,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             m.addSubMenu ("Track Presets", orchestra::trackPresetsMenu (c));   // decision 0162
             m.addItem (item (ui::u8 ("Articulation Manager\xe2\x80\xa6"), [this] { showArticulationManager(); }));
             // The studio (once a tab of the browser): how the Mac's other gear and agents reach Kalibre (0034, 0035, 0099).
-            PopupMenu studio;
+            kf::ui::Menu studio;
             studio.addItem (item (ui::u8 ("Sync and Control Surfaces\xe2\x80\xa6"), [this] { showStudio(); }));
             studio.addItem (item (ui::u8 ("AI Agents\xe2\x80\xa6"), [this] { showAgents(); }));
             m.addSubMenu ("Studio", studio);
@@ -221,7 +225,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
                 const Tick at = cl ? c.cursor - (cl->start - cl->offset) : 0;
                 c.apply ("Split Notes", [=] (Project& pr) { edit::splitNotes (pr, cid, ids, at); });
             }, {}, ! c.selectedNotes.empty()));
-            PopupMenu transpose;
+            kf::ui::Menu transpose;
             for (int s : { 12, 7, 1, -1, -7, -12 })
                 transpose.addItem (item ((s > 0 ? "Up " : "Down ") + kf::String (std::abs (s)), [this, s]
                 {
@@ -237,7 +241,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             m.addItem (item ("Remove Duplicate Notes", [this] { c.removeDuplicateNotes(); }, {}, c.selectedClip != 0));
             m.addItem (item (ui::u8 ("Give the Chosen Notes To\xe2\x80\xa6"), [this] { orchestra::giveNotes (c); }, {}, ! c.selectedNotes.empty() && c.selectedClip != 0));   // 0178
             {
-                PopupMenu runsMenu;
+                kf::ui::Menu runsMenu;
                 runsMenu.addItem (item (ui::u8 ("Add a Run\xe2\x80\xa6"), [this] { orchestra::runDialog (c, false); }, {}, c.selectedClip != 0));
                 runsMenu.addItem (item ("Turn the Chosen Notes into a Run", [this] { c.runFromChosenNotes(); }, {}, c.selectedNotes.size() >= 3));
                 runsMenu.addItem (item (ui::u8 ("Edit the Run\xe2\x80\xa6"), [this] { orchestra::runDialog (c, true); }, {}, c.chosenRun() != nullptr));
@@ -279,7 +283,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             m.addItem (item ("Add Track", [this] { c.addTrack (TrackKind::Track); }, k ("addTrack")));
             m.addItem (item ("Add Folder", [this] { c.addTrack (TrackKind::Folder); }, k ("addFolder")));
             // Stereo or surround (decision 0040).
-            PopupMenu formats;
+            kf::ui::Menu formats;
             for (auto f : { SurroundFormat::Stereo, SurroundFormat::Quad, SurroundFormat::Surround51, SurroundFormat::Surround71 })
                 formats.addItem (item (surround::name (f), [this, f]
                 {
@@ -320,7 +324,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             m.addItem (item (ui::u8 ("Playable Range\xe2\x80\xa6"), [this] { orchestra::playableRange (c); }, {}, t != nullptr));
             {
                 // The library database (0164).
-                PopupMenu lib;
+                kf::ui::Menu lib;
                 lib.addItem (item ("Apply Its Library's Settings", [this] { if (! c.applyLibrarySettings (c.focusTrack, false)) {} }, {}, t != nullptr));
                 lib.addItem (item (ui::u8 ("Remember This Library's Settings\xe2\x80\xa6"), [this] { orchestra::rememberLibrary (c); }, {}, t != nullptr));
                 lib.addSeparator();
@@ -351,7 +355,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             m.addItem (item ("Load Instruments Only When Needed", [this] { c.setAdaptiveLoading (! c.adaptiveLoading); }, {}, true, c.adaptiveLoading));   // 0167
             m.addItem (item ("Freeze Tracks When the Computer Is Busy", [this] { c.setAdaptiveFreezing (! c.adaptiveFreezing); }, {}, true, c.adaptiveFreezing));
             m.addSeparator();
-            PopupMenu maps;
+            kf::ui::Menu maps;
             maps.addItem (item (ui::u8 ("New Articulation Map\xe2\x80\xa6"), [this]
             {
                 // A starting map for an orchestral library's usual keyswitches, edited in the project.
@@ -374,7 +378,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             }));
             for (auto& map : p.articulationMaps)
             {
-                PopupMenu one;
+                kf::ui::Menu one;
                 for (size_t i = 0; i < map.articulations.size(); ++i)
                 {
                     const auto& a = map.articulations[i];
@@ -436,7 +440,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             m.addItem (item ("Set the Punch Range to the Loop", [this] { c.apply ("Punch Range", [] (Project& pr) { pr.punch.start = pr.loop.start; pr.punch.end = pr.loop.end; pr.punch.on = true; }); }));
             m.addItem (item ("Metronome", [this] { c.apply ("Metronome", [] (Project& pr) { pr.metronome.on = ! pr.metronome.on; }); }, {}, true, p.metronome.on));
             m.addItem (item ("Count-in", [this] { c.apply ("Count-in", [] (Project& pr) { pr.metronome.countIn = ! pr.metronome.countIn; }); }, {}, true, p.metronome.countIn));
-            PopupMenu sub;
+            kf::ui::Menu sub;
             for (int s : { 1, 2, 3, 4 })
                 sub.addItem (item (s == 1 ? kf::String ("Beats") : kf::String ("Beats in ") + kf::String (s), [this, s] { c.apply ("Click", [s] (Project& pr) { pr.metronome.subdivision = s; }); }, {}, true, p.metronome.subdivision == s));
             m.addSubMenu ("Metronome Clicks", sub);
@@ -466,14 +470,14 @@ PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
         {
             m.addItem (item (c.lastTouched.valid() ? "Automate " + c.lastTouched.name : kf::String ("Automate the Last Touched Control"),
                              [this] { c.automateLastTouched(); }, {}, c.lastTouched.valid()));
-            PopupMenu mods;
+            kf::ui::Menu mods;
             const char* kinds[] { "LFO", "ADSR Envelope", "ADR Envelope", "Envelope Follower", "Wavetable (Draw or Load a Sample)" };
             for (int k = 0; k < 5; ++k) mods.addItem (item (kinds[k], [this, k] { c.modulateLastTouched ((ModKind) k); }, {}, c.lastTouched.valid()));
             m.addSubMenu (c.lastTouched.valid() ? "Modulate " + c.lastTouched.name : juce::String ("Modulate the Last Touched Control"), mods);
             m.addSeparator();
             m.addItem (item (c.lastTouched.valid() ? "MIDI Learn " + c.lastTouched.name + ui::u8 ("\xe2\x80\xa6") : ui::u8 ("MIDI Learn the Last Touched Control\xe2\x80\xa6"),
                              [this] { c.learnLastTouched(); }, k ("learn"), c.lastTouched.valid()));
-            PopupMenu maps;
+            kf::ui::Menu maps;
             for (size_t i = 0; i < p.midiMappings.size(); ++i)
             {
                 const auto& mm = p.midiMappings[i];
@@ -505,7 +509,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             m.addItem (item ("Tempo Lane", [this] { c.showTempoLane = ! c.showTempoLane; c.viewChanged(); }, {}, true, c.showTempoLane));
             {
                 // The piano roll's notes (0157).
-                PopupMenu colours;
+                kf::ui::Menu colours;
                 const std::pair<const char*, Controller::NoteColours> ways[] { { "By Track", Controller::NoteColours::Track },
                                                                                { "By Velocity", Controller::NoteColours::Velocity },
                                                                                { "By Pitch", Controller::NoteColours::Pitch } };
@@ -519,7 +523,7 @@ PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             m.addItem (item ("Zoom to Fit", [this] { arrange.zoomToFit(); }, "F"));
             m.addSeparator();
             // Workspaces (decision 0045): the window's layout, by name.
-            PopupMenu spaces, remove;
+            kf::ui::Menu spaces, remove;
             for (auto& f : workspacesFolder().findChildFiles (kf::File::findFiles, false, "*.json"))
             {
                 spaces.addItem (item (f.getFileNameWithoutExtension(), [this, f] { loadWorkspace (f); }));
@@ -539,12 +543,12 @@ PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             }));
             if (remove.getNumItems() > 0) spaces.addSubMenu ("Delete a Workspace", remove);
             m.addSubMenu ("Workspaces", spaces);
-            PopupMenu sizes;
+            kf::ui::Menu sizes;
             for (int s : theme::textSizes())
                 sizes.addItem (item (kf::String (s) + "%", [this, s] { setTextSize ((float) s / 100.0f); }, s == 100 ? k ("actualSize") : kf::String(), true, roundToInt (theme::scale() * 100) == s));
             m.addSubMenu ("Text Size", sizes);
             // Themes (0132): the window's colours, every one of them.
-            PopupMenu themes;
+            kf::ui::Menu themes;
             for (int i = 0; i < (int) theme::palettes().size(); ++i)
                 themes.addItem (item (theme::palettes()[(size_t) i].name, [this, i] { setTheme (i); }, {}, true, theme::currentPalette() == i));
             m.addSubMenu ("Themes", themes);

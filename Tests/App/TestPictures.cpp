@@ -582,7 +582,7 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         CHECK_EQ (rowsOf (*browser), String ("Acme|Mid Synth, favourite"));
         // The order menu: A to Z, Z to A, Shuffle; As Listed only for patches.
-        auto menu = browser->orderMenu();
+        auto menu = uikf::toJuce (browser->orderMenu());
         StringArray items;
         for (PopupMenu::MenuItemIterator it (menu); it.next();) if (it.getItem().text.isNotEmpty()) items.add (it.getItem().text);
         CHECK_EQ (items.joinIntoString ("|"), String ("A to Z|Z to A|Shuffle"));
@@ -590,7 +590,7 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
         CHECK_EQ (browser->byTypeButton().getButtonText(), String ("By Player"));
         CHECK (browser->byTypeButton().getToggleState());   // the Patches tab's own
         CHECK (! browser->favouritesOnlyButton().getToggleState());
-        menu = browser->orderMenu();
+        menu = uikf::toJuce (browser->orderMenu());
         CHECK (PopupMenu::MenuItemIterator (menu).next());
         browser->showTab (Browser::Tab::Plugins);
     }

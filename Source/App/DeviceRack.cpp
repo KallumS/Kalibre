@@ -1,4 +1,5 @@
 #include "DeviceRack.h"
+#include "UiJuce.h"
 #include "AudioFiles.h"
 #include "OwnTypes.h"
 #include "PluginMenu.h"
@@ -476,7 +477,7 @@ public:
         auto* d = device();
         if (! d) return;
         auto* inst = c.engine.instance (id);
-        PopupMenu m;
+        kf::ui::Menu m;
         m.addItem (ui::u8 ("Save Preset\xe2\x80\xa6"), inst != nullptr, false, [this]
         {
             auto* w = new AlertWindow ("Save a Preset", "A name for the plug-in's settings as they are now.", MessageBoxIconType::NoIcon);
@@ -496,7 +497,7 @@ public:
             m.addItem (f.getFileNameWithoutExtension(), inst != nullptr, false, [this, f] { c.loadPreset (id, f); });
         if (inst && inst->getNumPrograms() > 1)
         {
-            PopupMenu programs;
+            kf::ui::Menu programs;
             for (int i = 0; i < inst->getNumPrograms() && i < 512; ++i)
             {
                 const auto name = inst->getProgramName (i);
@@ -506,7 +507,7 @@ public:
         }
         m.addSeparator();
         m.addItem (d->onB ? "Copy B to A" : "Copy A to B", inst != nullptr, false, [this] { c.copyToOther (id); });
-        m.showMenuAsync (PopupMenu::Options().withTargetComponent (&presets));
+        uikf::show (m, &presets);
     }
 
     void showMenu()
@@ -515,7 +516,7 @@ public:
         if (! d) return;
         Track* owner = nullptr;
         c.project.device (id, &owner);
-        PopupMenu m;
+        kf::ui::Menu m;
         const int index = owner ? (int) (std::find_if (owner->devices.begin(), owner->devices.end(), [this] (const Device& x) { return x.id == id; }) - owner->devices.begin()) : 0;
         m.addItem ("Move Left", index > 0, false, [this, index] { c.apply ("Move Plug-in", [this, index] (Project& p) { edit::moveDevice (p, id, index - 1); }); });
         m.addItem ("Move Right", owner && index + 1 < (int) owner->devices.size(), false, [this, index] { c.apply ("Move Plug-in", [this, index] (Project& p) { edit::moveDevice (p, id, index + 1); }); });
@@ -523,7 +524,7 @@ public:
         // Sidechain (decision 0031): only for plug-ins with a second input.
         if (c.engine.sidechainChannels (id) > 0 && owner)
         {
-            PopupMenu sc;
+            kf::ui::Menu sc;
             sc.addItem ("None", true, d->sidechainFrom == 0, [this] { c.apply ("Sidechain", [this] (Project& p) { if (auto* x = p.device (id)) x->sidechainFrom = 0; }); });
             for (auto& t : c.project.tracks)
                 if (t.id != owner->id)
@@ -567,7 +568,7 @@ public:
             m.addSeparator();
         }
         m.addItem ("Automate the Last Touched Control", c.lastTouched.device == id, false, [this] { c.automateLastTouched(); });
-        PopupMenu mods;
+        kf::ui::Menu mods;
         const char* kinds[] { "LFO", "ADSR", "ADR", "Envelope Follower", "Wavetable" };
         for (int k = 0; k < 5; ++k) mods.addItem (kinds[k], c.lastTouched.device == id, false, [this, k] { c.modulateLastTouched ((ModKind) k); });
         m.addSubMenu ("Modulate the Last Touched Control", mods);
@@ -576,7 +577,7 @@ public:
         // A Clip Launcher track's launcher is the track itself: it stays (0152).
         const bool fixed = owner && edit::isFixed (*owner, *d);
         m.addItem ("Remove", ! fixed, false, [this] { c.apply ("Remove Plug-in", [this] (Project& p) { edit::removeDevice (p, id); }); });
-        m.showMenuAsync (PopupMenu::Options().withTargetComponent (&menu));
+        uikf::show (m, &menu);
     }
 
     Controller& c;
@@ -816,7 +817,7 @@ public:
     {
         auto* m = mod();
         if (! m) return;
-        PopupMenu menu;
+        kf::ui::Menu menu;
         for (int k = 0; k < 5; ++k)
             menu.addItem (Controller::modulatorKindName ((ModKind) k), true, (int) m->kind == k,
                           [this, k] { c.setModulatorKind (trackId, id, (ModKind) k); });
@@ -825,7 +826,7 @@ public:
         menu.addItem ("On", true, m->on, [this, on = m->on] { c.setModulatorOn (trackId, id, ! on); });
         menu.addItem ("Print to Automation", modulation::printable (m->kind), false, [this] { c.printModulator (trackId, id); });
         menu.addItem ("Remove", [this] { remove.triggerClick(); });
-        menu.showMenuAsync (PopupMenu::Options().withTargetComponent (&kind));
+        uikf::show (menu, &kind);
     }
 
     // What it moves: the last touched control, any control of the track's plug-ins, and those to let go of.
@@ -833,7 +834,7 @@ public:
     {
         auto* m = mod();
         if (! m) return;
-        PopupMenu menu;
+        kf::ui::Menu menu;
         const auto lt = c.lastTouched;
         const bool canTouch = lt.valid() && lt.isPlugin() && c.engine.instance (lt.device) != nullptr;
         menu.addItem ("Add the Last Touched Control" + (canTouch ? " (" + lt.name + ")" : juce::String()), canTouch, false,
@@ -845,7 +846,7 @@ public:
             {
                 auto* inst = c.engine.instance (d.id);
                 if (! inst) continue;
-                PopupMenu params;
+                kf::ui::Menu params;
                 const auto& ps = inst->getParameters();
                 for (int i = 0; i < ps.size(); ++i)
                 {
@@ -872,14 +873,14 @@ public:
                               [this, i] { c.removeModulatorTarget (trackId, id, i); });
             }
         }
-        menu.showMenuAsync (PopupMenu::Options().withTargetComponent (&targetsButton));
+        uikf::show (menu, &targetsButton);
     }
 
     void shapeMenu()
     {
         auto* m = mod();
         if (! m) return;
-        PopupMenu menu;
+        kf::ui::Menu menu;
         if (m->kind == ModKind::Lfo)
         {
             const char* shapes[] { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Random (Sample and Hold)" };
@@ -930,7 +931,7 @@ public:
                 if (t.id != trackId)
                     menu.addItem (juce::String (t.name), true, m->sourceTrack == t.id, [this, tid = t.id] { c.apply ("Follow", [this, tid] (Project&) { if (auto* x = mod()) x->sourceTrack = tid; }); });
         }
-        menu.showMenuAsync (PopupMenu::Options().withTargetComponent (&shape));
+        uikf::show (menu, &shape);
     }
 
     // A wavetable's shape drawn with the mouse (0149): each drag one undo step.
@@ -1087,9 +1088,8 @@ DeviceRack::DeviceRack (Controller& ctrl) : c (ctrl)
     MorphProcessor::choosePlugin = [this] (std::function<void (const PluginRef&)> chosen)
     {
         // A corner plays an instrument or an effect: both, each under its heading (0131).
-        pluginmenu::forSlot (c.engine.plugins(), { DeviceRole::Instrument, DeviceRole::AudioFx },
-                             [chosen] (const PluginRef& r, DeviceRole) { chosen (r); })
-            .showMenuAsync (PopupMenu::Options());
+        uikf::show (pluginmenu::forSlot (c.engine.plugins(), { DeviceRole::Instrument, DeviceRole::AudioFx },
+                             [chosen] (const PluginRef& r, DeviceRole) { chosen (r); }));
     };
     // The Multiband's bands and Stereo Split's parts take audio effects too (0126, 0127): the same menu.
     SplitProcessor::choosePlugin = [this] (std::function<void (const PluginRef&)> chosen)
@@ -1099,9 +1099,8 @@ DeviceRack::DeviceRack (Controller& ctrl) : c (ctrl)
     // The Container takes audio effects (decision 0055).
     ContainerProcessor::choosePlugin = [this] (std::function<void (const PluginRef&)> chosen)
     {
-        pluginmenu::forSlot (c.engine.plugins(), { DeviceRole::AudioFx },
-                             [chosen] (const PluginRef& r, DeviceRole) { chosen (r); })
-            .showMenuAsync (PopupMenu::Options());
+        uikf::show (pluginmenu::forSlot (c.engine.plugins(), { DeviceRole::AudioFx },
+                             [chosen] (const PluginRef& r, DeviceRole) { chosen (r); }));
     };
     NoteSplitterProcessor::makeEditor = [this] (NoteSplitterProcessor& p) -> AudioProcessorEditor* { return new NoteSplitterEditor (p, c); };
     c.addChangeListener (this);
@@ -1202,9 +1201,9 @@ void DeviceRack::addMenu (Controller& c, Id track, Component* target)
     // A Clip Launcher track takes audio effects only: the launcher is its instrument (0152).
     const auto* onTrack = c.project.track (track);
     const bool launcherTrack = onTrack && onTrack->isLauncher();
-    PopupMenu midi, instruments, effects, kalibre;
+    kf::ui::Menu midi, instruments, effects, kalibre;
     const auto types = c.engine.plugins().known().getTypes();
-    std::map<kf::String, PopupMenu> byMaker[3];
+    std::map<kf::String, kf::ui::Menu> byMaker[3];
     for (auto& d : types)
     {
         const auto role = c.engine.plugins().roleOf (d);
@@ -1219,7 +1218,7 @@ void DeviceRack::addMenu (Controller& c, Id track, Component* target)
     for (auto& [maker, menu] : byMaker[1]) instruments.addSubMenu (toJuce (maker), menu);
     for (auto& [maker, menu] : byMaker[2]) effects.addSubMenu (toJuce (maker), menu);
     // Kalibre's own, in the same three parts (0131).
-    PopupMenu ownMidi, ownInstruments, ownEffects;
+    kf::ui::Menu ownMidi, ownInstruments, ownEffects;
     for (auto& d : pluginmenu::ownDevices())
         (d.role == DeviceRole::MidiFx ? ownMidi : d.role == DeviceRole::Instrument ? ownInstruments : ownEffects)
             .addItem (d.name, [&c, track, ref = d.ref, role = d.role] { c.addBuiltIn (track, ref, role); });
@@ -1227,7 +1226,7 @@ void DeviceRack::addMenu (Controller& c, Id track, Component* target)
     {
         if (launcherTrack && part != DeviceRole::AudioFx) continue;
         kalibre.addSectionHeader (pluginmenu::heading (part));
-        for (PopupMenu::MenuItemIterator it (*items); it.next();) kalibre.addItem (it.getItem());
+        for (auto& i : items->items()) kalibre.addItem (i);
     }
     // Modulators (0148): added to the track with nothing to move yet; their Targets choose.
     kalibre.addSectionHeader ("Modulators");
@@ -1235,7 +1234,7 @@ void DeviceRack::addMenu (Controller& c, Id track, Component* target)
         kalibre.addItem (Controller::modulatorKindName ((ModKind) k), [&c, track, k] { c.addModulator (track, (ModKind) k); });
     // A new shape by chance each time it's chosen (0150).
     kalibre.addItem ("Random Shape", [&c, track] { c.addRandomModulator (track); });
-    PopupMenu m;
+    kf::ui::Menu m;
     m.addSubMenu ("MIDI Effects", midi, midi.getNumItems() > 0 && ! launcherTrack);
     m.addSubMenu ("Instruments", instruments, instruments.getNumItems() > 0 && ! launcherTrack);
     m.addSubMenu ("Audio Effects", effects, effects.getNumItems() > 0);
@@ -1245,7 +1244,7 @@ void DeviceRack::addMenu (Controller& c, Id track, Component* target)
         m.addSeparator();
         m.addItem (ui::u8 ("No plug-ins found yet. Plug-in Manager\xe2\x80\xa6"), [&c] { c.showPluginManager(); });
     }
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (target));
+    uikf::show (m, target);
 }
 
 void DeviceRack::changeListenerCallback (ChangeBroadcaster*)

@@ -1,4 +1,5 @@
 #include "PianoRoll.h"
+#include "UiJuce.h"
 #include "OwnTypes.h"
 #include "ByLength.h"
 #include "ToolPicker.h"
@@ -845,7 +846,7 @@ void PianoRoll::clearLane()
 
 void PianoRoll::laneMenu()
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     if (laneKind >= 0)
     {
         m.addItem ("Clear Lane", [this] { clearLane(); });
@@ -862,7 +863,7 @@ void PianoRoll::laneMenu()
         laneKind = saved;
         m.addItem (name, true, laneKind == k, [this, k] { laneKind = k; repaint(); });
     }
-    PopupMenu more;
+    kf::ui::Menu more;
     for (int cc = 0; cc < 128; ++cc)
         if (cc != 1 && cc != 2 && cc != 7 && cc != 11 && cc != 64)
             more.addItem ("CC " + juce::String (cc), true, laneKind == cc, [this, cc] { laneKind = cc; repaint(); });
@@ -880,12 +881,12 @@ void PianoRoll::laneMenu()
     // The track's articulation map (decision 0072): with one, the articulation lane shows above.
     m.addSeparator();
     m.addSubMenu ("Articulation Map", articulationMenu());
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
-PopupMenu PianoRoll::articulationMenu()
+kf::ui::Menu PianoRoll::articulationMenu()
 {
-    PopupMenu maps;
+    kf::ui::Menu maps;
     const auto* t = const_cast<Controller&> (c).focus();
     const Id track = c.focusTrack;
     const bool can = t && t->holdsClips();
@@ -917,11 +918,11 @@ PopupMenu PianoRoll::articulationMenu()
         for (auto& part : parts) at = &at->folders[part.toStdString()];
         at->maps.push_back (map);
     }
-    std::function<void (PopupMenu&, const Folder&)> fill = [&] (PopupMenu& into, const Folder& f)
+    std::function<void (kf::ui::Menu&, const Folder&)> fill = [&] (kf::ui::Menu& into, const Folder& f)
     {
         for (auto& [name, inner] : f.folders)
         {
-            PopupMenu sub;
+            kf::ui::Menu sub;
             fill (sub, inner);
             into.addSubMenu (juce::String (name), sub, can);
         }
@@ -1012,14 +1013,14 @@ void PianoRoll::articulationMenu (const Note& n)
     const auto* map = t ? c.project.articulationMap (t->articulationMap) : nullptr;
     if (! map) return;
     std::set<Id> ids = c.selectedNotes.count (n.id) ? c.selectedNotes : std::set<Id> { n.id };
-    PopupMenu m;
+    kf::ui::Menu m;
     m.addItem ("None", true, n.articulation < 0, [this, ids] { c.apply ("Articulation", [&] (Project& p) { edit::setArticulation (p, c.selectedClip, ids, -1); }); });
     for (size_t i = 0; i < map->articulations.size(); ++i)
         m.addItem (juce::String (map->articulations[i].name), true, n.articulation == (int) i, [this, ids, i]
         {
             c.apply ("Articulation", [&] (Project& p) { edit::setArticulation (p, c.selectedClip, ids, (int) i); });
         });
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
 void PianoRoll::mouseMove (const kf::ui::Mouse& m)

@@ -432,8 +432,8 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
     };
     DeviceRole picked = DeviceRole::Instrument;
     String pickedName;
-    const auto all = pluginmenu::make (pm, { DeviceRole::MidiFx, DeviceRole::Instrument, DeviceRole::AudioFx },
-                                       [&] (const PluginDescription& d, DeviceRole r) { picked = r; pickedName = d.name; });
+    const auto all = uikf::toJuce (pluginmenu::make (pm, { DeviceRole::MidiFx, DeviceRole::Instrument, DeviceRole::AudioFx },
+                                       [&] (const PluginDescription& d, DeviceRole r) { picked = r; pickedName = d.name; }));
     const auto found = parts (all);
     CHECK_EQ (found.size(), (size_t) 3);
     if (found.size() == 3)
@@ -446,7 +446,7 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
         CHECK (found[2].second.contains ("Echo") && ! found[2].second.contains ("Good Synth"));
     }
     // Only the kinds a place takes: the Container's effects.
-    const auto effects = parts (pluginmenu::make (pm, { DeviceRole::AudioFx }, [] (const PluginDescription&, DeviceRole) {}));
+    const auto effects = parts (uikf::toJuce (pluginmenu::make (pm, { DeviceRole::AudioFx }, [] (const PluginDescription&, DeviceRole) {})));
     CHECK_EQ (effects.size(), (size_t) 1);
     if (! effects.empty()) CHECK_EQ (effects[0].first, String ("Audio Effects"));
     // Choosing Riffer under MIDI Effects says it was chosen as one.

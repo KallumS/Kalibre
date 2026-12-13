@@ -1,4 +1,5 @@
 #include "UiJuce.h"
+#include "OwnTypes.h"
 
 #include <cstring>
 #include <map>
@@ -327,5 +328,87 @@ void JuceView::flagsChanged()
     setOpaque (view.isOpaque());
     setWantsKeyboardFocus (view.getWantsKeyboardFocus());
     setInterceptsMouseClicks (view.takesMouse(), view.childrenTakeMouse());
+}
+
+// ---- Menus (layer 3) ----
+
+PopupMenu toJuce (const kf::ui::Menu& menu)
+{
+    PopupMenu out;
+    for (auto& item : menu.items())
+    {
+        PopupMenu::Item i (kal::toJuce (item.text));
+        i.isSeparator = item.isSeparator();
+        i.isSectionHeader = item.isHeader();
+        i.itemID = item.id;
+        i.action = item.action;
+        i.isEnabled = item.enabled;
+        i.isTicked = item.ticked;
+        i.shortcutKeyDescription = kal::toJuce (item.keys);
+        if (item.coloured) i.colour = Colour (item.colour);
+        if (item.sub != nullptr) i.subMenu = std::make_unique<PopupMenu> (toJuce (*item.sub));
+        if (i.isSeparator) i.text = {};
+        out.addItem (std::move (i));
+    }
+    return out;
+}
+
+bool ownMenus()
+{
+    static const bool on = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_MENUS", {}) == "on";
+    return on;
+}
+
+#if JUCE_MAC
+// MenusMac.mm: the Mac's own menu, at a place on the screen (in JUCE's points), or at the pointer.
+void showMacMenu (const kf::ui::Menu&, std::optional<Rectangle<int>> screenArea, Answer);
+#endif
+
+namespace
+{
+void showJuce (const kf::ui::Menu& menu, PopupMenu::Options options, Answer answer)
+{
+    toJuce (menu).showMenuAsync (options, [answer = std::move (answer)] (int r) { if (answer) answer (r); });
+}
+
+bool shownOwn (const kf::ui::Menu& menu, std::optional<Rectangle<int>> screenArea, Answer& answer)
+{
+   #if JUCE_MAC
+    if (ownMenus()) { showMacMenu (menu, screenArea, std::move (answer)); return true; }
+   #else
+    (void) menu; (void) screenArea; (void) answer;
+   #endif
+    return false;
+}
+} // namespace
+
+void show (const kf::ui::Menu& menu, Answer answer)
+{
+    if (! shownOwn (menu, std::nullopt, answer)) showJuce (menu, PopupMenu::Options(), std::move (answer));
+}
+
+void show (const kf::ui::Menu& menu, Component* beside, Answer answer)
+{
+    if (beside == nullptr) { show (menu, std::move (answer)); return; }
+    if (! shownOwn (menu, beside->getScreenBounds(), answer))
+        showJuce (menu, PopupMenu::Options().withTargetComponent (beside), std::move (answer));
+}
+
+void show (const kf::ui::Menu& menu, const kf::ui::View* beside, Answer answer)
+{
+    show (menu, beside != nullptr ? componentOf (*beside) : nullptr, std::move (answer));
+}
+
+void showAt (const kf::ui::Menu& menu, Rectangle<int> screenArea, Answer answer)
+{
+    if (! shownOwn (menu, screenArea, answer))
+        showJuce (menu, PopupMenu::Options().withTargetScreenArea (screenArea), std::move (answer));
+}
+
+void showAtPointer (const kf::ui::Menu& menu, Component* over, Answer answer)
+{
+    if (over == nullptr) { show (menu, std::move (answer)); return; }
+    if (! shownOwn (menu, std::nullopt, answer))
+        showJuce (menu, PopupMenu::Options().withTargetComponent (over).withMousePosition(), std::move (answer));
 }
 } // namespace kal::uikf

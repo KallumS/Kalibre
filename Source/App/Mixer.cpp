@@ -1,4 +1,5 @@
 #include "Mixer.h"
+#include "UiJuce.h"
 #include "OwnTypes.h"
 
 namespace kal
@@ -286,9 +287,9 @@ public:
         const auto* t = c.project.track (id);
         if (e.mods.isPopupMenu() && t && t->isCue())
         {
-            PopupMenu m;
+            kf::ui::Menu m;
             m.addItem ("Remove the Cue Track", [this] { c.apply ("Remove the Cue Track", [] (Project& p) { p.cue.clear(); }); });
-            m.showMenuAsync (PopupMenu::Options().withTargetComponent (uikf::componentOf (*this)));
+            uikf::show (m, uikf::componentOf (*this));
             return;
         }
         if (onChosen) onChosen (id, e.mods); else c.focusOn (id);

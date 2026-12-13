@@ -1,4 +1,5 @@
 #include "NoteSplitterEditor.h"
+#include "UiJuce.h"
 #include "OwnTypes.h"
 
 namespace kal
@@ -49,13 +50,13 @@ void NoteSplitterEditor::refresh()
                 Track* own = nullptr;
                 c.project.device (device(), &own);
                 if (! dev || k >= (int) dev->midiTo.size()) return;
-                PopupMenu m;
+                kf::ui::Menu m;
                 m.addItem ("None", true, dev->midiTo[(size_t) k] == 0, [this, k] { c.setSplitterTarget (device(), k, 0); });
                 m.addSeparator();
                 for (auto& t : c.project.tracks)
                     if (t.holdsClips() && t.kind == TrackKind::Track && (! own || t.id != own->id))
                         m.addItem (juce::String (t.name), true, dev->midiTo[(size_t) k] == t.id, [this, k, id = t.id] { c.setSplitterTarget (device(), k, id); });
-                m.showMenuAsync (PopupMenu::Options().withTargetComponent (b));
+                uikf::show (m, b);
             };
             addAndMakeVisible (b);
         }

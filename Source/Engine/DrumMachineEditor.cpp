@@ -1,6 +1,7 @@
 // Kalibre Drums' window (decision 0105): the pads, each with its sound and its
 // row of steps; what's along the top; the chosen pad's plug-in beside them.
 #include "DrumMachine.h"
+#include "UiJuce.h"
 #include "Messages.h"
 #include "NoteNames.h"
 
@@ -227,9 +228,9 @@ public:
     void menu()
     {
         const auto& pad = proc.kit().pads[(size_t) i];
-        PopupMenu m;
+        kf::ui::Menu m;
         m.addItem ("Rename...", [this] { rename(); });
-        PopupMenu notes;
+        kf::ui::Menu notes;
         for (int n = 35; n <= 81; ++n)
             notes.addItem (String (patterns::drumName (n)) + "  (" + String (n) + ")", true, pad.note == n,
                            [this, n] { change ("Pad Note", [n] (drumkit::Pad& p, drumkit::Kit&) { p.note = n; }); });
@@ -247,7 +248,7 @@ public:
         if (pad.hasPlugin())
         {
             m.addItem ("Show Its Plug-in", [this] { show (i); });
-            PopupMenu pn;
+            kf::ui::Menu pn;
             for (int n = 24; n <= 96; n += 12)
                 pn.addItem (MidiMessage::getMidiNoteName (n, true, true, notes::middleCOctave), true, pad.pluginNote == n,
                             [this, n] { change ("Plug-in Note", [n] (drumkit::Pad& p, drumkit::Kit&) { p.pluginNote = n; }); });
@@ -255,7 +256,7 @@ public:
         }
         m.addItem ("Clear Its Sound", pad.hasPlugin() || ! pad.sample.empty(), false,
                    [this] { change ("Clear Pad", [] (drumkit::Pad& p, drumkit::Kit&) { p.sample.clear(); p.plugin = {}; p.pluginState.clear(); }); });
-        PopupMenu choke;
+        kf::ui::Menu choke;
         for (int c = 0; c <= 4; ++c)
             choke.addItem (c == 0 ? String ("None") : "Group " + String (c), true, pad.choke == c,
                            [this, c] { change ("Choke Group", [c] (drumkit::Pad& p, drumkit::Kit&) { p.choke = c; }); });
@@ -268,7 +269,7 @@ public:
             drumkit::removePad (k, index);
             proc.perform ("Take Out Pad", [this, k] { proc.setKit (k); });
         });
-        m.showMenuAsync (PopupMenu::Options().withTargetComponent (&name));
+        uikf::show (m, &name);
     }
 
     void rename()
@@ -417,7 +418,7 @@ public:
 
     void stepsMenu()
     {
-        PopupMenu m;
+        kf::ui::Menu m;
         const auto& k = proc.kit();
         for (int n : { 8, 12, 16, 24, 32, 64 })
             m.addItem (String (n) + " Steps", true, k.pattern.steps == n, [this, n] { kitChange ("Steps", [n] (drumkit::Kit& kit) { kit.pattern.steps = n; }); });
@@ -426,7 +427,7 @@ public:
                                                        { "Each Step a Sixteenth Triplet", PPQ / 6 }, { "Each Step a Thirty-Second", PPQ / 8 } };
         for (auto& [label, ticks] : lengths)
             m.addItem (label, true, k.pattern.stepTicks == ticks, [this, t = ticks] { kitChange ("Step Length", [t] (drumkit::Kit& kit) { kit.pattern.stepTicks = t; }); });
-        m.showMenuAsync (PopupMenu::Options().withTargetComponent (&steps));
+        uikf::show (m, &steps);
     }
 
     // Random Beat: a Good Idea groove (decision 0062) on the kit's pads.

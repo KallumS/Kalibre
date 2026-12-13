@@ -161,7 +161,7 @@ void TrackHeader::versionMenu()
 {
     const auto* t = c.project.track (id);
     if (! t) return;
-    PopupMenu m;
+    kf::ui::Menu m;
     for (size_t i = 0; i < t->versions.size(); ++i)
         m.addItem ((int) i + 1, juce::String (t->versions[i].name.empty() ? "Version " + std::to_string (i + 1) : t->versions[i].name)
                                      + "  (" + juce::String ((int) t->versions[i].clips.size()) + " clips)",
@@ -172,7 +172,7 @@ void TrackHeader::versionMenu()
     m.addItem (1001, "New Empty Version", room);
     m.addItem (1002, ui::u8 ("Rename Version\xe2\x80\xa6"));
     m.addItem (1003, "Delete This Version", t->versions.size() > 1);
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&version), [this] (int r)
+    uikf::show (m, &version, [this] (int r)
     {
         if (r <= 0) return;
         if (r < 1000) { c.chooseVersion ({ id }, r - 1); return; }
@@ -207,7 +207,7 @@ void TrackHeader::showMenu()
 {
     const auto* t = c.project.track (id);
     if (! t) return;
-    PopupMenu m, colours, autoModes;
+    kf::ui::Menu m, colours, autoModes;
     if (t->holdsClips())
     {
         m.addItem ("New Version", (int) t->versions.size() < maxVersions, false, [this] { c.newVersion (id); });
@@ -247,8 +247,8 @@ void TrackHeader::showMenu()
     for (int i = 0; i < theme::trackColours().size(); ++i)
     {
         const auto col = theme::trackColours()[i];
-        PopupMenu::Item item ("Colour " + juce::String (i + 1));
-        item.setColour (col).setTicked (col.getARGB() == t->colour).setAction ([this, col]
+        kf::ui::Menu::Item item ("Colour " + juce::String (i + 1));
+        item.setColour (col.getARGB()).setTicked (col.getARGB() == t->colour).setAction ([this, col]
         {
             c.apply ("Track Colour", [this, col] (Project& p) { if (auto* tr = p.track (id)) tr->colour = col.getARGB(); });
         });
@@ -277,7 +277,7 @@ void TrackHeader::showMenu()
     m.addSubMenu ("Automation", autoModes);
     if (t->holdsClips())
     {
-        PopupMenu maps;
+        kf::ui::Menu maps;
         maps.addItem ("None", true, t->articulationMap == 0, [this] { c.apply ("Articulation Map", [this] (Project& p) { if (auto* tr = p.track (id)) tr->articulationMap = 0; }); });
         for (auto& map : c.project.articulationMaps)
             maps.addItem (juce::String (map.name), true, map.id == t->articulationMap, [this, mid = map.id]
@@ -289,7 +289,7 @@ void TrackHeader::showMenu()
     if (t->kind != TrackKind::Master)
     {
         // Track groups (decision 0037): volume, pan, mute, solo and arm move together.
-        PopupMenu groups;
+        kf::ui::Menu groups;
         groups.addItem ("None", true, t->group == 0, [this] { c.apply ("Group", [this] (Project& p) { for (auto tid : c.selectedTracks) if (auto* tr = p.track (tid)) tr->group = 0; if (auto* tr = p.track (id)) tr->group = 0; }); });
         for (int g = 1; g <= 8; ++g)
         {
@@ -312,7 +312,7 @@ void TrackHeader::showMenu()
     m.addItem ("Lock", true, t->locked, [this] { c.apply ("Lock", [this] (Project& p) { if (auto* tr = p.track (id)) tr->locked = ! tr->locked; }); });
     m.addItem ("Duplicate", [this] { c.duplicateSelectedTracks(); });
     m.addItem ("Delete", [this] { c.deleteSelectedTracks(); });
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
 // The I/O button beside M, S and R (decision 0074): where the track listens
@@ -321,7 +321,7 @@ void TrackHeader::routingMenu()
 {
     const auto* t = c.project.track (id);
     if (! t || t->kind == TrackKind::Master) return;
-    PopupMenu m;
+    kf::ui::Menu m;
     if (t->holdsClips())
     {
         m.addSectionHeader ("Audio In");
@@ -335,10 +335,10 @@ void TrackHeader::routingMenu()
         for (int ch = 0; ch + 1 < jmax (2, inputs); ch += 2)
             m.addItem ("Inputs " + juce::String (ch + 1) + "-" + juce::String (ch + 2) + " (Stereo)", true,
                        t->input.audioChannel == ch && t->input.stereo, [setInput, ch] { setInput (ch, true); });
-        PopupMenu mono;
+        kf::ui::Menu mono;
         for (int ch = 0; ch < jmax (2, inputs); ++ch)
             mono.addItem ("Input " + juce::String (ch + 1), true, t->input.audioChannel == ch && ! t->input.stereo, [setInput, ch] { setInput (ch, false); });
-        m.addSubMenu ("Mono", mono, true, nullptr, t->input.audioChannel >= 0 && ! t->input.stereo);
+        m.addSubMenu ("Mono", mono, true, t->input.audioChannel >= 0 && ! t->input.stereo);
 
         m.addSectionHeader ("MIDI In");
         auto setMidi = [this] (std::string dev)
@@ -349,7 +349,7 @@ void TrackHeader::routingMenu()
         m.addItem ("None", true, t->input.midiDevice == "None", [setMidi] { setMidi ("None"); });
         for (auto& d : MidiInput::getAvailableDevices())
             m.addItem (d.name, true, t->input.midiDevice == d.identifier.toStdString(), [setMidi, idf = d.identifier.toStdString()] { setMidi (idf); });
-        PopupMenu midiCh;
+        kf::ui::Menu midiCh;
         for (int ch = 0; ch <= 16; ++ch)
             midiCh.addItem (ch == 0 ? juce::String ("Every Channel") : "Channel " + juce::String (ch), true, t->input.midiChannel == ch, [this, ch]
             {
@@ -362,7 +362,7 @@ void TrackHeader::routingMenu()
             if (const auto* tr = c.project.track (id); tr && tr->mpe)
                 c.say ("MPE is on: each note plays on its own channel with its own bend, pressure and slide. Draw them in the piano roll's Note lanes.");
         });
-        PopupMenu monitor;
+        kf::ui::Menu monitor;
         const char* mon[] { "Auto (while armed)", "On", "Off" };
         for (int i = 0; i < 3; ++i)
             monitor.addItem (mon[i], true, (int) t->monitor == i, [this, i]
@@ -383,7 +383,7 @@ void TrackHeader::routingMenu()
             {
                 c.apply ("Output", [this, rid] (Project& p) { if (auto* tr = p.track (id)) tr->output = rid; });
             });
-    PopupMenu sends;
+    kf::ui::Menu sends;
     for (auto& r : c.project.tracks)
         if (r.kind == TrackKind::Return && r.id != id)
             sends.addItem (juce::String (r.name), edit::canRoute (c.project, id, r.id), false, [this, rid = r.id]
@@ -392,7 +392,7 @@ void TrackHeader::routingMenu()
             });
     if (sends.getNumItems() == 0) sends.addItem ("Add a Return first", false, false, [] {});
     m.addSubMenu ("Send To", sends);
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&io));
+    uikf::show (m, &io);
 }
 
 // In words, for the I/O button's tooltip.
@@ -451,7 +451,7 @@ void Arrange::fixNotes (Id clip)
 void Arrange::trackPanelMenu()
 {
     auto add = [this] (TrackKind k) { return [this, k] { c.focusTrack = 0; c.addTrack (k); }; };
-    PopupMenu m;
+    kf::ui::Menu m;
     m.addItem ("Add Track", add (TrackKind::Track));
     m.addItem ("Add Folder", add (TrackKind::Folder));
     m.addItem ("Add Return", add (TrackKind::Return));
@@ -459,7 +459,7 @@ void Arrange::trackPanelMenu()
     m.addItem ("Add Clip Launcher Track", add (TrackKind::Launcher));
     m.addItem ("Add FX Track", add (TrackKind::Fx));
     m.addItem ("Add Cue Track", c.project.cue.empty(), false, add (TrackKind::Cue));
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
 void TrackHeader::mouseDown (const kf::ui::Mouse& m)
@@ -829,7 +829,7 @@ void Arrange::drawSectionLane (Pen& g, Rectangle<int> r)
 
 void Arrange::sectionMenu (Id id, Tick at)
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     const auto& tempo = c.project.tempo;
     if (id == 0)
     {
@@ -847,7 +847,7 @@ void Arrange::sectionMenu (Id id, Tick at)
                 song::addSection (p, "Section " + std::to_string (p.sections.size() + 1), p.tempo.barStart (bar), p.tempo.barStart (bar + 4));
             });
         });
-        m.showMenuAsync (PopupMenu::Options());
+        uikf::show (m);
         return;
     }
     const Section* sec = nullptr;
@@ -888,7 +888,7 @@ void Arrange::sectionMenu (Id id, Tick at)
         c.say ("The section's bars are gone and the song closed up after it.", false, true);
     });
     m.addItem ("Delete the Section Only", [this, id] { c.apply ("Remove Section", [id] (Project& p) { song::removeSection (p, id, false); }); });
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
 int Arrange::chordLaneTop() const { return theme::px (36) + sectionLaneHeight(); }
@@ -909,7 +909,7 @@ void Arrange::chordLaneMenu (Tick at)
     const Tick from = span ? span->start : tempo.barStart (bar), to = span ? span->end : tempo.barStart (bar + 1);
     const kf::String name = span ? kf::String (span->name) : kf::String();
     const Id typed = span ? span->typed : 0;
-    PopupMenu m;
+    kf::ui::Menu m;
     m.addItem (ui::u8 ("Type a Chord Here\xe2\x80\xa6"), [this, from, to, name] { orchestra::typeChord (c, from, to, name); });
     m.addItem ("Type the Chord Kalibre Hears", span && ! typed, false, [this, from, to, name] { c.typeChord (from, to, name); });
     m.addItem ("Give It Back to What Kalibre Hears", typed != 0, false, [this, from, to] { c.typeChord (from, to, {}); });
@@ -917,7 +917,7 @@ void Arrange::chordLaneMenu (Tick at)
     m.addSubMenu ("Revoice the Notes Under It", orchestra::revoiceMenu (c, from, to, typed != 0));
     if (c.project.loop.end > c.project.loop.start)
         m.addSubMenu ("Revoice the Notes in the Loop Range", orchestra::revoiceMenu (c, c.project.loop.start, c.project.loop.end, ! c.project.chords.empty()));
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
 void Arrange::drawChordLane (Pen& g, Rectangle<int> r)
@@ -2181,12 +2181,12 @@ void Arrange::clipMenu (Id id)
     const Track* owner = nullptr;
     const auto* clip = c.project.clip (id, &owner);
     if (! clip) return;
-    PopupMenu m;
+    kf::ui::Menu m;
     // Join, first (0141): what Consolidate was, for clips on several tracks too.
     {
-        PopupMenu::Item join ("Join");
+        kf::ui::Menu::Item join ("Join");
         join.setEnabled (c.selectedClips.size() > 1).setAction ([this] { c.join (c.selectedClips); });
-        join.shortcutKeyDescription = toJuce (c.keys.textFor ("join"));
+        join.keys = toJuce (c.keys.textFor ("join"));
         m.addItem (join);
     }
     m.addItem ("Split at Cursor", clip->start < c.cursor && clip->end() > c.cursor, false, [this] { c.splitAtCursor(); });
@@ -2248,7 +2248,7 @@ void Arrange::clipMenu (Id id)
         // guide had it; the UAT found it missing, decision 0133).
         if (midi)
         {
-            PopupMenu notesTranspose;
+            kf::ui::Menu notesTranspose;
             for (int s : { 12, 7, 1, -1, -7, -12 })
                 notesTranspose.addItem ((s > 0 ? "Up " : "Down ") + juce::String (std::abs (s)), [this, chosen, s]
                 {
@@ -2310,7 +2310,7 @@ void Arrange::clipMenu (Id id)
     m.addItem ("Lock", true, clip->locked, [this, id] { c.apply ("Lock Clip", [id] (Project& p) { if (auto* cl = p.clip (id)) cl->locked = ! cl->locked; }); });
     if (! clip->isMidi())
     {
-        PopupMenu warp, transpose, offline;
+        kf::ui::Menu warp, transpose, offline;
         const char* names[] { "Off: Its Own Speed", "Repitch: Like Tape", "Granular: Drums and Textures", "Spectral: Tonal and Mixes" };
         for (int i = 0; i < 4; ++i)
             warp.addItem (names[i], true, (int) clip->audio.warp == i, [this, id, i]
@@ -2394,7 +2394,7 @@ void Arrange::clipMenu (Id id)
                 }
             });
         });
-        PopupMenu fxMenu;
+        kf::ui::Menu fxMenu;
         fxMenu.addSubMenu ("Add", offline);
         for (size_t i = 0; i < clip->offlineFx.chain.size(); ++i)
             fxMenu.addItem ("Remove " + juce::String (clip->offlineFx.chain[i].plugin.name), [this, id, i]
@@ -2415,14 +2415,14 @@ void Arrange::clipMenu (Id id)
         });
         m.addSubMenu ("Offline Effects", fxMenu);
     }
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
 void Arrange::laneMenu (const Row& row, Point<int> at)
 {
     const auto* t = c.project.track (row.track);
     if (! t) return;
-    PopupMenu m;
+    kf::ui::Menu m;
     const Tick tick = c.arrangeSnap (tickAt ((float) at.x));
     if (row.take >= 0)
     {
@@ -2444,7 +2444,7 @@ void Arrange::laneMenu (const Row& row, Point<int> at)
             c.say ("The comp is now ordinary clips; the takes are gone.", false, true);
         });
         m.addItem ("Hide Takes", [this, tid] { c.apply ("Hide Takes", [=] (Project& p) { p.track (tid)->version().takesShown = false; }); });
-        m.showMenuAsync (PopupMenu::Options());
+        uikf::show (m);
         return;
     }
     if (row.automation >= 0)
@@ -2478,7 +2478,7 @@ void Arrange::laneMenu (const Row& row, Point<int> at)
         m.addSeparator();
         m.addItem ("Hide This Lane", [this, tid, laneIndex] { c.apply ("Hide Lane", [=] (Project& p) { p.track (tid)->automation[(size_t) laneIndex].shown = false; }); });
         m.addItem ("Delete This Lane", [this, tid, laneIndex] { c.apply ("Delete Lane", [=] (Project& p) { auto& a = p.track (tid)->automation; a.erase (a.begin() + laneIndex); }); });
-        m.showMenuAsync (PopupMenu::Options());
+        uikf::show (m);
         return;
     }
     if (t->holdsClips())
@@ -2533,7 +2533,7 @@ void Arrange::laneMenu (const Row& row, Point<int> at)
                 c.apply ("Show Lane", [id, i] (Project& p) { p.track (id)->automation[i].shown = true; });
             });
     m.addItem ("Automate the Last Touched Control", c.lastTouched.valid(), false, [this] { c.automateLastTouched(); });
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
 //==============================================================================

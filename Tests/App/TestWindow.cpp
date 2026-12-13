@@ -778,7 +778,7 @@ TEST ("window: the keys are under Help and the studio in the File menu, each a w
         }
         CHECK (names (w.getMenuForIndex (bar.indexOf ("Help"), "Help")).contains (ui::u8 ("Keys\xe2\x80\xa6")));
         // Not in the Kalibre menu as well: one place each.
-        const auto app = names (w.appMenu());
+        const auto app = names (uikf::toJuce (w.appMenu()));
         CHECK (! app.contains (ui::u8 ("AI Agents\xe2\x80\xa6")));
         CHECK (! app.contains (ui::u8 ("Sync and Control Surfaces\xe2\x80\xa6")));
         // Each opens a window of its own.
@@ -1041,7 +1041,7 @@ TEST ("window: Kalibre is numbered by its build (Build 372, CI's run number, 015
    #if ! JUCE_MAC
     const auto app = w.getMenuForIndex (7, "Help");   // Windows and Linux keep it in Help (0139)
    #else
-    const auto app = w.appMenu();
+    const auto app = uikf::toJuce (w.appMenu());
    #endif
     PopupMenu::MenuItemIterator it (app);
     CHECK (it.next());

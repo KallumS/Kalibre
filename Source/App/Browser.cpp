@@ -1,4 +1,5 @@
 #include "Browser.h"
+#include "UiJuce.h"
 #include "OwnTypes.h"
 #include "PatchSources.h"
 #include "PluginPictures.h"
@@ -202,7 +203,7 @@ struct Browser::PluginList : public ListBoxModel
             if (lines[(size_t) row].slice < 0 && e.x < 4 + starWidth() + 2) toggleFavourite (d);
             return;
         }
-        PopupMenu m;
+        kf::ui::Menu m;
         m.addItem ("Add to a New Track", [this, d] { c.addPluginOnNewTrack (d); });
         m.addItem ("Add to the Chosen Track", c.project.track (c.focusTrack) != nullptr, false, [this, d] { addToChosen (d); });
         m.addSeparator();
@@ -212,7 +213,7 @@ struct Browser::PluginList : public ListBoxModel
         m.addItem (ui::words().showInFiles, file.exists(), false, [file] { file.revealToUser(); });
         const auto picture = pictures::fileFor (d);
         m.addItem (juce::String (ui::words().showInFiles).replace ("Show in", "Show Picture in"), picture.existsAsFile(), false, [picture] { picture.revealToUser(); });
-        m.showMenuAsync (PopupMenu::Options());
+        uikf::show (m);
     }
 
     std::function<void()> onToggled;
@@ -418,7 +419,7 @@ struct Browser::PatchList : public ListBoxModel
             else if (e.x < 4 + starWidth() + 2) toggleFavourite (p);
             return;
         }
-        PopupMenu m;
+        kf::ui::Menu m;
         m.addItem ("Add to a New Track", [this, p] { add (p); });
         m.addSeparator();
         m.addItem (isFavourite (p) ? "Remove from Favourites" : "Add to Favourites", [this, p] { toggleFavourite (p); });
@@ -429,7 +430,7 @@ struct Browser::PatchList : public ListBoxModel
         m.addSeparator();
         const kf::File file (kf::String (p.file));
         m.addItem (ui::words().showInFiles, file.existsAsFile(), false, [file] { file.revealToUser(); });
-        m.showMenuAsync (PopupMenu::Options());
+        uikf::show (m);
     }
 
     //==========================================================================
@@ -448,9 +449,9 @@ struct Browser::PatchList : public ListBoxModel
         if (box) box->repaint();
     }
 
-    PopupMenu mapMenu (const patches::Patch& p)
+    kf::ui::Menu mapMenu (const patches::Patch& p)
     {
-        PopupMenu m;
+        kf::ui::Menu m;
         const auto key = patchmaps::keyOf (p);
         const auto it = links.maps.find (key);
         const kf::String current = it == links.maps.end() ? kf::String() : kf::String (it->second);
@@ -496,9 +497,9 @@ struct Browser::PatchList : public ListBoxModel
         });
     }
 
-    PopupMenu foldersMenu()
+    kf::ui::Menu foldersMenu()
     {
-        PopupMenu m;
+        kf::ui::Menu m;
         for (auto& f : links.folders)
         {
             const kf::String folder (f);
@@ -655,7 +656,7 @@ struct Browser::PresetList : public ListBoxModel
     {
         if (! e.mods.isPopupMenu() || row < 0 || row >= (int) entries.size()) return;
         const auto en = entries[(size_t) row];
-        PopupMenu m;
+        kf::ui::Menu m;
         m.addItem ("Load", [this, en] { c.loadPreset (en.device, en.file); });
         m.addItem ("Load on a New Track", [this, en] { c.presetOnNewTrack (en.device, en.file); });
         m.addSeparator();
@@ -674,7 +675,7 @@ struct Browser::PresetList : public ListBoxModel
                 c.viewChanged();
             }), true);
         });
-        m.showMenuAsync (PopupMenu::Options());
+        uikf::show (m);
     }
 
     Controller& c;
@@ -734,7 +735,7 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     byType.onClick = [this] { shownOrder().grouping = browse::Grouping::ByType; orderChanged(); };
     byDeveloper.onClick = [this] { shownOrder().grouping = browse::Grouping::ByDeveloper; orderChanged(); };
     favouritesOnly.onClick = [this] { shownOrder().favouritesOnly = favouritesOnly.getToggleState(); orderChanged(); };
-    orderButton.onClick = [this] { orderMenu().showMenuAsync (PopupMenu::Options().withTargetComponent (&orderButton)); };
+    orderButton.onClick = [this] { uikf::show (orderMenu(), &orderButton); };
 
     plugins = std::make_unique<PluginList> (c, lists.plugins);
     plugins->box = &pluginBox;
@@ -879,9 +880,9 @@ void Browser::showOrder()
     orderButton.setButtonText (toJuce (name) + juce::String::fromUTF8 (" \xe2\x96\xbe"));
 }
 
-PopupMenu Browser::orderMenu()
+kf::ui::Menu Browser::orderMenu()
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     const bool forPatches = tab == Tab::Patches;
     auto& o = shownOrder();
     auto choose = [this, forPatches] (browse::Order order)

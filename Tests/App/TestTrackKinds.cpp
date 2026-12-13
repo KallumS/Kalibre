@@ -1808,7 +1808,7 @@ TEST ("articulation manager: maps imported into the library, used on a track fro
     // From the piano roll's Velocity menu: the library's maps are there.
     PianoRoll roll (c);
     roll.setSize (900, 500);
-    auto menu = roll.articulationMenu();
+    auto menu = uikf::toJuce (roll.articulationMenu());
     bool listed = false;
     for (PopupMenu::MenuItemIterator it (menu); it.next();) listed |= it.getItem().text == "Violins";
     CHECK (listed);
@@ -1915,7 +1915,7 @@ TEST ("articulation manager: a folder imported with its folders, each map keepin
     // The piano roll's menu: a submenu for each folder, down to the maps.
     PianoRoll roll (c);
     roll.setSize (900, 500);
-    auto menu = roll.articulationMenu();
+    auto menu = uikf::toJuce (roll.articulationMenu());
     bool art = false, spitfire = false, albionMenu = false;
     for (PopupMenu::MenuItemIterator it (menu); it.next();)
         if (it.getItem().text == "Art Conductor" && it.getItem().subMenu)

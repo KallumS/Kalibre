@@ -52,7 +52,7 @@ public:
     void mouseUp (const kf::ui::Mouse&) override;
     void mouseMove (const kf::ui::Mouse&) override;
     void mouseExit (const kf::ui::Mouse&) override;
-    juce::PopupMenu articulationMenu();   // the Velocity menu's Articulation Map (0072)
+    kf::ui::Menu articulationMenu();   // the Velocity menu's Articulation Map (0072)
     void mouseWheel (const kf::ui::Mouse&, const kf::ui::Wheel&) override;
     void mouseMagnify (const kf::ui::Mouse&, float) override;
     bool keyPressed (const kf::ui::Key&) override;

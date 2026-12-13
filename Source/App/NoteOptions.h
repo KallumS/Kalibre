@@ -9,6 +9,7 @@
 #pragma once
 
 #include "Model.h"
+#include "Menu.h"
 #include "Theme.h"
 
 namespace kal::noteopt
@@ -96,7 +97,7 @@ inline void set (Note& n, Kind k, double v)
 
 // The menu: the four (and Repeat, in the pattern editors; Note Delay in the
 // piano roll, decision 0082), the chosen one ticked.
-inline void addTo (juce::PopupMenu& m, Kind chosen, std::function<void (Kind)> pick, bool withRepeat = false, bool withDelay = false)
+inline void addTo (kf::ui::Menu& m, Kind chosen, std::function<void (Kind)> pick, bool withRepeat = false, bool withDelay = false)
 {
     for (auto k : { Kind::Velocity, Kind::Chance, Kind::VelocityRange, Kind::Timing, Kind::Repeat, Kind::Delay })
         if ((k != Kind::Repeat || withRepeat) && (k != Kind::Delay || withDelay))

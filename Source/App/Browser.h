@@ -73,7 +73,7 @@ public:
     juce::Button& byTypeButton() { return byType; }            // tests
     juce::Button& byDeveloperButton() { return byDeveloper; }
     juce::Button& favouritesOnlyButton() { return favouritesOnly; }
-    juce::PopupMenu orderMenu();                                 // the order button's menu
+    kf::ui::Menu orderMenu();                                 // the order button's menu
 
 private:
     Controller& c;

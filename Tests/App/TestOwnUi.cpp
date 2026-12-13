@@ -325,3 +325,98 @@ TEST ("ui (0197, layer 2): a view and the views inside it hear of another theme,
     CHECK_EQ (carried->times, 1);
     CHECK_EQ (carried->child.times, 1);
 }
+
+TEST ("ui (0197, layer 3): a menu of Kalibre's own, shown by JUCE, holds what the same calls on JUCE's PopupMenu hold; the Mac's own menu holds it too")
+{
+    // The same menu made both ways: words, numbers, greyed and ticked, keys,
+    // a colour, a heading, separators, a submenu and an empty one.
+    int done = 0;
+    kf::ui::Menu own;
+    PopupMenu juce;
+    own.addSeparator();                                juce.addSeparator();
+    own.addItem ("Cut", [&] { ++done; });              juce.addItem ("Cut", [&] { ++done; });
+    own.addSeparator(); own.addSeparator();            juce.addSeparator(); juce.addSeparator();
+    own.addItem (7, "Paste", false, true);             juce.addItem (7, "Paste", false, true);
+    own.addSectionHeader ("Colours");                  juce.addSectionHeader ("Colours");
+    {
+        kf::ui::Menu::Item i ("Red");
+        i.setColour (0xffcc2222).setTicked().setID (3).setKeys (ui::u8 ("\xe2\x87\xa7\xe2\x8c\x98R"));
+        own.addItem (i);
+        PopupMenu::Item j ("Red");
+        j.setColour (Colour (0xffcc2222)).setTicked (true).setID (3);
+        j.shortcutKeyDescription = ui::u8 ("\xe2\x87\xa7\xe2\x8c\x98R");
+        juce.addItem (j);
+    }
+    kf::ui::Menu ownSub, ownEmpty;
+    PopupMenu juceSub, juceEmpty;
+    ownSub.addItem (9, "Deep");                        juceSub.addItem (9, "Deep");
+    own.addSubMenu ("More", ownSub);                   juce.addSubMenu ("More", juceSub);
+    own.addSubMenu ("None", ownEmpty);                 juce.addSubMenu ("None", juceEmpty);
+
+    std::function<StringArray (const PopupMenu&)> said = [&] (const PopupMenu& m)
+    {
+        StringArray out;
+        for (PopupMenu::MenuItemIterator it (m); it.next();)
+        {
+            const auto& i = it.getItem();
+            out.add (i.text + "|" + String (i.itemID) + "|" + (i.isEnabled ? "on" : "off") + "|" + (i.isTicked ? "ticked" : "")
+                     + "|" + (i.isSeparator ? "sep" : "") + "|" + (i.isSectionHeader ? "head" : "") + "|" + i.shortcutKeyDescription
+                     + "|" + (i.colour.isTransparent() ? String() : i.colour.toDisplayString (true)) + "|" + (i.action ? "acts" : ""));
+            if (i.subMenu != nullptr) out.addArray (said (*i.subMenu));
+        }
+        return out;
+    };
+    const auto made = uikf::toJuce (own);
+    CHECK_EQ (said (made).joinIntoString ("\n"), said (juce).joinIntoString ("\n"));
+    CHECK_EQ (made.getNumItems(), juce.getNumItems());
+    CHECK_EQ (own.getNumItems(), juce.getNumItems());
+   #if JUCE_MAC
+    const auto mac = uikf::describeMacMenu (own);
+    const auto mine = own.describe();
+    CHECK_EQ (mac.size(), mine.size());
+    for (size_t i = 0; i < std::min (mac.size(), mine.size()); ++i) CHECK_EQ (String (mac[i]), String (mine[i]));
+   #endif
+
+    // Shown, it's JUCE's menu, on top; let go of, the answer is 0, nothing done.
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        Component beside;
+        beside.setBounds (100, 100, 80, 24);
+        beside.addToDesktop (0);
+        beside.setVisible (true);
+        int answered = -1;
+        uikf::show (own, &beside, [&] (int r) { answered = r; });
+        for (int i = 0; i < 40 && Component::getCurrentlyModalComponent() == nullptr; ++i)
+            MessageManager::getInstance()->runDispatchLoopUntil (25);
+        CHECK (Component::getCurrentlyModalComponent() != nullptr);
+        PopupMenu::dismissAllActiveMenus();
+        for (int i = 0; i < 40 && answered < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (25);
+        CHECK_EQ (answered, 0);
+        CHECK_EQ (done, 0);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+#if JUCE_MAC
+TEST ("ui (0197, layer 3): the Mac's own menu, chosen in, does the item's action and then answers its number, as JUCE's; let go of, answers 0")
+{
+    std::vector<String> said;
+    kf::ui::Menu m;
+    m.addItem ("Act", [&] { said.push_back ("acted"); });
+    m.addItem (5, "Five");
+    auto open = [&] (int index)
+    {
+        said.clear();
+        bool answered = false;
+        uikf::chooseInMacMenu (index, 150);
+        uikf::showMacMenu (m, std::nullopt, [&] (int r) { said.push_back ("answered " + String (r)); answered = true; });
+        for (int i = 0; i < 80 && ! answered; ++i) MessageManager::getInstance()->runDispatchLoopUntil (25);
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        return StringArray (said.data(), (int) said.size()).joinIntoString (", ");
+    };
+    CHECK_EQ (open (0), String ("acted, answered -1"));
+    CHECK_EQ (open (1), String ("answered 5"));
+    CHECK_EQ (open (-1), String ("answered 0"));
+}
+#endif

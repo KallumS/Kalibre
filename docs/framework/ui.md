@@ -9,8 +9,10 @@ and depends on no one else's framework.
 counted, and JUCE's numbers measured. Layer 2 has begun: Kalibre's own keys,
 mouse and views (`kf::ui`), carried on screen by JUCE's Component; the keys
 (`Keys`, Help > Keys...), the Meters tab and the notation editor are Kalibre's own.
-**Code:** `Source/Framework/Ui.*` (no JUCE), `Source/App/UiJuce.*` (the bridge
-to JUCE's windows); the counting in `tools/juce_uses.py --ui`, the measures in
+Layer 3 has begun: every menu is Kalibre's own `kf::ui::Menu`.
+**Code:** `Source/Framework/Ui.*`, `Source/Framework/Menu.*` (no JUCE),
+`Source/App/UiJuce.*` (the bridge to JUCE's windows), `Source/App/MenusMac.mm`
+(the Mac's own menus); the counting in `tools/juce_uses.py --ui`, the measures in
 `tools/Bench.cpp` (`uiTimes`) · **Tests:** `Tests/Framework/TestUi.cpp`,
 `Tests/App/TestOwnUi.cpp` · **Decision:** 0197
 
@@ -46,6 +48,14 @@ Layer 2 gives the views their own kind (`kf::ui`):
 - `View::themeChanged`: the colours changed (another theme, 0132); a view
   that set a colour of its own on something (a JUCE label's words) sets it
   again. Its carrier passes JUCE's `lookAndFeelChanged` on.
+- `kf::ui::Menu` (layer 3, `Source/Framework/Menu.*`): what a menu holds, its
+  items (words, a number answered when chosen or something done, greyed,
+  ticked, a key written beside it, a colour, a submenu), separators and
+  headings, by JUCE's rules: no separator first or twice running, a submenu
+  with nothing in it greyed, separators not counted. Every menu in Kalibre
+  is one, the menu bar's too. `uikf::show` shows it: today as JUCE's
+  `PopupMenu` (`uikf::toJuce`), or on the Mac as the Mac's own menu
+  (`NSMenu`, `Source/App/MenusMac.mm`) with `KALIBRE_OWN_MENUS=on`.
 - `kf::ui::Peer`: what carries a view on screen. Today that's
   `uikf::JuceView` (`Source/App/UiJuce.h`), a JUCE Component for each view;
   in layer 6, Kalibre's own window.
@@ -90,6 +100,23 @@ A view keeps JUCE's names where it has JUCE's meaning (`getWidth`,
 `getHeight`, `setSize`, `setVisible`, `repaint`), so a view's code moves
 across with few changes, as kf::String did.
 
+A menu, shown beside a button, answered with what was chosen:
+
+```cpp
+kf::ui::Menu m;
+m.addItem (1, "Rename");
+m.addItem ("Delete", [this] { remove(); });   // done when chosen
+m.addSeparator();
+m.addSubMenu ("Colour", colours);
+uikf::show (m, &button, [this] (int chosen) { if (chosen == 1) rename(); });
+```
+
+`uikf::show (m)` opens it at the pointer, `uikf::show (m, view)` beside a
+Kalibre view, `uikf::showAt (m, screenArea)` beside a place on screen,
+`uikf::showAtPointer (m, component)` at the pointer over a component. The
+answer is 0 when nothing was chosen; the chosen item's action runs first,
+after the menu has gone, as JUCE's.
+
 Keys, written and read:
 
 ```cpp
@@ -124,11 +151,15 @@ do), so it's left out under CI's Linux without one.
 
 ## Switches and settings
 
-None yet. The keys and the Meters tab are Kalibre's own with nothing to
+- `KALIBRE_OWN_MENUS=on` (the Mac): every menu Kalibre opens (right-clicks,
+  buttons' menus) is the Mac's own, drawn by the Mac, in place of JUCE's
+  drawn one. Off by default until the musician has tried it. The menu bar
+  is still JUCE's for now.
+
+The keys, the views and the menus' contents are Kalibre's own with nothing to
 switch: they were proved the same as JUCE's (keys key for key, `Keys.json`
-byte for byte, the meters pixel for pixel) before they moved. Later layers,
-which replace what the musician sees and touches, bring a switch each, JUCE's
-way kept behind it.
+byte for byte, the views pixel for pixel, each menu item for item) before
+they moved.
 
 ## When it goes wrong
 
@@ -169,6 +200,10 @@ way kept behind it.
 | A view's pointer, help, frames and italic words | core test "ui (0197, layer 2): a view's pointer, its help, its frames..." | n/a | passes |
 | The Meters tab drawn | app tests "draw (0196" (pixel for pixel through a kept list; on the card within the edges' smoothing) | passes | passes |
 | A screen reader finds every control and can say its name | app test "ui (0197, layer 1)" | 74 controls in the demo song's window (the browser on Plug-ins, the lower zone on Devices), 72 named (the arrangement's two scroll bars aren't) | passes with the Meters tab Kalibre's (it says "Meters" as before) |
+| A menu holds what JUCE's does: words, numbers, greyed, ticked, keys, colours, headings, separators, submenus (an empty one greyed) | core test "ui (0197, layer 3): a menu keeps JUCE's rules..."; app test "ui (0197, layer 3): a menu of Kalibre's own, shown by JUCE, holds what the same calls on JUCE's PopupMenu hold..." | `PopupMenu` | the same, item for item; the Mac's own menu reads back the same |
+| A menu shown, let go of, answers 0 and does nothing | the same app test | passes | passes |
+| The Mac's own menu (`KALIBRE_OWN_MENUS=on`): opened, chosen in, its item's action done and then the answer given; let go of, 0 | app test "ui (0197, layer 3): the Mac's own menu, chosen in..." (failed first: the answer came before the action) | the order | the same order |
+| Every menu in Kalibre (the arrangement's, the rack's, the browser's, the piano roll's, the devices', the menu bar's) | app tests "window: " (13), "plug-in slots", "drums: " (11), "top bar" (6), "iano roll" (12), "articulation" (3), "pictures: " (4), "tools: " (11), "device rack" (2), "rack: " (4), "modulator" (8), "scale" (4), "song version" (2), "sampler: " (9), "x/y morph: " (2), "container: " (8), "clip launcher" (9), "lower zone" (7), "drum pads: " (9), "CC lane", "mixer" (3), "presets" (3); the plug-in menus' "plug-ins: " tests on CI | passes | passes |
 | A menu opens quickly | `ui.menu` | 10.6 ms | not yet |
 | A question opens quickly | `ui.question` | 13.6 ms | not yet |
 | A settings window opens quickly | `ui.settingsWindow` | 17.3 ms | not yet |
@@ -182,11 +217,15 @@ typed 0.08 ms. JUCE's window side in Kalibre's own code: 2,024 uses in 115
 files (views 1,348, menus and questions 342, controls 258, text 16,
 windows 60), of which 57 in the bridge (`DrawJuce`), kept until layer 6:
 1,967 to move. After layer 2's first step (Keys and the Meters tab): 1,935;
-with the notation editor: 1,932.
+with the notation editor: 1,932. With every menu Kalibre's own (layer 3's first
+step): 1,496 (menus and questions 342 → 145), and 194 in the bridges.
 
 ## History
 
 - 13 December 2026: begun (0197, layer 1): counted and measured.
+- 13 December 2026: layer 3 begun: `kf::ui::Menu`, every menu in Kalibre
+  made one (the menu bar's built as one and handed to JUCE's), shown by
+  JUCE's `PopupMenu` or, with `KALIBRE_OWN_MENUS=on`, the Mac's own.
 - 13 December 2026: layer 2 begun: `kf::ui` (keys, mouse, views), the JUCE
   bridge (`UiJuce`), and the first to move: the keys and the Meters tab; then
   the notation editor, its JUCE buttons and CC lanes inside it as `Foreign`;

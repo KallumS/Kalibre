@@ -1,4 +1,5 @@
 #include "LowerZone.h"
+#include "UiJuce.h"
 #include "OwnTypes.h"
 #include "ByLength.h"
 #include "OrchestraDialogs.h"
@@ -74,10 +75,10 @@ LowerZone::LowerZone (Controller& ctrl)
     quantise.onClick = [this] { c.quantiseSelection(); };
     quantise.onRightClick = [this]
     {
-        PopupMenu m;
+        kf::ui::Menu m;
         m.addItem ("Quantise", [this] { c.quantiseSelection(); });
         m.addItem ("Context Quantise", [this] { c.contextQuantiseSelection(); });
-        m.showMenuAsync (PopupMenu::Options().withTargetComponent (&quantise));
+        uikf::show (m, &quantise);
     };
     legato.onClick = [this]
     {
@@ -197,7 +198,7 @@ void LowerZone::show()
 
 void LowerZone::gridMenu()
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     const char* names[] { "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64" };
     const Tick values[] { PPQ * 4, PPQ * 2, PPQ, PPQ / 2, PPQ / 4, PPQ / 8, PPQ / 16 };
     for (int i = 0; i < 7; ++i)
@@ -205,7 +206,7 @@ void LowerZone::gridMenu()
     m.addSeparator();
     for (int i = 1; i < 7; ++i)
         m.addItem (juce::String (names[i]) + " Triplet", true, c.grid == values[i] * 2 / 3, [this, v = values[i] * 2 / 3] { c.grid = v; show(); c.viewChanged(); });
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&gridButton));
+    uikf::show (m, &gridButton);
 }
 
 // Select (decision 0075): the piano roll and notation by chord, beat and line;
@@ -213,7 +214,7 @@ void LowerZone::gridMenu()
 void LowerZone::selectMenu()
 {
     using W = noteselect::What;
-    PopupMenu m;
+    kf::ui::Menu m;
     std::optional<NoteFrom> only;
     if (c.editor == EditorKind::Drums) only = NoteFrom::Drums;
     if (c.editor == EditorKind::Steps) only = NoteFrom::Steps;
@@ -256,7 +257,7 @@ void LowerZone::selectMenu()
         m.addItem (juce::String::fromUTF8 ("Give the Chosen Notes To\xe2\x80\xa6"), ! c.selectedNotes.empty() && c.clip() != nullptr, false,
                    [this] { orchestra::giveNotes (c); });
     }
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&selectButton));
+    uikf::show (m, &selectButton);
 }
 
 void LowerZone::paint (kf::draw::Canvas& canvas)

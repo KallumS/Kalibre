@@ -1,4 +1,5 @@
 #include "LibraryView.h"
+#include "UiJuce.h"
 #include "OwnTypes.h"
 #include "Folders.h"
 #include "TransientQuestion.h"
@@ -427,14 +428,14 @@ std::string LibraryView::chosenPath() const
 // Drums (0106): every sound, every drum, or one kind of drum.
 void LibraryView::drumsMenu()
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     m.addItem ("All Sounds", true, ! s.drumsOnly, [this] { s.drumsOnly = false; saveSettings(); refreshRows(); });
     m.addItem ("All Drums", true, s.drumsOnly && s.drumKind < 0, [this] { s.drumsOnly = true; s.drumKind = -1; saveSettings(); refreshRows(); });
     m.addSeparator();
     for (auto k : drumsound::kinds())
         m.addItem (juce::String (drumsound::nameOf (k)) + (k == drumsound::Kind::Percussion ? juce::String() : juce::String ("s")), true, s.drumsOnly && s.drumKind == (int) k,
                    [this, k] { s.drumsOnly = true; s.drumKind = (int) k; saveSettings(); refreshRows(); });
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&drumsButton));
+    uikf::show (m, &drumsButton);
 }
 
 void LibraryView::refreshRows()
@@ -513,7 +514,7 @@ void LibraryView::toggleFavourite (const std::string& path)
 
 void LibraryView::orderMenu()
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     using Sort = library::Settings::Sort;
     const std::pair<Sort, const char*> orders[] { { Sort::AToZ, "A to Z" }, { Sort::ZToA, "Z to A" },
                                                   { Sort::LongestFirst, "Longest to Shortest" }, { Sort::ShortestFirst, "Shortest to Longest" },
@@ -529,7 +530,7 @@ void LibraryView::orderMenu()
         refreshRows();
         c.say (s.flat ? "Shuffled: every sound in a new order." : "Shuffled: the sounds in each folder in a new order.");
     });
-    m.showMenuAsync (PopupMenu::Options().withTargetComponent (&orderButton));
+    uikf::show (m, &orderButton);
 }
 
 void LibraryView::itemMenu (int row)
@@ -539,7 +540,7 @@ void LibraryView::itemMenu (int row)
     if (! it) return;
     const bool midi = it->kind == library::Kind::Midi;
     const auto* focus = c.focus();
-    PopupMenu m;
+    kf::ui::Menu m;
     if (midi)
     {
         m.addItem ("New Track with Kalibre Synth", [this, path] { newTrackFrom (path, NewTrack::Synth); });
@@ -564,18 +565,18 @@ void LibraryView::itemMenu (int row)
     const bool fav = s.favourites.count (path) > 0;
     m.addItem (fav ? "Remove from Favourites" : "Add to Favourites", [this, path] { toggleFavourite (path); });
     m.addItem (ui::words().showInFiles, [path] { kf::File (path).revealToUser(); });
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
 void LibraryView::folderMenu (int row)
 {
     const auto path = rows[(size_t) row].path;
-    PopupMenu m;
+    kf::ui::Menu m;
     const bool fav = s.favourites.count (path) > 0;
     m.addItem (fav ? "Remove from Favourites" : "Add to Favourites", [this, path] { toggleFavourite (path); });
     m.addItem (rows[(size_t) row].open ? "Close" : "Open", [this, row] { toggleOpen (row); });
     m.addItem (ui::words().showInFiles, [path] { kf::File (path).revealToUser(); });
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
 bool LibraryView::putAtCursor (const std::string& path)

@@ -1,4 +1,5 @@
 #include "PluginManagerView.h"
+#include "UiJuce.h"
 #include "OwnTypes.h"
 #include <set>
 
@@ -313,7 +314,7 @@ void PluginManagerView::showFileAsMenu()
         refresh();
         c.sendChangeMessage();
     };
-    PopupMenu m;
+    kf::ui::Menu m;
     m.addSectionHeader (ds.size() == 1 ? "juce::File " + ds.front().name + " As" : "juce::File " + juce::String ((int) ds.size()) + " Plug-ins As");
     const char* names[] { "MIDI Effect", "Instrument", "Audio Effect" };
     for (int i = 0; i < 3; ++i)
@@ -332,7 +333,7 @@ void PluginManagerView::showFileAsMenu()
     for (auto& d : ds) anyPicture |= pictures::has (d);
     m.addItem (ds.size() == 1 ? (anyPicture ? "Take Its Picture Again" : "Take Its Picture") : (anyPicture ? "Take Their Pictures Again" : "Take Their Pictures"),
                ! (taker && taker->busy()), false, [this, ds] { startPictures (ds); });
-    m.showMenuAsync (PopupMenu::Options().withMousePosition());
+    uikf::show (m);
 }
 
 juce::String PluginManagerView::getNameForRow (int row)

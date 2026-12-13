@@ -1,4 +1,5 @@
 #include "CcLanes.h"
+#include "UiJuce.h"
 #include "DrawJuce.h"
 #include "OwnTypes.h"
 #include "Dynamics.h"
@@ -207,7 +208,7 @@ void CcLanes::drawAt (const kf::ui::Mouse& e)
 void CcLanes::laneMenu (int cc)
 {
     const Id cid = c.selectedClip;
-    PopupMenu m;
+    kf::ui::Menu m;
     m.addSectionHeader (controllers::label (cc));
     if (cc == 1)
         m.addItem ("Show as Dynamics", true, c.cc1AsDynamics, [this]   // decision 0159
@@ -239,18 +240,18 @@ void CcLanes::laneMenu (int cc)
     });
     m.addSeparator();
     m.addSubMenu ("Show Lanes", lanesOf (c));
-    m.showMenuAsync (PopupMenu::Options());
+    uikf::show (m);
 }
 
 void CcLanes::lanesMenu (Controller& c, Component* target)
 {
     if (! ownerOf (c)) { c.say ("Choose a MIDI clip to show its controller lanes."); return; }
-    lanesOf (c).showMenuAsync (target ? PopupMenu::Options().withTargetComponent (target) : PopupMenu::Options());
+    uikf::show (lanesOf (c), target);
 }
 
-PopupMenu CcLanes::lanesOf (Controller& c)
+kf::ui::Menu CcLanes::lanesOf (Controller& c)
 {
-    PopupMenu m;
+    kf::ui::Menu m;
     const Track* owner = ownerOf (c);
     if (! owner) return m;
     const Id tid = owner->id;
@@ -271,10 +272,10 @@ PopupMenu CcLanes::lanesOf (Controller& c)
         };
     };
     for (int cc : controllers::common()) m.addItem (juce::String (controllers::label (cc)), true, shownOn (cc), toggle (cc));
-    PopupMenu all;
+    kf::ui::Menu all;
     for (int from = 0; from < 128; from += 32)
     {
-        PopupMenu part;
+        kf::ui::Menu part;
         for (int cc = from; cc < from + 32; ++cc) part.addItem (juce::String (controllers::label (cc)), true, shownOn (cc), toggle (cc));
         all.addSubMenu ("CC " + juce::String (from) + ui::u8 ("\xe2\x80\x93") + juce::String (from + 31), part);
     }

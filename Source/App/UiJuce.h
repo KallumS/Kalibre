@@ -6,11 +6,13 @@
 #pragma once
 
 #include "DrawJuce.h"
+#include "Menu.h"
 #include "Ui.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace kal::uikf
@@ -176,6 +178,25 @@ public:
     V& get() { return Holding<V>::held; }
     V* operator->() { return &get(); }
 };
+// Menus (layer 3): a kf::ui::Menu shown, today as JUCE's PopupMenu built from it,
+// so it looks and behaves as before; on the Mac by its own menus (NSMenu) when
+// KALIBRE_OWN_MENUS=on. `answer` is told the chosen item's id, 0 for none, after
+// its action; either may be left out.
+using Answer = std::function<void (int)>;
+juce::PopupMenu toJuce (const kf::ui::Menu&);
+void show (const kf::ui::Menu&, Answer = {});                                // at the pointer
+void show (const kf::ui::Menu&, juce::Component* beside, Answer = {});       // beside it (at the pointer if none)
+void show (const kf::ui::Menu&, const kf::ui::View* beside, Answer = {});    // beside a view on screen
+void showAt (const kf::ui::Menu&, juce::Rectangle<int> screenArea, Answer = {});
+void showAtPointer (const kf::ui::Menu&, juce::Component* over, Answer = {}); // at the pointer, in this one's look
+bool ownMenus();   // KALIBRE_OWN_MENUS=on: each system's own
+#if JUCE_MAC
+std::vector<kf::String> describeMacMenu (const kf::ui::Menu&);
+void showMacMenu (const kf::ui::Menu&, std::optional<juce::Rectangle<int>> screenArea, Answer);
+// Tests: after ms, chooses the open Mac menu's item at index (-1 lets go of it).
+void chooseInMacMenu (int index, int ms);   // the NSMenu made for it, as Menu::describe writes it (tests)
+#endif
+
 // The JUCE Component on screen for a view (its carrier), for what still needs
 // one: a menu shown beside it, a call-out. nullptr if it isn't on screen.
 juce::Component* componentOf (const kf::ui::View&);

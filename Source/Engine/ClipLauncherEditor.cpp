@@ -2,6 +2,7 @@
 // each column and beside each row, and on each clip. Lit in the accent when
 // on; a line along a playing clip shows where in it the song is.
 #include "ClipLauncherDevice.h"
+#include "UiJuce.h"
 
 #include "Platform.h"
 #include "Theme.h"
@@ -194,29 +195,29 @@ public:
 
     void lineMenu (launcher::Line line, int index, const String& what)
     {
-        PopupMenu m;
+        kf::ui::Menu m;
         const auto lit = launcher::state (proc.grid(), line, index);
         m.addItem ("All On", lit != launcher::Lit::Empty && lit != launcher::Lit::All,
                    false, [this, line, index] { change ("All On", [line, index] (launcher::Grid& g) { launcher::toggle (g, line, index); if (launcher::state (g, line, index) != launcher::Lit::All) launcher::toggle (g, line, index); }); });
         m.addItem ("All Off", lit == launcher::Lit::Some || lit == launcher::Lit::All, false,
                    [this, line, index] { change ("All Off", [line, index] (launcher::Grid& g) { if (launcher::state (g, line, index) != launcher::Lit::All) launcher::toggle (g, line, index); launcher::toggle (g, line, index); }); });
         m.addItem ("Only " + what, lit != launcher::Lit::Empty, false, [this, line, index, what] { change ("Only " + what, [line, index] (launcher::Grid& g) { launcher::only (g, line, index); }); });
-        m.showMenuAsync (PopupMenu::Options().withTargetComponent (this).withMousePosition());
+        uikf::showAtPointer (m, this);
     }
 
     void slotMenu (int column, int row)
     {
         const auto& s = proc.grid().at (column, row);
-        PopupMenu m;
+        kf::ui::Menu m;
         m.addItem (String (ui::u8 ("Choose a Sound\xe2\x80\xa6")), [this, column, row] { chooseFile (column, row); });
         if (! s.empty())
         {
-            PopupMenu length;
+            kf::ui::Menu length;
             for (double b : { 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0 })
                 length.addItem (lengthText (b), true, std::abs (s.beats - b) < 1e-6,
                                 [this, column, row, b] { change ("Clip Length", [column, row, b] (launcher::Grid& g) { g.at (column, row).beats = b; }); });
             m.addSubMenu ("Length", length);
-            PopupMenu volume;
+            kf::ui::Menu volume;
             for (double db : { 6.0, 3.0, 0.0, -3.0, -6.0, -12.0, -18.0 })
                 volume.addItem ((db > 0 ? "+" : "") + String ((int) db) + " dB", true, std::abs (s.gainDb - db) < 0.05,
                                 [this, column, row, db] { change ("Clip Volume", [column, row, db] (launcher::Grid& g) { g.at (column, row).gainDb = db; }); });
@@ -226,7 +227,7 @@ public:
             m.addSeparator();
             m.addItem ("Remove", [this, column, row] { change ("Remove a Clip", [column, row] (launcher::Grid& g) { g.at (column, row) = {}; }); });
         }
-        m.showMenuAsync (PopupMenu::Options().withTargetComponent (this).withMousePosition());
+        uikf::showAtPointer (m, this);
     }
 
     void chooseFile (int column, int row)

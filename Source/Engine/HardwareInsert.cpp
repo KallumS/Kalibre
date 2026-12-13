@@ -1,4 +1,5 @@
 #include "HardwareInsert.h"
+#include "UiJuce.h"
 #include "Messages.h"
 #include "Base64.h"
 #include "OwnTypes.h"
@@ -154,14 +155,14 @@ public:
             auto* b = choosers.add (new theme::HouseButton ({}, i == 0 ? "The interface's outputs the sound goes out of." : "The inputs it comes back in on."));
             b->onClick = [this, i, b]
             {
-                PopupMenu m;
+                kf::ui::Menu m;
                 for (int k = 0; k < 16; ++k)
                     m.addItem (String (k * 2 + 1) + "-" + String (k * 2 + 2), true, proc.pair (i) == k, [this, i, k]
                     {
                         proc.param (i)->setValueNotifyingHost (proc.param (i)->convertTo0to1 ((float) k));
                         refresh();
                     });
-                m.showMenuAsync (PopupMenu::Options().withTargetComponent (b));
+                uikf::show (m, b);
             };
             addAndMakeVisible (b);
         }

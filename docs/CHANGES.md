@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Every menu in Kalibre (right-clicks, buttons' menus, the plug-in menus and
+  the menu bar) is built as Kalibre's own (`kf::ui::Menu`, 0197 layer 3) and
+  shown as before; nothing to see differs. With `KALIBRE_OWN_MENUS=on` the
+  Mac draws them itself, as its own apps' menus.
 - Each track's header, the Plug-in Manager, the Keys window, the panels in
   the Export, Import and Split at Transients questions, and the devices'
   own panels (the Stereo Split's scope, the Multiband's spectrum, X/Y

@@ -19,6 +19,7 @@
 #pragma once
 
 #include "Arrange.h"
+#include "Menu.h"
 #include "Browser.h"
 #include "Controller.h"
 #include "LowerZone.h"
@@ -72,8 +73,9 @@ public:
     // MenuBarModel (Menus.cpp): File, Edit, Track, Transport, Automation, View, Scripts, Help.
     juce::StringArray getMenuBarNames() override;
     juce::PopupMenu getMenuForIndex (int, const juce::String&) override;
+    kf::ui::Menu menuFor (int index);   // the menu bar's menus, Kalibre's own (layer 3)
     void menuItemSelected (int, int) override {}
-    juce::PopupMenu appMenu();
+    kf::ui::Menu appMenu();
     // About Kalibre: its version (1.0.0 and on; every change goes up, docs/CHANGES.md).
     static juce::String aboutText();
     static void showAbout();

@@ -442,12 +442,12 @@ public:
 
     void slotMenu (int i)
     {
-        PopupMenu m;
+        kf::ui::Menu m;
         m.addItem ("Show Its Window", proc.part (b).slots[(size_t) i].plugin != nullptr, false, [this, i] { proc.showWindow (b, i); });
         m.addItem (ui::u8 ("Replace\xe2\x80\xa6"), [this, i] { choose (i); });
         m.addSeparator();
         m.addItem ("Remove", [this, i] { proc.clearSlot (b, i); });
-        m.showMenuAsync (PopupMenu::Options().withTargetComponent (slots[i]));
+        uikf::show (m, slots[i]);
     }
 
     void paint (kf::draw::Canvas& canvas) override

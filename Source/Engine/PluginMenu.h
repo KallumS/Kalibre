@@ -10,6 +10,7 @@
 #pragma once
 
 #include "Model.h"
+#include "Menu.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -25,7 +26,7 @@ namespace pluginmenu
 {
 // The scanned plug-ins of these kinds; `chosen` gets the one clicked, with the kind it was chosen as.
 // Nothing scanned (or none of these kinds): a line saying where to scan.
-juce::PopupMenu make (PluginManager&, std::initializer_list<DeviceRole> kinds,
+kf::ui::Menu make (PluginManager&, std::initializer_list<DeviceRole> kinds,
                       std::function<void (const juce::PluginDescription&, DeviceRole)> chosen);
 // The heading each kind has.
 const char* heading (DeviceRole);
@@ -47,7 +48,7 @@ const std::vector<OwnDevice>& ownDevices();
 // Multiband and Stereo Split, an X/Y Morph corner): the scanned plug-ins of
 // these kinds, then Kalibre's own (not those that hold plug-ins themselves),
 // under "Kalibre". `chosen` gets the one clicked (the musician asked, 0133).
-juce::PopupMenu forSlot (PluginManager&, std::initializer_list<DeviceRole> kinds,
+kf::ui::Menu forSlot (PluginManager&, std::initializer_list<DeviceRole> kinds,
                          std::function<void (const PluginRef&, DeviceRole)> chosen);
 } // namespace pluginmenu
 

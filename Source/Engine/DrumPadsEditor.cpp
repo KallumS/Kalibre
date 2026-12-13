@@ -106,10 +106,10 @@ public:
         unsolo.onClick = [this] { kitChange ("Unsolo All", [] (drumpads::Kit& k) { for (auto& pad : k.pads) pad.solo = false; }); };
         rename.onClick = [this] { askName (proc.selected); };
         chooseSample.onClick = [this] { chooseFile (proc.selected); };
-        pluginButton.onClick = [this] { pluginMenu (proc.selected).showMenuAsync (PopupMenu::Options().withTargetComponent (&pluginButton)); };
+        pluginButton.onClick = [this] { uikf::show (pluginMenu (proc.selected), &pluginButton); };
         clearSound.onClick = [this] { clear (proc.selected); };
-        chokeButton.onClick = [this] { chokeMenu (proc.selected).showMenuAsync (PopupMenu::Options().withTargetComponent (&chokeButton)); };
-        pluginNote.onClick = [this] { pluginNoteMenu (proc.selected).showMenuAsync (PopupMenu::Options().withTargetComponent (&pluginNote)); };
+        chokeButton.onClick = [this] { uikf::show (chokeMenu (proc.selected), &chokeButton); };
+        pluginNote.onClick = [this] { uikf::show (pluginNoteMenu (proc.selected), &pluginNote); };
         for (auto* b : { &mute, &solo }) b->setClickingTogglesState (false);
         mute.onClick = [this] { toggleMute (proc.selected); };
         solo.onClick = [this] { toggleSolo (proc.selected); };
@@ -252,16 +252,16 @@ public:
         }), true);
     }
 
-    PopupMenu pluginMenu (int pad)
+    kf::ui::Menu pluginMenu (int pad)
     {
         // Instruments, under their heading, by maker (0131).
         return pluginmenu::forSlot (proc.pluginManager(), { DeviceRole::Instrument },
                                     [this, pad] (const PluginRef& r, DeviceRole) { setPlugin (pad, r); });
     }
 
-    PopupMenu chokeMenu (int pad)
+    kf::ui::Menu chokeMenu (int pad)
     {
-        PopupMenu m;
+        kf::ui::Menu m;
         const int now = proc.kit().pads[(size_t) pad].choke;
         for (int c = 0; c <= drumpads::chokeGroups; ++c)
             m.addItem (c == 0 ? String ("None") : "Group " + String (c), true, now == c,
@@ -269,9 +269,9 @@ public:
         return m;
     }
 
-    PopupMenu pluginNoteMenu (int pad)
+    kf::ui::Menu pluginNoteMenu (int pad)
     {
-        PopupMenu m;
+        kf::ui::Menu m;
         const int now = proc.kit().pads[(size_t) pad].pluginNote;
         for (int n = 24; n <= 96; n += 12)
             m.addItem (String (drumpads::noteName (n)), true, now == n,
@@ -285,7 +285,7 @@ public:
     {
         select (pad);
         const auto& p = proc.kit().pads[(size_t) pad];
-        PopupMenu m;
+        kf::ui::Menu m;
         m.addItem ("Rename...", [this, pad] { askName (pad); });
         m.addSeparator();
         m.addItem ("Choose a Sample...", [this, pad] { chooseFile (pad); });
@@ -296,7 +296,7 @@ public:
         m.addSubMenu ("Choke Group (Stops the Others in It)", chokeMenu (pad));
         m.addItem ("Mute", true, p.mute, [this, pad] { toggleMute (pad); });
         m.addItem ("Solo", true, p.solo, [this, pad] { toggleSolo (pad); });
-        m.showMenuAsync (PopupMenu::Options().withTargetComponent (&target));
+        uikf::show (m, &target);
     }
 
     // Random Samples: a drum of its kind for each pad shown from the Sounds tab's folders.

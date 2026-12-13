@@ -192,3 +192,19 @@ for the music (0002). Only what makes it.
   queue's list scroll, and wait for layer 4's scrolling view. Every
   picture is byte for byte as before but for the clock. JUCE's window
   side to move: 1,693.
+- 13 December 2026, layer 3 begun, menus: `kf::ui::Menu` (no JUCE) holds
+  what a menu holds by JUCE's rules (no separator first or twice running,
+  an empty submenu greyed, separators not counted, an item with only an
+  action answering -1), proved item for item against JUCE's `PopupMenu`
+  built by the same calls. Every menu in Kalibre is one now: the
+  arrangement's, the rack's, the browser's, the piano roll's, the devices',
+  the plug-in menus and the menu bar's (built as one and handed to JUCE's
+  menu bar until the bar moves). `uikf::show` shows one as JUCE's
+  `PopupMenu`, or, with `KALIBRE_OWN_MENUS=on` on the Mac, as the Mac's
+  own `NSMenu` (`Source/App/MenusMac.mm`), which reads back item for item
+  as the menu. Off by default until the musician has tried it; Windows'
+  own and Linux's drawn by Kalibre come with layer 6's window. Lua tools'
+  `gfx.showmenu` keeps JUCE's: it waits for its answer, which Kalibre's
+  menus never do. Left in layer 3: the questions, the file panels and the
+  menu bar itself. JUCE's window side to move: 1,496 (menus and questions
+  342 → 145).
