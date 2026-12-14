@@ -495,6 +495,16 @@ for the music (0002). Only what makes it.
   windows; its test had failed since), now every `PluginWindow`; and on
   Linux a window of Kalibre's own said it was hidden until the X server
   had shown it (Build 794). JUCE's window side: 695 uses.
+- Layer 2, the main window's frame (14 December), and with it layer 2
+  done: `MainView`, a view of Kalibre's own holding the top bar, the
+  transport, the arrangement, the lower zone and the browser, drawing and
+  dragging the divider and the browser's edge, taking the window's keys;
+  `MainComponent` is now only its JUCE carrier (and JUCE's drag carrier)
+  until layer 7. A test, failing first; the guide's pictures, drawn in
+  software, the same. What layer 2's count still holds goes with JUCE in
+  stage 6 (plug-ins' windows, JSFX's and the Lua tools' graphics, the
+  theme's LookAndFeel) or with layer 7 (the clip drag, the activity watch,
+  the menu bar on Windows and Linux). JUCE's window side: 662 uses.
 - Layer 2, the toolbox (14 December): its box is a view of Kalibre's own,
   in JUCE's small modal window until layer 7 (which needs a pop-up kind of
   Kalibre's own window: borderless, taking the keys, closed by a click

@@ -87,7 +87,7 @@ bool near (Colour a, Colour b)
 
 Browser* browserOf (MainComponent& w)
 {
-    return &w.browserPanel();
+    return &w->browserPanel();
 }
 } // namespace
 
@@ -269,7 +269,7 @@ TEST ("browser: a heading folds its plug-ins away and back; while searching, eve
         plugins.known().addType (fake ("Zeta Verb", "Fake", false));
         MainComponent w (c);
         w.setSize (1440, 900);
-        w.showBrowser (Browser::Tab::Plugins);
+        w->showBrowser (Browser::Tab::Plugins);
         auto* browser = browserOf (w);
         CHECK (browser != nullptr);
         if (! browser) return;
@@ -566,7 +566,7 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
         for (auto& d : { a, z, m }) plugins.known().addType (d);
         MainComponent w (c);
         w.setSize (1440, 900);
-        w.showBrowser (Browser::Tab::Plugins);
+        w->showBrowser (Browser::Tab::Plugins);
         auto* browser = browserOf (w);
         CHECK (browser != nullptr);
         if (! browser) return;
@@ -626,7 +626,7 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
         plugins.known().addType (m);
         MainComponent w (c);
         w.setSize (1440, 900);
-        w.showBrowser (Browser::Tab::Plugins);
+        w->showBrowser (Browser::Tab::Plugins);
         auto* browser = browserOf (w);
         CHECK (browser != nullptr);
         if (browser)
@@ -661,7 +661,7 @@ TEST ("browser: the patches found are kept, and shown at once next time with not
     CHECK (patchsources::keptFile (c) == folder.getChildFile ("Patches.json"));
     MainComponent w (c);
     w.setSize (1440, 900);
-    w.showBrowser (Browser::Tab::Patches);
+    w->showBrowser (Browser::Tab::Patches);
     auto* browser = browserOf (w);
     CHECK (browser != nullptr);
     if (! browser) return;

@@ -414,7 +414,7 @@ void window (Results& r, const Project& song, int frames)
     w.setSize (1600, 1000);
     auto time = [&] (const String& name, const String& about)
     {
-        w.resized();
+        w->resized();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         (void) w.createComponentSnapshot (w.getLocalBounds(), true, 1.0f);   // the first, warming caches, not counted
         std::vector<double> ms;
@@ -682,7 +682,7 @@ void uiTimes (Results& r, const Project& song, int times)
     {
         const int before = Desktop::getInstance().getNumComponents();
         const auto t0 = SteadyClock::now();
-        uikf::show (w.menuFor (1), &w);   // Kalibre's own (0197, layer 3), shown by JUCE's
+        uikf::show (w->menuFor (1), &w);   // Kalibre's own (0197, layer 3), shown by JUCE's
         Component* shown = nullptr;
         for (int i = 0; i < 500 && shown == nullptr; ++i)
         {

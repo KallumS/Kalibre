@@ -45,19 +45,19 @@ kf::String shiftCmd (const char* k)
 }
 } // namespace
 
-StringArray MainComponent::getMenuBarNames()
+StringArray MainView::getMenuBarNames()
 {
     return { "File", "Edit", "Track", "Transport", "Automation", "View", "Scripts", "Help" };
 }
 
-void MainComponent::showAbout()
+void MainView::showAbout()
 {
     kf::ui::Question w ("Kalibre", own (aboutText()));
     w.addButton ("OK", 1, kf::ui::Question::Key::returnKey);
     uikf::ask (w);
 }
 
-juce::String MainComponent::aboutText()
+juce::String MainView::aboutText()
 {
     // Which build (0151): CI's number, as its Actions list shows it; 0 when made elsewhere.
     return juce::String (KALIBRE_VERSION) + (KALIBRE_BUILD == 0 ? " (made on this computer)" : "")
@@ -65,7 +65,7 @@ juce::String MainComponent::aboutText()
              "What changed in each build is in docs/CHANGES.md, in Kalibre's repository.";
 }
 
-kf::ui::Menu MainComponent::appMenu()
+kf::ui::Menu MainView::appMenu()
 {
     kf::ui::Menu m;
    #if JUCE_MAC
@@ -77,7 +77,7 @@ kf::ui::Menu MainComponent::appMenu()
     {
         browserShown = true;
         browser.setVisible (true);
-        browser->showTab (Browser::Tab::Audio);
+        browser.showTab (Browser::Tab::Audio);
         resized();
     }, cmd (",")));
     // Scanning is in the Plug-in Manager; one place for it, one menu item (0069).
@@ -88,9 +88,9 @@ kf::ui::Menu MainComponent::appMenu()
 }
 
 // JUCE's menu bar asks for a menu by its place: Kalibre's own, made JUCE's (layer 3).
-PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&) { return uikf::toJuce (menuFor (index)); }
+PopupMenu MainView::getMenuForIndex (int index, const juce::String&) { return uikf::toJuce (menuFor (index)); }
 
-kf::ui::Menu MainComponent::menuFor (int index)
+kf::ui::Menu MainView::menuFor (int index)
 {
     kf::ui::Menu m;
     auto& p = c.project;
@@ -517,7 +517,7 @@ kf::ui::Menu MainComponent::menuFor (int index)
             }
             m.addItem (item ("Shade the Scale in the Piano Roll", [this] { c.apply ("Scale Shading", [] (Project& pr) { pr.scale.highlight = ! pr.scale.highlight; }); }, {}, true, p.scale.highlight));
             m.addItem (item ("Follow Playback", [this] { c.followPlayback = ! c.followPlayback; c.viewChanged(); }, {}, true, c.followPlayback));
-            m.addItem (item ("Zoom to Fit", [this] { arrange->zoomToFit(); }, "F"));
+            m.addItem (item ("Zoom to Fit", [this] { arrange.zoomToFit(); }, "F"));
             m.addSeparator();
             // Workspaces (decision 0045): the window's layout, by name.
             kf::ui::Menu spaces, remove;

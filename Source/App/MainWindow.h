@@ -20,6 +20,8 @@ public:
         setUsingNativeTitleBar (true);
         content = new MainComponent (c);
         setContentOwned (content, true);
+        // The song's name, and Edited, in its title bar.
+        view().onTitle = [this] (const kf::String& t) { setName (toJuce (t)); };
         setResizable (true, true);
         // The smallest the window goes: the transport and a track still fit.
         setResizeLimits (900, 560, 10000, 10000);
@@ -28,7 +30,7 @@ public:
         useMenuBar();
         setVisible (true);
         Component::SafePointer<MainComponent> safe (content);
-        if (askFirstRun) MessageManager::callAsync ([safe] { if (safe) safe->firstRun(); });
+        if (askFirstRun) MessageManager::callAsync ([safe] { if (safe) safe->get().firstRun(); });
     }
 
     ~MainWindow() override
@@ -39,7 +41,7 @@ public:
        #endif
     }
 
-    // The Mac's menu bar: Kalibre's menus (MainComponent::menuFor), shown by the Mac
+    // The Mac's menu bar: Kalibre's menus (MainView::menuFor), shown by the Mac
     // itself with KALIBRE_OWN_MENUS=on (0197, layer 3), otherwise by JUCE's.
     void useMenuBar()
     {
@@ -47,19 +49,19 @@ public:
         if (uikf::ownMenus())
         {
             uikf::MacMenuBar bar;
-            bar.names = [c = content]
+            bar.names = [c = &view()]
             {
                 std::vector<kf::String> names;
                 for (auto& n : c->getMenuBarNames()) names.push_back (own (n));
                 return names;
             };
-            bar.menu = [c = content] (int index) { return c->menuFor (index); };
-            bar.app = content->appMenu();
+            bar.menu = [c = &view()] (int index) { return c->menuFor (index); };
+            bar.app = view().appMenu();
             uikf::setMacMenuBar (&bar);
             return;
         }
-        extraAppMenu = uikf::toJuce (content->appMenu());
-        MenuBarModel::setMacMainMenu (content, &extraAppMenu);
+        extraAppMenu = uikf::toJuce (view().appMenu());
+        MenuBarModel::setMacMainMenu (&view(), &extraAppMenu);
        #endif
     }
 
@@ -69,7 +71,8 @@ public:
     // Kalibre's own: its shortcuts work without a click first (found in the UAT: ⇧⌘E did nothing).
     bool keyPressed (const KeyPress& k) override { return content != nullptr && content->keyPressed (k); }
 
-    MainComponent* content = nullptr;
+    MainComponent* content = nullptr;   // the view's carrier
+    MainView& view() { return content->get(); }
     PopupMenu extraAppMenu;
 };
 

@@ -132,10 +132,10 @@ TEST ("top bar: with tempo changes its label 'Tempo (changes)' fits its box, not
         c.project = Project();
         MainComponent w (c);
         w.setSize (1440, 900);
-        CHECK (w.topBar().tempoLabelFits());
+        CHECK (w->topBar().tempoLabelFits());
         c.apply ("Tempo", [] (Project& p) { p.tempo.setTempoAt (PPQ * 32, 90.0); });
         MessageManager::getInstance()->runDispatchLoopUntil (100);
-        CHECK (w.topBar().tempoLabelFits());
+        CHECK (w->topBar().tempoLabelFits());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -782,10 +782,10 @@ TEST ("themes: choosing one says so without an Undo beside it, which would undo 
         c.project = Project();
         MainComponent w (c);
         w.setSize (1440, 900);
-        w.setTheme (4);
+        w->setTheme (4);
         CHECK (c.message.startsWith ("Theme: "));
         CHECK (! c.messageCanUndo);
-        w.setTheme (0);
+        w->setTheme (0);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

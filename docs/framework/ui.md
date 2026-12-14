@@ -166,6 +166,17 @@ Layer 2 gives the views their own kind (`kf::ui`):
   (0110). Sideways swipes over the rack are watched over a view
   (`watchSidewaysSwipes (kf::ui::View&, ...)`, whatever carries it on screen
   at the time).
+- The main window's frame (layer 2, `Source/App/MainComponent.*`, 0002):
+  `MainView` is a view of Kalibre's own holding the top bar, the
+  transport, the arrangement, the lower zone and the browser as its own
+  children; it draws the divider and the browser's edge, follows their
+  drags, takes the window's keys (step input's numbers, then `Keys`), and
+  says the song's name and Edited through `onTitle`. On Windows and Linux
+  JUCE's menu bar sits in it in a `uikf::Foreign` until stage 6.
+  `MainComponent` is its JUCE carrier, which is also what carries drags
+  within the window JUCE's way (`DragAndDropContainer`) and where
+  questions are asked (`ui::setHost`); `MainWindow` holds it until layer 7.
+  The activity watch (0091) is still JUCE's global mouse listener.
 - The toolbox (layer 2, `Source/App/ToolPicker.*`, 0092): `ToolBox` is a
   view of Kalibre's own (its tools' icons drawn with a `Pen`, the pointer
   lighting one, Esc closing it, `closeWindow` closing what it's in), shown
@@ -678,6 +689,15 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026: layer 2 done: the main window's frame is Kalibre's own
+  view (`MainView`), carried by `MainComponent` (JUCE's, a
+  `DragAndDropContainer`) until layer 7 (an app test, failing first; the
+  tests reach the view with `->`, API moves). Every view Kalibre draws is
+  now its own: what's left of layer 2's count is the plug-ins' own windows
+  and their pictures, JSFX's and the Lua tools' graphics and the theme's
+  LookAndFeel (until stage 6), and the window's own parts layer 7 takes
+  (the clip drag, the activity watch, the menu bar on Windows and Linux).
+  JUCE's window side: 662 uses.
 - 14 December 2026: layer 2: the toolbox's box is Kalibre's own view, in
   JUCE's small window until layer 7 (an app test, failing first). Found by
   its pictures: `Pen::pathOf` joined a path's next piece onto a closed

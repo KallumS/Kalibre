@@ -199,12 +199,12 @@ TEST ("battle pass: seven left clicks in a row on the Making Music timer open it
         c.project = Project();
         MainComponent w (c);
         w.setSize (1440, 900);
-        w.startBattlePass (0);
-        CHECK (w.battlePass != nullptr);
-        if (w.battlePass)
+        w->startBattlePass (0);
+        CHECK (w->battlePass != nullptr);
+        if (w->battlePass)
         {
-            CHECK (! w.battlePass->isShown());
-            auto& timer = w.topBar().timerReadout();
+            CHECK (! w->battlePass->isShown());
+            auto& timer = w->topBar().timerReadout();
             auto click = [&]
             {
                 kf::ui::Mouse e;
@@ -213,12 +213,12 @@ TEST ("battle pass: seven left clicks in a row on the Making Music timer open it
                 timer.mouseDown (e);
             };
             for (int i = 0; i < 6; ++i) click();
-            CHECK (! w.battlePass->isShown());
+            CHECK (! w->battlePass->isShown());
             click();
-            CHECK (w.battlePass->isShown());
-            if (auto* win = w.battlePass->window()) CHECK_EQ (win->getName(), String ("DAW Battle Pass"));
-            w.battlePass->hide();
-            CHECK (! w.battlePass->isShown());
+            CHECK (w->battlePass->isShown());
+            if (auto* win = w->battlePass->window()) CHECK_EQ (win->getName(), String ("DAW Battle Pass"));
+            w->battlePass->hide();
+            CHECK (! w->battlePass->isShown());
         }
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);

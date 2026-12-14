@@ -136,7 +136,7 @@ TEST ("themes: View > Themes sets every colour and the window's look, and draws 
         MainComponent w (c);
         w.setSize (1200, 800);
         const auto light = [] { for (int i = 0; i < (int) theme::palettes().size(); ++i) if (theme::palettes()[(size_t) i].light) return i; return 0; }();
-        w.setTheme (light);
+        w->setTheme (light);
         CHECK_EQ (theme::currentPalette(), light);
         CHECK (theme::ground == theme::palettes()[(size_t) light].ground);
         CHECK (theme::text == theme::palettes()[(size_t) light].text);
@@ -144,7 +144,7 @@ TEST ("themes: View > Themes sets every colour and the window's look, and draws 
         CHECK (look.findColour (PopupMenu::backgroundColourId) == theme::raised);
         CHECK (theme::luminance (theme::ground) > theme::luminance (theme::text));   // dark words on a light ground
         // The View menu lists them, the one in use ticked.
-        const auto view = w.getMenuForIndex (5, "View");
+        const auto view = w->getMenuForIndex (5, "View");
         PopupMenu::MenuItemIterator it (view);
         const PopupMenu* themes = nullptr;
         while (it.next()) if (it.getItem().text == "Themes") themes = it.getItem().subMenu.get();
@@ -156,7 +156,7 @@ TEST ("themes: View > Themes sets every colour and the window's look, and draws 
             CHECK_EQ (count, (int) theme::palettes().size());
             CHECK_EQ (ticked, light);
         }
-        w.setTheme (0);
+        w->setTheme (0);
         CHECK (theme::ground == Colour (0xff23272E));
         CHECK (look.findColour (ResizableWindow::backgroundColourId) == Colour (0xff23272E));
     }
@@ -177,7 +177,7 @@ TEST ("window: lays out at its smallest and at 200% text without anything off th
         for (float scale : { 1.0f, 2.0f })
             for (auto size : { Rectangle<int> (900, 560), Rectangle<int> (1440, 900) })
             {
-                w.setTextSize (scale);
+                w->setTextSize (scale);
                 w.setBounds (size);
                 std::function<void (Component&)> walk = [&] (Component& comp)
                 {
@@ -198,7 +198,7 @@ TEST ("window: lays out at its smallest and at 200% text without anything off th
                 };
                 walk (w);
             }
-        w.setTextSize (1.0f);
+        w->setTextSize (1.0f);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -215,10 +215,10 @@ TEST ("window: the menus are all there")
     Engine engine (plugins);
     Controller c (engine);
     MainComponent w (c);
-    const auto names = w.getMenuBarNames();
+    const auto names = w->getMenuBarNames();
     CHECK (names.contains ("File") && names.contains ("Edit") && names.contains ("Track") && names.contains ("Transport")
            && names.contains ("Automation") && names.contains ("View") && names.contains ("Scripts"));
-    for (int i = 0; i < names.size(); ++i) CHECK (w.getMenuForIndex (i, names[i]).getNumItems() > 0);
+    for (int i = 0; i < names.size(); ++i) CHECK (w->getMenuForIndex (i, names[i]).getNumItems() > 0);
 }
 
 TEST ("window: a key can be given to another command, the menus say so, and a workspace brings a layout back")
@@ -245,14 +245,14 @@ TEST ("window: a key can be given to another command, the menus say so, and a wo
 
         // A workspace: the meters at 200 points high, then something else, then back.
         c.zoneTab = ZoneTab::Meters;
-        window.lowerHeight = 200;
-        CHECK (window.saveWorkspace ("Test Space"));
+        window->lowerHeight = 200;
+        CHECK (window->saveWorkspace ("Test Space"));
         c.zoneTab = ZoneTab::Editor;
-        window.lowerHeight = 400;
-        CHECK (window.loadWorkspace (window.workspacesFolder().getChildFile ("Test Space.json")));
+        window->lowerHeight = 400;
+        CHECK (window->loadWorkspace (window->workspacesFolder().getChildFile ("Test Space.json")));
         CHECK (c.zoneTab == ZoneTab::Meters);
-        CHECK_EQ (window.lowerHeight, 200);
-        window.workspacesFolder().getChildFile ("Test Space.json").deleteFile();
+        CHECK_EQ (window->lowerHeight, 200);
+        window->workspacesFolder().getChildFile ("Test Space.json").deleteFile();
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -284,36 +284,36 @@ TEST ("browser: dragged narrower than its smallest it shuts, leaving a bar at th
         Controller c (engine);
         MainComponent w (c);
         w.setSize (1440, 900);
-        w.browserWidth = 320;
-        w.showBrowser (Browser::Tab::Plugins);
-        auto handle = w.browserHandle();
+        w->browserWidth = 320;
+        w->showBrowser (Browser::Tab::Plugins);
+        auto handle = w->browserHandle();
         CHECK (! handle.isEmpty());
         // Narrower: it stops at its smallest.
         dragBy (w, handle.getCentre(), -100);
-        CHECK (w.browserShown);
-        CHECK_EQ (w.browserBounds().getWidth(), theme::px (240));
+        CHECK (w->browserShown);
+        CHECK_EQ (w->browserBounds().getWidth(), theme::px (240));
         // Past that, it shuts: a thin bar at the window's left edge is left.
-        handle = w.browserHandle();
+        handle = w->browserHandle();
         dragBy (w, handle.getCentre(), -200);
-        CHECK (! w.browserShown);
-        handle = w.browserHandle();
+        CHECK (! w->browserShown);
+        handle = w->browserHandle();
         CHECK_EQ (handle.getX(), 0);
         CHECK (handle.getWidth() > 0 && handle.getWidth() <= theme::px (8));
         CHECK (handle.getHeight() > 300);
         // Dragging the bar opens it, as wide as the drag.
         dragBy (w, handle.getCentre(), 330);
-        CHECK (w.browserShown);
-        CHECK (std::abs (w.browserBounds().getWidth() - 330) <= theme::px (8));
+        CHECK (w->browserShown);
+        CHECK (std::abs (w->browserBounds().getWidth() - 330) <= theme::px (8));
         // Shut with the key, then a click on the bar opens it as wide as it was.
-        w.hideBrowser();
-        CHECK (! w.browserShown);
-        handle = w.browserHandle();
+        w->hideBrowser();
+        CHECK (! w->browserShown);
+        handle = w->browserHandle();
         w.mouseDown (mouseAt (w, handle.getCentre(), handle.getCentre(), false));
         w.mouseUp (mouseAt (w, handle.getCentre(), handle.getCentre(), false));
-        CHECK (w.browserShown);
-        CHECK (std::abs (w.browserBounds().getWidth() - 330) <= theme::px (8));
-        w.hideBrowser();   // as it was: the window saves it for the next one
-        w.browserWidth = 320;
+        CHECK (w->browserShown);
+        CHECK (std::abs (w->browserBounds().getWidth() - 330) <= theme::px (8));
+        w->hideBrowser();   // as it was: the window saves it for the next one
+        w->browserWidth = 320;
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -338,39 +338,39 @@ TEST ("lower zone: dragged lower than its smallest it shuts, leaving a bar at th
         Controller c (engine);
         MainComponent w (c);
         w.setSize (1440, 900);
-        w.lowerHeight = 320;
-        w.showLowerZone();
-        auto handle = w.lowerHandle();
+        w->lowerHeight = 320;
+        w->showLowerZone();
+        auto handle = w->lowerHandle();
         CHECK (! handle.isEmpty());
         // Lower: it stops at its smallest.
         dragUpBy (w, handle.getCentre(), -250);
-        CHECK (w.lowerShown);
-        CHECK_EQ (w.lowerBounds().getHeight(), theme::px (120));
+        CHECK (w->lowerShown);
+        CHECK_EQ (w->lowerBounds().getHeight(), theme::px (120));
         // Past that, it shuts: a thin bar along the bottom is left, and the tracks take the room.
-        handle = w.lowerHandle();
+        handle = w->lowerHandle();
         dragUpBy (w, handle.getCentre(), -100);
-        CHECK (! w.lowerShown);
-        handle = w.lowerHandle();
-        CHECK_EQ (handle.getBottom(), w.transportBounds().getY());   // just above the transport (0095)
+        CHECK (! w->lowerShown);
+        handle = w->lowerHandle();
+        CHECK_EQ (handle.getBottom(), w->transportBounds().getY());   // just above the transport (0095)
         CHECK (handle.getHeight() > 0 && handle.getHeight() <= theme::px (8));
         CHECK (handle.getWidth() > 600);
         // Dragging the bar up opens it, as tall as the drag.
         dragUpBy (w, handle.getCentre(), 300);
-        CHECK (w.lowerShown);
-        CHECK (std::abs (w.lowerBounds().getHeight() - 300) <= theme::px (8));
+        CHECK (w->lowerShown);
+        CHECK (std::abs (w->lowerBounds().getHeight() - 300) <= theme::px (8));
         // Shut again; a click on the bar opens it as tall as it was.
-        w.hideLowerZone();
-        handle = w.lowerHandle();
+        w->hideLowerZone();
+        handle = w->lowerHandle();
         w.mouseDown (mouseAt (w, handle.getCentre(), handle.getCentre(), false));
         w.mouseUp (mouseAt (w, handle.getCentre(), handle.getCentre(), false));
-        CHECK (w.lowerShown);
-        CHECK (std::abs (w.lowerBounds().getHeight() - 300) <= theme::px (8));
+        CHECK (w->lowerShown);
+        CHECK (std::abs (w->lowerBounds().getHeight() - 300) <= theme::px (8));
         // Shut, a tab asked for (the Mixer's key) opens it on that tab.
-        w.hideLowerZone();
+        w->hideLowerZone();
         w.keyPressed (KeyPress ('x'));
-        CHECK (w.lowerShown);
+        CHECK (w->lowerShown);
         CHECK (c.zoneTab == ZoneTab::Mixer);
-        w.lowerHeight = 320;
+        w->lowerHeight = 320;
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -387,23 +387,23 @@ TEST ("lower zone and browser: a double-click on their dots opens them at their 
         w.setSize (1440, 900);
         auto doubleClick = [&w] (Point<int> p) { w.mouseDoubleClick (mouseAt (w, p, p, false)); };
         // Shut, from the bar along the bottom.
-        w.lowerHeight = 200;
-        w.hideLowerZone();
-        doubleClick (w.lowerHandle().getCentre());
-        CHECK (w.lowerShown);
-        CHECK_EQ (w.lowerBounds().getHeight(), MainComponent::defaultLowerHeight);
+        w->lowerHeight = 200;
+        w->hideLowerZone();
+        doubleClick (w->lowerHandle().getCentre());
+        CHECK (w->lowerShown);
+        CHECK_EQ (w->lowerBounds().getHeight(), MainView::defaultLowerHeight);
         // Open but tall: back to its first height.
-        w.lowerHeight = 520;
-        w.resized();
-        doubleClick (w.lowerHandle().getCentre());
-        CHECK_EQ (w.lowerBounds().getHeight(), MainComponent::defaultLowerHeight);
+        w->lowerHeight = 520;
+        w->resized();
+        doubleClick (w->lowerHandle().getCentre());
+        CHECK_EQ (w->lowerBounds().getHeight(), MainView::defaultLowerHeight);
         // The browser, shut, from its bar at the left.
-        w.browserWidth = 500;
-        w.hideBrowser();
-        doubleClick (w.browserHandle().getCentre());
-        CHECK (w.browserShown);
-        CHECK_EQ (w.browserBounds().getWidth(), MainComponent::defaultBrowserWidth);
-        w.hideBrowser();   // as it was: the window saves it for the next one
+        w->browserWidth = 500;
+        w->hideBrowser();
+        doubleClick (w->browserHandle().getCentre());
+        CHECK (w->browserShown);
+        CHECK_EQ (w->browserBounds().getWidth(), MainView::defaultBrowserWidth);
+        w->hideBrowser();   // as it was: the window saves it for the next one
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -424,7 +424,7 @@ TEST ("transport: Go to End goes to where the last clip ends; Stop stops and goe
         c.refresh();
         MainComponent w (c);
         w.setSize (1440, 900);
-        auto& t = w.transportBar();
+        auto& t = w->transportBar();
         CHECK (t.start.getRight() < t.end.getX());
         CHECK (t.end.getRight() < t.stopButton.getX());
         CHECK (t.stopButton.getRight() < t.playButton.getX());
@@ -465,14 +465,14 @@ TEST ("transport: Go to Start, Play, Record, Loop, Punch, Click and Count-in sit
         c.project = Project();
         MainComponent w (c);
         w.setSize (1440, 900);
-        w.lowerHeight = 320;
-        w.showLowerZone();
-        const auto bar = w.transportBounds();
+        w->lowerHeight = 320;
+        w->showLowerZone();
+        const auto bar = w->transportBounds();
         CHECK_EQ (bar.getBottom(), w.getHeight());
         CHECK_EQ (bar.getX(), 0);
         CHECK_EQ (bar.getWidth(), w.getWidth());
-        CHECK (w.lowerBounds().getBottom() <= bar.getY());
-        auto& t = w.transportBar();
+        CHECK (w->lowerBounds().getBottom() <= bar.getY());
+        auto& t = w->transportBar();
         // Centred: as much room either side.
         const int left = t.start.getX(), right = t.getWidth() - t.countIn.getRight();
         CHECK (std::abs (left - right) <= 2);
@@ -490,10 +490,10 @@ TEST ("transport: Go to Start, Play, Record, Loop, Punch, Click and Count-in sit
         CHECK (std::abs (t.start.getX() - (t.getWidth() - t.click.getRight())) <= 2);
         c.hiddenInTopBar.clear();
         // Shut, the lower zone's bar sits just above it.
-        w.hideLowerZone();
-        CHECK_EQ (w.lowerHandle().getBottom(), bar.getY());
-        w.lowerHeight = 320;
-        w.showLowerZone();
+        w->hideLowerZone();
+        CHECK_EQ (w->lowerHandle().getBottom(), bar.getY());
+        w->lowerHeight = 320;
+        w->showLowerZone();
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -509,7 +509,7 @@ TEST ("export: Export the Mix asks first, with Record the Tail and Export the Se
         c.project = Project();
         MainComponent w (c);
         w.setSize (1440, 900);
-        w.exportAudio (false);
+        w->exportAudio (false);
         auto* asked = uikf::askedIn (w);
         CHECK (asked != nullptr);
         if (asked)
@@ -539,8 +539,8 @@ TEST ("export: File > Export... is one item; its window holds every export, each
         MainComponent w (c);
         w.setSize (1440, 900);
         // The File menu has Export... and no other export of its own.
-        const auto bar = w.getMenuBarNames();
-        const auto file = w.getMenuForIndex (bar.indexOf ("File"), "File");
+        const auto bar = w->getMenuBarNames();
+        const auto file = w->getMenuForIndex (bar.indexOf ("File"), "File");
         StringArray items;
         for (PopupMenu::MenuItemIterator it (file); it.next();) items.add (it.getItem().text);
         CHECK (items.contains (ui::u8 ("Export\xe2\x80\xa6")));
@@ -551,7 +551,7 @@ TEST ("export: File > Export... is one item; its window holds every export, each
         CHECK (items.contains (ui::u8 ("Import\xe2\x80\xa6")));   // the imports have a window of their own too (0189)
 
         auto asked = [&w] { return uikf::askedIn (w); };
-        w.exportChoices();
+        w->exportChoices();
         auto* x = asked();
         CHECK (x != nullptr);
         if (x == nullptr) return;
@@ -616,8 +616,8 @@ TEST ("import: File > Import... is one item; its window holds every import, DAWp
         c.project = Project();
         MainComponent w (c);
         w.setSize (1440, 900);
-        const auto bar = w.getMenuBarNames();
-        const auto file = w.getMenuForIndex (bar.indexOf ("File"), "File");
+        const auto bar = w->getMenuBarNames();
+        const auto file = w->getMenuForIndex (bar.indexOf ("File"), "File");
         StringArray items;
         for (PopupMenu::MenuItemIterator it (file); it.next();) items.add (it.getItem().text);
         CHECK (items.contains (ui::u8 ("Import\xe2\x80\xa6")));
@@ -627,7 +627,7 @@ TEST ("import: File > Import... is one item; its window holds every import, DAWp
         CHECK (items.contains ("Remove the Video"));   // not an import: it stays
 
         auto asked = [&w] { return uikf::askedIn (w); };
-        w.importChoices();
+        w->importChoices();
         auto* x = asked();
         CHECK (x != nullptr);
         if (x == nullptr) return;
@@ -697,11 +697,11 @@ TEST ("lower zone: the clip launcher is gone; a workspace saved showing it opens
         o->setProperty ("zoneTab", 3);
         f.replaceWithText (JSON::toString (var (o.get())));
         c.zoneTab = ZoneTab::Mixer;
-        CHECK (w.loadWorkspace (f));
+        CHECK (w->loadWorkspace (f));
         CHECK (c.zoneTab == ZoneTab::Devices);
         o->setProperty ("zoneTab", 4);   // the meters, as numbered before
         f.replaceWithText (JSON::toString (var (o.get())));
-        CHECK (w.loadWorkspace (f));
+        CHECK (w->loadWorkspace (f));
         CHECK (c.zoneTab == ZoneTab::Meters);
         f.deleteFile();
     }
@@ -735,7 +735,7 @@ TEST ("window: the keys are under Help and the studio in the File menu, each a w
         c.project = Project();
         MainComponent w (c);
         w.setSize (1440, 900);
-        w.showBrowser (Browser::Tab::Plugins);
+        w->showBrowser (Browser::Tab::Plugins);
         // The browser has Plug-ins, Presets, Sounds and Audio; no Keys, no Studio.
         std::function<void (Component&, StringArray&)> buttons = [&] (Component& comp, StringArray& found)
         {
@@ -743,7 +743,7 @@ TEST ("window: the keys are under Help and the studio in the File menu, each a w
             for (auto* ch : comp.getChildren()) buttons (*ch, found);
         };
         StringArray inBrowser;
-        buttons (*uikf::componentOf (w.browserPanel()), inBrowser);
+        buttons (*uikf::componentOf (w->browserPanel()), inBrowser);
         CHECK (inBrowser.contains ("Plug-ins") && inBrowser.contains ("Presets") && inBrowser.contains ("Sounds") && inBrowser.contains ("Audio"));
         CHECK (! inBrowser.contains ("Keys"));
         CHECK (! inBrowser.contains ("Studio"));
@@ -754,8 +754,8 @@ TEST ("window: the keys are under Help and the studio in the File menu, each a w
             for (PopupMenu::MenuItemIterator it (m); it.next();) s.add (it.getItem().text);
             return s;
         };
-        const auto bar = w.getMenuBarNames();
-        const auto file = w.getMenuForIndex (bar.indexOf ("File"), "File");
+        const auto bar = w->getMenuBarNames();
+        const auto file = w->getMenuForIndex (bar.indexOf ("File"), "File");
         const PopupMenu* studio = nullptr;
         for (PopupMenu::MenuItemIterator it (file); it.next();)
             if (it.getItem().text == "Studio") studio = it.getItem().subMenu.get();
@@ -766,16 +766,16 @@ TEST ("window: the keys are under Help and the studio in the File menu, each a w
             CHECK (items.contains (ui::u8 ("Sync and Control Surfaces\xe2\x80\xa6")));
             CHECK (items.contains (ui::u8 ("AI Agents\xe2\x80\xa6")));
         }
-        CHECK (names (w.getMenuForIndex (bar.indexOf ("Help"), "Help")).contains (ui::u8 ("Keys\xe2\x80\xa6")));
+        CHECK (names (w->getMenuForIndex (bar.indexOf ("Help"), "Help")).contains (ui::u8 ("Keys\xe2\x80\xa6")));
         // Not in the Kalibre menu as well: one place each.
-        const auto app = names (uikf::toJuce (w.appMenu()));
+        const auto app = names (uikf::toJuce (w->appMenu()));
         CHECK (! app.contains (ui::u8 ("AI Agents\xe2\x80\xa6")));
         CHECK (! app.contains (ui::u8 ("Sync and Control Surfaces\xe2\x80\xa6")));
         // Each opens a window of its own.
-        auto& keys = w.showKeys();
+        auto& keys = w->showKeys();
         CHECK (keys.isVisible());
         CHECK (keys.getName() == "Keys");
-        auto& st = w.showStudio();
+        auto& st = w->showStudio();
         CHECK (st.isVisible());
         CHECK (st.getName() == "Studio");
         keys.setVisible (false);
@@ -830,8 +830,8 @@ TEST ("browser: plug-ins under MIDI Effects, Instruments and Audio Effects; righ
         plugins.known().addType (describe ("Beta Comp", false));
         MainComponent w (c);
         w.setSize (1440, 900);
-        w.showBrowser (Browser::Tab::Plugins);
-        Browser* browser = &w.browserPanel();
+        w->showBrowser (Browser::Tab::Plugins);
+        Browser* browser = &w->browserPanel();
         CHECK (browser != nullptr);
         if (! browser) return;
         auto* model = browser->pluginList().getListBoxModel();
@@ -968,12 +968,12 @@ TEST ("window: View > Text Size offers 50%, 75%, 90%, 100%, 110%, 125%, 150% and
         c.refresh();
         MainComponent w (c);
         // The View menu's Text Size lists them in order.
-        const auto names = w.getMenuBarNames();
+        const auto names = w->getMenuBarNames();
         StringArray sizes;
         for (int i = 0; i < names.size(); ++i)
             if (names[i] == "View")
             {
-                const auto view = w.getMenuForIndex (i, names[i]);   // kept: the iterator holds on to it
+                const auto view = w->getMenuForIndex (i, names[i]);   // kept: the iterator holds on to it
                 for (PopupMenu::MenuItemIterator it (view); it.next();)
                     if (it.getItem().text == "Text Size" && it.getItem().subMenu)
                         for (PopupMenu::MenuItemIterator s (*it.getItem().subMenu); s.next();) sizes.add (s.getItem().text);
@@ -983,7 +983,7 @@ TEST ("window: View > Text Size offers 50%, 75%, 90%, 100%, 110%, 125%, 150% and
         for (float scale : { 0.5f, 0.75f, 0.9f, 1.1f })
             for (auto size : { Rectangle<int> (900, 560), Rectangle<int> (1440, 900) })
             {
-                w.setTextSize (scale);
+                w->setTextSize (scale);
                 CHECK (std::abs (theme::scale() - scale) < 0.001f);
                 w.setBounds (size);
                 std::function<void (Component&)> walk = [&] (Component& comp)
@@ -1007,16 +1007,16 @@ TEST ("window: View > Text Size offers 50%, 75%, 90%, 100%, 110%, 125%, 150% and
             }
         // Bigger and Smaller (Command-= and Command--) go to the next size along.
         auto press = [&c] (const String& id) { for (auto& k : c.keys.all()) if (k.id == id && k.run) k.run(); };
-        w.setTextSize (1.0f);
+        w->setTextSize (1.0f);
         press ("bigger");
         CHECK (std::abs (theme::scale() - 1.1f) < 0.001f);
         press ("smaller");
         press ("smaller");
         CHECK (std::abs (theme::scale() - 0.9f) < 0.001f);
-        w.setTextSize (0.5f);
+        w->setTextSize (0.5f);
         press ("smaller");
         CHECK (std::abs (theme::scale() - 0.5f) < 0.001f);   // the smallest stays
-        w.setTextSize (1.0f);
+        w->setTextSize (1.0f);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -1029,13 +1029,67 @@ TEST ("window: Kalibre is numbered by its build (Build 372, CI's run number, 015
     Controller c (engine);
     MainComponent w (c);
    #if ! JUCE_MAC
-    const auto app = w.getMenuForIndex (7, "Help");   // Windows and Linux keep it in Help (0139)
+    const auto app = w->getMenuForIndex (7, "Help");   // Windows and Linux keep it in Help (0139)
    #else
-    const auto app = uikf::toJuce (w.appMenu());
+    const auto app = uikf::toJuce (w->appMenu());
    #endif
     PopupMenu::MenuItemIterator it (app);
     CHECK (it.next());
     CHECK_EQ (it.getItem().text, String ("About Kalibre"));
-    CHECK (MainComponent::aboutText().startsWith (String (KALIBRE_VERSION)));
-    CHECK (! MainComponent::aboutText().contains ("Version"));
+    CHECK (MainView::aboutText().startsWith (String (KALIBRE_VERSION)));
+    CHECK (! MainView::aboutText().contains ("Version"));
+}
+
+TEST ("window (0197, layer 2): the main window's frame is Kalibre's own view, and everything in it; only the menu bar on Windows and Linux is JUCE's, in it")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = demo::song();
+        c.refresh();
+        MainComponent w (c);
+        w.setSize (1440, 900);
+        MainView& view = w.get();
+        CHECK (uikf::componentOf (view) == &w);
+        CHECK_EQ (view.getWidth(), 1440);
+        // Its parts are its own children: the top bar, the transport, the arrangement, the lower zone, the browser.
+        for (kf::ui::View* part : { (kf::ui::View*) &view.topBar(), (kf::ui::View*) &view.transportBar(), (kf::ui::View*) &view.browserPanel() })
+            CHECK (part->parent() == &view);
+        CHECK_EQ (view.title(), kf::String ("Kalibre"));
+        // Every JUCE component under it is a carrier of a view of Kalibre's own, but the menu bar's.
+        int foreign = 0, menuBars = 0;
+        std::function<void (Component&)> walk = [&] (Component& comp)
+        {
+            for (auto* child : comp.getChildren())
+            {
+                if (dynamic_cast<MenuBarComponent*> (child) != nullptr) { ++menuBars; continue; }
+                if (dynamic_cast<uikf::JuceView*> (child) == nullptr) ++foreign;
+                walk (*child);
+            }
+        };
+        walk (w);
+        CHECK_EQ (foreign, 0);
+       #if JUCE_MAC
+        CHECK_EQ (menuBars, 0);
+       #else
+        CHECK_EQ (menuBars, 1);
+       #endif
+        // Its handles still work as the musician's: a click on the shut browser's bar opens it.
+        view.hideBrowser();
+        CHECK (! view.browserShown);
+        const auto handle = view.browserHandle().getCentre();
+        kf::ui::Mouse m;
+        m.position = { (float) handle.x, (float) handle.y };
+        m.downPosition = m.position;
+        view.mouseDown (m);
+        view.mouseUp (m);
+        CHECK (view.browserShown);
+        // And its keys are Kalibre's: B shows or hides the browser.
+        CHECK (view.keyPressed (kf::ui::Key ('B', kf::ui::Modifiers { kf::ui::Modifiers::command }, 'b')));
+        CHECK (! view.browserShown);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

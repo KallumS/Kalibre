@@ -220,13 +220,13 @@ int main (int argc, char** argv)
         c.showTempoLane = false;
         c.refresh();
         MainComponent window (c);
-        window.setTextSize (1.0f);
+        window->setTextSize (1.0f);
         window.setSize (1440, 900);
         c.say ("This is the message line: what just happened, with Undo; then what is chosen, or what the pointer is over.", false, true);
 
         auto shoot = [&] (const String& name)
         {
-            window.resized();
+            window->resized();
             MessageManager::getInstance()->runDispatchLoopUntil (50);
             auto image = window.createComponentSnapshot (window.getLocalBounds(), true, scale);
             PNGImageFormat png;
@@ -239,7 +239,7 @@ int main (int argc, char** argv)
         // A part of the window, for the homepage's smaller pictures.
         auto shootArea = [&] (const String& name, Rectangle<int> area)
         {
-            window.resized();
+            window->resized();
             MessageManager::getInstance()->runDispatchLoopUntil (50);
             auto image = window.createComponentSnapshot (area.getIntersection (window.getLocalBounds()), true, scale);
             PNGImageFormat png;
@@ -265,11 +265,11 @@ int main (int argc, char** argv)
             sg.fillAll (Colour (0xff111419));
             for (int i = 0; i < n; ++i)
             {
-                window.setTheme (i);
+                window->setTheme (i);
                 MessageManager::getInstance()->runDispatchLoopUntil (50);
                 const String name (theme::palettes()[(size_t) i].name);
                 shoot ("theme-" + String (i) + "-" + name.toLowerCase().replace (" ", "-"));
-                window.resized();
+                window->resized();
                 const auto image = window.createComponentSnapshot (window.getLocalBounds(), true, 1.0f);
                 const int x = (i % 2) * cellW, y = (i / 2) * cellH;
                 sg.setColour (Colour (0xffDDE1E7));
@@ -284,7 +284,7 @@ int main (int argc, char** argv)
             png.writeImageToStream (sheet, st);
             std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
         }
-        window.setTheme (0);
+        window->setTheme (0);
         shoot ("2-piano-roll");
         // Ideas from the orchestral DAW (decisions 0157-0161): chord tones on notes, notes coloured by
         // velocity and by pitch, a viola's range dimmed, a run, chords typed on the harmony
@@ -328,7 +328,7 @@ int main (int argc, char** argv)
             c.showChordTones = true;
             c.noteColours = Controller::NoteColours::Velocity;
             c.cc1AsDynamics = true;
-            window.lowerHeight = 460;
+            window->lowerHeight = 460;
             c.viewChanged();
             shoot ("58-chord-tones-velocity-range-run");
             c.noteColours = Controller::NoteColours::Pitch;
@@ -406,7 +406,7 @@ int main (int argc, char** argv)
                 c.refresh();
             }
             c.cc1AsDynamics = false;
-            window.lowerHeight = 320;
+            window->lowerHeight = 320;
             edit::removeTrack (c.project, fl);
             edit::removeTrack (c.project, va);
             c.project.chords.clear();
@@ -459,7 +459,7 @@ int main (int argc, char** argv)
                 if (t.holdsClips() && armed.size() < 4) armed.push_back (t.id);
             for (size_t i = 0; i < armed.size(); ++i) { auto* t = c.project.track (armed[i]); t->armed = true; t->armFor = ways[i]; }
             c.refresh();
-            window.resized();
+            window->resized();
             MessageManager::getInstance()->runDispatchLoopUntil (50);
             Rectangle<int> headers;
             std::function<void (Component&)> find = [&] (Component& comp)
@@ -538,7 +538,7 @@ int main (int argc, char** argv)
             c.refresh();
             c.selectClip (vc);
             c.autoCc();
-            window.lowerHeight = 440;
+            window->lowerHeight = 440;
             c.editor = EditorKind::PianoRoll;
             c.zoneTab = ZoneTab::Editor;
             c.viewChanged();
@@ -546,7 +546,7 @@ int main (int argc, char** argv)
             c.editor = EditorKind::Notation;
             c.viewChanged();
             shoot ("20-auto-cc-notation");
-            window.lowerHeight = 320;
+            window->lowerHeight = 320;
             edit::removeTrack (c.project, vt);
             c.refresh();
         }
@@ -570,10 +570,10 @@ int main (int argc, char** argv)
             c.project.cue.front().pan = -0.3;
             c.selectedTracks = { c.project.tracks[1].id, c.project.tracks[2].id };
             c.focusTrack = c.project.tracks[2].id;
-            window.lowerHeight = 420;
+            window->lowerHeight = 420;
             c.refresh();
             shoot ("16-mixer-versions-and-cue");
-            window.lowerHeight = 320;
+            window->lowerHeight = 320;
             c.project = keep;
             c.focusTrack = c.project.tracks[1].id;
             c.selectedTracks = { c.focusTrack };
@@ -608,13 +608,13 @@ int main (int argc, char** argv)
                 MessageManager::getInstance()->runDispatchLoopUntil (50);
             }
         }
-        window.showBrowser (Browser::Tab::Presets);
+        window->showBrowser (Browser::Tab::Presets);
         c.zoneTab = ZoneTab::Mixer;
         c.viewChanged();
         shoot ("10-presets-and-loudness");
         // Every sampler player's patches (0183): those on this computer, read in the background.
-        window.showBrowser (Browser::Tab::Patches);
-        for (int i = 0; i < 100 && window.browserPanel().patchList().getListBoxModel()->getNumRows() <= 1; ++i)
+        window->showBrowser (Browser::Tab::Patches);
+        for (int i = 0; i < 100 && window->browserPanel().patchList().getListBoxModel()->getNumRows() <= 1; ++i)
             MessageManager::getInstance()->runDispatchLoopUntil (50);
         shoot ("10b-patches");
         // The studio and the keys: windows of their own (0110).
@@ -631,18 +631,18 @@ int main (int argc, char** argv)
             std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
             w.setVisible (false);
         };
-        shootWindow (window.showStudio(), "10-studio");
+        shootWindow (window->showStudio(), "10-studio");
         // The browser's other tabs, for the user guide (docs/USER-GUIDE.md).
         c.zoneTab = ZoneTab::Devices;
         c.viewChanged();
-        window.showBrowser (Browser::Tab::Plugins);
+        window->showBrowser (Browser::Tab::Plugins);
         shoot ("31-browser-plugins");
         // A heading folded away (0138).
-        window.browserPanel().setShutHeadings ({ false, true, false });
+        window->browserPanel().setShutHeadings ({ false, true, false });
         shoot ("31-browser-plugins-folded");
-        window.browserPanel().setShutHeadings ({ false, false, false });
+        window->browserPanel().setShutHeadings ({ false, false, false });
         // By developer, with a favourite (0185); then as it was.
-        if (auto* b = &window.browserPanel())
+        if (auto* b = &window->browserPanel())
             {
                 const auto keep = b->pluginOrder();
                 b->pluginOrder().grouping = browse::Grouping::ByDeveloper;
@@ -653,9 +653,9 @@ int main (int argc, char** argv)
                 b->pluginOrder() = keep;
                 b->orderChanged();
             }
-        window.showBrowser (Browser::Tab::Audio);
+        window->showBrowser (Browser::Tab::Audio);
         shoot ("32-browser-audio");
-        shootWindow (window.showKeys(), "33-keys");
+        shootWindow (window->showKeys(), "33-keys");
         // DAW Battle Pass (0111): its welcome, then each page, in its own window.
         {
             const auto data = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-render-battle-pass");
@@ -700,13 +700,13 @@ int main (int argc, char** argv)
             auto on = was;
             on.mcpOn = true;
             c.setStudio (on);
-            window.browserWidth = 360;
-            window.showAgents();
+            window->browserWidth = 360;
+            window->showAgents();
             MessageManager::getInstance()->runDispatchLoopUntil (700);
-            window.showAgents();
-            shootWindow (window.showStudio(), "39-ai-agents");
+            window->showAgents();
+            shootWindow (window->showStudio(), "39-ai-agents");
             c.setStudio (was);
-            window.browserWidth = 320;
+            window->browserWidth = 320;
         }
         // Song versions 1 and 2 in the top bar (decision 0103): 2 made and playing.
         {
@@ -767,7 +767,7 @@ int main (int argc, char** argv)
             const int roots[] { 45, 41, 36, 43 };
             for (int b = 0; b < 4; ++b) for (int i = 0; i < 4; ++i) bass.push_back ({ b * 16 + i * 4, 3, roots[b] + (i == 3 ? 7 : 0) });
             midi ("MIDI/Bass Eighths.mid", bass);
-            auto& sv = window.library();
+            auto& sv = window->library();
             library::Settings ls;
             ls.folders = { sounds.getFullPathName().toStdString() };
             ls.asked = true;
@@ -779,8 +779,8 @@ int main (int argc, char** argv)
             store.getChildFile ("Library Settings.json").replaceWithText (library::toJson (ls));
             sv.useStore (store);
             sv.scanner().waitUntilDone (20000);
-            window.browserWidth = 360;
-            window.showBrowser (Browser::Tab::Files);
+            window->browserWidth = 360;
+            window->showBrowser (Browser::Tab::Files);
             for (size_t i = 0; i < sv.shown().size(); ++i)
                 if (library::nameOf (sv.shown()[i].path) == "Breakbeat 96bpm.wav") sv.list().selectRow ((int) i);
             shoot ("34-sounds");
@@ -802,13 +802,13 @@ int main (int argc, char** argv)
             sv.settings().shuffled = false;
             sv.useStore (LibraryView::defaultStore());   // not left pointing at the demo
             lib.deleteRecursively();
-            window.browserWidth = 320;
+            window->browserWidth = 320;
         }
-        window.hideBrowser();
+        window->hideBrowser();
         // The lower zone shut (decision 0094): a bar along the bottom to open it from.
-        window.hideLowerZone();
+        window->hideLowerZone();
         shoot ("36-lower-zone-shut");
-        window.showLowerZone();
+        window->showLowerZone();
         // An audio clip in the sample editor (decision 0036).
         for (auto& t : c.project.tracks)
             if (t.name == "Vocal" && ! t.clips().empty()) c.selectClip (t.clips().front().id);
@@ -918,9 +918,9 @@ int main (int argc, char** argv)
                 box->matchLoudness->setValueNotifyingHost (1.0f);
                 if (box->onSlotsChanged) box->onSlotsChanged();
             }
-            window.lowerHeight = 360;
+            window->lowerHeight = 360;
             shoot ("17-container");
-            window.lowerHeight = 320;
+            window->lowerHeight = 320;
             edit::removeTrack (c.project, t);
             c.refresh();
         }
@@ -958,9 +958,9 @@ int main (int argc, char** argv)
                     mb->processBlock (b, none);
                 }
             }
-            window.lowerHeight = 380;
+            window->lowerHeight = 380;
             shoot ("47-multiband");
-            window.lowerHeight = 320;
+            window->lowerHeight = 320;
             edit::removeTrack (c.project, t);
             c.refresh();
         }
@@ -999,7 +999,7 @@ int main (int argc, char** argv)
                     ss->processBlock (b, none);
                 }
             }
-            window.lowerHeight = 380;
+            window->lowerHeight = 380;
             shoot ("48-stereo-split");
             if (auto* ss = dynamic_cast<StereoSplitProcessor*> (engine.instance (dev)))
             {
@@ -1009,7 +1009,7 @@ int main (int argc, char** argv)
                 ss->loadPlugin (StereoSplitProcessor::sides, 0, r, error);
             }
             shoot ("49-stereo-split-sides");
-            window.lowerHeight = 320;
+            window->lowerHeight = 320;
             edit::removeTrack (c.project, t);
             c.refresh();
         }
@@ -1024,9 +1024,9 @@ int main (int argc, char** argv)
             c.focusTrack = st;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            window.lowerHeight = 340;
+            window->lowerHeight = 340;
             shoot ("25-note-splitter");
-            window.lowerHeight = 320;
+            window->lowerHeight = 320;
             for (auto id : to) if (id) edit::removeTrack (c.project, id);
             edit::removeTrack (c.project, st);
             c.refresh();
@@ -1155,10 +1155,10 @@ int main (int argc, char** argv)
             c.selectClip (a1, false);
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            window.lowerHeight = 420;
+            window->lowerHeight = 420;
             for (int i = 0; i < 10; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);
             shoot ("64-fx-track");
-            window.lowerHeight = 320;
+            window->lowerHeight = 320;
             edit::removeTrack (c.project, ft);
             c.selectedClip = 0;
             c.refresh();
@@ -1171,10 +1171,10 @@ int main (int argc, char** argv)
             c.focusTrack = jt;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            window.lowerHeight = 480;
+            window->lowerHeight = 480;
             for (int i = 0; i < 10; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);   // their windows draw on a timer
             shoot ("21-jsfx-devices");
-            window.lowerHeight = 320;
+            window->lowerHeight = 320;
             edit::removeTrack (c.project, jt);
             c.refresh();
         }
@@ -1188,7 +1188,7 @@ int main (int argc, char** argv)
             c.focusTrack = at;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            window.lowerHeight = 600;
+            window->lowerHeight = 600;
             if (auto* inst = engine.instance (autoccDevice))
             {
                 inst->prepareToPlay (48000, 512);
@@ -1203,7 +1203,7 @@ int main (int argc, char** argv)
             }
             for (int i = 0; i < 12; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);   // its window draws on a timer
             shoot ("21b-autocc");
-            window.lowerHeight = 320;
+            window->lowerHeight = 320;
             edit::removeTrack (c.project, at);
             c.refresh();
         }
@@ -1243,11 +1243,11 @@ int main (int argc, char** argv)
                     if (m.id == chance) m.table = modulation::randomShape (11);
             });
             c.addModulatorTarget (mt, chance, synth, 7, name (7));
-            window.lowerHeight = 420;
+            window->lowerHeight = 420;
             c.refresh();
             for (int i = 0; i < 6; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);
             shoot ("21c-modulators");
-            window.lowerHeight = 320;
+            window->lowerHeight = 320;
             edit::removeTrack (c.project, mt);
             c.refresh();
         }
@@ -1268,11 +1268,11 @@ int main (int argc, char** argv)
             c.focusTrack = jt;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            window.lowerHeight = legato ? 420 : 720;
+            window->lowerHeight = legato ? 420 : 720;
             for (int i = 0; i < 12; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);   // their windows draw on a timer
             const String w (which);
             shoot (legato ? "21e-legato-creator" : w == "drawer" ? "21f-audio-drawer" : "21g-" + w);
-            window.lowerHeight = 320;
+            window->lowerHeight = 320;
             edit::removeTrack (c.project, jt);
             c.refresh();
         }
@@ -1308,11 +1308,11 @@ int main (int argc, char** argv)
                 g.at (3, 1) = { "Shaker", sound ("Shaker", 1.0), 2.0, true };
                 cl->setGrid (g);
             }
-            window.lowerHeight = 420;
+            window->lowerHeight = 420;
             c.refresh();
             for (int i = 0; i < 6; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);
             shoot ("21d-clip-launcher");
-            window.lowerHeight = 320;
+            window->lowerHeight = 320;
             edit::removeTrack (c.project, lt);
             c.refresh();
         }
@@ -1324,10 +1324,10 @@ int main (int argc, char** argv)
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
             if (auto* inst = engine.instance (dev)) loadInstantVirtualInstrumentDemo (*inst);
-            window.lowerHeight = 520;
+            window->lowerHeight = 520;
             for (int i = 0; i < 40; ++i) MessageManager::getInstance()->runDispatchLoopUntil (50);   // its analysis, in the background
             shoot ("22-instant-virtual-instrument");
-            window.lowerHeight = 320;
+            window->lowerHeight = 320;
             edit::removeTrack (c.project, it);
             c.refresh();
         }
@@ -1340,7 +1340,7 @@ int main (int argc, char** argv)
             c.focusTrack = tt;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            window.lowerHeight = 560;
+            window->lowerHeight = 560;
             for (int i = 0; i < 12; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);   // the script draws on a timer
             shoot ("23-" + String (id));
             if (String (id) == "orchestration-helper")
@@ -1364,7 +1364,7 @@ int main (int argc, char** argv)
                 }
                 else std::printf ("no Orchestration Helper window found\n");
             }
-            window.lowerHeight = 320;
+            window->lowerHeight = 320;
             edit::removeTrack (c.project, tt);
             c.refresh();
         }
@@ -1376,25 +1376,25 @@ int main (int argc, char** argv)
             c.focusTrack = synthTrack;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            window.lowerHeight = 380;
+            window->lowerHeight = 380;
             shoot ("13-synth-and-sampler");
         // File > Export...: every export in one window (0181).
         {
-            window.exportChoices();
+            window->exportChoices();
             shoot ("38-export-window");
             if (auto* a = uikf::askedIn (window)) a->answer (0);
             MessageManager::getInstance()->runDispatchLoopUntil (50);
         }
         // File > Import...: every import in one window (0189).
         {
-            window.importChoices();
+            window->importChoices();
             shoot ("38-import-window");
             if (auto* a = uikf::askedIn (window)) a->answer (0);
             MessageManager::getInstance()->runDispatchLoopUntil (50);
         }
         // What Export the Mix asks first (0097).
         {
-            window.exportAudio (false);
+            window->exportAudio (false);
             shoot ("38-export-question");
             if (auto* a = uikf::askedIn (window)) a->answer (0);
             MessageManager::getInstance()->runDispatchLoopUntil (50);
@@ -1473,7 +1473,7 @@ int main (int argc, char** argv)
                     dm->setKit (kit);
                 }
                 c.zoneTab = ZoneTab::Devices;
-                window.lowerHeight = 380;
+                window->lowerHeight = 380;
                 c.refresh();
                 MessageManager::getInstance()->runDispatchLoopUntil (300);
                 shoot ("42-kalibre-drums");
@@ -1517,7 +1517,7 @@ int main (int argc, char** argv)
                     dp->selected = 36;
                 }
                 c.zoneTab = ZoneTab::Devices;
-                window.lowerHeight = 380;
+                window->lowerHeight = 380;
                 c.refresh();
                 MessageManager::getInstance()->runDispatchLoopUntil (300);
                 shoot ("50-drum-pads");
@@ -1526,30 +1526,30 @@ int main (int argc, char** argv)
                 c.refresh();
             }
             // A short zone: shown smaller to fit, its shape kept (decision 0058).
-            window.lowerHeight = 250;
+            window->lowerHeight = 250;
             shoot ("18-fitted-to-a-short-zone");
-            window.lowerHeight = 320;
+            window->lowerHeight = 320;
             c.focusTrack = c.project.tracks[1].id;
         }
         c.project.tracks[0].collapsed = false;
         c.showTempoLane = true;
         c.project.tempo.setTempos ({ { 0, 96, true }, { PPQ * 16, 120, false } });
-        window.setTextSize (2.0f);
+        window->setTextSize (2.0f);
         c.zoneTab = ZoneTab::Editor;
         c.editor = EditorKind::PianoRoll;
         c.selectClip (c.project.tracks[5].clips().front().id);
         c.refresh();
         shoot ("8-text-200");
         // The smaller sizes too (the musician's ask): more of the song in the window.
-        window.setTextSize (0.75f);
+        window->setTextSize (0.75f);
         shoot ("8-text-75");
-        window.setTextSize (0.5f);
+        window->setTextSize (0.5f);
         shoot ("8-text-50");
-        window.setTextSize (1.0f);
+        window->setTextSize (1.0f);
         // The Random button's song (decision 0101), from Kalibre's own instruments.
         c.randomSong ({}, 4242);
-        window.hideBrowser();
-        window.lowerHeight = 300;
+        window->hideBrowser();
+        window->lowerHeight = 300;
         c.zoneTab = ZoneTab::Mixer;
         c.viewChanged();
         MessageManager::getInstance()->runDispatchLoopUntil (300);

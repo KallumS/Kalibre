@@ -1,5 +1,5 @@
 /*
-    MainComponent - the one window (decision 0002).
+    MainView - the one window's contents (decision 0002); MainComponent, its JUCE carrier.
 
         ┌ menus in the Mac's menu bar (decision 0027) ──────────────────────┐
         │ transport · position · tempo · time · scale · CHORD               │
@@ -30,6 +30,7 @@
 #include "BattlePass.h"
 #include "Surfaces.h"
 #include "TopBar.h"
+#include "UiJuce.h"
 
 namespace kal
 {
@@ -50,23 +51,26 @@ struct ActivityWatch : public juce::MouseListener
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override { if (inFront()) c.noteActivity(); }
 };
 
-class MainComponent : public juce::Component,
-                      public juce::DragAndDropContainer,
-                      public juce::MenuBarModel,
-                      private juce::ChangeListener
+// The window's contents: Kalibre's own view (0197, layer 2), carried by
+// MainComponent in a JUCE window, or by a window of Kalibre's own.
+class MainView : public kf::ui::View,
+                 public juce::MenuBarModel,
+                 private juce::ChangeListener
 {
 public:
-    explicit MainComponent (Controller&);
-    ~MainComponent() override;
+    explicit MainView (Controller&);
+    ~MainView() override;
 
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
-    bool keyPressed (const juce::KeyPress&) override;
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseMove (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-    void mouseDoubleClick (const juce::MouseEvent&) override;
+    bool keyPressed (const kf::ui::Key&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
+    void mouseDrag (const kf::ui::Mouse&) override;
+    void mouseMove (const kf::ui::Mouse&) override;
+    void mouseUp (const kf::ui::Mouse&) override;
+    void mouseDoubleClick (const kf::ui::Mouse&) override;
+    // Told when the song's name or its edited state changes: the window's title.
+    std::function<void (const kf::String&)> onTitle;
     // The sizes a double-click on a handle's dots brings back (0095).
     static constexpr int defaultLowerHeight = 320, defaultBrowserWidth = 320;
 
@@ -110,22 +114,22 @@ public:
     void showAgents();            // the Studio window at AI Agents (0099)
     KeysWindow& showKeys();       // Help > Keys...: every command and its key (0045)
     void randomSong (bool addTo = false);   // the top bar's Random: a new song by chance (0101); Shift: tracks added (0119)
-    void hideBrowser() { browserShown = false; browser.setVisible (false); resized(); }
+    void hideBrowser() { browserShown = false; browser.setVisible (false); resized(); repaint(); }
     void showPluginManager();
     void showArticulationManager();
     void showLibraryFolders();
-    LibraryView& library() { return browser->library(); }
-    Browser& browserPanel() { return browser.get(); }   // renders, tests
+    LibraryView& library() { return browser.library(); }
+    Browser& browserPanel() { return browser; }   // renders, tests
     // What to drag to widen, narrow, shut or open the browser (0094): its right
     // edge while it's shown; shut, a thin bar at the window's left edge.
     juce::Rectangle<int> browserHandle() const;
-    juce::Rectangle<int> browserBounds() const { return browser.getBounds(); }
+    juce::Rectangle<int> browserBounds() const { return uikf::boundsOf (browser); }
     // The same for the lower zone: the divider above it while it's shown; shut, a bar along the bottom.
     juce::Rectangle<int> lowerHandle() const { return dividerArea(); }
-    juce::Rectangle<int> lowerBounds() const { return lower.getBounds(); }
-    juce::Rectangle<int> transportBounds() const { return transport.getBounds(); }
-    TransportBar& transportBar() { return transport.get(); }
-    TopBar& topBar() { return top.get(); }
+    juce::Rectangle<int> lowerBounds() const { return uikf::boundsOf (lower); }
+    juce::Rectangle<int> transportBounds() const { return uikf::boundsOf (transport); }
+    TransportBar& transportBar() { return transport; }
+    TopBar& topBar() { return top; }
     void showLowerZone();
     void hideLowerZone();
     bool lowerShown = true;
@@ -142,13 +146,15 @@ public:
 private:
     Controller& c;
     ActivityWatch activity { c };
-    uikf::Carried<TopBar> top;   // Kalibre's own view (0197)
-    uikf::Carried<TransportBar> transport;   // along the bottom, under the lower zone (0095); Kalibre's own view (0197)
-    uikf::Carried<Arrange> arrange;   // Kalibre's own view (0197)
-    uikf::Carried<LowerZone> lower;   // Kalibre's own view (0197)
-    uikf::Carried<Browser> browser;   // Kalibre's own view (0197)
+    TopBar top;
+    TransportBar transport;   // along the bottom, under the lower zone (0095)
+    Arrange arrange;
+    LowerZone lower;
+    Browser browser;
     Surfaces surfaces;
-    std::unique_ptr<juce::MenuBarComponent> menuBar;   // on Linux and Windows; the Mac uses its own
+    // On Linux and Windows, JUCE's, in the view (until its own, stage 6); the Mac uses its own.
+    std::unique_ptr<juce::MenuBarComponent> menuBar;
+    std::unique_ptr<uikf::Foreign> menuBarPart;
     uikf::FilePanels chooser;
     std::unique_ptr<PluginManagerWindow> pluginWindow;
     std::unique_ptr<ArticulationManagerWindow> articulationWindow;
@@ -165,6 +171,9 @@ private:
     int dragStartWidth = 0;
 
     juce::Rectangle<int> dividerArea() const;
+    juce::Component* topLevel() const;   // the window it's in, to centre the settings windows on (JUCE's, or none)
+    static void forEveryView (kf::ui::View&, const std::function<void (kf::ui::View&)>&);
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // for delayed calls
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void showShortcuts();
     void registerKeys();
@@ -175,6 +184,16 @@ public:
     bool loadWorkspace (const juce::File&);
 private:
     void importFiles();
+};
+
+// The main view on screen in a JUCE window (MainWindow, tests, renders): its
+// carrier, and what carries drags within it, JUCE's way, until the window is
+// Kalibre's own (layer 7). The view is `get()` or `->`.
+class MainComponent : public uikf::Carried<MainView>, public juce::DragAndDropContainer
+{
+public:
+    explicit MainComponent (Controller&);
+    ~MainComponent() override;
 };
 
 } // namespace kal

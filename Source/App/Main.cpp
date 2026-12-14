@@ -50,7 +50,7 @@ public:
         const auto error = engine->startAudio();
         controller = std::make_unique<Controller> (*engine);
         window = std::make_unique<MainWindow> (*controller);
-        window->content->startBattlePass();   // unseen until its secret (0111)
+        window->view().startBattlePass();   // unseen until its secret (0111)
        #if JUCE_LINUX
         keepXErrorsQuiet();   // an X error is noted, never the end of Kalibre (0139)
        #endif
@@ -110,14 +110,14 @@ public:
     void systemRequestedQuit() override
     {
         if (! window) { quit(); return; }
-        window->content->checkSaved ([] { JUCEApplication::getInstance()->quit(); });
+        window->view().checkSaved ([] { JUCEApplication::getInstance()->quit(); });
     }
 
     void anotherInstanceStarted (const juce::String& commandLine) override
     {
         const kf::File f (commandLine.unquoted());
         if (f.hasFileExtension ("kalibre") && window)
-            window->content->checkSaved ([this, f] { controller->open (f); });
+            window->view().checkSaved ([this, f] { controller->open (f); });
     }
 
 private:

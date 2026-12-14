@@ -127,7 +127,7 @@ TEST ("random: the Random button is at the top right of the top bar, and asks to
         theme::HouseButton* random = nullptr;
         // The top bar's (the pattern editors have Random buttons of their own).
         for (auto* ch : w.getChildren())
-            if (ch == uikf::componentOf (w.topBar()))
+            if (ch == uikf::componentOf (w->topBar()))
                 for (auto* b : ch->getChildren())
                     if (auto* btn = uikf::viewIn<theme::HouseButton> (b); btn && btn->getButtonText() == "Random") random = btn;
         CHECK (random != nullptr);
@@ -334,7 +334,7 @@ TEST ("song versions: 1 and 2 sit left of Random in the top bar; clicking 2 make
         c.newProject();
         MainComponent w (c);
         w.setSize (1440, 900);
-        TopBar* bar = &w.topBar();
+        TopBar* bar = &w->topBar();
         CHECK (bar != nullptr);
         if (bar)
         {
