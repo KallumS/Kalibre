@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- A sample dropped on one of Transient Shuffler's rows now always goes into that row; before, now and then it went into the other one, as the device's drawing could take the file before it had seen where the pointer was (found by its test, which failed now and then)
 - Instant Virtual Instrument is now Kalibre's own copy, built without JUCE: the same sound, settings, words and window, laid out the same at every size and Text Size; its Text Size is kept in Kalibre's own folder, its window is resized by its edges, and its keyboard can't yet be played from the computer's letter keys (stage 6, 0199 layer 4)
 - ScaleView is now Kalibre's own copy, built without JUCE: it shows, saves and passes sound and MIDI on as before; its menus are the Mac's own, as Kalibre's other menus (stage 6, 0199 layer 4)
 - A plug-in's own window (CLAP always; VST3 and Audio Unit in Kalibre's own hosting) now draws straight into Kalibre's window, in a view the system itself provides, with nothing of JUCE's in between (stage 6, 0199 layer 4)

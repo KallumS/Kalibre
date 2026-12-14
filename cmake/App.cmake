@@ -171,6 +171,48 @@ static EEL_F NSEEL_CGEN_CALL get_host_placement(void *opaque, INT_PTR np, EEL_F 
 if(NOT ysfx_host_api_fixed STREQUAL ysfx_host_api)
     file(WRITE ${YSFX_HOST_API} "${ysfx_host_api_fixed}")
 endif()
+# A fourth (0199, layer 4): a file dropped goes to the JSFX's drawing with the
+# pointer's place, in the same frame's message. ysfx handed it over at once,
+# so a frame asked for before the pointer moved could take it with the old
+# place: dropped on Transient Shuffler's row A, it went to row B now and then.
+set(YSFX_GFX_VIEW ${ysfx_SOURCE_DIR}/plugin/components/graphics_view.cpp)
+file(READ ${YSFX_GFX_VIEW} ysfx_gfx_view)
+set(ysfx_gfx_view_fixed "${ysfx_gfx_view}")
+function(kalibre_ysfx_fix from to)
+    string(FIND "${ysfx_gfx_view_fixed}" "${from}" at)
+    string(FIND "${ysfx_gfx_view_fixed}" "${to}" done)
+    if(at EQUAL -1 AND done EQUAL -1)
+        message(FATAL_ERROR "ysfx's graphics view changed: Kalibre's drop fix no longer fits")
+    endif()
+    if(NOT at EQUAL -1)
+        string(REPLACE "${from}" "${to}" fixed "${ysfx_gfx_view_fixed}")
+        set(ysfx_gfx_view_fixed "${fixed}" PARENT_SCOPE)
+    endif()
+endfunction()
+kalibre_ysfx_fix([==[        std::queue<YsfxKeyEvent> m_ysfxKeys;
+]==] [==[        std::queue<YsfxKeyEvent> m_ysfxKeys;
+        juce::StringArray m_droppedFiles;   // Kalibre: dropped since the last frame's message
+]==])
+kalibre_ysfx_fix([==[    std::lock_guard<std::mutex> lock{m_impl->m_droppedFilesMutex};
+    m_impl->m_droppedFiles = files;
+]==] [==[    m_impl->m_gfxInputState->m_droppedFiles = files;   // Kalibre: sent with the next frame's pointer
+]==])
+kalibre_ysfx_fix([==[    msg->m_input.m_ysfxKeys = std::move(m_gfxInputState->m_ysfxKeys);
+]==] [==[    msg->m_input.m_ysfxKeys = std::move(m_gfxInputState->m_ysfxKeys);
+    msg->m_input.m_droppedFiles = m_gfxInputState->m_droppedFiles;
+    m_gfxInputState->m_droppedFiles.clear();
+]==])
+kalibre_ysfx_fix([==[    ysfx_gfx_update_mouse(fx, input.m_ysfxMouseMods, input.m_ysfxMouseX, input.m_ysfxMouseY, input.m_ysfxMouseButtons, input.m_ysfxWheel, input.m_ysfxHWheel);
+]==] [==[    ysfx_gfx_update_mouse(fx, input.m_ysfxMouseMods, input.m_ysfxMouseX, input.m_ysfxMouseY, input.m_ysfxMouseButtons, input.m_ysfxWheel, input.m_ysfxHWheel);
+    if (!input.m_droppedFiles.isEmpty()) {   // Kalibre: the files dropped, with this frame's pointer
+        YsfxGraphicsView *self = (YsfxGraphicsView *)msg.m_userData;
+        std::lock_guard<std::mutex> lock{self->m_impl->m_droppedFilesMutex};
+        self->m_impl->m_droppedFiles = input.m_droppedFiles;
+    }
+]==])
+if(NOT ysfx_gfx_view_fixed STREQUAL ysfx_gfx_view)
+    file(WRITE ${YSFX_GFX_VIEW} "${ysfx_gfx_view_fixed}")
+endif()
 set(YSFX_PLUGIN OFF CACHE BOOL "" FORCE)
 set(YSFX_GFX ON CACHE BOOL "" FORCE)
 set(YSFX_TESTS OFF CACHE BOOL "" FORCE)

@@ -810,12 +810,12 @@ T* findChild (Component& root)
     return nullptr;
 }
 
-File writeShufflerSample (const String& name, bool clicky)
+File writeShufflerSample (const String& name, bool clicky, int length = 48000)
 {
     const auto f = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-shuffler").getChildFile (name);
     f.getParentDirectory().createDirectory();
     f.deleteFile();
-    AudioBuffer<float> b (1, 48000);
+    AudioBuffer<float> b (1, length);
     Random rnd (3);
     for (int i = 0; i < b.getNumSamples(); ++i)
     {
@@ -934,6 +934,78 @@ TEST ("family devices: Transient Shuffler takes samples dragged in from the Soun
     // One undo step takes it away.
     c.undo();
     CHECK_EQ (c.project.tracks.size(), tracksBefore);
+}
+
+TEST ("family devices: Transient Shuffler puts a sample dropped on a row in that row, however soon the drop comes after the pointer got there (its drawing runs in the background)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Hits");
+    const Id dev = edit::addDevice (c.project, t, jsfxRef (spec ("transient-shuffler")), DeviceRole::AudioFx);
+    c.refresh();
+    auto* inst = engine.instance (dev);
+    CHECK (inst != nullptr);
+    if (! inst) return;
+    inst->prepareToPlay (48000, 512);
+    // Two lengths, to tell which sample went where.
+    const auto longOne = writeShufflerSample ("Long.wav", false, 48000);
+    const auto shortOne = writeShufflerSample ("Short.wav", true, 24000);
+
+    editors::Owned e (editors::open (*inst));
+    CHECK (e != nullptr);
+    if (! e) return;
+    e->addToDesktop (ComponentPeer::windowHasTitleBar);
+    e->setVisible (true);
+    auto waitFor = [&] (std::function<bool()> done, int ms)
+    {
+        const auto until = Time::getMillisecondCounter() + (uint32) ms;
+        while (! done() && Time::getMillisecondCounter() < until)
+        {
+            MessageManager::getInstance()->runDispatchLoopUntil (5);
+            play (*inst, 1);
+        }
+        return done();
+    };
+    auto* target = findChild<DragAndDropTarget> (*e);
+    CHECK (target != nullptr);
+    if (! target) return;
+    Component* view = nullptr;
+    for (auto* child : e->getChildren()) if (child->getWidth() > 100) view = child;
+    CHECK (view != nullptr);
+    if (! view) return;
+    CHECK (waitFor ([&] { return jsfxVariable (*inst, "rowB_y") > 0; }, 3000));   // laid out
+    const double longLength = 48000, shortLength = 24000;
+
+    // As Kalibre's own drag from the Sounds tab gives it: the pointer moved there only
+    // as the drop comes. Each drop waits for the last to be taken and the JSFX's next
+    // frame to begin (a person can't drop twice in a frame), no more.
+    int wrong = 0, lost = 0;
+    for (int round = 0; round < 16; ++round)
+    {
+        const int row = round % 2 == 0 ? 0 : 1;
+        const bool isLong = (round / 2) % 2 == 0;
+        const double was[2] { jsfxArray (*inst, "s_len", 0), jsfxArray (*inst, "s_len", 1) };
+        const double want = isLong ? longLength : shortLength;
+        const int y = (int) inView (*inst, jsfxVariable (*inst, row == 0 ? "rowA_y" : "rowB_y")) + 20;
+        DragAndDropTarget::SourceDetails d (var ("file:" + (isLong ? longOne : shortOne).getFullPathName()), nullptr,
+                                            view->getPosition() + Point<int> (view->getWidth() / 2, y));
+        target->itemDropped (d);
+        // Each drop changes its row's length (long and short in turn), so something changes.
+        waitFor ([&] { return jsfxArray (*inst, "s_len", 0) != was[0] || jsfxArray (*inst, "s_len", 1) != was[1]; }, 3000);
+        const double frame = jsfxVariable (*inst, "gfx_seen");
+        waitFor ([&] { return jsfxVariable (*inst, "gfx_seen") != frame; }, 3000);
+        const double now[2] { jsfxArray (*inst, "s_len", 0), jsfxArray (*inst, "s_len", 1) };
+        if (std::abs (now[row] - want) > 1 && now[1 - row] == was[1 - row]) ++lost;
+        else if (std::abs (now[row] - want) > 1 || now[1 - row] != was[1 - row])
+        {
+            ++wrong;
+            std::printf ("    drop %d on row %c: A %.0f -> %.0f, B %.0f -> %.0f\n", round, row == 0 ? 'A' : 'B', was[0], now[0], was[1], now[1]);
+        }
+    }
+    CHECK_EQ (wrong, 0);
+    CHECK_EQ (lost, 0);
 }
 
 TEST ("family devices: Trombolese plays the UAT's melody (A4 to G5, at 100 BPM) without blowing up: no louder at its end than through it (found in the UAT)")
