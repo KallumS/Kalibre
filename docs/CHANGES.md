@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- Linux: the toolbox closed at once no longer ends Kalibre (its window asked for the keys after it had gone)
 - On the Mac the Open and Save panels are made by Kalibre itself, set as before (stage 6, 0199 layer 5); a combo box's list keeps its look, now as wide as the box in every window
 - A question (a name, a tempo) is asked in a window of Kalibre's own, no longer JUCE's (stage 6, 0199 layer 5): it looks and sits as before; a click on the main window meanwhile brings it forward
 - On the Mac every menu Kalibre opens, and the menu bar, is the Mac's own by default (stage 6, 0199 layer 2): drawn by the Mac, with Kalibre's keys written beside the menu bar's items

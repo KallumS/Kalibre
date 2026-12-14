@@ -355,6 +355,23 @@ draw::Rect unite (draw::Rect a, draw::Rect b)
     const float x = std::min (a.x, b.x), y = std::min (a.y, b.y);
     return { x, y, std::max (a.right(), b.right()) - x, std::max (a.bottom(), b.bottom()) - y };
 }
+// The keys taken straight (a pop-up: no window manager to ask), only while it's on
+// screen: a pop-up closed before the server mapped it would be refused (BadMatch),
+// and Xlib's own answer to a refusal ends the program (CI's Linux, the toolbox).
+// Any refusal still is caught here, not left to end it.
+int ignoreXError (Display*, XErrorEvent*) { return 0; }
+
+void takeKeys (Display* d, ::Window w)
+{
+    XWindowAttributes a {};
+    if (XGetWindowAttributes (d, w, &a) == 0 || a.map_state != IsViewable) return;
+    XSync (d, False);
+    const auto before = XSetErrorHandler (ignoreXError);
+    XSetInputFocus (d, w, RevertToParent, CurrentTime);
+    XSync (d, False);
+    XSetErrorHandler (before);
+}
+
 } // namespace
 
 struct LinuxWindow::Native
@@ -589,7 +606,7 @@ void LinuxWindow::show (bool takeKeys)
     {
         // No window manager to ask: the keys taken straight, as JUCE's for its temporary
         // windows, once it's on screen (before, the server would refuse).
-        if (native->mapped) XSetInputFocus (native->d, native->win, RevertToParent, CurrentTime);
+        if (native->mapped) takeKeys (native->d, native->win);
         else native->keysWhenMapped = true;
     }
     else if (takeKeys)
@@ -612,6 +629,7 @@ void LinuxWindow::hide()
 {
     if (! isConnected()) return;
     native->shown = false;
+    native->keysWhenMapped = false;   // closed before it was on screen: nothing to take
     XUnmapWindow (native->d, native->win);
     XFlush (native->d);
 }
@@ -845,7 +863,7 @@ void LinuxWindow::handle (const void* raw)
             break;
         case MapNotify:
             native->mapped = true;
-            if (native->keysWhenMapped) { native->keysWhenMapped = false; XSetInputFocus (native->d, native->win, RevertToParent, CurrentTime); }
+            if (native->keysWhenMapped) { native->keysWhenMapped = false; if (native->shown) takeKeys (native->d, native->win); }
             redraw ({ 0, 0, own.width(), own.height() });
             break;
         case UnmapNotify:

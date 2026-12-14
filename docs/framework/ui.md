@@ -752,6 +752,11 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026, from CI: on Linux a pop-up (the toolbox) closed before
+  the X server had it on screen asked for the keys anyway, was refused
+  (BadMatch) and Xlib ended the program. It now takes them only while
+  it's on screen, and a refusal is caught (`takeKeys`,
+  `WindowLinux.cpp`). Caught by the toolbox's tests on CI's Linux.
 - 14 December 2026: the Mac's Open and Save panels made by Kalibre (stage
   6, 0199 layer 5, `OwnFilePanelsMac.mm`), JUCE's with
   `KALIBRE_JUCE_FILE_PANELS=on`; and a combo box's list stays JUCE's,
