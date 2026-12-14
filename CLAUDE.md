@@ -109,7 +109,7 @@ xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreRender
 - The Mac app is built and tested on CI. After pushing, check the run.
 - **`main` and one working branch**, the musician's way (11 December): all
   work goes on the one branch and its one pull request, whatever it is
-  (today `claude/framework-stage-1-layer-6`, #64), not a branch per piece. A new one
+  (today `claude/framework-stage-1-layer-7`, #65), not a branch per piece. A new one
   only once that's merged.
 - When fixing a bug, have a test fail first. Commit and push early.
 
