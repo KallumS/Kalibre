@@ -1,4 +1,5 @@
 #include "HardwareInsert.h"
+#include "OwnProcessor.h"
 #include "UiJuce.h"
 #include "Messages.h"
 #include "Base64.h"
@@ -27,31 +28,34 @@ PluginRef hardwareInsertRef()
     return r;
 }
 
-static StringArray pairNames()
+static std::vector<kf::String> pairNames()
 {
-    StringArray s;
-    for (int i = 0; i < 16; ++i) s.add (String (i * 2 + 1) + "-" + String (i * 2 + 2));
+    std::vector<kf::String> s;
+    for (int i = 0; i < 16; ++i) s.push_back (kf::String (i * 2 + 1) + "-" + kf::String (i * 2 + 2));
     return s;
 }
 
+AudioProcessorEditor* makeInsertEditor (OwnProcessor&, HardwareInsert&);   // below
+
 HardwareInsert::HardwareInsert()
-    : AudioPluginInstance (BusesProperties().withInput ("In", AudioChannelSet::stereo(), true).withOutput ("Out", AudioChannelSet::stereo(), true))
 {
-    auto add = [this] (std::unique_ptr<RangedAudioParameter> p) { params.push_back (p.get()); addHostedParameter (std::move (p)); };
-    add (std::make_unique<AudioParameterChoice> (ParameterID { "send", 1 }, "Send to Outputs", pairNames(), 2));
-    add (std::make_unique<AudioParameterChoice> (ParameterID { "return", 1 }, "Return from Inputs", pairNames(), 2));
-    add (std::make_unique<AudioParameterInt> (ParameterID { "latency", 1 }, "Round Trip (samples)", 0, 48000, 0));
-    add (std::make_unique<AudioParameterFloat> (ParameterID { "gain", 1 }, "Return Gain", NormalisableRange<float> (-24.0f, 24.0f), 0.0f,
-                                                AudioParameterFloatAttributes().withLabel (" dB")));
+    // Its panel, by kind (OwnProcessor asks for it), once.
+    static const bool panel = (OwnProcessor::setPanel<HardwareInsert> ([] (OwnProcessor& held, HardwareInsert& p) { return makeInsertEditor (held, p); }), true);
+    (void) panel;
+    auto add = [this] (auto p) { params.push_back (p.get()); addParameter (std::move (p)); };
+    using namespace kf::audio;
+    add (std::make_unique<ParameterChoice> ("send", 1, "Send to Outputs", pairNames(), 2));
+    add (std::make_unique<ParameterChoice> ("return", 1, "Return from Inputs", pairNames(), 2));
+    add (std::make_unique<ParameterInt> ("latency", 1, "Round Trip (samples)", 0, 48000, 0));
+    add (std::make_unique<ParameterFloat> ("gain", 1, "Return Gain", kf::audio::Range<float> (-24.0f, 24.0f), 0.0f, ParameterAttributes { " dB" }));
 }
 
-void HardwareInsert::fillInPluginDescription (PluginDescription& d) const
+kf::audio::Processor::Description HardwareInsert::describe() const
 {
-    d.name = "Hardware Insert";
-    d.manufacturerName = "Kalibre";
-    d.pluginFormatName = "Kalibre";
-    d.fileOrIdentifier = "hardware-insert";
-    d.numInputChannels = d.numOutputChannels = 2;
+    Description d;
+    d.manufacturer = "Kalibre";
+    d.identifier = "hardware-insert";
+    return d;
 }
 
 int HardwareInsert::pair (int which) const
@@ -77,7 +81,7 @@ void HardwareInsert::ping()
     pingState = 1;
 }
 
-void HardwareInsert::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
+void HardwareInsert::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
     midi.clear();
     auto& hw = HardwareBus::get();
@@ -98,7 +102,7 @@ void HardwareInsert::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
         pingState = 2;
     }
     else if (pingState.load() == 2) audio.clear();
-    for (int c = 0; c < 2; ++c) hw.sends.addFrom (outCh + c, 0, audio, c, 0, n);
+    for (int c = 0; c < 2; ++c) hw.sends.addFrom (outCh + c, 0, audio.getReadPointer (c), n);
     const float g = Decibels::decibelsToGain (params[InputGain]->convertFrom0to1 (params[InputGain]->getValue()));
     for (int c = 0; c < 2; ++c)
     {
@@ -127,16 +131,17 @@ void HardwareInsert::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
     sampleClock += n;
 }
 
-void HardwareInsert::getStateInformation (MemoryBlock& m)
+std::vector<std::uint8_t> HardwareInsert::getState() const
 {
     kf::XmlElement x ("HardwareInsert");
     for (auto* p : params) x.setAttribute (own (p->getParameterID()), p->getValue());
-    keepState (m, kf::xml::toBinary (x));
+    const auto bytes = kf::xml::toBinary (x);
+    return { bytes.begin(), bytes.end() };
 }
 
-void HardwareInsert::setStateInformation (const void* d, int size)
+void HardwareInsert::setState (const std::uint8_t* d, std::size_t size)
 {
-    if (auto x = kf::xml::fromBinary (d, sizeOf (size)))
+    if (auto x = kf::xml::fromBinary (d, size))
         for (auto* p : params)
             if (x->hasAttribute (own (p->getParameterID()))) p->setValueNotifyingHost ((float) x->getDoubleAttribute (own (p->getParameterID())));
     applyLatency();
@@ -148,7 +153,8 @@ namespace
 class InsertEditor : public AudioProcessorEditor, private Timer
 {
 public:
-    explicit InsertEditor (HardwareInsert& p) : AudioProcessorEditor (p), proc (p)
+    // `held` is the insert as JUCE holds it (OwnProcessor), `p` the insert itself.
+    InsertEditor (OwnProcessor& held, HardwareInsert& p) : AudioProcessorEditor (held), proc (p)
     {
         for (int i : { (int) HardwareInsert::SendPair, (int) HardwareInsert::ReturnPair })
         {
@@ -170,7 +176,7 @@ public:
         pingButton.onClick = [this] { proc.ping(); startTimerHz (10); refresh(); };
         gain.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
         gain.setTextBoxStyle (theme::Slider::TextBoxBelow, false, 64, 14);
-        gainAttachment = std::make_unique<uikf::SliderAttachment> (*proc.param (HardwareInsert::InputGain), gain);
+        gainAttachment = std::make_unique<uikf::SliderAttachment> (*held.heldOf (*proc.param (HardwareInsert::InputGain)), gain);
         addAndMakeVisible (gain.onScreen());
         setResizable (true, false);
         setResizeLimits (260, 160, 2000, 1200);
@@ -195,7 +201,7 @@ public:
         const int lat = proc.getLatencySamples();
         String status = proc.pinging() ? String ("Listening for the click") + ui::u8 ("\xe2\x80\xa6")
                       : proc.pingResult.load() == -1 ? String ("No click came back. Check the cables and the channels.")
-                      : "Round trip: " + String (lat) + " samples (" + String (lat * 1000.0 / jmax (1.0, proc.getSampleRate()), 1) + " ms)";
+                      : "Round trip: " + String (lat) + " samples (" + String (lat * 1000.0 / jmax (1.0, proc.sampleRate()), 1) + " ms)";
         g.drawFittedText (status, getLocalBounds().reduced (12).removeFromBottom (40), kf::draw::centredLeft, 2);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
@@ -221,6 +227,6 @@ private:
 };
 } // namespace
 
-AudioProcessorEditor* HardwareInsert::createEditor() { return new InsertEditor (*this); }
+AudioProcessorEditor* makeInsertEditor (OwnProcessor& held, HardwareInsert& p) { return new InsertEditor (held, p); }
 
 } // namespace kal

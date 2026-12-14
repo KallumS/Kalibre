@@ -17,6 +17,8 @@
 #pragma once
 
 #include "Model.h"
+#include "Parameter.h"
+#include "Processor.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -38,39 +40,34 @@ struct HardwareBus
 
 PluginRef hardwareInsertRef();
 
-class HardwareInsert : public juce::AudioPluginInstance
+// Kalibre's own processor (stage 6, 0199 layer 3), held as a JUCE plug-in by OwnProcessor.
+class HardwareInsert : public kf::audio::Processor
 {
 public:
     HardwareInsert();
 
     enum P { SendPair, ReturnPair, Latency, InputGain, Count };
 
-    const juce::String getName() const override { return "Hardware Insert"; }
-    void fillInPluginDescription (juce::PluginDescription&) const override;
+    kf::String getName() const override { return "Hardware Insert"; }
+    Layout layout() const override { return { 2, 2 }; }
+    Description describe() const override;
     void prepareToPlay (double, int) override;
-    void releaseResources() override {}
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     double getTailLengthSeconds() const override { return 0; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
-    bool hasEditor() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override;
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override;
-    void setStateInformation (const void*, int) override;
+    std::vector<std::uint8_t> getState() const override;
+    void setState (const std::uint8_t*, std::size_t) override;
 
-    juce::RangedAudioParameter* param (int i) const { return params[(size_t) i]; }
+    kf::audio::RangedParameter* param (int i) const { return params[(size_t) i]; }
+    double sampleRate() const { return rate; }
     int pair (int which) const;      // 0-based channel pair
     void ping();                     // measure the round trip
     std::atomic<int> pingResult { -2 };   // -2 none yet, -1 heard nothing, else samples
     bool pinging() const { return pingState.load() != 0; }
 
 private:
-    std::vector<juce::RangedAudioParameter*> params;
+    std::vector<kf::audio::RangedParameter*> params;
     std::atomic<int> pingState { 0 };   // 0 idle, 1 asked, 2 listening
     juce::int64 pingSent = 0, sampleClock = 0;
     double rate = 48000;

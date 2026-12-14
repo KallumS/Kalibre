@@ -149,7 +149,7 @@ switch, as the window's and the audio files' do.
   Kalibre Drums, Drum Pads, the Clip Launcher, the built-in instruments
   (Kalibre Synth, Kalibre Sampler, Trombolese; their knobs turn the
   stand-ins for now), the Multiband, the Stereo Split, the Container and
-  XY Morph moved, with the play head, the MIDI effect flag,
+  XY Morph and the Hardware Insert moved, with the play head, the MIDI effect flag,
   descriptions, panels, presets and a settings-changed signal. Next:
   the built-in devices onto them one at a time, then the track's source
   (its automation reaches parameters through them), then the instruments,

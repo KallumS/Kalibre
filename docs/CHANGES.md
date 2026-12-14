@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- The Hardware Insert runs on Kalibre's own device base (stage 6, 0199 layer 3; it looks, plays and saves as before, and still plays on its own)
 - The tests' arpeggiator and sloppy library run on Kalibre's own device base (stage 6, 0199 layer 3)
 - XY Morph runs on Kalibre's own device base (stage 6, 0199 layer 3; it looks, plays and saves as before)
 - The Container runs on Kalibre's own device base (stage 6, 0199 layer 3; it looks, sounds and saves as before)

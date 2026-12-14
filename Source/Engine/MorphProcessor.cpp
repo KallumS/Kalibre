@@ -389,7 +389,7 @@ std::unique_ptr<AudioPluginInstance> makeBuiltIn (const PluginRef& ref, PluginMa
     if (ref.identifier == "drum-pads") return held (std::make_unique<DrumPadsProcessor> (pm));   // decision 0128
     if (ref.identifier == "clip-launcher") return held (std::make_unique<ClipLauncherProcessor>());   // decision 0152
     if (auto inst = makeInstrument (ref)) return inst;
-    if (ref.identifier == "hardware-insert") return std::make_unique<HardwareInsert>();
+    if (ref.identifier == "hardware-insert") return held (std::make_unique<HardwareInsert>());
     if (String (ref.identifier).startsWith ("test-gain:"))
         return held (std::make_unique<GainTest> (String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getFloatValue()));
     if (String (ref.identifier).startsWith ("test-busy:"))

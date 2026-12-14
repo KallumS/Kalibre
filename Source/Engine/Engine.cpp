@@ -25,6 +25,12 @@
 namespace kal
 {
 
+bool mustRunAlone (juce::AudioProcessor& p)
+{
+    if (auto* t = dynamic_cast<TimedPlugin*> (&p)) return kfOf<HardwareInsert> (&t->plugin()) != nullptr;
+    return kfOf<HardwareInsert> (&p) != nullptr;
+}
+
 namespace
 {
 // The song's tracks by id, for the engine's sync: Project::track is a search of the
@@ -80,11 +86,7 @@ Engine::Engine (PluginManager& pm) : pluginManager (pm)
     // The hardware insert shares the interface's bus: one at a time (decision 0078).
     graph.midiRoomOf = [] (AudioProcessor& p) { auto* s = dynamic_cast<TrackSource*> (&p); return s != nullptr ? s->midiRoom.load() : 0; };
     graph.madeMidiRoom = [] (AudioProcessor& p, int room) { if (auto* t = dynamic_cast<TimedPlugin*> (&p)) t->makeMidiRoom (room); };
-    graph.runsAlone = [] (AudioProcessor& p)
-    {
-        if (auto* t = dynamic_cast<TimedPlugin*> (&p)) return dynamic_cast<HardwareInsert*> (&t->plugin()) != nullptr;
-        return dynamic_cast<HardwareInsert*> (&p) != nullptr;
-    };
+    graph.runsAlone = [] (AudioProcessor& p) { return mustRunAlone (p); };
     tempo.post (std::make_unique<TempoMap>());
     // After every rebuild: how late each fader, send and plug-in hears its track (0096).
     graph.onRebuilt = [this] { lineUpAutomation(); };

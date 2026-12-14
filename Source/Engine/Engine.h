@@ -38,6 +38,10 @@
 namespace kal
 {
 
+// A processor the graph plays one at a time, never beside another: the
+// Hardware Insert, which shares the interface's channels (0078).
+bool mustRunAlone (juce::AudioProcessor&);
+
 class Engine : public juce::AudioIODeviceCallback,
                private juce::MidiInputCallback,
                private juce::AudioProcessorListener,

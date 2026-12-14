@@ -1266,3 +1266,40 @@ TEST ("stage 6 (0199, layer 3): the tests' arpeggiator and sloppy library are pr
     for (const auto e : m) got.push_back ({ e.samplePosition, e.getMessage().isNoteOn() && e.getMessage().getNoteNumber() == 72 });
     CHECK ((got == std::vector<std::pair<int, bool>> { { 0, true }, { 4800, false } }));
 }
+
+#include "HardwareInsert.h"
+#include "Engine.h"
+
+TEST ("stage 6 (0199, layer 3): the Hardware Insert is a processor of Kalibre's own, seen from outside as before, and still played on its own")
+{
+    using namespace kal;
+    PluginManager plugins;
+    auto p = makeBuiltIn (hardwareInsertRef(), plugins);
+    CHECK (p != nullptr);
+    if (p == nullptr) return;
+    CHECK (kfOf<HardwareInsert> (p.get()) != nullptr);
+    CHECK (mustRunAlone (*p));   // it shares the interface's channels: one at a time (0078)
+    PluginRef gain;
+    gain.format = "Kalibre";
+    gain.identifier = "test-gain:-6";
+    auto other = makeBuiltIn (gain, plugins);
+    CHECK (other != nullptr && ! mustRunAlone (*other));
+    juce::PluginDescription d;
+    p->fillInPluginDescription (d);
+    CHECK_EQ (d.name, juce::String ("Hardware Insert"));
+    CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
+    CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
+    CHECK_EQ (d.fileOrIdentifier, juce::String ("hardware-insert"));
+    CHECK (! d.isInstrument);
+    CHECK_EQ (d.numInputChannels, 2);
+    CHECK_EQ (d.numOutputChannels, 2);
+    CHECK (! p->acceptsMidi());
+    CHECK (p->hasEditor());
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> panel (p->createEditor());   // its panel: the channels, Ping, the gain
+        CHECK (panel != nullptr);
+    }
+    const auto text = seenFromOutside (*p);
+    if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("hardware-insert.txt").replaceWithText (text);
+    CHECK_EQ (fnv (text), (juce::uint64) 7350787396192633856ull);   // recorded from JUCE's
+}
