@@ -168,3 +168,121 @@ TEST ("stage 6 (0199, layer 5): a question over Kalibre's own main window is ask
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+#if JUCE_MAC
+#include "Controls.h"
+
+TEST ("stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's own, set as JUCE's set it, with no JUCE; Kalibre's windows wait while it's open; held open in the tests and answered with what was chosen; KALIBRE_JUCE_FILE_PANELS=on brings JUCE's back")
+{
+    using namespace juce;
+    using namespace kal;
+    using P = kf::ui::FilePanel;
+    Switch theirs ("KALIBRE_JUCE_FILE_PANELS", nullptr);
+    const auto dir = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-panels-" + String (Time::currentTimeMillis()));
+    dir.createDirectory();
+    const auto path = dir.getFullPathName();
+    auto said = [] (const P& p)
+    {
+        StringArray lines;
+        for (auto& line : uikf::describeMacPanel (p)) lines.add (kal::toJuce (line));
+        return lines.joinIntoString (" | ");
+    };
+    // As JUCE's FileChooser sets its NSOpenPanel and NSSavePanel (juce_FileChooser_mac.mm).
+    CHECK_EQ (said ({ P::Kind::open, "Import Audio", kal::own (dir), "*.wav;*.aif", true }),
+              "open | title: Import Audio | message: Import Audio | types: wav aif | files | several | resolves aliases | in: " + path + " | level: modal panel");
+    CHECK_EQ (said ({ P::Kind::folder, "Library Folder", kal::own (dir) }),
+              "open | title: Library Folder | message: Library Folder | types: any | folders | new folders | resolves aliases | in: " + path + " | level: modal panel");
+    CHECK_EQ (said ({ P::Kind::save, "Export", kal::own (dir.getChildFile ("song.wav")), "*.wav" }),
+              "save | title: Export | types: wav | new folders | in: " + path + " | name: song.wav | level: modal panel");
+    // What it lets be chosen: the kinds of file asked for, and folders (not packages) to go into.
+    const P audio { P::Kind::open, "Import", kal::own (dir), "*.wav;*.aif" };
+    CHECK (uikf::macPanelEnables (audio, kal::own (dir.getChildFile ("a.wav"))));
+    CHECK (uikf::macPanelEnables (audio, kal::own (dir.getChildFile ("B.WAV"))));
+    CHECK (! uikf::macPanelEnables (audio, kal::own (dir.getChildFile ("a.txt"))));
+    CHECK (uikf::macPanelEnables (audio, kal::own (dir)));
+
+    // Opened: held in the tests; Kalibre's own windows wait meanwhile; answered with what was chosen.
+    CHECK (uikf::ownFilePanels());
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        kf::ui::View root;
+        kf::ui::Button go ("Go");
+        int clicked = 0;
+        go.onClick = [&] { ++clicked; };
+        root.add (go);
+        go.setBounds (0, 0, 60, 24);
+        kf::ui::Window window (root);
+        window.setSize (100, 100);
+        auto click = [&] (double at)
+        {
+            window.mouseDown ({ 10, 10 }, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), at);
+            window.mouseUp ({ 10, 10 }, {}, at + 0.05);
+        };
+        uikf::FilePanels panels;
+        bool answered = false;
+        P::Chosen got;
+        const auto song = kal::own (dir.getChildFile ("song.wav"));
+        panels.open ({ P::Kind::save, "Export", song, "*.wav" }, [&] (const P::Chosen& c) { got = c; answered = true; });
+        for (int i = 0; i < 20 && ! uikf::filePanelOpen(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
+        CHECK (uikf::filePanelOpen());
+        CHECK (uikf::heldFilePanel() != nullptr);
+        if (auto* held = uikf::heldFilePanel()) CHECK_EQ (String (held->title), String ("Export"));
+        click (1.0);
+        CHECK_EQ (clicked, 0);
+        uikf::answerHeldFilePanel ({ { song } });
+        for (int i = 0; i < 40 && ! answered; ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
+        CHECK (answered);
+        CHECK_EQ (got.files.size(), size_t (1));
+        CHECK (got.getResult() == song);
+        CHECK (! uikf::filePanelOpen());
+        click (2.0);
+        CHECK_EQ (clicked, 1);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+    theirs.set ("on");
+    CHECK (! uikf::ownFilePanels());
+    dir.deleteRecursively();
+}
+#endif
+
+#if JUCE_MAC
+#include "Controls.h"
+#include "WindowMac.h"
+
+TEST ("stage 6 (0199, layer 2): a combo box's list in a window of Kalibre's own is JUCE's list, as wide as the box (the Mac's own menus don't yet match a list: the chosen one under the pointer, the keys)")
+{
+    using namespace juce;
+    using namespace kal;
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        kf::ui::View root;
+        kf::ui::ComboBox box;
+        for (auto* n : { "24 fps", "25 fps", "30 fps" }) box.addItem (n, box.getNumItems() + 1);
+        box.setSelectedId (2, kf::ui::ComboBox::Notify::none);
+        root.add (box);
+        box.setBounds (10, 10, 220, 22);
+        kf::ui::MacWindow::Options o;
+        o.frame = { 200.0f, 200.0f, 300.0f, 120.0f };
+        kf::ui::MacWindow screen (root, o);
+        screen.show (false);
+        {
+            MessageManager::getInstance()->runDispatchLoopUntil (50);
+            box.showPopup();
+            for (int i = 0; i < 100 && ! uikf::menuOpen(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
+            CHECK (uikf::menuOpen());
+            CHECK (uikf::heldMenu() == nullptr);   // not the Mac's own
+            auto* mm = ModalComponentManager::getInstance();
+            auto* list = mm->getNumModalComponents() > 0 ? mm->getModalComponent (0) : nullptr;
+            CHECK (list != nullptr);
+            if (list != nullptr) CHECK (list->getWidth() >= 220);
+            uikf::dismissMenus();
+            for (int i = 0; i < 100 && uikf::menuOpen(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
+            CHECK (! uikf::menuOpen());
+            screen.hide();
+        }
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+#endif

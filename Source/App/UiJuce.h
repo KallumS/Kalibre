@@ -288,6 +288,9 @@ void show (const kf::ui::Menu&, juce::Component* beside, Answer = {});       // 
 void show (const kf::ui::Menu&, const kf::ui::View* beside, Answer = {});    // beside a view on screen
 void showAt (const kf::ui::Menu&, juce::Rectangle<int> screenArea, Answer = {});
 void showAtPointer (const kf::ui::Menu&, juce::Component* over, Answer = {}); // at the pointer, in this one's look
+// A list's menu (a combo box's), at its place on the screen: JUCE's, as wide as it, the
+// chosen one shown, on every system; the Mac's own menu doesn't yet match a list (0199).
+void showList (const kf::ui::Menu&, juce::Rectangle<int> screenArea, const kf::ui::MenuShape&, Answer = {});
 bool ownMenus();   // the Mac's own: by default; KALIBRE_JUCE_MENUS=on (or KALIBRE_OWN_MENUS=off) for JUCE's
 // The test program: the Mac's own menus held open, not put on the screen (an NSMenu
 // holds the program until a person answers it). The one held is answered 0 when
@@ -326,13 +329,29 @@ public:
 private:
     std::unique_ptr<juce::FileChooser> chooser;
 };
+// The Mac's own panels, made by Kalibre (0199 layer 5; OwnFilePanelsMac.mm), by
+// default; JUCE's FileChooser with KALIBRE_JUCE_FILE_PANELS=on, and off the Mac.
+bool ownFilePanels();
+// While one is open Kalibre's own windows wait, as with JUCE's (its modal
+// component): a press there brings the panel forward.
+bool filePanelOpen();
+// The test program: the Mac's own panels held open, not put on the screen.
+void holdFilePanelsForTests (bool);
+const kf::ui::FilePanel* heldFilePanel();
+void answerHeldFilePanel (const kf::ui::FilePanel::Chosen&);
+#if JUCE_MAC
+std::vector<kf::String> describeMacPanel (const kf::ui::FilePanel&);   // how the panel's set, a line each (tests)
+bool macPanelEnables (const kf::ui::FilePanel&, const kf::File&);        // whether it lets this be chosen (tests)
+void showMacPanel (const kf::ui::FilePanel&, std::function<void (const kf::ui::FilePanel::Chosen&)>);
+void frontMacPanel();
+#endif
 #if JUCE_MAC
 std::vector<kf::String> describeMacMenu (const kf::ui::Menu&);   // the NSMenu made for it, as Menu::describe writes it (tests)
 void showMacMenu (const kf::ui::Menu&, std::optional<juce::Rectangle<int>> screenArea, Answer);
 // Tests: after ms, chooses the open Mac menu's item at index (-1 lets go of it).
 void chooseInMacMenu (int index, int ms);
 
-// The menu bar, the Mac's own (KALIBRE_OWN_MENUS=on): Kalibre's menus, each made
+// The menu bar, the Mac's own (by default, 0199 layer 2): Kalibre's menus, each made
 // as it opens, and the app's own menu (Kalibre's items, then Hide, Quit...).
 struct MacMenuBar
 {

@@ -734,6 +734,16 @@ void showMacMenu (const kf::ui::Menu&, std::optional<Rectangle<int>> screenArea,
 
 namespace
 {
+PopupMenu::Options listOptions (PopupMenu::Options options, const kf::ui::MenuShape& shape)
+{
+    options = options.withItemThatMustBeVisible (shape.chosen)
+                     .withInitiallySelectedItem (shape.chosen)
+                     .withMinimumWidth (shape.minimumWidth);
+    if (shape.oneColumn) options = options.withMaximumNumColumns (1);
+    if (shape.itemHeight > 0) options = options.withStandardItemHeight (shape.itemHeight);
+    return options;
+}
+
 void showJuce (const kf::ui::Menu& menu, PopupMenu::Options options, Answer answer)
 {
     ++juceMenusOpen();
@@ -807,14 +817,14 @@ void JuceView::showMenu (const kf::ui::Menu& menu, const kf::ui::MenuShape& shap
         showJuce (menu, at, std::move (once));
         return;
     }
-    if (shownOwn (menu, getScreenBounds(), once)) return;
-    auto options = PopupMenu::Options().withTargetComponent (this)
-                                       .withItemThatMustBeVisible (shape.chosen)
-                                       .withInitiallySelectedItem (shape.chosen)
-                                       .withMinimumWidth (shape.minimumWidth);
-    if (shape.oneColumn) options = options.withMaximumNumColumns (1);
-    if (shape.itemHeight > 0) options = options.withStandardItemHeight (shape.itemHeight);
-    showJuce (menu, options, std::move (once));
+    // A list (a combo box's) stays JUCE's: the Mac's own menu doesn't yet match it (0199).
+    if (! shape.oneColumn && shownOwn (menu, getScreenBounds(), once)) return;
+    showJuce (menu, listOptions (PopupMenu::Options().withTargetComponent (this), shape), std::move (once));
+}
+
+void showList (const kf::ui::Menu& menu, juce::Rectangle<int> screenArea, const kf::ui::MenuShape& shape, Answer answer)
+{
+    showJuce (menu, listOptions (PopupMenu::Options().withTargetScreenArea (screenArea), shape), std::move (answer));
 }
 
 void JuceView::dismissMenus() { uikf::dismissMenus(); }
@@ -1391,8 +1401,57 @@ int FilePanels::flagsFor (const kf::ui::FilePanel& p)
     return F::openMode | F::canSelectFiles | (p.several ? F::canSelectMultipleItems : 0);
 }
 
+namespace
+{
+int& panelsOpen() { static int n = 0; return n; }
+bool& holdingPanels() { static bool h = false; return h; }
+struct HeldPanel { kf::ui::FilePanel panel; FilePanels::Answer answer; };
+std::optional<HeldPanel>& heldPanel() { static std::optional<HeldPanel> h; return h; }
+} // namespace
+
+bool ownFilePanels()
+{
+   #if JUCE_MAC
+    const auto j = SystemStats::getEnvironmentVariable ("KALIBRE_JUCE_FILE_PANELS", {});
+    return ! (j.equalsIgnoreCase ("on") || j == "1");
+   #else
+    return false;   // Windows' and Linux's: JUCE's FileChooser until they're Kalibre's own
+   #endif
+}
+
+bool filePanelOpen() { return panelsOpen() > 0; }
+void holdFilePanelsForTests (bool h) { holdingPanels() = h; }
+const kf::ui::FilePanel* heldFilePanel() { return heldPanel() ? &heldPanel()->panel : nullptr; }
+
+void answerHeldFilePanel (const kf::ui::FilePanel::Chosen& chosen)
+{
+    if (! heldPanel()) return;
+    auto h = std::move (*heldPanel());
+    heldPanel().reset();
+    --panelsOpen();
+    if (h.answer) h.answer (chosen);
+}
+
 void FilePanels::open (const kf::ui::FilePanel& p, Answer answer)
 {
+   #if JUCE_MAC
+    if (ownFilePanels())
+    {
+        ++panelsOpen();
+        if (holdingPanels())
+        {
+            if (heldPanel()) answerHeldFilePanel ({});   // one at a time: the one before, cancelled
+            heldPanel() = HeldPanel { p, std::move (answer) };
+            return;
+        }
+        showMacPanel (p, [answer = std::move (answer)] (const kf::ui::FilePanel::Chosen& c)
+        {
+            --panelsOpen();
+            if (answer) answer (c);
+        });
+        return;
+    }
+   #endif
     chooser = std::make_unique<FileChooser> (kal::toJuce (p.title), kal::toJuce (p.start), kal::toJuce (p.patterns));
     chooser->launchAsync (flagsFor (p), [answer = std::move (answer)] (const FileChooser& fc)
     {

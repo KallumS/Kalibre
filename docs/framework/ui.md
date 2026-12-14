@@ -96,10 +96,15 @@ Layer 2 gives the views their own kind (`kf::ui`):
   Save panel: open a file or several, choose a folder or several, or save
   one, with its title, where it starts and the kinds of file it shows. It's
   always the system's own panel (the Mac's, Windows', the desktop's on
-  Linux): `uikf::FilePanels`, kept by what asks as JUCE's `FileChooser` was,
-  asks for it through JUCE's, which asks each system's own. The answer is
-  Kalibre's files (`kf::File`), none if cancelled. Every file panel in
-  Kalibre is one.
+  Linux): `uikf::FilePanels`, kept by what asks as JUCE's `FileChooser` was.
+  On the Mac Kalibre makes the panel itself since stage 6 (0199 layer 5,
+  `Source/App/OwnFilePanelsMac.mm`, no JUCE), set as JUCE's set it
+  (`uikf::describeMacPanel` says how), Kalibre's windows waiting while it's
+  open (a press there brings it forward); `KALIBRE_JUCE_FILE_PANELS=on`
+  for JUCE's. Elsewhere it asks through JUCE's, which asks each system's
+  own. The answer is Kalibre's files (`kf::File`), none if cancelled. Every
+  file panel in Kalibre is one. The test program holds the Mac's own open
+  (`holdFilePanelsForTests`, `heldFilePanel`, `answerHeldFilePanel`).
 - `kf::ui::Button` (layer 4, `Source/Framework/Controls.*`): a button, by
   JUCE's `Button`'s rules: a click is down and up on it (let go off it,
   none; dragged off and back, one); Return clicks it; greyed, nothing;
@@ -657,6 +662,8 @@ they moved.
 | Every question in Kalibre: the export and import windows, Save the changes?, the renames, Track Delay, Tempo, Time Signature, Insert Bars, the export queue, Give To, runs, chords, presets, templates, workspaces, Fix Note Timings, Split at Transients, Link maps, a Lua tool's message | app tests "export: " (7), "import: ", "split at transients: " (2), "window: " (13), "UAT" (60), "UAT 9 December: the export queue" (2), "track presets: ", "fix note timings" (4), "tools: " (11), "sampler: " (9), "drum pads: " (9), "drums: " (11), "lua" (2), "folder" (16), "arrangement" (11), "top bar" (6), "random: " (12), "agents: " (8); KalibreRender's question pictures, with JUCE drawing (`KALIBRE_SOFTWARE_DRAWING=on`) | the pictures | the same, byte for byte |
 | A file panel asks the system for what JUCE's `FileChooser` was asked (open, several, a folder, save and its overwrite warning), and a cancel reads as before | app test "ui (0197, layer 3): a file panel of Kalibre's own asks the system for what JUCE's FileChooser was asked..." | `FileChooser`'s flags | the same flags; an empty file when cancelled |
 | A file panel opens on the Mac near the top of the screen, above plug-ins' windows | by hand (a panel can't be driven by a test) | `FilePanelsMac.mm` | the same: still the system's own panel |
+| The Mac's panel, made by Kalibre, is set as JUCE's set it (title, message, kinds of file, files or folders, several, aliases, new folders, where it starts, the name, the level), greys other kinds, and Kalibre's windows wait while it's open (0199 layer 5) | app test "stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's own…" | `juce_FileChooser_mac.mm` | the same settings, read back from the panel; by hand in the UAT |
+| A combo box's list stays JUCE's list, as wide as the box, the chosen one shown, in JUCE's windows and Kalibre's own; the Mac's own menu doesn't yet match a list (0199 layer 2) | app tests "ui (0197, layer 4): Kalibre's own combo box…", "stage 6 (0199, layer 2): a combo box's list…" | JUCE's `ComboBox` | the same |
 | The Mac's menu bar (`KALIBRE_OWN_MENUS=on`): Kalibre's menus, made again as each opens, keys written beside them, the items doing what they say, the app menu's Hide and Quit | app test "ui (0197, layer 3): the Mac's own menu bar holds Kalibre's menus..." | JUCE's (no keys written) | passes; keys written |
 | A menu opens quickly | `ui.menu` | 10.6 ms | 8.2 ms (Kalibre's menu, shown by JUCE's) |
 | A question opens quickly | `ui.question` | 13.6 ms | 12.7 ms (Kalibre's question, asked as JUCE's) |
@@ -745,6 +752,14 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026: the Mac's Open and Save panels made by Kalibre (stage
+  6, 0199 layer 5, `OwnFilePanelsMac.mm`), JUCE's with
+  `KALIBRE_JUCE_FILE_PANELS=on`; and a combo box's list stays JUCE's,
+  shaped like the box now in Kalibre's own windows too (`uikf::showList`),
+  as the Mac's own menu doesn't yet match a list: the combo box's parity
+  test caught it once the Mac's menus were the default. Tests first:
+  "stage 6 (0199, layer 5): on the Mac an Open or Save panel…", "stage 6
+  (0199, layer 2): a combo box's list…".
 - 14 December 2026: a question over Kalibre's own main window is asked in
   a window of Kalibre's own, not JUCE's (stage 6, 0199 layer 5):
   `Window::addModal`, `removeModal`, `modal` (the pop-up one of them);

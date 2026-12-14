@@ -121,3 +121,13 @@ switch, as the window's and the audio files' do.
   `KALIBRE_JUCE_WINDOWS=on`, still ask in JUCE's, until that way goes.
   Tests first: core "window (0199, layer 5)…", app "stage 6 (0199, layer
   5): a question over Kalibre's own main window…".
+- Layer 5, the Mac's Open and Save panels (14 December): made by Kalibre,
+  no JUCE (`OwnFilePanelsMac.mm`), set as JUCE's FileChooser set them,
+  Kalibre's windows waiting meanwhile; `KALIBRE_JUCE_FILE_PANELS=on` for
+  JUCE's. Windows' and Linux's are still JUCE's FileChooser.
+- An open row, found by the combo box's parity test once the Mac's menus
+  were the default: a combo box's list as the Mac's own menu isn't yet as
+  JUCE's (as wide as the box, the chosen one under the pointer, the keys),
+  so lists stay JUCE's on every system (`uikf::showList`). The Mac's own
+  pop-up list (NSPopUpButton's way: the chosen item placed over the box)
+  is the way to close it.

@@ -426,18 +426,23 @@ LookAndFeel::LookAndFeel()
     // The keys held now, as JUCE knows them while its windows carry the views.
     kf::ui::setModifiersSource ([] { return kf::ui::Modifiers (juce::ModifierKeys::currentModifiers.getRawFlags()); });
     // A window of Kalibre's own shows its menus as Kalibre's other menus are shown (0197 layer 6).
-    auto menus = [] (const kf::ui::Menu& menu, kf::draw::Rect area, const kf::ui::MenuShape&, std::function<void (int)> answer)
+    auto menus = [] (const kf::ui::Menu& menu, kf::draw::Rect area, const kf::ui::MenuShape& shape, std::function<void (int)> answer)
     {
-        uikf::showAt (menu, juce::Rectangle<float> (area.x, area.y, area.w, area.h).getSmallestIntegerContainer(), std::move (answer));
+        const auto at = juce::Rectangle<float> (area.x, area.y, area.w, area.h).getSmallestIntegerContainer();
+        if (shape.oneColumn) uikf::showList (menu, at, shape, std::move (answer));   // a combo box's list
+        else uikf::showAt (menu, at, std::move (answer));
     };
     // While JUCE has something modal open (a question, the toolbox, a menu), a
     // window of Kalibre's own gives it the press and the keys, as JUCE's own
     // windows did (0197 layer 7): a click elsewhere closes the toolbox; the
     // question's keys stay the question's.
     kf::ui::Window::setGate ({
-        [] { return juce::Component::getCurrentlyModalComponent() != nullptr; },
+        [] { return juce::Component::getCurrentlyModalComponent() != nullptr || uikf::filePanelOpen(); },
         []
         {
+           #if JUCE_MAC
+            if (uikf::filePanelOpen()) { uikf::frontMacPanel(); return; }   // the Mac's own Open or Save panel (0199 layer 5)
+           #endif
             if (auto* modal = juce::Component::getCurrentlyModalComponent())
             {
                 juce::ModalComponentManager::getInstance()->bringModalComponentsToFront();
@@ -446,6 +451,7 @@ LookAndFeel::LookAndFeel()
         },
         [] (const kf::ui::Key& k)
         {
+            if (uikf::filePanelOpen()) return true;
             const auto key = uikf::toJuce (k);
             for (auto* comp = juce::Component::getCurrentlyModalComponent(); comp != nullptr; comp = comp->getParentComponent())
                 if (comp->keyPressed (key)) return true;
