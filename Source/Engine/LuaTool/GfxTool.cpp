@@ -617,40 +617,35 @@ void GfxProcessor::setStateInformation (const void* data, int size)
 namespace
 {
 // The script's window: a picture it draws each frame, and the mouse and keys
-// handed to it as gfx has them.
-class GfxEditor : public AudioProcessorEditor, private Timer
+// handed to it as gfx has them. Kalibre's own view (kf::ui, 0197 layer 2).
+class GfxView : public kf::ui::View, private kf::Timer
 {
 public:
-    explicit GfxEditor (GfxProcessor& p) : AudioProcessorEditor (p), proc (p)
+    explicit GfxView (GfxProcessor& p) : proc (p)
     {
-        auto* s = p.session();
-        const int w = p.editorWidth > 0 ? p.editorWidth : (s ? s->preferredWidth : 760);
-        const int h = p.editorHeight > 0 ? p.editorHeight : (s ? s->preferredHeight : 680);
+        describe (kf::ui::Role::none, kf::String (p.spec.name));
         setWantsKeyboardFocus (true);
-        setResizable (true, true);
-        setResizeLimits (460, 360, 4096, 4096);
-        setSize (w, h);
         startTimerHz (30);
-        timerCallback();
     }
 
-    void paint (Graphics& gr) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen gr (canvas);
         gr.fillAll (theme::ground);
         if (auto* s = proc.session())
         {
             if (s->picture().isValid())
             {
                 // In the theme now: a copy, each colour turned to the theme's.
-                themed = s->picture().createCopy();
+                auto themed = s->picture().createCopy();
                 theme::deviceColours (themed);
-                gr.drawImage (themed, getLocalBounds().toFloat(), RectanglePlacement::stretchToFit);
+                gr.drawPicture (pictureOf (themed), uikf::area (*this).toFloat());
             }
             if (s->error().isNotEmpty())
             {
                 gr.setColour (theme::control);
                 gr.setFont (FontOptions (14.0f));
-                gr.drawFittedText (toJuce (kf::String (proc.spec.name) + " stopped:\n\n" + s->error()), getLocalBounds().reduced (16), kf::draw::topLeft, 40);
+                gr.drawFittedText (toJuce (kf::String (proc.spec.name) + " stopped:\n\n" + s->error()), uikf::area (*this).reduced (16), kf::draw::topLeft, 40);
             }
         }
     }
@@ -661,25 +656,25 @@ public:
         proc.editorHeight = getHeight();
     }
 
-    void mouseMove (const MouseEvent& e) override { at (e); }
-    void mouseEnter (const MouseEvent& e) override { at (e); }
-    void mouseDrag (const MouseEvent& e) override { at (e); }
-    void mouseExit (const MouseEvent&) override
+    void mouseMove (const kf::ui::Mouse& e) override { at (e); }
+    void mouseEnter (const kf::ui::Mouse& e) override { at (e); }
+    void mouseDrag (const kf::ui::Mouse& e) override { at (e); }
+    void mouseExit (const kf::ui::Mouse&) override
     {
         if (auto* s = proc.session(); s && s->input.buttons == 0) s->input.x = s->input.y = -10000;
     }
-    void mouseDown (const MouseEvent& e) override
+    void mouseDown (const kf::ui::Mouse& e) override
     {
         grabKeyboardFocus();
         at (e);
         if (auto* s = proc.session())
         {
-            const int b = button (e);
+            const int b = button (e.mods);
             s->input.buttons |= b;
             fresh |= b;
         }
     }
-    void mouseUp (const MouseEvent& e) override
+    void mouseUp (const kf::ui::Mouse& e) override
     {
         at (e);
         // A click can come and go between two frames; the button then stays
@@ -694,38 +689,35 @@ public:
                 }
         }
     }
-    void mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w) override
+    void mouseWheel (const kf::ui::Mouse& e, const kf::ui::Wheel& w) override
     {
         at (e);
         if (auto* s = proc.session()) s->input.wheel += w.deltaY / 0.14 * 120.0;   // a notch of a mouse wheel is about 0.14
     }
-    void modifierKeysChanged (const ModifierKeys& m) override
+    bool keyPressed (const kf::ui::Key& k) override
     {
-        if (auto* s = proc.session()) s->input.mods = mods (m);
-    }
-    bool keyPressed (const KeyPress& k) override
-    {
+        using K = kf::ui::Key;
         auto* s = proc.session();
         if (s == nullptr) return false;
-        const int m = mods (k.getModifiers());
+        const int m = mods (k.modifiers());
         s->input.mods = m;
-        const int c = k.getKeyCode();
+        const int c = k.code();
         int code = 0;
-        if (c == KeyPress::upKey) code = packed ("up");
-        else if (c == KeyPress::downKey) code = packed ("down");
-        else if (c == KeyPress::leftKey) code = packed ("left");
-        else if (c == KeyPress::rightKey) code = packed ("rght");
-        else if (c == KeyPress::pageUpKey) code = packed ("pgup");
-        else if (c == KeyPress::pageDownKey) code = packed ("pgdn");
-        else if (c == KeyPress::homeKey) code = packed ("home");
-        else if (c == KeyPress::endKey) code = packed ("end");
-        else if (c == KeyPress::insertKey) code = packed ("ins");
-        else if (c == KeyPress::deleteKey) code = packed ("del");
-        else if (c == KeyPress::backspaceKey) code = 8;
-        else if (c == KeyPress::returnKey) code = 13;
-        else if (c == KeyPress::tabKey) code = 9;
-        else if (c == KeyPress::escapeKey) code = 27;
-        else if (c >= KeyPress::F1Key && c <= KeyPress::F12Key) code = packed (("f" + kf::String (c - KeyPress::F1Key + 1)).toRawUTF8());
+        if (c == K::up) code = packed ("up");
+        else if (c == K::down) code = packed ("down");
+        else if (c == K::left) code = packed ("left");
+        else if (c == K::right) code = packed ("rght");
+        else if (c == K::pageUp) code = packed ("pgup");
+        else if (c == K::pageDown) code = packed ("pgdn");
+        else if (c == K::home) code = packed ("home");
+        else if (c == K::end) code = packed ("end");
+        else if (c == K::insert) code = packed ("ins");
+        else if (c == K::deleteForward) code = packed ("del");
+        else if (c == K::backspace) code = 8;
+        else if (c == K::enter) code = 13;
+        else if (c == K::tab) code = 9;
+        else if (c == K::escape) code = 27;
+        else if (c >= K::F1 && c < K::F1 + 12) code = packed (("f" + kf::String (c - K::F1 + 1)).toRawUTF8());
         if (code != 0) { s->key (code, m); return true; }
         if (m & (4 | 32))
         {
@@ -735,7 +727,7 @@ public:
             else s->key (c, m);
             return true;
         }
-        const auto t = k.getTextCharacter();
+        const auto t = k.character();
         if (t >= 32 && t < 127) s->key ((int) t, m);
         else if (t >= 160) s->key (0x75000000 + (int) t, m);   // 'u' + code point
         else return false;
@@ -745,17 +737,10 @@ public:
 private:
     GfxProcessor& proc;
     int fresh = 0, letGo = 0;
-    Image themed;   // the picture in the theme now
 
-    double density() const
-    {
-        double d = 1;
-        if (auto* peer = getPeer()) d = peer->getPlatformScaleFactor();
-        if (auto* disp = Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds())) d = jmax (d, disp->scale);
-        return d;
-    }
+    double density() const { return pixelScale(); }
 
-    void at (const MouseEvent& e)
+    void at (const kf::ui::Mouse& e)
     {
         if (auto* s = proc.session())
         {
@@ -765,15 +750,15 @@ private:
         }
     }
 
-    static int button (const MouseEvent& e)
+    static int button (kf::ui::Modifiers m)
     {
-        if (e.mods.isPopupMenu() || e.mods.isRightButtonDown()) return 2;
-        if (e.mods.isMiddleButtonDown()) return 64;
+        if (m.isPopupMenu() || m.isRightButtonDown()) return 2;
+        if (m.isMiddleButtonDown()) return 64;
         return 1;
     }
 
     // gfx's mouse_cap bits: 4 Command (Ctrl elsewhere), 8 Shift, 16 Option, 32 Control
-    static int mods (const ModifierKeys& m)
+    static int mods (kf::ui::Modifiers m)
     {
         int v = 0;
         if (m.isCommandDown()) v |= 4;
@@ -789,13 +774,34 @@ private:
     {
         auto* s = proc.session();
         if (s == nullptr || ! isShowing()) return;   // nothing to draw off screen (the UAT)
+        // The keys held as they change, as JUCE's modifierKeysChanged told it.
+        s->input.mods = mods (kf::ui::modifiersNow());
         const double d = density();
-        s->frame ((int) std::lround (getWidth() * d), (int) std::lround (getHeight() * d), d, this);
+        s->frame ((int) std::lround (getWidth() * d), (int) std::lround (getHeight() * d), d, uikf::componentOf (*this));
         s->input.buttons &= ~letGo;
         letGo = 0;
         fresh = 0;
         repaint();
     }
+};
+
+// The device's window: the view, filling it.
+class GfxEditor : public AudioProcessorEditor
+{
+public:
+    explicit GfxEditor (GfxProcessor& p) : AudioProcessorEditor (p), view (p)
+    {
+        auto* s = p.session();
+        const int w = p.editorWidth > 0 ? p.editorWidth : (s ? s->preferredWidth : 760);
+        const int h = p.editorHeight > 0 ? p.editorHeight : (s ? s->preferredHeight : 680);
+        addAndMakeVisible (view);
+        setResizable (true, true);
+        setResizeLimits (460, 360, 4096, 4096);
+        setSize (w, h);
+    }
+    void resized() override { view.setBounds (getLocalBounds()); }
+
+    uikf::Carried<GfxView> view;   // Kalibre's own view (0197)
 };
 } // namespace
 

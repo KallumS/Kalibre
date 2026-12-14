@@ -460,3 +460,9 @@ for the music (0002). Only what makes it.
   shell a plug-in's window is too, which goes with JUCE's plug-in side in
   stage 6). Their tests pass, found as Kalibre's own views. JUCE's window
   side: 791 uses.
+- Layer 2, the Lua tools' windows (14 December): ImGui's and gfx's are views
+  of Kalibre's own, ImGui's frame drawn on Kalibre's own canvas (letters cut
+  from its atlas once each). `View::pixelScale` tells a view the screen's
+  density (a core test). The themes test's brightness is the same as JUCE's
+  (0.26 and 0.78; 0.18 and 0.88). JSFX's drawing stays ysfx's own JUCE view
+  until stage 6. JUCE's window side: 726 uses.

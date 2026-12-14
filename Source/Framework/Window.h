@@ -56,6 +56,7 @@ public:
     virtual bool pointerUnbounded() const { return false; }
     virtual void movePointerTo (draw::Point) {}
     virtual draw::Point screenOrigin() const { return {}; }   // the window's top left on the screen
+    virtual float pixelScale() const { return 1.0f; }         // the screen's pixels a point
     // The tip shown when the pointer rests on a view (JUCE's TooltipWindow): these
     // words beside the pointer (the window's place), until hideTip.
     virtual void showTip (const String&, draw::Point pointer) { (void) pointer; }

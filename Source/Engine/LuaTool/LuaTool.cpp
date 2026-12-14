@@ -7,10 +7,13 @@
 #include "GfxTool.h"
 #include "HostedProcessor.h"
 #include "Theme.h"
+#include "UiJuce.h"
 
 #include "imgui.h"
 
 #include <cfloat>
+#include <map>
+#include <tuple>
 #include <cmath>
 
 namespace kal
@@ -370,19 +373,62 @@ void ToolProcessor::setStateInformation (const void* data, int size)
     else kf::messages::post (restart);
 }
 
-// Draws ImGui's triangles with JUCE. ImGui's own smoothing is off, so every
-// shape is flat-coloured triangles (drawn as one path per run of a colour, so
-// JUCE smooths the outline and no seams show between them) and text is
-// quads cut from the font atlas (drawn as the atlas's alpha in their colour).
-void drawImGui(juce::Graphics &g, ImDrawData *dd, const juce::Image &atlas)
+// Draws ImGui's triangles on Kalibre's own canvas. ImGui's own smoothing is
+// off, so every shape is flat-coloured triangles (drawn as one path per run of
+// a colour, so the outline is smoothed and no seams show between them) and
+// text is quads cut from the font atlas, each drawn in its colour (0197
+// layer 2; JUCE's drawImageTransformed with its alpha before).
+namespace
+{
+// A glyph cut from the atlas in one colour (its alpha times the colour's),
+// made once a glyph and colour: as JUCE's getClippedImage drawn with its alpha.
+struct Tinted
+{
+    juce::Image atlas;                       // whose (kept, so it's still the same one)
+    std::vector<uint8_t> alpha;              // its alpha, row by row
+    std::map<std::tuple<uint32_t, int, int, int, int>, kf::draw::PictureRef> glyphs;
+
+    const kf::draw::PictureRef& of (const juce::Image& from, uint32_t argb, juce::Rectangle<int> src)
+    {
+        if (!(from == atlas)) {
+            atlas = from;
+            glyphs.clear();
+            const auto a = from.convertedToFormat(juce::Image::ARGB);
+            const juce::Image::BitmapData data(a, juce::Image::BitmapData::readOnly);
+            alpha.resize((size_t)a.getWidth() * (size_t)a.getHeight());
+            for (int y = 0; y < a.getHeight(); ++y)
+                for (int x = 0; x < a.getWidth(); ++x)
+                    alpha[(size_t)y * (size_t)a.getWidth() + (size_t)x] = data.getLinePointer(y)[x * 4 + 3];
+        }
+        if (glyphs.size() > 4096) glyphs.clear();
+        auto& p = glyphs[{argb, src.getX(), src.getY(), src.getWidth(), src.getHeight()}];
+        if (p == nullptr) {
+            src = src.getIntersection({0, 0, atlas.getWidth(), atlas.getHeight()});
+            auto made = kf::draw::Picture::make(std::max(1, src.getWidth()), std::max(1, src.getHeight()));
+            const uint32_t ca = argb >> 24, cr = (argb >> 16) & 255, cg = (argb >> 8) & 255, cb = argb & 255;
+            for (int y = 0; y < src.getHeight(); ++y)
+                for (int x = 0; x < src.getWidth(); ++x) {
+                    const uint32_t a = alpha[(size_t)(src.getY() + y) * (size_t)atlas.getWidth() + (size_t)(src.getX() + x)] * ca / 255;
+                    made->pixels[(size_t)y * (size_t)made->width + (size_t)x] =   // premultiplied, as pictures are
+                        (a << 24) | ((cr * a / 255) << 16) | ((cg * a / 255) << 8) | (cb * a / 255);
+                }
+            p = std::move(made);
+        }
+        return p;
+    }
+};
+} // namespace
+
+void drawImGui(kf::draw::Canvas &g, ImDrawData *dd, const juce::Image &atlas)
 {
     if (!dd || !atlas.isValid()) return;
+    static Tinted tinted;   // the message thread's
     const ImVec2 white = ImGui::GetIO().Fonts->TexUvWhitePixel;
     const float aw = (float)atlas.getWidth(), ah = (float)atlas.getHeight();
     // The tool's own colours in the theme now (theme::deviceColour).
     auto colour = [](ImU32 c) {
         return theme::deviceColour(juce::Colour((juce::uint8)(c & 255), (juce::uint8)((c >> 8) & 255),
-                                                (juce::uint8)((c >> 16) & 255), (juce::uint8)((c >> 24) & 255)));
+                                                (juce::uint8)((c >> 16) & 255), (juce::uint8)((c >> 24) & 255))).getARGB();
     };
     for (int l = 0; l < dd->CmdListsCount; ++l) {
         const ImDrawList *list = dd->CmdLists[l];
@@ -390,18 +436,17 @@ void drawImGui(juce::Graphics &g, ImDrawData *dd, const juce::Image &atlas)
         const ImDrawIdx *idx = list->IdxBuffer.Data;
         for (const ImDrawCmd &cmd : list->CmdBuffer) {
             if (cmd.UserCallback) continue;
-            juce::Graphics::ScopedSaveState save(g);
-            g.reduceClipRegion(juce::Rectangle<float>(cmd.ClipRect.x, cmd.ClipRect.y,
-                                                      cmd.ClipRect.z - cmd.ClipRect.x,
-                                                      cmd.ClipRect.w - cmd.ClipRect.y)
-                                   .getSmallestIntegerContainer());
-            juce::Path path;
+            g.save();
+            const auto clip = juce::Rectangle<float>(cmd.ClipRect.x, cmd.ClipRect.y, cmd.ClipRect.z - cmd.ClipRect.x,
+                                                     cmd.ClipRect.w - cmd.ClipRect.y).getSmallestIntegerContainer();
+            g.clipTo({(float)clip.getX(), (float)clip.getY(), (float)clip.getWidth(), (float)clip.getHeight()});
+            kf::draw::Path path;
             ImU32 pathCol = 0;
             auto flush = [&] {
-                if (!path.isEmpty()) {
-                    g.setColour(colour(pathCol));
+                if (!path.empty()) {
+                    g.setColour(kf::draw::Colour(colour(pathCol)));
                     g.fillPath(path);
-                    path.clear();
+                    path = {};
                 }
             };
             const unsigned end = cmd.IdxOffset + cmd.ElemCount;
@@ -413,7 +458,10 @@ void drawImGui(juce::Graphics &g, ImDrawData *dd, const juce::Image &atlas)
                              b.uv.y == white.y && c.uv.x == white.x && c.uv.y == white.y;
                 if (solid) {
                     if (a.col != pathCol) { flush(); pathCol = a.col; }
-                    path.addTriangle(a.pos.x, a.pos.y, b.pos.x, b.pos.y, c.pos.x, c.pos.y);
+                    path.moveTo(a.pos.x, a.pos.y);
+                    path.lineTo(b.pos.x, b.pos.y);
+                    path.lineTo(c.pos.x, c.pos.y);
+                    path.close();
                     i += 3;
                     continue;
                 }
@@ -425,41 +473,38 @@ void drawImGui(juce::Graphics &g, ImDrawData *dd, const juce::Image &atlas)
                 float y0 = std::min({a.pos.y, b.pos.y, c.pos.y}), y1 = std::max({a.pos.y, b.pos.y, c.pos.y});
                 float u0 = std::min({a.uv.x, b.uv.x, c.uv.x}), u1 = std::max({a.uv.x, b.uv.x, c.uv.x});
                 float v0 = std::min({a.uv.y, b.uv.y, c.uv.y}), v1 = std::max({a.uv.y, b.uv.y, c.uv.y});
-                juce::Rectangle<int> src((int)std::lround(u0 * aw), (int)std::lround(v0 * ah),
-                                         (int)std::lround((u1 - u0) * aw), (int)std::lround((v1 - v0) * ah));
+                const juce::Rectangle<int> src((int)std::lround(u0 * aw), (int)std::lround(v0 * ah),
+                                               (int)std::lround((u1 - u0) * aw), (int)std::lround((v1 - v0) * ah));
                 if (src.isEmpty() || x1 <= x0 || y1 <= y0) continue;
-                g.setColour(colour(a.col));
-                g.drawImageTransformed(atlas.getClippedImage(src),
-                                       juce::AffineTransform::scale((x1 - x0) / (float)src.getWidth(),
-                                                                    (y1 - y0) / (float)src.getHeight())
-                                           .translated(x0, y0),
-                                       true);
+                g.drawPicture(tinted.of(atlas, colour(a.col), src), {x0, y0, x1 - x0, y1 - y0}, 1.0f);
             }
             flush();
+            g.restore();
         }
     }
 }
 
-// ImGui's key for a JUCE key code, for the keys a window needs.
-static ImGuiKey imguiKey(const juce::KeyPress &k)
+// ImGui's key for one of Kalibre's own key codes, for the keys a window needs.
+static ImGuiKey imguiKey(const kf::ui::Key &k)
 {
-    const int c = k.getKeyCode();
-    if (c == juce::KeyPress::tabKey) return ImGuiKey_Tab;
-    if (c == juce::KeyPress::returnKey) return ImGuiKey_Enter;
-    if (c == juce::KeyPress::escapeKey) return ImGuiKey_Escape;
-    if (c == juce::KeyPress::spaceKey) return ImGuiKey_Space;
-    if (c == juce::KeyPress::backspaceKey) return ImGuiKey_Backspace;
-    if (c == juce::KeyPress::deleteKey) return ImGuiKey_Delete;
-    if (c == juce::KeyPress::leftKey) return ImGuiKey_LeftArrow;
-    if (c == juce::KeyPress::rightKey) return ImGuiKey_RightArrow;
-    if (c == juce::KeyPress::upKey) return ImGuiKey_UpArrow;
-    if (c == juce::KeyPress::downKey) return ImGuiKey_DownArrow;
-    if (c == juce::KeyPress::homeKey) return ImGuiKey_Home;
-    if (c == juce::KeyPress::endKey) return ImGuiKey_End;
-    if (c == juce::KeyPress::pageUpKey) return ImGuiKey_PageUp;
-    if (c == juce::KeyPress::pageDownKey) return ImGuiKey_PageDown;
-    if (c == juce::KeyPress::numberPadAdd) return ImGuiKey_KeypadAdd;
-    if (c == juce::KeyPress::numberPadSubtract) return ImGuiKey_KeypadSubtract;
+    using K = kf::ui::Key;
+    const int c = k.code();
+    if (c == K::tab) return ImGuiKey_Tab;
+    if (c == K::enter) return ImGuiKey_Enter;
+    if (c == K::escape) return ImGuiKey_Escape;
+    if (c == K::space) return ImGuiKey_Space;
+    if (c == K::backspace) return ImGuiKey_Backspace;
+    if (c == K::deleteForward) return ImGuiKey_Delete;
+    if (c == K::left) return ImGuiKey_LeftArrow;
+    if (c == K::right) return ImGuiKey_RightArrow;
+    if (c == K::up) return ImGuiKey_UpArrow;
+    if (c == K::down) return ImGuiKey_DownArrow;
+    if (c == K::home) return ImGuiKey_Home;
+    if (c == K::end) return ImGuiKey_End;
+    if (c == K::pageUp) return ImGuiKey_PageUp;
+    if (c == K::pageDown) return ImGuiKey_PageDown;
+    if (c == K::numberPadAdd) return ImGuiKey_KeypadAdd;
+    if (c == K::numberPadSubtract) return ImGuiKey_KeypadSubtract;
     if (c >= '0' && c <= '9') return (ImGuiKey)(ImGuiKey_0 + (c - '0'));
     if (c >= 'A' && c <= 'Z') return (ImGuiKey)(ImGuiKey_A + (c - 'A'));
     if (c >= 'a' && c <= 'z') return (ImGuiKey)(ImGuiKey_A + (c - 'a'));
@@ -468,27 +513,21 @@ static ImGuiKey imguiKey(const juce::KeyPress &k)
     return ImGuiKey_None;
 }
 
-class Editor : public juce::AudioProcessorEditor, private juce::Timer {
+// The script's ImGui, drawn each frame, the mouse and keys handed to it.
+// Kalibre's own view (kf::ui, 0197 layer 2).
+class ImGuiView : public kf::ui::View, private kf::Timer {
 public:
-    explicit Editor(ToolProcessor &p) : juce::AudioProcessorEditor(p), m_proc(p)
+    explicit ImGuiView(ToolProcessor &p) : m_proc(p)
     {
-        // read the remembered size first: setting the limits resizes the
-        // editor, and resized() records whatever size that is
-        int w = p.editorWidth > 0 ? p.editorWidth : 860;
-        int h = p.editorHeight > 0 ? p.editorHeight : 700;
+        describe(kf::ui::Role::none, "Tool");
         setWantsKeyboardFocus(true);
-        setResizable(true, true);
-        ToolSession *s = p.session();
-        int minW = s && s->minWidth() > 0 ? (int)s->minWidth() : 320;
-        int minH = s && s->minHeight() > 0 ? (int)s->minHeight() : 240;
-        setResizeLimits(juce::jmax(320, minW), juce::jmax(240, minH), 4096, 4096);
-        setSize(w, h);
         startTimerHz(30);
     }
 
-    void paint(juce::Graphics &g) override
+    void paint(kf::draw::Canvas &g) override
     {
-        g.fillAll(theme::ground);
+        g.setColour(kf::draw::Colour(theme::ground.getARGB()));
+        g.fillAll();
         if (ToolSession *s = m_proc.session()) drawImGui(g, s->drawData(), s->atlas());
     }
 
@@ -499,55 +538,48 @@ public:
     }
 
     // ---- input, handed to the script's ImGui ----
-    void mouseMove(const juce::MouseEvent &e) override { pos(e); }
-    void mouseEnter(const juce::MouseEvent &e) override { pos(e); }
-    void mouseExit(const juce::MouseEvent &) override
+    void mouseMove(const kf::ui::Mouse &e) override { pos(e); }
+    void mouseEnter(const kf::ui::Mouse &e) override { pos(e); }
+    void mouseExit(const kf::ui::Mouse &) override
     {
         if (ToolSession *s = m_proc.session()) s->mouseMove(-FLT_MAX, -FLT_MAX);
     }
-    void mouseDown(const juce::MouseEvent &e) override
+    void mouseDown(const kf::ui::Mouse &e) override
     {
         grabKeyboardFocus();
         pos(e);
         if (ToolSession *s = m_proc.session()) s->mouseButton(button(e), true);
     }
-    void mouseDrag(const juce::MouseEvent &e) override
-    {
-        pos(e);
-    }
-    void mouseUp(const juce::MouseEvent &e) override
+    void mouseDrag(const kf::ui::Mouse &e) override { pos(e); }
+    void mouseUp(const kf::ui::Mouse &e) override
     {
         pos(e);
         if (ToolSession *s = m_proc.session()) s->mouseButton(button(e), false);
     }
-    void mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &w) override
+    void mouseWheel(const kf::ui::Mouse &e, const kf::ui::Wheel &w) override
     {
         pos(e);
         if (ToolSession *s = m_proc.session()) s->mouseWheel(w.deltaX * 5, w.deltaY * 5);
     }
-    void modifierKeysChanged(const juce::ModifierKeys &m) override
-    {
-        if (ToolSession *s = m_proc.session()) s->modifiers(m);
-    }
-    bool keyPressed(const juce::KeyPress &k) override
+    bool keyPressed(const kf::ui::Key &k) override
     {
         ToolSession *s = m_proc.session();
         if (!s) return false;
-        s->modifiers(k.getModifiers());
+        modifiers(s, k.modifiers());
         ImGuiKey key = imguiKey(k);
         if (key != ImGuiKey_None) {
             s->key(key, true);
             s->key(key, false);
         }
-        juce::juce_wchar c = k.getTextCharacter();
-        if (c >= 32 && !k.getModifiers().isCommandDown() && !k.getModifiers().isCtrlDown())
-            s->character(c);
+        const char32_t c = k.character();
+        if (c >= 32 && !k.modifiers().isCommandDown() && !k.modifiers().isCtrlDown())
+            s->character((juce::juce_wchar)c);
         // Space with nothing focused is left to the host (play/stop)
         if (key == ImGuiKey_Space && !s->wantsKeyboard()) return false;
         return true;
     }
-    void focusGained(FocusChangeType) override { if (ToolSession *s = m_proc.session()) s->focus(true); }
-    void focusLost(FocusChangeType) override { if (ToolSession *s = m_proc.session()) s->focus(false); }
+    void focusGained() override { if (ToolSession *s = m_proc.session()) s->focus(true); }
+    void focusLost() override { if (ToolSession *s = m_proc.session()) s->focus(false); }
 
 private:
     void timerCallback() override
@@ -559,25 +591,30 @@ private:
         const double now = juce::Time::getMillisecondCounterHiRes();
         if (now < m_nextFrameAt) return;
         if (ToolSession *s = m_proc.session()) {
-            float scale = 1;
-            if (auto *peer = getPeer()) scale = (float)peer->getPlatformScaleFactor();
-            if (auto *d = juce::Desktop::getInstance().getDisplays().getDisplayForRect(getScreenBounds()))
-                scale = juce::jmax(scale, (float)d->scale);
-            s->frame((float)getWidth(), (float)getHeight(), scale);
+            // The keys held as they change, as JUCE's modifierKeysChanged told it.
+            modifiers(s, kf::ui::modifiersNow());
+            s->frame((float)getWidth(), (float)getHeight(), pixelScale());
             repaint();
             const double cost = juce::Time::getMillisecondCounterHiRes() - now;
             m_nextFrameAt = cost > 8.0 ? now + cost * 3.0 : 0.0;
         }
     }
+    void modifiers(ToolSession *s, kf::ui::Modifiers m)
+    {
+        if (m.withoutButtons() == m_mods) return;
+        m_mods = m.withoutButtons();
+        s->modifiers(juce::ModifierKeys(m.flags));   // the same flags as JUCE's
+    }
     double m_nextFrameAt = 0;
-    void pos(const juce::MouseEvent &e)
+    kf::ui::Modifiers m_mods { -1 };
+    void pos(const kf::ui::Mouse &e)
     {
         if (ToolSession *s = m_proc.session()) {
-            s->modifiers(e.mods);
+            modifiers(s, e.mods);
             s->mouseMove(e.position.x, e.position.y);
         }
     }
-    static int button(const juce::MouseEvent &e)
+    static int button(const kf::ui::Mouse &e)
     {
         if (e.mods.isRightButtonDown() || e.mods.isPopupMenu()) return 1;
         if (e.mods.isMiddleButtonDown()) return 2;
@@ -585,6 +622,28 @@ private:
     }
 
     ToolProcessor &m_proc;
+};
+
+// The device's window: the view, filling it.
+class Editor : public juce::AudioProcessorEditor {
+public:
+    explicit Editor(ToolProcessor &p) : juce::AudioProcessorEditor(p), view(p)
+    {
+        // read the remembered size first: setting the limits resizes the
+        // editor, and resized() records whatever size that is
+        int w = p.editorWidth > 0 ? p.editorWidth : 860;
+        int h = p.editorHeight > 0 ? p.editorHeight : 700;
+        addAndMakeVisible(view);
+        setResizable(true, true);
+        ToolSession *s = p.session();
+        int minW = s && s->minWidth() > 0 ? (int)s->minWidth() : 320;
+        int minH = s && s->minHeight() > 0 ? (int)s->minHeight() : 240;
+        setResizeLimits(juce::jmax(320, minW), juce::jmax(240, minH), 4096, 4096);
+        setSize(w, h);
+    }
+    void resized() override { view.setBounds(getLocalBounds()); }
+
+    uikf::Carried<ImGuiView> view;   // Kalibre's own view (0197)
 };
 
 AudioProcessorEditor* ToolProcessor::createEditor() { return new Editor (*this); }

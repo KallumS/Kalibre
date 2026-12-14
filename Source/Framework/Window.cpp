@@ -125,6 +125,7 @@ struct Window::Carrier : Peer
     }
     void cursorChanged() override { window.updateCursor(); }
     bool onScreen() const override { return window.system != nullptr && window.system->onScreen(); }
+    float pixelScale() const override { return window.system != nullptr ? window.system->pixelScale() : 1.0f; }
 
     void startTyping (const String& text, const TextEditStyle& style, std::function<void (const String&)> done) override;
     void endTyping (bool discard) override;

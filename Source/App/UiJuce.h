@@ -195,6 +195,7 @@ private:
     void framesWanted() override;
     void cursorChanged() override { setMouseCursor (toJuce (view.getMouseCursor())); }
     bool onScreen() const override { return isShowing(); }
+    float pixelScale() const override;
     void startTyping (const kf::String&, const kf::ui::TextEditStyle&, std::function<void (const kf::String&)>) override;
     void endTyping (bool discard) override;
     bool typing() const override;

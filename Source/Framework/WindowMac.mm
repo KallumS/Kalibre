@@ -806,6 +806,7 @@ void MacWindow::cursorChanged (const Cursor& c)
 }
 
 bool MacWindow::onScreen() const { return [native->window isVisible] && ! [native->window isMiniaturized]; }
+float MacWindow::pixelScale() const { return native->window != nil ? (float) [native->window backingScaleFactor] : 1.0f; }
 
 void MacWindow::typingChanged()
 {

@@ -534,6 +534,7 @@ they moved.
 | The Studio window, the Articulation Manager | app tests "articulation manager: " (2), "window: " (13), "agents: Kalibre listens..."; KalibreRender's "10-studio", "24-articulation-manager", "24b-articulation-folders" | the pictures | the same, byte for byte |
 | A view hears of another theme (`View::themeChanged`) | app test "ui (0197, layer 2): a view and the views inside it hear of another theme..."; "themes: " (7) | `lookAndFeelChanged` | passes |
 | A view knows when it's on screen (`isShowing`) | core test "ui (0197, layer 2): a view is showing when..." | `Component::isShowing` | passes |
+| A view knows the screen's pixels a point where it's shown (`pixelScale`: 2 on a Retina screen, 1 where it isn't shown) | core test "window (0197, layer 2): a view knows the screen's pixels a point..." | the peer's `getPlatformScaleFactor`, the display's `scale` | passes |
 | The sample editor, Library Folders | app tests "draw (0197, layer 2): the sample editor..." (a drag chooses its range; waveform and spectrum on the card as JUCE draws them), "Library Folders takes..." | no test (the sample editor) | passes |
 | A view's pointer, help, frames and italic words | core test "ui (0197, layer 2): a view's pointer, its help, its frames..." | n/a | passes |
 | The Meters tab drawn | app tests "draw (0196" (pixel for pixel through a kept list; on the card within the edges' smoothing) | passes | passes |
@@ -634,6 +635,13 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026: layer 2: the Lua tools' windows, ImGui's (Midi Catalogue)
+  and gfx's (Orchestration Helper), are Kalibre's own views; ImGui's frame is
+  drawn on Kalibre's own canvas (`drawImGui`: its shapes as paths, its
+  letters cut from the font's atlas once each, in their colour). A view knows
+  the screen's pixels a point where it shows (`View::pixelScale`, asked of
+  its `Peer`: a window's system, the Mac's `backingScaleFactor`, Windows'
+  and Linux's own scale, JUCE's peer). JUCE's window side: 726 uses.
 - 14 December 2026: layer 2: the Clip Launcher's grid, the Drum Machine's
   pad rows and Drum Pads' tiles are Kalibre's own views, taking drops as
   `DropTarget` and `FileDropTarget`, in the device's `AudioProcessorEditor`.

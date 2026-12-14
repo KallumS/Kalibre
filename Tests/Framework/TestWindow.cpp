@@ -595,3 +595,21 @@ TEST ("window (0197, layer 6): the keys and buttons held now are what the window
     setModifiersSource ({});
     noteModifiers ({});
 }
+
+TEST ("window (0197, layer 2): a view knows the screen's pixels a point where it's shown, as JUCE's peer's scale: 1 where it isn't")
+{
+    struct Sharp : Screen { float pixelScale() const override { return 2.0f; } };
+    Sharp screen;
+    View root, child, apart;
+    root.add (child);
+    child.setBounds (10, 10, 50, 50);
+    CHECK_EQ (child.pixelScale(), 1.0f);   // in no window yet
+    Window w (root);
+    w.setSize (200, 100);
+    CHECK_EQ (child.pixelScale(), 1.0f);   // a window with no system: as a picture drawn at 1
+    w.setSystem (&screen);
+    CHECK_EQ (root.pixelScale(), 2.0f);
+    CHECK_EQ (child.pixelScale(), 2.0f);
+    CHECK_EQ (apart.pixelScale(), 1.0f);
+    w.setSystem (nullptr);
+}

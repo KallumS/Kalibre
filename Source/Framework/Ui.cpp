@@ -221,6 +221,8 @@ bool View::isEnabled() const
 void View::grabKeyboardFocus() { if (carrier != nullptr) carrier->giveKeys(); }
 bool View::hasKeyboardFocus() const { return carrier != nullptr && carrier->holdsKeys(); }
 
+float View::pixelScale() const { return carrier != nullptr ? carrier->pixelScale() : 1.0f; }
+
 bool View::isShowing() const
 {
     const Peer* on = nullptr;   // the nearest carrier: a child's own, or what carries its parent

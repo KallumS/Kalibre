@@ -217,6 +217,7 @@ public:
     virtual void framesWanted() {}                      // the view's eachFrame was set or cleared
     virtual void cursorChanged() {}
     virtual bool onScreen() const { return true; }      // it and what holds it are showing (JUCE's isShowing)
+    virtual float pixelScale() const { return 1.0f; }   // the screen's pixels a point where it shows (JUCE's peer's scale)
     // A box to type into over the whole view, its words all chosen (JUCE's
     // Label's editor): done with the words on Return or when the keys go
     // elsewhere, not on Escape. endTyping: closed, its words kept or not.
@@ -314,6 +315,8 @@ public:
     bool isVisible() const { return visible; }
     // Visible, its parents too, and carried on screen (JUCE's isShowing): what's hidden needn't keep up.
     bool isShowing() const;
+    // The screen's pixels a point where it's shown (2 on a Retina screen): 1 where it isn't.
+    float pixelScale() const;
     // Every point of it drawn, nothing behind seen through.
     void setOpaque (bool o) { opaque = o; if (carrier != nullptr) carrier->flagsChanged(); }
     bool isOpaque() const { return opaque; }

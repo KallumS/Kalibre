@@ -478,6 +478,15 @@ void JuceView::finishTyping (bool discard)
 }
 
 void JuceView::endTyping (bool discard) { finishTyping (discard); }
+// As the gfx tools had it: the peer's scale, or the display's if more.
+float JuceView::pixelScale() const
+{
+    float scale = 1.0f;
+    if (auto* p = getPeer()) scale = (float) p->getPlatformScaleFactor();
+    if (auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds())) scale = juce::jmax (scale, (float) d->scale);
+    return scale;
+}
+
 bool JuceView::typing() const { return typingBox != nullptr && ! typingBox->closing; }
 
 void JuceView::setPointerUnbounded (bool on) { Desktop::getInstance().getMainMouseSource().enableUnboundedMouseMovement (on, false); }

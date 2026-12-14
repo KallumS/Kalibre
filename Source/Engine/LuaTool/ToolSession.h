@@ -16,6 +16,7 @@
 
 #include "ImGuiLua.h"
 #include "OwnTypes.h"
+#include "Draw.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -76,7 +77,7 @@ private:
 // upvalue 1).
 int embeddedDofile (lua_State*);
 
-// Draws a finished ImGui frame with JUCE.
-void drawImGui (juce::Graphics&, ImDrawData*, const juce::Image& atlas);
+// Draws a finished ImGui frame on Kalibre's own canvas (0197 layer 2).
+void drawImGui (kf::draw::Canvas&, ImDrawData*, const juce::Image& atlas);
 
 } // namespace kal::tools
