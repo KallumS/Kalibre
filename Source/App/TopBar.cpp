@@ -1,3 +1,4 @@
+#include "Clock.h"
 #include "Maths.h"
 #include "TopBar.h"
 #include "UiJuce.h"
@@ -66,7 +67,7 @@ TopBar::TopBar (Controller& ctrl) : c (ctrl)
     // Nothing says so: seven left clicks in a row open DAW Battle Pass (0111).
     timer.onDown = [this] (const uikf::Event& e)
     {
-        if (e.mods.isLeftButtonDown() && ! e.mods.isPopupMenu() && secret.click (Time::getMillisecondCounter()) && onSecret) onSecret();
+        if (e.mods.isLeftButtonDown() && ! e.mods.isPopupMenu() && secret.click (kf::time::msCounter()) && onSecret) onSecret();
     };
     cpu.label = "Delay";
     load.label = "CPU";
@@ -357,7 +358,7 @@ void TopBar::update()
     cpu.value = juce::String (latency * 1000.0 / kf::largest (1.0, c.engine.sampleRate()), 1) + " ms";
     // Measured as often as before; shown as the highest of the last few seconds, changed only that often.
     cpuPeak = kf::largest (cpuPeak, c.engine.cpu());
-    const auto nowMs = Time::getMillisecondCounter();
+    const auto nowMs = kf::time::msCounter();
     if (cpuSince == 0 || nowMs - cpuSince >= (uint32) (1000 * kf::largest (1, c.cpuEverySeconds)))
     {
         cpuShown = cpuPeak;
@@ -625,7 +626,7 @@ void TopBar::editSignature()
 
 void TopBar::randomScale (unsigned seed)
 {
-    kf::Random rng (seed != 0 ? (int64) seed : Time::currentTimeMillis());
+    kf::Random rng (seed != 0 ? (int64) seed : kf::time::nowMs());
     const auto was = c.project.scale;
     auto now = was;
     for (int tries = 0; tries < 20 && now.root == was.root && now.scale == was.scale; ++tries)

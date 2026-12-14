@@ -1,3 +1,4 @@
+#include "Clock.h"
 #include "Maths.h"
 #include "DeviceRack.h"
 #include "UiJuce.h"
@@ -1293,7 +1294,7 @@ void DeviceRack::rebuild()
     shownShape = toJuce (shape);
     shownTrack = t ? t->id : 0;
     // Its window may take its size a moment later, so it's kept in view for a little while.
-    if (fresh != 0) { reveal = fresh; revealUntil = Time::getMillisecondCounter() + 1500; }
+    if (fresh != 0) { reveal = fresh; revealUntil = kf::time::msCounter() + 1500; }
     layoutStrip();
     repaint();
 }
@@ -1327,7 +1328,7 @@ void DeviceRack::layoutStrip()
 void DeviceRack::revealNew()
 {
     if (reveal == 0) return;
-    if (Time::getMillisecondCounter() > revealUntil) { reveal = 0; return; }
+    if (kf::time::msCounter() > revealUntil) { reveal = 0; return; }
     for (auto* p : panels)
         if (p->id == reveal)
         {

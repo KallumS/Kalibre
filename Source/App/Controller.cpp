@@ -1,3 +1,4 @@
+#include "Clock.h"
 #include "Maths.h"
 #include "Controller.h"
 #include "OwnTypes.h"
@@ -317,7 +318,7 @@ bool Controller::apply (const kf::String& label, std::function<void (Project&)> 
 void Controller::refuseTooManyTracks()
 {
     say (edit::tooManyTracks, true);
-    refusedAt = Time::getMillisecondCounter();
+    refusedAt = kf::time::msCounter();
 }
 
 std::map<Id, int> Controller::deviceStates() const
@@ -421,7 +422,7 @@ bool Controller::redo()
 void Controller::say (const kf::String& said, bool warning, bool canUndo, bool logged)
 {
     // What a refused command would have said next doesn't cover the refusal (0088).
-    if (refusedAt != 0 && Time::getMillisecondCounter() - refusedAt < 250) return;
+    if (refusedAt != 0 && kf::time::msCounter() - refusedAt < 250) return;
     const auto m = toJuce (said);   // the message line is JUCE's, for now
     if (logged) logActivity (activity::Kind::Message, m);
     message = m;
@@ -956,7 +957,7 @@ void Controller::record()
             // A Summing track records the master (decision 0052); others armed for audio their input.
             if (t && (t->kind == TrackKind::Summing || (t->input.audioChannel >= 0 && t->armedAudio())))
                 s->startRecording (folder.getNonexistentChildFile (juce::String (t->name).replaceCharacters ("/\\:", "---") + " "
-                                                                   + Time::getCurrentTime().formatted ("%Y-%m-%d %H%M%S"), ".wav"),
+                                                                   + toJuce (kf::Time::now().formatted ("%Y-%m-%d %H%M%S")), ".wav"),
                                    engine.sampleRate());
         }
     }
@@ -1233,7 +1234,7 @@ double Controller::playheadExact() const
 
 void Controller::tapTempo()
 {
-    const double now = Time::getMillisecondCounterHiRes() / 1000.0;
+    const double now = kf::time::msCounterHiRes() / 1000.0;
     if (! taps.empty() && now - taps.back() > 2.0) taps.clear();
     taps.push_back (now);
     if (taps.size() > 8) taps.erase (taps.begin());
@@ -1352,9 +1353,9 @@ bool Controller::backup()
     folder.createDirectory();
     const auto stem = file.existsAsFile() ? file.getFileNameWithoutExtension() : juce::String ("Untitled");
     // Named by when it was made, so they sort by name; never two the same.
-    auto when = Time::getCurrentTime();
-    auto nameAt = [&] (Time t) { return folder.getChildFile (stem + " " + t.formatted ("%Y-%m-%d %H.%M.%S.") + juce::String (t.getMilliseconds()).paddedLeft ('0', 3) + ".kalibre"); };
-    while (nameAt (when).exists()) when += RelativeTime::milliseconds (1);
+    auto when = kf::Time::now();
+    auto nameAt = [&] (kf::Time t) { return folder.getChildFile (stem + " " + toJuce (t.formatted ("%Y-%m-%d %H.%M.%S.")) + juce::String (t.getMilliseconds()).paddedLeft ('0', 3) + ".kalibre"); };
+    while (nameAt (when).exists()) when += 1;   // a millisecond
     const auto f = nameAt (when);
     if (! f.replaceWithText (toJuce (text))) return false;
     lastBackupText = text;
@@ -1488,7 +1489,7 @@ bool Controller::save()
         const auto log = activityLogFile();
         if (! log.existsAsFile())
             log.replaceWithText (juce::String (activity::heading (file.getFileNameWithoutExtension().toStdString(), KALIBRE_VERSION,
-                                                            ("UTC" + [] { const auto o = Time::getCurrentTime().getUTCOffsetString (true); return o == "Z" ? juce::String ("+00:00") : o; }()).toStdString())));
+                                                            ("UTC" + [] { const auto o = kf::Time::now().getUTCOffsetString (true); return o == "Z" ? kf::String ("+00:00") : o; }()).toStdString())));
         if (! log.appendText (juce::String (activityLog.take())))
             say ("Saved " + file.getFileNameWithoutExtension() + ", but its activity log couldn't be written beside it.", true, false, false);
     }
@@ -1516,7 +1517,7 @@ juce::File Controller::activityLogFile() const
 void Controller::logActivity (activity::Kind kind, const kf::String& what)
 {
     if (! keepActivityLog || what.isEmpty()) return;
-    activityLog.add (Time::getCurrentTime().formatted ("%Y-%m-%d %H:%M:%S").toStdString(), kind, what.toStdString());
+    activityLog.add (kf::Time::now().formatted ("%Y-%m-%d %H:%M:%S").toStdString(), kind, what.toStdString());
 }
 
 void Controller::setKeepActivityLog (bool on)
@@ -3329,7 +3330,7 @@ const Project& Controller::stampedForSaving()
 
 void Controller::beginWorkClock()
 {
-    workClock.begin (project.workSeconds, Time::getMillisecondCounterHiRes() / 1000.0);
+    workClock.begin (project.workSeconds, kf::time::msCounterHiRes() / 1000.0);
     activity = false;
 }
 
@@ -3344,10 +3345,10 @@ void Controller::tickWorkClock (double now)
 
 void Controller::timerCallback()
 {
-    tickWorkClock (Time::getMillisecondCounterHiRes() / 1000.0);
+    tickWorkClock (kf::time::msCounterHiRes() / 1000.0);
     if (reaperScripts) reaperScripts->sync();   // MIDI Production Center's loader while there's one (0093)
     // Every three minutes, while not recording.
-    const auto now = Time::getMillisecondCounter();
+    const auto now = kf::time::msCounter();
     if (now - lastAutosave > 180000 && ! wasRecording)
     {
         lastAutosave = now;

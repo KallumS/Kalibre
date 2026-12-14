@@ -80,11 +80,12 @@ constexpr const wchar_t* sansSerif = L"Verdana";
 
 ComPtr<IDWriteTextFormat> formatOf (Font f)
 {
-    static std::map<std::tuple<float, bool, bool>, ComPtr<IDWriteTextFormat>> made;
-    const auto key = std::make_tuple (f.height, f.bold, f.italic);
+    static std::map<std::tuple<float, bool, bool, std::string>, ComPtr<IDWriteTextFormat>> made;
+    const auto key = std::make_tuple (f.height, f.bold, f.italic, f.face.toStdString());
     if (auto it = made.find (key); it != made.end()) return it->second;
     ComPtr<IDWriteTextFormat> format;
-    dw()->CreateTextFormat (sansSerif, nullptr, f.bold ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
+    const auto family = f.face.isEmpty() ? std::wstring (sansSerif) : wide (f.face.toStdString());
+    dw()->CreateTextFormat (family.c_str(), nullptr, f.bold ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
                             f.italic ? DWRITE_FONT_STYLE_OBLIQUE : DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
                             f.height, L"en-us", &format);
     if (format != nullptr)
@@ -101,8 +102,8 @@ struct Metrics { float ascent = 0, descent = 0; };
 
 Metrics metricsOf (Font f)
 {
-    static std::map<std::tuple<float, bool, bool>, Metrics> known;
-    const auto key = std::make_tuple (f.height, f.bold, f.italic);
+    static std::map<std::tuple<float, bool, bool, std::string>, Metrics> known;
+    const auto key = std::make_tuple (f.height, f.bold, f.italic, f.face.toStdString());
     if (auto it = known.find (key); it != known.end()) return it->second;
     Metrics out { f.height * 0.8f, f.height * 0.2f };
     ComPtr<IDWriteFontCollection> fonts;
@@ -110,7 +111,8 @@ Metrics metricsOf (Font f)
     {
         UINT32 index = 0;
         BOOL exists = FALSE;
-        fonts->FindFamilyName (sansSerif, &index, &exists);
+        const auto family = f.face.isEmpty() ? std::wstring (sansSerif) : wide (f.face.toStdString());
+        fonts->FindFamilyName (family.c_str(), &index, &exists);
         ComPtr<IDWriteFontFamily> family;
         ComPtr<IDWriteFont> font;
         if (exists && SUCCEEDED (fonts->GetFontFamily (index, &family))

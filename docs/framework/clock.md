@@ -5,7 +5,7 @@ meter, MIDI timing, sync) and what the date and time are, written as
 words, as JUCE's Time gave them.
 
 **Status:** Kalibre's own, no JUCE (0199, layer 6); written and proved
-against JUCE's (14 December, on the Mac); Kalibre's code moving onto it.
+against JUCE's (14 December, on the Mac); used by Kalibre's code in place of JUCE's.
 **Code:** `Source/Framework/Clock.h`, `Clock.cpp` · **Tests:** "stage 6
 (0199, layer 6): Kalibre's own clock and dates give JUCE's…"
 (`Tests/App/TestJuceGone.cpp`) · **Decision:** 0199
@@ -21,7 +21,12 @@ against JUCE's (14 December, on the Mac); Kalibre's code moving onto it.
 - `kf::Time`: a moment's year, month, day, hour and so on in the
   computer's own time zone, and its words: `toString` ("14 Dec 2026
   3:05:07pm"), `formatted` (the system's strftime, as in file names like
-  "2026-12-14 150507"), `toISO8601`.
+  "2026-12-14 150507"), `toISO8601`, `getUTCOffsetString` (the activity
+  log's heading).
+
+Still JUCE's, until the parts they're handed to are Kalibre's own: the
+dates given to JUCE's zip writer (saving a project folder, DAWproject), to
+JUCE's plug-in list, and to a JSFX's JUCE mouse event.
 
 ## How to use it
 
@@ -70,4 +75,7 @@ None: the same system calls as JUCE's.
 
 ## History
 
-- 14 December 2026: made (0199, layer 6, its second piece).
+- 14 December 2026: made (0199, layer 6, its second piece), and Kalibre's
+  code moved onto it: the CPU meter, MIDI and sync timing, the plug-in
+  helpers, Lua tools, backups' and takes' names, the activity log, the
+  benchmark (about 90 places).

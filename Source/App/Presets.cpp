@@ -10,6 +10,7 @@
     swaps them, so you can compare a change against how it was.
 */
 
+#include "Clock.h"
 #include "Maths.h"
 #include "Controller.h"
 #include "Base64.h"
@@ -193,7 +194,7 @@ int Controller::randomSettings (Id deviceId, unsigned seed)
         return 0;
     }
     const Project before = project;
-    kf::Random rng (seed != 0 ? (int64) seed : Time::currentTimeMillis());
+    kf::Random rng (seed != 0 ? (int64) seed : kf::time::nowMs());
     int changed = 0, kept = 0;
     const ScopedValueSetter<bool> quiet (settingByChance, true);   // not touches: no automation written, nothing "last touched"
     const auto controls = PluginManager::controlsOf (*inst);
@@ -223,7 +224,7 @@ juce::String randomReportText (const std::vector<PluginManager::PluginControls>&
     for (auto& pc : all) lines += pc.controls.size() + 2;
     text.reserve (lines * 48 + 512);
     auto add = [&text] (const kf::String& s) { text += s.toStdString(); };
-    add ("Kalibre: Random Settings Report, " + Time::getCurrentTime().toString (true, true) + "\n\n"
+    add ("Kalibre: Random Settings Report, " + kf::Time::now().toString (true, true) + "\n\n"
          "Every control of every plug-in Kalibre has scanned, and whether a plug-in's Random button changes it\n"
          "(decision 0104). \"random\": chance may change it. \"kept\": it's left as it is, and why.\n\n");
     int plugins = 0, random = 0, keptCount = 0;

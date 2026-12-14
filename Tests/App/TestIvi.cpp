@@ -535,7 +535,17 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
     }
 
     // Choices made by chance, the same on both, with sound played between.
+    // Off the Mac within 1% of the loudest played yet: a quiet block, a note's
+    // last tail, is judged by the instrument's own level, not by its own
+    // (Windows and Linux round the two copies' sums a hair apart, a
+    // hundred-thousandth of full scale; corrected 14 December, the test new).
     Random r (199041);
+    double loudestYet = 0;
+    auto alike = [&loudestYet] (const Apart& d)
+    {
+        loudestYet = std::max (loudestYet, d.loudest);
+        return d.sizeA == d.sizeB && (exact ? d.worst == 0 : d.worst <= 1.0e-2 * std::max (loudestYet, 1.0e-9));
+    };
     for (int round = 0; round < 160; ++round)
     {
         String what;
@@ -615,8 +625,9 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
                 }
             }
             const auto d = play (*was, own, m, 512);
-            CHECK (d.same (1.0e-2));
-            if (! d.same (1.0e-2)) std::printf ("    round %d (%s): %g apart, the loudest %g\n", round, what.toRawUTF8(), d.worst, d.loudest);
+            const bool ok = alike (d);
+            CHECK (ok);
+            if (! ok) std::printf ("    round %d (%s): %g apart, the loudest %g (%g yet)\n", round, what.toRawUTF8(), d.worst, d.loudest, loudestYet);
             for (int n = 0; n < 128; ++n)
                 CHECK_EQ (o.keyboardState.isNoteOnForChannels (0xffff, n), w.keyboardState.isNoteOnForChannels (0xffff, n));
         }

@@ -31,14 +31,30 @@ Colour highlightColour (int index)
     return Colour (0xff000000u | ((uint32_t) h.red << 16) | ((uint32_t) h.green << 8) | (uint32_t) h.blue);
 }
 
+// The original's face: Windows' own interface face, Segoe UI, on Windows (on
+// every Windows Kalibre runs on, as on every one since Vista); JUCE's default
+// sans-serif on the Mac and Linux (its ScaleViewEditor::systemFaces).
+kf::String face()
+{
+   #if JUCE_WINDOWS
+    return "Segoe UI";
+   #else
+    return {};
+   #endif
+}
+
 // The original sizes its words as JUCE's fonts are sized, by their whole
 // height (ascent and descent); Kalibre's by points. The one from the other,
-// as the drawing's own measurer has it.
+// as the drawing's own measurer has it, in the original's face.
 kf::draw::Font fontOfHeight (float height)
 {
     static constexpr float probe = 100.0f;
-    const float whole = kf::draw::measurer().layOut ({}, { probe }).height();   // the font's own, no text's
-    return { whole > 0 ? height * probe / whole : height };
+    kf::draw::Font f;
+    f.height = probe;
+    f.face = face();
+    const float whole = kf::draw::measurer().layOut ({}, f).height();   // the font's own, no text's
+    f.height = whole > 0 ? height * probe / whole : height;
+    return f;
 }
 
 kf::String said (const std::string& s) { return kf::String (s.c_str()); }

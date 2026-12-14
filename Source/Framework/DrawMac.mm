@@ -24,12 +24,26 @@ CGContextRef ctx (void* c) { return (CGContextRef) c; }
 
 CGRect cg (Rect r) { return CGRectMake (r.x, r.y, r.w, r.h); }
 
-// JUCE's sans-serif on the Mac, at the point height asked.
+CFStringRef cfString (const String& s);
+
+// JUCE's sans-serif on the Mac, at the point height asked (or the typeface named).
 CTFontRef makeFont (Font f, float horizontalScale = 1.0f)
 {
-    CFStringRef name = f.bold ? CFSTR ("LucidaGrande-Bold") : CFSTR ("LucidaGrande");
     CGAffineTransform m = CGAffineTransformMakeScale (horizontalScale, 1.0f);
     if (f.italic) m = CGAffineTransformConcat (CGAffineTransformMake (1, 0, 0.2f, 1, 0, 0), m);   // JUCE's italic: slanted
+    if (f.face.isNotEmpty())
+    {
+        // A typeface asked by name, its bold one when bold (as JUCE's Font asks CoreText).
+        CFStringRef family = cfString (f.face);
+        CTFontRef plain = CTFontCreateWithName (family, f.height, &m);
+        CFRelease (family);
+        if (! f.bold || plain == nullptr) return plain;
+        CTFontRef bold = CTFontCreateCopyWithSymbolicTraits (plain, f.height, &m, kCTFontBoldTrait, kCTFontBoldTrait);
+        if (bold == nullptr) return plain;
+        CFRelease (plain);
+        return bold;
+    }
+    CFStringRef name = f.bold ? CFSTR ("LucidaGrande-Bold") : CFSTR ("LucidaGrande");
     return CTFontCreateWithName (name, f.height, &m);
 }
 

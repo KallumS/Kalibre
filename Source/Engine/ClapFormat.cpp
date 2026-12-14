@@ -1,3 +1,4 @@
+#include "System.h"
 #include "Maths.h"
 #include "ClapFormat.h"
 #include "OwnPlugins.h"
@@ -1055,12 +1056,12 @@ FileSearchPath ClapPluginFormat::getDefaultLocationsToSearch()
    #elif JUCE_WINDOWS
     p.add (File::getSpecialLocation (File::globalApplicationsDirectory).getChildFile ("Common Files/CLAP"));
     // CLAP's own per-user place on Windows: %LOCALAPPDATA%\Programs\Common\CLAP.
-    p.add (File (SystemStats::getEnvironmentVariable ("LOCALAPPDATA", {})).getChildFile ("Programs/Common/CLAP"));
+    p.add (File (toJuce (kf::system::environment ("LOCALAPPDATA"))).getChildFile ("Programs/Common/CLAP"));
    #else
     p.add (File ("~/.clap"));
     p.add (File ("/usr/lib/clap"));
    #endif
-    const auto env = SystemStats::getEnvironmentVariable ("CLAP_PATH", {});
+    const auto env = toJuce (kf::system::environment ("CLAP_PATH"));
    #if JUCE_WINDOWS
     for (auto& dir : StringArray::fromTokens (env, ";", ""))   // Windows parts a path list at ";" (C:\ has a colon)
    #else

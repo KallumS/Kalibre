@@ -175,7 +175,7 @@ private:
     juce::File report;
     juce::MemoryBlock kept;               // the settings last kept or set (on the message thread)
     std::vector<float> keptValues;        // its parameters when they were kept; empty after a set
-    std::atomic<uint32_t> goneAt { 0 };   // Time::getMillisecondCounter() when it went
+    std::atomic<uint32_t> goneAt { 0 };   // kf::time::msCounter() when it went
 
     bool made = false;   // its buses are the plug-in's (a layout changed before then isn't sent)
     bool hasWindow = false;

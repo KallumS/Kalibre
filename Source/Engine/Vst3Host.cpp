@@ -1,3 +1,4 @@
+#include "System.h"
 #include "Maths.h"
 #include "Vst3Host.h"
 #include "Base64.h"
@@ -1700,7 +1701,7 @@ std::atomic<int>& choice()
 bool chosen()
 {
     if (const auto c = choice().load(); c >= 0) return c == 1;
-    const auto v = SystemStats::getEnvironmentVariable ("KALIBRE_JUCE_HOSTING", {}).trim();
+    const auto v = kf::system::environment ("KALIBRE_JUCE_HOSTING").trim();
     return ! (v.equalsIgnoreCase ("on") || v == "1" || v.containsIgnoreCase ("vst3"));
 }
 void choose (std::optional<bool> own) { choice() = own.has_value() ? (*own ? 1 : 0) : -1; }
@@ -1903,6 +1904,20 @@ std::vector<kf::plugins::Description> describe (const kf::String& file, bool rea
     if (! mightBe (file)) return {};
     if (readInfoFile)
         if (auto fast = describeFromInfoFile (file); ! fast.empty()) return fast;
+   #if JUCE_WINDOWS
+    // As JUCE's on Windows (getLibraryPaths): a bundle, a folder, is loaded by the
+    // .vst3 files inside it, each described under its own path (its Contents\x86_64-win
+    // one; another system's won't load and gives nothing).
+    if (! kf::File (file).existsAsFile())
+    {
+        std::vector<kf::String> inner;
+        search (inner, kf::File (file));
+        std::vector<kf::plugins::Description> all;
+        for (auto& i : inner)
+            for (auto& d : byLoading (kf::File (i))) all.push_back (d);
+        return all;
+    }
+   #endif
     return byLoading (kf::File (file));
 }
 

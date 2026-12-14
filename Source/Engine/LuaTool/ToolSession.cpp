@@ -1,3 +1,4 @@
+#include "Clock.h"
 #include "Maths.h"
 #include "ToolSession.h"
 #include "OwnTypes.h"
@@ -154,7 +155,7 @@ static int r_mb (lua_State* L)
 
 static int r_time_precise (lua_State* L)
 {
-    lua_pushnumber (L, Time::getMillisecondCounterHiRes() / 1000.0);
+    lua_pushnumber (L, kf::time::msCounterHiRes() / 1000.0);
     return 1;
 }
 

@@ -3,6 +3,8 @@
 // (5004 and 5005 unless taken). Other computers invite it; it says yes to
 // anyone, answers their clock sync, plays what they send, and sends them
 // what Kalibre sends the port (its clock), each at its time.
+#include "System.h"
+#include "Clock.h"
 #include "Maths.h"
 #include "NetworkMidi.h"
 #include "Threads.h"
@@ -30,7 +32,7 @@ void withdraw();
 
 namespace
 {
-std::uint64_t now100us() { return (std::uint64_t) (Time::getMillisecondCounterHiRes() * 10.0); }
+std::uint64_t now100us() { return (std::uint64_t) (kf::time::msCounterHiRes() * 10.0); }
 
 class Session : private kf::Thread
 {
@@ -54,7 +56,7 @@ public:
         }
         if (! control) return false;
         ssrc = (std::uint32_t) kf::Random::system().nextInt64();
-        name = "Kalibre on " + SystemStats::getComputerName();
+        name = "Kalibre on " + juce::String::fromUTF8 (kf::system::computerName().toRawUTF8());
         peerList.clear();
         peerCount = 0;
         fifo.reset();
@@ -201,13 +203,13 @@ private:
         const std::lock_guard<std::mutex> l (receiverLock);
         if (! receiver) return;
         for (auto& m : midi->messages)
-            receiver (MidiMessage (m.data(), (int) m.size(), Time::getMillisecondCounterHiRes() * 0.001));
+            receiver (MidiMessage (m.data(), (int) m.size(), kf::time::msCounterHiRes() * 0.001));
     }
 
     // What's due now, in one packet to each computer connected.
     void sendDue()
     {
-        const double now = Time::getMillisecondCounterHiRes();
+        const double now = kf::time::msCounterHiRes();
         due.clear();
         while (fifo.getNumReady() > 0)
         {

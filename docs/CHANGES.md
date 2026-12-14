@@ -19,8 +19,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - Layer 6 of JUCE gone (the basics: text, files, time, maths) planned in seven pieces (0199)
 - Kalibre's own small sums (largest, limit, rounding, pi, random numbers) in place of JUCE's, the same answers to the bit, used throughout (about 1,000 places; 0199 layer 6)
 - Fixed: a whole-number slider of Kalibre's own showed an exact half rounded up (2.5 as 3), where JUCE's showed 2
-- Kalibre's own clock and dates (`kf::time`, `kf::Time`) and computer details (`kf::system`), giving JUCE's readings and words (0199 layer 6)
+- Kalibre's own clock and dates (`kf::time`, `kf::Time`) and computer details (`kf::system`), giving JUCE's readings and words, used throughout in place of JUCE's (0199 layer 6)
 - Fixed: a second configure of the build applied Kalibre's JSFX drop fix again, and the build stopped (only on a computer that had built before, never on CI)
+- Fixed (Build 880, Windows): Kalibre's own VST3 scan named a plug-in's folder where JUCE's names the program file inside it, when it has to load the plug-in to describe it
+- Fixed (Build 880, Windows): Kalibre's ScaleView drew its note names in Verdana; the original's are in Windows' own Segoe UI. Kalibre's fonts can now name a typeface on every system
+- The new Instant Virtual Instrument processor test judges a near-silent block against the loudest played yet, off the Mac (the two copies differ there by a hundred-thousandth of full scale; the Mac still matches to the bit)
 - Fixed: a window of Kalibre's own (a question's, as it closed) could crash Kalibre when the pointer entered it just as it went
 - Fixed: Build 879 didn't build on Windows and Linux (an Audio Unit setting changed on the Mac only)
 - KalibreBench no longer waits for ever on the Mac's own Edit menu (it closes it once it's open), and CI's benchmark steps have a time limit (stage 6, 0199)

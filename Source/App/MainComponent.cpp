@@ -1,3 +1,4 @@
+#include "Clock.h"
 #include "Maths.h"
 #include "MainComponent.h"
 #include "DrawJuce.h"
@@ -817,7 +818,7 @@ void MainView::exportBatch()
             if (! fc.getResult().isDirectory()) return;
             const kf::String song = c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Mix");
             c.say ("Exporting" + kf::String (ui::u8 ("\xe2\x80\xa6")));
-            c.exportBatch (fc.getResult().getChildFile (toJuce (song) + " " + Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M")), b);
+            c.exportBatch (fc.getResult().getChildFile (toJuce (song) + " " + toJuce (kf::Time::now().formatted ("%Y-%m-%d %H.%M"))), b);
         });
     });
 }

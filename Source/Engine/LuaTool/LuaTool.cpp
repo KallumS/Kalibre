@@ -1,3 +1,4 @@
+#include "Clock.h"
 #include "Maths.h"
 #include "LuaTool.h"
 #include "Messages.h"
@@ -596,14 +597,14 @@ private:
         // more than a few milliseconds waits that much longer before the next,
         // so several tools never hold the message thread (the UAT, a Debug build).
         if (!isShowing()) return;
-        const double now = juce::Time::getMillisecondCounterHiRes();
+        const double now = kf::time::msCounterHiRes();
         if (now < m_nextFrameAt) return;
         if (ToolSession *s = m_proc.session()) {
             // The keys held as they change, as JUCE's modifierKeysChanged told it.
             modifiers(s, kf::ui::modifiersNow());
             s->frame((float)getWidth(), (float)getHeight(), pixelScale());
             repaint();
-            const double cost = juce::Time::getMillisecondCounterHiRes() - now;
+            const double cost = kf::time::msCounterHiRes() - now;
             m_nextFrameAt = cost > 8.0 ? now + cost * 3.0 : 0.0;
         }
     }

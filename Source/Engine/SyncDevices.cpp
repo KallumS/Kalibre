@@ -1,3 +1,4 @@
+#include "Clock.h"
 #include "Maths.h"
 #include "SyncDevices.h"
 #include "Messages.h"
@@ -69,7 +70,7 @@ void SyncDevices::block (const Clock& c, const TempoMap& tempo, double heardAtMs
 {
     if (link && link->session.isEnabled()) runLink (c, tempo, quantumBeats);
     // Chasing timecode (decision 0043): when it stops coming, Kalibre stops.
-    if (const double last = lastMtcMs.load(); last > 0 && c.playing && Time::getMillisecondCounterHiRes() - last > 300.0)
+    if (const double last = lastMtcMs.load(); last > 0 && c.playing && kf::time::msCounterHiRes() - last > 300.0)
     {
         lastMtcMs = -1.0;
         command (Command::Kind::Stop, 0);
@@ -191,7 +192,7 @@ void SyncDevices::input (const String& device, const MidiMessage& m)
         {
             if (mtc.quarterFrame ((std::uint8_t) ((m.getQuarterFrameSequenceNumber() << 4) | m.getQuarterFrameValue())))
             {
-                lastMtcMs = Time::getMillisecondCounterHiRes();
+                lastMtcMs = kf::time::msCounterHiRes();
                 command (Command::Kind::Chase, mtc.seconds());
             }
             return;
@@ -205,7 +206,7 @@ void SyncDevices::input (const String& device, const MidiMessage& m)
     if (followId.isEmpty() || (device.isNotEmpty() && device != followId)) return;
     if (m.isMidiClock())
     {
-        follower.pulse (Time::getMillisecondCounterHiRes() / 1000.0);
+        follower.pulse (kf::time::msCounterHiRes() / 1000.0);
         // Once a beat, the tempo is passed on when it's steady.
         if (++pulsesSinceTempo >= sync::pulsesPerQuarter && follower.steady())
         {

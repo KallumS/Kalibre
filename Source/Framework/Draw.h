@@ -66,6 +66,7 @@ struct Font
     float height = 13.0f;   // its height in points (JUCE's FontOptions::withPointHeight)
     bool bold = false;
     bool italic = false;   // the CC lanes' marks (0197: a view moved needed it)
+    String face;           // a typeface by name ("Segoe UI"); empty: JUCE's default sans-serif (0199: ScaleView's on Windows)
     bool operator== (const Font&) const = default;
 };
 

@@ -1,3 +1,4 @@
+#include "Clock.h"
 #include "Maths.h"
 #include "LibraryScanner.h"
 
@@ -278,7 +279,7 @@ void LibraryScanner::run()
     handOver();
     // A big library is handed to the list less often: each hand-over copies it.
     const uint32 handOverEvery = work.items.size() + pending.size() > 20000 ? 15000u : 400u;
-    auto lastHandOver = Time::getMillisecondCounter();
+    auto lastHandOver = kf::time::msCounter();
     int n = 0, sinceSave = 0;
     for (auto& [path, info] : pending)
     {
@@ -295,7 +296,7 @@ void LibraryScanner::run()
         work.items[path] = std::move (item);
         read = ++n;
         if (++sinceSave >= kf::largest (1, saveEvery)) { save(); sinceSave = 0; }
-        const auto now = Time::getMillisecondCounter();
+        const auto now = kf::time::msCounter();
         if (now - lastHandOver > handOverEvery) { handOver(); lastHandOver = now; }
         if (afterEach) afterEach();
     }
@@ -317,8 +318,8 @@ void LibraryScanner::handleAsyncUpdate()
 
 bool LibraryScanner::waitUntilDone (int ms)
 {
-    const auto until = Time::getMillisecondCounter() + (uint32) ms;
-    while (isThreadRunning() && Time::getMillisecondCounter() < until)
+    const auto until = kf::time::msCounter() + (uint32) ms;
+    while (isThreadRunning() && kf::time::msCounter() < until)
         MessageManager::getInstance()->runDispatchLoopUntil (20);
     handleUpdateNowIfNeeded();
     return ! isThreadRunning();

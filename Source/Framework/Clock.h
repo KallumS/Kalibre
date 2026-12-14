@@ -55,6 +55,7 @@ public:
     int getHoursInAmPmFormat() const noexcept;
     bool isAfternoon() const noexcept { return getHours() >= 12; }
     int getUTCOffsetSeconds() const noexcept;
+    String getUTCOffsetString (bool includeColon) const;   // "+01:00", or "Z" at UTC
 
     String toString (bool includeDate, bool includeTime, bool includeSeconds = true, bool use24HourClock = false) const;
     String formatted (const String& format) const;   // strftime's

@@ -8,6 +8,7 @@
 #ifndef WIN32_LEAN_AND_MEAN
  #define WIN32_LEAN_AND_MEAN
 #endif
+#include "System.h"
 #include <windows.h>
 #include <windns.h>
 
@@ -50,7 +51,7 @@ bool announce (const juce::String& name, int port)
     withdraw();
     // "Kalibre on PC._apple-midi._udp.local", on this computer's own .local name.
     const juce::String service = name + "._apple-midi._udp.local";
-    const juce::String host = juce::SystemStats::getComputerName() + ".local";
+    const juce::String host = juce::String::fromUTF8 (kf::system::computerName().toRawUTF8()) + ".local";
     instance = DnsServiceConstructInstance (service.toWideCharPointer(), host.toWideCharPointer(), nullptr, nullptr, (WORD) port, 0, 0, 0, nullptr, nullptr);
     if (instance == nullptr) return false;
     DNS_SERVICE_REGISTER_REQUEST request {};

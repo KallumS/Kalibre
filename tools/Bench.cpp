@@ -13,6 +13,9 @@
 // It touches none of the musician's files: Kalibre's folders are moved to a
 // scratch folder first (kf::folders, 0191) and that folder is deleted after.
 
+#include "OwnTypes.h"
+#include "System.h"
+#include "Clock.h"
 #include "Maths.h"
 #include "UiJuce.h"
 #include "Folders.h"
@@ -809,7 +812,7 @@ int main (int argc, char** argv)
     const bool apartOnly = argc > 2 && std::strcmp (argv[2], "--apart") == 0;
     // Kalibre's folders moved to a scratch folder before anything reads or writes one (0191).
     const auto scratch = File::getSpecialLocation (File::tempDirectory)
-                             .getChildFile ("kalibre-bench-" + String (Time::currentTimeMillis()));
+                             .getChildFile ("kalibre-bench-" + String (kf::time::nowMs()));
     kf::folders::useInstead (scratch);
 
     ScopedJuceInitialiser_GUI gui;
@@ -819,15 +822,15 @@ int main (int argc, char** argv)
     const File out = argc > 1 ? File::getCurrentWorkingDirectory().getChildFile (argv[1]) : File::getCurrentWorkingDirectory();
     out.createDirectory();
 
-    const String build = SystemStats::getEnvironmentVariable ("KALIBRE_BUILD", "0");
+    const String build = kal::toJuce (kf::system::environment ("KALIBRE_BUILD", "0"));
    #if JUCE_DEBUG
     const String config = "Debug";
    #else
     const String config = "Release";
    #endif
     std::printf ("KalibreBench, Build %s (%s), %s, %s, %d cores%s\n", build.toRawUTF8(), config.toRawUTF8(),
-                 SystemStats::getOperatingSystemName().toRawUTF8(), SystemStats::getCpuModel().toRawUTF8(),
-                 SystemStats::getNumCpus(), quick ? ", quick" : "");
+                 kf::system::operatingSystemName().toRawUTF8(), kf::system::cpuModel().toRawUTF8(),
+                 kf::system::numCpus(), quick ? ", quick" : "");
 
     Results r;
     std::map<std::string, double> memoryAt;
@@ -845,7 +848,7 @@ int main (int argc, char** argv)
         if (! (argc > 4 && std::strcmp (argv[4], "only") == 0)) audio (r, 128, 128, secs);   // "only": the automated song alone, to profile
         audio (r, 128, 128, secs, true);
         out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --automation, Build " + build + " (" + config + "), "
-                                                                     + SystemStats::getCpuModel()));
+                                                                     + kal::toJuce (kf::system::cpuModel())));
         std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
         scratch.deleteRecursively();
         return 0;
@@ -856,7 +859,7 @@ int main (int argc, char** argv)
         bigSong (r, 500, 10, big);
         uiTimes (r, big, 10);
         out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --ui, Build " + build + " (" + config + "), "
-                                                                     + SystemStats::getCpuModel()));
+                                                                     + kal::toJuce (kf::system::cpuModel())));
         std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
         scratch.deleteRecursively();
         return 0;
@@ -868,7 +871,7 @@ int main (int argc, char** argv)
         addBigClip (big, 100000);
         screen (r, big, argc > 3 ? std::atof (argv[3]) : 4.0);
         out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --screen, Build " + build + " (" + config + "), "
-                                                                     + SystemStats::getCpuModel()));
+                                                                     + kal::toJuce (kf::system::cpuModel())));
         std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
         scratch.deleteRecursively();
         return 0;
@@ -878,7 +881,7 @@ int main (int argc, char** argv)
         changesWhilePlaying (r, 128, 10);
         changesWhilePlaying (r, 2000, 10, false);
         out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --changes, Build " + build + " (" + config + "), "
-                                                                     + SystemStats::getCpuModel()));
+                                                                     + kal::toJuce (kf::system::cpuModel())));
         std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
         scratch.deleteRecursively();
         return 0;
@@ -892,7 +895,7 @@ int main (int argc, char** argv)
                 audio (r, tracks, b, 4.0, false, true);
             }
         out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --apart, Build " + build + " (" + config + "), "
-                                                                     + SystemStats::getCpuModel()));
+                                                                     + kal::toJuce (kf::system::cpuModel())));
         std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
         scratch.deleteRecursively();
         return 0;
@@ -932,10 +935,10 @@ int main (int argc, char** argv)
     root->setProperty ("build", build);
     root->setProperty ("config", config);
     root->setProperty ("quick", quick);
-    root->setProperty ("system", SystemStats::getOperatingSystemName());
-    root->setProperty ("cpu", SystemStats::getCpuModel());
-    root->setProperty ("cores", SystemStats::getNumCpus());
-    root->setProperty ("when", Time::getCurrentTime().toISO8601 (true));
+    root->setProperty ("system", kal::toJuce (kf::system::operatingSystemName()));
+    root->setProperty ("cpu", kal::toJuce (kf::system::cpuModel()));
+    root->setProperty ("cores", kf::system::numCpus());
+    root->setProperty ("when", kal::toJuce (kf::Time::now().toISO8601 (true)));
     Array<var> list;
     for (auto& m : r.all)
     {
@@ -951,7 +954,7 @@ int main (int argc, char** argv)
     root->setProperty ("measures", list);
     out.getChildFile ("bench.json").replaceWithText (JSON::toString (var (root)));
     out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench, Build " + build + " (" + config + "), "
-                                                                + SystemStats::getOperatingSystemName() + ", " + SystemStats::getCpuModel()));
+                                                                + kal::toJuce (kf::system::operatingSystemName()) + ", " + kal::toJuce (kf::system::cpuModel())));
     std::printf ("wrote %s\n", out.getChildFile ("bench.json").getFullPathName().toRawUTF8());
 
     LookAndFeel::setDefaultLookAndFeel (nullptr);

@@ -1,3 +1,4 @@
+#include "Clock.h"
 #include "PluginManager.h"
 #include "Messages.h"
 #include "Threads.h"
@@ -651,7 +652,7 @@ int PluginManager::runWorker (int argc, char* argv[])
     const File out (String::fromUTF8 (argv[4]));
     auto say = [&] (const String& what)
     {
-        std::fprintf (stderr, "%s  %s: %s\n", juce::Time::getCurrentTime().toString (true, true).toRawUTF8(), id.toRawUTF8(), what.toRawUTF8());
+        std::fprintf (stderr, "%s  %s: %s\n", kf::Time::now().toString (true, true).toRawUTF8(), id.toRawUTF8(), what.toRawUTF8());
         std::fflush (stderr);
     };
     say ("looking at it (" + format + ")");

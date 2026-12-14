@@ -1,3 +1,4 @@
+#include "Clock.h"
 #include "Maths.h"
 #include "CrashReports.h"
 #include "Folders.h"
@@ -199,7 +200,7 @@ std::optional<Time> markRunning (const File& folder)
     std::optional<Time> unexpected;
     if (f.existsAsFile())
         unexpected = Time (f.loadFileAsString().trim().getLargeIntValue());
-    f.replaceWithText (String (Time::currentTimeMillis()));
+    f.replaceWithText (String (kf::time::nowMs()));
     return unexpected;
 }
 

@@ -1,3 +1,4 @@
+#include "Clock.h"
 #include "Maths.h"
 #include "ReaperScripts.h"
 #include "OwnTypes.h"
@@ -365,7 +366,7 @@ int r_atexit (lua_State* L)
     self (L).atExit.push_back (luaL_ref (L, LUA_REGISTRYINDEX));
     return 0;
 }
-int r_time_precise (lua_State* L) { lua_pushnumber (L, Time::getMillisecondCounterHiRes() / 1000.0); return 1; }
+int r_time_precise (lua_State* L) { lua_pushnumber (L, kf::time::msCounterHiRes() / 1000.0); return 1; }
 // A message box is a message in the message line.
 int r_MB (lua_State* L)
 {

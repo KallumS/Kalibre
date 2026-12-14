@@ -316,5 +316,7 @@ switch, as the window's and the audio files' do.
   docs/framework/clock.md) read the clocks JUCE reads on each system and
   word dates as JUCE's did; `kf::system` (`System.h`, system.md) the
   system's name, processor, computer's name, counts and environment.
-  Proved against JUCE's (20,000 moments from 1900 to 2100). Kalibre's
-  code moves onto them next.
+  Proved against JUCE's (20,000 moments from 1900 to 2100), and Kalibre's
+  code moved onto them (about 110 places); JUCE's Time is left only where
+  a date is handed to a JUCE part (the zip writer, the plug-in list, a
+  JSFX's mouse event).

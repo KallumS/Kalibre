@@ -1,3 +1,4 @@
+#include "System.h"
 #include "Maths.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -678,7 +679,7 @@ bool ownMenus()
 {
    #if JUCE_MAC
     // The Mac's own by default (0199 layer 2): its parity list is green.
-    auto is = [] (const char* name, const char* value) { return SystemStats::getEnvironmentVariable (name, {}).equalsIgnoreCase (value); };
+    auto is = [] (const char* name, const char* value) { return kf::system::environment (name).equalsIgnoreCase (value); };
     return ! (is ("KALIBRE_JUCE_MENUS", "on") || is ("KALIBRE_JUCE_MENUS", "1") || is ("KALIBRE_OWN_MENUS", "off") || is ("KALIBRE_OWN_MENUS", "0"));
    #else
     return false;   // Windows' and Linux's own are layer 5's (0199)
@@ -1414,7 +1415,7 @@ std::optional<HeldPanel>& heldPanel() { static std::optional<HeldPanel> h; retur
 bool ownFilePanels()
 {
    #if JUCE_MAC
-    const auto j = SystemStats::getEnvironmentVariable ("KALIBRE_JUCE_FILE_PANELS", {});
+    const auto j = kf::system::environment ("KALIBRE_JUCE_FILE_PANELS");
     return ! (j.equalsIgnoreCase ("on") || j == "1");
    #else
     return false;   // Windows' and Linux's: JUCE's FileChooser until they're Kalibre's own

@@ -1,3 +1,4 @@
+#include "Clock.h"
 #include "Maths.h"
 #include "PluginPictures.h"
 #include "PluginViewEditor.h"
@@ -258,12 +259,12 @@ void Taker::letGo (std::unique_ptr<AudioPluginInstance> p)
 {
     if (p == nullptr) return;
     p->releaseResources();
-    leaving.push_back ({ std::move (p), Time::getMillisecondCounter() + (uint32) letGoAfterMs });
+    leaving.push_back ({ std::move (p), kf::time::msCounter() + (uint32) letGoAfterMs });
 }
 
 void Taker::letGoOfOld (bool all)
 {
-    const auto now = Time::getMillisecondCounter();
+    const auto now = kf::time::msCounter();
     leaving.erase (std::remove_if (leaving.begin(), leaving.end(), [&] (const Leaving& l) { return all || (int32) (now - l.at) >= 0; }),
                    leaving.end());
 }

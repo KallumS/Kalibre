@@ -2498,6 +2498,8 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own clock and dates give JUCE's: the s
                && own.getSeconds() == theirs.getSeconds() && own.getMilliseconds() == theirs.getMilliseconds()
                && own.getHoursInAmPmFormat() == theirs.getHoursInAmPmFormat() && own.isAfternoon() == theirs.isAfternoon()
                && own.getUTCOffsetSeconds() == theirs.getUTCOffsetSeconds()
+               && own.getUTCOffsetString (true).toStdString() == theirs.getUTCOffsetString (true).toStdString()
+               && own.getUTCOffsetString (false).toStdString() == theirs.getUTCOffsetString (false).toStdString()
                && own.getMonthName (true).toStdString() == theirs.getMonthName (true).toStdString()
                && own.getMonthName (false).toStdString() == theirs.getMonthName (false).toStdString()
                && own.toISO8601 (true).toStdString() == theirs.toISO8601 (true).toStdString()
@@ -2573,3 +2575,49 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own computer details give JUCE's words
                       juce::SystemStats::getEnvironmentVariable (name, otherwise).toStdString());
     CHECK_EQ (kf::system::environment ("KALIBRE_SYSTEM_TEST_SET").toStdString(), std::string ("caf\xc3\xa9 \xe2\x99\xab"));
 }
+
+#include "DrawJuce.h"
+#if JUCE_MAC
+ #include "DrawMac.h"
+#endif
+
+TEST ("stage 6 (0199, layer 4): a font of Kalibre's own can name its typeface, as ScaleView's original asks for Segoe UI on Windows: drawn in it as JUCE draws it, measured in it on the Mac, the default sans-serif when not named")
+{
+    juce::String face;
+    for (auto name : { "Courier New", "DejaVu Sans Mono", "Liberation Mono" })
+        if (juce::Font::findAllTypefaceNames().contains (name)) { face = name; break; }
+    if (face.isEmpty()) { std::printf ("  no monospaced face here to try\n"); return; }
+
+    auto drawn = [] (std::function<void (juce::Graphics&)> paint)
+    {
+        juce::Image image (juce::Image::ARGB, 240, 40, true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        g.fillAll (juce::Colours::black);
+        g.setColour (juce::Colours::white);
+        paint (g);
+        return image;
+    };
+    auto same = [] (const juce::Image& a, const juce::Image& b)
+    {
+        for (int y = 0; y < a.getHeight(); ++y)
+            for (int x = 0; x < a.getWidth(); ++x)
+                if (a.getPixelAt (x, y) != b.getPixelAt (x, y)) return false;
+        return true;
+    };
+    kf::draw::Font named;
+    named.height = 20.0f;
+    named.face = face.toStdString();
+    const auto ours = drawn ([&] (juce::Graphics& g) { kal::JuceCanvas c (g); c.setColour (kf::draw::Colour (0xffffffffu)); c.setFont (named); c.drawText ("Hamburgefonstiv", { 0, 0, 240, 40 }, kf::draw::centred, false); });
+    const auto juces = drawn ([&] (juce::Graphics& g) { g.setFont (juce::Font (juce::FontOptions().withName (face).withPointHeight (20.0f))); g.drawText ("Hamburgefonstiv", juce::Rectangle<float> (0, 0, 240, 40), juce::Justification::centred, false); });
+    const auto plain = drawn ([&] (juce::Graphics& g) { kal::JuceCanvas c (g); c.setColour (kf::draw::Colour (0xffffffffu)); c.setFont ({ 20.0f }); c.drawText ("Hamburgefonstiv", { 0, 0, 240, 40 }, kf::draw::centred, false); });
+    CHECK (same (ours, juces));
+    CHECK (! same (ours, plain));
+
+   #if JUCE_MAC
+    // The Mac's own drawing measures it in that face: monospaced, every letter as wide.
+    auto& m = kf::draw::macMeasurer();
+    CHECK (std::abs (m.layOut ("iiii", named).width - m.layOut ("MMMM", named).width) < 0.01f);
+    CHECK (m.layOut ("iiii", { 20.0f }).width < m.layOut ("MMMM", { 20.0f }).width);
+   #endif
+}
+

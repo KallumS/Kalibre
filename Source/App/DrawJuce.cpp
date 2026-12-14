@@ -1,5 +1,7 @@
 // kf::draw meets JUCE (stage 5, layer 2, decision 0196): docs/framework/draw.md.
 
+#include "System.h"
+#include "Clock.h"
 #include "Maths.h"
 #include "DrawJuce.h"
 
@@ -41,7 +43,9 @@ void JuceCanvas::setColour (kf::draw::Colour c) { g.setColour (juce::Colour (c.a
 
 juce::Font JuceCanvas::fontFor (kf::draw::Font f)
 {
-    auto font = juce::Font (FontOptions().withPointHeight (f.height));
+    auto options = FontOptions().withPointHeight (f.height);
+    if (f.face.isNotEmpty()) options = options.withName (toJuceText (f.face));
+    auto font = juce::Font (options);
     if (f.bold) font = font.boldened();
     return f.italic ? font.italicised() : font;
 }
@@ -302,7 +306,7 @@ kf::gpu::Pixels textPixels (const kf::gpu::TextItem& item, float margin, bool na
 bool cardDrawing()
 {
     // On by default (0196, layer 6); KALIBRE_SOFTWARE_DRAWING=on draws everything with JUCE, as before.
-    static const bool on = SystemStats::getEnvironmentVariable ("KALIBRE_SOFTWARE_DRAWING", {}) != "on";
+    static const bool on = kf::system::environment ("KALIBRE_SOFTWARE_DRAWING") != "on";
     return on;
 }
 
@@ -312,7 +316,7 @@ namespace
 // to try Linux's renderer on the real views.
 std::unique_ptr<kf::gpu::Renderer> makeTheRenderer()
 {
-    return SystemStats::getEnvironmentVariable ("KALIBRE_CARD_RENDERER", {}) == "opengl"
+    return kf::system::environment ("KALIBRE_CARD_RENDERER") == "opengl"
                ? kf::gpu::makeOpenGLRenderer() : kf::gpu::makeRenderer();
 }
 
@@ -399,7 +403,7 @@ bool CardDrawing::render (Rectangle<int> part, float scale, bool nativeText, con
 
 size_t CardDrawing::cardFrom()
 {
-    static const String set = SystemStats::getEnvironmentVariable ("KALIBRE_CARD_FROM", {});
+    static const kf::String set = kf::system::environment ("KALIBRE_CARD_FROM");
     static const size_t from = set.isEmpty() ? byTime : (size_t) set.getLargeIntValue();
     return from;
 }
@@ -420,7 +424,7 @@ public:
     ~CountedJuce() { while (depth-- > 0) canvas.restore(); }
     size_t calls = 0;
     bool stopped = false;   // the calls past the limit weren't drawn
-    const double started = Time::getMillisecondCounterHiRes();
+    const double started = kf::time::msCounterHiRes();
     size_t drawnCalls = 0;  // when it stopped: the calls drawn
     double drawnMs = 0;     // and how long they took
 
@@ -428,7 +432,7 @@ public:
     double msPerCall() const
     {
         return stopped ? (drawnCalls > 0 ? drawnMs / (double) drawnCalls : 0.0)
-                       : (calls > 0 ? (Time::getMillisecondCounterHiRes() - started) / (double) calls : 0.0);
+                       : (calls > 0 ? (kf::time::msCounterHiRes() - started) / (double) calls : 0.0);
     }
 
     void setColour (kf::draw::Colour c) override { colour = c; if (pass()) canvas.setColour (c); }
@@ -483,7 +487,7 @@ private:
     {
         stopped = true;
         drawnCalls = calls - 1;
-        drawnMs = Time::getMillisecondCounterHiRes() - started;
+        drawnMs = kf::time::msCounterHiRes() - started;
     }
 };
 }
@@ -498,7 +502,7 @@ bool CardDrawing::paint (Graphics& g, const Component& view, const std::function
     // The frame on the card, its calls counted on the way.
     auto onCard = [&]
     {
-        const double t0 = Time::getMillisecondCounterHiRes();
+        const double t0 = kf::time::msCounterHiRes();
         size_t calls = 0;
         // Only the part JUCE asks for (a strip by the playhead, say): JUCE's own
         // drawing passes over the rest as quickly.
@@ -525,7 +529,7 @@ bool CardDrawing::paint (Graphics& g, const Component& view, const std::function
             g.setImageResamplingQuality (Graphics::lowResamplingQuality);
             g.drawImageTransformed (picture, AffineTransform::scale (1.0f / scale).translated (at));
         }
-        cardMs = cardMs * 0.75 + (Time::getMillisecondCounterHiRes() - t0) * 0.25;
+        cardMs = cardMs * 0.75 + (kf::time::msCounterHiRes() - t0) * 0.25;
         // Stays the card's while it's the quicker (by calls: while a frame has at least
         // half as many, so scrolling past a sparse bar doesn't go back and forth).
         heavy = byCalls ? (from == 0 || calls >= from / 2)
@@ -552,7 +556,7 @@ bool CardDrawing::paint (Graphics& g, const Component& view, const std::function
             Pen pen (counted);
             draw (pen);
         }
-        const double ms = Time::getMillisecondCounterHiRes() - counted.started;
+        const double ms = kf::time::msCounterHiRes() - counted.started;
         if (counted.calls >= 32) softMsPerCall = counted.msPerCall();
         heavy = byCalls ? (from == 0 || counted.calls >= from) : (counted.stopped || cardIsQuicker (ms, cardMs, false));
         if (! counted.stopped) return true;

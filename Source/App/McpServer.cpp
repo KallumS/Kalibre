@@ -1,3 +1,4 @@
+#include "Clock.h"
 #include "Maths.h"
 #include "McpServer.h"
 #include "Folders.h"
@@ -15,10 +16,10 @@ namespace
 bool readSome (StreamingSocket& s, std::string& into, const std::function<bool()>& until)
 {
     char buf[8192];
-    const auto deadline = Time::getMillisecondCounter() + 10000;
+    const auto deadline = kf::time::msCounter() + 10000;
     while (! until())
     {
-        if (Time::getMillisecondCounter() > deadline) return false;
+        if (kf::time::msCounter() > deadline) return false;
         const int ready = s.waitUntilReady (true, 200);
         if (ready < 0) return false;
         if (ready == 0) continue;
@@ -152,11 +153,11 @@ std::string McpServer::onMessageThread (const std::string& body)
     // An export can take a while; a few minutes is plenty. Past that the agent
     // is told, and what it asked may still happen (the UAT: one request waited
     // for ever, every later one behind it, decision 0133).
-    const auto until = Time::getMillisecondCounterHiRes() + answerWithinSeconds * 1000.0;
+    const auto until = kf::time::msCounterHiRes() + answerWithinSeconds * 1000.0;
     while (! job->done.wait (kf::largest (1, kf::smallest (200, (int) (answerWithinSeconds * 1000.0)))))
     {
         if (threadShouldExit()) return mcp::errorReply (nullptr, -32000, "Kalibre is closing.").dump();
-        if (Time::getMillisecondCounterHiRes() > until)
+        if (kf::time::msCounterHiRes() > until)
         {
             const auto request = mcp::json::parse (body, nullptr, false);
             return mcp::errorReply (request.is_object() && request.contains ("id") ? request["id"] : mcp::json(), -32000,

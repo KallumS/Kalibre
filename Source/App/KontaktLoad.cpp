@@ -1,3 +1,4 @@
+#include "Clock.h"
 #include "KontaktLoad.h"
 #include "OwnTypes.h"
 #include "Controller.h"
@@ -60,7 +61,7 @@ public:
         if (! p) return finish ("Kontakt isn't loaded on this track.");
         format = p->getPluginDescription().pluginFormatName;
         baseline = stateBytes (*p);
-        began = Time::getMillisecondCounterHiRes();
+        began = kf::time::msCounterHiRes();
         if (way != Way::Wrap)
             if (auto kept = keptStateFor (folder(), nki, format); kept.existsAsFile() && way == Way::Drop)
             {
@@ -150,7 +151,7 @@ private:
         if (! dropFile (ed, toJuce (nki), { 0.75f, 0.5f }, said)) { dropNote = own (said); return false; }
         ++drops;
         dropNote = own (said);
-        droppedAt = Time::getMillisecondCounterHiRes();
+        droppedAt = kf::time::msCounterHiRes();
         return true;
     }
 
@@ -196,7 +197,7 @@ private:
         if (grown (now, baseline) && sameSize (now, last)) ++stable;
         else stable = 0;
         last = now;
-        const double seconds = (Time::getMillisecondCounterHiRes() - droppedAt) / 1000.0;
+        const double seconds = (kf::time::msCounterHiRes() - droppedAt) / 1000.0;
         if (stable >= 2)
         {
             stopTimer();

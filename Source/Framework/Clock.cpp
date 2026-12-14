@@ -271,19 +271,19 @@ String Time::toISO8601 (bool dividers) const
     std::snprintf (text, sizeof (text), dividers ? "%04d-%02d-%02dT%02d:%02d:%06.03f" : "%04d%02d%02dT%02d%02d%06.03f",
                    getYear(), getMonth() + 1, getDayOfMonth(), getHours(), getMinutes(),
                    getSeconds() + getMilliseconds() / 1000.0);
-    String result (text);
+    return String (text) + getUTCOffsetString (dividers);
+}
 
+String Time::getUTCOffsetString (bool includeColon) const
+{
     if (const auto seconds = getUTCOffsetSeconds())
     {
         const auto minutes = seconds / 60;
         char offset[16];
-        std::snprintf (offset, sizeof (offset), dividers ? "%+03d:%02d" : "%+03d%02d", minutes / 60, std::abs (minutes) % 60);
-        result << offset;
+        std::snprintf (offset, sizeof (offset), includeColon ? "%+03d:%02d" : "%+03d%02d", minutes / 60, std::abs (minutes) % 60);
+        return offset;
     }
-    else
-        result << "Z";
-
-    return result;
+    return "Z";
 }
 
 } // namespace kf

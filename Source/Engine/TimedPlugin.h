@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include "Clock.h"
 #include "Maths.h"
 #include "AudioBuffer.h"
 #include "CrashContext.h"
@@ -154,7 +155,7 @@ public:
     void playOwn (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi, bool bypassed)
     {
         if (bypassed) { playBypassed (audio, midi); return; }
-        const auto start = juce::Time::getHighResolutionTicks();
+        const auto start = kf::time::ticks();
         const auto lent = kf::apart::lentMicros;   // a plug-in apart lends its wait to others (0192): not its time
         const bool matching = matchLoudness.load (std::memory_order_relaxed);
         const int n = audio.getNumSamples();
@@ -178,8 +179,8 @@ public:
         }
         if (t != nullptr) t->caught (midi, true);
         if (matching || match.appliedDb.load() != 0.0f) match.apply (audio, n, matching);
-        busyTicks.fetch_add (juce::Time::getHighResolutionTicks() - start
-                             - juce::Time::secondsToHighResolutionTicks ((double) (kf::apart::lentMicros - lent) * 1.0e-6),
+        busyTicks.fetch_add (kf::time::ticks() - start
+                             - kf::time::secondsToTicks ((double) (kf::apart::lentMicros - lent) * 1.0e-6),
                              std::memory_order_relaxed);
     }
 

@@ -1,3 +1,4 @@
+#include "Clock.h"
 #include "Maths.h"
 #include "Engine.h"
 #include "Base64.h"
@@ -195,7 +196,7 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* ins, int numI
     // Very quiet numbers (a reverb's tail dying away) flushed to zero: computed as they are,
     // they slow every processor that meets them many times over (0142).
     const ScopedNoDenormals noDenormals;
-    const auto callbackStart = Time::getHighResolutionTicks();
+    const auto callbackStart = kf::time::ticks();
     auto& c = shared.clock;
     const auto* map = tempo.take();
     double p = pos.load();
@@ -280,20 +281,20 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* ins, int numI
         // Sync messages are timed to when this block is heard.
         double latencyMs = 0;
         if (auto* d = deviceManager.getCurrentAudioDevice()) latencyMs = d->getOutputLatencyInSamples() * 1000.0 / rate;
-        syncDevices.block (c, *map, Time::getMillisecondCounterHiRes() + latencyMs, kf::largest (1, quantum));
+        syncDevices.block (c, *map, kf::time::msCounterHiRes() + latencyMs, kf::largest (1, quantum));
     }
     if (c.playing)
     {
         // When and where this block began, for the playhead between blocks (0121).
         stampSeq.fetch_add (1, std::memory_order_acq_rel);
         stampPos.store (p, std::memory_order_relaxed);
-        stampMs.store (Time::highResolutionTicksToSeconds (callbackStart) * 1000.0, std::memory_order_relaxed);
+        stampMs.store (kf::time::ticksToSeconds (callbackStart) * 1000.0, std::memory_order_relaxed);
         stampSeq.fetch_add (1, std::memory_order_acq_rel);
         pos.store (next);
     }
     else pos.store (p);
     // A block that took longer than it lasts is a dropout (decision 0038).
-    if (Time::highResolutionTicksToSeconds (Time::getHighResolutionTicks() - callbackStart) > n / rate) ++late;
+    if (kf::time::ticksToSeconds (kf::time::ticks() - callbackStart) > n / rate) ++late;
 }
 
 //==============================================================================
@@ -345,7 +346,7 @@ double Engine::smoothPosition() const
     }
     if (ms <= 0) return pos.load() - graph.getLatencySamples() / rate;
     // Never further than a few blocks on: if the audio stops coming, neither does the playhead.
-    const double since = kf::limit (0.0, 0.25, Time::highResolutionTicksToSeconds (Time::getHighResolutionTicks()) - ms / 1000.0);
+    const double since = kf::limit (0.0, 0.25, kf::time::ticksToSeconds (kf::time::ticks()) - ms / 1000.0);
     double x = at + since;
     const double le = loopEnd.load(), ls = loopStart.load();
     if (loopOn.load() && le > ls && at < le && x >= le) x = ls + (x - le);
@@ -429,7 +430,7 @@ void Engine::incoming (const String& from, const MidiMessage& m)
     collect (m);
 
     capture::Event e;
-    e.wallSeconds = Time::getMillisecondCounterHiRes() / 1000.0;
+    e.wallSeconds = kf::time::msCounterHiRes() / 1000.0;
     e.songTicks = shared.songTicks.load();
     for (int i = 0; i < m.getRawDataSize(); ++i) e.bytes[i] = m.getRawData()[i];
     shared.midiCapture.push (e);
@@ -455,7 +456,7 @@ void Engine::collect (const MidiMessage& m)
 {
     if (graph.isOwn()) { playerOwn.getCollector().add (m.getRawData(), m.getRawDataSize()); return; }
     auto queued = m;
-    queued.setTimeStamp (Time::getMillisecondCounterHiRes() * 0.001);
+    queued.setTimeStamp (kf::time::msCounterHiRes() * 0.001);
     player.getMidiMessageCollector().addMessageToQueue (queued);
 }
 
@@ -571,7 +572,7 @@ void Engine::bury (Node::Ptr node)
     // So do the Multiband's and Stereo Split's parts' (0126, 0127).
     if (auto* parts = kfOf<SplitProcessor> (pluginOf (node))) parts->closeWindows();
     graph.removeNode (node->nodeID);
-    graveyard.push_back ({ node, Time::getMillisecondCounter() });
+    graveyard.push_back ({ node, kf::time::msCounter() });
 }
 
 // A removed node is deleted here, on a timer of the engine's own, and only when
@@ -606,7 +607,7 @@ void Engine::letGoOfOld (juce::uint32 now)
 void Engine::timerCallback()
 {
     if (++loadCountdown >= 10) { loadCountdown = 0; measureLoad(); }
-    letGoOfOld (Time::getMillisecondCounter());
+    letGoOfOld (kf::time::msCounter());
     for (auto& [id, t] : tracks)
         if (auto* s = kfOf<TrackSource> (t.source ? t.source->getProcessor() : nullptr)) s->data.collect();
     tempo.collect();
@@ -629,8 +630,8 @@ AudioPluginInstance* Engine::instance (Id device) const
 void Engine::measureLoad()
 {
     // Each track's plug-ins' share of real time since the last look (decision 0038).
-    const auto now = Time::getHighResolutionTicks();
-    const double elapsed = Time::highResolutionTicksToSeconds (now - lastLoadTicks);
+    const auto now = kf::time::ticks();
+    const double elapsed = kf::time::ticksToSeconds (now - lastLoadTicks);
     lastLoadTicks = now;
     if (elapsed <= 0) return;
     std::map<Id, double> load;
@@ -644,7 +645,7 @@ void Engine::measureLoad()
             if (auto* t = dynamic_cast<TimedPlugin*> (it->second->getProcessor()))
             {
                 const auto total = t->busyTicks.load();
-                busy += Time::highResolutionTicksToSeconds (total - lastBusy[d]);
+                busy += kf::time::ticksToSeconds (total - lastBusy[d]);
                 lastBusy[d] = total;
             }
         }

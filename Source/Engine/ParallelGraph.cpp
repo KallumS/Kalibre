@@ -1,3 +1,5 @@
+#include "System.h"
+#include "Clock.h"
 #include "Maths.h"
 #include "ParallelGraph.h"
 #include "Messages.h"
@@ -359,7 +361,7 @@ int ParallelGraph::coresToUse()
     size_t size = sizeof (perf);
     if (sysctlbyname ("hw.perflevel0.physicalcpu", &perf, &size, nullptr, 0) == 0) cores = perf;
    #endif
-    if (cores <= 0) cores = SystemStats::getNumPhysicalCpus();
+    if (cores <= 0) cores = kf::system::numPhysicalCpus();
     return kf::limit (1, 12, cores);
 }
 
@@ -381,9 +383,9 @@ bool ParallelGraph::ownGraphWanted()
 {
     if (const auto forced = ownGraphForTests()) return *forced;
     // Kalibre's own by default (0199, layer 2); JUCE's with KALIBRE_JUCE_GRAPH=on, or KALIBRE_OWN_GRAPH=off.
-    const auto juce = SystemStats::getEnvironmentVariable ("KALIBRE_JUCE_GRAPH", {}).trim().toLowerCase();
+    const auto juce = kf::system::environment ("KALIBRE_JUCE_GRAPH").trim().toLowerCase();
     if (juce == "on" || juce == "1" || juce == "yes") return false;
-    const auto v = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_GRAPH", {}).trim().toLowerCase();
+    const auto v = kf::system::environment ("KALIBRE_OWN_GRAPH").trim().toLowerCase();
     return ! (v == "off" || v == "0" || v == "no");
 }
 
@@ -595,8 +597,8 @@ void ParallelGraph::stopWorkers()
 {
     // The audio thread stops asking for help first, and finishes the block it's in.
     workerCount = 0;
-    const auto until = Time::getMillisecondCounter() + 1000;
-    while (busy.load() != 0 && Time::getMillisecondCounter() < until) Thread::yield();
+    const auto until = kf::time::msCounter() + 1000;
+    while (busy.load() != 0 && kf::time::msCounter() < until) Thread::yield();
     quitting = true;
     generation.fetch_add (1);
     generation.notify_all();
@@ -786,8 +788,8 @@ void ParallelGraph::install (std::unique_ptr<Plan> next)
     }
     current.store (raw);
     // The old one stays until the audio thread is done with whatever block it's in.
-    const auto until = Time::getMillisecondCounter() + 1000;
-    while (busy.load() != 0 && Time::getMillisecondCounter() < until) Thread::yield();
+    const auto until = kf::time::msCounter() + 1000;
+    while (busy.load() != 0 && kf::time::msCounter() < until) Thread::yield();
     if (busy.load() != 0) { next.release(); return; }   // stuck: better a leak than a crash
     if (raw == nullptr) retired.clear();                         // nothing plays: nothing to take on
     else if (source != nullptr && source == owned.get())
@@ -1028,14 +1030,14 @@ void ParallelGraph::work (Plan& p, int, int who)
     // A helper with nothing ready spins only this long, then sleeps until there is (0142):
     // spinning on every core through a block of one long chain kept a fanless Mac hot, and
     // its plug-ins ran slower for it. The audio thread itself never sleeps.
-    const auto spinTicks = Time::getHighResolutionTicksPerSecond() / 20000;   // 50 microseconds
+    const auto spinTicks = kf::time::ticksPerSecond() / 20000;   // 50 microseconds
     int64 idleSince = 0;
     while (p.remaining.load (std::memory_order_acquire) > 0)
     {
         const int i = p.pop();
         if (i >= 0) { idleSince = 0; p.run (i); continue; }
         if (who == 0) { pause(); continue; }
-        const auto now = Time::getHighResolutionTicks();
+        const auto now = kf::time::ticks();
         if (idleSince == 0) idleSince = now;
         if (now - idleSince < spinTicks) { pause(); continue; }
         p.park();

@@ -1,4 +1,7 @@
 // PluginApart: the stand-in (Kalibre's side) and the helper (the plug-in's
+#include "OwnTypes.h"
+#include "System.h"
+#include "Clock.h"
 #include "Maths.h"
 #include "MessageLoop.h"
 #include "Messages.h"
@@ -168,7 +171,7 @@ std::function<bool (const PluginRef&)>& PluginApart::rule()
 {
     static std::function<bool (const PluginRef&)> r = [] (const PluginRef& ref)
     {
-        const auto wanted = SystemStats::getEnvironmentVariable ("KALIBRE_PLUGINS_APART", "none");
+        const auto wanted = kf::system::environment ("KALIBRE_PLUGINS_APART", "none");
         return wanted == "all" && ref.format != "Kalibre";   // ARA ones too, their session in their helper (layer 7)
     };
     return r;
@@ -184,7 +187,7 @@ public:
     float getValue() const override { return mirror().value.load (std::memory_order_relaxed); }
     void setValue (float v) override
     {
-        changedAt.store (Time::getMillisecondCounter(), std::memory_order_relaxed);
+        changedAt.store (kf::time::msCounter(), std::memory_order_relaxed);
         auto& m = mirror();
         m.wanted.store (v, std::memory_order_relaxed);
         m.value.store (v, std::memory_order_relaxed);   // as set, until the plug-in's had it (after its next block)
@@ -262,7 +265,7 @@ std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double s
     // here, so Kalibre knows which is whose; "Plug-in" so the next start doesn't take it for Kalibre's.
     static std::atomic<int> helpers { 0 };
     const auto report = kf::folders::support().getChildFile ("Crash Reports")
-                            .getChildFile ("Kalibre Plug-in Crash " + Time::getCurrentTime().formatted ("%Y-%m-%d %H%M%S")
+                            .getChildFile ("Kalibre Plug-in Crash " + toJuce (kf::Time::now().formatted ("%Y-%m-%d %H%M%S"))
                                            + " " + String (helpers++) + " " + File::createLegalFileName (String (ref.name)) + ".txt");
     report.getParentDirectory().createDirectory();
     auto helper = apart::Helper::start (apart::thisProgram(), { helperFlag, "--crash-report", report.getFullPathName().toStdString() },
@@ -590,7 +593,7 @@ String PluginApart::whyGone()
 void PluginApart::wentAway()
 {
     if (gone.exchange (true)) return;
-    goneAt = kf::largest<uint32_t> (1, Time::getMillisecondCounter());
+    goneAt = kf::largest<uint32_t> (1, kf::time::msCounter());
     triggerAsyncUpdate();
 }
 
@@ -705,7 +708,7 @@ void PluginApart::noticeThePluginsChanges()
         if (f != fromPluginSeen[i])
         {
             fromPluginSeen[i] = f;
-            static_cast<Parameter*> (p)->changedAt.store (Time::getMillisecondCounter(), std::memory_order_relaxed);
+            static_cast<Parameter*> (p)->changedAt.store (kf::time::msCounter(), std::memory_order_relaxed);
             p->sendValueChangedMessageToListeners (mirror[i].value.load());
         }
         while (gesturesSeen[i] != g)
@@ -768,8 +771,8 @@ public:
 private:
     // A helper that doesn't answer is asked again only after two seconds, and never held
     // for long: Kalibre's window doesn't wait on a plug-in (AraHost.h).
-    bool quiet() const { return Time::getMillisecondCounter() < quietUntil; }
-    void wentQuiet() const { quietUntil = Time::getMillisecondCounter() + 2000; }
+    bool quiet() const { return kf::time::msCounter() < quietUntil; }
+    void wentQuiet() const { quietUntil = kf::time::msCounter() + 2000; }
 
     void poll() const
     {
@@ -788,7 +791,7 @@ private:
         if (! stand.control ((uint32_t) wire::Op::AraArchive, none, answer, 30'000'000)) { wentQuiet(); return; }
         MemoryInputStream in (answer, false);
         kept = in.readString().toStdString();
-        fetchedAt = Time::getMillisecondCounter();
+        fetchedAt = kf::time::msCounter();
     }
 
     void timerCallback() override
@@ -797,7 +800,7 @@ private:
         poll();
         if (isReady && ! told) { told = true; if (onReady) onReady(); }
         // Its news may be an edit: kept here too (at most once a second), in case its helper goes.
-        if (news != before && Time::getMillisecondCounter() - fetchedAt > 1000) fetchArchive();
+        if (news != before && kf::time::msCounter() - fetchedAt > 1000) fetchArchive();
     }
 
     PluginApart& stand;

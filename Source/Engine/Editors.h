@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include "Clock.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Messages.h"
 
@@ -67,7 +68,7 @@ public:
         if (window == nullptr) return;
         if (afterMs < 0) afterMs = delayMs;
         auto& r = get();
-        r.list.push_back ({ std::move (window), juce::Time::getMillisecondCounter() + (juce::uint32) afterMs });
+        r.list.push_back ({ std::move (window), kf::time::msCounter() + (juce::uint32) afterMs });
         r.startTimer (250);
     }
     static size_t waiting() { return instance != nullptr ? instance->list.size() : 0; }   // tests
@@ -80,7 +81,7 @@ private:
     ~Retired() override { stopTimer(); list.clear(); instance = nullptr; }
     void timerCallback() override
     {
-        const auto now = juce::Time::getMillisecondCounter();
+        const auto now = kf::time::msCounter();
         list.erase (std::remove_if (list.begin(), list.end(), [now] (const Entry& e) { return (juce::int32) (now - e.at) >= 0; }), list.end());
         if (list.empty()) stopTimer();
     }

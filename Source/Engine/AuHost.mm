@@ -1,4 +1,5 @@
 // Kalibre's own Audio Unit hosting (AuHost.h): the Mac's.
+#include "System.h"
 #include "Maths.h"
 #include "AuHost.h"
 #include "Messages.h"
@@ -1569,7 +1570,7 @@ bool isOwn (const AudioPluginInstance& p) { return kfOf<Instance> (const_cast<Au
 bool chosen()
 {
     if (const auto c = choice().load(); c >= 0) return c == 1;
-    const auto v = SystemStats::getEnvironmentVariable ("KALIBRE_JUCE_HOSTING", {}).trim();
+    const auto v = kf::system::environment ("KALIBRE_JUCE_HOSTING").trim();
     return ! (v.equalsIgnoreCase ("on") || v == "1" || v.containsIgnoreCase ("au"));
 }
 void choose (std::optional<bool> own) { choice() = own.has_value() ? (*own ? 1 : 0) : -1; }

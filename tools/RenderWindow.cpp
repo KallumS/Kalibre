@@ -3,6 +3,7 @@
 //
 //   KalibreRender out-folder [scale]
 
+#include "Clock.h"
 #include "Maths.h"
 #include "UiJuce.h"
 #include "OwnProcessor.h"
@@ -88,7 +89,7 @@ int main (int argc, char** argv)
     // one (0191), as the benchmark's and the app tests' are: run on the musician's
     // Mac, the renderer wrote their real settings and an autosave (13 December).
     const auto scratch = File::getSpecialLocation (File::tempDirectory)
-                             .getChildFile ("kalibre-render-" + String (Time::currentTimeMillis()));
+                             .getChildFile ("kalibre-render-" + String (kf::time::nowMs()));
     kf::folders::useInstead (scratch);
     ScopedJuceInitialiser_GUI gui;
     kal::useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)

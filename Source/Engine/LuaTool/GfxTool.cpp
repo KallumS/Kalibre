@@ -1,3 +1,4 @@
+#include "Clock.h"
 #include "Maths.h"
 #include "GfxTool.h"
 #include "OwnProcessor.h"
@@ -395,7 +396,7 @@ static int r_message (lua_State* L)
     return 1;
 }
 
-static int r_time_precise (lua_State* L) { lua_pushnumber (L, Time::getMillisecondCounterHiRes() / 1000.0); return 1; }
+static int r_time_precise (lua_State* L) { lua_pushnumber (L, kf::time::msCounterHiRes() / 1000.0); return 1; }
 
 static int r_getos (lua_State* L)
 {

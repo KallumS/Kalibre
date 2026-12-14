@@ -6,7 +6,7 @@ and cores, environment variables such as `KALIBRE_JUCE_GRAPH`), worded
 as JUCE's SystemStats gave it.
 
 **Status:** Kalibre's own, no JUCE (0199, layer 6); written and proved
-against JUCE's (14 December, on the Mac); Kalibre's code moving onto it.
+against JUCE's (14 December, on the Mac); used by Kalibre's code in place of JUCE's.
 **Code:** `Source/Framework/System.h`, `System.cpp` · **Tests:** "stage 6
 (0199, layer 6): Kalibre's own computer details give JUCE's words…"
 (`Tests/App/TestJuceGone.cpp`) · **Decision:** 0199
@@ -65,4 +65,6 @@ None.
 
 ## History
 
-- 14 December 2026: made (0199, layer 6, its second piece).
+- 14 December 2026: made (0199, layer 6, its second piece), and Kalibre's
+  code moved onto it: every `KALIBRE_…` switch, CLAP's paths, the graph's
+  core count, network MIDI's name, the benchmark.

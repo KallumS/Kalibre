@@ -1,3 +1,4 @@
+#include "System.h"
 #include "Maths.h"
 #include "AudioFiles.h"
 #include "OwnTypes.h"
@@ -24,7 +25,7 @@ bool usingJuce()
 {
     static const bool on = []
     {
-        const auto v = SystemStats::getEnvironmentVariable ("KALIBRE_JUCE_AUDIO_FILES", {}).trim().toLowerCase();
+        const auto v = kf::system::environment ("KALIBRE_JUCE_AUDIO_FILES").trim().toLowerCase();
         return v.isNotEmpty() && v != "off" && v != "0";
     }();
     return on;

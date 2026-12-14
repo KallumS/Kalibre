@@ -52,7 +52,7 @@ const std::string& sansSerif()
 PangoFontDescription* describe (Font f)
 {
     auto* d = pango_font_description_new();
-    pango_font_description_set_family (d, sansSerif().c_str());
+    pango_font_description_set_family (d, f.face.isEmpty() ? sansSerif().c_str() : f.face.toRawUTF8());
     pango_font_description_set_weight (d, f.bold ? PANGO_WEIGHT_BOLD : PANGO_WEIGHT_NORMAL);
     pango_font_description_set_style (d, f.italic ? PANGO_STYLE_OBLIQUE : PANGO_STYLE_NORMAL);
     pango_font_description_set_absolute_size (d, (double) f.height * PANGO_SCALE);
@@ -85,8 +85,8 @@ struct Metrics { float ascent = 0, descent = 0; };
 
 Metrics metricsOf (Font f)
 {
-    static std::map<std::tuple<float, bool, bool>, Metrics> known;
-    const auto key = std::make_tuple (f.height, f.bold, f.italic);
+    static std::map<std::tuple<float, bool, bool, std::string>, Metrics> known;
+    const auto key = std::make_tuple (f.height, f.bold, f.italic, f.face.toStdString());
     if (auto it = known.find (key); it != known.end()) return it->second;
     auto* d = describe (f);
     auto* m = pango_context_get_metrics (measuring(), d, nullptr);
