@@ -61,6 +61,9 @@ public:
     String (double n, int decimalPlaces, bool scientific = false);
 
     static String fromUTF8 (const char* utf8, int bytes = -1);
+    // UTF-16 to its end (a 0) or `units` long, as JUCE reads it: a pair of surrogates one
+    // character, a surrogate on its own kept as it is.
+    static String fromUTF16 (const char16_t* utf16, int units = -1);
     static String charToString (char32_t c);
     static String repeatedString (const String& s, int times);
     static String toHexString (long long n);

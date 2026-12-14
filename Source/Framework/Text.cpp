@@ -267,6 +267,28 @@ String String::repeatedString (const String& s, int times)
     return String (std::move (out));
 }
 
+String String::fromUTF16 (const char16_t* p, int units)
+{
+    std::string out;
+    if (p == nullptr) return {};
+    auto put = [&out] (std::uint32_t c)
+    {
+        if (c < 0x80) out += (char) c;
+        else if (c < 0x800) { out += (char) (0xc0 | (c >> 6)); out += (char) (0x80 | (c & 0x3f)); }
+        else if (c < 0x10000) { out += (char) (0xe0 | (c >> 12)); out += (char) (0x80 | ((c >> 6) & 0x3f)); out += (char) (0x80 | (c & 0x3f)); }
+        else { out += (char) (0xf0 | (c >> 18)); out += (char) (0x80 | ((c >> 12) & 0x3f)); out += (char) (0x80 | ((c >> 6) & 0x3f)); out += (char) (0x80 | (c & 0x3f)); }
+    };
+    for (int i = 0; units < 0 ? p[i] != 0 : i < units; ++i)
+    {
+        auto n = (std::uint32_t) (std::uint16_t) p[i];
+        const bool more = units < 0 ? p[i + 1] != 0 : i + 1 < units;
+        if (n >= 0xd800 && n <= 0xdfff && more && (std::uint32_t) (std::uint16_t) p[i + 1] >= 0xdc00)
+            n = 0x10000 + (((n - 0xd800) << 10) | ((std::uint32_t) (std::uint16_t) p[++i] - 0xdc00));
+        put (n);
+    }
+    return String (std::move (out));
+}
+
 String String::toHexString (long long n)
 {
     auto v = (unsigned long long) n;

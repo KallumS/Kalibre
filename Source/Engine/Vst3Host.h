@@ -20,7 +20,11 @@
 */
 #pragma once
 
+#include "PluginDescription.h"
+
 #include <juce_audio_processors/juce_audio_processors.h>
+
+#include <vector>
 
 namespace kal::vst3
 {
@@ -38,4 +42,18 @@ bool isOwn (const juce::AudioPluginInstance&);
 // test; a helper is told Kalibre's choice when it opens its plug-in.
 bool chosen();
 void choose (bool);
+
+// Finding them (stage 6, 0199 layer 4), as JUCE's VST3 scan finds and describes
+// them, to the letter: the .vst3 files in VST3_PATH and the usual folders;
+// each one's plug-ins, from its moduleinfo.json when it has one, else by
+// loading it and asking (`readInfoFile` false: always by loading, for the
+// tests). A plug-in's identifiers, names, kind and channels as JUCE's are,
+// so the list and songs know it either way. Message thread.
+std::vector<kf::String> findFiles();
+bool mightBe (const kf::String& fileOrIdentifier);
+std::vector<kf::plugins::Description> describe (const kf::String& file, bool readInfoFile = true);
+// From its moduleinfo.json alone: empty if it has none (nothing is loaded).
+std::vector<kf::plugins::Description> describeFromInfoFile (const kf::String& file);
+bool needsRescanning (const kf::plugins::Description&);   // its file changed since
+bool stillExists (const kf::plugins::Description&);
 } // namespace kal::vst3

@@ -1759,3 +1759,94 @@ TEST ("stage 6 (0199, layer 4): the plug-in manager keeps its list in Kalibre's 
     CHECK (back->toString() == expected.createXml()->toString());
     folder.deleteRecursively();
 }
+
+#include "Vst3Host.h"
+
+namespace
+{
+// Two descriptions the same but for when they were made.
+juce::String whereApart (kf::plugins::Description mine, kf::plugins::Description theirs)
+{
+    mine.lastInfoUpdateTime = theirs.lastInfoUpdateTime = 0;
+    if (mine == theirs) return {};
+    return "Kalibre's: " + kal::toJuce (mine.createXml()->toString (kf::XmlElement::TextFormat().singleLine()))
+         + "\n    JUCE's:    " + kal::toJuce (theirs.createXml()->toString (kf::XmlElement::TextFormat().singleLine()));
+}
+
+// What JUCE's VST3 scan says a file holds, and Kalibre's, the same in every part.
+int vst3Apart (const juce::String& file, bool readInfoFile)
+{
+    juce::VST3PluginFormat format;
+    juce::OwnedArray<juce::PluginDescription> theirs;
+    format.findAllTypesForFile (theirs, file);
+    const auto mine = kal::vst3::describe (kal::own (file), readInfoFile);
+    int apart = 0;
+    if ((int) mine.size() != theirs.size() || theirs.isEmpty())
+    {
+        std::printf ("  %s: %d found by Kalibre's, %d by JUCE's\n", file.toRawUTF8(), (int) mine.size(), theirs.size());
+        return 1;
+    }
+    for (size_t i = 0; i < mine.size(); ++i)
+        if (const auto why = whereApart (mine[i], kal::own (*theirs[(int) i])); why.isNotEmpty())
+        {
+            std::printf ("  %s\n    %s\n", file.toRawUTF8(), why.toRawUTF8());
+            ++apart;
+        }
+    return apart;
+}
+} // namespace
+
+TEST ("stage 6 (0199, layer 4): Kalibre's own VST3 scan finds and describes plug-ins as JUCE's: the test plug-ins from their moduleinfo.json and by loading them, ARA's too, and the .vst3 files in the usual folders")
+{
+    int apart = 0, looked = 0;
+    std::vector<juce::String> files;
+   #ifdef KALIBRE_TEST_VST3
+    files.push_back (KALIBRE_TEST_VST3);
+   #endif
+   #ifdef KALIBRE_ARA_TEST_VST3
+    files.push_back (KALIBRE_ARA_TEST_VST3);
+   #endif
+    for (auto& file : files)
+    {
+        // As it is, from its moduleinfo.json.
+        apart += vst3Apart (file, true);
+        // Without one: both load it and ask. A copy, so the built one keeps its own.
+        const auto copy = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                              .getChildFile ("Kalibre VST3 scan " + juce::String (looked++)).getChildFile (juce::File (file).getFileName());
+        copy.getParentDirectory().deleteRecursively();
+        copy.getParentDirectory().createDirectory();
+        CHECK (juce::File (file).copyDirectoryTo (copy));
+        copy.getChildFile ("Contents/Resources/moduleinfo.json").deleteFile();
+        copy.getChildFile ("Contents/moduleinfo.json").deleteFile();
+        apart += vst3Apart (copy.getFullPathName(), true);
+    }
+    CHECK (looked > 0);
+    CHECK_EQ (apart, 0);
+
+    // The .vst3 files in VST3_PATH and the usual folders (only listed: none is opened).
+    juce::VST3PluginFormat format;
+    auto theirs = format.searchPathsForPlugins (format.getDefaultLocationsToSearch(), true, false);
+    auto mine = kal::vst3::findFiles();
+    std::vector<juce::String> a, b;
+    for (auto& f : theirs) a.push_back (f);
+    for (auto& f : mine) b.push_back (kal::toJuce (f));
+    std::sort (a.begin(), a.end());
+    std::sort (b.begin(), b.end());
+    if (a != b)
+        for (auto& f : a) if (std::find (b.begin(), b.end(), f) == b.end()) std::printf ("  only JUCE's found %s\n", f.toRawUTF8());
+    CHECK ((a == b));
+    std::printf ("  %d .vst3 files found here, the same both ways\n", (int) b.size());
+
+    // Those that come with a moduleinfo.json, described from it alone both ways: none is opened
+    // (JUCE's reads that file first too, and opens a plug-in only when it has none or it's empty).
+    int read = 0, readApart = 0;
+    for (auto& f : b)
+    {
+        // None, empty or unreadable: JUCE's would open it, so it's left out here.
+        if (kal::vst3::describeFromInfoFile (kal::own (f)).empty()) continue;
+        ++read;
+        readApart += vst3Apart (f, true);
+    }
+    std::printf ("  %d of them described from their moduleinfo.json, %d apart\n", read, readApart);
+    CHECK_EQ (readApart, 0);
+}

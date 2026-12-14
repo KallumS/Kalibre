@@ -22,6 +22,9 @@
 #include <pluginterfaces/vst/vstspeaker.h>
 #include <pluginterfaces/gui/iplugview.h>
 #include <pluginterfaces/gui/iplugviewcontentscalesupport.h>
+// The standard's own reader of a plug-in's moduleinfo.json (JUCE's build of it, for now).
+#include <public.sdk/source/vst/moduleinfo/moduleinfoparser.h>
+#include <public.sdk/source/vst/utility/uid.h>
 
 #if JUCE_MAC
  #include <CoreFoundation/CoreFoundation.h>
@@ -32,7 +35,9 @@
  #include <sys/utsname.h>
 #endif
 
+#include <algorithm>
 #include <array>
+#include <chrono>
 #include <atomic>
 #include <list>
 #include <unordered_map>
@@ -1534,4 +1539,248 @@ std::atomic<bool>& choice()
 
 bool chosen() { return choice().load(); }
 void choose (bool own) { choice() = own; }
+
+//==============================================================================
+// Finding them (0199, layer 4): JUCE's VST3 scan, step for step.
+namespace
+{
+constexpr const char* audioEffectClass = "Audio Module Class";      // kVstAudioEffectClass
+constexpr const char* araFactoryClass = "ARA Main Factory Class";   // kARAMainFactoryClass
+
+// A plug-in's ids as JUCE hashes them: each byte (a signed char, as the standard's
+// TUID is) or each of the id's four words, times 31 and added.
+template <typename Range>
+int hashOf (const Range& range) noexcept
+{
+    std::uint32_t value = 0;
+    for (const auto& item : range) value = (value * 31) + (std::uint32_t) item;
+    return (int) value;
+}
+
+std::array<std::uint32_t, 4> wordsOf (const TUID& tuid) noexcept
+{
+    const FUID fuid { tuid };
+    return { { fuid.getLong1(), fuid.getLong2(), fuid.getLong3(), fuid.getLong4() } };
+}
+
+kf::String text8 (const char8* s) { return kf::String::fromUTF8 (s); }
+kf::String text16 (const char16* s) { return kf::String::fromUTF16 (reinterpret_cast<const char16_t*> (s)); }
+
+constexpr bool hostsAra =
+   #if JUCE_PLUGINHOST_ARA && (JUCE_MAC || JUCE_WINDOWS || JUCE_LINUX)
+    true;
+   #else
+    false;
+   #endif
+
+kf::plugins::Description base (const kf::File& file)
+{
+    kf::plugins::Description d;
+    d.fileOrIdentifier = file.getFullPathName();
+    d.lastFileModTime = file.getLastModificationTime();
+    d.lastInfoUpdateTime = (std::int64_t) std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count();
+    d.pluginFormatName = "VST3";
+    return d;
+}
+
+// From moduleinfo.json: nothing loaded.
+std::vector<kf::plugins::Description> fromInfoFile (const kf::File& file, const kf::File& info)
+{
+    if (! info.existsAsFile()) return {};
+    std::string bytes;
+    if (! info.loadFileAsData (bytes)) return {};
+    const auto parsed = ModuleInfoLib::parseJson (std::string_view (bytes), nullptr);
+    if (! parsed) return {};
+    std::vector<kf::String> ara;
+    if (hostsAra)
+        for (auto& c : parsed->classes)
+            if (c.category == araFactoryClass) ara.push_back (kf::String::fromUTF8 (c.name.c_str()));
+    std::vector<kf::plugins::Description> out;
+    for (auto& c : parsed->classes)
+    {
+        if (c.category != audioEffectClass) continue;
+        auto d = base (file);
+        d.manufacturerName = kf::String::fromUTF8 (parsed->factoryInfo.vendor.c_str());
+        d.name = d.descriptiveName = kf::String::fromUTF8 (c.name.c_str());
+        d.hasARAExtension = std::find (ara.begin(), ara.end(), d.name) != ara.end();
+        d.version = kf::String::fromUTF8 (c.version.c_str());
+        const auto uid = VST3::UID::fromString (c.cid);
+        if (! uid) continue;
+        d.deprecatedUid = hashOf (uid->data());
+        d.uniqueId = hashOf (wordsOf (uid->data()));
+        std::vector<kf::String> kinds;
+        for (auto& k : c.subCategories) kinds.push_back (kf::String::fromUTF8 (k.c_str()));
+        d.category = kf::join (kinds, "|");
+        d.isInstrument = std::any_of (c.subCategories.begin(), c.subCategories.end(), [] (const auto& k) { return k == "Instrument"; });
+        out.push_back (d);
+    }
+    return out;
+}
+
+// Each audio bus switched on at first, its channels added (as JUCE counts them).
+int channelsOf (Vst::IComponent& c, Vst::BusDirection direction)
+{
+    int n = 0;
+    for (int32 i = c.getBusCount (Vst::kAudio, direction); --i >= 0;)
+    {
+        Vst::BusInfo info {};
+        c.getBusInfo (Vst::kAudio, direction, i, info);
+        n += (info.flags & Vst::BusInfo::kDefaultActive) != 0 ? (int) info.channelCount : 0;
+    }
+    return n;
+}
+
+// By loading it and asking its factory.
+std::vector<kf::plugins::Description> byLoading (const kf::File& file)
+{
+    std::vector<kf::plugins::Description> out;
+    auto& module = moduleFor (toJuce (file.getFullPathName()));
+    if (module.factory == nullptr) return out;
+    auto& factory = *module.factory;
+    PFactoryInfo factoryInfo {};
+    factory.getFactoryInfo (&factoryInfo);
+    const auto company = text8 (factoryInfo.vendor).trim();
+    const auto classes = factory.countClasses();
+    std::vector<kf::String> ara, found;
+    if (hostsAra)
+        for (int32 i = 0; i < classes; ++i)
+        {
+            PClassInfo info {};
+            factory.getClassInfo (i, &info);
+            if (std::strcmp (info.category, araFactoryClass) == 0) ara.push_back (text8 (info.name));
+        }
+    IPtr<HostApplication> host = owned (new HostApplication());
+    for (int32 i = 0; i < classes; ++i)
+    {
+        PClassInfo info {};
+        factory.getClassInfo (i, &info);
+        if (std::strcmp (info.category, audioEffectClass) != 0) continue;
+        const auto name = text8 (info.name).trim();
+        if (std::any_of (found.begin(), found.end(), [&name] (const kf::String& f) { return f.equalsIgnoreCase (name); })) continue;
+        std::optional<PClassInfo2> info2;
+        std::optional<PClassInfoW> infoW;
+        if (auto f2 = query<IPluginFactory2> (&factory, IPluginFactory2::iid)) { info2.emplace(); f2->getClassInfo2 (i, &*info2); }
+        if (auto f3 = query<IPluginFactory3> (&factory, IPluginFactory3::iid)) { infoW.emplace(); f3->getClassInfoUnicode (i, &*infoW); }
+        found.push_back (name);
+
+        kf::plugins::Description d;
+        void* made = nullptr;
+        if (factory.createInstance (info.cid, Vst::IComponent::iid, &made) == kResultOk && made != nullptr)
+        {
+            IPtr<Vst::IComponent> component = owned (static_cast<Vst::IComponent*> (made));
+            if (component->initialize (static_cast<Vst::IHostApplication*> (host.get())) == kResultOk)
+            {
+                d = base (file);
+                d.manufacturerName = company;
+                d.name = d.descriptiveName = name;
+                d.numInputChannels = channelsOf (*component, Vst::kInput);
+                d.numOutputChannels = channelsOf (*component, Vst::kOutput);
+                d.deprecatedUid = hashOf (info.cid);
+                d.uniqueId = hashOf (wordsOf (info.cid));
+                auto fill = [&d] (const kf::String& version, const kf::String& kinds, const kf::String& vendor)
+                {
+                    d.version = version.trim();
+                    d.category = kinds.trim();
+                    if (d.manufacturerName.trim().isEmpty()) d.manufacturerName = vendor.trim();
+                };
+                if (infoW) fill (text16 (infoW->version), text8 (infoW->subCategories), text16 (infoW->vendor));
+                else if (info2) fill (text8 (info2->version), text8 (info2->subCategories), text8 (info2->vendor));
+                if (d.category.isEmpty()) d.category = text8 (info.category).trim();
+                d.isInstrument = d.category.containsIgnoreCase ("Instrument");
+                component->terminate();
+            }
+        }
+        if (std::find (ara.begin(), ara.end(), name) != ara.end()) d.hasARAExtension = true;
+        if (d.uniqueId != 0) out.push_back (d);
+    }
+    return out;
+}
+
+void search (std::vector<kf::String>& out, const kf::File& folder)
+{
+    for (auto& f : folder.findChildFiles (kf::File::findFilesAndDirectories, false))
+    {
+        if (mightBe (f.getFullPathName())) out.push_back (f.getFullPathName());
+        else if (f.isDirectory()) search (out, f);
+    }
+}
+
+std::vector<kf::String> splitPaths (const kf::String& list)
+{
+    std::vector<kf::String> out;
+    kf::String part;
+    for (auto c : list.characters())
+    {
+        if (c == ';') { out.push_back (part); part = {}; }
+        else part += c;
+    }
+    out.push_back (part);
+    return out;
+}
+
+kf::File expanded (kf::String path)
+{
+    path = path.trim();
+    if (path.startsWith ("~"))
+        path = kf::File::getSpecialLocation (kf::File::userHomeDirectory).getFullPathName() + path.substring (1);
+    return kf::File (path);
+}
+} // namespace
+
+bool mightBe (const kf::String& id)
+{
+    const auto f = kf::File::createFileWithoutCheckingPath (id);
+    return f.hasFileExtension (".vst3") && f.exists();
+}
+
+std::vector<kf::plugins::Description> describe (const kf::String& file, bool readInfoFile)
+{
+    if (! mightBe (file)) return {};
+    if (readInfoFile)
+        if (auto fast = describeFromInfoFile (file); ! fast.empty()) return fast;
+    return byLoading (kf::File (file));
+}
+
+std::vector<kf::plugins::Description> describeFromInfoFile (const kf::String& file)
+{
+    if (! mightBe (file)) return {};
+    const kf::File f (file);
+    const auto resources = f.getChildFile ("Contents").getChildFile ("Resources").getChildFile ("moduleinfo.json");
+    if (auto fast = fromInfoFile (f, resources); ! fast.empty()) return fast;
+    return fromInfoFile (f, f.getChildFile ("Contents").getChildFile ("moduleinfo.json"));
+}
+
+bool needsRescanning (const kf::plugins::Description& d)
+{
+    return kf::File (d.fileOrIdentifier).getLastModificationTime() != d.lastFileModTime;
+}
+
+bool stillExists (const kf::plugins::Description& d) { return kf::File (d.fileOrIdentifier).exists(); }
+
+std::vector<kf::String> findFiles()
+{
+    // VST3_PATH first (its ':'s read as ';'), then each system's usual folders, each once.
+    std::vector<kf::String> folders;
+    auto add = [&folders] (const kf::String& list)
+    {
+        for (auto& p : splitPaths (list))
+            if (p.trim().isNotEmpty() && std::find (folders.begin(), folders.end(), expanded (p).getFullPathName()) == folders.end())
+                folders.push_back (expanded (p).getFullPathName());
+    };
+    if (const char* env = std::getenv ("VST3_PATH")) add (kf::String (env).replace (":", ";"));
+   #if JUCE_WINDOWS
+    add (kf::File::getSpecialLocation (kf::File::windowsLocalAppData).getFullPathName() + "\\Programs\\Common\\VST3;"
+         + own (juce::File::getSpecialLocation (juce::File::windowsProgramFilesCommon).getFullPathName()) + "\\VST3");
+   #elif JUCE_MAC
+    add ("~/Library/Audio/Plug-Ins/VST3;/Library/Audio/Plug-Ins/VST3");
+   #else
+    if (sizeof (void*) == 8 && (kf::File ("/usr/lib64/vst3").exists() || kf::File ("/usr/local/lib64/vst3").exists()))
+        add ("~/.vst3/;/usr/local/lib64/vst3/;/usr/lib64/vst3/");
+    else
+        add ("~/.vst3/;/usr/local/lib/vst3/;/usr/lib/vst3/");
+   #endif
+    std::vector<kf::String> out;
+    for (auto& folder : folders) search (out, kf::File (folder));
+    return out;
+}
 } // namespace kal::vst3
