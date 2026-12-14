@@ -1,4 +1,5 @@
 // The Random button (decision 0101): a whole song by chance, that plays.
+#include "OwnProcessor.h"
 #include "Check.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
@@ -599,7 +600,7 @@ TEST ("random: Shift-Random's tracks never share a name with the song's own (Dru
             if (d.plugin.identifier == drumsRef().identifier)
             {
                 sawKit = true;
-                auto* dm = dynamic_cast<DrumMachine*> (engine.instance (d.id));
+                auto* dm = kfOf<DrumMachine> (engine.instance (d.id));
                 CHECK (dm != nullptr);
                 int sounded = 0;
                 if (dm) for (auto& pad : dm->kit().pads) sounded += ! pad.sample.empty();

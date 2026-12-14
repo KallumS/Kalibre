@@ -404,7 +404,7 @@ std::unique_ptr<AudioPluginInstance> makeBuiltIn (const PluginRef& ref, PluginMa
     if (ref.identifier == "container") return std::make_unique<ContainerProcessor> (pm);
     if (ref.identifier == "multiband") return std::make_unique<MultibandProcessor> (pm);   // decision 0126
     if (ref.identifier == "stereo-split") return std::make_unique<StereoSplitProcessor> (pm);   // decision 0127
-    if (ref.identifier == "drums") return std::make_unique<DrumMachine> (pm);   // decision 0105
+    if (ref.identifier == "drums") return held (std::make_unique<DrumMachine> (pm));   // decision 0105
     if (ref.identifier == "drum-pads") return std::make_unique<DrumPadsProcessor> (pm);   // decision 0128
     if (ref.identifier == "clip-launcher") return std::make_unique<ClipLauncherProcessor>();   // decision 0152
     if (auto inst = makeInstrument (ref)) return inst;

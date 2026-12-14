@@ -378,7 +378,8 @@ public:
     void newSongVersion();
     // Kalibre Drums (0105): the device a plug-in instance is, and its pattern dropped on a track at a tick.
     Id deviceOf (const juce::AudioProcessor*) const;
-    Id dropDrumPattern (const juce::AudioProcessor* drums, Id track, Tick at);
+    Id deviceOf (const kf::audio::Processor*) const;   // a device of Kalibre's own, as it knows itself
+    Id dropDrumPattern (const kf::audio::Processor* drums, Id track, Tick at);   // the drums themselves (stage 6)
     // The kit of the track's Kalibre Drums, or its Drum Pads' pads with sounds, if it plays one: the drum grid's rows (0105, 0128).
     std::optional<drumkit::Kit> drumKitOn (Id track) const;
     void chooseSongVersion (int index);

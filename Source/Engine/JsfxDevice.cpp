@@ -368,7 +368,7 @@ public:
             for (auto& bits : hostChanged) bits.store (0);
         }
         for (int i = 0; i < ysfx_max_sliders; ++i) syncFromSlider (i);
-        tellStateChanged();
+        tellStateChanged (Changed::all);
     }
 
 private:

@@ -2344,6 +2344,20 @@ Id Controller::deviceOf (const AudioProcessor* p) const
     return in (project.master);
 }
 
+Id Controller::deviceOf (const kf::audio::Processor* p) const
+{
+    if (p == nullptr) return 0;
+    auto in = [&] (const Track& t) -> Id
+    {
+        for (auto& d : t.devices)
+            if (auto* held = dynamic_cast<OwnProcessor*> (engine.instance (d.id)); held != nullptr && &held->get() == p) return d.id;
+        return 0;
+    };
+    for (auto& t : project.tracks) if (auto id = in (t)) return id;
+    for (auto& t : project.cue) if (auto id = in (t)) return id;
+    return in (project.master);
+}
+
 std::optional<drumkit::Kit> Controller::drumKitOn (Id track) const
 {
     const auto* t = project.track (track);
@@ -2351,7 +2365,7 @@ std::optional<drumkit::Kit> Controller::drumKitOn (Id track) const
     for (auto& d : t->devices)
         if (d.active)
         {
-            if (auto* dm = dynamic_cast<DrumMachine*> (engine.instance (d.id))) return dm->kit();
+            if (auto* dm = kfOf<DrumMachine> (engine.instance (d.id))) return dm->kit();
             // Drum Pads (0128): its pads that have a sound, lowest first.
             if (auto* dp = dynamic_cast<DrumPadsProcessor*> (engine.instance (d.id)))
                 if (const auto pads = drumpads::sounding (dp->kit()); ! pads.empty()) return drumpads::asDrumKit (dp->kit(), pads);
@@ -2361,10 +2375,10 @@ std::optional<drumkit::Kit> Controller::drumKitOn (Id track) const
 
 // The drums' pattern dragged onto the arrangement (0105): a clip of the drum grid's
 // notes; on the device's own track its pattern is switched off, so it isn't heard twice.
-Id Controller::dropDrumPattern (const AudioProcessor* from, Id track, Tick at)
+Id Controller::dropDrumPattern (const kf::audio::Processor* from, Id track, Tick at)
 {
     const Id dev = deviceOf (from);
-    auto* dm = dynamic_cast<DrumMachine*> (engine.instance (dev));
+    auto* dm = kfOf<DrumMachine> (engine.instance (dev));
     if (! dm) return 0;
     Track* owner = nullptr;
     project.device (dev, &owner);

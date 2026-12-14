@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- Kalibre Drums runs on Kalibre's own device base (stage 6, 0199 layer 3; it works as before)
 - The family's JSFX devices run on Kalibre's own device base (stage 6, 0199 layer 3; they work as before)
 - Linux: a question with a box to type in (Rename and the like) gives the box the keys at once, its words chosen, so typing replaces them
 - The Note Splitter runs on Kalibre's own device base (stage 6, 0199 layer 3; it works as before)

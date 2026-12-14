@@ -79,6 +79,8 @@ public:
 
     virtual void prepareToPlay (double sampleRate, int maximumBlockSize) { (void) sampleRate; (void) maximumBlockSize; }
     virtual void releaseResources() {}
+    // Fall silent: what's ringing stopped, what's held let go (the transport jumped).
+    virtual void reset() {}
     // A block: its sound in the buffer, played in place; its MIDI in, and out.
     virtual void processBlock (Buffer<float>& audio, midi::Buffer& midi) = 0;
 
@@ -109,9 +111,11 @@ public:
     }
     const std::vector<Parameter*>& getParameters() const noexcept { return pointers; }
 
-    // Its settings changed all at once (a song's given back): whoever holds it is told.
-    std::function<void()> stateChanged;   // set by whoever holds it
-    void tellStateChanged() { if (stateChanged) stateChanged(); }
+    // Its settings changed: its own (not a parameter's: a drum kit edited), or all at
+    // once (a song's given back). Whoever holds it is told (the engine saves the first).
+    enum class Changed { settings, all };
+    std::function<void (Changed)> stateChanged;   // set by whoever holds it
+    void tellStateChanged (Changed c) { if (stateChanged) stateChanged (c); }
 
     // Its state, to keep with the song and give back.
     virtual std::vector<std::uint8_t> getState() const { return {}; }

@@ -4,6 +4,7 @@
 // plug-in inside where it takes one: its state is exactly what JUCE's own XmlElement, ValueTree
 // and MemoryBlock write for what's in it, each value of the kind and in the form JUCE gave it;
 // and a fresh device given that state saves the same bytes again.
+#include "OwnProcessor.h"
 #include "Check.h"
 #include "ContainerProcessor.h"
 #include "BuiltinInstruments.h"
@@ -206,7 +207,7 @@ TEST ("state (0194, layer 6): the drum machine and drum pads keep the plug-ins i
         CHECK (dev != nullptr);
         if (dev == nullptr) continue;
         moveSettings (*dev, rng);
-        if (auto* d = dynamic_cast<DrumMachine*> (dev.get())) { auto k = d->kit(); k.pads[0].plugin = synthRef(); d->setKit (k); }
+        if (auto* d = kfOf<DrumMachine> (dev.get())) { auto k = d->kit(); k.pads[0].plugin = synthRef(); d->setKit (k); }
         if (auto* d = dynamic_cast<DrumPadsProcessor*> (dev.get())) { auto k = d->kit(); k.pads[0].plugin = synthRef(); d->setKit (k); }
         const auto state = stateOf (*dev);
         const auto text = bytesOf (state);
@@ -227,7 +228,7 @@ TEST ("state (0194, layer 6): the drum machine and drum pads keep the plug-ins i
         // Loaded into a fresh one, the pad's synth comes back with it.
         auto fresh = makeBuiltIn (ref, plugins);
         fresh->setStateInformation (state.getData(), (int) state.getSize());
-        if (auto* d = dynamic_cast<DrumMachine*> (fresh.get())) CHECK (d->padPlugin (0) != nullptr);
+        if (auto* d = kfOf<DrumMachine> (fresh.get())) CHECK (d->padPlugin (0) != nullptr);
         if (auto* d = dynamic_cast<DrumPadsProcessor*> (fresh.get())) CHECK (d->kit().pads[0].hasPlugin());
     }
 }

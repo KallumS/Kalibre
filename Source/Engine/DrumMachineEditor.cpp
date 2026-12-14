@@ -1,5 +1,6 @@
 // Kalibre Drums' window (decision 0105): the pads, each with its sound and its
 // row of steps; what's along the top; the chosen pad's plug-in beside them.
+#include "OwnProcessor.h"
 #include "DrumMachine.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -346,7 +347,7 @@ public:
         if (from == nullptr) return;
         if (auto* dc = DragAndDropContainer::findParentDragContainerFor (from))
             if (! dc->isDragAndDropActive())
-                dc->startDragging ("drums:" + String::toHexString ((pointer_sized_int) &proc), from);
+                dc->startDragging ("drums:" + String::toHexString ((pointer_sized_int) static_cast<const kf::audio::Processor*> (&proc)), from);
     }
     DrumMachine& proc;
 };
@@ -354,7 +355,8 @@ public:
 class DrumMachineEditor : public AudioProcessorEditor, private Timer
 {
 public:
-    explicit DrumMachineEditor (DrumMachine& p) : AudioProcessorEditor (p), proc (p), dragOut (p)
+    // `held` is the drums as JUCE holds them (OwnProcessor), `p` the drums themselves.
+    DrumMachineEditor (AudioProcessor& held, DrumMachine& p) : AudioProcessorEditor (held), proc (p), dragOut (p)
     {
         for (auto* b : { &playPattern, &steps, &randomBeat, &randomSamples, &clear, &addPad, (theme::HouseButton*) &dragOut }) addAndMakeVisible (b->onScreen());
         playPattern.setClickingTogglesState (false);
@@ -566,6 +568,7 @@ public:
 };
 } // namespace
 
-AudioProcessorEditor* DrumMachine::createEditor() { return new DrumMachineEditor (*this); }
+// Its panel, given to OwnProcessor by the drum machine (so this file is always linked in).
+AudioProcessorEditor* makeDrumMachineEditor (AudioProcessor& held, DrumMachine& p) { return new DrumMachineEditor (held, p); }
 
 } // namespace kal

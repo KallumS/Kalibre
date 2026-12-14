@@ -4,6 +4,7 @@
 #include "BuiltinInstruments.h"
 #include "Controller.h"
 #include "DrumMachine.h"
+#include "OwnProcessor.h"
 #include "Edit.h"
 #include "Engine.h"
 
@@ -53,8 +54,17 @@ struct Head : AudioPlayHead
     }
 };
 
+// Kalibre Drums as the engine holds them (OwnProcessor, stage 6): JUCE's calls go to
+// `held`, the drums' own to `d`.
+struct Drums
+{
+    explicit Drums (PluginManager& pm) : held (std::make_unique<DrumMachine> (pm)), d (*kfOf<DrumMachine> (&held)) {}
+    OwnProcessor held;
+    DrumMachine& d;
+};
+
 // Plays the device for `blocks` blocks of `n`, moving the head on (round its loop); the left channel.
-std::vector<float> play (DrumMachine& d, Head& h, int blocks, int n = 512, MidiBuffer first = {})
+std::vector<float> play (AudioProcessor& d, Head& h, int blocks, int n = 512, MidiBuffer first = {})
 {
     std::vector<float> out;
     const double perQ = 48000.0 * 60.0 / h.bpm;
@@ -84,8 +94,10 @@ std::vector<int> onsets (const std::vector<float>& x)
 TEST ("drums: a pad's sample plays on its note, as loud as the hit and the pad's volume, panned; a muted pad doesn't (0105)")
 {
     PluginManager plugins;
-    DrumMachine d (plugins);
-    d.prepareToPlay (48000, 512);
+    Drums drums (plugins);
+    auto& d = drums.d;
+    auto& held = drums.held;
+    held.prepareToPlay (48000, 512);
     auto k = drumkit::standard();
     k.playsPattern = false;
     k.pads[0].sample = flatSound ("kick", 0.1, 0.5f).getFullPathName().toStdString();
@@ -99,7 +111,7 @@ TEST ("drums: a pad's sample plays on its note, as loud as the hit and the pad's
     MidiBuffer m;
     m.addEvent (MidiMessage::noteOn (1, 36, (uint8) 127), 100);
     m.addEvent (MidiMessage::noteOn (1, 38, (uint8) 127), 100);
-    d.processBlock (buf, m);
+    held.processBlock (buf, m);
     CHECK_EQ (buf.getSample (0, 99), 0.0f);
     // Full left at constant power: the left at sqrt 2, the pad 6 dB down, the hit at full velocity.
     const float want = 0.5f * Decibels::decibelsToGain (-6.0f) * MathConstants<float>::sqrt2;
@@ -110,24 +122,26 @@ TEST ("drums: a pad's sample plays on its note, as loud as the hit and the pad's
     AudioBuffer<float> soft (2, 512);
     MidiBuffer m2;
     m2.addEvent (MidiMessage::noteOn (1, 36, (uint8) 64), 0);
-    d.processBlock (soft, m2);
+    held.processBlock (soft, m2);
     CHECK (std::abs (soft.getSample (0, 0) - want * 64.0f / 127.0f) < 1e-4f);
 }
 
 TEST ("drums: its pattern plays with the song, each hit on its very sample, swung, round the loop on the sample it wraps (0105)")
 {
     PluginManager plugins;
-    DrumMachine d (plugins);
-    d.prepareToPlay (48000, 512);
+    Drums drums (plugins);
+    auto& d = drums.d;
+    auto& held = drums.held;
+    held.prepareToPlay (48000, 512);
     Head h;
-    d.setPlayHead (&h);
+    held.setPlayHead (&h);
     auto k = drumkit::standard();
     k.pads[0].sample = flatSound ("click", 0.001, 0.5f).getFullPathName().toStdString();
     k.pattern.lanes[0].velocity[0] = 127;
     k.pattern.lanes[0].velocity[4] = 127;   // the second beat
     d.setKit (k);
     // 120 BPM: a beat is 24 000 samples; the bar repeats at 96 000.
-    auto x = play (d, h, 200);
+    auto x = play (held, h, 200);
     auto at = onsets (x);
     CHECK (at.size() >= 3);
     if (at.size() >= 3) { CHECK_EQ (at[0], 0); CHECK_EQ (at[1], 24000); CHECK_EQ (at[2], 96000); }
@@ -139,7 +153,7 @@ TEST ("drums: its pattern plays with the song, each hit on its very sample, swun
     d.setKit (k);
     d.reset();
     h.ppq = 0;
-    at = onsets (play (d, h, 40));
+    at = onsets (play (held, h, 40));
     CHECK (! at.empty());
     if (! at.empty()) CHECK_EQ (at[0], 9000);
 
@@ -153,28 +167,30 @@ TEST ("drums: its pattern plays with the song, each hit on its very sample, swun
     h.looping = true;
     h.loopStart = 0;
     h.loopEnd = 2;
-    at = onsets (play (d, h, 100));
+    at = onsets (play (held, h, 100));
     CHECK (! at.empty());
     if (! at.empty()) CHECK_EQ (at[0], (int) std::lround (1.1 * 24000));
     // Stopped: nothing.
     h.playing = false;
     h.looping = false;
     d.reset();
-    const auto quiet = play (d, h, 100);
+    const auto quiet = play (held, h, 100);
     CHECK (onsets (quiet).empty());
     // Play Pattern off: nothing either, though the song plays.
     h.playing = true;
     h.ppq = 0;
     k.playsPattern = false;
     d.setKit (k);
-    CHECK (onsets (play (d, h, 100)).empty());
+    CHECK (onsets (play (held, h, 100)).empty());
 }
 
 TEST ("drums: in a choke group the closed hat stops the open one on its very sample (0105)")
 {
     PluginManager plugins;
-    DrumMachine d (plugins);
-    d.prepareToPlay (48000, 512);
+    Drums drums (plugins);
+    auto& d = drums.d;
+    auto& held = drums.held;
+    held.prepareToPlay (48000, 512);
     auto k = drumkit::standard();
     k.playsPattern = false;
     k.pads[4].sample = flatSound ("open hat", 1.0, 0.3f).getFullPathName().toStdString();   // Open Hat
@@ -183,7 +199,7 @@ TEST ("drums: in a choke group the closed hat stops the open one on its very sam
     MidiBuffer m;
     m.addEvent (MidiMessage::noteOn (1, 46, (uint8) 127), 0);
     m.addEvent (MidiMessage::noteOn (1, 42, (uint8) 127), 300);   // the closed hat: no sound of its own here
-    d.processBlock (buf, m);
+    held.processBlock (buf, m);
     CHECK (std::abs (buf.getSample (0, 299)) > 0.1f);
     CHECK_EQ (buf.getSample (0, 300), 0.0f);
     CHECK_EQ (buf.getSample (0, 511), 0.0f);
@@ -192,8 +208,10 @@ TEST ("drums: in a choke group the closed hat stops the open one on its very sam
 TEST ("drums: a pad can be a plug-in, sent its note on each hit; its settings are kept with the kit (0105)")
 {
     PluginManager plugins;
-    DrumMachine d (plugins);
-    d.prepareToPlay (48000, 512);
+    Drums drums (plugins);
+    auto& d = drums.d;
+    auto& held = drums.held;
+    held.prepareToPlay (48000, 512);
     auto k = drumkit::standard();
     k.playsPattern = false;
     k.pads[2].plugin = synthRef();
@@ -210,16 +228,17 @@ TEST ("drums: a pad can be a plug-in, sent its note on each hit; its settings ar
         AudioBuffer<float> buf (2, 512);
         MidiBuffer m;
         if (b == 0) m.addEvent (MidiMessage::noteOn (1, 39, (uint8) 110), 0);   // the clap's note
-        d.processBlock (buf, m);
+        held.processBlock (buf, m);
         loudest = jmax (loudest, buf.getMagnitude (0, 512));
     }
     CHECK (loudest > 0.01f);
     // Saved and opened in another: the synth there, with its setting.
     MemoryBlock state;
-    d.getStateInformation (state);
-    DrumMachine again (plugins);
-    again.prepareToPlay (48000, 512);
-    again.setStateInformation (state.getData(), (int) state.getSize());
+    held.getStateInformation (state);
+    Drums later (plugins);
+    auto& again = later.d;
+    later.held.prepareToPlay (48000, 512);
+    later.held.setStateInformation (state.getData(), (int) state.getSize());
     CHECK (again.kit().pads[2].hasPlugin());
     CHECK (again.padPlugin (2) != nullptr);
     if (again.padPlugin (2)) CHECK (std::abs (again.padPlugin (2)->getParameters()[3]->getValue() - 0.81f) < 0.001f);
@@ -235,7 +254,7 @@ TEST ("drums: an edit in its window is one undo step; its beat dragged to its tr
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
     const Id dev = edit::addDevice (c.project, t, drumsRef(), DeviceRole::Instrument);
     c.refresh();
-    auto* d = dynamic_cast<DrumMachine*> (engine.instance (dev));
+    auto* d = kfOf<DrumMachine> (engine.instance (dev));
     CHECK (d != nullptr);
     if (! d) return;
     CHECK_EQ (c.deviceOf (d), dev);
@@ -297,7 +316,7 @@ TEST ("drums: on a track playing Kalibre Drums the drum grid's rows are the kit'
         const Id dev = edit::addDevice (c.project, t, drumsRef(), DeviceRole::Instrument);
         const Id clip = edit::addMidiClip (c.project, t, 0, PPQ * 4);
         c.refresh();
-        auto* d = dynamic_cast<DrumMachine*> (engine.instance (dev));
+        auto* d = kfOf<DrumMachine> (engine.instance (dev));
         CHECK (d != nullptr);
         if (! d) return;
         auto k = d->kit();
@@ -333,7 +352,7 @@ TEST ("drums: Random Samples gives each pad a sound of its kind from the Sounds 
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
         const Id dev = edit::addDevice (c.project, t, drumsRef(), DeviceRole::Instrument);
         c.refresh();
-        auto* d = dynamic_cast<DrumMachine*> (engine.instance (dev));
+        auto* d = kfOf<DrumMachine> (engine.instance (dev));
         CHECK (d != nullptr);
         if (! d) return;
         library::Index ix;
@@ -347,7 +366,7 @@ TEST ("drums: Random Samples gives each pad a sound of its kind from the Sounds 
             ix.items[it.path] = it;
         }
         c.soundsIndex = [&ix] { return &ix; };
-        std::unique_ptr<AudioProcessorEditor> ed (d->createEditor());
+        std::unique_ptr<AudioProcessorEditor> ed (dynamic_cast<OwnProcessor&> (*engine.instance (dev)).createEditor());
         ed->setSize (1100, 400);
         auto* fill = buttonNamed (*ed, "Random Samples");
         CHECK (fill != nullptr);
@@ -401,7 +420,7 @@ TEST ("drums: the pattern dragged from its window and let go over the drums' tra
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
         const Id dev = edit::addDevice (c.project, t, drumsRef(), DeviceRole::Instrument);
         c.refresh();
-        auto* d = dynamic_cast<DrumMachine*> (engine.instance (dev));
+        auto* d = kfOf<DrumMachine> (engine.instance (dev));
         CHECK (d != nullptr);
         if (! d) return;
         Arrange arrange (c);
@@ -601,7 +620,7 @@ TEST ("drums: every pad can be reached in a short panel: the rows scroll (found 
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
-        DrumMachine d (plugins);
+        OwnProcessor d (std::make_unique<DrumMachine> (plugins));   // as the engine holds it
         std::unique_ptr<AudioProcessorEditor> ed (d.createEditor());
         ed->setSize (1100, 200);   // shorter than eight rows
         theme::Viewport* view = nullptr;   // Kalibre's own (0197 layer 4)

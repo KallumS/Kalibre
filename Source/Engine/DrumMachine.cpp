@@ -1,4 +1,6 @@
 #include "DrumMachine.h"
+#include "Gain.h"
+#include "OwnProcessor.h"
 #include "AudioFiles.h"
 #include "Base64.h"
 #include "OwnTypes.h"
@@ -30,9 +32,14 @@ std::function<void (DrumMachine&, const String&, std::function<void()>)> DrumMac
 std::function<const library::Index*()> DrumMachine::sounds;
 std::function<void (const String&, bool)> DrumMachine::say;
 
+juce::AudioProcessorEditor* makeDrumMachineEditor (juce::AudioProcessor&, DrumMachine&);   // DrumMachineEditor.cpp
+
 DrumMachine::DrumMachine (PluginManager& pm)
-    : AudioPluginInstance (BusesProperties().withOutput ("Output", AudioChannelSet::stereo(), true)), plugins (pm), current (drumkit::standard())
+    : plugins (pm), current (drumkit::standard())
 {
+    // Its panel, by kind (OwnProcessor asks for it), once.
+    static const bool panel = (OwnProcessor::setPanel<DrumMachine> ([] (OwnProcessor& held, DrumMachine& p) { return makeDrumMachineEditor (held, p); }), true);
+    (void) panel;
 }
 
 DrumMachine::~DrumMachine()
@@ -40,16 +47,14 @@ DrumMachine::~DrumMachine()
     for (auto& p : pads) if (p.plugin) editors::close (p.plugin->getActiveEditor());
 }
 
-void DrumMachine::fillInPluginDescription (PluginDescription& d) const
+kf::audio::Processor::Description DrumMachine::describe() const
 {
-    d.name = getName();
+    Description d;
     d.descriptiveName = "Kalibre Drums: a kit of samples and plug-ins, and a step pattern";
-    d.pluginFormatName = "Kalibre";
-    d.manufacturerName = "Kalibre";
-    d.fileOrIdentifier = "drums";
-    d.isInstrument = true;
-    d.numInputChannels = 0;
-    d.numOutputChannels = 2;
+    d.manufacturer = "Kalibre";
+    d.identifier = "drums";
+    d.instrument = true;
+    return d;
 }
 
 void DrumMachine::perform (const String& label, std::function<void()> change)
@@ -169,7 +174,7 @@ void DrumMachine::setKit (drumkit::Kit k, StringArray* problems)
             std::string m;
             if (kf::base64::blockFromText (kf::String (current.pads[i].pluginState), m)) pads[i].plugin->setStateInformation (m.data(), (int) m.size());
         }
-    updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+    tellStateChanged (Changed::settings);
     if (onKitChanged) onKitChanged();
 }
 
@@ -239,9 +244,9 @@ void DrumMachine::schedulePattern (int n)
     auto* ph = getPlayHead();
     if (ph == nullptr) { playingStep = -1; return; }
     const auto pos = ph->getPosition();
-    if (! pos || ! pos->getIsPlaying()) { playingStep = -1; return; }
-    const auto q = pos->getPpqPosition();
-    const auto bpm = pos->getBpm();
+    if (! pos || ! pos->playing) { playingStep = -1; return; }
+    const auto q = pos->ppq;
+    const auto bpm = pos->bpm;
     if (! q || ! bpm || *bpm <= 0) return;
     const auto& g = current.pattern;
     const double len = (double) drumkit::patternLength (current);
@@ -268,8 +273,8 @@ void DrumMachine::schedulePattern (int n)
             }
     };
     const double qEnd = *q + n / perQ;
-    const auto loop = pos->getLoopPoints();
-    if (pos->getIsLooping() && loop && loop->ppqEnd > loop->ppqStart && *q < loop->ppqEnd && qEnd > loop->ppqEnd)
+    const auto loop = pos->loop;
+    if (pos->looping && loop && loop->ppqEnd > loop->ppqStart && *q < loop->ppqEnd && qEnd > loop->ppqEnd)
     {
         const int k = (int) std::lround ((loop->ppqEnd - *q) * perQ);
         segment (*q, loop->ppqEnd, 0);
@@ -278,7 +283,7 @@ void DrumMachine::schedulePattern (int n)
     else segment (*q, qEnd, 0);
 }
 
-void DrumMachine::renderSamples (AudioBuffer<float>& out, int from, int to)
+void DrumMachine::renderSamples (kf::audio::Buffer<float>& out, int from, int to)
 {
     if (to <= from) return;
     for (size_t i = 0; i < current.pads.size(); ++i)
@@ -286,7 +291,7 @@ void DrumMachine::renderSamples (AudioBuffer<float>& out, int from, int to)
         auto& p = pads[i];
         if (p.pos < 0 || ! p.sample || current.pads[i].hasPlugin()) continue;
         const auto& pad = current.pads[i];
-        const float g = p.gain * Decibels::decibelsToGain ((float) pad.volumeDb);
+        const float g = p.gain * kf::audio::decibelsToGain ((float) pad.volumeDb);
         const float angle = (float) ((pad.pan + 1.0) * MathConstants<double>::pi / 4.0);   // constant power
         const float gl = g * std::cos (angle) * MathConstants<float>::sqrt2, gr = g * std::sin (angle) * MathConstants<float>::sqrt2;
         const auto& s = *p.sample;
@@ -294,15 +299,15 @@ void DrumMachine::renderSamples (AudioBuffer<float>& out, int from, int to)
         const int count = jmin (to - from, s.getNumSamples() - at);
         if (count > 0)
         {
-            out.addFrom (0, from, s, 0, at, count, gl);
-            out.addFrom (1, from, s, 1, at, count, gr);
+            out.addFrom (0, from, s.getReadPointer (0, at), count, gl);
+            out.addFrom (1, from, s.getReadPointer (1, at), count, gr);
         }
         at += jmax (0, count);
         p.pos = at >= s.getNumSamples() ? -1 : (double) at;
     }
 }
 
-void DrumMachine::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
+void DrumMachine::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
     ScopedNoDenormals noDenormals;
     audio.clear();
@@ -317,7 +322,7 @@ void DrumMachine::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
     // Notes played to it: the pads on those notes.
     for (const auto m : midi)
     {
-        const auto msg = m.getMessage();
+        const MidiMessage msg (m.data, m.numBytes, (double) m.samplePosition);
         const int at = jlimit (0, n - 1, m.samplePosition);
         if (msg.isNoteOn())
         {
@@ -407,15 +412,15 @@ void DrumMachine::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
         view.clear();
         p.plugin->processBlock (view, p.midi);
         if (pad.mute) continue;
-        const float g = Decibels::decibelsToGain ((float) pad.volumeDb);
+        const float g = kf::audio::decibelsToGain ((float) pad.volumeDb);
         const float angle = (float) ((pad.pan + 1.0) * MathConstants<double>::pi / 4.0);
-        audio.addFrom (0, 0, view, 0, 0, n, g * std::cos (angle) * MathConstants<float>::sqrt2);
-        audio.addFrom (1, 0, view, view.getNumChannels() > 1 ? 1 : 0, 0, n, g * std::sin (angle) * MathConstants<float>::sqrt2);
+        audio.addFrom (0, 0, view.getReadPointer (0), n, g * std::cos (angle) * MathConstants<float>::sqrt2);
+        audio.addFrom (1, 0, view.getReadPointer (view.getNumChannels() > 1 ? 1 : 0), n, g * std::sin (angle) * MathConstants<float>::sqrt2);
     }
 }
 
 //==============================================================================
-void DrumMachine::getStateInformation (MemoryBlock& out)
+std::vector<std::uint8_t> DrumMachine::getState() const
 {
     auto k = current;
     for (size_t i = 0; i < k.pads.size(); ++i)
@@ -426,12 +431,12 @@ void DrumMachine::getStateInformation (MemoryBlock& out)
             k.pads[i].pluginState = kf::base64::blockToText (m.getData(), m.getSize()).toStdString();
         }
     const auto text = drumkit::toJson (k);
-    out.replaceAll (text.data(), text.size());
+    return { text.begin(), text.end() };
 }
 
-void DrumMachine::setStateInformation (const void* data, int size)
+void DrumMachine::setState (const std::uint8_t* data, std::size_t size)
 {
-    auto k = drumkit::fromJson (std::string (static_cast<const char*> (data), (size_t) jmax (0, size)));
+    auto k = drumkit::fromJson (std::string (reinterpret_cast<const char*> (data), size));
     if (! k) return;
     // A plug-in kept by setKit gets its settings put back too (Undo of a change inside it).
     auto kit = *k;

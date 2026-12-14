@@ -146,7 +146,11 @@ public:
     {
         setLatencySamples (own->getLatencySamples());
         own->latencyChanged = [this] { setLatencySamples (own->getLatencySamples()); };
-        own->stateChanged = [this] { updateHostDisplay (ChangeDetails().withProgramChanged (true)); };
+        own->stateChanged = [this] (kf::audio::Processor::Changed c)
+        {
+            updateHostDisplay (c == kf::audio::Processor::Changed::all ? ChangeDetails().withProgramChanged (true)
+                                                                       : ChangeDetails().withNonParameterStateChanged (true));
+        };
         for (auto* p : own->getParameters()) addHostedParameter (std::make_unique<HeldParameter> (*p));
     }
     ~OwnProcessor() override
@@ -195,6 +199,7 @@ public:
         own->prepareToPlay (rate, block);
     }
     void releaseResources() override { own->releaseResources(); }
+    void reset() override { own->reset(); }
 
     void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
     {

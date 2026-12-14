@@ -233,8 +233,8 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
             for (size_t i = 0; i < k.pads.size() && i < chosen.size(); ++i)
                 if (! chosen[i].empty()) k.pads[i].sample = chosen[i];
             kit.setKit (k);
-            MemoryBlock state;
-            kit.getStateInformation (state);
+            const auto kept = kit.getState();
+            MemoryBlock state (kept.data(), kept.size());
             d->state = state.toBase64Encoding().toStdString();
         }
     // The house colours, a track each.

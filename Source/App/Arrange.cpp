@@ -2590,7 +2590,8 @@ void Arrange::dropped (const kf::ui::DragItem& d)
     if (text.startsWith ("drums:"))
     {
         // Kalibre Drums' pattern (0105), dragged from its window: a clip where it's let go.
-        const auto* from = reinterpret_cast<const AudioProcessor*> ((pointer_sized_int) text.fromFirstOccurrenceOf ("drums:", false, false).getHexValue64());
+        // The drums themselves (Kalibre's own processor, stage 6), as their window named them.
+        const auto* from = reinterpret_cast<const kf::audio::Processor*> ((pointer_sized_int) text.fromFirstOccurrenceOf ("drums:", false, false).getHexValue64());
         // A beat is bars long: let go within a beat of a bar line, it starts on the bar (the UAT
         // let go a little after bar 1 and got a sixteenth late); further off, on the grid.
         const Tick at = std::max<Tick> (0, tickAt ((float) local.x));

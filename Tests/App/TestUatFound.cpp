@@ -1,5 +1,6 @@
 // What the full UAT of 23 November found (decision 0133), each first as a
 // test that failed.
+#include "OwnProcessor.h"
 #include "Check.h"
 #include "UiJuce.h"
 #include "Controller.h"
@@ -231,7 +232,7 @@ TEST ("drums: right-clicking a pad's name opens its menu, as right-clicking the 
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
         PluginManager plugins;
-        DrumMachine d (plugins);
+        OwnProcessor d (std::make_unique<DrumMachine> (plugins));   // as the engine holds it
         std::unique_ptr<AudioProcessorEditor> ed (d.createEditor());
         ed->setSize (1100, 400);
         ed->addToDesktop (0);
@@ -275,7 +276,7 @@ TEST ("drums: the pattern dragged to the timeline keeps its swing and gate, so t
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
     const Id dev = edit::addDevice (c.project, t, drumsRef(), DeviceRole::Instrument);
     c.refresh();
-    auto* d = dynamic_cast<DrumMachine*> (engine.instance (dev));
+    auto* d = kfOf<DrumMachine> (engine.instance (dev));
     CHECK (d != nullptr);
     if (! d) return;
     auto k = d->kit();

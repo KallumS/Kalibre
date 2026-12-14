@@ -969,3 +969,45 @@ TEST ("stage 6 (0199, layer 3): every JSFX device is a processor of Kalibre's ow
         CHECK_EQ (got, was);
     }
 }
+
+#include "DrumMachine.h"
+
+TEST ("stage 6 (0199, layer 3): Kalibre Drums is a processor of Kalibre's own, known to the plug-in list as before; a kit changed tells the engine its settings changed")
+{
+    using namespace kal;
+    PluginManager plugins;
+    auto p = makeBuiltIn (drumsRef(), plugins);
+    CHECK (p != nullptr);
+    if (p == nullptr) return;
+    auto* drums = kfOf<DrumMachine> (p.get());
+    CHECK (drums != nullptr);
+    if (drums == nullptr) return;
+    juce::PluginDescription d;
+    p->fillInPluginDescription (d);
+    CHECK_EQ (d.name, juce::String ("Kalibre Drums"));
+    CHECK_EQ (d.descriptiveName, juce::String ("Kalibre Drums: a kit of samples and plug-ins, and a step pattern"));
+    CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
+    CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
+    CHECK_EQ (d.fileOrIdentifier, juce::String ("drums"));
+    CHECK (d.isInstrument);
+    CHECK_EQ (d.numInputChannels, 0);
+    CHECK_EQ (d.numOutputChannels, 2);
+    CHECK (p->acceptsMidi());
+    CHECK (! p->producesMidi());
+    CHECK_EQ (p->getTailLengthSeconds(), 2.0);
+    CHECK (p->hasEditor());
+
+    // A kit changed: told as a device's own settings changing, as the engine listens for.
+    struct Hears : juce::AudioProcessorListener
+    {
+        int settings = 0;
+        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override { if (d.nonParameterStateChanged) ++settings; }
+    } hears;
+    p->addListener (&hears);
+    auto k = drums->kit();
+    k.pads[0].volumeDb = -3.0;
+    drums->setKit (k);
+    CHECK (hears.settings > 0);
+    p->removeListener (&hears);
+}
