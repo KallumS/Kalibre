@@ -170,7 +170,7 @@ Controller::Controller (Engine& e) : engine (e)
     engine.syncDevices.configure (studio);
     engine.onDevicePluginChanged = [this] { dirty = true; lastSineCheck = 0; };   // and SINE's map looked at soon (0182)
     MorphProcessor::choosePlugin = nullptr;
-    NoteSplitterProcessor::makeEditor = nullptr;
+    OwnProcessor::setPanel<NoteSplitterProcessor> (nullptr);
     newProject();
     beginWorkClock();
     reaperScripts = std::make_unique<ReaperScripts> (*this);

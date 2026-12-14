@@ -6,9 +6,10 @@ Kalibre's own instead of JUCE's `AudioProcessor`.
 
 **Status:** Kalibre's own, no JUCE (stage 6, decision 0199, layer 3). In use:
 every track's fader, every send's level, the metronome, an FX track's gate
-and blend and a switched-off plug-in's stand-in delay are Kalibre's own
-processors, held for JUCE's graph by `kal::OwnProcessor`; the track's
-source and the devices are still JUCE's, and move one at a time.
+and blend, a switched-off plug-in's stand-in delay and the tests' simple
+devices and the Note Splitter are Kalibre's own processors, held for JUCE's graph by
+`kal::OwnProcessor` (a JUCE plug-in instance); the track's source and the
+built-in devices are still JUCE's, and move one at a time.
 **Code:** `Source/Framework/Processor.h`, `Source/Engine/OwnProcessor.h` ·
 **Tests:** `Tests/App/TestJuceGone.cpp` ("stage 6 (0199, layer 3)"), and
 every sound test of the devices moved ("fx tracks: ", 0086's, the
@@ -96,6 +97,24 @@ None yet: KalibreBench's graph measures once more devices have moved.
   the FX track's gate and blend and the switched-off plug-in's delay moved
   to it. Test first: "stage 6 (0199, layer 3): an FX track's gate and blend
   and a switched-off plug-in's delay are processors of Kalibre's own…".
+- 14 December 2026: the play head (`kf::audio::PlayHead`, `Position`: playing,
+  recording, looping, tempo, beat, time, metre, loop; JUCE's read only when
+  a device asks), `isMidiEffect`, `describe` (maker, identifier, category,
+  instrument) and panels the app gives each kind (`OwnProcessor::setPanel<T>`).
+  The Note Splitter and its outputs moved; test first "stage 6 (0199,
+  layer 3): the Note Splitter is a processor of Kalibre's own…". Its first
+  run found a crash: JUCE deleted the stand-ins after the parameters they
+  stood for; `~OwnProcessor` now clears them first.
+- 14 December 2026: `OwnProcessor` is a JUCE plug-in instance (a device of
+  the "Kalibre" format, its description its name and format), so the
+  plug-in manager can make devices of Kalibre's own: the tests' gain,
+  latency, busy, parameter gain and crash devices moved first. Test first:
+  "stage 6 (0199, layer 3): the built-in test devices … are processors of
+  Kalibre's own…".
+- 14 December 2026: parameters (`addParameter`, `getParameters`,
+  parameter.md), shown to JUCE by `OwnProcessor` as stand-ins
+  (`kal::HeldParameter`, `kal::kfParameterOf`), every change and gesture
+  passed both ways once.
 - 14 December 2026: the fader, the sends' level and the metronome moved
   to it, on Kalibre's own decibels and smoothing (`Gain.h`, gain.md).
   Test first: "stage 6 (0199, layer 3): a track's fader, a send's level

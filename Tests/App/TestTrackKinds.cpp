@@ -2453,13 +2453,13 @@ TEST ("note splitter: a chord's notes, top to bottom, into four tracks' MIDI inp
     }
     // Its panel: an output each, top note first; fewer and more, one undo step each;
     // New Tracks makes a track for each output without one.
-    auto* splitter = dynamic_cast<NoteSplitterProcessor*> (engine.instance (dev));
+    auto* splitter = kfOf<NoteSplitterProcessor> (engine.instance (dev));
     CHECK (splitter != nullptr);
     if (! splitter) return;
     CHECK_EQ (NoteSplitterEditor::noteName (0, 4), String ("Top note"));
     CHECK_EQ (NoteSplitterEditor::noteName (1, 4), String ("2nd note down"));
     CHECK_EQ (NoteSplitterEditor::noteName (3, 4), String ("Bottom note"));
-    NoteSplitterEditor panel (*splitter, c);
+    NoteSplitterEditor panel (*engine.instance (dev), *splitter, c);
     const auto steps = c.history.size();
     c.setSplitterOutputs (dev, 6);
     CHECK_EQ (c.history.size(), steps + 1);

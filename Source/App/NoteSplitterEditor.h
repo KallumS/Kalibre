@@ -8,6 +8,7 @@
 
 #include "Controller.h"
 #include "NoteSplitter.h"
+#include "OwnProcessor.h"
 #include "Theme.h"
 
 namespace kal
@@ -16,7 +17,8 @@ namespace kal
 class NoteSplitterEditor : public juce::AudioProcessorEditor, private juce::ChangeListener
 {
 public:
-    NoteSplitterEditor (NoteSplitterProcessor&, Controller&);
+    // `held` is the splitter as JUCE holds it (OwnProcessor), `p` the splitter itself.
+    NoteSplitterEditor (juce::AudioProcessor& held, NoteSplitterProcessor& p, Controller&);
     ~NoteSplitterEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;

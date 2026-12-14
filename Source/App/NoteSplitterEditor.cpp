@@ -14,7 +14,7 @@ juce::String NoteSplitterEditor::noteName (int output, int outputs)
     return juce::String (nth[jlimit (0, 15, output)]) + " note down";
 }
 
-NoteSplitterEditor::NoteSplitterEditor (NoteSplitterProcessor& p, Controller& ctrl) : AudioProcessorEditor (p), proc (p), c (ctrl)
+NoteSplitterEditor::NoteSplitterEditor (AudioProcessor& held, NoteSplitterProcessor& p, Controller& ctrl) : AudioProcessorEditor (held), proc (p), c (ctrl)
 {
     setTitle ("Note Splitter");
     for (auto* b : { &fewer, &more, &makeTracks }) addAndMakeVisible (b->onScreen());

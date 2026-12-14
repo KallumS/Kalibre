@@ -14,6 +14,10 @@
 #include "Editors.h"
 #include "ContainerProcessor.h"
 #include "MultibandProcessor.h"
+#include "OwnProcessor.h"
+#include "Gain.h"
+#include <chrono>
+#include <cstring>
 #include "StereoSplitProcessor.h"
 #include "DrumMachine.h"
 #include "DrumPadsDevice.h"
@@ -81,20 +85,15 @@ public:
 
 // A device that only delays the sound by a fixed number of samples and says
 // so: the tests use it to hold plug-in delay compensation to account.
-class LatencyTest : public AudioPluginInstance
+// The tests' simple devices, Kalibre's own processors (stage 6, 0199 layer 3),
+// held as JUCE plug-ins by OwnProcessor.
+class LatencyTest : public kf::audio::Processor
 {
 public:
-    explicit LatencyTest (int samples)
-        : AudioPluginInstance (BusesProperties().withInput ("In", AudioChannelSet::stereo()).withOutput ("Out", AudioChannelSet::stereo())),
-          delay (samples)
-    {
-        setLatencySamples (samples);
-    }
-    const String getName() const override { return "Latency Test"; }
-    void fillInPluginDescription (PluginDescription& d) const override { d.name = getName(); d.pluginFormatName = "Kalibre"; }
+    explicit LatencyTest (int samples) : delay (samples) { setLatencySamples (samples); }
+    kf::String getName() const override { return "Latency Test"; }
     void prepareToPlay (double, int) override { line.setSize (2, delay + 1); line.clear(); pos = 0; }
-    void releaseResources() override {}
-    void processBlock (AudioBuffer<float>& b, MidiBuffer&) override
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer&) override
     {
         const int size = line.getNumSamples();
         for (int i = 0; i < b.getNumSamples(); ++i)
@@ -107,22 +106,10 @@ public:
             pos = (pos + 1) % size;
         }
     }
-    double getTailLengthSeconds() const override { return 0; }
-    bool acceptsMidi() const override { return false; }
-    bool producesMidi() const override { return false; }
-    bool hasEditor() const override { return false; }
-    AudioProcessorEditor* createEditor() override { return nullptr; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const String&) override {}
-    void getStateInformation (MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
 
 private:
     int delay;
-    AudioBuffer<float> line;
+    kf::audio::Buffer<float> line;
     int pos = 0;
 };
 
@@ -130,9 +117,9 @@ private:
 class GainTest : public LatencyTest
 {
 public:
-    explicit GainTest (float db) : LatencyTest (0), gain (Decibels::decibelsToGain (db)) {}
-    const String getName() const override { return "Gain Test"; }
-    void processBlock (AudioBuffer<float>& b, MidiBuffer& m) override { LatencyTest::processBlock (b, m); b.applyGain (gain); }
+    explicit GainTest (float db) : LatencyTest (0), gain (kf::audio::decibelsToGain (db)) {}
+    kf::String getName() const override { return "Gain Test"; }
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override { LatencyTest::processBlock (b, m); b.applyGain (gain); }
 
 private:
     float gain;
@@ -145,35 +132,36 @@ class ParamGainTest : public LatencyTest
 public:
     ParamGainTest() : LatencyTest (0)
     {
-        auto g = std::make_unique<AudioParameterFloat> (ParameterID { "gain", 1 }, "Gain", NormalisableRange<float> (0.0f, 1.0f), 1.0f);   // continuous, not in 0.01 steps
+        auto g = std::make_unique<kf::audio::ParameterFloat> ("gain", 1, "Gain", kf::audio::Range<float> (0.0f, 1.0f), 1.0f);   // continuous, not in 0.01 steps
         gain = g.get();
-        addHostedParameter (std::move (g));
+        addParameter (std::move (g));
     }
-    const String getName() const override { return "Parameter Gain Test"; }
-    void processBlock (AudioBuffer<float>& b, MidiBuffer& m) override { LatencyTest::processBlock (b, m); b.applyGain (gain->get()); }
+    kf::String getName() const override { return "Parameter Gain Test"; }
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override { LatencyTest::processBlock (b, m); b.applyGain (gain->get()); }
 
 private:
-    AudioParameterFloat* gain = nullptr;
+    kf::audio::ParameterFloat* gain = nullptr;
 };
 
 // For the tests of plug-ins apart (0192, layer 4): a gain whose second parameter,
 // Crash, makes its next block crash with a bad memory access, as a plug-in with a
 // bug does. Only ever played in a helper of its own: in Kalibre it would end Kalibre.
-// Its state is its gain, so a test can see the settings come back.
+// Its state is its gain (4 bytes, a float, little-endian as JUCE's streams wrote it),
+// so a test can see the settings come back.
 class CrashTest : public LatencyTest
 {
 public:
     CrashTest() : LatencyTest (0)
     {
-        auto g = std::make_unique<AudioParameterFloat> (ParameterID { "gain", 1 }, "Gain", NormalisableRange<float> (0.0f, 1.0f), 1.0f);
+        auto g = std::make_unique<kf::audio::ParameterFloat> ("gain", 1, "Gain", kf::audio::Range<float> (0.0f, 1.0f), 1.0f);
         gain = g.get();
-        addHostedParameter (std::move (g));
-        auto c = std::make_unique<AudioParameterBool> (ParameterID { "crash", 1 }, "Crash", false);
+        addParameter (std::move (g));
+        auto c = std::make_unique<kf::audio::ParameterBool> ("crash", 1, "Crash", false);
         crash = c.get();
-        addHostedParameter (std::move (c));
+        addParameter (std::move (c));
     }
-    const String getName() const override { return "Crash Test"; }
-    void processBlock (AudioBuffer<float>& b, MidiBuffer& m) override
+    kf::String getName() const override { return "Crash Test"; }
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override
     {
         if (crash->get())
         {
@@ -183,15 +171,25 @@ public:
         LatencyTest::processBlock (b, m);
         b.applyGain (gain->get());
     }
-    void getStateInformation (MemoryBlock& d) override { MemoryOutputStream (d, false).writeFloat (gain->get()); }
-    void setStateInformation (const void* data, int size) override
+    std::vector<std::uint8_t> getState() const override
     {
-        if (size >= 4) *gain = MemoryInputStream (data, (size_t) size, false).readFloat();
+        const float g = gain->get();
+        std::uint32_t bits;
+        std::memcpy (&bits, &g, 4);
+        return { (std::uint8_t) bits, (std::uint8_t) (bits >> 8), (std::uint8_t) (bits >> 16), (std::uint8_t) (bits >> 24) };
+    }
+    void setState (const std::uint8_t* d, std::size_t size) override
+    {
+        if (size < 4) return;
+        const std::uint32_t bits = (std::uint32_t) d[0] | ((std::uint32_t) d[1] << 8) | ((std::uint32_t) d[2] << 16) | ((std::uint32_t) d[3] << 24);
+        float g;
+        std::memcpy (&g, &bits, 4);
+        *gain = g;
     }
 
 private:
-    AudioParameterFloat* gain = nullptr;
-    AudioParameterBool* crash = nullptr;
+    kf::audio::ParameterFloat* gain = nullptr;
+    kf::audio::ParameterBool* crash = nullptr;
 };
 
 // A device that takes a fixed time each block, as a heavy plug-in does: the
@@ -200,17 +198,22 @@ class BusyTest : public LatencyTest
 {
 public:
     explicit BusyTest (double ms) : LatencyTest (0), seconds (ms / 1000.0) {}
-    const String getName() const override { return "Busy Test"; }
-    void processBlock (AudioBuffer<float>& b, MidiBuffer& m) override
+    kf::String getName() const override { return "Busy Test"; }
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override
     {
         LatencyTest::processBlock (b, m);
-        const auto until = Time::getHighResolutionTicks() + Time::secondsToHighResolutionTicks (seconds);
-        while (Time::getHighResolutionTicks() < until) {}
+        const auto until = std::chrono::steady_clock::now() + std::chrono::duration<double> (seconds);
+        while (std::chrono::steady_clock::now() < until) {}
     }
 
 private:
     double seconds;
 };
+
+std::unique_ptr<AudioPluginInstance> held (std::unique_ptr<kf::audio::Processor> p)
+{
+    return std::make_unique<OwnProcessor> (std::move (p));
+}
 } // namespace
 
 namespace
@@ -388,9 +391,9 @@ std::unique_ptr<AudioPluginInstance> makeBuiltIn (const PluginRef& ref, PluginMa
 {
     if (ref.identifier == "test-arp") return std::make_unique<ArpTest>();
     if (ref.identifier == "test-sloppy") return std::make_unique<SloppyTest>();
-    if (ref.identifier == "test-param-gain") return std::make_unique<ParamGainTest>();
-    if (ref.identifier == "test-crash") return std::make_unique<CrashTest>();   // only ever apart (0192)
-    if (ref.identifier == "note-splitter") return std::make_unique<NoteSplitterProcessor>();   // decision 0083
+    if (ref.identifier == "test-param-gain") return held (std::make_unique<ParamGainTest>());
+    if (ref.identifier == "test-crash") return held (std::make_unique<CrashTest>());   // only ever apart (0192)
+    if (ref.identifier == "note-splitter") return held (std::make_unique<NoteSplitterProcessor>());   // decision 0083
     if (auto j = makeJsfx (ref)) return j;   // the family's JSFX (decision 0066)
     if (ref.identifier == "instant-virtual-instrument") return makeInstantVirtualInstrument();   // decision 0067
     if (ref.identifier == "scaleview") return makeScaleView();   // decision 0093
@@ -407,11 +410,11 @@ std::unique_ptr<AudioPluginInstance> makeBuiltIn (const PluginRef& ref, PluginMa
     if (auto inst = makeInstrument (ref)) return inst;
     if (ref.identifier == "hardware-insert") return std::make_unique<HardwareInsert>();
     if (String (ref.identifier).startsWith ("test-gain:"))
-        return std::make_unique<GainTest> (String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getFloatValue());
+        return held (std::make_unique<GainTest> (String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getFloatValue()));
     if (String (ref.identifier).startsWith ("test-busy:"))
-        return std::make_unique<BusyTest> (String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getDoubleValue());
+        return held (std::make_unique<BusyTest> (String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getDoubleValue()));
     if (String (ref.identifier).startsWith ("test-latency:"))
-        return std::make_unique<LatencyTest> (String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getIntValue());
+        return held (std::make_unique<LatencyTest> (String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getIntValue()));
     return nullptr;
 }
 

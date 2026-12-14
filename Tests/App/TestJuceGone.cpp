@@ -614,3 +614,303 @@ TEST ("stage 6 (0199, layer 3): a track's fader, a send's level and the metronom
     CHECK_EQ (metronomes, 1);
     CHECK (engine.fader (t) != nullptr);
 }
+
+#include "Parameter.h"
+
+TEST ("stage 6 (0199, layer 3): Kalibre's own parameters give JUCE's values, steps and words: ranges with intervals and skews, knobs, switches, choices and whole numbers, on values and words made by chance")
+{
+    using namespace juce;
+    std::mt19937 rng (11);
+    auto uniform = [&] { return (float) (rng() % 1000001) / 1000000.0f; };
+    int apart = 0;
+    auto base = [] (AudioProcessorParameter& p) -> AudioProcessorParameter& { return p; };
+    auto same = [&] (const String& a, const kf::String& b) { if (a != kal::toJuce (b)) ++apart; };
+    // Texts to read back: numbers, words, nonsense.
+    auto someText = [&] (float near) -> String
+    {
+        switch (rng() % 6)
+        {
+            case 0: return String (near, (int) (rng() % 4));
+            case 1: return String ((int) std::lround (near));
+            case 2: return StringArray { "on", "Off", "YES", "no", "true", "False", "2", "3", "4", "x", "" }[(int) (rng() % 11)];
+            case 3: return String (near) + " dB";
+            case 4: return "-" + String (uniform() * 100.0f, 2);
+            default: return String (uniform(), 5);
+        }
+    };
+
+    // Ranges on their own.
+    for (int i = 0; i < 3000; ++i)
+    {
+        const float start = (float) ((int) (rng() % 2001) - 1000) / 10.0f, end = start + 0.5f + uniform() * 500.0f;
+        const float interval = rng() % 3 == 0 ? 0.0f : std::vector<float> { 0.001f, 0.01f, 0.1f, 0.25f, 1.0f, 5.0f }[rng() % 6];
+        const float skew = rng() % 2 ? 1.0f : 0.2f + uniform() * 3.0f;
+        const bool symmetric = rng() % 4 == 0;
+        NormalisableRange<float> theirs (start, end, interval, skew, symmetric);
+        kf::audio::Range<float> mine (start, end, interval, skew, symmetric);
+        for (int k = 0; k < 10; ++k)
+        {
+            const float p = uniform(), v = start + (end - start) * (uniform() * 1.2f - 0.1f);
+            if (theirs.convertFrom0to1 (p) != mine.convertFrom0to1 (p)) ++apart;
+            if (theirs.convertTo0to1 (jlimit (start, end, v)) != mine.convertTo0to1 (jlimit (start, end, v))) ++apart;
+            if (theirs.snapToLegalValue (v) != mine.snapToLegalValue (v)) ++apart;
+        }
+        if (rng() % 5 == 0)
+        {
+            const float centre = start + (end - start) * (0.05f + 0.9f * uniform());
+            theirs.setSkewForCentre (centre); mine.setSkewForCentre (centre);
+            if (theirs.skew != mine.skew || theirs.convertFrom0to1 (0.3f) != mine.convertFrom0to1 (0.3f)) ++apart;
+        }
+    }
+
+    // Knobs.
+    for (int i = 0; i < 1500; ++i)
+    {
+        const float start = (float) ((int) (rng() % 2001) - 1000) / 10.0f, end = start + 0.5f + uniform() * 500.0f;
+        const float interval = rng() % 3 == 0 ? 0.0f : std::vector<float> { 0.001f, 0.01f, 0.1f, 0.25f, 1.0f, 5.0f, 0.05f }[rng() % 7];
+        const float skew = rng() % 2 ? 1.0f : 0.2f + uniform() * 3.0f;
+        const float def = start + (end - start) * uniform();
+        std::unique_ptr<AudioParameterFloat> theirs;
+        std::unique_ptr<kf::audio::ParameterFloat> mine;
+        if (rng() % 4 == 0)
+        {
+            theirs = std::make_unique<AudioParameterFloat> (ParameterID { "k", 1 }, "Knob", start, end, def);
+            mine = std::make_unique<kf::audio::ParameterFloat> ("k", 1, "Knob", start, end, def);
+        }
+        else
+        {
+            theirs = std::make_unique<AudioParameterFloat> (ParameterID { "k", 1 }, "Knob", NormalisableRange<float> (start, end, interval, skew), def,
+                                                            AudioParameterFloatAttributes().withLabel ("dB"));
+            mine = std::make_unique<kf::audio::ParameterFloat> ("k", 1, "Knob", kf::audio::Range<float> (start, end, interval, skew), def,
+                                                                kf::audio::ParameterAttributes { "dB" });
+        }
+        auto tp = [&]() -> AudioProcessorParameter& { return *theirs; };
+        if (tp().getDefaultValue() != mine->getDefaultValue() || tp().getValue() != mine->getValue()
+            || tp().getNumSteps() != mine->getNumSteps() || tp().isDiscrete() != mine->isDiscrete()) ++apart;
+        same (theirs->getLabel(), mine->getLabel());
+        for (int k = 0; k < 8; ++k)
+        {
+            const float p = uniform();
+            tp().setValue (p); mine->setValue (p);
+            if (theirs->get() != mine->get() || tp().getValue() != mine->getValue()) ++apart;
+            const int length = (int) (rng() % 4) * 3;
+            same (tp().getText (p, length), mine->getText (p, length));
+            const auto text = someText (theirs->get());
+            if (tp().getValueForText (text) != mine->getValueForText (kal::own (text))) ++apart;
+            const float to = start + (end - start) * uniform();
+            *theirs = to; *mine = to;
+            if (theirs->get() != mine->get()) ++apart;
+        }
+    }
+
+    // Switches, choices, whole numbers.
+    for (int i = 0; i < 500; ++i)
+    {
+        AudioParameterBool tb (ParameterID { "b", 1 }, "Switch", rng() % 2 == 0);
+        kf::audio::ParameterBool mb ("b", 1, "Switch", tb.get());
+        StringArray words;
+        std::vector<kf::String> myWords;
+        for (int n = 2 + (int) (rng() % 6), k = 0; k < n; ++k) { words.add (String (k + 2) + (k % 2 ? " Bands" : "")); myWords.push_back (kal::own (words[k])); }
+        const int choiceDefault = (int) (rng() % (unsigned) words.size());
+        AudioParameterChoice tc (ParameterID { "c", 1 }, "Choice", words, choiceDefault);
+        kf::audio::ParameterChoice mc ("c", 1, "Choice", myWords, choiceDefault);
+        const int lo = (int) (rng() % 200) - 100, hi = lo + 1 + (int) (rng() % 300), intDefault = lo + (int) (rng() % (unsigned) (hi - lo + 1));
+        AudioParameterInt ti (ParameterID { "i", 1 }, "Number", lo, hi, intDefault);
+        kf::audio::ParameterInt mi ("i", 1, "Number", lo, hi, intDefault);
+        auto compare = [&] (const AudioProcessorParameter& t, const kf::audio::Parameter& m)
+        {
+            if (t.getValue() != m.getValue() || t.getDefaultValue() != m.getDefaultValue() || t.getNumSteps() != m.getNumSteps()
+                || t.isDiscrete() != m.isDiscrete() || t.isBoolean() != m.isBoolean()) ++apart;
+            const float p = uniform();
+            const int length = (int) (rng() % 3) * 2;
+            same (t.getText (p, length), m.getText (p, length));
+            const auto text = someText (p * 10.0f);
+            if (t.getValueForText (text) != m.getValueForText (kal::own (text))) ++apart;
+            const auto theirAll = t.getAllValueStrings();
+            const auto myAll = m.getAllValueStrings();
+            if ((int) myAll.size() != theirAll.size()) ++apart;
+            else for (int k = 0; k < theirAll.size(); ++k) same (theirAll[k], myAll[(size_t) k]);
+        };
+        for (int k = 0; k < 6; ++k)
+        {
+            const float p = uniform();
+            base (tb).setValue (p); mb.setValue (p);
+            base (tc).setValue (p); mc.setValue (p);
+            base (ti).setValue (p); mi.setValue (p);
+            if (tb.get() != mb.get() || tc.getIndex() != mc.getIndex() || ti.get() != mi.get()) ++apart;
+            same (tc.getCurrentChoiceName(), mc.getCurrentChoiceName());
+            compare (tb, mb); compare (tc, mc); compare (ti, mi);
+            const int idx = (int) (rng() % (unsigned) (words.size() + 2)) - 1;
+            tc = idx; mc = idx;
+            const int n = lo - 5 + (int) (rng() % (unsigned) (hi - lo + 11));
+            ti = n; mi = n;
+            if (tc.getIndex() != mc.getIndex() || ti.get() != mi.get()) ++apart;
+        }
+    }
+    std::printf ("    %d differences\n", apart);
+    CHECK_EQ (apart, 0);
+}
+
+namespace
+{
+// A processor of Kalibre's own with a knob, a switch and a choice.
+struct Knobbed : kf::audio::Processor
+{
+    Knobbed()
+    {
+        addParameter (std::make_unique<kf::audio::ParameterFloat> ("gain", 1, "Volume", kf::audio::Range<float> (-60.0f, 12.0f, 0.1f, 2.5f), 0.0f,
+                                                                   kf::audio::ParameterAttributes { "dB" }));
+        addParameter (std::make_unique<kf::audio::ParameterBool> ("on", 1, "On", true));
+        addParameter (std::make_unique<kf::audio::ParameterChoice> ("mode", 1, "Mode", std::vector<kf::String> { "Left", "Middle", "Right" }, 1));
+    }
+    kf::String getName() const override { return "Knobbed"; }
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override {}
+};
+
+struct Said : juce::AudioProcessorParameter::Listener, kf::audio::Parameter::Listener
+{
+    std::vector<std::string> log;
+    void parameterValueChanged (int i, float v) override { log.push_back ("value " + std::to_string (i) + " " + std::to_string (v)); }
+    void parameterGestureChanged (int i, bool on) override { log.push_back ("gesture " + std::to_string (i) + (on ? " on" : " off")); }
+};
+} // namespace
+
+TEST ("stage 6 (0199, layer 3): a processor of Kalibre's own shows JUCE its parameters, the same values, words, steps and range; a change on either side is heard on the other, once")
+{
+    using namespace juce;
+    auto made = std::make_unique<Knobbed>();
+    auto& mine = *made;
+    kal::OwnProcessor held (std::move (made));
+    auto& theirs = held.getParameters();
+    CHECK_EQ (theirs.size(), 3);
+    if (theirs.size() != 3) return;
+    for (int i = 0; i < 3; ++i)
+    {
+        auto* t = theirs[i];
+        auto* m = mine.getParameters()[(size_t) i];
+        CHECK (kal::kfParameterOf (t) == m);
+        CHECK_EQ (t->getParameterIndex(), i);
+        CHECK_EQ (m->getParameterIndex(), i);
+        CHECK_EQ (t->getName (100), kal::toJuce (m->getName()));
+        CHECK_EQ (t->getLabel(), kal::toJuce (m->getLabel()));
+        CHECK_EQ (t->getValue(), m->getValue());
+        CHECK_EQ (t->getDefaultValue(), m->getDefaultValue());
+        CHECK_EQ (t->getNumSteps(), m->getNumSteps());
+        CHECK_EQ (t->isDiscrete(), m->isDiscrete());
+        CHECK_EQ (t->isBoolean(), m->isBoolean());
+        CHECK_EQ (t->getText (0.37f, 0), kal::toJuce (m->getText (0.37f, 0)));
+        auto* ranged = dynamic_cast<RangedAudioParameter*> (t);
+        CHECK (ranged != nullptr);
+        if (ranged != nullptr)
+            for (float p : { 0.0f, 0.13f, 0.5f, 0.77f, 1.0f })
+                CHECK_EQ (ranged->convertFrom0to1 (p), dynamic_cast<kf::audio::RangedParameter*> (m)->convertFrom0to1 (p));
+        if (auto* id = dynamic_cast<AudioProcessorParameterWithID*> (t)) CHECK_EQ (id->getParameterID(), kal::toJuce (m->getParameterID()));
+    }
+    // A host's change, through JUCE's: Kalibre's own value and its listeners.
+    Said onJuce, onMine;
+    auto* tGain = theirs[0];
+    auto* mGain = mine.getParameters()[0];
+    tGain->addListener (&onJuce);
+    mGain->addListener (&onMine);
+    tGain->beginChangeGesture();
+    tGain->setValueNotifyingHost (1.0f);
+    tGain->endChangeGesture();
+    CHECK_EQ (dynamic_cast<kf::audio::ParameterFloat*> (mGain)->get(), 12.0f);
+    const std::vector<std::string> once { "gesture 0 on", "value 0 1.000000", "gesture 0 off" };
+    CHECK (onJuce.log == once);
+    CHECK (onMine.log == once);
+    // Kalibre's own change: JUCE's listeners.
+    onJuce.log.clear();
+    onMine.log.clear();
+    mGain->beginChangeGesture();
+    mGain->setValueNotifyingHost (0.0f);
+    mGain->endChangeGesture();
+    CHECK_EQ (tGain->getValue(), 0.0f);
+    CHECK (onJuce.log == (std::vector<std::string> { "gesture 0 on", "value 0 0.000000", "gesture 0 off" }));
+    CHECK (onMine.log == onJuce.log);
+    tGain->removeListener (&onJuce);
+    mGain->removeListener (&onMine);
+}
+
+#include "MorphProcessor.h"
+
+TEST ("stage 6 (0199, layer 3): the built-in test devices (gain, latency, busy, the parameter gain, the crash) are processors of Kalibre's own, held as JUCE plug-ins")
+{
+    using namespace kal;
+    PluginManager pm;
+    for (auto* id : { "test-gain:-6", "test-latency:100", "test-busy:0.1", "test-param-gain", "test-crash" })
+    {
+        PluginRef ref;
+        ref.format = "Kalibre";
+        ref.identifier = id;
+        auto p = makeBuiltIn (ref, pm);
+        CHECK (p != nullptr);
+        if (p == nullptr) continue;
+        auto* held = dynamic_cast<OwnProcessor*> (p.get());
+        if (held == nullptr) std::printf ("    %s is still JUCE's\n", id);
+        CHECK (held != nullptr);
+        juce::PluginDescription d;
+        p->fillInPluginDescription (d);
+        CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
+        CHECK_EQ (d.name, p->getName());
+    }
+}
+
+#include "NoteSplitter.h"
+
+namespace
+{
+struct StillHead : juce::AudioPlayHead
+{
+    bool playing = true;
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo p;
+        p.setIsPlaying (playing);
+        p.setBpm (120.0);
+        p.setPpqPosition (4.0);
+        return p;
+    }
+};
+} // namespace
+
+TEST ("stage 6 (0199, layer 3): the Note Splitter is a processor of Kalibre's own, as the plug-in list knew it, a MIDI effect, and ends what it sent when the transport stops")
+{
+    using namespace kal;
+    PluginManager pm;
+    auto p = makeBuiltIn (noteSplitterRef(), pm);
+    CHECK (p != nullptr);
+    if (p == nullptr) return;
+    auto* splitter = kfOf<NoteSplitterProcessor> (p.get());
+    CHECK (splitter != nullptr);
+    if (splitter == nullptr) return;
+    juce::PluginDescription d;
+    p->fillInPluginDescription (d);
+    CHECK_EQ (d.name, juce::String ("Note Splitter"));
+    CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
+    CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
+    CHECK_EQ (d.fileOrIdentifier, juce::String ("note-splitter"));
+    CHECK_EQ (d.category, juce::String ("MIDI Effect"));
+    CHECK (! d.isInstrument);
+    CHECK_EQ (d.numInputChannels, 0);
+    CHECK_EQ (d.numOutputChannels, 0);
+    CHECK (p->isMidiEffect());
+    CHECK (p->acceptsMidi());
+    CHECK (p->producesMidi());
+
+    // A two-note chord while playing, then the transport stops: both ended.
+    StillHead head;
+    p->setPlayHead (&head);
+    p->prepareToPlay (48000, 256);
+    juce::AudioBuffer<float> audio (0, 256);
+    juce::MidiBuffer midi;
+    midi.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 0);
+    midi.addEvent (juce::MidiMessage::noteOn (1, 64, (juce::uint8) 100), 0);
+    for (int i = 0; i < 10; ++i) { p->processBlock (audio, midi); midi.clear(); }   // past the chord's moment
+    int on = 0;
+    head.playing = false;
+    p->processBlock (audio, midi);
+    for (auto& m : splitter->routed)
+        if ((m.bytes[0] & 0xF0) == 0x80 || ((m.bytes[0] & 0xF0) == 0x90 && m.bytes[2] == 0)) ++on;
+    CHECK_EQ (on, 2);
+}

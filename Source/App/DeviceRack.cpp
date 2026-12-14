@@ -1081,7 +1081,7 @@ DeviceRack::DeviceRack (Controller& ctrl) : c (ctrl)
         uikf::show (pluginmenu::forSlot (c.engine.plugins(), { DeviceRole::AudioFx },
                              [chosen] (const PluginRef& r, DeviceRole) { chosen (r); }));
     };
-    NoteSplitterProcessor::makeEditor = [this] (NoteSplitterProcessor& p) -> AudioProcessorEditor* { return new NoteSplitterEditor (p, c); };
+    OwnProcessor::setPanel<NoteSplitterProcessor> ([this] (OwnProcessor& held, NoteSplitterProcessor& p) -> AudioProcessorEditor* { return new NoteSplitterEditor (held, p, c); });
     c.addChangeListener (this);
     rebuild();
     startTimerHz (2);
@@ -1174,7 +1174,7 @@ DeviceRack::~DeviceRack()
     MorphProcessor::choosePlugin = nullptr;
     ContainerProcessor::choosePlugin = nullptr;
     SplitProcessor::choosePlugin = nullptr;
-    NoteSplitterProcessor::makeEditor = nullptr;
+    OwnProcessor::setPanel<NoteSplitterProcessor> (nullptr);
     c.removeChangeListener (this);
     panels.clear();
 }

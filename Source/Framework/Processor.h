@@ -7,7 +7,9 @@
     play (the rate and the longest block), playing a block (Kalibre's own
     buffers: kf::audio::Buffer, kf::midi::Buffer), how late its sound comes
     out (its latency, and saying when that changes), how long it rings on,
-    whether it takes or makes MIDI, and its state as bytes. JUCE's
+    whether it takes or makes MIDI (or is a MIDI effect), how the plug-in
+    list knows it, where the song is during a block (its play head), its parameters (Parameter.h) and its
+    state as bytes. JUCE's
     AudioProcessor's names, so a device moves over by changing what it
     derives from and its buffers' types.
 
@@ -23,19 +25,49 @@
 
 #include "AudioBuffer.h"
 #include "MidiBuffer.h"
+#include "Parameter.h"
 #include "Text.h"
 
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <memory>
+#include <optional>
 #include <vector>
 
 namespace kf::audio
 {
 
+// Where the song is, as the transport says, for a block (JUCE's PositionInfo):
+// what isn't known is left out.
+struct Position
+{
+    bool playing = false, recording = false, looping = false;
+    std::optional<double> bpm, ppq, seconds;
+    std::optional<std::int64_t> samples;
+    struct Metre { int numerator = 4, denominator = 4; };
+    std::optional<Metre> metre;
+    struct Loop { double ppqStart = 0, ppqEnd = 0; };
+    std::optional<Loop> loop;
+};
+
+// Who knows where the song is: asked during a block, on the audio thread.
+class PlayHead
+{
+public:
+    virtual ~PlayHead() = default;
+    virtual std::optional<Position> getPosition() const = 0;
+};
+
 class Processor
 {
 public:
+    // How the plug-in list knows it, beyond its name.
+    struct Description
+    {
+        String manufacturer, identifier, category;
+        bool instrument = false;
+    };
     // Its channels in and out (0: none). Kalibre's graph connects them by number.
     struct Layout { int inputs = 2, outputs = 2; };
 
@@ -52,6 +84,12 @@ public:
     virtual double getTailLengthSeconds() const { return 0; }
     virtual bool acceptsMidi() const { return false; }
     virtual bool producesMidi() const { return false; }
+    virtual bool isMidiEffect() const { return false; }   // MIDI in and out, no sound
+    virtual Description describe() const { return {}; }
+
+    // The transport, during a block; null when nothing says (set by whoever plays it).
+    const PlayHead* getPlayHead() const noexcept { return playHead.load(); }
+    void setPlayHead (const PlayHead* p) noexcept { playHead.store (p); }
 
     // How late its sound comes out, in samples. Changing it tells whoever holds it.
     int getLatencySamples() const noexcept { return latency.load(); }
@@ -61,12 +99,24 @@ public:
     }
     std::function<void()> latencyChanged;   // set by whoever holds it (the message thread)
 
+    // Its knobs, switches and choices, in order: each told its place (its index).
+    void addParameter (std::unique_ptr<Parameter> p)
+    {
+        p->setParameterIndex ((int) parameters.size());
+        pointers.push_back (p.get());
+        parameters.push_back (std::move (p));
+    }
+    const std::vector<Parameter*>& getParameters() const noexcept { return pointers; }
+
     // Its state, to keep with the song and give back.
     virtual std::vector<std::uint8_t> getState() const { return {}; }
     virtual void setState (const std::uint8_t* data, std::size_t size) { (void) data; (void) size; }
 
 private:
     std::atomic<int> latency { 0 };
+    std::atomic<const PlayHead*> playHead { nullptr };
+    std::vector<std::unique_ptr<Parameter>> parameters;
+    std::vector<Parameter*> pointers;
 };
 
 } // namespace kf::audio

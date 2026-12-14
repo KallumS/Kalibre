@@ -1131,7 +1131,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
             {
                 if (! d.active || d.midiTo.empty() || ! wantedDevices.count (d.id)) continue;
                 auto* timed = dynamic_cast<TimedPlugin*> (deviceNodes[d.id]->getProcessor());
-                auto* splitter = timed ? dynamic_cast<NoteSplitterProcessor*> (&timed->plugin()) : nullptr;
+                auto* splitter = timed ? kfOf<NoteSplitterProcessor> (&timed->plugin()) : nullptr;
                 if (! splitter) continue;
                 for (int k = 0; k < (int) d.midiTo.size(); ++k)
                 {
@@ -1140,8 +1140,8 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                     const auto to = target->second.source->nodeID, from = deviceNodes[d.id]->nodeID;
                     if (graph.isAnInputTo (to, from)) continue;
                     auto& node = splitNodes[{ d.id, k }];
-                    if (! node) node = graph.addNode (std::make_unique<NoteSplitOutput>(), {}, Kind::none);
-                    if (auto* o = dynamic_cast<NoteSplitOutput*> (node->getProcessor())) o->set (splitter, k);
+                    if (! node) node = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<NoteSplitOutput>()), {}, Kind::none);
+                    if (auto* o = kfOf<NoteSplitOutput> (node->getProcessor())) o->set (splitter, k);
                     connectMidi (from, node->nodeID);
                     connectMidi (node->nodeID, to);
                     keepSplits.insert ({ d.id, k });
@@ -1168,7 +1168,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
         for (auto& d : t->devices)
             if (d.active && wantedDevices.count (d.id))
                 if (auto* timed = dynamic_cast<TimedPlugin*> (deviceNodes[d.id]->getProcessor()))
-                    if (auto* splitter = dynamic_cast<NoteSplitterProcessor*> (&timed->plugin()))
+                    if (auto* splitter = kfOf<NoteSplitterProcessor> (&timed->plugin()))
                     {
                         splitter->outputCount = jmax (1, (int) d.midiTo.size());
                         splitter->deviceId = d.id;

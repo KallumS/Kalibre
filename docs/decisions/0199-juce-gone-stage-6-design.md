@@ -142,6 +142,11 @@ switch, as the window's and the audio files' do.
   FX track's gate and blend and a switched-off plug-in's delay moved to
   it, their sound tests unchanged. Then the fader, sends and metronome,
   on Kalibre's own decibels and smoothing (`kf::audio::Smoothed`, JUCE's
-  to the last bit). Next: the track's source (its MIDI tap, recording,
-  automation), then the instruments and devices, which need Kalibre's own
-  parameters and editors.
+  to the last bit). Then Kalibre's own parameters (`kf::audio::Parameter`
+  and its knob, switch, choice and whole number, JUCE's values and words
+  on values made by chance), shown to JUCE by `OwnProcessor`'s stand-ins;
+  the tests' simple devices and the Note Splitter moved, with the play
+  head, the MIDI effect flag, descriptions and panels. Next:
+  the built-in devices onto them one at a time, then the track's source
+  (its automation reaches parameters through them), then the instruments,
+  whose panels need Kalibre's own editors.

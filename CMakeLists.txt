@@ -164,6 +164,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/Events.cpp
     Source/Framework/MidiBuffer.cpp
     Source/Framework/AudioBuffer.cpp
+    Source/Framework/Parameter.cpp
     Source/Framework/Files.cpp
     Source/Framework/Graph.cpp
     Source/Framework/Jack.cpp
@@ -260,6 +261,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/Framework/TestMidiBuffer.cpp
         Tests/Framework/TestAudioBuffer.cpp
         Tests/Framework/TestGain.cpp
+        Tests/Framework/TestParameter.cpp
         Tests/Framework/TestFiles.cpp
         Tests/Framework/TestGraph.cpp
         Tests/Framework/TestGpu.cpp
