@@ -203,4 +203,14 @@ switch, as the window's and the audio files' do.
   `kal::ScaleViewDevice` and `kal::ScaleViewPanel`, checked against the
   original, built now into the tests alone: settings byte for byte, sound
   and MIDI to the bit, the same picture (words' edges aside), title, keys
-  and menus.
+  and menus. Then Instant Virtual Instrument the same: its engine
+  (`Source/Engine/Ivi`), its processor (`kal::ivi::IviDevice`: its knobs,
+  messages and saved settings the original's to the byte, its sound to the
+  bit on the Mac) and its window (`kal::ivi::IviPanel`, on Kalibre's own
+  views; its look the original's, a view's own, `View::setLook`), checked
+  against the original, built now into the tests alone: laid out alike at
+  every width and Text Size, the same words, tips and choices, its
+  controls tied to the same settings both ways, its keyboard and zone map
+  played alike, the same picture (words' edges aside). Not yet: its
+  keyboard played from the computer's letter keys (Kalibre's own windows
+  don't yet say when a key is let go).

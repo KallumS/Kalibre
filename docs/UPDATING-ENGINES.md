@@ -61,9 +61,20 @@ engine (`Engines/midi-suggester/`, kind `lua-engine`, decision 0100) is run by
 `Core/Ideas` for the top bar's Random: after updating it, run the core tests
 (`ideas: Midi Suggester's engine...` and `random song: ...`).
 
-**JUCE plug-ins** (Instant Virtual Instrument, ScaleView). Instant Virtual
-Instrument's source is compiled into Kalibre: its whole `Source` folder is
-synced and picked up by the build.
+**JUCE plug-ins** (Instant Virtual Instrument, ScaleView). Both are
+Kalibre's own copies since stage 6 (0199, layer 4), as JUCE goes. The tool
+still syncs each original into `ThirdParty/`, which only the tests build, to
+check the copy against.
+
+**Instant Virtual Instrument**'s copy is `Source/Engine/Ivi/`: its engine
+(the original's `Core/`, file for file, on Kalibre's buffers, FFT and
+words), `IviProcessor.cpp` (its processor and knobs, `Plugin/
+PluginProcessor.cpp` and `Parameters.cpp`) and `IviPanel.cpp` (its window,
+`Plugin/PluginEditor.cpp`, `Views.cpp` and `Theme.cpp`). When the original
+changes, make the same change in the copy (a file of the original maps to
+the file of the same name) until `Tests/App/TestIvi.cpp` passes: the
+sound to the bit, the settings to the byte, the window's layout, words and
+picture. A change those tests don't cover gets a test there first.
 
 **ScaleView** is Kalibre's own copy since stage 6 (0199, layer 4), as JUCE
 goes: `Source/Engine/ScaleViewDevice.cpp` (its processor) and

@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- Instant Virtual Instrument is now Kalibre's own copy, built without JUCE: the same sound, settings, words and window, laid out the same at every size and Text Size; its Text Size is kept in Kalibre's own folder, its window is resized by its edges, and its keyboard can't yet be played from the computer's letter keys (stage 6, 0199 layer 4)
 - ScaleView is now Kalibre's own copy, built without JUCE: it shows, saves and passes sound and MIDI on as before; its menus are the Mac's own, as Kalibre's other menus (stage 6, 0199 layer 4)
 - A plug-in's own window (CLAP always; VST3 and Audio Unit in Kalibre's own hosting) now draws straight into Kalibre's window, in a view the system itself provides, with nothing of JUCE's in between (stage 6, 0199 layer 4)
 - A CLAP plug-in's window made smaller than the plug-in allows now stays as small as it can be, as a VST3's does, instead of cutting the plug-in off; a CLAP whose window can't be opened shows its knobs instead of a line of words

@@ -649,3 +649,523 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
     }
     folder.deleteRecursively();
 }
+
+#include "Plugin/PluginEditor.h"   // the original's window
+#include "Ivi/IviPanel.h"          // Kalibre's own copy
+#include "UiJuce.h"
+#include "DrawJuce.h"
+
+namespace uikf = kal::uikf;
+
+namespace
+{
+// Words measured as the app measures them (its JUCE shaper; the plain guess without it).
+struct AppMeasurer
+{
+    kf::draw::Measurer& was = kf::draw::measurer();
+    AppMeasurer() { kf::draw::setMeasurer (&kal::juceMeasurer()); }
+    ~AppMeasurer() { kf::draw::setMeasurer (&was); }
+};
+
+String said (const kf::String& s) { return String::fromUTF8 (s.toStdString().c_str()); }
+String boxOf (kf::draw::Rect r) { return String (r.x, 2) + "," + String (r.y, 2) + " " + String (r.w, 2) + "x" + String (r.h, 2); }
+String boxOf (juce::Rectangle<int> r, float s) { return boxOf (kf::draw::Rect { (float) r.getX() * s, (float) r.getY() * s, (float) r.getWidth() * s, (float) r.getHeight() * s }); }
+
+MouseEvent mouseAt (Component& c, juce::Point<float> p, bool down)
+{
+    return MouseEvent (Desktop::getInstance().getMainMouseSource(), p, down ? ModifierKeys (ModifierKeys::leftButtonModifier) : ModifierKeys(),
+                       MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, Time::getCurrentTime(), p, Time::getCurrentTime(), 1, false);
+}
+kf::ui::Mouse ownMouseAt (kf::draw::Point p, bool down)
+{
+    kf::ui::Mouse m;
+    m.position = m.downPosition = p;
+    if (down) m.mods = kf::ui::Modifiers (kf::ui::Modifiers::leftButton);
+    return m;
+}
+
+// Every control of the two windows, side by side, with what it's called.
+struct Pair { Component* was; kf::ui::View* own; String what; };
+std::vector<Pair> pairsOf (IVIContent& a, own::IviContent& b)
+{
+    std::vector<Pair> v {
+        { &a.loadButton, &b.loadButton, "Load Sample" }, { &a.demoButton, &b.demoButton, "Load Demo Sound" },
+        { &a.exportButton, &b.exportButton, "Export SFZ" }, { &a.undoButton, &b.undoButton, "Undo" },
+        { &a.dismissButton, &b.dismissButton, "Dismiss" }, { &a.textSize, &b.textSize, "Text size" },
+        { &a.waveform, &b.waveform, "waveform" }, { &a.spectrum, &b.spectrum, "spectrum" },
+        { &a.zoneMap, &b.zoneMap, "zone map" }, { &a.keyboard, &b.keyboard, "keyboard" },
+        { &a.mapping, &b.mapping, "Mapping" }, { &a.timbre, &b.timbre, "Timbre" }, { &a.dynamics, &b.dynamics, "Dynamics" },
+        { &a.shape, &b.shape, "Shape" }, { &a.output, &b.output, "Output" },
+    };
+    for (int i = 0; i < a.articulationButtons.size(); ++i)
+        v.push_back ({ a.articulationButtons[i], b.articulationButtons[(size_t) i].get(), a.articulationButtons[i]->getButtonText() });
+    IVIContent::Group* ga[] { &a.mapping, &a.timbre, &a.dynamics, &a.shape, &a.output };
+    own::IviContent::Group* gb[] { &b.mapping, &b.timbre, &b.dynamics, &b.shape, &b.output };
+    for (int g = 0; g < 5; ++g)
+        for (size_t i = 0; i < std::min (ga[g]->cells.size(), gb[g]->cells.size()); ++i)
+            v.push_back ({ ga[g]->cells[i].comp, gb[g]->cells[i].comp, ga[g]->title + " > " + ga[g]->cells[i].label->getText() });
+    return v;
+}
+
+// The same places, both laid out for this width at this Text Size.
+void sameLayout (IVIContent& a, own::IviContent& b, int width, float s, const String& when)
+{
+    const int ha = a.layout (width), hb = b.layout (width);
+    CHECK_EQ (hb, ha);
+    int wrong = 0;
+    for (auto& p : pairsOf (a, b))
+    {
+        CHECK_EQ (p.own->isVisible(), p.was->isVisible());
+        if (! p.was->isVisible()) continue;
+        const auto want = boxOf (p.was->getBounds(), s), got = boxOf (p.own->bounds());
+        CHECK_EQ (got, want);
+        if (got != want && ++wrong <= 3) std::printf ("    %s at %d, %d%%, %s\n", p.what.toRawUTF8(), width, (int) std::lround (s * 100), when.toRawUTF8());
+    }
+    CHECK_EQ (boxOf (b.textSizeLabelBox), boxOf (a.textSizeLabel.getBounds(), 1.0f));
+}
+
+// JUCE's keyboard finds the key under a point (remappedXYToNote) privately, and only
+// for a window that's frontmost on the screen at that point: the test calls the
+// finder itself, as the original's keyboard would for a window nothing covers. (An
+// explicit instantiation may name a private member: the usual way for a test.)
+using RemapFn = KeyboardComponentBase::NoteAndVelocity (KeyboardComponentBase::*) (juce::Point<float>) const;
+RemapFn remapped();
+template <RemapFn F> struct Remapped { friend RemapFn remapped() { return F; } };
+template struct Remapped<&KeyboardComponentBase::remappedXYToNote>;
+
+KeyboardComponentBase::NoteAndVelocity originalNoteAt (KeyboardComponentBase& k, juce::Point<float> p)
+{
+    if (! k.getLocalBounds().toFloat().contains (p)) return { -1, 0.0f };
+    return (k.*remapped()) (p);   // no scroll buttons: no offset
+}
+
+// Two pictures, how many pixels differ, and by more than 8 shades.
+std::pair<int, int> differences (const Image& a, const Image& b)
+{
+    int differ = 0, beyond = 0;
+    for (int y = 0; y < jmin (a.getHeight(), b.getHeight()); ++y)
+        for (int x = 0; x < jmin (a.getWidth(), b.getWidth()); ++x)
+        {
+            const auto p = a.getPixelAt (x, y), q = b.getPixelAt (x, y);
+            if (p == q) continue;
+            ++differ;
+            if (std::abs (p.getRed() - q.getRed()) > 8 || std::abs (p.getGreen() - q.getGreen()) > 8 || std::abs (p.getBlue() - q.getBlue()) > 8) ++beyond;
+        }
+    return { differ, beyond };
+}
+} // namespace
+
+TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's window, Kalibre's own copy, is the original's: laid out alike at every width and Text Size, the same words, tips and choices, its controls tied to the same settings, its keyboard and zone map played alike, and drawn alike")
+{
+    auto was = originalIvi();
+    auto& w = static_cast<IVIProcessor&> (was->inner());
+    OwnProcessor own (std::make_unique<own::IviDevice>());
+    auto& o = *kfOf<own::IviDevice> (&own);
+    w.loadDemo();
+    o.loadDemo();
+    settle (w, o);
+
+    const AppMeasurer measurer;
+    ::ivi::theme::LookAndFeel lnf;
+    IVIContent a (w);
+    a.setLookAndFeel (&lnf);
+    a.setVisible (true);   // as in its window: a hidden one finds no key under the mouse
+    float scale = 1.0f;
+    own::IviLook look;
+    own::IviContent b (o, scale);
+    b.setLook (&look);
+    auto at = [&] (float s)
+    {
+        scale = look.scale = s;
+        b.setLook (&look);
+    };
+
+    // The same words: on the buttons, over the controls, in their tips, heard by a screen reader; the same choices.
+    for (auto& p : pairsOf (a, b))
+    {
+        CHECK_EQ (said (p.own->getTooltip()), dynamic_cast<SettableTooltipClient*> (p.was) != nullptr ? dynamic_cast<SettableTooltipClient*> (p.was)->getTooltip() : String());
+        if (dynamic_cast<ivi::ui::WaveformView*> (p.was) == nullptr && dynamic_cast<ivi::ui::SpectrumView*> (p.was) == nullptr
+            && dynamic_cast<IVIContent::Group*> (p.was) == nullptr && p.was->getTitle().isNotEmpty())
+            CHECK_EQ (said (p.own->title()), p.was->getTitle());
+        if (auto* bw = dynamic_cast<Button*> (p.was))
+            CHECK_EQ (said (dynamic_cast<kf::ui::Button*> (p.own)->getButtonText()), bw->getButtonText());
+        if (auto* cw = dynamic_cast<ComboBox*> (p.was))
+        {
+            auto* co = dynamic_cast<kf::ui::ComboBox*> (p.own);
+            CHECK_EQ (co->getNumItems(), cw->getNumItems());
+            for (int i = 0; i < std::min (co->getNumItems(), cw->getNumItems()); ++i)
+            {
+                CHECK_EQ (said (co->getItemText (i)), cw->getItemText (i));
+                CHECK_EQ (co->getItemId (i), cw->getItemId (i));
+            }
+        }
+    }
+    IVIContent::Group* ga[] { &a.mapping, &a.timbre, &a.dynamics, &a.shape, &a.output };
+    own::IviContent::Group* gb[] { &b.mapping, &b.timbre, &b.dynamics, &b.shape, &b.output };
+    for (int g = 0; g < 5; ++g)
+    {
+        CHECK_EQ (said (gb[g]->title), ga[g]->title);
+        CHECK_EQ (gb[g]->cells.size(), ga[g]->cells.size());
+        for (size_t i = 0; i < std::min (ga[g]->cells.size(), gb[g]->cells.size()); ++i)
+        {
+            CHECK_EQ (said (gb[g]->cells[i].name), ga[g]->cells[i].label->getText());
+            CHECK_EQ (gb[g]->cells[i].width, ga[g]->cells[i].width);
+        }
+    }
+
+    // The controls show the settings, and the settings follow the controls, both ways.
+    auto sameControls = [&] (const String& when)
+    {
+        for (auto& p : pairsOf (a, b))
+        {
+            if (auto* sw = dynamic_cast<Slider*> (p.was))
+            {
+                auto* so = dynamic_cast<kf::ui::Slider*> (p.own);
+                CHECK_EQ ((float) so->getValue(), (float) sw->getValue());
+                CHECK_EQ (said (so->boxText()), sw->getTextFromValue (sw->getValue()));
+                if ((float) so->getValue() != (float) sw->getValue()) std::printf ("    %s (%s)\n", p.what.toRawUTF8(), when.toRawUTF8());
+            }
+            else if (auto* cw = dynamic_cast<ComboBox*> (p.was))
+                CHECK_EQ (dynamic_cast<kf::ui::ComboBox*> (p.own)->getSelectedItemIndex(), cw->getSelectedItemIndex());
+            else if (auto* tw = dynamic_cast<ToggleButton*> (p.was))
+                CHECK_EQ (dynamic_cast<kf::ui::Button*> (p.own)->getToggleState(), tw->getToggleState());
+        }
+        sameState (*was, own, w, o, when);
+    };
+    sameControls ("at first");
+    {
+        Random r (1199);
+        const auto& wps = was->getParameters();
+        const auto& ops = own.getParameters();
+        auto pairs = pairsOf (a, b);
+        for (int round = 0; round < 120; ++round)
+        {
+            if (r.nextBool())
+            {
+                // a setting changed from outside: the host, automation
+                const int i = r.nextInt (wps.size());
+                const float v = r.nextFloat();
+                wps[i]->setValueNotifyingHost (v);
+                ops[i]->setValueNotifyingHost (v);
+            }
+            else
+            {
+                // a control moved in the window
+                auto& p = pairs[(size_t) r.nextInt ((int) pairs.size())];
+                if (auto* sw = dynamic_cast<Slider*> (p.was))
+                {
+                    const double q = r.nextDouble();
+                    auto* so = dynamic_cast<kf::ui::Slider*> (p.own);
+                    sw->setValue (sw->proportionOfLengthToValue (q), sendNotificationSync);
+                    so->setValue (so->proportionOfLengthToValue (q), kf::ui::Slider::Notify::sync);
+                }
+                else if (auto* cw = dynamic_cast<ComboBox*> (p.was))
+                {
+                    const int i = r.nextInt (cw->getNumItems());
+                    cw->setSelectedItemIndex (i, sendNotificationSync);
+                    dynamic_cast<kf::ui::ComboBox*> (p.own)->setSelectedItemIndex (i, kf::ui::ComboBox::Notify::sync);
+                }
+                else if (auto* tw = dynamic_cast<ToggleButton*> (p.was))
+                {
+                    const bool on = ! tw->getToggleState();
+                    tw->setToggleState (on, sendNotificationSync);
+                    dynamic_cast<kf::ui::Button*> (p.own)->setToggleState (on, true);
+                }
+                else
+                    continue;
+            }
+            settle (w, o);
+            sameControls ("round " + String (round));
+        }
+    }
+
+    // Laid out alike: every width, every Text Size, with no message, a message with Undo, a warning.
+    for (int state = 0; state < 3; ++state)
+    {
+        if (state == 1) { w.makeNewTakes(); o.makeNewTakes(); }
+        if (state == 2) { w.loadSampleFile (File ("/no/such/sample.wav")); o.loadSampleFile (kf::File ("/no/such/sample.wav")); }
+        if (state == 0) { w.dismissMessage(); o.dismissMessage(); }
+        settle (w, o);
+        a.refreshFromProcessor();
+        b.refreshFromProcessor();
+        CHECK_EQ (messageOf (b.shown()), messageOf (o.getMessage()));
+        for (float s : { 1.0f, 1.25f, 1.5f, 2.0f })
+        {
+            at (s);
+            for (int width : { 560, 640, 760, 899, 900, 1100, 1320, 1700, 2400 })
+                sameLayout (a, b, width, s, "message " + String (state));
+        }
+    }
+    at (1.0f);
+    w.dismissMessage();
+    o.dismissMessage();
+    settle (w, o);
+    a.refreshFromProcessor();
+    b.refreshFromProcessor();
+
+    // The keyboard: the same keys in the same places, a press found on the same key at
+    // the same strength, and played by the mouse as JUCE's MidiKeyboardComponent plays
+    // (its updateNoteUnderMouse, one finger).
+    for (float s : { 1.0f, 1.5f })
+    {
+        at (s);
+        for (int width : { 560, 1320 })
+        {
+            a.setBounds (0, 0, width, a.layout (width));
+            b.layout (width);
+            for (int note = own::ui::KeyboardView::rangeStart; note <= own::ui::KeyboardView::rangeEnd; ++note)
+                CHECK_EQ (boxOf (b.keyboard.rectangleForKey (note)), boxOf (kf::draw::Rect { a.keyboard.getRectangleForKey (note).getX(), a.keyboard.getRectangleForKey (note).getY(),
+                                                                                             a.keyboard.getRectangleForKey (note).getWidth(), a.keyboard.getRectangleForKey (note).getHeight() }));
+            for (float y = -2.0f; y < 84.0f; y += 3.0f)
+                for (float x = -3.0f; x < (float) width; x += 1.7f)
+                {
+                    const auto nw = originalNoteAt (a.keyboard, { x, y });
+                    const auto no = b.keyboard.noteAt ({ x, y });
+                    CHECK_EQ (no.note, nw.note);
+                    CHECK_EQ (no.velocity, nw.velocity);
+                }
+            int held = -1;
+            auto press = [&] (juce::Point<float> p, bool isDown)
+            {
+                const auto nv = originalNoteAt (a.keyboard, p);
+                if (isDown)
+                {
+                    if (nv.note == held) return;
+                    if (held >= 0) { w.keyboardState.noteOff (1, held, nv.velocity); held = -1; }
+                    if (nv.note >= 0) { w.keyboardState.noteOn (1, nv.note, nv.velocity); held = nv.note; }
+                }
+                else if (held >= 0) { w.keyboardState.noteOff (1, held, nv.velocity); held = -1; }
+            };
+            Random r (width);
+            for (int i = 0; i < 200; ++i)
+            {
+                const juce::Point<float> p { r.nextFloat() * (float) (width - 24), r.nextFloat() * 84.0f - 2.0f };
+                const int kind = r.nextInt (3);
+                if (kind == 0)      { if (originalNoteAt (a.keyboard, p).note >= 0) press (p, true); b.keyboard.mouseDown (ownMouseAt ({ p.x * s, p.y * s }, true)); }
+                else if (kind == 1) { if (originalNoteAt (a.keyboard, p).note >= 0) press (p, true); b.keyboard.mouseDrag (ownMouseAt ({ p.x * s, p.y * s }, true)); }
+                else                { press (p, false); b.keyboard.mouseUp (ownMouseAt ({ p.x * s, p.y * s }, false)); }
+                for (int note = 0; note < 128; ++note)
+                    CHECK_EQ (o.keyboardState.isNoteOn (1, note), w.keyboardState.isNoteOn (1, note));
+                // the same notes and strengths reach the sound (where in the block follows the
+                // clock when each was clicked, a moment apart here: not compared)
+                MidiBuffer mw;
+                kf::midi::Buffer mo;
+                w.keyboardState.processNextMidiBuffer (mw, 0, 64, true);
+                o.keyboardState.processNextMidiBuffer (mo, 0, 64, true);
+                std::vector<String> ew, eo;
+                for (const auto m : mw) ew.push_back (String::toHexString (m.data, m.numBytes));
+                for (const auto m : mo) { eo.push_back (String::toHexString (m.data, m.numBytes)); CHECK (m.samplePosition >= 0 && m.samplePosition < 64); }
+                CHECK_EQ (StringArray (eo.data(), (int) eo.size()).joinIntoString ("; "), StringArray (ew.data(), (int) ew.size()).joinIntoString ("; "));
+            }
+            press ({ 1.0f, 1.0f }, false);
+            b.keyboard.mouseUp (ownMouseAt ({ 1.0f, 1.0f }, false));
+            b.keyboard.mouseExit (ownMouseAt ({ -10.0f, -10.0f }, false));   // the pointer gone, as for the original here
+        }
+    }
+    at (1.0f);
+
+    // The zone map: the same tip at every place, a cell heard alike, the keys moving its cursor alike.
+    for (int width : { 700, 1320 })
+    {
+        a.setBounds (0, 0, width, a.layout (width));
+        b.layout (width);
+        for (float y = 0.0f; y < (float) a.zoneMap.getHeight(); y += 4.0f)
+            for (float x = 0.0f; x < (float) a.zoneMap.getWidth(); x += 3.3f)
+            {
+                a.zoneMap.mouseMove (mouseAt (a.zoneMap, { x, y }, false));
+                b.zoneMap.mouseMove (ownMouseAt ({ x, y }, false));
+                CHECK_EQ (said (b.zoneMap.getTooltip()), a.zoneMap.getTooltip());
+            }
+        Random r (width + 1);
+        for (int i = 0; i < 60; ++i)
+        {
+            const juce::Point<float> p { r.nextFloat() * (float) a.zoneMap.getWidth(), r.nextFloat() * (float) a.zoneMap.getHeight() };
+            a.zoneMap.mouseDown (mouseAt (a.zoneMap, p, true));
+            b.zoneMap.mouseDown (ownMouseAt ({ p.x, p.y }, true));
+            for (int note = 0; note < 128; ++note)
+                CHECK_EQ (o.keyboardState.isNoteOn (1, note), w.keyboardState.isNoteOn (1, note));
+            a.zoneMap.mouseUp (mouseAt (a.zoneMap, p, false));
+            b.zoneMap.mouseUp (ownMouseAt ({ p.x, p.y }, false));
+        }
+        using K = kf::ui::Key;
+        for (auto [jk, ok] : { std::pair { KeyPress::leftKey, (int) K::left }, { KeyPress::rightKey, (int) K::right }, { KeyPress::upKey, (int) K::up },
+                               { KeyPress::downKey, (int) K::down }, { KeyPress::spaceKey, (int) K::space }, { KeyPress::returnKey, (int) K::enter }, { 'x', (int) 'x' } })
+            for (int n = 0; n < 3; ++n)
+            {
+                CHECK_EQ (b.zoneMap.keyPressed (K (ok)), a.zoneMap.keyPressed (KeyPress (jk)));
+                CHECK_EQ (said (b.zoneMap.getTooltip()), a.zoneMap.getTooltip());
+                for (int note = 0; note < 128; ++note)
+                    CHECK_EQ (o.keyboardState.isNoteOn (1, note), w.keyboardState.isNoteOn (1, note));
+            }
+        w.keyboardState.allNotesOff (0);
+        o.keyboardState.allNotesOff (0);
+    }
+
+    // The articulation buttons: the chosen one lit, their tips naming the keyswitch.
+    for (int art : { 3, 0, 8 })
+    {
+        w.requestArticulation (art);
+        o.requestArticulation (art);
+        play (*was, own, {}, 64);
+        a.tick();
+        b.tick();
+        for (int i = 0; i < a.articulationButtons.size(); ++i)
+        {
+            CHECK_EQ (b.articulationButtons[(size_t) i]->getToggleState(), a.articulationButtons[i]->getToggleState());
+            CHECK_EQ (said (b.articulationButtons[(size_t) i]->getTooltip()), a.articulationButtons[i]->getTooltip());
+        }
+    }
+
+    // Drawn alike: the same picture but for the edges of words and knobs.
+    for (float s : { 1.0f, 1.5f })
+        for (int width : { 700, 1320 })
+        {
+            at (s);
+            const int h = a.layout (width);
+            b.layout (width);
+            a.setBounds (0, 0, width, h);
+            b.setBounds (0, 0, (float) width * s, (float) h * s);
+            a.setTransform (AffineTransform::scale (s));
+            Component holder;
+            holder.setSize ((int) std::lround ((float) width * s), (int) std::lround ((float) h * s));
+            holder.addAndMakeVisible (a);
+            uikf::JuceView carrier (b);
+            const auto pw = holder.createComponentSnapshot (holder.getLocalBounds(), true, 1.0f);
+            const auto po = carrier.createComponentSnapshot (carrier.getLocalBounds(), true, 1.0f);
+            holder.removeChildComponent (&a);
+            a.setTransform ({});
+            CHECK_EQ (po.getWidth(), pw.getWidth());
+            CHECK_EQ (po.getHeight(), pw.getHeight());
+            const auto [differ, beyond] = differences (pw, po);
+            std::printf ("  Instant Virtual Instrument at %d, %d%%: %d pixels differ, %d beyond 8 shades, of %d\n",
+                         width, (int) std::lround (s * 100), differ, beyond, pw.getWidth() * pw.getHeight());
+            if (auto* to = std::getenv ("KALIBRE_OWN_PICTURES"))
+                for (auto [picture, who] : { std::pair { pw, "original" }, std::pair { po, "own" } })
+                {
+                    FileOutputStream out (File (to).getChildFile ("ivi-" + String (width) + "-" + String ((int) std::lround (s * 100)) + "-" + who + ".png"));
+                    out.setPosition (0);
+                    out.truncate();
+                    PNGImageFormat().writeImageToStream (picture, out);
+                }
+            CHECK (beyond * 50 <= pw.getWidth() * pw.getHeight());
+        }
+    a.setLookAndFeel (nullptr);
+}
+
+TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's window, Kalibre's own copy, zooms and scrolls as the original's: Text Size by its menu and keys, remembered, Esc, the scroll bar, files dropped, the export menu and its folder")
+{
+    OwnProcessor own (std::make_unique<own::IviDevice>());
+    auto& o = *kfOf<own::IviDevice> (&own);
+    const AppMeasurer measurer;
+    IVIProcessor w;
+    IVIContent a (w);
+    ::ivi::theme::LookAndFeel lnf;
+    a.setLookAndFeel (&lnf);
+
+    int remembered = 0;
+    const auto recallWas = own::IviPanel::recallTextSize;
+    const auto rememberWas = own::IviPanel::rememberTextSize;
+    own::IviPanel::recallTextSize = [] { return 150; };
+    own::IviPanel::rememberTextSize = [&] (int p) { remembered = p; };
+    {
+        own::IviPanel panel (o);
+        CHECK_EQ (panel.getTextSize(), 150);
+        CHECK_EQ (panel.getContent().textSize.getSelectedId(), 150);
+        std::pair<int, int> asked;
+        panel.onPreferredSizeChanged = [&] (int pw, int ph) { asked = { pw, ph }; };
+        using K = kf::ui::Key;
+        using M = kf::ui::Modifiers;
+        CHECK (panel.keyPressed (K ('=', M (M::command), U'=')));
+        CHECK_EQ (panel.getTextSize(), 200);
+        CHECK_EQ (remembered, 200);
+        CHECK_EQ (panel.getContent().textSize.getSelectedId(), 200);
+        // the size it asks for: the original's preferred width and its content's height, zoomed
+        CHECK_EQ (asked.first, 2640);
+        CHECK_EQ (asked.second, (int) std::lround ((float) a.layout (1320) * 2.0f));
+        CHECK_EQ (panel.minimumWidth(), 1120);
+        remembered = 0;
+        CHECK (panel.keyPressed (K ('=', M (M::command), U'=')));
+        CHECK_EQ (remembered, 0);   // at the largest already
+        CHECK (panel.keyPressed (K ('-', M (M::command), U'-')));
+        CHECK_EQ (panel.getTextSize(), 150);
+        CHECK (panel.keyPressed (K ('0', M (M::command), U'0')));
+        CHECK_EQ (panel.getTextSize(), 100);
+        CHECK (! panel.keyPressed (K ('=', M(), U'=')));
+        panel.getContent().textSize.setSelectedId (125, kf::ui::ComboBox::Notify::sync);
+        CHECK_EQ (panel.getTextSize(), 125);
+        CHECK_EQ (remembered, 125);
+
+        // Fitted to the window as the original: as wide as it, never under 560 points,
+        // a scroll bar's width taken off when it must scroll.
+        for (int pct : { 100, 125, 200 })
+        {
+            panel.setTextSize (pct);
+            const float s = (float) pct / 100.0f;
+            for (auto [pw, ph] : { std::pair { 1320, 4000 }, { 1320, 600 }, { 500, 900 }, { 2000, 300 } })
+            {
+                panel.setBounds (0, 0, (float) pw, (float) ph);
+                auto fit = [&] (int available) { const int cw = std::max (IVIContent::minimumWidth, (int) ((float) available / s)); return std::pair { cw, a.layout (cw) }; };
+                auto [cw, ch] = fit (pw);
+                if ((float) ch * s > (float) ph) std::tie (cw, ch) = fit (pw - 8);
+                CHECK_EQ (boxOf (panel.getContent().bounds()), boxOf (kf::draw::Rect { 0, 0, (float) cw * s, (float) ch * s }));
+            }
+        }
+
+        // Esc takes the keys back from a control that has them.
+        CHECK (! panel.keyPressed (K (K::escape)));
+
+        // Files dropped: audio files it can read, as the original's list.
+        for (auto files : { std::vector<kf::String> { "/a/b.wav" }, { "/a/b.txt" }, { "/a/b.txt", "/a/c.FLAC" }, { "/a/b.mp3" }, { "/a/b.aiff" }, { "/a/b.mid" } })
+        {
+            bool want = false;
+            for (auto& f : files) want = want || File (said (f)).hasFileExtension ("*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+            CHECK_EQ (panel.interestedInFiles (files), want);
+        }
+        panel.filesDropped ({ "/no/such/sound.txt" }, {});
+        w.loadSampleFile (File ("/no/such/sound.txt"));
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK_EQ (messageOf (o.getMessage()), messageOf (w.getMessage()));
+
+       #if JUCE_MAC
+        // The export menu, held as the tests hold the Mac's own, and the folder it asks for.
+        if (uikf::ownMenus() && uikf::ownFilePanels())
+        {
+            panel.showExportMenu();
+            auto* menu = uikf::heldMenu();
+            CHECK (menu != nullptr);
+            if (menu != nullptr)
+            {
+                CHECK_EQ (menu->getNumItems(), 2);
+                CHECK_EQ (said (menu->items()[0].text), String::fromUTF8 ("Export This Articulation (Sustain)…"));
+                CHECK_EQ (menu->items()[0].id, 1);
+                CHECK_EQ (said (menu->items()[1].text), String::fromUTF8 ("Export All Articulations…"));
+                CHECK_EQ (menu->items()[1].id, 2);
+                uikf::chooseInHeldMenu (2);
+                MessageManager::getInstance()->runDispatchLoopUntil (20);
+                auto* asked = uikf::heldFilePanel();
+                CHECK (asked != nullptr);
+                if (asked != nullptr)
+                {
+                    CHECK (asked->kind == kf::ui::FilePanel::Kind::folder);
+                    CHECK_EQ (said (asked->title), String ("Choose a Folder for the Library"));
+                    uikf::answerHeldFilePanel ({});
+                }
+            }
+            panel.getContent().loadButton.triggerClick();
+            MessageManager::getInstance()->runDispatchLoopUntil (20);
+            auto* asked = uikf::heldFilePanel();
+            CHECK (asked != nullptr);
+            if (asked != nullptr)
+            {
+                CHECK (asked->kind == kf::ui::FilePanel::Kind::open);
+                CHECK_EQ (said (asked->title), String ("Choose a Sample"));
+                CHECK_EQ (said (asked->patterns), String ("*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3"));
+                uikf::answerHeldFilePanel ({});
+            }
+        }
+       #endif
+    }
+    own::IviPanel::recallTextSize = recallWas;
+    own::IviPanel::rememberTextSize = rememberWas;
+    a.setLookAndFeel (nullptr);
+}

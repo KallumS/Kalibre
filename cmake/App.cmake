@@ -329,18 +329,15 @@ target_sources(KalibreApp PRIVATE Source/Engine/ScaleViewDevice.cpp Source/Engin
 set(SCALEVIEW_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/ScaleView/Source/PluginProcessor.cpp
                       ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/ScaleView/Source/PluginEditor.cpp)
 
-# Instant Virtual Instrument (KallumS/Instant-Virtual-Instrument, GPL-3.0), its
-# source unchanged, compiled into the app library as a built-in instrument
-# (decision 0067). Its own folder is its include root, and its plug-in name
+# Instant Virtual Instrument (KallumS/Instant-Virtual-Instrument, GPL-3.0), a
+# built-in instrument (decision 0067): Kalibre's own copy since 0199's layer 4
+# (Source/Engine/Ivi: its engine, processor and window). The family's JUCE
+# source (ThirdParty/InstantVirtualInstrument) is built into the tests alone,
+# to check the copy against: its own folder its include root, its plug-in name
 # the one JUCE would have given it, on its files only.
-file(GLOB_RECURSE IVI_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/InstantVirtualInstrument/Source/*.cpp)
-target_sources(KalibreApp PRIVATE ${IVI_SOURCES} Source/Engine/InstantVirtualInstrument.cpp)
-# Kalibre's own copy of its engine (0199, layer 4), checked against the original.
 file(GLOB IVI_OWN_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/Source/Engine/Ivi/*.cpp)
-target_sources(KalibreApp PRIVATE ${IVI_OWN_SOURCES})
-set_source_files_properties(${IVI_SOURCES} Source/Engine/InstantVirtualInstrument.cpp PROPERTIES
-    INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/InstantVirtualInstrument/Source
-    COMPILE_DEFINITIONS "JucePlugin_Name=\"Instant Virtual Instrument\"")
+target_sources(KalibreApp PRIVATE ${IVI_OWN_SOURCES} Source/Engine/InstantVirtualInstrument.cpp)
+file(GLOB_RECURSE IVI_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/InstantVirtualInstrument/Source/*.cpp)
 
 if(APPLE)
     target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiMac.mm Source/App/PluginClipMac.mm Source/Engine/PluginApartWindowMac.mm Source/Engine/AuHost.mm Source/App/FilePanelsMac.mm
@@ -446,8 +443,8 @@ if(KALIBRE_BUILD_TESTS)
     Tests/App/TestOwnAudioFiles.cpp Tests/App/TestOwnDraw.cpp Tests/App/TestOwnUi.cpp Tests/App/TestOwnWindowLinux.cpp Tests/App/TestOwnWindowWin.cpp
     Tests/App/TestAra.cpp)
     # Instant Virtual Instrument's original beside Kalibre's own copy (0199, layer 4).
-    target_sources(KalibreAppTests PRIVATE Tests/App/TestIvi.cpp)
-    set_source_files_properties(Tests/App/TestIvi.cpp PROPERTIES
+    target_sources(KalibreAppTests PRIVATE Tests/App/TestIvi.cpp ${IVI_SOURCES})
+    set_source_files_properties(Tests/App/TestIvi.cpp ${IVI_SOURCES} PROPERTIES
         INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/InstantVirtualInstrument/Source;${CMAKE_CURRENT_SOURCE_DIR}/Source/Engine"
         COMPILE_DEFINITIONS "JucePlugin_Name=\"Instant Virtual Instrument\"")
     # ScaleView's original, to check Kalibre's own copy against (0199, layer 4).

@@ -131,11 +131,11 @@ void KeyboardState::noteOn (int channel, int note, float velocity)
     held[(size_t) note].fetch_or ((std::uint16_t) (1u << (channel - 1)));
 }
 
-void KeyboardState::noteOff (int channel, int note, float velocity)
+void KeyboardState::noteOff (int channel, int note, float)
 {
     if (! isNoteOn (channel, note)) return;
     std::lock_guard<std::mutex> l (windowSide);
-    push ((std::uint8_t) (0x80 | (channel - 1)), note, midiByte (velocity));
+    push ((std::uint8_t) (0x80 | (channel - 1)), note, 0);   // JUCE's: a note-off says no velocity, whatever it's given
     held[(size_t) note].fetch_and ((std::uint16_t) ~(1u << (channel - 1)));
 }
 
