@@ -141,6 +141,15 @@ public:
     // The program run as the helper: this one, unless a test says otherwise.
     kf::File helper;
 
+    // Whether VST3s and Audio Units are found and described by Kalibre's own
+    // scans (Vst3Host, AuHost; 0199 layer 4), as JUCE's would: by default;
+    // JUCE's with KALIBRE_JUCE_SCAN=on. Read each time (the helper too).
+    static bool ownScanning();
+    // What a scan would look at now: each format's plug-ins, less those turned
+    // off or known and up to date. Nothing is opened.
+    struct Item { kf::String format, file, name; };
+    std::vector<Item> wouldScan() const;
+
 private:
     juce::AudioPluginFormatManager formatManager;
     kf::plugins::List list;
@@ -150,7 +159,6 @@ private:
     std::map<kf::String, DeviceRole> filed;       // by hand, by identifier string
     std::recursive_mutex saveLock;
 
-    struct Item { kf::String format, file, name; };
     struct Result
     {
         Item item;

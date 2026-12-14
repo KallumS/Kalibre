@@ -1923,3 +1923,56 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own Audio Unit scan finds and describe
     CHECK_EQ (apart, 0);
    #endif
 }
+
+#include "PluginManager.h"
+
+TEST ("stage 6 (0199, layer 4): the plug-in manager scans with Kalibre's own VST3 and Audio Unit scans (JUCE's with KALIBRE_JUCE_SCAN=on): it looks at what JUCE's would, and the test plug-in and Apple's AUDelay come out of its helper the same")
+{
+    struct Seen { std::vector<juce::String> items; std::vector<kf::plugins::Description> types; };
+    auto scanWith = [] (bool juceScan)
+    {
+        Switch scanSwitch ("KALIBRE_JUCE_SCAN", juceScan ? "on" : nullptr);
+        CHECK (kal::PluginManager::ownScanning() == ! juceScan);
+        const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Kalibre own scan " + juce::String ((int) juceScan));
+        folder.deleteRecursively();
+        Seen seen;
+        {
+            kal::PluginManager pm (kal::own (folder));
+            for (auto& i : pm.wouldScan()) seen.items.push_back (kal::toJuce (i.format + " " + i.file + " " + i.name));
+            std::vector<std::pair<kf::String, kf::String>> files;
+           #ifdef KALIBRE_TEST_VST3
+            files.push_back ({ "VST3", KALIBRE_TEST_VST3 });
+           #endif
+           #if JUCE_MAC
+            files.push_back ({ "AudioUnit", "AudioUnit:Effects/aufx,dely,appl" });
+           #endif
+            bool finished = false;
+            pm.rescan (files, [&] (float p, const kf::String&) { if (p >= 1.0f) finished = true; });
+            const auto until = juce::Time::getMillisecondCounter() + 60000;
+            while (! finished && juce::Time::getMillisecondCounter() < until)
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+            CHECK (finished);
+            seen.types = pm.known().getTypes();
+        }
+        folder.deleteRecursively();
+        return seen;
+    };
+    const auto juces = scanWith (true);
+    const auto mine = scanWith (false);
+
+    CHECK ((mine.items == juces.items));
+    if (mine.items != juces.items)
+        for (auto& i : juces.items) if (std::find (mine.items.begin(), mine.items.end(), i) == mine.items.end()) std::printf ("  only JUCE's would look at %s\n", i.toRawUTF8());
+    std::printf ("  %d would be looked at, the same both ways\n", (int) mine.items.size());
+
+    CHECK_EQ (mine.types.size(), juces.types.size());
+    CHECK (mine.types.size() >= 1);
+    int apart = 0;
+    for (size_t i = 0; i < std::min (mine.types.size(), juces.types.size()); ++i)
+        if (const auto why = whereApart (mine.types[i], juces.types[i]); why.isNotEmpty())
+        {
+            std::printf ("  %s\n", why.toRawUTF8());
+            ++apart;
+        }
+    CHECK_EQ (apart, 0);
+}

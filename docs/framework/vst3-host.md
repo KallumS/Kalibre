@@ -159,3 +159,7 @@ it once plug-ins apart use it.
 - 11 December 2026: made (0192, layer 6). VST3 on every system and AU on
   the Mac, proved against JUCE's hosting with the test plug-in, in
   Kalibre and (VST3) in a helper; off unless asked.
+- 14 December 2026: finding and describing plug-ins too, at the end of
+  each file (0199, layer 4), used by the scan by default; see
+  [plugins.md](plugins.md). An Audio Unit's description says whether it has
+  ARA, as JUCE's does.

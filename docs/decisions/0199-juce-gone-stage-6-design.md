@@ -180,3 +180,8 @@ switch, as the window's and the audio files' do.
   the letter, on descriptions and changes made by chance. Then the plug-in
   manager on them, with Kalibre's own text, files and XML throughout; JUCE's
   description only where JUCE's formats look for or make a plug-in.
+  Then Kalibre's own VST3 and Audio Unit scans (`kal::vst3`, `kal::au`),
+  the plug-in manager's by default (`KALIBRE_JUCE_SCAN=on` for JUCE's):
+  the same files, identifiers and descriptions as JUCE's, on the test
+  plug-ins both ways (from `moduleinfo.json` and by loading) and on every
+  plug-in on the musician's Mac that can be described without opening it.

@@ -1,15 +1,19 @@
-# Plug-in descriptions and the plug-in list (`kf::plugins`)
+# Plug-in descriptions, the plug-in list and finding plug-ins (`kf::plugins`)
 
-**In one sentence:** what Kalibre knows of each plug-in it has found, and the
-list of them it keeps between sessions, written and read as JUCE's were.
+**In one sentence:** what Kalibre knows of each plug-in it has found, the
+list of them it keeps between sessions, and how VST3s and Audio Units are
+found and described, all as JUCE's were.
 
 **Status:** in use (stage 6, 0199 layer 4). The plug-in manager keeps its
 list in Kalibre's own, with Kalibre's own text, files and XML; the browser,
 the Plug-in Manager, the menus and the rest read descriptions as Kalibre's.
-JUCE's scanning (its format manager) and hosting are still in use: a
-description is turned into JUCE's only where a plug-in is looked for or made.
+VST3s and Audio Units are found and described by Kalibre's own scans
+(`kal::vst3`, `kal::au`), by default, everywhere; CLAP was already
+Kalibre's own; LV2 and LADSPA (Linux) are still JUCE's. Hosting is still
+JUCE's by default: a description is turned into JUCE's where a plug-in is made.
 **Code:** `Source/Framework/PluginDescription.*`, `Source/Framework/PluginList.*`;
-`Source/Engine/OwnPlugins.h` (each to JUCE's and back) · **Tests:** `Tests/App/TestJuceGone.cpp` · **Decision:** 0199
+`Source/Engine/OwnPlugins.h` (each to JUCE's and back); the scans in
+`Source/Engine/Vst3Host.cpp` and `AuHost.mm` (their end), used by `PluginManager.cpp` · **Tests:** `Tests/App/TestJuceGone.cpp` · **Decision:** 0199
 
 ## What it does
 
@@ -22,6 +26,19 @@ description is turned into JUCE's only where a plug-in is looked for or made.
   (crashed, or by hand), saved as `<KNOWNPLUGINS>` in Kalibre's plug-in
   list file. Watchers (the browser, the Plug-in Manager) are told of
   changes later, on the message thread, once for several.
+
+- **Finding VST3s** (`kal::vst3::findFiles`, `describe`): the `.vst3`
+  files in `VST3_PATH` and each system's usual folders (searched all the
+  way down); each one's plug-ins from its `moduleinfo.json` when it has
+  one (nothing loaded), else by loading it and asking its factory, as
+  JUCE's: its names, maker, version, kind ("Fx|Delay"), whether it's an
+  instrument or has ARA, its channels (when loaded) and both identifiers,
+  hashed as JUCE's hashes them. A plug-in needs another look when its
+  file's time changes.
+- **Finding Audio Units** (`kal::au::findIdentifiers`, `describe`): every
+  one the Mac knows, by identifier ("AudioUnit:Synths/aumu,Abcd,Mkr "),
+  AUv3s left out of a scan as JUCE's; each described by opening it, ARA
+  included. One needs another look when its version changes.
 
 Both replace JUCE's (`PluginDescription`, `KnownPluginList`) and keep their
 quirks: a plug-in added again (the same file and identifiers) is replaced
@@ -46,15 +63,24 @@ list.recreateFromXml (*kf::parseXML (text)); // to read back
 
 The list's plug-ins may be read and changed from any thread (a lock of its
 own); the turned-off files and the watchers are the message thread's.
-Nothing here is for the audio thread.
+Finding and describing plug-ins happens in the scan's helper, on its
+message thread (an AUv3 isn't opened there, as JUCE's won't). Nothing here
+is for the audio thread.
 
 ## Each system
 
-The same everywhere.
+The description and list are the same everywhere. VST3's usual folders:
+the Mac's `~/Library/Audio/Plug-Ins/VST3` and `/Library/Audio/Plug-Ins/VST3`;
+Windows' `…\AppData\Local\Programs\Common\VST3` and
+`C:\Program Files\Common Files\VST3`; Linux's `~/.vst3`,
+`/usr/local/lib/vst3`, `/usr/lib/vst3` (`lib64` where those exist). Audio
+Units are the Mac's alone.
 
 ## Switches and settings
 
-None: the list file is the same either way.
+`KALIBRE_JUCE_SCAN=on`: VST3s and Audio Units found and described by
+JUCE's scans again (the helper reads it too). The list file is the same
+either way.
 
 ## When it goes wrong
 
@@ -63,6 +89,8 @@ None: the list file is the same either way.
 | A song's plug-in "not found" though it's installed | Its identifier string no longer matches (the hash or hex written differently) | The description's parity test; compare the song's id with `createIdentifierString()` |
 | The Plug-in Manager's order changes after a restart | The list read back in a different order from JUCE's | The list's parity test (it saves and reads back by chance) |
 | Plug-ins forgotten after a restart | The list's XML not read | Read `Kalibre/Plug-ins.xml` (or the list file named in the Plug-in Manager) |
+| A VST3 missing from a scan | Not in the folders searched, or its `moduleinfo.json` unreadable and it won't load | `KALIBRE_JUCE_SCAN=on` and scan again: if JUCE's finds it, the VST3 scan's test; the helper's messages say what it found |
+| Every plug-in scanned again each time | Its "needs another look" answer differs (a file time, an AU's version) | Compare the list's `lastFileModTime` or `version` with the file's |
 
 ## Parity with JUCE
 
@@ -72,6 +100,10 @@ None: the list file is the same either way.
 | The list's order, finding, turning off, saving and reading back, on 3,000 changes by chance; watchers told once, later | "stage 6 (0199, layer 4): Kalibre's own plug-in list…" | passes | passes |
 | A song's form of a description (one line, no header) | "stage 6 (0199, layer 4): Kalibre's own plug-in description…" | passes | passes |
 | A list file JUCE's wrote, read by the plug-in manager and saved as JUCE's would have | "stage 6 (0199, layer 4): the plug-in manager keeps its list in Kalibre's own…" | passes | passes |
+| VST3: the test plug-ins (ARA's too) described from their `moduleinfo.json` and, a copy without it, by loading them; the files in the usual folders (333 on the musician's Mac); every one of them with a `moduleinfo.json` described from it (97) | "stage 6 (0199, layer 4): Kalibre's own VST3 scan…" | passes | passes |
+| Audio Units: every one listed, with AUv3s and without (44 on the Mac); each one's name, presence and age; the test plug-in and Apple's own described by opening them (41) | "stage 6 (0199, layer 4): Kalibre's own Audio Unit scan…" | passes | passes |
+| The plug-in manager: what a scan would look at (398 on the Mac), and the test plug-in and Apple's AUDelay scanned in its helper, the same both ways | "stage 6 (0199, layer 4): the plug-in manager scans with Kalibre's own…" | passes | passes |
+| Windows' and Linux's VST3 folders and real plug-ins | CI (the test plug-in and the folders); real plug-ins by hand | passes | to check |
 
 ## Measures
 
@@ -86,3 +118,9 @@ None yet.
   Kalibre's own text, files and XML); the browser, the Plug-in Manager,
   the menus, the pictures and the tests' plug-ins too. The manager's test
   failed first (its list was JUCE's).
+- 14 December 2026: Kalibre's own VST3 and Audio Unit scans, used by the
+  plug-in manager by default (`KALIBRE_JUCE_SCAN=on` for JUCE's). Each test
+  broken on purpose to see it fail (a version, an identifier, an
+  instrument flag, a kind of Audio Unit left out, the helper's version);
+  one break first went unseen (inputs for outputs: the test plug-ins have
+  two of each), so the tests break what they can show.

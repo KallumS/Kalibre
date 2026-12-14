@@ -131,6 +131,7 @@ takes a fast path for length, `indexOf` and `startsWith`.
 ## History
 
 - 14 December 2026: `getHexValue64`, as JUCE's (the plug-in list's file times, 0199 layer 4).
+- 14 December 2026: `fromUTF16`, as JUCE's reads it (a VST3's names and versions, 0199 layer 4).
 
 - 12 December 2026: built and proved against JUCE's `String` (0194, layer 2).
 - 12 December 2026, Build 0 (local): takes JUCE's String where kf's is asked for (layer 6).

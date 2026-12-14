@@ -44,11 +44,46 @@ static void addOnce (std::vector<String>& names, const String& n)
     if (std::find (names.begin(), names.end(), n) == names.end()) names.push_back (n);
 }
 
+bool PluginManager::ownScanning()
+{
+    const char* v = std::getenv ("KALIBRE_JUCE_SCAN");
+    return ! (v != nullptr && (String (v).equalsIgnoreCase ("on") || String (v) == "1"));
+}
+
+// A format Kalibre scans itself (0199 layer 4): VST3 and Audio Units, unless JUCE's are asked for.
+static bool scannedOwn (const String& format) { return PluginManager::ownScanning() && (format == "VST3" || format == "AudioUnit"); }
+
+// Each format's plug-ins: files, or identifiers (an Audio Unit's).
+static std::vector<String> pluginsOf (juce::AudioPluginFormat& format)
+{
+    const auto name = own (format.getName());
+    if (scannedOwn (name)) return name == "VST3" ? vst3::findFiles() : au::findIdentifiers (false);
+    std::vector<String> out;
+    for (auto& f : format.searchPathsForPlugins (format.getDefaultLocationsToSearch(), true, false)) out.push_back (own (f));
+    return out;
+}
+
+static bool needsRescanning (juce::AudioPluginFormat& format, const Description& d)
+{
+    const auto name = own (format.getName());
+    if (scannedOwn (name)) return name == "VST3" ? vst3::needsRescanning (d) : au::needsRescanning (d);
+    return format.pluginNeedsRescanning (toJuce (d));
+}
+
+static bool stillExists (juce::AudioPluginFormat& format, const Description& d)
+{
+    const auto name = own (format.getName());
+    if (scannedOwn (name)) return name == "VST3" ? vst3::stillExists (d) : au::stillExists (d);
+    return format.doesPluginStillExist (toJuce (d));
+}
+
 // What to call a plug-in in messages: a file's name, or what its format says.
 static String nameFor (juce::AudioPluginFormat* format, const String& id)
 {
     if (File::isAbsolutePath (id)) return File (id).getFileNameWithoutExtension();
-    return format != nullptr ? own (format->getNameOfPluginFromIdentifier (toJuce (id))) : id;
+    if (format == nullptr) return id;
+    if (scannedOwn (own (format->getName()))) return own (format->getName()) == "AudioUnit" ? au::nameOf (id) : id;
+    return own (format->getNameOfPluginFromIdentifier (toJuce (id)));
 }
 
 static File supportFolder()
@@ -288,7 +323,7 @@ bool PluginManager::stillInstalled (const Description& d)
     if (d.fileOrIdentifier.isEmpty() || onAbsentDrive (d.fileOrIdentifier)) return true;
     for (auto* format : formatManager.getFormats())
         if (own (format->getName()) == d.pluginFormatName)
-            return format->doesPluginStillExist (toJuce (d));
+            return stillExists (*format, d);
     // A format Kalibre doesn't know (its own devices among them): only a file can be looked for.
     return ! File::isAbsolutePath (d.fileOrIdentifier) || File (d.fileOrIdentifier).exists();
 }
@@ -639,7 +674,10 @@ int PluginManager::runWorker (int argc, char* argv[])
         {
             known = true;
             juce::OwnedArray<juce::PluginDescription> found;
-            f->findAllTypesForFile (found, toJuce (id));
+            if (scannedOwn (format))
+                for (auto& d : format == "VST3" ? vst3::describe (id) : au::describe (id)) found.add (new juce::PluginDescription (toJuce (d)));
+            else
+                f->findAllTypesForFile (found, toJuce (id));
             for (auto* d : found)
                 xml.addChildElement (own (*d).createXml().release());
             say ("found " + String (found.size()));
@@ -696,22 +734,26 @@ void PluginManager::scan (Progress progress)
     if (worker) return;
     // What's been uninstalled goes first (0186): a scan only ever added before.
     auto gone = forgetUninstalled();
+    start (wouldScan(), std::move (progress));
+    uninstalled = std::move (gone);
+}
+
+std::vector<PluginManager::Item> PluginManager::wouldScan() const
+{
     std::vector<Item> items;
     for (auto* format : formatManager.getFormats())
     {
         if (! format->canScanForPlugins()) continue;
-        for (auto& found : format->searchPathsForPlugins (format->getDefaultLocationsToSearch(), true, false))
+        for (auto& id : pluginsOf (*format))
         {
-            const auto id = own (found);
             if (isBlocked (id)) continue;
             // Up to date, and looked at since Kalibre learned what plug-ins send (0069).
-            const auto needsAnotherLook = [format] (const Description& d) { return format->pluginNeedsRescanning (toJuce (d)); };
+            const auto needsAnotherLook = [format] (const Description& d) { return needsRescanning (*format, d); };
             if (list.isListingUpToDate (id, needsAnotherLook) && ! lacksTraits (id)) continue;
             items.push_back ({ own (format->getName()), id, nameFor (format, id) });
         }
     }
-    start (std::move (items), std::move (progress));
-    uninstalled = std::move (gone);
+    return items;
 }
 
 void PluginManager::rescan (const std::vector<std::pair<String, String>>& files, Progress progress)
@@ -932,7 +974,13 @@ std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRe
     Description d;
     const bool known = ref.format != "Kalibre" && descriptionFor (ref, d);
     // The installed copy may have moved since the project was saved: find it by its id.
-    if (known && ! formatManager.doesPluginStillExist (toJuce (d)))
+    const auto exists = [this] (const Description& x)
+    {
+        for (auto* format : formatManager.getFormats())
+            if (own (format->getName()) == x.pluginFormatName) return stillExists (*format, x);
+        return false;
+    };
+    if (known && ! exists (d))
         for (auto& k : list.getTypes())
             if (k.uniqueId == d.uniqueId && k.pluginFormatName == d.pluginFormatName) { d = k; break; }
     if (known && turnedOff (d)) return nullptr;
