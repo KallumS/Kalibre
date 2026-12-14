@@ -7,6 +7,9 @@
 #include "Vst3Host.h"
 #include "AuHost.h"
 #include "LadspaHost.h"
+#if ! JUCE_WINDOWS
+ #include "Lv2Host.h"
+#endif
 #include "Folders.h"
 
 #include "ClapFormat.h"
@@ -52,10 +55,10 @@ bool PluginManager::ownScanning()
     return ! (v != nullptr && (String (v).equalsIgnoreCase ("on") || String (v) == "1"));
 }
 
-// A format Kalibre scans itself (0199 layer 4): VST3, Audio Units and LADSPA, unless JUCE's are asked for.
+// A format Kalibre scans itself (0199 layer 4): VST3, Audio Units, LADSPA and LV2, unless JUCE's are asked for.
 static bool scannedOwn (const String& format)
 {
-    return PluginManager::ownScanning() && (format == "VST3" || format == "AudioUnit" || format == "LADSPA");
+    return PluginManager::ownScanning() && (format == "VST3" || format == "AudioUnit" || format == "LADSPA" || format == "LV2");
 }
 
 // A format's own scan, each part.
@@ -63,6 +66,9 @@ static std::vector<Description> describedOwn (const String& format, const String
 {
     if (format == "VST3") return vst3::describe (id);
     if (format == "LADSPA") return ladspa::describe (id);
+   #if ! JUCE_WINDOWS
+    if (format == "LV2") return lv2::describe (id);
+   #endif
     return au::describe (id);
 }
 
@@ -70,6 +76,9 @@ static std::vector<Description> describedOwn (const String& format, const String
 static std::vector<String> pluginsOf (juce::AudioPluginFormat& format)
 {
     const auto name = own (format.getName());
+   #if ! JUCE_WINDOWS
+    if (scannedOwn (name) && name == "LV2") return lv2::findFiles();
+   #endif
     if (scannedOwn (name)) return name == "VST3" ? vst3::findFiles() : name == "LADSPA" ? ladspa::findFiles() : au::findIdentifiers (false);
     std::vector<String> out;
     for (auto& f : format.searchPathsForPlugins (format.getDefaultLocationsToSearch(), true, false)) out.push_back (own (f));
@@ -79,6 +88,9 @@ static std::vector<String> pluginsOf (juce::AudioPluginFormat& format)
 static bool needsRescanning (juce::AudioPluginFormat& format, const Description& d)
 {
     const auto name = own (format.getName());
+   #if ! JUCE_WINDOWS
+    if (scannedOwn (name) && name == "LV2") return lv2::needsRescanning (d);
+   #endif
     if (scannedOwn (name)) return name == "VST3" ? vst3::needsRescanning (d) : name == "LADSPA" ? ladspa::needsRescanning (d) : au::needsRescanning (d);
     return format.pluginNeedsRescanning (toJuce (d));
 }
@@ -86,6 +98,9 @@ static bool needsRescanning (juce::AudioPluginFormat& format, const Description&
 static bool stillExists (juce::AudioPluginFormat& format, const Description& d)
 {
     const auto name = own (format.getName());
+   #if ! JUCE_WINDOWS
+    if (scannedOwn (name) && name == "LV2") return lv2::stillExists (d);
+   #endif
     if (scannedOwn (name)) return name == "VST3" ? vst3::stillExists (d) : name == "LADSPA" ? ladspa::stillExists (d) : au::stillExists (d);
     return format.doesPluginStillExist (toJuce (d));
 }
