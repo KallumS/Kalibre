@@ -49,6 +49,9 @@ struct Position
     std::optional<Metre> metre;
     struct Loop { double ppqStart = 0, ppqEnd = 0; };
     std::optional<Loop> loop;
+    std::optional<double> barStartPpq;            // where the bar it's in began
+    std::optional<std::int64_t> barCount;         // which bar that is, from 0
+    std::optional<std::uint64_t> hostTimeNs;      // the system's clock, for the block's start
 };
 
 // Who knows where the song is: asked during a block, on the audio thread.
@@ -77,6 +80,8 @@ public:
     struct Layout
     {
         int inputs = 2, outputs = 2;
+        String inputName = "In", outputName = "Out";      // the main sets' names (a plug-in's own)
+        bool inputOnAtFirst = true, outputOnAtFirst = true;
         std::vector<Bus> moreInputs, moreOutputs;
     };
 
@@ -90,6 +95,12 @@ public:
     {
         (void) inputs; (void) outputs;
         return true;
+    }
+    // Whether they can be set now, asked as they're set (a plug-in may try them on itself):
+    // as supportsBuses unless it says otherwise (as JUCE's canApplyBusesLayout).
+    virtual bool canApplyBuses (const std::vector<int>& inputs, const std::vector<int>& outputs) const
+    {
+        return supportsBuses (inputs, outputs);
     }
     // The channels in each set as they are now, main first, set by whoever plays it
     // before prepareToPlay. In a block's buffer each direction's sets follow one
@@ -151,7 +162,9 @@ public:
 
     // Its settings changed: its own (not a parameter's: a drum kit edited), or all at
     // once (a song's given back). Whoever holds it is told (the engine saves the first).
-    enum class Changed { settings, all };
+    // parameterInfo: its programs, or its parameters' names and values, changed (a plug-in's own);
+    // parameterNames: only its parameters' names and units.
+    enum class Changed { settings, all, parameterInfo, parameterNames };
     std::function<void (Changed)> stateChanged;   // set by whoever holds it
     void tellStateChanged (Changed c) { if (stateChanged) stateChanged (c); }
 
@@ -164,6 +177,10 @@ public:
     // Its state, to keep with the song and give back.
     virtual std::vector<std::uint8_t> getState() const { return {}; }
     virtual void setState (const std::uint8_t* data, std::size_t size) { (void) data; (void) size; }
+
+protected:
+    // All its parameters let go, to be given again (a plug-in's own list made anew).
+    void clearParameters() { pointers.clear(); parameters.clear(); }
 
 private:
     std::atomic<int> latency { 0 };

@@ -11,7 +11,9 @@ VST3s and Audio Units are found and described by Kalibre's own scans
 (`kal::vst3`, `kal::au`), by default, everywhere; CLAP was already
 Kalibre's own; LV2 and LADSPA (Linux) are still JUCE's. Hosting is still
 JUCE's by default: a description is turned into JUCE's where a plug-in is made.
-**Code:** `Source/Framework/PluginDescription.*`, `Source/Framework/PluginList.*`;
+Kalibre's own hosting (`KALIBRE_OWN_HOSTING`) makes each VST3 and Audio Unit
+a **`Plugin`**, one of Kalibre's own processors (still off by default).
+**Code:** `Source/Framework/PluginDescription.*`, `Source/Framework/PluginList.*`, `Source/Framework/Plugin.*`;
 `Source/Engine/OwnPlugins.h` (each to JUCE's and back); the scans in
 `Source/Engine/Vst3Host.cpp` and `AuHost.mm` (their end), used by `PluginManager.cpp` · **Tests:** `Tests/App/TestJuceGone.cpp` · **Decision:** 0199
 
@@ -39,6 +41,18 @@ JUCE's by default: a description is turned into JUCE's where a plug-in is made.
   one the Mac knows, by identifier ("AudioUnit:Synths/aumu,Abcd,Mkr "),
   AUv3s left out of a scan as JUCE's; each described by opening it, ARA
   included. One needs another look when its version changes.
+
+- **`Plugin`** (`Plugin.h`): a hosted plug-in as one of Kalibre's own
+  processors (`kf::audio::Processor`, see [processor.md](processor.md)),
+  with what JUCE's `AudioPluginInstance` adds: `describePlugin()`, its
+  parameters given as a tree of `ParameterGroup`s (`setParameterTree`:
+  each added in the tree's order, depth first, as JUCE's
+  `setHostedParameterTree` numbers them; given again, the old ones go and
+  whoever holds it is told), its own bypass parameter and a bypassed block
+  of its own, offline rendering (`setNonRealtime`), its rate and block
+  size, and whether it has a window. `PluginParameter` answers in JUCE's
+  hosted parameter's words. `kal::vst3::create` and `kal::au::create`
+  give one held by `kal::OwnProcessor` (`kfOf<kf::plugins::Plugin>`).
 
 Both replace JUCE's (`PluginDescription`, `KnownPluginList`) and keep their
 quirks: a plug-in added again (the same file and identifiers) is replaced
@@ -104,6 +118,9 @@ either way.
 | Audio Units: every one listed, with AUv3s and without (44 on the Mac); each one's name, presence and age; the test plug-in and Apple's own described by opening them (41) | "stage 6 (0199, layer 4): Kalibre's own Audio Unit scan…" | passes | passes |
 | The plug-in manager: what a scan would look at (398 on the Mac), and the test plug-in and Apple's AUDelay scanned in its helper, the same both ways | "stage 6 (0199, layer 4): the plug-in manager scans with Kalibre's own…" | passes | passes |
 | Windows' and Linux's VST3 folders and real plug-ins | CI (the test plug-in and the folders); real plug-ins by hand | passes | to check |
+| A VST3 or Audio Unit hosted as Kalibre's own processor: described as the list knows it, the same parameters JUCE's kind shows | "stage 6 (0199, layer 4): Kalibre's own VST3 and AU hosting makes Kalibre's own plug-ins…" | (JUCE's kind) | passes |
+| …and everything the own hosting tests check (parameters, words, programs, buses, MIDI, latency, sound, state, windows, the right-click menu, apart in a helper), with it held | "own hosting" (11 tests), both ways | passes | passes |
+| Real plug-ins hosted so | by hand, in the UAT | passes | to check |
 
 ## Measures
 
@@ -111,6 +128,19 @@ None yet.
 
 ## History
 
+- 14 December 2026: **a plug-in as Kalibre's own processor**
+  (`kf::plugins::Plugin`, `Plugin.h`): Kalibre's own VST3 and Audio Unit
+  hosting (`KALIBRE_OWN_HOSTING`) now make one, held for JUCE's graph by
+  `kal::OwnProcessor` as the built-in devices are. What a hosted plug-in
+  has beyond any processor: its description, its parameters in its own
+  groups (numbered as JUCE's numbers them), its own bypass (among its
+  parameters, a VST3's, or apart, an AU's), offline rendering, its rate
+  and block size, whether it has a window; a `PluginParameter` with JUCE's
+  hosted parameter's words ("On"/"Off", the number). Its window is still a
+  JUCE editor, made for its holder. Proved by "stage 6 (0199, layer 4):
+  Kalibre's own VST3 and AU hosting makes Kalibre's own plug-ins…" (failed
+  first: the VST3 one, then the AU one, were JUCE's kind) and by every
+  "own hosting" test, both ways, unchanged.
 - 14 December 2026: the description and the list made; each test broken on
   purpose once (negative ids written as 64-bit hex; plug-ins added last) to
   see it fail (4,113 and 3,638 differences).

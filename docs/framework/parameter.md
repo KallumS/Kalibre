@@ -96,6 +96,12 @@ None yet.
 
 ## History
 
+- 14 December 2026: for hosted plug-ins (0199 layer 4): `getName (length)`
+  and `getAllValueStrings` may be a parameter's own (a VST3 gives its whole
+  title, as JUCE's hosting does), and a plug-in's parameter may be renamed
+  (`setNameAndLabel`, its title or unit changed). `kal::ParameterBridge`
+  joins one to its JUCE stand-in, shared by `HeldParameter` and the new
+  `HeldPluginParameter` (JUCE's hosted kind, as a plug-in's are).
 - 14 December 2026: the JSFX devices' sliders are parameters of Kalibre's
   own (a `Parameter` of their own kind, ysfx's curves); shown to JUCE by
   the same stand-ins.

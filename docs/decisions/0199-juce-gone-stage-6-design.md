@@ -187,3 +187,9 @@ switch, as the window's and the audio files' do.
   plug-in on the musician's Mac that can be described without opening it.
   And a VST3's right-click menu in Kalibre's own hosting, as JUCE's
   hosting gives it, one of the rows that kept that hosting off by default.
+  Then plug-ins as Kalibre's own processors (`kf::plugins::Plugin`): Kalibre's
+  own VST3 and Audio Unit hosting make one, held for JUCE's graph by
+  `OwnProcessor` as the built-in devices are, with a plug-in's parameter
+  groups, bypass, offline rendering and description; every "own hosting"
+  test passes unchanged both ways. Their windows are still JUCE editors,
+  made for the holder: system views next.

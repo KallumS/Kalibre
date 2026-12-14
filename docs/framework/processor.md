@@ -102,6 +102,14 @@ None yet: KalibreBench's graph measures once more devices have moved.
 
 ## History
 
+- 14 December 2026: for hosted plug-ins (`kf::plugins::Plugin`, 0199 layer
+  4): the main sets' names and whether they're on at first in `Layout`;
+  `canApplyBuses` (a plug-in tries a layout on itself, as JUCE's
+  `canApplyBusesLayout`); `Changed::parameterInfo` and `parameterNames`
+  (its programs, or only its parameters' names, changed); the bar's start,
+  the bar's number and the system clock in `Position`; parameters cleared
+  and given again. `OwnProcessor` holds a plug-in's groups, bypass,
+  offline rendering and description, its parameters as JUCE's hosted ones.
 - 14 December 2026: made (stage 6, 0199 layer 3), with `kal::OwnProcessor`;
   the FX track's gate and blend and the switched-off plug-in's delay moved
   to it. Test first: "stage 6 (0199, layer 3): an FX track's gate and blend

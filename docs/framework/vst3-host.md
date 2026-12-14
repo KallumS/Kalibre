@@ -156,6 +156,11 @@ it once plug-ins apart use it.
 
 ## History
 
+- 14 December 2026: Kalibre's own VST3 and AU hosting give one of Kalibre's
+  own processors (`kf::plugins::Plugin`, held by `kal::OwnProcessor`), no
+  longer JUCE's `AudioPluginInstance`; the windows are made for the holder.
+  Every "own hosting" test passes unchanged, Kalibre's own way and with
+  JUCE's switches; see [plugins.md](plugins.md).
 - 11 December 2026: made (0192, layer 6). VST3 on every system and AU on
   the Mac, proved against JUCE's hosting with the test plug-in, in
   Kalibre and (VST3) in a helper; off unless asked.

@@ -9,6 +9,8 @@
 #include <mach/mach_time.h>
 
 #include "OwnPlugins.h"
+#include "OwnProcessor.h"   // held for JUCE's graph as Kalibre's own devices are (0199 layer 4)
+#include "Plugin.h"
 
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <juce_audio_basics/native/juce_CoreAudioLayouts_mac.h>
@@ -270,15 +272,24 @@ class Instance;
 //==============================================================================
 namespace
 {
-class Instance final : public AudioPluginInstance
+// An Audio Unit as Kalibre's own plug-in (0199 layer 4): held for JUCE's graph by OwnProcessor.
+class Instance final : public kf::plugins::Plugin
 {
 public:
     // A parameter as JUCE's hosting gives it: its value kept here, set on the unit at once.
-    struct Parameter final : public AudioPluginInstance::Parameter
+    struct Parameter final : public kf::plugins::PluginParameter
     {
+        static kf::audio::ParameterAttributes attributesOf (const String& label, bool automatable)
+        {
+            kf::audio::ParameterAttributes a;
+            a.label = own (label);
+            a.automatable = automatable;
+            return a;
+        }
         Parameter (Instance& o, UInt32 i, const String& n, float lo, float hi, float def, bool automatable_, bool discrete_, int steps_,
                    bool boolean_, const String& label_, bool hasStrings_)
-            : owner (o), id (i), name (n), minValue (lo), maxValue (hi), range (hi - lo), automatable (automatable_), discrete (discrete_),
+            : PluginParameter (own (String (i)), 0, own (n), attributesOf (label_, automatable_)),
+              owner (o), id (i), name (n), minValue (lo), maxValue (hi), range (hi - lo), automatable (automatable_), discrete (discrete_),
               steps (steps_), hasStrings (hasStrings_), boolean (boolean_), label (label_), defaultValue (normalise (def))
         {
             if (getNumSteps() <= maxStrings) strings = discreteStrings();
@@ -305,9 +316,12 @@ public:
             AUParameterSet (owner.listener, nullptr, &p, scale (v), 0);
         }
         float getDefaultValue() const override { return defaultValue; }
-        String getName (int) const override { return name; }
-        String getLabel() const override { return label; }
-        String getText (float v, int most) const override
+        // The whole name, whatever length is asked for (as JUCE's hosting).
+        kf::String getName (int) const override { return own (name); }
+        // Its name and unit read again (the unit said they changed).
+        void retitle (const String& n, const String& l) { name = n; label = l; setNameAndLabel (own (n), own (l)); }
+        kf::String getText (float v, int most) const override { return own (text (v, most)); }
+        String text (float v, int most) const
         {
             if (! strings.isEmpty()) return strings[roundToInt (jlimit (0.0f, 1.0f, v) * (float) (strings.size() - 1))];
             auto scaled = scale (v);
@@ -323,10 +337,11 @@ public:
                     return t.substring (0, most);
                 }
             }
-            return AudioPluginInstance::Parameter::getText (scaled, most);
+            return kal::toJuce (PluginParameter::getText (scaled, most));
         }
-        float getValueForText (const String& t) const override
+        float getValueForText (const kf::String& words) const override
         {
+            const auto t = kal::toJuce (words);
             if (! strings.isEmpty())
                 if (auto i = strings.indexOf (t); i != -1) return (float) i / (float) (strings.size() - 1);
             if (hasStrings && owner.unit != nullptr)
@@ -340,14 +355,17 @@ public:
                 CFRelease (cf);
                 if (err == noErr) return normalise (s.outValue);
             }
-            return AudioPluginInstance::Parameter::getValueForText (t);
+            return PluginParameter::getValueForText (words);
         }
-        bool isAutomatable() const override { return automatable; }
         bool isDiscrete() const override { return discrete; }
         bool isBoolean() const override { return boolean; }
         int getNumSteps() const override { return steps; }
-        StringArray getAllValueStrings() const override { return ! strings.isEmpty() ? strings : discreteStrings(); }
-        String getParameterID() const override { return String (id); }
+        std::vector<kf::String> getAllValueStrings() const override
+        {
+            std::vector<kf::String> all;
+            for (auto& w : ! strings.isEmpty() ? strings : discreteStrings()) all.push_back (own (w));
+            return all;
+        }
 
         float normalise (float v) const noexcept { return (v - minValue) / range; }
         float scale (float v) const noexcept { return minValue + range * v; }
@@ -370,15 +388,16 @@ public:
         {
             if (! isDiscrete()) return {};
             StringArray s;
-            for (int i = 0; i < getNumSteps(); ++i) s.add (getText ((float) i / (float) (getNumSteps() - 1), 1024));
+            for (int i = 0; i < getNumSteps(); ++i) s.add (text ((float) i / (float) (getNumSteps() - 1), 1024));
             return s;
         }
     };
 
     // Its own bypass, when it has one (kAudioUnitProperty_BypassEffect).
-    struct Bypass final : public AudioPluginInstance::Parameter
+    struct Bypass final : public kf::plugins::PluginParameter
     {
-        explicit Bypass (Instance& o) : owner (o), on (fromUnit()) {}
+        static kf::audio::ParameterAttributes attributes() { kf::audio::ParameterAttributes a; a.automatable = true; return a; }
+        explicit Bypass (Instance& o) : PluginParameter ({}, 0, "Bypass", attributes()), owner (o), on (fromUnit()) {}
         bool fromUnit() const
         {
             if (! owner.hasBypass) return false;
@@ -401,30 +420,28 @@ public:
             e.mArgument.mProperty = { owner.unit, kAudioUnitProperty_BypassEffect, kAudioUnitScope_Global, 0 };
             AUEventListenerNotify (owner.listener, nullptr, &e);
         }
-        float getValueForText (const String& t) const override
+        float getValueForText (const kf::String& words) const override
         {
+            const auto t = kal::toJuce (words);
             const auto lower = t.toLowerCase();
             for (auto& s : { "on", "yes", "true" }) if (lower == TRANS (s)) return 1.0f;
             for (auto& s : { "off", "no", "false" }) if (lower == TRANS (s)) return 0.0f;
             return t.getIntValue() != 0 ? 1.0f : 0.0f;
         }
         float getDefaultValue() const override { return 0.0f; }
-        String getName (int) const override { return "Bypass"; }
-        String getText (float v, int) const override { return v != 0.0f ? TRANS ("On") : TRANS ("Off"); }
-        bool isAutomatable() const override { return true; }
+        kf::String getText (float v, int) const override { return own (v != 0.0f ? TRANS ("On") : TRANS ("Off")); }
         bool isDiscrete() const override { return true; }
         bool isBoolean() const override { return true; }
         int getNumSteps() const override { return 2; }
-        StringArray getAllValueStrings() const override { return { TRANS ("Off"), TRANS ("On") }; }
-        String getLabel() const override { return {}; }
-        String getParameterID() const override { return {}; }
+        std::vector<kf::String> getAllValueStrings() const override { return { own (TRANS ("Off")), own (TRANS ("On")) }; }
         Instance& owner;
         bool on = false;
     };
 
     explicit Instance (AudioComponentInstance u)
-        : AudioPluginInstance (busesOf (u)), component (AudioComponentInstanceGetComponent (u)), unit (u)
+        : component (AudioComponentInstanceGetComponent (u)), unit (u)
     {
+        busesOf (u);
         AudioComponentGetDescription (component, &desc);
         v3 = (desc.componentFlags & kAudioComponentFlag_IsV3AudioUnit) != 0;
         wantsMidi = desc.componentType == kAudioUnitType_MusicDevice || desc.componentType == kAudioUnitType_MusicEffect
@@ -452,7 +469,7 @@ public:
     bool initialise (double rate, int block)
     {
         makesMidi = canMakeMidi();
-        setRateAndBufferSizeDetails (rate, block);
+        setRateAndBlockSize (rate, block);
         setLatencySamples (0);
         refreshParameterList();
         callbacks();
@@ -461,35 +478,21 @@ public:
     }
 
     //==========================================================================
-    bool canAddBus (bool in) const override { return countWritable (in); }
-    bool canRemoveBus (bool in) const override { return countWritable (in); }
-    bool canApplyBusCountChange (bool in, bool adding, BusProperties& out) override
-    {
-        const auto current = (UInt32) getBusCount (in);
-        UInt32 count = (UInt32) ((int) current + (adding ? 1 : -1));
-        if (AudioUnitSetProperty (unit, kAudioUnitProperty_ElementCount, in ? kAudioUnitScope_Input : kAudioUnitScope_Output, 0, &count,
-                                  sizeof (count)) != noErr)
-            return false;
-        busOf (unit, in, current, out.busName, out.defaultLayout);
-        out.isActivatedByDefault = true;
-        layoutsSupported();
-        return true;
-    }
-
     // What it says it takes: its layouts by tag, else its channel counts (AUChannelInfo).
-    bool isBusesLayoutSupported (const BusesLayout& layouts) const override
+    bool supportsBuses (const std::vector<int>& in, const std::vector<int>& out) const override
     {
-        if (layouts == getBusesLayout()) return true;
+        const auto layouts = layoutOf (in, out);
+        if (in == inputBuses() && out == outputBuses()) return true;
         for (int dir = 0; dir < 2; ++dir)
         {
             const bool in = dir == 0;
             auto& requested = in ? layouts.inputBuses : layouts.outputBuses;
             auto& opposite = in ? layouts.outputBuses : layouts.inputBuses;
             auto& supported = in ? supportedIn : supportedOut;
-            for (int b = 0; b < getBusCount (in); ++b)
+            for (int b = 0; b < busCount (in); ++b)
             {
                 auto& wanted = requested.getReference (b);
-                const int ob = jmin (getBusCount (! in) - 1, b);
+                const int ob = jmin (busCount (! in) - 1, b);
                 const bool hasOpposite = ob >= 0;
                 auto other = hasOpposite ? opposite.getReference (ob) : AudioChannelSet();
                 auto& possible = supported.getReference (b);
@@ -511,9 +514,9 @@ public:
                     if (mine == -1 && theirs == -1)
                     {
                         int j = 0;
-                        for (; j < getBusCount (! in); ++j)
+                        for (; j < busCount (! in); ++j)
                             if (wanted.size() != opposite.getReference (j).size()) break;
-                        if (j < getBusCount (! in)) continue;
+                        if (j < busCount (! in)) continue;
                     }
                     break;
                 }
@@ -523,19 +526,21 @@ public:
         return true;
     }
 
-    bool canApplyBusesLayout (const BusesLayout& layouts) const override
+    bool canApplyBuses (const std::vector<int>& in, const std::vector<int>& out) const override
     {
+        const auto layouts = layoutOf (in, out);
         bool changed = false;
         if (! syncLayouts (layouts, false, changed)) return false;
         if (! changed) return true;
         const bool ok = AudioUnitInitialize (unit) == noErr && syncLayouts (layouts, true, changed);
         AudioUnitUninitialize (unit);
-        if (! ok) syncLayouts (getBusesLayout(), false, changed);
+        if (! ok) syncLayouts (currentLayout(), false, changed);
         return ok;
     }
 
-    void fillInPluginDescription (PluginDescription& d) const override
+    kf::plugins::Description describePlugin() const override
     {
+        PluginDescription d;
         d.name = name;
         d.descriptiveName = name;
         d.fileOrIdentifier = identifierOf (desc);
@@ -546,8 +551,8 @@ public:
         d.category = categoryOf (desc.componentType);
         d.manufacturerName = maker;
         d.version = version;
-        d.numInputChannels = getTotalNumInputChannels();
-        d.numOutputChannels = getTotalNumOutputChannels();
+        d.numInputChannels = totalChannels (true);
+        d.numOutputChannels = totalChannels (false);
         d.isInstrument = desc.componentType == kAudioUnitType_MusicDevice;
        #if JUCE_PLUGINHOST_ARA
         // Whether it offers ARA, as JUCE's asks: the factory property there, read-only, its size.
@@ -556,9 +561,11 @@ public:
         d.hasARAExtension = AudioUnitGetPropertyInfo (unit, ARA::kAudioUnitProperty_ARAFactory, kAudioUnitScope_Global, 0, &size, &writable) == noErr
                          && size == sizeof (ARA::ARAAudioUnitFactory) && ! writable;
        #endif
+        return own (d);
     }
 
-    const String getName() const override { return name; }
+    kf::String getName() const override { return own (name); }
+    Layout layout() const override { return busLayout; }
     double getTailLengthSeconds() const override
     {
         Float64 tail = 0;
@@ -569,20 +576,6 @@ public:
     bool acceptsMidi() const override { return wantsMidi; }
     bool producesMidi() const override { return makesMidi; }
     bool isMidiEffect() const override { return midiEffect; }
-    bool supportsMPE() const override
-    {
-        UInt32 size = 0;
-        Boolean writable = false;
-        if (AudioUnitGetPropertyInfo (unit, kAudioUnitProperty_SupportsMPE, kAudioUnitScope_Global, 0, &size, &writable) != noErr
-            || size != sizeof (UInt32))
-            return false;
-        UInt32 v = 0;
-        return AudioUnitGetProperty (unit, kAudioUnitProperty_SupportsMPE, kAudioUnitScope_Global, 0, &v, &size) == noErr && v > 0;
-    }
-    const String getInputChannelName (int i) const override { return isPositiveAndBelow (i, getTotalNumInputChannels()) ? "Input " + String (i + 1) : String(); }
-    const String getOutputChannelName (int i) const override { return isPositiveAndBelow (i, getTotalNumOutputChannels()) ? "Output " + String (i + 1) : String(); }
-    bool isInputChannelStereoPair (int i) const override { return isPositiveAndBelow (i, getTotalNumInputChannels()); }
-    bool isOutputChannelStereoPair (int i) const override { return isPositiveAndBelow (i, getTotalNumOutputChannels()); }
 
     //==========================================================================
     void prepareToPlay (double rate, int block) override
@@ -595,7 +588,7 @@ public:
         {
             const bool in = dir == 0;
             const AudioUnitScope scope = in ? kAudioUnitScope_Input : kAudioUnitScope_Output;
-            for (int i = 0; i < getBusCount (in); ++i)
+            for (int i = 0; i < busCount (in); ++i)
             {
                 Float64 now = 0;
                 UInt32 size = sizeof (now);
@@ -617,12 +610,12 @@ public:
                     AURenderCallbackStruct cb { renderInput, this };
                     AudioUnitSetProperty (unit, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, (UInt32) i, &cb, sizeof (cb));
                 }
-                else outputs.emplace_back ((size_t) getChannelCountOfBus (false, i));
+                else outputs.emplace_back ((size_t) busChannels (false, i));
             }
         }
         UInt32 frames = (UInt32) block;
         AudioUnitSetProperty (unit, kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global, 0, &frames, sizeof (frames));
-        setRateAndBufferSizeDetails (rate, block);
+        setRateAndBlockSize (rate, block);
         stamp = {};
         stamp.mSampleTime = 0;
         stamp.mHostTime = mach_absolute_time();
@@ -630,18 +623,18 @@ public:
         wasPlaying = false;
         resetBuses();
         bool ignore = false;
-        if (! syncLayouts (getBusesLayout(), false, ignore)) return;
+        if (! syncLayouts (currentLayout(), false, ignore)) return;
         prepared = [&]
         {
             if (AudioUnitInitialize (unit) != noErr) return false;
             if (! haveParameters) refreshParameterList();
-            if (! syncLayouts (getBusesLayout(), true, ignore)) { AudioUnitUninitialize (unit); return false; }
+            if (! syncLayouts (currentLayout(), true, ignore)) { AudioUnitUninitialize (unit); return false; }
             updateLatency();
             return true;
         }();
         inOrder.read (unit, true);
         outOrder.read (unit, false);
-        preparedChannels = jmax (getTotalNumInputChannels(), getTotalNumOutputChannels());
+        preparedChannels = jmax (totalChannels (true), totalChannels (false));
         preparedSamples = block;
         input.setSize (preparedChannels, preparedSamples);
     }
@@ -660,20 +653,26 @@ public:
         incoming.clear();
     }
 
-    void processBlock (juce::AudioBuffer<float>& buffer, MidiBuffer& midi) override { process (buffer, midi, false); }
-    void processBlockBypassed (juce::AudioBuffer<float>& buffer, MidiBuffer& midi) override { process (buffer, midi, true); }
-    AudioProcessorParameter* getBypassParameter() const override { return hasBypass ? bypass.get() : nullptr; }
+    void processBlock (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi) override { process (buffer, midi, false); }
+    // Bypassed: by its own bypass if it has one, else as any processor (its holder, as JUCE's hosting).
+    bool processBlockBypassed (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi) override
+    {
+        if (! hasBypass) { lastWasBypassed = false; return false; }
+        process (buffer, midi, true);
+        return true;
+    }
+    kf::audio::Parameter* getBypassParameter() const override { return hasBypass ? bypass.get() : nullptr; }
 
     //==========================================================================
     // Programs: its factory presets.
-    int getNumPrograms() override
+    int getNumPrograms() const override
     {
         CFArrayRef presets = factoryPresets();
         const int n = presets != nullptr ? (int) CFArrayGetCount (presets) : 0;
         if (presets != nullptr) CFRelease (presets);
         return n;
     }
-    int getCurrentProgram() override
+    int getCurrentProgram() const override
     {
         AUPreset now {};
         UInt32 size = sizeof (now);
@@ -694,7 +693,8 @@ public:
         }
         if (presets != nullptr) CFRelease (presets);
     }
-    const String getProgramName (int i) override
+    kf::String getProgramName (int i) const override { return own (programName (i)); }
+    String programName (int i) const
     {
         if (i == -1)
         {
@@ -720,19 +720,17 @@ public:
         }
         return found;
     }
-    void changeProgramName (int, const String&) override {}
-    void updateTrackProperties (const TrackProperties& t) override
-    {
-        if (! t.name.has_value()) return;
-        CFStringRef cf = t.name->toCFString();
-        AudioUnitSetProperty (unit, kAudioUnitProperty_ContextName, kAudioUnitScope_Global, 0, &cf, sizeof (cf));
-        CFRelease (cf);
-    }
 
     //==========================================================================
     // The state as JUCE's hosting keeps it: the unit's ClassInfo, as a binary property list.
-    void getStateInformation (MemoryBlock& out) override { getCurrentProgramStateInformation (out); }
-    void getCurrentProgramStateInformation (MemoryBlock& out) override
+    std::vector<std::uint8_t> getState() const override
+    {
+        MemoryBlock out;
+        stateInto (out);
+        const auto* bytes = static_cast<const std::uint8_t*> (out.getData());
+        return { bytes, bytes + out.getSize() };
+    }
+    void stateInto (MemoryBlock& out) const
     {
         CFPropertyListRef list = nullptr;
         UInt32 size = sizeof (list);
@@ -747,10 +745,9 @@ public:
         CFRelease (stream);
         if (list != nullptr) CFRelease (list);
     }
-    void setStateInformation (const void* data, int size) override { setCurrentProgramStateInformation (data, size); }
-    void setCurrentProgramStateInformation (const void* data, int size) override
+    void setState (const std::uint8_t* data, std::size_t size) override
     {
-        CFReadStreamRef stream = CFReadStreamCreateWithBytesNoCopy (kCFAllocatorDefault, (const UInt8*) data, size, kCFAllocatorNull);
+        CFReadStreamRef stream = CFReadStreamCreateWithBytesNoCopy (kCFAllocatorDefault, (const UInt8*) data, (CFIndex) size, kCFAllocatorNull);
         CFReadStreamOpen (stream);
         CFPropertyListFormat format = kCFPropertyListBinaryFormat_v1_0;
         CFPropertyListRef list = CFPropertyListCreateWithStream (kCFAllocatorDefault, stream, 0, kCFPropertyListImmutable, &format, nullptr);
@@ -763,10 +760,10 @@ public:
 
     //==========================================================================
     // Its parameters, in its own groups (clumps), in the order JUCE's hosting gives them.
-    void refreshParameterList() override
+    void refreshParameterList()
     {
         byId.clear();
-        AudioProcessorParameterGroup tree;
+        kf::plugins::ParameterGroup tree;
         if (unit != nullptr)
         {
             UInt32 size = 0;
@@ -775,7 +772,7 @@ public:
             if (! haveParameters) return;
             std::vector<UInt32> ids (size / sizeof (int), 0);
             AudioUnitGetProperty (unit, kAudioUnitProperty_ParameterList, kAudioUnitScope_Global, 0, ids.data(), &size);
-            std::map<UInt32, AudioProcessorParameterGroup*> groups;
+            std::map<UInt32, kf::plugins::ParameterGroup*> groups;
             for (auto id : ids)
             {
                 AudioUnitParameterInfo info {};
@@ -784,26 +781,25 @@ public:
                 const bool discrete = info.unit == kAudioUnitParameterUnit_Indexed || info.unit == kAudioUnitParameterUnit_Boolean;
                 auto p = std::make_unique<Parameter> (*this, id, nameOf (info), info.minValue, info.maxValue, info.defaultValue,
                                                       (info.flags & kAudioUnitParameterFlag_NonRealTime) == 0, discrete,
-                                                      discrete ? (int) (info.maxValue - info.minValue + 1.0f) : AudioProcessor::getDefaultNumParameterSteps(),
+                                                      discrete ? (int) (info.maxValue - info.minValue + 1.0f) : kf::audio::Parameter::defaultNumSteps(),
                                                       info.unit == kAudioUnitParameterUnit_Boolean, labelOf (info),
                                                       (info.flags & kAudioUnitParameterFlag_ValuesHaveStrings) != 0);
                 byId.emplace (id, p.get());
                 if ((info.flags & kAudioUnitParameterFlag_HasClump) != 0)
                 {
-                    if (auto g = groups.find (info.clumpID); g != groups.end()) g->second->addChild (std::move (p));
+                    if (auto g = groups.find (info.clumpID); g != groups.end()) g->second->add (std::move (p));
                     else
                     {
-                        auto group = std::make_unique<AudioProcessorParameterGroup> (String (info.clumpID), clumpName (info.clumpID), String());
-                        group->addChild (std::move (p));
-                        groups[info.clumpID] = group.get();
-                        tree.addChild (std::move (group));
+                        auto& group = tree.addGroup (own (String (info.clumpID)), own (clumpName (info.clumpID)), {});
+                        group.add (std::move (p));
+                        groups[info.clumpID] = &group;
                     }
                 }
-                else tree.addChild (std::move (p));
+                else tree.add (std::move (p));
                 release (info);
             }
         }
-        setHostedParameterTree (std::move (tree));
+        setParameterTree (std::move (tree));
         UInt32 size = 0;
         Boolean writable = false;
         hasBypass = AudioUnitGetPropertyInfo (unit, kAudioUnitProperty_BypassEffect, kAudioUnitScope_Global, 0, &size, &writable) == noErr
@@ -811,9 +807,10 @@ public:
         bypass = std::make_unique<Bypass> (*this);
     }
 
-    bool hasEditor() const override { return true; }
-    AudioProcessorEditor* createEditor() override;
+    bool hasWindow() const override { return true; }
     AudioUnit handle() const { return unit; }
+    // Whoever holds it for JUCE's graph (its window is that one's editor), set by create.
+    juce::AudioProcessor* holder = nullptr;
 
     CriticalSection lock;
     AudioUnit unit = nullptr;
@@ -827,12 +824,15 @@ private:
     bool wantsMidi = false, makesMidi = false, wasPlaying = false, prepared = false, v3 = false, midiEffect = false;
     bool haveParameters = false, lastWasBypassed = false;
     std::map<UInt32, Parameter*> byId;
+    Layout busLayout;                                   // its buses as it gives them, all on at first (as JUCE's hosting)
+    std::array<std::vector<AudioChannelSet>, 2> atFirst; // each bus's own layout, as the unit first said
     std::unique_ptr<Bypass> bypass;
     Array<Array<AudioChannelSet>> supportedIn, supportedOut;
     std::vector<AUChannelInfo> channelInfos;
     ChannelOrder inOrder, outOrder;
     AudioTimeStamp stamp {};
     juce::AudioBuffer<float> input;
+    int inputSamples = 0;
     int preparedChannels = 0, preparedSamples = 0;
     SpinLock midiLock;
     MidiBuffer incoming;
@@ -859,19 +859,47 @@ private:
         unit = nullptr;
     }
 
-    static BusesProperties busesOf (AudioComponentInstance u)
+    // Its buses, as JUCE's hosting lays them out: the first each way its main one, all on.
+    void busesOf (AudioComponentInstance u)
     {
-        BusesProperties props;
+        busLayout.inputs = busLayout.outputs = 0;
+        std::vector<int> on[2];
         for (const bool in : { true, false })
             for (UInt32 i = 0, n = elementCount (u, in ? kAudioUnitScope_Input : kAudioUnitScope_Output); i < n; ++i)
             {
                 String busName;
                 AudioChannelSet layout;
                 busOf (u, in, i, busName, layout);
-                props.addBus (in, busName, layout, true);
+                atFirst[in ? 0 : 1].push_back (layout);
+                on[in ? 0 : 1].push_back (layout.size());
+                if (i == 0)
+                {
+                    (in ? busLayout.inputs : busLayout.outputs) = layout.size();
+                    (in ? busLayout.inputName : busLayout.outputName) = own (busName);
+                }
+                else (in ? busLayout.moreInputs : busLayout.moreOutputs).push_back ({ own (busName), layout.size(), true });
             }
-        return props;
+        setBuses (on[0], on[1]);
     }
+
+    int busCount (bool in) const noexcept { return (int) atFirst[in ? 0 : 1].size(); }
+    int totalChannels (bool in) const noexcept { int n = 0; for (auto c : in ? inputBuses() : outputBuses()) n += c; return n; }
+    // A bus's layout for so many channels: its own, if that many; else the usual one for that many.
+    AudioChannelSet setFor (bool in, int bus, int channels) const
+    {
+        if (channels <= 0) return AudioChannelSet::disabled();
+        const auto& first = atFirst[in ? 0 : 1];
+        if (bus < (int) first.size() && first[(size_t) bus].size() == channels) return first[(size_t) bus];
+        return AudioChannelSet::canonicalChannelSet (channels);
+    }
+    AudioProcessor::BusesLayout layoutOf (const std::vector<int>& in, const std::vector<int>& out) const
+    {
+        AudioProcessor::BusesLayout l;
+        for (int b = 0; b < busCount (true); ++b) l.inputBuses.add (setFor (true, b, b < (int) in.size() ? in[(size_t) b] : 0));
+        for (int b = 0; b < busCount (false); ++b) l.outputBuses.add (setFor (false, b, b < (int) out.size() ? out[(size_t) b] : 0));
+        return l;
+    }
+    AudioProcessor::BusesLayout currentLayout() const { return layoutOf (inputBuses(), outputBuses()); }
 
     bool countWritable (bool in) const noexcept
     {
@@ -882,7 +910,6 @@ private:
             && writable != 0 && size == sizeof (UInt32);
     }
 
-    void numBusesChanged() override { layoutsSupported(); }
 
     void layoutsSupported()
     {
@@ -932,13 +959,13 @@ private:
     }
 
     // Kalibre's layout given to the unit: its bus count, each bus's channels, and its layout once it's set up.
-    bool syncLayouts (const BusesLayout& layouts, bool initialised, bool& changed) const
+    bool syncLayouts (const AudioProcessor::BusesLayout& layouts, bool initialised, bool& changed) const
     {
         changed = false;
         for (const auto scope : { kAudioUnitScope_Input, kAudioUnitScope_Output })
         {
             const bool in = scope == kAudioUnitScope_Input;
-            const auto count = (UInt32) getBusCount (in);
+            const auto count = (UInt32) busCount (in);
             if (elementCount (unit, scope) != count && countWritable (in))
             {
                 changed = true;
@@ -983,8 +1010,8 @@ private:
 
     void resetBuses()
     {
-        for (int i = 0; i < getBusCount (true); ++i) AudioUnitReset (unit, kAudioUnitScope_Input, (UInt32) i);
-        for (int i = 0; i < getBusCount (false); ++i) AudioUnitReset (unit, kAudioUnitScope_Output, (UInt32) i);
+        for (int i = 0; i < busCount (true); ++i) AudioUnitReset (unit, kAudioUnitScope_Input, (UInt32) i);
+        for (int i = 0; i < busCount (false); ++i) AudioUnitReset (unit, kAudioUnitScope_Output, (UInt32) i);
     }
 
     void updateLatency()
@@ -998,13 +1025,13 @@ private:
     //==========================================================================
     // A block, as JUCE's hosting plays it: Kalibre's input kept for the unit to
     // pull, the unit rendering into Kalibre's buffer in place, its MIDI sent as it comes.
-    void process (juce::AudioBuffer<float>& buffer, MidiBuffer& midi, bool bypassed)
+    void process (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi, bool bypassed)
     {
         auto* head = getPlayHead();
-        const auto position = head != nullptr ? head->getPosition() : nullopt;
-        if (const auto ns = position.hasValue() ? position->getHostTimeNs() : nullopt)
+        const auto position = head != nullptr ? head->getPosition() : std::optional<kf::audio::Position>();
+        if (position && position->hostTimeNs)
         {
-            stamp.mHostTime = *ns;
+            stamp.mHostTime = *position->hostTimeNs;
             stamp.mFlags |= kAudioTimeStampHostTimeValid;
         }
         else
@@ -1012,32 +1039,31 @@ private:
             stamp.mHostTime = 0;
             stamp.mFlags &= ~kAudioTimeStampHostTimeValid;
         }
-        input.makeCopyOf (buffer, true);
         const auto n = buffer.getNumSamples();
+        // Kalibre's input kept for the unit to pull (room made when it was set up).
+        for (int c = 0; c < input.getNumChannels(); ++c)
+            if (c < buffer.getNumChannels() && n <= input.getNumSamples()) input.copyFrom (c, 0, buffer.getReadPointer (c), n);
+            else input.clear (c, 0, input.getNumSamples());
+        inputSamples = n;
         if (hasBypass)
         {
             if (bypassed && bypass != nullptr) { if (bypass->getValue() == 0.0f || ! lastWasBypassed) bypass->setValue (1.0f); }
             else if (lastWasBypassed && bypass != nullptr) bypass->setValue (0.0f);
             lastWasBypassed = bypassed;
         }
-        else if (bypassed)
-        {
-            AudioProcessor::processBlockBypassed (buffer, midi);
-            return;
-        }
         if (prepared)
         {
-            for (int i = 0; i < getBusCount (false) && i < (int) outputs.size(); ++i)
+            for (int i = 0; i < busCount (false) && i < (int) outputs.size(); ++i)
             {
                 auto& list = *outputs[(size_t) i].list();
-                const auto* bus = getBus (false, i);
-                const int channels = bus != nullptr ? bus->getNumberOfChannels() : 0;
+                const int channels = busChannels (false, i);
+                const int first = busChannel (false, i);
                 for (int c = 0; c < channels; ++c)
                 {
                     const auto at = outOrder.unitChannel ((size_t) i, (size_t) c);
                     list.mBuffers[at].mNumberChannels = 1;
                     list.mBuffers[at].mDataByteSize = (UInt32) ((size_t) n * sizeof (float));
-                    list.mBuffers[at].mData = buffer.getWritePointer (bus->getChannelIndexInProcessBlockBuffer (c));
+                    list.mBuffers[at].mData = buffer.getWritePointer (first + c);
                 }
             }
             if (wantsMidi)
@@ -1050,7 +1076,7 @@ private:
                 }
                 midi.clear();
             }
-            for (int i = 0; i < getBusCount (false) && i < (int) outputs.size(); ++i)
+            for (int i = 0; i < busCount (false) && i < (int) outputs.size(); ++i)
             {
                 AudioUnitRenderActionFlags flags = 0;
                 AudioUnitRender (unit, &flags, &stamp, (UInt32) i, (UInt32) n, outputs[(size_t) i].list());
@@ -1058,23 +1084,26 @@ private:
             stamp.mSampleTime += n;
         }
         else
-            for (int i = getTotalNumOutputChannels(); --i >= 0;) buffer.clear (i, 0, n);
+            for (int i = jmin (totalChannels (false), buffer.getNumChannels()); --i >= 0;) buffer.clear (i, 0, n);
         if (makesMidi)
         {
             const SpinLock::ScopedLockType sl (midiLock);
-            midi.swapWith (incoming);
+            midi.clear();
+            for (const auto m : incoming) midi.addEvent (m.data, m.numBytes, m.samplePosition);
             incoming.clear();
         }
     }
 
     OSStatus pullInput (UInt32 bus, UInt32 frames, AudioBufferList* io)
     {
-        if (input.getNumChannels() <= 0 || input.getNumSamples() != (int) frames) return noErr;
-        const auto buffer = (int) bus < getBusCount (true) ? getBusBuffer (input, true, (int) bus) : juce::AudioBuffer<float>();
-        for (int c = 0; c < buffer.getNumChannels(); ++c)
+        if (input.getNumChannels() <= 0 || inputSamples != (int) frames) return noErr;
+        // Its bus's channels in Kalibre's input, as JUCE's getBusBuffer gives them.
+        const int channels = (int) bus < busCount (true) ? busChannels (true, (int) bus) : 0;
+        const int first = (int) bus < busCount (true) ? busChannel (true, (int) bus) : 0;
+        for (int c = 0; c < channels; ++c)
         {
             const auto at = (int) inOrder.unitChannel (bus, (size_t) c);
-            if (at < buffer.getNumChannels()) std::memcpy (io->mBuffers[at].mData, buffer.getReadPointer (c), sizeof (float) * frames);
+            if (at < channels && first + c < input.getNumChannels()) std::memcpy (io->mBuffers[at].mData, input.getReadPointer (first + c), sizeof (float) * frames);
             else zeromem (io->mBuffers[at].mData, sizeof (float) * frames);
         }
         return noErr;
@@ -1094,11 +1123,9 @@ private:
     }
 
     // Where the song is, as JUCE's hosting answers the unit.
-    template <class R>
-    R fromHead (R (AudioPlayHead::PositionInfo::*member)() const) const
+    std::optional<kf::audio::Position> where() const
     {
-        if (auto* h = getPlayHead())
-            if (const auto pos = h->getPosition()) return ((*pos).*member)();
+        if (auto* h = getPlayHead()) return h->getPosition();
         return {};
     }
     template <class A, class B> static void put (A* p, B v) noexcept { if (p != nullptr) *p = v; }
@@ -1113,30 +1140,31 @@ private:
     }
     static OSStatus beatAndTempo (void* self, Float64* beat, Float64* tempo)
     {
-        auto& me = *static_cast<Instance*> (self);
-        put (beat, me.fromHead (&AudioPlayHead::PositionInfo::getPpqPosition).orFallback (0));
-        put (tempo, me.fromHead (&AudioPlayHead::PositionInfo::getBpm).orFallback (120.0));
+        const auto pos = static_cast<Instance*> (self)->where();
+        put (beat, pos && pos->ppq ? *pos->ppq : 0.0);
+        put (tempo, pos && pos->bpm ? *pos->bpm : 120.0);
         return noErr;
     }
     static OSStatus musicalTime (void* self, UInt32* toNextBeat, Float32* numerator, UInt32* denominator, Float64* downBeat)
     {
-        auto& me = *static_cast<Instance*> (self);
+        const auto pos = static_cast<Instance*> (self)->where();
         put (toNextBeat, (UInt32) 0);
-        put (downBeat, me.fromHead (&AudioPlayHead::PositionInfo::getPpqPositionOfLastBarStart).orFallback (0.0));
-        const auto sig = me.fromHead (&AudioPlayHead::PositionInfo::getTimeSignature).orFallback (AudioPlayHead::TimeSignature {});
-        put (numerator, (Float32) sig.numerator);
-        put (denominator, (UInt32) sig.denominator);
+        put (downBeat, pos && pos->barStartPpq ? *pos->barStartPpq : 0.0);
+        const auto metre = pos && pos->metre ? *pos->metre : kf::audio::Position::Metre {};
+        put (numerator, (Float32) metre.numerator);
+        put (denominator, (UInt32) metre.denominator);
         return noErr;
     }
     static OSStatus transport (void* self, Boolean* playing, Boolean* changed, Float64* sample, Boolean* cycling, Float64* cycleStart, Float64* cycleEnd)
     {
         auto& me = *static_cast<Instance*> (self);
-        const auto now = me.fromHead (&AudioPlayHead::PositionInfo::getIsPlaying);
+        const auto pos = me.where();
+        const bool now = pos && pos->playing;
         put (playing, now);
         put (changed, std::exchange (me.wasPlaying, now) != now);
-        put (sample, (double) me.fromHead (&AudioPlayHead::PositionInfo::getTimeInSamples).orFallback (0));
-        put (cycling, me.fromHead (&AudioPlayHead::PositionInfo::getIsLooping));
-        const auto loop = me.fromHead (&AudioPlayHead::PositionInfo::getLoopPoints).orFallback (AudioPlayHead::LoopPoints {});
+        put (sample, (double) (pos && pos->samples ? *pos->samples : 0));
+        put (cycling, pos && pos->looping);
+        const auto loop = pos && pos->loop ? *pos->loop : kf::audio::Position::Loop {};
         put (cycleStart, loop.ppqStart);
         put (cycleEnd, loop.ppqEnd);
         return noErr;
@@ -1213,15 +1241,14 @@ private:
                         AudioUnitParameterInfo info {};
                         UInt32 size = sizeof (info);
                         if (AudioUnitGetProperty (unit, kAudioUnitProperty_ParameterInfo, kAudioUnitScope_Global, id, &info, &size) != noErr) continue;
-                        p->name = nameOf (info);
-                        p->label = labelOf (info);
+                        p->retitle (nameOf (info), labelOf (info));
                         release (info);
                     }
-                    updateHostDisplay (ChangeDetails().withParameterInfoChanged (true));
+                    tellStateChanged (Changed::parameterNames);
                     break;
                 case kAudioUnitProperty_PresentPreset:
                     allParametersChanged();
-                    updateHostDisplay (ChangeDetails().withProgramChanged (true));
+                    tellStateChanged (Changed::all);
                     break;
                 case kAudioUnitProperty_Latency: updateLatency(); break;
                 case kAudioUnitProperty_BypassEffect:
@@ -1298,7 +1325,8 @@ private:
 class Window final : public AudioProcessorEditor
 {
 public:
-    Window (Instance& p, bool generic) : AudioProcessorEditor (&p), plugin (p)
+    // Its holder's editor (the processor JUCE's graph knows).
+    Window (juce::AudioProcessor& heldBy, Instance& p, bool generic) : AudioProcessorEditor (&heldBy), plugin (p)
     {
         addAndMakeVisible (holder);
         setOpaque (true);
@@ -1313,7 +1341,7 @@ public:
             holder.setVisible (false);
             removeChildComponent (&holder);
             holder.setView (nil);
-            plugin.editorBeingDeleted (this);
+            processor.editorBeingDeleted (this);
         }
     }
     bool valid() const { return holder.getView() != nil || waiting; }
@@ -1391,10 +1419,11 @@ private:
     }
 };
 
-AudioProcessorEditor* Instance::createEditor()
+// Its window, made for whoever holds it (registered with OwnProcessor by create).
+AudioProcessorEditor* makeWindow (OwnProcessor& holder, Instance& plugin)
 {
-    std::unique_ptr<Window> w (new Window (*this, false));
-    if (! w->valid()) w.reset (new Window (*this, true));   // Apple's generic view, as JUCE's hosting falls back to
+    std::unique_ptr<Window> w (new Window (holder, plugin, false));
+    if (! w->valid()) w.reset (new Window (holder, plugin, true));   // Apple's generic view, as JUCE's hosting falls back to
     return w.release();
 }
 
@@ -1450,10 +1479,16 @@ std::unique_ptr<AudioPluginInstance> create (const PluginDescription& d, double 
         error = d.name + ": Unable to initialise the AudioUnit plug-in";
         return nullptr;
     }
-    return p;
+    static const bool registered = [] { OwnProcessor::setPanel<Instance> (makeWindow); return true; }();
+    (void) registered;
+    auto* instance = p.get();
+    auto held = std::make_unique<OwnProcessor> (std::move (p));
+    instance->holder = held.get();
+    held->setRateAndBufferSizeDetails (rate, block);
+    return held;
 }
 
-bool isOwn (const AudioPluginInstance& p) { return dynamic_cast<const Instance*> (&p) != nullptr; }
+bool isOwn (const AudioPluginInstance& p) { return kfOf<Instance> (const_cast<AudioPluginInstance*> (&p)) != nullptr; }
 bool chosen() { return choice().load(); }
 void choose (bool own) { choice() = own; }
 

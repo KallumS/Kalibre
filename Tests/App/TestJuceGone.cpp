@@ -1976,3 +1976,45 @@ TEST ("stage 6 (0199, layer 4): the plug-in manager scans with Kalibre's own VST
         }
     CHECK_EQ (apart, 0);
 }
+
+#include "OwnProcessor.h"
+#include "Plugin.h"
+
+TEST ("stage 6 (0199, layer 4): Kalibre's own VST3 and AU hosting makes Kalibre's own plug-ins (kf::plugins::Plugin), held for the graph as the built-in devices are")
+{
+    std::vector<std::pair<juce::PluginDescription, bool>> made;
+   #ifdef KALIBRE_TEST_VST3
+    {
+        juce::VST3PluginFormat format;
+        juce::OwnedArray<juce::PluginDescription> found;
+        format.findAllTypesForFile (found, KALIBRE_TEST_VST3);
+        CHECK (! found.isEmpty());
+        if (! found.isEmpty()) made.push_back ({ *found[0], true });
+    }
+   #endif
+   #ifdef KALIBRE_TEST_AU
+    {
+        juce::PluginDescription d;
+        juce::String error;
+        if (kal::au::registerFile (juce::File (KALIBRE_TEST_AU), d, error)) made.push_back ({ d, false });
+    }
+   #endif
+    CHECK (! made.empty());
+    for (auto& [d, isVst3] : made)
+    {
+        juce::String error;
+        auto p = isVst3 ? kal::vst3::create (d, 48000.0, 256, error) : kal::au::create (d, 48000.0, 256, error);
+        CHECK (p != nullptr);
+        if (p == nullptr) continue;
+        auto* own = kal::kfOf<kf::plugins::Plugin> (p.get());
+        std::printf ("  %s: %s\n", d.pluginFormatName.toRawUTF8(), own != nullptr ? "Kalibre's own plug-in" : "JUCE's plug-in type");
+        CHECK (own != nullptr);
+        CHECK ((isVst3 ? kal::vst3::isOwn (*p) : kal::au::isOwn (*p)));
+        if (own == nullptr) continue;
+        // Described as the plug-in list knows it, and its knobs the same ones JUCE's type shows.
+        juce::PluginDescription said;
+        p->fillInPluginDescription (said);
+        CHECK_EQ (said.createIdentifierString(), d.createIdentifierString());
+        CHECK_EQ ((int) own->getParameters().size(), p->getParameters().size());
+    }
+}

@@ -135,7 +135,8 @@ public:
 
     const String& getParameterID() const noexcept { return paramID; }
     int getVersionHint() const noexcept { return version; }
-    String getName (int maximumLength) const { return maximumLength > 0 ? name.substring (0, maximumLength) : name; }
+    // Cut to the length asked for (a hosted plug-in's may give its whole name, as JUCE's hosting does).
+    virtual String getName (int maximumLength) const { return maximumLength > 0 ? name.substring (0, maximumLength) : name; }
     const String& getName() const noexcept { return name; }
     const String& getLabel() const noexcept { return attributes.label; }
     bool isAutomatable() const noexcept { return attributes.automatable; }
@@ -143,7 +144,7 @@ public:
     bool isOrientationInverted() const noexcept { return attributes.inverted; }
     String getCurrentValueAsText() const { return getText (getValue(), 1024); }
     // Each step's words, for a discrete one (JUCE's getAllValueStrings).
-    std::vector<String> getAllValueStrings() const;
+    virtual std::vector<String> getAllValueStrings() const;
 
     // Its place in its processor's list, set once when it's added.
     int getParameterIndex() const noexcept { return index; }
@@ -160,6 +161,10 @@ public:
     void setOwner (Listener* l) noexcept { owner = l; }
 
     static constexpr int defaultNumSteps() noexcept { return 0x7fffffff; }
+
+protected:
+    // A plug-in's own renamed (a VST3's titles changed): on the message thread.
+    void setNameAndLabel (String newName, String newLabel) { name = std::move (newName); attributes.label = std::move (newLabel); }
 
 private:
     String paramID;
