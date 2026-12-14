@@ -1826,24 +1826,27 @@ void Arrange::mouseDrag (const kf::ui::Mouse& mouse)
                     repaint();
                     onClipDraggedOut (id);
                 }
-                else if (auto* dnd = DragAndDropContainer::findParentDragContainerFor (uikf::componentOf (*this)))
+                else if (auto* carrier = peer())
                 {
+                    // Its name on a chip, carried by whatever carries the arrangement (JUCE's drag, or Kalibre's own window's).
                     const kf::String name (clip->name.empty() ? (c.project.track (dragTrack) ? c.project.track (dragTrack)->name : std::string()) : clip->name);
                     const int w = theme::px (160), h = theme::px (24);
-                    Image chip (Image::ARGB, w, h, true);
+                    auto chip = std::make_shared<kf::draw::List>();
                     {
-                        Graphics g (chip);
+                        Pen g (*chip);
                         g.setColour (theme::control);
-                        g.fillRoundedRectangle (chip.getBounds().toFloat().reduced (1.0f), 4.0f);
+                        g.fillRoundedRectangle (juce::Rectangle<float> (0, 0, (float) w, (float) h).reduced (1.0f), 4.0f);
                         g.setColour (theme::ink);
                         g.setFont (theme::font (theme::smallPoints, true));
-                        g.drawFittedText (toJuce (name), chip.getBounds().reduced (theme::px (6), 0), kf::draw::centredLeft, 1);
+                        g.drawFittedText (toJuce (name), juce::Rectangle<int> (0, 0, w, h).reduced (theme::px (6), 0), kf::draw::centredLeft, 1);
                     }
                     const Id id = dragClip;
                     drag = Drag::None;
                     dragClip = 0;
                     repaint();
-                    dnd->startDragging ("clip:" + juce::String ((int64) id), uikf::componentOf (*this), ScaledImage (chip), false);
+                    // Held where it was pressed, kept on the chip (JUCE's getConstrainedPoint).
+                    const kf::draw::Point offset { -std::clamp ((float) e.getMouseDownX(), 0.0f, (float) w), -std::clamp ((float) e.getMouseDownY(), 0.0f, (float) h) };
+                    carrier->startDragOf ("clip:" + kf::String ((int64_t) id), chip, { (float) w, (float) h }, offset);
                 }
                 break;
             }

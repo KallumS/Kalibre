@@ -3277,3 +3277,54 @@ TEST ("ui (0197, layer 7): JUCE's part in a window of Kalibre's own (a plug-in's
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+#include "ToolPicker.h"
+
+TEST ("ui (0197, layer 7): in a window of Kalibre's own a view knows its place on the screen (a menu shows beside it there), and a click on it while the toolbox is open closes the toolbox, as on JUCE's")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        struct Box : public kf::ui::View
+        {
+            Box() { add (button); }
+            ~Box() override { remove (button); }
+            void resized() override { button.setBounds (kf::draw::Rect { 30, 40, 80, 24 }); }
+            kf::ui::View button;
+        };
+        juceWindowsOn (false);
+        SettingsWindow w ("Placed", std::make_unique<Box>(), 400, 300);
+        auto& box = static_cast<Box&> (w.content());
+        w.setVisible (true);
+        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        const auto area = uikf::screenArea (box.button);
+        CHECK (area.has_value());
+        if (area)
+        {
+            const auto origin = w.getScreenBounds().getPosition();
+            CHECK (std::abs (area->getX() - (origin.x + 30)) <= 1);
+            CHECK (std::abs (area->getY() - (origin.y + 40)) <= 1);
+            CHECK_EQ (area->getWidth(), 80);
+            CHECK_EQ (area->getHeight(), 24);
+        }
+        auto* own = w.ownWindow();
+        if (own == nullptr) { CHECK (SettingsWindow::juceWindows()); w.setVisible (false); return; }
+        CHECK (kf::ui::Window::holding (box.button) == own);
+        // The toolbox open (JUCE's small modal window): a press in Kalibre's own window closes it, and isn't the window's.
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        ToolBox::show (c, tools::Area::Arrange, w.getScreenBounds().getCentre());
+        CHECK (Component::getCurrentlyModalComponent() != nullptr);
+        own->mouseDown ({ 50, 50 }, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 1.0);
+        own->mouseUp ({ 50, 50 }, {}, 1.1);
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK (Component::getCurrentlyModalComponent() == nullptr);
+        bool boxLeft = false;
+        for (int i = 0; i < Desktop::getInstance().getNumComponents(); ++i)
+            if (uikf::viewIn<ToolBox> (Desktop::getInstance().getComponent (i)) != nullptr) boxLeft = true;
+        CHECK (! boxLeft);
+        w.setVisible (false);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}

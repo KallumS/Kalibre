@@ -224,6 +224,7 @@ private:
     void typingChanged() override;
     void endComposing() override;
     void startDrag (const kf::String&, const std::vector<const kf::ui::View*>&, kf::draw::Point grabbedAt) override;
+    void startDragOf (const kf::String&, std::shared_ptr<const kf::draw::List>, kf::draw::Point size, kf::draw::Point offset) override;
     std::unique_ptr<juce::VBlankAttachment> vblank;
     // A box typed into over it (a slider's value, a track's name): Kalibre's own (layer 5).
     struct TypingBox;
@@ -368,6 +369,9 @@ private:
 // The JUCE Component on screen for a view (its carrier), for what still needs
 // one: a menu shown beside it, a call-out. nullptr if it isn't on screen.
 juce::Component* componentOf (const kf::ui::View&);
+// Where a view is on the screen, whatever carries it (JUCE's Component or a
+// window of Kalibre's own, 0197 layer 7); none if it isn't on the screen.
+std::optional<juce::Rectangle<int>> screenArea (const kf::ui::View&);
 
 // The view a JUCE Component carries, if it's one of this kind (tests: Kalibre's
 // own button among a window's children, where JUCE's Button was).

@@ -160,6 +160,11 @@ struct Window::Carrier : Peer
     void typingChanged() override { if (window.system != nullptr && window.focus == &view) window.system->typingChanged(); }
     void endComposing() override { if (window.system != nullptr && window.focus == &view) window.system->endComposing(); }
 
+    void startDragOf (const String& description, std::shared_ptr<const draw::List> picture, draw::Point size, draw::Point offset) override
+    {
+        window.startDrag (description, view, std::move (picture), { 0, 0, size.x, size.y }, offset, 1.0f);
+    }
+
     // A list's rows dragged (JUCE's ListBox's way): their picture see-through
     // (60%), held where the pointer grabbed them.
     void startDrag (const String& description, const std::vector<const View*>& pictured, draw::Point grabbedAt) override
@@ -235,15 +240,45 @@ struct Window::TipTimer : kf::Timer
     Window& window;
 };
 
+namespace
+{
+std::vector<Window*>& allWindows() { static std::vector<Window*> all; return all; }   // the message thread's
+Window::Gate& gate() { static Window::Gate g; return g; }
+std::function<void()>& inputWatch() { static std::function<void()> w; return w; }
+bool heldBack() { return gate().held && gate().held(); }
+void watched() { if (inputWatch()) inputWatch()(); }
+} // namespace
+
+void Window::setGate (Gate g) { gate() = std::move (g); }
+void Window::setInputWatch (std::function<void()> w) { inputWatch() = std::move (w); }
+
+Window* Window::holding (const View& v)
+{
+    const View* top = &v;
+    while (top->parent() != nullptr) top = top->parent();
+    for (auto* w : allWindows())
+        if (top == &w->root || top == w->overlay.get()) return w->carriers.count (&v) != 0 ? w : nullptr;
+    return nullptr;
+}
+
+draw::Rect Window::screenAreaOf (const View& v) const
+{
+    const auto o = system != nullptr ? system->screenOrigin() : draw::Point {};
+    const auto a = areaOf (v);
+    return { o.x + a.x, o.y + a.y, a.w, a.h };
+}
+
 Window::Window (View& content) : root (content)
 {
     overlay = std::make_unique<Overlay>();
     attach (root);
     attach (*overlay);
+    allWindows().push_back (this);
 }
 
 Window::~Window()
 {
+    allWindows().erase (std::remove (allWindows().begin(), allWindows().end(), this), allWindows().end());
     tipTimer.reset();
     if (drag != nullptr) { overlay->remove (*drag->picture); drag.reset(); }
     *alive = false;
@@ -589,7 +624,9 @@ void Window::pointerTo (draw::Point p, Modifiers mods, double time, bool force)
 void Window::mouseMove (draw::Point p, Modifiers mods, double time)
 {
     noteModifiers (mods);
+    watched();
     buttons = mods.withOnlyButtons();
+    if (held == nullptr && heldBack()) { last = p; lastTime = time; return; }   // JUCE's: not to views blocked by what's modal
     pointerTo (p, mods, time, false);
 }
 
@@ -609,6 +646,15 @@ void Window::fakeMoveSoon()
 void Window::mouseDown (draw::Point p, Modifiers mods, double time)
 {
     noteModifiers (mods);
+    watched();
+    if (heldBack())
+    {
+        // JUCE's internalModalInputAttempt: the press goes to what's modal, not to the views.
+        last = p;
+        lastTime = time;
+        if (gate().attempted) gate().attempted();
+        return;
+    }
     modalAttempt (p);
     pointerTo (p, mods, time, false);   // moved there first, as JUCE's setButtons
     ++events;
@@ -646,6 +692,7 @@ void Window::mouseDown (draw::Point p, Modifiers mods, double time)
 void Window::mouseDrag (draw::Point p, Modifiers mods, double time)
 {
     noteModifiers (mods);
+    watched();
     if (held == nullptr || ! buttons.isAnyButtonDown()) { mouseMove (p, mods, time); return; }
     if (p == last) return;   // JUCE tells a drag only when it moved
     last = p;
@@ -662,6 +709,7 @@ void Window::mouseDrag (draw::Point p, Modifiers mods, double time)
 void Window::mouseUp (draw::Point p, Modifiers mods, double time)
 {
     noteModifiers (mods.withoutButtons());   // the button let go
+    if (held == nullptr && heldBack()) { buttons = {}; last = p; lastTime = time; return; }   // pressed while held back
     if (held == nullptr) pointerTo (p, mods, time, false);
     last = p;
     lastTime = time;
@@ -693,6 +741,8 @@ void Window::mouseLeft (double time)
 void Window::wheel (draw::Point p, const Wheel& w, Modifiers mods, double time)
 {
     noteModifiers (mods);
+    watched();
+    if (heldBack()) { if (gate().attempted) gate().attempted(); return; }
     // JUCE's handleWheel: the pointer moved there first; an inertial spin keeps
     // going to the view the fingers left.
     if (wheelTarget == nullptr || ! w.inertial)
@@ -714,6 +764,7 @@ void Window::wheel (draw::Point p, const Wheel& w, Modifiers mods, double time)
 
 void Window::magnify (draw::Point p, float scale, Modifiers mods, double time)
 {
+    if (heldBack()) { if (gate().attempted) gate().attempted(); return; }
     if (! buttons.isAnyButtonDown()) pointerTo (p, mods, time, false);
     fakeMoveSoon();
     if (auto* v = viewAt (p)) v->mouseMagnify (eventFor (*v, p, mods, time, 0, false), scale);
@@ -833,6 +884,8 @@ bool Window::key (const Key& k)
     noteModifiers (Modifiers (k.modifiers().flags | (modifiersNow().flags & Modifiers::allButtons)));
     // JUCE's DragImageComponent: Escape ends a drag, dropping nothing.
     if (drag != nullptr && k.code() == Key::escape) { endDrag (true); return true; }
+    // JUCE's handleKeyPress: a key in a window blocked by what's modal goes to that.
+    if (heldBack()) return gate().key ? gate().key (k) : true;
     for (auto* v = focus; v != nullptr; v = v->parent())
     {
         if (v->keyPressed (k)) return true;

@@ -495,6 +495,14 @@ for the music (0002). Only what makes it.
   windows; its test had failed since), now every `PluginWindow`; and on
   Linux a window of Kalibre's own said it was hidden until the X server
   had shown it (Build 794). JUCE's window side: 695 uses.
+- Layer 7, what the main window needs (14 December): a view's window and
+  place on the screen (`Window::holding`, `screenAreaOf`), menus beside
+  their buttons in Kalibre's own windows, the gate (while JUCE has
+  something modal open, Kalibre's own windows' presses and keys go to it,
+  as JUCE's did: a click on a settings window closes the toolbox), the top
+  bar's timer watching Kalibre's own windows, and the arrangement's clip
+  drag carried by whatever carries the arrangement. Core and app tests,
+  failing first.
 - Layer 2, the main window's frame (14 December), and with it layer 2
   done: `MainView`, a view of Kalibre's own holding the top bar, the
   transport, the arrangement, the lower zone and the browser, drawing and

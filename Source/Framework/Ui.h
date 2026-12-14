@@ -254,6 +254,12 @@ public:
     {
         (void) description; (void) pictured; (void) grabbedAt;
     }
+    // A drag carrying a picture drawn for it (`size` big: a clip's name on a
+    // chip), held `offset` from the pointer, as JUCE's startDragging with an image.
+    virtual void startDragOf (const String& description, std::shared_ptr<const draw::List> picture, draw::Point size, draw::Point offset)
+    {
+        (void) description; (void) picture; (void) size; (void) offset;
+    }
 };
 
 // Something dragged within Kalibre's windows (JUCE's DragAndDropTarget::SourceDetails):

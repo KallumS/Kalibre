@@ -306,6 +306,17 @@ Layer 2 gives the views their own kind (`kf::ui`):
   A label's box typed into shows over it and closes as JUCE's Label's
   editor. The system's half, `kf::ui::WindowSystem`, draws it and tells
   it of the mouse and keys; the core tests drive it with none.
+  For the main window's switch (layer 7): `Window::holding (view)` finds
+  the window of Kalibre's own a view is in (none if JUCE carries it) and
+  `screenAreaOf` its place on the screen there; `Window::setGate` holds
+  every window's press, wheel and keys back while the app has something
+  modal open (JUCE's modal components: a question, the toolbox, a menu),
+  telling it instead, as JUCE's `ComponentPeer` did, the pointer's moves
+  not told to the views meanwhile; `Window::setInputWatch` is told of
+  every move, press, drag and wheel (the top bar's timer, 0091). A view
+  can start a drag carrying a picture drawn for it (`Peer::startDragOf`,
+  the arrangement's clip on its chip, 0098), JUCE's `DragAndDropContainer`
+  carrying it while JUCE's window does.
 - `kf::ui::WindowsWindow` (layer 6, `Source/Framework/WindowWin.*`): Windows'
   half, a Win32 window kept as a bitmap Direct2D draws into
   (`kf::draw::D2DCanvas`), told of the mouse (left, right, middle and side
@@ -689,6 +700,16 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026: layer 7: what the main window needs of Kalibre's own
+  window: a view's window and place on the screen (`Window::holding`,
+  `screenAreaOf`; `uikf::screenArea`, so a menu shows beside its button in
+  any window), the gate (`Window::setGate`: while JUCE has something modal
+  open, a press, the wheel and keys in Kalibre's own windows go to it, as
+  in JUCE's; a click on a settings window closes the toolbox), the input
+  watch (`setInputWatch`: the top bar's timer counts Kalibre's own
+  windows) and a drag of a drawn picture (`Peer::startDragOf`: the
+  arrangement's clip chip, no longer JUCE's `DragAndDropContainer`
+  itself). Three core tests and an app test, failing first.
 - 14 December 2026: layer 2 done: the main window's frame is Kalibre's own
   view (`MainView`), carried by `MainComponent` (JUCE's, a
   `DragAndDropContainer`) until layer 7 (an app test, failing first; the

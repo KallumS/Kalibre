@@ -1,6 +1,7 @@
 #include "UiJuce.h"
 #include "OwnTypes.h"
 #include "Theme.h"
+#include "Window.h"
 
 #include <cstring>
 #include <map>
@@ -123,6 +124,17 @@ MouseWheelDetails toJuce (const kf::ui::Wheel& w)
 }
 
 Component* componentOf (const kf::ui::View& v) { return dynamic_cast<JuceView*> (v.peer()); }
+
+std::optional<Rectangle<int>> screenArea (const kf::ui::View& v)
+{
+    if (auto* comp = componentOf (v)) return comp->isShowing() ? std::optional (comp->getScreenBounds()) : std::nullopt;
+    if (auto* w = kf::ui::Window::holding (v))
+    {
+        const auto r = w->screenAreaOf (v);
+        return Rectangle<float> (r.x, r.y, r.w, r.h).toNearestInt();
+    }
+    return std::nullopt;
+}
 
 kf::ui::Wheel toKf (const MouseWheelDetails& w)
 {
@@ -696,6 +708,9 @@ void show (const kf::ui::Menu& menu, Component* beside, Answer answer)
 
 void show (const kf::ui::Menu& menu, const kf::ui::View* beside, Answer answer)
 {
+    // In a window of Kalibre's own (0197 layer 7): beside it on the screen, as there.
+    if (beside != nullptr && componentOf (*beside) == nullptr)
+        if (const auto area = screenArea (*beside)) { showAt (menu, *area, std::move (answer)); return; }
     show (menu, beside != nullptr ? componentOf (*beside) : nullptr, std::move (answer));
 }
 
@@ -931,6 +946,24 @@ void JuceView::startDrag (const kf::String& description, const std::vector<const
     }
     auto p = imageArea.getPosition() - Point<float> (grabbedAt.x, grabbedAt.y).toInt();
     dragContainer->startDragging (String::fromUTF8 (description.toRawUTF8()), this, ScaledImage (snapshot, additionalScale), true, &p);
+}
+
+// A drag carrying a picture drawn for it (a clip's chip, 0098), JUCE's way:
+// drawn into an image, held `offset` from the pointer.
+void JuceView::startDragOf (const kf::String& description, std::shared_ptr<const kf::draw::List> picture, kf::draw::Point size, kf::draw::Point offset)
+{
+    auto* dragContainer = DragAndDropContainer::findParentDragContainerFor (this);
+    if (dragContainer == nullptr || picture == nullptr) return;
+    const float scale = Component::getApproximateScaleFactorForComponent (this);
+    Image image (Image::ARGB, jmax (1, roundToInt (size.x * scale)), jmax (1, roundToInt (size.y * scale)), true);
+    {
+        Graphics g (image);
+        g.addTransform (AffineTransform::scale (scale));
+        JuceCanvas canvas (g);
+        picture->playTo (canvas);
+    }
+    Point<int> at (roundToInt (offset.x), roundToInt (offset.y));
+    dragContainer->startDragging (String::fromUTF8 (description.toRawUTF8()), this, ScaledImage (image, scale), false, &at);
 }
 
 // ---- Questions (layer 3) ----

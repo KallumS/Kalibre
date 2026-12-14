@@ -6,6 +6,7 @@
 #include "UiJuce.h"
 #include "PluginClip.h"
 #include "PluginWindow.h"
+#include "Window.h"
 #if JUCE_MAC
  #include "WindowMac.h"
 #elif JUCE_WINDOWS
@@ -429,6 +430,27 @@ LookAndFeel::LookAndFeel()
     {
         uikf::showAt (menu, juce::Rectangle<float> (area.x, area.y, area.w, area.h).getSmallestIntegerContainer(), std::move (answer));
     };
+    // While JUCE has something modal open (a question, the toolbox, a menu), a
+    // window of Kalibre's own gives it the press and the keys, as JUCE's own
+    // windows did (0197 layer 7): a click elsewhere closes the toolbox; the
+    // question's keys stay the question's.
+    kf::ui::Window::setGate ({
+        [] { return juce::Component::getCurrentlyModalComponent() != nullptr; },
+        []
+        {
+            if (auto* modal = juce::Component::getCurrentlyModalComponent())
+            {
+                juce::ModalComponentManager::getInstance()->bringModalComponentsToFront();
+                modal->inputAttemptWhenModal();
+            }
+        },
+        [] (const kf::ui::Key& k)
+        {
+            const auto key = uikf::toJuce (k);
+            for (auto* comp = juce::Component::getCurrentlyModalComponent(); comp != nullptr; comp = comp->getParentComponent())
+                if (comp->keyPressed (key)) return true;
+            return true;   // used either way: the windows it's held back from don't get it
+        } });
    #if JUCE_MAC
     kf::ui::MacWindow::setMenuShower (menus);
    #elif JUCE_WINDOWS

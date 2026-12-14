@@ -115,6 +115,28 @@ public:
     static draw::Point toWindow (const View&, draw::Point);
     static draw::Point fromWindow (const View&, draw::Point);
     draw::Rect areaOf (const View&) const;   // its bounds in the window
+    // The window carrying a view, if one of Kalibre's own does (nullptr if
+    // JUCE's does, or none); and the view's place on the screen there.
+    static Window* holding (const View&);
+    draw::Rect screenAreaOf (const View&) const;
+
+    // While the app has something open that takes all the input (JUCE's modal
+    // components: a question, the toolbox, a menu), a press, the wheel or a key
+    // in any window of Kalibre's own goes to it instead, as JUCE's
+    // ComponentPeer sends them (Component::internalModalInputAttempt): `held`
+    // says whether that's so now; `attempted` is told of a press or the wheel
+    // (the toolbox closes, a menu goes); `key` is given a key (true if used).
+    // The pointer's moves aren't told to the views meanwhile, as JUCE's.
+    struct Gate
+    {
+        std::function<bool()> held;
+        std::function<void()> attempted;
+        std::function<bool (const Key&)> key;
+    };
+    static void setGate (Gate);
+    // Told of every move, press, drag and wheel in any window of Kalibre's own,
+    // held back or not (JUCE's global mouse listeners: the top bar's timer, 0091).
+    static void setInputWatch (std::function<void()>);
     // The box typed into over a view, while there is one (startTyping).
     TextBox* typingBox() const;
     // Tab: the keys to the next view that wants them (or the one before).

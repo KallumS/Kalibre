@@ -698,3 +698,120 @@ TEST ("window (0197, layer 5): an editable label tells a screen reader it's a te
     name.setEditable (false, false);
     CHECK (name.role() == Role::label);
 }
+
+TEST ("window (0197, layer 7): a view knows the window of Kalibre's own it's in, and its place on the screen there; one JUCE carries, or none, isn't in one")
+{
+    std::vector<std::string> log;
+    struct Placed : Screen { draw::Point screenOrigin() const override { return { 300, 200 }; } };
+    Told root ("root", log), panel ("panel", log), button ("button", log), loose ("loose", log), looseChild ("looseChild", log);
+    root.add (panel);
+    panel.add (button);
+    panel.setBounds ({ 10, 20, 200, 100 });
+    button.setBounds ({ 5, 6, 40, 20 });
+    loose.add (looseChild);
+    CHECK (Window::holding (button) == nullptr);   // not shown yet
+    {
+        Window window (root);
+        window.setSize (400, 300);
+        Placed screen;
+        window.setSystem (&screen);
+        CHECK (Window::holding (button) == &window);
+        CHECK (Window::holding (root) == &window);
+        CHECK (Window::holding (looseChild) == nullptr);
+        const auto r = window.screenAreaOf (button);
+        CHECK_EQ (r.x, 315.0f);
+        CHECK_EQ (r.y, 226.0f);
+        CHECK_EQ (r.w, 40.0f);
+        CHECK_EQ (r.h, 20.0f);
+        panel.remove (button);
+        CHECK (Window::holding (button) == nullptr);   // taken out
+        panel.add (button);
+    }
+    CHECK (Window::holding (button) == nullptr);   // the window's gone
+}
+
+TEST ("window (0197, layer 7): while the app has something modal open, a press, the wheel and the keys go to it, not to the views, as JUCE's; every move is watched")
+{
+    std::vector<std::string> log;
+    Told root ("root", log), a ("a", log);
+    root.add (a);
+    a.setBounds ({ 0, 0, 100, 100 });
+    a.usesKeys = true;
+    Window window (root);
+    window.setSize (200, 200);
+    Screen screen;
+    window.setSystem (&screen);
+    bool modal = false;
+    int attempts = 0, watchedInput = 0;
+    std::vector<std::string> keysToModal;
+    Window::setGate ({ [&] { return modal; }, [&] { ++attempts; },
+                       [&] (const Key& k) { keysToModal.push_back (k.description().toStdString()); return true; } });
+    Window::setInputWatch ([&] { ++watchedInput; });
+
+    window.mouseDown ({ 10, 10 }, left, 1.0);
+    window.mouseUp ({ 10, 10 }, {}, 1.1);
+    CHECK (std::find (log.begin(), log.end(), "down a 10,10 x1") != log.end());
+    log.clear();
+
+    modal = true;
+    window.mouseMove ({ 20, 20 }, {}, 2.0);
+    window.mouseDown ({ 20, 20 }, left, 2.1);
+    window.mouseDrag ({ 30, 30 }, left, 2.2);
+    window.mouseUp ({ 30, 30 }, {}, 2.3);
+    window.wheel ({ 30, 30 }, Wheel {}, {}, 2.4);
+    CHECK (window.key (Key ('X')));
+    CHECK_EQ (attempts, 2);   // the press and the wheel
+    CHECK_EQ (keysToModal.size(), (size_t) 1);
+    CHECK (log.empty());      // nothing reached the views: no move, press, drag, wheel or key
+    CHECK (watchedInput >= 4);
+
+    modal = false;
+    window.mouseDown ({ 40, 40 }, left, 3.0);
+    window.mouseUp ({ 40, 40 }, {}, 3.1);
+    CHECK (std::find (log.begin(), log.end(), "down a 40,40 x1") != log.end());
+    Window::setGate ({});
+    Window::setInputWatch ({});
+}
+
+TEST ("window (0197, layer 7): a drag can carry a picture drawn for it (a clip's chip), held where it's asked, and drop as any other")
+{
+    std::vector<std::string> log;
+    struct Bin : Told, DropTarget
+    {
+        using Told::Told;
+        bool interestedInDrag (const DragItem&) override { return true; }
+        void dropped (const DragItem& d) override { log.push_back ("dropped " + d.description.toStdString() + " on " + name); }
+    };
+    struct Source : Told
+    {
+        using Told::Told;
+        bool begun = false;
+        void mouseDrag (const Mouse& m) override
+        {
+            Told::mouseDrag (m);
+            if (begun) return;
+            begun = true;
+            auto chip = std::make_shared<draw::List>();
+            chip->fillRoundedRect ({ 1, 1, 158, 22 }, 4);
+            peer()->startDragOf ("clip:7", chip, { 160, 24 }, { -80, -12 });
+        }
+    };
+    Told root ("root", log);
+    Source source ("source", log);
+    Bin bin ("bin", log);
+    root.add (source);
+    root.add (bin);
+    source.setBounds ({ 0, 0, 50, 50 });
+    bin.setBounds ({ 100, 0, 200, 100 });
+    Window window (root);
+    window.setSize (400, 200);
+    Screen screen;
+    window.setSystem (&screen);
+    window.mouseDown ({ 10, 10 }, left, 1.0);
+    window.mouseDrag ({ 20, 10 }, left, 1.1);
+    CHECK (window.isDragging());
+    window.mouseDrag ({ 150, 50 }, left, 1.2);
+    CHECK (window.dragTarget() == &bin);
+    window.mouseUp ({ 150, 50 }, {}, 1.3);
+    CHECK (std::find (log.begin(), log.end(), "dropped clip:7 on bin") != log.end());
+}

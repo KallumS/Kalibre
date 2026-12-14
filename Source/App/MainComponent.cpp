@@ -5,6 +5,7 @@
 #include "Folders.h"
 #include "FilePanels.h"
 #include "OrchestraDialogs.h"
+#include "Window.h"
 
 #include <set>
 
@@ -50,6 +51,7 @@ MainView::MainView (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), 
     // The top bar's timer (0091): the mouse moving or clicking in any of Kalibre's
     // windows is someone there; over another app, it isn't.
     Desktop::getInstance().addGlobalMouseListener (&activity);
+    kf::ui::Window::setInputWatch ([this] { if (ActivityWatch::inFront()) c.noteActivity(); });   // and in windows of Kalibre's own (0197 layer 7)
     add (top);
     top.onLayout = [this] { resized(); };
     add (transport);
@@ -120,6 +122,7 @@ MainView::~MainView()
     top.onSecret = nullptr;
     battlePass.reset();   // its script saves as it goes, while the song is still here
     Desktop::getInstance().removeGlobalMouseListener (&activity);
+    kf::ui::Window::setInputWatch ({});
     c.onRandomSong = nullptr;
     c.soundsIndex = nullptr;
     c.keys.all().clear();   // their actions point at this window
