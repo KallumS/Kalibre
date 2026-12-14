@@ -163,6 +163,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/CoreMidi.cpp
     Source/Framework/Events.cpp
     Source/Framework/MidiBuffer.cpp
+    Source/Framework/AudioBuffer.cpp
     Source/Framework/Files.cpp
     Source/Framework/Graph.cpp
     Source/Framework/Jack.cpp
@@ -184,10 +185,15 @@ add_library(KalibreFramework STATIC
     Source/Framework/Window.cpp Source/Framework/QuestionView.cpp)
 target_include_directories(KalibreFramework PUBLIC Source/Framework ThirdParty)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
+# kf::audio::Buffer's sums never fuse a multiply and an add, as JUCE's SSE doesn't (0199 layer 3).
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    set_source_files_properties(Source/Framework/AudioBuffer.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+endif()
 if(APPLE)
     target_link_libraries(KalibreFramework PUBLIC "-framework CoreAudio" "-framework CoreMIDI" "-framework CoreFoundation"
                                              "-framework Foundation" "-framework AppKit" objc   # Files.cpp: the Trash, Reveal
-                                             "-framework AudioToolbox")   # AudioSystem.cpp: Core Audio's decoders
+                                             "-framework AudioToolbox"    # AudioSystem.cpp: Core Audio's decoders
+                                             "-framework Accelerate")     # AudioBuffer.cpp: the Mac's vector maths, as JUCE's
     # kf::gpu's Metal renderer (stage 5, 0196). Compiled as C++ by its .mm, as the
     # app's own are: enable_language(OBJCXX) changed how the test plug-ins built
     # and they crashed ("own hosting: parameters ...").
@@ -252,6 +258,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/Framework/TestAudioFormats.cpp
         Tests/Framework/TestEvents.cpp
         Tests/Framework/TestMidiBuffer.cpp
+        Tests/Framework/TestAudioBuffer.cpp
         Tests/Framework/TestFiles.cpp
         Tests/Framework/TestGraph.cpp
         Tests/Framework/TestGpu.cpp

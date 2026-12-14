@@ -361,3 +361,96 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI buffer keeps the same bytes a
     }
     CHECK_EQ (differ, 0);
 }
+
+#include "AudioBuffer.h"
+#include <cstring>
+
+namespace
+{
+// The same random changes to Kalibre's buffer and JUCE's; how many times they then differ.
+template <typename T>
+int audioBuffersDiffer (unsigned seed)
+{
+    std::mt19937 rng (seed);
+    auto value = [&] { return (T) ((int) (rng() % 20001) - 10000) / (T) 7919; };
+    auto gain = [&] { return (T) ((int) (rng() % 4001) - 1000) / (T) 1709; };
+    int differ = 0;
+    for (int round = 0; round < 60; ++round)
+    {
+        const int ch = 1 + (int) (rng() % 3), n = 1 + (int) (rng() % 37);
+        juce::AudioBuffer<T> theirs (ch, n), theirSource (ch, n);
+        kf::audio::Buffer<T> mine (ch, n), mySource (ch, n);
+        theirs.clear(); mine.clear();
+        for (int c = 0; c < ch; ++c)
+            for (int i = 0; i < n; ++i) { const T v = value(); theirSource.setSample (c, i, v); mySource.setSample (c, i, v); }
+        std::vector<T> raw ((size_t) n + 8);
+        for (int step = 0; step < 80; ++step)
+        {
+            for (auto& r : raw) r = value();
+            const int c = (int) (rng() % (unsigned) mine.getNumChannels());
+            const int cs = (int) (rng() % (unsigned) ch);
+            const int len = mine.getNumSamples(), srcLen = n;
+            const int start = (int) (rng() % (unsigned) len);
+            const int count = (int) (rng() % (unsigned) (std::min (len, srcLen) - std::min (start, std::min (len, srcLen) - 1)));
+            const int from = (int) (rng() % (unsigned) (srcLen - count + 1));
+            const T g = gain(), g2 = gain();
+            switch (rng() % 20)
+            {
+                case 0: { const T v = value(); const int i = (int) (rng() % (unsigned) len); theirs.setSample (c, i, v); mine.setSample (c, i, v); break; }
+                case 1: { const T v = value(); const int i = (int) (rng() % (unsigned) len); theirs.addSample (c, i, v); mine.addSample (c, i, v); break; }
+                case 2: theirs.applyGain (c, start, count, g); mine.applyGain (c, start, count, g); break;
+                case 3: theirs.applyGain (g); mine.applyGain (g); break;
+                case 4: theirs.applyGainRamp (c, start, count, g, g2); mine.applyGainRamp (c, start, count, g, g2); break;
+                case 5: theirs.addFrom (c, start, theirSource, cs, from, count, g); mine.addFrom (c, start, mySource, cs, from, count, g); break;
+                case 6: theirs.addFrom (c, start, raw.data(), count, g); mine.addFrom (c, start, raw.data(), count, g); break;
+                case 7: theirs.addFromWithRamp (c, start, raw.data(), count, g, g2); mine.addFromWithRamp (c, start, raw.data(), count, g, g2); break;
+                case 8: theirs.copyFrom (c, start, theirSource, cs, from, count); mine.copyFrom (c, start, mySource, cs, from, count); break;
+                case 9: theirs.copyFrom (c, start, raw.data(), count); mine.copyFrom (c, start, raw.data(), count); break;
+                case 10: theirs.copyFrom (c, start, raw.data(), count, g); mine.copyFrom (c, start, raw.data(), count, g); break;
+                case 11: theirs.copyFromWithRamp (c, start, raw.data(), count, g, g2); mine.copyFromWithRamp (c, start, raw.data(), count, g, g2); break;
+                case 12: if (rng() % 4 == 0) { theirs.clear(); mine.clear(); } break;
+                case 13: theirs.clear (start, count); mine.clear (start, count); break;
+                case 14: theirs.clear (c, start, count); mine.clear (c, start, count); break;
+                case 15: theirs.reverse (c, start, count); mine.reverse (c, start, count); break;
+                case 16: if (rng() % 3 == 0) { theirs.setNotClear(); mine.setNotClear(); } break;
+                case 17:
+                {
+                    // Resized keeping what's there (new room silence), its room reused or not.
+                    const int nc = 1 + (int) (rng() % 3), nn = 1 + (int) (rng() % 37);
+                    const bool reuse = rng() % 2;
+                    theirs.setSize (nc, nn, true, true, reuse); mine.setSize (nc, nn, true, true, reuse);
+                    break;
+                }
+                case 18:
+                {
+                    // Not kept: what's there is undefined until cleared.
+                    const int nc = 1 + (int) (rng() % 3), nn = 1 + (int) (rng() % 37);
+                    const bool reuse = rng() % 2;
+                    theirs.setSize (nc, nn, false, false, reuse); mine.setSize (nc, nn, false, false, reuse);
+                    if (theirs.hasBeenCleared() != mine.hasBeenCleared()) ++differ;
+                    if (! theirs.hasBeenCleared()) { theirs.clear(); mine.clear(); }
+                    break;
+                }
+                default: { const T v = value(); const int i = (int) (rng() % (unsigned) len); theirs.getWritePointer (c)[i] = v; mine.getWritePointer (c)[i] = v; break; }
+            }
+            if (theirs.getNumChannels() != mine.getNumChannels() || theirs.getNumSamples() != mine.getNumSamples()
+                || theirs.hasBeenCleared() != mine.hasBeenCleared()) { ++differ; break; }
+            for (int k = 0; k < mine.getNumChannels(); ++k)
+                if (std::memcmp (theirs.getReadPointer (k), mine.getReadPointer (k), sizeof (T) * (size_t) mine.getNumSamples()) != 0) { ++differ; break; }
+            const int k = (int) (rng() % (unsigned) mine.getNumChannels());
+            if (theirs.getMagnitude (0, mine.getNumSamples()) != mine.getMagnitude (0, mine.getNumSamples())
+                || theirs.getRMSLevel (k, 0, mine.getNumSamples()) != mine.getRMSLevel (k, 0, mine.getNumSamples())
+                || theirs.findMinMax (k, 0, mine.getNumSamples()).getStart() != mine.findMinMax (k, 0, mine.getNumSamples()).getStart())
+                ++differ;
+        }
+    }
+    return differ;
+}
+} // namespace
+
+TEST ("stage 6 (0199, layer 3): Kalibre's own audio buffer gives the same samples, bit for bit, and the same cleared mark as JUCE's AudioBuffer after the same random changes, in float and double")
+{
+    CHECK_EQ (audioBuffersDiffer<float> (1), 0);
+    CHECK_EQ (audioBuffersDiffer<float> (2), 0);
+    CHECK_EQ (audioBuffersDiffer<double> (3), 0);
+}

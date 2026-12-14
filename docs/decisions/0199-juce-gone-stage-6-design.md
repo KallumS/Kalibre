@@ -133,5 +133,8 @@ switch, as the window's and the audio files' do.
   is the way to close it.
 - Layer 3 begun (14 December): `kf::midi::Buffer`, a block's MIDI, JUCE's
   `MidiBuffer` byte for byte (200 random rounds against JUCE's own); not
-  yet handed to the graph's nodes, which wait for Kalibre's own processor
-  (next: an audio buffer, `kf::audio::Buffer`, then the processor).
+  yet handed to the graph's nodes, which wait for Kalibre's own processor.
+  Then `kf::audio::Buffer`, a block of sound, JUCE's `AudioBuffer` bit for
+  bit (its cleared mark, resizing, sharing; the sums by vDSP on the Mac and
+  unfused elsewhere, as JUCE's), float and double. Next: Kalibre's own
+  processor, and the built-in devices on it.

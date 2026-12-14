@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- Kalibre's own audio buffer, the same as JUCE's to the last bit, ready for Kalibre's own processors (stage 6, 0199 layer 3; nothing you'll hear yet)
 - Kalibre's own MIDI buffer, the same as JUCE's byte for byte, ready for Kalibre's own processors (stage 6, 0199 layer 3; nothing you'll hear yet)
 - Linux: the toolbox closed at once no longer ends Kalibre (its window asked for the keys after it had gone)
 - On the Mac the Open and Save panels are made by Kalibre itself, set as before (stage 6, 0199 layer 5); a combo box's list keeps its look, now as wide as the box in every window

@@ -47,6 +47,7 @@ judged against those five, and each has measures in the
 | JACK (stage 2) | [jack.md](jack.md) | `Source/Framework/Jack.*`, `Source/Engine/OwnAudioDevice.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |
 | The Mac's MIDI ports (stage 2) | [coremidi.md](coremidi.md) | `Source/Framework/CoreMidi.*`, `Source/Engine/OwnMidi.*` | Kalibre's own, no JUCE (0193, layer 6); on by default (0199 layer 2), JUCE's with `KALIBRE_JUCE_DEVICES=on` |
 | Room for a block's MIDI (stage 2) | [events.md](events.md) | `Source/Framework/Events.*` | Kalibre's own, no JUCE (0193, layer 5); in use: every node's MIDI room |
+| A block of sound (stage 6) | [audio-buffer.md](audio-buffer.md) | `Source/Framework/AudioBuffer.*` | Kalibre's own, no JUCE (0199, layer 3): JUCE's `AudioBuffer` bit for bit (vDSP on the Mac, as JUCE's); not yet handed to the graph's nodes |
 | A block's MIDI (stage 6) | [midi-buffer.md](midi-buffer.md) | `Source/Framework/MidiBuffer.*` | Kalibre's own, no JUCE (0199, layer 3): JUCE's `MidiBuffer` byte for byte; not yet handed to the graph's nodes |
 | Text (stage 3) | [text.md](text.md) | `Source/Framework/Text.*` | Kalibre's own, no JUCE (0194, layer 2); proved against JUCE's `String`; not used by any file yet |
 | Files and folders (stage 3) | [files.md](files.md) | `Source/Framework/Files.*` | Kalibre's own, no JUCE (0194, layer 3); proved against JUCE's `File`; not used by any file yet |
