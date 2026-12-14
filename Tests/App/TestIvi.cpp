@@ -1211,6 +1211,9 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's keyboard, Kalibre's
     CHECK_EQ (taken, 33);   // its 16 letters in either case, and ";"
 
     // Held, each its note, as JUCE's keyStateChanged sums them: C5 (72) up, at full strength.
+    // From no key held: earlier tests in the same run may have left keys told held
+    // (Build 881's Linux run: three of these, their notes already on).
+    kf::ui::forgetKeysHeld ({});
     auto& state = o.keyboardState;
     auto told = [&] (int code, bool down, int mods = 0)
     {
