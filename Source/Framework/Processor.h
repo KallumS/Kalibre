@@ -69,13 +69,51 @@ public:
         bool instrument = false;
         String descriptiveName;   // a longer name, if it has one
     };
-    // Its channels in and out (0: none). Kalibre's graph connects them by number.
-    struct Layout { int inputs = 2, outputs = 2; };
+    // A further set of channels (an instrument's second output, a sidechain input),
+    // off until whoever plays it turns it on.
+    struct Bus { String name; int channels = 2; bool onAtFirst = false; };
+    // Its channels in and out (0: none), and any further sets. Kalibre's graph
+    // connects them by number.
+    struct Layout
+    {
+        int inputs = 2, outputs = 2;
+        std::vector<Bus> moreInputs, moreOutputs;
+    };
 
     virtual ~Processor() = default;
 
     virtual String getName() const = 0;
     virtual Layout layout() const { return {}; }
+    // Whether it can play with these channels in each set, its main one first (0: a
+    // set turned off). Any, unless it says otherwise (as JUCE's).
+    virtual bool supportsBuses (const std::vector<int>& inputs, const std::vector<int>& outputs) const
+    {
+        (void) inputs; (void) outputs;
+        return true;
+    }
+    // The channels in each set as they are now, main first, set by whoever plays it
+    // before prepareToPlay. In a block's buffer each direction's sets follow one
+    // another from channel 0, in this order.
+    const std::vector<int>& inputBuses() const noexcept { return inBuses; }
+    const std::vector<int>& outputBuses() const noexcept { return outBuses; }
+    void setBuses (std::vector<int> inputs, std::vector<int> outputs)
+    {
+        inBuses = std::move (inputs);
+        outBuses = std::move (outputs);
+    }
+    // A set's first channel in the block's buffer.
+    int busChannel (bool input, int bus) const noexcept
+    {
+        const auto& b = input ? inBuses : outBuses;
+        int at = 0;
+        for (int i = 0; i < bus && i < (int) b.size(); ++i) at += b[(size_t) i];
+        return at;
+    }
+    int busChannels (bool input, int bus) const noexcept
+    {
+        const auto& b = input ? inBuses : outBuses;
+        return bus >= 0 && bus < (int) b.size() ? b[(size_t) bus] : 0;
+    }
 
     virtual void prepareToPlay (double sampleRate, int maximumBlockSize) { (void) sampleRate; (void) maximumBlockSize; }
     virtual void releaseResources() {}
@@ -132,6 +170,7 @@ private:
     std::atomic<const PlayHead*> playHead { nullptr };
     std::vector<std::unique_ptr<Parameter>> parameters;
     std::vector<Parameter*> pointers;
+    std::vector<int> inBuses, outBuses;
 };
 
 } // namespace kf::audio

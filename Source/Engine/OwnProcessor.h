@@ -144,6 +144,7 @@ public:
     explicit OwnProcessor (std::unique_ptr<kf::audio::Processor> p)
         : AudioPluginInstance (busesFor (p->layout())), own (std::move (p))
     {
+        tellBuses();
         setLatencySamples (own->getLatencySamples());
         own->latencyChanged = [this] { setLatencySamples (own->getLatencySamples()); };
         own->stateChanged = [this] (kf::audio::Processor::Changed c)
@@ -196,8 +197,18 @@ public:
         // Room for its pointers and MIDI now, so a block never asks for memory.
         audio.setSize (channels, std::max (1, block));
         midi.ensureSize ((std::size_t) std::max (8192, room));   // the graph's least; it says when more is needed
+        tellBuses();
         own->prepareToPlay (rate, block);
     }
+    // Which of its sets of channels are on, as asked for (a sidechain routed to it).
+    bool isBusesLayoutSupported (const BusesLayout& l) const override
+    {
+        std::vector<int> in, out;
+        for (const auto& s : l.inputBuses) in.push_back (s.size());
+        for (const auto& s : l.outputBuses) out.push_back (s.size());
+        return own->supportsBuses (in, out);
+    }
+    void processorLayoutsChanged() override { tellBuses(); }
     // Room for a block's MIDI (the graph's, from its busiest stretch, made before it plays):
     // what it is handed and what it adds fit without asking for memory (0193, layer 5).
     void makeMidiRoom (int bytes)
@@ -297,12 +308,22 @@ private:
     {
         return n == 1 ? juce::AudioChannelSet::mono() : n == 2 ? juce::AudioChannelSet::stereo() : juce::AudioChannelSet::discreteChannels (n);
     }
-    static BusesProperties busesFor (kf::audio::Processor::Layout l)
+    static BusesProperties busesFor (const kf::audio::Processor::Layout& l)
     {
         BusesProperties p;
         if (l.inputs > 0) p = p.withInput ("In", setOf (l.inputs));
         if (l.outputs > 0) p = p.withOutput ("Out", setOf (l.outputs));
+        for (const auto& b : l.moreInputs) p = p.withInput (toJuce (b.name), setOf (b.channels), b.onAtFirst);
+        for (const auto& b : l.moreOutputs) p = p.withOutput (toJuce (b.name), setOf (b.channels), b.onAtFirst);
         return p;
+    }
+    // Its sets' channels now (0 for one turned off), told to it.
+    void tellBuses()
+    {
+        std::vector<int> in, out;
+        for (int i = 0; i < getBusCount (true); ++i) in.push_back (getChannelCountOfBus (true, i));
+        for (int i = 0; i < getBusCount (false); ++i) out.push_back (getChannelCountOfBus (false, i));
+        own->setBuses (std::move (in), std::move (out));
     }
 };
 

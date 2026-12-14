@@ -157,6 +157,5 @@ switch, as the window's and the audio files' do.
   crossover and FFT, JUCE's samples to the last bit (the Multiband,
   Container and Stereo Split). Still JUCE's: ScaleView and
   Instant Virtual Instrument (JUCE plug-ins from the family's own source,
-  in `HostedProcessor`), and two test devices with more than one set of
-  channels (multi-output, sidechain), waiting for Kalibre's own processor
-  to have them.
+  in `HostedProcessor`). Then further sets of channels on Kalibre's own
+  processor, and the tests' multi-output and sidechain devices on them.

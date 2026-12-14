@@ -1499,3 +1499,55 @@ TEST ("stage 6 (0199, layer 3): the Multiband, Stereo Split and Container sound 
     if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("dsp-sound.txt").replaceWithText (text);
     CHECK_EQ (fnv (text), (juce::uint64) 4395420263040138270ull);   // recorded with JUCE's
 }
+
+TEST ("stage 6 (0199, layer 3): the tests' multi-output, sidechain and arpeggiator devices are Kalibre's own, their sets of channels as before: names, on or off, the layouts they take, what they play")
+{
+    using namespace kal;
+    PluginManager pm;
+    auto make = [&] (const char* id) { PluginRef r; r.format = "Kalibre"; r.identifier = id; return makeBuiltIn (r, pm); };
+    auto multi = make ("test-multiout"), side = make ("test-sidechain"), arp = make ("test-arp");
+    CHECK (multi != nullptr && side != nullptr && arp != nullptr);
+    if (multi == nullptr || side == nullptr || arp == nullptr) return;
+    for (auto* p : { multi.get(), side.get(), arp.get() }) CHECK (dynamic_cast<OwnProcessor*> (p) != nullptr);
+    using juce::AudioChannelSet;
+    auto seen = [] (juce::AudioProcessor& p)
+    {
+        juce::String s;
+        for (bool in : { true, false })
+        {
+            s << (in ? "in:" : " out:");
+            for (int i = 0; i < p.getBusCount (in); ++i)
+                s << " " << p.getBus (in, i)->getName() << "=" << p.getBus (in, i)->getNumberOfChannels()
+                  << (p.getBus (in, i)->isEnabledByDefault() ? "" : "(off at first)");
+        }
+        return s;
+    };
+    CHECK_EQ (seen (*multi), juce::String ("in: out: Main=2 Aux=0(off at first)"));
+    CHECK_EQ (seen (*side), juce::String ("in: In=2 Sidechain=0(off at first) out: Out=2"));
+    CHECK_EQ (seen (*arp), juce::String ("in: out:"));
+
+    // The layouts they take.
+    auto l = multi->getBusesLayout();
+    l.outputBuses.getReference (1) = AudioChannelSet::stereo();
+    CHECK (multi->checkBusesLayoutSupported (l));
+    l.outputBuses.getReference (1) = AudioChannelSet::mono();
+    CHECK (! multi->checkBusesLayoutSupported (l));
+    l.outputBuses.getReference (1) = AudioChannelSet::stereo();
+    CHECK (multi->setBusesLayout (l));
+    auto s = side->getBusesLayout();
+    s.inputBuses.getReference (1) = AudioChannelSet::stereo();
+    CHECK (side->setBusesLayout (s));
+
+    // What they play: the multi-output silence on its first pair, 0.25 on its second;
+    // the sidechain its sidechain.
+    multi->prepareToPlay (48000, 64);
+    juce::AudioBuffer<float> b (4, 64);
+    juce::MidiBuffer m;
+    for (int ch = 0; ch < 4; ++ch) for (int i = 0; i < 64; ++i) b.setSample (ch, i, 0.9f);
+    multi->processBlock (b, m);
+    CHECK (b.getSample (0, 10) == 0.0f && b.getSample (1, 63) == 0.0f && b.getSample (2, 0) == 0.25f && b.getSample (3, 63) == 0.25f);
+    side->prepareToPlay (48000, 64);
+    for (int ch = 0; ch < 4; ++ch) for (int i = 0; i < 64; ++i) b.setSample (ch, i, (float) (ch + 1) / 10.0f + (float) i / 1000.0f);
+    side->processBlock (b, m);
+    CHECK (b.getSample (0, 5) == 0.3f + 0.005f && b.getSample (1, 7) == 0.4f + 0.007f);
+}

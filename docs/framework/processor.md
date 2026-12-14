@@ -87,6 +87,7 @@ It writes nothing to the log.
 | An FX track's gate and blend play as before | "fx tracks: " (3), the cancellation tests | passes | passes |
 | A switched-off plug-in's delay keeps tracks in line | "a switched-off (unloaded) plug-in still delays…" (0086) | passes | passes |
 | Kalibre Synth, Kalibre Sampler and Trombolese seen from outside as before: every knob's id, name, unit, steps and words, the presets, the settings saved, byte for byte | "stage 6 (0199, layer 3): Kalibre Synth, Kalibre Sampler and Trombolese…" (a fingerprint of each, recorded from JUCE's) | passes | passes |
+| Further sets of channels (an instrument's second output, a sidechain input), off until the engine turns them on, and which layouts a device takes; the tests' multi-output and sidechain devices on them, the arpeggiator with no channels as before | "stage 6 (0199, layer 3): the tests' multi-output, sidechain and arpeggiator devices…", "sidechain" (5), "routing: ", "engine: a freeze and a bounce hear the sidechain…" (2), "plug-ins apart: Kalibre's test devices null…" (CI) | passes | passes |
 | Every track's source (its clips' notes and sound, automation, modulators, recording) Kalibre's own, playing as before with nothing asked of memory mid-block: the holder takes the graph's MIDI room (8 KB at least, more when the song needs it) | "stage 6 (0199, layer 3): each track's source…" (a burst of 10,000 controller moves, all played), "audio thread (0193" (3), "tracks: " (7), "engine: " (11), "automation" (7), "modulat" (9), "count-in" (2), 46 recording tests, "neutral: " (15) | passes | passes |
 | The family's ReaImGui and gfx tools (Starting Blocks, Good Idea, …) seen from outside as before (description, MIDI, settings saved), playing and drawing as before | "stage 6 (0199, layer 3): the family's ReaImGui and gfx tools…" (fingerprint recorded from JUCE's), "lua tools: " (2), "ReaImGui tools: " (2), "battle pass" (7), "family devices: Good Idea…", "state (0194, layer 6)" | passes | passes |
 | The Hardware Insert seen from outside as before, its panel opening, and still played on its own (it shares the interface's channels, 0078) | "stage 6 (0199, layer 3): the Hardware Insert…" (fingerprint recorded from JUCE's), "routing: an instrument's second output…", "state (0194, layer 6)" | passes | passes |
@@ -105,6 +106,12 @@ None yet: KalibreBench's graph measures once more devices have moved.
   the FX track's gate and blend and the switched-off plug-in's delay moved
   to it. Test first: "stage 6 (0199, layer 3): an FX track's gate and blend
   and a switched-off plug-in's delay are processors of Kalibre's own…".
+- 14 December 2026: further sets of channels (`Layout::moreInputs`,
+  `moreOutputs`, `supportsBuses`, `inputBuses()`, `busChannel()`), shown
+  to JUCE by `OwnProcessor`; the tests' multi-output and sidechain
+  devices moved. The arpeggiator, moved earlier with a stereo pair it
+  never had, has none again. Test first: "stage 6 (0199, layer 3): the
+  tests' multi-output, sidechain and arpeggiator devices…".
 - 14 December 2026: every track's source moved. `OwnProcessor` now takes
   the graph's MIDI room (`makeMidiRoom`, from 8 KB, the graph's least)
   in place of a fixed 64 KB, so thousands of tracks don't each hold 64 KB;

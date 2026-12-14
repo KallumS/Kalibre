@@ -48,39 +48,35 @@ namespace
 {
 // An instrument with two stereo outputs: silence on the first, a steady 0.25
 // on the second (the tests use it for instruments' further outputs).
-class MultiOutTest : public AudioPluginInstance
+// Kalibre's own processor (stage 6, 0199 layer 3), held by OwnProcessor.
+class MultiOutTest : public kf::audio::Processor
 {
 public:
-    MultiOutTest()
-        : AudioPluginInstance (BusesProperties().withOutput ("Main", AudioChannelSet::stereo(), true)
-                                                .withOutput ("Aux", AudioChannelSet::stereo(), false)) {}
-    const String getName() const override { return "Multi-Out Test"; }
-    void fillInPluginDescription (PluginDescription& d) const override { d.name = getName(); d.pluginFormatName = "Kalibre"; d.isInstrument = true; }
-    void prepareToPlay (double, int) override {}
-    void releaseResources() override {}
-    void processBlock (AudioBuffer<float>& b, MidiBuffer& m) override
+    kf::String getName() const override { return "Multi-Out Test"; }
+    Layout layout() const override
+    {
+        Layout l { 0, 0 };
+        l.moreOutputs = { { "Main", 2, true }, { "Aux", 2, false } };
+        return l;
+    }
+    Description describe() const override { Description d; d.instrument = true; return d; }
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override
     {
         m.clear();
         b.clear();
-        for (int ch = 2; ch < b.getNumChannels(); ++ch) FloatVectorOperations::fill (b.getWritePointer (ch), 0.25f, b.getNumSamples());
+        for (int ch = 2; ch < b.getNumChannels(); ++ch)
+        {
+            auto* w = b.getWritePointer (ch);
+            for (int i = 0; i < b.getNumSamples(); ++i) w[i] = 0.25f;
+        }
     }
-    bool isBusesLayoutSupported (const BusesLayout& l) const override
+    // Each output stereo or off; no inputs.
+    bool supportsBuses (const std::vector<int>& in, const std::vector<int>& out) const override
     {
-        for (auto& o : l.outputBuses) if (! o.isDisabled() && o != AudioChannelSet::stereo()) return false;
-        return l.inputBuses.isEmpty();
+        for (int o : out) if (o != 0 && o != 2) return false;
+        return in.empty();
     }
-    double getTailLengthSeconds() const override { return 0; }
     bool acceptsMidi() const override { return true; }
-    bool producesMidi() const override { return false; }
-    bool hasEditor() const override { return false; }
-    AudioProcessorEditor* createEditor() override { return nullptr; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const String&) override {}
-    void getStateInformation (MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
 };
 
 // A device that only delays the sound by a fixed number of samples and says
@@ -220,39 +216,31 @@ namespace
 {
 // A device with a sidechain input that plays only its sidechain: the tests use
 // it to hold sidechain routing to account.
-class SidechainTest : public AudioPluginInstance
+// Kalibre's own processor (stage 6, 0199 layer 3), held by OwnProcessor.
+class SidechainTest : public kf::audio::Processor
 {
 public:
-    SidechainTest()
-        : AudioPluginInstance (BusesProperties().withInput ("In", AudioChannelSet::stereo())
-                                                .withInput ("Sidechain", AudioChannelSet::stereo(), false)
-                                                .withOutput ("Out", AudioChannelSet::stereo())) {}
-    const String getName() const override { return "Sidechain Test"; }
-    void fillInPluginDescription (PluginDescription& d) const override { d.name = getName(); d.pluginFormatName = "Kalibre"; }
-    bool isBusesLayoutSupported (const BusesLayout&) const override { return true; }
-    void prepareToPlay (double, int) override {}
-    void releaseResources() override {}
-    void processBlock (AudioBuffer<float>& b, MidiBuffer&) override
+    kf::String getName() const override { return "Sidechain Test"; }
+    Layout layout() const override
     {
-        auto side = getBusBuffer (b, true, 1);
-        auto out = getBusBuffer (b, false, 0);
-        AudioBuffer<float> copy (2, b.getNumSamples());
-        copy.clear();
-        for (int ch = 0; ch < jmin (2, side.getNumChannels()); ++ch) copy.copyFrom (ch, 0, side, ch, 0, b.getNumSamples());
-        for (int ch = 0; ch < out.getNumChannels(); ++ch) out.copyFrom (ch, 0, copy, jmin (ch, 1), 0, b.getNumSamples());
+        Layout l { 0, 0 };
+        l.moreInputs = { { "In", 2, true }, { "Sidechain", 2, false } };
+        l.moreOutputs = { { "Out", 2, true } };
+        return l;
     }
-    double getTailLengthSeconds() const override { return 0; }
-    bool acceptsMidi() const override { return false; }
-    bool producesMidi() const override { return false; }
-    bool hasEditor() const override { return false; }
-    AudioProcessorEditor* createEditor() override { return nullptr; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const String&) override {}
-    void getStateInformation (MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
+    void prepareToPlay (double, int block) override { copy.setSize (2, std::max (1, block)); }
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer&) override
+    {
+        const int n = b.getNumSamples();
+        if (n > copy.getNumSamples()) return;
+        const int side = busChannel (true, 1), sides = busChannels (true, 1), outs = busChannels (false, 0);
+        copy.clear();
+        for (int ch = 0; ch < std::min (2, sides); ++ch) copy.copyFrom (ch, 0, b.getReadPointer (side + ch), n);
+        for (int ch = 0; ch < outs; ++ch) std::copy (copy.getReadPointer (std::min (ch, 1)), copy.getReadPointer (std::min (ch, 1)) + n, b.getWritePointer (ch));
+    }
+
+private:
+    juce::AudioBuffer<float> copy;   // made before playing, not each block as before
 };
 } // namespace
 
@@ -345,6 +333,7 @@ class ArpTest : public kf::audio::Processor
 {
 public:
     kf::String getName() const override { return "Arp Test"; }
+    Layout layout() const override { return { 0, 0 }; }   // no sound in or out, as before
     void prepareToPlay (double r, int) override { rate = r; at = 0; }
     void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override
     {
@@ -379,8 +368,8 @@ std::unique_ptr<AudioPluginInstance> makeBuiltIn (const PluginRef& ref, PluginMa
     if (ref.identifier == "instant-virtual-instrument") return makeInstantVirtualInstrument();   // decision 0067
     if (ref.identifier == "scaleview") return makeScaleView();   // decision 0093
     if (auto t = makeLuaTool (ref)) return t;   // the family's ReaImGui tools (decision 0068)
-    if (ref.identifier == "test-sidechain") return std::make_unique<SidechainTest>();
-    if (ref.identifier == "test-multiout") return std::make_unique<MultiOutTest>();
+    if (ref.identifier == "test-sidechain") return held (std::make_unique<SidechainTest>());
+    if (ref.identifier == "test-multiout") return held (std::make_unique<MultiOutTest>());
     if (ref.identifier == "xy-morph") return held (std::make_unique<MorphProcessor> (pm));
     if (ref.identifier == "container") return held (std::make_unique<ContainerProcessor> (pm));
     if (ref.identifier == "multiband") return held (std::make_unique<MultibandProcessor> (pm));   // decision 0126
