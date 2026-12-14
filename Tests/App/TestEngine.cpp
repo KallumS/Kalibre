@@ -363,6 +363,7 @@ TEST ("automation: a mute lane silences a click; a send lane's level is followed
 }
 
 #include "BuiltinInstruments.h"
+#include "OwnProcessor.h"
 
 TEST ("instruments: the built-in synth and sampler play a track's notes")
 {
@@ -399,8 +400,8 @@ TEST ("instruments: the built-in synth and sampler play a track's notes")
     KalibreSampler loader;
     String err;
     CHECK (loader.load (clickFile (0.5), err));
-    MemoryBlock m;
-    loader.getStateInformation (m);
+    const auto kept = loader.getState();
+    const MemoryBlock m (kept.data(), kept.size());
     q.device (dev)->state = m.toBase64Encoding().toStdString();
     const Id c2 = edit::addMidiClip (q, s, 0, PPQ * 4);
     edit::addNote (q, c2, { .start = 0, .length = PPQ * 2, .pitch = 72, .velocity = 127 });
@@ -502,8 +503,8 @@ TEST ("chance and timing: an export plays each note as often as its chance says,
         KalibreSampler loader;
         String err;
         loader.load (clickFile (0.05), err);
-        MemoryBlock m;
-        loader.getStateInformation (m);
+        const auto kept = loader.getState();
+        const MemoryBlock m (kept.data(), kept.size());
         q.device (dev)->state = m.toBase64Encoding().toStdString();
         const Id c = edit::addMidiClip (q, s, 0, PPQ * 64);
         for (int i = 0; i < 40; ++i)
@@ -1540,12 +1541,12 @@ namespace
 {
 void setParam (KalibreSampler& s, int index, float value)
 {
-    auto* p = dynamic_cast<RangedAudioParameter*> (s.getParameters()[index]);
-    p->setValueNotifyingHost (p->convertTo0to1 (value));
+    auto& p = s.parameter (index);
+    p.setValueNotifyingHost (p.convertTo0to1 (value));
 }
 
 // Plays one note for `seconds` (held throughout) and returns the left channel.
-std::vector<float> playNote (KalibreSampler& s, int note, double seconds, double rate = 48000)
+std::vector<float> playNote (AudioProcessor& s, int note, double seconds, double rate = 48000)   // the sampler as the engine holds it
 {
     s.prepareToPlay (rate, 512);
     std::vector<float> out;
@@ -1612,7 +1613,8 @@ File sineFile (double hz, double seconds)
 
 TEST ("sampler: Slices cuts the sample at its hits, a key each from the root (0095)")
 {
-    KalibreSampler s;
+    OwnProcessor sHeld (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
+    auto& s = *kfOf<KalibreSampler> (&sHeld);
     String err;
     CHECK (s.load (fourHits(), err));
     setParam (s, KalibreSampler::Mode, 1);
@@ -1620,13 +1622,13 @@ TEST ("sampler: Slices cuts the sample at its hits, a key each from the root (00
     CHECK_EQ (points.size(), (size_t) 4);
     for (size_t k = 0; k < points.size() && k < 4; ++k) CHECK (std::abs (points[k] - (int) k * 12000) < 300);
     // The root's third key up plays the third hit (440 Hz), and only it.
-    const auto third = playNote (s, 60 + 2, 0.4);
+    const auto third = playNote (sHeld, 60 + 2, 0.4);
     CHECK (std::abs (pitchIn (third, 0.02) - 440) < 3);
     float after = 0;
     for (size_t i = 13000; i < third.size(); ++i) after = std::max (after, std::abs (third[i]));
     CHECK (after < 1e-4f);   // its slice ended at the next hit
     // Past the last slice, nothing.
-    const auto none = playNote (s, 60 + 4, 0.2);
+    const auto none = playNote (sHeld, 60 + 4, 0.2);
     CHECK (*std::max_element (none.begin(), none.end()) == 0.0f);
     // A low sensitivity hears fewer hits: the quieter last two are left in.
     setParam (s, KalibreSampler::Sensitivity, 0.0f);
@@ -1635,25 +1637,26 @@ TEST ("sampler: Slices cuts the sample at its hits, a key each from the root (00
 
 TEST ("sampler: Speed in Keys is tape; Granular keeps the pitch at half speed, and Speed 0 holds still (0095)")
 {
-    KalibreSampler s;
+    OwnProcessor sHeld (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
+    auto& s = *kfOf<KalibreSampler> (&sHeld);
     String err;
     CHECK (s.load (sineFile (440, 2.0), err));
     setParam (s, KalibreSampler::Speed, 2.0f);
-    const auto fast = playNote (s, 60, 0.5);
+    const auto fast = playNote (sHeld, 60, 0.5);
     CHECK (std::abs (pitchIn (fast, 0.1) - 880) < 5);
     setParam (s, KalibreSampler::Mode, 2);
     setParam (s, KalibreSampler::Speed, 0.5f);
-    const auto grains = playNote (s, 60, 3.0);
+    const auto grains = playNote (sHeld, 60, 3.0);
     CHECK (std::abs (pitchIn (grains, 1.0) - 440) < 5);
     // At half speed the two seconds last four: still sounding at three.
     float late = 0;
     for (size_t i = (size_t) (2.8 * 48000); i < grains.size(); ++i) late = std::max (late, std::abs (grains[i]));
     CHECK (late > 0.05f);
     // An octave up, the grains are an octave up, the speed unchanged.
-    const auto up = playNote (s, 72, 1.0);
+    const auto up = playNote (sHeld, 72, 1.0);
     CHECK (std::abs (pitchIn (up, 0.5) - 880) < 8);
     setParam (s, KalibreSampler::Speed, 0.0f);
-    const auto held = playNote (s, 60, 3.0);
+    const auto held = playNote (sHeld, 60, 3.0);
     float end = 0;
     for (size_t i = (size_t) (2.8 * 48000); i < held.size(); ++i) end = std::max (end, std::abs (held[i]));
     CHECK (end > 0.05f);
@@ -1661,22 +1664,24 @@ TEST ("sampler: Speed in Keys is tape; Granular keeps the pitch at half speed, a
 
 TEST ("sampler: Granular's spray is the same each time it's played from the start, so an export comes out the same (0097)")
 {
-    KalibreSampler s;
+    OwnProcessor sHeld (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
+    auto& s = *kfOf<KalibreSampler> (&sHeld);
     String err;
     CHECK (s.load (sineFile (440, 2.0), err));
     setParam (s, KalibreSampler::Mode, 2);
     setParam (s, KalibreSampler::Spray, 0.5f);
     s.reset();
-    const auto first = playNote (s, 60, 1.0);
+    const auto first = playNote (sHeld, 60, 1.0);
     s.reset();
-    const auto second = playNote (s, 60, 1.0);
+    const auto second = playNote (sHeld, 60, 1.0);
     CHECK (first == second);
     // Another sampler, the same: nothing hangs on the time it was made.
-    KalibreSampler t;
+    OwnProcessor tHeld (std::make_unique<KalibreSampler>());
+    auto& t = *kfOf<KalibreSampler> (&tHeld);
     CHECK (t.load (sineFile (440, 2.0), err));
     setParam (t, KalibreSampler::Mode, 2);
     setParam (t, KalibreSampler::Spray, 0.5f);
-    CHECK (playNote (t, 60, 1.0) == first);
+    CHECK (playNote (tHeld, 60, 1.0) == first);
 }
 
 namespace
@@ -1722,8 +1727,8 @@ TEST ("192 kHz: an interface running at 192 kHz plays and exports the song at 19
     KalibreSampler loader;
     String err;
     CHECK (loader.load (sineFile (440, 2.0), err));
-    MemoryBlock m;
-    loader.getStateInformation (m);
+    const auto kept = loader.getState();
+    const MemoryBlock m (kept.data(), kept.size());
     p.device (dev)->state = m.toBase64Encoding().toStdString();
     const Id clip = edit::addMidiClip (p, t, 0, PPQ * 4);
     edit::addNote (p, clip, { .start = PPQ, .length = PPQ * 2, .pitch = 60, .velocity = 127 });   // 0.5 s to 1.5 s at 120

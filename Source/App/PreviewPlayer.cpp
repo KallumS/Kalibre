@@ -1,3 +1,4 @@
+#include "OwnProcessor.h"
 #include "PreviewPlayer.h"
 #include "AudioFiles.h"
 #include "OwnTypes.h"
@@ -57,7 +58,7 @@ std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& 
         for (auto* ev : all) if (ev->message.isNoteOnOrOff()) lastFrame = jmax (lastFrame, ev->message.getTimeStamp() * perTick);
         const int frames = (int) jmin (longest * rate, lastFrame + rate);   // a second to ring out
         if (frames <= 0) return nullptr;
-        KalibreSynth synth;
+        OwnProcessor synth (std::make_unique<KalibreSynth>());   // as the engine holds it
         const int block = 512;
         synth.setPlayConfigDetails (0, 2, rate, block);
         synth.prepareToPlay (rate, block);

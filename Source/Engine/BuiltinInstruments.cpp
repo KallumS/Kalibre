@@ -2,6 +2,7 @@
 #include "AudioFiles.h"
 #include "Base64.h"
 #include "OwnTypes.h"
+#include "OwnProcessor.h"
 #include "XmlElement.h"
 #include "NoteNames.h"
 #include "Trombolese.h"
@@ -43,9 +44,9 @@ PluginRef samplerRef()
 
 std::unique_ptr<AudioPluginInstance> makeInstrument (const PluginRef& ref)
 {
-    if (ref.identifier == "synth") return std::make_unique<KalibreSynth>();
-    if (ref.identifier == "sampler") return std::make_unique<KalibreSampler>();
-    if (ref.identifier == "trombolese") return std::make_unique<TromboleseInstrument>();
+    if (ref.identifier == "synth") return std::make_unique<OwnProcessor> (std::make_unique<KalibreSynth>());
+    if (ref.identifier == "sampler") return std::make_unique<OwnProcessor> (std::make_unique<KalibreSampler>());
+    if (ref.identifier == "trombolese") return std::make_unique<OwnProcessor> (std::make_unique<TromboleseInstrument>());
     return nullptr;
 }
 
@@ -96,14 +97,18 @@ public:
     // Another theme (0132): the knobs' names take its colour.
     void themeChanged() override { for (auto* l : labels) l->setColour (theme::Label::textColourId, theme::textSecondary); }
 
-    explicit KnobPanel (BuiltinInstrument& p)
+    // `held` is the instrument as JUCE holds it: the knobs turn its stand-ins for `p`'s parameters.
+    KnobPanel (OwnProcessor& held, BuiltinInstrument& p)
     {
         for (auto& g : p.groups)
         {
             auto& group = groups.emplace_back();
             group.name = g.name;
-            for (auto* prm : g.params)
+            for (auto* kp : g.params)
             {
+                auto* prm = held.heldOf (*kp);
+                jassert (prm != nullptr);
+                if (prm == nullptr) continue;
                 knobParams.push_back (prm);
                 auto* s = knobs.add (new theme::Slider (theme::Slider::RotaryHorizontalVerticalDrag, theme::Slider::TextBoxBelow));
                 s->setTextBoxStyle (theme::Slider::TextBoxBelow, false, 64, 14);
@@ -113,8 +118,8 @@ public:
                 attachments.add (new uikf::SliderAttachment (*prm, *s));
                 // A choice of a few (Loop: Off, On) moves a step every 25 points of
                 // drag, not across 250 (the UAT: it took 200 to switch, 0133).
-                if (auto* choice = dynamic_cast<AudioParameterChoice*> (prm); choice && choice->choices.size() <= 6)
-                    s->setMouseDragSensitivity (jmax (20, 25 * (choice->choices.size() - 1)));
+                if (auto* choice = dynamic_cast<kf::audio::ParameterChoice*> (kp); choice && choice->choices.size() <= 6)
+                    s->setMouseDragSensitivity (jmax (20, 25 * ((int) choice->choices.size() - 1)));
                 auto* l = labels.add (new theme::Label ({}, prm->getName (32)));
                 l->setJustificationType (kf::draw::centred);
                 l->setFont (theme::font (theme::smallPoints));
@@ -204,7 +209,7 @@ private:
 class SynthEditor : public AudioProcessorEditor
 {
 public:
-    explicit SynthEditor (KalibreSynth& p) : AudioProcessorEditor (p), knobs (p)
+    SynthEditor (OwnProcessor& held, KalibreSynth& p) : AudioProcessorEditor (held), knobs (held, p)
     {
         addAndMakeVisible (knobs);
         setResizable (true, false);
@@ -223,7 +228,7 @@ class SamplerEditor : public AudioProcessorEditor,
                       private Timer
 {
 public:
-    explicit SamplerEditor (KalibreSampler& p) : AudioProcessorEditor (p), proc (p), knobs (p)
+    SamplerEditor (OwnProcessor& held, KalibreSampler& p) : AudioProcessorEditor (held), proc (p), knobs (held, p)
     {
         addAndMakeVisible (knobs);
         // Keys, Slices, Granular along the top (0117): each shows its own knobs, and only those.
@@ -291,12 +296,10 @@ public:
 
     void chooseMode (int m)
     {
-        if (auto* prm = dynamic_cast<RangedAudioParameter*> (proc.getParameters()[(int) KalibreSampler::Mode]))
-        {
-            prm->beginChangeGesture();
-            prm->setValueNotifyingHost (prm->convertTo0to1 ((float) m));
-            prm->endChangeGesture();
-        }
+        auto& prm = proc.parameter (KalibreSampler::Mode);
+        prm.beginChangeGesture();
+        prm.setValueNotifyingHost (prm.convertTo0to1 ((float) m));
+        prm.endChangeGesture();
         showMode();
     }
 
@@ -432,60 +435,60 @@ private:
 } // namespace
 
 //==============================================================================
-BuiltinInstrument::BuiltinInstrument()
-    : AudioPluginInstance (BusesProperties().withOutput ("Output", AudioChannelSet::stereo(), true))
-{
-}
-
-void BuiltinInstrument::addFloat (const String& group, const String& id, const String& name, NormalisableRange<float> range, float def, const String& suffix)
+void BuiltinInstrument::addFloat (const String& group, const kf::String& id, const kf::String& name, kf::audio::Range<float> range, float def, const kf::String& suffix)
 {
     // Readable values: as many decimals as the size needs, a note's name for a root.
-    auto text = [suffix, id] (float v, int)
+    auto text = [suffix, root = id == "root"] (float v, int) -> kf::String
     {
-        if (id == "root") return MidiMessage::getMidiNoteName (roundToInt (v), true, true, notes::middleCOctave);
+        if (root) return own (MidiMessage::getMidiNoteName (roundToInt (v), true, true, notes::middleCOctave));
         const float a = std::abs (v);
         const int places = a >= 100.0f ? 0 : a >= 10.0f ? 1 : 2;
-        return ui::number (v, places) + suffix;
+        return own (ui::number (v, places)) + suffix;
     };
-    auto p = std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, range, def,
-                                                    AudioParameterFloatAttributes().withLabel (suffix).withStringFromValueFunction (text));
+    kf::audio::ParameterAttributes how;
+    how.label = suffix;
+    auto p = std::make_unique<kf::audio::ParameterFloat> (id, 1, name, range, def, how, text);
     params.push_back (p.get());
     if (groups.empty() || groups.back().name != group) groups.push_back ({ group, {} });
     groups.back().params.push_back (p.get());
-    addHostedParameter (std::move (p));
+    addParameter (std::move (p));
 }
 
-void BuiltinInstrument::addChoice (const String& group, const String& id, const String& name, StringArray choices, int def)
+void BuiltinInstrument::addChoice (const String& group, const kf::String& id, const kf::String& name, std::vector<kf::String> choices, int def)
 {
-    auto p = std::make_unique<AudioParameterChoice> (ParameterID { id, 1 }, name, choices, def);
+    auto p = std::make_unique<kf::audio::ParameterChoice> (id, 1, name, std::move (choices), def);
     params.push_back (p.get());
     if (groups.empty() || groups.back().name != group) groups.push_back ({ group, {} });
     groups.back().params.push_back (p.get());
-    addHostedParameter (std::move (p));
+    addParameter (std::move (p));
 }
 
-void BuiltinInstrument::getStateInformation (MemoryBlock& m)
+std::vector<std::uint8_t> BuiltinInstrument::getState() const
 {
     kf::XmlElement xml ("KalibreInstrument");
-    for (auto* p : params) xml.setAttribute (own (p->getParameterID()), p->getValue());
+    for (auto* p : params) xml.setAttribute (p->getParameterID(), p->getValue());
     writeExtra (xml);
-    keepState (m, kf::xml::toBinary (xml));
+    const auto bytes = kf::xml::toBinary (xml);
+    return { bytes.begin(), bytes.end() };
 }
 
-void BuiltinInstrument::setStateInformation (const void* data, int size)
+void BuiltinInstrument::setState (const std::uint8_t* data, std::size_t size)
 {
-    auto xml = kf::xml::fromBinary (data, sizeOf (size));
+    auto xml = kf::xml::fromBinary (data, size);
     if (! xml) return;
     for (auto* p : params)
-        if (xml->hasAttribute (own (p->getParameterID()))) p->setValueNotifyingHost ((float) xml->getDoubleAttribute (own (p->getParameterID())));
+        if (xml->hasAttribute (p->getParameterID())) p->setValueNotifyingHost ((float) xml->getDoubleAttribute (p->getParameterID()));
     readExtra (*xml);
 }
 
 //==============================================================================
 KalibreSynth::KalibreSynth()
 {
-    const StringArray waves { "Saw", "Square", "Triangle", "Sine" };
-    auto time = [] (float top) { return NormalisableRange<float> (0.001f, top, 0.0f, 0.3f); };
+    // Its panel, by kind (OwnProcessor asks for it), once.
+    static const bool panel = (OwnProcessor::setPanel<KalibreSynth> ([] (OwnProcessor& held, KalibreSynth& p) { return new SynthEditor (held, p); }), true);
+    (void) panel;
+    const std::vector<kf::String> waves { "Saw", "Square", "Triangle", "Sine" };
+    auto time = [] (float top) { return kf::audio::Range<float> (0.001f, top, 0.0f, 0.3f); };
     addChoice ("Oscillators", "wave1", "Wave 1", waves, 0);
     addChoice ("Oscillators", "wave2", "Wave 2", waves, 1);
     addFloat ("Oscillators", "detune", "Osc 2 Pitch", { -24.0f, 24.0f, 1.0f }, 0.0f, " st");
@@ -554,8 +557,8 @@ const std::vector<SynthPreset>& synthPresets()
 }
 } // namespace
 
-int KalibreSynth::getNumPrograms() { return (int) synthPresets().size(); }
-const String KalibreSynth::getProgramName (int i) { return i >= 0 && i < getNumPrograms() ? String (synthPresets()[(size_t) i].name) : String(); }
+int KalibreSynth::getNumPrograms() const { return (int) synthPresets().size(); }
+kf::String KalibreSynth::getProgramName (int i) const { return i >= 0 && i < getNumPrograms() ? kf::String (synthPresets()[(size_t) i].name) : kf::String(); }
 
 void KalibreSynth::setCurrentProgram (int i)
 {
@@ -564,17 +567,6 @@ void KalibreSynth::setCurrentProgram (int i)
     for (auto* p : params) p->setValueNotifyingHost (p->getDefaultValue());
     for (auto& [index, v] : synthPresets()[(size_t) i].values)
         params[(size_t) index]->setValueNotifyingHost (params[(size_t) index]->convertTo0to1 (v));
-}
-
-void KalibreSynth::fillInPluginDescription (PluginDescription& d) const
-{
-    d.name = "Kalibre Synth";
-    d.manufacturerName = "Kalibre";
-    d.pluginFormatName = "Kalibre";
-    d.fileOrIdentifier = "synth";
-    d.isInstrument = true;
-    d.numInputChannels = 0;
-    d.numOutputChannels = 2;
 }
 
 void KalibreSynth::prepareToPlay (double r, int)
@@ -615,7 +607,7 @@ void KalibreSynth::noteOff (int note)
         if (v.note == note) { v.amp.noteOff(); v.filter.noteOff(); v.note = -1; }
 }
 
-void KalibreSynth::render (AudioBuffer<float>& out, int start, int n)
+void KalibreSynth::render (kf::audio::Buffer<float>& out, int start, int n)
 {
     const int w1 = (int) value (Wave1), w2 = (int) value (Wave2);
     const double ratio2 = std::pow (2.0, (value (Detune) + value (Fine) / 100.0) / 12.0);
@@ -652,13 +644,13 @@ void KalibreSynth::render (AudioBuffer<float>& out, int start, int n)
     if (vibrato > 1000.0) vibrato = std::fmod (vibrato, MathConstants<double>::twoPi);
 }
 
-void KalibreSynth::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
+void KalibreSynth::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
     audio.clear();
     int at = 0;
     for (const auto m : midi)
     {
-        const auto msg = m.getMessage();
+        const MidiMessage msg (m.data, m.numBytes, (double) m.samplePosition);
         const int pos = jlimit (0, audio.getNumSamples(), m.samplePosition);
         if (pos > at) { render (audio, at, pos - at); at = pos; }
         if (msg.isNoteOn()) noteOn (msg.getNoteNumber(), msg.getFloatVelocity());
@@ -679,12 +671,13 @@ void KalibreSynth::reset()
     lastNote = -1;
 }
 
-AudioProcessorEditor* KalibreSynth::createEditor() { return new SynthEditor (*this); }
 
 //==============================================================================
 KalibreSampler::KalibreSampler()
 {
-    auto time = [] (float top) { return NormalisableRange<float> (0.001f, top, 0.0f, 0.3f); };
+    static const bool panel = (OwnProcessor::setPanel<KalibreSampler> ([] (OwnProcessor& held, KalibreSampler& p) { return new SamplerEditor (held, p); }), true);
+    (void) panel;
+    auto time = [] (float top) { return kf::audio::Range<float> (0.001f, top, 0.0f, 0.3f); };
     addFloat ("Pitch", "root", "Root Note", { 0.0f, 127.0f, 1.0f }, 60.0f);
     addFloat ("Pitch", "tune", "Tune", { -24.0f, 24.0f, 0.01f }, 0.0f, " st");
     addFloat ("Sample", "start", "Start", { 0.0f, 1.0f }, 0.0f);
@@ -701,7 +694,7 @@ KalibreSampler::KalibreSampler()
     addFloat ("Envelope", "volume", "Volume", { -48.0f, 6.0f }, -3.0f, " dB");
     // How it's played (0095): Keys, Slices (cut at its hits), Granular; and how fast.
     addChoice ("Play", "mode", "Mode", { "Keys", "Slices", "Granular" }, 0);
-    NormalisableRange<float> speed (0.0f, 4.0f);
+    kf::audio::Range<float> speed (0.0f, 4.0f);
     speed.setSkewForCentre (1.0f);
     addFloat ("Play", "speed", "Speed", speed, 1.0f, "x");
     addFloat ("Play", "sensitivity", "Slice Sensitivity", { 0.0f, 1.0f }, 0.5f);
@@ -747,17 +740,6 @@ bool KalibreSampler::sliceBounds (int index, double start, double end, double& f
     return to - from >= 1.0;
 }
 
-void KalibreSampler::fillInPluginDescription (PluginDescription& d) const
-{
-    d.name = "Kalibre Sampler";
-    d.manufacturerName = "Kalibre";
-    d.pluginFormatName = "Kalibre";
-    d.fileOrIdentifier = "sampler";
-    d.isInstrument = true;
-    d.numInputChannels = 0;
-    d.numOutputChannels = 2;
-}
-
 void KalibreSampler::prepareToPlay (double r, int)
 {
     rate = r;
@@ -790,7 +772,7 @@ bool KalibreSampler::load (const File& f, String& error)
         sampleFile = f;
         for (auto& v : voices) { v.env.reset(); v.note = -1; }
     }
-    updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+    tellStateChanged (Changed::settings);
     if (onLoaded) onLoaded();
     return true;
 }
@@ -864,7 +846,7 @@ bool KalibreSampler::loadRandom (String& said)
     return false;
 }
 
-void KalibreSampler::writeExtra (kf::XmlElement& x) { x.setAttribute ("sample", own (sampleFile.getFullPathName())); }
+void KalibreSampler::writeExtra (kf::XmlElement& x) const { x.setAttribute ("sample", own (sampleFile.getFullPathName())); }
 
 void KalibreSampler::readExtra (const kf::XmlElement& x)
 {
@@ -874,7 +856,7 @@ void KalibreSampler::readExtra (const kf::XmlElement& x)
     else if (x.getStringAttribute ("sample").isEmpty() && sampleFile != File()) unload();   // undone back to none
 }
 
-void KalibreSampler::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
+void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
     audio.clear();
     const SpinLock::ScopedTryLockType lock (swapLock);
@@ -987,7 +969,7 @@ void KalibreSampler::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
     int at = 0;
     for (const auto m : midi)
     {
-        const auto msg = m.getMessage();
+        const MidiMessage msg (m.data, m.numBytes, (double) m.samplePosition);
         const int pos = jlimit (0, audio.getNumSamples(), m.samplePosition);
         if (pos > at) { renderTo (at, pos); at = pos; }
         if (msg.isNoteOn())
@@ -1032,7 +1014,7 @@ void KalibreSampler::audition (float fraction)
 
 // The sample as it is, from where the waveform was clicked: no envelope, no filter,
 // its own pitch; Volume only. A new click starts it again and fades the last out.
-void KalibreSampler::renderPreview (AudioBuffer<float>& audio, float gain)
+void KalibreSampler::renderPreview (kf::audio::Buffer<float>& audio, float gain)
 {
     const int len = data.getNumSamples();
     const double step = fileRate / rate;
@@ -1085,7 +1067,6 @@ void KalibreSampler::reset()
     auditionShown = -1;
 }
 
-AudioProcessorEditor* KalibreSampler::createEditor() { return new SamplerEditor (*this); }
 
 } // namespace kal
 
@@ -1105,7 +1086,7 @@ namespace
 class TromboleseEditor : public AudioProcessorEditor
 {
 public:
-    explicit TromboleseEditor (TromboleseInstrument& p) : AudioProcessorEditor (p), knobs (p)
+    TromboleseEditor (OwnProcessor& held, TromboleseInstrument& p) : AudioProcessorEditor (held), knobs (held, p)
     {
         addAndMakeVisible (knobs);
         setResizable (true, false);
@@ -1121,7 +1102,9 @@ private:
 
 TromboleseInstrument::TromboleseInstrument()
 {
-    auto time = [] (float top) { return NormalisableRange<float> (0.005f, top, 0.0f, 0.4f); };
+    static const bool panel = (OwnProcessor::setPanel<TromboleseInstrument> ([] (OwnProcessor& held, TromboleseInstrument& p) { return new TromboleseEditor (held, p); }), true);
+    (void) panel;
+    auto time = [] (float top) { return kf::audio::Range<float> (0.005f, top, 0.0f, 0.4f); };
     addFloat ("Instrument", "bore", "Bore (Cylinder to Cone)", { 0.0f, 1.0f }, 0.0f);
     addFloat ("Instrument", "reed", "Reed (Lips to Double Reed)", { 0.0f, 1.0f }, 0.0f);
     addFloat ("Breath", "breath", "Breath", { 2500.0f, 6000.0f }, 4200.0f, " Pa");
@@ -1132,17 +1115,6 @@ TromboleseInstrument::TromboleseInstrument()
 }
 
 TromboleseInstrument::~TromboleseInstrument() = default;
-
-void TromboleseInstrument::fillInPluginDescription (PluginDescription& d) const
-{
-    d.name = "Trombolese";
-    d.manufacturerName = "Kalibre";
-    d.pluginFormatName = "Kalibre";
-    d.fileOrIdentifier = "trombolese";
-    d.isInstrument = true;
-    d.numInputChannels = 0;
-    d.numOutputChannels = 2;
-}
 
 void TromboleseInstrument::prepareToPlay (double r, int)
 {
@@ -1180,7 +1152,7 @@ void TromboleseInstrument::start (int n, float vel, bool legato)
     note = n;
 }
 
-void TromboleseInstrument::render (AudioBuffer<float>& audio, int startSample, int n)
+void TromboleseInstrument::render (kf::audio::Buffer<float>& audio, int startSample, int n)
 {
     if (! voice) return;
     const int bs = trombolese::Voice::blockSize;
@@ -1232,13 +1204,13 @@ void TromboleseInstrument::render (AudioBuffer<float>& audio, int startSample, i
     }
 }
 
-void TromboleseInstrument::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
+void TromboleseInstrument::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
     audio.clear();
     int at = 0;
     for (const auto m : midi)
     {
-        const auto msg = m.getMessage();
+        const MidiMessage msg (m.data, m.numBytes, (double) m.samplePosition);
         const int pos = jlimit (0, audio.getNumSamples(), m.samplePosition);
         if (pos > at) { render (audio, at, pos - at); at = pos; }
         if (msg.isNoteOn())
@@ -1262,5 +1234,4 @@ void TromboleseInstrument::processBlock (AudioBuffer<float>& audio, MidiBuffer& 
     midi.clear();
 }
 
-AudioProcessorEditor* TromboleseInstrument::createEditor() { return new TromboleseEditor (*this); }
 } // namespace kal

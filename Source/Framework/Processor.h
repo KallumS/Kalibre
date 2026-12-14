@@ -117,6 +117,12 @@ public:
     std::function<void (Changed)> stateChanged;   // set by whoever holds it
     void tellStateChanged (Changed c) { if (stateChanged) stateChanged (c); }
 
+    // Its presets (a factory's sounds), chosen by number: one with no name when it has none.
+    virtual int getNumPrograms() const { return 1; }
+    virtual int getCurrentProgram() const { return 0; }
+    virtual void setCurrentProgram (int index) { (void) index; }
+    virtual String getProgramName (int index) const { (void) index; return {}; }
+
     // Its state, to keep with the song and give back.
     virtual std::vector<std::uint8_t> getState() const { return {}; }
     virtual void setState (const std::uint8_t* data, std::size_t size) { (void) data; (void) size; }

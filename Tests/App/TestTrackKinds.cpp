@@ -12,6 +12,7 @@
 #include "ProjectFile.h"
 #include "PluginManager.h"
 #include "BuiltinInstruments.h"
+#include "OwnProcessor.h"
 
 using namespace kal;
 using namespace juce;
@@ -3171,7 +3172,7 @@ TEST ("sampler: a sound dragged from the browser onto Kalibre Sampler in the rac
     Id dev = 0;
     c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, samplerRef(), DeviceRole::Instrument); });
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    auto* sampler = dynamic_cast<KalibreSampler*> (engine.instance (dev));
+    auto* sampler = kfOf<KalibreSampler> (engine.instance (dev));
     CHECK (sampler != nullptr);
     if (! sampler) return;
     // The device's panel: the drop target Kalibre's drag finds when the window itself is out of its reach.
@@ -3253,7 +3254,7 @@ TEST ("rack (0197, layer 2): the rack, its panels and their buttons are Kalibre'
     CHECK_EQ (others, 0);
 
     // A sound dropped through Kalibre's own drop, over the sampler's window in its panel: loaded.
-    auto* sound = dynamic_cast<KalibreSampler*> (engine.instance (sampler));
+    auto* sound = kfOf<KalibreSampler> (engine.instance (sampler));
     auto* panel = dynamic_cast<kf::ui::DropTarget*> (rack->panelOf (sampler));
     CHECK (sound != nullptr);
     if (sound == nullptr || panel == nullptr) return;
@@ -3271,7 +3272,7 @@ TEST ("rack (0197, layer 2): the rack, its panels and their buttons are Kalibre'
 namespace
 {
 // The sampler run for `seconds` with no notes: what its preview plays.
-AudioBuffer<float> runSampler (KalibreSampler& s, double seconds, std::function<void (int block)> each = {})
+AudioBuffer<float> runSampler (AudioProcessor& s, double seconds, std::function<void (int block)> each = {})   // the sampler as the engine holds it
 {
     const int n = 480, blocks = (int) (seconds * 48000 / n);
     AudioBuffer<float> out (2, blocks * n), b (2, n);
@@ -3290,14 +3291,15 @@ AudioBuffer<float> runSampler (KalibreSampler& s, double seconds, std::function<
 
 TEST ("sampler: a click on the waveform plays the sample from there; a second click cuts the first off, never on top of it (0117)")
 {
-    KalibreSampler s;
-    s.setPlayConfigDetails (0, 2, 48000, 480);
-    s.prepareToPlay (48000, 480);
+    OwnProcessor held (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
+    auto& s = *kfOf<KalibreSampler> (&held);
+    held.setPlayConfigDetails (0, 2, 48000, 480);
+    held.prepareToPlay (48000, 480);
     String error;
     CHECK (s.load (clickFile (1.0), error));   // a click one second in, in two seconds
     // Clicked at a quarter (half a second in): the click is heard half a second later.
     s.audition (0.25f);
-    auto out = runSampler (s, 1.0);
+    auto out = runSampler (held, 1.0);
     const auto [at, level] = peak (out, 0);
     CHECK (std::abs (at - 24000) <= 2);
     CHECK (level > 0.3f);
@@ -3306,19 +3308,20 @@ TEST ("sampler: a click on the waveform plays the sample from there; a second cl
     // the first is cut off (its click, a second in, never heard); the second starts past it.
     s.reset();
     s.audition (0.0f);
-    out = runSampler (s, 1.5, [&] (int block) { if (block == 50) s.audition (0.75f); });   // half a second in
+    out = runSampler (held, 1.5, [&] (int block) { if (block == 50) s.audition (0.75f); });   // half a second in
     CHECK (peak (out, 0).second < 0.01f);
     // Back from a quarter again: one click, at the same place.
     s.reset();
     s.audition (0.25f);
-    out = runSampler (s, 1.0);
+    out = runSampler (held, 1.0);
     CHECK (std::abs (peak (out, 0).first - 24000) <= 2);
 }
 
 TEST ("sampler: Keys, Slices and Granular are buttons along its top; each shows its own knobs and hides the rest (0117)")
 {
-    KalibreSampler s;
-    editors::Owned editor (editors::open (s));
+    OwnProcessor held (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
+    auto& s = *kfOf<KalibreSampler> (&held);
+    editors::Owned editor (editors::open (held));
     editor->setSize (1000, 300);
     auto visibleKnobs = [&]
     {

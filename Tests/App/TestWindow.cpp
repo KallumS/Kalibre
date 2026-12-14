@@ -872,6 +872,7 @@ TEST ("browser: plug-ins under MIDI Effects, Instruments and Audio Effects; righ
 }
 
 #include "BuiltinInstruments.h"
+#include "OwnProcessor.h"
 
 TEST ("browser: a preset's Load on a New Track puts its plug-in on a new track with the preset loaded, one undo step (0125)")
 {
@@ -884,7 +885,7 @@ TEST ("browser: a preset's Load on a New Track puts its plug-in on a new track w
     Id dev = 0;
     c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
     // A preset: the synth's state with its cutoff turned down.
-    KalibreSynth synth;
+    OwnProcessor synth (std::make_unique<KalibreSynth>());   // as the engine holds it (stage 6)
     if (auto* prm = dynamic_cast<RangedAudioParameter*> (synth.getParameters()[0])) prm->setValueNotifyingHost (0.1f);
     MemoryBlock state;
     synth.getStateInformation (state);
@@ -1178,7 +1179,7 @@ TEST ("window (0197, layer 7): in Kalibre's own main window a plug-in dragged wi
         Engine engine (plugins);
         Controller c (engine);
         PluginDescription synth;
-        KalibreSynth().fillInPluginDescription (synth);
+        OwnProcessor (std::make_unique<KalibreSynth>()).fillInPluginDescription (synth);
         plugins.known().addType (synth);
         c.project = Project();
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");

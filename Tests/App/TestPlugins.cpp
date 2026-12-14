@@ -502,6 +502,7 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
 }
 
 #include "BuiltinInstruments.h"
+#include "OwnProcessor.h"
 #include "Controller.h"
 #include "DeviceRack.h"
 #include "Edit.h"
@@ -517,8 +518,8 @@ TEST ("devices: a plug-in dragged from the browser onto the rack is added to the
         kal::Engine engine (plugins);
         kal::Controller c (engine);
         juce::PluginDescription synth, sampler;
-        kal::KalibreSynth().fillInPluginDescription (synth);
-        kal::KalibreSampler().fillInPluginDescription (sampler);
+        kal::OwnProcessor (std::make_unique<kal::KalibreSynth>()).fillInPluginDescription (synth);   // as the engine holds them (stage 6)
+        kal::OwnProcessor (std::make_unique<kal::KalibreSampler>()).fillInPluginDescription (sampler);
         plugins.known().addType (synth);
         plugins.known().addType (sampler);
         auto indexOf = [&] (const juce::String& name)

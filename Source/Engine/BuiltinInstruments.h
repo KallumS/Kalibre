@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include "Parameter.h"
+#include "Processor.h"
 #include "Model.h"
 #include "AudioTools.h"
 #include "Library.h"
@@ -36,37 +38,41 @@ namespace kal
 PluginRef synthRef();
 PluginRef samplerRef();
 PluginRef tromboleseRef();   // decision 0093
-std::unique_ptr<juce::AudioPluginInstance> makeInstrument (const PluginRef&);
+std::unique_ptr<juce::AudioPluginInstance> makeInstrument (const PluginRef&);   // held by OwnProcessor
 
-// What both share: parameters by name, state as XML, a knob editor.
-class BuiltinInstrument : public juce::AudioPluginInstance
+// What all three share: parameters by name, state as XML, a knob editor.
+// Kalibre's own processors (stage 6, 0199 layer 3), held as JUCE plug-ins by
+// OwnProcessor; their panels' knobs turn its stand-ins for their parameters.
+class BuiltinInstrument : public kf::audio::Processor
 {
 public:
-    BuiltinInstrument();
-    struct Group { juce::String name; std::vector<juce::RangedAudioParameter*> params; };
+    struct Group { juce::String name; std::vector<kf::audio::RangedParameter*> params; };
     std::vector<Group> groups;   // how the editor lays out its knobs
 
     float value (int index) const { return params[(size_t) index]->convertFrom0to1 (params[(size_t) index]->getValue()); }
+    kf::audio::RangedParameter& parameter (int index) const { return *params[(size_t) index]; }
 
+    Layout layout() const override { return { 0, 2 }; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
-    bool hasEditor() const override { return true; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void releaseResources() override {}
-    void getStateInformation (juce::MemoryBlock&) override;
-    void setStateInformation (const void*, int) override;
+    std::vector<std::uint8_t> getState() const override;
+    void setState (const std::uint8_t*, std::size_t) override;
 
 protected:
-    std::vector<juce::RangedAudioParameter*> params;
-    void addFloat (const juce::String& group, const juce::String& id, const juce::String& name, juce::NormalisableRange<float>, float def,
-                   const juce::String& suffix = {});
-    void addChoice (const juce::String& group, const juce::String& id, const juce::String& name, juce::StringArray, int def);
-    virtual void writeExtra (kf::XmlElement&) {}
+    std::vector<kf::audio::RangedParameter*> params;
+    void addFloat (const juce::String& group, const kf::String& id, const kf::String& name, kf::audio::Range<float>, float def,
+                   const kf::String& suffix = {});
+    void addChoice (const juce::String& group, const kf::String& id, const kf::String& name, std::vector<kf::String>, int def);
+    virtual void writeExtra (kf::XmlElement&) const {}
     virtual void readExtra (const kf::XmlElement&) {}
+    static Description described (const char* identifier)
+    {
+        Description d;
+        d.manufacturer = "Kalibre";
+        d.identifier = identifier;
+        d.instrument = true;
+        return d;
+    }
 };
 
 //==============================================================================
@@ -74,18 +80,17 @@ class KalibreSynth : public BuiltinInstrument
 {
 public:
     KalibreSynth();
-    const juce::String getName() const override { return "Kalibre Synth"; }
-    void fillInPluginDescription (juce::PluginDescription&) const override;
+    kf::String getName() const override { return "Kalibre Synth"; }
+    Description describe() const override { return described ("synth"); }
     void prepareToPlay (double, int) override;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     void reset() override;   // every voice silent: an export starts clean (0097)
     double getTailLengthSeconds() const override { return 4.0; }
-    juce::AudioProcessorEditor* createEditor() override;
     // Factory presets (the UAT found none): Init and a sound for each job, in the Presets menu.
-    int getNumPrograms() override;
-    int getCurrentProgram() override { return program; }
+    int getNumPrograms() const override;
+    int getCurrentProgram() const override { return program; }
     void setCurrentProgram (int) override;
-    const juce::String getProgramName (int) override;
+    kf::String getProgramName (int) const override;
 
     enum P { Wave1, Wave2, Detune, Fine, Mix, Noise, Cutoff, Resonance, EnvAmount, KeyTrack,
              FA, FD, FS, FR, AA, AD, AS, AR, Glide, Volume, Count };
@@ -111,7 +116,7 @@ private:
 
     void noteOn (int note, float velocity);
     void noteOff (int note);
-    void render (juce::AudioBuffer<float>&, int start, int n);
+    void render (kf::audio::Buffer<float>&, int start, int n);
 };
 
 //==============================================================================
@@ -125,13 +130,12 @@ class TromboleseInstrument : public BuiltinInstrument
 public:
     TromboleseInstrument();
     ~TromboleseInstrument() override;
-    const juce::String getName() const override { return "Trombolese"; }
-    void fillInPluginDescription (juce::PluginDescription&) const override;
+    kf::String getName() const override { return "Trombolese"; }
+    Description describe() const override { return described ("trombolese"); }
     void prepareToPlay (double, int) override;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     double getTailLengthSeconds() const override { return 1.0; }
     void reset() override;
-    juce::AudioProcessorEditor* createEditor() override;
 
     enum P { Bore, Reed, Breath, Attack, Release, Glide, Volume, Count };
 
@@ -149,7 +153,7 @@ private:
     double loudness = 0, ceilingGain = 1;
     std::vector<double> block;
     void start (int note, float velocity, bool legato);
-    void render (juce::AudioBuffer<float>&, int start, int n);
+    void render (kf::audio::Buffer<float>&, int start, int n);
 };
 
 //==============================================================================
@@ -157,13 +161,12 @@ class KalibreSampler : public BuiltinInstrument
 {
 public:
     KalibreSampler();
-    const juce::String getName() const override { return "Kalibre Sampler"; }
-    void fillInPluginDescription (juce::PluginDescription&) const override;
+    kf::String getName() const override { return "Kalibre Sampler"; }
+    Description describe() const override { return described ("sampler"); }
     void prepareToPlay (double, int) override;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     double getTailLengthSeconds() const override { return 4.0; }
     void reset() override;
-    juce::AudioProcessorEditor* createEditor() override;
 
     enum P { Root, Tune, Start, End, Loop, LoopStart, Cutoff, Resonance, VelSense, A, D, S, R, Volume,
              Mode, Speed, Sensitivity, GrainSize, Density, Spray, Position, Count };
@@ -224,7 +227,7 @@ private:
     std::atomic<float> auditionFrom { 0 }, auditionShown { -1 };
     std::atomic<int> auditionAsked { 0 };
     int auditionSeen = 0;
-    void renderPreview (juce::AudioBuffer<float>&, float gain);
+    void renderPreview (kf::audio::Buffer<float>&, float gain);
     juce::AudioBuffer<float> data;
     std::vector<audiotools::HitCandidate> candidates;   // every hit at the highest sensitivity, made on load
     // The slice `index` at the sensitivity chosen: [from, to). False when there's no such slice. No allocation.
@@ -235,7 +238,7 @@ private:
     float bend = 0;
     void seedGrains();
 
-    void writeExtra (kf::XmlElement&) override;
+    void writeExtra (kf::XmlElement&) const override;
     void readExtra (const kf::XmlElement&) override;
 };
 

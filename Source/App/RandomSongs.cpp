@@ -138,9 +138,8 @@ bool Controller::randomDevices (Id trackId, unsigned seed, bool replace)
             juce::String error;   // the sampler's, JUCE's for now
             if (sampler.load (juce::File (juce::String (pk.sample)), error))
             {
-                MemoryBlock m;
-                sampler.getStateInformation (m);
-                state = m.toBase64Encoding().toStdString();
+                const auto kept = sampler.getState();
+                state = MemoryBlock (kept.data(), kept.size()).toBase64Encoding().toStdString();
             }
         }
         states.push_back (state);
@@ -218,9 +217,8 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
             KalibreSampler sampler;
             juce::String error;   // the sampler's, JUCE's for now
             if (! sampler.load (juce::File (juce::String (path)), error)) continue;
-            MemoryBlock state;
-            sampler.getStateInformation (state);
-            d->state = state.toBase64Encoding().toStdString();
+            const auto kept = sampler.getState();
+            d->state = MemoryBlock (kept.data(), kept.size()).toBase64Encoding().toStdString();
         }
     // Each Kalibre Drums with a drum hit of its kind on each pad; the drums clip plays it, not its own steps.
     for (auto id : made.drumKits)

@@ -6,6 +6,7 @@
 
 #include "AudioFiles.h"
 #include "BuiltinInstruments.h"
+#include "OwnProcessor.h"
 #include "Controller.h"
 #include "UiJuce.h"
 #include "Edit.h"
@@ -689,7 +690,7 @@ TEST ("loading as needed: a plug-in, patch or preset put on a new track from the
     CHECK (engine.instance (instrumentOf (t)) != nullptr);
 
     // A preset's Load on a New Track, the same.
-    KalibreSynth synthNow;
+    OwnProcessor synthNow (std::make_unique<KalibreSynth>());   // as the engine holds it (stage 6)
     MemoryBlock state;
     synthNow.getStateInformation (state);
     DynamicObject::Ptr o = new DynamicObject();

@@ -226,10 +226,17 @@ public:
         return found != panels().end() ? found->second (*this) : nullptr;
     }
     bool hasEditor() const override { return panels().count (std::type_index (typeid (*own))) > 0; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    int getNumPrograms() override { return own->getNumPrograms(); }
+    int getCurrentProgram() override { return own->getCurrentProgram(); }
+    void setCurrentProgram (int i) override { own->setCurrentProgram (i); }
+    const juce::String getProgramName (int i) override { return toJuce (own->getProgramName (i)); }
+    // The stand-in JUCE sees for one of its parameters (its panel's knobs are JUCE's still).
+    juce::RangedAudioParameter* heldOf (const kf::audio::Parameter& p)
+    {
+        for (auto* q : getParameters())
+            if (kfParameterOf (q) == &p) return dynamic_cast<juce::RangedAudioParameter*> (q);
+        return nullptr;
+    }
     void changeProgramName (int, const juce::String&) override {}
     void getStateInformation (juce::MemoryBlock& out) override
     {

@@ -1076,3 +1076,72 @@ TEST ("stage 6 (0199, layer 3): the Clip Launcher is a processor of Kalibre's ow
     CHECK (! p->producesMidi());
     CHECK (p->hasEditor());
 }
+
+#include "BuiltinInstruments.h"
+
+namespace
+{
+// What a host, the automation lanes and a saved song see of an instrument, as one
+// number: every parameter's id, name, unit, steps and words at five places, its
+// presets, and the settings it saves when new (FNV-1a, the same on every system).
+juce::String seenFromOutside (juce::AudioPluginInstance& p)
+{
+    juce::String s;
+    for (auto* q : p.getParameters())
+    {
+        auto* r = dynamic_cast<juce::RangedAudioParameter*> (q);
+        s << (r ? r->getParameterID() : juce::String ("?")) << "|" << q->getName (64) << "|" << q->getLabel() << "|" << q->getNumSteps() << "|"
+          << (int) q->isDiscrete() << (int) q->isBoolean() << (int) q->isAutomatable() << "|" << q->getDefaultValue() << "|";
+        for (float v : { 0.0f, 0.13f, 0.5f, 0.77f, 1.0f }) s << q->getText (v, 64) << ";" << q->getValueForText (q->getText (v, 64)) << ";";
+        if (r) s << r->convertFrom0to1 (0.3f) << ";" << r->convertTo0to1 (r->convertFrom0to1 (0.6f));
+        s << "\n";
+    }
+    s << p.getNumPrograms() << ":";
+    for (int i = 0; i < p.getNumPrograms(); ++i) s << p.getProgramName (i) << ",";
+    juce::MemoryBlock state;
+    p.getStateInformation (state);
+    s << "\n" << state.toBase64Encoding();
+    return s;
+}
+
+juce::uint64 fnv (const juce::String& s)
+{
+    juce::uint64 h = 1469598103934665603ull;
+    for (auto c : s.toStdString()) { h ^= (unsigned char) c; h *= 1099511628211ull; }
+    return h;
+}
+} // namespace
+
+TEST ("stage 6 (0199, layer 3): Kalibre Synth, Kalibre Sampler and Trombolese are processors of Kalibre's own, seen from outside as before: knobs, words, presets, saved settings")
+{
+    using namespace kal;
+    PluginManager plugins;
+    struct Want { PluginRef ref; const char* name; const char* id; double tail; juce::uint64 seen; };
+    for (const auto& w : { Want { synthRef(), "Kalibre Synth", "synth", 4.0, 11765857356300605185ull },
+                           Want { samplerRef(), "Kalibre Sampler", "sampler", 4.0, 1842391808123665016ull },
+                           Want { tromboleseRef(), "Trombolese", "trombolese", 1.0, 2106405044829824853ull } })
+    {
+        auto p = makeBuiltIn (w.ref, plugins);
+        CHECK (p != nullptr);
+        if (p == nullptr) continue;
+        CHECK (kfOf<BuiltinInstrument> (p.get()) != nullptr);
+        juce::PluginDescription d;
+        p->fillInPluginDescription (d);
+        CHECK_EQ (d.name, juce::String (w.name));
+        CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
+        CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
+        CHECK_EQ (d.fileOrIdentifier, juce::String (w.id));
+        CHECK (d.isInstrument);
+        CHECK_EQ (d.numInputChannels, 0);
+        CHECK_EQ (d.numOutputChannels, 2);
+        CHECK (p->acceptsMidi());
+        CHECK (! p->producesMidi());
+        CHECK_EQ (p->getTailLengthSeconds(), w.tail);
+        CHECK (p->hasEditor());
+        const auto text = seenFromOutside (*p);
+        const auto seen = fnv (text);
+        // Where they differ: KALIBRE_SEEN_TO names a folder for the whole of it.
+        if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile (juce::String (w.id) + ".txt").replaceWithText (text);
+        CHECK_EQ (seen, w.seen);
+    }
+}

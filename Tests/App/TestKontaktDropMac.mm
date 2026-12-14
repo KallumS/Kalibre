@@ -5,6 +5,7 @@
 #include "Check.h"
 
 #include "BuiltinInstruments.h"
+#include "OwnProcessor.h"
 #include "KontaktLoad.h"
 
 #import <AppKit/AppKit.h>
@@ -64,7 +65,7 @@ struct NativeEditor : AudioProcessorEditor
 
 TEST ("patches: a Kontakt .nki is dropped on Kontakt's own view, not Kalibre's, however big its window is (0190)")
 {
-    KalibreSynth processor;
+    OwnProcessor processor (std::make_unique<KalibreSynth>());   // as the engine holds it (stage 6)
     const File nki ("/Volumes/Music/Strings/Test Strings.nki");   // only its path is handed on
     for (const int size : { 400, 0 })   // Build 489: Kontakt's hidden window was 0×0
     {

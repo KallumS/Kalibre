@@ -80,7 +80,7 @@ TEST ("random: the Random button's song has 4 to 8 tracks, every instrument load
                 if (d.plugin.name == "Kalibre Sampler")
                 {
                     sawSampler = true;
-                    auto* s = dynamic_cast<KalibreSampler*> (engine.instance (d.id));
+                    auto* s = kfOf<KalibreSampler> (engine.instance (d.id));
                     CHECK (s != nullptr && s->sample().getNumSamples() > 0);   // its sound loaded
                 }
             }
@@ -166,7 +166,7 @@ TEST ("files: opening a song never keeps the last song's plug-ins, though their 
         Project p;
         const Id t = edit::addTrack (p, TrackKind::Track, "Synth");
         const Id d = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument);
-        KalibreSynth s;
+        OwnProcessor s (std::make_unique<KalibreSynth>());   // as the engine holds it (stage 6)
         s.getParameters()[KalibreSynth::Cutoff]->setValue (cutoff);
         MemoryBlock m;
         s.getStateInformation (m);

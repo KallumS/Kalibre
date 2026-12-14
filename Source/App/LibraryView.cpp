@@ -601,8 +601,8 @@ bool LibraryView::newTrackFrom (const std::string& path, NewTrack how)
         KalibreSampler sampler;
         juce::String error;   // the sampler's, JUCE's for now
         if (! sampler.load (toJuce (f), error)) { c.say ("Kalibre Sampler couldn't load " + f.getFileName() + ": " + error, true); return false; }
-        MemoryBlock state;
-        sampler.getStateInformation (state);
+        const auto bytes = sampler.getState();
+        const MemoryBlock state (bytes.data(), bytes.size());
         const auto encoded = state.toBase64Encoding().toStdString();
         c.apply ("New Track with Kalibre Sampler", [&] (Project& p)
         {

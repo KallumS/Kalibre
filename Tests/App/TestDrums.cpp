@@ -465,7 +465,7 @@ TEST ("sampler: Random Sample loads any sound from the Sounds folders, a new one
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
         const Id dev = edit::addDevice (c.project, t, samplerRef(), DeviceRole::Instrument);
         c.refresh();
-        auto* s = dynamic_cast<KalibreSampler*> (engine.instance (dev));
+        auto* s = kfOf<KalibreSampler> (engine.instance (dev));
         CHECK (s != nullptr);
         if (! s) return;
         const auto start = c.history.size();
@@ -475,11 +475,11 @@ TEST ("sampler: Random Sample loads any sound from the Sounds folders, a new one
             CHECK (c.history.size() > start);
             if (c.history.size() <= start) return false;
             c.undo();
-            s = dynamic_cast<KalibreSampler*> (engine.instance (dev));
+            s = kfOf<KalibreSampler> (engine.instance (dev));
             CHECK (s != nullptr);
             return s != nullptr;
         };
-        std::unique_ptr<AudioProcessorEditor> ed (s->createEditor());
+        std::unique_ptr<AudioProcessorEditor> ed (dynamic_cast<OwnProcessor&> (*engine.instance (dev)).createEditor());   // as the engine holds it
         ed->setSize (1000, 300);
         auto* random = buttonNamed (*ed, "Random Sample");
         CHECK (random != nullptr);
@@ -576,7 +576,7 @@ TEST ("engine: a message a plug-in sent arrives safely after its controller, or 
             const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
             const Id dev = edit::addDevice (c.project, t, samplerRef(), DeviceRole::Instrument);
             c.refresh();
-            auto* s = dynamic_cast<KalibreSampler*> (engine.instance (dev));
+            auto* s = kfOf<KalibreSampler> (engine.instance (dev));
             CHECK (s != nullptr);
             if (! s) return;
             engine.onDevicePluginChanged = [&calls] { ++calls; };
