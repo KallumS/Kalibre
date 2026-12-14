@@ -156,6 +156,12 @@ it once plug-ins apart use it.
 
 ## History
 
+- 14 December 2026: its window is a `kf::plugins::PluginView` (`OwnView`):
+  the plug-in's view attached to a `kf::ui::NativeChild` once it's in a
+  window (not before: in a helper it was then drawn half a point wider now
+  and then), sized as before in the plug-in's own pixels; the AU's view the
+  same, white around it as JUCE's hosting's. No JUCE NSViewComponent,
+  HWNDComponent or XEmbedComponent.
 - 14 December 2026: Kalibre's own VST3 and AU hosting give one of Kalibre's
   own processors (`kf::plugins::Plugin`, held by `kal::OwnProcessor`), no
   longer JUCE's `AudioPluginInstance`; the windows are made for the holder.

@@ -1,9 +1,11 @@
 /*
     PluginWindow - a plug-in's own window in a window of Kalibre's own (0197
     layer 7): the rack's (0056), an X/Y Morph corner's (0114), a Split's
-    part's, and the picture taker's (0138). The plug-in's window (its
-    AudioProcessorEditor, JUCE's until stage 6) is held as JUCE's part
-    (uikf::Foreign, put in the window's native view by JUCE's embedding);
+    part's, and the picture taker's (0138). A plug-in Kalibre hosts itself
+    is held straight: the view the system draws it in (kf::ui::NativeChild)
+    is a child of this window's, nothing of JUCE's between (0199 layer 4).
+    Any other plug-in's window (its AudioProcessorEditor) is held as JUCE's
+    part (uikf::Foreign, put in the window's native view by JUCE's embedding);
     the window takes its size as it changes, and resizes it if it's
     resizable, no smaller than it allows. With KALIBRE_JUCE_WINDOWS=on,
     JUCE's DocumentWindow as before. Closed (its close button, Command-W):
@@ -52,6 +54,7 @@ private:
     bool placing = false;
     void hold (juce::AudioProcessorEditor*);
     void componentMovedOrResized (juce::Component&, bool moved, bool resized) override;
+    void follow (juce::Component&);   // takes its plug-in's window's size
     Held& held();
 };
 

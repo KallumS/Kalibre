@@ -205,13 +205,17 @@ if(APPLE)
     target_sources(KalibreFramework PRIVATE Source/Framework/GpuMetal.mm)
     set_source_files_properties(Source/Framework/GpuMetal.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     # Kalibre's own window on the Mac (0197 layer 6): Core Graphics, Core Text and AppKit.
-    target_sources(KalibreFramework PRIVATE Source/Framework/DrawMac.mm Source/Framework/WindowMac.mm)
-    set_source_files_properties(Source/Framework/WindowMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    target_sources(KalibreFramework PRIVATE Source/Framework/DrawMac.mm Source/Framework/WindowMac.mm Source/Framework/NativeChildMac.mm)
+    set_source_files_properties(Source/Framework/WindowMac.mm Source/Framework/NativeChildMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(KalibreFramework PUBLIC "-framework CoreGraphics" "-framework CoreText")
     target_link_libraries(KalibreFramework PUBLIC "-framework Metal")
     # kf::gpu's OpenGL renderer (layer 5), Linux's own, built here too for its tests.
     target_sources(KalibreFramework PRIVATE Source/Framework/GpuOpenGL.cpp)
     target_link_libraries(KalibreFramework PUBLIC "-framework OpenGL")
+endif()
+if(NOT APPLE AND NOT WIN32)
+    # A plug-in's window's home (kf::ui::NativeChild, 0199 layer 4): X11's, or none without its headers.
+    target_sources(KalibreFramework PRIVATE Source/Framework/NativeChildLinux.cpp)
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # kf::gpu's OpenGL 3.3 renderer (stage 5, layer 5, 0196): EGL and OpenGL opened when it starts.
@@ -235,7 +239,8 @@ if(WIN32)
     target_link_libraries(KalibreFramework PUBLIC d3d11 d3dcompiler)
     # Kalibre's own window on Windows (0197 layer 6): Win32, Direct2D and DirectWrite.
     # Its screen reader through UI Automation; typing through IMM32; files through OLE.
-    target_sources(KalibreFramework PRIVATE Source/Framework/DrawWin.cpp Source/Framework/WindowWin.cpp Source/Framework/AccessWin.cpp)
+    target_sources(KalibreFramework PRIVATE Source/Framework/DrawWin.cpp Source/Framework/WindowWin.cpp Source/Framework/AccessWin.cpp
+                                             Source/Framework/NativeChildWin.cpp)
     target_link_libraries(KalibreFramework PUBLIC d2d1 dwrite windowscodecs user32 gdi32 imm32 ole32 oleaut32 shell32 uiautomationcore)
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

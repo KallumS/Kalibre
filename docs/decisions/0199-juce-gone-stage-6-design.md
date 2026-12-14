@@ -193,5 +193,8 @@ switch, as the window's and the audio files' do.
   groups, bypass, offline rendering and description; every "own hosting"
   test passes unchanged both ways. Then CLAP the same, proved with a test
   CLAP written in CLAP's own API (JUCE builds none), against CLAP hosting
-  as it was; it found a lost gesture start, fixed. Their windows are still
-  JUCE editors, made for the holder: system views next.
+  as it was; it found a lost gesture start, fixed. Then their windows: a
+  view the system embeds (`kf::ui::NativeChild`: an NSView, a child HWND,
+  an X11 window), held straight by a window of Kalibre's own, drawn as
+  JUCE's hosting draws it, pixel for pixel; the JUCE editor around it
+  (`kal::PluginViewEditor`) stays until the graph is Kalibre's own.

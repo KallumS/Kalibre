@@ -341,15 +341,15 @@ set_source_files_properties(${IVI_SOURCES} Source/Engine/InstantVirtualInstrumen
     COMPILE_DEFINITIONS "JucePlugin_Name=\"Instant Virtual Instrument\"")
 
 if(APPLE)
-    target_sources(KalibreApp PRIVATE Source/Engine/ClapGuiMac.mm Source/Engine/NetworkMidiMac.mm Source/App/PluginClipMac.mm Source/Engine/PluginApartWindowMac.mm Source/Engine/AuHost.mm Source/App/FilePanelsMac.mm
+    target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiMac.mm Source/App/PluginClipMac.mm Source/Engine/PluginApartWindowMac.mm Source/Engine/AuHost.mm Source/App/FilePanelsMac.mm
                                       Source/App/PluginPicturesMac.mm Source/App/KontaktDropMac.mm Source/App/MenusMac.mm Source/App/OwnFilePanelsMac.mm)
     set_source_files_properties(Source/App/MenusMac.mm Source/App/OwnFilePanelsMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(KalibreApp PRIVATE "-framework CoreMIDI" sqlite3)   # the players' own lists (0183)
     target_link_libraries(KalibreApp PUBLIC juce::juce_video)   # the Video tab (decision 0046)
 elseif(WIN32)
-    # Windows (decision 0129): the scanner's helper, CLAP windows and crash reports of its own.
+    # Windows (decision 0129): the scanner's helper and crash reports of its own.
     target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiRtp.cpp Source/Engine/NetworkMidiDnsWin.cpp Source/App/PluginClipWin.cpp
-                                      Source/App/FilePanelsOther.cpp Source/Engine/HelperProcessWin.cpp Source/Engine/ClapGuiWin.cpp
+                                      Source/App/FilePanelsOther.cpp Source/Engine/HelperProcessWin.cpp
                                       Source/App/CrashReportsWin.cpp Source/App/PluginPicturesWin.cpp Source/App/KontaktDropOther.cpp)
     target_link_libraries(KalibreApp PRIVATE dnsapi winsqlite3)   # the network MIDI session announced (0129); the players' own lists (0183)
     target_link_libraries(KalibreApp PUBLIC juce::juce_video)   # the Video tab's picture, through DirectShow (0129)
@@ -506,6 +506,10 @@ if(KALIBRE_BUILD_TESTS)
     set_target_properties(KalibreTestClap PROPERTIES PREFIX "" SUFFIX ".clap" OUTPUT_NAME "Kalibre Test CLAP"
         CXX_VISIBILITY_PRESET hidden LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/test-clap"
         LIBRARY_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/test-clap" LIBRARY_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/test-clap")
+    if(APPLE)   # its window (0199 layer 4)
+        target_sources(KalibreTestClap PRIVATE Tests/Plugin/TestClapGuiMac.mm)
+        target_link_libraries(KalibreTestClap PRIVATE "-framework AppKit" "-framework QuartzCore")
+    endif()
     add_dependencies(KalibreAppTests KalibreTestClap)
     target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_TEST_CLAP="$<TARGET_FILE:KalibreTestClap>")
 

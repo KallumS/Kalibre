@@ -41,11 +41,12 @@ Image fromX (XImage* xi)
 }
 } // namespace
 
-Image grabNative (Component& c)
+namespace
 {
-    auto* peer = c.getPeer();
-    if (peer == nullptr || ! c.isShowing()) return {};
-    const auto window = (::Window) (pointer_sized_uint) peer->getNativeHandle();
+// What's on the screen where `area` is (in points of a window `pointsWide` wide) in X window `window`;
+// all of it when `pointsWide` is 0.
+Image grabIn (::Window window, Rectangle<int> area, int pointsWide)
+{
     Display* d = XOpenDisplay (nullptr);
     if (d == nullptr || window == 0) { if (d) XCloseDisplay (d); return {}; }
     keepXErrorsQuiet();   // a window gone or off the screen: no picture, no exit
@@ -54,10 +55,9 @@ Image grabNative (Component& c)
     XWindowAttributes a {};
     if (XGetWindowAttributes (d, window, &a) && a.map_state == IsViewable)
     {
-        // Where `c` is in the window, in the window's own pixels.
-        auto& top = peer->getComponent();
-        const double ratio = top.getWidth() > 0 ? (double) a.width / (double) top.getWidth() : 1.0;
-        const auto area = top.getLocalArea (&c, c.getLocalBounds());
+        // Where it is in the window, in the window's own pixels.
+        const double ratio = pointsWide > 0 ? (double) a.width / (double) pointsWide : 1.0;
+        if (pointsWide <= 0) area = { 0, 0, a.width, a.height };   // all of it, in its own pixels
         const auto px = Rectangle<int> (roundToInt (area.getX() * ratio), roundToInt (area.getY() * ratio),
                                         roundToInt (area.getWidth() * ratio), roundToInt (area.getHeight() * ratio))
                             .getIntersection ({ 0, 0, a.width, a.height });
@@ -86,5 +86,18 @@ Image grabNative (Component& c)
     XCloseDisplay (d);
     return result;
 }
+
+} // namespace
+
+Image grabNative (Component& c)
+{
+    auto* peer = c.getPeer();
+    if (peer == nullptr || ! c.isShowing()) return {};
+    auto& top = peer->getComponent();
+    return grabIn ((::Window) (pointer_sized_uint) peer->getNativeHandle(), top.getLocalArea (&c, c.getLocalBounds()), top.getWidth());
+}
+
+// All of it, in its own pixels.
+Image grabNativeView (void* handle) { return grabIn ((::Window) (pointer_sized_uint) handle, {}, 0); }
 
 } // namespace kal::pictures

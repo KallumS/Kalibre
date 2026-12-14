@@ -43,20 +43,13 @@ WindowListImage windowListImage()
 }
 } // namespace
 
-juce::Image grabNative (juce::Component& c)
+namespace
 {
-    auto* peer = c.getPeer();
-    if (peer == nullptr || ! c.isShowing()) return {};
-    auto* view = (NSView*) peer->getNativeHandle();
+// What's on the screen where `inView` is in `view` (in its own points).
+juce::Image grabIn (NSView* view, NSRect inView)
+{
     NSWindow* window = [view window];
     if (view == nil || window == nil) return {};
-
-    // Where `c` is in the view (JUCE's views count from the top left), in points.
-    auto& top = peer->getComponent();
-    const double ratio = top.getWidth() > 0 ? [view bounds].size.width / (double) top.getWidth() : 1.0;
-    const auto a = top.getLocalArea (&c, c.getLocalBounds());
-    const NSRect inView = NSMakeRect (a.getX() * ratio, a.getY() * ratio, a.getWidth() * ratio, a.getHeight() * ratio);
-
     juce::Image img;
     if (auto fn = windowListImage())
     {
@@ -80,6 +73,27 @@ juce::Image grabNative (juce::Component& c)
         }
     }
     return img;
+}
+} // namespace
+
+juce::Image grabNative (juce::Component& c)
+{
+    auto* peer = c.getPeer();
+    if (peer == nullptr || ! c.isShowing()) return {};
+    auto* view = (NSView*) peer->getNativeHandle();
+    if (view == nil) return {};
+    // Where `c` is in the view (JUCE's views count from the top left), in points.
+    auto& top = peer->getComponent();
+    const double ratio = top.getWidth() > 0 ? [view bounds].size.width / (double) top.getWidth() : 1.0;
+    const auto a = top.getLocalArea (&c, c.getLocalBounds());
+    return grabIn (view, NSMakeRect (a.getX() * ratio, a.getY() * ratio, a.getWidth() * ratio, a.getHeight() * ratio));
+}
+
+juce::Image grabNativeView (void* handle)
+{
+    auto* view = (NSView*) handle;
+    if (view == nil || [view isHiddenOrHasHiddenAncestor]) return {};
+    return grabIn (view, [view bounds]);
 }
 
 } // namespace kal::pictures

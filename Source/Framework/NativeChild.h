@@ -1,0 +1,58 @@
+/*
+    kf::ui::NativeChild - a view the system draws, made by Kalibre: a native
+    child (an NSView on the Mac, a child HWND on Windows, an X11 window on
+    Linux) that the window it's in puts over where the view is (0199 layer 4).
+
+    What a plug-in is given to draw its own window in, in place of JUCE's
+    NSViewComponent, HWNDComponent and XEmbedComponent. A window of Kalibre's
+    own places it as it places any kf::ui::Hosted view; elsewhere whoever
+    holds it calls hostIn itself (a JUCE editor, while JUCE's windows are
+    there, puts it in its own peer).
+
+    Its handle is there at once on the Mac; on Linux once it's first put in
+    a window, on Windows once it first shows in one, as a child window needs
+    its parent (onMade says when). onFirstPlaced says when it's first in a
+    window: a plug-in attached then is drawn at the window's scale from the
+    first (attached before, a VST3 apart was drawn half a point wider now
+    and then). Taken out of a window it's kept, hidden and parked apart, so the
+    plug-in's window in it lives on until it's deleted. Deleted, it's taken
+    out of the view it's in first.
+
+    No JUCE.
+*/
+#pragma once
+
+#include "Ui.h"
+
+#include <functional>
+#include <memory>
+
+namespace kf::ui
+{
+class NativeChild : public Hosted
+{
+public:
+    NativeChild();
+    ~NativeChild() override;
+
+    // An NSView*, an HWND, or an X11 window's id: null until it's made.
+    void* handle() const;
+    std::function<void()> onMade;   // its handle is there now
+    // Put in a window: a plug-in attached to it now is drawn at that window's scale from the first.
+    bool inWindow() const;
+    std::function<void()> onFirstPlaced;   // told the first time it's put in one
+
+    void hostIn (void* nativeParent, draw::Rect inWindow, bool showing) override;
+
+    // The system's pixels for each of the window's points: told by whoever
+    // holds it, else the window's own (the Mac counts in points: 1).
+    void setPixelsPerPoint (float);
+    float pixelsPerPoint() const;
+
+    struct Native;
+
+private:
+    std::unique_ptr<Native> native;
+};
+
+} // namespace kf::ui

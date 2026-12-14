@@ -808,6 +808,7 @@ public:
     }
 
     bool hasWindow() const override { return true; }
+    std::unique_ptr<kf::plugins::PluginView> openView() override;
     AudioUnit handle() const { return unit; }
     // Whoever holds it for JUCE's graph (its window is that one's editor), set by create.
     juce::AudioProcessor* holder = nullptr;
@@ -1320,50 +1321,78 @@ private:
 };
 
 //==============================================================================
-// Its own window, as JUCE's hosting shows it: its Cocoa view, an AUv3's view
-// controller, or else Apple's generic view.
-class Window final : public AudioProcessorEditor
+// The AU's own window (0199 layer 4): its NSView (its Cocoa view, or an AUv3's
+// view controller's, which may come later; Apple's generic view when it has
+// neither) put in the view Kalibre made for it (kf::ui::NativeChild), which
+// Kalibre's window puts where it shows it. Its size is the AU's view's, followed
+// as it changes; a size it's given is given to the AU's view, which may take it
+// or not, as JUCE's NSViewComponent does. Not resizable by hand, as JUCE's isn't.
+class OwnView final : public kf::plugins::PluginView
 {
 public:
-    // Its holder's editor (the processor JUCE's graph knows).
-    Window (juce::AudioProcessor& heldBy, Instance& p, bool generic) : AudioProcessorEditor (&heldBy), plugin (p)
+    OwnView (Instance& p, bool generic) : plugin (p) { makeView (generic); }
+    ~OwnView() override
     {
-        addAndMakeVisible (holder);
-        setOpaque (true);
-        setVisible (true);
-        setSize (100, 100);
-        makeView (generic);
-    }
-    ~Window() override
-    {
-        if (holder.getView() != nil)
+        if (watching != nil) [[NSNotificationCenter defaultCenter] removeObserver: watching];
+        if (shown != nil)
         {
-            holder.setVisible (false);
-            removeChildComponent (&holder);
-            holder.setView (nil);
-            processor.editorBeingDeleted (this);
+            [shown removeFromSuperview];   // the AU's view let go of while its window is still where it was (0186)
+            [shown release];
         }
+        alive->store (false);
     }
-    bool valid() const { return holder.getView() != nil || waiting; }
-    void paint (Graphics& g) override { g.fillAll (Colours::white); }
-    void resized() override { holder.setSize (getWidth(), getHeight()); }
-    void childBoundsChanged (Component*) override { setSize (holder.getWidth(), holder.getHeight()); }
+    bool valid() const { return shown != nil || waiting; }
+
+    int width() const override { return w; }
+    int height() const override { return h; }
+    bool resizable() const override { return false; }
+    std::uint32_t background() const override { return 0xffffffff; }   // white around it, as JUCE's hosting's
+    void allowed (int&, int&) override {}
+    void resize (int width, int height) override
+    {
+        if (shown == nil || (width == w && height == h)) return;
+        w = width;
+        h = height;
+        [shown setFrameSize: NSMakeSize (width, height)];
+        fit();   // what it took
+    }
 
 private:
-    struct Holder final : public NSViewComponent, private AsyncUpdater
-    {
-        void childBoundsChanged (Component*) override { triggerAsyncUpdate(); }
-        void handleAsyncUpdate() override { resizeToFitView(); }
-    };
     Instance& plugin;
-    Holder holder;
+    NSView* shown = nil;
+    id watching = nil;
     bool waiting = false;
+    int w = 100, h = 100;
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
 
     void embed (NSView* view)
     {
-        holder.setView (view);
         waiting = false;
-        if (view != nil) holder.resizeToFitView();
+        if (view == nil) return;
+        shown = [view retain];
+        auto* home = (NSView*) area().handle();
+        [shown setFrameOrigin: NSMakePoint (0, 0)];
+        [home addSubview: shown];
+        fit();
+        // Its size followed as the AU changes it, as JUCE's NSViewComponent does.
+        [shown setPostsFrameChangedNotifications: YES];
+        auto life = alive;
+        watching = [[NSNotificationCenter defaultCenter] addObserverForName: NSViewFrameDidChangeNotification object: shown queue: nil
+                                                                 usingBlock: ^(NSNotification*) {
+                                                                     auto again = life;
+                                                                     kf::messages::post ([this, again] { if (again->load()) fit(); });
+                                                                 }];
+    }
+    void fit()
+    {
+        if (shown == nil) return;
+        const auto f = [shown frame];
+        const int nw = jmax (1, roundToInt (f.size.width)), nh = jmax (1, roundToInt (f.size.height));
+        if (f.origin.x != 0 || f.origin.y != 0) [shown setFrameOrigin: NSMakePoint (0, 0)];
+        if (nw == w && nh == h) return;
+        w = nw;
+        h = nh;
+        if (onResized) onResized (w, h);
     }
 
     bool makeView (bool generic)
@@ -1388,7 +1417,7 @@ private:
                     && [viewClass instancesRespondToSelector: @selector (uiViewForAudioUnit:withSize:)])
                 {
                     id factory = [[[viewClass alloc] init] autorelease];
-                    view = [factory uiViewForAudioUnit: unit withSize: NSMakeSize (getWidth(), getHeight())];
+                    view = [factory uiViewForAudioUnit: unit withSize: NSMakeSize (w, h)];
                 }
                 for (int i = (int) ((size - sizeof (CFURLRef)) / sizeof (CFStringRef)); --i >= 0;) CFRelease (info->mCocoaAUViewClass[i]);
                 CFRelease (info->mCocoaAUViewBundleLocation);
@@ -1401,11 +1430,11 @@ private:
             && size == sizeof (Block))
         {
             waiting = true;
-            Component::SafePointer<Window> safe (this);
+            auto life = alive;
             Block cb = ^(AUViewControllerBase* controller) {
                 NSView* v = [[controller view] retain];
-                kf::messages::post ([safe, v] {
-                    if (auto* w = safe.getComponent()) w->embed (v);
+                kf::messages::post ([this, life, v] {
+                    if (life->load()) embed (v);
                     [v release];
                 });
             };
@@ -1413,18 +1442,16 @@ private:
             waiting = false;
         }
         if (generic && view == nil) view = [[[AUGenericView alloc] initWithAudioUnit: unit] autorelease];
-        holder.setView (view);
-        if (view != nil) holder.resizeToFitView();
+        embed (view);
         return view != nil;
     }
 };
 
-// Its window, made for whoever holds it (registered with OwnProcessor by create).
-AudioProcessorEditor* makeWindow (OwnProcessor& holder, Instance& plugin)
+std::unique_ptr<kf::plugins::PluginView> Instance::openView()
 {
-    std::unique_ptr<Window> w (new Window (holder, plugin, false));
-    if (! w->valid()) w.reset (new Window (holder, plugin, true));   // Apple's generic view, as JUCE's hosting falls back to
-    return w.release();
+    auto v = std::make_unique<OwnView> (*this, false);
+    if (! v->valid()) v = std::make_unique<OwnView> (*this, true);   // Apple's generic view, as JUCE's hosting falls back to
+    return v;
 }
 
 std::atomic<bool>& choice()
@@ -1479,8 +1506,6 @@ std::unique_ptr<AudioPluginInstance> create (const PluginDescription& d, double 
         error = d.name + ": Unable to initialise the AudioUnit plug-in";
         return nullptr;
     }
-    static const bool registered = [] { OwnProcessor::setPanel<Instance> (makeWindow); return true; }();
-    (void) registered;
     auto* instance = p.get();
     auto held = std::make_unique<OwnProcessor> (std::move (p));
     instance->holder = held.get();

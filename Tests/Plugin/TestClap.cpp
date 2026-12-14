@@ -11,7 +11,9 @@
     - notes: each note in (MIDI or CLAP's own) comes back out a semitone up,
       as MIDI; controller 7 sets Gain itself, told to the host as the
       plug-in's own change, with its gesture;
-    - its state (Gain and Mode), and a latency of 32 samples.
+    - its state (Gain and Mode), and a latency of 32 samples;
+    - on the Mac, a window (TestClapGuiMac.mm): orange with blue inside, that
+      asks to be bigger the first time it's shown.
 */
 
 #include <clap/clap.h>
@@ -20,6 +22,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+
+#if defined (__APPLE__)
+const clap_plugin_gui_t* testClapGui();
+void testClapGuiMade (const clap_plugin_t*, const clap_host_t*);
+void testClapGuiGone (const clap_plugin_t*);
+#endif
 
 namespace
 {
@@ -220,6 +228,9 @@ const void* extension (const clap_plugin_t*, const char* id)
     if (std::strcmp (id, CLAP_EXT_NOTE_PORTS) == 0) return &notePorts;
     if (std::strcmp (id, CLAP_EXT_STATE) == 0) return &state;
     if (std::strcmp (id, CLAP_EXT_LATENCY) == 0) return &latency;
+   #if defined (__APPLE__)
+    if (std::strcmp (id, CLAP_EXT_GUI) == 0) return testClapGui();
+   #endif
     return nullptr;
 }
 
@@ -231,7 +242,13 @@ const clap_plugin_t* create (const clap_plugin_factory_t*, const clap_host_t* ho
     p->clap.desc = &descriptor;
     p->clap.plugin_data = p;
     p->clap.init = [] (const clap_plugin_t*) { return true; };
-    p->clap.destroy = [] (const clap_plugin_t* plugin) { delete &self (plugin); };
+    p->clap.destroy = [] (const clap_plugin_t* plugin)
+    {
+       #if defined (__APPLE__)
+        testClapGuiGone (plugin);
+       #endif
+        delete &self (plugin);
+    };
     p->clap.activate = [] (const clap_plugin_t* plugin, double, uint32_t, uint32_t) { self (plugin).active = true; return true; };
     p->clap.deactivate = [] (const clap_plugin_t* plugin) { self (plugin).active = false; };
     p->clap.start_processing = [] (const clap_plugin_t*) { return true; };
@@ -240,6 +257,9 @@ const clap_plugin_t* create (const clap_plugin_factory_t*, const clap_host_t* ho
     p->clap.process = process;
     p->clap.get_extension = extension;
     p->clap.on_main_thread = [] (const clap_plugin_t*) {};
+   #if defined (__APPLE__)
+    testClapGuiMade (&p->clap, host);
+   #endif
     return &p->clap;
 }
 

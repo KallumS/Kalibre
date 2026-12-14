@@ -1,55 +1,88 @@
 #include "PluginWindow.h"
 #include "Messages.h"
+#include "PluginViewEditor.h"
+#include "Window.h"
 #include "Theme.h"
 #include "UiJuce.h"
 
 namespace kal
 {
 
-// The plug-in's window, filling the view (or at its top left, when it can't be resized).
+// The plug-in's window, filling the view (or at its top left, when it can't be
+// resized). A plug-in Kalibre hosts itself (PluginViewEditor) is held straight,
+// in a window of Kalibre's own: the view the system draws it in is a child of
+// this one, nothing of JUCE's between (0199 layer 4). Any other (JUCE's
+// hosting, a plug-in apart's stand-in, a generic panel), or in JUCE's window,
+// is JUCE's part (uikf::Foreign).
 struct PluginWindow::Held : public kf::ui::View
 {
     Held() { describe (kf::ui::Role::none, {}); }
-    ~Held() override { if (part != nullptr && ! gone) remove (*part); }
-    void hold (juce::AudioProcessorEditor& e)
+    ~Held() override { if (shown != nullptr && ! gone) remove (*shown); }
+    void hold (juce::AudioProcessorEditor& e, bool straight)
     {
         editor = &e;
-        part = std::make_unique<uikf::Foreign> (e);
-        e.setVisible (true);   // in JUCE's window its own; in Kalibre's, shown with the view
-        // Its place first: put in the window, it's given the Foreign's.
-        part->setBounds (kf::draw::Rect { 0, 0, (float) e.getWidth(), (float) e.getHeight() });
-        add (*part);
+        own = straight ? dynamic_cast<PluginViewEditor*> (&e) : nullptr;
+        if (own != nullptr)
+        {
+            own->holdStraight (true);
+            own->whereHeld = [this]
+            {
+                if (owner == nullptr || owner->ownWindow() == nullptr || shown == nullptr) return juce::Rectangle<int>();
+                return uikf::toJuce (owner->ownWindow()->screenAreaOf (*shown));
+            };
+            shown = &own->pluginView().area();
+        }
+        else
+        {
+            part = std::make_unique<uikf::Foreign> (e);
+            e.setVisible (true);   // in JUCE's window its own; in Kalibre's, shown with the view
+            shown = part.get();
+        }
+        // Its place first: put in the window, it's given the view's.
+        shown->setBounds (kf::draw::Rect { 0, 0, (float) e.getWidth(), (float) e.getHeight() });
+        add (*shown);
         resized();
     }
     void resized() override
     {
-        if (part == nullptr || gone) return;
+        if (shown == nullptr || gone) return;
         const bool was = owner != nullptr && owner->placing;
         if (owner != nullptr) owner->placing = true;
         const auto r = editor->isResizable() ? kf::draw::Rect { 0, 0, bounds().w, bounds().h }
                                              : kf::draw::Rect { 0, 0, (float) editor->getWidth(), (float) editor->getHeight() };
-        part->setBounds (r);
-        // In JUCE's window it's placed by its own bounds (in Kalibre's, by the Foreign's).
+        shown->setBounds (r);
+        // In JUCE's window it's placed by its own bounds (in Kalibre's, by the view's);
+        // one held straight is told its size this way.
         if (! editor->isOnDesktop()) editor->setBounds (uikf::toJuce (r));
         if (owner != nullptr) owner->placing = was;
+        // One held straight that can't be this size (smaller than it allows): the window takes the one it took.
+        if (own != nullptr && owner != nullptr && ! was && ! gone
+            && (editor->getWidth() != (int) r.w || editor->getHeight() != (int) r.h))
+            owner->follow (*editor);
     }
-    // Its window about to be deleted where it is: let go of it, not touching it.
+    // Its window about to be deleted where it is: let go of it, not touching it
+    // (one held straight takes its view out of this one itself, as it goes).
     void letGo()
     {
-        if (part == nullptr || gone) return;
-        part->forget();
+        if (shown == nullptr || gone) return;
+        if (part != nullptr) part->forget();
         gone = true;
     }
     void takeOut()
     {
         if (part != nullptr) remove (*part);
+        else if (shown != nullptr && ! gone) remove (*shown);
         part.reset();
+        shown = nullptr;
+        own = nullptr;
         editor = nullptr;
         gone = false;
     }
     PluginWindow* owner = nullptr;   // set once it's made
     juce::AudioProcessorEditor* editor = nullptr;
-    std::unique_ptr<uikf::Foreign> part;
+    PluginViewEditor* own = nullptr;              // held straight
+    std::unique_ptr<uikf::Foreign> part;          // or JUCE's part
+    kf::ui::View* shown = nullptr;                // whichever
     bool gone = false;
 };
 
@@ -122,7 +155,7 @@ void PluginWindow::hold (juce::AudioProcessorEditor* editor)
     placing = true;
     setSize (editor->getWidth(), editor->getHeight());
     placing = false;
-    held().hold (*editor);
+    held().hold (*editor, ownWindow() != nullptr);
     editor->addComponentListener (this);
 }
 
@@ -152,6 +185,11 @@ void PluginWindow::closeButtonPressed()
 void PluginWindow::componentMovedOrResized (juce::Component& c, bool, bool resized)
 {
     if (! resized || placing || &c != content.get()) return;
+    follow (c);
+}
+
+void PluginWindow::follow (juce::Component& c)
+{
     placing = true;
     setSize (c.getWidth(), c.getHeight());
     placing = false;

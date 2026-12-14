@@ -11,6 +11,11 @@
     window. Until Kalibre's graph is its own, Kalibre's hosts hand it to JUCE's
     graph held as the built-in devices are (kal::OwnProcessor).
 
+    PluginView is its own window (0199 layer 4): the plug-in draws in a view
+    the system embeds (kf::ui::NativeChild), which Kalibre's window puts
+    where it shows it; its size in the window's points, the plug-in's own
+    told as it changes, Kalibre's within what the plug-in allows.
+
     PluginParameter is a hosted plug-in's parameter with JUCE's hosted
     parameter's words: "On" and "Off" for a switch, else the number, and the
     same read back.
@@ -19,6 +24,7 @@
 */
 #pragma once
 
+#include "NativeChild.h"
 #include "PluginDescription.h"
 #include "Processor.h"
 
@@ -71,6 +77,37 @@ public:
     float getValueForText (const String& text) const override;
 };
 
+// A plug-in's own window: what it draws in, and its size. Deleted, the plug-in
+// is told its window has gone (while the view it drew in is still where it was:
+// 0186), then the view goes.
+class PluginView
+{
+public:
+    virtual ~PluginView() = default;
+    ui::NativeChild& area() { return child; }
+
+    // Its size now, in the window's points.
+    virtual int width() const = 0;
+    virtual int height() const = 0;
+    virtual bool resizable() const = 0;
+    // The nearest size to w by h it allows (its own, when it can't be resized).
+    virtual void allowed (int& w, int& h) = 0;
+    // Made this size by Kalibre: the plug-in told.
+    virtual void resize (int w, int h) = 0;
+    // The plug-in resized itself: whoever shows it follows.
+    std::function<void (int w, int h)> onResized;
+    // Zoomed by Kalibre (the rack's, a bounce's view): false if it can't be, and its holder scales it.
+    virtual bool setScale (float) { return false; }
+    // What's shown around it where it doesn't fill its place (ARGB): JUCE's hosting's colour for its kind.
+    virtual std::uint32_t background() const { return 0xff000000; }
+    // What JUCE's editor forwarded: the wheel, and the keys' focus.
+    virtual void wheel (float) {}
+    virtual void focus (bool) {}
+
+private:
+    ui::NativeChild child;   // declared before any derived view's members: goes last
+};
+
 class Plugin : public audio::Processor
 {
 public:
@@ -109,6 +146,8 @@ public:
 
     // Whether it has a window of its own.
     virtual bool hasWindow() const { return false; }
+    // Its window opened: null if it has none, or it couldn't be made. One at a time.
+    virtual std::unique_ptr<class PluginView> openView() { return nullptr; }
 
 private:
     ParameterGroup tree;

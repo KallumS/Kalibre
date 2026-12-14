@@ -86,4 +86,16 @@ juce::Image grabNative (juce::Component& c)
     return img;
 }
 
+juce::Image grabNativeView (void* handle)
+{
+    auto hwnd = (HWND) handle;
+    if (hwnd == nullptr || ! IsWindowVisible (hwnd)) return {};
+    RECT client {};
+    GetClientRect (hwnd, &client);
+    const juce::Rectangle<int> area (0, 0, client.right - client.left, client.bottom - client.top);
+    auto img = capture (hwnd, area, false);
+    if (img.isNull() || looksBlank (img)) img = capture (hwnd, area, true);   // the window is in front of everything
+    return img;
+}
+
 } // namespace kal::pictures

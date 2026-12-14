@@ -1,4 +1,5 @@
 #include "PluginPictures.h"
+#include "PluginViewEditor.h"
 #include "PluginWindow.h"
 #include "OwnTypes.h"
 #include "Folders.h"
@@ -157,6 +158,9 @@ bool looksBlank (const Image& img)
 
 Image grab (Component& c)
 {
+    // A plug-in's window held straight in a window of Kalibre's own (0199 layer 4): the view it draws in.
+    if (auto* own = dynamic_cast<PluginViewEditor*> (&c); own != nullptr && own->heldStraight())
+        return grabNativeView (own->pluginView().area().handle());
     auto img = grabNative (c);
     if (img.isValid() && ! looksBlank (img)) return img;
     // What Kalibre draws itself: its own devices, and windows the screen can't be read for.

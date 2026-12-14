@@ -4,7 +4,6 @@
 #include "XmlElement.h"
 #include "Messages.h"
 #include "Apart.h"
-#include "ClapFormat.h"   // the native view holder each system has (makeNativeHost)
 #include "UiJuce.h"      // the right-click menu a plug-in asks for, shown as Kalibre's
 #include "OwnProcessor.h" // held for JUCE's graph as Kalibre's own devices are (0199 layer 4)
 #include "Plugin.h"
@@ -559,6 +558,7 @@ public:
     }
     // Whoever holds it for JUCE's graph (its window is that one's editor), set by create.
     juce::AudioProcessor* holder = nullptr;
+    std::unique_ptr<kf::plugins::PluginView> openView() override;
     IPtr<IPlugView> makeView() const
     {
         const MessageManagerLock lock;
@@ -1345,65 +1345,27 @@ private:
 class RunLoop {};
 #endif
 
-#if JUCE_LINUX || JUCE_BSD
-// What holds the plug-in's window on Linux: an XEmbed set as JUCE's hosting
-// sets it (VST3PluginWindow), not as CLAP's. Kalibre keeps the size; when the
-// plug-in moves or resizes its window, the holder is put back where Kalibre
-// shows it. CLAP's lets the plug-in resize it and so never puts it back: a
-// window moved inside Kalibre after it opened was drawn where it had been.
-class X11Holder final : public clap::NativeHost
-{
-public:
-    Component& component() override { return embed; }
-    void* handle() override { return nullptr; }
-    unsigned long x11Window() override { return embed.getHostWindowID(); }
-    const char* api() const override { return "x11"; }
-
-private:
-    XEmbedComponent embed { XEmbedComponentOptions {}.withWantsKeyboardFocus (true)
-                                                     .withAllowForeignWidgetToResizeComponent (false)
-                                                     .withIgnoreXembedMapped() };
-};
-#endif
-
-std::unique_ptr<clap::NativeHost> makeHolder()
-{
-   #if JUCE_LINUX || JUCE_BSD
-    return std::make_unique<X11Holder>();
-   #else
-    return clap::makeNativeHost();
-   #endif
-}
-
 //==============================================================================
-// The plug-in's own window, inside Kalibre's (in the lower zone, or its
-// helper's): its view given the native view each system has, sized in the
-// plug-in's own pixels, as JUCE's hosting does (VST3PluginWindow).
-class Window final : public AudioProcessorEditor, public IPlugFrame, public RunLoop, private ComponentMovementWatcher,
-                     private ComponentBoundsConstrainer
+// The plug-in's own window (0199 layer 4): its view given the view Kalibre made
+// for it (kf::ui::NativeChild: an NSView, an HWND, an X11 window), which
+// Kalibre's window puts where it shows it; sized in the plug-in's own pixels,
+// as JUCE's hosting sizes it (VST3PluginWindow).
+class OwnView final : public kf::plugins::PluginView, public IPlugFrame, public RunLoop
 {
 public:
-    // Its holder's editor (the processor JUCE's graph knows).
-    Window (juce::AudioProcessor& holder, IPtr<IPlugView> v)
-        : AudioProcessorEditor (holder), ComponentMovementWatcher (this), view (std::move (v)), native (makeHolder())
+    explicit OwnView (IPtr<IPlugView> v) : view (std::move (v))
     {
-        setSize (10, 10);
-        setOpaque (true);
-        setVisible (true);
-        setConstrainer (this);
         view->setFrame (this);
         scale = query<IPlugViewContentScaleSupport> (view.get(), IPlugViewContentScaleSupport_iid);
-        resizeToFit();
-        setResizable (view->canResize() == kResultTrue, false);
+        canResize = view->canResize() == kResultTrue;
+        fitToPlugin (false);
+        area().onFirstPlaced = [this] { attach(); };   // attached once it's in a window, drawn at its scale from the first
     }
-    ~Window() override
+    ~OwnView() override
     {
-       #if JUCE_LINUX || JUCE_BSD
-        if (auto* embed = dynamic_cast<XEmbedComponent*> (&native->component())) embed->removeClient();
-       #endif
-        if (attached) view->removed();
+        area().onFirstPlaced = nullptr;
+        if (attached) view->removed();   // while its view is still where it was (0186)
         view->setFrame (nullptr);
-        processor.editorBeingDeleted (this);
         scale = nullptr;
         view = nullptr;
     }
@@ -1421,25 +1383,55 @@ public:
         return kNoInterface;
     }
 
-    void paint (Graphics& g) override { g.fillAll (Colours::black); }
-    void mouseWheelMove (const MouseEvent&, const MouseWheelDetails& wheel) override { view->onWheel (wheel.deltaY); }
-    void focusGained (FocusChangeType) override { view->onFocus (true); }
-    void focusLost (FocusChangeType) override { view->onFocus (false); }
-    bool keyStateChanged (bool) override { return true; }
-    bool keyPressed (const KeyPress&) override { return true; }
+    int width() const override { return w; }
+    int height() const override { return h; }
+    bool resizable() const override { return canResize; }
+    void allowed (int& width, int& height) override
+    {
+        const auto wanted = toPlugin (width, height);
+        auto ok = wanted;
+        if (canResize) view->checkSizeConstraint (&ok);
+        else view->getSize (&ok);
+        if (ok.getWidth() != wanted.getWidth() || ok.getHeight() != wanted.getHeight()) toPoints (ok, width, height);
+    }
+    // Made this size by Kalibre: within what it allows, told it.
+    void resize (int width, int height) override
+    {
+        if (inResize) return;
+        if (! canResize) { fitToPlugin (false); return; }
+        w = width;
+        h = height;
+        const auto wanted = toPlugin (w, h);
+        auto ok = wanted;
+        view->checkSizeConstraint (&ok);
+        if (ok.getWidth() != wanted.getWidth() || ok.getHeight() != wanted.getHeight())
+        {
+            const ScopedValueSetter<bool> resizing (inResize, true);
+            toPoints (ok, w, h);
+            tell();
+        }
+        view->onSize (&ok);
+    }
+    bool setScale (float s) override
+    {
+        userScale = s;
+        contentScale();
+        fitToPlugin (true);
+        return true;
+    }
+    void wheel (float dy) override { view->onWheel (dy); }
+    void focus (bool on) override { view->onFocus (on); }
 
     // The plug-in asking for another size.
     tresult PLUGIN_API resizeView (IPlugView* from, ViewRect* size) override
     {
         if (from == nullptr || size == nullptr || from != view.get()) return kInvalidArgument;
         const ScopedValueSetter<bool> resizing (inResize, true);
-        const auto before = toPlugin (getLocalBounds());
-        const auto logical = toKalibre (*size);
-        setSize (logical.getWidth(), logical.getHeight());
-        native->component().setSize (logical.getWidth(), logical.getHeight());
-        updateHolder();
+        const auto before = toPlugin (w, h);
+        toPoints (*size, w, h);
+        tell();
         // Answered with the size it has now, as the standard's workflow asks.
-        auto now = toPlugin (getLocalBounds());
+        auto now = toPlugin (w, h);
         if (now.getWidth() != before.getWidth() || now.getHeight() != before.getHeight() || ! inOnSize)
         {
             const ScopedValueSetter<bool> answering (inOnSize, true);
@@ -1448,127 +1440,52 @@ public:
         return kResultTrue;
     }
 
-    void setScaleFactor (float s) override
-    {
-        userScale = s;
-        contentScale();
-        resizeToFit();
-    }
-
 private:
     IPtr<IPlugView> view;
     IPtr<IPlugViewContentScaleSupport> scale;
-    std::unique_ptr<clap::NativeHost> native;
     std::atomic<uint32> refs { 1 };
-    bool attached = false, inResize = false, inOnSize = false;
+    bool attached = false, inResize = false, inOnSize = false, canResize = false;
+    int w = 10, h = 10;
     float nativeScale = 1.0f, userScale = 1.0f;
 
-    ViewRect toPlugin (juce::Rectangle<int> r) const
+    void tell() { if (onResized) onResized (w, h); }
+
+    ViewRect toPlugin (int width, int height) const
     {
-        const auto physical = (localAreaToGlobal (r.toFloat()) * (nativeScale * getDesktopScaleFactor())).toNearestInt();
-        return { 0, 0, physical.getWidth(), physical.getHeight() };
+        const auto s = nativeScale * Desktop::getInstance().getGlobalScaleFactor();
+        return { 0, 0, roundToInt ((float) width * s), roundToInt ((float) height * s) };
     }
-    juce::Rectangle<int> toKalibre (const ViewRect& v) const
+    void toPoints (const ViewRect& v, int& width, int& height) const
     {
-        const auto r = juce::Rectangle<float> ((float) v.right, (float) v.bottom) / (nativeScale * getDesktopScaleFactor());
-        return getLocalArea (nullptr, r).toNearestInt();
+        const auto s = nativeScale * Desktop::getInstance().getGlobalScaleFactor();
+        width = jmax (10, roundToInt ((float) v.right / s));
+        height = jmax (10, roundToInt ((float) v.bottom / s));
     }
-    void resizeWith (Component& c, const ViewRect& v) const
-    {
-        const auto logical = toKalibre (v);
-        c.setSize (jmax (10, logical.getWidth()), jmax (10, logical.getHeight()));
-    }
-    void resizeToFit()
+    void fitToPlugin (bool tellIt)
     {
         ViewRect v {};
         view->getSize (&v);
-        resizeWith (*this, v);
-    }
-
-    void checkBounds (juce::Rectangle<int>& bounds, const juce::Rectangle<int>&, const juce::Rectangle<int>&, bool, bool, bool, bool) override
-    {
-        const auto wanted = toPlugin (bounds);
-        auto allowed = wanted;
-        if (view->canResize() == kResultTrue) view->checkSizeConstraint (&allowed);
-        else view->getSize (&allowed);
-        if (allowed.getWidth() != wanted.getWidth() || allowed.getHeight() != wanted.getHeight()) bounds = toKalibre (allowed);
-    }
-
-    void componentPeerChanged() override {}
-    using ComponentMovementWatcher::componentMovedOrResized;
-    void componentMovedOrResized (bool, bool wasResized) override
-    {
-        if (inResize || getTopLevelComponent()->getPeer() == nullptr) return;
-        // Moved inside Kalibre (the rack scrolled, the lower zone reshaped): on
-        // Linux the holder's X window isn't told by JUCE, so it's put back here,
-        // or the plug-in is drawn where it was when it opened.
-        if (! wasResized) { updateHolder(); return; }
-        if (view->canResize() == kResultTrue)
-        {
-            const auto wanted = toPlugin (getLocalBounds());
-            auto allowed = wanted;
-            view->checkSizeConstraint (&allowed);
-            if (allowed.getWidth() != wanted.getWidth() || allowed.getHeight() != wanted.getHeight())
-            {
-                const ScopedValueSetter<bool> resizing (inResize, true);
-                const auto logical = toKalibre (allowed);
-                setSize (logical.getWidth(), logical.getHeight());
-            }
-            native->component().setBounds (getLocalBounds());
-            view->onSize (&allowed);
-        }
-        else
-        {
-            ViewRect v {};
-            view->getSize (&v);
-            resizeWith (native->component(), v);
-        }
-        Desktop::getInstance().getMainMouseSource().forceMouseCursorUpdate();
-    }
-    using ComponentMovementWatcher::componentVisibilityChanged;
-    void componentVisibilityChanged() override
-    {
-        attach();
-        resizeToFit();
-        componentMovedOrResized (true, true);
+        const int was = w, wasH = h;
+        toPoints (v, w, h);
+        if (tellIt && (w != was || h != wasH)) tell();
     }
 
     void attach()
     {
-        if (attached) return;
-        auto& holder = native->component();
-        holder.setBounds (getLocalBounds());
-        addAndMakeVisible (holder);
+        if (attached || view == nullptr || ! area().inWindow()) return;
+        void* parent = area().handle();
+        if (parent == nullptr) return;
        #if JUCE_MAC
-        void* parent = native->handle();
         const auto type = kPlatformTypeNSView;
        #elif JUCE_WINDOWS
-        void* parent = holder.isShowing() ? native->handle() : nullptr;
         const auto type = kPlatformTypeHWND;
        #else
-        // As soon as the holder's X window is there (it's made with the holder), as JUCE's
-        // hosting attaches: waiting until it showed, a window shown in a way that told this
-        // too early was never attached, and the plug-in stayed blank (CI, Linux, apart).
-        void* parent = (void*) (uintptr_t) native->x11Window();
         const auto type = kPlatformTypeX11EmbedWindowID;
        #endif
-        if (parent == nullptr) return;
         attached = view->attached (parent, type) == kResultOk;
-        if (auto* peer = getPeer()) nativeScale = (float) peer->getPlatformScaleFactor();
+        nativeScale = area().pixelsPerPoint();
         if (scale != nullptr) contentScale();
-        else resizeToFit();
-        updateHolder();   // as JUCE's hosting does once attached
-    }
-
-    // The holder's native window put where the holder is now, as JUCE's
-    // hosting does after the plug-in resizes itself.
-    void updateHolder()
-    {
-       #if JUCE_WINDOWS
-        if (auto* h = dynamic_cast<HWNDComponent*> (&native->component())) h->updateHWNDBounds();
-       #elif JUCE_LINUX || JUCE_BSD
-        if (auto* e = dynamic_cast<XEmbedComponent*> (&native->component())) e->updateEmbeddedBounds();
-       #endif
+        else fitToPlugin (true);
     }
 
     void contentScale()
@@ -1577,10 +1494,9 @@ private:
     }
 };
 
-// Its window, made for whoever holds it (registered with OwnProcessor by create).
-AudioProcessorEditor* makeWindow (OwnProcessor& holder, Instance& instance)
+std::unique_ptr<kf::plugins::PluginView> Instance::openView()
 {
-    if (auto v = instance.makeView()) return new Window (holder, std::move (v));
+    if (auto v = makeView()) return std::make_unique<OwnView> (std::move (v));
     return nullptr;
 }
 
@@ -1672,14 +1588,17 @@ struct ContextMenu final : public Counted<Vst::IContextMenu>
         };
         if (auto* editor = owner.holder != nullptr ? owner.holder->getActiveEditor() : nullptr)
         {
+            auto* shown = dynamic_cast<PluginViewEditor*> (editor);
            #if JUCE_WINDOWS && JUCE_WIN_PER_MONITOR_DPI_AWARE
-            if (auto* peer = editor->getPeer())
+            if (const float s = shown != nullptr ? shown->pluginView().area().pixelsPerPoint()
+                                                 : (editor->getPeer() != nullptr ? (float) editor->getPeer()->getPlatformScaleFactor() : 1.0f); s > 0)
             {
-                x = roundToInt (x / peer->getPlatformScaleFactor());
-                y = roundToInt (y / peer->getPlatformScaleFactor());
+                x = roundToInt (x / s);
+                y = roundToInt (y / s);
             }
            #endif
-            uikf::showAt (menus.front(), editor->getScreenBounds().translated ((int) x, (int) y).withSize (1, 1), chosen);
+            const auto at = shown != nullptr ? shown->viewOnScreen() : editor->getScreenBounds();
+            uikf::showAt (menus.front(), at.translated ((int) x, (int) y).withSize (1, 1), chosen);
         }
         else
             uikf::show (menus.front(), chosen);
@@ -1700,8 +1619,6 @@ std::unique_ptr<AudioPluginInstance> create (const PluginDescription& d, double 
 {
     auto p = Instance::make (d, error);
     if (p == nullptr) return nullptr;
-    static const bool registered = [] { OwnProcessor::setPanel<Instance> (makeWindow); return true; }();
-    (void) registered;
     auto* instance = p.get();
     auto held = std::make_unique<OwnProcessor> (std::move (p));
     instance->holder = held.get();

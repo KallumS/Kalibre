@@ -51,8 +51,15 @@ Kalibre's own hosting from the start, is one too, by default.
   `setHostedParameterTree` numbers them; given again, the old ones go and
   whoever holds it is told), its own bypass parameter and a bypassed block
   of its own, offline rendering (`setNonRealtime`), its rate and block
-  size, and whether it has a window. `PluginParameter` answers in JUCE's
-  hosted parameter's words. `kal::vst3::create` and `kal::au::create`
+  size, and whether it has a window. Its window is a `PluginView`
+  (`openView()`): the plug-in draws in a view the system embeds
+  (`kf::ui::NativeChild`, see [ui.md](ui.md)), sized in the window's
+  points, the plug-in's own resizes told (`onResized`), Kalibre's passed on
+  within what it allows (`allowed`, `resize`). Until the graph is Kalibre's
+  own a JUCE editor carries it (`kal::PluginViewEditor`); a window of
+  Kalibre's own (`kal::PluginWindow`) holds the view straight, nothing of
+  JUCE's between. `PluginParameter` answers in JUCE's hosted parameter's
+  words. `kal::vst3::create` and `kal::au::create`
   give one held by `kal::OwnProcessor` (`kfOf<kf::plugins::Plugin>`).
 
 Both replace JUCE's (`PluginDescription`, `KnownPluginList`) and keep their
@@ -122,6 +129,10 @@ either way.
 | A VST3 or Audio Unit hosted as Kalibre's own processor: described as the list knows it, the same parameters JUCE's kind shows | "stage 6 (0199, layer 4): Kalibre's own VST3 and AU hosting makes Kalibre's own plug-ins…" | (JUCE's kind) | passes |
 | …and everything the own hosting tests check (parameters, words, programs, buses, MIDI, latency, sound, state, windows, the right-click menu, apart in a helper), with it held | "own hosting" (11 tests), both ways | passes | passes |
 | Real plug-ins hosted so | by hand, in the UAT | passes | to check |
+| A plug-in's own window as a view the system embeds, held straight in Kalibre's window (no JUCE part between), drawn as JUCE's hosting draws it, its size and resizing (VST3, AU) | "own hosting (0199, layer 4): a plug-in's own window is a view the system embeds…", both ways | (JUCE's part between) | 0 pixels apart, whole and made bigger |
+| …and the same window anywhere else (JUCE's windows, a helper's), and every "own hosting" test | "own hosting" (12 tests), both ways | passes | passes |
+| A CLAP's window held straight; its own resize followed; Kalibre's passed on; no smaller than it allows (Mac: the test CLAP has a window there only) | "clap hosting (0199, layer 4): the test CLAP's window…", both ways | (none) | passes |
+| Windows' and Linux's plug-in windows (a child HWND, an X11 window) | CI (the test VST3); real plug-ins by hand | passes | to check |
 | CLAP (no JUCE hosting to compare with: proved against itself as it was, with the test CLAP, `Tests/Plugin/TestClap.cpp`): described, its knobs and words, the hidden one left out, its buses and sidechain, latency, state, sound, notes through, a knob it turns itself with its gesture | "clap hosting: " (3 tests), both ways | (none) | passes |
 
 ## Measures
@@ -130,6 +141,18 @@ None yet.
 
 ## History
 
+- 14 December 2026: **a plug-in's own window as a view the system embeds**
+  (`PluginView`, `Plugin::openView`). VST3s, AUs and CLAPs draw in a
+  `kf::ui::NativeChild` (an NSView, a child HWND, an X11 window) in place of
+  JUCE's NSViewComponent, HWNDComponent and XEmbedComponent; a window of
+  Kalibre's own holds it straight. The test failed first (a JUCE part
+  between, in each window). A VST3 attached to its view before the view was
+  in a window was now and then drawn half a point wider in its helper (the
+  helper's picture test, 3 runs in 12); attached once it's in one, as JUCE's
+  was, 8 runs in 8 match. The test CLAP has a window on the Mac
+  (`TestClapGuiMac.mm`); a CLAP window made smaller than it allows now
+  stays as small as it can be, as a VST3's does; a CLAP whose window can't
+  be made shows its knobs (JUCE's generic panel), not a line of words.
 - 14 December 2026: **CLAP** is a `Plugin` too, held by `OwnProcessor`. First a
   test CLAP written in CLAP's own C API (JUCE builds none) and two tests of
   CLAP hosting as it was, which found a bug: a knob the plug-in turned

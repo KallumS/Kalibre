@@ -788,7 +788,7 @@ TEST ("clap hosting: the test CLAP is found and described, its knobs, words, bus
     CHECK_EQ (p->getName(), juce::String ("Kalibre Test CLAP"));
     CHECK (p->acceptsMidi());
     CHECK (! p->producesMidi());
-    CHECK (! p->hasEditor());
+    CHECK (p->hasEditor() == (JUCE_MAC != 0));   // a window on the Mac only (TestClapGuiMac.mm)
 
     // Its knobs: the hidden one left out; the words its own.
     const auto& params = p->getParameters();
@@ -923,3 +923,101 @@ TEST ("clap hosting: a CLAP is Kalibre's own plug-in (kf::plugins::Plugin), held
     if (p == nullptr) return;
     CHECK (kal::kfOf<kf::plugins::Plugin> (p.get()) != nullptr);
 }
+
+//==============================================================================
+// A plug-in's own window as a view the system embeds (0199 layer 4).
+#include "PluginWindow.h"
+
+namespace
+{
+// What holds a plug-in's window in Kalibre's: how many views the system draws
+// (kf::ui::Hosted) there are under `v`, and how many of those are JUCE's part (uikf::Foreign).
+void hostedUnder (kf::ui::View& v, int& hosted, int& juce)
+{
+    if (dynamic_cast<uikf::Foreign*> (&v) != nullptr) ++juce;
+    if (dynamic_cast<kf::ui::Hosted*> (&v) != nullptr) ++hosted;
+    for (auto* k : v.children()) hostedUnder (*k, hosted, juce);
+}
+} // namespace
+
+TEST ("own hosting (0199, layer 4): a plug-in's own window is a view the system embeds, put straight in Kalibre's window, and drawn as JUCE's hosting's is")
+{
+  for (const auto& d : testPlugins())
+  {
+    auto juce = byJuce (d);
+    auto own = byKalibre (d);
+    if (juce == nullptr || own == nullptr) { CHECK (false); continue; }
+    {
+        PluginWindow a ("JUCE's hosting", editors::open (*juce), {}), b ("Kalibre's hosting", editors::open (*own), {});
+        CHECK_EQ (b.getWidth(), a.getWidth());
+        CHECK_EQ (b.getHeight(), a.getHeight());
+        a.setTopLeftPosition ({ 120, 140 });
+        b.setTopLeftPosition ({ 120 + a.getWidth() + 80, 140 });
+        a.setVisible (true);
+        b.setVisible (true);
+        int hosted = 0, viaJuce = 0;
+        hostedUnder (static_cast<SettingsWindow&> (b).content(), hosted, viaJuce);
+        std::printf ("  %s: %d views the system draws, %d of them JUCE's part\n", d.pluginFormatName.toRawUTF8(), hosted, viaJuce);
+        CHECK_EQ (hosted, 1);
+        if (! SettingsWindow::juceWindows()) CHECK_EQ (viaJuce, 0);   // in Kalibre's own window, nothing of JUCE's between
+        // Drawn as JUCE's hosting draws it, where Kalibre puts it.
+        const auto picturesOf = [&] { return std::pair (pictures::grab (*a.getContentComponent()), pictures::grab (*b.getContentComponent())); };
+        CHECK (waitUntil ([&] { auto [x, y] = picturesOf(); return x.isValid() && ! pictures::looksBlank (x) && differing (x, y) == 0; }));
+        auto [x, y] = picturesOf();
+        std::printf ("  pictures: %dx%d and %dx%d, %d pixels differ\n", x.getWidth(), x.getHeight(), y.getWidth(), y.getHeight(), differing (x, y));
+        CHECK (! pictures::looksBlank (y));
+        // Made bigger by its window: the plug-in takes what it allows, as through JUCE's hosting, and draws the same.
+        a.setSize (a.getWidth() + 61, a.getHeight() + 37);
+        b.setSize (b.getWidth() + 61, b.getHeight() + 37);
+        CHECK (waitUntil ([&] { return a.getContentComponent()->getWidth() == b.getContentComponent()->getWidth()
+                                       && a.getContentComponent()->getHeight() == b.getContentComponent()->getHeight(); }));
+        CHECK (waitUntil ([&] { auto [p, q] = picturesOf(); return p.isValid() && ! pictures::looksBlank (p) && differing (p, q) == 0; }));
+        {
+            auto [p, q] = picturesOf();
+            std::printf ("  made bigger: %dx%d and %dx%d, %d pixels differ\n", p.getWidth(), p.getHeight(), q.getWidth(), q.getHeight(), differing (p, q));
+        }
+        a.empty();
+        b.empty();
+    }
+    CHECK (juce->getActiveEditor() == nullptr && own->getActiveEditor() == nullptr);
+  }
+}
+
+#if JUCE_MAC
+TEST ("clap hosting (0199, layer 4): the test CLAP's window is a view the system embeds, put straight in Kalibre's window; its own resize followed, Kalibre's passed on")
+{
+    auto p = testClap();
+    if (p == nullptr) { CHECK (false); return; }
+    CHECK (p->hasEditor());
+    {
+        PluginWindow w ("CLAP", editors::open (*p), {});
+        CHECK (dynamic_cast<GenericAudioProcessorEditor*> (w.getContentComponent()) == nullptr);   // its own window
+        w.setTopLeftPosition ({ 140, 160 });
+        w.setVisible (true);
+        int hosted = 0, viaJuce = 0;
+        hostedUnder (static_cast<SettingsWindow&> (w).content(), hosted, viaJuce);
+        CHECK_EQ (hosted, 1);
+        if (! SettingsWindow::juceWindows()) CHECK_EQ (viaJuce, 0);
+        auto* shown = w.getContentComponent();
+        // It asked to be 340 by 220 when it was first shown: the window follows.
+        CHECK (waitUntil ([&] { return shown->getWidth() == 340 && shown->getHeight() == 220 && w.getWidth() == 340 && w.getHeight() == 220; }));
+        std::printf ("  its own size: %dx%d, the window %dx%d\n", shown->getWidth(), shown->getHeight(), w.getWidth(), w.getHeight());
+        Image img;
+        CHECK (waitUntil ([&] { img = pictures::grab (*shown); return showsTestPlugin (img); }));
+        const float pixels = (float) img.getWidth() / 340.0f;
+        std::printf ("  its picture: %dx%d\n", img.getWidth(), img.getHeight());
+        CHECK_EQ (img.getHeight(), roundToInt (220 * pixels));
+        // Made bigger by its window: passed on, and the plug-in draws that big.
+        w.setSize (420, 300);
+        CHECK (waitUntil ([&] { return shown->getWidth() == 420 && shown->getHeight() == 300; }));
+        CHECK (waitUntil ([&] { img = pictures::grab (*shown); return showsTestPlugin (img) && img.getWidth() == roundToInt (420 * pixels)
+                                                                      && img.getPixelAt (img.getWidth() - 20, img.getHeight() - 20).getBlue() > 100; }));
+        std::printf ("  made bigger: %dx%d\n", img.getWidth(), img.getHeight());
+        // Smaller than it allows: it stays as small as it can be (200 by 100).
+        w.setSize (120, 60);
+        CHECK (waitUntil ([&] { img = pictures::grab (*shown); return showsTestPlugin (img) && img.getWidth() == roundToInt (200 * pixels); }));
+        w.empty();
+    }
+    CHECK (p->getActiveEditor() == nullptr);
+}
+#endif

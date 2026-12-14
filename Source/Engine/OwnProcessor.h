@@ -29,6 +29,7 @@
 #include "Processor.h"
 #include "Plugin.h"
 #include "OwnPlugins.h"
+#include "PluginViewEditor.h"
 
 #include <algorithm>
 #include <memory>
@@ -324,12 +325,19 @@ public:
     bool isMidiEffect() const override { return own->isMidiEffect(); }
     juce::AudioProcessorEditor* createEditor() override
     {
+        // A plug-in's own window: a view the system embeds (0199 layer 4).
+        if (plugin != nullptr)
+        {
+            auto v = plugin->hasWindow() ? plugin->openView() : nullptr;
+            return v != nullptr ? new PluginViewEditor (*this, std::move (v)) : nullptr;
+        }
         auto found = panels().find (std::type_index (typeid (*own)));
         return found != panels().end() ? found->second (*this) : nullptr;
     }
     bool hasEditor() const override
     {
-        return panels().count (std::type_index (typeid (*own))) > 0 && (plugin == nullptr || plugin->hasWindow());
+        if (plugin != nullptr) return plugin->hasWindow();
+        return panels().count (std::type_index (typeid (*own))) > 0;
     }
     int getNumPrograms() override { return own->getNumPrograms(); }
     int getCurrentProgram() override { return own->getCurrentProgram(); }

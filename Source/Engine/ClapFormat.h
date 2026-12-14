@@ -49,18 +49,4 @@ private:
     bool requiresUnblockedMessageThreadDuringCreation (const juce::PluginDescription&) const override { return false; }
 };
 
-// Where a CLAP plug-in's own window lives: a native view the plug-in draws
-// into. Made per platform (ClapGuiMac.mm on the Mac).
-class NativeHost
-{
-public:
-    virtual ~NativeHost() = default;
-    virtual juce::Component& component() = 0;
-    virtual void* handle() = 0;           // NSView* on the Mac
-    virtual unsigned long x11Window() { return 0; }
-    virtual const char* api() const = 0;  // CLAP_WINDOW_API_*
-};
-
-std::unique_ptr<NativeHost> makeNativeHost();
-
 } // namespace kal::clap

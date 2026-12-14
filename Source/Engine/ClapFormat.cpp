@@ -795,6 +795,7 @@ public:
 
     bool requestResize (uint32_t w, uint32_t h);
     void editorClosing();
+    std::unique_ptr<kf::plugins::PluginView> openView() override;
 
     std::shared_ptr<Library> lib;
     PluginDescription description;
@@ -829,7 +830,7 @@ public:
     std::map<clap_id, std::unique_ptr<PluginTimer>> timerObjects;
     clap_id nextTimer = 1;
 
-    Component::SafePointer<AudioProcessorEditor> editorWindow;
+    class ClapView* view = nullptr;   // its window, while it's open
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (ClapInstance)
 };
@@ -853,75 +854,108 @@ kf::String ClapParameter::getText (float v, int) const { return own (owner.value
 float ClapParameter::getValueForText (const kf::String& t) const { return toNormal (owner.textToValue (id, kal::toJuce (t), toPlain (normalised))); }
 
 //==============================================================================
-// The plug-in's own window, inside the lower zone.
-class ClapEditor : public AudioProcessorEditor
+// The plug-in's own window (0199 layer 4): made by the plug-in in the view
+// Kalibre made for it (kf::ui::NativeChild), which Kalibre's window puts where
+// it shows it. Its size in the plug-in's own numbers, as before (scale 1 off
+// the Mac). A plug-in whose window can't be made has none: its knobs are shown.
+class ClapView final : public kf::plugins::PluginView
 {
 public:
-    // Its holder's editor (the processor JUCE's graph knows).
-    ClapEditor (juce::AudioProcessor& heldBy, ClapInstance& i) : AudioProcessorEditor (heldBy), owner (i), native (makeNativeHost())
+    explicit ClapView (ClapInstance& i) : owner (i)
     {
-        addAndMakeVisible (native->component());
-        created = owner.gui->create (owner.plugin, native->api(), false);
-        if (! created) { setSize (300, 120); return; }
+        created = owner.gui->create (owner.plugin, api(), false);
+        if (! created) return;
        #if ! JUCE_MAC
         owner.gui->set_scale (owner.plugin, 1.0);
        #endif
-        uint32_t w = 400, h = 300;
-        owner.gui->get_size (owner.plugin, &w, &h);
-        resizable = owner.gui->can_resize (owner.plugin);
-        setResizable (resizable, false);
-        setSize ((int) w, (int) h);
-        attach();
+        uint32_t gw = 400, gh = 300;
+        owner.gui->get_size (owner.plugin, &gw, &gh);
+        w = jmax (1, (int) gw);
+        h = jmax (1, (int) gh);
+        canResize = owner.gui->can_resize (owner.plugin);
+        owner.view = this;
+        area().onMade = [this] { attach(); };
+        attach();   // the Mac's view is there at once; Windows' and Linux's once it's in a window
     }
 
-    ~ClapEditor() override
+    ~ClapView() override
     {
+        area().onMade = nullptr;
+        if (owner.view == this) owner.view = nullptr;
         if (created && owner.plugin)
         {
             owner.gui->hide (owner.plugin);
-            owner.gui->destroy (owner.plugin);
+            owner.gui->destroy (owner.plugin);   // while its view is still where it was (0186)
         }
     }
 
-    void paint (Graphics& g) override
+    bool made() const { return created; }
+    int width() const override { return w; }
+    int height() const override { return h; }
+    bool resizable() const override { return canResize; }
+    void allowed (int& width, int& height) override
     {
-        if (! created)
-        {
-            g.fillAll (Colour (0xff1A1D23));
-            g.setColour (Colour (0xffB0B6C0));
-            g.drawFittedText ("This plug-in's window can't be shown here.", getLocalBounds(), kf::draw::centred, 2);
-        }
+        if (! canResize) { width = w; height = h; return; }
+        auto aw = (uint32_t) jmax (1, width), ah = (uint32_t) jmax (1, height);
+        if (owner.gui->adjust_size (owner.plugin, &aw, &ah)) { width = (int) aw; height = (int) ah; }
     }
-
-    void resized() override
+    void resize (int width, int height) override
     {
-        native->component().setBounds (getLocalBounds());
-        if (! created || ! attached || inResize) return;
-        if (resizable)
+        if (! created || inResize || ! canResize) return;
+        w = jmax (1, width);
+        h = jmax (1, height);
+        if (! attached) return;
+        auto aw = (uint32_t) w, ah = (uint32_t) h;
+        owner.gui->adjust_size (owner.plugin, &aw, &ah);
+        owner.gui->set_size (owner.plugin, aw, ah);
+        // A size it can't be (smaller than it allows): whoever shows it takes the one it can, as a VST3's.
+        if ((int) aw != w || (int) ah != h)
         {
-            auto w = (uint32_t) jmax (1, getWidth()), h = (uint32_t) jmax (1, getHeight());
-            owner.gui->adjust_size (owner.plugin, &w, &h);
-            owner.gui->set_size (owner.plugin, w, h);
+            const ScopedValueSetter<bool> svs (inResize, true);
+            w = jmax (1, (int) aw);
+            h = jmax (1, (int) ah);
+            if (onResized) onResized (w, h);
         }
     }
 
-    void parentHierarchyChanged() override { attach(); }
-    void visibilityChanged() override { attach(); }
+    // The plug-in asking for another size.
+    void pluginResize (uint32_t pw, uint32_t ph)
+    {
+        const ScopedValueSetter<bool> svs (inResize, true);
+        w = jmax (1, (int) pw);
+        h = jmax (1, (int) ph);
+        if (onResized) onResized (w, h);
+    }
+
+private:
+    ClapInstance& owner;
+    bool created = false, attached = false, canResize = false, inResize = false;
+    int w = 400, h = 300;
+
+    static const char* api()
+    {
+       #if JUCE_MAC
+        return CLAP_WINDOW_API_COCOA;
+       #elif JUCE_WINDOWS
+        return CLAP_WINDOW_API_WIN32;
+       #else
+        return CLAP_WINDOW_API_X11;
+       #endif
+    }
 
     void attach()
     {
         if (! created || attached) return;
+        void* handle = area().handle();
+        if (handle == nullptr) return;
         clap_window_t window {};
-        window.api = native->api();
+        window.api = api();
        #if JUCE_MAC
-        window.cocoa = native->handle();
+        window.cocoa = handle;
        #elif JUCE_WINDOWS
-        if (! native->component().isShowing()) return;
-        window.win32 = native->handle();
-        if (window.win32 == nullptr) return;
+        window.win32 = handle;
        #else
-        if (! native->component().isShowing() || native->x11Window() == 0) return;
-        window.x11 = native->x11Window();
+        window.x11 = (clap_xwnd) (uintptr_t) handle;
        #endif
         if (owner.gui->set_parent (owner.plugin, &window))
         {
@@ -929,73 +963,36 @@ public:
             owner.gui->show (owner.plugin);
         }
     }
-
-    bool pluginResize (uint32_t w, uint32_t h)
-    {
-        const ScopedValueSetter<bool> svs (inResize, true);
-        setSize ((int) w, (int) h);
-        return true;
-    }
-
-    ClapInstance& owner;
-    std::unique_ptr<NativeHost> native;
-    bool created = false, attached = false, resizable = false, inResize = false;
 };
 
-// Its window, made for whoever holds it (registered with OwnProcessor when it's made).
-AudioProcessorEditor* makeWindow (OwnProcessor& holder, ClapInstance& instance)
+std::unique_ptr<kf::plugins::PluginView> ClapInstance::openView()
 {
-    if (! instance.hasWindow()) return nullptr;
-    auto* e = new ClapEditor (holder, instance);
-    instance.editorWindow = e;
-    return e;
+    auto v = std::make_unique<ClapView> (*this);
+    if (! v->made()) return nullptr;
+    return v;
 }
 
 bool ClapInstance::requestResize (uint32_t w, uint32_t h)
 {
-    kf::messages::post ([sp = editorWindow, w, h]
+    kf::messages::post ([i = WeakReference<ClapInstance> (this), w, h]
     {
-        if (auto* e = dynamic_cast<ClapEditor*> (sp.getComponent())) e->pluginResize (w, h);
+        if (auto* p = i.get(); p != nullptr && p->view != nullptr) p->view->pluginResize (w, h);
     });
     return true;
 }
 
+// Its window closed with it (decision 0056: the holder told first).
 void ClapInstance::editorClosing()
 {
-    if (auto* e = editorWindow.getComponent())   // told first (decision 0056)
+    if (holder == nullptr) return;
+    if (auto* e = holder->getActiveEditor())
     {
-        if (holder != nullptr) holder->editorBeingDeleted (e);
+        holder->editorBeingDeleted (e);
         delete e;
     }
 }
 
 } // namespace
-
-//==============================================================================
-#if ! JUCE_MAC && ! JUCE_WINDOWS   // the Mac's is in ClapGuiMac.mm, Windows' in ClapGuiWin.cpp (0129)
-namespace
-{
-class GenericHost : public NativeHost
-{
-public:
-   #if JUCE_LINUX || JUCE_BSD
-    GenericHost() : embed (true, true) {}
-    Component& component() override { return embed; }
-    void* handle() override { return nullptr; }
-    unsigned long x11Window() override { return embed.getHostWindowID(); }
-    const char* api() const override { return CLAP_WINDOW_API_X11; }
-    XEmbedComponent embed;
-   #else
-    Component& component() override { return blank; }
-    void* handle() override { return nullptr; }
-    const char* api() const override { return CLAP_WINDOW_API_WIN32; }
-    Component blank;
-   #endif
-};
-} // namespace
-
-std::unique_ptr<NativeHost> makeNativeHost() { return std::make_unique<GenericHost>(); }
-#endif
 
 //==============================================================================
 ClapPluginFormat::ClapPluginFormat() = default;
@@ -1093,8 +1090,6 @@ void ClapPluginFormat::createPluginInstance (const PluginDescription& desc, doub
             callback (nullptr, "The CLAP plug-in didn't start.");
             return;
         }
-        static const bool registered = [] { OwnProcessor::setPanel<ClapInstance> (makeWindow); return true; }();
-        (void) registered;
         auto* made = instance.get();
         auto held = std::make_unique<OwnProcessor> (std::move (instance));
         made->holder = held.get();

@@ -230,6 +230,20 @@ Layer 2 gives the views their own kind (`kf::ui`):
   JUCE part in a view: a plug-in's window until stage 6) is one: in
   Kalibre's own window JUCE embeds it there (`addToDesktop` with a parent).
   `theme::Label` takes JUCE's colour ids, fonts and justifications.
+- `kf::ui::NativeChild` (stage 6, 0199 layer 4,
+  `Source/Framework/NativeChild.h`, `NativeChildMac.mm`, `NativeChildWin.cpp`,
+  `NativeChildLinux.cpp`): a `Hosted` view whose native child Kalibre makes
+  itself, for a plug-in to draw its own window in: an NSView (flipped) on
+  the Mac, made at once; a child HWND on Windows, made the first time it
+  shows; an X11 window on Linux (its own connection, never the window
+  manager's), made the first time it's put in a window. `handle()`,
+  `onMade`, `inWindow()` and `onFirstPlaced` (a plug-in is attached then,
+  so it draws at the window's scale from the first). Taken out of a window
+  it's parked (Windows: a hidden window of its own; Linux: the root,
+  unmapped), so the plug-in's window in it lives on. Deleted, it's taken
+  out of its view first. Its pixels a point are the window's (Windows'
+  DPI, Linux's as Kalibre's own window counts them), or told by whoever
+  holds it (`setPixelsPerPoint`: a JUCE peer's scale).
 - `kf::ui::TextBox` (layer 5, `Source/Framework/TextBox.*`): a line to type
   into, JUCE's `TextEditor` line for line (and its `TextEditorKeyMapper`):
   the arrow keys, Home and End, with Shift to choose, by words with Option
@@ -752,6 +766,12 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026: `kf::ui::NativeChild`, a plug-in's own window's home
+  (0199 layer 4): a window of Kalibre's own holds a plug-in Kalibre hosts
+  itself straight (`kal::PluginWindow`), no JUCE part between; elsewhere
+  its JUCE editor puts it in its own peer. Proved by "own hosting (0199,
+  layer 4): a plug-in's own window is a view the system embeds…" (failed
+  first) and "clap hosting (0199, layer 4): the test CLAP's window…".
 - 14 December 2026: the settings windows' test counts only pixels more than
   8 of 255 apart from JUCE's (the letters' smoothing differs on Linux by up
   to 7), with the musician's OK; a question's box gets the keys on Linux

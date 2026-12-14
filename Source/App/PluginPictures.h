@@ -67,6 +67,8 @@ size_t held();   // how many are in memory (tests)
 juce::Image grab (juce::Component& c);
 // The system's own reading of the screen: a null Image when it can't.
 juce::Image grabNative (juce::Component& c);
+// The same of a view the system draws (kf::ui::NativeChild's handle): all of it.
+juce::Image grabNativeView (void* handle);
 // One colour all over: the screen gave nothing worth keeping.
 bool looksBlank (const juce::Image&);
 
