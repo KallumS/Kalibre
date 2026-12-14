@@ -170,4 +170,6 @@ switch, as the window's and the audio files' do.
   tests alone. CI from here runs once a layer, at its end.
 - Layer 4 begun (14 December): Kalibre's own plug-in description and
   list (`kf::plugins`), JUCE's identifier strings, order and saved XML to
-  the letter, on descriptions and changes made by chance.
+  the letter, on descriptions and changes made by chance. Then the plug-in
+  manager on them, with Kalibre's own text, files and XML throughout; JUCE's
+  description only where JUCE's formats look for or make a plug-in.

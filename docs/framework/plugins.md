@@ -82,3 +82,7 @@ None yet.
 - 14 December 2026: the description and the list made; each test broken on
   purpose once (negative ids written as 64-bit hex; plug-ins added last) to
   see it fail (4,113 and 3,638 differences).
+- 14 December 2026: the plug-in manager on them (its whole file on
+  Kalibre's own text, files and XML); the browser, the Plug-in Manager,
+  the menus, the pictures and the tests' plug-ins too. The manager's test
+  failed first (its list was JUCE's).

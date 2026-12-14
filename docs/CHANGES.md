@@ -11,7 +11,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
-- Kalibre's own plug-in description and plug-in list, reading and writing the list of scanned plug-ins as before (stage 6, 0199 layer 4; not yet in use)
+- Kalibre's own plug-in description and plug-in list, reading and writing the list of scanned plug-ins as before (stage 6, 0199 layer 4)
+- The plug-in manager keeps its list in Kalibre's own; the browser, Plug-in Manager and menus read it (stage 6, 0199 layer 4)
 - Kalibre's own devices can have further outputs and a sidechain input, as plug-ins do (stage 6, 0199 layer 3)
 - The Multiband, Container and Stereo Split split sound with Kalibre's own crossover filter and FFT (stage 6, 0199 layer 3; the same sound to the last bit)
 - Every track's own playing and recording part runs on Kalibre's own device base (stage 6, 0199 layer 3; it plays, records and automates as before, no slower)
