@@ -1269,6 +1269,7 @@ TEST ("stage 6 (0199, layer 3): the tests' arpeggiator and sloppy library are pr
 
 #include "HardwareInsert.h"
 #include "Engine.h"
+#include "Editors.h"
 
 TEST ("stage 6 (0199, layer 3): the Hardware Insert is a processor of Kalibre's own, seen from outside as before, and still played on its own")
 {
@@ -1296,7 +1297,7 @@ TEST ("stage 6 (0199, layer 3): the Hardware Insert is a processor of Kalibre's 
     CHECK (! p->acceptsMidi());
     CHECK (p->hasEditor());
     {
-        std::unique_ptr<juce::AudioProcessorEditor> panel (p->createEditor());   // its panel: the channels, Ping, the gain
+        editors::Owned panel (editors::open (*p));   // its panel: the channels, Ping, the gain
         CHECK (panel != nullptr);
     }
     const auto text = seenFromOutside (*p);
