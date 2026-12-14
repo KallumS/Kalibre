@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include "Locks.h"
 #include "Processor.h"
 #include "DrumKit.h"
 
@@ -105,7 +106,7 @@ private:
     PluginManager& plugins;
     drumkit::Kit current;                                  // read by the audio thread under `lock`
     std::array<Pad, drumkit::maxPads> pads;
-    juce::CriticalSection lock;                            // the audio thread only tries it
+    kf::CriticalSection lock;                            // the audio thread only tries it
     std::map<std::string, Sample> sampleCache;             // message thread
     std::array<Trigger, 1024> triggers;
     int triggerCount = 0;

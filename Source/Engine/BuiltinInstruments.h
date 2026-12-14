@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include "Locks.h"
 #include "Maths.h"
 #include "Parameter.h"
 #include "Processor.h"
@@ -235,7 +236,7 @@ private:
     bool sliceBounds (int index, double start, double end, double& from, double& to) const;
     double fileRate = 48000, rate = 48000;
     juce::File sampleFile;
-    juce::SpinLock swapLock;
+    kf::SpinLock swapLock;
     float bend = 0;
     void seedGrains();
 

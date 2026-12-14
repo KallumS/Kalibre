@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "Locks.h"
 #include "OwnMidi.h"
 #include "Controller.h"
 #include "Hui.h"
@@ -53,7 +54,7 @@ public:
 private:
     Controller& c;
     McpServer mcp { c };
-    juce::SpinLock inputLock;
+    kf::SpinLock inputLock;
     juce::String mackieIn;
     std::unique_ptr<ownmidi::Output> mackieOut;
     juce::String huiIn;

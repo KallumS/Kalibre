@@ -1,3 +1,4 @@
+#include "Locks.h"
 #include "Maths.h"
 #include "NoteSplitter.h"
 #include "AudioFiles.h"
@@ -483,7 +484,7 @@ bool MorphProcessor::loadPlugin (int c, const PluginRef& ref, String& error)
     instance->prepareToPlay (rate, block);
     closeCornerWindow (c);
     {
-        const ScopedLock sl (cornerLock);
+        const kf::ScopedLock sl (cornerLock);
         auto& corner = corners[(size_t) c];
         dropEditor (corner);
         corner.kind = Corner::Kind::Plugin;
@@ -505,7 +506,7 @@ bool MorphProcessor::loadSample (int c, const File& f, String& error)
     audiofile::read (*reader, buf, 0, frames, 0, true, true);
     closeCornerWindow (c);
     {
-        const ScopedLock sl (cornerLock);
+        const kf::ScopedLock sl (cornerLock);
         auto& corner = corners[(size_t) c];
         dropEditor (corner);
         corner.kind = Corner::Kind::Sample;
@@ -523,7 +524,7 @@ void MorphProcessor::clearCorner (int c)
 {
     closeCornerWindow (c);
     {
-        const ScopedLock sl (cornerLock);
+        const kf::ScopedLock sl (cornerLock);
         dropEditor (corners[(size_t) c]);
         corners[(size_t) c] = Corner();
     }
@@ -636,7 +637,7 @@ void MorphProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
     midi.clear();
     for (const auto m : kfMidi) midi.addEvent (m.data, m.numBytes, m.samplePosition);
     const int n = buffer.getNumSamples();
-    const ScopedTryLock tl (cornerLock);
+    const kf::ScopedTryLock tl (cornerLock);
     if (! tl.isLocked() || n > scratch.getNumSamples()) { buffer.clear(); return; }
 
     const auto w = morph::weightsAt (x->get(), y->get());

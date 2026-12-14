@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "Threads.h"
 #include "Controller.h"
 #include "Mcp.h"
 
@@ -24,7 +25,7 @@
 namespace kal
 {
 
-class McpServer : private juce::Thread
+class McpServer : private kf::Thread
 {
 public:
     explicit McpServer (Controller&);

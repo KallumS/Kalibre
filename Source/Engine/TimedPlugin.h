@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include "Locks.h"
 #include "Clock.h"
 #include "Maths.h"
 #include "AudioBuffer.h"
@@ -164,7 +165,7 @@ public:
         if (t != nullptr) t->caught (midi, false);
         auto* pieces = midiPieces.take();
         {
-            const juce::ScopedLock lock (inner->getCallbackLock());
+            const kf::ScopedLock lock (inner->getCallbackLock());
             if (inner->isSuspended()) { audio.clear(); midi.clear(); }
             else
             {

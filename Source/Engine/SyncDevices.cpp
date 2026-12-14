@@ -1,3 +1,4 @@
+#include "Locks.h"
 #include "Clock.h"
 #include "Maths.h"
 #include "SyncDevices.h"
@@ -28,14 +29,14 @@ SyncDevices::SyncDevices()
 
 SyncDevices::~SyncDevices()
 {
-    const ScopedLock sl (outputLock);
+    const kf::ScopedLock sl (outputLock);
     outputs.clear();
     if (link) link->session.enable (false);
 }
 
 void SyncDevices::configure (const ControlSettings& s)
 {
-    const ScopedLock sl (outputLock);
+    const kf::ScopedLock sl (outputLock);
     settings = s;
     outputs.clear();
     toNetwork = false;
@@ -76,7 +77,7 @@ void SyncDevices::block (const Clock& c, const TempoMap& tempo, double heardAtMs
         command (Command::Kind::Stop, 0);
     }
 
-    const ScopedTryLock sl (outputLock);
+    const kf::ScopedTryLock sl (outputLock);
     if (! sl.isLocked() || (outputs.empty() && ! toNetwork))
     {
         wasPlaying = c.playing;

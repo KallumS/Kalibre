@@ -1,3 +1,4 @@
+#include "Locks.h"
 #include "Maths.h"
 #include "Warp.h"
 #include "AudioFiles.h"
@@ -26,13 +27,13 @@ void AudioCache::setSampleRate (double r)
 
 void AudioCache::clear()
 {
-    const ScopedLock sl (lock);
+    const kf::ScopedLock sl (lock);
     ready.clear();
 }
 
 void AudioCache::forgetUnused()
 {
-    const ScopedLock sl (lock);
+    const kf::ScopedLock sl (lock);
     for (auto it = ready.begin(); it != ready.end();)
         it = asked.count (it->first) ? std::next (it) : ready.erase (it);
     asked.clear();
@@ -40,7 +41,7 @@ void AudioCache::forgetUnused()
 
 size_t AudioCache::bytesHeld() const
 {
-    const ScopedLock sl (lock);
+    const kf::ScopedLock sl (lock);
     size_t total = 0;
     for (auto& [key, audio] : ready)
         if (audio) total += (size_t) audio->buffer.getNumChannels() * (size_t) audio->buffer.getNumSamples() * sizeof (float);
@@ -88,12 +89,12 @@ std::shared_ptr<const CachedAudio> AudioCache::file (const File& f)
 {
     const auto key = "file:" + f.getFullPathName() + "@" + String (rate);
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         asked.insert (key);
         if (auto it = ready.find (key); it != ready.end()) return it->second;
     }
     auto loaded = load (f);
-    const ScopedLock sl (lock);
+    const kf::ScopedLock sl (lock);
     if (loaded) ready[key] = loaded;
     return loaded;
 }
@@ -299,7 +300,7 @@ std::shared_ptr<const CachedAudio> AudioCache::forClip (const Clip& clip, const 
         key = k;
     }
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         asked.insert (key);
         asked.insert ("file:" + f.getFullPathName() + "@" + String (rate));   // what it's made from, drawn in the arrangement
         if (auto it = ready.find (key); it != ready.end()) return it->second;
@@ -313,7 +314,7 @@ std::shared_ptr<const CachedAudio> AudioCache::forClip (const Clip& clip, const 
         std::shared_ptr<const CachedAudio> result = plain;
         if (plain && warped) result = render (*plain, clip, tempo, r);
         {
-            const ScopedLock sl (lock);
+            const kf::ScopedLock sl (lock);
             if (result) ready[key] = result;
             working.erase (key);
         }

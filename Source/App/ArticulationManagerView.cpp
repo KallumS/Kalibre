@@ -1,3 +1,4 @@
+#include "Threads.h"
 #include "Maths.h"
 #include "ArticulationManagerView.h"
 #include "OwnTypes.h"
@@ -109,7 +110,7 @@ void ArticulationManagerView::importFolders (const Array<juce::File>& folders)
         importButton.setEnabled (false);
         c.say ("Reading " + kf::String (count) + " articulation maps" + kf::String::fromUTF8 ("\xe2\x80\xa6"), false, false, false);
         // Read off the message thread: a folder like Art Conductor's holds thousands.
-        Thread::launch ([this, alive = alive, folders]
+        kf::Thread::launch ([this, alive = alive, folders]
         {
             auto read = std::make_shared<Controller::ReadMaps> (Controller::readArticulationFiles (folders));
             MessageManager::callAsync ([this, alive, read]

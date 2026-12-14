@@ -142,7 +142,7 @@ void McpServer::answer (StreamingSocket& s)
 std::string McpServer::onMessageThread (const std::string& body)
 {
     if (MessageManager::existsAndIsCurrentThread()) return server->handle (body);
-    struct Job { std::string in, out; WaitableEvent done; };
+    struct Job { std::string in, out; kf::WaitableEvent done; };
     auto job = std::make_shared<Job>();
     job->in = body;
     MessageManager::callAsync ([this, job]

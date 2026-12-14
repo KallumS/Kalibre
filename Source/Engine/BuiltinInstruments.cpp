@@ -1,3 +1,4 @@
+#include "Locks.h"
 #include "Maths.h"
 #include "BuiltinInstruments.h"
 #include "AudioFiles.h"
@@ -708,7 +709,7 @@ KalibreSampler::KalibreSampler()
 
 std::vector<int> KalibreSampler::slicePoints()
 {
-    const SpinLock::ScopedLockType lock (swapLock);
+    const kf::SpinLock::ScopedLockType lock (swapLock);
     std::vector<int> out;
     const int len = data.getNumSamples();
     if (len == 0) return out;
@@ -766,7 +767,7 @@ bool KalibreSampler::load (const File& f, String& error)
     // Its hits, found once here, so a slice sensitivity can be chosen while it plays (0095).
     auto hits = audiotools::hitCandidates (b.getArrayOfReadPointers(), 2, b.getNumSamples(), reader->sampleRate);
     {
-        const SpinLock::ScopedLockType lock (swapLock);
+        const kf::SpinLock::ScopedLockType lock (swapLock);
         data = std::move (b);
         candidates = std::move (hits);
         fileRate = reader->sampleRate;
@@ -781,7 +782,7 @@ bool KalibreSampler::load (const File& f, String& error)
 void KalibreSampler::unload()
 {
     {
-        const SpinLock::ScopedLockType lock (swapLock);
+        const kf::SpinLock::ScopedLockType lock (swapLock);
         data.setSize (2, 0);
         candidates.clear();
         sampleFile = File();
@@ -860,7 +861,7 @@ void KalibreSampler::readExtra (const kf::XmlElement& x)
 void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
     audio.clear();
-    const SpinLock::ScopedTryLockType lock (swapLock);
+    const kf::SpinLock::ScopedTryLockType lock (swapLock);
     if (! lock.isLocked() || data.getNumSamples() == 0) { midi.clear(); return; }
     const int len = data.getNumSamples();
     const double start = value (Start) * len, end = kf::largest (start + 1.0, (double) value (End) * len);

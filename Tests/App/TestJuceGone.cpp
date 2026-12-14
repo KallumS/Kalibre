@@ -2621,3 +2621,132 @@ TEST ("stage 6 (0199, layer 4): a font of Kalibre's own can name its typeface, a
    #endif
 }
 
+#include "Locks.h"
+#include <thread>
+
+TEST ("stage 6 (0199, layer 6): Kalibre's own lock-free queue gives JUCE's AbstractFifo's places after the same random writes, reads, resets and sizes; one writer and one reader on two threads lose and reorder nothing")
+{
+    std::mt19937 dice (19906);
+    int differ = 0, steps = 0;
+    for (const int size : { 1, 2, 3, 7, 64, 1000, 2048 })
+    {
+        kf::AbstractFifo own (size);
+        juce::AbstractFifo theirs (size);
+        for (int i = 0; i < 20'000; ++i, ++steps)
+        {
+            const int n = (int) (dice() % (unsigned) (size * 2 + 2)) - 1;
+            int a[4] {}, b[4] {};
+            bool ok = true;
+            switch (dice() % 9)
+            {
+                case 0: case 1: case 2:
+                    own.prepareToWrite (n, a[0], a[1], a[2], a[3]);
+                    theirs.prepareToWrite (n, b[0], b[1], b[2], b[3]);
+                    ok = std::equal (a, a + 4, b);
+                    if (dice() % 2) { own.finishedWrite (a[1] + a[3]); theirs.finishedWrite (b[1] + b[3]); }
+                    break;
+                case 3: case 4: case 5:
+                    own.prepareToRead (n, a[0], a[1], a[2], a[3]);
+                    theirs.prepareToRead (n, b[0], b[1], b[2], b[3]);
+                    ok = std::equal (a, a + 4, b);
+                    if (dice() % 2) { own.finishedRead (a[1] + a[3]); theirs.finishedRead (b[1] + b[3]); }
+                    break;
+                case 6:
+                {
+                    std::vector<int> x, y;
+                    if (dice() % 2) { own.write (n).forEach ([&] (int k) { x.push_back (k); }); theirs.write (n).forEach ([&] (int k) { y.push_back (k); }); }
+                    else            { own.read (n).forEach ([&] (int k) { x.push_back (k); }); theirs.read (n).forEach ([&] (int k) { y.push_back (k); }); }
+                    ok = x == y;
+                    break;
+                }
+                case 7: if (dice() % 50 == 0) { own.reset(); theirs.reset(); } break;
+                default: if (dice() % 200 == 0) { const int s = 1 + (int) (dice() % 300); own.setTotalSize (s); theirs.setTotalSize (s); } break;
+            }
+            ok = ok && own.getNumReady() == theirs.getNumReady() && own.getFreeSpace() == theirs.getFreeSpace()
+                    && own.getTotalSize() == theirs.getTotalSize();
+            differ += ok ? 0 : 1;
+        }
+    }
+    std::printf ("    %d steps: %d differ\n", steps, differ);
+    CHECK_EQ (differ, 0);
+
+    // One writer, one reader, no lock: every number arrives, in order.
+    kf::AbstractFifo fifo (257);
+    std::vector<int> ring (257);
+    constexpr int total = 2'000'000;
+    std::thread writer ([&]
+    {
+        for (int next = 0; next < total;)
+        {
+            auto w = fifo.write (std::min (31, total - next));
+            w.forEach ([&] (int i) { ring[(size_t) i] = next++; });
+        }
+    });
+    int expected = 0, wrong = 0;
+    while (expected < total)
+    {
+        auto r = fifo.read (64);
+        r.forEach ([&] (int i) { wrong += ring[(size_t) i] == expected ? 0 : 1; ++expected; });
+    }
+    writer.join();
+    CHECK_EQ (wrong, 0);
+    CHECK_EQ (fifo.getNumReady(), 0);
+}
+
+TEST ("stage 6 (0199, layer 6): Kalibre's own locks keep threads apart as JUCE's do: the lock taken again by its holder and not by another, the spin lock not taken twice, tries that fail while held, scoped locks for JUCE's locks too")
+{
+    kf::CriticalSection cs;
+    cs.enter();
+    CHECK (cs.tryEnter());    // its holder may take it again
+    bool other = true;
+    std::thread ([&] { other = cs.tryEnter(); if (other) cs.exit(); }).join();
+    CHECK (! other);
+    cs.exit();
+    std::thread ([&] { other = cs.tryEnter(); if (other) cs.exit(); }).join();
+    CHECK (! other);          // still held once
+    cs.exit();
+    std::thread ([&] { other = cs.tryEnter(); if (other) cs.exit(); }).join();
+    CHECK (other);
+
+    kf::SpinLock spin;
+    CHECK (spin.tryEnter());
+    CHECK (! spin.tryEnter()); // not taken twice, as JUCE's
+    spin.exit();
+    {
+        const kf::SpinLock::ScopedTryLockType t (spin);
+        CHECK (t.isLocked());
+        const kf::SpinLock::ScopedTryLockType u (spin);
+        CHECK (! u.isLocked());
+    }
+    CHECK (spin.tryEnter());
+    spin.exit();
+
+    // Many threads, one count, nothing lost.
+    long long counted = 0, spun = 0;
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 6; ++t)
+        threads.emplace_back ([&]
+        {
+            for (int i = 0; i < 100'000; ++i)
+            {
+                { const kf::ScopedLock sl (cs); const kf::ScopedLock again (cs); ++counted; }
+                { const kf::SpinLock::ScopedLockType sl (spin); ++spun; }
+            }
+        });
+    for (auto& t : threads) t.join();
+    CHECK_EQ (counted, 600'000LL);
+    CHECK_EQ (spun, 600'000LL);
+
+    // A JUCE lock in Kalibre's scoped locks (a JUCE plug-in's own, until it goes).
+    juce::CriticalSection theirs;
+    {
+        const kf::ScopedLock sl (theirs);
+        std::thread ([&] { other = theirs.tryEnter(); if (other) theirs.exit(); }).join();
+        CHECK (! other);
+        const kf::ScopedUnlock un (theirs);
+        std::thread ([&] { other = theirs.tryEnter(); if (other) theirs.exit(); }).join();
+        CHECK (other);
+    }
+    const kf::ScopedTryLock t (theirs);
+    CHECK (t.isLocked());
+}

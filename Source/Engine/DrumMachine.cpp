@@ -1,3 +1,4 @@
+#include "Locks.h"
 #include "Maths.h"
 #include "DrumMachine.h"
 #include "Gain.h"
@@ -145,7 +146,7 @@ void DrumMachine::setKit (drumkit::Kit k, StringArray* problems)
     }
     std::array<Pad, drumkit::maxPads> next;
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         for (size_t i = 0; i < k.pads.size(); ++i)
         {
             auto& n = next[i];
@@ -313,7 +314,7 @@ void DrumMachine::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
     ScopedNoDenormals noDenormals;
     audio.clear();
     const int n = audio.getNumSamples();
-    const ScopedTryLock sl (lock);
+    const kf::ScopedTryLock sl (lock);
     if (! sl.isLocked()) { midi.clear(); return; }
     triggerCount = 0;
     const int padCount = (int) current.pads.size();

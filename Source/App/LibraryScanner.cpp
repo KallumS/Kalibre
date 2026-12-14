@@ -1,3 +1,4 @@
+#include "Locks.h"
 #include "Clock.h"
 #include "Maths.h"
 #include "LibraryScanner.h"
@@ -65,7 +66,7 @@ void LibraryScanner::scan (const std::vector<std::string>& toScan)
 {
     {
         // Still opening the index: it scans these folders once it's open.
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         if (pendingOpen && isThreadRunning()) { folders = toScan; return; }
     }
     stopThread (4000);
@@ -218,7 +219,7 @@ void LibraryScanner::run()
             library::readIndex (in, work);
         }
         {
-            const ScopedLock sl (lock);
+            const kf::ScopedLock sl (lock);
             shared = work;
             fresh = true;
             pendingOpen = false;
@@ -228,12 +229,12 @@ void LibraryScanner::run()
     }
     else
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         work = live;   // live isn't changed off the message thread while this runs: it's only replaced here, from `shared`
     }
     std::vector<std::string> folders;
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         folders = this->folders;
     }
     const auto pattern = wildcard();
@@ -262,7 +263,7 @@ void LibraryScanner::run()
 
     auto handOver = [this, &work]
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         shared = work;
         fresh = true;
         triggerAsyncUpdate();
@@ -307,7 +308,7 @@ void LibraryScanner::run()
 void LibraryScanner::handleAsyncUpdate()
 {
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         if (! fresh) return;
         live = std::move (shared);
         shared = {};

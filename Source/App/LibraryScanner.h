@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include "Threads.h"
+#include "Locks.h"
 #include "Library.h"
 #include "AudioFormats.h"
 #include "Files.h"
@@ -29,7 +31,7 @@ namespace kal
 // or carried in it (a WAV's ACID chunk, unless it's a one-shot). 0 when unknown.
 double audioFileTempo (const juce::String& fileName, const juce::StringPairArray& metadata);
 
-class LibraryScanner : private juce::Thread, private juce::AsyncUpdater
+class LibraryScanner : private kf::Thread, private juce::AsyncUpdater
 {
 public:
     explicit LibraryScanner (kf::File indexFile, juce::int64 openLaterOver = bigIndex);
@@ -67,7 +69,7 @@ public:
 private:
     kf::File indexFile;
     library::Index live;                 // message thread
-    juce::CriticalSection lock;
+    kf::CriticalSection lock;
     library::Index shared;               // the thread's latest, handed over
     bool fresh = false;
     std::vector<std::string> folders;    // set before the thread starts, or while it opens the index (under `lock`)

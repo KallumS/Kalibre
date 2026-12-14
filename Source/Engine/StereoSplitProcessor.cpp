@@ -1,3 +1,4 @@
+#include "Locks.h"
 #include "Maths.h"
 #include "StereoSplitProcessor.h"
 #include "Dsp.h"
@@ -161,7 +162,7 @@ void StereoSplitProcessor::modeChanged()
     const int wanted = modeParam->getIndex();
     if (wanted == modeInPlay.load()) return;
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         modeInPlay = wanted;
         stft->clear();
     }

@@ -1,6 +1,7 @@
 // The processor behind a Lua tool device (LuaTool.h, decision 0068).
 #pragma once
 
+#include "Locks.h"
 #include "LuaTool.h"
 #include "OwnTypes.h"
 #include "Messages.h"
@@ -87,7 +88,7 @@ private:
 
     std::unique_ptr<ToolSession> current;
 
-    mutable juce::CriticalSection extLock;   // message thread only
+    mutable kf::CriticalSection extLock;   // message thread only
     std::map<kf::String, kf::String> ext;
 
     Swap<PlayBlock> block;

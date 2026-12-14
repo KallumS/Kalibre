@@ -1,4 +1,6 @@
 // Kalibre's own Audio Unit hosting (AuHost.h): the Mac's.
+#include "Threads.h"
+#include "Locks.h"
 #include "System.h"
 #include "Maths.h"
 #include "AuHost.h"
@@ -300,7 +302,7 @@ public:
         float getValue() const override { return cached; }
         void syncCached()
         {
-            const ScopedLock sl (owner.lock);
+            const kf::ScopedLock sl (owner.lock);
             AudioUnitParameterValue v {};
             if (AudioUnitGetParameter (owner.unit, id, kAudioUnitScope_Global, 0, &v) == noErr) cached = normalise (v);
         }
@@ -311,7 +313,7 @@ public:
         }
         void setValue (float v) override
         {
-            const ScopedLock sl (owner.lock);
+            const kf::ScopedLock sl (owner.lock);
             cached = v;
             if (owner.unit == nullptr) return;
             AudioUnitParameter p { owner.unit, id, kAudioUnitScope_Global, 0 };
@@ -411,7 +413,7 @@ public:
         void setValue (float v) override
         {
             const bool now = v != 0.0f;
-            const ScopedLock sl (owner.lock);
+            const kf::ScopedLock sl (owner.lock);
             if (now == on) return;
             on = now;
             if (! owner.hasBypass) return;
@@ -457,12 +459,12 @@ public:
 
     ~Instance() override
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         if (unit == nullptr) return;
         if (kf::messages::isThisTheMessageThread()) cleanup();
         else
         {
-            WaitableEvent done;
+            kf::WaitableEvent done;
             kf::messages::post ([this, &done] { cleanup(); done.signal(); });
             done.wait();
         }
@@ -651,7 +653,7 @@ public:
             outputs.clear();
             prepared = false;
         }
-        const SpinLock::ScopedLockType sl (midiLock);
+        const kf::SpinLock::ScopedLockType sl (midiLock);
         incoming.clear();
     }
 
@@ -815,7 +817,7 @@ public:
     // Whoever holds it for JUCE's graph (its window is that one's editor), set by create.
     juce::AudioProcessor* holder = nullptr;
 
-    CriticalSection lock;
+    kf::CriticalSection lock;
     AudioUnit unit = nullptr;
     AUEventListenerRef listener = nullptr;
     bool hasBypass = false;
@@ -881,7 +883,7 @@ private:
     juce::AudioBuffer<float> input;
     int inputSamples = 0;
     int preparedChannels = 0, preparedSamples = 0;
-    SpinLock midiLock;
+    kf::SpinLock midiLock;
     MidiBuffer incoming;
     MidiBytes midiBytes;
 
@@ -1136,7 +1138,7 @@ private:
             for (int i = kf::smallest (totalChannels (false), buffer.getNumChannels()); --i >= 0;) buffer.clear (i, 0, n);
         if (makesMidi)
         {
-            const SpinLock::ScopedLockType sl (midiLock);
+            const kf::SpinLock::ScopedLockType sl (midiLock);
             midi.clear();
             for (const auto m : incoming) midi.addEvent (m.data, m.numBytes, m.samplePosition);
             incoming.clear();
@@ -1161,7 +1163,7 @@ private:
     OSStatus midiOut (const MIDIPacketList* packets)
     {
         if (packets == nullptr || packets->numPackets == 0) return noErr;
-        const SpinLock::ScopedLockType sl (midiLock);
+        const kf::SpinLock::ScopedLockType sl (midiLock);
         const MIDIPacket* p = &packets->packet[0];
         for (UInt32 i = 0; i < packets->numPackets; ++i)
         {
@@ -1533,7 +1535,7 @@ std::unique_ptr<AudioPluginInstance> create (const PluginDescription& d, double 
     if ((cd.componentFlags & kAudioComponentFlag_IsV3AudioUnit) != 0)
     {
         // An AUv3, made out of Kalibre's process as JUCE's hosting makes it; its answer may come on another thread.
-        auto done = std::make_shared<WaitableEvent>();
+        auto done = std::make_shared<kf::WaitableEvent>();
         auto result = std::make_shared<std::pair<AudioComponentInstance, OSStatus>> (nullptr, noErr);
         AudioComponentInstantiate (c, kAudioComponentInstantiation_LoadOutOfProcess, ^(AudioComponentInstance u, OSStatus e) {
             *result = { u, e };

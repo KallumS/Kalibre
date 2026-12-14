@@ -1,3 +1,4 @@
+#include "Locks.h"
 #include "Maths.h"
 #include "ContainerProcessor.h"
 #include "Dsp.h"
@@ -151,7 +152,7 @@ bool ContainerProcessor::loadPlugin (int i, const PluginRef& ref, String& error)
     instance->setPlayConfigDetails (2, 2, rate, block);
     instance->prepareToPlay (rate, block);
     {
-        const ScopedLock sl (slotLock);
+        const kf::ScopedLock sl (slotLock);
         auto& s = slots[(size_t) i];
         if (s.plugin) editors::close (s.plugin->getActiveEditor());
         s.ref = ref;
@@ -167,7 +168,7 @@ void ContainerProcessor::clearSlot (int i)
 {
     if (i < 0 || i >= slotCount) return;
     {
-        const ScopedLock sl (slotLock);
+        const kf::ScopedLock sl (slotLock);
         auto& s = slots[(size_t) i];
         if (s.plugin) editors::close (s.plugin->getActiveEditor());
         s.plugin.reset();
@@ -188,7 +189,7 @@ void ContainerProcessor::clearSlot (int i)
 void ContainerProcessor::moveSlot (int from, int to)
 {
     if (from == to || from < 0 || to < 0 || from >= slotCount || to >= slotCount) return;
-    const ScopedLock sl (slotLock);
+    const kf::ScopedLock sl (slotLock);
     auto& a = slots[(size_t) from];
     auto& b = slots[(size_t) to];
     std::swap (a.ref, b.ref);
@@ -215,7 +216,7 @@ void ContainerProcessor::prepareToPlay (double sr, int bs)
     input.setSize (2, bs);
     inMeter.prepare (sr);
     outMeter.prepare (sr);
-    const ScopedLock sl (slotLock);
+    const kf::ScopedLock sl (slotLock);
     for (auto& s : slots)
     {
         if (s.plugin)
@@ -330,7 +331,7 @@ void ContainerProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi
     AudioBuffer<float> buffer (audio.getArrayOfWritePointers(), audio.getNumChannels(), audio.getNumSamples());
     midi.clear();
     const int n = buffer.getNumSamples();
-    const ScopedTryLock tl (slotLock);
+    const kf::ScopedTryLock tl (slotLock);
     if (! tl.isLocked() || n > toPlugin.getNumSamples() || buffer.getNumChannels() < 2) return;   // passes through
 
     for (int ch = 0; ch < 2; ++ch) input.copyFrom (ch, 0, buffer, ch, 0, n);
@@ -407,7 +408,7 @@ void ContainerProcessor::setState (const std::uint8_t* data, std::size_t size)
         else
         {
             // A plug-in that's missing keeps its place: the sound passes it by.
-            const ScopedLock sl (slotLock);
+            const kf::ScopedLock sl (slotLock);
             slots[(size_t) i].ref = r;
         }
     }

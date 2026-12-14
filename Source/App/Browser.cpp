@@ -1,3 +1,4 @@
+#include "Threads.h"
 #include "Maths.h"
 #include "Browser.h"
 #include "UiJuce.h"
@@ -825,7 +826,7 @@ void Browser::readPatches()
     patchBox.repaint();
     // The databases and the drives are read off the message thread: seconds, the first time.
     patches->links = patchsources::loadLinks (c);
-    Thread::launch ([this, alive = alive, folders = patches->links.folders]
+    kf::Thread::launch ([this, alive = alive, folders = patches->links.folders]
     {
         auto found = std::make_shared<patchsources::Found> (patchsources::scan (folders));
         MessageManager::callAsync ([this, alive, found]

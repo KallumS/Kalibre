@@ -1,3 +1,4 @@
+#include "Locks.h"
 #include "System.h"
 #include "Maths.h"
 #include "ClapFormat.h"
@@ -66,8 +67,8 @@ struct Library
 std::shared_ptr<Library> openLibrary (const File& f)
 {
     static std::map<String, std::weak_ptr<Library>> open;
-    static CriticalSection lock;
-    const ScopedLock sl (lock);
+    static kf::CriticalSection lock;
+    const kf::ScopedLock sl (lock);
     auto& slot = open[f.getFullPathName()];
     if (auto existing = slot.lock()) return existing;
     auto made = std::make_shared<Library> (f);
@@ -825,7 +826,7 @@ public:
     EventList inEvents, outEvents;
 
     struct PendingParam { clap_id id; double value; };
-    AbstractFifo paramFifo { 4096 };
+    kf::AbstractFifo paramFifo { 4096 };
     std::array<PendingParam, 4096> paramQueue {};
     std::map<clap_id, ClapParameter*> byId;
 

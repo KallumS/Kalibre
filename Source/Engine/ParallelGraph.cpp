@@ -1,3 +1,4 @@
+#include "Locks.h"
 #include "System.h"
 #include "Clock.h"
 #include "Maths.h"
@@ -272,7 +273,7 @@ struct ParallelGraph::Plan
                     if (p.isSuspended()) it.view.clear();
                     else
                     {
-                        const ScopedLock lock (p.getCallbackLock());
+                        const kf::ScopedLock lock (p.getCallbackLock());
                         const ScopedValueSetter<int> room (midiRoomHere, it.midiRoom);
                         it.own->playOwn (it.view, it.midi, it.node->isBypassed() && p.getBypassParameter() == nullptr);
                     }
@@ -287,7 +288,7 @@ struct ParallelGraph::Plan
                     if (p.isSuspended()) view.clear();
                     else
                     {
-                        const ScopedLock lock (p.getCallbackLock());
+                        const kf::ScopedLock lock (p.getCallbackLock());
                         const ScopedValueSetter<int> room (midiRoomHere, it.midiRoom);   // what Kalibre's own may add to it (layer 5)
                         if (it.node->isBypassed() && p.getBypassParameter() == nullptr) p.processBlockBypassed (view, it.juceMidi);
                         else p.processBlock (view, it.juceMidi);

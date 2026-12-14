@@ -1,3 +1,4 @@
+#include "Locks.h"
 #include "Clock.h"
 #include "Maths.h"
 #include "LuaTool.h"
@@ -162,13 +163,13 @@ double ToolProcessor::auditionFraction() const
 
 std::map<kf::String, kf::String> ToolProcessor::extState() const
 {
-    const ScopedLock sl (extLock);
+    const kf::ScopedLock sl (extLock);
     return ext;
 }
 
 void ToolProcessor::setExt (const kf::String& key, const kf::String& value)
 {
-    const ScopedLock sl (extLock);
+    const kf::ScopedLock sl (extLock);
     ext[key] = value;
 }
 
@@ -373,7 +374,7 @@ void ToolProcessor::setState (const std::uint8_t* data, std::size_t size)
     auto restart = [this, keep] {
         current.reset();               // its atexit saves the old settings...
         {
-            const ScopedLock sl (extLock);
+            const kf::ScopedLock sl (extLock);
             ext = keep;                // ...which the loaded ones replace
         }
         current = std::make_unique<ToolSession> (*this);

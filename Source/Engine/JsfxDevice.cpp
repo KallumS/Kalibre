@@ -1,3 +1,4 @@
+#include "Locks.h"
 #include "Maths.h"
 #include "JsfxDevice.h"
 #include "OwnProcessor.h"
@@ -265,7 +266,7 @@ public:
 
     void prepareToPlay (double rate, int block) override
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         if (error.isNotEmpty()) return;
         ysfx_set_sample_rate (fx, rate);
         ysfx_set_block_size (fx, (uint32_t) block);
@@ -275,7 +276,7 @@ public:
     void processBlock (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi) override
     {
         ScopedNoDenormals noDenormals;
-        const ScopedTryLock sl (lock);
+        const kf::ScopedTryLock sl (lock);
         if (! sl.isLocked() || error.isNotEmpty()) { buffer.clear(); midi.clear(); return; }
         applyHostChanges();
         // Where the song is, for the JSFX's play_state, tempo and beat_position.
@@ -324,7 +325,7 @@ public:
         if (error.isNotEmpty()) return {};
         ysfx_state_u state;
         {
-            const ScopedLock sl (lock);
+            const kf::ScopedLock sl (lock);
             applyHostChanges();
             state.reset (ysfx_save_state (fx));
         }
@@ -364,7 +365,7 @@ public:
         state.data = (uint8_t*) blob.data();
         state.data_size = blob.size();
         {
-            const ScopedLock sl (lock);
+            const kf::ScopedLock sl (lock);
             ysfx_load_state (fx, &state);
             for (auto& bits : hostChanged) bits.store (0);
         }
@@ -376,7 +377,7 @@ private:
     const JsfxSpec& spec;
     ysfx_t* fx = nullptr;
     String error;
-    mutable CriticalSection lock;   // the effect: the audio thread against state calls
+    mutable kf::CriticalSection lock;   // the effect: the audio thread against state calls
     std::array<SliderParameter*, ysfx_max_sliders> params {};
     mutable std::array<std::atomic<uint64_t>, ysfx_max_slider_groups> hostChanged {}, scriptChanged {};
     std::array<int, ysfx_max_sliders> drift {};

@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include "Locks.h"
 #include "PanLaw.h"
 #include "AudioWriting.h"
 #include "Capture.h"
@@ -400,14 +401,14 @@ public:
 
     // MIDI played in while recording: (song ticks, message) pairs, read by the window.
     struct Played { double ticks; std::uint8_t bytes[3]; };
-    juce::AbstractFifo playedFifo { 8192 };
+    kf::AbstractFifo playedFifo { 8192 };
     std::array<Played, 8192> played {};
 
     // Armed for MIDI (decision 0064): what the track's instrument is played
     // (or, if it sends MIDI of its own, what it sends), caught on the device
     // the engine taps, with its place in the song in seconds; read by the window.
     struct Tapped { double seconds; std::uint8_t bytes[3]; bool fromOutput; };
-    juce::AbstractFifo tappedFifo { 16384 };
+    kf::AbstractFifo tappedFifo { 16384 };
     std::array<Tapped, 16384> tapped {};
     std::atomic<bool> recordOutput { false };
     void caught (const kf::midi::Buffer&, bool fromOutput) override;

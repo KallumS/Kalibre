@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include "Locks.h"
 #include "AudioBuffer.h"
 #include "MidiBuffer.h"
 #include "MidiCollector.h"
@@ -48,7 +49,7 @@ public:
     // Message thread (or the device's, before it starts): the graph to play, prepared if a device is running.
     void setGraph (ParallelGraph* g)
     {
-        const juce::ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         if (graph == g) return;
         if (g != nullptr && rate > 0 && block > 0)
         {
@@ -66,7 +67,7 @@ public:
     // As JUCE's player's audioDeviceAboutToStart.
     void aboutToStart (double sampleRate, int blockSize, int inputs, int outputs)
     {
-        const juce::ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         rate = sampleRate;
         block = blockSize;
         deviceChannels = { inputs, outputs };
@@ -83,7 +84,7 @@ public:
 
     void stopped()
     {
-        const juce::ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         if (graph != nullptr && prepared) graph->releaseResources();
         rate = 0;
         block = 0;
@@ -94,7 +95,7 @@ public:
     // The device's thread: one block (JUCE's audioDeviceIOCallbackWithContext).
     void play (const float* const* ins, int numIns, float* const* outs, int numOuts, int n)
     {
-        const juce::ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         midi.clear();
         collector.take (midi, n, midiRoom);
         const int total = std::max (processorChannels.ins, processorChannels.outs);
@@ -111,7 +112,7 @@ public:
         for (int i = total; i < numOuts; ++i) std::memset (outs[i], 0, bytes);
         if (graph != nullptr && total <= (int) channels.size())
         {
-            const juce::ScopedLock sl2 (graph->getCallbackLock());
+            const kf::ScopedLock sl2 (graph->getCallbackLock());
             if (! graph->isSuspended())
             {
                 buffer.setDataToReferTo (channels.data(), total, n);
@@ -154,7 +155,7 @@ private:
         buffer.setSize (std::max (1, most), 1);   // its list of channels, made now
     }
 
-    juce::CriticalSection lock;
+    kf::CriticalSection lock;
     ParallelGraph* graph = nullptr;
     bool prepared = false;
     double rate = 0;

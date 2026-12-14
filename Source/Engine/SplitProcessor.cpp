@@ -1,3 +1,4 @@
+#include "Locks.h"
 #include "Maths.h"
 #include "SplitProcessor.h"
 #include "OwnProcessor.h"
@@ -80,7 +81,7 @@ void SplitProcessor::updateLatency()
     for (int i : partsInUse()) most = kf::largest (most, partsArray[(size_t) i].latency);
     const int total = splitLatency() + most;
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         for (auto& p : partsArray)
         {
             p.held.setSize (2, kf::largest (1, most + block + 1));
@@ -103,7 +104,7 @@ bool SplitProcessor::loadPlugin (int p, int i, const PluginRef& ref, String& err
     instance->prepareToPlay (rate, block);
     closeWindow (p, i);
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         auto& s = partsArray[(size_t) p].slots[(size_t) i];
         if (s.plugin) editors::close (s.plugin->getActiveEditor());
         s.ref = ref;
@@ -120,7 +121,7 @@ void SplitProcessor::clearSlot (int p, int i)
     closeWindow (p, i);
     std::unique_ptr<AudioPluginInstance> gone;
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         auto& slots = partsArray[(size_t) p].slots;
         if (slots[(size_t) i].plugin) editors::close (slots[(size_t) i].plugin->getActiveEditor());
         gone = std::move (slots[(size_t) i].plugin);
@@ -178,7 +179,7 @@ void SplitProcessor::prepareToPlay (double sr, int bs)
     rate = sr;
     block = bs;
     {
-        const ScopedLock sl (lock);
+        const kf::ScopedLock sl (lock);
         prepareSplit (sr, bs);
         for (auto& p : partsArray)
         {
@@ -196,7 +197,7 @@ void SplitProcessor::releaseResources()
 
 void SplitProcessor::reset()
 {
-    const ScopedLock sl (lock);
+    const kf::ScopedLock sl (lock);
     resetSplit();
     dry.clear();
     dryAt = 0;
@@ -222,7 +223,7 @@ void SplitProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
     midi.clear();
     const int n = buffer.getNumSamples();
     listen (buffer, n);
-    const ScopedTryLock tl (lock);
+    const kf::ScopedTryLock tl (lock);
     if (! tl.isLocked() || buffer.getNumChannels() < 2 || n > partsArray[0].buffer.getNumSamples()) return;   // passes through
     const auto inUse = partsInUse();
     bool anySolo = false, anything = false;
@@ -357,7 +358,7 @@ void SplitProcessor::setState (const std::uint8_t* data, std::size_t size)
         else
         {
             // A plug-in that's missing keeps its place: the part passes it by.
-            const ScopedLock sl (lock);
+            const kf::ScopedLock sl (lock);
             partsArray[(size_t) b].slots[(size_t) i].ref = r;
         }
     }

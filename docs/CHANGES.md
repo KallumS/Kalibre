@@ -23,6 +23,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - Fixed: a second configure of the build applied Kalibre's JSFX drop fix again, and the build stopped (only on a computer that had built before, never on CI)
 - Fixed (Build 880, Windows): Kalibre's own VST3 scan named a plug-in's folder where JUCE's names the program file inside it, when it has to load the plug-in to describe it
 - Fixed (Build 880, Windows): Kalibre's ScaleView drew its note names in Verdana; the original's are in Windows' own Segoe UI. Kalibre's fonts can now name a typeface on every system
+- Kalibre's own locks, spin lock and lock-free queue (`kf::CriticalSection`, `kf::SpinLock`, `kf::ScopedLock`, `kf::AbstractFifo`), made as JUCE's and used throughout; the library scanner, the agents' server and background reads on Kalibre's own threads (0199 layer 6)
 - The new Instant Virtual Instrument processor test judges a near-silent block against the loudest played yet, off the Mac (the two copies differ there by a hundred-thousandth of full scale; the Mac still matches to the bit)
 - Fixed: a window of Kalibre's own (a question's, as it closed) could crash Kalibre when the pointer entered it just as it went
 - Fixed: Build 879 didn't build on Windows and Linux (an Audio Unit setting changed on the Mac only)

@@ -1,4 +1,5 @@
 // PluginApart: the stand-in (Kalibre's side) and the helper (the plug-in's
+#include "Threads.h"
 #include "OwnTypes.h"
 #include "System.h"
 #include "Clock.h"
@@ -1106,7 +1107,7 @@ struct Helper : private AudioProcessorListener
                 control->answered();
                 std::_Exit (0);   // as the scanner's helper: a plug-in that crashes as it's let go of can't spoil anything
             }
-            WaitableEvent done;
+            kf::WaitableEvent done;
             kf::messages::post ([&]
             {
                 MemoryInputStream in (request, false);

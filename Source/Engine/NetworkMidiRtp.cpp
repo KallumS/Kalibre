@@ -3,6 +3,7 @@
 // (5004 and 5005 unless taken). Other computers invite it; it says yes to
 // anyone, answers their clock sync, plays what they send, and sends them
 // what Kalibre sends the port (its clock), each at its time.
+#include "Locks.h"
 #include "System.h"
 #include "Clock.h"
 #include "Maths.h"
@@ -121,7 +122,7 @@ private:
     std::uint16_t sequence = 0;
     std::vector<Peer> peerList;   // the session's thread's
     std::array<Outgoing, 2048> queue;
-    AbstractFifo fifo { 2048 };
+    kf::AbstractFifo fifo { 2048 };
     std::vector<rtpmidi::Bytes> due;
 
     void run() override

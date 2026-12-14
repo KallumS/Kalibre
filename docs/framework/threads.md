@@ -141,3 +141,8 @@ comparison above is its own measure of how on time they are.
 ## History
 
 - 12 December 2026: built and proved against JUCE's (0194, layer 4).
+- 14 December 2026: Kalibre's last threads on JUCE's moved here (0199,
+  layer 6): the library scanner, the agents' server, the browser's and the
+  Articulation Manager's background reads, and three waits (a plug-in
+  apart, AU hosting). Left on JUCE's: the graph's audio workers (their
+  real-time priority) and two thread pools.

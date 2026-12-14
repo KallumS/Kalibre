@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "Locks.h"
 #include "OwnMidi.h"
 #include "ControlSettings.h"
 #include "Sync.h"
@@ -59,7 +60,7 @@ public:
     double followedBpm() const { return follower.bpm(); }
 
 private:
-    juce::CriticalSection outputLock;
+    kf::CriticalSection outputLock;
     std::vector<std::unique_ptr<ownmidi::Output>> outputs;
     bool toNetwork = false;   // the clock to Kalibre's own network session too (0129)
     ControlSettings settings;

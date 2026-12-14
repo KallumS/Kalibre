@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "Locks.h"
 #include "Maths.h"
 #include "Parameter.h"
 #include "Processor.h"
@@ -113,7 +114,7 @@ private:
     std::array<Corner, 4> corners;
     std::array<std::unique_ptr<PluginWindow>, 4> windows;   // Kalibre's own (0197 layer 7)
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
-    juce::CriticalSection cornerLock;   // taken by the audio thread only with tryEnter
+    kf::CriticalSection cornerLock;   // taken by the audio thread only with tryEnter
 
     struct Voice { int corner = -1; int note = -1; double pos = 0, step = 1; float gain = 0; bool releasing = false; float fade = 1; };
     std::array<Voice, 32> voices;

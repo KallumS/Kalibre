@@ -1,3 +1,4 @@
+#include "Locks.h"
 #include "Maths.h"
 #include "Surfaces.h"
 
@@ -14,7 +15,7 @@ Surfaces::Surfaces (Controller& ctrl) : c (ctrl)
     {
         bool isMackie = false, isHui = false;
         {
-            const SpinLock::ScopedLockType sl (inputLock);
+            const kf::SpinLock::ScopedLockType sl (inputLock);
             isMackie = mackieIn.isNotEmpty() && device == mackieIn;
             isHui = huiIn.isNotEmpty() && device == huiIn;
         }
@@ -39,7 +40,7 @@ void Surfaces::configure()
 {
     const auto& s = c.studio;
     {
-        const SpinLock::ScopedLockType sl (inputLock);
+        const kf::SpinLock::ScopedLockType sl (inputLock);
         mackieIn = String (s.mackieIn);
         huiIn = String (s.huiIn);
     }

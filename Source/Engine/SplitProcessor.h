@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include "Locks.h"
 #include "Parameter.h"
 #include "Processor.h"
 #include "Model.h"
@@ -127,7 +128,7 @@ protected:
     PluginManager& plugins;
     const juce::String deviceName, identifier;
     std::array<Part, maxParts> partsArray;
-    juce::CriticalSection lock;   // the audio thread only tries it
+    kf::CriticalSection lock;   // the audio thread only tries it
     double rate = 48000;
     int block = 512;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);

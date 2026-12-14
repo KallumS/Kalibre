@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "Locks.h"
 #include "Parameter.h"
 #include "Processor.h"
 #include "Loudness.h"
@@ -113,7 +114,7 @@ public:
 private:
     PluginManager& plugins;
     std::array<Slot, slotCount> slots;
-    juce::CriticalSection slotLock;   // taken by the audio thread only with tryEnter
+    kf::CriticalSection slotLock;   // taken by the audio thread only with tryEnter
 
     juce::AudioBuffer<float> toPlugin, passing, input;
     juce::MidiBuffer noMidi;

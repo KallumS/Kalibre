@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include "Locks.h"
 #include "Model.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -82,7 +83,7 @@ public:
 private:
     double rate = 48000;
     juce::ThreadPool pool { 2 };
-    mutable juce::CriticalSection lock;
+    mutable kf::CriticalSection lock;
     std::map<juce::String, std::shared_ptr<const CachedAudio>> ready;
     std::map<juce::String, bool> working;
     std::set<juce::String> asked;   // since the last forgetUnused

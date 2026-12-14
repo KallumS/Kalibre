@@ -320,3 +320,13 @@ switch, as the window's and the audio files' do.
   code moved onto them (about 110 places); JUCE's Time is left only where
   a date is handed to a JUCE part (the zip writer, the plug-in list, a
   JSFX's mouse event).
+- Layer 6, piece 3, begun (14 December): Kalibre's own locks and lock-free
+  queue (`Source/Framework/Locks.h`, docs/framework/locks.md), made as
+  JUCE's (a recursive lock with priority inheritance on the Mac and Linux,
+  a CRITICAL_SECTION on Windows; the spin lock's 20 tries then yields; the
+  queue's sums to the letter, 140,000 random steps alike), and 85 places
+  moved; the scoped locks also hold JUCE's locks (a JUCE plug-in's own,
+  until it goes). JUCE's `Thread` and `WaitableEvent` are left only in
+  the graph's workers: Kalibre's code otherwise runs on `kf::Thread`.
+  Left of the piece: `ThreadPool` (2), `WeakReference` (CLAP),
+  `ChildProcess` (the benchmark), the graph's workers' real-time priority.
