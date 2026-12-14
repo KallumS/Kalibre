@@ -54,8 +54,20 @@ std::vector<DragAndDropTarget*> tilesOf (Component& ed)
     return out;
 }
 
+// In a view of Kalibre's own (0197), its controls are its children there.
+theme::HouseButton* buttonNamed (kf::ui::View& in, const String& text)
+{
+    for (auto* ch : in.children())
+    {
+        if (auto* b = dynamic_cast<theme::HouseButton*> (ch); b && b->getButtonText() == text) return b;
+        if (auto* b = buttonNamed (*ch, text)) return b;
+    }
+    return nullptr;
+}
 theme::HouseButton* buttonNamed (Component& in, const String& text)
 {
+    if (auto* own = dynamic_cast<uikf::JuceView*> (&in))
+        if (auto* b = buttonNamed (own->view, text)) return b;
     for (auto* ch : in.getChildren())
     {
         if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->getButtonText() == text) return b;

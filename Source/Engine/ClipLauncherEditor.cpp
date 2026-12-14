@@ -24,13 +24,15 @@ String lengthText (double beats)
 String columnName (int c) { return String (c + 1); }
 String rowName (int r) { return String::charToString ((juce_wchar) ('A' + r)); }
 
-class ClipLauncherEditor : public AudioProcessorEditor, public DragAndDropTarget, public FileDragAndDropTarget, public TooltipClient, private Timer
+// Kalibre's own view (kf::ui, 0197 layer 2), in the device's window (below).
+class ClipLauncherView : public kf::ui::View, public kf::ui::DropTarget, public kf::ui::FileDropTarget, private kf::Timer
 {
 public:
     // A clip's whole name and length where the pointer rests: in a short rack a long name is cut.
-    String getTooltip() override
+    kf::String getTooltip() const override { return kf::String (tipAt (lastMouse).toStdString()); }
+    String tipAt (juce::Point<int> at) const
     {
-        const auto h = hitAt (getMouseXYRelative());
+        const auto h = hitAt (at);
         if (h.kind == Hit::Cell)
         {
             const auto& s = proc.grid().at (h.column, h.row);
@@ -41,21 +43,18 @@ public:
         if (h.kind == Hit::Row) return "Row " + rowName (h.row) + ": click for all its clips on or off.";
         return {};
     }
-    explicit ClipLauncherEditor (ClipLauncherProcessor& p) : AudioProcessorEditor (p), proc (p)
+    explicit ClipLauncherView (ClipLauncherProcessor& p) : proc (p)
     {
-        proc.onGridChanged = [sp = SafePointer<ClipLauncherEditor> (this)] { if (sp) sp->repaint(); };
-        setResizable (true, false);
-        // Eight by eight, each clip two lines high: its name and its length.
-        setSize (theme::px (34) + 8 * theme::px (96) + theme::px (16),
-                 theme::px (16) + theme::px (34) + theme::px (26) + 8 * theme::px (36));
+        describe (kf::ui::Role::none, "Clip Launcher");
+        proc.onGridChanged = [this, alive = alive] { if (*alive) repaint(); };
         startTimerHz (20);
     }
 
-    ~ClipLauncherEditor() override { proc.onGridChanged = nullptr; }
+    ~ClipLauncherView() override { *alive = false; proc.onGridChanged = nullptr; }
 
     //==========================================================================
     // Where things are.
-    juce::Rectangle<int> gridArea() const { return getLocalBounds().reduced (theme::px (8)).withTrimmedTop (theme::px (34)); }
+    juce::Rectangle<int> gridArea() const { return uikf::area (*this).reduced (theme::px (8)).withTrimmedTop (theme::px (34)); }
     int headerWidth() const { return theme::px (34); }
     int headerHeight() const { return theme::px (26); }
     juce::Rectangle<int> columnHeader (int c) const
@@ -88,15 +87,16 @@ public:
     }
 
     //==========================================================================
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         g.fillAll (theme::sunken);
         const auto& grid = proc.grid();
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         g.drawFittedText ("Drag in samples, or clips from the arrangement. Click a clip, a column's number or a row's letter to choose what plays with the song; "
                           + String (ui::words().option) + ui::words().join + "click a number or letter to play only that.",
-                          getLocalBounds().reduced (theme::px (8)).removeFromTop (theme::px (28)),
+                          uikf::area (*this).reduced (theme::px (8)).removeFromTop (theme::px (28)),
                           kf::draw::centredLeft, 2);
 
         auto header = [&] (juce::Rectangle<int> r, const String& name, launcher::Lit lit)
@@ -173,8 +173,10 @@ public:
 
 
     //==========================================================================
-    void mouseDown (const MouseEvent& e) override
+    void mouseMove (const kf::ui::Mouse& m) override { lastMouse = uikf::Event (m).getPosition(); }
+    void mouseDown (const kf::ui::Mouse& mouse) override
     {
+        const uikf::Event e (mouse);
         const auto hit = hitAt (e.getPosition());
         if (hit.kind == Hit::None) return;
         if (hit.kind == Hit::Cell)
@@ -203,7 +205,7 @@ public:
         m.addItem ("All Off", lit == launcher::Lit::Some || lit == launcher::Lit::All, false,
                    [this, line, index] { change ("All Off", [line, index] (launcher::Grid& g) { if (launcher::state (g, line, index) != launcher::Lit::All) launcher::toggle (g, line, index); launcher::toggle (g, line, index); }); });
         m.addItem ("Only " + what, lit != launcher::Lit::Empty, false, [this, line, index, what] { change ("Only " + what, [line, index] (launcher::Grid& g) { launcher::only (g, line, index); }); });
-        uikf::showAtPointer (m, this);
+        uikf::show (m);
     }
 
     void slotMenu (int column, int row)
@@ -228,16 +230,15 @@ public:
             m.addSeparator();
             m.addItem ("Remove", [this, column, row] { change ("Remove a Clip", [column, row] (launcher::Grid& g) { g.at (column, row) = {}; }); });
         }
-        uikf::showAtPointer (m, this);
+        uikf::show (m);
     }
 
     void chooseFile (int column, int row)
     {
-        SafePointer<ClipLauncherEditor> sp (this);
         chooser.open ({ kf::ui::FilePanel::Kind::open, "Choose a sound for the Clip Launcher", {}, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg" },
-                      [sp, column, row] (const kf::ui::FilePanel::Chosen& fc)
+                      [this, alive = alive, column, row] (const kf::ui::FilePanel::Chosen& fc)
         {
-            if (sp && fc.getResult().existsAsFile()) sp->proc.dropFile (column, row, toJuce (fc.getResult().getFullPathName()));
+            if (*alive && fc.getResult().existsAsFile()) proc.dropFile (column, row, toJuce (fc.getResult().getFullPathName()));
         });
     }
 
@@ -251,9 +252,10 @@ public:
 
     //==========================================================================
     // Drops: a sound from the browser or the Finder, a clip from the arrangement.
-    bool isInterestedInDragSource (const SourceDetails& d) override
+    static juce::Point<int> pointOf (kf::draw::Point p) { return { roundToInt (p.x), roundToInt (p.y) }; }
+    bool interestedInDrag (const kf::ui::DragItem& d) override
     {
-        const auto t = d.description.toString();
+        const auto t = String::fromUTF8 (d.description.toRawUTF8());
         return t.startsWith ("file:") || t.startsWith ("clip:");
     }
     void showDrop (juce::Point<int> p)
@@ -263,26 +265,26 @@ public:
         if (! dropping || next.column != dropAt.column || next.row != dropAt.row) { dropping = true; dropAt = next; repaint(); }
     }
     void endDrop() { dropping = false; dropAt = {}; repaint(); }
-    void itemDragEnter (const SourceDetails& d) override { showDrop (d.localPosition); }
-    void itemDragMove (const SourceDetails& d) override { showDrop (d.localPosition); }
-    void itemDragExit (const SourceDetails&) override { endDrop(); }
-    void itemDropped (const SourceDetails& d) override
+    void dragEnter (const kf::ui::DragItem& d) override { showDrop (pointOf (d.at)); }
+    void dragMove (const kf::ui::DragItem& d) override { showDrop (pointOf (d.at)); }
+    void dragExit (const kf::ui::DragItem&) override { endDrop(); }
+    void dropped (const kf::ui::DragItem& d) override
     {
-        const auto h = hitAt (d.localPosition);
+        const auto h = hitAt (pointOf (d.at));
         endDrop();
         if (h.kind != Hit::Cell) return;
-        const auto t = d.description.toString();
+        const auto t = String::fromUTF8 (d.description.toRawUTF8());
         if (t.startsWith ("file:")) proc.dropFile (h.column, h.row, t.fromFirstOccurrenceOf ("file:", false, false));
         else if (t.startsWith ("clip:") && ClipLauncherProcessor::dropClip)
             ClipLauncherProcessor::dropClip (proc, (Id) t.fromFirstOccurrenceOf ("clip:", false, false).getLargeIntValue(), h.column, h.row);
     }
-    bool isInterestedInFileDrag (const StringArray&) override { return true; }
-    void fileDragEnter (const StringArray&, int x, int y) override { showDrop ({ x, y }); }
-    void fileDragMove (const StringArray&, int x, int y) override { showDrop ({ x, y }); }
-    void fileDragExit (const StringArray&) override { endDrop(); }
-    void filesDropped (const StringArray& files, int x, int y) override
+    bool interestedInFiles (const std::vector<kf::String>&) override { return true; }
+    void fileDragEnter (const std::vector<kf::String>&, kf::draw::Point p) override { showDrop (pointOf (p)); }
+    void fileDragMove (const std::vector<kf::String>&, kf::draw::Point p) override { showDrop (pointOf (p)); }
+    void fileDragExit (const std::vector<kf::String>&) override { endDrop(); }
+    void filesDropped (const std::vector<kf::String>& files, kf::draw::Point p) override
     {
-        const auto h = hitAt ({ x, y });
+        const auto h = hitAt (pointOf (p));
         endDrop();
         if (h.kind != Hit::Cell) return;
         // Several files fill the slots down the column from where they're let go.
@@ -290,7 +292,7 @@ public:
         for (auto& f : files)
         {
             if (row >= proc.grid().rows) break;
-            proc.dropFile (h.column, row++, f);
+            proc.dropFile (h.column, row++, String::fromUTF8 (f.toRawUTF8()));
         }
     }
 
@@ -305,6 +307,25 @@ public:
     uikf::FilePanels chooser;
     bool dropping = false, wasPlaying = false;
     Hit dropAt;
+    juce::Point<int> lastMouse;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
+};
+
+// The device's window: Kalibre's own view, filling it.
+class ClipLauncherEditor : public AudioProcessorEditor
+{
+public:
+    explicit ClipLauncherEditor (ClipLauncherProcessor& p) : AudioProcessorEditor (p), view (p)
+    {
+        addAndMakeVisible (view);
+        setResizable (true, false);
+        // Eight by eight, each clip two lines high: its name and its length.
+        setSize (theme::px (34) + 8 * theme::px (96) + theme::px (16),
+                 theme::px (16) + theme::px (34) + theme::px (26) + 8 * theme::px (36));
+    }
+    void resized() override { view.setBounds (getLocalBounds()); }
+
+    uikf::Carried<ClipLauncherView> view;   // Kalibre's own view (0197)
 };
 } // namespace
 

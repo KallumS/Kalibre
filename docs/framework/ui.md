@@ -634,6 +634,10 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026: layer 2: the Clip Launcher's grid, the Drum Machine's
+  pad rows and Drum Pads' tiles are Kalibre's own views, taking drops as
+  `DropTarget` and `FileDropTarget`, in the device's `AudioProcessorEditor`.
+  JUCE's window side: 791 uses.
 - 14 December 2026: layer 2: the arrangement (`Arrange`, the tracks along
   time) is Kalibre's own view, carried in the main window by a
   `uikf::Carried<Arrange>`; its headers are its own children, its playhead

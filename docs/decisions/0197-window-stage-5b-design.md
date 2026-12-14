@@ -454,3 +454,9 @@ for the music (0002). Only what makes it.
   `DropCarrier` hands JUCE's drags to). Its 22 tests and every drag test
   pass; the guide's pictures, drawn in software, are the same. JUCE's
   window side: 817 uses in 78 files (views 547).
+- Layer 2, the devices' windows (14 December): the Clip Launcher's grid,
+  the Drum Machine's pad rows and Drum Pads' tiles are views of Kalibre's
+  own, in the device's window (still JUCE's `AudioProcessorEditor`, the
+  shell a plug-in's window is too, which goes with JUCE's plug-in side in
+  stage 6). Their tests pass, found as Kalibre's own views. JUCE's window
+  side: 791 uses.

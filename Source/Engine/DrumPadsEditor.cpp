@@ -39,28 +39,29 @@ class DrumPadsEditor;
 
 // One of the sixteen pads shown: click to choose and hear it, right-click for
 // its menu, drop a sound or a plug-in on it; M and S.
-class Tile : public Component, public DragAndDropTarget, public FileDragAndDropTarget, public SettableTooltipClient
+// Kalibre's own view (kf::ui, 0197 layer 2).
+class Tile : public kf::ui::View, public kf::ui::DropTarget, public kf::ui::FileDropTarget
 {
 public:
     Tile (DrumPadsEditor& e, int s);
     int pad() const;
     void update();
-    void paint (Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
-    void mouseDown (const MouseEvent&) override;
-    void mouseWheelMove (const MouseEvent&, const MouseWheelDetails&) override;
-    bool isInterestedInDragSource (const SourceDetails& d) override
+    void mouseDown (const kf::ui::Mouse&) override;
+    void mouseWheel (const kf::ui::Mouse&, const kf::ui::Wheel&) override;
+    bool interestedInDrag (const kf::ui::DragItem& d) override
     {
-        const auto t = d.description.toString();
+        const auto t = String::fromUTF8 (d.description.toRawUTF8());
         return t.startsWith ("file:") || t.startsWith ("plugin:");
     }
-    void itemDragEnter (const SourceDetails&) override { dropping = true; repaint(); }
-    void itemDragExit (const SourceDetails&) override { dropping = false; repaint(); }
-    void itemDropped (const SourceDetails&) override;
-    bool isInterestedInFileDrag (const StringArray&) override { return true; }
-    void fileDragEnter (const StringArray&, int, int) override { dropping = true; repaint(); }
-    void fileDragExit (const StringArray&) override { dropping = false; repaint(); }
-    void filesDropped (const StringArray&, int, int) override;
+    void dragEnter (const kf::ui::DragItem&) override { dropping = true; repaint(); }
+    void dragExit (const kf::ui::DragItem&) override { dropping = false; repaint(); }
+    void dropped (const kf::ui::DragItem&) override;
+    bool interestedInFiles (const std::vector<kf::String>&) override { return true; }
+    void fileDragEnter (const std::vector<kf::String>&, kf::draw::Point) override { dropping = true; repaint(); }
+    void fileDragExit (const std::vector<kf::String>&) override { dropping = false; repaint(); }
+    void filesDropped (const std::vector<kf::String>&, kf::draw::Point) override;
 
     DrumPadsEditor& ed;
     const int slot;
@@ -68,6 +69,7 @@ public:
     theme::HouseButton solo { "S", "Solo this pad: only soloed pads are heard.", true };
     int lit = 0;          // frames left of its light after a hit
     bool dropping = false;
+    uikf::JuceChildren controls { *this };   // last: lets go of M and S first
 };
 
 // All 128 pads, a row of four to a line, the highest at the top: those with a
@@ -100,7 +102,7 @@ public:
     explicit DrumPadsEditor (DrumPadsProcessor& p) : AudioProcessorEditor (p), proc (p), overview (*this)
     {
         addAndMakeVisible (overview);
-        for (int s = 0; s < drumpads::shown; ++s) addAndMakeVisible (tiles.add (new Tile (*this, s)));
+        for (int s = 0; s < drumpads::shown; ++s) addAndMakeVisible (tiles.add (new uikf::Carried<Tile> (*this, s)));
         for (auto* b : { &randomSamples, &unsolo, &rename, &chooseSample, &pluginButton, &clearSound, &chokeButton, &pluginNote, &mute, &solo })
             addAndMakeVisible (b->onScreen());
         randomSamples.onClick = [this] { fill(); };
@@ -281,7 +283,7 @@ public:
         return m;
     }
 
-    void menu (int pad, Component& target)
+    void menu (int pad, const kf::ui::View& target)
     {
         select (pad);
         const auto& p = proc.kit().pads[(size_t) pad];
@@ -354,7 +356,7 @@ public:
     {
         const auto& k = proc.kit();
         const auto& p = k.pads[(size_t) proc.selected];
-        for (auto* t : tiles) t->update();
+        for (auto* t : tiles) t->get().update();
         unsolo.setEnabled (drumpads::anySolo (k));
         mute.setToggleState (p.mute, dontSendNotification);
         solo.setToggleState (p.solo, dontSendNotification);
@@ -397,8 +399,8 @@ public:
             }
             if (i >= view && i < view + drumpads::shown)
             {
-                auto* t = tiles[i - view];
-                if (hit || t->lit > 0) { t->lit = hit ? 4 : t->lit - 1; t->repaint(); }
+                auto& t = tiles[i - view]->get();
+                if (hit || t.lit > 0) { t.lit = hit ? 4 : t.lit - 1; t.repaint(); }
             }
         }
     }
@@ -498,15 +500,15 @@ public:
 
     void mouseWheelMove (const MouseEvent&, const MouseWheelDetails& w) override { scroll (w.deltaY); }
 
-    Tile* tileAt (Point<int> p) const
+    uikf::Carried<Tile>* tileAt (Point<int> p) const
     {
         for (auto* t : tiles) if (t->getBounds().contains (p)) return t;
         return nullptr;
     }
-    void lightDrop (Tile* over)
+    void lightDrop (uikf::Carried<Tile>* over)
     {
         for (auto* t : tiles)
-            if (t->dropping != (t == over)) { t->dropping = t == over; t->repaint(); }
+            if (t->get().dropping != (t == over)) { t->get().dropping = t == over; t->get().repaint(); }
     }
     bool isInterestedInDragSource (const SourceDetails& d) override
     {
@@ -524,7 +526,7 @@ public:
 
     DrumPadsProcessor& proc;
     uikf::Carried<Overview> overview;   // Kalibre's own view (0197)
-    OwnedArray<Tile> tiles;
+    OwnedArray<uikf::Carried<Tile>> tiles;   // Kalibre's own views (0197)
     theme::HouseButton randomSamples { "Random Samples", "A drum sound for each of the sixteen pads shown, from your Sounds folders: a kick for the kick, "
                                                          "a snare for the snare. Pads playing plug-ins keep them. Click again for others." };
     theme::HouseButton unsolo { "Unsolo All", "Every pad heard again." };
@@ -551,12 +553,12 @@ Tile::Tile (DrumPadsEditor& e, int s) : ed (e), slot (s)
     for (auto* b : { &mute, &solo })
     {
         b->setClickingTogglesState (false);
-        addAndMakeVisible (b->onScreen());
+        controls.add (*b);
     }
     mute.onClick = [this] { ed.toggleMute (pad()); };
     solo.onClick = [this] { ed.toggleSolo (pad()); };
-    setTooltip (theme::wrapTip ("Click to hear the pad and see its controls; right-click for its menu. "
-                                "Drag a sound from the Sounds tab, or a plug-in from the browser, onto it: it plays this pad."));
+    setTooltip (kf::String (theme::wrapTip ("Click to hear the pad and see its controls; right-click for its menu. "
+                                            "Drag a sound from the Sounds tab, or a plug-in from the browser, onto it: it plays this pad.").toStdString()));
 }
 
 int Tile::pad() const { return ed.proc.kit().view + slot; }
@@ -567,23 +569,24 @@ void Tile::update()
     const auto& p = k.pads[(size_t) pad()];
     mute.setToggleState (p.mute, dontSendNotification);
     solo.setToggleState (p.solo, dontSendNotification);
-    setTitle ("Pad " + padName (k, pad()));
+    describe (kf::ui::Role::none, kf::String (("Pad " + padName (k, pad())).toStdString()));
     repaint();
 }
 
-void Tile::paint (Graphics& g)
+void Tile::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     const auto& k = ed.proc.kit();
     const int i = pad();
     const auto& p = k.pads[(size_t) i];
-    const auto b = getLocalBounds().toFloat().reduced (1.0f);
+    const auto b = uikf::area (*this).toFloat().reduced (1.0f);
     g.setColour (theme::ground);
     g.fillRoundedRectangle (b, theme::cornerRadius);
     const bool chosen = i == ed.proc.selected;
     g.setColour (dropping || lit > 0 ? theme::playhead : chosen ? theme::edge : theme::rule);
     g.drawRoundedRectangle (b, theme::cornerRadius, dropping || lit > 0 || chosen ? 2.0f : 1.0f);
 
-    auto r = getLocalBounds().reduced (8, 4);
+    auto r = uikf::area (*this).reduced (8, 4);
     auto top = r.removeFromTop (theme::px (15));
     g.setFont (theme::font (theme::smallPoints));
     g.setColour (theme::textSecondary);
@@ -615,38 +618,41 @@ void Tile::paint (Graphics& g)
 
 void Tile::resized()
 {
-    auto r = getLocalBounds().reduced (6, 4);
+    auto r = uikf::area (*this).reduced (6, 4);
     auto row = r.removeFromBottom (theme::px (16));
     solo.setBounds (row.removeFromRight (theme::px (20)));
     row.removeFromRight (3);
     mute.setBounds (row.removeFromRight (theme::px (20)));
 }
 
-void Tile::mouseDown (const MouseEvent& e)
+void Tile::mouseDown (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     if (e.mods.isPopupMenu()) { ed.menu (pad(), *this); return; }
     ed.proc.audition (pad());
     ed.select (pad());
 }
 
-void Tile::mouseWheelMove (const MouseEvent&, const MouseWheelDetails& w) { ed.scroll (w.deltaY); }
+void Tile::mouseWheel (const kf::ui::Mouse&, const kf::ui::Wheel& w) { ed.scroll (w.deltaY); }
 
-void Tile::itemDropped (const SourceDetails& d)
+void Tile::dropped (const kf::ui::DragItem& d)
 {
     dropping = false;
     repaint();
-    const auto t = d.description.toString();
+    const auto t = String::fromUTF8 (d.description.toRawUTF8());
     if (t.startsWith ("file:")) { ed.setSample (pad(), t.fromFirstOccurrenceOf ("file:", false, false)); return; }
     const int index = t.fromFirstOccurrenceOf ("plugin:", false, false).getIntValue();
     const auto types = ed.proc.pluginManager().known().getTypes();
     if (index >= 0 && index < types.size()) ed.setPlugin (pad(), PluginManager::refFor (types[index]));
 }
 
-void Tile::filesDropped (const StringArray& files, int, int)
+void Tile::filesDropped (const std::vector<kf::String>& files, kf::draw::Point)
 {
     dropping = false;
     repaint();
-    ed.setSamples (pad(), files);
+    StringArray paths;
+    for (auto& f : files) paths.add (String::fromUTF8 (f.toRawUTF8()));
+    ed.setSamples (pad(), paths);
 }
 
 //==============================================================================

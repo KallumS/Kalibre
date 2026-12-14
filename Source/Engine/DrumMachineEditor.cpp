@@ -32,12 +32,14 @@ String sourceOf (const drumkit::Pad& p)
 
 // A pad's row: its name (click to hear it), its sound (drop a sample or a
 // plug-in on the row), M, volume and pan, and its steps.
-class PadRow : public Component, public DragAndDropTarget, public FileDragAndDropTarget, public SettableTooltipClient
+// Kalibre's own view (kf::ui, 0197 layer 2).
+class PadRow : public kf::ui::View, public kf::ui::DropTarget, public kf::ui::FileDropTarget
 {
 public:
     PadRow (DrumMachine& p, int index, std::function<void (int)> showPlugin) : proc (p), i (index), show (std::move (showPlugin))
     {
-        addAndMakeVisible (name.onScreen());
+        describe (kf::ui::Role::none, "Pad");
+        controls.add (name);
         name.onClick = [this]
         {
             if (kf::ui::modifiersNow().isPopupMenu()) return;
@@ -46,7 +48,7 @@ public:
         };
         name.setTitle ("Pad");
         name.onRightClick = [this] { menu(); };   // the pad's menu, as on its row (the UAT, 0133)
-        addAndMakeVisible (mute.onScreen());
+        controls.add (mute);
         mute.setClickingTogglesState (false);
         mute.onClick = [this] { change ("Mute Pad", [] (drumkit::Pad& pad, drumkit::Kit&) { pad.mute = ! pad.mute; }); };
         for (auto* k : { &volume, &pan })
@@ -69,7 +71,7 @@ public:
                 proc.setKit (before);
                 proc.perform ("Pad Volume and Pan", [this, after] { proc.setKit (after); });
             };
-            addAndMakeVisible (k->onScreen());
+            controls.add (*k);
         }
         volume.setRange (-36.0, 12.0, 0.1);
         volume.setDoubleClickReturnValue (true, 0.0);
@@ -91,17 +93,18 @@ public:
         mute.setToggleState (pad.mute, dontSendNotification);
         volume.setValue (pad.volumeDb, dontSendNotification);
         pan.setValue (pad.pan, dontSendNotification);
-        setTooltip (theme::wrapTip ("Drag a sound from the Sounds tab, or a plug-in from the browser, onto the row: it plays this pad."));
+        setTooltip (kf::String (theme::wrapTip ("Drag a sound from the Sounds tab, or a plug-in from the browser, onto the row: it plays this pad.").toStdString()));
         repaint();
     }
 
     // What the row paints: its sound's name, and the steps.
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         const auto& k = proc.kit();
         if (i >= (int) k.pads.size()) return;
         const auto& pad = k.pads[(size_t) i];
-        if (dropping) { g.setColour (theme::raised); g.fillRect (getLocalBounds()); }
+        if (dropping) { g.setColour (theme::raised); g.fillRect (uikf::area (*this)); }
         const auto src = sourceArea();
         const auto said = sourceOf (pad);
         g.setFont (theme::font (theme::smallPoints));
@@ -135,7 +138,7 @@ public:
 
     void resized() override
     {
-        auto r = getLocalBounds().reduced (0, 2);
+        auto r = uikf::area (*this).reduced (0, 2);
         name.setBounds (r.removeFromLeft (theme::px (nameWidth)));
         r.removeFromLeft (theme::px (sourceWidth) + 4);
         mute.setBounds (r.removeFromLeft (theme::px (smallWidth)));
@@ -160,8 +163,9 @@ public:
         return jlimit (0, k.pattern.steps - 1, (p.x - a.getX()) * k.pattern.steps / jmax (1, a.getWidth()));
     }
 
-    void mouseDown (const MouseEvent& e) override
+    void mouseDown (const kf::ui::Mouse& mouse) override
     {
+        const uikf::Event e (mouse);
         if (e.mods.isPopupMenu()) { menu(); return; }
         if (sourceArea().contains (e.getPosition()) && proc.kit().pads[(size_t) i].hasPlugin()) { show (i); return; }
         const int s = stepAt (e.getPosition());
@@ -175,8 +179,9 @@ public:
         proc.setKit (k);
     }
 
-    void mouseDrag (const MouseEvent& e) override
+    void mouseDrag (const kf::ui::Mouse& mouse) override
     {
+        const uikf::Event e (mouse);
         if (painting < 0) return;
         const int s = stepAt (e.getPosition());
         if (s < 0) return;
@@ -187,7 +192,7 @@ public:
         proc.setKit (k);
     }
 
-    void mouseUp (const MouseEvent&) override
+    void mouseUp (const kf::ui::Mouse&) override
     {
         if (painting < 0) return;
         painting = -1;
@@ -197,26 +202,32 @@ public:
     }
 
     // Dropped: a sound from the Sounds tab or the Finder, or a plug-in from the browser.
-    bool isInterestedInDragSource (const SourceDetails& d) override
+    bool interestedInDrag (const kf::ui::DragItem& d) override
     {
-        const auto t = d.description.toString();
+        const auto t = String::fromUTF8 (d.description.toRawUTF8());
         return t.startsWith ("file:") || t.startsWith ("plugin:");
     }
-    void itemDragEnter (const SourceDetails&) override { dropping = true; repaint(); }
-    void itemDragExit (const SourceDetails&) override { dropping = false; repaint(); }
-    void itemDropped (const SourceDetails& d) override
+    void dragEnter (const kf::ui::DragItem&) override { dropping = true; repaint(); }
+    void dragExit (const kf::ui::DragItem&) override { dropping = false; repaint(); }
+    void dropped (const kf::ui::DragItem& d) override
     {
         dropping = false;
-        const auto t = d.description.toString();
+        repaint();
+        const auto t = String::fromUTF8 (d.description.toRawUTF8());
         if (t.startsWith ("file:")) { setSample (t.fromFirstOccurrenceOf ("file:", false, false)); return; }
         const int index = t.fromFirstOccurrenceOf ("plugin:", false, false).getIntValue();
         const auto types = proc.pluginManager().known().getTypes();
         if (index >= 0 && index < types.size()) setPlugin (PluginManager::refFor (types[index]));
     }
-    bool isInterestedInFileDrag (const StringArray& files) override { return files.size() == 1; }
-    void fileDragEnter (const StringArray&, int, int) override { dropping = true; repaint(); }
-    void fileDragExit (const StringArray&) override { dropping = false; repaint(); }
-    void filesDropped (const StringArray& files, int, int) override { dropping = false; setSample (files[0]); }
+    bool interestedInFiles (const std::vector<kf::String>& files) override { return files.size() == 1; }
+    void fileDragEnter (const std::vector<kf::String>&, kf::draw::Point) override { dropping = true; repaint(); }
+    void fileDragExit (const std::vector<kf::String>&) override { dropping = false; repaint(); }
+    void filesDropped (const std::vector<kf::String>& files, kf::draw::Point) override
+    {
+        dropping = false;
+        repaint();
+        if (! files.empty()) setSample (String::fromUTF8 (files[0].toRawUTF8()));
+    }
 
     void setSample (const String& path)
     {
@@ -242,7 +253,7 @@ public:
         m.addItem ("Choose a Sample...", [this]
         {
             chooser.open ({ kf::ui::FilePanel::Kind::open, own ("Choose a sample for " + String (proc.kit().pads[(size_t) i].name)), {}, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg" },
-                                  [sp = SafePointer<PadRow> (this)] (const kf::ui::FilePanel::Chosen& fc) { if (sp && fc.getResult().existsAsFile()) sp->setSample (toJuce (fc.getResult().getFullPathName())); });
+                                  [this, alive = alive] (const kf::ui::FilePanel::Chosen& fc) { if (*alive && fc.getResult().existsAsFile()) setSample (toJuce (fc.getResult().getFullPathName())); });
         });
         // Instruments, under their heading, by maker (0131).
         m.addSubMenu ("Play It with a Plug-in", pluginmenu::forSlot (proc.pluginManager(), { DeviceRole::Instrument },
@@ -280,11 +291,11 @@ public:
         w.addText ("name", kf::String (proc.kit().pads[(size_t) i].name));
         w.addButton ("Rename", 1, kf::ui::Question::Key::returnKey);
         w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
-        uikf::ask (w, [sp = SafePointer<PadRow> (this)] (int r, const kf::ui::Question& asked)
+        uikf::ask (w, [this, alive = alive] (int r, const kf::ui::Question& asked)
         {
-            if (r != 1 || ! sp) return;
+            if (r != 1 || ! *alive) return;
             const auto n = asked.text ("name").trim().toStdString();
-            if (! n.empty()) sp->change ("Rename Pad", [n] (drumkit::Pad& p, drumkit::Kit&) { p.name = n; });
+            if (! n.empty()) change ("Rename Pad", [n] (drumkit::Pad& p, drumkit::Kit&) { p.name = n; });
         });
     }
 
@@ -312,6 +323,11 @@ public:
     int painting = -1;
     bool dropping = false;
     uikf::FilePanels chooser;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
+    uikf::JuceChildren controls { *this };   // last: lets go of the controls first
+
+public:
+    ~PadRow() override { *alive = false; }
 };
 
 // Dragged onto the arrangement: the pattern as a clip there (decision 0105).
@@ -519,7 +535,7 @@ public:
         const int scrollbar = needed > list.getHeight() ? rowView.getScrollBarThickness() : 0;
         rowHolder.setSize (list.getWidth() - scrollbar, needed);
         auto inside = uikf::area (rowHolder);
-        for (auto* row : rows) row->setBounds (inside.removeFromTop (theme::px (rowHeight)));
+        for (auto* row : rows) uikf::place (*row, inside.removeFromTop (theme::px (rowHeight)));
         if (inner)
         {
             r.removeFromLeft (8);
@@ -541,7 +557,7 @@ public:
     theme::Slider swing;
     drumkit::Kit swingBefore;
     kf::ui::View rowHolder;                   // the pads' rows, one under another
-    uikf::JuceChildren rowPart { rowHolder };   // they're JUCE's still
+    uikf::JuceChildren rowPart { rowHolder };   // Kalibre's own (0197 layer 2)
     OwnedArray<PadRow> rows;                  // after it: they go first
     theme::Viewport rowView;                  // Kalibre's own (0197 layer 4)
     Component::SafePointer<AudioProcessorEditor> inner;

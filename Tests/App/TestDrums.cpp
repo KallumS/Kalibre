@@ -367,22 +367,20 @@ TEST ("drums: Random Samples gives each pad a sound of its kind from the Sounds 
         CHECK (d->kit().pads[0].sample.empty());
 
         // A sound from the Sounds tab dropped on the snare's row.
-        std::vector<DragAndDropTarget*> rows;
-        std::function<void (Component&)> findRows = [&] (Component& in)
-        {
-            for (auto* ch : in.getChildren())
-            {
-                if (auto* r = dynamic_cast<DragAndDropTarget*> (ch)) rows.push_back (r);
-                else findRows (*ch);
-            }
-        };
-        findRows (*ed);   // in their scrolling list
+        // The rows are Kalibre's own views (0197), in their scrolling list.
+        std::vector<kf::ui::DropTarget*> rows;
+        theme::Viewport* list = nullptr;
+        std::function<void (Component&)> findList = [&] (Component& in) { for (auto* ch : in.getChildren()) { if (auto* v = uikf::viewIn<theme::Viewport> (ch)) list = v; else findList (*ch); } };
+        findList (*ed);
+        if (list != nullptr && list->getViewedComponent() != nullptr)
+            for (auto* ch : list->getViewedComponent()->children())
+                if (auto* r = dynamic_cast<kf::ui::DropTarget*> (ch)) rows.push_back (r);
         CHECK_EQ (rows.size(), (size_t) 8);
         if (rows.size() < 2) return;
         const auto clap = flatSound ("Dropped", 0.2, 0.3f);
-        DragAndDropTarget::SourceDetails drop (var ("file:" + clap.getFullPathName()), nullptr, {});
-        CHECK (rows[1]->isInterestedInDragSource (drop));
-        rows[1]->itemDropped (drop);
+        kf::ui::DragItem drop { kf::String (("file:" + clap.getFullPathName()).toStdString()), nullptr, {} };
+        CHECK (rows[1]->interestedInDrag (drop));
+        rows[1]->dropped (drop);
         CHECK_EQ (String (d->kit().pads[1].sample), clap.getFullPathName());
         CHECK (d->padSounds (1));
     }

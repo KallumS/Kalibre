@@ -229,11 +229,13 @@ TEST ("clip launcher: its window: eight by eight; a click on a clip, a column's 
         auto cellAt = [&] (int c, int r) { return juce::Point<int> (area.getX() + hw + c * cw + cw / 2, area.getY() + hh + r * rh + rh / 2); };
         auto columnAt = [&] (int c) { return juce::Point<int> (area.getX() + hw + c * cw + cw / 2, area.getY() + hh / 2); };
         auto rowAt = [&] (int r) { return juce::Point<int> (area.getX() + hw / 2, area.getY() + hh + r * rh + rh / 2); };
+        // Its view of Kalibre's own fills the window (0197): the clicks go to it.
+        auto* surface = ed->getNumChildComponents() > 0 ? ed->getChildComponent (0) : ed.get();
         auto click = [&] (juce::Point<int> at, ModifierKeys mods = ModifierKeys (ModifierKeys::leftButtonModifier))
         {
             const MouseEvent e (Desktop::getInstance().getMainMouseSource(), at.toFloat(), mods, MouseInputSource::defaultPressure,
-                                0.0f, 0.0f, 0.0f, 0.0f, ed.get(), ed.get(), Time::getCurrentTime(), at.toFloat(), Time::getCurrentTime(), 1, false);
-            ed->mouseDown (e);
+                                0.0f, 0.0f, 0.0f, 0.0f, surface, surface, Time::getCurrentTime(), at.toFloat(), Time::getCurrentTime(), 1, false);
+            surface->mouseDown (e);
         };
         click (cellAt (1, 1));
         CHECK (p.grid().at (1, 1).on);
