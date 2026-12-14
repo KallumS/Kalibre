@@ -897,7 +897,7 @@ int main (int argc, char** argv)
             c.focusTrack = t;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            if (auto* box = dynamic_cast<ContainerProcessor*> (engine.instance (dev)))
+            if (auto* box = kfOf<ContainerProcessor> (engine.instance (dev)))
             {
                 auto put = [&] (int i, const char* id, const char* name)
                 {
@@ -909,7 +909,7 @@ int main (int argc, char** argv)
                 put (0, "test-gain:0", "Pro-Q 3");
                 put (1, "test-gain:-3", "Saturn 2");
                 put (2, "test-latency:64", "Valhalla Room");
-                auto set = [] (RangedAudioParameter* p, float v) { p->setValueNotifyingHost (p->convertTo0to1 (v)); };
+                auto set = [] (kf::audio::RangedParameter* p, float v) { p->setValueNotifyingHost (p->convertTo0to1 (v)); };
                 set (box->slot (1).low, 2000.0f);
                 set (box->slot (1).high, 9000.0f);
                 set (box->slot (1).gainDb, -2.5f);

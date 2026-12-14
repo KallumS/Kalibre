@@ -27,7 +27,7 @@ PluginRef builtIn (const String& id)
 }
 
 // Runs `seconds` of the signal through the container, a block at a time.
-AudioBuffer<float> run (ContainerProcessor& c, std::function<std::pair<float, float> (int)> signal, double seconds)
+AudioBuffer<float> run (AudioProcessor& c, std::function<std::pair<float, float> (int)> signal, double seconds)
 {
     const int total = (int) (seconds * rate);
     AudioBuffer<float> out (2, total), b (2, block);
@@ -72,12 +72,14 @@ float peakOf (const AudioBuffer<float>& b, int ch, int from)
 }
 
 void set (RangedAudioParameter* p, float value) { p->setValueNotifyingHost (p->convertTo0to1 (value)); }
+void set (kf::audio::RangedParameter* p, float value) { p->setValueNotifyingHost (p->convertTo0to1 (value)); }   // Kalibre's own (stage 6)
 
 struct Rig
 {
     PluginManager plugins;
-    ContainerProcessor c { plugins };
-    Rig() { c.setPlayConfigDetails (2, 2, rate, block); c.prepareToPlay (rate, block); }
+    OwnProcessor held { std::make_unique<ContainerProcessor> (plugins) };   // as the engine holds it (stage 6)
+    ContainerProcessor& c = *kfOf<ContainerProcessor> (&held);
+    Rig() { held.setPlayConfigDetails (2, 2, rate, block); held.prepareToPlay (rate, block); }
     void add (int i, const String& id) { String e; CHECK (c.loadPlugin (i, builtIn (id), e)); }
 };
 } // namespace
@@ -90,18 +92,18 @@ TEST ("container: plug-ins one after another, each with its volume; off and solo
     auto tone = [] (int i) { return std::pair<float, float> { 0.5f * sine (i, 440), 0.5f * sine (i, 440) }; };
     auto db = [] (float a) { return Decibels::gainToDecibels (a / 0.5f); };
 
-    CHECK (std::abs (db (amount (run (r.c, tone, 1.0), 0, 440)) + 12.0f) < 0.2f);   // -6 and -6
+    CHECK (std::abs (db (amount (run (r.held, tone, 1.0), 0, 440)) + 12.0f) < 0.2f);   // -6 and -6
     r.c.slot (1).on->setValueNotifyingHost (0.0f);
-    CHECK (std::abs (db (amount (run (r.c, tone, 1.0), 0, 440)) + 6.0f) < 0.2f);    // the second off
+    CHECK (std::abs (db (amount (run (r.held, tone, 1.0), 0, 440)) + 6.0f) < 0.2f);    // the second off
     r.c.slot (1).on->setValueNotifyingHost (1.0f);
     r.c.slot (0).solo->setValueNotifyingHost (1.0f);
-    CHECK (std::abs (db (amount (run (r.c, tone, 1.0), 0, 440)) + 6.0f) < 0.2f);    // only the first
+    CHECK (std::abs (db (amount (run (r.held, tone, 1.0), 0, 440)) + 6.0f) < 0.2f);    // only the first
     r.c.slot (0).solo->setValueNotifyingHost (0.0f);
     set (r.c.slot (1).gainDb, 6.0f);                                                     // the second's own volume back up
-    CHECK (std::abs (db (amount (run (r.c, tone, 1.0), 0, 440)) + 6.0f) < 0.2f);
+    CHECK (std::abs (db (amount (run (r.held, tone, 1.0), 0, 440)) + 6.0f) < 0.2f);
     // Panned left: the right side is silent.
     set (r.c.slot (1).pan, -1.0f);
-    const auto panned = run (r.c, tone, 1.0);
+    const auto panned = run (r.held, tone, 1.0);
     CHECK (amount (panned, 1, 440) < 0.001f);
     CHECK (amount (panned, 0, 440) > 0.2f);
 }
@@ -113,7 +115,7 @@ TEST ("container: a plug-in on a band changes only that band; what it doesn't to
     set (r.c.slot (0).low, 500.0f);
     set (r.c.slot (0).high, 8000.0f);
     auto two = [] (int i) { const float v = 0.4f * sine (i, 100) + 0.4f * sine (i, 2000); return std::pair<float, float> { v, v }; };
-    const auto out = run (r.c, two, 1.5);
+    const auto out = run (r.held, two, 1.5);
     CHECK (amount (out, 0, 100) > 0.38f);    // below the band: kept
     CHECK (amount (out, 0, 2000) < 0.02f);   // in the band: gone
 
@@ -127,7 +129,7 @@ TEST ("container: a plug-in on a band changes only that band; what it doesn't to
     CHECK_EQ (t.c.getLatencySamples(), 100);
     for (double f : { 80.0, 300.0, 1000.0, 3000.0, 9000.0 })
     {
-        const auto through = run (t.c, [f] (int i) { const float v = 0.5f * sine (i, f); return std::pair<float, float> { v, v }; }, 1.0);
+        const auto through = run (t.held, [f] (int i) { const float v = 0.5f * sine (i, f); return std::pair<float, float> { v, v }; }, 1.0);
         CHECK (std::abs (Decibels::gainToDecibels (amount (through, 0, f) / 0.5f)) < 0.1f);
     }
     Random random (7);
@@ -136,7 +138,7 @@ TEST ("container: a plug-in on a band changes only that band; what it doesn't to
     float worst = 0;
     // Switched off it still holds the sound back as long, so the track stays lined up.
     t.c.slot (0).on->setValueNotifyingHost (0.0f);
-    const auto off = run (t.c, [&noise] (int i) { return std::pair<float, float> { noise[(size_t) i], noise[(size_t) i] }; }, 1.0);
+    const auto off = run (t.held, [&noise] (int i) { return std::pair<float, float> { noise[(size_t) i], noise[(size_t) i] }; }, 1.0);
     worst = 0;
     for (int i = 100; i < (int) rate; ++i) worst = jmax (worst, std::abs (off.getSample (0, i) - noise[(size_t) (i - 100)]));
     CHECK (worst < 1.0e-6f);
@@ -150,7 +152,7 @@ TEST ("container: on the mid it changes only the middle; on the sides only the s
         Rig r;
         r.add (0, "test-gain:-100");
         r.c.slot (0).width->setValueNotifyingHost (r.c.slot (0).width->convertTo0to1 (2.0f));   // Side
-        const auto out = run (r.c, leftOnly, 1.0);
+        const auto out = run (r.held, leftOnly, 1.0);
         // The sides gone, the middle left: a quarter on each side, alike.
         CHECK (std::abs (amount (out, 0, 440) - 0.25f) < 0.01f);
         CHECK (std::abs (amount (out, 1, 440) - 0.25f) < 0.01f);
@@ -159,7 +161,7 @@ TEST ("container: on the mid it changes only the middle; on the sides only the s
         Rig r;
         r.add (0, "test-gain:-100");
         r.c.slot (0).width->setValueNotifyingHost (r.c.slot (0).width->convertTo0to1 (1.0f));   // Mid
-        const auto out = run (r.c, leftOnly, 1.0);
+        const auto out = run (r.held, leftOnly, 1.0);
         // The middle gone, the sides left: a quarter each, opposite.
         CHECK (std::abs (amount (out, 0, 440) - 0.25f) < 0.01f);
         CHECK (std::abs (amount (out, 1, 440) - 0.25f) < 0.01f);
@@ -173,10 +175,10 @@ TEST ("container: Match Loudness brings what goes out to the short-term loudness
     r.add (0, "test-gain:-10");
     Random random (3);
     auto noise = [&random] (int) { const float v = 0.2f * (random.nextFloat() - 0.5f); return std::pair<float, float> { v, v }; };
-    const auto plain = run (r.c, noise, 2.0);
+    const auto plain = run (r.held, noise, 2.0);
     const float quiet = peakOf (plain, 0, 48000);
     r.c.matchLoudness->setValueNotifyingHost (1.0f);
-    const auto matched = run (r.c, noise, 8.0);
+    const auto matched = run (r.held, noise, 8.0);
     CHECK (std::abs (r.c.appliedGainDb.load() - 10.0f) < 1.0f);
     CHECK (peakOf (matched, 0, (int) (rate * 7)) > quiet * 2.5f);
 }
@@ -191,10 +193,10 @@ TEST ("container: its plug-ins and settings come back from its state")
     r.c.slot (1).width->setValueNotifyingHost (r.c.slot (1).width->convertTo0to1 (1.0f));
     r.c.matchLoudness->setValueNotifyingHost (1.0f);
     MemoryBlock state;
-    r.c.getStateInformation (state);
+    r.held.getStateInformation (state);
 
     Rig back;
-    back.c.setStateInformation (state.getData(), (int) state.getSize());
+    back.held.setStateInformation (state.getData(), (int) state.getSize());
     CHECK_EQ (back.c.firstEmpty(), 2);
     CHECK_EQ (String (back.c.slot (1).ref.identifier), String ("test-latency:50"));
     CHECK (std::abs (back.c.slot (1).low->get() - 250.0f) < 1.0f);
@@ -217,7 +219,7 @@ TEST ("container: a plug-in at 0 dB leaves the sound exactly as it was; its pan 
     r.add (0, "test-gain:0");
     r.add (1, "test-gain:0");
     auto noise = [] (int i) { const float v = (float) ((i * 7919) % 2001 - 1000) / 1024.0f; return std::pair<float, float> { v, -v * 0.5f }; };
-    const auto out = run (r.c, noise, 0.5);
+    const auto out = run (r.held, noise, 0.5);
     float worst = 0;
     for (int i = 0; i < out.getNumSamples(); ++i)
     {
@@ -228,7 +230,7 @@ TEST ("container: a plug-in at 0 dB leaves the sound exactly as it was; its pan 
     // Fully left: +3 dB on the left, nothing on the right.
     set (r.c.slot (1).pan, -1.0f);
     auto tone = [] (int i) { return std::pair<float, float> { 0.5f * sine (i, 440), 0.5f * sine (i, 440) }; };
-    const auto panned = run (r.c, tone, 1.0);
+    const auto panned = run (r.held, tone, 1.0);
     CHECK (std::abs (Decibels::gainToDecibels (amount (panned, 0, 440) / 0.5f) - 3.0103f) < 0.05f);
     CHECK (amount (panned, 1, 440) < 1.0e-6f);
 }
@@ -241,7 +243,7 @@ TEST ("container: on Mono the plug-in hears both sides as one and sends one back
         Rig r;
         r.add (0, "test-gain:0");
         r.c.slot (0).mono->setValueNotifyingHost (1.0f);
-        const auto out = run (r.c, leftOnly, 1.0);
+        const auto out = run (r.held, leftOnly, 1.0);
         CHECK (std::abs (amount (out, 0, 440) - 0.25f) < 0.01f);
         CHECK (std::abs (amount (out, 1, 440) - 0.25f) < 0.01f);
         CHECK (out.getSample (0, 12000) * out.getSample (1, 12000) >= 0.0f);
@@ -251,7 +253,7 @@ TEST ("container: on Mono the plug-in hears both sides as one and sends one back
         Rig r;
         r.add (0, "test-gain:-100");
         r.c.slot (0).mono->setValueNotifyingHost (1.0f);
-        const auto out = run (r.c, leftOnly, 1.0);
+        const auto out = run (r.held, leftOnly, 1.0);
         CHECK (amount (out, 0, 440) < 0.001f);
         CHECK (amount (out, 1, 440) < 0.001f);
     }
@@ -278,7 +280,7 @@ TEST ("container: on Mono the plug-in hears both sides as one and sends one back
 TEST ("container: it takes the size of the plug-in shown, when one is added and when another is chosen by its name, so the rack fits it whole (0118)")
 {
     Rig r;
-    editors::Owned editor (editors::open (r.c));
+    editors::Owned editor (editors::open (r.held));   // as the engine holds it (stage 6)
     CHECK (editor != nullptr);
     if (! editor) return;
     String e;

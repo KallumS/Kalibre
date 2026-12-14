@@ -1179,3 +1179,30 @@ TEST ("stage 6 (0199, layer 3): the Multiband and Stereo Split are processors of
         CHECK_EQ (fnv (text), w.seen);
     }
 }
+
+#include "ContainerProcessor.h"
+
+TEST ("stage 6 (0199, layer 3): the Container is a processor of Kalibre's own, seen from outside as before: knobs, words, saved settings")
+{
+    using namespace kal;
+    PluginManager plugins;
+    auto p = makeBuiltIn (containerRef(), plugins);
+    CHECK (p != nullptr);
+    if (p == nullptr) return;
+    CHECK (kfOf<ContainerProcessor> (p.get()) != nullptr);
+    juce::PluginDescription d;
+    p->fillInPluginDescription (d);
+    CHECK_EQ (d.name, juce::String ("Container"));
+    CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
+    CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
+    CHECK_EQ (d.fileOrIdentifier, juce::String ("container"));
+    CHECK_EQ (d.category, juce::String ("Effect"));
+    CHECK (! d.isInstrument);
+    CHECK_EQ (d.numInputChannels, 2);
+    CHECK_EQ (d.numOutputChannels, 2);
+    CHECK (! p->acceptsMidi());
+    CHECK (p->hasEditor());
+    const auto text = seenFromOutside (*p);
+    if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("container.txt").replaceWithText (text);
+    CHECK_EQ (fnv (text), (juce::uint64) 6035844449607423563ull);   // recorded from JUCE's
+}

@@ -1,4 +1,5 @@
 #include "ContainerProcessor.h"
+#include "OwnProcessor.h"
 #include "Base64.h"
 #include "OwnTypes.h"
 #include "XmlElement.h"
@@ -39,53 +40,57 @@ namespace
 {
 String hz (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : String (roundToInt (f)) + " Hz"; }
 
-NormalisableRange<float> hzRange()
+kf::audio::Range<float> hzRange()
 {
-    NormalisableRange<float> r (20.0f, 20000.0f);
+    kf::audio::Range<float> r (20.0f, 20000.0f);
     r.setSkewForCentre (632.0f);   // the middle of the knob is the middle of the spectrum, in octaves
     return r;
 }
 } // namespace
 
+AudioProcessorEditor* makeContainerEditor (OwnProcessor&, ContainerProcessor&);   // below
+
 ContainerProcessor::ContainerProcessor (PluginManager& pm)
-    : AudioPluginInstance (BusesProperties().withInput ("Input", AudioChannelSet::stereo(), true)
-                                            .withOutput ("Output", AudioChannelSet::stereo(), true)),
-      plugins (pm)
+    : plugins (pm)
 {
-    auto match = std::make_unique<AudioParameterBool> (ParameterID { "match", 1 }, "Match Loudness", false);
+    // Its panel, by kind (OwnProcessor asks for it), once.
+    static const bool panel = (OwnProcessor::setPanel<ContainerProcessor> ([] (OwnProcessor& held, ContainerProcessor& p) { return makeContainerEditor (held, p); }), true);
+    (void) panel;
+    using namespace kf::audio;
+    auto match = std::make_unique<ParameterBool> ("match", 1, "Match Loudness", false);
     matchLoudness = match.get();
-    addHostedParameter (std::move (match));
+    addParameter (std::move (match));
     for (int i = 0; i < slotCount; ++i)
     {
         auto& s = slots[(size_t) i];
         const String n (i + 1), id ("s" + n + "_");
-        auto on = std::make_unique<AudioParameterBool> (ParameterID { id + "on", 1 }, n + " On", true);
-        auto solo = std::make_unique<AudioParameterBool> (ParameterID { id + "solo", 1 }, n + " Solo", false);
-        auto width = std::make_unique<AudioParameterChoice> (ParameterID { id + "width", 1 }, n + " Stereo, Mid or Side",
-                                                             StringArray { "Stereo", "Mid", "Side" }, 0);
-        auto low = std::make_unique<AudioParameterFloat> (ParameterID { id + "low", 1 }, n + " Band Low", hzRange(), 20.0f,
-                                                          AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return hz (v); }));
-        auto high = std::make_unique<AudioParameterFloat> (ParameterID { id + "high", 1 }, n + " Band High", hzRange(), 20000.0f,
-                                                           AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return hz (v); }));
-        auto gain = std::make_unique<AudioParameterFloat> (ParameterID { id + "gain", 1 }, n + " Volume", NormalisableRange<float> (-60.0f, 12.0f, 0.1f, 2.5f), 0.0f,
-                                                           AudioParameterFloatAttributes().withLabel ("dB"));
-        auto pan = std::make_unique<AudioParameterFloat> (ParameterID { id + "pan", 1 }, n + " Pan", NormalisableRange<float> (-1.0f, 1.0f, 0.01f), 0.0f);
+        auto hzText = [] (float v, int) { return own (hz (v)); };
+        ParameterAttributes db;
+        db.label = "dB";
+        auto on = std::make_unique<ParameterBool> (own (id + "on"), 1, own (n + " On"), true);
+        auto solo = std::make_unique<ParameterBool> (own (id + "solo"), 1, own (n + " Solo"), false);
+        auto width = std::make_unique<ParameterChoice> (own (id + "width"), 1, own (n + " Stereo, Mid or Side"),
+                                                        std::vector<kf::String> { "Stereo", "Mid", "Side" }, 0);
+        auto low = std::make_unique<ParameterFloat> (own (id + "low"), 1, own (n + " Band Low"), hzRange(), 20.0f, ParameterAttributes {}, hzText);
+        auto high = std::make_unique<ParameterFloat> (own (id + "high"), 1, own (n + " Band High"), hzRange(), 20000.0f, ParameterAttributes {}, hzText);
+        auto gain = std::make_unique<ParameterFloat> (own (id + "gain"), 1, own (n + " Volume"), kf::audio::Range<float> (-60.0f, 12.0f, 0.1f, 2.5f), 0.0f, db);
+        auto pan = std::make_unique<ParameterFloat> (own (id + "pan"), 1, own (n + " Pan"), kf::audio::Range<float> (-1.0f, 1.0f, 0.01f), 0.0f);
         s.on = on.get(); s.solo = solo.get(); s.width = width.get(); s.low = low.get(); s.high = high.get(); s.gainDb = gain.get(); s.pan = pan.get();
-        addHostedParameter (std::move (on));
-        addHostedParameter (std::move (solo));
-        addHostedParameter (std::move (width));
-        addHostedParameter (std::move (low));
-        addHostedParameter (std::move (high));
-        addHostedParameter (std::move (gain));
-        addHostedParameter (std::move (pan));
+        addParameter (std::move (on));
+        addParameter (std::move (solo));
+        addParameter (std::move (width));
+        addParameter (std::move (low));
+        addParameter (std::move (high));
+        addParameter (std::move (gain));
+        addParameter (std::move (pan));
     }
     // Mono (0118) last, after every parameter there was before it.
     for (int i = 0; i < slotCount; ++i)
     {
         const String n (i + 1);
-        auto mono = std::make_unique<AudioParameterBool> (ParameterID { "s" + n + "_mono", 1 }, n + " Mono", false);
+        auto mono = std::make_unique<kf::audio::ParameterBool> (own ("s" + n + "_mono"), 1, own (n + " Mono"), false);
         slots[(size_t) i].mono = mono.get();
-        addHostedParameter (std::move (mono));
+        addParameter (std::move (mono));
     }
 }
 
@@ -96,15 +101,13 @@ ContainerProcessor::~ContainerProcessor()
             editors::close (s.plugin->getActiveEditor());
 }
 
-void ContainerProcessor::fillInPluginDescription (PluginDescription& d) const
+kf::audio::Processor::Description ContainerProcessor::describe() const
 {
-    d.name = "Container";
-    d.pluginFormatName = "Kalibre";
-    d.manufacturerName = "Kalibre";
-    d.fileOrIdentifier = "container";
+    Description d;
+    d.manufacturer = "Kalibre";
+    d.identifier = "container";
     d.category = "Effect";
-    d.numInputChannels = 2;
-    d.numOutputChannels = 2;
+    return d;
 }
 
 double ContainerProcessor::getTailLengthSeconds() const
@@ -173,9 +176,10 @@ void ContainerProcessor::clearSlot (int i)
     }
     // The places after it move up, so the used ones stay together.
     for (int k = i; k + 1 < slotCount; ++k) moveSlot (k + 1, k);
-    for (auto* p : { (RangedAudioParameter*) slots.back().on, (RangedAudioParameter*) slots.back().solo, (RangedAudioParameter*) slots.back().width,
-                     (RangedAudioParameter*) slots.back().low, (RangedAudioParameter*) slots.back().high, (RangedAudioParameter*) slots.back().gainDb,
-                     (RangedAudioParameter*) slots.back().pan, (RangedAudioParameter*) slots.back().mono })
+    using Ranged = kf::audio::RangedParameter;
+    for (auto* p : { (Ranged*) slots.back().on, (Ranged*) slots.back().solo, (Ranged*) slots.back().width,
+                     (Ranged*) slots.back().low, (Ranged*) slots.back().high, (Ranged*) slots.back().gainDb,
+                     (Ranged*) slots.back().pan, (Ranged*) slots.back().mono })
         p->setValueNotifyingHost (p->getDefaultValue());
     updateLatency();
     if (onSlotsChanged) onSlotsChanged();
@@ -190,7 +194,7 @@ void ContainerProcessor::moveSlot (int from, int to)
     std::swap (a.ref, b.ref);
     std::swap (a.plugin, b.plugin);
     // The settings go with the plug-in; the parameters stay where they are.
-    for (auto [pa, pb] : { std::pair<RangedAudioParameter*, RangedAudioParameter*> { a.on, b.on }, { a.solo, b.solo }, { a.width, b.width },
+    for (auto [pa, pb] : { std::pair<kf::audio::RangedParameter*, kf::audio::RangedParameter*> { a.on, b.on }, { a.solo, b.solo }, { a.width, b.width },
                            { a.low, b.low }, { a.high, b.high }, { a.gainDb, b.gainDb }, { a.pan, b.pan }, { a.mono, b.mono } })
     {
         const float va = pa->getValue(), vb = pb->getValue();
@@ -320,8 +324,10 @@ void ContainerProcessor::processSlot (Slot& s, AudioBuffer<float>& x, int n, boo
     }
 }
 
-void ContainerProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
+void ContainerProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
+    // JUCE's buffer over the very samples (no copy, no allocation): the plug-ins in it are JUCE's still.
+    AudioBuffer<float> buffer (audio.getArrayOfWritePointers(), audio.getNumChannels(), audio.getNumSamples());
     midi.clear();
     const int n = buffer.getNumSamples();
     const ScopedTryLock tl (slotLock);
@@ -351,12 +357,11 @@ void ContainerProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& m
 }
 
 //==============================================================================
-void ContainerProcessor::getStateInformation (MemoryBlock& out)
+std::vector<std::uint8_t> ContainerProcessor::getState() const
 {
     kf::XmlElement xml ("Container");
     for (auto* p : getParameters())
-        if (auto* withId = dynamic_cast<AudioProcessorParameterWithID*> (p))
-            xml.setAttribute (own (withId->paramID), (double) p->getValue());
+        xml.setAttribute (p->getParameterID(), (double) p->getValue());
     for (int i = 0; i < slotCount; ++i)
     {
         const auto& s = slots[(size_t) i];
@@ -375,12 +380,13 @@ void ContainerProcessor::getStateInformation (MemoryBlock& out)
             e->setAttribute ("state", kf::base64::blockToText (state.getData(), state.getSize()));
         }
     }
-    keepState (out, kf::xml::toBinary (xml));
+    const auto bytes = kf::xml::toBinary (xml);
+    return { bytes.begin(), bytes.end() };
 }
 
-void ContainerProcessor::setStateInformation (const void* data, int size)
+void ContainerProcessor::setState (const std::uint8_t* data, std::size_t size)
 {
-    auto xml = kf::xml::fromBinary (data, sizeOf (size));
+    auto xml = kf::xml::fromBinary (data, size);
     if (! xml || ! xml->hasTagName ("Container")) return;
     for (auto* e : xml->getChildWithTagNameIterator ("Slot"))
     {
@@ -406,9 +412,8 @@ void ContainerProcessor::setStateInformation (const void* data, int size)
         }
     }
     for (auto* p : getParameters())
-        if (auto* withId = dynamic_cast<AudioProcessorParameterWithID*> (p))
-            if (xml->hasAttribute (own (withId->paramID)))
-                p->setValueNotifyingHost ((float) xml->getDoubleAttribute (own (withId->paramID)));
+        if (xml->hasAttribute (p->getParameterID()))
+            p->setValueNotifyingHost ((float) xml->getDoubleAttribute (p->getParameterID()));
     updateLatency();
     if (onSlotsChanged) onSlotsChanged();
 }
@@ -422,15 +427,16 @@ namespace
 class SlotRow : public kf::ui::View
 {
 public:
-    SlotRow (ContainerProcessor& p, int index, std::function<void (int)> show) : proc (p), i (index), showWindow (std::move (show))
+    // `held` is the Container as JUCE holds it: the row's buttons and knobs turn its stand-ins.
+    SlotRow (OwnProcessor& held, ContainerProcessor& p, int index, std::function<void (int)> show) : proc (p), i (index), showWindow (std::move (show))
     {
         auto& s = proc.slot (i);
         name.onClick = [this] { if (proc.slot (i).used()) showWindow (i); else choose(); };
         jucePart.add (name);
         if (! s.used()) return;
         for (auto* b : { &on, &solo }) { b->setClickingTogglesState (true); jucePart.add (*b); }
-        attachments.add (new uikf::ButtonAttachment (*s.on, on));
-        attachments.add (new uikf::ButtonAttachment (*s.solo, solo));
+        attachments.add (new uikf::ButtonAttachment (*held.heldOf (*s.on), on));
+        attachments.add (new uikf::ButtonAttachment (*held.heldOf (*s.solo), solo));
         width.onClick = [this]
         {
             kf::ui::Menu m;
@@ -464,10 +470,10 @@ public:
         high.setTitle ("Band High");
         gain.setTitle ("Volume");
         pan.setTitle ("Pan");
-        sliderAttachments.add (new uikf::SliderAttachment (*s.low, low));
-        sliderAttachments.add (new uikf::SliderAttachment (*s.high, high));
-        sliderAttachments.add (new uikf::SliderAttachment (*s.gainDb, gain));
-        sliderAttachments.add (new uikf::SliderAttachment (*s.pan, pan));
+        sliderAttachments.add (new uikf::SliderAttachment (*held.heldOf (*s.low), low));
+        sliderAttachments.add (new uikf::SliderAttachment (*held.heldOf (*s.high), high));
+        sliderAttachments.add (new uikf::SliderAttachment (*held.heldOf (*s.gainDb), gain));
+        sliderAttachments.add (new uikf::SliderAttachment (*held.heldOf (*s.pan), pan));
         low.setDoubleClickReturnValue (true, 20.0);
         high.setDoubleClickReturnValue (true, 20000.0);
         gain.setDoubleClickReturnValue (true, 0.0);
@@ -509,7 +515,7 @@ public:
     {
         auto& s = proc.slot (i);
         if (! s.used()) return;
-        width.setButtonText (s.mono->get() ? String ("Mono") : s.width->getCurrentChoiceName());
+        width.setButtonText (s.mono->get() ? String ("Mono") : toJuce (s.width->getCurrentChoiceName()));
         band = s.hasLowEdge() || s.hasHighEdge() ? hz (s.low->get()) + ui::u8 (" \xe2\x80\x93 ") + hz (s.high->get()) : String ("All");
         low.setTooltip ("The band's low edge: " + hz (s.low->get()) + (s.hasLowEdge() ? String() : String (" (none)")) + ". Double-click for none.");
         high.setTooltip ("The band's high edge: " + hz (s.high->get()) + (s.hasHighEdge() ? String() : String (" (none)")) + ". Double-click for none.");
@@ -581,10 +587,11 @@ public:
 class ContainerEditor : public AudioProcessorEditor, private Timer, private ComponentListener
 {
 public:
-    explicit ContainerEditor (ContainerProcessor& p) : AudioProcessorEditor (p), proc (p)
+    // `held` is the Container as JUCE holds it (OwnProcessor), `p` the Container itself.
+    ContainerEditor (OwnProcessor& held, ContainerProcessor& p) : AudioProcessorEditor (held), proc (p), owner (held)
     {
         match.setClickingTogglesState (true);
-        matchAttachment = std::make_unique<uikf::ButtonAttachment> (*proc.matchLoudness, match);
+        matchAttachment = std::make_unique<uikf::ButtonAttachment> (*held.heldOf (*proc.matchLoudness), match);
         addAndMakeVisible (match.onScreen());
         proc.onSlotsChanged = [sp = SafePointer<ContainerEditor> (this)] { if (sp) sp->rebuild(); };
         setResizable (true, false);
@@ -628,7 +635,7 @@ public:
         rows.clear();
         const int used = proc.firstEmpty();
         for (int i = 0; i < jmin (ContainerProcessor::slotCount, used + 1); ++i)
-            addAndMakeVisible (rows.add (new uikf::Carried<SlotRow> (proc, i, [this] (int k) { show (k); })));
+            addAndMakeVisible (rows.add (new uikf::Carried<SlotRow> (owner, proc, i, [this] (int k) { show (k); })));
         if (shown >= used || ! proc.slot (shown).plugin) shown = -1;
         if (shown < 0) for (int i = 0; i < used; ++i) if (proc.slot (i).plugin) { shown = i; break; }
         show (shown);
@@ -706,6 +713,7 @@ public:
     }
 
     ContainerProcessor& proc;
+    OwnProcessor& owner;
     theme::HouseButton match { "Match Loudness", "Keep what comes out as loud as what goes in: short-term loudness (LUFS-S), K-weighted.", true };
     std::unique_ptr<uikf::ButtonAttachment> matchAttachment;
     OwnedArray<uikf::Carried<SlotRow>> rows;   // Kalibre's own views (0197)
@@ -716,6 +724,6 @@ public:
 };
 } // namespace
 
-AudioProcessorEditor* ContainerProcessor::createEditor() { return new ContainerEditor (*this); }
+AudioProcessorEditor* makeContainerEditor (OwnProcessor& held, ContainerProcessor& p) { return new ContainerEditor (held, p); }
 
 } // namespace kal
