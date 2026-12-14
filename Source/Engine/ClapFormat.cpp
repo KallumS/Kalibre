@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "ClapFormat.h"
 #include "OwnPlugins.h"
 #include "OwnProcessor.h"   // held for JUCE's graph as Kalibre's own devices are (0199 layer 4)
@@ -176,7 +177,7 @@ public:
     bool isBoolean() const override { return isDiscrete() && max - min == 1.0; }
     int getNumSteps() const override
     {
-        return isDiscrete() ? jmax (2, (int) (max - min) + 1) : defaultNumSteps();
+        return isDiscrete() ? kf::largest (2, (int) (max - min) + 1) : defaultNumSteps();
     }
     std::vector<kf::String> getAllValueStrings() const override { return {}; }   // as JUCE's hosted parameter gives
     static kf::audio::ParameterAttributes attributesOf (const clap_param_info_t& info)
@@ -186,7 +187,7 @@ public:
         return a;
     }
 
-    float toNormal (double plain) const { return max > min ? (float) jlimit (0.0, 1.0, (plain - min) / (max - min)) : 0.0f; }
+    float toNormal (double plain) const { return max > min ? (float) kf::limit (0.0, 1.0, (plain - min) / (max - min)) : 0.0f; }
     double toPlain (float n) const { return min + (double) n * (max - min); }
 
     ClapInstance& owner;
@@ -251,7 +252,7 @@ public:
             clap_audio_port_info_t info {};
             if (audioPorts->get (plugin, 1, true, &info) && info.channel_count > 0)
             {
-                sidechainPortChannels = (int) jmin (2u, info.channel_count);
+                sidechainPortChannels = (int) kf::smallest (2u, info.channel_count);
                 busLayout.moreInputs.push_back ({ "Sidechain", sidechainPortChannels, false });
             }
         }
@@ -310,7 +311,7 @@ public:
     bool isMidiEffect() const override { return description.category == "Note Effect"; }
     double getTailLengthSeconds() const override
     {
-        return (tail && plugin && active) ? (double) tail->get (plugin) / jmax (1.0, getSampleRate()) : 0.0;
+        return (tail && plugin && active) ? (double) tail->get (plugin) / kf::largest (1.0, getSampleRate()) : 0.0;
     }
     bool hasWindow() const override
     {
@@ -347,10 +348,10 @@ public:
         lastRate = sampleRate;
         lastBlock = blockSize;
         setRateAndBlockSize (sampleRate, blockSize);
-        active = plugin->activate (plugin, sampleRate, 1, (uint32_t) jmax (1, blockSize));
-        scratchIn.setSize (2, jmax (1, blockSize));
-        scratchSide.setSize (2, jmax (1, blockSize));
-        scratchOut.setSize (2, jmax (1, blockSize));
+        active = plugin->activate (plugin, sampleRate, 1, (uint32_t) kf::largest (1, blockSize));
+        scratchIn.setSize (2, kf::largest (1, blockSize));
+        scratchSide.setSize (2, kf::largest (1, blockSize));
+        scratchOut.setSize (2, kf::largest (1, blockSize));
         if (latency && active) setLatencySamples ((int) latency->get (plugin));
     }
 
@@ -417,7 +418,7 @@ public:
         for (const auto m : midi)
         {
             const MidiMessage msg (m.data, m.numBytes, m.samplePosition);
-            const auto time = (uint32_t) jlimit (0, frames - 1, m.samplePosition);
+            const auto time = (uint32_t) kf::limit (0, frames - 1, m.samplePosition);
             if (prefersClapNotes && (msg.isNoteOn() || msg.isNoteOff()))
             {
                 clap_event_note_t e {};
@@ -444,7 +445,7 @@ public:
         // Audio: the input is copied, since a plug-in may not expect to work in place.
         const int inChannels = totalChannels (true), outChannels = totalChannels (false);
         for (int c = 0; c < 2; ++c)
-            scratchIn.copyFrom (c, 0, buffer.getReadPointer (jmin (c, jmax (0, buffer.getNumChannels() - 1))), frames);
+            scratchIn.copyFrom (c, 0, buffer.getReadPointer (kf::smallest (c, kf::largest (0, buffer.getNumChannels() - 1))), frames);
         float* inPtrs[2] { scratchIn.getWritePointer (0), scratchIn.getWritePointer (1) };
         float* outPtrs[2] { scratchOut.getWritePointer (0), scratchOut.getWritePointer (1) };
         clap_audio_buffer_t ins[2] {}, out {};
@@ -487,7 +488,7 @@ public:
             buffer.clear();
         else if (outChannels > 0)
             for (int c = 0; c < buffer.getNumChannels(); ++c)
-                buffer.copyFrom (c, 0, scratchOut.getReadPointer (jmin (c, 1)), frames);
+                buffer.copyFrom (c, 0, scratchOut.getReadPointer (kf::smallest (c, 1)), frames);
 
         midi.clear();
         for (uint32_t i = 0; i < outEvents.size(); ++i)
@@ -504,7 +505,7 @@ public:
             case CLAP_EVENT_NOTE_OFF:
             {
                 auto* e = reinterpret_cast<const clap_event_note_t*> (h);
-                const int ch = jlimit (1, 16, e->channel + 1);
+                const int ch = kf::limit (1, 16, e->channel + 1);
                 const auto msg = h->type == CLAP_EVENT_NOTE_ON ? MidiMessage::noteOn (ch, e->key, (float) e->velocity)
                                                                : MidiMessage::noteOff (ch, e->key, (float) e->velocity);
                 midi.addEvent (msg.getRawData(), msg.getRawDataSize(), (int) h->time);
@@ -604,7 +605,7 @@ public:
         {
             auto* str = static_cast<Stream*> (st->ctx);
             const auto left = str->block->getSize() - str->read;
-            const auto n = (size_t) jmin<uint64_t> (size, left);
+            const auto n = (size_t) kf::smallest<uint64_t> (size, left);
             std::memcpy (buffer, static_cast<const char*> (str->block->getData()) + str->read, n);
             str->read += n;
             return (int64_t) n;
@@ -707,7 +708,7 @@ public:
         static const clap_host_log_t log { [] (const clap_host_t*, clap_log_severity, const char* msg)
         {
             DBG ("CLAP: " << msg);
-            ignoreUnused (msg);
+            kf::ignoreUnused (msg);
         } };
         static const clap_host_thread_check_t threadCheck {
             [] (const clap_host_t*) { return kf::messages::isThisTheMessageThread(); },
@@ -779,7 +780,7 @@ public:
     {
         *id = nextTimer++;
         auto t = std::make_unique<PluginTimer> (*this, *id);
-        t->startTimer ((int) jmax (1u, period));
+        t->startTimer ((int) kf::largest (1u, period));
         timerObjects[*id] = std::move (t);
         return true;
     }
@@ -846,7 +847,7 @@ ClapParameter::ClapParameter (ClapInstance& o, const clap_param_info_t& info, do
 
 void ClapParameter::setValue (float v)
 {
-    normalised = jlimit (0.0f, 1.0f, v);
+    normalised = kf::limit (0.0f, 1.0f, v);
     owner.queueParameter (id, toPlain (normalised));
 }
 
@@ -870,8 +871,8 @@ public:
        #endif
         uint32_t gw = 400, gh = 300;
         owner.gui->get_size (owner.plugin, &gw, &gh);
-        w = jmax (1, (int) gw);
-        h = jmax (1, (int) gh);
+        w = kf::largest (1, (int) gw);
+        h = kf::largest (1, (int) gh);
         canResize = owner.gui->can_resize (owner.plugin);
         owner.view = this;
         area().onMade = [this] { attach(); };
@@ -896,14 +897,14 @@ public:
     void allowed (int& width, int& height) override
     {
         if (! canResize) { width = w; height = h; return; }
-        auto aw = (uint32_t) jmax (1, width), ah = (uint32_t) jmax (1, height);
+        auto aw = (uint32_t) kf::largest (1, width), ah = (uint32_t) kf::largest (1, height);
         if (owner.gui->adjust_size (owner.plugin, &aw, &ah)) { width = (int) aw; height = (int) ah; }
     }
     void resize (int width, int height) override
     {
         if (! created || inResize || ! canResize) return;
-        w = jmax (1, width);
-        h = jmax (1, height);
+        w = kf::largest (1, width);
+        h = kf::largest (1, height);
         if (! attached) return;
         auto aw = (uint32_t) w, ah = (uint32_t) h;
         owner.gui->adjust_size (owner.plugin, &aw, &ah);
@@ -912,8 +913,8 @@ public:
         if ((int) aw != w || (int) ah != h)
         {
             const ScopedValueSetter<bool> svs (inResize, true);
-            w = jmax (1, (int) aw);
-            h = jmax (1, (int) ah);
+            w = kf::largest (1, (int) aw);
+            h = kf::largest (1, (int) ah);
             if (onResized) onResized (w, h);
         }
     }
@@ -922,8 +923,8 @@ public:
     void pluginResize (uint32_t pw, uint32_t ph)
     {
         const ScopedValueSetter<bool> svs (inResize, true);
-        w = jmax (1, (int) pw);
-        h = jmax (1, (int) ph);
+        w = kf::largest (1, (int) pw);
+        h = kf::largest (1, (int) ph);
         if (onResized) onResized (w, h);
     }
 

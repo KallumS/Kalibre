@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "Controller.h"
 #include "OwnTypes.h"
 #include "PluginApart.h"
@@ -145,9 +146,9 @@ Controller::Controller (Engine& e) : engine (e)
     const auto editing = JSON::parse (editingFile().loadFileAsString());
     if (auto* o = editing.getDynamicObject())
     {
-        if (o->hasProperty ("transientSensitivity")) transientSensitivity = jlimit (0.0, 1.0, (double) o->getProperty ("transientSensitivity"));
+        if (o->hasProperty ("transientSensitivity")) transientSensitivity = kf::limit (0.0, 1.0, (double) o->getProperty ("transientSensitivity"));
         if (o->hasProperty ("activityLog")) keepActivityLog = (bool) o->getProperty ("activityLog");
-        if (o->hasProperty ("noteColours")) noteColours = (NoteColours) jlimit (0, 2, (int) o->getProperty ("noteColours"));
+        if (o->hasProperty ("noteColours")) noteColours = (NoteColours) kf::limit (0, 2, (int) o->getProperty ("noteColours"));
         if (o->hasProperty ("chordTones")) showChordTones = (bool) o->getProperty ("chordTones");
         if (o->hasProperty ("cc1AsDynamics")) cc1AsDynamics = (bool) o->getProperty ("cc1AsDynamics");
         if (o->hasProperty ("cleanMusicXml")) cleanMusicXml = (bool) o->getProperty ("cleanMusicXml");
@@ -759,7 +760,7 @@ void Controller::scanPlugins (std::vector<std::pair<kf::String, kf::String>> fil
     auto progress = [this] (float p, const kf::String& what)
     {
         if (p >= 1.0f) say ("Scan finished: " + what + ".", what.contains ("Turned off") || what.contains ("couldn't"));
-        else say ("Scanning plug-ins, " + kf::String (roundToInt (p * 100)) + "%: " + what);
+        else say ("Scanning plug-ins, " + kf::String (kf::roundToInt (p * 100)) + "%: " + what);
     };
     if (files.empty()) { pm.scan (progress); return; }
     pm.rescan (files, progress);
@@ -1278,7 +1279,7 @@ juce::File Controller::editingFile() const
 
 void Controller::setTransientSensitivity (double s)
 {
-    transientSensitivity = jlimit (0.0, 1.0, s);
+    transientSensitivity = kf::limit (0.0, 1.0, s);
     storeEditingChoices();
 }
 
@@ -1740,13 +1741,13 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
     // How far it's got, said as it goes (the UAT): over every file, for stems.
     int files = 1, file = 0;
     if (stems)
-        files = jmax (1, (int) std::count_if (project.tracks.begin(), project.tracks.end(), [this] (const Track& t)
+        files = kf::largest (1, (int) std::count_if (project.tracks.begin(), project.tracks.end(), [this] (const Track& t)
         {
             return ! (t.isFolder() && ! project.childrenOf (t.id).empty());
         }));
     auto progress = [this, &file, files] (float p)
     {
-        if (onExportProgress) onExportProgress (((float) file + jlimit (0.0f, 1.0f, p)) / (float) files);
+        if (onExportProgress) onExportProgress (((float) file + kf::limit (0.0f, 1.0f, p)) / (float) files);
         return true;
     };
     if (! stems)
@@ -2102,13 +2103,13 @@ void Controller::clipIntoLauncher (ClipLauncherProcessor& launcher, Id clipId, i
     {
         double peak = 1.0;
         ok = engine.renderClips (project, owner->id, { clipId }, clip->start, clip->end(), projectFolder(), out, peak, error);
-        if (ok && peak > 0.0) gainDb = jlimit (-36.0, 12.0, 20.0 * std::log10 (peak));
+        if (ok && peak > 0.0) gainDb = kf::limit (-36.0, 12.0, 20.0 * std::log10 (peak));
     }
     if (! ok) { say (name + " couldn't be put in the Clip Launcher. " + error, true); return; }
     launcher::Slot slot;
     slot.name = name.toStdString();
     slot.file = out.getFullPathName().toStdString();
-    slot.beats = jmax (0.25, (double) clip->length / (double) PPQ);
+    slot.beats = kf::largest (0.25, (double) clip->length / (double) PPQ);
     slot.gainDb = gainDb;
     slot.on = launcher.grid().at (column, row).on;
     auto g = launcher.grid();
@@ -2155,7 +2156,7 @@ void Controller::bounceInPlace (const std::set<Id>& chosen)
                     for (int ch = 0; ch < b.getNumChannels(); ++ch) loud |= std::abs (b.getSample (ch, i)) > 1.0e-4f;
                     if (loud) { last = i + 1; break; }
                 }
-                seconds = jmax (seconds, (double) last / rate);
+                seconds = kf::largest (seconds, (double) last / rate);
             }
         }
         made.push_back ({ tid, from, seconds, out.getFullPathName().toStdString(), t->name + " Bounce", rate });
@@ -2738,7 +2739,7 @@ void Controller::addBuiltIn (Id track, const PluginRef& ref, DeviceRole role)
 
 void Controller::setSplitterOutputs (Id device, int count)
 {
-    count = jlimit (1, NoteSplit::maxOutputs, count);
+    count = kf::limit (1, NoteSplit::maxOutputs, count);
     apply ("Note Splitter Outputs", [&] (Project& p) { if (auto* d = p.device (device)) d->midiTo.resize ((size_t) count, 0); });
 }
 
@@ -3046,7 +3047,7 @@ void Controller::modulateLastTouched (ModKind kind)
         static const char* names[] { "LFO", "ADSR", "ADR", "Follower", "Wavetable" };
         m.name = names[(int) kind];
         if (kind == ModKind::Wavetable)
-            for (int i = 0; i < 64; ++i) m.table.push_back ((float) std::sin (i / 64.0 * MathConstants<double>::twoPi));
+            for (int i = 0; i < 64; ++i) m.table.push_back ((float) std::sin (i / 64.0 * kf::twoPi<double>));
         m.targets.push_back ({ lt.device, lt.param, 0.25, lt.name.toStdString() });
         t->modulators.push_back (m);
     });
@@ -3074,7 +3075,7 @@ Modulator* findModulator (Project& p, Id track, Id mod)
 void giveTable (Modulator& m)
 {
     if (m.kind == ModKind::Wavetable && m.table.empty())
-        for (int i = 0; i < 64; ++i) m.table.push_back ((float) std::sin (i / 64.0 * MathConstants<double>::twoPi));
+        for (int i = 0; i < 64; ++i) m.table.push_back ((float) std::sin (i / 64.0 * kf::twoPi<double>));
 }
 } // namespace
 
@@ -3106,7 +3107,7 @@ Id Controller::addModulator (Id track, ModKind kind)
 
 namespace
 {
-std::uint32_t newRoll() { return (std::uint32_t) Random::getSystemRandom().nextInt (0x7fffffff) + 1u; }
+std::uint32_t newRoll() { return (std::uint32_t) kf::Random::system().nextInt (0x7fffffff) + 1u; }
 } // namespace
 
 Id Controller::addRandomModulator (Id track)

@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "SplitProcessor.h"
 #include "OwnProcessor.h"
 #include "PluginWindow.h"
@@ -76,13 +77,13 @@ void SplitProcessor::updateLatency()
         p.latency = 0;
         for (auto& s : p.slots) if (s.plugin) p.latency += s.plugin->getLatencySamples();
     }
-    for (int i : partsInUse()) most = jmax (most, partsArray[(size_t) i].latency);
+    for (int i : partsInUse()) most = kf::largest (most, partsArray[(size_t) i].latency);
     const int total = splitLatency() + most;
     {
         const ScopedLock sl (lock);
         for (auto& p : partsArray)
         {
-            p.held.setSize (2, jmax (1, most + block + 1));
+            p.held.setSize (2, kf::largest (1, most + block + 1));
             p.held.clear();
             p.heldAt = 0;
         }
@@ -210,7 +211,7 @@ void SplitProcessor::reset()
 double SplitProcessor::getTailLengthSeconds() const
 {
     double tail = 0;
-    for (auto& p : partsArray) for (auto& s : p.slots) if (s.plugin) tail = jmax (tail, s.plugin->getTailLengthSeconds());
+    for (auto& p : partsArray) for (auto& s : p.slots) if (s.plugin) tail = kf::largest (tail, s.plugin->getTailLengthSeconds());
     return tail;
 }
 
@@ -264,7 +265,7 @@ void SplitProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
     dryAt = (dryAt + n) % drySize;
 
     // Each part through its plug-ins (On), held back to the slowest part, at its volume; summed at 64 bits (0081).
-    const int most = jmax (0, latency - splitLatency());
+    const int most = kf::largest (0, latency - splitLatency());
     for (int ch = 0; ch < 2; ++ch) FloatVectorOperations::clear (buffer.getWritePointer (ch), n);
     for (int index : inUse)
     {
@@ -280,7 +281,7 @@ void SplitProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
                 }
         const float g = (anySolo && ! p.solo->get()) ? 0.0f : Decibels::decibelsToGain (p.gainDb->get(), -60.0f);
         const int size = p.held.getNumSamples();
-        const int hold = jlimit (0, size - 1, most - (on ? p.latency : 0));
+        const int hold = kf::limit (0, size - 1, most - (on ? p.latency : 0));
         for (int ch = 0; ch < 2; ++ch)
         {
             auto* in = p.buffer.getReadPointer (ch);
@@ -338,8 +339,8 @@ void SplitProcessor::setState (const std::uint8_t* data, std::size_t size)
             p->setValueNotifyingHost ((float) xml->getDoubleAttribute (p->getParameterID()));
     for (auto* e : xml->getChildWithTagNameIterator ("Slot"))
     {
-        const int b = jlimit (0, maxParts - 1, e->getIntAttribute ("band"));
-        const int i = jlimit (0, perPart - 1, e->getIntAttribute ("index"));
+        const int b = kf::limit (0, maxParts - 1, e->getIntAttribute ("band"));
+        const int i = kf::limit (0, perPart - 1, e->getIntAttribute ("index"));
         PluginRef r;
         r.description = e->getStringAttribute ("ref").toStdString();
         r.format = e->getStringAttribute ("format").toStdString();
@@ -388,7 +389,7 @@ public:
         gain.onValueChange();
         jucePart.add (gain);
         const int used = part.used();
-        for (int i = 0; i < jmin (SplitProcessor::perPart, used + 1); ++i)
+        for (int i = 0; i < kf::smallest (SplitProcessor::perPart, used + 1); ++i)
         {
             const bool filled = part.slots[(size_t) i].used();
             auto* button = slots.add (new theme::HouseButton (filled ? String (part.slots[(size_t) i].ref.name) : ui::u8 ("Add Plug-in\xe2\x80\xa6"),

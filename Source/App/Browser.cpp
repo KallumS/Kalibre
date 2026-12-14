@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "Browser.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -398,7 +399,7 @@ struct Browser::PatchList : public theme::ListBoxModel
 
     Rectangle<int> pillArea (int w, int h) const
     {
-        const int ph = jmin (h - 8, theme::px (20));
+        const int ph = kf::smallest (h - 8, theme::px (20));
         return { w - 8 - pillWidth(), (h - ph) / 2, pillWidth(), ph };
     }
 
@@ -903,7 +904,7 @@ kf::ui::Menu Browser::orderMenu()
     {
         auto& to = forPatches ? lists.patches : lists.plugins;
         to.shuffled = true;
-        to.seed = (std::uint32_t) Random::getSystemRandom().nextInt() | 1u;
+        to.seed = (std::uint32_t) kf::Random::system().nextInt() | 1u;
         orderChanged();
         c.say (forPatches ? "Shuffled: the patches under each heading in a new order." : "Shuffled: the plug-ins under each heading in a new order.");
     });
@@ -1027,7 +1028,7 @@ void Browser::resized()
         int left = room;
         for (size_t i = 0; i < row.size(); ++i)
         {
-            const int w = i + 1 == row.size() ? left : row[i]->idealWidth (theme::smallControl) * room / jmax (1, wanted);
+            const int w = i + 1 == row.size() ? left : row[i]->idealWidth (theme::smallControl) * room / kf::largest (1, wanted);
             row[i]->setBounds (line.removeFromLeft (w));
             line.removeFromLeft (4);
             left -= w;

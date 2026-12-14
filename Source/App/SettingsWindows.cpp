@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "SettingsWindows.h"
 #include "OwnTypes.h"
 
@@ -21,7 +22,7 @@ struct StudioWindow::View : public kf::ui::View
     {
         uikf::place (viewport, uikf::area (*this).reduced (theme::px (8)));
         studio.setSize (viewport.getWidth() - viewport.getScrollBarThickness(),
-                        jmax (viewport.getHeight(), studio.preferredHeight()));
+                        kf::largest (viewport.getHeight(), studio.preferredHeight()));
     }
 
     StudioPanel studio;   // Kalibre's own view (0197)
@@ -38,7 +39,7 @@ StudioWindow::StudioWindow (Controller& c)
 void StudioWindow::showAgents()
 {
     view->resized();
-    view->viewport.setViewPosition (0, jmax (0, studio->agentsTop()));
+    view->viewport.setViewPosition (0, kf::largest (0, studio->agentsTop()));
 }
 
 //==============================================================================

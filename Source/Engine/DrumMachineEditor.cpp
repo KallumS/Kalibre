@@ -1,5 +1,6 @@
 // Kalibre Drums' window (decision 0105): the pads, each with its sound and its
 // row of steps; what's along the top; the chosen pad's plug-in beside them.
+#include "Maths.h"
 #include "OwnProcessor.h"
 #include "DrumMachine.h"
 #include "UiJuce.h"
@@ -124,7 +125,7 @@ public:
         const auto& g8 = k.pattern;
         if (g8.steps <= 0 || i >= (int) g8.lanes.size()) return;
         const float colW = (float) steps.getWidth() / (float) g8.steps;
-        const int perBeat = (int) jmax<Tick> (1, PPQ / jmax<Tick> (1, g8.stepTicks));
+        const int perBeat = (int) kf::largest<Tick> (1, PPQ / kf::largest<Tick> (1, g8.stepTicks));
         const int lit = proc.playingStep.load();
         for (int s = 0; s < g8.steps; ++s)
         {
@@ -151,7 +152,7 @@ public:
     Rectangle<int> stepArea() const
     {
         const int x = theme::px (nameWidth) + 4 + theme::px (sourceWidth) + 4 + 3 * theme::px (smallWidth) + 8;
-        return { x, 2, jmax (0, getWidth() - x), getHeight() - 4 };
+        return { x, 2, kf::largest (0, getWidth() - x), getHeight() - 4 };
     }
 
     // Steps: click to switch one on or off; drag to paint the same along the row;
@@ -161,7 +162,7 @@ public:
         const auto a = stepArea();
         const auto& k = proc.kit();
         if (! a.contains (p) || k.pattern.steps <= 0) return -1;
-        return jlimit (0, k.pattern.steps - 1, (p.x - a.getX()) * k.pattern.steps / jmax (1, a.getWidth()));
+        return kf::limit (0, k.pattern.steps - 1, (p.x - a.getX()) * k.pattern.steps / kf::largest (1, a.getWidth()));
     }
 
     void mouseDown (const kf::ui::Mouse& mouse) override
@@ -459,8 +460,8 @@ public:
     void beat()
     {
         auto k = proc.kit();
-        const int bars = jlimit (1, 16, (int) (drumkit::patternLength (k) / (PPQ * 4)));
-        const int seed = Random::getSystemRandom().nextInt (ideas::maxSeed) + 1;
+        const int bars = kf::limit (1, 16, (int) (drumkit::patternLength (k) / (PPQ * 4)));
+        const int seed = kf::Random::system().nextInt (ideas::maxSeed) + 1;
         const auto idea = ideas::drums (bars, 4, 4, seed);
         if (! idea.error.empty()) { if (DrumMachine::say) DrumMachine::say ("Good Idea's engine failed: " + String (idea.error), true); return; }
         drumkit::patternFrom (k, idea.notes);
@@ -478,7 +479,7 @@ public:
             return;
         }
         auto k = proc.kit();
-        const auto chosen = drumkit::randomSamples (k, *index, (unsigned) Random::getSystemRandom().nextInt (1 << 30) + 1u);
+        const auto chosen = drumkit::randomSamples (k, *index, (unsigned) kf::Random::system().nextInt (1 << 30) + 1u);
         int filled = 0, synths = 0;
         for (size_t i = 0; i < k.pads.size() && i < chosen.size(); ++i)
         {
@@ -530,7 +531,7 @@ public:
         place (dragOut, dragOut.idealWidth (theme::smallControl));
         r.removeFromTop (8);
         const int stepsWidth = proc.kit().pattern.steps * theme::px (22);
-        auto list = r.removeFromLeft (jmin (r.getWidth(), theme::px (nameWidth + sourceWidth + 3 * smallWidth) + 16 + stepsWidth));
+        auto list = r.removeFromLeft (kf::smallest (r.getWidth(), theme::px (nameWidth + sourceWidth + 3 * smallWidth) + 16 + stepsWidth));
         // The pads in a list that scrolls when the panel is shorter than they are (the UAT found the 8th hidden).
         uikf::place (rowView, list);
         const int needed = rows.size() * theme::px (rowHeight);

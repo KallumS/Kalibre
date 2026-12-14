@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "Mixer.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -182,12 +183,12 @@ public:
         auto m = meterArea();
         g.setColour (theme::roll);
         g.fillRect (m);
-        auto level = [] (float peak) { return jlimit (0.0f, 1.0f, (Decibels::gainToDecibels (peak, -60.0f) + 60.0f) / 66.0f); };
+        auto level = [] (float peak) { return kf::limit (0.0f, 1.0f, (Decibels::gainToDecibels (peak, -60.0f) + 60.0f) / 66.0f); };
         for (int ch = 0; ch < 2; ++ch)
         {
             auto bar = m.withWidth (m.getWidth() / 2).translated (ch * m.getWidth() / 2, 0).reduced (1, 0);
             const float v = level (meter[ch]);
-            const auto filled = bar.withTop (bar.getBottom() - roundToInt ((float) bar.getHeight() * v));
+            const auto filled = bar.withTop (bar.getBottom() - kf::roundToInt ((float) bar.getHeight() * v));
             const float db = Decibels::gainToDecibels (meter[ch], -60.0f);
             g.setColour (db > -0.1f ? theme::warn : db > -6.0f ? theme::meterAmber : theme::meterGreen);
             g.fillRect (filled);
@@ -196,7 +197,7 @@ public:
             if (rv > 0.0f)
             {
                 g.setColour (theme::playhead);
-                g.fillRect (bar.getX(), bar.getBottom() - roundToInt ((float) bar.getHeight() * rv), bar.getWidth(), 2);
+                g.fillRect (bar.getX(), bar.getBottom() - kf::roundToInt ((float) bar.getHeight() * rv), bar.getWidth(), 2);
             }
         }
         // The track's plug-ins' share of the processor (decision 0038).
@@ -245,14 +246,14 @@ public:
         auto row = r.removeFromTop (theme::px (24));
         std::vector<theme::HouseButton*> shown;
         for (auto* b : std::initializer_list<theme::HouseButton*> { &mute, &solo, &phase }) if (b->isVisible()) shown.push_back (b);
-        const int bw = (row.getWidth() - 4) / jmax (1, (int) shown.size());
+        const int bw = (row.getWidth() - 4) / kf::largest (1, (int) shown.size());
         for (auto* b : shown) b->setBounds (row.removeFromLeft (bw).reduced (1));
         mono.setBounds (r.removeFromTop (theme::px (22)).reduced (1));
         if (versions.getFirst() && versions.getFirst()->isVisible())
         {
             // Four small squares.
             auto vr = r.removeFromTop (theme::px (22));
-            const int side = jmin (vr.getHeight() - 2, (vr.getWidth() - 3 * 2) / 4);
+            const int side = kf::smallest (vr.getHeight() - 2, (vr.getWidth() - 3 * 2) / 4);
             vr = vr.withSizeKeepingCentre (side * 4 + 3 * 2, side);
             for (auto* b : versions) { b->setBounds (vr.removeFromLeft (side)); vr.removeFromLeft (2); }
         }
@@ -268,7 +269,7 @@ public:
             for (int ch = 0; ch < 2; ++ch)
             {
                 const float p = f->takePeak (ch);
-                meter[ch] = jmax (p, meter[ch] * 0.85f);
+                meter[ch] = kf::largest (p, meter[ch] * 0.85f);
                 if (p > 1.0f) held = 2.0f;
             }
         held *= 0.98f;
@@ -330,7 +331,7 @@ void LoudnessPanel::tick()
         const auto& meter = f->loudnessMeter;
         m = meter.momentary(); s = meter.shortTerm(); i = meter.integrated();
         lra = meter.range(); tp = meter.truePeakDb(); corr = meter.correlation();
-        heldPeak = jmax (heldPeak, (float) tp);
+        heldPeak = kf::largest (heldPeak, (float) tp);
         if (c.engine.isPlaying())
         {
             history.push_back ((float) s);
@@ -376,7 +377,7 @@ void LoudnessPanel::paint (kf::draw::Canvas& canvas)
     g.fillRect (bar.getCentreX(), bar.getY(), 1.0f, bar.getHeight());
     const float cx = bar.getX() + bar.getWidth() * (float) (corr + 1.0) * 0.5f;
     g.setColour (corr < 0 ? theme::warn : theme::control);
-    g.fillRect (Rectangle<float> (jmin (cx, bar.getCentreX()), bar.getY() + 1, std::abs (cx - bar.getCentreX()), bar.getHeight() - 2));
+    g.fillRect (Rectangle<float> (kf::smallest (cx, bar.getCentreX()), bar.getY() + 1, std::abs (cx - bar.getCentreX()), bar.getHeight() - 2));
 
     // The short-term history, against lines at -14 (streaming) and -23 (broadcast).
     r.removeFromTop (theme::px (8));
@@ -384,7 +385,7 @@ void LoudnessPanel::paint (kf::draw::Canvas& canvas)
     if (graph.getHeight() < 30) return;
     g.setColour (theme::roll);
     g.fillRect (graph);
-    auto yOf = [&] (float lufs) { return graph.getBottom() - (jlimit (-40.0f, 0.0f, lufs) + 40.0f) / 40.0f * graph.getHeight(); };
+    auto yOf = [&] (float lufs) { return graph.getBottom() - (kf::limit (-40.0f, 0.0f, lufs) + 40.0f) / 40.0f * graph.getHeight(); };
     g.setFont (theme::font (theme::smallPoints));
     for (float ref : { -14.0f, -23.0f })
     {
@@ -539,7 +540,7 @@ void Mixer::resized()
     uikf::place (loudness, area.removeFromRight (theme::px (220)));
     area.removeFromRight (theme::px (8));
     const int w = theme::px (84);
-    const int h = jmax (theme::px (200), area.getHeight() - viewport.getScrollBarThickness());
+    const int h = kf::largest (theme::px (200), area.getHeight() - viewport.getScrollBarThickness());
     // The master and Cue strips, from the right; the tracks scroll in what's left.
     std::vector<Strip*> pinned;
     for (auto* s : strips) if (s->parent() != &strip) pinned.push_back (s);
@@ -556,7 +557,7 @@ void Mixer::resized()
         s->setBounds (x, 0, w, h);
         x += w + theme::px (4);
     }
-    strip.setSize (jmax (x, viewport.getWidth()), h);
+    strip.setSize (kf::largest (x, viewport.getWidth()), h);
 }
 
 } // namespace kal

@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "AudioFiles.h"
 #include "OwnTypes.h"
 
@@ -162,7 +163,7 @@ std::unique_ptr<kf::audio::Writer> writer (const String& format, const File& f, 
 std::unique_ptr<kf::audio::Writer> floatWav (const File& f, double rate, int channels)
 {
     f.getParentDirectory().createDirectory();
-    return writer ("wav", f, rate, jmax (1, channels), 32, {}, true);
+    return writer ("wav", f, rate, kf::largest (1, channels), 32, {}, true);
 }
 
 bool write (kf::audio::Writer& w, const AudioBuffer<float>& source, int startSample, int numSamples)
@@ -201,11 +202,11 @@ bool convertToFloatWav (const File& source, const File& destination)
         // frames (less with many channels), whole numbers made floats as
         // JUCE's reader makes them.
         const int channels = (int) w->getNumChannels();
-        const int block = jlimit (1, 16384, (1 << 20) / jmax (1, channels));
+        const int block = kf::limit (1, 16384, (1 << 20) / kf::largest (1, channels));
         AudioBuffer<float> buffer (channels, block);
         for (int64 at = 0; at < r->lengthInSamples; at += block)
         {
-            const int n = (int) jmin<int64> (block, r->lengthInSamples - at);
+            const int n = (int) kf::smallest<int64> (block, r->lengthInSamples - at);
             if (! r->read (buffer.getArrayOfWritePointers(), channels, at, n)
                 || ! writeBlock (buffer, n))
             {

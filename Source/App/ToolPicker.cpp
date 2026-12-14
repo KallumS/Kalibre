@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "ToolPicker.h"
 #include "DrawJuce.h"
 #include "UiJuce.h"
@@ -178,8 +179,8 @@ kf::ui::Cursor cursor (tools::Tool t)
     auto picture = std::make_shared<kf::ui::Cursor::Picture>();
     picture->width = picture->height = size;
     picture->scale = 2.0f;
-    picture->hotX = roundToInt ((3 + hot.x * k) / 2.0f);
-    picture->hotY = roundToInt ((3 + hot.y * k) / 2.0f);
+    picture->hotX = kf::roundToInt ((3 + hot.x * k) / 2.0f);
+    picture->hotY = kf::roundToInt ((3 + hot.y * k) / 2.0f);
     picture->argb.resize ((size_t) size * size);
     {
         const Image::BitmapData d (im, Image::BitmapData::readOnly);

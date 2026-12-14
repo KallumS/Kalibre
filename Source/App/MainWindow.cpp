@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "MainWindow.h"
 
 #include "OwnTypes.h"
@@ -45,7 +46,7 @@ Rectangle<int> firstPlace()
 {
     Rectangle<int> screen (0, 0, 1480, 940);
     if (auto* d = Desktop::getInstance().getDisplays().getPrimaryDisplay()) screen = d->userArea;
-    const int w = jmin (1440, screen.getWidth() - 40), h = jmin (900, screen.getHeight() - 40);
+    const int w = kf::smallest (1440, screen.getWidth() - 40), h = kf::smallest (900, screen.getHeight() - 40);
     return Rectangle<int> (w, h).withCentre (screen.getCentre());
 }
 

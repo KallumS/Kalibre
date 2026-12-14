@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "Maths.h"
 #include "QuestionView.h"
 #include "DrawJuce.h"
 #include "FilePanel.h"
@@ -113,7 +114,7 @@ struct Event
     int getMouseDownX() const { return getMouseDownPosition().x; }
     int getMouseDownY() const { return getMouseDownPosition().y; }
     juce::Point<int> getOffsetFromDragStart() const { return getPosition() - getMouseDownPosition(); }
-    int getDistanceFromDragStart() const { return juce::roundToInt (position.getDistanceFrom (mouseDownPosition)); }
+    int getDistanceFromDragStart() const { return kf::roundToInt (position.getDistanceFrom (mouseDownPosition)); }
     int getDistanceFromDragStartX() const { return getOffsetFromDragStart().x; }
     int getDistanceFromDragStartY() const { return getOffsetFromDragStart().y; }
     juce::Point<int> getScreenPosition() const { return juce::Point<float> (mouse.screenPosition.x, mouse.screenPosition.y).roundToInt(); }

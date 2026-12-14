@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "MetersView.h"
 #include "OwnTypes.h"
 #include "NoteNames.h"
@@ -17,7 +18,7 @@ MetersView::MetersView (Controller& ctrl) : c (ctrl)
 
 void MetersView::timerCallback()
 {
-    const double rate = jmax (8000.0, c.engine.sampleRate());
+    const double rate = kf::largest (8000.0, c.engine.sampleRate());
     if (auto* f = c.engine.fader (c.project.master.id))
     {
         // Spectrum: 4096 points, mono.
@@ -33,11 +34,11 @@ void MetersView::timerCallback()
         {
             // 20 Hz to 20 kHz, log; the loudest bin in each column.
             const double f0 = 20.0 * std::pow (1000.0, (double) x / columns), f1 = 20.0 * std::pow (1000.0, (double) (x + 1) / columns);
-            const int b0 = jlimit (1, (int) db.size() - 1, (int) (f0 / rate * n)), b1 = jlimit (b0, (int) db.size() - 1, (int) (f1 / rate * n));
+            const int b0 = kf::limit (1, (int) db.size() - 1, (int) (f0 / rate * n)), b1 = kf::limit (b0, (int) db.size() - 1, (int) (f1 / rate * n));
             float v = -120.0f;
-            for (int b = b0; b <= b1; ++b) v = jmax (v, db[(size_t) b]);
+            for (int b = b0; b <= b1; ++b) v = kf::largest (v, db[(size_t) b]);
             spectrum[(size_t) x] = v;
-            held[(size_t) x] = jmax (v, held[(size_t) x] - 0.6f);
+            held[(size_t) x] = kf::largest (v, held[(size_t) x] - 0.6f);
         }
         // Oscilloscope: 40 ms from a rising zero.
         const int span = (int) (rate * 0.04);
@@ -110,7 +111,7 @@ void MetersView::drawSpectrum (Pen& g, Rectangle<float> r)
         g.drawText (hz >= 1000 ? ui::number (hz / 1000.0, 0) + "k" : juce::String ((int) hz), (int) x - 14, (int) area.getBottom(), 28, 12, kf::draw::centred, false);
     }
     if (spectrum.empty()) return;
-    auto yOf = [&] (float db) { return area.getBottom() - jlimit (0.0f, 1.0f, (db + 90.0f) / 90.0f) * area.getHeight(); };
+    auto yOf = [&] (float db) { return area.getBottom() - kf::limit (0.0f, 1.0f, (db + 90.0f) / 90.0f) * area.getHeight(); };
     Path fill, peak;
     fill.startNewSubPath (area.getX(), area.getBottom());
     for (size_t x = 0; x < spectrum.size(); ++x)
@@ -141,7 +142,7 @@ void MetersView::drawScope (Pen& g, Rectangle<float> r)
         for (size_t i = 0; i < s.size(); ++i)
         {
             const float x = area.getX() + (float) i / (float) (s.size() - 1) * area.getWidth();
-            const float y = area.getCentreY() - jlimit (-1.0f, 1.0f, s[i]) * area.getHeight() * 0.48f;
+            const float y = area.getCentreY() - kf::limit (-1.0f, 1.0f, s[i]) * area.getHeight() * 0.48f;
             if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
         }
         g.setColour (ch == 0 ? theme::control : theme::edge);
@@ -153,7 +154,7 @@ void MetersView::drawPhase (Pen& g, Rectangle<float> r)
 {
     panel (g, r, "Phase (master)");
     auto area = r.reduced (10).withTrimmedTop (14).withTrimmedBottom (18);
-    const float size = jmin (area.getWidth(), area.getHeight());
+    const float size = kf::smallest (area.getWidth(), area.getHeight());
     auto sq = area.withSizeKeepingCentre (size, size);
     g.setColour (theme::lane);
     g.drawLine (sq.getCentreX(), sq.getY(), sq.getCentreX(), sq.getBottom());
@@ -163,7 +164,7 @@ void MetersView::drawPhase (Pen& g, Rectangle<float> r)
     {
         // Mid up, side across.
         const float side = (phaseR[i] - phaseL[i]) * 0.7071f, mid = (phaseL[i] + phaseR[i]) * 0.7071f;
-        g.fillRect (sq.getCentreX() + jlimit (-1.0f, 1.0f, side) * size * 0.48f, sq.getCentreY() - jlimit (-1.0f, 1.0f, mid) * size * 0.48f, 1.5f, 1.5f);
+        g.fillRect (sq.getCentreX() + kf::limit (-1.0f, 1.0f, side) * size * 0.48f, sq.getCentreY() - kf::limit (-1.0f, 1.0f, mid) * size * 0.48f, 1.5f, 1.5f);
     }
     // Correlation: -1 to +1 along the bottom.
     auto bar = r.reduced (10).removeFromBottom (12);
@@ -205,7 +206,7 @@ void MetersView::drawTuner (Pen& g, Rectangle<float> r)
     g.fillRect (scale);
     g.setColour (theme::edge);
     g.fillRect (scale.getCentreX() - 1, scale.getY(), 2.0f, scale.getHeight());
-    const float x = scale.getCentreX() + (float) jlimit (-50.0, 50.0, tunerCents) / 50.0f * scale.getWidth() * 0.5f;
+    const float x = scale.getCentreX() + (float) kf::limit (-50.0, 50.0, tunerCents) / 50.0f * scale.getWidth() * 0.5f;
     g.setColour (inTune ? theme::accent : theme::control);
     g.fillRect (x - 3, scale.getY() - 4, 6.0f, scale.getHeight() + 8);
 }

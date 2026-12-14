@@ -55,6 +55,9 @@ judged against those five, and each has measures in the
 | A block of sound (stage 6) | [audio-buffer.md](audio-buffer.md) | `Source/Framework/AudioBuffer.*` | Kalibre's own, no JUCE (0199, layer 3): JUCE's `AudioBuffer` bit for bit (vDSP on the Mac, as JUCE's); not yet handed to the graph's nodes |
 | A block's MIDI (stage 6) | [midi-buffer.md](midi-buffer.md) | `Source/Framework/MidiBuffer.*` | Kalibre's own, no JUCE (0199, layer 3): JUCE's `MidiBuffer` byte for byte; the graph's nodes are handed it |
 | Live MIDI for the next block, and the player (stage 6) | [midi-collector.md](midi-collector.md) | `Source/Framework/MidiCollector.h`, `Source/Engine/OwnPlayer.h` | Kalibre's own, no JUCE in the collector (0199, layer 3); the player with Kalibre's own graph |
+| The small sums: largest, limit, rounding, pi, random numbers (stage 6) | [maths.md](maths.md) | `Source/Framework/Maths.h` | Kalibre's own, no JUCE (0199, layer 6); used throughout, JUCE's answers to the bit |
+| The clock and the date (stage 6) | [clock.md](clock.md) | `Source/Framework/Clock.h` | Kalibre's own, no JUCE (0199, layer 6); the clocks JUCE reads, its words for dates |
+| The computer's details: system, processor, counts, environment (stage 6) | [system.md](system.md) | `Source/Framework/System.h` | Kalibre's own, no JUCE (0199, layer 6); JUCE's words |
 | Text (stage 3) | [text.md](text.md) | `Source/Framework/Text.*` | Kalibre's own, no JUCE (0194, layer 2); proved against JUCE's `String`; not used by any file yet |
 | Files and folders (stage 3) | [files.md](files.md) | `Source/Framework/Files.*` | Kalibre's own, no JUCE (0194, layer 3); proved against JUCE's `File`; not used by any file yet |
 | Threads, timers and messages (stage 3) | [threads.md](threads.md) | `Source/Framework/Threads.*`, `Source/Framework/Messages.*` | Kalibre's own, no JUCE (0194, layer 4); proved against JUCE's; on JUCE's message loop until Kalibre has its own window; not used by any file yet |

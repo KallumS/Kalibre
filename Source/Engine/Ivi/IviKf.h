@@ -7,6 +7,7 @@
 */
 #pragma once
 
+#include "Maths.h"
 #include "AudioBuffer.h"
 #include "Dsp.h"
 #include "Files.h"
@@ -23,17 +24,7 @@ namespace kal::ivi
 using String = kf::String;
 using StringArray = std::vector<kf::String>;
 
-// JUCE's jlimit, jmin and MathConstants, as they are.
-template <typename T> constexpr T jlimit (T lowest, T highest, T value) noexcept
-{
-    return value < lowest ? lowest : (highest < value ? highest : value);
-}
-template <typename T> constexpr T jmin (T a, T b) noexcept { return b < a ? b : a; }
-template <typename T> struct MathConstants
-{
-    static constexpr T pi = static_cast<T> (3.141592653589793238L);
-    static constexpr T twoPi = static_cast<T> (2 * 3.141592653589793238L);
-};
+// JUCE's jlimit, jmin and MathConstants are Kalibre's own now (Maths.h: kf::limit, kf::smallest, kf::pi).
 
 // A MIDI message's bytes, read as JUCE's MidiMessage reads them.
 struct Midi

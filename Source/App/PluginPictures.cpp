@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "PluginPictures.h"
 #include "PluginViewEditor.h"
 #include "PluginWindow.h"
@@ -45,9 +46,9 @@ Broadcaster& broadcaster()
 Image smaller (const Image& img, int widest, int tallest)
 {
     if (img.isNull()) return img;
-    const float s = jmin (1.0f, (float) widest / (float) img.getWidth(), (float) tallest / (float) img.getHeight());
+    const float s = kf::smallest (1.0f, (float) widest / (float) img.getWidth(), (float) tallest / (float) img.getHeight());
     if (s >= 0.999f) return img;
-    return img.rescaled (jmax (1, roundToInt ((float) img.getWidth() * s)), jmax (1, roundToInt ((float) img.getHeight() * s)),
+    return img.rescaled (kf::largest (1, kf::roundToInt ((float) img.getWidth() * s)), kf::largest (1, kf::roundToInt ((float) img.getHeight() * s)),
                          Graphics::highResamplingQuality);
 }
 // Written beside, then moved over: a picture half written is never shown.
@@ -164,7 +165,7 @@ Image grab (Component& c)
     auto img = grabNative (c);
     if (img.isValid() && ! looksBlank (img)) return img;
     // What Kalibre draws itself: its own devices, and windows the screen can't be read for.
-    const float scale = jmax (1.0f, (float) Component::getApproximateScaleFactorForComponent (&c)
+    const float scale = kf::largest (1.0f, (float) Component::getApproximateScaleFactorForComponent (&c)
                                     * (float) Desktop::getInstance().getDisplays().getDisplayForRect (c.getScreenBounds())->scale);
     auto drawn = c.createComponentSnapshot (c.getLocalBounds(), true, scale);
     if (drawn.isValid() && ! looksBlank (drawn)) return drawn;

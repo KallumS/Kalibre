@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "CcLanes.h"
 #include "UiJuce.h"
 #include "DrawJuce.h"
@@ -38,13 +39,13 @@ int CcLanes::heightFor (int room) const
 {
     const int n = (int) shown().size();
     if (n == 0 || room <= 0) return 0;
-    const int each = jlimit (theme::px (24), theme::px (44), room / n);
-    return jmin (room, each * n);
+    const int each = kf::limit (theme::px (24), theme::px (44), room / n);
+    return kf::smallest (room, each * n);
 }
 
 Rectangle<int> CcLanes::laneArea (int index) const
 {
-    const int n = jmax (1, (int) shown().size());
+    const int n = kf::largest (1, (int) shown().size());
     const int h = getHeight() / n;
     return { 0, index * h, getWidth(), h };
 }
@@ -53,7 +54,7 @@ int CcLanes::laneAt (int y) const
 {
     const int n = (int) shown().size();
     if (n == 0) return -1;
-    return jlimit (0, n - 1, y / jmax (1, getHeight() / n));
+    return kf::limit (0, n - 1, y / kf::largest (1, getHeight() / n));
 }
 
 void CcLanes::paint (kf::draw::Canvas& canvas)
@@ -123,7 +124,7 @@ void CcLanes::paint (kf::draw::Canvas& canvas)
             // hairpins between.
             const auto reading = dynamics::read (dynamics::lineOf (*clip, 1));
             const float mid = (float) values.getCentreY();
-            const float half = jmin ((float) values.getHeight() * 0.3f, (float) theme::px (7));
+            const float half = kf::smallest ((float) values.getHeight() * 0.3f, (float) theme::px (7));
             g.setColour (theme::text);
             for (auto& h : reading.hairpins)
             {
@@ -133,7 +134,7 @@ void CcLanes::paint (kf::draw::Canvas& canvas)
                 g.drawLine (shut, mid, open, mid - half, 1.2f);
                 g.drawLine (shut, mid, open, mid + half, 1.2f);
             }
-            g.setFont (theme::font (jmin (theme::bodyPoints, (float) values.getHeight() * 0.6f), true).italicised());
+            g.setFont (theme::font (kf::smallest (theme::bodyPoints, (float) values.getHeight() * 0.6f), true).italicised());
             for (auto& mk : reading.marks)
                 g.drawText (juce::String (mk.mark), Rectangle<float> (xOf (mk.tick) + 1.0f, (float) values.getY(), (float) theme::px (24), (float) values.getHeight()).toNearestInt(),
                             kf::draw::centredLeft, false);
@@ -143,8 +144,8 @@ void CcLanes::paint (kf::draw::Canvas& canvas)
 }
 
 // JUCE's MouseEvent's whole-pixel x and y, as these were.
-static int wholeX (const kf::ui::Mouse& m) { return roundToInt (m.position.x); }
-static int wholeY (const kf::ui::Mouse& m) { return roundToInt (m.position.y); }
+static int wholeX (const kf::ui::Mouse& m) { return kf::roundToInt (m.position.x); }
+static int wholeY (const kf::ui::Mouse& m) { return kf::roundToInt (m.position.y); }
 
 void CcLanes::mouseDown (const kf::ui::Mouse& e)
 {
@@ -182,9 +183,9 @@ void CcLanes::drawAt (const kf::ui::Mouse& e)
     const auto it = std::find (lanes.begin(), lanes.end(), drawing);
     if (it == lanes.end()) return;
     const auto values = laneArea ((int) (it - lanes.begin())).withTrimmedLeft (gutter).reduced (0, 3);
-    const Tick step = jmax<Tick> (PPQ / 32, c.grid / 4);
-    const Tick tick = jlimit<Tick> (clip->offset, clip->offset + clip->length - 1, (tickAt ((float) wholeX (e)) / step) * step);
-    const Tick from = lastTick < 0 ? tick : jmin (lastTick, tick), to = lastTick < 0 ? tick : jmax (lastTick, tick);
+    const Tick step = kf::largest<Tick> (PPQ / 32, c.grid / 4);
+    const Tick tick = kf::limit<Tick> (clip->offset, clip->offset + clip->length - 1, (tickAt ((float) wholeX (e)) / step) * step);
+    const Tick from = lastTick < 0 ? tick : kf::smallest (lastTick, tick), to = lastTick < 0 ? tick : kf::largest (lastTick, tick);
     auto& evs = clip->midi.events;
     evs.erase (std::remove_if (evs.begin(), evs.end(), [&] (const MidiEvent& ev)
     {
@@ -197,7 +198,7 @@ void CcLanes::drawAt (const kf::ui::Mouse& e)
         ev.tick = tick;
         ev.type = EventType::Controller;
         ev.number = drawing;
-        ev.value = jlimit (0, 127, roundToInt (127.0 * (values.getBottom() - wholeY (e)) / jmax (1, values.getHeight())));
+        ev.value = kf::limit (0, 127, kf::roundToInt (127.0 * (values.getBottom() - wholeY (e)) / kf::largest (1, values.getHeight())));
         evs.push_back (ev);
         edit::sortNotes (clip->midi);
     }

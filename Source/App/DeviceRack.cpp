@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "DeviceRack.h"
 #include "UiJuce.h"
 #include "AudioFiles.h"
@@ -39,7 +40,7 @@ public:
         Pen g (canvas);
         // A camera: a body, its top bump and a lens.
         const auto b = getLocalBounds().toFloat();
-        const float s = jmin (b.getWidth(), b.getHeight()) * 0.56f;
+        const float s = kf::smallest (b.getWidth(), b.getHeight()) * 0.56f;
         const auto body = Rectangle<float> (s, s * 0.68f).withCentre (b.getCentre().translated (0.0f, s * 0.06f));
         g.setColour (isEnabled() ? theme::ink : theme::edge);
         Path p;
@@ -65,7 +66,7 @@ public:
         HouseButton::paint (canvas);
         Pen g (canvas);
         const auto b = getLocalBounds().toFloat();
-        const float s = jmin (b.getWidth(), b.getHeight()) * 0.62f;
+        const float s = kf::smallest (b.getWidth(), b.getHeight()) * 0.62f;
         const auto c = b.getCentre();
         // Drawn in what the button's words are drawn in: ink on its fill, on or off.
         g.setColour (isEnabled() ? theme::ink : theme::edge);
@@ -260,26 +261,26 @@ public:
               + (windowOff.isVisible() ? theme::px (30) + 3 : 0)
               + theme::px (30) * 3 + 3 * 4 + random.idealWidth (theme::smallControl) + theme::px (26);
         const auto* d = device();
-        if (d) w += theme::px (14) + roundToInt (GlyphArrangement::getStringWidth (theme::font (theme::bodyPoints, true), juce::String (d->plugin.name))) + 2;
+        if (d) w += theme::px (14) + kf::roundToInt (GlyphArrangement::getStringWidth (theme::font (theme::bodyPoints, true), juce::String (d->plugin.name))) + 2;
         return w;
     }
 
     int widthFor (int height)
     {
-        const int least = jmax (theme::px (330), headerNeeds());
+        const int least = kf::largest (theme::px (330), headerNeeds());
         // In a window of its own: as wide as it was, so the buttons along the top stay
         // where they were and the window button is still under the pointer to bring it
         // back (the UAT: the second click landed on Random, 3 December).
-        if (floatingWidth > 0 && rack.isFloating (id)) return jmax (least, floatingWidth);
+        if (floatingWidth > 0 && rack.isFloating (id)) return kf::largest (least, floatingWidth);
         if (! editor || natural.isEmpty()) return least;
-        return jmax (least, fitInto (boxFor (height)).shownWidth() + 4);
+        return kf::largest (least, fitInto (boxFor (height)).shownWidth() + 4);
     }
 
     // The room a plug-in has in a panel this tall: the zone's height under the
     // header, and the rack's width, so a single wide one fits too.
     Rectangle<int> boxFor (int height) const
     {
-        return { 0, 0, jmax (1, rack.fitWidth() - 4), jmax (1, height - theme::px (30) - 4) };
+        return { 0, 0, kf::largest (1, rack.fitWidth() - 4), kf::largest (1, height - theme::px (30) - 4) };
     }
 
     // A plug-in's window fitted into a box, its shape kept (decision 0058): one
@@ -291,8 +292,8 @@ public:
     {
         Rectangle<int> editor;   // the size the plug-in's window is, in its own units
         float scale = 1.0f;      // and how much it's shown at
-        int shownWidth() const { return roundToInt ((float) editor.getWidth() * scale); }
-        int shownHeight() const { return roundToInt ((float) editor.getHeight() * scale); }
+        int shownWidth() const { return kf::roundToInt ((float) editor.getWidth() * scale); }
+        int shownHeight() const { return kf::roundToInt ((float) editor.getHeight() * scale); }
     };
 
     Fit fitInto (Rectangle<int> box)
@@ -309,14 +310,14 @@ public:
         const bool ours = d != nullptr && d->plugin.format == "Kalibre";
         if (editor->isResizable() && ! ownSize)
         {
-            const float s = jmin ((float) box.getWidth() / (float) natural.getWidth(), (float) box.getHeight() / (float) natural.getHeight());
-            Rectangle<int> want (0, 0, jmax (1, roundToInt ((float) natural.getWidth() * s)), jmax (1, roundToInt ((float) natural.getHeight() * s)));
-            if (ours) want = { 0, 0, jmin (natural.getWidth(), box.getWidth() - rack.sideWidth()), jmin (box.getHeight(), natural.getHeight()) };
+            const float s = kf::smallest ((float) box.getWidth() / (float) natural.getWidth(), (float) box.getHeight() / (float) natural.getHeight());
+            Rectangle<int> want (0, 0, kf::largest (1, kf::roundToInt ((float) natural.getWidth() * s)), kf::largest (1, kf::roundToInt ((float) natural.getHeight() * s)));
+            if (ours) want = { 0, 0, kf::smallest (natural.getWidth(), box.getWidth() - rack.sideWidth()), kf::smallest (box.getHeight(), natural.getHeight()) };
             // The family's ReaImGui tools scroll what they show: the panel's whole
             // height, and their usual width (the UAT: Good Idea a 400 x 300 box,
             // New Idea and Insert out of reach, 0133).
             if (ours && d->plugin.identifier.rfind ("tool:", 0) == 0)
-                want = { 0, 0, jmin (jmax (natural.getWidth(), 860), box.getWidth() - rack.sideWidth()), box.getHeight() };
+                want = { 0, 0, kf::smallest (kf::largest (natural.getWidth(), 860), box.getWidth() - rack.sideWidth()), box.getHeight() };
             if (auto* k = editor->getConstrainer())
                 k->checkBounds (want, editor->getBounds(), Rectangle<int> (0, 0, 100000, 100000), false, false, true, true);
             editor->setBounds (want);
@@ -328,7 +329,7 @@ public:
         // can draw itself smaller is asked to, as Windows hosts do; one that can't is clipped.
         if (! ours && isVst3())
         {
-            const float s = jmin (1.0f, (float) box.getWidth() / (float) natural.getWidth(), (float) box.getHeight() / (float) natural.getHeight());
+            const float s = kf::smallest (1.0f, (float) box.getWidth() / (float) natural.getWidth(), (float) box.getHeight() / (float) natural.getHeight());
             if (std::abs (s - askedScale) > 0.01f)
             {
                 askedScale = s;
@@ -340,7 +341,7 @@ public:
         laying = false;
         editor->setTopLeftPosition (0, 0);
         if (size.isEmpty()) size = natural;
-        fitted = { size, jmin (1.0f, (float) box.getWidth() / (float) size.getWidth(), (float) box.getHeight() / (float) size.getHeight()) };
+        fitted = { size, kf::smallest (1.0f, (float) box.getWidth() / (float) size.getWidth(), (float) box.getHeight() / (float) size.getHeight()) };
        #if JUCE_LINUX
         // On Linux a plug-in's own window is an X window, which nothing can scale (0139):
         // shown at its size, the part that fits (PluginClipLinux cuts it to the panel).
@@ -383,7 +384,7 @@ public:
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
             kf::String sub = kf::String (roles[(int) d->role]) + " " + ui::u8 ("\xc2\xb7") + " " + kf::String (d->plugin.format);
-            if (editor && fitted.scale < 0.995f) sub << " " << ui::u8 ("\xc2\xb7") << " " << roundToInt (fitted.scale * 100.0f) << "% to fit";
+            if (editor && fitted.scale < 0.995f) sub << " " << ui::u8 ("\xc2\xb7") << " " << kf::roundToInt (fitted.scale * 100.0f) << "% to fit";
             // Too small to use (a JSFX drawn at its own size, 0133): where to see it whole.
             if (editor && fitted.scale < 0.6f) sub << " " << ui::u8 ("\xc2\xb7") << " " << ui::u8 ("\xe2\xa7\x89") << " shows it bigger";
             if (const auto* from = c.project.track (d->sidechainFrom)) sub << " " << ui::u8 ("\xc2\xb7") << " sidechain: " << kf::String (from->name);
@@ -597,7 +598,7 @@ public:
         natural = editor->getBounds().withZeroOrigin();
         // Asked to draw itself smaller (Windows): its own size is this at full size.
         if (askedScale < 0.999f)
-            natural = natural.withSize (roundToInt ((float) natural.getWidth() / askedScale), roundToInt ((float) natural.getHeight() / askedScale));
+            natural = natural.withSize (kf::roundToInt ((float) natural.getWidth() / askedScale), kf::roundToInt ((float) natural.getHeight() / askedScale));
         ownSize = true;
         fittedBox = {};
         rack.relayout();
@@ -629,8 +630,8 @@ private:
     {
         const auto r = uikf::area (*this).toFloat();
         if (! drawAt || r.isEmpty()) return false;
-        const double across = jlimit (0.0, 1.0, (double) (e.x() - r.getX()) / r.getWidth());
-        const double value = jlimit (-1.0, 1.0, (double) (r.getCentreY() - e.y()) / (r.getHeight() * 0.42));
+        const double across = kf::limit (0.0, 1.0, (double) (e.x() - r.getX()) / r.getWidth());
+        const double value = kf::limit (-1.0, 1.0, (double) (r.getCentreY() - e.y()) / (r.getHeight() * 0.42));
         return drawAt (across, value, down, e.mods.isShiftDown());
     }
 };
@@ -703,7 +704,7 @@ public:
         {
             case ModKind::Lfo:
             case ModKind::Wavetable:
-                a.setValue (m->sync ? jmap (std::log2 (m->syncBeats), -3.0, 4.0, 0.0, 1.0) : jmap (std::log2 (m->rateHz), -4.0, 5.0, 0.0, 1.0), dontSendNotification);
+                a.setValue (m->sync ? kf::map (std::log2 (m->syncBeats), -3.0, 4.0, 0.0, 1.0) : kf::map (std::log2 (m->rateHz), -4.0, 5.0, 0.0, 1.0), dontSendNotification);
                 b.setValue (m->phase, dontSendNotification);
                 s3.setValue (m->bipolar ? 1.0 : 0.0, dontSendNotification);
                 break;
@@ -752,20 +753,20 @@ public:
         {
             case ModKind::Lfo:
             case ModKind::Wavetable:
-                if (m->sync) m->syncBeats = std::pow (2.0, std::round (jmap (a.getValue(), -3.0, 4.0)));
-                else m->rateHz = std::pow (2.0, jmap (a.getValue(), -4.0, 5.0));
+                if (m->sync) m->syncBeats = std::pow (2.0, std::round (kf::map (a.getValue(), -3.0, 4.0)));
+                else m->rateHz = std::pow (2.0, kf::map (a.getValue(), -4.0, 5.0));
                 m->phase = b.getValue();
                 m->bipolar = s3.getValue() > 0.5;
                 break;
             case ModKind::Adsr:
             case ModKind::Adr:
-                m->attack = jmax (0.001, a.getValue() * a.getValue() * 2.0);
-                m->decay = jmax (0.001, b.getValue() * b.getValue() * 4.0);
+                m->attack = kf::largest (0.001, a.getValue() * a.getValue() * 2.0);
+                m->decay = kf::largest (0.001, b.getValue() * b.getValue() * 4.0);
                 m->sustain = s3.getValue();
                 break;
             case ModKind::EnvelopeFollower:
-                m->followAttack = jmax (0.001, a.getValue() * a.getValue() * 0.5);
-                m->followRelease = jmax (0.001, b.getValue() * b.getValue() * 2.0);
+                m->followAttack = kf::largest (0.001, a.getValue() * a.getValue() * 0.5);
+                m->followRelease = kf::largest (0.001, b.getValue() * b.getValue() * 2.0);
                 m->followGain = s3.getValue() * 4.0;
                 break;
         }
@@ -875,7 +876,7 @@ public:
                     if (! f.existsAsFile()) return;
                     auto r = audiofile::open (f);
                     if (! r) return;
-                    AudioBuffer<float> buf (1, (int) jmin<int64> (r->lengthInSamples, (int64) r->sampleRate * 30));
+                    AudioBuffer<float> buf (1, (int) kf::smallest<int64> (r->lengthInSamples, (int64) r->sampleRate * 30));
                     audiofile::read (*r, buf, 0, buf.getNumSamples(), 0, true, false);
                     auto table = modulation::tableFromSamples (buf.getReadPointer (0), buf.getNumSamples());
                     c.apply ("Wavetable from Sample", [this, table, f] (Project&) { if (auto* x = mod()) { x->table = table; x->tableFile = f.getFullPathName().toStdString(); } });
@@ -892,7 +893,7 @@ public:
                     if (auto* x = mod())
                     {
                         x->table.assign (256, 0.0f);
-                        for (size_t i = 0; i < x->table.size(); ++i) x->table[i] = (float) std::sin (i / 256.0 * MathConstants<double>::twoPi);
+                        for (size_t i = 0; i < x->table.size(); ++i) x->table[i] = (float) std::sin (i / 256.0 * kf::twoPi<double>);
                         x->tableFile.clear();
                     }
                 });
@@ -960,7 +961,7 @@ public:
         g.setColour (theme::sunken);
         g.fillRoundedRectangle (pic, 3.0f);
         Path p;
-        const int steps = m->kind == ModKind::Wavetable ? jmax (64, (int) pic.getWidth()) : 64;
+        const int steps = m->kind == ModKind::Wavetable ? kf::largest (64, (int) pic.getWidth()) : 64;
         for (int i = 0; i <= steps; ++i)
         {
             const double ph = i / (double) steps;
@@ -969,9 +970,9 @@ public:
             else if (m->kind == ModKind::Wavetable) v = modulation::tableAt (m->table, ph + m->phase);
             else if (m->kind == ModKind::Adsr || m->kind == ModKind::Adr)
             {
-                const double t = ph * 2.0, at = jmax (0.01, m->attack), dt = jmax (0.01, m->decay);
+                const double t = ph * 2.0, at = kf::largest (0.01, m->attack), dt = kf::largest (0.01, m->decay);
                 const double sus = m->kind == ModKind::Adsr ? m->sustain : 0.0;
-                v = t < at ? t / at : t < at + dt ? 1.0 - (1.0 - sus) * (t - at) / dt : (m->kind == ModKind::Adsr && t < 1.5 ? sus : jmax (0.0, sus - (t - 1.5) * 2.0));
+                v = t < at ? t / at : t < at + dt ? 1.0 - (1.0 - sus) * (t - at) / dt : (m->kind == ModKind::Adsr && t < 1.5 ? sus : kf::largest (0.0, sus - (t - 1.5) * 2.0));
                 v = v * 2.0 - 1.0;
             }
             else v = std::sin (ph * 12.0) * std::exp (-ph * 2.0);
@@ -996,8 +997,8 @@ public:
         // The knobs two by two take what they need at the bottom; the shape has
         // the rest, big enough to draw on (0149).
         const int fixed = theme::px (22) + 2 + theme::px (4);
-        const int rowH = jmax (theme::px (50), jmin (theme::px (14) + theme::px (100), (r.getHeight() - fixed - theme::px (30)) / 2));
-        uikf::place (shapeView, r.removeFromTop (jlimit (theme::px (30), theme::px (140), r.getHeight() - fixed - 2 * rowH)));
+        const int rowH = kf::largest (theme::px (50), kf::smallest (theme::px (14) + theme::px (100), (r.getHeight() - fixed - theme::px (30)) / 2));
+        uikf::place (shapeView, r.removeFromTop (kf::limit (theme::px (30), theme::px (140), r.getHeight() - fixed - 2 * rowH)));
         r.removeFromTop (2);
         auto row = r.removeFromTop (theme::px (22)).reduced (0, 1);
         if (shape.isVisible())
@@ -1050,7 +1051,7 @@ DeviceRack::DeviceRack (Controller& ctrl) : c (ctrl)
     swipes = watchSidewaysSwipes (viewport, [this] (float dx)
     {
         if (strip.getWidth() <= viewport.getViewWidth()) return false;
-        viewport.setViewPosition (jlimit (0, strip.getWidth() - viewport.getViewWidth(), viewport.getViewPositionX() - roundToInt (dx)), 0);
+        viewport.setViewPosition (kf::limit (0, strip.getWidth() - viewport.getViewWidth(), viewport.getViewPositionX() - kf::roundToInt (dx)), 0);
         return true;
     });
     addButton.setVisible (true);
@@ -1062,7 +1063,7 @@ DeviceRack::DeviceRack (Controller& ctrl) : c (ctrl)
     // A click: the track's devices replaced by chance; Shift-click: added to them (0119).
     random.onClick = [this]
     {
-        c.randomDevices (c.focusTrack, (unsigned) Random::getSystemRandom().nextInt (1 << 30) + 1u, ! kf::ui::modifiersNow().isShiftDown());
+        c.randomDevices (c.focusTrack, (unsigned) kf::Random::system().nextInt (1 << 30) + 1u, ! kf::ui::modifiersNow().isShiftDown());
     };
     MorphProcessor::choosePlugin = [this] (std::function<void (const PluginRef&)> chosen)
     {
@@ -1299,7 +1300,7 @@ void DeviceRack::rebuild()
 
 void DeviceRack::layoutStrip()
 {
-    const int h = jmax (theme::px (120), viewport.getHeight() - viewport.getScrollBarThickness());
+    const int h = kf::largest (theme::px (120), viewport.getHeight() - viewport.getScrollBarThickness());
     int x = 0;
     for (auto* m : modulators)
     {
@@ -1313,10 +1314,10 @@ void DeviceRack::layoutStrip()
         x += w + theme::px (8);
     }
     addButton.setBounds (x, theme::px (4), addButton.idealWidth(), theme::px (28));
-    random.setBounds (x, addButton.getBottom() + theme::px (6), jmax (addButton.idealWidth(), random.idealWidth()), theme::px (28));
+    random.setBounds (x, addButton.getBottom() + theme::px (6), kf::largest (addButton.idealWidth(), random.idealWidth()), theme::px (28));
     random.setVisible (c.focusTrack != c.project.master.id);   // not offered on the master (0102)
     x += sideWidth();
-    strip.setSize (jmax (x, viewport.getWidth()), h);
+    strip.setSize (kf::largest (x, viewport.getWidth()), h);
     revealNew();
     placeEditors();
 }
@@ -1334,7 +1335,7 @@ void DeviceRack::revealNew()
             const auto r = p->getBounds();
             if (r.getX() >= left && r.getRight() <= left + viewW) return;
             const int to = r.getWidth() > viewW ? r.getX() : r.getRight() - viewW;
-            viewport.setViewPosition (jlimit (0, jmax (0, strip.getWidth() - viewW), to), 0);
+            viewport.setViewPosition (kf::limit (0, kf::largest (0, strip.getWidth() - viewW), to), 0);
             return;
         }
 }

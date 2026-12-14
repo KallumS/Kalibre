@@ -3,6 +3,7 @@
 //
 //   KalibreRender out-folder [scale]
 
+#include "Maths.h"
 #include "UiJuce.h"
 #include "OwnProcessor.h"
 #include "Folders.h"
@@ -730,8 +731,8 @@ int main (int argc, char** argv)
                 if (auto w = audiofile::writer ("wav", f, 48000, 2, 24))
                     audiofile::write (*w, b, 0, b.getNumSamples());
             };
-            Random rnd (7);
-            const double pi = MathConstants<double>::pi;
+            kf::Random rnd (7);
+            const double pi = kf::pi<double>;
             write ("Drums/Kick Deep.wav", 0.6, [&] (double t) { return (float) (0.9 * std::exp (-t * 9) * std::sin (2 * pi * (50 + 120 * std::exp (-t * 30)) * t)); });
             write ("Drums/Snare Tight.wav", 0.4, [&] (double t) { return (float) (0.7 * std::exp (-t * 14) * (rnd.nextFloat() * 2 - 1)); });
             write ("Drums/Hat Closed.wav", 0.15, [&] (double t) { return (float) (0.5 * std::exp (-t * 40) * (rnd.nextFloat() * 2 - 1)); });
@@ -947,7 +948,7 @@ int main (int argc, char** argv)
                 // Something to see: noise and two tones through it.
                 AudioBuffer<float> b (2, 512);
                 MidiBuffer none;
-                Random rnd (3);
+                kf::Random rnd (3);
                 for (int k = 0; k < 8; ++k)
                 {
                     for (int i = 0; i < 512; ++i)
@@ -986,7 +987,7 @@ int main (int argc, char** argv)
                 // Something to see: a bass in the middle, a pad leaning left, hats on the right, a little noise.
                 AudioBuffer<float> b (2, 512);
                 MidiBuffer none;
-                Random rnd (5);
+                kf::Random rnd (5);
                 for (int k = 0; k < 12; ++k)
                 {
                     for (int i = 0; i < 512; ++i)
@@ -1410,8 +1411,8 @@ int main (int argc, char** argv)
                 const auto loopFile = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-render-break.wav");
                 {
                     AudioBuffer<float> b (2, 96000);
-                    Random rnd (3);
-                    const double pi = MathConstants<double>::pi;
+                    kf::Random rnd (3);
+                    const double pi = kf::pi<double>;
                     for (int i = 0; i < b.getNumSamples(); ++i)
                     {
                         const double t = i / 48000.0, beat = std::fmod (t * 2, 1.0), eighth = std::fmod (t * 4, 1.0);

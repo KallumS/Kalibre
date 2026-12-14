@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "SyncDevices.h"
 #include "Messages.h"
 
@@ -127,7 +128,7 @@ void SyncDevices::block (const Clock& c, const TempoMap& tempo, double heardAtMs
                 {
                     const double ppq = (double) (pulses.first + k) / sync::pulsesPerQuarter;
                     const double at = tempo.secondsAt ((Tick) std::llround (ppq * PPQ)) - from;
-                    scratch.addEvent (MidiMessage::midiClock(), offset + jlimit (0, c.samples - 1, (int) (at * rate)));
+                    scratch.addEvent (MidiMessage::midiClock(), offset + kf::limit (0, c.samples - 1, (int) (at * rate)));
                 }
             }
             if (settings.sendMtc)
@@ -138,7 +139,7 @@ void SyncDevices::block (const Clock& c, const TempoMap& tempo, double heardAtMs
                 {
                     const double at = sync::quarterFrameTime (nextQuarterFrame, settings.mtcRate) - from;
                     scratch.addEvent (MidiMessage::quarterFrame ((nextQuarterFrame % 8), sync::quarterFrame (nextQuarterFrame, settings.mtcRate) & 15),
-                                      offset + jlimit (0, c.samples - 1, (int) (at * rate)));
+                                      offset + kf::limit (0, c.samples - 1, (int) (at * rate)));
                     ++nextQuarterFrame;
                 }
             }

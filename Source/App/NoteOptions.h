@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "Maths.h"
 #include "Model.h"
 #include "Menu.h"
 #include "Theme.h"
@@ -50,7 +51,7 @@ inline bool signedValue (Kind k) { return k == Kind::Delay; }   // drawn from th
 // The value as read: "100", "75%", "±10", "±8 ms".
 inline juce::String format (Kind k, double v)
 {
-    const int i = juce::roundToInt (v);
+    const int i = kf::roundToInt (v);
     switch (k)
     {
         case Kind::Chance:        return juce::String (i) + "%";
@@ -83,7 +84,7 @@ inline double get (const Note& n, Kind k)
 
 inline void set (Note& n, Kind k, double v)
 {
-    const int i = juce::jlimit (lowest (k), highest (k), juce::roundToInt (v));
+    const int i = kf::limit (lowest (k), highest (k), kf::roundToInt (v));
     switch (k)
     {
         case Kind::Chance:        n.chance = i; break;

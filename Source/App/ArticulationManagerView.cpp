@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "ArticulationManagerView.h"
 #include "OwnTypes.h"
 
@@ -240,7 +241,7 @@ void ArticulationManagerView::Maps::paintListBoxItem (int row, Pen& g, int w, in
     g.setFont (theme::font (theme::smallPoints));
     const kf::String where = r.inLibrary && r.inSong ? "Library, This Song" : r.inLibrary ? "Library" : "This Song";
     const kf::String tail = kf::String ((int) r.map.articulations.size()) + ui::u8 (" \xc2\xb7 ") + where;
-    const int tailW = jmin (w * 4 / 10 - 8, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), toJuce (tail)) + 4);
+    const int tailW = kf::smallest (w * 4 / 10 - 8, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), toJuce (tail)) + 4);
     g.drawText (toJuce (tail), w - 8 - tailW, 0, tailW, h, kf::draw::centredRight, true);
     // Its folder (0185), its last parts if it's long: where it is in the library.
     if (! r.map.folder.empty())
@@ -320,7 +321,7 @@ void ArticulationManagerView::resized()
         b->setBounds (bar.removeFromLeft (b->idealWidth (theme::smallControl)));
         bar.removeFromLeft (theme::px (6));
     }
-    searchField.setBounds (bar.removeFromRight (jmin (bar.getWidth(), theme::px (220))));
+    searchField.setBounds (bar.removeFromRight (kf::smallest (bar.getWidth(), theme::px (220))));
     r.removeFromTop (theme::px (4));
     infoArea = r.removeFromTop (theme::px (30));
     maps.setBounds (r.removeFromLeft (r.getWidth() * 2 / 5));

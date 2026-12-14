@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "SettingsWindow.h"
 
 #include "DrawJuce.h"
@@ -271,7 +272,7 @@ juce::Image SettingsWindow::snapshot (float scale) const
         if (auto* c = w->getContentComponent())
             return c->createComponentSnapshot (c->getLocalBounds(), true, scale);
     const int w = ground->getWidth(), h = ground->getHeight();
-    juce::Image image (juce::Image::ARGB, juce::jmax (1, juce::roundToInt ((float) w * scale)), juce::jmax (1, juce::roundToInt ((float) h * scale)), true);
+    juce::Image image (juce::Image::ARGB, kf::largest (1, kf::roundToInt ((float) w * scale)), kf::largest (1, kf::roundToInt ((float) h * scale)), true);
     juce::Graphics g (image);
     g.addTransform (juce::AffineTransform::scale (scale));
     JuceCanvas canvas (g);

@@ -3,6 +3,7 @@
 // presets, Tidy by Name, the library database, the export queue, Half Time and
 // Quick Sample Record, loading and freezing as needed.
 
+#include "Maths.h"
 #include "Controller.h"
 #include "OwnTypes.h"
 #include "Players.h"
@@ -106,7 +107,7 @@ void Controller::renameTracks (const std::vector<Id>& ids, const kf::String& bas
 
 void Controller::duplicateTracks (const std::vector<Id>& ids, int copies)
 {
-    copies = jlimit (1, 64, copies);
+    copies = kf::limit (1, 64, copies);
     std::vector<Id> ordered;
     for (auto& t : project.tracks)
         if (std::find (ids.begin(), ids.end(), t.id) != ids.end() && ! t.isCue()) ordered.push_back (t.id);
@@ -144,7 +145,7 @@ void Controller::setRange (const std::vector<Id>& ids, int low, int high)
     apply ("Playable Range", [=] (Project& p)
     {
         for (auto id : ids)
-            if (auto* t = p.track (id)) { t->rangeLow = jlimit (-1, 127, low); t->rangeHigh = jlimit (-1, 127, high); }
+            if (auto* t = p.track (id)) { t->rangeLow = kf::limit (-1, 127, low); t->rangeHigh = kf::limit (-1, 127, high); }
     });
 }
 
@@ -685,8 +686,8 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
                 // under -120 dBFS: an idle reverb on a return leaves 1e-16 everywhere.
                 if (stem.getMagnitude (0, stem.getNumSamples()) < 1.0e-6f) { out.deleteFile(); continue; }
                 for (int ch = 0; ch < mix.getNumChannels(); ++ch)
-                    for (int i = 0; i < jmin (mix.getNumSamples(), stem.getNumSamples()); ++i)
-                        total[(size_t) ch * (size_t) mix.getNumSamples() + (size_t) i] += stem.getSample (jmin (ch, stem.getNumChannels() - 1), i);
+                    for (int i = 0; i < kf::smallest (mix.getNumSamples(), stem.getNumSamples()); ++i)
+                        total[(size_t) ch * (size_t) mix.getNumSamples() + (size_t) i] += stem.getSample (kf::smallest (ch, stem.getNumChannels() - 1), i);
                 ++written;
             }
             for (int ch = 0; ch < mix.getNumChannels(); ++ch)
@@ -720,7 +721,7 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
             AudioBuffer<float> audio;
             double rate = 0;
             if (! readAudio (tailed, audio, rate)) { syncEngine(); return false; }
-            const int loopLength = jlimit (1, audio.getNumSamples(), (int) std::llround ((o.end - o.start) * rate));
+            const int loopLength = kf::limit (1, audio.getNumSamples(), (int) std::llround ((o.end - o.start) * rate));
             audiotools::foldTail (audio.getArrayOfWritePointers(), audio.getNumChannels(), audio.getNumSamples(), loopLength);
             const std::unordered_map<juce::String, juce::String> meta { { "NumSampleLoops", "1" }, { "Loop0Start", "0" },
                                                                 { "Loop0End", juce::String (loopLength - 1) }, { "Loop0Type", "0" } };
@@ -888,8 +889,8 @@ void Controller::adaptiveTick()
     if (! adaptiveFreezing) return;
     if (engine.isPlaying())
     {
-        busiestLoad = jmax (busiestLoad, engine.cpu());
-        for (auto& t : project.tracks) trackPeakLoad[t.id] = jmax (trackPeakLoad[t.id], engine.trackCpu (t.id));
+        busiestLoad = kf::largest (busiestLoad, engine.cpu());
+        for (auto& t : project.tracks) trackPeakLoad[t.id] = kf::largest (trackPeakLoad[t.id], engine.trackCpu (t.id));
     }
 }
 

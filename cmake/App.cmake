@@ -184,7 +184,9 @@ function(kalibre_ysfx_fix from to)
     if(at EQUAL -1 AND done EQUAL -1)
         message(FATAL_ERROR "ysfx's graphics view changed: Kalibre's drop fix no longer fits")
     endif()
-    if(NOT at EQUAL -1)
+    # Applied once: a change whose old words are part of its new ones would
+    # otherwise be made again each time the build is configured.
+    if(NOT at EQUAL -1 AND done EQUAL -1)
         string(REPLACE "${from}" "${to}" fixed "${ysfx_gfx_view_fixed}")
         set(ysfx_gfx_view_fixed "${fixed}" PARENT_SCOPE)
     endif()

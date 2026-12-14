@@ -1,6 +1,7 @@
 // Kalibre's own copy of Instant Virtual Instrument's engine (stage 6, 0199
 // layer 4): the original's Core/SpectralAnalyzer.cpp (KallumS/Instant-Virtual-Instrument),
 // on Kalibre's own parts (IviKf.h). Change it as the original changes.
+#include "Maths.h"
 #include "SpectralAnalyzer.h"
 #include "PitchTracker.h"
 #include <algorithm>
@@ -29,7 +30,7 @@ namespace
         }
 
         // DC / rumble removal (one-pole high-pass at ~15 Hz)
-        const float R = 1.0f - (float) (2.0 * MathConstants<double>::pi * 15.0 / sr);
+        const float R = 1.0f - (float) (2.0 * kf::pi<double> * 15.0 / sr);
         float x1 = 0.0f, y1 = 0.0f;
         for (auto& v : mono)
         {
@@ -83,7 +84,7 @@ namespace
             win.clear();
             for (int d = -radius; d <= radius; ++d)
             {
-                const long j = jlimit (0L, (long) v.size() - 1, (long) i + d);
+                const long j = kf::limit (0L, (long) v.size() - 1, (long) i + d);
                 win.push_back (v[(size_t) j]);
             }
             std::nth_element (win.begin(), win.begin() + (long) win.size() / 2, win.end());
@@ -243,7 +244,7 @@ std::shared_ptr<SpectralModel> SpectralAnalyzer::analyse (const kf::audio::Buffe
     model->fftSize = N;
 
     const int numFrames = n / hop + 2;
-    const int P = jlimit (1, opt.maxPartials, (int) std::floor (0.47 * sr / model->f0Ref));
+    const int P = kf::limit (1, opt.maxPartials, (int) std::floor (0.47 * sr / model->f0Ref));
     const int B = opt.numBands;
     model->numFrames = numFrames;
     model->numPartials = P;
@@ -253,7 +254,7 @@ std::shared_ptr<SpectralModel> SpectralAnalyzer::analyse (const kf::audio::Buffe
     double sumW = 0.0, sumW2 = 0.0;
     for (int i = 0; i < N; ++i)
     {
-        const double ph = 2.0 * MathConstants<double>::pi * i / (N - 1);
+        const double ph = 2.0 * kf::pi<double> * i / (N - 1);
         window[(size_t) i] = (float) (0.42 - 0.5 * std::cos (ph) + 0.08 * std::cos (2.0 * ph));  // Blackman
         sumW += window[(size_t) i];
         sumW2 += (double) window[(size_t) i] * window[(size_t) i];
@@ -301,9 +302,9 @@ std::shared_ptr<SpectralModel> SpectralAnalyzer::analyse (const kf::audio::Buffe
 
         // pitch ratio at this frame
         const float pPos = (float) centre / (float) pitchHop;
-        const int p0 = jlimit (0, (int) pitchRatio.size() - 1, (int) pPos);
+        const int p0 = kf::limit (0, (int) pitchRatio.size() - 1, (int) pPos);
         const int p1 = std::min (p0 + 1, (int) pitchRatio.size() - 1);
-        const float pa = jlimit (0.0f, 1.0f, pPos - (float) p0);
+        const float pa = kf::limit (0.0f, 1.0f, pPos - (float) p0);
         const float fr = pitchRatio[(size_t) p0] * (1.0f - pa) + pitchRatio[(size_t) p1] * pa;
         model->f0Ratio[(size_t) fi] = fr;
         const double f0t = model->f0Ref * fr;
@@ -341,8 +342,8 @@ std::shared_ptr<SpectralModel> SpectralAnalyzer::analyse (const kf::audio::Buffe
             if (fExp < 0.475 * sr)
             {
                 const double hw = 0.28 * f0t;
-                const int lo = jlimit (1, M / 2 - 1, (int) std::floor ((fExp - hw) / binHz));
-                const int hi = jlimit (1, M / 2 - 1, (int) std::ceil ((fExp + hw) / binHz));
+                const int lo = kf::limit (1, M / 2 - 1, (int) std::floor ((fExp - hw) / binHz));
+                const int hi = kf::limit (1, M / 2 - 1, (int) std::ceil ((fExp + hw) / binHz));
                 int kp = lo;
                 for (int k = lo; k <= hi; ++k)
                     if (mag[(size_t) k] > mag[(size_t) kp])
@@ -352,7 +353,7 @@ std::shared_ptr<SpectralModel> SpectralAnalyzer::analyse (const kf::audio::Buffe
                 {
                     const float al = magDb[(size_t) kp - 1], be = magDb[(size_t) kp], ga = magDb[(size_t) kp + 1];
                     const float denom = al - 2.0f * be + ga;
-                    const float pOff = std::abs (denom) > 1.0e-9f ? jlimit (-0.5f, 0.5f, 0.5f * (al - ga) / denom) : 0.0f;
+                    const float pOff = std::abs (denom) > 1.0e-9f ? kf::limit (-0.5f, 0.5f, 0.5f * (al - ga) / denom) : 0.0f;
                     const double fPeak = (kp + pOff) * binHz;
                     dB = be - 0.25f * (al - ga) * pOff;
                     rMeasured = (float) (fPeak / f0t);
@@ -363,7 +364,7 @@ std::shared_ptr<SpectralModel> SpectralAnalyzer::analyse (const kf::audio::Buffe
                 }
                 else
                 {
-                    const int kc = jlimit (0, M / 2, (int) std::round (fExp / binHz));
+                    const int kc = kf::limit (0, M / 2, (int) std::round (fExp / binHz));
                     dB = magDb[(size_t) kc];
                 }
                 dB += toDb (ampScale);
@@ -378,7 +379,7 @@ std::shared_ptr<SpectralModel> SpectralAnalyzer::analyse (const kf::audio::Buffe
             }
 
             if (h > 0 && strong && prevStrong)
-                spacing = 0.7f * spacing + 0.3f * jlimit (0.9f, 1.6f, rMeasured - prevR);
+                spacing = 0.7f * spacing + 0.3f * kf::limit (0.9f, 1.6f, rMeasured - prevR);
 
             const auto idx = (size_t) fi * P + (size_t) h;
             model->ratio[idx] = rMeasured;
@@ -444,7 +445,7 @@ std::shared_ptr<SpectralModel> SpectralAnalyzer::analyse (const kf::audio::Buffe
             const double den = cnt * sxx - sx * sx;
             if (cnt >= 3 && den > 1.0e-9)
             {
-                Bs = jlimit (-30.0f, 10.0f, (float) ((cnt * sxy - sx * sy) / den));
+                Bs = kf::limit (-30.0f, 10.0f, (float) ((cnt * sxy - sx * sy) / den));
                 A = (float) ((sy - Bs * sx) / cnt);
             }
             model->slopeA[(size_t) fi] = A;
@@ -542,7 +543,7 @@ std::shared_ptr<SpectralModel> SpectralAnalyzer::analyse (const kf::audio::Buffe
     {
         std::vector<float> shortWin ((size_t) std::max (8, (int) (0.008 * sr)));
         for (size_t i = 0; i < shortWin.size(); ++i)
-            shortWin[i] = 0.5f - 0.5f * std::cos (2.0f * MathConstants<float>::pi * (float) i / (float) (shortWin.size() - 1));
+            shortWin[i] = 0.5f - 0.5f * std::cos (2.0f * kf::pi<float> * (float) i / (float) (shortWin.size() - 1));
 
         std::vector<float> envShort ((size_t) numFrames), envLong ((size_t) numFrames);
         for (int fi = 0; fi < numFrames; ++fi)
@@ -563,7 +564,7 @@ std::shared_ptr<SpectralModel> SpectralAnalyzer::analyse (const kf::audio::Buffe
         for (int fi = 0; fi < std::min (numFrames, corrEnd + fadeLen); ++fi)
         {
             const float w = fi <= corrEnd ? 1.0f : 1.0f - (float) (fi - corrEnd) / (float) fadeLen;
-            const float g = jlimit (0.0f, 3.0f, envShort[(size_t) fi] / std::max (1.0e-7f, envLong[(size_t) fi]));
+            const float g = kf::limit (0.0f, 3.0f, envShort[(size_t) fi] / std::max (1.0e-7f, envLong[(size_t) fi]));
             const float gDb = toDb (std::max (g, 1.0e-6f)) * w;
             const float gLin = std::pow (10.0f, gDb / 20.0f);
             model->slopeA[(size_t) fi] += gDb;
@@ -655,13 +656,13 @@ std::shared_ptr<SpectralModel> SpectralAnalyzer::analyse (const kf::audio::Buffe
         loopStart = attackEnd + framesFor (0.03);
         loopEnd = loopStart + std::max (1, std::min (framesFor (0.5), (int) (0.4 * (end - loopStart))));
     }
-    loopStart = jlimit (0, nf - 2, loopStart);
-    loopEnd = jlimit (loopStart + 1, nf - 1, loopEnd);
+    loopStart = kf::limit (0, nf - 2, loopStart);
+    loopEnd = kf::limit (loopStart + 1, nf - 1, loopEnd);
 
     auto slow = movingAverage (model->level, framesFor (0.12));
     const float ref = std::max (1.0e-9f, slow[(size_t) loopStart]);
     for (int fi = loopStart; fi <= loopEnd; ++fi)
-        model->loopGain[(size_t) fi] = jlimit (0.25f, 8.0f, ref / std::max (1.0e-9f, slow[(size_t) fi]));
+        model->loopGain[(size_t) fi] = kf::limit (0.25f, 8.0f, ref / std::max (1.0e-9f, slow[(size_t) fi]));
 
     model->onsetFrame = onset;
     model->attackEndFrame = attackEnd;

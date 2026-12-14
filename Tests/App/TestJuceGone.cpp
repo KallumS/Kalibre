@@ -2367,3 +2367,209 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own player plays the sound card's bloc
     }
     kal::ParallelGraph::ownGraphForTests() = forced;
 }
+
+#include "Maths.h"
+
+TEST ("stage 6 (0199, layer 6): Kalibre's maths helpers give JUCE's answers, bit for bit: largest and smallest, limit (limits crossed too), rounding (halves, huge, not-a-number), map, powers of two, the constants, and the random numbers from every seed")
+{
+    std::mt19937_64 random (6);
+    auto same = [] (double a, double b) { return std::memcmp (&a, &b, sizeof a) == 0 || (std::isnan (a) && std::isnan (b)); };
+    auto sameF = [] (float a, float b) { return std::memcmp (&a, &b, sizeof a) == 0 || (std::isnan (a) && std::isnan (b)); };
+    auto aDouble = [&]
+    {
+        switch (random() % 8)
+        {
+            case 0: return (double) ((std::int64_t) (random() % 4001) - 2000) + 0.5;                 // a half
+            case 1: return std::ldexp ((double) (random() % 1000000) - 500000.0, (int) (random() % 50)); // huge
+            case 2: return std::numeric_limits<double>::quiet_NaN();
+            case 3: return random() % 2 ? std::numeric_limits<double>::infinity() : -std::numeric_limits<double>::infinity();
+            case 4: return (double) ((std::int64_t) (random() % 21) - 10);
+            default: return std::uniform_real_distribution<double> (-1.0e4, 1.0e4) (random);
+        }
+    };
+    int differ = 0, compared = 0;
+    for (int i = 0; i < 200000; ++i)
+    {
+        const double a = aDouble(), b = aDouble(), c = aDouble(), d = aDouble();
+        const float fa = (float) a, fb = (float) b, fc = (float) c;
+        const int ia = (int) (random() % 2001) - 1000, ib = (int) (random() % 2001) - 1000, ic = (int) (random() % 2001) - 1000;
+        bool ok = true;
+        // Rounding: JUCE's own range is an int's; what's beyond it comes out as JUCE's trick gives it.
+        ok = ok && kf::roundToInt (a) == juce::roundToInt (a) && kf::roundToInt (fa) == juce::roundToInt (fa);
+        ok = ok && same (kf::largest (a, b), juce::jmax (a, b)) && same (kf::smallest (a, b), juce::jmin (a, b));
+        ok = ok && same (kf::largest (a, b, c), juce::jmax (a, b, c)) && same (kf::smallest (a, b, c), juce::jmin (a, b, c));
+        ok = ok && same (kf::largest (a, b, c, d), juce::jmax (a, b, c, d)) && same (kf::smallest (a, b, c, d), juce::jmin (a, b, c, d));
+        ok = ok && sameF (kf::largest (fa, fb), juce::jmax (fa, fb)) && sameF (kf::smallest (fa, fb, fc), juce::jmin (fa, fb, fc));
+        ok = ok && kf::largest (ia, ib, ic) == juce::jmax (ia, ib, ic) && kf::smallest (ia, ib) == juce::jmin (ia, ib);
+        // Limits either way round, as JUCE answers them (it only asserts in a debug build).
+        ok = ok && same (kf::limit (a, b, c), a <= b ? juce::jlimit (a, b, c) : (c < a ? a : (b < c ? b : c)));   // crossed: JUCE's rule as written
+        ok = ok && kf::limit (ia, ib, ic) == (ic < ia ? ia : (ib < ic ? ib : ic));
+        if (ia <= ib) ok = ok && kf::limit (ia, ib, ic) == juce::jlimit (ia, ib, ic);
+        if (fa <= fb) ok = ok && sameF (kf::limit (fa, fb, fc), juce::jlimit (fa, fb, fc));
+        ok = ok && same (kf::map (a, b, c), juce::jmap (a, b, c));
+        ok = ok && kf::approximatelyEqual (a, b) == juce::approximatelyEqual (a, b) && kf::approximatelyEqual (fa, fb) == juce::approximatelyEqual (fa, fb);
+        ok = ok && kf::approximatelyEqual (a, a + a * 1.0e-17) == juce::approximatelyEqual (a, a + a * 1.0e-17);
+        ok = ok && kf::approximatelyEqual (ia, ib) == juce::approximatelyEqual (ia, ib);
+        if (a != b) ok = ok && same (kf::map (c, a, b, d, a), juce::jmap (c, a, b, d, a));
+        if (! ok && differ++ < 5) std::printf ("    differs: %.17g %.17g %.17g %.17g\n", a, b, c, d);
+        ++compared;
+    }
+    std::printf ("    %d rounds of rounding, largest, smallest, limit and map: %d differ\n", compared, differ);
+    CHECK_EQ (differ, 0);
+
+    int powers = 0;
+    for (int n = -5; n <= 1 << 17; ++n) powers += kf::nextPowerOfTwo (n) == juce::nextPowerOfTwo (n) ? 0 : 1;
+    CHECK_EQ (powers, 0);
+    CHECK (same (kf::pi<double>, juce::MathConstants<double>::pi) && sameF (kf::pi<float>, juce::MathConstants<float>::pi));
+    CHECK (same (kf::twoPi<double>, juce::MathConstants<double>::twoPi) && sameF (kf::twoPi<float>, juce::MathConstants<float>::twoPi));
+    CHECK (same (kf::halfPi<double>, juce::MathConstants<double>::halfPi) && sameF (kf::halfPi<float>, juce::MathConstants<float>::halfPi));
+    CHECK (same (kf::euler<double>, juce::MathConstants<double>::euler) && sameF (kf::euler<float>, juce::MathConstants<float>::euler));
+    CHECK (same (kf::sqrt2<double>, juce::MathConstants<double>::sqrt2) && sameF (kf::sqrt2<float>, juce::MathConstants<float>::sqrt2));
+
+    // The random numbers: from the same seed, every kind asked for in turn, the same.
+    int numbers = 0, randomDiffer = 0;
+    for (const juce::int64 seed : { (juce::int64) 0, (juce::int64) 1, (juce::int64) 42, (juce::int64) -5, (juce::int64) 1000000000000LL, (juce::int64) 0x7fffffffffffffffLL })
+    {
+        kf::Random own (seed);
+        juce::Random theirs (seed);
+        for (int i = 0; i < 20000; ++i)
+        {
+            bool ok = true;
+            switch (i % 7)
+            {
+                case 0: ok = own.nextInt() == theirs.nextInt(); break;
+                case 1: { const int m = 1 + i % 1000; ok = own.nextInt (m) == theirs.nextInt (m); break; }
+                case 2: ok = own.nextInt64() == theirs.nextInt64(); break;
+                case 3: ok = own.nextBool() == theirs.nextBool(); break;
+                case 4: ok = sameF (own.nextFloat(), theirs.nextFloat()); break;
+                case 5: ok = same (own.nextDouble(), theirs.nextDouble()); break;
+                default: ok = own.nextInt (-50, 70) == theirs.nextInt (juce::Range<int> (-50, 70)); break;
+            }
+            randomDiffer += ok ? 0 : 1;
+            ++numbers;
+        }
+        CHECK (own.getSeed() == theirs.getSeed());
+    }
+    std::printf ("    %d random numbers from 6 seeds: %d differ\n", numbers, randomDiffer);
+    CHECK_EQ (randomDiffer, 0);
+    // Seeded from the clock: two made at once differ, as JUCE's do.
+    kf::Random one, two;
+    CHECK (one.nextInt64() != two.nextInt64());
+}
+
+#include "Controls.h"
+
+TEST ("stage 6 (0199, layer 6): a slider of Kalibre's own shows a whole-number value as JUCE's showed it, halves rounded to even (2.5 is 2, 3.5 is 4)")
+{
+    kf::ui::Slider own;
+    juce::Slider theirs;
+    own.setNumDecimalPlacesToDisplay (0);
+    theirs.setNumDecimalPlacesToDisplay (0);
+    int differ = 0;
+    for (const double v : { 2.5, 3.5, -2.5, -0.5, 0.5, 1.4999, 1.5, 7.0, 1000.5, -1000.5 })
+    {
+        const auto o = juce::String::fromUTF8 (own.getTextFromValue (v).toRawUTF8());
+        const auto t = theirs.getTextFromValue (v);
+        if (o != t) { ++differ; std::printf ("    %g: Kalibre's %s, JUCE's %s\n", v, o.toRawUTF8(), t.toRawUTF8()); }
+    }
+    CHECK_EQ (differ, 0);
+}
+
+#include "Clock.h"
+#include "System.h"
+
+TEST ("stage 6 (0199, layer 6): Kalibre's own clock and dates give JUCE's: the same clocks, the same day, hour and words for moments over three centuries, before 1970 too")
+{
+    // The dates: the same parts and words, in this computer's own time zone.
+    std::mt19937_64 dice (199);
+    std::uniform_int_distribution<long long> when (-2'208'988'800'000LL, 4'102'444'800'000LL);   // 1900 to 2100
+    const char* formats[] = { "%Y-%m-%d %H%M%S", "%Y-%m-%d %H.%M.%S.", "%Y-%m-%d %H:%M:%S", "%a %d %b %Y %I%p %j %U %Z %z", "%%", "" };
+    int differ = 0, moments = 0;
+    for (int round = 0; round < 20'000; ++round)
+    {
+        long long ms = when (dice);
+        if (round % 4 == 1) ms -= ms % 1000;       // whole seconds
+        if (round % 4 == 2) ms = (ms / 1000) * 1000 + 999;
+        const kf::Time own (ms);
+        const juce::Time theirs (ms);
+        bool ok = own.getYear() == theirs.getYear() && own.getMonth() == theirs.getMonth()
+               && own.getDayOfMonth() == theirs.getDayOfMonth() && own.getDayOfWeek() == theirs.getDayOfWeek()
+               && own.getHours() == theirs.getHours() && own.getMinutes() == theirs.getMinutes()
+               && own.getSeconds() == theirs.getSeconds() && own.getMilliseconds() == theirs.getMilliseconds()
+               && own.getHoursInAmPmFormat() == theirs.getHoursInAmPmFormat() && own.isAfternoon() == theirs.isAfternoon()
+               && own.getUTCOffsetSeconds() == theirs.getUTCOffsetSeconds()
+               && own.getMonthName (true).toStdString() == theirs.getMonthName (true).toStdString()
+               && own.getMonthName (false).toStdString() == theirs.getMonthName (false).toStdString()
+               && own.toISO8601 (true).toStdString() == theirs.toISO8601 (true).toStdString()
+               && own.toISO8601 (false).toStdString() == theirs.toISO8601 (false).toStdString();
+        for (int b = 0; b < 16; ++b)
+            ok = ok && own.toString (b & 1, b & 2, b & 4, b & 8).toStdString() == theirs.toString (b & 1, b & 2, b & 4, b & 8).toStdString();
+        if (round % 10 == 0)
+            for (auto* f : formats)
+                ok = ok && own.formatted (f).toStdString() == theirs.formatted (f).toStdString();
+        if (! ok && differ < 5)
+            std::printf ("    %lld: Kalibre's %s, JUCE's %s\n", ms, own.toString (true, true).toRawUTF8(), theirs.toString (true, true).toRawUTF8());
+        differ += ok ? 0 : 1;
+        ++moments;
+    }
+    std::printf ("    %d moments: %d differ\n", moments, differ);
+    CHECK_EQ (differ, 0);
+    CHECK_EQ (kf::Time::getMonthName (13, false).toStdString(), juce::Time::getMonthName (13, false).toStdString());
+
+    // Sums on moments.
+    kf::Time a (1000), b (250);
+    a += 5;  CHECK_EQ (a.toMilliseconds(), 1005LL);
+    CHECK_EQ (a - b, 755LL);
+    CHECK (b < a);
+
+    // The clocks: the very same ones, so Kalibre's reading falls between two of JUCE's.
+    CHECK_EQ (kf::time::ticksPerSecond(), juce::Time::getHighResolutionTicksPerSecond());
+    int outside = 0;
+    for (int i = 0; i < 2000; ++i)
+    {
+        const auto t0 = juce::Time::getHighResolutionTicks();
+        const auto t = kf::time::ticks();
+        const auto t1 = juce::Time::getHighResolutionTicks();
+        const auto h0 = juce::Time::getMillisecondCounterHiRes();
+        const auto h = kf::time::msCounterHiRes();
+        const auto h1 = juce::Time::getMillisecondCounterHiRes();
+        const auto m0 = juce::Time::getMillisecondCounter();
+        const auto m = kf::time::msCounter();
+        const auto m1 = juce::Time::getMillisecondCounter();
+        const auto n0 = juce::Time::currentTimeMillis();
+        const auto n = kf::time::nowMs();
+        const auto n1 = juce::Time::currentTimeMillis();
+        const auto c0 = juce::Time::getCurrentTime().toMilliseconds();
+        const auto c = kf::Time::now().toMilliseconds();
+        const auto c1 = juce::Time::getCurrentTime().toMilliseconds();
+        if (! (t0 <= t && t <= t1 && h0 <= h && h <= h1 && m0 <= m && m <= m1 && n0 <= n && n <= n1 && c0 <= c && c <= c1)) ++outside;
+    }
+    CHECK_EQ (outside, 0);
+    for (const long long t : { 0LL, 1LL, 24'000'000LL, 123'456'789'012LL, -5LL })
+        CHECK (kf::time::ticksToSeconds (t) == juce::Time::highResolutionTicksToSeconds (t));
+    for (const double s : { 0.0, 0.001, 1.5, 3600.25, -2.0 })
+        CHECK_EQ (kf::time::secondsToTicks (s), juce::Time::secondsToHighResolutionTicks (s));
+}
+
+TEST ("stage 6 (0199, layer 6): Kalibre's own computer details give JUCE's words: the system's name, the processor, the computer's name, the counts of processors and cores, environment variables")
+{
+    CHECK_EQ (kf::system::operatingSystemName().toStdString(), juce::SystemStats::getOperatingSystemName().toStdString());
+    CHECK_EQ (kf::system::cpuModel().toStdString(), juce::SystemStats::getCpuModel().toStdString());
+    CHECK_EQ (kf::system::computerName().toStdString(), juce::SystemStats::getComputerName().toStdString());
+    CHECK_EQ (kf::system::numCpus(), juce::SystemStats::getNumCpus());
+    CHECK_EQ (kf::system::numPhysicalCpus(), juce::SystemStats::getNumPhysicalCpus());
+    std::printf ("    %s, %s, %d processors, %d cores\n", kf::system::operatingSystemName().toRawUTF8(),
+                 kf::system::cpuModel().toRawUTF8(), kf::system::numCpus(), kf::system::numPhysicalCpus());
+
+   #if JUCE_WINDOWS
+    _putenv_s ("KALIBRE_SYSTEM_TEST_SET", "caf\xc3\xa9 \xe2\x99\xab");
+   #else
+    setenv ("KALIBRE_SYSTEM_TEST_SET", "caf\xc3\xa9 \xe2\x99\xab", 1);
+    setenv ("KALIBRE_SYSTEM_TEST_EMPTY", "", 1);
+   #endif
+    for (const char* name : { "KALIBRE_SYSTEM_TEST_SET", "KALIBRE_SYSTEM_TEST_EMPTY", "KALIBRE_SYSTEM_TEST_NEVER_SET", "PATH", "HOME" })
+        for (const char* otherwise : { "", "fallback" })
+            CHECK_EQ (kf::system::environment (name, otherwise).toStdString(),
+                      juce::SystemStats::getEnvironmentVariable (name, otherwise).toStdString());
+    CHECK_EQ (kf::system::environment ("KALIBRE_SYSTEM_TEST_SET").toStdString(), std::string ("caf\xc3\xa9 \xe2\x99\xab"));
+}

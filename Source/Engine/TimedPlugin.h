@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include "Maths.h"
 #include "AudioBuffer.h"
 #include "CrashContext.h"
 #include "LoudnessMatch.h"
@@ -116,10 +117,10 @@ public:
         setLatencySamples (inner->getLatencySamples());
         makeBypassDelay();
         match.prepare (rate, block);
-        const int chans = juce::jmax (1, getTotalNumInputChannels(), getTotalNumOutputChannels());
+        const int chans = kf::largest (1, getTotalNumInputChannels(), getTotalNumOutputChannels());
         juceView.setSize (chans, 1);    // their lists of channels made now, not while playing
         pieceView.setSize (chans, 1);
-        const int most = juce::jmax (block, 8192);
+        const int most = kf::largest (block, 8192);
         for (auto& c : curves) c.values.assign ((size_t) most, 0.0f);
         breaks.assign ((size_t) most, 0);
         curveSamples = 0;
@@ -291,7 +292,7 @@ private:
                 const float v = c.values[(size_t) from];
                 if (c.param && std::abs (c.param->getValue() - v) > 1.0e-7f) c.param->setValue (v);
             }
-            int to = juce::jmin (n, from + rampPiece);
+            int to = kf::smallest (n, from + rampPiece);
             for (int i = from + 1; i < to; ++i) if (breaks[(size_t) i] != 0) { to = i; break; }
             pieceMidi.clear();
             for (const auto m : midi)
@@ -330,7 +331,7 @@ private:
                 last[(size_t) k] = v;
                 changeSamples[(size_t) count] = from; changeParams[(size_t) count] = c.param->getParameterIndex(); changeValues[(size_t) count] = v; ++count;
             }
-            int to = juce::jmin (n, from + rampPiece);
+            int to = kf::smallest (n, from + rampPiece);
             for (int i = from + 1; i < to; ++i) if (breaks[(size_t) i] != 0) { to = i; break; }
             from = to;
         }
@@ -349,14 +350,14 @@ private:
     {
         if (auto* t = tap.load (std::memory_order_relaxed)) t->caught (midi, false);   // bypassed: what it would have played
         const int n = audio.getNumSamples();
-        const int passing = juce::jmin (getMainBusNumInputChannels(), getMainBusNumOutputChannels(), audio.getNumChannels());
+        const int passing = kf::smallest (getMainBusNumInputChannels(), getMainBusNumOutputChannels(), audio.getNumChannels());
         for (int ch = passing; ch < audio.getNumChannels(); ++ch) audio.clear (ch, 0, n);
         auto* ring = bypassRing.load (std::memory_order_acquire);
         const int delay = getLatencySamples();
         if (delay <= 0 || ring == nullptr || passing == 0) return;
         const int size = ring->getNumSamples();
-        const int d = juce::jmin (delay, size - 1);
-        for (int ch = 0; ch < juce::jmin (passing, ring->getNumChannels()); ++ch)
+        const int d = kf::smallest (delay, size - 1);
+        for (int ch = 0; ch < kf::smallest (passing, ring->getNumChannels()); ++ch)
         {
             auto* x = audio.getWritePointer (ch);
             auto* r = ring->getWritePointer (ch);
@@ -379,10 +380,10 @@ private:
     void makeBypassDelay()
     {
         const int want = getLatencySamples() + 1;
-        const int chans = juce::jmax (1, getMainBusNumInputChannels());
+        const int chans = kf::largest (1, getMainBusNumInputChannels());
         if (want <= 1 || (bypassOwned && bypassOwned->getNumSamples() >= want && bypassOwned->getNumChannels() >= chans)) return;
         auto next = std::make_unique<kf::audio::Buffer<float>>();
-        next->setSize (chans, juce::nextPowerOfTwo (want));
+        next->setSize (chans, kf::nextPowerOfTwo (want));
         next->clear();
         bypassRing.store (next.get(), std::memory_order_release);
         bypassRetired = std::move (bypassOwned);

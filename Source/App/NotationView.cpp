@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "NotationView.h"
 #include "DrawJuce.h"
 #include "OwnTypes.h"
@@ -71,7 +72,7 @@ void NotationView::changeListenerCallback (ChangeBroadcaster*)
 
 int NotationView::lanesHeight() const
 {
-    return lanes.heightFor (jmax (0, getHeight() - theme::px (40) - theme::px (150)));
+    return lanes.heightFor (kf::largest (0, getHeight() - theme::px (40) - theme::px (150)));
 }
 
 // The glyphs' ticks count from where the clip starts playing (its offset).
@@ -175,7 +176,7 @@ void NotationView::paint (kf::draw::Canvas& canvas)
     double quarters = 0;
     for (size_t i = 0; i < bars.size() && i < 4; ++i) quarters += (double) bars[i].length / PPQ;
     const float room = (float) a.getRight() - x - 24.0f - 8.0f;
-    const float unit = jmax ((float) theme::px (34), quarters > 0 ? room / (float) quarters : 0.0f);
+    const float unit = kf::largest ((float) theme::px (34), quarters > 0 ? room / (float) quarters : 0.0f);
     for (auto& bar : bars)
     {
         g.setColour (theme::textSecondary);
@@ -191,7 +192,7 @@ void NotationView::paint (kf::draw::Canvas& canvas)
         }
         for (auto& gl : bar.glyphs)
         {
-            const float w = jmax ((float) theme::px (24), unit * (float) gl.duration.ticks / (float) PPQ);
+            const float w = kf::largest ((float) theme::px (24), unit * (float) gl.duration.ticks / (float) PPQ);
             tickX.push_back ({ gl.start, x });
             const bool filled = gl.duration.value != Value::Whole && gl.duration.value != Value::Half;
             if (gl.rest)
@@ -227,8 +228,8 @@ void NotationView::paint (kf::draw::Canvas& canvas)
                                     Rectangle<float> (x - 13, y - 9, 12, 18).toNearestInt(), kf::draw::centredRight, false);
                     }
                     if (gl.duration.dotted) g.fillEllipse (x + lineGap() * 1.6f, y - 1.5f, 3.0f, 3.0f);
-                    stemTop = jmin (stemTop, y);
-                    stemBottom = jmax (stemBottom, y);
+                    stemTop = kf::smallest (stemTop, y);
+                    stemBottom = kf::largest (stemBottom, y);
                     placed.push_back ({ gl.start, gl.pitches[i], head });
                 }
                 if (gl.duration.value != Value::Whole)

@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "OwnProcessor.h"
 #include "PreviewPlayer.h"
 #include "AudioFiles.h"
@@ -26,7 +27,7 @@ PreviewPlayer::~PreviewPlayer()
 double PreviewPlayer::progress() const
 {
     const int n = length.load();
-    return n > 0 && position.load() < n ? jlimit (0.0, 1.0, (double) position.load() / n) : -1.0;
+    return n > 0 && position.load() < n ? kf::limit (0.0, 1.0, (double) position.load() / n) : -1.0;
 }
 
 double PreviewPlayer::secondsToNextBeat (const Engine& e, const TempoMap& tempo)
@@ -35,7 +36,7 @@ double PreviewPlayer::secondsToNextBeat (const Engine& e, const TempoMap& tempo)
     const double now = e.position();
     const Tick at = tempo.tickAt (now);
     const Tick next = ((at + PPQ - 1) / PPQ) * PPQ;
-    return jmax (0.0, tempo.secondsAt (next) - now);
+    return kf::largest (0.0, tempo.secondsAt (next) - now);
 }
 
 std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& item, bool sync, double songBpm, double rate)
@@ -55,8 +56,8 @@ std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& 
         for (int t = 0; t < mf.getNumTracks(); ++t) all.addSequence (*mf.getTrack (t), 0);
         all.sort();
         double lastFrame = 0;
-        for (auto* ev : all) if (ev->message.isNoteOnOrOff()) lastFrame = jmax (lastFrame, ev->message.getTimeStamp() * perTick);
-        const int frames = (int) jmin (longest * rate, lastFrame + rate);   // a second to ring out
+        for (auto* ev : all) if (ev->message.isNoteOnOrOff()) lastFrame = kf::largest (lastFrame, ev->message.getTimeStamp() * perTick);
+        const int frames = (int) kf::smallest (longest * rate, lastFrame + rate);   // a second to ring out
         if (frames <= 0) return nullptr;
         OwnProcessor synth (std::make_unique<KalibreSynth>());   // as the engine holds it
         const int block = 512;
@@ -68,7 +69,7 @@ std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& 
         int next = 0;
         for (int done = 0; done < frames; done += block)
         {
-            const int n = jmin (block, frames - done);
+            const int n = kf::smallest (block, frames - done);
             MidiBuffer midi;
             for (; next < all.getNumEvents(); ++next)
             {
@@ -76,7 +77,7 @@ std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& 
                 const int frame = (int) std::llround (m.getTimeStamp() * perTick);
                 if (frame >= done + n) break;
                 if (m.isNoteOnOrOff() || m.isController() || m.isPitchWheel())
-                    midi.addEvent (m, jlimit (0, n - 1, frame - done));
+                    midi.addEvent (m, kf::limit (0, n - 1, frame - done));
             }
             if (done + n >= frames) midi.addEvent (MidiMessage::allNotesOff (1), 0);
             AudioBuffer<float> view (chunk.getArrayOfWritePointers(), 2, n);
@@ -89,7 +90,7 @@ std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& 
 
     auto r = audiofile::open (toJuce (file));
     if (! r || r->sampleRate <= 0) return nullptr;
-    const int fileFrames = (int) jmin<int64> (r->lengthInSamples, (int64) (longest * r->sampleRate));
+    const int fileFrames = (int) kf::smallest<int64> (r->lengthInSamples, (int64) (longest * r->sampleRate));
     if (fileFrames <= 0) return nullptr;
     AudioBuffer<float> raw (2, fileFrames);
     audiofile::read (*r, raw, 0, fileFrames, 0, true, r->numChannels > 1);
@@ -99,7 +100,7 @@ std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& 
     CachedAudio source;
     source.sampleRate = rate;
     const double ratio = r->sampleRate / rate;
-    const int frames = jmax (1, (int) std::floor (fileFrames / ratio));
+    const int frames = kf::largest (1, (int) std::floor (fileFrames / ratio));
     source.buffer.setSize (2, frames);
     for (int c = 0; c < 2; ++c)
     {
@@ -117,7 +118,7 @@ std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& 
         Clip clip;
         clip.kind = Clip::Kind::Audio;
         clip.start = 0;
-        clip.length = jmax<Tick> (1, (Tick) std::llround (seconds * item.bpm / 60.0 * PPQ));
+        clip.length = kf::largest<Tick> (1, (Tick) std::llround (seconds * item.bpm / 60.0 * PPQ));
         clip.audio.file = item.path;
         clip.audio.sourceLength = seconds;
         clip.audio.fileSampleRate = rate;
@@ -215,7 +216,7 @@ void PreviewPlayer::audioDeviceIOCallbackWithContext (const float* const*, int, 
         for (int c = 0; c < numOuts && c < 2; ++c)
             if (outs[c]) outs[c][i] = s->buffer.getSample (c, pos) * gain;
     }
-    position = jmax (0, pos);
+    position = kf::largest (0, pos);
 }
 
 } // namespace kal

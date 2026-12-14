@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "Arrange.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -263,7 +264,7 @@ void TrackHeader::showMenu()
         uikf::ask (w, [this] (int ok, const kf::ui::Question& asked)
         {
             if (ok != 1) return;
-            const double ms = jlimit (-2000.0, 2000.0, toJuce (asked.text ("ms")).getDoubleValue());
+            const double ms = kf::limit (-2000.0, 2000.0, toJuce (asked.text ("ms")).getDoubleValue());
             c.apply ("Track Delay", [this, ms] (Project& p) { if (auto* tr = p.track (id)) tr->delayMs = ms; });
         });
     });
@@ -331,11 +332,11 @@ void TrackHeader::routingMenu()
             c.apply ("Input", [this, ch, stereo] (Project& p) { if (auto* tr = p.track (id)) { tr->input.audioChannel = ch; tr->input.stereo = stereo; } });
         };
         m.addItem ("None", true, t->input.audioChannel < 0, [setInput] { setInput (-1, true); });
-        for (int ch = 0; ch + 1 < jmax (2, inputs); ch += 2)
+        for (int ch = 0; ch + 1 < kf::largest (2, inputs); ch += 2)
             m.addItem ("Inputs " + juce::String (ch + 1) + "-" + juce::String (ch + 2) + " (Stereo)", true,
                        t->input.audioChannel == ch && t->input.stereo, [setInput, ch] { setInput (ch, true); });
         kf::ui::Menu mono;
-        for (int ch = 0; ch < jmax (2, inputs); ++ch)
+        for (int ch = 0; ch < kf::largest (2, inputs); ++ch)
             mono.addItem ("Input " + juce::String (ch + 1), true, t->input.audioChannel == ch && ! t->input.stereo, [setInput, ch] { setInput (ch, false); });
         m.addSubMenu ("Mono", mono, true, t->input.audioChannel >= 0 && ! t->input.stereo);
 
@@ -437,8 +438,8 @@ void Arrange::fixNotes (Id clip)
     {
         if (ok != 1) return;
         Controller::NoteFixOptions chosen;
-        chosen.timing = (Controller::NoteFixOptions::Timing) jmax (0, asked.chosen ("timing"));
-        chosen.volume = (Controller::NoteFixOptions::Volume) jmax (0, asked.chosen ("volume"));
+        chosen.timing = (Controller::NoteFixOptions::Timing) kf::largest (0, asked.chosen ("timing"));
+        chosen.volume = (Controller::NoteFixOptions::Volume) kf::largest (0, asked.chosen ("volume"));
         chosen.toAttack = asked.chosen ("align") != 1;
         c.lastNoteFix = chosen;
         c.fixNoteTimingsAndVolume (clip, chosen);
@@ -486,7 +487,7 @@ void TrackHeader::mouseUp (const kf::ui::Mouse& m)
     {
         float y = m.position.y;
         for (const kf::ui::View* v = this; v != nullptr && v != &arrange; v = v->parent()) y += v->bounds().y;
-        arrange.reorder (id, roundToInt (y));
+        arrange.reorder (id, kf::roundToInt (y));
     }
     dragging = false;
 }
@@ -585,7 +586,7 @@ void Arrange::layoutRows()
     for (int i = headers.size(); --i >= 0;)
         if (! shown.count (headers[i]->id)) headers.remove (i);
     const int top = rulerHeight();
-    headerColumn.setBounds (0.0f, (float) top, (float) headerWidth(), (float) jmax (0, getHeight() - top));
+    headerColumn.setBounds (0.0f, (float) top, (float) headerWidth(), (float) kf::largest (0, getHeight() - top));
     std::unordered_map<Id, TrackHeader*> byTrack;
     for (auto* x : headers) byTrack[x->id] = x;
     std::unordered_map<Id, const Track*> trackById;
@@ -603,9 +604,9 @@ void Arrange::layoutRows()
         if (auto t = trackById.find (r.track); t != trackById.end()) h->update (*t->second);
     }
     const auto lanes = laneArea();
-    vbar.setRangeLimits (0, jmax (contentHeight + theme::px (80), lanes.getHeight()));
+    vbar.setRangeLimits (0, kf::largest (contentHeight + theme::px (80), lanes.getHeight()));
     vbar.setCurrentRange (scrollY, lanes.getHeight(), dontSendNotification);
-    const double end = (double) jmax (c.project.endTick(), c.project.tempo.barStart (8)) + c.project.tempo.barStart (8);
+    const double end = (double) kf::largest (c.project.endTick(), c.project.tempo.barStart (8)) + c.project.tempo.barStart (8);
     hbar.setRangeLimits (0, end);
     hbar.setCurrentRange (timeline.startTick, lanes.getWidth() / timeline.pixelsPerTick, dontSendNotification);
 }
@@ -675,7 +676,7 @@ void Arrange::timerCallback()
     {
         // While recording, all between, where the take grows.
         if (c.recordingTake().first >= 0)
-            repaint ((int) std::floor (jmin (x, lastPlayheadX)) - 2, 0, (int) std::ceil (std::abs (x - lastPlayheadX)) + 6, getHeight());
+            repaint ((int) std::floor (kf::smallest (x, lastPlayheadX)) - 2, 0, (int) std::ceil (std::abs (x - lastPlayheadX)) + 6, getHeight());
         const int top = 0;
         repaint ((int) std::floor (lastPlayheadX) - 2, top, 6, getHeight());
         repaint ((int) std::floor (x) - 2, top, 6, getHeight());
@@ -695,8 +696,8 @@ const std::vector<float>& Arrange::peaksFor (const juce::String& file)
         const auto& b = audio->buffer;
         const int step = 256;
         for (int i = 0; i < b.getNumSamples(); i += step)
-            out.push_back (jmax (b.getMagnitude (0, i, jmin (step, b.getNumSamples() - i)),
-                                 b.getMagnitude (1, i, jmin (step, b.getNumSamples() - i))));
+            out.push_back (kf::largest (b.getMagnitude (0, i, kf::smallest (step, b.getNumSamples() - i)),
+                                 b.getMagnitude (1, i, kf::smallest (step, b.getNumSamples() - i))));
     }
     return out;
 }
@@ -770,7 +771,7 @@ Rectangle<int> Arrange::barNumberArea (int bar) const
     int x = (int) xOf (tempo.barStart (bar)) + 4;
     // A marker's flag on the bar line: the number after it.
     for (auto& mk : c.project.markers)
-        if (const float fx = xOf (mk.tick); fx > (float) x - 8 && fx < (float) x + 4) x = jmax (x, (int) fx + 9);
+        if (const float fx = xOf (mk.tick); fx > (float) x - 8 && fx < (float) x + 4) x = kf::largest (x, (int) fx + 9);
     const int w = GlyphArrangement::getStringWidthInt (theme::font (theme::smallPoints), juce::String (bar + 1)) + 2;
     return { x, theme::px (2), w, theme::px (16) };
 }
@@ -783,9 +784,9 @@ Rectangle<int> Arrange::markerNameArea (const Marker& mk) const
     const int bar = c.project.tempo.barAt (mk.tick);
     if (const auto n = barNumberArea (bar); ! n.isEmpty() && n.getRight() > x && n.getX() < x + theme::px (8))
         x = n.getRight() + theme::px (4);
-    int w = jmin (theme::px (120), GlyphArrangement::getStringWidthInt (theme::font (theme::smallPoints), juce::String (mk.name)) + 4);
+    int w = kf::smallest (theme::px (120), GlyphArrangement::getStringWidthInt (theme::font (theme::smallPoints), juce::String (mk.name)) + 4);
     if (const auto next = barNumberArea (bar + 1); ! next.isEmpty() && next.getX() < x + w)
-        w = jmax (theme::px (24), next.getX() - x - 2);
+        w = kf::largest (theme::px (24), next.getX() - x - 2);
     return { x, theme::px (8), w, theme::px (14) };
 }
 
@@ -941,7 +942,7 @@ void Arrange::drawChordLane (Pen& g, Rectangle<int> r)
     {
         const auto& ch = chords[i];
         if (ch.name.empty()) continue;
-        auto box = Rectangle<float> (xOf (ch.start), (float) r.getY() + 3, jmax (2.0f, xOf (ch.end) - xOf (ch.start) - 2.0f), (float) r.getHeight() - 6);
+        auto box = Rectangle<float> (xOf (ch.start), (float) r.getY() + 3, kf::largest (2.0f, xOf (ch.end) - xOf (ch.start) - 2.0f), (float) r.getHeight() - 6);
         const bool sounding = (int) i == chordSounding;
         g.setColour (sounding ? theme::accent : theme::raised);
         g.fillRoundedRectangle (box, 3.0f);
@@ -990,7 +991,7 @@ void Arrange::drawTempoLane (Pen& g, Rectangle<int> r)
         // Kept inside the lane: at small text sizes the top value was cut off.
         g.setFont (theme::font (theme::smallPoints));
         const int labelH = theme::px (12);
-        g.drawText (juce::String (tp.bpm, 1), (int) x + 6, jmax (r.getY(), (int) yOf (tp.bpm) - labelH - 2), 60, labelH, kf::draw::centredLeft, false);
+        g.drawText (juce::String (tp.bpm, 1), (int) x + 6, kf::largest (r.getY(), (int) yOf (tp.bpm) - labelH - 2), 60, labelH, kf::draw::centredLeft, false);
         g.setColour (theme::control);
     }
     g.restoreState();
@@ -1005,7 +1006,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<floa
     g.fillRoundedRectangle (r, 4.0f);
     g.setColour (chosen ? theme::accent : col.withMultipliedBrightness (0.9f));
     g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, chosen ? 2.0f : 1.0f);
-    auto title = r.removeFromTop (jmin (16.0f, r.getHeight() * 0.4f));
+    auto title = r.removeFromTop (kf::smallest (16.0f, r.getHeight() * 0.4f));
     // The name bar, a shade deeper: drag it to move the clip (0141).
     {
         Pen::ScopedSaveState keep (g);
@@ -1024,7 +1025,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<floa
     // An alias clip (decision 0074): two links of a chain at the top right; edits reach every copy.
     if (clip.link != 0 && title.getWidth() > 30.0f)
     {
-        auto badge = title.removeFromRight (jmin (22.0f, title.getHeight() + 6.0f)).reduced (3.0f, jmax (2.0f, title.getHeight() * 0.22f));
+        auto badge = title.removeFromRight (kf::smallest (22.0f, title.getHeight() + 6.0f)).reduced (3.0f, kf::largest (2.0f, title.getHeight() * 0.22f));
         const float w = badge.getWidth() * 0.62f, h = badge.getHeight();
         g.setColour (theme::text);
         g.drawRoundedRectangle ({ badge.getX(), badge.getY(), w, h }, h * 0.5f, 1.3f);
@@ -1055,7 +1056,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<floa
         for (auto& n : clip.midi.notes) { lo = std::min (lo, n.pitch); hi = std::max (hi, n.pitch); }
         if (lo > hi) { g.restoreState(); return; }
         lo -= 2; hi += 2;
-        const float rowH = jmax (1.0f, r.getHeight() / (float) (hi - lo + 1));
+        const float rowH = kf::largest (1.0f, r.getHeight() / (float) (hi - lo + 1));
         g.setColour (theme::text.withAlpha (clip.muted ? 0.4f : 0.9f));
         const Tick content = clip.loopLength > 0 ? clip.loopLength : std::numeric_limits<Tick>::max() / 4;
         // Only what can be seen (0196): a clip of 100,000 notes drew every one.
@@ -1067,8 +1068,8 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<floa
                 const Tick a = base + n.start;
                 if (a + n.length < clip.start || a >= clip.end()) continue;
                 const float x0 = xOf (a), x1 = xOf (std::min (a + n.length, clip.end()));
-                if (x0 > (float) seen.getRight() + 1.0f || x0 + jmax (1.0f, x1 - x0 - 1.0f) < (float) seen.getX() - 1.0f) continue;
-                g.fillRect (x0, r.getBottom() - (float) (n.pitch - lo + 1) * rowH, jmax (1.0f, x1 - x0 - 1.0f), jmax (1.0f, rowH - 0.5f));
+                if (x0 > (float) seen.getRight() + 1.0f || x0 + kf::largest (1.0f, x1 - x0 - 1.0f) < (float) seen.getX() - 1.0f) continue;
+                g.fillRect (x0, r.getBottom() - (float) (n.pitch - lo + 1) * rowH, kf::largest (1.0f, x1 - x0 - 1.0f), kf::largest (1.0f, rowH - 0.5f));
             }
             if (clip.loopLength <= 0) break;
             g.setColour (theme::text.withAlpha (0.25f));
@@ -1087,7 +1088,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<floa
             g.setColour (theme::text.withAlpha (clip.muted ? 0.35f : 0.85f));
             const auto& tempo = c.project.tempo;
             const double clipStartSec = tempo.secondsAt (clip.start);
-            for (float x = jmax (r.getX(), (float) laneArea().getX()); x < jmin (r.getRight(), (float) laneArea().getRight()); x += 1.0f)
+            for (float x = kf::largest (r.getX(), (float) laneArea().getX()); x < kf::smallest (r.getRight(), (float) laneArea().getRight()); x += 1.0f)
             {
                 double src;
                 if (clip.audio.warp != WarpMode::Off && clip.audio.sourceBpm > 0)
@@ -1096,8 +1097,8 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<floa
                     src = clip.audio.sourceStart + tempo.secondsAt (tickAt (x)) - clipStartSec + (tempo.secondsAt (clip.start) - tempo.secondsAt (clip.start - clip.offset));
                 const int i = (int) (src * rate / 256.0);
                 if (i < 0 || i >= (int) pk.size()) continue;
-                const float h = jmin (1.0f, (float) (pk[(size_t) i] * gain)) * half;
-                g.fillRect (x, mid - h, 1.0f, jmax (1.0f, h * 2.0f));
+                const float h = kf::smallest (1.0f, (float) (pk[(size_t) i] * gain)) * half;
+                g.fillRect (x, mid - h, 1.0f, kf::largest (1.0f, h * 2.0f));
             }
         }
         // Warp markers: drag one to move that moment of the audio.
@@ -1118,15 +1119,15 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<floa
     {
         const auto& tempo = c.project.tempo;
         const float full = r.getRight() - r.getX();
-        const float inW = jlimit (0.0f, full, xOf (tempo.tickAt (tempo.secondsAt (clip.start) + clip.audio.fadeIn)) - xOf (clip.start));
-        const float outW = jlimit (0.0f, full, xOf (clip.end()) - xOf (tempo.tickAt (tempo.secondsAt (clip.end()) - clip.audio.fadeOut)));
+        const float inW = kf::limit (0.0f, full, xOf (tempo.tickAt (tempo.secondsAt (clip.start) + clip.audio.fadeIn)) - xOf (clip.start));
+        const float outW = kf::limit (0.0f, full, xOf (clip.end()) - xOf (tempo.tickAt (tempo.secondsAt (clip.end()) - clip.audio.fadeOut)));
         g.setColour (theme::ink.withAlpha (0.45f));
         if (inW > 0.5f)
         {
             Path p;
             p.startNewSubPath (r.getX(), r.getBottom());
             for (int i = 0; i <= 16; ++i)
-                p.lineTo (r.getX() + inW * (float) i / 16.0f, r.getBottom() - r.getHeight() * std::sin (MathConstants<float>::halfPi * (float) i / 16.0f));
+                p.lineTo (r.getX() + inW * (float) i / 16.0f, r.getBottom() - r.getHeight() * std::sin (kf::halfPi<float> * (float) i / 16.0f));
             p.lineTo (r.getX(), r.getY());
             p.closeSubPath();
             g.fillPath (p);
@@ -1136,7 +1137,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<floa
             Path p;
             p.startNewSubPath (r.getRight(), r.getBottom());
             for (int i = 0; i <= 16; ++i)
-                p.lineTo (r.getRight() - outW * (float) i / 16.0f, r.getBottom() - r.getHeight() * std::sin (MathConstants<float>::halfPi * (float) i / 16.0f));
+                p.lineTo (r.getRight() - outW * (float) i / 16.0f, r.getBottom() - r.getHeight() * std::sin (kf::halfPi<float> * (float) i / 16.0f));
             p.lineTo (r.getRight(), r.getY());
             p.closeSubPath();
             g.fillPath (p);
@@ -1204,7 +1205,7 @@ void Arrange::drawTake (Pen& g, const Track& t, int index, Rectangle<int> r)
     g.reduceClipRegion (r);
     for (auto& clip : take.clips)
     {
-        Rectangle<float> box (xOf (clip.start), (float) r.getY() + 3, jmax (3.0f, xOf (clip.end()) - xOf (clip.start)), (float) r.getHeight() - 6);
+        Rectangle<float> box (xOf (clip.start), (float) r.getY() + 3, kf::largest (3.0f, xOf (clip.end()) - xOf (clip.start)), (float) r.getHeight() - 6);
         g.setColour (theme::underWords (Colour (t.colour), 0.3f));
         g.fillRoundedRectangle (box, 3.0f);
     }
@@ -1216,7 +1217,7 @@ void Arrange::drawTake (Pen& g, const Track& t, int index, Rectangle<int> r)
         {
             const Tick a = std::max (seg.start, clip.start), b = std::min (seg.end, clip.end());
             if (b <= a) continue;
-            Rectangle<float> box (xOf (a), (float) r.getY() + 3, jmax (2.0f, xOf (b) - xOf (a)), (float) r.getHeight() - 6);
+            Rectangle<float> box (xOf (a), (float) r.getY() + 3, kf::largest (2.0f, xOf (b) - xOf (a)), (float) r.getHeight() - 6);
             g.setColour (theme::underWords (Colour (t.colour), 0.6f));
             g.fillRect (box);
             g.setColour (theme::accent);
@@ -1228,7 +1229,7 @@ void Arrange::drawTake (Pen& g, const Track& t, int index, Rectangle<int> r)
     {
         const float a = xOf (std::min (swipeFrom, swipeTo)), b = xOf (std::max (swipeFrom, swipeTo));
         g.setColour (theme::accent.withAlpha (0.25f));
-        g.fillRect (Rectangle<float> (a, (float) r.getY(), jmax (2.0f, b - a), (float) r.getHeight()));
+        g.fillRect (Rectangle<float> (a, (float) r.getY(), kf::largest (2.0f, b - a), (float) r.getHeight()));
     }
     g.restoreState();
 }
@@ -1300,7 +1301,7 @@ void Arrange::draw (Pen& g)
             g.setColour (trackColour (*t).withAlpha (0.25f));
             std::set<Id> inside { t->id };
             const int from = c.project.indexOf (t->id);
-            for (size_t i = (size_t) jmax (0, from + 1); from >= 0 && i < c.project.tracks.size(); ++i)
+            for (size_t i = (size_t) kf::largest (0, from + 1); from >= 0 && i < c.project.tracks.size(); ++i)
             {
                 const auto& x = c.project.tracks[i];
                 if (! inside.count (x.parent)) break;
@@ -1315,14 +1316,14 @@ void Arrange::draw (Pen& g)
             if (drag == Drag::MoveClip && ! copying && dragClip != 0 && c.selectedClips.count (dragClip) && c.selectedClips.count (clip.id)) continue;
             const float x0 = xOf (clip.start), x1 = xOf (clip.end());
             if (x1 < (float) lanes.getX() || x0 > (float) lanes.getRight()) continue;
-            drawClip (g, *t, clip, { x0, (float) rr.getY() + 2, jmax (3.0f, x1 - x0), (float) rr.getHeight() - 4 },
+            drawClip (g, *t, clip, { x0, (float) rr.getY() + 2, kf::largest (3.0f, x1 - x0), (float) rr.getHeight() - 4 },
                       c.selectedClips.count (clip.id) > 0);
         }
         // Doubling the note pointed at in the piano roll (0157): lit where it plays it.
         for (auto& d : c.doubling)
             if (d.track == t->id)
             {
-                const Rectangle<float> lit (xOf (c.doublingFrom), (float) rr.getY() + 1, jmax (4.0f, xOf (c.doublingTo) - xOf (c.doublingFrom)), (float) rr.getHeight() - 2);
+                const Rectangle<float> lit (xOf (c.doublingFrom), (float) rr.getY() + 1, kf::largest (4.0f, xOf (c.doublingTo) - xOf (c.doublingFrom)), (float) rr.getHeight() - 2);
                 g.setColour (theme::playhead);
                 g.drawRoundedRectangle (lit, 4.0f, 2.0f);
                 g.setFont (theme::font (theme::smallPoints));
@@ -1338,7 +1339,7 @@ void Arrange::draw (Pen& g)
             if (const auto [from, to] = c.recordingTake(); from >= 0)
             {
                 const auto colour = t->armFor == ArmFor::Audio || t->armFor == ArmFor::Both ? theme::armAudio : theme::armMidi;
-                const Rectangle<float> take (xOf (from), (float) rr.getY() + 2, jmax (3.0f, xOf (to) - xOf (from)), (float) rr.getHeight() - 4);
+                const Rectangle<float> take (xOf (from), (float) rr.getY() + 2, kf::largest (3.0f, xOf (to) - xOf (from)), (float) rr.getHeight() - 4);
                 g.setColour (theme::underWords (colour, 0.35f));
                 g.fillRoundedRectangle (take, 4.0f);
                 g.setColour (colour);
@@ -1386,7 +1387,7 @@ void Arrange::draw (Pen& g)
 
     // The header column's ground under the headers' gaps.
     g.setColour (theme::ground);
-    g.fillRect (0, lanes.getY() + contentHeight - scrollY, headerWidth(), jmax (0, lanes.getBottom() - (lanes.getY() + contentHeight - scrollY)));
+    g.fillRect (0, lanes.getY() + contentHeight - scrollY, headerWidth(), kf::largest (0, lanes.getBottom() - (lanes.getY() + contentHeight - scrollY)));
     g.setColour (theme::rule);
     g.fillRect (headerWidth() - 1, rulerHeight(), 1, getHeight());
 }
@@ -1629,7 +1630,7 @@ void Arrange::mouseDown (const kf::ui::Mouse& mouse)
         }
         if (dragPoint < 0)
         {
-            const double v = jlimit (0.0, 1.0, (double) ((float) rr.getBottom() - 3 - (float) e.y) / (rr.getHeight() - 6));
+            const double v = kf::limit (0.0, 1.0, (double) ((float) rr.getBottom() - 3 - (float) e.y) / (rr.getHeight() - 6));
             const Tick at = c.arrangeSnap (tickAt ((float) e.x));
             const int laneIndex = row->automation;
             const Id tid = t->id;
@@ -1664,7 +1665,7 @@ void Arrange::mouseDown (const kf::ui::Mouse& mouse)
         {
             // The fade handles sit at the top corners of the waveform, under the name.
             const auto& tempo = c.project.tempo;
-            const float title = jmin (16.0f, (float) laneHeightOf (*owner) * 0.4f);
+            const float title = kf::smallest (16.0f, (float) laneHeightOf (*owner) * 0.4f);
             const float top = (float) (laneArea().getY() + rowAt (e.y)->y - scrollY) + 2.0f + title + 4.0f;
             const float inX = xOf (tempo.tickAt (tempo.secondsAt (clip->start) + clip->audio.fadeIn));
             const float outX = xOf (tempo.tickAt (tempo.secondsAt (clip->end()) - clip->audio.fadeOut));
@@ -1865,7 +1866,7 @@ void Arrange::mouseDrag (const kf::ui::Mouse& mouse)
             if (! clip) break;
             Tick snapped = e.mods.isCommandDown() ? at + trimShift : c.arrangeSnap (at + trimShift);
             snapped = c.zeroEdge (*clip, snapped).tick;   // onto a zero crossing, when that's on (decision 0054)
-            if (drag == Drag::TrimStart) previewStart = jlimit<Tick> (0, clip->end() - 1, snapped);
+            if (drag == Drag::TrimStart) previewStart = kf::limit<Tick> (0, clip->end() - 1, snapped);
             else previewEnd = std::max (clip->start + 1, snapped);
             repaint();
             break;
@@ -1881,14 +1882,14 @@ void Arrange::mouseDrag (const kf::ui::Mouse& mouse)
             int rowY = 0, rowH = theme::px (48);
             for (auto& r : rows) if (r.track == dragTrack && r.automation == (int) dragOrigin) { rowY = r.y; rowH = r.h; }
             Rectangle<int> rr (lanes.getX(), lanes.getY() + rowY - scrollY, lanes.getWidth(), rowH);
-            ignoreUnused (row);
+            kf::ignoreUnused (row);
             auto& pt = lane.points[(size_t) dragPoint];
-            pt.value = jlimit (0.0, 1.0, (double) ((float) rr.getBottom() - 3 - (float) e.y) / (rr.getHeight() - 6));
+            pt.value = kf::limit (0.0, 1.0, (double) ((float) rr.getBottom() - 3 - (float) e.y) / (rr.getHeight() - 6));
             if (dragPoint > 0)
             {
                 const Tick lo = lane.points[(size_t) dragPoint - 1].tick + 1;
                 const Tick hi = dragPoint + 1 < (int) lane.points.size() ? lane.points[(size_t) dragPoint + 1].tick - 1 : std::numeric_limits<Tick>::max();
-                pt.tick = jlimit (lo, hi, c.arrangeSnap (at));
+                pt.tick = kf::limit (lo, hi, c.arrangeSnap (at));
             }
             c.refresh();
             break;
@@ -1900,7 +1901,7 @@ void Arrange::mouseDrag (const kf::ui::Mouse& mouse)
         case Drag::Tempo:
         {
             const int tt = theme::px (36) + sectionLaneHeight() + (c.showChordLane ? theme::px (24) : 0);
-            const double v = 1.0 - jlimit (0.0, 1.0, (double) (e.y - tt) / theme::px (48));
+            const double v = 1.0 - kf::limit (0.0, 1.0, (double) (e.y - tt) / theme::px (48));
             double lo = 1e9, hi = 0;
             for (auto& tp : c.project.tempo.tempos()) { lo = std::min (lo, tp.bpm); hi = std::max (hi, tp.bpm); }
             lo = std::floor (lo - 10); hi = std::ceil (hi + 10);
@@ -1920,8 +1921,8 @@ void Arrange::mouseDrag (const kf::ui::Mouse& mouse)
             const auto& tempo = c.project.tempo;
             const double clipStart = tempo.secondsAt (clip->start), clipEnd = tempo.secondsAt (clip->end());
             const double here = tempo.secondsAt (std::max<Tick> (0, at));
-            if (drag == Drag::FadeIn) clip->audio.fadeIn = jlimit (0.0, clipEnd - clipStart, here - clipStart);
-            else clip->audio.fadeOut = jlimit (0.0, clipEnd - clipStart, clipEnd - here);
+            if (drag == Drag::FadeIn) clip->audio.fadeIn = kf::limit (0.0, clipEnd - clipStart, here - clipStart);
+            else clip->audio.fadeOut = kf::limit (0.0, clipEnd - clipStart, clipEnd - here);
             repaint();
             break;
         }
@@ -2154,7 +2155,7 @@ void Arrange::mouseWheel (const kf::ui::Mouse& mouse, const kf::ui::Wheel& w)
         if (std::abs (w.deltaX) > 0.0f || e.mods.isShiftDown())
             timeline.startTick = std::max (0.0, timeline.startTick - (e.mods.isShiftDown() ? w.deltaY : w.deltaX) * 400.0 / timeline.pixelsPerTick * 0.1);
         if (! e.mods.isShiftDown() && std::abs (w.deltaY) > 0.0f)
-            scrollY = jlimit (0, jmax (0, contentHeight - laneArea().getHeight() + theme::px (80)), scrollY - (int) (w.deltaY * 300));
+            scrollY = kf::limit (0, kf::largest (0, contentHeight - laneArea().getHeight() + theme::px (80)), scrollY - (int) (w.deltaY * 300));
     }
     layoutRows();
     repaint();
@@ -2172,7 +2173,7 @@ void Arrange::zoomToFit()
 {
     const auto lanes = laneArea();
     timeline.startTick = 0;
-    timeline.pixelsPerTick = jlimit (0.0005, 2.0, (double) lanes.getWidth() / (double) jmax<Tick> (PPQ * 4, c.project.endTick()));
+    timeline.pixelsPerTick = kf::limit (0.0005, 2.0, (double) lanes.getWidth() / (double) kf::largest<Tick> (PPQ * 4, c.project.endTick()));
     layoutRows();
     repaint();
 }
@@ -2304,7 +2305,7 @@ void Arrange::clipMenu (Id id)
         if (! audio)
             m.addItem ("Humanise", true, false, [this, chosen]
             {
-                const auto seed = (unsigned) Random::getSystemRandom().nextInt (1 << 30) + 1u;
+                const auto seed = (unsigned) kf::Random::system().nextInt (1 << 30) + 1u;
                 const Tick grid = c.grid;
                 c.apply ("Humanise", [chosen, seed, grid] (Project& p)
                 {
@@ -2561,7 +2562,7 @@ void Arrange::filesDropped (const std::vector<kf::String>& files, kf::draw::Poin
 {
     StringArray list;
     for (auto& f : files) list.add (String::fromUTF8 (f.toRawUTF8()));
-    filesDropped (list, roundToInt (at.x), roundToInt (at.y));
+    filesDropped (list, kf::roundToInt (at.x), kf::roundToInt (at.y));
 }
 
 void Arrange::filesDropped (const StringArray& files, int x, int y)
@@ -2584,7 +2585,7 @@ bool Arrange::interestedInDrag (const kf::ui::DragItem& d)
 
 void Arrange::dropped (const kf::ui::DragItem& d)
 {
-    const juce::Point<int> local (roundToInt (d.at.x), roundToInt (d.at.y));
+    const juce::Point<int> local (kf::roundToInt (d.at.x), kf::roundToInt (d.at.y));
     const auto* row = rowAt (local.y);
     const auto text = String::fromUTF8 (d.description.toRawUTF8());
     if (text.startsWith ("drums:"))

@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "OrchestraDialogs.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -56,7 +57,7 @@ void duplicateSeveralTimes (Controller& c)
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
     uikf::ask (w, [&c, ids] (int r, const kf::ui::Question& asked)
     {
-        if (r == 1) c.duplicateTracks (ids, jlimit (1, 64, toJuce (asked.text ("copies")).getIntValue()));
+        if (r == 1) c.duplicateTracks (ids, kf::limit (1, 64, toJuce (asked.text ("copies")).getIntValue()));
     });
 }
 
@@ -124,9 +125,9 @@ void runDialog (Controller& c, bool editChosen)
         run.from = a;
         run.to = b;
         run.length = std::max<Tick> (PPQ / 16, (Tick) std::llround (toJuce (asked.text ("beats")).getDoubleValue() * PPQ));
-        run.scale = runs::allScales[jlimit (0, 6, asked.chosen ("scale"))];
-        run.velocityFrom = jlimit (1, 127, toJuce (asked.text ("v0")).getIntValue());
-        run.velocityTo = jlimit (1, 127, toJuce (asked.text ("v1")).getIntValue());
+        run.scale = runs::allScales[kf::limit (0, 6, asked.chosen ("scale"))];
+        run.velocityFrom = kf::limit (1, 127, toJuce (asked.text ("v0")).getIntValue());
+        run.velocityTo = kf::limit (1, 127, toJuce (asked.text ("v1")).getIntValue());
         if (chosen) c.changeRun (run); else c.addRun (run);
     });
 }
@@ -201,15 +202,15 @@ void addExport (Controller& c, std::function<void()> then)
         ExportJob j;
         j.name = asked.text ("name").trim().toStdString();
         if (j.name.empty()) j.name = "Export";
-        j.what = (ExportJob::What) jlimit (0, 5, asked.chosen ("what"));
+        j.what = (ExportJob::What) kf::limit (0, 5, asked.chosen ("what"));
         const char* formats[] { "wav", "aiff", "flac", "mp3" };
-        j.format = formats[jlimit (0, 3, asked.chosen ("format"))];
+        j.format = formats[kf::limit (0, 3, asked.chosen ("format"))];
         const int bits[] { 16, 24, 32 };
-        j.bitDepth = bits[jlimit (0, 2, asked.chosen ("bits"))];
+        j.bitDepth = bits[kf::limit (0, 2, asked.chosen ("bits"))];
         if (j.format == "flac" && j.bitDepth == 32) j.bitDepth = 24;
         j.span = asked.chosen ("span") == 1 ? ExportJob::Span::Loop : ExportJob::Span::Song;
         const double louds[] { 0, -14, -16, -23 };
-        j.loudness = louds[jlimit (0, 3, asked.chosen ("loud"))];
+        j.loudness = louds[kf::limit (0, 3, asked.chosen ("loud"))];
         j.ringOut = asked.ticked ("Record the Tail");
         if (r == 1) c.apply ("Add to the Export Queue", [j] (Project& p) { p.exportQueue.push_back (j); });
         if (then) then();

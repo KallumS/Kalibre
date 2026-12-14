@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include "Maths.h"
 #include "DrawJuce.h"
 #include "Controller.h"
 #include "Harmony.h"
@@ -124,13 +125,13 @@ public:
     Timeline timeline;
     float xOfTick (Tick t) const { return xOf (t); }   // where a moment is, across the arrangement
     // The track headers: at small text sizes no narrower than 150 points, so names still fit beside the buttons.
-    int headerWidth() const { return juce::jmax (150, theme::px (220)); }
+    int headerWidth() const { return kf::largest (150, theme::px (220)); }
     int rulerHeight() const;
     int sectionLaneHeight() const;
     void drawSectionLane (Pen&, juce::Rectangle<int>);
     void sectionMenu (Id section, Tick at);
     void trackPanelMenu();
-    int laneHeightOf (const Track& t) const { return theme::px (juce::jlimit (t.isFolder() ? 28 : 36, 240, t.height)); }
+    int laneHeightOf (const Track& t) const { return theme::px (kf::limit (t.isFolder() ? 28 : 36, 240, t.height)); }
 
     void zoomToFit();
     void reorder (Id track, int y);   // a header was dragged here
@@ -197,7 +198,7 @@ private:
     void boxTo_ (juce::Point<int>);
 public:
     // Where a clip's name bar ends, down from the top of its row (dragging there moves the clip, 0141).
-    static float nameBarHeight (int rowHeight) { return 2.0f + juce::jmin (16.0f, (float) (rowHeight - 4) * 0.4f); }
+    static float nameBarHeight (int rowHeight) { return 2.0f + kf::smallest (16.0f, (float) (rowHeight - 4) * 0.4f); }
     // The clips a box touches, in the arrangement's coordinates (tests).
     std::set<Id> clipsInBox (juce::Rectangle<int>) const;
     // Tests: called instead of starting the drag when a clip is dragged down out of the arrangement (0152).

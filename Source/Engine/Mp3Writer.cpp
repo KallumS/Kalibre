@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "Mp3Writer.h"
 
 #include "ProjectTools.h"
@@ -25,13 +26,13 @@ bool writeMp3 (const File& f, const AudioBuffer<float>& source, double rate, con
         for (int ch = 0; ch < 2; ++ch)
         {
             LagrangeInterpolator resampler;
-            resampler.process (ratio, source.getReadPointer (jmin (ch, source.getNumChannels() - 1)), audio.getWritePointer (ch), frames);
+            resampler.process (ratio, source.getReadPointer (kf::smallest (ch, source.getNumChannels() - 1)), audio.getWritePointer (ch), frames);
         }
     }
     else
     {
         audio.setSize (2, source.getNumSamples());
-        for (int ch = 0; ch < 2; ++ch) audio.copyFrom (ch, 0, source, jmin (ch, source.getNumChannels() - 1), 0, source.getNumSamples());
+        for (int ch = 0; ch < 2; ++ch) audio.copyFrom (ch, 0, source, kf::smallest (ch, source.getNumChannels() - 1), 0, source.getNumSamples());
     }
 
     shine_config_t config {};
@@ -57,7 +58,7 @@ bool writeMp3 (const File& f, const AudioBuffer<float>& source, double rate, con
         for (int i = 0; i < perPass; ++i)
         {
             const int at = pos + i;
-            auto sample = [&] (int ch) { return at < audio.getNumSamples() ? (int16_t) roundToInt (jlimit (-1.0f, 1.0f, audio.getSample (ch, at)) * 32767.0f) : (int16_t) 0; };
+            auto sample = [&] (int ch) { return at < audio.getNumSamples() ? (int16_t) kf::roundToInt (kf::limit (-1.0f, 1.0f, audio.getSample (ch, at)) * 32767.0f) : (int16_t) 0; };
             left[(size_t) i] = sample (0);
             right[(size_t) i] = sample (1);
         }

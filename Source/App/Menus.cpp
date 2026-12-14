@@ -1,6 +1,7 @@
 // The menus (decision 0027): in the Mac's own menu bar, so the window spends
 // no space on them. Every command is here, with its key beside it.
 
+#include "Maths.h"
 #include "KontaktLoad.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -115,7 +116,7 @@ kf::ui::Menu MainView::menuFor (int index)
             // Backups (decision 0073): every 15 minutes while it has changed.
             kf::ui::Menu backups;
             const auto found = c.backups();
-            for (int i = 0; i < jmin (12, found.size()); ++i)
+            for (int i = 0; i < kf::smallest (12, found.size()); ++i)
             {
                 const auto f = found[i];
                 backups.addItem (item (f.getLastModificationTime().toString (true, true, false), [this, f] { checkSaved ([this, f] { c.openBackup (f); }); }));
@@ -261,7 +262,7 @@ kf::ui::Menu MainView::menuFor (int index)
                 uikf::ask (w, [this] (int ok, const kf::ui::Question& asked)
                 {
                     if (ok != 1) return;
-                    const int bars = jlimit (1, 999, toJuce (asked.text ("bars")).getIntValue());
+                    const int bars = kf::limit (1, 999, toJuce (asked.text ("bars")).getIntValue());
                     const int bar = c.project.tempo.barAt (c.cursor);
                     c.apply ("Insert Bars", [bar, bars] (Project& pr)
                     {
@@ -394,8 +395,8 @@ kf::ui::Menu MainView::menuFor (int index)
                         {
                             if (ok != 1) return;
                             const auto name = asked.text ("name").toStdString();
-                            const int key = jlimit (-1, 127, toJuce (asked.text ("key")).getIntValue());
-                            const double delay = jlimit (-1000.0, 1000.0, toJuce (asked.text ("delay")).getDoubleValue());
+                            const int key = kf::limit (-1, 127, toJuce (asked.text ("key")).getIntValue());
+                            const double delay = kf::limit (-1000.0, 1000.0, toJuce (asked.text ("delay")).getDoubleValue());
                             c.apply ("Articulation", [=] (Project& pr)
                             {
                                 for (auto& mm : pr.articulationMaps)
@@ -542,7 +543,7 @@ kf::ui::Menu MainView::menuFor (int index)
             m.addSubMenu ("Workspaces", spaces);
             kf::ui::Menu sizes;
             for (int s : theme::textSizes())
-                sizes.addItem (item (kf::String (s) + "%", [this, s] { setTextSize ((float) s / 100.0f); }, s == 100 ? k ("actualSize") : kf::String(), true, roundToInt (theme::scale() * 100) == s));
+                sizes.addItem (item (kf::String (s) + "%", [this, s] { setTextSize ((float) s / 100.0f); }, s == 100 ? k ("actualSize") : kf::String(), true, kf::roundToInt (theme::scale() * 100) == s));
             m.addSubMenu ("Text Size", sizes);
             // Themes (0132): the window's colours, every one of them.
             kf::ui::Menu themes;

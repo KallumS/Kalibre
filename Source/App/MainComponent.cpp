@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "MainComponent.h"
 #include "DrawJuce.h"
 #include "UiJuce.h"
@@ -42,7 +43,7 @@ MainView::MainView (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), 
     // An export counts up in the message line as it's written (the UAT).
     c.onExportProgress = [this, shownPercent = -1] (float p) mutable
     {
-        const int percent = jlimit (0, 100, (int) (p * 100.0f));
+        const int percent = kf::limit (0, 100, (int) (p * 100.0f));
         if (percent == shownPercent) return;
         shownPercent = percent == 100 ? -1 : percent;
         c.say ("Exporting" + kf::String (ui::u8 ("\xe2\x80\xa6 ")) + kf::String (percent) + "%", false, false, false);   // not a line each in the activity log
@@ -83,8 +84,8 @@ MainView::MainView (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), 
         c.workClock.setAwayMinutes (s->getIntValue ("awayMinutes", 3));
         c.hiddenInTopBar.addTokens (s->getValue ("hiddenInTopBar"), "|", {});
         c.hiddenInTopBar.removeEmptyStrings();
-        c.cpuEverySeconds = jlimit (1, 5, s->getIntValue ("cpuEverySeconds", 2));
-        c.arrangeGrid = jmax<Tick> (PPQ / 32, (Tick) s->getIntValue ("arrangeGrid", PPQ / 4));
+        c.cpuEverySeconds = kf::limit (1, 5, s->getIntValue ("cpuEverySeconds", 2));
+        c.arrangeGrid = kf::largest<Tick> (PPQ / 32, (Tick) s->getIntValue ("arrangeGrid", PPQ / 4));
         c.followPages = s->getBoolValue ("followPages", false);
         c.engine.setParallel (s->getBoolValue ("everyCore", true));   // decision 0078
         setTextSize ((float) s->getDoubleValue ("textSize", 1.0));
@@ -334,14 +335,14 @@ void MainView::resized()
     if (browserShown)
     {
         // Its width is the musician's: drag its edge (decision 0094).
-        uikf::place (browser, r.removeFromLeft (jlimit (theme::px (240), jmax (theme::px (240), r.getWidth() / 2), browserWidth)));
+        uikf::place (browser, r.removeFromLeft (kf::limit (theme::px (240), kf::largest (theme::px (240), r.getWidth() / 2), browserWidth)));
         r.removeFromLeft (theme::px (5));
     }
     else r.removeFromLeft (theme::px (6));   // the bar it's opened again from
     // The zone keeps the height it was given; only what's shown is limited by the window.
     if (lowerShown)
     {
-        const int zone = jlimit (theme::px (120), jmax (theme::px (120), r.getHeight() - theme::px (160)), lowerHeight);
+        const int zone = kf::limit (theme::px (120), kf::largest (theme::px (120), r.getHeight() - theme::px (160)), lowerHeight);
         uikf::place (lower, r.removeFromBottom (zone));
     }
     r.removeFromBottom (theme::px (6));   // the divider, or shut, the bar
@@ -430,7 +431,7 @@ void MainView::mouseDrag (const kf::ui::Mouse& m)
         }
         else
         {
-            browserWidth = jlimit (least, jmax (least, getWidth() / 2), wanted);
+            browserWidth = kf::limit (least, kf::largest (least, getWidth() / 2), wanted);
             browserShown = true;
             browser.setVisible (true);
         }
@@ -451,7 +452,7 @@ void MainView::mouseDrag (const kf::ui::Mouse& m)
     }
     else
     {
-        lowerHeight = jlimit (least, jmax (least, getHeight() - theme::px (300)), wanted);
+        lowerHeight = kf::limit (least, kf::largest (least, getHeight() - theme::px (300)), wanted);
         lowerShown = true;
         lower.setVisible (true);
     }
@@ -539,7 +540,7 @@ bool MainView::loadWorkspace (const juce::File& f)
         const int tab = (int) v.getProperty ("zoneTab", 0);
         c.zoneTab = tab == 1 || tab == 2 || tab == 4 || tab == 5 ? (ZoneTab) tab : ZoneTab::Devices;
     }
-    c.editor = (EditorKind) jlimit (0, 4, (int) v.getProperty ("editor", 0));
+    c.editor = (EditorKind) kf::limit (0, 4, (int) v.getProperty ("editor", 0));
     c.showChordLane = (bool) v.getProperty ("chordLane", c.showChordLane);
     c.showTempoLane = (bool) v.getProperty ("tempoLane", c.showTempoLane);
     c.showSectionLane = (bool) v.getProperty ("sectionLane", c.showSectionLane);
@@ -600,7 +601,7 @@ void MainView::registerKeys()
     auto nextSize = [] (int way)
     {
         const auto& sizes = theme::textSizes();
-        const int now = roundToInt (theme::scale() * 100.0f);
+        const int now = kf::roundToInt (theme::scale() * 100.0f);
         if (way > 0) { for (int s : sizes) if (s > now) return (float) s / 100.0f; }
         else for (auto it = sizes.rbegin(); it != sizes.rend(); ++it) if (*it < now) return (float) *it / 100.0f;
         return theme::scale();
@@ -766,7 +767,7 @@ KeysWindow& MainView::showKeys()
 // The Random button (decision 0101): the song as it is kept or let go of, then a new one by chance.
 void MainView::randomSong (bool addTo)
 {
-    const auto seed = (unsigned) Random::getSystemRandom().nextInt (1 << 30) + 1u;
+    const auto seed = (unsigned) kf::Random::system().nextInt (1 << 30) + 1u;
     // Added to this song (Shift-click, 0119): nothing is lost, so nothing to ask.
     if (addTo) { c.randomSong (library().scanner().index(), seed, true); showLowerZone(); return; }
     checkSaved ([this, seed]

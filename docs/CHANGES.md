@@ -17,6 +17,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - Plug-ins hosted by Kalibre itself play straight on Kalibre's own buffers, with Match Loudness, recording what a plug-in plays and automation on them too (0199 layer 3)
 - Kalibre's own player takes the sound card's blocks into the graph, and live MIDI from a keyboard into the next block, as JUCE's did to the sample but with no lock (`OwnPlayer`, `kf::midi::Collector`; 0199 layer 3)
 - Layer 6 of JUCE gone (the basics: text, files, time, maths) planned in seven pieces (0199)
+- Kalibre's own small sums (largest, limit, rounding, pi, random numbers) in place of JUCE's, the same answers to the bit, used throughout (about 1,000 places; 0199 layer 6)
+- Fixed: a whole-number slider of Kalibre's own showed an exact half rounded up (2.5 as 3), where JUCE's showed 2
+- Kalibre's own clock and dates (`kf::time`, `kf::Time`) and computer details (`kf::system`), giving JUCE's readings and words (0199 layer 6)
+- Fixed: a second configure of the build applied Kalibre's JSFX drop fix again, and the build stopped (only on a computer that had built before, never on CI)
 - Fixed: a window of Kalibre's own (a question's, as it closed) could crash Kalibre when the pointer entered it just as it went
 - Fixed: Build 879 didn't build on Windows and Linux (an Audio Unit setting changed on the Mac only)
 - KalibreBench no longer waits for ever on the Mac's own Edit menu (it closes it once it's open), and CI's benchmark steps have a time limit (stage 6, 0199)

@@ -159,6 +159,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/AudioWriting.cpp
     Source/Framework/AudioSystem.cpp
     Source/Framework/Base64.cpp
+    Source/Framework/Clock.cpp
     Source/Framework/CoreAudio.cpp
     Source/Framework/CoreMidi.cpp
     Source/Framework/Events.cpp
@@ -174,6 +175,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/Jack.cpp
     Source/Framework/Json.cpp
     Source/Framework/Text.cpp
+    Source/Framework/System.cpp
     Source/Framework/Threads.cpp
     Source/Framework/Tree.cpp
     Source/Framework/Messages.cpp
@@ -253,7 +255,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(KalibreFramework PUBLIC ${CMAKE_DL_LIBS})
 endif()
 if(WIN32)
-    target_link_libraries(KalibreFramework PUBLIC ole32 avrt winmm shell32)   # Windows Media's Wmvcore.dll is loaded when needed
+    target_link_libraries(KalibreFramework PUBLIC ole32 avrt winmm shell32 advapi32)   # advapi32: kf::system's processor name on Arm; Windows Media's Wmvcore.dll is loaded when needed
 endif()
 set_target_properties(KalibreFramework PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")

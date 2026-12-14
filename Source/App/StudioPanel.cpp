@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "StudioPanel.h"
 #include "OwnTypes.h"
 
@@ -132,7 +133,7 @@ void StudioPanel::store()
         if (clockOuts[i]->getToggleState()) s.clockOut.push_back (outs[i].identifier.toStdString());
     s.sendClock = sendClock.getToggleState();
     s.sendMtc = sendMtc.getToggleState();
-    s.mtcRate = jmax (0, mtcRate.getSelectedItemIndex());
+    s.mtcRate = kf::largest (0, mtcRate.getSelectedItemIndex());
     auto chosen = [] (theme::ComboBox& box, const Array<MidiDeviceInfo>& list)
     {
         const int i = box.getSelectedId() - 2;
@@ -162,11 +163,11 @@ void StudioPanel::store()
     s.link = link.getToggleState();
     s.linkStartStop = linkStartStop.getToggleState();
     s.oscOn = oscOn.getToggleState();
-    s.oscPort = jlimit (1, 65535, oscPort.getText().getIntValue());
+    s.oscPort = kf::limit (1, 65535, oscPort.getText().getIntValue());
     s.oscReplyHost = replyHost.getText().trim().toStdString();
-    s.oscReplyPort = jlimit (1, 65535, replyPort.getText().getIntValue());
+    s.oscReplyPort = kf::limit (1, 65535, replyPort.getText().getIntValue());
     s.mcpOn = agentsOn.getToggleState();
-    s.mcpPort = jlimit (1024, 65535, agentsPort.getText().getIntValue());
+    s.mcpPort = kf::limit (1024, 65535, agentsPort.getText().getIntValue());
     if (s == c.studio) return;
     c.setStudio (s);
 }
@@ -267,7 +268,7 @@ void StudioPanel::resized()
     agentsStatusArea = r.removeFromTop (row);
     for (auto* b : { &copyDesktop, &copyCode })
     {
-        b->setBounds (r.removeFromTop (theme::px (28)).withWidth (jmin (r.getWidth(), b->idealWidth (theme::smallControl))));
+        b->setBounds (r.removeFromTop (theme::px (28)).withWidth (kf::smallest (r.getWidth(), b->idealWidth (theme::smallControl))));
         r.removeFromTop (theme::px (4));
     }
 }

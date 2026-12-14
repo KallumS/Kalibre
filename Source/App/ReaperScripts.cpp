@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "ReaperScripts.h"
 #include "OwnTypes.h"
 #include "Folders.h"
@@ -293,14 +294,14 @@ int r_TrackFX_SetParam (lua_State* L)
 {
     auto* p = paramAt (self (L).c, idOf (L, 1, trackKind), (int) luaL_checkinteger (L, 2), (int) luaL_checkinteger (L, 3));
     const double v = luaL_checknumber (L, 4);
-    if (p && ! setJsfxSlider (*p, v)) p->setValue ((float) jlimit (0.0, 1.0, v));
+    if (p && ! setJsfxSlider (*p, v)) p->setValue ((float) kf::limit (0.0, 1.0, v));
     lua_pushboolean (L, p != nullptr);
     return 1;
 }
 int r_TrackFX_SetParamNormalized (lua_State* L)
 {
     auto* p = paramAt (self (L).c, idOf (L, 1, trackKind), (int) luaL_checkinteger (L, 2), (int) luaL_checkinteger (L, 3));
-    if (p) p->setValue ((float) jlimit (0.0, 1.0, luaL_checknumber (L, 4)));
+    if (p) p->setValue ((float) kf::limit (0.0, 1.0, luaL_checknumber (L, 4)));
     lua_pushboolean (L, p != nullptr);
     return 1;
 }
@@ -340,13 +341,13 @@ int r_GetFocusedFX (lua_State* L)
 int r_gmem_attach (lua_State* L) { self (L).gmemName = kf::String::fromUTF8 (luaL_checkstring (L, 1)); return 0; }
 int r_gmem_read (lua_State* L)
 {
-    const auto* v = jsfxGmem (toJuce (self (L).gmemName), (unsigned int) jmax<lua_Integer> (0, luaL_checkinteger (L, 1)));
+    const auto* v = jsfxGmem (toJuce (self (L).gmemName), (unsigned int) kf::largest<lua_Integer> (0, luaL_checkinteger (L, 1)));
     lua_pushnumber (L, v ? *v : 0.0);
     return 1;
 }
 int r_gmem_write (lua_State* L)
 {
-    if (auto* v = jsfxGmem (toJuce (self (L).gmemName), (unsigned int) jmax<lua_Integer> (0, luaL_checkinteger (L, 1)))) *v = luaL_checknumber (L, 2);
+    if (auto* v = jsfxGmem (toJuce (self (L).gmemName), (unsigned int) kf::largest<lua_Integer> (0, luaL_checkinteger (L, 1)))) *v = luaL_checknumber (L, 2);
     return 0;
 }
 

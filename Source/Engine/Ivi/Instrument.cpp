@@ -1,6 +1,7 @@
 // Kalibre's own copy of Instant Virtual Instrument's engine (stage 6, 0199
 // layer 4): the original's Core/Instrument.cpp (KallumS/Instant-Virtual-Instrument),
 // on Kalibre's own parts (IviKf.h). Change it as the original changes.
+#include "Maths.h"
 #include "Instrument.h"
 #include "Random.h"
 
@@ -13,7 +14,7 @@ String Instrument::layerName (int layer, int numLayers)
     if (numLayers <= 1)
         return "mf";
     // spread the layer over the 8 traditional markings
-    const int idx = jlimit (0, 7, (int) std::round ((float) layer * 7.0f / (float) (numLayers - 1)));
+    const int idx = kf::limit (0, 7, (int) std::round ((float) layer * 7.0f / (float) (numLayers - 1)));
     if (numLayers <= 5)
     {
         static const char* five[][5] = {
@@ -24,7 +25,7 @@ String Instrument::layerName (int layer, int numLayers)
             { "pp", "mp", "mf", "ff", "" },
             { "pp", "p", "mf", "f", "ff" },
         };
-        return five[numLayers][jlimit (0, numLayers - 1, layer)];
+        return five[numLayers][kf::limit (0, numLayers - 1, layer)];
     }
     return names[idx];
 }
@@ -42,7 +43,7 @@ namespace
         for (int i = 0; i < 3; ++i)
         {
             freq[i] = rng.range (0.3f, 1.4f);
-            phase[i] = rng.range (0.0f, MathConstants<float>::twoPi);
+            phase[i] = rng.range (0.0f, kf::twoPi<float>);
             amp[i] = rng.range (0.4f, 1.0f);
             norm += amp[i];
         }
@@ -51,9 +52,9 @@ namespace
             const float u = std::log2 ((float) k + 1.0f);
             float v = 0.0f;
             for (int i = 0; i < 3; ++i)
-                v += amp[i] * std::cos (MathConstants<float>::twoPi * freq[i] * u + phase[i]);
+                v += amp[i] * std::cos (kf::twoPi<float> * freq[i] * u + phase[i]);
             // fundamental and low partials vary less than the upper spectrum
-            const float weight = jmin (1.0f, 0.35f + 0.65f * u / 3.0f);
+            const float weight = kf::smallest (1.0f, 0.35f + 0.65f * u / 3.0f);
             out[(size_t) k] += amountDb * weight * v / norm;
         }
     }
@@ -64,11 +65,11 @@ std::unique_ptr<Instrument> buildInstrument (std::shared_ptr<const SpectralModel
     if (model == nullptr)
         return nullptr;
 
-    s.lowKey = jlimit (0, 127, s.lowKey);
-    s.highKey = jlimit (s.lowKey, 127, s.highKey);
-    s.numLayers = jlimit (1, kMaxLayers, s.numLayers);
-    s.numRoundRobins = jlimit (1, kMaxRoundRobins, s.numRoundRobins);
-    s.variation = jlimit (0.0f, 1.0f, s.variation);
+    s.lowKey = kf::limit (0, 127, s.lowKey);
+    s.highKey = kf::limit (s.lowKey, 127, s.highKey);
+    s.numLayers = kf::limit (1, kMaxLayers, s.numLayers);
+    s.numRoundRobins = kf::limit (1, kMaxRoundRobins, s.numRoundRobins);
+    s.variation = kf::limit (0.0f, 1.0f, s.variation);
 
     auto inst = std::make_unique<Instrument>();
     inst->model = std::move (model);
@@ -109,7 +110,7 @@ std::unique_ptr<Instrument> buildInstrument (std::shared_ptr<const SpectralModel
                 z.startOffsetSec = r.uniform() * 0.006f * h;
                 z.lifeRate1 = r.range (0.12f, 0.45f);
                 z.lifeRate2 = r.range (0.2f, 0.7f);
-                z.lifePhase = r.range (0.0f, MathConstants<float>::twoPi);
+                z.lifePhase = r.range (0.0f, kf::twoPi<float>);
                 z.phaseSeed = (uint32_t) (r.next() | 1u);
                 z.noiseSeed = (uint32_t) (r.next() | 1u);
 

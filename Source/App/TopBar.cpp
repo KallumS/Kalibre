@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "TopBar.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -103,7 +104,7 @@ TopBar::TopBar (Controller& ctrl) : c (ctrl)
     tempo.onDrag = [this] (const uikf::Event& e)
     {
         const double step = e.mods.isShiftDown() ? 0.01 : 0.1;
-        const double bpm = jlimit (TempoMap::minBpm, TempoMap::maxBpm, std::round ((dragStartBpm - e.getDistanceFromDragStartY() * step * 2) * 100.0) / 100.0);
+        const double bpm = kf::limit (TempoMap::minBpm, TempoMap::maxBpm, std::round ((dragStartBpm - e.getDistanceFromDragStartY() * step * 2) * 100.0) / 100.0);
         c.project.tempo.setTempoAt (c.project.tempo.tempos().size() == 1 ? 0 : c.project.tempo.tempos().front().tick, bpm);
         c.refresh();
     };
@@ -223,7 +224,7 @@ void TopBar::resized()
     auto r = uikf::area (*this).removeFromTop (rowH).reduced (theme::px (8), theme::px (6));
     const int h = r.getHeight();
     const int gap = theme::px (6);
-    const int ch = jmin (h, theme::px (28));
+    const int ch = kf::smallest (h, theme::px (28));
     auto shown = [&] (const char* name) { return ! hidden.contains (name); };
     auto place = [&] (auto& comp, int w) { comp.setBounds (r.removeFromLeft (w).withSizeKeepingCentre (w, ch)); r.removeFromLeft (gap); };
     auto readout = [&] (kf::ui::View& v, int w) { uikf::place (v, r.removeFromLeft (w)); r.removeFromLeft (gap); };
@@ -270,10 +271,10 @@ void TopBar::resized()
     }
     // The timer just right of the chord (0091), its room kept before the chord takes the rest.
     const int timerWidth = shown ("Timer") ? theme::px (104) + gap : 0;
-    const int each = jmax (theme::px (100), (r.getWidth() - gap - timerWidth) / 2);
-    if (shown ("Scale")) { uikf::place (scale, r.removeFromLeft (jmin (each, theme::px (190)))); r.removeFromLeft (gap); }
-    if (shown ("Chord")) { uikf::place (chord, r.removeFromLeft (jmax (0, jmin (r.getWidth() - timerWidth, theme::px (220))))); r.removeFromLeft (gap); }
-    if (shown ("Timer")) uikf::place (timer, r.removeFromLeft (jmin (r.getWidth(), theme::px (104))));
+    const int each = kf::largest (theme::px (100), (r.getWidth() - gap - timerWidth) / 2);
+    if (shown ("Scale")) { uikf::place (scale, r.removeFromLeft (kf::smallest (each, theme::px (190)))); r.removeFromLeft (gap); }
+    if (shown ("Chord")) { uikf::place (chord, r.removeFromLeft (kf::largest (0, kf::smallest (r.getWidth() - timerWidth, theme::px (220))))); r.removeFromLeft (gap); }
+    if (shown ("Timer")) uikf::place (timer, r.removeFromLeft (kf::smallest (r.getWidth(), theme::px (104))));
 
     // Hidden by choice; and anything that still can't fit is hidden rather than squashed.
     for (auto& name : hideable())
@@ -353,17 +354,17 @@ void TopBar::update()
     }
 
     const int latency = c.engine.latencySamples();
-    cpu.value = juce::String (latency * 1000.0 / jmax (1.0, c.engine.sampleRate()), 1) + " ms";
+    cpu.value = juce::String (latency * 1000.0 / kf::largest (1.0, c.engine.sampleRate()), 1) + " ms";
     // Measured as often as before; shown as the highest of the last few seconds, changed only that often.
-    cpuPeak = jmax (cpuPeak, c.engine.cpu());
+    cpuPeak = kf::largest (cpuPeak, c.engine.cpu());
     const auto nowMs = Time::getMillisecondCounter();
-    if (cpuSince == 0 || nowMs - cpuSince >= (uint32) (1000 * jmax (1, c.cpuEverySeconds)))
+    if (cpuSince == 0 || nowMs - cpuSince >= (uint32) (1000 * kf::largest (1, c.cpuEverySeconds)))
     {
         cpuShown = cpuPeak;
         cpuPeak = 0;
         cpuSince = nowMs;
     }
-    load.value = juce::String (roundToInt (cpuShown * 100.0)) + "%";
+    load.value = juce::String (kf::roundToInt (cpuShown * 100.0)) + "%";
 
     // The message line: a message until things move on, then what's chosen or pointed at.
     c.retireMessage();
@@ -624,7 +625,7 @@ void TopBar::editSignature()
 
 void TopBar::randomScale (unsigned seed)
 {
-    Random rng (seed != 0 ? (int64) seed : Time::currentTimeMillis());
+    kf::Random rng (seed != 0 ? (int64) seed : Time::currentTimeMillis());
     const auto was = c.project.scale;
     auto now = was;
     for (int tries = 0; tries < 20 && now.root == was.root && now.scale == was.scale; ++tries)

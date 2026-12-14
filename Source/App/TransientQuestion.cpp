@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "TransientQuestion.h"
 #include "OwnTypes.h"
 #include "UiJuce.h"
@@ -47,7 +48,7 @@ public:
         g.setFont (theme::font());
         g.setColour (theme::text);
         auto r = uikf::area (*this);
-        g.drawText ("Sensitivity  " + juce::String (roundToInt (slider.getValue())) + "%", r.removeFromTop (theme::px (20)), kf::draw::centredLeft);
+        g.drawText ("Sensitivity  " + juce::String (kf::roundToInt (slider.getValue())) + "%", r.removeFromTop (theme::px (20)), kf::draw::centredLeft);
         r.removeFromTop (theme::px (24));   // the slider
         g.setFont (theme::font (theme::smallPoints));
         g.setColour (theme::textSecondary);

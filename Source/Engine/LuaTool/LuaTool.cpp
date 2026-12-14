@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "LuaTool.h"
 #include "Messages.h"
 #include "OwnTypes.h"
@@ -155,7 +156,7 @@ void ToolProcessor::audition (bool on)
 double ToolProcessor::auditionFraction() const
 {
     const double b = auditionBeats.load();
-    return b > 0 ? jlimit (0.0, 1.0, auditionShown.load() / b) : 0.0;
+    return b > 0 ? kf::limit (0.0, 1.0, auditionShown.load() / b) : 0.0;
 }
 
 std::map<kf::String, kf::String> ToolProcessor::extState() const
@@ -174,7 +175,7 @@ void ToolProcessor::setExt (const kf::String& key, const kf::String& value)
 
 static int sampleAt (double beat, double from, double spb, int sample0, int numSamples)
 {
-    return jlimit (0, jmax (0, numSamples - 1), sample0 + (int) std::floor ((beat - from) * spb));
+    return kf::limit (0, kf::largest (0, numSamples - 1), sample0 + (int) std::floor ((beat - from) * spb));
 }
 
 // Lets go of every voice due before `upTo`.
@@ -184,7 +185,7 @@ void ToolProcessor::release (Voices& vs, double upTo, double from, double spb, i
     {
         if (vs.v[(size_t) i].off < upTo)
         {
-            const int s = sample0 + jmax (0, (int) std::floor ((vs.v[(size_t) i].off - from) * spb));
+            const int s = sample0 + kf::largest (0, (int) std::floor ((vs.v[(size_t) i].off - from) * spb));
             o.addEvent (MidiMessage::noteOff (vs.v[(size_t) i].chan + 1, vs.v[(size_t) i].pitch), s);
             vs.v[(size_t) i] = vs.v[(size_t) (--vs.n)];
         }
@@ -227,7 +228,7 @@ void ToolProcessor::play (Voices& vs, const PlayBlock& b, double from, double to
                     }
                 // On its own channel (Good Idea's drums on 10, decision 0093).
                 o.addEvent (MidiMessage::noteOn (n.chan + 1, n.pitch, (uint8) n.vel), s);
-                if (vs.n < (int) vs.v.size()) vs.v[(size_t) (vs.n++)] = { n.pitch, t + jmax (0.001, n.len), n.chan };
+                if (vs.n < (int) vs.v.size()) vs.v[(size_t) (vs.n++)] = { n.pitch, t + kf::largest (0.001, n.len), n.chan };
             }
         }
     }
@@ -254,7 +255,7 @@ void ToolProcessor::processBlock (kf::audio::Buffer<float>& buffer, kf::midi::Bu
     if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
         {
-            if (pos->bpm) bpm = jmax (1.0, *pos->bpm);
+            if (pos->bpm) bpm = kf::largest (1.0, *pos->bpm);
             playing = pos->playing;
             if (pos->ppq) { ppq = *pos->ppq; hasPpq = true; }
             if (pos->metre)
@@ -303,7 +304,7 @@ void ToolProcessor::processBlock (kf::audio::Buffer<float>& buffer, kf::midi::Bu
         }
         else
         {
-            const int split = jlimit (0, n, (int) std::floor ((len - from) * spb));
+            const int split = kf::limit (0, n, (int) std::floor ((len - from) * spb));
             play (auditionVoices, *b, from, len, spb, 0, n, false, out);
             releaseAll (auditionVoices, split, out);
             if (loop)
@@ -646,7 +647,7 @@ public:
         ToolSession *s = p.session();
         int minW = s && s->minWidth() > 0 ? (int)s->minWidth() : 320;
         int minH = s && s->minHeight() > 0 ? (int)s->minHeight() : 240;
-        setResizeLimits(juce::jmax(320, minW), juce::jmax(240, minH), 4096, 4096);
+        setResizeLimits(kf::largest (320, minW), kf::largest (240, minH), 4096, 4096);
         setSize(w, h);
     }
     void resized() override { view.setBounds(getLocalBounds()); }

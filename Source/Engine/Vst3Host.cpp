@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "Vst3Host.h"
 #include "Base64.h"
 #include "OwnTypes.h"
@@ -128,7 +129,7 @@ struct Stream final : public Counted<IBStream>
 
     tresult PLUGIN_API read (void* buffer, int32 n, int32* done) override
     {
-        const auto count = (int32) jlimit<int64> (0, (int64) bytes.size() - pos, (int64) n);
+        const auto count = (int32) kf::limit<int64> (0, (int64) bytes.size() - pos, (int64) n);
         if (count > 0) std::memcpy (buffer, bytes.data() + pos, (size_t) count);
         pos += count;
         if (done != nullptr) *done = count;
@@ -146,7 +147,7 @@ struct Stream final : public Counted<IBStream>
     tresult PLUGIN_API seek (int64 to, int32 mode, int64* result) override
     {
         const int64 base = mode == kIBSeekSet ? 0 : mode == kIBSeekCur ? pos : (int64) bytes.size();
-        pos = jmax<int64> (0, base + to);
+        pos = kf::largest<int64> (0, base + to);
         if (result != nullptr) *result = pos;
         return kResultOk;
     }
@@ -184,7 +185,7 @@ struct Attributes final : public Counted<Vst::IAttributeList>
         auto it = values.find (id);
         if (it == values.end() || ! std::holds_alternative<std::u16string> (it->second) || bytes < sizeof (Vst::TChar)) return kResultFalse;
         const auto& v = std::get<std::u16string> (it->second);
-        const size_t n = jmin (v.size(), (size_t) bytes / sizeof (Vst::TChar) - 1);
+        const size_t n = kf::smallest (v.size(), (size_t) bytes / sizeof (Vst::TChar) - 1);
         std::memcpy (s, v.data(), n * sizeof (Vst::TChar));
         s[n] = 0;
         return kResultOk;
@@ -635,7 +636,7 @@ public:
         for (const bool in : { true, false })
             for (int i = 0; i < busCount (in); ++i)
                 component->activateBus (Vst::kAudio, in ? Vst::kInput : Vst::kOutput, i, busChannels (in, i) > 0 ? 1 : 0);
-        setLatencySamples (jmax (0, (int) processor->getLatencySamples()));
+        setLatencySamples (kf::largest (0, (int) processor->getLatencySamples()));
         mapBuses();
         eventBuses (true);
         component->setActive (true);
@@ -758,13 +759,13 @@ public:
     int getCurrentProgram() const override
     {
         if (programNames.size() > 0)
-            if (auto* p = byId (programParameter)) return jmax (0, roundToInt (p->getValue() * (float) (programNames.size() - 1)));
+            if (auto* p = byId (programParameter)) return kf::largest (0, kf::roundToInt (p->getValue() * (float) (programNames.size() - 1)));
         return 0;
     }
     void setCurrentProgram (int i) override
     {
         if (programNames.size() == 0) return;
-        const auto v = (Vst::ParamValue) i / (Vst::ParamValue) jmax (1, programNames.size() - 1);
+        const auto v = (Vst::ParamValue) i / (Vst::ParamValue) kf::largest (1, programNames.size() - 1);
         if (auto* p = byId (programParameter)) p->setValueNotifyingHost ((float) v);
     }
 
@@ -848,7 +849,7 @@ public:
             releaseResources();
             prepareToPlay (rate >= 8000 ? rate : 44100.0, block > 0 ? block : 1024);
         }
-        if ((flags & Vst::kLatencyChanged) != 0) setLatencySamples (jmax (0, (int) processor->getLatencySamples()));
+        if ((flags & Vst::kLatencyChanged) != 0) setLatencySamples (kf::largest (0, (int) processor->getLatencySamples()));
         if ((flags & Vst::kMidiCCAssignmentChanged) != 0) mapMidi();
         if ((flags & Vst::kParamValuesChanged) != 0) resetParameters();
         if ((flags & Vst::kParamTitlesChanged) != 0)
@@ -959,7 +960,7 @@ private:
         mapBuses();
         setRateAndBlockSize (44100.0, 1024);
         mapMidi();
-        setLatencySamples (jmax (0, (int) processor->getLatencySamples()));
+        setLatencySamples (kf::largest (0, (int) processor->getLatencySamples()));
     }
 
     // Its buses, as JUCE's hosting lays them out: the first each way its main one.
@@ -1014,7 +1015,7 @@ private:
 
     void makeParameters()
     {
-        const int n = jmax (0, (int) controller->getParameterCount());
+        const int n = kf::largest (0, (int) controller->getParameterCount());
         values.reset (new std::atomic<float>[(size_t) n]);
         toProcessor.reset (new std::atomic<bool>[(size_t) n]);
         toController.reset (new std::atomic<bool>[(size_t) n]);
@@ -1160,7 +1161,7 @@ private:
             auto& b = busBuffers[in ? 0 : 1];
             int total = 0;
             for (auto n : lastOn[in ? 0 : 1]) total += n;
-            p.assign ((size_t) jmax (1, total), nullptr);
+            p.assign ((size_t) kf::largest (1, total), nullptr);
             b.assign ((size_t) busCount (in), Vst::AudioBusBuffers {});
         }
     }
@@ -1214,12 +1215,12 @@ private:
 
     //==========================================================================
     // MIDI and events, as JUCE's hosting converts them (MidiEventList).
-    static int16 channelOf (int c) { return (int16) jlimit (0, 15, c - 1); }
-    static int channelOf (int16 c) { return jlimit (1, 16, (int) c + 1); }
-    static int16 noteOf (int n) { return (int16) jlimit (0, 127, n); }
-    static int noteOf (int16 n) { return jlimit (0, 127, (int) n); }
-    static float normal (int v) { return jlimit (0.0f, 1.0f, (float) v / 127.0f); }
-    static int midiValue (float v) { return roundToInt (jlimit (0.0f, 127.0f, v * 127.0f)); }
+    static int16 channelOf (int c) { return (int16) kf::limit (0, 15, c - 1); }
+    static int channelOf (int16 c) { return kf::limit (1, 16, (int) c + 1); }
+    static int16 noteOf (int n) { return (int16) kf::limit (0, 127, n); }
+    static int noteOf (int16 n) { return kf::limit (0, 127, (int) n); }
+    static float normal (int v) { return kf::limit (0.0f, 1.0f, (float) v / 127.0f); }
+    static int midiValue (float v) { return kf::roundToInt (kf::limit (0.0f, 127.0f, v * 127.0f)); }
 
     // A controller, pitch bend or channel pressure never goes as an event: as a
     // parameter's change if the plug-in maps it, else not at all (as JUCE's hosting).
@@ -1508,13 +1509,13 @@ private:
     ViewRect toPlugin (int width, int height) const
     {
         const auto s = nativeScale * Desktop::getInstance().getGlobalScaleFactor();
-        return { 0, 0, roundToInt ((float) width * s), roundToInt ((float) height * s) };
+        return { 0, 0, kf::roundToInt ((float) width * s), kf::roundToInt ((float) height * s) };
     }
     void toPoints (const ViewRect& v, int& width, int& height) const
     {
         const auto s = nativeScale * Desktop::getInstance().getGlobalScaleFactor();
-        width = jmax (10, roundToInt ((float) v.right / s));
-        height = jmax (10, roundToInt ((float) v.bottom / s));
+        width = kf::largest (10, kf::roundToInt ((float) v.right / s));
+        height = kf::largest (10, kf::roundToInt ((float) v.bottom / s));
     }
     void fitToPlugin (bool tellIt)
     {
@@ -1648,8 +1649,8 @@ struct ContextMenu final : public Counted<Vst::IContextMenu>
             if (const float s = shown != nullptr ? shown->pluginView().area().pixelsPerPoint()
                                                  : (editor->getPeer() != nullptr ? (float) editor->getPeer()->getPlatformScaleFactor() : 1.0f); s > 0)
             {
-                x = roundToInt (x / s);
-                y = roundToInt (y / s);
+                x = kf::roundToInt (x / s);
+                y = kf::roundToInt (y / s);
             }
            #endif
             const auto at = shown != nullptr ? shown->viewOnScreen() : editor->getScreenBounds();

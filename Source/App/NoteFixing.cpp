@@ -2,6 +2,7 @@
 // Note Position & Volume Fixer built in. Core/NoteFixer measures; this
 // renders the track, hands it the notes as they were sent, and writes back
 // what it found.
+#include "Maths.h"
 #include "Controller.h"
 #include "AudioFiles.h"
 #include "OwnTypes.h"
@@ -123,7 +124,7 @@ bool Controller::fixNoteTimingsAndVolume (Id clipId, const NoteFixOptions& o)
             {
                 float v = 0;
                 for (int ch = 0; ch < b.getNumChannels(); ++ch) v += b.getSample (ch, i);
-                mono[(size_t) i] = v / (float) jmax (1, b.getNumChannels());
+                mono[(size_t) i] = v / (float) kf::largest (1, b.getNumChannels());
             }
         }
         render.deleteFile();   // nothing is left behind
@@ -343,8 +344,8 @@ bool Controller::fixNoteTimingsAndVolume (Id clipId, const NoteFixOptions& o)
         std::stable_sort (c->midi.events.begin(), c->midi.events.end(), [] (const MidiEvent& a, const MidiEvent& b) { return a.tick < b.tick; });
     });
 
-    kf::String said = "Fixed " + trackName + ": the notes were late by " + kf::String (roundToInt (analysis.medianDelayMs)) + " ms in the middle, "
-                + kf::String (roundToInt (analysis.spreadMs)) + " ms from earliest to latest";
+    kf::String said = "Fixed " + trackName + ": the notes were late by " + kf::String (kf::roundToInt (analysis.medianDelayMs)) + " ms in the middle, "
+                + kf::String (kf::roundToInt (analysis.spreadMs)) + " ms from earliest to latest";
     if (wantVolume && std::isfinite (volumeAnalysis.loudnessSpreadDb) && volumeAnalysis.loudnessSpreadDb > 0)
         said << ", their samples' loudness " << kf::String (volumeAnalysis.loudnessSpreadDb, 1) << " dB apart (heard at one velocity, the clip's controllers left out)";
     said << ". ";

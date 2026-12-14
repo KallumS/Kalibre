@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "PluginManagerView.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -353,7 +354,7 @@ std::vector<int> PluginManagerView::columnEdges (int width) const
 {
     std::vector<int> x { 0 };
     float at = 0;
-    for (auto s : columnShares) { at += s; x.push_back (roundToInt (at * (float) width)); }
+    for (auto s : columnShares) { at += s; x.push_back (kf::roundToInt (at * (float) width)); }
     x.back() = width;
     return x;
 }
@@ -455,7 +456,7 @@ void PluginManagerView::resized()
     for (auto* b : { &allKinds, &midiKind, &instrumentKind, &effectKind }) place (*b);
     bar.removeFromLeft (theme::px (8));
     place (onlyOff);
-    search.setBounds (bar.withWidth (jmin (bar.getWidth(), theme::px (260))));
+    search.setBounds (bar.withWidth (kf::smallest (bar.getWidth(), theme::px (260))));
     r.removeFromTop (theme::px (4));
     infoArea = r.removeFromTop (theme::px (30));
     headerArea = r.removeFromTop (theme::px (22));

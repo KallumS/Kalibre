@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include "Maths.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <vector>
@@ -45,7 +46,7 @@ inline juce::String u8 (const char* utf8) { return juce::String::fromUTF8 (utf8)
 // own takes 0 to mean every decimal there is: the UAT read "502.246 Hz" and "27.9536%".)
 inline juce::String number (double v, int places)
 {
-    return places <= 0 ? juce::String (juce::roundToInt (v)) : juce::String (v, places);
+    return places <= 0 ? juce::String (kf::roundToInt (v)) : juce::String (v, places);
 }
 } // namespace kal::ui
 
@@ -171,7 +172,7 @@ float scale();                 // the Text Size, 1.0 = 100%
 // View > Text Size's choices, in percent, smallest first (50% to 200%).
 inline const std::vector<int>& textSizes() { static const std::vector<int> s { 50, 75, 90, 100, 110, 125, 150, 200 }; return s; }
 void setScale (float);
-inline int px (int points) { return juce::roundToInt ((float) points * scale()); }
+inline int px (int points) { return kf::roundToInt ((float) points * scale()); }
 
 juce::Font font (float points = bodyPoints, bool bold = false);
 

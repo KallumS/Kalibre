@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "Surfaces.h"
 
 #include "Mackie.h"
@@ -118,14 +119,14 @@ void Surfaces::mackie (const MidiMessage& m)
             t->volumeDb = mackie::faderToDb (in.value);
             if (auto* f = c.engine.fader (t->id)) f->volumeDb = (float) t->volumeDb;
             c.dirty = true;
-            if (! touched[(size_t) jlimit (0, 8, in.strip)]) c.refresh();   // a surface without touch sensing
+            if (! touched[(size_t) kf::limit (0, 8, in.strip)]) c.refresh();   // a surface without touch sensing
             else c.viewChanged();
             c.touchedMix (t->id, AutoTarget::Kind::Volume, "Volume");
             break;
         }
         case mackie::Kind::FaderTouch:
         {
-            const auto s = (size_t) jlimit (0, 8, in.strip);
+            const auto s = (size_t) kf::limit (0, 8, in.strip);
             if (in.pressed) { touched[s] = true; touchBefore = c.project; }
             else
             {
@@ -139,7 +140,7 @@ void Surfaces::mackie (const MidiMessage& m)
         {
             auto* t = stripTrack (in.strip);
             if (! t) break;
-            t->pan = jlimit (-1.0, 1.0, t->pan + in.delta * 0.02);
+            t->pan = kf::limit (-1.0, 1.0, t->pan + in.delta * 0.02);
             if (auto* f = c.engine.fader (t->id)) f->pan = (float) t->pan;
             c.dirty = true;
             c.viewChanged();
@@ -292,14 +293,14 @@ void Surfaces::hui (const MidiMessage& m)
             t->volumeDb = mackie::faderToDb (in.value / 16383.0);
             if (auto* f = c.engine.fader (t->id)) f->volumeDb = (float) t->volumeDb;
             c.dirty = true;
-            if (! huiTouched[(size_t) jlimit (0, 7, in.strip)]) c.refresh();
+            if (! huiTouched[(size_t) kf::limit (0, 7, in.strip)]) c.refresh();
             else c.viewChanged();
             c.touchedMix (t->id, AutoTarget::Kind::Volume, "Volume");
             break;
         }
         case hui::Kind::Touch:
         {
-            const auto s = (size_t) jlimit (0, 7, in.strip);
+            const auto s = (size_t) kf::limit (0, 7, in.strip);
             if (in.pressed) { huiTouched[s] = true; touchBefore = c.project; }
             else
             {
@@ -313,7 +314,7 @@ void Surfaces::hui (const MidiMessage& m)
         {
             auto* t = stripTrack (in.strip);
             if (! t) break;
-            t->pan = jlimit (-1.0, 1.0, t->pan + in.delta * 0.02);
+            t->pan = kf::limit (-1.0, 1.0, t->pan + in.delta * 0.02);
             if (auto* f = c.engine.fader (t->id)) f->pan = (float) t->pan;
             c.dirty = true;
             c.viewChanged();
@@ -449,12 +450,12 @@ void Surfaces::osc (const OSCMessage& m)
         const Id id = t.id;
         if (what == "volume")
         {
-            t.volumeDb = mackie::faderToDb (jlimit (0.0, 1.0, number (0)));
+            t.volumeDb = mackie::faderToDb (kf::limit (0.0, 1.0, number (0)));
             c.refresh();
         }
         else if (what == "pan")
         {
-            t.pan = jlimit (-1.0, 1.0, number (0));
+            t.pan = kf::limit (-1.0, 1.0, number (0));
             c.refresh();
         }
         else if (what == "mute" || what == "solo" || what == "arm")

@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "LibraryView.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -27,7 +28,7 @@ kf::String duration (double seconds)
 void drawStar (Pen& g, Rectangle<float> r, bool on)
 {
     Path p;
-    const float size = jmin (r.getWidth(), r.getHeight()) * 0.42f;
+    const float size = kf::smallest (r.getWidth(), r.getHeight()) * 0.42f;
     p.addStar (r.getCentre(), 5, size * 0.45f, size, 0);
     if (on) { g.setColour (theme::accent); g.fillPath (p); }
     else { g.setColour (theme::edge); g.strokePath (p, PathStrokeType (1.2f)); }
@@ -37,7 +38,7 @@ void drawDisclosure (Pen& g, Rectangle<float> r, bool open)
 {
     Path p;
     const auto c = r.getCentre();
-    const float k = jmin (r.getWidth(), r.getHeight()) * 0.22f;
+    const float k = kf::smallest (r.getWidth(), r.getHeight()) * 0.22f;
     if (open) p.addTriangle (c.x - k, c.y - k * 0.6f, c.x + k, c.y - k * 0.6f, c.x, c.y + k * 0.8f);
     else p.addTriangle (c.x - k * 0.6f, c.y - k, c.x - k * 0.6f, c.y + k, c.x + k * 0.8f, c.y);
     g.setColour (theme::textSecondary);
@@ -57,21 +58,21 @@ void drawSound (G& g, const library::Item& it, Rectangle<float> r, Colour colour
         const float w = r.getWidth() / (float) it.peaks.size();
         for (size_t i = 0; i < it.peaks.size(); ++i)
         {
-            const float h = jmax (1.0f, (float) it.peaks[i] / 255.0f * r.getHeight() * 0.5f);
-            g.fillRect (r.getX() + (float) i * w, mid - h, jmax (1.0f, w), h * 2);
+            const float h = kf::largest (1.0f, (float) it.peaks[i] / 255.0f * r.getHeight() * 0.5f);
+            g.fillRect (r.getX() + (float) i * w, mid - h, kf::largest (1.0f, w), h * 2);
         }
         return;
     }
     if (it.notes.empty() || it.beats <= 0) return;
     int lo = 127, hi = 0;
-    for (auto& n : it.notes) { lo = jmin (lo, n.pitch); hi = jmax (hi, n.pitch); }
-    const float rowsSpan = (float) jmax (12, hi - lo + 1);
-    const float h = jmax (1.5f, r.getHeight() / rowsSpan);
+    for (auto& n : it.notes) { lo = kf::smallest (lo, n.pitch); hi = kf::largest (hi, n.pitch); }
+    const float rowsSpan = (float) kf::largest (12, hi - lo + 1);
+    const float h = kf::largest (1.5f, r.getHeight() / rowsSpan);
     const double beats = std::ceil (it.beats / 4.0) * 4.0;   // whole bars
     for (auto& n : it.notes)
     {
         const float x = r.getX() + (float) (n.start / beats) * r.getWidth();
-        const float wd = jmax (1.5f, (float) (n.length / beats) * r.getWidth() - 0.5f);
+        const float wd = kf::largest (1.5f, (float) (n.length / beats) * r.getWidth() - 0.5f);
         const float y = r.getBottom() - ((float) (n.pitch - lo) + 1.0f) / rowsSpan * r.getHeight();
         g.fillRect (x, y, wd, h);
     }
@@ -82,7 +83,7 @@ kf::String details (const library::Item& it, const drumsound::Verdict* drum = nu
     kf::String s;
     if (it.kind == library::Kind::Midi)
     {
-        const int bars = jmax (1, (int) std::ceil (it.beats / 4.0 - 1e-6));
+        const int bars = kf::largest (1, (int) std::ceil (it.beats / 4.0 - 1e-6));
         s << "MIDI " << u8 ("\xc2\xb7") << " " << bars << (bars == 1 ? " bar" : " bars");
     }
     else
@@ -199,7 +200,7 @@ struct LibraryView::Model : public theme::ListBoxModel
         }
         const auto* it = view.item (r.path);
         drawStar (g, Rectangle<int> (x, 0, starWidth(), h).toFloat(), library::isFavourite (view.s, r.path));
-        const int thumbW = jmin (theme::px (64), w / 4);
+        const int thumbW = kf::smallest (theme::px (64), w / 4);
         const int textX = x + starWidth() + 2;
         const int textW = w - textX - thumbW - 8;
         g.setColour (theme::text);
@@ -527,7 +528,7 @@ void LibraryView::orderMenu()
     m.addItem (s.shuffled ? "Shuffle Again" : "Shuffle", true, s.shuffled, [this]
     {
         s.shuffled = true;
-        s.seed = (std::uint32_t) Random::getSystemRandom().nextInt() | 1u;
+        s.seed = (std::uint32_t) kf::Random::system().nextInt() | 1u;
         saveSettings();
         refreshRows();
         c.say (s.flat ? "Shuffled: every sound in a new order." : "Shuffled: the sounds in each folder in a new order.");

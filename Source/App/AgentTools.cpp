@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "AgentTools.h"
 #include "OwnTypes.h"
 #include "NoteNames.h"
@@ -285,8 +286,8 @@ void addAgentTools (mcp::Server& server, Controller& c)
             if (! x) x = p.master.id == id ? &p.master : nullptr;
             if (! x) return;
             if (a.contains ("name") && a["name"].is_string()) x->name = a["name"];
-            if (a.contains ("volume_db") && a["volume_db"].is_number()) x->volumeDb = jlimit (-60.0, 6.0, a["volume_db"].get<double>());
-            if (a.contains ("pan") && a["pan"].is_number()) x->pan = jlimit (-1.0, 1.0, a["pan"].get<double>());
+            if (a.contains ("volume_db") && a["volume_db"].is_number()) x->volumeDb = kf::limit (-60.0, 6.0, a["volume_db"].get<double>());
+            if (a.contains ("pan") && a["pan"].is_number()) x->pan = kf::limit (-1.0, 1.0, a["pan"].get<double>());
             x->mute = flagOr (a, "mute", x->mute);
             x->solo = flagOr (a, "solo", x->solo);
             x->armed = flagOr (a, "armed", x->armed);
@@ -408,7 +409,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
             if (! p) for (auto* x : params) if (x->getName (64).containsIgnoreCase (toJuce (name))) { p = x; break; }
         }
         if (! p) return Reply::fail ("No such parameter. get_plugin_parameters lists them.");
-        p->setValueNotifyingHost ((float) jlimit (0.0, 1.0, numberOr (a, "value", p->getValue())));
+        p->setValueNotifyingHost ((float) kf::limit (0.0, 1.0, numberOr (a, "value", p->getValue())));
         c.say ("An AI agent set " + p->getName (64) + " to " + readableValue (*p) + ".");
         return Reply::ok (p->getName (64).toStdString() + " is now " + readableValue (*p).toStdString() + ".");
     });
@@ -473,10 +474,10 @@ void addAgentTools (mcp::Server& server, Controller& c)
         for (auto& n : a["notes"])
         {
             Note x;
-            x.pitch = jlimit (0, 127, (int) numberOr (n, "pitch", 60));
+            x.pitch = kf::limit (0, 127, (int) numberOr (n, "pitch", 60));
             x.start = std::max<Tick> (0, ticksOf (numberOr (n, "start_beat", 0)) + offset);
             x.length = std::max<Tick> (1, ticksOf (numberOr (n, "length_beats", 1)));
-            x.velocity = jlimit (1, 127, (int) numberOr (n, "velocity", 100));
+            x.velocity = kf::limit (1, 127, (int) numberOr (n, "velocity", 100));
             notes.push_back (x);
         }
         std::vector<Id> ids;
@@ -569,7 +570,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
         else if (action == "split_at_transients")
         {
             if (cl->isMidi()) return Reply::fail ("Split at transients is for audio clips.");
-            const int made = c.splitAtTransients (clip, a.contains ("sensitivity") ? jlimit (0.0, 1.0, numberOr (a, "sensitivity", 0.5)) : -1.0);
+            const int made = c.splitAtTransients (clip, a.contains ("sensitivity") ? kf::limit (0.0, 1.0, numberOr (a, "sensitivity", 0.5)) : -1.0);
             return made > 1 ? Reply::ok ("Split into " + std::to_string (made) + " clips.") : Reply::fail ("No hits were found to split at.");
         }
         else if (action == "quantise")
@@ -609,7 +610,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
         const auto* t = findTrack (c, a);
         const Id track = t ? t->id : 0;
         const Tick at = a.contains ("start_beat") ? std::max<Tick> (0, ticksOf (numberOr (a, "start_beat", 0))) : c.cursor;
-        const double sensitivity = a.contains ("sensitivity") ? jlimit (0.0, 1.0, numberOr (a, "sensitivity", 0.5)) : -1.0;
+        const double sensitivity = a.contains ("sensitivity") ? kf::limit (0.0, 1.0, numberOr (a, "sensitivity", 0.5)) : -1.0;
         const bool ok = flagOr (a, "split_at_transients", false) ? c.importSplit (f, track, at, sensitivity) : c.importFile (f, track, at);
         return ok ? Reply::ok ("Imported " + f.getFileName().toStdString() + ".") : Reply::fail (c.message.toStdString());
     });
@@ -634,7 +635,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
           object ({ { "bpm", number ("Beats a minute, 20 to 999.") }, { "from_beat", number ("From here on; the whole song when left out.") } }, { "bpm" }),
           [&c] (const json& a)
     {
-        const double bpm = jlimit (TempoMap::minBpm, TempoMap::maxBpm, numberOr (a, "bpm", 120));
+        const double bpm = kf::limit (TempoMap::minBpm, TempoMap::maxBpm, numberOr (a, "bpm", 120));
         const Tick from = ticksOf (numberOr (a, "from_beat", 0));
         change (c, "Tempo " + kf::String (bpm, 2), [&] (Project& p) { p.tempo.setTempoAt (from, bpm); });
         return Reply::ok ("The tempo is " + kf::String (bpm, 2).toStdString() + " BPM.");
@@ -765,7 +766,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
                         if (const auto* e = librarydb::match (db, ref, name); e && ! librarydb::apply (p, id, *e).empty()) library.add (juce::String (name));
                         x = p.track (id);
                     }
-                if (t.contains ("delay_ms") && t["delay_ms"].is_number()) x->delayMs = jlimit (-1000.0, 1000.0, t["delay_ms"].get<double>());
+                if (t.contains ("delay_ms") && t["delay_ms"].is_number()) x->delayMs = kf::limit (-1000.0, 1000.0, t["delay_ms"].get<double>());
                 if (t.contains ("range") && t["range"].is_string())
                 {
                     const auto r = kf::String (t["range"].get<std::string>());

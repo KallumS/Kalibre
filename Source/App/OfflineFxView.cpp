@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "OfflineFxView.h"
 #include "DrawJuce.h"
 #include "OwnTypes.h"
@@ -27,7 +28,7 @@ void OfflineFxView::open (Id clipId)
     const auto* cl = c.project.clip (clipId);
     if (! cl) return;
     clip = clipId;
-    const double rate = jmax (8000.0, c.engine.sampleRate());
+    const double rate = kf::largest (8000.0, c.engine.sampleRate());
     for (auto& d : cl->offlineFx.chain)
     {
         auto slot = std::make_unique<Slot>();
@@ -126,12 +127,12 @@ void OfflineFxView::resized()
     for (auto& s : slots)
     {
         if (! s->editor || s->natural.isEmpty()) { x += theme::px (200); continue; }
-        const float k = jlimit (0.25f, 3.0f, (float) h / (float) s->natural.getHeight());
-        if (s->editor->isResizable()) s->editor->setBounds (x, 0, roundToInt ((float) s->natural.getWidth() * k), h);
+        const float k = kf::limit (0.25f, 3.0f, (float) h / (float) s->natural.getHeight());
+        if (s->editor->isResizable()) s->editor->setBounds (x, 0, kf::roundToInt ((float) s->natural.getWidth() * k), h);
         else { s->editor->setScaleFactor (k); s->editor->setTopLeftPosition (x, 0); }
-        x += roundToInt ((float) s->natural.getWidth() * k) + theme::px (8);
+        x += kf::roundToInt ((float) s->natural.getWidth() * k) + theme::px (8);
     }
-    strip.setSize (jmax (x, area.getWidth()), h);
+    strip.setSize (kf::largest (x, area.getWidth()), h);
 }
 
 } // namespace kal

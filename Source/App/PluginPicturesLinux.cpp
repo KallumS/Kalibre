@@ -2,6 +2,7 @@
 // own, from the window itself (its plug-in's embedded windows inside it), or
 // from the screen where the window gave nothing (a window drawn by OpenGL).
 
+#include "Maths.h"
 #include "PluginPictures.h"
 #include "PluginClip.h"
 
@@ -58,8 +59,8 @@ Image grabIn (::Window window, Rectangle<int> area, int pointsWide)
         // Where it is in the window, in the window's own pixels.
         const double ratio = pointsWide > 0 ? (double) a.width / (double) pointsWide : 1.0;
         if (pointsWide <= 0) area = { 0, 0, a.width, a.height };   // all of it, in its own pixels
-        const auto px = Rectangle<int> (roundToInt (area.getX() * ratio), roundToInt (area.getY() * ratio),
-                                        roundToInt (area.getWidth() * ratio), roundToInt (area.getHeight() * ratio))
+        const auto px = Rectangle<int> (kf::roundToInt (area.getX() * ratio), kf::roundToInt (area.getY() * ratio),
+                                        kf::roundToInt (area.getWidth() * ratio), kf::roundToInt (area.getHeight() * ratio))
                             .getIntersection ({ 0, 0, a.width, a.height });
         if (! px.isEmpty())
         {

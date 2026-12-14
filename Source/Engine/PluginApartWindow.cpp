@@ -1,4 +1,5 @@
 // A plug-in's own window when it plays apart: see PluginApartWindow.h (0192, layer 3).
+#include "Maths.h"
 #include "PluginApartWindow.h"
 #include "Editors.h"
 #include "PluginApart.h"
@@ -39,8 +40,8 @@ public:
         if (in.readBool())
         {
             // At least 1: a VST3's window leaves its least at 0 (its own checks are in its helper).
-            const int minW = jmax (1, in.readInt()), minH = jmax (1, in.readInt());
-            const int maxW = jmax (minW, in.readInt()), maxH = jmax (minH, in.readInt());
+            const int minW = kf::largest (1, in.readInt()), minH = kf::largest (1, in.readInt());
+            const int maxW = kf::largest (minW, in.readInt()), maxH = kf::largest (minH, in.readInt());
             limits.setSizeLimits (minW, minH, maxW, maxH);
             limits.setFixedAspectRatio (in.readDouble());
             setConstrainer (&limits);
@@ -48,7 +49,7 @@ public:
         setResizable (resizable, false);
         setOpaque (false);
         taking = true;
-        setSize (jmax (1, width), jmax (1, height));
+        setSize (kf::largest (1, width), kf::largest (1, height));
         taking = false;
         resizesSeen = win.resized.load (std::memory_order_acquire);
         keysSeen = win.keysWritten.load (std::memory_order_acquire);
@@ -346,7 +347,7 @@ public:
     void resize (int width, int height, OutputStream& o) override
     {
         applying = true;
-        Rectangle<int> want (0, 0, jmax (1, width), jmax (1, height));
+        Rectangle<int> want (0, 0, kf::largest (1, width), kf::largest (1, height));
         if (auto* k = editor->getConstrainer())
             k->checkBounds (want, editor->getBounds(), Rectangle<int> (0, 0, 100000, 100000), false, false, true, true);
         editor->setBounds (want.withZeroOrigin());
@@ -489,7 +490,7 @@ void setOwner (juce::ComponentPeer& peer, int64_t owner)
     XSetTransientForHint (display, (::Window) (uintptr_t) peer.getNativeHandle(), (::Window) owner);
     XFlush (display);
    #else
-    juce::ignoreUnused (peer, owner);
+    kf::ignoreUnused (peer, owner);
    #endif
 }
 #endif

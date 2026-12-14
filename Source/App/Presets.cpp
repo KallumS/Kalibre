@@ -10,6 +10,7 @@
     swaps them, so you can compare a change against how it was.
 */
 
+#include "Maths.h"
 #include "Controller.h"
 #include "Base64.h"
 #include "Json.h"
@@ -192,7 +193,7 @@ int Controller::randomSettings (Id deviceId, unsigned seed)
         return 0;
     }
     const Project before = project;
-    Random rng (seed != 0 ? (int64) seed : Time::currentTimeMillis());
+    kf::Random rng (seed != 0 ? (int64) seed : Time::currentTimeMillis());
     int changed = 0, kept = 0;
     const ScopedValueSetter<bool> quiet (settingByChance, true);   // not touches: no automation written, nothing "last touched"
     const auto controls = PluginManager::controlsOf (*inst);
@@ -263,7 +264,7 @@ void Controller::randomSettingsReport (const kf::File& out)
     say ("Reading every plug-in's controls for the Random Settings Report" + ui::u8 ("\xe2\x80\xa6") + " Each opens in the helper, so this takes a few minutes.");
     auto progress = [this] (float p, const kf::String& what)
     {
-        if (p < 1.0f) say ("Random Settings Report, " + kf::String (roundToInt (p * 100)) + "%: reading " + what + ui::u8 ("\xe2\x80\xa6"));
+        if (p < 1.0f) say ("Random Settings Report, " + kf::String (kf::roundToInt (p * 100)) + "%: reading " + what + ui::u8 ("\xe2\x80\xa6"));
     };
     pm.readControls (progress, [this, out] (std::vector<PluginManager::PluginControls> all)
     {

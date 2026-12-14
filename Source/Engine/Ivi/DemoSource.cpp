@@ -1,6 +1,7 @@
 // Kalibre's own copy of Instant Virtual Instrument's engine (stage 6, 0199
 // layer 4): the original's Core/DemoSource.cpp (KallumS/Instant-Virtual-Instrument),
 // on Kalibre's own parts (IviKf.h). Change it as the original changes.
+#include "Maths.h"
 #include "DemoSource.h"
 #include "Random.h"
 #include <cmath>
@@ -16,7 +17,7 @@ kf::audio::Buffer<float> makeDemoSample (const DemoOptions& o)
     buf.clear();
     auto* x = buf.getWritePointer (0);
 
-    const double twoPi = MathConstants<double>::twoPi;
+    const double twoPi = kf::twoPi<double>;
     auto body = [] (double f)
     {
         auto peak = [f] (double centre, double width, double gain)

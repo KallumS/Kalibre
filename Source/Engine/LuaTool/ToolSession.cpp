@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "ToolSession.h"
 #include "OwnTypes.h"
 #include "ToolProcessor.h"
@@ -182,9 +183,9 @@ static std::vector<BlockNote> notesAt (lua_State* L, int t)
             BlockNote nt;
             nt.start = field (L, e, "start", 0);
             nt.len = field (L, e, "len", 0.25);
-            nt.pitch = jlimit (0, 127, (int) field (L, e, "pitch", 60));
-            nt.vel = jlimit (1, 127, (int) field (L, e, "vel", 100));
-            nt.chan = jlimit (0, 15, (int) field (L, e, "chan", 0));
+            nt.pitch = kf::limit (0, 127, (int) field (L, e, "pitch", 60));
+            nt.vel = kf::limit (1, 127, (int) field (L, e, "vel", 100));
+            nt.chan = kf::limit (0, 15, (int) field (L, e, "chan", 0));
             notes.push_back (nt);
         }
         lua_pop (L, 1);
@@ -458,7 +459,7 @@ void ToolSession::frame (float width, float height, float scale)
     if (L == nullptr) return;
     use();
     auto& io = ImGui::GetIO();
-    io.DisplaySize = ImVec2 (jmax (1.0f, width), jmax (1.0f, height));
+    io.DisplaySize = ImVec2 (kf::largest (1.0f, width), kf::largest (1.0f, height));
     io.DisplayFramebufferScale = ImVec2 (scale, scale);
     io.DeltaTime = 1.0f / 30;
     buildFonts (scale);

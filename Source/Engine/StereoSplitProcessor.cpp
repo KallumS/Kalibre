@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "StereoSplitProcessor.h"
 #include "Dsp.h"
 #include "OwnProcessor.h"
@@ -38,7 +39,7 @@ struct StereoSplitProcessor::Stft
 
     Stft()
     {
-        for (int i = 0; i < fftSize; ++i) window[(size_t) i] = 0.5f - 0.5f * std::cos (MathConstants<float>::twoPi * (float) i / (float) fftSize);
+        for (int i = 0; i < fftSize; ++i) window[(size_t) i] = 0.5f - 0.5f * std::cos (kf::twoPi<float> * (float) i / (float) fftSize);
         for (auto& o : out) o.setSize (2, fftSize);
         for (auto& s : spectrum) s.assign (fftSize * 2, 0.0f);
         work.assign (fftSize * 2, 0.0f);
@@ -54,7 +55,7 @@ struct StereoSplitProcessor::Stft
 
 namespace
 {
-String hzText (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : String (roundToInt (f)) + " Hz"; }
+String hzText (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : String (kf::roundToInt (f)) + " Hz"; }
 } // namespace
 
 AudioProcessorEditor* makeStereoSplitEditor (OwnProcessor&, StereoSplitProcessor&);   // below
@@ -94,7 +95,7 @@ StereoSplitProcessor::~StereoSplitProcessor()
 String StereoSplitProcessor::panText (float p)
 {
     if (std::abs (p) < 0.005f) return "Centre";
-    return String (roundToInt (std::abs (p) * 100.0f)) + (p < 0 ? "% L" : "% R");
+    return String (kf::roundToInt (std::abs (p) * 100.0f)) + (p < 0 ? "% L" : "% R");
 }
 
 float StereoSplitProcessor::pointHz (int i) { return 30.0f * std::pow (16000.0f / 30.0f, (float) i / (float) (points - 1)); }
@@ -111,7 +112,7 @@ SplitProcessor::InUse StereoSplitProcessor::partsInUse() const
 String StereoSplitProcessor::partName (int p) const
 {
     const char* names[] { "Left", "Middle", "Right", "Sides" };
-    return names[jlimit (0, 3, p)];
+    return names[kf::limit (0, 3, p)];
 }
 
 String StereoSplitProcessor::partDetail (int p) const
@@ -125,9 +126,9 @@ String StereoSplitProcessor::partDetail (int p) const
 float StereoSplitProcessor::edge (int k) const
 {
     // In order and apart, whatever automation asks.
-    const float e0 = jlimit (-1.0f, 1.0f - softness, edgeParam[0]->get());
+    const float e0 = kf::limit (-1.0f, 1.0f - softness, edgeParam[0]->get());
     if (k == 0) return e0;
-    return jlimit (e0 + softness, 1.0f, edgeParam[1]->get());
+    return kf::limit (e0 + softness, 1.0f, edgeParam[1]->get());
 }
 
 void StereoSplitProcessor::setEdge (int k, float wanted)
@@ -137,7 +138,7 @@ void StereoSplitProcessor::setEdge (int k, float wanted)
     const float hi = k == 0 ? edge (1) - softness : 1.0f;
     auto* p = edgeParam[(size_t) k];
     p->beginChangeGesture();
-    p->setValueNotifyingHost (p->convertTo0to1 (jlimit (lo, jmax (lo, hi), wanted)));
+    p->setValueNotifyingHost (p->convertTo0to1 (kf::limit (lo, kf::largest (lo, hi), wanted)));
     p->endChangeGesture();
     changed();
 }
@@ -246,8 +247,8 @@ void StereoSplitProcessor::frame()
         const float ml = std::hypot (L[(size_t) (2 * j)], L[(size_t) (2 * j + 1)]);
         const float mr = std::hypot (R[(size_t) (2 * j)], R[(size_t) (2 * j + 1)]);
         const float p = ml + mr > 1.0e-20f ? (mr - ml) / (ml + mr) : 0.0f;
-        const float toLeft = jlimit (0.0f, 1.0f, (e0 + 0.5f * w - p) / w);
-        const float toRight = jlimit (0.0f, 1.0f, (p - (e1 - 0.5f * w)) / w);
+        const float toLeft = kf::limit (0.0f, 1.0f, (e0 + 0.5f * w - p) / w);
+        const float toRight = kf::limit (0.0f, 1.0f, (p - (e1 - 0.5f * w)) / w);
         st.mask[0][(size_t) j] = toLeft;
         st.mask[2][(size_t) j] = toRight;
         st.mask[1][(size_t) j] = 1.0f - toLeft - toRight;
@@ -278,7 +279,7 @@ void StereoSplitProcessor::picture (Picture& out)
     const int at = ringAt.load (std::memory_order_acquire);
     for (int i = 0; i < fftSize; ++i)
     {
-        const float w = 0.5f - 0.5f * std::cos (MathConstants<float>::twoPi * (float) i / (float) fftSize);
+        const float w = 0.5f - 0.5f * std::cos (kf::twoPi<float> * (float) i / (float) fftSize);
         l[(size_t) i] = ringL[(size_t) ((at + i) & (fftSize - 1))] * w;
         r[(size_t) i] = ringR[(size_t) ((at + i) & (fftSize - 1))] * w;
     }
@@ -294,13 +295,13 @@ void StereoSplitProcessor::picture (Picture& out)
     for (int p = 0; p < points; ++p)
     {
         const double bin = pointHz (p) / rate * fftSize;
-        const int b0 = jlimit (1, fftSize / 2 - 1, (int) bin), b1 = jlimit (b0, fftSize / 2 - 1, (int) (bin * 1.07) + 1);
+        const int b0 = kf::limit (1, fftSize / 2 - 1, (int) bin), b1 = kf::limit (b0, fftSize / 2 - 1, (int) (bin * 1.07) + 1);
         float sumL = 0, sumR = 0, most = 0;
         for (int k = b0; k <= b1; ++k)
         {
             sumL += l[(size_t) k];
             sumR += r[(size_t) k];
-            most = jmax (most, l[(size_t) k], r[(size_t) k]);
+            most = kf::largest (most, l[(size_t) k], r[(size_t) k]);
         }
         const float db = Decibels::gainToDecibels (most / (fftSize * 0.25f), -96.0f);
         // Falls slowly, rises at once, so it reads calmly.
@@ -318,8 +319,8 @@ Colour frequencyColour (float t)
 {
     static const Colour stops[] { Colour (0xffE07A86), Colour (0xffE89A6B), Colour (0xffE3C26F), Colour (0xff9DCB7A),
                                   Colour (0xff7FC8B6), Colour (0xff6FA8DC), Colour (0xffB892D9) };
-    const float x = jlimit (0.0f, 1.0f, t) * 6.0f;
-    const int i = jmin (5, (int) x);
+    const float x = kf::limit (0.0f, 1.0f, t) * 6.0f;
+    const int i = kf::smallest (5, (int) x);
     return stops[i].interpolatedWith (stops[i + 1], x - (float) i);
 }
 
@@ -332,11 +333,11 @@ public:
     explicit Scope (StereoSplitProcessor& p) : proc (p) { picture.level.fill (-96.0f); startTimerHz (30); }
 
     static constexpr float floorDb = -60.0f;
-    float radius() const { return jmax (20.0f, jmin ((float) getWidth() * 0.5f - 22.0f, (float) getHeight() - 52.0f)); }
+    float radius() const { return kf::largest (20.0f, kf::smallest ((float) getWidth() * 0.5f - 22.0f, (float) getHeight() - 52.0f)); }
     Point<float> centre() const { return { (float) getWidth() * 0.5f, (float) getHeight() - 26.0f }; }
     Point<float> at (float angle, float r) const { return centre() + Point<float> (r * std::sin (angle), -r * std::cos (angle)); }
-    static float angleOf (float pan) { return std::atan (jlimit (-1.0f, 1.0f, pan)); }   // a sound's place: as on the scope
-    float out (float db) const { return radius() * jlimit (0.0f, 1.0f, (db - floorDb) / -floorDb); }
+    static float angleOf (float pan) { return std::atan (kf::limit (-1.0f, 1.0f, pan)); }   // a sound's place: as on the scope
+    float out (float db) const { return radius() * kf::limit (0.0f, 1.0f, (db - floorDb) / -floorDb); }
 
     void paint (kf::draw::Canvas& canvas) override
     {
@@ -348,7 +349,7 @@ public:
         const auto c = centre();
         const auto disc = Rectangle<float> (2 * R, 2 * R).withCentre (c);
         const bool lmr = proc.mode() == StereoSplitProcessor::Mode::leftMiddleRight;
-        const float half = MathConstants<float>::halfPi;
+        const float half = kf::halfPi<float>;
         g.setFont (theme::font (theme::smallPoints));
 
         // The parts.
@@ -473,7 +474,7 @@ public:
         const uikf::Event e (m);
         if (dragging < 0) return;
         const auto c = centre();
-        const float a = jlimit (-MathConstants<float>::halfPi * 0.5f, MathConstants<float>::halfPi * 0.5f, std::atan2 (e.position.x - c.x, c.y - e.position.y));
+        const float a = kf::limit (-kf::halfPi<float> * 0.5f, kf::halfPi<float> * 0.5f, std::atan2 (e.position.x - c.x, c.y - e.position.y));
         proc.setEdge (dragging, std::tan (a));   // kept apart from the other
         repaint();
     }
@@ -527,7 +528,7 @@ public:
         auto top = r.removeFromTop (theme::px (24));
         for (auto* b : { &lmr, &ms }) { b->setBounds (top.removeFromLeft (b->idealWidth (theme::smallControl))); top.removeFromLeft (6); }
         r.removeFromTop (6);
-        scope.setBounds (r.removeFromLeft (jmin (380, r.getWidth() / 2)));
+        scope.setBounds (r.removeFromLeft (kf::smallest (380, r.getWidth() / 2)));
         r.removeFromLeft (6);
         const int n = columns.size();
         const int w = n > 0 ? (r.getWidth() - 6 * (n - 1)) / n : 0;

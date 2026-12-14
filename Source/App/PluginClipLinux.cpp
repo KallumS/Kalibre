@@ -12,6 +12,7 @@
 // Shrinking a plug-in's own drawing is asked of the plug-in (VST3's content
 // scale, in DeviceRack); one that can't is shown in part, clipped.
 
+#include "Maths.h"
 #include "PluginClip.h"
 
 #include <juce_gui_extra/juce_gui_extra.h>
@@ -91,8 +92,8 @@ struct PluginClip::Native : private juce::Timer
             const auto inside = e->getLocalArea (&clip, clip.getLocalBounds()).getIntersection (e->getLocalBounds());
             if (inside == e->getLocalBounds()) { whole (w); continue; }
             const double kx = (double) a.width / e->getWidth(), ky = (double) a.height / e->getHeight();
-            XRectangle r { (short) juce::roundToInt (inside.getX() * kx), (short) juce::roundToInt (inside.getY() * ky),
-                           (unsigned short) juce::roundToInt (inside.getWidth() * kx), (unsigned short) juce::roundToInt (inside.getHeight() * ky) };
+            XRectangle r { (short) kf::roundToInt (inside.getX() * kx), (short) kf::roundToInt (inside.getY() * ky),
+                           (unsigned short) kf::roundToInt (inside.getWidth() * kx), (unsigned short) kf::roundToInt (inside.getHeight() * ky) };
             XShapeCombineRectangles (display, w, ShapeBounding, 0, 0, &r, inside.isEmpty() ? 0 : 1, ShapeSet, Unsorted);
         }
         for (auto w : shaped)

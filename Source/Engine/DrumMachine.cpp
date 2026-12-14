@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "DrumMachine.h"
 #include "Gain.h"
 #include "OwnProcessor.h"
@@ -198,7 +199,7 @@ void DrumMachine::prepareToPlay (double r, int b)
     const bool newRate = std::abs (r - rate) > 0.5;
     rate = r;
     block = b;
-    scratch.setSize (4, jmax (b, 4096));
+    scratch.setSize (4, kf::largest (b, 4096));
     if (newRate)
     {
         sampleCache.clear();
@@ -252,7 +253,7 @@ void DrumMachine::schedulePattern (int n)
     const double len = (double) drumkit::patternLength (current);
     if (len <= 0) return;
     const double perQ = rate * 60.0 / *bpm;
-    const int gate = jmax (1, (int) std::lround (g.gate * (double) g.stepTicks / PPQ * perQ));
+    const int gate = kf::largest (1, (int) std::lround (g.gate * (double) g.stepTicks / PPQ * perQ));
     constexpr double eps = 0.01;   // ticks: a hit on the edge of two blocks plays once
     auto segment = [&] (double qa, double qb, int base)
     {
@@ -263,7 +264,7 @@ void DrumMachine::schedulePattern (int n)
                 double t = (double) c * len + (double) s * (double) g.stepTicks;
                 if (s % 2 == 1) t += std::round (g.swing * (double) g.stepTicks);
                 if (t < a || t >= b) continue;
-                const int at = jlimit (0, n - 1, base + (int) std::lround ((t / PPQ - qa) * perQ));
+                const int at = kf::limit (0, n - 1, base + (int) std::lround ((t / PPQ - qa) * perQ));
                 playingStep = s;
                 for (size_t l = 0; l < g.lanes.size() && l < current.pads.size(); ++l)
                 {
@@ -292,17 +293,17 @@ void DrumMachine::renderSamples (kf::audio::Buffer<float>& out, int from, int to
         if (p.pos < 0 || ! p.sample || current.pads[i].hasPlugin()) continue;
         const auto& pad = current.pads[i];
         const float g = p.gain * kf::audio::decibelsToGain ((float) pad.volumeDb);
-        const float angle = (float) ((pad.pan + 1.0) * MathConstants<double>::pi / 4.0);   // constant power
-        const float gl = g * std::cos (angle) * MathConstants<float>::sqrt2, gr = g * std::sin (angle) * MathConstants<float>::sqrt2;
+        const float angle = (float) ((pad.pan + 1.0) * kf::pi<double> / 4.0);   // constant power
+        const float gl = g * std::cos (angle) * kf::sqrt2<float>, gr = g * std::sin (angle) * kf::sqrt2<float>;
         const auto& s = *p.sample;
         int at = (int) p.pos;
-        const int count = jmin (to - from, s.getNumSamples() - at);
+        const int count = kf::smallest (to - from, s.getNumSamples() - at);
         if (count > 0)
         {
             out.addFrom (0, from, s.getReadPointer (0, at), count, gl);
             out.addFrom (1, from, s.getReadPointer (1, at), count, gr);
         }
-        at += jmax (0, count);
+        at += kf::largest (0, count);
         p.pos = at >= s.getNumSamples() ? -1 : (double) at;
     }
 }
@@ -323,7 +324,7 @@ void DrumMachine::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
     for (const auto m : midi)
     {
         const MidiMessage msg (m.data, m.numBytes, (double) m.samplePosition);
-        const int at = jlimit (0, n - 1, m.samplePosition);
+        const int at = kf::limit (0, n - 1, m.samplePosition);
         if (msg.isNoteOn())
         {
             for (int i = 0; i < padCount; ++i)
@@ -374,7 +375,7 @@ void DrumMachine::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
                 }
         if (p.heldNote >= 0) p.midi.addEvent (MidiMessage::noteOff (1, p.heldNote), tr.at);
         p.heldNote = pad.pluginNote;
-        p.midi.addEvent (MidiMessage::noteOn (1, pad.pluginNote, (uint8) jlimit (1, 127, tr.velocity)), tr.at);
+        p.midi.addEvent (MidiMessage::noteOn (1, pad.pluginNote, (uint8) kf::limit (1, 127, tr.velocity)), tr.at);
         if (tr.gate >= 0)
         {
             const int off = tr.at + tr.gate;
@@ -407,15 +408,15 @@ void DrumMachine::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
         auto& p = pads[(size_t) i];
         if (! p.plugin || n > scratch.getNumSamples()) continue;
         const auto& pad = current.pads[(size_t) i];
-        const int channels = jmin (scratch.getNumChannels(), jmax (2, p.plugin->getTotalNumInputChannels(), p.plugin->getTotalNumOutputChannels()));
+        const int channels = kf::smallest (scratch.getNumChannels(), kf::largest (2, p.plugin->getTotalNumInputChannels(), p.plugin->getTotalNumOutputChannels()));
         AudioBuffer<float> view (scratch.getArrayOfWritePointers(), channels, n);
         view.clear();
         p.plugin->processBlock (view, p.midi);
         if (pad.mute) continue;
         const float g = kf::audio::decibelsToGain ((float) pad.volumeDb);
-        const float angle = (float) ((pad.pan + 1.0) * MathConstants<double>::pi / 4.0);
-        audio.addFrom (0, 0, view.getReadPointer (0), n, g * std::cos (angle) * MathConstants<float>::sqrt2);
-        audio.addFrom (1, 0, view.getReadPointer (view.getNumChannels() > 1 ? 1 : 0), n, g * std::sin (angle) * MathConstants<float>::sqrt2);
+        const float angle = (float) ((pad.pan + 1.0) * kf::pi<double> / 4.0);
+        audio.addFrom (0, 0, view.getReadPointer (0), n, g * std::cos (angle) * kf::sqrt2<float>);
+        audio.addFrom (1, 0, view.getReadPointer (view.getNumChannels() > 1 ? 1 : 0), n, g * std::sin (angle) * kf::sqrt2<float>);
     }
 }
 

@@ -300,3 +300,21 @@ switch, as the window's and the audio files' do.
   JUCE's start-up are layer 7's; the window's and drawing's (about 3,300)
   layer 5's; the audio types and processors' (about 2,100) go with
   JUCE's holders after the UAT (layers 3 and 4).
+- Layer 6, piece 1, the maths helpers (14 December): `kf::largest`,
+  `kf::smallest`, `kf::limit`, `kf::roundToInt`, `kf::map`,
+  `kf::nextPowerOfTwo`, `kf::approximatelyEqual`, `kf::ignoreUnused`,
+  `kf::pi` and the other constants, and `kf::Random`
+  (`Source/Framework/Maths.h`, docs/framework/maths.md), proved against
+  JUCE's (200,000 rounds; 120,000 random numbers from six seeds). Named
+  `largest`/`smallest`, not `max`/`min`, which Windows' headers may make
+  macros. The app, engine and tools moved by a script that changed code,
+  never comments (about 1,000 places; JUCE's uses 12,120 to 11,145). A
+  slider of Kalibre's own rounded halves away from zero, unlike JUCE's:
+  fixed, its test failing first.
+- Layer 6, piece 2, the clock, the date and the computer's details
+  (14 December): `kf::time` and `kf::Time` (`Source/Framework/Clock.h`,
+  docs/framework/clock.md) read the clocks JUCE reads on each system and
+  word dates as JUCE's did; `kf::system` (`System.h`, system.md) the
+  system's name, processor, computer's name, counts and environment.
+  Proved against JUCE's (20,000 moments from 1900 to 2100). Kalibre's
+  code moves onto them next.

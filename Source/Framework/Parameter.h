@@ -22,6 +22,8 @@
 
 #include "Text.h"
 
+#include "Maths.h"
+
 #include <atomic>
 #include <cmath>
 #include <functional>
@@ -32,8 +34,7 @@
 namespace kf::audio
 {
 
-// JUCE's roundToInt: to the nearest whole number, halves to even.
-inline int roundToInt (double v) noexcept { return (int) std::nearbyint (v); }
+using kf::roundToInt;   // JUCE's: halves to even (Maths.h)
 
 // A range of values and how 0..1 maps onto it: an interval to snap to, a skew (JUCE's
 // NormalisableRange), or the three mappings given as functions.

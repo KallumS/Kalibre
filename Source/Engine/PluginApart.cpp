@@ -1,4 +1,5 @@
 // PluginApart: the stand-in (Kalibre's side) and the helper (the plug-in's
+#include "Maths.h"
 #include "MessageLoop.h"
 #include "Messages.h"
 // side), in one file so the two never disagree about what they write.
@@ -278,7 +279,7 @@ std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double s
     MemoryOutputStream request;
     writeRef (request, ref);
     request.writeDouble (sampleRate);
-    request.writeInt (jmin (blockSize, wire::maxSamples));
+    request.writeInt (kf::smallest (blockSize, wire::maxSamples));
     request.writeBool (vst3::chosen());   // which hosting opens a VST3, and an AU: Kalibre's choice
     request.writeBool (au::chosen());
     auto* raw = new PluginApart (std::move (lines), std::move (helper), {}, BusesProperties());
@@ -478,7 +479,7 @@ void PluginApart::prepareToPlay (double r, int block)
     rate = r;
     MemoryOutputStream o;
     o.writeDouble (r);
-    o.writeInt (jmin (block, wire::maxSamples));
+    o.writeInt (kf::smallest (block, wire::maxSamples));
     o.writeBool (offline.load());
     // Where to ask for Kalibre's audio workgroup (the Mac; layer 5), and which device's.
     o.writeString (apartworkgroup::serviceName());
@@ -551,7 +552,7 @@ void PluginApart::getStateInformation (MemoryBlock& state)
 
 void PluginApart::setStateInformation (const void* data, int size)
 {
-    MemoryBlock state (data, (size_t) jmax (0, size)), answer;
+    MemoryBlock state (data, (size_t) kf::largest (0, size)), answer;
     kept = state;
     keptValues.clear();   // what its parameters are now is the plug-in's to say, after its next block
     control ((uint32_t) wire::Op::SetState, state, answer, 120'000'000);
@@ -589,7 +590,7 @@ String PluginApart::whyGone()
 void PluginApart::wentAway()
 {
     if (gone.exchange (true)) return;
-    goneAt = jmax<uint32_t> (1, Time::getMillisecondCounter());
+    goneAt = kf::largest<uint32_t> (1, Time::getMillisecondCounter());
     triggerAsyncUpdate();
 }
 
@@ -610,7 +611,7 @@ void PluginApart::processBlockWithChanges (AudioBuffer<float>& audio, MidiBuffer
     if (gone.load()) { audio.clear(); midi.clear(); return; }
     midiAnswer.clear();
     for (int start = 0; start < n; start += wire::maxSamples)
-        playPart (audio, midi, start, jmin (wire::maxSamples, n - start), samples, parameters, values, count);
+        playPart (audio, midi, start, kf::smallest (wire::maxSamples, n - start), samples, parameters, values, count);
     // What the plug-in left in its MIDI buffer is what follows it, as in Kalibre.
     midi.clear();
     midi.addEvents (midiAnswer, 0, -1, 0);
@@ -621,7 +622,7 @@ void PluginApart::playPart (AudioBuffer<float>& audio, MidiBuffer& midi, int sta
                             const int* samples, const int* parameters, const float* values, int count)
 {
     auto& s = wire::soundOf (lines->sound);
-    const int channels = jmin (audio.getNumChannels(), wire::maxChannels);
+    const int channels = kf::smallest (audio.getNumChannels(), wire::maxChannels);
     s.samples = (uint32_t) length;
     s.channels = (uint32_t) channels;
     for (int c = 0; c < channels; ++c)
@@ -662,7 +663,7 @@ void PluginApart::playPart (AudioBuffer<float>& audio, MidiBuffer& midi, int sta
             s.changes[s.changeCount++] = { samples[i] - start, parameters[i], values[i] };
 
     int64_t deadline = deadlineMicros.load();
-    if (deadline <= 0) deadline = offline.load() ? 60'000'000 : jmax<int64_t> (1000, (int64_t) (1.0e6 * length / rate));
+    if (deadline <= 0) deadline = offline.load() ? 60'000'000 : kf::largest<int64_t> (1000, (int64_t) (1.0e6 * length / rate));
     switch (lines->soundCall->call (deadline))
     {
         case apart::Caller::Result::Answered:
@@ -926,7 +927,7 @@ struct Helper : private AudioProcessorListener
                 plugin = plugins->create (ref, rate, block, error);
                 if (plugin == nullptr) { o.writeString (error.isNotEmpty() ? error : String ("it couldn't be opened")); return false; }
                 plugin->getName().copyToUTF8 (crashcontext::helperPlugin, sizeof (crashcontext::helperPlugin) - 1);
-                parameterCount = jmin (plugin->getParameters().size(), wire::maxParameters);
+                parameterCount = kf::smallest (plugin->getParameters().size(), wire::maxParameters);
                 for (int i = 0; i < parameterCount; ++i) mirror()[i].value.store (plugin->getParameters()[i]->getValue());
                 s().parameterCount = (uint32_t) parameterCount;
                 fromKalibreSeen.assign ((size_t) parameterCount, 0);
@@ -1086,7 +1087,7 @@ struct Helper : private AudioProcessorListener
             if (op == wire::Op::More)
             {
                 const auto at = (size_t) c.offset;
-                const auto n = at < reply.getSize() ? jmin (reply.getSize() - at, sizeof (c.data)) : (size_t) 0;
+                const auto n = at < reply.getSize() ? kf::smallest (reply.getSize() - at, sizeof (c.data)) : (size_t) 0;
                 if (n > 0) std::memcpy (c.data, static_cast<const char*> (reply.getData()) + at, n);
                 c.bytes = (uint32_t) n;
                 control->answered();
@@ -1115,7 +1116,7 @@ struct Helper : private AudioProcessorListener
             done.wait();
             c.ok = ok ? 1 : 0;
             c.total = reply.getSize();
-            const auto n = jmin (reply.getSize(), sizeof (c.data));
+            const auto n = kf::smallest (reply.getSize(), sizeof (c.data));
             if (n > 0) std::memcpy (c.data, reply.getData(), n);
             c.bytes = (uint32_t) n;
             control->answered();
@@ -1135,7 +1136,7 @@ struct Helper : private AudioProcessorListener
             if (next != apart::Answerer::Next::Call) std::_Exit (0);
             auto& w = s();
             w.inWorkgroup = apartworkgroup::joinNewest() ? 1 : 0;   // joined (again) before it plays
-            const int n = jmin ((int) w.samples, wire::maxSamples), channels = jmin ((int) w.channels, wire::maxChannels);
+            const int n = kf::smallest ((int) w.samples, wire::maxSamples), channels = kf::smallest ((int) w.channels, wire::maxChannels);
             inBlock = true;   // said before looking, so stop() either sees it or this sees it stopped
             if (! prepared.load() || plugin == nullptr)
             {
@@ -1184,7 +1185,7 @@ struct Helper : private AudioProcessorListener
                     }
                 }
                 applying() = false;
-                const int end = ci < w.changeCount ? jlimit (at + 1, n, (int) w.changes[ci].sample) : n;
+                const int end = ci < w.changeCount ? kf::limit (at + 1, n, (int) w.changes[ci].sample) : n;
                 for (int c = 0; c < channels; ++c) pointers[c] = w.audio[c] + at;
                 view.setDataToReferTo (pointers, channels, end - at);
                 if (at == 0 && end == n)

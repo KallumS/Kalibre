@@ -27,6 +27,7 @@
 
 #pragma once
 
+#include "Maths.h"
 #include "Controller.h"
 #include "Theme.h"
 #include "UiJuce.h"
@@ -87,7 +88,7 @@ public:
     // (in the panel's own coordinates).
     int fitWidth() const { return viewport.getMaximumVisibleWidth(); }
     // The + Add and Random column after the last plug-in, with its gap.
-    int sideWidth() { return juce::jmax (addButton.idealWidth(), random.idealWidth()) + theme::px (8) * 2; }
+    int sideWidth() { return kf::largest (addButton.idealWidth(), random.idealWidth()) + theme::px (8) * 2; }
     juce::Rectangle<int> shownArea (const kf::ui::View& panel) const
     {
         return viewport.getViewArea().translated (-(int) panel.bounds().x, -(int) panel.bounds().y);

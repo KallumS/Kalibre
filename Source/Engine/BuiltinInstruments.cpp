@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "BuiltinInstruments.h"
 #include "AudioFiles.h"
 #include "Base64.h"
@@ -56,8 +57,8 @@ namespace
 // A low-pass state-variable filter (topology-preserving), one sample.
 inline float lowPass (float x, float cutoff, float resonance, double rate, float& ic1, float& ic2)
 {
-    const float g = std::tan (MathConstants<float>::pi * jlimit (20.0f, (float) rate * 0.45f, cutoff) / (float) rate);
-    const float k = 2.0f - 1.96f * jlimit (0.0f, 1.0f, resonance);
+    const float g = std::tan (kf::pi<float> * kf::limit (20.0f, (float) rate * 0.45f, cutoff) / (float) rate);
+    const float k = 2.0f - 1.96f * kf::limit (0.0f, 1.0f, resonance);
     const float a1 = 1.0f / (1.0f + g * (g + k)), a2 = g * a1, a3 = g * a2;
     const float v3 = x - ic2;
     const float v1 = a1 * ic1 + a2 * v3;
@@ -82,7 +83,7 @@ inline double oscillator (int wave, double t, double dt)
         case 0:  return 2.0 * t - 1.0 - blep (t, dt);                                                  // saw
         case 1:  return (t < 0.5 ? 1.0 : -1.0) + blep (t, dt) - blep (std::fmod (t + 0.5, 1.0), dt);   // square
         case 2:  return 4.0 * std::abs (t - 0.5) - 1.0;                                                 // triangle
-        default: return std::sin (t * MathConstants<double>::twoPi);                                    // sine
+        default: return std::sin (t * kf::twoPi<double>);                                    // sine
     }
 }
 
@@ -119,7 +120,7 @@ public:
                 // A choice of a few (Loop: Off, On) moves a step every 25 points of
                 // drag, not across 250 (the UAT: it took 200 to switch, 0133).
                 if (auto* choice = dynamic_cast<kf::audio::ParameterChoice*> (kp); choice && choice->choices.size() <= 6)
-                    s->setMouseDragSensitivity (jmax (20, 25 * ((int) choice->choices.size() - 1)));
+                    s->setMouseDragSensitivity (kf::largest (20, 25 * ((int) choice->choices.size() - 1)));
                 auto* l = labels.add (new theme::Label ({}, prm->getName (32)));
                 l->setJustificationType (kf::draw::centred);
                 l->setFont (theme::font (theme::smallPoints));
@@ -173,7 +174,7 @@ public:
         int total = 0, shownGroups = 0;
         for (auto& gr : groups)
             if (const int n = visibleIn (gr.indices); n > 0) { total += (n + rows - 1) / rows; ++shownGroups; }
-        const int unit = total > 0 ? (r.getWidth() - 6 * jmax (0, shownGroups - 1)) / total : 0;
+        const int unit = total > 0 ? (r.getWidth() - 6 * kf::largest (0, shownGroups - 1)) / total : 0;
         for (auto& gr : groups)
         {
             const int n = visibleIn (gr.indices);
@@ -315,7 +316,7 @@ public:
     {
         const auto w = waveArea();
         if (! w.contains (e.getPosition()) || proc.sample().getNumSamples() == 0 || e.mods.isPopupMenu()) return;
-        proc.audition ((float) (e.x - w.getX()) / (float) jmax (1, w.getWidth()));
+        proc.audition ((float) (e.x - w.getX()) / (float) kf::largest (1, w.getWidth()));
     }
 
     void loadFile (const File& f)
@@ -351,8 +352,8 @@ public:
         g.setColour (theme::control);
         for (int x = 0; x < w.getWidth(); ++x)
         {
-            const int a = (int) ((int64) x * n / w.getWidth()), b = jmax (a + 1, (int) ((int64) (x + 1) * n / w.getWidth()));
-            auto mm = data.findMinMax (0, a, jmin (b, n) - a);
+            const int a = (int) ((int64) x * n / w.getWidth()), b = kf::largest (a + 1, (int) ((int64) (x + 1) * n / w.getWidth()));
+            auto mm = data.findMinMax (0, a, kf::smallest (b, n) - a);
             g.drawVerticalLine (w.getX() + x, (float) w.getCentreY() - mm.getEnd() * (float) w.getHeight() * 0.48f,
                                 (float) w.getCentreY() - mm.getStart() * (float) w.getHeight() * 0.48f + 1.0f);
         }
@@ -370,7 +371,7 @@ public:
                 g.setColour (theme::edge);
                 g.fillRect (x, (float) w.getY(), 1.0f, (float) w.getHeight());
                 g.setColour (theme::textSecondary);
-                g.drawText (MidiMessage::getMidiNoteName (roundToInt (proc.value (KalibreSampler::Root)) + (int) k, true, true, notes::middleCOctave),
+                g.drawText (MidiMessage::getMidiNoteName (kf::roundToInt (proc.value (KalibreSampler::Root)) + (int) k, true, true, notes::middleCOctave),
                             Rectangle<float> (x + 2.0f, (float) w.getBottom() - 16.0f, 40.0f, 14.0f), kf::draw::centredLeft, false);
             }
         if (how == KalibreSampler::PlayMode::Granular)
@@ -402,7 +403,7 @@ public:
     // (the UAT's were dots): two fifths, but no less than 90 (the buttons' row and a strip
     // of waveform) and leaving the knobs 170.
     // A short panel gives the knobs one row (0133): 80 is enough for them then.
-    int waveHeight() const { return jlimit (70, jmax (70, getHeight() * 2 / 5), getHeight() - (getHeight() < 260 ? 84 : 170)); }
+    int waveHeight() const { return kf::limit (70, kf::largest (70, getHeight() * 2 / 5), getHeight() - (getHeight() < 260 ? 84 : 170)); }
 
     void resized() override
     {
@@ -440,7 +441,7 @@ void BuiltinInstrument::addFloat (const String& group, const kf::String& id, con
     // Readable values: as many decimals as the size needs, a note's name for a root.
     auto text = [suffix, root = id == "root"] (float v, int) -> kf::String
     {
-        if (root) return own (MidiMessage::getMidiNoteName (roundToInt (v), true, true, notes::middleCOctave));
+        if (root) return own (MidiMessage::getMidiNoteName (kf::roundToInt (v), true, true, notes::middleCOctave));
         const float a = std::abs (v);
         const int places = a >= 100.0f ? 0 : a >= 10.0f ? 1 : 2;
         return own (ui::number (v, places)) + suffix;
@@ -613,7 +614,7 @@ void KalibreSynth::render (kf::audio::Buffer<float>& out, int start, int n)
     const double ratio2 = std::pow (2.0, (value (Detune) + value (Fine) / 100.0) / 12.0);
     const float mix = value (Mix), noise = value (Noise), cutoff = value (Cutoff), res = value (Resonance);
     const float envAmt = value (EnvAmount), keyTrack = value (KeyTrack);
-    const double glideCoeff = std::exp (-1.0 / (jmax (0.001, (double) value (Glide)) * rate));
+    const double glideCoeff = std::exp (-1.0 / (kf::largest (0.001, (double) value (Glide)) * rate));
     const float gain = Decibels::decibelsToGain (value (Volume));
     const double bendRatio = std::pow (2.0, bend * 2.0 / 12.0);
     for (auto& v : voices)
@@ -640,8 +641,8 @@ void KalibreSynth::render (kf::audio::Buffer<float>& out, int start, int n)
             r[i] += x * a;
         }
     }
-    vibrato += MathConstants<double>::twoPi * 5.5 * n / rate;
-    if (vibrato > 1000.0) vibrato = std::fmod (vibrato, MathConstants<double>::twoPi);
+    vibrato += kf::twoPi<double> * 5.5 * n / rate;
+    if (vibrato > 1000.0) vibrato = std::fmod (vibrato, kf::twoPi<double>);
 }
 
 void KalibreSynth::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
@@ -651,7 +652,7 @@ void KalibreSynth::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buff
     for (const auto m : midi)
     {
         const MidiMessage msg (m.data, m.numBytes, (double) m.samplePosition);
-        const int pos = jlimit (0, audio.getNumSamples(), m.samplePosition);
+        const int pos = kf::limit (0, audio.getNumSamples(), m.samplePosition);
         if (pos > at) { render (audio, at, pos - at); at = pos; }
         if (msg.isNoteOn()) noteOn (msg.getNoteNumber(), msg.getFloatVelocity());
         else if (msg.isNoteOff()) noteOff (msg.getNoteNumber());
@@ -711,7 +712,7 @@ std::vector<int> KalibreSampler::slicePoints()
     std::vector<int> out;
     const int len = data.getNumSamples();
     if (len == 0) return out;
-    const double start = value (Start) * len, end = jmax (start + 1.0, (double) value (End) * len);
+    const double start = value (Start) * len, end = kf::largest (start + 1.0, (double) value (End) * len);
     double from = 0, to = 0;
     for (int k = 0; sliceBounds (k, start, end, from, to); ++k) out.push_back ((int) from);
     return out;
@@ -828,7 +829,7 @@ bool KalibreSampler::loadRandom (String& said)
     const auto have = sampleFile.getFullPathName().toStdString();
     for (int attempt = 0; attempt < 8; ++attempt)
     {
-        const auto path = library::randomSound (*index, (unsigned) Random::getSystemRandom().nextInt (1 << 30) + 1u, have);
+        const auto path = library::randomSound (*index, (unsigned) kf::Random::system().nextInt (1 << 30) + 1u, have);
         if (path.empty()) break;
         const File f (String::fromUTF8 (path.c_str()));
         if (! f.existsAsFile()) continue;
@@ -862,21 +863,21 @@ void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
     const SpinLock::ScopedTryLockType lock (swapLock);
     if (! lock.isLocked() || data.getNumSamples() == 0) { midi.clear(); return; }
     const int len = data.getNumSamples();
-    const double start = value (Start) * len, end = jmax (start + 1.0, (double) value (End) * len);
+    const double start = value (Start) * len, end = kf::largest (start + 1.0, (double) value (End) * len);
     const bool looping = value (Loop) > 0.5f;
-    const double loopStart = jlimit (start, end - 1.0, (double) value (LoopStart) * len);
+    const double loopStart = kf::limit (start, end - 1.0, (double) value (LoopStart) * len);
     const float cutoff = value (Cutoff), res = value (Resonance), sense = value (VelSense);
     const float gain = Decibels::decibelsToGain (value (Volume));
     const double base = fileRate / rate;
     const float root = value (Root), tune = value (Tune);
     const auto how = mode();
     const double speed = value (Speed);
-    const double tapeSpeed = jmax (0.05, speed);   // Keys and Slices: faster is higher, as tape
+    const double tapeSpeed = kf::largest (0.05, speed);   // Keys and Slices: faster is higher, as tape
     // Granular (0095): grains of `grainLength` output samples, one every `grainEvery`.
-    const int grainLength = jmax (16, (int) (value (GrainSize) * rate));
-    const double grainEvery = rate / jmax (1.0f, value (Density));
+    const int grainLength = kf::largest (16, (int) (value (GrainSize) * rate));
+    const double grainEvery = rate / kf::largest (1.0f, value (Density));
     const double spray = value (Spray);
-    const float grainGain = 1.0f / std::sqrt (jmax (1.0f, (float) grainLength / (float) grainEvery * 0.5f));
+    const float grainGain = 1.0f / std::sqrt (kf::largest (1.0f, (float) grainLength / (float) grainEvery * 0.5f));
     const double fadeSamples = fileRate * 0.003;   // a slice's last 3 ms fade, so its cut never clicks
 
     auto read = [&] (int ch, double pos)
@@ -910,14 +911,14 @@ void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
                                 gr.length = grainLength;
                                 gr.step = v.step * bendStep;
                                 const double reach = spray * grainLength * gr.step;
-                                gr.pos = jlimit (start, end - 1.0, v.head + (v.random.nextDouble() * 2.0 - 1.0) * reach);
+                                gr.pos = kf::limit (start, end - 1.0, v.head + (v.random.nextDouble() * 2.0 - 1.0) * reach);
                                 break;
                             }
                     }
                     for (auto& gr : v.grains)
                     {
                         if (! gr.on) continue;
-                        const float w = 0.5f - 0.5f * std::cos (MathConstants<float>::twoPi * (float) gr.age / (float) gr.length);
+                        const float w = 0.5f - 0.5f * std::cos (kf::twoPi<float> * (float) gr.age / (float) gr.length);
                         sl += read (0, gr.pos) * w;
                         sr += read (1, gr.pos) * w;
                         gr.pos += gr.step;
@@ -928,7 +929,7 @@ void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
                     v.head += base * speed;
                     if (v.head >= end)
                     {
-                        if (looping) v.head = loopStart + std::fmod (v.head - end, jmax (1.0, end - loopStart));
+                        if (looping) v.head = loopStart + std::fmod (v.head - end, kf::largest (1.0, end - loopStart));
                         else
                         {
                             v.head = end - 1.0;
@@ -941,14 +942,14 @@ void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
                     const double stop = how == PlayMode::Slices ? v.sliceEnd : end;
                     if (v.pos >= stop)
                     {
-                        if (looping && how == PlayMode::Keys) v.pos = loopStart + std::fmod (v.pos - end, jmax (1.0, end - loopStart));
+                        if (looping && how == PlayMode::Keys) v.pos = loopStart + std::fmod (v.pos - end, kf::largest (1.0, end - loopStart));
                         else { v.env.reset(); break; }
                     }
                     sl = read (0, v.pos);
                     sr = read (1, v.pos);
                     if (how == PlayMode::Slices && stop - v.pos < fadeSamples)
                     {
-                        const float f = (float) jmax (0.0, (stop - v.pos) / fadeSamples);
+                        const float f = (float) kf::largest (0.0, (stop - v.pos) / fadeSamples);
                         sl *= f;
                         sr *= f;
                     }
@@ -970,13 +971,13 @@ void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
     for (const auto m : midi)
     {
         const MidiMessage msg (m.data, m.numBytes, (double) m.samplePosition);
-        const int pos = jlimit (0, audio.getNumSamples(), m.samplePosition);
+        const int pos = kf::limit (0, audio.getNumSamples(), m.samplePosition);
         if (pos > at) { renderTo (at, pos); at = pos; }
         if (msg.isNoteOn())
         {
             // Slices: the root plays the first slice, each key up the next; past the last, nothing.
             double sliceFrom = start, sliceTo = end;
-            if (how == PlayMode::Slices && ! sliceBounds (msg.getNoteNumber() - roundToInt (root), start, end, sliceFrom, sliceTo)) continue;
+            if (how == PlayMode::Slices && ! sliceBounds (msg.getNoteNumber() - kf::roundToInt (root), start, end, sliceFrom, sliceTo)) continue;
             Voice* chosen = nullptr;
             for (auto& v : voices) if (! v.env.isActive()) { chosen = &v; break; }
             if (! chosen) chosen = &voices[(size_t) (msg.getNoteNumber() % (int) voices.size())];
@@ -1008,7 +1009,7 @@ void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
 
 void KalibreSampler::audition (float fraction)
 {
-    auditionFrom = jlimit (0.0f, 1.0f, fraction);
+    auditionFrom = kf::limit (0.0f, 1.0f, fraction);
     ++auditionAsked;
 }
 
@@ -1022,7 +1023,7 @@ void KalibreSampler::renderPreview (kf::audio::Buffer<float>& audio, float gain)
     {
         auditionSeen = asked;
         if (preview.pos >= 0) { cutOff = preview; cutOff.fadeStep = (float) (1.0 / (0.005 * rate)); }
-        preview.pos = auditionFrom.load() * (double) jmax (0, len - 1);
+        preview.pos = auditionFrom.load() * (double) kf::largest (0, len - 1);
         preview.fade = 0.0f;
         preview.fadeStep = -(float) (1.0 / (0.002 * rate));   // a 2 ms fade in, so it never clicks
     }
@@ -1033,13 +1034,13 @@ void KalibreSampler::renderPreview (kf::audio::Buffer<float>& audio, float gain)
         {
             if (p.pos >= len - 1) { p.pos = -1; return; }
             // fadeStep < 0: fading in; > 0: fading out, gone at 0.
-            if (p.fadeStep < 0) p.fade = jmin (1.0f, p.fade - p.fadeStep);
+            if (p.fadeStep < 0) p.fade = kf::smallest (1.0f, p.fade - p.fadeStep);
             else if (p.fadeStep > 0) { p.fade -= p.fadeStep; if (p.fade <= 0) { p.pos = -1; return; } }
             const int i0 = (int) p.pos;
             const float frac = (float) (p.pos - i0), g = gain * p.fade;
-            for (int ch = 0; ch < jmin (2, audio.getNumChannels()); ++ch)
+            for (int ch = 0; ch < kf::smallest (2, audio.getNumChannels()); ++ch)
             {
-                const int src = jmin (ch, data.getNumChannels() - 1);
+                const int src = kf::smallest (ch, data.getNumChannels() - 1);
                 const float s = data.getSample (src, i0) + (data.getSample (src, i0 + 1) - data.getSample (src, i0)) * frac;
                 audio.addSample (ch, i, s * g);
             }
@@ -1141,7 +1142,7 @@ void TromboleseInstrument::reset()
 
 void TromboleseInstrument::start (int n, float vel, bool legato)
 {
-    const double alpha = jlimit (0.0, 1.0, (double) value (Bore) + wheel);
+    const double alpha = kf::limit (0.0, 1.0, (double) value (Bore) + wheel);
     const auto s = trombolese::settingFor (n, alpha);
     const double f = 440.0 * std::pow (2.0, (n - 69) / 12.0);
     lipTarget = f * s.lipRatio;
@@ -1156,25 +1157,25 @@ void TromboleseInstrument::render (kf::audio::Buffer<float>& audio, int startSam
 {
     if (! voice) return;
     const int bs = trombolese::Voice::blockSize;
-    const double alpha = jlimit (0.0, 1.0, (double) value (Bore) + wheel);
+    const double alpha = kf::limit (0.0, 1.0, (double) value (Bore) + wheel);
     const double beta = value (Reed);
     const double gain = Decibels::decibelsToGain ((double) value (Volume));
     for (int done = 0; done < n;)
     {
-        const int count = jmin (bs, n - done);
+        const int count = kf::smallest (bs, n - done);
         const double dt = count / rate;
         // The breath: rises while a note is held, falls when let go.
-        if (heldCount > 0) breath = jmin (1.0, breath + dt / jmax (0.005, (double) value (Attack)));
-        else breath = jmax (0.0, breath - dt / jmax (0.005, (double) value (Release)));
+        if (heldCount > 0) breath = kf::smallest (1.0, breath + dt / kf::largest (0.005, (double) value (Attack)));
+        else breath = kf::largest (0.0, breath - dt / kf::largest (0.005, (double) value (Release)));
         // Sliding to the next note's position and embouchure.
-        const double glide = jmin (1.0, dt / jmax (0.005, (double) value (Glide)));
+        const double glide = kf::smallest (1.0, dt / kf::largest (0.005, (double) value (Glide)));
         lip += (lipTarget - lip) * glide;
         slide += (slideTarget - slide) * glide;
         // The level slides in decibels: the notes' levels differ a hundredfold and more.
-        level = std::exp (std::log (jmax (1.0e-9, level)) + (std::log (jmax (1.0e-9, levelTarget)) - std::log (jmax (1.0e-9, level))) * glide);
+        level = std::exp (std::log (kf::largest (1.0e-9, level)) + (std::log (kf::largest (1.0e-9, levelTarget)) - std::log (kf::largest (1.0e-9, level))) * glide);
         trombolese::Controls c;
         c.pressure = value (Breath) * breath * (0.8 + 0.2 * velocity);
-        c.lipFrequency = jmax (20.0, lip);
+        c.lipFrequency = kf::largest (20.0, lip);
         c.alpha = alpha;
         c.beta = beta;
         // Pitch bend moves the slide: two semitones, as length goes.
@@ -1194,7 +1195,7 @@ void TromboleseInstrument::render (kf::audio::Buffer<float>& audio, int startSam
         for (int i = 0; i < count; ++i)
         {
             const double y = block[(size_t) i] * level;
-            loudness = jmax (std::abs (y), loudness * fall);
+            loudness = kf::largest (std::abs (y), loudness * fall);
             const double wanted = loudness > ceiling ? ceiling / loudness : 1.0;
             ceilingGain = wanted < ceilingGain ? wanted : ceilingGain + (wanted - ceilingGain) * recover;
             const float x = (float) (y * ceilingGain * gain);
@@ -1211,7 +1212,7 @@ void TromboleseInstrument::processBlock (kf::audio::Buffer<float>& audio, kf::mi
     for (const auto m : midi)
     {
         const MidiMessage msg (m.data, m.numBytes, (double) m.samplePosition);
-        const int pos = jlimit (0, audio.getNumSamples(), m.samplePosition);
+        const int pos = kf::limit (0, audio.getNumSamples(), m.samplePosition);
         if (pos > at) { render (audio, at, pos - at); at = pos; }
         if (msg.isNoteOn())
         {

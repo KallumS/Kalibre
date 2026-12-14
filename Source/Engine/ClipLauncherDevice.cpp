@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "ClipLauncherDevice.h"
 #include "OwnProcessor.h"
 #include "AudioFiles.h"
@@ -52,7 +53,7 @@ std::shared_ptr<const AudioBuffer<float>> ClipLauncherProcessor::readSound (cons
     if (! r || r->sampleRate <= 0 || r->lengthInSamples <= 0) { error = file.getFileName() + " isn't an audio file Kalibre can read."; return nullptr; }
     if ((double) r->lengthInSamples > r->sampleRate * maxSeconds)
     {
-        error = file.getFileName() + " is longer than " + String (roundToInt (maxSeconds / 60.0)) + " minutes: too long for a clip that repeats.";
+        error = file.getFileName() + " is longer than " + String (kf::roundToInt (maxSeconds / 60.0)) + " minutes: too long for a clip that repeats.";
         return nullptr;
     }
     if (sourceSeconds) *sourceSeconds = (double) r->lengthInSamples / r->sampleRate;
@@ -64,7 +65,7 @@ std::shared_ptr<const AudioBuffer<float>> ClipLauncherProcessor::readSound (cons
     else
     {
         const double ratio = r->sampleRate / rate;
-        const int frames = jmax (1, (int) std::ceil (raw.getNumSamples() / ratio));
+        const int frames = kf::largest (1, (int) std::ceil (raw.getNumSamples() / ratio));
         out->setSize (2, frames);
         for (int c = 0; c < 2; ++c)
         {
@@ -155,8 +156,8 @@ void ClipLauncherProcessor::prepareToPlay (double r, int b)
 {
     const bool newRate = std::abs (r - rate) > 0.5;
     rate = r;
-    fadeStep = 1.0 / jmax (1.0, rate * 0.005);
-    const auto room = (size_t) jmax (b, 8192);
+    fadeStep = 1.0 / kf::largest (1.0, rate * 0.005);
+    const auto room = (size_t) kf::largest (b, 8192);
     for (auto& s : sum) s.assign (room, 0.0);
     if (newRate)
     {
@@ -188,14 +189,14 @@ void ClipLauncherProcessor::render (const Data& d, int from, int n, double ppq, 
         const float* a = sound->getReadPointer (0);
         const float* b = sound->getReadPointer (1);
         double lv = level[i];
-        const double step = fadeStep * jmax (d.gain[i], 1.0);
+        const double step = fadeStep * kf::largest (d.gain[i], 1.0);
         for (int k = 0; k < n; ++k)
         {
-            if (lv < target) lv = jmin (target, lv + step);
-            else if (lv > target) lv = jmax (target, lv - step);
+            if (lv < target) lv = kf::smallest (target, lv + step);
+            else if (lv > target) lv = kf::largest (target, lv - step);
             if (lv == 0.0) continue;
             const double x = launcher::placeIn (ppq + (double) k * perSample, d.beats[i]) * (double) len;
-            const int j = jmin (len - 1, (int) x);
+            const int j = kf::smallest (len - 1, (int) x);
             const int j2 = j + 1 < len ? j + 1 : 0;   // round to the start: it's a loop
             const double f = x - (double) j;
             sl[from + k] += lv * ((double) a[j] + ((double) a[j2] - (double) a[j]) * f);
@@ -234,7 +235,7 @@ void ClipLauncherProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::m
     const double end = ppq + n * perSample;
     if (playing && pos->looping && loop && loop->ppqEnd > loop->ppqStart && ppq < loop->ppqEnd && end > loop->ppqEnd)
     {
-        const int k = jlimit (0, n, (int) std::ceil ((loop->ppqEnd - ppq) / perSample));
+        const int k = kf::limit (0, n, (int) std::ceil ((loop->ppqEnd - ppq) / perSample));
         render (*d, 0, k, ppq, perSample, playing);
         render (*d, k, n - k, loop->ppqStart + ((double) k * perSample - (loop->ppqEnd - ppq)), perSample, playing);
     }
@@ -244,7 +245,7 @@ void ClipLauncherProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::m
     for (int ch = 0; ch < audio.getNumChannels(); ++ch)
     {
         auto* w = audio.getWritePointer (ch);
-        const auto& s = sum[(size_t) jmin (ch, 1)];
+        const auto& s = sum[(size_t) kf::smallest (ch, 1)];
         for (int i = 0; i < n; ++i) w[i] = (float) s[(size_t) i];
     }
 }

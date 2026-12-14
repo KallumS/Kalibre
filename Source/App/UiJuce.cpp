@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
 #include "Theme.h"
@@ -86,7 +87,7 @@ kf::ui::Mouse toKf (const MouseEvent& e)
 
 Event::Event (const kf::ui::Mouse& m)
     : mouse (m), position (m.position.x, m.position.y), mouseDownPosition (m.downPosition.x, m.downPosition.y),
-      x (roundToInt (m.position.x)), y (roundToInt (m.position.y)), mods (toJuce (m.mods)), pressure (m.pressure)
+      x (kf::roundToInt (m.position.x)), y (kf::roundToInt (m.position.y)), mods (toJuce (m.mods)), pressure (m.pressure)
 {
 }
 
@@ -528,7 +529,7 @@ float JuceView::pixelScale() const
 {
     float scale = 1.0f;
     if (auto* p = getPeer()) scale = (float) p->getPlatformScaleFactor();
-    if (auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds())) scale = juce::jmax (scale, (float) d->scale);
+    if (auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds())) scale = kf::largest (scale, (float) d->scale);
     return scale;
 }
 
@@ -1008,7 +1009,7 @@ void JuceView::startDrag (const kf::String& description, const std::vector<const
     imageArea = imageArea.getIntersection (getLocalBounds());
     const auto additionalScale = 2.0f;
     const auto listScale = Component::getApproximateScaleFactorForComponent (this) * additionalScale;
-    Image snapshot (Image::ARGB, roundToInt ((float) imageArea.getWidth() * listScale), roundToInt ((float) imageArea.getHeight() * listScale), true);
+    Image snapshot (Image::ARGB, kf::roundToInt ((float) imageArea.getWidth() * listScale), kf::roundToInt ((float) imageArea.getHeight() * listScale), true);
     for (auto* rowComp : rowComps)
     {
         Graphics g (snapshot);
@@ -1033,14 +1034,14 @@ void JuceView::startDragOf (const kf::String& description, std::shared_ptr<const
     auto* dragContainer = DragAndDropContainer::findParentDragContainerFor (this);
     if (dragContainer == nullptr || picture == nullptr) return;
     const float scale = Component::getApproximateScaleFactorForComponent (this);
-    Image image (Image::ARGB, jmax (1, roundToInt (size.x * scale)), jmax (1, roundToInt (size.y * scale)), true);
+    Image image (Image::ARGB, kf::largest (1, kf::roundToInt (size.x * scale)), kf::largest (1, kf::roundToInt (size.y * scale)), true);
     {
         Graphics g (image);
         g.addTransform (AffineTransform::scale (scale));
         JuceCanvas canvas (g);
         picture->playTo (canvas);
     }
-    Point<int> at (roundToInt (offset.x), roundToInt (offset.y));
+    Point<int> at (kf::roundToInt (offset.x), kf::roundToInt (offset.y));
     dragContainer->startDragging (String::fromUTF8 (description.toRawUTF8()), this, ScaledImage (image, scale), false, &at);
 }
 
@@ -1078,7 +1079,7 @@ struct LinesList : public Viewport
     {
         auto* l = new Lines();
         l->lines = lines;
-        l->setSize (width - getScrollBarThickness(), jmax (1, lines.size()) * rowHeight);
+        l->setSize (width - getScrollBarThickness(), kf::largest (1, lines.size()) * rowHeight);
         setViewedComponent (l, true);
         setScrollBarsShown (true, false);
         setSize (width, rows * rowHeight);

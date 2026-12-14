@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "Maths.h"
 #include "Controller.h"
 #include "Theme.h"
 #include "UiJuce.h"
@@ -22,7 +23,7 @@ public:
     void paint (kf::draw::Canvas&) override;
     void resized() override;
     int preferredHeight() const;
-    int agentsTop() const { return agentsOn.getY() - juce::roundToInt (theme::px (24) * 1.5f); }   // where AI Agents begins
+    int agentsTop() const { return agentsOn.getY() - kf::roundToInt (theme::px (24) * 1.5f); }   // where AI Agents begins
 
 private:
     Controller& c;

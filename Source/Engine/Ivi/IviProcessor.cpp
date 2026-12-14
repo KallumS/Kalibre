@@ -1,6 +1,7 @@
 // Kalibre's own copy of Instant Virtual Instrument's processor (stage 6, 0199
 // layer 4): the original's Plugin/PluginProcessor.cpp and Parameters.cpp, on
 // Kalibre's own parts. Change it as the original changes.
+#include "Maths.h"
 #include "IviProcessor.h"
 #include "AudioFormats.h"
 #include "Base64.h"
@@ -27,7 +28,7 @@ String noteName (int note) { return midiNoteName (note); }
 String dynamicMarking (float x)
 {
     static const char* names[] = { "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff" };
-    return names[jlimit (0, 7, (int) (x * 8.0f))];
+    return names[kf::limit (0, 7, (int) (x * 8.0f))];
 }
 
 namespace
@@ -43,7 +44,7 @@ int noteFromText (const String& s)
         if (noteName (n).equalsIgnoreCase (s.trim())) return n;
     return s.getIntValue();
 }
-String percentText (float v, int) { return String (roundToInt (v * 100.0f)) + "%"; }
+String percentText (float v, int) { return String (kf::roundToInt (v * 100.0f)) + "%"; }
 float percentFromText (const String& s) { return s.getFloatValue() / 100.0f; }
 float floatFromText (const String& s) { return s.getFloatValue(); }
 kf::audio::ParameterFloat::ToText unit (const char* suffix, int decimals)
@@ -101,7 +102,7 @@ static std::uint32_t millisecondCounter()
 }
 
 // JUCE's MidiMessage::floatValueToMidiByte.
-static std::uint8_t midiByte (float v) { return (std::uint8_t) jlimit (0, 127, roundToInt (v * 127.0f)); }
+static std::uint8_t midiByte (float v) { return (std::uint8_t) kf::limit (0, 127, kf::roundToInt (v * 127.0f)); }
 
 // As JUCE's processNextMidiEvent: a note on holds the key, a note off (or a
 // note on at nothing) lets it go, all notes off lets go of its channel's.
@@ -185,7 +186,7 @@ void KeyboardState::processNextMidiBuffer (kf::midi::Buffer& midi, int startSamp
         {
             const auto& c = clicks[i % clicks.size()];
             if ((std::int32_t) (last - c.time) > 500) continue;
-            const auto pos = jlimit (0, numSamples - 1, roundToInt ((std::int32_t) (c.time - first) * scale));
+            const auto pos = kf::limit (0, numSamples - 1, kf::roundToInt ((std::int32_t) (c.time - first) * scale));
             midi.addEvent (c.bytes, 3, startSample + pos);
         }
     }
@@ -604,14 +605,9 @@ String IviDevice::getSampleName() const
     return sampleName;
 }
 
+
 // JUCE's approximatelyEqual for floats, as its adapter compares.
-static bool nearly (float a, float b)
-{
-    if (! (std::isfinite (a) && std::isfinite (b))) return a == b;
-    const auto diff = std::abs (a - b);
-    return diff <= std::numeric_limits<float>::min()
-        || diff <= std::numeric_limits<float>::epsilon() * std::max (std::abs (a), std::abs (b));
-}
+static bool nearly (float a, float b) { return kf::approximatelyEqual (a, b); }
 
 void IviDevice::parameterValueChanged (int index, float)
 {

@@ -1,6 +1,7 @@
 // Kalibre's own copy of Instant Virtual Instrument's engine (stage 6, 0199
 // layer 4): the original's Core/PitchTracker.cpp (KallumS/Instant-Virtual-Instrument),
 // on Kalibre's own parts (IviKf.h). Change it as the original changes.
+#include "Maths.h"
 #include "PitchTracker.h"
 #include <cmath>
 #include <algorithm>
@@ -111,7 +112,7 @@ namespace
                 const float s0 = d[(size_t) best - 1], s1 = d[(size_t) best], s2 = d[(size_t) best + 1];
                 const float denom = s0 - 2.0f * s1 + s2;
                 if (std::abs (denom) > 1.0e-9f)
-                    tauF += jlimit (-0.5f, 0.5f, 0.5f * (s0 - s2) / denom);
+                    tauF += kf::limit (-0.5f, 0.5f, 0.5f * (s0 - s2) / denom);
             }
 
             est.aperiodicity = d[(size_t) best];

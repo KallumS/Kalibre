@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "NoteSplitter.h"
 #include "AudioFiles.h"
 #include "PluginWindow.h"
@@ -298,7 +299,7 @@ public:
                 ++v.age;
                 if (t < 0) continue;
                 const double A = attackMs (v.pitch) / 1000;
-                double env = t < A ? 0.5 * (1 - std::cos (MathConstants<double>::pi * t / A)) : std::exp (-(t - A) * 0.6);
+                double env = t < A ? 0.5 * (1 - std::cos (kf::pi<double> * t / A)) : std::exp (-(t - A) * 0.6);
                 if (v.off >= 0)
                 {
                     const double tr = (double) (v.age - v.off) / rate;
@@ -307,7 +308,7 @@ public:
                 }
                 const double f0 = 440 * std::pow (2.0, (v.pitch - 69) / 12.0);
                 double s = 0;
-                for (int h = 1; h <= 6 && h * f0 <= rate * 0.45; ++h) s += std::sin (MathConstants<double>::twoPi * h * f0 * t + hash (v.pitch * 31 + h) * 6.283) / h;
+                for (int h = 1; h <= 6 && h * f0 <= rate * 0.45; ++h) s += std::sin (kf::twoPi<double> * h * f0 * t + hash (v.pitch * 31 + h) * 6.283) / h;
                 out += std::pow (10.0, gainDb (v.pitch, v.vel) / 20) * env * s * 0.5;
             }
             out *= std::pow (cc7 / 127.0, 2.0);
@@ -499,7 +500,7 @@ bool MorphProcessor::loadSample (int c, const File& f, String& error)
 {
     auto reader = audiofile::open (f);
     if (! reader) { error = "That file isn't audio Kalibre can read."; return false; }
-    const auto frames = (int) jmin<int64> (reader->lengthInSamples, (int64) (reader->sampleRate * 60));
+    const auto frames = (int) kf::smallest<int64> (reader->lengthInSamples, (int64) (reader->sampleRate * 60));
     AudioBuffer<float> buf (2, frames);
     audiofile::read (*reader, buf, 0, frames, 0, true, true);
     closeCornerWindow (c);
@@ -533,10 +534,10 @@ void MorphProcessor::clearCorner (int c)
 void MorphProcessor::updateLatency()
 {
     int most = 0;
-    for (auto& c : corners) if (c.plugin) most = jmax (most, c.plugin->getLatencySamples());
+    for (auto& c : corners) if (c.plugin) most = kf::largest (most, c.plugin->getLatencySamples());
     for (size_t i = 0; i < 4; ++i)
     {
-        delayLines[i].setSize (2, jmax (1, most + block + 1));
+        delayLines[i].setSize (2, kf::largest (1, most + block + 1));
         delayLines[i].clear();
         delayWrite[i] = 0;
     }
@@ -597,7 +598,7 @@ void MorphProcessor::renderSamples (AudioBuffer<float>& out, const MidiBuffer& m
     };
     for (const auto m : midi)
     {
-        renderTo (jlimit (0, n, m.samplePosition));
+        renderTo (kf::limit (0, n, m.samplePosition));
         const auto msg = m.getMessage();
         if (msg.isNoteOn())
         {
@@ -649,7 +650,7 @@ void MorphProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
         if (corner.kind == Corner::Kind::Sample) anySample = true;
         if (! corner.plugin) continue;
         anyPlugin = true;
-        for (int ch = 0; ch < 2; ++ch) scratch.copyFrom (ch, 0, buffer, jmin (ch, buffer.getNumChannels() - 1), 0, n);
+        for (int ch = 0; ch < 2; ++ch) scratch.copyFrom (ch, 0, buffer, kf::smallest (ch, buffer.getNumChannels() - 1), 0, n);
         scratchMidi.clear();
         scratchMidi.addEvents (midi, 0, n, 0);
         corner.plugin->processBlock (scratch, scratchMidi);
@@ -672,7 +673,7 @@ void MorphProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
     if (anySample) renderSamples (sum, midi, w);
 
     if (anyPlugin || anySample)
-        for (int ch = 0; ch < buffer.getNumChannels(); ++ch) buffer.copyFrom (ch, 0, sum, jmin (ch, 1), 0, n);
+        for (int ch = 0; ch < buffer.getNumChannels(); ++ch) buffer.copyFrom (ch, 0, sum, kf::smallest (ch, 1), 0, n);
     // With no corners at all, the sound passes through.
     midi.clear();
     kfMidi.clear();
@@ -718,7 +719,7 @@ void MorphProcessor::setState (const std::uint8_t* data, std::size_t size)
     *y = (float) xml->getDoubleAttribute ("y", 1.0);
     for (auto* e : xml->getChildWithTagNameIterator ("Corner"))
     {
-        const int c = jlimit (0, 3, e->getIntAttribute ("index"));
+        const int c = kf::limit (0, 3, e->getIntAttribute ("index"));
         String error;
         const auto& kind = e->getStringAttribute ("kind");
         if (kind == "plugin")
@@ -769,8 +770,8 @@ public:
         g.setColour (theme::rule);
         for (int i = 1; i < 4; ++i)
         {
-            g.drawVerticalLine (roundToInt (r.getX() + r.getWidth() * (float) i / 4.0f), r.getY(), r.getBottom());
-            g.drawHorizontalLine (roundToInt (r.getY() + r.getHeight() * (float) i / 4.0f), r.getX(), r.getRight());
+            g.drawVerticalLine (kf::roundToInt (r.getX() + r.getWidth() * (float) i / 4.0f), r.getY(), r.getBottom());
+            g.drawHorizontalLine (kf::roundToInt (r.getY() + r.getHeight() * (float) i / 4.0f), r.getX(), r.getRight());
         }
         g.setColour (theme::edge);
         g.drawRoundedRectangle (r, 6.0f, 1.0f);
@@ -779,7 +780,7 @@ public:
         for (int c = 0; c < 4; ++c)
         {
             const auto pos = morph::cornerPosition (c);
-            const auto label = String (morph::cornerName (c)) + "  " + proc.corner (c).name() + "  " + String (roundToInt (w[(size_t) c] * 100)) + "%";
+            const auto label = String (morph::cornerName (c)) + "  " + proc.corner (c).name() + "  " + String (kf::roundToInt (w[(size_t) c] * 100)) + "%";
             auto area = Rectangle<float> (r.getWidth() * 0.5f - 8.0f, 18.0f)
                             .withPosition (pos[0] < 0.5f ? r.getX() + 6.0f : r.getCentreX() + 2.0f,
                                            pos[1] > 0.5f ? r.getY() + 4.0f : r.getBottom() - 22.0f);
@@ -807,8 +808,8 @@ public:
     {
         const uikf::Event e (m);
         const auto r = uikf::area (*this).toFloat().reduced (1.0f);
-        proc.x->setValueNotifyingHost (jlimit (0.0f, 1.0f, ((float) e.x - r.getX()) / r.getWidth()));
-        proc.y->setValueNotifyingHost (jlimit (0.0f, 1.0f, (r.getBottom() - (float) e.y) / r.getHeight()));
+        proc.x->setValueNotifyingHost (kf::limit (0.0f, 1.0f, ((float) e.x - r.getX()) / r.getWidth()));
+        proc.y->setValueNotifyingHost (kf::limit (0.0f, 1.0f, (r.getBottom() - (float) e.y) / r.getHeight()));
         repaint();
     }
 
@@ -825,10 +826,10 @@ public:
         using K = kf::ui::Key;
         const auto& k = key;
         const float step = k.modifiers().isShiftDown() ? 0.1f : 0.02f;
-        if (k == K::left)  { proc.x->setValueNotifyingHost (jmax (0.0f, proc.x->get() - step)); return true; }
-        if (k == K::right) { proc.x->setValueNotifyingHost (jmin (1.0f, proc.x->get() + step)); return true; }
-        if (k == K::up)    { proc.y->setValueNotifyingHost (jmin (1.0f, proc.y->get() + step)); return true; }
-        if (k == K::down)  { proc.y->setValueNotifyingHost (jmax (0.0f, proc.y->get() - step)); return true; }
+        if (k == K::left)  { proc.x->setValueNotifyingHost (kf::largest (0.0f, proc.x->get() - step)); return true; }
+        if (k == K::right) { proc.x->setValueNotifyingHost (kf::smallest (1.0f, proc.x->get() + step)); return true; }
+        if (k == K::up)    { proc.y->setValueNotifyingHost (kf::smallest (1.0f, proc.y->get() + step)); return true; }
+        if (k == K::down)  { proc.y->setValueNotifyingHost (kf::largest (0.0f, proc.y->get() - step)); return true; }
         return false;
     }
 

@@ -23,6 +23,7 @@
 
 #include "AudioFormats.h"
 #include "AudioSource.h"
+#include "Maths.h"
 
 #include <algorithm>
 #include <bit>
@@ -216,14 +217,7 @@ struct VbrTag
     }
 };
 
-// JUCE's roundToInt: to the nearest, a half to even.
-int roundToInt (double v) noexcept
-{
-    union { int asInt[2]; double asDouble; } n;
-    n.asDouble = v + 6755399441055744.0;
-    if constexpr (std::endian::native == std::endian::little) return n.asInt[0];
-    else return n.asInt[1];
-}
+
 
 struct Mp3Codec final : Reader::Codec
 {
@@ -416,7 +410,7 @@ private:
             {
                 const int bytesPerFrame = frame.frameSize + 4;
                 if (bytesPerFrame == 417 || bytesPerFrame == 418)
-                    frames = roundToInt ((double) (streamSize - streamStartPos) / 417.95918);
+                    frames = kf::roundToInt ((double) (streamSize - streamStartPos) / 417.95918);
                 else
                     frames = (streamSize - streamStartPos) / bytesPerFrame;
             }

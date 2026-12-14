@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include "Maths.h"
 #include "DrawJuce.h"
 #include "CcLanes.h"
 #include "Controller.h"
@@ -87,7 +88,7 @@ private:
     // range, -4 random timing (decision 0061), -6 note delay (0082), 0-127 a
     // controller, 128 pitch bend, 129 channel pressure, 200-202 MPE.
     int laneKind = -1;
-    noteopt::Kind noteKind() const { const int k = juce::jlimit (0, 5, -laneKind - 1); return (noteopt::Kind) (k == 4 ? 0 : k); }
+    noteopt::Kind noteKind() const { const int k = kf::limit (0, 5, -laneKind - 1); return (noteopt::Kind) (k == 4 ? 0 : k); }
     Tick lastLaneTick = -1;
     void laneMenu();
     void drawLaneValue (const uikf::Event&);

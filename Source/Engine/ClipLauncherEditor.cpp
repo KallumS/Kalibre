@@ -1,6 +1,7 @@
 // The Clip Launcher's window (decision 0152): a grid of clips, a button over
 // each column and beside each row, and on each clip. Lit in the accent when
 // on; a line along a playing clip shows where in it the song is.
+#include "Maths.h"
 #include "ClipLauncherDevice.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -60,13 +61,13 @@ public:
     juce::Rectangle<int> columnHeader (int c) const
     {
         const auto g = gridArea();
-        const int w = (g.getWidth() - headerWidth()) / jmax (1, proc.grid().columns);
+        const int w = (g.getWidth() - headerWidth()) / kf::largest (1, proc.grid().columns);
         return { g.getX() + headerWidth() + c * w, g.getY(), w, headerHeight() };
     }
     juce::Rectangle<int> rowHeader (int r) const
     {
         const auto g = gridArea();
-        const int h = (g.getHeight() - headerHeight()) / jmax (1, proc.grid().rows);
+        const int h = (g.getHeight() - headerHeight()) / kf::largest (1, proc.grid().rows);
         return { g.getX(), g.getY() + headerHeight() + r * h, headerWidth(), h };
     }
     juce::Rectangle<int> cell (int c, int r) const
@@ -154,7 +155,7 @@ public:
                 {
                     // Too short for two lines: the name, its length at the right.
                     g.setFont (theme::font (theme::smallPoints));
-                    const int lw = jmin (words.getWidth() / 2, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), length) + theme::px (4));
+                    const int lw = kf::smallest (words.getWidth() / 2, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), length) + theme::px (4));
                     g.setColour (s.on ? theme::ink : theme::textSecondary);
                     g.drawFittedText (length, words.removeFromRight (lw), kf::draw::centredRight, 1, 1.0f);
                     g.setColour (s.on ? theme::ink : theme::text);
@@ -252,7 +253,7 @@ public:
 
     //==========================================================================
     // Drops: a sound from the browser or the Finder, a clip from the arrangement.
-    static juce::Point<int> pointOf (kf::draw::Point p) { return { roundToInt (p.x), roundToInt (p.y) }; }
+    static juce::Point<int> pointOf (kf::draw::Point p) { return { kf::roundToInt (p.x), kf::roundToInt (p.y) }; }
     bool interestedInDrag (const kf::ui::DragItem& d) override
     {
         const auto t = String::fromUTF8 (d.description.toRawUTF8());

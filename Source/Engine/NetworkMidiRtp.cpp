@@ -3,6 +3,7 @@
 // (5004 and 5005 unless taken). Other computers invite it; it says yes to
 // anyone, answers their clock sync, plays what they send, and sends them
 // what Kalibre sends the port (its clock), each at its time.
+#include "Maths.h"
 #include "NetworkMidi.h"
 #include "Threads.h"
 
@@ -52,7 +53,7 @@ public:
             }
         }
         if (! control) return false;
-        ssrc = (std::uint32_t) Random::getSystemRandom().nextInt64();
+        ssrc = (std::uint32_t) kf::Random::system().nextInt64();
         name = "Kalibre on " + SystemStats::getComputerName();
         peerList.clear();
         peerCount = 0;

@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "PluginClip.h"
 
 #include <juce_gui_extra/juce_gui_extra.h>
@@ -91,7 +92,7 @@ void PluginClip::place()
         [view kalibreApplyScale];
     }
     if (content != nullptr)
-        content->setTopLeftPosition (juce::roundToInt ((float) position.x / scale), juce::roundToInt ((float) position.y / scale));
+        content->setTopLeftPosition (kf::roundToInt ((float) position.x / scale), kf::roundToInt ((float) position.y / scale));
 }
 
 // Whether the plug-in's own view can be drawn: neither it nor anything it's in hidden

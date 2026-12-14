@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "HardwareInsert.h"
 #include "OwnProcessor.h"
 #include "UiJuce.h"
@@ -60,12 +61,12 @@ kf::audio::Processor::Description HardwareInsert::describe() const
 
 int HardwareInsert::pair (int which) const
 {
-    return roundToInt (params[(size_t) which]->convertFrom0to1 (params[(size_t) which]->getValue()));
+    return kf::roundToInt (params[(size_t) which]->convertFrom0to1 (params[(size_t) which]->getValue()));
 }
 
 void HardwareInsert::applyLatency()
 {
-    const int samples = roundToInt (params[Latency]->convertFrom0to1 (params[Latency]->getValue()));
+    const int samples = kf::roundToInt (params[Latency]->convertFrom0to1 (params[Latency]->getValue()));
     if (samples != getLatencySamples()) setLatencySamples (samples);
 }
 
@@ -201,7 +202,7 @@ public:
         const int lat = proc.getLatencySamples();
         String status = proc.pinging() ? String ("Listening for the click") + ui::u8 ("\xe2\x80\xa6")
                       : proc.pingResult.load() == -1 ? String ("No click came back. Check the cables and the channels.")
-                      : "Round trip: " + String (lat) + " samples (" + String (lat * 1000.0 / jmax (1.0, proc.sampleRate()), 1) + " ms)";
+                      : "Round trip: " + String (lat) + " samples (" + String (lat * 1000.0 / kf::largest (1.0, proc.sampleRate()), 1) + " ms)";
         g.drawFittedText (status, getLocalBounds().reduced (12).removeFromBottom (40), kf::draw::centredLeft, 2);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));

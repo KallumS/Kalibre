@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "LowerZone.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -319,8 +320,8 @@ void LowerZone::resized()
         uikf::place (*v, r);
     // These two scroll when there's more than fits.
     const int inner = r.getWidth() - drumsView.getScrollBarThickness();
-    drums.setSize (inner, jmax (r.getHeight(), drums.preferredHeight()));
-    euclid.setSize (inner, jmax (r.getHeight(), euclid.preferredHeight()));
+    drums.setSize (inner, kf::largest (r.getHeight(), drums.preferredHeight()));
+    euclid.setSize (inner, kf::largest (r.getHeight(), euclid.preferredHeight()));
 }
 
 } // namespace kal

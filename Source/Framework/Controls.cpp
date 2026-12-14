@@ -1,5 +1,6 @@
 #include "Controls.h"
 
+#include "Maths.h"
 #include "Messages.h"
 
 #include <algorithm>
@@ -551,7 +552,7 @@ String Slider::getTextFromValue (double v) const
     if (textFromValueFunction) return textFromValueFunction (v) + suffix;
     const int dp = getNumDecimalPlacesToDisplay();
     if (dp > 0) return String (v, dp) + suffix;
-    return String ((int) std::lround (v)) + suffix;   // JUCE's roundToInt
+    return String (kf::roundToInt (v)) + suffix;   // JUCE's roundToInt: halves to even
 }
 
 double Slider::getValueFromText (const String& text) const
@@ -1288,12 +1289,6 @@ void Label::paint (draw::Canvas& c)
 namespace kf::ui
 {
 
-namespace
-{
-// JUCE's roundToInt: to the nearest, halves to even.
-int roundJ (double v) { return (int) std::nearbyint (v); }
-}
-
 int Look::minimumScrollbarThumbSize (const ScrollBar& s) { return std::min (s.getWidth(), s.getHeight()) * 2; }
 
 static int minimumThumb (const ScrollBar& s)
@@ -1390,12 +1385,12 @@ void ScrollBar::updateThumbPosition()
 {
     const int minThumb = minimumThumb (*this);
     const double total = totalEnd - totalStart, seenLen = seenEnd - seenStart;
-    int newSize = roundJ (total > 0 ? (seenLen * thumbAreaSize) / total : thumbAreaSize);
+    int newSize = kf::roundToInt (total > 0 ? (seenLen * thumbAreaSize) / total : thumbAreaSize);
     if (newSize < minThumb) newSize = std::min (minThumb, thumbAreaSize - 1);
     if (newSize > thumbAreaSize) newSize = thumbAreaSize;
     int newStart = thumbAreaStart;
     if (total > seenLen)
-        newStart += roundJ (((seenStart - totalStart) * (thumbAreaSize - newSize)) / (total - seenLen));
+        newStart += kf::roundToInt (((seenStart - totalStart) * (thumbAreaSize - newSize)) / (total - seenLen));
     View::setVisible (shouldShow());
     if (thumbStart != newStart || thumbSize != newSize)
     {
@@ -1435,7 +1430,7 @@ void ScrollBar::mouseDown (const Mouse& m)
     held = true;
     repaint();
     isDraggingThumb = false;
-    lastMousePos = roundJ (vertical ? m.position.y : m.position.x);   // JUCE's MouseEvent's whole x and y
+    lastMousePos = kf::roundToInt (vertical ? m.position.y : m.position.x);   // JUCE's MouseEvent's whole x and y
     dragStartMousePos = lastMousePos;
     dragStartRange = seenStart;
     if (dragStartMousePos < thumbStart) { moveScrollbarInPages (-1); startTimer (400); }
@@ -1445,7 +1440,7 @@ void ScrollBar::mouseDown (const Mouse& m)
 
 void ScrollBar::mouseDrag (const Mouse& m)
 {
-    const int pos = roundJ (vertical ? m.position.y : m.position.x);
+    const int pos = kf::roundToInt (vertical ? m.position.y : m.position.x);
     if (isDraggingThumb && lastMousePos != pos && thumbAreaSize > thumbSize)
     {
         const int delta = pos - dragStartMousePos;
@@ -1674,7 +1669,7 @@ void Viewport::updateVisibleArea()
 void Viewport::scrollBarMoved (ScrollBar* moved, double start)
 {
     const auto cb = content != nullptr ? content->bounds() : draw::Rect {};
-    const int n = roundJ (start);
+    const int n = kf::roundToInt (start);
     if (moved == &hbar)
     {
         if (-(int) cb.x == n) return;
@@ -1691,7 +1686,7 @@ static int rescaleWheel (float distance, int step)
 {
     if (std::abs (distance) <= std::numeric_limits<float>::min()) return 0;
     distance *= 14.0f * (float) step;
-    return roundJ ((double) (distance < 0 ? std::min (distance, -1.0f) : std::max (distance, 1.0f)));
+    return kf::roundToInt ((double) (distance < 0 ? std::min (distance, -1.0f) : std::max (distance, 1.0f)));
 }
 
 bool Viewport::useWheel (const Mouse& m, const Wheel& w)

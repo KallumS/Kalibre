@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "DrumPadsDevice.h"
 #include "Base64.h"
 #include "OwnTypes.h"
@@ -186,8 +187,8 @@ void DrumPadsProcessor::prepareToPlay (double r, int b)
     const bool newRate = std::abs (r - rate) > 0.5;
     rate = r;
     block = b;
-    fadeLength = jmax (1, (int) std::lround (rate * 0.002));
-    const int room = jmax (b, 8192);
+    fadeLength = kf::largest (1, (int) std::lround (rate * 0.002));
+    const int room = kf::largest (b, 8192);
     scratch.setSize (4, room);
     for (auto& s : sum) s.assign ((size_t) room, 0.0);
     for (auto& p : instances)
@@ -238,7 +239,7 @@ void DrumPadsProcessor::render (const Data& d, int from, int to)
         auto& v = voices[(size_t) i];
         const auto* s = d.samples[(size_t) i].get();
         if (v.pos < 0 || s == nullptr) continue;
-        const int count = jmin (to - from, s->getNumSamples() - v.pos);
+        const int count = kf::smallest (to - from, s->getNumSamples() - v.pos);
         const float* l = s->getReadPointer (0, v.pos);
         const float* r = s->getReadPointer (s->getNumChannels() > 1 ? 1 : 0, v.pos);
         const double gl = v.gain * d.left[(size_t) i], gr = v.gain * d.right[(size_t) i];
@@ -276,7 +277,7 @@ void DrumPadsProcessor::choke (const Data& d, int pad, int at)
 void DrumPadsProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
     ScopedNoDenormals noDenormals;
-    const int n = jmin (audio.getNumSamples(), (int) sum[0].size());
+    const int n = kf::smallest (audio.getNumSamples(), (int) sum[0].size());
     audio.clear();
     const auto* d = data.take();
     if (d == nullptr || n <= 0) { midi.clear(); return; }
@@ -301,7 +302,7 @@ void DrumPadsProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi:
     for (const auto m : midi)
     {
         const MidiMessage msg (m.data, m.numBytes, (double) m.samplePosition);
-        const int at = jlimit (0, n - 1, m.samplePosition);
+        const int at = kf::limit (0, n - 1, m.samplePosition);
         if (msg.isNoteOn()) addTrigger ({ at, msg.getNoteNumber(), msg.getVelocity(), -1, false });
         else if (msg.isNoteOff()) addTrigger ({ at, msg.getNoteNumber(), 0, 0, true });
         else if (msg.isAllNotesOff() || msg.isAllSoundOff())
@@ -342,7 +343,7 @@ void DrumPadsProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi:
             const int note = d->pluginNote[(size_t) tr.pad];
             if (v.heldNote >= 0) v.midi.addEvent (MidiMessage::noteOff (1, v.heldNote), tr.at);
             v.heldNote = note;
-            v.midi.addEvent (MidiMessage::noteOn (1, note, (uint8) jlimit (1, 127, tr.velocity)), tr.at);
+            v.midi.addEvent (MidiMessage::noteOn (1, note, (uint8) kf::limit (1, 127, tr.velocity)), tr.at);
             v.offIn = -1;
             if (tr.gate >= 0)
             {
@@ -355,7 +356,7 @@ void DrumPadsProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi:
         {
             v.pos = 0;
             v.fade = -1;
-            v.gain = (double) jlimit (0, 127, tr.velocity) / 127.0;
+            v.gain = (double) kf::limit (0, 127, tr.velocity) / 127.0;
         }
     }
     render (*d, at, n);
@@ -365,7 +366,7 @@ void DrumPadsProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi:
     {
         auto* plug = d->plugins[(size_t) i].get();
         auto& v = voices[(size_t) i];
-        const int channels = jmin (scratch.getNumChannels(), jmax (2, plug->getTotalNumInputChannels(), plug->getTotalNumOutputChannels()));
+        const int channels = kf::smallest (scratch.getNumChannels(), kf::largest (2, plug->getTotalNumInputChannels(), plug->getTotalNumOutputChannels()));
         AudioBuffer<float> view (scratch.getArrayOfWritePointers(), channels, n);
         view.clear();
         plug->processBlock (view, v.midi);
@@ -380,7 +381,7 @@ void DrumPadsProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi:
         }
     }
     // Rounded to float once.
-    for (int c = 0; c < jmin (2, audio.getNumChannels()); ++c)
+    for (int c = 0; c < kf::smallest (2, audio.getNumChannels()); ++c)
     {
         float* out = audio.getWritePointer (c);
         for (int k = 0; k < n; ++k) out[k] = (float) sum[(size_t) c][(size_t) k];

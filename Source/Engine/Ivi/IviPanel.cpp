@@ -2,6 +2,7 @@
 // Ported from the original's Plugin/PluginEditor.cpp, Views.cpp and Theme.cpp,
 // line by line where it can be; JUCE's MidiKeyboardComponent's geometry and
 // mouse handling where the original leaned on it.
+#include "Maths.h"
 #include "IviPanel.h"
 #include "Articulations.h"
 #include "Folders.h"
@@ -665,7 +666,7 @@ void SpectrumView::paintScaled (kf::draw::Canvas& g)
     if (m == nullptr)
         return;
 
-    const int frame = jlimit (0, m->numFrames - 1, (m->loopStartFrame + m->loopEndFrame) / 2);
+    const int frame = kf::limit (0, m->numFrames - 1, (m->loopStartFrame + m->loopEndFrame) / 2);
     const float fLo = 30.0f, fHi = 20000.0f;
     auto xFor = [&] (float f) { return box.x + box.w * std::log (f / fLo) / std::log (fHi / fLo); };
 
@@ -673,7 +674,7 @@ void SpectrumView::paintScaled (kf::draw::Canvas& g)
     for (int h = 0; h < m->numPartials; ++h)
         maxDb = std::max (maxDb, m->partialDb (frame, h));
     constexpr float range = 90.0f;
-    auto yFor = [&] (float dB) { return box.bottom() - box.h * jlimit (0.0f, 1.0f, (dB - (maxDb - range)) / range); };
+    auto yFor = [&] (float dB) { return box.bottom() - box.h * kf::limit (0.0f, 1.0f, (dB - (maxDb - range)) / range); };
 
     g.setFont (font());
     for (float f : { 100.0f, 1000.0f, 10000.0f })
@@ -773,8 +774,8 @@ ZoneMapView::Hit ZoneMapView::hitAt (Point p) const
         return {};
     const auto bs = processor.currentBuildSettings();
     Hit h;
-    h.key = jlimit (0, 127, (int) ((p.x - a.x) / a.w * 128.0f));
-    h.layer = jlimit (0, bs.numLayers - 1, bs.numLayers - 1 - (int) ((p.y - a.y) / a.h * (float) bs.numLayers));
+    h.key = kf::limit (0, 127, (int) ((p.x - a.x) / a.w * 128.0f));
+    h.layer = kf::limit (0, bs.numLayers - 1, bs.numLayers - 1 - (int) ((p.y - a.y) / a.h * (float) bs.numLayers));
     return h;
 }
 
@@ -862,7 +863,7 @@ void ZoneMapView::paintScaled (kf::draw::Canvas& g)
             {
                 // which take is sounding: an ink stripe, not colour alone
                 g.setColour (ink);
-                g.fillRect ({ cell.x, cell.y + sh * (float) jlimit (0, R - 1, rr) + sh * 0.3f, cell.w, std::max (1.0f, sh * 0.4f) });
+                g.fillRect ({ cell.x, cell.y + sh * (float) kf::limit (0, R - 1, rr) + sh * 0.3f, cell.w, std::max (1.0f, sh * 0.4f) });
             }
         }
     }
@@ -881,7 +882,7 @@ void ZoneMapView::paintScaled (kf::draw::Canvas& g)
         focusRing (g, *this, area(), 4.0f);
         const bool ks = es.keyswitchesEnabled && cursor.key >= es.keyswitchBase && cursor.key < es.keyswitchBase + kNumArticulations;
         auto c = ks ? Rect { grid.x + (float) cursor.key * kw, grid.y, kw, grid.h }
-                    : Rect { grid.x + (float) cursor.key * kw, grid.y + (float) (L - 1 - jlimit (0, L - 1, cursor.layer)) * rowH, kw, rowH };
+                    : Rect { grid.x + (float) cursor.key * kw, grid.y + (float) (L - 1 - kf::limit (0, L - 1, cursor.layer)) * rowH, kw, rowH };
         g.setColour (focus);
         g.drawRect (expanded (c, 2.0f), 2.0f);
     }
@@ -904,7 +905,7 @@ void ZoneMapView::press (Hit h)
         return;
     releaseAudition();
     auditioning = h.key;
-    processor.keyboardState.noteOn (1, h.key, jlimit (0.01f, 1.0f, ((float) h.layer + 0.5f) / (float) bs.numLayers));
+    processor.keyboardState.noteOn (1, h.key, kf::limit (0.01f, 1.0f, ((float) h.layer + 0.5f) / (float) bs.numLayers));
 }
 
 void ZoneMapView::releaseAudition()
@@ -943,7 +944,7 @@ bool ZoneMapView::keyPressed (const kf::ui::Key& k)
     else if (k.code() == Key::down)  cursor.layer = std::max (0, cursor.layer - 1);
     else if (k.code() == Key::space || k.code() == Key::enter)
     {
-        cursor.layer = jlimit (0, bs.numLayers - 1, cursor.layer);
+        cursor.layer = kf::limit (0, bs.numLayers - 1, cursor.layer);
         press (cursor);
         if (auditioning >= 0)
             startTimer (700);

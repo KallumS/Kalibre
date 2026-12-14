@@ -4,6 +4,7 @@
     the project itself is Core/ProjectTools; this moves the files.
 */
 
+#include "Maths.h"
 #include "Controller.h"
 #include "OwnTypes.h"
 #include "Articulations.h"
@@ -178,7 +179,7 @@ bool Controller::importXml (const kf::File& f)
     auto* sequence = xml->getChildByName ("sequence");
     if (! sequence) sequence = xml->getChildByName ("project") ? xml->getChildByName ("project")->getChildByName ("children")->getChildByName ("sequence") : nullptr;
     if (! sequence) { say ("The XML has no sequence in it.", true); return false; }
-    const double fps = jmax (1.0, sequence->getChildByName ("rate") ? sequence->getChildByName ("rate")->getChildElementAllSubText ("timebase", "25").getDoubleValue() : 25.0);
+    const double fps = kf::largest (1.0, sequence->getChildByName ("rate") ? sequence->getChildByName ("rate")->getChildElementAllSubText ("timebase", "25").getDoubleValue() : 25.0);
     auto* audio = sequence->getChildByName ("media") ? sequence->getChildByName ("media")->getChildByName ("audio") : nullptr;
     if (! audio) { say ("The XML has no audio in it.", true); return false; }
     std::map<kf::String, kf::String> filePaths;
@@ -215,7 +216,7 @@ bool Controller::importXml (const kf::File& f)
                 c.kind = Clip::Kind::Audio;
                 c.name = item->getChildElementAllSubText ("name", {}).toStdString();
                 c.start = p.tempo.tickAt (start);
-                c.length = jmax<Tick> (1, p.tempo.tickAt (end) - c.start);
+                c.length = kf::largest<Tick> (1, p.tempo.tickAt (end) - c.start);
                 c.audio.file = path.toStdString();
                 c.audio.sourceStart = in;
                 c.audio.sourceLength = end - start;
@@ -510,7 +511,7 @@ void Controller::useArticulationMap (Id track, const ArticulationMap& map)
 
 bool Controller::setArticulationDelay (const std::string& name, const std::set<int>& which, double ms, const std::string* folder)
 {
-    ms = jlimit (-1000.0, 1000.0, ms);
+    ms = kf::limit (-1000.0, 1000.0, ms);
     bool found = false;
     auto library = articulationLibrary();
     bool inLibrary = false;

@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "Maths.h"
 #include "Parameter.h"
 #include "Processor.h"
 #include "Model.h"
@@ -39,11 +40,11 @@ class MorphParameter : public kf::audio::Parameter
 public:
     MorphParameter (kf::String i, kf::String n, float v) : Parameter (std::move (i), 0, std::move (n)), value (v), initial (v) {}
     float get() const { return value.load(); }
-    void operator= (float v) { value = juce::jlimit (0.0f, 1.0f, v); }
+    void operator= (float v) { value = kf::limit (0.0f, 1.0f, v); }
     float getValue() const override { return value.load(); }
-    void setValue (float v) override { value = juce::jlimit (0.0f, 1.0f, v); }
+    void setValue (float v) override { value = kf::limit (0.0f, 1.0f, v); }
     float getDefaultValue() const override { return initial; }
-    kf::String getText (float v, int) const override { return kf::String (juce::roundToInt (v * 100)) + "%"; }
+    kf::String getText (float v, int) const override { return kf::String (kf::roundToInt (v * 100)) + "%"; }
     float getValueForText (const kf::String& t) const override { return t.getFloatValue() / 100.0f; }
 
 private:

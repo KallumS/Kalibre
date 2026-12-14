@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include "Maths.h"
 #include "OwnMidi.h"
 #include "Messages.h"
 #include "AraHost.h"
@@ -266,7 +267,7 @@ private:
     int heldSamples (const Device& d) const
     {
         if (d.offLatency <= 0) return 0;
-        return d.offLatencyRate > 0 ? juce::roundToInt (d.offLatency * rate / d.offLatencyRate) : d.offLatency;
+        return d.offLatencyRate > 0 ? kf::roundToInt (d.offLatency * rate / d.offLatencyRate) : d.offLatency;
     }   // the Note Splitters' outputs, by (device, output) (decision 0083)
     std::map<Id, juce::AudioPluginInstance*> araOwner;   // the instance each ARA session was started on
     bool rendering = false;   // exporting: the Cue track is left out (decision 0051)

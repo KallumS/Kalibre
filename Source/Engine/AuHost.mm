@@ -1,4 +1,5 @@
 // Kalibre's own Audio Unit hosting (AuHost.h): the Mac's.
+#include "Maths.h"
 #include "AuHost.h"
 #include "Messages.h"
 
@@ -92,7 +93,7 @@ bool fromIdentifier (const String& id, AudioComponentDescription& d, String& nam
 {
     if (! id.startsWithIgnoreCase ("AudioUnit:")) return false;
     StringArray tokens;
-    tokens.addTokens (id.substring (jmax (id.lastIndexOfChar (':'), id.lastIndexOfChar ('/')) + 1), ",", StringRef());
+    tokens.addTokens (id.substring (kf::largest (id.lastIndexOfChar (':'), id.lastIndexOfChar ('/')) + 1), ",", StringRef());
     tokens.removeEmptyStrings();
     if (tokens.size() != 3) return false;
     d = {};
@@ -145,7 +146,7 @@ std::optional<MemoryBlock> propertyData (AudioUnit u, AudioUnitPropertyID id, Au
 {
     UInt32 size = 0;
     if (AudioUnitGetPropertyInfo (u, id, scope, e, &size, nullptr) != noErr) return {};
-    MemoryBlock data (jmax ((size_t) sizeof (T), (size_t) size), true);
+    MemoryBlock data (kf::largest ((size_t) sizeof (T), (size_t) size), true);
     size = (UInt32) data.getSize();
     if (AudioUnitGetProperty (u, id, scope, e, data.getData(), &size) != noErr) return {};
     return data;
@@ -323,7 +324,7 @@ public:
         kf::String getText (float v, int most) const override { return own (text (v, most)); }
         String text (float v, int most) const
         {
-            if (! strings.isEmpty()) return strings[roundToInt (jlimit (0.0f, 1.0f, v) * (float) (strings.size() - 1))];
+            if (! strings.isEmpty()) return strings[kf::roundToInt (kf::limit (0.0f, 1.0f, v) * (float) (strings.size() - 1))];
             auto scaled = scale (v);
             if (hasStrings && owner.unit != nullptr)
             {
@@ -492,7 +493,7 @@ public:
             for (int b = 0; b < busCount (in); ++b)
             {
                 auto& wanted = requested.getReference (b);
-                const int ob = jmin (busCount (! in) - 1, b);
+                const int ob = kf::smallest (busCount (! in) - 1, b);
                 const bool hasOpposite = ob >= 0;
                 auto other = hasOpposite ? opposite.getReference (ob) : AudioChannelSet();
                 auto& possible = supported.getReference (b);
@@ -593,7 +594,7 @@ public:
                 Float64 now = 0;
                 UInt32 size = sizeof (now);
                 AudioUnitGetProperty (unit, kAudioUnitProperty_SampleRate, scope, (UInt32) i, &now, &size);
-                if (! approximatelyEqual (now, rate))
+                if (! kf::approximatelyEqual (now, rate))
                 {
                     if (v3)   // an AUv3 won't take its rate alone
                     {
@@ -634,7 +635,7 @@ public:
         }();
         inOrder.read (unit, true);
         outOrder.read (unit, false);
-        preparedChannels = jmax (totalChannels (true), totalChannels (false));
+        preparedChannels = kf::largest (totalChannels (true), totalChannels (false));
         preparedSamples = block;
         input.setSize (preparedChannels, preparedSamples);
     }
@@ -887,7 +888,7 @@ private:
     struct Outputs
     {
         explicit Outputs (size_t channels)
-            : memory (offsetof (AudioBufferList, mBuffers) + sizeof (::AudioBuffer) * jmax ((size_t) 1, channels), 0)
+            : memory (offsetof (AudioBufferList, mBuffers) + sizeof (::AudioBuffer) * kf::largest ((size_t) 1, channels), 0)
         {
             list()->mNumberBuffers = (UInt32) channels;
         }
@@ -1066,7 +1067,7 @@ private:
         Float64 seconds = 0;
         UInt32 size = sizeof (seconds);
         AudioUnitGetProperty (unit, kAudioUnitProperty_Latency, kAudioUnitScope_Global, 0, &seconds, &size);
-        setLatencySamples (roundToInt (seconds * getSampleRate()));
+        setLatencySamples (kf::roundToInt (seconds * getSampleRate()));
     }
 
     //==========================================================================
@@ -1131,7 +1132,7 @@ private:
             stamp.mSampleTime += n;
         }
         else
-            for (int i = jmin (totalChannels (false), buffer.getNumChannels()); --i >= 0;) buffer.clear (i, 0, n);
+            for (int i = kf::smallest (totalChannels (false), buffer.getNumChannels()); --i >= 0;) buffer.clear (i, 0, n);
         if (makesMidi)
         {
             const SpinLock::ScopedLockType sl (midiLock);
@@ -1435,7 +1436,7 @@ private:
     {
         if (shown == nil) return;
         const auto f = [shown frame];
-        const int nw = jmax (1, roundToInt (f.size.width)), nh = jmax (1, roundToInt (f.size.height));
+        const int nw = kf::largest (1, kf::roundToInt (f.size.width)), nh = kf::largest (1, kf::roundToInt (f.size.height));
         if (f.origin.x != 0 || f.origin.y != 0) [shown setFrameOrigin: NSMakePoint (0, 0)];
         if (nw == w && nh == h) return;
         w = nw;

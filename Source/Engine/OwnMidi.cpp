@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "OwnMidi.h"
 #include "Messages.h"
 #include "OwnAudioDevice.h"
@@ -127,7 +128,7 @@ std::unique_ptr<Output> openOutput (const String& identifier, bool own)
         return o;
     }
    #else
-    ignoreUnused (own);
+    kf::ignoreUnused (own);
    #endif
     if (auto o = MidiOutput::openDevice (identifier)) return std::make_unique<JuceOutput> (std::move (o));
     return nullptr;

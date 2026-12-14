@@ -3,6 +3,7 @@
 // on Kalibre's own parts (IviKf.h). Change it as the original changes.
 #pragma once
 
+#include "Maths.h"
 #include "SpectralModel.h"
 #include <array>
 #include <memory>
@@ -64,9 +65,9 @@ struct Instrument
 
     const ZoneVariation& zone (int key, int layer, int rr) const noexcept
     {
-        key = jlimit (settings.lowKey, settings.highKey, key);
-        layer = jlimit (0, settings.numLayers - 1, layer);
-        rr = jlimit (0, settings.numRoundRobins - 1, rr);
+        key = kf::limit (settings.lowKey, settings.highKey, key);
+        layer = kf::limit (0, settings.numLayers - 1, layer);
+        rr = kf::limit (0, settings.numRoundRobins - 1, rr);
         const auto idx = ((size_t) (key - settings.lowKey) * (size_t) settings.numLayers + (size_t) layer)
                            * (size_t) settings.numRoundRobins + (size_t) rr;
         return zones[idx];
@@ -80,7 +81,7 @@ struct Instrument
 
     int layerForDynamic (float x) const noexcept
     {
-        return jlimit (0, settings.numLayers - 1, (int) (x * (float) settings.numLayers));
+        return kf::limit (0, settings.numLayers - 1, (int) (x * (float) settings.numLayers));
     }
 
     static String layerName (int layer, int numLayers);

@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "VideoView.h"
 #include "DrawJuce.h"
 #include "OwnTypes.h"
@@ -72,7 +73,7 @@ void VideoView::timerCallback()
     else
     {
         if (video->isPlaying()) video->stop();
-        const double still = jlimit (0.0, video->getVideoDuration(), at);
+        const double still = kf::limit (0.0, video->getVideoDuration(), at);
         if (std::abs (video->getPlayPosition() - still) > 0.02) video->setPlayPosition (still);
     }
    #endif
@@ -105,8 +106,8 @@ void VideoView::resized()
         const auto size = video->getVideoNativeSize();
         if (! size.isEmpty())
         {
-            const float k = jmin ((float) r.getWidth() / (float) size.getWidth(), (float) r.getHeight() / (float) size.getHeight());
-            r = r.withSizeKeepingCentre (roundToInt ((float) size.getWidth() * k), roundToInt ((float) size.getHeight() * k));
+            const float k = kf::smallest ((float) r.getWidth() / (float) size.getWidth(), (float) r.getHeight() / (float) size.getHeight());
+            r = r.withSizeKeepingCentre (kf::roundToInt ((float) size.getWidth() * k), kf::roundToInt ((float) size.getHeight() * k));
         }
         video->setBounds (r);
     }

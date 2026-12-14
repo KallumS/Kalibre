@@ -1,5 +1,6 @@
 // kf::draw meets JUCE (stage 5, layer 2, decision 0196): docs/framework/draw.md.
 
+#include "Maths.h"
 #include "DrawJuce.h"
 
 #include <atomic>
@@ -493,7 +494,7 @@ bool CardDrawing::paint (Graphics& g, const Component& view, const std::function
     auto* ready = cardDrawing() ? rendererIfReady() : nullptr;
     if (ready == nullptr || ! ready->onCard()) return false;
     const bool byCalls = from != byTime;
-    const float scale = jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    const float scale = kf::largest (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     // The frame on the card, its calls counted on the way.
     auto onCard = [&]
     {

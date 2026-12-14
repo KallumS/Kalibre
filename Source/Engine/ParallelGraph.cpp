@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "ParallelGraph.h"
 #include "Messages.h"
 #include "Graph.h"
@@ -252,7 +253,7 @@ struct ParallelGraph::Plan
         {
             case MidiIn:  addWithin (it.midi, it.midiRoom, *graphMidi); break;
             case AudioOut:
-                for (int ch = jmin (out.getNumChannels(), it.chans); --ch >= 0;)
+                for (int ch = kf::smallest (out.getNumChannels(), it.chans); --ch >= 0;)
                     FloatVectorOperations::add (out.getWritePointer (ch), it.ptrs[(size_t) ch], n);
                 break;
             case Processor:
@@ -359,7 +360,7 @@ int ParallelGraph::coresToUse()
     if (sysctlbyname ("hw.perflevel0.physicalcpu", &perf, &size, nullptr, 0) == 0) cores = perf;
    #endif
     if (cores <= 0) cores = SystemStats::getNumPhysicalCpus();
-    return jlimit (1, 12, cores);
+    return kf::limit (1, 12, cores);
 }
 
 ParallelGraph::ParallelGraph (bool ownGraph) : own (ownGraph)
@@ -400,7 +401,7 @@ ParallelGraph::Node::Ptr ParallelGraph::addNode (std::unique_ptr<AudioProcessor>
         // As JUCE's graph: the next id after the last, unless one is asked for (and free).
         const NodeID next = id.value_or (NodeID { lastId + 1 });
         if (parts.count (next.uid)) return {};
-        lastId = jmax (lastId, next.uid);
+        lastId = kf::largest (lastId, next.uid);
         node = new Node (next, std::move (p));
         // The graph's own ends know it from the start, as JUCE's graph does it.
         if (auto* io = dynamic_cast<IOProc*> (node->getProcessor())) io->setParentGraph (this);
@@ -674,7 +675,7 @@ std::map<juce::uint32, int> ParallelGraph::latencyInto() const
     {
         const auto i = order[k];
         int m = 0;
-        for (auto s : from[i]) m = jmax (m, total[s]);
+        for (auto s : from[i]) m = kf::largest (m, total[s]);
         into[i] = m;
         total[i] = m + latencyOf[i];
         for (auto nx : to[i]) if (--waiting[nx] == 0) order.push_back (nx);
@@ -854,7 +855,7 @@ void ParallelGraph::buildPlan (int version)
         it.proc = node->getProcessor();
         it.ins = it.proc->getTotalNumInputChannels();
         it.outs = it.proc->getTotalNumOutputChannels();
-        it.chans = jmax (it.ins, it.outs);
+        it.chans = kf::largest (it.ins, it.outs);
         it.producesMidi = it.proc->producesMidi();
         if (auto* io = dynamic_cast<IOProc*> (it.proc))
         {
@@ -868,9 +869,9 @@ void ParallelGraph::buildPlan (int version)
             }
         }
         it.own = dynamic_cast<OwnProcessor*> (it.proc);
-        it.buffer.setSize (jmax (1, it.chans), block);
+        it.buffer.setSize (kf::largest (1, it.chans), block);
         it.buffer.clear();
-        it.view.setSize (jmax (1, it.chans), 1);   // its list of channels made now, not while playing
+        it.view.setSize (kf::largest (1, it.chans), 1);   // its list of channels made now, not while playing
         for (int ch = 0; ch < it.chans; ++ch) it.ptrs.push_back (it.buffer.getWritePointer (ch));
         for (int nx : to[(size_t) i]) it.next.push_back (position[(size_t) nx]);
         it.indegree = (int) from[(size_t) i].size();
@@ -973,12 +974,12 @@ void ParallelGraph::buildPlan (int version)
     plan->slots = std::make_unique<std::atomic<int>[]> (plan->items.size() + 1);
     for (size_t k = 0; k < plan->items.size(); ++k)
         if (plan->items[k].kind == Plan::AudioOut) plan->latency = inLatency[(size_t) order[k]];
-    plan->out.setSize (jmax (1, getTotalNumOutputChannels()), block);
+    plan->out.setSize (kf::largest (1, getTotalNumOutputChannels()), block);
     // Rendering offline, JUCE's graph has nothing to let go of mid-render, and handing a
     // block to it would lose what the plan's delay lines hold.
     plan->handover = ! isNonRealtime() && ! own;
     // Kalibre's own graph says how late its output is, as JUCE's graph does from its own.
-    if (own) setLatencySamples (jmax (0, plan->latency));
+    if (own) setLatencySamples (kf::largest (0, plan->latency));
     install (std::move (plan));
     if (parallel.load()) startWorkers();
 }
@@ -1009,7 +1010,7 @@ String ParallelGraph::describePlan() const
 //==============================================================================
 void ParallelGraph::work (Plan& p, int, int who)
 {
-    threadMask.fetch_or (1u << (std::uint32_t) jmin (who, 31), std::memory_order_relaxed);
+    threadMask.fetch_or (1u << (std::uint32_t) kf::smallest (who, 31), std::memory_order_relaxed);
     // A plug-in apart (0192) waits for its helper's answer: meanwhile this thread starts
     // what else is ready, other helpers' calls among them, so they play at once (layer 5).
     struct Lend

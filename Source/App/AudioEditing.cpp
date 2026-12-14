@@ -4,6 +4,7 @@
     Core/AudioTools; this reads and writes the files.
 */
 
+#include "Maths.h"
 #include "Controller.h"
 #include "OwnTypes.h"
 #include "TransientQuestion.h"
@@ -26,7 +27,7 @@ bool Controller::readAudio (const kf::File& f, AudioBuffer<float>& out, double& 
 {
     auto r = audiofile::open (toJuce (f));
     if (! r || r->lengthInSamples <= 0 || r->lengthInSamples > (int64) 48000 * 60 * 60) return false;
-    out.setSize ((int) jlimit (1u, 2u, r->numChannels), (int) r->lengthInSamples);
+    out.setSize ((int) kf::limit (1u, 2u, r->numChannels), (int) r->lengthInSamples);
     audiofile::read (*r, out, 0, (int) r->lengthInSamples, 0, true, out.getNumChannels() > 1);
     rate = r->sampleRate;
     return true;
@@ -42,8 +43,8 @@ bool Controller::editAudio (Id clipId, const kf::String& label, int start, int e
     AudioBuffer<float> buf;
     double rate = 0;
     if (! readAudio (src, buf, rate)) { say ("The clip's audio couldn't be read.", true); return false; }
-    start = jlimit (0, buf.getNumSamples(), start);
-    end = jlimit (start, buf.getNumSamples(), end);
+    start = kf::limit (0, buf.getNumSamples(), start);
+    end = kf::limit (start, buf.getNumSamples(), end);
     if (end <= start) return false;
     op (buf, start, end);
 
@@ -75,8 +76,8 @@ void Controller::normaliseClip (Id clipId)
     double rate = 0;
     if (! readAudio (fileOf (*cl), buf, rate)) { say ("The clip's audio couldn't be read.", true); return; }
     // Only the part of the file the clip plays.
-    const int a = jlimit (0, buf.getNumSamples(), (int) (cl->audio.sourceStart * rate));
-    const int b = cl->audio.sourceLength > 0 ? jlimit (a, buf.getNumSamples(), (int) ((cl->audio.sourceStart + cl->audio.sourceLength) * rate))
+    const int a = kf::limit (0, buf.getNumSamples(), (int) (cl->audio.sourceStart * rate));
+    const int b = cl->audio.sourceLength > 0 ? kf::limit (a, buf.getNumSamples(), (int) ((cl->audio.sourceStart + cl->audio.sourceLength) * rate))
                                              : buf.getNumSamples();
     const float pk = audiotools::peak (buf.getArrayOfReadPointers(), buf.getNumChannels(), a, b);
     if (pk <= 0) { say ("The clip is silent."); return; }

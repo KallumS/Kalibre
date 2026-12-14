@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "PluginWindow.h"
 #include "Messages.h"
 #include "PluginViewEditor.h"
@@ -90,7 +91,7 @@ namespace
 {
 int minimum (juce::AudioProcessorEditor& e, bool width)
 {
-    if (auto* k = e.getConstrainer()) return juce::jmax (1, width ? k->getMinimumWidth() : k->getMinimumHeight());
+    if (auto* k = e.getConstrainer()) return kf::largest (1, width ? k->getMinimumWidth() : k->getMinimumHeight());
     return 1;
 }
 

@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "LibraryScanner.h"
 
 #include <fstream>
@@ -80,8 +81,8 @@ void LibraryScanner::scan (const std::vector<std::string>& toScan)
 // don't say, its tempo. The first minute is enough.
 void LibraryScanner::listen (kf::audio::Reader& r, library::Item& it)
 {
-    const int n = (int) jmin<int64> (r.lengthInSamples, (int64) (r.sampleRate * 60.0));
-    AudioBuffer<float> buf (jmax (1, jmin (2, (int) r.numChannels)), n);
+    const int n = (int) kf::smallest<int64> (r.lengthInSamples, (int64) (r.sampleRate * 60.0));
+    AudioBuffer<float> buf (kf::largest (1, kf::smallest (2, (int) r.numChannels)), n);
     if (! audiofile::read (r, buf, 0, n, 0, true, buf.getNumChannels() > 1)) return;
     if (buf.getNumChannels() == 2 && r.numChannels == 1) buf.copyFrom (1, 0, buf, 0, 0, n);
 
@@ -91,7 +92,7 @@ void LibraryScanner::listen (kf::audio::Reader& r, library::Item& it)
     meter.prepare (r.sampleRate);
     const float* left = buf.getReadPointer (0);
     const float* right = buf.getReadPointer (buf.getNumChannels() > 1 ? 1 : 0);
-    for (int at = 0; at < n; at += 4096) meter.process (left + at, right + at, jmin (4096, n - at));
+    for (int at = 0; at < n; at += 4096) meter.process (left + at, right + at, kf::smallest (4096, n - at));
     // A mono file was measured on both sides: counted once, as BS.1770 counts its one channel.
     const double lufs = meter.integrated() - (r.numChannels == 1 ? 3.0103 : 0.0);
     it.lufs = lufs > -70 ? lufs : library::silentDb;
@@ -117,8 +118,8 @@ bool LibraryScanner::topUp (const File& f, library::Item& it)
 {
     auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0 || r->lengthInSamples <= 0) return false;
-    const int n = (int) jmin<int64> (r->lengthInSamples, (int64) (r->sampleRate * 8.5));
-    AudioBuffer<float> buf (jmax (1, jmin (2, (int) r->numChannels)), n);
+    const int n = (int) kf::smallest<int64> (r->lengthInSamples, (int64) (r->sampleRate * 8.5));
+    AudioBuffer<float> buf (kf::largest (1, kf::smallest (2, (int) r->numChannels)), n);
     if (! audiofile::read (*r, buf, 0, n, 0, true, buf.getNumChannels() > 1)) return false;
     std::vector<float> mono ((size_t) n);
     for (int i = 0; i < n; ++i)
@@ -160,8 +161,8 @@ bool LibraryScanner::analyse (const File& f, library::Item& it)
                 const double start = m.getTimeStamp() / tpq;
                 const int off = seq.getIndexOfMatchingKeyUp (e);
                 const double end = off >= 0 ? seq.getEventPointer (off)->message.getTimeStamp() / tpq : start + 1;
-                it.beats = jmax (it.beats, end);
-                if (it.notes.size() < 4000) it.notes.push_back ({ (float) start, (float) jmax (0.01, end - start), m.getNoteNumber() });
+                it.beats = kf::largest (it.beats, end);
+                if (it.notes.size() < 4000) it.notes.push_back ({ (float) start, (float) kf::largest (0.01, end - start), m.getNoteNumber() });
             }
         }
         if (it.bpm < 20 || it.bpm > 400) it.bpm = 0;
@@ -183,16 +184,16 @@ bool LibraryScanner::analyse (const File& f, library::Item& it)
     const bool sampled = it.seconds > 60.0;
     std::vector<float> loudest;
     loudest.reserve ((size_t) stretches);
-    const int channels = jmin (2, (int) r->numChannels);
+    const int channels = kf::smallest (2, (int) r->numChannels);
     for (int i = 0; i < stretches; ++i)
     {
         const auto from = total * i / stretches;
         auto count = total * (i + 1) / stretches - from;
-        if (sampled) count = jmin<int64> (count, 4096);
+        if (sampled) count = kf::smallest<int64> (count, 4096);
         kf::audio::Reader::Levels levels[2];
         r->readMaxLevels (from, count, levels, channels);
         float m = 0;
-        for (int c = 0; c < channels; ++c) m = jmax (m, std::abs (levels[c].lowest), std::abs (levels[c].highest));
+        for (int c = 0; c < channels; ++c) m = kf::largest (m, std::abs (levels[c].lowest), std::abs (levels[c].highest));
         loudest.push_back (m);
     }
     it.peaks = library::peaksFrom (loudest);
@@ -293,7 +294,7 @@ void LibraryScanner::run()
         item.modified = info.second;
         work.items[path] = std::move (item);
         read = ++n;
-        if (++sinceSave >= jmax (1, saveEvery)) { save(); sinceSave = 0; }
+        if (++sinceSave >= kf::largest (1, saveEvery)) { save(); sinceSave = 0; }
         const auto now = Time::getMillisecondCounter();
         if (now - lastHandOver > handOverEvery) { handOver(); lastHandOver = now; }
         if (afterEach) afterEach();

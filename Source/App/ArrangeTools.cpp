@@ -1,5 +1,6 @@
 // The arrangement's tools (decision 0092): what a left click in the lanes does
 // when a tool other than Select is chosen from the toolbox (Control-right-click).
+#include "Maths.h"
 #include "Arrange.h"
 #include "OwnTypes.h"
 #include "ToolPicker.h"
@@ -27,7 +28,7 @@ Rectangle<int> Arrange::rowBounds (const Row& r) const
 double Arrange::automationValueAt (const Row& r, int y) const
 {
     const auto rr = rowBounds (r);
-    return jlimit (0.0, 1.0, (double) ((float) rr.getBottom() - 3 - (float) y) / (rr.getHeight() - 6));
+    return kf::limit (0.0, 1.0, (double) ((float) rr.getBottom() - 3 - (float) y) / (rr.getHeight() - 6));
 }
 
 //==============================================================================
@@ -145,7 +146,7 @@ bool Arrange::toolDown (const uikf::Event& e)
                 const bool out = d.option;
                 c.apply (out ? "Shorter Tracks" : "Taller Tracks", [out] (Project& p)
                 {
-                    for (auto& t : p.tracks) t.height = jlimit (t.isFolder() ? 28 : 36, 240, roundToInt ((float) t.height * (out ? 0.8f : 1.25f)));
+                    for (auto& t : p.tracks) t.height = kf::limit (t.isFolder() ? 28 : 36, 240, kf::roundToInt ((float) t.height * (out ? 0.8f : 1.25f)));
                 });
                 return true;
             }
@@ -226,7 +227,7 @@ void Arrange::toolDragTo (const uikf::Event& e)
         {
             // Every track from the one pressed on to the one under the pointer, in the arrangement's order.
             const auto order = c.arrangeOrder();
-            const auto* row = rowAt (jlimit (laneArea().getY(), laneArea().getBottom() - 1, e.y));
+            const auto* row = rowAt (kf::limit (laneArea().getY(), laneArea().getBottom() - 1, e.y));
             const Id to = row ? row->track : d.track;
             const auto a = std::find (order.begin(), order.end(), d.track), b = std::find (order.begin(), order.end(), to);
             std::vector<Id> tracks;
@@ -242,7 +243,7 @@ void Arrange::toolDragTo (const uikf::Event& e)
         {
             // Every point along the way, so a quick drag misses nothing.
             const auto to = e.getPosition();
-            const int steps = jmax (1, roundToInt (prev.getDistanceFrom (to) / 3.0f));
+            const int steps = kf::largest (1, kf::roundToInt (prev.getDistanceFrom (to) / 3.0f));
             for (int i = 1; i <= steps; ++i)
             {
                 const auto p = prev + (to - prev) * i / steps;
@@ -285,7 +286,7 @@ void Arrange::toolDragTo (const uikf::Event& e)
         case Tool::Hand:
         {
             timeline.startTick = std::max (0.0, d.startTick0 - (double) (e.x - d.down.x) / timeline.pixelsPerTick);
-            scrollY = jlimit (0, jmax (0, contentHeight - laneArea().getHeight() + theme::px (80)), d.scrollY0 - (e.y - d.down.y));
+            scrollY = kf::limit (0, kf::largest (0, contentHeight - laneArea().getHeight() + theme::px (80)), d.scrollY0 - (e.y - d.down.y));
             layoutRows();
             repaint();
             break;
@@ -341,7 +342,7 @@ void Arrange::toolUp (const uikf::Event& e)
             if (d.mode == tools::zoommode::DraggedArea && d.moved && std::abs (e.x - d.down.x) > 4)
             {
                 const Tick a = tickAt ((float) std::min (d.down.x, e.x)), b = tickAt ((float) std::max (d.down.x, e.x));
-                timeline.pixelsPerTick = jlimit (0.0005, 2.0, (double) lanes.getWidth() / (double) jmax<Tick> (1, b - a));
+                timeline.pixelsPerTick = kf::limit (0.0005, 2.0, (double) lanes.getWidth() / (double) kf::largest<Tick> (1, b - a));
                 timeline.startTick = (double) a;
             }
             else if (! d.moved) zoomClick (e.x, d.option);

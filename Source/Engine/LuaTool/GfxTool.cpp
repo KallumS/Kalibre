@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "GfxTool.h"
 #include "OwnProcessor.h"
 #include "UiJuce.h"
@@ -48,8 +49,8 @@ void GfxSession::setnum (const char* field, double v)
 
 static Colour colourNow (GfxSession& s)
 {
-    auto c = [] (double v) { return (uint8) jlimit (0, 255, (int) std::lround (v * 255)); };
-    return Colour (c (s.getnum ("r", 1)), c (s.getnum ("g", 1)), c (s.getnum ("b", 1))).withAlpha ((float) jlimit (0.0, 1.0, s.getnum ("a", 1)));
+    auto c = [] (double v) { return (uint8) kf::limit (0, 255, (int) std::lround (v * 255)); };
+    return Colour (c (s.getnum ("r", 1)), c (s.getnum ("g", 1)), c (s.getnum ("b", 1))).withAlpha ((float) kf::limit (0.0, 1.0, s.getnum ("a", 1)));
 }
 
 // The first drawing of a frame clears to gfx.clear as the script set it for
@@ -134,7 +135,7 @@ static int g_rect (lua_State* L)
 static int g_triangle (lua_State* L)
 {
     auto& s = *self (L);
-    const int n = jmin (32, lua_gettop (L) / 2);
+    const int n = kf::smallest (32, lua_gettop (L) / 2);
     if (n < 3 || s.g == nullptr) return 0;
     Path p;
     for (int i = 0; i < n; ++i)
@@ -160,7 +161,7 @@ static int g_setfont (lua_State* L)
     if (lua_isstring (L, 2))
     {
         const kf::String face = kf::String::fromUTF8 (lua_tostring (L, 2));
-        const double size = jmax (1.0, luaL_optnumber (L, 3, 14));
+        const double size = kf::largest (1.0, luaL_optnumber (L, 3, 14));
         int flags = (int) luaL_optinteger (L, 4, 0);
         bool bold = false, italic = false;
         for (; flags != 0; flags >>= 8)
@@ -517,8 +518,8 @@ void GfxSession::key (int code, int mods)
 void GfxSession::frame (int w, int h, double density, Component* menuOver)
 {
     if (L == nullptr || inFrame || failure.isNotEmpty() || deferredRef == LUA_NOREF) return;
-    w = jmax (1, w);
-    h = jmax (1, h);
+    w = kf::largest (1, w);
+    h = kf::largest (1, h);
     if (! image.isValid() || image.getWidth() != w || image.getHeight() != h)
         image = Image (Image::ARGB, w, h, true);
     scale = density;

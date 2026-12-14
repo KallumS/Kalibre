@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "CrashReports.h"
 #include "Folders.h"
 
@@ -249,7 +250,7 @@ File bringInSystemReport (const File& folder, const File& systemFolder, Time sin
         if (threads.isArray() && faulting >= 0 && faulting < threads.size())
         {
             const auto frames = threads[faulting].getProperty ("frames", {});
-            for (int i = 0; frames.isArray() && i < jmin (12, frames.size()); ++i)
+            for (int i = 0; frames.isArray() && i < kf::smallest (12, frames.size()); ++i)
             {
                 const auto frame = frames[i];
                 const int image = (int) frame.getProperty ("imageIndex", -1);

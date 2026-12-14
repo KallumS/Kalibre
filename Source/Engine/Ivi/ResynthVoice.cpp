@@ -1,6 +1,7 @@
 // Kalibre's own copy of Instant Virtual Instrument's engine (stage 6, 0199
 // layer 4): the original's Core/ResynthVoice.cpp (KallumS/Instant-Virtual-Instrument),
 // on Kalibre's own parts (IviKf.h). Change it as the original changes.
+#include "Maths.h"
 #include "ResynthVoice.h"
 #include "FastMath.h"
 #include <algorithm>
@@ -87,7 +88,7 @@ void ResynthVoice::start (const StartParams& p, const EngineSettings& s, float m
         framePos = freezeFrame;
 
     const float hz = (float) midiToHz (note);
-    pizzTau = jlimit (0.12f, 2.5f, 0.55f * std::pow (261.63f / hz, 0.35f)) * (0.8f + 0.4f * attackDyn);
+    pizzTau = kf::limit (0.12f, 2.5f, 0.55f * std::pow (261.63f / hz, 0.35f)) * (0.8f + 0.4f * attackDyn);
 
     perfRng = Rng (zoneA.noiseSeed ^ 0xABCDEFu);
     tremPhase = 0.0f;
@@ -111,7 +112,7 @@ void ResynthVoice::start (const StartParams& p, const EngineSettings& s, float m
         b = Band {};
     noise.seed (zoneA.noiseSeed);
 
-    const float pan = jlimit (-1.0f, 1.0f, ((float) note - 60.0f) / 48.0f * s.width);
+    const float pan = kf::limit (-1.0f, 1.0f, ((float) note - 60.0f) / 48.0f * s.width);
     const float ang = (pan + 1.0f) * kPi * 0.25f;
     panL = std::cos (ang) * 1.41421356f;
     panR = std::sin (ang) * 1.41421356f;
@@ -273,7 +274,7 @@ bool ResynthVoice::computeTargets (const EngineSettings& s, float modWheel, floa
     float w = 0.0f;
     if (blend)
     {
-        const float u = jlimit (0.0f, (float) (L - 1), xDyn * (float) L - 0.5f);
+        const float u = kf::limit (0.0f, (float) (L - 1), xDyn * (float) L - 0.5f);
         lA = (int) u;
         lB = std::min (lA + 1, L - 1);
         w = u - (float) lA;
@@ -321,7 +322,7 @@ bool ResynthVoice::computeTargets (const EngineSettings& s, float modWheel, floa
                         else if (direction < 0 && framePos < ls) { framePos = 2.0 * ls - framePos; direction = 1; }
                         else break;
                     }
-                framePos = jlimit (ls, le, framePos);
+                framePos = kf::limit (ls, le, framePos);
             }
         }
         else if (framePos >= m.numFrames - 1)
@@ -332,7 +333,7 @@ bool ResynthVoice::computeTargets (const EngineSettings& s, float modWheel, floa
     }
 
     const int nf = m.numFrames;
-    const int i0 = jlimit (0, nf - 1, (int) framePos);
+    const int i0 = kf::limit (0, nf - 1, (int) framePos);
     const int i1 = std::min (i0 + 1, nf - 1);
     const float fa = clamp01 ((float) (framePos - i0));
     const int P = std::min (m.numPartials, kMaxPartials);
@@ -378,7 +379,7 @@ bool ResynthVoice::computeTargets (const EngineSettings& s, float modWheel, floa
     // ------------------------------------------------------------ partial targets
     const float limitHz = std::min (0.46f * (float) sr, 20000.0f);
     const float invFade = 1.0f / (0.08f * limitHz);
-    const int kMax = jlimit (1, kMaxPartials, s.maxPartials);
+    const int kMax = kf::limit (1, kMaxPartials, s.maxPartials);
     const float lastR = srcRatio[P - 1];
     const float step = P >= 2 ? std::max (1.0f, srcRatio[P - 1] - srcRatio[P - 2]) : 1.0f;
     const float pizzRate = frozen ? 8.686f * t / pizzTau : 0.0f;
@@ -440,7 +441,7 @@ bool ResynthVoice::computeTargets (const EngineSettings& s, float modWheel, floa
 
     // brightness changes timbre only; loudness comes from the dynamic range setting
     const float tiltNorm = energyTilted > 1.0e-20f
-                         ? jlimit (0.05f, 20.0f, std::sqrt (energyFlat / energyTilted)) : 1.0f;
+                         ? kf::limit (0.05f, 20.0f, std::sqrt (energyFlat / energyTilted)) : 1.0f;
     for (int k = 0; k < K; ++k)
         ampTarget[k] *= tiltNorm;
 
@@ -468,7 +469,7 @@ bool ResynthVoice::computeTargets (const EngineSettings& s, float modWheel, floa
             const float src = lerp (m.noiseAmp[o0 + (size_t) b], m.noiseAmp[o1 + (size_t) b], fa);
             const float enbw = (0.5f * kPi * bw) / (0.5f * (float) sr);
             // the noise follows the dynamic's brightness too (soft bowing / breath is darker)
-            const float octAboveF0 = jlimit (0.0f, 4.5f, std::log2 (fc / outF0));
+            const float octAboveF0 = kf::limit (0.0f, 4.5f, std::log2 (fc / outF0));
             bd.target = src * noiseLin * fast::dbToGain (tilt * octAboveF0) / std::sqrt (enbw);
         }
     }

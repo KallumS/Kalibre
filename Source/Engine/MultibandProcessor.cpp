@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "MultibandProcessor.h"
 #include "Dsp.h"
 #include "OwnProcessor.h"
@@ -35,7 +36,7 @@ PluginRef multibandRef()
 
 namespace
 {
-String hz (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : String (roundToInt (f)) + " Hz"; }
+String hz (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : String (kf::roundToInt (f)) + " Hz"; }
 
 kf::audio::Range<float> crossoverRange()
 {
@@ -87,7 +88,7 @@ String MultibandProcessor::bandName (int b, int count)
     if (count == 2) return b == 0 ? "Low" : "High";
     if (count == 3) return b == 0 ? "Low" : b == 1 ? "Mid" : "High";
     const char* four[] { "Low", "Low Mid", "High Mid", "High" };
-    return four[jlimit (0, 3, b)];
+    return four[kf::limit (0, 3, b)];
 }
 
 //==============================================================================
@@ -99,7 +100,7 @@ float MultibandProcessor::crossoverHz (int k) const
     {
         const float lo = i == 0 ? lowest : f * minRatio;
         const float hi = highest / std::pow (minRatio, (float) (bands() - 2 - i));
-        f = jlimit (lo, jmax (lo, hi), crossover[(size_t) i]->get());
+        f = kf::limit (lo, kf::largest (lo, hi), crossover[(size_t) i]->get());
     }
     return f;
 }
@@ -111,14 +112,14 @@ void MultibandProcessor::setCrossover (int k, float wanted)
     const float hi = k == bands() - 2 ? highest : crossoverHz (k + 1) / minRatio;
     auto* p = crossover[(size_t) k];
     p->beginChangeGesture();
-    p->setValueNotifyingHost (p->convertTo0to1 (jlimit (lo, jmax (lo, hi), wanted)));
+    p->setValueNotifyingHost (p->convertTo0to1 (kf::limit (lo, kf::largest (lo, hi), wanted)));
     p->endChangeGesture();
     changed();
 }
 
 void MultibandProcessor::setBands (int count)
 {
-    count = jlimit (2, maxBands, count);
+    count = kf::limit (2, maxBands, count);
     // The bands no longer shown keep their plug-ins (back when shown again), and their windows close.
     for (int b = count; b < maxBands; ++b) for (int s = 0; s < perBand; ++s) closeWindow (b, s);
     bandCount->beginChangeGesture();
@@ -169,9 +170,9 @@ void MultibandProcessor::split (const AudioBuffer<float>& buffer, int n)
             break;
         }
         auto& f = dspState->splits[(size_t) b];
-        f.setCutoffFrequency (jmin (crossoverHz (b), (float) rate * 0.45f));
+        f.setCutoffFrequency (kf::smallest (crossoverHz (b), (float) rate * 0.45f));
         for (int k = b + 1; k < count - 1; ++k)
-            dspState->align[(size_t) b][(size_t) k].setCutoffFrequency (jmin (crossoverHz (k), (float) rate * 0.45f));
+            dspState->align[(size_t) b][(size_t) k].setCutoffFrequency (kf::smallest (crossoverHz (k), (float) rate * 0.45f));
         for (int ch = 0; ch < 2; ++ch)
         {
             auto* r = rest.getWritePointer (ch);
@@ -195,7 +196,7 @@ void MultibandProcessor::spectrum (std::array<float, points>& out)
     const int at = ringAt.load (std::memory_order_acquire);
     for (int i = 0; i < fftSize; ++i)
     {
-        const float w = 0.5f - 0.5f * std::cos (MathConstants<float>::twoPi * (float) i / (float) (fftSize - 1));
+        const float w = 0.5f - 0.5f * std::cos (kf::twoPi<float> * (float) i / (float) (fftSize - 1));
         data[(size_t) i] = ring[(size_t) ((at + i) & (fftSize - 1))] * w;
     }
     dspState->fft.performFrequencyOnlyForwardTransform (data.data());
@@ -203,9 +204,9 @@ void MultibandProcessor::spectrum (std::array<float, points>& out)
     {
         const double f = 20.0 * std::pow (1000.0, (double) p / (points - 1));   // 20 Hz to 20 kHz
         const double bin = f / rate * fftSize;
-        const int b0 = jlimit (1, fftSize / 2 - 1, (int) bin), b1 = jlimit (b0, fftSize / 2 - 1, (int) (bin * 1.06) + 1);
+        const int b0 = kf::limit (1, fftSize / 2 - 1, (int) bin), b1 = kf::limit (b0, fftSize / 2 - 1, (int) (bin * 1.06) + 1);
         float m = 0;
-        for (int k = b0; k <= b1; ++k) m = jmax (m, data[(size_t) k]);
+        for (int k = b0; k <= b1; ++k) m = kf::largest (m, data[(size_t) k]);
         const float db = Decibels::gainToDecibels (m / (fftSize * 0.25f), -96.0f);
         // Falls slowly, rises at once, so it reads calmly.
         shown[(size_t) p] = db > shown[(size_t) p] ? db : shown[(size_t) p] - 1.5f;
@@ -223,7 +224,7 @@ public:
     explicit SpectrumView (MultibandProcessor& p) : proc (p) { levels.fill (-96.0f); startTimerHz (30); }
 
     float xOf (float f) const { return (float) getWidth() * std::log (f / 20.0f) / std::log (1000.0f); }
-    float hzAt (float x) const { return 20.0f * std::pow (1000.0f, jlimit (0.0f, 1.0f, x / (float) jmax (1, getWidth()))); }
+    float hzAt (float x) const { return 20.0f * std::pow (1000.0f, kf::limit (0.0f, 1.0f, x / (float) kf::largest (1, getWidth()))); }
 
     void paint (kf::draw::Canvas& canvas) override
     {
@@ -246,7 +247,7 @@ public:
         for (int i = 0; i < MultibandProcessor::points; ++i)
         {
             const float x = (float) i / (MultibandProcessor::points - 1) * r.getWidth();
-            const float y = jmap (jlimit (-84.0f, 0.0f, levels[(size_t) i]), -84.0f, 0.0f, r.getBottom() - 2, r.getY() + 20);
+            const float y = kf::map (kf::limit (-84.0f, 0.0f, levels[(size_t) i]), -84.0f, 0.0f, r.getBottom() - 2, r.getY() + 20);
             if (i == 0) curve.startNewSubPath (x, y); else curve.lineTo (x, y);
         }
         g.setColour (theme::edge);
@@ -341,7 +342,7 @@ public:
         auto top = r.removeFromTop (theme::px (24));
         for (auto* b : counts) { b->setBounds (top.removeFromLeft (b->idealWidth (theme::smallControl))); top.removeFromLeft (6); }
         r.removeFromTop (6);
-        view.setBounds (r.removeFromTop (jmax (70, r.getHeight() / 4)));
+        view.setBounds (r.removeFromTop (kf::largest (70, r.getHeight() / 4)));
         r.removeFromTop (6);
         const int n = columns.size();
         const int w = n > 0 ? (r.getWidth() - 6 * (n - 1)) / n : 0;

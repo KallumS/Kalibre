@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "PatternEditors.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -72,7 +73,7 @@ void FeelControls::paint (kf::draw::Canvas& canvas)
         g.setColour (theme::textSecondary);
         g.drawText (s->getTitle(), Rectangle<int> (s->getX() - labelWidth(), 0, labelWidth() - theme::px (4), getHeight()), kf::draw::centredRight, false);
         g.setColour (theme::text);
-        g.drawText (juce::String (roundToInt (s->getValue())) + "%", Rectangle<int> (s->getRight() + theme::px (4), 0, valueWidth(), getHeight()), kf::draw::centredLeft, false);
+        g.drawText (juce::String (kf::roundToInt (s->getValue())) + "%", Rectangle<int> (s->getRight() + theme::px (4), 0, valueWidth(), getHeight()), kf::draw::centredLeft, false);
     }
 }
 
@@ -84,7 +85,7 @@ static double stepValue (const patterns::Step& s, noteopt::Kind k)
 
 static void setStepValue (patterns::Step& s, noteopt::Kind k, double v)
 {
-    const int i = jlimit (noteopt::lowest (k), noteopt::highest (k), roundToInt (v));
+    const int i = kf::limit (noteopt::lowest (k), noteopt::highest (k), kf::roundToInt (v));
     if (k == noteopt::Kind::Chance) s.chance = i;
     else if (k == noteopt::Kind::VelocityRange) s.velocityRange = i;
     else if (k == noteopt::Kind::Timing) s.timingMs = i;
@@ -153,7 +154,7 @@ void DrumGrid::timerCallback()
 
 int DrumGrid::stepsFor (const Clip& clip) const
 {
-    return jlimit (1, 64, (int) (patterns::windowOf (clip).length / jmax<Tick> (1, c.grid)));
+    return kf::limit (1, 64, (int) (patterns::windowOf (clip).length / kf::largest<Tick> (1, c.grid)));
 }
 
 // The rows: the pads of the track's Kalibre Drums, named as they're named there (0105); else General MIDI's usual kit.
@@ -211,7 +212,7 @@ void DrumGrid::resized()
 }
 
 // A new idea number each click (decision 0062): Good Idea's numbers run 1 to 99,999.
-static int newSeed() { return Random::getSystemRandom().nextInt (ideas::maxSeed) + 1; }
+static int newSeed() { return kf::Random::system().nextInt (ideas::maxSeed) + 1; }
 
 static kf::String said (const ideas::Idea& idea)
 {
@@ -237,7 +238,7 @@ void DrumGrid::random()
     const auto* clip = c.project.clip (c.selectedClip);
     if (! clip || ! clip->isMidi()) { c.say ("Choose a MIDI clip to draw drums into."); return; }
     const auto& meter = c.project.tempo.meterAt (clip->start);
-    const int bars = jlimit (1, 16, (int) (grid.stepTicks * grid.steps / jmax<Tick> (1, meter.barTicks())));
+    const int bars = kf::limit (1, 16, (int) (grid.stepTicks * grid.steps / kf::largest<Tick> (1, meter.barTicks())));
     const Track* owner = nullptr;
     c.project.clip (clip->id, &owner);
     const auto kit = owner ? c.drumKitOn (owner->id) : std::nullopt;
@@ -293,7 +294,7 @@ void DrumGrid::setValueAt (int l, int s, double v)
 {
     auto& lane = grid.lanes[(size_t) l];
     const auto i = (size_t) s;
-    const int n = jlimit (noteopt::lowest (kind), noteopt::highest (kind), roundToInt (v));
+    const int n = kf::limit (noteopt::lowest (kind), noteopt::highest (kind), kf::roundToInt (v));
     const auto steps = lane.velocity.size();
     if (lane.chance.size() < steps) lane.chance.resize (steps, 100);
     if (lane.velocityRange.size() < steps) lane.velocityRange.resize (steps, 0);
@@ -320,7 +321,7 @@ void DrumGrid::paint (kf::draw::Canvas& canvas)
     if (lanes == 0) return;
     const float rowH = (float) theme::px (24);
     const float colW = (float) area.getWidth() / (float) grid.steps;
-    const int stepsPerBeat = (int) jmax<Tick> (1, c.project.tempo.meterAt (clip->start).beatTicks() / grid.stepTicks);
+    const int stepsPerBeat = (int) kf::largest<Tick> (1, c.project.tempo.meterAt (clip->start).beatTicks() / grid.stepTicks);
     // Where the playhead is, step-wise.
     const int playing = playingStep (c, grid.stepTicks, grid.steps);
     if (playing >= 0)
@@ -372,7 +373,7 @@ void DrumGrid::paint (kf::draw::Canvas& canvas)
         for (auto& n : clip->midi.notes)
         {
             if (n.from != NoteFrom::Drums || ! c.selectedNotes.count (n.id) || grid.stepTicks <= 0) continue;
-            const int s = (int) (((n.start - w.from) / grid.stepTicks) % jmax (1, grid.steps));
+            const int s = (int) (((n.start - w.from) / grid.stepTicks) % kf::largest (1, grid.steps));
             for (int l = 0; l < lanes; ++l)
                 if (grid.lanes[(size_t) l].pitch == n.pitch)
                     g.drawRoundedRectangle (Rectangle<float> ((float) area.getX() + (float) s * colW, (float) area.getY() + (float) l * rowH, colW, rowH).reduced (0.5f), 3.0f, 2.0f);
@@ -471,7 +472,7 @@ void StepSequencer::read()
 {
     const auto* clip = c.project.clip (c.selectedClip);
     if (! clip || ! clip->isMidi()) { seq = {}; return; }
-    const int count = jlimit (1, 64, (int) (patterns::windowOf (*clip).length / jmax<Tick> (1, c.grid)));
+    const int count = kf::limit (1, 64, (int) (patterns::windowOf (*clip).length / kf::largest<Tick> (1, c.grid)));
     seq = patterns::readSteps (clip->midi, c.grid, count, patterns::windowOf (*clip).from, NoteFrom::Steps);
     seq.swing = clip->stepsFeel.swing;
     gateSetting = clip->stepsFeel.gate;
@@ -515,7 +516,7 @@ void StepSequencer::random()
     const auto* clip = c.project.clip (c.selectedClip);
     if (! clip || ! clip->isMidi() || seq.steps.empty()) { c.say ("Choose a MIDI clip to sequence."); return; }
     const auto& meter = c.project.tempo.meterAt (clip->start);
-    const int bars = jlimit (1, 4, (int) (seq.stepTicks * (Tick) seq.steps.size() / jmax<Tick> (1, meter.barTicks())));
+    const int bars = kf::limit (1, 4, (int) (seq.stepTicks * (Tick) seq.steps.size() / kf::largest<Tick> (1, meter.barTicks())));
     const auto idea = ideas::motif (c.project.scale, bars, meter.numerator, meter.denominator, newSeed());
     if (! idea.error.empty()) { c.say ("Good Idea's engine failed: " + kf::String (idea.error), true); return; }
     // Moved by whole octaves to where the track already plays: a bass's tune stays
@@ -531,7 +532,7 @@ void StepSequencer::random()
                     if (! (cl.id == clip->id && n.from == NoteFrom::Steps)) track.push_back (n.pitch);
     const int shift = patterns::octavesToward (tune, track);
     MidiData made;
-    for (auto n : idea.notes) { n.from = NoteFrom::Steps; n.pitch = jlimit (0, 127, n.pitch + shift); made.notes.push_back (n); }
+    for (auto n : idea.notes) { n.from = NoteFrom::Steps; n.pitch = kf::limit (0, 127, n.pitch + shift); made.notes.push_back (n); }
     const auto stepTicks = seq.stepTicks;
     seq = patterns::readSteps (made, stepTicks, (int) seq.steps.size(), 0, NoteFrom::Steps);
     write ("Random Steps");
@@ -571,7 +572,7 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
             const auto win = patterns::windowOf (*clip);
             for (auto& n : clip->midi.notes)
                 if (n.from == NoteFrom::Steps && c.selectedNotes.count (n.id)
-                    && (int) ((n.start - win.from) / seq.stepTicks) % jmax (1, (int) seq.steps.size()) == i)
+                    && (int) ((n.start - win.from) / seq.stepTicks) % kf::largest (1, (int) seq.steps.size()) == i)
                 {
                     g.setColour (theme::text);
                     g.drawRoundedRectangle (cell.expanded (1.0f), 4.0f, 2.0f);
@@ -588,7 +589,7 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
         {
             // Height is pitch; the bar inside is velocity.
             const float h = cell.getHeight() * (0.15f + 0.85f * (float) (s.pitch - 24) / 84.0f);
-            auto bar = cell.withTop (cell.getBottom() - jlimit (8.0f, cell.getHeight(), h));
+            auto bar = cell.withTop (cell.getBottom() - kf::limit (8.0f, cell.getHeight(), h));
             g.setColour (theme::accent);
             g.fillRoundedRectangle (bar, 4.0f);
             // The chosen option's value, as a bar inside (velocity unless another is chosen), and in figures.
@@ -597,7 +598,7 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
             g.fillRect (bar.getX() + 3, bar.getBottom() - 4 - (bar.getHeight() - 8) * share, 3.0f, (bar.getHeight() - 8) * share);
             // Repeats: the bar cut into as many (decision 0063).
             for (int k = 1; k < s.repeat; ++k)
-                g.fillRect (bar.getX() + bar.getWidth() * (float) k / (float) s.repeat - 0.5f, bar.getY() + 18.0f, 1.0f, jmax (0.0f, bar.getHeight() - 22.0f));
+                g.fillRect (bar.getX() + bar.getWidth() * (float) k / (float) s.repeat - 0.5f, bar.getY() + 18.0f, 1.0f, kf::largest (0.0f, bar.getHeight() - 22.0f));
             if (kind != noteopt::Kind::Velocity)
             {
                 g.setFont (theme::font (theme::smallPoints));
@@ -655,7 +656,7 @@ void StepSequencer::mouseDrag (const kf::ui::Mouse& mouse)
         setStepValue (step, kind, dragValue - e.getDistanceFromDragStartY() * perPixel (kind));
     else
     {
-        int p = jlimit (0, 127, dragPitch + d);
+        int p = kf::limit (0, 127, dragPitch + d);
         // In the scale, when it is shaded.
         if (c.project.scale.highlight)
         {
@@ -786,7 +787,7 @@ void EuclidEditor::build()
                 s->setTooltip (toJuce (name));
                 s->setTextBoxStyle (theme::Slider::TextBoxBelow, false, theme::px (40), theme::px (16));
                 s->onDragEnd = [this, &r] { apply (r); };
-                s->onValueChange = [this, &r] { r.steps = (int) r.stepsKnob->getValue(); r.pulses = jmin ((int) r.pulsesKnob->getValue(), r.steps); r.rotation = (int) r.rotationKnob->getValue(); repaint(); };
+                s->onValueChange = [this, &r] { r.steps = (int) r.stepsKnob->getValue(); r.pulses = kf::smallest ((int) r.pulsesKnob->getValue(), r.steps); r.rotation = (int) r.rotationKnob->getValue(); repaint(); };
                 jucePart.add (*s);
                 return s;
             };
@@ -939,7 +940,7 @@ void EuclidEditor::paint (kf::draw::Canvas& canvas)
         bool first = true;
         for (int i = 0; i < (int) hits.size(); ++i)
         {
-            const float a = MathConstants<float>::twoPi * (float) i / (float) hits.size() - MathConstants<float>::halfPi;
+            const float a = kf::twoPi<float> * (float) i / (float) hits.size() - kf::halfPi<float>;
             const Point<float> p (centre.x + radius * std::cos (a), centre.y + radius * std::sin (a));
             g.setColour (hits[(size_t) i] ? theme::accent : theme::edge);
             const float d = hits[(size_t) i] ? 7.0f : 4.0f;

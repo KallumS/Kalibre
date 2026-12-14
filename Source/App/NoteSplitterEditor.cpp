@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "NoteSplitterEditor.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -11,7 +12,7 @@ juce::String NoteSplitterEditor::noteName (int output, int outputs)
     if (output == 0) return outputs == 1 ? "Every note" : "Top note";
     if (output == outputs - 1) return "Bottom note";
     static const char* nth[] { "", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th", "11th", "12th", "13th", "14th", "15th", "16th" };
-    return juce::String (nth[jlimit (0, 15, output)]) + " note down";
+    return juce::String (nth[kf::limit (0, 15, output)]) + " note down";
 }
 
 NoteSplitterEditor::NoteSplitterEditor (AudioProcessor& held, NoteSplitterProcessor& p, Controller& ctrl) : AudioProcessorEditor (held), proc (p), c (ctrl)

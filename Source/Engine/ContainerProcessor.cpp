@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "ContainerProcessor.h"
 #include "Dsp.h"
 #include "OwnProcessor.h"
@@ -38,7 +39,7 @@ PluginRef containerRef()
 
 namespace
 {
-String hz (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : String (roundToInt (f)) + " Hz"; }
+String hz (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : String (kf::roundToInt (f)) + " Hz"; }
 
 kf::audio::Range<float> hzRange()
 {
@@ -113,7 +114,7 @@ kf::audio::Processor::Description ContainerProcessor::describe() const
 double ContainerProcessor::getTailLengthSeconds() const
 {
     double tail = 0;
-    for (auto& s : slots) if (s.plugin) tail = jmax (tail, s.plugin->getTailLengthSeconds());
+    for (auto& s : slots) if (s.plugin) tail = kf::largest (tail, s.plugin->getTailLengthSeconds());
     return tail;
 }
 
@@ -260,8 +261,8 @@ void ContainerProcessor::processSlot (Slot& s, AudioBuffer<float>& x, int n, boo
     auto& atLow = s.filters->atLow;
     auto& atHigh = s.filters->atHigh;
     auto& alignLow = s.filters->alignLow;
-    if (lowEdge) atLow.setCutoffFrequency (jmin (s.low->get(), (float) rate * 0.45f));
-    if (highEdge) { atHigh.setCutoffFrequency (jmin (s.high->get(), (float) rate * 0.45f)); alignLow.setCutoffFrequency (atHigh.getCutoffFrequency()); }
+    if (lowEdge) atLow.setCutoffFrequency (kf::smallest (s.low->get(), (float) rate * 0.45f));
+    if (highEdge) { atHigh.setCutoffFrequency (kf::smallest (s.high->get(), (float) rate * 0.45f)); alignLow.setCutoffFrequency (atHigh.getCutoffFrequency()); }
     const auto width = (Width) s.width->getIndex();
     const bool mono = s.mono->get();
 
@@ -346,7 +347,7 @@ void ContainerProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi
     const bool on = matchLoudness->get();
     float target = compensationDb;
     if (! on) target = 0;
-    else if (in > -70 && out > -70) target = (float) jlimit (-24.0, 24.0, in - out);
+    else if (in > -70 && out > -70) target = (float) kf::limit (-24.0, 24.0, in - out);
     // Moved there over about a second, so it never pumps.
     const float before = compensationDb;
     compensationDb += (target - compensationDb) * (1.0f - std::exp (-(float) n / (float) rate));
@@ -389,7 +390,7 @@ void ContainerProcessor::setState (const std::uint8_t* data, std::size_t size)
     if (! xml || ! xml->hasTagName ("Container")) return;
     for (auto* e : xml->getChildWithTagNameIterator ("Slot"))
     {
-        const int i = jlimit (0, slotCount - 1, e->getIntAttribute ("index"));
+        const int i = kf::limit (0, slotCount - 1, e->getIntAttribute ("index"));
         PluginRef r;
         r.description = e->getStringAttribute ("ref").toStdString();
         r.format = e->getStringAttribute ("format").toStdString();
@@ -615,9 +616,9 @@ public:
         const ScopedValueSetter<bool> busy (fitting, true);
         const int listW = theme::px (620) + 16;
         const int listH = 16 + theme::px (24) + 4 + theme::px (16) + rows.size() * theme::px (30);
-        int w = listW, h = jmax (300, listH);
-        if (inner) { w += 8 + inner->getWidth(); h = jmax (h, inner->getHeight() + 16); }
-        else w = jmax (w, 1000);
+        int w = listW, h = kf::largest (300, listH);
+        if (inner) { w += 8 + inner->getWidth(); h = kf::largest (h, inner->getHeight() + 16); }
+        else w = kf::largest (w, 1000);
         if (w != getWidth() || h != getHeight()) setSize (w, h);
         else resized();
     }
@@ -633,7 +634,7 @@ public:
     {
         rows.clear();
         const int used = proc.firstEmpty();
-        for (int i = 0; i < jmin (ContainerProcessor::slotCount, used + 1); ++i)
+        for (int i = 0; i < kf::smallest (ContainerProcessor::slotCount, used + 1); ++i)
             addAndMakeVisible (rows.add (new uikf::Carried<SlotRow> (owner, proc, i, [this] (int k) { show (k); })));
         if (shown >= used || ! proc.slot (shown).plugin) shown = -1;
         if (shown < 0) for (int i = 0; i < used; ++i) if (proc.slot (i).plugin) { shown = i; break; }
@@ -694,7 +695,7 @@ public:
     void resized() override
     {
         auto r = getLocalBounds().reduced (8);
-        auto list = r.removeFromLeft (jmin (r.getWidth(), theme::px (620)));
+        auto list = r.removeFromLeft (kf::smallest (r.getWidth(), theme::px (620)));
         auto top = list.removeFromTop (theme::px (24));
         match.setBounds (top.removeFromLeft (match.idealWidth (theme::smallControl)));
         top.removeFromLeft (8);

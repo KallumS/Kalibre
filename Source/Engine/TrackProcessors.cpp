@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "TrackProcessors.h"
 #include "Messages.h"
 #include "Threads.h"
@@ -181,13 +182,13 @@ void TrackSource::prepareToPlay (double r, int block)
 {
     rate = r;
     live.setSize (2, block);
-    blockTicks.assign ((size_t) jmax (block, 8192), 0.0);
-    lateTicks.assign ((size_t) jmax (block, 8192), 0.0);
+    blockTicks.assign ((size_t) kf::largest (block, 8192), 0.0);
+    lateTicks.assign ((size_t) kf::largest (block, 8192), 0.0);
     spanCount = 0;
     spanNewest = -1;
     samplesPlayed = 0;
-    mixL.assign ((size_t) jmax (block, 8192), 0.0);
-    mixR.assign ((size_t) jmax (block, 8192), 0.0);
+    mixL.assign ((size_t) kf::largest (block, 8192), 0.0);
+    mixR.assign ((size_t) kf::largest (block, 8192), 0.0);
     for (auto& r : runners) r.prepare (rate);
     if (keeping) history.setSize (2, (int) (rate * 60));
 }
@@ -196,7 +197,7 @@ void TrackSource::keepInput (bool keep)
 {
     if (keep && history.getNumSamples() == 0)
     {
-        history.setSize (2, (int) (jmax (8000.0, rate) * 60));
+        history.setSize (2, (int) (kf::largest (8000.0, rate) * 60));
         history.clear();
         historyWrite = 0;
     }
@@ -206,8 +207,8 @@ void TrackSource::keepInput (bool keep)
 AudioBuffer<float> TrackSource::recentInput (double seconds) const
 {
     const int size = history.getNumSamples();
-    const int n = jmin (size, (int) (seconds * rate));
-    AudioBuffer<float> out (2, jmax (0, n));
+    const int n = kf::smallest (size, (int) (seconds * rate));
+    AudioBuffer<float> out (2, kf::largest (0, n));
     const int end = historyWrite.load();
     for (int i = 0; i < n; ++i)
     {
@@ -310,8 +311,8 @@ void mixRegion (const playback::AudioRegion& r, const AudioBuffer<float>& buf, d
     const double regionLength = r.endSeconds - r.startSeconds;
     const bool plainGain = r.gain == 1.0 && r.fadeIn <= 0 && r.fadeOut <= 0;
     const auto* l = buf.getReadPointer (0);
-    const auto* rr = buf.getReadPointer (jmin (1, buf.getNumChannels() - 1));
-    const int s0 = (int) jlimit<long long> (0, length, kStart - first), s1 = (int) jlimit<long long> (0, length, kEnd - first);
+    const auto* rr = buf.getReadPointer (kf::smallest (1, buf.getNumChannels() - 1));
+    const int s0 = (int) kf::limit<long long> (0, length, kStart - first), s1 = (int) kf::limit<long long> (0, length, kEnd - first);
     for (int s = s0; s < s1; ++s)
     {
         const long long k = first + s;
@@ -340,7 +341,7 @@ void TrackSource::playSegment (const Data& d, double from, double to, int offset
         waitingCount = 0;       // a jump: what was waiting belonged to where it was
         skipped.fill (0);
     }
-    auto sampleOf = [&] (double s) { return offset + jlimit (0, length - 1, (int) ((s - from) * rate)); };
+    auto sampleOf = [&] (double s) { return offset + kf::limit (0, length - 1, (int) ((s - from) * rate)); };
     // Notes played late, whose moment has come.
     auto flushWaiting = [&] (double until)
     {
@@ -447,7 +448,7 @@ void TrackSource::drawAutomation (const Data& d, int n)
     }
     if (f && d.hasPan && n <= (int) f->panCurve.size())
     {
-        for (int i = 0; i < n; ++i) f->panCurve[(size_t) i] = (float) jlimit (-1.0, 1.0, edit::valueAtTicks (d.pan, faderTicks[(size_t) i], 0.5, d.panHint) * 2.0 - 1.0);
+        for (int i = 0; i < n; ++i) f->panCurve[(size_t) i] = (float) kf::limit (-1.0, 1.0, edit::valueAtTicks (d.pan, faderTicks[(size_t) i], 0.5, d.panHint) * 2.0 - 1.0);
         f->panCurveSamples = n;
     }
     if (f && d.hasMute && n <= (int) f->muteCurve.size())
@@ -509,7 +510,7 @@ void TrackSource::drawAutomation (const Data& d, int n)
         for (int from = 0; from < n;)
         {
             curve.values[(size_t) from] = (float) edit::valueAtTicks (pl.lane, ticks[(size_t) from], now, pl.hint);
-            int to = jmin (n, from + TimedPlugin::rampPiece);
+            int to = kf::smallest (n, from + TimedPlugin::rampPiece);
             for (int i = from + 1; i < to; ++i) if (host->breaks[(size_t) i] != 0) { to = i; break; }
             from = to;
         }
@@ -527,12 +528,12 @@ void TrackSource::noteSpans (int n)
         if (spanNewest >= 0)
         {
             const auto& last = spans[(size_t) spanNewest];
-            const double expected = last.seconds + (double) (from - last.from) / jmax (1.0, shared.clock.rate);
-            if (std::abs (expected - seconds) < 0.5 / jmax (1.0, shared.clock.rate)) return;   // carries on
+            const double expected = last.seconds + (double) (from - last.from) / kf::largest (1.0, shared.clock.rate);
+            if (std::abs (expected - seconds) < 0.5 / kf::largest (1.0, shared.clock.rate)) return;   // carries on
         }
         spanNewest = (spanNewest + 1) % (int) spans.size();
         spans[(size_t) spanNewest] = { from, seconds };
-        spanCount = jmin (spanCount + 1, (int) spans.size());
+        spanCount = kf::smallest (spanCount + 1, (int) spans.size());
     };
     add (samplesPlayed, clock.start);
     if (clock.wrapAt >= 0 && clock.wrapAt < n) add (samplesPlayed + clock.wrapAt, clock.wrapTo);
@@ -541,7 +542,7 @@ void TrackSource::noteSpans (int n)
 double TrackSource::secondsAt (juce::int64 sample) const
 {
     if (spanNewest < 0) return shared.clock.start;
-    const double rate = jmax (1.0, shared.clock.rate);
+    const double rate = kf::largest (1.0, shared.clock.rate);
     int k = spanNewest;
     for (int left = spanCount; left > 1 && spans[(size_t) k].from > sample; --left)
         k = (k - 1 + (int) spans.size()) % (int) spans.size();
@@ -609,7 +610,7 @@ void TrackSource::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
 
     // What comes in live: kept when monitoring, recorded when armed.
     if (n <= live.getNumSamples())
-        for (int c = 0; c < 2; ++c) live.copyFrom (c, 0, audio.getReadPointer (jmin (c, audio.getNumChannels() - 1)), n);
+        for (int c = 0; c < 2; ++c) live.copyFrom (c, 0, audio.getReadPointer (kf::smallest (c, audio.getNumChannels() - 1)), n);
 
     if (keeping && history.getNumSamples() > 0)
     {
@@ -740,7 +741,7 @@ bool TrackSource::glide (TimedPlugin* host, juce::AudioProcessorParameter& p, fl
     const float from = p.getValue();
     for (int start = 0; start < n;)
     {
-        int end = jmin (n, start + TimedPlugin::rampPiece);
+        int end = kf::smallest (n, start + TimedPlugin::rampPiece);
         for (int i = start + 1; i < end; ++i) if (host->breaks[(size_t) i] != 0) { end = i; break; }
         curve.values[(size_t) start] = end == n ? to : from + (to - from) * (float) end / (float) n;
         start = end;

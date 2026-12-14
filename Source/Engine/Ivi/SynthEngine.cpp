@@ -1,6 +1,7 @@
 // Kalibre's own copy of Instant Virtual Instrument's engine (stage 6, 0199
 // layer 4): the original's Core/SynthEngine.cpp (KallumS/Instant-Virtual-Instrument),
 // on Kalibre's own parts (IviKf.h). Change it as the original changes.
+#include "Maths.h"
 #include "SynthEngine.h"
 #include <algorithm>
 #include <cstring>
@@ -44,7 +45,7 @@ void SynthEngine::collectGarbage()
 
 void SynthEngine::setArticulation (int index) noexcept
 {
-    articulation = jlimit (0, kNumArticulations - 1, index);
+    articulation = kf::limit (0, kNumArticulations - 1, index);
     articulationAtomic.store (articulation);
 }
 
@@ -106,7 +107,7 @@ int SynthEngine::nextRoundRobin (int note, int layer) noexcept
 
 ResynthVoice* SynthEngine::allocateVoice() noexcept
 {
-    const int limit = jlimit (1, kMaxVoices / 2, settings.polyphony);
+    const int limit = kf::limit (1, kMaxVoices / 2, settings.polyphony);
 
     int playing = 0;
     for (auto& v : voices)
@@ -305,8 +306,8 @@ void SynthEngine::publishActivity() noexcept
         ++count;
         if (! v.isKilling() && (newest == nullptr || v.getAge() > newest->getAge()))
             newest = &v;
-        const int n = jlimit (0, 127, v.getNote());
-        masks[n] |= (uint16_t) (1u << jlimit (0, 15, v.getLayer()));
+        const int n = kf::limit (0, 127, v.getNote());
+        masks[n] |= (uint16_t) (1u << kf::limit (0, 15, v.getLayer()));
         rrs[n] = (uint8_t) v.getRoundRobin();
     }
     for (int n = 0; n < 128; ++n)

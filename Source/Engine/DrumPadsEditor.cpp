@@ -1,6 +1,7 @@
 // Drum Pads' window (decision 0128): sixteen of its 128 pads, four rows of
 // four with the lowest note at the bottom left; beside them a map of all 128
 // to move through them; the chosen pad's controls; its plug-in beside those.
+#include "Maths.h"
 #include "DrumPadsDevice.h"
 
 #include "Editors.h"
@@ -31,7 +32,7 @@ String noteText (int pad) { return String (drumpads::noteName (pad)) + "  (" + S
 String volumeText (double db) { return db <= -35.95 ? String ("-36 dB") : (db > 0 ? "+" : "") + String (db, 1) + " dB"; }
 String panText (double pan)
 {
-    const int v = roundToInt (pan * 100.0);
+    const int v = kf::roundToInt (pan * 100.0);
     return v == 0 ? String ("Centre") : (v < 0 ? "Left " : "Right ") + String (std::abs (v));
 }
 
@@ -157,7 +158,7 @@ public:
     // What every pad's controls do, here and in its tile.
     void select (int pad)
     {
-        proc.selected = jlimit (0, drumpads::padCount - 1, pad);
+        proc.selected = kf::limit (0, drumpads::padCount - 1, pad);
         update();
         showPlugin();
     }
@@ -314,7 +315,7 @@ public:
         auto k = proc.kit();
         std::vector<int> shown;
         for (int s = 0; s < drumpads::shown; ++s) shown.push_back (k.view + s);
-        const auto chosen = drumpads::randomSamples (k, shown, *index, (unsigned) Random::getSystemRandom().nextInt (1 << 30) + 1u);
+        const auto chosen = drumpads::randomSamples (k, shown, *index, (unsigned) kf::Random::system().nextInt (1 << 30) + 1u);
         int filled = 0, synths = 0;
         for (size_t i = 0; i < shown.size() && i < chosen.size(); ++i)
         {
@@ -451,8 +452,8 @@ public:
         r.removeFromLeft (10);
         // As tall as four fit, down to 36 points: in a short zone the bottom
         // row (the kick, the snare) was cut off (the UAT, 0133).
-        const int tileH = jmax (theme::px (36), (r.getHeight() - 3 * gap) / 4);
-        const int tileW = jlimit (theme::px (120), theme::px (170), tileH * 2 + theme::px (20));
+        const int tileH = kf::largest (theme::px (36), (r.getHeight() - 3 * gap) / 4);
+        const int tileW = kf::limit (theme::px (120), theme::px (170), tileH * 2 + theme::px (20));
         auto grid = r.removeFromLeft (4 * tileW + 3 * gap);
         for (int s = 0; s < drumpads::shown; ++s)
         {
@@ -684,7 +685,7 @@ void Overview::paint (kf::draw::Canvas& canvas)
 void Overview::moveTo (float y)
 {
     const int rows = drumpads::padCount / drumpads::perRow;
-    const int row = jlimit (0, rows - 1, rows - 1 - (int) (y / jmax (1.0f, rowHeight())));   // from the bottom
+    const int row = kf::limit (0, rows - 1, rows - 1 - (int) (y / kf::largest (1.0f, rowHeight())));   // from the bottom
     ed.setView ((row - 1) * drumpads::perRow);   // the row clicked second from the bottom of the four shown
 }
 

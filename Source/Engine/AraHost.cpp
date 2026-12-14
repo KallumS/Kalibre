@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "AraHost.h"
 #include "AudioFiles.h"
 #include "Base64.h"
@@ -69,7 +70,7 @@ void AraLayout::write (OutputStream& o) const
 AraLayout AraLayout::read (InputStream& in)
 {
     AraLayout l;
-    const auto count = [&in] { return jlimit (0, 1 << 20, in.readInt()); };
+    const auto count = [&in] { return kf::limit (0, 1 << 20, in.readInt()); };
     for (int i = count(); --i >= 0 && ! in.isExhausted();) { Tempo t; t.seconds = in.readDouble(); t.quarters = in.readDouble(); l.tempos.push_back (t); }
     for (int i = count(); --i >= 0 && ! in.isExhausted();) { Bar b; b.numerator = in.readInt(); b.denominator = in.readInt(); b.quarters = in.readDouble(); l.bars.push_back (b); }
     l.trackName = in.readString().toStdString();
@@ -141,7 +142,7 @@ std::shared_ptr<const ARA::ARAFactory> sharedFactory (const ARA::ARAFactory* f)
     static ARA::ARAAssertFunction assertFunction = [] (ARA::ARAAssertCategory, const void*, const char*) {};
     ARA::ARAInterfaceConfiguration config {};
     config.structSize = ARA::kARAInterfaceConfigurationMinSize;
-    config.desiredApiGeneration = jmin (f->highestSupportedApiGeneration, (ARA::ARAAPIGeneration) ARA::kARAAPIGeneration_2_X_Draft);
+    config.desiredApiGeneration = kf::smallest (f->highestSupportedApiGeneration, (ARA::ARAAPIGeneration) ARA::kARAAPIGeneration_2_X_Draft);
     config.assertFunctionAddress = &assertFunction;
     f->initializeARAWithConfiguration (&config);
     std::shared_ptr<const ARA::ARAFactory> made (f, [] (const ARA::ARAFactory* g) { g->uninitializeARA(); });

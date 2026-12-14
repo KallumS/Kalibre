@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "McpServer.h"
 #include "Folders.h"
 #include "AgentTools.h"
@@ -127,7 +128,7 @@ void McpServer::answer (StreamingSocket& s)
     if (! localOrigin (header (head, "Origin"))) { writeAll (s, response (403, "Forbidden", "")); return; }
     if (path != "/mcp" && path != "/") { writeAll (s, response (404, "Not Found", "")); return; }
     if (method != "POST") { writeAll (s, response (405, "Method Not Allowed", "")); return; }
-    const auto length = (size_t) jmax (0, header (head, "Content-Length").getIntValue());
+    const auto length = (size_t) kf::largest (0, header (head, "Content-Length").getIntValue());
     const size_t bodyStart = headEnd + 4;
     if (! readSome (s, in, [&] { return in.size() >= bodyStart + length; })) return;
     const auto reply = onMessageThread (in.substr (bodyStart, length));
@@ -152,7 +153,7 @@ std::string McpServer::onMessageThread (const std::string& body)
     // is told, and what it asked may still happen (the UAT: one request waited
     // for ever, every later one behind it, decision 0133).
     const auto until = Time::getMillisecondCounterHiRes() + answerWithinSeconds * 1000.0;
-    while (! job->done.wait (jmax (1, jmin (200, (int) (answerWithinSeconds * 1000.0)))))
+    while (! job->done.wait (kf::largest (1, kf::smallest (200, (int) (answerWithinSeconds * 1000.0)))))
     {
         if (threadShouldExit()) return mcp::errorReply (nullptr, -32000, "Kalibre is closing.").dump();
         if (Time::getMillisecondCounterHiRes() > until)

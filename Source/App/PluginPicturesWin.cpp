@@ -2,6 +2,7 @@
 // window asked to draw itself, child windows and DirectX included
 // (PrintWindow, PW_RENDERFULLCONTENT), or the screen where it's shown.
 
+#include "Maths.h"
 #include "PluginPictures.h"
 
 #include <windows.h>
@@ -80,7 +81,7 @@ juce::Image grabNative (juce::Component& c)
     // Where `c` is in the window, in the window's own pixels.
     const double ratio = top.getWidth() > 0 ? (double) (client.right - client.left) / (double) top.getWidth() : 1.0;
     const auto a = top.getLocalArea (&c, c.getLocalBounds());
-    const juce::Rectangle<int> area (juce::roundToInt (a.getX() * ratio), juce::roundToInt (a.getY() * ratio), juce::roundToInt (a.getWidth() * ratio), juce::roundToInt (a.getHeight() * ratio));
+    const juce::Rectangle<int> area (kf::roundToInt (a.getX() * ratio), kf::roundToInt (a.getY() * ratio), kf::roundToInt (a.getWidth() * ratio), kf::roundToInt (a.getHeight() * ratio));
     auto img = capture (hwnd, area, false);
     if (img.isNull() || looksBlank (img)) img = capture (hwnd, area, true);   // the window is in front of everything
     return img;

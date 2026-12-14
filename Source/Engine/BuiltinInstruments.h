@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include "Maths.h"
 #include "Parameter.h"
 #include "Processor.h"
 #include "Model.h"
@@ -104,7 +105,7 @@ private:
         juce::ADSR amp, filter;
         float ic1 = 0, ic2 = 0, ic1r = 0, ic2r = 0;   // the filter's state, left and right
         juce::uint32 age = 0;
-        juce::Random noise;
+        kf::Random noise;
     };
     std::array<Voice, 16> voices;
     double rate = 48000;
@@ -171,7 +172,7 @@ public:
     enum P { Root, Tune, Start, End, Loop, LoopStart, Cutoff, Resonance, VelSense, A, D, S, R, Volume,
              Mode, Speed, Sensitivity, GrainSize, Density, Spray, Position, Count };
     enum class PlayMode { Keys, Slices, Granular };
-    PlayMode mode() const { return (PlayMode) juce::jlimit (0, 2, juce::roundToInt (value (Mode))); }
+    PlayMode mode() const { return (PlayMode) kf::limit (0, 2, kf::roundToInt (value (Mode))); }
 
     // Where the slices start at the sensitivity chosen, in samples of the
     // sample (the first is Start). Not for the audio thread: it allocates.
@@ -216,7 +217,7 @@ private:
         double head = 0, untilGrain = 0;       // Granular: where it's reading, the next grain
         bool released = false;
         std::array<Grain, 24> grains;
-        juce::Random random;
+        kf::Random random;
         juce::ADSR env;
         float ic1 = 0, ic2 = 0, ic1r = 0, ic2r = 0;
     };

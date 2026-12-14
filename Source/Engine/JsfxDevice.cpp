@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "JsfxDevice.h"
 #include "OwnProcessor.h"
 #include "Messages.h"
@@ -122,11 +123,11 @@ public:
 
     double toYsfx (double norm) const
     {
-        double v = ysfx_normalized_to_ysfx_value (jlimit (0.0, 1.0, norm), &curve);
+        double v = ysfx_normalized_to_ysfx_value (kf::limit (0.0, 1.0, norm), &curve);
         if (curve.inc > 0) v = curve.min + std::round ((v - curve.min) / curve.inc) * curve.inc;
-        return jlimit (jmin (curve.min, curve.max), jmax (curve.min, curve.max), v);
+        return kf::limit (kf::smallest (curve.min, curve.max), kf::largest (curve.min, curve.max), v);
     }
-    double fromYsfx (double v) const { return jlimit (0.0, 1.0, (double) ysfx_ysfx_value_to_normalized (v, &curve)); }
+    double fromYsfx (double v) const { return kf::limit (0.0, 1.0, (double) ysfx_ysfx_value_to_normalized (v, &curve)); }
 
     float getValue() const override { return (float) fromYsfx (value.load()); }
     void setValue (float v) override;
@@ -137,14 +138,14 @@ public:
     int getNumSteps() const override
     {
         if (! names.isEmpty()) return names.size();
-        if (curve.inc > 0) return jmax (2, (int) std::round (std::abs (curve.max - curve.min) / curve.inc) + 1);
+        if (curve.inc > 0) return kf::largest (2, (int) std::round (std::abs (curve.max - curve.min) / curve.inc) + 1);
         return defaultNumSteps();
     }
     kf::String getText (float norm, int maxLen) const override
     {
         const double v = toYsfx (norm);
         String s;
-        if (! names.isEmpty()) s = names[jlimit (0, names.size() - 1, (int) std::lround (v))];
+        if (! names.isEmpty()) s = names[kf::limit (0, names.size() - 1, (int) std::lround (v))];
         else s = ui::number (v, curve.inc >= 1 ? 0 : curve.inc >= 0.1 ? 1 : 2);
         return own (maxLen > 0 ? s.substring (0, maxLen) : s);
     }
@@ -307,7 +308,7 @@ public:
         running = nullptr;
         // What it sends goes on: Midi Evolver's notes to the instrument after it.
         ysfx_midi_event_t out;
-        while (ysfx_receive_midi (fx, &out)) midi.addEvent (out.data, (int) out.size, (int) jmin<uint32_t> (out.offset, (uint32_t) jmax (0, buffer.getNumSamples() - 1)));
+        while (ysfx_receive_midi (fx, &out)) midi.addEvent (out.data, (int) out.size, (int) kf::smallest<uint32_t> (out.offset, (uint32_t) kf::largest (0, buffer.getNumSamples() - 1)));
         for (uint8_t g = 0; g < ysfx_max_slider_groups; ++g)
             scriptChanged[g].fetch_or (ysfx_fetch_slider_automations (fx, g) | ysfx_fetch_slider_changes (fx, g));
     }
@@ -567,7 +568,7 @@ public:
     {
         if (rows.isEmpty()) return 0;
         const int strip = theme::px (28);
-        return open ? strip + jmin (rows.size(), mostRows) * rowHeight() + theme::px (8) : strip;
+        return open ? strip + kf::smallest (rows.size(), mostRows) * rowHeight() + theme::px (8) : strip;
     }
 
     void paint (kf::draw::Canvas& canvas) override { Pen g (canvas); g.fillAll (theme::sunken); }
@@ -578,14 +579,14 @@ public:
         fold.setBounds (strip.withSizeKeepingCentre (fold.idealWidth(), theme::px (22)).withX (strip.getX()));
         viewport.setBounds (r.withTrimmedBottom (theme::px (4)));
         const int w = viewport.getWidth() - (rows.size() > mostRows ? viewport.getScrollBarThickness() : 0);
-        content.setSize (jmax (0, w), rows.size() * rowHeight());
+        content.setSize (kf::largest (0, w), rows.size() * rowHeight());
         auto c = uikf::area (content);
-        const int nameWidth = jmin (theme::px (170), c.getWidth() / 3);
+        const int nameWidth = kf::smallest (theme::px (170), c.getWidth() / 3);
         for (auto* row : rows)
         {
             auto line = c.removeFromTop (rowHeight());
             row->name.setBounds (line.removeFromLeft (nameWidth));
-            if (row->list) row->list->setBounds (line.withSizeKeepingCentre (jmin (line.getWidth(), theme::px (220)), theme::px (22)).withX (line.getX()));
+            if (row->list) row->list->setBounds (line.withSizeKeepingCentre (kf::smallest (line.getWidth(), theme::px (220)), theme::px (22)).withX (line.getX()));
             if (row->knob) row->knob->setBounds (line);
         }
     }
@@ -637,8 +638,8 @@ class ThemedGraphicsView : public YsfxGraphicsView
 public:
     void paint (Graphics& g) override
     {
-        const float scale = jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
-        const int w = jmax (1, roundToInt ((float) getWidth() * scale)), h = jmax (1, roundToInt ((float) getHeight() * scale));
+        const float scale = kf::largest (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+        const int w = kf::largest (1, kf::roundToInt ((float) getWidth() * scale)), h = kf::largest (1, kf::roundToInt ((float) getHeight() * scale));
         if (! picture.isValid() || picture.getWidth() != w || picture.getHeight() != h)
             picture = Image (Image::ARGB, w, h, true, SoftwareImageType());
         else
@@ -707,8 +708,8 @@ public:
             addAndMakeVisible (message.onScreen());
         }
         const int top = panelHeight();
-        const int w = p.editorWidth > 0 ? p.editorWidth : (int) jmax<uint32_t> (dim[0], (uint32_t) s.minWidth);
-        drawingHeight = p.editorHeight > 0 ? p.editorHeight : (int) jmax<uint32_t> (dim[1], (uint32_t) s.minHeight);
+        const int w = p.editorWidth > 0 ? p.editorWidth : (int) kf::largest<uint32_t> (dim[0], (uint32_t) s.minWidth);
+        drawingHeight = p.editorHeight > 0 ? p.editorHeight : (int) kf::largest<uint32_t> (dim[1], (uint32_t) s.minHeight);
         const int h = drawingHeight + top;
         setResizable (true, false);
         setResizeLimits (s.minWidth, s.minHeight + top, 4096, 4096);
@@ -751,7 +752,7 @@ int exportBuffer (void* fx, const double* interleaved, long long frames, int cha
         for (auto* p : live) if (p->effect() == fx) owner = p;
     }
     if (! owner || frames <= 0 || channels <= 0) return 0;
-    auto buffer = std::make_shared<AudioBuffer<float>> (jmin (channels, 2), (int) frames);
+    auto buffer = std::make_shared<AudioBuffer<float>> (kf::smallest (channels, 2), (int) frames);
     for (int c = 0; c < buffer->getNumChannels(); ++c)
         for (int i = 0; i < (int) frames; ++i)
             buffer->setSample (c, i, (float) interleaved[(size_t) i * (size_t) channels + (size_t) c]);
@@ -791,7 +792,7 @@ const bool placementHooked = (kalibre_get_host_placement = &placementOf, true);
 
 void setJsfxPlacement (AudioPluginInstance& p, int track, int chain)
 {
-    ignoreUnused (placementHooked);
+    kf::ignoreUnused (placementHooked);
     if (auto* j = kfOf<JsfxProcessor> (&p))
     {
         j->placeTrack = track;

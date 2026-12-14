@@ -1,6 +1,7 @@
 // The piano roll's tools (decision 0092): what a left click in the notes does
 // when a tool other than Select is chosen from the toolbox (Control-right-click).
 // With Select, the piano roll's own rules (decision 0009) are unchanged.
+#include "Maths.h"
 #include "PianoRoll.h"
 #include "ToolPicker.h"
 #include "OrchestraDialogs.h"
@@ -143,7 +144,7 @@ bool PianoRoll::toolDown (const uikf::Event& e)
         {
             if (d.mode == tools::zoommode::Vertically)
             {
-                rowHeight = jlimit (6.0f, 28.0f, rowHeight + (d.option ? -2.0f : 2.0f));
+                rowHeight = kf::limit (6.0f, 28.0f, rowHeight + (d.option ? -2.0f : 2.0f));
                 repaint();
                 return true;
             }
@@ -246,7 +247,7 @@ void PianoRoll::runDragTo (const uikf::Event& e)
     {
         // From where the drag began to here; drawn leftwards, the left end is still its start.
         r = Run();
-        r.scale = runs::allScales[jlimit (0, 6, d.mode)];
+        r.scale = runs::allScales[kf::limit (0, 6, d.mode)];
         const bool left = at < d.downTick;
         r.start = left ? at : d.downTick;
         r.length = std::max (shortest, std::abs (at - d.downTick));
@@ -259,7 +260,7 @@ void PianoRoll::runDragTo (const uikf::Event& e)
         const Tick end = d.runBefore.start + d.runBefore.length;
         if (d.runPart == RunStart)
         {
-            r.start = jlimit<Tick> (0, end - shortest, at);
+            r.start = kf::limit<Tick> (0, end - shortest, at);
             r.length = end - r.start;
             r.from = pitch;
         }
@@ -273,9 +274,9 @@ void PianoRoll::runDragTo (const uikf::Event& e)
             // The whole run, by whole grid steps and rows.
             Tick dt = relAt ((float) e.x) - relAt ((float) d.down.x);
             if (c.snap && ! free && c.grid > 0) dt = (Tick) std::llround ((double) dt / (double) c.grid) * c.grid;
-            const int dp = roundToInt ((float) (d.down.y - e.y) / rowHeight);
+            const int dp = kf::roundToInt ((float) (d.down.y - e.y) / rowHeight);
             r.start = std::max<Tick> (0, d.runBefore.start + dt);
-            const int shift = jlimit (-std::min (r.from, r.to), 127 - std::max (r.from, r.to), dp);
+            const int shift = kf::limit (-std::min (r.from, r.to), 127 - std::max (r.from, r.to), dp);
             r.from += shift;
             r.to += shift;
         }
@@ -304,7 +305,7 @@ void PianoRoll::toolDragTo (const uikf::Event& e)
         {
             // Every point along the way, so a quick drag misses nothing.
             const auto to = e.getPosition();
-            const int steps = jmax (1, roundToInt (prev.getDistanceFrom (to) / 3.0f));
+            const int steps = kf::largest (1, kf::roundToInt (prev.getDistanceFrom (to) / 3.0f));
             for (int i = 1; i <= steps; ++i)
             {
                 const auto p = prev + (to - prev) * i / steps;
@@ -343,7 +344,7 @@ void PianoRoll::toolDragTo (const uikf::Event& e)
             break;
         case Tool::Hand:
             timeline.startTick = std::max (0.0, d.startTick0 - (double) (e.x - d.down.x) / timeline.pixelsPerTick);
-            scrollPitch = jlimit ((float) noteArea().getHeight() / rowHeight, 127.0f, d.scrollPitch0 + (float) (e.y - d.down.y) / rowHeight);
+            scrollPitch = kf::limit ((float) noteArea().getHeight() / rowHeight, 127.0f, d.scrollPitch0 + (float) (e.y - d.down.y) / rowHeight);
             repaint();
             break;
         case Tool::Select:
@@ -397,11 +398,11 @@ void PianoRoll::toolUp (const uikf::Event& e)
             {
                 const auto area = noteArea();
                 const Tick a = relAt ((float) std::min (d.down.x, e.x)), b = relAt ((float) std::max (d.down.x, e.x));
-                timeline.pixelsPerTick = jlimit (0.0005, 2.0, (double) area.getWidth() / (double) jmax<Tick> (1, b - a));
+                timeline.pixelsPerTick = kf::limit (0.0005, 2.0, (double) area.getWidth() / (double) kf::largest<Tick> (1, b - a));
                 timeline.startTick = std::max (0.0, (double) (a + base()));
                 const int hi = pitchAt ((float) std::min (d.down.y, e.y)), lo = pitchAt ((float) std::max (d.down.y, e.y));
-                rowHeight = jlimit (6.0f, 28.0f, (float) area.getHeight() / (float) jmax (1, hi - lo + 1));
-                scrollPitch = jlimit ((float) area.getHeight() / rowHeight, 127.0f, (float) hi + 1.0f);
+                rowHeight = kf::limit (6.0f, 28.0f, (float) area.getHeight() / (float) kf::largest (1, hi - lo + 1));
+                scrollPitch = kf::limit ((float) area.getHeight() / rowHeight, 127.0f, (float) hi + 1.0f);
             }
             else if (! d.moved) timeline.zoomAround ((float) (e.x - keyboardWidth()), d.option ? 0.5 : 2.0);
             break;
@@ -559,7 +560,7 @@ void PianoRoll::paintTool (Pen& g)
     g.reduceClipRegion (area);
     g.setColour (theme::accent);
     for (auto& n : d.adding)
-        g.fillRoundedRectangle (Rectangle<float> (xOf (n.start), yOf (n.pitch) + 1.0f, jmax (3.0f, xOf (n.end()) - xOf (n.start) - 1.0f), rowHeight - 2.0f), 2.0f);
+        g.fillRoundedRectangle (Rectangle<float> (xOf (n.start), yOf (n.pitch) + 1.0f, kf::largest (3.0f, xOf (n.end()) - xOf (n.start) - 1.0f), rowHeight - 2.0f), 2.0f);
     if (d.tool == Tool::Zoom && d.mode == tools::zoommode::DraggedArea && d.moved)
     {
         const auto box = Rectangle<int> (d.down, d.at).toFloat();

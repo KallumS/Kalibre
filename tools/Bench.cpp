@@ -13,6 +13,7 @@
 // It touches none of the musician's files: Kalibre's folders are moved to a
 // scratch folder first (kf::folders, 0191) and that folder is deleted after.
 
+#include "Maths.h"
 #include "UiJuce.h"
 #include "Folders.h"
 #include "MessageLoop.h"
@@ -776,7 +777,7 @@ void uiTimes (Results& r, const Project& song, int times)
     {
         Graphics g (frame);
         g.fillAll (Colour (0xff111419));
-        Random rnd (7);
+        kf::Random rnd (7);
         for (int i = 0; i < 400; ++i)
         {
             g.setColour (Colour (0xff8b929d).interpolatedWith (Colour (0xffDDE1E7), rnd.nextFloat()));

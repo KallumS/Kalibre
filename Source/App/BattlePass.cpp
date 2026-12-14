@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "BattlePass.h"
 #include "SettingsWindow.h"
 #include "OwnTypes.h"
@@ -496,8 +497,8 @@ void BattlePass::show()
         // A window of Kalibre's own (0197 layer 7), the script's view in it. ⌘W
         // closes it; Esc is the game's (it skips a celebration, and never closes the window).
         auto* s = tool->session();
-        const int minW = jmax (320, s && s->minWidth() > 0 ? (int) s->minWidth() : 0);
-        const int minH = jmax (240, s && s->minHeight() > 0 ? (int) s->minHeight() : 0);
+        const int minW = kf::largest (320, s && s->minWidth() > 0 ? (int) s->minWidth() : 0);
+        const int minH = kf::largest (240, s && s->minHeight() > 0 ? (int) s->minHeight() : 0);
         shownIn = std::make_unique<SettingsWindow> ("DAW Battle Pass", tool->createView(),
                                                     tool->editorWidth > 0 ? tool->editorWidth : 920,
                                                     tool->editorHeight > 0 ? tool->editorHeight : 780, minW, minH);
@@ -525,7 +526,7 @@ void BattlePass::frameNow()
 {
     // At the screen's density, as its window draws: its fonts are made once, not again on opening.
     float scale = 1.0f;
-    if (auto* d = Desktop::getInstance().getDisplays().getPrimaryDisplay()) scale = jmax (1.0f, (float) d->scale);
+    if (auto* d = Desktop::getInstance().getDisplays().getPrimaryDisplay()) scale = kf::largest (1.0f, (float) d->scale);
     if (auto* s = tool->session())
         s->frame ((float) (tool->editorWidth > 0 ? tool->editorWidth : 920), (float) (tool->editorHeight > 0 ? tool->editorHeight : 780), scale);
 }

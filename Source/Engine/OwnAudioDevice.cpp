@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "OwnAudioDevice.h"
 #include "Messages.h"
 #include <initializer_list>
@@ -92,7 +93,7 @@ public:
     int getDefaultBufferSize() override
     {
         const auto sizes = getAvailableBufferSizes();
-        return sizes.isEmpty() ? 512 : jlimit (sizes.getFirst(), sizes.getLast(), 512);
+        return sizes.isEmpty() ? 512 : kf::limit (sizes.getFirst(), sizes.getLast(), 512);
     }
     // As JUCE's: a device made for outputs only shows no inputs, and the other way round.
     bool withOutputs = true, withInputs = true;
@@ -307,7 +308,7 @@ StringArray toStrings (const std::vector<std::string>& v)
 int channelsToOpen (BigInteger chosen, int least, int most)
 {
     if (chosen.getHighestBit() >= 0) for (int i = 0; chosen.countNumberOfSetBits() < least; ++i) chosen.setBit (i);
-    return jmax (least, jmin (most, chosen.getHighestBit() + 1));
+    return kf::largest (least, kf::smallest (most, chosen.getHighestBit() + 1));
 }
 
 //==============================================================================
@@ -342,8 +343,8 @@ public:
         if (ins.getHighestBit() >= 0) for (int i = 0; i < numIns; ++i) if (ins[i]) { activeIns.push_back (i); activeInChans.setBit (i); }
         if (outs.getHighestBit() >= 0) for (int i = 0; i < numOuts; ++i) if (outs[i]) { activeOuts.push_back (i); activeOutChans.setBit (i); }
         const auto error = stream.open (inputId.toStdString(), outputId.toStdString(),
-                                        jlimit ((int) props.minIns, (int) props.maxIns, activeInChans.getHighestBit() + 1),
-                                        jlimit ((int) props.minOuts, (int) props.maxOuts, activeOutChans.getHighestBit() + 1),
+                                        kf::limit ((int) props.minIns, (int) props.maxIns, activeInChans.getHighestBit() + 1),
+                                        kf::limit ((int) props.minOuts, (int) props.maxOuts, activeOutChans.getHighestBit() + 1),
                                         activeIns, activeOuts, rate, bufferSize);
         lastError = String::fromUTF8 (error.c_str());
         return lastError;
@@ -406,7 +407,7 @@ public:
         scanned = true;
     }
     StringArray getDeviceNames (bool wantInputs) const override { return wantInputs ? inNames : outNames; }
-    int getDefaultDeviceIndex (bool forInput) const override { return jmax (0, (forInput ? inIds : outIds).indexOf ("default")); }
+    int getDefaultDeviceIndex (bool forInput) const override { return kf::largest (0, (forInput ? inIds : outIds).indexOf ("default")); }
     bool hasSeparateInputsAndOutputs() const override { return true; }
     int getIndexOfDevice (AudioIODevice* device, bool asInput) const override
     {
@@ -733,7 +734,7 @@ void simulateRateChange (AudioIODevice& d)
    #if JUCE_MAC
     if (auto* own = dynamic_cast<Device*> (&d)) own->raw().simulate (ca::Stream::Event::rateChanged);
    #else
-    juce::ignoreUnused (d);
+    kf::ignoreUnused (d);
    #endif
 }
 

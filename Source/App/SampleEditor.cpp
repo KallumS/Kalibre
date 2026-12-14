@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "SampleEditor.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
@@ -108,31 +109,31 @@ int SampleEditor::sampleAt (float x) const
 {
     const auto a = waveArea();
     const int n = audio.getNumSamples();
-    return jlimit (0, n, (int) ((x - (float) a.getX()) / (float) jmax (1, a.getWidth()) * (float) n));
+    return kf::limit (0, n, (int) ((x - (float) a.getX()) / (float) kf::largest (1, a.getWidth()) * (float) n));
 }
 
 float SampleEditor::xOf (int sample) const
 {
     const auto a = waveArea();
-    return (float) a.getX() + (float) sample / (float) jmax (1, audio.getNumSamples()) * (float) a.getWidth();
+    return (float) a.getX() + (float) sample / (float) kf::largest (1, audio.getNumSamples()) * (float) a.getWidth();
 }
 
 void SampleEditor::makePeaks()
 {
     const int w = waveArea().getWidth();
     peaksWidth = w;
-    peaks.assign ((size_t) jmax (0, w) * 2, 0.0f);
+    peaks.assign ((size_t) kf::largest (0, w) * 2, 0.0f);
     const int n = audio.getNumSamples();
     if (n == 0 || w <= 0) return;
     for (int x = 0; x < w; ++x)
     {
-        const int a = (int) ((int64) x * n / w), b = jmax (a + 1, (int) ((int64) (x + 1) * n / w));
+        const int a = (int) ((int64) x * n / w), b = kf::largest (a + 1, (int) ((int64) (x + 1) * n / w));
         float lo = 0, hi = 0;
         for (int ch = 0; ch < audio.getNumChannels(); ++ch)
         {
-            auto r = audio.findMinMax (ch, a, jmin (b, n) - a);
-            lo = jmin (lo, r.getStart());
-            hi = jmax (hi, r.getEnd());
+            auto r = audio.findMinMax (ch, a, kf::smallest (b, n) - a);
+            lo = kf::smallest (lo, r.getStart());
+            hi = kf::largest (hi, r.getEnd());
         }
         peaks[(size_t) x * 2] = lo;
         peaks[(size_t) x * 2 + 1] = hi;
@@ -144,7 +145,7 @@ void SampleEditor::makeSpectrogram()
     const int n = audio.getNumSamples();
     if (n < 2048) { spectrogram = {}; return; }
     const int size = 2048;
-    const int columns = jlimit (64, 1600, n / 512);
+    const int columns = kf::limit (64, 1600, n / 512);
     const int rows = 256;
     auto picture = kf::draw::Picture::make (columns, rows);
     std::vector<float> mono ((size_t) size);
@@ -152,7 +153,7 @@ void SampleEditor::makeSpectrogram()
     const double top = rate / 2, bottom = 30.0;
     for (int x = 0; x < columns; ++x)
     {
-        const int start = jlimit (0, n - size, (int) ((int64) x * (n - size) / jmax (1, columns - 1)));
+        const int start = kf::limit (0, n - size, (int) ((int64) x * (n - size) / kf::largest (1, columns - 1)));
         for (int i = 0; i < size; ++i)
         {
             float v = 0;
@@ -163,8 +164,8 @@ void SampleEditor::makeSpectrogram()
         for (int y = 0; y < rows; ++y)
         {
             const double hz = bottom * std::pow (top / bottom, (double) (rows - 1 - y) / (rows - 1));
-            const int bin = jlimit (0, (int) db.size() - 1, (int) (hz / rate * size));
-            const float level = jlimit (0.0f, 1.0f, (db[(size_t) bin] + 96.0f) / 96.0f);
+            const int bin = kf::limit (0, (int) db.size() - 1, (int) (hz / rate * size));
+            const float level = kf::limit (0.0f, 1.0f, (db[(size_t) bin] + 96.0f) / 96.0f);
             // From the ground to the controls' grey: brightness is loudness (never the accent).
             picture->pixels[(size_t) y * (size_t) columns + (size_t) x] = theme::roll.interpolatedWith (theme::playhead, level * level).withAlpha ((uint8) 255).getARGB();
         }
@@ -179,7 +180,7 @@ std::pair<int, int> SampleEditor::range() const
     {
         const int a = (int) (cl->audio.sourceStart * rate);
         const int b = cl->audio.sourceLength > 0 ? (int) ((cl->audio.sourceStart + cl->audio.sourceLength) * rate) : audio.getNumSamples();
-        return { jlimit (0, audio.getNumSamples(), a), jlimit (0, audio.getNumSamples(), b) };
+        return { kf::limit (0, audio.getNumSamples(), a), kf::limit (0, audio.getNumSamples(), b) };
     }
     return { 0, audio.getNumSamples() };
 }
@@ -233,7 +234,7 @@ void SampleEditor::paint (kf::draw::Canvas& canvas)
     // The chosen range, in the accent's outline.
     if (selStart >= 0 && selEnd > selStart)
     {
-        const Rectangle<float> r (xOf (selStart), (float) area.getY(), jmax (1.0f, xOf (selEnd) - xOf (selStart)), (float) area.getHeight());
+        const Rectangle<float> r (xOf (selStart), (float) area.getY(), kf::largest (1.0f, xOf (selEnd) - xOf (selStart)), (float) area.getHeight());
         g.setColour (theme::accent.withAlpha (0.18f));
         g.fillRect (r);
         g.setColour (theme::accent);
@@ -283,8 +284,8 @@ void SampleEditor::mouseDrag (const kf::ui::Mouse& m)
                                                 at, (int) (rate * 0.01));
     };
     const int s = onZero (sampleAt ((float) e.x)), from = onZero (dragFrom);
-    selStart = jmin (from, s);
-    selEnd = jmax (from, s);
+    selStart = kf::smallest (from, s);
+    selEnd = kf::largest (from, s);
     repaint();
 }
 

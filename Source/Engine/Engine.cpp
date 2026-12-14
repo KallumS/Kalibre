@@ -1,3 +1,4 @@
+#include "Maths.h"
 #include "Engine.h"
 #include "Base64.h"
 #include "Messages.h"
@@ -211,7 +212,7 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* ins, int numI
     const int quantum = map ? map->meterAt (map->tickAt (p)).numerator * 4 / map->meterAt (map->tickAt (p)).denominator : 4;
     if (c.playing && waitingForLink.load() && map)
     {
-        if (syncDevices.holdStartForLink (*map, jmax (1, quantum))) c.playing = false;
+        if (syncDevices.holdStartForLink (*map, kf::largest (1, quantum))) c.playing = false;
         else waitingForLink = false;
     }
     c.recording = recording.load();
@@ -231,7 +232,7 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* ins, int numI
         // wraps on the next block's first sample.
         if (loopOn.load() && le > ls && p < le + 0.5 / rate && next > le)
         {
-            const int w = jmax (0, (int) std::ceil ((le - p) * rate - 1.0e-6));
+            const int w = kf::largest (0, (int) std::ceil ((le - p) * rate - 1.0e-6));
             if (w < n)
             {
                 c.wrapAt = w;
@@ -267,7 +268,7 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* ins, int numI
     hw.numOutputs = numOuts;
     hw.samples = n;
     hw.live = true;
-    if (hw.sends.getNumChannels() < numOuts || hw.sends.getNumSamples() < n) hw.sends.setSize (jmax (numOuts, 2), jmax (n, 4096), false, false, true);
+    if (hw.sends.getNumChannels() < numOuts || hw.sends.getNumSamples() < n) hw.sends.setSize (kf::largest (numOuts, 2), kf::largest (n, 4096), false, false, true);
     hw.sends.clear();
     if (graph.isOwn()) playerOwn.play (ins, numIns, outs, numOuts, n);
     else player.audioDeviceIOCallbackWithContext (ins, numIns, outs, numOuts, n, context);
@@ -279,7 +280,7 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* ins, int numI
         // Sync messages are timed to when this block is heard.
         double latencyMs = 0;
         if (auto* d = deviceManager.getCurrentAudioDevice()) latencyMs = d->getOutputLatencyInSamples() * 1000.0 / rate;
-        syncDevices.block (c, *map, Time::getMillisecondCounterHiRes() + latencyMs, jmax (1, quantum));
+        syncDevices.block (c, *map, Time::getMillisecondCounterHiRes() + latencyMs, kf::largest (1, quantum));
     }
     if (c.playing)
     {
@@ -344,7 +345,7 @@ double Engine::smoothPosition() const
     }
     if (ms <= 0) return pos.load() - graph.getLatencySamples() / rate;
     // Never further than a few blocks on: if the audio stops coming, neither does the playhead.
-    const double since = jlimit (0.0, 0.25, Time::highResolutionTicksToSeconds (Time::getHighResolutionTicks()) - ms / 1000.0);
+    const double since = kf::limit (0.0, 0.25, Time::highResolutionTicksToSeconds (Time::getHighResolutionTicks()) - ms / 1000.0);
     double x = at + since;
     const double le = loopEnd.load(), ls = loopStart.load();
     if (loopOn.load() && le > ls && at < le && x >= le) x = ls + (x - le);
@@ -441,7 +442,7 @@ void Engine::audition (Id track, int pitch, int velocity, double seconds)
     // The track's source passes on whatever arrives at the MIDI input node only
     // for the live track, so an audition goes through the collector to the live one,
     // which the window makes the track being edited.
-    collect (MidiMessage::noteOn (1, pitch, (uint8) jlimit (1, 127, velocity)));
+    collect (MidiMessage::noteOn (1, pitch, (uint8) kf::limit (1, 127, velocity)));
     // The note-off comes later: only if this engine is still there then.
     kf::Timer::callAfterDelay ((int) (seconds * 1000), [this, pitch, life = std::weak_ptr<bool> (aliveToken)]
     {
@@ -531,9 +532,9 @@ void Engine::lineUpAutomation()
         const int base = at (tn.source) + tn.source->getProcessor()->getLatencySamples();
         sourceOut[id] = base;
         if (tn.fader)
-            if (auto* f = kfOf<Fader> (tn.fader->getProcessor())) f->automationDelay = jmax (0, at (tn.fader) - base);
+            if (auto* f = kfOf<Fader> (tn.fader->getProcessor())) f->automationDelay = kf::largest (0, at (tn.fader) - base);
         for (auto& [to, node] : tn.sends)
-            if (auto* g = node ? kfOf<SendGain> (node->getProcessor()) : nullptr) g->automationDelay = jmax (0, at (node) - base);
+            if (auto* g = node ? kfOf<SendGain> (node->getProcessor()) : nullptr) g->automationDelay = kf::largest (0, at (node) - base);
         if (auto* gate = tn.gate ? kfOf<FxGate> (tn.gate->getProcessor()) : nullptr) gate->automationDelay = at (tn.gate);
     }
     for (auto& [id, node] : deviceNodes)
@@ -541,7 +542,7 @@ void Engine::lineUpAutomation()
         {
             const auto t = trackOf.find (id);
             const auto s = t != trackOf.end() ? sourceOut.find (t->second) : sourceOut.end();
-            tp->automationDelay = s != sourceOut.end() ? jmax (0, at (node) - s->second) : 0;
+            tp->automationDelay = s != sourceOut.end() ? kf::largest (0, at (node) - s->second) : 0;
         }
 }
 
@@ -669,7 +670,7 @@ double Engine::trackCpu (Id track) const
 int Engine::dropouts() const
 {
     int xruns = 0;
-    if (auto* d = const_cast<AudioDeviceManager&> (deviceManager).getCurrentAudioDevice()) xruns = jmax (0, d->getXRunCount());
+    if (auto* d = const_cast<AudioDeviceManager&> (deviceManager).getCurrentAudioDevice()) xruns = kf::largest (0, d->getXRunCount());
     return late.load() + xruns - dropoutBase;
 }
 
@@ -1007,7 +1008,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
             if ((armedAudio || monitorIn) && t->input.audioChannel >= 0 && inputs > 0)
                 for (int ch = 0; ch < 2; ++ch)
                 {
-                    const int inCh = jmin (inputs - 1, t->input.audioChannel + (t->input.stereo ? ch : 0));
+                    const int inCh = kf::smallest (inputs - 1, t->input.audioChannel + (t->input.stereo ? ch : 0));
                     graph.addConnection ({ { audioIn->nodeID, inCh }, { src, ch } }, Kind::none);
                 }
             if ((t->id == live || t->armed) && ! t->isCue() && t->kind != TrackKind::Summing) connectMidi (midiIn->nodeID, src);
@@ -1051,7 +1052,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                 if (sc <= 0) continue;
                 const int first = proc->getChannelIndexInProcessBlockBuffer (true, 1, 0);
                 for (int ch = 0; ch < sc; ++ch)
-                    graph.addConnection ({ { from->second.fader->nodeID, jmin (ch, 1) }, { deviceNodes[d.id]->nodeID, first + ch } }, Kind::none);
+                    graph.addConnection ({ { from->second.fader->nodeID, kf::smallest (ch, 1) }, { deviceNodes[d.id]->nodeID, first + ch } }, Kind::none);
                 if (sc == 1)   // a mono sidechain hears both sides
                     graph.addConnection ({ { from->second.fader->nodeID, 1 }, { deviceNodes[d.id]->nodeID, first } }, Kind::none);
             }
@@ -1082,12 +1083,12 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                 // Rendering one track: it alone goes out. The rest are wired as ever, the
                 // master to nowhere, so an offline plan plays only what this track hears:
                 // a folder or return feeding one of its sidechains, and what feeds those.
-                connectChannels (nodes.fader->nodeID, audioOut->nodeID, jmin (busChannels, graph.getTotalNumOutputChannels()));
+                connectChannels (nodes.fader->nodeID, audioOut->nodeID, kf::smallest (busChannels, graph.getTotalNumOutputChannels()));
             }
             else if (toOut)
             {
                 if (only == 0 && ! (t->isCue() && cue == nullptr))
-                    connectChannels (nodes.fader->nodeID, audioOut->nodeID, jmin (busChannels, graph.getTotalNumOutputChannels()));
+                    connectChannels (nodes.fader->nodeID, audioOut->nodeID, kf::smallest (busChannels, graph.getTotalNumOutputChannels()));
             }
             else
             {
@@ -1183,7 +1184,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                 if (auto* timed = dynamic_cast<TimedPlugin*> (deviceNodes[d.id]->getProcessor()))
                     if (auto* splitter = kfOf<NoteSplitterProcessor> (&timed->plugin()))
                     {
-                        splitter->outputCount = jmax (1, (int) d.midiTo.size());
+                        splitter->outputCount = kf::largest (1, (int) d.midiTo.size());
                         splitter->deviceId = d.id;
                     }
 
@@ -1196,7 +1197,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                 if (d.active && ! d.bypassed)
                     if (auto it = deviceNodes.find (d.id); it != deviceNodes.end())
                         afterMaster += it->second->getProcessor()->getLatencySamples();
-        const double seconds = jmax (0, graph.getLatencySamples() - afterMaster) / rate;
+        const double seconds = kf::largest (0, graph.getLatencySamples() - afterMaster) / rate;
         for (auto& [id, nodes] : tracks)
             if (nodes.recorder)
                 if (auto* r = kfOf<TrackSource> (nodes.recorder->getProcessor())) r->recordLatencySeconds = seconds;
@@ -1584,9 +1585,9 @@ bool Engine::render (const Project& project, const File& folder, const File& out
     // The whole render is kept so it can be normalised and dithered at the end.
     // The range, sample-exact; then the fixed tail (the song played on), or, with
     // Record the Tail, as much as rings on until it's silent (0097).
-    const int passFrames = jmax (1, (int) std::ceil ((o.end - o.start) * renderRate - 1.0e-6));
-    int frames = jmax (passFrames, (int) std::ceil (((o.end - o.start) + o.tail) * renderRate - 1.0e-6));
-    const int ringCap = o.ringOut ? (int) std::ceil (jmax (0.0, o.ringOutMax) * renderRate) : 0;
+    const int passFrames = kf::largest (1, (int) std::ceil ((o.end - o.start) * renderRate - 1.0e-6));
+    int frames = kf::largest (passFrames, (int) std::ceil (((o.end - o.start) + o.tail) * renderRate - 1.0e-6));
+    const int ringCap = o.ringOut ? (int) std::ceil (kf::largest (0.0, o.ringOutMax) * renderRate) : 0;
     const int capacity = frames + ringCap;
     // How late the output is: the plan's count (what can be heard), else JUCE's graph's.
     int latency = graph.outputLatency();
@@ -1615,7 +1616,7 @@ bool Engine::render (const Project& project, const File& folder, const File& out
         // In the tail of a Record the Tail export: nothing new plays, the sound rings on.
         const bool ringing = o.ringOut && wrapped && pos >= songFrames;
         // Played up to the range's end exactly, then (the next block) ringing.
-        if (o.ringOut && wrapped && pos < songFrames) n = (int) jmin<juce::int64> (n, songFrames - pos);
+        if (o.ringOut && wrapped && pos < songFrames) n = (int) kf::smallest<juce::int64> (n, songFrames - pos);
         if (! wrapped && pos + n > passFrames)
         {
             c.wrapAt = (int) (passFrames - pos);
@@ -1657,14 +1658,14 @@ bool Engine::render (const Project& project, const File& folder, const File& out
         // Ringing out: on until it's been silent a quarter of a second, or the most allowed.
         if (o.ringOut && done >= songFrames)
         {
-            if (done - jmax (lastLoud + 1, songFrames) >= quietFor || done >= capacity)
+            if (done - kf::largest (lastLoud + 1, songFrames) >= quietFor || done >= capacity)
             {
-                frames = jlimit (songFrames, capacity, lastLoud + 1);
+                frames = kf::limit (songFrames, capacity, lastLoud + 1);
                 break;
             }
-            frames = jmin (capacity, done + block);   // keep going
+            frames = kf::smallest (capacity, done + block);   // keep going
         }
-        if (progress && ! progress ((float) jlimit (0.0, 1.0, (double) (done + latency + unheard) / (frames + latency + unheard))))
+        if (progress && ! progress ((float) kf::limit (0.0, 1.0, (double) (done + latency + unheard) / (frames + latency + unheard))))
         {
             cancelled = true;
             break;
@@ -1696,7 +1697,7 @@ bool Engine::render (const Project& project, const File& folder, const File& out
         if (o.dither && (o.bitDepth < 32 || mp3))
         {
             // Triangular dither at the last bit.
-            Random r;
+            kf::Random r;
             const float lsb = 1.0f / (float) (1 << ((mp3 ? 16 : o.bitDepth) - 1));
             for (int ch = 0; ch < outChannels; ++ch)
                 for (int i = 0; i < frames; ++i)
@@ -1715,21 +1716,21 @@ bool Engine::render (const Project& project, const File& folder, const File& out
             // engine's document: the least distortion a shorter word allows; JUCE's own
             // conversion truncates, a step off for half the samples). A word as long
             // as the source's, or longer, holds it exactly.
-            const int bits = jlimit (8, 32, writer->getBitsPerSample());
+            const int bits = kf::limit (8, 32, writer->getBitsPerSample());
             const double steps = std::ldexp (1.0, bits - 1);
             const double low = -steps, high = steps - 1;
-            std::vector<std::vector<int>> words ((size_t) outChannels, std::vector<int> ((size_t) jmin (frames, 65536)));
+            std::vector<std::vector<int>> words ((size_t) outChannels, std::vector<int> ((size_t) kf::smallest (frames, 65536)));
             std::vector<const int*> chans ((size_t) outChannels + 1, nullptr);
             for (int from = 0; from < frames; from += 65536)
             {
-                const int count = jmin (65536, frames - from);
+                const int count = kf::smallest (65536, frames - from);
                 for (int ch = 0; ch < outChannels; ++ch)
                 {
                     const float* x = result.getReadPointer (ch, from);
                     auto& w = words[(size_t) ch];
                     for (int i = 0; i < count; ++i)
                     {
-                        const double q = jlimit (low, high, std::round ((double) x[i] * steps));
+                        const double q = kf::limit (low, high, std::round ((double) x[i] * steps));
                         w[(size_t) i] = (int) ((long long) q * (1LL << (32 - bits)));
                     }
                     chans[(size_t) ch] = w.data();
@@ -1782,7 +1783,7 @@ bool Engine::renderClips (const Project& project, Id trackId, const std::set<Id>
     const auto compiled = playback::compile (project, t);
     const double start = project.tempo.secondsAt (from), end = project.tempo.secondsAt (to);
     const auto first = (long long) std::llround (start * rate);
-    const int frames = (int) jmax<long long> (1, (long long) std::llround (end * rate) - first);
+    const int frames = (int) kf::largest<long long> (1, (long long) std::llround (end * rate) - first);
     std::vector<double> l ((size_t) frames, 0.0), r ((size_t) frames, 0.0);
     for (auto& region : compiled.audio)
     {
@@ -1841,9 +1842,9 @@ bool Engine::renderOfflineFx (const Clip& clip, const File& source, const File& 
     }
     int latency = 0;
     double tail = 0;
-    for (auto& p : chain) { latency += p->getLatencySamples(); tail = jmax (tail, p->getTailLengthSeconds()); }
+    for (auto& p : chain) { latency += p->getLatencySamples(); tail = kf::largest (tail, p->getTailLengthSeconds()); }
     const int frames = audio->buffer.getNumSamples();
-    const int extra = clip.offlineFx.includeTail ? (int) (jmin (tail, 10.0) * rate) : 0;
+    const int extra = clip.offlineFx.includeTail ? (int) (kf::smallest (tail, 10.0) * rate) : 0;
     AudioBuffer<float> result (2, frames + extra);
     result.clear();
     AudioBuffer<float> buf (2, block);
