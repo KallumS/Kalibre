@@ -34,7 +34,7 @@ namespace kal
 {
 
 // Kalibre's own view (kf::ui, 0197, layer 2); its lists and buttons JUCE's until layer 4.
-class Browser : public kf::ui::View, private juce::ChangeListener
+class Browser : public kf::ui::View, private juce::ChangeListener, private kf::ChangeListener
 {
 public:
     explicit Browser (Controller&);
@@ -116,6 +116,7 @@ private:
 
     void refreshPlugins();
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override { refreshPlugins(); }   // the plug-in list (0199, layer 4)
     uikf::JuceChildren jucePart { *this };
 };
 

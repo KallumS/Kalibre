@@ -990,7 +990,7 @@ TEST ("questions: plug-in windows in the main window step aside while Kalibre as
 TEST ("plug-ins: a VST3 effect is an audio effect, though its description has no channel counts (BitFuzzer was filed as a MIDI effect)")
 {
     // JUCE reads a VST3's moduleinfo.json for its description: no channel counts, 0 in and 0 out.
-    PluginDescription d;
+    kf::plugins::Description d;
     d.pluginFormatName = "VST3";
     d.name = "BitFuzzer";
     d.category = "Fx|Distortion";

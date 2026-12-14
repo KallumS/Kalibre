@@ -1593,6 +1593,9 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own plug-in description gives JUCE's i
         if (toJuce (k.createIdentifierString()) != j.createIdentifierString()) ++apart;
         if (! k.matchesIdentifierString (own (j.createIdentifierString()))) ++apart;
         if (toJuce (k.createXml()->toString()) != j.createXml()->toString()) ++apart;
+        // As songs keep it: on one line, without a header.
+        if (toJuce (k.createXml()->toString (kf::XmlElement::TextFormat().singleLine().withoutHeader()))
+              != j.createXml()->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader())) ++apart;
         // JUCE's XML read by Kalibre's, and Kalibre's by JUCE's.
         kf::plugins::Description back;
         auto jx = kf::parseXML (own (j.createXml()->toString()));
@@ -1687,4 +1690,43 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own plug-in list keeps JUCE's order, f
     kf::messages::runDispatchLoopUntil (50);
     CHECK_EQ (watcher.told, 1);
     mine.removeChangeListener (&watcher);
+}
+
+#include "PluginManager.h"
+
+TEST ("stage 6 (0199, layer 4): the plug-in manager keeps its list in Kalibre's own; a list file JUCE's wrote is read and saved as JUCE's would have")
+{
+    CHECK ((std::is_same_v<std::decay_t<decltype (std::declval<kal::PluginManager&>().known())>, kf::plugins::List>));
+    std::mt19937 rng (10);
+    juce::KnownPluginList theirs;
+    for (int i = 0; i < 60; ++i)
+    {
+        juce::PluginDescription d;
+        d.fileOrIdentifier = "/Library/Audio/Plug-Ins/VST3/P" + juce::String (i) + ".vst3";
+        d.name = juce::String::fromUTF8 ("Plüg ") + juce::String (i);
+        d.pluginFormatName = "VST3";
+        d.manufacturerName = "M" + juce::String ((int) (rng() % 5));
+        d.uniqueId = (int) rng();
+        d.lastFileModTime = juce::Time ((juce::int64) rng() * 1000);
+        theirs.addType (d);
+        if (i % 7 == 0) theirs.addToBlacklist ("/Library/Audio/Plug-Ins/VST3/Off" + juce::String (i) + ".vst3");
+    }
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Kalibre list " + juce::String ((int) rng()));
+    folder.createDirectory();
+    CHECK (theirs.createXml()->writeTo (folder.getChildFile ("Plug-ins.xml")));
+    const auto written = folder.getChildFile ("Plug-ins.xml").loadFileAsString();
+    {
+        kal::PluginManager pm (folder);
+        CHECK_EQ (pm.known().getNumTypes(), 60);
+        pm.save();
+    }
+    auto back = juce::parseXML (folder.getChildFile ("Plug-ins.xml"));
+    CHECK (back != nullptr);
+    for (auto* k : { "KALIBRE_BLOCKED", "KALIBRE_TRAITS", "KALIBRE_FILED" })
+        if (auto* e = back->getChildByName (k)) back->removeChildElement (e, true);
+    // What JUCE's list would have saved, having read that file.
+    juce::KnownPluginList expected;
+    expected.recreateFromXml (*juce::parseXML (written));
+    CHECK (back->toString() == expected.createXml()->toString());
+    folder.deleteRecursively();
 }

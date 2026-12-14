@@ -105,7 +105,7 @@ int main (int argc, char** argv)
             XmlElement xml ("KNOWNPLUGINS");
             auto add = [&] (const char* name, const char* maker, const char* format, const char* file, bool instrument)
             {
-                PluginDescription d;
+                juce::PluginDescription d;   // written as a list file, by JUCE's XML here
                 d.name = name; d.manufacturerName = maker; d.pluginFormatName = format; d.fileOrIdentifier = file;
                 d.isInstrument = instrument; d.numInputChannels = instrument ? 0 : 2; d.numOutputChannels = 2;
                 d.uniqueId = d.deprecatedUid = String (name).hashCode();
@@ -135,7 +135,7 @@ int main (int argc, char** argv)
             block ("/Library/Audio/Plug-Ins/VST3/Old Synth.vst3", 2, "");
             block ("/Library/Audio/Plug-Ins/VST3/Licence Check.vst3", 1, "still opening after 120 seconds");
             {
-                PluginDescription d;
+                juce::PluginDescription d;
                 d.name = "Falcon"; d.manufacturerName = "UVI"; d.pluginFormatName = "VST3"; d.isInstrument = true;
                 d.fileOrIdentifier = "/Library/Audio/Plug-Ins/VST3/Falcon.vst3";
                 block ("/Library/Audio/Plug-Ins/VST3/Falcon.vst3", 3, "")->addChildElement (d.createXml().release());
@@ -176,7 +176,7 @@ int main (int argc, char** argv)
             auto describe = [&] (const String& name)
             {
                 for (auto& d : plugins.known().getTypes()) if (d.name == name) return d;
-                return PluginDescription();
+                return kf::plugins::Description();
             };
             pictures::keep (mock (Colour (0xff2b3240), Colour (0xffe0a040), true), describe ("Kontakt 8"));
             pictures::keep (mock (Colour (0xff5a3b2a), Colour (0xfff0d8b0), true), describe ("Pianoteq 9"));

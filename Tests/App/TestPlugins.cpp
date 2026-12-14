@@ -151,7 +151,7 @@ String waitFor (PluginManager& pm, std::function<void (PluginManager::Progress)>
 {
     bool finished = false;
     String summary;
-    begin ([&] (float p, const String& what) { if (p >= 1.0f) { finished = true; summary = what; } });
+    begin ([&] (float p, const kf::String& what) { if (p >= 1.0f) { finished = true; summary = toJuce (what); } });
     const auto until = Time::getMillisecondCounter() + 60000;
     while (! finished && Time::getMillisecondCounter() < until)
         MessageManager::getInstance()->runDispatchLoopUntil (20);
@@ -294,9 +294,9 @@ TEST ("plug-ins: one uninstalled since it was scanned leaves the list as Kalibre
    #if ! JUCE_WINDOWS
     // A plug-in on a drive that isn't plugged in now: away, not uninstalled.
     const String away = "/Volumes/Kalibre Test Drive Not Connected/Far Synth.vst3";
-    PluginDescription far = *pm.known().getTypeForFile ("fake:ok:Good Synth");
+    kf::plugins::Description far = *pm.known().getTypeForFile ("fake:ok:Good Synth");
     far.name = "Far Synth";
-    far.fileOrIdentifier = away;
+    far.fileOrIdentifier = own (away);
     far.uniqueId = far.deprecatedUid = 12345;
     pm.known().addType (far);
     pm.save();
@@ -313,17 +313,18 @@ TEST ("plug-ins: one uninstalled since it was scanned leaves the list as Kalibre
         // Kalibre opens.
         PluginManager opened (folder);
         const auto gone = opened.forgetUninstalled();
-        CHECK (gone.contains ("Old Synth"));
-        CHECK (gone.contains ("Shelved"));
-        CHECK (! gone.contains ("Good Synth"));
+        const auto has = [&gone] (const char* n) { return std::find (gone.begin(), gone.end(), kf::String (n)) != gone.end(); };
+        CHECK (has ("Old Synth"));
+        CHECK (has ("Shelved"));
+        CHECK (! has ("Good Synth"));
         CHECK_EQ (fakeTypes (opened), before - 1);
         CHECK (opened.known().getTypeForFile ("fake:ok:Good Synth") != nullptr);
         CHECK (opened.known().getTypeForFile ("fake:ok:Old Synth") == nullptr);
         CHECK_EQ (fakeBlocked (opened), size_t (0));
        #if ! JUCE_WINDOWS
-        CHECK (opened.known().getTypeForFile (away) != nullptr);
+        CHECK (opened.known().getTypeForFile (own (away)) != nullptr);
        #endif
-        CHECK (opened.forgetUninstalled().isEmpty());
+        CHECK (opened.forgetUninstalled().empty());
     }
     // Saved: the next start doesn't list them either.
     PluginManager reopened (folder);
@@ -363,7 +364,7 @@ TEST ("plug-ins: the scan opens each one; an instrument that only sends MIDI is 
     PluginManager pm (folder);
     waitFor (pm, [&] (auto p) { pm.scan (p); });
     CHECK_EQ (fakeTypes (pm), 3);
-    auto get = [&] (const char* f) { auto d = pm.known().getTypeForFile (f); return d ? *d : PluginDescription(); };
+    auto get = [&] (const char* f) { auto d = pm.known().getTypeForFile (f); return d ? *d : kf::plugins::Description(); };
     const auto riffer = get ("fake:ok:Riffer"), arp = get ("fake:ok:Arp"), synth = get ("fake:ok:Good Synth");
 
     // Every fake says it's an instrument; opened, Arp sends MIDI and no sound.
@@ -433,7 +434,7 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
     DeviceRole picked = DeviceRole::Instrument;
     String pickedName;
     const auto all = uikf::toJuce (pluginmenu::make (pm, { DeviceRole::MidiFx, DeviceRole::Instrument, DeviceRole::AudioFx },
-                                       [&] (const PluginDescription& d, DeviceRole r) { picked = r; pickedName = d.name; }));
+                                       [&] (const kf::plugins::Description& d, DeviceRole r) { picked = r; pickedName = toJuce (d.name); }));
     const auto found = parts (all);
     CHECK_EQ (found.size(), (size_t) 3);
     if (found.size() == 3)
@@ -446,7 +447,7 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
         CHECK (found[2].second.contains ("Echo") && ! found[2].second.contains ("Good Synth"));
     }
     // Only the kinds a place takes: the Container's effects.
-    const auto effects = parts (uikf::toJuce (pluginmenu::make (pm, { DeviceRole::AudioFx }, [] (const PluginDescription&, DeviceRole) {})));
+    const auto effects = parts (uikf::toJuce (pluginmenu::make (pm, { DeviceRole::AudioFx }, [] (const kf::plugins::Description&, DeviceRole) {})));
     CHECK_EQ (effects.size(), (size_t) 1);
     if (! effects.empty()) CHECK_EQ (effects[0].first, String ("Audio Effects"));
     // Choosing Riffer under MIDI Effects says it was chosen as one.
@@ -520,12 +521,12 @@ TEST ("devices: a plug-in dragged from the browser onto the rack is added to the
         juce::PluginDescription synth, sampler;
         kal::OwnProcessor (std::make_unique<kal::KalibreSynth>()).fillInPluginDescription (synth);   // as the engine holds them (stage 6)
         kal::OwnProcessor (std::make_unique<kal::KalibreSampler>()).fillInPluginDescription (sampler);
-        plugins.known().addType (synth);
-        plugins.known().addType (sampler);
+        plugins.known().addType (kal::own (synth));
+        plugins.known().addType (kal::own (sampler));
         auto indexOf = [&] (const juce::String& name)
         {
             const auto types = plugins.known().getTypes();
-            for (int i = 0; i < types.size(); ++i) if (types[i].name == name) return i;
+            for (int i = 0; i < (int) types.size(); ++i) if (toJuce (types[(size_t) i].name) == name) return i;
             return -1;
         };
         c.project = kal::Project();
@@ -572,7 +573,7 @@ TEST ("plug-ins: the Random Settings Report reads every plug-in's controls in th
     if (! knobs) return;
     CHECK_EQ (knobs->controls.size(), (size_t) 7);
     std::map<String, String> verdict;
-    for (auto& ctl : knobs->controls) verdict[ctl.name] = randomVerdict (ctl, knobs->type.name);
+    for (auto& ctl : knobs->controls) verdict[toJuce (ctl.name)] = randomVerdict (ctl, knobs->type.name);
     CHECK_EQ (verdict["MasterVol"], String ("volume"));
     CHECK_EQ (verdict["A Octave"], String ("pitch"));
     CHECK_EQ (verdict["Note A1"], String ("pitch"));

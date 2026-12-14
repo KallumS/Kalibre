@@ -33,14 +33,14 @@ const char* heading (DeviceRole r)
     return "";
 }
 
-kf::ui::Menu make (PluginManager& pm, std::initializer_list<DeviceRole> kinds, std::function<void (const PluginDescription&, DeviceRole)> chosen)
+kf::ui::Menu make (PluginManager& pm, std::initializer_list<DeviceRole> kinds, std::function<void (const kf::plugins::Description&, DeviceRole)> chosen)
 {
-    std::map<String, kf::ui::Menu> byMaker[3];
+    std::map<kf::String, kf::ui::Menu> byMaker[3];
     const auto wants = [&kinds] (DeviceRole r) { for (auto k : kinds) if (k == r) return true; return false; };
     for (auto& d : pm.known().getTypes())
     {
         const auto role = pm.roleOf (d);
-        const auto maker = d.manufacturerName.isEmpty() ? String ("Other") : d.manufacturerName;
+        const auto maker = d.manufacturerName.isEmpty() ? kf::String ("Other") : d.manufacturerName;
         const auto label = d.name + "  (" + d.pluginFormatName + ")";
         if (wants (role)) byMaker[(int) role][maker].addItem (label, [chosen, d, role] { chosen (d, role); });
         // An instrument that sends MIDI is a MIDI effect too (0069).
@@ -95,9 +95,9 @@ kf::ui::Menu forSlot (PluginManager& pm, std::initializer_list<DeviceRole> kinds
     kf::ui::Menu m;
     const auto wants = [&kinds] (DeviceRole r) { for (auto k : kinds) if (k == r) return true; return false; };
     // The scanned ones, in their three parts, by maker.
-    if (! pm.known().getTypes().isEmpty())
+    if (pm.known().getNumTypes() > 0)
     {
-        auto scanned = make (pm, kinds, [chosen] (const PluginDescription& d, DeviceRole r) { chosen (PluginManager::refFor (d), r); });
+        auto scanned = make (pm, kinds, [chosen] (const kf::plugins::Description& d, DeviceRole r) { chosen (PluginManager::refFor (d), r); });
         bool any = false;
         for (auto& i : scanned.items()) any = any || i.enabled;
         if (any) for (auto& i : scanned.items()) m.addItem (i);

@@ -14,7 +14,7 @@ const float columnShares[] { 0.24f, 0.15f, 0.07f, 0.09f, 0.19f, 0.26f };
 
 kf::String formatName (const kf::String& f) { return f == "AudioUnit" ? kf::String ("AU") : f; }
 
-kf::String kindOf (const PluginManager& pm, const PluginDescription& d)
+kf::String kindOf (const PluginManager& pm, const kf::plugins::Description& d)
 {
     const char* role[] { "MIDI Effect", "Instrument", "Audio Effect" };
     kf::String k = role[(int) pm.roleOf (d)];
@@ -105,7 +105,7 @@ PluginManagerView::PluginManagerView (Controller& ctrl) : c (ctrl)
     {
         if (taker && taker->busy()) { taker->stop(); return; }
         // Every plug-in that's on and has no picture: one of each, its formats share it.
-        std::vector<PluginDescription> todo;
+        std::vector<kf::plugins::Description> todo;
         for (auto& d : c.engine.plugins().known().getTypes())
             if (! pictures::has (d)) todo.push_back (d);
         if (todo.empty()) { c.say ("Every plug-in has a picture. To take one again, right-click it here and choose Take Its Picture Again."); return; }
@@ -125,6 +125,12 @@ PluginManagerView::~PluginManagerView()
     c.removeChangeListener (this);
 }
 
+// The plug-in list: Kalibre's own (0199, layer 4).
+void PluginManagerView::changeListenerCallback (kf::ChangeBroadcaster*)
+{
+    if (isShowing()) refresh();
+}
+
 void PluginManagerView::changeListenerCallback (ChangeBroadcaster* from)
 {
     if (! isShowing()) return;
@@ -132,11 +138,11 @@ void PluginManagerView::changeListenerCallback (ChangeBroadcaster* from)
     refresh();
 }
 
-void PluginManagerView::startPictures (std::vector<PluginDescription> list)
+void PluginManagerView::startPictures (std::vector<kf::plugins::Description> list)
 {
     if (taker && taker->busy()) return;
     // One picture each: a plug-in's VST3, AU and CLAP look the same.
-    std::vector<PluginDescription> todo;
+    std::vector<kf::plugins::Description> todo;
     StringArray files;
     for (auto& d : list)
         if (files.addIfNotAlreadyThere (pictures::fileFor (d).getFullPathName())) todo.push_back (d);
@@ -176,13 +182,13 @@ void PluginManagerView::refresh()
     auto& pm = c.engine.plugins();
     std::vector<Row> all;
     for (auto& d : pm.known().getTypes())
-        all.push_back ({ d.name, d.manufacturerName, toJuce (formatName (d.pluginFormatName)), toJuce (kindOf (pm, d)), d.fileOrIdentifier, true, {}, {}, d, pm.roleOf (d), pm.sendsMidi (d) });
+        all.push_back ({ toJuce (d.name), toJuce (d.manufacturerName), toJuce (formatName (d.pluginFormatName)), toJuce (kindOf (pm, d)), toJuce (d.fileOrIdentifier), true, {}, {}, d, pm.roleOf (d), pm.sendsMidi (d) });
     for (auto& b : pm.blocked())
     {
         if (! b.types.empty())
         {
             for (auto& d : b.types)
-                all.push_back ({ d.name, d.manufacturerName, toJuce (formatName (d.pluginFormatName)), toJuce (kindOf (pm, d)), b.file, false, b.reason, b.detail, d, pm.roleOf (d), pm.sendsMidi (d) });
+                all.push_back ({ toJuce (d.name), toJuce (d.manufacturerName), toJuce (formatName (d.pluginFormatName)), toJuce (kindOf (pm, d)), toJuce (b.file), false, b.reason, toJuce (b.detail), d, pm.roleOf (d), pm.sendsMidi (d) });
             continue;
         }
         // A file's name, or what an Audio Unit's identifier says it is.
@@ -191,9 +197,9 @@ void PluginManagerView::refresh()
         {
             name = b.file.fromFirstOccurrenceOf (":", false, false);
             for (auto* f : pm.formats().getFormats())
-                if (f->getName() == b.format) name = f->getNameOfPluginFromIdentifier (b.file);
+                if (own (f->getName()) == b.format) name = own (f->getNameOfPluginFromIdentifier (toJuce (b.file)));
         }
-        all.push_back ({ toJuce (name), {}, toJuce (formatName (b.format)), {}, b.file, false, b.reason, b.detail });
+        all.push_back ({ toJuce (name), {}, toJuce (formatName (b.format)), {}, toJuce (b.file), false, b.reason, toJuce (b.detail) });
     }
 
     const auto text = search.getText().trim();
@@ -303,7 +309,7 @@ void PluginManagerView::listBoxItemClicked (int row, const uikf::Event& e)
 // that only sends MIDI, can be filed as a MIDI effect.
 void PluginManagerView::showFileAsMenu()
 {
-    std::vector<PluginDescription> ds;
+    std::vector<kf::plugins::Description> ds;
     for (auto* r : chosen())
         if (r->desc.name.isNotEmpty()) ds.push_back (r->desc);
     if (ds.empty()) return;

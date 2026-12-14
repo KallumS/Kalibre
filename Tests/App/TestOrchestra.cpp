@@ -680,7 +680,7 @@ TEST ("loading as needed: a plug-in, patch or preset put on a new track from the
     };
 
     // The Plug-ins tab's + Track, and the Patches tab's (a state given): loaded at once, the new track chosen.
-    PluginDescription d;
+    kf::plugins::Description d;
     CHECK (PluginManager::descriptionFor (synth(), d));
     const Id t = c.addPluginOnNewTrack (d, "Celesta");
     CHECK (t != 0);
@@ -839,7 +839,7 @@ TEST ("patch maps: a patch's own map goes on with its new track, one undo step, 
     e.map = mapNamed ("The Library's Map");
     db.entries = { e };
     c.saveLibraryDatabase (db);
-    PluginDescription d;
+    kf::plugins::Description d;
     CHECK (PluginManager::descriptionFor (synth(), d));
 
     const auto patchMap = mapNamed ("OTSYS Violin 1 Attribute");

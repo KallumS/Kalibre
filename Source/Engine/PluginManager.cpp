@@ -11,7 +11,9 @@
 #include "MorphProcessor.h"
 #include "Platform.h"
 
+#include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <cstring>
 #include <cstdlib>
 
@@ -29,13 +31,24 @@ extern char** environ;
 
 namespace kal
 {
-using namespace juce;
+// Kalibre's own text, files and XML (stage 6, 0199 layer 4); JUCE's only for
+// its plug-in formats and the plug-ins they make, until they go too.
+using kf::String;
+using kf::File;
+using kf::XmlElement;
+using kf::parseXML;
+using Description = kf::plugins::Description;
+
+static void addOnce (std::vector<String>& names, const String& n)
+{
+    if (std::find (names.begin(), names.end(), n) == names.end()) names.push_back (n);
+}
 
 // What to call a plug-in in messages: a file's name, or what its format says.
-static String nameFor (AudioPluginFormat* format, const String& id)
+static String nameFor (juce::AudioPluginFormat* format, const String& id)
 {
     if (File::isAbsolutePath (id)) return File (id).getFileNameWithoutExtension();
-    return format != nullptr ? format->getNameOfPluginFromIdentifier (id) : id;
+    return format != nullptr ? own (format->getNameOfPluginFromIdentifier (toJuce (id))) : id;
 }
 
 static File supportFolder()
@@ -45,15 +58,15 @@ static File supportFolder()
     return f;
 }
 
-std::function<void (AudioPluginFormatManager&)>& PluginManager::extraFormats()
+std::function<void (juce::AudioPluginFormatManager&)>& PluginManager::extraFormats()
 {
-    static std::function<void (AudioPluginFormatManager&)> f;
+    static std::function<void (juce::AudioPluginFormatManager&)> f;
     return f;
 }
 
-void PluginManager::addFormats (AudioPluginFormatManager& fm)
+void PluginManager::addFormats (juce::AudioPluginFormatManager& fm)
 {
-    addDefaultFormatsToManager (fm);
+    juce::addDefaultFormatsToManager (fm);
     fm.addFormat (std::make_unique<clap::ClapPluginFormat>());
     if (extraFormats()) extraFormats() (fm);
 }
@@ -95,11 +108,11 @@ void PluginManager::importPedal()
 {
     const auto pedal = file.getSiblingFile ("Scanning.txt");
     if (! pedal.existsAsFile()) return;
-    StringArray lines;
+    std::vector<String> lines;
     pedal.readLines (lines);
-    lines.removeEmptyStrings();
     for (auto& l : lines)
     {
+        if (l.isEmpty()) continue;
         list.addToBlacklist (l);
         Blocked b;
         b.file = l;
@@ -122,11 +135,11 @@ void PluginManager::loadFrom (const XmlElement& xml)
             Blocked b;
             b.file = e->getStringAttribute ("file");
             b.format = e->getStringAttribute ("format");
-            b.reason = (Reason) jlimit (0, 3, e->getIntAttribute ("reason"));
+            b.reason = (Reason) std::clamp (e->getIntAttribute ("reason"), 0, 3);
             b.detail = e->getStringAttribute ("detail");
             for (auto* t : e->getChildWithTagNameIterator ("PLUGIN"))
             {
-                PluginDescription d;
+                Description d;
                 if (d.loadFromXml (*t)) b.types.push_back (d);
             }
             if (b.file.isNotEmpty()) reasons[b.file] = b;
@@ -146,18 +159,18 @@ void PluginManager::loadFrom (const XmlElement& xml)
     filed.clear();
     if (auto* f = xml.getChildByName ("KALIBRE_FILED"))
         for (auto* e : f->getChildIterator())
-            filed[e->getStringAttribute ("id")] = (DeviceRole) jlimit (0, 2, e->getIntAttribute ("role"));
+            filed[e->getStringAttribute ("id")] = (DeviceRole) std::clamp (e->getIntAttribute ("role"), 0, 2);
 }
 
 void PluginManager::save()
 {
-    const ScopedLock sl (saveLock);
+    const std::lock_guard<std::recursive_mutex> hold (saveLock);
     auto xml = list.createXml();
     if (! xml) return;
     auto* problems = xml->createNewChildElement ("KALIBRE_BLOCKED");
     for (auto& [f, b] : reasons)
     {
-        if (! list.getBlacklistedFiles().contains (f)) continue;
+        if (! list.isBlacklisted (own (f))) continue;
         auto* e = problems->createNewChildElement ("FILE");
         e->setAttribute ("file", b.file);
         e->setAttribute ("format", b.format);
@@ -204,7 +217,7 @@ std::vector<PluginManager::Blocked> PluginManager::blocked() const
     return out;
 }
 
-static void removeTypesOf (KnownPluginList& list, const String& file)
+static void removeTypesOf (kf::plugins::List& list, const String& file)
 {
     for (auto& d : list.getTypes())
         if (d.fileOrIdentifier == file) list.removeType (d);
@@ -253,8 +266,8 @@ static bool onAbsentDrive (const String& path)
     if (path.length() >= 3 && path[1] == ':') return ! File (path.substring (0, 3)).isDirectory();
     if (path.startsWith ("\\\\"))   // a share: \\server\share
     {
-        const auto parts = StringArray::fromTokens (path.substring (2), "\\", {});
-        return parts.size() >= 2 && ! File ("\\\\" + parts[0] + "\\" + parts[1]).isDirectory();
+        const auto parts = juce::StringArray::fromTokens (toJuce (path.substring (2)), "\\", {});
+        return parts.size() >= 2 && ! File ("\\\\" + own (parts[0]) + "\\" + own (parts[1])).isDirectory();
     }
     return false;
    #else
@@ -262,39 +275,39 @@ static bool onAbsentDrive (const String& path)
     {
         if (! path.startsWith (mounts)) continue;
         auto drive = File (mounts);
-        auto rest = StringArray::fromTokens (path.substring ((int) std::strlen (mounts)), "/", {});
-        for (int i = 0; i < depth && i < rest.size(); ++i) drive = drive.getChildFile (rest[i]);
+        auto rest = juce::StringArray::fromTokens (toJuce (path.substring ((int) std::strlen (mounts))), "/", {});
+        for (int i = 0; i < depth && i < rest.size(); ++i) drive = drive.getChildFile (own (rest[i]));
         return ! drive.isDirectory();
     }
     return false;
    #endif
 }
 
-bool PluginManager::stillInstalled (const PluginDescription& d)
+bool PluginManager::stillInstalled (const Description& d)
 {
     if (d.fileOrIdentifier.isEmpty() || onAbsentDrive (d.fileOrIdentifier)) return true;
     for (auto* format : formatManager.getFormats())
-        if (format->getName() == d.pluginFormatName)
-            return format->doesPluginStillExist (d);
+        if (own (format->getName()) == d.pluginFormatName)
+            return format->doesPluginStillExist (toJuce (d));
     // A format Kalibre doesn't know (its own devices among them): only a file can be looked for.
     return ! File::isAbsolutePath (d.fileOrIdentifier) || File (d.fileOrIdentifier).exists();
 }
 
-StringArray PluginManager::forgetUninstalled()
+std::vector<String> PluginManager::forgetUninstalled()
 {
-    StringArray gone;
+    std::vector<String> gone;
     for (auto& d : list.getTypes())
         if (d.pluginFormatName != "Kalibre" && ! stillInstalled (d))
         {
             list.removeType (d);
-            gone.addIfNotAlreadyThere (d.name);
+            addOnce (gone, d.name);
         }
     // Turned off, crashed or turned off by hand: gone from the Plug-in Manager too.
     const auto off = list.getBlacklistedFiles();   // a copy: it changes as they're forgotten
     for (auto& f : off)
     {
         // What it held, if it was turned off by hand: its name, without asking the plug-in.
-        PluginDescription d;
+        Description d;
         d.fileOrIdentifier = f;
         d.name = nameFor (nullptr, f);
         if (auto it = reasons.find (f); it != reasons.end())
@@ -306,9 +319,9 @@ StringArray PluginManager::forgetUninstalled()
         if (stillInstalled (d)) continue;
         reasons.erase (f);
         list.removeFromBlacklist (f);
-        gone.addIfNotAlreadyThere (name);
+        addOnce (gone, name);
     }
-    if (! gone.isEmpty()) save();
+    if (! gone.empty()) save();
     return gone;
 }
 
@@ -318,11 +331,11 @@ namespace
 struct Outcome
 {
     enum How { Exited, Signalled, TimedOut, Cancelled, CouldNotStart } how = CouldNotStart;
-    int64 code = 0;   // a signal, or on Windows the crash's exception code
+    std::int64_t code = 0;   // a signal, or on Windows the crash's exception code
 };
 
 // Runs the helper and waits for it, without a shell, its output thrown away.
-Outcome runHelper (const File& exe, const StringArray& args, const File& log, int timeoutMs, kf::Thread& thread)
+Outcome runHelper (const File& exe, const std::vector<String>& args, const File& log, int timeoutMs, kf::Thread& thread)
 {
    #if JUCE_WINDOWS
     std::vector<std::string> a;
@@ -331,13 +344,13 @@ Outcome runHelper (const File& exe, const StringArray& args, const File& log, in
                                 [&thread] { return thread.threadShouldExit(); });
     switch (r.how)
     {
-        case helper::Result::Exited:        return { Outcome::Exited, (int64) r.code };
-        case helper::Result::Crashed:       return { Outcome::Signalled, (int64) r.code };
+        case helper::Result::Exited:        return { Outcome::Exited, (std::int64_t) r.code };
+        case helper::Result::Crashed:       return { Outcome::Signalled, (std::int64_t) r.code };
         case helper::Result::TimedOut:      return { Outcome::TimedOut, 0 };
         case helper::Result::Cancelled:     return { Outcome::Cancelled, 0 };
         case helper::Result::CouldNotStart: break;
     }
-    return { Outcome::CouldNotStart, (int64) r.code };
+    return { Outcome::CouldNotStart, (std::int64_t) r.code };
    #else
     std::vector<std::string> strings { exe.getFullPathName().toStdString() };
     for (auto& a : args) strings.push_back (a.toStdString());
@@ -356,7 +369,7 @@ Outcome runHelper (const File& exe, const StringArray& args, const File& log, in
     posix_spawn_file_actions_destroy (&actions);
     if (rc != 0) return { Outcome::CouldNotStart, rc };
 
-    const auto started = Time::getMillisecondCounter();
+    const auto started = std::chrono::steady_clock::now();
     for (;;)
     {
         int status = 0;
@@ -368,7 +381,7 @@ Outcome runHelper (const File& exe, const StringArray& args, const File& log, in
         }
         if (r < 0 && errno != EINTR) return { Outcome::Exited, -1 };
         const bool stop = thread.threadShouldExit();
-        if (stop || (int) (Time::getMillisecondCounter() - started) > timeoutMs)
+        if (stop || std::chrono::steady_clock::now() - started > std::chrono::milliseconds (timeoutMs))
         {
             ::kill (pid, SIGKILL);
             while (waitpid (pid, &status, 0) < 0 && errno == EINTR) {}
@@ -379,7 +392,7 @@ Outcome runHelper (const File& exe, const StringArray& args, const File& log, in
    #endif
 }
 
-String signalName (int64 sig)
+String signalName (std::int64_t sig)
 {
    #if JUCE_WINDOWS
     return helper::crashName ((unsigned long) sig);
@@ -392,7 +405,7 @@ String signalName (int64 sig)
         case SIGILL:  return "an illegal instruction, signal 4";
         case SIGTRAP: return "a trap, signal 5";
         case SIGKILL: return "it was killed, signal 9";
-        default:      return "signal " + String (sig);
+        default:      return "signal " + String ((long long) sig);
     }
    #endif
 }
@@ -430,7 +443,7 @@ public:
             {
                 for (auto* e : xml->getChildWithTagNameIterator ("PLUGIN"))
                 {
-                    PluginDescription d;
+                    Description d;
                     if (! d.loadFromXml (*e)) continue;
                     r.types.push_back (d);
                     Traits t;
@@ -454,7 +467,7 @@ public:
             {
                 r.reason = Reason::Crashed;
                 r.detail = how.how == Outcome::Signalled ? signalName (how.code)
-                                                         : "it quit with code " + String (how.code);
+                                                         : "it quit with code " + String ((long long) how.code);
             }
             std::lock_guard<std::mutex> l (owner.resultsLock);
             owner.results.push_back (std::move (r));
@@ -467,15 +480,15 @@ public:
 };
 
 //==============================================================================
-std::vector<PluginManager::Control> PluginManager::controlsOf (AudioProcessor& p)
+std::vector<PluginManager::Control> PluginManager::controlsOf (juce::AudioProcessor& p)
 {
     std::vector<Control> out;
-    auto* bypass = dynamic_cast<AudioPluginInstance*> (&p) ? static_cast<AudioPluginInstance&> (p).getBypassParameter() : nullptr;
+    auto* bypass = dynamic_cast<juce::AudioPluginInstance*> (&p) ? static_cast<juce::AudioPluginInstance&> (p).getBypassParameter() : nullptr;
     for (auto* prm : p.getParameters())
     {
         Control c;
-        c.name = prm->getName (100);
-        c.unit = prm->getLabel();
+        c.name = own (prm->getName (100));
+        c.unit = own (prm->getLabel());
         c.category = (int) prm->getCategory();
         c.automatable = prm->isAutomatable();
         c.meta = prm->isMetaParameter();
@@ -500,7 +513,7 @@ public:
         {
             if (threadShouldExit()) return;
             const auto& item = items[n];
-            tell ((float) n / (float) jmax<size_t> (1, items.size()), item.name);
+            tell ((float) n / (float) std::max<size_t> (1, items.size()), item.name);
             const auto out = File::getSpecialLocation (File::tempDirectory).getNonexistentChildFile ("Kalibre controls", ".xml", false);
             const auto how = runHelper (exe, { PluginManager::workerFlag, item.format, item.file, out.getFullPathName(), "controls" },
                                         log, owner.timeoutMs, *this);
@@ -550,7 +563,7 @@ void PluginManager::readControls (Progress progress, std::function<void (std::ve
     std::vector<Item> items;
     for (auto& d : list.getTypes())
     {
-        if (d.pluginFormatName == "Kalibre" || list.getBlacklistedFiles().contains (d.fileOrIdentifier)) continue;
+        if (d.pluginFormatName == "Kalibre" || list.isBlacklisted (d.fileOrIdentifier)) continue;
         if (std::none_of (items.begin(), items.end(), [&] (const Item& i) { return i.file == d.fileOrIdentifier; }))
             items.push_back ({ d.pluginFormatName, d.fileOrIdentifier, d.name });
     }
@@ -572,11 +585,11 @@ void PluginManager::finishControls()
         if (d.pluginFormatName == "Kalibre")
         {
             // Kalibre's own devices: read here, they can't crash it.
-            String error;
+            juce::String error;
             if (auto inst = create (refFor (d), 48000.0, 512, error)) pc.controls = controlsOf (*inst);
-            else pc.problem = error.isNotEmpty() ? error : "it wouldn't open";
+            else pc.problem = error.isNotEmpty() ? own (error) : String ("it wouldn't open");
         }
-        else if (list.getBlacklistedFiles().contains (d.fileOrIdentifier)) pc.problem = "it's turned off";
+        else if (list.isBlacklisted (d.fileOrIdentifier)) pc.problem = "it's turned off";
         else
         {
             pc.problem = "it wasn't read";
@@ -603,16 +616,16 @@ int PluginManager::runWorker (int argc, char* argv[])
     const File out (String::fromUTF8 (argv[4]));
     auto say = [&] (const String& what)
     {
-        std::fprintf (stderr, "%s  %s: %s\n", Time::getCurrentTime().toString (true, true).toRawUTF8(), id.toRawUTF8(), what.toRawUTF8());
+        std::fprintf (stderr, "%s  %s: %s\n", juce::Time::getCurrentTime().toString (true, true).toRawUTF8(), id.toRawUTF8(), what.toRawUTF8());
         std::fflush (stderr);
     };
     say ("looking at it (" + format + ")");
 
-    ScopedJuceInitialiser_GUI gui;
+    juce::ScopedJuceInitialiser_GUI gui;
    #if JUCE_MAC
-    Process::setDockIconVisible (false);
+    juce::Process::setDockIconVisible (false);
    #endif
-    AudioPluginFormatManager fm;
+    juce::AudioPluginFormatManager fm;
     addFormats (fm);
     XmlElement xml ("KALIBRE_SCAN");
     auto writeOut = [&]
@@ -622,13 +635,13 @@ int PluginManager::runWorker (int argc, char* argv[])
     };
     bool known = false;
     for (auto* f : fm.getFormats())
-        if (f->getName() == format)
+        if (own (f->getName()) == format)
         {
             known = true;
-            OwnedArray<PluginDescription> found;
-            f->findAllTypesForFile (found, id);
+            juce::OwnedArray<juce::PluginDescription> found;
+            f->findAllTypesForFile (found, toJuce (id));
             for (auto* d : found)
-                if (auto e = d->createXml()) xml.addChildElement (e.release());
+                xml.addChildElement (own (*d).createXml().release());
             say ("found " + String (found.size()));
             // Written now, so a plug-in that crashes as it's opened below is
             // still listed, as it was before Kalibre opened them.
@@ -642,9 +655,9 @@ int PluginManager::runWorker (int argc, char* argv[])
             {
                 auto* e = xml.getChildElement (i++);
                 if (e == nullptr) break;
-                String error;
+                juce::String error;
                 auto p = fm.createPluginInstance (*d, 48000.0, 512, error);
-                if (! p) { say ("couldn't open " + d->name + " to learn more: " + error); continue; }
+                if (! p) { say ("couldn't open " + own (d->name) + " to learn more: " + own (error)); continue; }
                 e->setAttribute ("kalibreKnown", true);
                 e->setAttribute ("kalibreSendsMidi", p->producesMidi());
                 e->setAttribute ("kalibreMidiEffect", p->isMidiEffect());
@@ -661,7 +674,7 @@ int PluginManager::runWorker (int argc, char* argv[])
                         x->setAttribute ("meta", ctl.meta);
                         x->setAttribute ("bypass", ctl.bypass);
                     }
-                say (d->name + (p->producesMidi() ? " sends MIDI" : " sends no MIDI") + ", "
+                say (own (d->name) + (p->producesMidi() ? " sends MIDI" : " sends no MIDI") + ", "
                      + String (p->getTotalNumInputChannels()) + " in, " + String (p->getTotalNumOutputChannels()) + " out");
                 writeOut();
             }
@@ -687,12 +700,14 @@ void PluginManager::scan (Progress progress)
     for (auto* format : formatManager.getFormats())
     {
         if (! format->canScanForPlugins()) continue;
-        for (auto& id : format->searchPathsForPlugins (format->getDefaultLocationsToSearch(), true, false))
+        for (auto& found : format->searchPathsForPlugins (format->getDefaultLocationsToSearch(), true, false))
         {
+            const auto id = own (found);
             if (isBlocked (id)) continue;
             // Up to date, and looked at since Kalibre learned what plug-ins send (0069).
-            if (list.isListingUpToDate (id, *format) && ! lacksTraits (id)) continue;
-            items.push_back ({ format->getName(), id, nameFor (format, id) });
+            const auto needsAnotherLook = [format] (const Description& d) { return format->pluginNeedsRescanning (toJuce (d)); };
+            if (list.isListingUpToDate (id, needsAnotherLook) && ! lacksTraits (id)) continue;
+            items.push_back ({ own (format->getName()), id, nameFor (format, id) });
         }
     }
     start (std::move (items), std::move (progress));
@@ -705,9 +720,9 @@ void PluginManager::rescan (const std::vector<std::pair<String, String>>& files,
     std::vector<Item> items;
     for (auto& [format, f] : files)
     {
-        AudioPluginFormat* fmt = nullptr;
+        juce::AudioPluginFormat* fmt = nullptr;
         for (auto* x : formatManager.getFormats())
-            if (x->getName() == format) fmt = x;
+            if (own (x->getName()) == format) fmt = x;
         items.push_back ({ format, f, nameFor (fmt, f) });
     }
     start (std::move (items), std::move (progress));
@@ -760,7 +775,7 @@ void PluginManager::apply (const Result& r)
     b.detail = r.detail;
     reasons[b.file] = b;
     list.addToBlacklist (b.file);
-    newlyBlocked.add (r.item.name);
+    newlyBlocked.push_back (r.item.name);
 }
 
 void PluginManager::timerCallback()
@@ -786,7 +801,7 @@ void PluginManager::timerCallback()
         if (empty) { finish (false); return; }
     }
     if (onProgress && ! ready.empty())
-        onProgress (total == 0 ? 0.0f : jmin (0.99f, (float) done / (float) total), now);
+        onProgress (total == 0 ? 0.0f : std::min (0.99f, (float) done / (float) total), now);
 }
 
 void PluginManager::finish (bool cancelled)
@@ -801,11 +816,11 @@ void PluginManager::finish (bool cancelled)
     else
     {
         msg = String (list.getNumTypes()) + " plug-ins" + (cancelled ? " (stopped before the end)" : "");
-        if (! newlyBlocked.isEmpty())
-            msg << ". Turned off because they crashed, hung or wouldn't open: " << newlyBlocked.joinIntoString (", ")
+        if (! newlyBlocked.empty())
+            msg << ". Turned off because they crashed, hung or wouldn't open: " << kf::join (newlyBlocked, ", ")
                 << ". " << String (platform::inSettings ("Plug-in Manager")) << " shows them";
-        if (! uninstalled.isEmpty())
-            msg << ". No longer installed, so taken off the list: " << uninstalled.joinIntoString (", ");
+        if (! uninstalled.empty())
+            msg << ". No longer installed, so taken off the list: " << kf::join (uninstalled, ", ");
     }
     auto progress = std::move (onProgress);
     onProgress = nullptr;
@@ -813,7 +828,7 @@ void PluginManager::finish (bool cancelled)
 }
 
 //==============================================================================
-PluginRef PluginManager::refFor (const PluginDescription& d)
+PluginRef PluginManager::refFor (const Description& d)
 {
     PluginRef r;
     r.format = d.pluginFormatName.toStdString();
@@ -826,15 +841,15 @@ PluginRef PluginManager::refFor (const PluginDescription& d)
     return r;
 }
 
-bool PluginManager::descriptionFor (const PluginRef& r, PluginDescription& d)
+bool PluginManager::descriptionFor (const PluginRef& r, Description& d)
 {
     if (! r.description.empty())
         if (auto xml = parseXML (String (r.description)))
             if (d.loadFromXml (*xml)) return true;
-    d.pluginFormatName = r.format;
-    d.fileOrIdentifier = r.identifier;
-    d.name = r.name;
-    d.manufacturerName = r.manufacturer;
+    d.pluginFormatName = String (r.format);
+    d.fileOrIdentifier = String (r.identifier);
+    d.name = String (r.name);
+    d.manufacturerName = String (r.manufacturer);
     d.uniqueId = d.deprecatedUid = r.uid;
     d.isInstrument = r.isInstrument;
     return ! r.identifier.empty();
@@ -855,24 +870,24 @@ int PluginManager::needingAnotherLook() const
     return n;
 }
 
-PluginManager::Traits PluginManager::traitsOf (const PluginDescription& d) const
+PluginManager::Traits PluginManager::traitsOf (const Description& d) const
 {
     auto it = traits.find (d.createIdentifierString());
     return it == traits.end() ? Traits {} : it->second;
 }
 
-void PluginManager::setTraits (const PluginDescription& d, Traits t) { traits[d.createIdentifierString()] = t; }
+void PluginManager::setTraits (const Description& d, Traits t) { traits[d.createIdentifierString()] = t; }
 
-bool PluginManager::filedByHand (const PluginDescription& d) const { return filed.count (d.createIdentifierString()) > 0; }
+bool PluginManager::filedByHand (const Description& d) const { return filed.count (d.createIdentifierString()) > 0; }
 
-void PluginManager::fileAs (const PluginDescription& d, std::optional<DeviceRole> role)
+void PluginManager::fileAs (const Description& d, std::optional<DeviceRole> role)
 {
     if (role) filed[d.createIdentifierString()] = *role;
     else filed.erase (d.createIdentifierString());
     save();
 }
 
-DeviceRole PluginManager::roleOf (const PluginDescription& d) const
+DeviceRole PluginManager::roleOf (const Description& d) const
 {
     if (auto it = filed.find (d.createIdentifierString()); it != filed.end()) return it->second;
     const auto t = traitsOf (d);
@@ -885,7 +900,7 @@ DeviceRole PluginManager::roleOf (const PluginDescription& d) const
     return roleFor (d);
 }
 
-DeviceRole PluginManager::roleFor (const PluginDescription& d)
+DeviceRole PluginManager::roleFor (const Description& d)
 {
     if (d.isInstrument) return DeviceRole::Instrument;
     const auto cat = d.category.toLowerCase();
@@ -898,26 +913,26 @@ DeviceRole PluginManager::roleFor (const PluginDescription& d)
     return DeviceRole::AudioFx;
 }
 
-std::unique_ptr<AudioPluginInstance> PluginManager::create (const PluginRef& ref, double sampleRate, int blockSize,
-                                                            String& error)
+std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRef& ref, double sampleRate, int blockSize,
+                                                                  juce::String& error)
 {
     // A plug-in turned off isn't loaded: one that crashed a scan would crash Kalibre too.
     // Asked here, before a helper is (plug-ins apart): the helper has its own list, and
     // would load it (the turned-off test, run apart, on CI).
-    auto turnedOff = [&] (const PluginDescription& d)
+    auto turnedOff = [&] (const Description& d)
     {
         if (! isBlocked (d.fileOrIdentifier)) return false;
         auto it = reasons.find (d.fileOrIdentifier);
         const auto why = it != reasons.end() ? it->second.reason : Reason::Crashed;
-        error = d.name + (why == Reason::TurnedOff ? String (" is turned off.")
-                                                   : " is turned off: it " + describe (why).replace ("Wouldn't", "wouldn't").replace ("Crashed", "crashed").replace ("Took", "took") + ".")
-              + " Turn it on in " + String (platform::inSettings ("Plug-in Manager")) + ".";
+        error = toJuce (d.name + (why == Reason::TurnedOff ? String (" is turned off.")
+                                                           : " is turned off: it " + describe (why).replace ("Wouldn't", "wouldn't").replace ("Crashed", "crashed").replace ("Took", "took") + ".")
+                        + " Turn it on in " + String (platform::inSettings ("Plug-in Manager")) + ".");
         return true;
     };
-    PluginDescription d;
+    Description d;
     const bool known = ref.format != "Kalibre" && descriptionFor (ref, d);
     // The installed copy may have moved since the project was saved: find it by its id.
-    if (known && ! formatManager.doesPluginStillExist (d))
+    if (known && ! formatManager.doesPluginStillExist (toJuce (d)))
         for (auto& k : list.getTypes())
             if (k.uniqueId == d.uniqueId && k.pluginFormatName == d.pluginFormatName) { d = k; break; }
     if (known && turnedOff (d)) return nullptr;
@@ -934,9 +949,9 @@ std::unique_ptr<AudioPluginInstance> PluginManager::create (const PluginRef& ref
         return nullptr;
     }
     // Kalibre's own VST3 hosting, when chosen (0192, layer 6).
-    if (d.pluginFormatName == "VST3" && vst3::chosen()) return vst3::create (d, sampleRate, blockSize, error);
-    if (d.pluginFormatName == "AudioUnit" && au::chosen()) return au::create (d, sampleRate, blockSize, error);
-    return formatManager.createPluginInstance (d, sampleRate, blockSize, error);
+    if (d.pluginFormatName == "VST3" && vst3::chosen()) return vst3::create (toJuce (d), sampleRate, blockSize, error);
+    if (d.pluginFormatName == "AudioUnit" && au::chosen()) return au::create (toJuce (d), sampleRate, blockSize, error);
+    return formatManager.createPluginInstance (toJuce (d), sampleRate, blockSize, error);
 }
 
 } // namespace kal

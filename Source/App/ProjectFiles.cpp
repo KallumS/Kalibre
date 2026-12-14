@@ -367,7 +367,7 @@ bool Controller::importMusicXml (const kf::File& f)
 // Articulation maps (decision 0072).
 juce::File Controller::articulationLibraryFile() const
 {
-    const auto folder = articulationFolder != juce::File() ? articulationFolder : engine.plugins().listFile().getParentDirectory();
+    const auto folder = articulationFolder != juce::File() ? articulationFolder : toJuce (engine.plugins().listFile().getParentDirectory());
     return folder.getChildFile ("Articulation Maps.json");
 }
 
@@ -659,7 +659,7 @@ std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmat
             if (auto it = r.states.find (d.id); it != r.states.end()) readState (it->second);
             if (auto it = r.kalibreStates.find (d.id); it != r.kalibreStates.end()) readState (it->second);
             if (d.plugin.format == "Kalibre") continue;
-            const PluginDescription* best = nullptr;
+            const kf::plugins::Description* best = nullptr;
             for (auto& desc : known)
             {
                 if (! desc.name.equalsIgnoreCase (juce::String (d.plugin.name))) continue;

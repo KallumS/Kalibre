@@ -816,7 +816,7 @@ TEST ("browser: plug-ins under MIDI Effects, Instruments and Audio Effects; righ
         c.project = Project();
         auto describe = [] (const String& name, bool instrument)
         {
-            PluginDescription d;
+            kf::plugins::Description d;
             d.name = name;
             d.pluginFormatName = "Kalibre";
             d.fileOrIdentifier = "test-gain:0";
@@ -1178,8 +1178,9 @@ TEST ("window (0197, layer 7): in Kalibre's own main window a plug-in dragged wi
         PluginManager plugins;
         Engine engine (plugins);
         Controller c (engine);
-        PluginDescription synth;
-        OwnProcessor (std::make_unique<KalibreSynth>()).fillInPluginDescription (synth);
+        juce::PluginDescription theirs;
+        OwnProcessor (std::make_unique<KalibreSynth>()).fillInPluginDescription (theirs);
+        const auto synth = kal::own (theirs);
         plugins.known().addType (synth);
         c.project = Project();
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");

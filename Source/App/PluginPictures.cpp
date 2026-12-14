@@ -82,9 +82,9 @@ juce::File fileFor (const kf::String& name, const kf::String& maker)
     return folder().getChildFile (toJuce (kf::File::createLegalFileName (base) + ".png"));
 }
 
-juce::File fileFor (const PluginDescription& d) { return fileFor (d.name, d.manufacturerName); }
+juce::File fileFor (const kf::plugins::Description& d) { return fileFor (d.name, d.manufacturerName); }
 
-bool has (const PluginDescription& d)
+bool has (const kf::plugins::Description& d)
 {
     const auto f = fileFor (d);
     auto& known = cache().exists;
@@ -93,7 +93,7 @@ bool has (const PluginDescription& d)
     return it->second;
 }
 
-Image of (const PluginDescription& d)
+Image of (const kf::plugins::Description& d)
 {
     if (! has (d)) return {};
     auto& c = cache();
@@ -121,7 +121,7 @@ Image of (const PluginDescription& d)
     return it->second.image;
 }
 
-bool keep (const Image& img, const PluginDescription& d)
+bool keep (const Image& img, const kf::plugins::Description& d)
 {
     if (img.isNull() || d.name.isEmpty()) return false;
     const auto f = fileFor (d);
@@ -186,7 +186,7 @@ bool generic (const PluginWindow& w) { return dynamic_cast<GenericAudioProcessor
 
 struct Taker::Current
 {
-    PluginDescription desc;
+    kf::plugins::Description desc;
     std::unique_ptr<AudioPluginInstance> instance;
     std::unique_ptr<PluginWindow> window;
 };
@@ -263,7 +263,7 @@ void Taker::letGoOfOld (bool all)
                    leaving.end());
 }
 
-void Taker::start (std::vector<PluginDescription> list, Progress progress, std::function<void (const Summary&)> finished)
+void Taker::start (std::vector<kf::plugins::Description> list, Progress progress, std::function<void (const Summary&)> finished)
 {
     if (busy()) return;
     folder().createDirectory();
@@ -314,15 +314,15 @@ void Taker::next()
     if (onProgress) onProgress (done, total, desc.name);
     stage = Stage::Next;
 
-    if (skipped().contains (desc.createIdentifierString()))
+    if (skipped().contains (toJuce (desc.createIdentifierString())))
     {
         ++summary.skipped;
-        summary.problems.add (desc.name + ": left out, as it closed Kalibre the last time its picture was taken");
+        summary.problems.add (toJuce (desc.name + ": left out, as it closed Kalibre the last time its picture was taken"));
         startTimer (10);
         return;
     }
     // Noted before it's opened: if it takes Kalibre down, it's left out next time.
-    marker().replaceWithText (desc.createIdentifierString() + "\n" + desc.name + "\n");
+    marker().replaceWithText (toJuce (desc.createIdentifierString() + "\n" + desc.name + "\n"));
     current = std::make_unique<Current>();
     current->desc = desc;
     juce::String error;   // the plug-in manager's, JUCE's for now
@@ -330,7 +330,7 @@ void Taker::next()
     if (! current->instance)
     {
         ++summary.failed;
-        summary.problems.add (desc.name + ": " + (error.isNotEmpty() ? error : juce::String ("it didn't open")));
+        summary.problems.add (toJuce (desc.name) + ": " + (error.isNotEmpty() ? error : juce::String ("it didn't open")));
         current.reset();
         marker().deleteFile();
         startTimer (10);
@@ -374,7 +374,7 @@ void Taker::shoot()
         else
         {
             ++summary.failed;
-            summary.problems.add (current->desc.name + ": its window showed nothing Kalibre could read");
+            summary.problems.add (toJuce (current->desc.name + ": its window showed nothing Kalibre could read"));
         }
     }
     // The plug-in's window closes now, in a message of its own (0056); the window

@@ -26,7 +26,7 @@ namespace kal
 {
 
 // Kalibre's own view (kf::ui, 0197, layer 2); its list, search and buttons JUCE's inside it.
-class PluginManagerView : public kf::ui::View, private theme::ListBoxModel, private juce::ChangeListener
+class PluginManagerView : public kf::ui::View, private theme::ListBoxModel, private juce::ChangeListener, private kf::ChangeListener
 {
 public:
     explicit PluginManagerView (Controller&);
@@ -42,7 +42,7 @@ public:
         bool on = true;
         PluginManager::Reason reason = PluginManager::Reason::Crashed;
         juce::String detail;
-        juce::PluginDescription desc;   // empty for a file turned off before it was read
+        kf::plugins::Description desc;   // empty for a file turned off before it was read
         std::optional<DeviceRole> role; // unknown for a file turned off before it was read
         bool sendsMidi = false;
     };
@@ -66,7 +66,7 @@ private:
     std::unique_ptr<pictures::Taker> taker;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // the taker's news reaches only a view still here
     kf::String takingNow;   // "3 of 40: Serum" while pictures are taken
-    void startPictures (std::vector<juce::PluginDescription>);
+    void startPictures (std::vector<kf::plugins::Description>);
     theme::HouseButton onlyOff { "Only Turned Off", "Show only the plug-ins that are turned off.", true };
     // The list in three parts, or all of it (0131).
     theme::HouseButton allKinds { "All Kinds", "Every plug-in.", true };
@@ -92,6 +92,7 @@ private:
     juce::SparseSet<int> selectionNow, selectionBefore;   // Option-click adds to the one before (decision 0053)
     kf::String getNameForRow (int row) override;
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     uikf::JuceChildren jucePart { *this };   // last: lets go of the list and buttons first
 };
 

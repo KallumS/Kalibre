@@ -44,16 +44,16 @@ void setFolder (const kf::File&);
 
 // A plug-in's picture's file, whether there is one or not.
 juce::File fileFor (const kf::String& name, const kf::String& maker);
-juce::File fileFor (const juce::PluginDescription&);
+juce::File fileFor (const kf::plugins::Description&);
 
-bool has (const juce::PluginDescription&);
+bool has (const kf::plugins::Description&);
 // The picture, read once and kept; a null Image when there's none.
-juce::Image of (const juce::PluginDescription&);
+juce::Image of (const kf::plugins::Description&);
 // The size a picture is kept at: what the browser shows it at, at twice the
 // screen's resolution (a picture is four rows tall there), no bigger (0143).
 inline constexpr int widest = 600, tallest = 280;
 // Writes it (made smaller to fit widest by tallest, its shape kept), and the browser shows it at once.
-bool keep (const juce::Image&, const juce::PluginDescription&);
+bool keep (const juce::Image&, const kf::plugins::Description&);
 // Told when a picture is kept or forgotten.
 juce::ChangeBroadcaster& changes();
 // Lets go of every picture held in memory (0144): the browser does when the
@@ -84,8 +84,8 @@ public:
     ~Taker() override;
 
     struct Summary { int taken = 0, noWindow = 0, failed = 0, skipped = 0; juce::StringArray problems; bool stopped = false; };
-    using Progress = std::function<void (int done, int total, const juce::String& name)>;
-    void start (std::vector<juce::PluginDescription>, Progress, std::function<void (const Summary&)> finished);
+    using Progress = std::function<void (int done, int total, const kf::String& name)>;
+    void start (std::vector<kf::plugins::Description>, Progress, std::function<void (const Summary&)> finished);
     void stop();
     bool busy() const { return stage != Stage::Idle; }
 
@@ -104,7 +104,7 @@ public:
 private:
     PluginManager& plugins;
     double rate;
-    std::vector<juce::PluginDescription> queue;
+    std::vector<kf::plugins::Description> queue;
     int total = 0, done = 0;
     Summary summary;
     Progress onProgress;

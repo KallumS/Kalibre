@@ -35,8 +35,8 @@ struct Browser::PluginList : public theme::ListBoxModel
         return kept.second;
     }
 
-    static std::string keyOf (const PluginDescription& d) { return d.createIdentifierString().toStdString(); }
-    bool isFavourite (const PluginDescription& d) const { return s.favourites.count (keyOf (d)) > 0; }
+    static std::string keyOf (const kf::plugins::Description& d) { return d.createIdentifierString().toStdString(); }
+    bool isFavourite (const kf::plugins::Description& d) const { return s.favourites.count (keyOf (d)) > 0; }
 
     void filter (const kf::String& text)
     {
@@ -45,13 +45,13 @@ struct Browser::PluginList : public theme::ListBoxModel
         const auto types = c.engine.plugins().known().getTypes();
         std::vector<browse::Entry> entries;
         std::vector<int> which;
-        entries.reserve ((size_t) types.size());
-        for (int i = 0; i < types.size(); ++i)
+        entries.reserve (types.size());
+        for (int i = 0; i < (int) types.size(); ++i)
         {
-            const auto& d = types.getReference (i);
+            const auto& d = types[(size_t) i];
             entries.push_back ({ d.name.toStdString(), d.manufacturerName.trim().toStdString(), (int) c.engine.plugins().roleOf (d), keyOf (d), {} });
-            if (text.isEmpty() || d.name.containsIgnoreCase (toJuce (text)) || d.manufacturerName.containsIgnoreCase (toJuce (text))
-                || d.pluginFormatName.containsIgnoreCase (toJuce (text)) || d.category.containsIgnoreCase (toJuce (text)))
+            if (text.isEmpty() || d.name.containsIgnoreCase (text) || d.manufacturerName.containsIgnoreCase (text)
+                || d.pluginFormatName.containsIgnoreCase (text) || d.category.containsIgnoreCase (text))
                 which.push_back (i);
         }
         groups = browse::arrange (entries, which, s);
@@ -64,7 +64,7 @@ struct Browser::PluginList : public theme::ListBoxModel
             {
                 const int owner = (int) lines.size();
                 lines.push_back ({ -1, i, 0 });
-                if (showPictures && pictures::has (types.getReference (i)))
+                if (showPictures && pictures::has (types[(size_t) i]))
                     for (int k = 0; k < pictureRows; ++k) lines.push_back ({ -1, i, 0, k, owner });
             }
         }
@@ -84,11 +84,11 @@ struct Browser::PluginList : public theme::ListBoxModel
         return lines[(size_t) row].slice >= 0 ? lines[(size_t) row].owner : row;
     }
 
-    const PluginDescription* at (int row) const
+    const kf::plugins::Description* at (int row) const
     {
         if (row < 0 || row >= (int) lines.size() || lines[(size_t) row].type < 0) return nullptr;
         types = c.engine.plugins().known().getTypes();
-        return &types.getReference (lines[(size_t) row].type);
+        return &types[(size_t) lines[(size_t) row].type];
     }
 
     int getNumRows() override { return (int) lines.size(); }
@@ -153,14 +153,14 @@ struct Browser::PluginList : public theme::ListBoxModel
         const int x = 4 + starWidth() + 2;
         g.setColour (theme::text);
         g.setFont (theme::font());
-        g.drawText (d->name, x, 0, w - 62 - x, h * 3 / 5, kf::draw::bottomLeft, true);
+        g.drawText (toJuce (d->name), x, 0, w - 62 - x, h * 3 / 5, kf::draw::bottomLeft, true);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         // Under its maker's heading, what it is instead of who made it.
         const auto under = s.grouping == browse::Grouping::ByDeveloper ? roleName ((int) c.engine.plugins().roleOf (*d)).dropLastCharacters (1)
                                                                        : d->manufacturerName;
         g.drawText (toJuce (under), x, h * 3 / 5, w - 62 - x, h * 2 / 5, kf::draw::topLeft, true);
-        g.drawText (d->pluginFormatName, w - 60, 0, 52, h, kf::draw::centredRight, false);
+        g.drawText (toJuce (d->pluginFormatName), w - 60, 0, 52, h, kf::draw::centredRight, false);
     }
 
     // A row of a picture chosen is its plug-in chosen.
@@ -181,7 +181,7 @@ struct Browser::PluginList : public theme::ListBoxModel
         return "plugin:" + juce::String (lines[(size_t) rows[0]].type);
     }
 
-    void addToChosen (const PluginDescription& d)
+    void addToChosen (const kf::plugins::Description& d)
     {
         Id track = c.focusTrack;
         if (track == 0) { c.addPluginOnNewTrack (d); return; }
@@ -240,7 +240,7 @@ struct Browser::PluginList : public theme::ListBoxModel
         shut[(size_t) role] = ! shut[(size_t) role];
         if (onToggled) onToggled();
     }
-    void toggleFavourite (const PluginDescription& d)
+    void toggleFavourite (const kf::plugins::Description& d)
     {
         if (! s.favourites.erase (keyOf (d))) s.favourites.insert (keyOf (d));
         if (onChanged) onChanged();
@@ -263,7 +263,7 @@ struct Browser::PluginList : public theme::ListBoxModel
 
     Controller& c;
     browse::Settings& s;
-    mutable Array<PluginDescription> types;
+    mutable std::vector<kf::plugins::Description> types;
 };
 
 // Every sampler player's patches (0183), under a heading for each player that
@@ -857,7 +857,7 @@ void Browser::toggleHeading (int role) { plugins->toggleRole (role); }
 
 juce::File Browser::listsFile() const
 {
-    return c.engine.plugins().listFile().getSiblingFile ("Browser.json");
+    return toJuce (c.engine.plugins().listFile().getSiblingFile ("Browser.json"));
 }
 
 void Browser::orderChanged()

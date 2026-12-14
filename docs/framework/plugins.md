@@ -3,9 +3,11 @@
 **In one sentence:** what Kalibre knows of each plug-in it has found, and the
 list of them it keeps between sessions, written and read as JUCE's were.
 
-**Status:** half-way (stage 6, 0199 layer 4). Kalibre's own description and
-list exist, each JUCE's to the letter; the plug-in manager moves onto them
-next. JUCE's scanning (its format manager) and hosting are still in use.
+**Status:** in use (stage 6, 0199 layer 4). The plug-in manager keeps its
+list in Kalibre's own, with Kalibre's own text, files and XML; the browser,
+the Plug-in Manager, the menus and the rest read descriptions as Kalibre's.
+JUCE's scanning (its format manager) and hosting are still in use: a
+description is turned into JUCE's only where a plug-in is looked for or made.
 **Code:** `Source/Framework/PluginDescription.*`, `Source/Framework/PluginList.*`;
 `Source/Engine/OwnPlugins.h` (each to JUCE's and back) · **Tests:** `Tests/App/TestJuceGone.cpp` · **Decision:** 0199
 
@@ -68,6 +70,8 @@ None: the list file is the same either way.
 | --- | --- | --- | --- |
 | Identifier strings, duplicates, matches, the saved XML and reading it, on 2,000 descriptions made by chance (accents, symbols, negative ids, large times) | "stage 6 (0199, layer 4): Kalibre's own plug-in description…" | passes | passes |
 | The list's order, finding, turning off, saving and reading back, on 3,000 changes by chance; watchers told once, later | "stage 6 (0199, layer 4): Kalibre's own plug-in list…" | passes | passes |
+| A song's form of a description (one line, no header) | "stage 6 (0199, layer 4): Kalibre's own plug-in description…" | passes | passes |
+| A list file JUCE's wrote, read by the plug-in manager and saved as JUCE's would have | "stage 6 (0199, layer 4): the plug-in manager keeps its list in Kalibre's own…" | passes | passes |
 
 ## Measures
 

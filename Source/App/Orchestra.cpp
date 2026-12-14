@@ -317,7 +317,7 @@ const Run* Controller::chosenRun() const
 juce::File Controller::trackPresetsFolder() const
 {
     const auto folder = presetsFolderForTracks != juce::File() ? presetsFolderForTracks
-                                                   : engine.plugins().listFile().getParentDirectory().getChildFile ("Track Presets");
+                                                   : toJuce (engine.plugins().listFile().getParentDirectory().getChildFile ("Track Presets"));
     folder.createDirectory();
     return folder;
 }
@@ -466,7 +466,7 @@ void Controller::gatherIntoFolder (Id folder)
 juce::File Controller::libraryDatabasePath() const
 {
     if (libraryDatabaseFile != juce::File()) return libraryDatabaseFile;
-    return engine.plugins().listFile().getParentDirectory().getChildFile ("Library Settings.json");
+    return toJuce (engine.plugins().listFile().getParentDirectory().getChildFile ("Library Settings.json"));
 }
 
 librarydb::Database Controller::libraryDatabase() const

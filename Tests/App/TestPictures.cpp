@@ -34,9 +34,9 @@ File pictureFolder()
     return f;
 }
 
-PluginDescription fake (const String& name, const String& format = "Fake", bool instrument = true)
+kf::plugins::Description fake (const String& name, const String& format = "Fake", bool instrument = true)
 {
-    PluginDescription d;
+    kf::plugins::Description d;
     d.name = name;
     d.manufacturerName = "Tests";
     d.pluginFormatName = format;
@@ -140,7 +140,7 @@ TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, c
         pictures::Taker::Summary result;
         std::vector<String> seen;
         taker.start ({ painter, riffer, broken },
-                     [&] (int done, int total, const String& name) { CHECK_EQ (total, 3); seen.push_back (String (done) + " " + name); },
+                     [&] (int done, int total, const kf::String& name) { CHECK_EQ (total, 3); seen.push_back (String (done) + " " + toJuce (name)); },
                      [&] (const pictures::Taker::Summary& s) { result = s; finished = true; });
         CHECK (taker.busy());
         // Each plug-in's window in a window of Kalibre's own (0197 layer 7): in front, no close button.
@@ -201,8 +201,8 @@ TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, c
         CHECK (pictures::Taker::skipped().isEmpty());
 
         // One being photographed when Kalibre closed is left out from then on.
-        pictures::folder().getChildFile ("Taking.txt").replaceWithText (painter.createIdentifierString());
-        CHECK (pictures::Taker::skipped().contains (painter.createIdentifierString()));
+        pictures::folder().getChildFile ("Taking.txt").replaceWithText (toJuce (painter.createIdentifierString()));
+        CHECK (pictures::Taker::skipped().contains (toJuce (painter.createIdentifierString())));
         finished = false;
         taker.start ({ painter }, {}, [&] (const pictures::Taker::Summary& s) { result = s; finished = true; });
         runFor (5000, [&] { return finished; });

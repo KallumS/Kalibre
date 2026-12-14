@@ -197,7 +197,7 @@ TEST ("random: the plug-ins scanned are in the pool, but not those that measure,
     Controller c (engine);
     auto scanned = [&] (const String& name, bool instrument, const String& category = {})
     {
-        PluginDescription d;
+        kf::plugins::Description d;
         d.name = name;
         d.pluginFormatName = "VST3";
         d.fileOrIdentifier = "/Library/Audio/Plug-Ins/VST3/" + name + ".vst3";
@@ -235,7 +235,7 @@ TEST ("random: a scanned plug-in that can't be loaded (gone since its scan) is l
     Engine engine (plugins);
     Controller c (engine);
     c.newProject();
-    PluginDescription d;
+    kf::plugins::Description d;
     d.name = "Gone Reverb";
     d.pluginFormatName = "VST3";
     d.fileOrIdentifier = "/nowhere/Gone Reverb.vst3";

@@ -60,8 +60,8 @@ public:
         if (error.isNotEmpty()) controller->say ("The audio device didn't start: " + error + " Choose one under Audio in the browser.", true);
         else if (plugins->known().getNumTypes() == 0)
             controller->say ("Welcome. Kalibre hasn't looked for your plug-ins yet: choose Plug-in Manager from " + kf::String (ui::words().settingsMenu) + " and click Scan for New Plug-ins.");
-        else if (! uninstalled.isEmpty())
-            controller->say ("Taken off the plug-in list, as they're no longer installed: " + uninstalled.joinIntoString (", ") + ".");
+        else if (! uninstalled.empty())
+            controller->say ("Taken off the plug-in list, as they're no longer installed: " + kf::join (uninstalled, ", ") + ".");
         else if (plugins->needingAnotherLook() > 0)
             controller->say ("Kalibre now opens each plug-in as it scans, to learn which send MIDI (Riffer, Scaler) and file them as MIDI effects. "
                              "Choose Plug-in Manager from " + kf::String (ui::words().settingsMenu) + " and click Scan for New Plug-ins: it looks at yours again.");

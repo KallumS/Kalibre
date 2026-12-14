@@ -1129,8 +1129,9 @@ void DeviceRack::photograph (Id device)
 {
     auto* inst = c.engine.instance (device);
     if (! inst || ! c.project.device (device)) return;
-    PluginDescription desc;
-    inst->fillInPluginDescription (desc);
+    juce::PluginDescription theirs;   // as the plug-in says (JUCE's, until hosting moves)
+    inst->fillInPluginDescription (theirs);
+    const auto desc = own (theirs);
     const bool wasOut = isFloating (device);
     if (! wasOut) float_ (device);
     auto it = windows.find (device);
@@ -1222,7 +1223,7 @@ void DeviceRack::addMenu (Controller& c, Id track, const kf::ui::View* target)
     m.addSubMenu ("Instruments", instruments, instruments.getNumItems() > 0 && ! launcherTrack);
     m.addSubMenu ("Audio Effects", effects, effects.getNumItems() > 0);
     m.addSubMenu ("Kalibre", kalibre);
-    if (types.isEmpty())
+    if (types.empty())
     {
         m.addSeparator();
         m.addItem (ui::u8 ("No plug-ins found yet. Plug-in Manager\xe2\x80\xa6"), [&c] { c.showPluginManager(); });

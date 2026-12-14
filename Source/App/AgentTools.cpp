@@ -105,7 +105,7 @@ struct Addable
 {
     kf::String name, format, maker;
     DeviceRole role = DeviceRole::AudioFx;
-    std::optional<PluginDescription> plugin;   // a scanned plug-in
+    std::optional<kf::plugins::Description> plugin;   // a scanned plug-in
     PluginRef builtIn;                         // otherwise one of Kalibre's own
 };
 

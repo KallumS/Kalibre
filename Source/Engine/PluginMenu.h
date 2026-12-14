@@ -11,6 +11,7 @@
 
 #include "Model.h"
 #include "Menu.h"
+#include "PluginDescription.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -27,7 +28,7 @@ namespace pluginmenu
 // The scanned plug-ins of these kinds; `chosen` gets the one clicked, with the kind it was chosen as.
 // Nothing scanned (or none of these kinds): a line saying where to scan.
 kf::ui::Menu make (PluginManager&, std::initializer_list<DeviceRole> kinds,
-                      std::function<void (const juce::PluginDescription&, DeviceRole)> chosen);
+                      std::function<void (const kf::plugins::Description&, DeviceRole)> chosen);
 // The heading each kind has.
 const char* heading (DeviceRole);
 

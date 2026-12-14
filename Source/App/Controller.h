@@ -450,16 +450,16 @@ public:
     //==========================================================================
     // Devices.
     // `position`: where in the track's devices (its role's place still kept); -1, after its kind.
-    void addPlugin (Id track, const juce::PluginDescription&, std::optional<DeviceRole> as = {}, int position = -1);
+    void addPlugin (Id track, const kf::plugins::Description&, std::optional<DeviceRole> as = {}, int position = -1);
     // A new track, named for the plug-in, with it on: one undo step (the browser, 0125).
     // A new track after the chosen one with the plug-in on it, one undo step; named `name` when
     // given, else after the plug-in, and with `state` (JUCE's base64) as its settings when given.
     // `also` changes the new track in the same undo step (a patch's articulation map, 0184); the
     // library's settings then leave the track's map as it is.
-    Id addPluginOnNewTrack (const juce::PluginDescription&, const kf::String& name = {}, const std::string& state = {},
+    Id addPluginOnNewTrack (const kf::plugins::Description&, const kf::String& name = {}, const std::string& state = {},
                             std::function<void (Project&, Id track)> also = {});
     // Where a plug-in's file is on this Mac (its bundle), or none (0125).
-    static juce::File pluginFile (const juce::PluginDescription&);
+    static juce::File pluginFile (const kf::plugins::Description&);
     void addBuiltIn (Id track, const PluginRef&, DeviceRole);
     // The Note Splitter (decision 0083): how many outputs, the track each goes to,
     // and a new track for each output without one. Each one undo step.

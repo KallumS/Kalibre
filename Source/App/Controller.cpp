@@ -762,9 +762,7 @@ void Controller::scanPlugins (std::vector<std::pair<kf::String, kf::String>> fil
         else say ("Scanning plug-ins, " + kf::String (roundToInt (p * 100)) + "%: " + what);
     };
     if (files.empty()) { pm.scan (progress); return; }
-    std::vector<std::pair<juce::String, juce::String>> theirs;   // the plug-in manager's, JUCE's for now
-    for (auto& [format, file] : files) theirs.push_back ({ toJuce (format), toJuce (file) });
-    pm.rescan (theirs, progress);
+    pm.rescan (files, progress);
 }
 
 void Controller::dismiss()
@@ -1392,7 +1390,7 @@ void refileEffects (Project& p, const PluginManager& plugins)
         bool moved = false;
         for (auto& d : devices)
             if (d.role == DeviceRole::MidiFx && d.plugin.format == "VST3")
-                if (PluginDescription desc; PluginManager::descriptionFor (d.plugin, desc) && plugins.roleOf (desc) == DeviceRole::AudioFx)
+                if (kf::plugins::Description desc; PluginManager::descriptionFor (d.plugin, desc) && plugins.roleOf (desc) == DeviceRole::AudioFx)
                 {
                     d.role = DeviceRole::AudioFx;
                     moved = true;
@@ -2592,7 +2590,7 @@ void Controller::selectAllNotes()
 }
 
 //==============================================================================
-void Controller::addPlugin (Id track, const PluginDescription& d, std::optional<DeviceRole> as, int position)
+void Controller::addPlugin (Id track, const kf::plugins::Description& d, std::optional<DeviceRole> as, int position)
 {
     const auto ref = PluginManager::refFor (d);
     const auto role = as ? *as : engine.plugins().roleOf (d);
@@ -2620,7 +2618,7 @@ void Controller::addPlugin (Id track, const PluginDescription& d, std::optional<
     sendChangeMessage();
 }
 
-Id Controller::addPluginOnNewTrack (const PluginDescription& d, const kf::String& name, const std::string& state,
+Id Controller::addPluginOnNewTrack (const kf::plugins::Description& d, const kf::String& name, const std::string& state,
                                     std::function<void (Project&, Id)> also)
 {
     const auto ref = PluginManager::refFor (d);
@@ -2648,10 +2646,10 @@ Id Controller::addPluginOnNewTrack (const PluginDescription& d, const kf::String
     return track;
 }
 
-juce::File Controller::pluginFile (const PluginDescription& d)
+juce::File Controller::pluginFile (const kf::plugins::Description& d)
 {
     const kf::File direct (d.fileOrIdentifier);
-    if (juce::File::isAbsolutePath (d.fileOrIdentifier) && direct.exists()) return toJuce (direct);
+    if (kf::File::isAbsolutePath (d.fileOrIdentifier) && direct.exists()) return toJuce (direct);
     // An Audio Unit is known by its codes: its bundle is looked for by name where AUs live.
     for (auto dir : { kf::File::getSpecialLocation (kf::File::userHomeDirectory).getChildFile ("Library/Audio/Plug-Ins/Components"),
                       kf::File ("/Library/Audio/Plug-Ins/Components") })

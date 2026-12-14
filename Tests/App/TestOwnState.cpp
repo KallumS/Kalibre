@@ -300,7 +300,7 @@ TEST ("presets (0194, layer 6): a preset saved is the JSON JUCE wrote, byte for 
     PluginManager plugins;
     Engine engine (plugins);
     Controller c (engine);
-    PluginDescription d;
+    kf::plugins::Description d;
     CHECK (PluginManager::descriptionFor (synthRef(), d));
     const Id t = c.addPluginOnNewTrack (d, "Synth");
     Id device = 0;

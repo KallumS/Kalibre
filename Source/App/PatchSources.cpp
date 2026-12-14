@@ -330,9 +330,9 @@ kf::String base64 (const std::string& bytes)
 
 // The player to add: by name, the VST3 first (the states written here are VST3's), the
 // newest Kontakt.
-std::optional<PluginDescription> playerPlugin (Controller& c, Player who)
+std::optional<kf::plugins::Description> playerPlugin (Controller& c, Player who)
 {
-    std::optional<PluginDescription> best;
+    std::optional<kf::plugins::Description> best;
     int bestScore = -1;
     for (auto& d : c.engine.plugins().known().getTypes())
     {
@@ -557,7 +557,7 @@ Found scan (const std::vector<std::string>& mapFolders)
 
 juce::File linksFile (const Controller& c)
 {
-    return c.engine.plugins().listFile().getParentDirectory().getChildFile ("Patch Maps.json");
+    return toJuce (c.engine.plugins().listFile().getParentDirectory().getChildFile ("Patch Maps.json"));
 }
 
 patchmaps::Links loadLinks (const Controller& c)
@@ -572,7 +572,7 @@ void saveLinks (const Controller& c, const patchmaps::Links& links)
 
 juce::File keptFile (const Controller& c)
 {
-    return c.engine.plugins().listFile().getParentDirectory().getChildFile ("Patches.json");
+    return toJuce (c.engine.plugins().listFile().getParentDirectory().getChildFile ("Patches.json"));
 }
 
 std::optional<Found> loadKept (const Controller& c, const std::vector<std::string>& mapFolders)
