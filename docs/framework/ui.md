@@ -634,6 +634,14 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026: layer 2: the arrangement (`Arrange`, the tracks along
+  time) is Kalibre's own view, carried in the main window by a
+  `uikf::Carried<Arrange>`; its headers are its own children, its playhead
+  each refresh of the screen (`onEachFrame`), its drawing over its children
+  on the card too (`JuceView`'s `cardOver`). A view that takes drops
+  (`kf::ui::DropTarget`, `FileDropTarget`) is carried by a `DropCarrier`,
+  which hands JUCE's drags and the system's files to it (a test). JUCE's
+  window side: 817 uses.
 - 13 December 2026: layer 7 begun: the settings windows (Studio, Keys, the
   Plug-in Manager, Library Folders, the Articulation Manager) are windows
   of Kalibre's own (`kal::SettingsWindow`), JUCE's behind

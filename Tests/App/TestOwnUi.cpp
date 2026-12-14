@@ -3179,3 +3179,53 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+TEST ("ui (0197, layer 2): what's dragged in JUCE's window, and files from the system, reach a view of Kalibre's own carried there, where they're let go")
+{
+    struct Catcher : public kf::ui::View, public kf::ui::DropTarget, public kf::ui::FileDropTarget
+    {
+        bool interestedInDrag (const kf::ui::DragItem& d) override { return d.description.toStdString().rfind ("clip:", 0) == 0; }
+        void dropped (const kf::ui::DragItem& d) override { got = d; ++drops; }
+        bool interestedInFiles (const std::vector<kf::String>& f) override { return ! f.empty() && f[0].toStdString().find (".wav") != std::string::npos; }
+        void filesDropped (const std::vector<kf::String>& f, kf::draw::Point at) override { files = f; filesAt = at; }
+        kf::ui::DragItem got;
+        int drops = 0;
+        std::vector<kf::String> files;
+        kf::draw::Point filesAt;
+    };
+    struct Plain : public kf::ui::View {};
+    uikf::Carried<Catcher> catcher;
+    catcher.setSize (300, 200);
+    uikf::Carried<Plain> source;
+    source.setSize (50, 50);
+
+    // JUCE's container finds what takes a drag among the components under the pointer.
+    auto* target = dynamic_cast<DragAndDropTarget*> (static_cast<Component*> (&catcher));
+    CHECK (target != nullptr);
+    if (target != nullptr)
+    {
+        const DragAndDropTarget::SourceDetails clip (var ("clip:42"), &source, Point<int> (120, 80));
+        CHECK (target->isInterestedInDragSource (clip));
+        CHECK (! target->isInterestedInDragSource (DragAndDropTarget::SourceDetails (var ("plugin:3"), &source, Point<int> (1, 1))));
+        target->itemDropped (clip);
+        CHECK_EQ (catcher->drops, 1);
+        CHECK_EQ (catcher->got.description.toStdString(), std::string ("clip:42"));
+        CHECK (catcher->got.source == &source.get());
+        CHECK_EQ (catcher->got.at.x, 120.0f);
+        CHECK_EQ (catcher->got.at.y, 80.0f);
+    }
+    auto* files = dynamic_cast<FileDragAndDropTarget*> (static_cast<Component*> (&catcher));
+    CHECK (files != nullptr);
+    if (files != nullptr)
+    {
+        CHECK (files->isInterestedInFileDrag ({ "/music/kick.wav" }));
+        CHECK (! files->isInterestedInFileDrag ({ "/music/notes.txt" }));
+        files->filesDropped ({ "/music/kick.wav" }, 30, 40);
+        CHECK_EQ (catcher->files.size(), (size_t) 1);
+        CHECK_EQ (catcher->filesAt.x, 30.0f);
+        CHECK_EQ (catcher->filesAt.y, 40.0f);
+    }
+    // A view that takes nothing isn't interested, so JUCE looks on to what holds it.
+    auto* plain = dynamic_cast<DragAndDropTarget*> (static_cast<Component*> (&source));
+    CHECK (plain == nullptr || ! plain->isInterestedInDragSource (DragAndDropTarget::SourceDetails (var ("clip:42"), &catcher, Point<int>())));
+}

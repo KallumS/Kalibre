@@ -85,40 +85,41 @@ private:
     uikf::JuceChildren jucePart { *this };   // last: lets go of the buttons first
 };
 
-class Arrange : public juce::Component,
+// Kalibre's own view (kf::ui, 0197 layer 2), carried by a JuceView in the
+// main window (uikf::Carried<Arrange>); on the graphics card when it's quicker.
+class Arrange : public kf::ui::View,
                 private juce::ChangeListener,
-                private juce::Timer,
-                public juce::FileDragAndDropTarget,
-                public juce::DragAndDropTarget,
-                public juce::TooltipClient,
+                public kf::ui::FileDropTarget,
+                public kf::ui::DropTarget,
                 private kf::ui::ScrollBar::Listener
 {
 public:
     explicit Arrange (Controller&);
     ~Arrange() override;
 
-    void paint (juce::Graphics&) override;
-    void paintOverChildren (juce::Graphics&) override;
-    // What paint and paintOverChildren draw, onto any canvas (kf::draw, 0196).
+    void paint (kf::draw::Canvas&) override;
+    void paintOver (kf::draw::Canvas&) override;
+    // What paint and paintOver draw, onto any canvas (kf::draw, 0196).
     void draw (Pen&);
     void drawOver (Pen&);
-    CardDrawing card, cardOver;   // on the graphics card, when it's on (0196)
     void resized() override;
 
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-    void mouseDoubleClick (const juce::MouseEvent&) override;
-    void mouseMove (const juce::MouseEvent&) override;
-    void mouseExit (const juce::MouseEvent&) override;
-    juce::String getTooltip() override;
-    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
-    void mouseMagnify (const juce::MouseEvent&, float) override;
+    void mouseDown (const kf::ui::Mouse&) override;
+    void mouseDrag (const kf::ui::Mouse&) override;
+    void mouseUp (const kf::ui::Mouse&) override;
+    void mouseDoubleClick (const kf::ui::Mouse&) override;
+    void mouseMove (const kf::ui::Mouse&) override;
+    void mouseExit (const kf::ui::Mouse&) override;
+    kf::String getTooltip() const override;
+    void mouseWheel (const kf::ui::Mouse&, const kf::ui::Wheel&) override;
+    void mouseMagnify (const kf::ui::Mouse&, float) override;
 
-    bool isInterestedInFileDrag (const juce::StringArray&) override;
-    void filesDropped (const juce::StringArray&, int x, int y) override;
-    bool isInterestedInDragSource (const SourceDetails&) override;
-    void itemDropped (const SourceDetails&) override;
+    bool interestedInFiles (const std::vector<kf::String>&) override;
+    void filesDropped (const std::vector<kf::String>&, kf::draw::Point) override;
+    bool interestedInDrag (const kf::ui::DragItem&) override;
+    void dropped (const kf::ui::DragItem&) override;
+    // Files dropped at a place (the browser's and the Finder's, and tests).
+    void filesDropped (const juce::StringArray&, int x, int y);
 
     Timeline timeline;
     float xOfTick (Tick t) const { return xOf (t); }   // where a moment is, across the arrangement
@@ -144,12 +145,11 @@ private:
     uikf::FilePanels chooser;   // Import Audio Here, Split at Transients (0095)
     Tick trimShift = 0;        // Shift-drag resizing: how far the edge is from where the drag began (0095)
     bool shiftTrim = false;
-    juce::OwnedArray<uikf::Carried<TrackHeader>> headers;
+    juce::OwnedArray<TrackHeader> headers;
     // The headers' column, below the ruler and its lanes: scrolled headers are cut off at
     // its top, never drawn over the Sections and Chords lanes (0120).
-    std::unique_ptr<juce::VBlankAttachment> vblank;
     float playheadX() const { return (float) headerWidth() + timeline.xAt (c.playheadExact()); }
-    juce::Component headerColumn;
+    kf::ui::View headerColumn;
     theme::ScrollBar vbar { true }, hbar { false };   // Kalibre's own (0197 layer 4)
     int scrollY = 0;
 
@@ -193,7 +193,7 @@ private:
     juce::Point<int> boxFrom, boxTo;
     std::set<Id> boxBefore;
     bool boxAdds = false;
-    void startRange (const juce::MouseEvent&);
+    void startRange (const uikf::Event&);
     void boxTo_ (juce::Point<int>);
 public:
     // Where a clip's name bar ends, down from the top of its row (dragging there moves the clip, 0141).
@@ -256,10 +256,10 @@ private:
     std::optional<ToolDrag> toolDrag;
     Tick toolHoverTick = -1;           // Split: where a click would cut
     Id toolHoverClip = 0;
-    bool toolDown (const juce::MouseEvent&);
-    void toolDragTo (const juce::MouseEvent&);
-    void toolUp (const juce::MouseEvent&);
-    void toolMove (const juce::MouseEvent&);
+    bool toolDown (const uikf::Event&);
+    void toolDragTo (const uikf::Event&);
+    void toolUp (const uikf::Event&);
+    void toolMove (const uikf::Event&);
     void paintTool (Pen&);
     juce::Rectangle<int> rowBounds (const Row&) const;
     double automationValueAt (const Row&, int y) const;
@@ -272,7 +272,8 @@ public:
 private:
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
-    void timerCallback() override;
+    void timerCallback();   // each refresh of the screen: the playhead
+    juce::Point<int> lastMouse;   // where the pointer was last over it (its tip)
     float lastPlayheadX = -1;
     int chordSounding = -1;   // the chord lane's lit chord: the whole lane drawn again when it changes (the UAT)
     void scrollBarMoved (kf::ui::ScrollBar*, double) override;

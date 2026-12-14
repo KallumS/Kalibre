@@ -2028,7 +2028,7 @@ TEST ("track headers: an I/O button beside M, S and R says where the track liste
     const Id ret = edit::addTrack (c.project, TrackKind::Return, "Reverb");
     c.project.track (t)->output = ret;
     c.refresh();
-    Arrange arrange (c);
+    uikf::Carried<Arrange> arrange (c);
     arrange.setSize (1200, 600);
     c.refresh();
     MessageManager::getInstance()->runDispatchLoopUntil (50);
@@ -2851,15 +2851,15 @@ TEST ("track names: a click on a track's name goes to its header, to choose and 
         c.project = Project();
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Track 1");
         c.refresh();
-        Arrange arrange (c);
+        uikf::Carried<Arrange> arrange (c);
         arrange.setSize (1200, 500);
         arrange.resized();
-        uikf::Carried<TrackHeader>* header = nullptr;
+        uikf::JuceView* header = nullptr;
         std::function<void (Component&)> find = [&] (Component& comp)
         {
             for (auto* ch : comp.getChildren())
             {
-                if (auto* h = dynamic_cast<uikf::Carried<TrackHeader>*> (ch); h && h->get().id == t) header = h;
+                if (auto* h = dynamic_cast<uikf::JuceView*> (ch); h && uikf::viewIn<TrackHeader> (h) != nullptr && uikf::viewIn<TrackHeader> (h)->id == t) header = h;
                 else find (*ch);
             }
         };
@@ -2867,7 +2867,7 @@ TEST ("track names: a click on a track's name goes to its header, to choose and 
         CHECK (header != nullptr);
         if (! header) return;
         kf::ui::Label* name = nullptr;
-        for (auto* ch : header->get().children()) if (auto* l = dynamic_cast<kf::ui::Label*> (ch)) name = l;
+        for (auto* ch : uikf::viewIn<TrackHeader> (header)->children()) if (auto* l = dynamic_cast<kf::ui::Label*> (ch)) name = l;
         CHECK (name != nullptr);
         if (! name) return;
         const auto b = name->bounds();
@@ -2891,15 +2891,15 @@ TEST ("track names: double-click opens the name to type, and it stays open while
         c.project = Project();
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Track 1");
         c.refresh();
-        Arrange arrange (c);
+        uikf::Carried<Arrange> arrange (c);
         arrange.setSize (1200, 500);
         arrange.resized();
-        uikf::Carried<TrackHeader>* header = nullptr;
+        uikf::JuceView* header = nullptr;
         std::function<void (Component&)> find = [&] (Component& comp)
         {
             for (auto* ch : comp.getChildren())
             {
-                if (auto* h = dynamic_cast<uikf::Carried<TrackHeader>*> (ch); h && h->get().id == t) header = h;
+                if (auto* h = dynamic_cast<uikf::JuceView*> (ch); h && uikf::viewIn<TrackHeader> (h) != nullptr && uikf::viewIn<TrackHeader> (h)->id == t) header = h;
                 else find (*ch);
             }
         };
@@ -2907,7 +2907,7 @@ TEST ("track names: double-click opens the name to type, and it stays open while
         CHECK (header != nullptr);
         if (! header) return;
         kf::ui::Label* name = nullptr;
-        for (auto* ch : header->get().children()) if (auto* l = dynamic_cast<kf::ui::Label*> (ch)) name = l;
+        for (auto* ch : uikf::viewIn<TrackHeader> (header)->children()) if (auto* l = dynamic_cast<kf::ui::Label*> (ch)) name = l;
         CHECK (name != nullptr);
         if (! name) return;
         name->showEditor();                                     // as the double-click does
@@ -2915,7 +2915,7 @@ TEST ("track names: double-click opens the name to type, and it stays open while
         // The first click chose the track; the arrangement refreshes after.
         c.chooseTrack (t, {}, c.arrangeOrder());
         arrange.resized();
-        if (auto* tr = c.project.track (t)) header->get().update (*tr);
+        if (auto* tr = c.project.track (t)) uikf::viewIn<TrackHeader> (header)->update (*tr);
         CHECK (name->isBeingEdited());
         name->hideEditor (true);
     }
@@ -3285,21 +3285,23 @@ TEST ("arrangement: scrolled down, the tracks' headers never cover the Sections 
     for (int i = 0; i < 12; ++i) edit::addTrack (c.project, TrackKind::Track, "Track " + std::to_string (i + 1));
     c.showSectionLane = c.showChordLane = true;
     c.refresh();
-    Arrange arrange (c);
+    uikf::Carried<Arrange> arrange (c);
     arrange.setSize (1200, 500);
     arrange.resized();
     // Scrolled down by a track and a half.
-    arrange.mouseWheelMove (MouseEvent (Desktop::getInstance().getMainMouseSource(), { 600.0f, 300.0f }, {}, 1.0f, 0, 0, 0, 0,
-                                        &arrange, &arrange, Time::getCurrentTime(), { 600.0f, 300.0f }, Time::getCurrentTime(), 1, false),
-                            MouseWheelDetails { 0.0f, -0.3f, false, false, false });
-    const int lanesBottom = arrange.rulerHeight();
+    kf::ui::Mouse at;
+    at.position = at.downPosition = { 600.0f, 300.0f };
+    kf::ui::Wheel wheel;
+    wheel.deltaY = -0.3f;
+    arrange->mouseWheel (at, wheel);
+    const int lanesBottom = arrange->rulerHeight();
     CHECK (lanesBottom > 60);
     int shown = 0;
     std::function<void (Component&)> walk = [&] (Component& comp)
     {
         for (auto* ch : comp.getChildren())
         {
-            if (auto* h = dynamic_cast<uikf::Carried<TrackHeader>*> (ch); h && h->isVisible())
+            if (auto* h = dynamic_cast<uikf::JuceView*> (ch); h && uikf::viewIn<TrackHeader> (h) != nullptr && h->isVisible())
             {
                 ++shown;
                 // Where it's drawn in the arrangement, cut to what shows of it.

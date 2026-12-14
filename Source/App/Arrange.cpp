@@ -481,9 +481,13 @@ void TrackHeader::mouseDrag (const kf::ui::Mouse& m)
 
 void TrackHeader::mouseUp (const kf::ui::Mouse& m)
 {
-    // Where it was let go, down the arrangement: the header's carrier sits in its column.
-    if (auto* carrier = uikf::componentOf (*this); dragging && carrier != nullptr)
-        arrange.reorder (id, arrange.getLocalPoint (carrier, Point<float> (m.position.x, m.position.y)).roundToInt().y);
+    // Where it was let go, down the arrangement: the header sits in its column.
+    if (dragging)
+    {
+        float y = m.position.y;
+        for (const kf::ui::View* v = this; v != nullptr && v != &arrange; v = v->parent()) y += v->bounds().y;
+        arrange.reorder (id, roundToInt (y));
+    }
     dragging = false;
 }
 
@@ -493,23 +497,30 @@ void TrackHeader::mouseDoubleClick (const kf::ui::Mouse&) { name.showEditor(); }
 Arrange::Arrange (Controller& ctrl) : c (ctrl)
 {
     headerColumn.setInterceptsMouseClicks (false, true);
-    addAndMakeVisible (headerColumn);
-    addAndMakeVisible (vbar.onScreen());
-    addAndMakeVisible (hbar.onScreen());
+    add (headerColumn);
+    add (vbar);
+    add (hbar);
+    vbar.setVisible (true);
+    hbar.setVisible (true);
     vbar.setAutoHide (false);
     hbar.setAutoHide (false);
     vbar.addListener (this);
     hbar.addListener (this);
     setWantsKeyboardFocus (false);
-    setTitle ("Tracks");
+    describe (kf::ui::Role::none, "Tracks");
+    setDrawnOnCard (true);   // on the graphics card when it's quicker (0196)
     c.addChangeListener (this);
     // The playhead follows the screen's own refresh, not a timer of its own: a timer beats
     // against the screen and the audio's blocks, and the playhead stuttered (0121).
-    vblank = std::make_unique<VBlankAttachment> (this, [this] { timerCallback(); });
+    onEachFrame ([this] { timerCallback(); });
     changeListenerCallback (nullptr);
 }
 
-Arrange::~Arrange() { c.removeChangeListener (this); }
+Arrange::~Arrange()
+{
+    c.removeChangeListener (this);
+    headers.clear();   // out of the column before it goes
+}
 
 void Arrange::scrollBarMoved (kf::ui::ScrollBar* bar, double v)
 {
@@ -525,7 +536,7 @@ int Arrange::rulerHeight() const
 
 Rectangle<int> Arrange::laneArea() const
 {
-    return getLocalBounds().withTrimmedTop (rulerHeight()).withTrimmedLeft (headerWidth())
+    return uikf::area (*this).withTrimmedTop (rulerHeight()).withTrimmedLeft (headerWidth())
                            .withTrimmedRight (theme::px (12)).withTrimmedBottom (theme::px (12));
 }
 
@@ -572,11 +583,11 @@ void Arrange::layoutRows()
     // Headers: one per track row on screen, made or reused; those scrolled out of
     // view are hidden, not updated (5000 tracks, 0175: only what's seen is worked on).
     for (int i = headers.size(); --i >= 0;)
-        if (! shown.count (headers[i]->get().id)) headers.remove (i);
+        if (! shown.count (headers[i]->id)) headers.remove (i);
     const int top = rulerHeight();
-    headerColumn.setBounds (0, top, headerWidth(), jmax (0, getHeight() - top));
-    std::unordered_map<Id, uikf::Carried<TrackHeader>*> byTrack;
-    for (auto* x : headers) byTrack[x->get().id] = x;
+    headerColumn.setBounds (0.0f, (float) top, (float) headerWidth(), (float) jmax (0, getHeight() - top));
+    std::unordered_map<Id, TrackHeader*> byTrack;
+    for (auto* x : headers) byTrack[x->id] = x;
     std::unordered_map<Id, const Track*> trackById;
     for (auto& t : c.project.tracks) trackById[t.id] = &t;
     for (auto& r : rows)
@@ -584,12 +595,12 @@ void Arrange::layoutRows()
         if (! r.isClips()) continue;
         const bool onScreen = r.y - scrollY + r.h > 0 && r.y - scrollY < headerColumn.getHeight();
         auto found = byTrack.find (r.track);
-        uikf::Carried<TrackHeader>* h = found != byTrack.end() ? found->second : nullptr;
+        TrackHeader* h = found != byTrack.end() ? found->second : nullptr;
         if (! onScreen) { if (h) h->setVisible (false); continue; }
-        if (! h) { h = headers.add (new uikf::Carried<TrackHeader> (*this, c, r.track)); headerColumn.addAndMakeVisible (h); byTrack[r.track] = h; }
-        h->setBounds (0, r.y - scrollY, headerWidth(), r.h);
+        if (! h) { h = headers.add (new TrackHeader (*this, c, r.track)); headerColumn.add (*h); byTrack[r.track] = h; }
+        h->setBounds (0.0f, (float) (r.y - scrollY), (float) headerWidth(), (float) r.h);
         h->setVisible (true);
-        if (auto t = trackById.find (r.track); t != trackById.end()) h->get().update (*t->second);
+        if (auto t = trackById.find (r.track); t != trackById.end()) h->update (*t->second);
     }
     const auto lanes = laneArea();
     vbar.setRangeLimits (0, jmax (contentHeight + theme::px (80), lanes.getHeight()));
@@ -602,8 +613,8 @@ void Arrange::layoutRows()
 void Arrange::resized()
 {
     const auto lanes = laneArea();
-    vbar.setBounds (getWidth() - theme::px (12), lanes.getY(), theme::px (12), lanes.getHeight());
-    hbar.setBounds (lanes.getX(), getHeight() - theme::px (12), lanes.getWidth(), theme::px (12));
+    uikf::place (vbar, { getWidth() - theme::px (12), lanes.getY(), theme::px (12), lanes.getHeight() });
+    uikf::place (hbar, { lanes.getX(), getHeight() - theme::px (12), lanes.getWidth(), theme::px (12) });
     layoutRows();
 }
 
@@ -1222,10 +1233,8 @@ void Arrange::drawTake (Pen& g, const Track& t, int index, Rectangle<int> r)
     g.restoreState();
 }
 
-void Arrange::paint (Graphics& graphics)
+void Arrange::paint (kf::draw::Canvas& canvas)
 {
-    if (card.paint (graphics, *this, [this] (Pen& g) { draw (g); })) return;
-    JuceCanvas canvas (graphics);
     Pen g (canvas);
     draw (g);
 }
@@ -1382,10 +1391,8 @@ void Arrange::draw (Pen& g)
     g.fillRect (headerWidth() - 1, rulerHeight(), 1, getHeight());
 }
 
-void Arrange::paintOverChildren (Graphics& graphics)
+void Arrange::paintOver (kf::draw::Canvas& canvas)
 {
-    if (cardOver.paint (graphics, *this, [this] (Pen& g) { drawOver (g); })) return;
-    JuceCanvas canvas (graphics);
     Pen g (canvas);
     drawOver (g);
 }
@@ -1452,27 +1459,29 @@ const Clip* Arrange::clipAt (Point<int> p, const Track** owner) const
     return nullptr;
 }
 
-juce::String Arrange::getTooltip()
+kf::String Arrange::getTooltip() const
 {
     // The Sections lane says how to move a section.
-    const auto pos = getMouseXYRelative();
+    const auto pos = lastMouse;
     const int lane = theme::px (36);
     if (sectionLaneHeight() > 0 && pos.y >= lane && pos.y < lane + sectionLaneHeight() && pos.x >= headerWidth())
-        return theme::wrapTip ("Click a section to go to it. Shift-drag it to move it, with all its music, to another bar: what's there moves out of its way. Right-click for more.");
+        return kf::String (theme::wrapTip ("Click a section to go to it. Shift-drag it to move it, with all its music, to another bar: what's there moves out of its way. Right-click for more.").toStdString());
     return {};
 }
 
-void Arrange::mouseMove (const MouseEvent& e)
+void Arrange::mouseMove (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
+    lastMouse = e.getPosition();
     const auto lanes = laneArea();
     // What the pointer is over, for the message line (0070).
     const auto* over = lanes.contains (e.getPosition()) ? clipAt (e.getPosition()) : nullptr;
     c.hover (over ? over->id : 0);
-    if (! lanes.contains (e.getPosition())) { setMouseCursor (MouseCursor::NormalCursor); return; }
+    if (! lanes.contains (e.getPosition())) { setMouseCursor (kf::ui::Cursor::Kind::normal); return; }
     // A tool's own pointer over the lanes (decision 0092).
     if (c.arrangeTool.tool != tools::Tool::Select && ! (c.arrangeTool.tool == tools::Tool::Draw && over))
     {
-        setMouseCursor (uikf::toJuce (toolicons::cursor (c.arrangeTool.tool)));
+        setMouseCursor (toolicons::cursor (c.arrangeTool.tool));
         toolMove (e);
         return;
     }
@@ -1482,19 +1491,20 @@ void Arrange::mouseMove (const MouseEvent& e)
         const float x0 = xOf (clip->start), x1 = xOf (clip->end());
         const auto* row = rowAt (e.y);
         const bool onBar = row && (float) e.y <= (float) (lanes.getY() + row->y - scrollY) + nameBarHeight (row->h);
-        if ((float) e.x < x0 + edge || (float) e.x > x1 - edge || e.mods.isShiftDown()) setMouseCursor (MouseCursor::LeftRightResizeCursor);
-        else if (onBar || e.mods.isAltDown()) setMouseCursor (MouseCursor::DraggingHandCursor);
-        else setMouseCursor (MouseCursor::IBeamCursor);   // a time range (0141)
+        if ((float) e.x < x0 + edge || (float) e.x > x1 - edge || e.mods.isShiftDown()) setMouseCursor (kf::ui::Cursor::Kind::leftRightResize);
+        else if (onBar || e.mods.isAltDown()) setMouseCursor (kf::ui::Cursor::Kind::draggingHand);
+        else setMouseCursor (kf::ui::Cursor::Kind::iBeam);   // a time range (0141)
     }
     else if (const auto* row = rowAt (e.y); row && row->isClips())
-        setMouseCursor (e.y < lanes.getY() + row->y - scrollY + row->h / 2 ? MouseCursor::CrosshairCursor : MouseCursor::IBeamCursor);
-    else setMouseCursor (MouseCursor::NormalCursor);
+        setMouseCursor (e.y < lanes.getY() + row->y - scrollY + row->h / 2 ? kf::ui::Cursor::Kind::crosshair : kf::ui::Cursor::Kind::iBeam);
+    else setMouseCursor (kf::ui::Cursor::Kind::normal);
 }
 
-void Arrange::mouseExit (const MouseEvent&) { c.hover (0); }
+void Arrange::mouseExit (const kf::ui::Mouse&) { c.hover (0); }
 
-void Arrange::mouseDown (const MouseEvent& e)
+void Arrange::mouseDown (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     // What the lower zone showed before this press, for a clip dragged out of the
     // arrangement onto it (0152): the press opens the clip in the editor.
     pressFocus = c.focusTrack;
@@ -1723,7 +1733,7 @@ void Arrange::mouseDown (const MouseEvent& e)
 }
 
 // A time range from where the mouse went down, as the Range tool marks one (0141).
-void Arrange::startRange (const MouseEvent& e)
+void Arrange::startRange (const uikf::Event& e)
 {
     const auto* row = rowAt (e.getMouseDownY());
     if (! row) return;
@@ -1772,8 +1782,9 @@ void Arrange::boxTo_ (Point<int> to)
     repaint();
 }
 
-void Arrange::mouseDrag (const MouseEvent& e)
+void Arrange::mouseDrag (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     if (toolDrag) { toolDragTo (e); return; }
     const Tick at = tickAt ((float) e.x);
     // A press that waited to see: once the mouse has moved, a time range or a box (0141).
@@ -1815,7 +1826,7 @@ void Arrange::mouseDrag (const MouseEvent& e)
                     repaint();
                     onClipDraggedOut (id);
                 }
-                else if (auto* dnd = DragAndDropContainer::findParentDragContainerFor (this))
+                else if (auto* dnd = DragAndDropContainer::findParentDragContainerFor (uikf::componentOf (*this)))
                 {
                     const kf::String name (clip->name.empty() ? (c.project.track (dragTrack) ? c.project.track (dragTrack)->name : std::string()) : clip->name);
                     const int w = theme::px (160), h = theme::px (24);
@@ -1832,7 +1843,7 @@ void Arrange::mouseDrag (const MouseEvent& e)
                     drag = Drag::None;
                     dragClip = 0;
                     repaint();
-                    dnd->startDragging ("clip:" + juce::String ((int64) id), this, ScaledImage (chip), false);
+                    dnd->startDragging ("clip:" + juce::String ((int64) id), uikf::componentOf (*this), ScaledImage (chip), false);
                 }
                 break;
             }
@@ -1964,8 +1975,9 @@ std::vector<Arrange::Moving> Arrange::movingTogether() const
     return out;
 }
 
-void Arrange::mouseUp (const MouseEvent& e)
+void Arrange::mouseUp (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     if (toolDrag) { toolUp (e); return; }
     if (drag == Drag::Box)
     {
@@ -2093,8 +2105,9 @@ void Arrange::mouseUp (const MouseEvent& e)
     repaint();
 }
 
-void Arrange::mouseDoubleClick (const MouseEvent& e)
+void Arrange::mouseDoubleClick (const kf::ui::Mouse& mouse)
 {
+    const uikf::Event e (mouse);
     const auto lanes = laneArea();
     if (inChordLane (e.getPosition()))
     {
@@ -2126,8 +2139,9 @@ void Arrange::mouseDoubleClick (const MouseEvent& e)
     c.newMidiClip (t->id, tempo.barStart (bar), tempo.meterAtBar (bar).barTicks());
 }
 
-void Arrange::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
+void Arrange::mouseWheel (const kf::ui::Mouse& mouse, const kf::ui::Wheel& w)
 {
+    const uikf::Event e (mouse);
     if (e.mods.isCommandDown() || e.mods.isCtrlDown())
     {
         timeline.zoomAround ((float) (e.x - headerWidth()), w.deltaY > 0 ? 1.15 : 1.0 / 1.15);
@@ -2143,8 +2157,9 @@ void Arrange::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
     repaint();
 }
 
-void Arrange::mouseMagnify (const MouseEvent& e, float scale)
+void Arrange::mouseMagnify (const kf::ui::Mouse& mouse, float scale)
 {
+    const uikf::Event e (mouse);
     timeline.zoomAround ((float) (e.x - headerWidth()), scale);
     layoutRows();
     repaint();
@@ -2532,11 +2547,18 @@ void Arrange::laneMenu (const Row& row, Point<int> at)
 }
 
 //==============================================================================
-bool Arrange::isInterestedInFileDrag (const StringArray& files)
+bool Arrange::interestedInFiles (const std::vector<kf::String>& files)
 {
     for (auto& f : files)
         if (kf::File (f).hasFileExtension ("wav;aif;aiff;flac;mp3;ogg;mid;midi")) return true;
     return false;
+}
+
+void Arrange::filesDropped (const std::vector<kf::String>& files, kf::draw::Point at)
+{
+    StringArray list;
+    for (auto& f : files) list.add (String::fromUTF8 (f.toRawUTF8()));
+    filesDropped (list, roundToInt (at.x), roundToInt (at.y));
 }
 
 void Arrange::filesDropped (const StringArray& files, int x, int y)
@@ -2551,23 +2573,24 @@ void Arrange::filesDropped (const StringArray& files, int x, int y)
     }
 }
 
-bool Arrange::isInterestedInDragSource (const SourceDetails& d)
+bool Arrange::interestedInDrag (const kf::ui::DragItem& d)
 {
-    const auto t = d.description.toString();
+    const auto t = String::fromUTF8 (d.description.toRawUTF8());
     return t.startsWith ("plugin:") || t.startsWith ("file:") || t.startsWith ("drums:");
 }
 
-void Arrange::itemDropped (const SourceDetails& d)
+void Arrange::dropped (const kf::ui::DragItem& d)
 {
-    const auto* row = rowAt (d.localPosition.y);
-    const auto text = d.description.toString();
+    const juce::Point<int> local (roundToInt (d.at.x), roundToInt (d.at.y));
+    const auto* row = rowAt (local.y);
+    const auto text = String::fromUTF8 (d.description.toRawUTF8());
     if (text.startsWith ("drums:"))
     {
         // Kalibre Drums' pattern (0105), dragged from its window: a clip where it's let go.
         const auto* from = reinterpret_cast<const AudioProcessor*> ((pointer_sized_int) text.fromFirstOccurrenceOf ("drums:", false, false).getHexValue64());
         // A beat is bars long: let go within a beat of a bar line, it starts on the bar (the UAT
         // let go a little after bar 1 and got a sixteenth late); further off, on the grid.
-        const Tick at = std::max<Tick> (0, tickAt ((float) d.localPosition.x));
+        const Tick at = std::max<Tick> (0, tickAt ((float) local.x));
         const int b = c.project.tempo.barAt (at);
         const Tick before = c.project.tempo.barStart (b), after = c.project.tempo.barStart (b + 1);
         const Tick bar = at - before <= after - at ? before : after;
@@ -2576,7 +2599,7 @@ void Arrange::itemDropped (const SourceDetails& d)
     }
     if (text.startsWith ("file:"))
     {
-        filesDropped ({ text.fromFirstOccurrenceOf ("file:", false, false) }, d.localPosition.x, d.localPosition.y);
+        filesDropped (StringArray { text.fromFirstOccurrenceOf ("file:", false, false) }, local.x, local.y);
         return;
     }
     const int index = text.fromFirstOccurrenceOf ("plugin:", false, false).getIntValue();

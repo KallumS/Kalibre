@@ -179,7 +179,7 @@ private:
     struct ForeignPeer;
     std::vector<std::unique_ptr<ForeignPeer>> foreign;
     bool placing = false;   // JUCE moved it: not told back
-    CardDrawing card;   // for a view drawn on the card (View::setDrawnOnCard, 0196)
+    CardDrawing card, cardOver;   // for a view drawn on the card (View::setDrawnOnCard, 0196): under its children, and over
 
     void placed() override;
     void shown() override;
@@ -227,14 +227,41 @@ struct Holding
     V held;
 };
 
+// The carrier of a view that takes what's dragged within the window
+// (kf::ui::DropTarget) or files from the system (kf::ui::FileDropTarget): JUCE's
+// drags go to the view, if it takes them; else JUCE looks on to its parents.
+class DropCarrier : public JuceView, public juce::DragAndDropTarget, public juce::FileDragAndDropTarget
+{
+public:
+    using JuceView::JuceView;
+    bool isInterestedInDragSource (const SourceDetails&) override;
+    void itemDragEnter (const SourceDetails&) override;
+    void itemDragMove (const SourceDetails&) override;
+    void itemDragExit (const SourceDetails&) override;
+    void itemDropped (const SourceDetails&) override;
+    bool shouldDrawDragImageWhenOver() override;
+    bool isInterestedInFileDrag (const juce::StringArray&) override;
+    void fileDragEnter (const juce::StringArray&, int x, int y) override;
+    void fileDragMove (const juce::StringArray&, int x, int y) override;
+    void fileDragExit (const juce::StringArray&) override;
+    void filesDropped (const juce::StringArray&, int x, int y) override;
+};
+// A carrier for a view: a DropCarrier for one that takes drops.
+std::unique_ptr<JuceView> carrierFor (kf::ui::View&);
+
 template <typename V>
-class Carried : private Holding<V>, public JuceView
+using CarrierOf = std::conditional_t<std::is_base_of_v<kf::ui::DropTarget, V> || std::is_base_of_v<kf::ui::FileDropTarget, V>, DropCarrier, JuceView>;
+
+template <typename V>
+class Carried : private Holding<V>, public CarrierOf<V>
 {
 public:
     template <typename... Args>
-    explicit Carried (Args&&... args) : Holding<V> (std::forward<Args> (args)...), JuceView (Holding<V>::held) {}
+    explicit Carried (Args&&... args) : Holding<V> (std::forward<Args> (args)...), CarrierOf<V> (Holding<V>::held) {}
     V& get() { return Holding<V>::held; }
+    const V& get() const { return Holding<V>::held; }
     V* operator->() { return &get(); }
+    const V* operator->() const { return &get(); }
 };
 // Menus (layer 3): a kf::ui::Menu shown, today as JUCE's PopupMenu built from it,
 // so it looks and behaves as before; on the Mac by its own menus (NSMenu) when

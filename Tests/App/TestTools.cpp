@@ -66,24 +66,24 @@ struct Song
 
 struct ArrangeView
 {
-    Arrange view;
+    uikf::Carried<Arrange> view;
     explicit ArrangeView (Controller& c) : view (c)
     {
         view.setSize (1400, 600);
-        view.timeline.startTick = 0;
-        view.timeline.pixelsPerTick = 100.0 / PPQ;   // a beat is 100 points
+        view->timeline.startTick = 0;
+        view->timeline.pixelsPerTick = 100.0 / PPQ;   // a beat is 100 points
         c.refresh();
         MessageManager::getInstance()->runDispatchLoopUntil (20);
     }
     // The middle of a track's lane (the tracks are 64 points tall, first to last).
     Point<int> at (Tick t, int track) const
     {
-        return { view.headerWidth() + roundToInt (view.timeline.x (t)), view.rulerHeight() + track * theme::px (64) + theme::px (32) };
+        return { view->headerWidth() + roundToInt (view->timeline.x (t)), view->rulerHeight() + track * theme::px (64) + theme::px (32) };
     }
     // A clip's name bar, where dragging moves it (0141); the upper and lower halves of a lane.
-    Point<int> bar (Tick t, int track) const { return at (t, track).withY (view.rulerHeight() + track * theme::px (64) + theme::px (9)); }
-    Point<int> upper (Tick t, int track) const { return at (t, track).withY (view.rulerHeight() + track * theme::px (64) + theme::px (14)); }
-    Point<int> lower (Tick t, int track) const { return at (t, track).withY (view.rulerHeight() + track * theme::px (64) + theme::px (50)); }
+    Point<int> bar (Tick t, int track) const { return at (t, track).withY (view->rulerHeight() + track * theme::px (64) + theme::px (9)); }
+    Point<int> upper (Tick t, int track) const { return at (t, track).withY (view->rulerHeight() + track * theme::px (64) + theme::px (14)); }
+    Point<int> lower (Tick t, int track) const { return at (t, track).withY (view->rulerHeight() + track * theme::px (64) + theme::px (50)); }
 };
 } // namespace
 
@@ -137,7 +137,7 @@ TEST ("fx tracks: added from the menu, a clip by double-clicking its lane, its f
     CHECK (c.zoneTab == ZoneTab::Devices);
     // Its fade in dragged from its top left corner, a beat (half a second) in, one undo step.
     const auto steps = c.history.size();
-    const int top = a.view.rulerHeight() + 2 * theme::px (64) + 2 + 16 + 4;
+    const int top = a.view->rulerHeight() + 2 * theme::px (64) + 2 + 16 + 4;
     drag (a.view, { a.at (PPQ * 4, 2).x, top }, { a.at (PPQ * 5, 2).x, top });
     CHECK (std::abs (c.project.track (fx)->clips().front().audio.fadeIn - 0.5) < 0.02);
     CHECK_EQ (c.history.size(), steps + 1);
@@ -242,16 +242,16 @@ TEST ("tools: Time Warp moves a beat to where it's let go; Zoom and Hand only ch
     CHECK (std::abs (c.project.tempo.bpmAt (PPQ * 8) - 120.0) < 1e-6);
 
     c.chooseTool (tools::Area::Arrange, Tool::Zoom);
-    const double before = a.view.timeline.pixelsPerTick;
+    const double before = a.view->timeline.pixelsPerTick;
     click (a.view, a.at (PPQ * 4, 0));
-    CHECK (std::abs (a.view.timeline.pixelsPerTick - before * 2) < 1e-9);
+    CHECK (std::abs (a.view->timeline.pixelsPerTick - before * 2) < 1e-9);
     click (a.view, a.at (PPQ * 4, 0), ModifierKeys (ModifierKeys::leftButtonModifier | ModifierKeys::altModifier));
-    CHECK (std::abs (a.view.timeline.pixelsPerTick - before) < 1e-9);
+    CHECK (std::abs (a.view->timeline.pixelsPerTick - before) < 1e-9);
 
     c.chooseTool (tools::Area::Arrange, Tool::Hand);
-    a.view.timeline.startTick = PPQ * 8;
+    a.view->timeline.startTick = PPQ * 8;
     drag (a.view, a.at (PPQ * 10, 0), a.at (PPQ * 10, 0) + Point<int> (100, 0));
-    CHECK (std::abs (a.view.timeline.startTick - PPQ * 7) < 2);
+    CHECK (std::abs (a.view->timeline.startTick - PPQ * 7) < 2);
     CHECK_EQ (c.history.size(), steps + 1);
 }
 

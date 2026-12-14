@@ -289,9 +289,12 @@ TEST ("clip launcher: a clip dragged down out of the arrangement goes as a drag 
         arrange.onClipDraggedOut = [&] (Id id) { dragged = id; };
         auto ev = [&] (juce::Point<int> at, bool moved)
         {
-            return MouseEvent (Desktop::getInstance().getMainMouseSource(), at.toFloat(), ModifierKeys (ModifierKeys::leftButtonModifier),
-                               MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, &arrange, &arrange, Time::getCurrentTime(),
-                               on.toFloat(), Time::getCurrentTime(), 1, moved);
+            kf::ui::Mouse m;
+            m.position = { (float) at.x, (float) at.y };
+            m.downPosition = { (float) on.x, (float) on.y };
+            m.mods = kf::ui::Modifiers (kf::ui::Modifiers::leftButton);
+            m.movedSinceDown = moved;
+            return m;
         };
         arrange.mouseDown (ev (on, false));
         arrange.mouseDrag (ev (on + juce::Point<int> (0, 30), true));

@@ -82,6 +82,10 @@ Kalibre's own VST3 and AU hosting (`Vst3Host`, `AuHost`, off unless
 `KALIBRE_OWN_HOSTING`), proved with a test plug-in the build makes, on
 `claude/framework-stage-1-layer-6` (KallumS/Kalibre#64);
 its record is [`docs/sessions/2026-12-11-framework.md`](docs/sessions/2026-12-11-framework.md).
+Then stage 5b, Kalibre's own window (0197), on `claude/framework-stage-1-layer-7`
+(KallumS/Kalibre#65): layers 1 and 3 to 6 done, layer 2 (the views) and 7
+(switching over: the settings windows so far) under way; its record is
+[`docs/sessions/2026-12-13-window.md`](docs/sessions/2026-12-13-window.md).
 
 ## Working in it
 

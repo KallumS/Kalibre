@@ -466,8 +466,8 @@ int main (int argc, char** argv)
             {
                 for (auto* ch : comp.getChildren())
                 {
-                    if (auto* h = dynamic_cast<uikf::Carried<TrackHeader>*> (ch); h && h->isVisible()
-                        && std::find (armed.begin(), armed.end(), h->get().id) != armed.end())
+                    if (auto* h = dynamic_cast<uikf::JuceView*> (ch); h && uikf::viewIn<TrackHeader> (h) != nullptr && h->isVisible()
+                        && std::find (armed.begin(), armed.end(), uikf::viewIn<TrackHeader> (h)->id) != armed.end())
                         headers = headers.isEmpty() ? window.getLocalArea (h, h->getLocalBounds()) : headers.getUnion (window.getLocalArea (h, h->getLocalBounds()));
                     find (*ch);
                 }

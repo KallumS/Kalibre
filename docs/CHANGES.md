@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- The arrangement is Kalibre's own view now, not a JUCE one (0197 layer 2): it looks and works as before, and what's dragged onto any of Kalibre's own views, from the browser or the Finder, reaches it.
 - The settings windows (File > Studio, Help > Keys, the Plug-in Manager, Library Folders, the Articulation Manager) are Kalibre's own windows now, not JUCE's (0197 layer 7): they look and close the same, and now change colour straight away with the theme; `KALIBRE_JUCE_WINDOWS=on` brings JUCE's back for a few builds.
 - Layer 2 of Kalibre's own views goes on (0197): where words sit in a box, which keys are held now, and the library list's and Morph pad's arrow keys are Kalibre's own, not JUCE's (229 of JUCE's 1,104 window-side uses gone; 875 left); nothing looks or works differently.
 - Kalibre's own window on Windows works with screen readers (Narrator, NVDA, JAWS) as the JUCE version's did: every control named and read the same, buttons pressed, faders stepped, a text box's words read letter by letter, word by word, and rows chosen (0197 layer 6). On Linux neither version has a screen reader yet.

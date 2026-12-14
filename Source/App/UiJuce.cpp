@@ -215,6 +215,8 @@ void JuceView::paint (Graphics& g)
 
 void JuceView::paintOverChildren (Graphics& g)
 {
+    if (view.isDrawnOnCard() && cardDrawing() && cardOver.paint (g, *this, [this] (Pen& p) { view.paintOver (p.canvas); }))
+        return;
     JuceCanvas canvas (g);
     view.paintOver (canvas);
 }
@@ -543,7 +545,7 @@ void JuceView::childAdded (kf::ui::View& child, int index)
         foreign.push_back (std::move (carrier));
         return;
     }
-    auto carrier = std::make_unique<JuceView> (child);
+    auto carrier = carrierFor (child);
     // JUCE's order is back to front, as the view's is.
     addChildComponent (*carrier, index);
     kids.push_back (std::move (carrier));
@@ -804,6 +806,59 @@ void JuceView::structureSaid()
 {
     if (auto* h = getAccessibilityHandler()) h->notifyAccessibilityEvent (AccessibilityEvent::structureChanged);
 }
+
+// ---- Drops (JUCE's DragAndDropTarget and FileDragAndDropTarget) ----
+
+namespace
+{
+kf::ui::DragItem itemOf (const DragAndDropTarget::SourceDetails& d)
+{
+    kf::ui::DragItem item;
+    item.description = kf::String (d.description.toString().toStdString());
+    if (auto* from = dynamic_cast<JuceView*> (d.sourceComponent.get())) item.source = &from->view;
+    item.at = { (float) d.localPosition.x, (float) d.localPosition.y };
+    return item;
+}
+
+std::vector<kf::String> filesOf (const StringArray& files)
+{
+    std::vector<kf::String> out;
+    for (auto& f : files) out.emplace_back (f.toStdString());
+    return out;
+}
+} // namespace
+
+std::unique_ptr<JuceView> carrierFor (kf::ui::View& v)
+{
+    if (dynamic_cast<kf::ui::DropTarget*> (&v) != nullptr || dynamic_cast<kf::ui::FileDropTarget*> (&v) != nullptr)
+        return std::make_unique<DropCarrier> (v);
+    return std::make_unique<JuceView> (v);
+}
+
+bool DropCarrier::isInterestedInDragSource (const SourceDetails& d)
+{
+    auto* t = dynamic_cast<kf::ui::DropTarget*> (&view);
+    return t != nullptr && t->interestedInDrag (itemOf (d));
+}
+void DropCarrier::itemDragEnter (const SourceDetails& d) { if (auto* t = dynamic_cast<kf::ui::DropTarget*> (&view)) t->dragEnter (itemOf (d)); }
+void DropCarrier::itemDragMove (const SourceDetails& d) { if (auto* t = dynamic_cast<kf::ui::DropTarget*> (&view)) t->dragMove (itemOf (d)); }
+void DropCarrier::itemDragExit (const SourceDetails& d) { if (auto* t = dynamic_cast<kf::ui::DropTarget*> (&view)) t->dragExit (itemOf (d)); }
+void DropCarrier::itemDropped (const SourceDetails& d) { if (auto* t = dynamic_cast<kf::ui::DropTarget*> (&view)) t->dropped (itemOf (d)); }
+bool DropCarrier::shouldDrawDragImageWhenOver()
+{
+    auto* t = dynamic_cast<kf::ui::DropTarget*> (&view);
+    return t == nullptr || t->drawDragPictureOver();
+}
+
+bool DropCarrier::isInterestedInFileDrag (const StringArray& files)
+{
+    auto* t = dynamic_cast<kf::ui::FileDropTarget*> (&view);
+    return t != nullptr && t->interestedInFiles (filesOf (files));
+}
+void DropCarrier::fileDragEnter (const StringArray& f, int x, int y) { if (auto* t = dynamic_cast<kf::ui::FileDropTarget*> (&view)) t->fileDragEnter (filesOf (f), { (float) x, (float) y }); }
+void DropCarrier::fileDragMove (const StringArray& f, int x, int y) { if (auto* t = dynamic_cast<kf::ui::FileDropTarget*> (&view)) t->fileDragMove (filesOf (f), { (float) x, (float) y }); }
+void DropCarrier::fileDragExit (const StringArray& f) { if (auto* t = dynamic_cast<kf::ui::FileDropTarget*> (&view)) t->fileDragExit (filesOf (f)); }
+void DropCarrier::filesDropped (const StringArray& f, int x, int y) { if (auto* t = dynamic_cast<kf::ui::FileDropTarget*> (&view)) t->filesDropped (filesOf (f), { (float) x, (float) y }); }
 
 // A drag of a list's rows, JUCE's ListBox's way: their picture at twice the
 // size, see-through, carried by JUCE's DragAndDropContainer (until layer 6).

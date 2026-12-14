@@ -517,7 +517,7 @@ kf::ui::Menu MainComponent::menuFor (int index)
             }
             m.addItem (item ("Shade the Scale in the Piano Roll", [this] { c.apply ("Scale Shading", [] (Project& pr) { pr.scale.highlight = ! pr.scale.highlight; }); }, {}, true, p.scale.highlight));
             m.addItem (item ("Follow Playback", [this] { c.followPlayback = ! c.followPlayback; c.viewChanged(); }, {}, true, c.followPlayback));
-            m.addItem (item ("Zoom to Fit", [this] { arrange.zoomToFit(); }, "F"));
+            m.addItem (item ("Zoom to Fit", [this] { arrange->zoomToFit(); }, "F"));
             m.addSeparator();
             // Workspaces (decision 0045): the window's layout, by name.
             kf::ui::Menu spaces, remove;

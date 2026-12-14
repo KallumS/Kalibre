@@ -31,7 +31,7 @@ double Arrange::automationValueAt (const Row& r, int y) const
 }
 
 //==============================================================================
-bool Arrange::toolDown (const MouseEvent& e)
+bool Arrange::toolDown (const uikf::Event& e)
 {
     const auto& state = c.arrangeTool;
     const Tool tool = state.tool;
@@ -211,7 +211,7 @@ bool Arrange::toolDown (const MouseEvent& e)
     return false;
 }
 
-void Arrange::toolDragTo (const MouseEvent& e)
+void Arrange::toolDragTo (const uikf::Event& e)
 {
     if (! toolDrag) return;
     auto& d = *toolDrag;
@@ -303,7 +303,7 @@ void Arrange::toolDragTo (const MouseEvent& e)
     }
 }
 
-void Arrange::toolUp (const MouseEvent& e)
+void Arrange::toolUp (const uikf::Event& e)
 {
     if (! toolDrag) return;
     auto d = *toolDrag;
@@ -455,7 +455,7 @@ void Arrange::drawAutomationTo (Tick at, double v)
     c.viewChanged();
 }
 
-void Arrange::toolMove (const MouseEvent& e)
+void Arrange::toolMove (const uikf::Event& e)
 {
     const Tool tool = c.arrangeTool.tool;
     const auto lanes = laneArea();

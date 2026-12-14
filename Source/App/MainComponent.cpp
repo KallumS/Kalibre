@@ -479,7 +479,7 @@ bool MainComponent::saveWorkspace (const juce::String& name)
     o->setProperty ("tempoLane", c.showTempoLane);
     o->setProperty ("sectionLane", c.showSectionLane);
     o->setProperty ("follow", c.followPlayback);
-    o->setProperty ("zoom", arrange.timeline.pixelsPerTick);
+    o->setProperty ("zoom", arrange->timeline.pixelsPerTick);
     const auto f = workspacesFolder().getChildFile (juce::File::createLegalFileName (name) + ".json");
     if (! f.replaceWithText (JSON::toString (var (o.get())))) { c.say ("The workspace couldn't be saved.", true); return false; }
     c.say ("Saved the workspace " + name.quoted() + ": View > Workspaces brings it back.");
@@ -508,7 +508,7 @@ bool MainComponent::loadWorkspace (const juce::File& f)
     c.showSectionLane = (bool) v.getProperty ("sectionLane", c.showSectionLane);
     c.followPlayback = (bool) v.getProperty ("follow", c.followPlayback);
     const double zoom = (double) v.getProperty ("zoom", 0.0);
-    if (zoom > 0) arrange.timeline.pixelsPerTick = zoom;
+    if (zoom > 0) arrange->timeline.pixelsPerTick = zoom;
     setTextSize ((float) (double) v.getProperty ("textSize", (double) theme::scale()));
     c.viewChanged();
     c.say ("The workspace " + f.getFileNameWithoutExtension().quoted() + ".");
@@ -581,7 +581,7 @@ void MainComponent::registerKeys()
     keys.add ("meters", "Meters", K ('y'), zone (ZoneTab::Meters));
     keys.add ("mute", "Mute the Chosen Tracks", K ('m'), [this] { c.apply ("Mute", [this] (Project& p) { for (auto id : c.selectedTracks) if (auto* t = p.track (id)) t->mute = ! t->mute; }); });
     keys.add ("solo", "Solo the Chosen Tracks", K ('s'), [this] { c.apply ("Solo", [this] (Project& p) { for (auto id : c.selectedTracks) if (auto* t = p.track (id)) t->solo = ! t->solo; }); });
-    keys.add ("fit", "Zoom to Fit", K ('f'), [this] { arrange.zoomToFit(); });
+    keys.add ("fit", "Zoom to Fit", K ('f'), [this] { arrange->zoomToFit(); });
     // The tools (decision 0092), in Cubase's order on 1 to 9; the rest without a key until given one.
     for (int i = 0; i < tools::toolCount; ++i)
     {

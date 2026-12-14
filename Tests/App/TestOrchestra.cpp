@@ -723,7 +723,7 @@ TEST ("keep loaded: a track's header button stops it being unloaded or frozen fo
     c.selectedTracks = { playing };
     c.adaptiveLoading = c.adaptiveFreezing = false;   // whatever was kept from before
     c.refresh();
-    Arrange arrange (c);
+    uikf::Carried<Arrange> arrange (c);
     arrange.setSize (1200, 500);
     arrange.resized();
     MessageManager::getInstance()->runDispatchLoopUntil (20);
@@ -733,7 +733,7 @@ TEST ("keep loaded: a track's header button stops it being unloaded or frozen fo
         std::function<void (Component&)> find = [&] (Component& comp)
         {
             for (auto* ch : comp.getChildren())
-                if (auto* h = dynamic_cast<uikf::Carried<TrackHeader>*> (ch); h && h->get().id == track)
+                if (auto* h = dynamic_cast<uikf::JuceView*> (ch); h && uikf::viewIn<TrackHeader> (h) != nullptr && uikf::viewIn<TrackHeader> (h)->id == track)
                 {
                     for (auto* b : h->getChildren())
                         if (auto* btn = uikf::viewIn<theme::HouseButton> (b); btn && btn->getTitle() == "Keep Loaded") found = btn;

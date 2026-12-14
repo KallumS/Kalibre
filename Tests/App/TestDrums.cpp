@@ -412,9 +412,9 @@ TEST ("drums: the pattern dragged from its window and let go over the drums' tra
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         // What the window's Drag to Timeline button sends, let go below the tracks: on the device's own track.
         const String what = "drums:" + String::toHexString ((pointer_sized_int) d);
-        DragAndDropTarget::SourceDetails drop (var (what), nullptr, Point<int> (700, 590));
-        CHECK (arrange.isInterestedInDragSource (drop));
-        arrange.itemDropped (drop);
+        const kf::ui::DragItem drop { kf::String (what.toStdString()), nullptr, { 700.0f, 590.0f } };
+        CHECK (arrange.interestedInDrag (drop));
+        arrange.dropped (drop);
         const auto& clips = c.project.track (t)->clips();
         CHECK_EQ (clips.size(), (size_t) 1);
         if (! clips.empty()) { CHECK (clips.front().start > 0); CHECK_EQ (clips.front().name, std::string ("Beat")); }
@@ -422,15 +422,15 @@ TEST ("drums: the pattern dragged from its window and let go over the drums' tra
         // Let go a little after a bar line: on the bar, not the sixteenth after (found in the UAT).
         const Tick bar3 = c.project.tempo.barStart (2);
         const int x = roundToInt (arrange.xOfTick (bar3 + PPQ / 3));
-        DragAndDropTarget::SourceDetails nearBar (var (what), nullptr, Point<int> (x, 590));
-        arrange.itemDropped (nearBar);
+        const kf::ui::DragItem nearBar { kf::String (what.toStdString()), nullptr, { (float) x, 590.0f } };
+        arrange.dropped (nearBar);
         bool onTheBar = false;
         for (auto& cl : c.project.track (t)->clips()) onTheBar |= cl.start == bar3;
         CHECK (onTheBar);
         const auto clipsNow = c.project.track (t)->clips().size();
         // Anything else that isn't a device: nothing.
-        DragAndDropTarget::SourceDetails junk (var ("drums:1234"), nullptr, Point<int> (700, 590));
-        arrange.itemDropped (junk);
+        const kf::ui::DragItem junk { kf::String ("drums:1234"), nullptr, { 700.0f, 590.0f } };
+        arrange.dropped (junk);
         CHECK_EQ (c.project.track (t)->clips().size(), clipsNow);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);

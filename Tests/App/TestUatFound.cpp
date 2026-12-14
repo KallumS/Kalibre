@@ -716,15 +716,15 @@ TEST ("frozen tracks: the header says Frozen, and stops saying it when unfrozen 
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Pad");
         c.project.track (t)->frozen = true;
         c.refresh();
-        Arrange arrange (c);
+        uikf::Carried<Arrange> arrange (c);
         arrange.setSize (1200, 500);
         arrange.resized();
-        uikf::Carried<TrackHeader>* header = nullptr;
+        uikf::JuceView* header = nullptr;
         std::function<void (Component&)> find = [&] (Component& comp)
         {
             for (auto* ch : comp.getChildren())
             {
-                if (auto* h = dynamic_cast<uikf::Carried<TrackHeader>*> (ch); h && h->get().id == t) header = h;
+                if (auto* h = dynamic_cast<uikf::JuceView*> (ch); h && uikf::viewIn<TrackHeader> (h) != nullptr && uikf::viewIn<TrackHeader> (h)->id == t) header = h;
                 else find (*ch);
             }
         };
@@ -732,9 +732,9 @@ TEST ("frozen tracks: the header says Frozen, and stops saying it when unfrozen 
         CHECK (header != nullptr);
         if (header)
         {
-            CHECK_EQ (header->get().footnote(), String ("Frozen"));
+            CHECK_EQ (uikf::viewIn<TrackHeader> (header)->footnote(), String ("Frozen"));
             c.project.track (t)->frozen = false;
-            CHECK (header->get().footnote().isEmpty());
+            CHECK (uikf::viewIn<TrackHeader> (header)->footnote().isEmpty());
         }
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);

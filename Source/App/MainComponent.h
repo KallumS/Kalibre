@@ -144,7 +144,7 @@ private:
     ActivityWatch activity { c };
     uikf::Carried<TopBar> top;   // Kalibre's own view (0197)
     uikf::Carried<TransportBar> transport;   // along the bottom, under the lower zone (0095); Kalibre's own view (0197)
-    Arrange arrange;
+    uikf::Carried<Arrange> arrange;   // Kalibre's own view (0197)
     uikf::Carried<LowerZone> lower;   // Kalibre's own view (0197)
     uikf::Carried<Browser> browser;   // Kalibre's own view (0197)
     Surfaces surfaces;

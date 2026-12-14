@@ -448,3 +448,9 @@ for the music (0002). Only what makes it.
   were Kalibre's own already (layers 2 to 5), so nothing in them changed.
   Next: the browser, then the main window, which need layer 2's last
   views (the arrangement, the main window's own) moved first.
+- Layer 2, the arrangement (14 December): `Arrange` is a view of Kalibre's
+  own (its headers its children, its playhead each refresh of the screen,
+  drops through `kf::ui::DropTarget` and `FileDropTarget`, which a
+  `DropCarrier` hands JUCE's drags to). Its 22 tests and every drag test
+  pass; the guide's pictures, drawn in software, are the same. JUCE's
+  window side: 817 uses in 78 files (views 547).
