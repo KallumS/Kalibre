@@ -485,3 +485,13 @@ for the music (0002). Only what makes it.
   Then the picture taker's window (0138), in front of the others
   (`inFront`, added to the window on each system). No JUCE window holds a
   plug-in now, but the main window.
+- Layer 2, the device rack (14 December): `DeviceRack`, its plug-ins'
+  panels and modulators are views of Kalibre's own; a panel hands a drop to
+  its plug-in's window, which stays JUCE's (in its `PluginClip`, held by a
+  `uikf::Foreign`) until stage 6. A test, failing first; the rack's tests
+  reach it as Kalibre's own (API moves). The guide's pictures, drawn in
+  software, the same. Found on the way: a question stepped the plug-ins'
+  own windows aside only while they were JUCE's (since layer 7's plug-in
+  windows; its test had failed since), now every `PluginWindow`; and on
+  Linux a window of Kalibre's own said it was hidden until the X server
+  had shown it (Build 794). JUCE's window side: 695 uses.

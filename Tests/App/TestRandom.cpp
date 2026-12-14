@@ -439,10 +439,10 @@ TEST ("random settings: the Random button sits in each plug-in's header, beside 
         edit::addDevice (c.project, t, synthRef(), DeviceRole::Instrument);
         c.focusTrack = t;
         c.refresh();
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1200, 400);
-        rack.rebuild();
-        rack.resized();
+        rack->rebuild();
+        rack->resized();
         std::function<theme::HouseButton* (Component&, const String&)> find = [&] (Component& comp, const String& title) -> theme::HouseButton*
         {
             for (auto* ch : comp.getChildren())

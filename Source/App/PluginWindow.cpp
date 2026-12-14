@@ -69,11 +69,23 @@ SettingsWindow::Kind kindFor (juce::AudioProcessorEditor& e)
 }
 } // namespace
 
+namespace
+{
+std::vector<PluginWindow*>& windows()   // the message thread's
+{
+    static std::vector<PluginWindow*> all;
+    return all;
+}
+} // namespace
+
+const std::vector<PluginWindow*>& PluginWindow::all() { return windows(); }
+
 PluginWindow::PluginWindow (const juce::String& title, juce::AudioProcessorEditor* editor, std::function<void()> closed)
     : SettingsWindow (title, std::make_unique<Held>(), editor->getWidth(), editor->getHeight(),
                       minimum (*editor, true), minimum (*editor, false), kindFor (*editor)),
       onClosed (std::move (closed))
 {
+    windows().push_back (this);
     held().owner = this;
     setClosedByEscape (false);   // Esc is the plug-in's
     setOnClose ([this] { closeButtonPressed(); });
@@ -83,6 +95,7 @@ PluginWindow::PluginWindow (const juce::String& title, juce::AudioProcessorEdito
 PluginWindow::PluginWindow (const juce::String& title, juce::AudioPluginInstance& plugin, Kind kind)
     : SettingsWindow (title, std::make_unique<Held>(), 400, 300, 1, 1, kind)
 {
+    windows().push_back (this);
     held().owner = this;
     setClosedByEscape (false);
     setOnClose ([this] { closeButtonPressed(); });
@@ -93,7 +106,12 @@ PluginWindow::PluginWindow (const juce::String& title, juce::AudioPluginInstance
     toFront (false);
 }
 
-PluginWindow::~PluginWindow() { empty(); }
+PluginWindow::~PluginWindow()
+{
+    auto& all = windows();
+    all.erase (std::remove (all.begin(), all.end(), this), all.end());
+    empty();
+}
 
 PluginWindow::Held& PluginWindow::held() { return static_cast<Held&> (SettingsWindow::content()); }
 

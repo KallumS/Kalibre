@@ -405,7 +405,7 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
             d.editorBeingDeleted (ed.get());
         }
         // In the rack: its panel hands the drop on.
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1400, 360);
         rack.addToDesktop (0);
         rack.setVisible (true);

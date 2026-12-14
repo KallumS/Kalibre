@@ -39,7 +39,9 @@ class ModulatorPanel;
 
 class PluginWindow;
 
-class DeviceRack : public juce::Component, public juce::DragAndDropTarget, private juce::ChangeListener, private juce::Timer
+// Kalibre's own view (kf::ui, 0197 layer 2), its panels too; a plug-in's own
+// window is JUCE's part inside its panel until stage 6 (uikf::Foreign).
+class DeviceRack : public kf::ui::View, public kf::ui::DropTarget, private juce::ChangeListener, private juce::Timer
 {
 public:
     // A plug-in's window opens only once its panel is in a window on the screen
@@ -53,23 +55,23 @@ public:
 
     // A plug-in dragged from the browser's Plug-ins tab is added where it's
     // dropped, on the track shown (a new one when none is), 0095.
-    bool isInterestedInDragSource (const SourceDetails&) override;
-    void itemDragEnter (const SourceDetails&) override { dropping = true; repaint(); }
-    void itemDragExit (const SourceDetails&) override { dropping = false; repaint(); }
-    void itemDropped (const SourceDetails&) override;
-    void paintOverChildren (juce::Graphics&) override;
+    bool interestedInDrag (const kf::ui::DragItem&) override;
+    void dragEnter (const kf::ui::DragItem&) override { dropping = true; repaint(); }
+    void dragExit (const kf::ui::DragItem&) override { dropping = false; repaint(); }
+    void dropped (const kf::ui::DragItem&) override;
+    void paintOver (kf::draw::Canvas&) override;
     // Where a drop at `x` (the rack's coordinates) goes in the track's devices.
     int dropIndex (int x) const;
 
     explicit DeviceRack (Controller&);
     ~DeviceRack() override;
 
-    void paint (juce::Graphics&) override;
+    void paint (kf::draw::Canvas&) override;
     void resized() override;
     void rebuild();
 
-    // A menu of every plug-in, by role, for adding to `track`.
-    static void addMenu (Controller&, Id track, juce::Component* target);
+    // A menu of every plug-in, by role, for adding to `track`, shown beside `target` (at the pointer if none).
+    static void addMenu (Controller&, Id track, const kf::ui::View* target);
 
     // A plug-in's window in a window of its own (decision 0056).
     bool isFloating (Id device) const { return windows.count (device) > 0; }
@@ -85,10 +87,10 @@ public:
     // (in the panel's own coordinates).
     int fitWidth() const { return viewport.getMaximumVisibleWidth(); }
     // The + Add and Random column after the last plug-in, with its gap.
-    int sideWidth() { return juce::jmax (add.idealWidth(), random.idealWidth()) + theme::px (8) * 2; }
-    juce::Rectangle<int> shownArea (const juce::Component& panel) const
+    int sideWidth() { return juce::jmax (addButton.idealWidth(), random.idealWidth()) + theme::px (8) * 2; }
+    juce::Rectangle<int> shownArea (const kf::ui::View& panel) const
     {
-        return viewport.getViewArea().translated (-panel.getX(), -panel.getY());
+        return viewport.getViewArea().translated (-(int) panel.bounds().x, -(int) panel.bounds().y);
     }
 
     // Where a device's plug-in window is drawn, in the rack's coordinates, and
@@ -100,16 +102,17 @@ public:
     bool onScreen (Id device) const;
     // Whether a device's name fits beside its panel's buttons (0133).
     bool nameFits (Id device) const;
+    // The panel showing a device, Kalibre's own view (tests: a drop handed on to its plug-in's window, 0116).
+    kf::ui::View* panelOf (Id device) const;
 
 private:
     Controller& c;
     kf::ui::View strip;                       // the devices' panels side by side, then + Add and Random
-    uikf::JuceChildren stripPart { strip };   // the panels are JUCE's still
     theme::Viewport viewport;                 // Kalibre's own (0197 layer 4): scrolls the strip
     std::shared_ptr<void> swipes;
-    juce::OwnedArray<DevicePanel> panels;
+    juce::OwnedArray<DevicePanel> panels;          // Kalibre's own views (0197 layer 2)
     juce::OwnedArray<ModulatorPanel> modulators;   // Kalibre's own views (0197)
-    theme::HouseButton add { "+ Add", "Add a plug-in to this track: a MIDI effect, an instrument or an audio effect." };
+    theme::HouseButton addButton { "+ Add", "Add a plug-in to this track: a MIDI effect, an instrument or an audio effect." };
     theme::HouseButton random { "Random", "The chosen track's devices replaced by chance, as the top bar's Random does: an instrument if the track plays notes, "
                                           "one or two effects, and now and then a MIDI effect. Shift-click: added to the devices it has. One undo step." };
     Id shownTrack = 0;
@@ -120,6 +123,7 @@ private:
     juce::String shownShape;
     std::map<Id, std::unique_ptr<PluginWindow>> windows;
     std::map<Id, juce::AudioPluginInstance*> windowFor;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // gone with the rack: a picture's delayed call checks it
 
     void layoutStrip();
     void placeEditors();

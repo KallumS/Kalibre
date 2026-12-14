@@ -153,6 +153,19 @@ Layer 2 gives the views their own kind (`kf::ui`):
   `isBeingEdited`, `onTextChange`): a track's name on a double-click. A
   screen reader hears an editable one as a text box, named by its words,
   pressed to open its box (JUCE's `editableText`; a label, else).
+- The device rack (layer 2, `Source/App/DeviceRack.*`): `DeviceRack`, each
+  plug-in's `DevicePanel` and the modulators are views of Kalibre's own,
+  the rack carried in the lower zone, a drop target for plug-ins from the
+  browser; a panel is one too, handing what's dropped on it to the
+  plug-in's window (JUCE's `DragAndDropTarget` until stage 6: the words, the
+  JUCE part it came from, the point in the window's own units, 0116). The
+  plug-in's window stays JUCE's, in its `PluginClip` (0058), held in the
+  panel by a `uikf::Foreign` and placed by it, so a window of Kalibre's own
+  places it the same way; the clip says when it's put in a window
+  (`PluginClip::onHierarchyChanged`), and the plug-in's window opens then
+  (0110). Sideways swipes over the rack are watched over a view
+  (`watchSidewaysSwipes (kf::ui::View&, ...)`, whatever carries it on screen
+  at the time).
 - `kal::PluginWindow` (layer 7, `Source/App/PluginWindow.*`): a plug-in's
   own window in a window of Kalibre's own (a `SettingsWindow`): the rack's
   ⧉ (0056), an X/Y Morph corner's (0114), a Split's part's, and the
@@ -162,7 +175,9 @@ Layer 2 gives the views their own kind (`kf::ui`):
   plug-in resizes it, resizes it if it can be, no smaller than it allows;
   closed with the plug-in told first while still in it (0186), kept hidden
   a while before it's deleted (0115, `editors::retireOwn`). Esc is the
-  plug-in's; the close button and Command-W close it.
+  plug-in's; the close button and Command-W close it. Every one there is
+  (`PluginWindow::all`) steps aside while a question is asked
+  (`ui::present`), as JUCE's windows holding a plug-in did.
 - `kf::ui::Hosted` (layer 7, `Source/Framework/Ui.h`): a view the system
   draws itself, a native child placed by a window of Kalibre's own over
   where the view is: told its native parent (`WindowSystem::nativeParent`:
@@ -658,6 +673,17 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026: Linux: `LinuxWindow::isVisible` is what was asked (shown
+  until hidden), as JUCE's and the Mac's and Windows' own, not the X
+  server's MapNotify a moment later (`onScreen` still says that): Build 794's
+  Keys, Studio and Battle Pass tests found their windows hidden. Layer 2:
+  the device rack, its panels and modulators are Kalibre's own views (a
+  test, failing first; the rack's 30 tests moved onto `uikf::Carried`); a
+  panel hands drops to the plug-in's window; the clip that shows it is a
+  `uikf::Foreign`. Layer 7, found on the way: since the plug-ins' windows
+  became Kalibre's own, a question no longer stepped them aside (the test,
+  looking for JUCE's window, had failed since); now `PluginWindow::all`.
+  JUCE's window side: 695 uses.
 - 14 December 2026: layer 7: a window of Kalibre's own holds JUCE's parts
   (`kf::ui::Hosted`, `uikf::Foreign` put in its native view by JUCE's own
   embedding, following its view, hidden with it, gone with it: a core test

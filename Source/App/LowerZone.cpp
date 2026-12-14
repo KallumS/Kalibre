@@ -313,7 +313,7 @@ void LowerZone::resized()
             place (autoCc);
         }
     }
-    devices.setBounds (r);
+    uikf::place (devices, r);
     for (auto* v : { &drumsView, &euclidView }) uikf::place (*v, r);
     for (auto* v : std::initializer_list<kf::ui::View*> { &roll, &steps, &notation, &mixer, &sample, &offline, &meters, &videoView })
         uikf::place (*v, r);

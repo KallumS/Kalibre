@@ -155,7 +155,7 @@ TEST ("modulators: a follower isn't printed; the rack shows each modulator's kin
         CHECK (firstModulator (c, t)->on);
 
         c.setModulatorKind (t, mod, ModKind::Lfo);
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1400, 300);
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         std::map<String, String> buttons;   // title: text
@@ -210,7 +210,7 @@ TEST ("modulators: a Drawn Wavetable's shape is drawn with the mouse, each drag 
         c.refresh();
         CHECK_EQ (Controller::modulatorKindName (ModKind::Wavetable), String ("Drawn Wavetable"));
         c.addModulator (t, ModKind::Wavetable);
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1400, 420);
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         auto* view = findTitled (rack, "Shape Picture");

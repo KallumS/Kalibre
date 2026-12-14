@@ -42,6 +42,9 @@ public:
     // Closed: its plug-in's window goes now, then it's hidden; the window itself a little later (0115).
     static void retire (std::unique_ptr<PluginWindow>, int afterMs = -1);
     std::function<void()> onClosed;
+    // Every plug-in window there is now: a question steps them aside (ui::present),
+    // as it did JUCE's windows that held a plug-in.
+    static const std::vector<PluginWindow*>& all();
 
     struct Held;   // the view holding the plug-in's window
 

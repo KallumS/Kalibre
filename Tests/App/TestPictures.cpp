@@ -236,17 +236,17 @@ TEST ("pictures: the camera button on a plug-in's panel photographs its window a
         {
             const Id dev = track->devices.front().id;
             CHECK (engine.instance (dev) != nullptr);
-            DeviceRack rack (c);
+            uikf::Carried<DeviceRack> rack (c);
             rack.setSize (1200, 320);
-            rack.rebuild();
+            rack->rebuild();
             pictures::Taker::settleMs = 400;
             int told = -1;
-            rack.onPhotographed = [&] (bool ok) { told = ok ? 1 : 0; };
-            rack.photograph (dev);
-            CHECK (rack.isFloating (dev));    // shown at its own size meanwhile
+            rack->onPhotographed = [&] (bool ok) { told = ok ? 1 : 0; };
+            rack->photograph (dev);
+            CHECK (rack->isFloating (dev));    // shown at its own size meanwhile
             runFor (8000, [&] { return told >= 0; });
             CHECK_EQ (told, 1);
-            CHECK (! rack.isFloating (dev));  // and back in the rack
+            CHECK (! rack->isFloating (dev));  // and back in the rack
             CHECK (pictures::has (painter));
             pictures::Taker::settleMs = 1500;
         }
@@ -453,26 +453,26 @@ TEST ("devices: Window Off lets go of a plug-in's window, which stays gone, save
         // Off the screen here: on the Mac the rack would wait for a window to open the plug-in's (0110).
         const bool needed = DeviceRack::pluginsNeedAWindow;
         DeviceRack::pluginsNeedAWindow = false;
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1200, 320);
-        rack.rebuild();
+        rack->rebuild();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        CHECK (rack.editorOf (dev) != nullptr);
+        CHECK (rack->editorOf (dev) != nullptr);
         const auto steps = c.history.size();
         c.apply ("Plug-in Window Off", [dev] (Project& p) { p.device (dev)->windowOff = true; });
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        CHECK (rack.editorOf (dev) == nullptr);
+        CHECK (rack->editorOf (dev) == nullptr);
         CHECK (engine.instance (dev) != nullptr);              // still loaded, still playing
         CHECK_EQ (c.history.size(), steps + 1);
         // Kept in the song.
         auto back = file::load (file::save (c.project));
         CHECK (back.has_value() && back->device (dev)->windowOff);
-        rack.rebuild();
+        rack->rebuild();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        CHECK (rack.editorOf (dev) == nullptr);
+        CHECK (rack->editorOf (dev) == nullptr);
         c.undo();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        CHECK (rack.editorOf (dev) != nullptr);
+        CHECK (rack->editorOf (dev) != nullptr);
         DeviceRack::pluginsNeedAWindow = needed;
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -498,18 +498,18 @@ TEST ("devices: a plug-in's window scrolled out of the rack's view isn't shown, 
         CHECK_EQ (devs.size(), (size_t) 5);
         // In a window on the screen, only wide enough for two or so of them.
         DocumentWindow win ("Rack", Colours::black, 0);
-        auto* rack = new DeviceRack (c);
+        auto* rack = new uikf::Carried<DeviceRack> (c);
         rack->setSize (800, 300);
         win.setContentOwned (rack, true);
         win.setVisible (true);
-        rack->rebuild();
+        rack->get().rebuild();
         MessageManager::getInstance()->runDispatchLoopUntil (100);
         theme::Viewport* view = nullptr;   // Kalibre's own (0197 layer 4)
         for (auto* ch : rack->getChildren()) if (auto* v = uikf::viewIn<theme::Viewport> (ch)) view = v;
         CHECK (view != nullptr);
         // Can it be drawn: on the Mac, its own view with nothing above it hidden.
-        auto shown = [&] (Id d) { return rack->onScreen (d); };
-        CHECK (rack->editorOf (devs.back()) != nullptr);   // made, but not shown
+        auto shown = [&] (Id d) { return rack->get().onScreen (d); };
+        CHECK (rack->get().editorOf (devs.back()) != nullptr);   // made, but not shown
         CHECK (shown (devs.front()));
         CHECK (! shown (devs.back()));
         if (view != nullptr)
@@ -715,11 +715,11 @@ TEST ("patches: a Kontakt patch dropped on the window the rack opens for its new
         runFor (10000, [inst] { return inst == nullptr || inst->getActiveEditor() != nullptr; });
         if (inst) CHECK (inst->getActiveEditor() != nullptr);
         {
-            DeviceRack rack (c);   // then the rack shows the track: its window for Kontakt closes the other
+            uikf::Carried<DeviceRack> rack (c);   // then the rack shows the track: its window for Kontakt closes the other
             rack.setSize (1200, 320);
-            rack.rebuild();
+            rack->rebuild();
             runFor (100);
-            auto* inRack = rack.editorOf (dev);
+            auto* inRack = rack->editorOf (dev);
             CHECK (inRack != nullptr);
             Component::SafePointer<Component> watch (inRack);
             runFor (60000, [] { return ! kontakt::busy(); });
@@ -727,7 +727,7 @@ TEST ("patches: a Kontakt patch dropped on the window the rack opens for its new
             runFor (100);
             // The loader finished (nothing here takes a dropped file) and closed nothing of the rack's.
             CHECK (watch != nullptr);
-            CHECK (rack.editorOf (dev) == inRack);
+            CHECK (rack->editorOf (dev) == inRack);
             if (inst) CHECK (inst->getActiveEditor() == inRack);
         }
         DeviceRack::pluginsNeedAWindow = needed;

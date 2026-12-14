@@ -366,14 +366,14 @@ TEST ("device rack: every device's name shows over its panel: X/Y Morph, ScaleVi
         });
         const Id t2 = edit::addTrack (c.project, TrackKind::Track, "Off");
         c.apply ("Add", [&] (Project& p) { ids[3] = edit::addDevice (p, t2, synthRef(), DeviceRole::Instrument); p.device (ids[3])->active = false; });
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1400, 300);
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        for (int i = 0; i < 3; ++i) CHECK (rack.nameFits (ids[i]));
+        for (int i = 0; i < 3; ++i) CHECK (rack->nameFits (ids[i]));
         c.focusTrack = t2;
         c.sendChangeMessage();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        CHECK (rack.nameFits (ids[3]));
+        CHECK (rack->nameFits (ids[3]));
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -400,7 +400,7 @@ TEST ("modulators: an LFO's knobs are named Rate, Phase, Both Ways and Amount, o
         p->endChangeGesture();
         MessageManager::getInstance()->runDispatchLoopUntil (20);
         c.modulateLastTouched (ModKind::Lfo);
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1400, 300);
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         StringArray titles;
@@ -507,17 +507,17 @@ TEST ("ReaImGui tools: Good Idea in the rack fills its panel's height, its New I
         // On the screen: on the Mac a plug-in's panel waits for a window to be in.
         Component host;
         host.setSize (1400, 600);
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         host.addAndMakeVisible (rack);
         rack.setBounds (0, 0, 1400, 600);
         host.addToDesktop (0);
         host.setVisible (true);
-        for (int i = 0; i < 40 && rack.editorOf (dev) == nullptr; ++i)
+        for (int i = 0; i < 40 && rack->editorOf (dev) == nullptr; ++i)
             MessageManager::getInstance()->runDispatchLoopUntil (25);
-        rack.resized();
-        auto* ed = rack.editorOf (dev);
+        rack->resized();
+        auto* ed = rack->editorOf (dev);
         CHECK (ed != nullptr);
-        if (ed) CHECK (rack.pluginArea (dev).getHeight() >= 600 - theme::px (30) - 40);
+        if (ed) CHECK (rack->pluginArea (dev).getHeight() >= 600 - theme::px (30) - 40);
         host.removeFromDesktop();
         host.removeChildComponent (&rack);
     }

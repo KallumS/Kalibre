@@ -531,15 +531,15 @@ TEST ("devices: a plug-in dragged from the browser onto the rack is added to the
         const kal::Id t = kal::edit::addTrack (c.project, kal::TrackKind::Track, "Keys");
         c.focusTrack = t;
         c.refresh();
-        kal::DeviceRack rack (c);
+        uikf::Carried<kal::DeviceRack> rack (c);
         rack.setSize (1200, 300);
-        rack.rebuild();
+        rack->rebuild();
         using SD = juce::DragAndDropTarget::SourceDetails;
         CHECK (rack.isInterestedInDragSource (SD (juce::var ("plugin:" + juce::String (indexOf ("Kalibre Synth"))), nullptr, { 600, 150 })));
         CHECK (! rack.isInterestedInDragSource (SD (juce::var ("file:/a.wav"), nullptr, { 600, 150 })));
         rack.itemDropped (SD (juce::var ("plugin:" + juce::String (indexOf ("Kalibre Synth"))), nullptr, { 600, 150 }));
         CHECK_EQ (c.project.track (t)->devices.size(), (size_t) 1);
-        rack.rebuild();
+        rack->rebuild();
         // Dropped at the far left: before the synth.
         rack.itemDropped (SD (juce::var ("plugin:" + juce::String (indexOf ("Kalibre Sampler"))), nullptr, { 2, 150 }));
         const auto& devices = c.project.track (t)->devices;

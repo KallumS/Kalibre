@@ -293,7 +293,7 @@ public:
         overlay.addToDesktop (0, panelView (panel));
         overlay.setVisible (true);
         // Sideways swipes over the plug-in, seen here as Kalibre sees them over its own window.
-        swipes = watchNativeSwipes (overlay, [this] (float px) { return overlay.swiped (px); });
+        swipes = watchNativeSwipes ([this] { return &overlay; }, [this] (float px) { return overlay.swiped (px); });
        #else
         overlay.addToDesktop (0);   // no frame, not on the taskbar; shown once Kalibre says where
        #endif

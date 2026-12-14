@@ -889,17 +889,17 @@ TEST ("plug-in windows: closed properly, so a plug-in opens its own window again
     }
 
     // In the rack: a third device added; the first two keep the very windows they had.
-    DeviceRack rack (c);
+    uikf::Carried<DeviceRack> rack (c);
     rack.setSize (1400, 360);
     OnScreen shown (rack);
     std::vector<Id> devices;
     c.apply ("Add", [&] (Project& p) { devices.push_back (edit::addDevice (p, t, synthRef(), DeviceRole::Instrument)); devices.push_back (edit::addDevice (p, t, samplerRef(), DeviceRole::Instrument)); });
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     // On the Mac a plug-in's window is held in a native view of its own (decision 0058), so it's asked for by device.
-    auto editorsIn = [&] (DeviceRack& r)
+    auto editorsIn = [&] (uikf::Carried<DeviceRack>& r)
     {
         std::vector<AudioProcessorEditor*> found;
-        for (auto d : devices) if (auto* e = r.editorOf (d)) found.push_back (e);
+        for (auto d : devices) if (auto* e = r->editorOf (d)) found.push_back (e);
         return found;
     };
     // A plug-in's window can take more than a moment to open on a busy machine (CI's Mac, 2 December):
@@ -1036,20 +1036,20 @@ TEST ("plug-in panels: Kalibre's own keep their width and take the zone's height
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Synths");
     c.focusTrack = t;
     c.refresh();
-    DeviceRack rack (c);
+    uikf::Carried<DeviceRack> rack (c);
     rack.setSize (1400, 200);   // a short lower zone
     OnScreen onScreen (rack);
     Id sampler = 0;
     c.apply ("Add", [&] (Project& p) { sampler = edit::addDevice (p, t, samplerRef(), DeviceRole::Instrument); });
     MessageManager::getInstance()->runDispatchLoopUntil (50);
 
-    auto* editor = rack.editorOf (sampler);
+    auto* editor = rack->editorOf (sampler);
     CHECK (editor != nullptr);
     if (! editor) return;
     auto shownIn = [&]
     {
-        rack.resized();
-        const auto area = rack.pluginArea (sampler).toFloat();
+        rack->resized();
+        const auto area = rack->pluginArea (sampler).toFloat();
        #if ! JUCE_MAC
         // Off the Mac it's an ordinary child: where JUCE draws it is where the rack says.
         const auto drawn = rack.getLocalArea (editor, editor->getLocalBounds().toFloat());
@@ -1064,7 +1064,7 @@ TEST ("plug-in panels: Kalibre's own keep their width and take the zone's height
     CHECK (editor->getWidth() > 950);                                     // its own width, not shrunk to its shape
     CHECK (shown.getHeight() / (float) editor->getHeight() > 0.6f);       // drawn at least 60%: its words still read
     // + Add and Random beside it, in view.
-    CHECK (rack.pluginArea (sampler).getRight() + 60 < rack.getWidth());
+    CHECK (rack->pluginArea (sampler).getRight() + 60 < rack.getWidth());
 
     // A tall zone: as tall as it is, not made bigger; as wide as the zone.
     rack.setSize (1400, 1400);
@@ -1088,7 +1088,7 @@ TEST ("questions: plug-ins in the rack step aside too, though on the Mac they're
     host.setSize (1400, 600);
     OnScreen shown (host);
     ui::setHost (&host);
-    DeviceRack rack (c);
+    uikf::Carried<DeviceRack> rack (c);
     host.addAndMakeVisible (rack);
     rack.setBounds (0, 200, 1400, 400);
     c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
@@ -1131,18 +1131,15 @@ TEST ("questions: a plug-in in a window of its own steps aside too, and the ques
     top.setBounds (0, 0, 1400, 70);
     ui::setHost (&host);
     ui::setQuestionsBelow (&top);
-    DeviceRack rack (c);
+    uikf::Carried<DeviceRack> rack (c);
     host.addAndMakeVisible (rack);
     rack.setBounds (0, 500, 1400, 400);
     c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     const Id dev = c.project.track (t)->devices.front().id;
-    rack.float_ (dev);
+    rack->float_ (dev);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    DocumentWindow* own = nullptr;
-    for (int i = 0; i < Desktop::getInstance().getNumComponents(); ++i)
-        if (auto* w = dynamic_cast<DocumentWindow*> (Desktop::getInstance().getComponent (i)))
-            if (dynamic_cast<AudioProcessorEditor*> (w->getContentComponent()) != nullptr) own = w;
+    auto* own = rack->floatingWindow (dev);   // a window of Kalibre's own since 0197 layer 7
     CHECK (own != nullptr);
     if (! own) { ui::setHost (nullptr); ui::setQuestionsBelow (nullptr); return; }
     CHECK (own->isVisible());
@@ -1156,7 +1153,7 @@ TEST ("questions: a plug-in in a window of its own steps aside too, and the ques
     w->exitModalState (1);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     CHECK (own->isVisible());
-    rack.dock (dev);
+    rack->dock (dev);
     host.removeChildComponent (&rack);
     ui::setHost (nullptr);
     ui::setQuestionsBelow (nullptr);
@@ -1224,7 +1221,7 @@ TEST ("rack: on the Mac a plug-in's window waits until its panel is in a window 
         c.refresh();
         Component host;
         host.setSize (1400, 600);
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         host.addAndMakeVisible (rack);
         rack.setBounds (0, 200, 1400, 400);
         c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
@@ -3076,20 +3073,20 @@ TEST ("windows: a plug-in's own window closed is emptied and hidden at once, and
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Synths");
         c.focusTrack = t;
         c.refresh();
-        DeviceRack rack (c);
+        uikf::Carried<DeviceRack> rack (c);
         rack.setSize (1400, 360);
         Id dev = 0;
         c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         const size_t before = editors::Retired::waiting();
-        rack.float_ (dev);
+        rack->float_ (dev);
         auto* inst = engine.instance (dev);
         CHECK (inst != nullptr && inst->getActiveEditor() != nullptr);
-        auto* window = rack.floatingWindow (dev);   // Kalibre's own (0197 layer 7)
+        auto* window = rack->floatingWindow (dev);   // Kalibre's own (0197 layer 7)
         CHECK (window != nullptr);
         if (window == nullptr) return;
         CHECK (window->isVisible());
-        rack.dock (dev);
+        rack->dock (dev);
         // The plug-in's window has gone; the window that held it waits, hidden and empty.
         CHECK (inst->getActiveEditor() == nullptr);
         CHECK_EQ (editors::Retired::waiting(), before + 1);
@@ -3110,14 +3107,14 @@ TEST ("windows: a plug-in's own window is closed while it's still in its window,
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Synths");
     c.focusTrack = t;
     c.refresh();
-    auto rack = std::make_unique<DeviceRack> (c);
+    auto rack = std::make_unique<uikf::Carried<DeviceRack>> (c);
     rack->setSize (1400, 360);
     Id dev = 0;
     c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    rack->float_ (dev);
+    rack->get().float_ (dev);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    auto* w = rack->floatingWindow (dev);   // Kalibre's own (0197 layer 7)
+    auto* w = rack->get().floatingWindow (dev);   // Kalibre's own (0197 layer 7)
     CHECK (w != nullptr);
     if (! w) return;
     auto* editor = w->getContentComponent();
@@ -3133,7 +3130,7 @@ TEST ("windows: a plug-in's own window is closed while it's still in its window,
     } watch;
     const bool wasShowing = editor->isShowing();
     editor->addComponentListener (&watch);
-    rack->dock (dev);
+    rack->get().dock (dev);
     CHECK (watch.gone);
     CHECK (watch.inWindow);
     if (wasShowing) CHECK (watch.showing);
@@ -3142,9 +3139,9 @@ TEST ("windows: a plug-in's own window is closed while it's still in its window,
     CHECK (w->getContentComponent() == nullptr);
 
     // The same when Kalibre closes with the window open.
-    rack->float_ (dev);
+    rack->get().float_ (dev);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    auto* w2 = rack->floatingWindow (dev);
+    auto* w2 = rack->get().floatingWindow (dev);
     CHECK (w2 != nullptr && w2->getContentComponent() != nullptr);
     if (! w2 || ! w2->getContentComponent()) return;
     Watch atEnd;
@@ -3163,7 +3160,7 @@ TEST ("sampler: a sound dragged from the browser onto Kalibre Sampler in the rac
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Sampler");
     c.focusTrack = t;
     c.refresh();
-    DeviceRack rack (c);
+    uikf::Carried<DeviceRack> rack (c);
     rack.setSize (1400, 360);
     OnScreen shown (rack);
     Id dev = 0;
@@ -3192,6 +3189,78 @@ TEST ("sampler: a sound dragged from the browser onto Kalibre Sampler in the rac
     panel->itemDropped (d);
     CHECK_EQ (sampler->file(), wav);
     CHECK_EQ (sampler->sample().getNumSamples() > 0, true);
+}
+
+TEST ("rack (0197, layer 2): the rack, its panels and their buttons are Kalibre's own views; only a plug-in's own window is JUCE's, in its panel; a sound dropped on a panel reaches it")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Sampler");
+    c.focusTrack = t;
+    c.refresh();
+    uikf::Carried<DeviceRack> rack (c);
+    rack.setSize (1400, 360);
+    OnScreen shown (rack);
+    Id sampler = 0, synth = 0;
+    c.apply ("Add", [&] (Project& p)
+    {
+        sampler = edit::addDevice (p, t, samplerRef(), DeviceRole::Instrument);
+        synth = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument);
+    });
+    c.addModulator (t, ModKind::Lfo);
+    for (int i = 0; i < 40 && (rack->editorOf (sampler) == nullptr || rack->editorOf (synth) == nullptr); ++i)
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+    CHECK (rack->editorOf (sampler) != nullptr);
+    CHECK (rack->editorOf (synth) != nullptr);
+
+    // Each device's panel is a view of Kalibre's own that takes drops, its buttons its own children.
+    for (auto dev : { sampler, synth })
+    {
+        auto* panel = rack->panelOf (dev);
+        CHECK (panel != nullptr);
+        if (panel == nullptr) continue;
+        CHECK (dynamic_cast<kf::ui::DropTarget*> (panel) != nullptr);
+        std::set<std::string> titles;
+        for (auto* ch : panel->children())
+            if (auto* b = dynamic_cast<theme::HouseButton*> (ch); b != nullptr && b->isVisible()) titles.insert (b->title().toStdString());
+        // (The window button's name follows its tip, as a short label's does: "Move its window out...".)
+        for (const char* want : { "Plug-in On", "Bypass", "Random Settings", "Plug-in Menu", "Presets" })
+            CHECK (titles.count (want) == 1);
+    }
+
+    // On screen, every JUCE part is a carrier of Kalibre's own views but the plug-ins' windows,
+    // each in its clip (PluginClip, until stage 6).
+    int clips = 0, others = 0;
+    std::function<void (Component&)> walk = [&] (Component& comp)
+    {
+        if (dynamic_cast<PluginClip*> (&comp) != nullptr) { ++clips; return; }
+        if (dynamic_cast<uikf::JuceView*> (&comp) == nullptr)
+        {
+            ++others;
+            std::printf ("      a JUCE part in the rack: %s\n", typeid (comp).name());
+        }
+        for (auto* ch : comp.getChildren()) walk (*ch);
+    };
+    walk (rack);
+    CHECK_EQ (clips, 2);
+    CHECK_EQ (others, 0);
+
+    // A sound dropped through Kalibre's own drop, over the sampler's window in its panel: loaded.
+    auto* sound = dynamic_cast<KalibreSampler*> (engine.instance (sampler));
+    auto* panel = dynamic_cast<kf::ui::DropTarget*> (rack->panelOf (sampler));
+    CHECK (sound != nullptr);
+    if (sound == nullptr || panel == nullptr) return;
+    const auto wav = clickFile (0.25);
+    const auto inRack = rack->pluginArea (sampler).getCentre();
+    const auto panelAt = rack->panelArea (sampler).getPosition();
+    kf::ui::DragItem item;
+    item.description = kf::String (("file:" + wav.getFullPathName()).toStdString());
+    item.at = { (float) (inRack.x - panelAt.x), (float) (inRack.y - panelAt.y) };
+    CHECK (panel->interestedInDrag (item));
+    panel->dropped (item);
+    CHECK_EQ (sound->file(), wav);
 }
 
 namespace
@@ -3372,7 +3441,7 @@ TEST ("rack: a device put in a window of its own keeps its panel's width, so the
     Component host;
     host.setSize (1400, 900);
     ui::setHost (&host);
-    DeviceRack rack (c);
+    uikf::Carried<DeviceRack> rack (c);
     host.addAndMakeVisible (rack);
     rack.setBounds (0, 400, 1400, 500);
     c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
@@ -3397,16 +3466,16 @@ TEST ("rack: a device put in a window of its own keeps its panel's width, so the
     const auto before = uikf::componentOf (*button)->getScreenBounds();
     button->triggerClick();
     MessageManager::getInstance()->runDispatchLoopUntil (200);
-    CHECK (rack.isFloating (dev));
+    CHECK (rack->isFloating (dev));
     // Out in a window of Kalibre's own (0197 layer 7), the plug-in's window in it.
-    if (auto* w = rack.floatingWindow (dev)) CHECK (w->ownWindow() != nullptr || SettingsWindow::juceWindows());
+    if (auto* w = rack->floatingWindow (dev)) CHECK (w->ownWindow() != nullptr || SettingsWindow::juceWindows());
     else CHECK (false);
     auto* after = findButton ("Put its window back");
     CHECK (after != nullptr);
     if (after) CHECK_EQ (uikf::componentOf (*after)->getScreenBounds().toString(), before.toString());
     auto* random = findButton ("Random Settings");
     if (random) CHECK (! uikf::componentOf (*random)->getScreenBounds().contains (before.getCentre()));
-    rack.dock (dev);
+    rack->dock (dev);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     host.removeChildComponent (&rack);
     ui::setHost (nullptr);
@@ -3424,7 +3493,7 @@ TEST ("rack: a device just added is scrolled into view, not left off the right o
     Component host;
     host.setSize (1400, 900);
     ui::setHost (&host);
-    DeviceRack rack (c);
+    uikf::Carried<DeviceRack> rack (c);
     host.addAndMakeVisible (rack);
     rack.setBounds (0, 400, 1400, 500);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
@@ -3433,7 +3502,7 @@ TEST ("rack: a device just added is scrolled into view, not left off the right o
         c.apply ("Add", [t] (Project& p) { edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
         MessageManager::getInstance()->runDispatchLoopUntil (300);
         const Id dev = c.project.track (t)->devices.back().id;
-        auto area = rack.panelArea (dev);   // its panel, in the rack (its window is a native view on the Mac)
+        auto area = rack->panelArea (dev);   // its panel, in the rack (its window is a native view on the Mac)
         std::printf ("    device %d: its panel at %s in a rack %d wide\n", i + 1, area.toString().toRawUTF8(), rack.getWidth());
         CHECK (! area.isEmpty());
         CHECK (area.getX() >= 0 && area.getRight() <= rack.getWidth());

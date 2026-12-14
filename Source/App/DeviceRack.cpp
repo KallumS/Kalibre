@@ -81,16 +81,18 @@ public:
 };
 
 //==============================================================================
-class DevicePanel : public Component, public DragAndDropTarget, private ComponentListener
+// Kalibre's own view (0197 layer 2): its buttons its own children; the plug-in's
+// window JUCE's part (a PluginClip in a uikf::Foreign) until stage 6.
+class DevicePanel : public kf::ui::View, public kf::ui::DropTarget, private ComponentListener
 {
 public:
     DevicePanel (Controller& ctrl, Id dev, DeviceRack& r) : c (ctrl), id (dev), rack (r)
     {
-        for (auto* b : { &power, &bypass, &random, &menu, &ab, &presets, &window, &match }) addAndMakeVisible (b->onScreen());
-        addChildComponent (camera.onScreen());
+        for (auto* b : { &power, &bypass, &random, &menu, &ab, &presets, &window, &match }) jucePart.add (*b);
+        jucePart.add (camera, false);
         camera.setTitle ("Take a Picture");
         camera.onClick = [this] { rack.photograph (id); };
-        addChildComponent (windowOff.onScreen());
+        jucePart.add (windowOff, false);
         windowOff.setTitle ("Window Off");
         windowOff.onClick = [this]
         {
@@ -119,37 +121,45 @@ public:
         match.onClick = [this] { c.apply ("Match Loudness", [this] (Project& p) { if (auto* d = p.device (id)) d->matchLoudness = ! d->matchLoudness; }); };
         window.onClick = [this] { if (rack.isFloating (id)) rack.dock (id); else rack.float_ (id); };
         menu.onClick = [this] { showMenu(); };
-        addChildComponent (clip);
+        clipPart.setVisible (false);
+        kf::ui::View::add (clipPart);
         clip.setContent (&holder);
+        // Put in a window (or taken out): its plug-in's window opens now if it waited.
+        clip.onHierarchyChanged = [this] { if (! editor) update(); };
         update();
     }
 
-    ~DevicePanel() override { dropEditor(); }
+    ~DevicePanel() override { clip.onHierarchyChanged = nullptr; dropEditor(); }
+
+    // Where it is, as JUCE's rectangles, for the layout code that works in them.
+    int getX() const { return (int) bounds().x; }
+    int getY() const { return (int) bounds().y; }
+    Rectangle<int> getBounds() const { return uikf::boundsOf (*this); }
+    Rectangle<int> getLocalBounds() const { return uikf::area (*this); }
+    void setBounds (int x, int y, int w, int h) { kf::ui::View::setBounds ((float) x, (float) y, (float) w, (float) h); }
 
     // Something dragged over the device's window (a sound from the browser onto Kalibre
     // Sampler, or a Drums pad): handed to the window, at its own point (0116). On the Mac
     // the window is in a native view of its own (0058) that Kalibre's drags never reach.
+    // The window is JUCE's until stage 6, so it's handed JUCE's drag: the words, the
+    // JUCE part the drag came from (if any), the point in the window's own units
+    // (where the clip shows it, placed and scaled).
     DragAndDropTarget* editorTarget() const { return editor ? dynamic_cast<DragAndDropTarget*> (editor.get()) : nullptr; }
-    SourceDetails forEditor (const SourceDetails& d) const
+    DragAndDropTarget::SourceDetails forEditor (const kf::ui::DragItem& d) const
     {
-        const auto at = clip.toContent (clip.getLocalPoint (this, d.localPosition).toFloat()).roundToInt();
-        return SourceDetails (d.description, d.sourceComponent.get(), at);
+        const auto inClip = Point<float> (d.at.x - clipPart.bounds().x, d.at.y - clipPart.bounds().y);
+        const auto at = clip.toContent (inClip).roundToInt();
+        return DragAndDropTarget::SourceDetails (var (toJuce (d.description)), d.source != nullptr ? uikf::componentOf (*d.source) : nullptr, at);
     }
-    bool isInterestedInDragSource (const SourceDetails& d) override
+    bool interestedInDrag (const kf::ui::DragItem& d) override
     {
         auto* t = editorTarget();
         return t != nullptr && t->isInterestedInDragSource (forEditor (d));
     }
-    void itemDragEnter (const SourceDetails& d) override { if (auto* t = editorTarget()) t->itemDragEnter (forEditor (d)); }
-    void itemDragMove (const SourceDetails& d) override { if (auto* t = editorTarget()) t->itemDragMove (forEditor (d)); }
-    void itemDragExit (const SourceDetails& d) override { if (auto* t = editorTarget()) t->itemDragExit (forEditor (d)); }
-    void itemDropped (const SourceDetails& d) override { if (auto* t = editorTarget()) t->itemDropped (forEditor (d)); }
-
-    // Put in the window (or taken out): its plug-in's window opens now if it waited.
-    void parentHierarchyChanged() override
-    {
-        if (getParentComponent() != nullptr && ! editor) update();
-    }
+    void dragEnter (const kf::ui::DragItem& d) override { if (auto* t = editorTarget()) t->itemDragEnter (forEditor (d)); }
+    void dragMove (const kf::ui::DragItem& d) override { if (auto* t = editorTarget()) t->itemDragMove (forEditor (d)); }
+    void dragExit (const kf::ui::DragItem& d) override { if (auto* t = editorTarget()) t->itemDragExit (forEditor (d)); }
+    void dropped (const kf::ui::DragItem& d) override { if (auto* t = editorTarget()) t->itemDropped (forEditor (d)); }
 
     Device* device() { return c.project.device (id); }
 
@@ -214,7 +224,8 @@ public:
         // Not opened until the panel is in the window: on the Mac a plug-in given a
         // view with no window to measure set it to an impossible size, and AppKit
         // stopped Kalibre (HeartCore, a new panel opening its plug-in in its constructor).
-        if (getPeer() == nullptr && (DeviceRack::pluginsNeedAWindow || getParentComponent() == nullptr)) return;
+        // The clip, JUCE's part, says where the panel is: in a window (its peer), or at least in the rack's.
+        if (clip.getPeer() == nullptr && (DeviceRack::pluginsNeedAWindow || clip.getParentComponent() == nullptr)) return;
         if (! editor || editorFor != inst)
         {
             dropEditor();
@@ -344,19 +355,20 @@ public:
     // part inside the rack's view (on the Mac nothing else would hide the rest).
     void placeEditor()
     {
-        if (! editor || natural.isEmpty()) { clip.setVisible (false); return; }
+        if (! editor || natural.isEmpty()) { clipPart.setVisible (false); return; }
         const Point<int> at (body.getX() + (body.getWidth() - fitted.shownWidth()) / 2,
                              body.getY() + (body.getHeight() - fitted.shownHeight()) / 2);
         const auto shown = body.getIntersection (rack.shownArea (*this));
-        clip.setVisible (! shown.isEmpty());
-        clip.setBounds (shown);
+        clipPart.setVisible (! shown.isEmpty());
+        uikf::place (clipPart, shown);
         clip.setContentPlacement (at - shown.getPosition(), fitted.scale);
         // A plug-in apart (0192, layer 3): its helper shows it over the clip, placed and shrunk the same.
         if (auto* apart = dynamic_cast<PluginApartEditor*> (editor.get())) apart->showIn (&clip, at - shown.getPosition(), fitted.scale);
     }
 
-    void paint (Graphics& g) override
+    void paint (kf::draw::Canvas& canvas) override
     {
+        Pen g (canvas);
         auto* d = device();
         g.setColour (theme::sunken);
         g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
@@ -425,7 +437,7 @@ public:
         presets.setBounds (header.removeFromRight (presets.idealWidth (theme::smallControl)));
 
         body = getLocalBounds().withTrimmedTop (theme::px (30)).reduced (2);
-        if (! editor || natural.isEmpty()) { clip.setVisible (false); return; }
+        if (! editor || natural.isEmpty()) { clipPart.setVisible (false); return; }
         const auto f = fitInto (boxFor (getHeight()));
         holder.setSize (f.editor.getWidth(), f.editor.getHeight());
         placeEditor();
@@ -557,9 +569,11 @@ public:
     CameraButton camera;
     EyeButton windowOff;
     theme::HouseButton match { "Match", "Match Loudness: keep what comes out as loud as what goes in, by short-term loudness (LUFS-S, K-weighted).", true };
+    uikf::JuceChildren jucePart { *this };
     DeviceRack& rack;
     Component holder;   // the plug-in's window, at (0, 0); before the clip, which shows it
     PluginClip clip;
+    uikf::Foreign clipPart { clip };   // the clip in the panel: placed and shown as a view
     editors::Owned editor;
     AudioPluginInstance* editorFor = nullptr;
     Rectangle<int> natural;   // the size the plug-in's window asks for
@@ -1026,22 +1040,25 @@ public:
 //==============================================================================
 DeviceRack::DeviceRack (Controller& ctrl) : c (ctrl)
 {
-    setTitle ("Devices");
-    addAndMakeVisible (viewport.onScreen());
+    describe (kf::ui::Role::none, "Devices");
+    viewport.setVisible (true);
+    kf::ui::View::add (viewport);
     viewport.setViewedComponent (&strip);
     viewport.setScrollBarsShown (false, true);
     viewport.onVisibleAreaChanged = [this] (kf::draw::Rect) { placeEditors(); };
     // Two fingers sideways move the rack, over the plug-ins' windows too.
-    swipes = watchSidewaysSwipes (viewport.onScreen(), [this] (float dx)
+    swipes = watchSidewaysSwipes (viewport, [this] (float dx)
     {
         if (strip.getWidth() <= viewport.getViewWidth()) return false;
         viewport.setViewPosition (jlimit (0, strip.getWidth() - viewport.getViewWidth(), viewport.getViewPositionX() - roundToInt (dx)), 0);
         return true;
     });
-    stripPart.add (add);
-    add.onClick = [this] { addMenu (c, c.focusTrack, &add.onScreen()); };
+    addButton.setVisible (true);
+    strip.add (addButton);
+    addButton.onClick = [this] { addMenu (c, c.focusTrack, &addButton); };
     // Devices by chance (0102).
-    stripPart.add (random);
+    random.setVisible (true);
+    strip.add (random);
     // A click: the track's devices replaced by chance; Shift-click: added to them (0119).
     random.onClick = [this]
     {
@@ -1119,10 +1136,9 @@ void DeviceRack::photograph (Id device)
     auto it = windows.find (device);
     if (it == windows.end()) return;
     it->second->toFront (false);
-    SafePointer<DeviceRack> safe (this);
-    Timer::callAfterDelay (wasOut ? 300 : pictures::Taker::settleMs, [safe, device, wasOut, desc]
+    Timer::callAfterDelay (wasOut ? 300 : pictures::Taker::settleMs, [safe = this, alive = std::weak_ptr<bool> (alive), device, wasOut, desc]
     {
-        if (! safe) return;
+        if (alive.expired()) return;
         auto found = safe->windows.find (device);
         if (found == safe->windows.end()) return;
         auto* content = found->second->getContentComponent();
@@ -1163,7 +1179,7 @@ DeviceRack::~DeviceRack()
     panels.clear();
 }
 
-void DeviceRack::addMenu (Controller& c, Id track, Component* target)
+void DeviceRack::addMenu (Controller& c, Id track, const kf::ui::View* target)
 {
     // A Clip Launcher track takes audio effects only: the launcher is its instrument (0152).
     const auto* onTrack = c.project.track (track);
@@ -1240,7 +1256,7 @@ void DeviceRack::rebuild()
     while (! panels.isEmpty())
     {
         std::unique_ptr<DevicePanel> p (panels.removeAndReturn (panels.size() - 1));
-        stripPart.remove (*p);   // put back below if kept
+        strip.remove (*p);   // put back below if kept
         keep[p->id] = std::move (p);
     }
     modulators.clear();
@@ -1260,7 +1276,7 @@ void DeviceRack::rebuild()
                 if (sameTrack) fresh = d.id;
             }
             panels.add (p);
-            stripPart.add (*p);
+            strip.add (*p);
             p->update();
             shape << (int64) d.id << (d.active ? "a" : "o") << (c.engine.instance (d.id) ? "i" : "-") << ",";
         }
@@ -1295,8 +1311,8 @@ void DeviceRack::layoutStrip()
         p->setBounds (x, 0, w, h);
         x += w + theme::px (8);
     }
-    add.setBounds (x, theme::px (4), add.idealWidth(), theme::px (28));
-    random.setBounds (x, add.getBottom() + theme::px (6), jmax (add.idealWidth(), random.idealWidth()), theme::px (28));
+    addButton.setBounds (x, theme::px (4), addButton.idealWidth(), theme::px (28));
+    random.setBounds (x, addButton.getBottom() + theme::px (6), jmax (addButton.idealWidth(), random.idealWidth()), theme::px (28));
     random.setVisible (c.focusTrack != c.project.master.id);   // not offered on the master (0102)
     x += sideWidth();
     strip.setSize (jmax (x, viewport.getWidth()), h);
@@ -1357,6 +1373,12 @@ bool DeviceRack::onScreen (Id device) const
     return false;
 }
 
+kf::ui::View* DeviceRack::panelOf (Id device) const
+{
+    for (auto* p : panels) if (p->id == device) return p;
+    return nullptr;
+}
+
 juce::AudioProcessorEditor* DeviceRack::editorOf (Id device) const
 {
     for (auto* p : panels) if (p->id == device) return p->editor.get();
@@ -1368,54 +1390,57 @@ void DeviceRack::placeEditors()
     for (auto* p : panels) p->placeEditor();
 }
 
-void DeviceRack::paint (Graphics& g)
+void DeviceRack::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     g.fillAll (theme::ground);
     if (! c.focus())
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font());
-        g.drawFittedText ("Choose a track to see its plug-ins.", getLocalBounds(), kf::draw::centred, 2);
+        g.drawFittedText ("Choose a track to see its plug-ins.", uikf::area (*this), kf::draw::centred, 2);
     }
 }
 
 //==============================================================================
-bool DeviceRack::isInterestedInDragSource (const SourceDetails& d)
+bool DeviceRack::interestedInDrag (const kf::ui::DragItem& d)
 {
-    return d.description.toString().startsWith ("plugin:");
+    return d.description.startsWith ("plugin:");
 }
 
 int DeviceRack::dropIndex (int x) const
 {
     int index = 0;
+    // A panel's centre, in the rack's coordinates: where the strip is scrolled to in the viewport.
     for (auto* p : panels)
-        if (getLocalPoint (p, p->getLocalBounds().getCentre()).x < x) ++index;
+        if (viewport.getX() - viewport.getViewPositionX() + p->getBounds().getCentreX() < x) ++index;
     return index;
 }
 
-void DeviceRack::itemDropped (const SourceDetails& d)
+void DeviceRack::dropped (const kf::ui::DragItem& d)
 {
     dropping = false;
     repaint();
-    const int index = d.description.toString().fromFirstOccurrenceOf ("plugin:", false, false).getIntValue();
+    const int index = toJuce (d.description).fromFirstOccurrenceOf ("plugin:", false, false).getIntValue();
     const auto types = c.engine.plugins().known().getTypes();
     if (index < 0 || index >= types.size()) return;
     Id track = c.focus() ? c.focusTrack : 0;
     if (track == 0) track = c.addTrack (TrackKind::Track, types[index].name);
-    c.addPlugin (track, types[index], {}, dropIndex (d.localPosition.x));
+    c.addPlugin (track, types[index], {}, dropIndex ((int) d.at.x));
 }
 
-void DeviceRack::paintOverChildren (Graphics& g)
+void DeviceRack::paintOver (kf::draw::Canvas& canvas)
 {
     // While a plug-in is dragged over: the rack outlined, where it will go.
     if (! dropping) return;
+    Pen g (canvas);
     g.setColour (theme::control);
-    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (2.0f), 5.0f, 2.0f);
+    g.drawRoundedRectangle (uikf::area (*this).toFloat().reduced (2.0f), 5.0f, 2.0f);
 }
 
 void DeviceRack::resized()
 {
-    viewport.setBounds (getLocalBounds().reduced (theme::px (8), theme::px (6)));
+    viewport.setBounds (uikf::area (*this).reduced (theme::px (8), theme::px (6)));
     layoutStrip();
 }
 

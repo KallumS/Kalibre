@@ -11,6 +11,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- The device rack, each plug-in's panel and the modulators beside them are Kalibre's own views now, not JUCE's (0197 layer 2): they look and work as before, sounds dropped on a sampler's or Drum Pads' window in the rack included; a plug-in's own window stays JUCE's until stage 6
+- A plug-in moved out of the rack into its own window (⧉) steps aside again while Kalibre asks a question, so it can't cover "Save the changes?" (it hadn't since its window became Kalibre's own the day before)
 - Linux: a window of Kalibre's own says it's shown as soon as it's asked to be, as JUCE's did, not only once the window manager has put it on screen (Builds 786 to 794: the Keys, Studio and Battle Pass tests failed on Linux); KalibreBench builds again, scrolling the arrangement and drawing the Studio's window the new way (0197)
 
 ## 13 December 2026

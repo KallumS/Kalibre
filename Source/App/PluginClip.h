@@ -18,6 +18,8 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "Ui.h"
+
 #include <functional>
 #include <memory>
 
@@ -42,6 +44,11 @@ public:
     juce::Point<float> toContent (juce::Point<float> p) const { return (p - position.toFloat()) / (scale > 0 ? scale : 1.0f); }
 
     void resized() override;
+    // Put in a window or taken out, or what holds it was (JUCE's
+    // parentHierarchyChanged): the rack's panel, a view of Kalibre's own, opens
+    // its plug-in's window then if it waited for one (0197 layer 2).
+    std::function<void()> onHierarchyChanged;
+    void parentHierarchyChanged() override { if (onHierarchyChanged) onHierarchyChanged(); }
     // Whether the plug-in's window can be drawn now: false when it's scrolled out of
     // view or anything it's in is hidden (0142; tests).
     bool contentOnScreen() const;
@@ -64,6 +71,8 @@ private:
 // returned handle goes. Nothing happens off the Mac, where the area's own
 // mouseWheelMove sees the swipes.
 std::shared_ptr<void> watchSidewaysSwipes (juce::Component& area, std::function<bool (float)> moved);
+// The same over a view of Kalibre's own (the rack's, 0197 layer 2): wherever it's carried on screen.
+std::shared_ptr<void> watchSidewaysSwipes (kf::ui::View& area, std::function<bool (float)> moved);
 
 // A sideways swipe made over a plug-in apart (0192) is seen in its helper, which passes it
 // here: given to the watch whose area holds `over`, in `moved`'s pixels. Whether one did and
@@ -71,7 +80,8 @@ std::shared_ptr<void> watchSidewaysSwipes (juce::Component& area, std::function<
 bool swipedOver (juce::Component& over, float px);
 bool swipeWatched (juce::Component& over);
 // Each system's own watch of the swipes it's given (SwipeWatch.cpp keeps the list).
-std::shared_ptr<void> watchNativeSwipes (juce::Component& area, std::function<bool (float)> moved);
+// `area` is asked for the JUCE part to watch each time (none: not on screen now).
+std::shared_ptr<void> watchNativeSwipes (std::function<juce::Component*()> area, std::function<bool (float)> moved);
 
 #if JUCE_LINUX
 // X's errors (a plug-in's window gone, a size it can't take) noted and passed

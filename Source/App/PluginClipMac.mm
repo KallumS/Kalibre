@@ -116,7 +116,7 @@ namespace
 {
 struct SwipeWatch
 {
-    juce::Component::SafePointer<juce::Component> area;
+    std::function<juce::Component*()> area;
     std::function<bool (float)> moved;
     id monitor = nil;
     bool decided = false, sideways = false;
@@ -144,7 +144,7 @@ struct SwipeWatch
 
     NSEvent* handle (NSEvent* e)
     {
-        auto* comp = area.getComponent();
+        auto* comp = area ? area() : nullptr;
         if (comp == nullptr || ! comp->isShowing() || ! moved) return e;
         auto* peer = comp->getPeer();
         if (peer == nullptr) return e;
@@ -160,10 +160,10 @@ struct SwipeWatch
 };
 } // namespace
 
-std::shared_ptr<void> watchNativeSwipes (juce::Component& area, std::function<bool (float)> moved)
+std::shared_ptr<void> watchNativeSwipes (std::function<juce::Component*()> area, std::function<bool (float)> moved)
 {
     auto* w = new SwipeWatch();
-    w->area = &area;
+    w->area = std::move (area);
     w->moved = std::move (moved);
     w->monitor = [NSEvent addLocalMonitorForEventsMatchingMask: NSEventMaskScrollWheel
                                                        handler: ^NSEvent* (NSEvent* e) { return w->handle (e); }];

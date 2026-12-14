@@ -5,6 +5,7 @@
 #include "DrawJuce.h"
 #include "UiJuce.h"
 #include "PluginClip.h"
+#include "PluginWindow.h"
 #if JUCE_MAC
  #include "WindowMac.h"
 #elif JUCE_WINDOWS
@@ -1231,6 +1232,7 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
 {
     std::unique_ptr<juce::ModalComponentManager::Callback> inner;
     std::vector<juce::Component::SafePointer<juce::Component>> hidden;
+    std::vector<PluginWindow*> hiddenWindows;   // Kalibre's own (0197 layer 7): shown again if they're still there
 
     void hideIn (juce::Component& c)
     {
@@ -1260,11 +1262,21 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
                     w->setVisible (false);
                     hidden.emplace_back (w);
                 }
+        // Windows of Kalibre's own holding a plug-in (0197 layer 7), and JUCE's with KALIBRE_JUCE_WINDOWS=on.
+        for (auto* w : PluginWindow::all())
+            if (w->isVisible())
+            {
+                w->setVisible (false);
+                hiddenWindows.push_back (w);
+            }
     }
 
     void modalStateFinished (int result) override
     {
         for (auto& h : hidden) if (h) h->setVisible (true);
+        const auto& still = PluginWindow::all();
+        for (auto* w : hiddenWindows)
+            if (std::find (still.begin(), still.end(), w) != still.end()) w->setVisible (true);
         if (inner) inner->modalStateFinished (result);
     }
 };
