@@ -400,4 +400,38 @@ TEST ("ui (0197, layer 6): a window of Kalibre's own on Linux goes full screen a
         kal::uikf::showAt (m, juce::Rectangle<float> (area.x, area.y, area.w, area.h).getSmallestIntegerContainer(), std::move (answer));
     });
 }
+
+TEST ("ui (0197, layer 7): a window of Kalibre's own on Linux can be kept in front of the others, as JUCE's setAlwaysOnTop (a plug-in's picture being taken)")
+{
+    std::vector<std::string> log;
+    Logged root ("root", log), other ("other", log);
+    kf::ui::LinuxWindow::Options o;
+    o.frame = { 200, 200, 320, 160 };
+    kf::ui::LinuxWindow usual (root, o);   // never shown
+    o.inFront = true;
+    kf::ui::LinuxWindow inFront (other, o);
+    if (! inFront.isConnected())
+    {
+        std::printf ("    no X server (DISPLAY unset): not tried\n");
+        return;
+    }
+    auto* d = (Display*) inFront.xDisplay();
+    // The window manager asked, as JUCE asks it: _NET_WM_STATE_ABOVE.
+    auto above = [d] (unsigned long w)
+    {
+        Atom actual = 0;
+        int format = 0;
+        unsigned long count = 0, left = 0;
+        unsigned char* data = nullptr;
+        XGetWindowProperty (d, (::Window) w, XInternAtom (d, "_NET_WM_STATE", False), 0, 8, False, XA_ATOM, &actual, &format, &count, &left, &data);
+        bool found = false;
+        for (unsigned long i = 0; data != nullptr && i < count; ++i)
+            if (((Atom*) data)[i] == XInternAtom (d, "_NET_WM_STATE_ABOVE", False)) found = true;
+        if (data != nullptr) XFree (data);
+        return found;
+    };
+    CHECK (! above (usual.xWindow()));
+    CHECK (above (inFront.xWindow()));
+}
+
 #endif

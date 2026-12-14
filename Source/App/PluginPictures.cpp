@@ -1,4 +1,5 @@
 #include "PluginPictures.h"
+#include "PluginWindow.h"
 #include "OwnTypes.h"
 #include "Folders.h"
 #include "Editors.h"
@@ -167,38 +168,27 @@ Image grab (Component& c)
 }
 
 //==============================================================================
-// A plug-in's window on its own, in front, for as long as its picture takes.
-class PictureWindow : public DocumentWindow
+// A plug-in's window on its own, in front, for as long as its picture takes: a
+// window of Kalibre's own with no close button (0197 layer 7), shown first, the
+// plug-in's window opened once it's on the screen (0110).
+namespace
 {
-public:
-    explicit PictureWindow (AudioPluginInstance& p)
-        : DocumentWindow ("Taking a Picture: " + p.getName(), theme::ground, 0)
-    {
-        setUsingNativeTitleBar (true);
-        setAlwaysOnTop (true);
-        centreWithSize (400, 300);
-        setVisible (true);
-        // Opened once it has a window on the screen: a plug-in measures the window it's put in (0110).
-        editor.reset (editors::open (p));
-        setContentNonOwned (editor.get(), true);
-        centreWithSize (getWidth(), getHeight());
-        toFront (false);
-    }
-    ~PictureWindow() override { empty(); }
-    void empty() { editors::empty (*this, editor); }   // the plug-in told first, in its window (0186)
-    AudioProcessorEditor* content() const { return editor.get(); }
-    bool generic() const { return dynamic_cast<GenericAudioProcessorEditor*> (editor.get()) != nullptr; }
-    void closeButtonPressed() override {}
-
-private:
-    editors::Owned editor;
-};
+std::unique_ptr<PluginWindow> pictureWindow (AudioPluginInstance& p)
+{
+    SettingsWindow::Kind kind;
+    kind.resizable = false;
+    kind.closable = false;
+    kind.inFront = true;
+    return std::make_unique<PluginWindow> ("Taking a Picture: " + p.getName(), p, kind);
+}
+bool generic (const PluginWindow& w) { return dynamic_cast<GenericAudioProcessorEditor*> (w.getContentComponent()) != nullptr; }
+} // namespace
 
 struct Taker::Current
 {
     PluginDescription desc;
     std::unique_ptr<AudioPluginInstance> instance;
-    std::unique_ptr<PictureWindow> window;
+    std::unique_ptr<PluginWindow> window;
 };
 
 namespace
@@ -250,7 +240,7 @@ Taker::~Taker()
     stopTimer();
     if (current)
     {
-        if (current->window) { current->window->empty(); editors::retire (std::move (current->window), 0); }
+        if (current->window) PluginWindow::retire (std::move (current->window), 0);
         letGo (std::move (current->instance));
         current.reset();
     }
@@ -294,7 +284,7 @@ void Taker::stop()
     queue.clear();
     if (current)
     {
-        if (current->window) { current->window->empty(); editors::retire (std::move (current->window), 0); }
+        if (current->window) PluginWindow::retire (std::move (current->window), 0);
         letGo (std::move (current->instance));
         current.reset();
         marker().deleteFile();
@@ -356,17 +346,19 @@ void Taker::next()
         startTimer (10);
         return;
     }
-    current->window = std::make_unique<PictureWindow> (*current->instance);
+    current->window = pictureWindow (*current->instance);
     stage = Stage::Shoot;
     startTimer (settleMs);
 }
+
+const PluginWindow* Taker::window() const { return current != nullptr ? current->window.get() : nullptr; }
 
 void Taker::shoot()
 {
     stage = Stage::Next;
     if (! current) { startTimer (10); return; }
     auto& w = *current->window;
-    if (w.generic() || w.content() == nullptr) ++summary.noWindow;
+    if (generic (w) || w.getContentComponent() == nullptr) ++summary.noWindow;
     else
     {
         // A plug-in apart (0192) is shown by its helper, in a window of the helper's own
@@ -375,9 +367,9 @@ void Taker::shoot()
         // screen, the helper's window in front, as it always did.
         Image img;
        #if ! JUCE_LINUX
-        if (auto* apart = dynamic_cast<PluginApartEditor*> (w.content())) img = apart->picture();
+        if (auto* apart = dynamic_cast<PluginApartEditor*> (w.getContentComponent())) img = apart->picture();
        #endif
-        if (img.isNull() || looksBlank (img)) img = grab (*w.content());
+        if (img.isNull() || looksBlank (img)) img = grab (*w.getContentComponent());
         if (img.isValid() && ! looksBlank (img) && keep (img, current->desc)) ++summary.taken;
         else
         {
@@ -387,8 +379,7 @@ void Taker::shoot()
     }
     // The plug-in's window closes now, in a message of its own (0056); the window
     // itself a little later (0115); the plug-in later still (letGo).
-    current->window->empty();
-    editors::retire (std::move (current->window), 1000);
+    PluginWindow::retire (std::move (current->window), 1000);
     stage = Stage::Close;
     startTimer (250);
 }

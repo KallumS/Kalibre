@@ -461,6 +461,12 @@ LinuxWindow::LinuxWindow (View& content, Options o) : own (content), native (std
         native->win = XCreateWindow (d, RootWindow (d, screen), (int) std::lround (o.frame.x * sc), (int) std::lround (o.frame.y * sc), (unsigned) w, (unsigned) h, 0,
                                      CopyFromParent, InputOutput, CopyFromParent, CWBackPixmap | CWBitGravity | CWEventMask, &a);
         XSetWMProtocols (d, native->win, &conn.wmDelete, 1);
+        if (o.inFront)
+        {
+            // Asked of the window manager before it's shown, as JUCE asks: _NET_WM_STATE_ABOVE.
+            const Atom above = XInternAtom (d, "_NET_WM_STATE_ABOVE", False);
+            XChangeProperty (d, native->win, XInternAtom (d, "_NET_WM_STATE", False), XA_ATOM, 32, PropModeReplace, (const unsigned char*) &above, 1);
+        }
         const Atom xdndVersion = 5;   // files may be dragged in (XDND)
         XChangeProperty (d, native->win, conn.xdndAware, XA_ATOM, 32, PropModeReplace, (const unsigned char*) &xdndVersion, 1);
         XSizeHints* hints = XAllocSizeHints();

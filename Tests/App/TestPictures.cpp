@@ -10,6 +10,7 @@
 #include "MainComponent.h"
 #include "PatchMaps.h"
 #include "PluginApart.h"
+#include "PluginWindow.h"
 #include "PatchSources.h"
 #include "PluginManagerView.h"
 #include "PluginPictures.h"
@@ -142,7 +143,25 @@ TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, c
                      [&] (int done, int total, const String& name) { CHECK_EQ (total, 3); seen.push_back (String (done) + " " + name); },
                      [&] (const pictures::Taker::Summary& s) { result = s; finished = true; });
         CHECK (taker.busy());
-        runFor (15000, [&] { return finished; });
+        // Each plug-in's window in a window of Kalibre's own (0197 layer 7): in front, no close button.
+        int windows = 0, own = 0, inFront = 0, closable = 0;
+        const PluginWindow* last = nullptr;
+        runFor (15000, [&]
+        {
+            if (auto* w = taker.window(); w != nullptr && w != last && w->getContentComponent() != nullptr)
+            {
+                last = w;
+                ++windows;
+                if (w->ownWindow() != nullptr || SettingsWindow::juceWindows()) ++own;
+                if (w->kind().inFront) ++inFront;
+                if (w->kind().closable) ++closable;
+            }
+            return finished;
+        });
+        CHECK_EQ (windows, 1);   // Painter's (Riffer has none, Broken doesn't open)
+        CHECK_EQ (own, windows);
+        CHECK_EQ (inFront, windows);
+        CHECK_EQ (closable, 0);
         CHECK (finished);
         CHECK_EQ ((int) seen.size(), 3);
         CHECK_EQ (result.taken, 1);

@@ -27,6 +27,7 @@ public:
         draw::Rect frame { 100, 100, 640, 480 };   // its content, on the screen, y down from the top of the main screen
         bool resizable = true, closable = true, minimisable = true;
         bool titled = true;
+        bool inFront = false;   // kept in front of other windows (JUCE's setAlwaysOnTop: the floating level)
         draw::Point smallest;   // the least its content may be resized to, in points (0: any)
     };
     MacWindow (View& content, Options);

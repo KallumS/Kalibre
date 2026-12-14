@@ -482,4 +482,6 @@ for the music (0002). Only what makes it.
   corners and Split's parts in `kal::PluginWindow`, a window of Kalibre's
   own holding the plug-in's window as JUCE's part; the plug-in told first,
   still in its window, as it closes (0186), the window kept a while (0115).
-  Left: the picture taker's window (0138), which needs "always in front".
+  Then the picture taker's window (0138), in front of the others
+  (`inFront`, added to the window on each system). No JUCE window holds a
+  plug-in now, but the main window.

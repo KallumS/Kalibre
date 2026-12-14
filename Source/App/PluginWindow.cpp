@@ -9,36 +9,47 @@ namespace kal
 // The plug-in's window, filling the view (or at its top left, when it can't be resized).
 struct PluginWindow::Held : public kf::ui::View
 {
-    explicit Held (juce::AudioProcessorEditor& e) : editor (e), part (e)
+    Held() { describe (kf::ui::Role::none, {}); }
+    ~Held() override { if (part != nullptr && ! gone) remove (*part); }
+    void hold (juce::AudioProcessorEditor& e)
     {
-        describe (kf::ui::Role::none, {});
+        editor = &e;
+        part = std::make_unique<uikf::Foreign> (e);
         e.setVisible (true);   // in JUCE's window its own; in Kalibre's, shown with the view
-        add (part);
+        // Its place first: put in the window, it's given the Foreign's.
+        part->setBounds (kf::draw::Rect { 0, 0, (float) e.getWidth(), (float) e.getHeight() });
+        add (*part);
+        resized();
     }
-    ~Held() override { if (! gone) remove (part); }
     void resized() override
     {
-        if (gone) return;
+        if (part == nullptr || gone) return;
         const bool was = owner != nullptr && owner->placing;
         if (owner != nullptr) owner->placing = true;
-        const auto r = editor.isResizable() ? kf::draw::Rect { 0, 0, bounds().w, bounds().h }
-                                            : kf::draw::Rect { 0, 0, (float) editor.getWidth(), (float) editor.getHeight() };
-        part.setBounds (r);
+        const auto r = editor->isResizable() ? kf::draw::Rect { 0, 0, bounds().w, bounds().h }
+                                             : kf::draw::Rect { 0, 0, (float) editor->getWidth(), (float) editor->getHeight() };
+        part->setBounds (r);
         // In JUCE's window it's placed by its own bounds (in Kalibre's, by the Foreign's).
-        if (! editor.isOnDesktop()) editor.setBounds (uikf::toJuce (r));
+        if (! editor->isOnDesktop()) editor->setBounds (uikf::toJuce (r));
         if (owner != nullptr) owner->placing = was;
     }
     // Its window about to be deleted where it is: let go of it, not touching it.
     void letGo()
     {
-        if (gone) return;
-        part.forget();
+        if (part == nullptr || gone) return;
+        part->forget();
         gone = true;
     }
-    void takeOut() { remove (part); }
+    void takeOut()
+    {
+        if (part != nullptr) remove (*part);
+        part.reset();
+        editor = nullptr;
+        gone = false;
+    }
     PluginWindow* owner = nullptr;   // set once it's made
-    juce::AudioProcessorEditor& editor;
-    uikf::Foreign part;
+    juce::AudioProcessorEditor* editor = nullptr;
+    std::unique_ptr<uikf::Foreign> part;
     bool gone = false;
 };
 
@@ -49,23 +60,53 @@ int minimum (juce::AudioProcessorEditor& e, bool width)
     if (auto* k = e.getConstrainer()) return juce::jmax (1, width ? k->getMinimumWidth() : k->getMinimumHeight());
     return 1;
 }
+
+SettingsWindow::Kind kindFor (juce::AudioProcessorEditor& e)
+{
+    SettingsWindow::Kind k;
+    k.resizable = e.isResizable();
+    return k;
+}
 } // namespace
 
 PluginWindow::PluginWindow (const juce::String& title, juce::AudioProcessorEditor* editor, std::function<void()> closed)
-    : SettingsWindow (title, std::make_unique<Held> (*editor), editor->getWidth(), editor->getHeight(),
-                      minimum (*editor, true), minimum (*editor, false), editor->isResizable()),
-      onClosed (std::move (closed)),
-      content (editor)
+    : SettingsWindow (title, std::make_unique<Held>(), editor->getWidth(), editor->getHeight(),
+                      minimum (*editor, true), minimum (*editor, false), kindFor (*editor)),
+      onClosed (std::move (closed))
 {
     held().owner = this;
-    editor->addComponentListener (this);
     setClosedByEscape (false);   // Esc is the plug-in's
     setOnClose ([this] { closeButtonPressed(); });
+    hold (editor);
+}
+
+PluginWindow::PluginWindow (const juce::String& title, juce::AudioPluginInstance& plugin, Kind kind)
+    : SettingsWindow (title, std::make_unique<Held>(), 400, 300, 1, 1, kind)
+{
+    held().owner = this;
+    setClosedByEscape (false);
+    setOnClose ([this] { closeButtonPressed(); });
+    centreWithSize (400, 300);
+    setVisible (true);
+    hold (editors::open (plugin));
+    if (content) centreWithSize (content->getWidth(), content->getHeight());
+    toFront (false);
 }
 
 PluginWindow::~PluginWindow() { empty(); }
 
 PluginWindow::Held& PluginWindow::held() { return static_cast<Held&> (SettingsWindow::content()); }
+
+void PluginWindow::hold (juce::AudioProcessorEditor* editor)
+{
+    if (editor == nullptr) return;
+    content.reset (editor);
+    placing = true;
+    setSize (editor->getWidth(), editor->getHeight());
+    placing = false;
+    held().hold (*editor);
+    editor->addComponentListener (this);
+}
 
 void PluginWindow::empty()
 {
@@ -76,12 +117,12 @@ void PluginWindow::empty()
     held().takeOut();
 }
 
-void PluginWindow::retire (std::unique_ptr<PluginWindow> w)
+void PluginWindow::retire (std::unique_ptr<PluginWindow> w, int afterMs)
 {
     if (! w) return;
     w->onClosed = nullptr;
     w->empty();
-    editors::retireOwn (std::move (w));
+    editors::retireOwn (std::move (w), afterMs);
 }
 
 void PluginWindow::closeButtonPressed()

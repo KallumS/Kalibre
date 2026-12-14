@@ -1,13 +1,14 @@
 /*
     PluginWindow - a plug-in's own window in a window of Kalibre's own (0197
-    layer 7): an X/Y Morph corner's, a Split's part's. The plug-in's window
-    (its AudioProcessorEditor, JUCE's until stage 6) is held as JUCE's part
-    (uikf::Foreign, put in the window's native view by JUCE's embedding); the
-    window takes its size as it changes, and resizes it if it's resizable, no
-    smaller than it allows. With KALIBRE_JUCE_WINDOWS=on, JUCE's
-    DocumentWindow as before. Closed (its close button, Command-W): told to
-    `onClosed`, later; emptied with the plug-in told first, while its window
-    is still in this one (0056, 0186).
+    layer 7): the rack's (0056), an X/Y Morph corner's (0114), a Split's
+    part's, and the picture taker's (0138). The plug-in's window (its
+    AudioProcessorEditor, JUCE's until stage 6) is held as JUCE's part
+    (uikf::Foreign, put in the window's native view by JUCE's embedding);
+    the window takes its size as it changes, and resizes it if it's
+    resizable, no smaller than it allows. With KALIBRE_JUCE_WINDOWS=on,
+    JUCE's DocumentWindow as before. Closed (its close button, Command-W):
+    told to `onClosed`, later; emptied with the plug-in told first, while its
+    window is still in this one (0056, 0186).
 */
 
 #pragma once
@@ -27,15 +28,19 @@ class PluginWindow : public SettingsWindow, private juce::ComponentListener
 public:
     // The editor is the window's to close (editors::close: the plug-in told first).
     PluginWindow (const juce::String& title, juce::AudioProcessorEditor* editor, std::function<void()> closed);
+    // Shown first, the plug-in's window opened once it's on the screen (a
+    // plug-in measures the window it's put in, 0110): the picture taker's,
+    // in front, with no close button.
+    PluginWindow (const juce::String& title, juce::AudioPluginInstance&, Kind);
     ~PluginWindow() override;
 
     // The plug-in's window closed, while still in this one; this window empty.
     void empty();
-    juce::Component* getContentComponent() const { return content.get(); }   // its plug-in's window
+    juce::AudioProcessorEditor* getContentComponent() const { return content.get(); }   // its plug-in's window
     void closeButtonPressed();   // as its close button
     void centreWithSize (int width, int height) { centreAroundComponent (nullptr, width, height); }
     // Closed: its plug-in's window goes now, then it's hidden; the window itself a little later (0115).
-    static void retire (std::unique_ptr<PluginWindow>);
+    static void retire (std::unique_ptr<PluginWindow>, int afterMs = -1);
     std::function<void()> onClosed;
 
     struct Held;   // the view holding the plug-in's window
@@ -43,6 +48,7 @@ public:
 private:
     editors::Owned content;
     bool placing = false;
+    void hold (juce::AudioProcessorEditor*);
     void componentMovedOrResized (juce::Component&, bool moved, bool resized) override;
     Held& held();
 };

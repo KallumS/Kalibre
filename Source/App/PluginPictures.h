@@ -33,6 +33,8 @@
 #include <memory>
 #include <vector>
 
+namespace kal { class PluginWindow; }
+
 namespace kal::pictures
 {
 
@@ -96,6 +98,8 @@ public:
     static juce::String closedKalibre();
     // How long a plug-in is kept after its window has closed, before it's let go of.
     static inline int letGoAfterMs = 2000;
+    // The window a plug-in is being photographed in, if one is open (tests).
+    const PluginWindow* window() const;
 
 private:
     PluginManager& plugins;

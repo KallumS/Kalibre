@@ -422,6 +422,7 @@ WindowsWindow::WindowsWindow (View& content, Options o) : own (content), native 
     if (! o.resizable) native->style &= ~(DWORD) (WS_THICKFRAME | WS_MAXIMIZEBOX);
     if (! o.closable) native->style &= ~(DWORD) WS_SYSMENU;
     native->exStyle = WS_EX_APPWINDOW;
+    if (o.inFront) native->exStyle |= WS_EX_TOPMOST;   // as JUCE's setAlwaysOnTop
     const auto t = wide (o.title.toStdString());
     native->h = CreateWindowExW (native->exStyle, windowClass, t.c_str(), native->style, CW_USEDEFAULT, CW_USEDEFAULT, 100, 100,
                                  nullptr, nullptr, GetModuleHandleW (nullptr), this);

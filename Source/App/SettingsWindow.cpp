@@ -68,6 +68,7 @@ struct SettingsWindow::Shown
     virtual kf::ui::Window* own() { return nullptr; }
     virtual juce::Component* juce() { return nullptr; }
     bool escapeCloses = true;
+    bool closable = true;   // none: no close button, and Command-W and Esc don't close it
     std::function<void()> closeAsked;   // none: hidden
     void close() { if (closeAsked) closeAsked(); else setVisible (false); }
 };
@@ -77,19 +78,20 @@ namespace
 // JUCE's DocumentWindow (KALIBRE_JUCE_WINDOWS=on): as before layer 7.
 struct JuceShown : public juce::DocumentWindow
 {
-    JuceShown (const juce::String& title, kf::ui::View& root, int w, int h, int minW, int minH, bool resizable)
-        : DocumentWindow (title, theme::ground, DocumentWindow::closeButton), carrier (root)
+    JuceShown (const juce::String& title, kf::ui::View& root, int w, int h, int minW, int minH, SettingsWindow::Kind kind)
+        : DocumentWindow (title, theme::ground, kind.closable ? DocumentWindow::closeButton : 0), carrier (root)
     {
         setUsingNativeTitleBar (true);
         setContentNonOwned (&carrier, false);
-        setResizable (resizable, false);
+        setResizable (kind.resizable, false);
+        setAlwaysOnTop (kind.inFront);
         setResizeLimits (minW, minH, 10000, 10000);
         setSize (w, h);
     }
     void closeButtonPressed() override { if (owner != nullptr) owner->close(); else setVisible (false); }
     bool keyPressed (const juce::KeyPress& k) override
     {
-        if (closes (uikf::toKf (k), owner == nullptr || owner->escapeCloses)) { closeButtonPressed(); return true; }
+        if ((owner == nullptr || owner->closable) && closes (uikf::toKf (k), owner == nullptr || owner->escapeCloses)) { closeButtonPressed(); return true; }
         return DocumentWindow::keyPressed (k);
     }
     uikf::JuceView carrier;
@@ -101,8 +103,8 @@ namespace
 {
 struct ByJuce : public SettingsWindow::Shown
 {
-    ByJuce (const juce::String& title, kf::ui::View& root, int w, int h, int minW, int minH, bool resizable)
-        : window (title, root, w, h, minW, minH, resizable)
+    ByJuce (const juce::String& title, kf::ui::View& root, int w, int h, int minW, int minH, SettingsWindow::Kind kind)
+        : window (title, root, w, h, minW, minH, kind)
     {
         window.owner = this;
     }
@@ -132,26 +134,27 @@ struct ByJuce : public SettingsWindow::Shown
 // Kalibre's own (0197 layer 7).
 struct ByKalibre : public SettingsWindow::Shown
 {
-    static OwnSystemWindow::Options options (const juce::String& title, int w, int h, int minW, int minH, bool resizable)
+    static OwnSystemWindow::Options options (const juce::String& title, int w, int h, int minW, int minH, SettingsWindow::Kind kind)
     {
         OwnSystemWindow::Options o;
         o.title = kf::String (title.toStdString());
         o.frame = { 100, 100, (float) w, (float) h };
-        o.resizable = resizable;
-        o.closable = true;
+        o.resizable = kind.resizable;
+        o.closable = kind.closable;
+        o.inFront = kind.inFront;
         o.smallest = { (float) minW, (float) minH };
        #if JUCE_MAC
         o.minimisable = false;   // as JUCE's DocumentWindow with only its close button
        #endif
         return o;
     }
-    ByKalibre (const juce::String& title, kf::ui::View& root, int w, int h, int minW, int minH, bool resizable)
-        : window (root, options (title, w, h, minW, minH, resizable))
+    ByKalibre (const juce::String& title, kf::ui::View& root, int w, int h, int minW, int minH, SettingsWindow::Kind kind)
+        : window (root, options (title, w, h, minW, minH, kind))
     {
         window.onClose = [this] { close(); };
         window.window().keysLeft = [this] (const kf::ui::Key& k)
         {
-            if (! closes (k, escapeCloses)) return false;
+            if (! closable || ! closes (k, escapeCloses)) return false;
             close();
             return true;
         };
@@ -186,14 +189,14 @@ bool SettingsWindow::juceWindows()
 }
 
 SettingsWindow::SettingsWindow (const juce::String& title, std::unique_ptr<kf::ui::View> content, int width, int height,
-                                int minWidth, int minHeight, bool resizable)
-    : name (title), view (std::move (content)), ground (std::make_unique<Ground> (*view))
+                                int minWidth, int minHeight, Kind kind)
+    : name (title), view (std::move (content)), ground (std::make_unique<Ground> (*view)), madeAs (kind)
 {
     ground->describe (kf::ui::Role::none, kf::String (title.toStdString()));
    #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
     if (! juceWindows())
     {
-        auto own = std::make_unique<ByKalibre> (title, *ground, width, height, minWidth, minHeight, resizable);
+        auto own = std::make_unique<ByKalibre> (title, *ground, width, height, minWidth, minHeight, kind);
        #if KF_HAS_OWN_WINDOW_LINUX && ! JUCE_MAC && ! JUCE_WINDOWS
         if (own->window.isConnected())
        #endif
@@ -201,7 +204,8 @@ SettingsWindow::SettingsWindow (const juce::String& title, std::unique_ptr<kf::u
     }
    #endif
     if (shown == nullptr)
-        shown = std::make_unique<ByJuce> (title, *ground, width, height, minWidth, minHeight, resizable);
+        shown = std::make_unique<ByJuce> (title, *ground, width, height, minWidth, minHeight, kind);
+    shown->closable = kind.closable;
 }
 
 void SettingsWindow::setClosedByEscape (bool c) { shown->escapeCloses = c; }

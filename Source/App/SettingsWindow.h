@@ -26,11 +26,16 @@ namespace kf::ui { class Window; }
 namespace kal
 {
 
+// What kind of window: resizable, with a close button, kept in front of
+// the others (JUCE's setAlwaysOnTop: a plug-in's picture being taken).
+struct WindowKind { bool resizable = true, closable = true, inFront = false; };
+
 class SettingsWindow
 {
 public:
+    using Kind = WindowKind;
     SettingsWindow (const juce::String& title, std::unique_ptr<kf::ui::View> content, int width, int height,
-                    int minWidth = 360, int minHeight = 300, bool resizable = true);
+                    int minWidth = 360, int minHeight = 300, Kind kind = {});
     virtual ~SettingsWindow();
     SettingsWindow (const SettingsWindow&) = delete;
     SettingsWindow& operator= (const SettingsWindow&) = delete;
@@ -50,6 +55,7 @@ public:
     // Esc closes it unless told it's the content's (the Battle Pass's game);
     // Command-W always does.
     void setClosedByEscape (bool);
+    const Kind& kind() const { return madeAs; }
     // What its close button, Command-W (and Esc) do; none: it's hidden.
     void setOnClose (std::function<void()>);
 
@@ -72,6 +78,7 @@ private:
     std::unique_ptr<kf::ui::View> view;   // the content, inside `ground`
     struct Ground;
     std::unique_ptr<Ground> ground;
+    Kind madeAs;
     std::unique_ptr<Shown> shown;          // last: goes first
 };
 

@@ -645,4 +645,20 @@ TEST ("ui (0197, layer 6): Windows' screen reader finds a window of Kalibre's ow
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     OleUninitialize();
 }
+
+TEST ("ui (0197, layer 7): a window of Kalibre's own on Windows can be kept in front of the others, as JUCE's setAlwaysOnTop (a plug-in's picture being taken)")
+{
+    std::vector<std::string> log;
+    Logged root ("root", log), other ("other", log);
+    kf::ui::WindowsWindow::Options o;
+    o.frame = { 200, 200, 320, 160 };
+    kf::ui::WindowsWindow usual (root, o);   // never shown
+    o.inFront = true;
+    kf::ui::WindowsWindow inFront (other, o);
+    CHECK (usual.hwnd() != nullptr && inFront.hwnd() != nullptr);
+    if (usual.hwnd() == nullptr || inFront.hwnd() == nullptr) return;
+    CHECK ((GetWindowLongPtrW ((HWND) usual.hwnd(), GWL_EXSTYLE) & WS_EX_TOPMOST) == 0);
+    CHECK ((GetWindowLongPtrW ((HWND) inFront.hwnd(), GWL_EXSTYLE) & WS_EX_TOPMOST) != 0);
+}
+
 #endif

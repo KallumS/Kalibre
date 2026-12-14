@@ -155,7 +155,9 @@ Layer 2 gives the views their own kind (`kf::ui`):
   pressed to open its box (JUCE's `editableText`; a label, else).
 - `kal::PluginWindow` (layer 7, `Source/App/PluginWindow.*`): a plug-in's
   own window in a window of Kalibre's own (a `SettingsWindow`): the rack's
-  ⧉ (0056), an X/Y Morph corner's (0114), a Split's part's. The plug-in's
+  ⧉ (0056), an X/Y Morph corner's (0114), a Split's part's, and the
+  picture taker's (0138: in front, no close button, `SettingsWindow::Kind`;
+  shown first, the plug-in's window opened once it's on the screen, 0110). The plug-in's
   window is held in a `uikf::Foreign`; the window takes its size when the
   plug-in resizes it, resizes it if it can be, no smaller than it allows;
   closed with the plug-in told first while still in it (0186), kept hidden
@@ -329,7 +331,10 @@ Layer 2 gives the views their own kind (`kf::ui`):
   set; where its caret is, for the system's list of choices). Its menus
   are shown by the app (`MacWindow::setMenuShower`: Kalibre's menus, as
   everywhere else). Titled, closable, resizable, full screen; shown
-  without taking the keys unless asked. Its tip (`Window::setTipDelay`,
+  without taking the keys unless asked. Kept in front of the others when
+  asked (`Options::inFront`, JUCE's `setAlwaysOnTop`: the floating level
+  on the Mac, `WS_EX_TOPMOST` on Windows, `_NET_WM_STATE_ABOVE` on Linux;
+  layer 7, a plug-in's picture being taken). Its tip (`Window::setTipDelay`,
   `WindowSystem::showTip`): JUCE's `TooltipWindow`'s rules, looked at
   every 123 ms (shown once the pointer rests 600 ms, not where it was
   pressed, hidden by a press, the wheel or leaving; the next at once
@@ -661,7 +666,10 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   count back to 77 controls, JUCE's 74; a core test, failing first).
   Then the plug-ins' own windows in windows of Kalibre's own
   (`kal::PluginWindow`: the rack's ⧉, X/Y Morph's corners, Split's parts;
-  tests failing first, the rack's window tests moved onto it).
+  tests failing first, the rack's window tests moved onto it). Then the
+  picture taker's (in front: `Options::inFront` on each system, a test
+  each, failing first; the picture test reads the plug-in's colours from
+  Kalibre's window on the screen).
 - 14 December 2026: layer 7: DAW Battle Pass's window is a `SettingsWindow`,
   the script's ImGui view in it (`ToolProcessor::createView`), Esc left to
   the game (`setClosedByEscape`); an app test, failing first.

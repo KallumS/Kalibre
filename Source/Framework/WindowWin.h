@@ -34,6 +34,7 @@ public:
         String title;
         draw::Rect frame { 100, 100, 640, 480 };   // its content, on the screen, in points
         bool resizable = true, closable = true;
+        bool inFront = false;   // kept in front of other windows (JUCE's setAlwaysOnTop)
         draw::Point smallest;   // the least its content may be resized to, in points (0: any)
     };
     WindowsWindow (View& content, Options);

@@ -462,3 +462,16 @@ TEST ("ui (0197, layer 6): the Mac's screen reader finds a window of Kalibre's o
     }
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+TEST ("ui (0197, layer 7): a window of Kalibre's own on the Mac can be kept in front of the others, as JUCE's setAlwaysOnTop (a plug-in's picture being taken)")
+{
+    std::vector<std::string> log;
+    Logged root ("root", log), other ("other", log);
+    kf::ui::MacWindow::Options o;
+    o.frame = { 200, 200, 320, 160 };
+    kf::ui::MacWindow usual (root, o);   // never shown
+    o.inFront = true;
+    kf::ui::MacWindow inFront (other, o);
+    CHECK ([[(__bridge NSView*) usual.nsView() window] level] == NSNormalWindowLevel);
+    CHECK ([[(__bridge NSView*) inFront.nsView() window] level] == NSFloatingWindowLevel);   // JUCE's level for it
+}

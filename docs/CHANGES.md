@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- Take Pictures opens each plug-in in a window of Kalibre's own, kept in front while its picture is taken (0197 layer 7)
 - A plug-in's own window, moved out of the rack (⧉), from an X/Y Morph corner or a Split part, is a window of Kalibre's own; ⌘W closes it too (0197 layer 7)
 - A screen reader finds the tracks' names again as names you can change, and can open them to type, as with JUCE's (0197 layer 5)
 - A window of Kalibre's own can hold JUCE's parts (a plug-in's own window, until stage 6), where they're placed, following them as they move (0197 layer 7)
