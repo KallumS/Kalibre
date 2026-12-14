@@ -400,7 +400,7 @@ std::unique_ptr<AudioPluginInstance> makeBuiltIn (const PluginRef& ref, PluginMa
     if (auto t = makeLuaTool (ref)) return t;   // the family's ReaImGui tools (decision 0068)
     if (ref.identifier == "test-sidechain") return std::make_unique<SidechainTest>();
     if (ref.identifier == "test-multiout") return std::make_unique<MultiOutTest>();
-    if (ref.identifier == "xy-morph") return std::make_unique<MorphProcessor> (pm);
+    if (ref.identifier == "xy-morph") return held (std::make_unique<MorphProcessor> (pm));
     if (ref.identifier == "container") return held (std::make_unique<ContainerProcessor> (pm));
     if (ref.identifier == "multiband") return held (std::make_unique<MultibandProcessor> (pm));   // decision 0126
     if (ref.identifier == "stereo-split") return held (std::make_unique<StereoSplitProcessor> (pm));   // decision 0127
@@ -429,17 +429,20 @@ String MorphProcessor::Corner::name() const
     return "Empty";
 }
 
+AudioProcessorEditor* makeMorphEditor (OwnProcessor&, MorphProcessor&);   // below
+
 MorphProcessor::MorphProcessor (PluginManager& pm)
-    : AudioPluginInstance (BusesProperties().withInput ("Input", AudioChannelSet::stereo(), true)
-                                            .withOutput ("Output", AudioChannelSet::stereo(), true)),
-      plugins (pm)
+    : plugins (pm)
 {
+    // Its panel, by kind (OwnProcessor asks for it), once.
+    static const bool panel = (OwnProcessor::setPanel<MorphProcessor> ([] (OwnProcessor& held, MorphProcessor& p) { return makeMorphEditor (held, p); }), true);
+    (void) panel;
     auto px = std::make_unique<MorphParameter> ("x", "X", 0.0f);
     auto py = std::make_unique<MorphParameter> ("y", "Y", 1.0f);
     x = px.get();
     y = py.get();
-    addHostedParameter (std::move (px));
-    addHostedParameter (std::move (py));
+    addParameter (std::move (px));
+    addParameter (std::move (py));
 }
 
 MorphProcessor::~MorphProcessor()
@@ -448,15 +451,13 @@ MorphProcessor::~MorphProcessor()
     for (auto& w : windows) w.reset();   // the corners' windows go before their plug-ins
 }
 
-void MorphProcessor::fillInPluginDescription (PluginDescription& d) const
+kf::audio::Processor::Description MorphProcessor::describe() const
 {
-    d.name = "X/Y Morph";
-    d.pluginFormatName = "Kalibre";
-    d.manufacturerName = "Kalibre";
-    d.fileOrIdentifier = "xy-morph";
+    Description d;
+    d.manufacturer = "Kalibre";
+    d.identifier = "xy-morph";
     d.category = "Effect";
-    d.numInputChannels = 2;
-    d.numOutputChannels = 2;
+    return d;
 }
 
 // A corner's window goes before its plug-in does.
@@ -579,6 +580,7 @@ void MorphProcessor::prepareToPlay (double sr, int bs)
     scratch.setSize (2, bs);
     sum.setSize (2, bs);
     scratchMidi.ensureSize (2048);
+    juceMidi.ensureSize (2048);
     for (auto& c : corners)
         if (c.plugin)
         {
@@ -655,8 +657,13 @@ void MorphProcessor::renderSamples (AudioBuffer<float>& out, const MidiBuffer& m
     renderTo (n);
 }
 
-void MorphProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
+void MorphProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& kfMidi)
 {
+    // JUCE's buffers over the very samples and the same MIDI (its corners' plug-ins are JUCE's still).
+    AudioBuffer<float> buffer (audio.getArrayOfWritePointers(), audio.getNumChannels(), audio.getNumSamples());
+    MidiBuffer& midi = juceMidi;
+    midi.clear();
+    for (const auto m : kfMidi) midi.addEvent (m.data, m.numBytes, m.samplePosition);
     const int n = buffer.getNumSamples();
     const ScopedTryLock tl (cornerLock);
     if (! tl.isLocked() || n > scratch.getNumSamples()) { buffer.clear(); return; }
@@ -698,9 +705,10 @@ void MorphProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
         for (int ch = 0; ch < buffer.getNumChannels(); ++ch) buffer.copyFrom (ch, 0, sum, jmin (ch, 1), 0, n);
     // With no corners at all, the sound passes through.
     midi.clear();
+    kfMidi.clear();
 }
 
-void MorphProcessor::getStateInformation (MemoryBlock& out)
+std::vector<std::uint8_t> MorphProcessor::getState() const
 {
     kf::XmlElement xml ("XYMorph");
     xml.setAttribute ("x", (double) x->get());
@@ -728,12 +736,13 @@ void MorphProcessor::getStateInformation (MemoryBlock& out)
             e->setAttribute ("file", own (corner.file.getFullPathName()));
         }
     }
-    keepState (out, kf::xml::toBinary (xml));
+    const auto bytes = kf::xml::toBinary (xml);
+    return { bytes.begin(), bytes.end() };
 }
 
-void MorphProcessor::setStateInformation (const void* data, int size)
+void MorphProcessor::setState (const std::uint8_t* data, std::size_t size)
 {
-    auto xml = kf::xml::fromBinary (data, sizeOf (size));
+    auto xml = kf::xml::fromBinary (data, size);
     if (! xml || ! xml->hasTagName ("XYMorph")) return;
     *x = (float) xml->getDoubleAttribute ("x", 0.0);
     *y = (float) xml->getDoubleAttribute ("y", 1.0);
@@ -862,7 +871,8 @@ public:
 class MorphEditor : public AudioProcessorEditor
 {
 public:
-    explicit MorphEditor (MorphProcessor& p) : AudioProcessorEditor (p), proc (p), pad (p)
+    // `held` is the Morph as JUCE holds it (OwnProcessor), `p` the Morph itself.
+    MorphEditor (OwnProcessor& held, MorphProcessor& p) : AudioProcessorEditor (held), proc (p), pad (p)
     {
         addAndMakeVisible (pad);
         for (int c = 0; c < 4; ++c)
@@ -953,6 +963,6 @@ public:
 };
 } // namespace
 
-AudioProcessorEditor* MorphProcessor::createEditor() { return new MorphEditor (*this); }
+AudioProcessorEditor* makeMorphEditor (OwnProcessor& held, MorphProcessor& p) { return new MorphEditor (held, p); }
 
 } // namespace kal

@@ -552,7 +552,7 @@ void Engine::bury (Node::Ptr node)
 {
     if (! node) return;
     // An X/Y Morph's corners' windows go with it, not when it's finally let go of (0114).
-    if (auto* morph = dynamic_cast<MorphProcessor*> (pluginOf (node)))
+    if (auto* morph = kfOf<MorphProcessor> (pluginOf (node)))
         for (int c = 0; c < 4; ++c) morph->closeCornerWindow (c);
     // So do the Multiband's and Stereo Split's parts' (0126, 0127).
     if (auto* parts = kfOf<SplitProcessor> (pluginOf (node))) parts->closeWindows();

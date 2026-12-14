@@ -2965,16 +2965,17 @@ TEST ("piano roll: a clip's notes wear its own track's colour, whichever track i
 TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its letter or when loaded, never inside the device; it goes with its plug-in (0114)")
 {
     PluginManager plugins;
-    MorphProcessor morph (plugins);
-    morph.setPlayConfigDetails (2, 2, 48000, 512);
-    morph.prepareToPlay (48000, 512);
+    OwnProcessor held (std::make_unique<MorphProcessor> (plugins));   // as the engine holds it (stage 6)
+    auto& morph = *kfOf<MorphProcessor> (&held);
+    held.setPlayConfigDetails (2, 2, 48000, 512);
+    held.prepareToPlay (48000, 512);
     String error;
     // Loaded with a song: no window by itself.
     CHECK (morph.loadPlugin (0, synthRef(), error));
     CHECK (! morph.cornerWindowOpen (0));
 
     // The device's window: the pad and four letters, no plug-in's window inside it.
-    editors::Owned editor (editors::open (morph));
+    editors::Owned editor (editors::open (held));
     CHECK (editor != nullptr);
     if (! editor) return;
     editor->setSize (360, 300);
@@ -3051,7 +3052,7 @@ TEST ("x/y morph: taken out of the song, its corners' windows close at once (011
     c.refresh();
     Id dev = 0;
     c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, morphRef(), DeviceRole::Instrument); });
-    auto* morph = dynamic_cast<MorphProcessor*> (engine.instance (dev));
+    auto* morph = kfOf<MorphProcessor> (engine.instance (dev));
     CHECK (morph != nullptr);
     if (! morph) return;
     String error;

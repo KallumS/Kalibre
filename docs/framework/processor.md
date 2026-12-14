@@ -8,7 +8,7 @@ Kalibre's own instead of JUCE's `AudioProcessor`.
 every track's fader, every send's level, the metronome, an FX track's gate
 and blend, a switched-off plug-in's stand-in delay and the tests' simple
 devices, the Note Splitter, every JSFX device, Kalibre Drums, Drum Pads, the Clip Launcher, Kalibre
-Synth, Kalibre Sampler, Trombolese, the Multiband, the Stereo Split and the Container are Kalibre's own processors, held for JUCE's graph by
+Synth, Kalibre Sampler, Trombolese, the Multiband, the Stereo Split, the Container and XY Morph are Kalibre's own processors, held for JUCE's graph by
 `kal::OwnProcessor` (a JUCE plug-in instance); the track's source and the
 other built-in devices are still JUCE's, and move one at a time.
 **Code:** `Source/Framework/Processor.h`, `Source/Engine/OwnProcessor.h` ·
@@ -87,6 +87,7 @@ It writes nothing to the log.
 | An FX track's gate and blend play as before | "fx tracks: " (3), the cancellation tests | passes | passes |
 | A switched-off plug-in's delay keeps tracks in line | "a switched-off (unloaded) plug-in still delays…" (0086) | passes | passes |
 | Kalibre Synth, Kalibre Sampler and Trombolese seen from outside as before: every knob's id, name, unit, steps and words, the presets, the settings saved, byte for byte | "stage 6 (0199, layer 3): Kalibre Synth, Kalibre Sampler and Trombolese…" (a fingerprint of each, recorded from JUCE's) | passes | passes |
+| XY Morph seen from outside as before (X and Y, their words, settings saved), and playing as before | "stage 6 (0199, layer 3): XY Morph…" (fingerprint recorded from JUCE's), "x/y morph" (2), "engine: the X/Y morph…", "engine: a deactivated plug-in…" | passes | passes |
 | The Container seen from outside as before (its 65 knobs' words, settings saved), and sounding as before | "stage 6 (0199, layer 3): the Container…" (fingerprint recorded from JUCE's), "container" (8) | passes | passes |
 | The Multiband and Stereo Split seen from outside as before (knobs' words, settings saved), and sounding as before | "stage 6 (0199, layer 3): the Multiband and Stereo Split…" (fingerprints recorded from JUCE's), "multiband", "stereo split" (their cancellation tests) | passes | passes |
 | The fader, sends and metronome sound as before: levels, pan, mute and send lanes sample by sample, surround, meters, loudness, clicks | "neutral: ", "sample accurate: ", "mute", "surround", "loudness", "metronome", "count-in", every send test, the whole safe list | passes | passes |
@@ -101,6 +102,11 @@ None yet: KalibreBench's graph measures once more devices have moved.
   the FX track's gate and blend and the switched-off plug-in's delay moved
   to it. Test first: "stage 6 (0199, layer 3): an FX track's gate and blend
   and a switched-off plug-in's delay are processors of Kalibre's own…".
+- 14 December 2026: XY Morph moved; X and Y are parameters of Kalibre's
+  own of their own kind (`MorphParameter`, 0 to 1 said as a percentage),
+  and the notes played to it go on to its corners' plug-ins as JUCE's.
+  Test first: "stage 6 (0199, layer 3): XY Morph is a processor of
+  Kalibre's own…".
 - 14 December 2026: the Container moved, as the splitters were. Test
   first: "stage 6 (0199, layer 3): the Container is a processor of
   Kalibre's own…".

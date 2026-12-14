@@ -134,7 +134,7 @@ TEST ("engine: a deactivated plug-in is unloaded and comes back with its state")
     const Id keys = p.tracks[1].id;
     const Id dev = p.track (keys)->devices.front().id;
     engine.sync (p, keys, tempFolder());
-    auto* morph = dynamic_cast<MorphProcessor*> (engine.instance (dev));
+    auto* morph = kfOf<MorphProcessor> (engine.instance (dev));
     CHECK (morph != nullptr);
     if (! morph) return;
     *morph->x = 0.75f;
@@ -144,7 +144,7 @@ TEST ("engine: a deactivated plug-in is unloaded and comes back with its state")
     CHECK (engine.instance (dev) == nullptr);
     edit::setDeviceActive (p, dev, true);
     engine.sync (p, keys, tempFolder());
-    auto* back = dynamic_cast<MorphProcessor*> (engine.instance (dev));
+    auto* back = kfOf<MorphProcessor> (engine.instance (dev));
     CHECK (back != nullptr);
     if (back) CHECK (std::abs (back->x->get() - 0.75f) < 1.0e-4f);
 }
@@ -152,24 +152,25 @@ TEST ("engine: a deactivated plug-in is unloaded and comes back with its state")
 TEST ("engine: the X/Y morph plays its sample corners by the pad's weights")
 {
     PluginManager plugins;
-    MorphProcessor morph (plugins);
+    OwnProcessor held (std::make_unique<MorphProcessor> (plugins));   // as the engine holds it (stage 6)
+    auto& morph = *kfOf<MorphProcessor> (&held);
     const auto click = clickFile (0.0);
     String error;
     CHECK (morph.loadSample (0, click, error));   // A, top left
-    morph.setPlayConfigDetails (2, 2, 48000, 256);
-    morph.prepareToPlay (48000, 256);
+    held.setPlayConfigDetails (2, 2, 48000, 256);
+    held.prepareToPlay (48000, 256);
     AudioBuffer<float> b (2, 256);
     MidiBuffer m;
     *morph.x = 0.0f; *morph.y = 1.0f;             // all A
     b.clear();
     m.addEvent (MidiMessage::noteOn (1, 60, 1.0f), 0);
-    morph.processBlock (b, m);
+    held.processBlock (b, m);
     CHECK (std::abs (b.getSample (0, 0) - 1.0f) < 0.01f);
     *morph.x = 1.0f; *morph.y = 0.0f;             // all D: A silent
     b.clear();
     m.clear();
     m.addEvent (MidiMessage::noteOn (1, 60, 1.0f), 0);
-    morph.processBlock (b, m);
+    held.processBlock (b, m);
     CHECK (b.getMagnitude (0, 256) < 1.0e-6f);
 }
 

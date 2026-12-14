@@ -1084,13 +1084,16 @@ namespace
 // What a host, the automation lanes and a saved song see of an instrument, as one
 // number: every parameter's id, name, unit, steps and words at five places, its
 // presets, and the settings it saves when new (FNV-1a, the same on every system).
-juce::String seenFromOutside (juce::AudioPluginInstance& p)
+// `ranges`: a ranged parameter's range too (off for a device whose parameters
+// weren't JUCE's ranged kind: their stand-ins are, with the same 0 to 1).
+juce::String seenFromOutside (juce::AudioPluginInstance& p, bool ranges = true)
 {
     juce::String s;
     for (auto* q : p.getParameters())
     {
-        auto* r = dynamic_cast<juce::RangedAudioParameter*> (q);
-        s << (r ? r->getParameterID() : juce::String ("?")) << "|" << q->getName (64) << "|" << q->getLabel() << "|" << q->getNumSteps() << "|"
+        auto* r = ranges ? dynamic_cast<juce::RangedAudioParameter*> (q) : nullptr;
+        auto* hosted = dynamic_cast<juce::HostedAudioProcessorParameter*> (q);
+        s << (r ? r->getParameterID() : ranges || hosted == nullptr ? juce::String ("?") : hosted->getParameterID()) << "|" << q->getName (64) << "|" << q->getLabel() << "|" << q->getNumSteps() << "|"
           << (int) q->isDiscrete() << (int) q->isBoolean() << (int) q->isAutomatable() << "|" << q->getDefaultValue() << "|";
         for (float v : { 0.0f, 0.13f, 0.5f, 0.77f, 1.0f }) s << q->getText (v, 64) << ";" << q->getValueForText (q->getText (v, 64)) << ";";
         if (r) s << r->convertFrom0to1 (0.3f) << ";" << r->convertTo0to1 (r->convertFrom0to1 (0.6f));
@@ -1205,4 +1208,32 @@ TEST ("stage 6 (0199, layer 3): the Container is a processor of Kalibre's own, s
     const auto text = seenFromOutside (*p);
     if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("container.txt").replaceWithText (text);
     CHECK_EQ (fnv (text), (juce::uint64) 6035844449607423563ull);   // recorded from JUCE's
+}
+
+#include "MorphProcessor.h"
+
+TEST ("stage 6 (0199, layer 3): XY Morph is a processor of Kalibre's own, seen from outside as before: X and Y, their words, saved settings")
+{
+    using namespace kal;
+    PluginManager plugins;
+    auto p = makeBuiltIn (morphRef(), plugins);
+    CHECK (p != nullptr);
+    if (p == nullptr) return;
+    CHECK (kfOf<MorphProcessor> (p.get()) != nullptr);
+    juce::PluginDescription d;
+    p->fillInPluginDescription (d);
+    CHECK_EQ (d.name, juce::String ("X/Y Morph"));
+    CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
+    CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
+    CHECK_EQ (d.fileOrIdentifier, juce::String ("xy-morph"));
+    CHECK_EQ (d.category, juce::String ("Effect"));
+    CHECK_EQ (d.numInputChannels, 2);
+    CHECK_EQ (d.numOutputChannels, 2);
+    CHECK (p->acceptsMidi());
+    CHECK (! p->producesMidi());
+    CHECK_EQ (p->getTailLengthSeconds(), 2.0);
+    CHECK (p->hasEditor());
+    const auto text = seenFromOutside (*p, false);
+    if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("xy-morph.txt").replaceWithText (text);
+    CHECK_EQ (fnv (text), (juce::uint64) 16833319288560209009ull);   // recorded from JUCE's
 }

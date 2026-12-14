@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include "Parameter.h"
+#include "Processor.h"
 #include "Model.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -31,28 +33,27 @@ std::unique_ptr<juce::AudioPluginInstance> makeBuiltIn (const PluginRef&, Plugin
 PluginRef morphRef();
 
 // X and Y: plain 0-1 parameters a host can automate.
-class MorphParameter : public juce::HostedAudioProcessorParameter
+// X or Y: 0 to 1, said as a percentage. Kalibre's own (stage 6, 0199 layer 3).
+class MorphParameter : public kf::audio::Parameter
 {
 public:
-    MorphParameter (juce::String i, juce::String n, float v) : id (std::move (i)), name (std::move (n)), value (v), initial (v) {}
+    MorphParameter (kf::String i, kf::String n, float v) : Parameter (std::move (i), 0, std::move (n)), value (v), initial (v) {}
     float get() const { return value.load(); }
     void operator= (float v) { value = juce::jlimit (0.0f, 1.0f, v); }
     float getValue() const override { return value.load(); }
     void setValue (float v) override { value = juce::jlimit (0.0f, 1.0f, v); }
     float getDefaultValue() const override { return initial; }
-    juce::String getName (int max) const override { return name.substring (0, max); }
-    juce::String getLabel() const override { return {}; }
-    juce::String getText (float v, int) const override { return juce::String (juce::roundToInt (v * 100)) + "%"; }
-    float getValueForText (const juce::String& t) const override { return t.getFloatValue() / 100.0f; }
-    juce::String getParameterID() const override { return id; }
+    kf::String getText (float v, int) const override { return kf::String (juce::roundToInt (v * 100)) + "%"; }
+    float getValueForText (const kf::String& t) const override { return t.getFloatValue() / 100.0f; }
 
 private:
-    juce::String id, name;
     std::atomic<float> value;
     float initial;
 };
 
-class MorphProcessor : public juce::AudioPluginInstance
+// Kalibre's own processor (stage 6, 0199 layer 3), held as a JUCE plug-in by
+// OwnProcessor; its corners' plug-ins are JUCE's still (layer 4).
+class MorphProcessor : public kf::audio::Processor
 {
 public:
     explicit MorphProcessor (PluginManager&);
@@ -83,23 +84,17 @@ public:
     static std::function<void (std::function<void (const PluginRef&)>)> choosePlugin;
 
     //==========================================================================
-    const juce::String getName() const override { return "X/Y Morph"; }
-    void fillInPluginDescription (juce::PluginDescription&) const override;
+    kf::String getName() const override { return "X/Y Morph"; }
+    Layout layout() const override { return { 2, 2 }; }
+    Description describe() const override;
     void prepareToPlay (double, int) override;
     void releaseResources() override;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     double getTailLengthSeconds() const override { return 2.0; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
-    bool hasEditor() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override;
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override;
-    void setStateInformation (const void*, int) override;
+    std::vector<std::uint8_t> getState() const override;
+    void setState (const std::uint8_t*, std::size_t) override;
 
     std::function<void()> onCornersChanged;
 
@@ -124,6 +119,7 @@ private:
 
     juce::AudioBuffer<float> scratch, sum;
     juce::MidiBuffer scratchMidi;
+    juce::MidiBuffer juceMidi;   // the notes played to it, as JUCE's, for its corners' plug-ins
     std::array<juce::AudioBuffer<float>, 4> delayLines;
     std::array<int, 4> delayWrite {};
     double rate = 48000;
