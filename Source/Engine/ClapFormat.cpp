@@ -1,4 +1,4 @@
-#include "WeakReference.h"
+#include "Weak.h"
 #include "Locks.h"
 #include "System.h"
 #include "Maths.h"

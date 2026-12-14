@@ -5,7 +5,7 @@
 #include "Check.h"
 #include "Messages.h"
 #include "Threads.h"
-#include "WeakReference.h"
+#include "Weak.h"
 
 #include <juce_events/juce_events.h>
 

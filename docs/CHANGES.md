@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- Windows builds again: a framework file's name (`WeakReference.h`) hid one of Windows' own; it's `Weak.h` now (0199 layer 6)
 - On Linux, LADSPA plug-ins are found, opened and played by Kalibre's own code, the same as JUCE's to the sample; `KALIBRE_JUCE_HOSTING=on` (or `=ladspa`) brings JUCE's back (0199 layer 4)
 - Kalibre's own sound graph now plays every song by default; `KALIBRE_JUCE_GRAPH=on` brings JUCE's back (stage 6, 0199 layer 2)
 - On Windows and Linux, Kalibre's own sound and MIDI devices are now the default, as on the Mac; `KALIBRE_JUCE_DEVICES=on` brings JUCE's back (0199 layer 2)

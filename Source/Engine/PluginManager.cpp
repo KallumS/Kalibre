@@ -114,7 +114,18 @@ std::function<void (juce::AudioPluginFormatManager&)>& PluginManager::extraForma
 
 void PluginManager::addFormats (juce::AudioPluginFormatManager& fm)
 {
-    juce::addDefaultFormatsToManager (fm);
+    // JUCE's default formats, in its order (addDefaultFormatsToManager), LV2 on Linux only:
+    // the Mac builds JUCE's LV2 hosting for the tests to hold Kalibre's own against (0199 layer 4).
+   #if JUCE_PLUGINHOST_AU && JUCE_MAC
+    fm.addFormat (std::make_unique<juce::AudioUnitPluginFormat>());
+   #endif
+    fm.addFormat (std::make_unique<juce::VST3PluginFormat>());
+   #if JUCE_PLUGINHOST_LADSPA && JUCE_LINUX
+    fm.addFormat (std::make_unique<juce::LADSPAPluginFormat>());
+   #endif
+   #if JUCE_PLUGINHOST_LV2 && JUCE_LINUX
+    fm.addFormat (std::make_unique<juce::LV2PluginFormat>());
+   #endif
     fm.addFormat (std::make_unique<clap::ClapPluginFormat>());
     if (extraFormats()) extraFormats() (fm);
 }

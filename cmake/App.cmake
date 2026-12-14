@@ -439,7 +439,7 @@ target_compile_definitions(KalibreApp PUBLIC
     JUCE_STRICT_REFCOUNTEDPOINTER=1
     JUCE_PLUGINHOST_VST3=1
     JUCE_PLUGINHOST_AU=1
-    JUCE_PLUGINHOST_LV2=$<IF:$<PLATFORM_ID:Linux>,1,0>
+    JUCE_PLUGINHOST_LV2=$<IF:$<PLATFORM_ID:Windows>,0,1>   # the Mac's for the tests only (PluginManager::addFormats)
     JUCE_PLUGINHOST_LADSPA=$<IF:$<PLATFORM_ID:Linux>,1,0>
     JUCE_PLUGINHOST_ARA=$<IF:$<BOOL:${KALIBRE_ARA}>,1,0>
     JUCE_USE_MP3AUDIOFORMAT=1
@@ -529,12 +529,16 @@ if(KALIBRE_BUILD_TESTS)
     if(APPLE)
         list(APPEND KALIBRE_TEST_PLUGIN_FORMATS AU)
     endif()
+    if(NOT WIN32)   # Kalibre's own LV2 hosting held against JUCE's (0199 layer 4)
+        list(APPEND KALIBRE_TEST_PLUGIN_FORMATS LV2)
+    endif()
     juce_add_plugin(KalibreTestPlugin
         PRODUCT_NAME "Kalibre Test Plugin"
         COMPANY_NAME "Kalibre"
         BUNDLE_ID "com.kallumshah.kalibre.testplugin"
         PLUGIN_MANUFACTURER_CODE Klbr
         PLUGIN_CODE KTst
+        LV2URI "urn:kalibre:testplugin"
         FORMATS ${KALIBRE_TEST_PLUGIN_FORMATS}
         IS_SYNTH FALSE
         NEEDS_MIDI_INPUT TRUE
@@ -545,6 +549,11 @@ if(KALIBRE_BUILD_TESTS)
     target_link_libraries(KalibreTestPlugin PRIVATE juce::juce_audio_utils
         PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
     add_dependencies(KalibreAppTests KalibreTestPlugin_VST3)
+    if(NOT WIN32)
+        add_dependencies(KalibreAppTests KalibreTestPlugin_LV2)
+        target_compile_definitions(KalibreAppTests PRIVATE
+            KALIBRE_TEST_LV2="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreTestPlugin_LV2,JUCE_PLUGIN_ARTEFACT_FILE>>")
+    endif()
     target_compile_definitions(KalibreAppTests PRIVATE
         KALIBRE_TEST_VST3="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreTestPlugin_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
     if(APPLE)

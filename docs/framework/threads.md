@@ -12,7 +12,7 @@ proved against JUCE's `Thread`, `Timer`, `AsyncUpdater`,
 every thread of Kalibre's is one of these (the graph's audio workers too,
 started real-time as JUCE's were), and its two thread pools and its weak
 references are its own.
-**Code:** `Source/Framework/Threads.*`, `Source/Framework/WeakReference.h`, `Source/Framework/Messages.*`,
+**Code:** `Source/Framework/Threads.*`, `Source/Framework/Weak.h`, `Source/Framework/Messages.*`,
 `Source/App/MessageLoop.*` · **Tests:** `Tests/Framework/TestThreads.cpp`,
 `Tests/App/TestOwnThreads.cpp` · **Decision:** 0194
 
