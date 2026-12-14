@@ -680,8 +680,19 @@ void uiTimes (Results& r, const Project& song, int times)
     // A menu: the Edit menu, from asked to drawn on screen.
     measure ("ui.menu", "the Edit menu, from asked for to drawn on screen", [&]
     {
-        const int before = Desktop::getInstance().getNumComponents();
         const auto t0 = SteadyClock::now();
+       #if JUCE_MAC
+        if (uikf::ownMenus())   // the Mac's own (0199, layer 2): measured until it's open, then let go of
+        {
+            double opened = -1.0;
+            uikf::closeMacMenuWhenOpen ([&] { opened = msSince (t0); });
+            uikf::show (w->menuFor (1), &w);
+            for (int i = 0; i < 5000 && opened < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (1);
+            settle();
+            return opened;
+        }
+       #endif
+        const int before = Desktop::getInstance().getNumComponents();
         uikf::show (w->menuFor (1), &w);   // Kalibre's own (0197, layer 3), shown by JUCE's
         Component* shown = nullptr;
         for (int i = 0; i < 500 && shown == nullptr; ++i)
