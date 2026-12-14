@@ -7,8 +7,11 @@
 #include "Swap.h"
 
 #include <array>
+#include <memory>
 #include <atomic>
 #include <map>
+
+namespace kf::ui { class View; }
 
 namespace kal::tools
 {
@@ -49,6 +52,8 @@ public:
     using juce::AudioProcessor::processBlock;
 
     juce::AudioProcessorEditor* createEditor() override;
+    // The script's ImGui as a view of Kalibre's own, for a window of its own (the Battle Pass's).
+    std::unique_ptr<kf::ui::View> createView();
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return spec.name; }
     bool acceptsMidi() const override { return true; }

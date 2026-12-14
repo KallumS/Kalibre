@@ -29,6 +29,7 @@
 namespace kal
 {
 namespace tools { class ToolProcessor; }
+class SettingsWindow;
 
 class BattlePass : private juce::Timer
 {
@@ -41,7 +42,7 @@ public:
     void show();
     void hide();
     bool isShown() const;
-    juce::DocumentWindow* window() { return shownIn.get(); }
+    SettingsWindow* window() { return shownIn.get(); }   // Kalibre's own (0197 layer 7)
 
     // Where REAPER's resource folder is, for the script: Kalibre's own folder (tests set it).
     static juce::File& resourceFolder();
@@ -57,7 +58,7 @@ public:
 private:
     Controller& c;
     std::unique_ptr<tools::ToolProcessor> tool;
-    std::unique_ptr<juce::DocumentWindow> shownIn;
+    std::unique_ptr<SettingsWindow> shownIn;
     void timerCallback() override;
     static void bringOverReapersSave();
 };

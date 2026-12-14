@@ -45,6 +45,10 @@ public:
     juce::Rectangle<int> getScreenBounds() const;   // its content, on the screen
     void centreAroundComponent (juce::Component*, int width, int height);
 
+    // Esc closes it unless told it's the content's (the Battle Pass's game);
+    // Command-W always does.
+    void setClosedByEscape (bool);
+
     // The colours or the text size changed (0132): drawn again, laid out again.
     void themeChanged();
 

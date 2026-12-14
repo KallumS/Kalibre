@@ -28,10 +28,11 @@ using OwnSystemWindow = kf::ui::LinuxWindow;
 
 namespace
 {
-// Command-W (Ctrl+W elsewhere) or Esc: the window's closed, as it was in JUCE's.
-bool closes (const kf::ui::Key& k)
+// Command-W (Ctrl+W elsewhere) or Esc: the window's closed, as it was in JUCE's
+// (Esc only when it isn't left to the content).
+bool closes (const kf::ui::Key& k, bool escapeToo)
 {
-    return k == kf::ui::Key ('W', kf::ui::Modifiers (kf::ui::Modifiers::command)) || k.code() == kf::ui::Key::escape;
+    return k == kf::ui::Key ('W', kf::ui::Modifiers (kf::ui::Modifiers::command)) || (escapeToo && k.code() == kf::ui::Key::escape);
 }
 
 kf::ui::View* everyView (kf::ui::View& v, const std::function<void (kf::ui::View&)>& f)
@@ -66,6 +67,7 @@ struct SettingsWindow::Shown
     virtual void setScreenBounds (juce::Rectangle<int>) = 0;
     virtual kf::ui::Window* own() { return nullptr; }
     virtual juce::Component* juce() { return nullptr; }
+    bool escapeCloses = true;
 };
 
 namespace
@@ -85,10 +87,11 @@ struct JuceShown : public juce::DocumentWindow
     void closeButtonPressed() override { setVisible (false); }
     bool keyPressed (const juce::KeyPress& k) override
     {
-        if (closes (uikf::toKf (k))) { setVisible (false); return true; }
+        if (closes (uikf::toKf (k), escapeCloses == nullptr || *escapeCloses)) { setVisible (false); return true; }
         return DocumentWindow::keyPressed (k);
     }
     uikf::JuceView carrier;
+    const bool* escapeCloses = nullptr;
 };
 } // namespace
 
@@ -96,7 +99,10 @@ namespace
 {
 struct ByJuce : public SettingsWindow::Shown
 {
-    ByJuce (const juce::String& title, kf::ui::View& root, int w, int h, int minW, int minH) : window (title, root, w, h, minW, minH) {}
+    ByJuce (const juce::String& title, kf::ui::View& root, int w, int h, int minW, int minH) : window (title, root, w, h, minW, minH)
+    {
+        window.escapeCloses = &escapeCloses;
+    }
     ~ByJuce() override { window.clearContentComponent(); }
     void setVisible (bool v) override { window.setVisible (v); }
     bool isVisible() const override { return window.isVisible(); }
@@ -142,7 +148,7 @@ struct ByKalibre : public SettingsWindow::Shown
         window.onClose = [this] { window.hide(); };
         window.window().keysLeft = [this] (const kf::ui::Key& k)
         {
-            if (! closes (k)) return false;
+            if (! closes (k, escapeCloses)) return false;
             window.hide();
             return true;
         };
@@ -194,6 +200,8 @@ SettingsWindow::SettingsWindow (const juce::String& title, std::unique_ptr<kf::u
     if (shown == nullptr)
         shown = std::make_unique<ByJuce> (title, *ground, width, height, minWidth, minHeight);
 }
+
+void SettingsWindow::setClosedByEscape (bool c) { shown->escapeCloses = c; }
 
 SettingsWindow::~SettingsWindow()
 {

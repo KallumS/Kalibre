@@ -466,3 +466,9 @@ for the music (0002). Only what makes it.
   density (a core test). The themes test's brightness is the same as JUCE's
   (0.26 and 0.78; 0.18 and 0.88). JSFX's drawing stays ysfx's own JUCE view
   until stage 6. JUCE's window side: 726 uses.
+- Layer 7, DAW Battle Pass (14 December): its window is a `SettingsWindow`
+  of Kalibre's own, the script's view straight in it (no JUCE editor
+  between), Esc left to the game; an app test, failing first. Next: the
+  windows that hold plug-ins' own (Morph's corners, Split's parts, the
+  Plug-in Clip apart), the browser and the main window, which need JUCE's
+  parts held in a window of Kalibre's own first.

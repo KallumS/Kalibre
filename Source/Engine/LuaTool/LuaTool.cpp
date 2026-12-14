@@ -647,6 +647,7 @@ public:
 };
 
 AudioProcessorEditor* ToolProcessor::createEditor() { return new Editor (*this); }
+std::unique_ptr<kf::ui::View> ToolProcessor::createView() { return std::make_unique<ImGuiView> (*this); }
 
 } // namespace tools
 } // namespace kal

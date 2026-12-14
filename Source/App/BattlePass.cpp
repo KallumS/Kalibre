@@ -1,4 +1,5 @@
 #include "BattlePass.h"
+#include "SettingsWindow.h"
 #include "OwnTypes.h"
 #include "Folders.h"
 #include "Editors.h"
@@ -433,39 +434,6 @@ void installReaper (lua_State* L)
     luaL_setfuncs (L, fns, 0);
 }
 
-//==============================================================================
-// Its window: the script's, drawn by the tool's own editor.
-class Window : public DocumentWindow, private KeyListener
-{
-public:
-    Window (AudioProcessorEditor* e, std::function<void()> closed)
-        : DocumentWindow ("DAW Battle Pass", theme::ground, DocumentWindow::closeButton), onClosed (std::move (closed))
-    {
-        setUsingNativeTitleBar (true);
-        setContentNonOwned (e, true);
-        editor.reset (e);
-        setResizable (true, false);
-        if (auto* k = e->getConstrainer()) setConstrainer (k);
-        e->addKeyListener (this);
-    }
-    ~Window() override { empty(); }
-    void empty()
-    {
-        if (editor) editor->removeKeyListener (this);
-        editors::empty (*this, editor);   // the script's window told first, in its window (0056, 0186)
-    }
-    void closeButtonPressed() override { MessageManager::callAsync ([f = onClosed] { if (f) f(); }); }
-
-private:
-    editors::Owned editor;
-    std::function<void()> onClosed;
-    // ⌘W closes it; Esc is the game's (it skips a celebration, and never closes the window).
-    bool keyPressed (const KeyPress& k, Component*) override
-    {
-        if (k == KeyPress ('w', ModifierKeys::commandModifier, 0)) { closeButtonPressed(); return true; }
-        return false;
-    }
-};
 } // namespace
 
 //==============================================================================
@@ -525,20 +493,25 @@ void BattlePass::show()
 {
     if (! shownIn)
     {
-        shownIn = std::make_unique<Window> (editors::open (*tool), [this] { hide(); });
-        if (auto* top = TopLevelWindow::getActiveTopLevelWindow())
-            shownIn->centreAroundComponent (top, shownIn->getWidth(), shownIn->getHeight());
-        else shownIn->centreWithSize (shownIn->getWidth(), shownIn->getHeight());
+        // A window of Kalibre's own (0197 layer 7), the script's view in it. ⌘W
+        // closes it; Esc is the game's (it skips a celebration, and never closes the window).
+        auto* s = tool->session();
+        const int minW = jmax (320, s && s->minWidth() > 0 ? (int) s->minWidth() : 0);
+        const int minH = jmax (240, s && s->minHeight() > 0 ? (int) s->minHeight() : 0);
+        shownIn = std::make_unique<SettingsWindow> ("DAW Battle Pass", tool->createView(),
+                                                    tool->editorWidth > 0 ? tool->editorWidth : 920,
+                                                    tool->editorHeight > 0 ? tool->editorHeight : 780, minW, minH);
+        shownIn->setClosedByEscape (false);
+        shownIn->centreAroundComponent (TopLevelWindow::getActiveTopLevelWindow(), shownIn->getWidth(), shownIn->getHeight());
     }
     shownIn->setVisible (true);
     shownIn->toFront (true);
 }
 
-// Its window waits a little before it's deleted (0115); the game goes on unseen.
+// Hidden; the game goes on unseen. The window's kept for the next time.
 void BattlePass::hide()
 {
-    if (auto* w = dynamic_cast<Window*> (shownIn.get())) { w->setVisible (false); w->empty(); }
-    editors::retire (std::move (shownIn));
+    if (shownIn) shownIn->setVisible (false);
 }
 bool BattlePass::isShown() const { return shownIn != nullptr && shownIn->isVisible(); }
 

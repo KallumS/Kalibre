@@ -2,6 +2,8 @@
 // on Kalibre's ReaImGui and a `reaper` answered from the song.
 #include "Check.h"
 #include "BattlePass.h"
+#include "SettingsWindow.h"
+#include "Window.h"
 #include "Edit.h"
 #include "MainComponent.h"
 
@@ -254,4 +256,36 @@ TEST ("battle pass: says Kalibre, song, clip and section, never REAPER, project,
     bp.frameNow();
     CHECK_EQ (bp.error(), String());
     CHECK (! BattlePass::resourceFolder().getChildFile ("Scripts/__startup.lua").exists());
+}
+
+TEST ("battle pass (0197, layer 7): its window is Kalibre's own, the script's view in it; Command-W closes it, Esc is the game's")
+{
+    Rig rig;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    BattlePass bp (c);
+    bp.show();
+    CHECK (bp.isShown());
+    auto* w = bp.window();
+    CHECK (w != nullptr);
+    if (w == nullptr) return;
+    CHECK_EQ (w->getName(), String ("DAW Battle Pass"));
+    // As the script asks (SetNextWindowSize 920 x 780).
+    CHECK_EQ (w->getWidth(), 920);
+    CHECK_EQ (w->getHeight(), 780);
+    if (auto* own = w->ownWindow())
+    {
+        // Esc skips a celebration in the game, and never closes the window.
+        own->key (kf::ui::Key (kf::ui::Key::escape));
+        CHECK (bp.isShown());
+        CHECK (own->key (kf::ui::Key ('W', kf::ui::Modifiers (kf::ui::Modifiers::command))));
+        CHECK (! bp.isShown());
+        bp.show();
+        CHECK (bp.isShown());
+    }
+    else CHECK (SettingsWindow::juceWindows());   // Kalibre's own unless JUCE's were asked for
+    bp.hide();
+    CHECK (! bp.isShown());
 }

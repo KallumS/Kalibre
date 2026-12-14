@@ -85,11 +85,12 @@ Layer 2 gives the views their own kind (`kf::ui`):
   chosen and ticked. Every question in Kalibre is one.
 - `kal::SettingsWindow` (layer 7, `Source/App/SettingsWindow.*`): a
   settings window (Studio, Keys, the Plug-in Manager, Library Folders, the
-  Articulation Manager) holding a view of Kalibre's own over the theme's
+  Articulation Manager, and DAW Battle Pass's) holding a view of Kalibre's own over the theme's
   ground: a window of Kalibre's own on each system, or JUCE's
   `DocumentWindow` with `KALIBRE_JUCE_WINDOWS=on`, with JUCE's names
   (`setVisible`, `toFront`, `centreAroundComponent`), its smallest size, and
-  closed by its close button, Command-W or Esc. `snapshot` draws what it
+  closed by its close button, Command-W or Esc (`setClosedByEscape (false)`
+  leaves Esc to the content: the Battle Pass's game). `snapshot` draws what it
   shows into a picture (the guide's).
 - `kf::ui::FilePanel` (layer 3, `Source/Framework/FilePanel.h`): an Open or
   Save panel: open a file or several, choose a folder or several, or save
@@ -487,7 +488,7 @@ do), so it's left out under CI's Linux without one.
   Kalibre its own window.
 
 - `KALIBRE_JUCE_WINDOWS=on` (layer 7): the settings windows (Studio, Keys,
-  the Plug-in Manager, Library Folders, the Articulation Manager) are
+  the Plug-in Manager, Library Folders, the Articulation Manager, DAW Battle Pass) are
   JUCE's `DocumentWindow`s again, as before layer 7. Unset, each is a
   window of Kalibre's own (`kal::SettingsWindow`, `Source/App/SettingsWindow.*`:
   `MacWindow`, `WindowsWindow` or `LinuxWindow`, the view drawn straight
@@ -635,6 +636,9 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026: layer 7: DAW Battle Pass's window is a `SettingsWindow`,
+  the script's ImGui view in it (`ToolProcessor::createView`), Esc left to
+  the game (`setClosedByEscape`); an app test, failing first.
 - 14 December 2026: layer 2: the Lua tools' windows, ImGui's (Midi Catalogue)
   and gfx's (Orchestration Helper), are Kalibre's own views; ImGui's frame is
   drawn on Kalibre's own canvas (`drawImGui`: its shapes as paths, its

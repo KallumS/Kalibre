@@ -668,8 +668,7 @@ int main (int argc, char** argv)
             auto shootPass = [&] (const String& name, int wait = 900)
             {
                 MessageManager::getInstance()->runDispatchLoopUntil (wait);
-                auto* content = w->getContentComponent();
-                auto image = content->createComponentSnapshot (content->getLocalBounds(), true, scale);
+                auto image = w->snapshot (scale);   // Kalibre's own window (0197 layer 7)
                 PNGImageFormat png;
                 const auto f = out.getChildFile (name + ".png");
                 f.deleteFile();
