@@ -3123,6 +3123,9 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
     };
     auto picture = [] (SettingsWindow& w)
     {
+        // Just past the pointer, so it isn't resting over a box (shaded as hovered), as it
+        // was by chance on CI's Windows (both windows draw that alike).
+        w.setTopLeftPosition (juce::Desktop::getMousePosition() + juce::Point<int> (40, 40));
         w.setVisible (true);
         MessageManager::getInstance()->runDispatchLoopUntil (50);
         return w.snapshot (1.0f);

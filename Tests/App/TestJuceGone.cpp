@@ -1433,7 +1433,8 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own FFT gives JUCE's results to the la
                 theirs.performRealOnlyForwardTransform (a.data(), ignore);
                 mine.performRealOnlyForwardTransform (b.data(), ignore);
                 what = ignore ? "real forward, half" : "real forward";
-                same (a.data(), b.data(), ignore ? n + 2 : n * 2);
+                // (The half is n + 2 numbers, but no more than the buffer holds: size 1's is 2.)
+                same (a.data(), b.data(), ignore ? std::min (n + 2, n * 2) : n * 2);
                 // and back
                 theirs.performRealOnlyInverseTransform (a.data());
                 mine.performRealOnlyInverseTransform (b.data());

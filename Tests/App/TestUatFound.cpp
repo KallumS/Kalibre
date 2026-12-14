@@ -888,7 +888,9 @@ TEST ("mixer with thousands of tracks: strips are kept when one is added; those 
         CHECK (muteOf (first)->getToggleState());
         // Scrolled to the far one: it shows it too.
         view->setViewPosition ((int) far->bounds().x, 0);
+        // (Up to 3 s for CI's slow Mac, where 150 ms wasn't always enough.)
         MessageManager::getInstance()->runDispatchLoopUntil (150);
+        for (int i = 0; i < 60 && ! muteOf (far)->getToggleState(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (50);
         CHECK (muteOf (far)->getToggleState());
         // A track added: the strips already there are kept, not made again.
         c.addTrack (TrackKind::Track);
