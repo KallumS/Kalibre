@@ -445,6 +445,21 @@ int differing (const Image& a, const Image& b)
     return n;
 }
 
+// Pixels more than `shades` of 255 apart in any channel, as the drawing tests measure.
+int differingBeyond (const Image& a, const Image& b, int shades)
+{
+    if (! a.isValid() || ! b.isValid() || a.getBounds() != b.getBounds()) return 1 << 30;
+    int n = 0;
+    for (int y = 0; y < a.getHeight(); ++y)
+        for (int x = 0; x < a.getWidth(); ++x)
+        {
+            const auto p = a.getPixelAt (x, y), q = b.getPixelAt (x, y);
+            if (std::abs ((int) p.getRed() - (int) q.getRed()) > shades || std::abs ((int) p.getGreen() - (int) q.getGreen()) > shades
+                || std::abs ((int) p.getBlue() - (int) q.getBlue()) > shades || std::abs ((int) p.getAlpha() - (int) q.getAlpha()) > shades) ++n;
+        }
+    return n;
+}
+
 struct Backdrop : Component
 {
     Backdrop (int x, int y, Component& shown)
@@ -584,13 +599,17 @@ TEST ("own hosting, VST3: apart, its own window is shown by its helper with Kali
     // JUCE's hosting in the same helper first, as the control: Kalibre's must do as well.
     const auto byJuceApart = pictureApart (false);
     const auto ownApart = pictureApart (true);
-    std::printf ("  the helper's pictures: JUCE's hosting %dx%d%s, Kalibre's %dx%d%s, %d pixels differ\n",
+    std::printf ("  the helper's pictures: JUCE's hosting %dx%d%s, Kalibre's %dx%d%s, %d pixels differ, %d more than 8 of 255\n",
                  byJuceApart.getWidth(), byJuceApart.getHeight(), pictures::looksBlank (byJuceApart) ? " (blank)" : "",
-                 ownApart.getWidth(), ownApart.getHeight(), pictures::looksBlank (ownApart) ? " (blank)" : "", differing (byJuceApart, ownApart));
+                 ownApart.getWidth(), ownApart.getHeight(), pictures::looksBlank (ownApart) ? " (blank)" : "", differing (byJuceApart, ownApart),
+                 differingBeyond (byJuceApart, ownApart, 8));
     CHECK (ownApart.isValid());
     // Kalibre's hosting shows what JUCE's does, in the helper too (where what JUCE's shows is
     // the plug-in: on Linux a stray window on Xvfb's screen can be caught instead, either way).
-    if (showsTestPlugin (byJuceApart) || showsTestPlugin (ownApart)) CHECK_EQ (differing (byJuceApart, ownApart), 0);
+    // No pixel more than 8 of 255 apart: on the Mac the plug-in's own drawing comes out a
+    // shade or two different (how its view is attached in the helper), which the
+    // musician's rule says not to chase; measured so with their OK, 14 December.
+    if (showsTestPlugin (byJuceApart) || showsTestPlugin (ownApart)) CHECK_EQ (differingBeyond (byJuceApart, ownApart, 8), 0);
     // Drawn, where the helper's picture can be taken at all (JUCE's hosting there is the control).
     // On Linux under CI's Xvfb it can't yet, either way: the parity list's "plug-in pictures" row.
     if (showsTestPlugin (byJuceApart)) CHECK (showsTestPlugin (ownApart));
