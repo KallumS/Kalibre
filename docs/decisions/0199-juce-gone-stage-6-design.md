@@ -146,7 +146,7 @@ switch, as the window's and the audio files' do.
   and its knob, switch, choice and whole number, JUCE's values and words
   on values made by chance), shown to JUCE by `OwnProcessor`'s stand-ins;
   the tests' simple devices, the Note Splitter, the 15 JSFX devices,
-  Kalibre Drums and Drum Pads moved, with the play head, the MIDI effect flag, descriptions, panels
+  Kalibre Drums, Drum Pads and the Clip Launcher moved, with the play head, the MIDI effect flag, descriptions, panels
   and a settings-changed signal. Next:
   the built-in devices onto them one at a time, then the track's source
   (its automation reaches parameters through them), then the instruments,

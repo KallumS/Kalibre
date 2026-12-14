@@ -5,6 +5,7 @@
 #include "Arrange.h"
 #include "BuiltinInstruments.h"
 #include "ClipLauncherDevice.h"
+#include "OwnProcessor.h"
 #include "Controller.h"
 #include "Edit.h"
 #include "Engine.h"
@@ -48,8 +49,17 @@ File rampFile (const String& name, int frames, double rate = 48000)
     return f;
 }
 
+// The Clip Launcher as the engine holds it (OwnProcessor, stage 6): JUCE's calls go
+// to `held`, the launcher's own to `p`.
+struct Launcher
+{
+    Launcher() : held (std::make_unique<ClipLauncherProcessor>()), p (*kfOf<ClipLauncherProcessor> (&held)) {}
+    OwnProcessor held;
+    ClipLauncherProcessor& p;
+};
+
 // One block at `ppq`; the left channel back.
-std::vector<float> play (ClipLauncherProcessor& p, Head& head, double ppq, int n = 512)
+std::vector<float> play (AudioProcessor& p, Head& head, double ppq, int n = 512)
 {
     head.ppq = ppq;
     AudioBuffer<float> b (2, n);
@@ -61,75 +71,81 @@ std::vector<float> play (ClipLauncherProcessor& p, Head& head, double ppq, int n
 
 TEST ("clip launcher: a clip that's on plays locked to the song's beats, from where the song is; stopped, silence")
 {
-    ClipLauncherProcessor p;
+    Launcher launcher;
+    auto& p = launcher.p;
+    auto& held = launcher.held;
     Head head;
-    p.setPlayHead (&head);
-    p.prepareToPlay (48000, 512);
+    held.setPlayHead (&head);
+    held.prepareToPlay (48000, 512);
     // Four beats at 120 BPM: 2 s, 96000 frames.
     const auto f = rampFile ("ramp.wav", 96000);
     auto g = p.grid();
     g.at (0, 0) = { "Ramp", f.getFullPathName().toStdString(), 4.0, true };
     p.setGrid (g);
     CHECK (p.loaded (0, 0));
-    play (p, head, 0.0);                     // fades in
-    play (p, head, 0.1);
+    play (held, head, 0.0);                     // fades in
+    play (held, head, 0.1);
     // Two beats in: halfway through it.
-    auto out = play (p, head, 2.0);
+    auto out = play (held, head, 2.0);
     CHECK (std::abs (out[0] - 0.5f) < 1e-3f);
     // Two passes and a beat later: a quarter of the way.
-    out = play (p, head, 9.0);
+    out = play (held, head, 9.0);
     CHECK (std::abs (out[0] - 0.25f) < 1e-3f);
     // Along the block, a sample at a time: 1 / 96000 more each.
     CHECK (std::abs ((out[100] - out[0]) - 100.0f / 96000.0f) < 1e-5f);
     // At 60 BPM it's stretched to the song: still a quarter at beat 9, moving half as fast.
     head.bpm = 60;
-    out = play (p, head, 9.0);
+    out = play (held, head, 9.0);
     CHECK (std::abs (out[0] - 0.25f) < 1e-3f);
     CHECK (std::abs ((out[100] - out[0]) - 50.0f / 96000.0f) < 1e-5f);
     head.bpm = 120;
     // Stopped: it fades out, then silence.
     head.playing = false;
-    play (p, head, 9.0);
-    out = play (p, head, 9.0);
+    play (held, head, 9.0);
+    out = play (held, head, 9.0);
     for (auto v : out) CHECK (v == 0.0f);
     CHECK (! p.songPlaying());
 }
 
 TEST ("clip launcher: switched off it fades out and stays quiet; two on are added together; the loop range brings them round")
 {
-    ClipLauncherProcessor p;
+    Launcher launcher;
+    auto& p = launcher.p;
+    auto& held = launcher.held;
     Head head;
-    p.setPlayHead (&head);
-    p.prepareToPlay (48000, 512);
+    held.setPlayHead (&head);
+    held.prepareToPlay (48000, 512);
     const auto f = rampFile ("ramp2.wav", 96000);
     auto g = p.grid();
     g.at (0, 0) = { "A", f.getFullPathName().toStdString(), 4.0, true };
     g.at (1, 2) = { "B", f.getFullPathName().toStdString(), 2.0, true };
     p.setGrid (g);
-    play (p, head, 0.0);
+    play (held, head, 0.0);
     // Beat 1: A a quarter in (0.25), B halfway (0.5).
-    auto out = play (p, head, 1.0);
+    auto out = play (held, head, 1.0);
     CHECK (std::abs (out[0] - 0.75f) < 1e-3f);
     // The loop from beat 0 to beat 3, wrapping in this block: after the wrap, from beat 0 again.
     head.looping = true;
     head.loopStart = 0;
     head.loopEnd = 3;
     const double perSample = 2.0 / 48000.0;
-    out = play (p, head, 3.0 - 100 * perSample);
+    out = play (held, head, 3.0 - 100 * perSample);
     CHECK (std::abs (out[101] - 0.0f) < 2e-3f);   // both at their starts
     head.looping = false;
     g.at (0, 0).on = false;
     g.at (1, 2).on = false;
     p.setGrid (g);
-    play (p, head, 1.0);
-    out = play (p, head, 1.0);
+    play (held, head, 1.0);
+    out = play (held, head, 1.0);
     for (auto v : out) CHECK (v == 0.0f);
 }
 
 TEST ("clip launcher: saved with the song and read back; a sample dropped takes its tempo from its name")
 {
-    ClipLauncherProcessor p;
-    p.prepareToPlay (48000, 512);
+    Launcher launcher;
+    auto& p = launcher.p;
+    auto& held = launcher.held;
+    held.prepareToPlay (48000, 512);
     // 4 s at 120 BPM (its name says): 8 beats, whatever the song's tempo.
     const auto f = rampFile ("Break 120bpm.wav", 192000);
     ClipLauncherProcessor::songBpm = [] { return 90.0; };
@@ -145,10 +161,11 @@ TEST ("clip launcher: saved with the song and read back; a sample dropped takes 
     ClipLauncherProcessor::songBpm = nullptr;
 
     MemoryBlock m;
-    p.getStateInformation (m);
-    ClipLauncherProcessor q;
-    q.prepareToPlay (48000, 512);
-    q.setStateInformation (m.getData(), (int) m.getSize());
+    held.getStateInformation (m);
+    Launcher other;
+    auto& q = other.p;
+    other.held.prepareToPlay (48000, 512);
+    other.held.setStateInformation (m.getData(), (int) m.getSize());
     CHECK (q.grid() == p.grid());
     CHECK (q.loaded (2, 1));
 }
@@ -169,7 +186,7 @@ TEST ("clip launcher: a Clip Launcher track, its launcher loaded; a MIDI clip dr
     CHECK (t != 0);
     CHECK (c.zoneTab == ZoneTab::Devices);   // shown, to drag clips into
     const Id dev = c.project.track (t)->devices.front().id;
-    auto* p = dynamic_cast<ClipLauncherProcessor*> (engine.instance (dev));
+    auto* p = kfOf<ClipLauncherProcessor> (engine.instance (dev));
     CHECK (p != nullptr);
     if (! p) return;
     const auto steps = c.history.size();
@@ -202,7 +219,7 @@ TEST ("clip launcher: a Clip Launcher track, its launcher loaded; a MIDI clip dr
         CHECK (saved.toString().contains ("Riff"));
     }
     CHECK (c.undo());
-    p = dynamic_cast<ClipLauncherProcessor*> (engine.instance (dev));
+    p = kfOf<ClipLauncherProcessor> (engine.instance (dev));
     CHECK (p && p->grid().at (1, 0).empty());
 }
 
@@ -211,14 +228,15 @@ TEST ("clip launcher: its window: eight by eight; a click on a clip, a column's 
     theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
-        ClipLauncherProcessor p;
-        p.prepareToPlay (48000, 512);
+        Launcher launcher;
+        auto& p = launcher.p;
+        launcher.held.prepareToPlay (48000, 512);
         const auto f = rampFile ("ramp3.wav", 48000);
         auto g = p.grid();
         for (int c = 0; c < 3; ++c)
             for (int r = 0; r < 2; ++r) g.at (c, r) = { "Clip", f.getFullPathName().toStdString(), 4.0, false };
         p.setGrid (g);
-        std::unique_ptr<AudioProcessorEditor> ed (p.createEditor());
+        std::unique_ptr<AudioProcessorEditor> ed (launcher.held.createEditor());
         // Its own size holds eight rows of clips that can be read: two lines each.
         CHECK (ed->getHeight() >= theme::px (34) + theme::px (26) + 8 * theme::px (34));
         ed->setSize (900, 500);
@@ -367,7 +385,7 @@ TEST ("clip launcher: its track takes audio effects only, the launcher stays; it
     const Id launcherId = c.project.track (t)->devices.front().id;
     c.apply ("Remove", [&] (Project& p) { edit::removeDevice (p, launcherId); });
     CHECK (c.project.device (launcherId) != nullptr);
-    CHECK (dynamic_cast<ClipLauncherProcessor*> (engine.instance (launcherId)) != nullptr);
+    CHECK (kfOf<ClipLauncherProcessor> (engine.instance (launcherId)) != nullptr);
     c.arm (t, ArmFor::Audio);
     CHECK (! c.project.track (t)->armed);
 }

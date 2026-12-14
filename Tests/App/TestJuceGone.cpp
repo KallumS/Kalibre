@@ -1051,3 +1051,28 @@ TEST ("stage 6 (0199, layer 3): Drum Pads is a processor of Kalibre's own, known
     CHECK (hears.settings > 0);
     p->removeListener (&hears);
 }
+
+#include "ClipLauncherDevice.h"
+
+TEST ("stage 6 (0199, layer 3): the Clip Launcher is a processor of Kalibre's own, known to the plug-in list as before")
+{
+    using namespace kal;
+    PluginManager plugins;
+    auto p = makeBuiltIn (clipLauncherRef(), plugins);
+    CHECK (p != nullptr);
+    if (p == nullptr) return;
+    CHECK (kfOf<ClipLauncherProcessor> (p.get()) != nullptr);
+    juce::PluginDescription d;
+    p->fillInPluginDescription (d);
+    CHECK_EQ (d.name, juce::String ("Clip Launcher"));
+    CHECK_EQ (d.descriptiveName, juce::String ("Clip Launcher: clips that play in time with the song"));
+    CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
+    CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
+    CHECK_EQ (d.fileOrIdentifier, juce::String ("clip-launcher"));
+    CHECK (d.isInstrument);
+    CHECK_EQ (d.numInputChannels, 0);
+    CHECK_EQ (d.numOutputChannels, 2);
+    CHECK (p->acceptsMidi());
+    CHECK (! p->producesMidi());
+    CHECK (p->hasEditor());
+}

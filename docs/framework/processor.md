@@ -7,7 +7,7 @@ Kalibre's own instead of JUCE's `AudioProcessor`.
 **Status:** Kalibre's own, no JUCE (stage 6, decision 0199, layer 3). In use:
 every track's fader, every send's level, the metronome, an FX track's gate
 and blend, a switched-off plug-in's stand-in delay and the tests' simple
-devices, the Note Splitter, every JSFX device, Kalibre Drums and Drum Pads are Kalibre's own processors, held for JUCE's graph by
+devices, the Note Splitter, every JSFX device, Kalibre Drums, Drum Pads and the Clip Launcher are Kalibre's own processors, held for JUCE's graph by
 `kal::OwnProcessor` (a JUCE plug-in instance); the track's source and the
 built-in devices are still JUCE's, and move one at a time.
 **Code:** `Source/Framework/Processor.h`, `Source/Engine/OwnProcessor.h` ·
@@ -97,6 +97,8 @@ None yet: KalibreBench's graph measures once more devices have moved.
   the FX track's gate and blend and the switched-off plug-in's delay moved
   to it. Test first: "stage 6 (0199, layer 3): an FX track's gate and blend
   and a switched-off plug-in's delay are processors of Kalibre's own…".
+- 14 December 2026: the Clip Launcher moved. Test first: "stage 6 (0199,
+  layer 3): the Clip Launcher is a processor of Kalibre's own…".
 - 14 December 2026: Drum Pads moved, its panel registered by itself as
   Kalibre Drums' is. Test first: "stage 6 (0199, layer 3): Drum Pads is a
   processor of Kalibre's own…".

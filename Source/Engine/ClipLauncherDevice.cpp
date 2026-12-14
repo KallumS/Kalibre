@@ -1,4 +1,5 @@
 #include "ClipLauncherDevice.h"
+#include "OwnProcessor.h"
 #include "AudioFiles.h"
 
 #include "AudioTools.h"
@@ -15,23 +16,25 @@ std::function<void (const String&, bool)> ClipLauncherProcessor::say;
 
 PluginRef clipLauncherRef() { return launcher::deviceRef(); }
 
+AudioProcessorEditor* makeClipLauncherEditor (AudioProcessor&, ClipLauncherProcessor&);   // ClipLauncherEditor.cpp
+
 ClipLauncherProcessor::ClipLauncherProcessor()
-    : AudioPluginInstance (BusesProperties().withOutput ("Output", AudioChannelSet::stereo(), true))
 {
+    // Its panel, by kind (OwnProcessor asks for it), once.
+    static const bool panel = (OwnProcessor::setPanel<ClipLauncherProcessor> ([] (OwnProcessor& held, ClipLauncherProcessor& p) { return makeClipLauncherEditor (held, p); }), true);
+    (void) panel;
     for (auto& s : sum) s.assign (8192, 0.0);
     post();
 }
 
-void ClipLauncherProcessor::fillInPluginDescription (PluginDescription& d) const
+kf::audio::Processor::Description ClipLauncherProcessor::describe() const
 {
-    d.name = getName();
+    Description d;
     d.descriptiveName = "Clip Launcher: clips that play in time with the song";
-    d.pluginFormatName = "Kalibre";
-    d.manufacturerName = "Kalibre";
-    d.fileOrIdentifier = "clip-launcher";
-    d.isInstrument = true;
-    d.numInputChannels = 0;
-    d.numOutputChannels = 2;
+    d.manufacturer = "Kalibre";
+    d.identifier = "clip-launcher";
+    d.instrument = true;
+    return d;
 }
 
 void ClipLauncherProcessor::perform (const String& label, std::function<void()> change)
@@ -170,7 +173,7 @@ void ClipLauncherProcessor::reset()
     level.fill (0.0);
 }
 
-void ClipLauncherProcessor::render (const Data& d, AudioBuffer<float>& out, int from, int n, double ppq, double perSample, bool playing)
+void ClipLauncherProcessor::render (const Data& d, int from, int n, double ppq, double perSample, bool playing)
 {
     auto* sl = sum[0].data();
     auto* sr = sum[1].data();
@@ -200,10 +203,9 @@ void ClipLauncherProcessor::render (const Data& d, AudioBuffer<float>& out, int 
         }
         level[i] = lv;
     }
-    ignoreUnused (out);
 }
 
-void ClipLauncherProcessor::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
+void ClipLauncherProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
     ScopedNoDenormals noDenormals;
     midi.clear();
@@ -215,28 +217,28 @@ void ClipLauncherProcessor::processBlock (AudioBuffer<float>& audio, MidiBuffer&
 
     bool playing = false;
     double ppq = 0, bpm = 120;
-    Optional<AudioPlayHead::PositionInfo> pos;
+    std::optional<kf::audio::Position> pos;
     if (auto* ph = getPlayHead()) pos = ph->getPosition();
-    if (pos && pos->getIsPlaying() && pos->getPpqPosition() && pos->getBpm() && *pos->getBpm() > 0)
+    if (pos && pos->playing && pos->ppq && pos->bpm && *pos->bpm > 0)
     {
         playing = true;
-        ppq = *pos->getPpqPosition();
-        bpm = *pos->getBpm();
+        ppq = *pos->ppq;
+        bpm = *pos->bpm;
     }
     playingNow.store (playing);
     if (playing) ppqNow.store (ppq);
     const double perSample = bpm / 60.0 / rate;   // quarter notes a sample
 
     // Round the loop if it wraps in this block: the clips go with the song.
-    const auto loop = pos ? pos->getLoopPoints() : Optional<AudioPlayHead::LoopPoints>();
+    const auto loop = pos ? pos->loop : std::optional<kf::audio::Position::Loop>();
     const double end = ppq + n * perSample;
-    if (playing && pos->getIsLooping() && loop && loop->ppqEnd > loop->ppqStart && ppq < loop->ppqEnd && end > loop->ppqEnd)
+    if (playing && pos->looping && loop && loop->ppqEnd > loop->ppqStart && ppq < loop->ppqEnd && end > loop->ppqEnd)
     {
         const int k = jlimit (0, n, (int) std::ceil ((loop->ppqEnd - ppq) / perSample));
-        render (*d, audio, 0, k, ppq, perSample, playing);
-        render (*d, audio, k, n - k, loop->ppqStart + ((double) k * perSample - (loop->ppqEnd - ppq)), perSample, playing);
+        render (*d, 0, k, ppq, perSample, playing);
+        render (*d, k, n - k, loop->ppqStart + ((double) k * perSample - (loop->ppqEnd - ppq)), perSample, playing);
     }
-    else render (*d, audio, 0, n, ppq, perSample, playing);
+    else render (*d, 0, n, ppq, perSample, playing);
 
     // Added at 64 bits, rounded once (0081).
     for (int ch = 0; ch < audio.getNumChannels(); ++ch)
@@ -248,15 +250,15 @@ void ClipLauncherProcessor::processBlock (AudioBuffer<float>& audio, MidiBuffer&
 }
 
 //==============================================================================
-void ClipLauncherProcessor::getStateInformation (MemoryBlock& out)
+std::vector<std::uint8_t> ClipLauncherProcessor::getState() const
 {
     const auto text = launcher::toJson (current);
-    out.replaceAll (text.data(), text.size());
+    return { text.begin(), text.end() };
 }
 
-void ClipLauncherProcessor::setStateInformation (const void* bytes, int size)
+void ClipLauncherProcessor::setState (const std::uint8_t* bytes, std::size_t size)
 {
-    auto g = launcher::fromJson (std::string (static_cast<const char*> (bytes), (size_t) jmax (0, size)));
+    auto g = launcher::fromJson (std::string (reinterpret_cast<const char*> (bytes), size));
     if (! g) return;
     StringArray problems;
     setGrid (*g, &problems);

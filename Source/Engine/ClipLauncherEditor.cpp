@@ -315,7 +315,8 @@ public:
 class ClipLauncherEditor : public AudioProcessorEditor
 {
 public:
-    explicit ClipLauncherEditor (ClipLauncherProcessor& p) : AudioProcessorEditor (p), view (p)
+    // `held` is the launcher as JUCE holds it (OwnProcessor), `p` the launcher itself.
+    ClipLauncherEditor (AudioProcessor& held, ClipLauncherProcessor& p) : AudioProcessorEditor (held), view (p)
     {
         addAndMakeVisible (view);
         setResizable (true, false);
@@ -329,6 +330,7 @@ public:
 };
 } // namespace
 
-AudioProcessorEditor* ClipLauncherProcessor::createEditor() { return new ClipLauncherEditor (*this); }
+// Its panel, given to OwnProcessor by the launcher (so this file is always linked in).
+AudioProcessorEditor* makeClipLauncherEditor (AudioProcessor& held, ClipLauncherProcessor& p) { return new ClipLauncherEditor (held, p); }
 
 } // namespace kal

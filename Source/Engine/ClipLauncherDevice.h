@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include "Processor.h"
 #include "ClipLauncher.h"
 #include "Model.h"
 #include "Swap.h"
@@ -40,7 +41,8 @@ namespace kal
 
 PluginRef clipLauncherRef();
 
-class ClipLauncherProcessor : public juce::AudioPluginInstance
+// Kalibre's own processor (stage 6, 0199 layer 3), held as a JUCE plug-in by OwnProcessor.
+class ClipLauncherProcessor : public kf::audio::Processor
 {
 public:
     ClipLauncherProcessor();
@@ -71,24 +73,17 @@ public:
     void perform (const juce::String& label, std::function<void()> change);
 
     //==========================================================================
-    const juce::String getName() const override { return "Clip Launcher"; }
-    void fillInPluginDescription (juce::PluginDescription&) const override;
+    kf::String getName() const override { return "Clip Launcher"; }
+    Layout layout() const override { return { 0, 2 }; }
+    Description describe() const override;
     void prepareToPlay (double, int) override;
-    void releaseResources() override {}
     void reset() override;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     double getTailLengthSeconds() const override { return 0.0; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
-    bool hasEditor() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override;
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override;
-    void setStateInformation (const void*, int) override;
+    std::vector<std::uint8_t> getState() const override;
+    void setState (const std::uint8_t*, std::size_t) override;
 
     // A sound file read whole, at `rate`, stereo; at most `maxSeconds` long.
     static std::shared_ptr<const juce::AudioBuffer<float>> readSound (const juce::String& path, double rate, juce::String& error,
@@ -121,7 +116,7 @@ private:
     std::atomic<double> ppqNow { 0.0 };
 
     void post();
-    void render (const Data&, juce::AudioBuffer<float>&, int from, int n, double ppq, double perSample, bool playing);
+    void render (const Data&, int from, int n, double ppq, double perSample, bool playing);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ClipLauncherProcessor)
 };
