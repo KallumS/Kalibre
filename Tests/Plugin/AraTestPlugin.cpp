@@ -11,13 +11,20 @@
 //   times the modification's gain, plus the clicks.
 //
 // Its one parameter, Edit, sets every modification's gain (as an edit made in
-// its window would); a timer on the message thread applies it.
+// its window would); a timer on the message thread applies it. Only a move of
+// the knob is applied, never its value as it stands: a document opened again
+// keeps the edit it was given back (corrected 14 December 2026, 0199: the
+// timer copied an untouched knob over a restored edit whenever it fired, and
+// in a helper, whose message loop runs all the time, that was now and then in
+// the middle of a test's playing).
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 
 #include <ARA_Library/PlugIn/ARAPlug.h>
 
 #include <atomic>
+#include <cstdint>
+#include <cstring>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -26,7 +33,22 @@ using namespace juce;
 
 namespace
 {
-std::atomic<float> editAsked { -1.0f };   // the Edit parameter, as last played
+// The Edit knob's last move, by any copy in this program: its value and a count
+// of moves, in one word, so a document applies only moves made in its lifetime.
+std::atomic<std::uint64_t> editMoved { 0 };
+std::uint64_t moveOf (float value, std::uint32_t count)
+{
+    std::uint32_t bits;
+    std::memcpy (&bits, &value, sizeof (bits));
+    return ((std::uint64_t) count << 32) | bits;
+}
+float valueOf (std::uint64_t move)
+{
+    const auto bits = (std::uint32_t) (move & 0xffffffffu);
+    float value;
+    std::memcpy (&value, &bits, sizeof (value));
+    return value;
+}
 
 class Modification final : public ARAAudioModification
 {
@@ -70,6 +92,7 @@ class Controller final : public ARADocumentControllerSpecialisation, private Tim
 public:
     using ARADocumentControllerSpecialisation::ARADocumentControllerSpecialisation;
     ~Controller() override { stopTimer(); }
+    std::uint64_t applied = editMoved.load();   // moves before it was made aren't its own
 
     // Read by the renderer while the document isn't being edited.
     std::map<const ARAAudioSource*, Samples> samples;
@@ -169,13 +192,12 @@ protected:
     }
 
 private:
-    float applied = -1.0f;
-
     void timerCallback() override
     {
-        const float asked = editAsked.load();
-        if (asked < 0.0f || asked == applied) return;
-        applied = asked;
+        const auto move = editMoved.load();
+        if (move == applied) return;
+        applied = move;
+        const float asked = valueOf (move);
         auto* document = getDocumentController()->getDocument<ARADocument>();
         {
             const ScopedWriteLock hold (lock);
@@ -254,7 +276,13 @@ public:
     }
     void processBlock (AudioBuffer<float>& buffer, MidiBuffer&) override
     {
-        editAsked = edit->get();
+        // A move of the knob since the last block: told to every document.
+        if (const float now = edit->get(); now != lastPlayed)
+        {
+            lastPlayed = now;
+            const auto was = editMoved.load();
+            editMoved = moveOf (now, (std::uint32_t) (was >> 32) + 1);
+        }
         if (! processBlockForARA (buffer, isRealtime(), getPlayHead())) buffer.clear();
     }
     using AudioProcessor::processBlock;
@@ -277,6 +305,7 @@ public:
 
 private:
     AudioParameterFloat* edit = nullptr;
+    float lastPlayed = 0.5f;   // the knob's first value
 };
 } // namespace
 

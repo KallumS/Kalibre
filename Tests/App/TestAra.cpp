@@ -255,9 +255,9 @@ TEST ("ARA apart: in its helper, the test plug-in cancels against it in Kalibre,
 
 TEST ("ARA (0199, layer 4): through Kalibre's own VST3 hosting, in Kalibre and apart, the test plug-in cancels against JUCE's hosting, keeps the same edit, and either's edit opens in the other")
 {
-    // The test plug-in keeps the Edit last played for the whole program (each copy's
-    // document reads it), so an edited play follows an unedited one, which sets it back
-    // to its first value, as the tests above run.
+    // The test plug-in applies a move of its Edit knob to the documents open at the
+    // time (each copy's document reads moves for the whole program), never a knob left
+    // untouched, so a reopened play keeps the edit it was given.
     vst3::choose (false);
     const auto byJuce = play (false, {}, 0.8f);
     vst3::choose (true);
