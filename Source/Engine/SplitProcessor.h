@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include "Parameter.h"
+#include "Processor.h"
 #include "Model.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -36,7 +38,9 @@ namespace kal
 
 class PluginManager;
 
-class SplitProcessor : public juce::AudioPluginInstance
+// Kalibre's own processor (stage 6, 0199 layer 3), held as a JUCE plug-in by
+// OwnProcessor; the plug-ins in its parts are JUCE's still (layer 4).
+class SplitProcessor : public kf::audio::Processor
 {
 public:
     static constexpr int maxParts = 4, perPart = 4;
@@ -54,9 +58,9 @@ public:
     struct Part
     {
         std::array<Slot, perPart> slots;
-        juce::AudioParameterBool* on = nullptr;
-        juce::AudioParameterBool* solo = nullptr;
-        juce::AudioParameterFloat* gainDb = nullptr;
+        kf::audio::ParameterBool* on = nullptr;
+        kf::audio::ParameterBool* solo = nullptr;
+        kf::audio::ParameterFloat* gainDb = nullptr;
         // The audio thread's.
         juce::AudioBuffer<float> buffer, held;
         int heldAt = 0, latency = 0;
@@ -93,24 +97,18 @@ public:
     static std::function<void (std::function<void (const PluginRef&)>)> choosePlugin;
 
     //==========================================================================
-    const juce::String getName() const override { return deviceName; }
-    void fillInPluginDescription (juce::PluginDescription&) const override;
+    kf::String getName() const override { return kf::String (deviceName.toStdString()); }
+    Layout layout() const override { return { 2, 2 }; }
+    Description describe() const override;
     void prepareToPlay (double, int) override;
     void releaseResources() override;
     void reset() override;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
-    using juce::AudioProcessor::processBlock;
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     double getTailLengthSeconds() const override;
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
-    bool hasEditor() const override { return true; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override;
-    void setStateInformation (const void*, int) override;
+    std::vector<std::uint8_t> getState() const override;
+    void setState (const std::uint8_t*, std::size_t) override;
 
 protected:
     // A part's On, Solo and Volume, as "<id>on", "<id>solo", "<id>gain", named "<name> On"...
@@ -144,6 +142,8 @@ private:
 // One part's column for a splitting device's editor: its name and range, On,
 // Solo, its volume, and its plug-ins (Add Plug-in…; click for its window,
 // right-click to replace or remove it).
-std::unique_ptr<juce::Component> makePartColumn (SplitProcessor&, int part);
+// `held` is the device as JUCE holds it: the column's buttons and knob turn its stand-ins.
+class OwnProcessor;
+std::unique_ptr<juce::Component> makePartColumn (OwnProcessor& held, SplitProcessor&, int part);
 
 } // namespace kal

@@ -8,7 +8,7 @@ Kalibre's own instead of JUCE's `AudioProcessor`.
 every track's fader, every send's level, the metronome, an FX track's gate
 and blend, a switched-off plug-in's stand-in delay and the tests' simple
 devices, the Note Splitter, every JSFX device, Kalibre Drums, Drum Pads, the Clip Launcher, Kalibre
-Synth, Kalibre Sampler and Trombolese are Kalibre's own processors, held for JUCE's graph by
+Synth, Kalibre Sampler, Trombolese, the Multiband and the Stereo Split are Kalibre's own processors, held for JUCE's graph by
 `kal::OwnProcessor` (a JUCE plug-in instance); the track's source and the
 other built-in devices are still JUCE's, and move one at a time.
 **Code:** `Source/Framework/Processor.h`, `Source/Engine/OwnProcessor.h` ·
@@ -87,6 +87,7 @@ It writes nothing to the log.
 | An FX track's gate and blend play as before | "fx tracks: " (3), the cancellation tests | passes | passes |
 | A switched-off plug-in's delay keeps tracks in line | "a switched-off (unloaded) plug-in still delays…" (0086) | passes | passes |
 | Kalibre Synth, Kalibre Sampler and Trombolese seen from outside as before: every knob's id, name, unit, steps and words, the presets, the settings saved, byte for byte | "stage 6 (0199, layer 3): Kalibre Synth, Kalibre Sampler and Trombolese…" (a fingerprint of each, recorded from JUCE's) | passes | passes |
+| The Multiband and Stereo Split seen from outside as before (knobs' words, settings saved), and sounding as before | "stage 6 (0199, layer 3): the Multiband and Stereo Split…" (fingerprints recorded from JUCE's), "multiband", "stereo split" (their cancellation tests) | passes | passes |
 | The fader, sends and metronome sound as before: levels, pan, mute and send lanes sample by sample, surround, meters, loudness, clicks | "neutral: ", "sample accurate: ", "mute", "surround", "loudness", "metronome", "count-in", every send test, the whole safe list | passes | passes |
 
 ## Measures
@@ -99,6 +100,12 @@ None yet: KalibreBench's graph measures once more devices have moved.
   the FX track's gate and blend and the switched-off plug-in's delay moved
   to it. Test first: "stage 6 (0199, layer 3): an FX track's gate and blend
   and a switched-off plug-in's delay are processors of Kalibre's own…".
+- 14 December 2026: the Multiband and Stereo Split moved (their parts'
+  plug-ins are JUCE's still, played through a JUCE buffer over the very
+  samples); their part columns' buttons and knob turn the stand-ins. Test
+  first: "stage 6 (0199, layer 3): the Multiband and Stereo Split are
+  processors of Kalibre's own…". KalibreRender found the devices moved
+  today the old way (and so found none): fixed, to `kfOf`.
 - 14 December 2026: presets (`getNumPrograms`, `getCurrentProgram`,
   `setCurrentProgram`, `getProgramName`), given on by `OwnProcessor`, and
   `OwnProcessor::heldOf` (the stand-in JUCE sees for a parameter, for panels

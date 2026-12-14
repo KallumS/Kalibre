@@ -1,4 +1,5 @@
 #include "MultibandProcessor.h"
+#include "OwnProcessor.h"
 
 #include "Editors.h"
 #include "PluginManager.h"
@@ -36,28 +37,33 @@ namespace
 {
 String hz (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : String (roundToInt (f)) + " Hz"; }
 
-NormalisableRange<float> crossoverRange()
+kf::audio::Range<float> crossoverRange()
 {
-    NormalisableRange<float> r (MultibandProcessor::lowest, MultibandProcessor::highest);
+    kf::audio::Range<float> r (MultibandProcessor::lowest, MultibandProcessor::highest);
     r.setSkewForCentre (735.0f);   // the knob's middle is the spectrum's middle, in octaves
     return r;
 }
 
 } // namespace
 
+AudioProcessorEditor* makeMultibandEditor (OwnProcessor&, MultibandProcessor&);   // below
+
 MultibandProcessor::MultibandProcessor (PluginManager& pm)
     : SplitProcessor (pm, "Multiband", "multiband"), dspState (std::make_unique<Dsp>())
 {
-    auto count = std::make_unique<AudioParameterChoice> (ParameterID { "bands", 1 }, "Bands", StringArray { "2", "3", "4" }, 1);
+    // Its panel, by kind (OwnProcessor asks for it), once.
+    static const bool panel = (OwnProcessor::setPanel<MultibandProcessor> ([] (OwnProcessor& held, MultibandProcessor& p) { return makeMultibandEditor (held, p); }), true);
+    (void) panel;
+    auto count = std::make_unique<kf::audio::ParameterChoice> ("bands", 1, "Bands", std::vector<kf::String> { "2", "3", "4" }, 1);
     bandCount = count.get();
-    addHostedParameter (std::move (count));
+    addParameter (std::move (count));
     const float defaults[] { 150.0f, 1500.0f, 6000.0f };
     for (int k = 0; k < maxBands - 1; ++k)
     {
-        auto x = std::make_unique<AudioParameterFloat> (ParameterID { "x" + String (k + 1), 1 }, "Crossover " + String (k + 1), crossoverRange(), defaults[k],
-                                                        AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return hz (v); }));
+        auto x = std::make_unique<kf::audio::ParameterFloat> (own ("x" + String (k + 1)), 1, own ("Crossover " + String (k + 1)), crossoverRange(), defaults[k],
+                                                              kf::audio::ParameterAttributes {}, [] (float v, int) { return own (hz (v)); });
         crossover[(size_t) k] = x.get();
-        addHostedParameter (std::move (x));
+        addParameter (std::move (x));
     }
     for (int b = 0; b < maxBands; ++b) addPartParameters (b, "b" + String (b + 1) + "_", "Band " + String (b + 1));
     shown.fill (-96.0f);   // the picture starts from silence
@@ -302,7 +308,8 @@ private:
 class MultibandEditor : public AudioProcessorEditor
 {
 public:
-    explicit MultibandEditor (MultibandProcessor& p) : AudioProcessorEditor (p), proc (p), view (p)
+    // `held` is the Multiband as JUCE holds it (OwnProcessor), `p` the Multiband itself.
+    MultibandEditor (OwnProcessor& held, MultibandProcessor& p) : AudioProcessorEditor (held), proc (p), owner (held), view (p)
     {
         for (int n = 2; n <= MultibandProcessor::maxBands; ++n)
         {
@@ -321,7 +328,7 @@ public:
     void rebuild()
     {
         columns.clear();
-        for (int b = 0; b < proc.bands(); ++b) addAndMakeVisible (columns.add (makePartColumn (proc, b).release()));
+        for (int b = 0; b < proc.bands(); ++b) addAndMakeVisible (columns.add (makePartColumn (owner, proc, b).release()));
         for (int i = 0; i < counts.size(); ++i) counts[i]->setToggleState (i + 2 == proc.bands(), dontSendNotification);
         resized();
         repaint();
@@ -343,12 +350,13 @@ public:
     }
 
     MultibandProcessor& proc;
+    OwnProcessor& owner;
     uikf::Carried<SpectrumView> view;   // Kalibre's own view (0197)
     OwnedArray<theme::HouseButton> counts;
     OwnedArray<Component> columns;
 };
 } // namespace
 
-AudioProcessorEditor* MultibandProcessor::createEditor() { return new MultibandEditor (*this); }
+AudioProcessorEditor* makeMultibandEditor (OwnProcessor& held, MultibandProcessor& p) { return new MultibandEditor (held, p); }
 
 } // namespace kal

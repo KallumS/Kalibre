@@ -185,7 +185,7 @@ TEST ("state (0194, layer 6): the built-in instruments, Hardware Insert, Contain
             auto inside = synthRef();
             bool loaded = false;
             if (auto* c = dynamic_cast<ContainerProcessor*> (dev.get())) loaded = c->loadPlugin (1, inside, error);
-            if (auto* s = dynamic_cast<SplitProcessor*> (dev.get())) loaded = s->loadPlugin (1, 0, inside, error);
+            if (auto* s = kfOf<SplitProcessor> (dev.get())) loaded = s->loadPlugin (1, 0, inside, error);
             if (auto* m = dynamic_cast<MorphProcessor*> (dev.get())) loaded = m->loadPlugin (2, inside, error);
             if (round == 0 && ref.identifier != "hardware-insert" && ! loaded) std::printf ("    %s: the synth wasn't taken in (%s)\n", ref.name.c_str(), error.toRawUTF8());
             const auto state = stateOf (*dev);

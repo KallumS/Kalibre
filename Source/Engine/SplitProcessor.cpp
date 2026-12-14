@@ -1,4 +1,5 @@
 #include "SplitProcessor.h"
+#include "OwnProcessor.h"
 #include "PluginWindow.h"
 #include "Messages.h"
 #include "Base64.h"
@@ -19,9 +20,7 @@ std::function<void (std::function<void (const PluginRef&)>)> SplitProcessor::cho
 // A part's plug-in in a window of its own: "Multiband  Low: Pro-C 2" (a PluginWindow, 0197 layer 7).
 
 SplitProcessor::SplitProcessor (PluginManager& pm, const String& name, const String& id)
-    : AudioPluginInstance (BusesProperties().withInput ("Input", AudioChannelSet::stereo(), true)
-                                            .withOutput ("Output", AudioChannelSet::stereo(), true)),
-      plugins (pm), deviceName (name), identifier (id)
+    : plugins (pm), deviceName (name), identifier (id)
 {
 }
 
@@ -37,27 +36,26 @@ SplitProcessor::~SplitProcessor()
 void SplitProcessor::addPartParameters (int index, const String& id, const String& name)
 {
     auto& p = partsArray[(size_t) index];
-    auto on = std::make_unique<AudioParameterBool> (ParameterID { id + "on", 1 }, name + " On", true);
-    auto solo = std::make_unique<AudioParameterBool> (ParameterID { id + "solo", 1 }, name + " Solo", false);
-    auto gain = std::make_unique<AudioParameterFloat> (ParameterID { id + "gain", 1 }, name + " Volume", NormalisableRange<float> (-60.0f, 12.0f, 0.1f, 2.5f), 0.0f,
-                                                       AudioParameterFloatAttributes().withLabel ("dB"));
+    kf::audio::ParameterAttributes db;
+    db.label = "dB";
+    auto on = std::make_unique<kf::audio::ParameterBool> (own (id + "on"), 1, own (name + " On"), true);
+    auto solo = std::make_unique<kf::audio::ParameterBool> (own (id + "solo"), 1, own (name + " Solo"), false);
+    auto gain = std::make_unique<kf::audio::ParameterFloat> (own (id + "gain"), 1, own (name + " Volume"), kf::audio::Range<float> (-60.0f, 12.0f, 0.1f, 2.5f), 0.0f, db);
     p.on = on.get();
     p.solo = solo.get();
     p.gainDb = gain.get();
-    addHostedParameter (std::move (on));
-    addHostedParameter (std::move (solo));
-    addHostedParameter (std::move (gain));
+    addParameter (std::move (on));
+    addParameter (std::move (solo));
+    addParameter (std::move (gain));
 }
 
-void SplitProcessor::fillInPluginDescription (PluginDescription& d) const
+kf::audio::Processor::Description SplitProcessor::describe() const
 {
-    d.name = deviceName;
-    d.pluginFormatName = "Kalibre";
-    d.manufacturerName = "Kalibre";
-    d.fileOrIdentifier = identifier;
+    Description d;
+    d.manufacturer = "Kalibre";
+    d.identifier = own (identifier);
     d.category = "Effect";
-    d.numInputChannels = 2;
-    d.numOutputChannels = 2;
+    return d;
 }
 
 void SplitProcessor::changed() { if (onChanged) onChanged(); }
@@ -216,8 +214,10 @@ double SplitProcessor::getTailLengthSeconds() const
     return tail;
 }
 
-void SplitProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
+void SplitProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
+    // JUCE's buffer over the very samples (no copy, no allocation): its parts' plug-ins are JUCE's still.
+    AudioBuffer<float> buffer (audio.getArrayOfWritePointers(), audio.getNumChannels(), audio.getNumSamples());
     midi.clear();
     const int n = buffer.getNumSamples();
     listen (buffer, n);
@@ -300,12 +300,11 @@ void SplitProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
 }
 
 //==============================================================================
-void SplitProcessor::getStateInformation (MemoryBlock& out)
+std::vector<std::uint8_t> SplitProcessor::getState() const
 {
     kf::XmlElement xml (own (deviceName.removeCharacters (" ")));
     for (auto* p : getParameters())
-        if (auto* withId = dynamic_cast<AudioProcessorParameterWithID*> (p))
-            xml.setAttribute (own (withId->paramID), (double) p->getValue());
+        xml.setAttribute (p->getParameterID(), (double) p->getValue());
     for (int b = 0; b < maxParts; ++b)
         for (int i = 0; i < perPart; ++i)
         {
@@ -326,17 +325,17 @@ void SplitProcessor::getStateInformation (MemoryBlock& out)
                 e->setAttribute ("state", kf::base64::blockToText (state.getData(), state.getSize()));
             }
         }
-    keepState (out, kf::xml::toBinary (xml));
+    const auto bytes = kf::xml::toBinary (xml);
+    return { bytes.begin(), bytes.end() };
 }
 
-void SplitProcessor::setStateInformation (const void* data, int size)
+void SplitProcessor::setState (const std::uint8_t* data, std::size_t size)
 {
-    auto xml = kf::xml::fromBinary (data, sizeOf (size));
+    auto xml = kf::xml::fromBinary (data, size);
     if (! xml || ! xml->hasTagName (own (deviceName.removeCharacters (" ")))) return;
     for (auto* p : getParameters())
-        if (auto* withId = dynamic_cast<AudioProcessorParameterWithID*> (p))
-            if (xml->hasAttribute (own (withId->paramID)))
-                p->setValueNotifyingHost ((float) xml->getDoubleAttribute (own (withId->paramID)));
+        if (xml->hasAttribute (p->getParameterID()))
+            p->setValueNotifyingHost ((float) xml->getDoubleAttribute (p->getParameterID()));
     for (auto* e : xml->getChildWithTagNameIterator ("Slot"))
     {
         const int b = jlimit (0, maxParts - 1, e->getIntAttribute ("band"));
@@ -374,17 +373,17 @@ namespace
 class PartColumn : public kf::ui::View
 {
 public:
-    PartColumn (SplitProcessor& p, int index) : proc (p), b (index)
+    PartColumn (OwnProcessor& held, SplitProcessor& p, int index) : proc (p), b (index)
     {
         const auto& part = proc.part (b);
         for (auto* x : { &on, &solo }) { x->setClickingTogglesState (true); jucePart.add (*x); }
-        attachments.add (new uikf::ButtonAttachment (*part.on, on));
-        attachments.add (new uikf::ButtonAttachment (*part.solo, solo));
+        attachments.add (new uikf::ButtonAttachment (*held.heldOf (*part.on), on));
+        attachments.add (new uikf::ButtonAttachment (*held.heldOf (*part.solo), solo));
         gain.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
         gain.setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
         gain.setTitle (proc.partName (b) + " Volume");
         gain.setDoubleClickReturnValue (true, 0.0);
-        gainAttachment = std::make_unique<uikf::SliderAttachment> (*part.gainDb, gain);
+        gainAttachment = std::make_unique<uikf::SliderAttachment> (*held.heldOf (*part.gainDb), gain);
         gain.onValueChange = [this] { gain.setTooltip ("Volume: " + String (proc.part (b).gainDb->get(), 1) + " dB. Double-click for 0 dB."); };
         gain.onValueChange();
         jucePart.add (gain);
@@ -468,6 +467,6 @@ public:
 };
 } // namespace
 
-std::unique_ptr<Component> makePartColumn (SplitProcessor& p, int part) { return std::make_unique<uikf::Carried<PartColumn>> (p, part); }
+std::unique_ptr<Component> makePartColumn (OwnProcessor& held, SplitProcessor& p, int part) { return std::make_unique<uikf::Carried<PartColumn>> (held, p, part); }
 
 } // namespace kal

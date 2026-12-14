@@ -1,4 +1,5 @@
 #include "StereoSplitProcessor.h"
+#include "OwnProcessor.h"
 
 #include "Theme.h"
 #include "UiJuce.h"
@@ -56,20 +57,25 @@ namespace
 String hzText (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : String (roundToInt (f)) + " Hz"; }
 } // namespace
 
+AudioProcessorEditor* makeStereoSplitEditor (OwnProcessor&, StereoSplitProcessor&);   // below
+
 StereoSplitProcessor::StereoSplitProcessor (PluginManager& pm)
     : SplitProcessor (pm, "Stereo Split", "stereo-split"), stft (std::make_unique<Stft>())
 {
-    auto m = std::make_unique<AudioParameterChoice> (ParameterID { "mode", 1 }, "Split", StringArray { "Left, Middle, Right", "Middle and Sides" }, 0);
+    // Its panel, by kind (OwnProcessor asks for it), once.
+    static const bool panel = (OwnProcessor::setPanel<StereoSplitProcessor> ([] (OwnProcessor& held, StereoSplitProcessor& p) { return makeStereoSplitEditor (held, p); }), true);
+    (void) panel;
+    auto m = std::make_unique<kf::audio::ParameterChoice> ("mode", 1, "Split", std::vector<kf::String> { "Left, Middle, Right", "Middle and Sides" }, 0);
     modeParam = m.get();
-    addHostedParameter (std::move (m));
+    addParameter (std::move (m));
     const char* ids[] { "leftEdge", "rightEdge" };
     const char* names[] { "Left Edge", "Right Edge" };
     for (int k = 0; k < 2; ++k)
     {
-        auto e = std::make_unique<AudioParameterFloat> (ParameterID { ids[k], 1 }, names[k], NormalisableRange<float> (-1.0f, 1.0f), k == 0 ? -0.3f : 0.3f,
-                                                        AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return panText (v); }));
+        auto e = std::make_unique<kf::audio::ParameterFloat> (ids[k], 1, names[k], kf::audio::Range<float> (-1.0f, 1.0f), k == 0 ? -0.3f : 0.3f,
+                                                              kf::audio::ParameterAttributes {}, [] (float v, int) { return own (panText (v)); });
         edgeParam[(size_t) k] = e.get();
-        addHostedParameter (std::move (e));
+        addParameter (std::move (e));
     }
     addPartParameters (left, "left_", "Left");
     addPartParameters (middle, "middle_", "Middle");
@@ -488,7 +494,8 @@ private:
 class StereoSplitEditor : public AudioProcessorEditor
 {
 public:
-    explicit StereoSplitEditor (StereoSplitProcessor& p) : AudioProcessorEditor (p), proc (p), scope (p)
+    // `held` is the Stereo Split as JUCE holds it (OwnProcessor), `p` the Stereo Split itself.
+    StereoSplitEditor (OwnProcessor& held, StereoSplitProcessor& p) : AudioProcessorEditor (held), proc (p), owner (held), scope (p)
     {
         lmr.onClick = [this] { proc.setMode (StereoSplitProcessor::Mode::leftMiddleRight); };
         ms.onClick = [this] { proc.setMode (StereoSplitProcessor::Mode::middleSides); };
@@ -505,7 +512,7 @@ public:
     void rebuild()
     {
         columns.clear();
-        for (int part : proc.partsInUse()) addAndMakeVisible (columns.add (makePartColumn (proc, part).release()));
+        for (int part : proc.partsInUse()) addAndMakeVisible (columns.add (makePartColumn (owner, proc, part).release()));
         lmr.setToggleState (proc.mode() == StereoSplitProcessor::Mode::leftMiddleRight, dontSendNotification);
         ms.setToggleState (proc.mode() == StereoSplitProcessor::Mode::middleSides, dontSendNotification);
         resized();
@@ -528,6 +535,7 @@ public:
     }
 
     StereoSplitProcessor& proc;
+    OwnProcessor& owner;
     theme::HouseButton lmr { "Left, Middle, Right", "Split by where each frequency sits: left of the left edge, between the edges, right of the right edge." };
     theme::HouseButton ms { "Middle and Sides", "Split into what both sides share and what differs between them." };
     uikf::Carried<Scope> scope;   // Kalibre's own view (0197)
@@ -535,6 +543,6 @@ public:
 };
 } // namespace
 
-AudioProcessorEditor* StereoSplitProcessor::createEditor() { return new StereoSplitEditor (*this); }
+AudioProcessorEditor* makeStereoSplitEditor (OwnProcessor& held, StereoSplitProcessor& p) { return new StereoSplitEditor (held, p); }
 
 } // namespace kal

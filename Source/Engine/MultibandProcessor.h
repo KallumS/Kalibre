@@ -44,8 +44,8 @@ public:
     ~MultibandProcessor() override;
 
     using Band = Part;
-    juce::AudioParameterChoice* bandCount = nullptr;          // 2, 3 or 4
-    std::array<juce::AudioParameterFloat*, maxBands - 1> crossover {};   // Hz, low to high
+    kf::audio::ParameterChoice* bandCount = nullptr;          // 2, 3 or 4
+    std::array<kf::audio::ParameterFloat*, maxBands - 1> crossover {};   // Hz, low to high
     int bands() const { return bandCount->getIndex() + 2; }
     const Band& band (int i) const { return part (i); }
 
@@ -65,8 +65,6 @@ public:
     // The input's spectrum for the picture: magnitudes (dB) at `points` frequencies, 20 Hz to 20 kHz, evenly in octaves.
     static constexpr int points = 160;
     void spectrum (std::array<float, points>&);
-
-    juce::AudioProcessorEditor* createEditor() override;
 
 protected:
     void split (const juce::AudioBuffer<float>&, int n) override;

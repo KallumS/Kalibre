@@ -555,7 +555,7 @@ void Engine::bury (Node::Ptr node)
     if (auto* morph = dynamic_cast<MorphProcessor*> (pluginOf (node)))
         for (int c = 0; c < 4; ++c) morph->closeCornerWindow (c);
     // So do the Multiband's and Stereo Split's parts' (0126, 0127).
-    if (auto* parts = dynamic_cast<SplitProcessor*> (pluginOf (node))) parts->closeWindows();
+    if (auto* parts = kfOf<SplitProcessor> (pluginOf (node))) parts->closeWindows();
     graph.removeNode (node->nodeID);
     graveyard.push_back ({ node, Time::getMillisecondCounter() });
 }

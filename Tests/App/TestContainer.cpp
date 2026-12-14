@@ -1,6 +1,7 @@
 // The Container device (decision 0055): plug-ins one after another, each on
 // a band, the mid or the sides, with on, solo, volume and pan, and Match Loudness.
 #include "Check.h"
+#include "OwnProcessor.h"
 #include "ContainerProcessor.h"
 #include "PluginManager.h"
 #include "Theme.h"
@@ -327,11 +328,12 @@ namespace
 struct BandRig
 {
     PluginManager plugins;
-    MultibandProcessor m { plugins };
-    BandRig() { m.setPlayConfigDetails (2, 2, rate, block); m.prepareToPlay (rate, block); }
+    OwnProcessor held { std::make_unique<MultibandProcessor> (plugins) };   // as the engine holds it (stage 6)
+    MultibandProcessor& m = *kfOf<MultibandProcessor> (&held);
+    BandRig() { held.setPlayConfigDetails (2, 2, rate, block); held.prepareToPlay (rate, block); }
 };
 
-AudioBuffer<float> runBands (MultibandProcessor& m, std::function<std::pair<float, float> (int)> signal, double seconds)
+AudioBuffer<float> runBands (AudioProcessor& m, std::function<std::pair<float, float> (int)> signal, double seconds)
 {
     const int total = (int) (seconds * rate);
     AudioBuffer<float> out (2, total), b (2, block);
@@ -353,7 +355,7 @@ TEST ("multiband: with nothing in it the sound is untouched, exactly; split with
     auto noise = [] (int i) { Random r (i); return std::pair<float, float> { r.nextFloat() - 0.5f, r.nextFloat() - 0.5f }; };
     {
         BandRig r;
-        const auto out = runBands (r.m, noise, 0.5);
+        const auto out = runBands (r.held, noise, 0.5);
         double worst = 0;
         for (int i = 0; i < out.getNumSamples(); ++i)
             for (int ch = 0; ch < 2; ++ch)
@@ -370,7 +372,7 @@ TEST ("multiband: with nothing in it the sound is untouched, exactly; split with
         BandRig r;
         r.m.setBands (4);
         r.m.band (2).on->setValueNotifyingHost (0.0f);
-        const auto out = runBands (r.m, [f] (int i) { return std::pair<float, float> { 0.5f * sine (i, f), 0.5f * sine (i, f) }; }, 1.0);
+        const auto out = runBands (r.held, [f] (int i) { return std::pair<float, float> { 0.5f * sine (i, f), 0.5f * sine (i, f) }; }, 1.0);
         CHECK (std::abs (Decibels::gainToDecibels (amount (out, 0, f) / 0.5f)) < 0.1f);
     }
 }
@@ -383,7 +385,7 @@ TEST ("multiband: a plug-in on a band changes only that band; crossovers are dra
     String e;
     CHECK (r.m.loadPlugin (0, 0, builtIn ("test-gain:-100"), e));   // the low band silenced
     auto both = [] (int i) { return std::pair<float, float> { 0.4f * sine (i, 100) + 0.4f * sine (i, 6000), 0.4f * sine (i, 100) + 0.4f * sine (i, 6000) }; };
-    const auto out = runBands (r.m, both, 1.0);
+    const auto out = runBands (r.held, both, 1.0);
     CHECK (amount (out, 0, 100) < 0.4f * 0.05f);              // the low gone (more than 26 dB down)
     CHECK (std::abs (amount (out, 0, 6000) - 0.4f) < 0.02f);  // the high as it was
 
@@ -408,20 +410,20 @@ TEST ("multiband: a band's plug-in delay holds the others back to meet it; its p
     // A click comes out as it does with a plug-in of no delay in that band, 100 samples later
     // all of it: the other bands held back to meet the delayed one.
     auto click = [] (int i) { return std::pair<float, float> { i == 1000 ? 1.0f : 0.0f, i == 1000 ? 1.0f : 0.0f }; };
-    const auto late = runBands (r.m, click, 0.1);
+    const auto late = runBands (r.held, click, 0.1);
     BandRig plain;
     plain.m.setBands (3);
     CHECK (plain.m.loadPlugin (0, 0, builtIn ("test-gain:0"), e));
-    const auto ontime = runBands (plain.m, click, 0.1);
+    const auto ontime = runBands (plain.held, click, 0.1);
     double worst = 0;
     for (int i = 0; i + 100 < late.getNumSamples(); ++i) worst = jmax (worst, (double) std::abs (late.getSample (0, i + 100) - ontime.getSample (0, i)));
     CHECK (worst < 1.0e-5);
     // Saved and opened again: the same bands, crossovers and plug-in.
     r.m.setCrossover (1, 3000.0f);
     MemoryBlock state;
-    r.m.getStateInformation (state);
+    r.held.getStateInformation (state);
     BandRig back;
-    back.m.setStateInformation (state.getData(), (int) state.getSize());
+    back.held.setStateInformation (state.getData(), (int) state.getSize());
     CHECK_EQ (back.m.bands(), 3);
     CHECK (std::abs (back.m.crossoverHz (1) - r.m.crossoverHz (1)) < 1.0f);
     CHECK (back.m.band (0).slots[0].plugin != nullptr);
@@ -436,8 +438,9 @@ namespace
 struct StereoRig
 {
     PluginManager plugins;
-    StereoSplitProcessor s { plugins };
-    StereoRig() { s.setPlayConfigDetails (2, 2, rate, block); s.prepareToPlay (rate, block); }
+    OwnProcessor held { std::make_unique<StereoSplitProcessor> (plugins) };   // as the engine holds it (stage 6)
+    StereoSplitProcessor& s = *kfOf<StereoSplitProcessor> (&held);
+    StereoRig() { held.setPlayConfigDetails (2, 2, rate, block); held.prepareToPlay (rate, block); }
 };
 
 AudioBuffer<float> runStereo (AudioProcessor& m, std::function<std::pair<float, float> (int)> signal, double seconds)
@@ -475,13 +478,13 @@ TEST ("stereo split: with nothing in it the sound is untouched, exactly (in Left
     {
         StereoRig r;
         CHECK_EQ (r.s.getLatencySamples(), StereoSplitProcessor::fftSize);
-        CHECK_EQ (worstAgainst (runStereo (r.s, noise, 0.5), noise, StereoSplitProcessor::fftSize), 0.0);   // cancels completely
+        CHECK_EQ (worstAgainst (runStereo (r.held, noise, 0.5), noise, StereoSplitProcessor::fftSize), 0.0);   // cancels completely
     }
     {
         StereoRig r;
         r.s.setMode (StereoSplitProcessor::Mode::middleSides);
         CHECK_EQ (r.s.getLatencySamples(), 0);
-        CHECK_EQ (worstAgainst (runStereo (r.s, noise, 0.5), noise, 0), 0.0);
+        CHECK_EQ (worstAgainst (runStereo (r.held, noise, 0.5), noise, 0), 0.0);
     }
     // A part switched off by nothing (a plug-in at 0 dB on it) splits the sound: the parts add back up to it.
     {
@@ -489,14 +492,14 @@ TEST ("stereo split: with nothing in it the sound is untouched, exactly (in Left
         String e;
         CHECK (r.s.loadPlugin (StereoSplitProcessor::middle, 0, builtIn ("test-gain:0"), e));
         CHECK_EQ (r.s.getLatencySamples(), StereoSplitProcessor::fftSize);
-        CHECK (worstAgainst (runStereo (r.s, noise, 0.5), noise, StereoSplitProcessor::fftSize) < 1.0e-5);
+        CHECK (worstAgainst (runStereo (r.held, noise, 0.5), noise, StereoSplitProcessor::fftSize) < 1.0e-5);
     }
     {
         StereoRig r;
         r.s.setMode (StereoSplitProcessor::Mode::middleSides);
         String e;
         CHECK (r.s.loadPlugin (StereoSplitProcessor::sides, 0, builtIn ("test-gain:0"), e));
-        CHECK (worstAgainst (runStereo (r.s, noise, 0.5), noise, 0) < 1.0e-6);
+        CHECK (worstAgainst (runStereo (r.held, noise, 0.5), noise, 0) < 1.0e-6);
     }
 }
 
@@ -512,7 +515,7 @@ TEST ("stereo split: a plug-in on Left changes only what sits to the left; on Si
         StereoRig r;
         String e;
         CHECK (r.s.loadPlugin (StereoSplitProcessor::left, 0, builtIn ("test-gain:-100"), e));   // Left silenced
-        const auto out = runStereo (r.s, three, 1.0);
+        const auto out = runStereo (r.held, three, 1.0);
         CHECK (amount (out, 0, 300) < 0.3f * 0.05f);                // the left gone
         CHECK (std::abs (amount (out, 0, 2000) - 0.3f) < 0.01f);    // the middle as it was, both sides
         CHECK (std::abs (amount (out, 1, 2000) - 0.3f) < 0.01f);
@@ -522,7 +525,7 @@ TEST ("stereo split: a plug-in on Left changes only what sits to the left; on Si
         StereoRig r;
         String e;
         CHECK (r.s.loadPlugin (StereoSplitProcessor::middle, 0, builtIn ("test-gain:-100"), e));   // Middle silenced
-        const auto out = runStereo (r.s, three, 1.0);
+        const auto out = runStereo (r.held, three, 1.0);
         CHECK (amount (out, 0, 2000) < 0.3f * 0.05f);
         CHECK (amount (out, 1, 2000) < 0.3f * 0.05f);
         CHECK (std::abs (amount (out, 0, 300) - 0.3f) < 0.01f);
@@ -533,7 +536,7 @@ TEST ("stereo split: a plug-in on Left changes only what sits to the left; on Si
         r.s.setMode (StereoSplitProcessor::Mode::middleSides);
         String e;
         CHECK (r.s.loadPlugin (StereoSplitProcessor::sides, 0, builtIn ("test-gain:-100"), e));   // Sides silenced: mono
-        const auto out = runStereo (r.s, three, 1.0);
+        const auto out = runStereo (r.held, three, 1.0);
         CHECK (std::abs (amount (out, 0, 300) - 0.15f) < 0.005f);   // the left's sound half on each side
         CHECK (std::abs (amount (out, 1, 300) - 0.15f) < 0.005f);
         CHECK (std::abs (amount (out, 0, 2000) - 0.3f) < 0.005f);   // the middle as it was
@@ -558,16 +561,16 @@ TEST ("stereo split: its edges are dragged but never past one another; a part's 
     const int delay = StereoSplitProcessor::fftSize + 100;
     CHECK_EQ (r.s.getLatencySamples(), delay);
     auto click = [] (int i) { return std::pair<float, float> { i == 3000 ? 1.0f : 0.0f, i == 3000 ? 1.0f : 0.0f }; };
-    CHECK (worstAgainst (runStereo (r.s, click, 0.2), click, delay) < 1.0e-4);
+    CHECK (worstAgainst (runStereo (r.held, click, 0.2), click, delay) < 1.0e-4);
 
     // Saved and opened again.
     r.s.setMode (StereoSplitProcessor::Mode::middleSides);
     CHECK (r.s.loadPlugin (StereoSplitProcessor::sides, 0, builtIn ("test-latency:50"), e));
     CHECK_EQ (r.s.getLatencySamples(), 50);
     MemoryBlock state;
-    r.s.getStateInformation (state);
+    r.held.getStateInformation (state);
     StereoRig back;
-    back.s.setStateInformation (state.getData(), (int) state.getSize());
+    back.held.setStateInformation (state.getData(), (int) state.getSize());
     CHECK (back.s.mode() == StereoSplitProcessor::Mode::middleSides);
     CHECK (std::abs (back.s.edge (0) + 0.5f) < 0.01f);
     CHECK (back.s.part (StereoSplitProcessor::left).slots[0].plugin != nullptr);

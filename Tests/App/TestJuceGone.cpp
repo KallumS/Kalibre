@@ -1145,3 +1145,37 @@ TEST ("stage 6 (0199, layer 3): Kalibre Synth, Kalibre Sampler and Trombolese ar
         CHECK_EQ (seen, w.seen);
     }
 }
+
+#include "MultibandProcessor.h"
+#include "StereoSplitProcessor.h"
+
+TEST ("stage 6 (0199, layer 3): the Multiband and Stereo Split are processors of Kalibre's own, seen from outside as before: knobs, words, saved settings")
+{
+    using namespace kal;
+    PluginManager plugins;
+    struct Want { PluginRef ref; const char* name; const char* id; juce::uint64 seen; };
+    for (const auto& w : { Want { multibandRef(), "Multiband", "multiband", 9857894980051025878ull },
+                           Want { stereoSplitRef(), "Stereo Split", "stereo-split", 14992647595046168680ull } })
+    {
+        auto p = makeBuiltIn (w.ref, plugins);
+        CHECK (p != nullptr);
+        if (p == nullptr) continue;
+        CHECK (kfOf<SplitProcessor> (p.get()) != nullptr);
+        juce::PluginDescription d;
+        p->fillInPluginDescription (d);
+        CHECK_EQ (d.name, juce::String (w.name));
+        CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
+        CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
+        CHECK_EQ (d.fileOrIdentifier, juce::String (w.id));
+        CHECK_EQ (d.category, juce::String ("Effect"));
+        CHECK (! d.isInstrument);
+        CHECK_EQ (d.numInputChannels, 2);
+        CHECK_EQ (d.numOutputChannels, 2);
+        CHECK (! p->acceptsMidi());
+        CHECK (! p->producesMidi());
+        CHECK (p->hasEditor());
+        const auto text = seenFromOutside (*p);
+        if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile (juce::String (w.id) + ".txt").replaceWithText (text);
+        CHECK_EQ (fnv (text), w.seen);
+    }
+}

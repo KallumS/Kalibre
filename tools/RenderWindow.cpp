@@ -4,6 +4,7 @@
 //   KalibreRender out-folder [scale]
 
 #include "UiJuce.h"
+#include "OwnProcessor.h"
 #include "Folders.h"
 #include "MessageLoop.h"
 #include "AudioFiles.h"
@@ -931,7 +932,7 @@ int main (int argc, char** argv)
             c.focusTrack = t;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            if (auto* mb = dynamic_cast<MultibandProcessor*> (engine.instance (dev)))
+            if (auto* mb = kfOf<MultibandProcessor> (engine.instance (dev)))
             {
                 mb->setBands (4);
                 auto put = [&] (int b, int i, const char* id, const char* name)
@@ -955,7 +956,7 @@ int main (int argc, char** argv)
                         b.setSample (0, i, x);
                         b.setSample (1, i, x);
                     }
-                    mb->processBlock (b, none);
+                    engine.instance (dev)->processBlock (b, none);   // as the engine holds it (stage 6)
                 }
             }
             window->lowerHeight = 380;
@@ -971,7 +972,7 @@ int main (int argc, char** argv)
             c.focusTrack = t;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            if (auto* ss = dynamic_cast<StereoSplitProcessor*> (engine.instance (dev)))
+            if (auto* ss = kfOf<StereoSplitProcessor> (engine.instance (dev)))
             {
                 auto put = [&] (int p, int i, const char* id, const char* name)
                 {
@@ -996,12 +997,12 @@ int main (int argc, char** argv)
                         b.setSample (0, i, bass + pad + 0.15f * hats + air);
                         b.setSample (1, i, bass + 0.35f * pad + hats - air);
                     }
-                    ss->processBlock (b, none);
+                    engine.instance (dev)->processBlock (b, none);   // as the engine holds it (stage 6)
                 }
             }
             window->lowerHeight = 380;
             shoot ("48-stereo-split");
-            if (auto* ss = dynamic_cast<StereoSplitProcessor*> (engine.instance (dev)))
+            if (auto* ss = kfOf<StereoSplitProcessor> (engine.instance (dev)))
             {
                 ss->setMode (StereoSplitProcessor::Mode::middleSides);
                 PluginRef r { "Kalibre", "test-gain:0", "MicroShift" };
@@ -1283,7 +1284,7 @@ int main (int argc, char** argv)
             c.focusTrack = lt;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            if (auto* cl = dynamic_cast<ClipLauncherProcessor*> (engine.instance (dev)))
+            if (auto* cl = kfOf<ClipLauncherProcessor> (engine.instance (dev)))
             {
                 const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-render-launcher");
                 folder.createDirectory();
@@ -1424,12 +1425,12 @@ int main (int argc, char** argv)
                     if (auto w = audiofile::writer ("wav", loopFile, 48000, 2, 24))
                         audiofile::write (*w, b, 0, b.getNumSamples());
                 }
-                if (auto* sampler = dynamic_cast<KalibreSampler*> (c.engine.instance (dev)))
+                if (auto* sampler = kfOf<KalibreSampler> (c.engine.instance (dev)))
                 {
                     String error;
                     sampler->load (loopFile, error);
-                    if (auto* mode = dynamic_cast<RangedAudioParameter*> (sampler->getParameters()[KalibreSampler::Mode]))
-                        mode->setValueNotifyingHost (mode->convertTo0to1 (1.0f));
+                    auto& mode = sampler->parameter (KalibreSampler::Mode);
+                    mode.setValueNotifyingHost (mode.convertTo0to1 (1.0f));
                 }
                 MessageManager::getInstance()->runDispatchLoopUntil (300);
                 shoot ("37-sampler-slices");
@@ -1444,7 +1445,7 @@ int main (int argc, char** argv)
                 const Id dev = edit::addDevice (c.project, drumTrack, drumsRef(), DeviceRole::Instrument);
                 c.focusTrack = drumTrack;
                 c.refresh();
-                if (auto* dm = dynamic_cast<DrumMachine*> (c.engine.instance (dev)))
+                if (auto* dm = kfOf<DrumMachine> (c.engine.instance (dev)))
                 {
                     auto kit = dm->kit();
                     const char* names[] { "Kick 808", "Snare Tight", "", "HH Closed 2", "HH Open", "Tom Low", "Tom High", "Crash 1" };
@@ -1487,7 +1488,7 @@ int main (int argc, char** argv)
                 const Id dev = edit::addDevice (c.project, padTrack, drumPadsRef(), DeviceRole::Instrument);
                 c.focusTrack = padTrack;
                 c.refresh();
-                if (auto* dp = dynamic_cast<DrumPadsProcessor*> (c.engine.instance (dev)))
+                if (auto* dp = kfOf<DrumPadsProcessor> (c.engine.instance (dev)))
                 {
                     auto kit = dp->kit();
                     const std::pair<int, const char*> sounds[] { { 36, "Kick 808" }, { 37, "Rim Dry" }, { 38, "Snare Tight" }, { 40, "Snare Ghost" },

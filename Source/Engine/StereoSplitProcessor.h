@@ -35,7 +35,7 @@ namespace kal
 PluginRef stereoSplitRef();
 
 class StereoSplitProcessor : public SplitProcessor,
-                             private juce::AudioProcessorParameter::Listener,
+                             private kf::audio::Parameter::Listener,
                              private juce::AsyncUpdater
 {
 public:
@@ -47,8 +47,8 @@ public:
     explicit StereoSplitProcessor (PluginManager&);
     ~StereoSplitProcessor() override;
 
-    juce::AudioParameterChoice* modeParam = nullptr;
-    std::array<juce::AudioParameterFloat*, 2> edgeParam {};   // pan, left edge then right
+    kf::audio::ParameterChoice* modeParam = nullptr;
+    std::array<kf::audio::ParameterFloat*, 2> edgeParam {};   // pan, left edge then right
 
     Mode mode() const { return (Mode) modeInPlay.load(); }
     void setMode (Mode);
@@ -70,8 +70,6 @@ public:
     };
     void picture (Picture&);
     static float pointHz (int i);
-
-    juce::AudioProcessorEditor* createEditor() override;
 
 protected:
     void split (const juce::AudioBuffer<float>&, int n) override;
