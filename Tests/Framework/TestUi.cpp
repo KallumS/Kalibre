@@ -763,3 +763,77 @@ TEST ("ui (0197, layer 4): a knob turns through JUCE's angles, to the bit")
     CHECK (angles.start == pi * 1.2f);
     CHECK (angles.end == pi * 2.8f);
 }
+
+// A view's own look, for it and what it holds (JUCE's Component::setLookAndFeel),
+// so a window can keep its own colours inside Kalibre's (Instant Virtual
+// Instrument's, stage 6, 0199 layer 4).
+TEST ("ui (0199, layer 4): a view's own look draws it and what it holds, the nearest one up, else the app's")
+{
+    using namespace kf::ui;
+    struct Counting : Look
+    {
+        int buttons = 0, values = 0, themes = 0;
+        void drawButton (kf::draw::Canvas&, const Button&, bool, bool) override { ++buttons; }
+        float buttonWidth (const Button&, float) override { return 77.0f; }
+        void drawTickBox (kf::draw::Canvas&, const TickBox&, bool, bool) override {}
+        void drawLinearSlider (kf::draw::Canvas&, const Slider&, kf::draw::Rect, float) override {}
+        void drawRotarySlider (kf::draw::Canvas&, const Slider&, kf::draw::Rect, float, float, float) override {}
+        void drawSliderValue (kf::draw::Canvas&, const Slider&, kf::draw::Rect, const kf::String&) override { ++values; }
+        TextEditStyle sliderTyping (const Slider&) override { return {}; }
+        void drawComboBox (kf::draw::Canvas&, const ComboBox&, bool) override {}
+        void drawComboBoxText (kf::draw::Canvas&, const ComboBox&, kf::draw::Rect, const kf::String&, bool) override {}
+        void drawLabel (kf::draw::Canvas&, const Label&) override {}
+        void drawScrollbar (kf::draw::Canvas&, const ScrollBar&, kf::draw::Rect, bool, int, int, bool, bool) override {}
+    } app, window, inner;
+    struct Told : View
+    {
+        int told = 0;
+        void themeChanged() override { ++told; }
+    };
+
+    auto* before = look();
+    setLook (&app);
+    Told outer, middle;
+    Button button ("Load");
+    Slider knob (Slider::Style::rotaryHorizontalVerticalDrag, Slider::TextBox::below);
+    outer.add (middle);
+    middle.add (button);
+    middle.add (knob);
+    button.setBounds ({ 0, 0, 60, 24 });
+    knob.setBounds ({ 0, 30, 60, 80 });
+    kf::draw::List drawn;
+
+    CHECK (lookFor (button) == &app);
+    button.paint (drawn);
+    CHECK_EQ (app.buttons, 1);
+
+    outer.setLook (&window);
+    CHECK_EQ (outer.told, 1);
+    CHECK_EQ (middle.told, 1);   // what it holds is told
+    CHECK (outer.getLook() == &window);
+    CHECK (middle.getLook() == nullptr);
+    CHECK (lookFor (button) == &window);
+    CHECK (lookFor (knob) == &window);
+    button.paint (drawn);
+    CHECK_EQ (window.buttons, 1);
+    CHECK_EQ (app.buttons, 1);
+    CHECK_EQ (button.idealWidth (24.0f), 77.0f);
+    for (auto* child : knob.children())   // the knob's value box, a view the knob holds
+        child->paint (drawn);
+    CHECK_EQ (window.values, 1);
+
+    // The nearest one up wins.
+    middle.setLook (&inner);
+    CHECK (lookFor (button) == &inner);
+    CHECK (lookFor (outer) == &window);
+    middle.setLook (nullptr);
+    CHECK (lookFor (button) == &window);
+
+    // Taken away: the app's again; the same one set twice tells nobody.
+    outer.setLook (nullptr);
+    CHECK (lookFor (button) == &app);
+    const int toldBefore = outer.told;
+    outer.setLook (nullptr);
+    CHECK_EQ (outer.told, toldBefore);
+    setLook (before);
+}

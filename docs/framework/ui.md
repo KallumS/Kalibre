@@ -312,6 +312,12 @@ Layer 2 gives the views their own kind (`kf::ui`):
 - `kf::ui::Look`: how controls look and measure, the app's: `theme::LookAndFeel`
   is one, made the look of Kalibre's controls when it's made, so a button
   is drawn as JUCE's `TextButton` was in Kalibre's theme, pixel for pixel.
+- A view's own look (`View::setLook`, JUCE's `Component::setLookAndFeel`):
+  it and what it holds are drawn with it in place of the app's; a control
+  asks `kf::ui::lookFor`, which finds the nearest view up from it that has
+  one, else the app's. Instant Virtual Instrument's window keeps its own
+  colours and sizes this way (0199, layer 4). Tips and questions keep the
+  app's look.
 - `theme::HouseButton` (`Source/App/Theme.*`): Kalibre's button, a
   `kf::ui::Button` with the house's rules over it: Space and Return press it
   only when Tab brought it the keys (a click doesn't take them), Escape lets
@@ -662,6 +668,7 @@ they moved.
 | A view's tooltip | the mixer's Cue strip (`View::setTooltip`, shown by its carrier) | `SettableTooltipClient` | the same tip |
 | The Studio window, the Articulation Manager | app tests "articulation manager: " (2), "window: " (13), "agents: Kalibre listens..."; KalibreRender's "10-studio", "24-articulation-manager", "24b-articulation-folders" | the pictures | the same, byte for byte |
 | A view hears of another theme (`View::themeChanged`) | app test "ui (0197, layer 2): a view and the views inside it hear of another theme..."; "themes: " (7) | `lookAndFeelChanged` | passes |
+| A view's own look, for it and what it holds, the nearest one up (`View::setLook`, `lookFor`) | core test "ui (0199, layer 4): a view's own look draws it and what it holds..." | `setLookAndFeel`, `getLookAndFeel` | passes (a broken lookup fails it in 8 places) |
 | A view knows when it's on screen (`isShowing`) | core test "ui (0197, layer 2): a view is showing when..." | `Component::isShowing` | passes |
 | A view knows the screen's pixels a point where it's shown (`pixelScale`: 2 on a Retina screen, 1 where it isn't shown) | core test "window (0197, layer 2): a view knows the screen's pixels a point..." | the peer's `getPlatformScaleFactor`, the display's `scale` | passes |
 | The sample editor, Library Folders | app tests "draw (0197, layer 2): the sample editor..." (a drag chooses its range; waveform and spectrum on the card as JUCE draws them), "Library Folders takes..." | no test (the sample editor) | passes |
@@ -766,6 +773,10 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026: a view's own look (`View::setLook`, `kf::ui::lookFor`,
+  JUCE's `setLookAndFeel`), for Instant Virtual Instrument's window, which
+  keeps the original's colours and Text Size inside Kalibre (0199 layer 4).
+  A core test; a lookup that ignores a view's own look fails it.
 - 14 December 2026: `kf::ui::NativeChild`, a plug-in's own window's home
   (0199 layer 4): a window of Kalibre's own holds a plug-in Kalibre hosts
   itself straight (`kal::PluginWindow`), no JUCE part between; elsewhere

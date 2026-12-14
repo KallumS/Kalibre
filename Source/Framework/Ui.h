@@ -175,6 +175,7 @@ enum class Role
 
 class View;
 class Menu;
+class Look;   // Controls.h
 
 // How a list shown beside a view is laid out (a combo box's, JUCE's
 // getOptionsForComboBoxPopupMenu): at least as wide, its items this high,
@@ -372,6 +373,12 @@ public:
     const String& title() const { return name; }
     const String& description() const { return about; }
     const String& help() const { return more; }
+    // How it and what it holds look, in place of the app's (JUCE's
+    // Component::setLookAndFeel): controls ask the nearest view up from them
+    // that has one (kf::ui::lookFor), else the app's. Not owned; none: its
+    // parent's. Each view it holds is told (themeChanged) and drawn again.
+    void setLook (Look*);
+    Look* getLook() const { return ownLook; }
     // The tip shown when the pointer rests on it (JUCE's tooltip; its own, not its children's).
     void setTooltip (const String& t) { tip = t; }
     virtual String getTooltip() const { return tip; }
@@ -469,6 +476,7 @@ private:
     View* up = nullptr;
     std::vector<View*> kids;
     Peer* carrier = nullptr;
+    Look* ownLook = nullptr;
     Role what = Role::none;
     String name, about, more, tip;
     std::function<void()> frame;

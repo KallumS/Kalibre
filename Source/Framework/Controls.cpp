@@ -16,6 +16,12 @@ Look* current = nullptr;
 
 void setLook (Look* l) { current = l; }
 Look* look() { return current; }
+Look* lookFor (const View& v)
+{
+    for (auto* at = &v; at != nullptr; at = at->parent())
+        if (auto* own = at->getLook()) return own;
+    return current;
+}
 
 // ---- Button ----
 
@@ -203,7 +209,7 @@ void Button::visibilityChanged()
 
 void Button::paint (draw::Canvas& c)
 {
-    if (auto* l = look()) { l->drawButton (c, *this, over, isDown()); return; }
+    if (auto* l = lookFor (*this)) { l->drawButton (c, *this, over, isDown()); return; }
     // Plain: a box and its words.
     c.setColour (draw::Colour (on ? 0xff4a7bd0u : 0xff3a3a3au));
     c.fillRect (localBounds());
@@ -213,7 +219,7 @@ void Button::paint (draw::Canvas& c)
 
 float Button::idealWidth (float height)
 {
-    if (auto* l = look()) return l->buttonWidth (*this, height);
+    if (auto* l = lookFor (*this)) return l->buttonWidth (*this, height);
     return height;
 }
 
@@ -228,7 +234,7 @@ TickBox::TickBox (const String& text) : Button (text)
 
 void TickBox::paint (draw::Canvas& c)
 {
-    if (auto* l = look()) { l->drawTickBox (c, *this, isOver(), isDown()); return; }
+    if (auto* l = lookFor (*this)) { l->drawTickBox (c, *this, isOver(), isDown()); return; }
     const float s = std::min (16.0f, localBounds().h - 4.0f);
     c.setColour (draw::Colour (getToggleState() ? 0xff4a7bd0u : 0xff3a3a3au));
     c.fillRect ({ 2.0f, (localBounds().h - s) * 0.5f, s, s });
@@ -361,7 +367,7 @@ public:
     void paint (draw::Canvas& c) override
     {
         if (peer() != nullptr && peer()->typing()) return;   // the box typed into covers it
-        if (auto* l = look()) { l->drawSliderValue (c, slider, localBounds(), slider.boxText()); return; }
+        if (auto* l = lookFor (*this)) { l->drawSliderValue (c, slider, localBounds(), slider.boxText()); return; }
         c.setColour (draw::Colour (slider.isEnabled() ? 0xffffffffu : 0x80ffffffu));
         c.drawFittedText (slider.boxText(), localBounds(), draw::centred, 1, 0.0f);
     }
@@ -374,7 +380,7 @@ public:
     void startTyping()
     {
         if (peer() == nullptr || peer()->typing()) return;
-        const auto style = look() != nullptr ? look()->sliderTyping (slider) : TextEditStyle {};
+        const auto style = lookFor (*this) != nullptr ? lookFor (*this)->sliderTyping (slider) : TextEditStyle {};
         peer()->startTyping (slider.boxText(), style, [watch = slider.alive, this] (const String& t)
         {
             if (*watch) slider.textTyped (t);
@@ -610,7 +616,7 @@ void Slider::resized()
     else if (boxPlace == TextBox::right) aw -= tw;
     else if (boxPlace == TextBox::above) { ay += th; ah -= th; }
     else if (boxPlace == TextBox::below) ah -= th;
-    const int indent = look() != nullptr ? look()->sliderThumbRadius (*this) : std::min ({ 7, h / 2, w / 2 }) + 2;
+    const int indent = lookFor (*this) != nullptr ? lookFor (*this)->sliderThumbRadius (*this) : std::min ({ 7, h / 2, w / 2 }) + 2;
     if (isHorizontal()) { ax += indent; aw -= 2 * indent; }
     else if (isVertical()) { ay += indent; ah -= 2 * indent; }
     // JUCE's Rectangle::reduce stops at nothing.
@@ -639,12 +645,12 @@ void Slider::paint (draw::Canvas& c)
     if (isRotary())
     {
         const auto pos = (float) valueToProportionOfLength (value);
-        if (auto* l = look()) { l->drawRotarySlider (c, *this, area, pos, startAngle, endAngle); return; }
+        if (auto* l = lookFor (*this)) { l->drawRotarySlider (c, *this, area, pos, startAngle, endAngle); return; }
         c.setColour (draw::Colour (0xff3a3a3au));
         c.fillEllipse (area);
         return;
     }
-    if (auto* l = look()) { l->drawLinearSlider (c, *this, area, linearPos (value)); return; }
+    if (auto* l = lookFor (*this)) { l->drawLinearSlider (c, *this, area, linearPos (value)); return; }
     c.setColour (draw::Colour (0xff3a3a3au));
     c.fillRect (area);
 }
@@ -1091,7 +1097,7 @@ void ComboBox::showPopup()
     if (p == nullptr) { menuActive = false; return; }
     MenuShape shape;
     shape.minimumWidth = getWidth();
-    shape.itemHeight = (int) (look() != nullptr ? look()->comboBoxTextArea (*this) : Look::comboBoxTextAreaPlain (*this)).h;
+    shape.itemHeight = (int) (lookFor (*this) != nullptr ? lookFor (*this)->comboBoxTextArea (*this) : Look::comboBoxTextAreaPlain (*this)).h;
     shape.chosen = getSelectedId();
     shape.oneColumn = true;
     p->showMenu (popupMenu(), shape, [watch = alive, this] (int result)
@@ -1127,8 +1133,8 @@ void ComboBox::handleAsyncUpdate()
 
 void ComboBox::paint (draw::Canvas& c)
 {
-    const auto area = look() != nullptr ? look()->comboBoxTextArea (*this) : Look::comboBoxTextAreaPlain (*this);
-    if (auto* l = look())
+    const auto area = lookFor (*this) != nullptr ? lookFor (*this)->comboBoxTextArea (*this) : Look::comboBoxTextAreaPlain (*this);
+    if (auto* l = lookFor (*this))
     {
         l->drawComboBox (c, *this, buttonDown);
         if (! nothingWords.isEmpty() && words.isEmpty()) l->drawComboBoxText (c, *this, area, nothingWords, true);
@@ -1266,7 +1272,7 @@ void Label::mouseDoubleClick (const Mouse& m)
 
 void Label::paint (draw::Canvas& c)
 {
-    if (auto* l = look()) { l->drawLabel (c, *this); return; }
+    if (auto* l = lookFor (*this)) { l->drawLabel (c, *this); return; }
     if (backColour) { c.setColour (*backColour); c.fillRect (localBounds()); }
     if (isBeingEdited()) return;
     c.setColour (textColour.value_or (draw::Colour (0xff000000u)).withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f));
@@ -1292,7 +1298,7 @@ int Look::minimumScrollbarThumbSize (const ScrollBar& s) { return std::min (s.ge
 
 static int minimumThumb (const ScrollBar& s)
 {
-    return look() != nullptr ? look()->minimumScrollbarThumbSize (s) : std::min (s.getWidth(), s.getHeight()) * 2;
+    return lookFor (s) != nullptr ? lookFor (s)->minimumScrollbarThumbSize (s) : std::min (s.getWidth(), s.getHeight()) * 2;
 }
 
 ScrollBar::ScrollBar (bool v) : vertical (v)
@@ -1415,7 +1421,7 @@ void ScrollBar::paint (draw::Canvas& c)
     const draw::Rect area = vertical ? draw::Rect { 0.0f, (float) thumbAreaStart, (float) getWidth(), (float) thumbAreaSize }
                                      : draw::Rect { (float) thumbAreaStart, 0.0f, (float) thumbAreaSize, (float) getHeight() };
     const bool down = peer() != nullptr ? peer()->mouseHeld() : held;   // JUCE's isMouseButtonDown
-    if (auto* l = look()) { l->drawScrollbar (c, *this, area, vertical, thumbStart, thumb, over, down); return; }
+    if (auto* l = lookFor (*this)) { l->drawScrollbar (c, *this, area, vertical, thumbStart, thumb, over, down); return; }
     c.setColour (draw::Colour (0xff202020u));
     c.fillRect (area);
     c.setColour (draw::Colour (0xff808080u));
@@ -1543,7 +1549,7 @@ void Viewport::setViewedComponent (View* v)
 int Viewport::getScrollBarThickness() const
 {
     if (thickness > 0) return thickness;
-    return look() != nullptr ? look()->defaultScrollbarWidth() : 18;
+    return lookFor (*this) != nullptr ? lookFor (*this)->defaultScrollbarWidth() : 18;
 }
 
 void Viewport::setScrollBarThickness (int t)
@@ -2037,13 +2043,13 @@ void ListBox::setModel (ListBoxModel* m)
 draw::Colour ListBox::backgroundColour() const
 {
     if (background) return *background;
-    return look() != nullptr ? look()->listBackground() : draw::Colour (0xffffffffu);
+    return lookFor (*this) != nullptr ? lookFor (*this)->listBackground() : draw::Colour (0xffffffffu);
 }
 
 draw::Colour ListBox::outlineColour() const
 {
     if (outline) return *outline;
-    return look() != nullptr ? look()->listOutline() : draw::Colour (0xff000000u);
+    return lookFor (*this) != nullptr ? lookFor (*this)->listOutline() : draw::Colour (0xff000000u);
 }
 
 void ListBox::paint (draw::Canvas& c)

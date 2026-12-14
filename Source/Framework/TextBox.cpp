@@ -120,7 +120,7 @@ void TextBox::setFont (draw::Font f)
 draw::Font TextBox::getFont() const
 {
     if (font) return *font;
-    return look() != nullptr ? look()->textBoxFont() : draw::Font {};
+    return lookFor (*this) != nullptr ? lookFor (*this)->textBoxFont() : draw::Font {};
 }
 
 void TextBox::setReadOnly (bool r)
@@ -152,7 +152,7 @@ void TextBox::setIndents (int left, int top)
     draw::Colour TextBox::name() const \
     { \
         if (own.field) return *own.field; \
-        return (look() != nullptr ? look()->textBoxColours() : Look::TextBoxColours {}).field; \
+        return (lookFor (*this) != nullptr ? lookFor (*this)->textBoxColours() : Look::TextBoxColours {}).field; \
     }
 KF_COLOUR (backgroundColour, background)
 KF_COLOUR (textColour, text)
@@ -804,7 +804,7 @@ void TextBox::focusLost()
 
 void TextBox::paint (draw::Canvas& g)
 {
-    if (auto* l = look()) l->drawTextBoxBackground (g, *this);
+    if (auto* l = lookFor (*this)) l->drawTextBoxBackground (g, *this);
     else plainBackground (g, *this);
 
     const draw::Rect port { (float) border.left, (float) border.top, (float) viewportWidth(), (float) viewportHeight() };
@@ -899,7 +899,7 @@ void TextBox::paintOver (draw::Canvas& g)
                                 (float) (viewportWidth() - leftIndent), (float) (viewportHeight() - topIndent) };
         if (! area.empty()) g.drawText (hint, area, justify, true);
     }
-    if (auto* l = look()) l->drawTextBoxOutline (g, *this);
+    if (auto* l = lookFor (*this)) l->drawTextBoxOutline (g, *this);
     else plainOutline (g, *this);
 }
 

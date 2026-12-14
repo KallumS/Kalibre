@@ -211,6 +211,20 @@ void View::setEnabled (bool e)
     tell (*this);
 }
 
+void View::setLook (Look* l)
+{
+    if (l == ownLook) return;
+    ownLook = l;
+    // Its own and its children's, as JUCE's sendLookAndFeelChange: told, and drawn again.
+    std::function<void (View&)> tell = [&] (View& v)
+    {
+        v.themeChanged();
+        v.repaint();
+        for (auto* k : v.kids) tell (*k);
+    };
+    tell (*this);
+}
+
 bool View::isEnabled() const
 {
     for (auto* v = this; v != nullptr; v = v->up)

@@ -107,6 +107,9 @@ public:
 };
 void setLook (Look*);   // the app's; nullptr: plain
 Look* look();
+// The look a view is drawn with: its own (View::setLook), else the nearest
+// view's up from it that has one, else the app's (JUCE's getLookAndFeel).
+Look* lookFor (const View&);
 
 // A button: words, clicked by the mouse, Return, or a screen reader. It can
 // stay on when clicked (a toggle) or be one of a group of which only one is
