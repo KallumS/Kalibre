@@ -191,5 +191,7 @@ switch, as the window's and the audio files' do.
   own VST3 and Audio Unit hosting make one, held for JUCE's graph by
   `OwnProcessor` as the built-in devices are, with a plug-in's parameter
   groups, bypass, offline rendering and description; every "own hosting"
-  test passes unchanged both ways. Their windows are still JUCE editors,
-  made for the holder: system views next.
+  test passes unchanged both ways. Then CLAP the same, proved with a test
+  CLAP written in CLAP's own API (JUCE builds none), against CLAP hosting
+  as it was; it found a lost gesture start, fixed. Their windows are still
+  JUCE editors, made for the holder: system views next.

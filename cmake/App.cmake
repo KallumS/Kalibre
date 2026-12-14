@@ -499,6 +499,16 @@ if(KALIBRE_BUILD_TESTS)
             KALIBRE_TEST_AU="$<GENEX_EVAL:$<TARGET_PROPERTY:KalibreTestPlugin_AU,JUCE_PLUGIN_ARTEFACT_FILE>>")
     endif()
 
+    # A CLAP for the tests only (0199, layer 4): JUCE builds no CLAPs, so it's
+    # written in CLAP's own API. Never installed: the tests load it from here.
+    add_library(KalibreTestClap MODULE Tests/Plugin/TestClap.cpp)
+    target_include_directories(KalibreTestClap PRIVATE ${clap_SOURCE_DIR}/include)
+    set_target_properties(KalibreTestClap PROPERTIES PREFIX "" SUFFIX ".clap" OUTPUT_NAME "Kalibre Test CLAP"
+        CXX_VISIBILITY_PRESET hidden LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/test-clap"
+        LIBRARY_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/test-clap" LIBRARY_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/test-clap")
+    add_dependencies(KalibreAppTests KalibreTestClap)
+    target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_TEST_CLAP="$<TARGET_FILE:KalibreTestClap>")
+
     # An ARA plug-in for the tests only (0192, layer 7): Kalibre's ARA calls
     # between processes are proved against ARA in Kalibre with it. Never installed.
     if(KALIBRE_ARA)

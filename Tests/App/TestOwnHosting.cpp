@@ -738,3 +738,188 @@ TEST ("own hosting, VST3: a plug-in's right-click menu is shown by Kalibre, as J
     for (auto* p : { juce.get(), own.get() }) p->releaseResources();
   }
 }
+
+//==============================================================================
+// CLAP (0199 layer 4): Kalibre's own hosting from the start (JUCE has none), proved
+// with the test CLAP (Tests/Plugin/TestClap.cpp), as it was and once it's Kalibre's
+// own processor.
+#include "ClapFormat.h"
+#include "OwnProcessor.h"
+#include "Plugin.h"
+
+namespace
+{
+std::unique_ptr<juce::AudioPluginInstance> testClap (juce::PluginDescription* described = nullptr)
+{
+    kal::clap::ClapPluginFormat format;
+    juce::OwnedArray<juce::PluginDescription> found;
+    format.findAllTypesForFile (found, KALIBRE_TEST_CLAP);
+    if (found.size() != 1) return nullptr;
+    if (described != nullptr) *described = *found[0];
+    juce::String error;
+    return format.createInstanceFromDescription (*found[0], 48000.0, 256, error);
+}
+
+struct Heard : juce::AudioProcessorParameter::Listener
+{
+    std::vector<float> values;
+    int began = 0, ended = 0;
+    void parameterValueChanged (int, float v) override { values.push_back (v); }
+    void parameterGestureChanged (int, bool starting) override { (starting ? began : ended)++; }
+};
+} // namespace
+
+TEST ("clap hosting: the test CLAP is found and described, its knobs, words, buses, latency and saved settings as it gives them")
+{
+    juce::PluginDescription d;
+    auto p = testClap (&d);
+    CHECK (p != nullptr);
+    if (p == nullptr) return;
+    CHECK_EQ (d.name, juce::String ("Kalibre Test CLAP"));
+    CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
+    CHECK_EQ (d.pluginFormatName, juce::String ("CLAP"));
+    CHECK_EQ (d.category, juce::String ("Effect"));
+    CHECK_EQ (d.version, juce::String ("1.0.0"));
+    CHECK_EQ (d.numInputChannels, 2);
+    CHECK_EQ (d.numOutputChannels, 2);
+    juce::PluginDescription said;
+    p->fillInPluginDescription (said);
+    CHECK_EQ (said.createIdentifierString(), d.createIdentifierString());
+    CHECK_EQ (p->getName(), juce::String ("Kalibre Test CLAP"));
+    CHECK (p->acceptsMidi());
+    CHECK (! p->producesMidi());
+    CHECK (! p->hasEditor());
+
+    // Its knobs: the hidden one left out; the words its own.
+    const auto& params = p->getParameters();
+    CHECK_EQ (params.size(), 2);
+    if (params.size() != 2) return;
+    auto* gain = params[0];
+    auto* mode = params[1];
+    CHECK_EQ (gain->getName (100), juce::String ("Gain"));
+    CHECK_EQ (gain->getName (2), juce::String ("Ga"));
+    CHECK_EQ (gain->getValue(), 0.5f);
+    CHECK_EQ (gain->getDefaultValue(), 0.5f);
+    CHECK_EQ (gain->getText (0.5f, 100), juce::String ("1.00 x"));
+    CHECK_EQ (gain->getValueForText ("1.50 x"), 0.75f);
+    CHECK (gain->isAutomatable());
+    CHECK (! gain->isDiscrete());
+    CHECK_EQ (gain->getNumSteps(), juce::AudioProcessor::getDefaultNumParameterSteps());
+    CHECK_EQ (mode->getName (100), juce::String ("Mode"));
+    CHECK (mode->isDiscrete());
+    CHECK (! mode->isBoolean());
+    CHECK_EQ (mode->getNumSteps(), 3);
+    CHECK_EQ (mode->getText (0.5f, 100), juce::String ("Hard"));
+    CHECK_EQ (mode->getText (1.0f, 100), juce::String ("Off"));
+    CHECK_EQ (mode->getValueForText ("Off"), 1.0f);
+    if (auto* withId = dynamic_cast<juce::HostedAudioProcessorParameter*> (gain)) CHECK_EQ (withId->getParameterID(), juce::String ("1"));
+
+    // Its buses: stereo in and out, and its sidechain offered, off at first.
+    CHECK_EQ (p->getBusCount (true), 2);
+    CHECK_EQ (p->getBusCount (false), 1);
+    if (p->getBusCount (true) == 2)
+    {
+        CHECK_EQ (p->getBus (true, 1)->getName(), juce::String ("Sidechain"));
+        CHECK (! p->getBus (true, 1)->isEnabled());
+        CHECK_EQ (p->getBus (true, 1)->getLastEnabledLayout(), juce::AudioChannelSet::stereo());
+    }
+    CHECK_EQ (p->getTotalNumInputChannels(), 2);
+    CHECK_EQ (p->getTotalNumOutputChannels(), 2);
+    auto layout = p->getBusesLayout();
+    layout.inputBuses.getReference (0) = juce::AudioChannelSet::mono();
+    CHECK (! p->checkBusesLayoutSupported (layout));
+
+    // Its latency, once it's going.
+    p->prepareToPlay (48000.0, 256);
+    CHECK_EQ (p->getLatencySamples(), 32);
+    p->releaseResources();
+
+    // Its state: Gain set while it isn't playing reaches it, is saved, and comes back.
+    gain->setValue (0.25f);
+    mode->setValue (1.0f);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+    juce::MemoryBlock state;
+    p->getStateInformation (state);
+    CHECK_EQ ((int) state.getSize(), 16);
+    if (state.getSize() == 16)
+    {
+        double kept[2] {};
+        std::memcpy (kept, state.getData(), sizeof kept);
+        CHECK_EQ (kept[0], 0.5);
+        CHECK_EQ (kept[1], 2.0);
+    }
+    auto again = testClap();
+    CHECK (again != nullptr);
+    if (again == nullptr) return;
+    again->setStateInformation (state.getData(), (int) state.getSize());
+    CHECK_EQ (again->getParameters()[0]->getValue(), 0.25f);
+    CHECK_EQ (again->getParameters()[1]->getValue(), 1.0f);
+}
+
+TEST ("clap hosting: the test CLAP's sound, its sidechain switched on, notes through, and a knob it turns itself told with its gesture")
+{
+    auto p = testClap();
+    CHECK (p != nullptr);
+    if (p == nullptr) return;
+    auto* gain = p->getParameters()[0];
+    Heard heard;
+    gain->addListener (&heard);
+    p->prepareToPlay (48000.0, 256);
+
+    // Gain 1.5, a note and controller 7 (Gain to 2, from sample 20, by the plug-in itself).
+    gain->setValue (0.75f);
+    juce::AudioBuffer<float> buffer (2, 256);
+    for (int i = 0; i < 256; ++i) { buffer.setSample (0, i, 0.5f); buffer.setSample (1, i, -0.25f); }
+    juce::MidiBuffer midi;
+    midi.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 10);
+    midi.addEvent (juce::MidiMessage::controllerEvent (1, 7, 127), 20);
+    p->processBlock (buffer, midi);
+    CHECK_EQ (buffer.getSample (0, 0), 0.5f * 1.5f);
+    CHECK_EQ (buffer.getSample (1, 19), -0.25f * 1.5f);
+    CHECK_EQ (buffer.getSample (0, 20), 0.5f * 2.0f);
+    CHECK_EQ (buffer.getSample (1, 255), -0.25f * 2.0f);
+    int notes = 0;
+    for (const auto m : midi)
+    {
+        const auto msg = m.getMessage();
+        CHECK (msg.isNoteOn());
+        CHECK_EQ (msg.getNoteNumber(), 61);
+        CHECK_EQ (msg.getVelocity(), (juce::uint8) 100);
+        CHECK_EQ (m.samplePosition, 10);
+        ++notes;
+    }
+    CHECK_EQ (notes, 1);
+    for (int i = 0; i < 20 && heard.ended == 0; ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    CHECK_EQ (heard.began, 1);
+    CHECK_EQ (heard.ended, 1);
+    CHECK (! heard.values.empty() && heard.values.back() == 1.0f);
+    CHECK_EQ (gain->getValue(), 1.0f);
+
+    // The sidechain switched on: half of it added.
+    p->releaseResources();
+    auto layout = p->getBusesLayout();
+    CHECK_EQ (layout.inputBuses.size(), 2);
+    if (layout.inputBuses.size() != 2) return;
+    layout.inputBuses.getReference (1) = juce::AudioChannelSet::stereo();
+    CHECK (p->checkBusesLayoutSupported (layout));
+    CHECK (p->setBusesLayout (layout));
+    CHECK_EQ (p->getTotalNumInputChannels(), 4);
+    p->prepareToPlay (48000.0, 256);
+    juce::AudioBuffer<float> four (4, 256);
+    for (int i = 0; i < 256; ++i) { four.setSample (0, i, 0.5f); four.setSample (1, i, 0.5f); four.setSample (2, i, 0.2f); four.setSample (3, i, -0.2f); }
+    juce::MidiBuffer none;
+    p->processBlock (four, none);
+    const float left = 0.5f * 2.0f + 0.5f * 0.2f, right = 0.5f * 2.0f + 0.5f * -0.2f;
+    CHECK_EQ (four.getSample (0, 100), left);
+    CHECK_EQ (four.getSample (1, 100), right);
+    p->releaseResources();
+    gain->removeListener (&heard);
+}
+
+TEST ("clap hosting: a CLAP is Kalibre's own plug-in (kf::plugins::Plugin), held for the graph as the built-in devices are")
+{
+    auto p = testClap();
+    CHECK (p != nullptr);
+    if (p == nullptr) return;
+    CHECK (kal::kfOf<kf::plugins::Plugin> (p.get()) != nullptr);
+}

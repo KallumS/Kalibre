@@ -11,6 +11,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- A CLAP plug-in turning one of its own knobs within a single block (as when it follows a MIDI controller) is now heard as a whole move, its start included; before, only its end reached Kalibre (found by the new CLAP tests)
+- CLAP plug-ins are hosted as Kalibre's own kind of device, as VST3s and Audio Units in Kalibre's own hosting; they sound, save and show as before (stage 6, 0199 layer 4)
 - Kalibre's own VST3 and Audio Unit hosting gives Kalibre's own kind of device, held for the mixer's graph as the built-in devices are; it plays, saves and shows its window as before (stage 6, 0199 layer 4; still off by default)
 - A VST3 plug-in's right-click menu is shown by Kalibre, as before with JUCE's hosting, when Kalibre's own hosting is on (stage 6, 0199 layer 4)
 - VST3s and Audio Units are found and described by Kalibre's own scans, as before; `KALIBRE_JUCE_SCAN=on` for JUCE's (stage 6, 0199 layer 4)

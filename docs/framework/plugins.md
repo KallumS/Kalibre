@@ -12,7 +12,8 @@ VST3s and Audio Units are found and described by Kalibre's own scans
 Kalibre's own; LV2 and LADSPA (Linux) are still JUCE's. Hosting is still
 JUCE's by default: a description is turned into JUCE's where a plug-in is made.
 Kalibre's own hosting (`KALIBRE_OWN_HOSTING`) makes each VST3 and Audio Unit
-a **`Plugin`**, one of Kalibre's own processors (still off by default).
+a **`Plugin`**, one of Kalibre's own processors (still off by default); CLAP,
+Kalibre's own hosting from the start, is one too, by default.
 **Code:** `Source/Framework/PluginDescription.*`, `Source/Framework/PluginList.*`, `Source/Framework/Plugin.*`;
 `Source/Engine/OwnPlugins.h` (each to JUCE's and back); the scans in
 `Source/Engine/Vst3Host.cpp` and `AuHost.mm` (their end), used by `PluginManager.cpp` · **Tests:** `Tests/App/TestJuceGone.cpp` · **Decision:** 0199
@@ -121,6 +122,7 @@ either way.
 | A VST3 or Audio Unit hosted as Kalibre's own processor: described as the list knows it, the same parameters JUCE's kind shows | "stage 6 (0199, layer 4): Kalibre's own VST3 and AU hosting makes Kalibre's own plug-ins…" | (JUCE's kind) | passes |
 | …and everything the own hosting tests check (parameters, words, programs, buses, MIDI, latency, sound, state, windows, the right-click menu, apart in a helper), with it held | "own hosting" (11 tests), both ways | passes | passes |
 | Real plug-ins hosted so | by hand, in the UAT | passes | to check |
+| CLAP (no JUCE hosting to compare with: proved against itself as it was, with the test CLAP, `Tests/Plugin/TestClap.cpp`): described, its knobs and words, the hidden one left out, its buses and sidechain, latency, state, sound, notes through, a knob it turns itself with its gesture | "clap hosting: " (3 tests), both ways | (none) | passes |
 
 ## Measures
 
@@ -128,6 +130,12 @@ None yet.
 
 ## History
 
+- 14 December 2026: **CLAP** is a `Plugin` too, held by `OwnProcessor`. First a
+  test CLAP written in CLAP's own C API (JUCE builds none) and two tests of
+  CLAP hosting as it was, which found a bug: a knob the plug-in turned
+  within one block lost its gesture's start (fixed, test first). Then the
+  third test, failing first (JUCE's kind), passes with it converted; the
+  sidechain turned on at first, on purpose, is seen.
 - 14 December 2026: **a plug-in as Kalibre's own processor**
   (`kf::plugins::Plugin`, `Plugin.h`): Kalibre's own VST3 and Audio Unit
   hosting (`KALIBRE_OWN_HOSTING`) now make one, held for JUCE's graph by

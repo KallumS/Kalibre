@@ -1,4 +1,7 @@
 #include "ClapFormat.h"
+#include "OwnPlugins.h"
+#include "OwnProcessor.h"   // held for JUCE's graph as Kalibre's own devices are (0199 layer 4)
+#include "Plugin.h"
 #include "Draw.h"
 #include "Messages.h"
 
@@ -157,7 +160,8 @@ struct EventList
 class ClapInstance;
 
 //==============================================================================
-class ClapParameter : public HostedAudioProcessorParameter
+// A CLAP's parameter as Kalibre's own (0199 layer 4), shown to JUCE's graph as a hosted one.
+class ClapParameter : public kf::plugins::PluginParameter
 {
 public:
     ClapParameter (ClapInstance& o, const clap_param_info_t& info, double value);
@@ -165,18 +169,22 @@ public:
     float getValue() const override { return normalised.load(); }
     void setValue (float v) override;
     float getDefaultValue() const override { return toNormal (defaultValue); }
-    String getName (int maximumStringLength) const override { return name.substring (0, maximumStringLength); }
-    String getLabel() const override { return {}; }
-    String getText (float v, int) const override;
-    float getValueForText (const String&) const override;
-    bool isAutomatable() const override { return (flags & CLAP_PARAM_IS_AUTOMATABLE) != 0; }
+    kf::String getName (int maximumStringLength) const override { return own (name.substring (0, maximumStringLength)); }
+    kf::String getText (float v, int) const override;
+    float getValueForText (const kf::String&) const override;
     bool isDiscrete() const override { return (flags & CLAP_PARAM_IS_STEPPED) != 0; }
     bool isBoolean() const override { return isDiscrete() && max - min == 1.0; }
     int getNumSteps() const override
     {
-        return isDiscrete() ? jmax (2, (int) (max - min) + 1) : AudioProcessor::getDefaultNumParameterSteps();
+        return isDiscrete() ? jmax (2, (int) (max - min) + 1) : defaultNumSteps();
     }
-    String getParameterID() const override { return String ((int64) id); }
+    std::vector<kf::String> getAllValueStrings() const override { return {}; }   // as JUCE's hosted parameter gives
+    static kf::audio::ParameterAttributes attributesOf (const clap_param_info_t& info)
+    {
+        kf::audio::ParameterAttributes a;
+        a.automatable = (info.flags & CLAP_PARAM_IS_AUTOMATABLE) != 0;
+        return a;
+    }
 
     float toNormal (double plain) const { return max > min ? (float) jlimit (0.0, 1.0, (plain - min) / (max - min)) : 0.0f; }
     double toPlain (float n) const { return min + (double) n * (max - min); }
@@ -189,16 +197,18 @@ public:
     uint32_t flags;
     std::atomic<float> normalised { 0.0f };
     std::atomic<bool> changedByPlugin { false };
-    std::atomic<int> gesture { 0 };   // 1 began, 2 ended, from the plug-in
+    std::atomic<int> gesture { 0 };   // from the plug-in: 1 began, 2 ended, both kept when one block has both
 };
 
 //==============================================================================
-class ClapInstance : public AudioPluginInstance, private kf::Timer
+// A CLAP as Kalibre's own plug-in (0199 layer 4): held for JUCE's graph by OwnProcessor.
+class ClapInstance : public kf::plugins::Plugin, private kf::Timer
 {
 public:
     ClapInstance (std::shared_ptr<Library> library, const clap_plugin_descriptor_t* d, const PluginDescription& desc)
-        : AudioPluginInstance (busesFor (desc)), lib (std::move (library)), description (desc)
+        : lib (std::move (library)), description (desc)
     {
+        busLayout = busesFor (desc);
         host.clap_version = CLAP_VERSION;
         host.host_data = this;
         host.name = "Kalibre";
@@ -242,7 +252,7 @@ public:
             if (audioPorts->get (plugin, 1, true, &info) && info.channel_count > 0)
             {
                 sidechainPortChannels = (int) jmin (2u, info.channel_count);
-                addBus (true);
+                busLayout.moreInputs.push_back ({ "Sidechain", sidechainPortChannels, false });
             }
         }
 
@@ -253,6 +263,12 @@ public:
                 prefersClapNotes = (info.preferred_dialect == CLAP_NOTE_DIALECT_CLAP);
         }
 
+        // Its buses as they are at first: the main ones on, the sidechain off.
+        std::vector<int> in, out;
+        if (busLayout.inputs > 0) in.push_back (busLayout.inputs);
+        for (size_t i = 0; i < busLayout.moreInputs.size(); ++i) in.push_back (0);
+        if (busLayout.outputs > 0) out.push_back (busLayout.outputs);
+        setBuses (std::move (in), std::move (out));
         buildParameters();
         startTimerHz (30);
     }
@@ -272,19 +288,23 @@ public:
 
     bool valid() const { return plugin != nullptr; }
 
-    static BusesProperties busesFor (const PluginDescription& d)
+    static Layout busesFor (const PluginDescription& d)
     {
-        BusesProperties b;
-        if (d.numInputChannels > 0) b = b.withInput ("Input", AudioChannelSet::stereo(), true);
-        if (d.numOutputChannels > 0) b = b.withOutput ("Output", AudioChannelSet::stereo(), true);
-        return b;
+        Layout l;
+        l.inputs = d.numInputChannels > 0 ? 2 : 0;
+        l.outputs = d.numOutputChannels > 0 ? 2 : 0;
+        l.inputName = "Input";
+        l.outputName = "Output";
+        return l;
     }
+    Layout layout() const override { return busLayout; }
+    int totalChannels (bool in) const noexcept { int n = 0; for (auto c : in ? inputBuses() : outputBuses()) n += c; return n; }
 
     static ClapInstance* self (const clap_host_t* h) { return static_cast<ClapInstance*> (h->host_data); }
 
     //==========================================================================
-    const String getName() const override { return description.name; }
-    void fillInPluginDescription (PluginDescription& d) const override { d = description; }
+    kf::String getName() const override { return own (description.name); }
+    kf::plugins::Description describePlugin() const override { return own (description); }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return description.category == "Note Effect"; }
     bool isMidiEffect() const override { return description.category == "Note Effect"; }
@@ -292,12 +312,7 @@ public:
     {
         return (tail && plugin && active) ? (double) tail->get (plugin) / jmax (1.0, getSampleRate()) : 0.0;
     }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const String&) override {}
-    bool hasEditor() const override
+    bool hasWindow() const override
     {
         if (! gui || ! plugin) return false;
        #if JUCE_MAC
@@ -308,29 +323,19 @@ public:
         return false;
        #endif
     }
-    AudioProcessorEditor* createEditor() override;
+    // Whoever holds it for JUCE's graph (its window is that one's editor), set when it's made.
+    juce::AudioProcessor* holder = nullptr;
 
-    bool canAddBus (bool isInput) const override { return isInput && getBusCount (true) == 1 && sidechainPortChannels > 0; }
-
-    bool canApplyBusCountChange (bool isInput, bool adding, BusProperties& props) override
+    // Stereo in and out, the sidechain its own port's channels; any of them off.
+    bool supportsBuses (const std::vector<int>& in, const std::vector<int>& out) const override
     {
-        if (! adding || ! canAddBus (isInput)) return false;
-        props.busName = "Sidechain";
-        props.defaultLayout = sidechainPortChannels == 1 ? AudioChannelSet::mono() : AudioChannelSet::stereo();
-        props.isActivatedByDefault = false;
-        return true;
-    }
-
-    bool isBusesLayoutSupported (const BusesLayout& l) const override
-    {
-        for (int i = 0; i < l.inputBuses.size(); ++i)
+        for (size_t i = 0; i < in.size(); ++i)
         {
-            const auto& set = l.inputBuses.getReference (i);
-            if (set.isDisabled()) continue;
-            if (i == 1) { if (set.size() != sidechainPortChannels) return false; continue; }
-            if (set != AudioChannelSet::stereo()) return false;
+            if (in[i] == 0) continue;
+            if (i == 1) { if (in[i] != sidechainPortChannels) return false; continue; }
+            if (in[i] != 2) return false;
         }
-        for (auto& set : l.outputBuses) if (! set.isDisabled() && set != AudioChannelSet::stereo()) return false;
+        for (auto n : out) if (n != 0 && n != 2) return false;
         return true;
     }
 
@@ -341,6 +346,7 @@ public:
         if (active) { stopProcessing(); plugin->deactivate (plugin); active = false; }
         lastRate = sampleRate;
         lastBlock = blockSize;
+        setRateAndBlockSize (sampleRate, blockSize);
         active = plugin->activate (plugin, sampleRate, 1, (uint32_t) jmax (1, blockSize));
         scratchIn.setSize (2, jmax (1, blockSize));
         scratchSide.setSize (2, jmax (1, blockSize));
@@ -372,7 +378,7 @@ public:
         paramFifo.finishedWrite (n1 + n2);
     }
 
-    void processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi) override
+    void processBlock (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi) override
     {
         onAudioThread = true;
         const int frames = buffer.getNumSamples();
@@ -410,7 +416,7 @@ public:
 
         for (const auto m : midi)
         {
-            const auto msg = m.getMessage();
+            const MidiMessage msg (m.data, m.numBytes, m.samplePosition);
             const auto time = (uint32_t) jlimit (0, frames - 1, m.samplePosition);
             if (prefersClapNotes && (msg.isNoteOn() || msg.isNoteOff()))
             {
@@ -436,9 +442,9 @@ public:
         inEvents.sortByTime();
 
         // Audio: the input is copied, since a plug-in may not expect to work in place.
-        const int inChannels = getTotalNumInputChannels(), outChannels = getTotalNumOutputChannels();
+        const int inChannels = totalChannels (true), outChannels = totalChannels (false);
         for (int c = 0; c < 2; ++c)
-            scratchIn.copyFrom (c, 0, buffer, jmin (c, jmax (0, buffer.getNumChannels() - 1)), 0, frames);
+            scratchIn.copyFrom (c, 0, buffer.getReadPointer (jmin (c, jmax (0, buffer.getNumChannels() - 1))), frames);
         float* inPtrs[2] { scratchIn.getWritePointer (0), scratchIn.getWritePointer (1) };
         float* outPtrs[2] { scratchOut.getWritePointer (0), scratchOut.getWritePointer (1) };
         clap_audio_buffer_t ins[2] {}, out {};
@@ -448,11 +454,11 @@ public:
         // The sidechain, when it's switched on: the buffer's channels after the main input's.
         float* sidePtrs[2] { scratchSide.getWritePointer (0), scratchSide.getWritePointer (1) };
         bool side = false;
-        if (getBusCount (true) > 1 && getBus (true, 1)->isEnabled())
+        if (busChannels (true, 1) > 0)
         {
-            const int first = getChannelIndexInProcessBlockBuffer (true, 1, 0);
+            const int first = busChannel (true, 1);
             for (int c = 0; c < sidechainPortChannels; ++c)
-                if (first + c < buffer.getNumChannels()) scratchSide.copyFrom (c, 0, buffer, first + c, 0, frames);
+                if (first + c < buffer.getNumChannels()) scratchSide.copyFrom (c, 0, buffer.getReadPointer (first + c), frames);
             ins[1].data32 = sidePtrs;
             ins[1].channel_count = (uint32_t) sidechainPortChannels;
             side = true;
@@ -481,7 +487,7 @@ public:
             buffer.clear();
         else if (outChannels > 0)
             for (int c = 0; c < buffer.getNumChannels(); ++c)
-                buffer.copyFrom (c, 0, scratchOut, jmin (c, 1), 0, frames);
+                buffer.copyFrom (c, 0, scratchOut.getReadPointer (jmin (c, 1)), frames);
 
         midi.clear();
         for (uint32_t i = 0; i < outEvents.size(); ++i)
@@ -489,7 +495,7 @@ public:
         onAudioThread = false;
     }
 
-    void handleOutput (const clap_event_header_t* h, MidiBuffer& midi)
+    void handleOutput (const clap_event_header_t* h, kf::midi::Buffer& midi)
     {
         if (h->space_id != CLAP_CORE_EVENT_SPACE_ID) return;
         switch (h->type)
@@ -499,9 +505,9 @@ public:
             {
                 auto* e = reinterpret_cast<const clap_event_note_t*> (h);
                 const int ch = jlimit (1, 16, e->channel + 1);
-                midi.addEvent (h->type == CLAP_EVENT_NOTE_ON ? MidiMessage::noteOn (ch, e->key, (float) e->velocity)
-                                                             : MidiMessage::noteOff (ch, e->key, (float) e->velocity),
-                               (int) h->time);
+                const auto msg = h->type == CLAP_EVENT_NOTE_ON ? MidiMessage::noteOn (ch, e->key, (float) e->velocity)
+                                                               : MidiMessage::noteOff (ch, e->key, (float) e->velocity);
+                midi.addEvent (msg.getRawData(), msg.getRawDataSize(), (int) h->time);
                 break;
             }
             case CLAP_EVENT_MIDI:
@@ -525,7 +531,7 @@ public:
             {
                 auto* e = reinterpret_cast<const clap_event_param_gesture_t*> (h);
                 if (auto* prm = parameterFor (e->param_id))
-                    prm->gesture = h->type == CLAP_EVENT_PARAM_GESTURE_BEGIN ? 1 : 2;
+                    prm->gesture.fetch_or (h->type == CLAP_EVENT_PARAM_GESTURE_BEGIN ? 1 : 2);
                 break;
             }
             default: break;
@@ -539,34 +545,34 @@ public:
         if (! head) return;
         const auto pos = head->getPosition();
         if (! pos) return;
-        if (auto bpm = pos->getBpm()) { t.flags |= CLAP_TRANSPORT_HAS_TEMPO; t.tempo = *bpm; }
-        if (auto ppq = pos->getPpqPosition())
+        if (pos->bpm) { t.flags |= CLAP_TRANSPORT_HAS_TEMPO; t.tempo = *pos->bpm; }
+        if (pos->ppq)
         {
             t.flags |= CLAP_TRANSPORT_HAS_BEATS_TIMELINE;
-            t.song_pos_beats = (clap_beattime) std::llround (*ppq * (double) CLAP_BEATTIME_FACTOR);
-            if (auto bar = pos->getPpqPositionOfLastBarStart()) t.bar_start = (clap_beattime) std::llround (*bar * (double) CLAP_BEATTIME_FACTOR);
-            if (auto bars = pos->getBarCount()) t.bar_number = (int32_t) *bars;
+            t.song_pos_beats = (clap_beattime) std::llround (*pos->ppq * (double) CLAP_BEATTIME_FACTOR);
+            if (pos->barStartPpq) t.bar_start = (clap_beattime) std::llround (*pos->barStartPpq * (double) CLAP_BEATTIME_FACTOR);
+            if (pos->barCount) t.bar_number = (int32_t) *pos->barCount;
         }
-        if (auto secs = pos->getTimeInSeconds())
+        if (pos->seconds)
         {
             t.flags |= CLAP_TRANSPORT_HAS_SECONDS_TIMELINE;
-            t.song_pos_seconds = (clap_sectime) std::llround (*secs * (double) CLAP_SECTIME_FACTOR);
+            t.song_pos_seconds = (clap_sectime) std::llround (*pos->seconds * (double) CLAP_SECTIME_FACTOR);
         }
-        if (auto sig = pos->getTimeSignature())
+        if (pos->metre)
         {
             t.flags |= CLAP_TRANSPORT_HAS_TIME_SIGNATURE;
-            t.tsig_num = (uint16_t) sig->numerator;
-            t.tsig_denom = (uint16_t) sig->denominator;
+            t.tsig_num = (uint16_t) pos->metre->numerator;
+            t.tsig_denom = (uint16_t) pos->metre->denominator;
         }
-        if (pos->getIsPlaying()) t.flags |= CLAP_TRANSPORT_IS_PLAYING;
-        if (pos->getIsRecording()) t.flags |= CLAP_TRANSPORT_IS_RECORDING;
-        if (pos->getIsLooping())
+        if (pos->playing) t.flags |= CLAP_TRANSPORT_IS_PLAYING;
+        if (pos->recording) t.flags |= CLAP_TRANSPORT_IS_RECORDING;
+        if (pos->looping)
         {
             t.flags |= CLAP_TRANSPORT_IS_LOOP_ACTIVE;
-            if (auto loop = pos->getLoopPoints())
+            if (pos->loop)
             {
-                t.loop_start_beats = (clap_beattime) std::llround (loop->ppqStart * (double) CLAP_BEATTIME_FACTOR);
-                t.loop_end_beats = (clap_beattime) std::llround (loop->ppqEnd * (double) CLAP_BEATTIME_FACTOR);
+                t.loop_start_beats = (clap_beattime) std::llround (pos->loop->ppqStart * (double) CLAP_BEATTIME_FACTOR);
+                t.loop_end_beats = (clap_beattime) std::llround (pos->loop->ppqEnd * (double) CLAP_BEATTIME_FACTOR);
             }
         }
     }
@@ -574,9 +580,10 @@ public:
     //==========================================================================
     struct Stream { MemoryBlock* block; size_t read = 0; };
 
-    void getStateInformation (MemoryBlock& out) override
+    std::vector<std::uint8_t> getState() const override
     {
-        if (! state || ! plugin) return;
+        MemoryBlock out;
+        if (! state || ! plugin) return {};
         Stream s { &out };
         clap_ostream_t os { &s, [] (const clap_ostream_t* st, const void* data, uint64_t size) -> int64_t
         {
@@ -584,12 +591,14 @@ public:
             return (int64_t) size;
         } };
         state->save (plugin, &os);
+        const auto* bytes = static_cast<const std::uint8_t*> (out.getData());
+        return { bytes, bytes + out.getSize() };
     }
 
-    void setStateInformation (const void* data, int size) override
+    void setState (const std::uint8_t* data, std::size_t size) override
     {
         if (! state || ! plugin) return;
-        MemoryBlock block (data, (size_t) size);
+        MemoryBlock block (data, size);
         Stream s { &block };
         clap_istream_t is { &s, [] (const clap_istream_t* st, void* buffer, uint64_t size) -> int64_t
         {
@@ -608,9 +617,8 @@ public:
     void buildParameters()
     {
         if (! params) return;
-        Array<AudioProcessorParameter*> none;
         const auto count = params->count (plugin);
-        auto tree = std::make_unique<AudioProcessorParameterGroup>();
+        kf::plugins::ParameterGroup tree;
         for (uint32_t i = 0; i < count; ++i)
         {
             clap_param_info_t info {};
@@ -620,9 +628,9 @@ public:
             params->get_value (plugin, info.id, &v);
             auto p = std::make_unique<ClapParameter> (*this, info, v);
             byId[info.id] = p.get();
-            tree->addChild (std::move (p));
+            tree.add (std::move (p));
         }
-        setHostedParameterTree (std::move (*tree));
+        setParameterTree (std::move (tree));
     }
 
     ClapParameter* parameterFor (clap_id id)
@@ -665,9 +673,9 @@ public:
         for (auto& [id, p] : byId)
         {
             const auto g = p->gesture.exchange (0);
-            if (g == 1) p->beginChangeGesture();
+            if ((g & 1) != 0) p->beginChangeGesture();
             if (p->changedByPlugin.exchange (false)) p->sendValueChangedMessageToListeners (p->normalised.load());
-            if (g == 2) p->endChangeGesture();
+            if ((g & 2) != 0) p->endChangeGesture();
         }
         // While stopped and not processing, parameters still need flushing.
         if (params && plugin && ! processing.load() && paramFifo.getNumReady() > 0)
@@ -713,7 +721,7 @@ public:
         {
             kf::messages::post ([w = WeakReference<ClapInstance> (self (h))]
             {
-                if (auto* i = w.get()) i->updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+                if (auto* i = w.get()) i->tellStateChanged (Changed::settings);
             });
         } };
         static const clap_host_gui_t hostGui {
@@ -751,13 +759,11 @@ public:
         kf::messages::post ([w = WeakReference<ClapInstance> (this)]
         {
             auto* i = w.get();
-            if (! i || ! i->plugin || ! i->active) return;
-            const auto before = i->getLatencySamples();
-            i->suspendProcessing (true);
+            if (! i || ! i->plugin || ! i->active || i->holder == nullptr) return;
+            // Its holder told of a new latency (the graph's delays follow) by setLatencySamples.
+            i->holder->suspendProcessing (true);
             i->prepareToPlay (i->lastRate, i->lastBlock);
-            i->suspendProcessing (false);
-            if (i->getLatencySamples() != before)
-                i->updateHostDisplay (ChangeDetails().withLatencyChanged (true));
+            i->holder->suspendProcessing (false);
         });
     }
 
@@ -810,6 +816,7 @@ public:
     uint64_t steadyTime = 0;
 
     AudioBuffer<float> scratchIn, scratchOut, scratchSide;
+    Layout busLayout;
     const clap_plugin_audio_ports_t* audioPorts = nullptr;
     int sidechainPortChannels = 0;   // the second input port's channels, 0 for none
     EventList inEvents, outEvents;
@@ -829,7 +836,8 @@ public:
 
 //==============================================================================
 ClapParameter::ClapParameter (ClapInstance& o, const clap_param_info_t& info, double value)
-    : owner (o), id (info.id), cookie (info.cookie), name (String::fromUTF8 (info.name)),
+    : PluginParameter (kf::String (String ((int64) info.id).toStdString()), 0, kf::String (String::fromUTF8 (info.name).toStdString()), attributesOf (info)),
+      owner (o), id (info.id), cookie (info.cookie), name (String::fromUTF8 (info.name)),
       min (info.min_value), max (info.max_value), defaultValue (info.default_value), flags (info.flags)
 {
     normalised = toNormal (value);
@@ -841,15 +849,16 @@ void ClapParameter::setValue (float v)
     owner.queueParameter (id, toPlain (normalised));
 }
 
-String ClapParameter::getText (float v, int) const { return owner.valueToText (id, toPlain (v)); }
-float ClapParameter::getValueForText (const String& t) const { return toNormal (owner.textToValue (id, t, toPlain (normalised))); }
+kf::String ClapParameter::getText (float v, int) const { return own (owner.valueToText (id, toPlain (v))); }
+float ClapParameter::getValueForText (const kf::String& t) const { return toNormal (owner.textToValue (id, kal::toJuce (t), toPlain (normalised))); }
 
 //==============================================================================
 // The plug-in's own window, inside the lower zone.
 class ClapEditor : public AudioProcessorEditor
 {
 public:
-    explicit ClapEditor (ClapInstance& i) : AudioProcessorEditor (i), owner (i), native (makeNativeHost())
+    // Its holder's editor (the processor JUCE's graph knows).
+    ClapEditor (juce::AudioProcessor& heldBy, ClapInstance& i) : AudioProcessorEditor (heldBy), owner (i), native (makeNativeHost())
     {
         addAndMakeVisible (native->component());
         created = owner.gui->create (owner.plugin, native->api(), false);
@@ -933,11 +942,12 @@ public:
     bool created = false, attached = false, resizable = false, inResize = false;
 };
 
-AudioProcessorEditor* ClapInstance::createEditor()
+// Its window, made for whoever holds it (registered with OwnProcessor when it's made).
+AudioProcessorEditor* makeWindow (OwnProcessor& holder, ClapInstance& instance)
 {
-    if (! hasEditor()) return nullptr;
-    auto* e = new ClapEditor (*this);
-    editorWindow = e;
+    if (! instance.hasWindow()) return nullptr;
+    auto* e = new ClapEditor (holder, instance);
+    instance.editorWindow = e;
     return e;
 }
 
@@ -952,7 +962,11 @@ bool ClapInstance::requestResize (uint32_t w, uint32_t h)
 
 void ClapInstance::editorClosing()
 {
-    if (auto* e = editorWindow.getComponent()) { editorBeingDeleted (e); delete e; }   // told first (decision 0056)
+    if (auto* e = editorWindow.getComponent())   // told first (decision 0056)
+    {
+        if (holder != nullptr) holder->editorBeingDeleted (e);
+        delete e;
+    }
 }
 
 } // namespace
@@ -1079,8 +1093,14 @@ void ClapPluginFormat::createPluginInstance (const PluginDescription& desc, doub
             callback (nullptr, "The CLAP plug-in didn't start.");
             return;
         }
-        instance->setRateAndBufferSizeDetails (sampleRate, blockSize);
-        callback (std::move (instance), {});
+        static const bool registered = [] { OwnProcessor::setPanel<ClapInstance> (makeWindow); return true; }();
+        (void) registered;
+        auto* made = instance.get();
+        auto held = std::make_unique<OwnProcessor> (std::move (instance));
+        made->holder = held.get();
+        held->setRateAndBufferSizeDetails (sampleRate, blockSize);
+        made->setRateAndBlockSize (sampleRate, blockSize);
+        callback (std::move (held), {});
         return;
     }
     callback (nullptr, "That plug-in isn't in its file any more.");
