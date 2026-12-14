@@ -5,12 +5,17 @@
 # Build 372", with all three attached (tags starting "v", from before 0151,
 # still do). Each build is numbered by this run's number, or a release by
 # its tag's (decision 0151).
+#
+# One run per change (the musician's choice, 14 December): a push builds
+# here only on main and for tags; the working branch is built by its pull
+# request's run. Commits in the middle of a stage's layer say [skip ci], so
+# CI runs when a layer is finished (or by hand, from the Actions tab).
 
 name: Build
 
 on:
   push:
-    branches: ["**"]
+    branches: ["main"]
     tags: ["v*", "build-*"]
   pull_request:
   workflow_dispatch:
