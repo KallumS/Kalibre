@@ -12,18 +12,12 @@ namespace kal
 using namespace juce;
 
 //==============================================================================
-// Eight channels, for up to 7.1 (decision 0040); a stereo mix uses the first two.
-Fader::Fader()
-    : AudioProcessor (BusesProperties().withInput ("In", AudioChannelSet::discreteChannels (8)).withOutput ("Out", AudioChannelSet::discreteChannels (8)))
-{
-}
-
-void Fader::processBlock (AudioBuffer<float>& b, MidiBuffer& m)
+void Fader::processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m)
 {
     // What comes out goes to the analysers too, once the block is done.
     struct Tap
     {
-        Fader& f; AudioBuffer<float>& b;
+        Fader& f; kf::audio::Buffer<float>& b;
         ~Tap()
         {
             if (! f.tap.load() || b.getNumChannels() < 2) return;
@@ -43,12 +37,12 @@ void Fader::processBlock (AudioBuffer<float>& b, MidiBuffer& m)
     const float autoVol = automatedVolume.load();
     const float autoPan = automatedPan.load();
     const float db = std::isnan (autoVol) ? volumeDb.load() : autoVol;
-    const float p = jlimit (-1.0f, 1.0f, std::isnan (autoPan) ? pan.load() : autoPan);
+    const float p = std::clamp (std::isnan (autoPan) ? pan.load() : autoPan, -1.0f, 1.0f);
     const auto fmt = (SurroundFormat) format.load();
     const bool stereo = ! (fmt != SurroundFormat::Stereo && b.getNumChannels() >= surround::channels (fmt));
     // A mute lane drawn sample by sample (0089): the fader's own level, cut on the very sample.
     const bool mutePerSample = muteCurveSamples.exchange (0) == n && stereo && automatedMute.load() >= 0;
-    float gain = audible && (mutePerSample || automatedMute.load() != 1) ? Decibels::decibelsToGain (db, -100.0f) : 0.0f;
+    float gain = audible && (mutePerSample || automatedMute.load() != 1) ? kf::audio::decibelsToGain (db, -100.0f) : 0.0f;
     if (phaseInvert) gain = -gain;
     lastGain = gain;
     if (fresh || snap.exchange (false))
@@ -79,15 +73,15 @@ void Fader::processBlock (AudioBuffer<float>& b, MidiBuffer& m)
                 const float m = (b.getSample (0, i) + b.getSample (1, i)) * 0.5f * g;
                 for (int ch = 0; ch < chans; ++ch) b.getWritePointer (ch)[i] = m * speaker[(size_t) ch].getNextValue();
             }
-            pk[0] = jmax (pk[0], std::abs (b.getSample (0, i)));
-            pk[1] = jmax (pk[1], std::abs (b.getSample (1, i)));
+            pk[0] = std::max (pk[0], std::abs (b.getSample (0, i)));
+            pk[1] = std::max (pk[1], std::abs (b.getSample (1, i)));
         }
         for (int ch = chans; ch < b.getNumChannels(); ++ch) b.clear (ch, 0, n);
         float old = peakL.load();
         while (pk[0] > old && ! peakL.compare_exchange_weak (old, pk[0])) {}
         old = peakR.load();
         while (pk[1] > old && ! peakR.compare_exchange_weak (old, pk[1])) {}
-        level = jmax (pk[0], pk[1]);
+        level = std::max (pk[0], pk[1]);
         if (measureLoudness.load())
         {
             if (resetLoudness.exchange (false)) loudnessMeter.reset();
@@ -116,7 +110,7 @@ void Fader::processBlock (AudioBuffer<float>& b, MidiBuffer& m)
     {
         float a = l[i], c = r[i];
         if (mono) a = c = (a + c) * 0.5f;
-        float g = perSample ? sign * Decibels::decibelsToGain (volumeCurve[(size_t) i], -100.0f) : smoothedGain.getNextValue();
+        float g = perSample ? sign * kf::audio::decibelsToGain (volumeCurve[(size_t) i], -100.0f) : smoothedGain.getNextValue();
         if (mutePerSample && muteCurve[(size_t) i] != 0) g = 0.0f;
         if (panPerSample)
         {
@@ -129,8 +123,8 @@ void Fader::processBlock (AudioBuffer<float>& b, MidiBuffer& m)
             l[i] = a * g * smoothedL.getNextValue();
             r[i] = c * g * smoothedR.getNextValue();
         }
-        pl = jmax (pl, std::abs (l[i]));
-        pr = jmax (pr, std::abs (r[i]));
+        pl = std::max (pl, std::abs (l[i]));
+        pr = std::max (pr, std::abs (r[i]));
     }
     if (panPerSample)
     {
@@ -140,7 +134,7 @@ void Fader::processBlock (AudioBuffer<float>& b, MidiBuffer& m)
     }
     if (perSample)
     {
-        const float end = sign * Decibels::decibelsToGain (volumeCurve[(size_t) n - 1], -100.0f);
+        const float end = sign * kf::audio::decibelsToGain (volumeCurve[(size_t) n - 1], -100.0f);
         smoothedGain.setCurrentAndTargetValue (end);
         lastGain = end;
     }
@@ -150,13 +144,13 @@ void Fader::processBlock (AudioBuffer<float>& b, MidiBuffer& m)
     while (pl > old && ! peakL.compare_exchange_weak (old, pl)) {}
     old = peakR.load();
     while (pr > old && ! peakR.compare_exchange_weak (old, pr)) {}
-    level = jmax (pl, pr);
+    level = std::max (pl, pr);
     // RMS over about 300 ms: a block's mean square into a running average.
     if (n > 0)
     {
         double sl = 0, sr = 0;
         for (int i = 0; i < n; ++i) { sl += (double) l[i] * l[i]; sr += (double) r[i] * r[i]; }
-        const double k = 1.0 - std::exp (-(double) n / (getSampleRate() > 0 ? getSampleRate() * 0.3 : 14400.0));
+        const double k = 1.0 - std::exp (-(double) n / (sampleRate > 0 ? sampleRate * 0.3 : 14400.0));
         meanL += (sl / n - meanL) * k;
         meanR += (sr / n - meanR) * k;
         rmsL = (float) std::sqrt (meanL);
@@ -755,7 +749,7 @@ bool TrackSource::glide (TimedPlugin* host, juce::AudioProcessorParameter& p, fl
 }
 
 //==============================================================================
-void Metronome::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
+void Metronome::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
     midi.clear();
     audio.clear();
@@ -768,7 +762,7 @@ void Metronome::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
 
     const int n = audio.getNumSamples();
     const double rate = clock.rate;
-    const float gain = Decibels::decibelsToGain ((float) s->m.volumeDb);
+    const float gain = kf::audio::decibelsToGain ((float) s->m.volumeDb);
     for (int i = 0; i < n; ++i)
     {
         // A click starts on every beat (or subdivision) crossed in this sample.
@@ -776,7 +770,7 @@ void Metronome::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
             const double t0 = clock.secondsAt (i), t1 = clock.secondsAt (i + 1);
             const double q0 = s->tempo.ticksAt (t0), q1 = s->tempo.ticksAt (t1);
             const auto& meter = s->tempo.meterAt ((Tick) q0);
-            const Tick step = meter.beatTicks() / jmax (1, s->m.subdivision);
+            const Tick step = meter.beatTicks() / std::max (1, s->m.subdivision);
             const Tick barStart = s->tempo.barStart (s->tempo.barAt ((Tick) q1));
             const Tick nextClick = (Tick) std::ceil ((q0 - (double) barStart) / (double) step) * step + barStart;
             if ((double) nextClick >= q0 && (double) nextClick < q1)
@@ -791,7 +785,7 @@ void Metronome::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
             const double f = accent ? 1760.0 : 1320.0;
             const auto env = (float) clickLeft / (float) (rate * 0.03);
             const auto v = gain * env * env * (float) std::sin (phase);
-            phase += MathConstants<double>::twoPi * f / rate;
+            phase += static_cast<double> (2 * 3.141592653589793238L) * f / rate;   // JUCE's twoPi
             audio.setSample (0, i, v);
             audio.setSample (1, i, v);
             --clickLeft;

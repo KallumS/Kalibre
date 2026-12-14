@@ -5,9 +5,10 @@ of the music (its channels, getting ready, playing a block, how late it is),
 Kalibre's own instead of JUCE's `AudioProcessor`.
 
 **Status:** Kalibre's own, no JUCE (stage 6, decision 0199, layer 3). In use:
-an FX track's gate and blend and a switched-off plug-in's stand-in delay are
-Kalibre's own processors, held for JUCE's graph by `kal::OwnProcessor`; the
-other devices are still JUCE's, and move one at a time.
+every track's fader, every send's level, the metronome, an FX track's gate
+and blend and a switched-off plug-in's stand-in delay are Kalibre's own
+processors, held for JUCE's graph by `kal::OwnProcessor`; the track's
+source and the devices are still JUCE's, and move one at a time.
 **Code:** `Source/Framework/Processor.h`, `Source/Engine/OwnProcessor.h` ·
 **Tests:** `Tests/App/TestJuceGone.cpp` ("stage 6 (0199, layer 3)"), and
 every sound test of the devices moved ("fx tracks: ", 0086's, the
@@ -83,6 +84,7 @@ It writes nothing to the log.
 | The very samples and MIDI bytes handed over and back, the cleared mark carried, latency told, state kept | app test "stage 6 (0199, layer 3): a processor of Kalibre's own, held for JUCE's graph…" | passes | passes |
 | An FX track's gate and blend play as before | "fx tracks: " (3), the cancellation tests | passes | passes |
 | A switched-off plug-in's delay keeps tracks in line | "a switched-off (unloaded) plug-in still delays…" (0086) | passes | passes |
+| The fader, sends and metronome sound as before: levels, pan, mute and send lanes sample by sample, surround, meters, loudness, clicks | "neutral: ", "sample accurate: ", "mute", "surround", "loudness", "metronome", "count-in", every send test, the whole safe list | passes | passes |
 
 ## Measures
 
@@ -94,3 +96,7 @@ None yet: KalibreBench's graph measures once more devices have moved.
   the FX track's gate and blend and the switched-off plug-in's delay moved
   to it. Test first: "stage 6 (0199, layer 3): an FX track's gate and blend
   and a switched-off plug-in's delay are processors of Kalibre's own…".
+- 14 December 2026: the fader, the sends' level and the metronome moved
+  to it, on Kalibre's own decibels and smoothing (`Gain.h`, gain.md).
+  Test first: "stage 6 (0199, layer 3): a track's fader, a send's level
+  and the metronome are processors of Kalibre's own…".

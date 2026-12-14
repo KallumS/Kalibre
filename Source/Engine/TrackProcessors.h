@@ -29,6 +29,7 @@
 #include "FxTracks.h"
 #include "TimedPlugin.h"
 #include "OwnProcessor.h"
+#include "Gain.h"
 
 #include <array>
 #include "Warp.h"
@@ -72,10 +73,12 @@ struct Shared
 };
 
 //==============================================================================
-class Fader : public juce::AudioProcessor
+// Eight channels, for up to 7.1 (decision 0040); a stereo mix uses the first two.
+// Kalibre's own processor (stage 6, 0199 layer 3), held for JUCE's graph by OwnProcessor.
+class Fader : public kf::audio::Processor
 {
 public:
-    Fader();
+    Layout layout() const override { return { 8, 8 }; }
 
     std::atomic<float> volumeDb { 0 }, pan { 0 };
     std::atomic<float> automatedVolume { std::numeric_limits<float>::quiet_NaN() };
@@ -129,39 +132,28 @@ public:
     std::atomic<bool> measureLoudness { false }, resetLoudness { false };
     loudness::Meter loudnessMeter;
 
-    const juce::String getName() const override { return "Fader"; }
+    kf::String getName() const override { return "Fader"; }
     void prepareToPlay (double rate, int block) override
     {
+        sampleRate = rate;
         volumeCurveSamples = 0;
         fresh = true;
-        volumeCurve.assign ((size_t) juce::jmax (block, 8192), 0.0f);
-        panCurve.assign ((size_t) juce::jmax (block, 8192), 0.0f);
+        volumeCurve.assign ((size_t) std::max (block, 8192), 0.0f);
+        panCurve.assign ((size_t) std::max (block, 8192), 0.0f);
         panCurveSamples = 0;
-        muteCurve.assign ((size_t) juce::jmax (block, 8192), 0);
+        muteCurve.assign ((size_t) std::max (block, 8192), 0);
         muteCurveSamples = 0;
         smoothedGain.reset (rate, 0.02);
         for (auto& sp : speaker) sp.reset (rate, 0.02);
         loudnessMeter.prepare (rate);
     }
-    void releaseResources() override {}
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
-    double getTailLengthSeconds() const override { return 0; }
-    bool acceptsMidi() const override { return false; }
-    bool producesMidi() const override { return false; }
-    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
-    bool hasEditor() const override { return false; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
 
 private:
-    juce::SmoothedValue<float> smoothedGain { 1.0f }, smoothedL { 1.0f }, smoothedR { 1.0f };
+    kf::audio::Smoothed<float> smoothedGain { 1.0f }, smoothedL { 1.0f }, smoothedR { 1.0f };
     double meanL = 0, meanR = 0;   // mean squares, smoothed
-    std::array<juce::SmoothedValue<float>, 8> speaker;
+    double sampleRate = 0;
+    std::array<kf::audio::Smoothed<float>, 8> speaker;
     std::atomic<float> lastGain { 1.0f };
     bool fresh = true;   // the first block after preparing starts at the level set, not a fade to it
 };
@@ -269,11 +261,9 @@ private:
 };
 
 //==============================================================================
-class SendGain : public juce::AudioProcessor
+class SendGain : public kf::audio::Processor
 {
 public:
-    SendGain() : AudioProcessor (BusesProperties().withInput ("In", juce::AudioChannelSet::stereo())
-                                                  .withOutput ("Out", juce::AudioChannelSet::stereo())) {}
     std::atomic<float> gainDb { -6 };
     std::atomic<float> automatedDb { std::numeric_limits<float>::quiet_NaN() };   // from a send lane
     std::atomic<int> automationDelay { 0 };    // as the fader's (0096)
@@ -283,15 +273,14 @@ public:
     std::vector<float> curve;                  // its lane, dB at every sample of the block (0089)
     std::atomic<int> curveSamples { 0 };
 
-    const juce::String getName() const override { return "Send"; }
+    kf::String getName() const override { return "Send"; }
     void prepareToPlay (double, int block) override
     {
         last = std::numeric_limits<float>::quiet_NaN();
-        curve.assign ((size_t) juce::jmax (block, 8192), 0.0f);
+        curve.assign ((size_t) std::max (block, 8192), 0.0f);
         curveSamples = 0;
     }
-    void releaseResources() override {}
-    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override
     {
         m.clear();
         const float autoDb = automatedDb.load();
@@ -304,31 +293,19 @@ public:
             // Its lane, sample by sample (0089).
             for (int i = 0; i < n; ++i)
             {
-                const float gi = on ? juce::Decibels::decibelsToGain (curve[(size_t) i], -100.0f) * followed : 0.0f;
+                const float gi = on ? kf::audio::decibelsToGain (curve[(size_t) i], -100.0f) * followed : 0.0f;
                 for (int ch = 0; ch < b.getNumChannels(); ++ch) b.getWritePointer (ch)[i] *= gi;
             }
-            last = on ? juce::Decibels::decibelsToGain (curve[(size_t) n - 1], -100.0f) * followed : 0.0f;
+            last = on ? kf::audio::decibelsToGain (curve[(size_t) n - 1], -100.0f) * followed : 0.0f;
             return;
         }
-        float g = on ? juce::Decibels::decibelsToGain (db, -100.0f) : 0.0f;
+        float g = on ? kf::audio::decibelsToGain (db, -100.0f) : 0.0f;
         g *= followed;
         if (std::isnan (last)) last = g;   // the first block starts where it is: no fade in from elsewhere
         if (last == g) { if (g != 1.0f) b.applyGain (g); }
         else b.applyGainRamp (0, b.getNumSamples(), last, g);
         last = g;
     }
-    double getTailLengthSeconds() const override { return 0; }
-    bool acceptsMidi() const override { return false; }
-    bool producesMidi() const override { return false; }
-    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
-    bool hasEditor() const override { return false; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
 
 private:
     float last = std::numeric_limits<float>::quiet_NaN();
@@ -506,30 +483,17 @@ private:
 };
 
 //==============================================================================
-class Metronome : public juce::AudioProcessor
+class Metronome : public kf::audio::Processor
 {
 public:
-    explicit Metronome (Shared& s) : AudioProcessor (BusesProperties().withOutput ("Out", juce::AudioChannelSet::stereo())), shared (s) {}
+    explicit Metronome (Shared& s) : shared (s) {}
+    Layout layout() const override { return { 0, 2 }; }
 
     struct Settings { MetronomeSettings m; TempoMap tempo; bool countingIn = false; };
     Swap<Settings> settings;
 
-    const juce::String getName() const override { return "Metronome"; }
-    void prepareToPlay (double, int) override {}
-    void releaseResources() override {}
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
-    double getTailLengthSeconds() const override { return 0; }
-    bool acceptsMidi() const override { return false; }
-    bool producesMidi() const override { return false; }
-    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
-    bool hasEditor() const override { return false; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
+    kf::String getName() const override { return "Metronome"; }
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
 
     // Clicks are forced before this many seconds (a count-in).
     std::atomic<double> countInUntil { -1.0e9 };

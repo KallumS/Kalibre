@@ -1,0 +1,71 @@
+# Decibels and smoothed levels (`kf::audio::decibelsToGain`, `kf::audio::Smoothed`)
+
+**In one sentence:** a level in decibels turned into a gain, and a gain
+moved smoothly from one value to the next so a fader never clicks, Kalibre's
+own instead of JUCE's `Decibels` and `SmoothedValue`.
+
+**Status:** Kalibre's own, no JUCE (stage 6, decision 0199, layer 3). In
+use by the fader, the sends and the metronome.
+**Code:** `Source/Framework/Gain.h` · **Tests:** `Tests/Framework/TestGain.cpp`
+(core), `Tests/App/TestJuceGone.cpp` ("stage 6 (0199, layer 3): Kalibre's own
+decibels and smoothed level give JUCE's values to the last bit…") ·
+**Decision:** 0199
+
+## What it does
+
+`decibelsToGain (db)` is 10 to the power db/20, or silence at or below the
+floor (-100 dB unless another is given): the same sum, in the same type, as
+JUCE's, so a level comes out the same to the last bit.
+
+`Smoothed<T>` moves a value to each new target in a straight line over a
+set number of samples (the fader's 20 ms). Its last step lands on the
+target exactly; the same target again doesn't start the ramp over; with no
+ramp it goes straight there. Step for step JUCE's linear `SmoothedValue`,
+down to how it decides a target is "the same" (within a part in epsilon).
+
+## How to use it
+
+```cpp
+kf::audio::Smoothed<float> level { 1.0f };
+level.reset (sampleRate, 0.02);                        // prepareToPlay: a 20 ms ramp
+level.setTargetValue (kf::audio::decibelsToGain (-6.0f)); // each block
+for (int i = 0; i < n; ++i) samples[i] *= level.getNextValue();
+```
+
+## Threads
+
+`Smoothed` belongs to whoever plays it (the audio thread): no allocation,
+no locks. `decibelsToGain` is a sum, safe anywhere.
+
+## Each system
+
+The same everywhere: `std::pow` is the system's own, as it is for JUCE's.
+
+## Switches and settings
+
+None.
+
+## When it goes wrong
+
+| What you see | Why it happens | What to do |
+| --- | --- | --- |
+| A fader's level not where it was, by a hair | A sum not JUCE's (another type, another order) | The parity test compares 20,000 random levels and ramps |
+| A click when a fader moves | No ramp (`reset` not called) | `prepareToPlay` resets it at the rate |
+
+It writes nothing to the log.
+
+## Parity with JUCE
+
+| Feature | Checked by | JUCE's way | Kalibre's own |
+| --- | --- | --- | --- |
+| Decibels to a gain, the floor too, float and double | app test "Kalibre's own decibels and smoothed level…" | passes | passes |
+| A smoothed value's every step after random targets, ramps and jumps | the same | passes | passes |
+
+## Measures
+
+None: they're a few sums.
+
+## History
+
+- 14 December 2026: made (stage 6, 0199 layer 3), for the fader, sends and
+  metronome moving to Kalibre's own processor. Tests first.

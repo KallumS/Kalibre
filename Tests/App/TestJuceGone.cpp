@@ -550,3 +550,67 @@ TEST ("stage 6 (0199, layer 3): an FX track's gate and blend and a switched-off 
     CHECK_EQ (delays, 1);
     CHECK_EQ (delayLength, 300);
 }
+
+#include "Gain.h"
+
+TEST ("stage 6 (0199, layer 3): Kalibre's own decibels and smoothed level give JUCE's values to the last bit, after the same random targets, ramps and jumps, in float and double")
+{
+    auto differ = [] (auto zero, unsigned seed)
+    {
+        using T = decltype (zero);
+        std::mt19937 rng (seed);
+        int apart = 0;
+        for (int i = 0; i < 20000; ++i)
+        {
+            const T db = (T) ((int) (rng() % 30001) - 20000) / (T) 137;
+            if (kf::audio::decibelsToGain (db) != juce::Decibels::decibelsToGain (db)) ++apart;
+            if (kf::audio::decibelsToGain (db, (T) -60) != juce::Decibels::decibelsToGain (db, (T) -60)) ++apart;
+        }
+        juce::SmoothedValue<T> theirs;
+        kf::audio::Smoothed<T> mine;
+        for (int i = 0; i < 20000; ++i)
+        {
+            const T v = (T) ((int) (rng() % 4001) - 2000) / (T) 1013;
+            switch (rng() % 8)
+            {
+                case 0: { const double rate = 8000.0 * (1 + rng() % 24); const double secs = (double) (rng() % 50) / 1000.0; theirs.reset (rate, secs); mine.reset (rate, secs); break; }
+                case 1: { const int n = (int) (rng() % 40); theirs.reset (n); mine.reset (n); break; }
+                case 2: theirs.setCurrentAndTargetValue (v); mine.setCurrentAndTargetValue (v); break;
+                case 3: { const T same = theirs.getTargetValue(); theirs.setTargetValue (same); mine.setTargetValue (same); break; }
+                default: theirs.setTargetValue (v); mine.setTargetValue (v); break;
+            }
+            for (int k = (int) (rng() % 50); k > 0; --k)
+                if (theirs.getNextValue() != mine.getNextValue()) ++apart;
+            if (theirs.isSmoothing() != mine.isSmoothing() || theirs.getCurrentValue() != mine.getCurrentValue()
+                || theirs.getTargetValue() != mine.getTargetValue()) ++apart;
+        }
+        return apart;
+    };
+    CHECK_EQ (differ (0.0f, 1), 0);
+    CHECK_EQ (differ (0.0, 2), 0);
+}
+
+TEST ("stage 6 (0199, layer 3): a track's fader, a send's level and the metronome are processors of Kalibre's own in the engine's graph")
+{
+    using namespace juce;
+    using namespace kal;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Track");
+    const Id r = edit::addTrack (c.project, TrackKind::Return, "Return");
+    edit::addSend (c.project, t, r);
+    c.refresh();
+    int faders = 0, sends = 0, metronomes = 0;
+    for (auto* n : engine.audioGraph().getNodes())
+    {
+        if (kfOf<Fader> (n->getProcessor())) ++faders;
+        if (kfOf<SendGain> (n->getProcessor())) ++sends;
+        if (kfOf<Metronome> (n->getProcessor())) ++metronomes;
+    }
+    CHECK (faders >= 3);   // the track's, the return's, the master's
+    CHECK_EQ (sends, 1);
+    CHECK_EQ (metronomes, 1);
+    CHECK (engine.fader (t) != nullptr);
+}

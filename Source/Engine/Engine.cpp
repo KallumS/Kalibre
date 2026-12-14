@@ -95,7 +95,7 @@ Engine::Engine (PluginManager& pm) : pluginManager (pm)
     audioIn = graph.addNode (std::make_unique<IOProc> (IOProc::audioInputNode));
     audioOut = graph.addNode (std::make_unique<IOProc> (IOProc::audioOutputNode));
     midiIn = graph.addNode (std::make_unique<IOProc> (IOProc::midiInputNode));
-    metronomeNode = graph.addNode (std::make_unique<Metronome> (shared));
+    metronomeNode = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<Metronome> (shared)));
     player.setProcessor (&graph);   // ready for whatever sound card calls it
     startTimerHz (20);
 }
@@ -288,7 +288,7 @@ void Engine::play()
     if (countInSeconds > 0 && ! playing)
     {
         // A count-in starts that much earlier with the clicks forced on.
-        if (auto* m = dynamic_cast<Metronome*> (metronomeNode ? metronomeNode->getProcessor() : nullptr))
+        if (auto* m = kfOf<Metronome> (metronomeNode ? metronomeNode->getProcessor() : nullptr))
             m->countInUntil = pos.load();
         seekTo = pos.load() - countInSeconds;
         recordFrom = pos.load();
@@ -518,9 +518,9 @@ void Engine::lineUpAutomation()
         const int base = at (tn.source) + tn.source->getProcessor()->getLatencySamples();
         sourceOut[id] = base;
         if (tn.fader)
-            if (auto* f = dynamic_cast<Fader*> (tn.fader->getProcessor())) f->automationDelay = jmax (0, at (tn.fader) - base);
+            if (auto* f = kfOf<Fader> (tn.fader->getProcessor())) f->automationDelay = jmax (0, at (tn.fader) - base);
         for (auto& [to, node] : tn.sends)
-            if (auto* g = node ? dynamic_cast<SendGain*> (node->getProcessor()) : nullptr) g->automationDelay = jmax (0, at (node) - base);
+            if (auto* g = node ? kfOf<SendGain> (node->getProcessor()) : nullptr) g->automationDelay = jmax (0, at (node) - base);
         if (auto* gate = tn.gate ? kfOf<FxGate> (tn.gate->getProcessor()) : nullptr) gate->automationDelay = at (tn.gate);
     }
     for (auto& [id, node] : deviceNodes)
@@ -670,7 +670,7 @@ void Engine::resetDropouts()
 Fader* Engine::fader (Id track) const
 {
     auto it = tracks.find (track);
-    return it == tracks.end() || ! it->second.fader ? nullptr : dynamic_cast<Fader*> (it->second.fader->getProcessor());
+    return it == tracks.end() || ! it->second.fader ? nullptr : kfOf<Fader> (it->second.fader->getProcessor());
 }
 
 TrackSource* Engine::recordSource (Id track) const
@@ -784,7 +784,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
     liveTrack = live;
     tempoCopy = project.tempo;
     tempo.post (std::make_unique<TempoMap> (project.tempo));
-    if (auto* m = dynamic_cast<Metronome*> (metronomeNode ? metronomeNode->getProcessor() : nullptr))
+    if (auto* m = kfOf<Metronome> (metronomeNode ? metronomeNode->getProcessor() : nullptr))
     {
         auto s = std::make_unique<Metronome::Settings>();
         s->m = project.metronome;
@@ -812,7 +812,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
         for (auto& d : t->devices) trackDevices[t->id].push_back (d.id);
         auto& nodes = tracks[t->id];
         if (! nodes.source) nodes.source = graph.addNode (std::make_unique<TrackSource> (shared, t->id), {}, Kind::none);
-        if (! nodes.fader) nodes.fader = graph.addNode (std::make_unique<Fader>(), {}, Kind::none);
+        if (! nodes.fader) nodes.fader = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<Fader>()), {}, Kind::none);
         if (t->kind == TrackKind::Summing && ! nodes.recorder)
             nodes.recorder = graph.addNode (std::make_unique<TrackSource> (shared, t->id), {}, Kind::none);
         if (t->isFx() && ! nodes.gate)
@@ -1109,7 +1109,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                 if (! lookup.track (s.target) || lookup.track (s.target)->isFx() || ! edit::canRoute (project, t->id, s.target)) continue;
                 keep.insert (s.target);
                 auto& sendNode = nodes.sends[s.target];
-                if (! sendNode) sendNode = graph.addNode (std::make_unique<SendGain>(), {}, Kind::none);
+                if (! sendNode) sendNode = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<SendGain>()), {}, Kind::none);
                 // In surround the fader's output is many channels: a post-fader send takes the
                 // stereo sound before it and follows the fader's level instead.
                 connectAudio (s.preFader || surroundMix ? preFader[t->id] : nodes.fader->nodeID, sendNode->nodeID);
@@ -1307,7 +1307,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
     for (auto* t : all)
     {
         auto& nodes = tracks[t->id];
-        if (auto* f = dynamic_cast<Fader*> (nodes.fader->getProcessor()))
+        if (auto* f = kfOf<Fader> (nodes.fader->getProcessor()))
         {
             f->measureLoudness = t->kind == TrackKind::Master;
             f->volumeDb = (float) t->volumeDb;
@@ -1327,12 +1327,12 @@ void Engine::sync (const Project& project, Id live, const File& folder)
         }
         for (auto& s : t->sends)
             if (auto it = nodes.sends.find (s.target); it != nodes.sends.end())
-                if (auto* g = dynamic_cast<SendGain*> (it->second->getProcessor()))
+                if (auto* g = kfOf<SendGain> (it->second->getProcessor()))
                 {
                     g->gainDb = (float) s.gainDb;
                     g->automatedDb = std::numeric_limits<float>::quiet_NaN();   // a lane sets it again below
                     g->follow = project.surround != SurroundFormat::Stereo && ! s.preFader
-                                  ? dynamic_cast<Fader*> (nodes.fader->getProcessor()) : nullptr;
+                                  ? kfOf<Fader> (nodes.fader->getProcessor()) : nullptr;
                     g->on = ! s.muted;
                 }
 
@@ -1389,7 +1389,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
         data->armedMidi = t->armedPlugins() || t->armedMidiIn();
         data->summing = t->kind == TrackKind::Summing;
         data->readAutomation = t->autoMode != AutoMode::Off;
-        data->fader = dynamic_cast<Fader*> (nodes.fader->getProcessor());
+        data->fader = kfOf<Fader> (nodes.fader->getProcessor());
         for (auto& lane : t->automation)
         {
             switch (lane.target.kind)
@@ -1416,7 +1416,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                 case AutoTarget::Kind::Mute: data->hasMute = ! lane.points.empty(); data->mute = lane; break;
                 case AutoTarget::Kind::SendLevel:
                     if (auto it = nodes.sends.find (lane.target.send); it != nodes.sends.end() && lane.points.size() > 1)
-                        data->sends.push_back ({ lane, dynamic_cast<SendGain*> (it->second->getProcessor()) });
+                        data->sends.push_back ({ lane, kfOf<SendGain> (it->second->getProcessor()) });
                     break;
             }
         }
@@ -1527,8 +1527,8 @@ bool Engine::render (const Project& project, const File& folder, const File& out
     // Every fader and send starts at its level, not faded from where the last play left it.
     for (auto& [id, n] : tracks)
     {
-        if (n.fader) if (auto* f = dynamic_cast<Fader*> (n.fader->getProcessor())) f->snap = true;
-        for (auto& [to, s] : n.sends) if (auto* g = dynamic_cast<SendGain*> (s->getProcessor())) g->snap = true;
+        if (n.fader) if (auto* f = kfOf<Fader> (n.fader->getProcessor())) f->snap = true;
+        for (auto& [to, s] : n.sends) if (auto* g = kfOf<SendGain> (s->getProcessor())) g->snap = true;
     }
     graph.setNonRealtime (true);
     graph.setPlayConfigDetails (0, outChannels, renderRate, block);

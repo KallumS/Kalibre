@@ -140,6 +140,8 @@ switch, as the window's and the audio files' do.
   `kf::audio::Processor`, held for JUCE's graph by `kal::OwnProcessor`
   (the same samples and MIDI bytes, the cleared mark, latency told): the
   FX track's gate and blend and a switched-off plug-in's delay moved to
-  it, their sound tests unchanged. Next: the other track processors
-  (fader, sends, source, metronome), then the instruments and devices,
-  which need Kalibre's own parameters and editors.
+  it, their sound tests unchanged. Then the fader, sends and metronome,
+  on Kalibre's own decibels and smoothing (`kf::audio::Smoothed`, JUCE's
+  to the last bit). Next: the track's source (its MIDI tap, recording,
+  automation), then the instruments and devices, which need Kalibre's own
+  parameters and editors.
