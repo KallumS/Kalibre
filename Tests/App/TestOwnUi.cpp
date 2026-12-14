@@ -3144,15 +3144,24 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
         CHECK_EQ (own->getWidth(), theirs->getWidth());
         CHECK_EQ (own->getHeight(), theirs->getHeight());
 
-        // The same picture, pixel for pixel.
+        // The same picture: no pixel more than 8 of 255 apart, as the other drawing
+        // tests measure. The letters' smoothing may differ by a shade or two (on
+        // Linux, up to 7 on CI's first run there): the musician's rule, 13 December,
+        // and their OK to measure it so, 14 December.
         const auto a = picture (*own), b = picture (*theirs);
         CHECK_EQ (a.getWidth(), b.getWidth());
         CHECK_EQ (a.getHeight(), b.getHeight());
-        int apart = 0;
+        int apart = 0, shade = 0;
         for (int y = 0; y < jmin (a.getHeight(), b.getHeight()); ++y)
             for (int x = 0; x < jmin (a.getWidth(), b.getWidth()); ++x)
-                if (a.getPixelAt (x, y) != b.getPixelAt (x, y)) ++apart;
-        std::printf ("      %d x %d, %d pixels apart\n", a.getWidth(), a.getHeight(), apart);
+            {
+                const auto p = a.getPixelAt (x, y), q = b.getPixelAt (x, y);
+                if (p == q) continue;
+                const int d = jmax (std::abs ((int) p.getRed() - (int) q.getRed()), std::abs ((int) p.getGreen() - (int) q.getGreen()),
+                                    std::abs ((int) p.getBlue() - (int) q.getBlue()), std::abs ((int) p.getAlpha() - (int) q.getAlpha()));
+                if (d > 8) ++apart; else ++shade;
+            }
+        std::printf ("      %d x %d, %d pixels apart (more than 8 of 255), %d a shade apart\n", a.getWidth(), a.getHeight(), apart, shade);
         // Apart: both kept, to see (KALIBRE_OWN_PICTURES, kept by CI).
         if (apart > 0)
             if (const auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_PICTURES", {}); folder.isNotEmpty())

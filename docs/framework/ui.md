@@ -752,6 +752,10 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026: the settings windows' test counts only pixels more than
+  8 of 255 apart from JUCE's (the letters' smoothing differs on Linux by up
+  to 7), with the musician's OK; a question's box gets the keys on Linux
+  before the X server has put its window on screen.
 - 14 December 2026, from CI (every build had failed since layer 7): a
   window of Kalibre's own on the Mac is kept to the screen by the Mac's own
   rule always, as JUCE's `constrainFrameRect` asks it; 734b36c had kept it
