@@ -150,7 +150,16 @@ Layer 2 gives the views their own kind (`kf::ui`):
   its border (1, 5, 1, 5), squeezed and wrapped by JUCE's drawFittedText's
   rules, greyed with what holds it; its own colours or the look's. Typed
   into as JUCE's editable `Label` (layer 5: `setEditable`, `showEditor`,
-  `isBeingEdited`, `onTextChange`): a track's name on a double-click.
+  `isBeingEdited`, `onTextChange`): a track's name on a double-click. A
+  screen reader hears an editable one as a text box, named by its words,
+  pressed to open its box (JUCE's `editableText`; a label, else).
+- `kf::ui::Hosted` (layer 7, `Source/Framework/Ui.h`): a view the system
+  draws itself, a native child placed by a window of Kalibre's own over
+  where the view is: told its native parent (`WindowSystem::nativeParent`:
+  the Mac's NSView, Windows' HWND, Linux's X11 window), its place in the
+  window and whether it shows, each time one changes. `uikf::Foreign` (a
+  JUCE part in a view: a plug-in's window until stage 6) is one: in
+  Kalibre's own window JUCE embeds it there (`addToDesktop` with a parent).
   `theme::Label` takes JUCE's colour ids, fonts and justifications.
 - `kf::ui::TextBox` (layer 5, `Source/Framework/TextBox.*`): a line to type
   into, JUCE's `TextEditor` line for line (and its `TextEditorKeyMapper`):
@@ -636,6 +645,12 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026: layer 7: a window of Kalibre's own holds JUCE's parts
+  (`kf::ui::Hosted`, `uikf::Foreign` put in its native view by JUCE's own
+  embedding, following its view, hidden with it, gone with it: a core test
+  and an app test, each failing first). Layer 5: an editable label is a text
+  box to a screen reader, pressed to open its box, as JUCE's (the window's
+  count back to 77 controls, JUCE's 74; a core test, failing first).
 - 14 December 2026: layer 7: DAW Battle Pass's window is a `SettingsWindow`,
   the script's ImGui view in it (`ToolProcessor::createView`), Esc left to
   the game (`setClosedByEscape`); an app test, failing first.

@@ -57,6 +57,7 @@ public:
     virtual void movePointerTo (draw::Point) {}
     virtual draw::Point screenOrigin() const { return {}; }   // the window's top left on the screen
     virtual float pixelScale() const { return 1.0f; }         // the screen's pixels a point
+    virtual void* nativeParent() const { return nullptr; }    // what a Hosted view's native child goes in
     // The tip shown when the pointer rests on a view (JUCE's TooltipWindow): these
     // words beside the pointer (the window's place), until hideTip.
     virtual void showTip (const String&, draw::Point pointer) { (void) pointer; }
@@ -171,6 +172,7 @@ private:
     bool focusable (const View&) const;
     std::vector<View*> focusOrder (View& in) const;
     bool showing (const View&) const;
+    void placeHosted();
     bool within (const View* v, const View& top) const;
     void forgetIn (View&);
     void updateCursor();
@@ -190,6 +192,8 @@ private:
     View& root;
     WindowSystem* system = nullptr;
     std::map<const View*, std::unique_ptr<Carrier>> carriers;
+    struct HostedPlace { void* parent = nullptr; draw::Rect at; bool showing = false; };
+    std::map<Hosted*, HostedPlace> hosted;   // what each was last told
     View* focus = nullptr;
     View* under = nullptr;
     View* held = nullptr;

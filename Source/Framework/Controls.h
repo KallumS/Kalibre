@@ -205,7 +205,8 @@ public:
 // Words in a box (JUCE's Label, not typed into: layer 5 brings that): in
 // its font, placed by its justification inside its border (1, 5, 1, 5),
 // squeezed to fit as JUCE's drawFittedText does; greyed with what holds it.
-// A screen reader hears a label, its words as its name and value.
+// A screen reader hears a label, its words as its name and value; an
+// editable one a text box, pressed to type into it (JUCE's editableText).
 class Label : public View
 {
 public:
@@ -236,7 +237,9 @@ public:
     // asked, or showEditor(); a text box over it, its words all chosen; its
     // words changed (and onTextChange told, if they differ) on Return or when
     // the keys go elsewhere, not on Escape (0197 layer 5).
-    void setEditable (bool onSingleClick, bool onDoubleClick = false) { editSingle = onSingleClick; editDouble = onDoubleClick; }
+    void setEditable (bool onSingleClick, bool onDoubleClick = false);
+    bool isEditable() const { return editSingle || editDouble; }
+    bool activate() override;   // a screen reader's press: its box, if editable
     void showEditor();
     void hideEditor (bool discard);
     bool isBeingEdited() const;

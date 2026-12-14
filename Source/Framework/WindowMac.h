@@ -58,6 +58,7 @@ public:
     void cursorChanged (const Cursor&) override;
     bool onScreen() const override;
     float pixelScale() const override;
+    void* nativeParent() const override { return nsView(); }
     void typingChanged() override;
     void endComposing() override;
     void showMenu (const Menu&, draw::Rect beside, const MenuShape&, std::function<void (int)> answer) override;

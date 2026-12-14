@@ -3229,3 +3229,51 @@ TEST ("ui (0197, layer 2): what's dragged in JUCE's window, and files from the s
     auto* plain = dynamic_cast<DragAndDropTarget*> (static_cast<Component*> (&source));
     CHECK (plain == nullptr || ! plain->isInterestedInDragSource (DragAndDropTarget::SourceDetails (var ("clip:42"), &catcher, Point<int>())));
 }
+
+TEST ("ui (0197, layer 7): JUCE's part in a window of Kalibre's own (a plug-in's window, until stage 6): shown where its view is, following it, hidden with it, gone with it")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        struct Painted : public juce::Component { void paint (Graphics& g) override { g.fillAll (Colours::red); } };
+        Painted part;
+        struct Box : public kf::ui::View
+        {
+            explicit Box (juce::Component& c) : held (c) { add (held); }
+            ~Box() override { remove (held); }
+            void resized() override { held.setBounds (kf::draw::Rect { 10, 20, 100, 50 }); }
+            uikf::Foreign held;
+        };
+        juceWindowsOn (false);
+        {
+            SettingsWindow w ("Held", std::make_unique<Box> (part), 400, 300);
+            auto& box = static_cast<Box&> (w.content());
+            if (w.ownWindow() == nullptr) { CHECK (SettingsWindow::juceWindows()); return; }
+            w.setVisible (true);
+            MessageManager::getInstance()->runDispatchLoopUntil (100);
+            CHECK (part.isOnDesktop());
+            CHECK (part.isVisible());
+            CHECK_EQ (part.getWidth(), 100);
+            CHECK_EQ (part.getHeight(), 50);
+            const auto origin = w.getScreenBounds().getPosition();
+            auto near = [] (juce::Point<int> a, juce::Point<int> b) { return std::abs (a.x - b.x) <= 1 && std::abs (a.y - b.y) <= 1; };
+            CHECK (near (part.getScreenPosition(), origin + juce::Point<int> (10, 20)));
+            // Its view moves: it follows.
+            box.held.setBounds (kf::draw::Rect { 60, 40, 100, 50 });
+            CHECK (near (part.getScreenPosition(), origin + juce::Point<int> (60, 40)));
+            // Hidden with its view, or a parent of it; shown again.
+            box.held.setVisible (false);
+            CHECK (! part.isVisible());
+            box.held.setVisible (true);
+            CHECK (part.isVisible());
+            box.setVisible (false);
+            CHECK (! part.isVisible());
+            box.setVisible (true);
+            CHECK (part.isVisible());
+            w.setVisible (false);
+        }
+        // The window gone: so is the part, from the screen.
+        CHECK (! part.isOnDesktop());
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}

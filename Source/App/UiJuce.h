@@ -41,13 +41,21 @@ inline juce::Rectangle<int> toJuce (kf::draw::Rect r)
 }
 
 // A JUCE Component inside a Kalibre view, until it's Kalibre's own (its
-// buttons and lists, layer 4): placed, shown and hidden as a view is.
-// `Foreign rest { restButton }; add (rest);`
-class Foreign : public kf::ui::View
+// buttons and lists, layer 4; a plug-in's window until stage 6): placed,
+// shown and hidden as a view is. `Foreign rest { restButton }; add (rest);`
+// In JUCE's window it's a child of the view's carrier; in a window of
+// Kalibre's own (layer 7) it's put in the window's native view by JUCE's
+// own embedding (addToDesktop with a parent), over where the view is.
+class Foreign : public kf::ui::Hosted
 {
 public:
     explicit Foreign (juce::Component& c) : component (c) {}
+    ~Foreign() override;
     juce::Component& component;
+    void hostIn (void* nativeParent, kf::draw::Rect inWindow, bool showing) override;
+
+private:
+    void* hostedIn = nullptr;   // the native parent it's on the desktop in
 };
 
 // A Kalibre view's JUCE children (its buttons and lists until layer 4), each

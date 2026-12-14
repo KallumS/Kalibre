@@ -512,6 +512,18 @@ struct Clipboard
 void setClipboard (Clipboard*);   // the app's; nullptr: Kalibre's own
 Clipboard& clipboard();
 
+// A view the system draws itself: a native child (a plug-in's own view, or
+// JUCE's part while there are some) placed by a window of Kalibre's own over
+// where the view is (0197 layer 7). Told its native parent (an NSView, an
+// HWND, an X11 window), its place in the window and whether it shows, each
+// time one of them changes; a null parent when it's taken out of the window
+// or the window has no system. In JUCE's windows JUCE places it as before.
+class Hosted : public View
+{
+public:
+    virtual void hostIn (void* nativeParent, draw::Rect inWindow, bool showing) = 0;
+};
+
 // The modifier keys and mouse buttons held now (JUCE's
 // ModifierKeys::currentModifiers): what the app's source says while JUCE's
 // windows carry the views (it asks JUCE), else what a window of Kalibre's own

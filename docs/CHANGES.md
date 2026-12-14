@@ -11,6 +11,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 13 December 2026
 
+- A screen reader finds the tracks' names again as names you can change, and can open them to type, as with JUCE's (0197 layer 5)
+- A window of Kalibre's own can hold JUCE's parts (a plug-in's own window, until stage 6), where they're placed, following them as they move (0197 layer 7)
 - DAW Battle Pass's window is Kalibre's own now, not JUCE's (0197 layer 7): it looks and plays as before; ⌘W closes it, Esc still skips a celebration
 - The Lua tools' windows (Midi Catalogue's, Orchestration Helper's and the others') are Kalibre's own views now, not JUCE's (0197 layer 2): Midi Catalogue's buttons and words are drawn by Kalibre's own drawing, as sharp as before
 - The Clip Launcher's grid, the Drum Machine's pad rows and Drum Pads' sixteen pads are Kalibre's own views now, not JUCE's (0197 layer 2): they look and work as before, sounds and plug-ins dropped on them included

@@ -472,3 +472,9 @@ for the music (0002). Only what makes it.
   windows that hold plug-ins' own (Morph's corners, Split's parts, the
   Plug-in Clip apart), the browser and the main window, which need JUCE's
   parts held in a window of Kalibre's own first.
+- Layer 7, JUCE's parts in Kalibre's own window (14 December): a
+  `kf::ui::Hosted` view is told its native parent and place by the window;
+  `uikf::Foreign` is one, embedded by JUCE (`addToDesktop` with a parent).
+  A core and an app test. Found on the way: since layer 5 an editable label
+  was a plain label to a screen reader (the layer 1 count 70, under JUCE's
+  74); now a text box, pressed to type, as JUCE's (77).

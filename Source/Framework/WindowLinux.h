@@ -77,6 +77,7 @@ public:
     void cursorChanged (const Cursor&) override;
     bool onScreen() const override;
     float pixelScale() const override { return scale(); }
+    void* nativeParent() const override { return (void*) (uintptr_t) xWindow(); }
     void showMenu (const Menu&, draw::Rect beside, const MenuShape&, std::function<void (int)> answer) override;
     void framesWanted (bool) override;
     draw::Point screenOrigin() const override;

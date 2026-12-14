@@ -79,6 +79,7 @@ struct Window::Carrier : Peer
         const auto now = whole (view.bounds());
         if (auto* p = view.parent()) { window.invalidate (*p, was); window.invalidate (*p, now); }
         was = now;
+        window.placeHosted();
     }
     void shown() override
     {
@@ -86,6 +87,7 @@ struct Window::Carrier : Peer
         // JUCE's setVisible (false) and setEnabled (false): the keys go to the parent, or nowhere.
         if (! view.isVisible()) keysAway();
         if (window.system != nullptr) window.system->heard (view, WindowSystem::Heard::shown);
+        window.placeHosted();
     }
     void keysAway()
     {
@@ -266,13 +268,22 @@ void Window::attach (View& v)
     v.setPeer (carrier.get());
     carriers[&v] = std::move (carrier);
     if (v.eachFrame()) framed.insert (&v);
+    if (auto* h = dynamic_cast<Hosted*> (&v)) hosted[h] = {};
     for (auto* k : v.children()) attach (*k);
     framesChanged();
+    placeHosted();
 }
 
 void Window::detach (View& v)
 {
     for (auto* k : v.children()) detach (*k);
+    if (auto* h = dynamic_cast<Hosted*> (&v))
+        if (const auto it = hosted.find (h); it != hosted.end())
+        {
+            const bool held = it->second.parent != nullptr;
+            hosted.erase (it);
+            if (held) h->hostIn (nullptr, {}, false);
+        }
     if (system != nullptr) system->viewGone (v);
     framed.erase (&v);
     if (v.peer() == carrierOf (v)) v.setPeer (nullptr);
@@ -307,6 +318,24 @@ void Window::setSystem (WindowSystem* s)
     tip.showing = {};
     system = s;
     setTipDelay (tip.delay);
+    placeHosted();
+}
+
+// Each Hosted view told where it is now, if that's changed: its native child
+// goes in the system's native parent, over where the view is in the window.
+void Window::placeHosted()
+{
+    if (hosted.empty()) return;
+    void* parent = system != nullptr ? system->nativeParent() : nullptr;
+    for (auto& [h, told] : hosted)
+    {
+        HostedPlace now;
+        if (parent != nullptr && carrierOf (*h) != nullptr)
+            now = { parent, areaOf (*h), showing (*h) };
+        if (now.parent == told.parent && now.at == told.at && now.showing == told.showing) continue;
+        told = now;
+        h->hostIn (now.parent, now.at, now.showing);
+    }
 }
 
 void Window::setTipDelay (int ms)

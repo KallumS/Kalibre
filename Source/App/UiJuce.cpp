@@ -162,6 +162,30 @@ AccessibilityRole toJuce (kf::ui::Role r)
 // ---- JuceView ----
 
 // What carries a Foreign view: its own JUCE Component, a child of the carrier.
+Foreign::~Foreign()
+{
+    if (hostedIn != nullptr && component.isOnDesktop()) component.removeFromDesktop();
+}
+
+void Foreign::hostIn (void* parent, kf::draw::Rect r, bool showing)
+{
+    if (parent == nullptr)
+    {
+        if (hostedIn != nullptr && component.isOnDesktop()) component.removeFromDesktop();
+        hostedIn = nullptr;
+        return;
+    }
+    if (hostedIn != parent || ! component.isOnDesktop())
+    {
+        if (component.isOnDesktop()) component.removeFromDesktop();
+        if (auto* p = component.getParentComponent()) p->removeChildComponent (&component);
+        component.addToDesktop (0, parent);   // a child of the window's own native view
+        hostedIn = parent;
+    }
+    component.setBounds (toJuce (r));   // in the parent's places: the window's
+    component.setVisible (showing);
+}
+
 struct JuceView::ForeignPeer : kf::ui::Peer
 {
     explicit ForeignPeer (Foreign& f) : view (f) { view.setPeer (this); }
@@ -511,6 +535,9 @@ std::unique_ptr<AccessibilityHandler> JuceView::createAccessibilityHandler()
     if (view.unheard() && view.chosenState() < 0) return createIgnoredAccessibilityHandler (*this);
     AccessibilityActions actions;
     if (r == R::button || r == R::toggle || r == R::radio || r == R::menuItem || r == R::listItem || r == R::treeItem)
+        actions.addAction (AccessibilityActionType::press, [this] { view.activate(); });
+    // An editable label (JUCE's LabelAccessibilityHandler): pressed, its box opens.
+    if (r == R::textBox && textInput() == nullptr)
         actions.addAction (AccessibilityActionType::press, [this] { view.activate(); });
     if (view.tickState() >= 0 || view.chosenState() >= 0)
         actions.addAction (AccessibilityActionType::toggle, [this] { view.toggle(); });

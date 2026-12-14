@@ -1205,8 +1205,23 @@ void Label::setText (const String& t)
 {
     if (t == words) return;
     words = t;
-    describe (Role::label, words, description());
+    describe (isEditable() ? Role::textBox : Role::label, words, description());
     repaint();
+}
+
+// JUCE's LabelAccessibilityHandler: editableText when editable, else label.
+void Label::setEditable (bool onSingleClick, bool onDoubleClick)
+{
+    editSingle = onSingleClick;
+    editDouble = onDoubleClick;
+    describe (isEditable() ? Role::textBox : Role::label, words, description());
+}
+
+bool Label::activate()
+{
+    if (! isEditable()) return false;
+    showEditor();
+    return true;
 }
 
 draw::Rect Label::textArea() const

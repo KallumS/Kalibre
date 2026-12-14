@@ -613,3 +613,88 @@ TEST ("window (0197, layer 2): a view knows the screen's pixels a point where it
     CHECK_EQ (apart.pixelScale(), 1.0f);
     w.setSystem (nullptr);
 }
+
+TEST ("window (0197, layer 7): a view the system draws (a plug-in's, JUCE's part) is told its native parent and its place in the window, as it moves, hides and goes")
+{
+    struct Told : Hosted
+    {
+        void* parent = nullptr;
+        draw::Rect at;
+        bool showing = false;
+        int times = 0;
+        void hostIn (void* p, draw::Rect r, bool s) override { parent = p; at = r; showing = s; ++times; }
+    };
+    struct Native : Screen { int handle = 0; void* nativeParent() const override { return (void*) &handle; } };
+    Native screen;
+    View root, box;
+    Told h;
+    root.add (box);
+    box.setBounds (10, 20, 100, 100);
+    box.add (h);
+    h.setBounds (5, 6, 30, 40);
+    Window w (root);
+    w.setSize (300, 200);
+    CHECK (h.parent == nullptr);   // no system: nowhere to be
+    w.setSystem (&screen);
+    CHECK (h.parent == (void*) &screen.handle);
+    CHECK ((h.at == draw::Rect { 15, 26, 30, 40 }));
+    CHECK (h.showing);
+    // Its parent moves: it follows.
+    box.setBounds (50, 20, 100, 100);
+    CHECK ((h.at == draw::Rect { 55, 26, 30, 40 }));
+    // It moves within it.
+    h.setBounds (0, 0, 10, 10);
+    CHECK ((h.at == draw::Rect { 50, 20, 10, 10 }));
+    // Hidden, or its parent hidden: not showing; shown again.
+    box.setVisible (false);
+    CHECK (! h.showing);
+    box.setVisible (true);
+    CHECK (h.showing);
+    h.setVisible (false);
+    CHECK (! h.showing);
+    h.setVisible (true);
+    CHECK (h.showing);
+    // Unchanged, it isn't told again.
+    const int before = h.times;
+    root.repaint();
+    box.setBounds (50, 20, 100, 100);
+    CHECK_EQ (h.times, before);
+    // Taken out of the window: nowhere.
+    box.remove (h);
+    CHECK (h.parent == nullptr);
+    CHECK (! h.showing);
+    // Put back: in it again.
+    box.add (h);
+    CHECK (h.parent == (void*) &screen.handle);
+    w.setSystem (nullptr);
+    CHECK (h.parent == nullptr);
+}
+
+TEST ("window (0197, layer 5): an editable label tells a screen reader it's a text box, its words its name, and pressing it opens its box, as JUCE's Label")
+{
+    std::vector<std::string> log;
+    Told root ("root", log);
+    Label name ("Bass");
+    root.add (name);
+    name.setBounds (20, 20, 120, 24);
+    Window w (root);
+    Screen screen;
+    w.setSystem (&screen);
+    w.setSize (300, 200);
+    // Not editable: words (JUCE's AccessibilityRole::label), nothing to press.
+    CHECK (name.role() == Role::label);
+    CHECK (! name.activate());
+    // Editable, on a click or a double-click: a text box (JUCE's editableText), named by its words.
+    name.setEditable (false, true);
+    CHECK (name.role() == Role::textBox);
+    CHECK_EQ (name.title(), String ("Bass"));
+    name.setText ("Cello");
+    CHECK (name.role() == Role::textBox);
+    CHECK_EQ (name.title(), String ("Cello"));
+    // Pressed (JUCE's press action): its box opens.
+    CHECK (name.activate());
+    CHECK (name.isBeingEdited());
+    name.hideEditor (true);
+    name.setEditable (false, false);
+    CHECK (name.role() == Role::label);
+}
