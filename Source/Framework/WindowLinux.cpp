@@ -361,7 +361,7 @@ draw::Rect unite (draw::Rect a, draw::Rect b)
 // Any refusal still is caught here, not left to end it.
 int ignoreXError (Display*, XErrorEvent*) { return 0; }
 
-void takeKeys (Display* d, ::Window w)
+void focusPopup (Display* d, ::Window w)
 {
     XWindowAttributes a {};
     if (XGetWindowAttributes (d, w, &a) == 0 || a.map_state != IsViewable) return;
@@ -606,7 +606,7 @@ void LinuxWindow::show (bool takeKeys)
     {
         // No window manager to ask: the keys taken straight, as JUCE's for its temporary
         // windows, once it's on screen (before, the server would refuse).
-        if (native->mapped) takeKeys (native->d, native->win);
+        if (native->mapped) focusPopup (native->d, native->win);
         else native->keysWhenMapped = true;
     }
     else if (takeKeys)
@@ -863,7 +863,7 @@ void LinuxWindow::handle (const void* raw)
             break;
         case MapNotify:
             native->mapped = true;
-            if (native->keysWhenMapped) { native->keysWhenMapped = false; if (native->shown) takeKeys (native->d, native->win); }
+            if (native->keysWhenMapped) { native->keysWhenMapped = false; if (native->shown) focusPopup (native->d, native->win); }
             redraw ({ 0, 0, own.width(), own.height() });
             break;
         case UnmapNotify:

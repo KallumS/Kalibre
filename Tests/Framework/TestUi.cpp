@@ -490,7 +490,10 @@ TEST ("ui (0197, layer 4): a scroll bar held beside its thumb goes a page at onc
     bar.mouseDown (m);
     CHECK_EQ (bar.getCurrentRangeStart(), 100.0);   // a page at once
     messages::runDispatchLoopUntil (300);
-    CHECK_EQ (bar.getCurrentRangeStart(), 100.0);   // not yet again
+    // Not yet again: checked only if the 300 ms wait really ended before JUCE's 400
+    // (CI's busy Mac ran it past, and the page came, rightly: Build of 20d27c2).
+    if (std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - downAt).count() < 390.0)
+        CHECK_EQ (bar.getCurrentRangeStart(), 100.0);
     // Then after 400 ms, and every 40: three more pages by about 480 ms. Waited
     // for, not counted at a set time: CI's busy Mac fires timers late.
     for (int i = 0; i < 150 && bar.getCurrentRangeStart() < 400.0; ++i) messages::runDispatchLoopUntil (20);

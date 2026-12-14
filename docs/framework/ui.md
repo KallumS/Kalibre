@@ -752,6 +752,20 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026, from CI (every build had failed since layer 7): a
+  window of Kalibre's own on the Mac is kept to the screen by the Mac's own
+  rule always, as JUCE's `constrainFrameRect` asks it; 734b36c had kept it
+  only while resized by hand, wrongly reading JUCE's. CI's older macOS
+  shrinks a tall window whose title bar starts above the screen (it did
+  JUCE's settings windows), this Mac's newer one doesn't, so the test asks
+  both windows directly: "window (0199, from CI's Mac): a window of
+  Kalibre's own is kept to the screen by the Mac's own rule, as JUCE's
+  is…" (`TestOwnWindowMac.mm`), failing first. Battle Pass's layer 7 test,
+  brand new, now expects the size JUCE's window has on that screen, not
+  920 x 780 on any screen. The question window asked for a Mac-only
+  setting (`minimisable`) that Windows' window hasn't: Windows' build
+  broke; and the Linux pop-up's `takeKeys` was hidden by `show`'s argument
+  of the same name (now `focusPopup`): Linux's build broke.
 - 14 December 2026, from CI: on Linux a pop-up (the toolbox) closed before
   the X server had it on screen asked for the keys anyway, was refused
   (BadMatch) and Xlib ended the program. It now takes them only while

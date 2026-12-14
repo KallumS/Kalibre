@@ -100,3 +100,12 @@ None yet: it's measured once the graph hands it to its nodes
 
 - 14 December 2026: made, the same as JUCE's `AudioBuffer` bit for bit
   (stage 6, 0199 layer 3), tests first.
+- 14 December 2026, from CI's Mac (the app tests crashed): resized to fewer,
+  longer channels with its room reused, it wrote past the end of its room.
+  JUCE's byte sum, which decides "reuse", counts its list of channels too;
+  ours keeps that list apart, so the sum can say "fits" when the samples
+  don't. The room now grows when they don't fit (the choice still JUCE's).
+  Core test first: "audio buffer (0199, layer 3): its room reused for
+  fewer channels but longer ones holds every sample of them…"; the same
+  random changes as the app test, 80,000 of them, clean under
+  AddressSanitizer (`samplesHeld()` added for tests).

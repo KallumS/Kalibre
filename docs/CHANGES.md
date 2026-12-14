@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- CI builds fixed: Windows and Linux build again (a Mac-only window setting, and a name clash on Linux); the Mac's app tests no longer crash (Kalibre's own audio buffer wrote past its memory when resized a certain way); settings windows and Battle Pass kept to a small screen as JUCE's were
 - An FX track's gate and blend, and a switched-off plug-in's stand-in delay, are Kalibre's own processors now (stage 6, 0199 layer 3); they sound exactly as before
 - Kalibre's own audio buffer, the same as JUCE's to the last bit, ready for Kalibre's own processors (stage 6, 0199 layer 3; nothing you'll hear yet)
 - Kalibre's own MIDI buffer, the same as JUCE's byte for byte, ready for Kalibre's own processors (stage 6, 0199 layer 3; nothing you'll hear yet)

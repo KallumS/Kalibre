@@ -116,3 +116,25 @@ TEST ("audio buffer (0199, layer 3): resized keeping what's there or not, its ro
     CHECK_EQ (moved.getSample (0, 0), 2.0f);
     CHECK_EQ (copied.getNumChannels(), 0);
 }
+
+TEST ("audio buffer (0199, layer 3): its room reused for fewer channels but longer ones holds every sample of them (CI's Mac crashed: JUCE's byte sum counts its channel list, Kalibre's room doesn't)")
+{
+    // 3 channels of 1 sample: by JUCE's sum, room enough for 1 channel of 4; by the samples, 3.
+    Buffer<float> b (3, 1);
+    b.setSize (1, 4, false, false, true);
+    CHECK (b.samplesHeld() >= 4);
+    for (int i = 0; i < 4; ++i) b.setSample (0, i, (float) i + 1.0f);
+    CHECK_EQ (b.getSample (0, 3), 4.0f);
+    // Every way round, every room each channel's samples need.
+    for (int c = 1; c <= 4; ++c)
+        for (int n = 1; n <= 40; ++n)
+            for (int c2 = 1; c2 <= 4; ++c2)
+                for (int n2 = 1; n2 <= 40; ++n2)
+                {
+                    Buffer<double> d (c, n);
+                    d.setSize (c2, n2, false, false, true);
+                    // The last channel's end, inside the room held.
+                    const auto* first = d.getReadPointer (0);
+                    if (d.getReadPointer (c2 - 1) + n2 > first + d.samplesHeld()) { CHECK (false); return; }
+                }
+}

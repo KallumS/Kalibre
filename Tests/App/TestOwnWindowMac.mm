@@ -475,3 +475,38 @@ TEST ("ui (0197, layer 7): a window of Kalibre's own on the Mac can be kept in f
     CHECK ([[(__bridge NSView*) usual.nsView() window] level] == NSNormalWindowLevel);
     CHECK ([[(__bridge NSView*) inFront.nsView() window] level] == NSFloatingWindowLevel);   // JUCE's level for it
 }
+
+TEST ("window (0199, from CI's Mac): a window of Kalibre's own is kept to the screen by the Mac's own rule, as JUCE's is: a frame too tall, its top above the screen, made the same by both (CI's older macOS shrank JUCE's settings windows, not Kalibre's)")
+{
+    using namespace juce;
+    // JUCE's window, resizable as the settings windows and Battle Pass are; never shown.
+    juce::Component theirContent;
+    theirContent.setSize (400, 300);
+    DocumentWindow theirs ("Kept", Colours::black, DocumentWindow::closeButton, false);
+    theirs.setUsingNativeTitleBar (true);
+    theirs.setResizable (true, false);
+    theirs.setResizeLimits (100, 100, 10000, 10000);
+    theirs.setContentNonOwned (&theirContent, true);
+    theirs.addToDesktop();
+    NSWindow* theirWindow = [(__bridge NSView*) theirs.getPeer()->getNativeHandle() window];
+
+    std::vector<std::string> log;
+    Logged root ("root", log);
+    kf::ui::MacWindow::Options o;
+    o.title = "Kept";
+    o.frame = { 200, 200, 400, 300 };
+    kf::ui::MacWindow mine (root, o);   // never shown
+    NSWindow* myWindow = [(__bridge NSView*) mine.nsView() window];
+
+    // Taller than the screen, its title bar above it.
+    NSScreen* screen = [NSScreen mainScreen];
+    const NSRect s = [screen frame];
+    const NSRect tooTall = NSMakeRect (s.origin.x + 40, s.origin.y - 200, 600, s.size.height + 400);
+    const NSRect a = [theirWindow constrainFrameRect: tooTall toScreen: screen];
+    const NSRect b = [myWindow constrainFrameRect: tooTall toScreen: screen];
+    std::printf ("    JUCE's %g,%g %g x %g; Kalibre's %g,%g %g x %g\n", a.origin.x, a.origin.y, a.size.width, a.size.height,
+                 b.origin.x, b.origin.y, b.size.width, b.size.height);
+    CHECK (! NSEqualRects (a, tooTall));   // the Mac's rule kept JUCE's to the screen
+    CHECK (NSEqualRects (a, b));
+    theirs.removeFromDesktop();
+}

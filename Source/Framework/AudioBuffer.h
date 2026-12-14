@@ -144,7 +144,12 @@ public:
         {
             if (avoidReallocating && allocatedBytes >= newTotalBytes)
             {
-                if (clearExtraSpace || isClear) std::fill (owned.get(), owned.get() + ownedSamples, Type (0));
+                // Reused as JUCE's is (its byte sum decides, so its choices stay JUCE's), but
+                // that sum counts its channel list, kept apart here: fewer, longer channels
+                // can need more samples than are held (CI's Mac crashed). Then more, as silence.
+                const auto needed = std::max<std::size_t> (1, (std::size_t) newNumChannels * perChannel);
+                if (! owned || ownedSamples < needed) { owned.reset (new Type[needed]()); ownedSamples = needed; }
+                else if (clearExtraSpace || isClear) std::fill (owned.get(), owned.get() + ownedSamples, Type (0));
             }
             else
             {
@@ -219,6 +224,8 @@ public:
         if (! isClear) vec::clear (pointers[(size_t) channel] + startSample, numSamples);
     }
     bool hasBeenCleared() const noexcept { return isClear; }
+    // How many samples its own room holds (0 when it points at someone else's): tests.
+    std::size_t samplesHeld() const noexcept { return owned ? ownedSamples : 0; }
     void setNotClear() noexcept { isClear = false; }
 
     Type getSample (int channel, int sampleIndex) const noexcept { return *(pointers[(size_t) channel] + sampleIndex); }

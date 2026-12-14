@@ -1284,8 +1284,7 @@ struct OwnQuestion
         o.frame = { (float) r.getX(), (float) r.getY(), b.w, b.h };
         o.resizable = false;
         o.closable = false;
-        o.minimisable = false;
-        o.popup = true;
+        o.popup = true;   // borderless: nothing to minimise
         return o;
     }
 

@@ -710,17 +710,15 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
 
 @end
 
-// Kalibre's own window: placed and sized where it's asked, larger than the screen
-// too, as JUCE's windows are (its constrainFrameRect keeps a frame as it is, but
-// while it's resized by hand); the Mac's own would move and shrink it to the screen.
+// Kalibre's own window: kept to the screen by the Mac's own rule, always, as JUCE's
+// constrainFrameRect asks it (then its constrainer, whose limits a window of ours
+// keeps itself). Where and when the Mac applies it differs by macOS: CI's older one
+// brings a title bar above the screen down and shrinks the window to fit; it did
+// JUCE's settings windows, so it must ours (0199). Not as 734b36c thought.
 @interface KalibreOwnNSWindow : NSWindow
 @end
 
 @implementation KalibreOwnNSWindow
-- (NSRect) constrainFrameRect: (NSRect) frame toScreen: (NSScreen*) screen
-{
-    return [self inLiveResize] ? [super constrainFrameRect: frame toScreen: screen] : frame;
-}
 @end
 
 // A pop-up (Options::popup): no frame, yet it takes the keys, as JUCE's temporary windows.

@@ -1,6 +1,7 @@
 // DAW Battle Pass inside Kalibre (decision 0111): the musician's script, unchanged,
 // on Kalibre's ReaImGui and a `reaper` answered from the song.
 #include "Check.h"
+#include <cstdlib>
 #include "BattlePass.h"
 #include "SettingsWindow.h"
 #include "Window.h"
@@ -12,6 +13,15 @@ using namespace juce;
 
 namespace
 {
+void setJuceWindows (bool on)   // KALIBRE_JUCE_WINDOWS
+{
+   #if JUCE_WINDOWS
+    _putenv_s ("KALIBRE_JUCE_WINDOWS", on ? "on" : "");
+   #else
+    if (on) ::setenv ("KALIBRE_JUCE_WINDOWS", "on", 1);
+    else ::unsetenv ("KALIBRE_JUCE_WINDOWS");
+   #endif
+}
 // The game's state, from the script's own locals: `update`'s upvalues.
 const char* reach = R"(
     local function up(fn, name)
@@ -265,16 +275,30 @@ TEST ("battle pass (0197, layer 7): its window is Kalibre's own, the script's vi
     Engine engine (plugins);
     Controller c (engine);
     c.project = Project();
+    // The size JUCE's window has, as the script asks (SetNextWindowSize 920 x 780), the
+    // Mac shrinking it to a smaller screen (CI's) as it does any window.
+    int juceWidth = 0, juceHeight = 0;
+    {
+        setJuceWindows (true);
+        BattlePass theirs (c);
+        theirs.show();
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        if (auto* tw = theirs.window()) { juceWidth = tw->getWidth(); juceHeight = tw->getHeight(); }
+        theirs.hide();
+        setJuceWindows (false);
+    }
+    CHECK (juceWidth > 0 && juceWidth <= 920);
+    CHECK (juceHeight > 0 && juceHeight <= 780);
     BattlePass bp (c);
     bp.show();
+    MessageManager::getInstance()->runDispatchLoopUntil (50);
     CHECK (bp.isShown());
     auto* w = bp.window();
     CHECK (w != nullptr);
     if (w == nullptr) return;
     CHECK_EQ (w->getName(), String ("DAW Battle Pass"));
-    // As the script asks (SetNextWindowSize 920 x 780).
-    CHECK_EQ (w->getWidth(), 920);
-    CHECK_EQ (w->getHeight(), 780);
+    CHECK_EQ (w->getWidth(), juceWidth);
+    CHECK_EQ (w->getHeight(), juceHeight);
     if (auto* own = w->ownWindow())
     {
         // Esc skips a celebration in the game, and never closes the window.
