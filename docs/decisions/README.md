@@ -200,3 +200,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0196. The window (stage 5): the heavy views drawn by the graphics card first, measured on screen](0196-window-stage-5-design.md)
 - [0197. The window, the rest (stage 5b): Kalibre's own views, menus, controls, text and windows, a layer at a time](0197-window-stage-5b-design.md)
 - [0198. The family's devices follow the theme; clips let the grid show through](0198-devices-follow-the-theme.md)
+- [0199. JUCE gone (stage 6): Kalibre's own by default, then JUCE's taken out, a layer at a time](0199-juce-gone-stage-6-design.md)

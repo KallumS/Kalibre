@@ -57,9 +57,11 @@ layer 6).
 
 ## Switches and settings
 
-`KALIBRE_OWN_DEVICES=on` (or `1`): the engine adds and chooses Kalibre's own
-CoreAudio when it starts its audio. Without it, JUCE's. Audio.xml keeps the
-kind chosen; with the switch off, Kalibre goes back to JUCE's CoreAudio and
+On by default since 14 December (0199 layer 2): the engine adds and
+chooses Kalibre's own CoreAudio when it starts its audio.
+`KALIBRE_JUCE_DEVICES=on` (or `KALIBRE_OWN_DEVICES=off`) goes back to
+JUCE's, for stage 6, until JUCE's is taken out. Audio.xml keeps the kind
+chosen; with JUCE's asked for, Kalibre goes back to JUCE's CoreAudio and
 the same device by name.
 
 ## When it goes wrong
@@ -97,6 +99,10 @@ None yet: the KalibreBench device measures (more tracks before a dropout
 at 64 samples) come once it can be chosen by default.
 
 ## History
+
+- 14 December 2026: on by default on the Mac (0199 layer 2), JUCE's behind
+  `KALIBRE_JUCE_DEVICES=on`; app test "stage 6 (0199, layer 2): on the Mac
+  Kalibre's own sound and MIDI ports are used by default…", failing first.
 
 - 12 December 2026: made (0193, layer 6, first part), tested on the
   musician's MacBook Air (speakers and microphone).

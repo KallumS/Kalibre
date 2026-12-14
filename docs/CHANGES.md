@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- On the Mac, Kalibre plays and hears MIDI through its own CoreAudio and CoreMIDI by default (stage 6, 0199 layer 2): the same devices by the same names; Settings shows them as "CoreAudio (Kalibre)"
 - Kalibre's own windows open at the size asked on a small screen, as JUCE's did: DAW Battle Pass and the settings windows were shrunk to fit it, and on Windows a settings window couldn't be made smaller than its smallest by Kalibre itself (0197 layer 7, found by CI)
 - The toolbox opens in a small window of Kalibre's own (0197 layer 7): as before, over the window, Esc or a click elsewhere closes it
 - Kalibre's main window is Kalibre's own now, not JUCE's (0197 layer 7): it looks and works as before, the browser, the rack and the arrangement in it; a question ("Save the changes?", a name to type) shows in a small window over it, under the top bar as before; the settings windows open in the middle of it

@@ -1,0 +1,112 @@
+# 0199. JUCE gone (stage 6): Kalibre's own by default, then JUCE's taken out, a layer at a time
+
+## Context
+
+Stages 0 to 5b are built (0191 to 0197): plug-ins apart, the engine's own
+graph and sound and MIDI devices, the foundation types, audio files, the
+window drawn on the graphics card and Kalibre's own views, menus,
+controls, text and windows. The musician asked (14 December) to go
+straight on from 5b to stage 6, then a full UAT, with no check-in between.
+
+The plan (`docs/research/OWN-FRAMEWORK.md`) called stage 6 small, "once
+the rest is done". It isn't small: most of Kalibre's own parts are built
+beside JUCE's, not in place of them. Counted on 14 December with
+`tools/juce_uses.py --everything` (every class and helper JUCE's modules
+declare, found by name in Kalibre's code; a guide, not a proof):
+
+| JUCE's module | Uses | | Folder | Uses |
+| --- | --- | --- | --- | --- |
+| `juce_core` (text, files, time, memory, streams, maths) | 5,718 | | `Source/App` | 3,609 (108 files) |
+| `juce_gui_basics` (views, keys, menus, windows) | 1,881 | | `Source/Engine` | 3,605 (91 files) |
+| `juce_graphics` (rectangles, colours, pictures, fonts) | 1,337 | | `Source/Framework` (the bridges) | 86 (32 files) |
+| `juce_audio_basics` (buffers, MIDI) | 1,005 | | `Tests/App` | 4,455 (44 files) |
+| `juce_audio_processors(_headless)` (hosting, the graph's nodes) | 943 | | `tools` | 341 (2 files) |
+| `juce_events` (the message loop, timers) | 446 | | | |
+| JUCE's macros (`JUCE_MAC`, …) | 242 | | | |
+| `juce_audio_formats`, `juce_audio_devices` | 230, 180 | | **All** | **12,096 (277 files)** |
+| `juce_osc`, `juce_midi_ci`, `juce_data_structures`, `juce_gui_extra`, `juce_dsp`, the rest | 116 | | | |
+
+And what's still switched off by default, each waiting on its parity list
+(each part's page in `docs/framework/`): Kalibre's own graph
+(`KALIBRE_OWN_GRAPH`), sound and MIDI devices (`KALIBRE_OWN_DEVICES`),
+VST3 and AU hosting (`KALIBRE_OWN_HOSTING`) and the Mac's own menus
+(`KALIBRE_OWN_MENUS`). The rows still open are mostly ones only a person
+can check: a real sound card's sound and its dropouts, a device unplugged,
+real plug-ins (Kontakt, SINE, Serum, FabFilter, Valhalla), MIDI 2.0
+devices, a long system exclusive from a keyboard.
+
+## Decision
+
+Stage 6 in seven layers, each measured by `--everything` going down,
+built, tested on all three systems and documented before the next, every
+build a Kalibre to use. JUCE's way for a part is deleted only after
+Kalibre's own has been the default on CI through a layer and through the
+UAT on the musician's Mac; until then it stays behind a `KALIBRE_JUCE_*`
+switch, as the window's and the audio files' do.
+
+1. **Measured.** `tools/juce_uses.py --everything` (by module; `--files`
+   file by file), and the open rows of every parity list gathered here.
+2. **Kalibre's own on by default**: the graph, the sound and MIDI devices
+   (the Mac's first, then Windows' and Linux's), VST3 and AU hosting and
+   the Mac's own menus, each as its parity list goes green: what CI can
+   check (its virtual sound cards and MIDI, the test plug-ins) first, the
+   by-hand rows on the musician's Mac in the UAT. JUCE's way behind
+   `KALIBRE_JUCE_GRAPH`, `KALIBRE_JUCE_DEVICES`, `KALIBRE_JUCE_HOSTING`,
+   `KALIBRE_JUCE_MENUS`.
+3. **Sound and MIDI types**: the graph, the devices and every built-in
+   device on kf's buffers and events (`kf::events` already carries the
+   graph's MIDI); the built-in devices Kalibre's own processors, not
+   JUCE's `AudioProcessor`; JUCE's few DSP parts replaced.
+4. **Plug-ins without JUCE**: Kalibre's own plug-in descriptions, list and
+   scanning in place of `PluginDescription`, `KnownPluginList` and the
+   format manager; CLAP, VST3 and AU through Kalibre's own hosts only
+   (CLAP's is already, 0021); LV2 and LADSPA on Linux by Kalibre's own; ARA
+   through Kalibre's own; a plug-in's window a view the system embeds
+   (NSView, HWND, X11), as `uikf::Foreign` holds JUCE's today.
+5. **The window's leftovers**: JUCE's way behind `KALIBRE_JUCE_WINDOWS`
+   deleted (once layer 2's UAT has passed with Kalibre's own); menus in a
+   window of Kalibre's own on Windows and Linux (the Mac's own on the
+   Mac); questions in Kalibre's own window; the bridges (`UiJuce`,
+   `DrawJuce`, `JuceView`, `Pen`'s JUCE half) and the look's JUCE half
+   gone; `Rectangle`, `Colour`, `Image` and `Font` kf's (`kf::draw`).
+6. **The foundation's leftovers**: text, files, time, memory, streams, the
+   zip, the MCP server's sockets, OSC and the maths helpers kf's or the
+   standard library's (stage 3's layer 6, finished now its edges are
+   gone); the Video tab on each system's own video.
+7. **The app around it, and JUCE gone**: Kalibre's own start-up and
+   message loop on each system, the menu bar, CMake making the app itself
+   (the Mac's bundle, Info.plist, icon, entitlements and signing; Windows'
+   resources; Linux's), the test plug-ins built straight on the SDKs, then
+   JUCE's fetch taken out of `cmake/App.cmake`. The licences checked (0191:
+   shine is LGPL, Link and the family's devices GPL).
+
+## Consequences
+
+- The largest stage by count: 12,096 uses in 277 files. Layers 3 to 6 are
+  mostly mechanical once layer 2 has made Kalibre's own the default, and
+  each moves a part at a time, the tests unchanged but for API moves.
+- Some rows can only be checked by hand (real plug-ins, a real sound card
+  and MIDI devices, Windows and Linux machines): those wait for the UAT
+  and for the musician, and the switch back stays until they pass.
+- The tests themselves use JUCE (4,455 uses): they move last in each
+  layer, after the code they test, with the same rule as ever (a test
+  changes only for an API move, to wait for slow CI, or when brand new).
+- Kalibre Player (KallumS/Kalibre-Music-Player) follows each layer.
+
+## Progress
+
+- Layer 1, measured (14 December): `tools/juce_uses.py --everything`, the
+  table above. The open parity rows: ALSA's dropouts and a real card,
+  ALSA MIDI 2.0 names, JACK patched elsewhere, WASAPI unplugged or its
+  rate changed, WinMM's long system exclusive, the Mac's sync and control
+  surfaces with Kalibre's own MIDI (all by hand); VST3 and AU with real
+  plug-ins, AUv3, a plug-in's right-click menu, 64-bit and note
+  expression, ARA; CLAP apart; the graph's every-test pass on CI (the
+  "Kalibre's own way" step, which didn't run while the app tests failed).
+- Layer 2, the Mac's sound and MIDI devices (14 December): Kalibre's own
+  CoreAudio and CoreMIDI by default on the Mac (their parity lists green
+  but the by-hand row of sync and surfaces, the UAT's), JUCE's with
+  `KALIBRE_JUCE_DEVICES=on`. Test first: "stage 6 (0199, layer 2): on the
+  Mac Kalibre's own sound and MIDI ports are used by default…". The Mac's
+  own menus wait: an NSMenu holds the program until it's closed, so every
+  test that opens a menu must first open it in a way a test can answer.

@@ -92,7 +92,10 @@ JUCE's window side 664 uses (`tools/juce_uses.py --ui`). Its
 record, with what's left and what to try on the Mac, is
 [`docs/sessions/2026-12-13-window.md`](docs/sessions/2026-12-13-window.md).
 After stage 5b, the musician said (14 December): go straight on to stage 6
-(JUCE gone) and then the full UAT, no check-in between.
+(JUCE gone) and then the full UAT, no check-in between. Stage 6 begun the
+same day (0199): measured (`tools/juce_uses.py --everything`, 12,096 uses),
+the Mac's own sound and MIDI devices on by default; its record is
+[`docs/sessions/2026-12-14-juce-gone.md`](docs/sessions/2026-12-14-juce-gone.md).
 
 ## Working in it
 

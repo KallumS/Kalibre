@@ -1,5 +1,6 @@
 #include "OwnAudioDevice.h"
 #include "Messages.h"
+#include <initializer_list>
 
 #if JUCE_MAC
 #include "CoreAudio.h"
@@ -33,8 +34,20 @@ namespace kal::owndevices
 bool wanted()
 {
    #if JUCE_MAC || JUCE_LINUX || JUCE_WINDOWS
-    const char* v = std::getenv ("KALIBRE_OWN_DEVICES");
-    return v != nullptr && (String (v) == "on" || String (v) == "1");
+    auto is = [] (const char* name, std::initializer_list<const char*> values)
+    {
+        const char* v = std::getenv (name);
+        if (v == nullptr) return false;
+        for (auto* x : values) if (String (v).equalsIgnoreCase (x)) return true;
+        return false;
+    };
+    if (is ("KALIBRE_JUCE_DEVICES", { "on", "1" }) || is ("KALIBRE_OWN_DEVICES", { "off", "0" })) return false;
+    if (is ("KALIBRE_OWN_DEVICES", { "on", "1" })) return true;
+   #if JUCE_MAC
+    return true;    // the Mac's by default (0199 layer 2): its parity list is green
+   #else
+    return false;   // Windows' and Linux's wait for their rows by hand (a real card, a device unplugged)
+   #endif
    #else
     return false;
    #endif

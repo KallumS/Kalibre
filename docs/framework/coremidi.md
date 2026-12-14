@@ -71,9 +71,11 @@ Mac only. On Windows and Linux the file is empty and JUCE's MIDI is used
 
 ## Switches and settings
 
-`KALIBRE_OWN_DEVICES=on` (or `1`): Kalibre's own CoreAudio and CoreMIDI.
-Without it, JUCE's. Nothing kept in songs or settings changes: identifiers
-are the same.
+On by default since 14 December (0199 layer 2), with the Mac's own
+CoreAudio; `KALIBRE_JUCE_DEVICES=on` (or `KALIBRE_OWN_DEVICES=off`) goes
+back to JUCE's. Nothing kept in songs or settings changes: identifiers are
+the same. Sync and control surfaces send through it now by default: their
+row by hand is the UAT's.
 
 ## When it goes wrong
 
@@ -103,6 +105,10 @@ under CoreMIDI's thread.
 None yet.
 
 ## History
+
+- 14 December 2026: on by default on the Mac (0199 layer 2), JUCE's behind
+  `KALIBRE_JUCE_DEVICES=on`; app test "stage 6 (0199, layer 2): on the Mac
+  Kalibre's own sound and MIDI ports are used by default…", failing first.
 
 - 12 December 2026: made (0193, layer 6), tested on the musician's MacBook
   Air with private test ports beside JUCE's.

@@ -284,7 +284,15 @@ all three systems). 5b was begun the same day (0197): seven layers, the
 first counting what's left (2,024 uses of JUCE's window side in 115 files)
 and measuring JUCE's (`ui.*`, and what a screen reader finds).
 
-### Stage 6. JUCE gone (S, once the rest is done)
+### Stage 6. JUCE gone (L, not S: begun 14 December, 0199)
+
+Measured on 14 December (`tools/juce_uses.py --everything`): 12,096 uses
+of JUCE in 277 of Kalibre's files, most of Kalibre's own parts still built
+beside JUCE's rather than in its place. Decision 0199 takes it in seven
+layers: measured; Kalibre's own on by default as each parity list goes
+green; sound and MIDI types; plug-ins without JUCE; the window's
+leftovers; the foundation's leftovers; the app around it, and JUCE's fetch
+taken out.
 
 The CMake fetch removed. Kalibre no longer needs JUCE's licence. (It stays
 AGPLv3 by its own choice; a closed build would still need the libraries'
