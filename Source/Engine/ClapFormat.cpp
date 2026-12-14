@@ -1,3 +1,4 @@
+#include "WeakReference.h"
 #include "Locks.h"
 #include "System.h"
 #include "Maths.h"
@@ -224,7 +225,7 @@ public:
         host.request_callback = [] (const clap_host_t* h)
         {
             auto* s = self (h);
-            kf::messages::post ([w = WeakReference<ClapInstance> (s)]
+            kf::messages::post ([w = kf::WeakReference<ClapInstance> (s)]
             {
                 if (auto* i = w.get()) i->plugin->on_main_thread (i->plugin);
             });
@@ -722,7 +723,7 @@ public:
         static const clap_host_latency_t hostLatency { [] (const clap_host_t* h) { self (h)->requestRestart(); } };
         static const clap_host_state_t hostState { [] (const clap_host_t* h)
         {
-            kf::messages::post ([w = WeakReference<ClapInstance> (self (h))]
+            kf::messages::post ([w = kf::WeakReference<ClapInstance> (self (h))]
             {
                 if (auto* i = w.get()) i->tellStateChanged (Changed::settings);
             });
@@ -759,7 +760,7 @@ public:
     // A restart (after a latency change) is done on the message thread.
     void requestRestart()
     {
-        kf::messages::post ([w = WeakReference<ClapInstance> (this)]
+        kf::messages::post ([w = kf::WeakReference<ClapInstance> (this)]
         {
             auto* i = w.get();
             if (! i || ! i->plugin || ! i->active || i->holder == nullptr) return;
@@ -835,7 +836,7 @@ public:
 
     class ClapView* view = nullptr;   // its window, while it's open
 
-    JUCE_DECLARE_WEAK_REFERENCEABLE (ClapInstance)
+    KF_DECLARE_WEAK_REFERENCEABLE (ClapInstance)
 };
 
 //==============================================================================
@@ -977,7 +978,7 @@ std::unique_ptr<kf::plugins::PluginView> ClapInstance::openView()
 
 bool ClapInstance::requestResize (uint32_t w, uint32_t h)
 {
-    kf::messages::post ([i = WeakReference<ClapInstance> (this), w, h]
+    kf::messages::post ([i = kf::WeakReference<ClapInstance> (this), w, h]
     {
         if (auto* p = i.get(); p != nullptr && p->view != nullptr) p->view->pluginResize (w, h);
     });

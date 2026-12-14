@@ -143,4 +143,42 @@ private:
     Thread& operator= (const Thread&) = delete;
 };
 
+//==============================================================================
+// A few threads that run jobs in the order given, as JUCE's ThreadPool does for
+// the calls Kalibre makes: addJob, and removeAllJobs, which drops the jobs not
+// begun and waits for those running (asked to stop, if told to interrupt them;
+// a job asks with ThreadPool::currentJobShouldExit()). One difference: going,
+// it waits for a running job however long it takes, where JUCE's gives up after
+// five seconds and then stops its threads by force.
+class ThreadPool
+{
+public:
+    explicit ThreadPool (int numberOfThreads, const String& threadName = "Pool",
+                         Thread::Priority = Thread::Priority::normal);
+    ~ThreadPool();
+
+    void addJob (std::function<void()>);
+    // True once no job is running (a negative time: waits for ever).
+    bool removeAllJobs (bool interruptRunningJobs, int timeOutMilliseconds);
+    int getNumJobs() const;     // waiting and running
+    int getNumThreads() const noexcept { return (int) workers.size(); }
+    static bool currentJobShouldExit();
+
+private:
+    class Worker;
+    struct Running { std::atomic<bool> shouldExit { false }; };
+    mutable std::mutex lock;
+    std::condition_variable changed;
+    std::vector<std::function<void()>> waiting;   // first in, first out
+    std::vector<std::shared_ptr<Running>> running;
+    bool closing = false;
+    std::vector<std::unique_ptr<Worker>> workers;
+
+    std::function<void()> next (std::shared_ptr<Running>&);
+    void finished (const std::shared_ptr<Running>&);
+
+    ThreadPool (const ThreadPool&) = delete;
+    ThreadPool& operator= (const ThreadPool&) = delete;
+};
+
 } // namespace kf

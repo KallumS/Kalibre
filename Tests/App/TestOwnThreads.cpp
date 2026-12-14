@@ -4,6 +4,8 @@
 // and as on time, the same listeners called.
 #include "Check.h"
 #include "Messages.h"
+#include "Threads.h"
+#include "WeakReference.h"
 
 #include <juce_events/juce_events.h>
 
@@ -12,6 +14,8 @@
 #include <chrono>
 #include <numeric>
 #include <string>
+#include <mutex>
+#include <thread>
 #include <vector>
 
 #if JUCE_MAC
@@ -440,4 +444,126 @@ TEST ("messages (0194, layer 4): change messages reach the same listeners in the
     const auto k = runChanges<kf::ChangeBroadcaster, KL>();
     CHECK_EQ (j, k);
     CHECK (! k.empty());
+}
+
+// One scenario, run on JUCE's pool and on Kalibre's: what ran, in what order, what was
+// dropped, how the waits answered. `Pool` gives the two the same calls.
+namespace
+{
+struct PoolStory
+{
+    std::vector<int> ran;
+    bool timedOutWhileRunning = true, waitedForRunning = false, sawStop = false;
+    int jobsAfterDrop = -1;
+    bool operator== (const PoolStory&) const = default;
+};
+
+template <typename Pool, typename ShouldExit>
+PoolStory poolStory (ShouldExit shouldExit)
+{
+    PoolStory story;
+    std::mutex m;
+    auto note = [&] (int i) { const std::lock_guard<std::mutex> l (m); story.ran.push_back (i); };
+    {
+        Pool pool (1);
+        // One thread: they run in the order given.
+        for (int i = 0; i < 20; ++i) pool.addJob ([&, i] { note (i); });
+        while (pool.getNumJobs() > 0) std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        // A long job running, three waiting: dropping them leaves the running one,
+        // and a short wait says it's still running.
+        std::atomic<bool> started { false }, release { false };
+        pool.addJob ([&] { started = true; while (! release) std::this_thread::sleep_for (std::chrono::milliseconds (1)); note (100); });
+        for (int i = 0; i < 3; ++i) pool.addJob ([&, i] { note (200 + i); });
+        while (! started) std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        story.timedOutWhileRunning = pool.removeAllJobs (false, 50);
+        story.jobsAfterDrop = pool.getNumJobs();
+        release = true;
+        story.waitedForRunning = pool.removeAllJobs (false, 5000);
+        // A job told to stop, as Kalibre's previews and warps are when they go.
+        std::atomic<bool> running { false };
+        pool.addJob ([&] { running = true; for (int i = 0; i < 5000 && ! shouldExit(); ++i) std::this_thread::sleep_for (std::chrono::milliseconds (1));
+                           story.sawStop = shouldExit(); });
+        while (! running) std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        pool.removeAllJobs (true, 5000);
+        // Jobs left waiting when it goes are dropped, not run.
+        pool.addJob ([&] { std::this_thread::sleep_for (std::chrono::milliseconds (30)); note (300); });
+        std::this_thread::sleep_for (std::chrono::milliseconds (5));
+        for (int i = 0; i < 3; ++i) pool.addJob ([&, i] { note (400 + i); });
+    }
+    return story;
+}
+} // namespace
+
+TEST ("threads (0199, layer 6): Kalibre's own thread pool runs, drops and waits for jobs as JUCE's ThreadPool does")
+{
+    const auto juces = poolStory<juce::ThreadPool> ([] { auto* j = juce::ThreadPoolJob::getCurrentThreadPoolJob(); return j != nullptr && j->shouldExit(); });
+    const auto ours = poolStory<kf::ThreadPool> ([] { return kf::ThreadPool::currentJobShouldExit(); });
+    auto show = [] (const char* who, const PoolStory& s)
+    {
+        std::printf ("    %s: %d ran (last %d), timed out %d, %d left, waited %d, saw stop %d\n", who, (int) s.ran.size(),
+                     s.ran.empty() ? -1 : s.ran.back(), (int) s.timedOutWhileRunning, s.jobsAfterDrop, (int) s.waitedForRunning, (int) s.sawStop);
+    };
+    show ("JUCE's", juces);
+    show ("Kalibre's", ours);
+    CHECK (ours == juces);
+    std::vector<int> expected (20);
+    std::iota (expected.begin(), expected.end(), 0);
+    expected.push_back (100);
+    expected.push_back (300);
+    CHECK (ours.ran == expected);
+}
+
+namespace
+{
+struct OursWeak { int n = 1; KF_DECLARE_WEAK_REFERENCEABLE (OursWeak) };
+struct JucesWeak { int n = 1; JUCE_DECLARE_WEAK_REFERENCEABLE (JucesWeak) };
+
+// What a message would find: the object while it's there, nothing once it's gone
+// or its master is cleared, copies alike, a reference made after clearing empty.
+template <template <typename> class Ref, typename Object>
+std::vector<int> weakStory()
+{
+    std::vector<int> seen;
+    auto look = [&] (const Ref<Object>& r) { seen.push_back (r.get() != nullptr ? r.get()->n : 0); };
+    Ref<Object> none;
+    look (none);
+    auto* a = new Object();
+    Ref<Object> r (a), copy = r;
+    look (r); look (copy);
+    a->n = 7;
+    look (copy);
+    delete a;
+    look (r); look (copy);
+    seen.push_back (r.wasObjectDeleted() ? 1 : 0);
+    seen.push_back (none.wasObjectDeleted() ? 1 : 0);
+    Object b;
+    Ref<Object> beforeClear (&b);
+    look (beforeClear);
+    b.masterReference.clear();
+    look (beforeClear);
+    seen.push_back (b.masterReference.getNumActiveWeakReferences());
+    return seen;
+}
+} // namespace
+
+TEST ("threads (0199, layer 6): Kalibre's own weak reference finds its object while it's there and nothing after, as JUCE's; one made on another thread is safe")
+{
+    const auto ours = weakStory<kf::WeakReference, OursWeak>();
+    const auto juces = weakStory<juce::WeakReference, JucesWeak>();
+    std::string text;
+    for (auto n : ours) text += std::to_string (n) + " ";
+    std::printf ("    Kalibre's: %s\n", text.c_str());
+    CHECK (ours == juces);
+
+    // Made from many threads at once, as a CLAP plug-in's audio thread may ask for a callback.
+    auto* object = new OursWeak();
+    std::vector<std::thread> threads;
+    std::atomic<int> found { 0 };
+    for (int t = 0; t < 8; ++t)
+        threads.emplace_back ([&] { for (int i = 0; i < 10'000; ++i) found += kf::WeakReference<OursWeak> (object).get() == object ? 1 : 0; });
+    for (auto& t : threads) t.join();
+    CHECK_EQ (found.load(), 80'000);
+    kf::WeakReference<OursWeak> kept (object);
+    delete object;
+    CHECK (kept.get() == nullptr);
 }

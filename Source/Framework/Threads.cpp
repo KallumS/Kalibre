@@ -377,4 +377,108 @@ void Thread::removeListener (Listener* l)
     listeners.erase (std::remove (listeners.begin(), listeners.end(), l), listeners.end());
 }
 
+//==============================================================================
+namespace { thread_local std::atomic<bool>* currentJobExit = nullptr; }
+
+class ThreadPool::Worker final : public Thread
+{
+public:
+    Worker (ThreadPool& p, const String& name) : Thread (name), pool (p) {}
+    ~Worker() override { stopThread (-1); }
+
+    void run() override
+    {
+        for (;;)
+        {
+            std::shared_ptr<Running> job;
+            auto f = pool.next (job);
+            if (! f) return;
+            currentJobExit = &job->shouldExit;
+            f();
+            currentJobExit = nullptr;
+            pool.finished (job);
+        }
+    }
+
+private:
+    ThreadPool& pool;
+};
+
+ThreadPool::ThreadPool (int numberOfThreads, const String& threadName, Thread::Priority priority)
+{
+    for (int i = 0; i < std::max (1, numberOfThreads); ++i)
+    {
+        workers.push_back (std::make_unique<Worker> (*this, threadName));
+        workers.back()->startThread (priority);
+    }
+}
+
+ThreadPool::~ThreadPool()
+{
+    removeAllJobs (true, -1);
+    {
+        const std::lock_guard<std::mutex> l (lock);
+        closing = true;
+    }
+    changed.notify_all();
+    workers.clear();   // each waits for its thread to finish
+}
+
+void ThreadPool::addJob (std::function<void()> job)
+{
+    if (! job) return;
+    {
+        const std::lock_guard<std::mutex> l (lock);
+        waiting.push_back (std::move (job));
+    }
+    changed.notify_all();
+}
+
+std::function<void()> ThreadPool::next (std::shared_ptr<Running>& job)
+{
+    std::unique_lock<std::mutex> l (lock);
+    changed.wait (l, [this] { return closing || ! waiting.empty(); });
+    if (waiting.empty()) return {};
+    auto f = std::move (waiting.front());
+    waiting.erase (waiting.begin());
+    job = std::make_shared<Running>();
+    running.push_back (job);
+    return f;
+}
+
+void ThreadPool::finished (const std::shared_ptr<Running>& job)
+{
+    {
+        const std::lock_guard<std::mutex> l (lock);
+        running.erase (std::remove (running.begin(), running.end(), job), running.end());
+    }
+    changed.notify_all();
+}
+
+bool ThreadPool::removeAllJobs (bool interruptRunningJobs, int timeOutMilliseconds)
+{
+    std::vector<std::function<void()>> dropped;   // let go outside the lock
+    std::unique_lock<std::mutex> l (lock);
+    dropped.swap (waiting);
+    auto waitedFor = running;
+    if (interruptRunningJobs)
+        for (auto& r : waitedFor) r->shouldExit = true;
+    const auto done = [&]
+    {
+        for (auto& r : waitedFor)
+            if (std::find (running.begin(), running.end(), r) != running.end()) return false;
+        return true;
+    };
+    if (timeOutMilliseconds < 0) { changed.wait (l, done); return true; }
+    return changed.wait_for (l, std::chrono::milliseconds (timeOutMilliseconds), done);
+}
+
+int ThreadPool::getNumJobs() const
+{
+    const std::lock_guard<std::mutex> l (lock);
+    return (int) (waiting.size() + running.size());
+}
+
+bool ThreadPool::currentJobShouldExit() { return currentJobExit != nullptr && currentJobExit->load(); }
+
 } // namespace kf

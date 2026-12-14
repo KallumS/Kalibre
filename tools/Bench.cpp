@@ -49,6 +49,12 @@
  #pragma comment (lib, "psapi.lib")
 #else
  #include <sys/resource.h>
+ #include <unistd.h>
+ #include <cstdio>
+ #include <string>
+ #if JUCE_MAC
+  #include <libproc.h>
+ #endif
 #endif
 
 using namespace juce;
@@ -618,9 +624,21 @@ double processMemoryMB (int pid)
     }
     return mb;
    #else
-    ChildProcess ps;   // its resident memory, in kilobytes
-    if (! ps.start (StringArray { "ps", "-o", "rss=", "-p", String (pid) })) return 0;
-    return ps.readAllProcessOutput().trim().getDoubleValue() / 1.0e3;
+    // Its resident memory, in kilobytes over a thousand, as `ps -o rss=` gave it,
+    // asked of the system itself, as ps asks it.
+   #if JUCE_MAC
+    proc_taskinfo info {};
+    if (proc_pidinfo (pid, PROC_PIDTASKINFO, 0, &info, (int) sizeof (info)) != (int) sizeof (info)) return 0;
+    return (double) info.pti_resident_size / 1024.0 / 1.0e3;
+   #else
+    long size = 0, resident = 0;
+    if (FILE* f = std::fopen (("/proc/" + std::to_string (pid) + "/statm").c_str(), "r"))
+    {
+        if (std::fscanf (f, "%ld %ld", &size, &resident) != 2) resident = 0;
+        std::fclose (f);
+    }
+    return (double) resident * (double) sysconf (_SC_PAGESIZE) / 1024.0 / 1.0e3;
+   #endif
    #endif
 }
 

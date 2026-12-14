@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include "Threads.h"
 #include "Library.h"
 #include "Swap.h"
 #include "TempoMap.h"
@@ -67,7 +68,7 @@ private:
     };
     Engine& engine;
     Swap<Sound> swap;
-    juce::ThreadPool pool { 1 };
+    kf::ThreadPool pool { 1 };
     std::atomic<int> requested { 0 };
     int playingId = -1;                        // audio thread
     int pos = 0;                               // audio thread
