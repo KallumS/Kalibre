@@ -272,6 +272,7 @@ add_library(KalibreApp STATIC
     Source/Engine/PluginApart.cpp
     Source/Engine/PluginApartWorkgroup.cpp
     Source/Engine/Vst3Host.cpp
+    Source/Engine/LadspaHost.cpp
     Source/Engine/AuHost.cpp
     Source/Engine/PluginApartWindow.cpp
     Source/Engine/PluginMenu.cpp
@@ -483,7 +484,7 @@ if(KALIBRE_BUILD_TESTS)
     Tests/App/TestFiles.cpp Tests/App/TestPlugins.cpp Tests/App/TestTrackKinds.cpp Tests/App/TestContainer.cpp Tests/App/TestTools.cpp Tests/App/TestFamilyDevices.cpp
     Tests/App/TestNeutral.cpp Tests/App/TestOrchestra.cpp Tests/App/TestPatches.cpp Tests/App/TestLibrary.cpp Tests/App/TestAgents.cpp Tests/App/TestRandom.cpp Tests/App/TestDrums.cpp Tests/App/TestDrumPads.cpp Tests/App/TestNetworkMidi.cpp
     Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp
-    Tests/App/TestApartPlugins.cpp Tests/App/TestOwnHosting.cpp Tests/App/TestOwnDevices.cpp Tests/App/TestOwnDevicesLinux.cpp Tests/App/TestOwnDevicesWindows.cpp Tests/App/TestOwnMidi.cpp Tests/App/TestJuceGone.cpp Tests/App/TestText.cpp Tests/App/TestOwnFiles.cpp Tests/App/TestOwnThreads.cpp Tests/App/TestOwnXml.cpp Tests/App/TestOwnState.cpp
+    Tests/App/TestApartPlugins.cpp Tests/App/TestOwnHosting.cpp Tests/App/TestOwnLadspa.cpp Tests/App/TestOwnDevices.cpp Tests/App/TestOwnDevicesLinux.cpp Tests/App/TestOwnDevicesWindows.cpp Tests/App/TestOwnMidi.cpp Tests/App/TestJuceGone.cpp Tests/App/TestText.cpp Tests/App/TestOwnFiles.cpp Tests/App/TestOwnThreads.cpp Tests/App/TestOwnXml.cpp Tests/App/TestOwnState.cpp
     Tests/App/TestOwnAudioFiles.cpp Tests/App/TestOwnDraw.cpp Tests/App/TestOwnUi.cpp Tests/App/TestOwnWindowLinux.cpp Tests/App/TestOwnWindowWin.cpp
     Tests/App/TestAra.cpp)
     # Instant Virtual Instrument's original beside Kalibre's own copy (0199, layer 4).
@@ -565,6 +566,18 @@ if(KALIBRE_BUILD_TESTS)
     endif()
     add_dependencies(KalibreAppTests KalibreTestClap)
     target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_TEST_CLAP="$<TARGET_FILE:KalibreTestClap>")
+
+    # A LADSPA library for the tests only (0199, layer 4), on the standard's own
+    # interface: Kalibre's own LADSPA hosting held against JUCE's (Linux) and
+    # JUCE's rules (the Mac). Never installed.
+    if(NOT WIN32)
+        add_library(KalibreTestLadspa MODULE Tests/Plugin/TestLadspa.cpp)
+        set_target_properties(KalibreTestLadspa PROPERTIES PREFIX "" SUFFIX ".so" OUTPUT_NAME "kalibre_test_ladspa"
+            CXX_VISIBILITY_PRESET hidden LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/test-ladspa"
+            LIBRARY_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/test-ladspa" LIBRARY_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/test-ladspa")
+        add_dependencies(KalibreAppTests KalibreTestLadspa)
+        target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_TEST_LADSPA="$<TARGET_FILE:KalibreTestLadspa>")
+    endif()
 
     # An ARA plug-in for the tests only (0192, layer 7): Kalibre's ARA calls
     # between processes are proved against ARA in Kalibre with it. Never installed.

@@ -6,6 +6,7 @@
 #include "PluginApart.h"
 #include "Vst3Host.h"
 #include "AuHost.h"
+#include "LadspaHost.h"
 #include "Folders.h"
 
 #include "ClapFormat.h"
@@ -51,14 +52,25 @@ bool PluginManager::ownScanning()
     return ! (v != nullptr && (String (v).equalsIgnoreCase ("on") || String (v) == "1"));
 }
 
-// A format Kalibre scans itself (0199 layer 4): VST3 and Audio Units, unless JUCE's are asked for.
-static bool scannedOwn (const String& format) { return PluginManager::ownScanning() && (format == "VST3" || format == "AudioUnit"); }
+// A format Kalibre scans itself (0199 layer 4): VST3, Audio Units and LADSPA, unless JUCE's are asked for.
+static bool scannedOwn (const String& format)
+{
+    return PluginManager::ownScanning() && (format == "VST3" || format == "AudioUnit" || format == "LADSPA");
+}
+
+// A format's own scan, each part.
+static std::vector<Description> describedOwn (const String& format, const String& id)
+{
+    if (format == "VST3") return vst3::describe (id);
+    if (format == "LADSPA") return ladspa::describe (id);
+    return au::describe (id);
+}
 
 // Each format's plug-ins: files, or identifiers (an Audio Unit's).
 static std::vector<String> pluginsOf (juce::AudioPluginFormat& format)
 {
     const auto name = own (format.getName());
-    if (scannedOwn (name)) return name == "VST3" ? vst3::findFiles() : au::findIdentifiers (false);
+    if (scannedOwn (name)) return name == "VST3" ? vst3::findFiles() : name == "LADSPA" ? ladspa::findFiles() : au::findIdentifiers (false);
     std::vector<String> out;
     for (auto& f : format.searchPathsForPlugins (format.getDefaultLocationsToSearch(), true, false)) out.push_back (own (f));
     return out;
@@ -67,14 +79,14 @@ static std::vector<String> pluginsOf (juce::AudioPluginFormat& format)
 static bool needsRescanning (juce::AudioPluginFormat& format, const Description& d)
 {
     const auto name = own (format.getName());
-    if (scannedOwn (name)) return name == "VST3" ? vst3::needsRescanning (d) : au::needsRescanning (d);
+    if (scannedOwn (name)) return name == "VST3" ? vst3::needsRescanning (d) : name == "LADSPA" ? ladspa::needsRescanning (d) : au::needsRescanning (d);
     return format.pluginNeedsRescanning (toJuce (d));
 }
 
 static bool stillExists (juce::AudioPluginFormat& format, const Description& d)
 {
     const auto name = own (format.getName());
-    if (scannedOwn (name)) return name == "VST3" ? vst3::stillExists (d) : au::stillExists (d);
+    if (scannedOwn (name)) return name == "VST3" ? vst3::stillExists (d) : name == "LADSPA" ? ladspa::stillExists (d) : au::stillExists (d);
     return format.doesPluginStillExist (toJuce (d));
 }
 
@@ -676,7 +688,7 @@ int PluginManager::runWorker (int argc, char* argv[])
             known = true;
             juce::OwnedArray<juce::PluginDescription> found;
             if (scannedOwn (format))
-                for (auto& d : format == "VST3" ? vst3::describe (id) : au::describe (id)) found.add (new juce::PluginDescription (toJuce (d)));
+                for (auto& d : describedOwn (format, id)) found.add (new juce::PluginDescription (toJuce (d)));
             else
                 f->findAllTypesForFile (found, toJuce (id));
             for (auto* d : found)
@@ -1000,6 +1012,13 @@ std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRe
     // Kalibre's own VST3 hosting, when chosen (0192, layer 6).
     if (d.pluginFormatName == "VST3" && vst3::chosen()) return vst3::create (toJuce (d), sampleRate, blockSize, error);
     if (d.pluginFormatName == "AudioUnit" && au::chosen()) return au::create (toJuce (d), sampleRate, blockSize, error);
+    if (d.pluginFormatName == "LADSPA" && ladspa::chosen())
+    {
+        kf::String why;
+        auto made = ladspa::create (d, sampleRate, blockSize, why);
+        error = toJuce (why);
+        return made;
+    }
     return formatManager.createPluginInstance (toJuce (d), sampleRate, blockSize, error);
 }
 

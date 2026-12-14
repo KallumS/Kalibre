@@ -338,8 +338,13 @@ switch, as the window's and the audio files' do.
   keyboard played from the computer's letter keys, on a key let go told by
   Kalibre's own windows as JUCE's (`View::keyStateChanged`,
   `kf::ui::isHeldNow`; each system's key-up, the Mac's modifiers, Linux's
-  repeats as JUCE's). Left with JUCE by the musician's choice: LV2 and
-  LADSPA (after stage 6). Left for later layers, as they need the graph to
+  repeats as JUCE's). LV2 and LADSPA, first left with JUCE by the
+  musician's choice, brought back into layer 4 at their asking the same
+  day ("include LV2 and LADSPA on Linux from stage 4 too"): LADSPA done,
+  Kalibre's own (`kal::ladspa`, docs/framework/ladspa-host.md), every
+  answer and sample JUCE's (Linux), JUCE's rules worked out (the Mac);
+  LV2 next, in pieces (its scan, its sound, MIDI, knobs and state, its
+  window). Left for later layers, as they need the graph to
   be Kalibre's own (layer 3's last): the JUCE editor around a plug-in's
   window (`kal::PluginViewEditor`). Build 880's Windows and Linux failures
   fixed; the layer's CI run checks them.

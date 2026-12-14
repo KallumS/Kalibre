@@ -162,6 +162,7 @@ public:
     juce::String getName (int length) const override { return toJuce (own.getName (length)); }
     juce::String getLabel() const override { return toJuce (own.getLabel()); }
     juce::String getText (float v, int length) const override { return toJuce (own.getText (v, length)); }
+    juce::String getCurrentValueAsText() const override { return toJuce (own.getCurrentValueAsText()); }
     float getValueForText (const juce::String& text) const override { return own.getValueForText (kf::String (text.toStdString())); }
     int getNumSteps() const override { return own.getNumSteps(); }
     bool isDiscrete() const override { return own.isDiscrete(); }
@@ -199,6 +200,8 @@ public:
         tellBuses();
         setLatencySamples (own->getLatencySamples());
         own->latencyChanged = [this] { setLatencySamples (own->getLatencySamples()); };
+        // Its main sets set from inside it (JUCE's setPlayConfigDetails, as a LADSPA plug-in's hosting does).
+        own->channelsAsked = [this] (int ins, int outs, double rate, int block) { setPlayConfigDetails (ins, outs, rate, block); };
         own->stateChanged = [this] (kf::audio::Processor::Changed c)
         {
             using C = kf::audio::Processor::Changed;

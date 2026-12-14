@@ -143,7 +143,7 @@ public:
     bool isAutomatable() const noexcept { return attributes.automatable; }
     bool isMetaParameter() const noexcept { return attributes.meta; }
     bool isOrientationInverted() const noexcept { return attributes.inverted; }
-    String getCurrentValueAsText() const { return getText (getValue(), 1024); }
+    virtual String getCurrentValueAsText() const { return getText (getValue(), 1024); }   // a hosted plug-in's may say it its own way
     // Each step's words, for a discrete one (JUCE's getAllValueStrings).
     virtual std::vector<String> getAllValueStrings() const;
 

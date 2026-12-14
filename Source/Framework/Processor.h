@@ -150,6 +150,10 @@ public:
         if (latency.exchange (samples) != samples && latencyChanged) latencyChanged();
     }
     std::function<void()> latencyChanged;   // set by whoever holds it (the message thread)
+    // It asks for this many channels in its main sets, the others off, and this rate (as
+    // JUCE's setPlayConfigDetails, called from inside a plug-in's hosting): set by whoever
+    // holds it, which sets its buses as asked.
+    std::function<void (int inputs, int outputs, double sampleRate, int blockSize)> channelsAsked;
 
     // Its knobs, switches and choices, in order: each told its place (its index).
     void addParameter (std::unique_ptr<Parameter> p)
