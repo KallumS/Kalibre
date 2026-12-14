@@ -7,11 +7,13 @@
     song saved with either opens with the other (Tests/App/TestOwnLv2.cpp).
     Built on the Mac and Linux (the tests hold it against JUCE's on both);
     Kalibre lists LV2 plug-ins on Linux only, as before.
-    So far: finding them and how the list knows them. Next: opening and
-    playing them (sound, MIDI, knobs, state), then their windows.
+    Finding them and how the list knows them (Lv2Host.cpp); opening and
+    playing them: sound, MIDI, knobs, programs, state (Lv2Instance.cpp).
+    Next: their windows.
 */
 #pragma once
 #include "PluginDescription.h"
+#include <juce_audio_processors/juce_audio_processors.h>
 #include <optional>
 #include <vector>
 
@@ -30,4 +32,16 @@ bool mightBe (const kf::String& fileOrIdentifier);
 std::vector<kf::plugins::Description> describe (const kf::String& fileOrIdentifier);
 bool needsRescanning (const kf::plugins::Description&);   // always, as JUCE's
 bool stillExists (const kf::plugins::Description&);       // its URI still known
+
+// Whether Kalibre hosts LV2 plug-ins with this, not with JUCE's: by default; JUCE's
+// with KALIBRE_JUCE_HOSTING=on (or naming it: lv2). A test chooses.
+bool chosen();
+void choose (std::optional<bool>);
+
+// The plug-in a description's URI names, opened as JUCE's LV2 hosting opens it (the
+// error, if it can't be, in JUCE's words). Message thread.
+std::unique_ptr<juce::AudioPluginInstance> create (const kf::plugins::Description&, double sampleRate, int blockSize,
+                                                   kf::String& error);
+// True for an instance made by create().
+bool isOwn (const juce::AudioPluginInstance&);
 } // namespace kal::lv2

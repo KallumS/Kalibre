@@ -1,0 +1,2203 @@
+/*
+    Lv2Instance - Kalibre's own LV2 hosting, its second part (stage 6,
+    decision 0199 layer 4; docs/framework/lv2-host.md): an LV2 plug-in opened
+    and played, straight on lilv (LV2's own library, the copy that comes with
+    JUCE), not through JUCE's hosting. The plug-in is one of Kalibre's own
+    (kf::plugins::Plugin), held for JUCE's graph as the CLAP and LADSPA hosts'
+    are (OwnProcessor).
+    Every choice JUCE's LV2 hosting makes, this makes the same, step for step:
+    the features it offers (and a plug-in refused for one it needs and isn't
+    offered), its ports (control, CV, audio, atom; any other kind refused), its
+    parameters (each input control port by its symbol, then each patch:writable
+    property, sorted by its URI; the lv2:enabled port as a bypass, turned the
+    other way up; the latency and free-wheeling ports hidden) in their port
+    groups, its buses from its port groups and channel designations, its
+    presets as programs, its state kept by lilv as text (the same bytes),
+    its default state given when it asks, the plug-in made again at each
+    prepareToPlay (the rate can't change otherwise) with its state carried
+    over, the song's position and MIDI into its atom sequences, MIDI and
+    parameter changes out of them, its latency read after each block, free
+    wheeling while it renders offline, and its worker (work it asks for done
+    on a thread of its own, the answers given back after its next block).
+    A song saved with either opens with the other, and sounds the same, bit
+    for bit (Tests/App/TestOwnLv2.cpp).
+    Better than JUCE's, where nothing it hears or saves changes: what the
+    plug-in changes itself (a knob turned in its window, a state changed) is
+    told to Kalibre on the message thread, not from the audio thread, and each
+    plug-in's worker answers only it (JUCE's shared one could hand one
+    plug-in's answers to another's audio thread).
+    No window yet (hasWindow false): what a window will need on the plug-in's
+    side (its messages to the plug-in) is here.
+    Built on the Mac and Linux; Kalibre lists LV2 plug-ins on Linux only.
+    No JUCE but the holder (OwnProcessor) and its lock.
+*/
+#include "Lv2Host.h"
+#include "Lv2World.h"
+#include "OwnProcessor.h"
+#include "Plugin.h"
+#include "Locks.h"
+#include "Threads.h"
+#include "Messages.h"
+#include "System.h"
+
+#ifdef Bool
+ #undef Bool   // X11's
+#endif
+#ifdef verify
+ #undef verify   // an older Mac SDK's
+#endif
+
+#if defined (__clang__)
+ #pragma clang diagnostic push
+ #pragma clang diagnostic ignored "-Wzero-as-null-pointer-constant"
+ #pragma clang diagnostic ignored "-Wcast-align"
+ #pragma clang diagnostic ignored "-Wparentheses"
+ #pragma clang diagnostic ignored "-Wnullability-extension"
+ #pragma clang diagnostic ignored "-Wsign-conversion"
+#elif defined (__GNUC__)
+ #pragma GCC diagnostic push
+ #pragma GCC diagnostic ignored "-Wzero-as-null-pointer-constant"
+ #pragma GCC diagnostic ignored "-Wcast-align"
+ #pragma GCC diagnostic ignored "-Wparentheses"
+ #pragma GCC diagnostic ignored "-Wsign-conversion"
+#endif
+extern "C"
+{
+#include "lv2/atom/atom.h"
+#include "lv2/atom/forge.h"
+#include "lv2/atom/util.h"
+#include "lv2/buf-size/buf-size.h"
+#include "lv2/core/lv2.h"
+#include "lv2/log/log.h"
+#include "lv2/midi/midi.h"
+#include "lv2/options/options.h"
+#include "lv2/patch/patch.h"
+#include "lv2/port-groups/port-groups.h"
+#include "lv2/presets/presets.h"
+#include "lv2/resize-port/resize-port.h"
+#include "lv2/state/state.h"
+#include "lv2/time/time.h"
+#include "lv2/ui/ui.h"
+#include "lv2/units/units.h"
+#include "lv2/urid/urid.h"
+#include "lv2/worker/worker.h"
+}
+#if defined (__clang__)
+ #pragma clang diagnostic pop
+#elif defined (__GNUC__)
+ #pragma GCC diagnostic pop
+#endif
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <deque>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace kal::lv2
+{
+namespace
+{
+using kf::String;
+
+std::atomic<int>& choice() { static std::atomic<int> c { -1 }; return c; }
+
+//==============================================================================
+// lilv's nodes, freed when they go.
+struct FreeNode { void operator() (LilvNode* n) const noexcept { lilv_node_free (n); } };
+using Node = std::unique_ptr<LilvNode, FreeNode>;
+struct FreeNodes { void operator() (LilvNodes* n) const noexcept { lilv_nodes_free (n); } };
+using Nodes = std::unique_ptr<LilvNodes, FreeNodes>;
+struct FreeState { void operator() (LilvState* s) const noexcept { lilv_state_free (s); } };
+
+Node uri (const char* u) { return Node (lilv_new_uri (world::get(), u)); }
+
+template <typename Fn>
+void forEach (const LilvNodes* nodes, Fn&& fn)
+{
+    if (nodes == nullptr) return;
+    LILV_FOREACH (nodes, i, nodes) fn (lilv_nodes_get (nodes, i));
+}
+
+// A node's words: a URI's, or anything's (JUCE's lilvNodeToUriString and lilvNodeToString).
+std::string uriOf (const LilvNode* n)
+{
+    const char* s = n != nullptr ? lilv_node_as_uri (n) : nullptr;
+    return s != nullptr ? s : "";
+}
+std::string stringOf (const LilvNode* n)
+{
+    const char* s = n != nullptr ? lilv_node_as_string (n) : nullptr;
+    return s != nullptr ? s : "";
+}
+
+// A number, from a float or a whole number; else the fallback (JUCE's Port::getFloatValue).
+float floatOf (const LilvNode* n, float fallback)
+{
+    if (lilv_node_is_float (n) || lilv_node_is_int (n)) return lilv_node_as_float (n);
+    return fallback;
+}
+
+//==============================================================================
+// Each URI the plug-in names, numbered from 1 in the order first asked for (jalv's symap,
+// as JUCE's SymbolMap): the same numbers JUCE's gives it, asked for in the same order.
+class SymbolMap
+{
+public:
+    LV2_URID map (const char* u)
+    {
+        const std::string s = u != nullptr ? u : "";
+        const auto it = std::lower_bound (indices.begin(), indices.end(), s,
+                                          [this] (std::size_t i, const std::string& str) { return strings[i] < str; });
+        if (it != indices.end() && strings[*it] == s) return static_cast<LV2_URID> (*it + 1);
+        const auto index = strings.size();
+        indices.insert (it, index);
+        strings.push_back (s);
+        return static_cast<LV2_URID> (index + 1);
+    }
+    const char* unmap (LV2_URID urid) const
+    {
+        const auto index = (std::size_t) (LV2_URID) (urid - 1);
+        return index < strings.size() ? strings[index].c_str() : nullptr;
+    }
+    LV2_URID_Map mapFeature() { return { this, [] (LV2_URID_Map_Handle h, const char* u) { return static_cast<SymbolMap*> (h)->map (u); } }; }
+    LV2_URID_Unmap unmapFeature()
+    {
+        return { this, [] (LV2_URID_Unmap_Handle h, LV2_URID u) { return static_cast<const SymbolMap*> (h)->unmap (u); } };
+    }
+
+private:
+    std::deque<std::string> strings;   // a deque: what unmap gave stays where it is
+    std::vector<std::size_t> indices;
+};
+
+struct UsefulUrids
+{
+    explicit UsefulUrids (SymbolMap& m) : symap (m) {}
+    SymbolMap& symap;
+   #define X(token) const LV2_URID m##token = symap.map (token);
+    X (LV2_ATOM__Bool)
+    X (LV2_ATOM__Double)
+    X (LV2_ATOM__Float)
+    X (LV2_ATOM__Int)
+    X (LV2_ATOM__Long)
+    X (LV2_ATOM__Object)
+    X (LV2_ATOM__Sequence)
+    X (LV2_ATOM__atomTransfer)
+    X (LV2_ATOM__beatTime)
+    X (LV2_ATOM__eventTransfer)
+    X (LV2_ATOM__frameTime)
+    X (LV2_LOG__Error)
+    X (LV2_LOG__Note)
+    X (LV2_LOG__Trace)
+    X (LV2_LOG__Warning)
+    X (LV2_MIDI__MidiEvent)
+    X (LV2_PATCH__Set)
+    X (LV2_PATCH__property)
+    X (LV2_PATCH__value)
+    X (LV2_STATE__StateChanged)
+    X (LV2_TIME__Position)
+    X (LV2_TIME__barBeat)
+    X (LV2_TIME__beat)
+    X (LV2_TIME__beatUnit)
+    X (LV2_TIME__beatsPerBar)
+    X (LV2_TIME__beatsPerMinute)
+    X (LV2_TIME__frame)
+    X (LV2_TIME__speed)
+    X (LV2_TIME__bar)
+    X (LV2_UI__floatProtocol)
+    X (LV2_UNITS__beat)
+    X (LV2_UNITS__frame)
+   #undef X
+};
+
+// What the plug-in says on stderr, as JUCE's (which stops a debug build on an error or warning).
+class Log
+{
+public:
+    LV2_Log_Log* feature() { return &log; }
+
+private:
+    static int vprintfCallback (LV2_Log_Handle, LV2_URID, const char* fmt, va_list ap) { return std::vfprintf (stderr, fmt, ap); }
+    static int printfCallback (LV2_Log_Handle h, LV2_URID type, const char* fmt, ...)
+    {
+        va_list list;
+        va_start (list, fmt);
+        const auto result = vprintfCallback (h, type, fmt, list);
+        va_end (list);
+        return result;
+    }
+    LV2_Log_Log log { this, printfCallback, vprintfCallback };
+};
+
+// The features offered, and the list of them ending in null that a plug-in is given.
+struct Features
+{
+    explicit Features (std::vector<LV2_Feature>&& f) : features (std::move (f))
+    {
+        for (const auto& x : features) pointers.push_back (&x);
+        pointers.push_back (nullptr);
+    }
+    std::vector<LV2_Feature> features;
+    std::vector<const LV2_Feature*> pointers;
+};
+
+// An atom forge for a URI map (JUCE's lv2_shared::AtomForge).
+class AtomForge
+{
+public:
+    explicit AtomForge (LV2_URID_Map m) : map (m), chunk (map.map (map.handle, LV2_ATOM__Chunk)) { lv2_atom_forge_init (&forge, &map); }
+    void setBuffer (void* buf, std::size_t size) { lv2_atom_forge_set_buffer (&forge, static_cast<uint8_t*> (buf), size); }
+    LV2_Atom_Forge* get() { return &forge; }
+    const LV2_Atom_Forge* get() const { return &forge; }
+    void writeChunk (uint32_t size) { lv2_atom_forge_atom (&forge, size, chunk); }
+
+private:
+    LV2_URID_Map map;
+    LV2_Atom_Forge forge;
+    LV2_URID chunk;
+};
+
+// An object written into a forge, closed when it goes.
+struct ObjectFrame
+{
+    ObjectFrame (LV2_Atom_Forge* f, LV2_URID id, LV2_URID otype) : forge (f) { lv2_atom_forge_object (forge, &frame, id, otype); }
+    ~ObjectFrame() { lv2_atom_forge_pop (forge, &frame); }
+    LV2_Atom_Forge_Frame frame;
+    LV2_Atom_Forge* forge;
+    ObjectFrame (const ObjectFrame&) = delete;
+    ObjectFrame& operator= (const ObjectFrame&) = delete;
+};
+
+// A number from an atom of any numeric kind (JUCE's NumericAtomParser).
+struct NumericAtomParser
+{
+    explicit NumericAtomParser (LV2_URID_Map m) : mapFeature (m) {}
+    LV2_URID map (const char* s) const { return mapFeature.map (mapFeature.handle, s); }
+
+    std::optional<float> parse (const LV2_Atom* atom) const
+    {
+        if (atom == nullptr) return {};
+        const void* data = atom + 1;
+        auto as = [&] (LV2_URID type, auto sample) -> std::optional<float>
+        {
+            using T = decltype (sample);
+            if (atom->type == type && atom->size == sizeof (T)) return (float) *static_cast<const T*> (data);
+            return {};
+        };
+        if (auto v = as (mLV2_ATOM__Bool, int32_t {})) return v;
+        if (auto v = as (mLV2_ATOM__Int, int32_t {})) return v;
+        if (auto v = as (mLV2_ATOM__Long, int64_t {})) return v;
+        if (auto v = as (mLV2_ATOM__Float, float {})) return v;
+        if (auto v = as (mLV2_ATOM__Double, double {})) return v;
+        return {};
+    }
+
+    const LV2_URID_Map mapFeature;
+   #define X(str) const LV2_URID m##str = map (str);
+    X (LV2_ATOM__Double)
+    X (LV2_ATOM__Float)
+    X (LV2_ATOM__Int)
+    X (LV2_ATOM__Long)
+    X (LV2_ATOM__Bool)
+   #undef X
+};
+
+// A patch:Set the plug-in sends (or a window): the property it sets, if it's the plug-in's own (JUCE's PatchSetHelper).
+struct PatchSetHelper
+{
+    PatchSetHelper (LV2_URID_Map m, const char* pluginUri) : parser (m), pluginUrid (parser.map (pluginUri)) {}
+
+    template <typename Callback>
+    void processPatchSet (const LV2_Atom_Object* object, Callback&& callback) const
+    {
+        if (object->body.otype != mLV2_PATCH__Set) return;
+        const LV2_Atom* subject = nullptr;
+        const LV2_Atom* property = nullptr;
+        const LV2_Atom* value = nullptr;
+        LV2_Atom_Object_Query query[] { { mLV2_PATCH__subject, &subject },
+                                        { mLV2_PATCH__property, &property },
+                                        { mLV2_PATCH__value, &value },
+                                        LV2_ATOM_OBJECT_QUERY_END };
+        lv2_atom_object_query (object, query);
+        if (subject != nullptr && ! (subject->type == mLV2_ATOM__URID && reinterpret_cast<const LV2_Atom_URID*> (subject)->body == pluginUrid))
+            return;
+        if (property == nullptr || property->type != mLV2_ATOM__URID) return;
+        const auto parsed = parser.parse (value);
+        if (! parsed.has_value()) return;
+        callback (reinterpret_cast<const LV2_Atom_URID*> (property)->body, *parsed);
+    }
+
+    template <typename Callback>
+    void processPatchSet (const LV2_Atom_Event* event, Callback&& callback) const
+    {
+        if (event->body.type == mLV2_ATOM__Object)
+            processPatchSet (reinterpret_cast<const LV2_Atom_Object*> (&event->body), std::forward<Callback> (callback));
+    }
+
+    NumericAtomParser parser;
+    LV2_URID pluginUrid;
+   #define X(str) const LV2_URID m##str = parser.map (str);
+    X (LV2_ATOM__Bool)
+    X (LV2_ATOM__Object)
+    X (LV2_ATOM__URID)
+    X (LV2_PATCH__Set)
+    X (LV2_PATCH__property)
+    X (LV2_PATCH__subject)
+    X (LV2_PATCH__value)
+   #undef X
+};
+
+//==============================================================================
+// The worker (LV2's worker extension): work a plug-in asks for in its block, done on a
+// thread of its own, the answers given back to it after its next block. As JUCE's, with
+// one queue each way for each plug-in: what the audio thread does is lock-free.
+enum class Realtime { no, yes };
+
+// Messages of any size one way: its size, then its bytes (JUCE's WorkQueue). One writer, one reader.
+class WorkQueue
+{
+public:
+    explicit WorkQueue (int size) : fifo (size), data ((std::size_t) size) {}
+
+    LV2_Worker_Status push (std::size_t size, const void* contents)
+    {
+        const auto* bytes = static_cast<const char*> (contents);
+        const auto numToWrite = sizeof (std::size_t) + size;
+        if ((std::size_t) fifo.getFreeSpace() < numToWrite) return LV2_WORKER_ERR_NO_SPACE;
+        char header[sizeof (std::size_t)];
+        std::memcpy (header, &size, sizeof size);
+        const auto scope = fifo.write ((int) numToWrite);
+        std::size_t index = 0;
+        scope.forEach ([&] (int i)
+        {
+            data[(std::size_t) i] = index < sizeof header ? header[index] : bytes[index - sizeof header];
+            ++index;
+        });
+        return LV2_WORKER_SUCCESS;
+    }
+
+    // The next message into dest (its room made beforehand); empty when there's none.
+    void pop (std::vector<char>& dest)
+    {
+        dest.clear();
+        if ((std::size_t) fifo.getNumReady() < sizeof (std::size_t)) return;
+        char header[sizeof (std::size_t)];
+        std::size_t index = 0;
+        fifo.read ((int) sizeof header).forEach ([&] (int i) { header[index++] = data[(std::size_t) i]; });
+        std::size_t size = 0;
+        std::memcpy (&size, header, sizeof size);
+        dest.resize (size);
+        index = 0;
+        fifo.read ((int) size).forEach ([&] (int i) { dest[index++] = data[(std::size_t) i]; });
+    }
+
+private:
+    kf::AbstractFifo fifo;
+    std::vector<char> data;
+};
+
+struct HandleHolder
+{
+    virtual ~HandleHolder() = default;
+    virtual LV2_Handle getHandle() const = 0;
+    virtual const LV2_Worker_Interface* getWorkerInterface() const = 0;
+};
+
+class WorkScheduler;
+
+// The one thread every plug-in's work is done on (JUCE's SharedThreadedWorker): made while any
+// plug-in is open; a millisecond's rest when there's nothing to do.
+class SharedWorker final : private kf::Thread
+{
+public:
+    SharedWorker() : Thread ("LV2 Worker") { startThread(); }
+    ~SharedWorker() override { stopThread (-1); }
+
+    static std::shared_ptr<SharedWorker> shared()
+    {
+        static std::mutex lock;
+        static std::weak_ptr<SharedWorker> made;
+        const std::lock_guard<std::mutex> l (lock);
+        if (auto w = made.lock()) return w;
+        auto w = std::make_shared<SharedWorker>();
+        made = w;
+        return w;
+    }
+
+    void add (WorkScheduler* s)
+    {
+        const kf::ScopedLock l (lock);
+        schedulers.push_back (s);
+    }
+    // Once this returns, its plug-in's work isn't being done, and won't be.
+    void remove (WorkScheduler* s)
+    {
+        const kf::ScopedLock l (lock);
+        schedulers.erase (std::remove (schedulers.begin(), schedulers.end(), s), schedulers.end());
+    }
+
+private:
+    void run() override;
+    kf::CriticalSection lock;
+    std::vector<WorkScheduler*> schedulers;
+};
+
+class WorkScheduler
+{
+public:
+    explicit WorkScheduler (HandleHolder& h) : holder (h) {}
+
+    LV2_Worker_Schedule& getWorkerSchedule() { return schedule; }
+
+    // Its answers, given back to the plug-in after its block (the audio thread).
+    void processResponses()
+    {
+        for (;;)
+        {
+            outgoing.pop (message);
+            const auto* worker = holder.getWorkerInterface();
+            if (message.empty() || holder.getHandle() == nullptr || worker == nullptr) break;
+            worker->work_response (holder.getHandle(), (uint32_t) message.size(), message.data());
+        }
+    }
+
+    void registerHandle()
+    {
+        worker->add (this);
+        registered = true;
+    }
+    void deregisterHandle()
+    {
+        registered = false;
+        worker->remove (this);
+    }
+
+    // One piece of work done, on the worker's thread: false if there was none to do.
+    bool workOne()
+    {
+        incoming.pop (buffer);
+        if (buffer.empty() || holder.getHandle() == nullptr || holder.getWorkerInterface() == nullptr) return false;
+        doWork (Realtime::yes, (uint32_t) buffer.size(), buffer.data());
+        return true;
+    }
+
+    // JUCE's never reaches here (its plug-in's setNonRealtime stops at FeaturesData), so work is
+    // always done on the thread, offline too: kept so.
+    void setNonRealtime (bool nonRealtime) { realtime = ! nonRealtime; }
+
+private:
+    struct RespondHandle
+    {
+        WorkScheduler& scheduler;
+        Realtime realtime;
+    };
+
+    LV2_Worker_Status doWork (Realtime rt, uint32_t size, const void* data)
+    {
+        // The plug-in's work is never done on two threads at once (the worker spec's words).
+        const kf::ScopedLock lock (workMutex);
+        RespondHandle respondHandle { *this, rt };
+        return holder.getWorkerInterface()->work (holder.getHandle(), respond, &respondHandle, size, data);
+    }
+
+    static LV2_Worker_Status respond (LV2_Worker_Respond_Handle h, uint32_t size, const void* data)
+    {
+        auto& r = *static_cast<RespondHandle*> (h);
+        if (r.realtime == Realtime::yes)
+            return r.scheduler.registered ? r.scheduler.outgoing.push (size, data) : LV2_WORKER_ERR_UNKNOWN;
+        return r.scheduler.holder.getWorkerInterface()->work_response (r.scheduler.holder.getHandle(), size, data);
+    }
+
+    LV2_Worker_Status scheduleWork (uint32_t size, const void* data)
+    {
+        if (! realtime)
+        {
+            if (holder.getHandle() == nullptr || holder.getWorkerInterface() == nullptr) return LV2_WORKER_ERR_UNKNOWN;
+            return doWork (Realtime::no, size, data);
+        }
+        return registered ? incoming.push (size, data) : LV2_WORKER_ERR_UNKNOWN;
+    }
+
+    static constexpr int queueSize = 8192;
+    std::shared_ptr<SharedWorker> worker = SharedWorker::shared();
+    HandleHolder& holder;
+    LV2_Worker_Schedule schedule { this, [] (LV2_Worker_Schedule_Handle h, uint32_t size, const void* data)
+                                         { return static_cast<WorkScheduler*> (h)->scheduleWork (size, data); } };
+    kf::CriticalSection workMutex;
+    WorkQueue incoming { queueSize }, outgoing { queueSize };
+    std::vector<char> message = std::vector<char> (queueSize), buffer = std::vector<char> (queueSize);
+    std::atomic<bool> registered { false };
+    bool realtime = true;
+};
+
+void SharedWorker::run()
+{
+    while (! threadShouldExit())
+    {
+        bool did = false;
+        {
+            const kf::ScopedLock l (lock);
+            for (auto* s : schedulers) did = s->workOne() || did;
+        }
+        if (! did) kf::Thread::sleep (1);
+    }
+}
+
+//==============================================================================
+struct FeaturesDataListener
+{
+    virtual ~FeaturesDataListener() = default;
+    virtual LV2_Resize_Port_Status resizeCallback (uint32_t index, std::size_t size) = 0;
+};
+
+// What a plug-in is offered (JUCE's FeaturesData): its block sizes, the URI map, the worker,
+// resizing its ports, the log (a debug build's), and states it may restore on any thread.
+class FeaturesData
+{
+public:
+    FeaturesData (HandleHolder& h, FeaturesDataListener& l, int32_t maxBlockSizeIn, int32_t sequenceSizeIn, const UsefulUrids* u)
+        : urids (u), listener (l), maxBlockSize (maxBlockSizeIn), sequenceSize (sequenceSizeIn), workScheduler (h)
+    {
+    }
+
+    int32_t getMaxBlockSize() const noexcept { return maxBlockSize; }
+    void setNonRealtime (bool newValue) { realtime = ! newValue; }   // as JUCE's: kept here, read nowhere
+    const LV2_Feature* const* getFeatureArray() const noexcept { return features.pointers.data(); }
+
+    static std::vector<std::string> getFeatureUris()
+    {
+        std::vector<std::string> out;
+        for (const auto& f : makeFeatures ({}, {}, {}, {}, {}, {})) out.push_back (f.URI);
+        return out;
+    }
+
+    void processResponses() { workScheduler.processResponses(); }
+    void registerHandle() { workScheduler.registerHandle(); }
+    void deregisterHandle() { workScheduler.deregisterHandle(); }
+
+private:
+    static std::vector<LV2_Feature> makeFeatures (LV2_URID_Map* map, LV2_URID_Unmap* unmap, LV2_Options_Option* options,
+                                                  LV2_Worker_Schedule* schedule, LV2_Resize_Port_Resize* resize,
+                                                  [[maybe_unused]] LV2_Log_Log* log)
+    {
+        return { LV2_Feature { LV2_STATE__loadDefaultState, nullptr },
+                 LV2_Feature { LV2_BUF_SIZE__boundedBlockLength, nullptr },
+                 LV2_Feature { LV2_URID__map, map },
+                 LV2_Feature { LV2_URID__unmap, unmap },
+                 LV2_Feature { LV2_OPTIONS__options, options },
+                 LV2_Feature { LV2_WORKER__schedule, schedule },
+                 LV2_Feature { LV2_STATE__threadSafeRestore, nullptr },
+                #if JUCE_DEBUG
+                 LV2_Feature { LV2_LOG__log, log },
+                #endif
+                 LV2_Feature { LV2_RESIZE_PORT__resize, resize } };
+    }
+
+    LV2_Options_Option makeOption (const char* uid, const int32_t* ptr)
+    {
+        return { LV2_OPTIONS_INSTANCE, 0, urids->symap.map (uid), sizeof (int32_t), urids->symap.map (LV2_ATOM__Int), ptr };
+    }
+
+    const UsefulUrids* urids;
+    FeaturesDataListener& listener;
+    LV2_Resize_Port_Resize resize { this, [] (LV2_Resize_Port_Feature_Data d, uint32_t index, std::size_t size)
+                                          { return static_cast<FeaturesData*> (d)->listener.resizeCallback (index, size); } };
+    Log log;
+    const int32_t minBlockSize = 0, maxBlockSize = 0, sequenceSize = 0;
+    std::vector<LV2_Options_Option> options { makeOption (LV2_BUF_SIZE__minBlockLength, &minBlockSize),
+                                              makeOption (LV2_BUF_SIZE__maxBlockLength, &maxBlockSize),
+                                              makeOption (LV2_BUF_SIZE__sequenceSize, &sequenceSize),
+                                              { LV2_OPTIONS_INSTANCE, 0, 0, 0, 0, nullptr } };   // the last nulled out
+    WorkScheduler workScheduler;
+    LV2_URID_Map map = urids->symap.mapFeature();
+    LV2_URID_Unmap unmap = urids->symap.unmapFeature();
+    Features features { makeFeatures (&map, &unmap, options.data(), &workScheduler.getWorkerSchedule(), &resize, log.feature()) };
+    bool realtime = true;
+};
+
+//==============================================================================
+// What a window (when there's one) sends the plug-in for its next block: a port, its kind,
+// its bytes. The block only tries for it, as JUCE's (never waits).
+struct MessageHeader
+{
+    uint32_t portIndex;
+    uint32_t protocol;
+};
+
+class UiMessages
+{
+public:
+    UiMessages() { data.reserve (8192); }
+
+    void pushMessage (MessageHeader header, uint32_t size, const void* buffer)
+    {
+        const kf::SpinLock::ScopedLockType l (lock);
+        const FullHeader full { header, size };
+        const auto* h = reinterpret_cast<const char*> (&full);
+        const auto* b = static_cast<const char*> (buffer);
+        data.insert (data.end(), h, h + sizeof full);
+        data.insert (data.end(), b, b + size);
+    }
+
+    template <typename Callback>
+    void readAllAndClear (Callback&& callback)
+    {
+        const kf::SpinLock::ScopedTryLockType l (lock);
+        if (! l.isLocked() || data.empty()) return;
+        const auto* end = data.data() + data.size();
+        for (const char* p = data.data(); p < end;)
+        {
+            FullHeader full;
+            std::memcpy (&full, p, sizeof full);
+            callback (full.header, full.size, p + sizeof full);
+            p += sizeof full + full.size;
+        }
+        data.clear();
+    }
+
+private:
+    struct FullHeader
+    {
+        MessageHeader header;
+        uint32_t size;
+    };
+    kf::SpinLock lock;
+    std::vector<char> data;
+};
+
+//==============================================================================
+// A port's choices, as JUCE's StoredScalePoint: kept in order of value, one for each value.
+struct ScalePoint
+{
+    String label;
+    float value;
+};
+
+struct ParameterInfo
+{
+    std::vector<ScalePoint> scalePoints;   // in order of value
+    String identifier;                     // "sym:" and a port's symbol, or "des:" and a property's URI
+    float defaultValue = 0.0f, min = 0.0f, max = 1.0f;
+    bool isToggle = false, isInteger = false, isEnum = false;
+
+    static void insert (std::vector<ScalePoint>& points, ScalePoint p)
+    {
+        const auto it = std::lower_bound (points.begin(), points.end(), p.value, [] (const ScalePoint& a, float b) { return a.value < b; });
+        if (it == points.end() || p.value < it->value) points.insert (it, std::move (p));
+    }
+};
+
+enum class Direction { input, output, unknown };
+enum class Kind { control, audio, cv, atom, unknown };
+
+struct PortHeader
+{
+    String name;
+    std::string symbol;
+    uint32_t index;
+    Direction direction;
+};
+
+struct ControlPort
+{
+    ControlPort (const PortHeader& h, const ParameterInfo& i) : header (h), info (i) {}
+    PortHeader header;
+    ParameterInfo info;
+    float currentValue = info.defaultValue;
+};
+
+struct CvPort { PortHeader header; };
+struct AudioPort { PortHeader header; };
+
+// Room aligned to 8 bytes, as JUCE's SingleSizeAlignedStorage (its size the same sum).
+class AlignedStorage
+{
+public:
+    AlignedStorage() = default;
+    explicit AlignedStorage (std::size_t bytes) : storage (new char[bytes + 8]), aligned (storage.get()), space (bytes + 8)
+    {
+        aligned = std::align (8, bytes, aligned, space);
+    }
+    void* data() const { return aligned; }
+    std::size_t size() const { return space; }
+
+private:
+    std::unique_ptr<char[]> storage;
+    void* aligned = nullptr;
+    std::size_t space = 0;
+};
+
+AlignedStorage grow (AlignedStorage storage, std::size_t size)
+{
+    if (size <= storage.size()) return storage;
+    AlignedStorage bigger { std::max (size, (storage.size() * 3) / 2) };
+    std::memcpy (bigger.data(), storage.data(), storage.size());
+    return bigger;
+}
+
+// An atom port: its own room (8 bytes aligned, as atoms must be), and a forge to write in it.
+class AtomPort
+{
+public:
+    AtomPort (PortHeader h, std::size_t bytes, SymbolMap& map, bool supportsTime)
+        : header (std::move (h)), contents (bytes), forge (map.mapFeature()), time (supportsTime) {}
+
+    PortHeader header;
+
+    void replaceWithChunk()
+    {
+        forge.setBuffer (data(), size());
+        forge.writeChunk ((uint32_t) (size() - sizeof (LV2_Atom)));
+    }
+    void replaceBufferWithAtom (const LV2_Atom* atom)
+    {
+        const auto total = atom->size + sizeof (LV2_Atom);
+        if (total <= size()) std::memcpy (data(), atom, total);
+        else replaceWithChunk();
+    }
+    void beginSequence()
+    {
+        forge.setBuffer (data(), size());
+        lv2_atom_forge_sequence_head (forge.get(), &frame, 0);
+    }
+    void endSequence() { lv2_atom_forge_pop (forge.get(), &frame); }
+    void addAtomToSequence (int64_t timestamp, const LV2_Atom* atom)
+    {
+        addEventToSequence (timestamp, atom->type, atom->size, reinterpret_cast<const char*> (atom) + sizeof (LV2_Atom));
+    }
+    void addEventToSequence (int64_t timestamp, uint32_t type, uint32_t size, const void* content)
+    {
+        lv2_atom_forge_frame_time (forge.get(), timestamp);
+        lv2_atom_forge_atom (forge.get(), size, type);
+        lv2_atom_forge_write (forge.get(), content, size);
+    }
+    void ensureSizeInBytes (std::size_t size) { contents = grow (std::move (contents), size); }
+
+    char* data() noexcept { return static_cast<char*> (contents.data()); }
+    const char* data() const noexcept { return static_cast<const char*> (contents.data()); }
+    std::size_t size() const noexcept { return contents.size(); }
+    AtomForge& getForge() { return forge; }
+    const AtomForge& getForge() const { return forge; }
+    bool getSupportsTime() const { return time; }
+
+private:
+    AlignedStorage contents;
+    AtomForge forge;
+    LV2_Atom_Forge_Frame frame {};
+    bool time = false;
+};
+
+Direction directionOf (const LilvPlugin* plugin, const LilvPort* port)
+{
+    if (lilv_port_is_a (plugin, port, uri (LV2_CORE__InputPort).get())) return Direction::input;
+    if (lilv_port_is_a (plugin, port, uri (LV2_CORE__OutputPort).get())) return Direction::output;
+    return Direction::unknown;
+}
+
+Kind kindOf (const LilvPlugin* plugin, const LilvPort* port)
+{
+    if (lilv_port_is_a (plugin, port, uri (LV2_CORE__ControlPort).get())) return Kind::control;
+    if (lilv_port_is_a (plugin, port, uri (LV2_CORE__AudioPort).get())) return Kind::audio;
+    if (lilv_port_is_a (plugin, port, uri (LV2_CORE__CVPort).get())) return Kind::cv;
+    if (lilv_port_is_a (plugin, port, uri (LV2_ATOM__AtomPort).get())) return Kind::atom;
+    return Kind::unknown;
+}
+
+ParameterInfo infoForPort (const LilvPlugin* plugin, const LilvPort* port)
+{
+    ParameterInfo info;
+    LilvNode* def = nullptr;
+    LilvNode* min = nullptr;
+    LilvNode* max = nullptr;
+    lilv_port_get_range (plugin, port, &def, &min, &max);
+    const Node defOwner (def), minOwner (min), maxOwner (max);
+    if (LilvScalePoints* points = lilv_port_get_scale_points (plugin, port))
+    {
+        LILV_FOREACH (scale_points, i, points)
+        {
+            const auto* p = lilv_scale_points_get (points, i);
+            const auto* value = lilv_scale_point_get_value (p);
+            if (lilv_node_is_float (value) || lilv_node_is_int (value))
+                ParameterInfo::insert (info.scalePoints, { String (stringOf (lilv_scale_point_get_label (p))), lilv_node_as_float (value) });
+        }
+        lilv_scale_points_free (points);
+    }
+    info.identifier = "sym:" + String (stringOf (lilv_port_get_symbol (plugin, port)));
+    info.defaultValue = floatOf (def, 0.0f);
+    info.min = floatOf (min, 0.0f);
+    info.max = floatOf (max, 1.0f);
+    info.isToggle = lilv_port_has_property (plugin, port, uri (LV2_CORE__toggled).get());
+    info.isInteger = lilv_port_has_property (plugin, port, uri (LV2_CORE__integer).get());
+    info.isEnum = lilv_port_has_property (plugin, port, uri (LV2_CORE__enumeration).get());
+    return info;
+}
+
+// Every port, by kind (JUCE's Ports): none of a kind it doesn't know, or it isn't opened.
+struct Ports
+{
+    static constexpr int sequenceSize = 8192;
+
+    std::vector<ControlPort> controlPorts;
+    std::vector<CvPort> cvPorts;
+    std::vector<AudioPort> audioPorts;
+    std::vector<AtomPort> atomPorts;
+
+    static std::optional<Ports> getPorts (const LilvPlugin* plugin, SymbolMap& symap)
+    {
+        Ports value;
+        bool successful = true;
+        const auto timeNode = uri (LV2_TIME__Position);
+        for (uint32_t i = 0, n = lilv_plugin_get_num_ports (plugin); i != n; ++i)
+        {
+            const auto* port = lilv_plugin_get_port_by_index (plugin, i);
+            LilvNode* name = lilv_port_get_name (plugin, port);
+            const PortHeader header { String (stringOf (name)), stringOf (lilv_port_get_symbol (plugin, port)), i, directionOf (plugin, port) };
+            lilv_node_free (name);
+            switch (kindOf (plugin, port))
+            {
+                case Kind::control: value.controlPorts.emplace_back (header, infoForPort (plugin, port)); break;
+                case Kind::cv: value.cvPorts.push_back ({ header }); break;
+                case Kind::audio: value.audioPorts.push_back ({ header }); break;
+                case Kind::atom:
+                    value.atomPorts.emplace_back (header, (std::size_t) sequenceSize, symap, lilv_port_supports_event (plugin, port, timeNode.get()));
+                    break;
+                case Kind::unknown: successful = false; break;
+            }
+        }
+        const auto minimumSize = uri (LV2_RESIZE_PORT__minimumSize);
+        for (auto& atomPort : value.atomPorts)
+        {
+            const Node minSize (lilv_port_get (plugin, lilv_plugin_get_port_by_index (plugin, atomPort.header.index), minimumSize.get()));
+            if (minSize != nullptr) atomPort.ensureSizeInBytes ((std::size_t) lilv_node_as_int (minSize.get()));
+        }
+        if (! successful) return std::nullopt;
+        return value;
+    }
+};
+
+//==============================================================================
+// The plug-in made (lilv's instance), with what it's given: its URI map, its ports, its
+// features (JUCE's InstanceWithSupports).
+class InstanceWithSupports final : private FeaturesDataListener, private HandleHolder
+{
+public:
+    InstanceWithSupports (const LilvPlugin* plugin, std::unique_ptr<SymbolMap>&& symapIn, Ports portsIn, int32_t initialBufferSize, double sampleRate)
+        : symap (std::move (symapIn)), ports (std::move (portsIn)),
+          features (*this, *this, initialBufferSize, Ports::sequenceSize, &urids),
+          instance (lilv_plugin_instantiate (plugin, sampleRate, features.getFeatureArray()))
+    {
+        // Its worker, if it says it has one (a copy of what it gives, as JUCE's).
+        if (instance != nullptr && lilv_plugin_has_extension_data (plugin, uri (LV2_WORKER__interface).get()))
+            if (const auto* w = static_cast<const LV2_Worker_Interface*> (lilv_instance_get_extension_data (instance, LV2_WORKER__interface)))
+            {
+                workerInterface = *w;
+                hasWorker = true;
+            }
+        if (instance == nullptr) return;
+        handle = lilv_instance_get_handle (instance);
+        for (auto& port : ports.controlPorts) lilv_instance_connect_port (instance, port.header.index, &port.currentValue);
+        for (auto& port : ports.atomPorts) lilv_instance_connect_port (instance, port.header.index, port.data());
+        for (auto& port : ports.cvPorts) lilv_instance_connect_port (instance, port.header.index, nullptr);
+        for (auto& port : ports.audioPorts) lilv_instance_connect_port (instance, port.header.index, nullptr);
+        features.registerHandle();
+    }
+
+    ~InstanceWithSupports() override
+    {
+        if (instance != nullptr) features.deregisterHandle();
+        if (instance != nullptr) lilv_instance_free (instance);
+    }
+
+    std::unique_ptr<SymbolMap> symap;
+    const UsefulUrids urids { *symap };
+    Ports ports;
+    FeaturesData features;
+    LilvInstance* instance = nullptr;
+    UiMessages uiToProcessor;
+
+private:
+    LV2_Handle handle = nullptr;
+    LV2_Worker_Interface workerInterface {};
+    bool hasWorker = false;
+
+    LV2_Handle getHandle() const override { return handle; }
+    const LV2_Worker_Interface* getWorkerInterface() const override { return hasWorker ? &workerInterface : nullptr; }
+
+    // The plug-in asks for more room in one of its atom ports. As JUCE's: the number it gives
+    // read as a place among the atom ports (not the port's own number), outputs only.
+    LV2_Resize_Port_Status resizeCallback (uint32_t index, std::size_t size) override
+    {
+        if (ports.atomPorts.size() <= index) return LV2_RESIZE_PORT_ERR_UNKNOWN;
+        auto& port = ports.atomPorts[index];
+        if (port.header.direction != Direction::output) return LV2_RESIZE_PORT_ERR_UNKNOWN;
+        port.ensureSizeInBytes (size);
+        lilv_instance_connect_port (instance, port.header.index, port.data());
+        return LV2_RESIZE_PORT_SUCCESS;
+    }
+
+    InstanceWithSupports (const InstanceWithSupports&) = delete;
+    InstanceWithSupports& operator= (const InstanceWithSupports&) = delete;
+};
+
+//==============================================================================
+// Its state, as lilv keeps one: saved from the plug-in and its control ports, given back to them.
+struct StatefulPortUrids
+{
+    explicit StatefulPortUrids (SymbolMap& map)
+        : Float (map.map (LV2_ATOM__Float)), Double (map.map (LV2_ATOM__Double)), Int (map.map (LV2_ATOM__Int)), Long (map.map (LV2_ATOM__Long)) {}
+    const LV2_URID Float, Double, Int, Long;
+};
+
+class PortMap
+{
+public:
+    explicit PortMap (Ports& ports)
+    {
+        for (auto& port : ports.controlPorts) symbolToControlPort.emplace (port.header.symbol, &port);
+    }
+
+    struct PortState { const void* data; uint32_t size; uint32_t kind; };
+
+    PortState getState (const std::string& symbol, const StatefulPortUrids& urids) const
+    {
+        if (auto* port = find (symbol)) return { &port->currentValue, sizeof (float), urids.Float };
+        return { nullptr, 0, 0 };
+    }
+
+    void restoreState (const std::string& symbol, const StatefulPortUrids& urids, PortState ps) const
+    {
+        auto* port = find (symbol);
+        if (port == nullptr) return;   // not a control port: not given back, as JUCE's
+        if (ps.kind == urids.Float) port->currentValue = valueFrom<float> (ps);
+        else if (ps.kind == urids.Double) port->currentValue = valueFrom<double> (ps);
+        else if (ps.kind == urids.Int) port->currentValue = valueFrom<int32_t> (ps);
+        else if (ps.kind == urids.Long) port->currentValue = valueFrom<int64_t> (ps);
+        else port->currentValue = 0.0f;
+    }
+
+private:
+    template <typename Value>
+    static float valueFrom (PortState ps)
+    {
+        Value v {};
+        std::memcpy (&v, ps.data, std::min ((std::size_t) ps.size, sizeof (Value)));
+        return (float) v;
+    }
+    ControlPort* find (const std::string& symbol) const
+    {
+        const auto it = symbolToControlPort.find (symbol);
+        return it != symbolToControlPort.end() ? it->second : nullptr;
+    }
+    std::map<std::string, ControlPort*> symbolToControlPort;
+};
+
+class PluginState
+{
+public:
+    PluginState() = default;
+    explicit PluginState (LilvState* s) : state (s) {}
+
+    const LilvState* get() const noexcept { return state.get(); }
+
+    void restore (InstanceWithSupports& instance, PortMap& portMap) const
+    {
+        if (state != nullptr) SaveRestoreHandle { instance, portMap }.restore (state.get());
+    }
+
+    std::string toString (LV2_URID_Map* map, LV2_URID_Unmap* unmap, const char* u) const
+    {
+        char* text = lilv_state_to_string (world::get(), map, unmap, state.get(), u, nullptr);
+        std::string out = text != nullptr ? text : "";
+        lilv_free (text);
+        return out;
+    }
+
+    String getLabel() const
+    {
+        const char* l = state != nullptr ? lilv_state_get_label (state.get()) : nullptr;
+        return l != nullptr ? String (l) : String();
+    }
+
+    class SaveRestoreHandle
+    {
+    public:
+        SaveRestoreHandle (InstanceWithSupports& i, PortMap& portMap)
+            : instance (i.instance), features (i.features.getFeatureArray()), urids (*i.symap), map (portMap) {}
+
+        PluginState save (const LilvPlugin* plugin, LV2_URID_Map* mapFeature)
+        {
+            return PluginState { lilv_state_new_from_instance (plugin, instance, mapFeature, nullptr, nullptr, nullptr, nullptr,
+                                                               getPortValue, this, LV2_STATE_IS_POD | LV2_STATE_IS_PORTABLE, features) };
+        }
+        void restore (const LilvState* s) { lilv_state_restore (s, instance, setPortValue, this, 0, features); }
+
+    private:
+        static const void* getPortValue (const char* symbol, void* userData, uint32_t* size, uint32_t* type)
+        {
+            auto& h = *static_cast<SaveRestoreHandle*> (userData);
+            const auto st = h.map.getState (symbol, h.urids);
+            *size = st.size;
+            *type = st.kind;
+            return st.data;
+        }
+        static void setPortValue (const char* symbol, void* userData, const void* value, uint32_t size, uint32_t type)
+        {
+            const auto& h = *static_cast<const SaveRestoreHandle*> (userData);
+            h.map.restoreState (symbol, h.urids, { value, size, type });
+        }
+
+        LilvInstance* instance = nullptr;
+        const LV2_Feature* const* features = nullptr;
+        const StatefulPortUrids urids;
+        PortMap& map;
+    };
+
+private:
+    std::unique_ptr<LilvState, FreeState> state;
+};
+
+//==============================================================================
+// Its parameters' values, each with two "changed" flags: one for the plug-in, one for a
+// window (JUCE's ParameterValuesAndFlags and FlagCache, one bit an item).
+class FlagCache
+{
+public:
+    explicit FlagCache (std::size_t items) : flags ((items + 31) / 32) { for (auto& f : flags) f = 0; }
+    void set (std::size_t index, uint32_t bits) { flags[index / 32].fetch_or ((bits & 1u) << (index % 32), std::memory_order_acq_rel); }
+    template <typename Callback>
+    void ifSet (Callback&& callback)
+    {
+        for (std::size_t w = 0; w < flags.size(); ++w)
+        {
+            const auto prev = flags[w].exchange (0, std::memory_order_acq_rel);
+            for (std::size_t b = 0; b < 32; ++b)
+                if (((prev >> b) & 1u) != 0) callback (w * 32 + b);
+        }
+    }
+    void clear() { for (auto& f : flags) f = 0; }
+
+private:
+    std::vector<std::atomic<uint32_t>> flags;
+};
+
+enum class Update { no, yes };
+
+class ParameterValuesAndFlags
+{
+public:
+    explicit ParameterValuesAndFlags (std::size_t n) : values (n), needsUiUpdate (n), needsProcessorUpdate (n)
+    {
+        for (auto& v : values) v = 0.0f;
+    }
+    std::size_t size() const noexcept { return values.size(); }
+    void set (std::size_t index, float value, Update update)
+    {
+        values[index].store (value, std::memory_order_relaxed);
+        needsUiUpdate.set (index, update == Update::yes ? 1 : 0);
+        needsProcessorUpdate.set (index, update == Update::yes ? 1 : 0);
+    }
+    float get (std::size_t index) const noexcept { return values[index].load (std::memory_order_relaxed); }
+    template <typename Callback>
+    void ifProcessorValuesChanged (Callback&& callback)
+    {
+        needsProcessorUpdate.ifSet ([&] (std::size_t i) { callback (i, values[i].load (std::memory_order_relaxed)); });
+    }
+    void clearUiFlags() { needsUiUpdate.clear(); }
+
+private:
+    std::vector<std::atomic<float>> values;
+    FlagCache needsUiUpdate, needsProcessorUpdate;
+};
+
+// A control port or a patch property as a parameter, with JUCE's LV2Parameter's answers.
+class Lv2Parameter : public kf::plugins::PluginParameter
+{
+public:
+    Lv2Parameter (const String& nameIn, const ParameterInfo& infoIn, ParameterValuesAndFlags& floatCache)
+        : PluginParameter (infoIn.identifier, 0, nameIn), cache (floatCache), info (infoIn), range (info.min, info.max),
+          wholeName (nameIn), normalisedDefault (range.convertTo0to1 (infoIn.defaultValue))
+    {
+        for (std::size_t i = 1; i < info.scalePoints.size(); ++i)
+            midPoints.push_back ((info.scalePoints[i - 1].value + info.scalePoints[i].value) * 0.5f);
+    }
+
+    float getValue() const override { return range.convertTo0to1 (getDenormalisedValue()); }
+    void setValue (float f) override { cache.set ((std::size_t) getParameterIndex(), range.convertFrom0to1 (f), Update::yes); }
+
+    // From a window's message (the audio thread): told to Kalibre on the message thread.
+    void setDenormalisedValue (float denormalised)
+    {
+        cache.set ((std::size_t) getParameterIndex(), denormalised, Update::yes);
+        changed = true;
+    }
+    // From the plug-in or its state: told to Kalibre now (the message thread) or soon (the audio thread).
+    void setDenormalisedValueWithoutTriggeringUpdate (float denormalised, bool tellNow)
+    {
+        cache.set ((std::size_t) getParameterIndex(), denormalised, Update::no);
+        if (tellNow) sendValueChangedMessageToListeners (range.convertTo0to1 (denormalised));
+        else changed = true;
+    }
+    // What the audio thread changed, told (the message thread). As JUCE's tells it: the
+    // value's 0..1 in its own range (a bypass's too, not turned over).
+    void tellIfChanged()
+    {
+        if (changed.exchange (false)) sendValueChangedMessageToListeners (range.convertTo0to1 (getDenormalisedValue()));
+    }
+
+    float getDenormalisedValue() const noexcept { return cache.get ((std::size_t) getParameterIndex()); }
+    float getDefaultValue() const override { return normalisedDefault; }
+    float getDenormalisedDefaultValue() const { return info.defaultValue; }
+
+    float getValueForText (const String& text) const override
+    {
+        if (! info.isEnum) return range.convertTo0to1 (text.getFloatValue());
+        for (const auto& p : info.scalePoints)
+            if (p.label == text) return range.convertTo0to1 (p.value);
+        return normalisedDefault;
+    }
+
+    int getNumSteps() const override
+    {
+        if (info.isToggle) return 2;
+        if (info.isEnum) return (int) info.scalePoints.size();
+        if (info.isInteger) return (int) (range.end - range.start) + 1;
+        return Parameter::defaultNumSteps();
+    }
+    bool isDiscrete() const override { return info.isEnum || info.isInteger || info.isToggle; }
+    bool isBoolean() const override { return info.isToggle; }
+
+    std::vector<String> getAllValueStrings() const override
+    {
+        if (! info.isEnum) return {};
+        return Parameter::getAllValueStrings();
+    }
+
+    String getText (float normalisedValue, int) const override
+    {
+        const auto denormalised = range.convertFrom0to1 (normalisedValue);
+        if (info.isEnum && ! info.scalePoints.empty())
+        {
+            // The nearest choice: found between the midpoints of their values (JUCE's words).
+            const auto index = std::distance (midPoints.begin(), std::lower_bound (midPoints.begin(), midPoints.end(), denormalised));
+            return info.scalePoints[(std::size_t) index].label;
+        }
+        if (info.isToggle) return denormalised > 0.0f ? "On" : "Off";
+        if (info.isInteger) return String ((int) denormalised);
+        return String (denormalised);
+    }
+
+    String getName (int maxLength) const override { return wholeName.substring (0, maxLength); }
+
+protected:
+    ParameterValuesAndFlags& cache;
+    const ParameterInfo info;
+    std::vector<float> midPoints;
+    const kf::audio::Range<float> range;
+    const String wholeName;
+    const float normalisedDefault;
+    std::atomic<bool> changed { false };
+};
+
+// The lv2:enabled port as a bypass: on when it's off (JUCE's BypassParameter).
+struct BypassParameter final : public Lv2Parameter
+{
+    BypassParameter (const ParameterInfo& info, ParameterValuesAndFlags& cache) : Lv2Parameter ("Bypass", info, cache) {}
+    float getValue() const override { return Lv2Parameter::getValue() > 0.0f ? 0.0f : 1.0f; }
+    void setValue (float v) override { Lv2Parameter::setValue (v > 0.0f ? 0.0f : 1.0f); }
+    float getDefaultValue() const override { return 0.0f; }
+    bool isDiscrete() const override { return true; }
+    bool isBoolean() const override { return true; }
+    int getNumSteps() const override { return 2; }
+    std::vector<String> getAllValueStrings() const override { return { "Off", "On" }; }
+};
+
+//==============================================================================
+// Where a parameter's value goes to the plug-in: its control port, or a patch:Set in its
+// control atom port (JUCE's ParameterWriter).
+using FloatWriter = void (*) (LV2_Atom_Forge*, float);
+
+struct ParameterWriterUrids
+{
+    LV2_URID mLV2_PATCH__Set, mLV2_PATCH__property, mLV2_PATCH__value, mLV2_ATOM__eventTransfer;
+};
+
+struct ParameterWriter
+{
+    ControlPort* port = nullptr;         // a port's
+    FloatWriter write = nullptr;         // a property's
+    LV2_URID urid = 0;
+    uint32_t controlPortIndex = 0;
+
+    void writeToProcessor (const ParameterWriterUrids& urids, LV2_Atom_Forge* forge, float value) const
+    {
+        if (port != nullptr) { port->currentValue = value; return; }
+        if (forge == nullptr) return;
+        lv2_atom_forge_frame_time (forge, 0);
+        ObjectFrame object { forge, 0, urids.mLV2_PATCH__Set };
+        lv2_atom_forge_key (forge, urids.mLV2_PATCH__property);
+        lv2_atom_forge_urid (forge, urid);
+        lv2_atom_forge_key (forge, urids.mLV2_PATCH__value);
+        write (forge, value);
+    }
+    const LV2_URID* getUrid() const { return port == nullptr ? &urid : nullptr; }
+    const uint32_t* getPortIndex() const { return port != nullptr ? &port->header.index : nullptr; }
+};
+
+void writeFloatToForge (LV2_Atom_Forge* f, float v) { lv2_atom_forge_float (f, v); }
+void writeDoubleToForge (LV2_Atom_Forge* f, float v) { lv2_atom_forge_double (f, (double) v); }
+void writeIntToForge (LV2_Atom_Forge* f, float v) { lv2_atom_forge_int (f, (int32_t) v); }
+void writeLongToForge (LV2_Atom_Forge* f, float v) { lv2_atom_forge_long (f, (int64_t) v); }
+void writeBoolToForge (LV2_Atom_Forge* f, float v) { lv2_atom_forge_bool (f, v > 0.5f); }
+
+struct ParameterData
+{
+    ParameterInfo info;
+    ParameterWriter writer;
+    std::string group;
+    String name;
+};
+
+// Its port groups, each a group of parameters, nested as they say (JUCE's IntermediateParameterTree).
+class IntermediateParameterTree
+{
+public:
+    IntermediateParameterTree()
+    {
+        const auto symbolNode = uri (LV2_CORE__symbol), nameNode = uri (LV2_CORE__name);
+        for (const auto& group : getGroups())
+        {
+            const Node symbol (lilv_world_get (world::get(), group.get(), symbolNode.get(), nullptr));
+            const Node name (lilv_world_get (world::get(), group.get(), nameNode.get(), nullptr));
+            auto g = std::make_unique<kf::plugins::ParameterGroup>();
+            g->id = stringOf (symbol.get());
+            g->name = stringOf (name.get());
+            g->separator = "|";
+            owning.emplace (uriOf (group.get()), std::move (g));
+        }
+    }
+
+    void addParameter (const std::string& group, std::unique_ptr<Lv2Parameter> param)
+    {
+        if (param == nullptr) return;
+        const auto it = owning.find (group);
+        (it != owning.end() ? *it->second : topLevel).add (std::move (param));
+    }
+
+    static kf::plugins::ParameterGroup getTree (IntermediateParameterTree tree)
+    {
+        std::map<std::string, kf::plugins::ParameterGroup*> nonowning;
+        for (const auto& pair : tree.owning) nonowning.emplace (pair.first, pair.second.get());
+        const auto subgroupNode = uri (LV2_PORT_GROUPS__subGroupOf);
+        for (const auto& group : getGroups())
+        {
+            const auto inner = tree.owning.find (uriOf (group.get()));
+            if (inner == tree.owning.end() || inner->second == nullptr) continue;
+            const Node outerNode (lilv_world_get (world::get(), group.get(), subgroupNode.get(), nullptr));
+            const auto outer = nonowning.find (uriOf (outerNode.get()));
+            if (outer != nonowning.end() && containsParameters (outer->second)) addChild (*outer->second, std::move (inner->second));
+        }
+        for (auto& sub : tree.owning)
+            if (containsParameters (sub.second.get())) addChild (tree.topLevel, std::move (sub.second));
+        return std::move (tree.topLevel);
+    }
+
+private:
+    static std::vector<Node> getGroups()
+    {
+        std::vector<Node> names;
+        const auto type = uri (LILV_NS_RDF "type");
+        for (const auto* u : { LV2_PORT_GROUPS__Group, LV2_PORT_GROUPS__InputGroup, LV2_PORT_GROUPS__OutputGroup })
+        {
+            const Nodes found (lilv_world_find_nodes (world::get(), nullptr, type.get(), uri (u).get()));
+            forEach (found.get(), [&] (const LilvNode* g) { names.emplace_back (lilv_node_duplicate (g)); });
+        }
+        return names;
+    }
+    static void addChild (kf::plugins::ParameterGroup& to, std::unique_ptr<kf::plugins::ParameterGroup> g)
+    {
+        kf::plugins::ParameterGroup::Node n;
+        n.group = std::move (g);
+        to.children.push_back (std::move (n));
+    }
+    static bool containsParameters (const kf::plugins::ParameterGroup* g)
+    {
+        if (g == nullptr) return false;
+        for (const auto& n : g->children)
+        {
+            if (n.parameter != nullptr) return true;
+            if (n.group != nullptr && containsParameters (n.group.get())) return true;
+        }
+        return false;
+    }
+
+    kf::plugins::ParameterGroup topLevel;
+    std::map<std::string, std::unique_ptr<kf::plugins::ParameterGroup>> owning;
+};
+
+// Its control ports by their port numbers (JUCE's ControlPortAccelerationStructure).
+class ControlPortIndex
+{
+public:
+    void build (std::vector<ControlPort>& ports)
+    {
+        for (auto& port : ports)
+        {
+            indexed.resize (std::max ((std::size_t) port.header.index + 1, indexed.size()), nullptr);
+            indexed[port.header.index] = &port;
+        }
+    }
+    ControlPort* byIndex (uint32_t index) const { return index < indexed.size() ? indexed[index] : nullptr; }
+
+private:
+    std::vector<ControlPort*> indexed;
+};
+
+// Its parameters made, given to the plug-in in their groups, and their values kept (JUCE's ParameterValueCache).
+class ParameterValueCache
+{
+public:
+    ParameterValueCache (kf::plugins::Plugin& processor, LV2_URID_Map mapFeature, const std::vector<ParameterData>& data, ControlPort* enabledPort)
+        : uiForge (mapFeature), cache (data.size())
+    {
+        std::map<kf::audio::Parameter*, ParameterWriter> writerForParameter;
+        IntermediateParameterTree tree;
+        const auto* enabledPortIndex = enabledPort != nullptr ? &enabledPort->header.index : nullptr;
+        for (const auto& item : data)
+        {
+            // The bypass is the plug-in's "enabled" turned over (JUCE's words).
+            std::unique_ptr<Lv2Parameter> param;
+            if (enabledPortIndex != nullptr && item.writer.getPortIndex() != nullptr && *item.writer.getPortIndex() == *enabledPortIndex)
+                param = std::make_unique<BypassParameter> (item.info, cache);
+            else
+                param = std::make_unique<Lv2Parameter> (item.name, item.info, cache);
+            if (auto* u = item.writer.getUrid()) urids.emplace (*u, param.get());
+            if (auto* index = item.writer.getPortIndex()) portIndices.emplace (*index, param.get());
+            writerForParameter.emplace (param.get(), item.writer);
+            tree.addParameter (item.group, std::move (param));
+        }
+        processor.setParameterTree (IntermediateParameterTree::getTree (std::move (tree)));
+        for (auto* param : processor.getParameters())
+        {
+            writers.push_back (writerForParameter.at (param));   // each writer at its parameter's place
+            all.push_back (static_cast<Lv2Parameter*> (param));
+        }
+        for (auto& item : urids) item.second->setDenormalisedValueWithoutTriggeringUpdate (item.second->getDenormalisedDefaultValue(), true);
+        for (auto& item : portIndices) item.second->setDenormalisedValueWithoutTriggeringUpdate (item.second->getDenormalisedDefaultValue(), true);
+    }
+
+    void postChangedParametersToProcessor (const ParameterWriterUrids& helperUrids, LV2_Atom_Forge* forge)
+    {
+        cache.ifProcessorValuesChanged ([&] (std::size_t index, float value) { writers[index].writeToProcessor (helperUrids, forge, value); });
+    }
+
+    Lv2Parameter* getParamByUrid (LV2_URID urid) const
+    {
+        const auto it = urids.find (urid);
+        return it != urids.end() ? it->second : nullptr;
+    }
+    Lv2Parameter* getParamByPortIndex (uint32_t portIndex) const
+    {
+        const auto it = portIndices.find (portIndex);
+        return it != portIndices.end() ? it->second : nullptr;
+    }
+
+    // The control ports' values, as their parameters' (after a state was given back: the message thread).
+    void updateFromControlPorts (const ControlPortIndex& ports) const
+    {
+        for (const auto& pair : portIndices)
+            if (auto* port = ports.byIndex (pair.first))
+                if (auto* param = pair.second) param->setDenormalisedValueWithoutTriggeringUpdate (port->currentValue, true);
+    }
+
+    // What the audio thread changed, told (the message thread).
+    void tellChanged() const { for (auto* p : all) p->tellIfChanged(); }
+
+private:
+    AtomForge uiForge;   // a window's (later); made now, as JUCE's, so the plug-in's URIs are numbered as there
+    ParameterValuesAndFlags cache;
+    std::vector<ParameterWriter> writers;
+    std::vector<Lv2Parameter*> all;
+    std::map<LV2_URID, Lv2Parameter*> urids;
+    std::map<uint32_t, Lv2Parameter*> portIndices;
+};
+
+struct SupportedParameter
+{
+    ParameterInfo info;
+    bool supported = false;
+    LV2_URID type = 0;
+};
+
+SupportedParameter infoForPatchParameter (const UsefulUrids& urids, const LilvNode* property)
+{
+    auto* w = world::get();
+    const Node type (lilv_world_get (w, property, uri (LILV_NS_RDFS "range").get(), nullptr));
+    if (type == nullptr) return {};
+    const auto typeUrid = urids.symap.map (lilv_node_as_uri (type.get()));
+    const LV2_URID types[] { urids.mLV2_ATOM__Int, urids.mLV2_ATOM__Long, urids.mLV2_ATOM__Float, urids.mLV2_ATOM__Double, urids.mLV2_ATOM__Bool };
+    if (std::find (std::begin (types), std::end (types), typeUrid) == std::end (types)) return {};
+    const auto getValue = [&] (const char* u, float fallback)
+    {
+        const Node n (lilv_world_get (w, property, uri (u).get(), nullptr));
+        return floatOf (n.get(), fallback);
+    };
+    const auto hasPortProperty = [&] (const char* u) { return lilv_world_ask (w, property, uri (LV2_CORE__portProperty).get(), uri (u).get()); };
+
+    SupportedParameter result;
+    const Nodes points (lilv_world_find_nodes (w, property, uri (LV2_CORE__scalePoint).get(), nullptr));
+    forEach (points.get(), [&] (const LilvNode* point)
+    {
+        const Node label (lilv_world_get (w, point, uri (LILV_NS_RDFS "label").get(), nullptr));
+        const Node value (lilv_world_get (w, point, uri (LILV_NS_RDF "value").get(), nullptr));
+        if (label != nullptr && value != nullptr)   // a scale point must have both (JUCE's words)
+            ParameterInfo::insert (result.info.scalePoints, { String (stringOf (label.get())), lilv_node_as_float (value.get()) });
+    });
+    const auto minimum = getValue (LV2_CORE__minimum, 0.0f);
+    const auto maximum = getValue (LV2_CORE__maximum, 1.0f);
+    result.info.identifier = "des:" + String (uriOf (property));
+    result.info.defaultValue = getValue (LV2_CORE__default, (minimum + maximum) * 0.5f);
+    result.info.min = minimum;
+    result.info.max = maximum;
+    result.info.isToggle = typeUrid == urids.mLV2_ATOM__Bool || hasPortProperty (LV2_CORE__toggled);
+    result.info.isInteger = typeUrid == urids.mLV2_ATOM__Int || typeUrid == urids.mLV2_ATOM__Long;
+    result.info.isEnum = hasPortProperty (LV2_CORE__enumeration);
+    result.supported = true;
+    result.type = typeUrid;
+    return result;
+}
+
+std::vector<ParameterData> getPortBasedParameters (const LilvPlugin* plugin, std::initializer_list<const ControlPort*> hidden,
+                                                   std::vector<ControlPort>& controlPorts)
+{
+    std::vector<ParameterData> result;
+    const auto groupNode = uri (LV2_PORT_GROUPS__group);
+    for (auto& port : controlPorts)
+    {
+        if (port.header.direction != Direction::input) continue;
+        if (std::find (hidden.begin(), hidden.end(), &port) != hidden.end()) continue;
+        const Node group (lilv_port_get (plugin, lilv_plugin_get_port_by_index (plugin, port.header.index), groupNode.get()));
+        ParameterWriter writer;
+        writer.port = &port;
+        result.push_back ({ port.info, writer, uriOf (group.get()), port.header.name });
+    }
+    return result;
+}
+
+// Its patch:writable properties, in order of their URIs: lilv gives them in no order of its own (JUCE's words).
+std::vector<ParameterData> getPatchBasedParameters (const LilvPlugin* plugin, const UsefulUrids& urids, uint32_t controlPortIndex)
+{
+    auto* w = world::get();
+    const Nodes writable (lilv_world_find_nodes (w, lilv_plugin_get_uri (plugin), uri (LV2_PATCH__writable).get(), nullptr));
+    struct DataAndUri { ParameterData data; std::string uri; };
+    std::vector<DataAndUri> withUris;
+    const auto groupNode = uri (LV2_PORT_GROUPS__group);
+    forEach (writable.get(), [&] (const LilvNode* ctrl)
+    {
+        const Node label (lilv_world_get (w, ctrl, uri (LILV_NS_RDFS "label").get(), nullptr));
+        const auto labelString = label != nullptr ? String (stringOf (label.get())) : String();
+        const auto u = uriOf (ctrl);
+        const auto property = uri (u.c_str());
+        const auto info = infoForPatchParameter (urids, property.get());
+        if (! info.supported) return;
+        ParameterWriter writer;
+        writer.write = info.type == urids.mLV2_ATOM__Int ? writeIntToForge
+                     : info.type == urids.mLV2_ATOM__Long ? writeLongToForge
+                     : info.type == urids.mLV2_ATOM__Double ? writeDoubleToForge
+                     : info.type == urids.mLV2_ATOM__Bool ? writeBoolToForge
+                                                          : writeFloatToForge;
+        writer.urid = urids.symap.map (u.c_str());
+        writer.controlPortIndex = controlPortIndex;
+        const Node group (lilv_world_get (w, ctrl, groupNode.get(), nullptr));
+        withUris.push_back ({ { info.info, writer, uriOf (group.get()), labelString }, u });
+    });
+    std::sort (withUris.begin(), withUris.end(), [] (const DataAndUri& a, const DataAndUri& b) { return a.uri < b.uri; });
+    std::vector<ParameterData> result;
+    for (const auto& item : withUris) result.push_back (item.data);
+    return result;
+}
+
+//==============================================================================
+// Its buses, from its port groups and the channels they name (JUCE's lv2_shared::ParsedBuses).
+// A channel's kind is JUCE's AudioChannelSet number for it (left 1, right 2, ... a
+// numbered channel 128 on), so a bus's channels come in JUCE's order.
+constexpr int discreteChannel0 = 128;
+
+struct SinglePortInfo
+{
+    uint32_t index;
+    int designation;
+    bool optional;
+    bool operator< (const SinglePortInfo& o) const { return index < o.index; }
+};
+
+struct ParsedGroup
+{
+    std::string uid;
+    std::set<SinglePortInfo> info;
+
+    // Its channels' kinds, in JUCE's order (an AudioChannelSet's): numbered ones if any is unknown.
+    static std::vector<int> kindsOf (const std::set<SinglePortInfo>& info)
+    {
+        std::vector<int> kinds;
+        const bool unknown = std::any_of (info.begin(), info.end(), [] (const SinglePortInfo& i) { return i.designation == 0; });
+        for (int i = 0; unknown && i < (int) info.size(); ++i) kinds.push_back (discreteChannel0 + i);
+        if (! unknown)
+            for (const auto& p : info) kinds.push_back (p.designation);
+        std::sort (kinds.begin(), kinds.end());
+        kinds.erase (std::unique (kinds.begin(), kinds.end()), kinds.end());
+        return kinds;
+    }
+    int channels() const { return (int) kindsOf (info).size(); }
+    bool isRequired() const { return std::any_of (info.begin(), info.end(), [] (const SinglePortInfo& i) { return ! i.optional; }); }
+};
+
+struct ParsedBuses
+{
+    std::vector<ParsedGroup> inputs, outputs;
+};
+
+int designationOf (const LilvPlugin* plugin, const LilvPort* port, std::size_t indexInGroup)
+{
+    static const std::map<std::string, int> designations {
+        { LV2_PORT_GROUPS__center, 3 }, { LV2_PORT_GROUPS__centerLeft, 7 }, { LV2_PORT_GROUPS__centerRight, 8 },
+        { LV2_PORT_GROUPS__left, 1 }, { LV2_PORT_GROUPS__lowFrequencyEffects, 4 }, { LV2_PORT_GROUPS__rearCenter, 9 },
+        { LV2_PORT_GROUPS__rearLeft, 20 }, { LV2_PORT_GROUPS__rearRight, 21 }, { LV2_PORT_GROUPS__right, 2 },
+        { LV2_PORT_GROUPS__sideLeft, 10 }, { LV2_PORT_GROUPS__sideRight, 11 } };
+    const auto fallback = discreteChannel0 + (int) indexInGroup;
+    const Node node (lilv_port_get (plugin, port, uri (LV2_CORE__designation).get()));
+    if (node == nullptr) return fallback;
+    const auto it = designations.find (uriOf (node.get()));
+    return it != designations.end() ? it->second : fallback;
+}
+
+// A group naming a channel twice: its channels numbered instead (JUCE's validateAndRedesignatePorts).
+std::set<SinglePortInfo> redesignated (std::set<SinglePortInfo> info)
+{
+    if ((int) info.size() == (int) ParsedGroup::kindsOf (info).size()) return info;
+    std::set<SinglePortInfo> result;
+    int designation = discreteChannel0;
+    for (auto item : info)
+    {
+        item.designation = designation++;
+        result.insert (item);
+    }
+    return result;
+}
+
+// Its groups in an order that stays: the main one first, the rest by their ports; with
+// none, its required ports one bus and each optional one a bus of its own (JUCE's findStableBusOrder).
+std::vector<ParsedGroup> stableBusOrder (const std::string& mainGroup, const std::map<std::string, std::set<SinglePortInfo>>& grouped,
+                                         const std::set<SinglePortInfo>& ungrouped)
+{
+    std::vector<ParsedGroup> result;
+    if (grouped.empty())
+    {
+        ParsedGroup mandatory;
+        for (const auto& port : ungrouped)
+            if (! port.optional) mandatory.info.insert (port);
+        if (! mandatory.info.empty()) result.push_back (std::move (mandatory));
+        for (const auto& port : ungrouped)
+            if (port.optional) result.push_back ({ {}, { port } });
+        return result;
+    }
+    const auto mainIt = grouped.find (mainGroup);
+    if (mainIt != grouped.end()) result.push_back ({ mainIt->first, mainIt->second });
+    for (auto it = grouped.begin(); it != grouped.end(); ++it)
+        if (it != mainIt) result.push_back ({ it->first, it->second });
+    for (const auto& port : ungrouped) result.push_back ({ {}, { port } });
+    if (! result.empty())
+        std::sort (std::next (result.begin()), result.end(), [] (const ParsedGroup& a, const ParsedGroup& b) { return a.info < b.info; });
+    return result;
+}
+
+ParsedBuses parsedBuses (const LilvPlugin* plugin)
+{
+    const auto groupProperty = uri (LV2_PORT_GROUPS__group);
+    const auto optional = uri (LV2_CORE__connectionOptional);
+    std::map<std::string, std::set<SinglePortInfo>> inputGroups, outputGroups;
+    std::set<SinglePortInfo> ungroupedInputs, ungroupedOutputs;
+    for (uint32_t i = 0, n = lilv_plugin_get_num_ports (plugin); i < n; ++i)
+    {
+        const auto* port = lilv_plugin_get_port_by_index (plugin, i);
+        if (kindOf (plugin, port) != Kind::audio) continue;
+        const Node groupNode (lilv_port_get (plugin, port, groupProperty.get()));
+        const auto group = uriOf (groupNode.get());
+        const bool input = directionOf (plugin, port) == Direction::input;
+        auto& set = group.empty() ? (input ? ungroupedInputs : ungroupedOutputs) : (input ? inputGroups : outputGroups)[group];
+        set.insert ({ lilv_port_get_index (plugin, port), designationOf (plugin, port, set.size()), lilv_port_has_property (plugin, port, optional.get()) });
+    }
+    for (auto* groups : { &inputGroups, &outputGroups })
+        for (auto& pair : *groups) pair.second = redesignated (std::move (pair.second));
+    const auto mainGroup = [&] (const char* property)
+    {
+        const Nodes values (lilv_plugin_get_value (plugin, uri (property).get()));
+        std::string first;
+        bool found = false;
+        forEach (values.get(), [&] (const LilvNode* v) { if (! found) { first = uriOf (v); found = true; } });
+        return first;
+    };
+    return { stableBusOrder (mainGroup (LV2_PORT_GROUPS__mainInput), inputGroups, ungroupedInputs),
+             stableBusOrder (mainGroup (LV2_PORT_GROUPS__mainOutput), outputGroups, ungroupedOutputs) };
+}
+
+String nameForUri (const std::string& u)
+{
+    if (u.empty()) return {};
+    const Node node (lilv_world_get (world::get(), uri (u.c_str()).get(), uri (LV2_CORE__name).get(), nullptr));
+    return node != nullptr ? String (stringOf (node.get())) : String();
+}
+
+//==============================================================================
+// Its presets, its programs. JUCE's takes them in the order lilv gives them, which is the
+// order of where in memory lilv happened to put each (a set kept by address): not the same
+// from one run to the next. Here in order of their URIs, the order lilv finds them in, and
+// the one JUCE's gives whenever memory comes out in order (as in a program just started).
+std::vector<std::string> presetUrisFor (const LilvPlugin* plugin)
+{
+    std::vector<std::string> out;
+    const Nodes presets (lilv_plugin_get_related (plugin, uri (LV2_PRESETS__Preset).get()));
+    forEach (presets.get(), [&] (const LilvNode* p) { out.push_back (stringOf (p)); });
+    std::sort (out.begin(), out.end());
+    return out;
+}
+
+//==============================================================================
+// An LV2 plug-in as Kalibre's own (JUCE's LV2AudioPluginInstanceHeadless, and its app's
+// LV2AudioPluginInstance less its window).
+class Lv2Instance final : public kf::plugins::Plugin, private kf::Timer
+{
+public:
+    Lv2Instance (const LilvPlugin* p, std::unique_ptr<InstanceWithSupports>&& in, kf::plugins::Description desc,
+                 std::vector<std::string> knownPresetUris, PluginState stateToApply)
+        : plugin (p), declaredBusLayout (parsedBuses (p)), description (std::move (desc)),
+          presetUris (std::move (knownPresetUris)), instance (std::move (in))
+    {
+        for (auto& port : instance->ports.atomPorts)
+        {
+            atomPorts.resize (std::max ((std::size_t) port.header.index + 1, atomPorts.size()), nullptr);
+            atomPorts[port.header.index] = &port;
+        }
+        const auto inputPort = uri (LV2_CORE__InputPort);
+        auto designated = [&] (const char* designation) -> const LilvPort*
+        {
+            return lilv_plugin_get_port_by_designation (plugin, inputPort.get(), uri (designation).get());
+        };
+        if (const auto* port = designated (LV2_CORE__control))
+            if (const auto index = lilv_port_get_index (plugin, port); index < atomPorts.size()) controlPort = atomPorts[index];
+        if (lilv_plugin_has_latency (plugin)) latencyPort = findControlPortWithIndex (lilv_plugin_get_latency_port_index (plugin));
+        if (const auto* port = designated (LV2_CORE__freeWheeling)) freeWheelingPort = findControlPortWithIndex (lilv_port_get_index (plugin, port));
+        if (const auto* port = designated (LV2_CORE_PREFIX "enabled")) enabledPort = findControlPortWithIndex (lilv_port_get_index (plugin, port));
+        patchSetHelper = std::make_unique<PatchSetHelper> (instance->symap->mapFeature(), lilv_node_as_uri (lilv_plugin_get_uri (plugin)));
+        controlPortStructure.build (instance->ports.controlPorts);
+        auto data = getPortBasedParameters (plugin, { latencyPort, freeWheelingPort }, instance->ports.controlPorts);
+        auto patch = getPatchBasedParameters (plugin, instance->urids, controlPort != nullptr ? controlPort->header.index : 0);
+        data.insert (data.end(), patch.begin(), patch.end());
+        parameterValues = std::make_unique<ParameterValueCache> (*this, instance->symap->mapFeature(), data, enabledPort);
+        bypassParam = enabledPort != nullptr ? parameterValues->getParamByPortIndex (enabledPort->header.index) : nullptr;
+        // Asked of its extension data, as JUCE's asks (a feature, so never there): restored under the lock.
+        hasThreadSafeRestore = lilv_plugin_has_extension_data (plugin, uri (LV2_STATE__threadSafeRestore).get());
+        for (const auto& g : declaredBusLayout.inputs) seenIn.push_back (-1 - g.channels());
+        for (const auto& g : declaredBusLayout.outputs) seenOut.push_back (-1 - g.channels());
+        channelOfPort.assign ((std::size_t) lilv_plugin_get_num_ports (plugin), -1);
+        applyStateWithAppropriateLocking (std::move (stateToApply), Concurrent::no);
+        startTimerHz (30);
+    }
+
+    ~Lv2Instance() override { stopTimer(); }
+
+    juce::AudioProcessor* holder = nullptr;   // the OwnProcessor holding it: its lock, held while a block plays
+
+    kf::plugins::Description describePlugin() const override { return description; }
+    String getName() const override { return description.name; }
+
+    Layout layout() const override
+    {
+        Layout l;
+        auto fill = [] (const std::vector<ParsedGroup>& groups, int& main, String& name, bool& on, std::vector<Bus>& more)
+        {
+            main = 0;
+            for (std::size_t i = 0; i < groups.size(); ++i)
+            {
+                const auto& g = groups[i];
+                if (i == 0) { main = g.channels(); name = nameForUri (g.uid); on = g.isRequired(); }
+                else more.push_back ({ nameForUri (g.uid), g.channels(), g.isRequired() });
+            }
+        };
+        fill (declaredBusLayout.inputs, l.inputs, l.inputName, l.inputOnAtFirst, l.moreInputs);
+        fill (declaredBusLayout.outputs, l.outputs, l.outputName, l.outputOnAtFirst, l.moreOutputs);
+        return l;
+    }
+
+    // Each bus as it declares it, or off if it may be (JUCE's isBusesLayoutSupported).
+    bool supportsBuses (const std::vector<int>& in, const std::vector<int>& out) const override
+    {
+        for (const auto& [requested, allowed] : { std::pair (&in, &declaredBusLayout.inputs), std::pair (&out, &declaredBusLayout.outputs) })
+        {
+            if (requested->size() != allowed->size()) return false;
+            for (std::size_t i = 0; i < allowed->size(); ++i)
+            {
+                const auto& g = (*allowed)[i];
+                const int n = (*requested)[i];
+                if (! (n == g.channels() || (! g.isRequired() && n == 0))) return false;
+            }
+        }
+        return true;
+    }
+
+    void prepareToPlay (double sampleRate, int numSamples) override
+    {
+        // The plug-in made again: its rate can't be changed any other way. Its state is
+        // carried over (as REAPER does it, JUCE's words); not too often, it's slow.
+        setRateAndBlockSize (sampleRate, numSamples);
+        deactivate();
+        const auto mb = getState();
+        instance = std::make_unique<InstanceWithSupports> (plugin, std::move (instance->symap), std::move (instance->ports), numSamples, sampleRate);
+        setStateInformationImpl (mb.data(), mb.size(), Concurrent::no);
+        activate();
+    }
+
+    void releaseResources() override { deactivate(); }
+
+    void processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi) override { processBlockImpl (audio, midi); }
+    bool processBlockBypassed (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi) override
+    {
+        if (bypassParam == nullptr) return false;
+        processBlockImpl (audio, midi);
+        return true;
+    }
+    kf::audio::Parameter* getBypassParameter() const override { return bypassParam; }
+
+    double getTailLengthSeconds() const override { return 0.0; }
+    bool acceptsMidi() const override { return anyAtomPortSupportsMidi (Direction::input); }
+    bool producesMidi() const override { return anyAtomPortSupportsMidi (Direction::output); }
+
+    int getNumPrograms() const override { return (int) presetUris.size(); }
+    int getCurrentProgram() const override { return lastAppliedPreset; }
+    void setCurrentProgram (int newProgram) override
+    {
+        if (newProgram < 0 || newProgram >= (int) presetUris.size()) return;
+        lastAppliedPreset = newProgram;
+        applyStateWithAppropriateLocking (loadStateWithUri (presetUris[(std::size_t) newProgram]), Concurrent::yes);
+    }
+    String getProgramName (int program) const override
+    {
+        if (program >= 0 && program < (int) presetUris.size()) return loadStateWithUri (presetUris[(std::size_t) program]).getLabel();
+        return {};
+    }
+
+    std::vector<std::uint8_t> getState() const override
+    {
+        PortMap portStateManager (instance->ports);
+        const auto stateUri = std::string (lilv_instance_get_uri (instance->instance)) + "/savedState";
+        auto mapFeature = instance->symap->mapFeature();
+        auto unmapFeature = instance->symap->unmapFeature();
+        const auto state = PluginState::SaveRestoreHandle (*instance, portStateManager).save (plugin, &mapFeature);
+        const auto text = state.toString (&mapFeature, &unmapFeature, stateUri.c_str());
+        return std::vector<std::uint8_t> (text.begin(), text.end());
+    }
+    void setState (const std::uint8_t* data, std::size_t size) override { setStateInformationImpl (data, size, Concurrent::yes); }
+
+    void setNonRealtime (bool offline) noexcept override
+    {
+        Plugin::setNonRealtime (offline);
+        instance->features.setNonRealtime (offline);
+    }
+
+private:
+    enum class Concurrent { no, yes };
+
+    const LilvPlugin* plugin;
+    const ParsedBuses declaredBusLayout;
+    kf::plugins::Description description;
+    std::vector<std::string> presetUris;
+    std::unique_ptr<InstanceWithSupports> instance;
+    std::vector<AtomPort*> atomPorts;   // by port number
+    AtomPort* controlPort = nullptr;
+    ControlPort* latencyPort = nullptr;
+    ControlPort* freeWheelingPort = nullptr;
+    ControlPort* enabledPort = nullptr;
+    std::unique_ptr<PatchSetHelper> patchSetHelper;
+    ControlPortIndex controlPortStructure;
+    std::unique_ptr<ParameterValueCache> parameterValues;
+    Lv2Parameter* bypassParam = nullptr;
+    int lastAppliedPreset = 0;
+    bool hasThreadSafeRestore = false;
+    bool active = false;
+    std::atomic<bool> stateChanged { false };
+    // Each audio port's channel in the block's buffer (-1: none), worked out again when its
+    // buses change (JUCE's PortToAudioBufferMap), with no memory asked for while it plays.
+    std::vector<int> channelOfPort, seenIn, seenOut;
+
+    void timerCallback() override
+    {
+        parameterValues->tellChanged();
+        if (stateChanged.exchange (false)) tellStateChanged (Changed::settings);
+    }
+
+    ControlPort* findControlPortWithIndex (uint32_t index) const
+    {
+        for (auto& p : instance->ports.controlPorts)
+            if (p.header.index == index) return &p;
+        return nullptr;
+    }
+
+    bool anyAtomPortSupportsMidi (Direction direction) const
+    {
+        if (instance == nullptr) return false;
+        const auto midiEvent = uri (LV2_MIDI__MidiEvent);
+        for (const auto& a : instance->ports.atomPorts)
+            if (a.header.direction == direction)
+                if (const auto* port = lilv_plugin_get_port_by_index (plugin, a.header.index))
+                    if (lilv_port_supports_event (plugin, port, midiEvent.get())) return true;
+        return false;
+    }
+
+    void setStateInformationImpl (const void* data, std::size_t size, Concurrent concurrent)
+    {
+        if (data == nullptr || size == 0) return;
+        const auto* begin = static_cast<const char*> (data);
+        std::vector<char> copy (begin, begin + size);
+        copy.push_back (0);
+        auto mapFeature = instance->symap->mapFeature();
+        applyStateWithAppropriateLocking (PluginState { lilv_state_new_from_string (world::get(), &mapFeature, copy.data()) }, concurrent);
+    }
+
+    void activate()
+    {
+        if (! active) lilv_instance_activate (instance->instance);
+        active = true;
+    }
+    void deactivate()
+    {
+        if (active) lilv_instance_deactivate (instance->instance);
+        active = false;
+    }
+
+    // A state given to it: while a block plays only if it says it can take one then (it never
+    // does, as asked), else under its holder's lock, which the graph holds while it plays.
+    void applyStateWithAppropriateLocking (PluginState&& state, Concurrent concurrent)
+    {
+        PortMap portStateManager (instance->ports);
+        if (hasThreadSafeRestore || concurrent == Concurrent::no || holder == nullptr) state.restore (*instance, portStateManager);
+        else
+        {
+            const kf::ScopedLock lock (holder->getCallbackLock());
+            state.restore (*instance, portStateManager);
+        }
+        parameterValues->updateFromControlPorts (controlPortStructure);
+    }
+
+    PluginState loadStateWithUri (const std::string& u) const
+    {
+        auto mapFeature = instance->symap->mapFeature();
+        const auto presetUri = uri (u.c_str());
+        lilv_world_load_resource (world::get(), presetUri.get());
+        return PluginState { lilv_state_new_from_world (world::get(), &mapFeature, presetUri.get()) };
+    }
+
+    ParameterWriterUrids parameterWriterUrids() const
+    {
+        const auto& u = instance->urids;
+        return { u.mLV2_PATCH__Set, u.mLV2_PATCH__property, u.mLV2_PATCH__value, u.mLV2_ATOM__eventTransfer };
+    }
+
+    //==========================================================================
+    void processBlockImpl (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
+    {
+        mapChannelsIfBusesChanged();
+        preparePortsForRun (audio, midi);
+        lilv_instance_run (instance->instance, (uint32_t) audio.getNumSamples());
+        instance->features.processResponses();
+        processPortsAfterRun (midi);
+    }
+
+    // Each audio port's channel: a bus's channels in JUCE's order of their kinds, a bus that's
+    // off none; none at all if the buses aren't as declared (JUCE's getPortLayout).
+    void mapChannelsIfBusesChanged()
+    {
+        const auto& in = inputBuses();
+        const auto& out = outputBuses();
+        if (in.size() == seenIn.size() && out.size() == seenOut.size() && std::equal (in.begin(), in.end(), seenIn.begin())
+            && std::equal (out.begin(), out.end(), seenOut.begin()))
+            return;
+        std::fill (channelOfPort.begin(), channelOfPort.end(), -1);
+        const bool inOk = mapDirection (in, declaredBusLayout.inputs), outOk = mapDirection (out, declaredBusLayout.outputs);
+        if (! inOk || ! outOk)
+        {
+            // Wrong in one direction: that direction's ports none, as JUCE's.
+            if (! inOk) unmap (declaredBusLayout.inputs);
+            if (! outOk) unmap (declaredBusLayout.outputs);
+        }
+        if (in.size() == seenIn.size()) std::copy (in.begin(), in.end(), seenIn.begin());
+        if (out.size() == seenOut.size()) std::copy (out.begin(), out.end(), seenOut.begin());
+    }
+
+    // JUCE's getPortLayout for one direction: each port at its kind's place in its bus (a
+    // channel set's channels come in order of their kinds), a bus that's off none; false
+    // (and so none at all) unless every channel has a port.
+    bool mapDirection (const std::vector<int>& buses, const std::vector<ParsedGroup>& groups)
+    {
+        if (buses.size() != groups.size()) return false;
+        int offset = 0, mapped = 0;
+        for (std::size_t b = 0; b < buses.size(); ++b)
+        {
+            const int channels = buses[b];
+            // A bus is only ever as it's declared or off (supportsBuses): its channels its kinds.
+            if (channels > 0 && channels == groups[b].channels())
+                for (const auto& port : groups[b].info)
+                {
+                    int rank = 0;
+                    for (const auto& other : groups[b].info)
+                        if (other.designation < port.designation) ++rank;
+                    if (port.index < channelOfPort.size())
+                    {
+                        channelOfPort[port.index] = offset + rank;
+                        ++mapped;
+                    }
+                }
+            offset += channels;
+        }
+        return mapped == offset;
+    }
+
+    void unmap (const std::vector<ParsedGroup>& groups)
+    {
+        for (const auto& g : groups)
+            for (const auto& port : g.info)
+                if (port.index < channelOfPort.size()) channelOfPort[port.index] = -1;
+    }
+
+    void connectPorts (kf::audio::Buffer<float>& audio)
+    {
+        // A plug-in that can't play in place says inPlaceBroken, which isn't offered: so this
+        // one can (JUCE's words).
+        for (const auto& port : instance->ports.audioPorts)
+        {
+            const auto channel = port.header.index < channelOfPort.size() ? channelOfPort[port.header.index] : -1;
+            auto* ptr = channel >= 0 && channel < audio.getNumChannels() ? audio.getWritePointer (channel) : nullptr;
+            lilv_instance_connect_port (instance->instance, port.header.index, ptr);
+        }
+        for (const auto& port : instance->ports.cvPorts) lilv_instance_connect_port (instance->instance, port.header.index, nullptr);
+        for (auto& port : instance->ports.atomPorts) lilv_instance_connect_port (instance->instance, port.header.index, port.data());
+    }
+
+    // The song's position, at the block's start, into an input port that takes it.
+    void writeTimeInfoToPort (AtomPort& port)
+    {
+        if (port.header.direction != Direction::input || ! port.getSupportsTime()) return;
+        auto* forge = port.getForge().get();
+        const auto* playhead = getPlayHead();
+        if (playhead == nullptr) return;
+        const auto info = playhead->getPosition();
+        if (! info.has_value()) return;
+        const auto& u = instance->urids;
+        lv2_atom_forge_frame_time (forge, 0);
+        ObjectFrame object { forge, 0, u.mLV2_TIME__Position };
+        lv2_atom_forge_key (forge, u.mLV2_TIME__speed);
+        lv2_atom_forge_float (forge, info->playing ? 1.0f : 0.0f);
+        if (info->samples)
+        {
+            lv2_atom_forge_key (forge, u.mLV2_TIME__frame);
+            lv2_atom_forge_long (forge, *info->samples);
+        }
+        if (info->barCount)
+        {
+            lv2_atom_forge_key (forge, u.mLV2_TIME__bar);
+            lv2_atom_forge_long (forge, *info->barCount);
+        }
+        if (info->ppq)
+        {
+            if (info->barStartPpq)
+            {
+                lv2_atom_forge_key (forge, u.mLV2_TIME__barBeat);
+                lv2_atom_forge_float (forge, (float) (*info->ppq - *info->barStartPpq));
+            }
+            lv2_atom_forge_key (forge, u.mLV2_TIME__beat);
+            lv2_atom_forge_double (forge, *info->ppq);
+        }
+        if (info->metre)
+        {
+            lv2_atom_forge_key (forge, u.mLV2_TIME__beatUnit);
+            lv2_atom_forge_int (forge, info->metre->denominator);
+            lv2_atom_forge_key (forge, u.mLV2_TIME__beatsPerBar);
+            lv2_atom_forge_float (forge, (float) info->metre->numerator);
+        }
+        if (info->bpm)
+        {
+            lv2_atom_forge_key (forge, u.mLV2_TIME__beatsPerMinute);
+            lv2_atom_forge_float (forge, (float) *info->bpm);
+        }
+    }
+
+    void preparePortsForRun (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
+    {
+        connectPorts (audio);
+        for (auto& port : instance->ports.atomPorts)
+        {
+            if (port.header.direction == Direction::input) port.beginSequence();
+            else if (port.header.direction == Direction::output) port.replaceWithChunk();
+        }
+        for (auto& port : instance->ports.atomPorts) writeTimeInfoToPort (port);
+        auto* controlPortForge = controlPort != nullptr ? controlPort->getForge().get() : nullptr;
+        parameterValues->postChangedParametersToProcessor (parameterWriterUrids(), controlPortForge);
+        instance->uiToProcessor.readAllAndClear ([this] (MessageHeader header, uint32_t size, const void* buffer) { pushMessage (header, size, buffer); });
+        // Every input atom port gets the block's MIDI (as JUCE's: whether it takes MIDI or not).
+        for (auto& port : instance->ports.atomPorts)
+        {
+            if (port.header.direction != Direction::input) continue;
+            for (const auto meta : midi)
+                port.addEventToSequence (meta.samplePosition, instance->urids.mLV2_MIDI__MidiEvent, (uint32_t) meta.numBytes, meta.data);
+            port.endSequence();
+        }
+        if (freeWheelingPort != nullptr)
+            freeWheelingPort->currentValue = isNonRealtime() ? freeWheelingPort->info.max : freeWheelingPort->info.min;
+    }
+
+    // A window's message for the plug-in (when there's a window).
+    void pushMessage (MessageHeader header, uint32_t size, const void* data)
+    {
+        const auto& u = instance->urids;
+        if (header.protocol == 0 || header.protocol == u.mLV2_UI__floatProtocol)
+        {
+            float value;
+            std::memcpy (&value, data, sizeof value);
+            if (auto* param = parameterValues->getParamByPortIndex (header.portIndex)) param->setDenormalisedValue (value);
+            else if (auto* port = controlPortStructure.byIndex (header.portIndex)) port->currentValue = value;   // no parameter for it
+        }
+        else if (auto* atomPort = header.portIndex < atomPorts.size() ? atomPorts[header.portIndex] : nullptr)
+        {
+            const auto* atom = asAtom (data, size);
+            if (atom == nullptr) return;
+            if (header.protocol == u.mLV2_ATOM__eventTransfer)
+            {
+                atomPort->addAtomToSequence (0, atom);
+                if (atom->type == u.mLV2_ATOM__Object)
+                    patchSetHelper->processPatchSet (reinterpret_cast<const LV2_Atom_Object*> (data), [this] (LV2_URID property, float value)
+                    {
+                        if (auto* param = parameterValues->getParamByUrid (property)) param->setDenormalisedValueWithoutTriggeringUpdate (value, false);
+                    });
+            }
+            else if (header.protocol == u.mLV2_ATOM__atomTransfer) atomPort->replaceBufferWithAtom (atom);
+        }
+    }
+
+    static const LV2_Atom* asAtom (const void* ptr, std::size_t size)
+    {
+        if (size < sizeof (LV2_Atom)) return nullptr;
+        LV2_Atom header;
+        std::memcpy (&header, ptr, sizeof header);
+        if (size < header.size + sizeof (LV2_Atom)) return nullptr;
+        return static_cast<const LV2_Atom*> (ptr);
+    }
+
+    void processPortsAfterRun (kf::midi::Buffer& midi)
+    {
+        midi.clear();
+        for (auto& port : instance->ports.atomPorts) processAtomPort (port, midi);
+        if (latencyPort != nullptr) setLatencySamples ((int) latencyPort->currentValue);
+    }
+
+    // What the plug-in wrote in an output port: its MIDI out, its own parameters changed, its state changed.
+    void processAtomPort (const AtomPort& port, kf::midi::Buffer& midi)
+    {
+        if (port.header.direction != Direction::output) return;
+        const auto* atom = reinterpret_cast<const LV2_Atom*> (port.data());
+        if (atom->type != instance->urids.mLV2_ATOM__Sequence) return;
+        const auto* sequence = reinterpret_cast<const LV2_Atom_Sequence*> (port.data());
+        LV2_ATOM_SEQUENCE_FOREACH (sequence, event)
+        {
+            if (event->body.type == instance->urids.mLV2_MIDI__MidiEvent)
+                midi.addEvent (event + 1, (int) event->body.size, (int) event->time.frames);
+            if (lv2_atom_forge_is_object_type (port.getForge().get(), event->body.type))
+                if (reinterpret_cast<const LV2_Atom_Object_Body*> (event + 1)->otype == instance->urids.mLV2_STATE__StateChanged)
+                    stateChanged = true;
+            patchSetHelper->processPatchSet (event, [this] (LV2_URID property, float value)
+            {
+                // The plug-in's own value (a window will show itself so, JUCE's words).
+                if (auto* param = parameterValues->getParamByUrid (property)) param->setDenormalisedValueWithoutTriggeringUpdate (value, false);
+            });
+        }
+    }
+};
+
+//==============================================================================
+// JUCE's createPluginInstance: the plug-in its URI names, refused for a feature it needs and
+// isn't offered or a port of a kind not known; its default state, if it asks for one; made.
+std::unique_ptr<Lv2Instance> open (const kf::plugins::Description& desc, double sampleRate, int blockSize, String& error)
+{
+    const auto* plugin = world::byUri (desc.fileOrIdentifier);
+    if (plugin == nullptr)
+    {
+        error = "Unable to locate plugin with the requested URI";
+        return nullptr;
+    }
+    auto symap = std::make_unique<SymbolMap>();
+    {
+        const auto available = FeaturesData::getFeatureUris();
+        std::vector<String> missing;
+        const Nodes required (lilv_plugin_get_required_features (plugin));
+        forEach (required.get(), [&] (const LilvNode* n)
+        {
+            const auto u = uriOf (n);
+            if (std::find (available.begin(), available.end(), u) == available.end()) missing.push_back (String (u));
+        });
+        if (! missing.empty())
+        {
+            error = "plugin requires missing features: " + kf::join (missing, ", ");
+            return nullptr;
+        }
+    }
+    PluginState stateToApply;
+    if (lilv_plugin_has_feature (plugin, uri (LV2_STATE__loadDefaultState).get()))
+    {
+        auto map = symap->mapFeature();
+        stateToApply = PluginState { lilv_state_new_from_world (world::get(), &map, lilv_plugin_get_uri (plugin)) };
+    }
+    auto ports = Ports::getPorts (plugin, *symap);
+    if (! ports.has_value())
+    {
+        error = "Plugin has ports of an unsupported type";
+        return nullptr;
+    }
+    auto instance = std::make_unique<InstanceWithSupports> (plugin, std::move (symap), std::move (*ports), (int32_t) blockSize, sampleRate);
+    if (instance->instance == nullptr)
+    {
+        error = "Plugin was located, but could not be opened";
+        return nullptr;
+    }
+    // (JUCE's reads its window's description into the world here: no window yet.)
+    return std::make_unique<Lv2Instance> (plugin, std::move (instance), world::describe (plugin), presetUrisFor (plugin), std::move (stateToApply));
+}
+} // namespace
+
+//==============================================================================
+bool chosen()
+{
+    if (const auto c = choice().load(); c >= 0) return c == 1;
+    const auto v = kf::system::environment ("KALIBRE_JUCE_HOSTING").trim();
+    return ! (v.equalsIgnoreCase ("on") || v == "1" || v.containsIgnoreCase ("lv2"));
+}
+void choose (std::optional<bool> own) { choice() = own.has_value() ? (*own ? 1 : 0) : -1; }
+
+std::unique_ptr<juce::AudioPluginInstance> create (const kf::plugins::Description& desc, double sampleRate, int blockSize, kf::String& error)
+{
+    auto instance = open (desc, sampleRate, blockSize, error);
+    if (instance == nullptr) return nullptr;
+    auto* made = instance.get();
+    auto held = std::make_unique<OwnProcessor> (std::move (instance));
+    made->holder = held.get();
+    return held;
+}
+
+bool isOwn (const juce::AudioPluginInstance& p) { return kfOf<Lv2Instance> (const_cast<juce::AudioPluginInstance*> (&p)) != nullptr; }
+} // namespace kal::lv2

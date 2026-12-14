@@ -1045,6 +1045,15 @@ std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRe
         error = toJuce (why);
         return made;
     }
+#if ! JUCE_WINDOWS
+    if (d.pluginFormatName == "LV2" && lv2::chosen())
+    {
+        kf::String why;
+        auto made = lv2::create (d, sampleRate, blockSize, why);
+        error = toJuce (why);
+        return made;
+    }
+#endif
     return formatManager.createPluginInstance (toJuce (d), sampleRate, blockSize, error);
 }
 

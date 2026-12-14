@@ -274,6 +274,7 @@ add_library(KalibreApp STATIC
     Source/Engine/Vst3Host.cpp
     Source/Engine/LadspaHost.cpp
     $<$<NOT:$<PLATFORM_ID:Windows>>:${CMAKE_CURRENT_SOURCE_DIR}/Source/Engine/Lv2Host.cpp>
+    $<$<NOT:$<PLATFORM_ID:Windows>>:${CMAKE_CURRENT_SOURCE_DIR}/Source/Engine/Lv2Instance.cpp>
     Source/Engine/AuHost.cpp
     Source/Engine/PluginApartWindow.cpp
     Source/Engine/PluginMenu.cpp

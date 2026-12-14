@@ -343,8 +343,10 @@ switch, as the window's and the audio files' do.
   day ("include LV2 and LADSPA on Linux from stage 4 too"): LADSPA done,
   Kalibre's own (`kal::ladspa`, docs/framework/ladspa-host.md), every
   answer and sample JUCE's (Linux), JUCE's rules worked out (the Mac);
-  LV2 next, in pieces (its scan, its sound, MIDI, knobs and state, its
-  window). Left for later layers, as they need the graph to
+  LV2's scan and its hosting Kalibre's own too (`kal::lv2`,
+  docs/framework/lv2-host.md): found and described as JUCE's to the field,
+  opened and played as JUCE's to the sample, its state the same bytes
+  either way; its window next. Left for later layers, as they need the graph to
   be Kalibre's own (layer 3's last): the JUCE editor around a plug-in's
   window (`kal::PluginViewEditor`). Build 880's Windows and Linux failures
   fixed; the layer's CI run checks them.

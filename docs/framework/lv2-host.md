@@ -4,10 +4,12 @@
 (Linux's open plug-in standard) with Kalibre's own code, exactly as JUCE's
 LV2 hosting did.
 
-**Status:** half-way (stage 6, 0199 layer 4). Finding them and how the list
-knows them: Kalibre's own, by default on Linux (`KALIBRE_JUCE_SCAN=on` for
-JUCE's). Opening and playing them, and their windows: still JUCE's, next.
-**Code:** `Source/Engine/Lv2Host.*` · **Tests:** `Tests/App/TestOwnLv2.cpp`,
+**Status:** most of the way (stage 6, 0199 layer 4). Finding them, how the
+list knows them, opening and playing them: Kalibre's own, by default on
+Linux (`KALIBRE_JUCE_SCAN=on`, `KALIBRE_JUCE_HOSTING=lv2` or `on` for
+JUCE's). Their windows: next (no window yet with Kalibre's own hosting).
+**Code:** `Source/Engine/Lv2Host.*` (the scan, the API), `Lv2World.h` (the
+one lilv world), `Lv2Instance.cpp` (opening and playing) · **Tests:** `Tests/App/TestOwnLv2.cpp`,
 with Kalibre Test Plugin built as an LV2 · **Decision:** 0199
 
 ## What it does
@@ -39,15 +41,57 @@ As JUCE's, step for step:
   URI as its identifier, and the identifier's hash (JUCE's) as its number.
 - **Still there:** its URI still known to lilv's world. Always rescanned.
 
+Opened and played (`lv2::create`), as JUCE's `LV2AudioPluginInstance`:
+
+- **Opened:** refused, in JUCE's words, for a URI not known, a feature it
+  needs that isn't offered, or a port of a kind not known; its default
+  state loaded only when it asks for it. JUCE's features offered, in its
+  order (URID map and unmap, options with block sizes 0 to the block and
+  sequences of 8192 bytes, the worker, state, data and instance access, the
+  log in debug builds), URIs mapped in JUCE's order, so the same numbers.
+- **Made again at each prepare**, its state carried over, as JUCE's.
+- **Its buses** from its port groups (JUCE's `ParsedBuses`), each channel's
+  port in the order of its kind; a direction with a channel left without a
+  port gets none at all.
+- **Played:** audio in place; the block's MIDI and the song's position
+  (JUCE's `writeTimeInfoToPort`, field for field) into every input atom
+  port; its MIDI out, the knobs it turned itself and "state changed" read
+  back; its latency port read after each block; free-wheeling set from
+  playing offline.
+- **Its knobs:** control ports and patch properties, in JUCE's groups, with
+  JUCE's words; the knob it turned itself told to Kalibre on the message
+  thread (a 30 Hz timer, as the CLAP host), not the audio thread as JUCE.
+- **Programs:** its presets, by name; JUCE's number for each isn't fixed
+  (below), so Kalibre's are in URI order (lilv's own).
+- **State:** lilv's, under the plug-in's URI and `/savedState`, the same
+  bytes as JUCE's both ways.
+- **The worker:** one shared thread while LV2 plug-ins are open, each
+  plug-in with its own lock-free queues (JUCE's takes a spin lock on the
+  audio thread and could give one plug-in's answer to another).
+
+JUCE's ways kept, to fix after JUCE: a bypass set before prepare is lost
+(the plug-in is made again from its ports); a state or program doesn't
+reach the patch-property knobs' values; what's set but not yet played isn't
+saved; the resize-port index read as a place among the atom ports; the
+bypass's words are the "enabled" port's; MIDI into every input atom port;
+thread-safe restore never asked for rightly, so restores take the holder's
+lock; work always to the worker thread, offline too.
+
 ## How to use it
 
 Through the plug-in manager, as any format: `lv2::findFiles`,
-`lv2::describe`, `lv2::stillExists`.
+`lv2::describe`, `lv2::stillExists`; `lv2::create` opens one (held for
+JUCE's graph by `OwnProcessor`), `lv2::isOwn` says whose hosting holds it,
+`lv2::chosen`/`choose` which hosting opens them (a helper is told the
+choice, `PluginApart`).
 
 ## Threads
 
-The message thread (or the scan helper's): lilv's world is one, not
-shared between threads.
+The message thread (or the scan helper's, or a plug-in helper's): lilv's
+world is one, not shared between threads. The audio thread plays, without
+allocating or locking (the ports' buffers made at prepare); the worker's
+thread does the work a plug-in asks for, its answers back to the audio
+thread through lock-free queues.
 
 ## Each system
 
@@ -57,7 +101,8 @@ Mac builds JUCE's LV2 hosting too, for the tests, but doesn't list it:
 
 ## Switches and settings
 
-`KALIBRE_JUCE_SCAN=on`: JUCE's scan finds them.
+`KALIBRE_JUCE_SCAN=on`: JUCE's scan finds them. `KALIBRE_JUCE_HOSTING=on`
+(or naming `lv2`): JUCE's hosting opens them.
 
 ## When it goes wrong
 
@@ -65,6 +110,9 @@ Mac builds JUCE's LV2 hosting too, for the tests, but doesn't list it:
 | --- | --- | --- |
 | An LV2 plug-in missing from the list | Its bundle isn't in `LV2_PATH` or the usual folders | Check where it's installed; rescan in the Plug-in Manager |
 | "attempt to map invalid URI" on the terminal | A bundle's path read as a URI | Shouldn't happen (only URIs are looked up, as JUCE's); report it |
+| A song's LV2 plug-in on another program than it was saved with | Kept by its number: JUCE's numbers for presets change from one opening to the next (lilv's set is ordered by where in memory each lies); Kalibre's are fixed, in URI order | Choose it again by name; a fix after JUCE: keep programs by name |
+| An LV2 plug-in with a bus that isn't mono or stereo set up oddly | Kalibre's holder knows channels by count, not by kind | Report it with the plug-in's name |
+| No window for an LV2 plug-in | Its window isn't Kalibre's yet | `KALIBRE_JUCE_HOSTING=lv2` until it is |
 
 ## Parity with JUCE
 
@@ -72,7 +120,15 @@ Mac builds JUCE's LV2 hosting too, for the tests, but doesn't list it:
 | --- | --- | --- | --- |
 | Finding them, in JUCE's order | "own LV2 (0199, layer 4): Kalibre Test Plugin is found and described…" (the Mac and Linux, against JUCE's) | passes | passes |
 | Described from a bundle and from a URI, every field | the same test, the list's XML compared (failed with the version written "0-0" on purpose) | passes | passes |
-| Opening and playing, knobs, state, MIDI | not yet | passes | not yet (JUCE's still opens them) |
+| Opened, or refused in JUCE's words | "own LV2 (0199, layer 4): the test plug-in opens…" | passes | passes |
+| Sound, notes, MIDI out, controllers, knobs moved | "…sound, notes, MIDI out…null against JUCE's" (95,744 samples, 0 differ; failed with MIDI a sample late) | passes | passes |
+| Latency, sidechain, second output, bypass | "…latency, a sidechain, a second output and its bypass…" (0 differ each; failed with latency 1 too high, with the sidechain's sides swapped) | passes | passes |
+| Knobs, words, groups, programs, buses | "…parameters, their words, groups, programs and buses…" (failed with the patch knobs reversed) | passes | passes |
+| A knob the plug-in turns itself | "…a knob the plug-in turns itself…" | passes | passes |
+| State either way | "…a state kept by either…opens in the other" (332 bytes, the same; failed under another URI) | passes | passes |
+| By default, the switch, apart | "…opened by default with Kalibre's own hosting…apart" | passes | passes |
+| The song's position into the plug-in | read against JUCE's, field for field (the test plug-in's JUCE wrapper never passes it on, so no test can) | passes | as JUCE's, untested |
+| Program numbers | not comparable: JUCE's change between openings | varies | URI order |
 | Its window | not yet | passes | not yet |
 
 ## Measures
@@ -83,4 +139,5 @@ None yet.
 
 - 14 December 2026, stage 6 (0199 layer 4): the scan, in place of JUCE's,
   at the musician's asking ("include LV2 and LADSPA on Linux from stage 4
-  too").
+  too"); then opening and playing them, JUCE's `LV2AudioPluginInstance`
+  step for step, by default.

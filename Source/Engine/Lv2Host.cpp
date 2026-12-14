@@ -1,13 +1,11 @@
 #include "Lv2Host.h"
+#include "Lv2World.h"
 #include "Files.h"
 #include "System.h"
 #include "Clock.h"
 
-#include <juce_core/juce_core.h>   // the system's macros, for LV2's config (juce_lv2_config.h)
-#include "juce_lv2_config.h"
 extern "C"
 {
-#include "lilv/lilv/lilv.h"
 #include "lv2/core/lv2.h"
 #include "serd/serd/serd.h"
 }
@@ -150,6 +148,7 @@ public:
         lilv_world_load_all (world);
     }
 
+    LilvWorld* get() const { return world; }
     const LilvPlugins* plugins() const { return lilv_world_get_all_plugins (world); }
 
     const LilvPlugin* byUri (const String& s) const
@@ -233,7 +232,7 @@ private:
     File folder;
 };
 
-World& world()
+World& theWorld()
 {
     static World w;
     return w;
@@ -244,7 +243,7 @@ bool mightBe (const kf::String& id) { return hasUriScheme (id) || id.endsWith ("
 
 std::vector<kf::String> findFiles()
 {
-    auto& w = world();
+    auto& w = theWorld();
     w.loadAllFromPaths (defaultLocations());
     std::vector<kf::String> out;
     LILV_FOREACH (plugins, i, w.plugins())
@@ -254,7 +253,7 @@ std::vector<kf::String> findFiles()
 
 std::vector<kf::plugins::Description> describe (const kf::String& id)
 {
-    auto& w = world();
+    auto& w = theWorld();
     std::vector<const LilvPlugin*> plugins;
     if (auto* p = w.byUri (id)) plugins.push_back (p);
     if (File::isAbsolutePath (id))
@@ -271,5 +270,10 @@ std::vector<kf::plugins::Description> describe (const kf::String& id)
 
 bool needsRescanning (const kf::plugins::Description&) { return true; }
 
-bool stillExists (const kf::plugins::Description& d) { return world().byUri (d.fileOrIdentifier) != nullptr; }
+// The same world for the plug-ins it opens (Lv2Instance.cpp).
+LilvWorld* world::get() { return theWorld().get(); }
+const LilvPlugin* world::byUri (const kf::String& uri) { return theWorld().byUri (uri); }
+kf::plugins::Description world::describe (const LilvPlugin* p) { return theWorld().describe (p); }
+
+bool stillExists (const kf::plugins::Description& d) { return theWorld().byUri (d.fileOrIdentifier) != nullptr; }
 } // namespace kal::lv2
