@@ -289,7 +289,7 @@ public:
         {
             kf::ui::Menu m;
             m.addItem ("Remove the Cue Track", [this] { c.apply ("Remove the Cue Track", [] (Project& p) { p.cue.clear(); }); });
-            uikf::show (m, uikf::componentOf (*this));
+            uikf::show (m, this);
             return;
         }
         if (onChosen) onChosen (id, mouse.mods); else c.focusOn (id);

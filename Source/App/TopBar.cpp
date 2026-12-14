@@ -1,6 +1,7 @@
 #include "TopBar.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
+#include "Window.h"
 
 #include "Harmony.h"
 #include "ScaleModel.h"
@@ -168,7 +169,13 @@ void TopBar::showNow()
     update();
     repaint();
     if (auto* carrier = uikf::componentOf (*this))
+    {
         if (auto* peer = carrier->getPeer()) peer->performAnyPendingRepaintsNow();
+    }
+    else if (auto* own = kf::ui::Window::holding (*this))
+    {
+        if (auto* system = own->getSystem()) system->drawNow();   // Kalibre's own window (0197 layer 7)
+    }
 }
 
 void TopBar::mouseDown (const kf::ui::Mouse& e)
@@ -572,7 +579,7 @@ void TopBar::chooseGrid()
     m.addSubMenu ("Triplets", triplets);
     m.addSeparator();
     m.addItem ("Snap to the Grid", true, c.snap, [this] { c.snap = ! c.snap; c.viewChanged(); update(); });
-    uikf::show (m, uikf::componentOf (grid));
+    uikf::show (m, &grid);
 }
 
 void TopBar::editTempo()
@@ -643,7 +650,7 @@ void TopBar::chooseScale()
     m.addItem (2000, "Shade the Scale in the Piano Roll", true, c.project.scale.highlight);
     m.addItem (2001, "Find the Scale from the Notes");
     m.addItem (2002, "Random Scale");   // any root, any scale (0102)
-    uikf::show (m, uikf::componentOf (scale), [this] (int r)
+    uikf::show (m, &scale, [this] (int r)
     {
         if (r <= 0) return;
         if (r < 1000) c.apply ("Scale", [r] (Project& p) { p.scale.root = r - 1; });

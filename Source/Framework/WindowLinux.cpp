@@ -365,6 +365,8 @@ struct LinuxWindow::Native
     bool mapped = false;   // on screen: the X server's MapNotify, a moment after asking
     bool shown = false;    // asked to show (show, until hide): what isVisible says, as JUCE's
     bool closable = true;
+    bool popup = false;   // Options::popup: override-redirect, keys taken straight
+    bool keysWhenMapped = false;   // a pop-up shown taking the keys, not on screen yet
     cairo_surface_t* back = nullptr;   // what's drawn, kept: the window copies from it
     cairo_surface_t* onScreen = nullptr;
     int width = 0, height = 0;   // pixels
@@ -459,8 +461,11 @@ LinuxWindow::LinuxWindow (View& content, Options o) : own (content), native (std
         a.bit_gravity = NorthWestGravity;
         a.event_mask = ExposureMask | KeyPressMask | KeyReleaseMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask
                      | EnterWindowMask | LeaveWindowMask | StructureNotifyMask | FocusChangeMask;
+        // A pop-up: the window manager leaves it be, no frame (JUCE's windowIsTemporary).
+        a.override_redirect = o.popup ? True : False;
+        native->popup = o.popup;
         native->win = XCreateWindow (d, RootWindow (d, screen), (int) std::lround (o.frame.x * sc), (int) std::lround (o.frame.y * sc), (unsigned) w, (unsigned) h, 0,
-                                     CopyFromParent, InputOutput, CopyFromParent, CWBackPixmap | CWBitGravity | CWEventMask, &a);
+                                     CopyFromParent, InputOutput, CopyFromParent, CWBackPixmap | CWBitGravity | CWEventMask | CWOverrideRedirect, &a);
         XSetWMProtocols (d, native->win, &conn.wmDelete, 1);
         if (o.inFront)
         {
@@ -580,7 +585,14 @@ void LinuxWindow::show (bool takeKeys)
     if (! isConnected()) return;
     native->shown = true;
     XMapRaised (native->d, native->win);
-    if (takeKeys)
+    if (takeKeys && native->popup)
+    {
+        // No window manager to ask: the keys taken straight, as JUCE's for its temporary
+        // windows, once it's on screen (before, the server would refuse).
+        if (native->mapped) XSetInputFocus (native->d, native->win, RevertToParent, CurrentTime);
+        else native->keysWhenMapped = true;
+    }
+    else if (takeKeys)
     {
         // Asked of the window manager, as JUCE's toFront: _NET_ACTIVE_WINDOW.
         XEvent e {};
@@ -825,6 +837,7 @@ void LinuxWindow::handle (const void* raw)
             break;
         case MapNotify:
             native->mapped = true;
+            if (native->keysWhenMapped) { native->keysWhenMapped = false; XSetInputFocus (native->d, native->win, RevertToParent, CurrentTime); }
             redraw ({ 0, 0, own.width(), own.height() });
             break;
         case UnmapNotify:

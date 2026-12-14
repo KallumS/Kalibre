@@ -773,6 +773,66 @@ TEST ("window (0197, layer 7): while the app has something modal open, a press, 
     Window::setInputWatch ({});
 }
 
+TEST ("window (0197, layer 7): a pop-up window (the toolbox) takes all the input while it's open: a press or the wheel in another window closes it and does nothing there, a key there is the pop-up's, and it closes when it gives up the keys")
+{
+    std::vector<std::string> log;
+    Told root ("root", log), a ("a", log), boxRoot ("box", log), b ("b", log);
+    root.add (a);
+    a.setBounds ({ 0, 0, 100, 100 });
+    a.usesKeys = true;
+    boxRoot.add (b);
+    b.setBounds ({ 0, 0, 50, 50 });
+    b.usesKeys = true;
+    Window main (root), box (boxRoot);
+    main.setSize (200, 200);
+    box.setSize (50, 50);
+    Screen s1, s2;
+    main.setSystem (&s1);
+    box.setSystem (&s2);
+    int closed = 0;
+    Window::setPopup (&box, [&] { ++closed; Window::setPopup (nullptr, {}); });
+    CHECK (Window::popup() == &box);
+
+    // In the pop-up itself: as ever.
+    box.mouseDown ({ 10, 10 }, left, 1.0);
+    box.mouseUp ({ 10, 10 }, {}, 1.1);
+    CHECK (std::find (log.begin(), log.end(), "down b 10,10 x1") != log.end());
+    b.setWantsKeyboardFocus (true);
+    b.grabKeyboardFocus();
+    CHECK (box.focused() == &b);
+    log.clear();
+    // A key in the other window: the pop-up's.
+    CHECK (main.key (Key ('X')));
+    CHECK (std::find (log.begin(), log.end(), "key b X") != log.end());
+    CHECK (std::find (log.begin(), log.end(), "key a X") == log.end());
+    log.clear();
+    // A move there isn't told; the wheel closes it.
+    main.mouseMove ({ 20, 20 }, {}, 2.0);
+    main.wheel ({ 20, 20 }, Wheel {}, {}, 2.1);
+    CHECK (log.empty());
+    CHECK_EQ (closed, 1);
+    // Open again: a press there closes it, and goes no further.
+    Window::setPopup (&box, [&] { ++closed; Window::setPopup (nullptr, {}); });
+    main.mouseDown ({ 20, 20 }, left, 3.0);
+    main.mouseUp ({ 20, 20 }, {}, 3.1);
+    CHECK_EQ (closed, 2);
+    CHECK (std::find (log.begin(), log.end(), "down a 20,20 x1") == log.end());
+    CHECK (Window::popup() == nullptr);
+    // Closed: the other window as ever.
+    main.mouseDown ({ 30, 30 }, left, 4.0);
+    main.mouseUp ({ 30, 30 }, {}, 4.1);
+    CHECK (std::find (log.begin(), log.end(), "down a 30,30 x1") != log.end());
+
+    // Open again: giving up the keys (a click in another app) closes it, a moment later.
+    Window::setPopup (&box, [&] { ++closed; Window::setPopup (nullptr, {}); });
+    box.activeChanged (true);
+    box.activeChanged (false);
+    CHECK_EQ (closed, 2);
+    messages::runDispatchLoopUntil (50);
+    CHECK_EQ (closed, 3);
+    CHECK (Window::popup() == nullptr);
+}
+
 TEST ("window (0197, layer 7): a drag can carry a picture drawn for it (a clip's chip), held where it's asked, and drop as any other")
 {
     std::vector<std::string> log;

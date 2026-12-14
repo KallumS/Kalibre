@@ -83,14 +83,16 @@ Kalibre's own VST3 and AU hosting (`Vst3Host`, `AuHost`, off unless
 `claude/framework-stage-1-layer-6` (KallumS/Kalibre#64);
 its record is [`docs/sessions/2026-12-11-framework.md`](docs/sessions/2026-12-11-framework.md).
 Then stage 5b, Kalibre's own window (0197), on `claude/framework-stage-1-layer-7`
-(KallumS/Kalibre#65): layers 1 to 6 done (layer 2's last, 14 December:
-the rack, the toolbox and the main window's frame, `MainView`), layer 7
-(switching over: the settings windows, Battle Pass and every plug-in's own
-window done, `kal::PluginWindow`; the browser and the main window left)
-under way; JUCE's window side 662 uses (`tools/juce_uses.py --ui`). Its
+(KallumS/Kalibre#65): all seven layers done (layer 2's last, 14 December:
+the rack, the toolbox and the main window's frame, `MainView`; layer 7,
+switching over: the settings windows, Battle Pass, every plug-in's own
+window, `kal::PluginWindow`, the main window with the browser,
+`kal::MainWindow`, and the toolbox in a pop-up, `Window::setPopup`);
+JUCE's window side 664 uses (`tools/juce_uses.py --ui`). Its
 record, with what's left and what to try on the Mac, is
 [`docs/sessions/2026-12-13-window.md`](docs/sessions/2026-12-13-window.md).
-After stage 5b: check in with the musician before stage 6 (JUCE gone).
+After stage 5b, the musician said (14 December): go straight on to stage 6
+(JUCE gone) and then the full UAT, no check-in between.
 
 ## Working in it
 

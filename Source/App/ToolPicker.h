@@ -38,9 +38,13 @@ class ToolBox : public kf::ui::View
 {
 public:
     ToolBox (Controller&, tools::Area);
+    ~ToolBox() override;
 
-    // Opens it at a point on the screen.
+    // Opens it at a point on the screen: in a pop-up window of Kalibre's own
+    // (0197 layer 7), or JUCE's small modal window with KALIBRE_JUCE_WINDOWS=on.
     static void show (Controller&, tools::Area, juce::Point<int> screen);
+    // The one open now, if one is.
+    static ToolBox* open();
 
     void paint (kf::draw::Canvas&) override;
     void mouseMove (const kf::ui::Mouse&) override;

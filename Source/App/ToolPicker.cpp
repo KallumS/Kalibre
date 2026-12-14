@@ -4,6 +4,15 @@
 
 #include <cstring>
 #include "OwnTypes.h"
+#include "SettingsWindow.h"
+#include "Window.h"
+#if JUCE_MAC
+ #include "WindowMac.h"
+#elif JUCE_WINDOWS
+ #include "WindowWin.h"
+#elif KF_HAS_OWN_WINDOW_LINUX
+ #include "WindowLinux.h"
+#endif
 
 using namespace juce;
 
@@ -194,10 +203,19 @@ ToolBox::ToolBox (Controller& ctl, tools::Area a) : c (ctl), area (a)
     describe (kf::ui::Role::none, "Tools");
 }
 
+namespace { ToolBox*& openNow() { static ToolBox* b = nullptr; return b; } }
+
+ToolBox::~ToolBox()
+{
+    if (openNow() == this) openNow() = nullptr;
+}
+
+ToolBox* ToolBox::open() { return openNow(); }
+
 namespace
 {
-// JUCE's small window for the box until layer 7 (0197): modal, as a menu, closed by a
-// click anywhere else; deleted once it's let go.
+// JUCE's small window for the box (KALIBRE_JUCE_WINDOWS=on): modal, as a menu, closed
+// by a click anywhere else; deleted once it's let go.
 struct ToolBoxWindow : public uikf::Carried<ToolBox>
 {
     ToolBoxWindow (Controller& c, tools::Area area) : Carried (c, area)
@@ -206,15 +224,77 @@ struct ToolBoxWindow : public uikf::Carried<ToolBox>
     }
     void inputAttemptWhenModal() override { get().closeWindow(); }
 };
+
+#if JUCE_MAC
+using OwnSystemWindow = kf::ui::MacWindow;
+#elif JUCE_WINDOWS
+using OwnSystemWindow = kf::ui::WindowsWindow;
+#elif KF_HAS_OWN_WINDOW_LINUX
+using OwnSystemWindow = kf::ui::LinuxWindow;
+#endif
+
+#if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+// Kalibre's own (0197 layer 7): the box in a pop-up window, taking all the input
+// while it's open as JUCE's modal one did (kf::ui::Window::setPopup); gone a
+// moment after it's closed (it's closed from inside the box).
+struct OwnToolBox
+{
+    static OwnSystemWindow::Options options (Rectangle<int> r)
+    {
+        OwnSystemWindow::Options o;
+        o.title = "Tools";
+        o.frame = { (float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight() };
+        o.resizable = false;
+        o.closable = false;
+        o.popup = true;
+        return o;
+    }
+    OwnToolBox (Controller& c, tools::Area area, Rectangle<int> r) : box (c, area), window (box, options (r))
+    {
+        box.closeWindow = [this]
+        {
+            if (closing) return;
+            closing = true;
+            if (kf::ui::Window::popup() == &window.window()) kf::ui::Window::setPopup (nullptr, {});
+            window.hide();
+            MessageManager::callAsync ([this] { delete this; });
+        };
+        window.window().keysLeft = [this] (const kf::ui::Key& k) { return box.keyPressed (k); };
+    }
+    ToolBox box;
+    OwnSystemWindow window;
+    bool closing = false;
+};
+#endif
 } // namespace
 
 void ToolBox::show (Controller& c, tools::Area area, Point<int> screen)
 {
-    auto* box = new ToolBoxWindow (c, area);
     // Its top left a little up and left of the pointer, inside the screen.
-    auto r = Rectangle<int> (box->get().getWidth(), box->get().getHeight()).withPosition (screen.translated (-theme::px (24), -theme::px (20)));
+    const ToolBox measure (c, area);
+    auto r = Rectangle<int> (measure.getWidth(), measure.getHeight()).withPosition (screen.translated (-theme::px (24), -theme::px (20)));
     if (auto* d = Desktop::getInstance().getDisplays().getDisplayForPoint (screen.toFloat()))
         r = r.constrainedWithin (d->userBounds.toNearestInt());
+   #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+    if (! SettingsWindow::juceWindows())
+    {
+        auto* own = new OwnToolBox (c, area, r);
+       #if KF_HAS_OWN_WINDOW_LINUX && ! JUCE_MAC && ! JUCE_WINDOWS
+        if (! own->window.isConnected()) delete own;
+        else
+       #endif
+        {
+            if (auto* before = openNow()) before->close();
+            openNow() = &own->box;
+            kf::ui::Window::setPopup (&own->window.window(), [own] { own->box.close(); });
+            own->window.show (true);
+            own->box.grabKeyboardFocus();
+            return;
+        }
+    }
+   #endif
+    auto* box = new ToolBoxWindow (c, area);
+    openNow() = &box->get();
     box->setBounds (r);
     box->addToDesktop (ComponentPeer::windowIsTemporary | ComponentPeer::windowHasDropShadow);
     box->setVisible (true);

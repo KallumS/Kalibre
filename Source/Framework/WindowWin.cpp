@@ -308,6 +308,7 @@ struct FileDrop : IDropTarget
 
 constexpr const wchar_t* windowClass = L"KalibreOwnWindow";
 constexpr const wchar_t* tipClass = L"KalibreOwnTip";
+constexpr const wchar_t* popupClass = L"KalibreOwnPopup";   // a shadow under it (Options::popup)
 
 void registerClasses()
 {
@@ -320,6 +321,10 @@ void registerClasses()
         c.hCursor = nullptr;   // the views' own, on WM_SETCURSOR
         c.lpszClassName = windowClass;
         RegisterClassExW (&c);
+        WNDCLASSEXW pc = c;
+        pc.style = CS_DROPSHADOW;
+        pc.lpszClassName = popupClass;
+        RegisterClassExW (&pc);
         WNDCLASSEXW t {};
         t.cbSize = sizeof (t);
         t.style = CS_DROPSHADOW;
@@ -423,8 +428,14 @@ WindowsWindow::WindowsWindow (View& content, Options o) : own (content), native 
     if (! o.closable) native->style &= ~(DWORD) WS_SYSMENU;
     native->exStyle = WS_EX_APPWINDOW;
     if (o.inFront) native->exStyle |= WS_EX_TOPMOST;   // as JUCE's setAlwaysOnTop
+    if (o.popup)
+    {
+        // As JUCE's temporary windows: no frame, topmost, not in the taskbar.
+        native->style = WS_POPUP;
+        native->exStyle = WS_EX_TOOLWINDOW | WS_EX_TOPMOST;
+    }
     const auto t = wide (o.title.toStdString());
-    native->h = CreateWindowExW (native->exStyle, windowClass, t.c_str(), native->style, CW_USEDEFAULT, CW_USEDEFAULT, 100, 100,
+    native->h = CreateWindowExW (native->exStyle, o.popup ? popupClass : windowClass, t.c_str(), native->style, CW_USEDEFAULT, CW_USEDEFAULT, 100, 100,
                                  nullptr, nullptr, GetModuleHandleW (nullptr), this);
     if (native->h != nullptr)
     {

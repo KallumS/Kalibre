@@ -236,6 +236,11 @@ void SettingsWindow::centreAroundComponent (juce::Component* c, int width, int h
     juce::Rectangle<int> around;
     if (c != nullptr) around = c->getScreenBounds();
     else if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()) around = d->userArea;
+    centreAround (around, width, height);
+}
+
+void SettingsWindow::centreAround (juce::Rectangle<int> around, int width, int height)
+{
     auto r = juce::Rectangle<int> (width, height).withCentre (around.getCentre());
     if (auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForRect (r))
         r = r.constrainedWithin (d->userArea);

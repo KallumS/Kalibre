@@ -20,6 +20,8 @@
 
 #include "Ui.h"
 
+#include <optional>
+
 #include <functional>
 #include <memory>
 
@@ -79,9 +81,15 @@ std::shared_ptr<void> watchSidewaysSwipes (kf::ui::View& area, std::function<boo
 // used it. `swipeWatched`: whether a watch's area holds `over` (the helper keeps the swipe then).
 bool swipedOver (juce::Component& over, float px);
 bool swipeWatched (juce::Component& over);
+// Where a watched area is in the system's window: the system's view it's drawn
+// in (an NSView on the Mac) and its place there, in points down from its top left.
+struct SwipeArea { void* nativeView = nullptr; juce::Rectangle<float> area; };
+// JUCE's part's, while it's on the screen.
+std::optional<SwipeArea> swipeAreaOf (juce::Component&);
 // Each system's own watch of the swipes it's given (SwipeWatch.cpp keeps the list).
-// `area` is asked for the JUCE part to watch each time (none: not on screen now).
-std::shared_ptr<void> watchNativeSwipes (std::function<juce::Component*()> area, std::function<bool (float)> moved);
+// `area` is asked where to watch each time (none: not on screen now): in JUCE's
+// window or in Kalibre's own (0197 layer 7).
+std::shared_ptr<void> watchNativeSwipes (std::function<std::optional<SwipeArea>()> area, std::function<bool (float)> moved);
 
 #if JUCE_LINUX
 // X's errors (a plug-in's window gone, a size it can't take) noted and passed

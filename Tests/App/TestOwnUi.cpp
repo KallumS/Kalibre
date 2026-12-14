@@ -3310,20 +3310,17 @@ TEST ("ui (0197, layer 7): in a window of Kalibre's own a view knows its place o
         auto* own = w.ownWindow();
         if (own == nullptr) { CHECK (SettingsWindow::juceWindows()); w.setVisible (false); return; }
         CHECK (kf::ui::Window::holding (box.button) == own);
-        // The toolbox open (JUCE's small modal window): a press in Kalibre's own window closes it, and isn't the window's.
+        // The toolbox open (a pop-up of Kalibre's own since layer 7): a press in Kalibre's own window closes it, and isn't the window's.
         PluginManager plugins;
         Engine engine (plugins);
         Controller c (engine);
         ToolBox::show (c, tools::Area::Arrange, w.getScreenBounds().getCentre());
-        CHECK (Component::getCurrentlyModalComponent() != nullptr);
+        CHECK (ToolBox::open() != nullptr);
         own->mouseDown ({ 50, 50 }, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 1.0);
         own->mouseUp ({ 50, 50 }, {}, 1.1);
-        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        for (int ms = 0; ToolBox::open() != nullptr && ms < 2000; ms += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
         CHECK (Component::getCurrentlyModalComponent() == nullptr);
-        bool boxLeft = false;
-        for (int i = 0; i < Desktop::getInstance().getNumComponents(); ++i)
-            if (uikf::viewIn<ToolBox> (Desktop::getInstance().getComponent (i)) != nullptr) boxLeft = true;
-        CHECK (! boxLeft);
+        CHECK (ToolBox::open() == nullptr);
         w.setVisible (false);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);

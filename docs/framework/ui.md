@@ -180,8 +180,31 @@ Layer 2 gives the views their own kind (`kf::ui`):
 - The toolbox (layer 2, `Source/App/ToolPicker.*`, 0092): `ToolBox` is a
   view of Kalibre's own (its tools' icons drawn with a `Pen`, the pointer
   lighting one, Esc closing it, `closeWindow` closing what it's in), shown
-  in JUCE's small modal window (`windowIsTemporary`, a click elsewhere
-  closes it) until layer 7 gives Kalibre's own window a pop-up kind.
+  since layer 7 in a pop-up window of Kalibre's own (`Options::popup`, set
+  as `Window::setPopup`: no frame, a shadow, over the others, taking the
+  keys; a click elsewhere closes it), JUCE's small modal window
+  (`windowIsTemporary`) with `KALIBRE_JUCE_WINDOWS=on`; `ToolBox::open`
+  finds the one open.
+- `kal::MainWindow` (layer 7, `Source/App/MainWindow.*`, 0002): the main
+  window, Kalibre's own on each system (`MainView` straight in the Mac's,
+  Windows' or X11's window, no JUCE between), JUCE's `DocumentWindow`
+  holding `MainComponent` with `KALIBRE_JUCE_WINDOWS=on`. As before: 1440
+  by 900 (less on a smaller screen) in the middle of the main screen, no
+  smaller than 900 by 560, every button, the song's name and Edited its
+  title (`MainView::onTitle`), its close button quitting (Kalibre asks to
+  save first), a key with nothing focused Kalibre's (`keysLeft`). The
+  browser is in it, so it switched with it: its drags are the window's
+  own (`Window::startDrag`), to the arrangement, the rack and the panels'
+  plug-in windows (handed on by the panel). Questions are asked over it in
+  a small window of their own, placed as inside it (under the top bar,
+  across the middle; `ui::setHostView`), the plug-ins' windows in the rack
+  stepping aside (each a `uikf::Foreign`'s part) and the window waiting
+  (the gate); `uikf::askedOnScreen` finds the question. The rack's
+  sideways swipes are watched wherever it is (`SwipeArea`: the system's
+  view it's drawn in and its place there, JUCE's peer's or Kalibre's own),
+  over its plug-ins' windows too. The settings windows open centred on it
+  (`SettingsWindow::centreAround`); the top bar's message line is drawn at
+  once while an export runs (`WindowSystem::drawNow`).
 - `kal::PluginWindow` (layer 7, `Source/App/PluginWindow.*`): a plug-in's
   own window in a window of Kalibre's own (a `SettingsWindow`): the rack's
   ⧉ (0056), an X/Y Morph corner's (0114), a Split's part's, and the
@@ -312,7 +335,14 @@ Layer 2 gives the views their own kind (`kf::ui`):
   every window's press, wheel and keys back while the app has something
   modal open (JUCE's modal components: a question, the toolbox, a menu),
   telling it instead, as JUCE's `ComponentPeer` did, the pointer's moves
-  not told to the views meanwhile; `Window::setInputWatch` is told of
+  not told to the views meanwhile; `Window::setPopup` makes one window of
+  Kalibre's own (the toolbox's, `Options::popup` on each system: the Mac's
+  borderless window that can still take the keys, at the menus' level;
+  Windows' `WS_POPUP` with a drop shadow, topmost; X11's override-redirect,
+  taking the keys once it's on screen) take all the input while it's open,
+  as JUCE's modal ones: a press or the wheel in another window closes it
+  and goes no further, a key there is its, and giving up the keys (a click
+  in another app) closes it a moment later; `Window::setInputWatch` is told of
   every move, press, drag and wheel (the top bar's timer, 0091). A view
   can start a drag carrying a picture drawn for it (`Peer::startDragOf`,
   the arrangement's clip on its chip, 0098), JUCE's `DragAndDropContainer`
@@ -700,6 +730,21 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026: layer 7: the toolbox in a pop-up window of Kalibre's
+  own (`Window::setPopup`, `Options::popup` on the Mac, Windows and Linux),
+  JUCE's small modal window only with `KALIBRE_JUCE_WINDOWS=on`. Core test
+  first (a press and the wheel elsewhere close it, a key elsewhere is its,
+  giving up the keys closes it), then the app's (the toolbox over the main
+  window, Esc in the main window closing it, a click on the browser's bar
+  only closing it). Stage 5b's layers all done.
+- 14 December 2026: layer 7: the main window is Kalibre's own
+  (`kal::MainWindow`), and the browser with it; JUCE's behind
+  `KALIBRE_JUCE_WINDOWS=on`. Questions over it in a small window of their
+  own (`ui::setHostView`), the rack's swipes found in either window
+  (`SwipeArea`), the settings windows centred on it, menus beside their
+  buttons. App tests, failing first: the window, its title, a key with
+  nothing focused, a question over it while it waits, and a plug-in
+  dragged with the mouse from the browser's list onto the rack in it.
 - 14 December 2026: layer 7: what the main window needs of Kalibre's own
   window: a view's window and place on the screen (`Window::holding`,
   `screenAreaOf`; `uikf::screenArea`, so a menu shows beside its button in

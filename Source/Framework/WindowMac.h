@@ -29,6 +29,9 @@ public:
         bool titled = true;
         bool inFront = false;   // kept in front of other windows (JUCE's setAlwaysOnTop: the floating level)
         draw::Point smallest;   // the least its content may be resized to, in points (0: any)
+        // A small window with no frame or title, a shadow, over the others, taking the keys
+        // (JUCE's windowIsTemporary with a drop shadow: the toolbox). See Window::setPopup.
+        bool popup = false;
     };
     MacWindow (View& content, Options);
     ~MacWindow() override;
@@ -48,7 +51,7 @@ public:
     void* nsWindow() const;
     void* nsView() const;
     // Draws what's waiting now (a test's, before reading the pixels).
-    void drawNow();
+    void drawNow() override;
 
     // A menu on the Mac, shown for the window (set by the app: its NSMenu maker).
     using MenuShower = std::function<void (const Menu&, draw::Rect screenArea, const MenuShape&, std::function<void (int)>)>;

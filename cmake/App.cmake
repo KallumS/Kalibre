@@ -309,6 +309,7 @@ add_library(KalibreApp STATIC
     Source/App/LibraryView.cpp
     Source/App/LibraryFolders.cpp
     Source/App/MainComponent.cpp
+    Source/App/MainWindow.cpp
     Source/App/Menus.cpp
     Source/App/AgentTools.cpp
     Source/App/RandomSongs.cpp

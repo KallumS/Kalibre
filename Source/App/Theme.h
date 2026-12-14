@@ -526,5 +526,10 @@ juce::Component* host();
 // middle; plug-ins' windows step aside meanwhile, in the rack and their own.
 void present (juce::Component*, juce::ModalComponentManager::Callback*, bool deleteWhenDismissed);
 void setQuestionsBelow (juce::Component*);
+// The main window when it's Kalibre's own (0197 layer 7): its view, and the view
+// questions sit below. A question is then a small window of its own over it,
+// placed the same way, and Kalibre's own windows wait while it's asked (their gate).
+void setHostView (kf::ui::View* host, kf::ui::View* questionsBelow);
+kf::ui::View* hostView();
 juce::Rectangle<int> questionBounds (juce::Rectangle<int> host, juce::Rectangle<int> above, juce::Rectangle<int> question);
 } // namespace kal::ui

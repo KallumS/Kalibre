@@ -300,6 +300,8 @@ void ask (const kf::ui::Question&, Answered = {});
 std::unique_ptr<juce::AlertWindow> toJuce (const kf::ui::Question&);
 // The question asked over this window now, Kalibre's own (0197 layer 6), or none.
 kf::ui::QuestionView* askedIn (juce::Component& host);
+// The question asked now over a window of Kalibre's own (a small window of its own, layer 7), or none.
+kf::ui::QuestionView* askedOnScreen();
 
 // File panels (layer 3): the system's own Open and Save panels, asked for
 // Kalibre's FilePanel. Kept by what asks (a member, as JUCE's FileChooser

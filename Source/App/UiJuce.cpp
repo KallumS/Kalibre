@@ -1194,6 +1194,14 @@ void ask (const kf::ui::Question& q, Answered answer)
     }
 }
 
+kf::ui::QuestionView* askedOnScreen()
+{
+    auto& desktop = Desktop::getInstance();
+    for (int i = 0; i < desktop.getNumComponents(); ++i)
+        if (auto* own = dynamic_cast<QuestionCarrier*> (desktop.getComponent (i))) return &own->question();
+    return nullptr;
+}
+
 kf::ui::QuestionView* askedIn (juce::Component& host)
 {
     for (auto* ch : host.getChildren())

@@ -62,6 +62,8 @@ public:
     // words beside the pointer (the window's place), until hideTip.
     virtual void showTip (const String&, draw::Point pointer) { (void) pointer; }
     virtual void hideTip() {}
+    // What's waiting drawn now, not at the next refresh (JUCE's performAnyPendingRepaintsNow).
+    virtual void drawNow() {}
 };
 
 class Window
@@ -134,6 +136,14 @@ public:
         std::function<bool (const Key&)> key;
     };
     static void setGate (Gate);
+    // A small window of Kalibre's own that takes all the input while it's open,
+    // as JUCE's modal components do (the toolbox): a press or the wheel in any
+    // other window of Kalibre's own closes it (`close`) and goes no further, a
+    // key there is the pop-up's, the pointer's moves there aren't told; and it
+    // closes when it gives up the keys (a click in another app), a moment
+    // later. One at a time; nullptr: none. `close` should set none.
+    static void setPopup (Window*, std::function<void()> close);
+    static Window* popup();
     // Told of every move, press, drag and wheel in any window of Kalibre's own,
     // held back or not (JUCE's global mouse listeners: the top bar's timer, 0091).
     static void setInputWatch (std::function<void()>);
@@ -176,6 +186,8 @@ public:
     bool filesDropped (const std::vector<String>&, draw::Point);
 
 private:
+    bool blocked() const;   // the gate holds, or a pop-up other than this is open
+    void attempted();       // a press or the wheel here while blocked
     struct Carrier;
     struct Typing;
     friend struct Carrier;

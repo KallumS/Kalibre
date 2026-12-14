@@ -171,7 +171,7 @@ private:
     int dragStartWidth = 0;
 
     juce::Rectangle<int> dividerArea() const;
-    juce::Component* topLevel() const;   // the window it's in, to centre the settings windows on (JUCE's, or none)
+    void centre (SettingsWindow&) const;   // on the window it's in
     static void forEveryView (kf::ui::View&, const std::function<void (kf::ui::View&)>&);
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // for delayed calls
     void changeListenerCallback (juce::ChangeBroadcaster*) override;

@@ -1,79 +1,55 @@
 /*
-    MainWindow - Kalibre's one window (decision 0002): the main component in it.
+    MainWindow - Kalibre's one window (decision 0002): the main view in it.
+
+    Since layer 7 of stage 5b (0197) it's a window of Kalibre's own: the Mac's
+    NSWindow (kf::ui::MacWindow), Win32's (kf::ui::WindowsWindow) or X11's
+    (kf::ui::LinuxWindow), MainView straight in it, no JUCE between the view
+    and the screen. With KALIBRE_JUCE_WINDOWS=on it's JUCE's DocumentWindow as
+    before, MainView carried by MainComponent. Either way: its native title
+    bar with the song's name, every button, no smaller than 900 by 560, its
+    close button quitting (asking to save first), the keys Kalibre's.
 */
 
 #pragma once
 
 #include "MainComponent.h"
-#include "OwnTypes.h"
+
+#include <memory>
+
+namespace kf::ui { class Window; }
 
 namespace kal
 {
-using namespace juce;
 
-class MainWindow : public DocumentWindow
+class MainWindow
 {
 public:
-    explicit MainWindow (Controller& c, bool askFirstRun = true)
-        : DocumentWindow ("Kalibre", theme::ground, DocumentWindow::allButtons)
-    {
-        setUsingNativeTitleBar (true);
-        content = new MainComponent (c);
-        setContentOwned (content, true);
-        // The song's name, and Edited, in its title bar.
-        view().onTitle = [this] (const kf::String& t) { setName (toJuce (t)); };
-        setResizable (true, true);
-        // The smallest the window goes: the transport and a track still fit.
-        setResizeLimits (900, 560, 10000, 10000);
-        centreWithSize (jmin (1440, Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea.getWidth() - 40),
-                        jmin (900, Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea.getHeight() - 40));
-        useMenuBar();
-        setVisible (true);
-        Component::SafePointer<MainComponent> safe (content);
-        if (askFirstRun) MessageManager::callAsync ([safe] { if (safe) safe->get().firstRun(); });
-    }
+    explicit MainWindow (Controller&, bool askFirstRun = true);
+    ~MainWindow();
+    MainWindow (const MainWindow&) = delete;
+    MainWindow& operator= (const MainWindow&) = delete;
 
-    ~MainWindow() override
-    {
-       #if JUCE_MAC
-        if (uikf::ownMenus()) uikf::setMacMenuBar (nullptr);
-        else MenuBarModel::setMacMainMenu (nullptr);
-       #endif
-    }
+    MainView& view();
 
     // The Mac's menu bar: Kalibre's menus (MainView::menuFor), shown by the Mac
     // itself with KALIBRE_OWN_MENUS=on (0197, layer 3), otherwise by JUCE's.
-    void useMenuBar()
-    {
-       #if JUCE_MAC
-        if (uikf::ownMenus())
-        {
-            uikf::MacMenuBar bar;
-            bar.names = [c = &view()]
-            {
-                std::vector<kf::String> names;
-                for (auto& n : c->getMenuBarNames()) names.push_back (own (n));
-                return names;
-            };
-            bar.menu = [c = &view()] (int index) { return c->menuFor (index); };
-            bar.app = view().appMenu();
-            uikf::setMacMenuBar (&bar);
-            return;
-        }
-        extraAppMenu = uikf::toJuce (view().appMenu());
-        MenuBarModel::setMacMainMenu (&view(), &extraAppMenu);
-       #endif
-    }
+    void useMenuBar();
 
-    void closeButtonPressed() override { JUCEApplication::getInstance()->systemRequestedQuit(); }
+    void setVisible (bool);
+    bool isVisible() const;
+    juce::String getName() const;   // its title: the song's name, and Edited
+    // A key as the window takes it with nothing in it focused (after a dialog
+    // closes): Kalibre's own keys, so a shortcut works without a click first.
+    bool keyPressed (const kf::ui::Key&);
 
-    // Keys that reach the window with nothing in it focused (after a dialog closes) go to
-    // Kalibre's own: its shortcuts work without a click first (found in the UAT: ⇧⌘E did nothing).
-    bool keyPressed (const KeyPress& k) override { return content != nullptr && content->keyPressed (k); }
+    kf::ui::Window* ownWindow() const;           // nullptr when it's JUCE's
+    juce::Component* juceWindow() const;         // nullptr when it's Kalibre's own
 
-    MainComponent* content = nullptr;   // the view's carrier
-    MainView& view() { return content->get(); }
-    PopupMenu extraAppMenu;
+    struct Shown;   // the window it's in: Kalibre's own or JUCE's
+
+private:
+    std::unique_ptr<Shown> shown;
+    juce::PopupMenu extraAppMenu;
 };
 
 } // namespace kal

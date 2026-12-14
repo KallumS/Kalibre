@@ -495,6 +495,24 @@ for the music (0002). Only what makes it.
   windows; its test had failed since), now every `PluginWindow`; and on
   Linux a window of Kalibre's own said it was hidden until the X server
   had shown it (Build 794). JUCE's window side: 695 uses.
+- Layer 7, the main window and the browser (14 December): the main window
+  is Kalibre's own (`kal::MainWindow`: `MainView` straight in the system's
+  window), JUCE's `DocumentWindow` behind `KALIBRE_JUCE_WINDOWS=on`; the
+  browser, inside it, switched with it. Questions are asked over it in a
+  small window of their own placed as they were inside it; the rack's
+  swipes are watched in either window. App tests, failing first, the
+  last a plug-in dragged with the mouse from the browser onto the rack in
+  Kalibre's own window.
+- Layer 7 done, the toolbox (14 December): its box in a pop-up window of
+  Kalibre's own (`Options::popup`, `Window::setPopup`: taking all the input
+  while it's open, as JUCE's modal window), JUCE's behind
+  `KALIBRE_JUCE_WINDOWS=on`. Every window Kalibre shows is its own now;
+  JUCE is left in the questions' small window, the menus (JUCE's
+  `PopupMenu` off the Mac's own) and the plug-ins' own views, held as
+  parts. Stage 5b's layers done; what `tools/juce_uses.py --ui` still
+  counts (664 uses) is JUCE's way kept behind `KALIBRE_JUCE_WINDOWS=on`
+  and JUCE's small types the views still take (`Rectangle`, `Colour`,
+  `Point`, `Image`), which go in stage 6 with the switch.
 - Layer 7, what the main window needs (14 December): a view's window and
   place on the screen (`Window::holding`, `screenAreaOf`), menus beside
   their buttons in Kalibre's own windows, the gate (while JUCE has

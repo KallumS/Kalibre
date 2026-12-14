@@ -1235,6 +1235,11 @@ void setHost (juce::Component* c) { hostComponent = c; }
 juce::Component* host() { return hostComponent.getComponent(); }
 void setQuestionsBelow (juce::Component* c) { aboveQuestions = c; }
 
+static kf::ui::View* hostOwn = nullptr;
+static kf::ui::View* aboveOwn = nullptr;
+void setHostView (kf::ui::View* host, kf::ui::View* below) { hostOwn = host; aboveOwn = below; }
+kf::ui::View* hostView() { return hostOwn; }
+
 juce::Rectangle<int> questionBounds (juce::Rectangle<int> host, juce::Rectangle<int> above, juce::Rectangle<int> question)
 {
     // Near the top, across the middle (the musician's choice: a plug-in's window
@@ -1267,6 +1272,27 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
             {
                 child->setVisible (false);
                 hidden.emplace_back (child);
+            }
+            else hideIn (*child);
+        }
+    }
+
+    // The same in Kalibre's own window (0197 layer 7): JUCE's parts are held by
+    // uikf::Foreign views, each on the screen in a native view of its own.
+    void hideIn (kf::ui::View& v)
+    {
+        for (auto* child : v.children())
+        {
+            if (! child->isVisible()) continue;
+            if (auto* f = dynamic_cast<uikf::Foreign*> (child))
+            {
+                hideIn (f->component);
+                auto* c = &f->component;
+                if (c->isVisible() && (dynamic_cast<juce::AudioProcessorEditor*> (c) != nullptr || dynamic_cast<PluginClip*> (c) != nullptr))
+                {
+                    c->setVisible (false);
+                    hidden.emplace_back (c);
+                }
             }
             else hideIn (*child);
         }
@@ -1317,6 +1343,23 @@ void present (juce::Component* w, juce::ModalComponentManager::Callback* cb, boo
         auto* a = aboveQuestions.getComponent();
         const auto above = a != nullptr && a->isVisible() && h->isParentOf (a) ? h->getLocalArea (a, a->getLocalBounds()) : juce::Rectangle<int>();
         w->setBounds (questionBounds (h->getLocalBounds(), above, w->getBounds()));
+    }
+    else if (auto* hv = hostView())
+    {
+        // Over Kalibre's own main window: a small window of its own, placed as it
+        // would be inside it; the window waits meanwhile (kf::ui::Window's gate).
+        aside->hideIn (*hv);
+        aside->hideOwnWindows();
+        if (const auto area = uikf::screenArea (*hv))
+        {
+            std::optional<juce::Rectangle<int>> above;
+            if (aboveOwn != nullptr && aboveOwn->isShowing()) above = uikf::screenArea (*aboveOwn);
+            w->setBounds (questionBounds (*area, above.value_or (juce::Rectangle<int>()), w->getBounds()));
+        }
+        w->setAlwaysOnTop (true);
+        w->addToDesktop (juce::ComponentPeer::windowHasDropShadow);
+        w->setVisible (true);
+        w->toFront (true);
     }
     w->enterModalState (true, aside.release(), deleteWhenDismissed);
     // A field to type in is ready, its text chosen, so typing replaces it:

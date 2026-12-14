@@ -2,6 +2,7 @@
 // swipe seen in a plug-in's helper (0192) reaches the same watch as one seen in Kalibre's window.
 #include "PluginClip.h"
 #include "UiJuce.h"
+#include "Window.h"
 
 #include <algorithm>
 #include <vector>
@@ -12,7 +13,8 @@ namespace
 {
 struct Watch
 {
-    std::function<juce::Component*()> area;   // the JUCE part watched: asked each time
+    std::function<std::optional<SwipeArea>()> place;   // where it is now, asked each time
+    std::function<bool (juce::Component&)> holds;       // whether a JUCE part on screen is in it
     std::function<bool (float)> moved;
     std::shared_ptr<void> native;
 };
@@ -26,15 +28,35 @@ std::vector<Watch*>& watches()   // the message thread's only
 Watch* watching (juce::Component& over)
 {
     for (auto* w : watches())
-        if (auto* a = w->area ? w->area() : nullptr)
-            if (a->isShowing() && (a == &over || a->isParentOf (&over))) return w;
+        if (w->holds && w->holds (over)) return w;
     return nullptr;
+}
+
+// Whether a JUCE part is held within a view, in a uikf::Foreign under it (a
+// plug-in's window in the rack, in Kalibre's own window, 0197 layer 7).
+bool heldIn (const kf::ui::View& v, juce::Component& over)
+{
+    if (! v.isVisible()) return false;
+    if (auto* f = dynamic_cast<const uikf::Foreign*> (&v))
+        return &f->component == &over || f->component.isParentOf (&over);
+    for (auto* k : v.children())
+        if (heldIn (*k, over)) return true;
+    return false;
 }
 } // namespace
 
-static std::shared_ptr<void> watchArea (std::function<juce::Component*()> area, std::function<bool (float)> moved)
+std::optional<SwipeArea> swipeAreaOf (juce::Component& c)
 {
-    auto* w = new Watch { area, moved, watchNativeSwipes (area, moved) };
+    if (! c.isShowing()) return std::nullopt;
+    auto* peer = c.getPeer();
+    if (peer == nullptr) return std::nullopt;
+    return SwipeArea { peer->getNativeHandle(), peer->getAreaCoveredBy (c).toFloat() };
+}
+
+static std::shared_ptr<void> watchArea (std::function<std::optional<SwipeArea>()> place, std::function<bool (juce::Component&)> holds,
+                                        std::function<bool (float)> moved)
+{
+    auto* w = new Watch { place, std::move (holds), moved, watchNativeSwipes (place, moved) };
     watches().push_back (w);
     return std::shared_ptr<void> (w, [] (void* p)
     {
@@ -48,13 +70,33 @@ static std::shared_ptr<void> watchArea (std::function<juce::Component*()> area, 
 std::shared_ptr<void> watchSidewaysSwipes (juce::Component& area, std::function<bool (float)> moved)
 {
     juce::Component::SafePointer<juce::Component> safe (&area);
-    return watchArea ([safe] { return safe.getComponent(); }, std::move (moved));
+    return watchArea ([safe]() -> std::optional<SwipeArea> { return safe != nullptr ? swipeAreaOf (*safe) : std::nullopt; },
+                      [safe] (juce::Component& over) { return safe != nullptr && safe->isShowing() && (safe == &over || safe->isParentOf (&over)); },
+                      std::move (moved));
 }
 
-// A view of Kalibre's own: the JUCE part carrying it on screen now (0197 layer 2).
+// A view of Kalibre's own (0197 layer 2): wherever it's on screen now, in JUCE's
+// window (its carrier) or in Kalibre's own (layer 7).
 std::shared_ptr<void> watchSidewaysSwipes (kf::ui::View& area, std::function<bool (float)> moved)
 {
-    return watchArea ([&area] { return uikf::componentOf (area); }, std::move (moved));
+    auto place = [&area]() -> std::optional<SwipeArea>
+    {
+        if (auto* comp = uikf::componentOf (area)) return swipeAreaOf (*comp);
+        if (auto* own = kf::ui::Window::holding (area))
+        {
+            auto* system = own->getSystem();
+            if (system == nullptr || ! system->onScreen() || ! area.isShowing()) return std::nullopt;
+            const auto r = own->areaOf (area);
+            return SwipeArea { system->nativeParent(), { r.x, r.y, r.w, r.h } };
+        }
+        return std::nullopt;
+    };
+    auto holds = [&area] (juce::Component& over)
+    {
+        if (auto* comp = uikf::componentOf (area)) return comp->isShowing() && (comp == &over || comp->isParentOf (&over));
+        return kf::ui::Window::holding (area) != nullptr && area.isShowing() && heldIn (area, over);
+    };
+    return watchArea (place, holds, std::move (moved));
 }
 
 bool swipedOver (juce::Component& over, float px)

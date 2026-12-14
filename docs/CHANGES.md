@@ -11,6 +11,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- The toolbox opens in a small window of Kalibre's own (0197 layer 7): as before, over the window, Esc or a click elsewhere closes it
+- Kalibre's main window is Kalibre's own now, not JUCE's (0197 layer 7): it looks and works as before, the browser, the rack and the arrangement in it; a question ("Save the changes?", a name to type) shows in a small window over it, under the top bar as before; the settings windows open in the middle of it
 - In the settings windows (File > Studio..., Help > Keys..., the Plug-in Manager and the others), a menu opens under the button that shows it, not at the pointer; a click on one while the toolbox or a question is open goes to that first, as before they were Kalibre's own; moving the mouse there counts for the top bar's Making Music timer (0197 layer 7)
 - The main window's frame, which holds the top bar, the arrangement, the lower zone, the browser and the transport, is Kalibre's own view now (0197 layer 2): it looks and works as before (the divider and the browser's edge dragged, clicked and double-clicked, every key, the title saying Edited); every view Kalibre draws is now its own, leaving JUCE's windows around them for layer 7
 - The toolbox (Control-right-click over the arrangement or the piano roll) is Kalibre's own view now (0197 layer 2): it looks and works as before; the Split tool's scissors no longer have a stray line across them, drawn since its drawing became Kalibre's own

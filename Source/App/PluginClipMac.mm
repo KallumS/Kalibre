@@ -116,7 +116,7 @@ namespace
 {
 struct SwipeWatch
 {
-    std::function<juce::Component*()> area;
+    std::function<std::optional<SwipeArea>()> area;
     std::function<bool (float)> moved;
     id monitor = nil;
     bool decided = false, sideways = false;
@@ -144,14 +144,12 @@ struct SwipeWatch
 
     NSEvent* handle (NSEvent* e)
     {
-        auto* comp = area ? area() : nullptr;
-        if (comp == nullptr || ! comp->isShowing() || ! moved) return e;
-        auto* peer = comp->getPeer();
-        if (peer == nullptr) return e;
-        NSView* peerView = (NSView*) peer->getNativeHandle();
-        if ([e window] == nil || [e window] != [peerView window]) return e;
-        const NSPoint p = [peerView convertPoint: [e locationInWindow] fromView: nil];   // the peer's view counts from the top left
-        if (! peer->getAreaCoveredBy (*comp).toFloat().contains ((float) p.x, (float) p.y)) return e;
+        const auto place = area ? area() : std::nullopt;
+        if (! place || place->nativeView == nullptr || ! moved) return e;
+        NSView* view = (NSView*) place->nativeView;
+        if ([e window] == nil || [e window] != [view window]) return e;
+        const NSPoint p = [view convertPoint: [e locationInWindow] fromView: nil];   // JUCE's view and Kalibre's own count from the top left
+        if (! place->area.contains ((float) p.x, (float) p.y)) return e;
         if (! isSideways (e)) return e;
         // Trackpads give points; a wheel gives lines.
         const float px = (float) [e scrollingDeltaX] * ([e hasPreciseScrollingDeltas] ? 1.0f : 16.0f);
@@ -160,7 +158,7 @@ struct SwipeWatch
 };
 } // namespace
 
-std::shared_ptr<void> watchNativeSwipes (std::function<juce::Component*()> area, std::function<bool (float)> moved)
+std::shared_ptr<void> watchNativeSwipes (std::function<std::optional<SwipeArea>()> area, std::function<bool (float)> moved)
 {
     auto* w = new SwipeWatch();
     w->area = std::move (area);

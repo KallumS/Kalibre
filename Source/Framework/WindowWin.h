@@ -36,6 +36,9 @@ public:
         bool resizable = true, closable = true;
         bool inFront = false;   // kept in front of other windows (JUCE's setAlwaysOnTop)
         draw::Point smallest;   // the least its content may be resized to, in points (0: any)
+        // A small window with no frame or title, a shadow, over the others, taking the keys
+        // (JUCE's windowIsTemporary with a drop shadow: the toolbox). See Window::setPopup.
+        bool popup = false;
     };
     WindowsWindow (View& content, Options);
     ~WindowsWindow() override;
@@ -55,7 +58,7 @@ public:
     void* hwnd() const;
     void* dropTarget() const;   // its IDropTarget: what Explorer's drags are told (a test's)
     // Draws what's waiting now (a test's, before reading the pixels).
-    void drawNow();
+    void drawNow() override;
     // What it shows: its pixels, premultiplied 0xAARRGGBB, row by row (a test's look).
     std::vector<uint32_t> picture() const;
     void* tipWindow() const;   // the tip's HWND while one shows, else null

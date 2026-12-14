@@ -187,7 +187,7 @@ void MainView::showPluginManager()
     if (! pluginWindow)
     {
         pluginWindow = std::make_unique<PluginManagerWindow> (c);
-        pluginWindow->centreAroundComponent (topLevel(), pluginWindow->getWidth(), pluginWindow->getHeight());
+        centre (*pluginWindow);
     }
     if (auto* view = pluginWindow->manager) view->refresh();
     pluginWindow->setVisible (true);
@@ -199,7 +199,7 @@ void MainView::showLibraryFolders()
     if (! libraryWindow)
     {
         libraryWindow = std::make_unique<LibraryFoldersWindow> (browser.library());
-        libraryWindow->centreAroundComponent (topLevel(), libraryWindow->getWidth(), libraryWindow->getHeight());
+        centre (*libraryWindow);
     }
     libraryWindow->view().refresh();
     libraryWindow->setVisible (true);
@@ -230,7 +230,7 @@ void MainView::showArticulationManager()
     if (! articulationWindow)
     {
         articulationWindow = std::make_unique<ArticulationManagerWindow> (c);
-        articulationWindow->centreAroundComponent (topLevel(), articulationWindow->getWidth(), articulationWindow->getHeight());
+        centre (*articulationWindow);
     }
     articulationWindow->view().refresh();
     articulationWindow->setVisible (true);
@@ -481,10 +481,11 @@ bool MainView::keyPressed (const kf::ui::Key& k)
     return c.keys.handle (k.withoutCharacter());
 }
 
-juce::Component* MainView::topLevel() const
+// A settings window centred on the main window, wherever it is (JUCE's or Kalibre's own), else on the main screen.
+void MainView::centre (SettingsWindow& w) const
 {
-    auto* comp = uikf::componentOf (*this);
-    return comp != nullptr ? comp->getTopLevelComponent() : nullptr;
+    if (const auto area = uikf::screenArea (*this)) w.centreAround (*area, w.getWidth(), w.getHeight());
+    else w.centreAroundComponent (nullptr, w.getWidth(), w.getHeight());
 }
 
 void MainView::forEveryView (kf::ui::View& v, const std::function<void (kf::ui::View&)>& f)
@@ -737,7 +738,7 @@ StudioWindow& MainView::showStudio()
     if (! studioWindow)
     {
         studioWindow = std::make_unique<StudioWindow> (c);
-        studioWindow->centreAroundComponent (topLevel(), studioWindow->getWidth(), studioWindow->getHeight());
+        centre (*studioWindow);
     }
     studioWindow->setVisible (true);
     studioWindow->toFront (true);
@@ -754,7 +755,7 @@ KeysWindow& MainView::showKeys()
     if (! keysWindow)
     {
         keysWindow = std::make_unique<KeysWindow> (c.keys);
-        keysWindow->centreAroundComponent (topLevel(), keysWindow->getWidth(), keysWindow->getHeight());
+        centre (*keysWindow);
     }
     keysWindow->refresh();
     keysWindow->setVisible (true);

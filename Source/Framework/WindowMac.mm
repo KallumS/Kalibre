@@ -710,6 +710,15 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
 
 @end
 
+// A pop-up (Options::popup): no frame, yet it takes the keys, as JUCE's temporary windows.
+@interface KalibreOwnPopupWindow : NSWindow
+@end
+
+@implementation KalibreOwnPopupWindow
+- (BOOL) canBecomeKeyWindow { return YES; }
+- (BOOL) canBecomeMainWindow { return NO; }
+@end
+
 @implementation KalibreOwnWindowDelegate
 
 - (BOOL) windowShouldClose: (NSWindow*) sender
@@ -732,14 +741,23 @@ MacWindow::MacWindow (View& content, Options o) : own (content), native (std::ma
     if (o.closable) style |= NSWindowStyleMaskClosable;
     if (o.minimisable) style |= NSWindowStyleMaskMiniaturizable;
     if (o.resizable) style |= NSWindowStyleMaskResizable;
-    if (! o.titled) style = NSWindowStyleMaskBorderless;
+    if (! o.titled || o.popup) style = NSWindowStyleMaskBorderless;
     const NSRect frame = NSMakeRect (o.frame.x, mainScreenHeight() - o.frame.y - o.frame.h, o.frame.w, o.frame.h);
-    native->window = [[NSWindow alloc] initWithContentRect: frame styleMask: style backing: NSBackingStoreBuffered defer: NO];
+    native->window = o.popup ? [[KalibreOwnPopupWindow alloc] initWithContentRect: frame styleMask: style backing: NSBackingStoreBuffered defer: NO]
+                             : [[NSWindow alloc] initWithContentRect: frame styleMask: style backing: NSBackingStoreBuffered defer: NO];
     [native->window setReleasedWhenClosed: NO];
     [native->window setTitle: [NSString stringWithUTF8String: o.title.toRawUTF8()]];
-    [native->window setCollectionBehavior: NSWindowCollectionBehaviorFullScreenPrimary];
+    [native->window setCollectionBehavior: o.popup ? NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorTransient
+                                                   : NSWindowCollectionBehaviorFullScreenPrimary];
     [native->window setAcceptsMouseMovedEvents: YES];
     if (o.inFront) [native->window setLevel: NSFloatingWindowLevel];
+    if (o.popup)
+    {
+        // As JUCE's temporary windows: over the others, a shadow, not in the Window menu.
+        [native->window setLevel: NSPopUpMenuWindowLevel];
+        [native->window setHasShadow: YES];
+        [native->window setExcludedFromWindowsMenu: YES];
+    }
     if (o.smallest.x > 0 || o.smallest.y > 0) [native->window setContentMinSize: NSMakeSize (o.smallest.x, o.smallest.y)];
     native->view = [[KalibreOwnView alloc] initWithFrame: NSMakeRect (0, 0, o.frame.w, o.frame.h)];
     native->view->owner = this;

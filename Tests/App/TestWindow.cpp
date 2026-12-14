@@ -5,6 +5,8 @@
 #include "Demo.h"
 #include "MainComponent.h"
 #include "MainWindow.h"
+#include "SettingsWindow.h"
+#include "Window.h"
 
 using namespace kal;
 using namespace juce;
@@ -719,8 +721,9 @@ TEST ("window: a shortcut works with nothing focused, as after a dialog closes (
     MainWindow window (c, false);
     Component::unfocusAllComponents();
     CHECK (Component::getCurrentlyFocusedComponent() == nullptr);
+    if (auto* own = window.ownWindow()) CHECK (own->focused() == nullptr);
     // M mutes the chosen track: handled though nothing has the focus.
-    CHECK (window.keyPressed (KeyPress ('m')));
+    CHECK (window.keyPressed (uikf::toKf (KeyPress ('m'))));
     window.setVisible (false);
 }
 
@@ -1090,6 +1093,127 @@ TEST ("window (0197, layer 2): the main window's frame is Kalibre's own view, an
         // And its keys are Kalibre's: B shows or hides the browser.
         CHECK (view.keyPressed (kf::ui::Key ('B', kf::ui::Modifiers { kf::ui::Modifiers::command }, 'b')));
         CHECK (! view.browserShown);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST ("window (0197, layer 7): the main window is Kalibre's own: its view straight in it, the song's name its title, a key with nothing focused Kalibre's, a question asked over it under the top bar while it waits")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Track 1");
+        c.refresh();
+        c.selectedTracks = { t };
+        MainWindow window (c, false);
+        auto* own = window.ownWindow();
+        if (own == nullptr) { CHECK (SettingsWindow::juceWindows()); window.setVisible (false); return; }
+        CHECK (window.juceWindow() == nullptr);
+        MainView& view = window.view();
+        CHECK (uikf::componentOf (view) == nullptr);   // no JUCE between it and the screen
+        CHECK (kf::ui::Window::holding (view) == own);
+        CHECK (kf::ui::Window::holding (view.browserPanel()) == own);
+        CHECK (window.isVisible());
+        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        CHECK (view.getWidth() >= 900);
+        CHECK (view.getHeight() >= 560);
+        // Its title: the song's name, and Edited once it's changed.
+        c.dirty = true;
+        c.sendSynchronousChangeMessage();
+        CHECK_EQ (window.getName(), String ("Untitled") + ui::u8 (" \xe2\x80\x94 Edited"));
+        // A key with nothing focused: Kalibre's (M mutes the chosen track).
+        CHECK (own->focused() == nullptr);
+        const bool wasMuted = c.project.track (t)->mute;
+        CHECK (window.keyPressed (uikf::toKf (KeyPress ('m'))));
+        CHECK (c.project.track (t)->mute != wasMuted);
+
+        // A question: a small window over it, under the top bar, across the middle.
+        kf::ui::Question q ("Rename the Track", {});
+        q.addText ("name", "Track 1").addButton ("OK", 1, kf::ui::Question::Key::returnKey).addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+        int result = -1;
+        uikf::ask (q, [&] (int r, const kf::ui::Question&) { result = r; });
+        auto* asked = uikf::askedOnScreen();
+        CHECK (asked != nullptr);
+        const auto area = uikf::screenArea (view), top = uikf::screenArea (view.topBar());
+        auto* askedWindow = Component::getCurrentlyModalComponent();
+        CHECK (askedWindow != nullptr && askedWindow->isOnDesktop());
+        if (askedWindow != nullptr && area && top)
+        {
+            const auto b = askedWindow->getScreenBounds();
+            CHECK (area->contains (b));
+            CHECK (b.getY() >= top->getBottom());
+            CHECK (std::abs (b.getCentreX() - area->getCentreX()) <= 1);
+        }
+        // The window waits: a click on it while the question's asked does nothing there.
+        const auto mutedNow = c.project.track (t)->mute;
+        CHECK (window.keyPressed (uikf::toKf (KeyPress ('m'))));   // the question's, not the window's
+        CHECK_EQ (c.project.track (t)->mute, mutedNow);
+        if (asked != nullptr) asked->answer (0);
+        for (int i = 0; i < 100 && result < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
+        CHECK_EQ (result, 0);
+        CHECK (uikf::askedOnScreen() == nullptr);
+        window.setVisible (false);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+#include "DeviceRack.h"
+#include "BuiltinInstruments.h"
+
+TEST ("window (0197, layer 7): in Kalibre's own main window a plug-in dragged with the mouse from the browser's list onto the rack is added to the track (Kalibre's own drag, no JUCE)")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        PluginDescription synth;
+        KalibreSynth().fillInPluginDescription (synth);
+        plugins.known().addType (synth);
+        c.project = Project();
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+        c.focusTrack = t;
+        c.zoneTab = ZoneTab::Devices;
+        c.refresh();
+        MainWindow window (c, false);
+        auto* own = window.ownWindow();
+        if (own == nullptr) { CHECK (SettingsWindow::juceWindows()); window.setVisible (false); return; }
+        MainView& view = window.view();
+        view.showLowerZone();
+        view.showBrowser (Browser::Tab::Plugins);
+        MessageManager::getInstance()->runDispatchLoopUntil (200);
+        // The synth's row in the browser's list, and the rack.
+        auto& list = view.browserPanel().pluginList();
+        kf::ui::View* row = nullptr;
+        if (auto* model = list.getListBoxModel())
+            for (int i = 0; i < model->getNumRows() && row == nullptr; ++i)
+                if (model->getNameForRow (i).contains ("Kalibre Synth")) row = list.listRowView (i);
+        CHECK (row != nullptr);
+        std::function<DeviceRack* (kf::ui::View&)> findRack = [&] (kf::ui::View& v) -> DeviceRack*
+        {
+            if (auto* r = dynamic_cast<DeviceRack*> (&v)) return r;
+            for (auto* k : v.children()) if (auto* r = findRack (*k)) return r;
+            return nullptr;
+        };
+        auto* rack = findRack (view);
+        CHECK (rack != nullptr);
+        if (row == nullptr || rack == nullptr) { window.setVisible (false); return; }
+        const auto from = own->areaOf (*row), to = own->areaOf (*rack);
+        const kf::draw::Point a { from.x + from.w / 2, from.y + from.h / 2 }, b { to.x + to.w / 2, to.y + to.h / 2 };
+        const kf::ui::Modifiers held (kf::ui::Modifiers::leftButton);
+        own->mouseDown (a, held, 10.0);
+        for (int i = 1; i <= 10; ++i)
+            own->mouseDrag ({ a.x + (b.x - a.x) * (float) i / 10, a.y + (b.y - a.y) * (float) i / 10 }, held, 10.0 + 0.05 * i);
+        CHECK (own->isDragging());
+        CHECK (own->dragTarget() == rack);
+        own->mouseUp (b, {}, 11.0);
+        CHECK_EQ (c.project.track (t)->devices.size(), (size_t) 1);
+        window.setVisible (false);
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }

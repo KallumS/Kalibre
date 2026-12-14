@@ -41,6 +41,9 @@ public:
         bool resizable = true, closable = true;
         bool inFront = false;   // kept in front of other windows (JUCE's setAlwaysOnTop)
         draw::Point smallest;   // the least its content may be resized to, in points (0: any)
+        // A small window with no frame or title, a shadow, over the others, taking the keys
+        // (JUCE's windowIsTemporary with a drop shadow: the toolbox). See Window::setPopup.
+        bool popup = false;
     };
     LinuxWindow (View& content, Options);
     ~LinuxWindow() override;
@@ -63,7 +66,7 @@ public:
     unsigned long xWindow() const;   // X11's Window (files may be dragged onto it: XdndAware)
     void* xDisplay() const;          // X11's Display*
     // Draws what's waiting now, and reads what the X server has sent (a test's).
-    void drawNow();
+    void drawNow() override;
     void dispatchPending();
     // What it shows: its pixels, premultiplied 0xAARRGGBB, row by row (a test's look).
     std::vector<uint32_t> picture() const;

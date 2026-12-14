@@ -9,6 +9,9 @@
 #include "PianoRoll.h"
 #include "PluginManager.h"
 #include "ToolPicker.h"
+#include "MainWindow.h"
+#include "SettingsWindow.h"
+#include "Window.h"
 
 using namespace kal;
 using namespace juce;
@@ -44,9 +47,7 @@ void drag (Component& comp, Point<int> from, Point<int> to, ModifierKeys mods = 
 
 ToolBox* openToolBox()
 {
-    for (int i = 0; i < Desktop::getInstance().getNumComponents(); ++i)
-        if (auto* b = uikf::viewIn<ToolBox> (Desktop::getInstance().getComponent (i))) return b;   // Kalibre's own view (0197)
-    return nullptr;
+    return ToolBox::open();   // in Kalibre's own window or JUCE's (0197 layer 7)
 }
 
 struct Song
@@ -635,4 +636,67 @@ TEST ("join: the chosen clips on each track become one clip there, notes where t
     const auto now = s.c.history.size();
     s.c.join ({ s.c.project.track (s.one)->clips().front().id, s.c.project.track (s.two)->clips().front().id });
     CHECK_EQ (s.c.history.size(), now);
+}
+
+TEST ("tools (0197, layer 7): the toolbox opens in a pop-up window of Kalibre's own, not JUCE's: over the main window, taking its keys (Esc closes it), a click on the main window closes it and does nothing there")
+{
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        edit::addTrack (c.project, TrackKind::Track, "Track 1");
+        c.refresh();
+        MainWindow window (c, false);
+        auto* main = window.ownWindow();
+        if (main == nullptr) { CHECK (SettingsWindow::juceWindows()); window.setVisible (false); return; }
+        MessageManager::getInstance()->runDispatchLoopUntil (100);
+        const auto area = uikf::screenArea (window.view());
+        CHECK (area.has_value());
+        if (! area) { window.setVisible (false); return; }
+        ToolBox::show (c, tools::Area::Arrange, area->getCentre());
+        auto* box = ToolBox::open();
+        CHECK (box != nullptr);
+        if (box == nullptr) { window.setVisible (false); return; }
+        auto* boxWindow = kf::ui::Window::holding (*box);
+        CHECK (boxWindow != nullptr);              // Kalibre's own,
+        CHECK (boxWindow != main);
+        CHECK (kf::ui::Window::popup() == boxWindow);   // taking all the input,
+        CHECK (Component::getCurrentlyModalComponent() == nullptr);   // not JUCE's modal window
+        CHECK (uikf::componentOf (*box) == nullptr);
+        if (boxWindow != nullptr)
+        {
+            const auto b = boxWindow->screenAreaOf (*box);
+            CHECK (std::abs (b.x - (float) (area->getCentreX() - theme::px (24))) <= 1);
+        }
+        // A key in the main window is the box's: Esc closes it, the tool unchanged.
+        const auto tool = c.arrangeTool.tool;
+        CHECK (main->key (kf::ui::Key (kf::ui::Key::escape)));
+        for (int ms = 0; ToolBox::open() != nullptr && ms < 2000; ms += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+        CHECK (ToolBox::open() == nullptr);
+        CHECK (kf::ui::Window::popup() == nullptr);
+        CHECK (c.arrangeTool.tool == tool);
+        // Open again: a click on the shut browser's bar closes it, and isn't the window's (the browser stays shut).
+        auto& view = window.view();
+        view.hideBrowser();
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK (! view.browserShown);
+        const auto bar = view.browserHandle().getCentre();
+        const kf::draw::Point at { (float) bar.x, (float) bar.y };
+        ToolBox::show (c, tools::Area::Arrange, area->getCentre());
+        CHECK (ToolBox::open() != nullptr);
+        main->mouseDown (at, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 1.0);
+        main->mouseUp (at, {}, 1.1);
+        for (int ms = 0; ToolBox::open() != nullptr && ms < 2000; ms += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+        CHECK (ToolBox::open() == nullptr);
+        CHECK (! view.browserShown);
+        // Closed: the same click opens the browser, as ever.
+        main->mouseDown (at, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 2.0);
+        main->mouseUp (at, {}, 2.1);
+        CHECK (view.browserShown);
+        window.setVisible (false);
+    }
+    LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
