@@ -149,6 +149,18 @@ public:
     // Its window opened: null if it has none, or it couldn't be made. One at a time.
     virtual std::unique_ptr<class PluginView> openView() { return nullptr; }
 
+    // ARA (Melodyne and others; 0199 layer 4), on the message thread. Its ARA factory
+    // (an ARA::ARAFactory*, as its module gives it, valid while it lives), null if it
+    // has none or this build hosts no ARA. Then joined to a document (an
+    // ARADocumentControllerRef) in these roles: its ARAPlugInExtensionInstance*, null
+    // if it won't be. kf leaves ARA's own types to whoever uses them.
+    virtual const void* araFactory() { return nullptr; }
+    virtual const void* joinAraDocument (const void* documentController, std::uint32_t knownRoles, std::uint32_t assignedRoles)
+    {
+        (void) documentController; (void) knownRoles; (void) assignedRoles;
+        return nullptr;
+    }
+
 private:
     ParameterGroup tree;
     bool given = false;

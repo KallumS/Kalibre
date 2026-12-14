@@ -11,6 +11,9 @@
 #include "Edit.h"
 #include "PluginApart.h"
 #include "PluginManager.h"
+#include "Vst3Host.h"
+#include "OwnProcessor.h"
+#include "Plugin.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -248,6 +251,31 @@ TEST ("ARA apart: in its helper, the test plug-in cancels against it in Kalibre,
     CHECK_EQ (leftAfterCancelling (together.sound, reopenedApart.sound), 0.0);
     const auto reopenedTogether = play (false, apart.archive);
     CHECK_EQ (leftAfterCancelling (together.sound, reopenedTogether.sound), 0.0);
+}
+
+TEST ("ARA (0199, layer 4): through Kalibre's own VST3 hosting, in Kalibre and apart, the test plug-in cancels against JUCE's hosting, keeps the same edit, and either's edit opens in the other")
+{
+    // The test plug-in keeps the Edit last played for the whole program (each copy's
+    // document reads it), so an edited play follows an unedited one, which sets it back
+    // to its first value, as the tests above run.
+    const auto byJuce = play (false, {}, 0.8f);
+    vst3::choose (true);
+    const auto ownReopened = play (false, byJuce.archive);
+    const auto own = play (false, {}, 0.8f);
+    const auto ownApart = play (true, {}, 0.8f);
+    vst3::choose (false);
+    const auto juceReopened = play (false, own.archive);
+    std::printf ("  Kalibre's hosting: heard %d times (JUCE's %d), archive %d characters (JUCE's %d); apart heard %d\n", own.heard, byJuce.heard,
+                 (int) own.archive.size(), (int) byJuce.archive.size(), ownApart.heard);
+    CHECK (loudestIn (byJuce.sound, 0.5, 1.5) > 0.3f);   // there's sound to cancel
+    CHECK_EQ (leftAfterCancelling (byJuce.sound, own.sound), 0.0);
+    CHECK_EQ (leftAfterCancelling (byJuce.sound, ownApart.sound), 0.0);
+    CHECK (ownApart.apart);
+    CHECK (own.archive == byJuce.archive);
+    CHECK (ownApart.archive == byJuce.archive);
+    CHECK (own.heard >= 2 && ownApart.heard >= 2);
+    CHECK_EQ (leftAfterCancelling (byJuce.sound, ownReopened.sound), 0.0);
+    CHECK_EQ (leftAfterCancelling (byJuce.sound, juceReopened.sound), 0.0);
 }
 
 TEST ("ARA apart: its helper gone, Kalibre doesn't wait, and the edit it last gave is kept")

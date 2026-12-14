@@ -833,6 +833,35 @@ public:
         static_cast<Instance*> (self)->latencyTold.triggerAsyncUpdate();
     }
 
+    // ARA (0199, layer 4), as JUCE's hosting asks for it: the factory property, and
+    // the binding property with roles, each checked as JUCE checks it.
+    const void* araFactory() override
+    {
+       #if JUCE_PLUGINHOST_ARA
+        ARA::ARAAudioUnitFactory f { ARA::kARAAudioUnitMagic, nullptr };
+        UInt32 size = sizeof (f);
+        if (unit != nullptr && AudioUnitGetProperty (unit, ARA::kAudioUnitProperty_ARAFactory, kAudioUnitScope_Global, 0, &f, &size) == noErr
+            && size == sizeof (f) && f.inOutMagicNumber == ARA::kARAAudioUnitMagic)
+            return f.outFactory;
+       #endif
+        return nullptr;
+    }
+    const void* joinAraDocument (const void* documentController, std::uint32_t knownRoles, std::uint32_t assignedRoles) override
+    {
+       #if JUCE_PLUGINHOST_ARA
+        const auto dc = (ARA::ARADocumentControllerRef) documentController;
+        ARA::ARAAudioUnitPlugInExtensionBinding b { ARA::kARAAudioUnitMagic, dc, nullptr,
+                                                    (ARA::ARAPlugInInstanceRoleFlags) knownRoles, (ARA::ARAPlugInInstanceRoleFlags) assignedRoles };
+        UInt32 size = sizeof (b);
+        if (unit != nullptr && AudioUnitGetProperty (unit, ARA::kAudioUnitProperty_ARAPlugInExtensionBindingWithRoles, kAudioUnitScope_Global, 0, &b, &size) == noErr
+            && size == sizeof (b) && b.inOutMagicNumber == ARA::kARAAudioUnitMagic && b.inDocumentControllerRef == dc)
+            return b.outPlugInExtension;
+       #else
+        (void) documentController; (void) knownRoles; (void) assignedRoles;
+       #endif
+        return nullptr;
+    }
+
 private:
     AudioComponentDescription desc {};
     AudioComponent component = nullptr;

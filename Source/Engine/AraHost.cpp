@@ -112,6 +112,9 @@ std::unique_ptr<AraSession> startAra (AudioPluginInstance& plugin, const std::st
 #include <ARA_API/ARAInterface.h>
 #include <ARA_Library/Dispatch/ARAHostDispatch.h>
 
+#include "OwnProcessor.h"
+#include "Plugin.h"
+
 #include <map>
 #include <mutex>
 
@@ -123,6 +126,40 @@ bool araAvailable() { return true; }
 
 namespace
 {
+//==============================================================================
+// A plug-in in Kalibre's own hosting (0199, layer 4): its ARA factory and its
+// binding asked of it (kf::plugins::Plugin), not of JUCE's hosting.
+kf::plugins::Plugin* ownPlugin (AudioPluginInstance& p) { return kfOf<kf::plugins::Plugin> (&p); }
+
+// ARA set up once for each factory while anything uses it, and let go after, as
+// JUCE's hosting does (getOrCreateARAFactory): two documents of one plug-in share it.
+std::shared_ptr<const ARA::ARAFactory> sharedFactory (const ARA::ARAFactory* f)
+{
+    static std::map<const ARA::ARAFactory*, std::weak_ptr<const ARA::ARAFactory>> inUse;
+    auto& slot = inUse[f];
+    if (auto alive = slot.lock()) return alive;
+    static ARA::ARAAssertFunction assertFunction = [] (ARA::ARAAssertCategory, const void*, const char*) {};
+    ARA::ARAInterfaceConfiguration config {};
+    config.structSize = ARA::kARAInterfaceConfigurationMinSize;
+    config.desiredApiGeneration = jmin (f->highestSupportedApiGeneration, (ARA::ARAAPIGeneration) ARA::kARAAPIGeneration_2_X_Draft);
+    config.assertFunctionAddress = &assertFunction;
+    f->initializeARAWithConfiguration (&config);
+    std::shared_ptr<const ARA::ARAFactory> made (f, [] (const ARA::ARAFactory* g) { g->uninitializeARA(); });
+    slot = made;
+    return made;
+}
+
+// The factory, from whichever hosting holds it.
+void araFactoryOf (AudioPluginInstance& plugin, std::function<void (ARAFactoryWrapper)> then)
+{
+    if (auto* own = ownPlugin (plugin))
+    {
+        const auto* f = static_cast<const ARA::ARAFactory*> (own->araFactory());
+        then (f != nullptr ? ARAFactoryWrapper (sharedFactory (f)) : ARAFactoryWrapper {});
+        return;
+    }
+    createARAFactoryAsync (plugin, std::move (then));
+}
 //==============================================================================
 // What the musical context answers: tempo and bar signatures.
 struct Timeline
@@ -300,7 +337,7 @@ public:
         : plugin (p), onReady (std::move (ready))
     {
         if (! archiveText.empty()) { std::string bytes; if (kf::base64::blockFromText (kf::String (archiveText), bytes)) pendingArchive.replaceAll (bytes.data(), bytes.size()); }
-        createARAFactoryAsync (plugin, [this, alive = std::weak_ptr<int> (token), stopped = std::move (stopped)] (ARAFactoryWrapper factory)
+        araFactoryOf (plugin, [this, alive = std::weak_ptr<int> (token), stopped = std::move (stopped)] (ARAFactoryWrapper factory)
         {
             if (alive.expired() || factory.get() == nullptr) return;
             const char* archiveId = factory.get()->documentArchiveID;
@@ -313,7 +350,13 @@ public:
             const auto bind = [this]
             {
                 const auto roles = ARA::kARAPlaybackRendererRole | ARA::kARAEditorRendererRole | ARA::kARAEditorViewRole;
-                auto extension = document->bindDocumentToPluginInstance (plugin, roles, roles);
+                auto extension = [&]
+                {
+                    if (auto* own = ownPlugin (plugin))
+                        return ARAHostModel::PlugInExtensionInstance { static_cast<const ARA::ARAPlugInExtensionInstance*> (
+                            own->joinAraDocument (document->getDocumentController().getRef(), roles, roles)) };
+                    return document->bindDocumentToPluginInstance (plugin, roles, roles);
+                }();
                 playbackRenderer = extension.getPlaybackRendererInterface();
                 editorRenderer = extension.getEditorRendererInterface();
             };

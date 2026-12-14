@@ -28,6 +28,9 @@
 // The standard's own reader of a plug-in's moduleinfo.json (JUCE's build of it, for now).
 #include <public.sdk/source/vst/moduleinfo/moduleinfoparser.h>
 #include <public.sdk/source/vst/utility/uid.h>
+#if JUCE_PLUGINHOST_ARA
+ #include <ARA_API/ARAVST3.h>
+#endif
 
 #if JUCE_MAC
  #include <CoreFoundation/CoreFoundation.h>
@@ -520,7 +523,9 @@ public:
         }
         auto processor = query<Vst::IAudioProcessor> (component.get(), Vst::IAudioProcessor_iid);
         if (processor == nullptr) { error = d.name + ": it doesn't process sound"; return nullptr; }
-        return std::unique_ptr<Instance> (new Instance (d, std::move (host), std::move (component), std::move (controller), std::move (processor), single));
+        auto made = std::unique_ptr<Instance> (new Instance (d, std::move (host), std::move (component), std::move (controller), std::move (processor), single));
+        made->className = String (chosen.name).trim();
+        return made;
     }
 
     ~Instance() override
@@ -536,6 +541,52 @@ public:
         controller->setComponentHandler (nullptr);
         if (! single) controller->terminate();
         component->terminate();
+       #if JUCE_PLUGINHOST_ARA
+        if (araMain != nullptr) araMain->release();
+       #endif
+    }
+
+    //==========================================================================
+    // ARA (0199, layer 4), as JUCE's hosting finds it: the factory from the ARA class
+    // of the same name as the audio class chosen, the binding from the component.
+    const void* araFactory() override
+    {
+       #if JUCE_PLUGINHOST_ARA
+        if (araMain == nullptr)
+        {
+            auto& module = moduleFor (description.fileOrIdentifier);
+            if (module.factory == nullptr) return nullptr;
+            static const TUID mainFactory = INLINE_UID (0xDB2A1669, 0xFAFD42A5, 0xA82F864F, 0x7B6872EA);   // ARA::IMainFactory
+            for (int32 i = 0, n = module.factory->countClasses(); i < n; ++i)
+            {
+                PClassInfo info {};
+                if (module.factory->getClassInfo (i, &info) != kResultOk || std::strcmp (info.category, kARAMainFactoryClass) != 0) continue;
+                if (String (info.name).trim() != className) continue;
+                void* p = nullptr;
+                if (module.factory->createInstance (info.cid, mainFactory, &p) == kResultOk && p != nullptr) araMain = static_cast<ARA::IMainFactory*> (p);
+                break;
+            }
+        }
+        return araMain != nullptr ? araMain->getFactory() : nullptr;
+       #else
+        return nullptr;
+       #endif
+    }
+    const void* joinAraDocument (const void* documentController, std::uint32_t knownRoles, std::uint32_t assignedRoles) override
+    {
+       #if JUCE_PLUGINHOST_ARA
+        static const TUID entryPoint2 = INLINE_UID (0xCD9A5913, 0xC9EB46D7, 0x96CA53AD, 0xD1DB89F5);   // ARA::IPlugInEntryPoint2
+        void* p = nullptr;
+        if (component->queryInterface (entryPoint2, &p) != kResultOk || p == nullptr) return nullptr;
+        auto* entry = static_cast<ARA::IPlugInEntryPoint2*> (p);
+        const auto* bound = entry->bindToDocumentControllerWithRoles ((ARA::ARADocumentControllerRef) documentController,
+                                                                      (ARA::ARAPlugInInstanceRoleFlags) knownRoles, (ARA::ARAPlugInInstanceRoleFlags) assignedRoles);
+        entry->release();
+        return bound;
+       #else
+        (void) documentController; (void) knownRoles; (void) assignedRoles;
+        return nullptr;
+       #endif
     }
 
     //==========================================================================
@@ -818,6 +869,10 @@ private:
     PluginDescription description;
     IPtr<HostApplication> host;
     IPtr<Vst::IComponent> component;
+    String className;   // the audio class chosen, by its name (its ARA factory is found by it)
+   #if JUCE_PLUGINHOST_ARA
+    ARA::IMainFactory* araMain = nullptr;
+   #endif
     IPtr<Vst::IEditController> controller;
     IPtr<Vst::IAudioProcessor> processor;
     IPtr<Vst::IConnectionPoint> componentPoint, controllerPoint;

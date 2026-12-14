@@ -61,6 +61,9 @@ Kalibre's own hosting from the start, is one too, by default.
   JUCE's between. `PluginParameter` answers in JUCE's hosted parameter's
   words. `kal::vst3::create` and `kal::au::create`
   give one held by `kal::OwnProcessor` (`kfOf<kf::plugins::Plugin>`).
+  ARA: its factory (`araFactory()`) and joined to a document
+  (`joinAraDocument`), as opaque pointers, so kf needs nothing of ARA's;
+  see [vst3-host.md](vst3-host.md).
 
 Both replace JUCE's (`PluginDescription`, `KnownPluginList`) and keep their
 quirks: a plug-in added again (the same file and identifiers) is replaced

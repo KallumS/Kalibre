@@ -213,4 +213,10 @@ switch, as the window's and the audio files' do.
   controls tied to the same settings both ways, its keyboard and zone map
   played alike, the same picture (words' edges aside). Not yet: its
   keyboard played from the computer's letter keys (Kalibre's own windows
-  don't yet say when a key is let go).
+  don't yet say when a key is let go). Then Transient Shuffler's drops
+  (a ysfx mend: a dropped file goes with the drawing's frame), an Audio
+  Unit's latency heard straight from it (at once, apart too), and ARA
+  through Kalibre's own VST3 and AU hosting, the test plug-in cancelling
+  against JUCE's hosting to silence, in Kalibre and apart. LV2 and LADSPA
+  on Linux stay with JUCE's hosting for now, the musician's choice
+  (14 December), to come back to after stage 6.

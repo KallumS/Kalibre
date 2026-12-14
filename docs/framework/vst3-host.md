@@ -148,7 +148,7 @@ every row passes on all three systems and by hand with real plug-ins.
 | Real plug-ins (Kontakt, SINE, Serum, FabFilter, Valhalla…) | by hand on the Mac, then Windows and Linux | passes | not yet |
 | A plug-in's right-click menu in its window (VST3 `IContextMenu`): its items, a group as a submenu, ticks, greyed ones, at its place in the window; the chosen one told to it | "own hosting, VST3: a plug-in's right-click menu…" (the test plug-in asks as FabFilter's and u-he's do); real plug-ins by hand | passes | passes (Mac); real plug-ins by hand |
 | 64-bit processing, note expression, surround layouts beyond mono and stereo (VST3) | — | passes | not yet |
-| ARA (Melodyne) | — | passes | not yet (layer 7) |
+| ARA (Melodyne): the factory from the ARA class of the audio class's name, joined to Kalibre's document through the component (VST3) or the unit's property (AU), in Kalibre and apart | "ARA (0199, layer 4): through Kalibre's own VST3 hosting…" (the test plug-in cancels against JUCE's hosting to silence, the same edit, either's opens in the other); every "ARA" test with `KALIBRE_OWN_HOSTING=vst3,au`; both ways | passes | passes (Mac; the AU by hand with Melodyne) |
 
 ## Measures
 
@@ -157,6 +157,12 @@ it once plug-ins apart use it.
 
 ## History
 
+- 14 December 2026: ARA through Kalibre's own hosting (0199, layer 4):
+  `Plugin::araFactory` and `Plugin::joinAraDocument` (ARA's types kept out
+  of kf), asked as JUCE's hosting asks; Kalibre's ARA document
+  (`AraHost.cpp`) sets ARA up once per factory as JUCE's does. The test
+  failed first (14 checks: the session never ready). JUCE's ARA document
+  model (`ARAHostModel`) is still used, for later.
 - 14 December 2026: its window is a `kf::plugins::PluginView` (`OwnView`):
   the plug-in's view attached to a `kf::ui::NativeChild` once it's in a
   window (not before: in a helper it was then drawn half a point wider now
