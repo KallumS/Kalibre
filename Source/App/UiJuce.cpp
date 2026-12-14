@@ -1299,7 +1299,9 @@ struct OwnQuestion
         kf::ui::Window::addModal (window.window(), { [this] { window.show (true); }, false });
         window.show (true);
         // A field to type in is ready, its words chosen, so typing replaces them (0133).
-        if (auto* t = view.firstTextBox(); t != nullptr && t->isShowing())
+        // Shown in its window is enough: on Linux the window is on screen only a
+        // moment later, once the X server says so, and the keys mustn't wait for it.
+        if (auto* t = view.firstTextBox(); t != nullptr && t->isVisible())
         {
             t->grabKeyboardFocus();
             t->selectAll();

@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- Linux: a question with a box to type in (Rename and the like) gives the box the keys at once, its words chosen, so typing replaces them
 - The Note Splitter runs on Kalibre's own device base (stage 6, 0199 layer 3; it works as before)
 - Kalibre's own knobs, switches and choices for its devices, the same as JUCE's to the last value and word (stage 6, 0199 layer 3; nothing you'll see yet)
 - Every track's fader, every send's level and the metronome are Kalibre's own processors now (stage 6, 0199 layer 3); they sound exactly as before, to the last bit
