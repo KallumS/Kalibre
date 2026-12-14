@@ -833,6 +833,68 @@ TEST ("window (0197, layer 7): a pop-up window (the toolbox) takes all the input
     CHECK (Window::popup() == nullptr);
 }
 
+TEST ("window (0199, layer 5): a window that waits for an answer (a question) takes all the input while it's open: a press elsewhere brings it to the front and does nothing there, a key elsewhere is its, it stays when it gives up the keys; one asked over it takes the input until it's answered")
+{
+    std::vector<std::string> log;
+    Told root ("root", log), a ("a", log), qRoot ("q", log), b ("b", log), q2Root ("q2", log), c ("c", log);
+    root.add (a);
+    a.setBounds ({ 0, 0, 100, 100 });
+    a.usesKeys = true;
+    qRoot.add (b);
+    b.setBounds ({ 0, 0, 50, 50 });
+    b.usesKeys = true;
+    b.setWantsKeyboardFocus (true);
+    q2Root.add (c);
+    c.setBounds ({ 0, 0, 50, 50 });
+    c.usesKeys = true;
+    c.setWantsKeyboardFocus (true);
+    Window main (root), question (qRoot), over (q2Root);
+    main.setSize (200, 200);
+    question.setSize (50, 50);
+    over.setSize (50, 50);
+    Screen s1, s2, s3;
+    main.setSystem (&s1);
+    question.setSystem (&s2);
+    over.setSystem (&s3);
+    int fronted = 0;
+    Window::addModal (question, { [&] { ++fronted; }, false });
+    CHECK (Window::modal() == &question);
+    b.grabKeyboardFocus();
+    log.clear();
+    // A press in the main window: the question to the front, nothing done there.
+    main.mouseDown ({ 20, 20 }, left, 1.0);
+    main.mouseUp ({ 20, 20 }, {}, 1.1);
+    CHECK_EQ (fronted, 1);
+    CHECK (std::find (log.begin(), log.end(), "down a 20,20 x1") == log.end());
+    // A key there: the question's.
+    CHECK (main.key (Key ('X')));
+    CHECK (std::find (log.begin(), log.end(), "key b X") != log.end());
+    // Giving up the keys: it stays.
+    question.activeChanged (true);
+    question.activeChanged (false);
+    messages::runDispatchLoopUntil (50);
+    CHECK (Window::modal() == &question);
+    // One asked over it: it takes the input, the first waits too.
+    int frontedOver = 0;
+    Window::addModal (over, { [&] { ++frontedOver; }, false });
+    CHECK (Window::modal() == &over);
+    question.mouseDown ({ 10, 10 }, left, 2.0);
+    question.mouseUp ({ 10, 10 }, {}, 2.1);
+    CHECK_EQ (frontedOver, 1);
+    CHECK (std::find (log.begin(), log.end(), "down b 10,10 x1") == log.end());
+    // Answered: the first again.
+    Window::removeModal (over);
+    CHECK (Window::modal() == &question);
+    question.mouseDown ({ 10, 10 }, left, 3.0);
+    question.mouseUp ({ 10, 10 }, {}, 3.1);
+    CHECK (std::find (log.begin(), log.end(), "down b 10,10 x1") != log.end());
+    Window::removeModal (question);
+    CHECK (Window::modal() == nullptr);
+    main.mouseDown ({ 30, 30 }, left, 4.0);
+    main.mouseUp ({ 30, 30 }, {}, 4.1);
+    CHECK (std::find (log.begin(), log.end(), "down a 30,30 x1") != log.end());
+}
+
 TEST ("window (0197, layer 7): a drag can carry a picture drawn for it (a clip's chip), held where it's asked, and drop as any other")
 {
     std::vector<std::string> log;

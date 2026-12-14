@@ -532,4 +532,9 @@ void setQuestionsBelow (juce::Component*);
 void setHostView (kf::ui::View* host, kf::ui::View* questionsBelow);
 kf::ui::View* hostView();
 juce::Rectangle<int> questionBounds (juce::Rectangle<int> host, juce::Rectangle<int> above, juce::Rectangle<int> question);
+// Over Kalibre's own main window (0199 layer 5): where on the screen a question
+// of this size goes (nothing if there's no own main window on the screen), and
+// plug-ins' windows stepping aside while it's asked: the answer brings them back.
+std::optional<juce::Rectangle<int>> ownQuestionPlace (juce::Rectangle<int> size);
+std::function<void()> pluginsAside();
 } // namespace kal::ui

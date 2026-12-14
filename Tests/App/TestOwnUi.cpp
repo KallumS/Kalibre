@@ -379,7 +379,7 @@ TEST ("ui (0197, layer 3): a menu of Kalibre's own, shown by JUCE, holds what th
     for (size_t i = 0; i < std::min (mac.size(), mine.size()); ++i) CHECK_EQ (String (mac[i]), String (mine[i]));
    #endif
 
-    // Shown, it's JUCE's menu, on top; let go of, the answer is 0, nothing done.
+    // Shown (the Mac's own, held in the tests, or JUCE's on top); let go of, the answer is 0, nothing done.
     theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
     {
@@ -389,10 +389,10 @@ TEST ("ui (0197, layer 3): a menu of Kalibre's own, shown by JUCE, holds what th
         beside.setVisible (true);
         int answered = -1;
         uikf::show (own, &beside, [&] (int r) { answered = r; });
-        for (int i = 0; i < 40 && Component::getCurrentlyModalComponent() == nullptr; ++i)
+        for (int i = 0; i < 40 && ! uikf::menuOpen(); ++i)
             MessageManager::getInstance()->runDispatchLoopUntil (25);
-        CHECK (Component::getCurrentlyModalComponent() != nullptr);
-        PopupMenu::dismissAllActiveMenus();
+        CHECK (uikf::menuOpen());
+        uikf::dismissMenus();
         for (int i = 0; i < 40 && answered < 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (25);
         CHECK_EQ (answered, 0);
         CHECK_EQ (done, 0);

@@ -1139,11 +1139,16 @@ TEST ("window (0197, layer 7): the main window is Kalibre's own: its view straig
         auto* asked = uikf::askedOnScreen();
         CHECK (asked != nullptr);
         const auto area = uikf::screenArea (view), top = uikf::screenArea (view.topBar());
-        auto* askedWindow = Component::getCurrentlyModalComponent();
-        CHECK (askedWindow != nullptr && askedWindow->isOnDesktop());
-        if (askedWindow != nullptr && area && top)
+        // Its window: Kalibre's own since stage 6 (0199 layer 5), JUCE's before.
+        std::optional<Rectangle<int>> askedArea;
+        if (auto* w = kf::ui::Window::modal(); w != nullptr && asked != nullptr)
+            askedArea = uikf::toJuce (w->screenAreaOf (*asked));
+        else if (auto* j = Component::getCurrentlyModalComponent(); j != nullptr && j->isOnDesktop())
+            askedArea = j->getScreenBounds();
+        CHECK (askedArea.has_value());
+        if (askedArea && area && top)
         {
-            const auto b = askedWindow->getScreenBounds();
+            const auto b = *askedArea;
             CHECK (area->contains (b));
             CHECK (b.getY() >= top->getBottom());
             CHECK (std::abs (b.getCentreX() - area->getCentreX()) <= 1);

@@ -2,6 +2,14 @@
 #include "OwnTypes.h"
 #include "Theme.h"
 #include "Window.h"
+#include "SettingsWindow.h"
+#if JUCE_MAC
+ #include "WindowMac.h"
+#elif JUCE_WINDOWS
+ #include "WindowWin.h"
+#elif KF_HAS_OWN_WINDOW_LINUX
+ #include "WindowLinux.h"
+#endif
 
 #include <cstring>
 #include <map>
@@ -667,8 +675,56 @@ PopupMenu toJuce (const kf::ui::Menu& menu)
 
 bool ownMenus()
 {
-    static const bool on = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_MENUS", {}) == "on";
-    return on;
+   #if JUCE_MAC
+    // The Mac's own by default (0199 layer 2): its parity list is green.
+    auto is = [] (const char* name, const char* value) { return SystemStats::getEnvironmentVariable (name, {}).equalsIgnoreCase (value); };
+    return ! (is ("KALIBRE_JUCE_MENUS", "on") || is ("KALIBRE_JUCE_MENUS", "1") || is ("KALIBRE_OWN_MENUS", "off") || is ("KALIBRE_OWN_MENUS", "0"));
+   #else
+    return false;   // Windows' and Linux's own are layer 5's (0199)
+   #endif
+}
+
+namespace
+{
+struct Held { std::shared_ptr<kf::ui::Menu> menu; Answer answer; };
+int& juceMenusOpen() { static int n = 0; return n; }   // JUCE's shown and not yet answered
+bool& holding() { static bool h = false; return h; }
+std::optional<Held>& held() { static std::optional<Held> h; return h; }
+
+// The one held answered (its item's action first, as the Mac's own does), after the call.
+void answerHeld (int id)
+{
+    if (! held()) return;
+    auto h = std::move (*held());
+    held().reset();
+    const kf::ui::Menu::Item* chosen = nullptr;
+    std::function<void (const kf::ui::Menu&)> find = [&] (const kf::ui::Menu& m)
+    {
+        for (auto& item : m.items())
+        {
+            if (chosen == nullptr && id != 0 && item.id == id) chosen = &item;
+            if (item.sub != nullptr) find (*item.sub);
+        }
+    };
+    find (*h.menu);
+    if (chosen != nullptr && chosen->action) MessageManager::callAsync ([menu = h.menu, action = chosen->action] { action(); });
+    if (h.answer) MessageManager::callAsync ([answer = h.answer, id = chosen != nullptr ? id : 0] { answer (id); });
+}
+} // namespace
+
+void holdMenusForTests (bool h) { holding() = h; if (! h) answerHeld (0); }
+const kf::ui::Menu* heldMenu() { return held() ? held()->menu.get() : nullptr; }
+void chooseInHeldMenu (int id) { answerHeld (id); }
+
+bool menuOpen()
+{
+    return held() || juceMenusOpen() > 0;
+}
+
+void dismissMenus()
+{
+    answerHeld (0);
+    PopupMenu::dismissAllActiveMenus();
 }
 
 #if JUCE_MAC
@@ -680,13 +736,25 @@ namespace
 {
 void showJuce (const kf::ui::Menu& menu, PopupMenu::Options options, Answer answer)
 {
-    toJuce (menu).showMenuAsync (options, [answer = std::move (answer)] (int r) { if (answer) answer (r); });
+    ++juceMenusOpen();
+    toJuce (menu).showMenuAsync (options, [answer = std::move (answer)] (int r) { --juceMenusOpen(); if (answer) answer (r); });
 }
 
 bool shownOwn (const kf::ui::Menu& menu, std::optional<Rectangle<int>> screenArea, Answer& answer)
 {
    #if JUCE_MAC
-    if (ownMenus()) { showMacMenu (menu, screenArea, std::move (answer)); return true; }
+    if (ownMenus())
+    {
+        if (holding())
+        {
+            answerHeld (0);   // one at a time, as JUCE's
+            held() = Held { std::make_shared<kf::ui::Menu> (menu), std::move (answer) };
+            return true;
+        }
+        (void) screenArea;
+        showMacMenu (menu, screenArea, std::move (answer));
+        return true;
+    }
    #else
     (void) menu; (void) screenArea; (void) answer;
    #endif
@@ -749,7 +817,7 @@ void JuceView::showMenu (const kf::ui::Menu& menu, const kf::ui::MenuShape& shap
     showJuce (menu, options, std::move (once));
 }
 
-void JuceView::dismissMenus() { PopupMenu::dismissAllActiveMenus(); }
+void JuceView::dismissMenus() { uikf::dismissMenus(); }
 
 void JuceView::valueSaid()
 {
@@ -1180,10 +1248,98 @@ juce::Rectangle<int> questionScreen()
     if (auto* h = ui::host()) return h->getLocalBounds();
     return { 0, 0, 1440, 900 };
 }
+
+#if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+#if JUCE_MAC
+using OwnSystemWindow = kf::ui::MacWindow;
+#elif JUCE_WINDOWS
+using OwnSystemWindow = kf::ui::WindowsWindow;
+#else
+using OwnSystemWindow = kf::ui::LinuxWindow;
+#endif
+
+// A question over Kalibre's own main window, in a window of Kalibre's own
+// (0199 layer 5): no frame, a shadow, over the others (as JUCE's was), taking
+// all the input till it's answered (Window::addModal); plug-ins step aside.
+struct OwnQuestion
+{
+    static std::vector<OwnQuestion*>& open() { static std::vector<OwnQuestion*> all; return all; }
+
+    static OwnSystemWindow::Options options (const kf::ui::QuestionView& v, const kf::String& title)
+    {
+        const auto b = v.bounds();
+        const auto r = ui::ownQuestionPlace (Rectangle<int> ((int) std::ceil (b.w), (int) std::ceil (b.h))).value_or (Rectangle<int>());
+        OwnSystemWindow::Options o;
+        o.title = title;
+        o.frame = { (float) r.getX(), (float) r.getY(), b.w, b.h };
+        o.resizable = false;
+        o.closable = false;
+        o.minimisable = false;
+        o.popup = true;
+        return o;
+    }
+
+    OwnQuestion (const kf::ui::Question& q, Rectangle<int> screen, Answered a)
+        : view (q, (float) screen.getWidth(), (float) screen.getHeight()),
+          window (view, options (view, q.title)),
+          answer (std::move (a))
+    {
+        view.onAnswer = [this] (int r) { finish (r); };
+        back = ui::pluginsAside();
+        open().push_back (this);
+        kf::ui::Window::addModal (window.window(), { [this] { window.show (true); }, false });
+        window.show (true);
+        // A field to type in is ready, its words chosen, so typing replaces them (0133).
+        if (auto* t = view.firstTextBox(); t != nullptr && t->isShowing())
+        {
+            t->grabKeyboardFocus();
+            t->selectAll();
+        }
+        else
+        {
+            view.setWantsKeyboardFocus (true);
+            view.grabKeyboardFocus();
+        }
+    }
+
+    void finish (int r)
+    {
+        if (finished) return;
+        finished = true;
+        kf::ui::Window::removeModal (window.window());
+        window.hide();
+        open().erase (std::remove (open().begin(), open().end(), this), open().end());
+        if (back) back();
+        // As JUCE's modal window's callback: after the call that answered it.
+        MessageManager::callAsync ([this, r, answered = view.answered()]
+        {
+            if (answer) answer (r, answered);
+            delete this;
+        });
+    }
+
+    kf::ui::QuestionView view;
+    OwnSystemWindow window;
+    Answered answer;
+    std::function<void()> back;
+    bool finished = false;
+};
+
+bool askedInOwn (const kf::ui::Question& q, Answered& answer)
+{
+    if (SettingsWindow::juceWindows() || ui::host() != nullptr || ui::hostView() == nullptr) return false;
+    if (! ui::ownQuestionPlace ({ 1, 1 })) return false;
+    new OwnQuestion (q, questionScreen(), std::move (answer));   // it deletes itself once answered
+    return true;
+}
+#else
+bool askedInOwn (const kf::ui::Question&, Answered&) { return false; }
+#endif
 } // namespace
 
 void ask (const kf::ui::Question& q, Answered answer)
 {
+    if (askedInOwn (q, answer)) return;
     auto* w = new QuestionCarrier (q, questionScreen());
     ui::present (w, new AnsweringOwn (*w, std::move (answer)), true);
     // A field to type in is ready, its words chosen, so typing replaces them (0133).
@@ -1196,6 +1352,9 @@ void ask (const kf::ui::Question& q, Answered answer)
 
 kf::ui::QuestionView* askedOnScreen()
 {
+   #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+    if (! OwnQuestion::open().empty()) return &OwnQuestion::open().back()->view;
+   #endif
     auto& desktop = Desktop::getInstance();
     for (int i = 0; i < desktop.getNumComponents(); ++i)
         if (auto* own = dynamic_cast<QuestionCarrier*> (desktop.getComponent (i))) return &own->question();

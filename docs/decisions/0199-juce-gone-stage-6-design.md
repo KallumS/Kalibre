@@ -107,6 +107,17 @@ switch, as the window's and the audio files' do.
   CoreAudio and CoreMIDI by default on the Mac (their parity lists green
   but the by-hand row of sync and surfaces, the UAT's), JUCE's with
   `KALIBRE_JUCE_DEVICES=on`. Test first: "stage 6 (0199, layer 2): on the
-  Mac Kalibre's own sound and MIDI ports are used by default…". The Mac's
-  own menus wait: an NSMenu holds the program until it's closed, so every
-  test that opens a menu must first open it in a way a test can answer.
+  Mac Kalibre's own sound and MIDI ports are used by default…".
+- Layer 2, the Mac's own menus (14 December): by default, JUCE's with
+  `KALIBRE_JUCE_MENUS=on`. An NSMenu holds the program until a person
+  answers it, so the test program holds Kalibre's menus open instead of
+  putting them on the screen, answered as JUCE's open menu is (another
+  opening, or let go of); the real NSMenu keeps its own test. Test first:
+  "stage 6 (0199, layer 2): on the Mac a menu Kalibre opens is the Mac's
+  own by default…".
+- Layer 5 begun, questions (14 December): a question over Kalibre's own
+  main window is a window of Kalibre's own, not JUCE's (`Window::addModal`,
+  a stack the toolbox's pop-up is one of). JUCE's main window, and
+  `KALIBRE_JUCE_WINDOWS=on`, still ask in JUCE's, until that way goes.
+  Tests first: core "window (0199, layer 5)…", app "stage 6 (0199, layer
+  5): a question over Kalibre's own main window…".

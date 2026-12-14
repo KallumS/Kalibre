@@ -141,9 +141,25 @@ public:
     // other window of Kalibre's own closes it (`close`) and goes no further, a
     // key there is the pop-up's, the pointer's moves there aren't told; and it
     // closes when it gives up the keys (a click in another app), a moment
-    // later. One at a time; nullptr: none. `close` should set none.
+    // later. It's addModal's, closing when inactive; nullptr takes the top one
+    // off. `close` should set none. popup() is the top one (modal()).
     static void setPopup (Window*, std::function<void()> close);
     static Window* popup();
+    // Windows that take all the input while they're open, as JUCE's modal
+    // components, one over another (the last added on top, taking it): a press
+    // or the wheel in any other window of Kalibre's own goes no further and the
+    // top one is told (`attempted`: a question comes to the front, the toolbox
+    // closes); a key there is the top one's; and if `closesWhenInactive`, its
+    // giving up the keys tells it too, a moment later. A pop-up is one that
+    // closes (setPopup, popup: the top one).
+    struct Modal
+    {
+        std::function<void()> attempted;
+        bool closesWhenInactive = false;
+    };
+    static void addModal (Window&, Modal);
+    static void removeModal (Window&);
+    static Window* modal();   // the one on top, if one is open
     // Told of every move, press, drag and wheel in any window of Kalibre's own,
     // held back or not (JUCE's global mouse listeners: the top bar's timer, 0091).
     static void setInputWatch (std::function<void()>);

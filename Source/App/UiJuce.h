@@ -277,10 +277,10 @@ public:
     V* operator->() { return &get(); }
     const V* operator->() const { return &get(); }
 };
-// Menus (layer 3): a kf::ui::Menu shown, today as JUCE's PopupMenu built from it,
-// so it looks and behaves as before; on the Mac by its own menus (NSMenu) when
-// KALIBRE_OWN_MENUS=on. `answer` is told the chosen item's id, 0 for none, after
-// its action; either may be left out.
+// Menus (layer 3): a kf::ui::Menu shown, on the Mac as its own menu (NSMenu; by
+// default since 0199 layer 2, JUCE's with KALIBRE_JUCE_MENUS=on), elsewhere as
+// JUCE's PopupMenu built from it. `answer` is told the chosen item's id, 0 for
+// none, after its action; either may be left out.
 using Answer = std::function<void (int)>;
 juce::PopupMenu toJuce (const kf::ui::Menu&);
 void show (const kf::ui::Menu&, Answer = {});                                // at the pointer
@@ -288,7 +288,15 @@ void show (const kf::ui::Menu&, juce::Component* beside, Answer = {});       // 
 void show (const kf::ui::Menu&, const kf::ui::View* beside, Answer = {});    // beside a view on screen
 void showAt (const kf::ui::Menu&, juce::Rectangle<int> screenArea, Answer = {});
 void showAtPointer (const kf::ui::Menu&, juce::Component* over, Answer = {}); // at the pointer, in this one's look
-bool ownMenus();   // KALIBRE_OWN_MENUS=on: each system's own
+bool ownMenus();   // the Mac's own: by default; KALIBRE_JUCE_MENUS=on (or KALIBRE_OWN_MENUS=off) for JUCE's
+// The test program: the Mac's own menus held open, not put on the screen (an NSMenu
+// holds the program until a person answers it). The one held is answered 0 when
+// another opens or it's let go of, as JUCE's open menu is.
+void holdMenusForTests (bool);
+const kf::ui::Menu* heldMenu();     // the one held open now, if one is
+void chooseInHeldMenu (int id);     // its item chosen: the action, then the answer
+bool menuOpen();                    // JUCE's on the screen, or one of the Mac's own held
+void dismissMenus();                // every menu open let go of, answering 0
 
 // Questions (0197, layer 3): Kalibre's own, asked inside the main window
 // (ui::present), in a window of Kalibre's own since layer 6 (kf::ui::QuestionView,

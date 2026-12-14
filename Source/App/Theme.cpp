@@ -1330,6 +1330,27 @@ struct PluginsAside : public juce::ModalComponentManager::Callback
 };
 } // namespace
 
+std::optional<juce::Rectangle<int>> ownQuestionPlace (juce::Rectangle<int> size)
+{
+    if (host() != nullptr) return std::nullopt;
+    auto* hv = hostView();
+    if (hv == nullptr) return std::nullopt;
+    const auto area = uikf::screenArea (*hv);
+    if (! area) return std::nullopt;
+    std::optional<juce::Rectangle<int>> above;
+    if (aboveOwn != nullptr && aboveOwn->isShowing()) above = uikf::screenArea (*aboveOwn);
+    return questionBounds (*area, above.value_or (juce::Rectangle<int>()), size);
+}
+
+std::function<void()> pluginsAside()
+{
+    auto aside = std::make_shared<PluginsAside>();
+    if (auto* h = host()) aside->hideIn (*h);
+    else if (auto* hv = hostView()) aside->hideIn (*hv);
+    aside->hideOwnWindows();
+    return [aside] { aside->modalStateFinished (0); };
+}
+
 void present (juce::Component* w, juce::ModalComponentManager::Callback* cb, bool deleteWhenDismissed)
 {
     auto aside = std::make_unique<PluginsAside>();

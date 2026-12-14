@@ -11,6 +11,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- A question (a name, a tempo) is asked in a window of Kalibre's own, no longer JUCE's (stage 6, 0199 layer 5): it looks and sits as before; a click on the main window meanwhile brings it forward
+- On the Mac every menu Kalibre opens, and the menu bar, is the Mac's own by default (stage 6, 0199 layer 2): drawn by the Mac, with Kalibre's keys written beside the menu bar's items
 - On the Mac, Kalibre plays and hears MIDI through its own CoreAudio and CoreMIDI by default (stage 6, 0199 layer 2): the same devices by the same names; Settings shows them as "CoreAudio (Kalibre)"
 - Kalibre's own windows open at the size asked on a small screen, as JUCE's did: DAW Battle Pass and the settings windows were shrunk to fit it, and on Windows a settings window couldn't be made smaller than its smallest by Kalibre itself (0197 layer 7, found by CI)
 - The toolbox opens in a small window of Kalibre's own (0197 layer 7): as before, over the window, Esc or a click elsewhere closes it

@@ -255,10 +255,10 @@ TEST ("drums: right-clicking a pad's name opens its menu, as right-clicking the 
                                 Time::getCurrentTime(), 1, false);
             uikf::componentOf (*name)->mouseDown (e);
             // The menu comes up asynchronously: a loaded Mac runner can take a while.
-            for (int i = 0; i < 40 && Component::getCurrentlyModalComponent() == nullptr; ++i)
+            for (int i = 0; i < 40 && ! uikf::menuOpen(); ++i)
                 MessageManager::getInstance()->runDispatchLoopUntil (25);
-            CHECK (Component::getCurrentlyModalComponent() != nullptr);
-            PopupMenu::dismissAllActiveMenus();
+            CHECK (uikf::menuOpen());
+            uikf::dismissMenus();
             MessageManager::getInstance()->runDispatchLoopUntil (50);
         }
         d.editorBeingDeleted (ed.get());

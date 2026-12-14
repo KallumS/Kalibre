@@ -247,24 +247,45 @@ Window::Gate& gate() { static Window::Gate g; return g; }
 std::function<void()>& inputWatch() { static std::function<void()> w; return w; }
 bool heldBack() { return gate().held && gate().held(); }
 void watched() { if (inputWatch()) inputWatch()(); }
-struct Popup { Window* window = nullptr; std::function<void()> close; };
-Popup& popupNow() { static Popup p; return p; }
+struct Taking { Window* window = nullptr; Window::Modal modal; };
+std::vector<Taking>& modals() { static std::vector<Taking> m; return m; }   // the message thread's; the last on top
+const Taking* top() { return modals().empty() ? nullptr : &modals().back(); }
 } // namespace
 
 void Window::setGate (Gate g) { gate() = std::move (g); }
-void Window::setPopup (Window* w, std::function<void()> close) { popupNow() = { w, w != nullptr ? std::move (close) : nullptr }; }
-Window* Window::popup() { return popupNow().window; }
+void Window::addModal (Window& w, Modal m)
+{
+    removeModal (w);
+    modals().push_back ({ &w, std::move (m) });
+}
+
+void Window::removeModal (Window& w)
+{
+    auto& all = modals();
+    all.erase (std::remove_if (all.begin(), all.end(), [&w] (const Taking& t) { return t.window == &w; }), all.end());
+}
+
+Window* Window::modal() { return top() != nullptr ? top()->window : nullptr; }
+
+void Window::setPopup (Window* w, std::function<void()> close)
+{
+    if (w != nullptr) addModal (*w, { std::move (close), true });
+    else if (auto* t = modal()) removeModal (*t);
+}
+
+Window* Window::popup() { return modal(); }
 
 bool Window::blocked() const
 {
-    return heldBack() || (popupNow().window != nullptr && popupNow().window != this);
+    return heldBack() || (top() != nullptr && top()->window != this);
 }
 
 void Window::attempted()
 {
     if (heldBack()) { if (gate().attempted) gate().attempted(); return; }
-    // The pop-up's closed: as JUCE's toolbox, by its inputAttemptWhenModal.
-    if (auto close = popupNow().close) close();
+    // The one on top is told: a question comes to the front, the toolbox closes
+    // (JUCE's inputAttemptWhenModal). A copy: telling it may remove it.
+    if (top() != nullptr) if (auto told = top()->modal.attempted) told();
 }
 void Window::setInputWatch (std::function<void()> w) { inputWatch() = std::move (w); }
 
@@ -295,7 +316,7 @@ Window::Window (View& content) : root (content)
 Window::~Window()
 {
     allWindows().erase (std::remove (allWindows().begin(), allWindows().end(), this), allWindows().end());
-    if (popupNow().window == this) popupNow() = {};   // gone: nothing's open
+    removeModal (*this);   // gone: it takes nothing
     tipTimer.reset();
     if (drag != nullptr) { overlay->remove (*drag->picture); drag.reset(); }
     *alive = false;
@@ -903,7 +924,7 @@ bool Window::key (const Key& k)
     if (drag != nullptr && k.code() == Key::escape) { endDrag (true); return true; }
     // JUCE's handleKeyPress: a key in a window blocked by what's modal goes to that.
     if (heldBack()) return gate().key ? gate().key (k) : true;
-    if (auto* p = popupNow().window; p != nullptr && p != this) return p->key (k);   // the pop-up's
+    if (auto* t = top(); t != nullptr && t->window != this) { t->window->key (k); return true; }   // the one on top's, used either way
     for (auto* v = focus; v != nullptr; v = v->parent())
     {
         if (v->keyPressed (k)) return true;
@@ -920,12 +941,13 @@ void Window::activeChanged (bool now)
     active = now;
     // A pop-up gives up the keys (a click in another app, or another window): it
     // closes, once this is told (it may go with it).
-    if (! now && popupNow().window == this)
+    if (! now && top() != nullptr && top()->window == this && top()->modal.closesWhenInactive)
     {
         auto gone = alive;
         messages::post ([this, gone]
         {
-            if (*gone && popupNow().window == this && popupNow().close) { auto close = popupNow().close; close(); }
+            if (! *gone || top() == nullptr || top()->window != this || ! top()->modal.closesWhenInactive) return;
+            if (auto told = top()->modal.attempted) told();
         });
     }
     if (focus != nullptr) focus->repaint();

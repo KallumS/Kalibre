@@ -342,7 +342,15 @@ Layer 2 gives the views their own kind (`kf::ui`):
   taking the keys once it's on screen) take all the input while it's open,
   as JUCE's modal ones: a press or the wheel in another window closes it
   and goes no further, a key there is its, and giving up the keys (a click
-  in another app) closes it a moment later; `Window::setInputWatch` is told of
+  in another app) closes it a moment later. Since stage 6 (0199 layer 5)
+  the pop-up is one of a stack, `Window::addModal` and `removeModal` (the
+  last added on top, `Window::modal()`): a question over Kalibre's own main
+  window is another (`uikf::ask`: a window of Kalibre's own, no frame, a
+  shadow, placed as inside the main window, `ui::ownQuestionPlace`, the
+  plug-ins stepping aside, `ui::pluginsAside`), a press elsewhere bringing
+  it to the front and it staying when it gives up the keys; with
+  `KALIBRE_JUCE_WINDOWS=on`, or JUCE's main window, it's JUCE's window as
+  before; `Window::setInputWatch` is told of
   every move, press, drag and wheel (the top bar's timer, 0091). A view
   can start a drag carrying a picture drawn for it (`Peer::startDragOf`,
   the arrangement's clip on its chip, 0098), JUCE's `DragAndDropContainer`
@@ -571,15 +579,22 @@ do), so it's left out under CI's Linux without one.
 
 ## Switches and settings
 
-- `KALIBRE_OWN_MENUS=on` (the Mac): every menu Kalibre opens (right-clicks,
+- The Mac's own menus, by default since 14 December (0199 layer 2;
+  `KALIBRE_JUCE_MENUS=on`, or `KALIBRE_OWN_MENUS=off`, for JUCE's): every
+  menu Kalibre opens (right-clicks,
   buttons' menus) is the Mac's own, drawn by the Mac, in place of JUCE's
   drawn one, and so is the menu bar (`uikf::setMacMenuBar`): Kalibre's
   menus, each made again as it opens (its ticks and greyed items as they
   are now), with Kalibre's keys written beside the items, which JUCE's menu
   bar never showed. The keys stay Kalibre's (Help > Keys...): the menu bar
-  writes them but doesn't take them. Off by default until the musician has
-  tried it. Windows' and Linux's menu bars are JUCE's until layer 6 gives
-  Kalibre its own window.
+  writes them but doesn't take them. The musician tries it in stage 6's
+  UAT; JUCE's stays behind the switch until then. In the test program
+  (`uikf::holdMenusForTests`) a menu is held open, not put on the screen,
+  as an NSMenu holds the program until a person answers it: answered 0
+  when another opens or it's let go of (`uikf::dismissMenus`), chosen in
+  with `uikf::chooseInHeldMenu`; `uikf::menuOpen` says whether one is open,
+  either kind. Windows' and Linux's menus are JUCE's until stage 6's
+  layer 5.
 
 - `KALIBRE_JUCE_WINDOWS=on` (layer 7): the settings windows (Studio, Keys,
   the Plug-in Manager, Library Folders, the Articulation Manager, DAW Battle Pass) are
@@ -730,6 +745,21 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026: a question over Kalibre's own main window is asked in
+  a window of Kalibre's own, not JUCE's (stage 6, 0199 layer 5):
+  `Window::addModal`, `removeModal`, `modal` (the pop-up one of them);
+  `ui::ownQuestionPlace`, `ui::pluginsAside`. Tests first: core "window
+  (0199, layer 5): a window that waits for an answer (a question) takes
+  all the input while it's open…", app "stage 6 (0199, layer 5): a
+  question over Kalibre's own main window is asked in a window of
+  Kalibre's own…"; the layer 7 main window test finds the question's
+  window either way (API move).
+- 14 December 2026: the Mac's own menus by default (stage 6, 0199 layer
+  2), JUCE's with `KALIBRE_JUCE_MENUS=on`; the test program holds them
+  open (`uikf::holdMenusForTests`, `menuOpen`, `dismissMenus`,
+  `chooseInHeldMenu`). App test first: "stage 6 (0199, layer 2): on the
+  Mac a menu Kalibre opens is the Mac's own by default…"; two tests that
+  waited for JUCE's open menu moved onto `menuOpen` (API move).
 - 14 December 2026: layer 7, from CI: a window of Kalibre's own is placed
   and sized where it's asked, larger than the screen too, as JUCE's
   (`constrainFrameRect` on the Mac kept but while resized by hand; on
