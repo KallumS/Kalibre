@@ -72,9 +72,9 @@ there's nothing to choose between.
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | The crossover's samples, every type, both bands, cutoffs moving, float and double | "stage 6 (0199, layer 3): Kalibre's own crossover filter gives JUCE's Linkwitz-Riley samples to the last bit…" | passes | passes (identical) |
-| The FFT's results, every size from 1 to 8,192 | "…Kalibre's own FFT gives JUCE's results to the last bit…" (on the Mac vDSP against vDSP; on Windows and Linux Kalibre's own against JUCE's own, on CI) | passes | passes on the Mac; Windows and Linux on CI |
+| The FFT's results, every size from 1 to 8,192 | "…Kalibre's own FFT gives JUCE's results to the last bit…" (on the Mac vDSP against vDSP; on Windows and Linux Kalibre's own against JUCE's own, on CI) | passes | passes on the Mac and Linux (CI's release builds too); **on Windows 4 results apart** (layer 3's CI run; where, printed by the test next run) |
 | Kalibre's own FFT near JUCE's on the Mac too | "…Kalibre's own mixed-radix FFT, used on Windows and Linux, agrees with JUCE's FFT here too…" (7 × 10⁻⁷ apart at most) | — | passes |
-| The Multiband, Stereo Split and Container's sound | "…sound as they did with JUCE's crossover and FFT, to the last bit…" (recorded with JUCE's), "multiband", "stereo split", "container", "neutral: " | passes | passes (identical) |
+| The Multiband, Stereo Split and Container's sound | "…sound as they did with JUCE's crossover and FFT, to the last bit…" (recorded with JUCE's in the Mac's debug build, and checked only there: other builds round the same sums differently, JUCE's as Kalibre's; the two tests above stand for them), "multiband", "stereo split", "container", "neutral: " | passes | passes (identical) in the Mac's debug build |
 
 ## Measures
 
@@ -85,3 +85,9 @@ None of its own; it's the same arithmetic as JUCE's.
 - 14 December 2026: made, and the Multiband, Container and Stereo Split
   moved to it. The parity tests were written with it, before any device
   used it; the devices' sound was recorded with JUCE's before switching.
+- 14 December 2026, layer 3's CI run: the crossover the same as JUCE's on
+  all three systems, in their release builds too; the FFT on the Mac and
+  Linux too, but 4 results apart from JUCE's on Windows (the test now
+  prints where). The sound's fingerprint, recorded in the Mac's debug
+  build, didn't hold in any release build: it's checked only in the build
+  it was recorded in now.
