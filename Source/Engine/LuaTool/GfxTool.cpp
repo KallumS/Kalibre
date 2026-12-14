@@ -1,4 +1,5 @@
 #include "GfxTool.h"
+#include "OwnProcessor.h"
 #include "UiJuce.h"
 #include "Messages.h"
 #include "OwnTypes.h"
@@ -566,18 +567,30 @@ kf::String GfxSession::run (const kf::String& lua)
 
 // ---- the device ----------------------------------------------------------------
 
+AudioProcessorEditor* makeGfxEditor (OwnProcessor&, GfxProcessor&);   // below
+
 GfxProcessor::GfxProcessor (const LuaToolSpec& s)
-    : AudioProcessor (BusesProperties()
-                          .withInput ("Input", AudioChannelSet::stereo(), true)
-                          .withOutput ("Output", AudioChannelSet::stereo(), true)),
-      spec (s)
+    : spec (s)
 {
+    // Its panel, by kind (OwnProcessor asks for it), once.
+    static const bool panel = (OwnProcessor::setPanel<GfxProcessor> ([] (OwnProcessor& held, GfxProcessor& p) { return makeGfxEditor (held, p); }), true);
+    (void) panel;
     current = std::make_unique<GfxSession> (*this);
 }
 
 GfxProcessor::~GfxProcessor() { current.reset(); }
 
-void GfxProcessor::getStateInformation (MemoryBlock& dest)
+kf::audio::Processor::Description GfxProcessor::describe() const
+{
+    Description d;
+    d.manufacturer = "Kalibre";
+    d.identifier = kf::String ("tool:") + kf::String (spec.id);
+    d.category = "MIDI Effect";
+    d.descriptiveName = spec.name;
+    return d;
+}
+
+std::vector<std::uint8_t> GfxProcessor::getState() const
 {
     kf::ValueTree root ("KalibreTool");
     root.setProperty ("tool", spec.id, nullptr);
@@ -592,12 +605,13 @@ void GfxProcessor::getStateInformation (MemoryBlock& dest)
         e.addChild (item, -1, nullptr);
     }
     root.addChild (e, -1, nullptr);
-    keepState (dest, root.toBytes());
+    const auto bytes = root.toBytes();
+    return { bytes.begin(), bytes.end() };
 }
 
-void GfxProcessor::setStateInformation (const void* data, int size)
+void GfxProcessor::setState (const std::uint8_t* data, std::size_t size)
 {
-    const auto root = kf::ValueTree::readFromData (data, sizeOf (size));
+    const auto root = kf::ValueTree::readFromData (data, size);
     if (! root.hasType ("KalibreTool")) return;
     editorWidth = root.getProperty ("editorWidth", 0);
     editorHeight = root.getProperty ("editorHeight", 0);
@@ -789,7 +803,8 @@ private:
 class GfxEditor : public AudioProcessorEditor
 {
 public:
-    explicit GfxEditor (GfxProcessor& p) : AudioProcessorEditor (p), view (p)
+    // `held` is the tool as JUCE holds it (OwnProcessor), `p` the tool itself.
+    GfxEditor (OwnProcessor& held, GfxProcessor& p) : AudioProcessorEditor (held), view (p)
     {
         auto* s = p.session();
         const int w = p.editorWidth > 0 ? p.editorWidth : (s ? s->preferredWidth : 760);
@@ -805,6 +820,6 @@ public:
 };
 } // namespace
 
-AudioProcessorEditor* GfxProcessor::createEditor() { return new GfxEditor (*this); }
+AudioProcessorEditor* makeGfxEditor (OwnProcessor& held, GfxProcessor& p) { return new GfxEditor (held, p); }
 
 } // namespace kal::tools

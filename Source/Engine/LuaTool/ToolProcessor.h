@@ -5,6 +5,7 @@
 #include "OwnTypes.h"
 #include "Messages.h"
 #include "Swap.h"
+#include "Processor.h"
 
 #include <array>
 #include <memory>
@@ -36,36 +37,29 @@ struct Voices
     int n = 0;
 };
 
-class ToolProcessor : public juce::AudioProcessor
+// Kalibre's own processor (stage 6, 0199 layer 3), held as a JUCE plug-in by OwnProcessor.
+class ToolProcessor : public kf::audio::Processor
 {
 public:
     explicit ToolProcessor (const LuaToolSpec&);
     ~ToolProcessor() override;
 
     const LuaToolSpec& spec;
-    juce::AudioPluginInstance* owner = nullptr;   // the device wrapping this one
+    juce::AudioPluginInstance* owner = nullptr;   // the device holding this one (OwnProcessor)
 
     void prepareToPlay (double rate, int) override { sampleRate = rate; out.ensureSize (8192); }
-    void releaseResources() override {}
-    bool isBusesLayoutSupported (const BusesLayout& l) const override { return l.getMainInputChannelSet() == l.getMainOutputChannelSet(); }
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
-    using juce::AudioProcessor::processBlock;
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
 
-    juce::AudioProcessorEditor* createEditor() override;
     // The script's ImGui as a view of Kalibre's own, for a window of its own (the Battle Pass's).
     std::unique_ptr<kf::ui::View> createView();
-    bool hasEditor() const override { return true; }
-    const juce::String getName() const override { return spec.name; }
+    kf::String getName() const override { return spec.name; }
+    Layout layout() const override { return { 2, 2 }; }
+    Description describe() const override;
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
     double getTailLengthSeconds() const override { return 0; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override;
-    void setStateInformation (const void*, int) override;
+    std::vector<std::uint8_t> getState() const override;
+    void setState (const std::uint8_t*, std::size_t) override;
 
     ToolSession* session() { return current.get(); }
 
@@ -80,7 +74,7 @@ public:
     int sigNum() const { return songNum.load(); }
     int sigDen() const { return songDen.load(); }
 
-    std::map<kf::String, kf::String> extState();
+    std::map<kf::String, kf::String> extState() const;
     void setExt (const kf::String& key, const kf::String& value);
 
     int editorWidth = 0, editorHeight = 0;
@@ -93,7 +87,7 @@ private:
 
     std::unique_ptr<ToolSession> current;
 
-    juce::CriticalSection extLock;   // message thread only
+    mutable juce::CriticalSection extLock;   // message thread only
     std::map<kf::String, kf::String> ext;
 
     Swap<PlayBlock> block;

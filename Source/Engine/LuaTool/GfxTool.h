@@ -15,6 +15,7 @@
 
 #include "LuaTool.h"
 #include "OwnTypes.h"
+#include "Processor.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -71,7 +72,8 @@ public:
     bool call (int nargs, int nresults);
 };
 
-class GfxProcessor : public juce::AudioProcessor
+// Kalibre's own processor (stage 6, 0199 layer 3), held as a JUCE plug-in by OwnProcessor.
+class GfxProcessor : public kf::audio::Processor
 {
 public:
     explicit GfxProcessor (const LuaToolSpec&);
@@ -80,24 +82,15 @@ public:
     const LuaToolSpec& spec;
     GfxSession* session() { return current.get(); }
 
-    void prepareToPlay (double, int) override {}
-    void releaseResources() override {}
-    bool isBusesLayoutSupported (const BusesLayout& l) const override { return l.getMainInputChannelSet() == l.getMainOutputChannelSet(); }
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override {}   // all of it passes through
-    using juce::AudioProcessor::processBlock;
-    juce::AudioProcessorEditor* createEditor() override;
-    bool hasEditor() const override { return true; }
-    const juce::String getName() const override { return spec.name; }
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override {}   // all of it passes through
+    kf::String getName() const override { return spec.name; }
+    Layout layout() const override { return { 2, 2 }; }
+    Description describe() const override;
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
     double getTailLengthSeconds() const override { return 0; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override;
-    void setStateInformation (const void*, int) override;
+    std::vector<std::uint8_t> getState() const override;
+    void setState (const std::uint8_t*, std::size_t) override;
 
     std::map<kf::String, kf::String> ext;   // REAPER's ExtState, kept with the project
     int editorWidth = 0, editorHeight = 0;

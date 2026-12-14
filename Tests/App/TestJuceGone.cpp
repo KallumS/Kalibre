@@ -1304,3 +1304,31 @@ TEST ("stage 6 (0199, layer 3): the Hardware Insert is a processor of Kalibre's 
     if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("hardware-insert.txt").replaceWithText (text);
     CHECK_EQ (fnv (text), (juce::uint64) 7350787396192633856ull);   // recorded from JUCE's
 }
+
+#include "LuaTool/LuaTool.h"
+
+TEST ("stage 6 (0199, layer 3): the family's ReaImGui and gfx tools are processors of Kalibre's own, seen from outside as before: description, MIDI, settings saved")
+{
+    using namespace kal;
+    juce::String text;
+    int made = 0;
+    for (const auto& spec : luaTools())
+    {
+        auto p = makeLuaTool (luaToolRef (spec));
+        CHECK (p != nullptr);
+        if (p == nullptr) continue;
+        ++made;
+        CHECK (dynamic_cast<OwnProcessor*> (p.get()) != nullptr);
+        CHECK_EQ (luaToolError (*p), juce::String());
+        juce::PluginDescription d;
+        p->fillInPluginDescription (d);
+        text << d.name << "|" << d.descriptiveName << "|" << d.pluginFormatName << "|" << d.manufacturerName << "|" << d.fileOrIdentifier << "|"
+             << d.category << "|" << (int) d.isInstrument << "|" << d.numInputChannels << d.numOutputChannels << "|"
+             << (int) p->acceptsMidi() << (int) p->producesMidi() << (int) p->isMidiEffect() << (int) p->hasEditor() << "|"
+             << p->getTotalNumInputChannels() << p->getTotalNumOutputChannels() << "|" << p->getTailLengthSeconds() << "\n"
+             << seenFromOutside (*p);
+    }
+    CHECK_EQ (made, (int) luaTools().size());
+    if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("lua-tools.txt").replaceWithText (text);
+    CHECK_EQ (fnv (text), (juce::uint64) 11100990506717367936ull);   // recorded from JUCE's
+}

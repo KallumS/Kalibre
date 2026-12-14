@@ -5,7 +5,7 @@
 #include "ToolProcessor.h"
 #include "ToolSession.h"
 #include "GfxTool.h"
-#include "HostedProcessor.h"
+#include "OwnProcessor.h"
 #include "Theme.h"
 #include "UiJuce.h"
 
@@ -61,17 +61,10 @@ std::unique_ptr<AudioPluginInstance> makeLuaTool (const PluginRef& ref)
     for (const auto& s : luaTools())
     {
         if (ref.identifier != luaToolRef (s).identifier) continue;
-        PluginDescription d;
-        d.name = d.descriptiveName = s.name;
-        d.pluginFormatName = "Kalibre";
-        d.manufacturerName = "Kalibre";
-        d.fileOrIdentifier = ref.identifier;
-        d.category = "MIDI Effect";
-        d.numInputChannels = d.numOutputChannels = 2;
-        if (s.gfx) return std::make_unique<HostedProcessor> (std::make_unique<tools::GfxProcessor> (s), d);
+        if (s.gfx) return std::make_unique<OwnProcessor> (std::make_unique<tools::GfxProcessor> (s));
         auto tool = std::make_unique<tools::ToolProcessor> (s);
         auto* inner = tool.get();
-        auto hosted = std::make_unique<HostedProcessor> (std::move (tool), d);
+        auto hosted = std::make_unique<OwnProcessor> (std::move (tool));
         inner->owner = hosted.get();
         return hosted;
     }
@@ -81,8 +74,7 @@ std::unique_ptr<AudioPluginInstance> makeLuaTool (const PluginRef& ref)
 template <typename P>
 static P* toolOf (AudioPluginInstance& instance)
 {
-    auto* hosted = dynamic_cast<HostedProcessor*> (&instance);
-    return hosted ? dynamic_cast<P*> (&hosted->inner()) : nullptr;
+    return kfOf<P> (&instance);
 }
 
 juce::String luaToolError (AudioPluginInstance& instance)
@@ -108,12 +100,14 @@ int luaToolFrames (AudioPluginInstance& instance)
 namespace tools
 {
 
+AudioProcessorEditor* makeToolEditor (OwnProcessor&, ToolProcessor&);   // below
+
 ToolProcessor::ToolProcessor (const LuaToolSpec& s)
-    : AudioProcessor (BusesProperties()
-                          .withInput ("Input", AudioChannelSet::stereo(), true)
-                          .withOutput ("Output", AudioChannelSet::stereo(), true)),
-      spec (s)
+    : spec (s)
 {
+    // Its panel, by kind (OwnProcessor asks for it), once.
+    static const bool panel = (OwnProcessor::setPanel<ToolProcessor> ([] (OwnProcessor& held, ToolProcessor& p) { return makeToolEditor (held, p); }), true);
+    (void) panel;
     out.ensureSize (8192);
     // The blocks the audio thread let go of, let go of here.
     struct Collector : kf::Timer
@@ -164,7 +158,7 @@ double ToolProcessor::auditionFraction() const
     return b > 0 ? jlimit (0.0, 1.0, auditionShown.load() / b) : 0.0;
 }
 
-std::map<kf::String, kf::String> ToolProcessor::extState()
+std::map<kf::String, kf::String> ToolProcessor::extState() const
 {
     const ScopedLock sl (extLock);
     return ext;
@@ -249,24 +243,24 @@ void ToolProcessor::play (Voices& vs, const PlayBlock& b, double from, double to
     }
 }
 
-void ToolProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
+void ToolProcessor::processBlock (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi)
 {
     const int n = buffer.getNumSamples();
     out.clear();
-    out.addEvents (midi, 0, n, 0);   // what comes in still goes on
+    for (const auto m : midi) if (m.samplePosition < n) out.addEvent (m.data, m.numBytes, m.samplePosition);   // what comes in still goes on
 
     double bpm = 120, ppq = 0;
     bool playing = false, hasPpq = false;
     if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
         {
-            if (auto b = pos->getBpm()) bpm = jmax (1.0, *b);
-            playing = pos->getIsPlaying();
-            if (auto q = pos->getPpqPosition()) { ppq = *q; hasPpq = true; }
-            if (auto sig = pos->getTimeSignature())
+            if (pos->bpm) bpm = jmax (1.0, *pos->bpm);
+            playing = pos->playing;
+            if (pos->ppq) { ppq = *pos->ppq; hasPpq = true; }
+            if (pos->metre)
             {
-                songNum = sig->numerator > 0 ? sig->numerator : 4;
-                songDen = sig->denominator > 0 ? sig->denominator : 4;
+                songNum = pos->metre->numerator > 0 ? pos->metre->numerator : 4;
+                songDen = pos->metre->denominator > 0 ? pos->metre->denominator : 4;
             }
         }
     songTempo = bpm;
@@ -327,12 +321,24 @@ void ToolProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
     }
     else if (! auditionOn && auditionVoices.n > 0) releaseAll (auditionVoices, 0, out);
 
-    midi.swapWith (out);   // the audio itself passes through untouched
+    // What it played, in place of what came in; the audio itself passes through untouched.
+    midi.clear();
+    for (const auto m : out) midi.addEvent (m.data, m.numBytes, m.samplePosition);
 }
 
 // ---- the project ---------------------------------------------------------------------
 
-void ToolProcessor::getStateInformation (MemoryBlock& dest)
+kf::audio::Processor::Description ToolProcessor::describe() const
+{
+    Description d;
+    d.manufacturer = "Kalibre";
+    d.identifier = kf::String ("tool:") + kf::String (spec.id);
+    d.category = "MIDI Effect";
+    d.descriptiveName = spec.name;
+    return d;
+}
+
+std::vector<std::uint8_t> ToolProcessor::getState() const
 {
     kf::ValueTree root ("KalibreTool");
     root.setProperty ("tool", spec.id, nullptr);
@@ -347,12 +353,13 @@ void ToolProcessor::getStateInformation (MemoryBlock& dest)
         e.addChild (item, -1, nullptr);
     }
     root.addChild (e, -1, nullptr);
-    keepState (dest, root.toBytes());
+    const auto bytes = root.toBytes();
+    return { bytes.begin(), bytes.end() };
 }
 
-void ToolProcessor::setStateInformation (const void* data, int size)
+void ToolProcessor::setState (const std::uint8_t* data, std::size_t size)
 {
-    const auto root = kf::ValueTree::readFromData (data, sizeOf (size));
+    const auto root = kf::ValueTree::readFromData (data, size);
     if (! root.hasType ("KalibreTool")) return;
     editorWidth = root.getProperty ("editorWidth", 0);
     editorHeight = root.getProperty ("editorHeight", 0);
@@ -627,7 +634,8 @@ private:
 // The device's window: the view, filling it.
 class Editor : public juce::AudioProcessorEditor {
 public:
-    explicit Editor(ToolProcessor &p) : juce::AudioProcessorEditor(p), view(p)
+    // `held` is the tool as JUCE holds it (OwnProcessor), `p` the tool itself.
+    Editor(OwnProcessor &held, ToolProcessor &p) : juce::AudioProcessorEditor(held), view(p)
     {
         // read the remembered size first: setting the limits resizes the
         // editor, and resized() records whatever size that is
@@ -646,7 +654,7 @@ public:
     uikf::Carried<ImGuiView> view;   // Kalibre's own view (0197)
 };
 
-AudioProcessorEditor* ToolProcessor::createEditor() { return new Editor (*this); }
+AudioProcessorEditor* makeToolEditor (OwnProcessor& held, ToolProcessor& p) { return new Editor (held, p); }
 std::unique_ptr<kf::ui::View> ToolProcessor::createView() { return std::make_unique<ImGuiView> (*this); }
 
 } // namespace tools
