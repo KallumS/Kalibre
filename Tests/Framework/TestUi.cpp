@@ -615,7 +615,7 @@ TEST ("ui (0197, layer 5): a text box types, moves its caret, chooses, deletes a
     // A pause of a fifth of a second begins a new step.
     box.selectAll();
     for (char32_t c : std::u32string (U"ab")) box.keyPressed (typed (c));
-    messages::runDispatchLoopUntil (400);   // the 350 ms check finds the pause
+    messages::runDispatchLoopUntil (1500);   // the 350 ms check finds the pause (room for slow CI's Mac, which missed it at 400)
     box.keyPressed (typed (U'c'));
     CHECK (box.keyPressed (Key ('Y', Modifiers::command)) && box.getText() == "abc");   // nothing to redo
     CHECK (box.undo());
