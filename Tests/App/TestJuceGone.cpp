@@ -1551,3 +1551,140 @@ TEST ("stage 6 (0199, layer 3): the tests' multi-output, sidechain and arpeggiat
     side->processBlock (b, m);
     CHECK (b.getSample (0, 5) == 0.3f + 0.005f && b.getSample (1, 7) == 0.4f + 0.007f);
 }
+
+#include "PluginDescription.h"
+#include "OwnPlugins.h"
+
+TEST ("stage 6 (0199, layer 4): Kalibre's own plug-in description gives JUCE's identifier, duplicates, matches and saved XML, and reads JUCE's back, on descriptions made by chance")
+{
+    using kal::own;
+    using kal::toJuce;
+    std::mt19937 rng (8);
+    auto word = [&]
+    {
+        static const char* parts[] { "Serum", "Kontakt 8", "Pro-Q 4", "ValhallaRoom", "Ünïcödé Ⓡ", "SINE Player", "a&b<c>\"d'", "", " spaced ", "Été", "日本語" };
+        juce::String s = juce::String::fromUTF8 (parts[rng() % std::size (parts)]);
+        if (rng() % 3 == 0) s << juce::String ((int) (rng() % 1000));
+        return s;
+    };
+    int apart = 0;
+    for (int i = 0; i < 2000; ++i)
+    {
+        juce::PluginDescription j;
+        j.name = word();
+        j.descriptiveName = rng() % 2 ? j.name : word();
+        static const char* formats[] { "VST3", "AudioUnit", "CLAP", "LV2", "LADSPA", "Kalibre" };
+        j.pluginFormatName = formats[rng() % std::size (formats)];
+        j.category = word();
+        j.manufacturerName = word();
+        j.version = juce::String ((int) (rng() % 10)) + "." + juce::String ((int) (rng() % 20));
+        j.fileOrIdentifier = "/Library/Audio/Plug-Ins/" + word() + ".vst3";
+        j.lastFileModTime = juce::Time ((juce::int64) rng() * 1000 + (juce::int64) (rng() % 1000));
+        j.lastInfoUpdateTime = juce::Time ((juce::int64) rng() * 997);
+        j.deprecatedUid = (int) rng();
+        j.uniqueId = rng() % 4 == 0 ? 0 : (int) rng();
+        j.isInstrument = rng() % 2;
+        j.numInputChannels = (int) (rng() % 9);
+        j.numOutputChannels = (int) (rng() % 9);
+        j.hasSharedContainer = rng() % 5 == 0;
+        j.hasARAExtension = rng() % 7 == 0;
+
+        const auto k = kal::own (j);
+        if (toJuce (k.createIdentifierString()) != j.createIdentifierString()) ++apart;
+        if (! k.matchesIdentifierString (own (j.createIdentifierString()))) ++apart;
+        if (toJuce (k.createXml()->toString()) != j.createXml()->toString()) ++apart;
+        // JUCE's XML read by Kalibre's, and Kalibre's by JUCE's.
+        kf::plugins::Description back;
+        auto jx = kf::parseXML (own (j.createXml()->toString()));
+        if (jx == nullptr || ! back.loadFromXml (*jx) || ! (back == k)) ++apart;
+        juce::PluginDescription forth;
+        auto kx = juce::parseXML (toJuce (k.createXml()->toString()));
+        if (kx == nullptr || ! forth.loadFromXml (*kx) || ! (kal::own (forth) == k)) ++apart;
+        if (toJuce (k).createIdentifierString() != j.createIdentifierString()) ++apart;
+        // Duplicates, as JUCE's says.
+        auto j2 = j;
+        if (rng() % 2) j2.uniqueId ^= 1;
+        if (kal::own (j2).isDuplicateOf (k) != j2.isDuplicateOf (j)) ++apart;
+    }
+    CHECK_EQ (apart, 0);
+}
+
+#include "PluginList.h"
+
+TEST ("stage 6 (0199, layer 4): Kalibre's own plug-in list keeps JUCE's order, finds, blocks, saves and reads as JUCE's, after adding, replacing and removing by chance; its watchers told once, later")
+{
+    using kal::own;
+    using kal::toJuce;
+    std::mt19937 rng (9);
+    auto make = [&]
+    {
+        juce::PluginDescription d;
+        const int file = (int) (rng() % 30);
+        d.fileOrIdentifier = "/P/" + juce::String (file) + ".vst3";
+        d.uniqueId = (int) (rng() % 3);
+        d.deprecatedUid = (int) (rng() % 2);
+        d.name = "Plug " + juce::String (file) + "." + juce::String (d.uniqueId) + juce::String (d.deprecatedUid);   // the same plug-in, the same name
+        d.pluginFormatName = rng() % 2 ? "VST3" : "AudioUnit";
+        d.manufacturerName = "M" + juce::String ((int) (rng() % 5));
+        d.isInstrument = false;
+        return d;
+    };
+    juce::KnownPluginList theirs;
+    kf::plugins::List mine;
+    struct Watcher : kf::ChangeListener { int told = 0; void changeListenerCallback (kf::ChangeBroadcaster*) override { ++told; } } watcher;
+    mine.addChangeListener (&watcher);
+    int apart = 0;
+    auto same = [&]
+    {
+        const auto a = theirs.getTypes();
+        const auto b = mine.getTypes();
+        if ((size_t) a.size() != b.size()) { ++apart; return; }
+        for (int i = 0; i < a.size(); ++i) if (! (own (a[i]) == b[(size_t) i])) { ++apart; return; }
+        if (theirs.getBlacklistedFiles().size() != (int) mine.getBlacklistedFiles().size()) ++apart;
+        for (int i = 0; i < theirs.getBlacklistedFiles().size(); ++i)
+            if (own (theirs.getBlacklistedFiles()[i]) != mine.getBlacklistedFiles()[(size_t) i]) ++apart;
+        if (toJuce (mine.createXml()->toString()) != theirs.createXml()->toString()) ++apart;
+    };
+    for (int i = 0; i < 3000; ++i)
+    {
+        const auto d = make();
+        switch (rng() % 8)
+        {
+            case 0: case 1: case 2:
+                if (theirs.addType (d) != mine.addType (own (d))) ++apart;
+                break;
+            case 3: theirs.removeType (d); mine.removeType (own (d)); break;
+            case 4: theirs.addToBlacklist (d.fileOrIdentifier); mine.addToBlacklist (own (d.fileOrIdentifier)); break;
+            case 5: theirs.removeFromBlacklist (d.fileOrIdentifier); mine.removeFromBlacklist (own (d.fileOrIdentifier)); break;
+            case 6:
+            {
+                auto a = theirs.getTypeForFile (d.fileOrIdentifier);
+                auto b = mine.getTypeForFile (own (d.fileOrIdentifier));
+                if ((a == nullptr) != (b == nullptr) || (a != nullptr && ! (own (*a) == *b))) ++apart;
+                auto c = theirs.getTypeForIdentifierString (d.createIdentifierString());
+                auto e = mine.getTypeForIdentifierString (own (d.createIdentifierString()));
+                if ((c == nullptr) != (e == nullptr) || (c != nullptr && ! (own (*c) == *e))) ++apart;
+                break;
+            }
+            default:
+            {
+                // Saved and read back, each by the other's XML.
+                const auto x = theirs.createXml()->toString();
+                theirs.recreateFromXml (*juce::parseXML (x));
+                mine.recreateFromXml (*kf::parseXML (own (x)));
+                break;
+            }
+        }
+        same();
+        if (theirs.getNumTypes() != mine.getNumTypes()) ++apart;
+    }
+    CHECK_EQ (apart, 0);
+    // Told later, on the message thread, once for many changes.
+    watcher.told = 0;
+    mine.addType (own (make()));
+    mine.addToBlacklist ("/somewhere/else.vst3");
+    CHECK_EQ (watcher.told, 0);
+    kf::messages::runDispatchLoopUntil (50);
+    CHECK_EQ (watcher.told, 1);
+    mine.removeChangeListener (&watcher);
+}

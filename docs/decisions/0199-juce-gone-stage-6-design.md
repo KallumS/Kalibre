@@ -168,3 +168,6 @@ switch, as the window's and the audio files' do.
   block), and ScaleView and Instant Virtual Instrument (JUCE plug-ins
   from the family's own source). `juce_dsp` stays linked for the parity
   tests alone. CI from here runs once a layer, at its end.
+- Layer 4 begun (14 December): Kalibre's own plug-in description and
+  list (`kf::plugins`), JUCE's identifier strings, order and saved XML to
+  the letter, on descriptions and changes made by chance.

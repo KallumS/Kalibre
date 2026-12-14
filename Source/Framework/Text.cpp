@@ -829,6 +829,21 @@ int String::getHexValue32() const
     return (int) v;
 }
 
+// As JUCE's: every hex digit in it, the rest skipped, the last 16 kept.
+long long String::getHexValue64() const
+{
+    std::uint64_t v = 0;
+    for (auto c : characters())
+    {
+        int d = -1;
+        if (c >= '0' && c <= '9') d = (int) (c - '0');
+        else if (c >= 'a' && c <= 'f') d = (int) (c - 'a' + 10);
+        else if (c >= 'A' && c <= 'F') d = (int) (c - 'A' + 10);
+        if (d >= 0) v = (v << 4) | (std::uint64_t) d;
+    }
+    return (long long) v;
+}
+
 String& String::operator+= (char32_t c)
 {
     text::append (text, c);

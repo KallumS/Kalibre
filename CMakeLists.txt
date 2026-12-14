@@ -165,6 +165,8 @@ add_library(KalibreFramework STATIC
     Source/Framework/MidiBuffer.cpp
     Source/Framework/AudioBuffer.cpp
     Source/Framework/Dsp.cpp
+    Source/Framework/PluginDescription.cpp
+    Source/Framework/PluginList.cpp
     Source/Framework/Parameter.cpp
     Source/Framework/Files.cpp
     Source/Framework/Graph.cpp

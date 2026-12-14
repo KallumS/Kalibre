@@ -151,6 +151,7 @@ public:
     float getFloatValue() const { return (float) getDoubleValue(); }
     int getTrailingIntValue() const;
     int getHexValue32() const;
+    long long getHexValue64() const;
 
     // Room for this many bytes made at once, as JUCE's (kf's grows by doubling anyway).
     void preallocateBytes (size_t numBytes) { text.reserve (numBytes); }
