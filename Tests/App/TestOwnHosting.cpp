@@ -788,7 +788,12 @@ TEST ("clap hosting: the test CLAP is found and described, its knobs, words, bus
     CHECK_EQ (p->getName(), juce::String ("Kalibre Test CLAP"));
     CHECK (p->acceptsMidi());
     CHECK (! p->producesMidi());
-    CHECK (p->hasEditor() == (JUCE_MAC != 0));   // a window on the Mac only (TestClapGuiMac.mm)
+    // A window on the Mac only (TestClapGuiMac.mm). JUCE_MAC is defined on the Mac alone.
+   #if JUCE_MAC
+    CHECK (p->hasEditor());
+   #else
+    CHECK (! p->hasEditor());
+   #endif
 
     // Its knobs: the hidden one left out; the words its own.
     const auto& params = p->getParameters();
