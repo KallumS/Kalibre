@@ -146,11 +146,13 @@ public:
     {
         setLatencySamples (own->getLatencySamples());
         own->latencyChanged = [this] { setLatencySamples (own->getLatencySamples()); };
+        own->stateChanged = [this] { updateHostDisplay (ChangeDetails().withProgramChanged (true)); };
         for (auto* p : own->getParameters()) addHostedParameter (std::make_unique<HeldParameter> (*p));
     }
     ~OwnProcessor() override
     {
         own->latencyChanged = nullptr;
+        own->stateChanged = nullptr;
         // The stand-ins go first, while the parameters they stand for are still here.
         setHostedParameterTree ({});
     }
@@ -169,6 +171,7 @@ public:
         d.fileOrIdentifier = toJuce (said.identifier);
         d.category = toJuce (said.category);
         d.isInstrument = said.instrument;
+        d.descriptiveName = toJuce (said.descriptiveName);
         d.numInputChannels = own->layout().inputs;
         d.numOutputChannels = own->layout().outputs;
     }

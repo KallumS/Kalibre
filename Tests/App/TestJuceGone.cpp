@@ -914,3 +914,58 @@ TEST ("stage 6 (0199, layer 3): the Note Splitter is a processor of Kalibre's ow
         if ((m.bytes[0] & 0xF0) == 0x80 || ((m.bytes[0] & 0xF0) == 0x90 && m.bytes[2] == 0)) ++on;
     CHECK_EQ (on, 2);
 }
+
+#include "JsfxDevice.h"
+
+TEST ("stage 6 (0199, layer 3): every JSFX device is a processor of Kalibre's own, known to the plug-in list as before, its sliders JUCE's parameters still, its settings kept and given back")
+{
+    using namespace kal;
+    for (auto& s : jsfxDevices())
+    {
+        auto p = makeJsfx (jsfxRef (s));
+        CHECK (p != nullptr);
+        if (p == nullptr) continue;
+        const bool own = dynamic_cast<OwnProcessor*> (p.get()) != nullptr;
+        if (! own) std::printf ("    %s is still JUCE's\n", s.name);
+        CHECK (own);
+        CHECK_EQ (jsfxIdOf (*p), juce::String (s.id));
+        CHECK_EQ (jsfxLoadError (*p), juce::String());
+        juce::PluginDescription d;
+        p->fillInPluginDescription (d);
+        CHECK_EQ (d.name, juce::String (s.name));
+        CHECK_EQ (d.descriptiveName, juce::String (s.name));
+        CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
+        CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
+        CHECK_EQ (d.fileOrIdentifier, juce::String ("jsfx:") + s.id);
+        CHECK_EQ (d.isInstrument, s.role == DeviceRole::Instrument);
+        CHECK_EQ (d.numInputChannels, s.role == DeviceRole::AudioFx ? 2 : 0);
+        CHECK_EQ (d.numOutputChannels, s.role == DeviceRole::MidiFx ? 0 : 2);
+        CHECK_EQ (p->isMidiEffect(), s.role == DeviceRole::MidiFx);
+        CHECK_EQ (p->getTotalNumInputChannels(), d.numInputChannels);
+        CHECK_EQ (p->getTotalNumOutputChannels(), d.numOutputChannels);
+        CHECK (p->hasEditor());
+        auto& params = p->getParameters();
+        for (auto* q : params)
+        {
+            auto* withId = dynamic_cast<juce::HostedAudioProcessorParameter*> (q);
+            CHECK (withId != nullptr && withId->getParameterID().startsWith ("slider"));
+        }
+        if (params.isEmpty()) continue;
+        // A slider moved in its own units, then the settings kept and given to another.
+        double v = 0, lo = 0, hi = 0;
+        CHECK (jsfxSliderValue (*params[0], v, lo, hi));
+        const double want = lo + (hi - lo) * 0.25;
+        CHECK (setJsfxSlider (*params[0], want));
+        juce::MemoryBlock kept;
+        p->getStateInformation (kept);
+        auto back = makeJsfx (jsfxRef (s));
+        back->setStateInformation (kept.getData(), (int) kept.getSize());
+        double got = 0;
+        CHECK (jsfxSliderValue (*back->getParameters()[0], got, lo, hi));
+        CHECK_EQ (back->getParameters()[0]->getValue(), params[0]->getValue());
+        CHECK_EQ (back->getParameters()[0]->getText (back->getParameters()[0]->getValue(), 100), params[0]->getText (params[0]->getValue(), 100));
+        double was = 0;
+        jsfxSliderValue (*params[0], was, lo, hi);
+        CHECK_EQ (got, was);
+    }
+}

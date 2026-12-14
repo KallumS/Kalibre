@@ -67,6 +67,7 @@ public:
     {
         String manufacturer, identifier, category;
         bool instrument = false;
+        String descriptiveName;   // a longer name, if it has one
     };
     // Its channels in and out (0: none). Kalibre's graph connects them by number.
     struct Layout { int inputs = 2, outputs = 2; };
@@ -107,6 +108,10 @@ public:
         parameters.push_back (std::move (p));
     }
     const std::vector<Parameter*>& getParameters() const noexcept { return pointers; }
+
+    // Its settings changed all at once (a song's given back): whoever holds it is told.
+    std::function<void()> stateChanged;   // set by whoever holds it
+    void tellStateChanged() { if (stateChanged) stateChanged(); }
 
     // Its state, to keep with the song and give back.
     virtual std::vector<std::uint8_t> getState() const { return {}; }

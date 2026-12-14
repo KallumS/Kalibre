@@ -1,4 +1,5 @@
 #include "JsfxDevice.h"
+#include "OwnProcessor.h"
 #include "Messages.h"
 #include "Base64.h"
 #include "OwnTypes.h"
@@ -103,11 +104,11 @@ class JsfxProcessor;
 // One host parameter per slider the JSFX declares, hidden ones included, so
 // automation and last-touched reach everything the window can change. The
 // value the host sees is 0..1 along the slider's own curve.
-class SliderParameter : public HostedAudioProcessorParameter
+class SliderParameter : public kf::audio::Parameter
 {
 public:
     SliderParameter (JsfxProcessor& owner, ysfx_t* fx, int index)
-        : owner (owner), index (index), name (sliderName (fx, index))
+        : Parameter (own ("slider" + String (index + 1)), 0, own (sliderName (fx, index))), owner (owner), index (index)
     {
         ysfx_slider_get_curve (fx, (uint32_t) index, &curve);
         if (ysfx_slider_is_enum (fx, (uint32_t) index))
@@ -137,27 +138,25 @@ public:
     {
         if (! names.isEmpty()) return names.size();
         if (curve.inc > 0) return jmax (2, (int) std::round (std::abs (curve.max - curve.min) / curve.inc) + 1);
-        return AudioProcessor::getDefaultNumParameterSteps();
+        return defaultNumSteps();
     }
-    String getText (float norm, int maxLen) const override
+    kf::String getText (float norm, int maxLen) const override
     {
         const double v = toYsfx (norm);
         String s;
         if (! names.isEmpty()) s = names[jlimit (0, names.size() - 1, (int) std::lround (v))];
         else s = ui::number (v, curve.inc >= 1 ? 0 : curve.inc >= 0.1 ? 1 : 2);
-        return maxLen > 0 ? s.substring (0, maxLen) : s;
+        return own (maxLen > 0 ? s.substring (0, maxLen) : s);
     }
-    float getValueForText (const String& text) const override
+    float getValueForText (const kf::String& said) const override
     {
+        const auto text = toJuce (said);
         const int i = names.indexOf (text.trim(), true);
         return (float) fromYsfx (i >= 0 ? (double) i : text.getDoubleValue());
     }
 
     const StringArray& choices() const { return names; }   // an enum's names, or none
     bool syncing = false;   // set while the device itself moves it, so it isn't sent back
-    String getParameterID() const override { return "slider" + String (index + 1); }
-    String getName (int max) const override { return name.substring (0, max); }
-    String getLabel() const override { return {}; }
 
 private:
     static String sliderName (ysfx_t* fx, int index)
@@ -168,7 +167,6 @@ private:
 
     JsfxProcessor& owner;
     int index;
-    String name;
     ysfx_slider_curve_t curve {};
     StringArray names;
     float def = 0;
@@ -181,10 +179,11 @@ std::mutex liveLock;
 std::vector<JsfxProcessor*> live;   // every JSFX open, for their shared memory
 thread_local JsfxProcessor* running = nullptr;   // the one this thread is running now (no lock: the audio thread asks)
 
-class JsfxProcessor : public AudioPluginInstance, private kf::Timer
+// Kalibre's own processor (stage 6, 0199 layer 3), held as a JUCE plug-in by OwnProcessor.
+class JsfxProcessor : public kf::audio::Processor, private kf::Timer
 {
 public:
-    explicit JsfxProcessor (const JsfxSpec& s) : AudioPluginInstance (busesFor (s.role)), spec (s)
+    explicit JsfxProcessor (const JsfxSpec& s) : spec (s)
     {
         { const std::lock_guard<std::mutex> g (liveLock); live.push_back (this); }
         const File path = writeJsfx();
@@ -214,7 +213,7 @@ public:
                 if (! ysfx_slider_exists (fx, (uint32_t) i)) continue;
                 auto param = std::make_unique<SliderParameter> (*this, fx, i);
                 params[(size_t) i] = param.get();
-                addHostedParameter (std::move (param));
+                addParameter (std::move (param));
                 syncFromSlider (i);
             }
         }
@@ -229,6 +228,7 @@ public:
     }
 
     ysfx_t* effect() const { return fx; }
+    AudioPluginInstance* holder = nullptr;   // what holds it for JUCE (OwnProcessor), set by makeJsfx
     const String& loadError() const { return error; }
     // Where it is, as REAPER's get_host_placement says (decision 0153): its track, from 0
     // (-1 the master), and its place in the track's chain. Set by the engine on each sync.
@@ -245,23 +245,21 @@ public:
     }
 
     //==========================================================================
-    const String getName() const override { return spec.name; }
-    void fillInPluginDescription (PluginDescription& d) const override
+    kf::String getName() const override { return spec.name; }
+    // A MIDI effect: nothing in or out; an instrument: stereo out; an effect: stereo in and out.
+    Layout layout() const override
     {
-        d.name = d.descriptiveName = spec.name;
-        d.pluginFormatName = "Kalibre";
-        d.manufacturerName = "Kalibre";
-        d.fileOrIdentifier = String ("jsfx:") + spec.id;
-        d.isInstrument = spec.role == DeviceRole::Instrument;
-        d.numInputChannels = getTotalNumInputChannels();
-        d.numOutputChannels = getTotalNumOutputChannels();
+        if (spec.role == DeviceRole::MidiFx) return { 0, 0 };
+        return { spec.role == DeviceRole::Instrument ? 0 : 2, 2 };
     }
-
-    bool isBusesLayoutSupported (const BusesLayout& l) const override
+    Description describe() const override
     {
-        if (spec.role == DeviceRole::MidiFx) return l.inputBuses.isEmpty() && l.outputBuses.isEmpty();
-        if (l.getMainOutputChannelSet() != AudioChannelSet::stereo()) return false;
-        return spec.role == DeviceRole::Instrument ? l.inputBuses.isEmpty() : l.getMainInputChannelSet() == AudioChannelSet::stereo();
+        Description d;
+        d.manufacturer = "Kalibre";
+        d.identifier = kf::String ("jsfx:") + spec.id;
+        d.instrument = spec.role == DeviceRole::Instrument;
+        d.descriptiveName = spec.name;
+        return d;
     }
 
     void prepareToPlay (double rate, int block) override
@@ -273,9 +271,7 @@ public:
         ysfx_init (fx);
         setLatencySamples ((int) std::lround (ysfx_get_pdc_delay (fx)));
     }
-    void releaseResources() override {}
-
-    void processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi) override
+    void processBlock (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi) override
     {
         ScopedNoDenormals noDenormals;
         const ScopedTryLock sl (lock);
@@ -285,15 +281,15 @@ public:
         if (auto* ph = getPlayHead())
             if (auto pos = ph->getPosition())
             {
-                const auto t = pos->getTimeInSamples();
-                if (pos->getIsRecording()) time.playback_state = ysfx_playback_recording;
-                else if (pos->getIsPlaying()) time.playback_state = ysfx_playback_playing;
+                const auto t = pos->samples;
+                if (pos->recording) time.playback_state = ysfx_playback_recording;
+                else if (pos->playing) time.playback_state = ysfx_playback_playing;
                 else time.playback_state = (t && *t == lastPosition) ? ysfx_playback_stopped : ysfx_playback_paused;
                 if (t) lastPosition = *t;
-                if (auto bpm = pos->getBpm()) time.tempo = *bpm;
-                if (auto s = pos->getTimeInSeconds()) time.time_position = *s;
-                if (auto q = pos->getPpqPosition()) time.beat_position = *q;
-                if (auto sig = pos->getTimeSignature()) { time.time_signature[0] = (uint32_t) sig->numerator; time.time_signature[1] = (uint32_t) sig->denominator; }
+                if (pos->bpm) time.tempo = *pos->bpm;
+                if (pos->seconds) time.time_position = *pos->seconds;
+                if (pos->ppq) time.beat_position = *pos->ppq;
+                if (pos->metre) { time.time_signature[0] = (uint32_t) pos->metre->numerator; time.time_signature[1] = (uint32_t) pos->metre->denominator; }
             }
         ysfx_set_time_info (fx, &time);
         for (const auto md : midi)
@@ -307,7 +303,7 @@ public:
         midi.clear();
         running = this;
         ysfx_process_float (fx, buffer.getArrayOfReadPointers(), buffer.getArrayOfWritePointers(),
-                            (uint32_t) getTotalNumInputChannels(), (uint32_t) getTotalNumOutputChannels(), (uint32_t) buffer.getNumSamples());
+                            (uint32_t) layout().inputs, (uint32_t) layout().outputs, (uint32_t) buffer.getNumSamples());
         running = nullptr;
         // What it sends goes on: Midi Evolver's notes to the instrument after it.
         ysfx_midi_event_t out;
@@ -320,18 +316,11 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
     bool isMidiEffect() const override { return spec.role == DeviceRole::MidiFx; }
-    AudioProcessorEditor* createEditor() override;
-    bool hasEditor() const override { return true; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const String&) override {}
 
     // Every slider and the JSFX's own @serialize data, as REAPER keeps them, and the window's size.
-    void getStateInformation (MemoryBlock& dest) override
+    std::vector<std::uint8_t> getState() const override
     {
-        if (error.isNotEmpty()) return;
+        if (error.isNotEmpty()) return {};
         ysfx_state_u state;
         {
             const ScopedLock sl (lock);
@@ -350,13 +339,14 @@ public:
             root.addChild (sliders, -1, nullptr);
             root.setProperty ("data", kf::base64::toBase64 (state->data, state->data_size), nullptr);
         }
-        keepState (dest, root.toBytes());
+        const auto bytes = root.toBytes();
+        return { bytes.begin(), bytes.end() };
     }
 
-    void setStateInformation (const void* data, int size) override
+    void setState (const std::uint8_t* data, std::size_t size) override
     {
         if (error.isNotEmpty()) return;
-        const auto root = kf::ValueTree::readFromData (data, sizeOf (size));
+        const auto root = kf::ValueTree::readFromData (data, size);
         if (! root.hasType ("jsfx") || (int) root.getProperty ("version") != 1) return;
         editorWidth = root.getProperty ("editorWidth", 0);
         editorHeight = root.getProperty ("editorHeight", 0);
@@ -378,27 +368,20 @@ public:
             for (auto& bits : hostChanged) bits.store (0);
         }
         for (int i = 0; i < ysfx_max_sliders; ++i) syncFromSlider (i);
-        updateHostDisplay (AudioProcessorListener::ChangeDetails().withProgramChanged (true));
+        tellStateChanged();
     }
 
 private:
     const JsfxSpec& spec;
     ysfx_t* fx = nullptr;
     String error;
-    CriticalSection lock;   // the effect: the audio thread against state calls
+    mutable CriticalSection lock;   // the effect: the audio thread against state calls
     std::array<SliderParameter*, ysfx_max_sliders> params {};
-    std::array<std::atomic<uint64_t>, ysfx_max_slider_groups> hostChanged {}, scriptChanged {};
+    mutable std::array<std::atomic<uint64_t>, ysfx_max_slider_groups> hostChanged {}, scriptChanged {};
     std::array<int, ysfx_max_sliders> drift {};
     int tick = 0;
     int64_t lastPosition = -1;
     ysfx_time_info_t time {};
-
-    static BusesProperties busesFor (DeviceRole role)
-    {
-        if (role == DeviceRole::MidiFx) return BusesProperties();
-        if (role == DeviceRole::Instrument) return BusesProperties().withOutput ("Output", AudioChannelSet::stereo(), true);
-        return BusesProperties().withInput ("Input", AudioChannelSet::stereo(), true).withOutput ("Output", AudioChannelSet::stereo(), true);
-    }
 
     static File jsfxFolder()
     {
@@ -434,7 +417,7 @@ private:
     }
 
     // The host's changes become slider changes (and run @slider). With the lock held.
-    void applyHostChanges()
+    void applyHostChanges() const
     {
         for (uint8_t g = 0; g < ysfx_max_slider_groups; ++g)
         {
@@ -519,7 +502,7 @@ public:
             if (param == nullptr || ! ysfx_slider_is_initially_visible (p.effect(), (uint32_t) i)) continue;
             auto* row = rows.add (new Row());
             row->param = param;
-            row->name.setText (param->getName (64), dontSendNotification);
+            row->name.setText (toJuce (param->getName (64)), dontSendNotification);
             row->name.setColour (theme::Label::textColourId, theme::textSecondary);
             row->name.setFont (theme::font (theme::smallPoints));
             row->name.setVisible (true);
@@ -527,7 +510,7 @@ public:
             if (! param->choices().isEmpty())
             {
                 row->list = std::make_unique<theme::ComboBox>();
-                row->list->setTitle (param->getName (64));
+                row->list->setTitle (toJuce (param->getName (64)));
                 for (int k = 0; k < param->choices().size(); ++k) row->list->addItem (param->choices()[k], k + 1);
                 row->list->onChange = [row]
                 {
@@ -544,7 +527,7 @@ public:
             {
                 row->knob = std::make_unique<theme::Slider> (theme::Slider::LinearHorizontal, theme::Slider::TextBoxRight);
                 auto* s = row->knob.get();
-                s->setTitle (param->getName (64));
+                s->setTitle (toJuce (param->getName (64)));
                 s->setRange (0.0, 1.0, 0.0);
                 s->setTextBoxStyle (theme::Slider::TextBoxRight, false, theme::px (64), theme::px (20));
                 s->textFromValueFunction = [row] (double v) { return kf::String (row->param->getText ((float) v, 0)); };
@@ -696,7 +679,8 @@ public:
         static_cast<FileDragAndDropTarget&> (*view).filesDropped ({ d.description.toString().fromFirstOccurrenceOf ("file:", false, false) }, p.x, p.y);
     }
 
-    explicit JsfxEditor (JsfxProcessor& p) : AudioProcessorEditor (p), proc (p)
+    // `held` is the JSFX as JUCE holds it (OwnProcessor), `p` the JSFX itself.
+    JsfxEditor (AudioProcessor& held, JsfxProcessor& p) : AudioProcessorEditor (held), proc (p)
     {
         const auto& s = p.specification();
         uint32_t dim[2] { (uint32_t) s.minWidth, (uint32_t) s.minHeight };
@@ -753,7 +737,8 @@ private:
     theme::Label message;
 };
 
-AudioProcessorEditor* JsfxProcessor::createEditor() { return new JsfxEditor (*this); }
+// Its panel, for every JSFX (OwnProcessor asks for it by kind).
+const bool jsfxPanel = (OwnProcessor::setPanel<JsfxProcessor> ([] (OwnProcessor& held, JsfxProcessor& p) -> AudioProcessorEditor* { return new JsfxEditor (held, p); }), true);
 
 JsfxExport exportHandler;
 
@@ -776,7 +761,7 @@ int exportBuffer (void* fx, const double* interleaved, long long frames, int cha
             const std::lock_guard<std::mutex> g (liveLock);
             if (std::find (live.begin(), live.end(), owner) == live.end()) return;   // gone since
         }
-        if (exportHandler) exportHandler (*owner, *buffer, rate);
+        if (exportHandler && owner->holder != nullptr) exportHandler (*owner->holder, *buffer, rate);
     });
     return 1;
 }
@@ -807,7 +792,7 @@ const bool placementHooked = (kalibre_get_host_placement = &placementOf, true);
 void setJsfxPlacement (AudioPluginInstance& p, int track, int chain)
 {
     ignoreUnused (placementHooked);
-    if (auto* j = dynamic_cast<JsfxProcessor*> (&p))
+    if (auto* j = kfOf<JsfxProcessor> (&p))
     {
         j->placeTrack = track;
         j->placeChain = chain;
@@ -816,13 +801,13 @@ void setJsfxPlacement (AudioPluginInstance& p, int track, int chain)
 
 String jsfxLoadError (AudioPluginInstance& p)
 {
-    auto* j = dynamic_cast<JsfxProcessor*> (&p);
+    auto* j = kfOf<JsfxProcessor> (&p);
     return j != nullptr ? j->loadError() : String();
 }
 
 int jsfxPlacement (AudioPluginInstance& p)
 {
-    auto* j = dynamic_cast<JsfxProcessor*> (&p);
+    auto* j = kfOf<JsfxProcessor> (&p);
     return j != nullptr ? j->placeTrack.load() : -100;
 }
 
@@ -843,7 +828,7 @@ double* jsfxGmem (const String& name, unsigned int index)
 
 bool jsfxSliderValue (AudioProcessorParameter& p, double& value, double& min, double& max)
 {
-    auto* s = dynamic_cast<SliderParameter*> (&p);
+    auto* s = dynamic_cast<SliderParameter*> (kfParameterOf (&p));
     if (! s) return false;
     value = s->sliderValue();
     min = s->toYsfx (0.0);
@@ -853,7 +838,7 @@ bool jsfxSliderValue (AudioProcessorParameter& p, double& value, double& min, do
 
 bool setJsfxSlider (AudioProcessorParameter& p, double value)
 {
-    auto* s = dynamic_cast<SliderParameter*> (&p);
+    auto* s = dynamic_cast<SliderParameter*> (kfParameterOf (&p));
     if (! s) return false;
     // Set as the plug-in's own value, not as a hand on a control: not "last touched".
     s->setValue ((float) s->fromYsfx (value));
@@ -862,7 +847,7 @@ bool setJsfxSlider (AudioProcessorParameter& p, double value)
 
 double jsfxVariable (AudioPluginInstance& p, const char* name)
 {
-    auto* j = dynamic_cast<JsfxProcessor*> (&p);
+    auto* j = kfOf<JsfxProcessor> (&p);
     if (! j || ! j->effect()) return 0.0;
     // A name the effect hasn't got is 0 (ysfx_read_var would read through nothing).
     const auto* v = ysfx_find_var (j->effect(), name);
@@ -871,13 +856,13 @@ double jsfxVariable (AudioPluginInstance& p, const char* name)
 
 double jsfxMemory (AudioPluginInstance& p, unsigned int address)
 {
-    auto* j = dynamic_cast<JsfxProcessor*> (&p);
+    auto* j = kfOf<JsfxProcessor> (&p);
     return j && j->effect() ? (double) ysfx_read_vmem_single (j->effect(), address) : 0.0;
 }
 
 String jsfxIdOf (AudioPluginInstance& p)
 {
-    if (auto* j = dynamic_cast<JsfxProcessor*> (&p)) return j->specification().id;
+    if (auto* j = kfOf<JsfxProcessor> (&p)) return j->specification().id;
     return {};
 }
 
@@ -886,7 +871,14 @@ std::unique_ptr<AudioPluginInstance> makeJsfx (const PluginRef& ref)
     const String id (ref.identifier);
     if (! id.startsWith ("jsfx:")) return nullptr;
     for (auto& s : jsfxDevices())
-        if (id.fromFirstOccurrenceOf (":", false, false) == s.id) return std::make_unique<JsfxProcessor> (s);
+        if (id.fromFirstOccurrenceOf (":", false, false) == s.id)
+        {
+            auto j = std::make_unique<JsfxProcessor> (s);
+            auto* raw = j.get();
+            auto held = std::make_unique<OwnProcessor> (std::move (j));
+            raw->holder = held.get();
+            return held;
+        }
     return nullptr;
 }
 

@@ -145,8 +145,9 @@ switch, as the window's and the audio files' do.
   to the last bit). Then Kalibre's own parameters (`kf::audio::Parameter`
   and its knob, switch, choice and whole number, JUCE's values and words
   on values made by chance), shown to JUCE by `OwnProcessor`'s stand-ins;
-  the tests' simple devices and the Note Splitter moved, with the play
-  head, the MIDI effect flag, descriptions and panels. Next:
+  the tests' simple devices, the Note Splitter and the 15 JSFX devices
+  moved, with the play head, the MIDI effect flag, descriptions, panels
+  and a settings-changed signal. Next:
   the built-in devices onto them one at a time, then the track's source
   (its automation reaches parameters through them), then the instruments,
   whose panels need Kalibre's own editors.

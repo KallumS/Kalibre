@@ -7,7 +7,7 @@ Kalibre's own instead of JUCE's `AudioProcessor`.
 **Status:** Kalibre's own, no JUCE (stage 6, decision 0199, layer 3). In use:
 every track's fader, every send's level, the metronome, an FX track's gate
 and blend, a switched-off plug-in's stand-in delay and the tests' simple
-devices and the Note Splitter are Kalibre's own processors, held for JUCE's graph by
+devices, the Note Splitter and every JSFX device are Kalibre's own processors, held for JUCE's graph by
 `kal::OwnProcessor` (a JUCE plug-in instance); the track's source and the
 built-in devices are still JUCE's, and move one at a time.
 **Code:** `Source/Framework/Processor.h`, `Source/Engine/OwnProcessor.h` ·
@@ -97,6 +97,13 @@ None yet: KalibreBench's graph measures once more devices have moved.
   the FX track's gate and blend and the switched-off plug-in's delay moved
   to it. Test first: "stage 6 (0199, layer 3): an FX track's gate and blend
   and a switched-off plug-in's delay are processors of Kalibre's own…".
+- 14 December 2026: `stateChanged` (`tellStateChanged`: its settings changed
+  at once, told to JUCE as a program change) and `Description::descriptiveName`.
+  Every JSFX device (the family's, 15) moved: its sliders parameters of
+  Kalibre's own (`SliderParameter`, a `kf::audio::Parameter` with ysfx's
+  curves and words), its panel given by kind, its state bytes Kalibre's.
+  Test first: "stage 6 (0199, layer 3): every JSFX device is a processor
+  of Kalibre's own…".
 - 14 December 2026: the play head (`kf::audio::PlayHead`, `Position`: playing,
   recording, looping, tempo, beat, time, metre, loop; JUCE's read only when
   a device asks), `isMidiEffect`, `describe` (maker, identifier, category,

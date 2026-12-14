@@ -96,5 +96,8 @@ None yet.
 
 ## History
 
+- 14 December 2026: the JSFX devices' sliders are parameters of Kalibre's
+  own (a `Parameter` of their own kind, ysfx's curves); shown to JUCE by
+  the same stand-ins.
 - 14 December 2026: made (stage 6, 0199 layer 3), with
   `Processor::addParameter` and `OwnProcessor`'s stand-ins. Tests first.
