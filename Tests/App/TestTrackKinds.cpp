@@ -1041,7 +1041,10 @@ TEST ("plug-in panels: Kalibre's own keep their width and take the zone's height
     OnScreen onScreen (rack);
     Id sampler = 0;
     c.apply ("Add", [&] (Project& p) { sampler = edit::addDevice (p, t, samplerRef(), DeviceRole::Instrument); });
+    // Its panel opens once the rack has a place on screen for it: about 90 ms in a
+    // Debug build on a busy Mac, so waited for (up to 3 s), not a fixed 50 ms.
     MessageManager::getInstance()->runDispatchLoopUntil (50);
+    for (int i = 0; i < 150 && rack->editorOf (sampler) == nullptr; ++i) MessageManager::getInstance()->runDispatchLoopUntil (20);
 
     auto* editor = rack->editorOf (sampler);
     CHECK (editor != nullptr);
