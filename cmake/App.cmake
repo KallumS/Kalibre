@@ -335,6 +335,9 @@ set(SCALEVIEW_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/ScaleView/Source/Pl
 # the one JUCE would have given it, on its files only.
 file(GLOB_RECURSE IVI_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/InstantVirtualInstrument/Source/*.cpp)
 target_sources(KalibreApp PRIVATE ${IVI_SOURCES} Source/Engine/InstantVirtualInstrument.cpp)
+# Kalibre's own copy of its engine (0199, layer 4), checked against the original.
+file(GLOB IVI_OWN_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/Source/Engine/Ivi/*.cpp)
+target_sources(KalibreApp PRIVATE ${IVI_OWN_SOURCES})
 set_source_files_properties(${IVI_SOURCES} Source/Engine/InstantVirtualInstrument.cpp PROPERTIES
     INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/InstantVirtualInstrument/Source
     COMPILE_DEFINITIONS "JucePlugin_Name=\"Instant Virtual Instrument\"")
@@ -442,6 +445,11 @@ if(KALIBRE_BUILD_TESTS)
     Tests/App/TestApartPlugins.cpp Tests/App/TestOwnHosting.cpp Tests/App/TestOwnDevices.cpp Tests/App/TestOwnDevicesLinux.cpp Tests/App/TestOwnDevicesWindows.cpp Tests/App/TestOwnMidi.cpp Tests/App/TestJuceGone.cpp Tests/App/TestText.cpp Tests/App/TestOwnFiles.cpp Tests/App/TestOwnThreads.cpp Tests/App/TestOwnXml.cpp Tests/App/TestOwnState.cpp
     Tests/App/TestOwnAudioFiles.cpp Tests/App/TestOwnDraw.cpp Tests/App/TestOwnUi.cpp Tests/App/TestOwnWindowLinux.cpp Tests/App/TestOwnWindowWin.cpp
     Tests/App/TestAra.cpp)
+    # Instant Virtual Instrument's original beside Kalibre's own copy (0199, layer 4).
+    target_sources(KalibreAppTests PRIVATE Tests/App/TestIvi.cpp)
+    set_source_files_properties(Tests/App/TestIvi.cpp PROPERTIES
+        INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/InstantVirtualInstrument/Source;${CMAKE_CURRENT_SOURCE_DIR}/Source/Engine"
+        COMPILE_DEFINITIONS "JucePlugin_Name=\"Instant Virtual Instrument\"")
     # ScaleView's original, to check Kalibre's own copy against (0199, layer 4).
     target_sources(KalibreAppTests PRIVATE ${SCALEVIEW_SOURCES})
     set_source_files_properties(${SCALEVIEW_SOURCES} Tests/App/TestFamilyDevices.cpp PROPERTIES
