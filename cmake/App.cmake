@@ -529,6 +529,7 @@ if(KALIBRE_BUILD_TESTS)
     if(APPLE)
         list(APPEND KALIBRE_TEST_PLUGIN_FORMATS AU)
     endif()
+    set(KALIBRE_ARA_TEST_PLUGIN_FORMATS ${KALIBRE_TEST_PLUGIN_FORMATS})   # no LV2: ARA's isn't
     if(NOT WIN32)   # Kalibre's own LV2 hosting held against JUCE's (0199 layer 4)
         list(APPEND KALIBRE_TEST_PLUGIN_FORMATS LV2)
     endif()
@@ -598,7 +599,7 @@ if(KALIBRE_BUILD_TESTS)
             COMPANY_WEBSITE "https://github.com/KallumS/Kalibre"
             PLUGIN_MANUFACTURER_CODE Klbr
             PLUGIN_CODE KAra
-            FORMATS ${KALIBRE_TEST_PLUGIN_FORMATS}
+            FORMATS ${KALIBRE_ARA_TEST_PLUGIN_FORMATS}
             IS_SYNTH FALSE
             NEEDS_MIDI_INPUT FALSE
             NEEDS_MIDI_OUTPUT FALSE
