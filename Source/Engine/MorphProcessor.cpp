@@ -263,10 +263,10 @@ namespace
 // amount (by key and velocity), its attack rising over a while; keys 64, 67
 // and 71 too loud or too quiet. CC7 is channel volume on the General MIDI
 // curve, 100 to begin with.
-class SloppyTest : public AudioPluginInstance
+// Kalibre's own processor (stage 6, 0199 layer 3), held by OwnProcessor.
+class SloppyTest : public kf::audio::Processor
 {
 public:
-    SloppyTest() : AudioPluginInstance (BusesProperties().withOutput ("Out", AudioChannelSet::stereo())) {}
     static double hash (int n)
     {
         uint32 x = (uint32) n ^ 0x9e3779b9u;
@@ -277,11 +277,11 @@ public:
     static double attackMs (int p) { return 12 + 30 * hash (p * 13 + 5); }
     static double gainDb (int p, int v) { return -34 + 0.25 * v - 0.08 * (p - 60) + (p == 64 ? 5.0 : p == 67 ? -4.0 : p == 71 ? 3.5 : 0.0); }
 
-    const String getName() const override { return "Sloppy Library Test"; }
-    void fillInPluginDescription (PluginDescription& d) const override { d.name = getName(); d.pluginFormatName = "Kalibre"; d.isInstrument = true; }
+    kf::String getName() const override { return "Sloppy Library Test"; }
+    Layout layout() const override { return { 0, 2 }; }
+    Description describe() const override { Description d; d.instrument = true; return d; }
     void prepareToPlay (double r, int) override { rate = r; for (auto& v : voices) v = {}; cc7 = 100; }
-    void releaseResources() override {}
-    void processBlock (AudioBuffer<float>& b, MidiBuffer& midi) override
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& midi) override
     {
         b.clear();
         auto it = midi.begin();
@@ -289,7 +289,7 @@ public:
         {
             for (; it != midi.end() && (*it).samplePosition <= i; ++it)
             {
-                const auto m = (*it).getMessage();
+                const MidiMessage m ((*it).data, (*it).numBytes, (double) (*it).samplePosition);
                 if (m.isNoteOn())
                 {
                     for (auto& v : voices)
@@ -330,15 +330,6 @@ public:
     double getTailLengthSeconds() const override { return 1; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
-    bool hasEditor() const override { return false; }
-    AudioProcessorEditor* createEditor() override { return nullptr; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const String&) override {}
-    void getStateInformation (MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
 
 private:
     struct Voice { bool on = false; int pitch = 0, vel = 0; int64 age = 0, off = -1; };
@@ -349,37 +340,27 @@ private:
 
 // For the tests: a free-running arpeggiator (decision 0064). Whatever comes
 // in is dropped; out comes a C5 every quarter of a second, a tenth long.
-class ArpTest : public AudioPluginInstance
+// Kalibre's own processor (stage 6, 0199 layer 3), held by OwnProcessor.
+class ArpTest : public kf::audio::Processor
 {
 public:
-    ArpTest() : AudioPluginInstance (BusesProperties()) {}
-    const String getName() const override { return "Arp Test"; }
-    void fillInPluginDescription (PluginDescription& d) const override { d.name = getName(); d.pluginFormatName = "Kalibre"; }
+    kf::String getName() const override { return "Arp Test"; }
     void prepareToPlay (double r, int) override { rate = r; at = 0; }
-    void releaseResources() override {}
-    void processBlock (AudioBuffer<float>& b, MidiBuffer& m) override
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override
     {
         m.clear();
         const auto every = (int64) (rate * 0.25), length = (int64) (rate * 0.1);
+        const std::uint8_t on[] { 0x90, 72, 100 }, off[] { 0x80, 72, 0 };
         for (int i = 0; i < b.getNumSamples(); ++i, ++at)
         {
-            if (at % every == 0) m.addEvent (MidiMessage::noteOn (1, 72, (uint8) 100), i);
-            if (at % every == length) m.addEvent (MidiMessage::noteOff (1, 72), i);
+            if (at % every == 0) m.addEvent (on, 3, i);
+            if (at % every == length) m.addEvent (off, 3, i);
         }
     }
     double getTailLengthSeconds() const override { return 0; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
     bool isMidiEffect() const override { return true; }
-    bool hasEditor() const override { return false; }
-    AudioProcessorEditor* createEditor() override { return nullptr; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const String&) override {}
-    void getStateInformation (MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
 
 private:
     double rate = 48000;
@@ -389,8 +370,8 @@ private:
 
 std::unique_ptr<AudioPluginInstance> makeBuiltIn (const PluginRef& ref, PluginManager& pm)
 {
-    if (ref.identifier == "test-arp") return std::make_unique<ArpTest>();
-    if (ref.identifier == "test-sloppy") return std::make_unique<SloppyTest>();
+    if (ref.identifier == "test-arp") return held (std::make_unique<ArpTest>());
+    if (ref.identifier == "test-sloppy") return held (std::make_unique<SloppyTest>());
     if (ref.identifier == "test-param-gain") return held (std::make_unique<ParamGainTest>());
     if (ref.identifier == "test-crash") return held (std::make_unique<CrashTest>());   // only ever apart (0192)
     if (ref.identifier == "note-splitter") return held (std::make_unique<NoteSplitterProcessor>());   // decision 0083

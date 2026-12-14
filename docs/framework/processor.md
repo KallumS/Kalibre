@@ -102,6 +102,10 @@ None yet: KalibreBench's graph measures once more devices have moved.
   the FX track's gate and blend and the switched-off plug-in's delay moved
   to it. Test first: "stage 6 (0199, layer 3): an FX track's gate and blend
   and a switched-off plug-in's delay are processors of Kalibre's own…".
+- 14 December 2026: the tests' arpeggiator (a MIDI effect) and sloppy
+  library moved; the multi-output and sidechain test devices wait for
+  layouts of more than one set of channels. Test first: "stage 6 (0199,
+  layer 3): the tests' arpeggiator and sloppy library…".
 - 14 December 2026: XY Morph moved; X and Y are parameters of Kalibre's
   own of their own kind (`MorphParameter`, 0 to 1 said as a percentage),
   and the notes played to it go on to its corners' plug-ins as JUCE's.

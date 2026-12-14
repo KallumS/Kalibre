@@ -1237,3 +1237,32 @@ TEST ("stage 6 (0199, layer 3): XY Morph is a processor of Kalibre's own, seen f
     if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("xy-morph.txt").replaceWithText (text);
     CHECK_EQ (fnv (text), (juce::uint64) 16833319288560209009ull);   // recorded from JUCE's
 }
+
+TEST ("stage 6 (0199, layer 3): the tests' arpeggiator and sloppy library are processors of Kalibre's own, as they were: a MIDI effect, and an instrument")
+{
+    using namespace kal;
+    PluginManager pm;
+    auto make = [&] (const char* id) { PluginRef r; r.format = "Kalibre"; r.identifier = id; return makeBuiltIn (r, pm); };
+    auto arp = make ("test-arp"), sloppy = make ("test-sloppy");
+    CHECK (arp != nullptr && sloppy != nullptr);
+    if (arp == nullptr || sloppy == nullptr) return;
+    CHECK (dynamic_cast<OwnProcessor*> (arp.get()) != nullptr);
+    CHECK (dynamic_cast<OwnProcessor*> (sloppy.get()) != nullptr);
+    CHECK_EQ (arp->getName(), juce::String ("Arp Test"));
+    CHECK (arp->isMidiEffect() && arp->acceptsMidi() && arp->producesMidi());
+    CHECK_EQ (sloppy->getName(), juce::String ("Sloppy Library Test"));
+    juce::PluginDescription d;
+    sloppy->fillInPluginDescription (d);
+    CHECK (d.isInstrument);
+    CHECK_EQ (sloppy->getTailLengthSeconds(), 1.0);
+    // The arpeggiator: a C5 every quarter second, a tenth long, whatever comes in.
+    arp->setPlayConfigDetails (0, 0, 48000, 12000);
+    arp->prepareToPlay (48000, 12000);
+    juce::AudioBuffer<float> none (0, 12000);
+    juce::MidiBuffer m;
+    m.addEvent (juce::MidiMessage::noteOn (1, 40, (juce::uint8) 90), 5);
+    arp->processBlock (none, m);
+    std::vector<std::pair<int, bool>> got;
+    for (const auto e : m) got.push_back ({ e.samplePosition, e.getMessage().isNoteOn() && e.getMessage().getNoteNumber() == 72 });
+    CHECK ((got == std::vector<std::pair<int, bool>> { { 0, true }, { 4800, false } }));
+}
