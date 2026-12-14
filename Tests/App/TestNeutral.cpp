@@ -818,12 +818,14 @@ TEST ("delay compensation: a send's lane after a 300-sample plug-in steps on the
 }
 
 #include "DrumPadsDevice.h"
+#include "OwnProcessor.h"
 
 TEST ("neutral: a Drum Pads pad at 0 dB in the centre, hit at full velocity, cancels against its sample; two pads at once are their sum rounded once (0128)")
 {
     PluginManager plugins;
-    DrumPadsProcessor d (plugins);
-    d.prepareToPlay (rate, 512);
+    OwnProcessor held (std::make_unique<DrumPadsProcessor> (plugins));   // as the engine holds it (stage 6)
+    auto& d = *kfOf<DrumPadsProcessor> (&held);
+    held.prepareToPlay (rate, 512);
     const auto a = make (Signal::Noise, 32, 11, 0.05), b = make (Signal::Sine, 24, 12, 0.05);
     auto k = d.kit();
     k.pads[36].sample = write (a, 32, "pad a").getFullPathName().toStdString();
@@ -832,14 +834,14 @@ TEST ("neutral: a Drum Pads pad at 0 dB in the centre, hit at full velocity, can
     AudioBuffer<float> out (2, 512);
     MidiBuffer m;
     m.addEvent (MidiMessage::noteOn (1, 36, (uint8) 127), 0);
-    d.processBlock (out, m);
+    held.processBlock (out, m);
     for (int ch = 0; ch < 2; ++ch)
         for (int i = 0; i < 512; ++i) CHECK_EQ (out.getSample (ch, i) - a.getSample (ch, i), 0.0f);
     d.reset();
     MidiBuffer both;
     both.addEvent (MidiMessage::noteOn (1, 36, (uint8) 127), 0);
     both.addEvent (MidiMessage::noteOn (1, 38, (uint8) 127), 0);
-    d.processBlock (out, both);
+    held.processBlock (out, both);
     for (int ch = 0; ch < 2; ++ch)
         for (int i = 0; i < 512; ++i)
             CHECK_EQ (out.getSample (ch, i), (float) ((double) a.getSample (ch, i) + (double) b.getSample (ch, i)));

@@ -4,6 +4,7 @@
 #include "BuiltinInstruments.h"
 #include "Controller.h"
 #include "DrumPadsDevice.h"
+#include "OwnProcessor.h"
 #include "Edit.h"
 #include "Engine.h"
 #include "PatternEditors.h"
@@ -37,8 +38,17 @@ File flat (const String& name, double seconds, float level)
 
 std::string path (const File& f) { return f.getFullPathName().toStdString(); }
 
+// Drum Pads as the engine holds them (OwnProcessor, stage 6): JUCE's calls go to
+// `held`, the pads' own to `d`.
+struct Pads
+{
+    explicit Pads (PluginManager& pm) : held (std::make_unique<DrumPadsProcessor> (pm)), d (*kfOf<DrumPadsProcessor> (&held)) {}
+    OwnProcessor held;
+    DrumPadsProcessor& d;
+};
+
 // One block of 512 with these notes on, at these samples.
-AudioBuffer<float> hit (DrumPadsProcessor& d, std::vector<std::pair<int, int>> notesAt, int velocity = 127)
+AudioBuffer<float> hit (AudioProcessor& d, std::vector<std::pair<int, int>> notesAt, int velocity = 127)
 {
     AudioBuffer<float> buf (2, 512);
     MidiBuffer m;
@@ -80,8 +90,10 @@ theme::HouseButton* buttonNamed (Component& in, const String& text)
 TEST ("drum pads: each of the 128 pads plays on its own note, as loud as the hit and its volume, panned (0128)")
 {
     PluginManager plugins;
-    DrumPadsProcessor d (plugins);
-    d.prepareToPlay (48000, 512);
+    Pads pads (plugins);
+    auto& d = pads.d;
+    auto& held = pads.held;
+    held.prepareToPlay (48000, 512);
     auto k = d.kit();
     k.pads[0].sample = path (flat ("low", 0.1, 0.5f));
     k.pads[36].sample = path (flat ("kick", 0.1, 0.5f));
@@ -91,61 +103,65 @@ TEST ("drum pads: each of the 128 pads plays on its own note, as loud as the hit
     d.setKit (k);
     CHECK (d.padSounds (0) && d.padSounds (36) && d.padSounds (127));
     CHECK (! d.padSounds (37));
-    auto buf = hit (d, { { 36, 100 } });
+    auto buf = hit (held, { { 36, 100 } });
     CHECK_EQ (buf.getSample (0, 99), 0.0f);
     const float want = 0.5f * Decibels::decibelsToGain (-6.0f) * MathConstants<float>::sqrt2;   // full left, constant power
     CHECK (std::abs (buf.getSample (0, 100) - want) < 1e-5f);
     CHECK (std::abs (buf.getSample (1, 100)) < 1e-7f);
     d.reset();
-    buf = hit (d, { { 127, 0 } }, 64);
+    buf = hit (held, { { 127, 0 } }, 64);
     CHECK (std::abs (buf.getSample (0, 0) - 0.25f * 64.0f / 127.0f) < 1e-6f);
     CHECK (std::abs (buf.getSample (1, 0) - 0.25f * 64.0f / 127.0f) < 1e-6f);
     d.reset();
-    buf = hit (d, { { 0, 0 } });
+    buf = hit (held, { { 0, 0 } });
     CHECK_EQ (buf.getSample (0, 0), 0.5f);
     // A note with no sound on its pad: nothing.
     d.reset();
-    buf = hit (d, { { 60, 0 } });
+    buf = hit (held, { { 60, 0 } });
     CHECK_EQ (buf.getMagnitude (0, 512), 0.0f);
 }
 
 TEST ("drum pads: a muted pad is silent; soloed pads are the only ones heard (0128)")
 {
     PluginManager plugins;
-    DrumPadsProcessor d (plugins);
-    d.prepareToPlay (48000, 512);
+    Pads pads (plugins);
+    auto& d = pads.d;
+    auto& held = pads.held;
+    held.prepareToPlay (48000, 512);
     auto k = d.kit();
     k.pads[36].sample = path (flat ("kick", 0.1, 0.5f));
     k.pads[38].sample = path (flat ("snare", 0.1, 0.25f));
     k.pads[38].mute = true;
     d.setKit (k);
-    auto buf = hit (d, { { 36, 0 }, { 38, 0 } });
+    auto buf = hit (held, { { 36, 0 }, { 38, 0 } });
     CHECK_EQ (buf.getSample (0, 10), 0.5f);          // the kick alone
     k.pads[38].mute = false;
     k.pads[38].solo = true;
     d.setKit (k);
     d.reset();
-    buf = hit (d, { { 36, 0 }, { 38, 0 } });
+    buf = hit (held, { { 36, 0 }, { 38, 0 } });
     CHECK_EQ (buf.getSample (0, 10), 0.25f);         // the snare alone
     k.pads[36].solo = true;
     d.setKit (k);
     d.reset();
-    buf = hit (d, { { 36, 0 }, { 38, 0 } });
+    buf = hit (held, { { 36, 0 }, { 38, 0 } });
     CHECK_EQ (buf.getSample (0, 10), 0.75f);         // both
 }
 
 TEST ("drum pads: a pad in a choke group stops the others in it, fading out in 2 ms; a pad outside it plays on (0128)")
 {
     PluginManager plugins;
-    DrumPadsProcessor d (plugins);
-    d.prepareToPlay (48000, 512);
+    Pads pads (plugins);
+    auto& d = pads.d;
+    auto& held = pads.held;
+    held.prepareToPlay (48000, 512);
     auto k = d.kit();
     CHECK (k.pads[42].choke > 0 && k.pads[42].choke == k.pads[46].choke);
     k.pads[46].sample = path (flat ("open hat", 1.0, 0.25f));
     k.pads[42].sample = path (flat ("closed hat", 0.001, 0.0f));   // silent: what's heard is the open hat
     k.pads[49].sample = path (flat ("crash", 1.0, 0.5f));
     d.setKit (k);
-    auto buf = hit (d, { { 46, 0 }, { 49, 0 }, { 42, 200 } });
+    auto buf = hit (held, { { 46, 0 }, { 49, 0 }, { 42, 200 } });
     CHECK_EQ (buf.getSample (0, 199), 0.75f);
     const float during = buf.getSample (0, 230) - 0.5f;               // fading
     CHECK (during > 0.0f && during < 0.25f);
@@ -157,15 +173,17 @@ TEST ("drum pads: a pad in a choke group stops the others in it, fading out in 2
     k.pads[46].choke = 0;
     d.setKit (k);
     d.reset();
-    buf = hit (d, { { 46, 0 }, { 42, 200 } });
+    buf = hit (held, { { 46, 0 }, { 42, 200 } });
     CHECK_EQ (buf.getSample (0, 400), 0.25f);
 }
 
 TEST ("drum pads: a pad can be a plug-in, sent its note on each hit; its settings are kept with the kit (0128)")
 {
     PluginManager plugins;
-    DrumPadsProcessor d (plugins);
-    d.prepareToPlay (48000, 512);
+    Pads pads (plugins);
+    auto& d = pads.d;
+    auto& held = pads.held;
+    held.prepareToPlay (48000, 512);
     auto k = d.kit();
     k.pads[39].plugin = synthRef();
     k.pads[39].sample = path (flat ("unused", 0.1, 0.5f));   // the plug-in wins
@@ -178,7 +196,7 @@ TEST ("drum pads: a pad can be a plug-in, sent its note on each hit; its setting
     float loudest = 0;
     for (int b = 0; b < 10; ++b)
     {
-        auto buf = hit (d, b == 0 ? std::vector<std::pair<int, int>> { { 39, 0 } } : std::vector<std::pair<int, int>> {}, 110);
+        auto buf = hit (held, b == 0 ? std::vector<std::pair<int, int>> { { 39, 0 } } : std::vector<std::pair<int, int>> {}, 110);
         loudest = jmax (loudest, buf.getMagnitude (0, 512));
     }
     CHECK (loudest > 0.01f);
@@ -188,14 +206,15 @@ TEST ("drum pads: a pad can be a plug-in, sent its note on each hit; its setting
     CHECK (d.padPlugin (39) == synth);   // the same instance kept
     d.reset();
     float muted = 0;
-    for (int b = 0; b < 10; ++b) muted = jmax (muted, hit (d, b == 0 ? std::vector<std::pair<int, int>> { { 39, 0 } } : std::vector<std::pair<int, int>> {}).getMagnitude (0, 512));
+    for (int b = 0; b < 10; ++b) muted = jmax (muted, hit (held, b == 0 ? std::vector<std::pair<int, int>> { { 39, 0 } } : std::vector<std::pair<int, int>> {}).getMagnitude (0, 512));
     CHECK_EQ (muted, 0.0f);
     // Saved and opened in another: the synth there, with its setting.
     MemoryBlock state;
-    d.getStateInformation (state);
-    DrumPadsProcessor again (plugins);
-    again.prepareToPlay (48000, 512);
-    again.setStateInformation (state.getData(), (int) state.getSize());
+    held.getStateInformation (state);
+    Pads later (plugins);
+    auto& again = later.d;
+    later.held.prepareToPlay (48000, 512);
+    later.held.setStateInformation (state.getData(), (int) state.getSize());
     CHECK (again.kit().pads[39].hasPlugin());
     CHECK (again.kit().pads[39].mute);
     CHECK (again.padPlugin (39) != nullptr);
@@ -215,7 +234,7 @@ TEST ("drum pads: an edit is one undo step; on its track the drum grid's rows ar
         const Id dev = edit::addDevice (c.project, t, drumPadsRef(), DeviceRole::Instrument);
         const Id clip = edit::addMidiClip (c.project, t, 0, PPQ * 4);
         c.refresh();
-        auto* d = dynamic_cast<DrumPadsProcessor*> (engine.instance (dev));
+        auto* d = kfOf<DrumPadsProcessor> (engine.instance (dev));
         CHECK (d != nullptr);
         if (! d) return;
         CHECK_EQ (c.deviceOf (d), dev);
@@ -262,10 +281,10 @@ TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; 
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Pads");
         const Id dev = edit::addDevice (c.project, t, drumPadsRef(), DeviceRole::Instrument);
         c.refresh();
-        auto* d = dynamic_cast<DrumPadsProcessor*> (engine.instance (dev));
+        auto* d = kfOf<DrumPadsProcessor> (engine.instance (dev));
         CHECK (d != nullptr);
         if (! d) return;
-        std::unique_ptr<AudioProcessorEditor> ed (d->createEditor());
+        std::unique_ptr<AudioProcessorEditor> ed (dynamic_cast<OwnProcessor&> (*engine.instance (dev)).createEditor());
         ed->setSize (1120, 300);
         auto tiles = tilesOf (*ed);
         CHECK_EQ (tiles.size(), (size_t) 16);
@@ -299,9 +318,10 @@ TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; 
         CHECK_EQ (c.history.size(), steps + 2);
         // The view isn't an undo step, but goes with the song.
         MemoryBlock state;
-        d->getStateInformation (state);
-        DrumPadsProcessor other (plugins);
-        other.setStateInformation (state.getData(), (int) state.getSize());
+        engine.instance (dev)->getStateInformation (state);
+        Pads others (plugins);
+        auto& other = others.d;
+        others.held.setStateInformation (state.getData(), (int) state.getSize());
         CHECK_EQ (other.kit().view, 112);
 
         // M and S on a tile: one undo step each.
@@ -314,7 +334,7 @@ TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; 
         CHECK_EQ (c.history.size(), steps + 3);
         auto* unsolo = buttonNamed (*ed, "Unsolo All");
         CHECK (unsolo != nullptr && ! unsolo->isEnabled());
-        d->editorBeingDeleted (ed.get());
+        engine.instance (dev)->editorBeingDeleted (ed.get());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -331,7 +351,7 @@ TEST ("drum pads: Random Samples gives each of the sixteen pads shown a drum of 
         const Id t = edit::addTrack (c.project, TrackKind::Track, "Pads");
         const Id dev = edit::addDevice (c.project, t, drumPadsRef(), DeviceRole::Instrument);
         c.refresh();
-        auto* d = dynamic_cast<DrumPadsProcessor*> (engine.instance (dev));
+        auto* d = kfOf<DrumPadsProcessor> (engine.instance (dev));
         CHECK (d != nullptr);
         if (! d) return;
         library::Index ix;
@@ -345,7 +365,7 @@ TEST ("drum pads: Random Samples gives each of the sixteen pads shown a drum of 
             ix.items[it.path] = it;
         }
         c.soundsIndex = [&ix] { return &ix; };
-        std::unique_ptr<AudioProcessorEditor> ed (d->createEditor());
+        std::unique_ptr<AudioProcessorEditor> ed (dynamic_cast<OwnProcessor&> (*engine.instance (dev)).createEditor());
         auto* fill = buttonNamed (*ed, "Random Samples");
         CHECK (fill != nullptr);
         if (! fill) return;
@@ -361,7 +381,7 @@ TEST ("drum pads: Random Samples gives each of the sixteen pads shown a drum of 
         for (auto& p : kit.pads) CHECK (! String (p.sample).contains ("Pad Long"));
         c.undo();
         CHECK (d->kit().pads[36].sample.empty());
-        d->editorBeingDeleted (ed.get());
+        engine.instance (dev)->editorBeingDeleted (ed.get());
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
@@ -383,8 +403,9 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
         c.refresh();
         // The window itself takes the drop, for the pad under the point: on the Mac it's all the panel can hand on to.
         {
-            DrumPadsProcessor d (plugins);
-            std::unique_ptr<AudioProcessorEditor> ed (d.createEditor());
+            OwnProcessor held (std::make_unique<DrumPadsProcessor> (plugins));   // as the engine holds it
+            auto& d = *kfOf<DrumPadsProcessor> (&held);
+            std::unique_ptr<AudioProcessorEditor> ed (held.createEditor());
             ed->setSize (1120, 300);
             auto* target = dynamic_cast<DragAndDropTarget*> (ed.get());
             CHECK (target != nullptr);
@@ -402,7 +423,7 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
                 target->itemDropped (nowhere);
                 CHECK_EQ (drumpads::sounding (d.kit()).size(), (size_t) 1);
             }
-            d.editorBeingDeleted (ed.get());
+            held.editorBeingDeleted (ed.get());
         }
         // In the rack: its panel hands the drop on.
         uikf::Carried<DeviceRack> rack (c);
@@ -412,7 +433,7 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
         Id dev = 0;
         c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, drumPadsRef(), DeviceRole::Instrument); });
         MessageManager::getInstance()->runDispatchLoopUntil (300);   // on the Mac its window waits until the panel is on the screen
-        auto* d = dynamic_cast<DrumPadsProcessor*> (engine.instance (dev));
+        auto* d = kfOf<DrumPadsProcessor> (engine.instance (dev));
         CHECK (d != nullptr);
         // On the Mac the window sits in a native view: it's found through the plug-in, and the
         // point through the clip that shows it, as the panel will turn it back.
@@ -427,7 +448,7 @@ TEST ("drum pads: a sound dragged from the browser onto its window in the rack p
             for (auto* ch : comp.getChildren()) walk (*ch);
         };
         walk (rack);
-        auto* ed = d != nullptr ? d->getActiveEditor() : nullptr;
+        auto* ed = d != nullptr ? engine.instance (dev)->getActiveEditor() : nullptr;
         CHECK (panel != nullptr);
         CHECK (clip != nullptr);
         CHECK (ed != nullptr);

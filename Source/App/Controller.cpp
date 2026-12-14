@@ -2367,7 +2367,7 @@ std::optional<drumkit::Kit> Controller::drumKitOn (Id track) const
         {
             if (auto* dm = kfOf<DrumMachine> (engine.instance (d.id))) return dm->kit();
             // Drum Pads (0128): its pads that have a sound, lowest first.
-            if (auto* dp = dynamic_cast<DrumPadsProcessor*> (engine.instance (d.id)))
+            if (auto* dp = kfOf<DrumPadsProcessor> (engine.instance (d.id)))
                 if (const auto pads = drumpads::sounding (dp->kit()); ! pads.empty()) return drumpads::asDrumKit (dp->kit(), pads);
         }
     return std::nullopt;

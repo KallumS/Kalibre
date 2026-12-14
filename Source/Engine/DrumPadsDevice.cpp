@@ -4,6 +4,7 @@
 #include "XmlElement.h"
 
 #include "DrumMachine.h"
+#include "OwnProcessor.h"
 #include "Editors.h"
 #include "PanLaw.h"
 #include "PluginManager.h"
@@ -29,9 +30,14 @@ std::function<void (DrumPadsProcessor&, const String&, std::function<void()>)> D
 std::function<const library::Index*()> DrumPadsProcessor::sounds;
 std::function<void (const String&, bool)> DrumPadsProcessor::say;
 
+AudioProcessorEditor* makeDrumPadsEditor (AudioProcessor&, DrumPadsProcessor&);   // DrumPadsEditor.cpp
+
 DrumPadsProcessor::DrumPadsProcessor (PluginManager& pm)
-    : AudioPluginInstance (BusesProperties().withOutput ("Output", AudioChannelSet::stereo(), true)), plugins (pm), current (drumpads::standard())
+    : plugins (pm), current (drumpads::standard())
 {
+    // Its panel, by kind (OwnProcessor asks for it), once.
+    static const bool panel = (OwnProcessor::setPanel<DrumPadsProcessor> ([] (OwnProcessor& held, DrumPadsProcessor& p) { return makeDrumPadsEditor (held, p); }), true);
+    (void) panel;
     for (auto& v : voices) v.midi.ensureSize (2048);
     for (auto& s : sum) s.assign (8192, 0.0);
     scratch.setSize (4, 8192);
@@ -43,16 +49,14 @@ DrumPadsProcessor::~DrumPadsProcessor()
     for (auto& p : instances) if (p) editors::close (p->getActiveEditor());
 }
 
-void DrumPadsProcessor::fillInPluginDescription (PluginDescription& d) const
+kf::audio::Processor::Description DrumPadsProcessor::describe() const
 {
-    d.name = getName();
+    Description d;
     d.descriptiveName = "Drum Pads: 128 pads of samples and plug-ins";
-    d.pluginFormatName = "Kalibre";
-    d.manufacturerName = "Kalibre";
-    d.fileOrIdentifier = "drum-pads";
-    d.isInstrument = true;
-    d.numInputChannels = 0;
-    d.numOutputChannels = 2;
+    d.manufacturer = "Kalibre";
+    d.identifier = "drum-pads";
+    d.instrument = true;
+    return d;
 }
 
 void DrumPadsProcessor::perform (const String& label, std::function<void()> change)
@@ -154,7 +158,7 @@ void DrumPadsProcessor::setKit (drumpads::Kit k, StringArray* problems)
         it = used ? std::next (it) : sampleCache.erase (it);
     }
     post();
-    updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+    tellStateChanged (Changed::settings);
     if (onKitChanged) onKitChanged();
 }
 
@@ -269,7 +273,7 @@ void DrumPadsProcessor::choke (const Data& d, int pad, int at)
     }
 }
 
-void DrumPadsProcessor::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
+void DrumPadsProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
     ScopedNoDenormals noDenormals;
     const int n = jmin (audio.getNumSamples(), (int) sum[0].size());
@@ -296,7 +300,7 @@ void DrumPadsProcessor::processBlock (AudioBuffer<float>& audio, MidiBuffer& mid
     // Notes played to it: the pad of each note.
     for (const auto m : midi)
     {
-        const auto msg = m.getMessage();
+        const MidiMessage msg (m.data, m.numBytes, (double) m.samplePosition);
         const int at = jlimit (0, n - 1, m.samplePosition);
         if (msg.isNoteOn()) addTrigger ({ at, msg.getNoteNumber(), msg.getVelocity(), -1, false });
         else if (msg.isNoteOff()) addTrigger ({ at, msg.getNoteNumber(), 0, 0, true });
@@ -384,7 +388,7 @@ void DrumPadsProcessor::processBlock (AudioBuffer<float>& audio, MidiBuffer& mid
 }
 
 //==============================================================================
-void DrumPadsProcessor::getStateInformation (MemoryBlock& out)
+std::vector<std::uint8_t> DrumPadsProcessor::getState() const
 {
     auto k = current;
     for (int i = 0; i < pads; ++i)
@@ -395,12 +399,12 @@ void DrumPadsProcessor::getStateInformation (MemoryBlock& out)
             k.pads[(size_t) i].pluginState = kf::base64::blockToText (m.getData(), m.getSize()).toStdString();
         }
     const auto text = drumpads::toJson (k);
-    out.replaceAll (text.data(), text.size());
+    return { text.begin(), text.end() };
 }
 
-void DrumPadsProcessor::setStateInformation (const void* bytes, int size)
+void DrumPadsProcessor::setState (const std::uint8_t* bytes, std::size_t size)
 {
-    auto k = drumpads::fromJson (std::string (static_cast<const char*> (bytes), (size_t) jmax (0, size)));
+    auto k = drumpads::fromJson (std::string (reinterpret_cast<const char*> (bytes), size));
     if (! k) return;
     StringArray problems;
     setKit (*k, &problems);

@@ -208,7 +208,7 @@ TEST ("state (0194, layer 6): the drum machine and drum pads keep the plug-ins i
         if (dev == nullptr) continue;
         moveSettings (*dev, rng);
         if (auto* d = kfOf<DrumMachine> (dev.get())) { auto k = d->kit(); k.pads[0].plugin = synthRef(); d->setKit (k); }
-        if (auto* d = dynamic_cast<DrumPadsProcessor*> (dev.get())) { auto k = d->kit(); k.pads[0].plugin = synthRef(); d->setKit (k); }
+        if (auto* d = kfOf<DrumPadsProcessor> (dev.get())) { auto k = d->kit(); k.pads[0].plugin = synthRef(); d->setKit (k); }
         const auto state = stateOf (*dev);
         const auto text = bytesOf (state);
         // Each "pluginState" is JUCE's text for a block: read and written again by JUCE, the same.
@@ -229,7 +229,7 @@ TEST ("state (0194, layer 6): the drum machine and drum pads keep the plug-ins i
         auto fresh = makeBuiltIn (ref, plugins);
         fresh->setStateInformation (state.getData(), (int) state.getSize());
         if (auto* d = kfOf<DrumMachine> (fresh.get())) CHECK (d->padPlugin (0) != nullptr);
-        if (auto* d = dynamic_cast<DrumPadsProcessor*> (fresh.get())) CHECK (d->kit().pads[0].hasPlugin());
+        if (auto* d = kfOf<DrumPadsProcessor> (fresh.get())) CHECK (d->kit().pads[0].hasPlugin());
     }
 }
 

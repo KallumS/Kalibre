@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include "Processor.h"
 #include "DrumPads.h"
 #include "Swap.h"
 
@@ -38,7 +39,9 @@ class PluginManager;
 
 PluginRef drumPadsRef();
 
-class DrumPadsProcessor : public juce::AudioPluginInstance
+// Kalibre's own processor (stage 6, 0199 layer 3), held as a JUCE plug-in by
+// OwnProcessor; its pads' plug-ins are JUCE's still (layer 4).
+class DrumPadsProcessor : public kf::audio::Processor
 {
 public:
     explicit DrumPadsProcessor (PluginManager&);
@@ -69,24 +72,18 @@ public:
     void perform (const juce::String& label, std::function<void()> change);
 
     //==========================================================================
-    const juce::String getName() const override { return "Drum Pads"; }
-    void fillInPluginDescription (juce::PluginDescription&) const override;
+    kf::String getName() const override { return "Drum Pads"; }
+    Layout layout() const override { return { 0, 2 }; }
+    Description describe() const override;
     void prepareToPlay (double, int) override;
     void releaseResources() override;
     void reset() override;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     double getTailLengthSeconds() const override { return 2.0; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
-    bool hasEditor() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override;
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override;
-    void setStateInformation (const void*, int) override;
+    std::vector<std::uint8_t> getState() const override;
+    void setState (const std::uint8_t*, std::size_t) override;
 
 private:
     using Sample = std::shared_ptr<const juce::AudioBuffer<float>>;

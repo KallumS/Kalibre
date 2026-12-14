@@ -1011,3 +1011,43 @@ TEST ("stage 6 (0199, layer 3): Kalibre Drums is a processor of Kalibre's own, k
     CHECK (hears.settings > 0);
     p->removeListener (&hears);
 }
+
+#include "DrumPadsDevice.h"
+
+TEST ("stage 6 (0199, layer 3): Drum Pads is a processor of Kalibre's own, known to the plug-in list as before; a kit changed tells the engine its settings changed")
+{
+    using namespace kal;
+    PluginManager plugins;
+    auto p = makeBuiltIn (drumPadsRef(), plugins);
+    CHECK (p != nullptr);
+    if (p == nullptr) return;
+    auto* pads = kfOf<DrumPadsProcessor> (p.get());
+    CHECK (pads != nullptr);
+    if (pads == nullptr) return;
+    juce::PluginDescription d;
+    p->fillInPluginDescription (d);
+    CHECK_EQ (d.name, juce::String ("Drum Pads"));
+    CHECK_EQ (d.descriptiveName, juce::String ("Drum Pads: 128 pads of samples and plug-ins"));
+    CHECK_EQ (d.pluginFormatName, juce::String ("Kalibre"));
+    CHECK_EQ (d.manufacturerName, juce::String ("Kalibre"));
+    CHECK_EQ (d.fileOrIdentifier, juce::String ("drum-pads"));
+    CHECK (d.isInstrument);
+    CHECK_EQ (d.numInputChannels, 0);
+    CHECK_EQ (d.numOutputChannels, 2);
+    CHECK (p->acceptsMidi());
+    CHECK (! p->producesMidi());
+    CHECK_EQ (p->getTailLengthSeconds(), 2.0);
+    CHECK (p->hasEditor());
+    struct Hears : juce::AudioProcessorListener
+    {
+        int settings = 0;
+        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& c) override { if (c.nonParameterStateChanged) ++settings; }
+    } hears;
+    p->addListener (&hears);
+    auto k = pads->kit();
+    k.pads[0].volumeDb = -3.0;
+    pads->setKit (k);
+    CHECK (hears.settings > 0);
+    p->removeListener (&hears);
+}

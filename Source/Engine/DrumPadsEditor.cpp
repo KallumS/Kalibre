@@ -99,7 +99,8 @@ public:
 class DrumPadsEditor : public AudioProcessorEditor, public DragAndDropTarget, private Timer
 {
 public:
-    explicit DrumPadsEditor (DrumPadsProcessor& p) : AudioProcessorEditor (p), proc (p), overview (*this)
+    // `held` is the pads as JUCE holds them (OwnProcessor), `p` the pads themselves.
+    DrumPadsEditor (AudioProcessor& held, DrumPadsProcessor& p) : AudioProcessorEditor (held), proc (p), overview (*this)
     {
         addAndMakeVisible (overview);
         for (int s = 0; s < drumpads::shown; ++s) addAndMakeVisible (tiles.add (new uikf::Carried<Tile> (*this, s)));
@@ -690,6 +691,7 @@ void Overview::moveTo (float y)
 void Overview::mouseWheel (const kf::ui::Mouse&, const kf::ui::Wheel& w) { ed.scroll (w.deltaY); }
 } // namespace
 
-AudioProcessorEditor* DrumPadsProcessor::createEditor() { return new DrumPadsEditor (*this); }
+// Its panel, given to OwnProcessor by Drum Pads (so this file is always linked in).
+AudioProcessorEditor* makeDrumPadsEditor (AudioProcessor& held, DrumPadsProcessor& p) { return new DrumPadsEditor (held, p); }
 
 } // namespace kal
