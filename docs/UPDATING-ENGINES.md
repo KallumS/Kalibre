@@ -61,12 +61,20 @@ engine (`Engines/midi-suggester/`, kind `lua-engine`, decision 0100) is run by
 `Core/Ideas` for the top bar's Random: after updating it, run the core tests
 (`ideas: Midi Suggester's engine...` and `random song: ...`).
 
-**JUCE plug-ins** (Instant Virtual Instrument, ScaleView). Their source is
-compiled into Kalibre. Instant Virtual Instrument's whole `Source` folder is
-synced and picked up by the build; ScaleView's files are listed in
-`cmake/App.cmake`, so a new one is added there. ScaleView's `ScaleModel.h` is
-also Kalibre's own chord reader (`Source/Core/ScaleModel.h`): both copies move
-together, or the two halves of the app read chords differently.
+**JUCE plug-ins** (Instant Virtual Instrument, ScaleView). Instant Virtual
+Instrument's source is compiled into Kalibre: its whole `Source` folder is
+synced and picked up by the build.
+
+**ScaleView** is Kalibre's own copy since stage 6 (0199, layer 4), as JUCE
+goes: `Source/Engine/ScaleViewDevice.cpp` (its processor) and
+`ScaleViewPanel.cpp` (its window). The tool still syncs the original into
+`ThirdParty/ScaleView`, which only the tests build, to check the copy
+against (`Tests/App/TestFamilyDevices.cpp`, "stage 6 (0199, layer 4):
+ScaleView…"). When the original changes, make the same change in the copy
+until those tests pass; a change they don't cover gets a test there first.
+Its `ScaleModel.h` is also Kalibre's own chord reader
+(`Source/Core/ScaleModel.h`), used by the copy: both copies move together,
+or the two halves of the app read chords differently.
 
 **Trombolese** is the exception: Kalibre runs a C++ translation of its Python
 model (`Source/Core/Trombolese.cpp`), checked against the Python's own renders

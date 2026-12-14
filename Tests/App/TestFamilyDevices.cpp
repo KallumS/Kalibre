@@ -279,7 +279,9 @@ TEST ("family devices: Good Idea's own engine makes an idea; it auditions, plays
 
 #include "Editors.h"
 #include "HostedProcessor.h"
-#include "PluginProcessor.h"   // ScaleView's own (ThirdParty/ScaleView/Source)
+#include "OwnProcessor.h"
+#include "PluginProcessor.h"   // ScaleView's own (ThirdParty/ScaleView/Source), to compare with
+#include "ScaleViewDevice.h"
 
 namespace
 {
@@ -318,8 +320,7 @@ TEST ("family devices: ScaleView names the chord played through it, and leaves t
     int passed = 0;
     for (const auto meta : m) passed += meta.getMessage().isNoteOn() ? 1 : 0;
     CHECK_EQ (passed, 4);   // the notes go on to the instrument
-    auto* hosted = dynamic_cast<HostedProcessor*> (sv.get());
-    auto* view = hosted ? dynamic_cast<ScaleViewProcessor*> (&hosted->inner()) : nullptr;
+    auto* view = kfOf<ScaleViewDevice> (sv.get());   // Kalibre's own copy (0199, layer 4)
     CHECK (view != nullptr);
     if (view) CHECK_EQ (view->getHeldNotes(), (std::vector<int> { 60, 63, 67, 70 }));
     {
@@ -359,12 +360,346 @@ TEST ("family devices: ScaleView added to a song starts on the song's scale, not
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Chords");
     const Id dev = edit::addDevice (c.project, t, scaleViewRef(), DeviceRole::MidiFx);
     c.refresh();
-    auto* hosted = dynamic_cast<HostedProcessor*> (engine.instance (dev));
-    auto* view = hosted ? dynamic_cast<ScaleViewProcessor*> (&hosted->inner()) : nullptr;
+    auto* view = kfOf<ScaleViewDevice> (engine.instance (dev));   // Kalibre's own copy (0199, layer 4)
     CHECK (view != nullptr);
     if (! view) return;
     CHECK_EQ (view->getRootIndex(), 13);
     CHECK_EQ (view->getScaleIndex(), 1);
+}
+
+#include "PluginEditor.h"   // ScaleView's own window (ThirdParty/ScaleView/Source), to compare with
+#include "ScaleViewPanel.h"
+
+namespace
+{
+// ScaleView as it was built in until 0199's layer 4: the family's JUCE plug-in, compiled in.
+std::unique_ptr<HostedProcessor> originalScaleView()
+{
+    PluginDescription d;
+    d.name = d.descriptiveName = "ScaleView";
+    d.pluginFormatName = "Kalibre";
+    d.manufacturerName = "Kalibre";
+    d.fileOrIdentifier = "scaleview";
+    d.isInstrument = false;
+    d.numInputChannels = d.numOutputChannels = 2;
+    auto p = std::make_unique<HostedProcessor> (std::make_unique<ScaleViewProcessor>(), d);
+    p->passMidiOn = true;
+    return p;
+}
+
+String savedBy (AudioProcessor& p)
+{
+    MemoryBlock m;
+    p.getStateInformation (m);
+    return m.toBase64Encoding();
+}
+
+void sameKey (const scaleview::Key& a, const scaleview::Key& b)
+{
+    CHECK_EQ (a.label, b.label);
+    CHECK ((a.lit == b.lit));
+    CHECK ((a.names == b.names));
+}
+} // namespace
+
+TEST ("stage 6 (0199, layer 4): ScaleView is a processor of Kalibre's own, as the original was seen from outside: described, sound and MIDI passed through, the held keys read, its settings saved and read back as the original's, on choices made by chance")
+{
+    auto made = makeScaleView();
+    CHECK (kfOf<ScaleViewDevice> (made.get()) != nullptr);
+
+    auto was = originalScaleView();
+    auto& w = static_cast<ScaleViewProcessor&> (was->inner());
+    OwnProcessor own (std::make_unique<ScaleViewDevice>());
+    auto& o = *kfOf<ScaleViewDevice> (&own);
+
+    // Described as the plug-in list knew it.
+    PluginDescription dw, dn;
+    was->fillInPluginDescription (dw);
+    own.fillInPluginDescription (dn);
+    CHECK_EQ (dn.createIdentifierString(), dw.createIdentifierString());
+    CHECK_EQ (dn.name, dw.name);
+    CHECK_EQ (dn.descriptiveName, dw.descriptiveName);
+    CHECK_EQ (dn.pluginFormatName, dw.pluginFormatName);
+    CHECK_EQ (dn.manufacturerName, dw.manufacturerName);
+    CHECK_EQ (dn.category, dw.category);
+    CHECK_EQ (dn.isInstrument, dw.isInstrument);
+    CHECK_EQ (dn.numInputChannels, dw.numInputChannels);
+    CHECK_EQ (dn.numOutputChannels, dw.numOutputChannels);
+    CHECK_EQ (own.getName(), was->getName());
+    CHECK_EQ (own.acceptsMidi(), was->acceptsMidi());
+    CHECK_EQ (own.producesMidi(), was->producesMidi());
+    CHECK_EQ (own.isMidiEffect(), was->isMidiEffect());
+    CHECK_EQ (own.getTailLengthSeconds(), was->getTailLengthSeconds());
+    CHECK_EQ (own.hasEditor(), was->hasEditor());
+    CHECK_EQ (own.getNumPrograms(), was->getNumPrograms());
+    CHECK_EQ (own.getProgramName (0), was->getProgramName (0));
+    CHECK_EQ (own.getTotalNumInputChannels(), was->getTotalNumInputChannels());
+    CHECK_EQ (own.getTotalNumOutputChannels(), was->getTotalNumOutputChannels());
+    CHECK_EQ (own.getParameters().size(), was->getParameters().size());
+    CHECK_EQ (savedBy (own), savedBy (*was));
+
+    // Choices made by chance, the same on both: the same settings saved, to the byte,
+    // and each one's read back by the other.
+    Random r (199004);
+    const int roots = (int) scaleview::roots.size(), scales = (int) scaleview::scales.size();
+    for (int round = 0; round < 400; ++round)
+    {
+        switch (r.nextInt (6))
+        {
+            case 0: { const int root = r.nextInt (roots + 1) - 1, scale = r.nextInt (scales + 1) - 1; w.setScale (root, scale); o.setScale (root, scale); break; }
+            case 1: { const int h = r.nextInt ((int) scaleview::highlights.size()); w.setHighlightIndex (h); o.setHighlightIndex (h); break; }
+            case 2: { const bool b = r.nextBool(); w.setShowNoteNames (b); o.setShowNoteNames (b); break; }
+            case 3: { const bool b = r.nextBool(); w.setSimpleNames (b); o.setSimpleNames (b); break; }
+            case 4: { const int x = 200 + r.nextInt (1400), y = 100 + r.nextInt (700); w.setEditorSize (x, y); o.setEditorSize (x, y); break; }
+            default:
+            {
+                // Each reads the other's (the same bytes, as checked below), as a song saved and opened.
+                MemoryBlock mw, mo;
+                was->getStateInformation (mw);
+                own.getStateInformation (mo);
+                if (r.nextBool()) std::swap (mw, mo);
+                own.setStateInformation (mw.getData(), (int) mw.getSize());
+                was->setStateInformation (mo.getData(), (int) mo.getSize());
+                break;
+            }
+        }
+        CHECK_EQ (savedBy (own), savedBy (*was));
+        CHECK_EQ (o.getRootIndex(), w.getRootIndex());
+        CHECK_EQ (o.getScaleIndex(), w.getScaleIndex());
+        CHECK_EQ (o.getHighlightIndex(), w.getHighlightIndex());
+        CHECK_EQ (o.getShowNoteNames(), w.getShowNoteNames());
+        CHECK_EQ (o.getSimpleNames(), w.getSimpleNames());
+        CHECK_EQ (o.getEditorSize().first, w.getEditorSize().x);
+        CHECK_EQ (o.getEditorSize().second, w.getEditorSize().y);
+        sameKey (o.getKey(), w.getKey());
+    }
+    // A random scale is never the one showing.
+    for (int i = 0; i < 50; ++i)
+    {
+        const int root = o.getRootIndex(), scale = o.getScaleIndex();
+        o.setRandomScale();
+        CHECK (o.getRootIndex() >= 0 && o.getScaleIndex() >= 0);
+        CHECK (! (o.getRootIndex() == root && o.getScaleIndex() == scale));
+    }
+
+    // Settings written by hand: missing, unknown, yes and no written other ways, half a
+    // scale, another device's, not XML at all.
+    for (const char* xml : { "<ScaleViewState/>",
+                             "<ScaleViewState root=\"D\" scale=\"Dorian\" highlight=\"Nowhere\" simpleNames=\"true\" showNoteNames=\"no\" editorWidth=\"wide\"/>",
+                             "<ScaleViewState root=\"E\" scale=\"\" simpleNames=\"yes\" showNoteNames=\"0\" editorHeight=\"321\"/>",
+                             "<ScaleViewState root=\"F#\" scale=\"Major\" simpleNames=\" TRUE \" showNoteNames=\"2\"/>",
+                             "<SomethingElse root=\"C\" scale=\"Major\"/>" })
+    {
+        w.setScale (1, 1); o.setScale (1, 1);
+        MemoryBlock m;
+        AudioProcessor::copyXmlToBinary (*parseXML (String (xml)), m);
+        was->setStateInformation (m.getData(), (int) m.getSize());
+        own.setStateInformation (m.getData(), (int) m.getSize());
+        CHECK_EQ (savedBy (own), savedBy (*was));
+        sameKey (o.getKey(), w.getKey());
+    }
+    {
+        const char junk[] = "not settings at all";
+        was->setStateInformation (junk, (int) sizeof (junk));
+        own.setStateInformation (junk, (int) sizeof (junk));
+        CHECK_EQ (savedBy (own), savedBy (*was));
+    }
+
+    // Blocks of sound and MIDI by chance: both left exactly as they came, the same keys held.
+    was->prepareToPlay (48000, 256);
+    own.prepareToPlay (48000, 256);
+    for (int block = 0; block < 300; ++block)
+    {
+        AudioBuffer<float> in (2, 256);
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < 256; ++i) in.setSample (ch, i, r.nextFloat() * 2.0f - 1.0f);
+        MidiBuffer midi;
+        for (int k = r.nextInt (6); k > 0; --k)
+        {
+            const int at = r.nextInt (256), ch = 1 + r.nextInt (16), note = r.nextInt (128);
+            switch (r.nextInt (8))
+            {
+                case 0: case 1: case 2: midi.addEvent (MidiMessage::noteOn (ch, note, (uint8) r.nextInt (128)), at); break;   // 0 is a note off
+                case 3: case 4: midi.addEvent (MidiMessage::noteOff (ch, note, (uint8) r.nextInt (128)), at); break;
+                case 5: midi.addEvent (r.nextBool() ? MidiMessage::allNotesOff (ch) : MidiMessage::allSoundOff (ch), at); break;
+                case 6: midi.addEvent (MidiMessage::controllerEvent (ch, r.nextInt (128), r.nextInt (128)), at); break;
+                default: midi.addEvent (MidiMessage::pitchWheel (ch, r.nextInt (16384)), at); break;
+            }
+        }
+        AudioBuffer<float> bw (in), bo (in);
+        MidiBuffer mw (midi), mo (midi);
+        was->processBlock (bw, mw);
+        own.processBlock (bo, mo);
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < 256; ++i)
+            {
+                CHECK_EQ (bo.getSample (ch, i), in.getSample (ch, i));
+                CHECK_EQ (bw.getSample (ch, i), in.getSample (ch, i));
+            }
+        auto bytesOf = [] (const MidiBuffer& m) { std::vector<uint8> b; for (const auto e : m) { b.push_back ((uint8) e.samplePosition); b.insert (b.end(), e.data, e.data + e.numBytes); } return b; };
+        CHECK ((bytesOf (mo) == bytesOf (midi)));
+        CHECK ((bytesOf (mw) == bytesOf (midi)));
+        CHECK ((o.getHeldNotes() == w.getHeldNotes()));
+        CHECK ((o.getHeldMask().first == w.getHeldMask().first && o.getHeldMask().second == w.getHeldMask().second));
+    }
+    // Getting ready to play again lets go of what was held.
+    was->prepareToPlay (48000, 256);
+    own.prepareToPlay (48000, 256);
+    CHECK (o.getHeldNotes().empty());
+}
+
+TEST ("stage 6 (0199, layer 4): ScaleView's window is a view of Kalibre's own, drawn as the original's: each scale, its names shown, hidden or simplified, each highlight, held keys, sizes; its keys open the same menus, and a screen reader hears the same")
+{
+    // Kalibre's look, as the app has it: its words are laid out by JUCE's shaper.
+    theme::LookAndFeel look;
+    LookAndFeel::setDefaultLookAndFeel (&look);
+    struct Unset { ~Unset() { LookAndFeel::setDefaultLookAndFeel (nullptr); } } unset;
+    struct Case { int root, scale, highlight; bool names, simple; std::vector<int> held; int width, height; };
+    std::vector<Case> cases { { -1, -1, 0, true, false, {}, 400, 200 },
+                              { 0, 0, 0, true, false, {}, 400, 200 },
+                              { 0, 0, 0, true, false, { 60, 64, 67 }, 400, 200 },
+                              { 3, 1, 2, false, false, { 61 }, 600, 300 },
+                              { 5, 2, 1, true, true, { 62, 65, 69, 72 }, 200, 100 },
+                              { 7, 3, 3, true, false, {}, 1200, 600 },
+                              { 2, 4, 0, true, false, { 50, 57 }, 500, 200 },
+                              { 9, 1, 4, true, true, {}, 300, 300 } };
+    Random r (1994);
+    for (int i = 0; i < 16; ++i)
+    {
+        Case c { r.nextInt ((int) scaleview::roots.size()), r.nextInt ((int) scaleview::scales.size()),
+                 r.nextInt ((int) scaleview::highlights.size()), r.nextBool(), r.nextBool(), {}, 200 + r.nextInt (900), 100 + r.nextInt (450) };
+        for (int k = r.nextInt (5); k > 0; --k) c.held.push_back (36 + r.nextInt (48));
+        cases.push_back (c);
+    }
+    for (const auto& c : cases)
+    {
+        auto was = originalScaleView();
+        auto& w = static_cast<ScaleViewProcessor&> (was->inner());
+        OwnProcessor own (std::make_unique<ScaleViewDevice>());
+        auto& o = *kfOf<ScaleViewDevice> (&own);
+        for (auto* p : { static_cast<AudioProcessor*> (was.get()), static_cast<AudioProcessor*> (&own) })
+        {
+            p->prepareToPlay (48000, 64);
+            AudioBuffer<float> b (2, 64);
+            b.clear();
+            MidiBuffer m;
+            for (int k : c.held) m.addEvent (MidiMessage::noteOn (1, k, (uint8) 100), 0);
+            p->processBlock (b, m);
+        }
+        w.setScale (c.root, c.scale); o.setScale (c.root, c.scale);
+        w.setHighlightIndex (c.highlight); o.setHighlightIndex (c.highlight);
+        w.setShowNoteNames (c.names); o.setShowNoteNames (c.names);
+        w.setSimpleNames (c.simple); o.setSimpleNames (c.simple);
+
+        ScaleViewEditor original (w);
+        original.setSize (c.width, c.height);
+        // Its resize corner is the window's, not ScaleView's drawing: Kalibre's window gives it one too.
+        for (auto* child : original.getChildren()) child->setVisible (false);
+        ScaleViewPanel panel (o);
+        panel.setBounds (0, 0, (float) c.width, (float) c.height);
+        uikf::JuceView carrier (panel);
+        const auto pw = original.createComponentSnapshot (original.getLocalBounds(), true, 1.0f);
+        const auto po = carrier.createComponentSnapshot (carrier.getLocalBounds(), true, 1.0f);
+        CHECK_EQ (po.getWidth(), pw.getWidth());
+        CHECK_EQ (po.getHeight(), pw.getHeight());
+        int differ = 0, beyond = 0;
+        for (int y = 0; y < jmin (pw.getHeight(), po.getHeight()); ++y)
+            for (int x = 0; x < jmin (pw.getWidth(), po.getWidth()); ++x)
+            {
+                const auto a = pw.getPixelAt (x, y), b = po.getPixelAt (x, y);
+                if (a == b) continue;
+                ++differ;
+                if (std::abs (a.getRed() - b.getRed()) > 8 || std::abs (a.getGreen() - b.getGreen()) > 8 || std::abs (a.getBlue() - b.getBlue()) > 8) ++beyond;
+            }
+        if (differ > 0)
+            std::printf ("  ScaleView %d,%d at %dx%d: %d pixels differ, %d beyond 8 shades\n", c.root, c.scale, c.width, c.height, differ, beyond);
+        if (auto* to = std::getenv ("KALIBRE_OWN_PICTURES"))
+        {
+            const auto name = String (c.root) + "-" + String (c.scale) + "-" + String (c.width) + "x" + String (c.height);
+            for (auto [picture, who] : { std::pair { pw, "original" }, std::pair { po, "own" } })
+            {
+                FileOutputStream out (File (to).getChildFile ("scaleview-" + name + "-" + who + ".png"));
+                out.setPosition (0); out.truncate();
+                PNGImageFormat().writeImageToStream (picture, out);
+            }
+        }
+        // The circles, rings and colours to the pixel; the words' edges shaded a hair apart
+        // at most (Kalibre sizes words by points, the original by their whole height, so the
+        // size comes through a conversion), no more than one pixel in 2,000.
+        CHECK (beyond * 2000 <= pw.getWidth() * pw.getHeight());
+        // Heard the same: the key, and what's being played.
+        CHECK_EQ (String (panel.heardTitle().toStdString()), original.getTitle());
+        // The size it was given is kept for next time, as the original keeps it.
+        CHECK_EQ (o.getEditorSize().first, w.getEditorSize().x);
+        CHECK_EQ (o.getEditorSize().second, w.getEditorSize().y);
+    }
+
+    // The same keys open the same menus.
+    struct K { int code; int mods; juce_wchar character; };
+    for (const auto& k : { K { 'S', 0, 's' }, K { 'S', ModifierKeys::shiftModifier, 'S' }, K { 'S', 0, 0 }, K { 'O', 0, 'o' }, K { 'O', ModifierKeys::shiftModifier, 'O' },
+                           K { 'A', 0, 'a' }, K { 'S', ModifierKeys::commandModifier, 's' }, K { 'S', ModifierKeys::ctrlModifier, 's' }, K { 'O', ModifierKeys::altModifier, 'o' },
+                           K { ' ', 0, ' ' }, K { -1, 0, 0 }, K { -2, 0, 0 } })
+    {
+        // -1: Return, -2: Escape, as each names them.
+        const int juceCode = k.code == -1 ? KeyPress::returnKey : k.code == -2 ? KeyPress::escapeKey : k.code;
+        const int kfCode = k.code == -1 ? kf::ui::Key::enter : k.code == -2 ? kf::ui::Key::escape : k.code;
+        int kfMods = 0;
+        if (k.mods & ModifierKeys::shiftModifier) kfMods |= kf::ui::Modifiers::shift;
+        if (k.mods & ModifierKeys::ctrlModifier) kfMods |= kf::ui::Modifiers::ctrl;
+        if (k.mods & ModifierKeys::altModifier) kfMods |= kf::ui::Modifiers::alt;
+        if (k.mods & ModifierKeys::commandModifier) kfMods |= kf::ui::Modifiers::command;
+        CHECK_EQ ((int) ScaleViewPanel::menuForKey (kf::ui::Key (kfCode, kf::ui::Modifiers (kfMods), (char32_t) k.character)),
+                  (int) ScaleViewEditor::menuForKey (KeyPress (juceCode, ModifierKeys (k.mods), k.character)));
+    }
+
+   #if JUCE_MAC
+    // Its menus, held open as the tests hold the Mac's own: what they hold, and what choosing does.
+    if (uikf::ownMenus())
+    {
+        ScaleViewDevice o;
+        ScaleViewPanel panel (o);
+        panel.setBounds (0, 0, 400, 200);
+        uikf::JuceView carrier (panel);
+        // An item's action comes once the menu has gone, as the Mac's own menu does it.
+        auto choose = [] (int id) { uikf::chooseInHeldMenu (id); MessageManager::getInstance()->runDispatchLoopUntil (20); };
+        CHECK (panel.keyPressed (kf::ui::Key ('S', {}, U's')));
+        auto* menu = uikf::heldMenu();
+        CHECK (menu != nullptr);
+        if (menu == nullptr) return;
+        CHECK_EQ (menu->items().front().text, kf::String ("Clear Scale"));
+        CHECK (menu->items().front().ticked);
+        CHECK_EQ ((size_t) menu->getNumItems(), 1 + scaleview::scales.size());
+        const auto& dorian = menu->items()[3];
+        CHECK_EQ (dorian.text, kf::String (scaleview::scales[1].name));
+        CHECK (dorian.sub != nullptr && (size_t) dorian.sub->getNumItems() == scaleview::roots.size());
+        choose (1000 + 1 * 100 + 4);
+        CHECK_EQ (o.getScaleIndex(), 1);
+        CHECK_EQ (o.getRootIndex(), 4);
+        panel.mouseUp (kf::ui::Mouse {});
+        menu = uikf::heldMenu();
+        CHECK (menu != nullptr && menu->find (1000 + 1 * 100 + 4) != nullptr && menu->find (1000 + 1 * 100 + 4)->ticked);
+        choose (1);
+        CHECK_EQ (o.getScaleIndex(), -1);
+
+        CHECK (panel.keyPressed (kf::ui::Key ('O', {}, U'o')));
+        menu = uikf::heldMenu();
+        CHECK (menu != nullptr && menu->find (3) != nullptr && menu->find (3)->ticked);
+        choose (3);
+        CHECK (! o.getShowNoteNames());
+        panel.keyPressed (kf::ui::Key ('O', {}, U'o'));
+        choose (100 + 2);
+        CHECK_EQ (o.getHighlightIndex(), 2);
+        panel.keyPressed (kf::ui::Key ('O', {}, U'o'));
+        choose (2);
+        CHECK (o.getRootIndex() >= 0 && o.getScaleIndex() >= 0);
+        kf::ui::Mouse right;
+        right.mods = kf::ui::Modifiers (kf::ui::Modifiers::rightButton);
+        panel.mouseUp (right);
+        menu = uikf::heldMenu();
+        CHECK (menu != nullptr && menu->find (4) != nullptr);
+        choose (0);
+    }
+   #endif
 }
 
 TEST ("family devices: Trombolese plays a phrase in a song: it speaks, slides between held notes, stays finite, and keeps its settings")

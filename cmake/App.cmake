@@ -320,15 +320,14 @@ add_library(KalibreApp STATIC
     Source/App/SettingsWindow.cpp
     Source/App/SettingsWindows.cpp
     Source/App/BattlePass.cpp)
-# ScaleView (KallumS/ScaleView, GPL-3.0, decision 0093), the same way: its source
-# unchanged, its folder its include root (its ScaleModel.h is Kalibre's own, the
-# same file), its plug-in entry point renamed so it doesn't meet IVI's.
+# ScaleView (KallumS/ScaleView, GPL-3.0, decision 0093): Kalibre's own copy
+# since 0199's layer 4 (ScaleViewDevice, ScaleViewPanel). The family's JUCE
+# source (ThirdParty/ScaleView) is built into the tests alone, to check the copy
+# against: its folder its include root, its plug-in entry point renamed so it
+# doesn't meet IVI's.
+target_sources(KalibreApp PRIVATE Source/Engine/ScaleViewDevice.cpp Source/Engine/ScaleViewPanel.cpp)
 set(SCALEVIEW_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/ScaleView/Source/PluginProcessor.cpp
                       ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/ScaleView/Source/PluginEditor.cpp)
-target_sources(KalibreApp PRIVATE ${SCALEVIEW_SOURCES} Source/Engine/ScaleViewDevice.cpp)
-set_source_files_properties(${SCALEVIEW_SOURCES} Source/Engine/ScaleViewDevice.cpp Tests/App/TestFamilyDevices.cpp PROPERTIES
-    INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/ScaleView/Source
-    COMPILE_DEFINITIONS "JucePlugin_Name=\"ScaleView\";createPluginFilter=scaleViewPluginFilter")
 
 # Instant Virtual Instrument (KallumS/Instant-Virtual-Instrument, GPL-3.0), its
 # source unchanged, compiled into the app library as a built-in instrument
@@ -443,6 +442,11 @@ if(KALIBRE_BUILD_TESTS)
     Tests/App/TestApartPlugins.cpp Tests/App/TestOwnHosting.cpp Tests/App/TestOwnDevices.cpp Tests/App/TestOwnDevicesLinux.cpp Tests/App/TestOwnDevicesWindows.cpp Tests/App/TestOwnMidi.cpp Tests/App/TestJuceGone.cpp Tests/App/TestText.cpp Tests/App/TestOwnFiles.cpp Tests/App/TestOwnThreads.cpp Tests/App/TestOwnXml.cpp Tests/App/TestOwnState.cpp
     Tests/App/TestOwnAudioFiles.cpp Tests/App/TestOwnDraw.cpp Tests/App/TestOwnUi.cpp Tests/App/TestOwnWindowLinux.cpp Tests/App/TestOwnWindowWin.cpp
     Tests/App/TestAra.cpp)
+    # ScaleView's original, to check Kalibre's own copy against (0199, layer 4).
+    target_sources(KalibreAppTests PRIVATE ${SCALEVIEW_SOURCES})
+    set_source_files_properties(${SCALEVIEW_SOURCES} Tests/App/TestFamilyDevices.cpp PROPERTIES
+        INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/ScaleView/Source
+        COMPILE_DEFINITIONS "JucePlugin_Name=\"ScaleView\";createPluginFilter=scaleViewPluginFilter")
     target_include_directories(KalibreAppTests PRIVATE Tests)
     if(APPLE)
         target_sources(KalibreAppTests PRIVATE Tests/App/TestKontaktDropMac.mm Tests/App/TestOwnWindowMac.mm)

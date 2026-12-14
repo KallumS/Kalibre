@@ -198,3 +198,9 @@ switch, as the window's and the audio files' do.
   an X11 window), held straight by a window of Kalibre's own, drawn as
   JUCE's hosting draws it, pixel for pixel; the JUCE editor around it
   (`kal::PluginViewEditor`) stays until the graph is Kalibre's own.
+  Then ScaleView as Kalibre's own copy (the musician's choice for the
+  family's JUCE plug-ins, ScaleView and Instant Virtual Instrument):
+  `kal::ScaleViewDevice` and `kal::ScaleViewPanel`, checked against the
+  original, built now into the tests alone: settings byte for byte, sound
+  and MIDI to the bit, the same picture (words' edges aside), title, keys
+  and menus.

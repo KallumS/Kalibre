@@ -1046,7 +1046,9 @@ its track, clips included. The sound is unchanged.
 
 Put it before the instrument, where the notes are. **In Kalibre**, a new
 ScaleView starts on the song's scale (the top bar's **Scale**); after that it
-keeps its own.
+keeps its own. Its menus are the Mac's own, as Kalibre's other menus, rather than
+ScaleView's dark ones; on Windows its words are in Kalibre's font, not Segoe
+UI (Kalibre's own copy since stage 6, which builds without JUCE).
 
 ---
 

@@ -27,7 +27,8 @@ public:
 
     juce::AudioProcessor& inner() { return *processor; }
     // The MIDI it leaves in the buffer goes on to what follows, though the plug-in says
-    // it sends none: ScaleView reads the notes and passes them by (decision 0093).
+    // it sends none: ScaleView did, read the notes and passed them by (decision 0093);
+    // its original is held so in the tests, to check Kalibre's own copy against.
     bool passMidiOn = false;
 
     const juce::String getName() const override { return description.name; }
