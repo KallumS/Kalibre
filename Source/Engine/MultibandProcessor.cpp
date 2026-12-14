@@ -1,4 +1,5 @@
 #include "MultibandProcessor.h"
+#include "Dsp.h"
 #include "OwnProcessor.h"
 
 #include "Editors.h"
@@ -7,7 +8,6 @@
 #include "UiJuce.h"
 #include "Messages.h"
 
-#include <juce_dsp/juce_dsp.h>
 
 namespace kal
 {
@@ -19,9 +19,9 @@ using namespace juce;
 // level at every frequency (only the phase turns, near the crossovers).
 struct MultibandProcessor::Dsp
 {
-    std::array<dsp::LinkwitzRileyFilter<float>, maxBands - 1> splits;
-    std::array<std::array<dsp::LinkwitzRileyFilter<float>, maxBands - 1>, maxBands> align;   // [band][crossover above it]
-    dsp::FFT fft { fftOrder };
+    std::array<kf::dsp::LinkwitzRiley<float>, maxBands - 1> splits;
+    std::array<std::array<kf::dsp::LinkwitzRiley<float>, maxBands - 1>, maxBands> align;   // [band][crossover above it]
+    kf::dsp::FFT fft { fftOrder };
 };
 
 PluginRef multibandRef()
@@ -67,8 +67,8 @@ MultibandProcessor::MultibandProcessor (PluginManager& pm)
     }
     for (int b = 0; b < maxBands; ++b) addPartParameters (b, "b" + String (b + 1) + "_", "Band " + String (b + 1));
     shown.fill (-96.0f);   // the picture starts from silence
-    for (auto& f : dspState->splits) f.setType (dsp::LinkwitzRileyFilterType::lowpass);
-    for (auto& row : dspState->align) for (auto& f : row) f.setType (dsp::LinkwitzRileyFilterType::allpass);
+    for (auto& f : dspState->splits) f.setType (kf::dsp::LinkwitzRiley<float>::Type::lowpass);
+    for (auto& row : dspState->align) for (auto& f : row) f.setType (kf::dsp::LinkwitzRiley<float>::Type::allpass);
 }
 
 MultibandProcessor::~MultibandProcessor() = default;
@@ -132,9 +132,8 @@ void MultibandProcessor::setBands (int count)
 void MultibandProcessor::prepareSplit (double sr, int bs)
 {
     rest.setSize (2, bs);
-    dsp::ProcessSpec spec { sr, (uint32) bs, 2 };
-    for (auto& f : dspState->splits) { f.prepare (spec); f.reset(); }
-    for (auto& row : dspState->align) for (auto& f : row) { f.prepare (spec); f.reset(); }
+    for (auto& f : dspState->splits) { f.prepare (sr, 2); f.reset(); }
+    for (auto& row : dspState->align) for (auto& f : row) { f.prepare (sr, 2); f.reset(); }
 }
 
 void MultibandProcessor::resetSplit()

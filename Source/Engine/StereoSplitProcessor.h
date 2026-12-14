@@ -81,7 +81,7 @@ protected:
 
 private:
     std::atomic<int> modeInPlay { 0 };
-    struct Stft;   // juce_dsp, kept out of this header
+    struct Stft;   // the FFT and its buffers, kept out of this header
     std::unique_ptr<Stft> stft;
     void frame();
 

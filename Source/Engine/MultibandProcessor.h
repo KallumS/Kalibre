@@ -73,7 +73,7 @@ protected:
     void listen (const juce::AudioBuffer<float>&, int) override;
 
 private:
-    struct Dsp;                     // the crossovers' filters and the picture's FFT (juce_dsp, kept out of this header)
+    struct Dsp;                     // the crossovers' filters and the picture's FFT (kf::dsp, kept out of this header)
     std::unique_ptr<Dsp> dspState;
     juce::AudioBuffer<float> rest;
 

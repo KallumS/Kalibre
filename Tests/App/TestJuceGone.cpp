@@ -1332,3 +1332,170 @@ TEST ("stage 6 (0199, layer 3): the family's ReaImGui and gfx tools are processo
     if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("lua-tools.txt").replaceWithText (text);
     CHECK_EQ (fnv (text), (juce::uint64) 11100990506717367936ull);   // recorded from JUCE's
 }
+
+#include "Dsp.h"
+#include <juce_dsp/juce_dsp.h>
+
+TEST ("stage 6 (0199, layer 3): Kalibre's own crossover filter gives JUCE's Linkwitz-Riley samples to the last bit: low, high, all-pass and both at once, cutoffs moving, in float and double")
+{
+    auto differ = [] (auto zero, unsigned seed)
+    {
+        using T = decltype (zero);
+        std::mt19937 rng (seed);
+        int apart = 0;
+        for (int round = 0; round < 60; ++round)
+        {
+            const double rate = 22050.0 * (1 + rng() % 8);
+            const int channels = 1 + (int) (rng() % 3);
+            juce::dsp::LinkwitzRileyFilter<T> theirs;
+            kf::dsp::LinkwitzRiley<T> mine;
+            const int type = (int) (rng() % 3);
+            theirs.setType ((juce::dsp::LinkwitzRileyFilterType) type);
+            mine.setType ((typename kf::dsp::LinkwitzRiley<T>::Type) type);
+            if (theirs.getCutoffFrequency() != mine.getCutoffFrequency()) ++apart;
+            theirs.prepare ({ rate, 512, (juce::uint32) channels });
+            mine.prepare (rate, channels);
+            for (int block = 0; block < 20; ++block)
+            {
+                if (rng() % 3 == 0)
+                {
+                    const T hz = (T) (20.0 + (double) (rng() % 100000) / 100000.0 * (rate * 0.45 - 20.0));
+                    theirs.setCutoffFrequency (hz);
+                    mine.setCutoffFrequency (hz);
+                }
+                if (rng() % 17 == 0) { theirs.reset(); mine.reset(); }
+                const bool both = rng() % 2 == 0;
+                for (int i = 0; i < 256; ++i)
+                    for (int ch = 0; ch < channels; ++ch)
+                    {
+                        const T x = (T) ((int) (rng() % 20001) - 10000) / (T) 9973;
+                        if (both)
+                        {
+                            T l1, h1, l2, h2;
+                            theirs.processSample (ch, x, l1, h1);
+                            mine.processSample (ch, x, l2, h2);
+                            if (l1 != l2 || h1 != h2) ++apart;
+                        }
+                        else if (theirs.processSample (ch, x) != mine.processSample (ch, x)) ++apart;
+                    }
+            }
+        }
+        return apart;
+    };
+    CHECK_EQ (differ (0.0f, 3), 0);
+    CHECK_EQ (differ (0.0, 4), 0);
+}
+
+TEST ("stage 6 (0199, layer 3): Kalibre's own FFT gives JUCE's results to the last bit: complex both ways, real forward and back, magnitudes, every size from 1 to 8192")
+{
+    std::mt19937 rng (5);
+    int apart = 0;
+    auto same = [&] (const float* a, const float* b, int n) { for (int i = 0; i < n; ++i) if (std::memcmp (&a[i], &b[i], sizeof (float)) != 0) { ++apart; return; } };
+    for (int order = 0; order <= 13; ++order)
+    {
+        const int n = 1 << order;
+        juce::dsp::FFT theirs (order);
+        kf::dsp::FFT mine (order);
+        if (mine.getSize() != n) ++apart;
+        for (int round = 0; round < 4; ++round)
+        {
+            std::vector<float> in ((size_t) n * 2);
+            for (auto& v : in) v = (float) ((int) (rng() % 20001) - 10000) / 7919.0f;
+            for (bool inverse : { false, true })
+            {
+                std::vector<std::complex<float>> a ((size_t) n), b ((size_t) n);
+                theirs.perform (reinterpret_cast<const juce::dsp::Complex<float>*> (in.data()), a.data(), inverse);
+                mine.perform (reinterpret_cast<const std::complex<float>*> (in.data()), b.data(), inverse);
+                same ((const float*) a.data(), (const float*) b.data(), n * 2);
+            }
+            for (bool ignore : { false, true })
+            {
+                auto a = in, b = in;
+                std::fill (a.begin() + n, a.end(), 0.0f);
+                std::fill (b.begin() + n, b.end(), 0.0f);
+                theirs.performRealOnlyForwardTransform (a.data(), ignore);
+                mine.performRealOnlyForwardTransform (b.data(), ignore);
+                same (a.data(), b.data(), ignore ? n + 2 : n * 2);
+                // and back
+                theirs.performRealOnlyInverseTransform (a.data());
+                mine.performRealOnlyInverseTransform (b.data());
+                same (a.data(), b.data(), n);
+                auto c = in, d = in;
+                std::fill (c.begin() + n, c.end(), 0.0f);
+                std::fill (d.begin() + n, d.end(), 0.0f);
+                theirs.performFrequencyOnlyForwardTransform (c.data(), ignore);
+                mine.performFrequencyOnlyForwardTransform (d.data(), ignore);
+                same (c.data(), d.data(), n * 2);
+            }
+        }
+    }
+    CHECK_EQ (apart, 0);
+}
+
+TEST ("stage 6 (0199, layer 3): Kalibre's own mixed-radix FFT, used on Windows and Linux, agrees with JUCE's FFT here too, to a ten-thousandth of the loudest bin")
+{
+    std::mt19937 rng (6);
+    double worst = 0;
+    for (int order = 1; order <= 13; ++order)
+    {
+        const int n = 1 << order;
+        juce::dsp::FFT theirs (order);
+        kf::dsp::FFT mine (order, true);
+        std::vector<float> a ((size_t) n * 2), b;
+        for (int i = 0; i < n; ++i) a[(size_t) i] = (float) ((int) (rng() % 20001) - 10000) / 7919.0f;
+        b = a;
+        theirs.performRealOnlyForwardTransform (a.data());
+        mine.performRealOnlyForwardTransform (b.data());
+        float loudest = 1.0e-9f;
+        for (auto v : a) loudest = std::max (loudest, std::abs (v));
+        for (size_t i = 0; i < a.size(); ++i) worst = std::max (worst, (double) std::abs (a[i] - b[i]) / loudest);
+        theirs.performRealOnlyInverseTransform (a.data());
+        mine.performRealOnlyInverseTransform (b.data());
+        for (int i = 0; i < n; ++i) worst = std::max (worst, (double) std::abs (a[(size_t) i] - b[(size_t) i]));
+    }
+    std::printf ("    furthest apart: %g\n", worst);
+    CHECK (worst < 1.0e-4);
+}
+
+#include "MultibandProcessor.h"
+#include "StereoSplitProcessor.h"
+#include "ContainerProcessor.h"
+
+TEST ("stage 6 (0199, layer 3): the Multiband, Stereo Split and Container sound as they did with JUCE's crossover and FFT, to the last bit, every knob set by chance")
+{
+    using namespace kal;
+    PluginManager plugins;
+    juce::String text;
+    for (const auto& ref : { multibandRef(), stereoSplitRef(), containerRef() })
+    {
+        auto p = makeBuiltIn (ref, plugins);
+        CHECK (p != nullptr);
+        if (p == nullptr) continue;
+        std::mt19937 rng (7);
+        for (auto* q : p->getParameters()) q->setValue ((float) (rng() % 1001) / 1000.0f);
+        p->setPlayConfigDetails (2, 2, 48000, 512);
+        p->prepareToPlay (48000, 512);
+        juce::uint64 h = 1469598103934665603ull;
+        juce::AudioBuffer<float> b (2, 512);
+        juce::MidiBuffer m;
+        for (int block = 0; block < 200; ++block)
+        {
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < 512; ++i) b.setSample (ch, i, (float) ((int) (rng() % 20001) - 10000) / 20000.0f);
+            m.clear();
+            p->processBlock (b, m);
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < 512; ++i)
+                {
+                    std::uint32_t bits;
+                    const float v = b.getSample (ch, i);
+                    std::memcpy (&bits, &v, 4);
+                    h = (h ^ bits) * 1099511628211ull;
+                }
+        }
+        p->releaseResources();
+        text << ref.identifier << " " << juce::String (h) << "\n";
+    }
+    if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("dsp-sound.txt").replaceWithText (text);
+    CHECK_EQ (fnv (text), (juce::uint64) 4395420263040138270ull);   // recorded with JUCE's
+}

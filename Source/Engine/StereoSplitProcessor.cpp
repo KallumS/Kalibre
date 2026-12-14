@@ -1,11 +1,11 @@
 #include "StereoSplitProcessor.h"
+#include "Dsp.h"
 #include "OwnProcessor.h"
 
 #include "Theme.h"
 #include "UiJuce.h"
 #include "Messages.h"
 
-#include <juce_dsp/juce_dsp.h>
 
 namespace kal
 {
@@ -27,7 +27,7 @@ PluginRef stereoSplitRef()
 // up to 1.5 everywhere: a sample comes out exactly one window later.
 struct StereoSplitProcessor::Stft
 {
-    dsp::FFT fft { fftOrder };
+    kf::dsp::FFT fft { fftOrder };
     std::array<float, fftSize> window {};
     AudioBuffer<float> in { 2, fftSize };
     std::array<AudioBuffer<float>, 3> out;   // Left, Middle, Right
@@ -288,7 +288,7 @@ void StereoSplitProcessor::picture (Picture& out)
         out.samples[(size_t) (2 * s)] = ringL[(size_t) k];
         out.samples[(size_t) (2 * s + 1)] = ringR[(size_t) k];
     }
-    dsp::FFT fft (fftOrder);
+    kf::dsp::FFT fft (fftOrder);
     fft.performFrequencyOnlyForwardTransform (l.data());
     fft.performFrequencyOnlyForwardTransform (r.data());
     for (int p = 0; p < points; ++p)

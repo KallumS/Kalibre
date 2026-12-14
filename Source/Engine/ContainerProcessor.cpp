@@ -1,4 +1,5 @@
 #include "ContainerProcessor.h"
+#include "Dsp.h"
 #include "OwnProcessor.h"
 #include "Base64.h"
 #include "OwnTypes.h"
@@ -11,7 +12,6 @@
 #include "UiJuce.h"
 #include "Messages.h"
 
-#include <juce_dsp/juce_dsp.h>
 
 namespace kal
 {
@@ -22,7 +22,7 @@ using namespace juce;
 // every frequency (only the phase turns, near the edges).
 struct ContainerProcessor::Slot::Filters
 {
-    dsp::LinkwitzRileyFilter<float> atLow, atHigh, alignLow;   // splits at each edge; the low part turned as the high split turns the rest
+    kf::dsp::LinkwitzRiley<float> atLow, atHigh, alignLow;   // splits at each edge; the low part turned as the high split turns the rest
 };
 
 std::function<void (std::function<void (const PluginRef&)>)> ContainerProcessor::choosePlugin;
@@ -131,9 +131,8 @@ void ContainerProcessor::prepareSlot (Slot& s)
     s.held.clear();
     s.heldAt = 0;
     if (! s.filters) s.filters = std::make_shared<Slot::Filters>();
-    dsp::ProcessSpec spec { rate, (uint32) block, 2 };
-    for (auto* f : { &s.filters->atLow, &s.filters->atHigh, &s.filters->alignLow }) f->prepare (spec);
-    s.filters->alignLow.setType (dsp::LinkwitzRileyFilterType::allpass);
+    for (auto* f : { &s.filters->atLow, &s.filters->atHigh, &s.filters->alignLow }) f->prepare (rate, 2);
+    s.filters->alignLow.setType (kf::dsp::LinkwitzRiley<float>::Type::allpass);
 }
 
 void ContainerProcessor::updateLatency()

@@ -153,7 +153,9 @@ switch, as the window's and the audio files' do.
   library, the family's ReaImGui and gfx tools and every track's source
   moved, with the play
   head, the MIDI effect flag, descriptions, panels, presets and a
-  settings-changed signal. Still JUCE's: ScaleView and
+  settings-changed signal. Then JUCE's DSP replaced: `kf::dsp`'s
+  crossover and FFT, JUCE's samples to the last bit (the Multiband,
+  Container and Stereo Split). Still JUCE's: ScaleView and
   Instant Virtual Instrument (JUCE plug-ins from the family's own source,
   in `HostedProcessor`), and two test devices with more than one set of
   channels (multi-output, sidechain), waiting for Kalibre's own processor
