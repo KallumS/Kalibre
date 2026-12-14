@@ -243,6 +243,34 @@ int buttonsOf (unsigned int state)
     return m;
 }
 
+// A modifier key's own flag (JUCE's updateKeyModifiersFromSym), or 0.
+int modifierOf (XKeyEvent& ev)
+{
+    switch (XLookupKeysym (&ev, 0))
+    {
+        case XK_Shift_L: case XK_Shift_R: return Modifiers::shift;
+        case XK_Control_L: case XK_Control_R: return Modifiers::ctrl;
+        case XK_Alt_L: case XK_Alt_R: case XK_Meta_L: case XK_Meta_R: return Modifiers::alt;
+        default: return 0;
+    }
+}
+
+Key keyOf (XKeyEvent& ev);
+
+// Held or let go: noted, and told unless it was a modifier (JUCE's handleKeyPressEvent
+// and handleKeyReleaseEvent).
+bool noteHeld (XKeyEvent& ev, bool down)
+{
+    const auto mods = keysOf (ev.state);   // as they were before this key
+    if (const int m = modifierOf (ev))
+    {
+        kf::ui::noteKeyHeld (0, down, Modifiers (down ? (mods.flags | m) : (mods.flags & ~m)));
+        return false;
+    }
+    kf::ui::noteKeyHeld (keyOf (ev).code(), down, mods);
+    return true;
+}
+
 Key keyOf (XKeyEvent& ev)
 {
     char typed[32] = {};
@@ -935,9 +963,27 @@ void LinuxWindow::handle (const void* raw)
             if (e.xbutton.button >= Button4 && e.xbutton.button <= 7) break;   // the wheel's notches come as presses
             own.mouseUp (native->pointOf (e.xbutton.x, e.xbutton.y), keysOf (e.xbutton.state), seconds (e.xbutton.time));
             break;
+        case KeyRelease:
+        {
+            // A release the server repeats a held key with is followed at once by a press
+            // of the same key at the same time: not a release (JUCE's).
+            if (XPending (native->d))
+            {
+                XEvent next;
+                XPeekEvent (native->d, &next);
+                if (next.type == KeyPress && next.xkey.keycode == e.xkey.keycode && next.xkey.time == e.xkey.time) break;
+            }
+            auto copy = e.xkey;
+            if (noteHeld (copy, false)) own.keyState (false);
+            break;
+        }
         case KeyPress:
         {
             auto copy = e.xkey;
+            {
+                auto held = e.xkey;
+                if (noteHeld (held, true)) own.keyState (true);
+            }
             // What the input method typed (its composing done, or a letter it made of
             // several keys): UTF-8, straight to the text box, as the Mac's insertText.
             if (native->ic != nullptr)

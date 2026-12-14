@@ -935,10 +935,30 @@ bool Window::key (const Key& k)
     return keysLeft ? keysLeft (k) : false;
 }
 
+bool Window::keyState (bool isKeyDown)
+{
+    keysToldBy (false);
+    if (heldBack()) return true;
+    if (auto* t = top(); t != nullptr && t->window != this) { t->window->keyState (isKeyDown); return true; }
+    for (auto* v = focus; v != nullptr; v = v->parent())
+    {
+        if (v->keyStateChanged (isKeyDown)) return true;
+        if (carrierOf (*v) == nullptr) return false;   // gone with the key
+    }
+    return false;
+}
+
 void Window::activeChanged (bool now)
 {
     if (now == active) return;
     active = now;
+    // Keys held while it had them are forgotten (JUCE's Mac and its focus lost):
+    // what plays while a key is held stops.
+    if (! now)
+    {
+        forgetKeysHeld ({});
+        keyState (false);
+    }
     // A pop-up gives up the keys (a click in another app, or another window): it
     // closes, once this is told (it may go with it).
     if (! now && top() != nullptr && top()->window == this && top()->modal.closesWhenInactive)

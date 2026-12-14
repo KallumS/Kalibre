@@ -100,6 +100,9 @@ public:
     // keys on, then keysLeft (the app's own keys). True if used.
     bool key (const Key&);
     std::function<bool (const Key&)> keysLeft;
+    // A key went down or up (JUCE's handleKeyUpOrDown): keyStateChanged to the view
+    // with the keys, then its parents. Each system notes the key held first.
+    bool keyState (bool isKeyDown);
     // The window took the keys from other windows, or gave them up.
     void activeChanged (bool active);
     bool isActive() const { return active; }

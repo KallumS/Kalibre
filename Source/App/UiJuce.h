@@ -159,6 +159,8 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void mouseMagnify (const juce::MouseEvent& e, float scale) override { view.mouseMagnify (toKf (e), scale); }
     bool keyPressed (const juce::KeyPress& k) override { return view.keyPressed (toKf (k)); }
+    // JUCE's window tells of the key: so it says which are held.
+    bool keyStateChanged (bool isKeyDown) override { kf::ui::keysToldBy (true); return view.keyStateChanged (isKeyDown); }
     void focusGained (FocusChangeType how) override
     {
         view.setFocusCause (how == focusChangedByTabKey ? kf::ui::View::Focus::tab

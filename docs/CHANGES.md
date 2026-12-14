@@ -25,6 +25,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - Fixed (Build 880, Windows): Kalibre's ScaleView drew its note names in Verdana; the original's are in Windows' own Segoe UI. Kalibre's fonts can now name a typeface on every system
 - Kalibre's own locks, spin lock and lock-free queue (`kf::CriticalSection`, `kf::SpinLock`, `kf::ScopedLock`, `kf::AbstractFifo`), made as JUCE's and used throughout; the library scanner, the agents' server and background reads on Kalibre's own threads (0199 layer 6)
 - Kalibre's own real-time threads, thread pool and weak reference, each proved beside JUCE's: the graph's audio workers, sound previews, warped audio and CLAP's messages use them; no JUCE thread is left (0199 layer 6)
+- Instant Virtual Instrument's keyboard plays from the computer's letter keys again (A W S E D F T G…), as the original's: Kalibre's own windows now say when a key is let go (0199 layer 4)
 - The ARA test plug-in applies its Edit knob only when it's moved, so a reopened song keeps its edit: "ARA apart" no longer fails now and then
 - KalibreBench reads a program's memory from the system, as `ps` does, without starting `ps`
 - The new Instant Virtual Instrument processor test judges a near-silent block against the loudest played yet, off the Mac (the two copies differ there by a hundred-thousandth of full scale; the Mac still matches to the bit)

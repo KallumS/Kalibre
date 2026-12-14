@@ -494,9 +494,9 @@ synthetic.
 In Kalibre it's Kalibre's own copy of the original (since stage 6, 0199):
 the same sound, settings and window. **Text size** (100% to 200%, or
 Cmd+= and Cmd+–) is kept in Kalibre's own folder. Resize its window by its
-edges. Its on-screen keyboard plays with the mouse; the original's
-computer-key playing (A, W, S… while the keyboard has the focus) isn't
-there yet.
+edges. Its on-screen keyboard plays with the mouse, and from the computer's
+keys while the keyboard has the focus (Tab to it), as the original's: A W S E D F T G
+Y H U J K O L P ; from C5 up, each note held while its key is.
 
 ![Instant Virtual Instrument in the rack](guide/ivi.png)
 

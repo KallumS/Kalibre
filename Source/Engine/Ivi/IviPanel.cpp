@@ -10,6 +10,7 @@
 #include "OwnProcessor.h"
 #include "UiJuce.h"
 
+#include <string_view>
 #include <algorithm>
 #include <cmath>
 
@@ -963,6 +964,40 @@ KeyboardView::KeyboardView (IviDevice& p, KeyboardState& s, const float& sc) : P
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (false);
     describe (kf::ui::Role::group, "Keyboard");
+    // JUCE's MidiKeyboardComponent's qwerty keys, the notes from 0 up.
+    for (const char c : std::string_view ("awsedftgyhujkolp;"))
+        keyPresses.push_back (kf::ui::Key (c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c));
+}
+
+// JUCE's MidiKeyboardComponent::keyPressed and keyStateChanged, as they are.
+bool KeyboardView::keyPressed (const kf::ui::Key& k)
+{
+    return std::find (keyPresses.begin(), keyPresses.end(), k) != keyPresses.end();
+}
+
+bool KeyboardView::keyStateChanged (bool)
+{
+    bool keyPressUsed = false;
+    for (int i = (int) keyPresses.size(); --i >= 0;)
+    {
+        const auto note = 12 * keyMappingOctave + i;
+        if (kf::ui::isHeldNow (keyPresses[(size_t) i]))
+        {
+            if (! keysPressed[(size_t) note])
+            {
+                keysPressed.set ((size_t) note);
+                state.noteOn (1, note, velocity);
+                keyPressUsed = true;
+            }
+        }
+        else if (keysPressed[(size_t) note])
+        {
+            keysPressed.reset ((size_t) note);
+            state.noteOff (1, note, 0.0f);
+            keyPressUsed = true;
+        }
+    }
+    return keyPressUsed;
 }
 
 // JUCE's KeyboardComponentBase::getKeyPosition, as it is.
@@ -1074,6 +1109,13 @@ void KeyboardView::mouseUp (const kf::ui::Mouse& m)
 
 void KeyboardView::resetAnyKeysInUse()
 {
+    if (keysPressed.any())
+    {
+        for (int i = 128; --i >= 0;)
+            if (keysPressed[(size_t) i])
+                state.noteOff (1, i, 0.0f);
+        keysPressed.reset();
+    }
     if (mouseDownNote >= 0)
         state.noteOff (1, mouseDownNote, 0.0f);
     mouseDownNote = -1;

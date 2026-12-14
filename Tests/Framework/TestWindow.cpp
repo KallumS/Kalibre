@@ -937,3 +937,66 @@ TEST ("window (0197, layer 7): a drag can carry a picture drawn for it (a clip's
     window.mouseUp ({ 150, 50 }, {}, 1.3);
     CHECK (std::find (log.begin(), log.end(), "dropped clip:7 on bin") != log.end());
 }
+
+namespace
+{
+// Writes down each key state it's told, and what it finds held then.
+struct Holder : View
+{
+    Holder (std::string n, std::vector<std::string>& l) : name (std::move (n)), log (l) {}
+    std::string name;
+    std::vector<std::string>& log;
+    bool uses = false;
+    bool keyStateChanged (bool down) override
+    {
+        log.push_back (name + (down ? " down" : " up") + (isHeldNow (Key ('A')) ? " A held" : "")
+                       + (isHeldNow (Key ('A', Modifiers (Modifiers::shift))) ? " shift-A held" : ""));
+        return uses;
+    }
+};
+} // namespace
+
+TEST ("window (0199, layer 4): a key held and let go is told to the view with the keys, then its parents, as JUCE's keyStateChanged; what's held is a letter whatever its case, with just its modifiers, forgotten when the window gives up the keys")
+{
+    std::vector<std::string> log;
+    Holder root ("root", log), child ("child", log);
+    root.add (child);
+    root.setBounds (0, 0, 200, 100);
+    child.setBounds (10, 10, 50, 20);
+    child.setWantsKeyboardFocus (true);
+    Window w (root);
+    Screen screen;
+    w.setSystem (&screen);
+    w.setSize (200, 100);
+    w.activeChanged (true);
+    child.grabKeyboardFocus();
+
+    // As a system's window tells it: noted held, then told.
+    noteKeyHeld ('a', true, {});
+    CHECK (! w.keyState (true));
+    CHECK_EQ (log.size(), (size_t) 2);   // unused: on to the parent
+    if (log.size() == 2) { CHECK_EQ (log[0], std::string ("child down A held")); CHECK_EQ (log[1], std::string ("root down A held")); }
+    CHECK (isHeldNow (Key ('a')));       // a letter whatever its case, as JUCE's
+
+    // Used by the view with the keys: not passed on.
+    log.clear();
+    child.uses = true;
+    noteKeyHeld (0, true, Modifiers (Modifiers::shift));   // Shift pressed too
+    CHECK (w.keyState (true));
+    CHECK_EQ (log.size(), (size_t) 1);
+    if (! log.empty()) CHECK_EQ (log[0], std::string ("child down shift-A held"));   // with Shift, not plain
+
+    noteKeyHeld ('A', false, Modifiers (Modifiers::shift));
+    log.clear();
+    w.keyState (false);
+    if (! log.empty()) CHECK_EQ (log[0], std::string ("child up"));
+    CHECK (! isHeldNow (Key ('A', Modifiers (Modifiers::shift))));
+
+    // Held when the window gives up the keys: forgotten, and told.
+    noteKeyHeld ('A', true, {});
+    log.clear();
+    w.activeChanged (false);
+    CHECK (! isHeldNow (Key ('A')));
+    CHECK_EQ (log.size(), (size_t) 1);
+    if (! log.empty()) CHECK_EQ (log[0], std::string ("child up"));
+}

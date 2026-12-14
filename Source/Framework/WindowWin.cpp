@@ -123,6 +123,27 @@ int buttonsOf (WPARAM w)
 }
 
 // The keys that type nothing, by their virtual key (JUCE's extendedKeyModifier codes).
+int namedKey (WPARAM vk);
+
+// The key's code as a held key: a named one's, else the character it types
+// unshifted (a letter in upper case); none for the modifiers themselves.
+int heldCodeOf (WPARAM vk)
+{
+    switch (vk)
+    {
+        case VK_SHIFT: case VK_LSHIFT: case VK_RSHIFT: case VK_CONTROL: case VK_LCONTROL: case VK_RCONTROL:
+        case VK_MENU: case VK_LMENU: case VK_RMENU: case VK_LWIN: case VK_RWIN: case VK_CAPITAL: return 0;
+        case VK_ESCAPE: return Key::escape;
+        case VK_RETURN: return Key::enter;
+        case VK_TAB: return Key::tab;
+        case VK_BACK: return Key::backspace;
+        default: break;
+    }
+    if (const int named = namedKey (vk)) return named;
+    const UINT plain = LOWORD (MapVirtualKeyW ((UINT) vk, MAPVK_VK_TO_CHAR));
+    return (plain >= 'a' && plain <= 'z') ? (int) (plain - 'a' + 'A') : (int) plain;
+}
+
 int namedKey (WPARAM vk)
 {
     switch (vk)
@@ -890,9 +911,17 @@ intptr_t WindowsWindow::handle (unsigned int message, uintptr_t wp, intptr_t lp)
             own.wheel ({ (float) p.x / native->scale, (float) p.y / native->scale }, wh, Modifiers (keysWith (w)), Native::now());
             return 0;
         }
+        case WM_KEYUP: case WM_SYSKEYUP:
+            // Let go (JUCE's doKeyUp: handleKeyUpOrDown).
+            kf::ui::noteKeyHeld (heldCodeOf (w), false, Modifiers (keysNow()));
+            own.keyState (false);
+            break;
         case WM_KEYDOWN: case WM_SYSKEYDOWN:
         {
             const int mods = keysNow();
+            // Held, and told first (JUCE's doKeyDown: handleKeyUpOrDown, then the key).
+            kf::ui::noteKeyHeld (heldCodeOf (w), true, Modifiers (mods));
+            own.keyState (true);
             if (const int named = namedKey (w))
             {
                 own.key (Key (named, Modifiers (mods)));

@@ -7,9 +7,8 @@
     everything, as the original's did. Its menus are the Mac's own, as
     Kalibre's other menus.
 
-    What it can't do yet: notes typed on the computer's keyboard into its
-    keyboard (JUCE's MidiKeyboardComponent plays them while a key is held;
-    Kalibre's own windows don't yet say when a key is let go).
+    Its keyboard plays from the computer's letter keys while they're held, as
+    JUCE's MidiKeyboardComponent (A W S E D F T G Y H U J K O L P ; from C5).
 
     Change it as the original changes; Tests/App/TestIvi.cpp checks it.
 */
@@ -22,6 +21,7 @@
 #include "Messages.h"
 #include "Ui.h"
 
+#include <bitset>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -236,6 +236,9 @@ public:
     void mouseExit (const kf::ui::Mouse& m) override { updateNoteUnderMouse (m.position, false); }
     void focusGained() override { repaint(); }
     void focusLost() override { resetAnyKeysInUse(); repaint(); }
+    // JUCE's MidiKeyboardComponent's keys: pressed is used, held plays.
+    bool keyPressed (const kf::ui::Key&) override;
+    bool keyStateChanged (bool isKeyDown) override;
     static constexpr int rangeStart = 21, rangeEnd = 108;
 private:
     struct Range { float start = 0, end = 0; bool contains (float x) const { return x >= start && x < end; } };
@@ -253,6 +256,10 @@ private:
     float keyWidth = 16.0f;
     static constexpr float blackNoteLengthRatio = 0.7f, blackNoteWidthRatio = 0.7f;
     int mouseOverNote = -1, mouseDownNote = -1;
+    std::vector<kf::ui::Key> keyPresses;   // "awsedftgyhujkolp;", note 0 up
+    std::bitset<128> keysPressed;
+    int keyMappingOctave = 6;
+    float velocity = 1.0f;
 };
 
 kf::draw::Colour layerColour (int layer, int numLayers);

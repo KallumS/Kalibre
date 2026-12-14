@@ -334,3 +334,12 @@ switch, as the window's and the audio files' do.
   `kf::ThreadPool`, `kf::WeakReference`; the graph's workers, the previews,
   warping and CLAP moved; the benchmark reads memory from the system. No
   JUCE thread, lock, pool or weak reference is left: piece 3 is done.
+- Layer 4 done (14 December): its last item, Instant Virtual Instrument's
+  keyboard played from the computer's letter keys, on a key let go told by
+  Kalibre's own windows as JUCE's (`View::keyStateChanged`,
+  `kf::ui::isHeldNow`; each system's key-up, the Mac's modifiers, Linux's
+  repeats as JUCE's). Left with JUCE by the musician's choice: LV2 and
+  LADSPA (after stage 6). Left for later layers, as they need the graph to
+  be Kalibre's own (layer 3's last): the JUCE editor around a plug-in's
+  window (`kal::PluginViewEditor`). Build 880's Windows and Linux failures
+  fixed; the layer's CI run checks them.

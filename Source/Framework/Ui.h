@@ -426,6 +426,9 @@ public:
     virtual void mouseMagnify (const Mouse&, float scale) { (void) scale; }   // a trackpad's pinch
     // True if the key was this view's; false passes it to the parent.
     virtual bool keyPressed (const Key&) { return false; }
+    // A key went down or up (a modifier too), as JUCE's keyStateChanged: to the view
+    // with the keys, then its parents, until one says it was its. Ask isHeldNow which.
+    virtual bool keyStateChanged (bool isKeyDown) { (void) isKeyDown; return false; }
     virtual void focusGained() {}
     virtual void focusLost() {}
     virtual void enablementChanged() {}
@@ -545,5 +548,16 @@ public:
 Modifiers modifiersNow();
 void setModifiersSource (std::function<Modifiers()>);   // the app's; none: Kalibre's own
 void noteModifiers (Modifiers);
+
+// Whether a key is held now with just its modifiers (JUCE's KeyPress::isCurrentlyDown,
+// 0199 layer 4), as the window that last told of a key knows it: one of Kalibre's
+// own (its system's key events, as JUCE's windows kept them: a letter whatever its
+// case; every key forgotten when a modifier changes on the Mac or the window
+// gives up the keys), or JUCE's (its own answer, through the app's source).
+bool isHeldNow (const Key&);
+void setKeysHeldSource (std::function<bool (const Key&)>);   // the app's, for JUCE's windows
+void noteKeyHeld (int code, bool down, Modifiers);   // from a window of Kalibre's own (a code of 0: modifiers only)
+void forgetKeysHeld (Modifiers);
+void keysToldBy (bool juce);
 
 } // namespace kf::ui

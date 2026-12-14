@@ -426,6 +426,7 @@ LookAndFeel::LookAndFeel()
     kf::ui::setClipboard (&clip);
     // The keys held now, as JUCE knows them while its windows carry the views.
     kf::ui::setModifiersSource ([] { return kf::ui::Modifiers (juce::ModifierKeys::currentModifiers.getRawFlags()); });
+    kf::ui::setKeysHeldSource ([] (const kf::ui::Key& k) { return uikf::toJuce (k).isCurrentlyDown(); });
     // A window of Kalibre's own shows its menus as Kalibre's other menus are shown (0197 layer 6).
     auto menus = [] (const kf::ui::Menu& menu, kf::draw::Rect area, const kf::ui::MenuShape& shape, std::function<void (int)> answer)
     {

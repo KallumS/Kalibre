@@ -575,6 +575,10 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
     if (owner == nullptr) { [super keyDown: ev]; return; }
     auto& w = ownOf (self);
     const auto flags = [ev modifierFlags];
+    // Held, and told (JUCE's handleKeyEvent: updateKeysDown, then handleKeyUpOrDown).
+    const auto held = keyOf (ev);
+    kf::ui::noteKeyHeld (held.code(), true, keysOf (flags));
+    w.keyState (true);
     if (w.typingTarget() != nullptr && ! (flags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)))
     {
         typedBySystem = NO;
@@ -582,6 +586,22 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
         if (typedBySystem || composing.length > 0) return;
     }
     if (! w.key (keyOf (ev))) [super keyDown: ev];
+}
+
+- (void) keyUp: (NSEvent*) ev
+{
+    if (owner == nullptr) { [super keyUp: ev]; return; }
+    kf::ui::noteKeyHeld (keyOf (ev).code(), false, keysOf ([ev modifierFlags]));
+    if (! ownOf (self).keyState (false)) [super keyUp: ev];
+}
+
+// A modifier pressed or let go: every key forgotten, and told, as JUCE's redirectModKeyChange.
+- (void) flagsChanged: (NSEvent*) ev
+{
+    if (owner == nullptr) { [super flagsChanged: ev]; return; }
+    kf::ui::forgetKeysHeld (keysOf ([ev modifierFlags]));
+    ownOf (self).keyState (true);
+    [super flagsChanged: ev];
 }
 
 - (BOOL) performKeyEquivalent: (NSEvent*) ev

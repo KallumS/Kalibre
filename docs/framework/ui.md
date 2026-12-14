@@ -595,6 +595,13 @@ Kalibre's key codes are the same on every system (JUCE's are each system's
 own); the bridge turns one into the other. A key a system hasn't (the Mac's
 Insert) stays as JUCE has it.
 
+A key let go is told as JUCE's windows tell it (`keyStateChanged`, and
+`isHeldNow` for which are held, 0199 layer 4): on the Mac from `keyUp`,
+and a modifier pressed or let go forgets every key (`flagsChanged`, as
+JUCE's); on Windows from `WM_KEYUP`; on Linux from `KeyRelease`, a
+release the server makes for a held key's repeat skipped, as JUCE's. Every
+key is forgotten when the window gives up the keys.
+
 A window of Kalibre's own has each system's half: `MacWindow` (AppKit),
 `WindowsWindow` (Win32) and `LinuxWindow` (X11), each tested by sending it
 the system's own events without showing it (Linux's under `xvfb-run`).
@@ -738,6 +745,7 @@ they moved.
 | Files from the system: the first interested view up from the pointer, entered, moved, left, the drop a moment later | core test "window (0197, layer 6): files dragged in from the system..."; app test "ui (0197, layer 6): files dragged from the Finder onto a window of Kalibre's own on the Mac..." | JUCE's ComponentPeer::handleDragMove and its Mac peer, read | passes |
 | The Mac's screen reader finds the same controls, in the same order, saying the same: roles, titles, labels, help, values, greyed, what each can do, a list's rows and the chosen one; and pressing, stepping, typing and choosing a row do the same | app test "ui (0197, layer 6): the Mac's screen reader finds a window of Kalibre's own as it found JUCE's..." | JUCE's AccessibilityHandler and its Mac elements, side by side | 24 controls identical, before and after |
 | A question's window is laid out as JUCE's AlertWindow: its size, every field, label and button in the same place | app test "ui (0197, layer 6): a question's window of Kalibre's own is laid out as JUCE's AlertWindow was, part for part" (four questions: fields, title only, one box, a panel with words, lines and ticks) | `AlertWindow::updateLayout` | identical, to the pixel |
+| A key held and let go: to the view with the keys, then its parents; held whatever a letter's case, with just its modifiers; forgotten when the window gives up the keys | core test "window (0199, layer 4): a key held and let go is told to the view with the keys…" | `ComponentPeer::handleKeyUpOrDown`, `KeyPress::isCurrentlyDown`, read | passes; Instant Virtual Instrument's keyboard on it takes JUCE's 33 keys, plays JUCE's notes |
 | A question's keys: a button's own key, Escape with none, Return with one button, other keys passed on; drawn the same | app test "ui (0197, layer 6): a question's window of Kalibre's own answers Return, Escape and its buttons' keys as JUCE's AlertWindow did..." (each key sent to both) | `AlertWindow::keyPressed`, `drawAlertBox` | 9 keys answered the same; 0 pixels apart (fields), 32 of 162,900 (more words: a line breaks a pixel apart) |
 | A question's first box ready, its words chosen, typing replaces them and no key reaches the shortcuts (the UAT, 0133) | app test "ui (0197, layer 6): a question's window of Kalibre's own has its field ready..." | `ui::present` with JUCE's | passes |
 | A button draws quickly | the same rig, 2,000 draws (Debug) | 29 µs | 31 µs |
@@ -1004,3 +1012,6 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   browser and its Sounds tab; the track headers, the Plug-in Manager, the
   Keys window's holder, the Export, Import and Split at Transients
   questions' panels, the devices' own panels, and `View::themeChanged`.
+- 14 December 2026 (0199, layer 4): a key let go, `keyStateChanged` and
+  `isHeldNow`, on every system and through JUCE's windows; Instant Virtual
+  Instrument's keyboard plays from the computer's letter keys on it.

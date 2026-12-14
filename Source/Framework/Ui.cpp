@@ -1,5 +1,7 @@
 #include "Ui.h"
 
+#include <set>
+
 #include <algorithm>
 #include <cwctype>
 #include <functional>
@@ -309,5 +311,43 @@ Modifiers lastModifiers;
 void setModifiersSource (std::function<Modifiers()> s) { modifiersSource() = std::move (s); }
 void noteModifiers (Modifiers m) { lastModifiers = m; }
 Modifiers modifiersNow() { return modifiersSource() ? modifiersSource()() : lastModifiers; }
+
+namespace
+{
+struct Held
+{
+    std::set<int> codes;
+    int mods = 0;
+    bool fromJuce = false;
+    std::function<bool (const Key&)> source;
+};
+Held& held() { static Held h; return h; }
+int heldCode (int c) { return c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c; }
+}
+
+void setKeysHeldSource (std::function<bool (const Key&)> s) { held().source = std::move (s); }
+void keysToldBy (bool juce) { held().fromJuce = juce; }
+
+void noteKeyHeld (int code, bool down, Modifiers m)
+{
+    auto& h = held();
+    h.mods = m.flags & Modifiers::allKeys;
+    if (code == 0) return;
+    if (down) h.codes.insert (heldCode (code));
+    else h.codes.erase (heldCode (code));
+}
+
+void forgetKeysHeld (Modifiers m)
+{
+    held().codes.clear();
+    held().mods = m.flags & Modifiers::allKeys;
+}
+
+bool isHeldNow (const Key& k)
+{
+    auto& h = held();
+    if (h.fromJuce && h.source) return h.source (k);
+    return h.codes.count (heldCode (k.code())) > 0 && h.mods == (k.modifiers().flags & Modifiers::allKeys);
+}
 
 } // namespace kf::ui

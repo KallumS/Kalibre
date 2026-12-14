@@ -1180,3 +1180,66 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's window, Kalibre's o
     own::IviPanel::rememberTextSize = rememberWas;
     a.setLookAndFeel (nullptr);
 }
+
+TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's keyboard, Kalibre's own copy, plays from the computer's letter keys as the original's: the same keys taken, each note held while its key is, at JUCE's notes and strength, let go with Shift or when the keys go elsewhere")
+{
+    auto was = originalIvi();
+    auto& w = static_cast<IVIProcessor&> (was->inner());
+    OwnProcessor own (std::make_unique<own::IviDevice>());
+    auto& o = *kfOf<own::IviDevice> (&own);
+    ::ivi::theme::LookAndFeel lnf;
+    IVIContent a (w);
+    a.setLookAndFeel (&lnf);
+    float scale = 1.0f;
+    own::IviLook look;
+    own::IviContent b (o, scale);
+    b.setLook (&look);
+
+    // The same keys taken, by character, with and without modifiers.
+    int differ = 0, taken = 0;
+    for (int c = 0x20; c < 0x7f; ++c)
+        for (int mods : { 0, (int) juce::ModifierKeys::shiftModifier, (int) juce::ModifierKeys::commandModifier })
+        {
+            const int code = c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c;
+            const bool theirs = a.keyboard.keyPressed (juce::KeyPress (c, juce::ModifierKeys (mods), 0));
+            const bool ours = b.keyboard.keyPressed (kf::ui::Key (code, kf::ui::Modifiers (mods), 0));
+            differ += theirs == ours ? 0 : 1;
+            taken += ours ? 1 : 0;
+        }
+    std::printf ("    %d keys taken, %d differ\n", taken, differ);
+    CHECK_EQ (differ, 0);
+    CHECK_EQ (taken, 33);   // its 16 letters in either case, and ";"
+
+    // Held, each its note, as JUCE's keyStateChanged sums them: C5 (72) up, at full strength.
+    auto& state = o.keyboardState;
+    auto told = [&] (int code, bool down, int mods = 0)
+    {
+        kf::ui::noteKeyHeld (code, down, kf::ui::Modifiers (mods));
+        kf::ui::keysToldBy (false);
+        return b.keyboard.keyStateChanged (down);
+    };
+    const std::string keys = "AWSEDFTGYHUJKOLP;";
+    for (size_t i = 0; i < keys.size(); ++i)
+    {
+        CHECK (told (keys[i], true));
+        CHECK (state.isNoteOn (1, 72 + (int) i));
+    }
+    CHECK (! told ('Z', true));   // not one of its keys: nothing changed, not used
+    told ('Z', false);
+    for (int n = 0; n < 128; ++n) CHECK_EQ (state.isNoteOn (1, n), n >= 72 && n < 72 + (int) keys.size());
+    CHECK (told ('W', false));
+    CHECK (! state.isNoteOn (1, 73));
+    CHECK (state.isNoteOn (1, 72));
+    // Shift pressed: a key held with Shift isn't the plain key, so its note stops (JUCE's isCurrentlyDown).
+    told (0, true, kf::ui::Modifiers::shift);
+    for (int n = 0; n < 128; ++n) CHECK (! state.isNoteOn (1, n));
+    kf::ui::forgetKeysHeld ({ kf::ui::Modifiers::shift });   // every key let go, then Shift
+    told (0, false, 0);
+    for (int n = 0; n < 128; ++n) CHECK (! state.isNoteOn (1, n));
+    // Held again, then the keys go to another view: every note let go.
+    CHECK (told ('A', true));
+    CHECK (state.isNoteOn (1, 72));
+    b.keyboard.focusLost();
+    CHECK (! state.isNoteOn (1, 72));
+    kf::ui::forgetKeysHeld ({});
+}
