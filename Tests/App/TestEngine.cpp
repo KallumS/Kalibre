@@ -1875,6 +1875,36 @@ TEST ("audio thread (0193, layer 5): MIDI made denser by a change has room at on
     engine.audioDeviceStopped();
 }
 
+TEST ("stage 6 (0199, layer 3): each track's source is a processor of Kalibre's own; a burst past its holder's first MIDI room, 10,000 controller moves in one block, is all played")
+{
+    CHECK ((std::is_base_of_v<kf::audio::Processor, TrackSource>));
+    const auto click = clickFile (0.25);
+    auto p = busySong (click);
+    for (auto& t : p.tracks)
+        if (t.name == "Keys")
+            for (auto& c : t.clips())
+                if (c.kind == Clip::Kind::Midi)
+                    for (int i = 0; i < 10000; ++i)   // about 90,000 bytes in one block: more than 64 KB
+                        c.midi.events.push_back ({ PPQ, EventType::Controller, 0, 1 + i % 100, i % 128 });
+    PluginManager plugins;
+    Engine engine (plugins);
+    FakeDevice device (48000);
+    startWith (engine, device, p);
+    for (auto& t : p.tracks) CHECK (engine.source (t.id) != nullptr);
+    engine.locate (0.0);
+    engine.play();
+    AudioBuffer<float> out (2, 512), in (2, 512);
+    in.clear();
+    float* outs[] { out.getWritePointer (0), out.getWritePointer (1) };
+    const float* ins[] { in.getReadPointer (0), in.getReadPointer (1) };
+    for (int i = 0; i < 100; ++i) { out.clear(); engine.audioDeviceIOCallbackWithContext (ins, 2, outs, 2, 512, {}); }
+    int left = engine.audioGraph().midiDropped.load();
+    for (auto& t : p.tracks) if (auto* s = engine.source (t.id)) left += s->midiDropped.load();
+    CHECK_EQ (left, 0);
+    engine.stop();
+    engine.audioDeviceStopped();
+}
+
 TEST ("quick changes (0193, layer 3): a song changed many times, a track at a time, sounds as the same song given to a new engine, sample for sample")
 {
     const auto click = clickFile (0.25);

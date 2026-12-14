@@ -195,9 +195,17 @@ public:
         const int channels = std::max ({ l.inputs, l.outputs, getTotalNumInputChannels(), getTotalNumOutputChannels(), 1 });
         // Room for its pointers and MIDI now, so a block never asks for memory.
         audio.setSize (channels, std::max (1, block));
-        midi.ensureSize (1 << 16);
+        midi.ensureSize ((std::size_t) std::max (8192, room));   // the graph's least; it says when more is needed
         own->prepareToPlay (rate, block);
     }
+    // Room for a block's MIDI (the graph's, from its busiest stretch, made before it plays):
+    // what it is handed and what it adds fit without asking for memory (0193, layer 5).
+    void makeMidiRoom (int bytes)
+    {
+        room = std::max (room, bytes);
+        midi.ensureSize ((std::size_t) std::max (8192, room));
+    }
+    std::size_t midiRoom() const { return midi.bytes().capacity(); }
     void releaseResources() override { own->releaseResources(); }
     void reset() override { own->reset(); }
 
@@ -252,6 +260,7 @@ private:
     std::unique_ptr<kf::audio::Processor> own;
     kf::audio::Buffer<float> audio;
     kf::midi::Buffer midi;
+    int room = 0;
 
     static std::map<std::type_index, std::function<juce::AudioProcessorEditor* (OwnProcessor&)>>& panels()
     {

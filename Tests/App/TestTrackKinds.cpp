@@ -2630,7 +2630,8 @@ TEST ("fix note timings and volume: with a track delay, each note's own delay ma
 TEST ("tracks: a track's playback starts no thread of its own until it records, so thousands of tracks open and close quickly (0175)")
 {
     Shared shared;
-    TrackSource source (shared, 1);
+    OwnProcessor held (std::make_unique<TrackSource> (shared, 1));   // as the engine holds it (stage 6)
+    auto& source = *kfOf<TrackSource> (&held);
     CHECK (! source.writerRunning());
     const auto f = folder().getChildFile ("writer-thread.wav");
     source.startRecording (f, 48000.0);

@@ -8,7 +8,7 @@ Kalibre's own instead of JUCE's `AudioProcessor`.
 every track's fader, every send's level, the metronome, an FX track's gate
 and blend, a switched-off plug-in's stand-in delay and the tests' simple
 devices, the Note Splitter, every JSFX device, Kalibre Drums, Drum Pads, the Clip Launcher, Kalibre
-Synth, Kalibre Sampler, Trombolese, the Multiband, the Stereo Split, the Container, XY Morph, the Hardware Insert and the family's ReaImGui and gfx tools are Kalibre's own processors, held for JUCE's graph by
+Synth, Kalibre Sampler, Trombolese, the Multiband, the Stereo Split, the Container, XY Morph, the Hardware Insert, the family's ReaImGui and gfx tools and every track's source are Kalibre's own processors, held for JUCE's graph by
 `kal::OwnProcessor` (a JUCE plug-in instance); the track's source and the
 other built-in devices are still JUCE's, and move one at a time.
 **Code:** `Source/Framework/Processor.h`, `Source/Engine/OwnProcessor.h` ·
@@ -87,6 +87,7 @@ It writes nothing to the log.
 | An FX track's gate and blend play as before | "fx tracks: " (3), the cancellation tests | passes | passes |
 | A switched-off plug-in's delay keeps tracks in line | "a switched-off (unloaded) plug-in still delays…" (0086) | passes | passes |
 | Kalibre Synth, Kalibre Sampler and Trombolese seen from outside as before: every knob's id, name, unit, steps and words, the presets, the settings saved, byte for byte | "stage 6 (0199, layer 3): Kalibre Synth, Kalibre Sampler and Trombolese…" (a fingerprint of each, recorded from JUCE's) | passes | passes |
+| Every track's source (its clips' notes and sound, automation, modulators, recording) Kalibre's own, playing as before with nothing asked of memory mid-block: the holder takes the graph's MIDI room (8 KB at least, more when the song needs it) | "stage 6 (0199, layer 3): each track's source…" (a burst of 10,000 controller moves, all played), "audio thread (0193" (3), "tracks: " (7), "engine: " (11), "automation" (7), "modulat" (9), "count-in" (2), 46 recording tests, "neutral: " (15) | passes | passes |
 | The family's ReaImGui and gfx tools (Starting Blocks, Good Idea, …) seen from outside as before (description, MIDI, settings saved), playing and drawing as before | "stage 6 (0199, layer 3): the family's ReaImGui and gfx tools…" (fingerprint recorded from JUCE's), "lua tools: " (2), "ReaImGui tools: " (2), "battle pass" (7), "family devices: Good Idea…", "state (0194, layer 6)" | passes | passes |
 | The Hardware Insert seen from outside as before, its panel opening, and still played on its own (it shares the interface's channels, 0078) | "stage 6 (0199, layer 3): the Hardware Insert…" (fingerprint recorded from JUCE's), "routing: an instrument's second output…", "state (0194, layer 6)" | passes | passes |
 | XY Morph seen from outside as before (X and Y, their words, settings saved), and playing as before | "stage 6 (0199, layer 3): XY Morph…" (fingerprint recorded from JUCE's), "x/y morph" (2), "engine: the X/Y morph…", "engine: a deactivated plug-in…" | passes | passes |
@@ -104,6 +105,12 @@ None yet: KalibreBench's graph measures once more devices have moved.
   the FX track's gate and blend and the switched-off plug-in's delay moved
   to it. Test first: "stage 6 (0199, layer 3): an FX track's gate and blend
   and a switched-off plug-in's delay are processors of Kalibre's own…".
+- 14 December 2026: every track's source moved. `OwnProcessor` now takes
+  the graph's MIDI room (`makeMidiRoom`, from 8 KB, the graph's least)
+  in place of a fixed 64 KB, so thousands of tracks don't each hold 64 KB;
+  `midiFits` has a twin for Kalibre's own MIDI buffer. KalibreBench
+  (Debug, 128 tracks): no slower. Test first: "stage 6 (0199, layer 3):
+  each track's source is a processor of Kalibre's own…".
 - 14 December 2026: the family's ReaImGui and gfx tools moved, held by
   `OwnProcessor` in place of `HostedProcessor`, which keeps only the two
   JUCE plug-ins built from the family's own source (ScaleView, Instant

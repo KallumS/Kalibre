@@ -84,8 +84,12 @@ Engine::Engine (PluginManager& pm) : pluginManager (pm)
     networkmidi::setReceiver ([this] (const MidiMessage& m) { incoming (networkmidi::portId, m); });
     graph.setPlayHead (this);
     // The hardware insert shares the interface's bus: one at a time (decision 0078).
-    graph.midiRoomOf = [] (AudioProcessor& p) { auto* s = dynamic_cast<TrackSource*> (&p); return s != nullptr ? s->midiRoom.load() : 0; };
-    graph.madeMidiRoom = [] (AudioProcessor& p, int room) { if (auto* t = dynamic_cast<TimedPlugin*> (&p)) t->makeMidiRoom (room); };
+    graph.midiRoomOf = [] (AudioProcessor& p) { auto* s = kfOf<TrackSource> (&p); return s != nullptr ? s->midiRoom.load() : 0; };
+    graph.madeMidiRoom = [] (AudioProcessor& p, int room)
+    {
+        if (auto* t = dynamic_cast<TimedPlugin*> (&p)) t->makeMidiRoom (room);
+        if (auto* o = dynamic_cast<OwnProcessor*> (&p)) o->makeMidiRoom (room);   // Kalibre's own, its source among them (stage 6)
+    };
     graph.runsAlone = [] (AudioProcessor& p) { return mustRunAlone (p); };
     tempo.post (std::make_unique<TempoMap>());
     // After every rebuild: how late each fader, send and plug-in hears its track (0096).
@@ -596,7 +600,7 @@ void Engine::timerCallback()
     if (++loadCountdown >= 10) { loadCountdown = 0; measureLoad(); }
     letGoOfOld (Time::getMillisecondCounter());
     for (auto& [id, t] : tracks)
-        if (auto* s = dynamic_cast<TrackSource*> (t.source ? t.source->getProcessor() : nullptr)) s->data.collect();
+        if (auto* s = kfOf<TrackSource> (t.source ? t.source->getProcessor() : nullptr)) s->data.collect();
     tempo.collect();
 }
 
@@ -678,14 +682,14 @@ Fader* Engine::fader (Id track) const
 TrackSource* Engine::recordSource (Id track) const
 {
     auto it = tracks.find (track);
-    if (it != tracks.end() && it->second.recorder) return dynamic_cast<TrackSource*> (it->second.recorder->getProcessor());
+    if (it != tracks.end() && it->second.recorder) return kfOf<TrackSource> (it->second.recorder->getProcessor());
     return source (track);
 }
 
 TrackSource* Engine::source (Id track) const
 {
     auto it = tracks.find (track);
-    return it == tracks.end() || ! it->second.source ? nullptr : dynamic_cast<TrackSource*> (it->second.source->getProcessor());
+    return it == tracks.end() || ! it->second.source ? nullptr : kfOf<TrackSource> (it->second.source->getProcessor());
 }
 
 std::string Engine::araStateOf (Id device) const
@@ -813,10 +817,10 @@ void Engine::sync (const Project& project, Id live, const File& folder)
         wantedTracks.insert (t->id);
         for (auto& d : t->devices) trackDevices[t->id].push_back (d.id);
         auto& nodes = tracks[t->id];
-        if (! nodes.source) nodes.source = graph.addNode (std::make_unique<TrackSource> (shared, t->id), {}, Kind::none);
+        if (! nodes.source) nodes.source = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<TrackSource> (shared, t->id)), {}, Kind::none);
         if (! nodes.fader) nodes.fader = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<Fader>()), {}, Kind::none);
         if (t->kind == TrackKind::Summing && ! nodes.recorder)
-            nodes.recorder = graph.addNode (std::make_unique<TrackSource> (shared, t->id), {}, Kind::none);
+            nodes.recorder = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<TrackSource> (shared, t->id)), {}, Kind::none);
         if (t->isFx() && ! nodes.gate)
         {
             nodes.gate = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<FxGate> (shared)), {}, Kind::none);
@@ -1188,7 +1192,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
         const double seconds = jmax (0, graph.getLatencySamples() - afterMaster) / rate;
         for (auto& [id, nodes] : tracks)
             if (nodes.recorder)
-                if (auto* r = dynamic_cast<TrackSource*> (nodes.recorder->getProcessor())) r->recordLatencySeconds = seconds;
+                if (auto* r = kfOf<TrackSource> (nodes.recorder->getProcessor())) r->recordLatencySeconds = seconds;
     }
 
     // ARA plug-ins (decision 0028): started once, then kept matching their track's audio clips.
@@ -1341,7 +1345,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
         // A track whose playing data would come out the same keeps what it has (layer 3):
         // the same track, tempo, articulation maps, song folder, plug-ins and wiring, and
         // the same audio ready for it. A note moved on one track of thousands remakes one.
-        auto* source = dynamic_cast<TrackSource*> (nodes.source->getProcessor());
+        auto* source = kfOf<TrackSource> (nodes.source->getProcessor());
         if (const auto* had = source ? source->data.latest() : nullptr; had != nullptr && sameAround)
             if (auto last = syncedTracks.find (t->id); last != syncedTracks.end() && last->second.track == *t
                 && araTracks.count (t->id) == syncedAra.count (t->id) && last->second.uses == usesOf (*t, nodes)
@@ -1439,7 +1443,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                 // The base is where the parameter sits before any modulation;
                 // a parameter already modulated keeps the base it had.
                 float base = p ? p->getValue() : 0.5f;
-                if (auto* old = dynamic_cast<TrackSource*> (nodes.source->getProcessor())->data.latest())
+                if (auto* old = kfOf<TrackSource> (nodes.source->getProcessor())->data.latest())
                     for (auto& om : old->modulators)
                         for (size_t k = 0; k < om.mod.targets.size() && k < om.bases.size(); ++k)
                             if (om.mod.targets[k].device == target.device && om.mod.targets[k].param == target.param)
@@ -1863,7 +1867,7 @@ bool Engine::renderOfflineFx (const Clip& clip, const File& source, const File& 
 float Engine::modulationBase (Id track, Id device, int param, float fallback) const
 {
     if (auto it = tracks.find (track); it != tracks.end() && it->second.source)
-        if (auto* src = dynamic_cast<TrackSource*> (it->second.source->getProcessor()))
+        if (auto* src = kfOf<TrackSource> (it->second.source->getProcessor()))
             if (const auto* d = src->data.latest())
                 for (const auto& run : d->modulators)
                     for (size_t k = 0; k < run.mod.targets.size() && k < run.bases.size(); ++k)

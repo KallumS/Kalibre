@@ -319,7 +319,8 @@ private:
 void mixRegion (const playback::AudioRegion&, const juce::AudioBuffer<float>&, double rate,
                 long long first, int length, double* l, double* r);
 
-class TrackSource : public juce::AudioProcessor, public MidiTap
+// Kalibre's own processor (stage 6, 0199 layer 3), held for the graph by OwnProcessor.
+class TrackSource : public kf::audio::Processor, public MidiTap
 {
 public:
     TrackSource (Shared&, Id track);
@@ -414,22 +415,13 @@ public:
     // Last-touched: a parameter of this track's plug-ins being written by a hand.
     Id trackId;
 
-    const juce::String getName() const override { return "Source"; }
+    kf::String getName() const override { return "Source"; }
+    Layout layout() const override { return { 2, 2 }; }
     void prepareToPlay (double, int) override;
-    void releaseResources() override {}
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     double getTailLengthSeconds() const override { return 0; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
-    bool hasEditor() const override { return false; }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
-    void changeProgramName (int, const juce::String&) override {}
-    void getStateInformation (juce::MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
 
 private:
     Shared& shared;
@@ -443,7 +435,8 @@ private:
     std::array<Waiting, 256> waiting {};
     int waitingCount = 0;
     std::array<std::uint16_t, 16 * 128> skipped {};    // note-ons not played this time, whose note-offs are dropped too
-    void emit (const Data&, const std::uint8_t* bytes, int size, int at, juce::MidiBuffer&);
+    void emit (const Data&, const std::uint8_t* bytes, int size, int at, kf::midi::Buffer&);
+    double rate = 48000;   // set in prepareToPlay
     std::array<modulation::Runner, 32> runners;
     std::array<Id, 32> runnerIds {};
     juce::AudioBuffer<float> live;
@@ -477,8 +470,8 @@ private:
     std::atomic<bool> keeping { false };
 
     void playSegment (const Data&, double from, double to, int offset, int length,
-                      juce::AudioBuffer<float>&, juce::MidiBuffer&);
-    void stopAll (juce::MidiBuffer&, int at);
+                      kf::audio::Buffer<float>&, kf::midi::Buffer&);
+    void stopAll (kf::midi::Buffer&, int at);
     void applyAutomation (const Data&, double seconds);
 };
 

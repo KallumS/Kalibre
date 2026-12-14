@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- Every track's own playing and recording part runs on Kalibre's own device base (stage 6, 0199 layer 3; it plays, records and automates as before, no slower)
 - The family's ReaImGui and gfx tools run on Kalibre's own device base (stage 6, 0199 layer 3; they look, play and save as before)
 - The Hardware Insert runs on Kalibre's own device base (stage 6, 0199 layer 3; it looks, plays and saves as before, and still plays on its own)
 - The tests' arpeggiator and sloppy library run on Kalibre's own device base (stage 6, 0199 layer 3)

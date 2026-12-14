@@ -150,10 +150,10 @@ switch, as the window's and the audio files' do.
   (Kalibre Synth, Kalibre Sampler, Trombolese; their knobs turn the
   stand-ins for now), the Multiband, the Stereo Split, the Container and
   XY Morph, the Hardware Insert, the tests' arpeggiator and sloppy
-  library and the family's ReaImGui and gfx tools moved, with the play
+  library, the family's ReaImGui and gfx tools and every track's source
+  moved, with the play
   head, the MIDI effect flag, descriptions, panels, presets and a
-  settings-changed signal. Still JUCE's: the track's source (a node of
-  the graph, its automation reaching plug-ins' parameters), ScaleView and
+  settings-changed signal. Still JUCE's: ScaleView and
   Instant Virtual Instrument (JUCE plug-ins from the family's own source,
   in `HostedProcessor`), and two test devices with more than one set of
   channels (multi-output, sidechain), waiting for Kalibre's own processor

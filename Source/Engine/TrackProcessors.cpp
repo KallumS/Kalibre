@@ -165,8 +165,7 @@ void Fader::processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m)
 
 //==============================================================================
 TrackSource::TrackSource (Shared& s, Id track)
-    : AudioProcessor (BusesProperties().withInput ("In", AudioChannelSet::stereo()).withOutput ("Out", AudioChannelSet::stereo())),
-      trackId (track), shared (s)
+    : trackId (track), shared (s)
 {
     // The writing thread starts with the first recording, not here: with thousands of
     // tracks, a thread each sat idle, and stopping them all took minutes on Windows (0175).
@@ -178,8 +177,9 @@ TrackSource::~TrackSource()
     writer.reset();
 }
 
-void TrackSource::prepareToPlay (double rate, int block)
+void TrackSource::prepareToPlay (double r, int block)
 {
+    rate = r;
     live.setSize (2, block);
     blockTicks.assign ((size_t) jmax (block, 8192), 0.0);
     lateTicks.assign ((size_t) jmax (block, 8192), 0.0);
@@ -196,7 +196,7 @@ void TrackSource::keepInput (bool keep)
 {
     if (keep && history.getNumSamples() == 0)
     {
-        history.setSize (2, (int) (jmax (8000.0, getSampleRate()) * 60));
+        history.setSize (2, (int) (jmax (8000.0, rate) * 60));
         history.clear();
         historyWrite = 0;
     }
@@ -206,7 +206,7 @@ void TrackSource::keepInput (bool keep)
 AudioBuffer<float> TrackSource::recentInput (double seconds) const
 {
     const int size = history.getNumSamples();
-    const int n = jmin (size, (int) (seconds * getSampleRate()));
+    const int n = jmin (size, (int) (seconds * rate));
     AudioBuffer<float> out (2, jmax (0, n));
     const int end = historyWrite.load();
     for (int i = 0; i < n; ++i)
@@ -258,7 +258,7 @@ void TrackSource::caught (const MidiBuffer& midi, bool fromOutput)
     }
 }
 
-void TrackSource::stopAll (MidiBuffer& midi, int at)
+void TrackSource::stopAll (kf::midi::Buffer& midi, int at)
 {
     waitingCount = 0;      // notes played late that hadn't started yet: not now
     skipped.fill (0);
@@ -270,17 +270,19 @@ void TrackSource::stopAll (MidiBuffer& midi, int at)
             auto& count = sounding[(size_t) (ch * 128 + note)];
             if (count > 0)
             {
-                midi.addEvent (MidiMessage::noteOff (ch + 1, note), at);
+                const std::uint8_t off[] { (std::uint8_t) (0x80 | ch), (std::uint8_t) note, 0 };
+                midi.addEvent (off, 3, at);
                 count = 0;
                 any = true;
             }
         }
-        if (any) midi.addEvent (MidiMessage::controllerEvent (ch + 1, 64, 0), at);
+        const std::uint8_t pedalUp[] { (std::uint8_t) (0xB0 | ch), 64, 0 };
+        if (any) midi.addEvent (pedalUp, 3, at);
     }
 }
 
 // Sends one message, keeping count of the notes sounding so each is ended once.
-void TrackSource::emit (const Data& d, const std::uint8_t* bytes, int size, int at, MidiBuffer& midi)
+void TrackSource::emit (const Data& d, const std::uint8_t* bytes, int size, int at, kf::midi::Buffer& midi)
 {
     // Only within the room the graph made for this block (stage 2, layer 5): the rest
     // is left out and counted, not made room for on the audio thread.
@@ -328,9 +330,9 @@ void mixRegion (const playback::AudioRegion& r, const AudioBuffer<float>& buf, d
 }
 
 void TrackSource::playSegment (const Data& d, double from, double to, int offset, int length,
-                               AudioBuffer<float>& audio, MidiBuffer& midi)
+                               kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
-    const double rate = shared.clock.rate > 0 ? shared.clock.rate : getSampleRate();
+    const double rate = shared.clock.rate > 0 ? shared.clock.rate : this->rate;
     // MIDI from the compiled list.
     const auto& list = d.compiled.midi;
     if (std::abs (from - lastEnd) > 1e-6)
@@ -599,7 +601,7 @@ void TrackSource::applyAutomation (const Data& d, double seconds)
     }
 }
 
-void TrackSource::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
+void TrackSource::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
     const int n = audio.getNumSamples();
     const Data* d = data.take();
@@ -608,7 +610,7 @@ void TrackSource::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
 
     // What comes in live: kept when monitoring, recorded when armed.
     if (n <= live.getNumSamples())
-        for (int c = 0; c < 2; ++c) live.copyFrom (c, 0, audio, jmin (c, audio.getNumChannels() - 1), 0, n);
+        for (int c = 0; c < 2; ++c) live.copyFrom (c, 0, audio.getReadPointer (jmin (c, audio.getNumChannels() - 1)), n);
 
     if (keeping && history.getNumSamples() > 0)
     {
@@ -649,14 +651,13 @@ void TrackSource::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
     if (d && d->armedMidi && clock.recording && clock.playing)
         for (const auto m : midi)
         {
-            const auto& msg = m.getMessage();
-            if (msg.getRawDataSize() > 3) continue;
+            if (m.numBytes > 3) continue;
             int s1, n1, s2, n2;
             playedFifo.prepareToWrite (1, s1, n1, s2, n2);
             if (n1 + n2 == 0) break;
             auto& slot = played[(size_t) (n1 > 0 ? s1 : s2)];
             slot.ticks = d->tempo.ticksAt (clock.secondsAt (m.samplePosition));
-            for (int i = 0; i < 3; ++i) slot.bytes[i] = i < msg.getRawDataSize() ? msg.getRawData()[i] : 0;
+            for (int i = 0; i < 3; ++i) slot.bytes[i] = i < m.numBytes ? m.data[i] : 0;
             playedFifo.finishedWrite (1);
         }
 
@@ -700,9 +701,10 @@ void TrackSource::processBlock (AudioBuffer<float>& audio, MidiBuffer& midi)
         if (runnerIds[i] != run.mod.id) { runners[i].reset(); runnerIds[i] = run.mod.id; }
         for (const auto m : midi)
         {
-            const auto msg = m.getMessage();
-            if (msg.isNoteOn()) runners[i].noteOn();
-            else if (msg.isNoteOff()) runners[i].noteOff();
+            if (m.numBytes < 3) continue;
+            const int status = m.data[0] & 0xF0;   // as JUCE's isNoteOn() and isNoteOff()
+            if (status == 0x90 && m.data[2] != 0) runners[i].noteOn();
+            else if (status == 0x80 || status == 0x90) runners[i].noteOff();
         }
         const double level = run.followLevel ? run.followLevel->load() : (d->fader ? d->fader->level.load() : 0.0f);
         const double v = runners[i].advance (run.mod, mc, level);

@@ -38,6 +38,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Messages.h"
+#include "MidiBuffer.h"
 
 #include <atomic>
 #include <functional>
@@ -60,6 +61,11 @@ inline thread_local int midiRoomHere = 0;
 inline bool midiFits (const juce::MidiBuffer& midi, int size)
 {
     return midiRoomHere <= 0 || midi.data.size() + 6 + size <= midiRoomHere;
+}
+// The same for Kalibre's own (stage 6): the holder hands it on in the same room.
+inline bool midiFits (const kf::midi::Buffer& midi, int size)
+{
+    return midiRoomHere <= 0 || (int) midi.bytes().size() + 6 + size <= midiRoomHere;
 }
 
 // A part of the graph: a processor, its id, whether it's bypassed (layer 2 of 0193).
