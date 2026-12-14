@@ -159,3 +159,12 @@ switch, as the window's and the audio files' do.
   Instant Virtual Instrument (JUCE plug-ins from the family's own source,
   in `HostedProcessor`). Then further sets of channels on Kalibre's own
   processor, and the tests' multi-output and sidechain devices on them.
+- Layer 3 done (14 December): every built-in device and every track's
+  source is Kalibre's own processor, on Kalibre's own buffers, MIDI,
+  parameters and DSP, each checked against JUCE's (fingerprints, sound
+  to the last bit). Left for layer 4, as they go with the plug-ins: the
+  graph's parts and buffers (every plug-in is still a JUCE plug-in, so
+  Kalibre's buffers there now would only add a copy per device per
+  block), and ScaleView and Instant Virtual Instrument (JUCE plug-ins
+  from the family's own source). `juce_dsp` stays linked for the parity
+  tests alone. CI from here runs once a layer, at its end.
