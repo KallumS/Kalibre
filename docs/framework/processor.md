@@ -1,0 +1,96 @@
+# Something that plays sound (`kf::audio::Processor`)
+
+**In one sentence:** what every device in Kalibre answers to play its part
+of the music (its channels, getting ready, playing a block, how late it is),
+Kalibre's own instead of JUCE's `AudioProcessor`.
+
+**Status:** Kalibre's own, no JUCE (stage 6, decision 0199, layer 3). In use:
+an FX track's gate and blend and a switched-off plug-in's stand-in delay are
+Kalibre's own processors, held for JUCE's graph by `kal::OwnProcessor`; the
+other devices are still JUCE's, and move one at a time.
+**Code:** `Source/Framework/Processor.h`, `Source/Engine/OwnProcessor.h` ·
+**Tests:** `Tests/App/TestJuceGone.cpp` ("stage 6 (0199, layer 3)"), and
+every sound test of the devices moved ("fx tracks: ", 0086's, the
+cancellation tests) · **Decision:** 0199
+
+## What it does
+
+Every track, effect and instrument in Kalibre is a processor: it's told the
+sample rate and the longest block before playing, then handed each block of
+sound and MIDI to play in place. Until now each was a JUCE `AudioProcessor`.
+`kf::audio::Processor` is Kalibre's own, on Kalibre's own buffers
+(`kf::audio::Buffer`, `kf::midi::Buffer`), by JUCE's names, so a device moves
+over by changing what it's made from and its buffers' types, its sound code
+unchanged.
+
+While the graph is still JUCE's (and Kalibre's own graph still plays JUCE's
+processors), the engine holds each moved device in `kal::OwnProcessor`, a
+JUCE processor that plays it: Kalibre's buffer points at JUCE's very
+samples (nothing copied), the MIDI goes over as the same bytes, JUCE's
+"cleared" mark is carried in and back, and the device's latency is told to
+JUCE's graph whenever it changes. `kal::kfOf<T>` finds the device a JUCE
+processor holds.
+
+## How to use it
+
+```cpp
+class HeldDelay : public kf::audio::Processor
+{
+public:
+    explicit HeldDelay (int samples) : length (samples) { setLatencySamples (length); }
+    kf::String getName() const override { return "Switched-off Plug-in's Delay"; }
+    Layout layout() const override { return { 2, 2 }; }   // channels in, out
+    void prepareToPlay (double rate, int block) override { /* make room */ }
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override { /* play */ }
+};
+
+// In the engine, until the graph is Kalibre's own:
+graph.addNode (std::make_unique<kal::OwnProcessor> (std::make_unique<HeldDelay> (300)), {}, Kind::none);
+if (auto* d = kal::kfOf<HeldDelay> (node->getProcessor())) { /* it's ours */ }
+```
+
+## Threads
+
+`processBlock` on the audio thread: it mustn't allocate, lock or wait.
+`OwnProcessor` makes its room in `prepareToPlay` (its buffer's pointers, 64 KB
+for MIDI) so handing a block over asks for no memory. The rest on the
+message thread; `latencyChanged` is called where the latency is set.
+
+## Each system
+
+The same on the Mac, Windows and Linux.
+
+## Switches and settings
+
+None of its own: the devices moved are Kalibre's own on every system. The
+graph's switch (`KALIBRE_OWN_GRAPH`, and `KALIBRE_JUCE_GRAPH` once it's the
+default) chooses who plays them.
+
+## When it goes wrong
+
+| What you see | Why it happens | What to do |
+| --- | --- | --- |
+| An FX track's effect heard where it shouldn't be, or not faded | The gate or blend handed different samples | The "fx tracks: " tests and "stage 6 (0199, layer 3): a processor of Kalibre's own, held for JUCE's graph…" |
+| Tracks out of line after switching a plug-in off | The stand-in delay's latency not told to the graph | 0086's test, "a switched-off (unloaded) plug-in still delays…" |
+| Silence after a device that did nothing, or noise where there was silence | The cleared mark not carried back | The holder test checks both ways |
+
+It writes nothing to the log.
+
+## Parity with JUCE
+
+| Feature | Checked by | JUCE's way | Kalibre's own |
+| --- | --- | --- | --- |
+| The very samples and MIDI bytes handed over and back, the cleared mark carried, latency told, state kept | app test "stage 6 (0199, layer 3): a processor of Kalibre's own, held for JUCE's graph…" | passes | passes |
+| An FX track's gate and blend play as before | "fx tracks: " (3), the cancellation tests | passes | passes |
+| A switched-off plug-in's delay keeps tracks in line | "a switched-off (unloaded) plug-in still delays…" (0086) | passes | passes |
+
+## Measures
+
+None yet: KalibreBench's graph measures once more devices have moved.
+
+## History
+
+- 14 December 2026: made (stage 6, 0199 layer 3), with `kal::OwnProcessor`;
+  the FX track's gate and blend and the switched-off plug-in's delay moved
+  to it. Test first: "stage 6 (0199, layer 3): an FX track's gate and blend
+  and a switched-off plug-in's delay are processors of Kalibre's own…".

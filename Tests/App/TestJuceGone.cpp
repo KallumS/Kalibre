@@ -454,3 +454,99 @@ TEST ("stage 6 (0199, layer 3): Kalibre's own audio buffer gives the same sample
     CHECK_EQ (audioBuffersDiffer<float> (2), 0);
     CHECK_EQ (audioBuffersDiffer<double> (3), 0);
 }
+
+#include "OwnProcessor.h"
+
+namespace
+{
+// Halves the left channel, says a note off after what came in, and can say it's later now.
+struct Halver : kf::audio::Processor
+{
+    bool touch = true;
+    kf::String getName() const override { return "Halver"; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return true; }
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override
+    {
+        if (touch) b.applyGain (0, 0, b.getNumSamples(), 0.5f);
+        const std::uint8_t off[] { 0x80, 60, 0 };
+        m.addEvent (off, 3, 7);
+    }
+    std::vector<std::uint8_t> getState() const override { return { 1, 2, 3 }; }
+    std::vector<std::uint8_t> given;
+    void setState (const std::uint8_t* d, std::size_t n) override { given.assign (d, d + n); }
+};
+} // namespace
+
+TEST ("stage 6 (0199, layer 3): a processor of Kalibre's own, held for JUCE's graph, plays JUCE's very samples and MIDI and gives them back, keeps JUCE's cleared mark, says its latency, keeps its state")
+{
+    using namespace juce;
+    auto made = std::make_unique<Halver>();
+    auto* halver = made.get();
+    kal::OwnProcessor held (std::move (made));
+    CHECK_EQ (held.getName(), String ("Halver"));
+    CHECK_EQ (held.getTotalNumInputChannels(), 2);
+    CHECK_EQ (held.getTotalNumOutputChannels(), 2);
+    CHECK (kal::kfOf<Halver> (&held) == halver);
+    held.prepareToPlay (48000, 64);
+    AudioBuffer<float> b (2, 64);
+    for (int i = 0; i < 64; ++i) { b.setSample (0, i, 0.25f * (float) i); b.setSample (1, i, -0.5f); }
+    MidiBuffer m;
+    m.addEvent (MidiMessage::noteOn (1, 60, (uint8) 100), 3);
+    const auto* left = b.getReadPointer (0);
+    held.processBlock (b, m);
+    CHECK (b.getReadPointer (0) == left);   // the same samples, not a copy
+    CHECK_EQ (b.getSample (0, 10), 1.25f);
+    CHECK_EQ (b.getSample (1, 10), -0.5f);
+    MidiBuffer wanted;
+    wanted.addEvent (MidiMessage::noteOn (1, 60, (uint8) 100), 3);
+    wanted.addEvent (MidiMessage::noteOff (1, 60, (uint8) 0), 7);
+    CHECK (std::vector<uint8> (m.data.begin(), m.data.end()) == std::vector<uint8> (wanted.data.begin(), wanted.data.end()));
+    // Silence in, left alone: still marked silence. Written to: no longer.
+    b.clear();
+    halver->touch = false;
+    held.processBlock (b, m);
+    CHECK (b.hasBeenCleared());
+    halver->touch = true;
+    b.clear();
+    b.setNotClear();
+    held.processBlock (b, m);
+    CHECK (! b.hasBeenCleared());
+    // Its latency, told to JUCE's graph as it changes.
+    halver->setLatencySamples (128);
+    CHECK_EQ (held.getLatencySamples(), 128);
+    // Its state.
+    MemoryBlock state;
+    held.getStateInformation (state);
+    CHECK_EQ ((int) state.getSize(), 3);
+    held.setStateInformation (state.getData(), (int) state.getSize());
+    CHECK ((halver->given == std::vector<std::uint8_t> { 1, 2, 3 }));
+}
+
+#include "TrackProcessors.h"
+
+TEST ("stage 6 (0199, layer 3): an FX track's gate and blend and a switched-off plug-in's delay are processors of Kalibre's own in the engine's graph")
+{
+    using namespace juce;
+    using namespace kal;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Track");
+    edit::addTrack (c.project, TrackKind::Fx, "FX");
+    const Id dev = edit::addDevice (c.project, t, { "Kalibre", "test-latency:300", "Latency" }, DeviceRole::AudioFx);
+    c.refresh();
+    c.setDeviceActive (dev, false);
+    int gates = 0, blends = 0, delays = 0, delayLength = 0;
+    for (auto* n : engine.audioGraph().getNodes())
+    {
+        if (kfOf<FxGate> (n->getProcessor())) ++gates;
+        if (kfOf<FxBlend> (n->getProcessor())) ++blends;
+        if (auto* d = kfOf<HeldDelay> (n->getProcessor())) { ++delays; delayLength = d->length; }
+    }
+    CHECK_EQ (gates, 1);
+    CHECK_EQ (blends, 1);
+    CHECK_EQ (delays, 1);
+    CHECK_EQ (delayLength, 300);
+}

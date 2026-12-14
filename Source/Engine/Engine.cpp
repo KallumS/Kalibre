@@ -521,7 +521,7 @@ void Engine::lineUpAutomation()
             if (auto* f = dynamic_cast<Fader*> (tn.fader->getProcessor())) f->automationDelay = jmax (0, at (tn.fader) - base);
         for (auto& [to, node] : tn.sends)
             if (auto* g = node ? dynamic_cast<SendGain*> (node->getProcessor()) : nullptr) g->automationDelay = jmax (0, at (node) - base);
-        if (auto* gate = tn.gate ? dynamic_cast<FxGate*> (tn.gate->getProcessor()) : nullptr) gate->automationDelay = at (tn.gate);
+        if (auto* gate = tn.gate ? kfOf<FxGate> (tn.gate->getProcessor()) : nullptr) gate->automationDelay = at (tn.gate);
     }
     for (auto& [id, node] : deviceNodes)
         if (auto* tp = node ? dynamic_cast<TimedPlugin*> (node->getProcessor()) : nullptr)
@@ -817,8 +817,8 @@ void Engine::sync (const Project& project, Id live, const File& folder)
             nodes.recorder = graph.addNode (std::make_unique<TrackSource> (shared, t->id), {}, Kind::none);
         if (t->isFx() && ! nodes.gate)
         {
-            nodes.gate = graph.addNode (std::make_unique<FxGate> (shared), {}, Kind::none);
-            nodes.blend = graph.addNode (std::make_unique<FxBlend>(), {}, Kind::none);
+            nodes.gate = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<FxGate> (shared)), {}, Kind::none);
+            nodes.blend = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<FxBlend>()), {}, Kind::none);
         }
         if (t->frozen) continue;   // a frozen track's plug-ins are unloaded
         const Id active = t->version().id;
@@ -956,11 +956,11 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                 if (! d.active && d.role == DeviceRole::AudioFx && heldSamples (d) > 0)
                 {
                     auto& held = heldDelays[d.id];
-                    auto* now = held ? dynamic_cast<HeldDelay*> (held->getProcessor()) : nullptr;
+                    auto* now = held ? kfOf<HeldDelay> (held->getProcessor()) : nullptr;
                     if (! now || now->length != heldSamples (d))
                     {
                         if (held) bury (held);
-                        held = graph.addNode (std::make_unique<HeldDelay> (heldSamples (d)), {}, Kind::none);
+                        held = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<HeldDelay> (heldSamples (d))), {}, Kind::none);
                     }
                     keepHeld.insert (d.id);
                     fx.push_back (held->nodeID);
@@ -1320,7 +1320,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
             f->bus = t->kind == TrackKind::Master || t->isFolder() || t->isCue();
             f->frontBack = (float) t->frontBack;
         }
-        if (auto* gate = nodes.gate ? dynamic_cast<FxGate*> (nodes.gate->getProcessor()) : nullptr)
+        if (auto* gate = nodes.gate ? kfOf<FxGate> (nodes.gate->getProcessor()) : nullptr)
         {
             gate->on = ! t->mute && t->enabled;
             gate->spans.post (std::make_unique<std::vector<fxtracks::Span>> (fxtracks::spansOf (project, *t)));

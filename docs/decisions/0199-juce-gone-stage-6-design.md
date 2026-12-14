@@ -136,5 +136,10 @@ switch, as the window's and the audio files' do.
   yet handed to the graph's nodes, which wait for Kalibre's own processor.
   Then `kf::audio::Buffer`, a block of sound, JUCE's `AudioBuffer` bit for
   bit (its cleared mark, resizing, sharing; the sums by vDSP on the Mac and
-  unfused elsewhere, as JUCE's), float and double. Next: Kalibre's own
-  processor, and the built-in devices on it.
+  unfused elsewhere, as JUCE's), float and double. Then
+  `kf::audio::Processor`, held for JUCE's graph by `kal::OwnProcessor`
+  (the same samples and MIDI bytes, the cleared mark, latency told): the
+  FX track's gate and blend and a switched-off plug-in's delay moved to
+  it, their sound tests unchanged. Next: the other track processors
+  (fader, sends, source, metronome), then the instruments and devices,
+  which need Kalibre's own parameters and editors.

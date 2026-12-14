@@ -87,6 +87,9 @@ public:
 
     // The bytes as kept: the same as JUCE's MidiBuffer::data for the same messages.
     const std::vector<std::uint8_t>& bytes() const noexcept { return data; }
+    // Another buffer's bytes as kept (JUCE's, handing a block to a processor of Kalibre's own):
+    // no allocation while they fit its room.
+    void setBytes (const std::uint8_t* bytes, std::size_t size) { data.assign (bytes, bytes + size); }
     std::size_t room() const noexcept { return data.capacity(); }
 
 private:
