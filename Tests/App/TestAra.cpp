@@ -258,6 +258,7 @@ TEST ("ARA (0199, layer 4): through Kalibre's own VST3 hosting, in Kalibre and a
     // The test plug-in keeps the Edit last played for the whole program (each copy's
     // document reads it), so an edited play follows an unedited one, which sets it back
     // to its first value, as the tests above run.
+    vst3::choose (false);
     const auto byJuce = play (false, {}, 0.8f);
     vst3::choose (true);
     const auto ownReopened = play (false, byJuce.archive);
@@ -265,6 +266,7 @@ TEST ("ARA (0199, layer 4): through Kalibre's own VST3 hosting, in Kalibre and a
     const auto ownApart = play (true, {}, 0.8f);
     vst3::choose (false);
     const auto juceReopened = play (false, own.archive);
+    vst3::choose ({});   // back to the default
     std::printf ("  Kalibre's hosting: heard %d times (JUCE's %d), archive %d characters (JUCE's %d); apart heard %d\n", own.heard, byJuce.heard,
                  (int) own.archive.size(), (int) byJuce.archive.size(), ownApart.heard);
     CHECK (loudestIn (byJuce.sound, 0.5, 1.5) > 0.3f);   // there's sound to cancel

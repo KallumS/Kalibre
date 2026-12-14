@@ -37,7 +37,7 @@ judged against those five, and each has measures in the
 | Folders: where Kalibre keeps its files | [folders.md](folders.md) | `Source/Framework/Folders.*` | Kalibre's own; JUCE only builds the path |
 | The benchmark | [benchmark.md](benchmark.md) | `tools/Bench.cpp` | Runs on CI for every build (0191) |
 | Plug-ins apart (stage 1) | [plugins-apart.md](plugins-apart.md) | `Source/Engine/PluginApart.*` | Designed (0192); layers 1 to 7 done (ARA apart, layer 7, 12 December); off unless `KALIBRE_PLUGINS_APART=all` |
-| Kalibre's own VST3 and AU hosting | [vst3-host.md](vst3-host.md) | `Source/Engine/Vst3Host.*`, `AuHost.*` | Built and tested against JUCE's (0192, layer 6); off unless `KALIBRE_OWN_HOSTING` |
+| Kalibre's own VST3 and AU hosting | [vst3-host.md](vst3-host.md) | `Source/Engine/Vst3Host.*`, `AuHost.*` | Built and tested against JUCE's (0192, layer 6); used by default (0199, layer 4), JUCE's with `KALIBRE_JUCE_HOSTING=on` |
 | The channel between processes | [apart-channel.md](apart-channel.md) | `Source/Framework/Apart.*` | Kalibre's own, no JUCE; tested; used by plug-ins apart |
 | The Mac's sound cards (stage 2) | [coreaudio.md](coreaudio.md) | `Source/Framework/CoreAudio.*`, `Source/Engine/OwnAudioDevice.*` | Kalibre's own, no JUCE (0193, layer 6); on by default (0199 layer 2), JUCE's with `KALIBRE_JUCE_DEVICES=on` |
 | Linux's sound cards (stage 2) | [alsa.md](alsa.md) | `Source/Framework/Alsa.*`, `Source/Engine/OwnAudioDevice.*` | Kalibre's own, no JUCE (0193, layer 6); off unless `KALIBRE_OWN_DEVICES=on` |

@@ -9,11 +9,10 @@ list in Kalibre's own, with Kalibre's own text, files and XML; the browser,
 the Plug-in Manager, the menus and the rest read descriptions as Kalibre's.
 VST3s and Audio Units are found and described by Kalibre's own scans
 (`kal::vst3`, `kal::au`), by default, everywhere; CLAP was already
-Kalibre's own; LV2 and LADSPA (Linux) are still JUCE's. Hosting is still
-JUCE's by default: a description is turned into JUCE's where a plug-in is made.
-Kalibre's own hosting (`KALIBRE_OWN_HOSTING`) makes each VST3 and Audio Unit
-a **`Plugin`**, one of Kalibre's own processors (still off by default); CLAP,
-Kalibre's own hosting from the start, is one too, by default.
+Kalibre's own; LV2 and LADSPA (Linux) are still JUCE's, found and hosted.
+Kalibre's own hosting, by default (`KALIBRE_JUCE_HOSTING=on` for JUCE's),
+makes each VST3 and Audio Unit a **`Plugin`**, one of Kalibre's own
+processors; CLAP, Kalibre's own hosting from the start, is one too.
 **Code:** `Source/Framework/PluginDescription.*`, `Source/Framework/PluginList.*`, `Source/Framework/Plugin.*`;
 `Source/Engine/OwnPlugins.h` (each to JUCE's and back); the scans in
 `Source/Engine/Vst3Host.cpp` and `AuHost.mm` (their end), used by `PluginManager.cpp` · **Tests:** `Tests/App/TestJuceGone.cpp` · **Decision:** 0199

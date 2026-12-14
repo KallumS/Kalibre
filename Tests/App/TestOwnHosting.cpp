@@ -367,7 +367,7 @@ TEST ("own hosting: a state kept by either hosting opens in the other, the same"
 namespace
 {
 // The test plug-in apart, in a helper, opened there by JUCE's hosting and by Kalibre's, played both ways.
-void apartNullsAgainstJuce (const PluginDescription& d, std::function<void (bool)> choose)
+void apartNullsAgainstJuce (const PluginDescription& d, std::function<void (std::optional<bool>)> choose)
 {
     PluginRef ref;
     ref.format = d.pluginFormatName.toStdString();
@@ -393,7 +393,7 @@ void apartNullsAgainstJuce (const PluginDescription& d, std::function<void (bool
     };
     auto byJuceApart = make (false);
     auto ownApart = make (true);
-    choose (false);
+    choose ({});   // back to the default
 
     auto* a = dynamic_cast<PluginApart*> (byJuceApart.get());
     auto* b = dynamic_cast<PluginApart*> (ownApart.get());
@@ -438,7 +438,7 @@ void apartNullsAgainstJuce (const PluginDescription& d, std::function<void (bool
 
 TEST ("own hosting, VST3: apart, in its helper, Kalibre's hosting nulls against JUCE's")
 {
-    apartNullsAgainstJuce (testVst3(), [] (bool own) { vst3::choose (own); });
+    apartNullsAgainstJuce (testVst3(), [] (std::optional<bool> own) { vst3::choose (own); });
 }
 
 #if JUCE_MAC
@@ -448,7 +448,7 @@ TEST ("own hosting, AU: apart, in its helper, Kalibre's hosting nulls against JU
 {
     const auto d = testAu();
     CHECK (d.fileOrIdentifier.isNotEmpty());
-    if (d.fileOrIdentifier.isNotEmpty()) apartNullsAgainstJuce (d, [] (bool own) { au::choose (own); });
+    if (d.fileOrIdentifier.isNotEmpty()) apartNullsAgainstJuce (d, [] (std::optional<bool> own) { au::choose (own); });
 }
 
 TEST ("own hosting (0199, layer 4): a latency the plug-in changes while it plays reaches Kalibre, in its helper or not, by either hosting, VST3 and AU; by Kalibre's at once")
@@ -500,8 +500,8 @@ TEST ("own hosting (0199, layer 4): a latency the plug-in changes while it plays
                 if (own || d.pluginFormatName != "AudioUnit" || ! apart) CHECK (blocks <= 25);
                 p->releaseResources();
             }
-        au::choose (false);
-        vst3::choose (false);
+        au::choose ({});   // back to the default
+        vst3::choose ({});
         PluginApart::rule() = rule;
         PluginApart::deadlineMicros = deadline;
     }
@@ -648,7 +648,7 @@ Image pictureApart (bool own)
     vst3::choose (own);
     String error;
     auto p = pm.create (ref, rate, block, error);
-    vst3::choose (false);
+    vst3::choose ({});   // back to the default
     PluginApart::rule() = rule;
     auto* stand = dynamic_cast<PluginApart*> (p.get());
     CHECK (stand != nullptr);
@@ -1081,5 +1081,111 @@ TEST ("clap hosting (0199, layer 4): the test CLAP's window is a view the system
         w.empty();
     }
     CHECK (p->getActiveEditor() == nullptr);
+}
+
+#endif
+
+TEST ("own hosting (0199, layer 4): VST3 and Audio Unit plug-ins open in Kalibre's own hosting by default; KALIBRE_JUCE_HOSTING=on brings JUCE's back")
+{
+    const char* had = std::getenv ("KALIBRE_JUCE_HOSTING");
+    const std::string was = had != nullptr ? had : "";
+    auto setSwitch = [] (const char* value)
+    {
+       #if JUCE_WINDOWS
+        _putenv_s ("KALIBRE_JUCE_HOSTING", value != nullptr ? value : "");
+       #else
+        if (value != nullptr) setenv ("KALIBRE_JUCE_HOSTING", value, 1); else unsetenv ("KALIBRE_JUCE_HOSTING");
+       #endif
+    };
+    const auto rule = PluginApart::rule();
+    PluginApart::rule() = [] (const PluginRef&) { return false; };
+    for (const bool juceAsked : { false, true })
+    {
+        setSwitch (juceAsked ? "on" : nullptr);
+        for (const auto& d : testPlugins())
+        {
+            if (d.fileOrIdentifier.isEmpty()) continue;
+            PluginRef ref;
+            ref.format = d.pluginFormatName.toStdString();
+            ref.identifier = d.fileOrIdentifier.toStdString();
+            ref.name = d.name.toStdString();
+            if (auto xml = d.createXml()) ref.description = xml->toString().toStdString();
+            PluginManager pm;
+            String error;
+            auto p = pm.create (ref, rate, block, error);
+            CHECK (p != nullptr);
+            if (p == nullptr) continue;
+            const bool own = d.pluginFormatName == "VST3" ? vst3::isOwn (*p) : au::isOwn (*p);
+            std::printf ("  %s, %s: %s hosting\n", d.pluginFormatName.toRawUTF8(), juceAsked ? "JUCE's asked for" : "by default", own ? "Kalibre's" : "JUCE's");
+            CHECK (own == ! juceAsked);
+        }
+    }
+    setSwitch (had != nullptr ? was.c_str() : nullptr);
+    PluginApart::rule() = rule;
+}
+
+#if JUCE_MAC
+TEST ("own hosting (0199, layer 4): Apple's own Audio Units, real plug-ins on every Mac, are the same by both hostings: their knobs, their state, and their sound to silence")
+{
+    // Left out: AUNetSend (sends over the network), AURoundTripAAC and AUSoundIsolation
+    // (an encoder's and a learned model's own timing: not the same twice by either).
+    const char* codes[] = { "bpas", "dcmp", "dely", "dist", "filt", "greq", "hpas", "hshf", "lmtr", "lpas", "lshf",
+                            "mcmp", "mrev", "nbeq", "nutp", "pmeq", "rogr", "rvb2", "sdly", "tmpt" };
+    for (const char* code : codes)
+    {
+        const auto id = String ("AudioUnit:Effects/aufx,") + code + ",appl";
+        const auto found = kal::au::describe (kal::own (id));
+        CHECK (! found.empty());
+        if (found.empty()) continue;
+        const auto d = kal::toJuce (found.front());
+        auto a = byJuce (d);
+        auto b = byKalibre (d);
+        CHECK (a != nullptr && b != nullptr);
+        if (a == nullptr || b == nullptr) continue;
+        // Their knobs: the same names, values and words.
+        auto& pa = a->getParameters();
+        auto& pb = b->getParameters();
+        CHECK_EQ (pa.size(), pb.size());
+        int knobsApart = 0;
+        for (int i = 0; i < jmin (pa.size(), pb.size()); ++i)
+            if (pa[i]->getName (64) != pb[i]->getName (64) || pa[i]->getValue() != pb[i]->getValue() || pa[i]->getText (pa[i]->getValue(), 64) != pb[i]->getText (pb[i]->getValue(), 64))
+                ++knobsApart;
+        CHECK_EQ (knobsApart, 0);
+        // A second and a half of sound: a tone and seeded noise, the first knob moved half way through.
+        auto playIt = [] (AudioPluginInstance& p)
+        {
+            p.prepareToPlay (rate, block);
+            const int channels = jmax (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels());
+            const int blocks = (int) (1.5 * rate / block);
+            AudioBuffer<float> out (channels, blocks * block), b (channels, block);
+            Random noise (3);
+            for (int k = 0; k < blocks; ++k)
+            {
+                b.clear();
+                for (int i = 0; i < block; ++i)
+                {
+                    const float s = 0.3f * (float) std::sin ((k * block + i) * 0.03) + 0.1f * (noise.nextFloat() - 0.5f);
+                    for (int ch = 0; ch < jmin (2, p.getTotalNumInputChannels()); ++ch) b.setSample (ch, i, s);
+                }
+                if (k == blocks / 2 && ! p.getParameters().isEmpty()) p.getParameters()[0]->setValue (0.7f);
+                MidiBuffer midi;
+                p.processBlock (b, midi);
+                for (int ch = 0; ch < channels; ++ch) out.copyFrom (ch, k * block, b, ch, 0, block);
+            }
+            p.releaseResources();
+            return out;
+        };
+        const auto sa = playIt (*a);
+        const auto sb = playIt (*b);
+        const double left = leftAfterCancelling (sa, sb);
+        // Their state after: the same bytes.
+        MemoryBlock ma, mb;
+        a->getStateInformation (ma);
+        b->getStateInformation (mb);
+        std::printf ("  %-22s %3d knobs, %s apart; left after cancelling %g, loudest %.3f; state %s\n", d.name.toRawUTF8(), pa.size(),
+                     knobsApart == 0 ? "none" : String (knobsApart).toRawUTF8(), left, sa.getMagnitude (0, sa.getNumSamples()), ma == mb ? "the same" : "differs");
+        CHECK_EQ (left, 0.0);
+        CHECK (ma == mb);
+    }
 }
 #endif

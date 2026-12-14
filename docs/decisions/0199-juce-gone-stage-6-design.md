@@ -219,4 +219,7 @@ switch, as the window's and the audio files' do.
   through Kalibre's own VST3 and AU hosting, the test plug-in cancelling
   against JUCE's hosting to silence, in Kalibre and apart. LV2 and LADSPA
   on Linux stay with JUCE's hosting for now, the musician's choice
-  (14 December), to come back to after stage 6.
+  (14 December), to come back to after stage 6. Then Kalibre's own VST3
+  and AU hosting by default (`KALIBRE_JUCE_HOSTING=on` for JUCE's), its
+  rows green but real plug-ins by hand (the UAT), AUv3 and Windows' and
+  Linux's CI run; Apple's 20 own Audio Units proved the same both ways.

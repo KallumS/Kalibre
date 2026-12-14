@@ -4,8 +4,9 @@
 Units, with its own code, straight on the two standards, sounding and
 behaving exactly as they do through JUCE's hosting.
 
-**Status:** Kalibre's own, built and tested; not used unless asked
-(`KALIBRE_OWN_HOSTING`), until every row of the parity list is green.
+**Status:** Kalibre's own, used by default (0199, layer 4); JUCE's with
+`KALIBRE_JUCE_HOSTING=on`. Open: real plug-ins beyond Apple's by hand (the
+UAT), AUv3, and Windows' and Linux's run on CI.
 **Code:** `Source/Engine/Vst3Host.*`, `Source/Engine/AuHost.*` (the Mac's
 in `AuHost.mm`) · **Tests:** `Tests/App/TestOwnHosting.cpp`, with the test
 plug-in `Tests/Plugin/TestPlugin.cpp` · **Decision:** 0192 (layer 6)
@@ -107,9 +108,12 @@ The window's native holder is the one Kalibre's CLAP hosting already uses
 
 ## Switches and settings
 
-- **`KALIBRE_OWN_HOSTING`**: `vst3`, `au`, or both (`vst3,au`) to open
-  those plug-ins with Kalibre's own hosting. Unset (the default): JUCE's.
-- Tests choose with `vst3::choose (bool)`, `au::choose (bool)`.
+- **`KALIBRE_JUCE_HOSTING`**: `on` (or `1`) opens VST3s and Audio Units
+  with JUCE's hosting; `vst3` or `au` only that kind. Unset (the default):
+  Kalibre's own. Read each time a plug-in is made. (Before 14 December it
+  was the other way round: `KALIBRE_OWN_HOSTING` asked for Kalibre's.)
+- Tests choose with `vst3::choose (bool)`, `au::choose (bool)`, and
+  `choose ({})` goes back to the default.
 - Plug-ins apart: Kalibre tells each helper its choice when it opens its
   plug-in, and the helper says which hosting opened it
   (`PluginApart::hostedByKalibre()`).
@@ -145,9 +149,10 @@ every row passes on all three systems and by hand with real plug-ins.
 | Apart, in its helper: sound, latency, programs, state; its window | "apart, in its helper…", "apart, its own window" | passes | passes (Mac: VST3 and AU; the test program makes the test AU known in its helpers too) |
 | Windows and Linux | CI runs the VST3 tests | passes | to see on CI |
 | AUv3 units (made out of Kalibre's process, their view controller) | — | passes | built as JUCE's; not yet tested (the test plug-in is an AUv2) |
-| Real plug-ins (Kontakt, SINE, Serum, FabFilter, Valhalla…) | by hand on the Mac, then Windows and Linux | passes | not yet |
+| Apple's own Audio Units (20 of them: EQs, filters, dynamics, delays, reverbs, pitch, distortion): knobs, words, state and sound | "own hosting (0199, layer 4): Apple's own Audio Units…" (each cancels to exact silence, the state byte for byte) | passes | passes |
+| Other real plug-ins (Kontakt, SINE, Serum, FabFilter, Valhalla…) | by hand on the Mac, then Windows and Linux (the UAT) | passes | to check |
 | A plug-in's right-click menu in its window (VST3 `IContextMenu`): its items, a group as a submenu, ticks, greyed ones, at its place in the window; the chosen one told to it | "own hosting, VST3: a plug-in's right-click menu…" (the test plug-in asks as FabFilter's and u-he's do); real plug-ins by hand | passes | passes (Mac); real plug-ins by hand |
-| 64-bit processing, note expression, surround layouts beyond mono and stereo (VST3) | — | passes | not yet |
+| 64-bit processing, note expression, surround layouts beyond mono and stereo (VST3) | — (Kalibre plays at 32 bits, its tracks in stereo; JUCE's hosting drops note expression from a plug-in too) | passes | not used by Kalibre |
 | ARA (Melodyne): the factory from the ARA class of the audio class's name, joined to Kalibre's document through the component (VST3) or the unit's property (AU), in Kalibre and apart | "ARA (0199, layer 4): through Kalibre's own VST3 hosting…" (the test plug-in cancels against JUCE's hosting to silence, the same edit, either's opens in the other); every "ARA" test with `KALIBRE_OWN_HOSTING=vst3,au`; both ways | passes | passes (Mac; the AU by hand with Melodyne) |
 
 ## Measures
@@ -157,6 +162,11 @@ it once plug-ins apart use it.
 
 ## History
 
+- 14 December 2026: **Kalibre's own hosting by default** (0199, layer 4):
+  JUCE's with `KALIBRE_JUCE_HOSTING=on`. The test failed first (JUCE's
+  hosting by default). Apple's 20 own Audio Units proved the same both
+  ways. Every "own hosting", "clap hosting", "ARA", plug-ins apart and
+  layer 4 test passes both ways.
 - 14 December 2026: ARA through Kalibre's own hosting (0199, layer 4):
   `Plugin::araFactory` and `Plugin::joinAraDocument` (ARA's types kept out
   of kf), asked as JUCE's hosting asks; Kalibre's ARA document

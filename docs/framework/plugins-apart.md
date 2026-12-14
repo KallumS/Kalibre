@@ -292,9 +292,10 @@ synths it isn't yet.
   Kalibre, as now) or `all`: every plug-in from a file (VST3, AU, CLAP,
   LV2, LADSPA) apart, ARA ones too (layer 7). Kalibre's own devices stay
   in Kalibre. Tests set `PluginApart::rule()` themselves.
-- **`KALIBRE_OWN_HOSTING`** (`vst3`, `au`): Kalibre's own hosting
-  (layer 6, [vst3-host.md](vst3-host.md)), in Kalibre and in each helper,
-  which is told the choice when it opens its plug-in.
+- **`KALIBRE_JUCE_HOSTING`** (`on`, `vst3`, `au`): JUCE's hosting in
+  place of Kalibre's own, the default since 0199 layer 4
+  ([vst3-host.md](vst3-host.md)), in Kalibre and in each helper, which is
+  told the choice when it opens its plug-in.
 - **`PluginApart::deadlineMicros`**: 0 (the block's length) unless a test
   sets it; the null tests set it long so a busy CI machine is never late.
 - Later, **Run Apart** for each plug-in in the Plug-in Manager. Helpers

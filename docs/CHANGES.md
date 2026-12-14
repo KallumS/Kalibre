@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- VST3 plug-ins and Audio Units now open with Kalibre's own hosting by default; `KALIBRE_JUCE_HOSTING=on` brings JUCE's back. Apple's own Audio Units sound, save and show their knobs exactly as before (stage 6, 0199 layer 4)
 - Melodyne and other ARA plug-ins now work through Kalibre's own VST3 and Audio Unit hosting too, in Kalibre and in a plug-in's helper, sounding and keeping their edits exactly as before (stage 6, 0199 layer 4)
 - An Audio Unit that changes its latency while it plays is now heard at once by Kalibre's own hosting; in a plug-in's helper (plug-ins apart) it took a second to arrive (stage 6, 0199 layer 4)
 - A sample dropped on one of Transient Shuffler's rows now always goes into that row; before, now and then it went into the other one, as the device's drawing could take the file before it had seen where the pointer was (found by its test, which failed now and then)

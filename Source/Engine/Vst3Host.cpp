@@ -1686,15 +1686,23 @@ bool isOwn (const AudioPluginInstance& p) { return kfOf<Instance> (const_cast<Au
 
 namespace
 {
-std::atomic<bool>& choice()
+// A choice made (a test's, a helper told Kalibre's): 1 Kalibre's, 0 JUCE's; -1 none, the default.
+std::atomic<int>& choice()
 {
-    static std::atomic<bool> c { SystemStats::getEnvironmentVariable ("KALIBRE_OWN_HOSTING", {}).containsIgnoreCase ("vst3") };
+    static std::atomic<int> c { -1 };
     return c;
 }
 } // namespace
 
-bool chosen() { return choice().load(); }
-void choose (bool own) { choice() = own; }
+// Kalibre's own by default (0199, layer 4), JUCE's with KALIBRE_JUCE_HOSTING=on (or naming
+// this kind: vst3); read each time, as the other switches are.
+bool chosen()
+{
+    if (const auto c = choice().load(); c >= 0) return c == 1;
+    const auto v = SystemStats::getEnvironmentVariable ("KALIBRE_JUCE_HOSTING", {}).trim();
+    return ! (v.equalsIgnoreCase ("on") || v == "1" || v.containsIgnoreCase ("vst3"));
+}
+void choose (std::optional<bool> own) { choice() = own.has_value() ? (*own ? 1 : 0) : -1; }
 
 //==============================================================================
 // Finding them (0199, layer 4): JUCE's VST3 scan, step for step.

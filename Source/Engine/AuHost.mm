@@ -1502,9 +1502,10 @@ std::unique_ptr<kf::plugins::PluginView> Instance::openView()
     return v;
 }
 
-std::atomic<bool>& choice()
+// A choice made (a test's, a helper told Kalibre's): 1 Kalibre's, 0 JUCE's; -1 none, the default.
+std::atomic<int>& choice()
 {
-    static std::atomic<bool> c { SystemStats::getEnvironmentVariable ("KALIBRE_OWN_HOSTING", {}).containsIgnoreCase ("au") };
+    static std::atomic<int> c { -1 };
     return c;
 }
 } // namespace
@@ -1562,8 +1563,15 @@ std::unique_ptr<AudioPluginInstance> create (const PluginDescription& d, double 
 }
 
 bool isOwn (const AudioPluginInstance& p) { return kfOf<Instance> (const_cast<AudioPluginInstance*> (&p)) != nullptr; }
-bool chosen() { return choice().load(); }
-void choose (bool own) { choice() = own; }
+// Kalibre's own by default (0199, layer 4), JUCE's with KALIBRE_JUCE_HOSTING=on (or naming
+// this kind: au); read each time, as the other switches are.
+bool chosen()
+{
+    if (const auto c = choice().load(); c >= 0) return c == 1;
+    const auto v = SystemStats::getEnvironmentVariable ("KALIBRE_JUCE_HOSTING", {}).trim();
+    return ! (v.equalsIgnoreCase ("on") || v == "1" || v.containsIgnoreCase ("au"));
+}
+void choose (std::optional<bool> own) { choice() = own.has_value() ? (*own ? 1 : 0) : -1; }
 
 std::vector<kf::String> findIdentifiers (bool withAUv3)
 {

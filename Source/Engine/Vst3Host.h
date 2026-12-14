@@ -24,6 +24,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <optional>
 #include <vector>
 
 namespace kal::vst3
@@ -36,12 +37,12 @@ std::unique_ptr<juce::AudioPluginInstance> create (const juce::PluginDescription
 // True for an instance made by create().
 bool isOwn (const juce::AudioPluginInstance&);
 
-// Whether Kalibre opens VST3 plug-ins with this, not with JUCE's hosting. Not
-// yet by default: only once its parity list (docs/framework/vst3-host.md) is
-// all green. On with KALIBRE_OWN_HOSTING=vst3 in the environment, or by a
-// test; a helper is told Kalibre's choice when it opens its plug-in.
+// Whether Kalibre opens VST3 plug-ins with this, not with JUCE's hosting: by
+// default (0199, layer 4); JUCE's with KALIBRE_JUCE_HOSTING=on (or =vst3). A
+// test chooses (nothing: back to the default); a helper is told Kalibre's
+// choice when it opens its plug-in.
 bool chosen();
-void choose (bool);
+void choose (std::optional<bool>);
 
 // Finding them (stage 6, 0199 layer 4), as JUCE's VST3 scan finds and describes
 // them, to the letter: the .vst3 files in VST3_PATH and the usual folders;
