@@ -20,7 +20,11 @@
 */
 #pragma once
 
+#include "PluginDescription.h"
+
 #include <juce_audio_processors/juce_audio_processors.h>
+
+#include <vector>
 
 namespace kal::au
 {
@@ -42,4 +46,15 @@ void choose (bool);
 // installed, without installing it (the tests' Kalibre Test Plugin). Its
 // description, as JUCE's hosting would scan it, on success.
 bool registerFile (const juce::File& component, juce::PluginDescription& found, juce::String& error);
+
+// Finding them (stage 6, 0199 layer 4), as JUCE's scan does: every Audio Unit
+// the Mac knows of, by identifier ("AudioUnit:Synths/aumu,Abcd,Mkr "), AUv3s
+// only when `withAUv3`; each described by opening it, as JUCE's is (an AUv3
+// not on the message thread, as JUCE's won't). Off the Mac: none. Message thread.
+std::vector<kf::String> findIdentifiers (bool withAUv3);
+bool mightBe (const kf::String& fileOrIdentifier);
+kf::String nameOf (const kf::String& fileOrIdentifier);
+std::vector<kf::plugins::Description> describe (const kf::String& fileOrIdentifier);
+bool needsRescanning (const kf::plugins::Description&);   // its version changed, or it's gone
+bool stillExists (const kf::plugins::Description&);
 } // namespace kal::au

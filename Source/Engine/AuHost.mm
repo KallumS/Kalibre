@@ -8,8 +8,13 @@
 #import <CoreMIDI/CoreMIDI.h>
 #include <mach/mach_time.h>
 
+#include "OwnPlugins.h"
+
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <juce_audio_basics/native/juce_CoreAudioLayouts_mac.h>
+#if JUCE_PLUGINHOST_ARA
+ #include <ARA_API/ARAAudioUnit.h>
+#endif
 
 #include <map>
 #include <optional>
@@ -544,6 +549,13 @@ public:
         d.numInputChannels = getTotalNumInputChannels();
         d.numOutputChannels = getTotalNumOutputChannels();
         d.isInstrument = desc.componentType == kAudioUnitType_MusicDevice;
+       #if JUCE_PLUGINHOST_ARA
+        // Whether it offers ARA, as JUCE's asks: the factory property there, read-only, its size.
+        UInt32 size = sizeof (ARA::ARAAudioUnitFactory);
+        Boolean writable = FALSE;
+        d.hasARAExtension = AudioUnitGetPropertyInfo (unit, ARA::kAudioUnitProperty_ARAFactory, kAudioUnitScope_Global, 0, &size, &writable) == noErr
+                         && size == sizeof (ARA::ARAAudioUnitFactory) && ! writable;
+       #endif
     }
 
     const String getName() const override { return name; }
@@ -1444,6 +1456,78 @@ std::unique_ptr<AudioPluginInstance> create (const PluginDescription& d, double 
 bool isOwn (const AudioPluginInstance& p) { return dynamic_cast<const Instance*> (&p) != nullptr; }
 bool chosen() { return choice().load(); }
 void choose (bool own) { choice() = own; }
+
+std::vector<kf::String> findIdentifiers (bool withAUv3)
+{
+    std::vector<kf::String> out;
+    for (AudioComponent c = nullptr;;)
+    {
+        AudioComponentDescription d {};
+        c = AudioComponentFindNext (c, &d);
+        if (c == nullptr) break;
+        if (AudioComponentGetDescription (c, &d) != noErr) continue;
+        switch (d.componentType)
+        {
+            case kAudioUnitType_MusicDevice: case kAudioUnitType_MusicEffect: case kAudioUnitType_Effect:
+            case kAudioUnitType_Generator: case kAudioUnitType_Panner: case kAudioUnitType_Mixer: case kAudioUnitType_MIDIProcessor:
+                if (withAUv3 || (d.componentFlags & kAudioComponentFlag_IsV3AudioUnit) == 0) out.push_back (own (identifierOf (d)));
+                break;
+            default: break;
+        }
+    }
+    return out;
+}
+
+bool mightBe (const kf::String& id)
+{
+    AudioComponentDescription d {};
+    String n, v, m;
+    if (fromIdentifier (kal::toJuce (id), d, n, v, m)) return AudioComponentFindNext (nullptr, &d) != nullptr;
+    const auto f = kf::File::createFileWithoutCheckingPath (id);
+    return (f.hasFileExtension (".component") || f.hasFileExtension (".appex")) && f.isDirectory();
+}
+
+kf::String nameOf (const kf::String& id)
+{
+    AudioComponentDescription d {};
+    String n, v, m;
+    fromIdentifier (kal::toJuce (id), d, n, v, m);
+    return n.isEmpty() ? id : own (n);
+}
+
+std::vector<kf::plugins::Description> describe (const kf::String& id)
+{
+    if (! mightBe (id)) return {};
+    // An AUv3 is made with the message thread free to answer: never from it, as JUCE's won't.
+    AudioComponentDescription d {};
+    String n, v, m;
+    if (kf::messages::isThisTheMessageThread()
+        && (fromIdentifier (kal::toJuce (id), d, n, v, m) || fromFile (kal::toJuce (id), d, n, v, m)))
+        if (AudioComponent c = AudioComponentFindNext (nullptr, &d); c != nullptr && AudioComponentGetDescription (c, &d) == noErr
+                                                                        && (d.componentFlags & kAudioComponentFlag_IsV3AudioUnit) != 0)
+            return {};
+    PluginDescription named;
+    named.fileOrIdentifier = kal::toJuce (id);
+    String error;
+    auto p = create (named, 44100.0, 512, error);
+    if (p == nullptr) return {};
+    PluginDescription found;
+    p->fillInPluginDescription (found);
+    return { own (found) };
+}
+
+bool needsRescanning (const kf::plugins::Description& desc)
+{
+    AudioComponentDescription d {};
+    String n, v, m;
+    return ! (fromIdentifier (kal::toJuce (desc.fileOrIdentifier), d, n, v, m) && own (v) == desc.version);
+}
+
+bool stillExists (const kf::plugins::Description& desc)
+{
+    if (desc.fileOrIdentifier.startsWithIgnoreCase ("AudioUnit:")) return mightBe (desc.fileOrIdentifier);
+    return kf::File (desc.fileOrIdentifier).exists();
+}
 
 bool registerFile (const File& file, PluginDescription& found, String& error)
 {

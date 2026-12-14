@@ -18,5 +18,11 @@ bool registerFile (const juce::File&, juce::PluginDescription&, juce::String& er
     error = "Audio Units are only on the Mac.";
     return false;
 }
+std::vector<kf::String> findIdentifiers (bool) { return {}; }
+bool mightBe (const kf::String&) { return false; }
+kf::String nameOf (const kf::String& id) { return id; }
+std::vector<kf::plugins::Description> describe (const kf::String&) { return {}; }
+bool needsRescanning (const kf::plugins::Description&) { return true; }
+bool stillExists (const kf::plugins::Description&) { return false; }
 } // namespace kal::au
 #endif

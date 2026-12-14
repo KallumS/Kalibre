@@ -1850,3 +1850,76 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own VST3 scan finds and describes plug
     std::printf ("  %d of them described from their moduleinfo.json, %d apart\n", read, readApart);
     CHECK_EQ (readApart, 0);
 }
+
+#include "AuHost.h"
+
+TEST ("stage 6 (0199, layer 4): Kalibre's own Audio Unit scan finds and describes them as JUCE's: every one the Mac knows listed, and the test plug-in's and the Mac's own described, the same")
+{
+   #if JUCE_MAC
+    juce::PluginDescription registered;
+    juce::String error;
+   #ifdef KALIBRE_TEST_AU
+    if (! kal::au::registerFile (juce::File (KALIBRE_TEST_AU), registered, error)) std::printf ("  the test AU: %s\n", error.toRawUTF8());
+   #endif
+    juce::AudioUnitPluginFormat format;
+
+    // Every one listed, with AUv3s and without (only listed: none is opened).
+    for (bool withAUv3 : { true, false })
+    {
+        std::vector<juce::String> a, b;
+        for (auto& id : format.searchPathsForPlugins ({}, true, withAUv3)) a.push_back (id);
+        for (auto& id : kal::au::findIdentifiers (withAUv3)) b.push_back (kal::toJuce (id));
+        if (a != b)
+            for (auto& id : a) if (std::find (b.begin(), b.end(), id) == b.end()) std::printf ("  only JUCE's found %s\n", id.toRawUTF8());
+        CHECK ((a == b));
+        if (withAUv3) std::printf ("  %d Audio Units found here, the same both ways\n", (int) b.size());
+    }
+
+    // Each one's name, whether it's there and whether it needs another look, read without opening it.
+    int namesApart = 0;
+    for (auto& id : format.searchPathsForPlugins ({}, true, true))
+    {
+        juce::PluginDescription d;
+        d.fileOrIdentifier = id;
+        d.version = "0.0.0";
+        auto own = kal::own (d);
+        if (format.getNameOfPluginFromIdentifier (id) != kal::toJuce (kal::au::nameOf (kal::own (id)))
+            || format.fileMightContainThisPluginType (id) != kal::au::mightBe (kal::own (id))
+            || format.pluginNeedsRescanning (d) != kal::au::needsRescanning (own)
+            || format.doesPluginStillExist (d) != kal::au::stillExists (own))
+        {
+            std::printf ("  %s: its name, presence or age read differently\n", id.toRawUTF8());
+            ++namesApart;
+        }
+    }
+    CHECK_EQ (namesApart, 0);
+
+    // Described by opening them: the test plug-in and the Mac's own (Apple's, part of the system).
+    std::vector<juce::String> opened;
+    if (registered.fileOrIdentifier.isNotEmpty()) opened.push_back (registered.fileOrIdentifier);
+    for (auto& id : format.searchPathsForPlugins ({}, true, false))
+        if (id.endsWith (",appl")) opened.push_back (id);
+    int apart = 0;
+    for (auto& id : opened)
+    {
+        juce::OwnedArray<juce::PluginDescription> theirs;
+        format.findAllTypesForFile (theirs, id);
+        const auto mine = kal::au::describe (kal::own (id));
+        if ((int) mine.size() != theirs.size())
+        {
+            std::printf ("  %s: %d found by Kalibre's, %d by JUCE's\n", id.toRawUTF8(), (int) mine.size(), theirs.size());
+            ++apart;
+            continue;
+        }
+        for (size_t i = 0; i < mine.size(); ++i)
+            if (const auto why = whereApart (mine[i], kal::own (*theirs[(int) i])); why.isNotEmpty())
+            {
+                std::printf ("  %s\n    %s\n", id.toRawUTF8(), why.toRawUTF8());
+                ++apart;
+            }
+    }
+    std::printf ("  %d described by opening them, %d apart\n", (int) opened.size(), apart);
+    CHECK (opened.size() > 1);
+    CHECK_EQ (apart, 0);
+   #endif
+}
