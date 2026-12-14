@@ -1107,6 +1107,25 @@ juce::String seenFromOutside (juce::AudioPluginInstance& p, bool ranges = true)
     return s;
 }
 
+// A zero written with a minus ("-0.00") as a plain one: the same arithmetic lands a hair
+// below zero on the Mac and on it elsewhere (CI run 49302022536), which isn't Kalibre's.
+juce::String unsignedZeros (const juce::String& s)
+{
+    const auto t = s.toStdString();
+    std::string out;
+    for (size_t i = 0; i < t.size(); ++i)
+    {
+        if (t[i] == '-' && i + 1 < t.size() && t[i + 1] == '0')
+        {
+            size_t j = i + 1;
+            while (j < t.size() && (t[j] == '0' || t[j] == '.')) ++j;
+            if (j >= t.size() || ! std::isdigit ((unsigned char) t[j])) continue;   // all zeros: the minus dropped
+        }
+        out += t[i];
+    }
+    return juce::String (out);
+}
+
 juce::uint64 fnv (const juce::String& s)
 {
     juce::uint64 h = 1469598103934665603ull;
@@ -1121,7 +1140,7 @@ TEST ("stage 6 (0199, layer 3): Kalibre Synth, Kalibre Sampler and Trombolese ar
     PluginManager plugins;
     struct Want { PluginRef ref; const char* name; const char* id; double tail; juce::uint64 seen; };
     for (const auto& w : { Want { synthRef(), "Kalibre Synth", "synth", 4.0, 11765857356300605185ull },
-                           Want { samplerRef(), "Kalibre Sampler", "sampler", 4.0, 1842391808123665016ull },
+                           Want { samplerRef(), "Kalibre Sampler", "sampler", 4.0, 15021244687168419863ull },
                            Want { tromboleseRef(), "Trombolese", "trombolese", 1.0, 2106405044829824853ull } })
     {
         auto p = makeBuiltIn (w.ref, plugins);
@@ -1141,7 +1160,7 @@ TEST ("stage 6 (0199, layer 3): Kalibre Synth, Kalibre Sampler and Trombolese ar
         CHECK (! p->producesMidi());
         CHECK_EQ (p->getTailLengthSeconds(), w.tail);
         CHECK (p->hasEditor());
-        const auto text = seenFromOutside (*p);
+        const auto text = unsignedZeros (seenFromOutside (*p));
         const auto seen = fnv (text);
         // Where they differ: KALIBRE_SEEN_TO names a folder for the whole of it.
         if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile (juce::String (w.id) + ".txt").replaceWithText (text);
@@ -1207,10 +1226,10 @@ TEST ("stage 6 (0199, layer 3): the Container is a processor of Kalibre's own, s
     CHECK_EQ (d.numOutputChannels, 2);
     CHECK (! p->acceptsMidi());
     CHECK (p->hasEditor());
-    const auto text = seenFromOutside (*p);
+    const auto text = unsignedZeros (seenFromOutside (*p));
     if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) juce::File (to).getChildFile ("container.txt").replaceWithText (text);
-    if (fnv (text) != 6035844449607423563ull) std::printf ("  the Container, as seen here:\n%s\n", text.toRawUTF8());
-    CHECK_EQ (fnv (text), (juce::uint64) 6035844449607423563ull);   // recorded from JUCE's
+    if (fnv (text) != 10229945007157401019ull) std::printf ("  the Container, as seen here:\n%s\n", text.toRawUTF8());
+    CHECK_EQ (fnv (text), (juce::uint64) 10229945007157401019ull);   // recorded from JUCE's (zeros unsigned)
 }
 
 #include "MorphProcessor.h"
