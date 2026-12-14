@@ -362,7 +362,8 @@ struct LinuxWindow::Native
     Connection* c = nullptr;
     Display* d = nullptr;
     ::Window win = 0;
-    bool mapped = false;
+    bool mapped = false;   // on screen: the X server's MapNotify, a moment after asking
+    bool shown = false;    // asked to show (show, until hide): what isVisible says, as JUCE's
     bool closable = true;
     cairo_surface_t* back = nullptr;   // what's drawn, kept: the window copies from it
     cairo_surface_t* onScreen = nullptr;
@@ -577,6 +578,7 @@ unsigned long LinuxWindow::tipWindow() const { return native->tip != 0 && ! nati
 void LinuxWindow::show (bool takeKeys)
 {
     if (! isConnected()) return;
+    native->shown = true;
     XMapRaised (native->d, native->win);
     if (takeKeys)
     {
@@ -597,11 +599,14 @@ void LinuxWindow::show (bool takeKeys)
 void LinuxWindow::hide()
 {
     if (! isConnected()) return;
+    native->shown = false;
     XUnmapWindow (native->d, native->win);
     XFlush (native->d);
 }
 
-bool LinuxWindow::isVisible() const { return native->mapped; }
+// Shown once asked, as JUCE's Component::isVisible and the Mac's and Windows' own
+// (the window manager maps it a moment later: onScreen says when it has).
+bool LinuxWindow::isVisible() const { return native->shown; }
 
 void LinuxWindow::setTitle (const String& t)
 {

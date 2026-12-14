@@ -495,13 +495,6 @@ struct Timed : public Component
 // A view, JUCE's or Kalibre's own carried (0197).
 template <typename View> View* findView (Component& in) { return uikf::find<View> (in); }
 
-MouseEvent wheelEventFor (Component& c)
-{
-    const auto at = c.getLocalBounds().getCentre().toFloat();
-    return MouseEvent (Desktop::getInstance().getMainMouseSource(), at, ModifierKeys(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-                       &c, &c, Time::getCurrentTime(), at, Time::getCurrentTime(), 0, false);
-}
-
 // One clip far bigger than the rest, for the piano roll.
 void addBigClip (Project& big, int count)
 {
@@ -568,8 +561,11 @@ void screen (Results& r, const Project& song, double seconds)
         measure ("screen.arrangement", "the big song's arrangement scrolled down its tracks", [&]
         {
             // Down a track and a half a frame, back up every 200 frames.
-            MouseWheelDetails wheel { 0.0f, (frame++ / 200) % 2 == 0 ? -0.15f : 0.15f, false, false, false };
-            arrange->mouseWheelMove (wheelEventFor (*arrange), wheel);
+            kf::ui::Mouse m;
+            m.position = { arrange->getWidth() / 2.0f, arrange->getHeight() / 2.0f };
+            kf::ui::Wheel wheel;
+            wheel.deltaY = (frame++ / 200) % 2 == 0 ? -0.15f : 0.15f;
+            arrange->mouseWheel (m, wheel);
         });
     }
     // The track with the most notes, its clip in the piano roll, scrolled along.
@@ -723,7 +719,7 @@ void uiTimes (Results& r, const Project& song, int times)
         const auto t0 = SteadyClock::now();
         auto studio = std::make_unique<StudioWindow> (rig.c);
         studio->setVisible (true);
-        (void) studio->createComponentSnapshot (studio->getLocalBounds(), true, 1.0f);
+        (void) studio->snapshot (1.0f);
         const double ms = msSince (t0);
         studio.reset();
         settle();
