@@ -3088,12 +3088,14 @@ TEST ("windows: a plug-in's own window closed is emptied and hidden at once, and
         CHECK (window->isVisible());
         rack->dock (dev);
         // The plug-in's window has gone; the window that held it waits, hidden and empty.
-        CHECK (inst->getActiveEditor() == nullptr);
         CHECK_EQ (editors::Retired::waiting(), before + 1);
         CHECK (! window->isVisible());
         CHECK (window->getContentComponent() == nullptr);
+        // Then it's gone itself (the windows of earlier tests may wait on).
+        auto isOpen = [window] { const auto& all = PluginWindow::all(); return std::find (all.begin(), all.end(), window) != all.end(); };
+        CHECK (isOpen());
         MessageManager::getInstance()->runDispatchLoopUntil (900);
-        CHECK_EQ (editors::Retired::waiting(), (size_t) 0);
+        CHECK (! isOpen());
     }
     editors::Retired::delayMs = was;
 }

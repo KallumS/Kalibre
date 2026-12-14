@@ -38,7 +38,6 @@ public:
     void empty();
     juce::AudioProcessorEditor* getContentComponent() const { return content.get(); }   // its plug-in's window
     void closeButtonPressed();   // as its close button
-    void centreWithSize (int width, int height) { centreAroundComponent (nullptr, width, height); }
     // Closed: its plug-in's window goes now, then it's hidden; the window itself a little later (0115).
     static void retire (std::unique_ptr<PluginWindow>, int afterMs = -1);
     std::function<void()> onClosed;

@@ -3153,6 +3153,16 @@ TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as
             for (int x = 0; x < jmin (a.getWidth(), b.getWidth()); ++x)
                 if (a.getPixelAt (x, y) != b.getPixelAt (x, y)) ++apart;
         std::printf ("      %d x %d, %d pixels apart\n", a.getWidth(), a.getHeight(), apart);
+        // Apart: both kept, to see (KALIBRE_OWN_PICTURES, kept by CI).
+        if (apart > 0)
+            if (const auto folder = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_PICTURES", {}); folder.isNotEmpty())
+                for (auto& [which, image] : { std::pair<String, Image> { "own", a }, { "juce", b } })
+                {
+                    const auto file = File (folder).getChildFile ("settings-" + title.removeCharacters (" -") + "-" + which + ".png");
+                    file.deleteFile();
+                    FileOutputStream out (file);
+                    PNGImageFormat().writeImageToStream (image, out);
+                }
         CHECK_EQ (apart, 0);
         theirs->setVisible (false);
 

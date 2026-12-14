@@ -232,18 +232,29 @@ void SettingsWindow::setSize (int width, int height)
 
 void SettingsWindow::centreAroundComponent (juce::Component* c, int width, int height)
 {
-    // As JUCE's: centred on the component, else on the main screen; kept on the screen.
-    juce::Rectangle<int> around;
-    if (c != nullptr) around = c->getScreenBounds();
-    else if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()) around = d->userArea;
-    centreAround (around, width, height);
+    // As JUCE's TopLevelWindow::centreAroundComponent: on the component (else the
+    // window that's active), kept 12 points inside its screen; with neither, in
+    // the middle of the main screen at that size, whatever its size (centreWithSize).
+    if (c == nullptr) c = juce::TopLevelWindow::getActiveTopLevelWindow();
+    if (c == nullptr || c->getBounds().isEmpty()) { centreWithSize (width, height); return; }
+    centreAround (c->getScreenBounds(), width, height);
+}
+
+void SettingsWindow::centreWithSize (int width, int height)
+{
+    // As JUCE's Component::centreWithSize: the middle of the screen it's on, not kept to it.
+    const auto& displays = juce::Desktop::getInstance().getDisplays();
+    const auto* d = displays.getDisplayForPoint (shown->screenBounds().getCentre());
+    if (d == nullptr) d = displays.getPrimaryDisplay();
+    const auto screen = d != nullptr ? d->userArea : juce::Rectangle<int> (width, height);
+    shown->setScreenBounds ({ screen.getCentreX() - width / 2, screen.getCentreY() - height / 2, width, height });
 }
 
 void SettingsWindow::centreAround (juce::Rectangle<int> around, int width, int height)
 {
-    auto r = juce::Rectangle<int> (width, height).withCentre (around.getCentre());
-    if (auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForRect (r))
-        r = r.constrainedWithin (d->userArea);
+    auto r = juce::Rectangle<int> (around.getCentreX() - width / 2, around.getCentreY() - height / 2, width, height);
+    if (auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForPoint (around.getCentre()))
+        r = r.constrainedWithin (d->userArea.reduced (12, 12));
     shown->setScreenBounds (r);
 }
 

@@ -5,6 +5,7 @@
     python3 tools/juce_uses.py --files    # the 25 files with the most, and their counts
     python3 tools/juce_uses.py --audio    # JUCE's audio-file classes, file by file (stage 4, 0195)
     python3 tools/juce_uses.py --ui       # JUCE's window side, by kind and file by file (stage 5b, 0197)
+    python3 tools/juce_uses.py --everything [--files]   # every JUCE name, by JUCE's module (stage 6, 0199)
 
 Stage 3 moves Kalibre's text, files, threads, timers, messages, JSON and XML
 from JUCE's types to Kalibre's own (kf::String, kf::File, ...); this is the
@@ -120,7 +121,96 @@ def ui():
     print(f"{sum(sum(c.values()) for c in kept.values()):7}  in the bridges to JUCE's windows (UiJuce, DrawJuce), kept until layer 6")
 
 
+# Everything of JUCE's (stage 6, 0199): each class, struct and helper JUCE's
+# modules declare, found by name in Kalibre's code, counted under the module
+# that declares it. The names come from JUCE's own headers (fetched by CMake into
+# build/_deps/juce-src). A name Kalibre declares itself too (kf's, Core's) is
+# counted only written juce::Name, unless the file uses JUCE's namespace whole;
+# JUCE_ macros count. A guide, not a proof: a word of Kalibre's that's a JUCE name
+# (an enum's Size) counts too.
+# Core has none, by its rule (0001): words there that are JUCE's names too (Size, Random) aren't JUCE's.
+EVERY_FOLDERS = ["Source/App", "Source/Engine", "Source/Framework", "Source/Script", "Tests/App", "tools"]
+JUCE_SRC = "build/_deps/juce-src/modules"
+HELPERS = ["jmin", "jmax", "jlimit", "jmap", "roundToInt", "isPositiveAndBelow", "approximatelyEqual",
+           "Decibels", "MathConstants", "ignoreUnused", "approximatelyEqual", "nextPowerOfTwo"]
+
+
+def juce_names():
+    # JUCE's own names are declared at the start of a line in its namespace; what's
+    # indented is nested in a class (counted with it), and the SDKs it carries
+    # (VST3's, in format_types) and its systems' code (native) aren't JUCE's API.
+    decl = re.compile(r"^(?:template\s*<[^>]*>\s*)?(?:class|struct|enum class|enum)\s+(?:JUCE_API\s+)?(?:JUCE_\w+\s+)?([A-Z]\w+)\b(?!\s*;)", re.M)
+    names = {}
+    for module in sorted(os.listdir(JUCE_SRC)):
+        root = os.path.join(JUCE_SRC, module)
+        if not os.path.isdir(root):
+            continue
+        for path in sources(root):
+            if not path.endswith(".h") or "/native/" in path or "/detail/" in path or "/VST3_SDK/" in path or "/LV2_SDK/" in path:
+                continue
+            for n in decl.findall(open(path, encoding="utf-8", errors="replace").read()):
+                names.setdefault(n, module)
+    for h in HELPERS:
+        names.setdefault(h, "juce_core")
+    return names
+
+
+def own_names():
+    decl = re.compile(r"^\s*(?:class|struct|enum class|enum|using)\s+([A-Z]\w+)\b(?!\s*;)", re.M)
+    found = set()
+    for folder in ["Source"]:   # Kalibre's own of the same name (its Controller, kf's String) aren't JUCE's
+        for path in sources(folder):
+            found.update(decl.findall(open(path, encoding="utf-8", errors="replace").read()))
+    return found
+
+
+def everything():
+    if not os.path.isdir(JUCE_SRC):
+        print("JUCE's source isn't fetched (build/_deps/juce-src): configure the app's build first")
+        return
+    names = juce_names()
+    own = own_names()
+    bare = [n for n in names if n not in own]
+    qualified = [n for n in names if n in own]
+    word = re.compile(r"(?<![\w:])(?:juce::)?(" + "|".join(sorted(bare, key=len, reverse=True)) + r")\b")
+    pinned = re.compile(r"\bjuce::(" + "|".join(sorted(qualified, key=len, reverse=True)) + r")\b") if qualified else None
+    macro = re.compile(r"\bJUCE_[A-Z_0-9]+\b")
+    usesJuce = re.compile(r"^\s*using namespace juce\s*;", re.M)
+    bareBoth = re.compile(r"(?<![\w:])(?:juce::)?(" + "|".join(sorted(qualified, key=len, reverse=True)) + r")\b") if qualified else None
+    strip = re.compile(r"//.*$|\"(?:[^\"\\\n]|\\.)*\"|^\s*#include.*$", re.M)
+    per_file, per_module = {}, {}
+    for folder in EVERY_FOLDERS:
+        for path in sorted(sources(folder)):
+            text = strip.sub("", open(path, encoding="utf-8", errors="replace").read())
+            # kf's own names, written kf::X, aren't JUCE's.
+            text = re.sub(r"\bkf::(\w+::)*\w+", "", text)
+            # Where JUCE's namespace is used whole, a bare name of both is JUCE's.
+            if usesJuce.search(text) and pinned:
+                found = word.findall(text) + bareBoth.findall(text)
+            else:
+                found = word.findall(text) + (pinned.findall(text) if pinned else [])
+            n = len(found) + len(macro.findall(text))
+            if n:
+                per_file[path] = n
+            for f in found:
+                per_module[names[f]] = per_module.get(names[f], 0) + 1
+            per_module["JUCE_ macros"] = per_module.get("JUCE_ macros", 0) + len(macro.findall(text))
+    if "--files" in sys.argv:
+        for path, n in sorted(per_file.items(), key=lambda kv: -kv[1]):
+            print(f"{n:6}  {path}")
+        return
+    for module, n in sorted(per_module.items(), key=lambda kv: -kv[1]):
+        print(f"{n:7}  {module}")
+    for folder in EVERY_FOLDERS:
+        files = [p for p in per_file if p.startswith(folder + "/")]
+        print(f"{sum(per_file[p] for p in files):7}  in {folder}, {len(files)} files")
+    print(f"{sum(per_file.values()):7}  JUCE in Kalibre, in {len(per_file)} files (stage 6 takes this to 0)")
+
+
 def main():
+    if "--everything" in sys.argv:
+        everything()
+        return
     if "--audio" in sys.argv:
         audio()
         return

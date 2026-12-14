@@ -633,9 +633,17 @@ void LinuxWindow::setFrame (draw::Rect r)
 {
     if (! isConnected()) return;
     const float sc = native->scale;
-    XMoveResizeWindow (native->d, native->win, (int) std::lround (r.x * sc), (int) std::lround (r.y * sc),
-                       (unsigned) std::max (1L, std::lround (r.w * sc)), (unsigned) std::max (1L, std::lround (r.h * sc)));
+    const int w = (int) std::max (1L, std::lround (r.w * sc)), h = (int) std::max (1L, std::lround (r.h * sc));
+    XMoveResizeWindow (native->d, native->win, (int) std::lround (r.x * sc), (int) std::lround (r.y * sc), (unsigned) w, (unsigned) h);
     XFlush (native->d);
+    // Its new size at once, as JUCE's peer sets its component's bounds: the server's
+    // ConfigureNotify comes later (and says so again, or what a window manager chose).
+    if (w != native->width || h != native->height)
+    {
+        native->sizeTo (w, h);
+        own.setSize ((float) w / sc, (float) h / sc);
+        redraw ({ 0, 0, own.width(), own.height() });
+    }
 }
 
 draw::Rect LinuxWindow::frame() const

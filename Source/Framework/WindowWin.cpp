@@ -345,6 +345,7 @@ struct WindowsWindow::Native
     std::unique_ptr<WindowsAccess> access;   // the screen reader's way in, once one asks
     DWORD style = 0, exStyle = 0;
     bool closable = true;
+    bool userSizing = false;   // between WM_ENTERSIZEMOVE and WM_EXITSIZEMOVE: resized by hand
     draw::Point smallest;   // in points
     float scale = 1;
     // What's drawn, kept: a bitmap of the window's pixels, Direct2D drawing into it.
@@ -811,18 +812,24 @@ intptr_t WindowsWindow::handle (unsigned int message, uintptr_t wp, intptr_t lp)
             }
             return 0;
         }
+        case WM_ENTERSIZEMOVE: native->userSizing = true; break;
+        case WM_EXITSIZEMOVE: native->userSizing = false; break;
         case WM_GETMINMAXINFO:
-            if (native->smallest.x > 0 || native->smallest.y > 0)
+        {
+            // As JUCE's: Kalibre may make a window any size, larger than the screen too
+            // (Windows would keep it to the screen's); the least the content may be,
+            // as its frame, holds only while it's resized by hand (JUCE's setResizeLimits).
+            auto* info = (MINMAXINFO*) l;
+            info->ptMaxTrackSize.x = info->ptMaxTrackSize.y = 32000;
+            if (native->userSizing && (native->smallest.x > 0 || native->smallest.y > 0))
             {
-                // The least the content may be, as its frame: JUCE's setResizeLimits.
                 RECT outer { 0, 0, (LONG) std::lround (native->smallest.x * native->scale), (LONG) std::lround (native->smallest.y * native->scale) };
                 AdjustWindowRectExForDpi (&outer, native->style, FALSE, native->exStyle, (UINT) std::lround (native->scale * 96.0f));
-                auto* info = (MINMAXINFO*) l;
                 info->ptMinTrackSize.x = outer.right - outer.left;
                 info->ptMinTrackSize.y = outer.bottom - outer.top;
-                return 0;
             }
-            break;
+            return 0;
+        }
         case WM_DPICHANGED:
         {
             native->scale = (float) HIWORD (w) / 96.0f;

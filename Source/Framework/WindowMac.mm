@@ -710,8 +710,21 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
 
 @end
 
+// Kalibre's own window: placed and sized where it's asked, larger than the screen
+// too, as JUCE's windows are (its constrainFrameRect keeps a frame as it is, but
+// while it's resized by hand); the Mac's own would move and shrink it to the screen.
+@interface KalibreOwnNSWindow : NSWindow
+@end
+
+@implementation KalibreOwnNSWindow
+- (NSRect) constrainFrameRect: (NSRect) frame toScreen: (NSScreen*) screen
+{
+    return [self inLiveResize] ? [super constrainFrameRect: frame toScreen: screen] : frame;
+}
+@end
+
 // A pop-up (Options::popup): no frame, yet it takes the keys, as JUCE's temporary windows.
-@interface KalibreOwnPopupWindow : NSWindow
+@interface KalibreOwnPopupWindow : KalibreOwnNSWindow
 @end
 
 @implementation KalibreOwnPopupWindow
@@ -744,7 +757,7 @@ MacWindow::MacWindow (View& content, Options o) : own (content), native (std::ma
     if (! o.titled || o.popup) style = NSWindowStyleMaskBorderless;
     const NSRect frame = NSMakeRect (o.frame.x, mainScreenHeight() - o.frame.y - o.frame.h, o.frame.w, o.frame.h);
     native->window = o.popup ? [[KalibreOwnPopupWindow alloc] initWithContentRect: frame styleMask: style backing: NSBackingStoreBuffered defer: NO]
-                             : [[NSWindow alloc] initWithContentRect: frame styleMask: style backing: NSBackingStoreBuffered defer: NO];
+                             : [[KalibreOwnNSWindow alloc] initWithContentRect: frame styleMask: style backing: NSBackingStoreBuffered defer: NO];
     [native->window setReleasedWhenClosed: NO];
     [native->window setTitle: [NSString stringWithUTF8String: o.title.toRawUTF8()]];
     [native->window setCollectionBehavior: o.popup ? NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorTransient

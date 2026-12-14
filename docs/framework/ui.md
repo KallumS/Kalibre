@@ -730,6 +730,14 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026: layer 7, from CI: a window of Kalibre's own is placed
+  and sized where it's asked, larger than the screen too, as JUCE's
+  (`constrainFrameRect` on the Mac kept but while resized by hand; on
+  Windows no greatest size, and the smallest only while resized by hand;
+  on Linux the new size at once, not when the server answers);
+  `SettingsWindow::centreAroundComponent` and `centreWithSize` as JUCE's
+  (kept 12 points inside the screen only when centred on a window). The
+  0115 window test checks its own window is deleted, not every one.
 - 14 December 2026: layer 7: the toolbox in a pop-up window of Kalibre's
   own (`Window::setPopup`, `Options::popup` on the Mac, Windows and Linux),
   JUCE's small modal window only with `KALIBRE_JUCE_WINDOWS=on`. Core test

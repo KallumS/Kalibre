@@ -51,6 +51,7 @@ public:
     juce::Rectangle<int> getScreenBounds() const;   // its content, on the screen
     void centreAroundComponent (juce::Component*, int width, int height);
     void centreAround (juce::Rectangle<int> screenArea, int width, int height);   // the main window's, Kalibre's own or JUCE's
+    void centreWithSize (int width, int height);   // as JUCE's: in the middle of its screen, that size
     void setTopLeftPosition (juce::Point<int>);   // its content's, on the screen
 
     // Esc closes it unless told it's the content's (the Battle Pass's game);
