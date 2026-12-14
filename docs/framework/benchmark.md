@@ -70,7 +70,7 @@ the run's summary page, and the files are in the run's artifacts.
 | `song.open` | The engine made ready for the big song, and memory before and after (detail). | Hundreds of tracks |
 | `window.arrangement`, `window.pianoRoll`, `window.mixer` | The whole window, 1600 x 1000, drawn into a picture: the big song's arrangement, its 100,000-note clip in the piano roll, the mixer. | A snappy window |
 | `response.edit` | A note moved in the big song (one undo step, as a drag ends) and the window drawn again: what the musician waits for after every gesture. One frame is 16.7 ms. | A snappy window |
-| `ui.menu`, `ui.question`, `ui.settingsWindow`, `ui.type`, `ui.typeOwn` | The rest of the window (stage 5b, 0197): the Edit menu, a question (the tempo's), the Studio window, each from asked for to drawn on screen; a character typed into a text box and drawn. Left out where there's no screen. `--ui` measures only these. On the musician's Mac before 5b: 10.6, 13.6, 17.3 and 0.08 ms. `ui.typeOwn` is the same into Kalibre's own text box (layer 5): 0.078 ms, JUCE's 0.102 ms that run. | A snappy window |
+| `ui.menu`, `ui.question`, `ui.settingsWindow`, `ui.type`, `ui.typeOwn` | The rest of the window (stage 5b, 0197): the Edit menu, a question (the tempo's), the Studio window, each from asked for to drawn on screen; a character typed into a text box and drawn. Left out where there's no screen. `--ui` measures only these. On the musician's Mac before 5b: 10.6, 13.6, 17.3 and 0.08 ms. `ui.typeOwn` is the same into Kalibre's own text box (layer 5): 0.078 ms, JUCE's 0.102 ms that run. With the Mac's own menus (0199, layer 2, the default) `ui.menu` is until the menu is open on screen, then it's let go of (`uikf::closeMacMenuWhenOpen`): 36 ms on the musician's Mac (Debug). | A snappy window |
 | `ui.deviceTheme` | A device's 1520 by 960 frame (a JSFX's on a Retina screen) turned into the theme, every pixel (0198), in a light theme so every colour moves. On the musician's Mac: 2.80 ms. | Devices that follow the theme without slowing the window |
 | `screen.arrangement.*`, `screen.pianoRoll.*`, `screen.mixer.*` | The real window on the real screen (0196), the system's own drawing: the big song's arrangement scrolled down its tracks, its 100,000-note clip scrolled along in the piano roll, the mixer drawn again every refresh as its meters are while playing. Each moved once a screen refresh for a few seconds. `.draw` is each frame's drawing (ms), `.fps` the frames that reached the screen a second (the screen's own refreshes in detail). Left out where there's no screen. | A snappy window |
 | `memory.peak` | The most memory held, with the peak after each section (detail). | Hundreds of tracks; stability |
@@ -154,6 +154,10 @@ What they say, against the musician's aims:
 
 ## History
 
+- 14 December 2026: `ui.menu` waited for ever on the Mac since its own
+  menus became the default (0199, layer 2): a Mac menu waits for a click.
+  Build 878's benchmark ran for hours. Now it's let go of once open; each
+  system's benchmark step has a 20-minute limit (Windows' 15).
 - 11 December 2026: made (0191), with the first numbers above. Measures for
   hundreds of tracks, automation and modulation, and an edit answered were
   added at the musician's asking.

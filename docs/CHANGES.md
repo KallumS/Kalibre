@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- KalibreBench no longer waits for ever on the Mac's own Edit menu (it closes it once it's open), and CI's benchmark steps have a time limit (stage 6, 0199)
 - VST3 plug-ins and Audio Units now open with Kalibre's own hosting by default; `KALIBRE_JUCE_HOSTING=on` brings JUCE's back. Apple's own Audio Units sound, save and show their knobs exactly as before (stage 6, 0199 layer 4)
 - Melodyne and other ARA plug-ins now work through Kalibre's own VST3 and Audio Unit hosting too, in Kalibre and in a plug-in's helper, sounding and keeping their edits exactly as before (stage 6, 0199 layer 4)
 - An Audio Unit that changes its latency while it plays is now heard at once by Kalibre's own hosting; in a plug-in's helper (plug-ins apart) it took a second to arrive (stage 6, 0199 layer 4)

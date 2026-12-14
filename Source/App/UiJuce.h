@@ -350,6 +350,9 @@ std::vector<kf::String> describeMacMenu (const kf::ui::Menu&);   // the NSMenu m
 void showMacMenu (const kf::ui::Menu&, std::optional<juce::Rectangle<int>> screenArea, Answer);
 // Tests: after ms, chooses the open Mac menu's item at index (-1 lets go of it).
 void chooseInMacMenu (int index, int ms);
+// Tests and KalibreBench: as soon as a Mac menu is open on screen, `opened` is
+// called and the menu let go of (a Mac menu waits for a click; with none, for ever).
+void closeMacMenuWhenOpen (std::function<void()> opened);
 
 // The menu bar, the Mac's own (by default, 0199 layer 2): Kalibre's menus, each made
 // as it opens, and the app's own menu (Kalibre's items, then Hide, Quit...).

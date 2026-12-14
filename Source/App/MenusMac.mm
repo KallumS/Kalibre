@@ -209,6 +209,21 @@ void chooseInMacMenu (int index, int ms)
     }];
     [[NSRunLoop mainRunLoop] addTimer: t forMode: NSRunLoopCommonModes];
 }
+
+void closeMacMenuWhenOpen (std::function<void()> opened)
+{
+    // Looked for each millisecond, in the common modes (the menu's own loop among them).
+    auto told = std::make_shared<std::function<void()>> (std::move (opened));
+    NSTimer* t = [NSTimer timerWithTimeInterval: 0.001 repeats: YES block: ^(NSTimer* timer)
+    {
+        NSMenu* m = openMenu;
+        if (m == nil) return;
+        [timer invalidate];
+        if (*told) (*told)();
+        [m cancelTracking];
+    }];
+    [[NSRunLoop mainRunLoop] addTimer: t forMode: NSRunLoopCommonModes];
+}
 } // namespace kal::uikf
 
 // ---- The menu bar (layer 3) ----

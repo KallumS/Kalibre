@@ -135,6 +135,7 @@ jobs:
       - name: Benchmark (0191, docs/framework/benchmark.md)
         # Recorded, not yet judged: a shared runner's numbers wander (docs/framework/benchmark.md).
         continue-on-error: true
+        timeout-minutes: 20
         run: |
           xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreBench_artefacts/Release/KalibreBench bench
           cat bench/bench.md >> "$GITHUB_STEP_SUMMARY"
@@ -214,6 +215,7 @@ jobs:
             grep -aE "^FAIL|failure\(s\)|tests passed" own-way.log | head -60 || echo "no log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Benchmark (0191, docs/framework/benchmark.md)
         continue-on-error: true
+        timeout-minutes: 20
         run: |
           ./build/KalibreBench_artefacts/Release/KalibreBench bench
           cat bench/bench.md >> "$GITHUB_STEP_SUMMARY"
