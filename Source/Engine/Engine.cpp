@@ -102,7 +102,8 @@ Engine::Engine (PluginManager& pm) : pluginManager (pm)
     audioOut = graph.addNode (std::make_unique<IOProc> (IOProc::audioOutputNode));
     midiIn = graph.addNode (std::make_unique<IOProc> (IOProc::midiInputNode));
     metronomeNode = graph.addNode (std::make_unique<OwnProcessor> (std::make_unique<Metronome> (shared)));
-    player.setProcessor (&graph);   // ready for whatever sound card calls it
+    if (graph.isOwn()) playerOwn.setGraph (&graph);   // ready for whatever sound card calls it
+    else player.setProcessor (&graph);
     startTimerHz (20);
 }
 
@@ -115,6 +116,7 @@ Engine::~Engine()
     deviceManager.removeMidiInputDeviceCallback ({}, this);
     ownMidiInputs.reset();
     player.setProcessor (nullptr);
+    playerOwn.setGraph (nullptr);
     araSessions.clear();
     for (auto& [id, node] : allDevices)
         if (auto* p = pluginOf (node)) p->removeListener (this);
@@ -151,7 +153,8 @@ String Engine::startAudio (bool withInputs)
     // sync are taken out; the rest is played into the tracks.
     deviceManager.addMidiInputDeviceCallback ({}, this);
 
-    player.setProcessor (&graph);
+    if (graph.isOwn()) playerOwn.setGraph (&graph);
+    else player.setProcessor (&graph);
     deviceManager.addAudioCallback (this);
     shape.clear();   // rewire with the device's inputs known
     return error;
@@ -167,7 +170,9 @@ void Engine::audioDeviceAboutToStart (AudioIODevice* device)
     apartworkgroup::setDevice (device->getName());   // and plug-ins' helpers' playing threads (0192, layer 5)
     shared.clock.rate = rate;
     cache.setSampleRate (rate);
-    player.audioDeviceAboutToStart (device);
+    if (graph.isOwn())
+        playerOwn.aboutToStart (rate, blockSize, startedInputs, device->getActiveOutputChannels().countNumberOfSetBits());
+    else player.audioDeviceAboutToStart (device);
     // The interface's channels may have changed: wire the outputs again.
     kf::messages::post ([this, alive = std::weak_ptr<bool> (aliveToken)]
     {
@@ -179,7 +184,8 @@ void Engine::audioDeviceAboutToStart (AudioIODevice* device)
 
 void Engine::audioDeviceStopped()
 {
-    player.audioDeviceStopped();
+    if (graph.isOwn()) playerOwn.stopped();
+    else player.audioDeviceStopped();
 }
 
 void Engine::audioDeviceIOCallbackWithContext (const float* const* ins, int numIns, float* const* outs, int numOuts,
@@ -263,7 +269,8 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* ins, int numI
     hw.live = true;
     if (hw.sends.getNumChannels() < numOuts || hw.sends.getNumSamples() < n) hw.sends.setSize (jmax (numOuts, 2), jmax (n, 4096), false, false, true);
     hw.sends.clear();
-    player.audioDeviceIOCallbackWithContext (ins, numIns, outs, numOuts, n, context);
+    if (graph.isOwn()) playerOwn.play (ins, numIns, outs, numOuts, n);
+    else player.audioDeviceIOCallbackWithContext (ins, numIns, outs, numOuts, n, context);
     for (int ch = 0; ch < numOuts; ++ch)
         if (outs[ch]) FloatVectorOperations::add (outs[ch], hw.sends.getReadPointer (ch), n);
     hw.live = false;
@@ -418,9 +425,7 @@ void Engine::incoming (const String& from, const MidiMessage& m)
         kf::messages::post ([this, alive = std::weak_ptr<bool> (aliveToken), pitch, velocity, on] { if (! alive.expired() && onChordKey) onChordKey (pitch, velocity, on); });
     }
 
-    auto queued = m;
-    queued.setTimeStamp (Time::getMillisecondCounterHiRes() * 0.001);
-    player.getMidiMessageCollector().addMessageToQueue (queued);
+    collect (m);
 
     capture::Event e;
     e.wallSeconds = Time::getMillisecondCounterHiRes() / 1000.0;
@@ -433,22 +438,24 @@ void Engine::audition (Id track, int pitch, int velocity, double seconds)
 {
     auto it = tracks.find (track);
     if (it == tracks.end() || ! it->second.source) return;
-    auto& collector = player.getMidiMessageCollector();
-    ignoreUnused (collector);
     // The track's source passes on whatever arrives at the MIDI input node only
     // for the live track, so an audition goes through the collector to the live one,
     // which the window makes the track being edited.
-    auto on = MidiMessage::noteOn (1, pitch, (uint8) jlimit (1, 127, velocity));
-    on.setTimeStamp (Time::getMillisecondCounterHiRes() * 0.001);
-    player.getMidiMessageCollector().addMessageToQueue (on);
+    collect (MidiMessage::noteOn (1, pitch, (uint8) jlimit (1, 127, velocity)));
     // The note-off comes later: only if this engine is still there then.
     kf::Timer::callAfterDelay ((int) (seconds * 1000), [this, pitch, life = std::weak_ptr<bool> (aliveToken)]
     {
         if (life.expired()) return;
-        auto off = MidiMessage::noteOff (1, pitch);
-        off.setTimeStamp (Time::getMillisecondCounterHiRes() * 0.001);
-        player.getMidiMessageCollector().addMessageToQueue (off);
+        collect (MidiMessage::noteOff (1, pitch));
     });
+}
+
+void Engine::collect (const MidiMessage& m)
+{
+    if (graph.isOwn()) { playerOwn.getCollector().add (m.getRawData(), m.getRawDataSize()); return; }
+    auto queued = m;
+    queued.setTimeStamp (Time::getMillisecondCounterHiRes() * 0.001);
+    player.getMidiMessageCollector().addMessageToQueue (queued);
 }
 
 //==============================================================================

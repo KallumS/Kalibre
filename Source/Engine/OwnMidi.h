@@ -2,7 +2,7 @@
 
 // Kalibre's own MIDI ports (decision 0193, layer 6 of stage 2): kf::coremidi on
 // the Mac, kf::winmidi on Windows, kf::alsamidi on Linux, in place of JUCE's
-// MIDI devices, when KALIBRE_OWN_DEVICES=on.
+// MIDI devices, by default (0199 layer 2; KALIBRE_JUCE_DEVICES=on for JUCE's).
 // The same names and identifiers as JUCE's, so songs and settings that name a
 // port find it either way. docs/framework/coremidi.md.
 
@@ -15,7 +15,7 @@
 namespace kal::ownmidi
 {
 
-// Whether Kalibre's own are used (KALIBRE_OWN_DEVICES).
+// Whether Kalibre's own are used (as owndevices::wanted).
 bool wanted();
 
 // Every MIDI input listened to, those plugged in later too; each message is

@@ -108,6 +108,13 @@ switch, as the window's and the audio files' do.
   but the by-hand row of sync and surfaces, the UAT's), JUCE's with
   `KALIBRE_JUCE_DEVICES=on`. Test first: "stage 6 (0199, layer 2): on the
   Mac Kalibre's own sound and MIDI ports are used by default…".
+  Then the rest of layer 2 (14 December): Kalibre's own graph by default
+  (`KALIBRE_JUCE_GRAPH=on` for JUCE's) and Windows' and Linux's own sound
+  and MIDI (their rows CI can check all pass; the by-hand ones wait for a
+  person, the musician's OK). The wide run with the graph on found a crash
+  in Kalibre's own window (an event after a question's window had gone),
+  fixed. VST3 and AU hosting and the Mac's own menus were already the
+  default; layer 2 is done but for its rows by hand (the UAT).
 - Layer 2, the Mac's own menus (14 December): by default, JUCE's with
   `KALIBRE_JUCE_MENUS=on`. An NSMenu holds the program until a person
   answers it, so the test program holds Kalibre's menus open instead of
@@ -223,3 +230,73 @@ switch, as the window's and the audio files' do.
   and AU hosting by default (`KALIBRE_JUCE_HOSTING=on` for JUCE's), its
   rows green but real plug-ins by hand (the UAT), AUv3 and Windows' and
   Linux's CI run; Apple's 20 own Audio Units proved the same both ways.
+- Layer 3, the graph's parts (14 December): the plan's buffers Kalibre's;
+  the built-in parts and every plug-in of Kalibre's own hosting played
+  straight on them (`OwnProcessor::playOwn`, `TimedPlugin::playOwn`),
+  JUCE's views only for plug-ins through JUCE's hosting or apart; and the
+  sound card's blocks through Kalibre's own player (`OwnPlayer`, live MIDI
+  by `kf::midi::Collector`, JUCE's sums with no lock). JUCE's graph and
+  player with `KALIBRE_JUCE_GRAPH=on`. Left: the graph's nodes still held
+  as JUCE processors (`ParallelGraph` is JUCE's graph underneath, for
+  `KALIBRE_JUCE_GRAPH`); that goes with the JUCE holders after the UAT.
+- Layer 6 planned (14 December), while a test run went: measured by name
+  (`tools/juce_uses.py --everything`, 12,120 uses left; JUCE's core
+  library 5,784 of them). Kalibre's own text, files, threads, XML, JSON and
+  messages were made and proved against JUCE's in stage 3 (0194), and
+  1,082 uses of `kf::String` are in already; what's left is mostly moving
+  files onto them, and a few parts still to make. In seven pieces, the
+  safest and most mechanical first, each with its tests both ways before
+  the next, `[skip ci]` until the layer's end:
+  1. **Maths helpers** (about 1,330 uses): `jmax` 438, `jlimit` 304,
+     `jmin` 246, `roundToInt` 167, `MathConstants` 68, `Random` 47, and a
+     few more. One `kf` maths header with JUCE's own answers where they
+     differ from the standard library's: `roundToInt` rounds halves to
+     even (it's in `Parameter.h` now; it moves there), `jlimit`'s order
+     and its answer when the limits cross (`std::clamp`'s is undefined),
+     and `Random` JUCE's generator to the number, so the built-in
+     instruments' noise and every sound fingerprint stay put. Each proved against JUCE's on
+     random input (halves, crossed limits, huge, not-a-number); then
+     moved by a script, folder by folder.
+  2. **Time and the system** (about 300): `Time` 231, `SystemStats` 50,
+     `RelativeTime`, `Process`. `kf::time` (the high-resolution clock, the
+     date, JUCE's words for both where they're shown or put in file
+     names) and `kf::system` (the system's name and version, cores,
+     memory). Proved against JUCE's formatting.
+  3. **Threads and locks** (about 100): `Thread`, `CriticalSection`,
+     `SpinLock`, `WaitableEvent`, `ThreadPool`, `AbstractFifo`,
+     `WeakReference`. `kf::Thread` and `kf::WaitableEvent` exist; the
+     rest the standard library's or a small `kf` spin lock and FIFO. The
+     ones the audio thread touches (the engine's spin locks and FIFOs)
+     neither allocate nor wait, as now. The graph's workers' real-time
+     priority, which 0194 left with JUCE, comes here.
+  4. **Memory, streams and archives** (about 300): `MemoryBlock` 164,
+     the memory and file streams, `ZipFile`, the GZIP streams. Bytes as
+     `std::string`/`std::vector`, `kf::File`'s whole-file reads and
+     writes, small `kf` streams where something reads or writes in parts;
+     zlib for the archives (the system's on the Mac and Linux, a copy on
+     Windows, as JUCE carries its own). A plug-in's state stays a JUCE
+     `MemoryBlock` where it meets JUCE's processors until they go (after
+     the UAT).
+  5. **Network and other programs** (about 80): the MCP server's
+     `StreamingSocket`, `DatagramSocket`, `URL`, `ChildProcess`,
+     `DynamicLibrary`, JSON's `var` (kf's exists), and OSC (`juce_osc`, 25)
+     on Kalibre's own datagrams, its messages byte for byte against
+     JUCE's writer and reader.
+  6. **The Video tab and the small leftovers**: the Mac's own video
+     (AVFoundation) and Windows' (Media Foundation) in place of JUCE's
+     `VideoComponent` (JUCE has none on Linux either); the settings files
+     and `ValueTree`s of `juce_data_structures` (kf's exist); the change
+     messages and timers (`ChangeBroadcaster`, `Timer`, `AsyncUpdater`,
+     about 90) on `kf::messages`. `juce_dsp` stays for the parity tests
+     alone until layer 7.
+  7. **Text and files, folder by folder** (the largest: `String` 2,421,
+     `File` 732, `StringArray` 225, JUCE's arrays and ranges): the engine,
+     then the app, the tools, the tests last (they keep JUCE as the
+     yardstick until layer 7). A use where text meets a JUCE class that's
+     still there (a plug-in's name from a JUCE processor, a component's
+     title) waits for that class to go; the tool's "edge" column counts
+     them (207).
+  Not layer 6: `MessageManager` (361, nearly all the tests' waits) and
+  JUCE's start-up are layer 7's; the window's and drawing's (about 3,300)
+  layer 5's; the audio types and processors' (about 2,100) go with
+  JUCE's holders after the UAT (layers 3 and 4).

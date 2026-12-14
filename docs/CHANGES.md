@@ -11,6 +11,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- Kalibre's own sound graph now plays every song by default; `KALIBRE_JUCE_GRAPH=on` brings JUCE's back (stage 6, 0199 layer 2)
+- On Windows and Linux, Kalibre's own sound and MIDI devices are now the default, as on the Mac; `KALIBRE_JUCE_DEVICES=on` brings JUCE's back (0199 layer 2)
+- Kalibre's own graph plays the tracks' own parts (their source, fader, sends, the metronome) straight on Kalibre's own buffers, no JUCE between (0199 layer 3)
+- Plug-ins hosted by Kalibre itself play straight on Kalibre's own buffers, with Match Loudness, recording what a plug-in plays and automation on them too (0199 layer 3)
+- Kalibre's own player takes the sound card's blocks into the graph, and live MIDI from a keyboard into the next block, as JUCE's did to the sample but with no lock (`OwnPlayer`, `kf::midi::Collector`; 0199 layer 3)
+- Layer 6 of JUCE gone (the basics: text, files, time, maths) planned in seven pieces (0199)
+- Fixed: a window of Kalibre's own (a question's, as it closed) could crash Kalibre when the pointer entered it just as it went
+- Fixed: Build 879 didn't build on Windows and Linux (an Audio Unit setting changed on the Mac only)
 - KalibreBench no longer waits for ever on the Mac's own Edit menu (it closes it once it's open), and CI's benchmark steps have a time limit (stage 6, 0199)
 - VST3 plug-ins and Audio Units now open with Kalibre's own hosting by default; `KALIBRE_JUCE_HOSTING=on` brings JUCE's back. Apple's own Audio Units sound, save and show their knobs exactly as before (stage 6, 0199 layer 4)
 - Melodyne and other ARA plug-ins now work through Kalibre's own VST3 and Audio Unit hosting too, in Kalibre and in a plug-in's helper, sounding and keeping their edits exactly as before (stage 6, 0199 layer 4)

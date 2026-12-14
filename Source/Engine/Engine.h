@@ -24,6 +24,7 @@
 #include "AraHost.h"
 #include "Loudness.h"
 #include "MidiLearn.h"
+#include "OwnPlayer.h"
 #include "ParallelGraph.h"
 #include "PluginManager.h"
 #include "SyncDevices.h"
@@ -75,6 +76,8 @@ public:
     bool isParallel() const { return graph.isParallel(); }
     int audioThreads() const { return graph.workers() + 1; }
     ParallelGraph& audioGraph() { return graph; }   // tests
+    // Kalibre's own player plays the sound card's blocks: with Kalibre's own graph (0199, layer 3).
+    bool ownPlayer() const { return graph.isOwn(); }
     // Removed nodes are deleted a second and a half on, once nothing else holds them
     // and no window of theirs is open (the engine's timer calls it; tests give `now`).
     void letGoOfOld (juce::uint32 now);
@@ -234,7 +237,10 @@ private:
     std::vector<MidiMapping> mappings;
     juce::AudioDeviceManager deviceManager;
     ParallelGraph graph;   // played on every performance core (decision 0078)
-    juce::AudioProcessorPlayer player;
+    juce::AudioProcessorPlayer player;   // JUCE's graph's (KALIBRE_JUCE_GRAPH=on)
+    OwnPlayer playerOwn;                 // Kalibre's own graph's (0199, layer 3)
+    // A message that's come in now, for the next block, whichever player plays it.
+    void collect (const juce::MidiMessage&);
 
     using NodeID = juce::AudioProcessorGraph::NodeID;
     using Node = ParallelGraph::Node;   // Kalibre's, standing for JUCE's unless the graph is its own (0193)

@@ -239,20 +239,19 @@ File TrackSource::stopRecording()
     return recordFile;
 }
 
-void TrackSource::caught (const MidiBuffer& midi, bool fromOutput)
+void TrackSource::caught (const kf::midi::Buffer& midi, bool fromOutput)
 {
     const auto& clock = shared.clock;
     if (! recordOutput.load (std::memory_order_relaxed) || ! clock.recording || ! clock.playing) return;
     for (const auto m : midi)
     {
-        const auto& msg = m.getMessage();
-        if (msg.getRawDataSize() > 3 || msg.isSysEx()) continue;
+        if (m.numBytes > 3 || m.numBytes <= 0 || m.data[0] == 0xf0) continue;   // a system exclusive, or longer: not kept
         int s1, n1, s2, n2;
         tappedFifo.prepareToWrite (1, s1, n1, s2, n2);
         if (n1 + n2 == 0) return;
         auto& slot = tapped[(size_t) (n1 > 0 ? s1 : s2)];
         slot.seconds = clock.secondsAt (m.samplePosition);
-        for (int i = 0; i < 3; ++i) slot.bytes[i] = i < msg.getRawDataSize() ? msg.getRawData()[i] : 0;
+        for (int i = 0; i < 3; ++i) slot.bytes[i] = i < m.numBytes ? m.data[i] : 0;
         slot.fromOutput = fromOutput;
         tappedFifo.finishedWrite (1);
     }

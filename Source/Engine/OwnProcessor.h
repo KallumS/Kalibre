@@ -319,6 +319,18 @@ public:
         m.data.addArray (midi.bytes().data(), (int) midi.bytes().size());
     }
 
+    // Played by Kalibre's own graph straight on Kalibre's own buffers (0199, layer 3): no
+    // JUCE buffer between. Bypassed as JUCE's graph would: a plug-in's own way, if it has
+    // one; else as any JUCE processor (the outputs past the main input's channels silent).
+    void playOwn (kf::audio::Buffer<float>& b, kf::midi::Buffer& m, bool bypassed)
+    {
+        own->setPlayHead (getPlayHead() != nullptr ? &head : nullptr);
+        if (! bypassed) { own->processBlock (b, m); return; }
+        if (plugin != nullptr && bypass != nullptr) { plugin->processBlockBypassed (b, m); return; }
+        for (int ch = getMainBusNumInputChannels(); ch < std::min (getTotalNumOutputChannels(), b.getNumChannels()); ++ch)
+            b.clear (ch, 0, b.getNumSamples());
+    }
+
     double getTailLengthSeconds() const override { return own->getTailLengthSeconds(); }
     bool acceptsMidi() const override { return own->acceptsMidi(); }
     bool producesMidi() const override { return own->producesMidi(); }

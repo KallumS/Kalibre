@@ -510,3 +510,33 @@ TEST ("window (0199, from CI's Mac): a window of Kalibre's own is kept to the sc
     CHECK (NSEqualRects (a, b));
     theirs.removeFromDesktop();
 }
+
+TEST ("ui (0197, layer 6): a window of Kalibre's own that has gone ignores the Mac's late events: the pointer entering, moving, leaving or pressing, the wheel, a key, a file dragged (a question's window crashed so as it closed)")
+{
+    std::vector<std::string> log;
+    Logged root ("root", log);
+    NSView* view = nil;
+    NSWindow* win = nil;
+    {
+        kf::ui::MacWindow::Options o;
+        o.title = "Gone";
+        o.frame = { 200, 200, 200, 100 };
+        kf::ui::MacWindow mac (root, o);   // never shown
+        view = (__bridge NSView*) mac.nsView();
+        win = (__bridge NSWindow*) mac.nsWindow();
+    }
+    // AppKit keeps both a moment longer than Kalibre's window (its tracking areas'
+    // events already on their way): each is told, and nothing happens.
+    CHECK (view != nil);
+    if (view == nil) return;
+    [view mouseEntered: mouse (NSEventTypeMouseMoved, win, 30, 30)];
+    [view mouseMoved: mouse (NSEventTypeMouseMoved, win, 40, 30)];
+    [view mouseExited: mouse (NSEventTypeMouseMoved, win, 50, 30)];
+    [view mouseDown: mouse (NSEventTypeLeftMouseDown, win, 40, 30)];
+    [view mouseDragged: mouse (NSEventTypeLeftMouseDragged, win, 45, 30)];
+    [view mouseUp: mouse (NSEventTypeLeftMouseUp, win, 45, 30)];
+    [view rightMouseDown: mouse (NSEventTypeRightMouseDown, win, 40, 30)];
+    [view keyDown: keyEvent (win, @"m", @"m", 46)];
+    (void) [view performKeyEquivalent: keyEvent (win, @"a", @"a", 0, NSEventModifierFlagCommand)];
+    CHECK (log.empty());
+}

@@ -505,12 +505,15 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
     if (owner != nullptr) ownOf (self).setSize ((float) size.width, (float) size.height);
 }
 
-// The mouse.
-- (void) mouseMoved: (NSEvent*) ev { ownOf (self).mouseMove (pointOf (self, ev), modsOf (ev, false), [ev timestamp]); }
-- (void) mouseEntered: (NSEvent*) ev { ownOf (self).mouseMove (pointOf (self, ev), modsOf (ev, false), [ev timestamp]); }
-- (void) mouseExited: (NSEvent*) ev { ownOf (self).mouseLeft ([ev timestamp]); }
+// The mouse. Each event asks first whether Kalibre's window is still there: AppKit
+// keeps the view a moment longer, and an event already on its way (the pointer
+// entering, as a question's window closed) still comes to it.
+- (void) mouseMoved: (NSEvent*) ev { if (owner != nullptr) ownOf (self).mouseMove (pointOf (self, ev), modsOf (ev, false), [ev timestamp]); }
+- (void) mouseEntered: (NSEvent*) ev { if (owner != nullptr) ownOf (self).mouseMove (pointOf (self, ev), modsOf (ev, false), [ev timestamp]); }
+- (void) mouseExited: (NSEvent*) ev { if (owner != nullptr) ownOf (self).mouseLeft ([ev timestamp]); }
 - (void) down: (NSEvent*) ev button: (int) b
 {
+    if (owner == nullptr) return;
     ownOf (self).mouseDown (pointOf (self, ev), Modifiers (keysOf ([ev modifierFlags]).flags | b), [ev timestamp]);
 }
 - (void) mouseDown: (NSEvent*) ev { [self down: ev button: Modifiers::leftButton]; }
@@ -518,6 +521,7 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
 - (void) otherMouseDown: (NSEvent*) ev { [self down: ev button: Modifiers::middleButton]; }
 - (void) dragged: (NSEvent*) ev
 {
+    if (owner == nullptr) return;
     auto& w = ownOf (self);
     w.mouseDrag (pointOf (self, ev), Modifiers (keysOf ([ev modifierFlags]).flags | buttonsOf ([NSEvent pressedMouseButtons])), [ev timestamp]);
 }
@@ -526,6 +530,7 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
 - (void) otherMouseDragged: (NSEvent*) ev { [self dragged: ev]; }
 - (void) up: (NSEvent*) ev
 {
+    if (owner == nullptr) return;
     ownOf (self).mouseUp (pointOf (self, ev), keysOf ([ev modifierFlags]), [ev timestamp]);
 }
 - (void) mouseUp: (NSEvent*) ev { [self up: ev]; }
@@ -534,6 +539,7 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
 
 - (void) scrollWheel: (NSEvent*) ev
 {
+    if (owner == nullptr) return;
     Wheel w;
     if ([ev hasPreciseScrollingDeltas])
     {
@@ -553,6 +559,7 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
 
 - (void) magnifyWithEvent: (NSEvent*) ev
 {
+    if (owner == nullptr) return;
     ownOf (self).magnify (pointOf (self, ev), 1.0f + (float) [ev magnification], modsOf (ev, false), [ev timestamp]);
 }
 
@@ -565,6 +572,7 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
 // The keys: the system's typing first for a text box (unless it's a command), then the views.
 - (void) keyDown: (NSEvent*) ev
 {
+    if (owner == nullptr) { [super keyDown: ev]; return; }
     auto& w = ownOf (self);
     const auto flags = [ev modifierFlags];
     if (w.typingTarget() != nullptr && ! (flags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)))
@@ -579,7 +587,7 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
 - (BOOL) performKeyEquivalent: (NSEvent*) ev
 {
     // Command keys go to the views (and the app's own keys) before the menu bar's.
-    if ([[self window] firstResponder] != self) return NO;
+    if (owner == nullptr || [[self window] firstResponder] != self) return NO;
     if (([ev modifierFlags] & NSEventModifierFlagCommand) == 0) return NO;
     return ownOf (self).key (keyOf (ev)) ? YES : NO;
 }

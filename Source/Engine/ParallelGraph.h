@@ -26,7 +26,8 @@
     delay lines hold would be lost). Like JUCE's own new graph after a change,
     the new plan's delay lines start empty.
 
-    Kalibre's own graph (stage 2, layer 2, decision 0193; `KALIBRE_OWN_GRAPH`):
+    Kalibre's own graph (stage 2, layer 2, decision 0193; the default since 0199
+    layer 2, `KALIBRE_JUCE_GRAPH=on` for JUCE's):
     JUCE's graph only holds the nodes and connections. It's never prepared,
     so it prepares nothing and plays nothing; Kalibre prepares each node when
     JUCE's graph would have (as it's added, or at the next change that asks
@@ -38,6 +39,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Messages.h"
+#include "AudioBuffer.h"
 #include "MidiBuffer.h"
 
 #include <atomic>
@@ -102,7 +104,8 @@ public:
     explicit ParallelGraph (bool ownGraph = ownGraphWanted());
     ~ParallelGraph() override;
 
-    // Kalibre's own graph (layer 2 of stage 2): `KALIBRE_OWN_GRAPH` set (and not "off" or "0").
+    // Kalibre's own graph (layer 2 of stage 2): by default since 0199 layer 2;
+    // JUCE's with `KALIBRE_JUCE_GRAPH=on`, or `KALIBRE_OWN_GRAPH=off`.
     static bool ownGraphWanted();
     static std::optional<bool>& ownGraphForTests();   // tests: set, it wins over the switch
     bool isOwn() const { return own; }
@@ -134,6 +137,11 @@ public:
     void reset() override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using juce::AudioProcessorGraph::processBlock;
+    // Kalibre's own player and renders (0199, layer 3): a block on Kalibre's own
+    // buffers, played as processBlock plays it (JUCE's graph, when it plays, on its
+    // views of the same samples and a copy of the same MIDI bytes). Its MIDI is
+    // taken and the block's left empty, as JUCE's graph leaves it.
+    void playOwn (kf::audio::Buffer<float>&, kf::midi::Buffer&);
 
     // Off: the plan plays everything on the audio thread alone (still summing at
     // 64 bits, which JUCE's graph doesn't).
@@ -195,6 +203,15 @@ private:
 
     std::atomic<bool> parallel { true };
     std::atomic<Plan*> current { nullptr };
+    // The plan to play a block of n samples with, or nullptr for JUCE's graph (audio thread).
+    Plan* planFor (int n);
+    void playPlan (Plan&, kf::audio::Buffer<float>&, const kf::midi::Buffer&);
+    // A block from JUCE's player seen as Kalibre's, and from Kalibre's as JUCE's,
+    // made big enough when the graph is (never grown while playing).
+    kf::audio::Buffer<float> ownView;
+    kf::midi::Buffer ownMidi;
+    juce::MidiBuffer juceMidi;
+    static constexpr int midiInRoom = 1 << 16;
     std::atomic<int> busy { 0 };
     std::unique_ptr<Plan> owned;                 // the plan `current` points to (message thread)
     // Kalibre's own graph: plans whose delay lines a newer plan takes on at its first

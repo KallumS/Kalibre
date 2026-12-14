@@ -12,7 +12,7 @@ std::unique_ptr<juce::AudioPluginInstance> create (const juce::PluginDescription
 }
 bool isOwn (const juce::AudioPluginInstance&) { return false; }
 bool chosen() { return false; }
-void choose (bool) {}
+void choose (std::optional<bool>) {}
 bool registerFile (const juce::File&, juce::PluginDescription&, juce::String& error)
 {
     error = "Audio Units are only on the Mac.";

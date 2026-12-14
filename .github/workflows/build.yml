@@ -117,12 +117,11 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreAppTests_artefacts/Release/KalibreAppTests
       - name: App tests, Kalibre's own way
         # The parity aim (0191): every app test again with Kalibre's own way switched on,
-        # plug-ins apart and its own graph (0193; Kalibre's own hosting is the default, 0199). Recorded, not yet blocking: the switches
+        # plug-ins apart (Kalibre's own graph, devices and hosting are the default since 0199). Recorded, not yet blocking: the switches
         # stay off by default until this is green on all three (docs/framework/README.md).
         continue-on-error: true
         env:
           KALIBRE_PLUGINS_APART: all
-          KALIBRE_OWN_GRAPH: "on"
         run: |
           set -o pipefail
           xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreAppTests_artefacts/Release/KalibreAppTests 2>&1 | tee own-way.log
@@ -198,12 +197,11 @@ jobs:
           if-no-files-found: ignore
       - name: App tests, Kalibre's own way
         # The parity aim (0191): every app test again with Kalibre's own way switched on,
-        # plug-ins apart and its own graph (0193; Kalibre's own hosting is the default, 0199). Recorded, not yet blocking: the switches
+        # plug-ins apart (Kalibre's own graph, devices and hosting are the default since 0199). Recorded, not yet blocking: the switches
         # stay off by default until this is green on all three (docs/framework/README.md).
         continue-on-error: true
         env:
           KALIBRE_PLUGINS_APART: all
-          KALIBRE_OWN_GRAPH: "on"
         run: |
           set -o pipefail
           ./build/KalibreAppTests_artefacts/Release/KalibreAppTests 2>&1 | tee own-way.log
@@ -356,14 +354,13 @@ jobs:
           exit $LASTEXITCODE
       - name: App tests, Kalibre's own way
         # The parity aim (0191): every app test again with Kalibre's own way switched on,
-        # plug-ins apart and its own graph (0193; Kalibre's own hosting is the default, 0199). Recorded, not yet blocking: the switches
+        # plug-ins apart (Kalibre's own graph, devices and hosting are the default since 0199). Recorded, not yet blocking: the switches
         # stay off by default until this is green on all three (docs/framework/README.md).
         continue-on-error: true
         timeout-minutes: 25
         shell: pwsh
         env:
           KALIBRE_PLUGINS_APART: all
-          KALIBRE_OWN_GRAPH: "on"
         run: |
           .\build\KalibreAppTests_artefacts\Release\KalibreAppTests.exe 2>&1 | Tee-Object -FilePath own-way.log
           exit $LASTEXITCODE

@@ -3,6 +3,8 @@
 #include "Graph.h"
 #include "Apart.h"
 #include "Events.h"
+#include "OwnProcessor.h"
+#include "AudioBuffer.h"
 
 #include <algorithm>
 #include <bit>
@@ -50,6 +52,7 @@ struct ParallelGraph::Plan
     {
         Node::Ptr node;
         AudioProcessor* proc = nullptr;
+        OwnProcessor* own = nullptr;            // a part of Kalibre's own: played straight on Kalibre's buffers (0199)
         Kind kind = Processor;
         int ins = 0, outs = 0, chans = 0;
         bool producesMidi = false;
@@ -58,9 +61,11 @@ struct ParallelGraph::Plan
         std::vector<double> sum;                // where several meet on a channel: added at 64 bits
         std::vector<int> midiFrom, next;
         int indegree = 0;
-        AudioBuffer<float> buffer;
-        MidiBuffer midi;
-        int midiRoom = 0;                       // the bytes `midi` was made with (JUCE doesn't say)
+        // Kalibre's own buffers (0199, layer 3): its sound, and its MIDI in JUCE's bytes.
+        kf::audio::Buffer<float> buffer, view;  // `view`: the block's length of `buffer`, handed to it
+        kf::midi::Buffer midi;
+        MidiBuffer juceMidi;                    // a JUCE processor's turn: the same bytes, copied in and out
+        int midiRoom = 0;                       // the bytes `midi` was made with
         std::vector<float*> ptrs;
     };
 
@@ -96,11 +101,11 @@ struct ParallelGraph::Plan
     // Helpers with nothing to do sleep here rather than spin (0142): `signal` moves on
     // when a node is ready and when the block is done; `parked` says whether anyone's asleep.
     std::atomic<int> signal { 0 }, parked { 0 };
-    AudioBuffer<float> out;
+    kf::audio::Buffer<float> out;
 
     // Set by the audio thread for each block, before anyone works on it.
-    const AudioBuffer<float>* graphIn = nullptr;
-    const MidiBuffer* graphMidi = nullptr;
+    const kf::audio::Buffer<float>* graphIn = nullptr;   // Kalibre's own (0199, layer 3)
+    const kf::midi::Buffer* graphMidi = nullptr;
     AudioPlayHead* playHead = nullptr;
     int numSamples = 0;
 
@@ -185,11 +190,12 @@ struct ParallelGraph::Plan
     // MIDI added only within the room the buffer was made with (layer 5): what doesn't
     // fit is left out and counted, never made room for here, on the audio thread.
     std::atomic<int>* dropped = nullptr;
-    void addWithin (MidiBuffer& to, int room, const MidiBuffer& from)
+    template <typename From>
+    void addWithin (kf::midi::Buffer& to, int room, const From& from)
     {
         for (const auto m : from)
         {
-            if (to.data.size() + (int) kf::events::bytesPerMessage ((size_t) m.numBytes) > room)
+            if ((int) to.bytes().size() + (int) kf::events::bytesPerMessage ((size_t) m.numBytes) > room)
             {
                 if (dropped != nullptr) dropped->fetch_add (1, std::memory_order_relaxed);
                 continue;
@@ -246,7 +252,8 @@ struct ParallelGraph::Plan
         {
             case MidiIn:  addWithin (it.midi, it.midiRoom, *graphMidi); break;
             case AudioOut:
-                for (int ch = jmin (out.getNumChannels(), it.chans); --ch >= 0;) out.addFrom (ch, 0, it.buffer, ch, 0, n);
+                for (int ch = jmin (out.getNumChannels(), it.chans); --ch >= 0;)
+                    FloatVectorOperations::add (out.getWritePointer (ch), it.ptrs[(size_t) ch], n);
                 break;
             case Processor:
             {
@@ -255,14 +262,34 @@ struct ParallelGraph::Plan
                 // A MIDI-only plug-in gets a buffer of no channels, as JUCE's graph gives it.
                 static float* const none[1] {};
                 const int chans = it.ins == 0 && it.outs == 0 ? 0 : it.chans;
-                AudioBuffer<float> view (chans > 0 ? it.ptrs.data() : none, chans, n);
-                if (p.isSuspended()) view.clear();
+                if (it.own != nullptr)
+                {
+                    // Kalibre's own (0199, layer 3): its buffers handed straight on.
+                    it.view.setDataToReferTo (chans > 0 ? it.ptrs.data() : none, chans, n);
+                    if (p.isSuspended()) it.view.clear();
+                    else
+                    {
+                        const ScopedLock lock (p.getCallbackLock());
+                        const ScopedValueSetter<int> room (midiRoomHere, it.midiRoom);
+                        it.own->playOwn (it.view, it.midi, it.node->isBypassed() && p.getBypassParameter() == nullptr);
+                    }
+                }
                 else
                 {
-                    const ScopedLock lock (p.getCallbackLock());
-                    const ScopedValueSetter<int> room (midiRoomHere, it.midiRoom);   // what Kalibre's own may add to it (layer 5)
-                    if (it.node->isBypassed() && p.getBypassParameter() == nullptr) p.processBlockBypassed (view, it.midi);
-                    else p.processBlock (view, it.midi);
+                    AudioBuffer<float> view (chans > 0 ? it.ptrs.data() : none, chans, n);
+                    // JUCE's MIDI buffer, made as big as Kalibre's: the same bytes in and back.
+                    const auto& bytes = it.midi.bytes();
+                    it.juceMidi.data.clearQuick();
+                    it.juceMidi.data.addArray (bytes.data(), (int) bytes.size());
+                    if (p.isSuspended()) view.clear();
+                    else
+                    {
+                        const ScopedLock lock (p.getCallbackLock());
+                        const ScopedValueSetter<int> room (midiRoomHere, it.midiRoom);   // what Kalibre's own may add to it (layer 5)
+                        if (it.node->isBypassed() && p.getBypassParameter() == nullptr) p.processBlockBypassed (view, it.juceMidi);
+                        else p.processBlock (view, it.juceMidi);
+                    }
+                    it.midi.setBytes (it.juceMidi.data.begin(), (size_t) it.juceMidi.data.size());
                 }
                 if (! it.producesMidi) it.midi.clear();
                 break;
@@ -337,6 +364,9 @@ int ParallelGraph::coresToUse()
 
 ParallelGraph::ParallelGraph (bool ownGraph) : own (ownGraph)
 {
+    ownView.setSize (64, 1);   // its list of channels: more than any device or render hands it
+    ownMidi.ensureSize ((size_t) midiInRoom);
+    juceMidi.ensureSize ((size_t) midiInRoom);
     startTimerHz (10);
 }
 
@@ -349,8 +379,11 @@ std::optional<bool>& ParallelGraph::ownGraphForTests()
 bool ParallelGraph::ownGraphWanted()
 {
     if (const auto forced = ownGraphForTests()) return *forced;
+    // Kalibre's own by default (0199, layer 2); JUCE's with KALIBRE_JUCE_GRAPH=on, or KALIBRE_OWN_GRAPH=off.
+    const auto juce = SystemStats::getEnvironmentVariable ("KALIBRE_JUCE_GRAPH", {}).trim().toLowerCase();
+    if (juce == "on" || juce == "1" || juce == "yes") return false;
     const auto v = SystemStats::getEnvironmentVariable ("KALIBRE_OWN_GRAPH", {}).trim().toLowerCase();
-    return v.isNotEmpty() && v != "off" && v != "0" && v != "no";
+    return ! (v == "off" || v == "0" || v == "no");
 }
 
 //==============================================================================
@@ -834,8 +867,10 @@ void ParallelGraph::buildPlan (int version)
                 default: break;
             }
         }
+        it.own = dynamic_cast<OwnProcessor*> (it.proc);
         it.buffer.setSize (jmax (1, it.chans), block);
         it.buffer.clear();
+        it.view.setSize (jmax (1, it.chans), 1);   // its list of channels made now, not while playing
         for (int ch = 0; ch < it.chans; ++ch) it.ptrs.push_back (it.buffer.getWritePointer (ch));
         for (int nx : to[(size_t) i]) it.next.push_back (position[(size_t) nx]);
         it.indegree = (int) from[(size_t) i].size();
@@ -896,6 +931,7 @@ void ParallelGraph::buildPlan (int version)
         for (size_t k = 0; k < plan->items.size(); ++k)
         {
             plan->items[k].midi.ensureSize ((size_t) room[k]);
+            if (plan->items[k].own == nullptr) plan->items[k].juceMidi.ensureSize ((size_t) room[k]);
             plan->items[k].midiRoom = (int) room[k];
             if (madeMidiRoom && plan->items[k].proc != nullptr) madeMidiRoom (*plan->items[k].proc, (int) room[k]);
         }
@@ -1007,19 +1043,26 @@ void ParallelGraph::work (Plan& p, int, int who)
     }
 }
 
+ParallelGraph::Plan* ParallelGraph::planFor (int n)
+{
+    Plan* p = current.load();
+    // The plan plays on one thread too when every core isn't wanted: its mix points
+    // are 64-bit, JUCE's graph's aren't.
+    if (p == nullptr || juceGraphOnly.load() || n > p->block || n <= 0 || p->rate != getSampleRate()
+        || p->block != getBlockSize() || p->version != settingsVersion.load() || p->handover.exchange (false))
+        return nullptr;   // JUCE's graph plays this one (and after a new plan, lets go of old nodes)
+    return p;
+}
+
 void ParallelGraph::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
 {
     // On whichever thread plays it (the device's, or a render's): very quiet numbers flushed to zero (0142).
     const ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
     busy.store (1);
-    Plan* p = current.load();
-    // The plan plays on one thread too when every core isn't wanted: its mix points
-    // are 64-bit, JUCE's graph's aren't.
-    if (p == nullptr || juceGraphOnly.load() || n > p->block || n <= 0 || p->rate != getSampleRate()
-        || p->block != getBlockSize() || p->version != settingsVersion.load() || p->handover.exchange (false))
+    Plan* p = planFor (n);
+    if (p == nullptr)
     {
-        // JUCE's graph plays this one (and after a new plan, lets go of old nodes).
         busy.store (0);
         if (own && ! juceGraphOnly.load())
         {
@@ -1032,6 +1075,45 @@ void ParallelGraph::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
         AudioProcessorGraph::processBlock (buffer, midi);
         return;
     }
+    // JUCE's player's block seen as Kalibre's: the same samples, the same bytes.
+    ownView.setDataToReferTo (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), n);
+    ownMidi.setBytes (midi.data.begin(), (std::size_t) midi.data.size());
+    playPlan (*p, ownView, ownMidi);
+    midi.clear();
+}
+
+void ParallelGraph::playOwn (kf::audio::Buffer<float>& buffer, kf::midi::Buffer& midi)
+{
+    const ScopedNoDenormals noDenormals;
+    const int n = buffer.getNumSamples();
+    busy.store (1);
+    Plan* p = planFor (n);
+    if (p == nullptr)
+    {
+        busy.store (0);
+        if (own && ! juceGraphOnly.load())
+        {
+            buffer.clear();
+            midi.clear();
+            return;
+        }
+        // JUCE's graph on its views of Kalibre's block.
+        blocksByJuce.fetch_add (1);
+        AudioBuffer<float> view (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), n);
+        juceMidi.data.clearQuick();
+        juceMidi.data.addArray (midi.bytes().data(), (int) midi.bytes().size());
+        AudioProcessorGraph::processBlock (view, juceMidi);
+        midi.clear();
+        return;
+    }
+    playPlan (*p, buffer, midi);
+    midi.clear();
+}
+
+void ParallelGraph::playPlan (Plan& plan, kf::audio::Buffer<float>& buffer, const kf::midi::Buffer& midi)
+{
+    auto* p = &plan;
+    const int n = buffer.getNumSamples();
     p->graphIn = &buffer;
     p->graphMidi = &midi;
     p->dropped = &midiDropped;
@@ -1057,10 +1139,9 @@ void ParallelGraph::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
     }
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
     {
-        if (ch < p->out.getNumChannels()) buffer.copyFrom (ch, 0, p->out, ch, 0, n);
+        if (ch < p->out.getNumChannels()) buffer.copyFrom (ch, 0, p->out.getReadPointer (ch), n);
         else buffer.clear (ch, 0, n);
     }
-    midi.clear();
     threadsInLastBlock.store (std::popcount ((std::uint32_t) threadMask.exchange (0)));   // std:: for every compiler (0129)
     blocksByPlan.fetch_add (1);
     busy.store (0);

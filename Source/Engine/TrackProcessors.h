@@ -410,7 +410,7 @@ public:
     juce::AbstractFifo tappedFifo { 16384 };
     std::array<Tapped, 16384> tapped {};
     std::atomic<bool> recordOutput { false };
-    void caught (const juce::MidiBuffer&, bool fromOutput) override;
+    void caught (const kf::midi::Buffer&, bool fromOutput) override;
 
     // Last-touched: a parameter of this track's plug-ins being written by a hand.
     Id trackId;

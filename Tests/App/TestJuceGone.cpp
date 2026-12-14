@@ -33,10 +33,11 @@ struct Switch
 };
 } // namespace
 
-TEST ("stage 6 (0199, layer 2): on the Mac Kalibre's own sound and MIDI ports are used by default; KALIBRE_JUCE_DEVICES=on, or KALIBRE_OWN_DEVICES=off, brings JUCE's back")
+TEST ("stage 6 (0199, layer 2): Kalibre's own sound and MIDI ports are used by default, on every system; KALIBRE_JUCE_DEVICES=on, or KALIBRE_OWN_DEVICES=off, brings JUCE's back")
 {
+    // Windows' and Linux's too since 14 December (the musician's OK): every row CI can check
+    // passes; the rows by hand (a device unplugged, JACK patched elsewhere) wait for a person.
     Switch own ("KALIBRE_OWN_DEVICES", nullptr), juce ("KALIBRE_JUCE_DEVICES", nullptr);
-   #if JUCE_MAC
     CHECK (kal::owndevices::wanted());
     CHECK (kal::ownmidi::wanted());
     juce.set ("on");
@@ -47,12 +48,6 @@ TEST ("stage 6 (0199, layer 2): on the Mac Kalibre's own sound and MIDI ports ar
     CHECK (! kal::owndevices::wanted());
     own.set ("on");
     CHECK (kal::owndevices::wanted());
-   #else
-    // Windows' and Linux's wait for their rows by hand (a real card, a device unplugged): asked for.
-    CHECK (! kal::owndevices::wanted());
-    own.set ("on");
-    CHECK (kal::owndevices::wanted());
-   #endif
 }
 
 #include "UiJuce.h"
@@ -2037,4 +2032,338 @@ TEST ("stage 6 (0199, layer 4): Kalibre's own VST3 and AU hosting makes Kalibre'
         CHECK_EQ (said.createIdentifierString(), d.createIdentifierString());
         CHECK_EQ ((int) own->getParameters().size(), p->getParameters().size());
     }
+}
+
+#include "Engine.h"
+#include "ParallelGraph.h"
+#include "PluginManager.h"
+
+TEST ("stage 6 (0199, layer 2): Kalibre's own graph is used by default, on every system; KALIBRE_JUCE_GRAPH=on, or KALIBRE_OWN_GRAPH=off, brings JUCE's back")
+{
+    const auto forced = kal::ParallelGraph::ownGraphForTests();
+    kal::ParallelGraph::ownGraphForTests().reset();
+    Switch own ("KALIBRE_OWN_GRAPH", nullptr), juce ("KALIBRE_JUCE_GRAPH", nullptr);
+    auto engineIsOwn = []
+    {
+        kal::PluginManager plugins;
+        kal::Engine engine (plugins);
+        return engine.audioGraph().isOwn();
+    };
+    CHECK (kal::ParallelGraph::ownGraphWanted());
+    CHECK (engineIsOwn());
+    juce.set ("on");
+    CHECK (! kal::ParallelGraph::ownGraphWanted());
+    CHECK (! engineIsOwn());
+    juce.set (nullptr);
+    own.set ("off");
+    CHECK (! kal::ParallelGraph::ownGraphWanted());
+    own.set ("on");
+    CHECK (kal::ParallelGraph::ownGraphWanted());
+    kal::ParallelGraph::ownGraphForTests() = forced;
+}
+
+#include "MidiCollector.h"
+#include "OwnPlayer.h"
+
+#include <random>
+#include <thread>
+
+namespace
+{
+double fakeMs = 0;
+double fakeClock() { return fakeMs; }
+
+// JUCE's MidiMessageCollector, line for line from its source, with its clock given
+// rather than read: what Kalibre's own collector is held to.
+struct JuceCollectorSums
+{
+    double sampleRate = 0, lastCallbackTime = 0;
+    juce::MidiBuffer incomingMessages;
+    void reset (double rate, double now) { sampleRate = rate; incomingMessages.clear(); lastCallbackTime = now; }
+    void addMessageToQueue (const juce::MidiMessage& message)
+    {
+        auto sampleNumber = (int) ((message.getTimeStamp() - 0.001 * lastCallbackTime) * sampleRate);
+        incomingMessages.addEvent (message, sampleNumber);
+        if (sampleNumber > sampleRate) incomingMessages.clear (0, sampleNumber - (int) sampleRate);
+    }
+    void removeNextBlockOfMessages (juce::MidiBuffer& destBuffer, const int numSamples, double timeNow)
+    {
+        auto msElapsed = timeNow - lastCallbackTime;
+        lastCallbackTime = timeNow;
+        if (incomingMessages.isEmpty()) return;
+        int numSourceSamples = juce::jmax (1, juce::roundToInt (msElapsed * 0.001 * sampleRate));
+        int startSample = 0;
+        int scale = 1 << 16;
+        if (numSourceSamples > numSamples)
+        {
+            const int maxBlockLengthToUse = numSamples << 5;
+            auto iter = incomingMessages.cbegin();
+            if (numSourceSamples > maxBlockLengthToUse)
+            {
+                startSample = numSourceSamples - maxBlockLengthToUse;
+                numSourceSamples = maxBlockLengthToUse;
+                iter = incomingMessages.findNextSamplePosition (startSample);
+            }
+            scale = (numSamples << 10) / numSourceSamples;
+            std::for_each (iter, incomingMessages.cend(), [&] (const juce::MidiMessageMetadata& meta)
+            {
+                const auto pos = ((meta.samplePosition - startSample) * scale) >> 10;
+                destBuffer.addEvent (meta.data, meta.numBytes, juce::jlimit (0, numSamples - 1, pos));
+            });
+        }
+        else
+        {
+            startSample = numSamples - numSourceSamples;
+            for (const auto metadata : incomingMessages)
+                destBuffer.addEvent (metadata.data, metadata.numBytes, juce::jlimit (0, numSamples - 1, metadata.samplePosition + startSample));
+        }
+        incomingMessages.clear();
+    }
+};
+} // namespace
+
+TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI collector places live MIDI in the next block by JUCE's collector's sums, to the sample and byte; from many threads at once, with no lock, none lost and each thread's in order")
+{
+    // JUCE's sums: 400 random rounds of messages and blocks, short gaps and long
+    // (a block late, many blocks late, seconds with no block at all).
+    std::mt19937 random (199);
+    int compared = 0, events = 0;
+    for (int round = 0; round < 400; ++round)
+    {
+        const double rate = round % 3 == 0 ? 44100.0 : (round % 3 == 1 ? 48000.0 : 96000.0);
+        fakeMs = 10000.0 + round * 3.7;
+        kf::midi::Collector own (&fakeClock);
+        JuceCollectorSums juce;
+        own.reset (rate);
+        juce.reset (rate, fakeMs);
+        for (int step = 0; step < 12; ++step)
+        {
+            const int adds = (int) (random() % 5);
+            for (int a = 0; a < adds; ++a)
+            {
+                fakeMs += (double) (random() % 1000) * (random() % 7 == 0 ? 3.0 : 0.013);
+                const auto m = juce::MidiMessage::noteOn (1 + (int) (random() % 16), (int) (random() % 128), (juce::uint8) (1 + random() % 127));
+                auto stamped = m;
+                stamped.setTimeStamp (fakeMs * 0.001);
+                juce.addMessageToQueue (stamped);
+                own.add (m.getRawData(), m.getRawDataSize());
+            }
+            fakeMs += (double) (random() % 400) * 0.0731;
+            const int n = 32 << (random() % 6);
+            juce::MidiBuffer juceBlock;
+            kf::midi::Buffer ownBlock;
+            juce.removeNextBlockOfMessages (juceBlock, n, fakeMs);
+            own.take (ownBlock, n);
+            const std::vector<std::uint8_t> juceBytes (juceBlock.data.begin(), juceBlock.data.end());
+            if (juceBytes != ownBlock.bytes())
+            {
+                CHECK (juceBytes == ownBlock.bytes());
+                std::printf ("    round %d step %d: JUCE's %d events, Kalibre's %d\n", round, step, juceBlock.getNumEvents(), ownBlock.getNumEvents());
+                for (const auto e : juceBlock) std::printf ("      JUCE's: %d %02x %02x %02x\n", e.samplePosition, e.data[0], e.data[1], e.data[2]);
+                for (const auto e : ownBlock) std::printf ("      Kalibre's: %d %02x %02x %02x\n", e.samplePosition, e.data[0], e.data[1], e.data[2]);
+                std::printf ("      block %d samples at %g Hz\n", n, rate);
+                round = 400;
+                break;
+            }
+            ++compared;
+            events += juceBlock.getNumEvents();
+        }
+    }
+    std::printf ("    %d blocks the same as JUCE's sums, %d messages placed\n", compared, events);
+    CHECK (compared == 400 * 12);
+    CHECK (events > 3000);
+
+    // Four threads adding at once while the audio thread takes blocks.
+    kf::midi::Collector live;
+    live.reset (48000);
+    constexpr int perThread = 900;
+    std::atomic<bool> go { false };
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 4; ++t)
+        threads.emplace_back ([&, t]
+        {
+            while (! go.load()) std::this_thread::yield();
+            for (int i = 0; i < perThread; ++i)
+            {
+                const std::uint8_t note[3] { (std::uint8_t) (0x90 | t), (std::uint8_t) (i % 128), (std::uint8_t) (1 + i / 128) };
+                live.add (note, 3);
+                if (i % 50 == 0) std::this_thread::yield();
+            }
+        });
+    std::array<std::vector<int>, 4> seen;
+    kf::midi::Buffer block;
+    block.ensureSize (1 << 16);
+    go.store (true);
+    auto drain = [&]
+    {
+        block.clear();
+        live.take (block, 256);
+        for (const auto e : block) seen[(size_t) (e.data[0] & 0x0f)].push_back ((e.data[2] - 1) * 128 + e.data[1]);
+    };
+    for (auto& t : threads) { while (t.joinable()) { drain(); t.join(); } }
+    drain();
+    for (int t = 0; t < 4; ++t)
+    {
+        CHECK_EQ ((int) seen[(size_t) t].size(), perThread);
+        bool inOrder = true;
+        for (size_t i = 0; i < seen[(size_t) t].size(); ++i) inOrder = inOrder && seen[(size_t) t][i] == (int) i;
+        CHECK (inOrder);
+    }
+    CHECK_EQ (live.dropped.load(), 0);
+}
+
+namespace
+{
+struct Device final : juce::AudioIODevice
+{
+    Device (int i, int o) : AudioIODevice ("Pretend", "Pretend"), ins (i), outs (o) {}
+    int ins, outs;
+    juce::StringArray getOutputChannelNames() override { return { "1", "2", "3", "4" }; }
+    juce::StringArray getInputChannelNames() override { return { "1", "2" }; }
+    juce::Array<double> getAvailableSampleRates() override { return { 48000.0 }; }
+    juce::Array<int> getAvailableBufferSizes() override { return { 256 }; }
+    int getDefaultBufferSize() override { return 256; }
+    juce::String open (const juce::BigInteger&, const juce::BigInteger&, double, int) override { return {}; }
+    void close() override {}
+    bool isOpen() override { return true; }
+    void start (juce::AudioIODeviceCallback*) override {}
+    void stop() override {}
+    bool isPlaying() override { return true; }
+    juce::String getLastError() override { return {}; }
+    int getCurrentBufferSizeSamples() override { return 256; }
+    double getCurrentSampleRate() override { return 48000.0; }
+    int getCurrentBitDepth() override { return 32; }
+    juce::BigInteger getActiveOutputChannels() const override { return (1 << outs) - 1; }
+    juce::BigInteger getActiveInputChannels() const override { return (1 << ins) - 1; }
+    int getOutputLatencyInSamples() override { return 0; }
+    int getInputLatencyInSamples() override { return 0; }
+};
+
+// Each channel shaped its own way, a little of the block count added, and the notes it's sent counted.
+struct Shaper final : juce::AudioProcessor
+{
+    Shaper() : AudioProcessor (BusesProperties().withInput ("In", juce::AudioChannelSet::stereo()).withOutput ("Out", juce::AudioChannelSet::stereo())) {}
+    int blocks = 0;
+    std::atomic<int> notes { 0 };
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
+    {
+        for (const auto e : m) if (e.getMessage().isNoteOn()) notes.fetch_add (1);
+        for (int ch = 0; ch < b.getNumChannels(); ++ch)
+            for (int i = 0; i < b.getNumSamples(); ++i)
+                b.setSample (ch, i, b.getSample (ch, i) * (0.5f + 0.25f * (float) ch) + 0.001f * (float) ((blocks * 7 + i) % 13));
+        ++blocks;
+    }
+    const juce::String getName() const override { return "Shaper"; }
+    double getTailLengthSeconds() const override { return 0; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
+} // namespace
+
+TEST ("stage 6 (0199, layer 3): Kalibre's own player plays the sound card's blocks through Kalibre's graph as JUCE's player does: the same samples out for one channel in, two or none and more out than the graph has, MIDI that came reaching it; the engine uses it with Kalibre's own graph, JUCE's with JUCE's")
+{
+    using Graph = kal::ParallelGraph;
+    struct Played { Graph graph { true }; Shaper* shaper = nullptr; };
+    auto build = [] (Played& p)
+    {
+        p.graph.setPlayConfigDetails (2, 2, 48000, 256);
+        auto in = p.graph.addNode (std::make_unique<juce::AudioProcessorGraph::AudioGraphIOProcessor> (juce::AudioProcessorGraph::AudioGraphIOProcessor::audioInputNode));
+        auto out = p.graph.addNode (std::make_unique<juce::AudioProcessorGraph::AudioGraphIOProcessor> (juce::AudioProcessorGraph::AudioGraphIOProcessor::audioOutputNode));
+        auto midi = p.graph.addNode (std::make_unique<juce::AudioProcessorGraph::AudioGraphIOProcessor> (juce::AudioProcessorGraph::AudioGraphIOProcessor::midiInputNode));
+        auto s = std::make_unique<Shaper>();
+        p.shaper = s.get();
+        auto node = p.graph.addNode (std::move (s));
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            p.graph.addConnection ({ { in->nodeID, ch }, { node->nodeID, ch } });
+            p.graph.addConnection ({ { node->nodeID, ch }, { out->nodeID, ch } });
+        }
+        p.graph.addConnection ({ { midi->nodeID, juce::AudioProcessorGraph::midiChannelIndex }, { node->nodeID, juce::AudioProcessorGraph::midiChannelIndex } });
+    };
+    const std::pair<int, int> layouts[] { { 2, 2 }, { 1, 2 }, { 0, 2 }, { 2, 4 }, { 1, 3 } };
+    for (const auto& [ins, outs] : layouts)
+    {
+        Played byJuce, byOwn;
+        build (byJuce);
+        build (byOwn);
+        Device device (ins, outs);
+        juce::AudioProcessorPlayer juce;
+        kal::OwnPlayer own;
+        juce.setProcessor (&byJuce.graph);
+        own.setGraph (&byOwn.graph);
+        juce.audioDeviceAboutToStart (&device);
+        own.aboutToStart (48000, 256, ins, outs);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+        juce::AudioBuffer<float> in (2, 256), outJuce (4, 256), outOwn (4, 256);
+        int differ = 0, sounding = 0;
+        for (int b = 0; b < 40; ++b)
+        {
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < 256; ++i) in.setSample (ch, i, std::sin (0.01f * (float) (b * 256 + i) * (float) (ch + 1)));
+            if (b == 20)
+            {
+                const auto note = juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100);
+                auto stamped = note;
+                stamped.setTimeStamp (juce::Time::getMillisecondCounterHiRes() * 0.001);
+                juce.getMidiMessageCollector().addMessageToQueue (stamped);
+                own.getCollector().add (note.getRawData(), note.getRawDataSize());
+            }
+            outJuce.clear();
+            outOwn.clear();
+            for (int ch = 0; ch < 4; ++ch)
+                for (int i = 0; i < 256; ++i) { outJuce.setSample (ch, i, 9.0f); outOwn.setSample (ch, i, 9.0f); }   // what was there before: gone either way
+            const float* inputs[] { in.getReadPointer (0), in.getReadPointer (1) };
+            float* juceOuts[] { outJuce.getWritePointer (0), outJuce.getWritePointer (1), outJuce.getWritePointer (2), outJuce.getWritePointer (3) };
+            float* ownOuts[] { outOwn.getWritePointer (0), outOwn.getWritePointer (1), outOwn.getWritePointer (2), outOwn.getWritePointer (3) };
+            juce.audioDeviceIOCallbackWithContext (inputs, ins, juceOuts, outs, 256, {});
+            own.play (inputs, ins, ownOuts, outs, 256);
+            for (int ch = 0; ch < outs; ++ch)
+                for (int i = 0; i < 256; ++i)
+                {
+                    differ += outJuce.getSample (ch, i) != outOwn.getSample (ch, i) ? 1 : 0;
+                    sounding += outOwn.getSample (ch, i) != 0.0f ? 1 : 0;
+                }
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (1);
+        }
+        std::printf ("    %d in, %d out: %d samples differ, %d sounding; notes heard: JUCE's %d, Kalibre's %d\n",
+                     ins, outs, differ, sounding, byJuce.shaper->notes.load(), byOwn.shaper->notes.load());
+        CHECK_EQ (differ, 0);
+        CHECK (sounding > 1000);
+        CHECK_EQ (byJuce.shaper->notes.load(), 1);
+        CHECK_EQ (byOwn.shaper->notes.load(), 1);
+        juce.audioDeviceStopped();
+        own.stopped();
+        juce.setProcessor (nullptr);
+        own.setGraph (nullptr);
+    }
+
+    // The engine: Kalibre's own player with Kalibre's own graph, JUCE's with JUCE's.
+    const auto forced = kal::ParallelGraph::ownGraphForTests();
+    kal::ParallelGraph::ownGraphForTests().reset();
+    {
+        Switch juceGraph ("KALIBRE_JUCE_GRAPH", nullptr);
+        {
+            kal::PluginManager plugins;
+            kal::Engine engine (plugins);
+            CHECK (engine.ownPlayer());
+        }
+        juceGraph.set ("on");
+        {
+            kal::PluginManager plugins;
+            kal::Engine engine (plugins);
+            CHECK (! engine.ownPlayer());
+        }
+    }
+    kal::ParallelGraph::ownGraphForTests() = forced;
 }

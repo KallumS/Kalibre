@@ -43,11 +43,8 @@ bool wanted()
     };
     if (is ("KALIBRE_JUCE_DEVICES", { "on", "1" }) || is ("KALIBRE_OWN_DEVICES", { "off", "0" })) return false;
     if (is ("KALIBRE_OWN_DEVICES", { "on", "1" })) return true;
-   #if JUCE_MAC
-    return true;    // the Mac's by default (0199 layer 2): its parity list is green
-   #else
-    return false;   // Windows' and Linux's wait for their rows by hand (a real card, a device unplugged)
-   #endif
+    return true;    // by default on every system (0199 layer 2): the Mac's parity list green, Windows' and
+                    // Linux's all but the rows by hand (a device unplugged, JACK patched elsewhere), the musician's OK
    #else
     return false;
    #endif

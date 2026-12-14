@@ -3,10 +3,11 @@
 **In one sentence:** works out the order Kalibre plays a song's parts in, and
 how much to delay each path so everything meeting at a mix lines up.
 
-**Status:** layer 1 in use (the shape is Kalibre's own). Layer 2 built
-behind `KALIBRE_OWN_GRAPH`: Kalibre holds, prepares and plays the parts
-itself, and JUCE's graph holds nothing. Off by default until its parity
-list passes on all three systems. Layer 3 in use both ways: a change
+**Status:** layer 1 in use (the shape is Kalibre's own). Layer 2, the
+default since 0199 layer 2 (`KALIBRE_JUCE_GRAPH=on` for JUCE's): Kalibre
+holds, prepares and plays the parts itself, and JUCE's graph holds nothing;
+its parts of Kalibre's own played straight on Kalibre's buffers (0199,
+layer 3). Layer 3 in use both ways: a change
 remakes only what it touched.
 **Code:** `Source/Framework/Graph.*`, used by `Source/Engine/ParallelGraph.*`
 (layer 2: `GraphNode`, and the own store in `ParallelGraph`) ·
@@ -51,8 +52,8 @@ The same everywhere: plain C++.
 
 ## Switches and settings
 
-None for layer 1: it's in use. Layer 2: `KALIBRE_OWN_GRAPH=on` (off by
-default; "off", "0" or "no" are off too). Tests set
+None for layer 1: it's in use. Layer 2 is the default; `KALIBRE_JUCE_GRAPH=on`
+(or `KALIBRE_OWN_GRAPH=off`, "0" or "no") brings JUCE's graph back. Tests set
 `ParallelGraph::ownGraphForTests()`, which wins over the switch.
 
 ## When it goes wrong
@@ -71,7 +72,7 @@ default; "off", "0" or "no" are off too). Tests set
 | A song rendered the same, no block played by JUCE's graph | "own graph: a busy song rendered…" (`TestEngine.cpp`): sample for sample | passes | passes (Mac) |
 | The parts and connections kept by JUCE's rules | "own graph: Kalibre keeps the parts and connections…": ids, 12 connections tried, what feeds what, taking out, the same both ways | passes | passes (Mac) |
 | A change made while playing isn't heard | "own graph: a change made while playing isn't heard" | heard (lines start empty) | passes (Mac): not heard |
-| Every app test with it on | CI's "Kalibre's own way" pass | passes | on CI, not yet read |
+| Every app test with it on | every app test, it being the default (CI's "App tests"); "stage 6 (0199, layer 2): Kalibre's own graph is used by default…" | passes | passes (Mac, the musician's: every group the rules allow); CI: Build 879 and after |
 | A change remakes only the tracks it touched | "quick changes: a change remakes what only the tracks it touched play…": seven changes, which tracks' data is new | in use (layer 3) | in use (layer 3) |
 | A song changed many times sounds as one loaded fresh | "quick changes: a song changed many times…": ten changes, then a render against a new engine's, sample for sample | passes (Mac) | passes (Mac) |
 | A track added doesn't stop the window | KalibreBench `--changes`, 2,000 tracks | 11.4 s | 26 ms |
@@ -149,6 +150,18 @@ change, not the song.
 
 ## History
 
+- 14 December 2026: **the default** (0199, layer 2), `KALIBRE_JUCE_GRAPH=on`
+  for JUCE's. The test failed first. Then (layer 3) its parts of Kalibre's own
+  played straight on Kalibre's own buffers (`OwnProcessor::playOwn`), the
+  plan's buffers Kalibre's (`kf::audio::Buffer`, `kf::midi::Buffer`); a JUCE
+  processor's turn has JUCE's views of the same samples and bytes. Then the
+  plug-ins: `TimedPlugin::playOwn` plays a plug-in of Kalibre's own hosting
+  on Kalibre's buffers (Match Loudness, the MIDI tap, automation in pieces
+  and the switched-off delay on them too); one through JUCE's hosting, or
+  apart, gets JUCE's views. Then the graph's own entry on Kalibre's buffers
+  (`ParallelGraph::playOwn`), played by Kalibre's own player (`OwnPlayer`,
+  [midi-collector.md](midi-collector.md)) in place of JUCE's; JUCE's graph
+  keeps JUCE's player.
 - 12 December 2026: begun (0193): `kf::graph::shapeOf`, used by `ParallelGraph`.
   Then layer 2 behind `KALIBRE_OWN_GRAPH`: Kalibre prepares and plays the
   nodes; then holds them and their connections itself (`GraphNode`), by

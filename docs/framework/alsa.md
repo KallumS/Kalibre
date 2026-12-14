@@ -3,8 +3,8 @@
 **In one sentence:** Kalibre talks to Linux's sound cards itself, through
 ALSA, instead of through JUCE.
 
-**Status:** Kalibre's own, no JUCE (decision 0193, layer 6 of stage 2). Off
-unless `KALIBRE_OWN_DEVICES=on`; JUCE's ALSA is the default.
+**Status:** Kalibre's own, no JUCE (decision 0193, layer 6 of stage 2). The
+default since 0199 layer 2; JUCE's ALSA with `KALIBRE_JUCE_DEVICES=on`.
 **Code:** `Source/Framework/Alsa.*`; given to JUCE's device manager as
 "ALSA (Kalibre)" by `Source/Engine/OwnAudioDevice.*` · **Tests:**
 `Tests/App/TestOwnDevicesLinux.cpp` ("devices (0193, layer 6): Kalibre's own
@@ -87,4 +87,8 @@ None yet.
 
 ## History
 
+- 14 December 2026: **the default** (0199, layer 2), as the Mac's own
+  devices already were: every row CI checks passes; the rows by hand wait for
+  a person on that system. `KALIBRE_JUCE_DEVICES=on` (or
+  `KALIBRE_OWN_DEVICES=off`) for JUCE's. The musician's OK.
 - 12 December 2026: made (0193, layer 6), tested on CI with a test device.

@@ -22,8 +22,8 @@ inline constexpr const char* wasapiTypeName = "Windows Audio (Kalibre)";
 inline constexpr const char* wasapiExclusiveTypeName = "Windows Audio (Exclusive Mode) (Kalibre)";
 inline constexpr const char* wasapiLowLatencyTypeName = "Windows Audio (Low Latency Mode) (Kalibre)";
 
-// Whether Kalibre's own are used: on the Mac by default (0199 layer 2; KALIBRE_JUCE_DEVICES=on
-// or KALIBRE_OWN_DEVICES=off for JUCE's), on Windows and Linux when KALIBRE_OWN_DEVICES=on.
+// Whether Kalibre's own are used: by default on every system (0199 layer 2; KALIBRE_JUCE_DEVICES=on
+// or KALIBRE_OWN_DEVICES=off for JUCE's).
 bool wanted();
 
 // The kind of device to add to a device manager; nullptr where there's none yet.
