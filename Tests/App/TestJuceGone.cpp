@@ -286,3 +286,78 @@ TEST ("stage 6 (0199, layer 2): a combo box's list in a window of Kalibre's own 
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 #endif
+
+#include "MidiBuffer.h"
+#include <random>
+
+TEST ("stage 6 (0199, layer 3): Kalibre's own MIDI buffer keeps the same bytes as JUCE's MidiBuffer, and reads back the same messages, after the same random adds, clears and copies")
+{
+    using namespace juce;
+    std::mt19937 rng (199);
+    auto randomMessage = [&] (std::vector<std::uint8_t>& m)
+    {
+        m.clear();
+        switch (rng() % 8)
+        {
+            case 0: m = { (std::uint8_t) (0x90 | rng() % 16), (std::uint8_t) (rng() % 128), (std::uint8_t) (rng() % 128) }; break;
+            case 1: m = { (std::uint8_t) (0xc0 | rng() % 16), (std::uint8_t) (rng() % 128), 0x55 }; break;           // more than it takes
+            case 2: m = { 0xf0 }; for (int i = (int) (rng() % 20); i > 0; --i) m.push_back ((std::uint8_t) (rng() % 128)); if (rng() % 2) m.push_back (0xf7); break;
+            case 3: m = { 0xff, (std::uint8_t) (rng() % 6), 1, 2, 3, 4, 5, 6, 7 }; break;
+            case 4: m = { (std::uint8_t) (0xf1 + rng() % 15) , 1, 2, 3 }; if (m[0] == 0xf7) m[0] = 0xf8; break;
+            case 5: m = { (std::uint8_t) (rng() % 128), 1 }; break;                                                     // running status: none
+            case 6: m = { (std::uint8_t) (0xb0 | rng() % 16), (std::uint8_t) (rng() % 128) }; break;                    // cut short
+            default: m = { (std::uint8_t) (0xe0 | rng() % 16), (std::uint8_t) (rng() % 128), (std::uint8_t) (rng() % 128) }; break;
+        }
+    };
+    int differ = 0;
+    for (int round = 0; round < 200; ++round)
+    {
+        MidiBuffer theirs, theirsOther;
+        kf::midi::Buffer mine, mineOther;
+        std::vector<std::uint8_t> m;
+        for (int step = 0; step < 60; ++step)
+        {
+            const int what = (int) (rng() % 10);
+            if (what < 6)
+            {
+                randomMessage (m);
+                const int at = (int) (rng() % 64) - 4;
+                const int max = (int) (rng() % 4 == 0 ? 1 + rng() % m.size() : m.size());
+                CHECK_EQ (mine.addEvent (m.data(), max, at), theirs.addEvent (m.data(), max, at));
+                randomMessage (m);
+                const int at2 = (int) (rng() % 64);
+                mineOther.addEvent (m.data(), (int) m.size(), at2);
+                theirsOther.addEvent (m.data(), (int) m.size(), at2);
+            }
+            else if (what == 6)
+            {
+                const int start = (int) (rng() % 64) - 4, n = (int) (rng() % 30);
+                mine.clear (start, n);
+                theirs.clear (start, n);
+            }
+            else if (what == 7)
+            {
+                const int start = (int) (rng() % 64), n = (int) (rng() % 40) - 5, delta = (int) (rng() % 20) - 10;
+                mine.addEvents (mineOther, start, n, delta);
+                theirs.addEvents (theirsOther, start, n, delta);
+            }
+            else if (what == 8 && rng() % 10 == 0)
+            {
+                mine.clear();
+                theirs.clear();
+            }
+        }
+        const std::vector<std::uint8_t> theirBytes (theirs.data.begin(), theirs.data.end());
+        if (mine.bytes() != theirBytes) ++differ;
+        CHECK_EQ (mine.getNumEvents(), theirs.getNumEvents());
+        CHECK_EQ (mine.getFirstEventTime(), theirs.getFirstEventTime());
+        CHECK_EQ (mine.getLastEventTime(), theirs.getLastEventTime());
+        CHECK_EQ (mine.isEmpty(), theirs.isEmpty());
+        const int from = (int) (rng() % 64);
+        const auto a = mine.findNextSamplePosition (from);
+        const auto b = theirs.findNextSamplePosition (from);
+        CHECK_EQ (a == mine.end(), b == theirs.cend());
+        if (a != mine.end() && b != theirs.cend()) CHECK_EQ ((*a).samplePosition, (*b).samplePosition);
+    }
+    CHECK_EQ (differ, 0);
+}
