@@ -495,3 +495,9 @@ for the music (0002). Only what makes it.
   windows; its test had failed since), now every `PluginWindow`; and on
   Linux a window of Kalibre's own said it was hidden until the X server
   had shown it (Build 794). JUCE's window side: 695 uses.
+- Layer 2, the toolbox (14 December): its box is a view of Kalibre's own,
+  in JUCE's small modal window until layer 7 (which needs a pop-up kind of
+  Kalibre's own window: borderless, taking the keys, closed by a click
+  elsewhere). Its pictures found `Pen::pathOf` joining a path's pieces
+  after a closed curve (an extra stroke across the scissors); fixed, a test
+  failing first. JUCE's window side: 682 uses.

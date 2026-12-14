@@ -45,7 +45,7 @@ void drag (Component& comp, Point<int> from, Point<int> to, ModifierKeys mods = 
 ToolBox* openToolBox()
 {
     for (int i = 0; i < Desktop::getInstance().getNumComponents(); ++i)
-        if (auto* b = dynamic_cast<ToolBox*> (Desktop::getInstance().getComponent (i))) return b;
+        if (auto* b = uikf::viewIn<ToolBox> (Desktop::getInstance().getComponent (i))) return b;   // Kalibre's own view (0197)
     return nullptr;
 }
 
@@ -103,7 +103,10 @@ TEST ("tools: Control-right-click opens the toolbox over the arrangement; a clic
     // Clicking Split picks it, and the toolbox goes.
     const int split = (int) (std::find (box->shown.begin(), box->shown.end(), Tool::Split) - box->shown.begin());
     const auto p = box->cellBounds (split).getCentre();
-    box->mouseUp (event (*box, p, left, p, false));
+    kf::ui::Mouse click;
+    click.position = click.downPosition = { (float) p.x, (float) p.y };
+    click.mods = kf::ui::Modifiers (kf::ui::Modifiers::leftButton);
+    box->mouseUp (click);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     CHECK (s.c.arrangeTool.tool == Tool::Split);
     // JUCE lets a modal window go a moment after it's dismissed: waited for (the toolbox flake, 13 December).
@@ -111,6 +114,30 @@ TEST ("tools: Control-right-click opens the toolbox over the arrangement; a clic
     CHECK (openToolBox() == nullptr);
     CHECK (s.c.message.contains ("Split"));
     // The piano roll keeps its own tool.
+    CHECK (s.c.rollTool.tool == Tool::Select);
+}
+
+TEST ("tools (0197, layer 2): the toolbox is Kalibre's own view: the piano roll's tools, the one under the pointer lit, Esc closes it")
+{
+    Song s;
+    ToolBox::show (s.c, tools::Area::Roll, { 300, 300 });
+    auto* box = openToolBox();
+    CHECK (box != nullptr);
+    if (! box) return;
+    CHECK_EQ (box->title(), kf::String ("Tools"));
+    CHECK (std::find (box->shown.begin(), box->shown.end(), Tool::Drumstick) != box->shown.end());   // the roll's
+    // The pointer over the second tool lights it.
+    kf::ui::Mouse over;
+    const auto p = box->cellBounds (1).getCentre();
+    over.position = { (float) p.x, (float) p.y };
+    box->mouseMove (over);
+    CHECK_EQ (box->hovered, 1);
+    box->mouseExit (over);
+    CHECK_EQ (box->hovered, -1);
+    // Esc: gone, the tool unchanged.
+    CHECK (box->keyPressed (kf::ui::Key (kf::ui::Key::escape)));
+    for (int ms = 0; openToolBox() != nullptr && ms < 2000; ms += 10) MessageManager::getInstance()->runDispatchLoopUntil (10);
+    CHECK (openToolBox() == nullptr);
     CHECK (s.c.rollTool.tool == Tool::Select);
 }
 

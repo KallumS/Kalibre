@@ -1,4 +1,5 @@
 #include "ToolPicker.h"
+#include "DrawJuce.h"
 #include "UiJuce.h"
 
 #include <cstring>
@@ -121,9 +122,17 @@ void drawIcon (Graphics& g, const Icon& icon, Rectangle<float> r, Colour colour,
 }
 } // namespace
 
-void draw (Graphics& g, tools::Tool t, Rectangle<float> r, Colour colour)
+void draw (Pen& g, tools::Tool t, Rectangle<float> r, Colour colour)
 {
-    drawIcon (g, iconFor (t), r, colour, 1.7f);
+    // As drawIcon: the shapes moved into the square, the lines stroked there at the width asked.
+    const auto icon = iconFor (t);
+    const auto fit = AffineTransform::scale (r.getWidth() / 24.0f, r.getHeight() / 24.0f).translated (r.getX(), r.getY());
+    auto fill = icon.fill, stroke = icon.stroke;
+    fill.applyTransform (fit);
+    stroke.applyTransform (fit);
+    g.setColour (colour);
+    g.fillPath (fill);
+    g.strokePath (stroke, PathStrokeType (1.7f * r.getWidth() / 24.0f, PathStrokeType::curved, PathStrokeType::rounded));
 }
 
 kf::ui::Cursor cursor (tools::Tool t)
@@ -182,21 +191,35 @@ ToolBox::ToolBox (Controller& ctl, tools::Area a) : c (ctl), area (a)
     const int rows = ((int) shown.size() + columns() - 1) / columns();
     setSize (theme::px (8) * 2 + columns() * theme::px (76), theme::px (8) + rows * theme::px (58) + helpHeight());
     setWantsKeyboardFocus (true);
-    setTitle ("Tools");
+    describe (kf::ui::Role::none, "Tools");
 }
+
+namespace
+{
+// JUCE's small window for the box until layer 7 (0197): modal, as a menu, closed by a
+// click anywhere else; deleted once it's let go.
+struct ToolBoxWindow : public uikf::Carried<ToolBox>
+{
+    ToolBoxWindow (Controller& c, tools::Area area) : Carried (c, area)
+    {
+        get().closeWindow = [this] { if (isCurrentlyModal()) exitModalState (0); else delete this; };
+    }
+    void inputAttemptWhenModal() override { get().closeWindow(); }
+};
+} // namespace
 
 void ToolBox::show (Controller& c, tools::Area area, Point<int> screen)
 {
-    auto* box = new ToolBox (c, area);
+    auto* box = new ToolBoxWindow (c, area);
     // Its top left a little up and left of the pointer, inside the screen.
-    auto r = box->getBounds().withPosition (screen.translated (-theme::px (24), -theme::px (20)));
+    auto r = Rectangle<int> (box->get().getWidth(), box->get().getHeight()).withPosition (screen.translated (-theme::px (24), -theme::px (20)));
     if (auto* d = Desktop::getInstance().getDisplays().getDisplayForPoint (screen.toFloat()))
         r = r.constrainedWithin (d->userBounds.toNearestInt());
     box->setBounds (r);
     box->addToDesktop (ComponentPeer::windowIsTemporary | ComponentPeer::windowHasDropShadow);
     box->setVisible (true);
     box->enterModalState (true, nullptr, true);
-    box->grabKeyboardFocus();
+    box->get().grabKeyboardFocus();
 }
 
 Rectangle<int> ToolBox::cellBounds (int i) const
@@ -212,12 +235,13 @@ int ToolBox::cellAt (Point<int> p) const
     return -1;
 }
 
-void ToolBox::paint (Graphics& g)
+void ToolBox::paint (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
     const auto& state = area == tools::Area::Arrange ? c.arrangeTool : c.rollTool;
     g.fillAll (theme::raised);
     g.setColour (theme::rule);
-    g.drawRect (getLocalBounds(), 1);
+    g.drawRect (uikf::area (*this), 1);
     for (int i = 0; i < (int) shown.size(); ++i)
     {
         const auto tool = shown[(size_t) i];
@@ -247,7 +271,7 @@ void ToolBox::paint (Graphics& g)
         if (tool == state.tool) help << " Click it again for its other modes.";
         else if (hovered >= 0) help = kf::String (info.help) + " Right-click for its modes.";
     }
-    auto text = getLocalBounds().removeFromBottom (helpHeight()).reduced (theme::px (10), theme::px (4));
+    auto text = uikf::area (*this).removeFromBottom (helpHeight()).reduced (theme::px (10), theme::px (4));
     g.setColour (theme::rule);
     g.fillRect (text.getX(), text.getY() - theme::px (2), text.getWidth(), 1);
     g.setColour (theme::textOnRaised);
@@ -255,16 +279,18 @@ void ToolBox::paint (Graphics& g)
     g.drawFittedText (toJuce (help), text, kf::draw::centredLeft, 2, 1.0f);
 }
 
-void ToolBox::mouseMove (const MouseEvent& e)
+void ToolBox::mouseMove (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     const int now = cellAt (e.getPosition());
     if (now != hovered) { hovered = now; repaint(); }
 }
 
-void ToolBox::mouseExit (const MouseEvent&) { hovered = -1; repaint(); }
+void ToolBox::mouseExit (const kf::ui::Mouse&) { hovered = -1; repaint(); }
 
-void ToolBox::mouseUp (const MouseEvent& e)
+void ToolBox::mouseUp (const kf::ui::Mouse& m)
 {
+    const uikf::Event e (m);
     const int i = cellAt (e.getPosition());
     if (i < 0) return;
     const auto tool = shown[(size_t) i];
@@ -274,9 +300,9 @@ void ToolBox::mouseUp (const MouseEvent& e)
     else pick (tool);
 }
 
-bool ToolBox::keyPressed (const KeyPress& k)
+bool ToolBox::keyPressed (const kf::ui::Key& k)
 {
-    if (k == KeyPress::escapeKey) { close(); return true; }
+    if (k == kf::ui::Key (kf::ui::Key::escape)) { close(); return true; }
     return false;
 }
 
@@ -294,18 +320,20 @@ void ToolBox::modesMenu (tools::Tool t)
     m.addSectionHeader (info.name);
     for (int i = 0; i < (int) info.modes.size(); ++i)
         m.addItem (i + 1, info.modes[(size_t) i].name, true, state.tool == t && state.modeOf (t) == i);
-    SafePointer<ToolBox> self (this);
-    uikf::showAt (m, localAreaToGlobal (cellBounds ((int) (std::find (shown.begin(), shown.end(), t) - shown.begin()))), [self, t] (int r)
+    // Beside the tool's cell, on the screen (the box's window is where it is).
+    auto cell = cellBounds ((int) (std::find (shown.begin(), shown.end(), t) - shown.begin()));
+    if (auto* on = uikf::componentOf (*this)) cell = on->localAreaToGlobal (cell);
+    std::weak_ptr<bool> self (alive);
+    uikf::showAt (m, cell, [this, self, t] (int r)
     {
-        if (! self) return;
-        if (r > 0) self->pick (t, r - 1);
+        if (self.expired()) return;
+        if (r > 0) pick (t, r - 1);
     });
 }
 
 void ToolBox::close()
 {
-    if (isCurrentlyModal()) exitModalState (0);
-    else delete this;
+    if (closeWindow) closeWindow();
 }
 
 } // namespace kal

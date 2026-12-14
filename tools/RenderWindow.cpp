@@ -1085,13 +1085,15 @@ int main (int argc, char** argv)
             };
             c.chooseTool (tools::Area::Arrange, tools::Tool::Split);
             {
-                ToolBox box (c, tools::Area::Arrange);
-                box.hovered = 6;   // the pointer on Mute
+                uikf::Carried<ToolBox> box (c, tools::Area::Arrange);   // Kalibre's own view (0197)
+                box.setSize (box->getWidth(), box->getHeight());
+                box->hovered = 6;   // the pointer on Mute
                 snap (box, "28-toolbox-arrangement");
             }
             c.chooseTool (tools::Area::Roll, tools::Tool::Line, 2);
             {
-                ToolBox box (c, tools::Area::Roll);
+                uikf::Carried<ToolBox> box (c, tools::Area::Roll);
+                box.setSize (box->getWidth(), box->getHeight());
                 snap (box, "29-toolbox-piano-roll");
             }
             // A range on two tracks, and muted notes drawn hollow.

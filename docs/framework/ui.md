@@ -166,6 +166,11 @@ Layer 2 gives the views their own kind (`kf::ui`):
   (0110). Sideways swipes over the rack are watched over a view
   (`watchSidewaysSwipes (kf::ui::View&, ...)`, whatever carries it on screen
   at the time).
+- The toolbox (layer 2, `Source/App/ToolPicker.*`, 0092): `ToolBox` is a
+  view of Kalibre's own (its tools' icons drawn with a `Pen`, the pointer
+  lighting one, Esc closing it, `closeWindow` closing what it's in), shown
+  in JUCE's small modal window (`windowIsTemporary`, a click elsewhere
+  closes it) until layer 7 gives Kalibre's own window a pop-up kind.
 - `kal::PluginWindow` (layer 7, `Source/App/PluginWindow.*`): a plug-in's
   own window in a window of Kalibre's own (a `SettingsWindow`): the rack's
   ⧉ (0056), an X/Y Morph corner's (0114), a Split's part's, and the
@@ -673,6 +678,13 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 
 ## History
 
+- 14 December 2026: layer 2: the toolbox's box is Kalibre's own view, in
+  JUCE's small window until layer 7 (an app test, failing first). Found by
+  its pictures: `Pen::pathOf` joined a path's next piece onto a closed
+  curve before it (JUCE's flattener doesn't call a closed curve's last line
+  "last in its sub-path"), drawing a stroke across the scissors; now a piece
+  starts with each sub-path's first line (a test, failing first). JUCE's
+  window side: 682 uses.
 - 14 December 2026: Linux: `LinuxWindow::isVisible` is what was asked (shown
   until hidden), as JUCE's and the Mac's and Windows' own, not the X
   server's MapNotify a moment later (`onScreen` still says that): Build 794's

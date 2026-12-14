@@ -592,3 +592,28 @@ TEST ("draw (0197, layer 2): a view inside another, marked heavy, is drawn on th
     CHECK_EQ (shot.getPixelAt (15, 15).getARGB(), (uint32_t) 0xff3060c0);    // the card's square
     CHECK_EQ (shot.getPixelAt (115, 15).getARGB(), (uint32_t) 0xff3060c0);   // JUCE's
 }
+
+TEST ("draw (0197, layer 2): a JUCE path with curves becomes Kalibre's own piece for piece: lines after a closed ring start where they start, not joined to it (the toolbox's scissors)")
+{
+    // The Split tool's icon: two rings, then two lines.
+    juce::Path p;
+    p.addEllipse (3.5f, 14.5f, 6, 6);
+    p.addEllipse (14.5f, 14.5f, 6, 6);
+    p.startNewSubPath (8.5f, 15); p.lineTo (17, 3);
+    p.startNewSubPath (15.5f, 15); p.lineTo (7, 3);
+    const auto out = Pen::pathOf (p);
+    CHECK_EQ (out.pieces.size(), (size_t) 4);
+    if (out.pieces.size() != 4) return;
+    CHECK (out.pieces[0].closed);
+    CHECK (out.pieces[1].closed);
+    CHECK (! out.pieces[2].closed);
+    CHECK_EQ (out.pieces[2].points.size(), (size_t) 2);
+    CHECK_EQ (out.pieces[2].points.front().x, 8.5f);
+    CHECK_EQ (out.pieces[2].points.front().y, 15.0f);
+    CHECK_EQ (out.pieces[3].points.size(), (size_t) 2);
+    CHECK_EQ (out.pieces[3].points.back().x, 7.0f);
+    // Each ring stays round, inside its own box.
+    for (int k = 0; k < 2; ++k)
+        for (auto& pt : out.pieces[(size_t) k].points)
+            CHECK (pt.x >= 3.4f + 11.0f * (float) k && pt.x <= 9.6f + 11.0f * (float) k && pt.y >= 14.4f && pt.y <= 20.6f);
+}

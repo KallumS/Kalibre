@@ -251,15 +251,18 @@ kf::draw::Path Pen::pathOf (const juce::Path& p)
             case juce::Path::Iterator::cubicTo:
             {
                 // Rare in these views: flatten the whole path instead.
+                // A piece starts with each sub-path's first line (subPathIndex 0) and after
+                // one closes: a closed curve's last line isn't "last in its sub-path" to JUCE
+                // (its close comes after), so the next piece had been joined on to it.
                 kf::draw::Path flat;
                 PathFlatteningIterator f (p);
                 bool first = true;
                 while (f.next())
                 {
-                    if (first) { flat.moveTo (f.x1, f.y1); first = false; }
+                    if (first || f.subPathIndex == 0) flat.moveTo (f.x1, f.y1);
+                    first = false;
                     flat.lineTo (f.x2, f.y2);
-                    if (f.closesSubPath) flat.close();
-                    if (f.isLastInSubpath()) first = true;
+                    if (f.closesSubPath) { flat.close(); first = true; }
                 }
                 return flat;
             }

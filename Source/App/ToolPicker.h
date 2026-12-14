@@ -7,6 +7,8 @@
 
     It's a small window of its own, like a menu, so it shows above plug-ins'
     windows on the Mac (ARCHITECTURE: anything drawn over them must be).
+    The box is Kalibre's own view (0197 layer 2), in JUCE's small window
+    until layer 7.
 
     Also each tool's icon, and the pointer it gives the area.
 */
@@ -22,15 +24,17 @@
 namespace kal
 {
 
+class Pen;
+
 namespace toolicons
 {
 // Drawn in a 24-point square, in `colour`.
-void draw (juce::Graphics&, tools::Tool, juce::Rectangle<float>, juce::Colour);
+void draw (Pen&, tools::Tool, juce::Rectangle<float>, juce::Colour);
 // The pointer for a tool; Select keeps the area's own.
 kf::ui::Cursor cursor (tools::Tool);   // Kalibre's own (0197); uikf::toJuce for a JUCE view
 } // namespace toolicons
 
-class ToolBox : public juce::Component
+class ToolBox : public kf::ui::View
 {
 public:
     ToolBox (Controller&, tools::Area);
@@ -38,12 +42,13 @@ public:
     // Opens it at a point on the screen.
     static void show (Controller&, tools::Area, juce::Point<int> screen);
 
-    void paint (juce::Graphics&) override;
-    void mouseMove (const juce::MouseEvent&) override;
-    void mouseExit (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-    bool keyPressed (const juce::KeyPress&) override;
-    void inputAttemptWhenModal() override { close(); }
+    void paint (kf::draw::Canvas&) override;
+    void mouseMove (const kf::ui::Mouse&) override;
+    void mouseExit (const kf::ui::Mouse&) override;
+    void mouseUp (const kf::ui::Mouse&) override;
+    bool keyPressed (const kf::ui::Key&) override;
+    // What closes the window it's in (set by show); none: nothing to close.
+    std::function<void()> closeWindow;
 
     std::vector<tools::Tool> shown;   // this area's tools, in order
     int hovered = -1;
@@ -58,6 +63,7 @@ private:
     void close();
     int cellAt (juce::Point<int>) const;
     int helpHeight() const { return theme::px (44); }
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // gone with the box: its modes menu's answer checks it
 };
 
 } // namespace kal
