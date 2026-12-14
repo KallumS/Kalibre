@@ -139,6 +139,7 @@ every row passes on all three systems and by hand with real plug-ins.
 | Latency, a sidechain, a second output | "latency, a sidechain and a second output": cancel; the latency told the same | passes | passes (Mac: VST3 and AU) |
 | Parameters: names, steps, words both ways, defaults, groups, bypass; programs; buses; MIDI in and out | "parameters, their words, programs and buses" | passes | passes (Mac: VST3 and AU) |
 | A knob the plug-in turns itself, told to Kalibre | "a knob the plug-in turns itself" | passes | passes (Mac: VST3 and AU) |
+| A latency the plug-in changes while it plays, told to Kalibre, in its helper or not | "own hosting (0199, layer 4): a latency the plug-in changes while it plays…" | passes; an AU's in a helper a second late (the Mac's notice waits for the helper's messages to wake) | passes, within a block (an AU's heard straight from it, `kAudioUnitProperty_Latency`'s own listener) |
 | States: the same bytes, each opening in the other | "a state kept by either hosting" | passes | passes (Mac: VST3 and AU) |
 | Its window: size, resizing, the picture pixel for pixel, opened again | "its own window" | passes | passes (Mac: VST3 and AU) |
 | Apart, in its helper: sound, latency, programs, state; its window | "apart, in its helper…", "apart, its own window" | passes | passes (Mac: VST3 and AU; the test program makes the test AU known in its helpers too) |

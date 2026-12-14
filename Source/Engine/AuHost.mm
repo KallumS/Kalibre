@@ -817,6 +817,21 @@ public:
     AudioUnit unit = nullptr;
     AUEventListenerRef listener = nullptr;
     bool hasBypass = false;
+    // Its latency, heard straight from the unit and passed on through Kalibre's own
+    // messages (0199, layer 4): AUEventListener's notice of it, when the unit tells it
+    // from another thread, waited until the message thread next woke by itself, a
+    // second later in a plug-in's helper. Lock-free, so the unit may tell it from its
+    // playing thread.
+    struct LatencyTold final : kf::AsyncUpdater
+    {
+        explicit LatencyTold (Instance& i) : owner (i) {}
+        void handleAsyncUpdate() override { owner.updateLatency(); }
+        Instance& owner;
+    } latencyTold { *this };
+    static void latencyChanged (void* self, AudioUnit, AudioUnitPropertyID, AudioUnitScope, AudioUnitElement)
+    {
+        static_cast<Instance*> (self)->latencyTold.triggerAsyncUpdate();
+    }
 
 private:
     AudioComponentDescription desc {};
@@ -855,6 +870,8 @@ private:
     void cleanup()
     {
         if (listener != nullptr) { AUListenerDispose (listener); listener = nullptr; }
+        AudioUnitRemovePropertyListenerWithUserData (unit, kAudioUnitProperty_Latency, latencyChanged, this);
+        latencyTold.cancelPendingUpdate();
         if (prepared) releaseResources();
         AudioComponentInstanceDispose (unit);
         unit = nullptr;
@@ -1206,6 +1223,8 @@ private:
     {
         if (unit == nullptr) return;
         if (listener != nullptr) { AUListenerDispose (listener); listener = nullptr; }
+        AudioUnitRemovePropertyListenerWithUserData (unit, kAudioUnitProperty_Latency, latencyChanged, this);
+        AudioUnitAddPropertyListener (unit, kAudioUnitProperty_Latency, latencyChanged, this);
         AUEventListenerCreate (heard, this, CFRunLoopGetMain(), kCFRunLoopDefaultMode, 0, 0, &listener);
         for (auto [id, p] : byId)
         {

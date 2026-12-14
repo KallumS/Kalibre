@@ -418,10 +418,11 @@ void apartNullsAgainstJuce (const PluginDescription& d, std::function<void (bool
             CHECK_EQ (left, 0.0);
             CHECK (x.audio.getMagnitude (0, x.audio.getNumSamples()) > 0.01f);
             CHECK (x.midi == y.midi);
-            CHECK_EQ (a->getLatencySamples(), b->getLatencySamples());
-            // The test AU's latency, changed once it's going, reaches neither hosting, in a helper or
-            // not (JUCE's AU wrapper tells it later, through its messages): the two only agree there.
-            if (setUp && d.pluginFormatName == "VST3") CHECK_EQ (b->getLatencySamples(), 300);
+            // The test AU's latency, changed once it's going, reaches JUCE's hosting in a helper only
+            // when the helper's messages next wake by themselves (the Mac's notice waits for that,
+            // up to a second); Kalibre's hears it at once (0199, layer 4), as for a VST3.
+            if (d.pluginFormatName == "VST3" || ! setUp) CHECK_EQ (a->getLatencySamples(), b->getLatencySamples());
+            if (setUp) CHECK_EQ (b->getLatencySamples(), 300);
         }
         MemoryBlock sa, sb;
         a->getStateInformation (sa);
@@ -448,6 +449,62 @@ TEST ("own hosting, AU: apart, in its helper, Kalibre's hosting nulls against JU
     const auto d = testAu();
     CHECK (d.fileOrIdentifier.isNotEmpty());
     if (d.fileOrIdentifier.isNotEmpty()) apartNullsAgainstJuce (d, [] (bool own) { au::choose (own); });
+}
+
+TEST ("own hosting (0199, layer 4): a latency the plug-in changes while it plays reaches Kalibre, in its helper or not, by either hosting, VST3 and AU; by Kalibre's at once")
+{
+    for (const auto& d : testPlugins())
+    {
+        PluginRef ref;
+        ref.format = d.pluginFormatName.toStdString();
+        ref.identifier = d.fileOrIdentifier.toStdString();
+        ref.name = d.name.toStdString();
+        ref.manufacturer = d.manufacturerName.toStdString();
+        ref.uid = d.uniqueId;
+        if (auto xml = d.createXml()) ref.description = xml->toString().toStdString();
+        const auto rule = PluginApart::rule();
+        const auto deadline = PluginApart::deadlineMicros.load();
+        for (const bool apart : { false, true })
+            for (const bool own : { false, true })
+            {
+                PluginApart::rule() = [&] (const PluginRef& r) { return apart && r.identifier == ref.identifier; };
+                PluginApart::deadlineMicros = 30'000'000;
+                if (d.pluginFormatName == "AudioUnit") au::choose (own); else vst3::choose (own);
+                PluginManager pm;
+                String error;
+                auto p = pm.create (ref, rate, block, error);
+                CHECK (p != nullptr);
+                if (p == nullptr) { std::printf ("    %s\n", error.toRawUTF8()); continue; }
+                CHECK_EQ (dynamic_cast<PluginApart*> (p.get()) != nullptr, apart);
+                p->prepareToPlay (rate, block);
+                CHECK_EQ (p->getLatencySamples(), 0);
+                // Playing, as Kalibre's graph does while the sound card runs, the latency
+                // turned to 300 samples; the plug-in tells it later, through its messages.
+                AudioBuffer<float> b (jmax (p->getTotalNumInputChannels(), p->getTotalNumOutputChannels()), block);
+                MidiBuffer m;
+                for (auto* q : p->getParameters()) if (q->getName (64) == "Latency") q->setValue (1.0f);
+                int blocks = 0;
+                const auto t0 = Time::getMillisecondCounterHiRes();
+                for (; blocks < 300 && p->getLatencySamples() != 300; ++blocks)
+                {
+                    b.clear();
+                    p->processBlock (b, m);
+                    MessageManager::getInstance()->runDispatchLoopUntil (10);
+                }
+                std::printf ("  %s, %s, %s hosting: latency %d after %d blocks, %.0f ms\n", d.pluginFormatName.toRawUTF8(), apart ? "apart" : "in Kalibre",
+                             own ? "Kalibre's" : "JUCE's", p->getLatencySamples(), blocks, Time::getMillisecondCounterHiRes() - t0);
+                CHECK_EQ (p->getLatencySamples(), 300);
+                // Kalibre's hosting hears it within a few blocks. JUCE's hears an Audio Unit's
+                // through the Mac's notice, which waits until the message thread wakes by
+                // itself: a second in a helper, whose loop has nothing else to wake it.
+                if (own || d.pluginFormatName != "AudioUnit" || ! apart) CHECK (blocks <= 25);
+                p->releaseResources();
+            }
+        au::choose (false);
+        vst3::choose (false);
+        PluginApart::rule() = rule;
+        PluginApart::deadlineMicros = deadline;
+    }
 }
 #endif
 
