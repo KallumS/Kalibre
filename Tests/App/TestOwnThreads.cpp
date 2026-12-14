@@ -20,6 +20,8 @@
 
 #if JUCE_MAC
  #include <pthread/qos.h>
+ #include <mach/mach.h>
+ #include <mach/thread_policy.h>
 #elif JUCE_LINUX
  #include <pthread.h>
  #include <sched.h>
@@ -566,4 +568,69 @@ TEST ("threads (0199, layer 6): Kalibre's own weak reference finds its object wh
     kf::WeakReference<OursWeak> kept (object);
     delete object;
     CHECK (kept.get() == nullptr);
+}
+
+namespace
+{
+// What the system says of a real-time thread, read on it: on the Mac its time
+// constraints and quality of service, on Linux its scheduler and priority, on
+// Windows its priority and the program's.
+std::vector<long long> realtimeSeen()
+{
+    std::vector<long long> seen { systemPriority() };
+   #if JUCE_MAC
+    thread_time_constraint_policy_data_t policy {};
+    mach_msg_type_number_t count = THREAD_TIME_CONSTRAINT_POLICY_COUNT;
+    boolean_t isDefault = false;
+    thread_policy_get (pthread_mach_thread_np (pthread_self()), THREAD_TIME_CONSTRAINT_POLICY, (thread_policy_t) &policy, &count, &isDefault);
+    seen.insert (seen.end(), { (long long) isDefault, (long long) policy.period, (long long) policy.computation,
+                               (long long) policy.constraint, (long long) policy.preemptible });
+   #elif JUCE_WINDOWS
+    seen.push_back ((long long) GetPriorityClass (GetCurrentProcess()));
+   #endif
+    return seen;
+}
+
+template <typename Base, typename Options>
+std::vector<long long> startRealtime (const Options& options)
+{
+    struct T final : Base
+    {
+        T() : Base ("Kalibre realtime test") {}
+        ~T() override { this->stopThread (-1); }
+        void run() override { seen = realtimeSeen(); done.signal(); }
+        std::vector<long long> seen;
+        kf::WaitableEvent done;
+    } t;
+    const bool started = t.startRealtimeThread (options);
+    if (started) t.done.wait (5000);
+    t.stopThread (-1);
+    auto result = t.seen;
+    result.insert (result.begin(), started ? 1 : 0);
+    return result;
+}
+} // namespace
+
+TEST ("threads (0199, layer 6): a real-time thread of Kalibre's own is what JUCE's is to the system, with each set of options (the graph's audio workers' among them)")
+{
+    using KO = kf::Thread::RealtimeOptions;
+    using JO = juce::Thread::RealtimeOptions;
+    const std::vector<std::pair<KO, JO>> cases {
+        { KO().withPriority (10), JO().withPriority (10) },   // the graph's workers
+        { KO(), JO() },
+        { KO().withPriority (3).withPeriodMs (2.9).withMaximumProcessingTimeMs (2.0), JO().withPriority (3).withPeriodMs (2.9).withMaximumProcessingTimeMs (2.0) },
+        { KO().withApproximateAudioProcessingTime (512, 48000), JO().withApproximateAudioProcessingTime (512, 48000) },
+        { KO().withProcessingTimeMs (60.0).withMaximumProcessingTimeMs (80.0), JO().withProcessingTimeMs (60.0).withMaximumProcessingTimeMs (80.0) },
+    };
+    int differ = 0;
+    for (const auto& [k, j] : cases)
+    {
+        const auto ours = startRealtime<kf::Thread> (k);
+        const auto juces = startRealtime<juce::Thread> (j);
+        std::string text;
+        for (auto v : ours) text += std::to_string (v) + " ";
+        std::printf ("    %s%s\n", text.c_str(), ours == juces ? "" : "(JUCE's differs)");
+        differ += ours == juces ? 0 : 1;
+    }
+    CHECK_EQ (differ, 0);
 }

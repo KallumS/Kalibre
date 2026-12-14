@@ -328,5 +328,9 @@ switch, as the window's and the audio files' do.
   moved; the scoped locks also hold JUCE's locks (a JUCE plug-in's own,
   until it goes). JUCE's `Thread` and `WaitableEvent` are left only in
   the graph's workers: Kalibre's code otherwise runs on `kf::Thread`.
-  Left of the piece: `ThreadPool` (2), `WeakReference` (CLAP),
-  `ChildProcess` (the benchmark), the graph's workers' real-time priority.
+  Then the rest of the piece, the same day: `kf::Thread::startRealtimeThread`
+  (JUCE's per system: the Mac's time constraints, Linux's round-robin
+  scheduler, Windows' time-critical; five option sets alike to the tick),
+  `kf::ThreadPool`, `kf::WeakReference`; the graph's workers, the previews,
+  warping and CLAP moved; the benchmark reads memory from the system. No
+  JUCE thread, lock, pool or weak reference is left: piece 3 is done.

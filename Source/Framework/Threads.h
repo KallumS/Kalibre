@@ -17,8 +17,11 @@
     user-initiated, normal: default, low: utility, background); on Windows,
     the thread's priority (time-critical, highest, normal, lowest, idle); on
     Linux, nothing, as JUCE's (its threads are all the system's default).
-    The audio thread's real-time priority isn't here: the graph's threads keep
-    JUCE's until the engine moves over (layer 6).
+    Real-time threads (startRealtimeThread, 0199 layer 6), as JUCE starts them:
+    on the Mac a time-constraint policy (its computation 10 ms unless told);
+    on Linux the round-robin scheduler at the priority asked for (refused
+    without the right, as JUCE's is); on Windows time-critical, and the whole
+    program raised to real-time priority, as JUCE's does.
 
     Names as each system shows them (in a debugger, a crash report, Activity
     Monitor), and two better than JUCE's: on Linux a name is cut to the 15
@@ -40,6 +43,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <vector>
 
 namespace kf
@@ -74,6 +78,26 @@ public:
     enum class Priority { highest = 2, high = 1, normal = 0, low = -1, background = -2 };
     using ThreadID = void*;
 
+    // As JUCE's: a priority 0 to 10 (Linux's scheduler), times in milliseconds (the Mac's).
+    struct RealtimeOptions
+    {
+        RealtimeOptions withPriority (int p) const               { auto o = *this; o.priority = p < 0 ? 0 : (p > 10 ? 10 : p); return o; }
+        RealtimeOptions withProcessingTimeMs (double ms) const    { auto o = *this; o.processingTimeMs = ms; return o; }
+        RealtimeOptions withMaximumProcessingTimeMs (double ms) const { auto o = *this; o.maximumProcessingTimeMs = ms; return o; }
+        RealtimeOptions withApproximateAudioProcessingTime (int samplesPerFrame, double sampleRate) const
+            { return withMaximumProcessingTimeMs ((samplesPerFrame / sampleRate) * 1000.0); }
+        RealtimeOptions withPeriodMs (double ms) const            { auto o = *this; o.periodMs = ms; return o; }
+        RealtimeOptions withPeriodHz (double hz) const            { return withPeriodMs (1'000.0 / hz); }
+        int getPriority() const                                   { return priority; }
+        std::optional<double> getProcessingTimeMs() const         { return processingTimeMs; }
+        std::optional<double> getMaximumProcessingTimeMs() const  { return maximumProcessingTimeMs; }
+        std::optional<double> getPeriodMs() const                 { return periodMs; }
+
+    private:
+        int priority = 5;
+        std::optional<double> processingTimeMs, maximumProcessingTimeMs, periodMs;
+    };
+
     explicit Thread (const String& threadName, size_t threadStackSize = 0);
     // Stops the thread if it's still running, waiting as long as it takes. Stop it
     // in the derived class's destructor: by here, its members are gone.
@@ -83,6 +107,9 @@ public:
 
     bool startThread();
     bool startThread (Priority);
+    // False if it's running, or the system wouldn't make it real-time (then it isn't started).
+    bool startRealtimeThread (const RealtimeOptions&);
+    bool isRealtime() const noexcept { return realtime.has_value(); }
     // Asks it to stop, wakes it, waits (a negative time: for ever). False if it
     // had to be stopped by force.
     bool stopThread (int timeOutMilliseconds);
@@ -127,6 +154,8 @@ private:
     std::atomic<ThreadID> threadId { nullptr };
     std::atomic<bool> shouldExit { false };
     bool deleteOnThreadEnd = false;
+    std::optional<RealtimeOptions> realtime;
+    bool startThreadInternal (Priority);
     WaitableEvent defaultEvent;
     std::recursive_mutex startStopLock;
     std::mutex listenerLock;

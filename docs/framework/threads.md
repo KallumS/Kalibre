@@ -8,9 +8,11 @@ them.
 
 **Status:** Kalibre's own, no JUCE (0194, layer 4 of stage 3); built and
 proved against JUCE's `Thread`, `Timer`, `AsyncUpdater`,
-`ChangeBroadcaster` and `MessageManager::callAsync`; no file uses them yet
-(layer 6 moves them over, folder by folder).
-**Code:** `Source/Framework/Threads.*`, `Source/Framework/Messages.*`,
+`ChangeBroadcaster` and `MessageManager::callAsync`. Since 0199 layer 6
+every thread of Kalibre's is one of these (the graph's audio workers too,
+started real-time as JUCE's were), and its two thread pools and its weak
+references are its own.
+**Code:** `Source/Framework/Threads.*`, `Source/Framework/WeakReference.h`, `Source/Framework/Messages.*`,
 `Source/App/MessageLoop.*` · **Tests:** `Tests/Framework/TestThreads.cpp`,
 `Tests/App/TestOwnThreads.cpp` · **Decision:** 0194
 
@@ -25,6 +27,20 @@ proved against JUCE's `Thread`, `Timer`, `AsyncUpdater`,
   as JUCE's was. `Thread::launch` runs a function once on a thread of its
   own. `kf::WaitableEvent` lets one waiting thread through each time it's
   signalled, or every one until it's reset.
+- **`startRealtimeThread`** (0199, layer 6): a thread for audio, started as
+  JUCE's: see "Each system". If the system won't make it real-time it
+  isn't started, and the caller starts an ordinary one (the graph's
+  workers then ask for the highest priority).
+- **`kf::ThreadPool`** (0199, layer 6): a few threads running jobs in the
+  order given; `removeAllJobs` drops those not begun and waits for those
+  running (asked to stop with `currentJobShouldExit()`, if told to
+  interrupt them). Going, it waits for a running job however long it takes,
+  where JUCE's gave up after five seconds and stopped its threads by force.
+  Kalibre's sound previews and its warped audio are made on these.
+- **`kf::WeakReference`** (0199, layer 6): a pointer that's null once its
+  object has gone, for a message about an object that may be gone when it
+  runs (`KF_DECLARE_WEAK_REFERENCEABLE`). Better than JUCE's: one may be
+  made from any thread (a CLAP plug-in's audio thread asks for callbacks).
 - **`kf::messages::post`**: a function run on the message thread (the
   window's), after everything already queued, as JUCE's
   `MessageManager::callAsync`.
@@ -96,12 +112,9 @@ whose callback uses its class's members.
 | Names (in a debugger, a crash report, Activity Monitor) | `pthread_setname_np`, up to 63 bytes | `SetThreadDescription` (better: JUCE named threads only in a debug build) | `pthread_setname_np`, cut to 15 bytes (better: JUCE's longer names were refused, so not shown) |
 | Stopped by force | `pthread_cancel` | `TerminateThread` | `pthread_cancel` (glibc unwinds the thread) |
 | A short sleep | `sleep_for` | under 10 ms, a wait on an event (more accurate than `Sleep`), as JUCE's | `sleep_for` |
+| A real-time thread | a time-constraint policy, its computation 10 ms unless told (50 ms at most, tried again if refused), at the default quality of service | time-critical, and the whole program raised to real-time priority (Windows gives high unless allowed more), as JUCE's | the round-robin scheduler, priority 0 to 10 spread over the system's range; refused without the right, as JUCE's |
 
-The real-time priority of the audio thread and the graph's threads isn't
-here: those keep JUCE's (`startRealtimeThread`) until the engine moves over
-in layer 6, when it'll be added with its own proof. Locks (`CriticalSection`,
-`SpinLock`) become the standard library's (`std::recursive_mutex`,
-`std::mutex`) as each file moves; they need nothing of Kalibre's own.
+Locks are Kalibre's own too: [locks.md](locks.md).
 
 ## Switches and settings
 
@@ -132,6 +145,9 @@ Only stopping a thread by force writes anything, to stderr.
 | An async update's place among messages, once; cancelled; handled now | "messages (0194, layer 4): an async update comes where it was first asked for…" | passes | passes |
 | Change messages through listeners added and removed during the call | "messages (0194, layer 4): change messages reach the same listeners in the same order…" | passes | passes |
 | A thread that won't stop | "threads: a thread that won't stop is stopped by force…" (core test) | stopped by force | the same, and says so |
+| Real-time threads, five sets of options (the graph's workers' among them) | "threads (0199, layer 6): a real-time thread of Kalibre's own is what JUCE's is to the system…" | on this Mac: computation 10 ms, 2 ms with a 2.9 ms period, 50 ms when 60 is refused | the same, to the tick |
+| A thread pool: order, dropped jobs, waits, asked to stop, going | "threads (0199, layer 6): Kalibre's own thread pool runs, drops and waits…" | 22 jobs run, the same waits | the same |
+| Weak references: found, gone, cleared, copies; made on 8 threads at once | "threads (0199, layer 6): Kalibre's own weak reference…" | passes | passes (80,000 made at once) |
 
 ## Measures
 
@@ -146,3 +162,7 @@ comparison above is its own measure of how on time they are.
   Articulation Manager's background reads, and three waits (a plug-in
   apart, AU hosting). Left on JUCE's: the graph's audio workers (their
   real-time priority) and two thread pools.
+- 14 December 2026 (0199, layer 6): real-time threads, the thread pool and
+  the weak reference; the graph's audio workers, the sound previews, warped
+  audio and CLAP's messages moved onto them. No JUCE thread is left in
+  Kalibre's code.

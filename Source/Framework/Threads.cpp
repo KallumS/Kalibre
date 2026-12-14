@@ -5,7 +5,10 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <future>
 #include <thread>
+
+#include "Clock.h"
 
 #if defined (_WIN32)
  #ifndef NOMINMAX
@@ -21,6 +24,8 @@
  #endif
  #if defined (__APPLE__)
   #include <pthread/qos.h>
+  #include <mach/mach.h>
+  #include <mach/thread_policy.h>
  #endif
 #endif
 
@@ -82,7 +87,33 @@ struct Start
 {
     Thread* thread;
     std::shared_ptr<void> state;
+    std::optional<Thread::RealtimeOptions> realtime;      // the Mac's: asked for on the thread itself
+    std::shared_ptr<std::promise<bool>> upgraded;
 };
+
+#if defined (__APPLE__)
+// JUCE's tryToUpgradeCurrentThreadToRealtime, sum for sum.
+bool upgradeToRealtime (const Thread::RealtimeOptions& options)
+{
+    const auto periodMs = options.getPeriodMs().value_or (0.0);
+    auto processingTimeMs = 10.0;
+    for (const auto& o : { options.getProcessingTimeMs(), options.getMaximumProcessingTimeMs(), options.getPeriodMs() })
+        if (o.has_value()) { processingTimeMs = *o; break; }
+    const auto maxProcessingTimeMs = options.getMaximumProcessingTimeMs().value_or (processingTimeMs);
+
+    thread_time_constraint_policy_data_t policy;
+    policy.period = (uint32_t) time::secondsToTicks (periodMs / 1'000.0);
+    policy.computation = (uint32_t) time::secondsToTicks (processingTimeMs / 1'000.0);
+    policy.constraint = (uint32_t) time::secondsToTicks (maxProcessingTimeMs / 1'000.0);
+    policy.preemptible = true;
+    const auto result = thread_policy_set (pthread_mach_thread_np (pthread_self()), THREAD_TIME_CONSTRAINT_POLICY,
+                                           (thread_policy_t) &policy, THREAD_TIME_CONSTRAINT_POLICY_COUNT);
+    if (result == KERN_SUCCESS) return true;
+    if (result == KERN_INVALID_ARGUMENT && options.getProcessingTimeMs() > 50.0)
+        return upgradeToRealtime (options.withProcessingTimeMs (50.0));
+    return false;
+}
+#endif
 
 // A name cut to what the system takes, at a character's edge.
 std::string cutName (const std::string& name, size_t most)
@@ -139,12 +170,28 @@ bool Thread::startThread (Priority priority)
 {
     std::lock_guard<std::recursive_mutex> sl (startStopLock);
     if (isThreadRunning()) return false;
+    realtime.reset();
+    return startThreadInternal (priority);
+}
+
+bool Thread::startRealtimeThread (const RealtimeOptions& options)
+{
+    std::lock_guard<std::recursive_mutex> sl (startStopLock);
+    if (isThreadRunning()) return false;
+    realtime = options;
+    if (startThreadInternal (Priority::normal)) return true;
+    realtime.reset();
+    return false;
+}
+
+bool Thread::startThreadInternal (Priority priority)
+{
     shouldExit = false;
 
     // A new state each time: one stopped by force may never say it's done.
     auto s = std::make_shared<State>();
     { std::lock_guard<std::mutex> l (s->mutex); s->running = true; }
-    auto* start = new Start { this, s };
+    auto* start = new Start { this, s, {}, {} };
 
    #if defined (_WIN32)
     unsigned id = 0;
@@ -152,7 +199,23 @@ bool Thread::startThread (Priority priority)
                                            [] (void* d) -> unsigned { runOnNewThread (d); return 0; },
                                            start, CREATE_SUSPENDED, &id);
     if (handle == nullptr) { delete start; return false; }
-    SetThreadPriority (handle, windowsPriorityFor (priority));
+    if (realtime)
+    {
+        // As JUCE's: the whole program at real-time priority (Windows gives high
+        // unless it may), the thread time-critical; refused, not started.
+        SetPriorityClass (GetCurrentProcess(), REALTIME_PRIORITY_CLASS);
+        if (! SetThreadPriority (handle, THREAD_PRIORITY_TIME_CRITICAL))
+        {
+            TerminateThread (handle, 0);
+            CloseHandle (handle);
+            delete start;
+            return false;
+        }
+    }
+    else
+    {
+        SetThreadPriority (handle, windowsPriorityFor (priority));
+    }
     s->handle = handle;
     threadId = (ThreadID) (uintptr_t) id;
     setState (s);
@@ -163,13 +226,38 @@ bool Thread::startThread (Priority priority)
     if (threadStackSize != 0) pthread_attr_setstacksize (&attr, threadStackSize);
    #if defined (__APPLE__)
     pthread_attr_set_qos_class_np (&attr, qosFor (priority), 0);
+    std::future<bool> upgraded;
+    if (realtime)
+    {
+        start->realtime = realtime;
+        start->upgraded = std::make_shared<std::promise<bool>>();
+        upgraded = start->upgraded->get_future();
+    }
    #else
-    (void) priority;   // as JUCE's on Linux: every thread the system's default
+    (void) priority;   // as JUCE's on Linux: every thread the system's default, but a real-time one
+    if (realtime)
+    {
+        // JUCE's: the round-robin scheduler, 0 to 10 mapped onto the system's range.
+        const int low = std::max (0, sched_get_priority_min (SCHED_RR));
+        const int high = std::max (1, sched_get_priority_max (SCHED_RR));
+        sched_param param {};
+        param.sched_priority = low + ((high - low) * realtime->getPriority()) / 10;
+        pthread_attr_setinheritsched (&attr, PTHREAD_EXPLICIT_SCHED);
+        pthread_attr_setschedpolicy (&attr, SCHED_RR);
+        pthread_attr_setschedparam (&attr, &param);
+    }
    #endif
     pthread_t handle {};
     const int made = pthread_create (&handle, &attr, [] (void* d) -> void* { runOnNewThread (d); return nullptr; }, start);
     pthread_attr_destroy (&attr);
     if (made != 0) { delete start; return false; }
+   #if defined (__APPLE__)
+    if (upgraded.valid() && ! upgraded.get())
+    {
+        pthread_detach (handle);   // it has gone, without running
+        return false;
+    }
+   #endif
     pthread_detach (handle);
     s->handle = handle;
     threadId = (ThreadID) handle;
@@ -184,6 +272,20 @@ void Thread::runOnNewThread (void* data)
     auto* st = static_cast<Start*> (data);
     auto* t = st->thread;
     auto keep = std::static_pointer_cast<State> (st->state);
+   #if defined (__APPLE__)
+    if (st->realtime)
+    {
+        const bool ok = upgradeToRealtime (*st->realtime);
+        st->upgraded->set_value (ok);
+        if (! ok)
+        {
+            delete st;
+            std::lock_guard<std::mutex> l (keep->mutex);
+            keep->running = false;
+            return;
+        }
+    }
+   #endif
     delete st;
     keep->go.wait();
     t->threadEntryPoint();   // may delete t: nothing of it is touched after

@@ -1,3 +1,4 @@
+#include "Threads.h"
 #include "Locks.h"
 #include "System.h"
 #include "Clock.h"
@@ -310,14 +311,15 @@ struct ParallelGraph::Plan
 };
 
 //==============================================================================
-class ParallelGraph::Worker : public Thread
+class ParallelGraph::Worker : public kf::Thread
 {
 public:
     // `started`: the generation when it was made. A worker that begins after
     // a stop has already counted up sees the count moved on, and stops; one
     // that read the count only once it began would wait for ever (run 149).
     Worker (ParallelGraph& g, int i, std::uint32_t started)
-        : Thread ("Kalibre audio " + String (i)), owner (g), index (i), seen (started) {}
+        : kf::Thread ("Kalibre audio " + kf::String (i)), owner (g), index (i), seen (started) {}
+    ~Worker() override { stopThread (-1); }
 
     void run() override
     {
@@ -587,8 +589,8 @@ void ParallelGraph::startWorkers()
     for (int i = 1; i <= count; ++i)
     {
         auto w = std::make_unique<Worker> (*this, i, generation.load());
-        if (! w->startRealtimeThread (Thread::RealtimeOptions().withPriority (10)))
-            w->startThread (Thread::Priority::highest);
+        if (! w->startRealtimeThread (kf::Thread::RealtimeOptions().withPriority (10)))
+            w->startThread (kf::Thread::Priority::highest);
         threads.push_back (std::move (w));
     }
     workerCount = (int) threads.size();
@@ -599,7 +601,7 @@ void ParallelGraph::stopWorkers()
     // The audio thread stops asking for help first, and finishes the block it's in.
     workerCount = 0;
     const auto until = kf::time::msCounter() + 1000;
-    while (busy.load() != 0 && kf::time::msCounter() < until) Thread::yield();
+    while (busy.load() != 0 && kf::time::msCounter() < until) kf::Thread::yield();
     quitting = true;
     generation.fetch_add (1);
     generation.notify_all();
@@ -790,7 +792,7 @@ void ParallelGraph::install (std::unique_ptr<Plan> next)
     current.store (raw);
     // The old one stays until the audio thread is done with whatever block it's in.
     const auto until = kf::time::msCounter() + 1000;
-    while (busy.load() != 0 && kf::time::msCounter() < until) Thread::yield();
+    while (busy.load() != 0 && kf::time::msCounter() < until) kf::Thread::yield();
     if (busy.load() != 0) { next.release(); return; }   // stuck: better a leak than a crash
     if (raw == nullptr) retired.clear();                         // nothing plays: nothing to take on
     else if (source != nullptr && source == owned.get())
