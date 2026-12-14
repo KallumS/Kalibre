@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 14 December 2026
 
+- A VST3 plug-in's right-click menu is shown by Kalibre, as before with JUCE's hosting, when Kalibre's own hosting is on (stage 6, 0199 layer 4)
 - VST3s and Audio Units are found and described by Kalibre's own scans, as before; `KALIBRE_JUCE_SCAN=on` for JUCE's (stage 6, 0199 layer 4)
 - Kalibre's own plug-in description and plug-in list, reading and writing the list of scanned plug-ins as before (stage 6, 0199 layer 4)
 - The plug-in manager keeps its list in Kalibre's own; the browser, Plug-in Manager and menus read it (stage 6, 0199 layer 4)

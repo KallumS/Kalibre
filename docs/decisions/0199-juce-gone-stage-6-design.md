@@ -185,3 +185,5 @@ switch, as the window's and the audio files' do.
   the same files, identifiers and descriptions as JUCE's, on the test
   plug-ins both ways (from `moduleinfo.json` and by loading) and on every
   plug-in on the musician's Mac that can be described without opening it.
+  And a VST3's right-click menu in Kalibre's own hosting, as JUCE's
+  hosting gives it, one of the rows that kept that hosting off by default.

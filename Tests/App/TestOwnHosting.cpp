@@ -364,11 +364,13 @@ TEST ("own hosting: a state kept by either hosting opens in the other, the same"
   }
 }
 
-TEST ("own hosting, VST3: apart, in its helper, Kalibre's hosting nulls against JUCE's")
+namespace
 {
-    const auto d = testVst3();   // an AU registered only here isn't known in a helper
+// The test plug-in apart, in a helper, opened there by JUCE's hosting and by Kalibre's, played both ways.
+void apartNullsAgainstJuce (const PluginDescription& d, std::function<void (bool)> choose)
+{
     PluginRef ref;
-    ref.format = "VST3";
+    ref.format = d.pluginFormatName.toStdString();
     ref.identifier = d.fileOrIdentifier.toStdString();
     ref.name = d.name.toStdString();
     ref.manufacturer = d.manufacturerName.toStdString();
@@ -383,7 +385,7 @@ TEST ("own hosting, VST3: apart, in its helper, Kalibre's hosting nulls against 
     PluginManager pm;
     auto make = [&] (bool own)
     {
-        vst3::choose (own);
+        choose (own);
         String error;
         auto p = pm.create (ref, rate, block, error);
         if (p == nullptr) std::printf ("    apart, %s hosting: %s\n", own ? "Kalibre's" : "JUCE's", error.toRawUTF8());
@@ -391,7 +393,7 @@ TEST ("own hosting, VST3: apart, in its helper, Kalibre's hosting nulls against 
     };
     auto byJuceApart = make (false);
     auto ownApart = make (true);
-    vst3::choose (false);
+    choose (false);
 
     auto* a = dynamic_cast<PluginApart*> (byJuceApart.get());
     auto* b = dynamic_cast<PluginApart*> (ownApart.get());
@@ -401,7 +403,12 @@ TEST ("own hosting, VST3: apart, in its helper, Kalibre's hosting nulls against 
         CHECK (! a->hostedByKalibre());   // each helper opened it as it was told
         CHECK (b->hostedByKalibre());
         for (auto setUp : std::vector<std::function<void (AudioPluginInstance&)>> {
-                 {}, [] (AudioPluginInstance& p) { p.getParameters()[3]->setValue (1.0f); p.setCurrentProgram (1); } })
+                 {}, [] (AudioPluginInstance& p)
+                 {
+                     // Latency by its name: an AU lists its knobs in an order of its own.
+                     for (auto* q : p.getParameters()) if (q->getName (64) == "Latency") q->setValue (1.0f);
+                     p.setCurrentProgram (1);
+                 } })
         {
             const auto x = play (*a, setUp), y = play (*b, setUp);
             MessageManager::getInstance()->runDispatchLoopUntil (100);   // a latency the plug-in changed, passed on
@@ -412,7 +419,9 @@ TEST ("own hosting, VST3: apart, in its helper, Kalibre's hosting nulls against 
             CHECK (x.audio.getMagnitude (0, x.audio.getNumSamples()) > 0.01f);
             CHECK (x.midi == y.midi);
             CHECK_EQ (a->getLatencySamples(), b->getLatencySamples());
-            if (setUp) CHECK_EQ (b->getLatencySamples(), 300);
+            // The test AU's latency, changed once it's going, reaches neither hosting, in a helper or
+            // not (JUCE's AU wrapper tells it later, through its messages): the two only agree there.
+            if (setUp && d.pluginFormatName == "VST3") CHECK_EQ (b->getLatencySamples(), 300);
         }
         MemoryBlock sa, sb;
         a->getStateInformation (sa);
@@ -424,6 +433,23 @@ TEST ("own hosting, VST3: apart, in its helper, Kalibre's hosting nulls against 
     PluginApart::rule() = rule;
     PluginApart::deadlineMicros = deadline;
 }
+} // namespace
+
+TEST ("own hosting, VST3: apart, in its helper, Kalibre's hosting nulls against JUCE's")
+{
+    apartNullsAgainstJuce (testVst3(), [] (bool own) { vst3::choose (own); });
+}
+
+#if JUCE_MAC
+// The test AU is made known to the test program's helpers too (TestAppMain.cpp), as an
+// installed one is to every program.
+TEST ("own hosting, AU: apart, in its helper, Kalibre's hosting nulls against JUCE's")
+{
+    const auto d = testAu();
+    CHECK (d.fileOrIdentifier.isNotEmpty());
+    if (d.fileOrIdentifier.isNotEmpty()) apartNullsAgainstJuce (d, [] (bool own) { au::choose (own); });
+}
+#endif
 
 namespace
 {
@@ -617,4 +643,98 @@ TEST ("own hosting, VST3: apart, its own window is shown by its helper with Kali
     CHECK (! pictures::looksBlank (byJuceApart));
     CHECK (showsTestPlugin (byJuceApart));
    #endif
+}
+
+#include "UiJuce.h"
+
+TEST ("own hosting, VST3: a plug-in's right-click menu is shown by Kalibre, as JUCE's hosting shows it: its items, a group as a submenu, a tick, a greyed one; the one chosen told to it")
+{
+  for (const auto& d : testPlugins())
+  {
+    if (d.pluginFormatName != "VST3") continue;
+    auto juce = byJuce (d);
+    auto own = byKalibre (d);
+    if (juce == nullptr || own == nullptr) { CHECK (false); continue; }
+    auto param = [] (AudioPluginInstance& p, const String& name) -> AudioProcessorParameter*
+    {
+        for (auto* q : p.getParameters()) if (q->getName (64) == name) return q;
+        return nullptr;
+    };
+    // Note 126: the plug-in asks for the host's menu.
+    auto ask = [] (AudioPluginInstance& p)
+    {
+        AudioBuffer<float> buffer (jmax (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), block);
+        buffer.clear();
+        MidiBuffer midi;
+        midi.addEvent (MidiMessage::noteOn (1, 126, (uint8) 100), 3);
+        p.processBlock (buffer, midi);
+    };
+    for (auto* p : { juce.get(), own.get() }) p->prepareToPlay (rate, block);
+
+    // JUCE's hosting gives one (shown modally there: a menu on screen, let go of at once).
+    struct LetGo : Timer
+    {
+        bool saw = false;
+        void timerCallback() override
+        {
+            if (ModalComponentManager::getInstance()->getNumModalComponents() > 0) { saw = true; PopupMenu::dismissAllActiveMenus(); }
+        }
+    } letGo;
+    letGo.startTimer (50);
+    ask (*juce);
+    MessageManager::getInstance()->runDispatchLoopUntil (400);
+    letGo.stopTimer();
+    CHECK (letGo.saw);
+    CHECK_EQ (param (*juce, "Brightness")->getValue(), 1.0f);
+
+    // Kalibre's gives one too.
+    ask (*own);
+    MessageManager::getInstance()->runDispatchLoopUntil (300);
+    CHECK_EQ (param (*own, "Brightness")->getValue(), 1.0f);
+    if (kal::uikf::ownMenus())   // the Mac's own, held by the test program
+    {
+    // Held, on the Mac: what it holds, laid out as JUCE's lays the plug-in's items out.
+    auto* menu = kal::uikf::heldMenu();
+    CHECK (menu != nullptr);
+    if (menu == nullptr) continue;
+    auto describe = [] (const kf::ui::Menu& m)
+    {
+        std::function<String (const kf::ui::Menu&)> say = [&] (const kf::ui::Menu& x)
+        {
+            String s;
+            for (auto& item : x.items())
+            {
+                if (item.kind == kf::ui::Menu::Item::Kind::separator) { s << "---|"; continue; }
+                s << item.id << " " << kal::toJuce (item.text) << (item.enabled ? "" : " (greyed)") << (item.ticked ? " (ticked)" : "");
+                if (item.sub != nullptr) s << " [" << say (*item.sub) << "]";
+                s << "|";
+            }
+            return s;
+        };
+        return say (m);
+    };
+    const auto seen = describe (*menu);
+    std::printf ("  held: %s\n", seen.toRawUTF8());
+    CHECK_EQ (seen, String ("0 Width [2147483647 Half Width|]|---|7 Full Width (ticked)|8 Unavailable (greyed)|"));
+    // The ticked one chosen: told to the plug-in (Width all the way up).
+    kal::uikf::chooseInHeldMenu (7);
+    MessageManager::getInstance()->runDispatchLoopUntil (300);
+    CHECK_EQ (param (*own, "Width")->getValue(), 1.0f);
+    // The one tagged 0, chosen from its submenu: told as 0 (Width half way).
+    ask (*own);
+    MessageManager::getInstance()->runDispatchLoopUntil (300);
+    CHECK (kal::uikf::heldMenu() != nullptr);
+    kal::uikf::chooseInHeldMenu (0x7fffffff);
+    MessageManager::getInstance()->runDispatchLoopUntil (300);
+    CHECK_EQ (param (*own, "Width")->getValue(), 0.5f);
+    }
+    else
+    {
+    // Elsewhere (and with JUCE's menus) JUCE's menu, built from Kalibre's, is on screen, unless
+    // JUCE's let it go at once (it does when the program isn't the one in front): let go of.
+    kal::uikf::dismissMenus();
+    MessageManager::getInstance()->runDispatchLoopUntil (100);
+    }
+    for (auto* p : { juce.get(), own.get() }) p->releaseResources();
+  }
 }

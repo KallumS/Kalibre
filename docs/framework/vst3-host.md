@@ -141,11 +141,11 @@ every row passes on all three systems and by hand with real plug-ins.
 | A knob the plug-in turns itself, told to Kalibre | "a knob the plug-in turns itself" | passes | passes (Mac: VST3 and AU) |
 | States: the same bytes, each opening in the other | "a state kept by either hosting" | passes | passes (Mac: VST3 and AU) |
 | Its window: size, resizing, the picture pixel for pixel, opened again | "its own window" | passes | passes (Mac: VST3 and AU) |
-| Apart, in its helper: sound, latency, programs, state; its window | "apart, in its helper…", "apart, its own window" | passes | passes (Mac: VST3). AU apart: not yet tested (the test AU is known only to the test program) |
+| Apart, in its helper: sound, latency, programs, state; its window | "apart, in its helper…", "apart, its own window" | passes | passes (Mac: VST3 and AU; the test program makes the test AU known in its helpers too) |
 | Windows and Linux | CI runs the VST3 tests | passes | to see on CI |
 | AUv3 units (made out of Kalibre's process, their view controller) | — | passes | built as JUCE's; not yet tested (the test plug-in is an AUv2) |
 | Real plug-ins (Kontakt, SINE, Serum, FabFilter, Valhalla…) | by hand on the Mac, then Windows and Linux | passes | not yet |
-| A plug-in's right-click menu in its window (VST3 `IContextMenu`) | by hand | passes | not yet: Kalibre offers none, so the plug-in shows its own |
+| A plug-in's right-click menu in its window (VST3 `IContextMenu`): its items, a group as a submenu, ticks, greyed ones, at its place in the window; the chosen one told to it | "own hosting, VST3: a plug-in's right-click menu…" (the test plug-in asks as FabFilter's and u-he's do); real plug-ins by hand | passes | passes (Mac); real plug-ins by hand |
 | 64-bit processing, note expression, surround layouts beyond mono and stereo (VST3) | — | passes | not yet |
 | ARA (Melodyne) | — | passes | not yet (layer 7) |
 
@@ -163,3 +163,16 @@ it once plug-ins apart use it.
   each file (0199, layer 4), used by the scan by default; see
   [plugins.md](plugins.md). An Audio Unit's description says whether it has
   ARA, as JUCE's does.
+- 14 December 2026: a VST3's right-click menu (0199, layer 4): a plug-in
+  that asks the host for its menu gets one, shown as Kalibre's own menus
+  (the Mac's), laid out as JUCE's lays it out, JUCE's quirks kept (an item
+  found by its tag; a group whose start is marked greyed, as the
+  standard's always is, greyed). The test plug-in asks for one with note
+  126. The test failed first (no menu given), and with a separator left out.
+- 14 December 2026: an AU apart, in its helper, cancels against JUCE's
+  hosting there, as the VST3 does (the test program makes the test AU
+  known in its helpers, as an installed one is known to every program).
+  Found on the way, the same with JUCE's hosting, to look into: the test
+  AU's latency, changed once it's going, reaches neither hosting (JUCE's
+  AU wrapper tells it later, through its messages); the test checks that
+  the two agree, and the VST3's 300 samples as before.

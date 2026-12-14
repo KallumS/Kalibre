@@ -7,6 +7,7 @@
 #include "Folders.h"
 #include "MessageLoop.h"
 #include "PluginApart.h"
+#include "AuHost.h"
 #include "CrashReports.h"
 #include "CrashContext.h"
 #include "UiJuce.h"
@@ -37,7 +38,15 @@ int main (int argc, char** argv)
         return kal::PluginManager::runWorker (argc, argv);
     // The plug-ins-apart tests' helpers are this program again (decision 0192).
     if (argc > 1 && std::strcmp (argv[1], kal::PluginApart::helperFlag) == 0)
+    {
+       #ifdef KALIBRE_TEST_AU
+        // The test AU, known in its helpers as in the tests (an installed one is known to every program).
+        juce::PluginDescription d;
+        juce::String error;
+        kal::au::registerFile (juce::File (KALIBRE_TEST_AU), d, error);
+       #endif
         return kal::PluginApart::runHelper (argc, argv);
+    }
     // The crash reports' test runs this program again to crash it (on Windows, which can't fork: 0129).
     if (argc > 2 && std::strcmp (argv[1], "--kalibre-crash") == 0)
     {

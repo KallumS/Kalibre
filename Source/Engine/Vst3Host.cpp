@@ -5,12 +5,14 @@
 #include "Messages.h"
 #include "Apart.h"
 #include "ClapFormat.h"   // the native view holder each system has (makeNativeHost)
+#include "UiJuce.h"      // the right-click menu a plug-in asks for, shown as Kalibre's
 
 #include <pluginterfaces/base/funknown.h>
 #include <pluginterfaces/base/ibstream.h>
 #include <pluginterfaces/base/ipluginbase.h>
 #include <pluginterfaces/vst/ivstaudioprocessor.h>
 #include <pluginterfaces/vst/ivstcomponent.h>
+#include <pluginterfaces/vst/ivstcontextmenu.h>
 #include <pluginterfaces/vst/ivsteditcontroller.h>
 #include <pluginterfaces/vst/ivstevents.h>
 #include <pluginterfaces/vst/ivsthostapplication.h>
@@ -384,12 +386,15 @@ class Instance;
 // The plug-in's knob or button turned in its own window: told to Kalibre.
 // As JUCE's hosting answers them: its state changed (the song to save), group
 // edits and other windows not offered, its program list changed.
-struct Handler final : public Counted<Vst::IComponentHandler, Vst::IComponentHandler2, Vst::IUnitHandler>
+struct Handler final : public Counted<Vst::IComponentHandler, Vst::IComponentHandler2, Vst::IComponentHandler3, Vst::IUnitHandler>
 {
     Instance& owner;
     explicit Handler (Instance& o) : owner (o) {}
     KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<Vst::IComponentHandler*> (this) }, { Vst::IComponentHandler_iid, static_cast<Vst::IComponentHandler*> (this) },
-                        { Vst::IComponentHandler2_iid, static_cast<Vst::IComponentHandler2*> (this) }, { Vst::IUnitHandler_iid, static_cast<Vst::IUnitHandler*> (this) })
+                        { Vst::IComponentHandler2_iid, static_cast<Vst::IComponentHandler2*> (this) }, { Vst::IComponentHandler3_iid, static_cast<Vst::IComponentHandler3*> (this) },
+                        { Vst::IUnitHandler_iid, static_cast<Vst::IUnitHandler*> (this) })
+    // The right-click menu a plug-in asks for (0199 layer 4), as JUCE's hosting gives it.
+    Vst::IContextMenu* PLUGIN_API createContextMenu (IPlugView*, const Vst::ParamID*) override;
     tresult PLUGIN_API beginEdit (Vst::ParamID) override;
     tresult PLUGIN_API performEdit (Vst::ParamID, Vst::ParamValue) override;
     tresult PLUGIN_API endEdit (Vst::ParamID) override;
@@ -1513,6 +1518,110 @@ AudioProcessorEditor* Instance::createEditor()
 tresult PLUGIN_API Handler::beginEdit (Vst::ParamID id) { return owner.beginGesture (id); }
 tresult PLUGIN_API Handler::performEdit (Vst::ParamID id, Vst::ParamValue v) { return owner.edited (id, v); }
 tresult PLUGIN_API Handler::setDirty (TBool needsSave) { if (needsSave) owner.dirty(); return kResultOk; }
+
+// A plug-in's right-click menu, shown by Kalibre (Steinberg's IContextMenu), as JUCE's hosting
+// shows it: only the plug-in's own items, a group a submenu (greyed when its start is marked
+// so, as the standard's group start always is), at the place in its view it names; the
+// chosen one told to its target. JUCE's quirks kept: an item is found by its tag, not by
+// its place, and a tag of 0 is answered as one.
+struct ContextMenu final : public Counted<Vst::IContextMenu>
+{
+    Instance& owner;
+    explicit ContextMenu (Instance& o) : owner (o) {}
+    KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<Vst::IContextMenu*> (this) }, { Vst::IContextMenu_iid, static_cast<Vst::IContextMenu*> (this) })
+
+    struct Entry { Item item; IPtr<Vst::IContextMenuTarget> target; };
+    std::vector<Entry> items;
+    static constexpr int zeroTag = 0x7fffffff;
+    static bool has (int32 flags, int32 flag) { return (flags & flag) == flag; }
+
+    int32 PLUGIN_API getItemCount() override { return (int32) items.size(); }
+    tresult PLUGIN_API addItem (const Item& item, Vst::IContextMenuTarget* target) override
+    {
+        items.push_back ({ item, IPtr<Vst::IContextMenuTarget> (target) });
+        return kResultOk;
+    }
+    tresult PLUGIN_API removeItem (const Item& gone, Vst::IContextMenuTarget* target) override
+    {
+        items.erase (std::remove_if (items.begin(), items.end(), [&] (const Entry& e) { return e.item.tag == gone.tag && e.target.get() == target; }), items.end());
+        return kResultOk;
+    }
+    tresult PLUGIN_API getItem (int32 tag, Item& result, Vst::IContextMenuTarget** target) override
+    {
+        for (auto& e : items)
+            if (e.item.tag == tag)
+            {
+                result = e.item;
+                if (target != nullptr) *target = e.target.get();
+                return kResultTrue;
+            }
+        result = {};
+        return kResultFalse;
+    }
+    tresult PLUGIN_API popup (UCoord x, UCoord y) override
+    {
+        // Built as JUCE's builds its menu: a stack of submenus, each closed at its group's end.
+        std::vector<kf::ui::Menu> menus (1);
+        std::vector<const Item*> groups;
+        for (auto& e : items)
+        {
+            const auto& item = e.item;
+            if (has (item.flags, Item::kIsGroupStart & ~Item::kIsDisabled))
+            {
+                groups.push_back (&item);
+                menus.emplace_back();
+            }
+            else if (has (item.flags, Item::kIsGroupEnd))
+            {
+                if (! groups.empty() && menus.size() >= 2)
+                {
+                    auto sub = std::move (menus.back());
+                    menus.pop_back();
+                    menus.back().addSubMenu (own (text (groups.back()->name)), std::move (sub),
+                                             ! has (groups.back()->flags, Item::kIsDisabled), has (groups.back()->flags, Item::kIsChecked));
+                    groups.pop_back();
+                }
+            }
+            else if (has (item.flags, Item::kIsSeparator))
+                menus.back().addSeparator();
+            else
+                menus.back().addItem (item.tag != 0 ? (int) item.tag : zeroTag, own (text (item.name)),
+                                      ! has (item.flags, Item::kIsDisabled), has (item.flags, Item::kIsChecked));
+        }
+        // At its place in the plug-in's window; at the pointer when it has none open.
+        IPtr<ContextMenu> self (this);
+        auto chosen = [self] (int result)
+        {
+            if (result == 0) return;
+            if (result == zeroTag) result = 0;
+            for (auto& e : self->items)
+                if ((int) e.item.tag == result)
+                {
+                    if (e.target != nullptr) e.target->executeMenuItem ((int32) result);
+                    break;
+                }
+        };
+        if (auto* editor = owner.getActiveEditor())
+        {
+           #if JUCE_WINDOWS && JUCE_WIN_PER_MONITOR_DPI_AWARE
+            if (auto* peer = editor->getPeer())
+            {
+                x = roundToInt (x / peer->getPlatformScaleFactor());
+                y = roundToInt (y / peer->getPlatformScaleFactor());
+            }
+           #endif
+            uikf::showAt (menus.front(), editor->getScreenBounds().translated ((int) x, (int) y).withSize (1, 1), chosen);
+        }
+        else
+            uikf::show (menus.front(), chosen);
+        return kResultOk;
+    }
+};
+
+Vst::IContextMenu* PLUGIN_API Handler::createContextMenu (IPlugView*, const Vst::ParamID*)
+{
+    return new ContextMenu (owner);
+}
 tresult PLUGIN_API Handler::notifyProgramListChange (Vst::ProgramListID, int32) { owner.programsChanged(); return kResultTrue; }
 tresult PLUGIN_API Handler::endEdit (Vst::ParamID id) { return owner.endGesture (id); }
 tresult PLUGIN_API Handler::restartComponent (int32 flags) { owner.restart (flags); return kResultOk; }
