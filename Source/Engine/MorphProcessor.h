@@ -20,6 +20,8 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 
+namespace kal { class PluginWindow; }
+
 namespace kal
 {
 
@@ -107,13 +109,13 @@ public:
     void showCornerWindow (int corner);
     void closeCornerWindow (int corner);
     bool cornerWindowOpen (int corner) const { return windows[(size_t) corner] != nullptr; }
-    juce::DocumentWindow* cornerWindow (int corner) { return windows[(size_t) corner].get(); }   // tests
+    PluginWindow* cornerWindow (int corner) { return windows[(size_t) corner].get(); }   // tests
     std::function<void()> onWindowsChanged;
 
 private:
     PluginManager& plugins;
     std::array<Corner, 4> corners;
-    std::array<std::unique_ptr<juce::DocumentWindow>, 4> windows;
+    std::array<std::unique_ptr<PluginWindow>, 4> windows;   // Kalibre's own (0197 layer 7)
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
     juce::CriticalSection cornerLock;   // taken by the audio thread only with tryEnter
 

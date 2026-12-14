@@ -58,8 +58,14 @@ public:
     static void add (std::unique_ptr<juce::Component> window, int afterMs = -1)
     {
         if (window == nullptr) return;
-        if (afterMs < 0) afterMs = delayMs;
         window->setVisible (false);
+        add (std::shared_ptr<void> (std::move (window)), afterMs);
+    }
+    // Any window (one of Kalibre's own, 0197 layer 7), hidden already.
+    static void add (std::shared_ptr<void> window, int afterMs = -1)
+    {
+        if (window == nullptr) return;
+        if (afterMs < 0) afterMs = delayMs;
         auto& r = get();
         r.list.push_back ({ std::move (window), juce::Time::getMillisecondCounter() + (juce::uint32) afterMs });
         r.startTimer (250);
@@ -67,7 +73,7 @@ public:
     static size_t waiting() { return instance != nullptr ? instance->list.size() : 0; }   // tests
 
 private:
-    struct Entry { std::unique_ptr<juce::Component> window; juce::uint32 at; };
+    struct Entry { std::shared_ptr<void> window; juce::uint32 at; };
     std::vector<Entry> list;
     static inline Retired* instance = nullptr;
     static Retired& get() { if (instance == nullptr) instance = new Retired(); return *instance; }
@@ -81,6 +87,14 @@ private:
 };
 
 inline void retire (std::unique_ptr<juce::Component> window, int afterMs = -1) { Retired::add (std::move (window), afterMs); }
+// One of Kalibre's own (0197 layer 7): hidden, then kept as JUCE's are.
+template <typename W>
+inline void retireOwn (std::unique_ptr<W> window, int afterMs = -1)
+{
+    if (window == nullptr) return;
+    window->setVisible (false);
+    Retired::add (std::shared_ptr<void> (std::move (window)), afterMs);
+}
 
 // Empties a window showing a plug-in's window (0186). The plug-in's window is closed
 // while it's still in its window, as VST3 asks: the plug-in is told it's going

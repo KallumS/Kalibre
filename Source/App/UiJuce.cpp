@@ -164,11 +164,12 @@ AccessibilityRole toJuce (kf::ui::Role r)
 // What carries a Foreign view: its own JUCE Component, a child of the carrier.
 Foreign::~Foreign()
 {
-    if (hostedIn != nullptr && component.isOnDesktop()) component.removeFromDesktop();
+    if (! forgotten && hostedIn != nullptr && component.isOnDesktop()) component.removeFromDesktop();
 }
 
 void Foreign::hostIn (void* parent, kf::draw::Rect r, bool showing)
 {
+    if (forgotten) return;
     if (parent == nullptr)
     {
         if (hostedIn != nullptr && component.isOnDesktop()) component.removeFromDesktop();

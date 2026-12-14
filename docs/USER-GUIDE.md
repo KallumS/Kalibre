@@ -1143,7 +1143,7 @@ deleted since its scan) is left out, and the message line says so.
 | **Match** | Match Loudness: keeps what comes out as loud as what goes in (short-term loudness, LUFS-S). The amount is shown beside it. |
 | **👁** (the eye) | **Window Off**: its window isn't made, which lets go of the memory it takes (often the most a plug-in uses) and the processor time it spends drawing itself. It still plays, with all its settings; the eye is struck through and lit. Click it again to see the window. Kept with the song, for each plug-in. Off by default: every plug-in shows its window until you turn it off. Plug-ins only, not Kalibre's own devices. |
 | **📷** (the camera) | A picture of its window for the browser's Plug-ins tab: shown at its own size for a moment, photographed, put back ([Plug-in pictures](#plug-in-pictures)). Plug-ins only, not Kalibre's own devices. |
-| **⧉** | Move its window out of the rack into a window of its own, and back. Its place in the rack keeps its width meanwhile, so ⧉ stays where it was. |
+| **⧉** | Move its window out of the rack into a window of its own, and back. Its place in the rack keeps its width meanwhile, so ⧉ stays where it was. Closing that window (its close button, or ⌘W while it's in front) puts it back. |
 | **…** | **Move Left**, **Move Right**, **Sidechain From** (another track), **Its Other Outputs as Tracks**, **Automate the Last Touched Control**, **Modulate the Last Touched Control**, **Remove**. |
 
 Each plug-in's window is drawn inside the rack, fitted to the lower zone:

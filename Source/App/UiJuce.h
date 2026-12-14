@@ -53,9 +53,13 @@ public:
     ~Foreign() override;
     juce::Component& component;
     void hostIn (void* nativeParent, kf::draw::Rect inWindow, bool showing) override;
+    // The component is about to be deleted where it is (a plug-in's window,
+    // closed while still in its window, 0186): never touched again.
+    void forget() { forgotten = true; hostedIn = nullptr; }
 
 private:
     void* hostedIn = nullptr;   // the native parent it's on the desktop in
+    bool forgotten = false;
 };
 
 // A Kalibre view's JUCE children (its buttons and lists until layer 4), each

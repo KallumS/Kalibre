@@ -73,6 +73,7 @@ public:
 
     // A plug-in's window in a window of its own (decision 0056).
     bool isFloating (Id device) const { return windows.count (device) > 0; }
+    PluginWindow* floatingWindow (Id device) const { auto it = windows.find (device); return it != windows.end() ? it->second.get() : nullptr; }   // tests
     void float_ (Id device);
     void dock (Id device);
     void relayout() { layoutStrip(); }

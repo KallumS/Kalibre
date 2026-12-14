@@ -18,6 +18,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <functional>
 #include <memory>
 
 namespace kf::ui { class Window; }
@@ -29,7 +30,7 @@ class SettingsWindow
 {
 public:
     SettingsWindow (const juce::String& title, std::unique_ptr<kf::ui::View> content, int width, int height,
-                    int minWidth = 360, int minHeight = 300);
+                    int minWidth = 360, int minHeight = 300, bool resizable = true);
     virtual ~SettingsWindow();
     SettingsWindow (const SettingsWindow&) = delete;
     SettingsWindow& operator= (const SettingsWindow&) = delete;
@@ -44,10 +45,13 @@ public:
     void setSize (int width, int height);
     juce::Rectangle<int> getScreenBounds() const;   // its content, on the screen
     void centreAroundComponent (juce::Component*, int width, int height);
+    void setTopLeftPosition (juce::Point<int>);   // its content's, on the screen
 
     // Esc closes it unless told it's the content's (the Battle Pass's game);
     // Command-W always does.
     void setClosedByEscape (bool);
+    // What its close button, Command-W (and Esc) do; none: it's hidden.
+    void setOnClose (std::function<void()>);
 
     // The colours or the text size changed (0132): drawn again, laid out again.
     void themeChanged();

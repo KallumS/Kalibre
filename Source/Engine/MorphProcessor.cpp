@@ -1,5 +1,6 @@
 #include "NoteSplitter.h"
 #include "AudioFiles.h"
+#include "PluginWindow.h"
 #include "Messages.h"
 #include "Base64.h"
 #include "OwnTypes.h"
@@ -463,30 +464,7 @@ static void dropEditor (MorphProcessor::Corner& c)
 }
 
 //==============================================================================
-// A corner's plug-in in a window of its own: "X/Y Morph  A: Serum".
-namespace
-{
-class CornerWindow : public DocumentWindow
-{
-public:
-    CornerWindow (const String& title, AudioProcessorEditor* editor, std::function<void()> closed)
-        : DocumentWindow (title, theme::ground, DocumentWindow::closeButton), onClosed (std::move (closed))
-    {
-        setUsingNativeTitleBar (true);
-        setContentNonOwned (editor, true);
-        content.reset (editor);
-        setResizable (editor->isResizable(), false);
-        if (auto* k = editor->getConstrainer()) setConstrainer (k);
-    }
-    ~CornerWindow() override { empty(); }
-    void empty() { editors::empty (*this, content); }   // the plug-in is told first, in its window (0056, 0186)
-    void closeButtonPressed() override { kf::messages::post ([f = onClosed] { if (f) f(); }); }
-    std::function<void()> onClosed;
-
-private:
-    editors::Owned content;
-};
-} // namespace
+// A corner's plug-in in a window of its own: "X/Y Morph  A: Serum" (a PluginWindow, 0197 layer 7).
 
 void MorphProcessor::showCornerWindow (int c)
 {
@@ -497,7 +475,7 @@ void MorphProcessor::showCornerWindow (int c)
     {
         auto* editor = editors::open (*plug);
         std::weak_ptr<bool> token = alive;
-        auto w = std::make_unique<CornerWindow> ("X/Y Morph  " + String (morph::cornerName (c)) + ": " + corners[(size_t) c].name(), editor,
+        auto w = std::make_unique<PluginWindow> ("X/Y Morph  " + String (morph::cornerName (c)) + ": " + corners[(size_t) c].name(), editor,
                                                  [this, token, c] { if (! token.expired()) closeCornerWindow (c); });
         // Each corner a step further along, beside Kalibre's window.
         if (auto* top = TopLevelWindow::getActiveTopLevelWindow())
@@ -517,8 +495,8 @@ void MorphProcessor::closeCornerWindow (int c)
 {
     if (c < 0 || c >= 4 || ! windows[(size_t) c]) return;
     // Its plug-in's window goes now; the window itself a little later (0115).
-    if (auto* w = dynamic_cast<CornerWindow*> (windows[(size_t) c].get())) { w->onClosed = nullptr; w->empty(); w->setVisible (false); }
-    editors::retire (std::move (windows[(size_t) c]));
+    if (auto* w = windows[(size_t) c].get()) { w->onClosed = nullptr; w->empty(); w->setVisible (false); }
+    editors::retireOwn (std::move (windows[(size_t) c]));
     if (onWindowsChanged) onWindowsChanged();
 }
 

@@ -19,51 +19,12 @@
 #include "JsfxDevice.h"
 #include "LuaTool/LuaTool.h"
 #include "PluginClip.h"
+#include "PluginWindow.h"
 #include "PluginPictures.h"
 
 namespace kal
 {
 using namespace juce;
-
-//==============================================================================
-// A plug-in's window in a window of its own, moved out of the rack on request
-// (decision 0056). Closing it puts it back in the rack.
-class PluginWindow : public DocumentWindow
-{
-public:
-    PluginWindow (const kf::String& title, AudioProcessorEditor* editor, std::function<void()> closed)
-        : DocumentWindow (toJuce (title), theme::ground, DocumentWindow::closeButton), onClosed (std::move (closed))
-    {
-        setUsingNativeTitleBar (true);
-        setContentNonOwned (editor, true);
-        content.reset (editor);
-        setResizable (editor->isResizable(), false);
-        if (auto* k = editor->getConstrainer()) setConstrainer (k);
-        centreWithSize (getWidth(), getHeight());
-        setVisible (true);
-        toFront (true);
-    }
-    ~PluginWindow() override { empty(); }
-    // The plug-in's window closes while it's still in this one (0186); the window lets go
-    // of its size rules first (they're the plug-in window's, and a retired window was asked
-    // for them: 0115).
-    void empty() { editors::empty (*this, content); }
-    void closeButtonPressed() override { MessageManager::callAsync ([f = onClosed] { if (f) f(); }); }
-
-    // Closed: its plug-in's window goes now, then it's hidden; the window itself a little later (0115).
-    static void retire (std::unique_ptr<PluginWindow> w)
-    {
-        if (! w) return;
-        w->onClosed = nullptr;
-        w->empty();
-        w->setVisible (false);
-        editors::retire (std::move (w));
-    }
-
-private:
-    editors::Owned content;
-    std::function<void()> onClosed;
-};
 
 //==============================================================================
 // The camera button (0138): a picture of the plug-in's window for the browser.
@@ -1126,7 +1087,12 @@ void DeviceRack::float_ (Id device)
     Track* owner = nullptr;
     c.project.device (device, &owner);
     const kf::String title = kf::String (d->plugin.name) + (owner ? ui::u8 (" \xe2\x80\x94 ") + kf::String (owner->name) : kf::String());
-    windows[device] = std::make_unique<PluginWindow> (title, e, [this, device] { dock (device); });
+    // A plug-in's window in a window of its own (0056; Kalibre's own, 0197 layer 7). Closing it puts it back in the rack.
+    auto w = std::make_unique<PluginWindow> (juce::String (title.toStdString()), e, [this, device] { dock (device); });
+    w->centreWithSize (w->getWidth(), w->getHeight());
+    w->setVisible (true);
+    w->toFront (true);
+    windows[device] = std::move (w);
     windowFor[device] = inst;
     for (auto* p : panels) if (p->id == device) { p->update(); p->repaint(); }
     layoutStrip();

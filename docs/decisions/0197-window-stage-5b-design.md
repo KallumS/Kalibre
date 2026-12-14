@@ -478,3 +478,8 @@ for the music (0002). Only what makes it.
   A core and an app test. Found on the way: since layer 5 an editable label
   was a plain label to a screen reader (the layer 1 count 70, under JUCE's
   74); now a text box, pressed to type, as JUCE's (77).
+- Layer 7, the plug-ins' windows (14 December): the rack's ⧉, X/Y Morph's
+  corners and Split's parts in `kal::PluginWindow`, a window of Kalibre's
+  own holding the plug-in's window as JUCE's part; the plug-in told first,
+  still in its window, as it closes (0186), the window kept a while (0115).
+  Left: the picture taker's window (0138), which needs "always in front".

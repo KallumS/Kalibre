@@ -29,6 +29,8 @@
 #include <array>
 #include <atomic>
 
+namespace kal { class PluginWindow; }
+
 namespace kal
 {
 
@@ -84,7 +86,7 @@ public:
     void closeWindow (int part, int slot);
     void closeWindows();
     bool windowOpen (int part, int slot) const { return windows[(size_t) (part * perPart + slot)] != nullptr; }
-    juce::DocumentWindow* window (int part, int slot) { return windows[(size_t) (part * perPart + slot)].get(); }
+    PluginWindow* window (int part, int slot) { return windows[(size_t) (part * perPart + slot)].get(); }
 
     std::function<void()> onChanged;
     // Shown by the app: choose an audio effect for a part (set by the device rack).
@@ -133,7 +135,7 @@ protected:
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 
 private:
-    std::array<std::unique_ptr<juce::DocumentWindow>, maxParts * perPart> windows;
+    std::array<std::unique_ptr<PluginWindow>, maxParts * perPart> windows;   // Kalibre's own (0197 layer 7)
     juce::AudioBuffer<float> dry;   // the input held back by the split's delay, for when nothing's done
     int dryAt = 0;
     void prepareSlot (Slot&);

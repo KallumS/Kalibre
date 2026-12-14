@@ -2,6 +2,7 @@
 // (decision 0052) and the Cue track (decision 0051), played through the live
 // audio path with a stand-in sound card, and exported.
 #include "Check.h"
+#include "PluginWindow.h"
 
 #include <array>
 #include <set>
@@ -2999,7 +3000,22 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
     if (! w) return;
     CHECK (w->isVisible());
     CHECK (w->getName().contains ("A: Kalibre Synth"));
+    // A window of Kalibre's own (0197 layer 7), the plug-in's own window in it.
+    CHECK (w->ownWindow() != nullptr || SettingsWindow::juceWindows());
     CHECK (dynamic_cast<AudioProcessorEditor*> (w->getContentComponent()) != nullptr);
+    if (auto* ed = w->getContentComponent())
+    {
+        // On the screen, filling the window, at its size.
+        CHECK (ed->isShowing());
+        CHECK_EQ (ed->getScreenBounds().getTopLeft().toString(), w->getScreenBounds().getTopLeft().toString());
+        CHECK_EQ (w->getWidth(), ed->getWidth());
+        CHECK_EQ (w->getHeight(), ed->getHeight());
+        // The plug-in resizing its own window: the window follows.
+        ed->setSize (ed->getWidth() + 40, ed->getHeight() + 20);
+        MessageManager::getInstance()->runDispatchLoopUntil (50);
+        CHECK_EQ (w->getWidth(), ed->getWidth());
+        CHECK_EQ (w->getHeight(), ed->getHeight());
+    }
     CHECK (morph.corner (0).plugin->getActiveEditor() == w->getContentComponent());
     CHECK (a->getToggleState());
     // Its close button: gone, the plug-in told first.
@@ -3041,7 +3057,7 @@ TEST ("x/y morph: taken out of the song, its corners' windows close at once (011
     CHECK (morph->loadPlugin (0, synthRef(), error));
     morph->showCornerWindow (0);
     CHECK (morph->cornerWindowOpen (0));
-    Component::SafePointer<DocumentWindow> window (morph->cornerWindow (0));
+    auto* window = morph->cornerWindow (0);   // kept a while once closed (0115)
     c.apply ("Remove", [&] (Project& p) { edit::removeDevice (p, dev); });
     CHECK (engine.instance (dev) == nullptr);
     // Closed at once: nothing shown, and its plug-in's window gone (the window itself waits, 0115).
@@ -3065,23 +3081,22 @@ TEST ("windows: a plug-in's own window closed is emptied and hidden at once, and
         Id dev = 0;
         c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, synthRef(), DeviceRole::Instrument); });
         MessageManager::getInstance()->runDispatchLoopUntil (50);
-        const int before = Desktop::getInstance().getNumComponents();
+        const size_t before = editors::Retired::waiting();
         rack.float_ (dev);
-        CHECK_EQ (Desktop::getInstance().getNumComponents(), before + 1);
         auto* inst = engine.instance (dev);
         CHECK (inst != nullptr && inst->getActiveEditor() != nullptr);
-        Component::SafePointer<Component> window (Desktop::getInstance().getComponent (Desktop::getInstance().getNumComponents() - 1));
-        CHECK (dynamic_cast<DocumentWindow*> (window.getComponent()) != nullptr);
+        auto* window = rack.floatingWindow (dev);   // Kalibre's own (0197 layer 7)
+        CHECK (window != nullptr);
+        if (window == nullptr) return;
+        CHECK (window->isVisible());
         rack.dock (dev);
         // The plug-in's window has gone; the window that held it waits, hidden and empty.
-        CHECK (window != nullptr);
-        if (auto* w = dynamic_cast<DocumentWindow*> (window.getComponent()))
-        {
-            CHECK (! w->isVisible());
-            CHECK (w->getContentComponent() == nullptr);
-        }
+        CHECK (inst->getActiveEditor() == nullptr);
+        CHECK_EQ (editors::Retired::waiting(), before + 1);
+        CHECK (! window->isVisible());
+        CHECK (window->getContentComponent() == nullptr);
         MessageManager::getInstance()->runDispatchLoopUntil (900);
-        CHECK (window == nullptr);
+        CHECK_EQ (editors::Retired::waiting(), (size_t) 0);
     }
     editors::Retired::delayMs = was;
 }
@@ -3102,7 +3117,7 @@ TEST ("windows: a plug-in's own window is closed while it's still in its window,
     MessageManager::getInstance()->runDispatchLoopUntil (50);
     rack->float_ (dev);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    auto* w = dynamic_cast<DocumentWindow*> (Desktop::getInstance().getComponent (Desktop::getInstance().getNumComponents() - 1));
+    auto* w = rack->floatingWindow (dev);   // Kalibre's own (0197 layer 7)
     CHECK (w != nullptr);
     if (! w) return;
     auto* editor = w->getContentComponent();
@@ -3113,7 +3128,8 @@ TEST ("windows: a plug-in's own window is closed while it's still in its window,
     struct Watch : ComponentListener
     {
         bool gone = false, inWindow = false, showing = false;
-        void componentBeingDeleted (Component& e) override { gone = true; inWindow = e.getParentComponent() != nullptr; showing = e.isShowing(); }
+        // In its window: a JUCE child of it, or in its native view (Kalibre's own window, 0197 layer 7).
+        void componentBeingDeleted (Component& e) override { gone = true; inWindow = e.getParentComponent() != nullptr || e.isOnDesktop(); showing = e.isShowing(); }
     } watch;
     const bool wasShowing = editor->isShowing();
     editor->addComponentListener (&watch);
@@ -3128,7 +3144,7 @@ TEST ("windows: a plug-in's own window is closed while it's still in its window,
     // The same when Kalibre closes with the window open.
     rack->float_ (dev);
     MessageManager::getInstance()->runDispatchLoopUntil (50);
-    auto* w2 = dynamic_cast<DocumentWindow*> (Desktop::getInstance().getComponent (Desktop::getInstance().getNumComponents() - 1));
+    auto* w2 = rack->floatingWindow (dev);
     CHECK (w2 != nullptr && w2->getContentComponent() != nullptr);
     if (! w2 || ! w2->getContentComponent()) return;
     Watch atEnd;
@@ -3382,6 +3398,9 @@ TEST ("rack: a device put in a window of its own keeps its panel's width, so the
     button->triggerClick();
     MessageManager::getInstance()->runDispatchLoopUntil (200);
     CHECK (rack.isFloating (dev));
+    // Out in a window of Kalibre's own (0197 layer 7), the plug-in's window in it.
+    if (auto* w = rack.floatingWindow (dev)) CHECK (w->ownWindow() != nullptr || SettingsWindow::juceWindows());
+    else CHECK (false);
     auto* after = findButton ("Put its window back");
     CHECK (after != nullptr);
     if (after) CHECK_EQ (uikf::componentOf (*after)->getScreenBounds().toString(), before.toString());

@@ -153,6 +153,14 @@ Layer 2 gives the views their own kind (`kf::ui`):
   `isBeingEdited`, `onTextChange`): a track's name on a double-click. A
   screen reader hears an editable one as a text box, named by its words,
   pressed to open its box (JUCE's `editableText`; a label, else).
+- `kal::PluginWindow` (layer 7, `Source/App/PluginWindow.*`): a plug-in's
+  own window in a window of Kalibre's own (a `SettingsWindow`): the rack's
+  ⧉ (0056), an X/Y Morph corner's (0114), a Split's part's. The plug-in's
+  window is held in a `uikf::Foreign`; the window takes its size when the
+  plug-in resizes it, resizes it if it can be, no smaller than it allows;
+  closed with the plug-in told first while still in it (0186), kept hidden
+  a while before it's deleted (0115, `editors::retireOwn`). Esc is the
+  plug-in's; the close button and Command-W close it.
 - `kf::ui::Hosted` (layer 7, `Source/Framework/Ui.h`): a view the system
   draws itself, a native child placed by a window of Kalibre's own over
   where the view is: told its native parent (`WindowSystem::nativeParent`:
@@ -651,6 +659,9 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   and an app test, each failing first). Layer 5: an editable label is a text
   box to a screen reader, pressed to open its box, as JUCE's (the window's
   count back to 77 controls, JUCE's 74; a core test, failing first).
+  Then the plug-ins' own windows in windows of Kalibre's own
+  (`kal::PluginWindow`: the rack's ⧉, X/Y Morph's corners, Split's parts;
+  tests failing first, the rack's window tests moved onto it).
 - 14 December 2026: layer 7: DAW Battle Pass's window is a `SettingsWindow`,
   the script's ImGui view in it (`ToolProcessor::createView`), Esc left to
   the game (`setClosedByEscape`); an app test, failing first.

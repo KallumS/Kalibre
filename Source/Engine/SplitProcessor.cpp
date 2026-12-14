@@ -1,4 +1,5 @@
 #include "SplitProcessor.h"
+#include "PluginWindow.h"
 #include "Messages.h"
 #include "Base64.h"
 #include "OwnTypes.h"
@@ -15,30 +16,7 @@ using namespace juce;
 
 std::function<void (std::function<void (const PluginRef&)>)> SplitProcessor::choosePlugin;
 
-namespace
-{
-// A part's plug-in in a window of its own: "Multiband  Low: Pro-C 2".
-class PartWindow : public DocumentWindow
-{
-public:
-    PartWindow (const String& title, AudioProcessorEditor* editor, std::function<void()> closed)
-        : DocumentWindow (title, theme::ground, DocumentWindow::closeButton), onClosed (std::move (closed))
-    {
-        setUsingNativeTitleBar (true);
-        setContentNonOwned (editor, true);
-        content.reset (editor);
-        setResizable (editor->isResizable(), false);
-        if (auto* k = editor->getConstrainer()) setConstrainer (k);
-    }
-    ~PartWindow() override { empty(); }
-    void empty() { editors::empty (*this, content); }   // the plug-in told first, in its window (0056, 0186)
-    void closeButtonPressed() override { kf::messages::post ([f = onClosed] { if (f) f(); }); }
-    std::function<void()> onClosed;
-
-private:
-    editors::Owned content;
-};
-} // namespace
+// A part's plug-in in a window of its own: "Multiband  Low: Pro-C 2" (a PluginWindow, 0197 layer 7).
 
 SplitProcessor::SplitProcessor (PluginManager& pm, const String& name, const String& id)
     : AudioPluginInstance (BusesProperties().withInput ("Input", AudioChannelSet::stereo(), true)
@@ -167,7 +145,7 @@ void SplitProcessor::showWindow (int p, int i)
     if (! w)
     {
         std::weak_ptr<bool> token = alive;
-        auto made = std::make_unique<PartWindow> (deviceName + "  " + partName (p) + ": " + String (partsArray[(size_t) p].slots[(size_t) i].ref.name),
+        auto made = std::make_unique<PluginWindow> (deviceName + "  " + partName (p) + ": " + String (partsArray[(size_t) p].slots[(size_t) i].ref.name),
                                                   editors::open (*plug), [this, token, p, i] { if (! token.expired()) closeWindow (p, i); });
         if (auto* top = TopLevelWindow::getActiveTopLevelWindow())
             made->setTopLeftPosition (top->getScreenBounds().getCentre() + Point<int> (40 * (p * perPart + i) - made->getWidth() / 2, 30 * p - made->getHeight() / 2));
@@ -185,8 +163,8 @@ void SplitProcessor::closeWindow (int p, int i)
     auto& w = windows[(size_t) (p * perPart + i)];
     if (! w) return;
     // Its plug-in's window goes now; the window itself a little later (0115).
-    if (auto* pw = dynamic_cast<PartWindow*> (w.get())) { pw->onClosed = nullptr; pw->empty(); pw->setVisible (false); }
-    editors::retire (std::move (w));
+    if (auto* pw = w.get()) { pw->onClosed = nullptr; pw->empty(); pw->setVisible (false); }
+    editors::retireOwn (std::move (w));
     changed();
 }
 
