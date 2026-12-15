@@ -1,6 +1,6 @@
 # Chat history, 15 December 2026 (part 2)
 
-Build 890 (GitHub short of Macs; the app built on the Mac too), the UAT prompt, the musician choosing to finish layer 6 first, and the app's and tools' text and files begun. The first part is in `2026-12-14-juce-gone-chat-history.md`.
+Build 890 (GitHub short of Macs; the app built on the Mac too), the UAT prompt, the musician choosing to finish layer 6 first, the app's and tools' text and files begun, and Build 890's empty Mac menu bar fixed. The first part is in `2026-12-14-juce-gone-chat-history.md`.
 Kept so the reasons and the route aren't lost when the session's context is
 compacted. Your messages and Claude's replies are in full; each tool call (a
 command, a file written, a search) is listed in one line by what it did,
@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-7 messages from you, 18 replies, 70 tool calls.
+12 messages from you, 33 replies, 140 tool calls.
 
 ## Claude (2026-12-15 18:28)
 
@@ -293,3 +293,258 @@ Everything builds now, and the 465 core tests pass. Before I commit, I'll run on
 - *Bash*: Check the save tests' names against the forbidden list, then run them
 - *Bash*: Write the part-way state into the record, 0199, CLAUDE.md and CHANGES
 - *Bash*: Refresh the chat backup, commit with [skip ci] and push
+- *mcp__ccd_turn__wrap_up*: The chat is backed up in two parts, and the session record, 0199, CLAUDE.md and CHANGES are up to date. The app's part-way move builds an...
+
+## Claude (2026-12-15 22:34)
+
+The chat is backed up and the docs are up to date. You're safe to clear.
+
+- **The chat:** saved in two parts, in `docs/sessions/2026-12-14-juce-gone-chat-history.md` (14–15 December) and `-part-2.md` (from this evening on). Your email address isn't in either.
+- **The docs:**
+  - **The session record:** notes on Build 890 and the Mac build.
+  - **Its "Left, in order" list:** now current.
+  - **Decision 0199, CLAUDE.md and CHANGES:** updated to match.
+- **The helper's work:** it stopped when the old session ended, but most of it was done. The app's JUCE text and file uses are down from 1,325 to 409, and the tools' from 179 to 84. It had left three files half done, which I finished.
+- **Checked so far:** everything builds, the 465 core tests pass, and the 28 save tests pass.
+- **Not checked yet:** the other tests, both ways; Windows' and Linux's compiles; and the pictures against before. The record says to do those first.
+- **Saved to GitHub:** committed and pushed to the branch, marked `[skip ci]` so no CI run starts.
+
+When you start the new session, tell it to read CLAUDE.md and the session record's "Left, in order" list. It will pick up from those checks, finish layer 6, run its CI, and then stop for your UAT.
+
+## You (2026-12-15 22:38)
+
+Write me a prompt to continue in a new session again
+
+## Claude (2026-12-15 22:38)
+
+Copy this into the new session:
+
+```
+Carry on with Kalibre's stage 6 ("JUCE gone", decision 0199): finish layer 6, run its CI, then stop for my UAT.
+
+Where things are:
+- The code: "/Users/kal/Documents/Kalibre Share/Kalibre-git", branch claude/framework-stage-1-layer-7, pull request KallumS/Kalibre#65 (never push to main). Read CLAUDE.md first, then docs/decisions/0199-juce-gone-stage-6-design.md (the "Layer 6 planned" list and its Progress), docs/sessions/2026-12-14-juce-gone.md (its last notes and "Left, in order"), docs/framework/README.md, text.md and files.md. The last chat is backed up in docs/sessions/2026-12-14-juce-gone-chat-history.md and -part-2.md if you need a reason or detail.
+- Where it was left (commit 5a260b6): layer 6, piece 7, the app's and tools' text and files moving from JUCE's String, StringArray and File onto kf's. A helper got Source/App from 1,325 JUCE uses to 409 and tools/ from 179 to 84 (python3 tools/juce_uses.py), then stopped when the session ended. It builds, the core's 465 tests pass and "save" passes (28). Nothing else has been checked yet.
+- See how the engine's share was done (commit 7110f07) and work the same way.
+
+What to do, in order:
+1. Check the part-way work. Run the touched tests both ways, with safe-run.sh and safe-run-juce.sh (below), broadly: "stage 6 (0199", "engine: ", "save", "export: ", "projects: ", "rack: ", "keys: ", "piano roll: ", "arrange: ", "agents: ", "browser: ", "patches: ", "articulation", "presets", "neutral", "random: ", "mixer: ", "import", "MCP", "workspace", "themes", "undo", "Battle Pass", and the groups for each changed file. Before any filter, list the test names it matches and check them against my forbidden list. Also run the Windows and Linux stand-in compile checks and compare the failures with HEAD~1. If the scratch checkers are gone, say so; they lived in /private/tmp/claude-501/s/165740110631/scratchpad/l6net/check.py and l5/plat/check.py. Then render KalibreRender into a scratch folder and compare its pictures with a render from before the change. Read the whole diff of git show 5a260b6 for anything that changes what's shown, written to files, sorted or numbered.
+2. Move what's left in Source/App and tools/ (the "to move" column), leaving only uses at the edge with JUCE classes still there. Anything kf lacks: add it with JUCE's exact behaviour, proved against JUCE's on random input in Tests/App/TestOwnTextFiles.cpp, each test seen failing first. Behaviour must not change: number formatting, case-insensitive compares, paths on each system, dates, sort orders, UTF-8, and project and settings files byte for byte. Where unsure, leave it at JUCE and list it. The tests themselves stay on JUCE until layer 7.
+3. Docs: docs/framework/text.md and files.md (parity rows, history), CHANGES.md under the day's heading (the 15 December line says "part way"; replace it), 0199's Progress, the session record's notes (before "## Left, in order") and its list, and CLAUDE.md's "Where it was left".
+4. Layer 6's CI run: the layer's last push leaves out [skip ci]. Read every job on all three systems and fix what fails. If GitHub has no Mac machine free ("not acquired by Runner"), rerun the failed jobs. That happened twice for Build 890 and the third try worked. Once all three are green, tell me in plain words and give me the build number and where the Mac app is.
+5. Then STOP. The full UAT is mine, and I'll start it in another session. Don't start layer 7 or the UAT. When you stop, write me a prompt for the UAT session, based on the one in part 2 of the chat backup, with the new build number.
+
+How to run things:
+- Build: cmake --build build (Debug Ninja) and cmake --build build-core && ./build-core/KalibreTests (465 must pass). Never build while tests run; never two test runs at once. Leave build-release alone (my Mac's own Release build).
+- App tests only through zsh /private/tmp/claude-501/s/618955049313/scratchpad/safe-run.sh "<filter>" (Kalibre's way) and safe-run-juce.sh (JUCE's way). If those are gone, write the same: KALIBRE_FOLDERS set to a fresh scratch folder, one filter, printing only "N tests passed", FAIL lines or the failure count.
+- Known failures on this Mac only: "browser: the patches found are kept…" (the Anvil one), "own hosting, VST3: apart, its own window is shown by its helper…" now and then, and "stage 6 (0199, layer 2): a combo box's list…" only with KALIBRE_DRAWN_MENUS=on. With the Mac busy, now and then, "a timer's first call comes after its interval" and "the Video tab's film…". Run one of those alone again before deciding.
+- GitHub: pushes and API calls need the sandbox off. Mid-way commits end their first line with [skip ci].
+
+My rules (they still apply):
+* Never run KalibreAppTests unfiltered; set KALIBRE_FOLDERS to a scratch folder on every run; the binary takes one case-sensitive filter.
+* Never run anything matching (ignoring case) "scan opens", "every list to choose", "turned off by hand", "random settings", "input", "audio device" or "interface".
+* Never run the whole "plug-ins" group or "plug-in manager".
+* Don't use these filters as written: "keys" (use "keys: "), "rack" (use "rack: "), "meters", "sounds", "library", "sync", "split", "layer 6" (use "stage 6 (0199, layer 6)"), "settings", "multi-core: ", "recording".
+* Don't change a test to make Kalibre pass it. A test may only change for an API move, to wait for slow CI, or to correct a test that's brand new.
+* Every fix starts with a test that fails first.
+* Wrap brace lists inside CHECK in parentheses.
+* The Mac's sed is BSD sed; zsh doesn't split words; quote paths (they have spaces).
+* Kalibre's own files go through kf::folders.
+* Don't crash or stop the Kalibre I have open. Stop only programs you started.
+* Ask before cancelling CI runs. Ask before downloading anything.
+* Commits end with "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>".
+* Explain things to me in plain words. I'm a musician, not a developer.
+```
+
+Three things to know:
+- **The pull request for the Transient Shuffler fix** in its own repo, KallumS/Transient-Shuffler#4, is still waiting for you to merge it. Once it's merged, the new session can add its version to that repo's list of versions if you ask.
+- **The helper scripts.** The prompt tells the new session where my test scripts are, and what to do if they're gone. They're in temporary folders, so they're lost if your Mac restarts.
+- **Before you start the UAT:** the Mac app I built for you earlier, in `build-release`, is from before the change in progress. Use the app from layer 6's CI run instead.
+
+## You (2026-12-15 22:42)
+
+I'm in the new Kalibre version and I notice there are no options in the header (File, Track, View, et cetera)
+
+## Claude (2026-12-15 22:42)
+
+- *Bash*: Read how the main window sets up its menu bar
+- *mcp__ccd_turn__update_plan*: Finding out why the menus are missing.
+- *Bash*: Find the Mac menu bar's code
+- *Bash*: Read the Mac menu bar's setup
+- *Bash*: Find everything that sets or clears the Mac menu bar
+- *Bash*: Find everything that sets or clears the Mac menu bar
+- *Bash*: Read the app's start-up around the menu bar
+- *Bash*: Test whether macOS shows empty menus in the menu bar
+- *Read*: /private/tmp/claude-501/s/634972268814/scratchpad/menutest/bar-0.png
+- *Read*: /private/tmp/claude-501/s/634972268814/scratchpad/menutest/bar-1.png
+- *Bash*: Find where JUCE itself replaces the Mac menu bar
+- *Bash*: Read JUCE's menu bar holder
+- *Bash*: Read JUCE's rebuild and setMacMainMenu
+- *Bash*: Run the menu test as a proper app so it comes to the front
+
+## Claude (2026-12-15 22:44)
+
+Still checking: my little test app didn't save its picture. I'll fix the test and run it again.
+
+- *Bash*: Run the menu test again with a fixed picture path
+- *Bash*: Bring the test app forward and photograph the menu bar from outside
+- *Read*: /private/tmp/claude-501/s/634972268814/scratchpad/menutest/bar-0.png
+- *Read*: /private/tmp/claude-501/s/634972268814/scratchpad/menutest/bar-1.png
+
+## Claude (2026-12-15 22:44)
+
+Wrong guess: macOS does show empty menus, so that isn't the cause. I'll check which Kalibre you have open and look at your screen.
+
+- *Bash*: See which Kalibre is running
+- *Bash*: Check the open Kalibre's build and switches
+- *Bash*: Bring your Kalibre forward a moment and photograph the menu bar
+- *Read*: /private/tmp/claude-501/s/634972268814/scratchpad/menutest/kalibre-bar.png
+
+## Claude (2026-12-15 22:44)
+
+Confirmed: your Kalibre's menu bar shows only "Kalibre", with File, Edit, Track and the rest missing. Now I'll find what wipes them.
+
+- *Bash*: See when JUCE builds its own menu bar
+- *Bash*: Check JUCE calls Kalibre's start-up before building its menu bar
+- *Bash*: Look for tests that start the real app, and the menu bar test
+- *Bash*: Read the menu bar test's start and the files' includes
+
+## Claude (2026-12-15 22:45)
+
+Now the test that should fail before the fix:
+
+- *Bash*: Add the test and see it fail before the fix
+
+## Claude (2026-12-15 22:45)
+
+It fails the same way as your Kalibre. Now the fix:
+
+- *Bash*: Make JUCE's menu bar first so Kalibre's is put up after it; run both menu bar tests both ways
+
+## Claude (2026-12-15 22:46)
+
+Both menu tests fail now, including the old one, so something else is going on. I'll look at the details.
+
+- *Bash*: Run the old menu bar test alone to read its failures
+
+## Claude (2026-12-15 22:46)
+
+The old menu test also fails without my change, so the half-finished move must have broken something here. I'll compare with Build 890's code.
+
+- *Bash*: See what the move changed in the Mac menu code
+- *Bash*: Check the menu groups' test names against the forbidden list
+- *Bash*: Run both menu groups Kalibre's way
+- *Bash*: Run the new test without and with the fix, then both menu groups both ways
+
+## Claude (2026-12-15 22:47)
+
+Still failing with the fix, so I'll print what the test actually sees.
+
+- *Bash*: Print what the menu bar holds in the new test
+- *Bash*: See how the tests set up the Mac's app
+- *Bash*: Let the Mac's app run a moment first, then look again
+- *Bash*: Read the test runner's start-up
+- *Bash*: Print the Mac menu bar's state while the test runs (temporary)
+- *Bash*: Print the Mac menu bar's state while the test runs (temporary)
+- *Bash*: Check the new test fails without the fix and passes with it; run the menu groups both ways
+- *Bash*: Rename the test into its group and build
+- *Bash*: Start a separate Debug Kalibre with scratch folders, photograph its menu bar, then stop it
+- *Bash*: Read why the Debug Kalibre stopped
+- *Bash*: Write the docs, commit with [skip ci] and push
+- *mcp__ccd_turn__update_plan*: 
+- *mcp__ccd_turn__wrap_up*: Found and fixed the missing menus. JUCE's start-up replaced Kalibre's menu bar with one holding only the Kalibre menu. The fix and its te...
+
+## Claude (2026-12-15 22:50)
+
+I found and fixed the missing menus. You were right: I brought your Kalibre to the front for a moment and photographed its menu bar, and it showed only "Kalibre".
+
+**What happened:** since 14 December, the Mac's menu bar is Kalibre's own instead of JUCE's. Kalibre puts its menus up as it starts. JUCE then finishes its own start-up a moment later and puts up a menu bar of its own that has only the Kalibre menu, and that swap wiped out File, Edit, Track and the rest. The tests never start Kalibre the way the real app does, so none of them caught it.
+
+**The fix:** Kalibre now lets JUCE make its menu bar first and puts its own up after, so nothing replaces it. A new test copies the real start-up order. It failed without the fix, and it passes with it both ways, as do the older menu tests. The fix is pushed to the branch with `[skip ci]`.
+
+**Not checked yet in the real app:** I tried to start a separate copy of Kalibre, but only one Kalibre can run at a time, and yours is open.
+
+**Until a build has the fix**, you can get the menus back with JUCE's menu bar:
+1. Quit Kalibre.
+2. Run this in Terminal:
+   ```bash
+   launchctl setenv KALIBRE_JUCE_MENUS on
+   ```
+3. Open Kalibre again.
+
+The setting lasts until your Mac restarts.
+
+**Two side effects of my checks:**
+- System Settings may have opened when my small test app asked about accessibility. You can just close it.
+- A tiny test app named "T0" or "T1" may have flashed up for a second.
+
+## You (2026-12-15 22:50)
+
+Yes, I've quit it
+
+## Claude (2026-12-15 22:50)
+
+- *Bash*: Start the fixed Debug Kalibre with scratch folders, photograph its menu bar, then stop it
+- *mcp__ccd_turn__update_plan*: Checking the fix in the real app.
+- *Read*: /private/tmp/claude-501/s/634972268814/scratchpad/menutest/debug-bar.png
+- *mcp__ccd_turn__update_plan*: 
+- *mcp__ccd_turn__wrap_up*: Checked in the real app: with the fix, the Mac's menu bar shows File, Edit, Track, Transport, Automation, View, Scripts and Help again. I...
+
+## Claude (2026-12-15 22:50)
+
+The fix works. I started a fixed copy of Kalibre on its own (using scratch folders, so your files weren't touched) and photographed its menu bar: **Kalibre, File, Edit, Track, Transport, Automation, View, Scripts, Help**, all there. I've stopped that copy, so you can open your Kalibre again. I didn't click into the menus here, but the test checks that each one fills with its items when it opens.
+
+The fix is only on the branch so far. Your Build 890 doesn't have it, and it won't be in a CI build until layer 6 is finished. Until then you have two options:
+- **The setting:** run `launchctl setenv KALIBRE_JUCE_MENUS on` in Terminal, then open Kalibre. You get JUCE's menu bar back, with the same menus. It lasts until your Mac restarts.
+- **A fixed app:** I build you Build 890's code plus just this fix, in its own folder. That keeps the half-finished layer 6 work out of it. It takes about 20 to 30 minutes and roughly 2 GB of your 14 GB free.
+
+## You (2026-12-15 22:50)
+
+Build me a fixed app
+
+## Claude (2026-12-15 22:51)
+
+- *Bash*: See which libraries the build downloads and what's already here
+- *mcp__ccd_turn__update_plan*: Building Build 890's code plus the menu fix, in its own folder.
+- *Bash*: See how the Release build found its libraries
+- *Bash*: Make a copy of Build 890's code and add only the menu fix
+- *Bash*: Build the fixed app in Release
+- *mcp__ccd_turn__update_plan*: True
+
+## Claude (2026-12-15 22:51)
+
+The fixed app is building now. It's Build 890's code plus only the menu fix, in its own folder, `Kalibre Share/Kalibre-890-menus`. It reuses the libraries already on your Mac, so nothing is downloaded. It should take about 20 minutes; then I'll sign it, check its menu bar, and tell you where it is.
+
+- *Bash*: Read the build result
+- *Bash*: Add the scripts, sign the app, and check whether your Kalibre is open
+
+## Claude (2026-12-15 23:06)
+
+Your Kalibre is still closed, so I can check the new app's menu bar now. I'll use scratch folders and stop it afterwards.
+
+- *Bash*: Start the fixed app with scratch folders, photograph its menu bar, then stop it
+- *mcp__ccd_turn__update_plan*: True
+- *Bash*: Read the fixed app's log
+- *Read*: /private/tmp/claude-501/s/634972268814/scratchpad/menutest/fixed-bar.png
+- *ToolSearch*: select:mcp__ccd_host__reveal_path
+- *mcp__ccd_host__reveal_path*: /Users/kal/Documents/Kalibre Share/Kalibre-890-menus/build-release/Kalibre_artefacts/Release/Kalibre.app
+- *mcp__ccd_turn__wrap_up*: A fixed app is ready: Build 890's code plus only the menu fix, signed, with its menu bar checked. It's selected in the Finder in Kalibre-...
+
+## Claude (2026-12-15 23:06)
+
+Your fixed Kalibre is ready, and it's selected in the Finder. I started it with scratch folders and photographed its menu bar: **File, Edit, Track, Transport, Automation, View, Scripts and Help** are all there. Then I stopped it.
+
+- **Where it is:** `Kalibre Share/Kalibre-890-menus/build-release/Kalibre_artefacts/Release/Kalibre.app`, 36 MB. Your free space is still about 14 GB.
+- **What's in it:** exactly Build 890's code plus the menu fix. None of the half-finished layer 6 work is in it.
+- **To use it:** drag it into Applications to replace the Kalibre there, or just double-click it where it is. Your Mac will ask about it the first time, so right-click it and choose Open. It says **Build 0**, the name for anything built on your Mac. It uses your usual settings, songs and plug-in list.
+- **Later:** layer 6's CI build will have the fix too. The `Kalibre-890-menus` folder holds only this app and its build files, so I can delete it once you're on that build.
+
+## You (2026-12-15 23:07)
+
+Thanks, make sure the repo is up to date as I'm about the delete this session. Please update the prompt for me
+
+## Claude (2026-12-15 23:07)
+
+- *Bash*: Check the main checkout is committed and pushed
+- *mcp__ccd_turn__update_plan*: Bringing the repo fully up to date, then the new prompt.
+- *Bash*: Note the fixed app, refresh the chat backup, commit and push

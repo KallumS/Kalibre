@@ -108,7 +108,9 @@ for it (the musician will wait for layer 6 to be finished, 15 December).
 Build 890 passed on all three. Piece 7's app and tools are part way (the
 app's JUCE text and files 1,325 to 409 uses, the tools' 179 to 84): it
 builds, not every test is run yet; the session record's "Left, in order"
-says what's next. This chat is backed up in
+says what's next. Build 890's Mac menu bar held only the Kalibre menu
+(fixed, ee5b3ca; a fixed app of 890's code is in `../Kalibre-890-menus`).
+This chat is backed up in
 `docs/sessions/2026-12-14-juce-gone-chat-history.md` and `-part-2.md`.
 
 ## Working in it
