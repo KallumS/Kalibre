@@ -5,6 +5,7 @@
 
 #include <fstream>
 #include "AudioFiles.h"
+#include "OwnTypes.h"
 #include "AudioTools.h"
 #include "Loudness.h"
 
@@ -59,7 +60,7 @@ LibraryScanner::~LibraryScanner()
 
 String LibraryScanner::wildcard()
 {
-    return audiofile::wildcardForAll() + ";*.mid;*.midi";
+    return toJuce (audiofile::wildcardForAll() + ";*.mid;*.midi");
 }
 
 void LibraryScanner::scan (const std::vector<std::string>& toScan)

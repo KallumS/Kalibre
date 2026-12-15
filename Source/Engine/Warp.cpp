@@ -48,7 +48,7 @@ size_t AudioCache::bytesHeld() const
     return total;
 }
 
-bool AudioCache::describe (const File& f, double& seconds, double& sampleRate, int& channels)
+bool AudioCache::describe (const kf::File& f, double& seconds, double& sampleRate, int& channels)
 {
     auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0) return false;
@@ -58,7 +58,7 @@ bool AudioCache::describe (const File& f, double& seconds, double& sampleRate, i
     return true;
 }
 
-std::shared_ptr<const CachedAudio> AudioCache::load (const File& f)
+std::shared_ptr<const CachedAudio> AudioCache::load (const kf::File& f)
 {
     auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0) return nullptr;
@@ -85,9 +85,9 @@ std::shared_ptr<const CachedAudio> AudioCache::load (const File& f)
     return out;
 }
 
-std::shared_ptr<const CachedAudio> AudioCache::file (const File& f)
+std::shared_ptr<const CachedAudio> AudioCache::file (const kf::File& f)
 {
-    const auto key = "file:" + f.getFullPathName() + "@" + String (rate);
+    const auto key = "file:" + f.getFullPathName() + "@" + kf::String (rate);
     {
         const kf::ScopedLock sl (lock);
         asked.insert (key);
@@ -279,19 +279,19 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
     return out;
 }
 
-std::shared_ptr<const CachedAudio> AudioCache::forClip (const Clip& clip, const TempoMap& tempo, const File& folder)
+std::shared_ptr<const CachedAudio> AudioCache::forClip (const Clip& clip, const TempoMap& tempo, const kf::File& folder)
 {
     const auto& a = clip.audio;
-    File f = File::isAbsolutePath (a.renderedFile.empty() ? a.file : a.renderedFile)
-                 ? File (a.renderedFile.empty() ? a.file : a.renderedFile)
+    kf::File f = kf::File::isAbsolutePath (a.renderedFile.empty() ? a.file : a.renderedFile)
+                 ? kf::File (a.renderedFile.empty() ? a.file : a.renderedFile)
                  : folder.getChildFile (a.renderedFile.empty() ? a.file : a.renderedFile);
     const bool warped = a.warp != WarpMode::Off || a.reversed || std::abs (a.transpose) > 1e-6;
 
-    String key = "file:" + f.getFullPathName() + "@" + String (rate);
+    kf::String key = "file:" + f.getFullPathName() + "@" + kf::String (rate);
     if (warped)
     {
         // Everything the render depends on.
-        String k;
+        kf::String k;
         k << "warp:" << f.getFullPathName() << "@" << rate << ":" << (int) a.warp << ":" << a.sourceStart << ":"
           << a.sourceBpm << ":" << a.transpose << ":" << (int) a.reversed << ":" << clip.start << ":" << clip.offset
           << ":" << clip.length << ":" << clip.loopLength;
@@ -302,7 +302,7 @@ std::shared_ptr<const CachedAudio> AudioCache::forClip (const Clip& clip, const 
     {
         const kf::ScopedLock sl (lock);
         asked.insert (key);
-        asked.insert ("file:" + f.getFullPathName() + "@" + String (rate));   // what it's made from, drawn in the arrangement
+        asked.insert ("file:" + f.getFullPathName() + "@" + kf::String (rate));   // what it's made from, drawn in the arrangement
         if (auto it = ready.find (key); it != ready.end()) return it->second;
         if (working[key]) return nullptr;
         working[key] = true;

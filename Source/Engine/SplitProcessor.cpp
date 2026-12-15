@@ -21,7 +21,7 @@ std::function<void (std::function<void (const PluginRef&)>)> SplitProcessor::cho
 
 // A part's plug-in in a window of its own: "Multiband  Low: Pro-C 2" (a PluginWindow, 0197 layer 7).
 
-SplitProcessor::SplitProcessor (PluginManager& pm, const String& name, const String& id)
+SplitProcessor::SplitProcessor (PluginManager& pm, const kf::String& name, const kf::String& id)
     : plugins (pm), deviceName (name), identifier (id)
 {
 }
@@ -35,7 +35,7 @@ SplitProcessor::~SplitProcessor()
             if (s.plugin) editors::close (s.plugin->getActiveEditor());
 }
 
-void SplitProcessor::addPartParameters (int index, const String& id, const String& name)
+void SplitProcessor::addPartParameters (int index, const kf::String& id, const kf::String& name)
 {
     auto& p = partsArray[(size_t) index];
     kf::audio::ParameterAttributes db;
@@ -95,7 +95,7 @@ void SplitProcessor::updateLatency()
     if (total != getLatencySamples()) setLatencySamples (total);
 }
 
-bool SplitProcessor::loadPlugin (int p, int i, const PluginRef& ref, String& error)
+bool SplitProcessor::loadPlugin (int p, int i, const PluginRef& ref, kf::String& error)
 {
     if (p < 0 || p >= maxParts || i < 0 || i >= perPart) return false;
     auto instance = plugins.create (ref, rate, block, error);
@@ -145,7 +145,7 @@ void SplitProcessor::showWindow (int p, int i)
     if (! w)
     {
         std::weak_ptr<bool> token = alive;
-        auto made = std::make_unique<PluginWindow> (deviceName + "  " + partName (p) + ": " + String (partsArray[(size_t) p].slots[(size_t) i].ref.name),
+        auto made = std::make_unique<PluginWindow> (toJuce (deviceName + "  " + partName (p) + ": " + kf::String (partsArray[(size_t) p].slots[(size_t) i].ref.name)),
                                                   editors::open (*plug), [this, token, p, i] { if (! token.expired()) closeWindow (p, i); });
         if (auto* top = TopLevelWindow::getActiveTopLevelWindow())
             made->setTopLeftPosition (top->getScreenBounds().getCentre() + Point<int> (40 * (p * perPart + i) - made->getWidth() / 2, 30 * p - made->getHeight() / 2));
@@ -348,7 +348,7 @@ void SplitProcessor::setState (const std::uint8_t* data, std::size_t size)
         r.identifier = e->getStringAttribute ("identifier").toStdString();
         r.name = e->getStringAttribute ("name").toStdString();
         r.uid = e->getIntAttribute ("uid");
-        String error;
+        kf::String error;
         if (loadPlugin (b, i, r, error))
         {
             std::string state;
@@ -383,7 +383,7 @@ public:
         attachments.add (new uikf::ButtonAttachment (*held.heldOf (*part.solo), solo));
         gain.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
         gain.setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
-        gain.setTitle (proc.partName (b) + " Volume");
+        gain.setTitle (toJuce (proc.partName (b) + " Volume"));
         gain.setDoubleClickReturnValue (true, 0.0);
         gainAttachment = std::make_unique<uikf::SliderAttachment> (*held.heldOf (*part.gainDb), gain);
         gain.onValueChange = [this] { gain.setTooltip ("Volume: " + String (proc.part (b).gainDb->get(), 1) + " dB. Double-click for 0 dB."); };
@@ -395,7 +395,7 @@ public:
             const bool filled = part.slots[(size_t) i].used();
             auto* button = slots.add (new theme::HouseButton (filled ? String (part.slots[(size_t) i].ref.name) : ui::u8 ("Add Plug-in\xe2\x80\xa6"),
                                                               filled ? "Click to open its window; right-click to replace or remove it."
-                                                                     : "Put an audio effect on " + proc.partName (b) + "."));
+                                                                     : toJuce ("Put an audio effect on " + proc.partName (b) + ".")));
             button->setToggleState (filled && proc.windowOpen (b, i), dontSendNotification);
             button->onClick = [this, i, filled]
             {
@@ -414,7 +414,7 @@ public:
         const int part = b;
         SplitProcessor::choosePlugin ([&p, part, i] (const PluginRef& r)
         {
-            String error;
+            kf::String error;
             if (p.loadPlugin (part, i, r, error)) p.showWindow (part, i);   // added: its window opens
         });
     }

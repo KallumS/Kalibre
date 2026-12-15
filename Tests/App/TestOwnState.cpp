@@ -181,7 +181,7 @@ TEST ("state (0194, layer 6): the built-in instruments, Hardware Insert, Contain
             if (dev == nullptr) continue;
             moveSettings (*dev, rng);
             // A plug-in inside, with its own settings moved, where the device takes one.
-            String error;
+            kf::String error;
             auto inside = synthRef();
             bool loaded = false;
             if (auto* c = kfOf<ContainerProcessor> (dev.get())) loaded = c->loadPlugin (1, inside, error);

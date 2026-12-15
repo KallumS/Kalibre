@@ -54,23 +54,23 @@ public:
     const launcher::Grid& grid() const { return current; }
     // The grid as given: sounds that changed are read, the rest kept. A clip whose
     // file can't be read stays, silent; `problems` says why.
-    void setGrid (launcher::Grid, juce::StringArray* problems = nullptr);
+    void setGrid (launcher::Grid, std::vector<kf::String>* problems = nullptr);
     bool loaded (int column, int row) const;          // its sound is in memory
     // A sound file into a slot, its length in beats from its tempo or the song's. One undo step.
-    void dropFile (int column, int row, const juce::String& path);
+    void dropFile (int column, int row, const kf::String& path);
     // Where the song is now, for the window: playing, and the quarter note.
     bool songPlaying() const { return playingNow.load(); }
     double songPpq() const { return ppqNow.load(); }
     std::function<void()> onGridChanged;              // its window's
 
     // Set by the app. An edit as one undo step; without it, done at once.
-    static std::function<void (ClipLauncherProcessor&, const juce::String& label, std::function<void()> change)> edit;
+    static std::function<void (ClipLauncherProcessor&, const kf::String& label, std::function<void()> change)> edit;
     // A clip from the arrangement dropped on a slot: rendered to audio and put there.
     static std::function<void (ClipLauncherProcessor&, Id clip, int column, int row)> dropClip;
     // The song's tempo where the cursor is (a dropped sample with no tempo of its own takes it).
     static std::function<double()> songBpm;
-    static std::function<void (const juce::String&, bool warning)> say;
-    void perform (const juce::String& label, std::function<void()> change);
+    static std::function<void (const kf::String&, bool warning)> say;
+    void perform (const kf::String& label, std::function<void()> change);
 
     //==========================================================================
     kf::String getName() const override { return "Clip Launcher"; }
@@ -86,7 +86,7 @@ public:
     void setState (const std::uint8_t*, std::size_t) override;
 
     // A sound file read whole, at `rate`, stereo; at most `maxSeconds` long.
-    static std::shared_ptr<const juce::AudioBuffer<float>> readSound (const juce::String& path, double rate, juce::String& error,
+    static std::shared_ptr<const juce::AudioBuffer<float>> readSound (const kf::String& path, double rate, kf::String& error,
                                                                       double* sourceSeconds = nullptr, double maxSeconds = 180.0);
 
 private:

@@ -173,7 +173,7 @@ TEST ("versions: each plays its own plug-ins; the others are unloaded, and come 
     // Each version is heard through its own plug-in.
     Engine::RenderOptions o;
     o.start = 0; o.end = 1.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
-    String error;
+    kf::String error;
     const auto out2 = folder().getChildFile ("v2.wav");
     CHECK (engine.render (p, folder(), out2, o, {}, error));
     edit::selectVersion (p, t, 0);
@@ -210,7 +210,7 @@ TEST ("cue: its plug-ins, pan and mono are heard live, and left out of an export
 
     Engine::RenderOptions o;
     o.start = 0; o.end = 0.5; o.tail = 0; o.dither = false; o.bitDepth = 32;
-    String error;
+    kf::String error;
     const auto out = folder().getChildFile ("cue-export.wav");
     CHECK (engine.render (p, folder(), out, o, {}, error));
     const auto exported = read (out);
@@ -825,7 +825,7 @@ TEST ("match loudness: a plug-in that turns the sound down 10 dB is brought back
 
     Engine::RenderOptions o;
     o.start = 0; o.end = 8.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
-    String error;
+    kf::String error;
     auto rmsOfLast = [] (const AudioBuffer<float>& b, double seconds)
     {
         const int n = (int) (seconds * 48000), from = b.getNumSamples() - n;
@@ -2970,7 +2970,7 @@ TEST ("x/y morph: a corner's plug-in opens in a window of its own, from its lett
     auto& morph = *kfOf<MorphProcessor> (&held);
     held.setPlayConfigDetails (2, 2, 48000, 512);
     held.prepareToPlay (48000, 512);
-    String error;
+    kf::String error;
     // Loaded with a song: no window by itself.
     CHECK (morph.loadPlugin (0, synthRef(), error));
     CHECK (! morph.cornerWindowOpen (0));
@@ -3056,7 +3056,7 @@ TEST ("x/y morph: taken out of the song, its corners' windows close at once (011
     auto* morph = kfOf<MorphProcessor> (engine.instance (dev));
     CHECK (morph != nullptr);
     if (! morph) return;
-    String error;
+    kf::String error;
     CHECK (morph->loadPlugin (0, synthRef(), error));
     morph->showCornerWindow (0);
     CHECK (morph->cornerWindowOpen (0));
@@ -3297,7 +3297,7 @@ TEST ("sampler: a click on the waveform plays the sample from there; a second cl
     auto& s = *kfOf<KalibreSampler> (&held);
     held.setPlayConfigDetails (0, 2, 48000, 480);
     held.prepareToPlay (48000, 480);
-    String error;
+    kf::String error;
     CHECK (s.load (clickFile (1.0), error));   // a click one second in, in two seconds
     // Clicked at a quarter (half a second in): the click is heard half a second later.
     s.audition (0.25f);

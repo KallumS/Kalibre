@@ -139,3 +139,4 @@ work is the disk's, not the type's.
 
 - 12 December 2026: built and proved against JUCE's `File` (0194, layer 3).
 - 12 December 2026, Build 0 (local): takes JUCE's File where kf's is asked for (layer 6).
+- 15 December 2026: the engine's files are kf::File (recordings, renders, samples, JSFX, CLAP and VST3 bundles, a helper's crash report), with nothing added to kf::File: it already answered every call they make as JUCE's does (0199, layer 6). JUCE's are left only where a JUCE class takes or gives one (a plug-in description, a file dropped on a JUCE editor).

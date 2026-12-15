@@ -123,7 +123,6 @@ namespace kal::lv2
 {
 namespace
 {
-using kf::String;
 
 std::atomic<int>& choice() { static std::atomic<int> c { -1 }; return c; }
 
@@ -822,14 +821,14 @@ private:
 // A port's choices, as JUCE's StoredScalePoint: kept in order of value, one for each value.
 struct ScalePoint
 {
-    String label;
+    kf::String label;
     float value;
 };
 
 struct ParameterInfo
 {
     std::vector<ScalePoint> scalePoints;   // in order of value
-    String identifier;                     // "sym:" and a port's symbol, or "des:" and a property's URI
+    kf::String identifier;                     // "sym:" and a port's symbol, or "des:" and a property's URI
     float defaultValue = 0.0f, min = 0.0f, max = 1.0f;
     bool isToggle = false, isInteger = false, isEnum = false;
 
@@ -845,7 +844,7 @@ enum class Kind { control, audio, cv, atom, unknown };
 
 struct PortHeader
 {
-    String name;
+    kf::String name;
     std::string symbol;
     uint32_t index;
     Direction direction;
@@ -971,11 +970,11 @@ ParameterInfo infoForPort (LilvWorld* w, const LilvPlugin* plugin, const LilvPor
             const auto* p = lilv_scale_points_get (points, i);
             const auto* value = lilv_scale_point_get_value (p);
             if (lilv_node_is_float (value) || lilv_node_is_int (value))
-                ParameterInfo::insert (info.scalePoints, { String (stringOf (lilv_scale_point_get_label (p))), lilv_node_as_float (value) });
+                ParameterInfo::insert (info.scalePoints, { kf::String (stringOf (lilv_scale_point_get_label (p))), lilv_node_as_float (value) });
         }
         lilv_scale_points_free (points);
     }
-    info.identifier = "sym:" + String (stringOf (lilv_port_get_symbol (plugin, port)));
+    info.identifier = "sym:" + kf::String (stringOf (lilv_port_get_symbol (plugin, port)));
     info.defaultValue = floatOf (def, 0.0f);
     info.min = floatOf (min, 0.0f);
     info.max = floatOf (max, 1.0f);
@@ -1004,7 +1003,7 @@ struct Ports
         {
             const auto* port = lilv_plugin_get_port_by_index (plugin, i);
             LilvNode* name = lilv_port_get_name (plugin, port);
-            const PortHeader header { String (stringOf (name)), stringOf (lilv_port_get_symbol (plugin, port)), i, directionOf (w, plugin, port) };
+            const PortHeader header { kf::String (stringOf (name)), stringOf (lilv_port_get_symbol (plugin, port)), i, directionOf (w, plugin, port) };
             lilv_node_free (name);
             switch (kindOf (w, plugin, port))
             {
@@ -1165,10 +1164,10 @@ public:
         return out;
     }
 
-    String getLabel() const
+    kf::String getLabel() const
     {
         const char* l = state != nullptr ? lilv_state_get_label (state.get()) : nullptr;
-        return l != nullptr ? String (l) : String();
+        return l != nullptr ? kf::String (l) : kf::String();
     }
 
     class SaveRestoreHandle
@@ -1271,7 +1270,7 @@ private:
 class Lv2Parameter : public kf::plugins::PluginParameter
 {
 public:
-    Lv2Parameter (const String& nameIn, const ParameterInfo& infoIn, ParameterValuesAndFlags& floatCache)
+    Lv2Parameter (const kf::String& nameIn, const ParameterInfo& infoIn, ParameterValuesAndFlags& floatCache)
         : PluginParameter (infoIn.identifier, 0, nameIn), cache (floatCache), info (infoIn), range (info.min, info.max),
           wholeName (nameIn), normalisedDefault (range.convertTo0to1 (infoIn.defaultValue))
     {
@@ -1306,7 +1305,7 @@ public:
     float getDefaultValue() const override { return normalisedDefault; }
     float getDenormalisedDefaultValue() const { return info.defaultValue; }
 
-    float getValueForText (const String& text) const override
+    float getValueForText (const kf::String& text) const override
     {
         if (! info.isEnum) return range.convertTo0to1 (text.getFloatValue());
         for (const auto& p : info.scalePoints)
@@ -1324,13 +1323,13 @@ public:
     bool isDiscrete() const override { return info.isEnum || info.isInteger || info.isToggle; }
     bool isBoolean() const override { return info.isToggle; }
 
-    std::vector<String> getAllValueStrings() const override
+    std::vector<kf::String> getAllValueStrings() const override
     {
         if (! info.isEnum) return {};
         return Parameter::getAllValueStrings();
     }
 
-    String getText (float normalisedValue, int) const override
+    kf::String getText (float normalisedValue, int) const override
     {
         const auto denormalised = range.convertFrom0to1 (normalisedValue);
         if (info.isEnum && ! info.scalePoints.empty())
@@ -1340,18 +1339,18 @@ public:
             return info.scalePoints[(std::size_t) index].label;
         }
         if (info.isToggle) return denormalised > 0.0f ? "On" : "Off";
-        if (info.isInteger) return String ((int) denormalised);
-        return String (denormalised);
+        if (info.isInteger) return kf::String ((int) denormalised);
+        return kf::String (denormalised);
     }
 
-    String getName (int maxLength) const override { return wholeName.substring (0, maxLength); }
+    kf::String getName (int maxLength) const override { return wholeName.substring (0, maxLength); }
 
 protected:
     ParameterValuesAndFlags& cache;
     const ParameterInfo info;
     std::vector<float> midPoints;
     const kf::audio::Range<float> range;
-    const String wholeName;
+    const kf::String wholeName;
     const float normalisedDefault;
     std::atomic<bool> changed { false };
 };
@@ -1366,7 +1365,7 @@ struct BypassParameter final : public Lv2Parameter
     bool isDiscrete() const override { return true; }
     bool isBoolean() const override { return true; }
     int getNumSteps() const override { return 2; }
-    std::vector<String> getAllValueStrings() const override { return { "Off", "On" }; }
+    std::vector<kf::String> getAllValueStrings() const override { return { "Off", "On" }; }
 };
 
 //==============================================================================
@@ -1430,7 +1429,7 @@ struct ParameterData
     ParameterInfo info;
     ParameterWriter writer;
     std::string group;
-    String name;
+    kf::String name;
 };
 
 // Its port groups, each a group of parameters, nested as they say (JUCE's IntermediateParameterTree).
@@ -1662,11 +1661,11 @@ SupportedParameter infoForPatchParameter (LilvWorld* w, const UsefulUrids& urids
         const Node label (lilv_world_get (w, point, uri (w, LILV_NS_RDFS "label").get(), nullptr));
         const Node value (lilv_world_get (w, point, uri (w, LILV_NS_RDF "value").get(), nullptr));
         if (label != nullptr && value != nullptr)   // a scale point must have both (JUCE's words)
-            ParameterInfo::insert (result.info.scalePoints, { String (stringOf (label.get())), lilv_node_as_float (value.get()) });
+            ParameterInfo::insert (result.info.scalePoints, { kf::String (stringOf (label.get())), lilv_node_as_float (value.get()) });
     });
     const auto minimum = getValue (LV2_CORE__minimum, 0.0f);
     const auto maximum = getValue (LV2_CORE__maximum, 1.0f);
-    result.info.identifier = "des:" + String (uriOf (property));
+    result.info.identifier = "des:" + kf::String (uriOf (property));
     result.info.defaultValue = getValue (LV2_CORE__default, (minimum + maximum) * 0.5f);
     result.info.min = minimum;
     result.info.max = maximum;
@@ -1705,7 +1704,7 @@ std::vector<ParameterData> getPatchBasedParameters (LilvWorld* w, const LilvPlug
     forEach (writable.get(), [&] (const LilvNode* ctrl)
     {
         const Node label (lilv_world_get (w, ctrl, uri (w, LILV_NS_RDFS "label").get(), nullptr));
-        const auto labelString = label != nullptr ? String (stringOf (label.get())) : String();
+        const auto labelString = label != nullptr ? kf::String (stringOf (label.get())) : kf::String();
         const auto u = uriOf (ctrl);
         const auto property = uri (w, u.c_str());
         const auto info = infoForPatchParameter (w, urids, property.get());
@@ -1851,11 +1850,11 @@ ParsedBuses parsedBuses (LilvWorld* w, const LilvPlugin* plugin)
              stableBusOrder (mainGroup (LV2_PORT_GROUPS__mainOutput), outputGroups, ungroupedOutputs) };
 }
 
-String nameForUri (LilvWorld* w, const std::string& u)
+kf::String nameForUri (LilvWorld* w, const std::string& u)
 {
     if (u.empty()) return {};
     const Node node (lilv_world_get (w, uri (w, u.c_str()).get(), uri (w, LV2_CORE__name).get(), nullptr));
-    return node != nullptr ? String (stringOf (node.get())) : String();
+    return node != nullptr ? kf::String (stringOf (node.get())) : kf::String();
 }
 
 //==============================================================================
@@ -2396,12 +2395,12 @@ public:
     juce::AudioProcessor* holder = nullptr;   // the OwnProcessor holding it: its lock, held while a block plays
 
     kf::plugins::Description describePlugin() const override { return description; }
-    String getName() const override { return description.name; }
+    kf::String getName() const override { return description.name; }
 
     Layout layout() const override
     {
         Layout l;
-        auto fill = [this] (const std::vector<ParsedGroup>& groups, int& main, String& name, bool& on, std::vector<Bus>& more)
+        auto fill = [this] (const std::vector<ParsedGroup>& groups, int& main, kf::String& name, bool& on, std::vector<Bus>& more)
         {
             main = 0;
             for (std::size_t i = 0; i < groups.size(); ++i)
@@ -2460,7 +2459,7 @@ public:
         }
         asyncFullUiParameterUpdate.triggerAsyncUpdate();   // as JUCE's: a program it hasn't too
     }
-    String getProgramName (int program) const override
+    kf::String getProgramName (int program) const override
     {
         if (program >= 0 && program < (int) presetUris.size()) return loadStateWithUri (presetUris[(std::size_t) program]).getLabel();
         return {};
@@ -2988,6 +2987,7 @@ private:
             int lw = 0, lh = 0;
             view.toLogical (bw, bh, lw, lh);
             setBounds (lw, lh);
+            resizingSelf = false;   // the window made: what it asks for from now on is followed
         }
 
         ~Configured() override
@@ -3053,7 +3053,7 @@ private:
                 parsed = p;
                 lilv_free (p);
             }
-            return kf::File::addTrailingSeparator (kf::File (String (parsed)).getFullPathName()).toStdString();
+            return kf::File::addTrailingSeparator (kf::File (kf::String (parsed)).getFullPathName());
         }
 
         LV2UI_Widget widgetParent()
@@ -3077,6 +3077,16 @@ private:
         int lastPhysicalWidth = 0, lastPhysicalHeight = 0;
         float userScale = 1.0f;
         int width = 0, height = 0;
+        // Set before the window's made (declared before `ui`, which makes it). JUCE's
+        // ConfiguredEditorComponent declares its flag after the window, so it's read there
+        // before it's set; these are what it reads in practice on each system. On Linux, set:
+        // what the window asks for while it's instantiated isn't followed, and it's told its
+        // size back at once in createView. On the Mac, clear: followed, and not told back.
+       #if defined (__linux__)
+        bool resizingSelf = true, resizeFromClient = false;
+       #else
+        bool resizingSelf = false, resizeFromClient = false;
+       #endif
        #if defined (__linux__)
         native::HostWindow host;   // made before the window, which is made in it
        #endif
@@ -3084,7 +3094,6 @@ private:
         std::unique_ptr<UiInstanceWithSupports> ui;
         const std::optional<LV2UI_Resize> resizeClient;
         const std::optional<LV2_Options_Interface> optionsInterface;
-        bool resizingSelf = false, resizeFromClient = false;
         KF_DECLARE_WEAK_REFERENCEABLE (Configured)
     };
 
@@ -3227,7 +3236,7 @@ void Lv2Instance::uiTick()
 //==============================================================================
 // JUCE's createPluginInstance: the plug-in its URI names, refused for a feature it needs and
 // isn't offered or a port of a kind not known; its default state, if it asks for one; made.
-std::unique_ptr<Lv2Instance> open (const std::shared_ptr<World>& world, const kf::plugins::Description& desc, double sampleRate, int blockSize, String& error)
+std::unique_ptr<Lv2Instance> open (const std::shared_ptr<World>& world, const kf::plugins::Description& desc, double sampleRate, int blockSize, kf::String& error)
 {
     if (world == nullptr)
     {
@@ -3244,12 +3253,12 @@ std::unique_ptr<Lv2Instance> open (const std::shared_ptr<World>& world, const kf
     auto symap = std::make_unique<SymbolMap>();
     {
         const auto available = FeaturesData::getFeatureUris();
-        std::vector<String> missing;
+        std::vector<kf::String> missing;
         const Nodes required (lilv_plugin_get_required_features (plugin));
         forEach (required.get(), [&] (const LilvNode* n)
         {
             const auto u = uriOf (n);
-            if (std::find (available.begin(), available.end(), u) == available.end()) missing.push_back (String (u));
+            if (std::find (available.begin(), available.end(), u) == available.end()) missing.push_back (kf::String (u));
         });
         if (! missing.empty())
         {

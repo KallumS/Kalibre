@@ -136,7 +136,7 @@ bool Controller::randomDevices (Id trackId, unsigned seed, bool replace)
         if (! pk.sample.empty())
         {
             KalibreSampler sampler;
-            juce::String error;   // the sampler's, JUCE's for now
+            kf::String error;   // the sampler's
             if (sampler.load (juce::File (juce::String (pk.sample)), error))
             {
                 const auto kept = sampler.getState();
@@ -216,7 +216,7 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
         if (auto* d = p.device (device))
         {
             KalibreSampler sampler;
-            juce::String error;   // the sampler's, JUCE's for now
+            kf::String error;   // the sampler's
             if (! sampler.load (juce::File (juce::String (path)), error)) continue;
             const auto kept = sampler.getState();
             d->state = kf::base64::blockToText (kept.data(), kept.size()).toStdString();

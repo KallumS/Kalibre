@@ -8,6 +8,7 @@
 #pragma once
 
 #include "Model.h"
+#include "Files.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_core/juce_core.h>
@@ -15,7 +16,7 @@
 namespace kal
 {
 
-bool writeMp3 (const juce::File&, const juce::AudioBuffer<float>&, double sampleRate, const Metadata&,
-               int kbps, juce::String& error);
+bool writeMp3 (const kf::File&, const juce::AudioBuffer<float>&, double sampleRate, const Metadata&,
+               int kbps, kf::String& error);
 
 } // namespace kal

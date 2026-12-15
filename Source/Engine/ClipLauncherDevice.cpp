@@ -10,10 +10,10 @@ namespace kal
 {
 using namespace juce;
 
-std::function<void (ClipLauncherProcessor&, const String&, std::function<void()>)> ClipLauncherProcessor::edit;
+std::function<void (ClipLauncherProcessor&, const kf::String&, std::function<void()>)> ClipLauncherProcessor::edit;
 std::function<void (ClipLauncherProcessor&, Id, int, int)> ClipLauncherProcessor::dropClip;
 std::function<double()> ClipLauncherProcessor::songBpm;
-std::function<void (const String&, bool)> ClipLauncherProcessor::say;
+std::function<void (const kf::String&, bool)> ClipLauncherProcessor::say;
 
 PluginRef clipLauncherRef() { return launcher::deviceRef(); }
 
@@ -38,22 +38,22 @@ kf::audio::Processor::Description ClipLauncherProcessor::describe() const
     return d;
 }
 
-void ClipLauncherProcessor::perform (const String& label, std::function<void()> change)
+void ClipLauncherProcessor::perform (const kf::String& label, std::function<void()> change)
 {
     if (edit) edit (*this, label, std::move (change));
     else change();
 }
 
 //==============================================================================
-std::shared_ptr<const AudioBuffer<float>> ClipLauncherProcessor::readSound (const String& path, double rate, String& error,
+std::shared_ptr<const AudioBuffer<float>> ClipLauncherProcessor::readSound (const kf::String& path, double rate, kf::String& error,
                                                                              double* sourceSeconds, double maxSeconds)
 {
-    const File file (path);
+    const kf::File file (path);
     auto r = audiofile::open (file);
     if (! r || r->sampleRate <= 0 || r->lengthInSamples <= 0) { error = file.getFileName() + " isn't an audio file Kalibre can read."; return nullptr; }
     if ((double) r->lengthInSamples > r->sampleRate * maxSeconds)
     {
-        error = file.getFileName() + " is longer than " + String (kf::roundToInt (maxSeconds / 60.0)) + " minutes: too long for a clip that repeats.";
+        error = file.getFileName() + " is longer than " + kf::String (kf::roundToInt (maxSeconds / 60.0)) + " minutes: too long for a clip that repeats.";
         return nullptr;
     }
     if (sourceSeconds) *sourceSeconds = (double) r->lengthInSamples / r->sampleRate;
@@ -92,7 +92,7 @@ void ClipLauncherProcessor::post()
     data.post (std::move (d));
 }
 
-void ClipLauncherProcessor::setGrid (launcher::Grid g, StringArray* problems)
+void ClipLauncherProcessor::setGrid (launcher::Grid g, std::vector<kf::String>* problems)
 {
     current = std::move (g);
     for (int r = 0; r < launcher::maxRows; ++r)
@@ -105,9 +105,9 @@ void ClipLauncherProcessor::setGrid (launcher::Grid g, StringArray* problems)
             sounds[i] = nullptr;
             if (file.empty()) continue;
             if (auto it = cache.find (file); it != cache.end()) { sounds[i] = it->second; continue; }
-            String error;
-            if (auto s = readSound (String (file), rate, error)) { cache[file] = s; sounds[i] = s; }
-            else if (problems) problems->add (error);
+            kf::String error;
+            if (auto s = readSound (kf::String (file), rate, error)) { cache[file] = s; sounds[i] = s; }
+            else if (problems) problems->push_back (error);
         }
     // Sounds no slot plays any more are let go (the audio thread may still hold them: shared).
     for (auto it = cache.begin(); it != cache.end();)
@@ -126,14 +126,14 @@ bool ClipLauncherProcessor::loaded (int column, int row) const
     return sounds[(size_t) (row * launcher::maxColumns + column)] != nullptr;
 }
 
-void ClipLauncherProcessor::dropFile (int column, int row, const String& path)
+void ClipLauncherProcessor::dropFile (int column, int row, const kf::String& path)
 {
-    String error;
+    kf::String error;
     double seconds = 0;
     auto sound = readSound (path, rate, error, &seconds);
     if (! sound) { if (say) say (error, true); return; }
     // Its tempo: written in its name, else found in its hits when it's a loop.
-    double own = library::tempoFromName (File (path).getFileNameWithoutExtension().toStdString());
+    double own = library::tempoFromName (kf::File (path).getFileNameWithoutExtension().toStdString());
     if (own <= 0)
     {
         const auto guess = audiotools::tempoOf (sound->getReadPointer (0), sound->getNumSamples(), rate);
@@ -141,14 +141,14 @@ void ClipLauncherProcessor::dropFile (int column, int row, const String& path)
     }
     const double bpm = songBpm ? songBpm() : 120.0;
     launcher::Slot s;
-    s.name = File (path).getFileNameWithoutExtension().toStdString();
-    s.file = path.toStdString();
+    s.name = kf::File (path).getFileNameWithoutExtension();
+    s.file = path;
     s.beats = launcher::beatsFor (seconds, own, bpm);
     s.on = current.at (column, row).on;
     cache[s.file] = sound;
     auto g = current;
     g.at (column, row) = s;
-    perform ("Put " + String (s.name) + " in the Clip Launcher", [this, g] { setGrid (g); });
+    perform ("Put " + kf::String (s.name) + " in the Clip Launcher", [this, g] { setGrid (g); });
 }
 
 //==============================================================================
@@ -261,9 +261,9 @@ void ClipLauncherProcessor::setState (const std::uint8_t* bytes, std::size_t siz
 {
     auto g = launcher::fromJson (std::string (reinterpret_cast<const char*> (bytes), size));
     if (! g) return;
-    StringArray problems;
+    std::vector<kf::String> problems;
     setGrid (*g, &problems);
-    if (! problems.isEmpty() && say) say ("Clip Launcher: " + problems.joinIntoString (" "), true);
+    if (! problems.empty() && say) say ("Clip Launcher: " + kf::join (problems, " "), true);
 }
 
 } // namespace kal

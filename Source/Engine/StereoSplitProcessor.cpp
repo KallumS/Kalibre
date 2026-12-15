@@ -56,7 +56,7 @@ struct StereoSplitProcessor::Stft
 
 namespace
 {
-String hzText (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : String (kf::roundToInt (f)) + " Hz"; }
+kf::String hzText (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : kf::String (kf::roundToInt (f)) + " Hz"; }
 } // namespace
 
 AudioProcessorEditor* makeStereoSplitEditor (OwnProcessor&, StereoSplitProcessor&);   // below
@@ -93,10 +93,10 @@ StereoSplitProcessor::~StereoSplitProcessor()
     cancelPendingUpdate();
 }
 
-String StereoSplitProcessor::panText (float p)
+kf::String StereoSplitProcessor::panText (float p)
 {
     if (std::abs (p) < 0.005f) return "Centre";
-    return String (kf::roundToInt (std::abs (p) * 100.0f)) + (p < 0 ? "% L" : "% R");
+    return kf::String (kf::roundToInt (std::abs (p) * 100.0f)) + (p < 0 ? "% L" : "% R");
 }
 
 float StereoSplitProcessor::pointHz (int i) { return 30.0f * std::pow (16000.0f / 30.0f, (float) i / (float) (points - 1)); }
@@ -110,13 +110,13 @@ SplitProcessor::InUse StereoSplitProcessor::partsInUse() const
     return u;
 }
 
-String StereoSplitProcessor::partName (int p) const
+kf::String StereoSplitProcessor::partName (int p) const
 {
     const char* names[] { "Left", "Middle", "Right", "Sides" };
     return names[kf::limit (0, 3, p)];
 }
 
-String StereoSplitProcessor::partDetail (int p) const
+kf::String StereoSplitProcessor::partDetail (int p) const
 {
     if (mode() == Mode::middleSides) return p == sides ? "What differs between the sides" : "What both sides share";
     if (p == left) return "Left of " + panText (edge (0));
@@ -361,7 +361,7 @@ public:
             g.setColour (colour);
             g.fillPath (p);
         };
-        auto label = [&] (const String& text, float angle, float r)
+        auto label = [&] (const kf::String& text, float angle, float r)
         {
             g.setColour (theme::textSecondary);
             g.drawText (text, kf::draw::Rect (80, 14).withCentre (at (angle, r)), kf::draw::centred, false);

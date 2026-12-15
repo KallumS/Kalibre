@@ -78,6 +78,9 @@ public:
     std::vector<kf::String> forgetUninstalled();
 
     std::unique_ptr<juce::AudioPluginInstance> create (const PluginRef&, double sampleRate, int blockSize,
+                                                       kf::String& error);
+    // The same, saying why in JUCE's text (the tests, which keep JUCE's until layer 7).
+    std::unique_ptr<juce::AudioPluginInstance> create (const PluginRef&, double sampleRate, int blockSize,
                                                        juce::String& error);
 
     static PluginRef refFor (const kf::plugins::Description&);

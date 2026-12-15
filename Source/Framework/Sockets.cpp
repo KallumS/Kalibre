@@ -192,18 +192,21 @@ int readFrom (Handle h, void* dest, int maxBytes, const std::atomic<bool>& conne
 }
 
 // JUCE's waitForReadiness: 1 ready, 0 not yet, -1 an error (the socket's own included).
-int waitFor (std::intptr_t socketHandle, std::recursive_mutex& readLock, bool forReading, int timeoutMsecs)
+// The handle is read again after the wait, as JUCE's: a socket shut while another thread
+// waits on it answers -1 (Build 884, Linux: read once, it answered 1).
+int waitFor (const std::atomic<std::intptr_t>& socketHandle, std::recursive_mutex& readLock, bool forReading, int timeoutMsecs)
 {
     std::unique_lock<std::recursive_mutex> held (readLock, std::try_to_lock);
     if (! held.owns_lock()) return -1;
-    auto errorOn = [socketHandle]
+    auto errorOn = [&socketHandle]
     {
-        if (isInvalid (socketHandle)) return true;
+        const auto now = socketHandle.load();
+        if (isInvalid (now)) return true;
         int opt = 0;
         SockLen len = sizeof (opt);
-        return getsockopt (raw (socketHandle), SOL_SOCKET, SO_ERROR, (char*) &opt, &len) < 0 || opt != 0;
+        return getsockopt (raw (now), SOL_SOCKET, SO_ERROR, (char*) &opt, &len) < 0 || opt != 0;
     };
-    const auto h = raw (socketHandle);
+    const auto h = raw (socketHandle.load());
    #if defined (_WIN32)
     timeval timeout {};
     timeval* timeoutp = nullptr;
@@ -266,7 +269,10 @@ bool connectTo (std::atomic<std::intptr_t>& handle, std::recursive_mutex& readLo
            #else
             if (errno == EINPROGRESS)
            #endif
-                success = waitFor ((std::intptr_t) h, readLock, false, timeOutMs) == 1;
+            {
+                const std::atomic<std::intptr_t> waitingOn { (std::intptr_t) h };   // a copy, as JUCE's cvHandle
+                success = waitFor (waitingOn, readLock, false, timeOutMs) == 1;
+            }
         }
         if (success)
         {

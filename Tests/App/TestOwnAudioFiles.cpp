@@ -1116,7 +1116,7 @@ std::vector<Made> writeSystemSet (const File& folder, const std::vector<Made>& s
         {
             AudioBuffer<float> audio ((int) r->numChannels, (int) r->lengthInSamples);
             r->read (&audio, 0, audio.getNumSamples(), 0, true, true);
-            String error;
+            kf::String error;
             const auto mp3 = folder.getChildFile ("mp3-" + stem + ".mp3");
             if (kal::writeMp3 (mp3, audio, r->sampleRate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 320, error))
                 made.push_back ({ mp3, m.channels, 16, m.rate, m.frames });
@@ -1943,7 +1943,7 @@ TEST ("audio files (0195, layer 5): MP3s of every rate, mono and stereo, read th
     for (const double rate : { 44100.0, 48000.0, 96000.0 })
     {
         const auto f = folder.getChildFile ("export-" + String ((int) rate) + ".mp3");
-        String error;
+        kf::String error;
         if (kal::writeMp3 (f, sound (2, (int) rate, rate, rng), rate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 192, error))
             set.push_back ({ f });
     }

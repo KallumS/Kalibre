@@ -904,7 +904,7 @@ int main (int argc, char** argv)
                 auto put = [&] (int i, const char* id, const char* name)
                 {
                     PluginRef r { "Kalibre", id, name };
-                    String error;
+                    kf::String error;
                     box->loadPlugin (i, r, error);
                     box->slot (i).ref.name = name;   // shown as a plug-in would be
                 };
@@ -940,7 +940,7 @@ int main (int argc, char** argv)
                 auto put = [&] (int b, int i, const char* id, const char* name)
                 {
                     PluginRef r { "Kalibre", id, name };
-                    String error;
+                    kf::String error;
                     mb->loadPlugin (b, i, r, error);
                 };
                 put (0, 0, "test-gain:0", "Pro-C 2");
@@ -979,7 +979,7 @@ int main (int argc, char** argv)
                 auto put = [&] (int p, int i, const char* id, const char* name)
                 {
                     PluginRef r { "Kalibre", id, name };
-                    String error;
+                    kf::String error;
                     ss->loadPlugin (p, i, r, error);
                 };
                 put (StereoSplitProcessor::left, 0, "test-gain:0", "ValhallaRoom");
@@ -1008,7 +1008,7 @@ int main (int argc, char** argv)
             {
                 ss->setMode (StereoSplitProcessor::Mode::middleSides);
                 PluginRef r { "Kalibre", "test-gain:0", "MicroShift" };
-                String error;
+                kf::String error;
                 ss->loadPlugin (StereoSplitProcessor::sides, 0, r, error);
             }
             shoot ("49-stereo-split-sides");
@@ -1429,7 +1429,7 @@ int main (int argc, char** argv)
                 }
                 if (auto* sampler = kfOf<KalibreSampler> (c.engine.instance (dev)))
                 {
-                    String error;
+                    kf::String error;
                     sampler->load (loopFile, error);
                     auto& mode = sampler->parameter (KalibreSampler::Mode);
                     mode.setValueNotifyingHost (mode.convertTo0to1 (1.0f));

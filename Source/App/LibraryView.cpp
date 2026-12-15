@@ -601,7 +601,7 @@ bool LibraryView::newTrackFrom (const std::string& path, NewTrack how)
     {
         // The sampler, the sample loaded in it, on a new track: one undo step.
         KalibreSampler sampler;
-        juce::String error;   // the sampler's, JUCE's for now
+        kf::String error;   // the sampler's
         if (! sampler.load (toJuce (f), error)) { c.say ("Kalibre Sampler couldn't load " + f.getFileName() + ": " + error, true); return false; }
         const auto bytes = sampler.getState();
         const auto encoded = kf::base64::blockToText (bytes.data(), bytes.size()).toStdString();

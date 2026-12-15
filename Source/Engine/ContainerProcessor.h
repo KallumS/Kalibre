@@ -84,7 +84,7 @@ public:
     };
 
     // Message thread.
-    bool loadPlugin (int slot, const PluginRef&, juce::String& error);
+    bool loadPlugin (int slot, const PluginRef&, kf::String& error);
     void clearSlot (int slot);
     void moveSlot (int from, int to);
     const Slot& slot (int i) const { return slots[(size_t) i]; }

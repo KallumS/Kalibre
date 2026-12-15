@@ -384,8 +384,8 @@ public:
     // Recording (message thread starts and stops; audio thread writes).
     // Its writing thread runs only once it records (thousands of tracks, 0175): none idle.
     bool writerRunning() const { return writer != nullptr; }   // the writer's thread lives as long as it
-    void startRecording (const juce::File&, double rate);
-    juce::File stopRecording();
+    void startRecording (const kf::File&, double rate);
+    kf::File stopRecording();
     bool isRecording() const { return writer != nullptr; }
     double recordStartSeconds() const { return recordStart; }
     // Whether anything was written: a take can start before zero (decision 0133).
@@ -463,7 +463,7 @@ private:
     std::unique_ptr<kf::audio::ThreadedWriter> writer;
     double recordStart = 0;
     std::atomic<bool> recordBegun { false };
-    juce::File recordFile;
+    kf::File recordFile;
     std::atomic<bool> writing { false };
 
     juce::AudioBuffer<float> history;

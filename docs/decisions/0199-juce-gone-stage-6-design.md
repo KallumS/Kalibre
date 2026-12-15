@@ -414,3 +414,27 @@ switch, as the window's and the audio files' do.
   a deliberate break. Left: Windows' film (JUCE's DirectShow player, about
   700 lines to port, not buildable here), and `UndoManager` where JUCE's
   attachments need it.
+- Layer 6, piece 7 begun, the engine's text and files (15 December): `kf::String`,
+  `kf::File` and lists of text (`kf::fromTokens`, `sortNatural` and the rest,
+  JUCE's `StringArray`'s answers on 20,000 random rounds) through Source/Engine
+  (its row 1,311 to 447 uses, 82 of them at JUCE classes still there);
+  `--everything` 11,179 to 10,640. Left at JUCE where the answer would change:
+  CLAP's saved id hash, VST3's class names read as Latin-1, AuHost.mm,
+  OwnAudioDevice. The app and the tools next.
+- Build 884 (the layer 5 run): Windows didn't build (three of the day's
+  slips); on Linux a datagram socket shut while waited on answered 1 (kf read
+  the handle before the wait, JUCE after), an LV2 window's flags were read
+  before they were set while the plug-in's window was made (JUCE's have the
+  same slip: their starting value is now as JUCE's comes out on each
+  system), and a drawn menu opened from a JUCE part was told the let-go
+  button as still held. Two brand-new drawn-menu checks corrected: JUCE's
+  live menu reads the real pointer, which the tests keep away, so they're
+  held against JUCE's rule; and a brand-new timer test checks its fixed
+  order only when JUCE's own gives it (a busy CI Mac doesn't).
+- The plan audited (15 December, read-only: docs/research/STAGE-6-PLAN-AUDIT.md).
+  Most of stages 0 to 5b and stage 6's layers 1 to 5 done; open: plug-ins
+  apart off by default, defaults with rows not green, CI not running JUCE's
+  way, layer 7's removal needing more than zlib, no licence notices shipped.
+  **The musician's choice: the UAT comes before layer 7** (which removes
+  JUCE's fetch and every `KALIBRE_JUCE_*` way back). Layer 6 is finished
+  first, then the work stops for the UAT.

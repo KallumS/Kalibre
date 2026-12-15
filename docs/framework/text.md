@@ -83,7 +83,23 @@ Kalibre's own.
 
 `kf::join (parts, separator)` is JUCE's `StringArray::joinIntoString`, for
 a `std::vector<kf::String>` (kf has no StringArray of its own: a vector
-does).
+does). The rest of what the engine used of `StringArray` is beside it, each
+as JUCE's: `fromTokens` (with break and quote characters, or at spaces),
+`fromLines`, `indexOf`, `contains`, `addIfNotAlreadyThere`,
+`removeDuplicates`, `removeEmptyStrings`, `removeString`, `sort` (with or
+without case) and `sortNatural`.
+
+```cpp
+auto parts = kf::fromTokens (paths, ";", "");          // JUCE's StringArray::fromTokens
+if (kf::indexOf (names, said.trim(), true) >= 0) ...   // case ignored, as JUCE's indexOf (s, true)
+kf::removeDuplicates (wildcards, false);
+```
+
+`copyToUTF8 (buffer, size)` is JUCE's: whole characters (a broken one as
+U+FFFD), to the first 0, while they and a closing 0 fit, then the 0; it
+returns the bytes written, the 0 among them, or with no buffer the bytes
+needed. It allocates nothing, for code that may not (a plug-in's helper
+keeping a crash's details).
 
 ## Threads
 
@@ -120,6 +136,8 @@ uses `kf::String` for good, after the proof below.
 | Every call Kalibre uses: counting, comparing (and natural order), searching, cutting, trimming, case, replacing, quoting, padding, reading numbers, joining | "text (0194, layer 2): kf::String answers every call Kalibre uses as JUCE's String does" (20,000 strings made by chance: accents, emoji, Greek, unusual spaces, broken bytes, number-like text; about 80 calls each) | passes | passes: no differences |
 | Numbers written and read back | "text (0194, layer 2): numbers written as JUCE writes them" (20,000 numbers, every number of places, fixed and scientific) | passes | passes, but one difference on purpose: JUCE stops writing at 48 characters (1.8e308 with places comes out cut short); Kalibre's writes it whole |
 | Half a character joined to its other half | "text: half a character joined to the other half…" | two U+FFFD | the same |
+| A list of text: `fromTokens`, `fromLines`, `indexOf`, `contains`, `addIfNotAlreadyThere`, `removeDuplicates`, `removeEmptyStrings`, `removeString`, `sort`, `sortNatural` | "stage 6 (0199, layer 6): a list of text is cut, searched, cleaned and sorted as JUCE's StringArray does, on 20,000 made by chance" (accents, emoji, broken bytes, quotes, line breaks; every break and quote set the engine uses) | passes | passes: no differences |
+| `copyToUTF8` into a buffer of any size | "stage 6 (0199, layer 6): text is copied into a buffer of a given size as JUCE's String::copyToUTF8 copies it, on 20,000 made by chance" (sizes from 0 to 2 past what's needed, a 0 inside sometimes; the bytes and the count compared) | passes | passes: no differences |
 | Core's text handed over without a copy | "text: a kf::String is Core's std::string, nothing copied or changed" | (JUCE's converts) | better: no copy |
 
 ## Measures
@@ -132,6 +150,7 @@ takes a fast path for length, `indexOf` and `startsWith`.
 
 - 14 December 2026: `getHexValue64`, as JUCE's (the plug-in list's file times, 0199 layer 4).
 - 14 December 2026: `fromUTF16`, as JUCE's reads it (a VST3's names and versions, 0199 layer 4).
+- 15 December 2026: the list calls (`fromTokens`, `fromLines`, `indexOf`, `contains`, `addIfNotAlreadyThere`, `removeDuplicates`, `removeEmptyStrings`, `removeString`, `sort`, `sortNatural`) and `copyToUTF8`, as JUCE's (the engine's text, 0199 layer 6).
 
 - 12 December 2026: built and proved against JUCE's `String` (0194, layer 2).
 - 12 December 2026, Build 0 (local): takes JUCE's String where kf's is asked for (layer 6).

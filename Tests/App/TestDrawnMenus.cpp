@@ -599,7 +599,13 @@ TEST ("stage 6 (0199, layer 5): the pointer in Kalibre's drawn menu is JUCE's: t
         // JUCE's, read from its code, for when its menu can't be pointed at here.
         const std::string rule = "[1] [-1] [5] [5][-1] [5][-1] [6] [-1] [-1] [-1] none | answer 4, action 4";
         std::string said[2];
-        bool juceLive = true;
+        // JUCE's own isn't held against (corrected after Build 884, brand new): with its submenu
+        // open the menu under it is blocked (modal), and JUCE tells it of a move there only from
+        // the real pointer (Component::internalMouseMove: Desktop::sendMouseMove) and of a press by
+        // asking where the real pointer is (inputAttemptWhenModal). The real pointer is kept away
+        // from the menus here, so its own run can't follow these events: held against its rule,
+        // its own printed.
+        const bool juceLive = false;
         for (bool drawn : { false, true })
         {
             Told told;
@@ -608,7 +614,6 @@ TEST ("stage 6 (0199, layer 5): the pointer in Kalibre's drawn menu is JUCE's: t
                 Showing s (drawn);
                 const auto m = mixed (told);
                 uikf::showAt (m, area, told.answer());
-                if (! drawn) juceLive = juceCanBePointedAt();
                 Hand hand (drawn);
                 auto step = [&] { steps += litOnly (drawn) + " "; };
                 // Items 0 heading, 1 One, 2 greyed, 3 separator, 4 Three, 5 More (a submenu), 6 Four, 7 Nothing In It.
@@ -639,7 +644,7 @@ TEST ("stage 6 (0199, layer 5): the pointer in Kalibre's drawn menu is JUCE's: t
         }
         if (! juceLive)
         {
-            std::printf ("  (JUCE's menu can't be pointed at on this screen: held against JUCE's rule; JUCE's own gave %s)\n", said[0].c_str());
+            std::printf ("  (held against JUCE's rule; JUCE's own, driven away from the real pointer, gave %s)\n", said[0].c_str());
             said[0] = rule;
         }
         CHECK_EQ (said[1], said[0]);
@@ -783,13 +788,16 @@ TEST ("stage 6 (0199, layer 5): Kalibre's drawn menu goes as JUCE's: a press off
             if (fromJuce) opener.removeFromDesktop();
             return steps + "| " + told.all();
         };
-        // As on a person's screen (Kalibre in front, the pointer where the events are): JUCE's
-        // menu asks the system both, so it's held against it only when that's so here.
+        // Held against JUCE's rule (corrected after Build 884, brand new): a drag on what opened
+        // JUCE's menu, while it's modal, is told to no one (Component::internalMouseDrag drops it,
+        // global listeners too), so JUCE's menu learns of it only by looking where the real
+        // pointer is, which isn't where these events are. JUCE's own is run to know whether a
+        // JUCE opener can be pressed here (and the tests are in front), and printed.
         bool pointable = false;
         const auto juce = dragged (false, true, pointable);
         pointable = pointable && Process::isForegroundProcess();
-        const auto wanted = pointable ? juce : rule;
-        if (! pointable) std::printf ("  (JUCE's can't be pointed at here, or the tests aren't in front: held against JUCE's rule; JUCE's own gave %s)\n", juce.c_str());
+        const auto wanted = rule;
+        std::printf ("  (held against JUCE's rule; JUCE's own gave %s)\n", juce.c_str());
         bool unused = false;
         CHECK_EQ (dragged (true, false, unused), wanted);
         if (pointable) CHECK_EQ (dragged (true, true, unused), wanted);

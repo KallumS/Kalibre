@@ -19,6 +19,7 @@
 #include "Parameter.h"
 #include "Processor.h"
 #include "Model.h"
+#include "Files.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -67,15 +68,15 @@ public:
         Kind kind = Kind::Empty;
         PluginRef ref;
         std::unique_ptr<juce::AudioPluginInstance> plugin;
-        juce::File file;
+        kf::File file;
         juce::AudioBuffer<float> sample;
         double sampleRate = 48000;
-        juce::String name() const;
+        kf::String name() const;
     };
 
     // Message thread.
-    bool loadPlugin (int corner, const PluginRef&, juce::String& error);
-    bool loadSample (int corner, const juce::File&, juce::String& error);
+    bool loadPlugin (int corner, const PluginRef&, kf::String& error);
+    bool loadSample (int corner, const kf::File&, kf::String& error);
     void clearCorner (int corner);
     const Corner& corner (int i) const { return corners[(size_t) i]; }
 

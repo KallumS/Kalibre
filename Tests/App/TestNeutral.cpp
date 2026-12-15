@@ -113,7 +113,7 @@ AudioBuffer<float> render (Engine& engine, const Project& p, double seconds, int
     Engine::RenderOptions o;
     o.start = start; o.end = start + seconds; o.tail = 0; o.dither = dither; o.bitDepth = bits;
     const auto out = folder().getChildFile ("render.wav");
-    String error;
+    kf::String error;
     CHECK (engine.render (p, folder(), out, o, {}, error));
     return read (out);
 }

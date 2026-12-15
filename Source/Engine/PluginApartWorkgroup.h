@@ -9,6 +9,8 @@
 // asks for it at Prepare. Off the Mac, nothing: every call says no.
 #pragma once
 
+#include "Text.h"
+
 #include <juce_core/juce_core.h>
 
 namespace kal::apartworkgroup
@@ -16,22 +18,22 @@ namespace kal::apartworkgroup
 // Kalibre: the audio device whose workgroup helpers join, by name, when it
 // isn't JUCE's own device for this process (which is looked for first).
 // Empty: none. Any thread.
-void setDevice (const juce::String& name);
+void setDevice (const kf::String& name);
 
 // Kalibre: the name helpers ask at, offered from the first call on. Empty
 // off the Mac, or if it couldn't be offered.
-juce::String serviceName();
+kf::String serviceName();
 // Kalibre: moves on with every setDevice (a device started), so helpers ask again.
 juce::uint32 version();
 
 // The helper's control thread: asks Kalibre at that name and keeps what
 // came. True when a workgroup came.
-bool fetch (const juce::String& service);
+bool fetch (const kf::String& service);
 
 // The helper's playing thread, before each block: joins the newest fetched
 // workgroup when it changed (leaving the one before). True while in one.
 bool joinNewest();
 
 // Tests: the system's default output device's name (empty: none, or not the Mac).
-juce::String defaultOutputDevice();
+kf::String defaultOutputDevice();
 } // namespace kal::apartworkgroup

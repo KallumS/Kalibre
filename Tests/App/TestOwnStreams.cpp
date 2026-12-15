@@ -255,7 +255,7 @@ TEST ("stage 6 (0199, layer 6): kf's memory streams write and read numbers, word
         juce::MemoryBlock rest;
         std::string kRest = "x";
         rest.append ("x", 1);
-        j.readIntoMemoryBlock (rest, (ssize_t) most);
+        j.readIntoMemoryBlock (rest, (juce::pointer_sized_int) most);
         k.readIntoString (kRest, most);
         same (bytesOf (rest) == kRest, "readIntoMemoryBlock");
         j.setPosition (0);
@@ -438,7 +438,7 @@ TEST ("stage 6 (0199, layer 6): zlib's squeezing gives JUCE's bytes at every lev
             juce::MemoryInputStream jin (jOut.getData(), jOut.getDataSize(), false);
             juce::GZIPDecompressorInputStream j (&jin, false, juce::GZIPDecompressorInputStream::zlibFormat);
             juce::MemoryBlock jb;
-            j.readIntoMemoryBlock (jb, (ssize_t) most);
+            j.readIntoMemoryBlock (jb, (juce::pointer_sized_int) most);
             std::string kb;
             kf::zlib::decompressData (jOut.getData(), jOut.getDataSize(), kb, kf::GZIPDecompressorInputStream::zlibFormat, most);
             same (bytesOf (jb) == kb, "at most", whereDiffer (bytesOf (jb), kb));

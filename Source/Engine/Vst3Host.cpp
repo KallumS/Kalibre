@@ -86,13 +86,17 @@ IPtr<T> query (FUnknown* from, const TUID iid)
     return {};
 }
 
-String text (const Vst::TChar* s) { return String (CharPointer_UTF16 (reinterpret_cast<const CharPointer_UTF16::CharType*> (s))); }
+kf::String text (const Vst::TChar* s) { return kf::String::fromUTF16 (reinterpret_cast<const char16_t*> (s)); }
 
-void toTChars (const String& s, Vst::String128 out)
+// As JUCE's toUTF16 walked by character: each one's low 16 bits, at most 127, to the first 0.
+void toTChars (const kf::String& s, Vst::String128 out)
 {
-    const auto u = s.toUTF16();
     size_t i = 0;
-    for (auto p = u; ! p.isEmpty() && i < 127; ++p) out[i++] = (Vst::TChar) *p;
+    for (auto c : s.characters())
+    {
+        if (c == 0 || i >= 127) break;
+        out[i++] = (Vst::TChar) c;
+    }
     out[i] = 0;
 }
 
@@ -223,7 +227,7 @@ struct HostApplication final : public Counted<Vst::IHostApplication>
     // The program's own name, as JUCE's hosting gives it ("Kalibre").
     tresult PLUGIN_API getName (Vst::String128 name) override
     {
-        toTChars (File (String (kf::apart::thisProgram())).getFileNameWithoutExtension(), name);
+        toTChars (kf::File (kf::String (kf::apart::thisProgram())).getFileNameWithoutExtension(), name);
         return kResultOk;
     }
     tresult PLUGIN_API createInstance (TUID cid, TUID iid, void** obj) override
@@ -311,13 +315,13 @@ using GetFactory = IPluginFactory* (PLUGIN_API*)();
 struct Module
 {
     IPtr<IPluginFactory> factory;
-    String error;
+    kf::String error;
 };
 
-Module& moduleFor (const String& path)
+Module& moduleFor (const kf::String& path)
 {
     static std::mutex lock;
-    static std::map<String, Module> loaded;
+    static std::map<kf::String, Module> loaded;
     std::lock_guard<std::mutex> l (lock);
     auto [it, fresh] = loaded.try_emplace (path);
     auto& m = it->second;
@@ -334,7 +338,7 @@ Module& moduleFor (const String& path)
     if (entry != nullptr && ! entry (bundle)) { m.error = "it wouldn't start (bundleEntry)"; return m; }
     get = (GetFactory) CFBundleGetFunctionPointerForName (bundle, CFSTR ("GetPluginFactory"));
    #elif JUCE_WINDOWS
-    File f (path);
+    kf::File f (path);
     if (f.isDirectory())
     {
        #if defined (_M_ARM64) || defined (__aarch64__)
@@ -344,21 +348,21 @@ Module& moduleFor (const String& path)
        #endif
         f = f.getChildFile ("Contents").getChildFile (arch).getChildFile (f.getFileName());
     }
-    HMODULE dll = LoadLibraryW (f.getFullPathName().toWideCharPointer());
+    HMODULE dll = LoadLibraryW (toJuce (f.getFullPathName()).toWideCharPointer());
     if (dll == nullptr) { m.error = "its file couldn't be loaded"; return m; }
     using Entry = bool (PLUGIN_API*)();
     if (auto entry = (Entry) GetProcAddress (dll, "InitDll"); entry != nullptr && ! entry()) { m.error = "it wouldn't start (InitDll)"; return m; }
     get = (GetFactory) GetProcAddress (dll, "GetPluginFactory");
    #else
-    File f (path);
+    kf::File f (path);
     if (f.isDirectory())
     {
         utsname u {};
         uname (&u);
-        f = f.getChildFile ("Contents").getChildFile (String (u.machine) + "-linux").getChildFile (f.getFileNameWithoutExtension() + ".so");
+        f = f.getChildFile ("Contents").getChildFile (kf::String (u.machine) + "-linux").getChildFile (f.getFileNameWithoutExtension() + ".so");
     }
     void* so = dlopen (f.getFullPathName().toRawUTF8(), RTLD_LAZY | RTLD_LOCAL);
-    if (so == nullptr) { m.error = String ("its file couldn't be loaded: ") + dlerror(); return m; }
+    if (so == nullptr) { m.error = kf::String ("its file couldn't be loaded: ") + dlerror(); return m; }
     using Entry = bool (*) (void*);
     if (auto entry = (Entry) dlsym (so, "ModuleEntry"); entry != nullptr && ! entry (so)) { m.error = "it wouldn't start (ModuleEntry)"; return m; }
     get = (GetFactory) dlsym (so, "GetPluginFactory");
@@ -424,16 +428,16 @@ public:
         const int index;   // in the controller (Kalibre's list is in its groups' order, as JUCE's is)
         Vst::ParameterInfo info {};
         Parameter (Instance& o, int i, const Vst::ParameterInfo& p)
-            : PluginParameter (own (String (p.id)), 0, own (text (p.title)), attributesOf (p)), owner (o), index (i), info (p) {}
+            : PluginParameter (kf::String (p.id), 0, text (p.title), attributesOf (p)), owner (o), index (i), info (p) {}
         static kf::audio::ParameterAttributes attributesOf (const Vst::ParameterInfo& p)
         {
             kf::audio::ParameterAttributes a;
-            a.label = own (text (p.units));
+            a.label = text (p.units);
             a.automatable = (p.flags & Vst::ParameterInfo::kCanAutomate) != 0;
             return a;
         }
         // Its title and units read again (the plug-in said they changed).
-        void retitle() { setNameAndLabel (own (text (info.title)), own (text (info.units))); }
+        void retitle() { setNameAndLabel (text (info.title), text (info.units)); }
 
         float getValue() const override { return owner.values[(size_t) index].load (std::memory_order_relaxed); }
         void setValue (float v) override
@@ -460,20 +464,20 @@ public:
         {
             Vst::String128 s {};
             if (owner.controller != nullptr && owner.controller->getParamStringByValue (info.id, v, s) == kResultOk)
-                return own (text (s).substring (0, most));
+                return text (s).substring (0, most);
             return PluginParameter::getText (v, most);
         }
         float getValueForText (const kf::String& t) const override
         {
             Vst::String128 s {};
-            toTChars (toJuce (t), s);
+            toTChars (t, s);
             Vst::ParamValue v = 0;
             if (owner.controller != nullptr && owner.controller->getParamValueByString (info.id, s, v) == kResultOk) return (float) v;
             return PluginParameter::getValueForText (t);
         }
         float getDefaultValue() const override { return (float) info.defaultNormalizedValue; }
         // The whole title, whatever length is asked for (as JUCE's hosting).
-        kf::String getName (int) const override { return own (text (info.title)); }
+        kf::String getName (int) const override { return text (info.title); }
         int getNumSteps() const override { return info.stepCount == 0 ? defaultNumSteps() : info.stepCount + 1; }
         bool isDiscrete() const override { return getNumSteps() != defaultNumSteps(); }
         std::vector<kf::String> getAllValueStrings() const override { return {}; }
@@ -482,7 +486,7 @@ public:
     static std::unique_ptr<Instance> make (const PluginDescription& d, String& error)
     {
         auto& module = moduleFor (d.fileOrIdentifier);
-        if (module.factory == nullptr) { error = d.name + ": " + module.error; return nullptr; }
+        if (module.factory == nullptr) { error = d.name + ": " + toJuce (module.error); return nullptr; }
         auto host = owned (new HostApplication());
         if (auto f3 = query<IPluginFactory3> (module.factory.get(), IPluginFactory3_iid)) f3->setHostContext (static_cast<FUnknown*> (host.get()));
         // The class: by its name, as JUCE describes it; else the first audio class.
@@ -755,18 +759,18 @@ public:
 
     //==========================================================================
     // Programs: the plug-in's list for its program change parameter (as JUCE's hosting).
-    int getNumPrograms() const override { return programNames.size(); }
-    kf::String getProgramName (int i) const override { return i >= 0 ? own (programNames[i]) : kf::String(); }
+    int getNumPrograms() const override { return (int) programNames.size(); }
+    kf::String getProgramName (int i) const override { return i >= 0 && i < (int) programNames.size() ? programNames[(size_t) i] : kf::String(); }
     int getCurrentProgram() const override
     {
         if (programNames.size() > 0)
-            if (auto* p = byId (programParameter)) return kf::largest (0, kf::roundToInt (p->getValue() * (float) (programNames.size() - 1)));
+            if (auto* p = byId (programParameter)) return kf::largest (0, kf::roundToInt (p->getValue() * (float) ((int) programNames.size() - 1)));
         return 0;
     }
     void setCurrentProgram (int i) override
     {
-        if (programNames.size() == 0) return;
-        const auto v = (Vst::ParamValue) i / (Vst::ParamValue) kf::largest (1, programNames.size() - 1);
+        if (programNames.empty()) return;
+        const auto v = (Vst::ParamValue) i / (Vst::ParamValue) kf::largest (1, (int) programNames.size() - 1);
         if (auto* p = byId (programParameter)) p->setValueNotifyingHost ((float) v);
     }
 
@@ -890,7 +894,7 @@ private:
     std::unique_ptr<std::atomic<float>[]> values;
     std::unique_ptr<std::atomic<bool>[]> toProcessor, toController;
     std::atomic<bool> heard { false };
-    StringArray programNames;
+    std::vector<kf::String> programNames;
     Layout busLayout;                           // its buses as it gives them (names, channels, on at first)
     std::array<std::vector<int>, 2> lastOn;     // each bus's channels when last on (JUCE's last enabled layout)
     Vst::ParamID programParameter = Vst::kNoParamId;
@@ -981,7 +985,7 @@ private:
                 Vst::SpeakerArrangement a = 0;
                 if (p != nullptr && p->getBusArrangement (dir, i, a) == kResultOk)
                     if (auto set = channelSetOf (a)) channels = set->size();
-                const auto name = own (text (info.name));
+                const auto name = text (info.name);
                 const bool on = (info.flags & Vst::BusInfo::kDefaultActive) != 0;
                 if (first)
                 {
@@ -1037,7 +1041,7 @@ private:
             if (auto g = groups.find (id); g != groups.end()) return g->second;
             auto u = units.find (id);
             if (u == units.end()) return groups[Vst::kRootUnitId];
-            auto* group = &groupFor (u->second.parentUnitId)->addGroup (own (String (u->first)), own (text (u->second.name)), {});
+            auto* group = &groupFor (u->second.parentUnitId)->addGroup (kf::String (u->first), text (u->second.name), {});
             groups[u->first] = group;
             return group;
         };
@@ -1084,7 +1088,7 @@ private:
             {
                 Vst::String128 name {};
                 unitInfo->getProgramName (info.id, k, name);
-                programNames.add (text (name));
+                programNames.push_back (text (name));
             }
             break;
         }
@@ -1619,7 +1623,7 @@ struct ContextMenu final : public Counted<Vst::IContextMenu>
                 {
                     auto sub = std::move (menus.back());
                     menus.pop_back();
-                    menus.back().addSubMenu (own (text (groups.back()->name)), std::move (sub),
+                    menus.back().addSubMenu (text (groups.back()->name), std::move (sub),
                                              ! has (groups.back()->flags, Item::kIsDisabled), has (groups.back()->flags, Item::kIsChecked));
                     groups.pop_back();
                 }
@@ -1627,7 +1631,7 @@ struct ContextMenu final : public Counted<Vst::IContextMenu>
             else if (has (item.flags, Item::kIsSeparator))
                 menus.back().addSeparator();
             else
-                menus.back().addItem (item.tag != 0 ? (int) item.tag : zeroTag, own (text (item.name)),
+                menus.back().addItem (item.tag != 0 ? (int) item.tag : zeroTag, text (item.name),
                                       ! has (item.flags, Item::kIsDisabled), has (item.flags, Item::kIsChecked));
         }
         // At its place in the plug-in's window; at the pointer when it has none open.
@@ -1800,7 +1804,7 @@ int channelsOf (Vst::IComponent& c, Vst::BusDirection direction)
 std::vector<kf::plugins::Description> byLoading (const kf::File& file)
 {
     std::vector<kf::plugins::Description> out;
-    auto& module = moduleFor (toJuce (file.getFullPathName()));
+    auto& module = moduleFor (file.getFullPathName());
     if (module.factory == nullptr) return out;
     auto& factory = *module.factory;
     PFactoryInfo factoryInfo {};

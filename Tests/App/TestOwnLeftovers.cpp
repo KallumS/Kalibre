@@ -161,7 +161,11 @@ TEST ("stage 6 (0199, layer 6): timers due together come in the order JUCE's do,
     }
     if (story (jl) != story (kl)) std::printf ("    JUCE's %s\n", check::describe (jl, kl).c_str());
     CHECK_EQ (story (kl), story (jl));
-    CHECK_EQ (story (kl), (std::vector<std::string> { "A", "C", "C", "A", "E after D", "B0", "D2", "E1", "A and C called on" }));
+    // The order on a quick machine; on a busy one (CI's Mac, Build 884) JUCE's own come in
+    // another, and what's checked is that Kalibre's come in the same as JUCE's (above).
+    const std::vector<std::string> quick { "A", "C", "C", "A", "E after D", "B0", "D2", "E1", "A and C called on" };
+    if (story (jl) == quick) CHECK_EQ (story (kl), quick);
+    else std::printf ("    a busy machine: JUCE's own timers came in another order\n");
 }
 
 TEST ("stage 6 (0199, layer 6): a timer started and stopped from another thread is called on the message thread, after its interval, as JUCE's")

@@ -79,7 +79,7 @@ TEST ("engine: plug-in delay compensation lines up a delayed track with an undel
     Engine::RenderOptions o;
     o.start = 0; o.end = 1.0; o.tail = 0.2; o.dither = false; o.bitDepth = 32;
     const auto out = tempFolder().getChildFile ("pdc.wav");
-    String error;
+    kf::String error;
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
     const auto clicks = clicksIn (out);
     CHECK_EQ (clicks.size(), size_t (1));            // one click, not two 300 samples apart
@@ -98,7 +98,7 @@ TEST ("engine: a negative track delay plays a track early in a render")
     Engine::RenderOptions o;
     o.start = 0; o.end = 2.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
     const auto out = tempFolder().getChildFile ("delay.wav");
-    String error;
+    kf::String error;
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
     const auto clicks = clicksIn (out);
     CHECK_EQ (clicks.size(), size_t (1));
@@ -117,7 +117,7 @@ TEST ("engine: folders inside folders sum into the master; muting a folder silen
     edit::addClip (p, t, audioClip (click, 0, PPQ * 2));
     Engine::RenderOptions o;
     o.start = 0; o.end = 0.5; o.tail = 0; o.dither = false; o.bitDepth = 32;
-    String error;
+    kf::String error;
     const auto out = tempFolder().getChildFile ("folders.wav");
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
     CHECK_EQ (clicksIn (out).size(), size_t (1));
@@ -155,7 +155,7 @@ TEST ("engine: the X/Y morph plays its sample corners by the pad's weights")
     OwnProcessor held (std::make_unique<MorphProcessor> (plugins));   // as the engine holds it (stage 6)
     auto& morph = *kfOf<MorphProcessor> (&held);
     const auto click = clickFile (0.0);
-    String error;
+    kf::String error;
     CHECK (morph.loadSample (0, click, error));   // A, top left
     held.setPlayConfigDetails (2, 2, 48000, 256);
     held.prepareToPlay (48000, 256);
@@ -252,7 +252,7 @@ TEST ("engine: a track's sound reaches another track's plug-in through its sidec
     Engine::RenderOptions o;
     o.start = 0; o.end = 1.0; o.tail = 0.2; o.dither = false; o.bitDepth = 32;
     const auto out = tempFolder().getChildFile ("sidechain.wav");
-    String error;
+    kf::String error;
     // The kick routed into the bass track and also into its sidechain: allowed, it's not a loop.
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
     CHECK (engine.sidechainChannels (dev) == 2);
@@ -318,7 +318,7 @@ TEST ("loudness: an export at -14 LUFS comes out at -14 LUFS, and the master's m
     o.start = 0; o.end = 4.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
     o.loudnessTarget = -14.0;
     const auto out = tempFolder().getChildFile ("loud.wav");
-    String error;
+    kf::String error;
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
     AudioFormatManager fm;
     fm.registerBasicFormats();
@@ -352,7 +352,7 @@ TEST ("automation: a mute lane silences a click; a send lane's level is followed
     Engine::RenderOptions o;
     o.start = 0; o.end = 1.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
     const auto out = tempFolder().getChildFile ("mute-auto.wav");
-    String error;
+    kf::String error;
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
     CHECK (clicksIn (out).empty());
 
@@ -378,7 +378,7 @@ TEST ("instruments: the built-in synth and sampler play a track's notes")
     Engine::RenderOptions o;
     o.start = 0; o.end = 1.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
     const auto out = tempFolder().getChildFile ("synth.wav");
-    String error;
+    kf::String error;
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
     AudioFormatManager fm;
     fm.registerBasicFormats();
@@ -399,7 +399,7 @@ TEST ("instruments: the built-in synth and sampler play a track's notes")
     const Id s = edit::addTrack (q, TrackKind::Track, "Sampler");
     const Id dev = edit::addDevice (q, s, samplerRef(), DeviceRole::Instrument);
     KalibreSampler loader;
-    String err;
+    kf::String err;
     CHECK (loader.load (clickFile (0.5), err));
     const auto kept = loader.getState();
     const MemoryBlock m (kept.data(), kept.size());
@@ -444,7 +444,7 @@ TEST ("surround: a 5.1 mix exports six channels, a track ahead in the centre and
     Engine::RenderOptions o;
     o.start = 0; o.end = 1.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
     const auto out = tempFolder().getChildFile ("surround.wav");
-    String error;
+    kf::String error;
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
     int channels = 0;
     auto pk = peaksPerChannel (out, channels);
@@ -476,7 +476,7 @@ TEST ("routing: an instrument's second output plays on a track of its own; a har
     Engine::RenderOptions o;
     o.start = 0; o.end = 0.5; o.tail = 0; o.dither = false; o.bitDepth = 32;
     const auto out = tempFolder().getChildFile ("multiout.wav");
-    String error;
+    kf::String error;
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
     int channels = 0;
     auto pk = peaksPerChannel (out, channels);
@@ -502,7 +502,7 @@ TEST ("chance and timing: an export plays each note as often as its chance says,
         const Id s = edit::addTrack (q, TrackKind::Track, "Hats");
         const Id dev = edit::addDevice (q, s, samplerRef(), DeviceRole::Instrument);
         KalibreSampler loader;
-        String err;
+        kf::String err;
         loader.load (clickFile (0.05), err);
         const auto kept = loader.getState();
         const MemoryBlock m (kept.data(), kept.size());
@@ -522,7 +522,7 @@ TEST ("chance and timing: an export plays each note as often as its chance says,
     };
     Engine::RenderOptions o;
     o.start = 0; o.end = 21.5; o.tail = 0; o.dither = false; o.bitDepth = 32;
-    String error;
+    kf::String error;
     // A click is one sample loud; count those apart from each other.
     auto clicks = [] (const File& f)
     {
@@ -614,7 +614,7 @@ TEST ("jsfx: Reese Basser and Instrument Creator play a note; Reverberator rings
     };
     Engine::RenderOptions o;
     o.start = 0; o.end = 2.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
-    String error;
+    kf::String error;
 
     for (const char* id : { "reese-basser", "instrument-creator" })
     {
@@ -884,7 +884,7 @@ TEST ("multi-core: a song played on every core comes out exactly as JUCE's own g
         ParallelGraph::ownGraphForTests() = was;
         engine.setParallel (way == EveryCore);
         engine.audioGraph().juceGraphOnly = way == Juce;
-        String error;
+        kf::String error;
         CHECK (engine.render (p, tempFolder(), out, o, {}, error));
         return engine.audioGraph().blocksByPlan.load();
     };
@@ -929,7 +929,7 @@ TEST ("own graph (0193, layer 2): a busy song rendered with Kalibre's own graph 
         Engine engine (plugins);
         ParallelGraph::ownGraphForTests() = was;
         engine.setParallel (true);
-        String error;
+        kf::String error;
         CHECK (engine.render (p, tempFolder(), out, o, {}, error));
         return Result { engine.audioGraph().blocksByPlan.load(), engine.audioGraph().blocksByJuce.load(), engine.audioGraph().isOwn() };
     };
@@ -1247,7 +1247,7 @@ TEST ("multi-core: heavy plug-ins on several tracks are played on several thread
     }
     Engine::RenderOptions o;
     o.start = 0; o.end = 1.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
-    String error;
+    kf::String error;
     auto timed = [&] (bool parallel)
     {
         engine.setParallel (parallel);
@@ -1306,7 +1306,7 @@ TEST ("multi-core: with one long chain and nothing beside it, the helpers sleep 
     for (int i = 0; i < 3; ++i) edit::addTrack (p, TrackKind::Track, "Empty " + std::to_string (i));
     Engine::RenderOptions o;
     o.start = 0; o.end = 1.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
-    String error;
+    kf::String error;
     const int parksBefore = engine.audioGraph().parks.load();
     const double cpu0 = processCpuSeconds();
     const auto wall0 = Time::getMillisecondCounterHiRes();
@@ -1616,7 +1616,7 @@ TEST ("sampler: Slices cuts the sample at its hits, a key each from the root (00
 {
     OwnProcessor sHeld (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
     auto& s = *kfOf<KalibreSampler> (&sHeld);
-    String err;
+    kf::String err;
     CHECK (s.load (fourHits(), err));
     setParam (s, KalibreSampler::Mode, 1);
     const auto points = s.slicePoints();
@@ -1640,7 +1640,7 @@ TEST ("sampler: Speed in Keys is tape; Granular keeps the pitch at half speed, a
 {
     OwnProcessor sHeld (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
     auto& s = *kfOf<KalibreSampler> (&sHeld);
-    String err;
+    kf::String err;
     CHECK (s.load (sineFile (440, 2.0), err));
     setParam (s, KalibreSampler::Speed, 2.0f);
     const auto fast = playNote (sHeld, 60, 0.5);
@@ -1667,7 +1667,7 @@ TEST ("sampler: Granular's spray is the same each time it's played from the star
 {
     OwnProcessor sHeld (std::make_unique<KalibreSampler>());   // as the engine holds it (stage 6)
     auto& s = *kfOf<KalibreSampler> (&sHeld);
-    String err;
+    kf::String err;
     CHECK (s.load (sineFile (440, 2.0), err));
     setParam (s, KalibreSampler::Mode, 2);
     setParam (s, KalibreSampler::Spray, 0.5f);
@@ -1726,7 +1726,7 @@ TEST ("192 kHz: an interface running at 192 kHz plays and exports the song at 19
     const Id t = edit::addTrack (p, TrackKind::Track, "Sampler");
     const Id dev = edit::addDevice (p, t, samplerRef(), DeviceRole::Instrument);
     KalibreSampler loader;
-    String err;
+    kf::String err;
     CHECK (loader.load (sineFile (440, 2.0), err));
     const auto kept = loader.getState();
     const MemoryBlock m (kept.data(), kept.size());
@@ -1736,7 +1736,7 @@ TEST ("192 kHz: an interface running at 192 kHz plays and exports the song at 19
     Engine::RenderOptions o;
     o.start = 0; o.end = 2.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
     const auto out = tempFolder().getChildFile ("192k.wav");
-    String error;
+    kf::String error;
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
     AudioFormatManager fm;
     fm.registerBasicFormats();
@@ -1944,7 +1944,7 @@ TEST ("quick changes (0193, layer 3): a song changed many times, a track at a ti
     o.start = 0; o.end = 4.0; o.tail = 0.5; o.dither = false; o.bitDepth = 32;
     const auto changed = tempFolder().getChildFile ("quick-changes-changed.wav");
     const auto fresh = tempFolder().getChildFile ("quick-changes-fresh.wav");
-    String error;
+    kf::String error;
     CHECK (engine.render (p, tempFolder(), changed, o, {}, error));
     engine.audioDeviceStopped();
     {
@@ -2206,7 +2206,7 @@ TEST ("export: Record the Tail lets what's sounding ring out past the end, nothi
     o.start = 0; o.end = 2.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
     o.ringOut = true;
     const auto out = tempFolder().getChildFile ("ring.wav");
-    String error;
+    kf::String error;
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
     auto b = readExport (out);
     const double seconds = b.getNumSamples() / 48000.0;
@@ -2229,7 +2229,7 @@ TEST ("export: the Second Pass plays the range once unheard and exports the next
     Engine::RenderOptions o;
     o.start = 0; o.end = 2.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
     const auto out = tempFolder().getChildFile ("second.wav");
-    String error;
+    kf::String error;
     CHECK (engine.render (p, tempFolder(), out, o, {}, error));
     auto first = readExport (out);
     CHECK (loudestIn (first, 0.0, 0.2) == 0.0f);            // the first pass starts silent
@@ -2257,7 +2257,7 @@ TEST ("export: one engine exporting the same song twice makes the same file, sam
     Engine::RenderOptions o;
     o.start = 0; o.end = 2.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
     const auto a = tempFolder().getChildFile ("twice-a.wav"), b = tempFolder().getChildFile ("twice-b.wav");
-    String error;
+    kf::String error;
     CHECK (engine.render (p, tempFolder(), a, o, {}, error));
     CHECK (engine.render (p, tempFolder(), b, o, {}, error));
     const auto x = readExport (a), y = readExport (b);

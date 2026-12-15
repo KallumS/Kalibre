@@ -18,6 +18,7 @@
 #pragma once
 
 #include "Model.h"
+#include "Text.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -49,7 +50,7 @@ PluginRef jsfxRef (const JsfxSpec&);
 // (decision 0093): a slot of the memory named `name`, made if need be;
 // nullptr while no JSFX using that name is open. Midular's and MIDI
 // Production Center's own scripts hand phrases over through it.
-double* jsfxGmem (const juce::String& name, unsigned int index);
+double* jsfxGmem (const kf::String& name, unsigned int index);
 // The JSFX a device is ("midular"), or empty if it isn't one.
 juce::String jsfxIdOf (juce::AudioPluginInstance&);
 // A JSFX parameter in its slider's own units, as REAPER's TrackFX_GetParam and

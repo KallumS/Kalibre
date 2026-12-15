@@ -50,8 +50,8 @@ public:
     const Band& band (int i) const { return part (i); }
 
     InUse partsInUse() const override;
-    juce::String partName (int b) const override { return bandName (b, bands()); }
-    juce::String partDetail (int b) const override;
+    kf::String partName (int b) const override { return bandName (b, bands()); }
+    kf::String partDetail (int b) const override;
 
     // Message thread.
     void setBands (int count);
@@ -60,7 +60,7 @@ public:
     float crossoverHz (int index) const;              // as played: in order, apart
     float bandLow (int b) const { return b == 0 ? 20.0f : crossoverHz (b - 1); }
     float bandHigh (int b) const { return b == bands() - 1 ? 20000.0f : crossoverHz (b); }
-    static juce::String bandName (int b, int count);
+    static kf::String bandName (int b, int count);
 
     // The input's spectrum for the picture: magnitudes (dB) at `points` frequencies, 20 Hz to 20 kHz, evenly in octaves.
     static constexpr int points = 160;

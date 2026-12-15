@@ -580,7 +580,7 @@ TEST ("engine: a message a plug-in sent arrives safely after its controller, or 
             CHECK (s != nullptr);
             if (! s) return;
             engine.onDevicePluginChanged = [&calls] { ++calls; };
-            String error;
+            kf::String error;
             CHECK (s->load (flatSound ("Late", 0.2, 0.3f), error));   // tells the engine, by a message
         }
         MessageManager::getInstance()->runDispatchLoopUntil (50);

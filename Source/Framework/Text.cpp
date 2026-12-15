@@ -311,6 +311,35 @@ String String::formatted (const char* format, ...)
     return String (std::move (out));
 }
 
+std::size_t String::copyToUTF8 (char* buffer, std::size_t maxBufferSizeBytes) const noexcept
+{
+    const auto v = bytesOf (text);
+    const char* p = v.data(), *end = v.data() + v.size();
+    auto bytesFor = [] (char32_t c) -> std::size_t { return c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; };
+    if (buffer == nullptr)
+    {
+        std::size_t n = 1;
+        while (p < end) n += bytesFor (text::next (p, end));
+        return n;
+    }
+    auto room = (std::ptrdiff_t) maxBufferSizeBytes - 1;
+    std::size_t at = 0;
+    while (p < end)
+    {
+        const char32_t c = text::next (p, end);
+        const auto need = bytesFor (c);
+        room -= (std::ptrdiff_t) need;
+        if (room < 0) break;
+        if (need == 1) buffer[at] = (char) c;
+        else if (need == 2) { buffer[at] = (char) (0xc0 | (c >> 6)); buffer[at + 1] = (char) (0x80 | (c & 0x3f)); }
+        else if (need == 3) { buffer[at] = (char) (0xe0 | (c >> 12)); buffer[at + 1] = (char) (0x80 | ((c >> 6) & 0x3f)); buffer[at + 2] = (char) (0x80 | (c & 0x3f)); }
+        else { buffer[at] = (char) (0xf0 | (c >> 18)); buffer[at + 1] = (char) (0x80 | ((c >> 12) & 0x3f)); buffer[at + 2] = (char) (0x80 | ((c >> 6) & 0x3f)); buffer[at + 3] = (char) (0x80 | (c & 0x3f)); }
+        at += need;
+    }
+    buffer[at] = 0;
+    return at + 1;
+}
+
 std::u32string String::characters() const
 {
     const auto v = bytesOf (text);
@@ -924,6 +953,123 @@ String join (const std::vector<String>& parts, const String& separator)
         out += parts[i].toStdString();
     }
     return String (out);
+}
+
+namespace
+{
+// JUCE's CharacterFunctions::findEndOfToken: the first break character outside quotes.
+std::size_t endOfToken (const U& t, std::size_t i, const U& breaks, const U& quotes)
+{
+    char32_t quote = 0;
+    for (; i < t.size(); ++i)
+    {
+        const char32_t c = t[i];
+        if (quote == 0 && breaks.find (c) != U::npos) break;
+        if (quotes.find (c) != U::npos)
+        {
+            if (quote == 0) quote = c;
+            else if (quote == c) quote = 0;
+        }
+    }
+    return i;
+}
+}
+
+std::vector<String> fromTokens (const String& text, const String& breakCharacters, const String& quoteCharacters)
+{
+    std::vector<String> out;
+    const auto t = text.characters(), breaks = breakCharacters.characters(), quotes = quoteCharacters.characters();
+    if (t.empty()) return out;
+    for (std::size_t i = 0;;)
+    {
+        const auto end = endOfToken (t, i, breaks, quotes);
+        out.push_back (make (t, i, end));
+        if (end >= t.size()) break;
+        i = end + 1;
+    }
+    return out;
+}
+
+std::vector<String> fromTokens (const String& text, bool preserveQuotedStrings)
+{
+    return fromTokens (text, " \n\r\t", preserveQuotedStrings ? "\"" : "");
+}
+
+std::vector<String> fromLines (const String& text)
+{
+    std::vector<String> out;
+    const auto t = text.characters();
+    if (t.empty()) return out;
+    for (std::size_t start = 0, i = 0;;)
+    {
+        if (i >= t.size()) { out.push_back (make (t, start, i)); break; }
+        const char32_t c = t[i];
+        if (c == '\n' || c == '\r')
+        {
+            out.push_back (make (t, start, i));
+            i += (c == '\r' && i + 1 < t.size() && t[i + 1] == '\n') ? 2 : 1;
+            start = i;
+            continue;
+        }
+        ++i;
+    }
+    return out;
+}
+
+int indexOf (const std::vector<String>& strings, const String& s, bool ignoreCase, int start)
+{
+    for (auto i = (std::size_t) (start < 0 ? 0 : start); i < strings.size(); ++i)
+        if (ignoreCase ? strings[i].equalsIgnoreCase (s) : s == strings[i])
+            return (int) i;
+    return -1;
+}
+
+bool addIfNotAlreadyThere (std::vector<String>& strings, const String& s, bool ignoreCase)
+{
+    if (contains (strings, s, ignoreCase)) return false;
+    strings.push_back (s);
+    return true;
+}
+
+void removeDuplicates (std::vector<String>& strings, bool ignoreCase)
+{
+    for (int i = 0; i < (int) strings.size() - 1; ++i)
+    {
+        const auto s = strings[(std::size_t) i];
+        for (int next = i + 1;;)
+        {
+            next = indexOf (strings, s, ignoreCase, next);
+            if (next < 0) break;
+            strings.erase (strings.begin() + next);
+        }
+    }
+}
+
+void removeEmptyStrings (std::vector<String>& strings, bool removeWhitespaceStrings)
+{
+    for (auto i = strings.size(); i-- > 0;)
+        if (removeWhitespaceStrings ? ! strings[i].containsNonWhitespaceChars() : strings[i].isEmpty())
+            strings.erase (strings.begin() + (std::ptrdiff_t) i);
+}
+
+void removeString (std::vector<String>& strings, const String& s, bool ignoreCase)
+{
+    for (auto i = strings.size(); i-- > 0;)
+        if (ignoreCase ? strings[i].equalsIgnoreCase (s) : s == strings[i])
+            strings.erase (strings.begin() + (std::ptrdiff_t) i);
+}
+
+void sort (std::vector<String>& strings, bool ignoreCase)
+{
+    if (ignoreCase)
+        std::sort (strings.begin(), strings.end(), [] (const String& a, const String& b) { return a.compareIgnoreCase (b) < 0; });
+    else
+        std::sort (strings.begin(), strings.end());
+}
+
+void sortNatural (std::vector<String>& strings)
+{
+    std::sort (strings.begin(), strings.end(), [] (const String& a, const String& b) { return a.compareNatural (b) < 0; });
 }
 
 bool operator== (const String& a, const String& b) noexcept { return sameText (bytesOf (a.toStdString()), bytesOf (b.toStdString())); }

@@ -23,9 +23,9 @@ using kf::audio::roundToInt;
 //==============================================================================
 namespace params
 {
-String noteName (int note) { return midiNoteName (note); }
+kf::String noteName (int note) { return midiNoteName (note); }
 
-String dynamicMarking (float x)
+kf::String dynamicMarking (float x)
 {
     static const char* names[] = { "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff" };
     return names[kf::limit (0, 7, (int) (x * 8.0f))];
@@ -38,18 +38,18 @@ using kf::audio::Range;
 
 ParameterAttributes notAutomatable() { ParameterAttributes a; a.automatable = false; return a; }
 
-int noteFromText (const String& s)
+int noteFromText (const kf::String& s)
 {
     for (int n = 0; n < 128; ++n)
         if (noteName (n).equalsIgnoreCase (s.trim())) return n;
     return s.getIntValue();
 }
-String percentText (float v, int) { return String (kf::roundToInt (v * 100.0f)) + "%"; }
-float percentFromText (const String& s) { return s.getFloatValue() / 100.0f; }
-float floatFromText (const String& s) { return s.getFloatValue(); }
+kf::String percentText (float v, int) { return kf::String (kf::roundToInt (v * 100.0f)) + "%"; }
+float percentFromText (const kf::String& s) { return s.getFloatValue() / 100.0f; }
+float floatFromText (const kf::String& s) { return s.getFloatValue(); }
 kf::audio::ParameterFloat::ToText unit (const char* suffix, int decimals)
 {
-    return [suffix, decimals] (float v, int) { return String (v, decimals) + " " + suffix; };
+    return [suffix, decimals] (float v, int) { return kf::String (v, decimals) + " " + suffix; };
 }
 } // namespace
 
@@ -67,7 +67,7 @@ std::vector<std::unique_ptr<kf::audio::RangedParameter>> createLayout()
     l.push_back (std::make_unique<ParameterFloat> (variation, 1, "Variation", Range<float> (0.0f, 1.0f), 0.5f, notAutomatable(), percentText, percentFromText));
     l.push_back (std::make_unique<ParameterInt> (seed, 1, "Seed", 1, 9999, 1, notAutomatable()));
     l.push_back (std::make_unique<ParameterInt> (rootNote, 1, "Root note", -1, 127, -1, notAutomatable(),
-                                                 [] (int v, int) { return v < 0 ? String ("Auto") : noteName (v); }));
+                                                 [] (int v, int) { return v < 0 ? kf::String ("Auto") : noteName (v); }));
     l.push_back (std::make_unique<ParameterFloat> (formant, 1, "Formant", Range<float> (0.0f, 1.0f), 0.75f, ParameterAttributes(), percentText, percentFromText));
     l.push_back (std::make_unique<ParameterFloat> (brightness, 1, "Brightness", Range<float> (0.0f, 18.0f, 0.1f), 8.0f, ParameterAttributes(), unit ("dB/oct", 1), floatFromText));
     l.push_back (std::make_unique<ParameterFloat> (sourceDynamic, 1, "Source dynamic", Range<float> (0.0f, 1.0f), 0.6f, ParameterAttributes(),
@@ -76,14 +76,14 @@ std::vector<std::unique_ptr<kf::audio::RangedParameter>> createLayout()
     l.push_back (std::make_unique<ParameterInt> (partials, 1, "Partials", 16, 256, 128));
     l.push_back (std::make_unique<ParameterFloat> (dynRange, 1, "Dynamic range", Range<float> (0.0f, 48.0f, 0.1f), 24.0f, ParameterAttributes(), unit ("dB", 1), floatFromText));
     l.push_back (std::make_unique<ParameterBool> (velocityBlend, 1, "Layer blend", true));
-    l.push_back (std::make_unique<ParameterChoice> (dynSource, 1, "Dynamics from", std::vector<String> { "Velocity", "Mod Wheel" }, 0));
-    l.push_back (std::make_unique<ParameterChoice> (rrMode, 1, "Round robin order", std::vector<String> { "Cycle", "Random" }, 0));
+    l.push_back (std::make_unique<ParameterChoice> (dynSource, 1, "Dynamics from", std::vector<kf::String> { "Velocity", "Mod Wheel" }, 0));
+    l.push_back (std::make_unique<ParameterChoice> (rrMode, 1, "Round robin order", std::vector<kf::String> { "Cycle", "Random" }, 0));
     l.push_back (std::make_unique<ParameterFloat> (attack, 1, "Attack", Range<float> (0.0f, 2000.0f, 0.0f, 0.35f), 0.0f, ParameterAttributes(), unit ("ms", 0), floatFromText));
     l.push_back (std::make_unique<ParameterFloat> (release, 1, "Release", Range<float> (10.0f, 5000.0f, 0.0f, 0.35f), 350.0f, ParameterAttributes(), unit ("ms", 0), floatFromText));
     l.push_back (std::make_unique<ParameterFloat> (glide, 1, "Legato glide", Range<float> (10.0f, 500.0f, 0.0f, 0.5f), 90.0f, ParameterAttributes(), unit ("ms", 0), floatFromText));
     l.push_back (std::make_unique<ParameterFloat> (tremoloRate, 1, "Tremolo rate", Range<float> (3.0f, 16.0f, 0.01f), 9.0f, ParameterAttributes(), unit ("Hz", 1), floatFromText));
     l.push_back (std::make_unique<ParameterFloat> (pitchDrift, 1, "Pitch drift", Range<float> (0.0f, 1.0f), 0.7f, ParameterAttributes(), percentText, percentFromText));
-    l.push_back (std::make_unique<ParameterChoice> (sustainMode, 1, "Sustain", std::vector<String> { "Auto", "Loop", "Natural" }, 0));
+    l.push_back (std::make_unique<ParameterChoice> (sustainMode, 1, "Sustain", std::vector<kf::String> { "Auto", "Loop", "Natural" }, 0));
     l.push_back (std::make_unique<ParameterFloat> (gain, 1, "Gain", Range<float> (-36.0f, 12.0f, 0.1f), 0.0f, ParameterAttributes(), unit ("dB", 1), floatFromText));
     l.push_back (std::make_unique<ParameterFloat> (width, 1, "Stereo width", Range<float> (0.0f, 1.0f), 0.3f, ParameterAttributes(), percentText, percentFromText));
     l.push_back (std::make_unique<ParameterInt> (polyphony, 1, "Polyphony", 1, 32, 24));
@@ -258,7 +258,7 @@ IviDevice::IviDevice() : worker (std::make_unique<Worker>())
         // Not snapped, as JUCE's adapter starts.
         k->raw = p->getNormalisableRange().convertFrom0to1 (p->getDefaultValue());
         for (auto* id : structuralParams())
-            k->structural |= p->getParameterID() == String (id);
+            k->structural |= p->getParameterID() == kf::String (id);
         p->addListener (this);
         knobs.push_back (std::move (k));
         addParameter (std::move (p));
@@ -295,7 +295,7 @@ kf::audio::Processor::Description IviDevice::describe() const
 IviDevice::Knob* IviDevice::knob (const char* id) const
 {
     for (auto& k : knobs)
-        if (k->parameter->getParameterID() == String (id)) return k.get();
+        if (k->parameter->getParameterID() == kf::String (id)) return k.get();
     return nullptr;
 }
 
@@ -388,7 +388,7 @@ void IviDevice::loadSampleFile (const kf::File& file)
     auto reader = kf::audio::Reader::openAny (file);
     if (reader == nullptr)
     {
-        say (String ("Couldn’t read “") + file.getFileName() + String ("”. Choose a WAV, AIFF, FLAC, Ogg or MP3 file."), true);
+        say (kf::String ("Couldn’t read “") + file.getFileName() + kf::String ("”. Choose a WAV, AIFF, FLAC, Ogg or MP3 file."), true);
         return;
     }
 
@@ -396,7 +396,7 @@ void IviDevice::loadSampleFile (const kf::File& file)
     const int len = (int) std::min (reader->lengthInSamples, maxSamples);
     if (len < 64)
     {
-        say (String ("“") + file.getFileName() + String ("” is too short to use. Choose a sample of at least a tenth of a second."), true);
+        say (kf::String ("“") + file.getFileName() + kf::String ("” is too short to use. Choose a sample of at least a tenth of a second."), true);
         return;
     }
 
@@ -419,7 +419,7 @@ void IviDevice::loadDemo()
     setSourceAudio (makeDemoSample (o), o.sampleRate, "Demo Strings", true);
 }
 
-void IviDevice::setSourceAudio (kf::audio::Buffer<float> mono, double sampleRate, const String& name, bool keepForUndo)
+void IviDevice::setSourceAudio (kf::audio::Buffer<float> mono, double sampleRate, const kf::String& name, bool keepForUndo)
 {
     {
         std::lock_guard<std::mutex> lock (modelMutex);
@@ -450,7 +450,7 @@ void IviDevice::makeNewTakes()
     seed->setValueNotifyingHost (seed->convertTo0to1 ((float) next));
     undoKind = UndoKind::seed;
     undoSeed = old;
-    say (String ("New round robins and layer variations, from seed ") + String (next) + ".", false, true);
+    say (kf::String ("New round robins and layer variations, from seed ") + kf::String (next) + ".", false, true);
 }
 
 void IviDevice::undo()
@@ -460,7 +460,7 @@ void IviDevice::undo()
         auto* seed = parameter (params::seed);
         seed->setValueNotifyingHost (seed->convertTo0to1 ((float) undoSeed));
         undoKind = UndoKind::none;
-        say (String ("The takes from seed ") + String (undoSeed) + String (" are back."));
+        say (kf::String ("The takes from seed ") + kf::String (undoSeed) + kf::String (" are back."));
     }
     else if (undoKind == UndoKind::sample)
     {
@@ -490,7 +490,7 @@ IviDevice::Message IviDevice::getMessage() const
     return message;
 }
 
-void IviDevice::say (const String& text, bool warning, bool canUndo)
+void IviDevice::say (const kf::String& text, bool warning, bool canUndo)
 {
     {
         std::lock_guard<std::mutex> lock (statusMutex);
@@ -508,7 +508,7 @@ void IviDevice::startAnalysis()
 {
     kf::audio::Buffer<float> audio;
     double rate;
-    String name;
+    kf::String name;
     {
         std::lock_guard<std::mutex> lock (modelMutex);
         if (sourceAudio.getNumSamples() == 0)
@@ -524,7 +524,7 @@ void IviDevice::startAnalysis()
     const int generation = ++analysisGeneration;
     analysing = true;
     analysisProgress = 0.0f;
-    say (String ("Analysing “") + name + String ("”…"));
+    say (kf::String ("Analysing “") + name + kf::String ("”…"));
 
     auto aliveFlag = alive;
     addJob ([this, audio = std::move (audio), rate, name, opt, generation, aliveFlag]
@@ -547,7 +547,7 @@ void IviDevice::startAnalysis()
             analysing = false;
             if (result == nullptr)
             {
-                say (String ("“") + name + String ("” is silent or too short to analyse. Choose a longer sample."), true);
+                say (kf::String ("“") + name + kf::String ("” is silent or too short to analyse. Choose a longer sample."), true);
                 return;
             }
             {
@@ -557,17 +557,17 @@ void IviDevice::startAnalysis()
             rebuildInstrument();
             const auto& m = *result;
             const auto bs = currentBuildSettings();
-            String s;
-            s << String ("“") << name << String ("” is ready — ");
+            kf::String s;
+            s << kf::String ("“") << name << kf::String ("” is ready — ");
             if (m.pitched)
-                s << "root " << params::noteName ((int) std::round (m.rootMidi)) << " (" << String (m.f0Ref, 1) << " Hz), ";
+                s << "root " << params::noteName ((int) std::round (m.rootMidi)) << " (" << kf::String (m.f0Ref, 1) << " Hz), ";
             else
-                s << String ("no clear pitch, so it’s played as C4, ");
+                s << kf::String ("no clear pitch, so it’s played as C4, ");
             s << (m.decaying ? "a plucked or struck sound" : "a sustained sound") << ", " << m.numPartials << " partials. "
-              << (bs.highKey - bs.lowKey + 1) << String (" keys × ") << bs.numLayers << String (" layers × ")
+              << (bs.highKey - bs.lowKey + 1) << kf::String (" keys × ") << bs.numLayers << kf::String (" layers × ")
               << bs.numRoundRobins << " round robins.";
             if (! m.pitched)
-                s << String (" If it should have a pitch, set Root note.");
+                s << kf::String (" If it should have a pitch, set Root note.");
             bool canUndo;
             {
                 std::lock_guard<std::mutex> lock (modelMutex);
@@ -599,7 +599,7 @@ std::shared_ptr<const SpectralModel> IviDevice::getModel() const
     return model;
 }
 
-String IviDevice::getSampleName() const
+kf::String IviDevice::getSampleName() const
 {
     std::lock_guard<std::mutex> lock (modelMutex);
     return sampleName;
@@ -620,7 +620,7 @@ void IviDevice::parameterValueChanged (int index, float)
     k.raw = newValue;
     if (k.structural)
     {
-        if (k.parameter->getParameterID() == String (params::rootNote))
+        if (k.parameter->getParameterID() == kf::String (params::rootNote))
             needsReanalysis = true;
         else
             needsRebuild = true;
@@ -712,7 +712,7 @@ void IviDevice::startExport (const kf::File& folder, bool allArticulations)
 
     ExportOptions opt;
     opt.parentFolder = folder;
-    opt.instrumentName = getSampleName().isNotEmpty() ? getSampleName() : String ("Instrument");
+    opt.instrumentName = getSampleName().isNotEmpty() ? getSampleName() : kf::String ("Instrument");
     opt.articulations.clear();
     if (allArticulations)
         for (int a = 0; a < kNumArticulations; ++a)
@@ -723,7 +723,7 @@ void IviDevice::startExport (const kf::File& folder, bool allArticulations)
     exporting = true;
     exportCancel = false;
     exportProgress = 0.0f;
-    say (String ("Exporting…"));
+    say (kf::String ("Exporting…"));
 
     auto aliveFlag = alive;
     addJob ([this, inst, settings, opt, aliveFlag]
@@ -782,7 +782,7 @@ std::vector<std::uint8_t> IviDevice::getState() const
 
     kf::audio::Buffer<float> audio;
     double rate;
-    String name;
+    kf::String name;
     {
         std::lock_guard<std::mutex> lock (modelMutex);
         audio.makeCopyOf (sourceAudio);
@@ -820,7 +820,7 @@ void IviDevice::setState (const std::uint8_t* data, std::size_t size)
 
     kf::audio::Buffer<float> audio;
     double rate = 44100.0;
-    String name;
+    kf::String name;
     if (auto* sample = xml->getChildByName ("Sample"))
     {
         std::string flacData;

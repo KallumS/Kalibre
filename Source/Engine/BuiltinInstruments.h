@@ -48,7 +48,7 @@ std::unique_ptr<juce::AudioPluginInstance> makeInstrument (const PluginRef&);   
 class BuiltinInstrument : public kf::audio::Processor
 {
 public:
-    struct Group { juce::String name; std::vector<kf::audio::RangedParameter*> params; };
+    struct Group { kf::String name; std::vector<kf::audio::RangedParameter*> params; };
     std::vector<Group> groups;   // how the editor lays out its knobs
 
     float value (int index) const { return params[(size_t) index]->convertFrom0to1 (params[(size_t) index]->getValue()); }
@@ -62,9 +62,9 @@ public:
 
 protected:
     std::vector<kf::audio::RangedParameter*> params;
-    void addFloat (const juce::String& group, const kf::String& id, const kf::String& name, kf::audio::Range<float>, float def,
+    void addFloat (const kf::String& group, const kf::String& id, const kf::String& name, kf::audio::Range<float>, float def,
                    const kf::String& suffix = {});
-    void addChoice (const juce::String& group, const kf::String& id, const kf::String& name, std::vector<kf::String>, int def);
+    void addChoice (const kf::String& group, const kf::String& id, const kf::String& name, std::vector<kf::String>, int def);
     virtual void writeExtra (kf::XmlElement&) const {}
     virtual void readExtra (const kf::XmlElement&) {}
     static Description described (const char* identifier)
@@ -180,17 +180,17 @@ public:
     std::vector<int> slicePoints();
 
     // Message thread.
-    bool load (const juce::File&, juce::String& error);
+    bool load (const kf::File&, kf::String& error);
     void unload();
     // Any sound from the scanned folders (0108), not the one it has; its Root
     // set to the note the scan heard, when it heard one. False, with why, when
     // none could be loaded. One undo step through `edit`.
-    bool loadRandom (juce::String& said);
+    bool loadRandom (kf::String& said);
     // Loaded, its Root Note set to the note the scan heard in it when it heard one (a file
     // dropped on it or chosen with Load Sample too: found in the UAT).
-    bool loadInTune (const juce::File&, juce::String& error);
-    int heardNote (const juce::File&) const;
-    juce::File file() const { return sampleFile; }
+    bool loadInTune (const kf::File&, kf::String& error);
+    int heardNote (const kf::File&) const;
+    kf::File file() const { return sampleFile; }
     const juce::AudioBuffer<float>& sample() const { return data; }
     std::function<void()> onLoaded;
 
@@ -202,10 +202,10 @@ public:
 
     // Set by the app, as for Kalibre Drums: a change as one undo step (without
     // it, done at once); the musician's scanned sounds; the message line.
-    static std::function<void (KalibreSampler&, const juce::String& label, std::function<void()> change)> edit;
+    static std::function<void (KalibreSampler&, const kf::String& label, std::function<void()> change)> edit;
     static std::function<const library::Index*()> sounds;
-    static std::function<void (const juce::String&, bool warning)> say;
-    void perform (const juce::String& label, std::function<void()> change);
+    static std::function<void (const kf::String&, bool warning)> say;
+    void perform (const kf::String& label, std::function<void()> change);
 
 private:
     struct Grain { double pos = 0, step = 1; int age = 0, length = 0; bool on = false; };
@@ -235,7 +235,7 @@ private:
     // The slice `index` at the sensitivity chosen: [from, to). False when there's no such slice. No allocation.
     bool sliceBounds (int index, double start, double end, double& from, double& to) const;
     double fileRate = 48000, rate = 48000;
-    juce::File sampleFile;
+    kf::File sampleFile;
     kf::SpinLock swapLock;
     float bend = 0;
     void seedGrains();

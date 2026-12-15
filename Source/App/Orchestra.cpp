@@ -660,7 +660,7 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
             o.ringOut = false;
             o.tail = j.ringOut ? 4.0 : 0.0;   // every file the same length
             const auto tmp = juce::File::createTempFile ("kalibre-mix.wav");
-            juce::String error;
+            kf::String error;
             bool ok = engine.render (project, projectFolder(), tmp, o, [] (float) { return true; }, error);
             AudioBuffer<float> mix;
             double rate = 0;
@@ -716,7 +716,7 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
             o.loudnessTarget = 0;
             o.tail = 0;
             const auto tailed = folder.getChildFile (base + " (With Tail).wav");
-            juce::String error;
+            kf::String error;
             if (! engine.render (project, projectFolder(), toJuce (tailed), o, [] (float) { return true; }, error)) { say ("The loop couldn't be exported. " + error, true); syncEngine(); return false; }
             AudioBuffer<float> audio;
             double rate = 0;

@@ -30,9 +30,9 @@ PluginRef drumsRef()
     return r;
 }
 
-std::function<void (DrumMachine&, const String&, std::function<void()>)> DrumMachine::edit;
+std::function<void (DrumMachine&, const kf::String&, std::function<void()>)> DrumMachine::edit;
 std::function<const library::Index*()> DrumMachine::sounds;
-std::function<void (const String&, bool)> DrumMachine::say;
+std::function<void (const kf::String&, bool)> DrumMachine::say;
 
 juce::AudioProcessorEditor* makeDrumMachineEditor (juce::AudioProcessor&, DrumMachine&);   // DrumMachineEditor.cpp
 
@@ -59,19 +59,19 @@ kf::audio::Processor::Description DrumMachine::describe() const
     return d;
 }
 
-void DrumMachine::perform (const String& label, std::function<void()> change)
+void DrumMachine::perform (const kf::String& label, std::function<void()> change)
 {
     if (edit) edit (*this, label, std::move (change));
     else change();
 }
 
 //==============================================================================
-std::shared_ptr<const AudioBuffer<float>> readDrumSound (const std::string& path, double rate, String& error)
+std::shared_ptr<const AudioBuffer<float>> readDrumSound (const std::string& path, double rate, kf::String& error)
 {
     if (path.empty()) return nullptr;
-    auto r = audiofile::open (File (String (path)));
-    if (! r || r->sampleRate <= 0) { error = File (String (path)).getFileName() + " isn't an audio file Kalibre can read."; return nullptr; }
-    if (r->lengthInSamples > (int64) r->sampleRate * 30) { error = File (String (path)).getFileName() + " is longer than 30 seconds: a drum is a short sound."; return nullptr; }
+    auto r = audiofile::open (kf::File (kf::String (path)));
+    if (! r || r->sampleRate <= 0) { error = kf::File (kf::String (path)).getFileName() + " isn't an audio file Kalibre can read."; return nullptr; }
+    if (r->lengthInSamples > (int64) r->sampleRate * 30) { error = kf::File (kf::String (path)).getFileName() + " is longer than 30 seconds: a drum is a short sound."; return nullptr; }
     AudioBuffer<float> raw (2, (int) r->lengthInSamples);
     audiofile::read (*r, raw, 0, raw.getNumSamples(), 0, true, true);
     if (r->numChannels == 1) raw.copyFrom (1, 0, raw, 0, 0, raw.getNumSamples());
@@ -93,7 +93,7 @@ std::shared_ptr<const AudioBuffer<float>> readDrumSound (const std::string& path
     return out;
 }
 
-DrumMachine::Sample DrumMachine::loadSample (const std::string& path, String& error)
+DrumMachine::Sample DrumMachine::loadSample (const std::string& path, kf::String& error)
 {
     if (path.empty()) return nullptr;
     if (auto it = sampleCache.find (path); it != sampleCache.end()) return it->second;
@@ -102,7 +102,7 @@ DrumMachine::Sample DrumMachine::loadSample (const std::string& path, String& er
     return s;
 }
 
-void DrumMachine::setKit (drumkit::Kit k, StringArray* problems)
+void DrumMachine::setKit (drumkit::Kit k, std::vector<kf::String>* problems)
 {
     drumkit::matchLanes (k);
     // What each pad needs, made before the audio thread is held up.
@@ -115,11 +115,11 @@ void DrumMachine::setKit (drumkit::Kit k, StringArray* problems)
     for (size_t i = 0; i < k.pads.size(); ++i)
     {
         auto& pad = k.pads[i];
-        String error;
+        kf::String error;
         if (! pad.sample.empty())
         {
             samples[i] = loadSample (pad.sample, error);
-            if (! samples[i] && problems) problems->add (error);
+            if (! samples[i] && problems) problems->push_back (error);
         }
         if (pad.hasPlugin())
         {
@@ -140,7 +140,7 @@ void DrumMachine::setKit (drumkit::Kit k, StringArray* problems)
                     inst->prepareToPlay (rate, block);
                     made[i] = std::move (inst);
                 }
-                else if (problems) problems->add (String (pad.plugin.name) + " couldn't be loaded: " + error);
+                else if (problems) problems->push_back (kf::String (pad.plugin.name) + " couldn't be loaded: " + error);
             }
         }
     }
@@ -430,7 +430,7 @@ std::vector<std::uint8_t> DrumMachine::getState() const
         {
             MemoryBlock m;
             plug->getStateInformation (m);
-            k.pads[i].pluginState = kf::base64::blockToText (m.getData(), m.getSize()).toStdString();
+            k.pads[i].pluginState = kf::base64::blockToText (m.getData(), m.getSize());
         }
     const auto text = drumkit::toJson (k);
     return { text.begin(), text.end() };

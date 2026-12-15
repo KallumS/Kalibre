@@ -199,7 +199,7 @@ public:
     }
 
 private:
-    struct G { String name; std::vector<int> indices; kf::draw::IntRect box; };
+    struct G { kf::String name; std::vector<int> indices; kf::draw::IntRect box; };
     std::vector<G> groups;
     std::vector<RangedAudioParameter*> knobParams;
     OwnedArray<theme::Slider> knobs;
@@ -249,7 +249,7 @@ public:
         addAndMakeVisible (randomButton.onScreen());
         randomButton.onClick = [this]
         {
-            String said;
+            kf::String said;
             const bool ok = proc.loadRandom (said);
             if (KalibreSampler::say) KalibreSampler::say (said, ! ok);
             repaint();
@@ -272,7 +272,7 @@ public:
     // The marks follow the knobs: drawn again when one that moves them changes.
     void timerCallback() override
     {
-        String now;
+        kf::String now;
         for (int i : { (int) KalibreSampler::Start, (int) KalibreSampler::End, (int) KalibreSampler::Loop, (int) KalibreSampler::LoopStart,
                        (int) KalibreSampler::Mode, (int) KalibreSampler::Sensitivity, (int) KalibreSampler::Position })
             now << proc.value (i) << ",";
@@ -286,7 +286,7 @@ public:
 
     // A knob shown in this mode: Mode itself never (the buttons are it); Loop in Keys and
     // Granular; Slice Sensitivity in Slices; the grains in Granular; the rest always.
-    bool showsKnob (const String& id) const
+    bool showsKnob (const kf::String& id) const
     {
         const auto m = proc.mode();
         if (id == "mode") return false;
@@ -320,9 +320,9 @@ public:
         proc.audition ((float) (e.x - w.getX()) / (float) kf::largest (1, w.getWidth()));
     }
 
-    void loadFile (const File& f)
+    void loadFile (const kf::File& f)
     {
-        String error;
+        kf::String error;
         bool loaded = false;
         proc.perform ("Load Sample", [&] { loaded = proc.loadInTune (f, error); });
         if (! loaded)
@@ -389,7 +389,7 @@ public:
         const String modeName = how == KalibreSampler::PlayMode::Slices ? "Slices: " + String ((int) slices.size()) + ", a key each from the root"
                               : how == KalibreSampler::PlayMode::Granular ? String ("Granular: the grains start at Position")
                               : String ("Keys: across the keyboard from the root");
-        g.drawText (proc.file().getFileName() + "   " + modeName + "   (click to hear it from there)", w.reduced (6, 4), kf::draw::topLeft, true);
+        g.drawText (toJuce (proc.file().getFileName()) + "   " + modeName + "   (click to hear it from there)", w.reduced (6, 4), kf::draw::topLeft, true);
     }
 
     // The top row: the modes on the left, Load Sample and Random Sample on the right;
@@ -423,7 +423,7 @@ public:
 
 private:
     KalibreSampler& proc;
-    String shown;
+    kf::String shown;
     std::vector<int> slices;
     uikf::Carried<KnobPanel> knobs;   // Kalibre's own view (0197)
     OwnedArray<theme::HouseButton> modes;
@@ -437,7 +437,7 @@ private:
 } // namespace
 
 //==============================================================================
-void BuiltinInstrument::addFloat (const String& group, const kf::String& id, const kf::String& name, kf::audio::Range<float> range, float def, const kf::String& suffix)
+void BuiltinInstrument::addFloat (const kf::String& group, const kf::String& id, const kf::String& name, kf::audio::Range<float> range, float def, const kf::String& suffix)
 {
     // Readable values: as many decimals as the size needs, a note's name for a root.
     auto text = [suffix, root = id == "root"] (float v, int) -> kf::String
@@ -456,7 +456,7 @@ void BuiltinInstrument::addFloat (const String& group, const kf::String& id, con
     addParameter (std::move (p));
 }
 
-void BuiltinInstrument::addChoice (const String& group, const kf::String& id, const kf::String& name, std::vector<kf::String> choices, int def)
+void BuiltinInstrument::addChoice (const kf::String& group, const kf::String& id, const kf::String& name, std::vector<kf::String> choices, int def)
 {
     auto p = std::make_unique<kf::audio::ParameterChoice> (id, 1, name, std::move (choices), def);
     params.push_back (p.get());
@@ -756,7 +756,7 @@ void KalibreSampler::seedGrains()
     for (size_t i = 0; i < voices.size(); ++i) voices[i].random.setSeed ((int64) i + 1);
 }
 
-bool KalibreSampler::load (const File& f, String& error)
+bool KalibreSampler::load (const kf::File& f, kf::String& error)
 {
     auto reader = audiofile::open (f);
     if (! reader) { error = "It isn't an audio file Kalibre can read."; return false; }
@@ -785,23 +785,23 @@ void KalibreSampler::unload()
         const kf::SpinLock::ScopedLockType lock (swapLock);
         data.setSize (2, 0);
         candidates.clear();
-        sampleFile = File();
+        sampleFile = kf::File();
         for (auto& v : voices) { v.env.reset(); v.note = -1; }
     }
     if (onLoaded) onLoaded();
 }
 
-std::function<void (KalibreSampler&, const String&, std::function<void()>)> KalibreSampler::edit;
+std::function<void (KalibreSampler&, const kf::String&, std::function<void()>)> KalibreSampler::edit;
 std::function<const library::Index*()> KalibreSampler::sounds;
-std::function<void (const String&, bool)> KalibreSampler::say;
+std::function<void (const kf::String&, bool)> KalibreSampler::say;
 
-void KalibreSampler::perform (const String& label, std::function<void()> change)
+void KalibreSampler::perform (const kf::String& label, std::function<void()> change)
 {
     if (edit) edit (*this, label, std::move (change));
     else change();
 }
 
-int KalibreSampler::heardNote (const File& f) const
+int KalibreSampler::heardNote (const kf::File& f) const
 {
     const auto* index = sounds ? sounds() : nullptr;
     if (! index) return -1;
@@ -809,7 +809,7 @@ int KalibreSampler::heardNote (const File& f) const
     return it != index->items.end() && it->second.note >= 0 && it->second.note <= 127 ? it->second.note : -1;
 }
 
-bool KalibreSampler::loadInTune (const File& f, String& error)
+bool KalibreSampler::loadInTune (const kf::File& f, kf::String& error)
 {
     if (! load (f, error)) return false;
     // Played in tune: the key that plays it as recorded is the note the scan heard in it.
@@ -818,7 +818,7 @@ bool KalibreSampler::loadInTune (const File& f, String& error)
     return true;
 }
 
-bool KalibreSampler::loadRandom (String& said)
+bool KalibreSampler::loadRandom (kf::String& said)
 {
     const auto* index = sounds ? sounds() : nullptr;
     if (! index || index->items.empty())
@@ -832,15 +832,15 @@ bool KalibreSampler::loadRandom (String& said)
     {
         const auto path = library::randomSound (*index, (unsigned) kf::Random::system().nextInt (1 << 30) + 1u, have);
         if (path.empty()) break;
-        const File f (String::fromUTF8 (path.c_str()));
+        const kf::File f (kf::String::fromUTF8 (path.c_str()));
         if (! f.existsAsFile()) continue;
         const int note = heardNote (f);
         bool loaded = false;
-        String error;
+        kf::String error;
         perform ("Random Sample", [this, f, &loaded, &error] { loaded = loadInTune (f, error); });
         if (! loaded) continue;
         said = "Random Sample: " + f.getFileName()
-             + (note >= 0 ? " (" + String (library::noteName (note, 0)) + ", its Root Note)" : String())
+             + (note >= 0 ? " (" + kf::String (library::noteName (note, 0)) + ", its Root Note)" : kf::String())
              + ". Click again for another; Undo for the last.";
         return true;
     }
@@ -852,10 +852,10 @@ void KalibreSampler::writeExtra (kf::XmlElement& x) const { x.setAttribute ("sam
 
 void KalibreSampler::readExtra (const kf::XmlElement& x)
 {
-    const File f (toJuce (x.getStringAttribute ("sample")));
-    String error;
+    const kf::File f (x.getStringAttribute ("sample"));
+    kf::String error;
     if (f.existsAsFile() && f != sampleFile) load (f, error);
-    else if (x.getStringAttribute ("sample").isEmpty() && sampleFile != File()) unload();   // undone back to none
+    else if (x.getStringAttribute ("sample").isEmpty() && sampleFile != kf::File()) unload();   // undone back to none
 }
 
 void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)

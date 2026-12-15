@@ -156,7 +156,7 @@ void Controller::renderOfflineFx (Id clipId)
     if (! cl || cl->offlineFx.chain.empty()) return;
     const kf::File src = fileOf (*cl, false);
     const auto out = recordingsFolder().getNonexistentChildFile (toJuce (src.getFileNameWithoutExtension() + " fx"), ".wav");
-    juce::String error;   // the engine's, JUCE's for now
+    kf::String error;   // the engine's
     if (engine.renderOfflineFx (*cl, toJuce (src), out, error))
     {
         apply ("Render Offline Effects", [clipId, out] (Project& p) { if (auto* x = p.clip (clipId)) x->audio.renderedFile = out.getFullPathName().toStdString(); });

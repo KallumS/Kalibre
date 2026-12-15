@@ -15,7 +15,7 @@ namespace kal::ivi
 struct ExportOptions
 {
     kf::File parentFolder;                  // a sub-folder named after the instrument is created here
-    String instrumentName = "Instrument";
+    kf::String instrumentName = "Instrument";
     std::vector<Articulation> articulations { Articulation::Sustain };
     double sampleRate = 48000.0;
     int bitDepth = 24;
@@ -25,7 +25,7 @@ struct ExportOptions
 struct ExportResult
 {
     bool ok = false;
-    String message;
+    kf::String message;
     int filesWritten = 0;
     int clippedFiles = 0;
     kf::File sfzFile;

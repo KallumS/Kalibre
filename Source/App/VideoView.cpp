@@ -163,7 +163,7 @@ void VideoView::resized()
     if (video)
     {
         const auto size = video->getVideoNativeSize();
-        video->setBounds (fit (size.getWidth(), size.getHeight()));   // JUCE's video
+        video->setBounds (uikf::toJuce (fit (size.getWidth(), size.getHeight())));   // JUCE's video
     }
    #endif
 }

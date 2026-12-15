@@ -351,7 +351,7 @@ TEST ("clip launcher: an export has the clips that are on, in time with the song
     Engine::RenderOptions o;
     o.start = 1.0; o.end = 2.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
     const auto out = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-launcher-tests").getChildFile ("export.wav");
-    String error;
+    kf::String error;
     CHECK (engine.render (p, File::getSpecialLocation (File::tempDirectory), out, o, {}, error));
     AudioFormatManager fm;
     fm.registerBasicFormats();

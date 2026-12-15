@@ -1127,7 +1127,7 @@ void Controller::finishRecording()
             {
                 const auto out = recordingsFolder().getNonexistentChildFile (juce::String (t ? t->name : "Sample") + " sample", ".wav");
                 const double a = project.tempo.secondsAt (pass.start), b = project.tempo.secondsAt (pass.end());
-                juce::String error;   // filled by the engine, still JUCE\'s
+                kf::String error;   // filled by the engine
                 const Id tid = rec.track;
                 if (! renderTrackAudio (tid, {}, a, b, 2.0, out, error, false, [tid, pass] (Project& cp)
                     {
@@ -1742,7 +1742,7 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
     options.metadata = project.metadata;   // the song's details go into the file (decision 0041)
     if (options.metadata.title.empty() && file.existsAsFile()) options.metadata.title = file.getFileNameWithoutExtension().toStdString();
     storeDeviceStates();
-    juce::String error;   // filled by the engine, still JUCE\'s
+    kf::String error;   // filled by the engine
     bool ok = true;
     // How far it's got, said as it goes (the UAT): over every file, for stems.
     int files = 1, file = 0;
@@ -1862,7 +1862,7 @@ void Controller::folderFromSelection()
 }
 
 bool Controller::renderTrackAudio (Id id, const std::set<Id>& onlyClips, double start, double end, double tail,
-                                   const juce::File& out, juce::String& error, bool instrumentsOnly, std::function<void (Project&)> adjust)
+                                   const juce::File& out, kf::String& error, bool instrumentsOnly, std::function<void (Project&)> adjust)
 {
     storeDeviceStates();
     // The whole song, so no other plug-in is unloaded; only this track goes out, at unity.
@@ -1911,7 +1911,7 @@ void Controller::freeze (Id id, bool on)
     Tick end = 0;
     for (auto& c : t->clips()) end = std::max (end, c.end());
     const auto out = recordingsFolder().getNonexistentChildFile (juce::String (t->name) + " frozen", ".wav");
-    juce::String error;   // filled by the engine, still JUCE\'s
+    kf::String error;   // filled by the engine
     if (! renderTrackAudio (id, {}, 0, project.tempo.secondsAt (end), 4.0, out, error))
     {
         say ("The track couldn't be frozen. " + error, true);
@@ -1930,7 +1930,7 @@ void Controller::refreezeMissing()
         Tick end = 0;
         for (auto& c : t.clips()) end = std::max (end, c.end());
         const auto out = recordingsFolder().getNonexistentChildFile (juce::String (t.name) + " frozen", ".wav");
-        juce::String error;   // filled by the engine, still JUCE\'s
+        kf::String error;   // filled by the engine
         const Id id = t.id;
         if (renderTrackAudio (id, {}, 0, project.tempo.secondsAt (end), 4.0, out, error))
         {
@@ -1970,7 +1970,7 @@ void Controller::consolidate (const std::set<Id>& chosen)
     if (name.empty()) name = owner->name;
     const auto out = recordingsFolder().getNonexistentChildFile (juce::String (name) + " consolidated", ".wav");
     double peak = 1;
-    juce::String error;   // filled by the engine, still JUCE\'s
+    kf::String error;   // filled by the engine
     if (! engine.renderClips (project, tid, chosen, from, to, projectFolder(), out, peak, error))
     {
         say ("The clips couldn't be consolidated. " + error, true);
@@ -2039,10 +2039,10 @@ void Controller::join (const std::set<Id>& chosen)
         if (track->frozen) { problems.add (juce::String (track->name) + " is frozen: unfreeze it to join its audio clips"); continue; }
         if (r.name.empty()) r.name = track->name;
         r.out = recordingsFolder().getNonexistentChildFile (juce::String (r.name) + " joined", ".wav");
-        juce::String error;   // filled by the engine, still JUCE\'s
+        kf::String error;   // filled by the engine
         if (! engine.renderClips (project, tid, ids, r.from, r.to, projectFolder(), r.out, r.peak, error))
         {
-            problems.add ("on " + juce::String (track->name) + ", the audio couldn't be written (" + error + ")");
+            problems.add ("on " + juce::String (track->name) + ", the audio couldn't be written (" + toJuce (error) + ")");
             continue;
         }
         r.seconds = project.tempo.secondsAt (r.to) - project.tempo.secondsAt (r.from);
@@ -2100,7 +2100,7 @@ void Controller::clipIntoLauncher (ClipLauncherProcessor& launcher, Id clipId, i
     if (owner->frozen) { say ("Unfreeze " + kf::String (owner->name) + " to put its clips in the Clip Launcher: its plug-ins are unloaded.", true); return; }
     const kf::String name (clip->name.empty() ? owner->name : clip->name);
     const auto out = recordingsFolder().getNonexistentChildFile (toJuce (name + " (Clip Launcher)"), ".wav");
-    juce::String error;   // filled by the engine, still JUCE\'s
+    kf::String error;   // filled by the engine
     double gainDb = 0.0;
     bool ok = false;
     if (clip->isMidi())
@@ -2145,7 +2145,7 @@ void Controller::bounceInPlace (const std::set<Id>& chosen)
         for (auto cid : clips) if (auto* c = project.clip (cid)) { from = std::min (from, c->start); to = std::max (to, c->end()); }
         const double start = project.tempo.secondsAt (from), end = project.tempo.secondsAt (to);
         const auto out = recordingsFolder().getNonexistentChildFile (juce::String (t->name) + " bounce", ".wav");
-        juce::String error;   // filled by the engine, still JUCE\'s
+        kf::String error;   // filled by the engine
         if (! renderTrackAudio (tid, clips, start, end, 4.0, out, error)) { say ("The clips couldn't be bounced. " + error, true); return; }
         // Its tail kept to where it goes quiet, never shorter than the clips.
         double seconds = end - start, rate = engine.sampleRate();
@@ -2885,7 +2885,7 @@ void Controller::touched (const Engine::Touch& t)
     Track* owner = nullptr;
     if (! project.device (t.device, &owner)) return;
     const bool changed = lastTouched.device != t.device || lastTouched.param != t.param;
-    lastTouched = { owner->id, t.device, t.param, AutoTarget::Kind::DeviceParam, t.name };
+    lastTouched = { owner->id, t.device, t.param, AutoTarget::Kind::DeviceParam, toJuce (t.name) };
 
     // Writing automation while playing, for Touch, Latch, Write and Trim.
     AutoTarget target;

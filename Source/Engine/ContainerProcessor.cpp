@@ -65,7 +65,7 @@ ContainerProcessor::ContainerProcessor (PluginManager& pm)
     for (int i = 0; i < slotCount; ++i)
     {
         auto& s = slots[(size_t) i];
-        const String n (i + 1), id ("s" + n + "_");
+        const kf::String n (i + 1), id ("s" + n + "_");
         auto hzText = [] (float v, int) { return own (hz (v)); };
         ParameterAttributes db;
         db.label = "dB";
@@ -89,7 +89,7 @@ ContainerProcessor::ContainerProcessor (PluginManager& pm)
     // Mono (0118) last, after every parameter there was before it.
     for (int i = 0; i < slotCount; ++i)
     {
-        const String n (i + 1);
+        const kf::String n (i + 1);
         auto mono = std::make_unique<kf::audio::ParameterBool> (own ("s" + n + "_mono"), 1, own (n + " Mono"), false);
         slots[(size_t) i].mono = mono.get();
         addParameter (std::move (mono));
@@ -144,7 +144,7 @@ void ContainerProcessor::updateLatency()
     if (total != getLatencySamples()) setLatencySamples (total);
 }
 
-bool ContainerProcessor::loadPlugin (int i, const PluginRef& ref, String& error)
+bool ContainerProcessor::loadPlugin (int i, const PluginRef& ref, kf::String& error)
 {
     if (i < 0 || i >= slotCount) return false;
     auto instance = plugins.create (ref, rate, block, error);
@@ -398,7 +398,7 @@ void ContainerProcessor::setState (const std::uint8_t* data, std::size_t size)
         r.identifier = e->getStringAttribute ("identifier").toStdString();
         r.name = e->getStringAttribute ("name").toStdString();
         r.uid = e->getIntAttribute ("uid");
-        String error;
+        kf::String error;
         if (loadPlugin (i, r, error))
         {
             std::string state;
@@ -490,7 +490,7 @@ public:
         ContainerProcessor::choosePlugin ([sp = this, alive = alive] (const PluginRef& r)
         {
             if (! *alive) return;
-            String error;
+            kf::String error;
             auto& proc = sp->proc;
             const int at = sp->i;
             auto show = sp->showWindow;
@@ -577,7 +577,7 @@ public:
     theme::HouseButton menu { ui::u8 ("\xe2\x8b\xaf"), "Show its window, replace, move or remove it." };
     theme::Slider low, high, gain, pan;
     kf::draw::IntRect bandArea;
-    String band;
+    kf::String band;
     OwnedArray<uikf::ButtonAttachment> attachments;
     OwnedArray<uikf::SliderAttachment> sliderAttachments;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // a plug-in chosen reaches only a row still here

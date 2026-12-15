@@ -23,8 +23,6 @@ namespace kal::ladspa
 {
 namespace
 {
-using kf::String;
-using kf::File;
 
 std::atomic<int>& choice() { static std::atomic<int> c { -1 }; return c; }
 
@@ -32,14 +30,14 @@ std::atomic<int>& choice() { static std::atomic<int> c { -1 }; return c; }
 // One library, open while any of its plug-ins is (JUCE's LADSPAModuleHandle).
 struct Module
 {
-    File file;
+    kf::File file;
     LADSPA_Descriptor_Function moduleMain = nullptr;
     kf::DynamicLibrary library;   // closed with it
 };
 
-std::shared_ptr<Module> findOrCreateModule (const File& file)
+std::shared_ptr<Module> findOrCreateModule (const kf::File& file)
 {
-    static std::map<String, std::weak_ptr<Module>> open;
+    static std::map<kf::String, std::weak_ptr<Module>> open;
     if (auto m = open[file.getFullPathName()].lock()) return m;
     auto m = std::make_shared<Module>();
     m->file = file;
@@ -62,13 +60,13 @@ class LadspaParameter final : public kf::plugins::PluginParameter
 public:
     struct Value { float scaled = 0, unscaled = 0; };
 
-    LadspaParameter (LadspaInstance& parent, int port, const String& name, bool automatable);
+    LadspaParameter (LadspaInstance& parent, int port, const kf::String& name, bool automatable);
 
     float getValue() const override;
     void setValue (float newValue) override;
     float getDefaultValue() const override { return defaultValue; }
-    String getCurrentValueAsText() const override;
-    String getName (int) const override { return wholeName; }   // JUCE's gives it whole
+    kf::String getCurrentValueAsText() const override;
+    kf::String getName (int) const override { return wholeName; }   // JUCE's gives it whole
 
     void reset()
     {
@@ -81,7 +79,7 @@ public:
 
 private:
     LadspaInstance& instance;
-    const String wholeName;
+    const kf::String wholeName;
     float defaultValue = 0.0f;
 
     Value defaultParamValue() const;
@@ -135,7 +133,7 @@ public:
         {
             const auto portDesc = plugin->PortDescriptors[i];
             if ((portDesc & LADSPA_PORT_CONTROL) != 0)
-                tree.add (std::make_unique<LadspaParameter> (*this, (int) i, String (plugin->PortNames[i]).trim(),
+                tree.add (std::make_unique<LadspaParameter> (*this, (int) i, kf::String (plugin->PortNames[i]).trim(),
                                                              (portDesc & LADSPA_PORT_INPUT) != 0));
             if ((portDesc & LADSPA_PORT_AUDIO) != 0)
             {
@@ -165,7 +163,7 @@ public:
         d.lastInfoUpdateTime = kf::Time::now().toMilliseconds();
         d.pluginFormatName = "LADSPA";
         d.category = "Effect";
-        d.manufacturerName = plugin != nullptr && plugin->Maker != nullptr ? String (plugin->Maker) : String();
+        d.manufacturerName = plugin != nullptr && plugin->Maker != nullptr ? kf::String (plugin->Maker) : kf::String();
         d.version = LADSPA_VERSION;
         d.numInputChannels = totalChannels (true);
         d.numOutputChannels = totalChannels (false);
@@ -173,7 +171,7 @@ public:
         return d;
     }
 
-    String getName() const override
+    kf::String getName() const override
     {
         if (plugin != nullptr && plugin->Label != nullptr) return plugin->Label;
         return name;
@@ -265,7 +263,7 @@ public:
         for (auto* p : getParameters())
             if (auto* lp = dynamic_cast<LadspaParameter*> (p)) lp->reset();
     }
-    String getProgramName (int) const override { return {}; }
+    kf::String getProgramName (int) const override { return {}; }
 
     // Each parameter's 0..1, as floats in the machine's order (JUCE's).
     std::vector<std::uint8_t> getState() const override
@@ -296,7 +294,7 @@ public:
 
 private:
     LADSPA_Handle handle = nullptr;
-    String name;
+    kf::String name;
     bool initialised = false;
     kf::audio::Buffer<float> tempBuffer { 1, 1 };
     std::vector<int> inputs, outputs;
@@ -318,8 +316,8 @@ private:
     }
 };
 
-LadspaParameter::LadspaParameter (LadspaInstance& parent, int p, const String& n, bool automatable)
-    : PluginParameter (String (p), 0, n, attributesFor (automatable)), port (p), instance (parent), wholeName (n)
+LadspaParameter::LadspaParameter (LadspaInstance& parent, int p, const kf::String& n, bool automatable)
+    : PluginParameter (kf::String (p), 0, n, attributesFor (automatable)), port (p), instance (parent), wholeName (n)
 {
     reset();
 }
@@ -333,12 +331,12 @@ void LadspaParameter::setValue (float newValue)
             value = Value { newScaled (d->PortRangeHints[port], newValue), newValue };
 }
 
-String LadspaParameter::getCurrentValueAsText() const
+kf::String LadspaParameter::getCurrentValueAsText() const
 {
     if (auto* d = instance.plugin)
     {
-        if ((d->PortRangeHints[port].HintDescriptor & LADSPA_HINT_INTEGER) != 0) return String ((int) value.scaled);
-        return String (value.scaled, 4);
+        if ((d->PortRangeHints[port].HintDescriptor & LADSPA_HINT_INTEGER) != 0) return kf::String ((int) value.scaled);
+        return kf::String (value.scaled, 4);
     }
     return {};
 }
@@ -395,7 +393,7 @@ std::unique_ptr<LadspaInstance> open (const kf::plugins::Description& desc, doub
 {
     std::unique_ptr<LadspaInstance> result;
     if (! mightBe (desc.fileOrIdentifier)) return result;
-    const File file (desc.fileOrIdentifier);
+    const kf::File file (desc.fileOrIdentifier);
    #if ! defined (_WIN32)
     char before[PATH_MAX] {};
     const bool had = getcwd (before, sizeof (before)) != nullptr;
@@ -413,17 +411,17 @@ std::unique_ptr<LadspaInstance> open (const kf::plugins::Description& desc, doub
     return result;
 }
 
-kf::File expanded (String path)
+kf::File expanded (kf::String path)
 {
     path = path.trim().unquoted();
     if (path.startsWith ("~"))
-        path = File::getSpecialLocation (File::userHomeDirectory).getFullPathName() + path.substring (1);
-    return File (path);
+        path = kf::File::getSpecialLocation (kf::File::userHomeDirectory).getFullPathName() + path.substring (1);
+    return kf::File (path);
 }
 
-void search (std::vector<String>& out, const File& folder)
+void search (std::vector<kf::String>& out, const kf::File& folder)
 {
-    for (auto& f : folder.findChildFiles (File::findFilesAndDirectories, false))
+    for (auto& f : folder.findChildFiles (kf::File::findFilesAndDirectories, false))
     {
         if (mightBe (f.getFullPathName())) out.push_back (f.getFullPathName());
         else if (f.isDirectory()) search (out, f);
@@ -460,7 +458,7 @@ bool isOwn (const juce::AudioPluginInstance& p) { return kfOf<LadspaInstance> (c
 
 bool mightBe (const kf::String& file)
 {
-    const auto f = File::createFileWithoutCheckingPath (file);
+    const auto f = kf::File::createFileWithoutCheckingPath (file);
     return f.existsAsFile() && f.hasFileExtension (".so");
 }
 
@@ -480,7 +478,7 @@ std::vector<kf::plugins::Description> describe (const kf::String& file)
         auto* p = instance->module->moduleMain ((unsigned long) uid);
         if (p == nullptr) break;
         d.uniqueId = d.deprecatedUid = uid;
-        d.name = p->Name != nullptr ? String (p->Name) : String ("Unknown");
+        d.name = p->Name != nullptr ? kf::String (p->Name) : kf::String ("Unknown");
         bool known = false;
         for (auto& r : results) known = known || r.isDuplicateOf (d);
         if (! known) results.push_back (d);
@@ -490,17 +488,17 @@ std::vector<kf::plugins::Description> describe (const kf::String& file)
 
 bool needsRescanning (const kf::plugins::Description& d)
 {
-    return File (d.fileOrIdentifier).getLastModificationTime() != d.lastFileModTime;
+    return kf::File (d.fileOrIdentifier).getLastModificationTime() != d.lastFileModTime;
 }
 
-bool stillExists (const kf::plugins::Description& d) { return File::createFileWithoutCheckingPath (d.fileOrIdentifier).exists(); }
+bool stillExists (const kf::plugins::Description& d) { return kf::File::createFileWithoutCheckingPath (d.fileOrIdentifier).exists(); }
 
 std::vector<kf::String> findFiles()
 {
     // JUCE's: LADSPA_PATH (its ':'s read as ';'), then the usual folders not already there.
-    std::vector<String> folders;
+    std::vector<kf::String> folders;
     // Read as JUCE's FileSearchPath reads it: split at each ';', trimmed, the empty left out.
-    String part;
+    kf::String part;
     auto take = [&] { if (part.trim().isNotEmpty()) folders.push_back (part.trim().unquoted()); part = {}; };
     for (auto c : kf::system::environment ("LADSPA_PATH").replace (":", ";").characters())
     {
@@ -514,7 +512,7 @@ std::vector<kf::String> findFiles()
         for (auto& f : folders) there = there || expanded (f) == expanded (usual);
         if (! there) folders.push_back (usual);
     }
-    std::vector<String> out;
+    std::vector<kf::String> out;
     for (auto& folder : folders) search (out, expanded (folder));
     return out;
 }

@@ -51,7 +51,7 @@ public:
     const drumpads::Kit& kit() const { return current; }
     // The kit as given: samples and plug-ins that changed are loaded, the rest kept.
     // A pad whose sample or plug-in can't be loaded keeps it, silent; `problems` says why.
-    void setKit (drumpads::Kit, juce::StringArray* problems = nullptr);
+    void setKit (drumpads::Kit, std::vector<kf::String>* problems = nullptr);
     // Which sixteen pads the window shows: kept with the song, not an undo step.
     void setView (int firstPad);
     juce::AudioPluginInstance* padPlugin (int pad) const;
@@ -64,12 +64,12 @@ public:
     std::function<void()> onKitChanged;      // its window's
 
     // Set by the app. An edit in its window as one undo step; without it, done at once.
-    static std::function<void (DrumPadsProcessor&, const juce::String& label, std::function<void()> change)> edit;
+    static std::function<void (DrumPadsProcessor&, const kf::String& label, std::function<void()> change)> edit;
     // The musician's scanned sounds, for Random Samples.
     static std::function<const library::Index*()> sounds;
     // Says something in the message line.
-    static std::function<void (const juce::String&, bool warning)> say;
-    void perform (const juce::String& label, std::function<void()> change);
+    static std::function<void (const kf::String&, bool warning)> say;
+    void perform (const kf::String& label, std::function<void()> change);
 
     //==========================================================================
     kf::String getName() const override { return "Drum Pads"; }
@@ -133,7 +133,7 @@ private:
     double rate = 48000;
     int block = 512, fadeLength = 96;
 
-    Sample loadSample (const std::string& path, juce::String& error);
+    Sample loadSample (const std::string& path, kf::String& error);
     void post();
     void addTrigger (const Trigger&);
     void render (const Data&, int from, int to);

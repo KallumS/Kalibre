@@ -219,7 +219,7 @@ AudioBuffer<float> TrackSource::recentInput (double seconds) const
     return out;
 }
 
-void TrackSource::startRecording (const File& f, double rate)
+void TrackSource::startRecording (const kf::File& f, double rate)
 {
     // Recordings are 32-bit float WAV, as all Kalibre's own audio (decision 0079).
     auto w = audiofile::floatWav (f, rate, 2);
@@ -231,7 +231,7 @@ void TrackSource::startRecording (const File& f, double rate)
     writing = true;
 }
 
-File TrackSource::stopRecording()
+kf::File TrackSource::stopRecording()
 {
     writing = false;
     // The audio thread may be mid-write: give it a block to see the flag.

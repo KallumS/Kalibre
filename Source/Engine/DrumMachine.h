@@ -41,7 +41,7 @@ PluginRef drumsRef();
 
 // A drum's sound read whole into memory at `rate` (30 seconds at most), so playing it
 // is a copy; null, and `error` says why, when it can't be read. Drum Pads reads with it too.
-std::shared_ptr<const juce::AudioBuffer<float>> readDrumSound (const std::string& path, double rate, juce::String& error);
+std::shared_ptr<const juce::AudioBuffer<float>> readDrumSound (const std::string& path, double rate, kf::String& error);
 
 // Kalibre's own processor (stage 6, 0199 layer 3), held as a JUCE plug-in by
 // OwnProcessor; its pads' plug-ins are JUCE's still (layer 4).
@@ -55,7 +55,7 @@ public:
     const drumkit::Kit& kit() const { return current; }
     // The kit as given: samples and plug-ins that changed are loaded, the rest kept.
     // A pad whose sample or plug-in can't be loaded keeps it, silent; `problems` says why.
-    void setKit (drumkit::Kit, juce::StringArray* problems = nullptr);
+    void setKit (drumkit::Kit, std::vector<kf::String>* problems = nullptr);
     juce::AudioPluginInstance* padPlugin (int pad) const;
     bool padSounds (int pad) const;           // its sample or plug-in is loaded
     void audition (int pad, int velocity = 110);
@@ -65,12 +65,12 @@ public:
     std::function<void()> onKitChanged;      // its window's
 
     // Set by the app. An edit in its window as one undo step; without it, done at once.
-    static std::function<void (DrumMachine&, const juce::String& label, std::function<void()> change)> edit;
+    static std::function<void (DrumMachine&, const kf::String& label, std::function<void()> change)> edit;
     // The musician's scanned sounds, for Random Samples.
     static std::function<const library::Index*()> sounds;
     // Says something in the message line.
-    static std::function<void (const juce::String&, bool warning)> say;
-    void perform (const juce::String& label, std::function<void()> change);
+    static std::function<void (const kf::String&, bool warning)> say;
+    void perform (const kf::String& label, std::function<void()> change);
 
     //==========================================================================
     kf::String getName() const override { return "Kalibre Drums"; }
@@ -115,7 +115,7 @@ private:
     double rate = 48000;
     int block = 512;
 
-    Sample loadSample (const std::string& path, juce::String& error);
+    Sample loadSample (const std::string& path, kf::String& error);
     void addTrigger (const Trigger&);
     void schedulePattern (int numSamples);
     void renderSamples (kf::audio::Buffer<float>&, int from, int to);

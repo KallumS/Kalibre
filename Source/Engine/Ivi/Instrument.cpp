@@ -8,7 +8,7 @@
 namespace kal::ivi
 {
 
-String Instrument::layerName (int layer, int numLayers)
+kf::String Instrument::layerName (int layer, int numLayers)
 {
     static const char* names[] = { "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff" };
     if (numLayers <= 1)

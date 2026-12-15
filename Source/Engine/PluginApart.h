@@ -37,6 +37,7 @@
 #include "Apart.h"
 #include "Messages.h"
 #include "Model.h"
+#include "OwnTypes.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -77,7 +78,7 @@ public:
     static bool inHelper();   // true inside a helper: nothing there goes apart again
 
     // Starts a helper and opens the plug-in in it. Null, with `error`, if it couldn't.
-    static std::unique_ptr<PluginApart> create (const PluginRef&, double sampleRate, int blockSize, juce::String& error);
+    static std::unique_ptr<PluginApart> create (const PluginRef&, double sampleRate, int blockSize, kf::String& error);
 
     // Which plug-ins go apart: KALIBRE_PLUGINS_APART is "all" (every plug-in from
     // a file: VST3, AU, CLAP, LV2, LADSPA; never ARA ones yet) or "none" (the default).
@@ -94,8 +95,8 @@ public:
 
     // Layer 4: why its helper went, in words ("a bad memory access"; "it was
     // ended"), from its report or how it ended. Waits up to a second for it to end.
-    juce::String whyGone();
-    const juce::File& crashReport() const { return report; }   // where its helper writes one, if it crashes
+    kf::String whyGone();
+    const kf::File& crashReport() const { return report; }   // where its helper writes one, if it crashes
     const PluginRef& pluginRef() const { return ref; }
     // Since its settings were last kept (getStateInformation), the parameters
     // that moved, as they were when it went: all but those moved in its last
@@ -138,10 +139,10 @@ public:
     bool isMidiEffect() const override { return midiEffect; }
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return hasWindow; }
-    int getNumPrograms() override { return programNames.size(); }
+    int getNumPrograms() override { return (int) programNames.size(); }
     int getCurrentProgram() override { return currentProgram; }
     void setCurrentProgram (int) override;
-    const juce::String getProgramName (int i) override { return programNames[i]; }
+    const juce::String getProgramName (int i) override { return i >= 0 && i < (int) programNames.size() ? toJuce (programNames[(size_t) i]) : juce::String(); }
     void changeProgramName (int, const juce::String&) override;
     void getStateInformation (juce::MemoryBlock&) override;   // JUCE's block, where JUCE asks
     void setStateInformation (const void*, int) override;
@@ -166,14 +167,14 @@ private:
     juce::PluginDescription description;
     double tail = 0;
     bool midiIn = false, midiOut = false, midiEffect = false;
-    juce::StringArray programNames;
+    std::vector<kf::String> programNames;
     int currentProgram = 0;
     double rate = 48000;
 
     void wentAway();     // gone: noted once, its time kept, told on the message thread
 
     PluginRef ref;
-    juce::File report;
+    kf::File report;
     std::string kept;                     // the settings last kept or set (on the message thread)
     std::vector<float> keptValues;        // its parameters when they were kept; empty after a set
     std::atomic<uint32_t> goneAt { 0 };   // kf::time::msCounter() when it went

@@ -60,8 +60,8 @@ namespace params
     inline constexpr const char* ksBase        = "ksBase";
     inline constexpr const char* keyswitches   = "keyswitches";
 
-    String noteName (int note);
-    String dynamicMarking (float x);
+    kf::String noteName (int note);
+    kf::String dynamicMarking (float x);
 }
 
 // The keys held, for the window's keyboard, and the notes it plays, for the
@@ -109,7 +109,7 @@ public:
     void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     bool acceptsMidi() const override { return true; }
     double getTailLengthSeconds() const override { return 5.0; }
-    String getProgramName (int) const override { return "Default"; }
+    kf::String getProgramName (int) const override { return "Default"; }
     std::vector<std::uint8_t> getState() const override;
     void setState (const std::uint8_t* data, std::size_t size) override;
 
@@ -117,7 +117,7 @@ public:
     // The line at the top of the window: what happened, and what to do next.
     struct Message
     {
-        String text;
+        kf::String text;
         bool warning = false;
         bool canUndo = false;
     };
@@ -129,7 +129,7 @@ public:
     Message getMessage() const;
     void requestArticulation (int index);
     std::shared_ptr<const SpectralModel> getModel() const;
-    String getSampleName() const;
+    kf::String getSampleName() const;
     bool isAnalysing() const noexcept { return analysing.load(); }
     float getAnalysisProgress() const noexcept { return analysisProgress.load(); }
     void startExport (const kf::File& folder, bool allArticulations);
@@ -153,10 +153,10 @@ private:
     void parameterGestureChanged (int, bool) override {}
     void handleAsyncUpdate() override;
     void timerCallback() override;
-    void setSourceAudio (kf::audio::Buffer<float> mono, double sampleRate, const String& name, bool keepForUndo);
+    void setSourceAudio (kf::audio::Buffer<float> mono, double sampleRate, const kf::String& name, bool keepForUndo);
     void startAnalysis();
     void rebuildInstrument();
-    void say (const String& text, bool warning = false, bool canUndo = false);
+    void say (const kf::String& text, bool warning = false, bool canUndo = false);
     void addJob (std::function<void()>);
 
     SynthEngine engine;
@@ -186,7 +186,7 @@ private:
     mutable std::mutex modelMutex;
     kf::audio::Buffer<float> sourceAudio;
     double sourceRate = 44100.0;
-    String sampleName;
+    kf::String sampleName;
     std::shared_ptr<const SpectralModel> model;
 
     // One job at a time, in turn, off the message thread (the original's ThreadPool of one).
@@ -207,7 +207,7 @@ private:
     UndoKind undoKind = UndoKind::none;
     kf::audio::Buffer<float> undoAudio;
     double undoRate = 44100.0;
-    String undoName;
+    kf::String undoName;
     int undoSeed = 1;
     bool offerUndoAfterAnalysis = false;
 

@@ -110,13 +110,13 @@ class SliderParameter : public kf::audio::Parameter
 {
 public:
     SliderParameter (JsfxProcessor& owner, ysfx_t* fx, int index)
-        : Parameter (own ("slider" + String (index + 1)), 0, own (sliderName (fx, index))), owner (owner), index (index)
+        : Parameter ("slider" + kf::String (index + 1), 0, sliderName (fx, index)), owner (owner), index (index)
     {
         ysfx_slider_get_curve (fx, (uint32_t) index, &curve);
         if (ysfx_slider_is_enum (fx, (uint32_t) index))
         {
             const uint32_t n = ysfx_slider_get_enum_size (fx, (uint32_t) index);
-            for (uint32_t i = 0; i < n; ++i) names.add (CharPointer_UTF8 (ysfx_slider_get_enum_name (fx, (uint32_t) index, i)));
+            for (uint32_t i = 0; i < n; ++i) names.push_back (kf::String::fromUTF8 (ysfx_slider_get_enum_name (fx, (uint32_t) index, i)));
         }
         def = (float) fromYsfx (curve.def);
         value = toYsfx (def);
@@ -135,42 +135,41 @@ public:
     double sliderValue() const { return value.load(); }
     void setSliderValue (double v) { value.store (v); }
     float getDefaultValue() const override { return def; }
-    bool isDiscrete() const override { return ! names.isEmpty(); }
+    bool isDiscrete() const override { return ! names.empty(); }
     int getNumSteps() const override
     {
-        if (! names.isEmpty()) return names.size();
+        if (! names.empty()) return (int) names.size();
         if (curve.inc > 0) return kf::largest (2, (int) std::round (std::abs (curve.max - curve.min) / curve.inc) + 1);
         return defaultNumSteps();
     }
     kf::String getText (float norm, int maxLen) const override
     {
         const double v = toYsfx (norm);
-        String s;
-        if (! names.isEmpty()) s = names[kf::limit (0, names.size() - 1, (int) std::lround (v))];
+        kf::String s;
+        if (! names.empty()) s = names[(size_t) kf::limit (0, (int) names.size() - 1, (int) std::lround (v))];
         else s = ui::number (v, curve.inc >= 1 ? 0 : curve.inc >= 0.1 ? 1 : 2);
-        return own (maxLen > 0 ? s.substring (0, maxLen) : s);
+        return maxLen > 0 ? s.substring (0, maxLen) : s;
     }
     float getValueForText (const kf::String& said) const override
     {
-        const auto text = toJuce (said);
-        const int i = names.indexOf (text.trim(), true);
-        return (float) fromYsfx (i >= 0 ? (double) i : text.getDoubleValue());
+        const int i = kf::indexOf (names, said.trim(), true);
+        return (float) fromYsfx (i >= 0 ? (double) i : said.getDoubleValue());
     }
 
-    const StringArray& choices() const { return names; }   // an enum's names, or none
+    const std::vector<kf::String>& choices() const { return names; }   // an enum's names, or none
     bool syncing = false;   // set while the device itself moves it, so it isn't sent back
 
 private:
-    static String sliderName (ysfx_t* fx, int index)
+    static kf::String sliderName (ysfx_t* fx, int index)
     {
-        String n = String (CharPointer_UTF8 (ysfx_slider_get_name (fx, (uint32_t) index))).trimCharactersAtStart ("-").trim();
-        return n.isEmpty() ? "Slider " + String (index + 1) : n;
+        kf::String n = kf::String::fromUTF8 (ysfx_slider_get_name (fx, (uint32_t) index)).trimCharactersAtStart ("-").trim();
+        return n.isEmpty() ? "Slider " + kf::String (index + 1) : n;
     }
 
     JsfxProcessor& owner;
     int index;
     ysfx_slider_curve_t curve {};
-    StringArray names;
+    std::vector<kf::String> names;
     float def = 0;
     std::atomic<double> value { 0 };
 };
@@ -188,7 +187,7 @@ public:
     explicit JsfxProcessor (const JsfxSpec& s) : spec (s)
     {
         { const std::lock_guard<std::mutex> g (liveLock); live.push_back (this); }
-        const File path = writeJsfx();
+        const kf::File path = writeJsfx();
         ysfx_config_u config { ysfx_config_new() };
         ysfx_register_builtin_audio_formats (config.get());
         // Its imports beside it; its data (a demo phrase) in JSFX/Data, as REAPER's resource folder has them.
@@ -196,13 +195,13 @@ public:
         ysfx_set_data_root (config.get(), (jsfxFolder().getChildFile ("Data").getFullPathName() + "/").toRawUTF8());
         auto log = [] (intptr_t user, ysfx_log_level level, const char* message)
         {
-            if (level == ysfx_log_error) *(String*) user += String (CharPointer_UTF8 (message)) + "\n";
+            if (level == ysfx_log_error) *(kf::String*) user += kf::String::fromUTF8 (message) + "\n";
         };
         ysfx_set_log_reporter (config.get(), +log);
         ysfx_set_user_data (config.get(), (intptr_t) &error);
         fx = ysfx_new (config.get());
         const bool ok = path.existsAsFile() && ysfx_load_file (fx, path.getFullPathName().toRawUTF8(), 0) && ysfx_compile (fx, 0);
-        if (! ok && error.isEmpty()) error = String (spec.name) + " couldn't be loaded.";
+        if (! ok && error.isEmpty()) error = kf::String (spec.name) + " couldn't be loaded.";
         if (ok)
         {
             ysfx_set_sample_rate (fx, 48000);
@@ -231,7 +230,7 @@ public:
 
     ysfx_t* effect() const { return fx; }
     AudioPluginInstance* holder = nullptr;   // what holds it for JUCE (OwnProcessor), set by makeJsfx
-    const String& loadError() const { return error; }
+    const kf::String& loadError() const { return error; }
     // Where it is, as REAPER's get_host_placement says (decision 0153): its track, from 0
     // (-1 the master), and its place in the track's chain. Set by the engine on each sync.
     std::atomic<int> placeTrack { 0 }, placeChain { 0 };
@@ -376,7 +375,7 @@ public:
 private:
     const JsfxSpec& spec;
     ysfx_t* fx = nullptr;
-    String error;
+    kf::String error;
     mutable kf::CriticalSection lock;   // the effect: the audio thread against state calls
     std::array<SliderParameter*, ysfx_max_sliders> params {};
     mutable std::array<std::atomic<uint64_t>, ysfx_max_slider_groups> hostChanged {}, scriptChanged {};
@@ -385,23 +384,23 @@ private:
     int64_t lastPosition = -1;
     ysfx_time_info_t time {};
 
-    static File jsfxFolder()
+    static kf::File jsfxFolder()
     {
-        return kf::folders::support().getChildFile ("JSFX");
+        return own (kf::folders::support()).getChildFile ("JSFX");
     }
 
     // ysfx loads from a path (where it looks for imports and data), so the
     // file carried in the app is written to Kalibre's own folder first: with
     // the files beside it when it has a folder of its own, and the data.
-    File writeJsfx() const
+    kf::File writeJsfx() const
     {
-        const String file ("jsfx/" + String (spec.file));
-        const String folder = file.upToLastOccurrenceOf ("/", true, false);
+        const kf::String file ("jsfx/" + kf::String (spec.file));
+        const kf::String folder = file.upToLastOccurrenceOf ("/", true, false);
         const bool ownFolder = folder != "jsfx/";
         bool found = false;
         for (auto& f : embedded::files())
         {
-            const String name (f.name);
+            const kf::String name (f.name);
             const bool wanted = name == file || (ownFolder && name.startsWith (folder)) || name.startsWith ("jsfx/Data/");
             if (! wanted) continue;
             found = found || name == file;
@@ -409,9 +408,9 @@ private:
             out.getParentDirectory().createDirectory();
             const std::string want ((const char*) f.data, (size_t) f.size);
             std::string have;
-            if (! own (out).loadFileAsData (have) || have != want) out.replaceWithData (f.data, f.size);
+            if (! out.loadFileAsData (have) || have != want) out.replaceWithData (f.data, f.size);
         }
-        return found ? jsfxFolder().getChildFile (spec.file) : File();
+        return found ? jsfxFolder().getChildFile (spec.file) : kf::File();
     }
 
     void syncFromSlider (int i)
@@ -510,11 +509,11 @@ public:
             row->name.setFont (theme::font (theme::smallPoints));
             row->name.setVisible (true);
             content.add (row->name);
-            if (! param->choices().isEmpty())
+            if (! param->choices().empty())
             {
                 row->list = std::make_unique<theme::ComboBox>();
                 row->list->setTitle (toJuce (param->getName (64)));
-                for (int k = 0; k < param->choices().size(); ++k) row->list->addItem (param->choices()[k], k + 1);
+                for (int k = 0; k < (int) param->choices().size(); ++k) row->list->addItem (param->choices()[(size_t) k], k + 1);
                 row->list->onChange = [row]
                 {
                     const int k = row->list->getSelectedItemIndex();
@@ -534,7 +533,7 @@ public:
                 s->setRange (0.0, 1.0, 0.0);
                 s->setTextBoxStyle (theme::Slider::TextBoxRight, false, theme::px (64), theme::px (20));
                 s->textFromValueFunction = [row] (double v) { return kf::String (row->param->getText ((float) v, 0)); };
-                s->valueFromTextFunction = [row] (const kf::String& t) { return (double) row->param->getValueForText (String::fromUTF8 (t.toRawUTF8())); };
+                s->valueFromTextFunction = [row] (const kf::String& t) { return (double) row->param->getValueForText (t); };
                 s->setDoubleClickReturnValue (true, row->param->getDefaultValue());
                 s->onDragStart = [row] { row->param->beginChangeGesture(); };
                 s->onValueChange = [row] { if (! row->syncing) row->param->setValueNotifyingHost ((float) row->knob->getValue()); };
@@ -704,7 +703,7 @@ public:
         }
         else
         {
-            message.setText (p.loadError(), dontSendNotification);
+            message.setText (toJuce (p.loadError()), dontSendNotification);
             message.setJustificationType (kf::draw::centred);
             message.setColour (theme::Label::textColourId, theme::text);
             addAndMakeVisible (message.onScreen());
@@ -805,7 +804,7 @@ void setJsfxPlacement (AudioPluginInstance& p, int track, int chain)
 String jsfxLoadError (AudioPluginInstance& p)
 {
     auto* j = kfOf<JsfxProcessor> (&p);
-    return j != nullptr ? j->loadError() : String();
+    return j != nullptr ? toJuce (j->loadError()) : String();
 }
 
 int jsfxPlacement (AudioPluginInstance& p)
@@ -820,11 +819,11 @@ void setJsfxExportHandler (JsfxExport handler)
     kalibre_export_buffer_to_project = &exportBuffer;
 }
 
-double* jsfxGmem (const String& name, unsigned int index)
+double* jsfxGmem (const kf::String& name, unsigned int index)
 {
     const std::lock_guard<std::mutex> g (liveLock);
     for (auto* p : live)
-        if (auto* fx = p->effect(); fx && String (get_gmem_identifier (fx)) == name)
+        if (auto* fx = p->effect(); fx && kf::String (get_gmem_identifier (fx)) == name)
             if (auto** blocks = get_gmem_address (fx)) return __NSEEL_RAMAllocGMEM ((double***) blocks, index);
     return nullptr;
 }
@@ -871,7 +870,7 @@ String jsfxIdOf (AudioPluginInstance& p)
 
 std::unique_ptr<AudioPluginInstance> makeJsfx (const PluginRef& ref)
 {
-    const String id (ref.identifier);
+    const kf::String id (ref.identifier);
     if (! id.startsWith ("jsfx:")) return nullptr;
     for (auto& s : jsfxDevices())
         if (id.fromFirstOccurrenceOf (":", false, false) == s.id)

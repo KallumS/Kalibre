@@ -13,7 +13,7 @@ namespace kal
 {
 using namespace juce;
 
-bool writeMp3 (const File& f, const AudioBuffer<float>& source, double rate, const Metadata& meta, int kbps, String& error)
+bool writeMp3 (const kf::File& f, const AudioBuffer<float>& source, double rate, const Metadata& meta, int kbps, kf::String& error)
 {
     // MPEG-1 layer III runs at 32, 44.1 or 48 kHz.
     AudioBuffer<float> audio;

@@ -36,7 +36,7 @@ PluginRef multibandRef()
 
 namespace
 {
-String hz (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : String (kf::roundToInt (f)) + " Hz"; }
+kf::String hz (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : kf::String (kf::roundToInt (f)) + " Hz"; }
 
 kf::audio::Range<float> crossoverRange()
 {
@@ -61,12 +61,12 @@ MultibandProcessor::MultibandProcessor (PluginManager& pm)
     const float defaults[] { 150.0f, 1500.0f, 6000.0f };
     for (int k = 0; k < maxBands - 1; ++k)
     {
-        auto x = std::make_unique<kf::audio::ParameterFloat> (own ("x" + String (k + 1)), 1, own ("Crossover " + String (k + 1)), crossoverRange(), defaults[k],
+        auto x = std::make_unique<kf::audio::ParameterFloat> (own ("x" + kf::String (k + 1)), 1, own ("Crossover " + kf::String (k + 1)), crossoverRange(), defaults[k],
                                                               kf::audio::ParameterAttributes {}, [] (float v, int) { return own (hz (v)); });
         crossover[(size_t) k] = x.get();
         addParameter (std::move (x));
     }
-    for (int b = 0; b < maxBands; ++b) addPartParameters (b, "b" + String (b + 1) + "_", "Band " + String (b + 1));
+    for (int b = 0; b < maxBands; ++b) addPartParameters (b, "b" + kf::String (b + 1) + "_", "Band " + kf::String (b + 1));
     shown.fill (-96.0f);   // the picture starts from silence
     for (auto& f : dspState->splits) f.setType (kf::dsp::LinkwitzRiley<float>::Type::lowpass);
     for (auto& row : dspState->align) for (auto& f : row) f.setType (kf::dsp::LinkwitzRiley<float>::Type::allpass);
@@ -81,9 +81,9 @@ SplitProcessor::InUse MultibandProcessor::partsInUse() const
     return u;
 }
 
-String MultibandProcessor::partDetail (int b) const { return hz (bandLow (b)) + ui::u8 (" \xe2\x80\x93 ") + hz (bandHigh (b)); }
+kf::String MultibandProcessor::partDetail (int b) const { return hz (bandLow (b)) + ui::u8 (" \xe2\x80\x93 ") + hz (bandHigh (b)); }
 
-String MultibandProcessor::bandName (int b, int count)
+kf::String MultibandProcessor::bandName (int b, int count)
 {
     if (count == 2) return b == 0 ? "Low" : "High";
     if (count == 3) return b == 0 ? "Low" : b == 1 ? "Mid" : "High";

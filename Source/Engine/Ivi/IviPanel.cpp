@@ -23,7 +23,7 @@ using kf::draw::Rect;
 
 namespace
 {
-const String audioWildcard = "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3";
+const kf::String audioWildcard = "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3";
 
 // JUCE's Rectangle calls the original uses, on Kalibre's rectangle.
 Rect reduced (Rect r, float dx, float dy) { return { r.x + dx, r.y + dy, std::max (0.0f, r.w - 2 * dx), std::max (0.0f, r.h - 2 * dy) }; }
@@ -68,7 +68,7 @@ Path arc (float cx, float cy, float r, float from, float to)
 }
 
 bool isBlack (int note) { return ((1 << (note % 12)) & 0x054a) != 0; }
-String noteName (int n) { return midiNoteName (n); }
+kf::String noteName (int n) { return midiNoteName (n); }
 
 float gainToDecibels (float gain, float minusInfinity)
 {
@@ -76,9 +76,9 @@ float gainToDecibels (float gain, float minusInfinity)
 }
 
 // A view's own words, one line or wrapped by word (JUCE's AttributedString::byWord).
-std::vector<String> wordsOf (const String& s)
+std::vector<kf::String> wordsOf (const kf::String& s)
 {
-    std::vector<String> out;
+    std::vector<kf::String> out;
     const auto& t = s.toStdString();
     size_t i = 0;
     while (i < t.size())
@@ -87,16 +87,16 @@ std::vector<String> wordsOf (const String& s)
         if (i >= t.size()) break;
         auto j = t.find (' ', i);
         if (j == std::string::npos) j = t.size();
-        out.push_back (String (t.substr (i, j - i)));
+        out.push_back (kf::String (t.substr (i, j - i)));
         i = j;
     }
     return out;
 }
 
-std::vector<String> wrapped (const String& s, float width)
+std::vector<kf::String> wrapped (const kf::String& s, float width)
 {
-    std::vector<String> out;
-    String line;
+    std::vector<kf::String> out;
+    kf::String line;
     for (const auto& word : wordsOf (s))
     {
         const auto tried = line.isEmpty() ? word : line + " " + word;
@@ -115,7 +115,7 @@ std::vector<String> wrapped (const String& s, float width)
 float lineHeight() { return kf::draw::measurer().layOut ("Ag", theme::font()).height(); }
 
 /** A cell's width: at least 68 points, and wide enough for its label on two lines. */
-int labelFit (const String& name)
+int labelFit (const kf::String& name)
 {
     const float one = theme::textWidth (name);
     if (one + 10.0f <= 68.0f)
@@ -124,7 +124,7 @@ int labelFit (const String& name)
     const auto words = wordsOf (name);
     for (size_t i = 1; i < words.size(); ++i)
     {
-        String a, b;
+        kf::String a, b;
         for (size_t j = 0; j < words.size(); ++j)
         {
             auto& side = j < i ? a : b;
@@ -135,7 +135,7 @@ int labelFit (const String& name)
     return std::max (68, (int) std::ceil (best) + 10);
 }
 
-String articulationHint (Articulation a)
+kf::String articulationHint (Articulation a)
 {
     switch (a)
     {
@@ -222,13 +222,13 @@ kf::draw::Font font()
     return { whole > 0 ? textPt * probe / whole : textPt };
 }
 
-float textWidth (const String& s) { return kf::draw::measurer().layOut (s, font()).width; }
+float textWidth (const kf::String& s) { return kf::draw::measurer().layOut (s, font()).width; }
 
-int buttonWidth (const String& s) { return std::max (controlHeight, (int) std::ceil (textWidth (s)) + 28); }
+int buttonWidth (const kf::String& s) { return std::max (controlHeight, (int) std::ceil (textWidth (s)) + 28); }
 
-String lines (const String& s, int max)
+kf::String lines (const kf::String& s, int max)
 {
-    String out;
+    kf::String out;
     bool firstPara = true;
     std::string all = s.toStdString(), para;
     size_t start = 0;
@@ -238,11 +238,11 @@ String lines (const String& s, int max)
         if (end == std::string::npos) end = all.size();
         para = all.substr (start, end - start);
         if (! para.empty() && para.back() == '\r') para.pop_back();
-        String line;
+        kf::String line;
         if (! firstPara) out = out + "\n";
         firstPara = false;
         bool firstLine = true;
-        for (auto& word : wordsOf (String (para)))
+        for (auto& word : wordsOf (kf::String (para)))
         {
             if (line.isNotEmpty() && line.length() + 1 + word.length() > max)
             {
@@ -551,7 +551,7 @@ void WaveformView::resized()
     header.left = "Sample";
     header.right = {};
     if (shown != nullptr)
-        header.right = shown->name + "  ·  " + String (shown->durationSeconds(), 2) + " s  ·  " + String (shown->sampleRate / 1000.0, 1) + " kHz";
+        header.right = shown->name + "  ·  " + kf::String (shown->durationSeconds(), 2) + " s  ·  " + kf::String (shown->sampleRate / 1000.0, 1) + " kHz";
     header.place (area());
 }
 
@@ -565,7 +565,7 @@ void WaveformView::paintScaled (kf::draw::Canvas& g)
     if (shown == nullptr)
     {
         g.setColour (textDim);
-        g.drawText (processor.isAnalysing() ? String ("Analysing…") : String ("Drop a sample here, or choose Load Sample…"),
+        g.drawText (processor.isAnalysing() ? kf::String ("Analysing…") : kf::String ("Drop a sample here, or choose Load Sample…"),
                     box, kf::draw::centred, true);
     }
     else
@@ -620,7 +620,7 @@ void WaveformView::paintScaled (kf::draw::Canvas& g)
 
         g.setColour (textDim);
         g.drawText ("Attack", { aX0, labels.y, std::max (60.0f, aX1 - aX0 + 40.0f), 18.0f }, kf::draw::centredLeft, true);
-        g.drawText (m.decaying ? String ("Loop — used when Sustain is Loop") : String ("Sustain loop"),
+        g.drawText (m.decaying ? kf::String ("Loop — used when Sustain is Loop") : kf::String ("Sustain loop"),
                     { lX0 + 4.0f, labels.y, std::max (240.0f, lX1 - lX0), 18.0f }, kf::draw::centredLeft, true);
 
         lastPlayhead = processor.getEngine().getPlayheadFrame();
@@ -652,7 +652,7 @@ void SpectrumView::resized()
 {
     auto m = processor.getModel();
     header.left = "Spectral model";
-    header.right = m != nullptr ? String (m->numPartials) + " partials" : String();
+    header.right = m != nullptr ? kf::String (m->numPartials) + " partials" : kf::String();
     header.place (area());
 }
 
@@ -683,7 +683,7 @@ void SpectrumView::paintScaled (kf::draw::Canvas& g)
         g.setColour (rollLine);
         g.fillRect ({ (float) (int) xFor (f), box.y, 1.0f, box.h });
         g.setColour (textDim);
-        g.drawText (f >= 1000.0f ? String ((int) (f / 1000.0f)) + " kHz" : String ((int) f) + " Hz",
+        g.drawText (f >= 1000.0f ? kf::String ((int) (f / 1000.0f)) + " kHz" : kf::String ((int) f) + " Hz",
                     { xFor (f) + 3.0f, box.bottom() + 3.0f, 60.0f, 17.0f }, kf::draw::centredLeft, true);
     }
 
@@ -738,11 +738,11 @@ void ZoneMapView::updateText()
     const int keys = bs.highKey - bs.lowKey + 1;
     const int total = keys * bs.numLayers * bs.numRoundRobins * kNumArticulations;
     header.left = "Library";
-    String thousands = String (total % 1000);
+    kf::String thousands = kf::String (total % 1000);
     while (thousands.length() < 3) thousands = "0" + thousands;
-    header.right = String (keys) + " keys × " + String (bs.numLayers) + " layers × " + String (bs.numRoundRobins) + " round robins × "
-                 + String (kNumArticulations) + " articulations = "
-                 + (total >= 1000 ? String (total / 1000) + "," + thousands : String (total)) + " zones";
+    header.right = kf::String (keys) + " keys × " + kf::String (bs.numLayers) + " layers × " + kf::String (bs.numRoundRobins) + " round robins × "
+                 + kf::String (kNumArticulations) + " articulations = "
+                 + (total >= 1000 ? kf::String (total / 1000) + "," + thousands : kf::String (total)) + " zones";
     legend.left = "Rows are dynamic layers; stripes are round robins. Click a cell to hear it.";
     legend.right = {};
     if (es.keyswitchesEnabled)
@@ -780,7 +780,7 @@ ZoneMapView::Hit ZoneMapView::hitAt (Point p) const
     return h;
 }
 
-String ZoneMapView::describeHit (Hit h) const
+kf::String ZoneMapView::describeHit (Hit h) const
 {
     if (h.key < 0)
         return {};
@@ -790,8 +790,8 @@ String ZoneMapView::describeHit (Hit h) const
     if (es.keyswitchesEnabled && h.key >= es.keyswitchBase && h.key < es.keyswitchBase + kNumArticulations)
         return name + " — keyswitch for " + articulationName ((Articulation) (h.key - es.keyswitchBase)) + ". Click to choose it.";
     if (h.key >= bs.lowKey && h.key <= bs.highKey)
-        return name + " — layer " + Instrument::layerName (h.layer, bs.numLayers) + " (" + String (h.layer + 1) + " of "
-             + String (bs.numLayers) + "), " + String (bs.numRoundRobins) + " round robins. Click to hear it.";
+        return name + " — layer " + Instrument::layerName (h.layer, bs.numLayers) + " (" + kf::String (h.layer + 1) + " of "
+             + kf::String (bs.numLayers) + "), " + kf::String (bs.numRoundRobins) + " round robins. Click to hear it.";
     return name + " is outside the mapped keys. Lowest key and Highest key set them.";
 }
 
@@ -1277,7 +1277,7 @@ void IviContent::Group::paintScaled (kf::draw::Canvas& g)
         }
 }
 
-void IviContent::Group::add (kf::ui::View& c, const String& name, int w)
+void IviContent::Group::add (kf::ui::View& c, const kf::String& name, int w)
 {
     View::add (c);
     cells.push_back ({ &c, name, w, {} });
@@ -1329,7 +1329,7 @@ void IviContent::Group::layoutCells()
 
 // ============================================================================ content
 
-kf::ui::Slider& IviContent::knob (Group& g, const char* id, const String& name, const String& tip)
+kf::ui::Slider& IviContent::knob (Group& g, const char* id, const kf::String& name, const kf::String& tip)
 {
     auto s = std::make_unique<kf::ui::Slider> (kf::ui::Slider::Style::rotaryHorizontalVerticalDrag, kf::ui::Slider::TextBox::below);
     auto& slider = *s;
@@ -1344,7 +1344,7 @@ kf::ui::Slider& IviContent::knob (Group& g, const char* id, const String& name, 
     auto& param = *processor.parameter (id);
     auto tie = std::make_unique<Tie> (param);
     auto* t = tie.get();
-    slider.valueFromTextFunction = [&param] (const String& text) { return (double) param.convertFrom0to1 (param.getValueForText (text)); };
+    slider.valueFromTextFunction = [&param] (const kf::String& text) { return (double) param.convertFrom0to1 (param.getValueForText (text)); };
     slider.textFromValueFunction = [&param] (double v) { return param.getText (param.convertTo0to1 ((float) v), 0); };
     slider.setDoubleClickReturnValue (true, param.convertFrom0to1 (param.getDefaultValue()));
     const kf::audio::Range<float> knobRange = param.getNormalisableRange();
@@ -1373,7 +1373,7 @@ kf::ui::Slider& IviContent::knob (Group& g, const char* id, const String& name, 
     return slider;
 }
 
-kf::ui::ComboBox& IviContent::combo (Group& g, const char* id, const String& name, const String& tip, const std::vector<String>& itemsIn)
+kf::ui::ComboBox& IviContent::combo (Group& g, const char* id, const kf::String& name, const kf::String& tip, const std::vector<kf::String>& itemsIn)
 {
     auto c = std::make_unique<kf::ui::ComboBox>();
     auto& box = *c;
@@ -1418,7 +1418,7 @@ kf::ui::ComboBox& IviContent::combo (Group& g, const char* id, const String& nam
     return box;
 }
 
-kf::ui::TickBox& IviContent::toggle (Group& g, const char* id, const String& name, const String& tip)
+kf::ui::TickBox& IviContent::toggle (Group& g, const char* id, const kf::String& name, const kf::String& tip)
 {
     auto b = std::make_unique<kf::ui::TickBox> ("On");
     auto& box = *b;
@@ -1469,7 +1469,7 @@ IviContent::IviContent (IviDevice& p, const float& s)
     dismissButton.onClick = [this] { processor.dismissMessage(); };
 
     for (auto size : IviPanel::textSizes())
-        textSize.addItem (String (size) + "%", size);
+        textSize.addItem (kf::String (size) + "%", size);
     textSize.setTooltip ("Make the whole window larger. Cmd+= and Cmd+– change it, and Cmd+0 goes back to 100% (Ctrl on Windows).");
     textSize.setTitle ("Text size");
     textSize.onChange = [this] { if (onTextSize) onTextSize(); };
@@ -1490,7 +1490,7 @@ IviContent::IviContent (IviDevice& p, const float& s)
 
     // ---- mapping
     {
-        std::vector<String> notes { "Auto" };
+        std::vector<kf::String> notes { "Auto" };
         for (int n = 0; n < 128; ++n)
             notes.push_back (params::noteName (n));
         combo (mapping, params::rootNote, "Root note",
@@ -1538,7 +1538,7 @@ IviContent::IviContent (IviDevice& p, const float& s)
     knob (output, params::bendRange, "Bend range", "How far the pitch wheel bends, in semitones.");
     toggle (output, params::keyswitches, "Keyswitches", "When on, the nine keys from Lowest keyswitch choose the articulation.");
     {
-        std::vector<String> notes;
+        std::vector<kf::String> notes;
         for (int n = 0; n <= 127 - 9; ++n)
             notes.push_back (params::noteName (n));
         combo (output, params::ksBase, "Lowest keyswitch", "The key that chooses Sustain. The other eight articulations follow it up the keyboard.", notes);
@@ -1555,7 +1555,7 @@ IviContent::~IviContent()
     ties.clear();
 }
 
-kf::ui::View* IviContent::controlNamed (const String& name) const
+kf::ui::View* IviContent::controlNamed (const kf::String& name) const
 {
     for (auto* g : { &mapping, &timbre, &dynamics, &shape, &output })
         for (auto& cell : g->cells)
@@ -1729,7 +1729,7 @@ void IviContent::updateArticulationButtons()
     {
         auto& b = *articulationButtons[(size_t) i];
         b.setToggleState (i == a, false);
-        String tip = articulationHint ((Articulation) i);
+        kf::String tip = articulationHint ((Articulation) i);
         if (es.keyswitchesEnabled)
             tip = tip + " Keyswitch " + params::noteName (es.keyswitchBase + i) + ".";
         b.setTooltip (tip);
@@ -1745,7 +1745,7 @@ void IviContent::tick()
 
     if (processor.isExporting())
     {
-        shownMessage = { "Exporting… " + String ((int) std::lround (processor.getExportProgress() * 100.0f))
+        shownMessage = { "Exporting… " + kf::String ((int) std::lround (processor.getExportProgress() * 100.0f))
                              + "%. Stop Export ends it; the samples written so far are kept.", false, false };
         repaint();
     }
@@ -1786,7 +1786,7 @@ std::function<void (int)> IviPanel::rememberTextSize = [] (int percent)
 {
     const auto file = textSizeFile();
     file.getParentDirectory().createDirectory();
-    file.replaceWithText ("textSize=" + String (percent) + "\n");
+    file.replaceWithText ("textSize=" + kf::String (percent) + "\n");
 };
 
 struct IviPanel::Panels
@@ -1959,7 +1959,7 @@ void IviPanel::defaultShowExportMenu()
     });
 }
 
-bool IviPanel::interestedInFiles (const std::vector<String>& files)
+bool IviPanel::interestedInFiles (const std::vector<kf::String>& files)
 {
     for (auto& f : files)
         if (kf::File (f).hasFileExtension (audioWildcard))
@@ -1967,7 +1967,7 @@ bool IviPanel::interestedInFiles (const std::vector<String>& files)
     return false;
 }
 
-void IviPanel::filesDropped (const std::vector<String>& files, kf::draw::Point)
+void IviPanel::filesDropped (const std::vector<kf::String>& files, kf::draw::Point)
 {
     for (auto& f : files)
         if (kf::File (f).hasFileExtension (audioWildcard))

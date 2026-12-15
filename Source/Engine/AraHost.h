@@ -58,7 +58,7 @@ struct AraLayout
     static AraLayout read (kf::InputStream&);
 };
 
-AraLayout araLayoutOf (const Project&, const Track&, const juce::File& projectFolder);
+AraLayout araLayoutOf (const Project&, const Track&, const kf::File& projectFolder);
 
 using WhilePluginStopped = std::function<void (std::function<void()>)>;
 
@@ -72,7 +72,7 @@ public:
 
     // Makes the document match the track's audio clips (message thread), when they've changed.
     // `whilePluginStopped` runs a change with the plug-in unprepared, as ARA asks.
-    void update (const Project&, const Track&, const juce::File& projectFolder, const WhilePluginStopped&);
+    void update (const Project&, const Track&, const kf::File& projectFolder, const WhilePluginStopped&);
 
     // The document made to hold `layout` (what update does once it has worked it out).
     virtual void apply (const AraLayout&, const WhilePluginStopped&) = 0;

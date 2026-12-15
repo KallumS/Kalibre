@@ -37,8 +37,8 @@ const char* heading (DeviceRole);
 // X/Y Morph, Kalibre Drums, Drum Pads) say so: a slot doesn't offer them.
 struct OwnDevice
 {
-    juce::String name;      // as + Add lists it: "Kalibre Drums (a Kit of Samples and Plug-ins, with Steps)"
-    juce::String shortName; // as a slot lists it: "Kalibre Drums"
+    kf::String name;        // as + Add lists it: "Kalibre Drums (a Kit of Samples and Plug-ins, with Steps)"
+    kf::String shortName;   // as a slot lists it: "Kalibre Drums"
     PluginRef ref;
     DeviceRole role;
     bool holdsPlugins = false;

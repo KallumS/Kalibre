@@ -19,21 +19,21 @@ namespace
 {
 constexpr int gap = 6;
 
-String soundOf (const drumpads::Pad& p)
+kf::String soundOf (const drumpads::Pad& p)
 {
-    if (p.hasPlugin()) return ui::u8 ("\xe2\x99\xab ") + String (p.plugin.name);
-    if (! p.sample.empty()) return File (String (p.sample)).getFileNameWithoutExtension();
+    if (p.hasPlugin()) return ui::u8 ("\xe2\x99\xab ") + kf::String (p.plugin.name);
+    if (! p.sample.empty()) return kf::File (kf::String (p.sample)).getFileNameWithoutExtension();
     return {};
 }
 
-String padName (const drumpads::Kit& k, int pad) { return String (drumpads::nameOf (k, pad)); }
-String noteText (int pad) { return String (drumpads::noteName (pad)) + "  (" + String (pad) + ")"; }
+kf::String padName (const drumpads::Kit& k, int pad) { return kf::String (drumpads::nameOf (k, pad)); }
+kf::String noteText (int pad) { return kf::String (drumpads::noteName (pad)) + "  (" + kf::String (pad) + ")"; }
 
-String volumeText (double db) { return db <= -35.95 ? String ("-36 dB") : (db > 0 ? "+" : "") + String (db, 1) + " dB"; }
-String panText (double pan)
+kf::String volumeText (double db) { return db <= -35.95 ? kf::String ("-36 dB") : (db > 0 ? "+" : "") + kf::String (db, 1) + " dB"; }
+kf::String panText (double pan)
 {
     const int v = kf::roundToInt (pan * 100.0);
-    return v == 0 ? String ("Centre") : (v < 0 ? "Left " : "Right ") + String (std::abs (v));
+    return v == 0 ? kf::String ("Centre") : (v < 0 ? "Left " : "Right ") + kf::String (std::abs (v));
 }
 
 class DrumPadsEditor;
@@ -53,7 +53,7 @@ public:
     void mouseWheel (const kf::ui::Mouse&, const kf::ui::Wheel&) override;
     bool interestedInDrag (const kf::ui::DragItem& d) override
     {
-        const auto t = String::fromUTF8 (d.description.toRawUTF8());
+        const auto t = kf::String::fromUTF8 (d.description.toRawUTF8());
         return t.startsWith ("file:") || t.startsWith ("plugin:");
     }
     void dragEnter (const kf::ui::DragItem&) override { dropping = true; repaint(); }
@@ -173,7 +173,7 @@ public:
 
     void scroll (float wheelY) { setView (proc.kit().view + (wheelY > 0 ? drumpads::perRow : -drumpads::perRow)); }
 
-    void change (int pad, const String& label, std::function<void (drumpads::Pad&)> f)
+    void change (int pad, const kf::String& label, std::function<void (drumpads::Pad&)> f)
     {
         auto k = proc.kit();
         if (pad < 0 || pad >= drumpads::padCount) return;
@@ -181,31 +181,31 @@ public:
         apply (label, k);
     }
 
-    void kitChange (const String& label, std::function<void (drumpads::Kit&)> f)
+    void kitChange (const kf::String& label, std::function<void (drumpads::Kit&)> f)
     {
         auto k = proc.kit();
         f (k);
         apply (label, k);
     }
 
-    void apply (const String& label, const drumpads::Kit& k)
+    void apply (const kf::String& label, const drumpads::Kit& k)
     {
         proc.perform (label, [this, k]
         {
-            StringArray problems;
+            std::vector<kf::String> problems;
             proc.setKit (k, &problems);
-            if (! problems.isEmpty() && DrumPadsProcessor::say) DrumPadsProcessor::say (problems.joinIntoString (" "), true);
+            if (! problems.empty() && DrumPadsProcessor::say) DrumPadsProcessor::say (kf::join (problems, " "), true);
         });
     }
 
-    void setSample (int pad, const String& path)
+    void setSample (int pad, const kf::String& path)
     {
-        change (pad, "Pad Sample", [path] (drumpads::Pad& p) { p.sample = path.toStdString(); p.plugin = {}; p.pluginState.clear(); });
+        change (pad, "Pad Sample", [path] (drumpads::Pad& p) { p.sample = path; p.plugin = {}; p.pluginState.clear(); });
         select (pad);
     }
 
     // Several sounds dropped at once: on this pad and those above it.
-    void setSamples (int pad, const StringArray& paths)
+    void setSamples (int pad, const std::vector<kf::String>& paths)
     {
         auto k = proc.kit();
         int at = pad;
@@ -213,7 +213,7 @@ public:
         {
             if (at >= drumpads::padCount) break;
             auto& p = k.pads[(size_t) at++];
-            p.sample = path.toStdString();
+            p.sample = path;
             p.plugin = {};
             p.pluginState.clear();
         }
@@ -268,7 +268,7 @@ public:
         kf::ui::Menu m;
         const int now = proc.kit().pads[(size_t) pad].choke;
         for (int c = 0; c <= drumpads::chokeGroups; ++c)
-            m.addItem (c == 0 ? String ("None") : "Group " + String (c), true, now == c,
+            m.addItem (c == 0 ? kf::String ("None") : "Group " + kf::String (c), true, now == c,
                        [this, pad, c] { change (pad, "Choke Group", [c] (drumpads::Pad& p) { p.choke = c; }); });
         return m;
     }
@@ -278,9 +278,9 @@ public:
         kf::ui::Menu m;
         const int now = proc.kit().pads[(size_t) pad].pluginNote;
         for (int n = 24; n <= 96; n += 12)
-            m.addItem (String (drumpads::noteName (n)), true, now == n,
+            m.addItem (kf::String (drumpads::noteName (n)), true, now == n,
                        [this, pad, n] { change (pad, "Plug-in Note", [n] (drumpads::Pad& p) { p.pluginNote = n; }); });
-        m.addItem ("The Pad's Own Note (" + String (drumpads::noteName (pad)) + ")", true, now == pad,
+        m.addItem ("The Pad's Own Note (" + kf::String (drumpads::noteName (pad)) + ")", true, now == pad,
                    [this, pad] { change (pad, "Plug-in Note", [pad] (drumpads::Pad& p) { p.pluginNote = pad; }); });
         return m;
     }
@@ -332,8 +332,8 @@ public:
         }
         apply ("Random Samples", k);
         if (DrumPadsProcessor::say)
-            DrumPadsProcessor::say ("Random Samples: " + String (filled) + (filled == 1 ? " pad" : " pads") + " given a sound from your folders"
-                                    + (synths > 0 ? ", " + String (synths) + " with plug-ins kept" : String()) + ". Click again for others; Undo for the last.", false);
+            DrumPadsProcessor::say ("Random Samples: " + kf::String (filled) + (filled == 1 ? " pad" : " pads") + " given a sound from your folders"
+                                    + (synths > 0 ? ", " + kf::String (synths) + " with plug-ins kept" : kf::String()) + ". Click again for others; Undo for the last.", false);
     }
 
     // The knobs: heard as they're dragged, one undo step when let go; a double-click one step of its own.
@@ -422,20 +422,20 @@ public:
         auto h = headArea;
         g.setColour (juceColour (theme::text));
         g.setFont (theme::font (theme::bodyPoints, true));
-        g.drawFittedText (padName (k, proc.selected), h.removeFromTop (h.getHeight() / 2), kf::draw::centredLeft, 1);
+        g.drawFittedText (toJuce (padName (k, proc.selected)), h.removeFromTop (h.getHeight() / 2), kf::draw::centredLeft, 1);
         g.setFont (theme::font (theme::smallPoints));
         g.setColour (juceColour (theme::textSecondary));
-        g.drawFittedText ("Played by " + noteText (proc.selected), h, kf::draw::centredLeft, 1);
+        g.drawFittedText (toJuce ("Played by " + noteText (proc.selected)), h, kf::draw::centredLeft, 1);
         const auto said = soundOf (p);
         g.setColour (juceColour (said.isEmpty() ? theme::textSecondary : proc.padSounds (proc.selected) ? theme::text : theme::warnText));
-        g.drawFittedText (said.isEmpty() ? String ("No sound: drop one on the pad") : said + (proc.padSounds (proc.selected) ? String() : String (" (missing)")),
+        g.drawFittedText (said.isEmpty() ? String ("No sound: drop one on the pad") : toJuce (said) + (proc.padSounds (proc.selected) ? String() : String (" (missing)")),
                           soundArea, kf::draw::centredLeft, 1);
         g.setColour (juceColour (theme::textSecondary));
         g.drawFittedText ("Volume", volumeLabel.withHeight (volumeLabel.getHeight() / 2), kf::draw::centredLeft, 1);
         g.drawFittedText ("Pan", panLabel.withHeight (panLabel.getHeight() / 2), kf::draw::centredLeft, 1);
         g.setColour (juceColour (theme::text));
-        g.drawFittedText (volumeText (p.volumeDb), volumeLabel.withTrimmedTop (volumeLabel.getHeight() / 2), kf::draw::centredLeft, 1);
-        g.drawFittedText (panText (p.pan), panLabel.withTrimmedTop (panLabel.getHeight() / 2), kf::draw::centredLeft, 1);
+        g.drawFittedText (toJuce (volumeText (p.volumeDb)), volumeLabel.withTrimmedTop (volumeLabel.getHeight() / 2), kf::draw::centredLeft, 1);
+        g.drawFittedText (toJuce (panText (p.pan)), panLabel.withTrimmedTop (panLabel.getHeight() / 2), kf::draw::centredLeft, 1);
     }
 
     void resized() override
@@ -571,7 +571,7 @@ void Tile::update()
     const auto& p = k.pads[(size_t) pad()];
     mute.setToggleState (p.mute, dontSendNotification);
     solo.setToggleState (p.solo, dontSendNotification);
-    describe (kf::ui::Role::none, kf::String (("Pad " + padName (k, pad())).toStdString()));
+    describe (kf::ui::Role::none, "Pad " + padName (k, pad()));
     repaint();
 }
 
@@ -592,7 +592,7 @@ void Tile::paint (kf::draw::Canvas& canvas)
     auto top = r.removeFromTop (theme::px (15));
     g.setFont (theme::font (theme::smallPoints));
     g.setColour (theme::textSecondary);
-    const auto note = String (drumpads::noteName (i));
+    const auto note = kf::String (drumpads::noteName (i));
     const int noteW = theme::px (30);
     g.drawText (note, top.removeFromRight (noteW), kf::draw::centredRight, false);
     g.setFont (theme::font (theme::smallPoints, true));
@@ -609,12 +609,12 @@ void Tile::paint (kf::draw::Canvas& canvas)
     {
         const bool sounds = ed.proc.padSounds (i);
         g.setColour (sounds ? theme::text : theme::warnText);
-        g.drawFittedText (said + (sounds ? String() : String (" (missing)")), mid, kf::draw::centredLeft, 1);
+        g.drawFittedText (said + (sounds ? kf::String() : kf::String (" (missing)")), mid, kf::draw::centredLeft, 1);
     }
     if (p.choke > 0 && ! compact)
     {
         g.setColour (theme::textSecondary);
-        g.drawText ("Choke " + String (p.choke), r.removeFromBottom (theme::px (16)).withTrimmedRight (2 * theme::px (22)), kf::draw::centredLeft, false);
+        g.drawText ("Choke " + kf::String (p.choke), r.removeFromBottom (theme::px (16)).withTrimmedRight (2 * theme::px (22)), kf::draw::centredLeft, false);
     }
 }
 
@@ -641,7 +641,7 @@ void Tile::dropped (const kf::ui::DragItem& d)
 {
     dropping = false;
     repaint();
-    const auto t = String::fromUTF8 (d.description.toRawUTF8());
+    const auto t = kf::String::fromUTF8 (d.description.toRawUTF8());
     if (t.startsWith ("file:")) { ed.setSample (pad(), t.fromFirstOccurrenceOf ("file:", false, false)); return; }
     const int index = t.fromFirstOccurrenceOf ("plugin:", false, false).getIntValue();
     const auto types = ed.proc.pluginManager().known().getTypes();
@@ -652,9 +652,7 @@ void Tile::filesDropped (const std::vector<kf::String>& files, kf::draw::Point)
 {
     dropping = false;
     repaint();
-    StringArray paths;
-    for (auto& f : files) paths.add (String::fromUTF8 (f.toRawUTF8()));
-    ed.setSamples (pad(), paths);
+    ed.setSamples (pad(), files);
 }
 
 //==============================================================================

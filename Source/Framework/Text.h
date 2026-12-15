@@ -74,6 +74,10 @@ public:
     operator const std::string&() const noexcept { return text; }
     const char* toRawUTF8() const noexcept { return text.c_str(); }
     int getNumBytesAsUTF8() const noexcept { return (int) text.size(); }
+    // As JUCE's: whole characters (a broken one as U+FFFD), to the first 0, while they
+    // and a closing 0 fit in `maxBufferSizeBytes`, then the 0; the bytes written, the 0 among
+    // them. With no buffer, the bytes it would need. Allocates nothing (a crash's details are kept this way).
+    std::size_t copyToUTF8 (char* buffer, std::size_t maxBufferSizeBytes) const noexcept;
 
     bool isEmpty() const noexcept { return text.empty() || text[0] == 0; }
     bool isNotEmpty() const noexcept { return ! isEmpty(); }
@@ -194,6 +198,30 @@ String operator+ (String a, char c);
 
 // The parts with a separator between, as JUCE's StringArray::joinIntoString.
 String join (const std::vector<String>& parts, const String& separator);
+
+// JUCE's StringArray calls, for a std::vector<String> (kf has no StringArray of its
+// own: a vector does), each with JUCE's answers.
+// Cut at any of breakCharacters, except inside a pair of any of quoteCharacters
+// (kept in the parts); "" gives none, and a break at the end an empty last part.
+std::vector<String> fromTokens (const String& text, const String& breakCharacters, const String& quoteCharacters);
+// At spaces, tabs and line breaks; inside double quotes kept together if asked.
+std::vector<String> fromTokens (const String& text, bool preserveQuotedStrings);
+// One part a line: "\n", "\r\n" or "\r" ends one; "" gives none, a break at the end an empty last line.
+std::vector<String> fromLines (const String& text);
+// The first at or after `start` that's the same (ignoring case if asked), or -1.
+int indexOf (const std::vector<String>& strings, const String& s, bool ignoreCase = false, int start = 0);
+inline bool contains (const std::vector<String>& strings, const String& s, bool ignoreCase = false) { return indexOf (strings, s, ignoreCase) >= 0; }
+// Added only if not there already; true if added.
+bool addIfNotAlreadyThere (std::vector<String>& strings, const String& s, bool ignoreCase = false);
+// The later of any two the same (ignoring case if asked) taken out; the first kept where it was.
+void removeDuplicates (std::vector<String>& strings, bool ignoreCase);
+// The empty ones taken out (and those of only spaces, if asked).
+void removeEmptyStrings (std::vector<String>& strings, bool removeWhitespaceStrings = true);
+// Every one the same (ignoring case if asked) taken out.
+void removeString (std::vector<String>& strings, const String& s, bool ignoreCase = false);
+// Sorted as JUCE's sort: by compare (or compareIgnoreCase), or by compareNatural.
+void sort (std::vector<String>& strings, bool ignoreCase);
+void sortNatural (std::vector<String>& strings);
 
 // JUCE's <<: appends, each number as String (n) writes it, a character as itself.
 inline String& operator<< (String& s, const String& t) { return s += t; }

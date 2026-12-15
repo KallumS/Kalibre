@@ -6,7 +6,7 @@
 namespace kal::ivi
 {
 
-String articulationName (Articulation a)
+kf::String articulationName (Articulation a)
 {
     switch (a)
     {
@@ -24,7 +24,7 @@ String articulationName (Articulation a)
     return {};
 }
 
-String articulationShortName (Articulation a)
+kf::String articulationShortName (Articulation a)
 {
     switch (a)
     {
@@ -42,9 +42,9 @@ String articulationShortName (Articulation a)
     return {};
 }
 
-StringArray articulationNames()
+std::vector<kf::String> articulationNames()
 {
-    StringArray s;
+    std::vector<kf::String> s;
     for (int i = 0; i < kNumArticulations; ++i)
         s.push_back (articulationName ((Articulation) i));
     return s;

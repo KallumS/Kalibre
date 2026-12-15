@@ -84,7 +84,7 @@ struct Instrument
         return kf::limit (0, settings.numLayers - 1, (int) (x * (float) settings.numLayers));
     }
 
-    static String layerName (int layer, int numLayers);
+    static kf::String layerName (int layer, int numLayers);
 };
 
 std::unique_ptr<Instrument> buildInstrument (std::shared_ptr<const SpectralModel> model, BuildSettings settings);

@@ -130,13 +130,13 @@ Metrics metricsOf (Font f)
 }
 
 // One line of words laid out by DirectWrite.
-struct Line
+struct TextLine
 {
     std::wstring text;
     ComPtr<IDWriteTextLayout> layout;
     float baseline = 0;   // from the layout's top
 
-    Line (std::wstring t, Font f, float maxWidth = 100000.0f, bool ellipsis = false) : text (std::move (t))
+    TextLine (std::wstring t, Font f, float maxWidth = 100000.0f, bool ellipsis = false) : text (std::move (t))
     {
         auto format = formatOf (f);
         if (format == nullptr) return;
@@ -232,7 +232,7 @@ struct D2DCanvas::Native
     State& now() { return states.back(); }
 
     // One line drawn with its left at x and its baseline at y, squeezed by `scale` across.
-    void drawLine (const Line& l, float x, float baselineY, float scale)
+    void drawLine (const TextLine& l, float x, float baselineY, float scale)
     {
         if (l.layout == nullptr) return;
         D2D1_MATRIX_3X2_F was;
@@ -244,7 +244,7 @@ struct D2DCanvas::Native
 
     // Lines placed in a box as JUCE's ShapedText places them: the block of
     // lines by the vertical flags, each line by the horizontal ones.
-    void drawLines (const std::vector<std::pair<const Line*, float>>& lines, Metrics m, Rect box, int justify)
+    void drawLines (const std::vector<std::pair<const TextLine*, float>>& lines, Metrics m, Rect box, int justify)
     {
         const float lineHeight = m.ascent + m.descent;
         const float total = lineHeight * (float) lines.size();
@@ -360,9 +360,9 @@ void D2DCanvas::drawText (const String& t, Rect r, int justify, bool ellipsis)
     if (t.isEmpty()) return;
     const auto f = native->now().font;
     const auto words = wide (t.toStdString());
-    Line whole (words, f);
+    TextLine whole (words, f);
     const bool cut = ellipsis && whole.width() > r.w;
-    Line line (words, f, cut ? r.w : 100000.0f, cut);
+    TextLine line (words, f, cut ? r.w : 100000.0f, cut);
     if (! (justify & (Justify::top | Justify::bottom | Justify::centredY))) justify |= Justify::centredY;
     native->rt->PushAxisAlignedClip (rf (r), D2D1_ANTIALIAS_MODE_ALIASED);   // JUCE's drawText keeps to its box
     native->drawLines ({ { &line, 1.0f } }, metricsOf (f), r, justify);
@@ -378,10 +378,10 @@ void D2DCanvas::drawFittedText (const String& text, Rect r, int justify, int max
     auto f = native->now().font;
     auto drawAll = [&] (const std::vector<std::wstring>& pieces, Font used, float scale)
     {
-        std::vector<Line> lines;
+        std::vector<TextLine> lines;
         lines.reserve (pieces.size());
         for (auto& p : pieces) lines.emplace_back (p, used);
-        std::vector<std::pair<const Line*, float>> drawn;
+        std::vector<std::pair<const TextLine*, float>> drawn;
         for (auto& l : lines) drawn.push_back ({ &l, scale });
         native->drawLines (drawn, metricsOf (used), r, justify);
     };
@@ -393,7 +393,7 @@ void D2DCanvas::drawFittedText (const String& text, Rect r, int justify, int max
     }
     const auto words = wide (trimmed (raw));
     // One line, if it fits; else squeezed, no narrower than minScale.
-    const float need = Line (words, f).width();
+    const float need = TextLine (words, f).width();
     if (need <= r.w) { drawAll ({ words }, f, 1.0f); return; }
     if (need * minScale < r.w) { drawAll ({ words }, f, r.w / (need + 0.01f)); return; }
     const int length = (int) words.size();
@@ -401,7 +401,7 @@ void D2DCanvas::drawFittedText (const String& text, Rect r, int justify, int max
     maxLines = std::min (maxLines, length);
     if (maxLines <= 1)
     {
-        Line cut (words, f, r.w / minScale, true);
+        TextLine cut (words, f, r.w / minScale, true);
         native->drawLines ({ { &cut, minScale } }, metricsOf (f), r, justify);
         return;
     }
@@ -419,7 +419,7 @@ void D2DCanvas::drawFittedText (const String& text, Rect r, int justify, int max
         if ((int) pieces.size() <= n)
         {
             float widest = 0;
-            for (auto& p : pieces) widest = std::max (widest, Line (p, smaller).width());
+            for (auto& p : pieces) widest = std::max (widest, TextLine (p, smaller).width());
             if (widest <= r.w) { drawAll (pieces, smaller, 1.0f); return; }
             const float scale = r.w / (widest + 0.01f);
             const auto fitted = wrap (words, smaller, (r.w + 0.5f) / scale);
@@ -428,7 +428,7 @@ void D2DCanvas::drawFittedText (const String& text, Rect r, int justify, int max
         if (n == maxLines)
         {
             // Too much: the last line cut with "...".
-            std::vector<Line> lines;
+            std::vector<TextLine> lines;
             size_t used = 0;
             for (int i = 0; i < n - 1 && i < (int) pieces.size(); ++i)
             {
@@ -438,7 +438,7 @@ void D2DCanvas::drawFittedText (const String& text, Rect r, int justify, int max
             auto rest = used < words.size() ? words.substr (used) : std::wstring();
             while (! rest.empty() && rest.front() == L' ') rest.erase (0, 1);
             lines.emplace_back (rest, smaller, r.w, true);
-            std::vector<std::pair<const Line*, float>> drawn;
+            std::vector<std::pair<const TextLine*, float>> drawn;
             for (auto& l : lines) drawn.push_back ({ &l, 1.0f });
             native->drawLines (drawn, metricsOf (smaller), r, justify);
             return;
@@ -473,7 +473,7 @@ void D2DCanvas::clipTo (Rect r)
 
 float D2DCanvas::textWidth (const String& t, Font f)
 {
-    return std::ceil (Line (wide (t.toStdString()), f).width (true));   // JUCE's getStringWidthInt rounds up
+    return std::ceil (TextLine (wide (t.toStdString()), f).width (true));   // JUCE's getStringWidthInt rounds up
 }
 
 void D2DCanvas::drawPicture (const PictureRef& p, Rect to, float opacity)
@@ -499,7 +499,7 @@ struct DirectWriteMeasurer : Measurer
         out.ascent = m.ascent;
         out.descent = m.descent;
         const auto& u = text.toStdString();
-        Line l (wide (u), f);
+        TextLine l (wide (u), f);
         out.width = l.width (true);
         // Each character's left edge: where the caret stands before it.
         UINT32 at = 0;   // in UTF-16

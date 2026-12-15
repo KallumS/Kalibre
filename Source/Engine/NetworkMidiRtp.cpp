@@ -9,6 +9,7 @@
 #include "Maths.h"
 #include "Sockets.h"
 #include "NetworkMidi.h"
+#include "OwnTypes.h"
 #include "Threads.h"
 
 #include "RtpMidi.h"
@@ -58,13 +59,13 @@ public:
         }
         if (! control) return false;
         ssrc = (std::uint32_t) kf::Random::system().nextInt64();
-        name = "Kalibre on " + juce::String::fromUTF8 (kf::system::computerName().toRawUTF8());
+        name = "Kalibre on " + kf::system::computerName();
         peerList.clear();
         peerCount = 0;
         fifo.reset();
         on = true;
         startThread (Priority::high);
-        detail::announce (name, controlPort);
+        detail::announce (toJuce (name), controlPort);
         return true;
     }
 
@@ -107,7 +108,7 @@ public:
     std::atomic<int> peerCount { 0 };
     std::atomic<bool> on { false };
     int controlPort = 0;
-    String name;
+    kf::String name;
 
 private:
     struct Peer
@@ -184,7 +185,7 @@ private:
                     ok.command = rtpmidi::Command::Accepted;
                     ok.token = s->token;
                     ok.ssrc = ssrc;
-                    ok.name = name.toStdString();
+                    ok.name = name;
                     reply (socket, ok, from, fromPort);
                     break;
                 }
@@ -248,7 +249,7 @@ bool setEnabledOn (bool on, int firstPort)
 }
 
 bool setEnabled (bool on) { return setEnabledOn (on, 0); }
-juce::String sessionName() { return session().on ? session().name : String(); }
+juce::String sessionName() { return session().on ? toJuce (session().name) : String(); }
 bool ownPort() { return session().on.load(); }
 juce::String portName() { return "Network Session (Kalibre)"; }
 int peers() { return session().peerCount.load(); }

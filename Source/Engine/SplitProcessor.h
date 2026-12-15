@@ -46,7 +46,7 @@ class SplitProcessor : public kf::audio::Processor
 public:
     static constexpr int maxParts = 4, perPart = 4;
 
-    SplitProcessor (PluginManager&, const juce::String& deviceName, const juce::String& identifier);
+    SplitProcessor (PluginManager&, const kf::String& deviceName, const kf::String& identifier);
     ~SplitProcessor() override;
 
     struct Slot
@@ -78,12 +78,12 @@ public:
         const int* end() const { return at.data() + count; }
     };
     virtual InUse partsInUse() const = 0;
-    virtual juce::String partName (int) const = 0;
-    virtual juce::String partDetail (int) const { return {}; }   // under its name: its range
+    virtual kf::String partName (int) const = 0;
+    virtual kf::String partDetail (int) const { return {}; }   // under its name: its range
     const Part& part (int i) const { return partsArray[(size_t) i]; }
 
     // Message thread.
-    bool loadPlugin (int part, int slot, const PluginRef&, juce::String& error);
+    bool loadPlugin (int part, int slot, const PluginRef&, kf::String& error);
     void clearSlot (int part, int slot);
 
     // A part's plug-in in a window of its own (as an X/Y Morph corner's, 0114).
@@ -98,7 +98,7 @@ public:
     static std::function<void (std::function<void (const PluginRef&)>)> choosePlugin;
 
     //==========================================================================
-    kf::String getName() const override { return kf::String (deviceName.toStdString()); }
+    kf::String getName() const override { return deviceName; }
     Layout layout() const override { return { 2, 2 }; }
     Description describe() const override;
     void prepareToPlay (double, int) override;
@@ -113,7 +113,7 @@ public:
 
 protected:
     // A part's On, Solo and Volume, as "<id>on", "<id>solo", "<id>gain", named "<name> On"...
-    void addPartParameters (int part, const juce::String& id, const juce::String& name);
+    void addPartParameters (int part, const kf::String& id, const kf::String& name);
     // Fill each part in use's `buffer` (n samples) from the input (left as it is).
     virtual void split (const juce::AudioBuffer<float>& input, int n) = 0;
     virtual int splitLatency() const { return 0; }
@@ -126,7 +126,7 @@ protected:
     void changed();
 
     PluginManager& plugins;
-    const juce::String deviceName, identifier;
+    const kf::String deviceName, identifier;
     std::array<Part, maxParts> partsArray;
     kf::CriticalSection lock;   // the audio thread only tries it
     double rate = 48000;

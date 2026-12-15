@@ -96,6 +96,15 @@ After stage 5b, the musician said (14 December): go straight on to stage 6
 same day (0199): measured (`tools/juce_uses.py --everything`, 12,096 uses),
 the Mac's own sound and MIDI devices on by default; its record is
 [`docs/sessions/2026-12-14-juce-gone.md`](docs/sessions/2026-12-14-juce-gone.md).
+By 15 December layers 1 to 5 were done (Kalibre's own devices, graph,
+hosting with LV2 and LADSPA, windows, menus drawn on Windows and Linux,
+file panels, drawing types) and layer 6 to piece 7 (maths, clock, locks,
+streams and zips, network and OSC, timers and settings, the engine's text
+and files). The plan was audited
+([`docs/research/STAGE-6-PLAN-AUDIT.md`](docs/research/STAGE-6-PLAN-AUDIT.md)),
+and the musician chose: **the full UAT before layer 7**, which removes
+JUCE's fetch and every `KALIBRE_JUCE_*` way back. Finish layer 6, then stop
+for it.
 
 ## Working in it
 

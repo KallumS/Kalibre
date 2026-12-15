@@ -270,7 +270,7 @@ AudioBuffer<float> renderSong (const Project& p, double seconds, const String& n
     o.start = 0; o.end = seconds; o.tail = 0; o.dither = false; o.bitDepth = 32;
     const auto out = folder.getChildFile (name + ".wav");
     out.deleteFile();
-    String error;
+    kf::String error;
     CHECK (engine.render (p, folder, out, o, {}, error));
     AudioFormatManager fm;
     fm.registerBasicFormats();
@@ -632,7 +632,7 @@ TEST ("plug-ins apart: plug-ins apart beside each other play at once, even on on
         devices.push_back (edit::addDevice (p, edit::addTrack (p, TrackKind::Track, "Busy " + std::to_string (i)), testDevice ("test-busy:2"), DeviceRole::AudioFx));
     Engine::RenderOptions o;
     o.start = 0; o.end = 0.5; o.tail = 0; o.dither = false; o.bitDepth = 32;
-    String error;
+    kf::String error;
     // The plan on the audio thread alone, so only overlapping the calls can make it faster.
     // The fastest of three: a shared machine (the CI's) can hold one render up.
     const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Apart");
@@ -812,7 +812,7 @@ TEST ("plug-ins apart: freezing a track (its render alone) nulls against JUCE's 
         Engine engine (plugins);
         const auto out = folder.getChildFile (name + ".wav");
         out.deleteFile();
-        String error;
+        kf::String error;
         CHECK (engine.renderTrack (song, first->id, folder, out, 0, 4, 0, error));
         if (error.isNotEmpty()) std::printf ("    %s\n", error.toRawUTF8());
         return readWav (out);

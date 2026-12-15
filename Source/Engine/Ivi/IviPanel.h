@@ -62,9 +62,9 @@ namespace theme
     constexpr int tooltipLine = 64;
 
     kf::draw::Font font();                // 13 points high, as the original's
-    float textWidth (const String&);
-    int buttonWidth (const String&);
-    String lines (const String&, int max = tooltipLine);
+    float textWidth (const kf::String&);
+    int buttonWidth (const kf::String&);
+    kf::String lines (const kf::String&, int max = tooltipLine);
     Colour interpolated (Colour, Colour other, float proportionOfOther);   // JUCE's interpolatedWith
     Colour shade (Colour, float amount);
     Colour withAlpha (Colour, float);
@@ -131,7 +131,7 @@ namespace ui
 // A name at the left and a detail at the right, on two lines when they don't fit.
 struct TextRow
 {
-    String left, right;
+    kf::String left, right;
     kf::draw::Rect leftBox, rightBox;
     int rows = 1;
     float place (kf::draw::Rect area);
@@ -203,7 +203,7 @@ public:
 
     struct Hit { int key = -1; int layer = -1; };
     Hit hitAt (kf::draw::Point unscaledPoint) const;
-    String describeHit (Hit) const;
+    kf::String describeHit (Hit) const;
 private:
     kf::draw::Rect gridArea() const;
     void press (Hit);
@@ -281,15 +281,15 @@ public:
     // A titled panel holding a row of named controls.
     struct Group : public ui::Part
     {
-        Group (String t, const float& s) : Part (s), title (std::move (t)) {}
+        Group (kf::String t, const float& s) : Part (s), title (std::move (t)) {}
         void paintScaled (kf::draw::Canvas&) override;
         void layoutCells();
-        void add (kf::ui::View& c, const String& name, int width);
+        void add (kf::ui::View& c, const kf::String& name, int width);
         int naturalWidth() const;
         int heightFor (int width) const;
         static constexpr int labelHeight = 34, knobHeight = 70, rowHeight = labelHeight + 4 + knobHeight;
-        String title;
-        struct Cell { kf::ui::View* comp; String name; int width; kf::draw::Rect labelBox; };
+        kf::String title;
+        struct Cell { kf::ui::View* comp; kf::String name; int width; kf::draw::Rect labelBox; };
         std::vector<Cell> cells;
     };
 
@@ -310,12 +310,12 @@ public:
     static constexpr int preferredWidth = 1320;
 
     // A control by its name over it (the tests).
-    kf::ui::View* controlNamed (const String&) const;
+    kf::ui::View* controlNamed (const kf::String&) const;
 
 private:
-    kf::ui::Slider& knob (Group&, const char* id, const String& name, const String& tip);
-    kf::ui::ComboBox& combo (Group&, const char* id, const String& name, const String& tip, const std::vector<String>& items = {});
-    kf::ui::TickBox& toggle (Group&, const char* id, const String& name, const String& tip);
+    kf::ui::Slider& knob (Group&, const char* id, const kf::String& name, const kf::String& tip);
+    kf::ui::ComboBox& combo (Group&, const char* id, const kf::String& name, const kf::String& tip, const std::vector<kf::String>& items = {});
+    kf::ui::TickBox& toggle (Group&, const char* id, const kf::String& name, const kf::String& tip);
     void updateArticulationButtons();
     void place (kf::ui::View&, float x, float y, float w, float h);
 
@@ -344,8 +344,8 @@ public:
     void paint (kf::draw::Canvas&) override;
     void resized() override;
     bool keyPressed (const kf::ui::Key&) override;
-    bool interestedInFiles (const std::vector<String>&) override;
-    void filesDropped (const std::vector<String>&, kf::draw::Point) override;
+    bool interestedInFiles (const std::vector<kf::String>&) override;
+    void filesDropped (const std::vector<kf::String>&, kf::draw::Point) override;
 
     // Text Size: 100, 125, 150 or 200 (%), remembered between sessions.
     void setTextSize (int percent);

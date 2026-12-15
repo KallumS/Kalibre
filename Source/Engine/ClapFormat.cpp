@@ -31,18 +31,18 @@ thread_local bool onAudioThread = false;
 // One loaded .clap: its entry is initialised once however many plug-ins use it.
 struct Library
 {
-    explicit Library (const File& bundle)
+    explicit Library (const kf::File& bundle)
     {
-        File binary = bundle;
+        kf::File binary = bundle;
        #if JUCE_MAC
         if (bundle.isDirectory())
         {
             auto macos = bundle.getChildFile ("Contents/MacOS");
-            auto files = macos.findChildFiles (File::findFiles, false);
-            if (! files.isEmpty()) binary = files.getFirst();
+            auto files = macos.findChildFiles (kf::File::findFiles, false);
+            if (! files.empty()) binary = files.front();
         }
        #endif
-        if (! lib.open (kf::String (binary.getFullPathName().toStdString()))) return;
+        if (! lib.open (binary.getFullPathName())) return;
         entry = static_cast<const clap_plugin_entry_t*> (lib.getFunction ("clap_entry"));
         if (entry && clap_version_is_compatible (entry->clap_version) && entry->init (bundle.getFullPathName().toRawUTF8()))
             initialised = true;
@@ -66,9 +66,9 @@ struct Library
     bool initialised = false;
 };
 
-std::shared_ptr<Library> openLibrary (const File& f)
+std::shared_ptr<Library> openLibrary (const kf::File& f)
 {
-    static std::map<String, std::weak_ptr<Library>> open;
+    static std::map<kf::String, std::weak_ptr<Library>> open;
     static kf::CriticalSection lock;
     const kf::ScopedLock sl (lock);
     auto& slot = open[f.getFullPathName()];
@@ -174,7 +174,7 @@ public:
     float getValue() const override { return normalised.load(); }
     void setValue (float v) override;
     float getDefaultValue() const override { return toNormal (defaultValue); }
-    kf::String getName (int maximumStringLength) const override { return own (name.substring (0, maximumStringLength)); }
+    kf::String getName (int maximumStringLength) const override { return name.substring (0, maximumStringLength); }
     kf::String getText (float v, int) const override;
     float getValueForText (const kf::String&) const override;
     bool isDiscrete() const override { return (flags & CLAP_PARAM_IS_STEPPED) != 0; }
@@ -197,7 +197,7 @@ public:
     ClapInstance& owner;
     clap_id id;
     void* cookie;
-    String name;
+    kf::String name;
     double min, max, defaultValue;
     uint32_t flags;
     std::atomic<float> normalised { 0.0f };
@@ -658,14 +658,14 @@ public:
         }
     }
 
-    String valueToText (clap_id id, double v) const
+    kf::String valueToText (clap_id id, double v) const
     {
         char buf[256] {};
-        if (params && params->value_to_text (plugin, id, v, buf, sizeof buf)) return String::fromUTF8 (buf);
-        return String (v, 2);
+        if (params && params->value_to_text (plugin, id, v, buf, sizeof buf)) return kf::String::fromUTF8 (buf);
+        return kf::String (v, 2);
     }
 
-    double textToValue (clap_id id, const String& t, double fallback) const
+    double textToValue (clap_id id, const kf::String& t, double fallback) const
     {
         double v = fallback;
         if (params && params->text_to_value (plugin, id, t.toRawUTF8(), &v)) return v;
@@ -745,7 +745,7 @@ public:
             [] (const clap_host_t*) -> uint32_t { return CLAP_NOTE_DIALECT_CLAP | CLAP_NOTE_DIALECT_MIDI; },
             [] (const clap_host_t*, uint32_t) {} };
 
-        const String ext (id);
+        const kf::String ext (id);
         if (ext == CLAP_EXT_LOG) return &log;
         if (ext == CLAP_EXT_THREAD_CHECK) return &threadCheck;
         if (ext == CLAP_EXT_PARAMS) return &hostParams;
@@ -842,8 +842,8 @@ public:
 
 //==============================================================================
 ClapParameter::ClapParameter (ClapInstance& o, const clap_param_info_t& info, double value)
-    : PluginParameter (kf::String (String ((int64) info.id).toStdString()), 0, kf::String (String::fromUTF8 (info.name).toStdString()), attributesOf (info)),
-      owner (o), id (info.id), cookie (info.cookie), name (String::fromUTF8 (info.name)),
+    : PluginParameter (kf::String ((long long) info.id), 0, kf::String::fromUTF8 (info.name), attributesOf (info)),
+      owner (o), id (info.id), cookie (info.cookie), name (kf::String::fromUTF8 (info.name)),
       min (info.min_value), max (info.max_value), defaultValue (info.default_value), flags (info.flags)
 {
     normalised = toNormal (value);
@@ -855,8 +855,8 @@ void ClapParameter::setValue (float v)
     owner.queueParameter (id, toPlain (normalised));
 }
 
-kf::String ClapParameter::getText (float v, int) const { return own (owner.valueToText (id, toPlain (v))); }
-float ClapParameter::getValueForText (const kf::String& t) const { return toNormal (owner.textToValue (id, kal::toJuce (t), toPlain (normalised))); }
+kf::String ClapParameter::getText (float v, int) const { return owner.valueToText (id, toPlain (v)); }
+float ClapParameter::getValueForText (const kf::String& t) const { return toNormal (owner.textToValue (id, t, toPlain (normalised))); }
 
 //==============================================================================
 // The plug-in's own window (0199 layer 4): made by the plug-in in the view

@@ -11,7 +11,7 @@ using namespace juce;
 
 //==============================================================================
 // The layout, worked out from the song in Kalibre (and sent as it is to a helper).
-AraLayout araLayoutOf (const Project& project, const Track& track, const File& folder)
+AraLayout araLayoutOf (const Project& project, const Track& track, const kf::File& folder)
 {
     AraLayout l;
     const auto& tempo = project.tempo;
@@ -35,10 +35,10 @@ AraLayout araLayoutOf (const Project& project, const Track& track, const File& f
     for (auto& c : track.clips())
     {
         if (c.isMidi() || c.muted) continue;
-        const File f = File::isAbsolutePath (c.audio.file) ? File (c.audio.file) : folder.getChildFile (c.audio.file);
+        const kf::File f = kf::File::isAbsolutePath (c.audio.file) ? kf::File (c.audio.file) : folder.getChildFile (c.audio.file);
         AraLayout::Region r;
         r.clip = (int64) c.id;
-        r.file = f.getFullPathName().toStdString();
+        r.file = f.getFullPathName();
         const double start = tempo.secondsAt (c.start);
         const double seconds = tempo.secondsAt (c.end()) - start;
         r.startInModification = c.audio.sourceStart + (start - tempo.secondsAt (c.start - c.offset));
@@ -73,12 +73,12 @@ AraLayout AraLayout::read (kf::InputStream& in)
     const auto count = [&in] { return kf::limit (0, 1 << 20, in.readInt()); };
     for (int i = count(); --i >= 0 && ! in.isExhausted();) { Tempo t; t.seconds = in.readDouble(); t.quarters = in.readDouble(); l.tempos.push_back (t); }
     for (int i = count(); --i >= 0 && ! in.isExhausted();) { Bar b; b.numerator = in.readInt(); b.denominator = in.readInt(); b.quarters = in.readDouble(); l.bars.push_back (b); }
-    l.trackName = in.readString().toStdString();
+    l.trackName = in.readString();
     for (int i = count(); --i >= 0 && ! in.isExhausted();)
     {
         Region r;
         r.clip = in.readInt64();
-        r.file = in.readString().toStdString();
+        r.file = in.readString();
         r.startInModification = in.readDouble(); r.durationInModification = in.readDouble();
         r.startInPlayback = in.readDouble(); r.duration = in.readDouble();
         l.regions.push_back (std::move (r));
@@ -86,7 +86,7 @@ AraLayout AraLayout::read (kf::InputStream& in)
     return l;
 }
 
-void AraSession::update (const Project& project, const Track& track, const File& folder, const WhilePluginStopped& whilePluginStopped)
+void AraSession::update (const Project& project, const Track& track, const kf::File& folder, const WhilePluginStopped& whilePluginStopped)
 {
     if (! ready()) return;
     const auto layout = araLayoutOf (project, track, folder);
@@ -171,8 +171,8 @@ struct Timeline
 
 struct Source
 {
-    Source (ARA::Host::DocumentController& dc, const File& f, const String& id)
-        : file (f), persistentId (id.toStdString())
+    Source (ARA::Host::DocumentController& dc, const kf::File& f, const kf::String& id)
+        : file (f), persistentId (id)
     {
         reader = audiofile::open (f);
         auto props = ARAHostModel::AudioSource::getEmptyProperties();
@@ -195,7 +195,7 @@ struct Source
 
     using Converter = ARAHostModel::ConversionFunctions<Source*, ARA::ARAAudioSourceHostRef>;
 
-    File file;
+    kf::File file;
     std::string persistentId, name { "audio" };
     std::unique_ptr<kf::audio::Reader> reader;
     std::mutex mutex;
@@ -405,12 +405,12 @@ public:
 
             for (auto& r : layout.regions)
             {
-                const File f (String::fromUTF8 (r.file.c_str()));
+                const kf::File f (kf::String::fromUTF8 (r.file.c_str()));
                 // One audio source per file, shared by every clip made from it.
                 auto& src = sources[f.getFullPathName()];
                 if (! src) src = std::make_unique<Source> (dc, f, "src:" + f.getFullPathName());
                 auto entry = std::make_unique<Region>();
-                entry->modificationId = ("mod:" + String (r.clip)).toStdString();
+                entry->modificationId = "mod:" + kf::String (r.clip);
                 auto modProps = ARAHostModel::AudioModification::getEmptyProperties();
                 modProps.persistentID = entry->modificationId.c_str();
                 entry->modification = std::make_unique<ARAHostModel::AudioModification> (ARAHostModel::ConversionFunctions<Region*, ARA::ARAAudioModificationHostRef>::toHostRef (entry.get()), dc, *src->source, modProps);
@@ -445,11 +445,11 @@ public:
 
     std::string archive() override
     {
-        if (! document) return ! pendingArchive.empty() ? kf::base64::blockToText (pendingArchive).toStdString() : std::string();
+        if (! document) return ! pendingArchive.empty() ? std::string (kf::base64::blockToText (pendingArchive)) : std::string();
         kf::MemoryOutputStream out;
         if (! document->getDocumentController().storeObjectsToArchive (Archiving::WriterConverter::toHostRef (&out), nullptr))
             return {};
-        return kf::base64::blockToText (out.getData(), out.getDataSize()).toStdString();
+        return kf::base64::blockToText (out.getData(), out.getDataSize());
     }
 
 private:
@@ -488,7 +488,7 @@ private:
     Timeline timeline;
     std::unique_ptr<ARAHostModel::MusicalContext> context;
     std::unique_ptr<ARAHostModel::RegionSequence> sequence;
-    std::map<String, std::unique_ptr<Source>> sources;
+    std::map<kf::String, std::unique_ptr<Source>> sources;
     std::vector<std::unique_ptr<Region>> regions;
     std::string trackName;
     std::string pendingArchive;

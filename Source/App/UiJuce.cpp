@@ -869,7 +869,11 @@ struct JuceWindowsWatch : MouseListener
         p.kind = kind;
         const auto at = e.getScreenPosition();
         p.screen = { (float) at.x, (float) at.y };
-        p.mods = toKf (e.mods);
+        // JUCE's mouse-up carries the button let go (its modifiers from before); Kalibre's own
+        // windows tell an up without it (Window::mouseUp), and the drawn menu reads the buttons
+        // from the event: told as theirs (Build 884, Linux: a drag from a JUCE part let go on an
+        // item didn't choose it).
+        p.mods = toKf (kind == kf::ui::Window::Pointer::Kind::up ? e.mods.withoutMouseButtons() : e.mods);
         if (w != nullptr) p.wheel = toKf (*w);
         if (kind == kf::ui::Window::Pointer::Kind::down && ! kf::ui::DrawnMenu::overAnyMenu (p.screen))
             kf::ui::DrawnMenu::pressElsewhere();

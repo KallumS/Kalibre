@@ -31,14 +31,14 @@ bool usingJuce()
     return on;
 }
 
-std::unique_ptr<kf::audio::Reader> open (const File& f)
+std::unique_ptr<kf::audio::Reader> open (const kf::File& f)
 {
     if (! usingJuce())
-        return kf::audio::Reader::openAny (own (f));
+        return kf::audio::Reader::openAny (f);
 
     AudioFormatManager fm;
     fm.registerBasicFormats();
-    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (f));
+    std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (toJuce (f)));
     if (r == nullptr) return nullptr;
     kf::audio::Reader::Header h;
     h.formatName = own (r->getFormatName());
@@ -95,23 +95,22 @@ StringPairArray metadataOf (const kf::audio::Reader& r)
     return out;
 }
 
-String wildcardForAll()
+kf::String wildcardForAll()
 {
     if (usingJuce())
     {
         AudioFormatManager fm;
         fm.registerBasicFormats();
-        return fm.getWildcardForAllFormats();
+        return own (fm.getWildcardForAllFormats());
     }
-    StringArray extensions;
+    // As JUCE's: trimmed, the empty ones gone, "*." put before each, then
+    // the later of two alike (ignoring case) dropped, joined with ";".
+    std::vector<kf::String> extensions;
     for (const auto& e : kf::audio::Reader::allExtensions())
-        extensions.add (toJuce (e));
-    extensions.trim();
-    extensions.removeEmptyStrings();
-    for (auto& e : extensions)
-        e = (e.startsWithChar ('.') ? "*" : "*.") + e;
-    extensions.removeDuplicates (true);
-    return extensions.joinIntoString (";");
+        if (auto t = e.trim(); t.isNotEmpty())
+            extensions.push_back ((t.startsWithChar ('.') ? "*" : "*.") + t);
+    kf::removeDuplicates (extensions, true);
+    return kf::join (extensions, ";");
 }
 
 namespace
@@ -127,7 +126,7 @@ struct JuceEncoder final : kf::audio::Writer::Encoder
     std::unique_ptr<AudioFormatWriter> writer;
 };
 
-std::unique_ptr<kf::audio::Writer> juceWriter (const String& format, const File& f, double rate, int channels, int bits,
+std::unique_ptr<kf::audio::Writer> juceWriter (const kf::String& format, const File& f, double rate, int channels, int bits,
                                                const std::unordered_map<String, String>& tags, bool asFloat)
 {
     std::unique_ptr<AudioFormat> fmt;
@@ -145,26 +144,44 @@ std::unique_ptr<kf::audio::Writer> juceWriter (const String& format, const File&
 }
 }
 
-std::unique_ptr<kf::audio::Writer> writer (const String& format, const File& f, double rate, int channels, int bits,
-                                           const std::unordered_map<String, String>& tags, bool asFloat)
+std::unique_ptr<kf::audio::Writer> writer (const kf::String& format, const kf::File& f, double rate, int channels, int bits,
+                                           const kf::audio::Metadata& tags, bool asFloat)
 {
     f.deleteFile();
-    if (usingJuce()) return juceWriter (format, f, rate, channels, bits, tags, asFloat);
+    if (usingJuce())
+    {
+        std::unordered_map<String, String> juceTags;
+        for (const auto& [key, value] : tags) juceTags[toJuce (key)] = toJuce (value);
+        return juceWriter (format, toJuce (f), rate, channels, bits, juceTags, asFloat);
+    }
     kf::audio::WriterOptions o;
     o.sampleRate = rate;
     o.numChannels = channels;
     o.bitsPerSample = bits;
     if (asFloat) o.sampleFormat = kf::audio::WriterOptions::SampleFormat::floatingPoint;
-    for (const auto& [key, value] : tags) o.metadata[own (key)] = own (value);
-    if (format == "aiff") return kf::audio::Writer::aiff (own (f), o);
-    if (format == "flac") return kf::audio::Writer::flac (own (f), o);
-    return kf::audio::Writer::wav (own (f), o);
+    o.metadata = tags;
+    if (format == "aiff") return kf::audio::Writer::aiff (f, o);
+    if (format == "flac") return kf::audio::Writer::flac (f, o);
+    return kf::audio::Writer::wav (f, o);
 }
 
-std::unique_ptr<kf::audio::Writer> floatWav (const File& f, double rate, int channels)
+std::unique_ptr<kf::audio::Writer> writer (const kf::String& format, const kf::File& f, double rate, int channels, int bits,
+                                           const std::unordered_map<String, String>& tags, bool asFloat)
+{
+    if (usingJuce())
+    {
+        f.deleteFile();
+        return juceWriter (format, toJuce (f), rate, channels, bits, tags, asFloat);
+    }
+    kf::audio::Metadata ownTags;
+    for (const auto& [key, value] : tags) ownTags[own (key)] = own (value);
+    return writer (format, f, rate, channels, bits, ownTags, asFloat);
+}
+
+std::unique_ptr<kf::audio::Writer> floatWav (const kf::File& f, double rate, int channels)
 {
     f.getParentDirectory().createDirectory();
-    return writer ("wav", f, rate, kf::largest (1, channels), 32, {}, true);
+    return writer ("wav", f, rate, kf::largest (1, channels), 32, kf::audio::Metadata(), true);
 }
 
 bool write (kf::audio::Writer& w, const AudioBuffer<float>& source, int startSample, int numSamples)
@@ -177,20 +194,20 @@ bool write (kf::audio::Writer& w, const AudioBuffer<float>& source, int startSam
     return w.write (chans.data(), channels, numSamples);
 }
 
-bool isFloatWav (const File& f)
+bool isFloatWav (const kf::File& f)
 {
     if (! f.hasFileExtension ("wav;wave")) return false;
     if (usingJuce())
     {
         WavAudioFormat wav;
-        std::unique_ptr<AudioFormatReader> r (wav.createReaderFor (f.createInputStream().release(), true));
+        std::unique_ptr<AudioFormatReader> r (wav.createReaderFor (toJuce (f).createInputStream().release(), true));
         return r && r->bitsPerSample == 32 && r->usesFloatingPointData;
     }
-    auto r = kf::audio::Reader::openWav (own (f));
+    auto r = kf::audio::Reader::openWav (f);
     return r && r->bitsPerSample == 32 && r->usesFloatingPointData;
 }
 
-bool convertToFloatWav (const File& source, const File& destination)
+bool convertToFloatWav (const kf::File& source, const kf::File& destination)
 {
     auto r = open (source);
     if (! r) return false;

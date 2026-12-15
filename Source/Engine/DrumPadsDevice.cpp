@@ -27,9 +27,9 @@ PluginRef drumPadsRef()
     return r;
 }
 
-std::function<void (DrumPadsProcessor&, const String&, std::function<void()>)> DrumPadsProcessor::edit;
+std::function<void (DrumPadsProcessor&, const kf::String&, std::function<void()>)> DrumPadsProcessor::edit;
 std::function<const library::Index*()> DrumPadsProcessor::sounds;
-std::function<void (const String&, bool)> DrumPadsProcessor::say;
+std::function<void (const kf::String&, bool)> DrumPadsProcessor::say;
 
 AudioProcessorEditor* makeDrumPadsEditor (AudioProcessor&, DrumPadsProcessor&);   // DrumPadsEditor.cpp
 
@@ -60,14 +60,14 @@ kf::audio::Processor::Description DrumPadsProcessor::describe() const
     return d;
 }
 
-void DrumPadsProcessor::perform (const String& label, std::function<void()> change)
+void DrumPadsProcessor::perform (const kf::String& label, std::function<void()> change)
 {
     if (edit) edit (*this, label, std::move (change));
     else change();
 }
 
 //==============================================================================
-DrumPadsProcessor::Sample DrumPadsProcessor::loadSample (const std::string& path, String& error)
+DrumPadsProcessor::Sample DrumPadsProcessor::loadSample (const std::string& path, kf::String& error)
 {
     if (path.empty()) return nullptr;
     if (auto it = sampleCache.find (path); it != sampleCache.end()) return it->second;
@@ -98,7 +98,7 @@ void DrumPadsProcessor::post()
     data.post (std::move (d));
 }
 
-void DrumPadsProcessor::setKit (drumpads::Kit k, StringArray* problems)
+void DrumPadsProcessor::setKit (drumpads::Kit k, std::vector<kf::String>* problems)
 {
     k.view = drumpads::clampView (k.view);
     std::array<Plugin, pads> next;
@@ -122,7 +122,7 @@ void DrumPadsProcessor::setKit (drumpads::Kit k, StringArray* problems)
     for (int i = 0; i < pads; ++i)
     {
         const auto& pad = k.pads[(size_t) i];
-        String error;
+        kf::String error;
         if (pad.hasPlugin())
         {
             if (next[(size_t) i]) continue;
@@ -137,12 +137,12 @@ void DrumPadsProcessor::setKit (drumpads::Kit k, StringArray* problems)
                 }
                 next[(size_t) i] = Plugin (inst.release());
             }
-            else if (problems) problems->add (String (pad.plugin.name) + " couldn't be loaded: " + error);
+            else if (problems) problems->push_back (kf::String (pad.plugin.name) + " couldn't be loaded: " + error);
         }
         else if (! pad.sample.empty())
         {
             nextSamples[(size_t) i] = loadSample (pad.sample, error);
-            if (! nextSamples[(size_t) i] && problems) problems->add (error);
+            if (! nextSamples[(size_t) i] && problems) problems->push_back (error);
         }
     }
     // Plug-ins let go: their windows closed. The audio thread may still hold them; they go when it's done.
@@ -397,7 +397,7 @@ std::vector<std::uint8_t> DrumPadsProcessor::getState() const
         {
             MemoryBlock m;
             plug->getStateInformation (m);
-            k.pads[(size_t) i].pluginState = kf::base64::blockToText (m.getData(), m.getSize()).toStdString();
+            k.pads[(size_t) i].pluginState = kf::base64::blockToText (m.getData(), m.getSize());
         }
     const auto text = drumpads::toJson (k);
     return { text.begin(), text.end() };
@@ -407,7 +407,7 @@ void DrumPadsProcessor::setState (const std::uint8_t* bytes, std::size_t size)
 {
     auto k = drumpads::fromJson (std::string (reinterpret_cast<const char*> (bytes), size));
     if (! k) return;
-    StringArray problems;
+    std::vector<kf::String> problems;
     setKit (*k, &problems);
     // A plug-in kept by setKit gets its settings put back too (Undo of a change inside it).
     for (int i = 0; i < pads; ++i)
@@ -416,7 +416,7 @@ void DrumPadsProcessor::setState (const std::uint8_t* bytes, std::size_t size)
             std::string m;
             if (kf::base64::blockFromText (kf::String (k->pads[(size_t) i].pluginState), m)) instances[(size_t) i]->setStateInformation (m.data(), (int) m.size());
         }
-    if (! problems.isEmpty() && say) say ("Drum Pads: " + problems.joinIntoString (" "), true);
+    if (! problems.empty() && say) say ("Drum Pads: " + kf::join (problems, " "), true);
 }
 
 } // namespace kal

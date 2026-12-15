@@ -164,7 +164,7 @@ public:
             {
                 kf::ui::Menu m;
                 for (int k = 0; k < 16; ++k)
-                    m.addItem (String (k * 2 + 1) + "-" + String (k * 2 + 2), true, proc.pair (i) == k, [this, i, k]
+                    m.addItem (kf::String (k * 2 + 1) + "-" + kf::String (k * 2 + 2), true, proc.pair (i) == k, [this, i, k]
                     {
                         proc.param (i)->setValueNotifyingHost (proc.param (i)->convertTo0to1 ((float) k));
                         refresh();

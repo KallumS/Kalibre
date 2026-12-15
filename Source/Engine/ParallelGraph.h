@@ -185,7 +185,7 @@ public:
     std::atomic<int> parks { 0 };   // how often a helper went to sleep for want of work (0142; tests)
 
     struct Plan;
-    juce::String describePlan() const;   // tests: each node, its latency and delayed inputs
+    kf::String describePlan() const;   // tests: each node, its latency and delayed inputs
 
 private:
     const bool own;

@@ -381,20 +381,20 @@ std::unique_ptr<AudioPluginInstance> makeBuiltIn (const PluginRef& ref, PluginMa
     if (ref.identifier == "clip-launcher") return held (std::make_unique<ClipLauncherProcessor>());   // decision 0152
     if (auto inst = makeInstrument (ref)) return inst;
     if (ref.identifier == "hardware-insert") return held (std::make_unique<HardwareInsert>());
-    if (String (ref.identifier).startsWith ("test-gain:"))
-        return held (std::make_unique<GainTest> (String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getFloatValue()));
-    if (String (ref.identifier).startsWith ("test-busy:"))
-        return held (std::make_unique<BusyTest> (String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getDoubleValue()));
-    if (String (ref.identifier).startsWith ("test-latency:"))
-        return held (std::make_unique<LatencyTest> (String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getIntValue()));
+    if (kf::String (ref.identifier).startsWith ("test-gain:"))
+        return held (std::make_unique<GainTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getFloatValue()));
+    if (kf::String (ref.identifier).startsWith ("test-busy:"))
+        return held (std::make_unique<BusyTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getDoubleValue()));
+    if (kf::String (ref.identifier).startsWith ("test-latency:"))
+        return held (std::make_unique<LatencyTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getIntValue()));
     return nullptr;
 }
 
-String MorphProcessor::Corner::name() const
+kf::String MorphProcessor::Corner::name() const
 {
     switch (kind)
     {
-        case Kind::Plugin: return String (ref.name);
+        case Kind::Plugin: return kf::String (ref.name);
         case Kind::Sample: return file.getFileNameWithoutExtension();
         case Kind::Empty:  break;
     }
@@ -451,7 +451,7 @@ void MorphProcessor::showCornerWindow (int c)
     {
         auto* editor = editors::open (*plug);
         std::weak_ptr<bool> token = alive;
-        auto w = std::make_unique<PluginWindow> ("X/Y Morph  " + String (morph::cornerName (c)) + ": " + corners[(size_t) c].name(), editor,
+        auto w = std::make_unique<PluginWindow> (toJuce ("X/Y Morph  " + kf::String (morph::cornerName (c)) + ": " + corners[(size_t) c].name()), editor,
                                                  [this, token, c] { if (! token.expired()) closeCornerWindow (c); });
         // Each corner a step further along, beside Kalibre's window.
         if (auto* top = TopLevelWindow::getActiveTopLevelWindow())
@@ -476,7 +476,7 @@ void MorphProcessor::closeCornerWindow (int c)
     if (onWindowsChanged) onWindowsChanged();
 }
 
-bool MorphProcessor::loadPlugin (int c, const PluginRef& ref, String& error)
+bool MorphProcessor::loadPlugin (int c, const PluginRef& ref, kf::String& error)
 {
     auto instance = plugins.create (ref, rate, block, error);
     if (! instance) return false;
@@ -497,7 +497,7 @@ bool MorphProcessor::loadPlugin (int c, const PluginRef& ref, String& error)
     return true;
 }
 
-bool MorphProcessor::loadSample (int c, const File& f, String& error)
+bool MorphProcessor::loadSample (int c, const kf::File& f, kf::String& error)
 {
     auto reader = audiofile::open (f);
     if (! reader) { error = "That file isn't audio Kalibre can read."; return false; }
@@ -705,7 +705,7 @@ std::vector<std::uint8_t> MorphProcessor::getState() const
         else if (corner.kind == Corner::Kind::Sample)
         {
             e->setAttribute ("kind", "sample");
-            e->setAttribute ("file", own (corner.file.getFullPathName()));
+            e->setAttribute ("file", corner.file.getFullPathName());
         }
     }
     const auto bytes = kf::xml::toBinary (xml);
@@ -721,15 +721,15 @@ void MorphProcessor::setState (const std::uint8_t* data, std::size_t size)
     for (auto* e : xml->getChildWithTagNameIterator ("Corner"))
     {
         const int c = kf::limit (0, 3, e->getIntAttribute ("index"));
-        String error;
+        kf::String error;
         const auto& kind = e->getStringAttribute ("kind");
         if (kind == "plugin")
         {
             PluginRef r;
-            r.description = e->getStringAttribute ("ref").toStdString();
-            r.format = e->getStringAttribute ("format").toStdString();
-            r.identifier = e->getStringAttribute ("identifier").toStdString();
-            r.name = e->getStringAttribute ("name").toStdString();
+            r.description = e->getStringAttribute ("ref");
+            r.format = e->getStringAttribute ("format");
+            r.identifier = e->getStringAttribute ("identifier");
+            r.name = e->getStringAttribute ("name");
             r.uid = e->getIntAttribute ("uid");
             if (loadPlugin (c, r, error))
             {
@@ -745,7 +745,7 @@ void MorphProcessor::setState (const std::uint8_t* data, std::size_t size)
             }
         }
         else if (kind == "sample")
-            loadSample (c, File (toJuce (e->getStringAttribute ("file"))), error);
+            loadSample (c, kf::File (e->getStringAttribute ("file")), error);
     }
 }
 
@@ -781,7 +781,7 @@ public:
         for (int c = 0; c < 4; ++c)
         {
             const auto pos = morph::cornerPosition (c);
-            const auto label = String (morph::cornerName (c)) + "  " + proc.corner (c).name() + "  " + String (kf::roundToInt (w[(size_t) c] * 100)) + "%";
+            const auto label = kf::String (morph::cornerName (c)) + "  " + proc.corner (c).name() + "  " + kf::String (kf::roundToInt (w[(size_t) c] * 100)) + "%";
             auto area = kf::draw::Rect (r.getWidth() * 0.5f - 8.0f, 18.0f)
                             .withPosition (pos[0] < 0.5f ? r.getX() + 6.0f : r.getCentreX() + 2.0f,
                                            pos[1] > 0.5f ? r.getY() + 4.0f : r.getBottom() - 22.0f);
@@ -879,7 +879,7 @@ public:
             if (MorphProcessor::choosePlugin)
                 MorphProcessor::choosePlugin ([sp = SafePointer<MorphEditor> (this), c] (const PluginRef& r)
                 {
-                    String error;
+                    kf::String error;
                     // Loaded: its window opens, on its own.
                     if (sp && sp->proc.loadPlugin (c, r, error)) sp->proc.showCornerWindow (c);
                 });
@@ -889,7 +889,7 @@ public:
             chooser.open ({ kf::ui::FilePanel::Kind::open, "Choose a sample", {}, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg" },
                                   [sp = SafePointer<MorphEditor> (this), c] (const kf::ui::FilePanel::Chosen& fc)
             {
-                String error;
+                kf::String error;
                 if (sp && fc.getResult().existsAsFile()) sp->proc.loadSample (c, toJuce (fc.getResult()), error);
             });
         });
@@ -910,7 +910,7 @@ public:
             const bool plug = corner.plugin != nullptr;
             b->setButtonText (plug ? name : name + ui::u8 ("\xe2\x80\xa6"));
             b->setToggleState (proc.cornerWindowOpen (c), dontSendNotification);
-            b->setTip (plug ? "Corner " + name + ": " + corner.name() + ". Click to open its window; right-click to change what it plays."
+            b->setTip (plug ? "Corner " + name + ": " + toJuce (corner.name()) + ". Click to open its window; right-click to change what it plays."
                             : "Choose what corner " + name + " plays: a plug-in or a sample.");
         }
         repaint();

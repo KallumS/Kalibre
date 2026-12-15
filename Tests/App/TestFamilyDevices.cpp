@@ -295,7 +295,7 @@ AudioBuffer<float> renderSong (const Project& p, double seconds, const String& n
     const auto out = dir.getChildFile (name + ".wav");
     Engine::RenderOptions o;
     o.start = 0; o.end = seconds; o.tail = 0; o.bitDepth = 32;
-    String error;
+    kf::String error;
     CHECK (engine.render (p, dir, out, o, {}, error));
     AudioFormatManager fm;
     fm.registerBasicFormats();

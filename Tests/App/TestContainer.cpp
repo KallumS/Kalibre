@@ -80,7 +80,7 @@ struct Rig
     OwnProcessor held { std::make_unique<ContainerProcessor> (plugins) };   // as the engine holds it (stage 6)
     ContainerProcessor& c = *kfOf<ContainerProcessor> (&held);
     Rig() { held.setPlayConfigDetails (2, 2, rate, block); held.prepareToPlay (rate, block); }
-    void add (int i, const String& id) { String e; CHECK (c.loadPlugin (i, builtIn (id), e)); }
+    void add (int i, const String& id) { kf::String e; CHECK (c.loadPlugin (i, builtIn (id), e)); }
 };
 } // namespace
 
@@ -283,7 +283,7 @@ TEST ("container: it takes the size of the plug-in shown, when one is added and 
     editors::Owned editor (editors::open (r.held));   // as the engine holds it (stage 6)
     CHECK (editor != nullptr);
     if (! editor) return;
-    String e;
+    kf::String e;
     CHECK (r.c.loadPlugin (0, synthRef(), e));
     MessageManager::getInstance()->runDispatchLoopUntil (20);
     auto innerOf = [&]() -> AudioProcessorEditor*
@@ -384,7 +384,7 @@ TEST ("multiband: a plug-in on a band changes only that band; crossovers are dra
     BandRig r;
     r.m.setBands (2);
     r.m.setCrossover (0, 1000.0f);
-    String e;
+    kf::String e;
     CHECK (r.m.loadPlugin (0, 0, builtIn ("test-gain:-100"), e));   // the low band silenced
     auto both = [] (int i) { return std::pair<float, float> { 0.4f * sine (i, 100) + 0.4f * sine (i, 6000), 0.4f * sine (i, 100) + 0.4f * sine (i, 6000) }; };
     const auto out = runBands (r.held, both, 1.0);
@@ -406,7 +406,7 @@ TEST ("multiband: a band's plug-in delay holds the others back to meet it; its p
 {
     BandRig r;
     r.m.setBands (3);
-    String e;
+    kf::String e;
     CHECK (r.m.loadPlugin (0, 0, builtIn ("test-latency:100"), e));
     CHECK_EQ (r.m.getLatencySamples(), 100);
     // A click comes out as it does with a plug-in of no delay in that band, 100 samples later
@@ -491,7 +491,7 @@ TEST ("stereo split: with nothing in it the sound is untouched, exactly (in Left
     // A part switched off by nothing (a plug-in at 0 dB on it) splits the sound: the parts add back up to it.
     {
         StereoRig r;
-        String e;
+        kf::String e;
         CHECK (r.s.loadPlugin (StereoSplitProcessor::middle, 0, builtIn ("test-gain:0"), e));
         CHECK_EQ (r.s.getLatencySamples(), StereoSplitProcessor::fftSize);
         CHECK (worstAgainst (runStereo (r.held, noise, 0.5), noise, StereoSplitProcessor::fftSize) < 1.0e-5);
@@ -499,7 +499,7 @@ TEST ("stereo split: with nothing in it the sound is untouched, exactly (in Left
     {
         StereoRig r;
         r.s.setMode (StereoSplitProcessor::Mode::middleSides);
-        String e;
+        kf::String e;
         CHECK (r.s.loadPlugin (StereoSplitProcessor::sides, 0, builtIn ("test-gain:0"), e));
         CHECK (worstAgainst (runStereo (r.held, noise, 0.5), noise, 0) < 1.0e-6);
     }
@@ -515,7 +515,7 @@ TEST ("stereo split: a plug-in on Left changes only what sits to the left; on Si
     };
     {
         StereoRig r;
-        String e;
+        kf::String e;
         CHECK (r.s.loadPlugin (StereoSplitProcessor::left, 0, builtIn ("test-gain:-100"), e));   // Left silenced
         const auto out = runStereo (r.held, three, 1.0);
         CHECK (amount (out, 0, 300) < 0.3f * 0.05f);                // the left gone
@@ -525,7 +525,7 @@ TEST ("stereo split: a plug-in on Left changes only what sits to the left; on Si
     }
     {
         StereoRig r;
-        String e;
+        kf::String e;
         CHECK (r.s.loadPlugin (StereoSplitProcessor::middle, 0, builtIn ("test-gain:-100"), e));   // Middle silenced
         const auto out = runStereo (r.held, three, 1.0);
         CHECK (amount (out, 0, 2000) < 0.3f * 0.05f);
@@ -536,7 +536,7 @@ TEST ("stereo split: a plug-in on Left changes only what sits to the left; on Si
     {
         StereoRig r;
         r.s.setMode (StereoSplitProcessor::Mode::middleSides);
-        String e;
+        kf::String e;
         CHECK (r.s.loadPlugin (StereoSplitProcessor::sides, 0, builtIn ("test-gain:-100"), e));   // Sides silenced: mono
         const auto out = runStereo (r.held, three, 1.0);
         CHECK (std::abs (amount (out, 0, 300) - 0.15f) < 0.005f);   // the left's sound half on each side
@@ -558,7 +558,7 @@ TEST ("stereo split: its edges are dragged but never past one another; a part's 
     CHECK (std::abs (r.s.edge (1) - 0.2f) < 0.01f);
 
     // A click in the middle comes out whole, the window and the Left part's 100 samples later.
-    String e;
+    kf::String e;
     CHECK (r.s.loadPlugin (StereoSplitProcessor::left, 0, builtIn ("test-latency:100"), e));
     const int delay = StereoSplitProcessor::fftSize + 100;
     CHECK_EQ (r.s.getLatencySamples(), delay);

@@ -26,7 +26,7 @@ struct SpectralModel
     // ---- source --------------------------------------------------------------
     kf::audio::Buffer<float> source;       // trimmed, normalised mono source
     double sampleRate = 44100.0;           // analysis/source sample rate
-    String name;
+    kf::String name;
 
     // ---- pitch ---------------------------------------------------------------
     bool  pitched = true;                  // false if no stable pitch was found

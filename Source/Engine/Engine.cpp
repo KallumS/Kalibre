@@ -125,7 +125,7 @@ Engine::~Engine()
     graph.clear();
 }
 
-String Engine::startAudio (bool withInputs)
+kf::String Engine::startAudio (bool withInputs)
 {
     auto settingsFile = kf::folders::support().getChildFile ("Audio.xml");
     std::unique_ptr<XmlElement> saved = parseXML (settingsFile);
@@ -717,7 +717,7 @@ std::string Engine::stateOf (Id device, Id version) const
     MemoryBlock m;
     inst->getStateInformation (m);
     if (m.isEmpty()) return {};   // nothing to keep: what the song has stays (a plug-in whose helper had gone, 0192)
-    return kf::base64::blockToText (m.getData(), m.getSize()).toStdString();
+    return kf::base64::blockToText (m.getData(), m.getSize());
 }
 
 void Engine::remake (Id device)
@@ -733,7 +733,7 @@ std::string Engine::stateOf (Id device) const
     MemoryBlock m;
     p->getStateInformation (m);
     if (m.isEmpty()) return {};   // nothing to keep: what the song has stays (a plug-in whose helper had gone, 0192)
-    return kf::base64::blockToText (m.getData(), m.getSize()).toStdString();
+    return kf::base64::blockToText (m.getData(), m.getSize());
 }
 
 // A plug-in with a second input (a sidechain) gets it switched on, stereo if
@@ -758,7 +758,7 @@ int Engine::sidechainChannels (Id device) const
     return 0;
 }
 
-Engine::Node::Ptr Engine::nodeForDevice (const Device& d, Id version, String& error)
+Engine::Node::Ptr Engine::nodeForDevice (const Device& d, Id version, kf::String& error)
 {
     const auto key = d.plugin.format + "|" + d.plugin.identifier + "|" + std::to_string (d.plugin.uid);
     const VersionedId vid { version, d.id };
@@ -791,7 +791,7 @@ Engine::Node::Ptr Engine::nodeForDevice (const Device& d, Id version, String& er
     return node;
 }
 
-void Engine::sync (const Project& project, Id live, const File& folder)
+void Engine::sync (const Project& project, Id live, const kf::File& folder)
 {
     songRoot = project.scale.root;
     songScale = project.scale.scale;
@@ -840,7 +840,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
         for (auto& d : t->devices)
         {
             if (! d.active) continue;
-            String error;
+            kf::String error;
             if (auto node = nodeForDevice (d, active, error))
             {
                 wantedDevices.insert (d.id);
@@ -849,7 +849,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
                 trackOf[d.id] = t->id;
                 if (auto* tp = dynamic_cast<TimedPlugin*> (node->getProcessor())) tp->matchLoudness = d.matchLoudness;
             }
-            else if (onMessage) onMessage (String (d.plugin.name) + " couldn't be loaded. " + error);
+            else if (onMessage) onMessage (kf::String (d.plugin.name) + " couldn't be loaded. " + error);
         }
     }
     for (auto it = tracks.begin(); it != tracks.end();)
@@ -1377,7 +1377,7 @@ void Engine::sync (const Project& project, Id live, const File& folder)
             frozen.audio.file = t->frozenFile;
             double seconds = 0, sr = 0;
             int ch = 0;
-            if (AudioCache::describe (File (t->frozenFile), seconds, sr, ch))
+            if (AudioCache::describe (kf::File (t->frozenFile), seconds, sr, ch))
             {
                 frozen.length = project.tempo.tickAt (seconds);
                 playback::AudioRegion r;
@@ -1511,8 +1511,8 @@ void Engine::sync (const Project& project, Id live, const File& folder)
 }
 
 //==============================================================================
-bool Engine::render (const Project& project, const File& folder, const File& out, const RenderOptions& o,
-                     std::function<bool (float)> progress, String& error)
+bool Engine::render (const Project& project, const kf::File& folder, const kf::File& out, const RenderOptions& o,
+                     std::function<bool (float)> progress, kf::String& error)
 {
     const bool wasPlaying = playing.load();
     const Id wasLive = liveTrack;
@@ -1555,11 +1555,11 @@ bool Engine::render (const Project& project, const File& folder, const File& out
     if (! mp3)
     {
         // The song's details: RIFF INFO and ISRC in a WAV (decision 0041).
-        std::unordered_map<String, String> tags;
+        kf::audio::Metadata tags;
         const auto& m = o.metadata;
         if (o.format == "wav")
         {
-            auto put = [&tags] (const char* key, const std::string& v) { if (! v.empty()) tags[key] = String (v); };
+            auto put = [&tags] (const char* key, const std::string& v) { if (! v.empty()) tags[key] = kf::String (v); };
             put (kf::audio::tags::riffInfoTitle, m.title);
             put (kf::audio::tags::riffInfoArtist, m.artist);
             put (kf::audio::tags::riffInfoProductName, m.album);
@@ -1569,7 +1569,7 @@ bool Engine::render (const Project& project, const File& folder, const File& out
             if (m.trackNumber > 0) put (kf::audio::tags::riffInfoTrackNumber, std::to_string (m.trackNumber));
             put (kf::audio::tags::internationalStandardRecordingCode, m.isrc);
         }
-        writer = audiofile::writer (o.format == "aiff" || o.format == "flac" ? String (o.format) : String ("wav"),
+        writer = audiofile::writer (o.format == "aiff" || o.format == "flac" ? kf::String (o.format) : kf::String ("wav"),
                                     out, renderRate, outChannels, o.bitDepth, tags);
     }
     if (! writer && ! mp3)
@@ -1754,8 +1754,8 @@ bool Engine::render (const Project& project, const File& folder, const File& out
     return ! cancelled;
 }
 
-bool Engine::renderTrack (const Project& project, Id track, const File& folder, const File& out,
-                          double start, double end, double tail, String& error)
+bool Engine::renderTrack (const Project& project, Id track, const kf::File& folder, const kf::File& out,
+                          double start, double end, double tail, kf::String& error)
 {
     renderOnlyTrack = track;
     RenderOptions o;
@@ -1773,7 +1773,7 @@ bool Engine::renderTrack (const Project& project, Id track, const File& folder, 
 }
 
 bool Engine::renderClips (const Project& project, Id trackId, const std::set<Id>& chosen, Tick from, Tick to,
-                          const File& folder, const File& out, double& peak, String& error)
+                          const kf::File& folder, const kf::File& out, double& peak, kf::String& error)
 {
     const auto* original = project.track (trackId);
     if (! original) { error = "The track isn't there."; return false; }
@@ -1793,9 +1793,9 @@ bool Engine::renderClips (const Project& project, Id trackId, const std::set<Id>
         if (! clip) continue;
         const auto& a = clip->audio;
         const auto& name = a.renderedFile.empty() ? a.file : a.renderedFile;
-        const File f = File::isAbsolutePath (name) ? File (name) : folder.getChildFile (name);
+        const kf::File f = kf::File::isAbsolutePath (name) ? kf::File (name) : folder.getChildFile (name);
         auto plain = cache.file (f);
-        if (! plain) { error = "The audio of " + String (clip->name) + " couldn't be read."; return false; }
+        if (! plain) { error = "The audio of " + kf::String (clip->name) + " couldn't be read."; return false; }
         const bool warped = a.warp != WarpMode::Off || a.reversed || std::abs (a.transpose) > 1e-6;
         const auto played = warped ? std::shared_ptr<const CachedAudio> (AudioCache::render (*plain, *clip, project.tempo, rate)) : plain;
         mixRegion (region, played->buffer, rate, first, frames, l.data(), r.data());
@@ -1816,7 +1816,7 @@ bool Engine::renderClips (const Project& project, Id trackId, const std::set<Id>
     return true;
 }
 
-bool Engine::renderOfflineFx (const Clip& clip, const File& source, const File& out, String& error)
+bool Engine::renderOfflineFx (const Clip& clip, const kf::File& source, const kf::File& out, kf::String& error)
 {
     auto audio = cache.file (source);
     if (! audio) { error = "The clip's audio couldn't be read."; return false; }

@@ -246,7 +246,7 @@ TEST ("stems that add up: every track and the rest, played together, are the mix
     // The mix, rendered as it plays.
     Engine::RenderOptions o;
     o.start = 0; o.end = c.project.tempo.secondsAt (c.project.songEnd()); o.tail = 0; o.dither = false; o.bitDepth = 32;
-    String error;
+    kf::String error;
     const auto mixFile = folder().getChildFile ("Stems").getChildFile ("mix.wav");
     CHECK (engine.render (c.project, folder().getChildFile ("Stems"), mixFile, o, {}, error));
     const auto mix = read (mixFile);
@@ -292,7 +292,7 @@ TEST ("fx tracks: a clip turns the track's effects on over the master while it l
         c.refresh();
         Engine::RenderOptions o;
         o.start = 0; o.end = 4.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
-        String error;
+        kf::String error;
         const auto f = folder().getChildFile ("FxTrack").getChildFile (name + ".wav");
         CHECK (engine.render (c.project, folder().getChildFile ("FxTrack"), f, o, {}, error));
         return read (f);
@@ -413,7 +413,7 @@ TEST ("fx tracks: each clip has its own automation of the track's effects, and t
     {
         Engine::RenderOptions o;
         o.start = 0; o.end = 4.0; o.tail = 0; o.dither = false; o.bitDepth = 32;
-        String error;
+        kf::String error;
         const auto f = folder().getChildFile ("FxAutomation").getChildFile (name + ".wav");
         CHECK (engine.render (c.project, folder().getChildFile ("FxAutomation"), f, o, {}, error));
         return read (f);

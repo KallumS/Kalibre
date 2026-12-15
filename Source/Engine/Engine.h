@@ -55,13 +55,13 @@ public:
     ~Engine() override;
 
     // Opens the audio device (the last one used, or the default). Returns an error, if any.
-    juce::String startAudio (bool withInputs = true);
+    kf::String startAudio (bool withInputs = true);
     juce::AudioDeviceManager& devices() { return deviceManager; }
     PluginManager& plugins() { return pluginManager; }
 
     //==========================================================================
     // The project (message thread).
-    void sync (const Project&, Id liveTrack, const juce::File& projectFolder);
+    void sync (const Project&, Id liveTrack, const kf::File& projectFolder);
 
     juce::AudioPluginInstance* instance (Id device) const;
     // Where a parameter sits before its track's modulators move it (0148): their
@@ -143,7 +143,7 @@ public:
     {
         Id device = 0;
         int param = -1;
-        juce::String name;
+        kf::String name;
         float value = 0;
         int gesture = 0;   // 1 began, 0 a change, 2 ended
     };
@@ -173,7 +173,7 @@ public:
     // Messages for control surfaces and sync, taken out before the tracks hear them.
     std::function<bool (const juce::String& device, const juce::MidiMessage&)> surfaceInput;
     std::function<void (const juce::String& device, const juce::MidiMessage&)> syncInput;
-    std::function<void (const juce::String&)> onMessage;
+    std::function<void (const kf::String&)> onMessage;
     std::function<void()> onAudioReady;
     std::function<void()> onDevicePluginChanged;   // a plug-in's own state changed
 
@@ -195,29 +195,29 @@ public:
         double loudnessTarget = 0;          // LUFS (e.g. -14); 0 leaves the level alone
         double truePeakCeiling = -1.0;      // dBTP the loudness gain may not push past
         bool dither = true;
-        juce::String format = "wav";        // wav, aiff, flac, mp3
+        kf::String format = "wav";        // wav, aiff, flac, mp3
         int mp3Kbps = 320;
         Metadata metadata;                  // the song's details, written into the file (decision 0041)
     };
     // Renders the project as it would play (not in real time) into a file.
     // The device is paused while it works. `progress` returning false cancels.
-    bool render (const Project&, const juce::File& folder, const juce::File& out, const RenderOptions&,
-                 std::function<bool (float)> progress, juce::String& error);
+    bool render (const Project&, const kf::File& folder, const kf::File& out, const RenderOptions&,
+                 std::function<bool (float)> progress, kf::String& error);
 
     // One track, through its own plug-ins, into a 32-bit float WAV (freeze and bounce,
     // decision 0080). The others' plug-ins stay loaded but aren't played.
-    bool renderTrack (const Project&, Id track, const juce::File& folder, const juce::File& out,
-                      double start, double end, double tail, juce::String& error);
+    bool renderTrack (const Project&, Id track, const kf::File& folder, const kf::File& out,
+                      double start, double end, double tail, kf::String& error);
 
     // Offline effects on one audio clip: its audio through a chain, into a new file.
-    bool renderOfflineFx (const Clip&, const juce::File& source, const juce::File& out, juce::String& error);
+    bool renderOfflineFx (const Clip&, const kf::File& source, const kf::File& out, kf::String& error);
 
     // Consolidate (decision 0081): some of a track's audio clips, as they play (gain,
     // fades, warping, loops; no plug-ins), mixed at 64 bits from `from` to `to` into a
     // new 32-bit float WAV at the song's rate, normalised to 0 dBFS. `peak` is the
     // level it was turned up from: the new clip's gain, so it plays as loud as before.
     bool renderClips (const Project&, Id track, const std::set<Id>& clips, Tick from, Tick to,
-                      const juce::File& folder, const juce::File& out, double& peak, juce::String& error);
+                      const kf::File& folder, const kf::File& out, double& peak, kf::String& error);
 
     Shared shared;
     AudioCache cache;
@@ -291,7 +291,7 @@ private:
     std::map<Id, Synced> syncedTracks;
     TempoMap syncedTempo;
     std::vector<ArticulationMap> syncedMaps;
-    juce::File syncedFolder;
+    kf::File syncedFolder;
     std::set<Id> syncedAra;
 
     double rate = 48000;
@@ -330,7 +330,7 @@ private:
     void touched (juce::AudioProcessor*, int index, float value, int gesture);
     void timerCallback() override;
 
-    Node::Ptr nodeForDevice (const Device&, Id version, juce::String& error);
+    Node::Ptr nodeForDevice (const Device&, Id version, kf::String& error);
     static juce::AudioPluginInstance* pluginOf (const Node::Ptr&);
     std::map<Id, std::vector<Id>> trackDevices;
     std::map<Id, juce::int64> lastBusy;

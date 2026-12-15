@@ -38,13 +38,11 @@ namespace kal
 {
 // Kalibre's own text, files and XML (stage 6, 0199 layer 4); JUCE's only for
 // its plug-in formats and the plug-ins they make, until they go too.
-using kf::String;
-using kf::File;
 using kf::XmlElement;
 using kf::parseXML;
 using Description = kf::plugins::Description;
 
-static void addOnce (std::vector<String>& names, const String& n)
+static void addOnce (std::vector<kf::String>& names, const kf::String& n)
 {
     if (std::find (names.begin(), names.end(), n) == names.end()) names.push_back (n);
 }
@@ -52,17 +50,17 @@ static void addOnce (std::vector<String>& names, const String& n)
 bool PluginManager::ownScanning()
 {
     const char* v = std::getenv ("KALIBRE_JUCE_SCAN");
-    return ! (v != nullptr && (String (v).equalsIgnoreCase ("on") || String (v) == "1"));
+    return ! (v != nullptr && (kf::String (v).equalsIgnoreCase ("on") || kf::String (v) == "1"));
 }
 
 // A format Kalibre scans itself (0199 layer 4): VST3, Audio Units, LADSPA and LV2, unless JUCE's are asked for.
-static bool scannedOwn (const String& format)
+static bool scannedOwn (const kf::String& format)
 {
     return PluginManager::ownScanning() && (format == "VST3" || format == "AudioUnit" || format == "LADSPA" || format == "LV2");
 }
 
 // A format's own scan, each part (an LV2 in the manager's own world, or the helper's).
-static std::vector<Description> describedOwn (const String& format, const String& id, lv2::World* lv2World)
+static std::vector<Description> describedOwn (const kf::String& format, const kf::String& id, lv2::World* lv2World)
 {
     if (format == "VST3") return vst3::describe (id);
     if (format == "LADSPA") return ladspa::describe (id);
@@ -75,16 +73,16 @@ static std::vector<Description> describedOwn (const String& format, const String
 }
 
 // Each format's plug-ins: files, or identifiers (an Audio Unit's).
-static std::vector<String> pluginsOf (juce::AudioPluginFormat& format, lv2::World* lv2World)
+static std::vector<kf::String> pluginsOf (juce::AudioPluginFormat& format, lv2::World* lv2World)
 {
     const auto name = own (format.getName());
    #if ! JUCE_WINDOWS
-    if (scannedOwn (name) && name == "LV2") return lv2World != nullptr ? lv2::findFiles (*lv2World) : std::vector<String> {};
+    if (scannedOwn (name) && name == "LV2") return lv2World != nullptr ? lv2::findFiles (*lv2World) : std::vector<kf::String> {};
    #else
     (void) lv2World;
    #endif
     if (scannedOwn (name)) return name == "VST3" ? vst3::findFiles() : name == "LADSPA" ? ladspa::findFiles() : au::findIdentifiers (false);
-    std::vector<String> out;
+    std::vector<kf::String> out;
     for (auto& f : format.searchPathsForPlugins (format.getDefaultLocationsToSearch(), true, false)) out.push_back (own (f));
     return out;
 }
@@ -112,15 +110,15 @@ static bool stillExists (juce::AudioPluginFormat& format, const Description& d, 
 }
 
 // What to call a plug-in in messages: a file's name, or what its format says.
-static String nameFor (juce::AudioPluginFormat* format, const String& id)
+static kf::String nameFor (juce::AudioPluginFormat* format, const kf::String& id)
 {
-    if (File::isAbsolutePath (id)) return File (id).getFileNameWithoutExtension();
+    if (kf::File::isAbsolutePath (id)) return kf::File (id).getFileNameWithoutExtension();
     if (format == nullptr) return id;
     if (scannedOwn (own (format->getName()))) return own (format->getName()) == "AudioUnit" ? au::nameOf (id) : id;
     return own (format->getNameOfPluginFromIdentifier (toJuce (id)));
 }
 
-static File supportFolder()
+static kf::File supportFolder()
 {
     auto f = kf::folders::support();
     f.createDirectory();
@@ -151,7 +149,7 @@ void PluginManager::addFormats (juce::AudioPluginFormatManager& fm)
     if (extraFormats()) extraFormats() (fm);
 }
 
-String PluginManager::describe (Reason r)
+kf::String PluginManager::describe (Reason r)
 {
     switch (r)
     {
@@ -163,7 +161,7 @@ String PluginManager::describe (Reason r)
     return {};
 }
 
-PluginManager::PluginManager (File folder)
+PluginManager::PluginManager (kf::File folder)
 {
     addFormats (formatManager);
    #if JUCE_PLUGINHOST_LV2 && JUCE_LINUX
@@ -171,8 +169,8 @@ PluginManager::PluginManager (File folder)
     // and the usual folders as they are now (0199 layer 4).
     lv2World = lv2::newWorld();
    #endif
-    helper = File::getSpecialLocation (File::currentExecutableFile);
-    if (folder == File()) folder = supportFolder();
+    helper = kf::File::getSpecialLocation (kf::File::currentExecutableFile);
+    if (folder == kf::File()) folder = supportFolder();
     folder.createDirectory();
     file = folder.getChildFile ("Plug-ins.xml");
     if (auto xml = parseXML (file)) loadFrom (*xml);
@@ -193,7 +191,7 @@ void PluginManager::importPedal()
 {
     const auto pedal = file.getSiblingFile ("Scanning.txt");
     if (! pedal.existsAsFile()) return;
-    std::vector<String> lines;
+    std::vector<kf::String> lines;
     pedal.readLines (lines);
     for (auto& l : lines)
     {
@@ -302,13 +300,13 @@ std::vector<PluginManager::Blocked> PluginManager::blocked() const
     return out;
 }
 
-static void removeTypesOf (kf::plugins::List& list, const String& file)
+static void removeTypesOf (kf::plugins::List& list, const kf::String& file)
 {
     for (auto& d : list.getTypes())
         if (d.fileOrIdentifier == file) list.removeType (d);
 }
 
-void PluginManager::turnOff (const String& format, const String& f)
+void PluginManager::turnOff (const kf::String& format, const kf::String& f)
 {
     Blocked b;
     b.file = f;
@@ -323,7 +321,7 @@ void PluginManager::turnOff (const String& format, const String& f)
     save();
 }
 
-void PluginManager::turnOn (const String& f)
+void PluginManager::turnOn (const kf::String& f)
 {
     auto it = reasons.find (f);
     if (it != reasons.end())
@@ -333,7 +331,7 @@ void PluginManager::turnOn (const String& f)
     save();
 }
 
-void PluginManager::forget (const String& f)
+void PluginManager::forget (const kf::String& f)
 {
     removeTypesOf (list, f);
     reasons.erase (f);
@@ -344,24 +342,24 @@ void PluginManager::forget (const String& f)
 //==============================================================================
 // On a drive that isn't connected now: /Volumes/Samples on the Mac, E:\ on Windows,
 // /media/<user>/Samples on Linux. Its plug-ins aren't uninstalled, only away (0186).
-static bool onAbsentDrive (const String& path)
+static bool onAbsentDrive (const kf::String& path)
 {
-    if (! File::isAbsolutePath (path)) return false;
+    if (! kf::File::isAbsolutePath (path)) return false;
    #if JUCE_WINDOWS
-    if (path.length() >= 3 && path[1] == ':') return ! File (path.substring (0, 3)).isDirectory();
+    if (path.length() >= 3 && path[1] == ':') return ! kf::File (path.substring (0, 3)).isDirectory();
     if (path.startsWith ("\\\\"))   // a share: \\server\share
     {
-        const auto parts = juce::StringArray::fromTokens (toJuce (path.substring (2)), "\\", {});
-        return parts.size() >= 2 && ! File ("\\\\" + own (parts[0]) + "\\" + own (parts[1])).isDirectory();
+        const auto parts = kf::fromTokens (path.substring (2), "\\", "");
+        return parts.size() >= 2 && ! kf::File ("\\\\" + parts[0] + "\\" + parts[1]).isDirectory();
     }
     return false;
    #else
     for (auto [mounts, depth] : { std::pair { "/Volumes/", 1 }, { "/media/", 2 }, { "/run/media/", 2 }, { "/mnt/", 1 } })
     {
         if (! path.startsWith (mounts)) continue;
-        auto drive = File (mounts);
-        auto rest = juce::StringArray::fromTokens (toJuce (path.substring ((int) std::strlen (mounts))), "/", {});
-        for (int i = 0; i < depth && i < rest.size(); ++i) drive = drive.getChildFile (own (rest[i]));
+        auto drive = kf::File (mounts);
+        const auto rest = kf::fromTokens (path.substring ((int) std::strlen (mounts)), "/", "");
+        for (int i = 0; i < depth && i < (int) rest.size(); ++i) drive = drive.getChildFile (rest[(size_t) i]);
         return ! drive.isDirectory();
     }
     return false;
@@ -375,12 +373,12 @@ bool PluginManager::stillInstalled (const Description& d)
         if (own (format->getName()) == d.pluginFormatName)
             return stillExists (*format, d, lv2World.get());
     // A format Kalibre doesn't know (its own devices among them): only a file can be looked for.
-    return ! File::isAbsolutePath (d.fileOrIdentifier) || File (d.fileOrIdentifier).exists();
+    return ! kf::File::isAbsolutePath (d.fileOrIdentifier) || kf::File (d.fileOrIdentifier).exists();
 }
 
-std::vector<String> PluginManager::forgetUninstalled()
+std::vector<kf::String> PluginManager::forgetUninstalled()
 {
-    std::vector<String> gone;
+    std::vector<kf::String> gone;
     for (auto& d : list.getTypes())
         if (d.pluginFormatName != "Kalibre" && ! stillInstalled (d))
         {
@@ -420,7 +418,7 @@ struct Outcome
 };
 
 // Runs the helper and waits for it, without a shell, its output thrown away.
-Outcome runHelper (const File& exe, const std::vector<String>& args, const File& log, int timeoutMs, kf::Thread& thread)
+Outcome runHelper (const kf::File& exe, const std::vector<kf::String>& args, const kf::File& log, int timeoutMs, kf::Thread& thread)
 {
    #if JUCE_WINDOWS
     std::vector<std::string> a;
@@ -477,7 +475,7 @@ Outcome runHelper (const File& exe, const std::vector<String>& args, const File&
    #endif
 }
 
-String signalName (std::int64_t sig)
+kf::String signalName (std::int64_t sig)
 {
    #if JUCE_WINDOWS
     return helper::crashName ((unsigned long) sig);
@@ -490,7 +488,7 @@ String signalName (std::int64_t sig)
         case SIGILL:  return "an illegal instruction, signal 4";
         case SIGTRAP: return "a trap, signal 5";
         case SIGKILL: return "it was killed, signal 9";
-        default:      return "signal " + String ((long long) sig);
+        default:      return "signal " + kf::String ((long long) sig);
     }
    #endif
 }
@@ -515,7 +513,7 @@ public:
                 std::lock_guard<std::mutex> l (owner.resultsLock);
                 owner.current = item.format + ": " + item.name;
             }
-            const auto out = File::getSpecialLocation (File::tempDirectory).getNonexistentChildFile ("Kalibre scan", ".xml", false);
+            const auto out = kf::File::getSpecialLocation (kf::File::tempDirectory).getNonexistentChildFile ("Kalibre scan", ".xml", false);
             const auto how = runHelper (exe, { PluginManager::workerFlag, item.format, item.file, out.getFullPathName() }, log, timeout, *this);
             if (how.how == Outcome::Cancelled) { out.deleteFile(); return; }
             if (how.how == Outcome::CouldNotStart) { helperFailed = true; return; }
@@ -546,13 +544,13 @@ public:
             else if (how.how == Outcome::TimedOut)
             {
                 r.reason = Reason::TookTooLong;
-                r.detail = "still opening after " + String (timeout / 1000) + " seconds";
+                r.detail = "still opening after " + kf::String (timeout / 1000) + " seconds";
             }
             else
             {
                 r.reason = Reason::Crashed;
                 r.detail = how.how == Outcome::Signalled ? signalName (how.code)
-                                                         : "it quit with code " + String ((long long) how.code);
+                                                         : "it quit with code " + kf::String ((long long) how.code);
             }
             std::lock_guard<std::mutex> l (owner.resultsLock);
             owner.results.push_back (std::move (r));
@@ -599,7 +597,7 @@ public:
             if (threadShouldExit()) return;
             const auto& item = items[n];
             tell ((float) n / (float) std::max<size_t> (1, items.size()), item.name);
-            const auto out = File::getSpecialLocation (File::tempDirectory).getNonexistentChildFile ("Kalibre controls", ".xml", false);
+            const auto out = kf::File::getSpecialLocation (kf::File::tempDirectory).getNonexistentChildFile ("Kalibre controls", ".xml", false);
             const auto how = runHelper (exe, { PluginManager::workerFlag, item.format, item.file, out.getFullPathName(), "controls" },
                                         log, owner.timeoutMs, *this);
             if (how.how == Outcome::Cancelled) { out.deleteFile(); return; }
@@ -619,7 +617,7 @@ public:
                     r.found.push_back (std::move (pc));
                 }
             if (r.found.empty())
-                r.problem = how.how == Outcome::TimedOut ? "it was still opening after " + String (owner.timeoutMs / 1000) + " seconds"
+                r.problem = how.how == Outcome::TimedOut ? "it was still opening after " + kf::String (owner.timeoutMs / 1000) + " seconds"
                           : how.how == Outcome::Signalled ? "it crashed (" + signalName (how.code) + ")"
                           : "it wouldn't open";
             results.push_back (std::move (r));
@@ -628,7 +626,7 @@ public:
         kf::messages::post ([a = std::weak_ptr<bool> (alive), &o = owner] { if (a.lock()) o.finishControls(); });
     }
 
-    void tell (float p, const String& what)
+    void tell (float p, const kf::String& what)
     {
         kf::messages::post ([a = std::weak_ptr<bool> (alive), cb = progress, p, what] { if (a.lock() && cb) cb (p, what); });
     }
@@ -637,7 +635,7 @@ public:
     std::vector<Item> items;
     Progress progress;
     std::shared_ptr<bool> alive;
-    struct FileResult { String file; std::vector<PluginControls> found; String problem; };
+    struct FileResult { kf::String file; std::vector<PluginControls> found; kf::String problem; };
     std::vector<FileResult> results;
 };
 
@@ -670,9 +668,9 @@ void PluginManager::finishControls()
         if (d.pluginFormatName == "Kalibre")
         {
             // Kalibre's own devices: read here, they can't crash it.
-            juce::String error;
+            kf::String error;
             if (auto inst = create (refFor (d), 48000.0, 512, error)) pc.controls = controlsOf (*inst);
-            else pc.problem = error.isNotEmpty() ? own (error) : String ("it wouldn't open");
+            else pc.problem = error.isNotEmpty() ? error : kf::String ("it wouldn't open");
         }
         else if (list.isBlacklisted (d.fileOrIdentifier)) pc.problem = "it's turned off";
         else
@@ -695,11 +693,11 @@ int PluginManager::runWorker (int argc, char* argv[])
 {
     if (argc < 5) return 2;
     useJuceMessageLoop();   // kf's messages, here too (0194, layer 6)
-    const bool readingControls = argc > 5 && String::fromUTF8 (argv[5]) == "controls";   // the Random Settings Report (0104)
-    const String format = String::fromUTF8 (argv[2]);
-    const String id = String::fromUTF8 (argv[3]);
-    const File out (String::fromUTF8 (argv[4]));
-    auto say = [&] (const String& what)
+    const bool readingControls = argc > 5 && kf::String::fromUTF8 (argv[5]) == "controls";   // the Random Settings Report (0104)
+    const kf::String format = kf::String::fromUTF8 (argv[2]);
+    const kf::String id = kf::String::fromUTF8 (argv[3]);
+    const kf::File out (kf::String::fromUTF8 (argv[4]));
+    auto say = [&] (const kf::String& what)
     {
         std::fprintf (stderr, "%s  %s: %s\n", kf::Time::now().toString (true, true).toRawUTF8(), id.toRawUTF8(), what.toRawUTF8());
         std::fflush (stderr);
@@ -735,7 +733,7 @@ int PluginManager::runWorker (int argc, char* argv[])
                 f->findAllTypesForFile (found, toJuce (id));
             for (auto* d : found)
                 xml.addChildElement (own (*d).createXml().release());
-            say ("found " + String (found.size()));
+            say ("found " + kf::String (found.size()));
             // Written now, so a plug-in that crashes as it's opened below is
             // still listed, as it was before Kalibre opened them.
             writeOut();
@@ -768,7 +766,7 @@ int PluginManager::runWorker (int argc, char* argv[])
                         x->setAttribute ("bypass", ctl.bypass);
                     }
                 say (own (d->name) + (p->producesMidi() ? " sends MIDI" : " sends no MIDI") + ", "
-                     + String (p->getTotalNumInputChannels()) + " in, " + String (p->getTotalNumOutputChannels()) + " out");
+                     + kf::String (p->getTotalNumInputChannels()) + " in, " + kf::String (p->getTotalNumOutputChannels()) + " out");
                 writeOut();
             }
         }
@@ -811,7 +809,7 @@ std::vector<PluginManager::Item> PluginManager::wouldScan() const
     return items;
 }
 
-void PluginManager::rescan (const std::vector<std::pair<String, String>>& files, Progress progress)
+void PluginManager::rescan (const std::vector<std::pair<kf::String, kf::String>>& files, Progress progress)
 {
     if (worker) return;
     std::vector<Item> items;
@@ -878,7 +876,7 @@ void PluginManager::apply (const Result& r)
 void PluginManager::timerCallback()
 {
     std::vector<Result> ready;
-    String now;
+    kf::String now;
     {
         std::lock_guard<std::mutex> l (resultsLock);
         ready.swap (results);
@@ -907,15 +905,15 @@ void PluginManager::finish (bool cancelled)
     const bool helperFailed = worker && worker->helperFailed;
     worker.reset();
     save();
-    String msg;
+    kf::String msg;
     if (helperFailed)
         msg = "the scan couldn't start its helper (" + helper.getFullPathName() + "), so nothing new was looked at";
     else
     {
-        msg = String (list.getNumTypes()) + " plug-ins" + (cancelled ? " (stopped before the end)" : "");
+        msg = kf::String (list.getNumTypes()) + " plug-ins" + (cancelled ? " (stopped before the end)" : "");
         if (! newlyBlocked.empty())
             msg << ". Turned off because they crashed, hung or wouldn't open: " << kf::join (newlyBlocked, ", ")
-                << ". " << String (platform::inSettings ("Plug-in Manager")) << " shows them";
+                << ". " << kf::String (platform::inSettings ("Plug-in Manager")) << " shows them";
         if (! uninstalled.empty())
             msg << ". No longer installed, so taken off the list: " << kf::join (uninstalled, ", ");
     }
@@ -941,18 +939,18 @@ PluginRef PluginManager::refFor (const Description& d)
 bool PluginManager::descriptionFor (const PluginRef& r, Description& d)
 {
     if (! r.description.empty())
-        if (auto xml = parseXML (String (r.description)))
+        if (auto xml = parseXML (kf::String (r.description)))
             if (d.loadFromXml (*xml)) return true;
-    d.pluginFormatName = String (r.format);
-    d.fileOrIdentifier = String (r.identifier);
-    d.name = String (r.name);
-    d.manufacturerName = String (r.manufacturer);
+    d.pluginFormatName = kf::String (r.format);
+    d.fileOrIdentifier = kf::String (r.identifier);
+    d.name = kf::String (r.name);
+    d.manufacturerName = kf::String (r.manufacturer);
     d.uniqueId = d.deprecatedUid = r.uid;
     d.isInstrument = r.isInstrument;
     return ! r.identifier.empty();
 }
 
-bool PluginManager::lacksTraits (const String& file) const
+bool PluginManager::lacksTraits (const kf::String& file) const
 {
     for (auto& d : list.getTypes())
         if (d.fileOrIdentifier == file && traits.count (d.createIdentifierString()) == 0) return true;
@@ -1013,6 +1011,15 @@ DeviceRole PluginManager::roleFor (const Description& d)
 std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRef& ref, double sampleRate, int blockSize,
                                                                   juce::String& error)
 {
+    kf::String why;
+    auto made = create (ref, sampleRate, blockSize, why);
+    error = toJuce (why);
+    return made;
+}
+
+std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRef& ref, double sampleRate, int blockSize,
+                                                                  kf::String& error)
+{
     // A plug-in turned off isn't loaded: one that crashed a scan would crash Kalibre too.
     // Asked here, before a helper is (plug-ins apart): the helper has its own list, and
     // would load it (the turned-off test, run apart, on CI).
@@ -1021,9 +1028,9 @@ std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRe
         if (! isBlocked (d.fileOrIdentifier)) return false;
         auto it = reasons.find (d.fileOrIdentifier);
         const auto why = it != reasons.end() ? it->second.reason : Reason::Crashed;
-        error = toJuce (d.name + (why == Reason::TurnedOff ? String (" is turned off.")
+        error = d.name + (why == Reason::TurnedOff ? kf::String (" is turned off.")
                                                            : " is turned off: it " + describe (why).replace ("Wouldn't", "wouldn't").replace ("Crashed", "crashed").replace ("Took", "took") + ".")
-                        + " Turn it on in " + String (platform::inSettings ("Plug-in Manager")) + ".");
+                        + " Turn it on in " + kf::String (platform::inSettings ("Plug-in Manager")) + ".";
         return true;
     };
     Description d;
@@ -1051,27 +1058,30 @@ std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRe
         error = "Nothing is known about this plug-in.";
         return nullptr;
     }
-    // Kalibre's own VST3 hosting, when chosen (0192, layer 6).
-    if (d.pluginFormatName == "VST3" && vst3::chosen()) return vst3::create (toJuce (d), sampleRate, blockSize, error);
-    if (d.pluginFormatName == "AudioUnit" && au::chosen()) return au::create (toJuce (d), sampleRate, blockSize, error);
+    // Kalibre's own VST3 hosting, when chosen (0192, layer 6). JUCE's formats, and
+    // Kalibre's own made to stand in for them, say why in JUCE's text.
+    juce::String why = toJuce (error);
+    auto fromJuce = [&] (std::unique_ptr<juce::AudioPluginInstance> made) { error = own (why); return made; };
+    if (d.pluginFormatName == "VST3" && vst3::chosen()) return fromJuce (vst3::create (toJuce (d), sampleRate, blockSize, why));
+    if (d.pluginFormatName == "AudioUnit" && au::chosen()) return fromJuce (au::create (toJuce (d), sampleRate, blockSize, why));
     if (d.pluginFormatName == "LADSPA" && ladspa::chosen())
     {
-        kf::String why;
-        auto made = ladspa::create (d, sampleRate, blockSize, why);
-        error = toJuce (why);
+        kf::String said;
+        auto made = ladspa::create (d, sampleRate, blockSize, said);
+        error = said;
         return made;
     }
 #if ! JUCE_WINDOWS
     if (d.pluginFormatName == "LV2" && lv2::chosen())
     {
-        kf::String why;
+        kf::String said;
         if (lv2World == nullptr) lv2World = lv2::newWorld();   // the Mac's, made when first needed
-        auto made = lv2::create (lv2World, d, sampleRate, blockSize, why);
-        error = toJuce (why);
+        auto made = lv2::create (lv2World, d, sampleRate, blockSize, said);
+        error = said;
         return made;
     }
 #endif
-    return formatManager.createPluginInstance (toJuce (d), sampleRate, blockSize, error);
+    return fromJuce (formatManager.createPluginInstance (toJuce (d), sampleRate, blockSize, why));
 }
 
 } // namespace kal

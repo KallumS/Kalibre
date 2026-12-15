@@ -54,7 +54,7 @@ kf::ui::Menu make (PluginManager& pm, std::initializer_list<DeviceRole> kinds, s
         m.addSectionHeader (heading (role));
         for (auto& [maker, sub] : byMaker[(int) role]) m.addSubMenu (maker, sub);
     }
-    if (m.getNumItems() == 0) m.addItem ("Scan for plug-ins first (" + String (platform::inSettings ("Plug-in Manager")) + ")", false, false, [] {});
+    if (m.getNumItems() == 0) m.addItem ("Scan for plug-ins first (" + kf::String (platform::inSettings ("Plug-in Manager")) + ")", false, false, [] {});
     return m;
 }
 
@@ -63,7 +63,7 @@ const std::vector<OwnDevice>& ownDevices()
     static const std::vector<OwnDevice> all = []
     {
         std::vector<OwnDevice> v;
-        auto add = [&v] (const String& name, const String& shortName, PluginRef ref, DeviceRole role, bool holds)
+        auto add = [&v] (const kf::String& name, const kf::String& shortName, PluginRef ref, DeviceRole role, bool holds)
         {
             v.push_back ({ name, shortName, std::move (ref), role, holds });
         };
@@ -111,7 +111,7 @@ kf::ui::Menu forSlot (PluginManager& pm, std::initializer_list<DeviceRole> kinds
             if (d.role == role && ! d.holdsPlugins && ! (role == DeviceRole::AudioFx && d.ref.identifier == hardwareInsertRef().identifier))
                 own.addItem (d.shortName, [chosen, ref = d.ref, role] { chosen (ref, role); });
         if (own.getNumItems() == 0) continue;
-        m.addSectionHeader (String ("Kalibre: ") + heading (role));
+        m.addSectionHeader (kf::String ("Kalibre: ") + heading (role));
         for (auto& i : own.items()) m.addItem (i);
     }
     return m;

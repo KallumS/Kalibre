@@ -21,8 +21,6 @@
 
 namespace kal::ivi
 {
-using String = kf::String;
-using StringArray = std::vector<kf::String>;
 
 // JUCE's jlimit, jmin and MathConstants are Kalibre's own now (Maths.h: kf::limit, kf::smallest, kf::pi).
 
@@ -47,10 +45,10 @@ struct Midi
 };
 
 // "C4", "F#5": JUCE's getMidiNoteName with sharps, the octave, middle C 4.
-inline String midiNoteName (int note)
+inline kf::String midiNoteName (int note)
 {
     static const char* const names[] { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     if (note < 0 || note > 127) return {};
-    return String (names[note % 12]) + String (note / 12 - 1);
+    return kf::String (names[note % 12]) + kf::String (note / 12 - 1);
 }
 } // namespace kal::ivi

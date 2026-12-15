@@ -56,11 +56,11 @@ public:
     // An edge as played: in order, at least `softness` apart, -1 to 1.
     float edge (int k) const;
     void setEdge (int k, float pan);
-    static juce::String panText (float pan);
+    static kf::String panText (float pan);
 
     InUse partsInUse() const override;
-    juce::String partName (int) const override;
-    juce::String partDetail (int) const override;
+    kf::String partName (int) const override;
+    kf::String partDetail (int) const override;
 
     // The picture, read by its window.
     static constexpr int points = 96, scopeSamples = 1024;

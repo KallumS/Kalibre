@@ -15,30 +15,30 @@ using namespace juce;
 
 namespace
 {
-String lengthText (double beats)
+kf::String lengthText (double beats)
 {
-    if (std::abs (beats - std::round (beats)) > 1e-6) return String (beats, 2) + " beats";
+    if (std::abs (beats - std::round (beats)) > 1e-6) return kf::String (beats, 2) + " beats";
     const int b = (int) std::round (beats);
-    if (b % 4 == 0) return String (b / 4) + (b == 4 ? " bar" : " bars");
-    return String (b) + (b == 1 ? " beat" : " beats");
+    if (b % 4 == 0) return kf::String (b / 4) + (b == 4 ? " bar" : " bars");
+    return kf::String (b) + (b == 1 ? " beat" : " beats");
 }
-String columnName (int c) { return String (c + 1); }
-String rowName (int r) { return String::charToString ((juce_wchar) ('A' + r)); }
+kf::String columnName (int c) { return kf::String (c + 1); }
+kf::String rowName (int r) { return kf::String::charToString ((char32_t) ('A' + r)); }
 
 // Kalibre's own view (kf::ui, 0197 layer 2), in the device's window (below).
 class ClipLauncherView : public kf::ui::View, public kf::ui::DropTarget, public kf::ui::FileDropTarget, private kf::Timer
 {
 public:
     // A clip's whole name and length where the pointer rests: in a short rack a long name is cut.
-    kf::String getTooltip() const override { return kf::String (tipAt (lastMouse).toStdString()); }
-    String tipAt (kf::draw::IntPoint at) const
+    kf::String getTooltip() const override { return tipAt (lastMouse); }
+    kf::String tipAt (kf::draw::IntPoint at) const
     {
         const auto h = hitAt (at);
         if (h.kind == Hit::Cell)
         {
             const auto& s = proc.grid().at (h.column, h.row);
-            return s.empty() ? String ("Drag a sample or a clip here, or click to choose a sound.")
-                             : String (s.name) + ", " + lengthText (s.beats) + (s.on ? ". Plays with the song: click to stop it." : ". Click to play it with the song.");
+            return s.empty() ? kf::String ("Drag a sample or a clip here, or click to choose a sound.")
+                             : kf::String (s.name) + ", " + lengthText (s.beats) + (s.on ? ". Plays with the song: click to stop it." : ". Click to play it with the song.");
         }
         if (h.kind == Hit::Column) return "Column " + columnName (h.column) + ": click for all its clips on or off.";
         if (h.kind == Hit::Row) return "Row " + rowName (h.row) + ": click for all its clips on or off.";
@@ -96,11 +96,11 @@ public:
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         g.drawFittedText ("Drag in samples, or clips from the arrangement. Click a clip, a column's number or a row's letter to choose what plays with the song; "
-                          + String (ui::words().option) + ui::words().join + "click a number or letter to play only that.",
+                          + kf::String (ui::words().option) + ui::words().join + "click a number or letter to play only that.",
                           uikf::area (*this).reduced (theme::px (8)).removeFromTop (theme::px (28)),
                           kf::draw::centredLeft, 2);
 
-        auto header = [&] (kf::draw::IntRect r, const String& name, launcher::Lit lit)
+        auto header = [&] (kf::draw::IntRect r, const kf::String& name, launcher::Lit lit)
         {
             const auto box = r.reduced (2).toFloat();
             const bool all = lit == launcher::Lit::All;
@@ -141,12 +141,12 @@ public:
                     g.drawRoundedRectangle (box.reduced (1.0f), 4.0f, 2.0f);
                 }
                 auto words = box.toNearestInt().reduced (theme::px (6), theme::px (3));
-                const String length = proc.loaded (c, r) ? lengthText (s.beats) : String ("Can't Be Read");
+                const kf::String length = proc.loaded (c, r) ? lengthText (s.beats) : kf::String ("Can't Be Read");
                 if (words.getHeight() >= theme::px (28))
                 {
                     g.setColour (s.on ? theme::ink : theme::text);
                     g.setFont (theme::font (theme::smallPoints, true));
-                    g.drawFittedText (String (s.name), words.removeFromTop (words.getHeight() / 2), kf::draw::bottomLeft, 1, 1.0f);
+                    g.drawFittedText (kf::String (s.name), words.removeFromTop (words.getHeight() / 2), kf::draw::bottomLeft, 1, 1.0f);
                     g.setColour (s.on ? theme::ink : theme::textSecondary);
                     g.setFont (theme::font (theme::smallPoints));
                     g.drawFittedText (length, words, kf::draw::topLeft, 1);
@@ -155,12 +155,12 @@ public:
                 {
                     // Too short for two lines: the name, its length at the right.
                     g.setFont (theme::font (theme::smallPoints));
-                    const int lw = kf::smallest (words.getWidth() / 2, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), length) + theme::px (4));
+                    const int lw = kf::smallest (words.getWidth() / 2, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), toJuce (length)) + theme::px (4));
                     g.setColour (s.on ? theme::ink : theme::textSecondary);
                     g.drawFittedText (length, words.removeFromRight (lw), kf::draw::centredRight, 1, 1.0f);
                     g.setColour (s.on ? theme::ink : theme::text);
                     g.setFont (theme::font (theme::smallPoints, true));
-                    g.drawFittedText (String (s.name), words, kf::draw::centredLeft, 1, 1.0f);
+                    g.drawFittedText (kf::String (s.name), words, kf::draw::centredLeft, 1, 1.0f);
                 }
                 // Where in it the song is.
                 if (s.on && playing)
@@ -190,14 +190,14 @@ public:
         }
         const auto line = hit.kind == Hit::Column ? launcher::Line::Column : launcher::Line::Row;
         const int index = hit.kind == Hit::Column ? hit.column : hit.row;
-        const String what = hit.kind == Hit::Column ? "Column " + columnName (index) : "Row " + rowName (index);
+        const kf::String what = hit.kind == Hit::Column ? "Column " + columnName (index) : "Row " + rowName (index);
         if (e.mods.isPopupMenu()) { lineMenu (line, index, what); return; }
         if (e.mods.isAltDown()) { change ("Only " + what, [line, index] (launcher::Grid& g) { launcher::only (g, line, index); }); return; }
         change (what + (launcher::state (proc.grid(), line, index) == launcher::Lit::All ? " Off" : " On"),
                 [line, index] (launcher::Grid& g) { launcher::toggle (g, line, index); });
     }
 
-    void lineMenu (launcher::Line line, int index, const String& what)
+    void lineMenu (launcher::Line line, int index, const kf::String& what)
     {
         kf::ui::Menu m;
         const auto lit = launcher::state (proc.grid(), line, index);
@@ -213,7 +213,7 @@ public:
     {
         const auto& s = proc.grid().at (column, row);
         kf::ui::Menu m;
-        m.addItem (String (ui::u8 ("Choose a Sound\xe2\x80\xa6")), [this, column, row] { chooseFile (column, row); });
+        m.addItem (kf::String (ui::u8 ("Choose a Sound\xe2\x80\xa6")), [this, column, row] { chooseFile (column, row); });
         if (! s.empty())
         {
             kf::ui::Menu length;
@@ -223,11 +223,11 @@ public:
             m.addSubMenu ("Length", length);
             kf::ui::Menu volume;
             for (double db : { 6.0, 3.0, 0.0, -3.0, -6.0, -12.0, -18.0 })
-                volume.addItem ((db > 0 ? "+" : "") + String ((int) db) + " dB", true, std::abs (s.gainDb - db) < 0.05,
+                volume.addItem ((db > 0 ? "+" : "") + kf::String ((int) db) + " dB", true, std::abs (s.gainDb - db) < 0.05,
                                 [this, column, row, db] { change ("Clip Volume", [column, row, db] (launcher::Grid& g) { g.at (column, row).gainDb = db; }); });
             m.addSubMenu ("Volume", volume);
-            const File f (String (s.file));
-            m.addItem (String (ui::words().showInFiles), f.exists(), false, [f] { f.revealToUser(); });
+            const kf::File f (kf::String (s.file));
+            m.addItem (kf::String (ui::words().showInFiles), f.exists(), false, [f] { f.revealToUser(); });
             m.addSeparator();
             m.addItem ("Remove", [this, column, row] { change ("Remove a Clip", [column, row] (launcher::Grid& g) { g.at (column, row) = {}; }); });
         }
@@ -243,7 +243,7 @@ public:
         });
     }
 
-    void change (const String& label, std::function<void (launcher::Grid&)> fn)
+    void change (const kf::String& label, std::function<void (launcher::Grid&)> fn)
     {
         auto g = proc.grid();
         fn (g);
@@ -256,7 +256,7 @@ public:
     static kf::draw::IntPoint pointOf (kf::draw::Point p) { return { kf::roundToInt (p.x), kf::roundToInt (p.y) }; }
     bool interestedInDrag (const kf::ui::DragItem& d) override
     {
-        const auto t = String::fromUTF8 (d.description.toRawUTF8());
+        const auto t = kf::String::fromUTF8 (d.description.toRawUTF8());
         return t.startsWith ("file:") || t.startsWith ("clip:");
     }
     void showDrop (kf::draw::IntPoint p)
@@ -274,7 +274,7 @@ public:
         const auto h = hitAt (pointOf (d.at));
         endDrop();
         if (h.kind != Hit::Cell) return;
-        const auto t = String::fromUTF8 (d.description.toRawUTF8());
+        const auto t = kf::String::fromUTF8 (d.description.toRawUTF8());
         if (t.startsWith ("file:")) proc.dropFile (h.column, h.row, t.fromFirstOccurrenceOf ("file:", false, false));
         else if (t.startsWith ("clip:") && ClipLauncherProcessor::dropClip)
             ClipLauncherProcessor::dropClip (proc, (Id) t.fromFirstOccurrenceOf ("clip:", false, false).getLargeIntValue(), h.column, h.row);
@@ -293,7 +293,7 @@ public:
         for (auto& f : files)
         {
             if (row >= proc.grid().rows) break;
-            proc.dropFile (h.column, row++, String::fromUTF8 (f.toRawUTF8()));
+            proc.dropFile (h.column, row++, f);
         }
     }
 

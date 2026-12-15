@@ -25,10 +25,10 @@ namespace
 constexpr int rowHeight = 26;
 constexpr int nameWidth = 104, sourceWidth = 150, smallWidth = 26;
 
-String sourceOf (const drumkit::Pad& p)
+kf::String sourceOf (const drumkit::Pad& p)
 {
-    if (p.hasPlugin()) return String (p.plugin.name);
-    if (! p.sample.empty()) return File (String (p.sample)).getFileNameWithoutExtension();
+    if (p.hasPlugin()) return kf::String (p.plugin.name);
+    if (! p.sample.empty()) return kf::File (kf::String (p.sample)).getFileNameWithoutExtension();
     return {};
 }
 
@@ -118,8 +118,8 @@ public:
         else
         {
             g.setColour (proc.padSounds (i) ? theme::text : theme::warnText);
-            g.drawFittedText ((pad.hasPlugin() ? String (ui::u8 ("\xe2\x99\xab ")) : String()) + said
-                              + (proc.padSounds (i) ? String() : String (" (missing)")), src, kf::draw::centredLeft, 1);
+            g.drawFittedText ((pad.hasPlugin() ? kf::String (ui::u8 ("\xe2\x99\xab ")) : kf::String()) + said
+                              + (proc.padSounds (i) ? kf::String() : kf::String (" (missing)")), src, kf::draw::centredLeft, 1);
         }
         const auto steps = stepArea();
         const auto& g8 = k.pattern;
@@ -206,7 +206,7 @@ public:
     // Dropped: a sound from the Sounds tab or the Finder, or a plug-in from the browser.
     bool interestedInDrag (const kf::ui::DragItem& d) override
     {
-        const auto t = String::fromUTF8 (d.description.toRawUTF8());
+        const auto t = kf::String::fromUTF8 (d.description.toRawUTF8());
         return t.startsWith ("file:") || t.startsWith ("plugin:");
     }
     void dragEnter (const kf::ui::DragItem&) override { dropping = true; repaint(); }
@@ -215,7 +215,7 @@ public:
     {
         dropping = false;
         repaint();
-        const auto t = String::fromUTF8 (d.description.toRawUTF8());
+        const auto t = kf::String::fromUTF8 (d.description.toRawUTF8());
         if (t.startsWith ("file:")) { setSample (t.fromFirstOccurrenceOf ("file:", false, false)); return; }
         const int index = t.fromFirstOccurrenceOf ("plugin:", false, false).getIntValue();
         const auto types = proc.pluginManager().known().getTypes();
@@ -228,12 +228,12 @@ public:
     {
         dropping = false;
         repaint();
-        if (! files.empty()) setSample (String::fromUTF8 (files[0].toRawUTF8()));
+        if (! files.empty()) setSample (files[0]);
     }
 
-    void setSample (const String& path)
+    void setSample (const kf::String& path)
     {
-        change ("Pad Sample", [path] (drumkit::Pad& pad, drumkit::Kit&) { pad.sample = path.toStdString(); pad.plugin = {}; pad.pluginState.clear(); });
+        change ("Pad Sample", [path] (drumkit::Pad& pad, drumkit::Kit&) { pad.sample = path; pad.plugin = {}; pad.pluginState.clear(); });
     }
     void setPlugin (const PluginRef& ref)
     {
@@ -248,13 +248,13 @@ public:
         m.addItem ("Rename...", [this] { rename(); });
         kf::ui::Menu notes;
         for (int n = 35; n <= 81; ++n)
-            notes.addItem (String (patterns::drumName (n)) + "  (" + String (n) + ")", true, pad.note == n,
+            notes.addItem (kf::String (patterns::drumName (n)) + "  (" + kf::String (n) + ")", true, pad.note == n,
                            [this, n] { change ("Pad Note", [n] (drumkit::Pad& p, drumkit::Kit&) { p.note = n; }); });
         m.addSubMenu ("Played by", notes);
         m.addSeparator();
         m.addItem ("Choose a Sample...", [this]
         {
-            chooser.open ({ kf::ui::FilePanel::Kind::open, own ("Choose a sample for " + String (proc.kit().pads[(size_t) i].name)), {}, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg" },
+            chooser.open ({ kf::ui::FilePanel::Kind::open, own ("Choose a sample for " + kf::String (proc.kit().pads[(size_t) i].name)), {}, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg" },
                                   [this, alive = alive] (const kf::ui::FilePanel::Chosen& fc) { if (*alive && fc.getResult().existsAsFile()) setSample (toJuce (fc.getResult().getFullPathName())); });
         });
         // Instruments, under their heading, by maker (0131).
@@ -273,7 +273,7 @@ public:
                    [this] { change ("Clear Pad", [] (drumkit::Pad& p, drumkit::Kit&) { p.sample.clear(); p.plugin = {}; p.pluginState.clear(); }); });
         kf::ui::Menu choke;
         for (int c = 0; c <= 4; ++c)
-            choke.addItem (c == 0 ? String ("None") : "Group " + String (c), true, pad.choke == c,
+            choke.addItem (c == 0 ? kf::String ("None") : "Group " + kf::String (c), true, pad.choke == c,
                            [this, c] { change ("Choke Group", [c] (drumkit::Pad& p, drumkit::Kit&) { p.choke = c; }); });
         m.addSubMenu ("Choke Group (Stops the Others in It)", choke);
         m.addSeparator();
@@ -301,7 +301,7 @@ public:
         });
     }
 
-    void change (const String& label, std::function<void (drumkit::Pad&, drumkit::Kit&)> f)
+    void change (const kf::String& label, std::function<void (drumkit::Pad&, drumkit::Kit&)> f)
     {
         auto k = proc.kit();
         if (i >= (int) k.pads.size()) return;
@@ -309,9 +309,9 @@ public:
         drumkit::matchLanes (k);
         proc.perform (label, [this, k]
         {
-            StringArray problems;
+            std::vector<kf::String> problems;
             proc.setKit (k, &problems);
-            if (! problems.isEmpty() && DrumMachine::say) DrumMachine::say (problems.joinIntoString (" "), true);
+            if (! problems.empty() && DrumMachine::say) DrumMachine::say (kf::join (problems, " "), true);
         });
     }
 
@@ -447,7 +447,7 @@ public:
         kf::ui::Menu m;
         const auto& k = proc.kit();
         for (int n : { 8, 12, 16, 24, 32, 64 })
-            m.addItem (String (n) + " Steps", true, k.pattern.steps == n, [this, n] { kitChange ("Steps", [n] (drumkit::Kit& kit) { kit.pattern.steps = n; }); });
+            m.addItem (kf::String (n) + " Steps", true, k.pattern.steps == n, [this, n] { kitChange ("Steps", [n] (drumkit::Kit& kit) { kit.pattern.steps = n; }); });
         m.addSeparator();
         const std::pair<const char*, Tick> lengths[] { { "Each Step an Eighth", PPQ / 2 }, { "Each Step a Sixteenth", PPQ / 4 },
                                                        { "Each Step a Sixteenth Triplet", PPQ / 6 }, { "Each Step a Thirty-Second", PPQ / 8 } };
@@ -463,10 +463,10 @@ public:
         const int bars = kf::limit (1, 16, (int) (drumkit::patternLength (k) / (PPQ * 4)));
         const int seed = kf::Random::system().nextInt (ideas::maxSeed) + 1;
         const auto idea = ideas::drums (bars, 4, 4, seed);
-        if (! idea.error.empty()) { if (DrumMachine::say) DrumMachine::say ("Good Idea's engine failed: " + String (idea.error), true); return; }
+        if (! idea.error.empty()) { if (DrumMachine::say) DrumMachine::say ("Good Idea's engine failed: " + kf::String (idea.error), true); return; }
         drumkit::patternFrom (k, idea.notes);
         proc.perform ("Random Beat", [this, k] { proc.setKit (k); });
-        if (DrumMachine::say) DrumMachine::say (String (idea.name) + ". " + String (idea.summary), false);
+        if (DrumMachine::say) DrumMachine::say (kf::String (idea.name) + ". " + kf::String (idea.summary), false);
     }
 
     // Random Samples: a one-shot of its kind for each pad from the Sounds tab's folders.
@@ -495,11 +495,11 @@ public:
         }
         proc.perform ("Random Samples", [this, k] { proc.setKit (k); });
         if (DrumMachine::say)
-            DrumMachine::say ("Random Samples: " + String (filled) + (filled == 1 ? " pad" : " pads") + " given a sound from your folders"
-                              + (synths > 0 ? ", " + String (synths) + " with plug-ins kept" : String()) + ". Click again for others; Undo for the last.", false);
+            DrumMachine::say ("Random Samples: " + kf::String (filled) + (filled == 1 ? " pad" : " pads") + " given a sound from your folders"
+                              + (synths > 0 ? ", " + kf::String (synths) + " with plug-ins kept" : kf::String()) + ". Click again for others; Undo for the last.", false);
     }
 
-    void kitChange (const String& label, std::function<void (drumkit::Kit&)> f)
+    void kitChange (const kf::String& label, std::function<void (drumkit::Kit&)> f)
     {
         auto k = proc.kit();
         f (k);

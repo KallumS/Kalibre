@@ -995,16 +995,16 @@ int ParallelGraph::outputLatency() const
     return p != nullptr && p == current.load() ? p->latency : -1;
 }
 
-String ParallelGraph::describePlan() const
+kf::String ParallelGraph::describePlan() const
 {
-    String s;
+    kf::String s;
     auto* p = owned.get();
     if (! p) return "no plan";
     for (size_t i = 0; i < p->items.size(); ++i)
     {
         auto& it = p->items[i];
         s << (int) i << " " << it.proc->getName() << " lat " << it.proc->getLatencySamples() << " in" << it.ins << " out" << it.outs << " <-";
-        for (auto& in : it.audio) s << " " << in.src << ":" << in.srcChannel << ">" << in.channel << (in.line >= 0 ? "d" + String ((int) p->lines[(size_t) in.line].ring.size()) : String());
+        for (auto& in : it.audio) s << " " << in.src << ":" << in.srcChannel << ">" << in.channel << (in.line >= 0 ? "d" + kf::String ((int) p->lines[(size_t) in.line].ring.size()) : kf::String());
         s << " midi";
         for (int m : it.midiFrom) s << " " << m;
         s << "\n";
