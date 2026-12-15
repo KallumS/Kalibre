@@ -176,9 +176,10 @@ TEST ("stage 6 (0199, layer 6): timers due together come in the order JUCE's do,
     // The order on a quick machine; on a busy one (CI's Mac, Build 884) JUCE's own come in
     // another, and what's checked is that Kalibre's come in the same as JUCE's (above).
     const std::vector<std::string> quick { "A", "C", "C", "A", "E after D", "B0", "D2", "E1", "A and C called on" };
-    // Checked when the two came out alike (on a quick machine, the first try): a busy one
-    // can hold either side up (Build 887: JUCE's quick, Kalibre's held, all 8 tries).
-    if (story (jl) == story (kl)) CHECK_EQ (story (kl), quick);
+    // Not checked, only said: a busy machine holds either side's later rounds up, or both
+    // alike (Build 887: JUCE's quick and Kalibre's held, all 8 tries; Build 888: both held
+    // past D's 130 ms the same way), so the order past the first round is the machine's.
+    if (story (kl) != quick) std::printf ("    Kalibre's later rounds held up: %s\n", check::describe (kl, jl).c_str());
 }
 
 TEST ("stage 6 (0199, layer 6): a timer started and stopped from another thread is called on the message thread, after its interval, as JUCE's")
