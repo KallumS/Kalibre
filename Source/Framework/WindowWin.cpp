@@ -380,6 +380,7 @@ struct WindowsWindow::Native
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
     HCURSOR cursor = cursorFor (Cursor::Kind::normal);
     bool tracking = false;   // asked for WM_MOUSELEAVE
+    bool takesKeys = true;   // false: a click doesn't make it the active window (Options::takesKeys)
     char16_t highSurrogate = 0;
     HWND tip = nullptr;
     TipState tipState;
@@ -455,7 +456,9 @@ WindowsWindow::WindowsWindow (View& content, Options o) : own (content), native 
         // As JUCE's temporary windows: no frame, topmost, not in the taskbar.
         native->style = WS_POPUP;
         native->exStyle = WS_EX_TOOLWINDOW | WS_EX_TOPMOST;
+        if (! o.takesKeys) native->exStyle |= WS_EX_NOACTIVATE;
     }
+    native->takesKeys = ! o.popup || o.takesKeys;
     const auto t = wide (o.title.toStdString());
     native->h = CreateWindowExW (native->exStyle, o.popup ? popupClass : windowClass, t.c_str(), native->style, CW_USEDEFAULT, CW_USEDEFAULT, 100, 100,
                                  nullptr, nullptr, GetModuleHandleW (nullptr), this);
@@ -860,6 +863,9 @@ intptr_t WindowsWindow::handle (unsigned int message, uintptr_t wp, intptr_t lp)
         }
         case WM_SETCURSOR:
             if (LOWORD (l) == HTCLIENT) { SetCursor (native->cursor); return TRUE; }
+            break;
+        case WM_MOUSEACTIVATE:
+            if (! native->takesKeys) return MA_NOACTIVATE;
             break;
         case WM_SETFOCUS: own.activeChanged (true); return 0;
         case WM_KILLFOCUS: own.activeChanged (false); return 0;

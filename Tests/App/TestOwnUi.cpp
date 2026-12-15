@@ -115,6 +115,7 @@ TEST ("ui (0197, layer 1): a screen reader finds the window's controls, and can 
 // ---- Layer 2: kf::ui's keys and views, against JUCE's ----
 
 #include "UiJuce.h"
+#include "DrawnMenu.h"
 
 TEST ("ui (0197, layer 2): every key is written and read as JUCE's KeyPress writes and reads it, and matches as it does")
 {
@@ -1415,8 +1416,47 @@ struct ComboRig
        #endif
     }
     std::vector<bool> macListPlaces;
+    // Kalibre's own drawn list (0199 layer 5; Windows and Linux, and the Mac with
+    // KALIBRE_DRAWN_MENUS=on): opened by the click, chosen in by the keys as JUCE's is.
+    void chooseFromDrawnList (StringArray& log, int downs, bool escape)
+    {
+        using kf::ui::DrawnMenu;
+        auto& comp = ownComp();
+        // Put on the screen for this click (the test program holds Kalibre's menus
+        // otherwise, TestAppMain.cpp), and held again once it's open.
+        uikf::holdMenusForTests (false);
+        const auto m = ModifierKeys (ModifierKeys::leftButtonModifier);
+        const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 10.0f, 8.0f }, m, MouseInputSource::defaultPressure,
+                            0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, Time (3000000), { 10.0f, 8.0f }, Time (3000000), 1, false);
+        comp.mouseDown (e);
+        comp.mouseUp (e);
+        // Looked for every few milliseconds and used at once, as JUCE's is (waitForMenu):
+        // with the tests' app not in front it shuts itself on its first look round.
+        const auto until = Time::getMillisecondCounter() + 3000;
+        while (comp.isEnabled() && DrawnMenu::levels() == 0 && Time::getMillisecondCounter() < until)
+            MessageManager::getInstance()->runDispatchLoopUntil (2);
+        uikf::holdMenusForTests (true);
+        const bool shown = DrawnMenu::levels() > 0;
+        log.add (shown ? "a menu " + String (DrawnMenu::frameOf (0).w >= (float) comp.getWidth() ? "as wide" : "narrower") : "no menu");
+        if (! shown) return;
+        auto press = [] (int code)
+        {
+            if (auto* w = DrawnMenu::levels() > 0 ? DrawnMenu::windowOf (DrawnMenu::levels() - 1) : nullptr)
+                w->key (kf::ui::Key (code, {}, 0));
+        };
+        for (int i = 0; i < downs; ++i) press (kf::ui::Key::down);
+        press (escape ? kf::ui::Key::escape : kf::ui::Key::enter);
+        // Gone, then answered (the answer comes once its windows are).
+        const auto gone = Time::getMillisecondCounter() + 3000;
+        while (DrawnMenu::isOpen() && Time::getMillisecondCounter() < gone)
+            MessageManager::getInstance()->runDispatchLoopUntil (2);
+        settle();
+        log.add (DrawnMenu::levels() == 0 ? "menu gone" : "menu still there");
+        log.add (comp.hasKeyboardFocus (true) ? "has the keys" : "hasn't the keys");
+    }
     void chooseFromMenu (Component& comp, StringArray& log, int downs, bool escape)
     {
+        if (&comp == &ownComp() && uikf::drawnMenus()) { chooseFromDrawnList (log, downs, escape); return; }
        #if JUCE_MAC
         if (&comp == &ownComp() && uikf::macMenusOn()) { chooseFromMacList (log, downs, escape); return; }
        #endif
@@ -3421,3 +3461,4 @@ TEST ("ui (0197, layer 7): in a window of Kalibre's own a view knows its place o
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+

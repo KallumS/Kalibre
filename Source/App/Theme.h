@@ -213,6 +213,14 @@ public:
     kf::draw::Point tipSize (const kf::String&) override;
     kf::ui::QuestionStyle questionStyle() override;
     void drawTip (kf::draw::Canvas&, const kf::String&, kf::draw::Rect) override;
+    kf::draw::Point menuItemSize (const kf::String& measured, bool separator, int standardHeight) override;
+    kf::draw::Point menuHeaderSize (const kf::String&) override;
+    int menuBorder() override;
+    int menuColumnGap() override;
+    void drawMenuBackground (kf::draw::Canvas&, float width, float height) override;
+    void drawMenuItem (kf::draw::Canvas&, kf::draw::Rect, const kf::ui::Menu::Item&, bool highlighted, bool hasSubMenu) override;
+    void drawMenuHeader (kf::draw::Canvas&, kf::draw::Rect, const kf::String&) override;
+    void drawMenuScrollArrow (kf::draw::Canvas&, kf::draw::Rect, bool up) override;
     void useThemeColours();   // the theme's colours for everything JUCE draws (0132)
 
     juce::Font getTextButtonFont (juce::TextButton&, int) override;

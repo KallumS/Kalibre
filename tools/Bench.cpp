@@ -18,6 +18,8 @@
 #include "Clock.h"
 #include "Maths.h"
 #include "UiJuce.h"
+#include "DrawnMenu.h"
+#include "DrawJuce.h"
 #include "Folders.h"
 #include "MessageLoop.h"
 #include "BuiltinInstruments.h"
@@ -703,8 +705,26 @@ void uiTimes (Results& r, const Project& song, int times)
     measure ("ui.menu", "the Edit menu, from asked for to drawn on screen", [&]
     {
         const auto t0 = SteadyClock::now();
+        if (uikf::drawnMenus())   // Kalibre's own drawn (0199, layer 5): measured until it's open and drawn, then let go of
+        {
+            using kf::ui::DrawnMenu;
+            uikf::show (w->menuFor (1), &w);
+            for (int i = 0; i < 500 && DrawnMenu::levels() == 0; ++i) MessageManager::getInstance()->runDispatchLoopUntil (1);
+            if (DrawnMenu::levels() > 0)   // drawn once, as JUCE's snapshot below draws its window
+            {
+                const auto f = DrawnMenu::frameOf (0);
+                Image img (Image::ARGB, jmax (1, (int) f.w), jmax (1, (int) f.h), true);
+                Graphics g (img);
+                kal::JuceCanvas c (g);
+                if (auto* level = DrawnMenu::windowOf (0)) level->paint (c, { 0.0f, 0.0f, f.w, f.h });
+            }
+            const double ms = DrawnMenu::levels() > 0 ? msSince (t0) : -1.0;
+            uikf::dismissMenus();
+            settle();
+            return ms;
+        }
        #if JUCE_MAC
-        if (uikf::ownMenus())   // the Mac's own (0199, layer 2): measured until it's open, then let go of
+        if (uikf::macMenusOn())   // the Mac's own (0199, layer 2): measured until it's open, then let go of
         {
             double opened = -1.0;
             uikf::closeMacMenuWhenOpen ([&] { opened = msSince (t0); });

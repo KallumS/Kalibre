@@ -104,6 +104,20 @@ public:
     virtual QuestionStyle questionStyle() { return {}; }
     virtual draw::Point tipSize (const String&);
     virtual void drawTip (draw::Canvas&, const String&, draw::Rect area);
+    // A menu Kalibre draws itself (0199 layer 5), as JUCE's PopupMenu asks its
+    // LookAndFeel: an item's size for its words (with its keys, "words   keys"),
+    // a separator's, at this standard height (0: its own); a heading's; the
+    // border inside the window and the gap between columns; and each drawn, its
+    // area in the menu's window (LookAndFeel_V4's by default, near enough).
+    virtual draw::Point menuItemSize (const String& measured, bool separator, int standardHeight);
+    virtual draw::Point menuHeaderSize (const String&);
+    virtual int menuBorder() { return 2; }
+    virtual int menuColumnGap() { return 0; }
+    virtual void drawMenuBackground (draw::Canvas&, float width, float height);
+    virtual void drawMenuItem (draw::Canvas&, draw::Rect area, const Menu::Item&, bool highlighted, bool hasSubMenu);
+    virtual void drawMenuHeader (draw::Canvas&, draw::Rect area, const String&);
+    virtual void drawMenuColumnGap (draw::Canvas&, draw::Rect) {}
+    virtual void drawMenuScrollArrow (draw::Canvas&, draw::Rect area, bool up);
 };
 void setLook (Look*);   // the app's; nullptr: plain
 Look* look();

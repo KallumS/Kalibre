@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 15 December 2026
 
+- On Windows and Linux every menu is drawn by Kalibre itself, as JUCE's were: where it opens, its size, a choice box's list, the keys, submenus, clicks and drags; `KALIBRE_JUCE_MENUS=on` brings JUCE's back (stage 6, 0199 layer 5)
 - On the Mac a choice box's list is the Mac's own menu, as a pop-up button's: over the box with the chosen item (or the first) where the box is, at least as wide, the keys the Mac's; `KALIBRE_JUCE_MENUS=on` brings JUCE's list back (stage 6, 0199 layer 5)
 - Each plug-in manager has LV2 plug-ins of its own, as JUCE's: a bundle loaded once is no longer listed by a later scan that wouldn't find it, and `LV2_PATH` is read again each time (0199 layer 4)
 - Windows builds again: Kalibre's own font measuring named two things the same (0199 layer 6)

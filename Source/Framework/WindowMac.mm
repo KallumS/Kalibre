@@ -782,7 +782,7 @@ MacWindow::MacWindow (View& content, Options o) : own (content), native (std::ma
     if (o.resizable) style |= NSWindowStyleMaskResizable;
     if (! o.titled || o.popup) style = NSWindowStyleMaskBorderless;
     const NSRect frame = NSMakeRect (o.frame.x, mainScreenHeight() - o.frame.y - o.frame.h, o.frame.w, o.frame.h);
-    native->window = o.popup ? [[KalibreOwnPopupWindow alloc] initWithContentRect: frame styleMask: style backing: NSBackingStoreBuffered defer: NO]
+    native->window = o.popup && o.takesKeys ? [[KalibreOwnPopupWindow alloc] initWithContentRect: frame styleMask: style backing: NSBackingStoreBuffered defer: NO]
                              : [[KalibreOwnNSWindow alloc] initWithContentRect: frame styleMask: style backing: NSBackingStoreBuffered defer: NO];
     [native->window setReleasedWhenClosed: NO];
     [native->window setTitle: [NSString stringWithUTF8String: o.title.toRawUTF8()]];

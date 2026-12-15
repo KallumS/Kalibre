@@ -190,7 +190,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/Question.cpp
     Source/Framework/Controls.cpp
     Source/Framework/TextBox.cpp
-    Source/Framework/Window.cpp Source/Framework/QuestionView.cpp)
+    Source/Framework/Window.cpp Source/Framework/QuestionView.cpp Source/Framework/DrawnMenu.cpp)
 target_include_directories(KalibreFramework PUBLIC Source/Framework ThirdParty)
 target_link_libraries(KalibreFramework PUBLIC Threads::Threads)
 # kf::audio::Buffer's sums never fuse a multiply and an add, as JUCE's SSE doesn't (0199 layer 3).

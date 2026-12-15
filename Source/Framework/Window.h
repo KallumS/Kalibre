@@ -159,6 +159,9 @@ public:
     {
         std::function<void()> attempted;
         bool closesWhenInactive = false;
+        // A menu's, as JUCE's PopupMenu: the wheel elsewhere isn't an attempt (it
+        // goes to what watches the pointer, Window::setPointerWatch, and scrolls it).
+        bool asMenu = false;
     };
     static void addModal (Window&, Modal);
     static void removeModal (Window&);
@@ -166,6 +169,18 @@ public:
     // Told of every move, press, drag and wheel in any window of Kalibre's own,
     // held back or not (JUCE's global mouse listeners: the top bar's timer, 0091).
     static void setInputWatch (std::function<void()>);
+    // The same, with where on the screen and what's held: a drawn menu follows the
+    // pointer wherever it is, as JUCE's PopupMenu listened to every window (0199
+    // layer 5). A press held back is told after the window on top is.
+    struct Pointer
+    {
+        enum class Kind { move, down, drag, up, wheel };
+        Kind kind = Kind::move;
+        draw::Point screen;
+        Modifiers mods;
+        Wheel wheel;
+    };
+    static void setPointerWatch (std::function<void (const Pointer&)>);
     // The box typed into over a view, while there is one (startTyping).
     TextBox* typingBox() const;
     // Tab: the keys to the next view that wants them (or the one before).
@@ -207,6 +222,7 @@ public:
 private:
     bool blocked() const;   // the gate holds, or a pop-up other than this is open
     void attempted();       // a press or the wheel here while blocked
+    void tellPointer (Pointer::Kind, draw::Point, Modifiers, const Wheel* = nullptr);
     struct Carrier;
     struct Typing;
     friend struct Carrier;

@@ -5,6 +5,7 @@
 #include "Theme.h"
 #include "Window.h"
 #include "SettingsWindow.h"
+#include "DrawnMenu.h"
 #if JUCE_MAC
  #include "WindowMac.h"
 #elif JUCE_WINDOWS
@@ -675,18 +676,46 @@ PopupMenu toJuce (const kf::ui::Menu& menu)
     return out;
 }
 
+namespace
+{
+bool switched (const char* name, const char* value) { return kf::system::environment (name).equalsIgnoreCase (value); }
+bool juceMenusAsked()
+{
+    return switched ("KALIBRE_JUCE_MENUS", "on") || switched ("KALIBRE_JUCE_MENUS", "1")
+        || switched ("KALIBRE_OWN_MENUS", "off") || switched ("KALIBRE_OWN_MENUS", "0");
+}
+} // namespace
+
 bool ownMenus()
 {
-   #if JUCE_MAC
-    // The Mac's own by default (0199 layer 2): its parity list is green.
-    auto is = [] (const char* name, const char* value) { return kf::system::environment (name).equalsIgnoreCase (value); };
-    return ! (is ("KALIBRE_JUCE_MENUS", "on") || is ("KALIBRE_JUCE_MENUS", "1") || is ("KALIBRE_OWN_MENUS", "off") || is ("KALIBRE_OWN_MENUS", "0"));
+    // Kalibre's own by default: the Mac's (0199 layer 2), drawn by Kalibre on
+    // Windows and Linux (layer 5); JUCE's when asked.
+   #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+    return ! juceMenusAsked();
    #else
-    return false;   // Windows' and Linux's own are layer 5's (0199)
+    return false;
    #endif
 }
 
-bool macMenusOn() { return ownMenus(); }
+bool drawnMenus()
+{
+    if (! ownMenus()) return false;
+   #if JUCE_MAC
+    // The Mac keeps its own; Kalibre's drawn ones there only when asked (the tests).
+    return switched ("KALIBRE_DRAWN_MENUS", "on") || switched ("KALIBRE_DRAWN_MENUS", "1");
+   #else
+    return true;
+   #endif
+}
+
+bool macMenusOn()
+{
+   #if JUCE_MAC
+    return ownMenus() && ! drawnMenus();
+   #else
+    return false;
+   #endif
+}
 
 namespace
 {
@@ -722,12 +751,13 @@ void chooseInHeldMenu (int id) { answerHeld (id); }
 
 bool menuOpen()
 {
-    return held() || juceMenusOpen() > 0;
+    return held() || juceMenusOpen() > 0 || kf::ui::DrawnMenu::isOpen();
 }
 
 void dismissMenus()
 {
     answerHeld (0);
+    kf::ui::DrawnMenu::dismissAll();
     PopupMenu::dismissAllActiveMenus();
    #if JUCE_MAC
     dismissMacMenus();
@@ -758,10 +788,190 @@ void showJuce (const kf::ui::Menu& menu, PopupMenu::Options options, Answer answ
     toJuce (menu).showMenuAsync (options, [answer = std::move (answer)] (int r) { --juceMenusOpen(); if (answer) answer (r); });
 }
 
+// ---- Kalibre's drawn menu (0199 layer 5): Windows' and Linux's own ----
+
+#if JUCE_MAC
+using MenuSystemWindow = kf::ui::MacWindow;
+#elif JUCE_WINDOWS
+using MenuSystemWindow = kf::ui::WindowsWindow;
+#elif KF_HAS_OWN_WINDOW_LINUX
+using MenuSystemWindow = kf::ui::LinuxWindow;
+#endif
+
+#if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+// Its window: a pop-up of Kalibre's own that never takes the keys (JUCE's menu
+// window: temporary, ignoring key presses, a drop shadow).
+struct DrawnMenuWindow : kf::ui::DrawnMenu::System::Holder
+{
+    static MenuSystemWindow::Options options (kf::draw::Rect r)
+    {
+        MenuSystemWindow::Options o;
+        o.title = "Menu";
+        o.frame = r;
+        o.resizable = false;
+        o.closable = false;
+        o.popup = true;
+        o.takesKeys = false;
+        return o;
+    }
+    DrawnMenuWindow (kf::ui::View& v, kf::draw::Rect r) : system (v, options (r)) {}
+    kf::ui::Window& window() override { return system.window(); }
+    void setFrame (kf::draw::Rect r) override { system.setFrame (r); system.window().setSize (r.w, r.h); }
+    void show() override { system.show (false); }
+    void hide() override { system.hide(); }
+    MenuSystemWindow system;
+};
+#endif
+
+// JUCE's windows (with KALIBRE_JUCE_WINDOWS=on, and what JUCE still shows) told
+// of the pointer, as Kalibre's own windows tell it (Window::setPointerWatch);
+// a press in one, off the menu, closes it (JUCE's inputAttemptWhenModal).
+struct JuceWindowsWatch : MouseListener
+{
+    static void tell (const MouseEvent& e, kf::ui::Window::Pointer::Kind kind, const MouseWheelDetails* w = nullptr)
+    {
+        if (! kf::ui::DrawnMenu::isOpen()) return;
+        kf::ui::Window::Pointer p;
+        p.kind = kind;
+        const auto at = e.getScreenPosition();
+        p.screen = { (float) at.x, (float) at.y };
+        p.mods = toKf (e.mods);
+        if (w != nullptr) p.wheel = toKf (*w);
+        if (kind == kf::ui::Window::Pointer::Kind::down && ! kf::ui::DrawnMenu::overAnyMenu (p.screen))
+            kf::ui::DrawnMenu::pressElsewhere();
+        kf::ui::DrawnMenu::pointerEvent (p);
+    }
+    void mouseMove (const MouseEvent& e) override { tell (e, kf::ui::Window::Pointer::Kind::move); }
+    void mouseDown (const MouseEvent& e) override { tell (e, kf::ui::Window::Pointer::Kind::down); }
+    void mouseDrag (const MouseEvent& e) override { tell (e, kf::ui::Window::Pointer::Kind::drag); }
+    void mouseUp (const MouseEvent& e) override { tell (e, kf::ui::Window::Pointer::Kind::up); }
+    void mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w) override { tell (e, kf::ui::Window::Pointer::Kind::wheel, &w); }
+};
+
+// What it asks of the system, from JUCE's own answers while JUCE is here (where the
+// pointer is, the buttons, the screen, whether Kalibre's in front), as its PopupMenu asked.
+kf::ui::DrawnMenu::System drawnMenuSystem()
+{
+    kf::ui::DrawnMenu::System s;
+   #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+    s.makeWindow = [] (kf::ui::View& v, kf::draw::Rect r) -> std::unique_ptr<kf::ui::DrawnMenu::System::Holder>
+    {
+        auto w = std::make_unique<DrawnMenuWindow> (v, r);
+       #if KF_HAS_OWN_WINDOW_LINUX && ! JUCE_MAC && ! JUCE_WINDOWS
+        if (! w->system.isConnected()) return nullptr;
+       #endif
+        return w;
+    };
+   #endif
+    s.pointer = []
+    {
+        const auto p = Desktop::getInstance().getMainMouseSource().getScreenPosition();
+        return kf::draw::Point { p.x, p.y };
+    };
+    s.buttonsDown = []
+    {
+        return ModifierKeys::getCurrentModifiers().isAnyMouseButtonDown() || ComponentPeer::getCurrentModifiersRealtime().isAnyMouseButtonDown();
+    };
+    s.screenArea = [] (kf::draw::Point at) -> kf::draw::Rect
+    {
+        const auto* display = Desktop::getInstance().getDisplays().getDisplayForPoint (Point<float> (at.x, at.y));
+        if (display == nullptr) return kf::draw::Rect { 0, 0, 1920, 1080 };
+        const auto i = display->safeAreaInsets;
+        const BorderSize<float> border ((float) i.getTop(), (float) i.getLeft(), (float) i.getBottom(), (float) i.getRight());
+        const auto r = display->userBounds.getIntersection (border.subtractedFrom (display->logicalBounds)).toNearestInt();
+        return kf::draw::Rect { (float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight() };
+    };
+    s.inFront = [] { return Process::isForegroundProcess(); };
+    s.now = [] { return Time::getMillisecondCounter(); };
+    // Only while a menu is open: JUCE's Desktop looks at the pointer every few
+    // milliseconds while anything listens, and JUCE's own menus shown meanwhile
+    // (with the app not in front) were shut before they could be used.
+    s.watchOthers = [] (bool on)
+    {
+        static JuceWindowsWatch watch;
+        if (on) Desktop::getInstance().addGlobalMouseListener (&watch);
+        else Desktop::getInstance().removeGlobalMouseListener (&watch);
+    };
+    return s;
+}
+
+void readyDrawnMenus()
+{
+    static bool ready = false;
+    if (ready) return;
+    ready = true;
+    kf::ui::DrawnMenu::setSystem (drawnMenuSystem());
+}
+
+// JUCE's PopupMenu::Options, for the drawn menu.
+struct DrawnPlace
+{
+    std::optional<Rectangle<int>> area;   // none: at the pointer
+    Component* attached = nullptr;        // what it's for (JUCE's target component)
+    const kf::ui::MenuShape* list = nullptr;
+};
+
+kf::ui::DrawnMenu::Options drawnOptions (const DrawnPlace& place)
+{
+    kf::ui::DrawnMenu::Options o;
+    if (place.area) o.target = { (float) place.area->getX(), (float) place.area->getY(), (float) place.area->getWidth(), (float) place.area->getHeight() };
+    else
+    {
+        const auto p = Desktop::getMousePosition();   // JUCE's Options(): an empty area at the pointer
+        o.target = { (float) p.getX(), (float) p.getY(), 0.0f, 0.0f };
+    }
+    if (auto* shape = place.list)
+    {
+        o.visibleId = shape->chosen;
+        o.selectedId = shape->chosen;
+        o.minimumWidth = shape->minimumWidth;
+        if (shape->oneColumn) o.maximumColumns = 1;
+        if (shape->itemHeight > 0) o.itemHeight = shape->itemHeight;
+    }
+    if (auto* c = place.attached)
+    {
+        Component::SafePointer<Component> safe (c);
+        o.targetGone = [safe] { return safe == nullptr; };
+        o.overTarget = [safe] (kf::draw::Point p)
+        {
+            return safe != nullptr && safe->reallyContains (safe->getLocalPoint (nullptr, Point<float> (p.x, p.y)).roundToInt(), true);
+        };
+        o.targetKey = [safe] (const Key& k) { return safe != nullptr && safe->keyPressed (toJuce (k)); };
+    }
+    return o;
+}
+
+bool shownDrawn (const kf::ui::Menu& menu, const DrawnPlace& place, Answer& answer)
+{
+    if (! drawnMenus()) return false;
+    if (holding())
+    {
+        answerHeld (0);   // one at a time, as JUCE's
+        kf::ui::DrawnMenu::dismissAll();
+        held() = Held { std::make_shared<kf::ui::Menu> (menu), std::move (answer) };
+        return true;
+    }
+    readyDrawnMenus();
+   #if KF_HAS_OWN_WINDOW_LINUX && ! JUCE_MAC && ! JUCE_WINDOWS
+    // No X server of Kalibre's own to show it on: JUCE's.
+    static const bool connects = []
+    {
+        kf::ui::View probe;
+        DrawnMenuWindow w (probe, { 0, 0, 1, 1 });
+        return w.system.isConnected();
+    }();
+    if (! connects) return false;
+   #endif
+    answerHeld (0);
+    PopupMenu::dismissAllActiveMenus();
+    kf::ui::DrawnMenu::show (menu, drawnOptions (place), std::move (answer));
+    return true;
+}
+
 bool shownOwn (const kf::ui::Menu& menu, std::optional<Rectangle<int>> screenArea, Answer& answer)
 {
    #if JUCE_MAC
-    if (ownMenus())
+    if (macMenusOn())
     {
         if (holding())
         {
@@ -783,7 +993,7 @@ bool shownOwn (const kf::ui::Menu& menu, std::optional<Rectangle<int>> screenAre
 bool shownOwnList (const kf::ui::Menu& menu, Rectangle<int> box, const kf::ui::MenuShape& shape, Answer& answer)
 {
    #if JUCE_MAC
-    if (ownMenus())
+    if (macMenusOn())
     {
         if (holding())
         {
@@ -803,12 +1013,14 @@ bool shownOwnList (const kf::ui::Menu& menu, Rectangle<int> box, const kf::ui::M
 
 void show (const kf::ui::Menu& menu, Answer answer)
 {
+    if (shownDrawn (menu, {}, answer)) return;
     if (! shownOwn (menu, std::nullopt, answer)) showJuce (menu, PopupMenu::Options(), std::move (answer));
 }
 
 void show (const kf::ui::Menu& menu, Component* beside, Answer answer)
 {
     if (beside == nullptr) { show (menu, std::move (answer)); return; }
+    if (shownDrawn (menu, { beside->getScreenBounds(), beside }, answer)) return;
     if (! shownOwn (menu, beside->getScreenBounds(), answer))
         showJuce (menu, PopupMenu::Options().withTargetComponent (beside), std::move (answer));
 }
@@ -823,6 +1035,7 @@ void show (const kf::ui::Menu& menu, const kf::ui::View* beside, Answer answer)
 
 void showAt (const kf::ui::Menu& menu, Rectangle<int> screenArea, Answer answer)
 {
+    if (shownDrawn (menu, { screenArea }, answer)) return;
     if (! shownOwn (menu, screenArea, answer))
         showJuce (menu, PopupMenu::Options().withTargetScreenArea (screenArea), std::move (answer));
 }
@@ -830,6 +1043,7 @@ void showAt (const kf::ui::Menu& menu, Rectangle<int> screenArea, Answer answer)
 void showAtPointer (const kf::ui::Menu& menu, Component* over, Answer answer)
 {
     if (over == nullptr) { show (menu, std::move (answer)); return; }
+    if (shownDrawn (menu, { std::nullopt, over }, answer)) return;
     if (! shownOwn (menu, std::nullopt, answer))
         showJuce (menu, PopupMenu::Options().withTargetComponent (over).withMousePosition(), std::move (answer));
 }
@@ -841,18 +1055,21 @@ void JuceView::showMenu (const kf::ui::Menu& menu, const kf::ui::MenuShape& shap
     Answer once = [safe = Component::SafePointer<JuceView> (this), answer = std::move (answer)] (int r) { if (safe != nullptr && answer) answer (r); };
     if (shape.atPointer)
     {
+        if (shownDrawn (menu, { std::nullopt, this }, once)) return;
         if (shownOwn (menu, std::nullopt, once)) return;
         auto at = PopupMenu::Options().withTargetComponent (this).withMousePosition();
         showJuce (menu, at, std::move (once));
         return;
     }
     // A list (a combo box's) as the Mac's pop-up button's; other menus beside the view.
+    if (shownDrawn (menu, { getScreenBounds(), this, &shape }, once)) return;
     if (shape.oneColumn ? shownOwnList (menu, getScreenBounds(), shape, once) : shownOwn (menu, getScreenBounds(), once)) return;
     showJuce (menu, listOptions (PopupMenu::Options().withTargetComponent (this), shape), std::move (once));
 }
 
 void showList (const kf::ui::Menu& menu, juce::Rectangle<int> screenArea, const kf::ui::MenuShape& shape, Answer answer)
 {
+    if (shownDrawn (menu, { screenArea, nullptr, &shape }, answer)) return;
     if (shownOwnList (menu, screenArea, shape, answer)) return;
     showJuce (menu, listOptions (PopupMenu::Options().withTargetScreenArea (screenArea), shape), std::move (answer));
 }

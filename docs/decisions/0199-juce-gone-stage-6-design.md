@@ -357,3 +357,8 @@ switch, as the window's and the audio files' do.
 - Layer 4's LV2 (15 December, from Build 882): a lilv world for each plug-in
   manager, its plug-ins keeping it, as JUCE's format has one each; the
   scan helper and a plug-in helper each their own.
+- Layer 5, menus on Windows and Linux (15 December): drawn by Kalibre
+  (`kf::ui::DrawnMenu`, docs/framework/drawn-menu.md), JUCE's
+  `PopupMenu`'s rules for place, size, lists, keys, pointer and going;
+  the default there, the Mac's own kept on the Mac. 8 tests against
+  JUCE's; pointer rules checked live on CI (the Mac's screen was locked).

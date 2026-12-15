@@ -245,6 +245,7 @@ namespace
 std::vector<Window*>& allWindows() { static std::vector<Window*> all; return all; }   // the message thread's
 Window::Gate& gate() { static Window::Gate g; return g; }
 std::function<void()>& inputWatch() { static std::function<void()> w; return w; }
+std::function<void (const Window::Pointer&)>& pointerWatch() { static std::function<void (const Window::Pointer&)> w; return w; }
 bool heldBack() { return gate().held && gate().held(); }
 void watched() { if (inputWatch()) inputWatch()(); }
 struct Taking { Window* window = nullptr; Window::Modal modal; };
@@ -288,6 +289,20 @@ void Window::attempted()
     if (top() != nullptr) if (auto told = top()->modal.attempted) told();
 }
 void Window::setInputWatch (std::function<void()> w) { inputWatch() = std::move (w); }
+void Window::setPointerWatch (std::function<void (const Pointer&)> w) { pointerWatch() = std::move (w); }
+
+void Window::tellPointer (Pointer::Kind kind, draw::Point p, Modifiers mods, const Wheel* w)
+{
+    if (! pointerWatch()) return;
+    const auto o = system != nullptr ? system->screenOrigin() : draw::Point {};
+    Pointer told;
+    told.kind = kind;
+    told.screen = { o.x + p.x, o.y + p.y };
+    told.mods = mods;
+    if (w != nullptr) told.wheel = *w;
+    const auto watch = pointerWatch();   // a copy: what it does may set another
+    watch (told);
+}
 
 Window* Window::holding (const View& v)
 {
@@ -663,6 +678,11 @@ void Window::mouseMove (draw::Point p, Modifiers mods, double time)
 {
     noteModifiers (mods);
     watched();
+    {
+        auto gone = alive;
+        tellPointer (Pointer::Kind::move, p, mods);
+        if (! *gone) return;
+    }
     buttons = mods.withOnlyButtons();
     if (held == nullptr && blocked()) { last = p; lastTime = time; return; }   // JUCE's: not to views blocked by what's modal
     pointerTo (p, mods, time, false);
@@ -687,11 +707,19 @@ void Window::mouseDown (draw::Point p, Modifiers mods, double time)
     watched();
     if (blocked())
     {
-        // JUCE's internalModalInputAttempt: the press goes to what's modal, not to the views.
+        // JUCE's internalModalInputAttempt: the press goes to what's modal, not to the views,
+        // then to what listens to every window.
         last = p;
         lastTime = time;
+        auto gone = alive;
         attempted();
+        if (*gone) tellPointer (Pointer::Kind::down, p, mods);
         return;
+    }
+    {
+        auto gone = alive;
+        tellPointer (Pointer::Kind::down, p, mods);
+        if (! *gone) return;
     }
     modalAttempt (p);
     pointerTo (p, mods, time, false);   // moved there first, as JUCE's setButtons
@@ -733,6 +761,11 @@ void Window::mouseDrag (draw::Point p, Modifiers mods, double time)
     watched();
     if (held == nullptr || ! buttons.isAnyButtonDown()) { mouseMove (p, mods, time); return; }
     if (p == last) return;   // JUCE tells a drag only when it moved
+    {
+        auto gone = alive;
+        tellPointer (Pointer::Kind::drag, p, mods);
+        if (! *gone) return;
+    }
     last = p;
     lastTime = time;
     ++events;
@@ -747,6 +780,11 @@ void Window::mouseDrag (draw::Point p, Modifiers mods, double time)
 void Window::mouseUp (draw::Point p, Modifiers mods, double time)
 {
     noteModifiers (mods.withoutButtons());   // the button let go
+    {
+        auto gone = alive;
+        tellPointer (Pointer::Kind::up, p, mods.withoutButtons());
+        if (! *gone) return;
+    }
     if (held == nullptr && blocked()) { buttons = {}; last = p; lastTime = time; return; }   // pressed while held back
     if (held == nullptr) pointerTo (p, mods, time, false);
     last = p;
@@ -780,7 +818,18 @@ void Window::wheel (draw::Point p, const Wheel& w, Modifiers mods, double time)
 {
     noteModifiers (mods);
     watched();
-    if (blocked()) { attempted(); return; }
+    if (blocked())
+    {
+        auto gone = alive;
+        if (heldBack() || top() == nullptr || ! top()->modal.asMenu) attempted();
+        if (*gone) tellPointer (Pointer::Kind::wheel, p, mods, &w);
+        return;
+    }
+    {
+        auto gone = alive;
+        tellPointer (Pointer::Kind::wheel, p, mods, &w);
+        if (! *gone) return;
+    }
     // JUCE's handleWheel: the pointer moved there first; an inertial spin keeps
     // going to the view the fingers left.
     if (wheelTarget == nullptr || ! w.inertial)

@@ -294,14 +294,18 @@ void showAtPointer (const kf::ui::Menu&, juce::Component* over, Answer = {}); //
 // A list's menu (a combo box's), at its place on the screen: JUCE's, as wide as it, the
 // chosen one shown, on every system; the Mac's own menu doesn't yet match a list (0199).
 void showList (const kf::ui::Menu&, juce::Rectangle<int> screenArea, const kf::ui::MenuShape&, Answer = {});
-bool ownMenus();   // the Mac's own: by default; KALIBRE_JUCE_MENUS=on (or KALIBRE_OWN_MENUS=off) for JUCE's
+// Kalibre's own menus, by default (JUCE's with KALIBRE_JUCE_MENUS=on, or KALIBRE_OWN_MENUS=off):
+// on the Mac its own, on Windows and Linux drawn by Kalibre (kf::ui::DrawnMenu, 0199 layer 5),
+// and on the Mac drawn too with KALIBRE_DRAWN_MENUS=on (the tests).
+bool ownMenus();
+bool drawnMenus();
 // The test program: the Mac's own menus held open, not put on the screen (an NSMenu
 // holds the program until a person answers it). The one held is answered 0 when
 // another opens or it's let go of, as JUCE's open menu is.
 void holdMenusForTests (bool);
 const kf::ui::Menu* heldMenu();     // the one held open now, if one is
 void chooseInHeldMenu (int id);     // its item chosen: the action, then the answer
-bool menuOpen();                    // JUCE's on the screen, or one of the Mac's own held
+bool menuOpen();                    // JUCE's on the screen, Kalibre's drawn one, or one of Kalibre's own held
 void dismissMenus();                // every menu open let go of, answering 0
 
 // Questions (0197, layer 3): Kalibre's own, asked inside the main window
@@ -359,7 +363,7 @@ int openMacMenuHighlighted();        // tests: the item under the keys, or -1
 // if the menus are dismissed first, `pick` is dropped, not kept for the next one.
 void answerMacMenuWhenOpen (std::function<int()> pick);
 void dismissMacMenus();   // the open one let go, and a list asked for (and a test's answer waiting) not opened
-bool macMenusOn();        // the Mac's own menus are Kalibre's (by default; not with KALIBRE_JUCE_MENUS=on)
+bool macMenusOn();        // the Mac's own menus are Kalibre's (by default; not with KALIBRE_JUCE_MENUS=on, nor KALIBRE_DRAWN_MENUS=on)
 // Tests: after ms, chooses the open Mac menu's item at index (-1 lets go of it).
 void chooseInMacMenu (int index, int ms);
 // Tests and KalibreBench: as soon as a Mac menu is open on screen, `opened` is

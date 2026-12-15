@@ -337,6 +337,83 @@ void Look::drawTip (draw::Canvas& c, const String& t, draw::Rect area)
     }
 }
 
+// A drawn menu's plain look (0199 layer 5): LookAndFeel_V4's sums, its font 17
+// high and black on white; the app's look draws Kalibre's.
+draw::Point Look::menuItemSize (const String& measured, bool separator, int standardHeight)
+{
+    if (separator) return { 50.0f, (float) (standardHeight > 0 ? standardHeight / 10 : 10) };
+    float fontHeight = 17.0f;
+    if (standardHeight > 0 && fontHeight > (float) standardHeight / 1.3f) fontHeight = (float) standardHeight / 1.3f;
+    const int h = standardHeight > 0 ? standardHeight : (int) std::lround (fontHeight * 1.3f);
+    const auto w = draw::measurer().layOut (measured, draw::Font { fontHeight }).width;
+    return { (float) ((int) std::lround (w) + h * 2), (float) h };
+}
+
+draw::Point Look::menuHeaderSize (const String& t)
+{
+    const auto s = menuItemSize (t, false, 0);
+    const int w = (int) s.x, h = (int) s.y;
+    return { (float) (w + w / 4), (float) (h + h / 2) };
+}
+
+void Look::drawMenuBackground (draw::Canvas& c, float w, float h)
+{
+    c.setColour (draw::Colour (0xffffffffu));
+    c.fillAll();
+    c.setColour (draw::Colour (0x99000000u));
+    c.drawRect ({ 0, 0, w, h }, 1.0f);
+}
+
+void Look::drawMenuItem (draw::Canvas& c, draw::Rect a, const Menu::Item& item, bool highlighted, bool hasSubMenu)
+{
+    if (item.isSeparator())
+    {
+        c.setColour (draw::Colour (0x4d000000u));
+        c.fillRect ({ a.x + 5.0f, a.y + std::round (a.h * 0.5f - 0.5f), a.w - 10.0f, 1.0f });
+        return;
+    }
+    const draw::Rect r { a.x + 1.0f, a.y + 1.0f, a.w - 2.0f, a.h - 2.0f };
+    if (highlighted && item.enabled)
+    {
+        c.setColour (draw::Colour (0x991111aau));
+        c.fillRect (r);
+        c.setColour (draw::Colour (0xffffffffu));
+    }
+    else
+        c.setColour (draw::Colour (item.coloured ? item.colour : 0xff000000u).withMultipliedAlpha (item.enabled ? 1.0f : 0.5f));
+    const float font = std::min (17.0f, r.h / 1.3f);
+    c.setFont (draw::Font { font });
+    const float left = r.x + std::min (5.0f, a.w / 20.0f) + font;
+    if (item.ticked) c.fillEllipse ({ r.x + 5.0f + font * 0.3f, r.y + r.h * 0.5f - font * 0.2f, font * 0.4f, font * 0.4f });
+    const float right = r.right() - 5.0f - (hasSubMenu ? 10.0f : 0.0f) - 3.0f;
+    if (hasSubMenu) c.drawText (">", { right, r.y, 10.0f, r.h }, draw::Justify::centred, false);
+    c.drawFittedText (item.text, { left, r.y, right - left, r.h }, draw::Justify::centredLeft, 1, 0.0f);
+    if (item.keys.isNotEmpty())
+    {
+        c.setFont (draw::Font { font * 0.75f });
+        c.drawText (item.keys, { left, r.y, right - left, r.h }, draw::Justify::centredRight, true);
+    }
+}
+
+void Look::drawMenuHeader (draw::Canvas& c, draw::Rect a, const String& t)
+{
+    c.setColour (draw::Colour (0xff000000u));
+    c.setFont (draw::Font { 17.0f, true });
+    c.drawFittedText (t, { a.x + 12.0f, a.y, a.w - 16.0f, (float) (int) (a.h * 0.8f) }, draw::Justify::bottomLeft, 1, 0.0f);
+}
+
+void Look::drawMenuScrollArrow (draw::Canvas& c, draw::Rect a, bool up)
+{
+    const float h = a.h, hw = a.x + a.w * 0.5f, arrowW = h * 0.3f, y1 = a.y + h * (up ? 0.6f : 0.3f), y2 = a.y + h * (up ? 0.3f : 0.6f);
+    draw::Path p;
+    p.moveTo (hw - arrowW, y1);
+    p.lineTo (hw + arrowW, y1);
+    p.lineTo (hw, y2);
+    p.close();
+    c.setColour (draw::Colour (0x80000000u));
+    c.fillPath (p);
+}
+
 int Look::sliderThumbRadius (const Slider& s)
 {
     return std::min ({ 7, s.getHeight() / 2, s.getWidth() / 2 }) + 2;   // JUCE's LookAndFeel_V2's

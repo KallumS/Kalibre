@@ -32,6 +32,9 @@ public:
         // A small window with no frame or title, a shadow, over the others, taking the keys
         // (JUCE's windowIsTemporary with a drop shadow: the toolbox). See Window::setPopup.
         bool popup = false;
+        // A pop-up that never takes the keys, nor the app's focus when clicked (a menu's
+        // window, JUCE's windowIgnoresKeyPresses): the keys stay with the window they're in.
+        bool takesKeys = true;
     };
     MacWindow (View& content, Options);
     ~MacWindow() override;

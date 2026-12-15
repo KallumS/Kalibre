@@ -703,6 +703,113 @@ void LookAndFeel::drawPopupMenuBackgroundWithOptions (Graphics& g, int w, int h,
 
 Font LookAndFeel::getMenuBarFont (MenuBarComponent&, int, const juce::String&) { return font(); }
 
+// Kalibre's drawn menu (0199 layer 5), as JUCE's PopupMenu asked this look:
+// the sizes from JUCE's own sums with the same font, the drawing
+// LookAndFeel_V4's, through Kalibre's own canvas.
+kf::draw::Point LookAndFeel::menuItemSize (const kf::String& measured, bool separator, int standardHeight)
+{
+    int w = 80, h = 16;
+    getIdealPopupMenuItemSizeWithOptions (toJuce (measured), separator, standardHeight, w, h, PopupMenu::Options());
+    return { (float) w, (float) h };
+}
+
+kf::draw::Point LookAndFeel::menuHeaderSize (const kf::String& t)
+{
+    int w = 80, h = 16;
+    getIdealPopupMenuSectionHeaderSizeWithOptions (toJuce (t), -1, w, h, PopupMenu::Options());
+    return { (float) w, (float) h };
+}
+
+int LookAndFeel::menuBorder() { return getPopupMenuBorderSizeWithOptions (PopupMenu::Options()); }
+int LookAndFeel::menuColumnGap() { return getPopupMenuColumnSeparatorWidthWithOptions (PopupMenu::Options()); }
+
+void LookAndFeel::drawMenuBackground (kf::draw::Canvas& c, float w, float h)
+{
+    Pen g (c);
+    g.fillAll (raised);
+    g.setColour (rule);
+    g.drawRect (juce::Rectangle<int> (0, 0, (int) w, (int) h), 1);
+}
+
+void LookAndFeel::drawMenuItem (kf::draw::Canvas& c, kf::draw::Rect a, const kf::ui::Menu::Item& item, bool highlighted, bool hasSubMenu)
+{
+    Pen g (c);
+    const juce::Rectangle<int> area ((int) a.x, (int) a.y, (int) a.w, (int) a.h);
+    if (item.isSeparator())
+    {
+        auto r = area.reduced (5, 0);
+        r.removeFromTop (roundToInt (((float) r.getHeight() * 0.5f) - 0.5f));
+        g.setColour (text.withAlpha (0.3f));
+        g.fillRect (r.removeFromTop (1));
+        return;
+    }
+    const auto textColour = item.coloured ? Colour (item.colour) : text;
+    auto r = area.reduced (1);
+    if (highlighted && item.enabled)
+    {
+        g.setColour (rule);
+        g.fillRect (r);
+        g.setColour (text);
+    }
+    else
+        g.setColour (textColour.withMultipliedAlpha (item.enabled ? 1.0f : 0.5f));
+    r.reduce (jmin (5, area.getWidth() / 20), 0);
+    auto f = getPopupMenuFont();
+    const auto maxFontHeight = (float) r.getHeight() / 1.3f;
+    if (f.getHeight() > maxFontHeight) f.setHeight (maxFontHeight);
+    g.setFont (f);
+    const auto iconArea = r.removeFromLeft (roundToInt (maxFontHeight)).toFloat();
+    if (item.ticked)
+    {
+        auto tick = getTickShape (1.0f);
+        tick.applyTransform (tick.getTransformToScaleToFit (iconArea.reduced (iconArea.getWidth() / 5, 0), true));
+        g.fillPath (tick);
+    }
+    if (hasSubMenu)
+    {
+        const auto arrowH = 0.6f * getPopupMenuFont().getAscent();
+        const auto x = (float) r.removeFromRight ((int) arrowH).getX();
+        const auto halfH = (float) r.getCentreY();
+        juce::Path path;
+        path.startNewSubPath (x, halfH - arrowH * 0.5f);
+        path.lineTo (x + arrowH * 0.6f, halfH);
+        path.lineTo (x, halfH + arrowH * 0.5f);
+        g.strokePath (path, PathStrokeType (2.0f));
+    }
+    r.removeFromRight (3);
+    g.drawFittedText (toJuce (item.text), r, Justification::centredLeft, 1);
+    if (item.keys.isNotEmpty())
+    {
+        // (JUCE squeezes the keys' words to 95% wide; Kalibre's canvas writes them as they are.)
+        auto f2 = f;
+        f2.setHeight (f2.getHeight() * 0.75f);
+        g.setFont (f2);
+        g.drawText (toJuce (item.keys), r, Justification::centredRight, true);
+    }
+}
+
+void LookAndFeel::drawMenuHeader (kf::draw::Canvas& c, kf::draw::Rect a, const kf::String& t)
+{
+    Pen g (c);
+    g.setFont (getPopupMenuFont().boldened());
+    g.setColour (textOnRaised);
+    g.drawFittedText (toJuce (t), (int) a.x + 12, (int) a.y, (int) a.w - 16, (int) (a.h * 0.8f), Justification::bottomLeft, 1);
+}
+
+void LookAndFeel::drawMenuScrollArrow (kf::draw::Canvas& c, kf::draw::Rect a, bool up)
+{
+    Pen g (c);
+    // (JUCE fades the band to nothing toward the edge; here it's the menu's colour, see-through.)
+    g.setColour (raised.withAlpha (0.8f));
+    g.fillRect (a.x + 1.0f, a.y + 1.0f, a.w - 2.0f, a.h - 2.0f);
+    const auto hw = a.x + a.w * 0.5f, arrowW = a.h * 0.3f;
+    const auto y1 = a.y + a.h * (up ? 0.6f : 0.3f), y2 = a.y + a.h * (up ? 0.3f : 0.6f);
+    juce::Path p;
+    p.addTriangle (hw - arrowW, y1, hw + arrowW, y1, hw, y2);
+    g.setColour (text.withAlpha (0.5f));
+    g.fillPath (p);
+}
+
 void LookAndFeel::drawMenuBarBackground (Graphics& g, int w, int h, bool, MenuBarComponent&)
 {
     g.fillAll (ground);

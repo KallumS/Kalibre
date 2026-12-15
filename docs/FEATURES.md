@@ -128,7 +128,7 @@ Every feature asked for, then the list of basic DAW features
 | Warping: granular, spectral, repitch | Yes | All three, from the file's tempo or warp markers, tested (0022). Markers are added at the cursor (right-click > Warp) and dragged along the clip |
 | Offline effects on clips | Yes | Right-click a clip > Offline Effects (0026): add plug-ins, Edit Their Settings (their windows in the Devices tab, 0039), Render |
 | Piano roll mouse rules | Yes | Exactly as asked, tested (0009), with the Select tool (0092); choosing notes as everywhere else since 16 November (0053); a new note is as long as the last one added, clicked or stretched |
-| Menus in the title bar | Yes | The Mac's menu bar (0027) |
+| Menus in the title bar | Yes | The Mac's menu bar (0027); every menu the Mac's own there, and on Windows and Linux drawn by Kalibre itself as JUCE's were (0199 layer 5) |
 | Apple's guidelines and the house colours | Yes | docs/apple-hig-review.md, docs/COLOUR.md; contrast tested |
 | Ideas from the orchestral DAW | Yes | Asked for on 9 December from an orchestral DAW (docs/research/ORCHESTRAL-DAW.md); each below |
 | Double at the octave, remove duplicate notes | Yes | Edit menu; one undo step each; tested (0157) |
