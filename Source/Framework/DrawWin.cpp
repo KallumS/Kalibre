@@ -111,8 +111,8 @@ Metrics metricsOf (Font f)
     {
         UINT32 index = 0;
         BOOL exists = FALSE;
-        const auto family = f.face.isEmpty() ? std::wstring (sansSerif) : wide (f.face.toStdString());
-        fonts->FindFamilyName (family.c_str(), &index, &exists);
+        const auto familyName = f.face.isEmpty() ? std::wstring (sansSerif) : wide (f.face.toStdString());
+        fonts->FindFamilyName (familyName.c_str(), &index, &exists);
         ComPtr<IDWriteFontFamily> family;
         ComPtr<IDWriteFont> font;
         if (exists && SUCCEEDED (fonts->GetFontFamily (index, &family))
