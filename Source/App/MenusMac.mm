@@ -121,8 +121,11 @@ NSMenu* build (const kf::ui::Menu& menu, KalibreMenuTarget* target, std::vector<
 }
 } // namespace
 
-// The menu open now, for tests to choose in (chooseInMacMenu).
+// The menu open now, for tests to choose in (chooseInMacMenu), and its items by tag.
 static __weak NSMenu* openMenu = nil;
+static std::vector<const kf::ui::Menu::Item*> openItems;
+// Counted up when Kalibre's menus are dismissed: a list asked for before then doesn't open.
+static int dismissals = 0;
 
 void showMacMenu (const kf::ui::Menu& menu, std::optional<juce::Rectangle<int>> screenArea, Answer answer)
 {
@@ -142,13 +145,75 @@ void showMacMenu (const kf::ui::Menu& menu, std::optional<juce::Rectangle<int>> 
             at = NSMakePoint (screenArea->getX(), top - screenArea->getBottom());
         }
         openMenu = m;
+        openItems = items;
         [m popUpMenuPositioningItem: nil atLocation: at inView: nil];
         openMenu = nil;
+        openItems.clear();
         const auto* chosen = target.chosen >= 0 && target.chosen < (NSInteger) items.size() ? items[(size_t) target.chosen] : nullptr;
         // As JUCE's: the item's action, then the answer, each after the menu has gone.
         if (chosen != nullptr && chosen->action) juce::MessageManager::callAsync (chosen->action);
         if (answer) juce::MessageManager::callAsync ([answer, id = chosen != nullptr ? chosen->id : 0] { answer (id); });
     });
+}
+
+// A combo box's list, as the Mac's own pop-up button shows its menu (0199 layer 5):
+// at least as wide as the box, its chosen item over the box, or its first item
+// there when nothing's chosen (as an NSPopUpButton with nothing selected puts it,
+// measured on macOS 26: not below the box). The keys move through it, as the Mac's.
+void showMacList (const kf::ui::Menu& menu, juce::Rectangle<int> box, const kf::ui::MenuShape& shape, Answer answer)
+{
+    auto held = std::make_shared<kf::ui::Menu> (menu);
+    juce::MessageManager::callAsync ([held, box, shape, answer = std::move (answer), asked = dismissals]
+    {
+        if (asked != dismissals) { if (answer) answer (0); return; }   // dismissed before it opened
+        KalibreMenuTarget* target = [[KalibreMenuTarget alloc] init];
+        target.chosen = -1;
+        std::vector<const kf::ui::Menu::Item*> items;
+        NSMenu* m = build (*held, target, items);
+        m.minimumWidth = (CGFloat) shape.minimumWidth;
+        NSMenuItem* chosenItem = nil;
+        for (NSMenuItem* i in m.itemArray)
+            if (i.action != nil && i.tag >= 0 && i.tag < (NSInteger) items.size() && shape.chosen != 0 && items[(size_t) i.tag]->id == shape.chosen)
+            {
+                chosenItem = i;
+                break;
+            }
+        // The box's top left: the chosen item put there, or with none, the first item
+        // (the Mac's way for nil). Where the list can't fit above, the Mac moves it
+        // down onto the screen, as it does a pop-up button's.
+        const CGFloat top = NSMaxY ([[[NSScreen screens] firstObject] frame]);
+        const NSPoint at = NSMakePoint (box.getX(), top - box.getY());
+        openMenu = m;
+        openItems = items;
+        [m popUpMenuPositioningItem: chosenItem atLocation: at inView: nil];
+        openMenu = nil;
+        openItems.clear();
+        const auto* chosen = target.chosen >= 0 && target.chosen < (NSInteger) items.size() ? items[(size_t) target.chosen] : nullptr;
+        if (chosen != nullptr && chosen->action) juce::MessageManager::callAsync (chosen->action);
+        if (answer) juce::MessageManager::callAsync ([answer, id = chosen != nullptr ? chosen->id : 0] { answer (id); });
+    });
+}
+
+kf::draw::Rect openMacMenuFrame()
+{
+    NSMenu* m = openMenu;
+    if (m == nil) return {};
+    // The open menu's window, in JUCE's points (origin at the main screen's top left).
+    for (NSWindow* w in [NSApp windows])
+        if ([w isVisible] && [w.className containsString: @"Menu"])
+        {
+            const CGFloat top = NSMaxY ([[[NSScreen screens] firstObject] frame]);
+            const NSRect f = w.frame;
+            return { (float) f.origin.x, (float) (top - NSMaxY (f)), (float) f.size.width, (float) f.size.height };
+        }
+    return { 0, 0, (float) m.size.width, (float) m.size.height };
+}
+
+int openMacMenuHighlighted()
+{
+    NSMenu* m = openMenu;
+    if (m == nil || m.highlightedItem == nil) return -1;
+    return (int) [m indexOfItem: m.highlightedItem];
 }
 
 // What an NSMenu holds, written as kf::ui::Menu::describe writes a menu.
@@ -205,6 +270,40 @@ void chooseInMacMenu (int index, int ms)
         NSMenu* m = openMenu;
         if (m == nil) return;
         if (index >= 0 && index < m.numberOfItems) [m performActionForItemAtIndex: index];
+        [m cancelTracking];
+    }];
+    [[NSRunLoop mainRunLoop] addTimer: t forMode: NSRunLoopCommonModes];
+}
+
+void dismissMacMenus()
+{
+    ++dismissals;
+    if (NSMenu* m = openMenu) [m cancelTracking];
+}
+
+void answerMacMenuWhenOpen (std::function<int()> pick)
+{
+    // Waits until a menu opens, unless the menus are dismissed first: then no list
+    // is coming for it, and it mustn't answer the next one.
+    auto told = std::make_shared<std::function<int()>> (std::move (pick));
+    const int asked = dismissals;
+    NSTimer* t = [NSTimer timerWithTimeInterval: 0.001 repeats: YES block: ^(NSTimer* timer)
+    {
+        if (asked != dismissals) { [timer invalidate]; return; }
+        NSMenu* m = openMenu;
+        if (m == nil) return;
+        [timer invalidate];
+        const int id = *told ? (*told)() : 0;
+        if (id != 0)
+            for (NSInteger i = 0; i < m.numberOfItems; ++i)
+            {
+                NSMenuItem* item = [m itemAtIndex: i];
+                if (item.action != nil && item.tag >= 0 && item.tag < (NSInteger) openItems.size() && openItems[(size_t) item.tag]->id == id)
+                {
+                    [m performActionForItemAtIndex: i];
+                    break;
+                }
+            }
         [m cancelTracking];
     }];
     [[NSRunLoop mainRunLoop] addTimer: t forMode: NSRunLoopCommonModes];

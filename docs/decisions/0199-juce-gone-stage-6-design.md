@@ -132,7 +132,7 @@ switch, as the window's and the audio files' do.
   no JUCE (`OwnFilePanelsMac.mm`), set as JUCE's FileChooser set them,
   Kalibre's windows waiting meanwhile; `KALIBRE_JUCE_FILE_PANELS=on` for
   JUCE's. Windows' and Linux's are still JUCE's FileChooser.
-- An open row, found by the combo box's parity test once the Mac's menus
+- An open row (closed 15 December: the Mac's own pop-up list, below), found by the combo box's parity test once the Mac's menus
   were the default: a combo box's list as the Mac's own menu isn't yet as
   JUCE's (as wide as the box, the chosen one under the pointer, the keys),
   so lists stay JUCE's on every system (`uikf::showList`). The Mac's own
@@ -350,3 +350,10 @@ switch, as the window's and the audio files' do.
   be Kalibre's own (layer 3's last): the JUCE editor around a plug-in's
   window (`kal::PluginViewEditor`). Build 880's Windows and Linux failures
   fixed; the layer's CI run checks them.
+- Layer 5, a combo box's list (15 December): on the Mac the Mac's own
+  menu, placed as `NSPopUpButton`'s, closing the open row above; JUCE's
+  list on Windows and Linux and with `KALIBRE_JUCE_MENUS=on`. Two tests
+  changed with the musician's OK (docs/framework/ui.md).
+- Layer 4's LV2 (15 December, from Build 882): a lilv world for each plug-in
+  manager, its plug-ins keeping it, as JUCE's format has one each; the
+  scan helper and a plug-in helper each their own.

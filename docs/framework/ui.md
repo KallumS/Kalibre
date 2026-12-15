@@ -691,7 +691,7 @@ they moved.
 | A file panel asks the system for what JUCE's `FileChooser` was asked (open, several, a folder, save and its overwrite warning), and a cancel reads as before | app test "ui (0197, layer 3): a file panel of Kalibre's own asks the system for what JUCE's FileChooser was asked..." | `FileChooser`'s flags | the same flags; an empty file when cancelled |
 | A file panel opens on the Mac near the top of the screen, above plug-ins' windows | by hand (a panel can't be driven by a test) | `FilePanelsMac.mm` | the same: still the system's own panel |
 | The Mac's panel, made by Kalibre, is set as JUCE's set it (title, message, kinds of file, files or folders, several, aliases, new folders, where it starts, the name, the level), greys other kinds, and Kalibre's windows wait while it's open (0199 layer 5) | app test "stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's own…" | `juce_FileChooser_mac.mm` | the same settings, read back from the panel; by hand in the UAT |
-| A combo box's list stays JUCE's list, as wide as the box, the chosen one shown, in JUCE's windows and Kalibre's own; the Mac's own menu doesn't yet match a list (0199 layer 2) | app tests "ui (0197, layer 4): Kalibre's own combo box…", "stage 6 (0199, layer 2): a combo box's list…" | JUCE's `ComboBox` | the same |
+| A combo box's list: on the Mac the Mac's own, placed as an `NSPopUpButton`'s (over the box, the chosen item or the first where the box is, at least as wide), the keys the Mac's; JUCE's list, as wide as the box, on Windows and Linux and with `KALIBRE_JUCE_MENUS=on` (0199 layer 5) | app tests "ui (0197, layer 4): Kalibre's own combo box…" (the list's place and width read on the screen; failed with it below the box), "stage 6 (0199, layer 2): a combo box's list…" | JUCE's `ComboBox` | the same, the Mac's list as the Mac's |
 | The Mac's menu bar (`KALIBRE_OWN_MENUS=on`): Kalibre's menus, made again as each opens, keys written beside them, the items doing what they say, the app menu's Hide and Quit | app test "ui (0197, layer 3): the Mac's own menu bar holds Kalibre's menus..." | JUCE's (no keys written) | passes; keys written |
 | A menu opens quickly | `ui.menu` | 10.6 ms | 8.2 ms (Kalibre's menu, shown by JUCE's) |
 | A question opens quickly | `ui.question` | 13.6 ms | 12.7 ms (Kalibre's question, asked as JUCE's) |
@@ -809,6 +809,18 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   setting (`minimisable`) that Windows' window hasn't: Windows' build
   broke; and the Linux pop-up's `takeKeys` was hidden by `show`'s argument
   of the same name (now `focusPopup`): Linux's build broke.
+- 15 December 2026: on the Mac a combo box's list is the Mac's own menu
+  (`uikf::showMacList`, `MenusMac.mm`), placed as a real `NSPopUpButton`
+  places its menu (measured beside one: with nothing chosen it still puts
+  its first item over the box, not the list below it). A test's wait for a
+  menu that was let go of before it opened no longer answers the next one
+  (`answerMacMenuWhenOpen` drops itself on `dismissMacMenus`). Two tests
+  changed with the musician's OK: "a combo box's list…" now asks for the
+  Mac's own (JUCE's with `KALIBRE_JUCE_MENUS=on`), and the combo box's
+  test reads its box after Return once JUCE's list is up, before JUCE's
+  shuts itself (the tests' app isn't in front). Not yet: the list's left
+  edge is the box's, where a pop-up button's is 12 points left, to line up
+  its words (AppKit's inset isn't told).
 - 14 December 2026, from CI: on Linux a pop-up (the toolbox) closed before
   the X server had it on screen asked for the keys anyway, was refused
   (BadMatch) and Xlib ended the program. It now takes them only while

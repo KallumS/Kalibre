@@ -351,6 +351,15 @@ void frontMacPanel();
 #if JUCE_MAC
 std::vector<kf::String> describeMacMenu (const kf::ui::Menu&);   // the NSMenu made for it, as Menu::describe writes it (tests)
 void showMacMenu (const kf::ui::Menu&, std::optional<juce::Rectangle<int>> screenArea, Answer);
+// A combo box's list, as the Mac's pop-up button's (0199 layer 5): `box` on the screen, in JUCE's points.
+void showMacList (const kf::ui::Menu&, juce::Rectangle<int> box, const kf::ui::MenuShape&, Answer);
+kf::draw::Rect openMacMenuFrame();   // tests: the open menu's place on the screen, in JUCE's points
+int openMacMenuHighlighted();        // tests: the item under the keys, or -1
+// Tests: as soon as a Mac menu is open, `pick` says which item's id to choose (0: none), and it's let go;
+// if the menus are dismissed first, `pick` is dropped, not kept for the next one.
+void answerMacMenuWhenOpen (std::function<int()> pick);
+void dismissMacMenus();   // the open one let go, and a list asked for (and a test's answer waiting) not opened
+bool macMenusOn();        // the Mac's own menus are Kalibre's (by default; not with KALIBRE_JUCE_MENUS=on)
 // Tests: after ms, chooses the open Mac menu's item at index (-1 lets go of it).
 void chooseInMacMenu (int index, int ms);
 // Tests and KalibreBench: as soon as a Mac menu is open on screen, `opened` is

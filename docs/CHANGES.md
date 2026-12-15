@@ -9,6 +9,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 15 December 2026
+
+- On the Mac a choice box's list is the Mac's own menu, as a pop-up button's: over the box with the chosen item (or the first) where the box is, at least as wide, the keys the Mac's; `KALIBRE_JUCE_MENUS=on` brings JUCE's list back (stage 6, 0199 layer 5)
+- Each plug-in manager has LV2 plug-ins of its own, as JUCE's: a bundle loaded once is no longer listed by a later scan that wouldn't find it, and `LV2_PATH` is read again each time (0199 layer 4)
+- Windows builds again: Kalibre's own font measuring named two things the same (0199 layer 6)
+
 ## 14 December 2026
 
 - On Linux, LV2 plug-ins are found and described by Kalibre's own scan, every field as JUCE's; `KALIBRE_JUCE_SCAN=on` brings JUCE's back (0199 layer 4)

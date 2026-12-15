@@ -1360,8 +1360,66 @@ struct ComboRig
             MessageManager::getInstance()->runDispatchLoopUntil (2);
         if (! shown) settle();
     }
+    // Kalibre's list as the Mac's own pop-up button's (0199 layer 5): answered as the
+    // keys would (Down from the chosen item, past what can't be chosen, round at the
+    // end; Return or Escape), its width and place read while it's open.
+    void chooseFromMacList (StringArray& log, int downs, bool escape)
+    {
+       #if JUCE_MAC
+        auto& comp = ownComp();
+        std::vector<int> ids;
+        std::function<void (const kf::ui::Menu&)> walk = [&] (const kf::ui::Menu& menu)
+        {
+            for (auto& item : menu.items())
+                if (! item.isSeparator() && ! item.isHeader() && item.enabled && item.sub == nullptr) ids.push_back (item.id);
+        };
+        walk (own.popupMenu());
+        bool opened = false, wide = false;
+        auto box = comp.getScreenBounds();
+        kf::draw::Rect frame;
+        uikf::answerMacMenuWhenOpen ([&]
+        {
+            opened = true;
+            frame = uikf::openMacMenuFrame();
+            wide = frame.w >= (float) comp.getWidth();
+            // Written while it's open, before it's answered, as JUCE's side writes it.
+            log.add ("a menu " + String (wide ? "as wide" : "narrower"));
+            if (escape || ids.empty()) return 0;
+            const auto at = std::find (ids.begin(), ids.end(), own.getSelectedId());
+            const int from = at == ids.end() ? -1 : (int) (at - ids.begin());
+            if (downs == 0) return at == ids.end() ? 0 : *at;
+            return ids[(size_t) ((from + downs) % (int) ids.size())];
+        });
+        // Put on the screen for this click (the test program holds Kalibre's menus
+        // otherwise, TestAppMain.cpp): answered above as soon as it's open.
+        uikf::holdMenusForTests (false);
+        const auto m = ModifierKeys (ModifierKeys::leftButtonModifier);
+        const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 10.0f, 8.0f }, m, MouseInputSource::defaultPressure,
+                            0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, Time (3000000), { 10.0f, 8.0f }, Time (3000000), 1, false);
+        comp.mouseDown (e);
+        comp.mouseUp (e);
+        const auto until = Time::getMillisecondCounter() + 3000;
+        while (comp.isEnabled() && ! opened && Time::getMillisecondCounter() < until)
+            MessageManager::getInstance()->runDispatchLoopUntil (2);
+        if (! opened) uikf::dismissMacMenus();
+        uikf::holdMenusForTests (true);
+        if (! opened) { log.add ("no menu"); return; }
+        // NSPopUpButton's place: the list over the box (its chosen item there, or with
+        // nothing chosen its first), moved down where it can't fit above.
+        macListPlaces.push_back (frame.y <= (float) box.getY() + 1.0f && frame.y + frame.h >= (float) box.getY());
+        settle();
+        log.add ("menu gone");
+        log.add (comp.hasKeyboardFocus (true) ? "has the keys" : "hasn't the keys");
+       #else
+        (void) log; (void) downs; (void) escape;
+       #endif
+    }
+    std::vector<bool> macListPlaces;
     void chooseFromMenu (Component& comp, StringArray& log, int downs, bool escape)
     {
+       #if JUCE_MAC
+        if (&comp == &ownComp() && uikf::macMenusOn()) { chooseFromMacList (log, downs, escape); return; }
+       #endif
         const auto m = ModifierKeys (ModifierKeys::leftButtonModifier);
         const MouseEvent e (Desktop::getInstance().getMainMouseSource(), { 10.0f, 8.0f }, m, MouseInputSource::defaultPressure,
                             0.0f, 0.0f, 0.0f, 0.0f, &comp, &comp, Time (3000000), { 10.0f, 8.0f }, Time (3000000), 1, false);
@@ -1494,8 +1552,18 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
         r.juce.juce::Component::setEnabled (false); r.own.setEnabled (false);
         r.choose (1, false);   // greyed: no menu
         r.juce.juce::Component::setEnabled (true); r.own.setEnabled (true);
-        // Return shows the menu too.
-        r.key (KeyPress (KeyPress::returnKey));
+        // Return shows the menu too. Read once JUCE's is on the screen, before its first look
+        // round (50 ms on) shuts it because the tests' app isn't in front (waitForMenu): in the
+        // app, in front, it stays open, as Kalibre's does (changed with the musician's OK,
+        // 15 December, when lists became the Mac's own).
+        {
+            const KeyPress ret (KeyPress::returnKey);
+            const bool j = static_cast<Component&> (r.juce).keyPressed (ret);
+            const bool o = r.ownComp().keyPressed (ret);
+            r.juceSaid.add (ret.getTextDescription() + (j ? " used" : " not used"));
+            r.ownSaid.add (ret.getTextDescription() + (o ? " used" : " not used"));
+            r.waitForMenu (true);
+        }
         r.juceSaid.add (r.juce.isPopupActive() ? "open" : "shut");
         r.ownSaid.add (r.own.isPopupActive() ? "open" : "shut");
         r.juce.hidePopup(); r.own.hidePopup();
@@ -1505,6 +1573,8 @@ TEST ("ui (0197, layer 4): Kalibre's own combo box is clicked, chosen from, keye
         r.state();
         r.choose (0, true);
         CHECK_EQ (r.ownSaid.joinIntoString (" | "), r.juceSaid.joinIntoString (" | "));
+        // The Mac's own list, where it's shown: over the box, as a pop-up button's (0199 layer 5).
+        for (bool overTheBox : r.macListPlaces) CHECK (overTheBox);
         if (r.ownSaid != r.juceSaid)
             for (int i = 0; i < jmax (r.ownSaid.size(), r.juceSaid.size()); ++i)
                 if (r.ownSaid[i] != r.juceSaid[i])

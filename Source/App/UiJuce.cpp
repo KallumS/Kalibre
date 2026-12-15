@@ -686,6 +686,8 @@ bool ownMenus()
    #endif
 }
 
+bool macMenusOn() { return ownMenus(); }
+
 namespace
 {
 struct Held { std::shared_ptr<kf::ui::Menu> menu; Answer answer; };
@@ -727,11 +729,15 @@ void dismissMenus()
 {
     answerHeld (0);
     PopupMenu::dismissAllActiveMenus();
+   #if JUCE_MAC
+    dismissMacMenus();
+   #endif
 }
 
 #if JUCE_MAC
 // MenusMac.mm: the Mac's own menu, at a place on the screen (in JUCE's points), or at the pointer.
 void showMacMenu (const kf::ui::Menu&, std::optional<Rectangle<int>> screenArea, Answer);
+void showMacList (const kf::ui::Menu&, Rectangle<int> box, const kf::ui::MenuShape&, Answer);
 #endif
 
 namespace
@@ -769,6 +775,27 @@ bool shownOwn (const kf::ui::Menu& menu, std::optional<Rectangle<int>> screenAre
     }
    #else
     (void) menu; (void) screenArea; (void) answer;
+   #endif
+    return false;
+}
+
+// A combo box's list: the Mac's own, beside the box (0199 layer 5), where its menus are.
+bool shownOwnList (const kf::ui::Menu& menu, Rectangle<int> box, const kf::ui::MenuShape& shape, Answer& answer)
+{
+   #if JUCE_MAC
+    if (ownMenus())
+    {
+        if (holding())
+        {
+            answerHeld (0);
+            held() = Held { std::make_shared<kf::ui::Menu> (menu), std::move (answer) };
+            return true;
+        }
+        showMacList (menu, box, shape, std::move (answer));
+        return true;
+    }
+   #else
+    (void) menu; (void) box; (void) shape; (void) answer;
    #endif
     return false;
 }
@@ -819,13 +846,14 @@ void JuceView::showMenu (const kf::ui::Menu& menu, const kf::ui::MenuShape& shap
         showJuce (menu, at, std::move (once));
         return;
     }
-    // A list (a combo box's) stays JUCE's: the Mac's own menu doesn't yet match it (0199).
-    if (! shape.oneColumn && shownOwn (menu, getScreenBounds(), once)) return;
+    // A list (a combo box's) as the Mac's pop-up button's; other menus beside the view.
+    if (shape.oneColumn ? shownOwnList (menu, getScreenBounds(), shape, once) : shownOwn (menu, getScreenBounds(), once)) return;
     showJuce (menu, listOptions (PopupMenu::Options().withTargetComponent (this), shape), std::move (once));
 }
 
 void showList (const kf::ui::Menu& menu, juce::Rectangle<int> screenArea, const kf::ui::MenuShape& shape, Answer answer)
 {
+    if (shownOwnList (menu, screenArea, shape, answer)) return;
     showJuce (menu, listOptions (PopupMenu::Options().withTargetScreenArea (screenArea), shape), std::move (answer));
 }
 

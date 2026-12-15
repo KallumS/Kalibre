@@ -245,7 +245,7 @@ TEST ("stage 6 (0199, layer 5): on the Mac an Open or Save panel is the Mac's ow
 #include "Controls.h"
 #include "WindowMac.h"
 
-TEST ("stage 6 (0199, layer 2): a combo box's list in a window of Kalibre's own is JUCE's list, as wide as the box (the Mac's own menus don't yet match a list: the chosen one under the pointer, the keys)")
+TEST ("stage 6 (0199, layer 2): a combo box's list in a window of Kalibre's own is the Mac's own, as a pop-up button's (0199 layer 5); JUCE's list, as wide as the box, with KALIBRE_JUCE_MENUS=on")
 {
     using namespace juce;
     using namespace kal;
@@ -267,11 +267,21 @@ TEST ("stage 6 (0199, layer 2): a combo box's list in a window of Kalibre's own 
             box.showPopup();
             for (int i = 0; i < 100 && ! uikf::menuOpen(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
             CHECK (uikf::menuOpen());
-            CHECK (uikf::heldMenu() == nullptr);   // not the Mac's own
-            auto* mm = ModalComponentManager::getInstance();
-            auto* list = mm->getNumModalComponents() > 0 ? mm->getModalComponent (0) : nullptr;
-            CHECK (list != nullptr);
-            if (list != nullptr) CHECK (list->getWidth() >= 220);
+            if (uikf::macMenusOn())
+            {
+                // The Mac's own (held off the screen in the tests; its place and width are
+                // checked on the screen by "Kalibre's own combo box is clicked…").
+                CHECK (uikf::heldMenu() != nullptr);
+                if (auto* held = uikf::heldMenu()) CHECK_EQ ((int) held->items().size(), 3);
+            }
+            else
+            {
+                CHECK (uikf::heldMenu() == nullptr);   // JUCE's
+                auto* mm = ModalComponentManager::getInstance();
+                auto* list = mm->getNumModalComponents() > 0 ? mm->getModalComponent (0) : nullptr;
+                CHECK (list != nullptr);
+                if (list != nullptr) CHECK (list->getWidth() >= 220);
+            }
             uikf::dismissMenus();
             for (int i = 0; i < 100 && uikf::menuOpen(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (10);
             CHECK (! uikf::menuOpen());
