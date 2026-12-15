@@ -795,9 +795,10 @@ B play the samples, Esc stops.
 `NV` (15 December, Build 887). JSFX names ignore case, so the window's `nv`
 was the same variable: once its window had drawn, it played one voice at a
 time (none with Align Phase off), and while a frame was drawn the sound
-could reach past its voices and lengthen the samples. The same fix is
-wanted in the family's own Transient Shuffler, or updating the engines
-brings it back.
+could reach past its voices and lengthen the samples. The same fix is in
+the family's own Transient Shuffler as a pull request
+(KallumS/Transient-Shuffler#4); until it's merged, updating the engines
+would bring the bug back.
 
 *Tried: drag from the Sounds tab and Print, in the tests. Not yet on your
 Mac, nor dropping from the Finder there.*
