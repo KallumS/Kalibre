@@ -45,7 +45,7 @@ Track* trackAt (lua_State* L, int i)
 }
 
 // A change to the song: inside an undo block, to the block's copy; outside, one undo step.
-void change (const String& label, std::function<void (Project&)> f)
+void change (const kf::String& label, std::function<void (Project&)> f)
 {
     if (working) f (*working);
     else ctl->apply (label, std::move (f));
@@ -117,10 +117,10 @@ int r_GetProjectName (lua_State* L)
 int r_GetResourcePath (lua_State* L) { lua_pushstring (L, BattlePass::resourceFolder().getFullPathName().toRawUTF8()); return 1; }
 int r_RecursiveCreateDirectory (lua_State* L)
 {
-    lua_pushinteger (L, File (String::fromUTF8 (luaL_checkstring (L, 1))).createDirectory().wasOk() ? 1 : 0);
+    lua_pushinteger (L, kf::File (kf::String::fromUTF8 (luaL_checkstring (L, 1))).createDirectory().wasOk() ? 1 : 0);
     return 1;
 }
-int r_file_exists (lua_State* L) { lua_pushboolean (L, File (String::fromUTF8 (luaL_checkstring (L, 1))).existsAsFile()); return 1; }
+int r_file_exists (lua_State* L) { lua_pushboolean (L, kf::File (kf::String::fromUTF8 (luaL_checkstring (L, 1))).existsAsFile()); return 1; }
 
 // Every plug-in Kalibre knows, and its own instruments.
 int r_EnumInstalledFX (lua_State* L)
@@ -306,7 +306,7 @@ int r_Undo_EndBlock (lua_State* L)
     if (undoDepth == 0) return 0;
     if (--undoDepth > 0) return 0;
     auto done = std::shared_ptr<Project> (working.release());
-    ctl->apply (String::fromUTF8 (luaL_optstring (L, 1, "Battle Pass")), [done] (Project& p) { p = *done; });
+    ctl->apply (kf::String::fromUTF8 (luaL_optstring (L, 1, "Battle Pass")), [done] (Project& p) { p = *done; });
     return 0;
 }
 
@@ -440,15 +440,15 @@ void installReaper (lua_State* L)
 } // namespace
 
 //==============================================================================
-File& BattlePass::resourceFolder()
+kf::File& BattlePass::resourceFolder()
 {
-    static File f = kf::folders::support();
+    static kf::File f = kf::folders::support();
     return f;
 }
 
-File& BattlePass::reaperFolder()
+kf::File& BattlePass::reaperFolder()
 {
-    static File f = File::getSpecialLocation (File::userApplicationDataDirectory)
+    static kf::File f = kf::File::getSpecialLocation (kf::File::userApplicationDataDirectory)
                    #if JUCE_MAC
                        .getChildFile ("Application Support")
                    #endif
@@ -533,7 +533,7 @@ void BattlePass::frameNow()
         s->frame ((float) (tool->editorWidth > 0 ? tool->editorWidth : 920), (float) (tool->editorHeight > 0 ? tool->editorHeight : 780), scale);
 }
 
-String BattlePass::error() const { return tool->session() ? toJuce (tool->session()->error()) : String ("no session"); }
-String BattlePass::run (const String& lua) { return tool->session() ? toJuce (tool->session()->run (own (lua))) : String ("no session"); }
+kf::String BattlePass::error() const { return tool->session() ? tool->session()->error() : kf::String ("no session"); }
+kf::String BattlePass::run (const kf::String& lua) { return tool->session() ? tool->session()->run (own (lua)) : kf::String ("no session"); }
 
 } // namespace kal

@@ -389,24 +389,24 @@ void drawFocusRing (Pen& g, kf::draw::Rect area, float radius)
     g.drawRoundedRectangle (area.reduced (w * 0.5f), radius, w);
 }
 
-juce::String wrapTip (const juce::String& text)
+kf::String wrapTip (const kf::String& text)
 {
-    StringArray lines;
-    for (auto& paragraph : StringArray::fromLines (toJuce (text)))
+    std::vector<kf::String> lines;
+    for (auto& paragraph : kf::fromLines (text))
     {
         kf::String line;
-        for (auto& word : StringArray::fromTokens (paragraph, " ", ""))
+        for (auto& word : kf::fromTokens (paragraph, " ", ""))
         {
             if (line.isNotEmpty() && line.length() + 1 + word.length() > tooltipColumns)
             {
-                lines.add (toJuce (line));
+                lines.push_back (line);
                 line.clear();
             }
             line << (line.isEmpty() ? "" : " ") << word;
         }
-        lines.add (toJuce (line));
+        lines.push_back (line);
     }
-    return lines.joinIntoString ("\n");
+    return kf::join (lines, "\n");
 }
 
 //==============================================================================
@@ -899,13 +899,13 @@ void LookAndFeel::drawTip (kf::draw::Canvas& c, const kf::String& t, kf::draw::R
     g.setColour (rule);
     g.drawRoundedRectangle (bounds.reduced (0.5f), 4.0f, 1.0f);
     const auto layout = layoutTip (t);
-    const auto lines = StringArray::fromLines (toJuce (t));
+    const auto lines = kf::fromLines (t);
     g.setColour (text);
     g.setFont (font());
-    for (int i = 0; i < layout.getNumLines() && i < lines.size(); ++i)
+    for (int i = 0; i < layout.getNumLines() && i < (int) lines.size(); ++i)
     {
         const auto y = layout.getLine (i).getLineBoundsY();
-        c.drawText (kal::own (lines[i]), { area.x + 10.0f, area.y + 6.0f + y.getStart(), area.w - 20.0f, y.getLength() }, kf::draw::Justify::centredLeft, false);
+        c.drawText (lines[(size_t) i], { area.x + 10.0f, area.y + 6.0f + y.getStart(), area.w - 20.0f, y.getLength() }, kf::draw::Justify::centredLeft, false);
     }
 }
 
@@ -1259,7 +1259,7 @@ juce::Component& Carrier::of (kf::ui::View& v)
     return *held;
 }
 
-HouseButton::HouseButton (const juce::String& label, const juce::String& tip, bool toggles) : JuceNamed (own (label))
+HouseButton::HouseButton (const kf::String& label, const kf::String& tip, bool toggles) : JuceNamed (label)
 {
     setMouseClickGrabsKeyboardFocus (false);
     setWantsKeyboardFocus (true);
@@ -1269,12 +1269,12 @@ HouseButton::HouseButton (const juce::String& label, const juce::String& tip, bo
 
 HouseButton::~HouseButton() = default;
 
-void HouseButton::setTip (const juce::String& tip)
+void HouseButton::setTip (const kf::String& tip)
 {
     setTooltip (wrapTip (tip));
-    setDescription (own (tip));
-    setTitle (own (getButtonText().length() <= 2 ? tip.upToFirstOccurrenceOf (".", false, false) : getButtonText()));
-    setHelp (own (wrapTip (tip)));   // a screen reader's help is the tip, as JUCE's buttons'
+    setDescription (tip);
+    setTitle (getButtonText().length() <= 2 ? tip.upToFirstOccurrenceOf (".", false, false) : getButtonText());
+    setHelp (wrapTip (tip));   // a screen reader's help is the tip, as JUCE's buttons'
 }
 
 

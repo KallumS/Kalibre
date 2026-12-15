@@ -27,7 +27,7 @@ using mcp::Reply;
 
 // A parameter's value as it reads, its unit once: Kalibre's own put it in their text already
 // (the UAT read "4200 Pa  Pa").
-juce::String readableValue (juce::AudioProcessorParameter& p)
+kf::String readableValue (juce::AudioProcessorParameter& p)
 {
     auto text = p.getText (p.getValue(), 32).trim();
     const auto unit = p.getLabel().trim();
@@ -690,7 +690,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
         const auto& p = c.project;
         o.start = p.loop.on ? p.tempo.secondsAt (p.loop.start) : 0.0;
         o.end = p.loop.on ? p.tempo.secondsAt (p.loop.end) : p.tempo.secondsAt (p.songEnd());
-        o.format = toJuce (f.getFileExtension().trimCharactersAtStart (".").toLowerCase());
+        o.format = f.getFileExtension().trimCharactersAtStart (".").toLowerCase();
         if (o.format != "aiff" && o.format != "flac" && o.format != "mp3") o.format = "wav";
         o.tail = 0;
         o.ringOut = flagOr (a, "record_tail", true);
@@ -733,7 +733,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
                 if (! (instruments[want] = findAddable (all, want))) return Reply::fail ("No plug-in is called " + want + ". list_plugins lists them.");
             }
         int made = 0;
-        StringArray library;
+        std::vector<kf::String> library;
         const bool ok = change (c, "Build a Template", [&] (Project& p)
         {
             std::map<std::string, Id> byName;
@@ -763,7 +763,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
                     {
                         const auto ref = d->plugin ? PluginManager::refFor (*d->plugin) : d->builtIn;
                         edit::addDevice (p, id, ref, DeviceRole::Instrument);
-                        if (const auto* e = librarydb::match (db, ref, name); e && ! librarydb::apply (p, id, *e).empty()) library.add (juce::String (name));
+                        if (const auto* e = librarydb::match (db, ref, name); e && ! librarydb::apply (p, id, *e).empty()) library.push_back (name);
                         x = p.track (id);
                     }
                 if (t.contains ("delay_ms") && t["delay_ms"].is_number()) x->delayMs = kf::limit (-1000.0, 1000.0, t["delay_ms"].get<double>());
@@ -785,7 +785,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
         });
         if (! ok) return Reply::fail ("It couldn't be built (Kalibre holds " + std::to_string (edit::maxTracks) + " tracks at most).");
         std::string said = "Made " + std::to_string (made) + " tracks and folders.";
-        if (! library.isEmpty()) said += " Library settings applied to " + library.joinIntoString (", ").toStdString() + ".";
+        if (! library.empty()) said += " Library settings applied to " + kf::join (library, ", ").toStdString() + ".";
         return Reply::ok (said);
     });
 
@@ -821,7 +821,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
                         "print()s comes back. e.g. for _, t in ipairs(kalibre.tracks()) do print(t.id, t.name) end",
           object ({ { "code", text ("The Lua code.") } }, { "code" }), [&c] (const json& a)
     {
-        juce::String said;   // the script's words, JUCE's for now
+        kf::String said;   // the script's words, JUCE's for now
         if (! c.runScriptCode (kf::String (textOr (a, "code")), "Agent: Script", said)) return Reply::fail ("The script failed: " + said.toStdString());
         c.say ("An AI agent ran a script." + (said.isNotEmpty() ? " " + said : kf::String()), false, true);
         return Reply::ok (said.isEmpty() ? std::string ("It ran.") : said.toStdString());

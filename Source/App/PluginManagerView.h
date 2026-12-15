@@ -39,10 +39,10 @@ public:
 
     struct Row
     {
-        juce::String name, maker, format, kind, file;   // read by the tests as JUCE's
+        kf::String name, maker, format, kind, file;   // read by the tests as JUCE's
         bool on = true;
         PluginManager::Reason reason = PluginManager::Reason::Crashed;
-        juce::String detail;
+        kf::String detail;
         kf::plugins::Description desc;   // empty for a file turned off before it was read
         std::optional<DeviceRole> role; // unknown for a file turned off before it was read
         bool sendsMidi = false;

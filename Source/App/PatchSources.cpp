@@ -192,8 +192,8 @@ Array<kf::File> engineLibraries()
 #else
     Array<kf::File> roots;
     {
-        Array<juce::File> jucesRoots;   // kf::File has no drive list yet: JUCE's, converted
-        juce::File::findFileSystemRoots (jucesRoots);
+        Array<kf::File> jucesRoots;   // kf::File has no drive list yet: JUCE's, converted
+        kf::File::findFileSystemRoots (jucesRoots);
         for (auto& r : jucesRoots) roots.add (kf::File (r));
     }
     const auto home = kf::File::getSpecialLocation (kf::File::userHomeDirectory);
@@ -266,8 +266,8 @@ kf::String readUvi (std::vector<Patch>& out)
     for (auto& v : kf::File ("/Volumes").findChildFiles (kf::File::findDirectories, false))
         if (! v.getFileName().startsWith ("com.apple")) folders.addIfNotAlreadyThere (v.getChildFile ("UVI"));
    #else
-    Array<juce::File> roots;   // kf::File has no drive list yet: JUCE's, converted
-    juce::File::findFileSystemRoots (roots);
+    Array<kf::File> roots;   // kf::File has no drive list yet: JUCE's, converted
+    kf::File::findFileSystemRoots (roots);
     for (auto& r : roots) folders.addIfNotAlreadyThere (kf::File (r).getChildFile ("UVI"));
    #endif
     folders.addIfNotAlreadyThere (kf::File::getSpecialLocation (kf::File::userMusicDirectory).getChildFile ("UVI"));
@@ -463,22 +463,22 @@ void Check::finish()
 } // namespace
 
 //==============================================================================
-juce::File sineDatabase()
+kf::File sineDatabase()
 {
-    return toJuce (appData().getChildFile ("Orchestral Tools/SINE Player/SINELibrary.db"));
+    return appData().getChildFile ("Orchestral Tools/SINE Player/SINELibrary.db");
 }
 
-juce::File engineList()
+kf::File engineList()
 {
 #if JUCE_MAC
     const auto prefs = kf::File::getSpecialLocation (kf::File::userApplicationDataDirectory).getChildFile ("Preferences");
 #else
     const auto prefs = appData();   // untried: where Engine keeps it on Windows is a guess
 #endif
-    return toJuce (prefs.getChildFile ("Engine Audio/Engine Player/contents.json"));
+    return prefs.getChildFile ("Engine Audio/Engine Player/contents.json");
 }
 
-juce::File kontaktDatabase()
+kf::File kontaktDatabase()
 {
 #if JUCE_WINDOWS
     const auto ni = localAppData().getChildFile ("Native Instruments");
@@ -486,8 +486,8 @@ juce::File kontaktDatabase()
     const auto ni = appData().getChildFile ("Native Instruments");
 #endif
     for (auto* version : { "Kontakt 9", "Kontakt 8", "Kontakt 7" })
-        if (auto f = ni.getChildFile (version).getChildFile ("komplete.db3"); f.existsAsFile()) return toJuce (f);
-    return toJuce (ni.getChildFile ("Kontakt 8/komplete.db3"));
+        if (auto f = ni.getChildFile (version).getChildFile ("komplete.db3"); f.existsAsFile()) return f;
+    return ni.getChildFile ("Kontakt 8/komplete.db3");
 }
 
 // A folder of Art Conductor's Cubase maps, as it unpacks ("Art Conductor Cubase"), in the usual
@@ -551,9 +551,9 @@ Found scan (const std::vector<std::string>& mapFolders)
     return f;
 }
 
-juce::File linksFile (const Controller& c)
+kf::File linksFile (const Controller& c)
 {
-    return toJuce (c.engine.plugins().listFile().getParentDirectory().getChildFile ("Patch Maps.json"));
+    return c.engine.plugins().listFile().getParentDirectory().getChildFile ("Patch Maps.json");
 }
 
 patchmaps::Links loadLinks (const Controller& c)
@@ -566,9 +566,9 @@ void saveLinks (const Controller& c, const patchmaps::Links& links)
     own (linksFile (c)).replaceWithText (kf::String (patchmaps::save (links)));
 }
 
-juce::File keptFile (const Controller& c)
+kf::File keptFile (const Controller& c)
 {
-    return toJuce (c.engine.plugins().listFile().getParentDirectory().getChildFile ("Patches.json"));
+    return c.engine.plugins().listFile().getParentDirectory().getChildFile ("Patches.json");
 }
 
 std::optional<Found> loadKept (const Controller& c, const std::vector<std::string>& mapFolders)
@@ -663,7 +663,7 @@ void addOnNewTrack (Controller& c, const Patch& patch)
         else c.say ("The articulation map linked to " + kf::String (patch.name) + " (" + mapFile.getFileName() + ") couldn't be read.", true);
     }
 
-    const auto track = c.addPluginOnNewTrack (*plugin, juce::String (patch.name), state, also);
+    const auto track = c.addPluginOnNewTrack (*plugin, kf::String (patch.name), state, also);
     if (track != 0 && mapSaid.isNotEmpty())
         if (const auto* t = c.project.track (track))
             if (const auto* m = c.project.articulationMap (t->articulationMap))

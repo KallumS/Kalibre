@@ -13,9 +13,9 @@ namespace kal
 {
 using namespace juce;
 
-double audioFileTempo (const String& fileName, const StringPairArray& metadata)
+double audioFileTempo (const kf::String& fileName, const StringPairArray& metadata)
 {
-    if (const double named = library::tempoFromName (File::createFileWithoutCheckingPath (fileName).getFileNameWithoutExtension().toStdString()); named > 0)
+    if (const double named = library::tempoFromName (kf::File::createFileWithoutCheckingPath (fileName).getFileNameWithoutExtension().toStdString()); named > 0)
         return named;
     if (metadata.getValue (kf::audio::tags::acidOneShot, "0").getIntValue() != 0) return 0;
     const double acid = metadata.getValue (kf::audio::tags::acidTempo, "0").getDoubleValue();
@@ -58,9 +58,9 @@ LibraryScanner::~LibraryScanner()
     cancelPendingUpdate();
 }
 
-String LibraryScanner::wildcard()
+kf::String LibraryScanner::wildcard()
 {
-    return toJuce (audiofile::wildcardForAll() + ";*.mid;*.midi");
+    return audiofile::wildcardForAll() + ";*.mid;*.midi";
 }
 
 void LibraryScanner::scan (const std::vector<std::string>& toScan)
@@ -117,7 +117,7 @@ void LibraryScanner::listen (kf::audio::Reader& r, library::Item& it)
 
 // A sound read by the last version of the scan (0095): only its hit's shape (0106)
 // added, from as much as a drum could be (8.5 seconds), not all of it heard again.
-bool LibraryScanner::topUp (const File& f, library::Item& it)
+bool LibraryScanner::topUp (const kf::File& f, library::Item& it)
 {
     auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0 || r->lengthInSamples <= 0) return false;
@@ -136,16 +136,16 @@ bool LibraryScanner::topUp (const File& f, library::Item& it)
     return true;
 }
 
-bool LibraryScanner::analyse (const File& f, library::Item& it)
+bool LibraryScanner::analyse (const kf::File& f, library::Item& it)
 {
     it.path = f.getFullPathName().toStdString();
     it.size = f.getSize();
-    it.modified = f.getLastModificationTime().toMilliseconds();
+    it.modified = f.getLastModificationTime();
     it.readable = false;
     if (library::isMidiExtension (library::extensionOf (it.path)))
     {
         it.kind = library::Kind::Midi;
-        FileInputStream in (f);
+        juce::FileInputStream in (toJuce (f));   // JUCE's MidiFile reads it
         MidiFile mf;
         if (! in.openedOk() || ! mf.readFrom (in)) return false;
         const double tpq = mf.getTimeFormat() > 0 ? mf.getTimeFormat() : 960.0;
@@ -244,9 +244,9 @@ void LibraryScanner::run()
     std::map<std::string, std::pair<int64, int64>> files;
     for (auto& folder : folders)
     {
-        const File dir (folder);
+        const juce::File dir (folder);   // JUCE's walk, with its guard against links that loop
         if (! dir.isDirectory()) continue;
-        for (const auto& e : RangedDirectoryIterator (dir, true, pattern, File::findFiles, File::FollowSymlinks::noCycles))
+        for (const auto& e : RangedDirectoryIterator (dir, true, toJuce (pattern), juce::File::findFiles, juce::File::FollowSymlinks::noCycles))
         {
             if (threadShouldExit()) return;
             // Hidden: by the system, or (as on the Mac and Linux) named with a dot first, as Windows
@@ -290,8 +290,8 @@ void LibraryScanner::run()
         const auto cached = work.items.find (path);
         const bool onlyShape = cached != work.items.end() && cached->second.size == info.first && cached->second.modified == info.second
                             && cached->second.kind == library::Kind::Audio && cached->second.analysis == 2;
-        if (onlyShape) { item = cached->second; if (! topUp (File (path), item)) item.analysis = library::analysisVersion; }
-        else analyse (File (path), item);
+        if (onlyShape) { item = cached->second; if (! topUp (kf::File (path), item)) item.analysis = library::analysisVersion; }
+        else analyse (kf::File (path), item);
         ++analysed;
         item.size = info.first;
         item.modified = info.second;

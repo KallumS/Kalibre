@@ -30,7 +30,7 @@ namespace kal
 
 // The tempo an audio file was made at: written in its name ("Drums 96bpm")
 // or carried in it (a WAV's ACID chunk, unless it's a one-shot). 0 when unknown.
-double audioFileTempo (const juce::String& fileName, const juce::StringPairArray& metadata);
+double audioFileTempo (const kf::String& fileName, const juce::StringPairArray& metadata);
 
 class LibraryScanner : private kf::Thread, private kf::AsyncUpdater
 {
@@ -58,11 +58,11 @@ public:
     std::function<void()> onChange;
 
     // "*.wav;*.flac;...;*.mid;*.midi": every file this Mac's Kalibre can read.
-    static juce::String wildcard();
+    static kf::String wildcard();
     // What the browser shows about one file; false if it can't be read.
-    static bool analyse (const juce::File&, library::Item&);
+    static bool analyse (const kf::File&, library::Item&);
     static void listen (kf::audio::Reader&, library::Item&);
-    static bool topUp (const juce::File&, library::Item&);
+    static bool topUp (const kf::File&, library::Item&);
 
     // Tests: wait for the scan to finish, handing its results over.
     bool waitUntilDone (int milliseconds);

@@ -32,12 +32,12 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
     jucePart.add (searchField);
     importFolderButton.onClick = [this]
     {
-        chooser.open ({ kf::ui::FilePanel::Kind::folder, "Import a Folder of Articulation Maps", own (juce::File::getSpecialLocation (juce::File::userHomeDirectory)), {}, true },
+        chooser.open ({ kf::ui::FilePanel::Kind::folder, "Import a Folder of Articulation Maps", kf::File::getSpecialLocation (kf::File::userHomeDirectory), {}, true },
                               [this] (const kf::ui::FilePanel::Chosen& fc)
         {
-            Array<juce::File> folders;
-            for (auto& f : fc.getResults()) if (f.isDirectory()) folders.add (toJuce (f));
-            if (! folders.isEmpty()) importFolders (folders);
+            std::vector<kf::File> folders;
+            for (auto& f : fc.getResults()) if (f.isDirectory()) folders.push_back (f);
+            if (! folders.empty()) importFolders (folders);
         });
     };
     arts.setMultipleSelectionEnabled (true);
@@ -46,7 +46,7 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
     jucePart.add (delayLabel);
     delayField.setInputRestrictions (6, "-0123456789.");
     delayField.setTooltip ("The chosen articulations' delay in milliseconds: how much later they play (negative: earlier), "
-                           "for a library whose notes speak late. Kept in the library and in this song. Press " + juce::String (ui::words().returnKey) + " to set it.");
+                           "for a library whose notes speak late. Kept in the library and in this song. Press " + kf::String (ui::words().returnKey) + " to set it.");
     delayField.setTitle ("Delay of the chosen articulations, in milliseconds");
     delayField.setJustification (kf::draw::centredRight);
     delayField.onReturnKey = [this] { applyDelay(); };
@@ -54,13 +54,11 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
     jucePart.add (delayField);
     importButton.onClick = [this]
     {
-        chooser.open ({ kf::ui::FilePanel::Kind::open, "Import Articulation Maps", own (juce::File::getSpecialLocation (juce::File::userHomeDirectory)), "*.expressionmap;*.plist;*.reabank", true },
+        chooser.open ({ kf::ui::FilePanel::Kind::open, "Import Articulation Maps", kf::File::getSpecialLocation (kf::File::userHomeDirectory), "*.expressionmap;*.plist;*.reabank", true },
                               [this] (const kf::ui::FilePanel::Chosen& fc)
         {
             if (fc.getResults().empty()) return;
-            Array<juce::File> files;
-            for (auto& f : fc.getResults()) files.add (toJuce (f));
-            c.importArticulationMaps (files);
+            c.importArticulationMaps (fc.getResults());
             refresh();
         });
     };
@@ -99,7 +97,7 @@ ArticulationManagerView::~ArticulationManagerView()
     c.removeChangeListener (this);
 }
 
-void ArticulationManagerView::importFolders (const Array<juce::File>& folders)
+void ArticulationManagerView::importFolders (const std::vector<kf::File>& folders)
 {
     if (importing) return;
     const int count = Controller::countArticulationFiles (folders);
@@ -126,10 +124,10 @@ void ArticulationManagerView::importFolders (const Array<juce::File>& folders)
     };
     if (count < 2000) return go();
     // Thousands: each is in the library, and in the piano roll's menu, from then on.
-    kf::ui::Question w (own (juce::String::fromUTF8 ("Import ") + juce::String (count) + " Maps?"), own (folders[0].getFileName() + " holds " + juce::String (count) + " articulation maps with its folders. Each will be in the library "
+    kf::ui::Question w (own (kf::String::fromUTF8 ("Import ") + kf::String (count) + " Maps?"), own (folders[0].getFileName() + " holds " + kf::String (count) + " articulation maps with its folders. Each will be in the library "
                                "and in the piano roll's menu, under its folder. To use a folder's maps only for the browser's patches, "
                                "add it as a maps folder there instead (right-click a patch, Maps Folders)."));
-    w.addButton (own ("Import " + juce::String (count)), 1, kf::ui::Question::Key::returnKey);
+    w.addButton (own ("Import " + kf::String (count)), 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
     uikf::ask (w, [go] (int r, const kf::ui::Question& asked) { if (r == 1) go(); });
 }
@@ -142,9 +140,8 @@ void ArticulationManagerView::refresh()
     if (auto* r = chosenRow()) { keep = r->map.name; keepFolder = r->map.folder; }
     rows.clear();
     // Only those with every word searched for in their name or folder (0185).
-    StringArray words;
-    words.addTokens (searchField.getText(), " ", {});
-    words.removeEmptyStrings();
+    auto words = kf::fromTokens (searchField.getText(), " ", "");
+    kf::removeEmptyStrings (words);
     auto wanted = [&words] (const ArticulationMap& m)
     {
         const kf::String text = kf::String (m.name) + " " + kf::String (m.folder);
@@ -195,7 +192,7 @@ void ArticulationManagerView::articulationsChosen()
     const bool any = r != nullptr && first >= 0 && first < (int) r->map.articulations.size();
     delayField.setEnabled (any);
     delayLabel.setEnabled (any);
-    delayField.setText (any ? ui::number (r->map.articulations[(size_t) first].delayMs, 0) : juce::String(), dontSendNotification);
+    delayField.setText (any ? ui::number (r->map.articulations[(size_t) first].delayMs, 0) : kf::String(), dontSendNotification);
 }
 
 void ArticulationManagerView::applyDelay()
@@ -237,29 +234,27 @@ void ArticulationManagerView::Maps::paintListBoxItem (int row, Pen& g, int w, in
     g.setColour (theme::text);
     g.setFont (theme::font());
     const int nameW = r.map.folder.empty() ? w * 6 / 10 - 8 : w * 4 / 10 - 8;
-    g.drawText (juce::String (r.map.name), 8, 0, nameW, h, kf::draw::centredLeft, true);
+    g.drawText (kf::String (r.map.name), 8, 0, nameW, h, kf::draw::centredLeft, true);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     const kf::String where = r.inLibrary && r.inSong ? "Library, This Song" : r.inLibrary ? "Library" : "This Song";
     const kf::String tail = kf::String ((int) r.map.articulations.size()) + ui::u8 (" \xc2\xb7 ") + where;
     const int tailW = kf::smallest (w * 4 / 10 - 8, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), toJuce (tail)) + 4);
-    g.drawText (toJuce (tail), w - 8 - tailW, 0, tailW, h, kf::draw::centredRight, true);
+    g.drawText (tail, w - 8 - tailW, 0, tailW, h, kf::draw::centredRight, true);
     // Its folder (0185), its last parts if it's long: where it is in the library.
     if (! r.map.folder.empty())
     {
         // Its last parts when it's long: the library is what tells maps of one name apart.
         const int room = w - 8 - tailW - 6 - (8 + nameW + 6);
-        StringArray parts;
-        parts.addTokens (juce::String (r.map.folder), "/", {});
-        parts.removeEmptyStrings();
-        kf::String shown = parts.joinIntoString (ui::u8 (" \xe2\x80\xba "));
-        for (int from = 1; from < parts.size() && GlyphArrangement::getStringWidthInt (g.getCurrentFont(), toJuce (shown)) > room; ++from)
+        auto parts = kf::fromTokens (r.map.folder, "/", "");
+        kf::removeEmptyStrings (parts);
+        kf::String shown = kf::join (parts, ui::u8 (" \xe2\x80\xba "));
+        for (int from = 1; from < (int) parts.size() && GlyphArrangement::getStringWidthInt (g.getCurrentFont(), toJuce (shown)) > room; ++from)
         {
-            StringArray tail (parts);
-            tail.removeRange (0, from);
-            shown = ui::u8 ("\xe2\x80\xa6 \xe2\x80\xba ") + tail.joinIntoString (ui::u8 (" \xe2\x80\xba "));
+            const std::vector<kf::String> tail (parts.begin() + from, parts.end());
+            shown = ui::u8 ("\xe2\x80\xa6 \xe2\x80\xba ") + kf::join (tail, ui::u8 (" \xe2\x80\xba "));
         }
-        g.drawText (toJuce (shown), 8 + nameW + 6, 0, room, h, kf::draw::centredRight, true);
+        g.drawText (shown, 8 + nameW + 6, 0, room, h, kf::draw::centredRight, true);
     }
 }
 
@@ -267,7 +262,7 @@ kf::String ArticulationManagerView::Maps::getTooltipForRow (int row)
 {
     if (row < 0 || row >= (int) owner.rows.size()) return {};
     const auto& m = owner.rows[(size_t) row].map;
-    return m.folder.empty() ? juce::String (m.name) : juce::String (articulations::folderWords (m.folder)) + ui::u8 (" \xe2\x80\xba ") + juce::String (m.name);
+    return m.folder.empty() ? kf::String (m.name) : kf::String (articulations::folderWords (m.folder)) + ui::u8 (" \xe2\x80\xba ") + kf::String (m.name);
 }
 
 int ArticulationManagerView::Arts::getNumRows()
@@ -286,12 +281,12 @@ void ArticulationManagerView::Arts::paintListBoxItem (int row, Pen& g, int w, in
     g.fillRoundedRectangle (6.0f, (float) h * 0.25f, 6.0f, (float) h * 0.5f, 2.0f);
     g.setColour (theme::text);
     g.setFont (theme::font());
-    g.drawText (juce::String (a.name), 18, 0, w * 4 / 10 - 18, h, kf::draw::centredLeft, true);
+    g.drawText (kf::String (a.name), 18, 0, w * 4 / 10 - 18, h, kf::draw::centredLeft, true);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     kf::String sends = articulations::describe (a);
     if (a.delayMs != 0) sends << ui::u8 (" \xc2\xb7 ") << ui::number (a.delayMs, 0) << " ms";
-    g.drawText (toJuce (sends), w * 4 / 10, 0, w * 6 / 10 - 8, h, kf::draw::centredLeft, true);
+    g.drawText (sends, w * 4 / 10, 0, w * 6 / 10 - 8, h, kf::draw::centredLeft, true);
 }
 
 void ArticulationManagerView::paint (kf::draw::Canvas& canvas)
@@ -310,7 +305,7 @@ void ArticulationManagerView::paint (kf::draw::Canvas& canvas)
         info << " The chosen track is " << kf::String (t->name).quoted() << ".";
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawFittedText (toJuce (info), infoArea, kf::draw::centredLeft, 2);
+    g.drawFittedText (info, infoArea, kf::draw::centredLeft, 2);
 }
 
 void ArticulationManagerView::resized()

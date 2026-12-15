@@ -71,7 +71,7 @@ private:
     void makeSpectrogram();
     // The chosen range, or the part the clip plays.
     std::pair<int, int> range() const;
-    void run (const juce::String& label, std::function<void (juce::AudioBuffer<float>&, int, int)>);
+    void run (const kf::String& label, std::function<void (juce::AudioBuffer<float>&, int, int)>);
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
     uikf::JuceChildren jucePart { *this };
 };

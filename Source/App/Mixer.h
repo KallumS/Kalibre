@@ -60,7 +60,7 @@ private:
     using Strip = ChannelStrip;
     juce::OwnedArray<Strip> strips;
     LoudnessPanel loudness;
-    juce::String shape;
+    kf::String shape;
     // Thousands of tracks (0175): strips are kept by track and made only for new ones;
     // only those in sight are updated and metered, the rest when scrolled to.
     std::map<Id, int> sendsOf;                 // each strip's sends when it was made

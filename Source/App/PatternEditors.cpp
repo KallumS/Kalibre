@@ -16,7 +16,7 @@ static void optionMenu (theme::HouseButton& b, noteopt::Kind now, std::function<
     kf::ui::Menu m;
     noteopt::addTo (m, now, [&b, pick, relayout] (noteopt::Kind k)
     {
-        b.setButtonText (noteopt::name (k) + juce::String::fromUTF8 (" \xe2\x96\xbe"));
+        b.setButtonText (noteopt::name (k) + kf::String::fromUTF8 (" \xe2\x96\xbe"));
         b.setTip (noteopt::tip (k));
         b.setSize (b.idealWidth (theme::smallControl), b.getHeight());   // the new name, whole
         relayout();                                                       // what's beside it moves along
@@ -33,8 +33,8 @@ FeelControls::FeelControls()
         s.setSliderStyle (theme::Slider::LinearHorizontal);
         s.setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
         s.setRange (lo, hi, 1.0);
-        s.setTitle (toJuce (name));
-        s.setTooltip (toJuce (tip));
+        s.setTitle (name);
+        s.setTooltip (tip);
         s.onDragStart = [this] { if (began) began(); };
         s.onValueChange = [this] { repaint(); if (changed) changed (swing.getValue() / 100.0, gate.getValue() / 100.0); };
         s.onDragEnd = [this] { if (ended) ended(); };
@@ -73,7 +73,7 @@ void FeelControls::paint (kf::draw::Canvas& canvas)
         g.setColour (theme::textSecondary);
         g.drawText (s->getTitle(), kf::draw::IntRect (s->getX() - labelWidth(), 0, labelWidth() - theme::px (4), getHeight()), kf::draw::centredRight, false);
         g.setColour (theme::text);
-        g.drawText (juce::String (kf::roundToInt (s->getValue())) + "%", kf::draw::IntRect (s->getRight() + theme::px (4), 0, valueWidth(), getHeight()), kf::draw::centredLeft, false);
+        g.drawText (kf::String (kf::roundToInt (s->getValue())) + "%", kf::draw::IntRect (s->getRight() + theme::px (4), 0, valueWidth(), getHeight()), kf::draw::centredLeft, false);
     }
 }
 
@@ -100,7 +100,7 @@ static void emptyMessage (Pen& g, kf::draw::IntRect r, const kf::String& text)
 {
     g.setColour (theme::textSecondary);
     g.setFont (theme::font());
-    g.drawFittedText (toJuce (text), r.reduced (20), kf::draw::centred, 3);
+    g.drawFittedText (text, r.reduced (20), kf::draw::centred, 3);
 }
 
 // The step of a pattern `steps` long being played in the chosen clip, or -1.
@@ -185,7 +185,7 @@ void DrumGrid::read()
     feel.set (clip->drumsFeel);
 }
 
-void DrumGrid::write (const juce::String& label)
+void DrumGrid::write (const kf::String& label)
 {
     const Id id = c.selectedClip;
     auto g = grid;
@@ -480,7 +480,7 @@ void StepSequencer::read()
     feel.set (clip->stepsFeel);
 }
 
-void StepSequencer::write (const juce::String& label)
+void StepSequencer::write (const kf::String& label)
 {
     const Id id = c.selectedClip;
     auto s = seq;
@@ -605,7 +605,7 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
                 g.drawText (noteopt::format (kind, stepValue (s, kind)), bar.withTrimmedBottom (4).toNearestInt().removeFromBottom (16), kf::draw::centred, false);
             }
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (juce::String (harmony::noteName (scale, s.pitch)), bar.removeFromTop (16).toNearestInt(), kf::draw::centred, false);
+            g.drawText (kf::String (harmony::noteName (scale, s.pitch)), bar.removeFromTop (16).toNearestInt(), kf::draw::centred, false);
             if (s.tie)
             {
                 g.setColour (theme::accent);
@@ -614,7 +614,7 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
         }
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (juce::String (i + 1), cell.toNearestInt().removeFromTop (14), kf::draw::centred, false);
+        g.drawText (kf::String (i + 1), cell.toNearestInt().removeFromTop (14), kf::draw::centred, false);
     }
 }
 
@@ -775,7 +775,7 @@ void EuclidEditor::build()
     {
         auto& r = *rp;
         for (auto& k : kit) if (k.pitch == r.pitch) r.name = k.name;
-        if (r.name.isEmpty()) r.name = "Note " + juce::String (r.pitch);
+        if (r.name.isEmpty()) r.name = "Note " + kf::String (r.pitch);
         if (! r.stepsKnob)
         {
             auto make = [this, &r] (int lo, int hi, int value, const kf::String& name)
@@ -783,8 +783,8 @@ void EuclidEditor::build()
                 auto s = std::make_unique<theme::Slider> (theme::Slider::RotaryHorizontalVerticalDrag, theme::Slider::TextBoxBelow);
                 s->setRange (lo, hi, 1);
                 s->setValue (value, dontSendNotification);
-                s->setTitle (toJuce (name));
-                s->setTooltip (toJuce (name));
+                s->setTitle (name);
+                s->setTooltip (name);
                 s->setTextBoxStyle (theme::Slider::TextBoxBelow, false, theme::px (40), theme::px (16));
                 s->onDragEnd = [this, &r] { apply (r); };
                 s->onValueChange = [this, &r] { r.steps = (int) r.stepsKnob->getValue(); r.pulses = kf::smallest ((int) r.pulsesKnob->getValue(), r.steps); r.rotation = (int) r.rotationKnob->getValue(); repaint(); };
@@ -843,7 +843,7 @@ patterns::Grid EuclidEditor::gridFor (const Row& r, const PatternFeel& f) const
     return one;
 }
 
-void EuclidEditor::applyAll (const juce::String& label)
+void EuclidEditor::applyAll (const kf::String& label)
 {
     const Id id = c.selectedClip;
     const auto* clip = c.project.clip (id);

@@ -139,9 +139,9 @@ void PluginManagerView::startPictures (std::vector<kf::plugins::Description> lis
     if (taker && taker->busy()) return;
     // One picture each: a plug-in's VST3, AU and CLAP look the same.
     std::vector<kf::plugins::Description> todo;
-    StringArray files;
+    std::vector<kf::String> files;
     for (auto& d : list)
-        if (files.addIfNotAlreadyThere (pictures::fileFor (d).getFullPathName())) todo.push_back (d);
+        if (kf::addIfNotAlreadyThere (files, pictures::fileFor (d).getFullPathName())) todo.push_back (d);
     double rate = 48000.0;
     if (auto* dev = c.engine.devices().getCurrentAudioDevice()) rate = dev->getCurrentSampleRate();
     // Kept from one run to the next: the plug-ins it's still to let go of go when their time comes.
@@ -152,7 +152,7 @@ void PluginManagerView::startPictures (std::vector<kf::plugins::Description> lis
         [safe, alive] (int done, int total, const kf::String& name)
         {
             if (! *alive) return;
-            safe->takingNow = juce::String (done) + " of " + juce::String (total) + ": " + name;
+            safe->takingNow = kf::String (done) + " of " + kf::String (total) + ": " + name;
             safe->updateButtons();
         },
         [safe, alive] (const pictures::Taker::Summary& s)
@@ -164,7 +164,7 @@ void PluginManagerView::startPictures (std::vector<kf::plugins::Description> lis
             said << "Took " << (s.taken == 1 ? kf::String ("a picture of 1 plug-in") : "pictures of " + kf::String (s.taken) + " plug-ins")
                  << (s.taken > 0 ? ": they're in the browser, under each one's name." : kf::String ("."));
             if (s.noWindow > 0) said << " " << s.noWindow << (s.noWindow == 1 ? " has" : " have") << " no window of its own.";
-            if (! s.problems.isEmpty()) said << " No picture of " << s.problems.joinIntoString ("; ") << ".";
+            if (! s.problems.empty()) said << " No picture of " << kf::join (s.problems, "; ") << ".";
             safe->c.say (said, s.failed + s.skipped > 0);
         });
     updateButtons();
@@ -317,7 +317,7 @@ void PluginManagerView::showFileAsMenu()
         c.sendChangeMessage();
     };
     kf::ui::Menu m;
-    m.addSectionHeader (ds.size() == 1 ? "juce::File " + ds.front().name + " As" : "juce::File " + juce::String ((int) ds.size()) + " Plug-ins As");
+    m.addSectionHeader (ds.size() == 1 ? "juce::File " + ds.front().name + " As" : "juce::File " + kf::String ((int) ds.size()) + " Plug-ins As");
     const char* names[] { "MIDI Effect", "Instrument", "Audio Effect" };
     for (int i = 0; i < 3; ++i)
     {
@@ -425,7 +425,7 @@ void PluginManagerView::paint (kf::draw::Canvas& canvas)
     {
         const auto cell = kf::draw::IntRect (headerArea.getX() + x[(size_t) i] + 8, headerArea.getY(), x[(size_t) i + 1] - x[(size_t) i] - 12, headerArea.getHeight());
         g.setColour (sortColumn == i ? theme::text : theme::textSecondary);
-        g.drawText (juce::String (columnNames[i]) + (sortColumn == i ? ui::u8 (sortUp ? " \xe2\x96\xb4" : " \xe2\x96\xbe") : juce::String()), cell, kf::draw::centredLeft, true);
+        g.drawText (kf::String (columnNames[i]) + (sortColumn == i ? ui::u8 (sortUp ? " \xe2\x96\xb4" : " \xe2\x96\xbe") : kf::String()), cell, kf::draw::centredLeft, true);
     }
     g.setColour (theme::rule);
     g.fillRect (headerArea.getX(), headerArea.getBottom() - 1, headerArea.getWidth(), 1);

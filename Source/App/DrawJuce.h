@@ -90,17 +90,17 @@ public:
     void fillPath (const juce::Path& p) { canvas.fillPath (pathOf (p)); }
     void strokePath (const juce::Path&, const juce::PathStrokeType&);
 
-    void drawText (const juce::String& t, juce::Rectangle<int> r, int justify, bool ellipsis = true) { drawText (t, r.toFloat(), justify, ellipsis); }
-    void drawText (const juce::String& t, int x, int y, int w, int h, int justify, bool ellipsis = true) { drawText (t, juce::Rectangle<int> (x, y, w, h), justify, ellipsis); }
-    void drawText (const juce::String& t, juce::Rectangle<float> r, int justify, bool ellipsis = true)
+    void drawText (const kf::String& t, juce::Rectangle<int> r, int justify, bool ellipsis = true) { drawText (t, r.toFloat(), justify, ellipsis); }
+    void drawText (const kf::String& t, int x, int y, int w, int h, int justify, bool ellipsis = true) { drawText (t, juce::Rectangle<int> (x, y, w, h), justify, ellipsis); }
+    void drawText (const kf::String& t, juce::Rectangle<float> r, int justify, bool ellipsis = true)
     {
-        canvas.drawText (kf::String (t.toStdString()), rect (r), justify, ellipsis);
+        canvas.drawText (t, rect (r), justify, ellipsis);
     }
-    void drawFittedText (const juce::String& t, juce::Rectangle<int> r, int justify, int maxLines, float minScale = 0.0f)
+    void drawFittedText (const kf::String& t, juce::Rectangle<int> r, int justify, int maxLines, float minScale = 0.0f)
     {
-        canvas.drawFittedText (kf::String (t.toStdString()), rect (r.toFloat()), justify, maxLines, minScale);
+        canvas.drawFittedText (t, rect (r.toFloat()), justify, maxLines, minScale);
     }
-    void drawFittedText (const juce::String& t, int x, int y, int w, int h, int justify, int maxLines, float minScale = 0.0f)
+    void drawFittedText (const kf::String& t, int x, int y, int w, int h, int justify, int maxLines, float minScale = 0.0f)
     {
         drawFittedText (t, juce::Rectangle<int> (x, y, w, h), justify, maxLines, minScale);
     }
@@ -130,29 +130,20 @@ public:
     void drawLine (kf::draw::Line l, float thickness = 1.0f) { drawLine (l.start.x, l.start.y, l.end.x, l.end.y, thickness); }
     void fillPath (const kf::draw::Path& p) { canvas.fillPath (p); }
     void strokePath (const kf::draw::Path& p, kf::draw::Stroke s) { canvas.strokePath (p, s); }
-    void drawText (const juce::String& t, kf::draw::IntRect r, int justify, bool ellipsis = true) { drawText (t, r.toFloat(), justify, ellipsis); }
-    void drawText (const juce::String& t, kf::draw::Rect r, int justify, bool ellipsis = true)
-    {
-        canvas.drawText (kf::String (t.toStdString()), r, justify, ellipsis);
-    }
     void drawText (const kf::String& t, kf::draw::IntRect r, int justify, bool ellipsis = true) { canvas.drawText (t, r.toFloat(), justify, ellipsis); }
     void drawText (const kf::String& t, kf::draw::Rect r, int justify, bool ellipsis = true) { canvas.drawText (t, r, justify, ellipsis); }
-    void drawFittedText (const juce::String& t, kf::draw::IntRect r, int justify, int maxLines, float minScale = 0.0f)
-    {
-        canvas.drawFittedText (kf::String (t.toStdString()), r.toFloat(), justify, maxLines, minScale);
-    }
     void drawFittedText (const kf::String& t, kf::draw::IntRect r, int justify, int maxLines, float minScale = 0.0f)
     {
         canvas.drawFittedText (t, r.toFloat(), justify, maxLines, minScale);
     }
     void drawText (const std::string& t, kf::draw::IntRect r, int justify, bool ellipsis = true) { drawText (kf::String (t), r, justify, ellipsis); }
     void drawText (const std::string& t, kf::draw::Rect r, int justify, bool ellipsis = true) { drawText (kf::String (t), r, justify, ellipsis); }
-    // Words written in the code: JUCE's String, as before.
-    void drawText (const char* t, kf::draw::IntRect r, int justify, bool ellipsis = true) { drawText (juce::String (t), r, justify, ellipsis); }
-    void drawText (const char* t, kf::draw::Rect r, int justify, bool ellipsis = true) { drawText (juce::String (t), r, justify, ellipsis); }
+    // Words written in the code.
+    void drawText (const char* t, kf::draw::IntRect r, int justify, bool ellipsis = true) { drawText (kf::String (t), r, justify, ellipsis); }
+    void drawText (const char* t, kf::draw::Rect r, int justify, bool ellipsis = true) { drawText (kf::String (t), r, justify, ellipsis); }
     void drawFittedText (const char* t, kf::draw::IntRect r, int justify, int maxLines, float minScale = 0.0f)
     {
-        drawFittedText (juce::String (t), r, justify, maxLines, minScale);
+        drawFittedText (kf::String (t), r, justify, maxLines, minScale);
     }
     // JUCE's path (a curve, not yet Kalibre's own) drawn with Kalibre's stroke.
     void strokePath (const juce::Path& p, kf::draw::Stroke s) { canvas.strokePath (pathOf (p), s); }

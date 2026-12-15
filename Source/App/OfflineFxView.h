@@ -35,7 +35,7 @@ private:
     Id clip = 0;
     struct Slot
     {
-        juce::String name;
+        kf::String name;
         std::unique_ptr<juce::AudioPluginInstance> plugin;
         editors::Owned editor;
         kf::draw::IntRect natural;

@@ -443,8 +443,8 @@ void Controller::say (const kf::String& said, bool warning, bool canUndo, bool l
 void Controller::sayWithAction (const kf::String& m, const kf::String& action, std::function<void()> act, bool warning)
 {
     say (m, warning);
-    if (message != toJuce (m)) return;   // not said (a refusal's moment, 0088)
-    messageAction = toJuce (action);
+    if (message != m) return;   // not said (a refusal's moment, 0088)
+    messageAction = action;
     onMessageAction = std::move (act);
     sendChangeMessage();
 }
@@ -943,9 +943,9 @@ void Controller::record()
     if (project.punch.on) from = project.punch.start;
     recordFromSeconds = project.tempo.secondsAt (from);
     {
-        StringArray names;
-        for (auto id : armed) if (const auto* t = project.track (id)) names.add (juce::String (t->name));
-        logActivity (activity::Kind::Record, "Recording on " + names.joinIntoString (", ") + " from bar " + kf::String (project.tempo.barAt (from) + 1));
+        std::vector<kf::String> names;
+        for (auto id : armed) if (const auto* t = project.track (id)) names.push_back (t->name);
+        logActivity (activity::Kind::Record, "Recording on " + kf::join (names, ", ") + " from bar " + kf::String (project.tempo.barAt (from) + 1));
     }
     const auto folder = recordingsFolder();
     for (auto id : armed)
@@ -961,8 +961,8 @@ void Controller::record()
             const auto* t = project.track (id);
             // A Summing track records the master (decision 0052); others armed for audio their input.
             if (t && (t->kind == TrackKind::Summing || (t->input.audioChannel >= 0 && t->armedAudio())))
-                s->startRecording (folder.getNonexistentChildFile (juce::String (t->name).replaceCharacters ("/\\:", "---") + " "
-                                                                   + toJuce (kf::Time::now().formatted ("%Y-%m-%d %H%M%S")), ".wav"),
+                s->startRecording (folder.getNonexistentChildFile (kf::String (t->name).replaceCharacters ("/\\:", "---") + " "
+                                                                   + kf::Time::now().formatted ("%Y-%m-%d %H%M%S"), ".wav"),
                                    engine.sampleRate());
         }
     }
@@ -1125,7 +1125,7 @@ void Controller::finishRecording()
             const auto* t = project.track (rec.track);
             for (auto& pass : rec.passes)
             {
-                const auto out = recordingsFolder().getNonexistentChildFile (juce::String (t ? t->name : "Sample") + " sample", ".wav");
+                const auto out = recordingsFolder().getNonexistentChildFile (kf::String (t ? t->name : "Sample") + " sample", ".wav");
                 const double a = project.tempo.secondsAt (pass.start), b = project.tempo.secondsAt (pass.end());
                 kf::String error;   // filled by the engine
                 const Id tid = rec.track;
@@ -1258,7 +1258,7 @@ void Controller::newProject()
     project = Project();
     beginWorkClock();
     history.clear();
-    file = juce::File();
+    file = kf::File();
     dirty = false;
     activityLog.clear();
     logActivity (activity::Kind::New, "A new song, in Kalibre " + kf::String (KALIBRE_VERSION));
@@ -1272,13 +1272,13 @@ void Controller::newProject()
     sendChangeMessage();
 }
 
-juce::File Controller::projectFolder() const
+kf::File Controller::projectFolder() const
 {
     return file.existsAsFile() ? file.getParentDirectory()
                                : kf::folders::music();
 }
 
-juce::File Controller::editingFile() const
+kf::File Controller::editingFile() const
 {
     return scriptsFolder().getParentDirectory().getChildFile ("Editing.json");
 }
@@ -1301,10 +1301,10 @@ void Controller::storeEditingChoices()
     o["importTurnedOff"] = importTurnedOff;
     o["adaptiveLoading"] = adaptiveLoading;
     o["adaptiveFreezing"] = adaptiveFreezing;
-    editingFile().replaceWithText (toJuce (kf::json::toString (o)));
+    editingFile().replaceWithText (kf::json::toString (o));
 }
 
-juce::File Controller::studioFile() const
+kf::File Controller::studioFile() const
 {
     return scriptsFolder().getParentDirectory().getChildFile ("Studio.json");
 }
@@ -1312,39 +1312,39 @@ juce::File Controller::studioFile() const
 void Controller::setStudio (const ControlSettings& s)
 {
     studio = s;
-    studioFile().replaceWithText (juce::String (saveSettings (s)));
+    studioFile().replaceWithText (kf::String (saveSettings (s)));
     engine.syncDevices.configure (studio);
     if (onStudioChanged) onStudioChanged();
     sendChangeMessage();
 }
 
-juce::File Controller::autosaveFile() const
+kf::File Controller::autosaveFile() const
 {
     auto folder = scriptsFolder().getParentDirectory().getChildFile ("Autosave");
     folder.createDirectory();
-    return folder.getChildFile ((file.existsAsFile() ? file.getFileNameWithoutExtension() : juce::String ("Untitled")) + ".kalibre");
+    return folder.getChildFile ((file.existsAsFile() ? file.getFileNameWithoutExtension() : kf::String ("Untitled")) + ".kalibre");
 }
 
 void Controller::autosave()
 {
     if (! dirty || project.tracks.empty()) return;
     storeDeviceStates();
-    autosaveFile().replaceWithText (juce::String (file::save (stampedForSaving())));
+    autosaveFile().replaceWithText (kf::String (file::save (stampedForSaving())));
 }
 
-juce::File Controller::backupsFolder() const
+kf::File Controller::backupsFolder() const
 {
     if (file.existsAsFile()) return file.getParentDirectory().getChildFile ("Backups");
-    const auto root = backupsRoot != juce::File() ? backupsRoot : scriptsFolder().getParentDirectory().getChildFile ("Backups");
+    const auto root = backupsRoot != kf::File() ? backupsRoot : scriptsFolder().getParentDirectory().getChildFile ("Backups");
     return root.getChildFile ("Untitled");
 }
 
-Array<juce::File> Controller::backups() const
+std::vector<kf::File> Controller::backups() const
 {
-    const auto stem = file.existsAsFile() ? file.getFileNameWithoutExtension() : juce::String ("Untitled");
-    auto found = backupsFolder().findChildFiles (juce::File::findFiles, false, stem + " 2???-??-?? *.kalibre");
+    const auto stem = file.existsAsFile() ? file.getFileNameWithoutExtension() : kf::String ("Untitled");
+    auto found = backupsFolder().findChildFiles (kf::File::findFiles, false, stem + " 2???-??-?? *.kalibre");
     // Newest first: their names are when they were made, to the millisecond.
-    std::sort (found.begin(), found.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName() > b.getFileName(); });
+    std::sort (found.begin(), found.end(), [] (const kf::File& a, const kf::File& b) { return a.getFileName() > b.getFileName(); });
     return found;
 }
 
@@ -1356,16 +1356,16 @@ bool Controller::backup()
     if (text == lastBackupText) return false;
     auto folder = backupsFolder();
     folder.createDirectory();
-    const auto stem = file.existsAsFile() ? file.getFileNameWithoutExtension() : juce::String ("Untitled");
+    const auto stem = file.existsAsFile() ? file.getFileNameWithoutExtension() : kf::String ("Untitled");
     // Named by when it was made, so they sort by name; never two the same.
     auto when = kf::Time::now();
-    auto nameAt = [&] (kf::Time t) { return folder.getChildFile (stem + " " + toJuce (t.formatted ("%Y-%m-%d %H.%M.%S.")) + juce::String (t.getMilliseconds()).paddedLeft ('0', 3) + ".kalibre"); };
+    auto nameAt = [&] (kf::Time t) { return folder.getChildFile (stem + " " + t.formatted ("%Y-%m-%d %H.%M.%S.") + kf::String (t.getMilliseconds()).paddedLeft ('0', 3) + ".kalibre"); };
     while (nameAt (when).exists()) when += 1;   // a millisecond
     const auto f = nameAt (when);
     if (! f.replaceWithText (toJuce (text))) return false;
     lastBackupText = text;
     auto all = backups();
-    for (int i = backupsKept; i < all.size(); ++i) all.getReference (i).deleteFile();
+    for (size_t i = backupsKept; i < all.size(); ++i) all[i].deleteFile();
     return true;
 }
 
@@ -1381,7 +1381,7 @@ bool Controller::openBackup (const kf::File& f)
     return true;
 }
 
-juce::File Controller::recordingsFolder() const
+kf::File Controller::recordingsFolder() const
 {
     auto f = projectFolder().getChildFile ("Audio");
     f.createDirectory();
@@ -1428,7 +1428,7 @@ bool Controller::open (const kf::File& f)
     beginWorkClock();   // the song's own time so far (0091)
     refileEffects (project, engine.plugins());
     history.clear();
-    file = toJuce (f);
+    file = f;
     dirty = false;
     activityLog.clear();
     logActivity (activity::Kind::Open, "Opened " + f.getFileNameWithoutExtension() + " in Kalibre " + kf::String (KALIBRE_VERSION));
@@ -1479,7 +1479,7 @@ bool Controller::save()
     if (! file.getFullPathName().endsWith (".kalibre")) return false;
     storeDeviceStates();
     project.name = file.getFileNameWithoutExtension().toStdString();
-    if (! file.replaceWithText (juce::String (file::save (stampedForSaving()))))
+    if (! file.replaceWithText (kf::String (file::save (stampedForSaving()))))
     {
         say ("The project couldn't be saved. Check the folder can be written to.", true);
         return false;
@@ -1493,9 +1493,9 @@ bool Controller::save()
                      + kf::String (secs / 3600) + ":" + kf::String ((secs / 60) % 60).paddedLeft ('0', 2) + ":" + kf::String (secs % 60).paddedLeft ('0', 2) + " in all)");
         const auto log = activityLogFile();
         if (! log.existsAsFile())
-            log.replaceWithText (juce::String (activity::heading (file.getFileNameWithoutExtension().toStdString(), KALIBRE_VERSION,
+            log.replaceWithText (kf::String (activity::heading (file.getFileNameWithoutExtension().toStdString(), KALIBRE_VERSION,
                                                             ("UTC" + [] { const auto o = kf::Time::now().getUTCOffsetString (true); return o == "Z" ? kf::String ("+00:00") : o; }()).toStdString())));
-        if (! log.appendText (juce::String (activityLog.take())))
+        if (! log.appendText (kf::String (activityLog.take())))
             say ("Saved " + file.getFileNameWithoutExtension() + ", but its activity log couldn't be written beside it.", true, false, false);
     }
     else activityLog.clear();
@@ -1507,13 +1507,13 @@ bool Controller::saveAs (const kf::File& f)
 {
     // The log so far goes with the song to its new name.
     const auto before = activityLogFile();
-    file = toJuce (f.withFileExtension (".kalibre"));
+    file = f.withFileExtension (".kalibre");
     const auto after = activityLogFile();
     if (keepActivityLog && before.existsAsFile() && before != after && ! after.existsAsFile()) before.copyFileTo (after);
     return save();
 }
 
-juce::File Controller::activityLogFile() const
+kf::File Controller::activityLogFile() const
 {
     if (! file.getFullPathName().endsWith (".kalibre")) return {};
     return file.getSiblingFile (file.getFileNameWithoutExtension() + " Activity Log.txt");
@@ -1547,7 +1547,7 @@ bool Controller::printFromDevice (AudioPluginInstance& from, const AudioBuffer<f
     const auto* owner = project.track (track);
     if (! owner || audio.getNumSamples() == 0 || rate <= 0) { say ("The printed sound couldn't be put in the song: its device wasn't found.", true); return false; }
     const kf::String name = kf::String (owner->name) + " " + deviceName;
-    const auto file = recordingsFolder().getNonexistentChildFile (juce::File::createLegalFileName (toJuce (name)), ".wav");
+    const auto file = recordingsFolder().getNonexistentChildFile (kf::File::createLegalFileName (name), ".wav");
     file.getParentDirectory().createDirectory();
     {
         auto writer = audiofile::floatWav (file, rate, audio.getNumChannels());
@@ -1573,7 +1573,7 @@ bool Controller::printFromDevice (AudioPluginInstance& from, const AudioBuffer<f
 
 double Controller::tempoOfAudioFile (const kf::File& f)
 {
-    auto r = audiofile::open (toJuce (f));
+    auto r = audiofile::open (f);
     return audioFileTempo (toJuce (f.getFileName()), r ? audiofile::metadataOf (*r) : StringPairArray());
 }
 
@@ -1643,7 +1643,7 @@ bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std:
     }
     double seconds = 0, sr = 0;
     int channels = 0;
-    if (! AudioCache::describe (toJuce (f), seconds, sr, channels)) { say ("Kalibre can't read that file.", true); return false; }
+    if (! AudioCache::describe (f, seconds, sr, channels)) { say ("Kalibre can't read that file.", true); return false; }
     const double fileTempo = tempoOfAudioFile (original);
     // Split at Transients as it comes in (0095): the hits, in seconds into the file.
     std::vector<double> hits;
@@ -1657,9 +1657,9 @@ bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std:
                 hits.push_back (s / rate);
     }
     // Kept as a 32-bit float WAV, copied into the song's Audio folder if it isn't one (decision 0079).
-    if (! audiofile::isFloatWav (toJuce (f)))
+    if (! audiofile::isFloatWav (f))
     {
-        const auto copy = recordingsFolder().getNonexistentChildFile (toJuce (f.getFileNameWithoutExtension()), ".wav");
+        const auto copy = recordingsFolder().getNonexistentChildFile (f.getFileNameWithoutExtension(), ".wav");
         if (! audiofile::convertToFloatWav (toJuce (f), copy)) { say ("Kalibre couldn't copy " + f.getFileName() + " into the song's Audio folder.", true); return false; }
         f = copy;
     }
@@ -1757,7 +1757,7 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
         return true;
     };
     if (! stems)
-        ok = engine.render (project, projectFolder(), toJuce (f), options, progress, error);
+        ok = engine.render (project, projectFolder(), f, options, progress, error);
     else
     {
         // A file per track, each soloed in turn.
@@ -1769,7 +1769,7 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
             const auto out = f.getParentDirectory().getChildFile (f.getFileNameWithoutExtension() + " - "
                                                                   + kf::String (t.name).replaceCharacters ("/\\:", "---"))
                                 .withFileExtension (f.getFileExtension());
-            ok = engine.render (copy, projectFolder(), toJuce (out), options, progress, error) && ok;
+            ok = engine.render (copy, projectFolder(), out, options, progress, error) && ok;
             ++file;
         }
     }
@@ -1862,7 +1862,7 @@ void Controller::folderFromSelection()
 }
 
 bool Controller::renderTrackAudio (Id id, const std::set<Id>& onlyClips, double start, double end, double tail,
-                                   const juce::File& out, kf::String& error, bool instrumentsOnly, std::function<void (Project&)> adjust)
+                                   const kf::File& out, kf::String& error, bool instrumentsOnly, std::function<void (Project&)> adjust)
 {
     storeDeviceStates();
     // The whole song, so no other plug-in is unloaded; only this track goes out, at unity.
@@ -1910,7 +1910,7 @@ void Controller::freeze (Id id, bool on)
     if (t->frozen) return;
     Tick end = 0;
     for (auto& c : t->clips()) end = std::max (end, c.end());
-    const auto out = recordingsFolder().getNonexistentChildFile (juce::String (t->name) + " frozen", ".wav");
+    const auto out = recordingsFolder().getNonexistentChildFile (kf::String (t->name) + " frozen", ".wav");
     kf::String error;   // filled by the engine
     if (! renderTrackAudio (id, {}, 0, project.tempo.secondsAt (end), 4.0, out, error))
     {
@@ -1929,7 +1929,7 @@ void Controller::refreezeMissing()
         if (! t.frozen || (! t.frozenFile.empty() && kf::File (kf::String (t.frozenFile)).existsAsFile())) continue;
         Tick end = 0;
         for (auto& c : t.clips()) end = std::max (end, c.end());
-        const auto out = recordingsFolder().getNonexistentChildFile (juce::String (t.name) + " frozen", ".wav");
+        const auto out = recordingsFolder().getNonexistentChildFile (kf::String (t.name) + " frozen", ".wav");
         kf::String error;   // filled by the engine
         const Id id = t.id;
         if (renderTrackAudio (id, {}, 0, project.tempo.secondsAt (end), 4.0, out, error))
@@ -1968,7 +1968,7 @@ void Controller::consolidate (const std::set<Id>& chosen)
     if (owner->frozen) { say ("Unfreeze " + kf::String (owner->name) + " to consolidate its clips.", true); return; }
     const Id tid = owner->id;
     if (name.empty()) name = owner->name;
-    const auto out = recordingsFolder().getNonexistentChildFile (juce::String (name) + " consolidated", ".wav");
+    const auto out = recordingsFolder().getNonexistentChildFile (kf::String (name) + " consolidated", ".wav");
     double peak = 1;
     kf::String error;   // filled by the engine
     if (! engine.renderClips (project, tid, chosen, from, to, projectFolder(), out, peak, error))
@@ -2004,7 +2004,7 @@ void Controller::join (const std::set<Id>& chosen)
 {
     // Each track's chosen clips, in the arrangement's order.
     std::map<Id, std::set<Id>> byTrack;
-    StringArray problems;
+    std::vector<kf::String> problems;
     int locked = 0;
     for (auto cid : chosen)
     {
@@ -2014,7 +2014,7 @@ void Controller::join (const std::set<Id>& chosen)
         if (cl->locked || owner->locked) { ++locked; continue; }
         byTrack[owner->id].insert (cid);
     }
-    struct Render { Id track; std::set<Id> clips; juce::File out; double peak = 1; Tick from = 0, to = 0; double seconds = 0; std::string name; };
+    struct Render { Id track; std::set<Id> clips; kf::File out; double peak = 1; Tick from = 0, to = 0; double seconds = 0; std::string name; };
     std::vector<std::set<Id>> merge;   // MIDI, or one recording's pieces
     std::vector<Render> renders;       // audio that needs a new file
     for (auto& [tid, ids] : byTrack)
@@ -2033,16 +2033,16 @@ void Controller::join (const std::set<Id>& chosen)
             if (cl->start < r.from) { r.from = cl->start; r.name = cl->name; }
             r.to = std::max (r.to, cl->end());
         }
-        if (midi > 0 && audio > 0) { problems.add ("on " + juce::String (track->name) + ", a MIDI clip and an audio clip can't become one"); continue; }
+        if (midi > 0 && audio > 0) { problems.push_back ("on " + kf::String (track->name) + ", a MIDI clip and an audio clip can't become one"); continue; }
         Project trial = project;
         if (midi > 0 || tools::glueAll (trial, ids) != 0) { merge.push_back (ids); continue; }
-        if (track->frozen) { problems.add (juce::String (track->name) + " is frozen: unfreeze it to join its audio clips"); continue; }
+        if (track->frozen) { problems.push_back (kf::String (track->name) + " is frozen: unfreeze it to join its audio clips"); continue; }
         if (r.name.empty()) r.name = track->name;
-        r.out = recordingsFolder().getNonexistentChildFile (juce::String (r.name) + " joined", ".wav");
+        r.out = recordingsFolder().getNonexistentChildFile (kf::String (r.name) + " joined", ".wav");
         kf::String error;   // filled by the engine
         if (! engine.renderClips (project, tid, ids, r.from, r.to, projectFolder(), r.out, r.peak, error))
         {
-            problems.add ("on " + juce::String (track->name) + ", the audio couldn't be written (" + toJuce (error) + ")");
+            problems.push_back ("on " + kf::String (track->name) + ", the audio couldn't be written (" + error + ")");
             continue;
         }
         r.seconds = project.tempo.secondsAt (r.to) - project.tempo.secondsAt (r.from);
@@ -2050,7 +2050,7 @@ void Controller::join (const std::set<Id>& chosen)
     }
     if (merge.empty() && renders.empty())
     {
-        say (! problems.isEmpty() ? "Nothing was joined: " + problems.joinIntoString ("; ") + "."
+        say (! problems.empty() ? "Nothing was joined: " + kf::join (problems, "; ") + "."
              : locked > 0 ? kf::String ("Locked clips can't be joined: unlock them first.")
                           : kf::String ("Choose two or more clips on a track to join them: drag a box over them, or Shift-click each."), true);
         return;
@@ -2085,8 +2085,8 @@ void Controller::join (const std::set<Id>& chosen)
     if (! made.empty()) selectedClip = *made.begin();
     kf::String said = made.size() == 1 ? kf::String ("Joined into one clip") : "Joined into " + kf::String ((int) made.size()) + " clips, one on each track";
     said << (renders.empty() ? "." : ": the audio as a new file, sounding as before.");
-    if (! problems.isEmpty()) said << " Not joined: " << problems.joinIntoString ("; ") << ".";
-    say (said, ! problems.isEmpty(), true);
+    if (! problems.empty()) said << " Not joined: " << kf::join (problems, "; ") << ".";
+    say (said, ! problems.empty(), true);
 }
 
 // A clip from the arrangement into a Clip Launcher's slot (0152): rendered to
@@ -2099,7 +2099,7 @@ void Controller::clipIntoLauncher (ClipLauncherProcessor& launcher, Id clipId, i
     if (! clip || ! owner) return;
     if (owner->frozen) { say ("Unfreeze " + kf::String (owner->name) + " to put its clips in the Clip Launcher: its plug-ins are unloaded.", true); return; }
     const kf::String name (clip->name.empty() ? owner->name : clip->name);
-    const auto out = recordingsFolder().getNonexistentChildFile (toJuce (name + " (Clip Launcher)"), ".wav");
+    const auto out = recordingsFolder().getNonexistentChildFile (name + " (Clip Launcher)", ".wav");
     kf::String error;   // filled by the engine
     double gainDb = 0.0;
     bool ok = false;
@@ -2120,7 +2120,7 @@ void Controller::clipIntoLauncher (ClipLauncherProcessor& launcher, Id clipId, i
     slot.on = launcher.grid().at (column, row).on;
     auto g = launcher.grid();
     g.at (column, row) = slot;
-    launcher.perform (toJuce ("Put " + name + " in the Clip Launcher"), [&launcher, g] { launcher.setGrid (g); });
+    launcher.perform ("Put " + name + " in the Clip Launcher", [&launcher, g] { launcher.setGrid (g); });
     say (name + (clip->isMidi() ? " rendered to audio and put" : " put") + " in the Clip Launcher. Click it to play it with the song.", false, true);
 }
 
@@ -2144,7 +2144,7 @@ void Controller::bounceInPlace (const std::set<Id>& chosen)
         Tick from = std::numeric_limits<Tick>::max(), to = 0;
         for (auto cid : clips) if (auto* c = project.clip (cid)) { from = std::min (from, c->start); to = std::max (to, c->end()); }
         const double start = project.tempo.secondsAt (from), end = project.tempo.secondsAt (to);
-        const auto out = recordingsFolder().getNonexistentChildFile (juce::String (t->name) + " bounce", ".wav");
+        const auto out = recordingsFolder().getNonexistentChildFile (kf::String (t->name) + " bounce", ".wav");
         kf::String error;   // filled by the engine
         if (! renderTrackAudio (tid, clips, start, end, 4.0, out, error)) { say ("The clips couldn't be bounced. " + error, true); return; }
         // Its tail kept to where it goes quiet, never shorter than the clips.
@@ -2653,16 +2653,16 @@ Id Controller::addPluginOnNewTrack (const kf::plugins::Description& d, const kf:
     return track;
 }
 
-juce::File Controller::pluginFile (const kf::plugins::Description& d)
+kf::File Controller::pluginFile (const kf::plugins::Description& d)
 {
     const kf::File direct (d.fileOrIdentifier);
-    if (kf::File::isAbsolutePath (d.fileOrIdentifier) && direct.exists()) return toJuce (direct);
+    if (kf::File::isAbsolutePath (d.fileOrIdentifier) && direct.exists()) return direct;
     // An Audio Unit is known by its codes: its bundle is looked for by name where AUs live.
     for (auto dir : { kf::File::getSpecialLocation (kf::File::userHomeDirectory).getChildFile ("Library/Audio/Plug-Ins/Components"),
                       kf::File ("/Library/Audio/Plug-Ins/Components") })
         for (auto& f : dir.findChildFiles (kf::File::findDirectories, false, "*.component"))
             if (f.getFileNameWithoutExtension().equalsIgnoreCase (d.name) || f.getFileNameWithoutExtension().equalsIgnoreCase (d.descriptiveName))
-                return toJuce (f);
+                return f;
     return {};
 }
 
@@ -2869,7 +2869,7 @@ void Controller::captureAudio (double seconds)
     // Trim silence at the front.
     int first = 0;
     while (first < audio.getNumSamples() && std::abs (audio.getSample (0, first)) < 1.0e-3f && std::abs (audio.getSample (1, first)) < 1.0e-3f) ++first;
-    const auto f = recordingsFolder().getNonexistentChildFile (juce::String (t->name) + " Capture", ".wav");
+    const auto f = recordingsFolder().getNonexistentChildFile (kf::String (t->name) + " Capture", ".wav");
     auto w = audiofile::floatWav (f, engine.sampleRate(), 2);   // decision 0079
     if (! w) { say ("The captured audio couldn't be saved.", true); return; }
     audiofile::write (*w, audio, first, audio.getNumSamples() - first);
@@ -2885,7 +2885,7 @@ void Controller::touched (const Engine::Touch& t)
     Track* owner = nullptr;
     if (! project.device (t.device, &owner)) return;
     const bool changed = lastTouched.device != t.device || lastTouched.param != t.param;
-    lastTouched = { owner->id, t.device, t.param, AutoTarget::Kind::DeviceParam, toJuce (t.name) };
+    lastTouched = { owner->id, t.device, t.param, AutoTarget::Kind::DeviceParam, t.name };
 
     // Writing automation while playing, for Touch, Latch, Write and Trim.
     AutoTarget target;
@@ -2945,7 +2945,7 @@ void Controller::finishWriting()
 void Controller::touchedMix (Id track, AutoTarget::Kind kind, const kf::String& name)
 {
     const auto* t = project.track (track);
-    lastTouched = { track, 0, -1, kind, toJuce ((t ? kf::String (t->name) + " " : kf::String()) + name) };
+    lastTouched = { track, 0, -1, kind, (t ? kf::String (t->name) + " " : kf::String()) + name };
     sendChangeMessage();
 }
 
@@ -3085,7 +3085,7 @@ void giveTable (Modulator& m)
 }
 } // namespace
 
-juce::String Controller::modulatorKindName (ModKind k)
+kf::String Controller::modulatorKindName (ModKind k)
 {
     static const char* names[] { "LFO", "ADSR Envelope", "ADR Envelope", "Envelope Follower", "Drawn Wavetable" };
     return names[std::clamp ((int) k, 0, 4)];
@@ -3268,7 +3268,7 @@ Tick Controller::snapDown (Tick t) const
 }
 
 //==============================================================================
-juce::File Controller::scriptsFolder() const
+kf::File Controller::scriptsFolder() const
 {
     auto f = kf::folders::support().getChildFile ("Scripts");
     f.createDirectory();
@@ -3277,14 +3277,14 @@ juce::File Controller::scriptsFolder() const
 
 void Controller::runScript (const kf::File& f)
 {
-    juce::String said;
+    kf::String said;
     if (! runScriptCode (f.loadFileAsString(), f.getFileNameWithoutExtension(), said)) { say (f.getFileNameWithoutExtension() + ": " + said, true); return; }
     if (said.isNotEmpty()) say (said);
 }
 
 // A script's text run as one undo step named `name`: false (and why, in `said`)
 // when it failed; what it printed in `said` when it ran (0019, and agents, 0099).
-bool Controller::runScriptCode (const kf::String& code, const kf::String& name, juce::String& said)
+bool Controller::runScriptCode (const kf::String& code, const kf::String& name, kf::String& said)
 {
     script::Context ctx;
     ctx.selectedTracks = selectedTracks;
@@ -3303,13 +3303,13 @@ bool Controller::runScriptCode (const kf::String& code, const kf::String& name, 
     storeDeviceStates();
     Project before = project;
     const auto r = script::run (project, code.toStdString(), name.toStdString(), ctx);
-    if (! r.ok) { said = juce::String (r.error); return false; }
+    if (! r.ok) { said = kf::String (r.error); return false; }
     if (edit::overTrackLimit (project) && project.tracks.size() > before.tracks.size())
     {
         project = std::move (before);
         refuseTooManyTracks();
         sendChangeMessage();
-        said = "It would make more than " + juce::String (edit::maxTracks) + " tracks.";
+        said = "It would make more than " + kf::String (edit::maxTracks) + " tracks.";
         return false;
     }
     selectedClip = r.after.selectedClip;
@@ -3320,7 +3320,7 @@ bool Controller::runScriptCode (const kf::String& code, const kf::String& name, 
         dirty = true;
         syncEngine();
     }
-    said = juce::String (r.printed).trim();
+    said = kf::String (r.printed).trim();
     sendChangeMessage();
     return true;
 }

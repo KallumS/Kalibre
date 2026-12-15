@@ -66,7 +66,7 @@ protected:
     int dragLane = -1, dragStep = -1;
     double dragStartValue = 0;
     noteopt::Kind kind = noteopt::Kind::Velocity;
-    theme::HouseButton option { juce::String::fromUTF8 ("Velocity \xe2\x96\xbe"), "What dragging a hit sets: its velocity, its chance of playing, or how far its velocity or timing may wander." };
+    theme::HouseButton option { kf::String::fromUTF8 ("Velocity \xe2\x96\xbe"), "What dragging a hit sets: its velocity, its chance of playing, or how far its velocity or timing may wander." };
     theme::HouseButton randomise { "Random", "A new drum groove from Good Idea, every click: replaces this grid's hits (Undo puts them back)." };
     void random();
     FeelControls feel;
@@ -76,7 +76,7 @@ protected:
     Project before;
 
     void read();
-    void write (const juce::String& label);
+    void write (const kf::String& label);
     std::vector<patterns::Lane> kitLanes (int steps) const;
     int stepsFor (const Clip&) const;
     kf::draw::IntRect cellArea() const;
@@ -110,7 +110,7 @@ private:
     int dragStep = -1, dragPitch = 60, dragVelocity = 100;
     double dragValue = 0;
     noteopt::Kind kind = noteopt::Kind::Velocity;
-    theme::HouseButton option { juce::String::fromUTF8 ("Velocity \xe2\x96\xbe"), "What " + ui::optionClick ("drag") + " sets on a step: its velocity, its chance of playing, or how far its velocity or timing may wander." };
+    theme::HouseButton option { kf::String::fromUTF8 ("Velocity \xe2\x96\xbe"), "What " + ui::optionClick ("drag") + " sets on a step: its velocity, its chance of playing, or how far its velocity or timing may wander." };
     kf::draw::IntRect cellsArea() const;
     void resized() override;
     theme::HouseButton randomise { "Random", "A new tune from Good Idea in the song's key, every click: replaces these steps (Undo puts them back)." };
@@ -121,7 +121,7 @@ private:
     Project before;
     size_t historyAtClick = 0;   // a double-click's first click undone, so it is one step (the UAT)
     void read();
-    void write (const juce::String&);
+    void write (const kf::String&);
     int stepAt (int x) const;
     int lit = -1;
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
@@ -148,7 +148,7 @@ private:
     struct Row
     {
         int pitch = 36;
-        juce::String name;
+        kf::String name;
         int steps = 16, pulses = 4, rotation = 0, velocity = 100;
         std::unique_ptr<theme::Slider> stepsKnob, pulsesKnob, rotationKnob;
         std::unique_ptr<theme::HouseButton> drum;
@@ -157,7 +157,7 @@ private:
     theme::HouseButton addRow { "Add Drum", "Add another Euclidean rhythm on another drum." };
     theme::HouseButton randomise { "Random", "New steps, hits and rotation for every drum, every click: written into the clip (Undo puts back what was there)." };
     void random();
-    void applyAll (const juce::String& label);   // empty: no undo step (a drag in progress)
+    void applyAll (const kf::String& label);   // empty: no undo step (a drag in progress)
     FeelControls feel;
     Project before;
     patterns::Grid gridFor (const Row&, const PatternFeel&) const;

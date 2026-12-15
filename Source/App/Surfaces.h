@@ -56,9 +56,9 @@ private:
     Controller& c;
     McpServer mcp { c };
     kf::SpinLock inputLock;
-    juce::String mackieIn;
+    kf::String mackieIn;
     std::unique_ptr<ownmidi::Output> mackieOut;
-    juce::String huiIn;
+    kf::String huiIn;
     std::unique_ptr<ownmidi::Output> huiOut;
     hui::Decoder huiDecoder;
     std::array<bool, 8> huiTouched {};
@@ -82,7 +82,7 @@ private:
     std::unique_ptr<kf::osc::Receiver> oscIn;
     kf::osc::Sender oscOut;
     bool oscConnected = false;
-    std::map<juce::String, juce::String> oscShown;
+    std::map<kf::String, kf::String> oscShown;
 
     void send (const juce::MidiMessage&);
     void sendBytes (const std::uint8_t* data, int size);

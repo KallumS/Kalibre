@@ -88,19 +88,19 @@ int main (int argc, char** argv)
     // Kalibre's folders moved to a scratch folder before anything reads or writes
     // one (0191), as the benchmark's and the app tests' are: run on the musician's
     // Mac, the renderer wrote their real settings and an autosave (13 December).
-    const auto scratch = File::getSpecialLocation (File::tempDirectory)
-                             .getChildFile ("kalibre-render-" + String (kf::time::nowMs()));
-    kf::folders::useInstead (scratch);
+    const auto scratch = kf::File::getSpecialLocation (kf::File::tempDirectory)
+                             .getChildFile ("kalibre-render-" + kf::String (kf::time::nowMs()));
+    kf::folders::useInstead (toJuce (scratch));
     ScopedJuceInitialiser_GUI gui;
     kal::useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
     theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
-    const File out = argc > 1 ? File::getCurrentWorkingDirectory().getChildFile (argv[1]) : File::getCurrentWorkingDirectory();
+    const kf::File out = argc > 1 ? kf::File::getCurrentWorkingDirectory().getChildFile (argv[1]) : kf::File::getCurrentWorkingDirectory();
     const float scale = argc > 2 ? (float) atof (argv[2]) : 1.0f;
     out.createDirectory();
     {
         // A made-up list of plug-ins, some turned off, for the Plug-in Manager (decision 0047).
-        const auto pluginFolder = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-render-plugins");
+        const auto pluginFolder = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-render-plugins");
         pluginFolder.deleteRecursively();
         pluginFolder.createDirectory();
         {
@@ -110,7 +110,7 @@ int main (int argc, char** argv)
                 juce::PluginDescription d;   // written as a list file, by JUCE's XML here
                 d.name = name; d.manufacturerName = maker; d.pluginFormatName = format; d.fileOrIdentifier = file;
                 d.isInstrument = instrument; d.numInputChannels = instrument ? 0 : 2; d.numOutputChannels = 2;
-                d.uniqueId = d.deprecatedUid = String (name).hashCode();
+                d.uniqueId = d.deprecatedUid = kf::String (name).hashCode();
                 d.category = instrument ? "Instrument" : "Fx";
                 xml.addChildElement (d.createXml().release());
             };
@@ -142,7 +142,7 @@ int main (int argc, char** argv)
                 d.fileOrIdentifier = "/Library/Audio/Plug-Ins/VST3/Falcon.vst3";
                 block ("/Library/Audio/Plug-Ins/VST3/Falcon.vst3", 3, "")->addChildElement (d.createXml().release());
             }
-            xml.writeTo (pluginFolder.getChildFile ("Plug-ins.xml"));
+            xml.writeTo (toJuce (pluginFolder.getChildFile ("Plug-ins.xml")));
         }
         PluginManager plugins (pluginFolder);
         // Pictures of three of them (0138), made-up windows drawn here: knobs on a panel, keys under an instrument's.
@@ -175,7 +175,7 @@ int main (int argc, char** argv)
                 }
                 return img;
             };
-            auto describe = [&] (const String& name)
+            auto describe = [&] (const kf::String& name)
             {
                 for (auto& d : plugins.known().getTypes()) if (d.name == name) return d;
                 return kf::plugins::Description();
@@ -189,7 +189,7 @@ int main (int argc, char** argv)
         c.project = demo::song();
         {
             // A vocal recorded three times round the loop, to show takes and comping.
-            const auto wav = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-render-vocal.wav");
+            const auto wav = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-render-vocal.wav");
             AudioBuffer<float> b (2, 48000 * 16);
             for (int i = 0; i < b.getNumSamples(); ++i)
             {
@@ -227,7 +227,7 @@ int main (int argc, char** argv)
         window.setSize (1440, 900);
         c.say ("This is the message line: what just happened, with Undo; then what is chosen, or what the pointer is over.", false, true);
 
-        auto shoot = [&] (const String& name)
+        auto shoot = [&] (const kf::String& name)
         {
             window->resized();
             MessageManager::getInstance()->runDispatchLoopUntil (50);
@@ -235,12 +235,12 @@ int main (int argc, char** argv)
             PNGImageFormat png;
             const auto f = out.getChildFile (name + ".png");
             f.deleteFile();
-            FileOutputStream s (f);
+            FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
             png.writeImageToStream (image, s);
             std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
         };
         // A part of the window, for the homepage's smaller pictures.
-        auto shootArea = [&] (const String& name, Rectangle<int> area)
+        auto shootArea = [&] (const kf::String& name, Rectangle<int> area)
         {
             window->resized();
             MessageManager::getInstance()->runDispatchLoopUntil (50);
@@ -248,7 +248,7 @@ int main (int argc, char** argv)
             PNGImageFormat png;
             const auto f = out.getChildFile (name + ".png");
             f.deleteFile();
-            FileOutputStream s (f);
+            FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
             png.writeImageToStream (image, s);
             std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
         };
@@ -270,20 +270,20 @@ int main (int argc, char** argv)
             {
                 window->setTheme (i);
                 MessageManager::getInstance()->runDispatchLoopUntil (50);
-                const String name (theme::palettes()[(size_t) i].name);
-                shoot ("theme-" + String (i) + "-" + name.toLowerCase().replace (" ", "-"));
+                const kf::String name (theme::palettes()[(size_t) i].name);
+                shoot ("theme-" + kf::String (i) + "-" + name.toLowerCase().replace (" ", "-"));
                 window->resized();
                 const auto image = window.createComponentSnapshot (window.getLocalBounds(), true, 1.0f);
                 const int x = (i % 2) * cellW, y = (i / 2) * cellH;
                 sg.setColour (Colour (0xffDDE1E7));
                 sg.setFont (theme::font (15.0f));
-                sg.drawText (name, x + 10, y, cellW - 20, 28, Justification::centredLeft, false);
+                sg.drawText (toJuce (name), x + 10, y, cellW - 20, 28, Justification::centredLeft, false);
                 sg.drawImage (image, x, y + 28, cellW, cellH - 28, 0, 0, image.getWidth(), image.getHeight());
             }
             PNGImageFormat png;
             const auto f = out.getChildFile ("themes.png");
             f.deleteFile();
-            FileOutputStream st (f);
+            FileOutputStream st (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
             png.writeImageToStream (sheet, st);
             std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
         }
@@ -432,7 +432,7 @@ int main (int argc, char** argv)
             PNGImageFormat png;
             const auto f = out.getChildFile ("61-export-queue.png");
             f.deleteFile();
-            FileOutputStream s (f);
+            FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
             png.writeImageToStream (image, s);
             std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
             c.project.exportQueue.clear();
@@ -621,7 +621,7 @@ int main (int argc, char** argv)
             MessageManager::getInstance()->runDispatchLoopUntil (50);
         shoot ("10b-patches");
         // The studio and the keys: windows of their own (0110).
-        auto shootWindow = [&] (SettingsWindow& w, const String& name)
+        auto shootWindow = [&] (SettingsWindow& w, const kf::String& name)
         {
             w.setVisible (true);
             MessageManager::getInstance()->runDispatchLoopUntil (100);
@@ -629,7 +629,7 @@ int main (int argc, char** argv)
             PNGImageFormat png;
             const auto f = out.getChildFile (name + ".png");
             f.deleteFile();
-            FileOutputStream s (f);
+            FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
             png.writeImageToStream (image, s);
             std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
             w.setVisible (false);
@@ -661,21 +661,21 @@ int main (int argc, char** argv)
         shootWindow (window->showKeys(), "33-keys");
         // DAW Battle Pass (0111): its welcome, then each page, in its own window.
         {
-            const auto data = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-render-battle-pass");
+            const auto data = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-render-battle-pass");
             data.deleteRecursively();
             BattlePass::resourceFolder() = data.getChildFile ("Kalibre");
             BattlePass::reaperFolder() = data.getChildFile ("REAPER");
             BattlePass pass (c);
             pass.show();
             auto* w = pass.window();
-            auto shootPass = [&] (const String& name, int wait = 900)
+            auto shootPass = [&] (const kf::String& name, int wait = 900)
             {
                 MessageManager::getInstance()->runDispatchLoopUntil (wait);
                 auto image = w->snapshot (scale);   // Kalibre's own window (0197 layer 7)
                 PNGImageFormat png;
                 const auto f = out.getChildFile (name + ".png");
                 f.deleteFile();
-                FileOutputStream st (f);
+                FileOutputStream st (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
                 png.writeImageToStream (image, st);
                 std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
             };
@@ -691,8 +691,8 @@ int main (int argc, char** argv)
             shootPass ("45-battle-pass-welcome", 4000);
             for (auto* page : { "pass", "quests", "shop", "gear", "loot", "ideas", "trophies", "stats" })
             {
-                pass.run (String ("ui.modals = {}; ui.tab = '") + page + "'; return 'ok'");
-                shootPass (String ("46-battle-pass-") + page);
+                pass.run (kf::String ("ui.modals = {}; ui.tab = '") + page + "'; return 'ok'");
+                shootPass (kf::String ("46-battle-pass-") + page);
             }
             pass.hide();
             data.deleteRecursively();
@@ -720,10 +720,10 @@ int main (int argc, char** argv)
         }
         // The Sounds tab (decision 0094): a small library of drums, loops and MIDI.
         {
-            const auto lib = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-render-library");
+            const auto lib = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-render-library");
             lib.deleteRecursively();
             const auto sounds = lib.getChildFile ("Sounds");
-            auto write = [&] (const String& name, double seconds, std::function<float (double)> fn)
+            auto write = [&] (const kf::String& name, double seconds, std::function<float (double)> fn)
             {
                 const auto f = sounds.getChildFile (name);
                 f.getParentDirectory().createDirectory();
@@ -745,7 +745,7 @@ int main (int argc, char** argv)
             write ("Loops/Pad Swell 120bpm.wav", 4.0, [&] (double t) { return (float) (0.5 * std::sin (pi * t / 4) * (std::sin (2 * pi * 220 * t) + 0.5 * std::sin (2 * pi * 277 * t))); });
             write ("Loops/Pluck Arp 120bpm.wav", 2.0, [&] (double t) { return (float) (0.7 * std::exp (-std::fmod (t * 4, 1.0) * 6) * std::sin (2 * pi * 440 * t)); });
             write ("Vocals/Ooh Stack.wav", 1.8, [&] (double t) { return (float) (0.6 * std::sin (pi * t / 1.8) * std::sin (2 * pi * 330 * t + std::sin (2 * pi * 5 * t))); });
-            auto midi = [&] (const String& name, std::vector<std::array<int, 3>> notes)   // start, length (sixteenths), pitch
+            auto midi = [&] (const kf::String& name, std::vector<std::array<int, 3>> notes)   // start, length (sixteenths), pitch
             {
                 MidiFile mf;
                 mf.setTicksPerQuarterNote (480);
@@ -759,7 +759,7 @@ int main (int argc, char** argv)
                 mf.addTrack (seq);
                 const auto f = sounds.getChildFile (name);
                 f.getParentDirectory().createDirectory();
-                FileOutputStream out (f);
+                FileOutputStream out (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
                 mf.writeTo (out);
             };
             std::vector<std::array<int, 3>> chords;
@@ -840,15 +840,15 @@ int main (int argc, char** argv)
             PNGImageFormat png;
             const auto f = out.getChildFile ("15-plugin-manager.png");
             f.deleteFile();
-            FileOutputStream s (f);
+            FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
             png.writeImageToStream (image, s);
             std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
         }
         // The Articulation Manager's window (decision 0072): Note Position Fixer's test maps imported.
         {
-            c.articulationFolder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreRender-articulations");
+            c.articulationFolder = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("KalibreRender-articulations");
             c.articulationFolder.deleteRecursively();
-            const File fixtures = File (KALIBRE_SOURCE_DIR).getChildFile ("Tests/fixtures/articulations");
+            const kf::File fixtures = kf::File (KALIBRE_SOURCE_DIR).getChildFile ("Tests/fixtures/articulations");
             c.importArticulationMaps ({ fixtures.getChildFile ("Test Strings.expressionmap"), fixtures.getChildFile ("Test Strings.reabank"),
                                         fixtures.getChildFile ("Test Strings.plist") });
             // Two articulations given their own delays (decision 0082).
@@ -866,7 +866,7 @@ int main (int argc, char** argv)
             const auto f = out.getChildFile ("24-articulation-manager.png");
             f.deleteFile();
             {
-                FileOutputStream s (f);
+                FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
                 png.writeImageToStream (image, s);
             }
             std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
@@ -881,12 +881,12 @@ int main (int argc, char** argv)
                 c.importArticulationMaps ({ top });
                 manager->refresh();
                 for (int i = 0; i < (int) manager->shownRows().size(); ++i)
-                    if (String (manager->shownRows()[(size_t) i].map.folder).contains ("Albion")) { manager->choose (i); break; }
+                    if (kf::String (manager->shownRows()[(size_t) i].map.folder).contains ("Albion")) { manager->choose (i); break; }
                 MessageManager::getInstance()->runDispatchLoopUntil (50);
                 const auto folders = manager.createComponentSnapshot (manager.getLocalBounds(), true, scale);
                 const auto g = out.getChildFile ("24b-articulation-folders.png");
                 g.deleteFile();
-                FileOutputStream s (g);
+                FileOutputStream s (toJuce (g));   // JUCE's PNG writer takes JUCE's stream
                 png.writeImageToStream (folders, s);
                 std::printf ("wrote %s\n", g.getFullPathName().toRawUTF8());
             }
@@ -1043,7 +1043,7 @@ int main (int argc, char** argv)
             PNGImageFormat png;
             const auto f = out.getChildFile ("27-fix-note-timings-and-volume.png");
             f.deleteFile();
-            FileOutputStream s (f);
+            FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
             png.writeImageToStream (image, s);
             std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
         }
@@ -1066,7 +1066,7 @@ int main (int argc, char** argv)
                 PNGImageFormat png;
                 const auto f = out.getChildFile ("26-note-delay-lane.png");
                 f.deleteFile();
-                FileOutputStream s (f);
+                FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
                 png.writeImageToStream (image, s);
                 std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
                 for (auto& n : c.project.clip (clip)->midi.notes) n.delayMs = 0;
@@ -1075,14 +1075,14 @@ int main (int argc, char** argv)
         }
         // The toolbox (decision 0092): Control-right-click over the arrangement and the piano roll.
         {
-            auto snap = [&] (Component& comp, const String& name)
+            auto snap = [&] (Component& comp, const kf::String& name)
             {
                 MessageManager::getInstance()->runDispatchLoopUntil (50);
                 auto image = comp.createComponentSnapshot (comp.getLocalBounds(), true, scale);
                 PNGImageFormat png;
                 const auto f = out.getChildFile (name + ".png");
                 f.deleteFile();
-                FileOutputStream s (f);
+                FileOutputStream s (toJuce (f));   // JUCE's PNG writer takes JUCE's stream
                 png.writeImageToStream (image, s);
                 std::printf ("wrote %s\n", f.getFullPathName().toRawUTF8());
             };
@@ -1131,7 +1131,7 @@ int main (int argc, char** argv)
             edit::moveTrack (c.project, ft, c.project.tracks.front().id, 0);   // at the top, in view
             c.project.track (ft)->colour = 0xffB48EDB;
             for (auto& sp : jsfxDevices())
-                if (String (sp.id) == "reverberator") edit::addDevice (c.project, ft, jsfxRef (sp), sp.role);
+                if (kf::String (sp.id) == "reverberator") edit::addDevice (c.project, ft, jsfxRef (sp), sp.role);
             const Id a1 = edit::addMidiClip (c.project, ft, PPQ * 4, PPQ * 8);
             const Id a2 = edit::addMidiClip (c.project, ft, PPQ * 10, PPQ * 6);
             c.project.clip (a1)->name = "Wash";
@@ -1170,7 +1170,7 @@ int main (int argc, char** argv)
         {
             const Id jt = edit::addTrack (c.project, TrackKind::Track, "Reese");
             for (auto& sp : jsfxDevices())
-                if (String (sp.id) == "reese-basser" || String (sp.id) == "reverberator") edit::addDevice (c.project, jt, jsfxRef (sp), sp.role);
+                if (kf::String (sp.id) == "reese-basser" || kf::String (sp.id) == "reverberator") edit::addDevice (c.project, jt, jsfxRef (sp), sp.role);
             c.focusTrack = jt;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
@@ -1186,7 +1186,7 @@ int main (int argc, char** argv)
             const Id at = edit::addTrack (c.project, TrackKind::Track, "Violins 1");
             Id autoccDevice = 0;
             for (auto& sp : jsfxDevices())
-                if (String (sp.id) == "autocc") autoccDevice = edit::addDevice (c.project, at, jsfxRef (sp), sp.role);
+                if (kf::String (sp.id) == "autocc") autoccDevice = edit::addDevice (c.project, at, jsfxRef (sp), sp.role);
             edit::addDevice (c.project, at, synthRef(), DeviceRole::Instrument);
             c.focusTrack = at;
             c.zoneTab = ZoneTab::Devices;
@@ -1218,7 +1218,7 @@ int main (int argc, char** argv)
             c.focusTrack = mt;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
-            auto name = [&] (int param) { auto* inst = engine.instance (synth); auto* p = inst ? inst->getParameters()[param] : nullptr; return p ? p->getName (64) : String ("Control"); };
+            auto name = [&] (int param) { auto* inst = engine.instance (synth); auto* p = inst ? inst->getParameters()[param] : nullptr; return p ? p->getName (64) : kf::String ("Control"); };
             const Id lfo = c.addModulator (mt, ModKind::Lfo);
             c.addModulatorTarget (mt, lfo, synth, 6, name (6));
             c.addModulatorTarget (mt, lfo, synth, 7, name (7));
@@ -1258,13 +1258,13 @@ int main (int argc, char** argv)
         // Filter Drawer, EQ Drawer and Waveshape Drawer, each alone (decision 0154); Audio Gen (0156).
         for (const char* which : { "legato", "drawer", "filter-drawer", "eq-drawer", "waveshape-drawer", "audio-gen" })
         {
-            const bool legato = String (which) == "legato";
-            const Id jt = edit::addTrack (c.project, TrackKind::Track, legato ? "Violins" : String (which) == "audio-gen" ? "Drums" : "Drawn");
+            const bool legato = kf::String (which) == "legato";
+            const Id jt = edit::addTrack (c.project, TrackKind::Track, legato ? "Violins" : kf::String (which) == "audio-gen" ? "Drums" : "Drawn");
             for (auto& sp : jsfxDevices())
             {
-                const String id (sp.id);
+                const kf::String id (sp.id);
                 if (legato && (id == "legato-creator-midi" || id == "legato-creator")) edit::addDevice (c.project, jt, jsfxRef (sp), sp.role);
-                if (String (which) == "drawer" && id == "audio-drawer") edit::addDevice (c.project, jt, jsfxRef (sp), sp.role);
+                if (kf::String (which) == "drawer" && id == "audio-drawer") edit::addDevice (c.project, jt, jsfxRef (sp), sp.role);
                 if (id == which) edit::addDevice (c.project, jt, jsfxRef (sp), sp.role);
             }
             // The two halves alone, so both windows show: in a song the instrument goes between them.
@@ -1273,7 +1273,7 @@ int main (int argc, char** argv)
             c.refresh();
             window->lowerHeight = legato ? 420 : 720;
             for (int i = 0; i < 12; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);   // their windows draw on a timer
-            const String w (which);
+            const kf::String w (which);
             shoot (legato ? "21e-legato-creator" : w == "drawer" ? "21f-audio-drawer" : "21g-" + w);
             window->lowerHeight = 320;
             edit::removeTrack (c.project, jt);
@@ -1288,9 +1288,9 @@ int main (int argc, char** argv)
             c.refresh();
             if (auto* cl = kfOf<ClipLauncherProcessor> (engine.instance (dev)))
             {
-                const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-render-launcher");
+                const auto folder = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-render-launcher");
                 folder.createDirectory();
-                auto sound = [&] (const String& name, double seconds)
+                auto sound = [&] (const kf::String& name, double seconds)
                 {
                     const auto f = folder.getChildFile (name + ".wav");
                     if (f.existsAsFile()) return f.getFullPathName().toStdString();
@@ -1339,14 +1339,14 @@ int main (int argc, char** argv)
         {
             const Id tt = edit::addTrack (c.project, TrackKind::Track, "Tools");
             for (auto& sp : luaTools())
-                if (String (sp.id) == id) edit::addDevice (c.project, tt, luaToolRef (sp), DeviceRole::MidiFx);
+                if (kf::String (sp.id) == id) edit::addDevice (c.project, tt, luaToolRef (sp), DeviceRole::MidiFx);
             c.focusTrack = tt;
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
             window->lowerHeight = 560;
             for (int i = 0; i < 12; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);   // the script draws on a timer
-            shoot ("23-" + String (id));
-            if (String (id) == "orchestration-helper")
+            shoot ("23-" + kf::String (id));
+            if (kf::String (id) == "orchestration-helper")
             {
                 // Typed into its search box, as from the keyboard.
                 std::function<Component* (Component&)> find = [&] (Component& in) -> Component*
@@ -1361,7 +1361,7 @@ int main (int argc, char** argv)
                 Component* ed = find (window);
                 if (ed != nullptr)
                 {
-                    for (auto ch : String ("trombone")) ed->keyPressed (KeyPress ((int) ch, 0, ch));
+                    for (auto ch : juce::String ("trombone")) ed->keyPressed (KeyPress ((int) ch, 0, ch));
                     for (int i = 0; i < 12; ++i) MessageManager::getInstance()->runDispatchLoopUntil (40);
                     shoot ("23-orchestration-helper-search");
                 }
@@ -1409,7 +1409,7 @@ int main (int argc, char** argv)
                 c.focusTrack = slicer;
                 c.refresh();
                 MessageManager::getInstance()->runDispatchLoopUntil (100);
-                const auto loopFile = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-render-break.wav");
+                const auto loopFile = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-render-break.wav");
                 {
                     AudioBuffer<float> b (2, 96000);
                     kf::Random rnd (3);
@@ -1454,7 +1454,7 @@ int main (int argc, char** argv)
                     for (int i = 0; i < 8; ++i)
                     {
                         if (names[i][0] == 0) continue;
-                        const auto f = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-render-drums").getChildFile (String (names[i]) + ".wav");
+                        const auto f = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-render-drums").getChildFile (kf::String (names[i]) + ".wav");
                         f.getParentDirectory().createDirectory();
                         AudioBuffer<float> b (2, 9600);
                         for (int n = 0; n < b.getNumSamples(); ++n)
@@ -1499,7 +1499,7 @@ int main (int argc, char** argv)
                     int n = 0;
                     for (auto& [pad, name] : sounds)
                     {
-                        const auto f = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-render-pads").getChildFile (String (name) + ".wav");
+                        const auto f = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-render-pads").getChildFile (kf::String (name) + ".wav");
                         f.getParentDirectory().createDirectory();
                         AudioBuffer<float> b (2, 4800);
                         for (int i = 0; i < b.getNumSamples(); ++i)

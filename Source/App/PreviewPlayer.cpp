@@ -137,7 +137,7 @@ std::unique_ptr<AudioBuffer<float>> PreviewPlayer::render (const library::Item& 
 void PreviewPlayer::play (const library::Item& item, bool sync, double songBpm)
 {
     const int id = ++requested;
-    path = juce::String (item.path);
+    path = kf::String (item.path);
     const double rate = deviceRate.load();
     auto alivePtr = alive;
     pool.removeAllJobs (false, 0);

@@ -40,7 +40,7 @@ PluginRef containerRef()
 
 namespace
 {
-String hz (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : String (kf::roundToInt (f)) + " Hz"; }
+String hz (float f) { return f >= 1000.0f ? toJuce (ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1)) + " kHz" : String (kf::roundToInt (f)) + " Hz"; }
 
 kf::audio::Range<float> hzRange()
 {

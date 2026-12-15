@@ -60,10 +60,10 @@ void MainView::showAbout()
     uikf::ask (w);
 }
 
-juce::String MainView::aboutText()
+kf::String MainView::aboutText()
 {
     // Which build (0151): CI's number, as its Actions list shows it; 0 when made elsewhere.
-    return juce::String (KALIBRE_VERSION) + (KALIBRE_BUILD == 0 ? " (made on this computer)" : "")
+    return kf::String (KALIBRE_VERSION) + (KALIBRE_BUILD == 0 ? " (made on this computer)" : "")
            + "\n\nA DAW made to be exactly right for one musician. "
              "What changed in each build is in docs/CHANGES.md, in Kalibre's repository.";
 }
@@ -112,18 +112,18 @@ kf::ui::Menu MainView::menuFor (int index)
                 {
                     if (! f.existsAsFile()) { c.say ("There's no autosave for this project yet: one is made every three minutes while there are changes."); return; }
                     const auto keep = c.file;
-                    if (c.open (f)) { c.file = keep; c.dirty = true; c.say ("Opened the autosave from " + f.getLastModificationTime().toString (true, true, false) + ". Save to keep it."); }
+                    if (c.open (f)) { c.file = keep; c.dirty = true; c.say ("Opened the autosave from " + kf::Time (f.getLastModificationTime()).toString (true, true, false) + ". Save to keep it."); }
                 });
             }));
             // Backups (decision 0073): every 15 minutes while it has changed.
             kf::ui::Menu backups;
             const auto found = c.backups();
-            for (int i = 0; i < kf::smallest (12, found.size()); ++i)
+            for (int i = 0; i < kf::smallest (12, (int) found.size()); ++i)
             {
-                const auto f = found[i];
-                backups.addItem (item (f.getLastModificationTime().toString (true, true, false), [this, f] { checkSaved ([this, f] { c.openBackup (f); }); }));
+                const auto f = found[(size_t) i];
+                backups.addItem (item (kf::Time (f.getLastModificationTime()).toString (true, true, false), [this, f] { checkSaved ([this, f] { c.openBackup (f); }); }));
             }
-            if (found.isEmpty()) backups.addItem (item ("No backups yet: one is made every 15 minutes while there are changes", [] {}, {}, false));
+            if (found.empty()) backups.addItem (item ("No backups yet: one is made every 15 minutes while there are changes", [] {}, {}, false));
             backups.addSeparator();
             backups.addItem (item (kf::String (ui::words().showInFiles).replace ("Show in", "Show Backups in"), [this]
             {
@@ -140,17 +140,17 @@ kf::ui::Menu MainView::menuFor (int index)
             m.addSubMenu ("New from Template", templates);
             m.addSeparator();
             m.addItem (item ("Save", [this] { saveFile(); }, k ("save")));
-            m.addItem (item (ui::u8 ("Save As\xe2\x80\xa6"), [this] { c.file = juce::File(); saveFile(); }, k ("saveAs")));
+            m.addItem (item (ui::u8 ("Save As\xe2\x80\xa6"), [this] { c.file = kf::File(); saveFile(); }, k ("saveAs")));
             m.addItem (item (ui::u8 ("Save as Template\xe2\x80\xa6"), [this]
             {
                 kf::ui::Question w ("Save as Template", "New songs can start from this one's tracks, plug-ins and routing.");
-                w.addText ("name", own (c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("My Template")));
+                w.addText ("name", own (c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("My Template")));
                 w.addButton ("Tracks and Plug-ins", 1, kf::ui::Question::Key::returnKey);
                 w.addButton ("With the Music Too", 2);
                 w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
                 uikf::ask (w, [this] (int r, const kf::ui::Question& asked)
                 {
-                    if (r > 0) c.saveTemplate (toJuce (asked.text ("name")).trim(), r == 2);
+                    if (r > 0) c.saveTemplate (asked.text ("name").trim(), r == 2);
                 });
             }));
             m.addSubMenu ("Track Presets", orchestra::trackPresetsMenu (c));   // decision 0162
@@ -171,9 +171,9 @@ kf::ui::Menu MainView::menuFor (int index)
             m.addItem (item (ui::u8 ("Archive the Project\xe2\x80\xa6"), [this]
             {
                 const kf::String song = c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Untitled");
-                chooser.open ({ kf::ui::FilePanel::Kind::save, "Archive the project and its files", own (c.projectFolder().getParentDirectory().getChildFile (toJuce (song + ".zip"))), "*.zip" }, [this] (const kf::ui::FilePanel::Chosen& fc)
+                chooser.open ({ kf::ui::FilePanel::Kind::save, "Archive the project and its files", own (c.projectFolder().getParentDirectory().getChildFile (song + ".zip")), "*.zip" }, [this] (const kf::ui::FilePanel::Chosen& fc)
                 {
-                    if (fc.getResult() != juce::File()) c.archive (fc.getResult().withFileExtension (".zip"));
+                    if (fc.getResult() != kf::File()) c.archive (fc.getResult().withFileExtension (".zip"));
                 });
             }));
             m.addItem (item (ui::u8 ("Song Details\xe2\x80\xa6"), [this] { songDetails(); }));
@@ -264,7 +264,7 @@ kf::ui::Menu MainView::menuFor (int index)
                 uikf::ask (w, [this] (int ok, const kf::ui::Question& asked)
                 {
                     if (ok != 1) return;
-                    const int bars = kf::limit (1, 999, toJuce (asked.text ("bars")).getIntValue());
+                    const int bars = kf::limit (1, 999, asked.text ("bars").getIntValue());
                     const int bar = c.project.tempo.barAt (c.cursor);
                     c.apply ("Insert Bars", [bar, bars] (Project& pr)
                     {
@@ -387,9 +387,9 @@ kf::ui::Menu MainView::menuFor (int index)
                         auto* m3 = c.project.articulationMap (mid);
                         if (! m3) return;
                         const auto& art = m3->articulations[i];
-                        kf::ui::Question w (own (juce::String (art.name)), "Keyswitch note, and delay in milliseconds (negative plays it early):");
-                        w.addText ("name", own (juce::String (art.name)), "Name");
-                        w.addText ("key", own (juce::String (art.keyswitch)), "Keyswitch");
+                        kf::ui::Question w (own (kf::String (art.name)), "Keyswitch note, and delay in milliseconds (negative plays it early):");
+                        w.addText ("name", own (kf::String (art.name)), "Name");
+                        w.addText ("key", own (kf::String (art.keyswitch)), "Keyswitch");
                         w.addText ("delay", own (ui::number (art.delayMs, 0)), "Delay (ms)");
                         w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
                         w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -397,8 +397,8 @@ kf::ui::Menu MainView::menuFor (int index)
                         {
                             if (ok != 1) return;
                             const auto name = asked.text ("name").toStdString();
-                            const int key = kf::limit (-1, 127, toJuce (asked.text ("key")).getIntValue());
-                            const double delay = kf::limit (-1000.0, 1000.0, toJuce (asked.text ("delay")).getDoubleValue());
+                            const int key = kf::limit (-1, 127, asked.text ("key").getIntValue());
+                            const double delay = kf::limit (-1000.0, 1000.0, asked.text ("delay").getDoubleValue());
                             c.apply ("Articulation", [=] (Project& pr)
                             {
                                 for (auto& mm : pr.articulationMaps)
@@ -420,7 +420,7 @@ kf::ui::Menu MainView::menuFor (int index)
                             if (mm.id == mid) mm.articulations.push_back ({ "Articulation " + std::to_string (mm.articulations.size() + 1), 30 });
                     });
                 }));
-                maps.addSubMenu (juce::String (map.name), one);
+                maps.addSubMenu (kf::String (map.name), one);
             }
             m.addSubMenu ("Articulation Maps", maps);
             break;
@@ -473,7 +473,7 @@ kf::ui::Menu MainView::menuFor (int index)
             kf::ui::Menu mods;
             const char* kinds[] { "LFO", "ADSR Envelope", "ADR Envelope", "Envelope Follower", "Wavetable (Draw or Load a Sample)" };
             for (int k = 0; k < 5; ++k) mods.addItem (item (kinds[k], [this, k] { c.modulateLastTouched ((ModKind) k); }, {}, c.lastTouched.valid()));
-            m.addSubMenu (c.lastTouched.valid() ? "Modulate " + c.lastTouched.name : juce::String ("Modulate the Last Touched Control"), mods);
+            m.addSubMenu (c.lastTouched.valid() ? "Modulate " + c.lastTouched.name : kf::String ("Modulate the Last Touched Control"), mods);
             m.addSeparator();
             m.addItem (item (c.lastTouched.valid() ? "MIDI Learn " + c.lastTouched.name + ui::u8 ("\xe2\x80\xa6") : ui::u8 ("MIDI Learn the Last Touched Control\xe2\x80\xa6"),
                              [this] { c.learnLastTouched(); }, k ("learn"), c.lastTouched.valid()));
@@ -538,7 +538,7 @@ kf::ui::Menu MainView::menuFor (int index)
                 w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
                 uikf::ask (w, [this] (int r, const kf::ui::Question& asked)
                 {
-                    if (r == 1 && toJuce (asked.text ("name")).trim().isNotEmpty()) saveWorkspace (toJuce (asked.text ("name")).trim());
+                    if (r == 1 && asked.text ("name").trim().isNotEmpty()) saveWorkspace (asked.text ("name").trim());
                 });
             }));
             if (remove.getNumItems() > 0) spaces.addSubMenu ("Delete a Workspace", remove);
@@ -557,11 +557,11 @@ kf::ui::Menu MainView::menuFor (int index)
         case 6:   // Scripts
         {
             const auto folder = c.scriptsFolder();
-            Array<juce::File> scripts = folder.findChildFiles (juce::File::findFiles, false, "*.lua");
-            scripts.sort();
+            auto scripts = folder.findChildFiles (kf::File::findFiles, false, "*.lua");
+            std::sort (scripts.begin(), scripts.end());   // as JUCE's Array::sort
             for (auto& f : scripts)
                 m.addItem (item (f.getFileNameWithoutExtension(), [this, f] { c.runScript (f); }));
-            if (scripts.isEmpty()) m.addItem (item ("No scripts yet", [] {}, {}, false));
+            if (scripts.empty()) m.addItem (item ("No scripts yet", [] {}, {}, false));
             m.addSeparator();
             m.addItem (item ("Show the Scripts Folder", [folder] { folder.revealToUser(); }));
             m.addItem (item ("Add the Example Scripts", [this, folder]
@@ -575,7 +575,7 @@ kf::ui::Menu MainView::menuFor (int index)
                #endif
                 int copied = 0;
                 for (auto& f : examples.findChildFiles (kf::File::findFiles, false, "*.lua"))
-                    if (f.copyFileTo (folder.getChildFile (toJuce (f.getFileName())))) ++copied;
+                    if (f.copyFileTo (folder.getChildFile (f.getFileName()))) ++copied;
                 c.say (copied > 0 ? "Added " + kf::String (copied) + " example scripts to the Scripts menu."
                                   : "The examples are in the Scripts folder of Kalibre's source; copy them to the Scripts folder.");
             }));

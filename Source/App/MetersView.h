@@ -47,7 +47,7 @@ private:
     void drawScope (Pen&, kf::draw::Rect);
     void drawPhase (Pen&, kf::draw::Rect);
     void drawTuner (Pen&, kf::draw::Rect);
-    void panel (Pen&, kf::draw::Rect, const juce::String& title);
+    void panel (Pen&, kf::draw::Rect, const kf::String& title);
 };
 
 } // namespace kal

@@ -59,13 +59,13 @@ Found scan (const std::vector<std::string>& mapFolders);
 // What was found, kept between runs (0187): Patches.json, beside the plug-in list, shown at once
 // as the plug-ins are, and read again only when asked (Look Again) or when it was read from other
 // maps folders. Nothing when there's none to use.
-juce::File keptFile (const Controller&);
+kf::File keptFile (const Controller&);
 std::optional<Found> loadKept (const Controller&, const std::vector<std::string>& mapFolders);
 void keep (const Controller&, const Found&, const std::vector<std::string>& mapFolders);
 
 // The links between patches and maps, and the maps folders (0184): Patch Maps.json, beside the
 // plug-in list.
-juce::File linksFile (const Controller&);
+kf::File linksFile (const Controller&);
 patchmaps::Links loadLinks (const Controller&);
 void saveLinks (const Controller&, const patchmaps::Links&);
 
@@ -73,9 +73,9 @@ void saveLinks (const Controller&, const patchmaps::Links&);
 std::optional<ArticulationMap> readMap (const kf::File&);
 
 // Where each list is; non-existent files when the player isn't installed.
-juce::File sineDatabase();
-juce::File kontaktDatabase();
-juce::File engineList();   // Engine Player's contents.json
+kf::File sineDatabase();
+kf::File kontaktDatabase();
+kf::File engineList();   // Engine Player's contents.json
 
 // The patch on a new track after the chosen one, named after it, with its linked map (and By
 // Length) when it has one. Says what happened.

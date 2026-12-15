@@ -41,16 +41,16 @@ static kf::String stateIn (const kf::File& f)
     return s.is_number() ? kf::json::toString (s) : kf::String();
 }
 
-juce::File Controller::presetsFolder (const PluginRef& r) const
+kf::File Controller::presetsFolder (const PluginRef& r) const
 {
     return toJuce (own (scriptsFolder()).getParentDirectory().getChildFile ("Presets")
                        .getChildFile (safeName (r.manufacturer)).getChildFile (safeName (r.name)));
 }
 
-Array<juce::File> Controller::presetsFor (const PluginRef& r) const
+std::vector<kf::File> Controller::presetsFor (const PluginRef& r) const
 {
     auto files = presetsFolder (r).findChildFiles (kf::File::findFiles, true, "*.kpreset");
-    files.sort();
+    std::sort (files.begin(), files.end());   // as JUCE's Array::sort
     return files;
 }
 
@@ -160,17 +160,17 @@ void Controller::copyToOther (Id deviceId)
     say (kf::String (onB ? "A" : "B") + " is now the same as " + (onB ? "B" : "A") + ".");
 }
 
-juce::String randomVerdict (const PluginManager::Control& c, const kf::String& plugin)
+kf::String randomVerdict (const PluginManager::Control& c, const kf::String& plugin)
 {
     using C = AudioProcessorParameter::Category;
     if (c.bypass) return "not sound";
     if (c.meta || ! c.automatable) return "not sound";                    // a host can't set it, or it sets others
     if (c.category == (int) C::inputGain || c.category == (int) C::outputGain) return "volume";
     if (c.category != (int) C::genericParameter) return "not sound";     // meters only read
-    return juce::String (randomsong::whyKept (c.name.toStdString(), c.unit.toStdString(), plugin.toStdString()));
+    return kf::String (randomsong::whyKept (c.name.toStdString(), c.unit.toStdString(), plugin.toStdString()));
 }
 
-juce::String Controller::whyNoRandom (Id deviceId) const
+kf::String Controller::whyNoRandom (Id deviceId) const
 {
     auto in = [deviceId] (const Track& t) -> kf::String
     {
@@ -217,7 +217,7 @@ int Controller::randomSettings (Id deviceId, unsigned seed)
 // Written into a std::string, which grows by doubling: JUCE's String grew only
 // as far as each append needs, so hundreds of thousands of lines were copied
 // whole at every one, and Kalibre froze at the end of a big library's report.
-juce::String randomReportText (const std::vector<PluginManager::PluginControls>& all, int* pluginCount, int* controlCount)
+kf::String randomReportText (const std::vector<PluginManager::PluginControls>& all, int* pluginCount, int* controlCount)
 {
     std::string text;
     size_t lines = 0;
@@ -255,7 +255,7 @@ juce::String randomReportText (const std::vector<PluginManager::PluginControls>&
           + std::to_string (random) + " random, " + std::to_string (keptCount) + " kept.\n";
     if (pluginCount) *pluginCount = plugins;
     if (controlCount) *controlCount = random + keptCount;
-    return juce::String::fromUTF8 (text.data(), (int) text.size());
+    return kf::String::fromUTF8 (text.data(), (int) text.size());
 }
 
 void Controller::randomSettingsReport (const kf::File& out)

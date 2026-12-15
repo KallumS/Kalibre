@@ -91,8 +91,8 @@ void TrackHeader::update (const Track& t)
     arm.repaint();
     arm.setVisible (t.records());   // a Clip Launcher or FX track records nothing (0152, 0172)
     version.setVisible (t.holdsClips());
-    version.setButtonText ("v" + juce::String (t.activeVersion + 1));
-    version.setTip ("Version " + juce::String (t.activeVersion + 1) + " of " + juce::String ((int) t.versions.size())
+    version.setButtonText ("v" + kf::String (t.activeVersion + 1));
+    version.setTip ("Version " + kf::String (t.activeVersion + 1) + " of " + kf::String ((int) t.versions.size())
                     + ". Click to choose another, or make a new one.");
     io.setVisible (t.kind != TrackKind::Master && ! t.isFx());   // an FX track is on the master bus (0172)
     io.setTip (routingWords (t));
@@ -101,7 +101,7 @@ void TrackHeader::update (const Track& t)
     keep.setToggleState (t.keepLoaded, dontSendNotification);
     keep.setTip (t.keepLoaded ? "Keep Loaded. On: this track's plug-ins are never unloaded or frozen for you. Click to let them be again."
                               : "Keep Loaded. Click so this track's plug-ins are never unloaded or frozen for you.");
-    fold.setButtonText (t.collapsed ? juce::String::fromUTF8 ("\xe2\x96\xb8") : juce::String::fromUTF8 ("\xe2\x96\xbe"));
+    fold.setButtonText (t.collapsed ? kf::String::fromUTF8 ("\xe2\x96\xb8") : kf::String::fromUTF8 ("\xe2\x96\xbe"));
     depth = c.project.depth (t.id);
     resized();
     repaint();
@@ -139,7 +139,7 @@ void TrackHeader::paint (kf::draw::Canvas& canvas)
     g.fillRect (0, getHeight() - 1, getWidth(), 1);
 }
 
-juce::String TrackHeader::footnote() const
+kf::String TrackHeader::footnote() const
 {
     return c.trackFootnote (id);
 }
@@ -163,8 +163,8 @@ void TrackHeader::versionMenu()
     if (! t) return;
     kf::ui::Menu m;
     for (size_t i = 0; i < t->versions.size(); ++i)
-        m.addItem ((int) i + 1, juce::String (t->versions[i].name.empty() ? "Version " + std::to_string (i + 1) : t->versions[i].name)
-                                     + "  (" + juce::String ((int) t->versions[i].clips.size()) + " clips)",
+        m.addItem ((int) i + 1, kf::String (t->versions[i].name.empty() ? "Version " + std::to_string (i + 1) : t->versions[i].name)
+                                     + "  (" + kf::String ((int) t->versions[i].clips.size()) + " clips)",
                    true, (int) i == t->activeVersion);
     m.addSeparator();
     const bool room = (int) t->versions.size() < maxVersions;   // four at most (decision 0050)
@@ -181,7 +181,7 @@ void TrackHeader::versionMenu()
         if (r == 1002)
         {
             kf::ui::Question w ("Rename Version", {});
-            w.addText ("name", own (juce::String (c.project.track (id)->version().name)));
+            w.addText ("name", own (kf::String (c.project.track (id)->version().name)));
             w.addButton ("Rename", 1, kf::ui::Question::Key::returnKey);
             w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
             uikf::ask (w, [this] (int ok, const kf::ui::Question& asked)
@@ -212,7 +212,7 @@ void TrackHeader::showMenu()
     {
         m.addItem ("New Version", (int) t->versions.size() < maxVersions, false, [this] { c.newVersion (id); });
         if (! t->version().takes.empty())
-            m.addItem (t->version().takesShown ? "Hide Takes" : "Show Takes (" + juce::String ((int) t->version().takes.size()) + ")", [this]
+            m.addItem (t->version().takesShown ? "Hide Takes" : "Show Takes (" + kf::String ((int) t->version().takes.size()) + ")", [this]
             {
                 c.apply ("Takes", [this] (Project& p) { auto& v = p.track (id)->version(); v.takesShown = ! v.takesShown; });
             });
@@ -229,7 +229,7 @@ void TrackHeader::showMenu()
     // A folder named for a family gathers that family's tracks from outside folders (0176).
     if (t->isFolder())
         if (const auto family = presets::familyOfFolder (c.project, id); family != presets::Family::None)
-            m.addItem ("Move the " + juce::String (presets::familyName (family)) + " Tracks Here", c.gatherable (id) > 0, false,
+            m.addItem ("Move the " + kf::String (presets::familyName (family)) + " Tracks Here", c.gatherable (id) > 0, false,
                        [this] { c.gatherIntoFolder (id); });
     if (t->parent != 0)
         m.addItem ("Take Out of Its Folder", [this]
@@ -247,7 +247,7 @@ void TrackHeader::showMenu()
     for (int i = 0; i < theme::trackColours().size(); ++i)
     {
         const auto col = theme::trackColours()[i];
-        kf::ui::Menu::Item item ("Colour " + juce::String (i + 1));
+        kf::ui::Menu::Item item ("Colour " + kf::String (i + 1));
         item.setColour (col.getARGB()).setTicked (col.getARGB() == t->colour).setAction ([this, col]
         {
             c.apply ("Track Colour", [this, col] (Project& p) { if (auto* tr = p.track (id)) tr->colour = col.getARGB(); });
@@ -264,7 +264,7 @@ void TrackHeader::showMenu()
         uikf::ask (w, [this] (int ok, const kf::ui::Question& asked)
         {
             if (ok != 1) return;
-            const double ms = kf::limit (-2000.0, 2000.0, toJuce (asked.text ("ms")).getDoubleValue());
+            const double ms = kf::limit (-2000.0, 2000.0, asked.text ("ms").getDoubleValue());
             c.apply ("Track Delay", [this, ms] (Project& p) { if (auto* tr = p.track (id)) tr->delayMs = ms; });
         });
     });
@@ -280,7 +280,7 @@ void TrackHeader::showMenu()
         kf::ui::Menu maps;
         maps.addItem ("None", true, t->articulationMap == 0, [this] { c.apply ("Articulation Map", [this] (Project& p) { if (auto* tr = p.track (id)) tr->articulationMap = 0; }); });
         for (auto& map : c.project.articulationMaps)
-            maps.addItem (juce::String (map.name), true, map.id == t->articulationMap, [this, mid = map.id]
+            maps.addItem (kf::String (map.name), true, map.id == t->articulationMap, [this, mid = map.id]
             {
                 c.apply ("Articulation Map", [this, mid] (Project& p) { if (auto* tr = p.track (id)) tr->articulationMap = mid; });
             });
@@ -295,7 +295,7 @@ void TrackHeader::showMenu()
         {
             int members = 0;
             for (auto& o : c.project.tracks) if (o.group == g) ++members;
-            groups.addItem ("Group " + juce::String (g) + (members ? " (" + juce::String (members) + ")" : juce::String()), true, t->group == g, [this, g]
+            groups.addItem ("Group " + kf::String (g) + (members ? " (" + kf::String (members) + ")" : kf::String()), true, t->group == g, [this, g]
             {
                 c.apply ("Group", [this, g] (Project& p)
                 {
@@ -333,11 +333,11 @@ void TrackHeader::routingMenu()
         };
         m.addItem ("None", true, t->input.audioChannel < 0, [setInput] { setInput (-1, true); });
         for (int ch = 0; ch + 1 < kf::largest (2, inputs); ch += 2)
-            m.addItem ("Inputs " + juce::String (ch + 1) + "-" + juce::String (ch + 2) + " (Stereo)", true,
+            m.addItem ("Inputs " + kf::String (ch + 1) + "-" + kf::String (ch + 2) + " (Stereo)", true,
                        t->input.audioChannel == ch && t->input.stereo, [setInput, ch] { setInput (ch, true); });
         kf::ui::Menu mono;
         for (int ch = 0; ch < kf::largest (2, inputs); ++ch)
-            mono.addItem ("Input " + juce::String (ch + 1), true, t->input.audioChannel == ch && ! t->input.stereo, [setInput, ch] { setInput (ch, false); });
+            mono.addItem ("Input " + kf::String (ch + 1), true, t->input.audioChannel == ch && ! t->input.stereo, [setInput, ch] { setInput (ch, false); });
         m.addSubMenu ("Mono", mono, true, t->input.audioChannel >= 0 && ! t->input.stereo);
 
         m.addSectionHeader ("MIDI In");
@@ -351,11 +351,11 @@ void TrackHeader::routingMenu()
             m.addItem (d.name, true, t->input.midiDevice == d.identifier.toStdString(), [setMidi, idf = d.identifier.toStdString()] { setMidi (idf); });
         kf::ui::Menu midiCh;
         for (int ch = 0; ch <= 16; ++ch)
-            midiCh.addItem (ch == 0 ? juce::String ("Every Channel") : "Channel " + juce::String (ch), true, t->input.midiChannel == ch, [this, ch]
+            midiCh.addItem (ch == 0 ? kf::String ("Every Channel") : "Channel " + kf::String (ch), true, t->input.midiChannel == ch, [this, ch]
             {
                 c.apply ("MIDI Channel", [this, ch] (Project& p) { if (auto* tr = p.track (id)) tr->input.midiChannel = ch; });
             });
-        m.addSubMenu ("MIDI Channel: " + (t->input.midiChannel == 0 ? juce::String ("Every") : juce::String (t->input.midiChannel)), midiCh);
+        m.addSubMenu ("MIDI Channel: " + (t->input.midiChannel == 0 ? kf::String ("Every") : kf::String (t->input.midiChannel)), midiCh);
         m.addItem ("MPE (a Channel for Each Note)", true, t->mpe, [this]
         {
             c.apply ("MPE", [this] (Project& p) { if (auto* tr = p.track (id)) tr->mpe = ! tr->mpe; });
@@ -369,7 +369,7 @@ void TrackHeader::routingMenu()
             {
                 c.apply ("Monitoring", [this, i] (Project& p) { if (auto* tr = p.track (id)) tr->monitor = (Monitor) i; });
             });
-        m.addSubMenu (juce::String ("Monitor Input: ") + mon[(int) t->monitor], monitor);
+        m.addSubMenu (kf::String ("Monitor Input: ") + mon[(int) t->monitor], monitor);
     }
 
     m.addSectionHeader ("Out");
@@ -379,14 +379,14 @@ void TrackHeader::routingMenu()
     });
     for (auto& r : c.project.tracks)
         if ((r.kind == TrackKind::Return || r.isFolder()) && r.id != id && r.id != t->parent && edit::canRoute (c.project, id, r.id))
-            m.addItem (juce::String (r.name), true, t->output == r.id, [this, rid = r.id]
+            m.addItem (kf::String (r.name), true, t->output == r.id, [this, rid = r.id]
             {
                 c.apply ("Output", [this, rid] (Project& p) { if (auto* tr = p.track (id)) tr->output = rid; });
             });
     kf::ui::Menu sends;
     for (auto& r : c.project.tracks)
         if (r.kind == TrackKind::Return && r.id != id)
-            sends.addItem (juce::String (r.name), edit::canRoute (c.project, id, r.id), false, [this, rid = r.id]
+            sends.addItem (kf::String (r.name), edit::canRoute (c.project, id, r.id), false, [this, rid = r.id]
             {
                 c.apply ("Add Send", [this, rid] (Project& p) { edit::addSend (p, id, rid); });
             });
@@ -396,7 +396,7 @@ void TrackHeader::routingMenu()
 }
 
 // In words, for the I/O button's tooltip.
-juce::String TrackHeader::routingWords (const Track& t) const
+kf::String TrackHeader::routingWords (const Track& t) const
 {
     kf::String in, out;
     if (t.holdsClips())
@@ -410,7 +410,7 @@ juce::String TrackHeader::routingWords (const Track& t) const
     }
     const auto* o = c.project.track (t.output);
     out = "Out: " + (o ? kf::String (o->name) : t.parent ? kf::String ("its folder") : kf::String ("the master")) + ".";
-    return toJuce (in + out + " Click to change.");
+    return in + out + " Click to change.";
 }
 
 // The track panel's own menu, under the tracks: a new one goes at the end,
@@ -685,12 +685,12 @@ void Arrange::timerCallback()
 }
 
 //==============================================================================
-const std::vector<float>& Arrange::peaksFor (const juce::String& file)
+const std::vector<float>& Arrange::peaksFor (const kf::String& file)
 {
     auto it = peaks.find (file);
     if (it != peaks.end()) return it->second;
     auto& out = peaks[file];
-    if (auto audio = c.engine.cache.file (juce::File (file)))
+    if (auto audio = c.engine.cache.file (kf::File (file)))
     {
         // One peak per 256 samples.
         const auto& b = audio->buffer;
@@ -736,13 +736,13 @@ void Arrange::drawRuler (Pen& g, kf::draw::IntRect r)
             g.fillRect (x, (float) r.getY() + theme::px (4), 1.0f, (float) theme::px (16));
             g.setColour (theme::text);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (juce::String (bar + 1), barNumberArea (bar).withY (r.getY() + theme::px (2)), kf::draw::centredLeft, false);
+            g.drawText (kf::String (bar + 1), barNumberArea (bar).withY (r.getY() + theme::px (2)), kf::draw::centredLeft, false);
         }
         if (bar == 0 || tempo.meterAtBar (bar - 1).numerator != m.numerator || tempo.meterAtBar (bar - 1).denominator != m.denominator)
             if (bar > 0 || tempo.meters().size() > 1)
             {
                 g.setColour (theme::textSecondary);
-                g.drawText (juce::String (m.numerator) + "/" + juce::String (m.denominator), (int) x + 4, r.getY() + theme::px (18), 40, theme::px (12), kf::draw::centredLeft, false);
+                g.drawText (kf::String (m.numerator) + "/" + kf::String (m.denominator), (int) x + 4, r.getY() + theme::px (18), 40, theme::px (12), kf::draw::centredLeft, false);
             }
     }
     // Markers.
@@ -754,7 +754,7 @@ void Arrange::drawRuler (Pen& g, kf::draw::IntRect r)
         p.addTriangle (x, (float) r.getY() + theme::px (20), x + 6, (float) r.getY() + theme::px (14), x, (float) r.getY() + theme::px (8));
         g.fillPath (p);
         g.setColour (theme::text);
-        g.drawText (juce::String (mk.name), markerNameArea (mk).withY (r.getY() + theme::px (8)), kf::draw::centredLeft, true);
+        g.drawText (kf::String (mk.name), markerNameArea (mk).withY (r.getY() + theme::px (8)), kf::draw::centredLeft, true);
     }
     g.restoreState();
     g.setColour (theme::rule);
@@ -811,7 +811,7 @@ void Arrange::drawSectionLane (Pen& g, kf::draw::IntRect r)
         g.setColour (col);
         g.fillRect (box.withWidth (3.0f));
         g.setColour (theme::text);
-        g.drawText (juce::String (sec.name), box.toNearestInt().withTrimmedLeft (8), kf::draw::centredLeft, true);
+        g.drawText (kf::String (sec.name), box.toNearestInt().withTrimmedLeft (8), kf::draw::centredLeft, true);
     }
     // A section being Shift-dragged: where it would land.
     if (drag == Drag::Section)
@@ -869,7 +869,7 @@ void Arrange::sectionMenu (Id id, Tick at)
         for (auto& x : c.project.sections) if (x.id == id) s = &x;
         if (! s) return;
         kf::ui::Question w ("Rename the Section", {});
-        w.addText ("name", own (juce::String (s->name)));
+        w.addText ("name", own (kf::String (s->name)));
         w.addButton ("Rename", 1, kf::ui::Question::Key::returnKey);
         w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
         uikf::ask (w, [this, id] (int ok, const kf::ui::Question& asked)
@@ -953,7 +953,7 @@ void Arrange::drawChordLane (Pen& g, kf::draw::IntRect r)
             g.drawRoundedRectangle (box.reduced (0.5f), 3.0f, 1.0f);
         }
         g.setColour (sounding ? theme::ink : theme::text);
-        g.drawFittedText (juce::String (ch.name), box.toNearestInt().reduced (4, 0), kf::draw::centredLeft, 1, 0.7f);
+        g.drawFittedText (kf::String (ch.name), box.toNearestInt().reduced (4, 0), kf::draw::centredLeft, 1, 0.7f);
     }
     if (drag == Drag::ChordEdge)
     {
@@ -991,7 +991,7 @@ void Arrange::drawTempoLane (Pen& g, kf::draw::IntRect r)
         // Kept inside the lane: at small text sizes the top value was cut off.
         g.setFont (theme::font (theme::smallPoints));
         const int labelH = theme::px (12);
-        g.drawText (juce::String (tp.bpm, 1), (int) x + 6, kf::largest (r.getY(), (int) yOf (tp.bpm) - labelH - 2), 60, labelH, kf::draw::centredLeft, false);
+        g.drawText (kf::String (tp.bpm, 1), (int) x + 6, kf::largest (r.getY(), (int) yOf (tp.bpm) - labelH - 2), 60, labelH, kf::draw::centredLeft, false);
         g.setColour (theme::control);
     }
     g.restoreState();
@@ -1031,24 +1031,24 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
         g.drawRoundedRectangle (kf::draw::Rect { badge.getX(), badge.getY(), w, h }, h * 0.5f, 1.3f);
         g.drawRoundedRectangle (kf::draw::Rect { badge.getRight() - w, badge.getY(), w, h }, h * 0.5f, 1.3f);
     }
-    g.drawText (toJuce (label), title.toNearestInt().reduced (4, 0), kf::draw::centredLeft, true);
+    g.drawText (label, title.toNearestInt().reduced (4, 0), kf::draw::centredLeft, true);
 
     g.saveState();
     g.reduceClipRegion (r.toNearestInt());
     if (t.isFx())
     {
         // An FX clip (0172): its track's effects, on over the master while it lasts.
-        StringArray names;
-        for (auto& d : t.devices) if (d.active && ! d.bypassed) names.add (juce::String (d.plugin.name));
+        std::vector<kf::String> names;
+        for (auto& d : t.devices) if (d.active && ! d.bypassed) names.push_back (d.plugin.name);
         g.setColour (theme::text.withAlpha (clip.muted ? 0.45f : 0.9f));
         g.setFont (theme::font (theme::smallPoints));
         // And what its own automation moves (0173).
-        StringArray moves;
+        std::vector<kf::String> moves;
         for (auto& l : clip.automation)
-            moves.addIfNotAlreadyThere (l.target.paramName.empty() ? juce::String ("a control") : juce::String (l.target.paramName));
-        kf::String text = names.isEmpty() ? kf::String ("No effects yet") : names.joinIntoString (", ");
-        if (! moves.isEmpty()) text << "\nAutomated: " << moves.joinIntoString (", ");
-        g.drawFittedText (toJuce (text), r.toNearestInt().reduced (6, 4), kf::draw::centredLeft, 3);
+            kf::addIfNotAlreadyThere (moves, l.target.paramName.empty() ? kf::String ("a control") : kf::String (l.target.paramName));
+        kf::String text = names.empty() ? kf::String ("No effects yet") : kf::join (names, ", ");
+        if (! moves.empty()) text << "\nAutomated: " << kf::join (moves, ", ");
+        g.drawFittedText (text, r.toNearestInt().reduced (6, 4), kf::draw::centredLeft, 3);
     }
     else if (clip.isMidi())
     {
@@ -1079,7 +1079,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
     }
     else
     {
-        const auto& pk = peaksFor (juce::String (clip.audio.renderedFile.empty() ? clip.audio.file : clip.audio.renderedFile));
+        const auto& pk = peaksFor (kf::String (clip.audio.renderedFile.empty() ? clip.audio.file : clip.audio.renderedFile));
         if (! pk.empty())
         {
             const double rate = c.engine.sampleRate();
@@ -1162,7 +1162,7 @@ void Arrange::drawAutomation (Pen& g, const Track& t, const AutomationLane& lane
                 : lane.target.kind == AutoTarget::Kind::Pan ? "Pan"
                 : kf::String (lane.target.paramName);
     if (const auto* d = const_cast<Project&> (c.project).device (lane.target.device)) name = kf::String (d->plugin.name) + ": " + name;
-    g.drawFittedText (toJuce (name), header.reduced (theme::px (14) + c.project.depth (t.id) * theme::px (10), 2), kf::draw::centredLeft, 2);
+    g.drawFittedText (name, header.reduced (theme::px (14) + c.project.depth (t.id) * theme::px (10), 2), kf::draw::centredLeft, 2);
     g.setColour (theme::rule);
     g.fillRect (header.getX(), header.getBottom() - 1, getWidth(), 1);
 
@@ -1197,7 +1197,7 @@ void Arrange::drawTake (Pen& g, const Track& t, int index, kf::draw::IntRect r)
     g.fillRect (header);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawText (juce::String (take.name), header.reduced (theme::px (14) + c.project.depth (t.id) * theme::px (10), 2), kf::draw::centredLeft, true);
+    g.drawText (kf::String (take.name), header.reduced (theme::px (14) + c.project.depth (t.id) * theme::px (10), 2), kf::draw::centredLeft, true);
     g.setColour (theme::rule);
     g.fillRect (0, r.getBottom() - 1, getWidth(), 1);
 
@@ -1839,7 +1839,7 @@ void Arrange::mouseDrag (const kf::ui::Mouse& mouse)
                         g.fillRoundedRectangle (kf::draw::Rect (0, 0, (float) w, (float) h).reduced (1.0f), 4.0f);
                         g.setColour (theme::ink);
                         g.setFont (theme::font (theme::smallPoints, true));
-                        g.drawFittedText (toJuce (name), kf::draw::IntRect (0, 0, w, h).reduced (theme::px (6), 0), kf::draw::centredLeft, 1);
+                        g.drawFittedText (name, kf::draw::IntRect (0, 0, w, h).reduced (theme::px (6), 0), kf::draw::centredLeft, 1);
                     }
                     const Id id = dragClip;
                     drag = Drag::None;
@@ -2118,7 +2118,7 @@ void Arrange::mouseDoubleClick (const kf::ui::Mouse& mouse)
         // Type a chord over the one there, or its bar (0158).
         const Tick at = tickAt ((float) e.x);
         for (auto& ch : chords)
-            if (at >= ch.start && at < ch.end && ! ch.name.empty()) { orchestra::typeChord (c, ch.start, ch.end, juce::String (ch.name)); return; }
+            if (at >= ch.start && at < ch.end && ! ch.name.empty()) { orchestra::typeChord (c, ch.start, ch.end, kf::String (ch.name)); return; }
         const int bar = c.project.tempo.barAt (at);
         orchestra::typeChord (c, c.project.tempo.barStart (bar), c.project.tempo.barStart (bar + 1), {});
         return;
@@ -2202,7 +2202,7 @@ void Arrange::clipMenu (Id id)
     {
         kf::ui::Menu::Item join ("Join");
         join.setEnabled (c.selectedClips.size() > 1).setAction ([this] { c.join (c.selectedClips); });
-        join.keys = toJuce (c.keys.textFor ("join"));
+        join.keys = c.keys.textFor ("join");
         m.addItem (join);
     }
     m.addItem ("Split at Cursor", clip->start < c.cursor && clip->end() > c.cursor, false, [this] { c.splitAtCursor(); });
@@ -2266,7 +2266,7 @@ void Arrange::clipMenu (Id id)
         {
             kf::ui::Menu notesTranspose;
             for (int s : { 12, 7, 1, -1, -7, -12 })
-                notesTranspose.addItem ((s > 0 ? "Up " : "Down ") + juce::String (std::abs (s)), [this, chosen, s]
+                notesTranspose.addItem ((s > 0 ? "Up " : "Down ") + kf::String (std::abs (s)), [this, chosen, s]
                 {
                     c.apply ("Transpose", [chosen, s] (Project& p)
                     {
@@ -2345,13 +2345,13 @@ void Arrange::clipMenu (Id id)
         warp.addItem (ui::u8 ("The File's Tempo\xe2\x80\xa6"), [this, id]
         {
             kf::ui::Question w ("The File's Tempo", "BPM the audio was played at. It's stretched to the project's tempo.");
-            w.addText ("bpm", own (juce::String (c.project.clip (id)->audio.sourceBpm, 2)));
+            w.addText ("bpm", own (kf::String (c.project.clip (id)->audio.sourceBpm, 2)));
             w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
             w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
             uikf::ask (w, [this, id] (int ok, const kf::ui::Question& asked)
             {
                 if (ok != 1) return;
-                const double bpm = toJuce (asked.text ("bpm")).getDoubleValue();
+                const double bpm = asked.text ("bpm").getDoubleValue();
                 if (bpm < 20 || bpm > 400) return;
                 c.apply ("File Tempo", [id, bpm] (Project& p)
                 {
@@ -2377,7 +2377,7 @@ void Arrange::clipMenu (Id id)
         });
         m.addSubMenu ("Warp", warp);
         for (int s : { -12, -7, -5, -2, -1, 0, 1, 2, 5, 7, 12 })
-            transpose.addItem ((s > 0 ? "+" : "") + juce::String (s), true, std::abs (clip->audio.transpose - s) < 0.01, [this, id, s]
+            transpose.addItem ((s > 0 ? "+" : "") + kf::String (s), true, std::abs (clip->audio.transpose - s) < 0.01, [this, id, s]
             {
                 c.apply ("Transpose", [id, s] (Project& p)
                 {
@@ -2413,7 +2413,7 @@ void Arrange::clipMenu (Id id)
         kf::ui::Menu fxMenu;
         fxMenu.addSubMenu ("Add", offline);
         for (size_t i = 0; i < clip->offlineFx.chain.size(); ++i)
-            fxMenu.addItem ("Remove " + juce::String (clip->offlineFx.chain[i].plugin.name), [this, id, i]
+            fxMenu.addItem ("Remove " + kf::String (clip->offlineFx.chain[i].plugin.name), [this, id, i]
             {
                 c.apply ("Remove Offline Effect", [id, i] (Project& p) { if (auto* cl = p.clip (id)) cl->offlineFx.chain.erase (cl->offlineFx.chain.begin() + (long) i); });
             });
@@ -2510,7 +2510,7 @@ void Arrange::laneMenu (const Row& row, kf::draw::IntPoint at)
         // A sample brought in as a clip for each of its hits (0095).
         m.addItem (ui::u8 ("Import Audio Here, Split at Transients\xe2\x80\xa6"), [this, id = t->id, tick]
         {
-            chooser.open ({ kf::ui::FilePanel::Kind::open, "Import, Split at Transients", own (juce::File::getSpecialLocation (juce::File::userMusicDirectory)), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.m4a;*.caf" }, [this, id, tick] (const kf::ui::FilePanel::Chosen& fc)
+            chooser.open ({ kf::ui::FilePanel::Kind::open, "Import, Split at Transients", own (kf::File::getSpecialLocation (kf::File::userMusicDirectory)), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.m4a;*.caf" }, [this, id, tick] (const kf::ui::FilePanel::Chosen& fc)
             {
                 const auto f = toJuce (fc.getResult());
                 if (f.existsAsFile())   // how sensitive, with how many clips it makes (0130)
@@ -2542,7 +2542,7 @@ void Arrange::laneMenu (const Row& row, kf::draw::IntPoint at)
     });
     for (size_t i = 0; i < t->automation.size(); ++i)
         if (! t->automation[i].shown)
-            m.addItem ("Show " + juce::String (t->automation[i].target.paramName.empty() ? "Lane" : t->automation[i].target.paramName), [this, id = t->id, i]
+            m.addItem ("Show " + kf::String (t->automation[i].target.paramName.empty() ? "Lane" : t->automation[i].target.paramName), [this, id = t->id, i]
             {
                 c.apply ("Show Lane", [id, i] (Project& p) { p.track (id)->automation[i].shown = true; });
             });
@@ -2560,12 +2560,10 @@ bool Arrange::interestedInFiles (const std::vector<kf::String>& files)
 
 void Arrange::filesDropped (const std::vector<kf::String>& files, kf::draw::Point at)
 {
-    StringArray list;
-    for (auto& f : files) list.add (String::fromUTF8 (f.toRawUTF8()));
-    filesDropped (list, kf::roundToInt (at.x), kf::roundToInt (at.y));
+    filesDropped (files, kf::roundToInt (at.x), kf::roundToInt (at.y));
 }
 
-void Arrange::filesDropped (const StringArray& files, int x, int y)
+void Arrange::filesDropped (const std::vector<kf::String>& files, int x, int y)
 {
     const auto* row = rowAt (y);
     Id track = row && row->isClips() ? row->track : 0;
@@ -2579,7 +2577,7 @@ void Arrange::filesDropped (const StringArray& files, int x, int y)
 
 bool Arrange::interestedInDrag (const kf::ui::DragItem& d)
 {
-    const auto t = String::fromUTF8 (d.description.toRawUTF8());
+    const auto t = kf::String::fromUTF8 (d.description.toRawUTF8());
     return t.startsWith ("plugin:") || t.startsWith ("file:") || t.startsWith ("drums:");
 }
 
@@ -2587,7 +2585,7 @@ void Arrange::dropped (const kf::ui::DragItem& d)
 {
     const kf::draw::IntPoint local (kf::roundToInt (d.at.x), kf::roundToInt (d.at.y));
     const auto* row = rowAt (local.y);
-    const auto text = String::fromUTF8 (d.description.toRawUTF8());
+    const auto text = kf::String::fromUTF8 (d.description.toRawUTF8());
     if (text.startsWith ("drums:"))
     {
         // Kalibre Drums' pattern (0105), dragged from its window: a clip where it's let go.
@@ -2604,7 +2602,7 @@ void Arrange::dropped (const kf::ui::DragItem& d)
     }
     if (text.startsWith ("file:"))
     {
-        filesDropped (StringArray { text.fromFirstOccurrenceOf ("file:", false, false) }, local.x, local.y);
+        filesDropped (std::vector<kf::String> { text.fromFirstOccurrenceOf ("file:", false, false) }, local.x, local.y);
         return;
     }
     const int index = text.fromFirstOccurrenceOf ("plugin:", false, false).getIntValue();

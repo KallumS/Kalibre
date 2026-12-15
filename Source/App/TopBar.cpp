@@ -39,7 +39,7 @@ TopBar::TopBar (Controller& ctrl) : c (ctrl)
     {
         auto& b = i == 0 ? songOne : songTwo;
         jucePart.add (b);
-        b.setTitle ("Song Version " + juce::String (i + 1));
+        b.setTitle ("Song Version " + kf::String (i + 1));
         b.setClickingTogglesState (false);
         b.onClick = [this, i] { c.chooseSongVersion (i); };
         b.onRightClick = [this, i] { songVersionMenu (i); };
@@ -131,9 +131,9 @@ TopBar::TopBar (Controller& ctrl) : c (ctrl)
 TopBar::~TopBar() { c.removeChangeListener (this); }
 
 // What can be hidden from the bar (right-click it), by name (0070).
-const StringArray& TopBar::hideable()
+const std::vector<kf::String>& TopBar::hideable()
 {
-    static const StringArray names { "Loop", "Punch", "Click", "Count-in", "Position", "Tempo", "Tap", "Time Signature",
+    static const std::vector<kf::String> names { "Loop", "Punch", "Click", "Count-in", "Position", "Tempo", "Tap", "Time Signature",
                                      "Grid", "Scale", "Chord", "Timer", "Play Chords", "Follow", "CPU", "Delay", "Song Versions", "Random" };
     return names;
 }
@@ -149,11 +149,11 @@ static int widthOf (const kf::String& name)
 }
 
 // The bar's width on one row; narrower than this, it takes two (wrapped, never cropped).
-static int oneRowWidth (const StringArray& hidden)
+static int oneRowWidth (const std::vector<kf::String>& hidden)
 {
     int w = 0, n = 1;
     for (auto& name : TopBar::hideable())
-        if (! hidden.contains (name) && ! TopBar::inTransport (name)) { w += widthOf (name); ++n; }
+        if (! kf::contains (hidden, name) && ! TopBar::inTransport (name)) { w += widthOf (name); ++n; }
     return theme::px (w) + theme::px (6) * n;
 }
 
@@ -207,7 +207,7 @@ void TopBar::paint (kf::draw::Canvas& canvas)
     g.fillRect (0, getHeight() - 1, getWidth(), 1);
 }
 
-TopBar::Item TopBar::itemNamed (const juce::String& name)
+TopBar::Item TopBar::itemNamed (const kf::String& name)
 {
     static const char* names[] { "Position", "Tempo", "Tap", "Time Signature", "Grid", "Scale", "Chord", "Timer", "Play Chords", "Follow", "CPU", "Delay", "Random" };
     const Item items[] { { &position }, { &tempo }, { nullptr, &tap }, { &signature }, { &grid }, { &scale }, { &chord }, { &timer },
@@ -226,7 +226,7 @@ void TopBar::resized()
     const int h = r.getHeight();
     const int gap = theme::px (6);
     const int ch = kf::smallest (h, theme::px (28));
-    auto shown = [&] (const char* name) { return ! hidden.contains (name); };
+    auto shown = [&] (const char* name) { return ! kf::contains (hidden, name); };
     auto place = [&] (auto& comp, int w) { comp.setBounds (r.removeFromLeft (w).withSizeKeepingCentre (w, ch)); r.removeFromLeft (gap); };
     auto readout = [&] (kf::ui::View& v, int w) { uikf::place (v, r.removeFromLeft (w)); r.removeFromLeft (gap); };
     // The Random button, at the very top right, on the first row however many there are (0101).
@@ -314,17 +314,17 @@ void TopBar::update()
     {
         case TimeFormat::BarsBeats: position.label = "Bar.Beat"; position.value = p.tempo.formatBarBeat (now); break;
         case TimeFormat::Minutes:   position.label = "Minutes";  position.value = TempoMap::formatMinutes (seconds); break;
-        case TimeFormat::Samples:   position.label = "Samples";  position.value = juce::String ((int64) std::llround (seconds * c.engine.sampleRate())); break;
+        case TimeFormat::Samples:   position.label = "Samples";  position.value = kf::String ((int64) std::llround (seconds * c.engine.sampleRate())); break;
         case TimeFormat::Timecode:  position.label = "Timecode"; position.value = TempoMap::formatTimecode (seconds, 25.0); break;
     }
-    tempo.value = juce::String (p.tempo.bpmAt (now), p.tempo.bpmAt (now) == std::floor (p.tempo.bpmAt (now)) ? 0 : 2);
+    tempo.value = kf::String (p.tempo.bpmAt (now), p.tempo.bpmAt (now) == std::floor (p.tempo.bpmAt (now)) ? 0 : 2);
     if (const kf::String label = p.tempo.tempos().size() > 1 ? "Tempo (changes)" : "Tempo"; label != tempo.label)
     {
         tempo.label = toJuce (label);
         resized();
     }
     const auto& m = p.tempo.meterAt (now);
-    signature.value = juce::String (m.numerator) + "/" + juce::String (m.denominator);
+    signature.value = kf::String (m.numerator) + "/" + kf::String (m.denominator);
     scale.value = harmony::scaleName (p.scale);
 
     // The chord: what's played on a MIDI keyboard, only (0070); clips' chords are in the chord lane.
@@ -355,7 +355,7 @@ void TopBar::update()
     }
 
     const int latency = c.engine.latencySamples();
-    cpu.value = juce::String (latency * 1000.0 / kf::largest (1.0, c.engine.sampleRate()), 1) + " ms";
+    cpu.value = kf::String (latency * 1000.0 / kf::largest (1.0, c.engine.sampleRate()), 1) + " ms";
     // Measured as often as before; shown as the highest of the last few seconds, changed only that often.
     cpuPeak = kf::largest (cpuPeak, c.engine.cpu());
     const auto nowMs = kf::time::msCounter();
@@ -365,7 +365,7 @@ void TopBar::update()
         cpuPeak = 0;
         cpuSince = nowMs;
     }
-    load.value = juce::String (kf::roundToInt (cpuShown * 100.0)) + "%";
+    load.value = kf::String (kf::roundToInt (cpuShown * 100.0)) + "%";
 
     // The message line: a message until things move on, then what's chosen or pointed at.
     c.retireMessage();
@@ -390,7 +390,7 @@ void TopBar::update()
             if (v == c.arrangeGrid) g = names[i];
             else if (v * 2 / 3 == c.arrangeGrid) g = kf::String (names[i]) + "T";
         }
-        grid.value = c.snap ? toJuce (g) : juce::String ("Off");
+        grid.value = c.snap ? toJuce (g) : kf::String ("Off");
     }
     for (auto* r : { &position, &tempo, &signature, &grid, &scale, &chord, &cpu, &load }) r->repaint();
     repaint();
@@ -417,7 +417,7 @@ void TopBar::songVersionMenu (int index)
     const bool two = c.project.songVersions() == 2;
     m.addItem (index == 0 ? "Play Song Version 1" : two ? "Play Song Version 2" : "New Song Version", index != c.project.songVersion,
                false, [this, index] { c.chooseSongVersion (index); });
-    m.addItem ("Delete Song Version " + juce::String (index + 1), two, false, [this, index] { c.deleteSongVersion (index); });
+    m.addItem ("Delete Song Version " + kf::String (index + 1), two, false, [this, index] { c.deleteSongVersion (index); });
     m.addSeparator();
     m.addItem ("Show in the Bar...", [this] { showMenu(); });
     uikf::show (m, index == 0 ? &songOne : &songTwo);
@@ -428,15 +428,15 @@ void TopBar::showMenu()
     kf::ui::Menu m;
     m.addSectionHeader ("Show in the Bar");
     for (auto& name : hideable())
-        m.addItem (name, true, ! c.hiddenInTopBar.contains (name), [this, name]
+        m.addItem (name, true, ! kf::contains (c.hiddenInTopBar, name), [this, name]
         {
-            if (c.hiddenInTopBar.contains (name)) c.hiddenInTopBar.removeString (name);
-            else c.hiddenInTopBar.add (name);
+            if (kf::contains (c.hiddenInTopBar, name)) kf::removeString (c.hiddenInTopBar, name);
+            else c.hiddenInTopBar.push_back (name);
             resized();
             if (onLayout) onLayout();
             repaint();
         });
-    m.addItem ("Show Everything", ! c.hiddenInTopBar.isEmpty(), false, [this]
+    m.addItem ("Show Everything", ! c.hiddenInTopBar.empty(), false, [this]
     {
         c.hiddenInTopBar.clear();
         resized();
@@ -444,7 +444,7 @@ void TopBar::showMenu()
     });
     kf::ui::Menu every;
     for (int s : { 1, 2, 5 })
-        every.addItem (s == 1 ? juce::String ("Every Second") : "Every " + juce::String (s) + " Seconds", true, c.cpuEverySeconds == s,
+        every.addItem (s == 1 ? kf::String ("Every Second") : "Every " + kf::String (s) + " Seconds", true, c.cpuEverySeconds == s,
                        [this, s] { c.cpuEverySeconds = s; cpuSince = 0; update(); });
     m.addSeparator();
     m.addSubMenu ("Change the CPU Reading", every);
@@ -452,14 +452,14 @@ void TopBar::showMenu()
     kf::ui::Menu away;
     const int now = (int) std::lround (c.workClock.awayAfter / 60.0);
     for (int mins : { 1, 2, 3, 5, 10, 15 })
-        away.addItem (mins == 1 ? juce::String ("1 Minute") : juce::String (mins) + " Minutes", true, now == mins,
+        away.addItem (mins == 1 ? kf::String ("1 Minute") : kf::String (mins) + " Minutes", true, now == mins,
                       [this, mins] { c.workClock.setAwayMinutes (mins); update(); });
     m.addSubMenu ("Pause the Timer After", away);
     uikf::show (m);
 }
 
 //==============================================================================
-bool TopBar::inTransport (const juce::String& name)
+bool TopBar::inTransport (const kf::String& name)
 {
     return name == "Loop" || name == "Punch" || name == "Click" || name == "Count-in";
 }
@@ -511,7 +511,7 @@ void TransportBar::update()
     countIn.setToggleState (p.metronome.countIn, dontSendNotification);
     bool changed = false;
     for (auto* b : { &loop, &punch, &click, &countIn })
-        changed |= b->isVisible() == c.hiddenInTopBar.contains (b->getButtonText());
+        changed |= b->isVisible() == kf::contains (c.hiddenInTopBar, b->getButtonText());
     if (changed) resized();
 }
 
@@ -539,7 +539,7 @@ void TransportBar::resized()
     std::vector<std::pair<theme::HouseButton*, int>> toggles;
     for (auto* b : { &loop, &punch, &click, &countIn })
     {
-        const bool shown = ! c.hiddenInTopBar.contains (b->getButtonText());
+        const bool shown = ! kf::contains (c.hiddenInTopBar, b->getButtonText());
         b->setVisible (shown);
         if (shown) toggles.push_back ({ b, b->idealWidth() });
     }
@@ -576,7 +576,7 @@ void TopBar::chooseGrid()
     {
         const Tick v = PPQ * 4 >> i;
         m.addItem (names[i], true, c.snap && c.arrangeGrid == v, [set, v] { set (v); });
-        if (i > 0) triplets.addItem (juce::String (names[i]) + " Triplet", true, c.snap && c.arrangeGrid == v * 2 / 3, [set, v] { set (v * 2 / 3); });
+        if (i > 0) triplets.addItem (kf::String (names[i]) + " Triplet", true, c.snap && c.arrangeGrid == v * 2 / 3, [set, v] { set (v * 2 / 3); });
     }
     m.addSubMenu ("Triplets", triplets);
     m.addSeparator();
@@ -587,7 +587,7 @@ void TopBar::chooseGrid()
 void TopBar::editTempo()
 {
     kf::ui::Question w ("Tempo", "BPM at the cursor (a change from there on):");
-    w.addText ("bpm", own (juce::String (c.project.tempo.bpmAt (c.cursor), 2)));
+    w.addText ("bpm", own (kf::String (c.project.tempo.bpmAt (c.cursor), 2)));
     w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
     uikf::ask (w, [this] (int r, const kf::ui::Question& asked)
@@ -608,7 +608,7 @@ void TopBar::editSignature()
 {
     kf::ui::Question w ("Time Signature", "From the bar the cursor is in:");
     const auto& m = c.project.tempo.meterAt (c.cursor);
-    w.addText ("sig", own (juce::String (m.numerator) + "/" + juce::String (m.denominator)));
+    w.addText ("sig", own (kf::String (m.numerator) + "/" + kf::String (m.denominator)));
     w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
     uikf::ask (w, [this] (int r, const kf::ui::Question& asked)

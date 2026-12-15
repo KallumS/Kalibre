@@ -122,7 +122,7 @@ private:
     juce::uint32 revealUntil = 0;
     void revealNew();
     bool dropping = false;
-    juce::String shownShape;
+    kf::String shownShape;
     std::map<Id, std::unique_ptr<PluginWindow>> windows;
     std::map<Id, juce::AudioPluginInstance*> windowFor;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // gone with the rack: a picture's delayed call checks it

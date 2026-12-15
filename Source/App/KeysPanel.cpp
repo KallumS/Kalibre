@@ -39,10 +39,10 @@ void KeysPanel::paintListBoxItem (int row, Pen& g, int w, int h, bool selected)
     if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
     g.setColour (theme::text);
     g.setFont (theme::font());
-    g.drawText (toJuce (c.name), 8, 0, w - 90, h, kf::draw::centredLeft, true);
+    g.drawText (c.name, 8, 0, w - 90, h, kf::draw::centredLeft, true);
     g.setColour (row == capturing ? theme::text : theme::textSecondary);
     const auto key = row == capturing ? kf::String ("Press a key") + ui::u8 ("\xe2\x80\xa6") : keys.textFor (c.id);
-    g.drawText (key.isEmpty() ? ui::u8 ("\xe2\x80\x94") : toJuce (key), w - 88, 0, 80, h, kf::draw::centredRight, false);
+    g.drawText (key.isEmpty() ? ui::u8 ("\xe2\x80\x94") : key, w - 88, 0, 80, h, kf::draw::centredRight, false);
 }
 
 void KeysPanel::listBoxItemClicked (int row, const uikf::Event&)

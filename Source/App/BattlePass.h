@@ -46,14 +46,14 @@ public:
     SettingsWindow* window() { return shownIn.get(); }   // Kalibre's own (0197 layer 7)
 
     // Where REAPER's resource folder is, for the script: Kalibre's own folder (tests set it).
-    static juce::File& resourceFolder();
+    static kf::File& resourceFolder();
     // REAPER's own, where a save from REAPER would be (tests set it).
-    static juce::File& reaperFolder();
+    static kf::File& reaperFolder();
 
     // Tests: the error the script stopped with ("" while it runs), a line of Lua run
     // in its state, and one unseen frame now.
-    juce::String error() const;
-    juce::String run (const juce::String& lua);
+    kf::String error() const;
+    kf::String run (const kf::String& lua);
     void frameNow();
 
 private:

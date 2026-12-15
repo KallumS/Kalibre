@@ -78,7 +78,7 @@ public:
 
 private:
     Controller& c;
-    theme::HouseButton pluginsTab { "Plug-ins", "Every plug-in found on this " + juce::String (ui::words().computer) + "." };
+    theme::HouseButton pluginsTab { "Plug-ins", "Every plug-in found on this " + kf::String (ui::words().computer) + "." };
     theme::HouseButton filesTab { "Sounds", "Samples and MIDI files from your folders, to hear and drag into the song." };
     theme::HouseButton audioTab { "Audio", "The audio interface, sample rate and buffer size." };
     theme::HouseButton presetsTab { "Presets", "Saved presets for the chosen track's plug-ins." };
@@ -91,10 +91,10 @@ private:
     // The Plug-ins and Patches tabs' order (0185), as the Sounds tab's buttons.
     theme::HouseButton byType { "By Type", "Under headings by type: instruments and effects, or each player's patches." };
     theme::HouseButton byDeveloper { "By Developer", "Under a heading for each developer, A to Z." };
-    theme::HouseButton favouritesOnly { juce::String::fromUTF8 ("\xe2\x98\x85 Only"), "Show only favourites: those marked with a star. Click a star to mark one.", true };
-    theme::HouseButton orderButton { juce::String::fromUTF8 ("A to Z \xe2\x96\xbe"), "The order under each heading: A to Z, Z to A, or shuffled." };
+    theme::HouseButton favouritesOnly { kf::String::fromUTF8 ("\xe2\x98\x85 Only"), "Show only favourites: those marked with a star. Click a star to mark one.", true };
+    theme::HouseButton orderButton { kf::String::fromUTF8 ("A to Z \xe2\x96\xbe"), "The order under each heading: A to Z, Z to A, or shuffled." };
     browse::Lists lists;
-    juce::File listsFile() const;
+    kf::File listsFile() const;
     browse::Settings& shownOrder() { return tab == Tab::Patches ? lists.patches : lists.plugins; }
     void showOrder();   // the buttons as the shown tab's order is
 
@@ -110,7 +110,7 @@ private:
     std::unique_ptr<LibraryView> sounds;
     std::unique_ptr<juce::AudioDeviceSelectorComponent> audio;
     // Every performance core, or the audio thread alone (decision 0078).
-    theme::HouseButton cores { "Use Every Core", "Play the tracks on all the " + juce::String (ui::words().computer) + "'s performance cores at once, not one after another. "
+    theme::HouseButton cores { "Use Every Core", "Play the tracks on all the " + kf::String (ui::words().computer) + "'s performance cores at once, not one after another. "
                                                   "Off: everything on one core, as before.", true };
     theme::ListBox pluginBox;
     Tab tab = Tab::Plugins;

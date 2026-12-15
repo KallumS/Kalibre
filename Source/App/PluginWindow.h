@@ -29,11 +29,11 @@ class PluginWindow : public SettingsWindow, private juce::ComponentListener
 {
 public:
     // The editor is the window's to close (editors::close: the plug-in told first).
-    PluginWindow (const juce::String& title, juce::AudioProcessorEditor* editor, std::function<void()> closed);
+    PluginWindow (const kf::String& title, juce::AudioProcessorEditor* editor, std::function<void()> closed);
     // Shown first, the plug-in's window opened once it's on the screen (a
     // plug-in measures the window it's put in, 0110): the picture taker's,
     // in front, with no close button.
-    PluginWindow (const juce::String& title, juce::AudioPluginInstance&, Kind);
+    PluginWindow (const kf::String& title, juce::AudioPluginInstance&, Kind);
     ~PluginWindow() override;
 
     // The plug-in's window closed, while still in this one; this window empty.

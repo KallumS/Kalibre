@@ -7,12 +7,12 @@ namespace kal
 {
 using namespace juce;
 
-juce::String NoteSplitterEditor::noteName (int output, int outputs)
+kf::String NoteSplitterEditor::noteName (int output, int outputs)
 {
     if (output == 0) return outputs == 1 ? "Every note" : "Top note";
     if (output == outputs - 1) return "Bottom note";
     static const char* nth[] { "", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th", "11th", "12th", "13th", "14th", "15th", "16th" };
-    return juce::String (nth[kf::limit (0, 15, output)]) + " note down";
+    return kf::String (nth[kf::limit (0, 15, output)]) + " note down";
 }
 
 NoteSplitterEditor::NoteSplitterEditor (AudioProcessor& held, NoteSplitterProcessor& p, Controller& ctrl) : AudioProcessorEditor (held), proc (p), c (ctrl)
@@ -43,7 +43,7 @@ void NoteSplitterEditor::refresh()
         targets.clear();
         for (int k = 0; k < n; ++k)
         {
-            auto* b = targets.add (new theme::HouseButton ({}, "The track output " + juce::String (k + 1) + " plays: the chord's "
+            auto* b = targets.add (new theme::HouseButton ({}, "The track output " + kf::String (k + 1) + " plays: the chord's "
                                                               + noteName (k, n).toLowerCase() + (k == n - 1 && n > 1 ? " and any below it" : "") + "."));
             b->onClick = [this, k, b]
             {
@@ -56,7 +56,7 @@ void NoteSplitterEditor::refresh()
                 m.addSeparator();
                 for (auto& t : c.project.tracks)
                     if (t.holdsClips() && t.kind == TrackKind::Track && (! own || t.id != own->id))
-                        m.addItem (juce::String (t.name), true, dev->midiTo[(size_t) k] == t.id, [this, k, id = t.id] { c.setSplitterTarget (device(), k, id); });
+                        m.addItem (kf::String (t.name), true, dev->midiTo[(size_t) k] == t.id, [this, k, id = t.id] { c.setSplitterTarget (device(), k, id); });
                 uikf::show (m, b);
             };
             addAndMakeVisible (b->onScreen());
@@ -66,8 +66,8 @@ void NoteSplitterEditor::refresh()
     for (int k = 0; k < n; ++k)
     {
         const auto* t = c.project.track (d->midiTo[(size_t) k]);
-        targets[k]->setButtonText (t ? juce::String (t->name) : juce::String ("Choose a Track") + ui::u8 ("\xe2\x80\xa6"));
-        targets[k]->setTitle ("Output " + juce::String (k + 1) + ", " + noteName (k, n) + ": " + (t ? juce::String (t->name) : juce::String ("no track")));
+        targets[k]->setButtonText (t ? kf::String (t->name) : kf::String ("Choose a Track") + ui::u8 ("\xe2\x80\xa6"));
+        targets[k]->setTitle ("Output " + kf::String (k + 1) + ", " + noteName (k, n) + ": " + (t ? kf::String (t->name) : kf::String ("no track")));
     }
     fewer.setEnabled (n > 1);
     more.setEnabled (n < NoteSplit::maxOutputs);
@@ -98,7 +98,7 @@ void NoteSplitterEditor::paint (Graphics& g)
         g.drawText (juce::String (k + 1), label.withWidth (theme::px (22)), kf::draw::centredLeft, false);
         g.setColour (juceColour (theme::textSecondary));
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (noteName (k, targets.size()), label.withTrimmedLeft (theme::px (22)), kf::draw::centredLeft, true);
+        g.drawText (toJuce (noteName (k, targets.size())), label.withTrimmedLeft (theme::px (22)), kf::draw::centredLeft, true);
     }
 }
 

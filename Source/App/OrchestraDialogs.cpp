@@ -43,7 +43,7 @@ void renameTracks (Controller& c)
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
     uikf::ask (w, [&c, ids] (int r, const kf::ui::Question& asked)
     {
-        if (r == 1) c.renameTracks (ids, toJuce (asked.text ("name")));
+        if (r == 1) c.renameTracks (ids, asked.text ("name"));
     });
 }
 
@@ -57,7 +57,7 @@ void duplicateSeveralTimes (Controller& c)
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
     uikf::ask (w, [&c, ids] (int r, const kf::ui::Question& asked)
     {
-        if (r == 1) c.duplicateTracks (ids, kf::limit (1, 64, toJuce (asked.text ("copies")).getIntValue()));
+        if (r == 1) c.duplicateTracks (ids, kf::limit (1, 64, asked.text ("copies").getIntValue()));
     });
 }
 
@@ -70,14 +70,14 @@ void playableRange (Controller& c)
     const kf::String by = t && t->rangeLow < 0 && range.known() ? " (as its name, " + kf::String (notetools::instrumentIn (t->name)) + ", says)" : kf::String();
     kf::ui::Question w ("Playable Range", own ("The lowest and highest notes the instrument plays" + by
                    + ". The piano roll dims the keys outside them. Leave both empty for what the track's name says."));
-    w.addText ("low", own (range.known() ? juce::String (notes::name (range.low)) : juce::String()), "Lowest");
-    w.addText ("high", own (range.known() ? juce::String (notes::name (range.high)) : juce::String()), "Highest");
+    w.addText ("low", own (range.known() ? kf::String (notes::name (range.low)) : kf::String()), "Lowest");
+    w.addText ("high", own (range.known() ? kf::String (notes::name (range.high)) : kf::String()), "Highest");
     w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
     uikf::ask (w, [&c, ids] (int r, const kf::ui::Question& asked)
     {
         if (r != 1) return;
-        const auto lo = toJuce (asked.text ("low")).trim(), hi = toJuce (asked.text ("high")).trim();
+        const auto lo = asked.text ("low").trim(), hi = asked.text ("high").trim();
         if (lo.isEmpty() && hi.isEmpty()) { c.setRange (ids, -1, -1); return; }
         const int a = notes::parse (lo.toStdString()), b = notes::parse (hi.toStdString());
         if (a < 0 || b < 0) { c.say ("Write each as a note: C1, F#5, Bb2 (middle C is C3).", true); return; }
@@ -102,15 +102,15 @@ void runDialog (Controller& c, bool editChosen)
         r.length = PPQ;
     }
     kf::ui::Question w (kf::String (chosen ? "Edit the Run" : "Add a Run"), "A fast line from one note to another, as one thing: change it here again later. Middle C is C3.");
-    w.addText ("from", own (juce::String (notes::name (r.from))), "From");
-    w.addText ("to", own (juce::String (notes::name (r.to))), "To");
-    w.addText ("beats", own (juce::String ((double) r.length / PPQ, 3).trimCharactersAtEnd ("0").trimCharactersAtEnd (".")), "Length in Beats");
+    w.addText ("from", own (kf::String (notes::name (r.from))), "From");
+    w.addText ("to", own (kf::String (notes::name (r.to))), "To");
+    w.addText ("beats", own (kf::String ((double) r.length / PPQ, 3).trimCharactersAtEnd ("0").trimCharactersAtEnd (".")), "Length in Beats");
     std::vector<kf::String> scales;
     for (auto s : runs::allScales) scales.push_back (runs::name (s));
     w.addChoice ("scale", scales, "Through");
     w.choose ("scale", (int) r.scale);
-    w.addText ("v0", own (juce::String (r.velocityFrom)), "Starting Velocity");
-    w.addText ("v1", own (juce::String (r.velocityTo)), "Ending Velocity");
+    w.addText ("v0", own (kf::String (r.velocityFrom)), "Starting Velocity");
+    w.addText ("v1", own (kf::String (r.velocityTo)), "Ending Velocity");
     w.addButton (kf::String (chosen ? "Change" : "Add"), 1, kf::ui::Question::Key::returnKey);
     if (chosen) w.addButton ("Make Ordinary Notes", 2);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -124,10 +124,10 @@ void runDialog (Controller& c, bool editChosen)
         if (a < 0 || b < 0) { c.say ("Write the run's ends as notes: C3, F#4, Bb2 (middle C is C3).", true); return; }
         run.from = a;
         run.to = b;
-        run.length = std::max<Tick> (PPQ / 16, (Tick) std::llround (toJuce (asked.text ("beats")).getDoubleValue() * PPQ));
+        run.length = std::max<Tick> (PPQ / 16, (Tick) std::llround (asked.text ("beats").getDoubleValue() * PPQ));
         run.scale = runs::allScales[kf::limit (0, 6, asked.chosen ("scale"))];
-        run.velocityFrom = kf::limit (1, 127, toJuce (asked.text ("v0")).getIntValue());
-        run.velocityTo = kf::limit (1, 127, toJuce (asked.text ("v1")).getIntValue());
+        run.velocityFrom = kf::limit (1, 127, asked.text ("v0").getIntValue());
+        run.velocityTo = kf::limit (1, 127, asked.text ("v1").getIntValue());
         if (chosen) c.changeRun (run); else c.addRun (run);
     });
 }
@@ -142,7 +142,7 @@ void typeChord (Controller& c, Tick start, Tick end, const kf::String& now)
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
     uikf::ask (w, [&c, start, end] (int r, const kf::ui::Question& asked)
     {
-        if (r == 1) c.typeChord (start, end, toJuce (asked.text ("chord")));
+        if (r == 1) c.typeChord (start, end, asked.text ("chord"));
     });
 }
 
@@ -275,13 +275,13 @@ void rememberLibrary (Controller& c)
     const Id id = t->id;
     uikf::ask (w, [&c, id] (int r, const kf::ui::Question& asked)
     {
-        if (r == 1) c.rememberLibrarySettings (id, toJuce (asked.text ("library")));
+        if (r == 1) c.rememberLibrarySettings (id, asked.text ("library"));
     });
 }
 
 void importLibrary (Controller& c, uikf::FilePanels& chooser)
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::open, "Bring in library settings someone shared", own (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)), "*.json" }, [&c] (const kf::ui::FilePanel::Chosen& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Bring in library settings someone shared", own (kf::File::getSpecialLocation (kf::File::userDocumentsDirectory)), "*.json" }, [&c] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult().existsAsFile()) c.importLibraryDatabase (fc.getResult());
     });
@@ -289,9 +289,9 @@ void importLibrary (Controller& c, uikf::FilePanels& chooser)
 
 void shareLibrary (Controller& c, uikf::FilePanels& chooser)
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::save, "Save the library settings, to share", own (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Library Settings.json")), "*.json" }, [&c] (const kf::ui::FilePanel::Chosen& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Save the library settings, to share", own (kf::File::getSpecialLocation (kf::File::userDocumentsDirectory).getChildFile ("Library Settings.json")), "*.json" }, [&c] (const kf::ui::FilePanel::Chosen& fc)
     {
-        if (fc.getResult() != juce::File()) c.exportLibraryDatabase (fc.getResult().withFileExtension (".json"));
+        if (fc.getResult() != kf::File()) c.exportLibraryDatabase (fc.getResult().withFileExtension (".json"));
     });
 }
 
@@ -348,12 +348,12 @@ void saveTrackPreset (Controller& c)
     const auto* first = c.project.track (ids.front());
     kf::ui::Question w ("Save a Track Preset", "The chosen tracks as they're set up (their plug-ins, sends and the returns they go to, routing, delays), "
                    "without their music. A folder brings everything in it.");
-    w.addText ("name", own (first ? juce::String (first->name) : juce::String ("My Tracks")));
+    w.addText ("name", own (first ? kf::String (first->name) : kf::String ("My Tracks")));
     w.addButton ("Save", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
     uikf::ask (w, [&c, ids] (int r, const kf::ui::Question& asked)
     {
-        const auto name = kf::File::createLegalFileName (toJuce (asked.text ("name")).trim());
+        const auto name = kf::File::createLegalFileName (asked.text ("name").trim());
         if (r == 1 && name.isNotEmpty()) c.saveTrackPreset (ids, c.trackPresetsFolder().getChildFile (toJuce (name + ".kalibretrack")));
     });
 }
@@ -361,14 +361,14 @@ void saveTrackPreset (Controller& c)
 kf::ui::Menu trackPresetsMenu (Controller& c)
 {
     kf::ui::Menu m;
-    m.addItem (toJuce ("Save the Chosen Tracks as a Preset" + ellipsis), [&c] { saveTrackPreset (c); });
+    m.addItem ("Save the Chosen Tracks as a Preset" + ellipsis, [&c] { saveTrackPreset (c); });
     m.addSeparator();
     auto found = c.trackPresetsFolder().findChildFiles (kf::File::findFiles, false, "*.kalibretrack");
-    found.sort();
+    std::sort (found.begin(), found.end());   // as JUCE's Array::sort
     for (auto& f : found) m.addItem (f.getFileNameWithoutExtension(), [&c, f] { c.loadTrackPreset (f); });
-    if (found.isEmpty()) m.addItem ("No track presets yet", false, false, [] {});
+    if (found.empty()) m.addItem ("No track presets yet", false, false, [] {});
     m.addSeparator();
-    m.addItem (juce::String (ui::words().showInFiles).replace ("Show in", "Show Track Presets in"), [&c] { c.trackPresetsFolder().revealToUser(); });
+    m.addItem (kf::String (ui::words().showInFiles).replace ("Show in", "Show Track Presets in"), [&c] { c.trackPresetsFolder().revealToUser(); });
     return m;
 }
 

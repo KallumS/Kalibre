@@ -17,15 +17,15 @@ namespace kal
 {
 using namespace juce;
 
-juce::File Controller::fileOf (const Clip& c, bool rendered) const
+kf::File Controller::fileOf (const Clip& c, bool rendered) const
 {
     const auto& name = rendered && ! c.audio.renderedFile.empty() ? c.audio.renderedFile : c.audio.file;
-    return juce::File::isAbsolutePath (name) ? juce::File (name) : projectFolder().getChildFile (name);
+    return kf::File::isAbsolutePath (name) ? kf::File (name) : projectFolder().getChildFile (name);
 }
 
 bool Controller::readAudio (const kf::File& f, AudioBuffer<float>& out, double& rate)
 {
-    auto r = audiofile::open (toJuce (f));
+    auto r = audiofile::open (f);
     if (! r || r->lengthInSamples <= 0 || r->lengthInSamples > (int64) 48000 * 60 * 60) return false;
     out.setSize ((int) kf::limit (1u, 2u, r->numChannels), (int) r->lengthInSamples);
     audiofile::read (*r, out, 0, (int) r->lengthInSamples, 0, true, out.getNumChannels() > 1);
@@ -155,7 +155,7 @@ void Controller::renderOfflineFx (Id clipId)
     const auto* cl = project.clip (clipId);
     if (! cl || cl->offlineFx.chain.empty()) return;
     const kf::File src = fileOf (*cl, false);
-    const auto out = recordingsFolder().getNonexistentChildFile (toJuce (src.getFileNameWithoutExtension() + " fx"), ".wav");
+    const auto out = recordingsFolder().getNonexistentChildFile (src.getFileNameWithoutExtension() + " fx", ".wav");
     kf::String error;   // the engine's
     if (engine.renderOfflineFx (*cl, toJuce (src), out, error))
     {

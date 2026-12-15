@@ -756,7 +756,7 @@ TEST ("stage 6 (0199, layer 6): Kalibre's window reads an older Kalibre's settin
             CHECK_EQ (c.cpuEverySeconds, 4);
             CHECK_EQ ((int) c.arrangeGrid, (int) (PPQ / 2));
             CHECK (c.followPages);
-            CHECK_EQ (c.hiddenInTopBar.joinIntoString ("|"), juce::String ("Grid|Tap"));
+            CHECK_EQ (kf::join (c.hiddenInTopBar, "|"), juce::String ("Grid|Tap"));
             w->lowerHeight = 350;
             c.cpuEverySeconds = 3;
         }

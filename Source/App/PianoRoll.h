@@ -92,7 +92,7 @@ private:
     Tick lastLaneTick = -1;
     void laneMenu();
     void drawLaneValue (const uikf::Event&);
-    juce::String laneName() const;
+    kf::String laneName() const;
     Project velocityBefore;
     Id shownClip = 0;
     // What each note is in its chord (0157), worked out when the song or the clip changes, not each repaint.

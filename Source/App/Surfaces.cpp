@@ -11,7 +11,7 @@ namespace note = mackie::note;
 
 Surfaces::Surfaces (Controller& ctrl) : c (ctrl)
 {
-    c.engine.surfaceInput = [this] (const String& device, const MidiMessage& m)
+    c.engine.surfaceInput = [this] (const kf::String& device, const MidiMessage& m)
     {
         bool isMackie = false, isHui = false;
         {
@@ -41,16 +41,16 @@ void Surfaces::configure()
     const auto& s = c.studio;
     {
         const kf::SpinLock::ScopedLockType sl (inputLock);
-        mackieIn = String (s.mackieIn);
-        huiIn = String (s.huiIn);
+        mackieIn = kf::String (s.mackieIn);
+        huiIn = kf::String (s.huiIn);
     }
     huiOut.reset();
-    if (! s.huiOut.empty()) huiOut = ownmidi::openOutput (String (s.huiOut));
+    if (! s.huiOut.empty()) huiOut = ownmidi::openOutput (juce::String (s.huiOut));   // the engine's MIDI takes JUCE's text
     huiShown = {};
     huiPlayShown = huiStopShown = huiRecordShown = -1;
     if (huiOut) huiFeedback (true);
     mackieOut.reset();
-    if (! s.mackieOut.empty()) mackieOut = ownmidi::openOutput (String (s.mackieOut));
+    if (! s.mackieOut.empty()) mackieOut = ownmidi::openOutput (juce::String (s.mackieOut));
     shown = {};
     playShown = recordShown = cycleShown = -1;
     timeShown.clear();
@@ -65,13 +65,13 @@ void Surfaces::configure()
         // Each message on the message thread, as a click (a bundle's are left, as they were).
         oscIn = std::make_unique<kf::osc::Receiver>();
         oscIn->onMessage = [this] (const kf::osc::Message& m) { osc (m); };
-        if (! oscIn->connect (s.oscPort)) c.say ("OSC couldn't listen on port " + String (s.oscPort) + ": something else is using it.", true);
+        if (! oscIn->connect (s.oscPort)) c.say ("OSC couldn't listen on port " + kf::String (s.oscPort) + ": something else is using it.", true);
         oscConnected = oscOut.connect (kf::String (s.oscReplyHost), s.oscReplyPort);
     }
 
     // AI agents (decision 0099).
     mcp.configure (s.mcpOn, s.mcpPort);
-    if (s.mcpOn && ! mcp.listening()) c.say ("AI agents can't reach Kalibre: " + String (mcp.lastError), true);
+    if (s.mcpOn && ! mcp.listening()) c.say ("AI agents can't reach Kalibre: " + kf::String (mcp.lastError), true);
     c.agentsListening = mcp.listening() ? mcp.listeningPort() : 0;
 }
 
@@ -244,7 +244,7 @@ void Surfaces::feedback (bool everything)
             sendBytes (d.data(), (int) d.size());
             was.name = name;
         }
-        const auto value = mackie::fit (t ? String (t->volumeDb, 1).toStdString() : std::string());
+        const auto value = mackie::fit (t ? kf::String (t->volumeDb, 1).toStdString() : std::string());
         if (everything || value != was.value)
         {
             const auto d = mackie::display (56 + s * 7, value);
@@ -269,8 +269,8 @@ void Surfaces::feedback (bool everything)
     // The timecode display shows bars, beats and sixteenths.
     const auto bb = c.project.tempo.barBeatAt (c.playhead());
     const auto sixteenth = (int) (bb.tick / (PPQ / 4)) + 1;
-    const auto digits = String (bb.bar + 1).paddedLeft (' ', 3) + String (bb.beat + 1).paddedLeft ('0', 2)
-                      + String (sixteenth).paddedLeft ('0', 2) + String ((int) (bb.tick % (PPQ / 4))).paddedLeft ('0', 3);
+    const auto digits = kf::String (bb.bar + 1).paddedLeft (' ', 3) + kf::String (bb.beat + 1).paddedLeft ('0', 2)
+                      + kf::String (sixteenth).paddedLeft ('0', 2) + kf::String ((int) (bb.tick % (PPQ / 4))).paddedLeft ('0', 3);
     if (everything || digits.toStdString() != timeShown)
     {
         for (auto& m : mackie::timecode (digits.toStdString())) sendBytes (m.data(), 3);
@@ -473,27 +473,27 @@ void Surfaces::osc (const kf::osc::Message& m)
 void Surfaces::oscFeedback()
 {
     if (! oscConnected) return;
-    auto sendIfChanged = [this] (const String& address, const kf::osc::Argument& value, const String& key)
+    auto sendIfChanged = [this] (const kf::String& address, const kf::osc::Argument& value, const kf::String& key)
     {
         if (oscShown[address] == key) return;
         oscShown[address] = key;
         oscOut.send (kf::osc::Message (kf::osc::AddressPattern (kf::String (address)), value));
     };
-    sendIfChanged ("/kalibre/playing", kf::osc::Argument ((int32) c.engine.isPlaying()), String ((int) c.engine.isPlaying()));
-    sendIfChanged ("/kalibre/recording", kf::osc::Argument ((int32) c.engine.isRecording()), String ((int) c.engine.isRecording()));
-    const auto pos = String (c.project.tempo.formatBarBeat (c.playhead()));
+    sendIfChanged ("/kalibre/playing", kf::osc::Argument ((int32) c.engine.isPlaying()), kf::String ((int) c.engine.isPlaying()));
+    sendIfChanged ("/kalibre/recording", kf::osc::Argument ((int32) c.engine.isRecording()), kf::String ((int) c.engine.isRecording()));
+    const auto pos = kf::String (c.project.tempo.formatBarBeat (c.playhead()));
     sendIfChanged ("/kalibre/position", kf::osc::Argument (kf::String (pos)), pos);
     const auto bpm = (float) c.project.tempo.bpmAt (c.playhead());
-    sendIfChanged ("/kalibre/tempo", kf::osc::Argument (bpm), String (bpm, 2));
+    sendIfChanged ("/kalibre/tempo", kf::osc::Argument (bpm), kf::String (bpm, 2));
     for (size_t i = 0; i < c.project.tracks.size() && i < 32; ++i)
     {
         const auto& t = c.project.tracks[i];
-        const String base = "/kalibre/track/" + String ((int) i + 1) + "/";
-        sendIfChanged (base + "name", kf::osc::Argument (kf::String (t.name)), String (t.name));
-        sendIfChanged (base + "volume", kf::osc::Argument ((float) mackie::dbToFader (t.volumeDb)), String (t.volumeDb, 2));
-        sendIfChanged (base + "pan", kf::osc::Argument ((float) t.pan), String (t.pan, 2));
-        sendIfChanged (base + "mute", kf::osc::Argument ((int32) t.mute), String ((int) t.mute));
-        sendIfChanged (base + "solo", kf::osc::Argument ((int32) t.solo), String ((int) t.solo));
+        const kf::String base = "/kalibre/track/" + kf::String ((int) i + 1) + "/";
+        sendIfChanged (base + "name", kf::osc::Argument (kf::String (t.name)), kf::String (t.name));
+        sendIfChanged (base + "volume", kf::osc::Argument ((float) mackie::dbToFader (t.volumeDb)), kf::String (t.volumeDb, 2));
+        sendIfChanged (base + "pan", kf::osc::Argument ((float) t.pan), kf::String (t.pan, 2));
+        sendIfChanged (base + "mute", kf::osc::Argument ((int32) t.mute), kf::String ((int) t.mute));
+        sendIfChanged (base + "solo", kf::osc::Argument ((int32) t.solo), kf::String ((int) t.solo));
     }
 }
 

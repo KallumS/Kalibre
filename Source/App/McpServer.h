@@ -39,12 +39,12 @@ public:
     std::string lastError;
 
     // Where the bridge finds the port: MCP.json in Kalibre's folder.
-    static juce::File discoveryFile();
+    static kf::File discoveryFile();
     // The flag that starts the bridge instead of Kalibre.
     static constexpr const char* bridgeFlag = "--mcp";
     // What to give an agent to reach Kalibre: Claude Desktop's settings, and Claude Code's command.
-    static juce::String desktopSetup();
-    static juce::String claudeCodeSetup();
+    static kf::String desktopSetup();
+    static kf::String claudeCodeSetup();
 
     mcp::Server& protocol() { return *server; }
     // How long a request waits for the message thread: then the agent is told

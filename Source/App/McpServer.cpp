@@ -55,15 +55,15 @@ std::string response (int code, const char* status, const std::string& body, con
 }
 
 // A header's value (any case), or "".
-String header (const String& head, const String& name)
+kf::String header (const kf::String& head, const kf::String& name)
 {
-    for (auto& line : StringArray::fromLines (head))
+    for (auto& line : kf::fromLines (head))
         if (line.startsWithIgnoreCase (name + ":")) return line.fromFirstOccurrenceOf (":", false, false).trim();
     return {};
 }
 
 // A request from a web page names where it came from; only this Mac's own are let in.
-bool localOrigin (const String& origin)
+bool localOrigin (const kf::String& origin)
 {
     if (origin.isEmpty() || origin == "null") return true;
     const kf::URL u ((kf::String (origin)));
@@ -77,7 +77,7 @@ McpServer::McpServer (Controller& ctrl) : Thread ("Kalibre MCP"), c (ctrl), serv
 
 McpServer::~McpServer() { configure (false, 0); }
 
-File McpServer::discoveryFile()
+kf::File McpServer::discoveryFile()
 {
     return kf::folders::support().getChildFile ("MCP.json");
 }
@@ -104,7 +104,7 @@ void McpServer::configure (bool on, int wanted)
     }
     port = wanted;
     discoveryFile().getParentDirectory().createDirectory();
-    discoveryFile().replaceWithText (String (mcp::json ({ { "port", port }, { "url", "http://127.0.0.1:" + std::to_string (port) + "/mcp" } }).dump (1)));
+    discoveryFile().replaceWithText (kf::String (mcp::json ({ { "port", port }, { "url", "http://127.0.0.1:" + std::to_string (port) + "/mcp" } }).dump (1)));
     startThread();
 }
 
@@ -124,9 +124,10 @@ void McpServer::answer (kf::StreamingSocket& s)
     std::string in;
     size_t headEnd = std::string::npos;
     if (! readSome (s, in, [&] { return (headEnd = in.find ("\r\n\r\n")) != std::string::npos; })) return;
-    const String head (in.substr (0, headEnd));
-    const auto requestLine = StringArray::fromTokens (head.upToFirstOccurrenceOf ("\r\n", false, false), " ", {});
-    const String method = requestLine[0], path = requestLine[1].upToFirstOccurrenceOf ("?", false, false);
+    const kf::String head (in.substr (0, headEnd));
+    const auto requestLine = kf::fromTokens (head.upToFirstOccurrenceOf ("\r\n", false, false), " ", "");
+    auto part = [&requestLine] (size_t i) { return i < requestLine.size() ? requestLine[i] : kf::String(); };   // none past the end, as JUCE's
+    const kf::String method = part (0), path = part (1).upToFirstOccurrenceOf ("?", false, false);
     if (! localOrigin (header (head, "Origin"))) { writeAll (s, response (403, "Forbidden", "")); return; }
     if (path != "/mcp" && path != "/") { writeAll (s, response (404, "Not Found", "")); return; }
     if (method != "POST") { writeAll (s, response (405, "Method Not Allowed", "")); return; }
@@ -168,16 +169,16 @@ std::string McpServer::onMessageThread (const std::string& body)
     return job->out;
 }
 
-String McpServer::desktopSetup()
+kf::String McpServer::desktopSetup()
 {
-    const auto exe = File::getSpecialLocation (File::currentExecutableFile).getFullPathName();
+    const auto exe = kf::File::getSpecialLocation (kf::File::currentExecutableFile).getFullPathName();
     mcp::json j = { { "mcpServers", { { "kalibre", { { "command", exe.toStdString() }, { "args", { bridgeFlag } } } } } } };
-    return String (j.dump (2));
+    return kf::String (j.dump (2));
 }
 
-String McpServer::claudeCodeSetup()
+kf::String McpServer::claudeCodeSetup()
 {
-    const auto exe = File::getSpecialLocation (File::currentExecutableFile).getFullPathName();
+    const auto exe = kf::File::getSpecialLocation (kf::File::currentExecutableFile).getFullPathName();
     return "claude mcp add kalibre -- \"" + exe + "\" " + bridgeFlag;
 }
 
@@ -206,7 +207,7 @@ bool postToKalibre (int port, const std::string& body, std::string& reply, std::
     }
     const auto headEnd = in.find ("\r\n\r\n");
     if (headEnd == std::string::npos) { error = "Kalibre's reply was cut short."; return false; }
-    const String status (in.substr (0, in.find ("\r\n")));
+    const kf::String status (in.substr (0, in.find ("\r\n")));
     if (! status.contains (" 200 ") && ! status.contains (" 202 ")) { error = "Kalibre refused: " + status.toStdString(); return false; }
     reply = in.substr (headEnd + 4);
     return true;
@@ -217,7 +218,7 @@ int runMcpBridge (std::istream& in, std::ostream& out)
     std::string line;
     while (std::getline (in, line))
     {
-        if (String (line).trim().isEmpty()) continue;
+        if (kf::String (line).trim().isEmpty()) continue;
         // Where Kalibre listens, read again each time: it may have been opened since.
         int port = 0;
         const auto found = mcp::json::parse (McpServer::discoveryFile().loadFileAsString().toStdString(), nullptr, false);
@@ -230,8 +231,8 @@ int runMcpBridge (std::istream& in, std::ostream& out)
             if (msg.is_object() && msg.contains ("id")) reply = mcp::errorReply (msg["id"], -32000, error).dump();
             else continue;
         }
-        if (String (reply).trim().isEmpty()) continue;
-        out << String (reply).trim().toStdString() << "\n";
+        if (kf::String (reply).trim().isEmpty()) continue;
+        out << kf::String (reply).trim().toStdString() << "\n";
         out.flush();
     }
     return 0;

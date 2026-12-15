@@ -245,7 +245,7 @@ void PianoRoll::draw (Pen& g)
         }
         g.setColour (theme::text);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (juce::String (bar + 1), (int) ((float) keyboardWidth() + timeline.x (start)) + 3, 0, 40, rulerHeight(), kf::draw::centredLeft, false);
+        g.drawText (kf::String (bar + 1), (int) ((float) keyboardWidth() + timeline.x (start)) + 3, 0, 40, rulerHeight(), kf::draw::centredLeft, false);
     }
     g.setColour (theme::ground);
     g.fillRect (0, 0, keyboardWidth(), rulerHeight());
@@ -320,13 +320,13 @@ void PianoRoll::draw (Pen& g)
                 g.fillRoundedRectangle (badge, 2.0f);
                 const bool extension = label.containsAnyOf ("19") || label.startsWith ("#1") || label == "6";
                 g.setColour (extension ? theme::textSecondary : theme::text);
-                g.drawText (toJuce (label), badge.toNearestInt(), kf::draw::centred, false);
+                g.drawText (label, badge.toNearestInt(), kf::draw::centred, false);
             }
             if (rowHeight >= 11 && r.getWidth() - badgeWidth > 26)
             {
                 g.setColour (hollow ? theme::text : theme::ink);
                 g.setFont (theme::font (kf::smallest (11.0f, rowHeight - 2)));
-                g.drawText (juce::String (harmony::noteName (scale, shown.pitch)), r.withTrimmedRight (badgeWidth).reduced (3, 0).toNearestInt(), kf::draw::centredLeft, false);
+                g.drawText (kf::String (harmony::noteName (scale, shown.pitch)), r.withTrimmedRight (badgeWidth).reduced (3, 0).toNearestInt(), kf::draw::centredLeft, false);
             }
             if (moving && preview.action == roll::Action::CopyNotes) {}
         }
@@ -514,7 +514,7 @@ void PianoRoll::draw (Pen& g)
                     g.fillRoundedRectangle (r, 3.0f);
                     g.setColour (theme::text);
                 }
-                g.drawFittedText (juce::String (art.name), r.toNearestInt().reduced (3, 0), kf::draw::centredLeft, 1, 0.6f);
+                g.drawFittedText (kf::String (art.name), r.toNearestInt().reduced (3, 0), kf::draw::centredLeft, 1, 0.6f);
             }
         }
     }
@@ -540,7 +540,7 @@ void PianoRoll::draw (Pen& g)
         {
             g.setColour (black ? theme::text : theme::ink);
             g.setFont (theme::font (kf::smallest (11.0f, rowHeight)));
-            g.drawText (juce::String (harmony::noteName (scale, p)), kf::draw::Rect (2.0f, y, (float) keyboardWidth() - 6, rowHeight).toNearestInt(), kf::draw::centredRight, false);
+            g.drawText (kf::String (harmony::noteName (scale, p)), kf::draw::Rect (2.0f, y, (float) keyboardWidth() - 6, rowHeight).toNearestInt(), kf::draw::centredRight, false);
         }
     }
     g.restoreState();
@@ -781,7 +781,7 @@ void PianoRoll::setVelocityAt (const uikf::Event& e)
     repaint();
 }
 
-juce::String PianoRoll::laneName() const
+kf::String PianoRoll::laneName() const
 {
     switch (laneKind)
     {
@@ -796,7 +796,7 @@ juce::String PianoRoll::laneName() const
         case 200: return "Note Bend (MPE)";
         case 201: return "Note Pressure (MPE)";
         case 202: return "Note Slide (MPE)";
-        default:  return "CC " + juce::String (laneKind);
+        default:  return "CC " + kf::String (laneKind);
     }
 }
 
@@ -867,7 +867,7 @@ void PianoRoll::laneMenu()
     kf::ui::Menu more;
     for (int cc = 0; cc < 128; ++cc)
         if (cc != 1 && cc != 2 && cc != 7 && cc != 11 && cc != 64)
-            more.addItem ("CC " + juce::String (cc), true, laneKind == cc, [this, cc] { laneKind = cc; repaint(); });
+            more.addItem ("CC " + kf::String (cc), true, laneKind == cc, [this, cc] { laneKind = cc; repaint(); });
     m.addSubMenu ("Other Controllers", more);
     // Each note's own expression, for MPE tracks (decision 0042).
     m.addSeparator();
@@ -896,11 +896,11 @@ kf::ui::Menu PianoRoll::articulationMenu()
         c.apply ("Articulation Map", [track] (Project& p) { if (auto* x = p.track (track)) x->articulationMap = 0; });
         resized();
     });
-    StringArray inSong;
+    std::vector<kf::String> inSong;
     for (auto& map : c.project.articulationMaps)
     {
-        inSong.add (juce::String (map.name));
-        maps.addItem (juce::String (map.name), can, t && t->articulationMap == map.id, [this, track, map]
+        inSong.push_back (map.name);
+        maps.addItem (kf::String (map.name), can, t && t->articulationMap == map.id, [this, track, map]
         {
             c.useArticulationMap (track, map);
             resized();
@@ -911,11 +911,10 @@ kf::ui::Menu PianoRoll::articulationMenu()
     Folder top;
     for (auto& map : c.articulationLibrary())
     {
-        if (map.folder.empty() && inSong.contains (juce::String (map.name))) continue;
+        if (map.folder.empty() && kf::contains (inSong, map.name)) continue;
         auto* at = &top;
-        StringArray parts;
-        parts.addTokens (juce::String (map.folder), "/", {});
-        parts.removeEmptyStrings();
+        auto parts = kf::fromTokens (map.folder, "/", "");
+        kf::removeEmptyStrings (parts);
         for (auto& part : parts) at = &at->folders[part.toStdString()];
         at->maps.push_back (map);
     }
@@ -925,10 +924,10 @@ kf::ui::Menu PianoRoll::articulationMenu()
         {
             kf::ui::Menu sub;
             fill (sub, inner);
-            into.addSubMenu (juce::String (name), sub, can);
+            into.addSubMenu (kf::String (name), sub, can);
         }
         for (auto& map : f.maps)
-            into.addItem (juce::String (map.name), can, false, [this, track, map]
+            into.addItem (kf::String (map.name), can, false, [this, track, map]
             {
                 c.useArticulationMap (track, map);
                 resized();
@@ -1017,7 +1016,7 @@ void PianoRoll::articulationMenu (const Note& n)
     kf::ui::Menu m;
     m.addItem ("None", true, n.articulation < 0, [this, ids] { c.apply ("Articulation", [&] (Project& p) { edit::setArticulation (p, c.selectedClip, ids, -1); }); });
     for (size_t i = 0; i < map->articulations.size(); ++i)
-        m.addItem (juce::String (map->articulations[i].name), true, n.articulation == (int) i, [this, ids, i]
+        m.addItem (kf::String (map->articulations[i].name), true, n.articulation == (int) i, [this, ids, i]
         {
             c.apply ("Articulation", [&] (Project& p) { edit::setArticulation (p, c.selectedClip, ids, (int) i); });
         });

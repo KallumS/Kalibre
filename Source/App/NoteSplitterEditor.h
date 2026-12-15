@@ -26,7 +26,7 @@ public:
     void refresh();
 
     // Which output says what (tests): "Top note", "2nd note down", ..., "Bottom note".
-    static juce::String noteName (int output, int outputs);
+    static kf::String noteName (int output, int outputs);
 
 private:
     NoteSplitterProcessor& proc;

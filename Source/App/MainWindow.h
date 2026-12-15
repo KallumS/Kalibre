@@ -37,7 +37,7 @@ public:
 
     void setVisible (bool);
     bool isVisible() const;
-    juce::String getName() const;   // its title: the song's name, and Edited
+    kf::String getName() const;   // its title: the song's name, and Edited
     // A key as the window takes it with nothing in it focused (after a dialog
     // closes): Kalibre's own keys, so a shortcut works without a click first.
     bool keyPressed (const kf::ui::Key&);

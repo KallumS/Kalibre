@@ -80,13 +80,13 @@ void CcLanes::paint (kf::draw::Canvas& canvas)
         auto name = r.withWidth (gutter).reduced (theme::px (4), 2);
         g.setColour (theme::text);
         g.setFont (theme::font (theme::smallPoints, true));
-        g.drawText ("CC " + juce::String (cc) + ui::u8 (" \xe2\x96\xbe"), name.removeFromTop (theme::px (14)), kf::draw::topLeft, false);
+        g.drawText ("CC " + kf::String (cc) + ui::u8 (" \xe2\x96\xbe"), name.removeFromTop (theme::px (14)), kf::draw::topLeft, false);
         const auto what = controllers::name (cc);
         if (what != "Undefined" && name.getHeight() >= theme::px (12))
         {
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawFittedText (juce::String (what), name, kf::draw::topLeft, 2, 0.8f);
+            g.drawFittedText (kf::String (what), name, kf::draw::topLeft, 2, 0.8f);
         }
 
         // Its values: each holds until the next.
@@ -136,7 +136,7 @@ void CcLanes::paint (kf::draw::Canvas& canvas)
             }
             g.setFont (theme::font (kf::smallest (theme::bodyPoints, (float) values.getHeight() * 0.6f), true).italicised());
             for (auto& mk : reading.marks)
-                g.drawText (juce::String (mk.mark), kf::draw::Rect (xOf (mk.tick) + 1.0f, (float) values.getY(), (float) theme::px (24), (float) values.getHeight()).toNearestInt(),
+                g.drawText (kf::String (mk.mark), kf::draw::Rect (xOf (mk.tick) + 1.0f, (float) values.getY(), (float) theme::px (24), (float) values.getHeight()).toNearestInt(),
                             kf::draw::centredLeft, false);
         }
         g.restoreState();
@@ -272,13 +272,13 @@ kf::ui::Menu CcLanes::lanesOf (Controller& c)
             });
         };
     };
-    for (int cc : controllers::common()) m.addItem (juce::String (controllers::label (cc)), true, shownOn (cc), toggle (cc));
+    for (int cc : controllers::common()) m.addItem (kf::String (controllers::label (cc)), true, shownOn (cc), toggle (cc));
     kf::ui::Menu all;
     for (int from = 0; from < 128; from += 32)
     {
         kf::ui::Menu part;
-        for (int cc = from; cc < from + 32; ++cc) part.addItem (juce::String (controllers::label (cc)), true, shownOn (cc), toggle (cc));
-        all.addSubMenu ("CC " + juce::String (from) + ui::u8 ("\xe2\x80\x93") + juce::String (from + 31), part);
+        for (int cc = from; cc < from + 32; ++cc) part.addItem (kf::String (controllers::label (cc)), true, shownOn (cc), toggle (cc));
+        all.addSubMenu ("CC " + kf::String (from) + ui::u8 ("\xe2\x80\x93") + kf::String (from + 31), part);
     }
     m.addSeparator();
     m.addSubMenu ("Every Controller", all);

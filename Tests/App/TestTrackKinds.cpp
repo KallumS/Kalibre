@@ -1754,7 +1754,7 @@ TEST ("top bar: right-click hides what isn't wanted; the Grid is the arrangement
     transport->resized();
     CHECK (! shownNamed ("Tap") && ! shownNamed ("Punch") && ! shownNamed ("Count-in"));
     CHECK (shownNamed ("Loop"));
-    CHECK (TopBar::hideable().contains ("Grid"));
+    CHECK (kf::contains (TopBar::hideable(), "Grid"));
 
     // The arrangement snaps to its own grid; the editors keep theirs.
     c.grid = PPQ / 4;
@@ -1794,7 +1794,7 @@ TEST ("articulation manager: maps imported into the library, used on a track fro
     c.refresh();
 
     const File fixtures = File (KALIBRE_SOURCE_DIR).getChildFile ("Tests/fixtures/articulations");
-    Array<File> files { fixtures.getChildFile ("Test Strings.expressionmap"), fixtures.getChildFile ("Test Strings.reabank"), fixtures.getChildFile ("Test Strings.plist") };
+    std::vector<kf::File> files { fixtures.getChildFile ("Test Strings.expressionmap"), fixtures.getChildFile ("Test Strings.reabank"), fixtures.getChildFile ("Test Strings.plist") };
     CHECK_EQ (c.importArticulationMaps (files), 4);
     CHECK (c.message.contains ("Imported"));
     const auto library = c.articulationLibrary();
@@ -1971,10 +1971,10 @@ TEST ("crash reports: a crash writes what went wrong and the plug-in that was pl
    #endif
     const auto found = crash::since (reports, before);
     CHECK_EQ (found.size(), 1);
-    if (found.isEmpty()) return;
-    CHECK_EQ (crash::summary (found.getFirst()), String ("a bad memory access, in Riffer"));
-    CHECK (found.getFirst().loadFileAsString().contains ("Where, the newest call first"));
-    CHECK (crash::since (reports, Time::getCurrentTime() + RelativeTime::seconds (5)).isEmpty());
+    if (found.empty()) return;
+    CHECK_EQ (crash::summary (found.front()), String ("a bad memory access, in Riffer"));
+    CHECK (found.front().loadFileAsString().contains ("Where, the newest call first"));
+    CHECK (crash::since (reports, Time::getCurrentTime() + RelativeTime::seconds (5)).empty());
 }
 
 TEST ("backups: one while it has changed, none when it hasn't; the newest 48 kept; opened as the song, unsaved (0073)")
@@ -1996,7 +1996,7 @@ TEST ("backups: one while it has changed, none when it hasn't; the newest 48 kep
         CHECK (c.backup());
     }
     CHECK_EQ (c.backups().size(), Controller::backupsKept);
-    const auto newest = c.backups().getFirst();
+    const auto newest = c.backups().empty() ? kf::File() : c.backups().front();
     CHECK (newest.loadFileAsString().contains ("More 49"));
 
     // A saved song's backups go beside it, in Backups.
@@ -2008,7 +2008,7 @@ TEST ("backups: one while it has changed, none when it hasn't; the newest 48 kep
     edit::addTrack (c.project, TrackKind::Track, "Strings");
     CHECK (c.backup());
     CHECK (song.getParentDirectory().getChildFile ("Backups").isDirectory());
-    const auto b = c.backups().getFirst();
+    const auto b = c.backups().empty() ? kf::File() : c.backups().front();
     edit::addTrack (c.project, TrackKind::Track, "Later");
     CHECK (c.openBackup (b));
     CHECK (c.file == song);                   // saved over the song, not the backup
@@ -2323,7 +2323,7 @@ TEST ("dawproject: several files' tracks imported at once, one undo step, turned
     c.selectedTracks = { piano };
     c.focusTrack = piano;
     const auto steps = c.history.size();
-    CHECK (c.importDawProjectTracks (Array<File> { strings, brass }, true));
+    CHECK (c.importDawProjectTracks (std::vector<kf::File> { strings, brass }, true));
     CHECK_EQ (c.history.size(), steps + 1);   // both files, one step
     CHECK_EQ (c.project.tracks.size(), size_t (6));
     CHECK ((c.selectedTracks == std::vector<Id> { piano }));
@@ -2372,7 +2372,7 @@ TEST ("dawproject: several files' tracks imported at once, one undo step, turned
     c.selectedTracks = { piano };
     c.focusTrack = piano;
     c.setAdaptiveLoading (true);
-    CHECK (c.importDawProjectTracks (Array<File> { strings, brass }, false));
+    CHECK (c.importDawProjectTracks (std::vector<kf::File> { strings, brass }, false));
     for (auto& t : c.project.tracks)
     {
         if (t.id == piano) continue;
@@ -3330,7 +3330,7 @@ TEST ("sampler: Keys, Slices and Granular are buttons along its top; each shows 
         StringArray names;
         std::function<void (Component&)> walk = [&] (Component& c)
         {
-            if (auto* k = uikf::viewIn<theme::Slider> (&c); k && k->isVisible()) names.add (k->getTitle());
+            if (auto* k = uikf::viewIn<theme::Slider> (&c); k && k->isVisible()) names.add (toJuce (k->getTitle()));
             for (auto* ch : c.getChildren()) walk (*ch);
         };
         walk (*editor);

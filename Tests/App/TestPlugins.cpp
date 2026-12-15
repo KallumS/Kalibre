@@ -472,7 +472,7 @@ TEST ("plug-ins: every list to choose from is in three parts, MIDI Effects, Inst
         auto names = [&view]
         {
             StringArray n;
-            for (auto& r : view->shownRows()) if (r.format.containsIgnoreCase ("fake")) n.add (r.name);
+            for (auto& r : view->shownRows()) if (r.format.containsIgnoreCase ("fake")) n.add (toJuce (r.name));
             n.sort (true);
             return n;
         };
@@ -573,7 +573,7 @@ TEST ("plug-ins: the Random Settings Report reads every plug-in's controls in th
     if (! knobs) return;
     CHECK_EQ (knobs->controls.size(), (size_t) 7);
     std::map<String, String> verdict;
-    for (auto& ctl : knobs->controls) verdict[toJuce (ctl.name)] = randomVerdict (ctl, knobs->type.name);
+    for (auto& ctl : knobs->controls) verdict[toJuce (ctl.name)] = toJuce (randomVerdict (ctl, knobs->type.name));
     CHECK_EQ (verdict["MasterVol"], String ("volume"));
     CHECK_EQ (verdict["A Octave"], String ("pitch"));
     CHECK_EQ (verdict["Note A1"], String ("pitch"));

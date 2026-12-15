@@ -48,7 +48,7 @@ public:
         g.setFont (theme::font());
         g.setColour (theme::text);
         auto r = uikf::area (*this);
-        g.drawText ("Sensitivity  " + juce::String (kf::roundToInt (slider.getValue())) + "%", r.removeFromTop (theme::px (20)), kf::draw::centredLeft);
+        g.drawText ("Sensitivity  " + kf::String (kf::roundToInt (slider.getValue())) + "%", r.removeFromTop (theme::px (20)), kf::draw::centredLeft);
         r.removeFromTop (theme::px (24));   // the slider
         g.setFont (theme::font (theme::smallPoints));
         g.setColour (theme::textSecondary);
@@ -94,13 +94,13 @@ private:
 };
 } // namespace
 
-juce::String clipsForHits (int clips, int hits)
+kf::String clipsForHits (int clips, int hits)
 {
     if (clips == hits + 1)
-        return juce::String (clips) + " clips: one for each of the " + juce::String (hits) + (hits == 1 ? " hit" : " hits")
+        return kf::String (clips) + " clips: one for each of the " + kf::String (hits) + (hits == 1 ? " hit" : " hits")
              + ", and one for what comes before the first";
-    if (clips == hits) return juce::String (clips) + " clips, one for each hit";
-    return juce::String (clips) + " clips, at " + juce::String (hits) + (hits == 1 ? " hit" : " hits");
+    if (clips == hits) return kf::String (clips) + " clips, one for each hit";
+    return kf::String (clips) + " clips, at " + kf::String (hits) + (hits == 1 ? " hit" : " hits");
 }
 
 void askTransients (Controller& c, const kf::String& title, std::vector<TransientSource> sources, std::function<void (double)> go)

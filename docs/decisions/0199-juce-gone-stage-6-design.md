@@ -421,6 +421,12 @@ switch, as the window's and the audio files' do.
   `--everything` 11,179 to 10,640. Left at JUCE where the answer would change:
   CLAP's saved id hash, VST3's class names read as Latin-1, AuHost.mm,
   OwnAudioDevice. The app and the tools next.
+- Build 890 green on all three (15 December; the Mac on GitHub's third
+  try, short of Mac machines). Layer 6, piece 7, the app and the tools,
+  part way: Source/App's JUCE text and files 1,325 to 409 uses, tools/ 179
+  to 84; it builds, the core and "save" pass; the rest of the tests both
+  ways, Windows' and Linux's compiles and the last 370 and 76 uses next.
+  The musician chose to wait for layer 6 to be finished before the UAT.
 - Build 884 (the layer 5 run): Windows didn't build (three of the day's
   slips); on Linux a datagram socket shut while waited on answered 1 (kf read
   the handle before the wait, JUCE after), an LV2 window's flags were read

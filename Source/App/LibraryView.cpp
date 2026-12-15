@@ -16,7 +16,7 @@ using namespace juce;
 
 namespace
 {
-juce::String u8 (const char* s) { return juce::String::fromUTF8 (s); }   // for JUCE's buttons and menus
+kf::String u8 (const char* s) { return kf::String::fromUTF8 (s); }   // for JUCE's buttons and menus
 
 // "0:02.3", "1:04"
 kf::String duration (double seconds)
@@ -103,12 +103,12 @@ kf::String details (const library::Item& it, const drumsound::Verdict* drum = nu
 kf::String heard (const library::Item& it)
 {
     if (it.kind != library::Kind::Audio) return {};
-    StringArray parts;
-    if (auto loud = library::loudnessText (it); ! loud.empty()) parts.add (juce::String (loud));
-    if (auto note = library::noteName (it.note, it.cents); ! note.empty()) parts.add (juce::String (note));
-    else if (it.analysis > 0) parts.add ("No One Note");
-    if (it.bpmFrom == library::Item::TempoFrom::Heard) parts.add (it.loop ? "Tempo Heard (a Loop)" : "Tempo Heard");
-    return parts.joinIntoString (" " + u8 ("\xc2\xb7") + " ");
+    std::vector<kf::String> parts;
+    if (auto loud = library::loudnessText (it); ! loud.empty()) parts.push_back (loud);
+    if (auto note = library::noteName (it.note, it.cents); ! note.empty()) parts.push_back (note);
+    else if (it.analysis > 0) parts.push_back ("No One Note");
+    if (it.bpmFrom == library::Item::TempoFrom::Heard) parts.push_back (it.loop ? "Tempo Heard (a Loop)" : "Tempo Heard");
+    return kf::join (parts, " " + u8 ("\xc2\xb7") + " ");
 }
 } // namespace
 
@@ -140,13 +140,13 @@ struct LibraryView::Strip : public kf::ui::View   // Kalibre's own view (0197)
         }
         g.setColour (theme::text);
         g.setFont (theme::font (theme::bodyPoints, true));
-        g.drawText (juce::File (path).getFileNameWithoutExtension(), inner.removeFromTop ((float) theme::px (16)), kf::draw::centredLeft, true);
+        g.drawText (kf::File (path).getFileNameWithoutExtension(), inner.removeFromTop ((float) theme::px (16)), kf::draw::centredLeft, true);
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         const auto drum = view.drumOf (*it);
-        g.drawText (toJuce (details (*it, &drum)), inner.removeFromTop ((float) theme::px (14)), kf::draw::centredLeft, true);
+        g.drawText (details (*it, &drum), inner.removeFromTop ((float) theme::px (14)), kf::draw::centredLeft, true);
         if (const auto h = heard (*it); h.isNotEmpty())
-            g.drawText (toJuce (h), inner.removeFromTop ((float) theme::px (14)), kf::draw::centredLeft, true);
+            g.drawText (h, inner.removeFromTop ((float) theme::px (14)), kf::draw::centredLeft, true);
         inner.removeFromTop (4);
         drawSound (g, *it, inner, theme::control);
         if (view.preview->playingPath() == kf::String (path))
@@ -195,7 +195,7 @@ struct LibraryView::Model : public theme::ListBoxModel
             g.drawText (library::nameOf (r.path), x + starWidth(), 0, w - x - starWidth() - countW - starWidth(), h, kf::draw::centredLeft, true);
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (juce::String (r.count), w - countW - starWidth(), 0, countW - 4, h, kf::draw::centredRight, false);
+            g.drawText (kf::String (r.count), w - countW - starWidth(), 0, countW - 4, h, kf::draw::centredRight, false);
             if (fav) drawStar (g, kf::draw::IntRect (w - starWidth(), 0, starWidth(), h).toFloat(), true);
             return;
         }
@@ -206,13 +206,13 @@ struct LibraryView::Model : public theme::ListBoxModel
         const int textW = w - textX - thumbW - 8;
         g.setColour (theme::text);
         g.setFont (theme::font());
-        g.drawText (juce::File (r.path).getFileNameWithoutExtension(), textX, 0, textW, h * 3 / 5, kf::draw::bottomLeft, true);
+        g.drawText (kf::File (r.path).getFileNameWithoutExtension(), textX, 0, textW, h * 3 / 5, kf::draw::bottomLeft, true);
         if (it)
         {
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
             const auto drum = view.drumOf (*it);
-            g.drawText (toJuce (details (*it, &drum)), textX, h * 3 / 5, textW, h * 2 / 5, kf::draw::topLeft, true);
+            g.drawText (details (*it, &drum), textX, h * 3 / 5, textW, h * 2 / 5, kf::draw::topLeft, true);
             drawSound (g, *it, kf::draw::IntRect (w - thumbW - 6, 4, thumbW, h - 8).toFloat(), theme::edge);
         }
     }
@@ -257,17 +257,17 @@ struct LibraryView::Model : public theme::ListBoxModel
     {
         if (rows.isEmpty() || rows[0] >= (int) view.rows.size()) return {};
         const auto& r = view.rows[(size_t) rows[0]];
-        return r.type == library::Row::Type::Item ? var ("file:" + juce::String (r.path)) : var();
+        return r.type == library::Row::Type::Item ? var (toJuce ("file:" + kf::String (r.path))) : var();
     }
 
     kf::String getTooltipForRow (int row) override
     {
-        return row >= 0 && row < (int) view.rows.size() ? juce::String (view.rows[(size_t) row].path) : juce::String();
+        return row >= 0 && row < (int) view.rows.size() ? kf::String (view.rows[(size_t) row].path) : kf::String();
     }
 
     kf::String getNameForRow (int row) override
     {
-        return row >= 0 && row < (int) view.rows.size() ? juce::String (library::nameOf (view.rows[(size_t) row].path)) : juce::String();
+        return row >= 0 && row < (int) view.rows.size() ? kf::String (library::nameOf (view.rows[(size_t) row].path)) : kf::String();
     }
 
     LibraryView& view;
@@ -314,7 +314,7 @@ struct LibraryView::List : public theme::ListBox
 std::unique_ptr<theme::ListBox> LibraryView::makeList() { return std::make_unique<List> (*this); }
 
 //==============================================================================
-juce::File LibraryView::defaultStore()
+kf::File LibraryView::defaultStore()
 {
     return kf::folders::support();
 }
@@ -375,7 +375,7 @@ LibraryView::~LibraryView()
     listBox.setModel (nullptr);
 }
 
-void LibraryView::useStore (const juce::File& folder)
+void LibraryView::useStore (const kf::File& folder)
 {
     store = folder;
     s = {};
@@ -409,7 +409,7 @@ void LibraryView::rescan()
     repaint();
 }
 
-void LibraryView::setFilter (const juce::String& text)
+void LibraryView::setFilter (const kf::String& text)
 {
     filter = text;
     refreshRows();
@@ -437,7 +437,7 @@ void LibraryView::drumsMenu()
     m.addItem ("All Drums", true, s.drumsOnly && s.drumKind < 0, [this] { s.drumsOnly = true; s.drumKind = -1; saveSettings(); refreshRows(); });
     m.addSeparator();
     for (auto k : drumsound::kinds())
-        m.addItem (juce::String (drumsound::nameOf (k)) + (k == drumsound::Kind::Percussion ? juce::String() : juce::String ("s")), true, s.drumsOnly && s.drumKind == (int) k,
+        m.addItem (kf::String (drumsound::nameOf (k)) + (k == drumsound::Kind::Percussion ? kf::String() : kf::String ("s")), true, s.drumsOnly && s.drumKind == (int) k,
                    [this, k] { s.drumsOnly = true; s.drumKind = (int) k; saveSettings(); refreshRows(); });
     uikf::show (m, &drumsButton);
 }
@@ -456,13 +456,13 @@ void LibraryView::refreshRows()
     flatView.setToggleState (s.flat, dontSendNotification);
     favouritesOnly.setToggleState (s.favouritesOnly, dontSendNotification);
     drumsButton.setToggleState (s.drumsOnly, dontSendNotification);
-    drumsButton.setButtonText ((s.drumsOnly && s.drumKind >= 0 ? juce::String (drumsound::nameOf ((drumsound::Kind) s.drumKind)) : juce::String ("Drums")) + u8 (" \xe2\x96\xbe"));
+    drumsButton.setButtonText ((s.drumsOnly && s.drumKind >= 0 ? kf::String (drumsound::nameOf ((drumsound::Kind) s.drumKind)) : kf::String ("Drums")) + u8 (" \xe2\x96\xbe"));
     syncButton.setToggleState (s.sync, dontSendNotification);
     autoPlayButton.setToggleState (s.autoPlay, dontSendNotification);
     {
         // Short, to fit its quarter of the row; the menu says them in full.
         static const char* names[] { "A to Z", "Z to A", "Longest", "Shortest", "Slowest", "Fastest" };
-        orderButton.setButtonText ((s.shuffled ? juce::String ("Shuffled") : juce::String (names[(int) s.sort])) + u8 (" \xe2\x96\xbe"));
+        orderButton.setButtonText ((s.shuffled ? kf::String ("Shuffled") : kf::String (names[(int) s.sort])) + u8 (" \xe2\x96\xbe"));
     }
     chooseButton.setVisible (s.folders.empty());
     listBox.repaint();
@@ -562,7 +562,7 @@ void LibraryView::itemMenu (int row)
             preview->stop();
             const Id track = c.focusTrack;
             const Tick at = c.cursor;
-            askTransients (c, "Split at Transients", { { 0, juce::File (path) } }, [this, path, track, at] (double s) { c.importSplit (juce::File (path), track, at, s); });
+            askTransients (c, "Split at Transients", { { 0, kf::File (path) } }, [this, path, track, at] (double s) { c.importSplit (kf::File (path), track, at, s); });
         });
     m.addItem ("Play", [this, row] { hear (row, true); });
     m.addSeparator();
@@ -602,7 +602,7 @@ bool LibraryView::newTrackFrom (const std::string& path, NewTrack how)
         // The sampler, the sample loaded in it, on a new track: one undo step.
         KalibreSampler sampler;
         kf::String error;   // the sampler's
-        if (! sampler.load (toJuce (f), error)) { c.say ("Kalibre Sampler couldn't load " + f.getFileName() + ": " + error, true); return false; }
+        if (! sampler.load (f, error)) { c.say ("Kalibre Sampler couldn't load " + f.getFileName() + ": " + error, true); return false; }
         const auto bytes = sampler.getState();
         const auto encoded = kf::base64::blockToText (bytes.data(), bytes.size()).toStdString();
         c.apply ("New Track with Kalibre Sampler", [&] (Project& p)
@@ -637,7 +637,7 @@ bool LibraryView::newTrackFrom (const std::string& path, NewTrack how)
 //==============================================================================
 void LibraryView::chooseFolders (std::function<void()> then)
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose the folders with your samples and MIDI files", own (juce::File::getSpecialLocation (juce::File::userMusicDirectory)), {}, true },
+    chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose the folders with your samples and MIDI files", own (kf::File::getSpecialLocation (kf::File::userMusicDirectory)), {}, true },
                           [this, then] (const kf::ui::FilePanel::Chosen& fc)
     {
         int added = 0;
@@ -666,7 +666,7 @@ void LibraryView::askOnFirstRun (std::function<void()> chose)
 {
     if (s.asked || ! s.folders.empty()) return;
     kf::ui::Question w ("Where are your samples and MIDI files?", own ("Kalibre lists the sounds in the folders you choose, in the browser's Sounds tab, to hear and drag into songs. "
-                               "Only those folders are looked through. You can change them any time from " + juce::String (ui::words().settingsMenu) + ", under Library Folders."));
+                               "Only those folders are looked through. You can change them any time from " + kf::String (ui::words().settingsMenu) + ", under Library Folders."));
     w.addButton (own (u8 ("Choose Folders\xe2\x80\xa6")), 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Not Now", 0, kf::ui::Question::Key::escapeKey);
     uikf::ask (w, [this, chose] (int r, const kf::ui::Question& asked)
@@ -677,20 +677,20 @@ void LibraryView::askOnFirstRun (std::function<void()> chose)
     });
 }
 
-juce::String LibraryView::status() const
+kf::String LibraryView::status() const
 {
     if (s.folders.empty()) return "No folders chosen yet.";
     if (scan->openingIndex()) return "Opening the list of your sounds" + u8 ("\xe2\x80\xa6");
     if (scan->scanning())
-        return scan->filesToRead() > 0 ? "Reading new sounds: " + juce::String (scan->filesRead()) + " of " + juce::String (scan->filesToRead()) + u8 ("\xe2\x80\xa6")
-                                       : "Checking " + juce::String (scan->filesFound()) + " sounds for changes" + u8 ("\xe2\x80\xa6");
+        return scan->filesToRead() > 0 ? "Reading new sounds: " + kf::String (scan->filesRead()) + " of " + kf::String (scan->filesToRead()) + u8 ("\xe2\x80\xa6")
+                                       : "Checking " + kf::String (scan->filesFound()) + " sounds for changes" + u8 ("\xe2\x80\xa6");
     int items = 0;
     for (auto& r : rows) if (r.type == library::Row::Type::Item) ++items;
     int total = 0;
     for (auto& [p, it] : scan->index().items) if (it.readable) ++total;
     const kf::String folders = kf::String ((int) s.folders.size()) + ((int) s.folders.size() == 1 ? " folder" : " folders");
-    if (filter.isNotEmpty() || s.favouritesOnly || s.drumsOnly) return juce::String (items) + " of " + juce::String (total) + " sounds";
-    return toJuce (kf::String (total) + " sounds in " + folders);
+    if (filter.isNotEmpty() || s.favouritesOnly || s.drumsOnly) return kf::String (items) + " of " + kf::String (total) + " sounds";
+    return kf::String (total) + " sounds in " + folders;
 }
 
 void LibraryView::sayWhatWasFound()

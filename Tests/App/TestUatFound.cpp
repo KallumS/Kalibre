@@ -409,7 +409,7 @@ TEST ("modulators: an LFO's knobs are named Rate, Phase, Both Ways and Amount, o
         {
             for (auto* ch : in.getChildren())
             {
-                if (auto* s = uikf::viewIn<theme::Slider> (ch)) titles.add (s->getTitle());
+                if (auto* s = uikf::viewIn<theme::Slider> (ch)) titles.add (toJuce (s->getTitle()));
                 find (*ch);
             }
         };

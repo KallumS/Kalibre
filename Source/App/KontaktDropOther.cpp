@@ -7,9 +7,15 @@
 namespace kal::kontakt
 {
 
-bool dropFile (juce::AudioProcessorEditor& editor, const juce::File& file, juce::Point<float> where, juce::String& said)
+bool dropFile (juce::AudioProcessorEditor& editor, const kf::File& file, juce::Point<float> where, kf::String& said)
 {
-    if (auto* apart = dynamic_cast<PluginApartEditor*> (&editor)) return apart->dropFile (file, where, said);   // its helper says
+    if (auto* apart = dynamic_cast<PluginApartEditor*> (&editor))   // its helper says
+    {
+        juce::String heard;   // the engine's editor is JUCE's
+        const bool ok = apart->dropFile (toJuce (file), where, heard);
+        said = own (heard);
+        return ok;
+    }
     said = "a drop is only made on the Mac for now";
     return false;
 }

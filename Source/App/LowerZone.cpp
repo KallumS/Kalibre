@@ -114,9 +114,9 @@ void LowerZone::updateAuto()
     const auto found = c.autoCcFor();
     autoCc.setEnabled (found.family != autocc::Family::None);
     autoCc.setTip (found.family != autocc::Family::None
-                       ? "Auto: draw CC1, CC11, CC7 and CC21 as AutoCC plays " + juce::String (autocc::familyName (found.family))
-                             + " (from " + juce::String (found.from).quoted() + "), replacing what those lanes have."
-                       : juce::String ("Auto draws the CC lanes as AutoCC would play the notes. It needs a track named for its instrument, such as Violins, Horns or Flute."));
+                       ? "Auto: draw CC1, CC11, CC7 and CC21 as AutoCC plays " + kf::String (autocc::familyName (found.family))
+                             + " (from " + kf::String (found.from).quoted() + "), replacing what those lanes have."
+                       : kf::String ("Auto draws the CC lanes as AutoCC would play the notes. It needs a track named for its instrument, such as Violins, Horns or Flute."));
 }
 
 bool LowerZone::audioChosen() const
@@ -192,7 +192,7 @@ void LowerZone::show()
         if (values[i] == c.grid) label = names[i];
         if (values[i] * 2 / 3 == c.grid) label = kf::String (names[i]) + "T";
     }
-    gridButton.setButtonText (toJuce (label));
+    gridButton.setButtonText (label);
     resized();
     repaint();
 }
@@ -206,7 +206,7 @@ void LowerZone::gridMenu()
         m.addItem (names[i], true, c.grid == values[i], [this, v = values[i]] { c.grid = v; show(); c.viewChanged(); });
     m.addSeparator();
     for (int i = 1; i < 7; ++i)
-        m.addItem (juce::String (names[i]) + " Triplet", true, c.grid == values[i] * 2 / 3, [this, v = values[i] * 2 / 3] { c.grid = v; show(); c.viewChanged(); });
+        m.addItem (kf::String (names[i]) + " Triplet", true, c.grid == values[i] * 2 / 3, [this, v = values[i] * 2 / 3] { c.grid = v; show(); c.viewChanged(); });
     uikf::show (m, &gridButton);
 }
 
@@ -220,7 +220,7 @@ void LowerZone::selectMenu()
     if (c.editor == EditorKind::Drums) only = NoteFrom::Drums;
     if (c.editor == EditorKind::Steps) only = NoteFrom::Steps;
     if (c.editor == EditorKind::Euclid) only = NoteFrom::Euclid;
-    auto add = [&] (const juce::String& name, W w) { m.addItem (name, [this, w, only] { c.selectNotes (w, only); }); };
+    auto add = [&] (const kf::String& name, W w) { m.addItem (name, [this, w, only] { c.selectNotes (w, only); }); };
     const bool chordsToo = c.editor == EditorKind::PianoRoll || c.editor == EditorKind::Notation;
     if (chordsToo)
     {
@@ -255,7 +255,7 @@ void LowerZone::selectMenu()
         m.addSeparator();
         m.addItem ("Explode Chords to Tracks", c.clip() != nullptr, false, [this] { c.explodeChords ({ c.selectedClip }); });
         // The chosen notes (a line, a voice, a chord) given to other tracks (0178).
-        m.addItem (juce::String::fromUTF8 ("Give the Chosen Notes To\xe2\x80\xa6"), ! c.selectedNotes.empty() && c.clip() != nullptr, false,
+        m.addItem (kf::String::fromUTF8 ("Give the Chosen Notes To\xe2\x80\xa6"), ! c.selectedNotes.empty() && c.clip() != nullptr, false,
                    [this] { orchestra::giveNotes (c); });
     }
     uikf::show (m, &selectButton);

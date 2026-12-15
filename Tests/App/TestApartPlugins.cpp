@@ -1002,7 +1002,7 @@ TEST ("plug-ins apart: a file dropped on a plug-in's own window (Kontakt's .nki,
             CHECK (waitFor ([&] { return w.open.load() == 1 && w.shownVisible.load() == 1; }));
         }
         MessageManager::getInstance()->runDispatchLoopUntil (200);
-        String said;
+        kf::String said;
         const bool dropped = kontakt::dropFile (*shown, file, { 0.5f, 0.5f }, said);
         // JUCE gives a plug-in its drop a moment later, by a message (so a plug-in's own modal loop can't hold the system's drag).
         MemoryBlock state;

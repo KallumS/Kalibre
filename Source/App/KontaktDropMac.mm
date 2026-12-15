@@ -83,10 +83,16 @@ NSView* innermostTakingFiles (NSView* v)
 }
 } // namespace
 
-bool dropFile (juce::AudioProcessorEditor& editor, const juce::File& file, juce::Point<float> where, juce::String& said)
+bool dropFile (juce::AudioProcessorEditor& editor, const kf::File& file, juce::Point<float> where, kf::String& said)
 {
     // A plug-in apart (0192): its own view is in its helper, which drops it there, this same way.
-    if (auto* apart = dynamic_cast<PluginApartEditor*> (&editor)) return apart->dropFile (file, where, said);
+    if (auto* apart = dynamic_cast<PluginApartEditor*> (&editor))
+    {
+        juce::String heard;   // the engine's editor is JUCE's
+        const bool ok = apart->dropFile (toJuce (file), where, heard);
+        said = own (heard);
+        return ok;
+    }
     auto* peer = editor.getPeer();
     if (peer == nullptr) return false;
     auto* root = (NSView*) peer->getNativeHandle();
@@ -132,7 +138,7 @@ bool dropFile (juce::AudioProcessorEditor& editor, const juce::File& file, juce:
     if ([target respondsToSelector: @selector (concludeDragOperation:)]) [(id<NSDraggingDestination>) target concludeDragOperation: info];
     [pb releaseGlobally];
 
-    said = "dropped on " + juce::String::fromUTF8 ([NSStringFromClass ([target class]) UTF8String]) + (performed ? ", which took it" : ", which said no")
+    said = "dropped on " + kf::String::fromUTF8 ([NSStringFromClass ([target class]) UTF8String]) + (performed ? ", which took it" : ", which said no")
          + (op == NSDragOperationNone ? " (it offered no operation)" : "");
     return true;   // whether Kontakt loaded it is seen in its state, as the orchestral DAW finds
 }

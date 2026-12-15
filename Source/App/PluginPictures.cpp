@@ -67,7 +67,7 @@ bool write (const Image& picture, const kf::File& f)
 }
 } // namespace
 
-juce::File folder()
+kf::File folder()
 {
     if (folderOverride() != kf::File()) return toJuce (folderOverride());
     return kf::folders::support().getChildFile ("Plug-in Pictures");
@@ -79,13 +79,13 @@ void setFolder (const kf::File& f)
     cache() = {};
 }
 
-juce::File fileFor (const kf::String& name, const kf::String& maker)
+kf::File fileFor (const kf::String& name, const kf::String& maker)
 {
     const auto base = (maker.trim().isNotEmpty() ? maker.trim() + " - " : kf::String()) + name.trim();
     return folder().getChildFile (toJuce (kf::File::createLegalFileName (base) + ".png"));
 }
 
-juce::File fileFor (const kf::plugins::Description& d) { return fileFor (d.name, d.manufacturerName); }
+kf::File fileFor (const kf::plugins::Description& d) { return fileFor (d.name, d.manufacturerName); }
 
 bool has (const kf::plugins::Description& d)
 {
@@ -111,7 +111,7 @@ Image of (const kf::plugins::Description& d)
             for (auto i = c.images.begin(); i != c.images.end(); ++i) if (i->second.used < oldest->second.used) oldest = i;
             c.images.erase (oldest);
         }
-        auto img = ImageFileFormat::loadFrom (f);
+        auto img = ImageFileFormat::loadFrom (toJuce (f));   // JUCE's picture
         // Taken before pictures were kept small (0143): written again at the browser's size, once.
         if (img.isValid() && (img.getWidth() > widest || img.getHeight() > tallest))
         {
@@ -211,27 +211,29 @@ kf::String& lastCrashName()
 void noteLastCrash()
 {
     if (! marker().existsAsFile()) return;
-    const auto id = StringArray::fromLines (toJuce (marker().loadFileAsString()))[0].trim();
+    const auto lines = kf::fromLines (marker().loadFileAsString());
+    auto line = [&lines] (size_t i) { return i < lines.size() ? lines[i].trim() : kf::String(); };   // none past the end, as JUCE's
+    const auto id = line (0);
     // Its name, for the message line as Kalibre starts.
-    lastCrashName() = StringArray::fromLines (toJuce (marker().loadFileAsString()))[1].trim();
+    lastCrashName() = line (1);
     marker().deleteFile();
     if (id.isEmpty()) return;
-    auto all = StringArray::fromLines (toJuce (skippedFile().loadFileAsString()));
-    all.removeEmptyStrings();
-    all.addIfNotAlreadyThere (id);
-    skippedFile().replaceWithText (all.joinIntoString ("\n") + "\n");
+    auto all = kf::fromLines (skippedFile().loadFileAsString());
+    kf::removeEmptyStrings (all);
+    kf::addIfNotAlreadyThere (all, id);
+    skippedFile().replaceWithText (kf::join (all, "\n") + "\n");
 }
 } // namespace
 
-StringArray Taker::skipped()
+std::vector<kf::String> Taker::skipped()
 {
     noteLastCrash();
-    auto all = StringArray::fromLines (toJuce (skippedFile().loadFileAsString()));
-    all.removeEmptyStrings();
+    auto all = kf::fromLines (skippedFile().loadFileAsString());
+    kf::removeEmptyStrings (all);
     return all;
 }
 
-juce::String Taker::closedKalibre()
+kf::String Taker::closedKalibre()
 {
     noteLastCrash();
     auto n = lastCrashName();
@@ -320,10 +322,10 @@ void Taker::next()
     if (onProgress) onProgress (done, total, desc.name);
     stage = Stage::Next;
 
-    if (skipped().contains (toJuce (desc.createIdentifierString())))
+    if (kf::contains (skipped(), desc.createIdentifierString()))
     {
         ++summary.skipped;
-        summary.problems.add (toJuce (desc.name + ": left out, as it closed Kalibre the last time its picture was taken"));
+        summary.problems.push_back (desc.name + ": left out, as it closed Kalibre the last time its picture was taken");
         startTimer (10);
         return;
     }
@@ -331,12 +333,12 @@ void Taker::next()
     marker().replaceWithText (toJuce (desc.createIdentifierString() + "\n" + desc.name + "\n"));
     current = std::make_unique<Current>();
     current->desc = desc;
-    juce::String error;   // the plug-in manager's, JUCE's for now
+    kf::String error;   // the plug-in manager's, JUCE's for now
     current->instance = plugins.create (PluginManager::refFor (desc), rate, 512, error);
     if (! current->instance)
     {
         ++summary.failed;
-        summary.problems.add (toJuce (desc.name) + ": " + (error.isNotEmpty() ? error : juce::String ("it didn't open")));
+        summary.problems.push_back (desc.name + ": " + (error.isNotEmpty() ? error : kf::String ("it didn't open")));
         current.reset();
         marker().deleteFile();
         startTimer (10);
@@ -380,7 +382,7 @@ void Taker::shoot()
         else
         {
             ++summary.failed;
-            summary.problems.add (toJuce (current->desc.name + ": its window showed nothing Kalibre could read"));
+            summary.problems.push_back (current->desc.name + ": its window showed nothing Kalibre could read");
         }
     }
     // The plug-in's window closes now, in a message of its own (0056); the window

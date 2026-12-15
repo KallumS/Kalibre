@@ -52,7 +52,7 @@ public:
     void showMenu();
     // The small words under the name: "3 inside" for a folder, "Frozen" for a
     // frozen track (the UAT: a frozen track looked as it did before).
-    juce::String footnote() const;
+    kf::String footnote() const;
 
     Id id;
 
@@ -75,14 +75,14 @@ private:
     ArmButton arm { "R", "Arm for recording.", true };
     // Loading and freezing as needed (0167): lit, the track is never unloaded or frozen for you.
     theme::HouseButton keep { "L", "Keep Loaded. Click so this track's plug-ins are never unloaded or frozen for you.", true };
-    theme::HouseButton fold { juce::String::fromUTF8 ("\xe2\x96\xbe"), "Fold the folder shut, or open it." };
+    theme::HouseButton fold { kf::String::fromUTF8 ("\xe2\x96\xbe"), "Fold the folder shut, or open it." };
     theme::Label name;
     int depth = 0;
     bool dragging = false;
     void versionMenu();
 public:
     void routingMenu();
-    juce::String routingWords (const Track&) const;
+    kf::String routingWords (const Track&) const;
 private:
     uikf::JuceChildren jucePart { *this };   // last: lets go of the buttons first
 };
@@ -121,7 +121,7 @@ public:
     bool interestedInDrag (const kf::ui::DragItem&) override;
     void dropped (const kf::ui::DragItem&) override;
     // Files dropped at a place (the browser's and the Finder's, and tests).
-    void filesDropped (const juce::StringArray&, int x, int y);
+    void filesDropped (const std::vector<kf::String>&, int x, int y);
 
     Timeline timeline;
     float xOfTick (Tick t) const { return xOf (t); }   // where a moment is, across the arrangement
@@ -212,7 +212,7 @@ private:
     Project dragBefore;
     Id dragLane = 0;
 
-    std::map<juce::String, std::vector<float>> peaks;   // a file's overview, for drawing
+    std::map<kf::String, std::vector<float>> peaks;   // a file's overview, for drawing
 
     kf::draw::IntRect laneArea() const;
     const Row* rowAt (int y) const;
@@ -229,7 +229,7 @@ private:
     void drawTake (Pen&, const Track&, int take, kf::draw::IntRect);
     int swipeTake = -1;
     Tick swipeFrom = 0, swipeTo = 0;
-    const std::vector<float>& peaksFor (const juce::String& file);
+    const std::vector<float>& peaksFor (const kf::String& file);
     void clipMenu (Id clip);
     void fixNotes (Id clip);   // Fix Note Timings and Volume (decision 0085)
 public:

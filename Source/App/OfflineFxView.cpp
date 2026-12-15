@@ -33,8 +33,8 @@ void OfflineFxView::open (Id clipId)
     for (auto& d : cl->offlineFx.chain)
     {
         auto slot = std::make_unique<Slot>();
-        slot->name = juce::String (d.plugin.name);
-        juce::String error;   // the plug-in manager's, JUCE's for now
+        slot->name = kf::String (d.plugin.name);
+        kf::String error;   // the plug-in manager's, JUCE's for now
         slot->plugin = c.engine.plugins().create (d.plugin, rate, 512, error);
         if (slot->plugin)
         {
@@ -101,7 +101,7 @@ void OfflineFxView::paint (kf::draw::Canvas& canvas)
     const auto* cl = c.project.clip (clip);
     g.setColour (theme::text);
     g.setFont (theme::font (theme::bodyPoints, true));
-    g.drawText ("Offline effects of " + (cl ? juce::String (cl->name.empty() ? "the clip" : cl->name) : juce::String ("the clip")),
+    g.drawText ("Offline effects of " + (cl ? kf::String (cl->name.empty() ? "the clip" : cl->name) : kf::String ("the clip")),
                 uikf::area (*this).removeFromTop (theme::px (32)).reduced (theme::px (10), 0), kf::draw::centredLeft, true);
     g.setFont (theme::font (theme::smallPoints));
     g.setColour (theme::textSecondary);

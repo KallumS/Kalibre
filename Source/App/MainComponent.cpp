@@ -82,8 +82,8 @@ MainView::MainView (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), 
         }
         c.zeroCrossings = s->getBoolValue ("zeroCrossings", false);
         c.workClock.setAwayMinutes (s->getIntValue ("awayMinutes", 3));
-        c.hiddenInTopBar.addTokens (toJuce (s->getValue ("hiddenInTopBar")), "|", {});
-        c.hiddenInTopBar.removeEmptyStrings();
+        for (auto& name : kf::fromTokens (s->getValue ("hiddenInTopBar"), "|", "")) c.hiddenInTopBar.push_back (name);
+        kf::removeEmptyStrings (c.hiddenInTopBar);
         c.cpuEverySeconds = kf::limit (1, 5, s->getIntValue ("cpuEverySeconds", 2));
         c.arrangeGrid = kf::largest<Tick> (PPQ / 32, (Tick) s->getIntValue ("arrangeGrid", PPQ / 4));
         c.followPages = s->getBoolValue ("followPages", false);
@@ -148,7 +148,7 @@ MainView::~MainView()
         }
         s->setValue ("zeroCrossings", c.zeroCrossings);
         s->setValue ("awayMinutes", (int) std::lround (c.workClock.awayAfter / 60.0));
-        s->setValue ("hiddenInTopBar", own (c.hiddenInTopBar.joinIntoString ("|")));
+        s->setValue ("hiddenInTopBar", kf::join (c.hiddenInTopBar, "|"));
         s->setValue ("cpuEverySeconds", c.cpuEverySeconds);
         s->setValue ("arrangeGrid", (int) c.arrangeGrid);
         s->setValue ("followPages", c.followPages);
@@ -168,7 +168,7 @@ void MainView::changeListenerCallback (kf::ChangeBroadcaster*)
         shownZoneTab = c.zoneTab;
         if (! lowerShown) showLowerZone();
     }
-    if (onTitle) onTitle (own ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("Untitled")) + (c.dirty ? ui::u8 (" \xe2\x80\x94 Edited") : juce::String())));
+    if (onTitle) onTitle (own ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Untitled")) + (c.dirty ? ui::u8 (" \xe2\x80\x94 Edited") : kf::String())));
     resized();
 }
 
@@ -494,14 +494,14 @@ void MainView::forEveryView (kf::ui::View& v, const std::function<void (kf::ui::
     for (auto* k : v.children()) forEveryView (*k, f);
 }
 
-juce::File MainView::workspacesFolder() const
+kf::File MainView::workspacesFolder() const
 {
     auto f = c.scriptsFolder().getParentDirectory().getChildFile ("Workspaces");
     f.createDirectory();
     return f;
 }
 
-bool MainView::saveWorkspace (const juce::String& name)
+bool MainView::saveWorkspace (const kf::String& name)
 {
     // Written as JUCE's JSON wrote it (kf::json, its keys in this order).
     kf::json::Value o = kf::json::Value::object();
@@ -518,13 +518,13 @@ bool MainView::saveWorkspace (const juce::String& name)
     o["sectionLane"] = c.showSectionLane;
     o["follow"] = c.followPlayback;
     o["zoom"] = arrange.timeline.pixelsPerTick;
-    const auto f = workspacesFolder().getChildFile (juce::File::createLegalFileName (name) + ".json");
-    if (! f.replaceWithText (toJuce (kf::json::toString (o)))) { c.say ("The workspace couldn't be saved.", true); return false; }
+    const auto f = workspacesFolder().getChildFile (kf::File::createLegalFileName (name) + ".json");
+    if (! f.replaceWithText (kf::json::toString (o))) { c.say ("The workspace couldn't be saved.", true); return false; }
     c.say ("Saved the workspace " + name.quoted() + ": View > Workspaces brings it back.");
     return true;
 }
 
-bool MainView::loadWorkspace (const juce::File& f)
+bool MainView::loadWorkspace (const kf::File& f)
 {
     const auto v = kf::json::parse (own (f.loadFileAsString()));
     if (! v.is_object()) return false;
@@ -559,7 +559,7 @@ bool MainView::loadWorkspace (const juce::File& f)
 
 void MainView::importFiles()
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import", own (juce::File::getSpecialLocation (juce::File::userMusicDirectory)), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.mid;*.midi", true },
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import", own (kf::File::getSpecialLocation (kf::File::userMusicDirectory)), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.mid;*.midi", true },
                           [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         Id track = c.focusTrack;
@@ -588,7 +588,7 @@ void MainView::registerKeys()
     if (platform::linuxOs) keys.add ("quit", "Quit Kalibre", K ('q', cmd, 0), [] { JUCEApplication::getInstance()->systemRequestedQuit(); });
     if (! platform::macOs) keys.add ("redo2", "Redo (Ctrl+Y)", K ('y', cmd, 0), [this] { c.redo(); });   // Windows' and Linux's own (0129, 0139)
     keys.add ("save", "Save", K ('s', cmd, 0), [this] { saveFile(); });
-    keys.add ("saveAs", "Save As", K ('s', cmd | shift, 0), [this] { c.file = juce::File(); saveFile(); });
+    keys.add ("saveAs", "Save As", K ('s', cmd | shift, 0), [this] { c.file = kf::File(); saveFile(); });
     keys.add ("open", "Open", K ('o', cmd, 0), [this] { openFile(); });
     keys.add ("new", "New", K ('n', cmd, 0), [this] { checkSaved ([this] { c.newProject(); }); });
     keys.add ("addTrack", "Add Track", K ('t', cmd, 0), [this] { c.addTrack (TrackKind::Track); });
@@ -629,10 +629,10 @@ void MainView::registerKeys()
     {
         const auto tool = (tools::Tool) i;
         const kf::String name (tools::info (tool).name);
-        keys.add (toJuce ("tool" + name.removeCharacters (" ")), toJuce ("Tool: " + name), i < 9 ? K ((juce_wchar) ('1' + i)) : K(),
+        keys.add ("tool" + name.removeCharacters (" "), "Tool: " + name, i < 9 ? K ((juce_wchar) ('1' + i)) : K(),
                   [this, tool] { c.chooseToolEverywhere (tool); });
     }
-    keys.file = toJuce (settings()->getFile().getSiblingFile ("Keys.json"));
+    keys.file = settings()->getFile().getSiblingFile ("Keys.json");
     keys.load();
 }
 
@@ -671,7 +671,7 @@ void MainView::saveFile (std::function<void()> then)
     }
     chooser.open ({ kf::ui::FilePanel::Kind::save, "Save the project", own (c.projectFolder().getChildFile ("Untitled.kalibre")), "*.kalibre" }, [this, then] (const kf::ui::FilePanel::Chosen& fc)
     {
-        if (fc.getResult() == juce::File()) return;
+        if (fc.getResult() == kf::File()) return;
         fc.getResult().getParentDirectory().createDirectory();
         if (c.saveAs (fc.getResult()) && then) then();
     });
@@ -711,11 +711,11 @@ void MainView::exportAudio (bool stems, double loudnessTarget)
 
 void MainView::exportAudioTo (bool stems, double loudnessTarget, bool ringOut, bool secondPass)
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::save, kf::String (stems ? "Export every track" : "Export the mix"), own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("Mix")) + ".wav")), "*.wav;*.aiff;*.flac;*.mp3" },
+    chooser.open ({ kf::ui::FilePanel::Kind::save, kf::String (stems ? "Export every track" : "Export the mix"), own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Mix")) + ".wav")), "*.wav;*.aiff;*.flac;*.mp3" },
                           [this, stems, loudnessTarget, ringOut, secondPass] (const kf::ui::FilePanel::Chosen& fc)
     {
-        auto f = toJuce (fc.getResult());
-        if (f == juce::File()) return;
+        auto f = fc.getResult();
+        if (f == kf::File()) return;
         Engine::RenderOptions o;
         o.tail = 0;
         o.ringOut = ringOut;
@@ -728,7 +728,7 @@ void MainView::exportAudioTo (bool stems, double loudnessTarget, bool ringOut, b
         if (o.format != "aiff" && o.format != "flac" && o.format != "mp3") o.format = "wav";
         if (o.format == "flac") o.bitDepth = 24;
         o.loudnessTarget = loudnessTarget;
-        c.say ("Exporting" + kf::String (ui::u8 ("\xe2\x80\xa6")));
+        c.say ("Exporting" + ui::u8 ("\xe2\x80\xa6"));
         // After the save panel has gone and the message shows, not inside its callback.
         MessageManager::callAsync ([this, alive = std::weak_ptr<bool> (alive), f, o, stems]
         {
@@ -785,7 +785,7 @@ void MainView::exportMidi()
 {
     chooser.open ({ kf::ui::FilePanel::Kind::save, "Export MIDI", own (c.projectFolder().getChildFile ("Song.mid")), "*.mid" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
-        if (fc.getResult() != juce::File()) c.exportMidi (fc.getResult().withFileExtension (".mid"));
+        if (fc.getResult() != kf::File()) c.exportMidi (fc.getResult().withFileExtension (".mid"));
     });
 }
 
@@ -820,7 +820,7 @@ void MainView::exportBatch()
         {
             if (! fc.getResult().isDirectory()) return;
             const kf::String song = c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Mix");
-            c.say ("Exporting" + kf::String (ui::u8 ("\xe2\x80\xa6")));
+            c.say ("Exporting" + ui::u8 ("\xe2\x80\xa6"));
             c.exportBatch (fc.getResult().getChildFile (toJuce (song) + " " + toJuce (kf::Time::now().formatted ("%Y-%m-%d %H.%M"))), b);
         });
     });
@@ -969,7 +969,7 @@ void MainView::importChoices()
 
 void MainView::importMusicXml()
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import a score: each part becomes a track", own (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)), "*.musicxml;*.xml;*.mxl" }, [this] (const kf::ui::FilePanel::Chosen& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import a score: each part becomes a track", own (kf::File::getSpecialLocation (kf::File::userDocumentsDirectory)), "*.musicxml;*.xml;*.mxl" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult().existsAsFile()) c.importMusicXml (fc.getResult());
     });
@@ -977,7 +977,7 @@ void MainView::importMusicXml()
 
 void MainView::openDawProject()
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::open, "Open a song from Bitwig, Studio One, Cubase or another program, as a new song", own (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)), "*.dawproject" }, [this] (const kf::ui::FilePanel::Chosen& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Open a song from Bitwig, Studio One, Cubase or another program, as a new song", own (kf::File::getSpecialLocation (kf::File::userDocumentsDirectory)), "*.dawproject" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult().existsAsFile()) checkSaved ([this, f = fc.getResult()] { c.importDawProject (f); });
     });
@@ -988,18 +988,18 @@ void MainView::importDawProjectTracks()
 {
     const bool off = c.importTurnedOff;
     chooser.open ({ kf::ui::FilePanel::Kind::open, kf::String (off ? "Choose one or more DAWprojects: their tracks are added to this song, turned off"
-                                                        : "Choose one or more DAWprojects: their tracks are added to this song"), own (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)), "*.dawproject", true },
+                                                        : "Choose one or more DAWprojects: their tracks are added to this song"), own (kf::File::getSpecialLocation (kf::File::userDocumentsDirectory)), "*.dawproject", true },
                           [this, off] (const kf::ui::FilePanel::Chosen& fc)
     {
-        Array<juce::File> files;
-        for (auto& f : fc.getResults()) if (f.existsAsFile()) files.add (toJuce (f));
-        if (! files.isEmpty()) c.importDawProjectTracks (files, off);
+        std::vector<kf::File> files;
+        for (auto& f : fc.getResults()) if (f.existsAsFile()) files.push_back (f);
+        if (! files.empty()) c.importDawProjectTracks (files, off);
     });
 }
 
 void MainView::importFinalCut()
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import a Final Cut XML", own (juce::File::getSpecialLocation (juce::File::userHomeDirectory)), "*.xml;*.fcpxml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import a Final Cut XML", own (kf::File::getSpecialLocation (kf::File::userHomeDirectory)), "*.xml;*.fcpxml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult().existsAsFile()) c.importXml (fc.getResult());
     });
@@ -1007,7 +1007,7 @@ void MainView::importFinalCut()
 
 void MainView::importVideo()
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import a video", own (juce::File::getSpecialLocation (juce::File::userMoviesDirectory)), "*.mov;*.mp4;*.m4v" }, [this] (const kf::ui::FilePanel::Chosen& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import a video", own (kf::File::getSpecialLocation (kf::File::userMoviesDirectory)), "*.mov;*.mp4;*.m4v" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult().existsAsFile()) c.importVideo (fc.getResult(), c.cursor);
     });
@@ -1015,17 +1015,17 @@ void MainView::importVideo()
 
 void MainView::exportMusicXml()
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the notes as MusicXML, for Dorico, MuseScore, Sibelius or Finale", own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("Song")) + ".musicxml")), "*.musicxml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the notes as MusicXML, for Dorico, MuseScore, Sibelius or Finale", own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Song")) + ".musicxml")), "*.musicxml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
-        if (fc.getResult() != juce::File()) c.exportMusicXml (fc.getResult().withFileExtension (".musicxml"));
+        if (fc.getResult() != kf::File()) c.exportMusicXml (fc.getResult().withFileExtension (".musicxml"));
     });
 }
 
 void MainView::exportDawProject()
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the song as a DAWproject, for Bitwig, Studio One, Cubase and others", own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : juce::String ("Song")) + ".dawproject")), "*.dawproject" }, [this] (const kf::ui::FilePanel::Chosen& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the song as a DAWproject, for Bitwig, Studio One, Cubase and others", own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Song")) + ".dawproject")), "*.dawproject" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
-        if (fc.getResult() != juce::File()) c.exportDawProject (fc.getResult().withFileExtension (".dawproject"));
+        if (fc.getResult() != kf::File()) c.exportDawProject (fc.getResult().withFileExtension (".dawproject"));
     });
 }
 
@@ -1033,7 +1033,7 @@ void MainView::exportFinalCut()
 {
     chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the audio clips as Final Cut XML", own (c.projectFolder().getChildFile ("Song.xml")), "*.xml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
-        if (fc.getResult() != juce::File()) c.exportXml (fc.getResult().withFileExtension (".xml"));
+        if (fc.getResult() != kf::File()) c.exportXml (fc.getResult().withFileExtension (".xml"));
     });
 }
 
@@ -1042,14 +1042,14 @@ void MainView::songDetails()
 {
     const auto& m = c.project.metadata;
     kf::ui::Question w ("Song Details", "Written into exported WAV and MP3 files.");
-    w.addText ("title", own (juce::String (m.title)), "Title");
-    w.addText ("artist", own (juce::String (m.artist)), "Artist");
-    w.addText ("album", own (juce::String (m.album)), "Album");
-    w.addText ("year", own (m.year > 0 ? juce::String (m.year) : juce::String()), "Year");
-    w.addText ("track", own (m.trackNumber > 0 ? juce::String (m.trackNumber) : juce::String()), "Track Number");
-    w.addText ("genre", own (juce::String (m.genre)), "Genre");
-    w.addText ("isrc", own (juce::String (m.isrc)), "ISRC");
-    w.addText ("comment", own (juce::String (m.comment)), "Comment");
+    w.addText ("title", own (kf::String (m.title)), "Title");
+    w.addText ("artist", own (kf::String (m.artist)), "Artist");
+    w.addText ("album", own (kf::String (m.album)), "Album");
+    w.addText ("year", own (m.year > 0 ? kf::String (m.year) : kf::String()), "Year");
+    w.addText ("track", own (m.trackNumber > 0 ? kf::String (m.trackNumber) : kf::String()), "Track Number");
+    w.addText ("genre", own (kf::String (m.genre)), "Genre");
+    w.addText ("isrc", own (kf::String (m.isrc)), "ISRC");
+    w.addText ("comment", own (kf::String (m.comment)), "Comment");
     w.addButton ("Keep", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
     uikf::ask (w, [this] (int r, const kf::ui::Question& asked)
@@ -1059,8 +1059,8 @@ void MainView::songDetails()
         m.title = asked.text ("title").trim().toStdString();
         m.artist = asked.text ("artist").trim().toStdString();
         m.album = asked.text ("album").trim().toStdString();
-        m.year = toJuce (asked.text ("year")).getIntValue();
-        m.trackNumber = toJuce (asked.text ("track")).getIntValue();
+        m.year = asked.text ("year").getIntValue();
+        m.trackNumber = asked.text ("track").getIntValue();
         m.genre = asked.text ("genre").trim().toStdString();
         m.isrc = asked.text ("isrc").trim().toStdString();
         m.comment = asked.text ("comment").trim().toStdString();

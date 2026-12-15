@@ -41,9 +41,9 @@ public:
     const std::vector<Row>& shownRows() const { return rows; }
     void choose (int row);
     void chooseArticulation (int row) { arts.selectRow (row); }
-    void typeDelay (const juce::String& ms) { delayField.setText (ms, juce::dontSendNotification); applyDelay(); }   // tests
-    void search (const juce::String& words) { searchField.setText (words, juce::dontSendNotification); refresh(); }   // tests
-    void importFolders (const juce::Array<juce::File>&);   // asks first when there are thousands; read in the background
+    void typeDelay (const kf::String& ms) { delayField.setText (ms, juce::dontSendNotification); applyDelay(); }   // tests
+    void search (const kf::String& words) { searchField.setText (words, juce::dontSendNotification); refresh(); }   // tests
+    void importFolders (const std::vector<kf::File>&);   // asks first when there are thousands; read in the background
 
 private:
     Controller& c;
@@ -65,8 +65,8 @@ private:
         void selectedRowsChanged (int) override { owner.articulationsChosen(); }
     } artsModel { *this };
     theme::ListBox maps, arts;
-    theme::HouseButton importButton { juce::String::fromUTF8 ("Import\xe2\x80\xa6"), "Read Cubase expression maps (.expressionmap), Logic articulation sets (.plist) or Reaticulate banks (.reabank) into the library." };
-    theme::HouseButton importFolderButton { juce::String::fromUTF8 ("Import Folder\xe2\x80\xa6"), "Read every map in a folder and the folders inside it, such as Art Conductor's. "
+    theme::HouseButton importButton { kf::String::fromUTF8 ("Import\xe2\x80\xa6"), "Read Cubase expression maps (.expressionmap), Logic articulation sets (.plist) or Reaticulate banks (.reabank) into the library." };
+    theme::HouseButton importFolderButton { kf::String::fromUTF8 ("Import Folder\xe2\x80\xa6"), "Read every map in a folder and the folders inside it, such as Art Conductor's. "
                                                                                                 "Each map keeps its folder, shown beside it and in the piano roll's menu." };
     theme::TextBox searchField;   // the maps by name or folder (0185)
     theme::HouseButton useButton { "Use on Track", "Use the chosen map on the chosen track: its notes can then be given articulations in the piano roll." };

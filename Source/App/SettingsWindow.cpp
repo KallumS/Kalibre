@@ -79,8 +79,8 @@ namespace
 // JUCE's DocumentWindow (KALIBRE_JUCE_WINDOWS=on): as before layer 7.
 struct JuceShown : public juce::DocumentWindow
 {
-    JuceShown (const juce::String& title, kf::ui::View& root, int w, int h, int minW, int minH, SettingsWindow::Kind kind)
-        : DocumentWindow (title, juceColour (theme::ground), kind.closable ? DocumentWindow::closeButton : 0), carrier (root)
+    JuceShown (const kf::String& title, kf::ui::View& root, int w, int h, int minW, int minH, SettingsWindow::Kind kind)
+        : DocumentWindow (toJuce (title), juceColour (theme::ground), kind.closable ? DocumentWindow::closeButton : 0), carrier (root)
     {
         setUsingNativeTitleBar (true);
         setContentNonOwned (&carrier, false);
@@ -104,7 +104,7 @@ namespace
 {
 struct ByJuce : public SettingsWindow::Shown
 {
-    ByJuce (const juce::String& title, kf::ui::View& root, int w, int h, int minW, int minH, SettingsWindow::Kind kind)
+    ByJuce (const kf::String& title, kf::ui::View& root, int w, int h, int minW, int minH, SettingsWindow::Kind kind)
         : window (title, root, w, h, minW, minH, kind)
     {
         window.owner = this;
@@ -135,7 +135,7 @@ struct ByJuce : public SettingsWindow::Shown
 // Kalibre's own (0197 layer 7).
 struct ByKalibre : public SettingsWindow::Shown
 {
-    static OwnSystemWindow::Options options (const juce::String& title, int w, int h, int minW, int minH, SettingsWindow::Kind kind)
+    static OwnSystemWindow::Options options (const kf::String& title, int w, int h, int minW, int minH, SettingsWindow::Kind kind)
     {
         OwnSystemWindow::Options o;
         o.title = kf::String (title.toStdString());
@@ -149,7 +149,7 @@ struct ByKalibre : public SettingsWindow::Shown
        #endif
         return o;
     }
-    ByKalibre (const juce::String& title, kf::ui::View& root, int w, int h, int minW, int minH, SettingsWindow::Kind kind)
+    ByKalibre (const kf::String& title, kf::ui::View& root, int w, int h, int minW, int minH, SettingsWindow::Kind kind)
         : window (root, options (title, w, h, minW, minH, kind))
     {
         window.onClose = [this] { close(); };
@@ -189,7 +189,7 @@ bool SettingsWindow::juceWindows()
    #endif
 }
 
-SettingsWindow::SettingsWindow (const juce::String& title, std::unique_ptr<kf::ui::View> content, int width, int height,
+SettingsWindow::SettingsWindow (const kf::String& title, std::unique_ptr<kf::ui::View> content, int width, int height,
                                 int minWidth, int minHeight, Kind kind)
     : name (title), view (std::move (content)), ground (std::make_unique<Ground> (*view)), madeAs (kind)
 {

@@ -205,7 +205,7 @@ Project makeSong (int tracks, int notesPerTrack, bool synths, int folderEvery = 
 //==============================================================================
 struct Measure
 {
-    String name, unit, better, about;
+    kf::String name, unit, better, about;
     double value = 0;
     kf::json::Value detail;   // null for none
 };
@@ -213,7 +213,7 @@ struct Measure
 struct Results
 {
     std::vector<Measure> all;
-    void add (const String& name, double value, const String& unit, const String& about, kf::json::Value detail = {}, const String& better = "lower")
+    void add (const kf::String& name, double value, const kf::String& unit, const kf::String& about, kf::json::Value detail = {}, const kf::String& better = "lower")
     {
         all.push_back ({ name, unit, better, about, value, detail });
         std::printf ("  %-34s %12.3f %s\n", name.toRawUTF8(), value, unit.toRawUTF8());
@@ -293,7 +293,7 @@ void audio (Results& r, int tracks, int blockSize, double seconds, bool automate
         for (int i = 0; i < count; ++i) us.push_back (block.run (rig.engine));
     }).join();
     const auto s = statsOf (us);
-    const auto name = String (automated ? "automated." : "audio.") + String (apart ? "apart." : "") + String (tracks) + "tracks." + String (blockSize);
+    const auto name = kf::String (automated ? "automated." : "audio.") + kf::String (apart ? "apart." : "") + kf::String (tracks) + "tracks." + kf::String (blockSize);
     int late = 0;
     double mb = 0;
     for (auto* h : helpers) { late += h->lateBlocks(); mb += processMemoryMB (h->helperProcess().processId()); }
@@ -308,13 +308,13 @@ void audio (Results& r, int tracks, int blockSize, double seconds, bool automate
     d["blockUs"] = blockUs;
     d["threads"] = rig.engine.audioThreads();
     r.add (name + ".load", s.mean / blockUs * 100.0, "% of real time",
-           String (tracks) + " tracks of Kalibre Synth" + (apart ? ", each in a helper of its own" : "") + (automated ? ", each with 6 automation lanes (a point every sixteenth) and 2 LFOs" : "")
-           + ", " + String (blockSize) + "-sample blocks: the mean block's time over the block's length", d);
-    r.add (name + ".p99", s.p99, "us", "the slowest 1 in 100 blocks; a dropout is a block over " + String (blockUs, 0) + " us");
+           kf::String (tracks) + " tracks of Kalibre Synth" + (apart ? ", each in a helper of its own" : "") + (automated ? ", each with 6 automation lanes (a point every sixteenth) and 2 LFOs" : "")
+           + ", " + kf::String (blockSize) + "-sample blocks: the mean block's time over the block's length", d);
+    r.add (name + ".p99", s.p99, "us", "the slowest 1 in 100 blocks; a dropout is a block over " + kf::String (blockUs, 0) + " us");
     if (apart && ! helpers.empty())
     {
-        r.add (name + ".late", late, "blocks", "blocks a helper didn't answer in time (silence from it), of " + String (count + warm) + " played");
-        if (mb > 0) r.add (name + ".helperMB", mb / (double) helpers.size(), "MB", "the memory each helper holds, on average (" + String ((int) helpers.size()) + " helpers)");
+        r.add (name + ".late", late, "blocks", "blocks a helper didn't answer in time (silence from it), of " + kf::String (count + warm) + " played");
+        if (mb > 0) r.add (name + ".helperMB", mb / (double) helpers.size(), "MB", "the memory each helper holds, on average (" + kf::String ((int) helpers.size()) + " helpers)");
     }
 }
 
@@ -325,7 +325,7 @@ void changesWhilePlaying (Results& r, int tracks, int changes, bool synths = tru
 {
     Rig rig;
     rig.start (makeSong (tracks, 64, synths, synths ? 0 : 50), 256);
-    const String big = synths ? "" : "big.";
+    const kf::String big = synths ? "" : "big.";
     rig.c.play();
     std::atomic<bool> going { true }, changing { false };
     std::atomic<double> worstDuring { 0 }, worstBefore { 0 };
@@ -378,7 +378,7 @@ void changesWhilePlaying (Results& r, int tracks, int changes, bool synths = tru
     });
     going = false;
     audioThread.join();
-    const String song = String (tracks) + "-track song" + (synths ? "" : " (no plug-ins, in folders of 50)");
+    const kf::String song = kf::String (tracks) + "-track song" + (synths ? "" : " (no plug-ins, in folders of 50)");
     r.add ("change." + big + "note", note.mean, "ms", "a note moved on one track of a " + song + " while it plays: the engine brought up to date", detailOf (note));
     r.add ("change." + big + "volume", volume.mean, "ms", "one track's fader moved in the same song: the engine brought up to date", detailOf (volume));
     r.add ("change." + big + "addTrack", s.mean, "ms", "a track with Kalibre Synth added to a " + song + " while it plays: the engine brought up to date", detailOf (s));
@@ -394,7 +394,7 @@ void bigSong (Results& r, int tracks, int notesPerTrack, Project& keep)
     auto song = makeSong (tracks, notesPerTrack, false, 50);
     auto t0 = SteadyClock::now();
     const auto text = file::save (song);
-    r.add ("song.save", msSince (t0), "ms", String (tracks) + " tracks, " + String (tracks * notesPerTrack) + " notes, written as a .kalibre file's text");
+    r.add ("song.save", msSince (t0), "ms", kf::String (tracks) + " tracks, " + kf::String (tracks * notesPerTrack) + " notes, written as a .kalibre file's text");
     t0 = SteadyClock::now();
     auto loaded = file::load (text);
     r.add ("song.read", msSince (t0), "ms", "the same file's text read back into a song");
@@ -425,7 +425,7 @@ void window (Results& r, const Project& song, int frames)
     rig.c.refresh();
     MainComponent w (rig.c);
     w.setSize (1600, 1000);
-    auto time = [&] (const String& name, const String& about)
+    auto time = [&] (const kf::String& name, const kf::String& about)
     {
         w->resized();
         MessageManager::getInstance()->runDispatchLoopUntil (50);
@@ -474,7 +474,7 @@ void window (Results& r, const Project& song, int frames)
         rig.c.editor = EditorKind::PianoRoll;
         rig.c.zoneTab = ZoneTab::Editor;
         rig.c.viewChanged();
-        time ("window.pianoRoll", "the whole window with a clip of " + String ((int) most) + " notes open in the piano roll");
+        time ("window.pianoRoll", "the whole window with a clip of " + kf::String ((int) most) + " notes open in the piano roll");
     }
     rig.c.zoneTab = ZoneTab::Mixer;
     rig.c.viewChanged();
@@ -544,7 +544,7 @@ void screen (Results& r, const Project& song, double seconds)
     MessageManager::getInstance()->runDispatchLoopUntil (500);
 
     // step: moves the view a little, as a frame of a scroll would.
-    auto measure = [&] (const String& name, const String& about, std::function<void()> step)
+    auto measure = [&] (const kf::String& name, const kf::String& about, std::function<void()> step)
     {
         timed.resized();
         MessageManager::getInstance()->runDispatchLoopUntil (200);
@@ -659,11 +659,11 @@ double peakMemoryMB()
    #endif
 }
 
-String markdown (const Results& r, const String& heading)
+kf::String markdown (const Results& r, const kf::String& heading)
 {
-    String md = "### " + heading + "\n\n| Measure | Value | What it is |\n| --- | ---: | --- |\n";
+    kf::String md = "### " + heading + "\n\n| Measure | Value | What it is |\n| --- | ---: | --- |\n";
     for (auto& m : r.all)
-        md << "| `" << m.name << "` | " << String (m.value, m.value < 10 ? 2 : 1) << " " << m.unit << " | " << m.about << " |\n";
+        md << "| `" << m.name << "` | " << kf::String (m.value, m.value < 10 ? 2 : 1) << " " << m.unit << " | " << m.about << " |\n";
     return md;
 }
 } // namespace
@@ -690,7 +690,7 @@ void uiTimes (Results& r, const Project& song, int times)
     w.setVisible (true);
     MessageManager::getInstance()->runDispatchLoopUntil (300);
     auto settle = [] { MessageManager::getInstance()->runDispatchLoopUntil (30); };
-    auto measure = [&] (const String& name, const String& about, std::function<double()> once)
+    auto measure = [&] (const kf::String& name, const kf::String& about, std::function<double()> once)
     {
         (void) once();   // the first warms caches: not counted
         std::vector<double> ms;
@@ -847,22 +847,22 @@ int main (int argc, char** argv)
     const bool quick = argc > 2 && std::strcmp (argv[2], "--quick") == 0;
     const bool apartOnly = argc > 2 && std::strcmp (argv[2], "--apart") == 0;
     // Kalibre's folders moved to a scratch folder before anything reads or writes one (0191).
-    const auto scratch = File::getSpecialLocation (File::tempDirectory)
-                             .getChildFile ("kalibre-bench-" + String (kf::time::nowMs()));
-    kf::folders::useInstead (scratch);
+    const auto scratch = kf::File::getSpecialLocation (kf::File::tempDirectory)
+                             .getChildFile ("kalibre-bench-" + kf::String (kf::time::nowMs()));
+    kf::folders::useInstead (toJuce (scratch));
 
     ScopedJuceInitialiser_GUI gui;
     kal::useJuceMessageLoop();   // kf's messages and timers (0194, layer 4)
     theme::LookAndFeel look;
     LookAndFeel::setDefaultLookAndFeel (&look);
-    const File out = argc > 1 ? File::getCurrentWorkingDirectory().getChildFile (argv[1]) : File::getCurrentWorkingDirectory();
+    const kf::File out = argc > 1 ? kf::File::getCurrentWorkingDirectory().getChildFile (argv[1]) : kf::File::getCurrentWorkingDirectory();
     out.createDirectory();
 
-    const String build = kal::toJuce (kf::system::environment ("KALIBRE_BUILD", "0"));
+    const kf::String build = kf::system::environment ("KALIBRE_BUILD", "0");
    #if JUCE_DEBUG
-    const String config = "Debug";
+    const kf::String config = "Debug";
    #else
-    const String config = "Release";
+    const kf::String config = "Release";
    #endif
     std::printf ("KalibreBench, Build %s (%s), %s, %s, %d cores%s\n", build.toRawUTF8(), config.toRawUTF8(),
                  kf::system::operatingSystemName().toRawUTF8(), kf::system::cpuModel().toRawUTF8(),
@@ -884,7 +884,7 @@ int main (int argc, char** argv)
         if (! (argc > 4 && std::strcmp (argv[4], "only") == 0)) audio (r, 128, 128, secs);   // "only": the automated song alone, to profile
         audio (r, 128, 128, secs, true);
         out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --automation, Build " + build + " (" + config + "), "
-                                                                     + kal::toJuce (kf::system::cpuModel())));
+                                                                     + kf::system::cpuModel()));
         std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
         scratch.deleteRecursively();
         return 0;
@@ -895,7 +895,7 @@ int main (int argc, char** argv)
         bigSong (r, 500, 10, big);
         uiTimes (r, big, 10);
         out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --ui, Build " + build + " (" + config + "), "
-                                                                     + kal::toJuce (kf::system::cpuModel())));
+                                                                     + kf::system::cpuModel()));
         std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
         scratch.deleteRecursively();
         return 0;
@@ -907,7 +907,7 @@ int main (int argc, char** argv)
         addBigClip (big, 100000);
         screen (r, big, argc > 3 ? std::atof (argv[3]) : 4.0);
         out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --screen, Build " + build + " (" + config + "), "
-                                                                     + kal::toJuce (kf::system::cpuModel())));
+                                                                     + kf::system::cpuModel()));
         std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
         scratch.deleteRecursively();
         return 0;
@@ -917,7 +917,7 @@ int main (int argc, char** argv)
         changesWhilePlaying (r, 128, 10);
         changesWhilePlaying (r, 2000, 10, false);
         out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --changes, Build " + build + " (" + config + "), "
-                                                                     + kal::toJuce (kf::system::cpuModel())));
+                                                                     + kf::system::cpuModel()));
         std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
         scratch.deleteRecursively();
         return 0;
@@ -931,7 +931,7 @@ int main (int argc, char** argv)
                 audio (r, tracks, b, 4.0, false, true);
             }
         out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench --apart, Build " + build + " (" + config + "), "
-                                                                     + kal::toJuce (kf::system::cpuModel())));
+                                                                     + kf::system::cpuModel()));
         std::printf ("%s\n", out.getChildFile ("bench.md").loadFileAsString().toRawUTF8());
         scratch.deleteRecursively();
         return 0;
@@ -990,7 +990,7 @@ int main (int argc, char** argv)
     root["measures"] = std::move (list);
     out.getChildFile ("bench.json").replaceWithText (kal::toJuce (kf::json::toString (root)));
     out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench, Build " + build + " (" + config + "), "
-                                                                + kal::toJuce (kf::system::operatingSystemName()) + ", " + kal::toJuce (kf::system::cpuModel())));
+                                                                + kal::toJuce (kf::system::operatingSystemName()) + ", " + kf::system::cpuModel()));
     std::printf ("wrote %s\n", out.getChildFile ("bench.json").getFullPathName().toRawUTF8());
 
     LookAndFeel::setDefaultLookAndFeel (nullptr);

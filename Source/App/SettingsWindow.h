@@ -34,7 +34,7 @@ class SettingsWindow
 {
 public:
     using Kind = WindowKind;
-    SettingsWindow (const juce::String& title, std::unique_ptr<kf::ui::View> content, int width, int height,
+    SettingsWindow (const kf::String& title, std::unique_ptr<kf::ui::View> content, int width, int height,
                     int minWidth = 360, int minHeight = 300, Kind kind = {});
     virtual ~SettingsWindow();
     SettingsWindow (const SettingsWindow&) = delete;
@@ -44,7 +44,7 @@ public:
     void setVisible (bool);
     bool isVisible() const;
     void toFront (bool takeKeys);
-    juce::String getName() const { return name; }
+    kf::String getName() const { return name; }
     int getWidth() const;
     int getHeight() const;
     void setSize (int width, int height);
@@ -76,7 +76,7 @@ public:
     struct Shown;   // the window it's in: Kalibre's own or JUCE's
 
 private:
-    juce::String name;
+    kf::String name;
     std::unique_ptr<kf::ui::View> view;   // the content, inside `ground`
     struct Ground;
     std::unique_ptr<Ground> ground;

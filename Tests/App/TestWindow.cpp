@@ -208,7 +208,7 @@ TEST ("window: lays out at its smallest and at 200% text without anything off th
 TEST ("window: tooltips are broken into lines of about 64 characters")
 {
     const auto t = theme::wrapTip (String::repeatedString ("word ", 40));
-    for (auto& line : StringArray::fromLines (t)) CHECK (line.length() <= 66);
+    for (auto& line : StringArray::fromLines (toJuce (t))) CHECK (line.length() <= 66);
 }
 
 TEST ("window: the menus are all there")
@@ -545,12 +545,12 @@ TEST ("export: File > Export... is one item; its window holds every export, each
         const auto file = w->getMenuForIndex (bar.indexOf ("File"), "File");
         StringArray items;
         for (PopupMenu::MenuItemIterator it (file); it.next();) items.add (it.getItem().text);
-        CHECK (items.contains (ui::u8 ("Export\xe2\x80\xa6")));
+        CHECK (items.contains (toJuce (ui::u8 ("Export\xe2\x80\xa6"))));
         int exports = 0;
         for (auto& i : items) if (i.startsWith ("Export")) ++exports;
         CHECK_EQ (exports, 1);
         CHECK (! items.contains ("Clean Up MusicXML's Timing"));
-        CHECK (items.contains (ui::u8 ("Import\xe2\x80\xa6")));   // the imports have a window of their own too (0189)
+        CHECK (items.contains (toJuce (ui::u8 ("Import\xe2\x80\xa6"))));   // the imports have a window of their own too (0189)
 
         auto asked = [&w] { return uikf::askedIn (w); };
         w->exportChoices();
@@ -576,7 +576,7 @@ TEST ("export: File > Export... is one item; its window holds every export, each
         for (auto* want : { "The Mix\xe2\x80\xa6", "For Streaming (-14 LUFS)\xe2\x80\xa6", "For Apple Music (-16 LUFS)\xe2\x80\xa6",
                             "For Broadcast (-23 LUFS)\xe2\x80\xa6", "Every Track\xe2\x80\xa6", "MIDI\xe2\x80\xa6", "MusicXML\xe2\x80\xa6",
                             "A DAWproject\xe2\x80\xa6", "Final Cut XML\xe2\x80\xa6", "Several at Once\xe2\x80\xa6", "The Export Queue\xe2\x80\xa6" })
-            CHECK (buttons.contains (ui::u8 (want)));
+            CHECK (buttons.contains (toJuce (ui::u8 (want))));
         CHECK (buttons.contains ("Cancel"));
         // The MusicXML tick is here now, and still the setting.
         CHECK (clean != nullptr);
@@ -622,7 +622,7 @@ TEST ("import: File > Import... is one item; its window holds every import, DAWp
         const auto file = w->getMenuForIndex (bar.indexOf ("File"), "File");
         StringArray items;
         for (PopupMenu::MenuItemIterator it (file); it.next();) items.add (it.getItem().text);
-        CHECK (items.contains (ui::u8 ("Import\xe2\x80\xa6")));
+        CHECK (items.contains (toJuce (ui::u8 ("Import\xe2\x80\xa6"))));
         int imports = 0;
         for (auto& i : items) if (i.startsWith ("Import") || i.startsWith ("Open a DAWproject")) ++imports;
         CHECK_EQ (imports, 1);
@@ -651,7 +651,7 @@ TEST ("import: File > Import... is one item; its window holds every import, DAWp
         walk (*uikf::componentOf (*x));
         for (auto* want : { "Audio or MIDI\xe2\x80\xa6", "MusicXML\xe2\x80\xa6", "A DAWproject as a New Song\xe2\x80\xa6",
                             "Final Cut XML\xe2\x80\xa6", "DAWproject Tracks\xe2\x80\xa6", "Video\xe2\x80\xa6", "Cancel" })
-            CHECK (buttons.contains (ui::u8 (want)));
+            CHECK (buttons.contains (toJuce (ui::u8 (want))));
         // The tick, beside DAWproject Tracks..., is the setting, kept between runs; on at first.
         CHECK (off != nullptr && tracks != nullptr);
         if (off && tracks)
@@ -742,7 +742,7 @@ TEST ("window: the keys are under Help and the studio in the File menu, each a w
         // The browser has Plug-ins, Presets, Sounds and Audio; no Keys, no Studio.
         std::function<void (Component&, StringArray&)> buttons = [&] (Component& comp, StringArray& found)
         {
-            if (auto* b = uikf::viewIn<theme::HouseButton> (&comp)) found.add (b->getButtonText());
+            if (auto* b = uikf::viewIn<theme::HouseButton> (&comp)) found.add (toJuce (b->getButtonText()));
             for (auto* ch : comp.getChildren()) buttons (*ch, found);
         };
         StringArray inBrowser;
@@ -766,14 +766,14 @@ TEST ("window: the keys are under Help and the studio in the File menu, each a w
         if (studio)
         {
             const auto items = names (*studio);
-            CHECK (items.contains (ui::u8 ("Sync and Control Surfaces\xe2\x80\xa6")));
-            CHECK (items.contains (ui::u8 ("AI Agents\xe2\x80\xa6")));
+            CHECK (items.contains (toJuce (ui::u8 ("Sync and Control Surfaces\xe2\x80\xa6"))));
+            CHECK (items.contains (toJuce (ui::u8 ("AI Agents\xe2\x80\xa6"))));
         }
-        CHECK (names (w->getMenuForIndex (bar.indexOf ("Help"), "Help")).contains (ui::u8 ("Keys\xe2\x80\xa6")));
+        CHECK (names (w->getMenuForIndex (bar.indexOf ("Help"), "Help")).contains (toJuce (ui::u8 ("Keys\xe2\x80\xa6"))));
         // Not in the Kalibre menu as well: one place each.
         const auto app = names (uikf::toJuce (w->appMenu()));
-        CHECK (! app.contains (ui::u8 ("AI Agents\xe2\x80\xa6")));
-        CHECK (! app.contains (ui::u8 ("Sync and Control Surfaces\xe2\x80\xa6")));
+        CHECK (! app.contains (toJuce (ui::u8 ("AI Agents\xe2\x80\xa6"))));
+        CHECK (! app.contains (toJuce (ui::u8 ("Sync and Control Surfaces\xe2\x80\xa6"))));
         // Each opens a window of its own.
         auto& keys = w->showKeys();
         CHECK (keys.isVisible());

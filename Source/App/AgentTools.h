@@ -23,7 +23,7 @@
 namespace kal
 {
 // A parameter's value as it reads, its unit once (0099).
-juce::String readableValue (juce::AudioProcessorParameter&);
+kf::String readableValue (juce::AudioProcessorParameter&);
 
 
 // Every tool, for this controller.

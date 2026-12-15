@@ -50,18 +50,18 @@ StudioPanel::StudioPanel (Controller& ctrl) : c (ctrl)
     replyPort.setTitle ("Reply port");
     agentsPort.setInputRestrictions (5, "0123456789");
     agentsPort.setTitle ("AI agents' port");
-    agentsOn.setTooltip (theme::wrapTip ("AI agents on this " + juce::String (ui::words().computer) + " (Claude and others that speak MCP) can look at the song and change it: "
+    agentsOn.setTooltip (theme::wrapTip ("AI agents on this " + kf::String (ui::words().computer) + " (Claude and others that speak MCP) can look at the song and change it: "
                                          "make tracks, add plug-ins, write clips and notes. Each change is one undo step, said in the message line. "
                                          "Nothing from another computer can reach it."));
     for (auto* b : { &copyDesktop, &copyCode }) jucePart.add (*b);
     copyDesktop.onClick = [this]
     {
-        SystemClipboard::copyTextToClipboard (McpServer::desktopSetup());
+        SystemClipboard::copyTextToClipboard (toJuce (McpServer::desktopSetup()));
         c.say ("Copied. In Claude Desktop: Settings > Developer > Edit Config, paste it in (inside any \"mcpServers\" there already), save, and open Claude again.");
     };
     copyCode.onClick = [this]
     {
-        SystemClipboard::copyTextToClipboard (McpServer::claudeCodeSetup());
+        SystemClipboard::copyTextToClipboard (toJuce (McpServer::claudeCodeSetup()));
         c.say ("Copied. Paste it into " + kf::String (ui::words().terminal) + " and press " + ui::words().returnKey + ": Claude Code can then reach Kalibre.");
     };
     jucePart.add (rescan);
@@ -117,10 +117,10 @@ void StudioPanel::build()
     linkStartStop.setToggleState (s.linkStartStop, dontSendNotification);
     oscOn.setToggleState (s.oscOn, dontSendNotification);
     agentsOn.setToggleState (s.mcpOn, dontSendNotification);
-    agentsPort.setText (juce::String (s.mcpPort), false);
-    oscPort.setText (juce::String (s.oscPort), false);
-    replyHost.setText (juce::String (s.oscReplyHost), false);
-    replyPort.setText (juce::String (s.oscReplyPort), false);
+    agentsPort.setText (kf::String (s.mcpPort), false);
+    oscPort.setText (kf::String (s.oscPort), false);
+    replyHost.setText (kf::String (s.oscReplyHost), false);
+    replyPort.setText (kf::String (s.oscReplyPort), false);
     resized();
     repaint();
 }
@@ -227,7 +227,7 @@ void StudioPanel::resized()
     headings.clear();
     auto r = uikf::area (*this).reduced (theme::px (4), theme::px (4));
     const int row = theme::px (24);
-    auto heading = [&] (const juce::String& text) { headings.push_back ({ text, r.removeFromTop (row) }); };
+    auto heading = [&] (const kf::String& text) { headings.push_back ({ text, r.removeFromTop (row) }); };
     auto put = [&] (auto& comp) { comp.setBounds (r.removeFromTop (row).reduced (0, 2)); };
     auto labelled = [&] (const kf::String& label, auto& comp)
     {

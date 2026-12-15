@@ -88,7 +88,7 @@ bool Controller::fixNoteTimingsAndVolume (Id clipId, const NoteFixOptions& o)
     double rate = engine.sampleRate();
     auto listen = [&] (bool even, std::vector<float>& mono) -> bool
     {
-        const auto render = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("Kalibre note fix", ".wav");   // for JUCE's reader
+        const auto render = kf::File::getSpecialLocation (kf::File::tempDirectory).getNonexistentChildFile ("Kalibre note fix", ".wav");   // for JUCE's reader
         kf::String error;   // the render's
         auto evenOut = [clipId] (Project& p)
         {

@@ -42,7 +42,7 @@ public:
     void stop();
     bool isPlaying() const { return length.load() > 0 && position.load() < length.load(); }
     double progress() const;                  // 0-1 through what's playing, -1 when nothing is
-    juce::String playingPath() const { return path; }
+    kf::String playingPath() const { return path; }
     int soundLength() const { return length.load(); }   // frames of what's playing (tests)
 
     // The sound a preview plays, at `rate` (tests, and the background job).
@@ -74,7 +74,7 @@ private:
     int pos = 0;                               // audio thread
     std::atomic<int> position { 0 }, length { 0 };
     std::atomic<double> deviceRate { 48000 };
-    juce::String path;
+    kf::String path;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 

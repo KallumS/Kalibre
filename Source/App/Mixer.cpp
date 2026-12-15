@@ -74,9 +74,9 @@ public:
         // tracks chosen, each of them that has it switches.
         for (int i = 0; i < maxVersions; ++i)
         {
-            auto* b = versions.add (new theme::HouseButton (juce::String (i + 1), "Play version " + juce::String (i + 1)
+            auto* b = versions.add (new theme::HouseButton (kf::String (i + 1), "Play version " + kf::String (i + 1)
                                                             + ". With several tracks chosen (Shift-click the first and the last), they all switch.", true));
-            b->setTitle ("Version " + juce::String (i + 1));
+            b->setTitle ("Version " + kf::String (i + 1));
             b->setClickingTogglesState (false);
             b->onClick = [this, i]
             {
@@ -142,7 +142,7 @@ public:
             k->setRange (-60.0, 6.0, 0.1);
             k->setValue (s.gainDb, dontSendNotification);
             const auto* target = c.project.track (s.target);
-            k->setTitle ("Send to " + juce::String (target ? target->name : "?"));
+            k->setTitle ("Send to " + kf::String (target ? target->name : "?"));
             k->setTooltip (k->getTitle());
             auto sendTarget = [target = s.target] { AutoTarget a; a.kind = AutoTarget::Kind::SendLevel; a.send = target; return a; };
             k->onDragStart = [this, k, sendTarget] { before = c.project; c.writeAutomation (id, sendTarget(), (k->getValue() + 60.0) / 66.0, 1); };
@@ -178,7 +178,7 @@ public:
         g.fillRect (uikf::area (*this).removeFromTop (3).reduced (4, 0));
         g.setColour (theme::text);
         g.setFont (theme::font (theme::smallPoints, true));
-        g.drawFittedText (juce::String (t->name), uikf::area (*this).removeFromTop (theme::px (22)).reduced (4, 2), kf::draw::centred, 1);
+        g.drawFittedText (kf::String (t->name), uikf::area (*this).removeFromTop (theme::px (22)).reduced (4, 2), kf::draw::centred, 1);
         // The meter, beside the fader.
         auto m = meterArea();
         g.setColour (theme::roll);
@@ -366,7 +366,7 @@ void LoudnessPanel::paint (kf::draw::Canvas& canvas)
         g.setColour (kf::String (line.name) == "True peak" && heldPeak > -1.0f ? theme::warnText : theme::text);
         g.setFont (theme::font (theme::bodyPoints, true));
         const bool none = line.text == ui::u8 ("\xe2\x80\x94");
-        g.drawText (toJuce (line.text) + (juce::String (line.unit).isEmpty() || none ? juce::String() : " " + juce::String (line.unit)), row, kf::draw::centredRight, false);
+        g.drawText (toJuce (line.text) + (kf::String (line.unit).isEmpty() || none ? kf::String() : " " + kf::String (line.unit)), row, kf::draw::centredRight, false);
     }
     // Correlation: a bar from -1 to +1; left of centre is out of phase.
     r.removeFromTop (theme::px (4));
@@ -392,7 +392,7 @@ void LoudnessPanel::paint (kf::draw::Canvas& canvas)
         g.setColour (theme::rule);
         g.fillRect (graph.getX(), yOf (ref), graph.getWidth(), 1.0f);
         g.setColour (theme::textSecondary);
-        g.drawText (juce::String ((int) ref), graph.withY (yOf (ref) - 13).withHeight (12).toNearestInt(), kf::draw::topRight, false);
+        g.drawText (kf::String ((int) ref), graph.withY (yOf (ref) - 13).withHeight (12).toNearestInt(), kf::draw::topRight, false);
     }
     if (history.size() > 1)
     {

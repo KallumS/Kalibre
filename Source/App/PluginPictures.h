@@ -40,12 +40,12 @@ namespace kal::pictures
 {
 
 // Where they're kept. Tests give another folder.
-juce::File folder();
+kf::File folder();
 void setFolder (const kf::File&);
 
 // A plug-in's picture's file, whether there is one or not.
-juce::File fileFor (const kf::String& name, const kf::String& maker);
-juce::File fileFor (const kf::plugins::Description&);
+kf::File fileFor (const kf::String& name, const kf::String& maker);
+kf::File fileFor (const kf::plugins::Description&);
 
 bool has (const kf::plugins::Description&);
 // The picture, read once and kept; a null Image when there's none.
@@ -86,7 +86,7 @@ public:
     Taker (PluginManager&, double sampleRate);
     ~Taker() override;
 
-    struct Summary { int taken = 0, noWindow = 0, failed = 0, skipped = 0; juce::StringArray problems; bool stopped = false; };
+    struct Summary { int taken = 0, noWindow = 0, failed = 0, skipped = 0; std::vector<kf::String> problems; bool stopped = false; };
     using Progress = std::function<void (int done, int total, const kf::String& name)>;
     void start (std::vector<kf::plugins::Description>, Progress, std::function<void (const Summary&)> finished);
     void stop();
@@ -95,10 +95,10 @@ public:
     // How long a plug-in is given to draw before its picture is taken.
     static inline int settleMs = 1500;
     // The plug-ins that closed Kalibre while being photographed: left out next time.
-    static juce::StringArray skipped();
+    static std::vector<kf::String> skipped();
     // The one being photographed when Kalibre last closed, by name; empty when none.
     // Read once, as Kalibre starts (the message line says so).
-    static juce::String closedKalibre();
+    static kf::String closedKalibre();
     // How long a plug-in is kept after its window has closed, before it's let go of.
     static inline int letGoAfterMs = 2000;
     // The window a plug-in is being photographed in, if one is open (tests).

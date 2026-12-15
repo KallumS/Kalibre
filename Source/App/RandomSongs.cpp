@@ -137,7 +137,7 @@ bool Controller::randomDevices (Id trackId, unsigned seed, bool replace)
         {
             KalibreSampler sampler;
             kf::String error;   // the sampler's
-            if (sampler.load (juce::File (juce::String (pk.sample)), error))
+            if (sampler.load (kf::File (kf::String (pk.sample)), error))
             {
                 const auto kept = sampler.getState();
                 state = kf::base64::blockToText (kept.data(), kept.size()).toStdString();
@@ -145,8 +145,8 @@ bool Controller::randomDevices (Id trackId, unsigned seed, bool replace)
         }
         states.push_back (state);
     }
-    StringArray names;
-    for (auto& pk : picks) names.add (juce::String (pk.choice.name));
+    std::vector<kf::String> names;
+    for (auto& pk : picks) names.push_back (pk.choice.name);
     if (t->isCue())
     {
         bool any = false;
@@ -173,13 +173,13 @@ bool Controller::randomDevices (Id trackId, unsigned seed, bool replace)
             if (auto* dev = p.device (d); dev && ! states[i].empty()) dev->state = states[i];
         }
     });
-    StringArray kept;
-    for (auto id : added) if (auto* d = project.device (id); d && engine.instance (id)) kept.add (juce::String (d->plugin.name));
+    std::vector<kf::String> kept;
+    for (auto id : added) if (auto* d = project.device (id); d && engine.instance (id)) kept.push_back (d->plugin.name);
     // Taken out within the same undo step: Undo still goes back to before the click.
     const int gone = dropUnloaded (project, engine, added);
     if (gone > 0) syncEngine();
     zoneTab = ZoneTab::Devices;
-    say ("Random devices on " + kf::String (project.track (trackId)->name) + ": " + (kept.isEmpty() ? kf::String ("none") : kept.joinIntoString (", "))
+    say ("Random devices on " + kf::String (project.track (trackId)->name) + ": " + (kept.empty() ? kf::String ("none") : kf::join (kept, ", "))
          + (gone > 0 ? " (" + kf::String (gone) + (gone == 1 ? " plug-in couldn't" : " plug-ins couldn't") + " be loaded, and " + (gone == 1 ? "was" : "were") + " left out)." : kf::String (".")),
          gone > 0, true);
     sendChangeMessage();
@@ -217,7 +217,7 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
         {
             KalibreSampler sampler;
             kf::String error;   // the sampler's
-            if (! sampler.load (juce::File (juce::String (path)), error)) continue;
+            if (! sampler.load (kf::File (kf::String (path)), error)) continue;
             const auto kept = sampler.getState();
             d->state = kf::base64::blockToText (kept.data(), kept.size()).toStdString();
         }
@@ -282,7 +282,7 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
     // The activity log says it began by chance, with what was made (0135).
     activityLog.clear();
     logActivity (activity::Kind::New, "A new random song (the Random button), in Kalibre " + kf::String (KALIBRE_VERSION) + ": " + kf::String (made.summary));
-    file = juce::File();
+    file = kf::File();
     dirty = true;
     focusTrack = project.tracks.front().id;
     selectedTracks = { focusTrack };

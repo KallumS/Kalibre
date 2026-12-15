@@ -359,10 +359,10 @@ TEST ("song versions: 1 and 2 sit left of Random in the top bar; clicking 2 make
             CHECK_EQ (c.project.songVersion, 0);
             CHECK (c.message.contains ("Song version 1"));
 
-            c.hiddenInTopBar.add ("Song Versions");
+            c.hiddenInTopBar.push_back ("Song Versions");
             bar->resized();
             CHECK (! bar->songOne.isVisible() && ! bar->songTwo.isVisible());
-            c.hiddenInTopBar.removeString ("Song Versions");   // not kept in the settings for the tests after
+            kf::removeString (c.hiddenInTopBar, "Song Versions");   // not kept in the settings for the tests after
         }
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);

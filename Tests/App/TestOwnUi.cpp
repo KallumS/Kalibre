@@ -347,7 +347,7 @@ TEST ("ui (0197, layer 3): a menu of Kalibre's own, shown by JUCE, holds what th
         own.addItem (i);
         PopupMenu::Item j ("Red");
         j.setColour (Colour (0xffcc2222)).setTicked (true).setID (3);
-        j.shortcutKeyDescription = ui::u8 ("\xe2\x87\xa7\xe2\x8c\x98R");
+        j.shortcutKeyDescription = toJuce (ui::u8 ("\xe2\x87\xa7\xe2\x8c\x98R"));
         juce.addItem (j);
     }
     kf::ui::Menu ownSub, ownEmpty;
@@ -595,7 +595,7 @@ struct JuceHouseButton : TextButton
         setWantsKeyboardFocus (true);
         setClickingTogglesState (toggles);
         const auto t = tip.isEmpty() ? label : tip;
-        setTooltip (theme::wrapTip (t));
+        setTooltip (toJuce (theme::wrapTip (t)));
         setDescription (t);
         setTitle (getButtonText().length() <= 2 ? t.upToFirstOccurrenceOf (".", false, false) : getButtonText());
     }
@@ -1298,7 +1298,7 @@ struct ComboRig
         holder.addAndMakeVisible (*ownCarrier);
         ownCarrier->toBack();
         juce.onChange = [this] { juceSaid.add ("change " + juce.getText() + " " + String (juce.getSelectedId()) + " " + String (juce.getSelectedItemIndex())); };
-        own.onChange = [this] { ownSaid.add ("change " + own.getText() + " " + String (own.getSelectedId()) + " " + String (own.getSelectedItemIndex())); };
+        own.onChange = [this] { ownSaid.add (toJuce ("change " + own.getText() + " " + String (own.getSelectedId()) + " " + String (own.getSelectedItemIndex()))); };
     }
     ~ComboRig() { PopupMenu::dismissAllActiveMenus(); settle(); holder.removeFromDesktop(); }
     Component& ownComp() { return *uikf::componentOf (own); }
@@ -1485,7 +1485,7 @@ struct ComboRig
     void state()
     {
         juceSaid.add ("now " + juce.getText() + " " + String (juce.getSelectedId()) + " " + String (juce.getSelectedItemIndex()) + " of " + String (juce.getNumItems()));
-        ownSaid.add ("now " + own.getText() + " " + String (own.getSelectedId()) + " " + String (own.getSelectedItemIndex()) + " of " + String (own.getNumItems()));
+        ownSaid.add (toJuce ("now " + own.getText() + " " + String (own.getSelectedId()) + " " + String (own.getSelectedItemIndex()) + " of " + String (own.getNumItems())));
     }
     static String heard (Component& c)
     {
@@ -2287,7 +2287,7 @@ struct TextBoxRig
         juce.onReturnKey = [this] { juceSaid.add ("return"); };
         juce.onEscapeKey = [this] { juceSaid.add ("escape"); };
         juce.onFocusLost = [this] { juceSaid.add ("focus lost"); };
-        own.onTextChange = [this] { ownSaid.add ("change " + own.getText()); };
+        own.onTextChange = [this] { ownSaid.add (toJuce ("change " + own.getText())); };
         own.onReturnKey = [this] { ownSaid.add ("return"); };
         own.onEscapeKey = [this] { ownSaid.add ("escape"); };
         own.onFocusLost = [this] { ownSaid.add ("focus lost"); };
@@ -2304,7 +2304,7 @@ struct TextBoxRig
                + (place ? " | at " + t.getCaretRectangleForCharIndex (t.getCaretPosition()).toString() : String());
     }
     String juceState (bool place = true) { return state (juce, juce.getText(), place); }
-    String ownState (bool place = true) { return state (ownInput(), own.getText(), place); }
+    String ownState (bool place = true) { return state (ownInput(), toJuce (own.getText()), place); }
 
     void keys (std::initializer_list<KeyPress> ks)
     {

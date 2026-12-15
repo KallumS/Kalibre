@@ -1033,10 +1033,10 @@ struct Helper : private AudioProcessorListener
                 return true;
             case wire::Op::DropFile:
             {
-                const File file (toJuce (in.readString()));   // to the plug-in's JUCE view
+                const kf::File file (in.readString());   // dropped on the plug-in's JUCE view
                 const float x = in.readFloat(), y = in.readFloat();
                 if (window == nullptr) { o.writeString ("its window isn't open"); return false; }
-                String said;
+                kf::String said;
                 const bool ok = kontakt::dropFile (window->shown(), file, { x, y }, said);
                 o.writeString (said);
                 return ok;

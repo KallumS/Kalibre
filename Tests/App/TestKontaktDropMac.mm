@@ -78,7 +78,7 @@ TEST ("patches: a Kontakt .nki is dropped on Kontakt's own view, not Kalibre's, 
         window.setVisible (true);
         MessageManager::getInstance()->runDispatchLoopUntil (50);
 
-        String said;
+        kf::String said;
         CHECK (kontakt::dropFile (editor, nki, { 0.75f, 0.5f }, said));
         CHECK (editor.qt.got != nil && String::fromUTF8 ([editor.qt.got UTF8String]) == nki.getFullPathName());
         CHECK_EQ (editor.ni.entered, 0);

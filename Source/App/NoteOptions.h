@@ -18,7 +18,7 @@ namespace kal::noteopt
 
 enum class Kind { Velocity, Chance, VelocityRange, Timing, Repeat, Delay };
 
-inline juce::String name (Kind k)
+inline kf::String name (Kind k)
 {
     switch (k)
     {
@@ -31,7 +31,7 @@ inline juce::String name (Kind k)
     }
 }
 
-inline juce::String tip (Kind k)
+inline kf::String tip (Kind k)
 {
     switch (k)
     {
@@ -49,17 +49,17 @@ inline int highest (Kind k) { return k == Kind::Chance ? 100 : k == Kind::Veloci
 inline bool signedValue (Kind k) { return k == Kind::Delay; }   // drawn from the middle
 
 // The value as read: "100", "75%", "±10", "±8 ms".
-inline juce::String format (Kind k, double v)
+inline kf::String format (Kind k, double v)
 {
     const int i = kf::roundToInt (v);
     switch (k)
     {
-        case Kind::Chance:        return juce::String (i) + "%";
-        case Kind::VelocityRange: return juce::String::fromUTF8 ("\xc2\xb1") + juce::String (i);
-        case Kind::Timing:        return juce::String::fromUTF8 ("\xc2\xb1") + juce::String (i) + " ms";
-        case Kind::Repeat:        return juce::String::fromUTF8 ("\xc3\x97") + juce::String (i);
-        case Kind::Delay:         return (i > 0 ? "+" : i < 0 ? juce::String::fromUTF8 ("\xe2\x88\x92") : juce::String()) + juce::String (std::abs (i)) + " ms";
-        default:                  return juce::String (i);
+        case Kind::Chance:        return kf::String (i) + "%";
+        case Kind::VelocityRange: return kf::String::fromUTF8 ("\xc2\xb1") + kf::String (i);
+        case Kind::Timing:        return kf::String::fromUTF8 ("\xc2\xb1") + kf::String (i) + " ms";
+        case Kind::Repeat:        return kf::String::fromUTF8 ("\xc3\x97") + kf::String (i);
+        case Kind::Delay:         return (i > 0 ? "+" : i < 0 ? kf::String::fromUTF8 ("\xe2\x88\x92") : kf::String()) + kf::String (std::abs (i)) + " ms";
+        default:                  return kf::String (i);
     }
 }
 

@@ -82,7 +82,7 @@ public:
     void menuItemSelected (int, int) override {}
     kf::ui::Menu appMenu();
     // About Kalibre: its version (1.0.0 and on; every change goes up, docs/CHANGES.md).
-    static juce::String aboutText();
+    static kf::String aboutText();
     static void showAbout();
 
     // Asks before throwing away unsaved work; `then` runs if it's fine to go on.
@@ -180,9 +180,9 @@ private:
     void registerKeys();
 public:
     // Workspaces (decision 0045): the window's layout, saved by name.
-    juce::File workspacesFolder() const;
-    bool saveWorkspace (const juce::String& name);
-    bool loadWorkspace (const juce::File&);
+    kf::File workspacesFolder() const;
+    bool saveWorkspace (const kf::String& name);
+    bool loadWorkspace (const kf::File&);
 private:
     void importFiles();
 };

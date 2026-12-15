@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 15 December 2026
 
+- The app's and tools' text and files mostly Kalibre's own (`kf::String`, `kf::File`), every name, number and path meant to stay as before; part way, its checks still to finish (stage 6, 0199 layer 6)
 - Transient Shuffler plays its 8 voices with its window open (it played one once its window had drawn, none with Align Phase off) and drawing can't lengthen its samples by one: its voice count and its window's new values were one name to JSFX (Build 887)
 - The engine's text and files are Kalibre's own (`kf::String`, `kf::File`, lists of text sorted and searched as JUCE's), every name, number and path as before (stage 6, 0199 layer 6)
 - From Build 884: Windows builds again (a name used twice in its drawing, the video's place, a number type); on Linux a socket shut while waited on answers as JUCE's, an LV2 window is told its size as JUCE's tells it, and a drawn menu opened from a JUCE part chooses the item a drag is let go on (0199 layers 5 and 6)

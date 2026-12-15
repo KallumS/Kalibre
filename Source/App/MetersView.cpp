@@ -68,7 +68,7 @@ void MetersView::timerCallback()
     repaint();
 }
 
-void MetersView::panel (Pen& g, kf::draw::Rect r, const juce::String& title)
+void MetersView::panel (Pen& g, kf::draw::Rect r, const kf::String& title)
 {
     g.setColour (theme::roll);
     g.fillRoundedRectangle (r, 5.0f);
@@ -108,7 +108,7 @@ void MetersView::drawSpectrum (Pen& g, kf::draw::Rect r)
         g.setColour (theme::lane);
         g.drawVerticalLine ((int) x, area.getY(), area.getBottom());
         g.setColour (theme::textSecondary);
-        g.drawText (hz >= 1000 ? ui::number (hz / 1000.0, 0) + "k" : juce::String ((int) hz), (int) x - 14, (int) area.getBottom(), 28, 12, kf::draw::centred, false);
+        g.drawText (hz >= 1000 ? ui::number (hz / 1000.0, 0) + "k" : kf::String ((int) hz), (int) x - 14, (int) area.getBottom(), 28, 12, kf::draw::centred, false);
     }
     if (spectrum.empty()) return;
     auto yOf = [&] (float db) { return area.getBottom() - kf::limit (0.0f, 1.0f, (db + 90.0f) / 90.0f) * area.getHeight(); };
@@ -182,7 +182,7 @@ void MetersView::drawPhase (Pen& g, kf::draw::Rect r)
 void MetersView::drawTuner (Pen& g, kf::draw::Rect r)
 {
     const auto* t = c.project.track (c.focusTrack);
-    panel (g, r, "Tuner (" + (t ? juce::String (t->name) : juce::String ("no track chosen")) + ")");
+    panel (g, r, "Tuner (" + (t ? kf::String (t->name) : kf::String ("no track chosen")) + ")");
     auto area = r.reduced (10).withTrimmedTop (16);
     if (tunerHz <= 0)
     {
@@ -198,7 +198,7 @@ void MetersView::drawTuner (Pen& g, kf::draw::Rect r)
     g.drawText (name, area.removeFromTop (area.getHeight() * 0.5f), kf::draw::centred, false);
     g.setFont (theme::font (theme::smallPoints));
     g.setColour (theme::textSecondary);
-    g.drawText (juce::String (tunerHz, 1) + " Hz  " + ui::u8 ("\xc2\xb7") + "  " + (tunerCents >= 0 ? "+" : "") + ui::number (tunerCents, 0) + " cents",
+    g.drawText (kf::String (tunerHz, 1) + " Hz  " + ui::u8 ("\xc2\xb7") + "  " + (tunerCents >= 0 ? "+" : "") + ui::number (tunerCents, 0) + " cents",
                 area.removeFromBottom (16), kf::draw::centred, false);
     // The needle: -50 to +50 cents; in tune is lit.
     auto scale = area.reduced (area.getWidth() * 0.08f, area.getHeight() * 0.25f);

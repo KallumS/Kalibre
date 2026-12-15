@@ -110,13 +110,13 @@ void handler (int sig, siginfo_t*, void*)
 
 #endif
 
-File folder()
+kf::File folder()
 {
     return kf::folders::support().getChildFile ("Crash Reports");
 }
 
 #if ! JUCE_WINDOWS
-void install (const File& f, const String& version)
+void install (const kf::File& f, const kf::String& version)
 {
     f.createDirectory();
     f.getFullPathName().copyToUTF8 (reportFolder, sizeof (reportFolder) - 1);
@@ -135,7 +135,7 @@ void install (const File& f, const String& version)
         ::sigaction (sig, &sa, nullptr);
 }
 
-void installForHelper (const File& report, const String& version)
+void installForHelper (const kf::File& report, const kf::String& version)
 {
     report.getParentDirectory().createDirectory();
     report.getFullPathName().copyToUTF8 (helperReport, sizeof (helperReport) - 1);
@@ -144,31 +144,31 @@ void installForHelper (const File& report, const String& version)
 
 #endif
 
-String what (const File& report)
+kf::String what (const kf::File& report)
 {
-    StringArray lines;
+    std::vector<kf::String> lines;
     report.readLines (lines);
-    if (lines.isEmpty()) return {};
+    if (lines.empty()) return {};
     return lines[0].fromFirstOccurrenceOf ("quit unexpectedly: ", false, false)
                    .upToLastOccurrenceOf (" (signal", false, false).upToLastOccurrenceOf (" (exception", false, false)
                    .trimCharactersAtEnd (".");
 }
 
-Array<File> since (const File& f, Time t)
+std::vector<kf::File> since (const kf::File& f, Time t)
 {
-    Array<File> out;
-    for (auto& r : f.findChildFiles (File::findFiles, false, "Kalibre Crash *.txt"))
-        if (r.getLastModificationTime() > t) out.add (r);
-    std::sort (out.begin(), out.end(), [] (const File& a, const File& b) { return a.getLastModificationTime() > b.getLastModificationTime(); });
+    std::vector<kf::File> out;
+    for (auto& r : f.findChildFiles (kf::File::findFiles, false, "Kalibre Crash *.txt"))
+        if (r.getLastModificationTime() > t.toMilliseconds()) out.push_back (r);
+    std::sort (out.begin(), out.end(), [] (const kf::File& a, const kf::File& b) { return a.getLastModificationTime() > b.getLastModificationTime(); });
     return out;
 }
 
-String summary (const File& report)
+kf::String summary (const kf::File& report)
 {
-    StringArray lines;
+    std::vector<kf::String> lines;
     report.readLines (lines);
-    if (lines.isEmpty()) return {};
-    String what = lines[0].fromFirstOccurrenceOf ("quit unexpectedly: ", false, false).upToLastOccurrenceOf (" (signal", false, false).upToLastOccurrenceOf (" (exception", false, false);
+    if (lines.empty()) return {};
+    kf::String what = lines[0].fromFirstOccurrenceOf ("quit unexpectedly: ", false, false).upToLastOccurrenceOf (" (signal", false, false).upToLastOccurrenceOf (" (exception", false, false);
     if (what.isEmpty()) what = lines[0];
     what = what.trimCharactersAtEnd (".");
     if (lines.size() > 1 && lines[1].startsWith ("In the plug-in: "))
@@ -179,10 +179,10 @@ String summary (const File& report)
 //==============================================================================
 namespace
 {
-File runningFile (const File& folder) { return folder.getChildFile ("Running.txt"); }
+kf::File runningFile (const kf::File& folder) { return folder.getChildFile ("Running.txt"); }
 
 // macOS's names for what went wrong, in Kalibre's words.
-String inWords (const String& signal, const String& type)
+kf::String inWords (const kf::String& signal, const kf::String& type)
 {
     if (signal == "SIGSEGV" || signal == "SIGBUS" || type == "EXC_BAD_ACCESS") return "a bad memory access";
     if (signal == "SIGABRT") return "an abort: something found it couldn't go on";
@@ -190,27 +190,27 @@ String inWords (const String& signal, const String& type)
     if (signal == "SIGFPE" || type == "EXC_ARITHMETIC") return "a bad arithmetic operation";
     if (signal == "SIGTRAP" || type == "EXC_BREAKPOINT") return "a trap";
     if (signal == "SIGKILL") return "being stopped by macOS";
-    return signal.isNotEmpty() ? signal : type.isNotEmpty() ? type : String ("an unknown cause");
+    return signal.isNotEmpty() ? signal : type.isNotEmpty() ? type : kf::String ("an unknown cause");
 }
 } // namespace
 
-std::optional<Time> markRunning (const File& folder)
+std::optional<Time> markRunning (const kf::File& folder)
 {
     folder.createDirectory();
     const auto f = runningFile (folder);
     std::optional<Time> unexpected;
     if (f.existsAsFile())
         unexpected = Time (f.loadFileAsString().trim().getLargeIntValue());
-    f.replaceWithText (String (kf::time::nowMs()));
+    f.replaceWithText (kf::String (kf::time::nowMs()));
     return unexpected;
 }
 
-void markQuit (const File& folder) { runningFile (folder).deleteFile(); }
+void markQuit (const kf::File& folder) { runningFile (folder).deleteFile(); }
 
-File systemReports()
+kf::File systemReports()
 {
    #if JUCE_MAC
-    return File::getSpecialLocation (File::userHomeDirectory).getChildFile ("Library/Logs/DiagnosticReports");
+    return kf::File::getSpecialLocation (kf::File::userHomeDirectory).getChildFile ("Library/Logs/DiagnosticReports");
    #else
     return {};
    #endif
@@ -221,10 +221,10 @@ namespace
 // The .ips's JSON, read as JUCE's var read it (kf::json): a property not there, or not an
 // object's, is what's given instead.
 using Json = kf::json::Value;
-Json parseJson (const String& text) { return kf::json::parse (kf::String (text.toStdString())); }
-String textOf (const Json& v, const char* name, const String& otherwise = {})
+Json parseJson (const kf::String& text) { return kf::json::parse (text); }
+kf::String textOf (const Json& v, const char* name, const kf::String& otherwise = {})
 {
-    return kf::json::has (v, name) ? String::fromUTF8 (kf::json::toText (kf::json::property (v, name)).toRawUTF8()) : otherwise;
+    return kf::json::has (v, name) ? kf::json::toText (kf::json::property (v, name)) : otherwise;
 }
 int wholeOf (const Json& v, const char* name, int otherwise) { return kf::json::has (v, name) ? kf::json::toInt (kf::json::property (v, name)) : otherwise; }
 int count (const Json& list) { return list.is_array() ? (int) list.size() : 0; }
@@ -235,31 +235,31 @@ const Json& item (const Json& list, int i)
 }
 } // namespace
 
-File bringInSystemReport (const File& folder, const File& systemFolder, Time since, const String& version)
+kf::File bringInSystemReport (const kf::File& folder, const kf::File& systemFolder, Time since, const kf::String& version)
 {
-    if (systemFolder == File() || ! systemFolder.isDirectory()) return {};
+    if (systemFolder == kf::File() || ! systemFolder.isDirectory()) return {};
     // The newest of Kalibre's since then: "Kalibre-2026-11-26-111219.ips".
     // A plug-in's helper is Kalibre's own program too (0192): its reports have Kalibre
     // for a parent, where Kalibre's own have the system's launcher; they're left out.
-    auto isHelpers = [] (const File& f)
+    auto isHelpers = [] (const kf::File& f)
     {
         const auto text = f.loadFileAsString();
         const auto body = parseJson (text.fromFirstOccurrenceOf ("\n", false, false));
         const auto parent = textOf (body, "parentProc");
         return parent.isNotEmpty() && parent == textOf (body, "procName");
     };
-    File newest;
-    for (auto& f : systemFolder.findChildFiles (File::findFiles, false, "Kalibre*.ips"))
-        if (f.getLastModificationTime() > since && (newest == File() || f.getLastModificationTime() > newest.getLastModificationTime()) && ! isHelpers (f))
+    kf::File newest;
+    for (auto& f : systemFolder.findChildFiles (kf::File::findFiles, false, "Kalibre*.ips"))
+        if (f.getLastModificationTime() > since.toMilliseconds() && (newest == kf::File() || f.getLastModificationTime() > newest.getLastModificationTime()) && ! isHelpers (f))
             newest = f;
-    if (newest == File()) return {};
+    if (newest == kf::File()) return {};
 
     // An .ips is a line of JSON about the report, then the report as JSON.
     const auto text = newest.loadFileAsString();
     const auto header = parseJson (text.upToFirstOccurrenceOf ("\n", false, false));
     const auto body = parseJson (text.fromFirstOccurrenceOf ("\n", false, false));
     const auto ran = textOf (header, "app_version", version);
-    String what = "an unknown cause", where;
+    kf::String what = "an unknown cause", where;
     if (body.is_object())
     {
         const auto& exception = kf::json::property (body, "exception");
@@ -275,15 +275,15 @@ File bringInSystemReport (const File& folder, const File& systemFolder, Time sin
             {
                 const auto& frame = item (frames, i);
                 const int image = wholeOf (frame, "imageIndex", -1);
-                const auto in = images.is_array() && image >= 0 && image < count (images) ? textOf (item (images, image), "name") : String();
-                where << "  " << i << "  " << textOf (frame, "symbol", "?") << (in.isNotEmpty() ? "  (" + in + ")" : String()) << "\n";
+                const auto in = images.is_array() && image >= 0 && image < count (images) ? textOf (item (images, image), "name") : kf::String();
+                where << "  " << i << "  " << textOf (frame, "symbol", "?") << (in.isNotEmpty() ? "  (" + in + ")" : kf::String()) << "\n";
             }
         }
     }
     folder.createDirectory();
     const auto copy = folder.getChildFile (newest.getFileName());
     newest.copyFileTo (copy);
-    const auto report = folder.getChildFile ("Kalibre Crash " + String (newest.getLastModificationTime().toMilliseconds() / 1000) + ".txt");
+    const auto report = folder.getChildFile ("Kalibre Crash " + kf::String (newest.getLastModificationTime() / 1000) + ".txt");
     report.replaceWithText ("Kalibre " + ran + " quit unexpectedly: " + what + ".\n"
                             "Kalibre's own report wasn't written (a plug-in may have put its own crash handler in Kalibre's place); "
                             "this is macOS's, " + newest.getFileName() + ", beside this file.\n\n"

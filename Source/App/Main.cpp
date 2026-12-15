@@ -35,10 +35,10 @@ public:
         // The last run ended without quitting, and wrote no report: a plug-in had put its own
         // crash handler in Kalibre's place. macOS's report is brought in instead (0140).
         const auto lastStart = crash::markRunning (reports);
-        if (lastStart && crash::since (reports, *lastStart).isEmpty())
+        if (lastStart && crash::since (reports, *lastStart).empty())
             crash::bringInSystemReport (reports, crash::systemReports(), *lastStart, getApplicationVersion());
         const auto seenMarker = reports.getChildFile ("Shown.txt");
-        const auto unread = crash::since (reports, seenMarker.existsAsFile() ? seenMarker.getLastModificationTime() : Time());
+        const auto unread = crash::since (reports, seenMarker.existsAsFile() ? Time (seenMarker.getLastModificationTime()) : Time());
         crash::install (reports, getApplicationVersion());
         LookAndFeel::setDefaultLookAndFeel (&look);
         // What a control does, shown when the pointer rests on it, in every window.
@@ -78,11 +78,11 @@ public:
         const auto photographing = pictures::Taker::closedKalibre();
         const auto during = photographing.isEmpty() ? kf::String()
                           : " It was taking the picture of " + photographing + ", which Take Pictures leaves out from now on.";
-        if (! unread.isEmpty())
+        if (! unread.empty())
         {
-            controller->say ("Kalibre quit unexpectedly last time (" + crash::summary (unread.getFirst()) + ")." + during + " Help > Show Crash Reports has the report; "
+            controller->say ("Kalibre quit unexpectedly last time (" + crash::summary (unread.front()) + ")." + during + " Help > Show Crash Reports has the report; "
                              "File > Open a Backup has your song from up to 15 minutes before.", true);
-            seenMarker.replaceWithText (unread.getFirst().getFileName());
+            seenMarker.replaceWithText (unread.front().getFileName());
         }
         else if (lastStart)
             controller->say ("Kalibre quit unexpectedly last time, and no report of it was found." + during

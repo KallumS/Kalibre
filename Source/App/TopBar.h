@@ -54,11 +54,11 @@ public:
     std::function<void()> onMenu;   // the bar's right-click menu (the top bar's)
     void update();
 
-    BarButton start { juce::String::fromUTF8 ("\xe2\x8f\xae"), "Go to the start. (" + juce::String (ui::words().returnKey) + ")" };
-    BarButton end { juce::String::fromUTF8 ("\xe2\x8f\xad"), "Go to the end: where the last clip on the timeline ends. (End)" };
-    BarButton stopButton { juce::String::fromUTF8 ("\xe2\x96\xa0"), "Stop, and go back to the start of the song." };
-    BarButton playButton { juce::String::fromUTF8 ("\xe2\x96\xb6"), "Play from the cursor; lit while it plays. Click again to stop where playing began. (Space)" };
-    BarButton recordButton { juce::String::fromUTF8 ("\xe2\x97\x8f"), "Record onto the armed tracks, or the chosen one. (R)" };
+    BarButton start { kf::String::fromUTF8 ("\xe2\x8f\xae"), "Go to the start. (" + kf::String (ui::words().returnKey) + ")" };
+    BarButton end { kf::String::fromUTF8 ("\xe2\x8f\xad"), "Go to the end: where the last clip on the timeline ends. (End)" };
+    BarButton stopButton { kf::String::fromUTF8 ("\xe2\x96\xa0"), "Stop, and go back to the start of the song." };
+    BarButton playButton { kf::String::fromUTF8 ("\xe2\x96\xb6"), "Play from the cursor; lit while it plays. Click again to stop where playing began. (Space)" };
+    BarButton recordButton { kf::String::fromUTF8 ("\xe2\x97\x8f"), "Record onto the armed tracks, or the chosen one. (R)" };
     BarButton loop { "Loop", "Repeat the loop range while playing. (L)", true };
     BarButton punch { "Punch", "Record only inside the punch range.", true };
     BarButton click { "Click", "The metronome, while playing.", true };
@@ -88,10 +88,10 @@ public:
     void showNow();
 
     // What can be hidden, by the names the right-click menu uses.
-    static const juce::StringArray& hideable();
-    static bool inTransport (const juce::String& name);   // Loop, Punch, Click, Count-in: in the TransportBar (0095)
+    static const std::vector<kf::String>& hideable();
+    static bool inTransport (const kf::String& name);   // Loop, Punch, Click, Count-in: in the TransportBar (0095)
     void showMenu();
-    juce::String shownLine() const { return line; }    // what the message line says (tests)
+    kf::String shownLine() const { return line; }    // what the message line says (tests)
     // The timer clicked seven times in a row: the secret (DAW Battle Pass, 0111).
     std::function<void()> onSecret;
     kf::ui::View& timerReadout() { return timer; }   // tests
@@ -116,14 +116,14 @@ public:
     // Whether the tempo's label fits its box (the UAT, 0133).
     bool tempoLabelFits() const
     {
-        return juce::GlyphArrangement::getStringWidth (theme::font (theme::smallPoints), tempo.label) <= (float) (tempo.getWidth() - 16);
+        return juce::GlyphArrangement::getStringWidth (theme::font (theme::smallPoints), toJuce (tempo.label)) <= (float) (tempo.getWidth() - 16);
     }
 private:
     void songVersionMenu (int index);
 
     struct Readout : public kf::ui::View
     {
-        juce::String label, value;
+        kf::String label, value;
         std::function<void (const uikf::Event&)> onDown, onDrag, onDouble;
         std::function<void (const kf::ui::Wheel&)> onWheel;
         std::function<void()> onRightClick;
@@ -147,7 +147,7 @@ private:
     theme::HouseButton undoMessage { "Undo", "Undo what the message describes." };
     // What the message offers to do (Load Again, 0192), when it offers something.
     theme::HouseButton actMessage { "Load Again", "Start the stopped plug-in again, with its settings as last kept." };
-    juce::String line;          // what the message line shows now
+    kf::String line;          // what the message line shows now
     bool lineIsMessage = false;
 
     // The CPU reading: the highest of the last few seconds, changed only that often.
@@ -155,7 +155,7 @@ private:
     juce::uint32 cpuSince = 0;
 
     double dragStartBpm = 120;
-    juce::String lastChord;
+    kf::String lastChord;
 
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
@@ -170,7 +170,7 @@ private:
     void chooseGrid();
     std::vector<int> heldPitches() const;
     struct Item { kf::ui::View* view = nullptr; theme::HouseButton* button = nullptr; };
-    Item itemNamed (const juce::String&);
+    Item itemNamed (const kf::String&);
     int lineHeight() const;
     uikf::JuceChildren jucePart { *this };
 };

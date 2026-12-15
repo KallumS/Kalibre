@@ -31,8 +31,8 @@ struct MainWindow::Shown
     virtual MainView& view() = 0;
     virtual void setVisible (bool) = 0;
     virtual bool isVisible() const = 0;
-    virtual void setTitle (const String&) = 0;
-    virtual String title() const = 0;
+    virtual void setTitle (const kf::String&) = 0;
+    virtual kf::String title() const = 0;
     virtual bool key (const kf::ui::Key&) = 0;
     virtual kf::ui::Window* own() { return nullptr; }
     virtual Component* juce() { return nullptr; }
@@ -80,8 +80,8 @@ struct ByJuce : public MainWindow::Shown
     MainView& view() override { return window.content->get(); }
     void setVisible (bool v) override { window.setVisible (v); }
     bool isVisible() const override { return window.isVisible(); }
-    void setTitle (const String& t) override { window.setName (t); }
-    String title() const override { return window.getName(); }
+    void setTitle (const kf::String& t) override { window.setName (toJuce (t)); }
+    kf::String title() const override { return kal::own (window.getName()); }
     bool key (const kf::ui::Key& k) override { return window.keyPressed (uikf::toJuce (k)); }
     Component* juce() override { return &window; }
     mutable JuceMain window;
@@ -118,13 +118,13 @@ struct ByKalibre : public MainWindow::Shown
     MainView& view() override { return main; }
     void setVisible (bool v) override { if (v) window.show (true); else window.hide(); }
     bool isVisible() const override { return window.isVisible(); }
-    void setTitle (const String& t) override { name = t; window.setTitle (kal::own (t)); }
-    String title() const override { return name; }
+    void setTitle (const kf::String& t) override { name = t; window.setTitle (t); }
+    kf::String title() const override { return name; }
     bool key (const kf::ui::Key& k) override { return window.window().key (k); }
     kf::ui::Window* own() override { return &window.window(); }
     MainView main;
     mutable OwnSystemWindow window;
-    String name { "Kalibre" };
+    kf::String name { "Kalibre" };
 };
 #endif
 } // namespace
@@ -143,7 +143,7 @@ MainWindow::MainWindow (Controller& c, bool askFirstRun)
    #endif
     if (shown == nullptr) shown = std::make_unique<ByJuce> (c);
     // The song's name, and Edited, in its title bar.
-    view().onTitle = [s = shown.get()] (const kf::String& t) { s->setTitle (toJuce (t)); };
+    view().onTitle = [s = shown.get()] (const kf::String& t) { s->setTitle (t); };
     useMenuBar();
     setVisible (true);
     if (askFirstRun)
@@ -186,7 +186,7 @@ void MainWindow::useMenuBar()
 
 void MainWindow::setVisible (bool v) { shown->setVisible (v); }
 bool MainWindow::isVisible() const { return shown->isVisible(); }
-String MainWindow::getName() const { return shown->title(); }
+kf::String MainWindow::getName() const { return shown->title(); }
 bool MainWindow::keyPressed (const kf::ui::Key& k) { return shown->key (k); }
 kf::ui::Window* MainWindow::ownWindow() const { return shown->own(); }
 Component* MainWindow::juceWindow() const { return shown->juce(); }

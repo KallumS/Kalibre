@@ -26,7 +26,7 @@ namespace kal
 {
 using namespace juce;
 
-juce::File Controller::resolve (const std::string& path) const
+kf::File Controller::resolve (const std::string& path) const
 {
     return toJuce (kf::File::isAbsolutePath (path) ? kf::File (path) : own (projectFolder()).getChildFile (kf::String (path)));
 }
@@ -114,7 +114,7 @@ bool Controller::archive (const kf::File& zip)
     return true;
 }
 
-juce::File Controller::templatesFolder() const
+kf::File Controller::templatesFolder() const
 {
     auto f = scriptsFolder().getParentDirectory().getChildFile ("Templates");
     f.createDirectory();
@@ -144,7 +144,7 @@ bool Controller::newFromTemplate (const kf::File& f)
     beginWorkClock();
     refileEffects (project, engine.plugins());
     history.clear();
-    file = juce::File();
+    file = kf::File();
     dirty = false;
     focusTrack = project.tracks.empty() ? 0 : project.tracks.front().id;
     selectedTracks.clear();
@@ -225,7 +225,7 @@ bool Controller::importXml (const kf::File& f)
                 c.audio.sourceLength = end - start;
                 double seconds = 0, sr = 0;
                 int ch = 0;
-                if (AudioCache::describe (juce::File (juce::String (path)), seconds, sr, ch)) { c.audio.fileSampleRate = sr; c.audio.fileChannels = ch; }
+                if (AudioCache::describe (kf::File (kf::String (path)), seconds, sr, ch)) { c.audio.fileSampleRate = sr; c.audio.fileChannels = ch; }
                 edit::addClip (p, t, c);
                 ++clips;
             }
@@ -369,9 +369,9 @@ bool Controller::importMusicXml (const kf::File& f)
 
 //==============================================================================
 // Articulation maps (decision 0072).
-juce::File Controller::articulationLibraryFile() const
+kf::File Controller::articulationLibraryFile() const
 {
-    const auto folder = articulationFolder != juce::File() ? articulationFolder : toJuce (engine.plugins().listFile().getParentDirectory());
+    const auto folder = articulationFolder != kf::File() ? articulationFolder : toJuce (engine.plugins().listFile().getParentDirectory());
     return folder.getChildFile ("Articulation Maps.json");
 }
 
@@ -393,7 +393,7 @@ void Controller::saveArticulationLibrary (const std::vector<ArticulationMap>& ma
     const auto f = articulationLibraryFile();
     f.getParentDirectory().createDirectory();
     const auto part = f.getSiblingFile (f.getFileName() + ".part");
-    if (part.replaceWithText (juce::String (articulations::saveLibrary (maps))) && part.moveFileTo (f))
+    if (part.replaceWithText (kf::String (articulations::saveLibrary (maps))) && part.moveFileTo (f))
     {
         libraryCache = { f, f.getLastModificationTime(), f.getSize(), maps };
         return;
@@ -417,14 +417,14 @@ std::vector<kf::File> mapFilesIn (const kf::File& folder)
 
 } // namespace
 
-int Controller::countArticulationFiles (const Array<juce::File>& chosen)
+int Controller::countArticulationFiles (const std::vector<kf::File>& chosen)
 {
     int n = 0;
     for (auto& f : chosen) n += f.isDirectory() ? (int) mapFilesIn (f).size() : 1;
     return n;
 }
 
-Controller::ReadMaps Controller::readArticulationFiles (const Array<juce::File>& chosen)
+Controller::ReadMaps Controller::readArticulationFiles (const std::vector<kf::File>& chosen)
 {
     ReadMaps r;
     auto readOne = [&r] (const kf::File& f, const kf::String& folder, bool inFolder)
@@ -488,7 +488,7 @@ int Controller::addToArticulationLibrary (const ReadMaps& r)
     return read;
 }
 
-int Controller::importArticulationMaps (const Array<juce::File>& files)
+int Controller::importArticulationMaps (const std::vector<kf::File>& files)
 {
     return addToArticulationLibrary (readArticulationFiles (files));
 }
@@ -662,8 +662,8 @@ std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmat
             const kf::plugins::Description* best = nullptr;
             for (auto& desc : known)
             {
-                if (! desc.name.equalsIgnoreCase (juce::String (d.plugin.name))) continue;
-                if (desc.pluginFormatName == juce::String (d.plugin.format)) { best = &desc; break; }
+                if (! desc.name.equalsIgnoreCase (kf::String (d.plugin.name))) continue;
+                if (desc.pluginFormatName == kf::String (d.plugin.format)) { best = &desc; break; }
                 if (! best) best = &desc;
             }
             if (best) d.plugin = PluginManager::refFor (*best);
@@ -695,7 +695,7 @@ bool Controller::importDawProject (const kf::File& f)
     beginWorkClock();
     refileEffects (project, engine.plugins());
     history.clear();
-    file = juce::File();
+    file = kf::File();
     dirty = true;
     focusTrack = project.tracks.empty() ? 0 : project.tracks.front().id;
     selectedTracks.clear();
@@ -722,18 +722,18 @@ bool Controller::importDawProject (const kf::File& f)
 // song's own tempo, key and master stay; clips land on the same bars and beats.
 // Several files at once, one after another, in one undo step; their plug-ins turned
 // off when asked, their settings kept; nothing chosen, so they load only as needed (0188).
-bool Controller::importDawProjectTracks (const juce::File& f, bool turnedOff)
+bool Controller::importDawProjectTracks (const kf::File& f, bool turnedOff)
 {
-    return importDawProjectTracks (Array<juce::File> { f }, turnedOff);
+    return importDawProjectTracks (std::vector<kf::File> { f }, turnedOff);
 }
 
-bool Controller::importDawProjectTracks (const Array<juce::File>& files, bool turnedOff)
+bool Controller::importDawProjectTracks (const std::vector<kf::File>& files, bool turnedOff)
 {
     struct Read { kf::File file; Project from; std::vector<Track> tracks; };
     std::vector<Read> reads;
     int unmatched = 0;
     std::set<std::string> leftOut;
-    StringArray empty;
+    std::vector<kf::String> empty;
     for (auto& f : files)
     {
         int missing = 0;
@@ -742,7 +742,7 @@ bool Controller::importDawProjectTracks (const Array<juce::File>& files, bool tu
         if (! read) continue;   // it said why
         std::vector<Track> tracks;
         for (auto& t : read->tracks) if (t.kind != TrackKind::Master && t.kind != TrackKind::Cue) tracks.push_back (t);
-        if (tracks.empty()) { empty.add (f.getFileName()); continue; }
+        if (tracks.empty()) { empty.push_back (f.getFileName()); continue; }
         if (turnedOff)
             for (auto& t : tracks)
                 for (auto& d : t.devices) d.active = false;   // the state read from the file stays
@@ -752,7 +752,7 @@ bool Controller::importDawProjectTracks (const Array<juce::File>& files, bool tu
     }
     if (reads.empty())
     {
-        if (! empty.isEmpty()) say (empty.joinIntoString (", ") + (empty.size() == 1 ? " has" : " have") + " no tracks to bring in.", true);
+        if (! empty.empty()) say (kf::join (empty, ", ") + (empty.size() == 1 ? " has" : " have") + " no tracks to bring in.", true);
         return false;
     }
     std::vector<Id> made;
@@ -795,7 +795,7 @@ bool Controller::importDawProjectTracks (const Array<juce::File>& files, bool tu
             break;
         }
     if (unmatched > 0) msg << " " << unmatched << (unmatched == 1 ? " plug-in isn't" : " plug-ins aren't") << " on this " << ui::words().computer << ".";
-    if (! empty.isEmpty()) msg << " " << empty.joinIntoString (", ") << (empty.size() == 1 ? " has" : " have") << " no tracks.";
+    if (! empty.empty()) msg << " " << kf::join (empty, ", ") << (empty.size() == 1 ? " has" : " have") << " no tracks.";
     if (! leftOut.empty())
     {
         std::vector<kf::String> left (leftOut.begin(), leftOut.end());

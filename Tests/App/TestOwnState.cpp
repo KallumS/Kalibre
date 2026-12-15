@@ -313,7 +313,7 @@ TEST ("presets (0194, layer 6): a preset saved is the JSON JUCE wrote, byte for 
     CHECK (c.savePreset (device, name));
     const auto files = c.presetsFor (synthRef());
     File saved;
-    for (auto& f : files) if (f.getFileNameWithoutExtension() == File::createLegalFileName (name)) saved = f;
+    for (auto& f : files) if (f.getFileNameWithoutExtension() == File::createLegalFileName (name)) saved = toJuce (f);
     CHECK (saved.existsAsFile());
     // What JUCE's JSON wrote for the same preset.
     DynamicObject::Ptr o = new DynamicObject();

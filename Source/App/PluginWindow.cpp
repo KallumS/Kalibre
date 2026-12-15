@@ -114,7 +114,7 @@ std::vector<PluginWindow*>& windows()   // the message thread's
 
 const std::vector<PluginWindow*>& PluginWindow::all() { return windows(); }
 
-PluginWindow::PluginWindow (const juce::String& title, juce::AudioProcessorEditor* editor, std::function<void()> closed)
+PluginWindow::PluginWindow (const kf::String& title, juce::AudioProcessorEditor* editor, std::function<void()> closed)
     : SettingsWindow (title, std::make_unique<Held>(), editor->getWidth(), editor->getHeight(),
                       minimum (*editor, true), minimum (*editor, false), kindFor (*editor)),
       onClosed (std::move (closed))
@@ -126,7 +126,7 @@ PluginWindow::PluginWindow (const juce::String& title, juce::AudioProcessorEdito
     hold (editor);
 }
 
-PluginWindow::PluginWindow (const juce::String& title, juce::AudioPluginInstance& plugin, Kind kind)
+PluginWindow::PluginWindow (const kf::String& title, juce::AudioPluginInstance& plugin, Kind kind)
     : SettingsWindow (title, std::make_unique<Held>(), 400, 300, 1, 1, kind)
 {
     windows().push_back (this);

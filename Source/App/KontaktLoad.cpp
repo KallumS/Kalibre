@@ -147,8 +147,8 @@ private:
 
     bool dropOn (AudioProcessorEditor& ed)
     {
-        juce::String said;   // the window is JUCE's
-        if (! dropFile (ed, toJuce (nki), { 0.75f, 0.5f }, said)) { dropNote = own (said); return false; }
+        kf::String said;   // the window is JUCE's
+        if (! dropFile (ed, nki, { 0.75f, 0.5f }, said)) { dropNote = own (said); return false; }
         ++drops;
         dropNote = own (said);
         droppedAt = kf::time::msCounterHiRes();
@@ -248,7 +248,7 @@ private:
         {
             const auto state = c.engine.stateOf (device);
             const auto dev = device;
-            c.apply (toJuce ("Load " + nki.getFileNameWithoutExtension()), [dev, state] (Project& p)
+            c.apply ("Load " + nki.getFileNameWithoutExtension(), [dev, state] (Project& p)
             {
                 for (auto& t : p.tracks)
                     for (auto& d : t.devices)

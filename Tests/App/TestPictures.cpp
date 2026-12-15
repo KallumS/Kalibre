@@ -104,18 +104,18 @@ TEST ("pictures: kept by maker and name, one for every format of a plug-in, read
     CHECK (pictures::keep (twoColours (2400, 1200), vst3));
     CHECK (pictures::has (clap));
     // Kept only as big as the browser shows it (0143): 600 by 280 at most, its shape kept.
-    const auto written = ImageFileFormat::loadFrom (pictures::fileFor (vst3));
+    const auto written = ImageFileFormat::loadFrom (toJuce (pictures::fileFor (vst3)));
     CHECK_EQ (written.getWidth(), 560);
     CHECK_EQ (written.getHeight(), 280);
     CHECK (pictures::fileFor (vst3).getSize() < 100 * 1024);
     // One taken big before then is written again at that size when it's first shown.
     {
         const auto big = fake ("Old Big");
-        FileOutputStream out (pictures::fileFor (big));
+        FileOutputStream out (toJuce (pictures::fileFor (big)));
         PNGImageFormat().writeImageToStream (twoColours (1600, 1000), out);
     }
     CHECK (pictures::of (fake ("Old Big")).getHeight() == 280);
-    CHECK_EQ (ImageFileFormat::loadFrom (pictures::fileFor (fake ("Old Big"))).getWidth(), 448);
+    CHECK_EQ (ImageFileFormat::loadFrom (toJuce (pictures::fileFor (fake ("Old Big")))).getWidth(), 448);
     const auto shown = pictures::of (clap);
     CHECK (shown.isValid() && shown.getWidth() <= 600 && shown.getHeight() <= 280);
     CHECK (std::abs (shown.getWidth() - shown.getHeight() * 2) <= 2);
@@ -170,7 +170,7 @@ TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, c
         CHECK (! taker.busy());
         // The picture is the plug-in's window as it drew itself: blue, a light square in the middle.
         CHECK (pictures::has (painter));
-        const auto img = ImageFileFormat::loadFrom (pictures::fileFor (painter));
+        const auto img = ImageFileFormat::loadFrom (toJuce (pictures::fileFor (painter)));
         CHECK (img.isValid());
         if (img.isValid())
         {
@@ -198,11 +198,11 @@ TEST ("pictures: Take Pictures opens each plug-in in a window, photographs it, c
             CHECK ((juce::int32) (painterGone - painterWindowGone) >= 1500);
         }
         // Nothing left noted as having closed Kalibre.
-        CHECK (pictures::Taker::skipped().isEmpty());
+        CHECK (pictures::Taker::skipped().empty());
 
         // One being photographed when Kalibre closed is left out from then on.
         pictures::folder().getChildFile ("Taking.txt").replaceWithText (toJuce (painter.createIdentifierString()));
-        CHECK (pictures::Taker::skipped().contains (toJuce (painter.createIdentifierString())));
+        CHECK (kf::contains (pictures::Taker::skipped(), painter.createIdentifierString()));
         finished = false;
         taker.start ({ painter }, {}, [&] (const pictures::Taker::Summary& s) { result = s; finished = true; });
         runFor (5000, [&] { return finished; });
@@ -383,7 +383,8 @@ TEST ("crash reports: a run that ended without quitting and wrote no report brin
     CHECK (reports.getChildFile ("Kalibre-2026-11-26-111219.ips").existsAsFile());   // macOS's, beside it
     CHECK (! reports.getChildFile ("Kalibre-2026-11-20-090000.ips").existsAsFile());
     // Told on the next start as any crash is: in Kalibre's words, the version that crashed.
-    CHECK (crash::since (reports, Time()).contains (report));
+    const auto told = crash::since (reports, Time());
+    CHECK (std::find (told.begin(), told.end(), kf::File (report)) != told.end());
     CHECK_EQ (crash::summary (report), String ("a bad memory access"));
     const auto text = report.loadFileAsString();
     CHECK (text.startsWith ("Kalibre 1.3.0 quit unexpectedly"));
@@ -429,7 +430,7 @@ TEST ("pictures: the plug-in being photographed when Kalibre closed is named onc
     pictures::folder().getChildFile ("Taking.txt").replaceWithText ("VST3-Active Equalizer-1-2\nActive Equalizer\n");
     CHECK_EQ (pictures::Taker::closedKalibre(), String ("Active Equalizer"));
     CHECK (pictures::Taker::closedKalibre().isEmpty());   // once
-    CHECK (pictures::Taker::skipped().contains ("VST3-Active Equalizer-1-2"));
+    CHECK (kf::contains (pictures::Taker::skipped(), "VST3-Active Equalizer-1-2"));
     pictures::setFolder ({});
 }
 
