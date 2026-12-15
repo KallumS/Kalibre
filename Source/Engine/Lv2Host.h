@@ -14,34 +14,42 @@
 #pragma once
 #include "PluginDescription.h"
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <memory>
 #include <optional>
 #include <vector>
 
 namespace kal::lv2
 {
+// Lilv's world (Lv2World.h): everything LV2 it has read. One for each plug-in manager, as
+// JUCE's LV2 format reads its own once, as it's made: LV2_PATH and the usual folders as
+// they are then, so a manager made after LV2_PATH changes finds what's there now, and none
+// knows what another loaded. The plug-ins opened from it keep it.
+class World;
+std::shared_ptr<World> newWorld();
+
 // Whether Kalibre finds LV2 plug-ins with this, not JUCE's scan (by default; JUCE's
 // with KALIBRE_JUCE_SCAN=on, which the plug-in manager reads).
 //
 // Finding them, as JUCE's: the folders holding bundles (".lv2") in LV2_PATH and the
 // usual folders, searched all the way down, loaded; then every plug-in known, its
 // bundle's folder (a bundle with two plug-ins is there twice). Message thread.
-std::vector<kf::String> findFiles();
+std::vector<kf::String> findFiles (World&);
 // A URI (a plug-in's own name for itself) or a bundle.
 bool mightBe (const kf::String& fileOrIdentifier);
-// The plug-in a URI names, or every one in a bundle: how the list knows it.
-std::vector<kf::plugins::Description> describe (const kf::String& fileOrIdentifier);
+// The plug-in a URI names, or every one in a bundle (loaded into the world): how the list knows it.
+std::vector<kf::plugins::Description> describe (World&, const kf::String& fileOrIdentifier);
 bool needsRescanning (const kf::plugins::Description&);   // always, as JUCE's
-bool stillExists (const kf::plugins::Description&);       // its URI still known
+bool stillExists (World&, const kf::plugins::Description&);   // its URI known to the world
 
 // Whether Kalibre hosts LV2 plug-ins with this, not with JUCE's: by default; JUCE's
 // with KALIBRE_JUCE_HOSTING=on (or naming it: lv2). A test chooses.
 bool chosen();
 void choose (std::optional<bool>);
 
-// The plug-in a description's URI names, opened as JUCE's LV2 hosting opens it (the
-// error, if it can't be, in JUCE's words). Message thread.
-std::unique_ptr<juce::AudioPluginInstance> create (const kf::plugins::Description&, double sampleRate, int blockSize,
-                                                   kf::String& error);
+// The plug-in a description's URI names in the world, opened as JUCE's LV2 hosting opens it
+// (the error, if it can't be, in JUCE's words); it keeps the world. Message thread.
+std::unique_ptr<juce::AudioPluginInstance> create (std::shared_ptr<World>, const kf::plugins::Description&, double sampleRate,
+                                                   int blockSize, kf::String& error);
 // True for an instance made by create().
 bool isOwn (const juce::AudioPluginInstance&);
 } // namespace kal::lv2

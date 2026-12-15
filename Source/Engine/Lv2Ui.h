@@ -43,6 +43,9 @@ private:
 #elif defined (__linux__)
 // An X11 window's size in pixels (XGetGeometry, as JUCE's read it); false if there's none.
 bool windowSize (unsigned long window, int& width, int& height);
+// Where an X11 window is on the screen, in pixels, and whether it's seen (a test, to say
+// whose plug-in's window is where).
+bool windowOnScreen (unsigned long window, int& x, int& y, int& width, int& height, bool& viewable);
 
 // JUCE's XEmbedComponent's own window, which a plug-in's window is made in: made at once,
 // parked on the screen's root (unmapped, never the window manager's), put in a parent

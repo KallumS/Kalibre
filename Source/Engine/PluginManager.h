@@ -33,6 +33,7 @@
 
 namespace kal
 {
+namespace lv2 { class World; }   // Lv2Host.h
 
 class PluginManager : private kf::Timer
 {
@@ -152,6 +153,10 @@ public:
 
 private:
     juce::AudioPluginFormatManager formatManager;
+    // Kalibre's own LV2 hosting's lilv world (Lv2Host.h), the manager's own as JUCE's LV2
+    // format is its format manager's: made with it on Linux; on the Mac, which lists no
+    // LV2s, when one is first opened. None on Windows.
+    std::shared_ptr<lv2::World> lv2World;
     kf::plugins::List list;
     kf::File file;
     std::map<kf::String, Blocked> reasons;        // by file; only blacklisted files

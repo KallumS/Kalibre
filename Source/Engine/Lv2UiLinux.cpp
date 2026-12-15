@@ -56,6 +56,23 @@ bool windowSize (unsigned long window, int& width, int& height)
     return true;
 }
 
+bool windowOnScreen (unsigned long window, int& x, int& y, int& width, int& height, bool& viewable)
+{
+    x = y = width = height = 0;
+    viewable = false;
+    auto* d = display();
+    if (d == nullptr || window == 0) return false;
+    const QuietErrors q;
+    XWindowAttributes a;
+    if (! XGetWindowAttributes (d, (::Window) window, &a)) return false;
+    ::Window child = 0;
+    if (! XTranslateCoordinates (d, (::Window) window, a.root, 0, 0, &x, &y, &child)) return false;
+    width = a.width;
+    height = a.height;
+    viewable = a.map_state == IsViewable;
+    return true;
+}
+
 struct HostWindow::Impl
 {
     Display* dpy = display();

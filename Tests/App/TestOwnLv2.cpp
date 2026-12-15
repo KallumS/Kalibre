@@ -12,10 +12,12 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <map>
 
 #if defined (KALIBRE_TEST_LV2) && JUCE_PLUGINHOST_LV2
  #include "PluginPictures.h"
@@ -65,7 +67,7 @@ const std::string folder = kf::File (KALIBRE_TEST_LV2).getParentDirectory().getF
 TEST ("own LV2 (0199, layer 4): Kalibre Test Plugin is found and described as JUCE's LV2 scan finds and describes it")
 {
     // Found: its bundle, once for each plug-in in it, among every one in the usual places.
-    const auto mine = withLv2Path (folder, [] { return lv2::findFiles(); });
+    const auto mine = withLv2Path (folder, [] { return lv2::findFiles (*lv2::newWorld()); });
     CHECK (std::find (mine.begin(), mine.end(), bundle) != mine.end());
     const auto theirs = withLv2Path (folder, []
     {
@@ -82,10 +84,12 @@ TEST ("own LV2 (0199, layer 4): Kalibre Test Plugin is found and described as JU
     CHECK (lv2::mightBe ("https://example.com/plugin"));
     CHECK (! lv2::mightBe ("/usr/lib/thing.so"));
 
-    // Described from its bundle and from its URI, every field as JUCE's.
+    // Described from its bundle and from its URI, every field as JUCE's (each in a world of its
+    // own, as each JUCE format has its own).
+    const auto world = withLv2Path (folder, [] { return lv2::newWorld(); });
     for (const kf::String id : { bundle, kf::String ("urn:kalibre:testplugin") })
     {
-        const auto own = withLv2Path (folder, [&] { return lv2::describe (id); });
+        const auto own = withLv2Path (folder, [&] { return lv2::describe (*lv2::newWorld(), id); });
         juce::OwnedArray<juce::PluginDescription> found;
         withLv2Path (folder, [&]
         {
@@ -105,14 +109,73 @@ TEST ("own LV2 (0199, layer 4): Kalibre Test Plugin is found and described as JU
             CHECK_EQ (own[0].fileOrIdentifier, kf::String ("urn:kalibre:testplugin"));
             CHECK_EQ (own[0].name, kf::String ("Kalibre Test Plugin"));
             CHECK_EQ (own[0].manufacturerName, kf::String ("Kalibre"));
-            CHECK (lv2::stillExists (own[0]));
+            CHECK (lv2::stillExists (*world, own[0]));
             CHECK (lv2::needsRescanning (own[0]));
         }
     }
     kf::plugins::Description gone;
     gone.fileOrIdentifier = "urn:kalibre:nothing-here";
-    CHECK (! lv2::stillExists (gone));
-    CHECK (lv2::describe ("urn:kalibre:nothing-here").empty());
+    CHECK (! lv2::stillExists (*world, gone));
+    CHECK (lv2::describe (*world, "urn:kalibre:nothing-here").empty());
+}
+
+// JUCE's LV2 format reads lilv's world once, as it's made: a plug-in manager's (its format
+// manager holds it) knows what was in LV2_PATH and the usual places then, and what it loads
+// itself, nothing another manager loaded. Build 882's Linux scan test found the test bundle in
+// a later manager's list (loaded by these tests, in Kalibre's one world), not in JUCE's.
+TEST ("own LV2 (0199, layer 4): each plug-in manager has its own LV2 world, as JUCE's: what another loaded isn't in its list, and LV2_PATH is read when it's made")
+{
+    const auto empty = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("Kalibre no LV2s");
+    empty.createDirectory();
+    const auto nothing = empty.getFullPathName().toStdString();
+    const auto has = [] (const std::vector<kf::String>& v) { return std::find (v.begin(), v.end(), bundle) != v.end(); };
+    const auto juces = []
+    {
+        juce::LV2PluginFormat format;
+        std::vector<kf::String> out;
+        for (auto& f : format.searchPathsForPlugins (format.getDefaultLocationsToSearch(), true, false)) out.push_back (kf::String (f.toStdString()));
+        return out;
+    };
+    const auto mine = [] { return lv2::findFiles (*lv2::newWorld()); };
+   #if JUCE_LINUX
+    // A new plug-in manager's list, as a scan would look at it (LV2 listed on Linux only).
+    const auto managers = []
+    {
+        const auto listFolder = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("Kalibre LV2 worlds");
+        listFolder.deleteRecursively();
+        std::vector<kf::String> out;
+        {
+            PluginManager pm (listFolder);
+            for (auto& i : pm.wouldScan())
+                if (i.format == "LV2") out.push_back (i.file);
+        }
+        listFolder.deleteRecursively();
+        return out;
+    };
+   #endif
+    // The test bundle loaded by one (kept, as an open manager keeps its), as the scan's helper
+    // describes it; then each made after.
+    const auto earlier = withLv2Path (folder, []
+    {
+        auto w = lv2::newWorld();
+        CHECK_EQ ((int) lv2::describe (*w, bundle).size(), 1);
+        return w;
+    });
+    for (const auto& [path, there] : { std::pair (nothing, false), std::pair (folder, true), std::pair (nothing, false) })
+    {
+        const auto theirs = withLv2Path (path, juces);
+        const auto own = withLv2Path (path, mine);
+        std::printf ("  LV2_PATH %s: %d found by JUCE's, %d by Kalibre's; the test plug-in %s and %s\n", path == folder ? "the test plug-in's" : "empty",
+                     (int) theirs.size(), (int) own.size(), has (theirs) ? "found" : "not found", has (own) ? "found" : "not found");
+        CHECK_EQ (has (theirs), there);
+        CHECK (own == theirs);
+       #if JUCE_LINUX
+        const auto listed = withLv2Path (path, managers);
+        std::printf ("    a new plug-in manager would look at %d, the test plug-in %s\n", (int) listed.size(), has (listed) ? "among them" : "not");
+        CHECK (listed == theirs);
+       #endif
+    }
+    empty.deleteRecursively();
 }
 //==============================================================================
 // Opened and played (0199, layer 4): the test plug-in by Kalibre's own LV2 hosting and
@@ -125,7 +188,7 @@ constexpr int block = 256;
 
 kf::plugins::Description described()
 {
-    const auto all = withLv2Path (folder, [] { return lv2::describe (bundle); });
+    const auto all = withLv2Path (folder, [] { return lv2::describe (*lv2::newWorld(), bundle); });
     return all.empty() ? kf::plugins::Description {} : all[0];
 }
 
@@ -141,10 +204,11 @@ std::unique_ptr<juce::AudioPluginInstance> byJuce (const kf::plugins::Descriptio
     });
 }
 
+// In a world of its own made with the test plug-in's folder in LV2_PATH, as JUCE's format above.
 std::unique_ptr<juce::AudioPluginInstance> byKalibre (const kf::plugins::Description& d = described())
 {
     kf::String error;
-    auto p = lv2::create (d, rate, block, error);
+    auto p = lv2::create (withLv2Path (folder, [] { return lv2::newWorld(); }), d, rate, block, error);
     if (p == nullptr) std::printf ("    Kalibre couldn't make it: %s\n", error.toStdString().c_str());
     return p;
 }
@@ -332,7 +396,7 @@ TEST ("own LV2 (0199, layer 4): the test plug-in opens, and JUCE's LV2 hosting p
     auto gone = d;
     gone.fileOrIdentifier = "urn:kalibre:nothing-here";
     kf::String ownError;
-    CHECK (lv2::create (gone, rate, block, ownError) == nullptr);
+    CHECK (lv2::create (withLv2Path (folder, [] { return lv2::newWorld(); }), gone, rate, block, ownError) == nullptr);
     juce::String juceError;
     juce::LV2PluginFormat format;
     CHECK (format.createInstanceFromDescription (toJuce (gone), rate, block, juceError) == nullptr);
@@ -612,9 +676,11 @@ TEST ("own LV2 (0199, layer 4): opened by default with Kalibre's own hosting, KA
     {
         if (asked != nullptr) ::setenv ("KALIBRE_JUCE_HOSTING", asked, 1); else ::unsetenv ("KALIBRE_JUCE_HOSTING");
         CHECK_EQ (lv2::chosen(), asked == nullptr);
-        PluginManager pm;
+        // The manager made with the test plug-in's folder in LV2_PATH, as one that scanned it
+        // would have been (its LV2 worlds, JUCE's and Kalibre's, are read as it's made).
+        const auto pm = withLv2Path (folder, [] { return std::make_unique<PluginManager>(); });
         juce::String error;
-        auto p = withLv2Path (folder, [&] { return pm.create (ref, rate, block, error); });
+        auto p = withLv2Path (folder, [&] { return pm->create (ref, rate, block, error); });
         std::printf ("  %s: %s\n", asked != nullptr ? asked : "by default",
                      p == nullptr ? ("not opened: " + error).toRawUTF8() : lv2::isOwn (*p) ? "Kalibre's hosting" : "JUCE's hosting");
         if (asked == nullptr) CHECK (p != nullptr && lv2::isOwn (*p));
@@ -633,10 +699,10 @@ TEST ("own LV2 (0199, layer 4): opened by default with Kalibre's own hosting, KA
     PluginApart::rule() = [&] (const PluginRef& r) { return r.identifier == ref.identifier; };
     PluginApart::deadlineMicros = 30'000'000;
     {
-        PluginManager pm;
+        const auto pm = withLv2Path (folder, [] { return std::make_unique<PluginManager>(); });   // as above
         lv2::choose (true);
         juce::String error;
-        auto apart = withLv2Path (folder, [&] { return pm.create (ref, rate, block, error); });
+        auto apart = withLv2Path (folder, [&] { return pm->create (ref, rate, block, error); });
         lv2::choose ({});
         auto* b = dynamic_cast<PluginApart*> (apart.get());
         CHECK (b != nullptr);
@@ -930,8 +996,12 @@ struct Shown : juce::Component
                 reinterpret_cast<void (*) (void*, SEL, long)> (objc_msgSend) (window, sel_registerName ("setAnimationBehavior:"), 2);
        #endif
         setVisible (true);
-        addAndMakeVisible (shown);
+        // Put where it goes before it's in the window: JUCE's LV2 window on Linux (its
+        // XEmbedComponent) is placed as it goes into a window, and follows only its own
+        // moves, not its editor's (until the plug-in's window moves or resizes), so one moved
+        // after could be left 20 up and left of it: about what Build 882's Linux pictures differed by.
         shown.setTopLeftPosition (20, 20);
+        addAndMakeVisible (shown);
     }
     void paint (juce::Graphics& g) override { g.fillAll (juce::Colours::darkslategrey); }
 };
@@ -944,6 +1014,87 @@ int differingPixels (const juce::Image& a, const juce::Image& b)
         for (int x = 0; x < a.getWidth(); ++x)
             if (a.getPixelAt (x, y) != b.getPixelAt (x, y)) ++n;
     return n;
+}
+
+// Where two windows go side by side, as far apart as the screen lets them, each plug-in's
+// window on it (in a Shown, 20 in from its top left): CI's Mac's screen is 1024 by 768,
+// and the second at 880 across had most of its plug-in's window off it.
+std::pair<juce::Point<int>, juce::Point<int>> sideBySide (int width, int height)
+{
+    auto area = juce::Rectangle<int> (0, 0, 1600, 1000);
+    if (const auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()) area = d->userArea;
+    const int y = std::max (area.getY(), std::min (120, area.getBottom() - height - 60));
+    const int xa = std::max (area.getX(), std::min (100, area.getRight() - 2 * width - 100));
+    const int xb = std::max (xa + width + 40, std::min (xa + 780, area.getRight() - width - 60));
+    return { { xa, y }, { xb, y } };
+}
+
+// What a picture is: blank or not, its commonest colour and how much of it that is.
+std::string describedPicture (const juce::Image& p)
+{
+    if (! p.isValid()) return "none";
+    std::map<juce::uint32, int> counts;
+    for (int y = 0; y < p.getHeight(); ++y)
+        for (int x = 0; x < p.getWidth(); ++x) ++counts[p.getPixelAt (x, y).getARGB()];
+    const auto most = std::max_element (counts.begin(), counts.end(), [] (const auto& l, const auto& r) { return l.second < r.second; });
+    char text[160];
+    std::snprintf (text, sizeof text, "%s%d colours, most %08x (%d%%)", pictures::looksBlank (p) ? "blank, " : "", (int) counts.size(),
+                   (unsigned) most->first, most->second * 100 / std::max (1, p.getWidth() * p.getHeight()));
+    return text;
+}
+
+// Where two pictures of one size differ, said so a CI log tells what went wrong: the box
+// the differing pixels are in, each picture described, a few pixels of each, and the shift
+// of the second (up to 24 each way) that matches the first best.
+void sayWhereTheyDiffer (const juce::Image& a, const juce::Image& b)
+{
+    std::printf ("    JUCE's: %s\n    Kalibre's: %s\n", describedPicture (a).c_str(), describedPicture (b).c_str());
+    if (! a.isValid() || ! b.isValid() || a.getBounds() != b.getBounds()) return;
+    juce::Rectangle<int> box;
+    bool any = false;
+    for (int y = 0; y < a.getHeight(); ++y)
+        for (int x = 0; x < a.getWidth(); ++x)
+            if (a.getPixelAt (x, y) != b.getPixelAt (x, y))
+            {
+                const juce::Rectangle<int> one (x, y, 1, 1);
+                box = any ? box.getUnion (one) : one;
+                any = true;
+            }
+    if (! any) return;
+    std::printf ("    they differ from %d,%d to %d,%d\n", box.getX(), box.getY(), box.getRight() - 1, box.getBottom() - 1);
+    const int w = a.getWidth(), h = a.getHeight();
+    for (const auto& [x, y] : std::vector<std::pair<int, int>> { { 1, 1 }, { w / 2, 20 }, { w / 2, h / 2 }, { 10, h / 2 }, { w - 2, h - 2 },
+                                                                  { box.getX(), box.getY() }, { box.getCentreX(), box.getCentreY() } })
+        std::printf ("    at %d,%d: %08x and %08x\n", x, y, (unsigned) a.getPixelAt (x, y).getARGB(), (unsigned) b.getPixelAt (x, y).getARGB());
+    const juce::Image::BitmapData pa (a, juce::Image::BitmapData::readOnly), pb (b, juce::Image::BitmapData::readOnly);
+    int bestX = 0, bestY = 0, bestDiffer = 1 << 30, sampled = 0;
+    for (int dy = -24; dy <= 24; ++dy)
+        for (int dx = -24; dx <= 24; ++dx)
+        {
+            int n = 0;
+            sampled = 0;
+            for (int y = 24; y < h - 24; y += 3)
+                for (int x = 24; x < w - 24; x += 3, ++sampled)
+                    if (pa.getPixelColour (x, y) != pb.getPixelColour (x + dx, y + dy)) ++n;
+            if (n < bestDiffer) { bestDiffer = n; bestX = dx; bestY = dy; }
+        }
+    std::printf ("    Kalibre's is nearest JUCE's moved %d,%d: %d of %d pixels looked at differ then\n", bestX, bestY, bestDiffer, sampled);
+}
+
+// KALIBRE_OWN_PICTURES=<folder> keeps the pictures compared, as the own-hosting tests keep
+// theirs (CI keeps Linux's and the Mac's).
+void keepPictures (const juce::Image& juceOne, const juce::Image& ownOne, const juce::String& what)
+{
+    const auto folder = juce::SystemStats::getEnvironmentVariable ("KALIBRE_OWN_PICTURES", {});
+    if (folder.isEmpty()) return;
+    juce::File (folder).createDirectory();
+    for (auto [img, name] : { std::pair (juceOne, "juce"), std::pair (ownOne, "own") })
+        if (img.isValid())
+        {
+            const auto file = juce::File (folder).getChildFile ("LV2 " + juce::String (name) + what + ".png");
+            file.deleteFile();
+            if (auto out = file.createOutputStream()) juce::PNGImageFormat().writeImageToStream (img, *out);
+        }
 }
 
 // A patch:Set of one of the plug-in's properties, as a window writes it (an atom, in the
@@ -1029,7 +1180,8 @@ TEST ("own LV2 (0199, layer 4): its window is chosen, made and opened as JUCE's 
 
     // Shown: its scale given soon, as JUCE's gives it; drawn the same.
     {
-        Shown wa (100, 120, *a), wb (100 + 780, 120, *b);
+        const auto [at, bt] = sideBySide (a->getWidth() + 40, a->getHeight() + 40);
+        Shown wa (at.getX(), at.getY(), *a), wb (bt.getX(), bt.getY(), *b);
         CHECK (waitFor ([&] { return ! spy::of (spy::juceHost, spy::Event::scaled).empty() && ! spy::of (spy::ownHost, spy::Event::scaled).empty(); }));
         const auto sa = spy::of (spy::juceHost, spy::Event::scaled), sb = spy::of (spy::ownHost, spy::Event::scaled);
         std::printf ("  scale given: %d and %d times, %g and %g\n", (int) sa.size(), (int) sb.size(), sa.empty() ? -1.0 : (double) sa.back().scale,
@@ -1043,7 +1195,24 @@ TEST ("own LV2 (0199, layer 4): its window is chosen, made and opened as JUCE's 
         // reads the screen slowly: up to 10 s given; the last pictures decide).
         waitFor ([&] { auto [x, y] = picturesOf(); return x.isValid() && ! pictures::looksBlank (x) && differingPixels (x, y) == 0; }, 10000);
         auto [x, y] = picturesOf();
-        std::printf ("  pictures: %dx%d and %dx%d, %d pixels differ\n", x.getWidth(), x.getHeight(), y.getWidth(), y.getHeight(), differingPixels (x, y));
+        keepPictures (x, y, {});
+        const auto* screen = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+        std::printf ("  pictures: %dx%d and %dx%d, %d pixels differ; JUCE's at %d,%d on the screen, Kalibre's at %d,%d; the screen %s, scale %g\n",
+                     x.getWidth(), x.getHeight(), y.getWidth(), y.getHeight(), differingPixels (x, y), a->getScreenX(), a->getScreenY(), b->getScreenX(),
+                     b->getScreenY(), screen != nullptr ? screen->userArea.toString().toRawUTF8() : "unknown", screen != nullptr ? screen->scale : 0.0);
+        if (differingPixels (x, y) != 0) sayWhereTheyDiffer (x, y);
+       #if JUCE_LINUX
+        // Where each plug-in's own window is on the screen, and where its editor is.
+        for (const auto& [m, e] : { std::pair (ma, a.get()), std::pair (mb, b.get()) })
+        {
+            int px = 0, py = 0, pw = 0, ph = 0;
+            bool seen = false;
+            lv2::native::windowOnScreen ((unsigned long) (uintptr_t) m->widget, px, py, pw, ph, seen);
+            const double s = e->getPeer() != nullptr ? e->getPeer()->getPlatformScaleFactor() : 1.0;
+            std::printf ("    %s plug-in's window at %d,%d, %dx%d%s; its editor at %d,%d\n", spy::hostNames[m->host], px, py, pw, ph, seen ? "" : " (not seen)",
+                         (int) std::lround (e->getScreenX() * s), (int) std::lround (e->getScreenY() * s));
+        }
+       #endif
         if (x.isValid())   // the screen could be read
         {
             CHECK_EQ (differingPixels (x, y), 0);

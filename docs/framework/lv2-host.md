@@ -42,6 +42,10 @@ As JUCE's, step for step:
   one), an instrument when it or a kind it's a kind of is a generator, its
   URI as its identifier, and the identifier's hash (JUCE's) as its number.
 - **Still there:** its URI still known to lilv's world. Always rescanned.
+- **One world to a plug-in manager**, as JUCE's format has its own: made
+  with it (reading `LV2_PATH` then), kept by the plug-ins it opens (each
+  holds it, freed last); the scan helper and a plug-in helper each make
+  their own. A bundle another manager loaded isn't in its list.
 
 Opened and played (`lv2::create`), as JUCE's `LV2AudioPluginInstance`:
 
@@ -163,6 +167,7 @@ Mac builds JUCE's LV2 hosting too, for the tests, but doesn't list it:
 | By default, the switch, apart | "…opened by default with Kalibre's own hosting…apart" | passes | passes |
 | The song's position into the plug-in | read against JUCE's, field for field (the test plug-in's JUCE wrapper never passes it on, so no test can) | passes | as JUCE's, untested |
 | Program numbers | not comparable: JUCE's change between openings | varies | URI order |
+| A world to each plug-in manager | "…each plug-in manager has its own LV2 world, as JUCE's…" (failed with one for the whole program: 0 found by JUCE's, 1 by Kalibre's) | passes | passes |
 | Its window chosen, made, given the same | "…its window is chosen, made and opened…" (the same 11 features in order; pictures 0 pixels apart; failed with two features swapped, with the view a point off) | passes | passes |
 | Resized both ways | "…its window resized by Kalibre, and resizing itself…" (failed never telling it its size) | passes | passes |
 | A knob turned in its window | "…a knob turned in its window reaches Kalibre's parameter, with its gesture…" (failed without the gesture) | passes | passes |

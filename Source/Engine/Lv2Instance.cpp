@@ -135,7 +135,7 @@ struct FreeNodes { void operator() (LilvNodes* n) const noexcept { lilv_nodes_fr
 using Nodes = std::unique_ptr<LilvNodes, FreeNodes>;
 struct FreeState { void operator() (LilvState* s) const noexcept { lilv_state_free (s); } };
 
-Node uri (const char* u) { return Node (lilv_new_uri (world::get(), u)); }
+Node uri (LilvWorld* w, const char* u) { return Node (lilv_new_uri (w, u)); }
 
 template <typename Fn>
 void forEach (const LilvNodes* nodes, Fn&& fn)
@@ -940,23 +940,23 @@ private:
     bool time = false;
 };
 
-Direction directionOf (const LilvPlugin* plugin, const LilvPort* port)
+Direction directionOf (LilvWorld* w, const LilvPlugin* plugin, const LilvPort* port)
 {
-    if (lilv_port_is_a (plugin, port, uri (LV2_CORE__InputPort).get())) return Direction::input;
-    if (lilv_port_is_a (plugin, port, uri (LV2_CORE__OutputPort).get())) return Direction::output;
+    if (lilv_port_is_a (plugin, port, uri (w, LV2_CORE__InputPort).get())) return Direction::input;
+    if (lilv_port_is_a (plugin, port, uri (w, LV2_CORE__OutputPort).get())) return Direction::output;
     return Direction::unknown;
 }
 
-Kind kindOf (const LilvPlugin* plugin, const LilvPort* port)
+Kind kindOf (LilvWorld* w, const LilvPlugin* plugin, const LilvPort* port)
 {
-    if (lilv_port_is_a (plugin, port, uri (LV2_CORE__ControlPort).get())) return Kind::control;
-    if (lilv_port_is_a (plugin, port, uri (LV2_CORE__AudioPort).get())) return Kind::audio;
-    if (lilv_port_is_a (plugin, port, uri (LV2_CORE__CVPort).get())) return Kind::cv;
-    if (lilv_port_is_a (plugin, port, uri (LV2_ATOM__AtomPort).get())) return Kind::atom;
+    if (lilv_port_is_a (plugin, port, uri (w, LV2_CORE__ControlPort).get())) return Kind::control;
+    if (lilv_port_is_a (plugin, port, uri (w, LV2_CORE__AudioPort).get())) return Kind::audio;
+    if (lilv_port_is_a (plugin, port, uri (w, LV2_CORE__CVPort).get())) return Kind::cv;
+    if (lilv_port_is_a (plugin, port, uri (w, LV2_ATOM__AtomPort).get())) return Kind::atom;
     return Kind::unknown;
 }
 
-ParameterInfo infoForPort (const LilvPlugin* plugin, const LilvPort* port)
+ParameterInfo infoForPort (LilvWorld* w, const LilvPlugin* plugin, const LilvPort* port)
 {
     ParameterInfo info;
     LilvNode* def = nullptr;
@@ -979,9 +979,9 @@ ParameterInfo infoForPort (const LilvPlugin* plugin, const LilvPort* port)
     info.defaultValue = floatOf (def, 0.0f);
     info.min = floatOf (min, 0.0f);
     info.max = floatOf (max, 1.0f);
-    info.isToggle = lilv_port_has_property (plugin, port, uri (LV2_CORE__toggled).get());
-    info.isInteger = lilv_port_has_property (plugin, port, uri (LV2_CORE__integer).get());
-    info.isEnum = lilv_port_has_property (plugin, port, uri (LV2_CORE__enumeration).get());
+    info.isToggle = lilv_port_has_property (plugin, port, uri (w, LV2_CORE__toggled).get());
+    info.isInteger = lilv_port_has_property (plugin, port, uri (w, LV2_CORE__integer).get());
+    info.isEnum = lilv_port_has_property (plugin, port, uri (w, LV2_CORE__enumeration).get());
     return info;
 }
 
@@ -995,20 +995,20 @@ struct Ports
     std::vector<AudioPort> audioPorts;
     std::vector<AtomPort> atomPorts;
 
-    static std::optional<Ports> getPorts (const LilvPlugin* plugin, SymbolMap& symap)
+    static std::optional<Ports> getPorts (LilvWorld* w, const LilvPlugin* plugin, SymbolMap& symap)
     {
         Ports value;
         bool successful = true;
-        const auto timeNode = uri (LV2_TIME__Position);
+        const auto timeNode = uri (w, LV2_TIME__Position);
         for (uint32_t i = 0, n = lilv_plugin_get_num_ports (plugin); i != n; ++i)
         {
             const auto* port = lilv_plugin_get_port_by_index (plugin, i);
             LilvNode* name = lilv_port_get_name (plugin, port);
-            const PortHeader header { String (stringOf (name)), stringOf (lilv_port_get_symbol (plugin, port)), i, directionOf (plugin, port) };
+            const PortHeader header { String (stringOf (name)), stringOf (lilv_port_get_symbol (plugin, port)), i, directionOf (w, plugin, port) };
             lilv_node_free (name);
-            switch (kindOf (plugin, port))
+            switch (kindOf (w, plugin, port))
             {
-                case Kind::control: value.controlPorts.emplace_back (header, infoForPort (plugin, port)); break;
+                case Kind::control: value.controlPorts.emplace_back (header, infoForPort (w, plugin, port)); break;
                 case Kind::cv: value.cvPorts.push_back ({ header }); break;
                 case Kind::audio: value.audioPorts.push_back ({ header }); break;
                 case Kind::atom:
@@ -1017,7 +1017,7 @@ struct Ports
                 case Kind::unknown: successful = false; break;
             }
         }
-        const auto minimumSize = uri (LV2_RESIZE_PORT__minimumSize);
+        const auto minimumSize = uri (w, LV2_RESIZE_PORT__minimumSize);
         for (auto& atomPort : value.atomPorts)
         {
             const Node minSize (lilv_port_get (plugin, lilv_plugin_get_port_by_index (plugin, atomPort.header.index), minimumSize.get()));
@@ -1034,13 +1034,13 @@ struct Ports
 class InstanceWithSupports final : private FeaturesDataListener, private HandleHolder
 {
 public:
-    InstanceWithSupports (const LilvPlugin* plugin, std::unique_ptr<SymbolMap>&& symapIn, Ports portsIn, int32_t initialBufferSize, double sampleRate)
+    InstanceWithSupports (LilvWorld* w, const LilvPlugin* plugin, std::unique_ptr<SymbolMap>&& symapIn, Ports portsIn, int32_t initialBufferSize, double sampleRate)
         : symap (std::move (symapIn)), ports (std::move (portsIn)),
           features (*this, *this, initialBufferSize, Ports::sequenceSize, &urids),
           instance (lilv_plugin_instantiate (plugin, sampleRate, features.getFeatureArray()))
     {
         // Its worker, if it says it has one (a copy of what it gives, as JUCE's).
-        if (instance != nullptr && lilv_plugin_has_extension_data (plugin, uri (LV2_WORKER__interface).get()))
+        if (instance != nullptr && lilv_plugin_has_extension_data (plugin, uri (w, LV2_WORKER__interface).get()))
             if (const auto* w = static_cast<const LV2_Worker_Interface*> (lilv_instance_get_extension_data (instance, LV2_WORKER__interface)))
             {
                 workerInterface = *w;
@@ -1157,9 +1157,9 @@ public:
         if (state != nullptr) SaveRestoreHandle { instance, portMap }.restore (state.get());
     }
 
-    std::string toString (LV2_URID_Map* map, LV2_URID_Unmap* unmap, const char* u) const
+    std::string toString (LilvWorld* w, LV2_URID_Map* map, LV2_URID_Unmap* unmap, const char* u) const
     {
-        char* text = lilv_state_to_string (world::get(), map, unmap, state.get(), u, nullptr);
+        char* text = lilv_state_to_string (w, map, unmap, state.get(), u, nullptr);
         std::string out = text != nullptr ? text : "";
         lilv_free (text);
         return out;
@@ -1437,13 +1437,13 @@ struct ParameterData
 class IntermediateParameterTree
 {
 public:
-    IntermediateParameterTree()
+    explicit IntermediateParameterTree (LilvWorld* worldIn) : w (worldIn)
     {
-        const auto symbolNode = uri (LV2_CORE__symbol), nameNode = uri (LV2_CORE__name);
-        for (const auto& group : getGroups())
+        const auto symbolNode = uri (w, LV2_CORE__symbol), nameNode = uri (w, LV2_CORE__name);
+        for (const auto& group : getGroups (w))
         {
-            const Node symbol (lilv_world_get (world::get(), group.get(), symbolNode.get(), nullptr));
-            const Node name (lilv_world_get (world::get(), group.get(), nameNode.get(), nullptr));
+            const Node symbol (lilv_world_get (w, group.get(), symbolNode.get(), nullptr));
+            const Node name (lilv_world_get (w, group.get(), nameNode.get(), nullptr));
             auto g = std::make_unique<kf::plugins::ParameterGroup>();
             g->id = stringOf (symbol.get());
             g->name = stringOf (name.get());
@@ -1461,14 +1461,15 @@ public:
 
     static kf::plugins::ParameterGroup getTree (IntermediateParameterTree tree)
     {
+        auto* w = tree.w;
         std::map<std::string, kf::plugins::ParameterGroup*> nonowning;
         for (const auto& pair : tree.owning) nonowning.emplace (pair.first, pair.second.get());
-        const auto subgroupNode = uri (LV2_PORT_GROUPS__subGroupOf);
-        for (const auto& group : getGroups())
+        const auto subgroupNode = uri (w, LV2_PORT_GROUPS__subGroupOf);
+        for (const auto& group : getGroups (w))
         {
             const auto inner = tree.owning.find (uriOf (group.get()));
             if (inner == tree.owning.end() || inner->second == nullptr) continue;
-            const Node outerNode (lilv_world_get (world::get(), group.get(), subgroupNode.get(), nullptr));
+            const Node outerNode (lilv_world_get (w, group.get(), subgroupNode.get(), nullptr));
             const auto outer = nonowning.find (uriOf (outerNode.get()));
             if (outer != nonowning.end() && containsParameters (outer->second)) addChild (*outer->second, std::move (inner->second));
         }
@@ -1478,13 +1479,13 @@ public:
     }
 
 private:
-    static std::vector<Node> getGroups()
+    static std::vector<Node> getGroups (LilvWorld* w)
     {
         std::vector<Node> names;
-        const auto type = uri (LILV_NS_RDF "type");
+        const auto type = uri (w, LILV_NS_RDF "type");
         for (const auto* u : { LV2_PORT_GROUPS__Group, LV2_PORT_GROUPS__InputGroup, LV2_PORT_GROUPS__OutputGroup })
         {
-            const Nodes found (lilv_world_find_nodes (world::get(), nullptr, type.get(), uri (u).get()));
+            const Nodes found (lilv_world_find_nodes (w, nullptr, type.get(), uri (w, u).get()));
             forEach (found.get(), [&] (const LilvNode* g) { names.emplace_back (lilv_node_duplicate (g)); });
         }
         return names;
@@ -1506,6 +1507,7 @@ private:
         return false;
     }
 
+    LilvWorld* w = nullptr;
     kf::plugins::ParameterGroup topLevel;
     std::map<std::string, std::unique_ptr<kf::plugins::ParameterGroup>> owning;
 };
@@ -1543,11 +1545,11 @@ private:
 class ParameterValueCache
 {
 public:
-    ParameterValueCache (kf::plugins::Plugin& processor, LV2_URID_Map mapFeature, const std::vector<ParameterData>& data, ControlPort* enabledPort)
+    ParameterValueCache (LilvWorld* w, kf::plugins::Plugin& processor, LV2_URID_Map mapFeature, const std::vector<ParameterData>& data, ControlPort* enabledPort)
         : uiForge (mapFeature), cache (data.size())
     {
         std::map<kf::audio::Parameter*, ParameterWriter> writerForParameter;
-        IntermediateParameterTree tree;
+        IntermediateParameterTree tree (w);
         const auto* enabledPortIndex = enabledPort != nullptr ? &enabledPort->header.index : nullptr;
         for (const auto& item : data)
         {
@@ -1639,27 +1641,26 @@ struct SupportedParameter
     LV2_URID type = 0;
 };
 
-SupportedParameter infoForPatchParameter (const UsefulUrids& urids, const LilvNode* property)
+SupportedParameter infoForPatchParameter (LilvWorld* w, const UsefulUrids& urids, const LilvNode* property)
 {
-    auto* w = world::get();
-    const Node type (lilv_world_get (w, property, uri (LILV_NS_RDFS "range").get(), nullptr));
+        const Node type (lilv_world_get (w, property, uri (w, LILV_NS_RDFS "range").get(), nullptr));
     if (type == nullptr) return {};
     const auto typeUrid = urids.symap.map (lilv_node_as_uri (type.get()));
     const LV2_URID types[] { urids.mLV2_ATOM__Int, urids.mLV2_ATOM__Long, urids.mLV2_ATOM__Float, urids.mLV2_ATOM__Double, urids.mLV2_ATOM__Bool };
     if (std::find (std::begin (types), std::end (types), typeUrid) == std::end (types)) return {};
     const auto getValue = [&] (const char* u, float fallback)
     {
-        const Node n (lilv_world_get (w, property, uri (u).get(), nullptr));
+        const Node n (lilv_world_get (w, property, uri (w, u).get(), nullptr));
         return floatOf (n.get(), fallback);
     };
-    const auto hasPortProperty = [&] (const char* u) { return lilv_world_ask (w, property, uri (LV2_CORE__portProperty).get(), uri (u).get()); };
+    const auto hasPortProperty = [&] (const char* u) { return lilv_world_ask (w, property, uri (w, LV2_CORE__portProperty).get(), uri (w, u).get()); };
 
     SupportedParameter result;
-    const Nodes points (lilv_world_find_nodes (w, property, uri (LV2_CORE__scalePoint).get(), nullptr));
+    const Nodes points (lilv_world_find_nodes (w, property, uri (w, LV2_CORE__scalePoint).get(), nullptr));
     forEach (points.get(), [&] (const LilvNode* point)
     {
-        const Node label (lilv_world_get (w, point, uri (LILV_NS_RDFS "label").get(), nullptr));
-        const Node value (lilv_world_get (w, point, uri (LILV_NS_RDF "value").get(), nullptr));
+        const Node label (lilv_world_get (w, point, uri (w, LILV_NS_RDFS "label").get(), nullptr));
+        const Node value (lilv_world_get (w, point, uri (w, LILV_NS_RDF "value").get(), nullptr));
         if (label != nullptr && value != nullptr)   // a scale point must have both (JUCE's words)
             ParameterInfo::insert (result.info.scalePoints, { String (stringOf (label.get())), lilv_node_as_float (value.get()) });
     });
@@ -1677,11 +1678,11 @@ SupportedParameter infoForPatchParameter (const UsefulUrids& urids, const LilvNo
     return result;
 }
 
-std::vector<ParameterData> getPortBasedParameters (const LilvPlugin* plugin, std::initializer_list<const ControlPort*> hidden,
+std::vector<ParameterData> getPortBasedParameters (LilvWorld* w, const LilvPlugin* plugin, std::initializer_list<const ControlPort*> hidden,
                                                    std::vector<ControlPort>& controlPorts)
 {
     std::vector<ParameterData> result;
-    const auto groupNode = uri (LV2_PORT_GROUPS__group);
+    const auto groupNode = uri (w, LV2_PORT_GROUPS__group);
     for (auto& port : controlPorts)
     {
         if (port.header.direction != Direction::input) continue;
@@ -1695,20 +1696,19 @@ std::vector<ParameterData> getPortBasedParameters (const LilvPlugin* plugin, std
 }
 
 // Its patch:writable properties, in order of their URIs: lilv gives them in no order of its own (JUCE's words).
-std::vector<ParameterData> getPatchBasedParameters (const LilvPlugin* plugin, const UsefulUrids& urids, uint32_t controlPortIndex)
+std::vector<ParameterData> getPatchBasedParameters (LilvWorld* w, const LilvPlugin* plugin, const UsefulUrids& urids, uint32_t controlPortIndex)
 {
-    auto* w = world::get();
-    const Nodes writable (lilv_world_find_nodes (w, lilv_plugin_get_uri (plugin), uri (LV2_PATCH__writable).get(), nullptr));
+        const Nodes writable (lilv_world_find_nodes (w, lilv_plugin_get_uri (plugin), uri (w, LV2_PATCH__writable).get(), nullptr));
     struct DataAndUri { ParameterData data; std::string uri; };
     std::vector<DataAndUri> withUris;
-    const auto groupNode = uri (LV2_PORT_GROUPS__group);
+    const auto groupNode = uri (w, LV2_PORT_GROUPS__group);
     forEach (writable.get(), [&] (const LilvNode* ctrl)
     {
-        const Node label (lilv_world_get (w, ctrl, uri (LILV_NS_RDFS "label").get(), nullptr));
+        const Node label (lilv_world_get (w, ctrl, uri (w, LILV_NS_RDFS "label").get(), nullptr));
         const auto labelString = label != nullptr ? String (stringOf (label.get())) : String();
         const auto u = uriOf (ctrl);
-        const auto property = uri (u.c_str());
-        const auto info = infoForPatchParameter (urids, property.get());
+        const auto property = uri (w, u.c_str());
+        const auto info = infoForPatchParameter (w, urids, property.get());
         if (! info.supported) return;
         ParameterWriter writer;
         writer.write = info.type == urids.mLV2_ATOM__Int ? writeIntToForge
@@ -1767,7 +1767,7 @@ struct ParsedBuses
     std::vector<ParsedGroup> inputs, outputs;
 };
 
-int designationOf (const LilvPlugin* plugin, const LilvPort* port, std::size_t indexInGroup)
+int designationOf (LilvWorld* w, const LilvPlugin* plugin, const LilvPort* port, std::size_t indexInGroup)
 {
     static const std::map<std::string, int> designations {
         { LV2_PORT_GROUPS__center, 3 }, { LV2_PORT_GROUPS__centerLeft, 7 }, { LV2_PORT_GROUPS__centerRight, 8 },
@@ -1775,7 +1775,7 @@ int designationOf (const LilvPlugin* plugin, const LilvPort* port, std::size_t i
         { LV2_PORT_GROUPS__rearLeft, 20 }, { LV2_PORT_GROUPS__rearRight, 21 }, { LV2_PORT_GROUPS__right, 2 },
         { LV2_PORT_GROUPS__sideLeft, 10 }, { LV2_PORT_GROUPS__sideRight, 11 } };
     const auto fallback = discreteChannel0 + (int) indexInGroup;
-    const Node node (lilv_port_get (plugin, port, uri (LV2_CORE__designation).get()));
+    const Node node (lilv_port_get (plugin, port, uri (w, LV2_CORE__designation).get()));
     if (node == nullptr) return fallback;
     const auto it = designations.find (uriOf (node.get()));
     return it != designations.end() ? it->second : fallback;
@@ -1821,27 +1821,27 @@ std::vector<ParsedGroup> stableBusOrder (const std::string& mainGroup, const std
     return result;
 }
 
-ParsedBuses parsedBuses (const LilvPlugin* plugin)
+ParsedBuses parsedBuses (LilvWorld* w, const LilvPlugin* plugin)
 {
-    const auto groupProperty = uri (LV2_PORT_GROUPS__group);
-    const auto optional = uri (LV2_CORE__connectionOptional);
+    const auto groupProperty = uri (w, LV2_PORT_GROUPS__group);
+    const auto optional = uri (w, LV2_CORE__connectionOptional);
     std::map<std::string, std::set<SinglePortInfo>> inputGroups, outputGroups;
     std::set<SinglePortInfo> ungroupedInputs, ungroupedOutputs;
     for (uint32_t i = 0, n = lilv_plugin_get_num_ports (plugin); i < n; ++i)
     {
         const auto* port = lilv_plugin_get_port_by_index (plugin, i);
-        if (kindOf (plugin, port) != Kind::audio) continue;
+        if (kindOf (w, plugin, port) != Kind::audio) continue;
         const Node groupNode (lilv_port_get (plugin, port, groupProperty.get()));
         const auto group = uriOf (groupNode.get());
-        const bool input = directionOf (plugin, port) == Direction::input;
+        const bool input = directionOf (w, plugin, port) == Direction::input;
         auto& set = group.empty() ? (input ? ungroupedInputs : ungroupedOutputs) : (input ? inputGroups : outputGroups)[group];
-        set.insert ({ lilv_port_get_index (plugin, port), designationOf (plugin, port, set.size()), lilv_port_has_property (plugin, port, optional.get()) });
+        set.insert ({ lilv_port_get_index (plugin, port), designationOf (w, plugin, port, set.size()), lilv_port_has_property (plugin, port, optional.get()) });
     }
     for (auto* groups : { &inputGroups, &outputGroups })
         for (auto& pair : *groups) pair.second = redesignated (std::move (pair.second));
     const auto mainGroup = [&] (const char* property)
     {
-        const Nodes values (lilv_plugin_get_value (plugin, uri (property).get()));
+        const Nodes values (lilv_plugin_get_value (plugin, uri (w, property).get()));
         std::string first;
         bool found = false;
         forEach (values.get(), [&] (const LilvNode* v) { if (! found) { first = uriOf (v); found = true; } });
@@ -1851,10 +1851,10 @@ ParsedBuses parsedBuses (const LilvPlugin* plugin)
              stableBusOrder (mainGroup (LV2_PORT_GROUPS__mainOutput), outputGroups, ungroupedOutputs) };
 }
 
-String nameForUri (const std::string& u)
+String nameForUri (LilvWorld* w, const std::string& u)
 {
     if (u.empty()) return {};
-    const Node node (lilv_world_get (world::get(), uri (u.c_str()).get(), uri (LV2_CORE__name).get(), nullptr));
+    const Node node (lilv_world_get (w, uri (w, u.c_str()).get(), uri (w, LV2_CORE__name).get(), nullptr));
     return node != nullptr ? String (stringOf (node.get())) : String();
 }
 
@@ -1863,10 +1863,10 @@ String nameForUri (const std::string& u)
 // order of where in memory lilv happened to put each (a set kept by address): not the same
 // from one run to the next. Here in order of their URIs, the order lilv finds them in, and
 // the one JUCE's gives whenever memory comes out in order (as in a program just started).
-std::vector<std::string> presetUrisFor (const LilvPlugin* plugin)
+std::vector<std::string> presetUrisFor (LilvWorld* w, const LilvPlugin* plugin)
 {
     std::vector<std::string> out;
-    const Nodes presets (lilv_plugin_get_related (plugin, uri (LV2_PRESETS__Preset).get()));
+    const Nodes presets (lilv_plugin_get_related (plugin, uri (w, LV2_PRESETS__Preset).get()));
     forEach (presets.get(), [&] (const LilvNode* p) { out.push_back (stringOf (p)); });
     std::sort (out.begin(), out.end());
     return out;
@@ -1895,7 +1895,8 @@ class UiDescriptor
 {
 public:
     UiDescriptor() = default;
-    UiDescriptor (const std::string& libraryPath, const std::string& uiUri) : library (std::make_shared<UiLibrary> (libraryPath))
+    UiDescriptor (LilvWorld* worldIn, const std::string& libraryPath, const std::string& uiUri)
+        : w (worldIn), library (std::make_shared<UiLibrary> (libraryPath))
     {
         using GetDescriptor = const LV2UI_Descriptor* (*) (uint32_t);
         const auto get = library->handle != nullptr ? reinterpret_cast<GetDescriptor> (dlsym (library->handle, "lv2ui_descriptor")) : nullptr;
@@ -1919,7 +1920,7 @@ public:
     bool hasExtensionData (const char* uid) const
     {
         if (descriptor == nullptr) return false;
-        return lilv_world_ask (world::get(), uri (descriptor->URI).get(), uri (LV2_CORE__extensionData).get(), uri (uid).get());
+        return lilv_world_ask (w, uri (w, descriptor->URI).get(), uri (w, LV2_CORE__extensionData).get(), uri (w, uid).get());
     }
     // A copy of what it gives, if its description says it has it. (JUCE's copied from
     // whatever it gave, null too: none, here.)
@@ -1938,6 +1939,7 @@ public:
     }
 
 private:
+    LilvWorld* w = nullptr;   // the plug-in's, which its holder keeps
     std::shared_ptr<UiLibrary> library;
     const LV2UI_Descriptor* descriptor = nullptr;
 };
@@ -1979,7 +1981,7 @@ struct UiChoice
     std::string bundleUri;
 };
 
-UiChoice chooseUi (const LilvPlugin* plugin)
+UiChoice chooseUi (LilvWorld* w, const LilvPlugin* plugin)
 {
    #if defined (__APPLE__)
     const char* nativeKind = LV2_UI__CocoaUI;
@@ -2003,7 +2005,7 @@ UiChoice chooseUi (const LilvPlugin* plugin)
         bool operator< (const UiWithSuitability& other) const noexcept { return suitability < other.suitability; }
         static unsigned uiIsSupported (const char* hostUri, const char* pluginUri) { return std::strcmp (hostUri, pluginUri) == 0 ? 1 : 0; }
     };
-    const auto native = uri (nativeKind);
+    const auto native = uri (w, nativeKind);
     std::vector<UiWithSuitability> withSuitability;
     for (const auto* ui : all)
     {
@@ -2015,9 +2017,9 @@ UiChoice chooseUi (const LilvPlugin* plugin)
     const auto* best = withSuitability.back().ui;
 
     const auto* uiUri = lilv_ui_get_uri (best);
-    lilv_world_load_resource (world::get(), uiUri);
+    lilv_world_load_resource (w, uiUri);
     const auto available = uiFeatureUris();
-    const Nodes required (lilv_world_find_nodes (world::get(), uiUri, uri (LV2_CORE__requiredFeature).get(), nullptr));
+    const Nodes required (lilv_world_find_nodes (w, uiUri, uri (w, LV2_CORE__requiredFeature).get(), nullptr));
     bool missing = false;
     forEach (required.get(), [&] (const LilvNode* n)
     {
@@ -2034,7 +2036,7 @@ UiChoice chooseUi (const LilvPlugin* plugin)
             libraryPath = path;
             lilv_free (path);
         }
-    choice.descriptor = UiDescriptor (libraryPath, uriOf (uiUri));
+    choice.descriptor = UiDescriptor (w, libraryPath, uriOf (uiUri));
     return choice;
 }
 
@@ -2352,9 +2354,9 @@ class Lv2View;
 class Lv2Instance final : public kf::plugins::Plugin, private kf::Timer, private TouchListener
 {
 public:
-    Lv2Instance (const LilvPlugin* p, std::unique_ptr<InstanceWithSupports>&& in, kf::plugins::Description desc,
+    Lv2Instance (std::shared_ptr<World> worldIn, const LilvPlugin* p, std::unique_ptr<InstanceWithSupports>&& in, kf::plugins::Description desc,
                  std::vector<std::string> knownPresetUris, PluginState stateToApply, UiChoice ui)
-        : plugin (p), declaredBusLayout (parsedBuses (p)), description (std::move (desc)),
+        : world (std::move (worldIn)), w (world->get()), plugin (p), declaredBusLayout (parsedBuses (w, p)), description (std::move (desc)),
           presetUris (std::move (knownPresetUris)), instance (std::move (in)),
           uiDescriptor (std::move (ui.descriptor)), uiBundleUri (std::move (ui.bundleUri))
     {
@@ -2363,10 +2365,10 @@ public:
             atomPorts.resize (std::max ((std::size_t) port.header.index + 1, atomPorts.size()), nullptr);
             atomPorts[port.header.index] = &port;
         }
-        const auto inputPort = uri (LV2_CORE__InputPort);
+        const auto inputPort = uri (w, LV2_CORE__InputPort);
         auto designated = [&] (const char* designation) -> const LilvPort*
         {
-            return lilv_plugin_get_port_by_designation (plugin, inputPort.get(), uri (designation).get());
+            return lilv_plugin_get_port_by_designation (plugin, inputPort.get(), uri (w, designation).get());
         };
         if (const auto* port = designated (LV2_CORE__control))
             if (const auto index = lilv_port_get_index (plugin, port); index < atomPorts.size()) controlPort = atomPorts[index];
@@ -2375,13 +2377,13 @@ public:
         if (const auto* port = designated (LV2_CORE_PREFIX "enabled")) enabledPort = findControlPortWithIndex (lilv_port_get_index (plugin, port));
         patchSetHelper = std::make_unique<PatchSetHelper> (instance->symap->mapFeature(), lilv_node_as_uri (lilv_plugin_get_uri (plugin)));
         controlPortStructure.build (instance->ports.controlPorts);
-        auto data = getPortBasedParameters (plugin, { latencyPort, freeWheelingPort }, instance->ports.controlPorts);
-        auto patch = getPatchBasedParameters (plugin, instance->urids, controlPort != nullptr ? controlPort->header.index : 0);
+        auto data = getPortBasedParameters (w, plugin, { latencyPort, freeWheelingPort }, instance->ports.controlPorts);
+        auto patch = getPatchBasedParameters (w, plugin, instance->urids, controlPort != nullptr ? controlPort->header.index : 0);
         data.insert (data.end(), patch.begin(), patch.end());
-        parameterValues = std::make_unique<ParameterValueCache> (*this, instance->symap->mapFeature(), data, enabledPort);
+        parameterValues = std::make_unique<ParameterValueCache> (w, *this, instance->symap->mapFeature(), data, enabledPort);
         bypassParam = enabledPort != nullptr ? parameterValues->getParamByPortIndex (enabledPort->header.index) : nullptr;
         // Asked of its extension data, as JUCE's asks (a feature, so never there): restored under the lock.
-        hasThreadSafeRestore = lilv_plugin_has_extension_data (plugin, uri (LV2_STATE__threadSafeRestore).get());
+        hasThreadSafeRestore = lilv_plugin_has_extension_data (plugin, uri (w, LV2_STATE__threadSafeRestore).get());
         for (const auto& g : declaredBusLayout.inputs) seenIn.push_back (-1 - g.channels());
         for (const auto& g : declaredBusLayout.outputs) seenOut.push_back (-1 - g.channels());
         channelOfPort.assign ((std::size_t) lilv_plugin_get_num_ports (plugin), -1);
@@ -2400,14 +2402,14 @@ public:
     Layout layout() const override
     {
         Layout l;
-        auto fill = [] (const std::vector<ParsedGroup>& groups, int& main, String& name, bool& on, std::vector<Bus>& more)
+        auto fill = [this] (const std::vector<ParsedGroup>& groups, int& main, String& name, bool& on, std::vector<Bus>& more)
         {
             main = 0;
             for (std::size_t i = 0; i < groups.size(); ++i)
             {
                 const auto& g = groups[i];
-                if (i == 0) { main = g.channels(); name = nameForUri (g.uid); on = g.isRequired(); }
-                else more.push_back ({ nameForUri (g.uid), g.channels(), g.isRequired() });
+                if (i == 0) { main = g.channels(); name = nameForUri (w, g.uid); on = g.isRequired(); }
+                else more.push_back ({ nameForUri (w, g.uid), g.channels(), g.isRequired() });
             }
         };
         fill (declaredBusLayout.inputs, l.inputs, l.inputName, l.inputOnAtFirst, l.moreInputs);
@@ -2472,7 +2474,7 @@ public:
         auto mapFeature = instance->symap->mapFeature();
         auto unmapFeature = instance->symap->unmapFeature();
         const auto state = PluginState::SaveRestoreHandle (*instance, portStateManager).save (plugin, &mapFeature);
-        const auto text = state.toString (&mapFeature, &unmapFeature, stateUri.c_str());
+        const auto text = state.toString (w, &mapFeature, &unmapFeature, stateUri.c_str());
         return std::vector<std::uint8_t> (text.begin(), text.end());
     }
     void setState (const std::uint8_t* data, std::size_t size) override
@@ -2495,6 +2497,9 @@ private:
     friend class Lv2View;
     enum class Concurrent { no, yes };
 
+    // Its world first, so it goes last: the plug-in, its ports and its window's description are in it.
+    const std::shared_ptr<World> world;
+    LilvWorld* const w;
     const LilvPlugin* plugin;
     const ParsedBuses declaredBusLayout;
     kf::plugins::Description description;
@@ -2592,7 +2597,7 @@ private:
     bool anyAtomPortSupportsMidi (Direction direction) const
     {
         if (instance == nullptr) return false;
-        const auto midiEvent = uri (LV2_MIDI__MidiEvent);
+        const auto midiEvent = uri (w, LV2_MIDI__MidiEvent);
         for (const auto& a : instance->ports.atomPorts)
             if (a.header.direction == direction)
                 if (const auto* port = lilv_plugin_get_port_by_index (plugin, a.header.index))
@@ -2607,7 +2612,7 @@ private:
         std::vector<char> copy (begin, begin + size);
         copy.push_back (0);
         auto mapFeature = instance->symap->mapFeature();
-        applyStateWithAppropriateLocking (PluginState { lilv_state_new_from_string (world::get(), &mapFeature, copy.data()) }, concurrent);
+        applyStateWithAppropriateLocking (PluginState { lilv_state_new_from_string (w, &mapFeature, copy.data()) }, concurrent);
     }
 
     void activate()
@@ -2638,9 +2643,9 @@ private:
     PluginState loadStateWithUri (const std::string& u) const
     {
         auto mapFeature = instance->symap->mapFeature();
-        const auto presetUri = uri (u.c_str());
-        lilv_world_load_resource (world::get(), presetUri.get());
-        return PluginState { lilv_state_new_from_world (world::get(), &mapFeature, presetUri.get()) };
+        const auto presetUri = uri (w, u.c_str());
+        lilv_world_load_resource (w, presetUri.get());
+        return PluginState { lilv_state_new_from_world (w, &mapFeature, presetUri.get()) };
     }
 
     ParameterWriterUrids parameterWriterUrids() const
@@ -3095,10 +3100,11 @@ private:
     bool resizableAsJuce() const
     {
         const auto& d = owner->uiDescriptor;
+        auto* w = owner->w;
         if (! d.hasExtensionData (LV2_UI__resize)) return false;
         for (const char* kind : { LV2_CORE__requiredFeature, LV2_CORE__optionalFeature })
         {
-            const Nodes features (lilv_world_find_nodes (world::get(), uri (d.get()->URI).get(), uri (kind).get(), nullptr));
+            const Nodes features (lilv_world_find_nodes (w, uri (w, d.get()->URI).get(), uri (w, kind).get(), nullptr));
             bool noUserResize = false;
             forEach (features.get(), [&] (const LilvNode* n) { if (uriOf (n) == LV2_UI__noUserResize) noUserResize = true; });
             if (noUserResize) return false;
@@ -3197,7 +3203,7 @@ void Lv2Instance::prepareToPlay (double sampleRate, int numSamples)
     setRateAndBlockSize (sampleRate, numSamples);
     deactivate();
     const auto mb = getState();
-    instance = std::make_unique<InstanceWithSupports> (plugin, std::move (instance->symap), std::move (instance->ports), numSamples, sampleRate);
+    instance = std::make_unique<InstanceWithSupports> (w, plugin, std::move (instance->symap), std::move (instance->ports), numSamples, sampleRate);
     setStateInformationImpl (mb.data(), mb.size(), Concurrent::no);
     activate();
     if (activeView != nullptr && instance->instance != nullptr) activeView->createView (*instance);
@@ -3222,9 +3228,15 @@ void Lv2Instance::uiTick()
 //==============================================================================
 // JUCE's createPluginInstance: the plug-in its URI names, refused for a feature it needs and
 // isn't offered or a port of a kind not known; its default state, if it asks for one; made.
-std::unique_ptr<Lv2Instance> open (const kf::plugins::Description& desc, double sampleRate, int blockSize, String& error)
+std::unique_ptr<Lv2Instance> open (const std::shared_ptr<World>& world, const kf::plugins::Description& desc, double sampleRate, int blockSize, String& error)
 {
-    const auto* plugin = world::byUri (desc.fileOrIdentifier);
+    if (world == nullptr)
+    {
+        error = "Unable to locate plugin with the requested URI";
+        return nullptr;
+    }
+    auto* w = world->get();
+    const auto* plugin = world->byUri (desc.fileOrIdentifier);
     if (plugin == nullptr)
     {
         error = "Unable to locate plugin with the requested URI";
@@ -3247,25 +3259,25 @@ std::unique_ptr<Lv2Instance> open (const kf::plugins::Description& desc, double 
         }
     }
     PluginState stateToApply;
-    if (lilv_plugin_has_feature (plugin, uri (LV2_STATE__loadDefaultState).get()))
+    if (lilv_plugin_has_feature (plugin, uri (w, LV2_STATE__loadDefaultState).get()))
     {
         auto map = symap->mapFeature();
-        stateToApply = PluginState { lilv_state_new_from_world (world::get(), &map, lilv_plugin_get_uri (plugin)) };
+        stateToApply = PluginState { lilv_state_new_from_world (w, &map, lilv_plugin_get_uri (plugin)) };
     }
-    auto ports = Ports::getPorts (plugin, *symap);
+    auto ports = Ports::getPorts (w, plugin, *symap);
     if (! ports.has_value())
     {
         error = "Plugin has ports of an unsupported type";
         return nullptr;
     }
-    auto instance = std::make_unique<InstanceWithSupports> (plugin, std::move (symap), std::move (*ports), (int32_t) blockSize, sampleRate);
+    auto instance = std::make_unique<InstanceWithSupports> (w, plugin, std::move (symap), std::move (*ports), (int32_t) blockSize, sampleRate);
     if (instance->instance == nullptr)
     {
         error = "Plugin was located, but could not be opened";
         return nullptr;
     }
-    auto ui = chooseUi (plugin);
-    return std::make_unique<Lv2Instance> (plugin, std::move (instance), world::describe (plugin), presetUrisFor (plugin), std::move (stateToApply),
+    auto ui = chooseUi (w, plugin);
+    return std::make_unique<Lv2Instance> (world, plugin, std::move (instance), world->describe (plugin), presetUrisFor (w, plugin), std::move (stateToApply),
                                           std::move (ui));
 }
 } // namespace
@@ -3279,9 +3291,10 @@ bool chosen()
 }
 void choose (std::optional<bool> own) { choice() = own.has_value() ? (*own ? 1 : 0) : -1; }
 
-std::unique_ptr<juce::AudioPluginInstance> create (const kf::plugins::Description& desc, double sampleRate, int blockSize, kf::String& error)
+std::unique_ptr<juce::AudioPluginInstance> create (std::shared_ptr<World> world, const kf::plugins::Description& desc, double sampleRate,
+                                                   int blockSize, kf::String& error)
 {
-    auto instance = open (desc, sampleRate, blockSize, error);
+    auto instance = open (world, desc, sampleRate, blockSize, error);
     if (instance == nullptr) return nullptr;
     auto* made = instance.get();
     auto held = std::make_unique<OwnProcessor> (std::move (instance));
