@@ -614,31 +614,42 @@ TEST ("stage 6 (0199, layer 5): the pointer in Kalibre's drawn menu is JUCE's: t
                 Showing s (drawn);
                 const auto m = mixed (told);
                 uikf::showAt (m, area, told.answer());
+                // Kalibre's told the pointer is where the hand's events put it, as a person's is
+                // (JUCE's own isn't held against here). The real one may lie under the submenu,
+                // which opens toward the screen's middle (CI's Windows, Build 886: its pointer at
+                // the middle of a 1024-wide screen), and by JUCE's rule the menu then ignores moves
+                // on itself (isOverChildren asks where the real pointer is).
+                const auto before = DrawnMenu::system();
+                Point<int> pointer { half.getCentreX(), half.getBottom() - 10 };
+                if (drawn) DrawnMenu::system().pointer = [&] { return kf::draw::Point { (float) pointer.x, (float) pointer.y }; };
                 Hand hand (drawn);
+                auto move = [&] (Point<int> p) { pointer = p; hand.move (p); };
+                auto click = [&] (Point<int> p) { pointer = p; hand.click (p); };
                 auto step = [&] { steps += litOnly (drawn) + " "; };
                 // Items 0 heading, 1 One, 2 greyed, 3 separator, 4 Three, 5 More (a submenu), 6 Four, 7 Nothing In It.
-                hand.move (itemAt (drawn, 0, 1)); step();
-                hand.move (itemAt (drawn, 0, 2)); step();
-                hand.move (itemAt (drawn, 0, 5)); step();
+                move (itemAt (drawn, 0, 1)); step();
+                move (itemAt (drawn, 0, 2)); step();
+                move (itemAt (drawn, 0, 5)); step();
                 Thread::sleep (150);   // JUCE's 100 ms on the item
                 const auto from = itemAt (drawn, 0, 5, 1);
-                hand.move (from); step();
+                move (from); step();
                 // Toward the submenu, half way to it, over the item below: kept.
                 Rectangle<int> sub, root;
                 if (drawn && DrawnMenu::levels() > 1) { sub = toInt (DrawnMenu::frameOf (1)); root = toInt (DrawnMenu::frameOf (0)); }
                 if (! drawn && juceWindows().size() > 1) { sub = juceWindows()[1]->getScreenBounds(); root = juceWindows()[0]->getScreenBounds(); }
                 const int edge = sub.getX() > root.getX() ? sub.getX() : sub.getRight();
                 const int below = itemAt (drawn, 0, 6).y - (itemAt (drawn, 0, 6).y - from.y) / 2 + 3;
-                hand.move ({ from.x + (edge - from.x) / 2, below }); step();
+                move ({ from.x + (edge - from.x) / 2, below }); step();
                 // Straight down, away from it: the submenu goes, the item there lit.
-                hand.move (itemAt (drawn, 0, 6)); step();
+                move (itemAt (drawn, 0, 6)); step();
                 Thread::sleep (260);   // a click counts 250 ms after the menu opened, as JUCE's
-                hand.click (itemAt (drawn, 0, 2)); step();   // greyed: nothing
-                hand.click (itemAt (drawn, 0, 0)); step();   // the heading: nothing
-                hand.click (itemAt (drawn, 0, 3)); step();   // the separator: nothing
-                hand.move (itemAt (drawn, 0, 6));
-                hand.click (itemAt (drawn, 0, 6)); step();
+                click (itemAt (drawn, 0, 2)); step();   // greyed: nothing
+                click (itemAt (drawn, 0, 0)); step();   // the heading: nothing
+                click (itemAt (drawn, 0, 3)); step();   // the separator: nothing
+                move (itemAt (drawn, 0, 6));
+                click (itemAt (drawn, 0, 6)); step();
                 waitForAnswer (told, 2);
+                if (drawn) DrawnMenu::setSystem (before);   // before `pointer` goes and Showing's settle runs the timer
             }
             said[drawn ? 1 : 0] = steps + "| " + told.all();
         }

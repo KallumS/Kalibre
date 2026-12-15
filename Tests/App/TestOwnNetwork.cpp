@@ -1013,8 +1013,12 @@ TEST ("stage 6 (0199, layer 6): kf::URL reads, writes, escapes and unescapes add
     const auto web = kf::linuxOpenCommand ("https://github.com/KallumS/Kalibre", {}).toStdString();
     CHECK (web.rfind ("xdg-open \"https://github.com/KallumS/Kalibre\" || /etc/alternatives/x-www-browser ", 0) == 0);
     CHECK (web.find ("|| konqueror \"https://github.com/KallumS/Kalibre\"") != std::string::npos);
+   #if ! JUCE_WINDOWS
+    // A program is run as it is (JUCE's, for a file that can be run): on Windows there's no
+    // /bin/sh to be one, so it's opened as a document (Build 886).
     const auto program = kf::linuxOpenCommand ("/bin/sh", "-c true").toStdString();
     CHECK_EQ (program, std::string ("/bin/sh -c true"));
+   #endif
     CHECK_EQ (failures, 0);
 }
 

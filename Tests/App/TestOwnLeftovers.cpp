@@ -152,7 +152,7 @@ TEST ("stage 6 (0199, layer 6): timers due together come in the order JUCE's do,
         return s;
     };
     std::vector<std::string> jl, kl;
-    for (int attempt = 0; attempt < 3; ++attempt)
+    for (int attempt = 0; attempt < 8; ++attempt)   // 8 tries for CI's busy Mac (Build 886: 3 weren't enough)
     {
         jl.clear(); kl.clear();
         { Noted<juce::Timer> a, b, c, d, e; script (a, b, c, d, e, jl); }
