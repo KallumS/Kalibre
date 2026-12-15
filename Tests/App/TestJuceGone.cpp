@@ -53,7 +53,7 @@ TEST ("stage 6 (0199, layer 2): Kalibre's own sound and MIDI ports are used by d
 #include "UiJuce.h"
 #include "Theme.h"
 
-TEST ("stage 6 (0199, layer 2): on the Mac a menu Kalibre opens is the Mac's own by default (in the tests held open, not put on the screen, as JUCE's waits); KALIBRE_JUCE_MENUS=on brings JUCE's back")
+TEST ("stage 6 (0199, layer 2): a menu Kalibre opens is Kalibre's own by default, the Mac's own there and drawn by Kalibre on Windows and Linux (layer 5) (in the tests held open, not put on the screen, as JUCE's waits); KALIBRE_JUCE_MENUS=on brings JUCE's back")
 {
     using namespace juce;
     Switch own ("KALIBRE_OWN_MENUS", nullptr), theirs ("KALIBRE_JUCE_MENUS", nullptr);
@@ -70,8 +70,15 @@ TEST ("stage 6 (0199, layer 2): on the Mac a menu Kalibre opens is the Mac's own
             for (int i = 0; i < 40 && ! kal::uikf::menuOpen(); ++i) MessageManager::getInstance()->runDispatchLoopUntil (25);
         };
         int answered = -1;
-       #if JUCE_MAC
+       #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
+        // Kalibre's own by default: the Mac's own there, drawn by Kalibre on Windows and
+        // Linux (0199 layer 5; turned round with the musician's OK, 15 December).
         CHECK (kal::uikf::ownMenus());
+       #if JUCE_MAC
+        CHECK (kal::uikf::macMenusOn() || kal::uikf::drawnMenus());   // drawn when KALIBRE_DRAWN_MENUS=on
+       #else
+        CHECK (kal::uikf::drawnMenus());
+       #endif
         open (answered);
         CHECK (kal::uikf::menuOpen());
         CHECK (Component::getCurrentlyModalComponent() == nullptr);   // not JUCE's
