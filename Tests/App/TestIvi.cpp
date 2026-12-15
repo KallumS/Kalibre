@@ -549,6 +549,7 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
     for (int round = 0; round < 160; ++round)
     {
         String what;
+        bool mayRebuild = false;
         switch (r.nextInt (10))
         {
             case 0: case 1: case 2:
@@ -556,6 +557,7 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
                 const int i = r.nextInt (wps.size());
                 const float v = r.nextFloat();
                 what << "knob " << i << " to " << v;
+                mayRebuild = true;
                 wps[i]->setValueNotifyingHost (v);
                 ops[i]->setValueNotifyingHost (v);
                 break;
@@ -571,6 +573,7 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
             case 4:
             {
                 what << "settings swapped";
+                mayRebuild = true;
                 MemoryBlock mw, mo;
                 was->getStateInformation (mw);
                 own.getStateInformation (mo);
@@ -583,6 +586,7 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
             {
                 const auto m = handWritten (r, w.getParameters());
                 what << "hand-written " << m.toBase64Encoding().substring (0, 20);
+                mayRebuild = true;
                 own.setStateInformation (m.getData(), (int) m.getSize());
                 was->setStateInformation (m.getData(), (int) m.getSize());
                 break;
@@ -606,6 +610,12 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
             default: what << "played"; break;
         }
         settle (w, o);
+        // A rebuilt instrument is taken by the sound only once the last one let go of
+        // has been thrown away, by each copy's own 5-a-second timer (the original's
+        // SynthEngine::swapInstrumentIfPending, the same in both): a time for both to
+        // have run, or one takes it a block before the other (CI's Mac, Release;
+        // corrected 15 December, the test new).
+        if (mayRebuild) MessageManager::getInstance()->runDispatchLoopUntil (250);
         sameState (*was, own, w, o, what);
 
         // A block or two of notes, pedal, bends and controllers.
