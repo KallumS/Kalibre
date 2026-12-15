@@ -444,6 +444,8 @@ LookAndFeel::LookAndFeel()
         {
            #if JUCE_MAC
             if (uikf::filePanelOpen()) { uikf::frontMacPanel(); return; }   // the Mac's own Open or Save panel (0199 layer 5)
+           #elif JUCE_WINDOWS
+            if (uikf::filePanelOpen()) { uikf::frontWinPanel(); return; }   // Windows' own (0199 layer 5)
            #endif
             if (auto* modal = juce::Component::getCurrentlyModalComponent())
             {

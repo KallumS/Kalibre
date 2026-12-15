@@ -9,6 +9,7 @@
 #include "QuestionView.h"
 #include "DrawJuce.h"
 #include "FilePanel.h"
+#include "OwnFilePanels.h"
 #include "Menu.h"
 #include "Question.h"
 #include "Ui.h"
@@ -335,9 +336,12 @@ public:
     static int flagsFor (const kf::ui::FilePanel&);
 private:
     std::unique_ptr<juce::FileChooser> chooser;
+    std::function<void()> closeOwn;   // Windows' or Linux's own, while one is open: closes it unanswered
 };
-// The Mac's own panels, made by Kalibre (0199 layer 5; OwnFilePanelsMac.mm), by
-// default; JUCE's FileChooser with KALIBRE_JUCE_FILE_PANELS=on, and off the Mac.
+// The system's own panels, made by Kalibre (0199 layer 5: OwnFilePanelsMac.mm,
+// OwnFilePanelsWin.cpp, OwnFilePanelsLinux.cpp), by default; JUCE's FileChooser
+// with KALIBRE_JUCE_FILE_PANELS=on (and on Linux when neither kdialog nor zenity
+// is there, JUCE's own drawn browser then).
 bool ownFilePanels();
 // While one is open Kalibre's own windows wait, as with JUCE's (its modal
 // component): a press there brings the panel forward.

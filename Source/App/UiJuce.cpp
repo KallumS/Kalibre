@@ -14,8 +14,10 @@
  #include "WindowLinux.h"
 #endif
 
+#include <cstdint>
 #include <cstring>
 #include <map>
+#include <utility>
 
 namespace kal::uikf
 {
@@ -1635,7 +1637,12 @@ std::unique_ptr<juce::AlertWindow> toJuce (const kf::ui::Question& q)
 namespace kal::uikf
 {
 FilePanels::FilePanels() = default;
-FilePanels::~FilePanels() = default;
+
+// Gone, as JUCE's FileChooser went: a panel still open closed, unanswered.
+FilePanels::~FilePanels()
+{
+    if (auto close = std::exchange (closeOwn, nullptr)) close();
+}
 
 int FilePanels::flagsFor (const kf::ui::FilePanel& p)
 {
@@ -1659,12 +1666,8 @@ std::optional<HeldPanel>& heldPanel() { static std::optional<HeldPanel> h; retur
 
 bool ownFilePanels()
 {
-   #if JUCE_MAC
     const auto j = kf::system::environment ("KALIBRE_JUCE_FILE_PANELS");
     return ! (j.equalsIgnoreCase ("on") || j == "1");
-   #else
-    return false;   // Windows' and Linux's: JUCE's FileChooser until they're Kalibre's own
-   #endif
 }
 
 bool filePanelOpen() { return panelsOpen() > 0; }
@@ -1680,10 +1683,33 @@ void answerHeldFilePanel (const kf::ui::FilePanel::Chosen& chosen)
     if (h.answer) h.answer (chosen);
 }
 
+#if ! JUCE_MAC
+namespace
+{
+// The window an own panel is over: Kalibre's main window (JUCE's in front, if
+// one of JUCE's is, as JUCE's FileChooser asked).
+void* panelOwner()
+{
+    if (auto* top = TopLevelWindow::getActiveTopLevelWindow()) return top->getWindowHandle();
+    if (auto* v = ui::hostView())
+        if (auto* w = kf::ui::Window::holding (*v))
+            if (auto* s = w->getSystem()) return s->nativeParent();
+    return nullptr;
+}
+} // namespace
+#endif
+
 void FilePanels::open (const kf::ui::FilePanel& p, Answer answer)
 {
-   #if JUCE_MAC
-    if (ownFilePanels())
+    // One at a time, as JUCE's: the one open before closed, unanswered.
+    if (auto close = std::exchange (closeOwn, nullptr)) close();
+    chooser.reset();
+   #if JUCE_LINUX
+    const bool own = ownFilePanels() && (holdingPanels() || linuxPanelProgramThere());
+   #else
+    const bool own = ownFilePanels();
+   #endif
+    if (own)
     {
         ++panelsOpen();
         if (holdingPanels())
@@ -1692,14 +1718,35 @@ void FilePanels::open (const kf::ui::FilePanel& p, Answer answer)
             heldPanel() = HeldPanel { p, std::move (answer) };
             return;
         }
+       #if JUCE_MAC
         showMacPanel (p, [answer = std::move (answer)] (const kf::ui::FilePanel::Chosen& c)
         {
             --panelsOpen();
             if (answer) answer (c);
         });
+       #else
+        // Windows' or Linux's own (OwnFilePanelsWin.cpp, OwnFilePanelsLinux.cpp): answered
+        // once, whether chosen, cancelled or closed with this.
+        auto open = std::make_shared<bool> (true);
+        auto done = [open, answer = std::move (answer)] (const kf::ui::FilePanel::Chosen& c)
+        {
+            if (! std::exchange (*open, false)) return;
+            --panelsOpen();
+            if (answer) answer (c);
+        };
+        #if JUCE_WINDOWS
+        auto close = showWinPanel (p, panelOwner(), done);
+        #else
+        auto close = showLinuxPanel (p, (std::uint64_t) (uintptr_t) panelOwner(), done);
+        #endif
+        closeOwn = [open, close]
+        {
+            close();
+            if (std::exchange (*open, false)) --panelsOpen();
+        };
+       #endif
         return;
     }
-   #endif
     chooser = std::make_unique<FileChooser> (kal::toJuce (p.title), kal::toJuce (p.start), kal::toJuce (p.patterns));
     chooser->launchAsync (flagsFor (p), [answer = std::move (answer)] (const FileChooser& fc)
     {

@@ -7,10 +7,10 @@
     is what was chosen, or nothing if the musician cancelled.
 
     The panel is always the system's own (the Mac's NSOpenPanel and
-    NSSavePanel, Windows' file dialog, the desktop's on Linux): on the Mac
-    made by Kalibre (OwnFilePanelsMac.mm, 0199), elsewhere through JUCE's
-    FileChooser, which asks each system's own; on the Mac placed by
-    FilePanelsMac.mm near the top of the screen.
+    NSSavePanel, Windows' file dialog, the desktop's on Linux: kdialog or
+    zenity), made by Kalibre (OwnFilePanelsMac.mm, OwnFilePanelsWin.cpp,
+    OwnFilePanelsLinux.cpp, 0199); on the Mac placed by FilePanelsMac.mm
+    near the top of the screen.
 
     No JUCE. The message thread only.
 */

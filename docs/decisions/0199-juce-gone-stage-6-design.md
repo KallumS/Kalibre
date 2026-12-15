@@ -362,3 +362,7 @@ switch, as the window's and the audio files' do.
   `PopupMenu`'s rules for place, size, lists, keys, pointer and going;
   the default there, the Mac's own kept on the Mac. 8 tests against
   JUCE's; pointer rules checked live on CI (the Mac's screen was locked).
+- Layer 5, Open and Save panels on Windows and Linux (15 December):
+  Kalibre's own (`OwnFilePanelsWin.cpp`, `OwnFilePanelsLinux.cpp`), the
+  default; held against JUCE's code ported into the tests. Neither yet
+  shown on its system: CI builds them, the musician tries them.
