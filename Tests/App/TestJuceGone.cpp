@@ -2588,7 +2588,9 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own computer details give JUCE's words
                  kf::system::cpuModel().toRawUTF8(), kf::system::numCpus(), kf::system::numPhysicalCpus());
 
    #if JUCE_WINDOWS
-    _putenv_s ("KALIBRE_SYSTEM_TEST_SET", "caf\xc3\xa9 \xe2\x99\xab");
+    // Set as Unicode: _putenv_s takes its text in the system's code page, not UTF-8 (Build 885:
+    // both JUCE's and kf's read back what it had made of the bytes).
+    _wputenv_s (L"KALIBRE_SYSTEM_TEST_SET", L"caf\u00e9 \u266b");
    #else
     setenv ("KALIBRE_SYSTEM_TEST_SET", "caf\xc3\xa9 \xe2\x99\xab", 1);
     setenv ("KALIBRE_SYSTEM_TEST_EMPTY", "", 1);

@@ -851,6 +851,12 @@ std::vector<std::string> programs()
         say ("finished later", p.waitForProcessToFinish (10000));
         say ("exit code at its end", (long long) p.getExitCode());
     }
+   #if JUCE_WINDOWS
+    // Not on Windows: JUCE's start of an empty command hands Windows its read-only empty text
+    // to write into, and the program ends (CreateProcessW, Build 885). Kalibre's is checked
+    // alone below.
+    if constexpr (false)
+   #endif
     {
         P p;
         say ("start nothing", p.start (Strings()));
@@ -883,6 +889,14 @@ TEST ("stage 6 (0199, layer 6): kf's ChildProcess runs programs as JUCE's: what 
    #endif
     CHECK_EQ (saying (theirs, "killed=1"), 1);
     const auto mine = programs<kf::ChildProcess, KfStrings>();
+   #if JUCE_WINDOWS
+    {
+        // Kalibre's start of an empty command: refused, nothing running (JUCE's crashes here).
+        kf::ChildProcess p;
+        CHECK (! p.start (std::vector<kf::String>()));
+        CHECK (! p.isRunning());
+    }
+   #endif
     same (mine.size() == theirs.size(), "the log's length");
     for (size_t i = 0; i < mine.size() && i < theirs.size(); ++i)
         same (mine[i] == theirs[i], "an answer", "kf's way: " + mine[i] + ", JUCE's: " + theirs[i]);
