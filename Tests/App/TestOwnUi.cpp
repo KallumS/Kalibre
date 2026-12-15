@@ -581,6 +581,43 @@ TEST ("ui (0197, layer 3): the Mac's own menu bar holds Kalibre's menus, made ag
     said = uikf::describeMacMenuBar();
     CHECK (std::none_of (said.begin(), said.end(), [] (auto& l) { return l.startsWith ("File"); }));
 }
+
+namespace
+{
+// Stands in for Kalibre the app while a test runs: JUCE makes its own menu bar only for one.
+struct StandInApp : JUCEApplication
+{
+    const String getApplicationName() override { return "Kalibre"; }
+    const String getApplicationVersion() override { return "0"; }
+    void initialise (const String&) override {}
+    void shutdown() override {}
+};
+JUCEApplicationBase* makeStandInApp() { return new StandInApp(); }
+} // namespace
+
+TEST ("stage 6 (0199, layer 2): the Mac's menu bar Kalibre puts up as it starts is still there once JUCE has finished starting (Build 890: only the Kalibre menu was left)")
+{
+    // As the app starts: Kalibre's initialise puts its menu bar up; then JUCE, finishing
+    // its own start (JUCEApplication::initialiseApp), makes its menu bar the first time it's
+    // asked for one, and that took Kalibre's place. Its public way in, setMacMainMenu
+    // (nullptr), does the same as JUCE's start does.
+    const auto before = JUCEApplicationBase::createInstance;
+    JUCEApplicationBase::createInstance = &makeStandInApp;
+    {
+        StandInApp app;
+        uikf::MacMenuBar bar;
+        bar.names = [] { return std::vector<kf::String> { "File", "Track" }; };
+        bar.menu = [] (int) { kf::ui::Menu m; m.addItem ("New", [] {}); return m; };
+        uikf::setMacMenuBar (&bar);
+        MenuBarModel::setMacMainMenu (nullptr);   // JUCE's start, after Kalibre's initialise
+
+        const auto said = uikf::describeMacMenuBar();
+        CHECK (std::find (said.begin(), said.end(), kf::String ("File > New")) != said.end());
+        CHECK (std::find (said.begin(), said.end(), kf::String ("Track > New")) != said.end());
+        uikf::setMacMenuBar (nullptr);
+    }
+    JUCEApplicationBase::createInstance = before;
+}
 #endif
 
 // ---- Layer 4: controls ----

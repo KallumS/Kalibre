@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 15 December 2026
 
+- On the Mac, the menu bar has File, Edit, Track and the rest again: JUCE, finishing its start after Kalibre's, put up its own bar with only the Kalibre menu in place of Kalibre's (Build 890, 0199 layer 2)
 - The app's and tools' text and files mostly Kalibre's own (`kf::String`, `kf::File`), every name, number and path meant to stay as before; part way, its checks still to finish (stage 6, 0199 layer 6)
 - Transient Shuffler plays its 8 voices with its window open (it played one once its window had drawn, none with Align Phase off) and drawing can't lengthen its samples by one: its voice count and its window's new values were one name to JSFX (Build 887)
 - The engine's text and files are Kalibre's own (`kf::String`, `kf::File`, lists of text sorted and searched as JUCE's), every name, number and path as before (stage 6, 0199 layer 6)
