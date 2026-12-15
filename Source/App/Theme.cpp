@@ -102,7 +102,7 @@ Palette build (const Spec& t)
         p.armMidi = Colour (0xff7DB4E6);
     }
     p.accent = t.accent;
-    p.accentHover = t.accent.interpolatedWith (Colours::white, 0.15f);
+    p.accentHover = t.accent.interpolatedWith (Colour (0xffffffffu), 0.15f);   // toward white
     p.accentHeld = t.accent.darker (0.25f);
     p.warnText = t.warnText;
     // Every word 7:1 on what it sits on; things to see and grab 3:1 (0023's rule, every theme).
@@ -184,13 +184,13 @@ Colour themedForDevice (Colour c)
     std::vector<Stop> all;
     for (auto role : roles) all.push_back ({ luminance (house.*role), now.*role });
     std::sort (all.begin(), all.end(), [] (const Stop& a, const Stop& b) { return a.y < b.y; });
-    ramp.push_back ({ 0.0, now.light ? Colours::white : Colours::black });
+    ramp.push_back ({ 0.0, now.light ? Colour (0xffffffffu) : Colour (0xff000000u) });   // white, black
     for (const auto& stop : all)
     {
         const double was = luminance (ramp.back().now), is = luminance (stop.now);
         if (ramp.size() == 1 || (now.light ? is <= was : is >= was)) ramp.push_back (stop);
     }
-    ramp.push_back ({ 1.0, now.light ? Colours::black : Colours::white });
+    ramp.push_back ({ 1.0, now.light ? Colour (0xff000000u) : Colour (0xffffffffu) });
 
     const double y = luminance (c);
     size_t i = 1;
@@ -279,7 +279,7 @@ void deviceColours (juce::Image& image)
             for (int x = 0; x < image.getWidth(); ++x)
             {
                 const auto c = image.getPixelAt (x, y);
-                image.setPixelAt (x, y, deviceColour (c));
+                image.setPixelAt (x, y, juceColour (deviceColour (ownColour (c))));
             }
         return;
     }
@@ -345,7 +345,7 @@ void usePalette (int index)
     for (int i = 0; i < desktop.getNumComponents(); ++i)
         if (auto* comp = desktop.getComponent (i))
         {
-            if (auto* w = dynamic_cast<ResizableWindow*> (comp)) w->setBackgroundColour (ground);
+            if (auto* w = dynamic_cast<ResizableWindow*> (comp)) w->setBackgroundColour (juceColour (ground));
             comp->sendLookAndFeelChange();
             comp->repaint();
         }
@@ -377,12 +377,12 @@ Font font (float points, bool bold)
 
 void drawFocusRing (Graphics& g, Rectangle<float> area, float radius)
 {
-    g.setColour (focusRing);
+    g.setColour (juceColour (focusRing));
     const auto w = (float) focusRingWidth;
     g.drawRoundedRectangle (area.reduced (w * 0.5f), radius, w);
 }
 
-void drawFocusRing (Pen& g, Rectangle<float> area, float radius)
+void drawFocusRing (Pen& g, kf::draw::Rect area, float radius)
 {
     g.setColour (focusRing);
     const auto w = (float) focusRingWidth;
@@ -489,7 +489,7 @@ void LookAndFeel::drawButton (kf::draw::Canvas& c, const kf::ui::Button& b, bool
     else if (down) fill = on ? (ownOn ? onFill.darker (0.2f) : accentHeld) : controlHeld;
     else if (highlighted) fill = on ? (ownOn ? onFill.brighter (0.08f) : accentHover) : controlHover;
 
-    const auto area = Rectangle<float> (0.0f, 0.0f, (float) b.getWidth(), (float) b.getHeight()).reduced (1.0f);
+    const auto area = kf::draw::Rect (0.0f, 0.0f, (float) b.getWidth(), (float) b.getHeight()).reduced (1.0f);
     const auto radius = kf::smallest (cornerRadius, area.getHeight() * 0.3f);
     g.setColour (fill);
     g.fillRoundedRectangle (area, radius);
@@ -507,7 +507,7 @@ void LookAndFeel::drawButton (kf::draw::Canvas& c, const kf::ui::Button& b, bool
 
     g.setFont (font (b.getHeight() < px (24) ? smallPoints : bodyPoints));
     g.setColour (b.isEnabled() ? ink : edge);
-    g.drawText (toJuce (b.getButtonText()), Rectangle<int> (0, 0, b.getWidth(), b.getHeight()).reduced (2, 0), kf::draw::centred, true);
+    g.drawText (toJuce (b.getButtonText()), kf::draw::IntRect (0, 0, b.getWidth(), b.getHeight()).reduced (2, 0), kf::draw::centred, true);
 }
 
 float LookAndFeel::buttonWidth (const kf::ui::Button& b, float height)
@@ -519,73 +519,73 @@ float LookAndFeel::buttonWidth (const kf::ui::Button& b, float height)
 void LookAndFeel::useThemeColours()
 {
     auto scheme = palettes()[(size_t) currentPalette()].light ? getLightColourScheme() : getDarkColourScheme();
-    scheme.setUIColour (ColourScheme::windowBackground, ground);
-    scheme.setUIColour (ColourScheme::widgetBackground, sunken);
-    scheme.setUIColour (ColourScheme::menuBackground, raised);
-    scheme.setUIColour (ColourScheme::outline, rule);
-    scheme.setUIColour (ColourScheme::defaultText, text);
-    scheme.setUIColour (ColourScheme::defaultFill, control);
-    scheme.setUIColour (ColourScheme::highlightedText, text);
-    scheme.setUIColour (ColourScheme::highlightedFill, rule);
-    scheme.setUIColour (ColourScheme::menuText, text);
+    scheme.setUIColour (ColourScheme::windowBackground, juceColour (ground));
+    scheme.setUIColour (ColourScheme::widgetBackground, juceColour (sunken));
+    scheme.setUIColour (ColourScheme::menuBackground, juceColour (raised));
+    scheme.setUIColour (ColourScheme::outline, juceColour (rule));
+    scheme.setUIColour (ColourScheme::defaultText, juceColour (text));
+    scheme.setUIColour (ColourScheme::defaultFill, juceColour (control));
+    scheme.setUIColour (ColourScheme::highlightedText, juceColour (text));
+    scheme.setUIColour (ColourScheme::highlightedFill, juceColour (rule));
+    scheme.setUIColour (ColourScheme::menuText, juceColour (text));
     setColourScheme (scheme);
 
-    setColour (ResizableWindow::backgroundColourId, ground);
-    setColour (DocumentWindow::textColourId, text);
-    setColour (TextButton::buttonColourId, control);
-    setColour (TextButton::buttonOnColourId, accent);
-    setColour (TextButton::textColourOffId, ink);
-    setColour (TextButton::textColourOnId, ink);
-    setColour (ToggleButton::textColourId, text);
-    setColour (ToggleButton::tickColourId, ink);
-    setColour (ToggleButton::tickDisabledColourId, edge);
-    setColour (juce::Label::textColourId, text);
-    setColour (PopupMenu::backgroundColourId, raised);
-    setColour (PopupMenu::textColourId, text);
-    setColour (PopupMenu::headerTextColourId, textOnRaised);
-    setColour (PopupMenu::highlightedBackgroundColourId, rule);
-    setColour (PopupMenu::highlightedTextColourId, text);
-    setColour (TooltipWindow::backgroundColourId, raised);
-    setColour (TooltipWindow::textColourId, text);
-    setColour (TooltipWindow::outlineColourId, rule);
-    setColour (juce::ScrollBar::thumbColourId, scrollGrab);
-    setColour (juce::ScrollBar::trackColourId, sunken);
-    setColour (AlertWindow::backgroundColourId, raised);
-    setColour (AlertWindow::textColourId, text);
-    setColour (AlertWindow::outlineColourId, rule);
-    setColour (juce::ComboBox::backgroundColourId, control);
-    setColour (juce::ComboBox::textColourId, ink);
-    setColour (juce::ComboBox::arrowColourId, ink);
-    setColour (juce::ComboBox::outlineColourId, edge);
-    setColour (TextEditor::backgroundColourId, sunken);
-    setColour (TextEditor::textColourId, text);
-    setColour (TextEditor::outlineColourId, edge);
-    setColour (TextEditor::focusedOutlineColourId, focusRing);
-    setColour (TextEditor::highlightColourId, rule);
-    setColour (CaretComponent::caretColourId, text);
-    setColour (juce::Slider::thumbColourId, control);
-    setColour (juce::Slider::trackColourId, rule);
-    setColour (juce::Slider::backgroundColourId, sunken);
-    setColour (juce::Slider::textBoxTextColourId, text);
-    setColour (juce::Slider::textBoxBackgroundColourId, sunken);
-    setColour (juce::Slider::textBoxOutlineColourId, rule);
-    setColour (juce::Slider::rotarySliderFillColourId, control);
-    setColour (juce::Slider::rotarySliderOutlineColourId, rule);
-    setColour (juce::ListBox::backgroundColourId, sunken);
-    setColour (juce::ListBox::outlineColourId, rule);
-    setColour (juce::ListBox::textColourId, text);
-    setColour (TreeView::backgroundColourId, sunken);
-    setColour (TreeView::selectedItemBackgroundColourId, rule);
-    setColour (TableHeaderComponent::backgroundColourId, raised);
-    setColour (TableHeaderComponent::textColourId, text);
-    setColour (TableHeaderComponent::outlineColourId, rule);
-    setColour (TabbedButtonBar::tabOutlineColourId, rule);
-    setColour (TabbedButtonBar::frontOutlineColourId, rule);
-    setColour (FileTreeComponent::highlightColourId, rule);
-    setColour (DirectoryContentsDisplayComponent::highlightColourId, rule);
-    setColour (DirectoryContentsDisplayComponent::textColourId, text);
-    setColour (ProgressBar::backgroundColourId, sunken);
-    setColour (ProgressBar::foregroundColourId, control);
+    setColour (ResizableWindow::backgroundColourId, juceColour (ground));
+    setColour (DocumentWindow::textColourId, juceColour (text));
+    setColour (TextButton::buttonColourId, juceColour (control));
+    setColour (TextButton::buttonOnColourId, juceColour (accent));
+    setColour (TextButton::textColourOffId, juceColour (ink));
+    setColour (TextButton::textColourOnId, juceColour (ink));
+    setColour (ToggleButton::textColourId, juceColour (text));
+    setColour (ToggleButton::tickColourId, juceColour (ink));
+    setColour (ToggleButton::tickDisabledColourId, juceColour (edge));
+    setColour (juce::Label::textColourId, juceColour (text));
+    setColour (PopupMenu::backgroundColourId, juceColour (raised));
+    setColour (PopupMenu::textColourId, juceColour (text));
+    setColour (PopupMenu::headerTextColourId, juceColour (textOnRaised));
+    setColour (PopupMenu::highlightedBackgroundColourId, juceColour (rule));
+    setColour (PopupMenu::highlightedTextColourId, juceColour (text));
+    setColour (TooltipWindow::backgroundColourId, juceColour (raised));
+    setColour (TooltipWindow::textColourId, juceColour (text));
+    setColour (TooltipWindow::outlineColourId, juceColour (rule));
+    setColour (juce::ScrollBar::thumbColourId, juceColour (scrollGrab));
+    setColour (juce::ScrollBar::trackColourId, juceColour (sunken));
+    setColour (AlertWindow::backgroundColourId, juceColour (raised));
+    setColour (AlertWindow::textColourId, juceColour (text));
+    setColour (AlertWindow::outlineColourId, juceColour (rule));
+    setColour (juce::ComboBox::backgroundColourId, juceColour (control));
+    setColour (juce::ComboBox::textColourId, juceColour (ink));
+    setColour (juce::ComboBox::arrowColourId, juceColour (ink));
+    setColour (juce::ComboBox::outlineColourId, juceColour (edge));
+    setColour (TextEditor::backgroundColourId, juceColour (sunken));
+    setColour (TextEditor::textColourId, juceColour (text));
+    setColour (TextEditor::outlineColourId, juceColour (edge));
+    setColour (TextEditor::focusedOutlineColourId, juceColour (focusRing));
+    setColour (TextEditor::highlightColourId, juceColour (rule));
+    setColour (CaretComponent::caretColourId, juceColour (text));
+    setColour (juce::Slider::thumbColourId, juceColour (control));
+    setColour (juce::Slider::trackColourId, juceColour (rule));
+    setColour (juce::Slider::backgroundColourId, juceColour (sunken));
+    setColour (juce::Slider::textBoxTextColourId, juceColour (text));
+    setColour (juce::Slider::textBoxBackgroundColourId, juceColour (sunken));
+    setColour (juce::Slider::textBoxOutlineColourId, juceColour (rule));
+    setColour (juce::Slider::rotarySliderFillColourId, juceColour (control));
+    setColour (juce::Slider::rotarySliderOutlineColourId, juceColour (rule));
+    setColour (juce::ListBox::backgroundColourId, juceColour (sunken));
+    setColour (juce::ListBox::outlineColourId, juceColour (rule));
+    setColour (juce::ListBox::textColourId, juceColour (text));
+    setColour (TreeView::backgroundColourId, juceColour (sunken));
+    setColour (TreeView::selectedItemBackgroundColourId, juceColour (rule));
+    setColour (TableHeaderComponent::backgroundColourId, juceColour (raised));
+    setColour (TableHeaderComponent::textColourId, juceColour (text));
+    setColour (TableHeaderComponent::outlineColourId, juceColour (rule));
+    setColour (TabbedButtonBar::tabOutlineColourId, juceColour (rule));
+    setColour (TabbedButtonBar::frontOutlineColourId, juceColour (rule));
+    setColour (FileTreeComponent::highlightColourId, juceColour (rule));
+    setColour (DirectoryContentsDisplayComponent::highlightColourId, juceColour (rule));
+    setColour (DirectoryContentsDisplayComponent::textColourId, juceColour (text));
+    setColour (ProgressBar::backgroundColourId, juceColour (sunken));
+    setColour (ProgressBar::foregroundColourId, juceColour (control));
 }
 
 Font LookAndFeel::getTextButtonFont (TextButton&, int) { return font(); }
@@ -597,21 +597,21 @@ int LookAndFeel::getTextButtonWidthToFitText (TextButton& b, int buttonHeight)
     return kf::largest (buttonHeight, w + 2 * px (buttonPadding));
 }
 
-void LookAndFeel::drawButtonBackground (Graphics& g, Button& b, const Colour& base, bool highlighted, bool down)
+void LookAndFeel::drawButtonBackground (Graphics& g, Button& b, const juce::Colour& base, bool highlighted, bool down)
 {
     const auto on = b.getToggleState();
     // A button may have an "on" colour of its own (an armed track's, decision 0064).
     const auto own = b.getProperties()["onColour"];
     const bool ownOn = on && ! own.isVoid();
     const auto onFill = ownOn ? Colour ((uint32) (int64) own) : accent;
-    auto fill = on ? onFill : (base == findColour (TextButton::buttonColourId) ? control : base);
+    auto fill = on ? onFill : (base == findColour (TextButton::buttonColourId) ? control : ownColour (base));
     if (! b.isEnabled()) fill = rule;
     else if (down) fill = on ? (ownOn ? onFill.darker (0.2f) : accentHeld) : controlHeld;
     else if (highlighted) fill = on ? (ownOn ? onFill.brighter (0.08f) : accentHover) : (fill == control ? controlHover : fill.brighter (0.1f));
 
     const auto area = b.getLocalBounds().toFloat().reduced (1.0f);
     const auto radius = kf::smallest (cornerRadius, area.getHeight() * 0.3f);
-    g.setColour (fill);
+    g.setColour (juceColour (fill));
     g.fillRoundedRectangle (area, radius);
     // A second "on" colour fills the right half (armed for audio and MIDI, decision 0065).
     if (const auto second = b.getProperties()["onColour2"]; ownOn && ! second.isVoid() && b.isEnabled())
@@ -620,7 +620,7 @@ void LookAndFeel::drawButtonBackground (Graphics& g, Button& b, const Colour& ba
         if (down) two = two.darker (0.2f); else if (highlighted) two = two.brighter (0.08f);
         g.saveState();
         g.reduceClipRegion (area.withLeft (area.getCentreX()).toNearestInt());
-        g.setColour (two);
+        g.setColour (juceColour (two));
         g.fillRoundedRectangle (area, radius);
         g.restoreState();
     }
@@ -631,7 +631,7 @@ void LookAndFeel::drawButtonText (Graphics& g, TextButton& b, bool, bool)
 {
     const auto f = font (b.getHeight() < px (24) ? smallPoints : bodyPoints);
     g.setFont (f);
-    g.setColour (b.isEnabled() ? ink : edge);
+    g.setColour (juceColour (b.isEnabled() ? ink : edge));
     const auto area = b.getLocalBounds();
     g.drawText (b.getButtonText(), area.reduced (2, 0), kf::draw::centred, true);
     // No bar under a chosen button's label: the user didn't want it (16 November).
@@ -641,9 +641,9 @@ void LookAndFeel::drawTickBox (Graphics& g, Component& c, float x, float y, floa
                                bool highlighted, bool)
 {
     Rectangle<float> box (x, y, w, h);
-    g.setColour (ticked ? accent : (highlighted ? frameHover : sunken));
+    g.setColour (juceColour (ticked ? accent : (highlighted ? frameHover : sunken)));
     g.fillRoundedRectangle (box, 3.0f);
-    g.setColour (ticked ? accentHeld : edge);
+    g.setColour (juceColour (ticked ? accentHeld : edge));
     g.drawRoundedRectangle (box.reduced (0.5f), 3.0f, 1.0f);
     if (ticked)
     {
@@ -651,7 +651,7 @@ void LookAndFeel::drawTickBox (Graphics& g, Component& c, float x, float y, floa
         p.startNewSubPath (box.getX() + w * 0.22f, box.getCentreY());
         p.lineTo (box.getX() + w * 0.43f, box.getBottom() - h * 0.25f);
         p.lineTo (box.getRight() - w * 0.2f, box.getY() + h * 0.25f);
-        g.setColour (enabled ? ink : edge);
+        g.setColour (juceColour (enabled ? ink : edge));
         g.strokePath (p, PathStrokeType (2.0f));
     }
     if (c.hasKeyboardFocus (false)) drawFocusRing (g, box.expanded (3.0f), 4.0f);
@@ -662,7 +662,7 @@ void LookAndFeel::drawTickBox (kf::draw::Canvas& c, const kf::ui::TickBox& b, bo
 {
     Pen g (c);
     const auto w = (float) kf::smallest (px (16), b.getHeight() - 4), h = w;
-    Rectangle<float> box (2.0f, ((float) b.getHeight() - w) * 0.5f, w, h);
+    kf::draw::Rect box (2.0f, ((float) b.getHeight() - w) * 0.5f, w, h);
     const bool ticked = b.getToggleState(), enabled = b.isEnabled();
     g.setColour (ticked ? accent : (highlighted ? frameHover : sunken));
     g.fillRoundedRectangle (box, 3.0f);
@@ -675,12 +675,12 @@ void LookAndFeel::drawTickBox (kf::draw::Canvas& c, const kf::ui::TickBox& b, bo
         p.lineTo (box.getX() + w * 0.43f, box.getBottom() - h * 0.25f);
         p.lineTo (box.getRight() - w * 0.2f, box.getY() + h * 0.25f);
         g.setColour (enabled ? ink : edge);
-        g.strokePath (p, PathStrokeType (2.0f));
+        g.strokePath (p, kf::draw::Stroke (2.0f));
     }
     if (b.hasKeyboardFocus()) drawFocusRing (g, box.expanded (3.0f), 4.0f);
     g.setColour (enabled ? text : textSecondary);
     g.setFont (font());
-    g.drawFittedText (toJuce (b.getButtonText()), Rectangle<int> (0, 0, b.getWidth(), b.getHeight()).withTrimmedLeft (kf::roundToInt (w) + 8),
+    g.drawFittedText (toJuce (b.getButtonText()), kf::draw::IntRect (0, 0, b.getWidth(), b.getHeight()).withTrimmedLeft (kf::roundToInt (w) + 8),
                       kf::draw::centredLeft, 1);
 }
 
@@ -689,7 +689,7 @@ void LookAndFeel::drawToggleButton (Graphics& g, ToggleButton& b, bool highlight
     const auto boxSize = (float) kf::smallest (px (16), b.getHeight() - 4);
     drawTickBox (g, b, 2.0f, ((float) b.getHeight() - boxSize) * 0.5f, boxSize, boxSize, b.getToggleState(), b.isEnabled(),
                  highlighted, down);
-    g.setColour (b.isEnabled() ? text : textSecondary);
+    g.setColour (juceColour (b.isEnabled() ? text : textSecondary));
     g.setFont (font());
     g.drawFittedText (b.getButtonText(), b.getLocalBounds().withTrimmedLeft (kf::roundToInt (boxSize) + 8), kf::draw::centredLeft, 1);
 }
@@ -698,8 +698,8 @@ Font LookAndFeel::getPopupMenuFont() { return font(); }
 
 void LookAndFeel::drawPopupMenuBackgroundWithOptions (Graphics& g, int w, int h, const PopupMenu::Options&)
 {
-    g.fillAll (raised);
-    g.setColour (rule);
+    g.fillAll (juceColour (raised));
+    g.setColour (juceColour (rule));
     g.drawRect (0, 0, w, h, 1);
 }
 
@@ -730,13 +730,13 @@ void LookAndFeel::drawMenuBackground (kf::draw::Canvas& c, float w, float h)
     Pen g (c);
     g.fillAll (raised);
     g.setColour (rule);
-    g.drawRect (juce::Rectangle<int> (0, 0, (int) w, (int) h), 1);
+    g.drawRect (kf::draw::IntRect (0, 0, (int) w, (int) h), 1);
 }
 
 void LookAndFeel::drawMenuItem (kf::draw::Canvas& c, kf::draw::Rect a, const kf::ui::Menu::Item& item, bool highlighted, bool hasSubMenu)
 {
     Pen g (c);
-    const juce::Rectangle<int> area ((int) a.x, (int) a.y, (int) a.w, (int) a.h);
+    const kf::draw::IntRect area ((int) a.x, (int) a.y, (int) a.w, (int) a.h);
     if (item.isSeparator())
     {
         auto r = area.reduced (5, 0);
@@ -764,7 +764,9 @@ void LookAndFeel::drawMenuItem (kf::draw::Canvas& c, kf::draw::Rect a, const kf:
     if (item.ticked)
     {
         auto tick = getTickShape (1.0f);
-        tick.applyTransform (tick.getTransformToScaleToFit (iconArea.reduced (iconArea.getWidth() / 5, 0), true));
+        // JUCE's tick shape, fitted by JUCE: its rectangle where they meet.
+        const auto box = iconArea.reduced (iconArea.getWidth() / 5, 0);
+        tick.applyTransform (tick.getTransformToScaleToFit (juce::Rectangle<float> (box.x, box.y, box.w, box.h), true));
         g.fillPath (tick);
     }
     if (hasSubMenu)
@@ -776,7 +778,7 @@ void LookAndFeel::drawMenuItem (kf::draw::Canvas& c, kf::draw::Rect a, const kf:
         path.startNewSubPath (x, halfH - arrowH * 0.5f);
         path.lineTo (x + arrowH * 0.6f, halfH);
         path.lineTo (x, halfH + arrowH * 0.5f);
-        g.strokePath (path, PathStrokeType (2.0f));
+        g.strokePath (path, kf::draw::Stroke (2.0f));
     }
     r.removeFromRight (3);
     g.drawFittedText (toJuce (item.text), r, Justification::centredLeft, 1);
@@ -814,8 +816,8 @@ void LookAndFeel::drawMenuScrollArrow (kf::draw::Canvas& c, kf::draw::Rect a, bo
 
 void LookAndFeel::drawMenuBarBackground (Graphics& g, int w, int h, bool, MenuBarComponent&)
 {
-    g.fillAll (ground);
-    g.setColour (rule);
+    g.fillAll (juceColour (ground));
+    g.setColour (juceColour (rule));
     g.fillRect (0, h - 1, w, 1);
 }
 
@@ -824,10 +826,10 @@ void LookAndFeel::drawMenuBarItem (Graphics& g, int w, int h, int, const juce::S
 {
     if (open || over)
     {
-        g.setColour (raised);
+        g.setColour (juceColour (raised));
         g.fillRect (0, 0, w, h - 1);
     }
-    g.setColour (text);
+    g.setColour (juceColour (text));
     g.setFont (getMenuBarFont (bar, 0, t));
     g.drawFittedText (t, 0, 0, w, h, kf::draw::centred, 1);
 }
@@ -836,7 +838,7 @@ static TextLayout layoutTip (const kf::String& t)
 {
     AttributedString s;
     s.setJustification (kf::draw::topLeft);
-    s.append (toJuce (t), font(), text);
+    s.append (toJuce (t), font(), juceColour (text));
     TextLayout layout;
     layout.createLayoutWithBalancedLineLengths (s, 10000.0f);
     return layout;
@@ -854,9 +856,9 @@ Rectangle<int> LookAndFeel::getTooltipBounds (const juce::String& tip, Point<int
 void LookAndFeel::drawTooltip (Graphics& g, const juce::String& t, int w, int h)
 {
     const auto bounds = Rectangle<int> (w, h).toFloat();
-    g.setColour (raised);
+    g.setColour (juceColour (raised));
     g.fillRoundedRectangle (bounds, 4.0f);
-    g.setColour (rule);
+    g.setColour (juceColour (rule));
     g.drawRoundedRectangle (bounds.reduced (0.5f), 4.0f, 1.0f);
     layoutTip (t).draw (g, bounds.reduced (10.0f, 6.0f));
 }
@@ -891,7 +893,7 @@ kf::draw::Point LookAndFeel::tipSize (const kf::String& tip)
 void LookAndFeel::drawTip (kf::draw::Canvas& c, const kf::String& t, kf::draw::Rect area)
 {
     Pen g (c);
-    const auto bounds = Rectangle<float> (area.x, area.y, area.w, area.h);
+    const auto bounds = kf::draw::Rect (area.x, area.y, area.w, area.h);
     g.setColour (raised);
     g.fillRoundedRectangle (bounds, 4.0f);
     g.setColour (rule);
@@ -910,28 +912,28 @@ void LookAndFeel::drawTip (kf::draw::Canvas& c, const kf::String& t, kf::draw::R
 void LookAndFeel::drawScrollbar (Graphics& g, juce::ScrollBar&, int x, int y, int w, int h, bool vertical,
                                  int thumbStart, int thumbSize, bool over, bool down)
 {
-    g.setColour (sunken);
+    g.setColour (juceColour (sunken));
     g.fillRect (x, y, w, h);
     const auto thumb = vertical ? Rectangle<int> (x, thumbStart, w, thumbSize) : Rectangle<int> (thumbStart, y, thumbSize, h);
-    g.setColour (down ? control : (over ? edge : scrollGrab));
+    g.setColour (juceColour (down ? control : (over ? edge : scrollGrab)));
     g.fillRoundedRectangle (thumb.toFloat().reduced (2.0f), 3.0f);
 }
 
 void LookAndFeel::drawCornerResizer (Graphics& g, int w, int h, bool over, bool dragging)
 {
-    g.setColour (dragging || over ? control : edge);
+    g.setColour (juceColour (dragging || over ? control : edge));
     for (float i = 0.3f; i < 1.0f; i += 0.3f)
         g.drawLine ((float) w * i, (float) h, (float) w, (float) h * i, 1.5f);
 }
 
 void LookAndFeel::drawStretchableLayoutResizerBar (Graphics& g, int w, int h, bool vertical, bool over, bool dragging)
 {
-    g.fillAll (ground);
-    g.setColour (dragging ? control : (over ? edge : rule));
+    g.fillAll (juceColour (ground));
+    g.setColour (juceColour (dragging ? control : (over ? edge : rule)));
     if (vertical) g.fillRect (w / 2 - 1, 0, 2, h);
     else g.fillRect (0, h / 2 - 1, w, 2);
     // A grip in the middle, so it reads as something to drag.
-    g.setColour (dragging || over ? control : edge);
+    g.setColour (juceColour (dragging || over ? control : edge));
     const auto c = Point<float> ((float) w * 0.5f, (float) h * 0.5f);
     for (int i = -1; i <= 1; ++i)
         g.fillEllipse (Rectangle<float> (3.0f, 3.0f).withCentre (vertical ? c.translated (0, (float) i * 6) : c.translated ((float) i * 6, 0)));
@@ -941,12 +943,12 @@ void LookAndFeel::drawComboBox (Graphics& g, int w, int h, bool down, int, int, 
 {
     const auto area = Rectangle<int> (w, h).toFloat().reduced (1.0f);
     const auto radius = kf::smallest (cornerRadius, area.getHeight() * 0.3f);
-    g.setColour (down ? controlHeld : (box.isMouseOver (true) ? controlHover : control));
+    g.setColour (juceColour (down ? controlHeld : (box.isMouseOver (true) ? controlHover : control)));
     g.fillRoundedRectangle (area, radius);
     Path arrow;
     const auto ax = area.getRight() - 12.0f, ay = area.getCentreY();
     arrow.addTriangle (ax - 4.0f, ay - 2.0f, ax + 4.0f, ay - 2.0f, ax, ay + 3.0f);
-    g.setColour (ink);
+    g.setColour (juceColour (ink));
     g.fillPath (arrow);
     if (box.hasKeyboardFocus (true)) drawFocusRing (g, area, radius);
 }
@@ -957,7 +959,7 @@ void LookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
 {
     label.setBounds (4, 0, box.getWidth() - 22, box.getHeight());
     label.setFont (getComboBoxFont (box));
-    label.setColour (juce::Label::textColourId, ink);
+    label.setColour (juce::Label::textColourId, juceColour (ink));
 }
 
 void LookAndFeel::drawLinearSlider (Graphics& g, int x, int y, int w, int h, float pos, float, float,
@@ -968,17 +970,17 @@ void LookAndFeel::drawLinearSlider (Graphics& g, int x, int y, int w, int h, flo
     const float track = 4.0f;
     auto rail = vertical ? Rectangle<float> (track, r.getHeight()).withCentre (r.getCentre())
                          : Rectangle<float> (r.getWidth(), track).withCentre (r.getCentre());
-    g.setColour (sunken);
+    g.setColour (juceColour (sunken));
     g.fillRoundedRectangle (rail, 2.0f);
-    g.setColour (edge);
+    g.setColour (juceColour (edge));
     g.drawRoundedRectangle (rail, 2.0f, 1.0f);
     const float thumbLong = 10.0f, thumbShort = vertical ? kf::smallest (r.getWidth(), 22.0f) : kf::smallest (r.getHeight(), 18.0f);
     auto thumb = vertical ? Rectangle<float> (thumbShort, thumbLong).withCentre ({ r.getCentreX(), pos })
                           : Rectangle<float> (thumbLong, thumbShort).withCentre ({ pos, r.getCentreY() });
     const bool held = s.isMouseButtonDown();
-    g.setColour (held ? accent : (s.isMouseOver() ? controlHover : control));
+    g.setColour (juceColour (held ? accent : (s.isMouseOver() ? controlHover : control)));
     g.fillRoundedRectangle (thumb, 3.0f);
-    g.setColour (ink);
+    g.setColour (juceColour (ink));
     if (vertical) g.fillRect (thumb.withSizeKeepingCentre (thumb.getWidth() - 6.0f, 1.5f));
     else g.fillRect (thumb.withSizeKeepingCentre (1.5f, thumb.getHeight() - 6.0f));
     if (s.hasKeyboardFocus (false)) drawFocusRing (g, thumb.expanded (3.0f), 4.0f);
@@ -993,16 +995,16 @@ void LookAndFeel::drawRotarySlider (Graphics& g, int x, int y, int w, int h, flo
     const auto angle = start + pos * (end - start);
     Path back;
     back.addCentredArc (c.x, c.y, radius - 2.0f, radius - 2.0f, 0.0f, start, end, true);
-    g.setColour (rule);
+    g.setColour (juceColour (rule));
     g.strokePath (back, PathStrokeType (3.0f, PathStrokeType::curved, PathStrokeType::rounded));
     // A pan knob fills from the centre.
     const bool centred = s.getMinimum() < 0 && s.getMaximum() > 0;
     const float from = centred ? (start + end) * 0.5f : start;
     Path value;
     value.addCentredArc (c.x, c.y, radius - 2.0f, radius - 2.0f, 0.0f, kf::smallest (from, angle), kf::largest (from, angle), true);
-    g.setColour (s.isMouseButtonDown() ? accent : control);
+    g.setColour (juceColour (s.isMouseButtonDown() ? accent : control));
     g.strokePath (value, PathStrokeType (3.0f, PathStrokeType::curved, PathStrokeType::rounded));
-    g.setColour (text);
+    g.setColour (juceColour (text));
     g.drawLine (c.x, c.y, c.x + (radius - 5.0f) * std::sin (angle), c.y - (radius - 5.0f) * std::cos (angle), 2.0f);
     if (s.hasKeyboardFocus (false)) drawFocusRing (g, r.withSizeKeepingCentre (size + 4, size + 4), size * 0.5f);
 }
@@ -1012,17 +1014,17 @@ void LookAndFeel::drawLinearSlider (kf::draw::Canvas& c, const kf::ui::Slider& s
 {
     Pen g (c);
     const bool vertical = s.isVertical();
-    const auto r = Rectangle<int> ((int) a.x, (int) a.y, (int) a.w, (int) a.h).toFloat();
+    const auto r = kf::draw::IntRect ((int) a.x, (int) a.y, (int) a.w, (int) a.h).toFloat();
     const float track = 4.0f;
-    auto rail = vertical ? Rectangle<float> (track, r.getHeight()).withCentre (r.getCentre())
-                         : Rectangle<float> (r.getWidth(), track).withCentre (r.getCentre());
+    auto rail = vertical ? kf::draw::Rect (track, r.getHeight()).withCentre (r.getCentre())
+                         : kf::draw::Rect (r.getWidth(), track).withCentre (r.getCentre());
     g.setColour (sunken);
     g.fillRoundedRectangle (rail, 2.0f);
     g.setColour (edge);
     g.drawRoundedRectangle (rail, 2.0f, 1.0f);
     const float thumbLong = 10.0f, thumbShort = vertical ? kf::smallest (r.getWidth(), 22.0f) : kf::smallest (r.getHeight(), 18.0f);
-    auto thumb = vertical ? Rectangle<float> (thumbShort, thumbLong).withCentre ({ r.getCentreX(), pos })
-                          : Rectangle<float> (thumbLong, thumbShort).withCentre ({ pos, r.getCentreY() });
+    auto thumb = vertical ? kf::draw::Rect (thumbShort, thumbLong).withCentre ({ r.getCentreX(), pos })
+                          : kf::draw::Rect (thumbLong, thumbShort).withCentre ({ pos, r.getCentreY() });
     const bool held = s.isMouseButtonDown();
     g.setColour (held ? accent : (s.isOver() ? controlHover : control));
     g.fillRoundedRectangle (thumb, 3.0f);
@@ -1035,7 +1037,7 @@ void LookAndFeel::drawLinearSlider (kf::draw::Canvas& c, const kf::ui::Slider& s
 void LookAndFeel::drawRotarySlider (kf::draw::Canvas& canvas, const kf::ui::Slider& s, kf::draw::Rect a, float pos, float start, float end)
 {
     Pen g (canvas);
-    const auto r = Rectangle<int> ((int) a.x, (int) a.y, (int) a.w, (int) a.h).toFloat().reduced (3.0f);
+    const auto r = kf::draw::IntRect ((int) a.x, (int) a.y, (int) a.w, (int) a.h).toFloat().reduced (3.0f);
     const auto size = kf::smallest (r.getWidth(), r.getHeight());
     const auto c = r.getCentre();
     const auto radius = size * 0.5f;
@@ -1043,14 +1045,14 @@ void LookAndFeel::drawRotarySlider (kf::draw::Canvas& canvas, const kf::ui::Slid
     Path back;
     back.addCentredArc (c.x, c.y, radius - 2.0f, radius - 2.0f, 0.0f, start, end, true);
     g.setColour (rule);
-    g.strokePath (back, PathStrokeType (3.0f, PathStrokeType::curved, PathStrokeType::rounded));
+    g.strokePath (back, kf::draw::Stroke (3.0f, kf::draw::Stroke::Joint::Curved, kf::draw::Stroke::End::Rounded));
     // A pan knob fills from the centre.
     const bool centred = s.getMinimum() < 0 && s.getMaximum() > 0;
     const float from = centred ? (start + end) * 0.5f : start;
     Path value;
     value.addCentredArc (c.x, c.y, radius - 2.0f, radius - 2.0f, 0.0f, kf::smallest (from, angle), kf::largest (from, angle), true);
     g.setColour (s.isMouseButtonDown() ? accent : control);
-    g.strokePath (value, PathStrokeType (3.0f, PathStrokeType::curved, PathStrokeType::rounded));
+    g.strokePath (value, kf::draw::Stroke (3.0f, kf::draw::Stroke::Joint::Curved, kf::draw::Stroke::End::Rounded));
     g.setColour (text);
     g.drawLine (c.x, c.y, c.x + (radius - 5.0f) * std::sin (angle), c.y - (radius - 5.0f) * std::cos (angle), 2.0f);
     if (s.hasKeyboardFocus()) drawFocusRing (g, r.withSizeKeepingCentre (size + 4, size + 4), size * 0.5f);
@@ -1063,7 +1065,7 @@ void LookAndFeel::drawSliderValue (kf::draw::Canvas& c, const kf::ui::Slider& s,
     const auto f = font (smallPoints);
     g.setColour (text.withMultipliedAlpha (s.isEnabled() ? 1.0f : 0.5f));
     g.setFont (f);
-    const auto area = Rectangle<int> ((int) box.x, (int) box.y, (int) box.w, (int) box.h).reduced (5, 1);
+    const auto area = kf::draw::IntRect ((int) box.x, (int) box.y, (int) box.w, (int) box.h).reduced (5, 1);
     g.drawFittedText (toJuce (words), area, kf::draw::centred, kf::largest (1, (int) ((float) area.getHeight() / f.getHeight())), 0.0f);
 }
 
@@ -1071,7 +1073,7 @@ void LookAndFeel::drawSliderValue (kf::draw::Canvas& c, const kf::ui::Slider& s,
 void LookAndFeel::drawComboBox (kf::draw::Canvas& c, const kf::ui::ComboBox& box, bool down)
 {
     Pen g (c);
-    const auto area = Rectangle<int> (box.getWidth(), box.getHeight()).toFloat().reduced (1.0f);
+    const auto area = kf::draw::IntRect (box.getWidth(), box.getHeight()).toFloat().reduced (1.0f);
     const auto radius = kf::smallest (cornerRadius, area.getHeight() * 0.3f);
     g.setColour (down ? controlHeld : (box.isOver() ? controlHover : control));
     g.fillRoundedRectangle (area, radius);
@@ -1100,7 +1102,7 @@ void LookAndFeel::drawComboBoxText (kf::draw::Canvas& c, const kf::ui::ComboBox&
     g.setColour (ink.withMultipliedAlpha (alpha));
     g.setFont (f);
     // JUCE's draws the nothing-chosen words in the label's own place from the box's corner.
-    const auto area = (nothingChosen ? Rectangle<int> ((int) at.w, (int) at.h) : Rectangle<int> ((int) at.x, (int) at.y, (int) at.w, (int) at.h)).reduced (5, 1);
+    const auto area = (nothingChosen ? kf::draw::IntRect ((int) at.w, (int) at.h) : kf::draw::IntRect ((int) at.x, (int) at.y, (int) at.w, (int) at.h)).reduced (5, 1);
     g.drawFittedText (toJuce (words), area, kf::draw::centredLeft, kf::largest (1, (int) ((float) area.getHeight() / f.getHeight())), 0.0f);
 }
 
@@ -1110,19 +1112,19 @@ void LookAndFeel::drawComboBoxText (kf::draw::Canvas& c, const kf::ui::ComboBox&
 void LookAndFeel::drawLabel (kf::draw::Canvas& c, const kf::ui::Label& l)
 {
     Pen g (c);
-    const auto bounds = Rectangle<int> (l.getWidth(), l.getHeight());
-    g.setColour (l.getBackgroundColour() ? Colour (l.getBackgroundColour()->argb) : Colours::transparentBlack);
+    const auto bounds = kf::draw::IntRect (l.getWidth(), l.getHeight());
+    g.setColour (l.getBackgroundColour() ? Colour (l.getBackgroundColour()->argb) : Colour (0u));   // none: transparent
     g.fillRect (bounds);
     const auto alpha = l.isEnabled() ? 1.0f : 0.5f;
     const auto f = kal::JuceCanvas::fontFor (l.getFont());
     g.setColour ((l.getTextColour() ? Colour (l.getTextColour()->argb) : text).withMultipliedAlpha (alpha));
     g.setFont (f);
     const auto a = l.textArea();
-    const auto area = Rectangle<int> ((int) a.x, (int) a.y, (int) a.w, (int) a.h);
+    const auto area = kf::draw::IntRect ((int) a.x, (int) a.y, (int) a.w, (int) a.h);
     if (! l.isBeingEdited())   // the box typed into covers it, as JUCE's Label
         g.drawFittedText (toJuce (l.getText()), area, l.getJustificationType(),
                           kf::largest (1, (int) ((float) area.getHeight() / f.getHeight())), l.getMinimumHorizontalScale());
-    g.setColour ((l.getOutlineColour() ? Colour (l.getOutlineColour()->argb) : Colours::transparentBlack).withMultipliedAlpha (alpha));
+    g.setColour ((l.getOutlineColour() ? Colour (l.getOutlineColour()->argb) : Colour (0u)).withMultipliedAlpha (alpha));
     g.drawRect (bounds);
 }
 
@@ -1229,7 +1231,7 @@ juce::Label* LookAndFeel::createSliderTextBox (juce::Slider& s)
 {
     auto* l = LookAndFeel_V4::createSliderTextBox (s);
     l->setFont (font (smallPoints));
-    l->setColour (juce::Label::textColourId, text);
+    l->setColour (juce::Label::textColourId, juceColour (text));
     l->setColour (juce::Label::backgroundColourId, Colours::transparentBlack);
     l->setColour (juce::Label::outlineColourId, Colours::transparentBlack);
     return l;
@@ -1237,13 +1239,13 @@ juce::Label* LookAndFeel::createSliderTextBox (juce::Slider& s)
 
 void LookAndFeel::fillTextEditorBackground (Graphics& g, int w, int h, TextEditor&)
 {
-    g.setColour (sunken);
+    g.setColour (juceColour (sunken));
     g.fillRoundedRectangle (Rectangle<int> (w, h).toFloat(), 4.0f);
 }
 
 void LookAndFeel::drawTextEditorOutline (Graphics& g, int w, int h, TextEditor& e)
 {
-    g.setColour (e.hasKeyboardFocus (true) ? focusRing : edge);
+    g.setColour (juceColour (e.hasKeyboardFocus (true) ? focusRing : edge));
     g.drawRoundedRectangle (Rectangle<int> (w, h).toFloat().reduced (0.5f), 4.0f, e.hasKeyboardFocus (true) ? 2.0f : 1.0f);
 }
 
@@ -1276,10 +1278,9 @@ void HouseButton::setTip (const juce::String& tip)
 }
 
 
-void HouseButton::setOnColour (std::optional<juce::Colour> left, std::optional<juce::Colour> right)
+void HouseButton::setOnColour (std::optional<Colour> left, std::optional<Colour> right)
 {
-    auto colour = [] (std::optional<juce::Colour> c) { return c ? std::optional<kf::draw::Colour> (kf::draw::Colour (c->getARGB())) : std::nullopt; };
-    setOnColours (colour (left), colour (right));
+    setOnColours (left, right);
 }
 
 int HouseButton::idealWidth (int height)

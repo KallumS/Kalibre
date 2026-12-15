@@ -79,7 +79,7 @@ private:
     int sortColumn = 0;
     bool sortUp = true;
 
-    juce::Rectangle<int> headerArea, infoArea;
+    kf::draw::IntRect headerArea, infoArea;
     std::vector<int> columnEdges (int width) const;
     std::vector<const Row*> chosen() const;
     void updateButtons();

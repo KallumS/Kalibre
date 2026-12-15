@@ -410,30 +410,30 @@ public:
     //==========================================================================
     void paint (Graphics& g) override
     {
-        g.fillAll (theme::sunken);
+        g.fillAll (juceColour (theme::sunken));
         const auto& k = proc.kit();
         g.setFont (theme::font (theme::smallPoints));
-        g.setColour (theme::textSecondary);
+        g.setColour (juceColour (theme::textSecondary));
         g.drawText ("Pads " + String (drumpads::noteName (k.view)) + " to " + String (drumpads::noteName (k.view + drumpads::shown - 1))
                         + "  (" + String (k.view) + " to " + String (k.view + drumpads::shown - 1) + ")",
                     rangeArea, kf::draw::centredLeft, true);
         // The chosen pad: its name, its note, its sound.
         const auto& p = k.pads[(size_t) proc.selected];
         auto h = headArea;
-        g.setColour (theme::text);
+        g.setColour (juceColour (theme::text));
         g.setFont (theme::font (theme::bodyPoints, true));
         g.drawFittedText (padName (k, proc.selected), h.removeFromTop (h.getHeight() / 2), kf::draw::centredLeft, 1);
         g.setFont (theme::font (theme::smallPoints));
-        g.setColour (theme::textSecondary);
+        g.setColour (juceColour (theme::textSecondary));
         g.drawFittedText ("Played by " + noteText (proc.selected), h, kf::draw::centredLeft, 1);
         const auto said = soundOf (p);
-        g.setColour (said.isEmpty() ? theme::textSecondary : proc.padSounds (proc.selected) ? theme::text : theme::warnText);
+        g.setColour (juceColour (said.isEmpty() ? theme::textSecondary : proc.padSounds (proc.selected) ? theme::text : theme::warnText));
         g.drawFittedText (said.isEmpty() ? String ("No sound: drop one on the pad") : said + (proc.padSounds (proc.selected) ? String() : String (" (missing)")),
                           soundArea, kf::draw::centredLeft, 1);
-        g.setColour (theme::textSecondary);
+        g.setColour (juceColour (theme::textSecondary));
         g.drawFittedText ("Volume", volumeLabel.withHeight (volumeLabel.getHeight() / 2), kf::draw::centredLeft, 1);
         g.drawFittedText ("Pan", panLabel.withHeight (panLabel.getHeight() / 2), kf::draw::centredLeft, 1);
-        g.setColour (theme::text);
+        g.setColour (juceColour (theme::text));
         g.drawFittedText (volumeText (p.volumeDb), volumeLabel.withTrimmedTop (volumeLabel.getHeight() / 2), kf::draw::centredLeft, 1);
         g.drawFittedText (panText (p.pan), panLabel.withTrimmedTop (panLabel.getHeight() / 2), kf::draw::centredLeft, 1);
     }
@@ -667,9 +667,9 @@ void Overview::paint (kf::draw::Canvas& canvas)
     for (int i = 0; i < drumpads::padCount; ++i)
     {
         const int row = rows - 1 - i / drumpads::perRow, col = i % drumpads::perRow;
-        const auto cell = Rectangle<float> ((float) col * cw, (float) row * rh, cw, rh).reduced (1.0f, rh > 4.0f ? 1.0f : 0.5f);
+        const auto cell = kf::draw::Rect ((float) col * cw, (float) row * rh, cw, rh).reduced (1.0f, rh > 4.0f ? 1.0f : 0.5f);
         const auto& p = k.pads[(size_t) i];
-        Colour c = theme::raised;
+        kf::draw::Colour c = theme::raised;
         if (p.hasSound()) c = drumpads::heard (k, i) ? theme::control : theme::scrollGrab;
         if (p.solo) c = theme::accent;
         if (lit[(size_t) i] > 0) c = theme::playhead;
@@ -679,7 +679,7 @@ void Overview::paint (kf::draw::Canvas& canvas)
     // The sixteen shown.
     const int firstRow = rows - 1 - (k.view + drumpads::shown - 1) / drumpads::perRow;
     g.setColour (theme::playhead);
-    g.drawRect (Rectangle<float> (0.0f, (float) firstRow * rh, (float) getWidth(), rh * (float) (drumpads::shown / drumpads::perRow)), 1.5f);
+    g.drawRect (kf::draw::Rect (0.0f, (float) firstRow * rh, (float) getWidth(), rh * (float) (drumpads::shown / drumpads::perRow)), 1.5f);
 }
 
 void Overview::moveTo (float y)

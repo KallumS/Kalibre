@@ -31,7 +31,7 @@ class ClipLauncherView : public kf::ui::View, public kf::ui::DropTarget, public 
 public:
     // A clip's whole name and length where the pointer rests: in a short rack a long name is cut.
     kf::String getTooltip() const override { return kf::String (tipAt (lastMouse).toStdString()); }
-    String tipAt (juce::Point<int> at) const
+    String tipAt (kf::draw::IntPoint at) const
     {
         const auto h = hitAt (at);
         if (h.kind == Hit::Cell)
@@ -55,28 +55,28 @@ public:
 
     //==========================================================================
     // Where things are.
-    juce::Rectangle<int> gridArea() const { return uikf::area (*this).reduced (theme::px (8)).withTrimmedTop (theme::px (34)); }
+    kf::draw::IntRect gridArea() const { return uikf::area (*this).reduced (theme::px (8)).withTrimmedTop (theme::px (34)); }
     int headerWidth() const { return theme::px (34); }
     int headerHeight() const { return theme::px (26); }
-    juce::Rectangle<int> columnHeader (int c) const
+    kf::draw::IntRect columnHeader (int c) const
     {
         const auto g = gridArea();
         const int w = (g.getWidth() - headerWidth()) / kf::largest (1, proc.grid().columns);
         return { g.getX() + headerWidth() + c * w, g.getY(), w, headerHeight() };
     }
-    juce::Rectangle<int> rowHeader (int r) const
+    kf::draw::IntRect rowHeader (int r) const
     {
         const auto g = gridArea();
         const int h = (g.getHeight() - headerHeight()) / kf::largest (1, proc.grid().rows);
         return { g.getX(), g.getY() + headerHeight() + r * h, headerWidth(), h };
     }
-    juce::Rectangle<int> cell (int c, int r) const
+    kf::draw::IntRect cell (int c, int r) const
     {
         const auto col = columnHeader (c), row = rowHeader (r);
         return { col.getX(), row.getY(), col.getWidth(), row.getHeight() };
     }
     struct Hit { enum Kind { None, Column, Row, Cell } kind = None; int column = -1, row = -1; };
-    Hit hitAt (juce::Point<int> p) const
+    Hit hitAt (kf::draw::IntPoint p) const
     {
         const auto& g = proc.grid();
         for (int c = 0; c < g.columns; ++c) if (columnHeader (c).contains (p)) return { Hit::Column, c, -1 };
@@ -100,7 +100,7 @@ public:
                           uikf::area (*this).reduced (theme::px (8)).removeFromTop (theme::px (28)),
                           kf::draw::centredLeft, 2);
 
-        auto header = [&] (juce::Rectangle<int> r, const String& name, launcher::Lit lit)
+        auto header = [&] (kf::draw::IntRect r, const String& name, launcher::Lit lit)
         {
             const auto box = r.reduced (2).toFloat();
             const bool all = lit == launcher::Lit::All;
@@ -167,7 +167,7 @@ public:
                 {
                     const float x = box.getX() + box.getWidth() * (float) launcher::placeIn (proc.songPpq(), s.beats);
                     g.setColour (theme::ink);
-                    g.fillRect (juce::Rectangle<float> (box.getX(), box.getBottom() - 3.0f, x - box.getX(), 2.0f));
+                    g.fillRect (kf::draw::Rect (box.getX(), box.getBottom() - 3.0f, x - box.getX(), 2.0f));
                 }
             }
     }
@@ -253,13 +253,13 @@ public:
 
     //==========================================================================
     // Drops: a sound from the browser or the Finder, a clip from the arrangement.
-    static juce::Point<int> pointOf (kf::draw::Point p) { return { kf::roundToInt (p.x), kf::roundToInt (p.y) }; }
+    static kf::draw::IntPoint pointOf (kf::draw::Point p) { return { kf::roundToInt (p.x), kf::roundToInt (p.y) }; }
     bool interestedInDrag (const kf::ui::DragItem& d) override
     {
         const auto t = String::fromUTF8 (d.description.toRawUTF8());
         return t.startsWith ("file:") || t.startsWith ("clip:");
     }
-    void showDrop (juce::Point<int> p)
+    void showDrop (kf::draw::IntPoint p)
     {
         const auto h = hitAt (p);
         const Hit next = h.kind == Hit::Cell ? h : Hit {};
@@ -308,7 +308,7 @@ public:
     uikf::FilePanels chooser;
     bool dropping = false, wasPlaying = false;
     Hit dropAt;
-    juce::Point<int> lastMouse;
+    kf::draw::IntPoint lastMouse;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 

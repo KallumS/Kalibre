@@ -63,7 +63,7 @@ private:
     kf::draw::PictureRef spectrogram;
     int selStart = -1, selEnd = -1, dragFrom = -1;
 
-    juce::Rectangle<int> waveArea() const;
+    kf::draw::IntRect waveArea() const;
     int sampleAt (float x) const;
     float xOf (int sample) const;
     void makePeaks();

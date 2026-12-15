@@ -11,10 +11,14 @@
 
 #include <cmath>
 
+#include "Maths.h"
 #include "Text.h"
 
 #include <cstdint>
+#include <limits>
 #include <memory>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace kf::draw
@@ -29,27 +33,383 @@ struct Colour
     constexpr uint8_t red() const { return (uint8_t) (argb >> 16); }
     constexpr uint8_t green() const { return (uint8_t) (argb >> 8); }
     constexpr uint8_t blue() const { return (uint8_t) argb; }
-    // Its alpha times this, as JUCE's Colour::withMultipliedAlpha rounds it (halves to even, its roundToInt).
+    // Its alpha times this, as JUCE's Colour::withMultipliedAlpha sums and rounds it
+    // (the alpha byte times m, halves to even; 0199 layer 5: it had been m of the
+    // alpha as a fraction, a step apart from JUCE's at a few halves).
     Colour withMultipliedAlpha (float m) const
     {
-        const float a = (float) alpha() / 255.0f * m;
-        const uint32_t byte = a <= 0.0f ? 0u : a >= 1.0f ? 255u : (uint32_t) (int) std::nearbyint ((double) (a * 255.0f));
-        return Colour ((argb & 0x00ffffffu) | (byte << 24));
+        const int byte = kf::limit (0, 0xff, kf::roundToInt (m * (float) alpha()));
+        return Colour ((argb & 0x00ffffffu) | ((uint32_t) byte << 24));
     }
     bool operator== (const Colour&) const = default;
+
+    // JUCE's Colour's calls, by its names, with its answers to the bit (0199, layer 5).
+    // (Made with nothing, a Colour is opaque black, not JUCE's transparent black.)
+    static constexpr Colour fromRGB (uint8_t r, uint8_t g, uint8_t b) { return fromRGBA (r, g, b, 255); }
+    static constexpr Colour fromRGBA (uint8_t r, uint8_t g, uint8_t b, uint8_t a)
+    {
+        return Colour (((uint32_t) a << 24) | ((uint32_t) r << 16) | ((uint32_t) g << 8) | (uint32_t) b);
+    }
+    static Colour fromFloatRGBA (float r, float g, float b, float a);
+    static Colour fromHSV (float hue, float saturation, float brightness, float alpha);
+    static Colour fromHSL (float hue, float saturation, float lightness, float alpha);
+    static Colour greyLevel (float brightness);
+    constexpr uint32_t getARGB() const { return argb; }
+    constexpr uint8_t getAlpha() const { return alpha(); }
+    constexpr uint8_t getRed() const { return red(); }
+    constexpr uint8_t getGreen() const { return green(); }
+    constexpr uint8_t getBlue() const { return blue(); }
+    float getFloatAlpha() const { return (float) getAlpha() / 255.0f; }
+    float getFloatRed() const { return (float) getRed() / 255.0f; }
+    float getFloatGreen() const { return (float) getGreen() / 255.0f; }
+    float getFloatBlue() const { return (float) getBlue() / 255.0f; }
+    constexpr bool isTransparent() const { return getAlpha() == 0; }
+    constexpr bool isOpaque() const { return getAlpha() == 0xff; }
+    constexpr Colour withAlpha (uint8_t a) const { return Colour ((argb & 0x00ffffffu) | ((uint32_t) a << 24)); }
+    Colour withAlpha (float a) const;
+    // JUCE's premultiplied pixel, and its blends.
+    uint32_t premultiplied() const;
+    Colour interpolatedWith (Colour other, float proportionOfOther) const;
+    Colour overlaidWith (Colour src) const;
+    Colour brighter (float amount = 0.4f) const;
+    Colour darker (float amount = 0.4f) const;
+    Colour contrasting (float amount = 1.0f) const;
+    float getHue() const;
+    float getSaturation() const;
+    float getBrightness() const;
+    float getLightness() const;
+    float getPerceivedBrightness() const;
+    void getHSB (float& h, float& s, float& b) const;
+    void getHSL (float& h, float& s, float& l) const;
+    Colour withHue (float) const;
+    Colour withSaturation (float) const;
+    Colour withBrightness (float) const;
+    Colour withRotatedHue (float) const;
+    Colour withMultipliedSaturation (float) const;
+    Colour withMultipliedBrightness (float) const;
 };
 
-struct Point { float x = 0, y = 0; bool operator== (const Point&) const = default; };
-
-struct Rect
+// A point, and a rectangle, of whole numbers or of points (0199, layer 5: in
+// place of JUCE's Point and Rectangle). Each has JUCE's calls by JUCE's own
+// names and gives JUCE's answers to the bit (a whole-number rectangle's centre
+// rounded down, a scaled one grown to whole numbers, rounding halves to even),
+// so a view's layout code moves across unchanged. Point and Rect are of points;
+// IntPoint and IntRect of whole numbers.
+namespace geometry
 {
-    float x = 0, y = 0, w = 0, h = 0;
-    float right() const { return x + w; }
-    float bottom() const { return y + h; }
-    bool empty() const { return w <= 0 || h <= 0; }
-    bool overlaps (const Rect& o) const { return x < o.right() && o.x < right() && y < o.bottom() && o.y < bottom(); }
-    bool operator== (const Rect&) const = default;
+// JUCE's floor and ceiling to an int, held to an int's range.
+inline int floorAsInt (int n) { return n; }
+inline int floorAsInt (float n) { return n > (float) std::numeric_limits<int>::min() ? (int) std::floor (n) : std::numeric_limits<int>::min(); }
+inline int floorAsInt (double n) { return n > (double) std::numeric_limits<int>::min() ? (int) std::floor (n) : std::numeric_limits<int>::min(); }
+inline int ceilAsInt (int n) { return n; }
+inline int ceilAsInt (float n) { return n < (float) std::numeric_limits<int>::max() ? (int) std::ceil (n) : std::numeric_limits<int>::max(); }
+inline int ceilAsInt (double n) { return n < (double) std::numeric_limits<int>::max() ? (int) std::ceil (n) : std::numeric_limits<int>::max(); }
+// The float a type's distances and angles are in: a double's double, anything else's float.
+template <typename T> using FloatOf = std::conditional_t<std::is_same_v<T, double>, double, float>;
+template <typename T> T hypot (T a, T b)
+{
+    if constexpr (std::is_same_v<T, float>) return std::hypot (a, b);
+    else return static_cast<T> (std::hypot ((double) a, (double) b));
+}
+}
+
+template <typename T>
+struct PointOf
+{
+    T x {}, y {};
+
+    constexpr PointOf() = default;
+    constexpr PointOf (T newX, T newY) : x (newX), y (newY) {}
+    bool operator== (const PointOf&) const = default;
+
+    constexpr bool isOrigin() const { return *this == PointOf(); }
+    bool isFinite() const { return std::isfinite ((double) x) && std::isfinite ((double) y); }
+    constexpr T getX() const { return x; }
+    constexpr T getY() const { return y; }
+    void setX (T v) { x = v; }
+    void setY (T v) { y = v; }
+    void setXY (T newX, T newY) { x = newX; y = newY; }
+    void addXY (T dx, T dy) { x += dx; y += dy; }
+    constexpr PointOf withX (T v) const { return { v, y }; }
+    constexpr PointOf withY (T v) const { return { x, v }; }
+    constexpr PointOf translated (T dx, T dy) const { return { (T) (x + dx), (T) (y + dy) }; }
+    constexpr PointOf operator+ (PointOf o) const { return { (T) (x + o.x), (T) (y + o.y) }; }
+    PointOf& operator+= (PointOf o) { x += o.x; y += o.y; return *this; }
+    constexpr PointOf operator- (PointOf o) const { return { (T) (x - o.x), (T) (y - o.y) }; }
+    PointOf& operator-= (PointOf o) { x -= o.x; y -= o.y; return *this; }
+    constexpr PointOf operator-() const { return { (T) -x, (T) -y }; }
+    template <typename O> constexpr PointOf operator* (PointOf<O> o) const { return { (T) (x * o.x), (T) (y * o.y) }; }
+    template <typename O> constexpr PointOf operator/ (PointOf<O> o) const { return { (T) (x / o.x), (T) (y / o.y) }; }
+    template <typename O> constexpr PointOf operator* (O m) const
+    {
+        using C = std::common_type_t<T, O>;
+        return { (T) ((C) x * (C) m), (T) ((C) y * (C) m) };
+    }
+    template <typename O> constexpr PointOf operator/ (O d) const
+    {
+        using C = std::common_type_t<T, O>;
+        return { (T) ((C) x / (C) d), (T) ((C) y / (C) d) };
+    }
+    template <typename O> PointOf& operator*= (O m) { x = (T) (x * m); y = (T) (y * m); return *this; }
+    template <typename O> PointOf& operator/= (O d) { x = (T) (x / d); y = (T) (y / d); return *this; }
+
+    T getDistanceFromOrigin() const { return geometry::hypot (x, y); }
+    T getDistanceFrom (PointOf o) const { return geometry::hypot ((T) (x - o.x), (T) (y - o.y)); }
+    constexpr T getDistanceSquaredFromOrigin() const { return x * x + y * y; }
+    constexpr T getDistanceSquaredFrom (PointOf o) const { return (*this - o).getDistanceSquaredFromOrigin(); }
+    // Clockwise from straight up, as JUCE's.
+    geometry::FloatOf<T> getAngleToPoint (PointOf o) const
+    {
+        using F = geometry::FloatOf<T>;
+        return static_cast<F> (std::atan2 (static_cast<F> (o.x - x), static_cast<F> (y - o.y)));
+    }
+    PointOf<geometry::FloatOf<T>> getPointOnCircumference (float radius, float angle) const
+    {
+        using F = geometry::FloatOf<T>;
+        return { static_cast<F> (x + radius * std::sin (angle)), static_cast<F> (y - radius * std::cos (angle)) };
+    }
+    PointOf<geometry::FloatOf<T>> getPointOnCircumference (float radiusX, float radiusY, float angle) const
+    {
+        using F = geometry::FloatOf<T>;
+        return { static_cast<F> (x + radiusX * std::sin (angle)), static_cast<F> (y - radiusY * std::cos (angle)) };
+    }
+    constexpr geometry::FloatOf<T> getDotProduct (PointOf o) const { return (geometry::FloatOf<T>) (x * o.x + y * o.y); }
+
+    constexpr PointOf<int> toInt() const { return { static_cast<int> (x), static_cast<int> (y) }; }
+    constexpr PointOf<float> toFloat() const { return { static_cast<float> (x), static_cast<float> (y) }; }
+    constexpr PointOf<double> toDouble() const { return { static_cast<double> (x), static_cast<double> (y) }; }
+    PointOf<int> roundToInt() const { return { kf::roundToInt (x), kf::roundToInt (y) }; }
 };
+template <typename T> PointOf<T> operator* (T value, PointOf<T> p) { return p * value; }
+
+using Point = PointOf<float>;
+using IntPoint = PointOf<int>;
+
+template <typename T>
+struct RectOf
+{
+    T x {}, y {}, w {}, h {};
+
+    constexpr RectOf() = default;
+    constexpr RectOf (T newX, T newY, T width, T height) : x (newX), y (newY), w (width), h (height) {}
+    constexpr RectOf (T width, T height) : w (width), h (height) {}
+    // Between two corners, either way round.
+    RectOf (PointOf<T> a, PointOf<T> b) : x (kf::smallest (a.x, b.x)), y (kf::smallest (a.y, b.y)), w ((T) (a.x - b.x)), h ((T) (a.y - b.y))
+    {
+        if (w < T()) w = (T) -w;
+        if (h < T()) h = (T) -h;
+    }
+    static constexpr RectOf leftTopRightBottom (T l, T t, T r, T b) { return { l, t, (T) (r - l), (T) (b - t) }; }
+    bool operator== (const RectOf&) const = default;
+
+    // Kalibre's own short names.
+    T right() const { return x + w; }
+    T bottom() const { return y + h; }
+    bool empty() const { return w <= T() || h <= T(); }
+    bool overlaps (const RectOf& o) const { return x < o.right() && o.x < right() && y < o.bottom() && o.y < bottom(); }
+
+    // JUCE's Rectangle's, by its names.
+    bool isEmpty() const { return w <= T() || h <= T(); }
+    bool isFinite() const { return std::isfinite ((double) x) && std::isfinite ((double) y) && std::isfinite ((double) w) && std::isfinite ((double) h); }
+    T getX() const { return x; }
+    T getY() const { return y; }
+    T getWidth() const { return w; }
+    T getHeight() const { return h; }
+    T getRight() const { return x + w; }
+    T getBottom() const { return y + h; }
+    T getCentreX() const { return x + w / (T) 2; }
+    T getCentreY() const { return y + h / (T) 2; }
+    PointOf<T> getCentre() const { return { (T) (x + w / (T) 2), (T) (y + h / (T) 2) }; }
+    T getAspectRatio (bool widthOverHeight = true) const { return widthOverHeight ? w / h : h / w; }
+    PointOf<T> getPosition() const { return { x, y }; }
+    void setPosition (PointOf<T> p) { x = p.x; y = p.y; }
+    void setPosition (T newX, T newY) { x = newX; y = newY; }
+    PointOf<T> getTopLeft() const { return { x, y }; }
+    PointOf<T> getTopRight() const { return { (T) (x + w), y }; }
+    PointOf<T> getBottomLeft() const { return { x, (T) (y + h) }; }
+    PointOf<T> getBottomRight() const { return { (T) (x + w), (T) (y + h) }; }
+    void setSize (T newW, T newH) { w = newW; h = newH; }
+    void setBounds (T newX, T newY, T newW, T newH) { x = newX; y = newY; w = newW; h = newH; }
+    void setX (T v) { x = v; }
+    void setY (T v) { y = v; }
+    void setWidth (T v) { w = v; }
+    void setHeight (T v) { h = v; }
+    void setCentre (T cx, T cy) { x = cx - w / (T) 2; y = cy - h / (T) 2; }
+    void setCentre (PointOf<T> c) { setCentre (c.x, c.y); }
+
+    RectOf withX (T v) const { return { v, y, w, h }; }
+    RectOf withY (T v) const { return { x, v, w, h }; }
+    RectOf withRightX (T v) const { return { (T) (v - w), y, w, h }; }
+    RectOf withBottomY (T v) const { return { x, (T) (v - h), w, h }; }
+    RectOf withPosition (T newX, T newY) const { return { newX, newY, w, h }; }
+    RectOf withPosition (PointOf<T> p) const { return { p.x, p.y, w, h }; }
+    RectOf withZeroOrigin() const { return { w, h }; }
+    RectOf withCentre (PointOf<T> c) const { return { (T) (c.x - w / (T) 2), (T) (c.y - h / (T) 2), w, h }; }
+    RectOf withWidth (T v) const { return { x, y, kf::largest (T(), v), h }; }
+    RectOf withHeight (T v) const { return { x, y, w, kf::largest (T(), v) }; }
+    RectOf withSize (T newW, T newH) const { return { x, y, kf::largest (T(), newW), kf::largest (T(), newH) }; }
+    RectOf withSizeKeepingCentre (T newW, T newH) const { return { (T) (x + (w - newW) / (T) 2), (T) (y + (h - newH) / (T) 2), newW, newH }; }
+    void setLeft (T v) { w = kf::largest (T(), (T) (x + w - v)); x = v; }
+    RectOf withLeft (T v) const { return { v, y, kf::largest (T(), (T) (x + w - v)), h }; }
+    void setTop (T v) { h = kf::largest (T(), (T) (y + h - v)); y = v; }
+    RectOf withTop (T v) const { return { x, v, w, kf::largest (T(), (T) (y + h - v)) }; }
+    void setRight (T v) { x = kf::smallest (x, v); w = v - x; }
+    RectOf withRight (T v) const { return { kf::smallest (x, v), y, kf::largest (T(), (T) (v - x)), h }; }
+    void setBottom (T v) { y = kf::smallest (y, v); h = v - y; }
+    RectOf withBottom (T v) const { return { x, kf::smallest (y, v), w, kf::largest (T(), (T) (v - y)) }; }
+    RectOf withTrimmedLeft (T d) const { return withLeft (x + d); }
+    RectOf withTrimmedRight (T d) const { return withWidth (w - d); }
+    RectOf withTrimmedTop (T d) const { return withTop (y + d); }
+    RectOf withTrimmedBottom (T d) const { return withHeight (h - d); }
+
+    void translate (T dx, T dy) { x += dx; y += dy; }
+    RectOf translated (T dx, T dy) const { return { (T) (x + dx), (T) (y + dy), w, h }; }
+    RectOf operator+ (PointOf<T> d) const { return { (T) (x + d.x), (T) (y + d.y), w, h }; }
+    RectOf& operator+= (PointOf<T> d) { x += d.x; y += d.y; return *this; }
+    RectOf operator- (PointOf<T> d) const { return { (T) (x - d.x), (T) (y - d.y), w, h }; }
+    RectOf& operator-= (PointOf<T> d) { x -= d.x; y -= d.y; return *this; }
+    // Scaled, then (a whole-number rectangle) grown out to whole numbers, as JUCE's.
+    template <typename F> RectOf operator* (F s) const { RectOf r (*this); r *= s; return r; }
+    template <typename F> RectOf& operator*= (F s) { *this = RectOf<F> ((F) x * s, (F) y * s, (F) w * s, (F) h * s).template roundedTo<T>(); return *this; }
+    template <typename F> RectOf operator/ (F s) const { RectOf r (*this); r /= s; return r; }
+    template <typename F> RectOf& operator/= (F s) { *this = RectOf<F> ((F) x / s, (F) y / s, (F) w / s, (F) h / s).template roundedTo<T>(); return *this; }
+
+    void expand (T dx, T dy)
+    {
+        const auto nw = kf::largest (T(), (T) (w + dx * 2)), nh = kf::largest (T(), (T) (h + dy * 2));
+        setBounds (x - dx, y - dy, nw, nh);
+    }
+    RectOf expanded (T dx, T dy) const
+    {
+        const auto nw = kf::largest (T(), (T) (w + dx * 2)), nh = kf::largest (T(), (T) (h + dy * 2));
+        return { (T) (x - dx), (T) (y - dy), nw, nh };
+    }
+    RectOf expanded (T d) const { return expanded (d, d); }
+    void reduce (T dx, T dy) { expand ((T) -dx, (T) -dy); }
+    RectOf reduced (T dx, T dy) const { return expanded ((T) -dx, (T) -dy); }
+    RectOf reduced (T d) const { return reduced (d, d); }
+
+    RectOf removeFromTop (T d) { const RectOf r (x, y, w, kf::smallest (d, h)); y += r.h; h -= r.h; return r; }
+    RectOf removeFromLeft (T d) { const RectOf r (x, y, kf::smallest (d, w), h); x += r.w; w -= r.w; return r; }
+    RectOf removeFromRight (T d) { d = kf::smallest (d, w); const RectOf r ((T) (x + w - d), y, d, h); w -= d; return r; }
+    RectOf removeFromBottom (T d) { d = kf::smallest (d, h); const RectOf r (x, (T) (y + h - d), w, d); h -= d; return r; }
+
+    PointOf<T> getConstrainedPoint (PointOf<T> p) const { return { kf::limit (x, (T) (x + w), p.x), kf::limit (y, (T) (y + h), p.y) }; }
+    template <typename F> PointOf<T> getRelativePoint (F rx, F ry) const { return { (T) (x + static_cast<T> ((F) w * rx)), (T) (y + static_cast<T> ((F) h * ry)) }; }
+    template <typename F> T proportionOfWidth (F p) const { return static_cast<T> ((F) w * p); }
+    template <typename F> T proportionOfHeight (F p) const { return static_cast<T> ((F) h * p); }
+
+    bool contains (T px, T py) const { return px >= x && py >= y && px < x + w && py < y + h; }
+    bool contains (PointOf<T> p) const { return p.x >= x && p.y >= y && p.x < x + w && p.y < y + h; }
+    bool contains (RectOf o) const { return x <= o.x && y <= o.y && x + w >= o.x + o.w && y + h >= o.y + o.h; }
+    bool intersects (RectOf o) const
+    {
+        return x + w > o.x && y + h > o.y && x < o.x + o.w && y < o.y + o.h && w > T() && h > T() && o.w > T() && o.h > T();
+    }
+    RectOf getIntersection (RectOf o) const
+    {
+        const auto nx = kf::largest (x, o.x), ny = kf::largest (y, o.y);
+        const auto nw = (T) (kf::smallest ((T) (x + w), (T) (o.x + o.w)) - nx);
+        if (nw >= T())
+        {
+            const auto nh = (T) (kf::smallest ((T) (y + h), (T) (o.y + o.h)) - ny);
+            if (nh >= T()) return { nx, ny, nw, nh };
+        }
+        return {};
+    }
+    // Clips `other` to this; false (and `other` partly changed, as JUCE's) when they don't meet.
+    bool intersectRectangle (RectOf& o) const
+    {
+        const auto maxX = kf::largest (o.x, x);
+        o.w = kf::smallest ((T) (o.x + o.w), (T) (x + w)) - maxX;
+        if (o.w > T())
+        {
+            const auto maxY = kf::largest (o.y, y);
+            o.h = kf::smallest ((T) (o.y + o.h), (T) (y + h)) - maxY;
+            if (o.h > T()) { o.x = maxX; o.y = maxY; return true; }
+        }
+        return false;
+    }
+    RectOf getUnion (RectOf o) const
+    {
+        if (o.isEmpty()) return *this;
+        if (isEmpty()) return o;
+        const auto nx = kf::smallest (x, o.x), ny = kf::smallest (y, o.y);
+        return { nx, ny, (T) (kf::largest ((T) (x + w), (T) (o.x + o.w)) - nx), (T) (kf::largest ((T) (y + h), (T) (o.y + o.h)) - ny) };
+    }
+    RectOf constrainedWithin (RectOf area) const
+    {
+        const auto p = area.withSize (area.w - w, area.h - h).getConstrainedPoint ({ x, y });
+        return { p.x, p.y, kf::smallest (w, area.w), kf::smallest (h, area.h) };
+    }
+
+    RectOf<int> getSmallestIntegerContainer() const
+    {
+        return RectOf<int>::leftTopRightBottom (geometry::floorAsInt (x), geometry::floorAsInt (y),
+                                                geometry::ceilAsInt (x + w), geometry::ceilAsInt (y + h));
+    }
+    RectOf<int> getLargestIntegerWithin() const
+    {
+        const auto l = geometry::ceilAsInt (x), t = geometry::ceilAsInt (y);
+        const auto r = geometry::floorAsInt (x + w), b = geometry::floorAsInt (y + h);
+        return { l, t, kf::largest (0, r - l), kf::largest (0, b - t) };
+    }
+    RectOf<int> toNearestInt() const { return { kf::roundToInt (x), kf::roundToInt (y), kf::roundToInt (w), kf::roundToInt (h) }; }
+    RectOf<int> toNearestIntEdges() const
+    {
+        return RectOf<int>::leftTopRightBottom (kf::roundToInt (x), kf::roundToInt (y), kf::roundToInt (x + w), kf::roundToInt (y + h));
+    }
+    RectOf<float> toFloat() const { return { static_cast<float> (x), static_cast<float> (y), static_cast<float> (w), static_cast<float> (h) }; }
+    RectOf<double> toDouble() const { return { static_cast<double> (x), static_cast<double> (y), static_cast<double> (w), static_cast<double> (h) }; }
+    // JUCE's toType: to whole numbers by the smallest that holds it.
+    template <typename U> RectOf<U> toType() const { return roundedTo<U>(); }
+    template <typename U> RectOf<U> roundedTo() const
+    {
+        if constexpr (std::is_same_v<U, int>) return getSmallestIntegerContainer();
+        else return { static_cast<U> (x), static_cast<U> (y), static_cast<U> (w), static_cast<U> (h) };
+    }
+};
+
+using Rect = RectOf<float>;
+using IntRect = RectOf<int>;
+
+// A line from one point to another: JUCE's Line's calls the views use, its answers to the bit.
+template <typename T>
+struct LineOf
+{
+    PointOf<T> start, end;
+    constexpr LineOf() = default;
+    constexpr LineOf (PointOf<T> a, PointOf<T> b) : start (a), end (b) {}
+    constexpr LineOf (T x1, T y1, T x2, T y2) : start (x1, y1), end (x2, y2) {}
+    bool operator== (const LineOf&) const = default;
+    PointOf<T> getStart() const { return start; }
+    PointOf<T> getEnd() const { return end; }
+    T getStartX() const { return start.x; }
+    T getStartY() const { return start.y; }
+    T getEndX() const { return end.x; }
+    T getEndY() const { return end.y; }
+    T getLength() const { return start.getDistanceFrom (end); }
+    // How far a point is from the line, and the nearest point on it.
+    T getDistanceFromPoint (PointOf<T> target, PointOf<T>& onLine) const
+    {
+        const auto delta = end - start;
+        const auto length = delta.x * delta.x + delta.y * delta.y;
+        if (length > 0)
+        {
+            const auto prop = ((target.x - start.x) * delta.x + (target.y - start.y) * delta.y) / (double) length;
+            if (prop >= 0 && prop <= 1.0)
+            {
+                onLine = start + delta * prop;
+                return target.getDistanceFrom (onLine);
+            }
+        }
+        const auto fromStart = target.getDistanceFrom (start), fromEnd = target.getDistanceFrom (end);
+        if (fromStart < fromEnd) { onLine = start; return fromStart; }
+        onLine = end;
+        return fromEnd;
+    }
+};
+using Line = LineOf<float>;
 
 // Where text sits in its box, as JUCE's Justification's flags.
 enum Justify : int
@@ -102,14 +462,49 @@ struct Path
     void close() { if (! pieces.empty()) pieces.back().closed = true; }
     bool empty() const { return pieces.empty(); }
     Rect bounds() const;
+
+    // JUCE's Path's calls for straight lines, by its names (0199, layer 5). Its
+    // curves aren't here: a view that draws one keeps JUCE's Path for now.
+    void startNewSubPath (float x, float y) { moveTo (x, y); }
+    void startNewSubPath (Point p) { moveTo (p.x, p.y); }
+    void lineTo (Point p) { lineTo (p.x, p.y); }
+    void closeSubPath() { close(); }
+    void clear() { pieces.clear(); }
+    // Nothing but moves: no line to draw (JUCE's isEmpty).
+    bool isEmpty() const
+    {
+        for (auto& piece : pieces)
+            if (piece.points.size() > 1) return false;
+        return true;
+    }
+    Rect getBounds() const { return bounds(); }
+    void addTriangle (float x1, float y1, float x2, float y2, float x3, float y3)
+    {
+        moveTo (x1, y1); lineTo (x2, y2); lineTo (x3, y3); close();
+    }
+    void addTriangle (Point a, Point b, Point c) { addTriangle (a.x, a.y, b.x, b.y, c.x, c.y); }
+    // From the bottom left, up, across and down, as JUCE's.
+    void addRectangle (float x, float y, float w, float h)
+    {
+        auto x1 = x, y1 = y, x2 = x + w, y2 = y + h;
+        if (w < 0) std::swap (x1, x2);
+        if (h < 0) std::swap (y1, y2);
+        moveTo (x1, y2); lineTo (x1, y1); lineTo (x2, y1); lineTo (x2, y2); close();
+    }
+    void addRectangle (Rect r) { addRectangle (r.x, r.y, r.w, r.h); }
 };
 
 // How a path's outline is drawn (JUCE's PathStrokeType, its default joints and ends).
 struct Stroke
 {
+    enum class Joint { Mitered, Curved, Beveled };
+    enum class End { Butt, Square, Rounded };
     float thickness = 1.0f;
-    enum class Joint { Mitered, Curved, Beveled } joint = Joint::Mitered;
-    enum class End { Butt, Square, Rounded } end = End::Butt;
+    Joint joint = Joint::Mitered;
+    End end = End::Butt;
+    constexpr Stroke() = default;
+    // As JUCE's PathStrokeType (thickness, joint, end) is made (0199, layer 5).
+    constexpr Stroke (float t, Joint j = Joint::Mitered, End e = End::Butt) : thickness (t), joint (j), end (e) {}
     bool operator== (const Stroke&) const = default;
 };
 

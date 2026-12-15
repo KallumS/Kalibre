@@ -282,7 +282,7 @@ void ArticulationManagerView::Arts::paintListBoxItem (int row, Pen& g, int w, in
     if (! r || row < 0 || row >= (int) r->map.articulations.size()) return;
     const auto& a = r->map.articulations[(size_t) row];
     if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
-    g.setColour (a.colour ? Colour (a.colour) : theme::control);
+    g.setColour (a.colour ? kf::draw::Colour (a.colour) : theme::control);
     g.fillRoundedRectangle (6.0f, (float) h * 0.25f, 6.0f, (float) h * 0.5f, 2.0f);
     g.setColour (theme::text);
     g.setFont (theme::font());

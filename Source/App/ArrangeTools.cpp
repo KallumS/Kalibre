@@ -12,14 +12,14 @@ namespace kal
 
 using tools::Tool;
 
-void Arrange::showToolBox (Point<int> screen)
+void Arrange::showToolBox (kf::draw::IntPoint screen)
 {
     toolDrag.reset();
     drag = Drag::None;
     ToolBox::show (c, tools::Area::Arrange, screen);
 }
 
-Rectangle<int> Arrange::rowBounds (const Row& r) const
+kf::draw::IntRect Arrange::rowBounds (const Row& r) const
 {
     const auto lanes = laneArea();
     return { lanes.getX(), lanes.getY() + r.y - scrollY, lanes.getWidth(), r.h };
@@ -388,7 +388,7 @@ void Arrange::zoomClick (int x, bool out)
 }
 
 //==============================================================================
-void Arrange::eraseAt (Point<int> p)
+void Arrange::eraseAt (kf::draw::IntPoint p)
 {
     auto& d = *toolDrag;
     const auto* row = rowAt (p.y);
@@ -422,7 +422,7 @@ void Arrange::eraseAt (Point<int> p)
     if (lane.points.size() != before) { d.changed += (int) (before - lane.points.size()); c.viewChanged(); }
 }
 
-void Arrange::muteAt (Point<int> p)
+void Arrange::muteAt (kf::draw::IntPoint p)
 {
     auto& d = *toolDrag;
     const Track* owner = nullptr;
@@ -485,7 +485,7 @@ void Arrange::paintTool (Pen& g)
             if (r.isClips() && std::find (c.range.tracks.begin(), c.range.tracks.end(), r.track) != c.range.tracks.end())
             {
                 const auto rr = rowBounds (r).toFloat();
-                const Rectangle<float> box (x0, rr.getY(), x1 - x0, rr.getHeight());
+                const kf::draw::Rect box (x0, rr.getY(), x1 - x0, rr.getHeight());
                 g.setColour (theme::playhead.withAlpha (0.18f));
                 g.fillRect (box);
                 g.setColour (theme::playhead);
@@ -515,7 +515,7 @@ void Arrange::paintTool (Pen& g)
         const Tick at = tickAt ((float) d.at.x);
         if (d.tool == Tool::Zoom && d.mode == tools::zoommode::DraggedArea && d.moved)
         {
-            const auto box = Rectangle<int> (d.down, d.at).withTop (lanes.getY()).withBottom (lanes.getBottom()).toFloat();
+            const auto box = kf::draw::IntRect (d.down, d.at).withTop (lanes.getY()).withBottom (lanes.getBottom()).toFloat();
             g.setColour (theme::playhead.withAlpha (0.12f));
             g.fillRect (box);
             g.setColour (theme::playhead);
@@ -529,7 +529,7 @@ void Arrange::paintTool (Pen& g)
                     const Tick a = std::min (d.downTick, snapped), b = std::max (d.downTick, snapped);
                     const Tick len = b - a >= c.arrangeGrid ? b - a : c.project.tempo.meterAt (a).barTicks();
                     const auto rr = rowBounds (r).toFloat().reduced (0, 2);
-                    const Rectangle<float> box (xOf (a), rr.getY(), xOf (a + len) - xOf (a), rr.getHeight());
+                    const kf::draw::Rect box (xOf (a), rr.getY(), xOf (a + len) - xOf (a), rr.getHeight());
                     g.setColour (theme::control.withAlpha (0.35f));
                     g.fillRoundedRectangle (box, 3.0f);
                     g.setColour (theme::playhead);
@@ -551,7 +551,7 @@ void Arrange::paintTool (Pen& g)
                 g.fillPath (arrow);
                 g.setFont (theme::font (theme::smallPoints));
                 g.drawText (juce::String ("Bar ") + juce::String (c.project.tempo.formatBarBeat (d.downTick)) + ui::u8 (" \xe2\x86\x92 here"),
-                            Rectangle<float> (to + 4, y + 4, 160, 16).toNearestInt(), kf::draw::centredLeft, false);
+                            kf::draw::Rect (to + 4, y + 4, 160, 16).toNearestInt(), kf::draw::centredLeft, false);
             }
         }
     }

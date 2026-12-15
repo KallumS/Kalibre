@@ -43,11 +43,11 @@ private:
     double correlation = 0;
 
     void timerCallback() override;
-    void drawSpectrum (Pen&, juce::Rectangle<float>);
-    void drawScope (Pen&, juce::Rectangle<float>);
-    void drawPhase (Pen&, juce::Rectangle<float>);
-    void drawTuner (Pen&, juce::Rectangle<float>);
-    void panel (Pen&, juce::Rectangle<float>, const juce::String& title);
+    void drawSpectrum (Pen&, kf::draw::Rect);
+    void drawScope (Pen&, kf::draw::Rect);
+    void drawPhase (Pen&, kf::draw::Rect);
+    void drawTuner (Pen&, kf::draw::Rect);
+    void panel (Pen&, kf::draw::Rect, const juce::String& title);
 };
 
 } // namespace kal

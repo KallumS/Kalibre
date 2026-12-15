@@ -80,7 +80,7 @@ namespace
 struct JuceShown : public juce::DocumentWindow
 {
     JuceShown (const juce::String& title, kf::ui::View& root, int w, int h, int minW, int minH, SettingsWindow::Kind kind)
-        : DocumentWindow (title, theme::ground, kind.closable ? DocumentWindow::closeButton : 0), carrier (root)
+        : DocumentWindow (title, juceColour (theme::ground), kind.closable ? DocumentWindow::closeButton : 0), carrier (root)
     {
         setUsingNativeTitleBar (true);
         setContentNonOwned (&carrier, false);

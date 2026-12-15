@@ -128,7 +128,7 @@ public:
     int headerWidth() const { return kf::largest (150, theme::px (220)); }
     int rulerHeight() const;
     int sectionLaneHeight() const;
-    void drawSectionLane (Pen&, juce::Rectangle<int>);
+    void drawSectionLane (Pen&, kf::draw::IntRect);
     void sectionMenu (Id section, Tick at);
     void trackPanelMenu();
     int laneHeightOf (const Track& t) const { return theme::px (kf::limit (t.isFolder() ? 28 : 36, 240, t.height)); }
@@ -138,8 +138,8 @@ public:
 
     // Where the ruler writes a bar's number (empty when it skips that bar at
     // this zoom), and a marker's name: after the number when they'd meet (the UAT).
-    juce::Rectangle<int> barNumberArea (int bar) const;
-    juce::Rectangle<int> markerNameArea (const Marker&) const;
+    kf::draw::IntRect barNumberArea (int bar) const;
+    kf::draw::IntRect markerNameArea (const Marker&) const;
 
 private:
     Controller& c;
@@ -175,7 +175,7 @@ private:
     Id chordEdge = 0;            // the typed chord whose end is being dragged (decision 0158)
     Tick chordEdgeTo = 0;
     int chordLaneTop() const;
-    bool inChordLane (juce::Point<int>) const;
+    bool inChordLane (kf::draw::IntPoint) const;
     void chordLaneMenu (Tick at);
     Id dragSection = 0;          // Shift-dragged in the Sections lane (decision 0037)
     Tick sectionTo = 0;          // where it would start, on a bar line
@@ -191,16 +191,16 @@ private:
     std::vector<Moving> movingTogether() const;
     Id previewTrack = 0;
     // The box dragged in empty space, and what was chosen before it (kept when Shift or Command adds).
-    juce::Point<int> boxFrom, boxTo;
+    kf::draw::IntPoint boxFrom, boxTo;
     std::set<Id> boxBefore;
     bool boxAdds = false;
     void startRange (const uikf::Event&);
-    void boxTo_ (juce::Point<int>);
+    void boxTo_ (kf::draw::IntPoint);
 public:
     // Where a clip's name bar ends, down from the top of its row (dragging there moves the clip, 0141).
     static float nameBarHeight (int rowHeight) { return 2.0f + kf::smallest (16.0f, (float) (rowHeight - 4) * 0.4f); }
     // The clips a box touches, in the arrangement's coordinates (tests).
-    std::set<Id> clipsInBox (juce::Rectangle<int>) const;
+    std::set<Id> clipsInBox (kf::draw::IntRect) const;
     // Tests: called instead of starting the drag when a clip is dragged down out of the arrangement (0152).
     std::function<void (Id clip)> onClipDraggedOut;
 private:
@@ -213,19 +213,19 @@ private:
 
     std::map<juce::String, std::vector<float>> peaks;   // a file's overview, for drawing
 
-    juce::Rectangle<int> laneArea() const;
+    kf::draw::IntRect laneArea() const;
     const Row* rowAt (int y) const;
     float xOf (Tick t) const { return (float) headerWidth() + timeline.x (t); }
     Tick tickAt (float x) const { return timeline.tick (x - (float) headerWidth()); }
-    const Clip* clipAt (juce::Point<int>, const Track** owner = nullptr) const;
+    const Clip* clipAt (kf::draw::IntPoint, const Track** owner = nullptr) const;
 
     void layoutRows();
-    void drawRuler (Pen&, juce::Rectangle<int>);
-    void drawChordLane (Pen&, juce::Rectangle<int>);
-    void drawTempoLane (Pen&, juce::Rectangle<int>);
-    void drawClip (Pen&, const Track&, const Clip&, juce::Rectangle<float>, bool chosen);
-    void drawAutomation (Pen&, const Track&, const AutomationLane&, juce::Rectangle<int>);
-    void drawTake (Pen&, const Track&, int take, juce::Rectangle<int>);
+    void drawRuler (Pen&, kf::draw::IntRect);
+    void drawChordLane (Pen&, kf::draw::IntRect);
+    void drawTempoLane (Pen&, kf::draw::IntRect);
+    void drawClip (Pen&, const Track&, const Clip&, kf::draw::Rect, bool chosen);
+    void drawAutomation (Pen&, const Track&, const AutomationLane&, kf::draw::IntRect);
+    void drawTake (Pen&, const Track&, int take, kf::draw::IntRect);
     int swipeTake = -1;
     Tick swipeFrom = 0, swipeTo = 0;
     const std::vector<float>& peaksFor (const juce::String& file);
@@ -234,7 +234,7 @@ private:
 public:
     static kf::ui::Question fixNotesDialog (const Controller::NoteFixOptions&);
 private:
-    void laneMenu (const Row&, juce::Point<int>);
+    void laneMenu (const Row&, kf::draw::IntPoint);
 
     // The tools (decision 0092; ArrangeTools.cpp). A tool other than Select
     // takes a left click in the lanes; right-clicks keep their menus.
@@ -242,7 +242,7 @@ private:
     {
         tools::Tool tool = tools::Tool::Select;
         int mode = 0;
-        juce::Point<int> down, at;
+        kf::draw::IntPoint down, at;
         Tick downTick = 0, lastTick = 0;
         Id track = 0;                  // the track pressed on
         int automation = -1;           // its automation lane pressed on, or -1
@@ -262,19 +262,19 @@ private:
     void toolUp (const uikf::Event&);
     void toolMove (const uikf::Event&);
     void paintTool (Pen&);
-    juce::Rectangle<int> rowBounds (const Row&) const;
+    kf::draw::IntRect rowBounds (const Row&) const;
     double automationValueAt (const Row&, int y) const;
-    void eraseAt (juce::Point<int>);
-    void muteAt (juce::Point<int>);
+    void eraseAt (kf::draw::IntPoint);
+    void muteAt (kf::draw::IntPoint);
     void drawAutomationTo (Tick, double);
     void zoomClick (int x, bool out);
 public:
-    void showToolBox (juce::Point<int> screen);
+    void showToolBox (kf::draw::IntPoint screen);
 private:
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void timerCallback();   // each refresh of the screen: the playhead
-    juce::Point<int> lastMouse;   // where the pointer was last over it (its tip)
+    kf::draw::IntPoint lastMouse;   // where the pointer was last over it (its tip)
     float lastPlayheadX = -1;
     int chordSounding = -1;   // the chord lane's lit chord: the whole lane drawn again when it changes (the UAT)
     void scrollBarMoved (kf::ui::ScrollBar*, double) override;

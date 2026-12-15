@@ -277,7 +277,7 @@ void PluginManagerView::updateButtons()
     takePictures.setButtonText (taking ? "Stop Taking Pictures" : "Take Pictures");
     takePictures.setEnabled (taking || ! busy);
     resized();
-    repaint (uikf::toKf (infoArea));
+    repaint (infoArea.toFloat());
 }
 
 void PluginManagerView::selectedRowsChanged (int)
@@ -370,7 +370,7 @@ void PluginManagerView::paintListBoxItem (int row, Pen& g, int w, int h, bool se
                            r.kind.isEmpty() ? ui::u8 ("\xe2\x80\x94") : r.kind, status (r), r.file };
     for (int i = 0; i < 6; ++i)
     {
-        Colour col = i == 0 ? theme::text : theme::textSecondary;
+        kf::draw::Colour col = i == 0 ? theme::text : theme::textSecondary;
         if (i == 4) col = r.on ? theme::textSecondary : r.reason == PluginManager::Reason::TurnedOff ? theme::text : theme::warnText;
         g.setColour (col);
         g.setFont (theme::font (i == 5 ? theme::smallPoints : theme::bodyPoints, i == 4 && ! r.on));
@@ -428,7 +428,7 @@ void PluginManagerView::paint (kf::draw::Canvas& canvas)
     g.setFont (theme::font (theme::smallPoints, true));
     for (int i = 0; i < 6; ++i)
     {
-        const auto cell = Rectangle<int> (headerArea.getX() + x[(size_t) i] + 8, headerArea.getY(), x[(size_t) i + 1] - x[(size_t) i] - 12, headerArea.getHeight());
+        const auto cell = kf::draw::IntRect (headerArea.getX() + x[(size_t) i] + 8, headerArea.getY(), x[(size_t) i + 1] - x[(size_t) i] - 12, headerArea.getHeight());
         g.setColour (sortColumn == i ? theme::text : theme::textSecondary);
         g.drawText (juce::String (columnNames[i]) + (sortColumn == i ? ui::u8 (sortUp ? " \xe2\x96\xb4" : " \xe2\x96\xbe") : juce::String()), cell, kf::draw::centredLeft, true);
     }

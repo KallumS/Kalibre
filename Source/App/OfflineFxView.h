@@ -38,7 +38,7 @@ private:
         juce::String name;
         std::unique_ptr<juce::AudioPluginInstance> plugin;
         editors::Owned editor;
-        juce::Rectangle<int> natural;
+        kf::draw::IntRect natural;
     };
     std::vector<std::unique_ptr<Slot>> slots;
     kf::ui::View strip;                       // the plug-ins' windows, side by side

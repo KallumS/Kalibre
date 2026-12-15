@@ -71,9 +71,9 @@ void FeelControls::paint (kf::draw::Canvas& canvas)
     for (auto* s : { &swing, &gate })
     {
         g.setColour (theme::textSecondary);
-        g.drawText (s->getTitle(), Rectangle<int> (s->getX() - labelWidth(), 0, labelWidth() - theme::px (4), getHeight()), kf::draw::centredRight, false);
+        g.drawText (s->getTitle(), kf::draw::IntRect (s->getX() - labelWidth(), 0, labelWidth() - theme::px (4), getHeight()), kf::draw::centredRight, false);
         g.setColour (theme::text);
-        g.drawText (juce::String (kf::roundToInt (s->getValue())) + "%", Rectangle<int> (s->getRight() + theme::px (4), 0, valueWidth(), getHeight()), kf::draw::centredLeft, false);
+        g.drawText (juce::String (kf::roundToInt (s->getValue())) + "%", kf::draw::IntRect (s->getRight() + theme::px (4), 0, valueWidth(), getHeight()), kf::draw::centredLeft, false);
     }
 }
 
@@ -96,7 +96,7 @@ static void setStepValue (patterns::Step& s, noteopt::Kind k, double v)
 // A drag of `dy` pixels up, in the option's own units: its whole range over 127 pixels.
 static double perPixel (noteopt::Kind k) { return (noteopt::highest (k) - noteopt::lowest (k)) / 127.0; }
 
-static void emptyMessage (Pen& g, Rectangle<int> r, const kf::String& text)
+static void emptyMessage (Pen& g, kf::draw::IntRect r, const kf::String& text)
 {
     g.setColour (theme::textSecondary);
     g.setFont (theme::font());
@@ -120,7 +120,7 @@ static int playingStep (Controller& c, Tick stepTicks, int steps)
 }
 
 // The column being played: lit behind its cells.
-static void lightColumn (Pen& g, Rectangle<float> column)
+static void lightColumn (Pen& g, kf::draw::Rect column)
 {
     g.setColour (theme::playhead.withAlpha (0.22f));
     g.fillRoundedRectangle (column, 4.0f);
@@ -202,7 +202,7 @@ void DrumGrid::write (const juce::String& label)
     else c.apply (label, doWrite);
 }
 
-Rectangle<int> DrumGrid::cellArea() const { return uikf::area (*this).withTrimmedTop (topHeight()).withTrimmedLeft (nameWidth()).reduced (0, 4); }
+kf::draw::IntRect DrumGrid::cellArea() const { return uikf::area (*this).withTrimmedTop (topHeight()).withTrimmedLeft (nameWidth()).reduced (0, 4); }
 
 void DrumGrid::resized()
 {
@@ -325,17 +325,17 @@ void DrumGrid::paint (kf::draw::Canvas& canvas)
     // Where the playhead is, step-wise.
     const int playing = playingStep (c, grid.stepTicks, grid.steps);
     if (playing >= 0)
-        lightColumn (g, Rectangle<float> ((float) area.getX() + (float) playing * colW, (float) area.getY(), colW, rowH * (float) lanes));
+        lightColumn (g, kf::draw::Rect ((float) area.getX() + (float) playing * colW, (float) area.getY(), colW, rowH * (float) lanes));
     for (int l = 0; l < lanes; ++l)
     {
         const auto& lane = grid.lanes[(size_t) l];
         const float y = (float) area.getY() + (float) l * rowH;
         g.setColour (theme::text);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (lane.name, Rectangle<float> (6.0f, y, (float) nameWidth() - 10.0f, rowH).toNearestInt(), kf::draw::centredLeft, true);
+        g.drawText (lane.name, kf::draw::Rect (6.0f, y, (float) nameWidth() - 10.0f, rowH).toNearestInt(), kf::draw::centredLeft, true);
         for (int s = 0; s < grid.steps; ++s)
         {
-            auto cell = Rectangle<float> ((float) area.getX() + (float) s * colW, y, colW, rowH).reduced (1.5f);
+            auto cell = kf::draw::Rect ((float) area.getX() + (float) s * colW, y, colW, rowH).reduced (1.5f);
             const int v = lane.velocity[(size_t) s];
             const bool beat = s % stepsPerBeat == 0;
             g.setColour (v > 0 ? theme::fade (theme::accent, 0.55f + 0.45f * (float) v / 127.0f)
@@ -376,7 +376,7 @@ void DrumGrid::paint (kf::draw::Canvas& canvas)
             const int s = (int) (((n.start - w.from) / grid.stepTicks) % kf::largest (1, grid.steps));
             for (int l = 0; l < lanes; ++l)
                 if (grid.lanes[(size_t) l].pitch == n.pitch)
-                    g.drawRoundedRectangle (Rectangle<float> ((float) area.getX() + (float) s * colW, (float) area.getY() + (float) l * rowH, colW, rowH).reduced (0.5f), 3.0f, 2.0f);
+                    g.drawRoundedRectangle (kf::draw::Rect ((float) area.getX() + (float) s * colW, (float) area.getY() + (float) l * rowH, colW, rowH).reduced (0.5f), 3.0f, 2.0f);
         }
     }
 }
@@ -498,7 +498,7 @@ void StepSequencer::write (const juce::String& label)
     else c.apply (label, doWrite);
 }
 
-Rectangle<int> StepSequencer::cellsArea() const
+kf::draw::IntRect StepSequencer::cellsArea() const
 {
     return uikf::area (*this).reduced (theme::px (12), theme::px (12)).withTrimmedTop (theme::px (30));
 }
@@ -563,7 +563,7 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
     for (int i = 0; i < n; ++i)
     {
         const auto& s = seq.steps[(size_t) i];
-        auto cell = Rectangle<float> ((float) area.getX() + (float) i * w, (float) area.getY(), w, (float) area.getHeight()).reduced (2.0f);
+        auto cell = kf::draw::Rect ((float) area.getX() + (float) i * w, (float) area.getY(), w, (float) area.getHeight()).reduced (2.0f);
         g.setColour (theme::sunken);
         g.fillRoundedRectangle (cell, 4.0f);
         // A chosen step (Select, decision 0075): ringed.
@@ -936,12 +936,12 @@ void EuclidEditor::paint (kf::draw::Canvas& canvas)
         const float radius = circle.getWidth() * 0.5f;
         g.setColour (theme::rule);
         g.drawEllipse (circle, 1.0f);
-        Path poly;
+        kf::draw::Path poly;
         bool first = true;
         for (int i = 0; i < (int) hits.size(); ++i)
         {
             const float a = kf::twoPi<float> * (float) i / (float) hits.size() - kf::halfPi<float>;
-            const Point<float> p (centre.x + radius * std::cos (a), centre.y + radius * std::sin (a));
+            const kf::draw::Point p (centre.x + radius * std::cos (a), centre.y + radius * std::sin (a));
             g.setColour (hits[(size_t) i] ? theme::accent : theme::edge);
             const float d = hits[(size_t) i] ? 7.0f : 4.0f;
             g.fillEllipse (p.x - d / 2, p.y - d / 2, d, d);
@@ -950,13 +950,13 @@ void EuclidEditor::paint (kf::draw::Canvas& canvas)
                 // The step being played: ringed, with a hand from the middle.
                 g.setColour (theme::playhead);
                 g.drawEllipse (p.x - 7.0f, p.y - 7.0f, 14.0f, 14.0f, 1.5f);
-                g.drawLine (Line<float> (centre, p), 1.0f);
+                g.drawLine (kf::draw::Line (centre, p), 1.0f);
             }
             if (hits[(size_t) i]) { if (first) { poly.startNewSubPath (p); first = false; } else poly.lineTo (p); }
         }
         poly.closeSubPath();
         g.setColour (theme::accent.withAlpha (0.4f));
-        g.strokePath (poly, PathStrokeType (1.0f));
+        g.strokePath (poly, kf::draw::Stroke (1.0f));
     }
 }
 

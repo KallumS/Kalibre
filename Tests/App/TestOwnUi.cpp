@@ -997,7 +997,7 @@ namespace
 struct SolidGround : Component
 {
     SolidGround() { setOpaque (true); }
-    void paint (Graphics& g) override { g.fillAll (theme::ground); }
+    void paint (Graphics& g) override { g.fillAll (juceColour (theme::ground)); }
 };
 
 struct SliderRig
@@ -1657,19 +1657,19 @@ TEST ("ui (0197, layer 4): Kalibre's own label draws its words as JUCE's did, sq
           } },
         { "an instrument knob's name", { 10, 10, 64, 14 }, "Filter Envelope Amount", [] (Label& j, theme::Label& o)
           {
-              j.setJustificationType (Justification::centred); j.setFont (theme::font (theme::smallPoints)); j.setColour (Label::textColourId, theme::textSecondary);
+              j.setJustificationType (Justification::centred); j.setFont (theme::font (theme::smallPoints)); j.setColour (Label::textColourId, juceColour (theme::textSecondary));
               o.setJustificationType (Justification::centred); o.setFont (theme::font (theme::smallPoints)); o.setColour (Label::textColourId, theme::textSecondary);
           } },
         { "a JSFX setting's name", { 10, 10, 140, 22 }, "Transition time (ms)", [] (Label& j, theme::Label& o)
           {
-              j.setColour (Label::textColourId, theme::textSecondary); j.setFont (theme::font (theme::smallPoints));
+              j.setColour (Label::textColourId, juceColour (theme::textSecondary)); j.setFont (theme::font (theme::smallPoints));
               o.setColour (Label::textColourId, theme::textSecondary); o.setFont (theme::font (theme::smallPoints));
           } },
         { "a JSFX's load error", { 10, 10, 360, 160 }, "This JSFX couldn't be loaded: line 12: unknown function 'gfx_blurt' in @gfx, and its "
                                                          "@init section refers to a file that isn't in its folder (Effects/Data/missing.wav).",
           [] (Label& j, theme::Label& o)
           {
-              j.setJustificationType (Justification::centred); j.setColour (Label::textColourId, theme::text);
+              j.setJustificationType (Justification::centred); j.setColour (Label::textColourId, juceColour (theme::text));
               o.setJustificationType (Justification::centred); o.setColour (Label::textColourId, theme::text);
           } },
     };
@@ -1677,7 +1677,7 @@ TEST ("ui (0197, layer 4): Kalibre's own label draws its words as JUCE's did, sq
     {
         std::printf ("  %s\n", k.name);
         // A solid ground, so every pixel counts (a label is see-through).
-        struct Ground : Component { void paint (Graphics& g) override { g.fillAll (theme::ground); } } holder;
+        struct Ground : Component { void paint (Graphics& g) override { g.fillAll (juceColour (theme::ground)); } } holder;
         holder.setOpaque (true);
         holder.setBounds (0, 0, 600, 300);
         holder.addToDesktop (0);
@@ -1824,7 +1824,7 @@ struct ViewportRig
         const auto [jvs, jvl] = thumbOf (jv);
         const auto [jhs, jhl] = thumbOf (jh);
         say (juceSaid, juce.getViewPosition(), jv.isVisible(), jh.isVisible(), jvs, jvl, jhs, jhl, juce.getViewArea());
-        say (ownSaid, own.getViewPosition(), ov.isVisible(), oh.isVisible(), ov.thumbStartPosition(), ov.thumbLength(), oh.thumbStartPosition(), oh.thumbLength(), own.getViewArea());
+        say (ownSaid, uikf::toJuce (own.getViewPosition()), ov.isVisible(), oh.isVisible(), ov.thumbStartPosition(), ov.thumbLength(), oh.thumbStartPosition(), oh.thumbLength(), uikf::toJuce (own.getViewArea()));
     }
     void wheel (float dx, float dy, ModifierKeys m)
     {
@@ -1977,8 +1977,8 @@ struct ListData
     StringArray* log = nullptr;
     template <typename G> static void paintRow (G& g, int row, int w, int h, bool selected)
     {
-        g.fillAll (selected ? theme::accent : ((row % 2) != 0 ? theme::raised : theme::sunken));
-        g.setColour (selected ? theme::ground : theme::text);
+        g.fillAll (juceColour (selected ? theme::accent : ((row % 2) != 0 ? theme::raised : theme::sunken)));
+        g.setColour (juceColour (selected ? theme::ground : theme::text));
         g.setFont (Font (FontOptions (14.0f)));
         g.drawText ("Row number " + String (row), 6, 0, w - 12, h, Justification::centredLeft, true);
     }
@@ -2009,7 +2009,7 @@ struct OwnListModel : theme::ListBoxModel, ListData
 {
     int getNumRows() override { return rows; }
     void paintListBoxItem (int row, Pen& g, int w, int h, bool s) override { paintRow (g, row, w, h, s); }
-    void listBoxItemClicked (int row, const uikf::Event& e) override { log->add ("clicked " + String (row) + " at " + e.getPosition().toString()); }
+    void listBoxItemClicked (int row, const uikf::Event& e) override { log->add ("clicked " + String (row) + " at " + uikf::toJuce (e.getPosition()).toString()); }
     void listBoxItemDoubleClicked (int row, const uikf::Event&) override { log->add ("double-clicked " + String (row)); }
     void selectedRowsChanged (int last) override { log->add ("chosen, last " + String (last)); }
     void deleteKeyPressed (int row) override { log->add ("delete " + String (row)); }
@@ -2388,7 +2388,7 @@ TEST ("ui (0197, layer 5): Kalibre's own text box is typed into, keyed, clicked,
         if (k.limit > 0) { rig.juce.setInputRestrictions (k.limit, k.allowed); rig.own.setInputRestrictions (k.limit, k.allowed); }
         if (String (k.hint).isNotEmpty())
         {
-            rig.juce.setTextToShowWhenEmpty (k.hint, theme::textSecondary);
+            rig.juce.setTextToShowWhenEmpty (k.hint, juceColour (theme::textSecondary));
             rig.own.setTextToShowWhenEmpty (k.hint, theme::textSecondary);
         }
         rig.juce.setTitle ("Search");
@@ -3072,7 +3072,7 @@ TEST ("draw (0197, layer 6): the system's own drawing draws Kalibre's controls, 
         fader.setValue (-12);
         knob.setRange (0, 1, 0);
         knob.setValue (0.3);
-        search.setTextToShowWhenEmpty ("Search", Colours::grey);
+        search.setTextToShowWhenEmpty ("Search", ownColour (Colours::grey));
         list.addItem ("Timecode 25", 1);
         list.setSelectedId (1, dontSendNotification);
         for (kf::ui::View* v : std::initializer_list<kf::ui::View*> { &play, &loop, &fader, &knob, &name, &search, &list })
@@ -3450,7 +3450,7 @@ TEST ("ui (0197, layer 7): in a window of Kalibre's own a view knows its place o
         PluginManager plugins;
         Engine engine (plugins);
         Controller c (engine);
-        ToolBox::show (c, tools::Area::Arrange, w.getScreenBounds().getCentre());
+        ToolBox::show (c, tools::Area::Arrange, uikf::toKf (w.getScreenBounds().getCentre()));
         CHECK (ToolBox::open() != nullptr);
         own->mouseDown ({ 50, 50 }, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 1.0);
         own->mouseUp ({ 50, 50 }, {}, 1.1);

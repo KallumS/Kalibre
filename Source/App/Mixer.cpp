@@ -174,7 +174,7 @@ public:
             g.setColour (theme::edge);
             g.drawRoundedRectangle (uikf::area (*this).toFloat().reduced (0.5f), 5.0f, 1.0f);
         }
-        g.setColour (Colour (t->colour));
+        g.setColour (kf::draw::Colour (t->colour));
         g.fillRect (uikf::area (*this).removeFromTop (3).reduced (4, 0));
         g.setColour (theme::text);
         g.setFont (theme::font (theme::smallPoints, true));
@@ -216,7 +216,7 @@ public:
         }
     }
 
-    Rectangle<int> meterArea() const
+    kf::draw::IntRect meterArea() const
     {
         auto r = uikf::area (*this).reduced (4).withTrimmedTop (topHeight());
         r.removeFromBottom (theme::px (32));
@@ -377,7 +377,7 @@ void LoudnessPanel::paint (kf::draw::Canvas& canvas)
     g.fillRect (bar.getCentreX(), bar.getY(), 1.0f, bar.getHeight());
     const float cx = bar.getX() + bar.getWidth() * (float) (corr + 1.0) * 0.5f;
     g.setColour (corr < 0 ? theme::warn : theme::control);
-    g.fillRect (Rectangle<float> (kf::smallest (cx, bar.getCentreX()), bar.getY() + 1, std::abs (cx - bar.getCentreX()), bar.getHeight() - 2));
+    g.fillRect (kf::draw::Rect (kf::smallest (cx, bar.getCentreX()), bar.getY() + 1, std::abs (cx - bar.getCentreX()), bar.getHeight() - 2));
 
     // The short-term history, against lines at -14 (streaming) and -23 (broadcast).
     r.removeFromTop (theme::px (8));
@@ -396,7 +396,7 @@ void LoudnessPanel::paint (kf::draw::Canvas& canvas)
     }
     if (history.size() > 1)
     {
-        Path p;
+        kf::draw::Path p;
         const float step = graph.getWidth() / 600.0f;
         float x = graph.getRight() - step * (float) history.size();
         bool started = false;
@@ -406,7 +406,7 @@ void LoudnessPanel::paint (kf::draw::Canvas& canvas)
             x += step;
         }
         g.setColour (theme::control);
-        g.strokePath (p, PathStrokeType (1.5f));
+        g.strokePath (p, kf::draw::Stroke (1.5f));
     }
 }
 
@@ -506,7 +506,8 @@ void Mixer::choose (Id id, kf::ui::Modifiers mods)
 void Mixer::timerCallback()
 {
     // Only the strips in sight meter; those scrolled into sight catch up first.
-    const auto seen = viewport.getViewArea().getHorizontalRange();
+    const auto area = viewport.getViewArea();
+    const std::pair<int, int> seen { area.getX(), area.getRight() };
     const bool moved = seen != lastSeen;
     lastSeen = seen;
     for (auto* s : strips)
@@ -520,12 +521,12 @@ void Mixer::timerCallback()
 
 void Mixer::paint (kf::draw::Canvas& canvas) { Pen (canvas).fillAll (theme::ground); }
 
-Rectangle<int> Mixer::stripShown (Id id) const
+kf::draw::IntRect Mixer::stripShown (Id id) const
 {
     for (auto* s : strips)
         if (s->id == id)
         {
-            auto r = uikf::toJuce (s->bounds());   // beside the viewport: in the mixer's own place
+            auto r = s->bounds().getSmallestIntegerContainer();   // beside the viewport: in the mixer's own place
             if (s->parent() == &strip)
                 r = r.translated (viewport.getX() - viewport.getViewPositionX(), viewport.getY() - viewport.getViewPositionY())
                      .getIntersection (viewport.getBounds());

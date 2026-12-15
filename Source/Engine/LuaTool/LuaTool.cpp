@@ -437,8 +437,8 @@ void drawImGui(kf::draw::Canvas &g, ImDrawData *dd, const juce::Image &atlas)
     const float aw = (float)atlas.getWidth(), ah = (float)atlas.getHeight();
     // The tool's own colours in the theme now (theme::deviceColour).
     auto colour = [](ImU32 c) {
-        return theme::deviceColour(juce::Colour((juce::uint8)(c & 255), (juce::uint8)((c >> 8) & 255),
-                                                (juce::uint8)((c >> 16) & 255), (juce::uint8)((c >> 24) & 255))).getARGB();
+        return theme::deviceColour(kf::draw::Colour::fromRGBA((uint8_t)(c & 255), (uint8_t)((c >> 8) & 255),
+                                                              (uint8_t)((c >> 16) & 255), (uint8_t)((c >> 24) & 255))).getARGB();
     };
     for (int l = 0; l < dd->CmdListsCount; ++l) {
         const ImDrawList *list = dd->CmdLists[l];

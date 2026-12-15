@@ -366,3 +366,9 @@ switch, as the window's and the audio files' do.
   Kalibre's own (`OwnFilePanelsWin.cpp`, `OwnFilePanelsLinux.cpp`), the
   default; held against JUCE's code ported into the tests. Neither yet
   shown on its system: CI builds them, the musician tries them.
+- Layer 5, Kalibre's own drawing types in its views (15 December): the
+  views hold kf's `Rect`, `Point`, `Line`, `Colour`, `Path` and `Stroke`,
+  JUCE's sums checked at random; juce_graphics uses 1,461 to 1,094
+  (`tools/juce_uses.py --everything`: 11,568 to 11,211). Left at JUCE's
+  edges: its editors, windows and `LookAndFeel`; curves, text measuring,
+  `Image` and `Font` to come (docs/framework/draw.md).

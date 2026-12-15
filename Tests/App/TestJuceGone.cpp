@@ -2767,3 +2767,254 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own locks keep threads apart as JUCE's
     const kf::ScopedTryLock t (theirs);
     CHECK (t.isLocked());
 }
+
+#include "Draw.h"
+
+TEST ("stage 6 (0199, layer 5): Kalibre's own rectangles and points give JUCE's answers, whole numbers and not: every call the views use, on rectangles and amounts made by chance (empty, crossed, huge, halves)")
+{
+    std::mt19937_64 random (5);
+    auto anInt = [&]
+    {
+        switch (random() % 6)
+        {
+            case 0: return 0;
+            case 1: return (int) (random() % 5) - 2;
+            case 2: return (int) (random() % 2000001) - 1000000;
+            default: return (int) (random() % 801) - 400;
+        }
+    };
+    auto aFloat = [&]
+    {
+        switch (random() % 7)
+        {
+            case 0: return 0.0f;
+            case 1: return (float) ((int) (random() % 801) - 400) + 0.5f;    // a half
+            case 2: return (float) ((int) (random() % 801) - 400);
+            case 3: return std::ldexp ((float) (random() % 1000) - 500.0f, (int) (random() % 20));   // huge
+            default: return std::uniform_real_distribution<float> (-400.0f, 400.0f) (random);
+        }
+    };
+    auto sameF = [] (float a, float b) { return std::memcmp (&a, &b, sizeof a) == 0 || (std::isnan (a) && std::isnan (b)); };
+    auto same = [&] (auto a, auto b)
+    {
+        if constexpr (std::is_same_v<decltype (a.x), float>)
+            return sameF (a.x, b.getX()) && sameF (a.y, b.getY()) && sameF (a.w, b.getWidth()) && sameF (a.h, b.getHeight());
+        else
+            return a.x == b.getX() && a.y == b.getY() && a.w == b.getWidth() && a.h == b.getHeight();
+    };
+    auto samePoint = [&] (auto a, auto b)
+    {
+        if constexpr (std::is_same_v<decltype (a.x), float>) return sameF (a.x, b.x) && sameF (a.y, b.y);
+        else return a.x == b.x && a.y == b.y;
+    };
+
+    int differ = 0, rounds = 0;
+    auto rectangles = [&] (auto make, auto amount, auto ownType, auto juceType)
+    {
+        using Own = decltype (ownType);
+        using Juce = decltype (juceType);
+        using OwnPoint = decltype (Own().getTopLeft());
+        using JucePoint = decltype (Juce().getTopLeft());
+        for (int i = 0; i < 100000; ++i)
+        {
+            const auto [x, y, w, h] = make();
+            const Own o (x, y, w, h);
+            const Juce j (x, y, w, h);
+            const auto d = amount(), e = amount();
+            const auto [x2, y2, w2, h2] = make();
+            const Own o2 (x2, y2, w2, h2);
+            const Juce j2 (x2, y2, w2, h2);
+            bool ok = same (o, j);
+            ok = ok && o.isEmpty() == j.isEmpty() && o.getRight() == j.getRight() && o.getBottom() == j.getBottom();
+            ok = ok && o.getCentreX() == j.getCentreX() && o.getCentreY() == j.getCentreY() && samePoint (o.getCentre(), j.getCentre());
+            ok = ok && samePoint (o.getTopLeft(), j.getTopLeft()) && samePoint (o.getBottomRight(), j.getBottomRight())
+                    && samePoint (o.getTopRight(), j.getTopRight()) && samePoint (o.getBottomLeft(), j.getBottomLeft());
+            ok = ok && same (o.reduced (d), j.reduced (d)) && same (o.reduced (d, e), j.reduced (d, e))
+                    && same (o.expanded (d), j.expanded (d)) && same (o.expanded (d, e), j.expanded (d, e));
+            ok = ok && same (o.withTrimmedLeft (d), j.withTrimmedLeft (d)) && same (o.withTrimmedRight (d), j.withTrimmedRight (d))
+                    && same (o.withTrimmedTop (d), j.withTrimmedTop (d)) && same (o.withTrimmedBottom (d), j.withTrimmedBottom (d));
+            ok = ok && same (o.withX (d), j.withX (d)) && same (o.withY (d), j.withY (d)) && same (o.withWidth (d), j.withWidth (d))
+                    && same (o.withHeight (d), j.withHeight (d)) && same (o.withSize (d, e), j.withSize (d, e))
+                    && same (o.withLeft (d), j.withLeft (d)) && same (o.withTop (d), j.withTop (d))
+                    && same (o.withRight (d), j.withRight (d)) && same (o.withBottom (d), j.withBottom (d))
+                    && same (o.withRightX (d), j.withRightX (d)) && same (o.withBottomY (d), j.withBottomY (d))
+                    && same (o.withPosition (d, e), j.withPosition (d, e)) && same (o.withZeroOrigin(), j.withZeroOrigin());
+            ok = ok && same (o.withSizeKeepingCentre (d, e), j.withSizeKeepingCentre (d, e))
+                    && same (o.withCentre ({ d, e }), j.withCentre ({ d, e })) && same (o.translated (d, e), j.translated (d, e))
+                    && same (o + OwnPoint (d, e), j + JucePoint (d, e))
+                    && same (o - OwnPoint (d, e), j - JucePoint (d, e));
+            {
+                auto oa = o, ob = o, oc = o, od = o;
+                auto ja = j, jb = j, jc = j, jd = j;
+                ok = ok && same (oa.removeFromTop (d), ja.removeFromTop (d)) && same (oa, ja);
+                ok = ok && same (ob.removeFromLeft (d), jb.removeFromLeft (d)) && same (ob, jb);
+                ok = ok && same (oc.removeFromRight (d), jc.removeFromRight (d)) && same (oc, jc);
+                ok = ok && same (od.removeFromBottom (d), jd.removeFromBottom (d)) && same (od, jd);
+                oa = o; ja = j; oa.setLeft (d); ja.setLeft (d); ok = ok && same (oa, ja);
+                oa = o; ja = j; oa.setTop (d); ja.setTop (d); ok = ok && same (oa, ja);
+                oa = o; ja = j; oa.setRight (d); ja.setRight (d); ok = ok && same (oa, ja);
+                oa = o; ja = j; oa.setBottom (d); ja.setBottom (d); ok = ok && same (oa, ja);
+                oa = o; ja = j; oa.setCentre (d, e); ja.setCentre (d, e); ok = ok && same (oa, ja);
+                oa = o; ja = j; oa.reduce (d, e); ja.reduce (d, e); ok = ok && same (oa, ja);
+                oa = o; ja = j; oa.expand (d, e); ja.expand (d, e); ok = ok && same (oa, ja);
+                oa = o; ja = j; oa.translate (d, e); ja.translate (d, e); ok = ok && same (oa, ja);
+                oa = o2; ja = j2; ok = ok && o.intersectRectangle (oa) == j.intersectRectangle (ja) && same (oa, ja);
+            }
+            ok = ok && o.contains (d, e) == j.contains (d, e) && o.contains (OwnPoint (d, e)) == j.contains (JucePoint (d, e))
+                    && o.contains (o2) == j.contains (j2) && o.intersects (o2) == j.intersects (j2);
+            ok = ok && same (o.getIntersection (o2), j.getIntersection (j2)) && same (o.getUnion (o2), j.getUnion (j2))
+                    && same (o.constrainedWithin (o2), j.constrainedWithin (j2));
+            ok = ok && samePoint (o.getConstrainedPoint ({ d, e }), j.getConstrainedPoint ({ d, e }));
+            ok = ok && o.proportionOfWidth (0.37f) == j.proportionOfWidth (0.37f) && o.proportionOfHeight (0.5f) == j.proportionOfHeight (0.5f)
+                    && samePoint (o.getRelativePoint (0.25f, 0.75f), j.getRelativePoint (0.25f, 0.75f));
+            ok = ok && same (o.getSmallestIntegerContainer(), j.getSmallestIntegerContainer())
+                    && same (o.getLargestIntegerWithin(), j.getLargestIntegerWithin())
+                    && same (o.toNearestInt(), j.toNearestInt()) && same (o.toNearestIntEdges(), j.toNearestIntEdges())
+                    && same (o.toFloat(), j.toFloat());
+            ok = ok && same (o * 0.73f, j * 0.73f) && same (o * 2.5f, j * 2.5f) && same (o / 3.0f, j / 3.0f) && same (o * 2, j * 2);
+            ok = ok && (o == o2) == (j == j2) && (o == o) && Own::leftTopRightBottom (x, y, x2, y2) == Own (Juce::leftTopRightBottom (x, y, x2, y2).getX(),
+                Juce::leftTopRightBottom (x, y, x2, y2).getY(), Juce::leftTopRightBottom (x, y, x2, y2).getWidth(), Juce::leftTopRightBottom (x, y, x2, y2).getHeight());
+            ok = ok && same (Own (OwnPoint (x, y), OwnPoint (x2, y2)), Juce (JucePoint (x, y), JucePoint (x2, y2)));
+            if (! ok && differ++ < 5) std::printf ("    differs: %s and %s, by %s %s\n", j.toString().toRawUTF8(), j2.toString().toRawUTF8(),
+                                                   juce::String (d).toRawUTF8(), juce::String (e).toRawUTF8());
+            ++rounds;
+        }
+    };
+    rectangles ([&] { return std::array<int, 4> { anInt(), anInt(), anInt(), anInt() }; }, anInt, kf::draw::IntRect(), juce::Rectangle<int>());
+    rectangles ([&] { return std::array<float, 4> { aFloat(), aFloat(), aFloat(), aFloat() }; }, aFloat, kf::draw::Rect(), juce::Rectangle<float>());
+    std::printf ("    %d rectangles, each through every call: %d differ\n", rounds, differ);
+    CHECK_EQ (differ, 0);
+
+    // Points.
+    int pointsDiffer = 0;
+    for (int i = 0; i < 100000; ++i)
+    {
+        const kf::draw::IntPoint oi (anInt(), anInt()), oi2 (anInt(), anInt());
+        const juce::Point<int> ji (oi.x, oi.y), ji2 (oi2.x, oi2.y);
+        const kf::draw::Point of (aFloat(), aFloat()), of2 (aFloat(), aFloat());
+        const juce::Point<float> jf (of.x, of.y), jf2 (of2.x, of2.y);
+        const float s = aFloat(), angle = std::uniform_real_distribution<float> (-7.0f, 7.0f) (random);
+        bool ok = samePoint (oi + oi2, ji + ji2) && samePoint (oi - oi2, ji - ji2) && samePoint (-oi, -ji) && (oi == oi2) == (ji == ji2);
+        ok = ok && samePoint (oi * 3, ji * 3) && samePoint (oi * 0.4f, ji * 0.4f) && samePoint (oi.translated (2, -3), ji.translated (2, -3));
+        ok = ok && oi.getDistanceFrom (oi2) == ji.getDistanceFrom (ji2) && oi.getDistanceFromOrigin() == ji.getDistanceFromOrigin()
+                && oi.getDistanceSquaredFrom (oi2) == ji.getDistanceSquaredFrom (ji2);
+        ok = ok && samePoint (of + of2, jf + jf2) && samePoint (of - of2, jf - jf2) && samePoint (of * s, jf * s) && samePoint (of / 3.0f, jf / 3.0f)
+                && samePoint (of * of2, jf * jf2);
+        ok = ok && sameF (of.getDistanceFrom (of2), jf.getDistanceFrom (jf2)) && sameF (of.getDistanceFromOrigin(), jf.getDistanceFromOrigin())
+                && sameF (of.getAngleToPoint (of2), jf.getAngleToPoint (jf2)) && sameF (oi.getAngleToPoint (oi2), ji.getAngleToPoint (ji2))
+                && samePoint (of.getPointOnCircumference (s, angle), jf.getPointOnCircumference (s, angle))
+                && samePoint (of.getPointOnCircumference (s, 2.0f, angle), jf.getPointOnCircumference (s, 2.0f, angle))
+                && sameF (of.getDotProduct (of2), jf.getDotProduct (jf2));
+        ok = ok && samePoint (of.roundToInt(), jf.roundToInt()) && samePoint (of.toInt(), jf.toInt()) && samePoint (oi.toFloat(), ji.toFloat());
+        if (! ok && pointsDiffer++ < 5) std::printf ("    differs: %d,%d %d,%d; %g,%g %g,%g\n", oi.x, oi.y, oi2.x, oi2.y, of.x, of.y, of2.x, of2.y);
+    }
+    std::printf ("    100000 pairs of points, whole and not: %d differ\n", pointsDiffer);
+    CHECK_EQ (pointsDiffer, 0);
+}
+
+TEST ("stage 6 (0199, layer 5): Kalibre's own colours give JUCE's to the bit: alpha set and multiplied, blends, brighter and darker, hue, saturation, brightness and lightness, made from them, overlaid, contrasting")
+{
+    std::mt19937_64 random (55);
+    auto sameF = [] (float a, float b) { return std::memcmp (&a, &b, sizeof a) == 0; };
+    auto aColour = [&]
+    {
+        switch (random() % 5)
+        {
+            case 0: return (uint32_t) random() | 0xff000000u;               // opaque
+            case 1: return (uint32_t) random() & 0x00ffffffu;               // transparent
+            case 2: { const auto v = (uint32_t) (random() % 256); return 0xff000000u | (v << 16) | (v << 8) | v; }   // a grey
+            default: return (uint32_t) random();
+        }
+    };
+    auto anAmount = [&]
+    {
+        switch (random() % 5)
+        {
+            case 0: return (float) (random() % 256) / 255.0f;
+            case 1: return (float) (random() % 21) / 20.0f;
+            case 2: return std::uniform_real_distribution<float> (-0.5f, 1.5f) (random);
+            default: return std::uniform_real_distribution<float> (0.0f, 1.0f) (random);
+        }
+    };
+    int differ = 0, multipliedDiffer = 0;
+    for (int i = 0; i < 200000; ++i)
+    {
+        const auto a = aColour(), b = aColour();
+        const kf::draw::Colour o (a), o2 (b);
+        const juce::Colour j (a), j2 (b);
+        const float p = anAmount(), q = std::abs (anAmount()) * 3.0f;
+        const float p01 = kf::limit (0.0f, 1.0f, p);
+        bool ok = o.getARGB() == j.getARGB() && o.isOpaque() == j.isOpaque() && o.isTransparent() == j.isTransparent();
+        ok = ok && sameF (o.getFloatRed(), j.getFloatRed()) && sameF (o.getFloatAlpha(), j.getFloatAlpha());
+        ok = ok && o.withAlpha (p01).getARGB() == j.withAlpha (p01).getARGB() && o.withAlpha ((uint8_t) (b >> 24)).getARGB() == j.withAlpha ((juce::uint8) (b >> 24)).getARGB();
+        ok = ok && o.interpolatedWith (o2, p).getARGB() == j.interpolatedWith (j2, p).getARGB();
+        ok = ok && o.overlaidWith (o2).getARGB() == j.overlaidWith (j2).getARGB();
+        ok = ok && o.brighter (q).getARGB() == j.brighter (q).getARGB() && o.darker (q).getARGB() == j.darker (q).getARGB()
+                && o.brighter().getARGB() == j.brighter().getARGB() && o.darker().getARGB() == j.darker().getARGB();
+        ok = ok && o.contrasting (p01).getARGB() == j.contrasting (p01).getARGB() && sameF (o.getPerceivedBrightness(), j.getPerceivedBrightness());
+        ok = ok && sameF (o.getHue(), j.getHue()) && sameF (o.getSaturation(), j.getSaturation()) && sameF (o.getBrightness(), j.getBrightness())
+                && sameF (o.getLightness(), j.getLightness());
+        float h1, s1, l1, h2, s2, l2;
+        o.getHSL (h1, s1, l1); j.getHSL (h2, s2, l2);
+        ok = ok && sameF (h1, h2) && sameF (s1, s2) && sameF (l1, l2);
+        o.getHSB (h1, s1, l1); j.getHSB (h2, s2, l2);
+        ok = ok && sameF (h1, h2) && sameF (s1, s2) && sameF (l1, l2);
+        ok = ok && o.withHue (p).getARGB() == j.withHue (p).getARGB() && o.withSaturation (p).getARGB() == j.withSaturation (p).getARGB()
+                && o.withBrightness (p).getARGB() == j.withBrightness (p).getARGB() && o.withRotatedHue (p).getARGB() == j.withRotatedHue (p).getARGB()
+                && o.withMultipliedSaturation (q).getARGB() == j.withMultipliedSaturation (q).getARGB()
+                && o.withMultipliedBrightness (q).getARGB() == j.withMultipliedBrightness (q).getARGB();
+        const float hue = anAmount() * 3.0f - 1.0f, sat = anAmount(), light = anAmount(), alpha = anAmount();
+        ok = ok && kf::draw::Colour::fromHSL (hue, sat, light, alpha).getARGB() == juce::Colour::fromHSL (hue, sat, light, alpha).getARGB();
+        ok = ok && kf::draw::Colour::fromHSV (hue, sat, light, alpha).getARGB() == juce::Colour::fromHSV (hue, sat, light, alpha).getARGB();
+        ok = ok && kf::draw::Colour::fromFloatRGBA (hue, sat, light, alpha).getARGB() == juce::Colour::fromFloatRGBA (hue, sat, light, alpha).getARGB();
+        ok = ok && kf::draw::Colour::greyLevel (light).getARGB() == juce::Colour::greyLevel (light).getARGB();
+        ok = ok && o.premultiplied() == j.getPixelARGB().getInARGBMaskOrder();
+        if (! ok && differ++ < 5) std::printf ("    differs: %08x %08x by %g, %g\n", (unsigned) a, (unsigned) b, (double) p, (double) q);
+        // The one Kalibre's colour had before (0197): JUCE's for every amount it's given.
+        if (o.withMultipliedAlpha (q).getARGB() != j.withMultipliedAlpha (q).getARGB()) ++multipliedDiffer;
+    }
+    std::printf ("    200000 colours, each through every call: %d differ; alpha multiplied: %d differ\n", differ, multipliedDiffer);
+    CHECK_EQ (differ, 0);
+    CHECK_EQ (multipliedDiffer, 0);
+    for (const float m : { 0.0f, 0.25f, 0.5f, 0.6f, 0.75f, 1.0f })
+        for (uint32_t alpha = 0; alpha < 256; ++alpha)
+            CHECK (kf::draw::Colour ((alpha << 24) | 0x123456u).withMultipliedAlpha (m).getARGB() == juce::Colour ((alpha << 24) | 0x123456u).withMultipliedAlpha (m).getARGB());
+}
+
+TEST ("stage 6 (0199, layer 5): Kalibre's own path of lines is JUCE's: each move, line, close, triangle and rectangle in JUCE's order, its bounds, and whether it's empty")
+{
+    std::mt19937_64 random (555);
+    auto f = [&] { return std::uniform_real_distribution<float> (-300.0f, 300.0f) (random); };
+    int differ = 0;
+    for (int i = 0; i < 20000; ++i)
+    {
+        kf::draw::Path own;
+        juce::Path theirs;
+        const int steps = (int) (random() % 12);
+        for (int s = 0; s < steps; ++s)
+        {
+            const float a = f(), b = f(), c = f(), d = f(), e = f(), g = f();
+            switch (random() % 6)
+            {
+                case 0: own.startNewSubPath (a, b); theirs.startNewSubPath (a, b); break;
+                case 1: if (! theirs.isEmpty() || own.pieces.size() > 0) { own.lineTo (a, b); theirs.lineTo (a, b); } break;
+                case 2: own.closeSubPath(); theirs.closeSubPath(); break;
+                case 3: own.addTriangle (a, b, c, d, e, g); theirs.addTriangle (a, b, c, d, e, g); break;
+                case 4: own.addRectangle (a, b, c, d); theirs.addRectangle (a, b, c, d); break;
+                default: own.addRectangle ({ a, b, std::abs (c), std::abs (d) }); theirs.addRectangle (a, b, std::abs (c), std::abs (d)); break;
+            }
+        }
+        // JUCE's lines again, as a Pen hands them on.
+        const auto back = kal::Pen::pathOf (theirs);
+        bool ok = back.pieces.size() == own.pieces.size() && own.isEmpty() == theirs.isEmpty();
+        for (size_t k = 0; ok && k < own.pieces.size(); ++k)
+            ok = own.pieces[k].points == back.pieces[k].points && own.pieces[k].closed == back.pieces[k].closed;
+        const auto ob = own.getBounds(); const auto jb = theirs.getBounds();
+        ok = ok && (own.pieces.empty() || (ob.x == jb.getX() && ob.y == jb.getY() && ob.w == jb.getWidth() && ob.h == jb.getHeight()));
+        if (! ok) ++differ;
+    }
+    std::printf ("    20000 paths of lines made by chance: %d differ\n", differ);
+    CHECK_EQ (differ, 0);
+    // A stroke made as JUCE's PathStrokeType is.
+    CHECK (kf::draw::Stroke (1.5f) == (kf::draw::Stroke { 1.5f, kf::draw::Stroke::Joint::Mitered, kf::draw::Stroke::End::Butt }));
+}

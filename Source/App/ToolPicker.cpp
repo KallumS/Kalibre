@@ -35,7 +35,7 @@ Icon iconFor (Tool t)
     Icon i;
     auto& s = i.stroke;
     auto& f = i.fill;
-    auto poly = [] (Path& p, std::initializer_list<Point<float>> pts)
+    auto poly = [] (Path& p, std::initializer_list<juce::Point<float>> pts)   // JUCE's path: the icons have curves
     {
         bool first = true;
         for (auto pt : pts) { if (first) p.startNewSubPath (pt); else p.lineTo (pt); first = false; }
@@ -123,16 +123,16 @@ Icon iconFor (Tool t)
     return i;
 }
 
-void drawIcon (Graphics& g, const Icon& icon, Rectangle<float> r, Colour colour, float width)
+void drawIcon (Graphics& g, const Icon& icon, kf::draw::Rect r, kf::draw::Colour colour, float width)
 {
     const auto fit = AffineTransform::scale (r.getWidth() / 24.0f, r.getHeight() / 24.0f).translated (r.getX(), r.getY());
-    g.setColour (colour);
+    g.setColour (juceColour (colour));   // JUCE's picture, for the pointer
     g.fillPath (icon.fill, fit);
     g.strokePath (icon.stroke, PathStrokeType (width * r.getWidth() / 24.0f, PathStrokeType::curved, PathStrokeType::rounded), fit);
 }
 } // namespace
 
-void draw (Pen& g, tools::Tool t, Rectangle<float> r, Colour colour)
+void draw (Pen& g, tools::Tool t, kf::draw::Rect r, kf::draw::Colour colour)
 {
     // As drawIcon: the shapes moved into the square, the lines stroked there at the width asked.
     const auto icon = iconFor (t);
@@ -142,7 +142,7 @@ void draw (Pen& g, tools::Tool t, Rectangle<float> r, Colour colour)
     stroke.applyTransform (fit);
     g.setColour (colour);
     g.fillPath (fill);
-    g.strokePath (stroke, PathStrokeType (1.7f * r.getWidth() / 24.0f, PathStrokeType::curved, PathStrokeType::rounded));
+    g.strokePath (stroke, kf::draw::Stroke (1.7f * r.getWidth() / 24.0f, kf::draw::Stroke::Joint::Curved, kf::draw::Stroke::End::Rounded));
 }
 
 kf::ui::Cursor cursor (tools::Tool t)
@@ -159,16 +159,16 @@ kf::ui::Cursor cursor (tools::Tool t)
     {
         Graphics g (im);
         const auto icon = iconFor (t);
-        const auto r = Rectangle<float> (0, 0, (float) size, (float) size).reduced (3);
+        const auto r = kf::draw::Rect (0, 0, (float) size, (float) size).reduced (3);
         drawIcon (g, icon, r, theme::playhead, 4.2f);
         // The fills' light edge, then the ink on top.
         const auto fit = AffineTransform::scale (r.getWidth() / 24.0f).translated (r.getX(), r.getY());
-        g.setColour (theme::playhead);
+        g.setColour (juceColour (theme::playhead));
         g.strokePath (icon.fill, PathStrokeType (2.5f), fit);
         drawIcon (g, icon, r, theme::ink, 1.7f);
     }
     // Where it points: a pencil's tip, the lens's middle, the cut.
-    Point<float> hot { 12, 12 };
+    kf::draw::Point hot { 12, 12 };
     if (t == Tool::Draw || t == Tool::Line || t == Tool::Run || t == Tool::Drumstick) hot = { 4, 20 };
     else if (t == Tool::Erase) hot = { 5, 17 };
     else if (t == Tool::Zoom) hot = { 9.5f, 9.5f };
@@ -240,7 +240,7 @@ using OwnSystemWindow = kf::ui::LinuxWindow;
 // moment after it's closed (it's closed from inside the box).
 struct OwnToolBox
 {
-    static OwnSystemWindow::Options options (Rectangle<int> r)
+    static OwnSystemWindow::Options options (kf::draw::IntRect r)
     {
         OwnSystemWindow::Options o;
         o.title = "Tools";
@@ -250,7 +250,7 @@ struct OwnToolBox
         o.popup = true;
         return o;
     }
-    OwnToolBox (Controller& c, tools::Area area, Rectangle<int> r) : box (c, area), window (box, options (r))
+    OwnToolBox (Controller& c, tools::Area area, kf::draw::IntRect r) : box (c, area), window (box, options (r))
     {
         box.closeWindow = [this]
         {
@@ -269,13 +269,13 @@ struct OwnToolBox
 #endif
 } // namespace
 
-void ToolBox::show (Controller& c, tools::Area area, Point<int> screen)
+void ToolBox::show (Controller& c, tools::Area area, kf::draw::IntPoint screen)
 {
     // Its top left a little up and left of the pointer, inside the screen.
     const ToolBox measure (c, area);
-    auto r = Rectangle<int> (measure.getWidth(), measure.getHeight()).withPosition (screen.translated (-theme::px (24), -theme::px (20)));
-    if (auto* d = Desktop::getInstance().getDisplays().getDisplayForPoint (screen.toFloat()))
-        r = r.constrainedWithin (d->userBounds.toNearestInt());
+    auto r = kf::draw::IntRect (measure.getWidth(), measure.getHeight()).withPosition (screen.translated (-theme::px (24), -theme::px (20)));
+    if (auto* d = Desktop::getInstance().getDisplays().getDisplayForPoint (uikf::toJuce (screen.toFloat())))   // JUCE's screens
+        r = r.constrainedWithin (uikf::toKfInt (d->userBounds.toNearestInt()));
    #if JUCE_MAC || JUCE_WINDOWS || KF_HAS_OWN_WINDOW_LINUX
     if (! SettingsWindow::juceWindows())
     {
@@ -296,20 +296,20 @@ void ToolBox::show (Controller& c, tools::Area area, Point<int> screen)
    #endif
     auto* box = new ToolBoxWindow (c, area);
     openNow() = &box->get();
-    box->setBounds (r);
+    box->setBounds (uikf::toJuce (r));   // JUCE's window (KALIBRE_JUCE_WINDOWS)
     box->addToDesktop (ComponentPeer::windowIsTemporary | ComponentPeer::windowHasDropShadow);
     box->setVisible (true);
     box->enterModalState (true, nullptr, true);
     box->get().grabKeyboardFocus();
 }
 
-Rectangle<int> ToolBox::cellBounds (int i) const
+kf::draw::IntRect ToolBox::cellBounds (int i) const
 {
     const int w = theme::px (76), h = theme::px (58);
     return { theme::px (8) + (i % columns()) * w, theme::px (8) + (i / columns()) * h, w, h };
 }
 
-int ToolBox::cellAt (Point<int> p) const
+int ToolBox::cellAt (kf::draw::IntPoint p) const
 {
     for (int i = 0; i < (int) shown.size(); ++i)
         if (cellBounds (i).contains (p)) return i;
@@ -334,7 +334,7 @@ void ToolBox::paint (kf::draw::Canvas& canvas)
         else if (i == hovered) { g.setColour (theme::rule); g.fillRoundedRectangle (cell, theme::cornerRadius); }
         const auto ink = on ? theme::ink : theme::text;
         const float icon = (float) theme::px (22);
-        toolicons::draw (g, tool, Rectangle<float> (cell.getCentreX() - icon / 2, cell.getY() + (float) theme::px (6), icon, icon), ink);
+        toolicons::draw (g, tool, kf::draw::Rect (cell.getCentreX() - icon / 2, cell.getY() + (float) theme::px (6), icon, icon), ink);
         kf::String name (info.name);
         if (! info.modes.empty()) name << ui::u8 (" \xe2\x96\xbe");
         g.setColour (ink);
@@ -403,7 +403,7 @@ void ToolBox::modesMenu (tools::Tool t)
         m.addItem (i + 1, info.modes[(size_t) i].name, true, state.tool == t && state.modeOf (t) == i);
     // Beside the tool's cell, on the screen (the box's window is where it is).
     auto cell = cellBounds ((int) (std::find (shown.begin(), shown.end(), t) - shown.begin()));
-    if (auto* on = uikf::componentOf (*this)) cell = on->localAreaToGlobal (cell);
+    if (auto* on = uikf::componentOf (*this)) cell = uikf::toKfInt (on->localAreaToGlobal (uikf::toJuce (cell)));   // where JUCE's window has it
     std::weak_ptr<bool> self (alive);
     uikf::showAt (m, cell, [this, self, t] (int r)
     {

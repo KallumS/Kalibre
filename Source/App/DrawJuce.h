@@ -20,6 +20,11 @@
 
 namespace kal
 {
+// Kalibre's colours where they meet JUCE's (0199, layer 5): a JUCE part handed a
+// theme colour (the look's JUCE half, a JUCE component's colour), and back.
+inline juce::Colour juceColour (kf::draw::Colour c) { return juce::Colour (c.argb); }
+inline kf::draw::Colour ownColour (juce::Colour c) { return kf::draw::Colour (c.getARGB()); }
+
 class JuceCanvas : public kf::draw::Canvas
 {
 public:
@@ -106,6 +111,53 @@ public:
     void reduceClipRegion (int x, int y, int w, int h) { reduceClipRegion (juce::Rectangle<int> (x, y, w, h)); }
     // A picture stretched to fill the rectangle (JUCE's drawImage, stretchToFit), at the colour's opacity.
     void drawPicture (const kf::draw::PictureRef& p, juce::Rectangle<float> r, float opacity = 1.0f) { canvas.drawPicture (p, rect (r), opacity); }
+
+    // The same calls with Kalibre's own colours, fonts, rectangles and paths
+    // (0199, layer 5): what a view moved off JUCE's types draws with. Each does
+    // what its JUCE twin above does, so the pixels are the same.
+    void setColour (kf::draw::Colour c) { canvas.setColour (c); }
+    void setFont (kf::draw::Font);
+    kf::draw::Font getCurrentDrawFont() const { return { fonts.back().getHeightInPoints(), fonts.back().isBold(), fonts.back().isItalic() }; }
+    void fillAll (kf::draw::Colour c) { fillAll (juce::Colour (c.argb)); }
+    void fillRect (kf::draw::IntRect r) { fillRect (r.x, r.y, r.w, r.h); }
+    void fillRect (kf::draw::Rect r) { fillRect (r.x, r.y, r.w, r.h); }
+    void drawRect (kf::draw::IntRect r, int thickness = 1) { canvas.drawRect (r.toFloat(), (float) thickness); }
+    void drawRect (kf::draw::Rect r, float thickness = 1.0f) { canvas.drawRect (r, thickness); }
+    void fillRoundedRectangle (kf::draw::Rect r, float corner) { canvas.fillRoundedRect (r, corner); }
+    void drawRoundedRectangle (kf::draw::Rect r, float corner, float thickness) { canvas.drawRoundedRect (r, corner, thickness); }
+    void fillEllipse (kf::draw::Rect r) { canvas.fillEllipse (r); }
+    void drawEllipse (kf::draw::Rect r, float thickness) { canvas.drawEllipse (r, thickness); }
+    void drawLine (kf::draw::Line l, float thickness = 1.0f) { drawLine (l.start.x, l.start.y, l.end.x, l.end.y, thickness); }
+    void fillPath (const kf::draw::Path& p) { canvas.fillPath (p); }
+    void strokePath (const kf::draw::Path& p, kf::draw::Stroke s) { canvas.strokePath (p, s); }
+    void drawText (const juce::String& t, kf::draw::IntRect r, int justify, bool ellipsis = true) { drawText (t, r.toFloat(), justify, ellipsis); }
+    void drawText (const juce::String& t, kf::draw::Rect r, int justify, bool ellipsis = true)
+    {
+        canvas.drawText (kf::String (t.toStdString()), r, justify, ellipsis);
+    }
+    void drawText (const kf::String& t, kf::draw::IntRect r, int justify, bool ellipsis = true) { canvas.drawText (t, r.toFloat(), justify, ellipsis); }
+    void drawText (const kf::String& t, kf::draw::Rect r, int justify, bool ellipsis = true) { canvas.drawText (t, r, justify, ellipsis); }
+    void drawFittedText (const juce::String& t, kf::draw::IntRect r, int justify, int maxLines, float minScale = 0.0f)
+    {
+        canvas.drawFittedText (kf::String (t.toStdString()), r.toFloat(), justify, maxLines, minScale);
+    }
+    void drawFittedText (const kf::String& t, kf::draw::IntRect r, int justify, int maxLines, float minScale = 0.0f)
+    {
+        canvas.drawFittedText (t, r.toFloat(), justify, maxLines, minScale);
+    }
+    void drawText (const std::string& t, kf::draw::IntRect r, int justify, bool ellipsis = true) { drawText (kf::String (t), r, justify, ellipsis); }
+    void drawText (const std::string& t, kf::draw::Rect r, int justify, bool ellipsis = true) { drawText (kf::String (t), r, justify, ellipsis); }
+    // Words written in the code: JUCE's String, as before.
+    void drawText (const char* t, kf::draw::IntRect r, int justify, bool ellipsis = true) { drawText (juce::String (t), r, justify, ellipsis); }
+    void drawText (const char* t, kf::draw::Rect r, int justify, bool ellipsis = true) { drawText (juce::String (t), r, justify, ellipsis); }
+    void drawFittedText (const char* t, kf::draw::IntRect r, int justify, int maxLines, float minScale = 0.0f)
+    {
+        drawFittedText (juce::String (t), r, justify, maxLines, minScale);
+    }
+    // JUCE's path (a curve, not yet Kalibre's own) drawn with Kalibre's stroke.
+    void strokePath (const juce::Path& p, kf::draw::Stroke s) { canvas.strokePath (pathOf (p), s); }
+    void reduceClipRegion (kf::draw::IntRect r) { canvas.clipTo (r.toFloat()); }
+    void drawPicture (const kf::draw::PictureRef& p, kf::draw::Rect r, float opacity = 1.0f) { canvas.drawPicture (p, r, opacity); }
 
     // As JUCE's Graphics::ScopedSaveState.
     struct ScopedSaveState

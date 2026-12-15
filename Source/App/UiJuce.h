@@ -41,6 +41,13 @@ inline juce::Rectangle<int> toJuce (kf::draw::Rect r)
 {
     return juce::Rectangle<float> (r.x, r.y, r.w, r.h).getSmallestIntegerContainer();
 }
+// Kalibre's own whole-number rectangles and points where they meet JUCE's (0199, layer 5).
+inline kf::draw::IntRect toKfInt (juce::Rectangle<int> r) { return { r.getX(), r.getY(), r.getWidth(), r.getHeight() }; }
+inline juce::Rectangle<int> toJuce (kf::draw::IntRect r) { return { r.x, r.y, r.w, r.h }; }
+inline juce::Rectangle<float> toJuceFloat (kf::draw::Rect r) { return { r.x, r.y, r.w, r.h }; }
+inline kf::draw::IntPoint toKf (juce::Point<int> p) { return { p.x, p.y }; }
+inline juce::Point<int> toJuce (kf::draw::IntPoint p) { return { p.x, p.y }; }
+inline juce::Point<float> toJuce (kf::draw::Point p) { return { p.x, p.y }; }
 
 // A JUCE Component inside a Kalibre view, until it's Kalibre's own (its
 // buttons and lists, layer 4; a plug-in's window until stage 6): placed,
@@ -106,28 +113,29 @@ struct Event
 {
     explicit Event (const kf::ui::Mouse&);
     const kf::ui::Mouse& mouse;
-    juce::Point<float> position, mouseDownPosition;
+    kf::draw::Point position, mouseDownPosition;
     int x = 0, y = 0;
     juce::ModifierKeys mods;
     float pressure = 0;
-    juce::Point<int> getPosition() const { return { x, y }; }
-    juce::Point<int> getMouseDownPosition() const { return mouseDownPosition.roundToInt(); }
+    kf::draw::IntPoint getPosition() const { return { x, y }; }
+    kf::draw::IntPoint getMouseDownPosition() const { return mouseDownPosition.roundToInt(); }
     int getMouseDownX() const { return getMouseDownPosition().x; }
     int getMouseDownY() const { return getMouseDownPosition().y; }
-    juce::Point<int> getOffsetFromDragStart() const { return getPosition() - getMouseDownPosition(); }
+    kf::draw::IntPoint getOffsetFromDragStart() const { return getPosition() - getMouseDownPosition(); }
     int getDistanceFromDragStart() const { return kf::roundToInt (position.getDistanceFrom (mouseDownPosition)); }
     int getDistanceFromDragStartX() const { return getOffsetFromDragStart().x; }
     int getDistanceFromDragStartY() const { return getOffsetFromDragStart().y; }
-    juce::Point<int> getScreenPosition() const { return juce::Point<float> (mouse.screenPosition.x, mouse.screenPosition.y).roundToInt(); }
+    kf::draw::IntPoint getScreenPosition() const { return mouse.screenPosition.roundToInt(); }
     int getNumberOfClicks() const { return mouse.clicks; }
     bool mouseWasDraggedSinceMouseDown() const { return mouse.movedSinceDown; }
 };
 
-// Where a view is, as JUCE's Rectangle (its own place, from 0, 0), for a view's
-// layout code that still works in JUCE's rectangles.
-inline juce::Rectangle<int> area (const kf::ui::View& v) { return { 0, 0, v.getWidth(), v.getHeight() }; }
-// Its place in its parent, the same way; and set from one.
-inline juce::Rectangle<int> boundsOf (const kf::ui::View& v) { return toJuce (v.bounds()); }
+// Where a view is in whole numbers (its own place, from 0, 0), for a view's
+// layout code: Kalibre's own rectangle, with JUCE's Rectangle's calls (0199, layer 5).
+inline kf::draw::IntRect area (const kf::ui::View& v) { return { 0, 0, v.getWidth(), v.getHeight() }; }
+// Its place in its parent, the same way; and set from one (or from JUCE's, where a JUCE part says where).
+inline kf::draw::IntRect boundsOf (const kf::ui::View& v) { return v.bounds().getSmallestIntegerContainer(); }
+inline void place (kf::ui::View& v, kf::draw::IntRect r) { v.setBounds (r.toFloat()); }
 inline void place (kf::ui::View& v, juce::Rectangle<int> r) { v.setBounds (toKf (r)); }
 
 // A kf::ui::View on screen in a JUCE Component, and its children each in one of
@@ -291,6 +299,7 @@ void show (const kf::ui::Menu&, Answer = {});                                // 
 void show (const kf::ui::Menu&, juce::Component* beside, Answer = {});       // beside it (at the pointer if none)
 void show (const kf::ui::Menu&, const kf::ui::View* beside, Answer = {});    // beside a view on screen
 void showAt (const kf::ui::Menu&, juce::Rectangle<int> screenArea, Answer = {});
+inline void showAt (const kf::ui::Menu& m, kf::draw::IntRect screenArea, Answer a = {}) { showAt (m, toJuce (screenArea), std::move (a)); }
 void showAtPointer (const kf::ui::Menu&, juce::Component* over, Answer = {}); // at the pointer, in this one's look
 // A list's menu (a combo box's), at its place on the screen: JUCE's, as wide as it, the
 // chosen one shown, on every system; the Mac's own menu doesn't yet match a list (0199).

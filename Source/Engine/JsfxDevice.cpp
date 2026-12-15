@@ -717,7 +717,7 @@ public:
         setSize (w, h);
     }
 
-    void paint (Graphics& g) override { g.fillAll (theme::deviceColour (Colour (proc.specification().background))); }
+    void paint (Graphics& g) override { g.fillAll (juceColour (theme::deviceColour (kf::draw::Colour (proc.specification().background)))); }
     // Another theme (0132): the words in it.
     void lookAndFeelChanged() override { message.setColour (theme::Label::textColourId, theme::text); }
     void resized() override

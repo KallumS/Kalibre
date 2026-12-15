@@ -89,15 +89,15 @@ public:
     int fitWidth() const { return viewport.getMaximumVisibleWidth(); }
     // The + Add and Random column after the last plug-in, with its gap.
     int sideWidth() { return kf::largest (addButton.idealWidth(), random.idealWidth()) + theme::px (8) * 2; }
-    juce::Rectangle<int> shownArea (const kf::ui::View& panel) const
+    kf::draw::IntRect shownArea (const kf::ui::View& panel) const
     {
         return viewport.getViewArea().translated (-(int) panel.bounds().x, -(int) panel.bounds().y);
     }
 
     // Where a device's plug-in window is drawn, in the rack's coordinates, and
     // the window itself (empty and null when it isn't shown here).
-    juce::Rectangle<int> panelArea (Id device) const;   // a device's whole panel, in the rack's coordinates
-    juce::Rectangle<int> pluginArea (Id device) const;
+    kf::draw::IntRect panelArea (Id device) const;   // a device's whole panel, in the rack's coordinates
+    kf::draw::IntRect pluginArea (Id device) const;
     juce::AudioProcessorEditor* editorOf (Id device) const;
     // Whether a device's plug-in window in the rack can be drawn now (0142; tests).
     bool onScreen (Id device) const;

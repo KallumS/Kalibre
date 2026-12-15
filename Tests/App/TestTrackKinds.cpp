@@ -1053,7 +1053,7 @@ TEST ("plug-in panels: Kalibre's own keep their width and take the zone's height
     auto shownIn = [&]
     {
         rack->resized();
-        const auto area = rack->pluginArea (sampler).toFloat();
+        const auto area = uikf::toJuceFloat (rack->pluginArea (sampler).toFloat());
        #if ! JUCE_MAC
         // Off the Mac it's an ordinary child: where JUCE draws it is where the rack says.
         const auto drawn = rack.getLocalArea (editor, editor->getLocalBounds().toFloat());
@@ -3513,7 +3513,7 @@ TEST ("rack: a device just added is scrolled into view, not left off the right o
         MessageManager::getInstance()->runDispatchLoopUntil (300);
         const Id dev = c.project.track (t)->devices.back().id;
         auto area = rack->panelArea (dev);   // its panel, in the rack (its window is a native view on the Mac)
-        std::printf ("    device %d: its panel at %s in a rack %d wide\n", i + 1, area.toString().toRawUTF8(), rack.getWidth());
+        std::printf ("    device %d: its panel at %s in a rack %d wide\n", i + 1, uikf::toJuce (area).toString().toRawUTF8(), rack.getWidth());
         CHECK (! area.isEmpty());
         CHECK (area.getX() >= 0 && area.getRight() <= rack.getWidth());
     }

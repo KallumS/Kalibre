@@ -122,12 +122,12 @@ public:
     Browser& browserPanel() { return browser; }   // renders, tests
     // What to drag to widen, narrow, shut or open the browser (0094): its right
     // edge while it's shown; shut, a thin bar at the window's left edge.
-    juce::Rectangle<int> browserHandle() const;
-    juce::Rectangle<int> browserBounds() const { return uikf::boundsOf (browser); }
+    kf::draw::IntRect browserHandle() const;
+    kf::draw::IntRect browserBounds() const { return uikf::boundsOf (browser); }
     // The same for the lower zone: the divider above it while it's shown; shut, a bar along the bottom.
-    juce::Rectangle<int> lowerHandle() const { return dividerArea(); }
-    juce::Rectangle<int> lowerBounds() const { return uikf::boundsOf (lower); }
-    juce::Rectangle<int> transportBounds() const { return uikf::boundsOf (transport); }
+    kf::draw::IntRect lowerHandle() const { return dividerArea(); }
+    kf::draw::IntRect lowerBounds() const { return uikf::boundsOf (lower); }
+    kf::draw::IntRect transportBounds() const { return uikf::boundsOf (transport); }
     TransportBar& transportBar() { return transport; }
     TopBar& topBar() { return top; }
     void showLowerZone();
@@ -170,7 +170,7 @@ private:
     ZoneTab shownZoneTab = ZoneTab::Devices;
     int dragStartWidth = 0;
 
-    juce::Rectangle<int> dividerArea() const;
+    kf::draw::IntRect dividerArea() const;
     void centre (SettingsWindow&) const;   // on the window it's in
     static void forEveryView (kf::ui::View&, const std::function<void (kf::ui::View&)>&);
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // for delayed calls

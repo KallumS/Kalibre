@@ -39,7 +39,7 @@ TEST ("themes: about ten, each with every word 7:1 on what it sits on, buttons' 
     const auto& all = theme::palettes();
     CHECK (all.size() >= 9 && all.size() <= 12);
     CHECK_EQ (String (all[0].name), String ("Midnight Yellow"));
-    CHECK (all[0].accent == Colour (0xffFFF200) && all[0].ground == Colour (0xff23272E) && all[0].text == Colour (0xffDDE1E7));
+    CHECK (all[0].accent == theme::Colour (0xffFFF200) && all[0].ground == theme::Colour (0xff23272E) && all[0].text == theme::Colour (0xffDDE1E7));
     std::set<String> names;
     int light = 0;
     for (int i = 0; i < (int) all.size(); ++i)
@@ -87,7 +87,7 @@ TEST ("themes: names on a section, a clip or a note read at 7:1 in every theme, 
 TEST ("themes: the family's devices (their JSFX and Lua tools) follow the theme: their grounds and words take its own, a light theme makes them light with dark words, a colour keeps its hue, their yellow is the theme's accent")
 {
     // The devices' own colours: Reverberator's ground and words, Legato Creator's green, Midular's yellow.
-    const Colour ground (0xff1C1F29), words (0xffE0EBFA), green (0xff73E69E), yellow (0xffFFF28C);
+    const theme::Colour ground (0xff1C1F29), words (0xffE0EBFA), green (0xff73E69E), yellow (0xffFFF28C);
     for (int i = 0; i < (int) theme::palettes().size(); ++i)
     {
         theme::usePalette (i);
@@ -116,7 +116,7 @@ TEST ("themes: the family's devices (their JSFX and Lua tools) follow the theme:
     }
     theme::usePalette (0);
     // Midnight Yellow, Kalibre's first: as the devices drew them, within a shade.
-    for (auto c : { ground, words, Colour (0xff525C6E), Colour (0xff9EA8BA), green })
+    for (auto c : { ground, words, theme::Colour (0xff525C6E), theme::Colour (0xff9EA8BA), green })
     {
         const auto d = theme::deviceColour (c);
         CHECK (std::abs ((int) d.getRed() - (int) c.getRed()) <= 8);
@@ -142,8 +142,8 @@ TEST ("themes: View > Themes sets every colour and the window's look, and draws 
         CHECK_EQ (theme::currentPalette(), light);
         CHECK (theme::ground == theme::palettes()[(size_t) light].ground);
         CHECK (theme::text == theme::palettes()[(size_t) light].text);
-        CHECK (look.findColour (ResizableWindow::backgroundColourId) == theme::ground);
-        CHECK (look.findColour (PopupMenu::backgroundColourId) == theme::raised);
+        CHECK (look.findColour (ResizableWindow::backgroundColourId) == juceColour (theme::ground));
+        CHECK (look.findColour (PopupMenu::backgroundColourId) == juceColour (theme::raised));
         CHECK (theme::luminance (theme::ground) > theme::luminance (theme::text));   // dark words on a light ground
         // The View menu lists them, the one in use ticked.
         const auto view = w->getMenuForIndex (5, "View");
@@ -159,7 +159,7 @@ TEST ("themes: View > Themes sets every colour and the window's look, and draws 
             CHECK_EQ (ticked, light);
         }
         w->setTheme (0);
-        CHECK (theme::ground == Colour (0xff23272E));
+        CHECK (theme::ground == theme::Colour (0xff23272E));
         CHECK (look.findColour (ResizableWindow::backgroundColourId) == Colour (0xff23272E));
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -291,27 +291,27 @@ TEST ("browser: dragged narrower than its smallest it shuts, leaving a bar at th
         auto handle = w->browserHandle();
         CHECK (! handle.isEmpty());
         // Narrower: it stops at its smallest.
-        dragBy (w, handle.getCentre(), -100);
+        dragBy (w, uikf::toJuce (handle.getCentre()), -100);
         CHECK (w->browserShown);
         CHECK_EQ (w->browserBounds().getWidth(), theme::px (240));
         // Past that, it shuts: a thin bar at the window's left edge is left.
         handle = w->browserHandle();
-        dragBy (w, handle.getCentre(), -200);
+        dragBy (w, uikf::toJuce (handle.getCentre()), -200);
         CHECK (! w->browserShown);
         handle = w->browserHandle();
         CHECK_EQ (handle.getX(), 0);
         CHECK (handle.getWidth() > 0 && handle.getWidth() <= theme::px (8));
         CHECK (handle.getHeight() > 300);
         // Dragging the bar opens it, as wide as the drag.
-        dragBy (w, handle.getCentre(), 330);
+        dragBy (w, uikf::toJuce (handle.getCentre()), 330);
         CHECK (w->browserShown);
         CHECK (std::abs (w->browserBounds().getWidth() - 330) <= theme::px (8));
         // Shut with the key, then a click on the bar opens it as wide as it was.
         w->hideBrowser();
         CHECK (! w->browserShown);
         handle = w->browserHandle();
-        w.mouseDown (mouseAt (w, handle.getCentre(), handle.getCentre(), false));
-        w.mouseUp (mouseAt (w, handle.getCentre(), handle.getCentre(), false));
+        w.mouseDown (mouseAt (w, uikf::toJuce (handle.getCentre()), uikf::toJuce (handle.getCentre()), false));
+        w.mouseUp (mouseAt (w, uikf::toJuce (handle.getCentre()), uikf::toJuce (handle.getCentre()), false));
         CHECK (w->browserShown);
         CHECK (std::abs (w->browserBounds().getWidth() - 330) <= theme::px (8));
         w->hideBrowser();   // as it was: the window saves it for the next one
@@ -345,26 +345,26 @@ TEST ("lower zone: dragged lower than its smallest it shuts, leaving a bar at th
         auto handle = w->lowerHandle();
         CHECK (! handle.isEmpty());
         // Lower: it stops at its smallest.
-        dragUpBy (w, handle.getCentre(), -250);
+        dragUpBy (w, uikf::toJuce (handle.getCentre()), -250);
         CHECK (w->lowerShown);
         CHECK_EQ (w->lowerBounds().getHeight(), theme::px (120));
         // Past that, it shuts: a thin bar along the bottom is left, and the tracks take the room.
         handle = w->lowerHandle();
-        dragUpBy (w, handle.getCentre(), -100);
+        dragUpBy (w, uikf::toJuce (handle.getCentre()), -100);
         CHECK (! w->lowerShown);
         handle = w->lowerHandle();
         CHECK_EQ (handle.getBottom(), w->transportBounds().getY());   // just above the transport (0095)
         CHECK (handle.getHeight() > 0 && handle.getHeight() <= theme::px (8));
         CHECK (handle.getWidth() > 600);
         // Dragging the bar up opens it, as tall as the drag.
-        dragUpBy (w, handle.getCentre(), 300);
+        dragUpBy (w, uikf::toJuce (handle.getCentre()), 300);
         CHECK (w->lowerShown);
         CHECK (std::abs (w->lowerBounds().getHeight() - 300) <= theme::px (8));
         // Shut again; a click on the bar opens it as tall as it was.
         w->hideLowerZone();
         handle = w->lowerHandle();
-        w.mouseDown (mouseAt (w, handle.getCentre(), handle.getCentre(), false));
-        w.mouseUp (mouseAt (w, handle.getCentre(), handle.getCentre(), false));
+        w.mouseDown (mouseAt (w, uikf::toJuce (handle.getCentre()), uikf::toJuce (handle.getCentre()), false));
+        w.mouseUp (mouseAt (w, uikf::toJuce (handle.getCentre()), uikf::toJuce (handle.getCentre()), false));
         CHECK (w->lowerShown);
         CHECK (std::abs (w->lowerBounds().getHeight() - 300) <= theme::px (8));
         // Shut, a tab asked for (the Mixer's key) opens it on that tab.
@@ -391,18 +391,18 @@ TEST ("lower zone and browser: a double-click on their dots opens them at their 
         // Shut, from the bar along the bottom.
         w->lowerHeight = 200;
         w->hideLowerZone();
-        doubleClick (w->lowerHandle().getCentre());
+        doubleClick (uikf::toJuce (w->lowerHandle().getCentre()));
         CHECK (w->lowerShown);
         CHECK_EQ (w->lowerBounds().getHeight(), MainView::defaultLowerHeight);
         // Open but tall: back to its first height.
         w->lowerHeight = 520;
         w->resized();
-        doubleClick (w->lowerHandle().getCentre());
+        doubleClick (uikf::toJuce (w->lowerHandle().getCentre()));
         CHECK_EQ (w->lowerBounds().getHeight(), MainView::defaultLowerHeight);
         // The browser, shut, from its bar at the left.
         w->browserWidth = 500;
         w->hideBrowser();
-        doubleClick (w->browserHandle().getCentre());
+        doubleClick (uikf::toJuce (w->browserHandle().getCentre()));
         CHECK (w->browserShown);
         CHECK_EQ (w->browserBounds().getWidth(), MainView::defaultBrowserWidth);
         w->hideBrowser();   // as it was: the window saves it for the next one

@@ -129,7 +129,7 @@ public:
         const int lit = proc.playingStep.load();
         for (int s = 0; s < g8.steps; ++s)
         {
-            auto cell = Rectangle<float> ((float) steps.getX() + (float) s * colW, (float) steps.getY(), colW, (float) steps.getHeight()).reduced (1.5f);
+            auto cell = kf::draw::Rect ((float) steps.getX() + (float) s * colW, (float) steps.getY(), colW, (float) steps.getHeight()).reduced (1.5f);
             const int v = g8.lanes[(size_t) i].velocity[(size_t) s];
             g.setColour (v > 0 ? theme::fade (theme::accent, 0.55f + 0.45f * (float) v / 127.0f)
                                : (s % perBeat == 0 ? theme::rule : theme::raised));
@@ -148,8 +148,8 @@ public:
         pan.setBounds (r.removeFromLeft (theme::px (smallWidth)));
     }
 
-    Rectangle<int> sourceArea() const { return { theme::px (nameWidth) + 4, 0, theme::px (sourceWidth), getHeight() }; }
-    Rectangle<int> stepArea() const
+    kf::draw::IntRect sourceArea() const { return { theme::px (nameWidth) + 4, 0, theme::px (sourceWidth), getHeight() }; }
+    kf::draw::IntRect stepArea() const
     {
         const int x = theme::px (nameWidth) + 4 + theme::px (sourceWidth) + 4 + 3 * theme::px (smallWidth) + 8;
         return { x, 2, kf::largest (0, getWidth() - x), getHeight() - 4 };
@@ -157,7 +157,7 @@ public:
 
     // Steps: click to switch one on or off; drag to paint the same along the row;
     // Option-click for a loud, then a soft hit. One undo step a gesture.
-    int stepAt (Point<int> p) const
+    int stepAt (kf::draw::IntPoint p) const
     {
         const auto a = stepArea();
         const auto& k = proc.kit();
@@ -509,10 +509,10 @@ public:
 
     void paint (Graphics& g) override
     {
-        g.fillAll (theme::sunken);
-        g.setColour (theme::textSecondary);
+        g.fillAll (juceColour (theme::sunken));
+        g.setColour (juceColour (theme::textSecondary));
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText ("Swing", swing.getBounds().translated (swing.getWidth() + 2, 0).withWidth (40), kf::draw::centredLeft, false);
+        g.drawText ("Swing", uikf::toJuce (swing.getBounds().translated (swing.getWidth() + 2, 0).withWidth (40)), kf::draw::centredLeft, false);
     }
 
     void resized() override

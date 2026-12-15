@@ -219,6 +219,13 @@ void Pen::setFont (const juce::Font& f)
     canvas.setFont ({ f.getHeightInPoints(), f.isBold(), f.isItalic() });
 }
 
+// The font JUCE's theme makes for it (JuceCanvas::fontFor), kept for getCurrentFont.
+void Pen::setFont (kf::draw::Font f)
+{
+    fonts.back() = JuceCanvas::fontFor (f);
+    canvas.setFont (f);
+}
+
 void Pen::fillAll (juce::Colour c)
 {
     // JUCE's: the colour for this fill only.

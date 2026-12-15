@@ -43,7 +43,7 @@ int CcLanes::heightFor (int room) const
     return kf::smallest (room, each * n);
 }
 
-Rectangle<int> CcLanes::laneArea (int index) const
+kf::draw::IntRect CcLanes::laneArea (int index) const
 {
     const int n = kf::largest (1, (int) shown().size());
     const int h = getHeight() / n;
@@ -93,7 +93,7 @@ void CcLanes::paint (kf::draw::Canvas& canvas)
         g.saveState();
         g.reduceClipRegion (values.withY (r.getY()).withHeight (r.getHeight()));
         auto yOf = [&] (int v) { return (float) values.getBottom() - (float) values.getHeight() * (float) v / 127.0f; };
-        Path line;
+        kf::draw::Path line;
         bool started = false;
         float lastY = 0;
         for (auto& e : clip->midi.events)
@@ -108,7 +108,7 @@ void CcLanes::paint (kf::draw::Canvas& canvas)
         if (started)
         {
             line.lineTo ((float) values.getRight(), lastY);
-            Path fill (line);
+            kf::draw::Path fill (line);
             fill.lineTo ((float) values.getRight(), (float) values.getBottom());
             fill.lineTo ((float) values.getX(), (float) values.getBottom());
             fill.closeSubPath();
@@ -116,7 +116,7 @@ void CcLanes::paint (kf::draw::Canvas& canvas)
             g.setColour (theme::control.withAlpha (asDynamics ? 0.08f : 0.18f));
             g.fillPath (fill);
             g.setColour (asDynamics ? theme::rule : theme::control);
-            g.strokePath (line, PathStrokeType (asDynamics ? 1.0f : 1.5f));
+            g.strokePath (line, kf::draw::Stroke (asDynamics ? 1.0f : 1.5f));
         }
         if (cc == 1 && c.cc1AsDynamics)
         {
@@ -136,7 +136,7 @@ void CcLanes::paint (kf::draw::Canvas& canvas)
             }
             g.setFont (theme::font (kf::smallest (theme::bodyPoints, (float) values.getHeight() * 0.6f), true).italicised());
             for (auto& mk : reading.marks)
-                g.drawText (juce::String (mk.mark), Rectangle<float> (xOf (mk.tick) + 1.0f, (float) values.getY(), (float) theme::px (24), (float) values.getHeight()).toNearestInt(),
+                g.drawText (juce::String (mk.mark), kf::draw::Rect (xOf (mk.tick) + 1.0f, (float) values.getY(), (float) theme::px (24), (float) values.getHeight()).toNearestInt(),
                             kf::draw::centredLeft, false);
         }
         g.restoreState();

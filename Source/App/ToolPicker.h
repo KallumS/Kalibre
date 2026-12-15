@@ -29,7 +29,7 @@ class Pen;
 namespace toolicons
 {
 // Drawn in a 24-point square, in `colour`.
-void draw (Pen&, tools::Tool, juce::Rectangle<float>, juce::Colour);
+void draw (Pen&, tools::Tool, kf::draw::Rect, kf::draw::Colour);
 // The pointer for a tool; Select keeps the area's own.
 kf::ui::Cursor cursor (tools::Tool);   // Kalibre's own (0197); uikf::toJuce for a JUCE view
 } // namespace toolicons
@@ -42,7 +42,7 @@ public:
 
     // Opens it at a point on the screen: in a pop-up window of Kalibre's own
     // (0197 layer 7), or JUCE's small modal window with KALIBRE_JUCE_WINDOWS=on.
-    static void show (Controller&, tools::Area, juce::Point<int> screen);
+    static void show (Controller&, tools::Area, kf::draw::IntPoint screen);
     // The one open now, if one is.
     static ToolBox* open();
 
@@ -56,7 +56,7 @@ public:
 
     std::vector<tools::Tool> shown;   // this area's tools, in order
     int hovered = -1;
-    juce::Rectangle<int> cellBounds (int index) const;
+    kf::draw::IntRect cellBounds (int index) const;
     int columns() const { return 4; }
 
 private:
@@ -65,7 +65,7 @@ private:
     void pick (tools::Tool, std::optional<int> mode = std::nullopt);
     void modesMenu (tools::Tool);
     void close();
-    int cellAt (juce::Point<int>) const;
+    int cellAt (kf::draw::IntPoint) const;
     int helpHeight() const { return theme::px (44); }
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // gone with the box: its modes menu's answer checks it
 };

@@ -267,7 +267,7 @@ void MainView::settingsChanged()
         if (w != nullptr) w->themeChanged();
 }
 
-Rectangle<int> MainView::dividerArea() const
+kf::draw::IntRect MainView::dividerArea() const
 {
     const auto arrangeAt = uikf::boundsOf (arrange), lowerAt = uikf::boundsOf (lower), transportAt = uikf::boundsOf (transport);
     // Shut, the zone leaves a bar along the bottom to open it again from (0094).
@@ -310,7 +310,7 @@ void MainView::paint (kf::draw::Canvas& canvas)
     }
     g.setColour (draggingDivider ? theme::control : theme::edge);
     for (int i = -1; i <= 1; ++i)
-        g.fillEllipse (Rectangle<float> (3.0f, 3.0f).withCentre (d.getCentre().toFloat().translated ((float) i * 6.0f, 0.0f)));
+        g.fillEllipse (kf::draw::Rect (3.0f, 3.0f).withCentre (d.getCentre().toFloat().translated ((float) i * 6.0f, 0.0f)));
     // The browser's handle: three dots down its edge, or, shut, down the bar at the left.
     const auto h = browserHandle();
     if (! browserShown)
@@ -322,14 +322,14 @@ void MainView::paint (kf::draw::Canvas& canvas)
     }
     g.setColour (draggingBrowserEdge ? theme::control : theme::edge);
     for (int i = -1; i <= 1; ++i)
-        g.fillEllipse (Rectangle<float> (3.0f, 3.0f).withCentre (browserHandle().getCentre().toFloat().translated (0.0f, (float) i * 6.0f)));
+        g.fillEllipse (kf::draw::Rect (3.0f, 3.0f).withCentre (browserHandle().getCentre().toFloat().translated (0.0f, (float) i * 6.0f)));
 }
 
 void MainView::resized()
 {
     auto r = uikf::area (*this);
     if (menuBarPart) uikf::place (*menuBarPart, r.removeFromTop (theme::px (24)));
-    uikf::place (top, { r.getX(), r.getY(), r.getWidth(), 1 });
+    uikf::place (top, kf::draw::IntRect { r.getX(), r.getY(), r.getWidth(), 1 });
     uikf::place (top, r.removeFromTop (top.preferredHeight()));
     // The transport, along the bottom under everything (asked for, 0095).
     uikf::place (transport, r.removeFromBottom (transport.preferredHeight()));
@@ -350,7 +350,7 @@ void MainView::resized()
     uikf::place (arrange, r);
 }
 
-Rectangle<int> MainView::browserHandle() const
+kf::draw::IntRect MainView::browserHandle() const
 {
     const auto topAt = uikf::boundsOf (top), browserAt = uikf::boundsOf (browser);
     const int y = topAt.getBottom();

@@ -14,7 +14,7 @@ namespace kal
 
 using tools::Tool;
 
-void PianoRoll::showToolBox (Point<int> screen)
+void PianoRoll::showToolBox (kf::draw::IntPoint screen)
 {
     toolDrag.reset();
     ToolBox::show (c, tools::Area::Roll, screen);
@@ -34,7 +34,7 @@ Tick PianoRoll::toolSnapDown (Tick rel, bool free) const
     return c.snapDown (rel + b) - b;
 }
 
-const Note* PianoRoll::noteUnder (Point<int> p) const
+const Note* PianoRoll::noteUnder (kf::draw::IntPoint p) const
 {
     const auto* clip = c.project.clip (c.selectedClip);
     if (! clip) return nullptr;
@@ -443,7 +443,7 @@ void PianoRoll::toolUp (const uikf::Event& e)
 }
 
 //==============================================================================
-void PianoRoll::eraseNoteAt (Point<int> p)
+void PianoRoll::eraseNoteAt (kf::draw::IntPoint p)
 {
     auto& d = *toolDrag;
     const auto* note = noteUnder (p);
@@ -455,7 +455,7 @@ void PianoRoll::eraseNoteAt (Point<int> p)
     repaint();
 }
 
-void PianoRoll::muteNoteAt (Point<int> p)
+void PianoRoll::muteNoteAt (kf::draw::IntPoint p)
 {
     auto& d = *toolDrag;
     const auto* note = noteUnder (p);
@@ -468,7 +468,7 @@ void PianoRoll::muteNoteAt (Point<int> p)
     repaint();
 }
 
-void PianoRoll::paintHitAt (Point<int> p)
+void PianoRoll::paintHitAt (kf::draw::IntPoint p)
 {
     auto& d = *toolDrag;
     const auto* clip = c.clip();
@@ -488,10 +488,10 @@ void PianoRoll::paintHitAt (Point<int> p)
     repaint();
 }
 
-Point<float> PianoRoll::runStartPoint (const Run& r) const { return { xOf (r.start), yOf (r.from) + rowHeight * 0.5f }; }
-Point<float> PianoRoll::runEndPoint (const Run& r) const { return { xOf (r.start + r.length), yOf (r.to) + rowHeight * 0.5f }; }
+kf::draw::Point PianoRoll::runStartPoint (const Run& r) const { return { xOf (r.start), yOf (r.from) + rowHeight * 0.5f }; }
+kf::draw::Point PianoRoll::runEndPoint (const Run& r) const { return { xOf (r.start + r.length), yOf (r.to) + rowHeight * 0.5f }; }
 
-std::pair<Id, PianoRoll::RunPart> PianoRoll::chosenRunHandleAt (Point<int> p) const
+std::pair<Id, PianoRoll::RunPart> PianoRoll::chosenRunHandleAt (kf::draw::IntPoint p) const
 {
     const auto* chosen = c.chosenRun();
     if (! chosen) return { 0, NoPart };
@@ -502,7 +502,7 @@ std::pair<Id, PianoRoll::RunPart> PianoRoll::chosenRunHandleAt (Point<int> p) co
     return { 0, NoPart };
 }
 
-std::pair<Id, PianoRoll::RunPart> PianoRoll::runAt (Point<int> p) const
+std::pair<Id, PianoRoll::RunPart> PianoRoll::runAt (kf::draw::IntPoint p) const
 {
     const auto* clip = c.project.clip (c.selectedClip);
     if (! clip) return { 0, NoPart };
@@ -516,8 +516,8 @@ std::pair<Id, PianoRoll::RunPart> PianoRoll::runAt (Point<int> p) const
     }
     for (auto it = clip->midi.runs.rbegin(); it != clip->midi.runs.rend(); ++it)
     {
-        const Line<float> line (runStartPoint (*it), runEndPoint (*it));
-        Point<float> nearest;
+        const kf::draw::Line line (runStartPoint (*it), runEndPoint (*it));
+        kf::draw::Point nearest;
         if (line.getDistanceFromPoint (at, nearest) <= near) return { it->id, RunLine };
     }
     return { 0, NoPart };
@@ -536,7 +536,7 @@ void PianoRoll::paintRuns (Pen& g)
         const bool lit = tool || (chosen && chosen->id == r.id);
         const auto a = runStartPoint (r), b = runEndPoint (r);
         g.setColour (lit ? theme::playhead : theme::edge);
-        g.drawLine ({ a, b }, lit ? 2.0f : 1.2f);
+        g.drawLine (kf::draw::Line (a, b), lit ? 2.0f : 1.2f);
         if (! lit) continue;
         // Its ends, to drag: hollow, as the orchestral DAW's.
         const float rad = (float) theme::px (4);
@@ -560,10 +560,10 @@ void PianoRoll::paintTool (Pen& g)
     g.reduceClipRegion (area);
     g.setColour (theme::accent);
     for (auto& n : d.adding)
-        g.fillRoundedRectangle (Rectangle<float> (xOf (n.start), yOf (n.pitch) + 1.0f, kf::largest (3.0f, xOf (n.end()) - xOf (n.start) - 1.0f), rowHeight - 2.0f), 2.0f);
+        g.fillRoundedRectangle (kf::draw::Rect (xOf (n.start), yOf (n.pitch) + 1.0f, kf::largest (3.0f, xOf (n.end()) - xOf (n.start) - 1.0f), rowHeight - 2.0f), 2.0f);
     if (d.tool == Tool::Zoom && d.mode == tools::zoommode::DraggedArea && d.moved)
     {
-        const auto box = Rectangle<int> (d.down, d.at).toFloat();
+        const auto box = kf::draw::IntRect (d.down, d.at).toFloat();
         g.setColour (theme::playhead.withAlpha (0.12f));
         g.fillRect (box);
         g.setColour (theme::playhead);

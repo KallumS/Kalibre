@@ -42,11 +42,11 @@ public:
         // A camera: a body, its top bump and a lens.
         const auto b = getLocalBounds().toFloat();
         const float s = kf::smallest (b.getWidth(), b.getHeight()) * 0.56f;
-        const auto body = Rectangle<float> (s, s * 0.68f).withCentre (b.getCentre().translated (0.0f, s * 0.06f));
+        const auto body = kf::draw::Rect (s, s * 0.68f).withCentre (b.getCentre().translated (0.0f, s * 0.06f));
         g.setColour (isEnabled() ? theme::ink : theme::edge);
-        Path p;
-        p.addRoundedRectangle (body, s * 0.12f);
-        p.addRectangle (Rectangle<float> (s * 0.34f, s * 0.14f).withCentre ({ body.getCentreX(), body.getY() - s * 0.05f }));
+        Path p;   // a curve: JUCE's path until Kalibre's has them
+        p.addRoundedRectangle (uikf::toJuceFloat (body), s * 0.12f);
+        p.addRectangle (uikf::toJuceFloat (kf::draw::Rect (s * 0.34f, s * 0.14f).withCentre ({ body.getCentreX(), body.getY() - s * 0.05f })));
         g.fillPath (p);
         g.setColour (theme::control);
         const float r = s * 0.2f;
@@ -76,7 +76,7 @@ public:
         eye.quadraticTo (c.x, c.y - s * 0.42f, c.x + s * 0.5f, c.y);
         eye.quadraticTo (c.x, c.y + s * 0.42f, c.x - s * 0.5f, c.y);
         eye.closeSubPath();
-        g.strokePath (eye, PathStrokeType (1.4f));
+        g.strokePath (eye, kf::draw::Stroke (1.4f));
         g.fillEllipse (c.x - s * 0.14f, c.y - s * 0.14f, s * 0.28f, s * 0.28f);
         if (getToggleState()) g.drawLine (c.x - s * 0.45f, c.y + s * 0.38f, c.x + s * 0.45f, c.y - s * 0.38f, 1.6f);
     }
@@ -136,8 +136,8 @@ public:
     // Where it is, as JUCE's rectangles, for the layout code that works in them.
     int getX() const { return (int) bounds().x; }
     int getY() const { return (int) bounds().y; }
-    Rectangle<int> getBounds() const { return uikf::boundsOf (*this); }
-    Rectangle<int> getLocalBounds() const { return uikf::area (*this); }
+    kf::draw::IntRect getBounds() const { return uikf::boundsOf (*this); }
+    kf::draw::IntRect getLocalBounds() const { return uikf::area (*this); }
     void setBounds (int x, int y, int w, int h) { kf::ui::View::setBounds ((float) x, (float) y, (float) w, (float) h); }
 
     // Something dragged over the device's window (a sound from the browser onto Kalibre
@@ -149,8 +149,8 @@ public:
     DragAndDropTarget* editorTarget() const { return editor ? dynamic_cast<DragAndDropTarget*> (editor.get()) : nullptr; }
     DragAndDropTarget::SourceDetails forEditor (const kf::ui::DragItem& d) const
     {
-        const auto inClip = Point<float> (d.at.x - clipPart.bounds().x, d.at.y - clipPart.bounds().y);
-        const auto at = clip.toContent (inClip).roundToInt();
+        const auto inClip = kf::draw::Point (d.at.x - clipPart.bounds().x, d.at.y - clipPart.bounds().y);
+        const auto at = clip.toContent (uikf::toJuce (inClip)).roundToInt();   // JUCE's drop, for a plug-in's JUCE window
         return DragAndDropTarget::SourceDetails (var (toJuce (d.description)), d.source != nullptr ? uikf::componentOf (*d.source) : nullptr, at);
     }
     bool interestedInDrag (const kf::ui::DragItem& d) override
@@ -233,7 +233,7 @@ public:
             dropEditor();
             editorFor = inst;
             editor.reset (editors::open (*inst));
-            natural = editor->getBounds().withZeroOrigin();
+            natural = uikf::toKfInt (editor->getBounds().withZeroOrigin());   // the plug-in's JUCE window says
             fittedBox = {};
             holder.addAndMakeVisible (*editor);
             editor->addComponentListener (this);
@@ -279,7 +279,7 @@ public:
 
     // The room a plug-in has in a panel this tall: the zone's height under the
     // header, and the rack's width, so a single wide one fits too.
-    Rectangle<int> boxFor (int height) const
+    kf::draw::IntRect boxFor (int height) const
     {
         return { 0, 0, kf::largest (1, rack.fitWidth() - 4), kf::largest (1, height - theme::px (30) - 4) };
     }
@@ -291,13 +291,13 @@ public:
     // than it is (a picture made bigger blurs).
     struct Fit
     {
-        Rectangle<int> editor;   // the size the plug-in's window is, in its own units
+        kf::draw::IntRect editor;   // the size the plug-in's window is, in its own units
         float scale = 1.0f;      // and how much it's shown at
         int shownWidth() const { return kf::roundToInt ((float) editor.getWidth() * scale); }
         int shownHeight() const { return kf::roundToInt ((float) editor.getHeight() * scale); }
     };
 
-    Fit fitInto (Rectangle<int> box)
+    Fit fitInto (kf::draw::IntRect box)
     {
         if (! editor || natural.isEmpty() || box.isEmpty()) return {};
         if (box == fittedBox) return fitted;
@@ -312,7 +312,8 @@ public:
         if (editor->isResizable() && ! ownSize)
         {
             const float s = kf::smallest ((float) box.getWidth() / (float) natural.getWidth(), (float) box.getHeight() / (float) natural.getHeight());
-            Rectangle<int> want (0, 0, kf::largest (1, kf::roundToInt ((float) natural.getWidth() * s)), kf::largest (1, kf::roundToInt ((float) natural.getHeight() * s)));
+            // Asked of the plug-in's JUCE window, in JUCE's rectangles.
+            juce::Rectangle<int> want (0, 0, kf::largest (1, kf::roundToInt ((float) natural.getWidth() * s)), kf::largest (1, kf::roundToInt ((float) natural.getHeight() * s)));
             if (ours) want = { 0, 0, kf::smallest (natural.getWidth(), box.getWidth() - rack.sideWidth()), kf::smallest (box.getHeight(), natural.getHeight()) };
             // The family's ReaImGui tools scroll what they show: the panel's whole
             // height, and their usual width (the UAT: Good Idea a 400 x 300 box,
@@ -320,11 +321,11 @@ public:
             if (ours && d->plugin.identifier.rfind ("tool:", 0) == 0)
                 want = { 0, 0, kf::smallest (kf::largest (natural.getWidth(), 860), box.getWidth() - rack.sideWidth()), box.getHeight() };
             if (auto* k = editor->getConstrainer())
-                k->checkBounds (want, editor->getBounds(), Rectangle<int> (0, 0, 100000, 100000), false, false, true, true);
+                k->checkBounds (want, editor->getBounds(), juce::Rectangle<int> (0, 0, 100000, 100000), false, false, true, true);
             editor->setBounds (want);
-            size = editor->getBounds().withZeroOrigin();   // what it took: some keep to sizes of their own
+            size = uikf::toKfInt (editor->getBounds().withZeroOrigin());   // what it took: some keep to sizes of their own
         }
-        else if (editor->getBounds().withZeroOrigin() != natural) editor->setBounds (natural);
+        else if (uikf::toKfInt (editor->getBounds().withZeroOrigin()) != natural) editor->setBounds (uikf::toJuce (natural));
        #if JUCE_WINDOWS
         // Windows can't shrink another program's window as the Mac does (0129): a VST3 that
         // can draw itself smaller is asked to, as Windows hosts do; one that can't is clipped.
@@ -336,7 +337,7 @@ public:
                 askedScale = s;
                 editor->setScaleFactor (s);
             }
-            size = editor->getBounds().withZeroOrigin();
+            size = uikf::toKfInt (editor->getBounds().withZeroOrigin());
         }
        #endif
         laying = false;
@@ -358,14 +359,14 @@ public:
     void placeEditor()
     {
         if (! editor || natural.isEmpty()) { clipPart.setVisible (false); return; }
-        const Point<int> at (body.getX() + (body.getWidth() - fitted.shownWidth()) / 2,
+        const kf::draw::IntPoint at (body.getX() + (body.getWidth() - fitted.shownWidth()) / 2,
                              body.getY() + (body.getHeight() - fitted.shownHeight()) / 2);
         const auto shown = body.getIntersection (rack.shownArea (*this));
         clipPart.setVisible (! shown.isEmpty());
         uikf::place (clipPart, shown);
-        clip.setContentPlacement (at - shown.getPosition(), fitted.scale);
+        clip.setContentPlacement (uikf::toJuce (at - shown.getPosition()), fitted.scale);
         // A plug-in apart (0192, layer 3): its helper shows it over the clip, placed and shrunk the same.
-        if (auto* apart = dynamic_cast<PluginApartEditor*> (editor.get())) apart->showIn (&clip, at - shown.getPosition(), fitted.scale);
+        if (auto* apart = dynamic_cast<PluginApartEditor*> (editor.get())) apart->showIn (&clip, uikf::toJuce (at - shown.getPosition()), fitted.scale);
     }
 
     void paint (kf::draw::Canvas& canvas) override
@@ -578,9 +579,9 @@ public:
     uikf::Foreign clipPart { clip };   // the clip in the panel: placed and shown as a view
     editors::Owned editor;
     AudioPluginInstance* editorFor = nullptr;
-    Rectangle<int> natural;   // the size the plug-in's window asks for
-    Rectangle<int> body;      // where it's shown, under the header
-    Rectangle<int> fittedBox;
+    kf::draw::IntRect natural;   // the size the plug-in's window asks for
+    kf::draw::IntRect body;      // where it's shown, under the header
+    kf::draw::IntRect fittedBox;
     Fit fitted;
     bool ownSize = false;     // it chose a size itself: kept, only shown smaller
     float askedScale = 1.0f;  // on Windows, how much smaller a VST3 was asked to draw itself (0129)
@@ -596,7 +597,7 @@ public:
     void componentMovedOrResized (Component& comp, bool, bool wasResized) override
     {
         if (laying || ! wasResized || &comp != editor.get()) return;
-        natural = editor->getBounds().withZeroOrigin();
+        natural = uikf::toKfInt (editor->getBounds().withZeroOrigin());
         // Asked to draw itself smaller (Windows): its own size is this at full size.
         if (askedScale < 0.999f)
             natural = natural.withSize (kf::roundToInt ((float) natural.getWidth() / askedScale), kf::roundToInt ((float) natural.getHeight() / askedScale));
@@ -611,7 +612,7 @@ public:
 class ShapeView : public kf::ui::View   // Kalibre's own view (0197)
 {
 public:
-    std::function<void (Pen&, juce::Rectangle<float>)> draw;
+    std::function<void (Pen&, kf::draw::Rect)> draw;
     // Each point the mouse reaches: across the cycle (0-1), up and down (-1..1);
     // `down` on the press, `straight` with Shift held (a line from the press).
     std::function<bool (double across, double value, bool down, bool straight)> drawAt;
@@ -623,7 +624,7 @@ public:
     void mouseUp (const kf::ui::Mouse&) override { if (pressed && finished) finished(); pressed = false; }
 
     // Where the line sits in the picture: its middle, 0.42 of the height either way.
-    static float yFor (juce::Rectangle<float> r, double v) { return r.getCentreY() - (float) v * r.getHeight() * 0.42f; }
+    static float yFor (kf::draw::Rect r, double v) { return r.getCentreY() - (float) v * r.getHeight() * 0.42f; }
 
 private:
     bool pressed = false;
@@ -662,7 +663,7 @@ public:
         for (auto* b : { &kind, &power, &targetsButton, &print, &shape, &remove }) jucePart.add (*b);
         add (shapeView);
         shapeView.describe (kf::ui::Role::none, "Shape Picture");
-        shapeView.draw = [this] (Pen& g, juce::Rectangle<float> r) { drawShape (g, r); };
+        shapeView.draw = [this] (Pen& g, kf::draw::Rect r) { drawShape (g, r); };
         shapeView.drawAt = [this] (double across, double value, bool down, bool straight) { return drawAt (across, value, down, straight); };
         shapeView.finished = [this]
         {
@@ -955,7 +956,7 @@ public:
 
     // Its shape, drawn under the kind and the targets (0148); a wavetable's
     // at every point of its table, so what's drawn is what's seen (0149).
-    void drawShape (Pen& g, juce::Rectangle<float> pic)
+    void drawShape (Pen& g, kf::draw::Rect pic)
     {
         auto* m = mod();
         if (! m) return;
@@ -983,7 +984,7 @@ public:
         }
         // Off (or printed): its shape greyed, as it isn't heard.
         g.setColour (m->on ? theme::control : theme::textSecondary);
-        g.strokePath (p, PathStrokeType (1.5f));
+        g.strokePath (p, kf::draw::Stroke (1.5f));
     }
 
     void resized() override
@@ -1341,7 +1342,7 @@ void DeviceRack::revealNew()
         }
 }
 
-juce::Rectangle<int> DeviceRack::panelArea (Id device) const
+kf::draw::IntRect DeviceRack::panelArea (Id device) const
 {
     for (auto* p : panels)
         if (p->id == device)
@@ -1349,7 +1350,7 @@ juce::Rectangle<int> DeviceRack::panelArea (Id device) const
     return {};
 }
 
-juce::Rectangle<int> DeviceRack::pluginArea (Id device) const
+kf::draw::IntRect DeviceRack::pluginArea (Id device) const
 {
     for (auto* p : panels)
         if (p->id == device && p->editor)

@@ -109,7 +109,7 @@ void VideoView::resized()
             const float k = kf::smallest ((float) r.getWidth() / (float) size.getWidth(), (float) r.getHeight() / (float) size.getHeight());
             r = r.withSizeKeepingCentre (kf::roundToInt ((float) size.getWidth() * k), kf::roundToInt ((float) size.getHeight() * k));
         }
-        video->setBounds (r);
+        video->setBounds (uikf::toJuce (r));   // JUCE's video
     }
    #endif
 }

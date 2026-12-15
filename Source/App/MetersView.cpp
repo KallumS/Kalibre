@@ -68,7 +68,7 @@ void MetersView::timerCallback()
     repaint();
 }
 
-void MetersView::panel (Pen& g, Rectangle<float> r, const juce::String& title)
+void MetersView::panel (Pen& g, kf::draw::Rect r, const juce::String& title)
 {
     g.setColour (theme::roll);
     g.fillRoundedRectangle (r, 5.0f);
@@ -86,7 +86,7 @@ void MetersView::paint (kf::draw::Canvas& canvas)
 void MetersView::draw (Pen& g)
 {
     g.fillAll (theme::sunken);
-    auto r = Rectangle<float> (0, 0, (float) getWidth(), (float) getHeight()).reduced (8);
+    auto r = kf::draw::Rect (0, 0, (float) getWidth(), (float) getHeight()).reduced (8);
     auto top = r.removeFromTop (r.getHeight() * 0.55f);
     drawSpectrum (g, top.removeFromLeft (top.getWidth() * 0.62f));
     top.removeFromLeft (8);
@@ -97,7 +97,7 @@ void MetersView::draw (Pen& g)
     drawTuner (g, r);
 }
 
-void MetersView::drawSpectrum (Pen& g, Rectangle<float> r)
+void MetersView::drawSpectrum (Pen& g, kf::draw::Rect r)
 {
     panel (g, r, "Spectrum (master)");
     auto area = r.reduced (10).withTrimmedTop (14).withTrimmedBottom (12);
@@ -112,7 +112,7 @@ void MetersView::drawSpectrum (Pen& g, Rectangle<float> r)
     }
     if (spectrum.empty()) return;
     auto yOf = [&] (float db) { return area.getBottom() - kf::limit (0.0f, 1.0f, (db + 90.0f) / 90.0f) * area.getHeight(); };
-    Path fill, peak;
+    kf::draw::Path fill, peak;
     fill.startNewSubPath (area.getX(), area.getBottom());
     for (size_t x = 0; x < spectrum.size(); ++x)
     {
@@ -125,10 +125,10 @@ void MetersView::drawSpectrum (Pen& g, Rectangle<float> r)
     g.setColour (theme::control.withAlpha (0.35f));
     g.fillPath (fill);
     g.setColour (theme::control);
-    g.strokePath (peak, PathStrokeType (1.2f));
+    g.strokePath (peak, kf::draw::Stroke (1.2f));
 }
 
-void MetersView::drawScope (Pen& g, Rectangle<float> r)
+void MetersView::drawScope (Pen& g, kf::draw::Rect r)
 {
     panel (g, r, "Oscilloscope (master)");
     auto area = r.reduced (10).withTrimmedTop (14);
@@ -138,7 +138,7 @@ void MetersView::drawScope (Pen& g, Rectangle<float> r)
     {
         const auto& s = ch == 0 ? scopeL : scopeR;
         if (s.size() < 2) continue;
-        Path p;
+        kf::draw::Path p;
         for (size_t i = 0; i < s.size(); ++i)
         {
             const float x = area.getX() + (float) i / (float) (s.size() - 1) * area.getWidth();
@@ -146,11 +146,11 @@ void MetersView::drawScope (Pen& g, Rectangle<float> r)
             if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
         }
         g.setColour (ch == 0 ? theme::control : theme::edge);
-        g.strokePath (p, PathStrokeType (1.0f));
+        g.strokePath (p, kf::draw::Stroke (1.0f));
     }
 }
 
-void MetersView::drawPhase (Pen& g, Rectangle<float> r)
+void MetersView::drawPhase (Pen& g, kf::draw::Rect r)
 {
     panel (g, r, "Phase (master)");
     auto area = r.reduced (10).withTrimmedTop (14).withTrimmedBottom (18);
@@ -179,7 +179,7 @@ void MetersView::drawPhase (Pen& g, Rectangle<float> r)
     g.drawText ("+1", bar.translated (0, -14), kf::draw::centredRight, false);
 }
 
-void MetersView::drawTuner (Pen& g, Rectangle<float> r)
+void MetersView::drawTuner (Pen& g, kf::draw::Rect r)
 {
     const auto* t = c.project.track (c.focusTrack);
     panel (g, r, "Tuner (" + (t ? juce::String (t->name) : juce::String ("no track chosen")) + ")");

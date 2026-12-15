@@ -46,12 +46,12 @@ private:
                                      "Copies what to paste into Claude Desktop's settings (Settings > Developer > Edit Config), so it can reach Kalibre." };
     theme::HouseButton copyCode { "Copy Command for Claude Code", "Copies the command that tells Claude Code how to reach Kalibre." };
     juce::String agentsStatus;
-    juce::Rectangle<int> agentsStatusArea;
+    kf::draw::IntRect agentsStatusArea;
 
     void build();
     void store();
     void timerCallback() override;
-    std::vector<std::pair<juce::String, juce::Rectangle<int>>> headings;
+    std::vector<std::pair<juce::String, kf::draw::IntRect>> headings;
     std::shared_ptr<int> alive = std::make_shared<int> (0);   // for what's called later, once it's gone
     uikf::JuceChildren jucePart { *this };
 };

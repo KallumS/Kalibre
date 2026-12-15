@@ -50,7 +50,7 @@ public:
     void resized() override;
     // Where a track's strip can be seen in the mixer: clipped to the scrolling
     // part when it's in it (tests: the master's is always all there, the UAT).
-    juce::Rectangle<int> stripShown (Id) const;
+    kf::draw::IntRect stripShown (Id) const;
 
 private:
     Controller& c;
@@ -64,7 +64,7 @@ private:
     // only those in sight are updated and metered, the rest when scrolled to.
     std::map<Id, int> sendsOf;                 // each strip's sends when it was made
     std::set<Id> stale;                        // out of sight when the song changed
-    juce::Range<int> lastSeen;
+    std::pair<int, int> lastSeen;   // the strip's part seen, left to right
     bool inSight (const Strip&) const;
     void rebuild();
     void choose (Id, kf::ui::Modifiers);

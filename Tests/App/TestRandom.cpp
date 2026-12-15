@@ -134,7 +134,7 @@ TEST ("random: the Random button is at the top right of the top bar, and asks to
         CHECK (random != nullptr);
         if (random)
         {
-            const auto at = w.getLocalArea (uikf::componentOf (*random)->getParentComponent(), random->getBounds());
+            const auto at = w.getLocalArea (uikf::componentOf (*random)->getParentComponent(), uikf::toJuce (random->getBounds()));
             CHECK (at.getRight() > w.getWidth() - 40);
             CHECK (at.getY() < 80);
             // A changed song: the question comes first, and the song stays until it's answered.

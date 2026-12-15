@@ -78,7 +78,7 @@ protected:
     void write (const juce::String& label);
     std::vector<patterns::Lane> kitLanes (int steps) const;
     int stepsFor (const Clip&) const;
-    juce::Rectangle<int> cellArea() const;
+    kf::draw::IntRect cellArea() const;
     int nameWidth() const { return theme::px (96); }
     int lit = -1;   // the step being played, or -1
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
@@ -110,7 +110,7 @@ private:
     double dragValue = 0;
     noteopt::Kind kind = noteopt::Kind::Velocity;
     theme::HouseButton option { juce::String::fromUTF8 ("Velocity \xe2\x96\xbe"), "What " + ui::optionClick ("drag") + " sets on a step: its velocity, its chance of playing, or how far its velocity or timing may wander." };
-    juce::Rectangle<int> cellsArea() const;
+    kf::draw::IntRect cellsArea() const;
     void resized() override;
     theme::HouseButton randomise { "Random", "A new tune from Good Idea in the song's key, every click: replaces these steps (Undo puts them back)." };
     void random();

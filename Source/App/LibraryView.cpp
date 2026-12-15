@@ -25,16 +25,16 @@ kf::String duration (double seconds)
     return kf::String (s / 60) + ":" + kf::String (s % 60).paddedLeft ('0', 2);
 }
 
-void drawStar (Pen& g, Rectangle<float> r, bool on)
+void drawStar (Pen& g, kf::draw::Rect r, bool on)
 {
-    Path p;
+    Path p;   // a star's points: JUCE's path until Kalibre's makes shapes
     const float size = kf::smallest (r.getWidth(), r.getHeight()) * 0.42f;
-    p.addStar (r.getCentre(), 5, size * 0.45f, size, 0);
+    p.addStar (uikf::toJuce (r.getCentre()), 5, size * 0.45f, size, 0);
     if (on) { g.setColour (theme::accent); g.fillPath (p); }
-    else { g.setColour (theme::edge); g.strokePath (p, PathStrokeType (1.2f)); }
+    else { g.setColour (theme::edge); g.strokePath (p, kf::draw::Stroke (1.2f)); }
 }
 
-void drawDisclosure (Pen& g, Rectangle<float> r, bool open)
+void drawDisclosure (Pen& g, kf::draw::Rect r, bool open)
 {
     Path p;
     const auto c = r.getCentre();
@@ -48,7 +48,7 @@ void drawDisclosure (Pen& g, Rectangle<float> r, bool open)
 // The waveform, or the notes, of an item, in `r`: onto JUCE's Graphics (the list's
 // rows) or a Pen (the strip, Kalibre's own view).
 template <typename G>
-void drawSound (G& g, const library::Item& it, Rectangle<float> r, Colour colour)
+void drawSound (G& g, const library::Item& it, kf::draw::Rect r, kf::draw::Colour colour)
 {
     g.setColour (colour);
     if (it.kind == library::Kind::Audio)
@@ -166,7 +166,7 @@ struct LibraryView::Strip : public kf::ui::View   // Kalibre's own view (0197)
     LibraryView& view;
 };
 
-void drawFavouriteStar (Pen& g, Rectangle<float> r, bool on) { drawStar (g, r, on); }
+void drawFavouriteStar (Pen& g, kf::draw::Rect r, bool on) { drawStar (g, r, on); }
 
 //==============================================================================
 struct LibraryView::Model : public theme::ListBoxModel
@@ -187,7 +187,7 @@ struct LibraryView::Model : public theme::ListBoxModel
         const bool fav = view.s.favourites.count (r.path) > 0;
         if (r.type == library::Row::Type::Folder)
         {
-            drawDisclosure (g, Rectangle<int> (x, 0, starWidth(), h).toFloat(), r.open);
+            drawDisclosure (g, kf::draw::IntRect (x, 0, starWidth(), h).toFloat(), r.open);
             g.setColour (theme::text);
             g.setFont (theme::font());
             const int countW = theme::px (40);
@@ -195,11 +195,11 @@ struct LibraryView::Model : public theme::ListBoxModel
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
             g.drawText (juce::String (r.count), w - countW - starWidth(), 0, countW - 4, h, kf::draw::centredRight, false);
-            if (fav) drawStar (g, Rectangle<int> (w - starWidth(), 0, starWidth(), h).toFloat(), true);
+            if (fav) drawStar (g, kf::draw::IntRect (w - starWidth(), 0, starWidth(), h).toFloat(), true);
             return;
         }
         const auto* it = view.item (r.path);
-        drawStar (g, Rectangle<int> (x, 0, starWidth(), h).toFloat(), library::isFavourite (view.s, r.path));
+        drawStar (g, kf::draw::IntRect (x, 0, starWidth(), h).toFloat(), library::isFavourite (view.s, r.path));
         const int thumbW = kf::smallest (theme::px (64), w / 4);
         const int textX = x + starWidth() + 2;
         const int textW = w - textX - thumbW - 8;
@@ -212,7 +212,7 @@ struct LibraryView::Model : public theme::ListBoxModel
             g.setFont (theme::font (theme::smallPoints));
             const auto drum = view.drumOf (*it);
             g.drawText (toJuce (details (*it, &drum)), textX, h * 3 / 5, textW, h * 2 / 5, kf::draw::topLeft, true);
-            drawSound (g, *it, Rectangle<int> (w - thumbW - 6, 4, thumbW, h - 8).toFloat(), theme::edge);
+            drawSound (g, *it, kf::draw::IntRect (w - thumbW - 6, 4, thumbW, h - 8).toFloat(), theme::edge);
         }
     }
 

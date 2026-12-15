@@ -55,7 +55,8 @@ namespace kal::uikf { class JuceView; struct Event; }
 
 namespace kal::theme
 {
-using juce::Colour;
+// Kalibre's own colours (0199, layer 5): a JUCE part takes one through juceColour (DrawJuce.h).
+using kf::draw::Colour;
 
 // The four that carry it.
 inline Colour accent  { 0xffFFF200 };
@@ -178,7 +179,7 @@ juce::Font font (float points = bodyPoints, bool bold = false);
 
 // A control reached with Tab is ringed in focusRing, inside its bounds.
 void drawFocusRing (juce::Graphics&, juce::Rectangle<float>, float radius = cornerRadius);
-void drawFocusRing (Pen&, juce::Rectangle<float>, float radius = cornerRadius);   // the same, in Kalibre's own view
+void drawFocusRing (Pen&, kf::draw::Rect, float radius = cornerRadius);   // the same, in Kalibre's own view
 
 // Tooltips broken into lines of about 64 characters.
 juce::String wrapTip (const juce::String&);
@@ -301,9 +302,10 @@ public:
     template <typename C = Control> void setToggleState (bool on, bool notify) { C::setToggleState (on, notify); }
     using kf::ui::View::setBounds;
     void setBounds (juce::Rectangle<int> r) { kf::ui::View::setBounds (kf::draw::Rect { (float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight() }); }
-    void setBounds (int x, int y, int w, int h) { setBounds (juce::Rectangle<int> (x, y, w, h)); }
-    juce::Rectangle<int> getBounds() const { return { getX(), getY(), this->getWidth(), this->getHeight() }; }
-    juce::Rectangle<int> getLocalBounds() const { return { 0, 0, this->getWidth(), this->getHeight() }; }
+    void setBounds (kf::draw::IntRect r) { kf::ui::View::setBounds (r.toFloat()); }
+    void setBounds (int x, int y, int w, int h) { setBounds (kf::draw::IntRect (x, y, w, h)); }
+    kf::draw::IntRect getBounds() const { return { getX(), getY(), this->getWidth(), this->getHeight() }; }
+    kf::draw::IntRect getLocalBounds() const { return { 0, 0, this->getWidth(), this->getHeight() }; }
     int getX() const { return (int) this->bounds().x; }
     int getY() const { return (int) this->bounds().y; }
     int getRight() const { return getX() + this->getWidth(); }
@@ -335,7 +337,7 @@ public:
     void mouseUp (const kf::ui::Mouse&) override;
     void focusGained() override;
     void focusLost() override;
-    void setOnColour (std::optional<juce::Colour> left, std::optional<juce::Colour> right = {});
+    void setOnColour (std::optional<Colour> left, std::optional<Colour> right = {});
 
 private:
     bool byKeyboard = false;   // the focus came by Tab
@@ -385,9 +387,9 @@ public:
     // JUCE's colour ids, by their JUCE names.
     enum ColourIds { backgroundColourId = juce::Label::backgroundColourId, textColourId = juce::Label::textColourId,
                      outlineColourId = juce::Label::outlineColourId };
-    void setColour (int id, juce::Colour c)
+    void setColour (int id, juce::Colour c) { setColour (id, Colour (c.getARGB())); }
+    void setColour (int id, Colour k)
     {
-        const kf::draw::Colour k (c.getARGB());
         if (id == juce::Label::textColourId) setTextColour (k);
         else if (id == juce::Label::backgroundColourId) setBackgroundColour (k);
         else if (id == juce::Label::outlineColourId) setOutlineColour (k);
@@ -404,7 +406,7 @@ public:
     void setText (const juce::String& t, juce::NotificationType n) { setText (t, n != juce::dontSendNotification); }
     juce::String getText() const { return kal::toJuce (kf::ui::TextBox::getText()); }
     juce::String getHighlightedText() const { return kal::toJuce (kf::ui::TextBox::getHighlightedText()); }
-    void setTextToShowWhenEmpty (const juce::String& t, juce::Colour c) { kf::ui::TextBox::setTextToShowWhenEmpty (kal::own (t), kf::draw::Colour (c.getARGB())); }
+    void setTextToShowWhenEmpty (const juce::String& t, Colour c) { kf::ui::TextBox::setTextToShowWhenEmpty (kal::own (t), c); }
     void setInputRestrictions (int maxLength, const juce::String& allowed = {}) { kf::ui::TextBox::setInputRestrictions (maxLength, kal::own (allowed)); }
     void setJustification (int justify) { kf::ui::TextBox::setJustification (justify); }   // kf::draw::Justify
     void setFont (const juce::Font& f) { kf::ui::TextBox::setFont ({ f.getHeightInPoints(), f.isBold(), f.isItalic() }); }
@@ -414,10 +416,10 @@ public:
     // A tip: shown when the pointer rests on it, and a screen reader's help (JUCE's editor's).
     void setTooltip (const juce::String& t) { kf::ui::View::setTooltip (kal::own (t)); }
     // JUCE's colour ids, by their JUCE names.
-    void setColour (int id, juce::Colour c)
+    void setColour (int id, juce::Colour c) { setColour (id, Colour (c.getARGB())); }
+    void setColour (int id, Colour k)
     {
         auto own = getColours();
-        const kf::draw::Colour k (c.getARGB());
         if (id == juce::TextEditor::backgroundColourId) own.background = k;
         else if (id == juce::TextEditor::textColourId) own.text = k;
         else if (id == juce::TextEditor::outlineColourId) own.outline = k;
@@ -483,14 +485,14 @@ public:
     Viewport() = default;
     // Not owned: Kalibre never handed JUCE's its content to delete.
     void setViewedComponent (kf::ui::View* v, bool owned = false) { jassert (! owned); (void) owned; kf::ui::Viewport::setViewedComponent (v); }
-    juce::Rectangle<int> getViewArea() const
+    kf::draw::IntRect getViewArea() const
     {
         const auto r = kf::ui::Viewport::getViewArea();
         return { (int) r.x, (int) r.y, (int) r.w, (int) r.h };
     }
-    juce::Point<int> getViewPosition() const { return { getViewPositionX(), getViewPositionY() }; }
+    kf::draw::IntPoint getViewPosition() const { return { getViewPositionX(), getViewPositionY() }; }
     using kf::ui::Viewport::setViewPosition;
-    void setViewPosition (juce::Point<int> p) { setViewPosition (p.x, p.y); }
+    void setViewPosition (kf::draw::IntPoint p) { setViewPosition (p.x, p.y); }
 };
 
 // One of a list, Kalibre's own (kf::ui::ComboBox, 0197 layer 4), with JUCE's

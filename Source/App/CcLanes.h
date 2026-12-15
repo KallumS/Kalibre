@@ -54,7 +54,7 @@ private:
     Tick lastTick = -1;
     Project before;
 
-    juce::Rectangle<int> laneArea (int index) const;
+    kf::draw::IntRect laneArea (int index) const;
     int laneAt (int y) const;
     void drawAt (const kf::ui::Mouse&);
     void laneMenu (int cc);

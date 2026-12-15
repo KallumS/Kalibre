@@ -33,7 +33,7 @@ namespace kal
 {
 
 // A favourite's star, filled when it is one: the Sounds tab's, the Plug-ins and Patches tabs' too (0185).
-void drawFavouriteStar (Pen&, juce::Rectangle<float>, bool on);
+void drawFavouriteStar (Pen&, kf::draw::Rect, bool on);
 
 // Kalibre's own view (kf::ui, 0197, layer 2); its list and buttons JUCE's until layer 4.
 class LibraryView : public kf::ui::View, private kf::Timer

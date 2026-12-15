@@ -191,7 +191,7 @@ public:
                 if (! shown (idx)) continue;
                 const int col = k % cols, row = k / cols;
                 ++k;
-                Rectangle<int> cell (inner.getX() + col * unit, inner.getY() + row * rowH, unit, rowH);
+                kf::draw::IntRect cell (inner.getX() + col * unit, inner.getY() + row * rowH, unit, rowH);
                 labels[idx]->setBounds (cell.removeFromTop (14));
                 knobs[idx]->setBounds (cell.reduced (2));
             }
@@ -199,7 +199,7 @@ public:
     }
 
 private:
-    struct G { String name; std::vector<int> indices; Rectangle<int> box; };
+    struct G { String name; std::vector<int> indices; kf::draw::IntRect box; };
     std::vector<G> groups;
     std::vector<RangedAudioParameter*> knobParams;
     OwnedArray<theme::Slider> knobs;
@@ -337,20 +337,20 @@ public:
 
     void paint (Graphics& g) override
     {
-        g.fillAll (theme::sunken);
+        g.fillAll (juceColour (theme::sunken));
         auto w = waveArea();
-        g.setColour (theme::roll);
+        g.setColour (juceColour (theme::roll));
         g.fillRect (w);
         const auto& data = proc.sample();
         g.setFont (theme::font (theme::smallPoints));
         if (data.getNumSamples() == 0)
         {
-            g.setColour (theme::textSecondary);
+            g.setColour (juceColour (theme::textSecondary));
             g.drawFittedText ("Drop a sample here, from the browser or " + String (ui::words().fileManager) + ", or click Load Sample or Random Sample.", w, kf::draw::centred, 2);
             return;
         }
         const int n = data.getNumSamples();
-        g.setColour (theme::control);
+        g.setColour (juceColour (theme::control));
         for (int x = 0; x < w.getWidth(); ++x)
         {
             const int a = (int) ((int64) x * n / w.getWidth()), b = kf::largest (a + 1, (int) ((int64) (x + 1) * n / w.getWidth()));
@@ -358,9 +358,9 @@ public:
             g.drawVerticalLine (w.getX() + x, (float) w.getCentreY() - mm.getEnd() * (float) w.getHeight() * 0.48f,
                                 (float) w.getCentreY() - mm.getStart() * (float) w.getHeight() * 0.48f + 1.0f);
         }
-        auto mark = [&] (float v, Colour c)
+        auto mark = [&] (float v, kf::draw::Colour c)
         {
-            g.setColour (c);
+            g.setColour (juceColour (c));
             g.fillRect ((float) w.getX() + v * (float) w.getWidth() - 1.0f, (float) w.getY(), 2.0f, (float) w.getHeight());
         };
         // Slices: a line where each starts, numbered from the root note (0095).
@@ -369,9 +369,9 @@ public:
             for (size_t k = 0; k < slices.size(); ++k)
             {
                 const float x = (float) w.getX() + (float) slices[k] / (float) n * (float) w.getWidth();
-                g.setColour (theme::edge);
+                g.setColour (juceColour (theme::edge));
                 g.fillRect (x, (float) w.getY(), 1.0f, (float) w.getHeight());
-                g.setColour (theme::textSecondary);
+                g.setColour (juceColour (theme::textSecondary));
                 g.drawText (MidiMessage::getMidiNoteName (kf::roundToInt (proc.value (KalibreSampler::Root)) + (int) k, true, true, notes::middleCOctave),
                             Rectangle<float> (x + 2.0f, (float) w.getBottom() - 16.0f, 40.0f, 14.0f), kf::draw::centredLeft, false);
             }
@@ -385,7 +385,7 @@ public:
         if (proc.value (KalibreSampler::Loop) > 0.5f && how != KalibreSampler::PlayMode::Slices) mark (proc.value (KalibreSampler::LoopStart), theme::edge);
         // Where the preview is (clicked on the waveform), in the accent: it's playing.
         if (const float at = proc.auditionPosition(); at >= 0) mark (at, theme::accent);
-        g.setColour (theme::text);
+        g.setColour (juceColour (theme::text));
         const String modeName = how == KalibreSampler::PlayMode::Slices ? "Slices: " + String ((int) slices.size()) + ", a key each from the root"
                               : how == KalibreSampler::PlayMode::Granular ? String ("Granular: the grains start at Position")
                               : String ("Keys: across the keyboard from the root");

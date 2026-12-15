@@ -42,12 +42,12 @@ struct MainWindow::Shown
 namespace
 {
 // As JUCE's centreWithSize did: 1440 by 900, less on a smaller screen, in the middle of the main one.
-Rectangle<int> firstPlace()
+kf::draw::IntRect firstPlace()
 {
-    Rectangle<int> screen (0, 0, 1480, 940);
-    if (auto* d = Desktop::getInstance().getDisplays().getPrimaryDisplay()) screen = d->userArea;
+    kf::draw::IntRect screen (0, 0, 1480, 940);
+    if (auto* d = Desktop::getInstance().getDisplays().getPrimaryDisplay()) screen = uikf::toKfInt (d->userArea);   // JUCE's screen
     const int w = kf::smallest (1440, screen.getWidth() - 40), h = kf::smallest (900, screen.getHeight() - 40);
-    return Rectangle<int> (w, h).withCentre (screen.getCentre());
+    return kf::draw::IntRect (w, h).withCentre (screen.getCentre());
 }
 
 // The close button: Kalibre quits, asking to save first (Main.cpp).
@@ -56,7 +56,7 @@ void quit() { if (auto* app = JUCEApplication::getInstance()) app->systemRequest
 // JUCE's DocumentWindow (KALIBRE_JUCE_WINDOWS=on): as before layer 7.
 struct JuceMain : public DocumentWindow
 {
-    explicit JuceMain (Controller& c) : DocumentWindow ("Kalibre", theme::ground, DocumentWindow::allButtons)
+    explicit JuceMain (Controller& c) : DocumentWindow ("Kalibre", juceColour (theme::ground), DocumentWindow::allButtons)
     {
         setUsingNativeTitleBar (true);
         content = new MainComponent (c);

@@ -19,7 +19,7 @@ namespace kal
 {
 using namespace juce;
 
-static Colour trackColour (const Track& t) { return Colour (t.colour); }
+static kf::draw::Colour trackColour (const Track& t) { return kf::draw::Colour (t.colour); }
 
 //==============================================================================
 TrackHeader::TrackHeader (Arrange& a, Controller& ctrl, Id track) : id (track), arrange (a), c (ctrl)
@@ -80,7 +80,7 @@ void TrackHeader::update (const Track& t)
     // Red for audio, blue for MIDI, half each for both; "In" for MIDI input (decisions 0064, 0065).
     const auto how = t.armFor;
     arm.setOnColour (how == ArmFor::Audio || how == ArmFor::Both ? theme::armAudio : theme::armMidi,
-                     how == ArmFor::Both ? std::optional<juce::Colour> (theme::armMidi) : std::nullopt);
+                     how == ArmFor::Both ? std::optional<theme::Colour> (theme::armMidi) : std::nullopt);
     arm.setButtonText (t.armed && how == ArmFor::MidiInput ? "In" : "R");
     const kf::String ways = "Click: audio (red). Right-click: MIDI, as the instrument plays it (blue). Shift-click: both. Shift-right-click: MIDI as it comes in.";
     arm.setTip (! t.armed ? "Arm for recording. " + toJuce (ways)
@@ -535,7 +535,7 @@ int Arrange::rulerHeight() const
     return theme::px (36) + sectionLaneHeight() + (c.showChordLane ? theme::px (24) : 0) + (c.showTempoLane ? theme::px (48) : 0);
 }
 
-Rectangle<int> Arrange::laneArea() const
+kf::draw::IntRect Arrange::laneArea() const
 {
     return uikf::area (*this).withTrimmedTop (rulerHeight()).withTrimmedLeft (headerWidth())
                            .withTrimmedRight (theme::px (12)).withTrimmedBottom (theme::px (12));
@@ -614,8 +614,8 @@ void Arrange::layoutRows()
 void Arrange::resized()
 {
     const auto lanes = laneArea();
-    uikf::place (vbar, { getWidth() - theme::px (12), lanes.getY(), theme::px (12), lanes.getHeight() });
-    uikf::place (hbar, { lanes.getX(), getHeight() - theme::px (12), lanes.getWidth(), theme::px (12) });
+    uikf::place (vbar, kf::draw::IntRect { getWidth() - theme::px (12), lanes.getY(), theme::px (12), lanes.getHeight() });
+    uikf::place (hbar, kf::draw::IntRect { lanes.getX(), getHeight() - theme::px (12), lanes.getWidth(), theme::px (12) });
     layoutRows();
 }
 
@@ -702,7 +702,7 @@ const std::vector<float>& Arrange::peaksFor (const juce::String& file)
     return out;
 }
 
-void Arrange::drawRuler (Pen& g, Rectangle<int> r)
+void Arrange::drawRuler (Pen& g, kf::draw::IntRect r)
 {
     g.setColour (theme::ground);
     g.fillRect (r);
@@ -713,12 +713,12 @@ void Arrange::drawRuler (Pen& g, Rectangle<int> r)
 
     // Loop range: a band along the lower half.
     const auto& loop = c.project.loop;
-    auto band = Rectangle<float> (xOf (loop.start), (float) r.getBottom() - theme::px (12), xOf (loop.end) - xOf (loop.start), (float) theme::px (10));
+    auto band = kf::draw::Rect (xOf (loop.start), (float) r.getBottom() - theme::px (12), xOf (loop.end) - xOf (loop.start), (float) theme::px (10));
     g.setColour (loop.on ? theme::accent.withAlpha (0.9f) : theme::edge.withAlpha (0.6f));
     g.fillRoundedRectangle (band, 3.0f);
     if (c.project.punch.on)
     {
-        auto pr = Rectangle<float> (xOf (c.project.punch.start), (float) r.getY() + 2, xOf (c.project.punch.end) - xOf (c.project.punch.start), 4.0f);
+        auto pr = kf::draw::Rect (xOf (c.project.punch.start), (float) r.getY() + 2, xOf (c.project.punch.end) - xOf (c.project.punch.start), 4.0f);
         g.setColour (theme::warn);
         g.fillRect (pr);
     }
@@ -750,7 +750,7 @@ void Arrange::drawRuler (Pen& g, Rectangle<int> r)
     {
         const float x = xOf (mk.tick);
         g.setColour (theme::control);
-        Path p;
+        kf::draw::Path p;
         p.addTriangle (x, (float) r.getY() + theme::px (20), x + 6, (float) r.getY() + theme::px (14), x, (float) r.getY() + theme::px (8));
         g.fillPath (p);
         g.setColour (theme::text);
@@ -761,7 +761,7 @@ void Arrange::drawRuler (Pen& g, Rectangle<int> r)
     g.fillRect (r.getX(), r.getBottom() - 1, r.getWidth(), 1);
 }
 
-Rectangle<int> Arrange::barNumberArea (int bar) const
+kf::draw::IntRect Arrange::barNumberArea (int bar) const
 {
     const auto& tempo = c.project.tempo;
     const auto& m = tempo.meterAtBar (bar);
@@ -776,7 +776,7 @@ Rectangle<int> Arrange::barNumberArea (int bar) const
     return { x, theme::px (2), w, theme::px (16) };
 }
 
-Rectangle<int> Arrange::markerNameArea (const Marker& mk) const
+kf::draw::IntRect Arrange::markerNameArea (const Marker& mk) const
 {
     int x = (int) xOf (mk.tick) + 8;
     // The bar number it would cover, if any: the name goes after it, and
@@ -792,7 +792,7 @@ Rectangle<int> Arrange::markerNameArea (const Marker& mk) const
 
 int Arrange::sectionLaneHeight() const { return c.showSectionLane ? theme::px (20) : 0; }
 
-void Arrange::drawSectionLane (Pen& g, Rectangle<int> r)
+void Arrange::drawSectionLane (Pen& g, kf::draw::IntRect r)
 {
     g.setColour (theme::sunken);
     g.fillRect (r);
@@ -804,8 +804,8 @@ void Arrange::drawSectionLane (Pen& g, Rectangle<int> r)
     for (size_t i = 0; i < c.project.sections.size(); ++i)
     {
         const auto& sec = c.project.sections[i];
-        const auto box = Rectangle<float> (xOf (sec.start) + 1, (float) r.getY() + 2, xOf (sec.end) - xOf (sec.start) - 2, (float) r.getHeight() - 4);
-        const auto col = sec.colour ? Colour (sec.colour) : theme::trackColours()[(int) (i % (size_t) theme::trackColours().size())];
+        const auto box = kf::draw::Rect (xOf (sec.start) + 1, (float) r.getY() + 2, xOf (sec.end) - xOf (sec.start) - 2, (float) r.getHeight() - 4);
+        const auto col = sec.colour ? kf::draw::Colour (sec.colour) : theme::trackColours()[(int) (i % (size_t) theme::trackColours().size())];
         g.setColour (theme::underWords (col));
         g.fillRoundedRectangle (box, 3.0f);
         g.setColour (col);
@@ -818,7 +818,7 @@ void Arrange::drawSectionLane (Pen& g, Rectangle<int> r)
         for (auto& sec : c.project.sections)
             if (sec.id == dragSection)
             {
-                const auto ghost = Rectangle<float> (xOf (sectionTo) + 1, (float) r.getY() + 1, xOf (sectionTo + (sec.end - sec.start)) - xOf (sectionTo) - 2, (float) r.getHeight() - 2);
+                const auto ghost = kf::draw::Rect (xOf (sectionTo) + 1, (float) r.getY() + 1, xOf (sectionTo + (sec.end - sec.start)) - xOf (sectionTo) - 2, (float) r.getHeight() - 2);
                 g.setColour (theme::playhead);
                 g.drawRoundedRectangle (ghost, 3.0f, 2.0f);
             }
@@ -829,7 +829,7 @@ void Arrange::drawSectionLane (Pen& g, Rectangle<int> r)
         g.setColour (theme::playhead);
         g.fillRect (x, (float) r.getY() + 2, 2.0f, (float) r.getHeight() - 4);
         g.setColour (theme::text);
-        g.drawText (ui::u8 ("\xe2\x96\xb6 Video"), Rectangle<float> (x + 4, (float) r.getY(), 80, (float) r.getHeight()).toNearestInt(), kf::draw::centredLeft, false);
+        g.drawText (ui::u8 ("\xe2\x96\xb6 Video"), kf::draw::Rect (x + 4, (float) r.getY(), 80, (float) r.getHeight()).toNearestInt(), kf::draw::centredLeft, false);
     }
     g.restoreState();
     g.setColour (theme::rule);
@@ -902,7 +902,7 @@ void Arrange::sectionMenu (Id id, Tick at)
 
 int Arrange::chordLaneTop() const { return theme::px (36) + sectionLaneHeight(); }
 
-bool Arrange::inChordLane (Point<int> pos) const
+bool Arrange::inChordLane (kf::draw::IntPoint pos) const
 {
     return c.showChordLane && pos.y >= chordLaneTop() && pos.y < chordLaneTop() + theme::px (24) && pos.x >= laneArea().getX();
 }
@@ -929,7 +929,7 @@ void Arrange::chordLaneMenu (Tick at)
     uikf::show (m);
 }
 
-void Arrange::drawChordLane (Pen& g, Rectangle<int> r)
+void Arrange::drawChordLane (Pen& g, kf::draw::IntRect r)
 {
     g.setColour (theme::sunken);
     g.fillRect (r);
@@ -942,7 +942,7 @@ void Arrange::drawChordLane (Pen& g, Rectangle<int> r)
     {
         const auto& ch = chords[i];
         if (ch.name.empty()) continue;
-        auto box = Rectangle<float> (xOf (ch.start), (float) r.getY() + 3, kf::largest (2.0f, xOf (ch.end) - xOf (ch.start) - 2.0f), (float) r.getHeight() - 6);
+        auto box = kf::draw::Rect (xOf (ch.start), (float) r.getY() + 3, kf::largest (2.0f, xOf (ch.end) - xOf (ch.start) - 2.0f), (float) r.getHeight() - 6);
         const bool sounding = (int) i == chordSounding;
         g.setColour (sounding ? theme::accent : theme::raised);
         g.fillRoundedRectangle (box, 3.0f);
@@ -963,7 +963,7 @@ void Arrange::drawChordLane (Pen& g, Rectangle<int> r)
     g.restoreState();
 }
 
-void Arrange::drawTempoLane (Pen& g, Rectangle<int> r)
+void Arrange::drawTempoLane (Pen& g, kf::draw::IntRect r)
 {
     g.setColour (theme::sunken);
     g.fillRect (r);
@@ -977,12 +977,12 @@ void Arrange::drawTempoLane (Pen& g, Rectangle<int> r)
     auto yOf = [&] (double bpm) { return (float) r.getBottom() - 4 - (float) ((bpm - lo) / (hi - lo)) * (float) (r.getHeight() - 8); };
     g.saveState();
     g.reduceClipRegion (r.withLeft (laneArea().getX()));
-    Path p;
+    kf::draw::Path p;
     const auto lanes = laneArea();
     p.startNewSubPath ((float) lanes.getX(), yOf (tempo.bpmAt (tickAt ((float) lanes.getX()))));
     for (float x = (float) lanes.getX(); x < (float) lanes.getRight(); x += 3.0f) p.lineTo (x, yOf (tempo.bpmAt (tickAt (x))));
     g.setColour (theme::control);
-    g.strokePath (p, PathStrokeType (1.5f));
+    g.strokePath (p, kf::draw::Stroke (1.5f));
     for (auto& tp : tempo.tempos())
     {
         const float x = xOf (tp.tick);
@@ -997,9 +997,9 @@ void Arrange::drawTempoLane (Pen& g, Rectangle<int> r)
     g.restoreState();
 }
 
-void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<float> r, bool chosen)
+void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect r, bool chosen)
 {
-    const auto col = clip.colour ? Colour (clip.colour) : trackColour (t);
+    const auto col = clip.colour ? kf::draw::Colour (clip.colour) : trackColour (t);
     // 85% opaque, the grid showing through (the musician's ask, 13 December).
     constexpr float opacity = 0.85f;
     g.setColour (theme::underWords (col, clip.muted ? 0.35f : 0.55f).withAlpha (opacity));
@@ -1028,8 +1028,8 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<floa
         auto badge = title.removeFromRight (kf::smallest (22.0f, title.getHeight() + 6.0f)).reduced (3.0f, kf::largest (2.0f, title.getHeight() * 0.22f));
         const float w = badge.getWidth() * 0.62f, h = badge.getHeight();
         g.setColour (theme::text);
-        g.drawRoundedRectangle ({ badge.getX(), badge.getY(), w, h }, h * 0.5f, 1.3f);
-        g.drawRoundedRectangle ({ badge.getRight() - w, badge.getY(), w, h }, h * 0.5f, 1.3f);
+        g.drawRoundedRectangle (kf::draw::Rect { badge.getX(), badge.getY(), w, h }, h * 0.5f, 1.3f);
+        g.drawRoundedRectangle (kf::draw::Rect { badge.getRight() - w, badge.getY(), w, h }, h * 0.5f, 1.3f);
     }
     g.drawText (toJuce (label), title.toNearestInt().reduced (4, 0), kf::draw::centredLeft, true);
 
@@ -1108,7 +1108,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<floa
             if (x < r.getX() - 1 || x > r.getRight() + 1) continue;
             g.setColour (theme::control);
             g.fillRect (x - 0.5f, r.getY() - 16.0f, 1.5f, r.getHeight() + 16.0f);
-            Path tri;
+            kf::draw::Path tri;
             tri.addTriangle (x - 4.0f, r.getY() - 16.0f, x + 4.0f, r.getY() - 16.0f, x, r.getY() - 10.0f);
             g.fillPath (tri);
         }
@@ -1124,7 +1124,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<floa
         g.setColour (theme::ink.withAlpha (0.45f));
         if (inW > 0.5f)
         {
-            Path p;
+            kf::draw::Path p;
             p.startNewSubPath (r.getX(), r.getBottom());
             for (int i = 0; i <= 16; ++i)
                 p.lineTo (r.getX() + inW * (float) i / 16.0f, r.getBottom() - r.getHeight() * std::sin (kf::halfPi<float> * (float) i / 16.0f));
@@ -1134,7 +1134,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<floa
         }
         if (outW > 0.5f)
         {
-            Path p;
+            kf::draw::Path p;
             p.startNewSubPath (r.getRight(), r.getBottom());
             for (int i = 0; i <= 16; ++i)
                 p.lineTo (r.getRight() - outW * (float) i / 16.0f, r.getBottom() - r.getHeight() * std::sin (kf::halfPi<float> * (float) i / 16.0f));
@@ -1143,17 +1143,17 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, Rectangle<floa
             g.fillPath (p);
         }
         g.setColour (theme::control);
-        g.fillRect (Rectangle<float> (7.0f, 7.0f).withCentre ({ r.getX() + inW, r.getY() + 4.0f }));
-        g.fillRect (Rectangle<float> (7.0f, 7.0f).withCentre ({ r.getRight() - outW, r.getY() + 4.0f }));
+        g.fillRect (kf::draw::Rect (7.0f, 7.0f).withCentre ({ r.getX() + inW, r.getY() + 4.0f }));
+        g.fillRect (kf::draw::Rect (7.0f, 7.0f).withCentre ({ r.getRight() - outW, r.getY() + 4.0f }));
     }
     g.restoreState();
 }
 
-void Arrange::drawAutomation (Pen& g, const Track& t, const AutomationLane& lane, Rectangle<int> r)
+void Arrange::drawAutomation (Pen& g, const Track& t, const AutomationLane& lane, kf::draw::IntRect r)
 {
     g.setColour (theme::sunken);
     g.fillRect (r);
-    auto header = Rectangle<int> (0, r.getY(), headerWidth(), r.getHeight());
+    auto header = kf::draw::IntRect (0, r.getY(), headerWidth(), r.getHeight());
     g.setColour (theme::ground);
     g.fillRect (header);
     g.setColour (theme::textSecondary);
@@ -1169,7 +1169,7 @@ void Arrange::drawAutomation (Pen& g, const Track& t, const AutomationLane& lane
     g.saveState();
     g.reduceClipRegion (r);
     auto yOf = [&] (double v) { return (float) r.getBottom() - 3 - (float) v * (float) (r.getHeight() - 6); };
-    Path p;
+    kf::draw::Path p;
     bool first = true;
     for (float x = (float) r.getX(); x <= (float) r.getRight(); x += 2.0f)
     {
@@ -1177,7 +1177,7 @@ void Arrange::drawAutomation (Pen& g, const Track& t, const AutomationLane& lane
         if (first) { p.startNewSubPath (x, y); first = false; } else p.lineTo (x, y);
     }
     g.setColour (trackColour (t));
-    g.strokePath (p, PathStrokeType (1.5f));
+    g.strokePath (p, kf::draw::Stroke (1.5f));
     for (auto& pt : lane.points)
     {
         g.setColour (theme::control);
@@ -1186,13 +1186,13 @@ void Arrange::drawAutomation (Pen& g, const Track& t, const AutomationLane& lane
     g.restoreState();
 }
 
-void Arrange::drawTake (Pen& g, const Track& t, int index, Rectangle<int> r)
+void Arrange::drawTake (Pen& g, const Track& t, int index, kf::draw::IntRect r)
 {
     const auto& v = t.version();
     const auto& take = v.takes[(size_t) index];
     g.setColour (theme::sunken);
     g.fillRect (r);
-    auto header = Rectangle<int> (0, r.getY(), headerWidth(), r.getHeight());
+    auto header = kf::draw::IntRect (0, r.getY(), headerWidth(), r.getHeight());
     g.setColour (theme::ground);
     g.fillRect (header);
     g.setColour (theme::textSecondary);
@@ -1205,8 +1205,8 @@ void Arrange::drawTake (Pen& g, const Track& t, int index, Rectangle<int> r)
     g.reduceClipRegion (r);
     for (auto& clip : take.clips)
     {
-        Rectangle<float> box (xOf (clip.start), (float) r.getY() + 3, kf::largest (3.0f, xOf (clip.end()) - xOf (clip.start)), (float) r.getHeight() - 6);
-        g.setColour (theme::underWords (Colour (t.colour), 0.3f));
+        kf::draw::Rect box (xOf (clip.start), (float) r.getY() + 3, kf::largest (3.0f, xOf (clip.end()) - xOf (clip.start)), (float) r.getHeight() - 6);
+        g.setColour (theme::underWords (kf::draw::Colour (t.colour), 0.3f));
         g.fillRoundedRectangle (box, 3.0f);
     }
     // Where the comp uses this take: brighter, with the accent along its top (it's "on" there).
@@ -1217,8 +1217,8 @@ void Arrange::drawTake (Pen& g, const Track& t, int index, Rectangle<int> r)
         {
             const Tick a = std::max (seg.start, clip.start), b = std::min (seg.end, clip.end());
             if (b <= a) continue;
-            Rectangle<float> box (xOf (a), (float) r.getY() + 3, kf::largest (2.0f, xOf (b) - xOf (a)), (float) r.getHeight() - 6);
-            g.setColour (theme::underWords (Colour (t.colour), 0.6f));
+            kf::draw::Rect box (xOf (a), (float) r.getY() + 3, kf::largest (2.0f, xOf (b) - xOf (a)), (float) r.getHeight() - 6);
+            g.setColour (theme::underWords (kf::draw::Colour (t.colour), 0.6f));
             g.fillRect (box);
             g.setColour (theme::accent);
             g.fillRect (box.withHeight (3.0f));
@@ -1229,7 +1229,7 @@ void Arrange::drawTake (Pen& g, const Track& t, int index, Rectangle<int> r)
     {
         const float a = xOf (std::min (swipeFrom, swipeTo)), b = xOf (std::max (swipeFrom, swipeTo));
         g.setColour (theme::accent.withAlpha (0.25f));
-        g.fillRect (Rectangle<float> (a, (float) r.getY(), kf::largest (2.0f, b - a), (float) r.getHeight()));
+        g.fillRect (kf::draw::Rect (a, (float) r.getY(), kf::largest (2.0f, b - a), (float) r.getHeight()));
     }
     g.restoreState();
 }
@@ -1252,7 +1252,7 @@ void Arrange::draw (Pen& g)
     if (c.showTempoLane) { drawTempoLane (g, { 0, top, getWidth(), theme::px (48) }); top += theme::px (48); }
 
     g.saveState();
-    g.reduceClipRegion (Rectangle<int> (0, lanes.getY(), getWidth(), lanes.getHeight()));
+    g.reduceClipRegion (kf::draw::IntRect (0, lanes.getY(), getWidth(), lanes.getHeight()));
 
     // Grid.
     const auto& tempo = c.project.tempo;
@@ -1272,13 +1272,13 @@ void Arrange::draw (Pen& g)
     if (c.project.loop.on)
     {
         g.setColour (theme::accent.withAlpha (0.04f));
-        g.fillRect (Rectangle<float> (xOf (c.project.loop.start), (float) lanes.getY(), xOf (c.project.loop.end) - xOf (c.project.loop.start), (float) lanes.getHeight()));
+        g.fillRect (kf::draw::Rect (xOf (c.project.loop.start), (float) lanes.getY(), xOf (c.project.loop.end) - xOf (c.project.loop.start), (float) lanes.getHeight()));
     }
 
     for (auto& row : rows)
     {
         // Off screen first: with thousands of tracks only what's seen is looked up (0175).
-        Rectangle<int> rr (lanes.getX(), lanes.getY() + row.y - scrollY, lanes.getWidth(), row.h);
+        kf::draw::IntRect rr (lanes.getX(), lanes.getY() + row.y - scrollY, lanes.getWidth(), row.h);
         if (rr.getBottom() < lanes.getY() || rr.getY() > lanes.getBottom()) continue;
         const auto* t = c.project.track (row.track);
         if (! t) continue;
@@ -1307,7 +1307,7 @@ void Arrange::draw (Pen& g)
                 if (! inside.count (x.parent)) break;
                 inside.insert (x.id);
                 for (auto& clip : x.clips())
-                    g.fillRect (Rectangle<float> (xOf (clip.start), (float) rr.getY() + 6, xOf (clip.end()) - xOf (clip.start), (float) rr.getHeight() - 12));
+                    g.fillRect (kf::draw::Rect (xOf (clip.start), (float) rr.getY() + 6, xOf (clip.end()) - xOf (clip.start), (float) rr.getHeight() - 12));
             }
         }
         for (auto& clip : t->clips())
@@ -1323,12 +1323,12 @@ void Arrange::draw (Pen& g)
         for (auto& d : c.doubling)
             if (d.track == t->id)
             {
-                const Rectangle<float> lit (xOf (c.doublingFrom), (float) rr.getY() + 1, kf::largest (4.0f, xOf (c.doublingTo) - xOf (c.doublingFrom)), (float) rr.getHeight() - 2);
+                const kf::draw::Rect lit (xOf (c.doublingFrom), (float) rr.getY() + 1, kf::largest (4.0f, xOf (c.doublingTo) - xOf (c.doublingFrom)), (float) rr.getHeight() - 2);
                 g.setColour (theme::playhead);
                 g.drawRoundedRectangle (lit, 4.0f, 2.0f);
                 g.setFont (theme::font (theme::smallPoints));
                 const kf::String label = d.exact ? "Doubles it" : "Doubles it in octaves";
-                const auto tag = Rectangle<float> (lit.getX() + 3, lit.getY() + 3, (float) GlyphArrangement::getStringWidthInt (g.getCurrentFont(), toJuce (label)) + 8.0f, (float) theme::px (16));
+                const auto tag = kf::draw::Rect (lit.getX() + 3, lit.getY() + 3, (float) GlyphArrangement::getStringWidthInt (g.getCurrentFont(), toJuce (label)) + 8.0f, (float) theme::px (16));
                 g.setColour (theme::ground);
                 g.fillRoundedRectangle (tag, 3.0f);
                 g.setColour (theme::text);
@@ -1339,7 +1339,7 @@ void Arrange::draw (Pen& g)
             if (const auto [from, to] = c.recordingTake(); from >= 0)
             {
                 const auto colour = t->armFor == ArmFor::Audio || t->armFor == ArmFor::Both ? theme::armAudio : theme::armMidi;
-                const Rectangle<float> take (xOf (from), (float) rr.getY() + 2, kf::largest (3.0f, xOf (to) - xOf (from)), (float) rr.getHeight() - 4);
+                const kf::draw::Rect take (xOf (from), (float) rr.getY() + 2, kf::largest (3.0f, xOf (to) - xOf (from)), (float) rr.getHeight() - 4);
                 g.setColour (theme::underWords (colour, 0.35f));
                 g.fillRoundedRectangle (take, 4.0f);
                 g.setColour (colour);
@@ -1412,7 +1412,7 @@ void Arrange::drawOver (Pen& g)
     if (drag == Drag::Box)
     {
         // As the piano roll's box (0141).
-        const auto r = Rectangle<int> (boxFrom, boxTo).toFloat().getIntersection (lanes.toFloat());
+        const auto r = kf::draw::IntRect (boxFrom, boxTo).toFloat().getIntersection (lanes.toFloat());
         g.setColour (theme::accent.withAlpha (0.15f));
         g.fillRect (r);
         g.setColour (theme::accent);
@@ -1444,7 +1444,7 @@ const Arrange::Row* Arrange::rowAt (int y) const
     return nullptr;
 }
 
-const Clip* Arrange::clipAt (Point<int> p, const Track** owner) const
+const Clip* Arrange::clipAt (kf::draw::IntPoint p, const Track** owner) const
 {
     const auto* row = rowAt (p.y);
     if (! row || ! row->isClips()) return nullptr;
@@ -1603,7 +1603,7 @@ void Arrange::mouseDown (const kf::ui::Mouse& mouse)
     {
         auto* t = c.project.track (row->track);
         auto& lane = t->automation[(size_t) row->automation];
-        Rectangle<int> rr (lanes.getX(), lanes.getY() + row->y - scrollY, lanes.getWidth(), row->h);
+        kf::draw::IntRect rr (lanes.getX(), lanes.getY() + row->y - scrollY, lanes.getWidth(), row->h);
         dragLane = lane.id;
         dragTrack = t->id;
         dragPoint = -1;
@@ -1751,7 +1751,7 @@ void Arrange::startRange (const uikf::Event& e)
     toolDragTo (e);
 }
 
-std::set<Id> Arrange::clipsInBox (Rectangle<int> box) const
+std::set<Id> Arrange::clipsInBox (kf::draw::IntRect box) const
 {
     std::set<Id> in;
     const auto lanes = laneArea();
@@ -1772,11 +1772,11 @@ std::set<Id> Arrange::clipsInBox (Rectangle<int> box) const
 }
 
 // The box follows the pointer: everything it touches is chosen, with what was chosen before when adding.
-void Arrange::boxTo_ (Point<int> to)
+void Arrange::boxTo_ (kf::draw::IntPoint to)
 {
     boxTo = to;
     auto chosen = boxAdds ? boxBefore : std::set<Id> {};
-    for (auto id : clipsInBox (Rectangle<int> (boxFrom, boxTo))) chosen.insert (id);
+    for (auto id : clipsInBox (kf::draw::IntRect (boxFrom, boxTo))) chosen.insert (id);
     c.selectedClips = chosen;
     if (! chosen.empty() && ! chosen.count (c.selectedClip)) c.selectedClip = *chosen.begin();
     c.viewChanged();
@@ -1836,10 +1836,10 @@ void Arrange::mouseDrag (const kf::ui::Mouse& mouse)
                     {
                         Pen g (*chip);
                         g.setColour (theme::control);
-                        g.fillRoundedRectangle (juce::Rectangle<float> (0, 0, (float) w, (float) h).reduced (1.0f), 4.0f);
+                        g.fillRoundedRectangle (kf::draw::Rect (0, 0, (float) w, (float) h).reduced (1.0f), 4.0f);
                         g.setColour (theme::ink);
                         g.setFont (theme::font (theme::smallPoints, true));
-                        g.drawFittedText (toJuce (name), juce::Rectangle<int> (0, 0, w, h).reduced (theme::px (6), 0), kf::draw::centredLeft, 1);
+                        g.drawFittedText (toJuce (name), kf::draw::IntRect (0, 0, w, h).reduced (theme::px (6), 0), kf::draw::centredLeft, 1);
                     }
                     const Id id = dragClip;
                     drag = Drag::None;
@@ -1881,7 +1881,7 @@ void Arrange::mouseDrag (const kf::ui::Mouse& mouse)
             const auto lanes = laneArea();
             int rowY = 0, rowH = theme::px (48);
             for (auto& r : rows) if (r.track == dragTrack && r.automation == (int) dragOrigin) { rowY = r.y; rowH = r.h; }
-            Rectangle<int> rr (lanes.getX(), lanes.getY() + rowY - scrollY, lanes.getWidth(), rowH);
+            kf::draw::IntRect rr (lanes.getX(), lanes.getY() + rowY - scrollY, lanes.getWidth(), rowH);
             kf::ignoreUnused (row);
             auto& pt = lane.points[(size_t) dragPoint];
             pt.value = kf::limit (0.0, 1.0, (double) ((float) rr.getBottom() - 3 - (float) e.y) / (rr.getHeight() - 6));
@@ -2434,7 +2434,7 @@ void Arrange::clipMenu (Id id)
     uikf::show (m);
 }
 
-void Arrange::laneMenu (const Row& row, Point<int> at)
+void Arrange::laneMenu (const Row& row, kf::draw::IntPoint at)
 {
     const auto* t = c.project.track (row.track);
     if (! t) return;
@@ -2585,7 +2585,7 @@ bool Arrange::interestedInDrag (const kf::ui::DragItem& d)
 
 void Arrange::dropped (const kf::ui::DragItem& d)
 {
-    const juce::Point<int> local (kf::roundToInt (d.at.x), kf::roundToInt (d.at.y));
+    const kf::draw::IntPoint local (kf::roundToInt (d.at.x), kf::roundToInt (d.at.y));
     const auto* row = rowAt (local.y);
     const auto text = String::fromUTF8 (d.description.toRawUTF8());
     if (text.startsWith ("drums:"))

@@ -100,7 +100,7 @@ void SampleEditor::load()
     repaint();
 }
 
-Rectangle<int> SampleEditor::waveArea() const
+kf::draw::IntRect SampleEditor::waveArea() const
 {
     return uikf::area (*this).withTrimmedTop (theme::px (36)).reduced (theme::px (8), theme::px (4));
 }
@@ -211,7 +211,7 @@ void SampleEditor::paint (kf::draw::Canvas& canvas)
         const int a = (int) (cl->audio.sourceStart * rate);
         const int b = cl->audio.sourceLength > 0 ? (int) ((cl->audio.sourceStart + cl->audio.sourceLength) * rate) : audio.getNumSamples();
         g.setColour (theme::lane);
-        g.fillRect (Rectangle<float> (xOf (a), (float) area.getY(), xOf (b) - xOf (a), (float) area.getHeight()));
+        g.fillRect (kf::draw::Rect (xOf (a), (float) area.getY(), xOf (b) - xOf (a), (float) area.getHeight()));
     }
     if (spectral && spectrogram != nullptr)
         g.drawPicture (spectrogram, area.toFloat());
@@ -230,11 +230,11 @@ void SampleEditor::paint (kf::draw::Canvas& canvas)
     }
     // The hits: thin marks at the top edge.
     g.setColour (theme::edge);
-    for (int h : hits) g.fillRect (Rectangle<float> (xOf (h), (float) area.getY(), 1.0f, (float) theme::px (8)));
+    for (int h : hits) g.fillRect (kf::draw::Rect (xOf (h), (float) area.getY(), 1.0f, (float) theme::px (8)));
     // The chosen range, in the accent's outline.
     if (selStart >= 0 && selEnd > selStart)
     {
-        const Rectangle<float> r (xOf (selStart), (float) area.getY(), kf::largest (1.0f, xOf (selEnd) - xOf (selStart)), (float) area.getHeight());
+        const kf::draw::Rect r (xOf (selStart), (float) area.getY(), kf::largest (1.0f, xOf (selEnd) - xOf (selStart)), (float) area.getHeight());
         g.setColour (theme::accent.withAlpha (0.18f));
         g.fillRect (r);
         g.setColour (theme::accent);

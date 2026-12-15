@@ -66,7 +66,7 @@ public:
     float scrollPitch = 84;   // the pitch at the top edge
 
     // Where the notes are drawn, under the ruler and over the lanes.
-    juce::Rectangle<int> notesShown() const { return noteArea(); }
+    kf::draw::IntRect notesShown() const { return noteArea(); }
 
     // Shows a lane under the notes, as its menu does (the renders).
     void showLane (int kind) { laneKind = kind; repaint(); }
@@ -74,7 +74,7 @@ public:
     // or a note's expression), one undo step; its menu's Clear Lane (the UAT).
     void clearLane();
     // An articulation's pill in its lane: its colour, deep enough that its name reads at 7:1 (the UAT).
-    static juce::Colour articulationFill (const Articulation&);
+    static kf::draw::Colour articulationFill (const Articulation&);
 
 private:
     Controller& c;
@@ -98,7 +98,7 @@ private:
     // What each note is in its chord (0157), worked out when the song or the clip changes, not each repaint.
     std::map<Id, std::string> tones;
     juce::uint64 tonesFor = 0;
-    juce::Point<int> downAt;
+    kf::draw::IntPoint downAt;
     bool pastThreshold = false;
     // Where each note was when last seen, so notes moved or added out of view
     // can be scrolled to (the UAT, decision 0169).
@@ -113,9 +113,9 @@ private:
     int ccHeight() const;                      // the CC lanes', at the bottom
     int lanesTop() const { return getHeight() - ccHeight(); }
     int articulationHeight() const;
-    juce::Rectangle<int> noteArea() const;
-    juce::Rectangle<int> velocityArea() const;
-    juce::Rectangle<int> articulationArea() const;
+    kf::draw::IntRect noteArea() const;
+    kf::draw::IntRect velocityArea() const;
+    kf::draw::IntRect articulationArea() const;
 
     Tick base() const;                         // the clip's content start, in project ticks
     float xOf (Tick rel) const;                // a note tick (clip's own) to x
@@ -140,7 +140,7 @@ private:
     {
         tools::Tool tool = tools::Tool::Select;
         int mode = 0;
-        juce::Point<int> down, at;
+        kf::draw::IntPoint down, at;
         Tick downTick = 0;            // the clip's own ticks, snapped
         int downPitch = 60;
         bool option = false, moved = false;
@@ -165,22 +165,22 @@ private:
     void paintTool (Pen&);
     Tick toolSnap (Tick rel, bool free) const;      // to the editors' grid, in the clip's own ticks
     Tick toolSnapDown (Tick rel, bool free) const;
-    void eraseNoteAt (juce::Point<int>);
-    void muteNoteAt (juce::Point<int>);
-    void paintHitAt (juce::Point<int>);
-    const Note* noteUnder (juce::Point<int>) const;
+    void eraseNoteAt (kf::draw::IntPoint);
+    void muteNoteAt (kf::draw::IntPoint);
+    void paintHitAt (kf::draw::IntPoint);
+    const Note* noteUnder (kf::draw::IntPoint) const;
     // Runs (decisions 0161, 0171): each drawn as a line from its first note to
     // its end, its ends handles the Run tool drags.
     enum RunPart { NoPart, RunStart, RunEnd, RunLine };
-    juce::Point<float> runStartPoint (const Run&) const;
-    juce::Point<float> runEndPoint (const Run&) const;
-    std::pair<Id, RunPart> runAt (juce::Point<int>) const;
+    kf::draw::Point runStartPoint (const Run&) const;
+    kf::draw::Point runEndPoint (const Run&) const;
+    std::pair<Id, RunPart> runAt (kf::draw::IntPoint) const;
     // With Select: the chosen run's handle under the pointer, if any (its ends drag with Select too).
-    std::pair<Id, RunPart> chosenRunHandleAt (juce::Point<int>) const;
+    std::pair<Id, RunPart> chosenRunHandleAt (kf::draw::IntPoint) const;
     void paintRuns (Pen&);
     void runDragTo (const uikf::Event&);
 public:
-    void showToolBox (juce::Point<int> screen);
+    void showToolBox (kf::draw::IntPoint screen);
 };
 
 } // namespace kal

@@ -237,13 +237,13 @@ public:
         {
             const float x0 = xOf (proc.bandLow (b)), x1 = xOf (proc.bandHigh (b));
             g.setColour (b % 2 == 0 ? theme::lane : theme::sunken);
-            g.fillRect (Rectangle<float> (x0, r.getY() + 1, x1 - x0, r.getHeight() - 2));
+            g.fillRect (kf::draw::Rect (x0, r.getY() + 1, x1 - x0, r.getHeight() - 2));
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (MultibandProcessor::bandName (b, count), Rectangle<float> (x0 + 6, r.getY() + 4, x1 - x0 - 12, 14), kf::draw::centredLeft, true);
+            g.drawText (MultibandProcessor::bandName (b, count), kf::draw::Rect (x0 + 6, r.getY() + 4, x1 - x0 - 12, 14), kf::draw::centredLeft, true);
         }
         // The input's spectrum.
-        Path curve;
+        kf::draw::Path curve;
         for (int i = 0; i < MultibandProcessor::points; ++i)
         {
             const float x = (float) i / (MultibandProcessor::points - 1) * r.getWidth();
@@ -251,7 +251,7 @@ public:
             if (i == 0) curve.startNewSubPath (x, y); else curve.lineTo (x, y);
         }
         g.setColour (theme::edge);
-        g.strokePath (curve, PathStrokeType (1.2f));
+        g.strokePath (curve, kf::draw::Stroke (1.2f));
         // The crossovers: a line, a handle, the frequency.
         for (int k = 0; k < count - 1; ++k)
         {
@@ -259,10 +259,10 @@ public:
             const bool hot = k == dragging || k == hovering;
             g.setColour (hot ? theme::accent : theme::control);
             g.fillRect (x - 1.0f, r.getY(), 2.0f, r.getHeight());
-            g.fillRoundedRectangle (Rectangle<float> (12.0f, 22.0f).withCentre ({ x, r.getCentreY() }), 4.0f);
+            g.fillRoundedRectangle (kf::draw::Rect (12.0f, 22.0f).withCentre ({ x, r.getCentreY() }), 4.0f);
             g.setColour (theme::text);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (hz (proc.crossoverHz (k)), Rectangle<float> (x + 6, r.getBottom() - 18, 70, 14), kf::draw::centredLeft, false);
+            g.drawText (hz (proc.crossoverHz (k)), kf::draw::Rect (x + 6, r.getBottom() - 18, 70, 14), kf::draw::centredLeft, false);
         }
     }
 
@@ -334,7 +334,7 @@ public:
         repaint();
     }
 
-    void paint (Graphics& g) override { g.fillAll (theme::sunken); }
+    void paint (Graphics& g) override { g.fillAll (juceColour (theme::sunken)); }
 
     void resized() override
     {

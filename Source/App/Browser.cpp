@@ -140,9 +140,9 @@ struct Browser::PluginList : public theme::ListBoxModel
             // This row's part of the picture: the picture drawn whole, moved up by the rows above.
             const auto img = pictures::of (*d);
             if (img.isNull()) return;
-            const Rectangle<float> room (8.0f, 2.0f, (float) (w - 16), (float) (pictureRows * h - 8));
+            const kf::draw::Rect room (8.0f, 2.0f, (float) (w - 16), (float) (pictureRows * h - 8));
             const auto shown = RectanglePlacement (RectanglePlacement::xLeft | RectanglePlacement::yTop | RectanglePlacement::onlyReduceInSize)
-                                   .appliedTo (img.getBounds().toFloat(), room);
+                                   .appliedTo (img.getBounds().toFloat(), uikf::toJuceFloat (room));   // JUCE's picture of the plug-in
             // Moved up by the rows above, as kf's picture (made once a picture, kept).
             const auto moved = shown.translated (0.0f, (float) (-line.slice * h));
             g.drawPicture (pictureFor (img), moved);
@@ -151,7 +151,7 @@ struct Browser::PluginList : public theme::ListBoxModel
             return;
         }
         // Its star (0185): click it to keep the plug-in as a favourite.
-        drawFavouriteStar (g, Rectangle<int> (4, 0, starWidth(), h).toFloat(), isFavourite (*d));
+        drawFavouriteStar (g, kf::draw::IntRect (4, 0, starWidth(), h).toFloat(), isFavourite (*d));
         const int x = 4 + starWidth() + 2;
         g.setColour (theme::text);
         g.setFont (theme::font());
@@ -376,7 +376,7 @@ struct Browser::PatchList : public theme::ListBoxModel
         const auto* p = at (row);
         if (! p) return;
         if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
-        drawFavouriteStar (g, Rectangle<int> (4, 0, starWidth(), h).toFloat(), isFavourite (*p));
+        drawFavouriteStar (g, kf::draw::IntRect (4, 0, starWidth(), h).toFloat(), isFavourite (*p));
         const int x = 4 + starWidth() + 2;
         const int textW = w - x - 8 - pillWidth() - 6;
         g.setColour (theme::text);
@@ -398,7 +398,7 @@ struct Browser::PatchList : public theme::ListBoxModel
         g.drawText ("+ Track", pill.toNearestInt(), kf::draw::centred, false);
     }
 
-    Rectangle<int> pillArea (int w, int h) const
+    kf::draw::IntRect pillArea (int w, int h) const
     {
         const int ph = kf::smallest (h - 8, theme::px (20));
         return { w - 8 - pillWidth(), (h - ph) / 2, pillWidth(), ph };
@@ -1045,7 +1045,7 @@ void Browser::resized()
         cores.setBounds (r.removeFromTop (theme::px (26)).withWidth (cores.idealWidth (theme::smallControl)));
         r.removeFromTop (theme::px (6));
     }
-    if (audio) audio->setBounds (r);
+    if (audio) audio->setBounds (uikf::toJuce (r));   // JUCE's device chooser
 }
 
 } // namespace kal

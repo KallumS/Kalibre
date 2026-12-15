@@ -311,7 +311,7 @@ TEST ("euclidean: every row's dials line up and fit, each named (Steps, Hits, Ro
         for (auto* d : dials)
         {
             xs.insert (d->getX());
-            CHECK (euclid.getLocalBounds().contains (d->getBounds()));
+            CHECK (euclid.getLocalBounds().contains (uikf::toJuce (d->getBounds())));
             CHECK (d->getHeight() == dials.front()->getHeight());
             CHECK (d->getTitle() == "Steps" || d->getTitle() == "Hits" || d->getTitle() == "Rotate");
             CHECK (d->getY() >= theme::px (16));   // room for its name over it
@@ -451,7 +451,7 @@ TEST ("sampler: in a short lower zone it lays itself out, its knobs in one row, 
         for (auto* k : knobs)
         {
             CHECK (k->getHeight() >= 40);   // a dial and its value
-            const auto kb = ed->getLocalArea (uikf::componentOf (*k)->getParentComponent(), k->getBounds());
+            const auto kb = ed->getLocalArea (uikf::componentOf (*k)->getParentComponent(), uikf::toJuce (k->getBounds()));
             CHECK (ed->getLocalBounds().contains (kb));
             for (auto* l : labels)
                 CHECK (! ed->getLocalArea (l->getParentComponent(), l->getBounds()).intersects (kb));
@@ -550,7 +550,7 @@ TEST ("editor bar: at 1110 points wide (1440 with the browser open) every button
             if (auto* b = uikf::viewIn<theme::HouseButton> (ch); b && b->isVisible())
             {
                 ++shown;
-                CHECK (zone.getLocalBounds().contains (b->getBounds()));
+                CHECK (zone.getLocalBounds().contains (uikf::toJuce (b->getBounds())));
                 CHECK (b->getWidth() >= 30);   // not squeezed to nothing at the end
             }
         CHECK (shown >= 15);

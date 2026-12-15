@@ -456,7 +456,7 @@ void MorphProcessor::showCornerWindow (int c)
         // Each corner a step further along, beside Kalibre's window.
         if (auto* top = TopLevelWindow::getActiveTopLevelWindow())
         {
-            const auto at = top->getScreenBounds().getCentre() + Point<int> (40 * c - w->getWidth() / 2, 30 * c - w->getHeight() / 2);
+            const auto at = top->getScreenBounds().getCentre() + juce::Point<int> (40 * c - w->getWidth() / 2, 30 * c - w->getHeight() / 2);
             w->setTopLeftPosition (at);
         }
         else w->centreWithSize (w->getWidth(), w->getHeight());
@@ -782,17 +782,17 @@ public:
         {
             const auto pos = morph::cornerPosition (c);
             const auto label = String (morph::cornerName (c)) + "  " + proc.corner (c).name() + "  " + String (kf::roundToInt (w[(size_t) c] * 100)) + "%";
-            auto area = Rectangle<float> (r.getWidth() * 0.5f - 8.0f, 18.0f)
+            auto area = kf::draw::Rect (r.getWidth() * 0.5f - 8.0f, 18.0f)
                             .withPosition (pos[0] < 0.5f ? r.getX() + 6.0f : r.getCentreX() + 2.0f,
                                            pos[1] > 0.5f ? r.getY() + 4.0f : r.getBottom() - 22.0f);
             g.setColour (theme::text);
             g.drawFittedText (label, area.toNearestInt(), pos[0] < 0.5f ? kf::draw::centredLeft : kf::draw::centredRight, 1);
         }
-        const auto point = Point<float> (r.getX() + proc.x->get() * r.getWidth(), r.getBottom() - proc.y->get() * r.getHeight());
+        const auto point = kf::draw::Point (r.getX() + proc.x->get() * r.getWidth(), r.getBottom() - proc.y->get() * r.getHeight());
         g.setColour (dragging ? theme::accent : theme::control);
-        g.fillEllipse (Rectangle<float> (16.0f, 16.0f).withCentre (point));
+        g.fillEllipse (kf::draw::Rect (16.0f, 16.0f).withCentre (point));
         g.setColour (theme::ink);
-        g.drawEllipse (Rectangle<float> (16.0f, 16.0f).withCentre (point), 1.5f);
+        g.drawEllipse (kf::draw::Rect (16.0f, 16.0f).withCentre (point), 1.5f);
         if (hasKeyboardFocus()) theme::drawFocusRing (g, r.expanded (0.0f), 6.0f);
     }
 
@@ -916,7 +916,7 @@ public:
         repaint();
     }
 
-    void paint (Graphics& g) override { g.fillAll (theme::sunken); }
+    void paint (Graphics& g) override { g.fillAll (juceColour (theme::sunken)); }
 
     void resized() override
     {

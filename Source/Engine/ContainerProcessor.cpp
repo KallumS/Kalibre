@@ -576,7 +576,7 @@ public:
     theme::HouseButton width { "Stereo", "What it hears and changes: all of it, only the middle, only the sides, or both sides as one (Mono)." };
     theme::HouseButton menu { ui::u8 ("\xe2\x8b\xaf"), "Show its window, replace, move or remove it." };
     theme::Slider low, high, gain, pan;
-    Rectangle<int> bandArea;
+    kf::draw::IntRect bandArea;
     String band;
     OwnedArray<uikf::ButtonAttachment> attachments;
     OwnedArray<uikf::SliderAttachment> sliderAttachments;
@@ -669,8 +669,8 @@ public:
 
     void paint (Graphics& g) override
     {
-        g.fillAll (theme::sunken);
-        g.setColour (theme::textSecondary);
+        g.fillAll (juceColour (theme::sunken));
+        g.setColour (juceColour (theme::textSecondary));
         g.setFont (theme::font (theme::smallPoints));
         g.drawText (reading.isNotEmpty() ? reading : String ("Plug-ins one after another; each on its band, the mid or the sides."),
                     readingArea, kf::draw::centredLeft, true);
@@ -680,14 +680,14 @@ public:
             g.setFont (theme::font (theme::smallPoints, true));
             auto* carrier = rows[0];
             const auto* row = &carrier->get();
-            auto put = [&] (const char* text, Rectangle<int> under, int j = kf::draw::centredBottom)
+            auto put = [&] (const char* text, kf::draw::IntRect under, int j = kf::draw::centredBottom)
             {
-                const auto b = under.translated (carrier->getX(), 0);
+                const auto b = under.translated (carrier->getX(), 0);   // Kalibre's own rectangle, into JUCE's window below
                 g.drawText (text, Rectangle<int> (b.getCentreX() - 30, headArea.getY(), 60, headArea.getHeight()), j, false);
             };
             put ("Low", row->low.getBounds());
             put ("High", row->high.getBounds());
-            g.drawText ("Band", row->bandArea.translated (carrier->getX(), 0).withY (headArea.getY()).withHeight (headArea.getHeight()), kf::draw::bottomLeft, false);
+            g.drawText ("Band", uikf::toJuce (row->bandArea.translated (carrier->getX(), 0).withY (headArea.getY()).withHeight (headArea.getHeight())), kf::draw::bottomLeft, false);
             put ("Volume", row->gain.getBounds());
             put ("Pan", row->pan.getBounds());
         }

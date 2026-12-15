@@ -40,12 +40,12 @@ private:
     std::vector<notation::Bar> bars;
     notation::Clef clef = notation::Clef::Treble;
 
-    struct Placed { Tick start; int pitch; juce::Rectangle<float> r; };
+    struct Placed { Tick start; int pitch; kf::draw::Rect r; };
     std::vector<Placed> placed;
     std::vector<std::pair<Tick, float>> tickX;   // where each glyph went, for clicking
 
     float lineGap() const { return (float) theme::px (8); }
-    juce::Rectangle<int> staffArea() const;
+    kf::draw::IntRect staffArea() const;
     float yOfStep (int step) const;
     int stepAt (float y) const;
     Tick tickAtX (float x) const;

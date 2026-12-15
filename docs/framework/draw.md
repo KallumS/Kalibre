@@ -27,6 +27,20 @@ Because the calls can be kept and counted, the views now draw only what
 can be seen: a clip of 20,000 notes drew all 20,000 in the piano roll and
 the arrangement, and now draws the 47 on screen.
 
+Since 15 December (0199, layer 5) Kalibre's own views hold kf's own
+geometry and colours, not JUCE's: `Point`, `IntPoint`, `Rect`, `IntRect`
+and `Line` (made from `PointOf<T>`, `RectOf<T>`, `LineOf<T>`, with JUCE's
+method names and JUCE's sums, so a view's code reads as before),
+`Colour` with JUCE's makers and changes (RGBA, HSV, HSL, brighter, darker,
+blends, overlay, contrasting), and `Path` and `Stroke` for straight-line
+shapes. `theme::Colour` is `kf::draw::Colour`. Where a view meets JUCE
+(a JUCE editor's `Graphics`, a `LookAndFeel`, a JUCE window) it converts
+there: `juceColour` and `ownColour` (`DrawJuce.h`), `uikf::toJuce` and
+`uikf::toKf` (`UiJuce.h`). Curves (the rack's camera and eye, the
+library's star, the stereo split's pie, a tie, the toolbox's icons) stay
+JUCE's `Path` until kf has curves; text measuring (`GlyphArrangement`),
+JUCE's `Image` and `Font` are still to move.
+
 What isn't here yet: the track headers, the mixer's strips, the devices
 and every other control still draw with JUCE (stage 5b).
 
@@ -127,6 +141,10 @@ it and the graphics card's.
 | Feature | Checked by | JUCE's | Kalibre's |
 | --- | --- | --- | --- |
 | The piano roll, the arrangement and the meters, drawn through a kept list | app test "draw (0196, layer 2): ... JUCE's own pictures, byte for byte" | the pictures | the same, byte for byte |
+| Kalibre's own rectangles and points: every call the views use | app test "stage 6 (0199, layer 5): Kalibre's own rectangles and points give JUCE's answers…" (200,000 rectangles, 100,000 points, at random) | JUCE's `Rectangle`, `Point` | the same, every one |
+| Kalibre's own colours: makers, changes, blends, multiplied alpha | app test "stage 6 (0199, layer 5): Kalibre's own colours give JUCE's to the bit…" (200,000 at random) | JUCE's `Colour` | the same, bit for bit |
+| Kalibre's own straight-line shapes | app test "stage 6 (0199, layer 5): Kalibre's own path of lines is JUCE's…" (20,000 at random) | JUCE's `Path` | the same points, in the same order |
+| The views on kf's types: KalibreRender's 105 pictures at scale 1 and 2 | compared pixel by pixel with renders before the move, drawn by JUCE and by the card | the pictures | the same (those that move by themselves aside: the battle pass, the top bar's meters, the clock, a playing step) |
 | Every one of KalibreRender's 105 pictures | compared byte for byte with the build before | the pictures | the same (the 10 that move by themselves, the battle pass and a playing step, aside) |
 | Only what's seen is drawn | app test "draw (0196, layer 2): ... only the notes that can be seen" | 20,000 notes drawn | 47 |
 | The heavy views' app tests (tools, window, pictures, piano roll, arrangement, meters) | their tests | pass | pass |
@@ -135,6 +153,11 @@ it and the graphics card's.
 | A picture stretched to a rectangle | core test "draw (0197, layer 2): a picture is kept by a list, moved, and drawn by the graphics card..."; app test "draw (0197, layer 2): the sample editor..." | `drawImage`, stretched | the card's, its spectrum within 2 of 255 of JUCE's |
 
 ## History
+
+- 15 December 2026: geometry, colours, shapes and strokes of kf's own in
+  Kalibre's views (0199, layer 5), JUCE's sums kept; `withMultipliedAlpha`
+  now rounds as JUCE's does (the old one was a step off at a few half
+  values, none of them in use).
 
 - 13 December 2026: Windows' and Linux's own drawing (0197, layer 6):
   `D2DCanvas` (Direct2D, DirectWrite) and `CairoCanvas` (Cairo, Pango),

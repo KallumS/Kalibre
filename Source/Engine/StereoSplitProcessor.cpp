@@ -316,10 +316,10 @@ void StereoSplitProcessor::picture (Picture& out)
 namespace
 {
 // Low to high, through the track colours (content, not words).
-Colour frequencyColour (float t)
+kf::draw::Colour frequencyColour (float t)
 {
-    static const Colour stops[] { Colour (0xffE07A86), Colour (0xffE89A6B), Colour (0xffE3C26F), Colour (0xff9DCB7A),
-                                  Colour (0xff7FC8B6), Colour (0xff6FA8DC), Colour (0xffB892D9) };
+    static const kf::draw::Colour stops[] { kf::draw::Colour (0xffE07A86), kf::draw::Colour (0xffE89A6B), kf::draw::Colour (0xffE3C26F), kf::draw::Colour (0xff9DCB7A),
+                                  kf::draw::Colour (0xff7FC8B6), kf::draw::Colour (0xff6FA8DC), kf::draw::Colour (0xffB892D9) };
     const float x = kf::limit (0.0f, 1.0f, t) * 6.0f;
     const int i = kf::smallest (5, (int) x);
     return stops[i].interpolatedWith (stops[i + 1], x - (float) i);
@@ -335,8 +335,8 @@ public:
 
     static constexpr float floorDb = -60.0f;
     float radius() const { return kf::largest (20.0f, kf::smallest ((float) getWidth() * 0.5f - 22.0f, (float) getHeight() - 52.0f)); }
-    Point<float> centre() const { return { (float) getWidth() * 0.5f, (float) getHeight() - 26.0f }; }
-    Point<float> at (float angle, float r) const { return centre() + Point<float> (r * std::sin (angle), -r * std::cos (angle)); }
+    kf::draw::Point centre() const { return { (float) getWidth() * 0.5f, (float) getHeight() - 26.0f }; }
+    kf::draw::Point at (float angle, float r) const { return centre() + kf::draw::Point (r * std::sin (angle), -r * std::cos (angle)); }
     static float angleOf (float pan) { return std::atan (kf::limit (-1.0f, 1.0f, pan)); }   // a sound's place: as on the scope
     float out (float db) const { return radius() * kf::limit (0.0f, 1.0f, (db - floorDb) / -floorDb); }
 
@@ -348,23 +348,23 @@ public:
         g.fillRoundedRectangle (bounds, theme::cornerRadius);
         const float R = radius();
         const auto c = centre();
-        const auto disc = Rectangle<float> (2 * R, 2 * R).withCentre (c);
+        const auto disc = kf::draw::Rect (2 * R, 2 * R).withCentre (c);
         const bool lmr = proc.mode() == StereoSplitProcessor::Mode::leftMiddleRight;
         const float half = kf::halfPi<float>;
         g.setFont (theme::font (theme::smallPoints));
 
         // The parts.
-        auto wedge = [&] (float from, float to, Colour colour)
+        auto wedge = [&] (float from, float to, kf::draw::Colour colour)
         {
             Path p;
-            p.addPieSegment (disc, from, to, 0.0f);
+            p.addPieSegment (uikf::toJuceFloat (disc), from, to, 0.0f);   // a curve: JUCE's path until Kalibre's has them
             g.setColour (colour);
             g.fillPath (p);
         };
         auto label = [&] (const String& text, float angle, float r)
         {
             g.setColour (theme::textSecondary);
-            g.drawText (text, Rectangle<float> (80, 14).withCentre (at (angle, r)), kf::draw::centred, false);
+            g.drawText (text, kf::draw::Rect (80, 14).withCentre (at (angle, r)), kf::draw::centred, false);
         };
         if (lmr)
         {
@@ -389,14 +389,14 @@ public:
         {
             Path arc;
             arc.addCentredArc (c.x, c.y, out (db), out (db), 0.0f, -half, half, true);
-            g.strokePath (arc, PathStrokeType (1.0f));
+            g.strokePath (arc, kf::draw::Stroke (1.0f));
         }
         g.drawLine (c.x - R, c.y, c.x + R, c.y, 1.0f);
-        for (float a : { -half * 0.5f, 0.0f, half * 0.5f }) g.drawLine (Line<float> (c, at (a, R)), 1.0f);
+        for (float a : { -half * 0.5f, 0.0f, half * 0.5f }) { const auto e = at (a, R); g.drawLine (c.x, c.y, e.x, e.y, 1.0f); }
         g.setColour (theme::textSecondary);
-        g.drawText ("L", Rectangle<float> (14, 14).withCentre (at (-half * 0.5f, R + 9)), kf::draw::centred, false);
-        g.drawText ("M", Rectangle<float> (14, 14).withCentre (at (0.0f, R + 9)), kf::draw::centred, false);
-        g.drawText ("R", Rectangle<float> (14, 14).withCentre (at (half * 0.5f, R + 9)), kf::draw::centred, false);
+        g.drawText ("L", kf::draw::Rect (14, 14).withCentre (at (-half * 0.5f, R + 9)), kf::draw::centred, false);
+        g.drawText ("M", kf::draw::Rect (14, 14).withCentre (at (0.0f, R + 9)), kf::draw::centred, false);
+        g.drawText ("R", kf::draw::Rect (14, 14).withCentre (at (half * 0.5f, R + 9)), kf::draw::centred, false);
 
         // The samples: a sound panned to one side on its diagonal, the opposite of each other out at the sides.
         g.setColour (theme::scrollGrab);
@@ -417,7 +417,7 @@ public:
             if (db <= floorDb) continue;
             const auto p = at (angleOf (picture.pan[(size_t) i]), out (db));
             g.setColour (frequencyColour ((float) i / (StereoSplitProcessor::points - 1)));
-            g.fillEllipse (Rectangle<float> (5.0f, 5.0f).withCentre (p));
+            g.fillEllipse (kf::draw::Rect (5.0f, 5.0f).withCentre (p));
         }
         // The edges, to drag.
         if (lmr)
@@ -426,11 +426,12 @@ public:
                 const float a = angleOf (proc.edge (k));
                 const bool hot = k == dragging || k == hovering;
                 g.setColour (hot ? theme::accent : theme::control);
-                g.drawLine (Line<float> (c, at (a, R)), 2.0f);
-                g.fillEllipse (Rectangle<float> (12.0f, 12.0f).withCentre (at (a, R * 0.8f)));
+                const auto e = at (a, R);
+                g.drawLine (c.x, c.y, e.x, e.y, 2.0f);
+                g.fillEllipse (kf::draw::Rect (12.0f, 12.0f).withCentre (at (a, R * 0.8f)));
                 g.setColour (theme::text);
-                const auto tp = at (a, R * 0.8f) + Point<float> (k == 0 ? -46.0f : 46.0f, -12.0f);
-                g.drawText (StereoSplitProcessor::panText (proc.edge (k)), Rectangle<float> (70, 14).withCentre (tp), kf::draw::centred, false);
+                const auto tp = at (a, R * 0.8f) + kf::draw::Point (k == 0 ? -46.0f : 46.0f, -12.0f);
+                g.drawText (StereoSplitProcessor::panText (proc.edge (k)), kf::draw::Rect (70, 14).withCentre (tp), kf::draw::centred, false);
             }
         // What the dots are.
         auto key = bounds.reduced (10, 4).removeFromBottom (14);
@@ -447,7 +448,7 @@ public:
         g.drawText ("Louder further out", key, kf::draw::centredRight, false);
     }
 
-    int edgeNear (Point<float> m) const
+    int edgeNear (kf::draw::Point m) const
     {
         if (proc.mode() != StereoSplitProcessor::Mode::leftMiddleRight) return -1;
         const auto c = centre();
@@ -521,7 +522,7 @@ public:
         repaint();
     }
 
-    void paint (Graphics& g) override { g.fillAll (theme::sunken); }
+    void paint (Graphics& g) override { g.fillAll (juceColour (theme::sunken)); }
 
     void resized() override
     {

@@ -79,7 +79,7 @@ private:
     std::vector<Row> rows;
     bool importing = false;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // for the maps read in the background
-    juce::Rectangle<int> infoArea;
+    kf::draw::IntRect infoArea;
     const Row* chosenRow() const;
     void chosenChanged();
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
