@@ -1,5 +1,7 @@
 #include "PatchSources.h"
 #include "OwnTypes.h"
+#include "Base64.h"
+#include "Zip.h"
 #include <set>
 #include "Controller.h"
 #include "KontaktLoad.h"
@@ -298,21 +300,14 @@ kf::String uviXmlOf (const std::string& component)
     unsigned size = 0;
     const auto z = patches::uviCompressed (component, size);
     if (z.empty() || size == 0 || size > (64u << 20)) return {};
-    MemoryInputStream in (z.data(), z.size(), false);
-    GZIPDecompressorInputStream unzip (&in, false, GZIPDecompressorInputStream::zlibFormat);
-    MemoryBlock m;
-    unzip.readIntoMemoryBlock (m, (ssize_t) size);
-    return kf::String::fromUTF8 ((const char*) m.getData(), (int) m.getSize());
+    std::string xml;
+    kf::zlib::decompressData (z.data(), z.size(), xml, kf::GZIPDecompressorInputStream::zlibFormat, (std::int64_t) size);
+    return kf::String::fromUTF8 (xml.data(), (int) xml.size());
 }
 
 std::string zlib (const std::string& text)
 {
-    MemoryOutputStream out;
-    {
-        GZIPCompressorOutputStream z (out, 9);   // zlib's own format, as Falcon writes
-        z.write (text.data(), text.size());
-    }
-    return std::string ((const char*) out.getData(), out.getDataSize());
+    return kf::zlib::compressData (text.data(), text.size(), 9);   // zlib's own format, as Falcon writes
 }
 
 //==============================================================================
@@ -325,7 +320,7 @@ std::string readBytes (const kf::File& f)
 
 kf::String base64 (const std::string& bytes)
 {
-    return MemoryBlock (bytes.data(), bytes.size()).toBase64Encoding();
+    return kf::base64::blockToText (bytes);
 }
 
 // The player to add: by name, the VST3 first (the states written here are VST3's), the

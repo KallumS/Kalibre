@@ -407,8 +407,9 @@ private:
             found = found || name == file;
             const auto out = jsfxFolder().getChildFile (name.fromFirstOccurrenceOf ("/", false, false));
             out.getParentDirectory().createDirectory();
-            MemoryBlock want (f.data, f.size), have;
-            if (! out.loadFileAsData (have) || have != want) out.replaceWithData (f.data, f.size);
+            const std::string want ((const char*) f.data, (size_t) f.size);
+            std::string have;
+            if (! own (out).loadFileAsData (have) || have != want) out.replaceWithData (f.data, f.size);
         }
         return found ? jsfxFolder().getChildFile (spec.file) : File();
     }

@@ -61,6 +61,8 @@ judged against those five, and each has measures in the
 | The clock and the date (stage 6) | [clock.md](clock.md) | `Source/Framework/Clock.h` | Kalibre's own, no JUCE (0199, layer 6); the clocks JUCE reads, its words for dates |
 | The computer's details: system, processor, counts, environment (stage 6) | [system.md](system.md) | `Source/Framework/System.h` | Kalibre's own, no JUCE (0199, layer 6); JUCE's words |
 | Locks and the lock-free queue (stage 6) | [locks.md](locks.md) | `Source/Framework/Locks.h` | Kalibre's own, no JUCE (0199, layer 6); made as JUCE's |
+| Byte streams, in memory and in files (stage 6) | [streams.md](streams.md) | `Source/Framework/Streams.*` | Kalibre's own, no JUCE (0199, layer 6); JUCE's bytes; plug-ins apart, ARA, the MP3 writer and zips use it |
+| Zips and squeezing (stage 6) | [zip.md](zip.md) | `Source/Framework/Zip.*`, `codecs/KfZlib.c` | Kalibre's own (0199, layer 6), on Kalibre's own copy of JUCE's zlib; JUCE's bytes; File > Archive, DAWproject, `.mxl` and Falcon patches use it |
 | Text (stage 3) | [text.md](text.md) | `Source/Framework/Text.*` | Kalibre's own, no JUCE (0194, layer 2); proved against JUCE's `String`; not used by any file yet |
 | Files and folders (stage 3) | [files.md](files.md) | `Source/Framework/Files.*` | Kalibre's own, no JUCE (0194, layer 3); proved against JUCE's `File`; not used by any file yet |
 | Threads, timers and messages (stage 3) | [threads.md](threads.md) | `Source/Framework/Threads.*`, `Source/Framework/Messages.*` | Kalibre's own, no JUCE (0194, layer 4); proved against JUCE's; every thread of Kalibre's since 0199 layer 6 (real-time threads, the thread pool, weak references too) |

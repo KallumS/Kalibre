@@ -5,6 +5,9 @@
 */
 
 #include "Maths.h"
+#include "Base64.h"
+#include "Streams.h"
+#include "Zip.h"
 #include "Controller.h"
 #include "OwnTypes.h"
 #include "Articulations.h"
@@ -99,13 +102,12 @@ bool Controller::archive (const kf::File& zip)
     }
     projecttools::replaceFiles (copy, inside);
     const kf::String song = file.existsAsFile() ? file.getFileNameWithoutExtension() : kf::String ("Untitled");
-    ZipFile::Builder builder;
+    kf::ZipFile::Builder builder;
     copy.workSeconds = workClock.active;
-    const auto projectText = kf::String (file::save (copy));
-    builder.addEntry (new MemoryInputStream (projectText.toRawUTF8(), (size_t) projectText.getNumBytesAsUTF8(), true), 9, toJuce (song + "/" + song + ".kalibre"), Time::getCurrentTime());
-    for (auto& [src, name] : files) builder.addFile (toJuce (src), 0, toJuce (song + "/Audio/" + name));   // audio is stored, not squeezed
+    builder.addEntry (file::save (copy), 9, song + "/" + song + ".kalibre", kf::Time::now());
+    for (auto& [src, name] : files) builder.addFile (src, 0, song + "/Audio/" + name);   // audio is stored, not squeezed
     zip.deleteFile();
-    FileOutputStream out (toJuce (zip));
+    kf::FileOutputStream out (zip);
     if (! out.openedOk() || ! builder.writeToStream (out, nullptr)) { say ("The archive couldn't be written.", true); return false; }
     say ("Archived the project and " + kf::String ((int) files.size()) + " files into " + zip.getFileName() + ". Unzip it anywhere and open the .kalibre inside.");
     return true;
@@ -310,10 +312,10 @@ bool Controller::importMusicXml (const kf::File& f)
     if (f.hasFileExtension ("mxl"))
     {
         // Zipped: the score is the file META-INF/container.xml names, or the first one outside META-INF.
-        ZipFile zip (toJuce (f));
+        kf::ZipFile zip (f);
         kf::String inner;
         if (auto* c = zip.getEntry ("META-INF/container.xml"))
-            if (std::unique_ptr<InputStream> in (zip.createStreamForEntry (*c)); in)
+            if (auto in = zip.createStreamForEntry (*c))
                 if (auto xml = parseXML (in->readEntireStreamAsString()))
                     if (auto* rootfiles = xml->getChildByName ("rootfiles"))
                         if (auto* rf = rootfiles->getChildByName ("rootfile")) inner = rf->getStringAttribute ("full-path");
@@ -322,8 +324,8 @@ bool Controller::importMusicXml (const kf::File& f)
             const auto name = zip.getEntry (i)->filename;
             if (! name.startsWith ("META-INF") && (name.endsWithIgnoreCase (".xml") || name.endsWithIgnoreCase (".musicxml"))) inner = name;
         }
-        if (auto* e = zip.getEntry (toJuce (inner)))
-            if (std::unique_ptr<InputStream> in (zip.createStreamForEntry (*e)); in) text = in->readEntireStreamAsString();
+        if (auto* e = zip.getEntry (inner))
+            if (auto in = zip.createStreamForEntry (*e)) text = in->readEntireStreamAsString();
         if (text.isEmpty()) { say ("There's no score inside " + f.getFileName() + ".", true); return false; }
     }
     else text = f.loadFileAsString();
@@ -546,11 +548,8 @@ bool Controller::exportDawProject (const kf::File& f)
 {
     storeDeviceStates();
     const auto w = dawproject::write (project, KALIBRE_VERSION);
-    ZipFile::Builder zip;
-    auto text = [&zip] (const std::string& s, const kf::String& path)
-    {
-        zip.addEntry (new MemoryInputStream (MemoryBlock (s.data(), s.size()), true), 9, toJuce (path), Time::getCurrentTime());
-    };
+    kf::ZipFile::Builder zip;
+    auto text = [&zip] (const std::string& s, const kf::String& path) { zip.addEntry (s, 9, path, kf::Time::now()); };
     text (w.projectXml, "project.xml");
     text (w.metadataXml, "metadata.xml");
     int missing = 0;
@@ -560,23 +559,22 @@ bool Controller::exportDawProject (const kf::File& f)
         probe.kind = Clip::Kind::Audio;
         probe.audio.file = file;
         const auto src = fileOf (probe, false);
-        if (src.existsAsFile()) zip.addFile (src, 0, path);
+        if (src.existsAsFile()) zip.addFile (src, 0, kf::String (path));
         else ++missing;
     }
     if (! w.kalibreAutomation.empty())
     {
-        MemoryBlock m (w.kalibreAutomation.data(), w.kalibreAutomation.size());
-        zip.addEntry (new MemoryInputStream (m, true), 9, dawproject::kalibreAutomationPath, Time::getCurrentTime());
+        zip.addEntry (w.kalibreAutomation, 9, dawproject::kalibreAutomationPath, kf::Time::now());
     }
     for (auto& [path, state] : w.states)
     {
-        MemoryBlock m;
-        if (m.fromBase64Encoding (state)) zip.addEntry (new MemoryInputStream (m, true), 9, path, Time::getCurrentTime());
+        std::string bytes;
+        if (kf::base64::blockFromText (kf::String (state), bytes)) zip.addEntry (std::move (bytes), 9, kf::String (path), kf::Time::now());
     }
     const auto part = f.getSiblingFile (f.getFileName() + ".part");
     part.deleteFile();
     {
-        FileOutputStream out (toJuce (part));
+        kf::FileOutputStream out (part);
         if (! out.openedOk() || ! zip.writeToStream (out, nullptr))
         {
             say ("The DAWproject couldn't be written to " + f.getFullPathName() + ".", true);
@@ -594,15 +592,15 @@ bool Controller::exportDawProject (const kf::File& f)
 // this computer's: for Open a DAWproject… and Import DAWproject Tracks… (0174).
 std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmatched, std::vector<std::string>& leftOut)
 {
-    ZipFile zip (toJuce (f));
+    kf::ZipFile zip (f);
     auto entryText = [&zip] (const kf::String& name) -> std::string
     {
-        if (auto* e = zip.getEntry (toJuce (name)))
-            if (std::unique_ptr<InputStream> in (zip.createStreamForEntry (*e)); in)
+        if (auto* e = zip.getEntry (name))
+            if (auto in = zip.createStreamForEntry (*e))
             {
-                MemoryBlock m;
-                in->readIntoMemoryBlock (m);
-                return m.toString().toStdString();
+                std::string bytes;
+                in->readIntoString (bytes);
+                return kf::String::fromUTF8 (bytes.data(), (int) bytes.size()).toStdString();   // as JUCE's MemoryBlock::toString
             }
         return {};
     };
@@ -619,14 +617,14 @@ std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmat
     {
         if (c.isMidi() || c.audio.file.empty()) return;
         if (auto it = extracted.find (c.audio.file); it != extracted.end()) { c.audio.file = it->second; return; }
-        if (auto* e = zip.getEntry (juce::String (c.audio.file)))
+        if (auto* e = zip.getEntry (kf::String (c.audio.file)))
         {
             audioFolder.createDirectory();
             auto dest = audioFolder.getChildFile (kf::File::createLegalFileName (kf::String (c.audio.file).fromLastOccurrenceOf ("/", false, false)));
-            if (std::unique_ptr<InputStream> in (zip.createStreamForEntry (*e)); in)
+            if (auto in = zip.createStreamForEntry (*e))
             {
                 dest.deleteFile();
-                FileOutputStream out (toJuce (dest));
+                kf::FileOutputStream out (dest);
                 if (out.openedOk()) out.writeFromInputStream (*in, -1);
             }
             // Kept as 32-bit float WAV, as all Kalibre's audio (decision 0079).
@@ -649,12 +647,12 @@ std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmat
         {
             auto readState = [&] (const std::string& path)
             {
-                if (auto* e = zip.getEntry (juce::String (path)))
-                    if (std::unique_ptr<InputStream> in (zip.createStreamForEntry (*e)); in)
+                if (auto* e = zip.getEntry (kf::String (path)))
+                    if (auto in = zip.createStreamForEntry (*e))
                     {
-                        MemoryBlock m;
-                        in->readIntoMemoryBlock (m);
-                        d.state = m.toBase64Encoding().toStdString();
+                        std::string bytes;
+                        in->readIntoString (bytes);
+                        d.state = kf::base64::blockToText (bytes).toStdString();
                     }
             };
             if (auto it = r.states.find (d.id); it != r.states.end()) readState (it->second);

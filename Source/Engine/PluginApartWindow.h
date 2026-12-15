@@ -23,6 +23,7 @@
 #pragma once
 
 #include "PluginApartWire.h"
+#include "Streams.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -35,7 +36,7 @@ class PluginApart;
 namespace apartwindow
 {
 // Kalibre's side: the stand-in's editor, from the helper's answer to OpenWindow.
-juce::AudioProcessorEditor* makeEditor (PluginApart&, wire::Window&, const juce::MemoryBlock& opened);
+juce::AudioProcessorEditor* makeEditor (PluginApart&, wire::Window&, const std::string& opened);
 
 // The helper's side: the plug-in's own window, shown where Kalibre says.
 class Host
@@ -43,10 +44,10 @@ class Host
 public:
     virtual ~Host() = default;
     static std::unique_ptr<Host> open (juce::AudioPluginInstance&, wire::Window&);
-    virtual void writeOpened (juce::OutputStream&) = 0;                       // its size and limits
-    virtual void resize (int width, int height, juce::OutputStream& answer) = 0; // the size it took
-    virtual void scale (float, juce::OutputStream& answer) = 0;
-    virtual void picture (juce::OutputStream& answer) = 0;                     // a PNG of it as shown
+    virtual void writeOpened (kf::OutputStream&) = 0;                       // its size and limits
+    virtual void resize (int width, int height, kf::OutputStream& answer) = 0; // the size it took
+    virtual void scale (float, kf::OutputStream& answer) = 0;
+    virtual void picture (kf::OutputStream& answer) = 0;                     // a PNG of it as shown
     virtual juce::AudioProcessorEditor& shown() = 0;                           // the plug-in's own window
 };
 

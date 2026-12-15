@@ -142,17 +142,17 @@ public:
     void setCurrentProgram (int) override;
     const juce::String getProgramName (int i) override { return programNames[i]; }
     void changeProgramName (int, const juce::String&) override;
-    void getStateInformation (juce::MemoryBlock&) override;
+    void getStateInformation (juce::MemoryBlock&) override;   // JUCE's block, where JUCE asks
     void setStateInformation (const void*, int) override;
 
     // A control call: `op` with `in`, its answer in `out`. False, with the reason in `out`, if it failed.
-    bool control (uint32_t op, const juce::MemoryBlock& in, juce::MemoryBlock& out, int64_t timeoutMicros = 30'000'000);
+    bool control (uint32_t op, const std::string& in, std::string& out, int64_t timeoutMicros = 30'000'000);
 
     struct Lines;   // the two lines and their doorbells (PluginApart.cpp)
     class Parameter;
 
 private:
-    PluginApart (std::unique_ptr<Lines>, kf::apart::Helper, const juce::MemoryBlock& info, const BusesProperties&);
+    PluginApart (std::unique_ptr<Lines>, kf::apart::Helper, const std::string& info, const BusesProperties&);
     void handleAsyncUpdate() override;
     void playPart (juce::AudioBuffer<float>&, juce::MidiBuffer& midi, int start, int length,
                    const int* samples, const int* parameters, const float* values, int count);
@@ -173,7 +173,7 @@ private:
 
     PluginRef ref;
     juce::File report;
-    juce::MemoryBlock kept;               // the settings last kept or set (on the message thread)
+    std::string kept;                     // the settings last kept or set (on the message thread)
     std::vector<float> keptValues;        // its parameters when they were kept; empty after a set
     std::atomic<uint32_t> goneAt { 0 };   // kf::time::msCounter() when it went
 

@@ -9,6 +9,7 @@
 // side), in one file so the two never disagree about what they write.
 // See PluginApart.h, PluginApartWire.h and docs/framework/plugins-apart.md (0192).
 #include "PluginApart.h"
+#include "Streams.h"
 #include "AraHost.h"
 #include "KontaktLoad.h"
 #include "PluginApartWorkgroup.h"
@@ -42,7 +43,7 @@ std::atomic<bool> runningAsHelper { false };
 
 //==============================================================================
 // What's written to each other on the control line: a plug-in's ref, and what it is.
-void writeRef (OutputStream& o, const PluginRef& r)
+void writeRef (kf::OutputStream& o, const PluginRef& r)
 {
     o.writeString (String::fromUTF8 (r.format.c_str()));
     o.writeString (String::fromUTF8 (r.identifier.c_str()));
@@ -53,7 +54,7 @@ void writeRef (OutputStream& o, const PluginRef& r)
     o.writeString (String::fromUTF8 (r.description.c_str()));
 }
 
-PluginRef readRef (InputStream& in)
+PluginRef readRef (kf::InputStream& in)
 {
     PluginRef r;
     r.format = in.readString().toStdString();
@@ -75,7 +76,7 @@ struct ParameterInfo
     int category = 0;
 };
 
-void writeLayout (OutputStream& o, const AudioProcessor::BusesLayout& l)
+void writeLayout (kf::OutputStream& o, const AudioProcessor::BusesLayout& l)
 {
     for (auto* sets : { &l.inputBuses, &l.outputBuses })
     {
@@ -84,7 +85,7 @@ void writeLayout (OutputStream& o, const AudioProcessor::BusesLayout& l)
     }
 }
 
-AudioProcessor::BusesLayout readLayout (InputStream& in)
+AudioProcessor::BusesLayout readLayout (kf::InputStream& in)
 {
     AudioProcessor::BusesLayout l;
     for (auto* sets : { &l.inputBuses, &l.outputBuses })
@@ -92,7 +93,7 @@ AudioProcessor::BusesLayout readLayout (InputStream& in)
         const int n = in.readInt();
         for (int b = 0; b < n; ++b)
         {
-            const auto arrangement = in.readString();
+            const auto arrangement = toJuce (in.readString());
             const int channels = in.readInt();
             auto set = channels == 0 ? AudioChannelSet::disabled() : AudioChannelSet::fromAbbreviatedString (arrangement);
             if (set.size() != channels) set = AudioChannelSet::discreteChannels (channels);
@@ -102,7 +103,7 @@ AudioProcessor::BusesLayout readLayout (InputStream& in)
     return l;
 }
 
-void writeInfo (OutputStream& o, AudioPluginInstance& p, int parameterCount)
+void writeInfo (kf::OutputStream& o, AudioPluginInstance& p, int parameterCount)
 {
     o.writeString (p.getName());
     if (auto xml = p.getPluginDescription().createXml()) o.writeString (xml->toString());
@@ -219,23 +220,23 @@ public:
     String getText (float v, int most) const override
     {
         if (owner.hasGone() || ! kf::messages::isThisTheMessageThread()) return String (v, 3);
-        MemoryOutputStream o;
+        kf::MemoryOutputStream o;
         o.writeInt (index);
         o.writeFloat (v);
-        MemoryBlock answer;
-        if (! owner.control ((uint32_t) wire::Op::ParameterText, o.getMemoryBlock(), answer, 2'000'000)) return String (v, 3);
-        MemoryInputStream in (answer, false);
-        return in.readString().substring (0, most);
+        std::string answer;
+        if (! owner.control ((uint32_t) wire::Op::ParameterText, o.bytes(), answer, 2'000'000)) return String (v, 3);
+        kf::MemoryInputStream in (answer, false);
+        return toJuce (in.readString()).substring (0, most);
     }
     float getValueForText (const String& text) const override
     {
         if (owner.hasGone()) return text.getFloatValue();
-        MemoryOutputStream o;
+        kf::MemoryOutputStream o;
         o.writeInt (index);
         o.writeString (text);
-        MemoryBlock answer;
-        if (! owner.control ((uint32_t) wire::Op::ParameterFromText, o.getMemoryBlock(), answer, 2'000'000)) return text.getFloatValue();
-        MemoryInputStream in (answer, false);
+        std::string answer;
+        if (! owner.control ((uint32_t) wire::Op::ParameterFromText, o.bytes(), answer, 2'000'000)) return text.getFloatValue();
+        kf::MemoryInputStream in (answer, false);
         return in.readFloat();
     }
 
@@ -288,7 +289,7 @@ std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double s
     }
 
     // Opened as the scanner's helper opens a plug-in: two minutes for one that's slow to start (0047).
-    MemoryOutputStream request;
+    kf::MemoryOutputStream request;
     writeRef (request, ref);
     request.writeDouble (sampleRate);
     request.writeInt (kf::smallest (blockSize, wire::maxSamples));
@@ -300,10 +301,11 @@ std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double s
 #endif
     auto* raw = new PluginApart (std::move (lines), std::move (helper), {}, BusesProperties());
     std::unique_ptr<PluginApart> opening (raw);
-    MemoryBlock info;
-    if (! opening->control ((uint32_t) wire::Op::Open, request.getMemoryBlock(), info, 120'000'000))
+    std::string info;
+    if (! opening->control ((uint32_t) wire::Op::Open, request.bytes(), info, 120'000'000))
     {
-        error = info.toString().isNotEmpty() ? info.toString() : String ("Its helper couldn't open it.");
+        const auto said = String::fromUTF8 (info.data(), (int) info.size());   // as JUCE's MemoryBlock::toString
+        error = said.isNotEmpty() ? said : String ("Its helper couldn't open it.");
         // How it ended, if it did: for the troubleshooting page (docs/framework/plugins-apart.md).
         auto& h = opening->helper;
         for (int i = 0; i < 20 && h.running(); ++i) std::this_thread::sleep_for (std::chrono::milliseconds (10));
@@ -311,7 +313,7 @@ std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double s
         return nullptr;
     }
     // Made again with what it is, now that's known (its buses are fixed when it's made).
-    MemoryInputStream in (info, false);
+    kf::MemoryInputStream in (info, false);
     in.readString();
     in.readString();
     BusesProperties buses;
@@ -320,8 +322,8 @@ std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double s
         const int n = in.readInt();
         for (int b = 0; b < n; ++b)
         {
-            const auto name = in.readString();
-            const auto arrangement = in.readString();
+            const auto name = toJuce (in.readString());
+            const auto arrangement = toJuce (in.readString());
             const int channels = in.readInt();
             const bool enabled = in.readBool();
             auto set = AudioChannelSet::fromAbbreviatedString (arrangement);
@@ -337,13 +339,13 @@ std::unique_ptr<PluginApart> PluginApart::create (const PluginRef& ref, double s
     return made;
 }
 
-PluginApart::PluginApart (std::unique_ptr<Lines> l, apart::Helper h, const MemoryBlock& info, const BusesProperties& buses)
+PluginApart::PluginApart (std::unique_ptr<Lines> l, apart::Helper h, const std::string& info, const BusesProperties& buses)
     : AudioPluginInstance (buses), lines (std::move (l)), helper (std::move (h))
 {
-    if (info.isEmpty()) return;
-    MemoryInputStream in (info, false);
-    description.name = in.readString();
-    if (auto xml = parseXML (in.readString())) description.loadFromXml (*xml);
+    if (info.empty()) return;
+    kf::MemoryInputStream in (info, false);
+    description.name = toJuce (in.readString());
+    if (auto xml = parseXML (toJuce (in.readString()))) description.loadFromXml (*xml);
     description.name = description.name.isNotEmpty() ? description.name : String ("Plug-in");
     for (int pass = 0; pass < 2; ++pass)
     {
@@ -359,14 +361,14 @@ PluginApart::PluginApart (std::unique_ptr<Lines> l, apart::Helper h, const Memor
     setLatencySamples (latencyHeard);
     const int programs = in.readInt();
     currentProgram = in.readInt();
-    for (int i = 0; i < programs; ++i) programNames.add (in.readString());
+    for (int i = 0; i < programs; ++i) programNames.add (toJuce (in.readString()));
     const int count = in.readInt();
     for (int i = 0; i < count; ++i)
     {
         ParameterInfo p;
-        p.id = in.readString();
-        p.name = in.readString();
-        p.label = in.readString();
+        p.id = toJuce (in.readString());
+        p.name = toJuce (in.readString());
+        p.label = toJuce (in.readString());
         p.defaultValue = in.readFloat();
         p.value = in.readFloat();
         p.steps = in.readInt();
@@ -399,7 +401,7 @@ wire::Window& PluginApart::windowShared() { return wire::soundOf (lines->sound).
 AudioProcessorEditor* PluginApart::createEditor()
 {
     if (! hasWindow || gone.load()) return nullptr;
-    MemoryBlock nothing, opened;
+    std::string nothing, opened;
     // As long as a plug-in takes to open its window in Kalibre (Kontakt: seconds).
     if (! control ((uint32_t) wire::Op::OpenWindow, nothing, opened, 60'000'000)) return nullptr;
     return apartwindow::makeEditor (*this, wire::soundOf (lines->sound).window, opened);
@@ -408,21 +410,21 @@ AudioProcessorEditor* PluginApart::createEditor()
 bool PluginApart::isBusesLayoutSupported (const BusesLayout& l) const
 {
     if (l == getBusesLayout() || ! made) return true;
-    MemoryOutputStream o;
+    kf::MemoryOutputStream o;
     writeLayout (o, l);
-    MemoryBlock answer;
-    if (! const_cast<PluginApart*> (this)->control ((uint32_t) wire::Op::CheckLayout, o.getMemoryBlock(), answer)) return false;
-    MemoryInputStream in (answer, false);
+    std::string answer;
+    if (! const_cast<PluginApart*> (this)->control ((uint32_t) wire::Op::CheckLayout, o.bytes(), answer)) return false;
+    kf::MemoryInputStream in (answer, false);
     return in.readBool();
 }
 
 void PluginApart::processorLayoutsChanged()
 {
     if (! made) return;
-    MemoryOutputStream o;
+    kf::MemoryOutputStream o;
     writeLayout (o, getBusesLayout());
-    MemoryBlock answer;
-    control ((uint32_t) wire::Op::SetLayout, o.getMemoryBlock(), answer);
+    std::string answer;
+    control ((uint32_t) wire::Op::SetLayout, o.bytes(), answer);
 }
 
 PluginApart::~PluginApart()
@@ -431,7 +433,7 @@ PluginApart::~PluginApart()
     if (lines == nullptr) return;
     if (! gone.load() && helper.started())
     {
-        MemoryBlock nothing, answer;
+        std::string nothing, answer;
         control ((uint32_t) wire::Op::Stop, nothing, answer, 2'000'000);
     }
     // The helper is given a few seconds to end by itself (the plug-in let go of
@@ -445,9 +447,9 @@ PluginApart::~PluginApart()
 }
 
 //==============================================================================
-bool PluginApart::control (uint32_t op, const MemoryBlock& in, MemoryBlock& out, int64_t timeoutMicros)
+bool PluginApart::control (uint32_t op, const std::string& in, std::string& out, int64_t timeoutMicros)
 {
-    out.reset();
+    out.clear();
     if (lines == nullptr || gone.load()) { out.append ("its helper has gone", 19); return false; }
     std::lock_guard<std::mutex> hold (controlLock);
     auto& c = wire::controlOf (lines->control);
@@ -456,7 +458,7 @@ bool PluginApart::control (uint32_t op, const MemoryBlock& in, MemoryBlock& out,
     {
         if (r == apart::Caller::Result::Gone) wentAway();
         const String why = r == apart::Caller::Result::Gone ? "its helper has gone" : "its helper didn't answer in time";
-        out.reset();
+        out.clear();
         out.append (why.toRawUTF8(), why.getNumBytesAsUTF8());
         return false;
     };
@@ -464,28 +466,28 @@ bool PluginApart::control (uint32_t op, const MemoryBlock& in, MemoryBlock& out,
     // land over this request. Wait for it first (no longer than this call may wait).
     if (! call.answered())
         if (const auto r = call.catchUp (timeoutMicros); r != apart::Caller::Result::Answered) return fail (r);
-    const size_t room = sizeof (c.data), total = in.getSize();
+    const size_t room = sizeof (c.data), total = in.size();
     size_t sent = 0;
     // A request bigger than the line goes in parts; the last carries the op.
     while (total - sent > room)
     {
         c.op = (uint32_t) wire::Op::Part; c.partOf = op; c.total = total; c.offset = sent; c.bytes = (uint32_t) room;
-        std::memcpy (c.data, static_cast<const char*> (in.getData()) + sent, room);
+        std::memcpy (c.data, in.data() + sent, room);
         if (auto r = call.call (timeoutMicros); r != apart::Caller::Result::Answered) return fail (r);
         sent += room;
     }
     c.op = op; c.partOf = 0; c.total = total; c.offset = sent; c.bytes = (uint32_t) (total - sent);
-    if (c.bytes > 0) std::memcpy (c.data, static_cast<const char*> (in.getData()) + sent, c.bytes);
+    if (c.bytes > 0) std::memcpy (c.data, in.data() + sent, c.bytes);
     if (auto r = call.call (timeoutMicros); r != apart::Caller::Result::Answered) return fail (r);
     const bool ok = c.ok != 0;
     const uint64_t whole = c.total;
-    out.append (c.data, c.bytes);
-    while (out.getSize() < whole)
+    out.append ((const char*) c.data, c.bytes);
+    while (out.size() < whole)
     {
-        c.op = (uint32_t) wire::Op::More; c.offset = out.getSize(); c.bytes = 0;
+        c.op = (uint32_t) wire::Op::More; c.offset = out.size(); c.bytes = 0;
         if (auto r = call.call (timeoutMicros); r != apart::Caller::Result::Answered) return fail (r);
         if (c.bytes == 0) break;
-        out.append (c.data, c.bytes);
+        out.append ((const char*) c.data, c.bytes);
     }
     return ok;
 }
@@ -493,17 +495,17 @@ bool PluginApart::control (uint32_t op, const MemoryBlock& in, MemoryBlock& out,
 void PluginApart::prepareToPlay (double r, int block)
 {
     rate = r;
-    MemoryOutputStream o;
+    kf::MemoryOutputStream o;
     o.writeDouble (r);
     o.writeInt (kf::smallest (block, wire::maxSamples));
     o.writeBool (offline.load());
     // Where to ask for Kalibre's audio workgroup (the Mac; layer 5), and which device's.
     o.writeString (apartworkgroup::serviceName());
     o.writeInt ((int) apartworkgroup::version());
-    MemoryBlock answer;
-    if (control ((uint32_t) wire::Op::Prepare, o.getMemoryBlock(), answer))
+    std::string answer;
+    if (control ((uint32_t) wire::Op::Prepare, o.bytes(), answer))
     {
-        MemoryInputStream in (answer, false);
+        kf::MemoryInputStream in (answer, false);
         latencyHeard = in.readInt();
         setLatencySamples (latencyHeard);
     }
@@ -512,13 +514,13 @@ void PluginApart::prepareToPlay (double r, int block)
 
 void PluginApart::releaseResources()
 {
-    MemoryBlock nothing, answer;
+    std::string nothing, answer;
     control ((uint32_t) wire::Op::Release, nothing, answer);
 }
 
 void PluginApart::reset()
 {
-    MemoryBlock nothing, answer;
+    std::string nothing, answer;
     control ((uint32_t) wire::Op::Reset, nothing, answer);
 }
 
@@ -526,49 +528,50 @@ void PluginApart::setNonRealtime (bool off) noexcept
 {
     AudioPluginInstance::setNonRealtime (off);
     offline = off;
-    MemoryOutputStream o;
+    kf::MemoryOutputStream o;
     o.writeBool (off);
-    MemoryBlock answer;
-    control ((uint32_t) wire::Op::SetOffline, o.getMemoryBlock(), answer);
+    std::string answer;
+    control ((uint32_t) wire::Op::SetOffline, o.bytes(), answer);
 }
 
 void PluginApart::setCurrentProgram (int i)
 {
-    MemoryOutputStream o;
+    kf::MemoryOutputStream o;
     o.writeInt (i);
-    MemoryBlock answer;
-    if (control ((uint32_t) wire::Op::SetProgram, o.getMemoryBlock(), answer)) currentProgram = i;
+    std::string answer;
+    if (control ((uint32_t) wire::Op::SetProgram, o.bytes(), answer)) currentProgram = i;
 }
 
 void PluginApart::changeProgramName (int i, const String& name)
 {
-    MemoryOutputStream o;
+    kf::MemoryOutputStream o;
     o.writeInt (i);
     o.writeString (name);
-    MemoryBlock answer;
+    std::string answer;
     // The name the plug-in has after it: some don't take a new one (as JUCE asks it, so Kalibre's list is the plug-in's).
-    if (control ((uint32_t) wire::Op::ChangeProgramName, o.getMemoryBlock(), answer))
-        programNames.set (i, MemoryInputStream (answer, false).readString());
+    if (control ((uint32_t) wire::Op::ChangeProgramName, o.bytes(), answer))
+        programNames.set (i, toJuce (kf::MemoryInputStream (answer, false).readString()));
 }
 
 // Its helper gone, the settings last kept are given (layer 4): a save after a
 // crash keeps them, and Load Again starts from them.
-void PluginApart::getStateInformation (MemoryBlock& state)
+void PluginApart::getStateInformation (juce::MemoryBlock& state)
 {
-    MemoryBlock nothing;
-    if (control ((uint32_t) wire::Op::GetState, nothing, state, 60'000'000))
+    std::string got;
+    if (control ((uint32_t) wire::Op::GetState, {}, got, 60'000'000))
     {
-        kept = state;
+        kept = got;
         keptValues.clear();
         for (auto* p : getParameters()) keptValues.push_back (p->getValue());
+        keepState (state, got);
         return;
     }
-    state = gone.load() ? kept : MemoryBlock();
+    keepState (state, gone.load() ? kept : std::string());
 }
 
 void PluginApart::setStateInformation (const void* data, int size)
 {
-    MemoryBlock state (data, (size_t) kf::largest (0, size)), answer;
+    std::string state = data != nullptr && size > 0 ? std::string (static_cast<const char*> (data), (size_t) size) : std::string(), answer;
     kept = state;
     keptValues.clear();   // what its parameters are now is the plug-in's to say, after its next block
     control ((uint32_t) wire::Op::SetState, state, answer, 120'000'000);
@@ -757,7 +760,7 @@ public:
     ~ApartAra() override
     {
         stopTimer();
-        MemoryBlock none, answer;
+        std::string none, answer;
         if (! stand.hasGone()) stand.control ((uint32_t) wire::Op::AraEnd, none, answer, 10'000'000);
     }
 
@@ -767,12 +770,12 @@ public:
 
     void apply (const AraLayout& layout, const WhilePluginStopped& whilePluginStopped) override
     {
-        MemoryOutputStream o;
+        kf::MemoryOutputStream o;
         layout.write (o);
         const auto send = [&]
         {
-            MemoryBlock answer;
-            stand.control ((uint32_t) wire::Op::AraUpdate, o.getMemoryBlock(), answer, 60'000'000);
+            std::string answer;
+            stand.control ((uint32_t) wire::Op::AraUpdate, o.bytes(), answer, 60'000'000);
         };
         if (whilePluginStopped) whilePluginStopped (send); else send();
         fetchArchive();
@@ -790,9 +793,9 @@ private:
     void poll() const
     {
         if (stand.hasGone() || quiet()) return;
-        MemoryBlock none, answer;
+        std::string none, answer;
         if (! stand.control ((uint32_t) wire::Op::AraState, none, answer, 250'000)) { wentQuiet(); return; }
-        MemoryInputStream in (answer, false);
+        kf::MemoryInputStream in (answer, false);
         isReady = in.readBool();
         news = in.readInt();
     }
@@ -800,9 +803,9 @@ private:
     void fetchArchive()
     {
         if (stand.hasGone() || ! isReady || quiet()) return;
-        MemoryBlock none, answer;
+        std::string none, answer;
         if (! stand.control ((uint32_t) wire::Op::AraArchive, none, answer, 30'000'000)) { wentQuiet(); return; }
-        MemoryInputStream in (answer, false);
+        kf::MemoryInputStream in (answer, false);
         kept = in.readString().toStdString();
         fetchedAt = kf::time::msCounter();
     }
@@ -829,10 +832,10 @@ private:
 
 std::unique_ptr<AraSession> PluginApart::startAra (const std::string& archive, std::function<void()> onReady)
 {
-    MemoryOutputStream o;
+    kf::MemoryOutputStream o;
     o.writeString (String::fromUTF8 (archive.c_str()));
-    MemoryBlock answer;
-    if (gone.load() || ! control ((uint32_t) wire::Op::AraStart, o.getMemoryBlock(), answer, 30'000'000)) return nullptr;
+    std::string answer;
+    if (gone.load() || ! control ((uint32_t) wire::Op::AraStart, o.bytes(), answer, 30'000'000)) return nullptr;
     return std::make_unique<ApartAra> (*this, archive, std::move (onReady));
 }
 
@@ -863,7 +866,7 @@ struct Helper : private AudioProcessorListener
     uint32_t kalibreChangesSeen = 0;
     uint32 workgroupVersion = 0;   // of Kalibre's audio workgroup, as last fetched (layer 5)
     MidiBuffer midi, piece, out;
-    MemoryBlock request, answer;
+    std::string request, answer;
     std::thread soundThread;
     std::unique_ptr<apartwindow::Host> window;   // its window, while Kalibre shows it
     std::unique_ptr<AraSession> ara;             // its ARA session (layer 7): ended before the plug-in
@@ -927,7 +930,7 @@ struct Helper : private AudioProcessorListener
 
     //==========================================================================
     // A control request, run on the message thread, as plug-ins expect.
-    bool handle (wire::Op op, MemoryInputStream& in, MemoryOutputStream& o)
+    bool handle (wire::Op op, kf::MemoryInputStream& in, kf::MemoryOutputStream& o)
     {
         switch (op)
         {
@@ -964,7 +967,7 @@ struct Helper : private AudioProcessorListener
                 rate = in.readDouble();
                 block = in.readInt();
                 const bool offline = in.readBool();
-                const auto service = in.readString();
+                const auto service = toJuce (in.readString());
                 const auto version = (uint32) in.readInt();
                 // Kalibre's audio workgroup, asked for again when its device has changed.
                 if (! offline && version != workgroupVersion && apartworkgroup::fetch (service)) workgroupVersion = version;
@@ -982,16 +985,16 @@ struct Helper : private AudioProcessorListener
             case wire::Op::SetOffline: plugin->setNonRealtime (in.readBool()); return true;
             case wire::Op::GetState:
             {
-                MemoryBlock state;
+                juce::MemoryBlock state;   // JUCE's, as the plug-in gives it
                 plugin->getStateInformation (state);
                 o.write (state.getData(), state.getSize());
                 return true;
             }
             case wire::Op::SetState:
             {
-                MemoryBlock state;
-                in.readIntoMemoryBlock (state);
-                plugin->setStateInformation (state.getData(), (int) state.getSize());
+                std::string state;
+                in.readIntoString (state);
+                plugin->setStateInformation (state.data(), (int) state.size());
                 return true;
             }
             case wire::Op::CheckLayout: o.writeBool (plugin->checkBusesLayoutSupported (readLayout (in))); return true;
@@ -1026,7 +1029,7 @@ struct Helper : private AudioProcessorListener
                 return true;
             case wire::Op::DropFile:
             {
-                const File file (in.readString());
+                const File file (toJuce (in.readString()));
                 const float x = in.readFloat(), y = in.readFloat();
                 if (window == nullptr) { o.writeString ("its window isn't open"); return false; }
                 String said;
@@ -1062,7 +1065,7 @@ struct Helper : private AudioProcessorListener
             case wire::Op::ChangeProgramName:
             {
                 const int i = in.readInt();
-                plugin->changeProgramName (i, in.readString());
+                plugin->changeProgramName (i, toJuce (in.readString()));
                 o.writeString (plugin->getProgramName (i));
                 return true;
             }
@@ -1077,7 +1080,7 @@ struct Helper : private AudioProcessorListener
             case wire::Op::ParameterFromText:
             {
                 const int i = in.readInt();
-                const auto text = in.readString();
+                const auto text = toJuce (in.readString());
                 if (i < 0 || i >= parameterCount) return false;
                 o.writeFloat (plugin->getParameters()[i]->getValueForText (text));
                 return true;
@@ -1090,7 +1093,7 @@ struct Helper : private AudioProcessorListener
     void controlling()
     {
         auto& c = wire::controlOf (controlMemory);
-        MemoryBlock reply;
+        std::string reply;
         for (;;)
         {
             const auto next = control->next();
@@ -1098,8 +1101,8 @@ struct Helper : private AudioProcessorListener
             const auto op = (wire::Op) c.op;
             if (op == wire::Op::Part)
             {
-                if (c.offset == 0) request.reset();
-                request.append (c.data, c.bytes);
+                if (c.offset == 0) request.clear();
+                request.append ((const char*) c.data, c.bytes);
                 c.ok = 1; c.total = 0; c.bytes = 0;
                 control->answered();
                 continue;
@@ -1107,16 +1110,16 @@ struct Helper : private AudioProcessorListener
             if (op == wire::Op::More)
             {
                 const auto at = (size_t) c.offset;
-                const auto n = at < reply.getSize() ? kf::smallest (reply.getSize() - at, sizeof (c.data)) : (size_t) 0;
-                if (n > 0) std::memcpy (c.data, static_cast<const char*> (reply.getData()) + at, n);
+                const auto n = at < reply.size() ? kf::smallest (reply.size() - at, sizeof (c.data)) : (size_t) 0;
+                if (n > 0) std::memcpy (c.data, reply.data() + at, n);
                 c.bytes = (uint32_t) n;
                 control->answered();
                 continue;
             }
-            if (c.offset == 0) request.reset();
-            request.append (c.data, c.bytes);
+            if (c.offset == 0) request.clear();
+            request.append ((const char*) c.data, c.bytes);
             bool ok = false;
-            reply.reset();
+            reply.clear();
             if (op == wire::Op::Stop)
             {
                 c.ok = 1; c.total = 0; c.bytes = 0;
@@ -1126,18 +1129,18 @@ struct Helper : private AudioProcessorListener
             kf::WaitableEvent done;
             kf::messages::post ([&]
             {
-                MemoryInputStream in (request, false);
-                MemoryOutputStream o (reply, false);
+                kf::MemoryInputStream in (request, false);
+                kf::MemoryOutputStream o (reply, false);
                 ok = plugin != nullptr || op == wire::Op::Open ? handle (op, in, o) : false;
-                if (! ok && reply.isEmpty()) o.writeString ("not done");
+                if (! ok && reply.empty()) o.writeString ("not done");
                 o.flush();
                 done.signal();
             });
             done.wait();
             c.ok = ok ? 1 : 0;
-            c.total = reply.getSize();
-            const auto n = kf::smallest (reply.getSize(), sizeof (c.data));
-            if (n > 0) std::memcpy (c.data, reply.getData(), n);
+            c.total = reply.size();
+            const auto n = kf::smallest (reply.size(), sizeof (c.data));
+            if (n > 0) std::memcpy (c.data, reply.data(), n);
             c.bytes = (uint32_t) n;
             control->answered();
         }

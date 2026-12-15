@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include "Streams.h"
 #include "Model.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -53,8 +54,8 @@ struct AraLayout
     std::string trackName;
     std::vector<Region> regions;
 
-    void write (juce::OutputStream&) const;
-    static AraLayout read (juce::InputStream&);
+    void write (kf::OutputStream&) const;
+    static AraLayout read (kf::InputStream&);
 };
 
 AraLayout araLayoutOf (const Project&, const Track&, const juce::File& projectFolder);
@@ -84,7 +85,7 @@ public:
     virtual int heard() const = 0;
 
 private:
-    juce::MemoryBlock applied;   // the layout last applied, as bytes
+    std::string applied;   // the layout last applied, as bytes
 };
 
 bool araAvailable();

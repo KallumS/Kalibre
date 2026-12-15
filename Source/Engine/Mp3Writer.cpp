@@ -1,5 +1,6 @@
 #include "Maths.h"
 #include "Mp3Writer.h"
+#include "Streams.h"
 
 #include "ProjectTools.h"
 
@@ -46,7 +47,7 @@ bool writeMp3 (const File& f, const AudioBuffer<float>& source, double rate, con
     if (! encoder) { error = "The MP3 encoder couldn't start."; return false; }
 
     f.deleteFile();
-    FileOutputStream out (f);
+    kf::FileOutputStream out (f);
     if (! out.openedOk()) { shine_close (encoder); error = "The file couldn't be written."; return false; }
     const auto tag = projecttools::id3v2 (meta);
     if (! tag.empty()) out.write (tag.data(), tag.size());

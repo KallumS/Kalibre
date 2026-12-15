@@ -1,3 +1,4 @@
+#include "Base64.h"
 #include "Maths.h"
 #include "OfflineFxView.h"
 #include "DrawJuce.h"
@@ -39,8 +40,8 @@ void OfflineFxView::open (Id clipId)
         {
             if (! d.state.empty())
             {
-                MemoryBlock m;
-                if (m.fromBase64Encoding (d.state.str())) slot->plugin->setStateInformation (m.getData(), (int) m.getSize());
+                std::string bytes;
+                if (kf::base64::blockFromText (kf::String (d.state.str()), bytes)) slot->plugin->setStateInformation (bytes.data(), (int) bytes.size());
             }
             slot->plugin->setPlayConfigDetails (2, 2, rate, 512);
             slot->plugin->prepareToPlay (rate, 512);
@@ -67,7 +68,7 @@ void OfflineFxView::keepSettings()
         {
             MemoryBlock m;
             s->plugin->getStateInformation (m);
-            st = m.toBase64Encoding().toStdString();
+            st = kf::base64::blockToText (m.getData(), m.getSize()).toStdString();
         }
         states.push_back (st);
     }

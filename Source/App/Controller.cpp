@@ -1,3 +1,4 @@
+#include "Base64.h"
 #include "Clock.h"
 #include "Maths.h"
 #include "Controller.h"
@@ -341,9 +342,9 @@ void Controller::reloadChangedStates (const std::map<Id, int>& was)
             if (it == was.end() || it->second == d.stateVersion || d.state.empty()) continue;
             if (auto* inst = engine.instance (d.id))
             {
-                MemoryBlock m;
+                std::string bytes;
                 const Engine::QuietTouches quiet (engine);   // not a hand (0133)
-                if (m.fromBase64Encoding (d.state.str())) inst->setStateInformation (m.getData(), (int) m.getSize());
+                if (kf::base64::blockFromText (kf::String (d.state.str()), bytes)) inst->setStateInformation (bytes.data(), (int) bytes.size());
             }
         }
     };

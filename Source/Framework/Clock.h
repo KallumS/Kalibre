@@ -39,6 +39,10 @@ class Time
 public:
     Time() noexcept = default;
     explicit Time (std::int64_t ms) noexcept : millis (ms) {}
+    // A date and time (month 0 to 11), in the computer's own time zone or UTC, as JUCE's
+    // Time made one: the C library's mktime, which puts a day or hour out of range right.
+    Time (int year, int month, int day, int hours, int minutes, int seconds = 0, int milliseconds = 0,
+          bool useLocalTime = true) noexcept;
     static Time now() noexcept { return Time (time::nowMs()); }
 
     std::int64_t toMilliseconds() const noexcept { return millis; }

@@ -202,6 +202,20 @@ namespace
     const char* const longMonths[] = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
 }
 
+Time::Time (int year, int month, int day, int hours, int minutes, int seconds, int milliseconds, bool useLocalTime) noexcept
+{
+    std::tm t {};
+    t.tm_year = year - 1900;
+    t.tm_mon = month;
+    t.tm_mday = day;
+    t.tm_hour = hours;
+    t.tm_min = minutes;
+    t.tm_sec = seconds;
+    t.tm_isdst = useLocalTime ? -1 : 0;
+    auto copy = t;
+    millis = 1000 * (useLocalTime ? (std::int64_t) std::mktime (&copy) : mktimeUtc (t)) + milliseconds;
+}
+
 int Time::getYear() const noexcept       { return local (millis).tm_year + 1900; }
 int Time::getMonth() const noexcept      { return local (millis).tm_mon; }
 int Time::getDayOfMonth() const noexcept { return local (millis).tm_mday; }

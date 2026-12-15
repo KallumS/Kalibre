@@ -145,13 +145,14 @@ std::optional<T> property (AudioUnit u, AudioUnitPropertyID id, AudioUnitScope s
 
 // A property whose size varies (a channel layout): as long as the unit says, at least a T.
 template <class T>
-std::optional<MemoryBlock> propertyData (AudioUnit u, AudioUnitPropertyID id, AudioUnitScope scope, AudioUnitElement e)
+std::optional<std::vector<std::uint64_t>> propertyData (AudioUnit u, AudioUnitPropertyID id, AudioUnitScope scope, AudioUnitElement e)
 {
     UInt32 size = 0;
     if (AudioUnitGetPropertyInfo (u, id, scope, e, &size, nullptr) != noErr) return {};
-    MemoryBlock data (kf::largest ((size_t) sizeof (T), (size_t) size), true);
-    size = (UInt32) data.getSize();
-    if (AudioUnitGetProperty (u, id, scope, e, data.getData(), &size) != noErr) return {};
+    const auto bytes = kf::largest ((size_t) sizeof (T), (size_t) size);
+    std::vector<std::uint64_t> data ((bytes + 7) / 8, 0);   // zeroed, and aligned for any T
+    size = (UInt32) bytes;
+    if (AudioUnitGetProperty (u, id, scope, e, data.data(), &size) != noErr) return {};
     return data;
 }
 
@@ -179,7 +180,7 @@ void busOf (AudioUnit u, bool in, UInt32 i, String& name, AudioChannelSet& layou
         CFRelease (cf);
     }
     if (auto l = propertyData<AudioChannelLayout> (u, kAudioUnitProperty_AudioChannelLayout, scope, i))
-        layout = CoreAudioLayouts::fromCoreAudio (*static_cast<const AudioChannelLayout*> (l->getData()));
+        layout = CoreAudioLayouts::fromCoreAudio (*reinterpret_cast<const AudioChannelLayout*> (l->data()));
     if (layout.isDisabled())
         if (auto f = property<AudioStreamBasicDescription> (u, kAudioUnitProperty_StreamFormat, scope, i))
             layout = AudioChannelSet::canonicalChannelSet ((int) f->mChannelsPerFrame);
@@ -199,7 +200,7 @@ public:
             std::vector<size_t> map;
             if (auto l = propertyData<AudioChannelLayout> (u, kAudioUnitProperty_AudioChannelLayout, scope, b))
             {
-                const auto& layout = *static_cast<const AudioChannelLayout*> (l->getData());
+                const auto& layout = *reinterpret_cast<const AudioChannelLayout*> (l->data());
                 const auto kalibre = CoreAudioLayouts::fromCoreAudio (layout);
                 const auto unit = CoreAudioLayouts::getCoreAudioLayoutChannels (layout);
                 for (int c = 0; c < kalibre.size(); ++c) map.push_back ((size_t) unit.indexOf (kalibre.getTypeOfChannel (c)));
@@ -729,12 +730,11 @@ public:
     // The state as JUCE's hosting keeps it: the unit's ClassInfo, as a binary property list.
     std::vector<std::uint8_t> getState() const override
     {
-        MemoryBlock out;
+        std::vector<std::uint8_t> out;
         stateInto (out);
-        const auto* bytes = static_cast<const std::uint8_t*> (out.getData());
-        return { bytes, bytes + out.getSize() };
+        return out;
     }
-    void stateInto (MemoryBlock& out) const
+    void stateInto (std::vector<std::uint8_t>& out) const
     {
         CFPropertyListRef list = nullptr;
         UInt32 size = sizeof (list);
@@ -744,8 +744,8 @@ public:
         const auto written = CFPropertyListWrite (list, stream, kCFPropertyListBinaryFormat_v1_0, 0, nullptr);
         CFWriteStreamClose (stream);
         auto data = (CFDataRef) CFWriteStreamCopyProperty (stream, kCFStreamPropertyDataWritten);
-        out.setSize ((size_t) written);
-        if (data != nullptr) { out.copyFrom (CFDataGetBytePtr (data), 0, out.getSize()); CFRelease (data); }
+        out.assign ((size_t) kf::largest ((CFIndex) 0, written), 0);
+        if (data != nullptr) { std::memcpy (out.data(), CFDataGetBytePtr (data), kf::smallest (out.size(), (size_t) CFDataGetLength (data))); CFRelease (data); }
         CFRelease (stream);
         if (list != nullptr) CFRelease (list);
     }
@@ -1046,7 +1046,7 @@ private:
                     if (auto l = propertyData<AudioChannelLayout> (unit, kAudioUnitProperty_AudioChannelLayout, scope, b))
                     {
                         const auto wanted = CoreAudioLayouts::toCoreAudio (set);
-                        const auto actual = CoreAudioLayouts::toCoreAudio (CoreAudioLayouts::fromCoreAudio (*static_cast<const AudioChannelLayout*> (l->getData())));
+                        const auto actual = CoreAudioLayouts::toCoreAudio (CoreAudioLayouts::fromCoreAudio (*reinterpret_cast<const AudioChannelLayout*> (l->data())));
                         if (actual != wanted)
                         {
                             AudioChannelLayout next {};

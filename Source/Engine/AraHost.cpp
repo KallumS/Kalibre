@@ -50,24 +50,24 @@ AraLayout araLayoutOf (const Project& project, const Track& track, const File& f
     return l;
 }
 
-void AraLayout::write (OutputStream& o) const
+void AraLayout::write (kf::OutputStream& o) const
 {
     o.writeInt ((int) tempos.size());
     for (auto& t : tempos) { o.writeDouble (t.seconds); o.writeDouble (t.quarters); }
     o.writeInt ((int) bars.size());
     for (auto& b : bars) { o.writeInt (b.numerator); o.writeInt (b.denominator); o.writeDouble (b.quarters); }
-    o.writeString (String::fromUTF8 (trackName.c_str()));
+    o.writeString (kf::String::fromUTF8 (trackName.c_str()));
     o.writeInt ((int) regions.size());
     for (auto& r : regions)
     {
         o.writeInt64 (r.clip);
-        o.writeString (String::fromUTF8 (r.file.c_str()));
+        o.writeString (kf::String::fromUTF8 (r.file.c_str()));
         o.writeDouble (r.startInModification); o.writeDouble (r.durationInModification);
         o.writeDouble (r.startInPlayback); o.writeDouble (r.duration);
     }
 }
 
-AraLayout AraLayout::read (InputStream& in)
+AraLayout AraLayout::read (kf::InputStream& in)
 {
     AraLayout l;
     const auto count = [&in] { return kf::limit (0, 1 << 20, in.readInt()); };
@@ -90,10 +90,10 @@ void AraSession::update (const Project& project, const Track& track, const File&
 {
     if (! ready()) return;
     const auto layout = araLayoutOf (project, track, folder);
-    MemoryOutputStream bytes;
+    kf::MemoryOutputStream bytes;
     layout.write (bytes);
-    if (bytes.getMemoryBlock() == applied) return;   // only rebuilt when it changes
-    applied = bytes.getMemoryBlock();
+    if (bytes.bytes() == applied) return;   // only rebuilt when it changes
+    applied = bytes.bytes();
     apply (layout, whilePluginStopped);
 }
 
@@ -236,19 +236,19 @@ struct AudioAccess final : public ARA::Host::AudioAccessControllerInterface
 
 struct Archiving final : public ARA::Host::ArchivingControllerInterface
 {
-    using ReaderConverter = ARAHostModel::ConversionFunctions<MemoryBlock*, ARA::ARAArchiveReaderHostRef>;
-    using WriterConverter = ARAHostModel::ConversionFunctions<MemoryOutputStream*, ARA::ARAArchiveWriterHostRef>;
+    using ReaderConverter = ARAHostModel::ConversionFunctions<const std::string*, ARA::ARAArchiveReaderHostRef>;
+    using WriterConverter = ARAHostModel::ConversionFunctions<kf::MemoryOutputStream*, ARA::ARAArchiveWriterHostRef>;
 
     ARA::ARASize getArchiveSize (ARA::ARAArchiveReaderHostRef r) noexcept override
     {
-        return (ARA::ARASize) ReaderConverter::fromHostRef (r)->getSize();
+        return (ARA::ARASize) ReaderConverter::fromHostRef (r)->size();
     }
 
     bool readBytesFromArchive (ARA::ARAArchiveReaderHostRef r, ARA::ARASize pos, ARA::ARASize length, ARA::ARAByte* buffer) noexcept override
     {
         auto* block = ReaderConverter::fromHostRef (r);
-        if (pos + length > block->getSize()) return false;
-        std::memcpy (buffer, addBytesToPointer (block->getData(), pos), length);
+        if (pos + length > block->size()) return false;
+        std::memcpy (buffer, block->data() + pos, length);
         return true;
     }
 
@@ -337,7 +337,7 @@ public:
     Session (AudioPluginInstance& p, const std::string& archiveText, std::function<void()> ready, WhilePluginStopped stopped)
         : plugin (p), onReady (std::move (ready))
     {
-        if (! archiveText.empty()) { std::string bytes; if (kf::base64::blockFromText (kf::String (archiveText), bytes)) pendingArchive.replaceAll (bytes.data(), bytes.size()); }
+        if (! archiveText.empty()) { std::string bytes; if (kf::base64::blockFromText (kf::String (archiveText), bytes)) pendingArchive = std::move (bytes); }
         araFactoryOf (plugin, [this, alive = std::weak_ptr<int> (token), stopped = std::move (stopped)] (ARAFactoryWrapper factory)
         {
             if (alive.expired() || factory.get() == nullptr) return;
@@ -428,10 +428,10 @@ public:
             }
 
             // The plug-in's edits, put back on the objects with the same ids.
-            if (pendingArchive.getSize() > 0)
+            if (! pendingArchive.empty())
             {
                 dc.restoreObjectsFromArchive (Archiving::ReaderConverter::toHostRef (&pendingArchive), nullptr);
-                pendingArchive.reset();
+                pendingArchive.clear();
             }
 
             for (auto& r : regions)
@@ -445,8 +445,8 @@ public:
 
     std::string archive() override
     {
-        if (! document) return pendingArchive.getSize() > 0 ? kf::base64::blockToText (pendingArchive.getData(), pendingArchive.getSize()).toStdString() : std::string();
-        MemoryOutputStream out;
+        if (! document) return ! pendingArchive.empty() ? kf::base64::blockToText (pendingArchive).toStdString() : std::string();
+        kf::MemoryOutputStream out;
         if (! document->getDocumentController().storeObjectsToArchive (Archiving::WriterConverter::toHostRef (&out), nullptr))
             return {};
         return kf::base64::blockToText (out.getData(), out.getDataSize()).toStdString();
@@ -491,7 +491,7 @@ private:
     std::map<String, std::unique_ptr<Source>> sources;
     std::vector<std::unique_ptr<Region>> regions;
     std::string trackName;
-    MemoryBlock pendingArchive;
+    std::string pendingArchive;
 };
 } // namespace
 

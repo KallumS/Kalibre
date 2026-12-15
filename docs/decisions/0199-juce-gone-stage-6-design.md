@@ -372,3 +372,19 @@ switch, as the window's and the audio files' do.
   (`tools/juce_uses.py --everything`: 11,568 to 11,211). Left at JUCE's
   edges: its editors, windows and `LookAndFeel`; curves, text measuring,
   `Image` and `Font` to come (docs/framework/draw.md).
+- Layer 6, piece 4, memory, streams and archives (15 December): kf's
+  memory and file streams (`Streams.h`, docs/framework/streams.md), zips
+  and gzip (`Zip.h`, docs/framework/zip.md) on Kalibre's own copy of the
+  zlib JUCE carries (`codecs/KfZlib.c`, its names `z_…` so the two can
+  live in one program; the same on all three systems), and `kf::Time` from
+  a date. Proved against JUCE's: 2,000 random stream sequences, squeezed
+  bytes at every level, 120 zips to the byte both ways, 1,500 spoilt ones,
+  20,000 dates; each test failed first on a deliberate break. Moved: the
+  project archive, DAWproject, `.mxl`, Falcon's patches, plug-ins apart's
+  whole wire, ARA's archives, CLAP's and AU's state, the MP3 writer and
+  base64. JUCE's stream, block and zip names in Source and tools 173 to 40;
+  left where bytes meet a JUCE class (a processor's state, `MidiFile`,
+  PNG). Two JUCE faults not copied: `skipNextBytes` looping for ever after
+  a failed seek, and the gzip reader dropping its last piece of spoilt
+  data. When JUCE's fetch goes (layer 7) the zlib sources come with
+  Kalibre.

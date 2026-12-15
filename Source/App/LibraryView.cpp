@@ -1,3 +1,4 @@
+#include "Base64.h"
 #include "Maths.h"
 #include "LibraryView.h"
 #include "UiJuce.h"
@@ -603,8 +604,7 @@ bool LibraryView::newTrackFrom (const std::string& path, NewTrack how)
         juce::String error;   // the sampler's, JUCE's for now
         if (! sampler.load (toJuce (f), error)) { c.say ("Kalibre Sampler couldn't load " + f.getFileName() + ": " + error, true); return false; }
         const auto bytes = sampler.getState();
-        const MemoryBlock state (bytes.data(), bytes.size());
-        const auto encoded = state.toBase64Encoding().toStdString();
+        const auto encoded = kf::base64::blockToText (bytes.data(), bytes.size()).toStdString();
         c.apply ("New Track with Kalibre Sampler", [&] (Project& p)
         {
             made = edit::addTrack (p, TrackKind::Track, name.toStdString());

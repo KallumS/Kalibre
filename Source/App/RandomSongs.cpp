@@ -1,5 +1,6 @@
 // The Random button's song (decision 0101): what Kalibre has to choose from,
 // the song made by Core's RandomSong, its sounds made ready, put in its place.
+#include "Base64.h"
 #include "Controller.h"
 #include "OwnTypes.h"
 
@@ -139,7 +140,7 @@ bool Controller::randomDevices (Id trackId, unsigned seed, bool replace)
             if (sampler.load (juce::File (juce::String (pk.sample)), error))
             {
                 const auto kept = sampler.getState();
-                state = MemoryBlock (kept.data(), kept.size()).toBase64Encoding().toStdString();
+                state = kf::base64::blockToText (kept.data(), kept.size()).toStdString();
             }
         }
         states.push_back (state);
@@ -218,7 +219,7 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
             juce::String error;   // the sampler's, JUCE's for now
             if (! sampler.load (juce::File (juce::String (path)), error)) continue;
             const auto kept = sampler.getState();
-            d->state = MemoryBlock (kept.data(), kept.size()).toBase64Encoding().toStdString();
+            d->state = kf::base64::blockToText (kept.data(), kept.size()).toStdString();
         }
     // Each Kalibre Drums with a drum hit of its kind on each pad; the drums clip plays it, not its own steps.
     for (auto id : made.drumKits)
@@ -232,8 +233,7 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
                 if (! chosen[i].empty()) k.pads[i].sample = chosen[i];
             kit.setKit (k);
             const auto kept = kit.getState();
-            MemoryBlock state (kept.data(), kept.size());
-            d->state = state.toBase64Encoding().toStdString();
+            d->state = kf::base64::blockToText (kept.data(), kept.size()).toStdString();
         }
     // The house colours, a track each.
     auto& colours = theme::trackColours();

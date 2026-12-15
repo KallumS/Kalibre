@@ -3,6 +3,7 @@
 // where it differs, it says so.
 
 #include "Files.h"
+#include "Streams.h"
 
 #include <algorithm>
 #include <atomic>
@@ -412,7 +413,7 @@ char32_t fromCp1252 (unsigned char c)
     return lookup[c - 0x80];
 }
 
-String textFromBytes (const std::string& data)
+String bytesAsText (const std::string& data)
 {
     const auto* d = (const unsigned char*) data.data();
     size_t size = data.size();
@@ -1207,7 +1208,7 @@ String File::loadFileAsString() const
     std::string bytes;
     if (! existsAsFile()) return {};
     loadFileAsData (bytes);
-    return textFromBytes (bytes);
+    return bytesAsText (bytes);
 }
 
 void File::readLines (std::vector<String>& lines) const
@@ -1485,5 +1486,8 @@ File File::createTempFile (const String& ending)
         if (! f.exists()) return f;
     }
 }
+
+// JUCE's way of reading a file's text, for bytes from anywhere (Streams.h).
+String textFromBytes (const std::string& bytes) { return bytesAsText (bytes); }
 
 } // namespace kf

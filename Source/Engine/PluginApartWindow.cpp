@@ -1,6 +1,7 @@
 // A plug-in's own window when it plays apart: see PluginApartWindow.h (0192, layer 3).
 #include "Maths.h"
 #include "PluginApartWindow.h"
+#include "OwnTypes.h"
 #include "Editors.h"
 #include "PluginApart.h"
 #include "PluginClip.h"
@@ -32,9 +33,9 @@ struct Placement
 class Editor final : public PluginApartEditor, private Timer
 {
 public:
-    Editor (PluginApart& p, wire::Window& w, const MemoryBlock& opened) : PluginApartEditor (p), stand (p), win (w)
+    Editor (PluginApart& p, wire::Window& w, const std::string& opened) : PluginApartEditor (p), stand (p), win (w)
     {
-        MemoryInputStream in (opened, false);
+        kf::MemoryInputStream in (opened, false);
         const int width = in.readInt(), height = in.readInt();
         const bool resizable = in.readBool();
         if (in.readBool())
@@ -63,7 +64,7 @@ public:
         stopTimer();
         Desktop::getInstance().removeGlobalMouseListener (&clicks);
         write ({});
-        MemoryBlock nothing, answer;
+        std::string nothing, answer;
         stand.control ((uint32_t) wire::Op::CloseWindow, nothing, answer, 10'000'000);
     }
 
@@ -80,48 +81,48 @@ public:
     void resized() override
     {
         if (taking || stand.hasGone()) return;
-        MemoryOutputStream o;
+        kf::MemoryOutputStream o;
         o.writeInt (getWidth());
         o.writeInt (getHeight());
-        MemoryBlock answer;
-        if (stand.control ((uint32_t) wire::Op::SetWindowSize, o.getMemoryBlock(), answer, 5'000'000)) take (answer);
+        std::string answer;
+        if (stand.control ((uint32_t) wire::Op::SetWindowSize, o.bytes(), answer, 5'000'000)) take (answer);
     }
 
     void setScaleFactor (float s) override
     {
-        MemoryOutputStream o;
+        kf::MemoryOutputStream o;
         o.writeFloat (s);
-        MemoryBlock answer;
-        if (stand.control ((uint32_t) wire::Op::SetWindowScale, o.getMemoryBlock(), answer, 5'000'000)) take (answer);
+        std::string answer;
+        if (stand.control ((uint32_t) wire::Op::SetWindowScale, o.bytes(), answer, 5'000'000)) take (answer);
     }
 
     void paint (Graphics&) override {}   // the plug-in's window is over this: nothing of Kalibre's shows through
 
     Image picture() override
     {
-        MemoryBlock nothing, png;
+        std::string nothing, png;
         if (! stand.control ((uint32_t) wire::Op::WindowPicture, nothing, png, 10'000'000)) return {};
-        return ImageFileFormat::loadFrom (png.getData(), png.getSize());
+        return ImageFileFormat::loadFrom (png.data(), png.size());
     }
 
     bool dropFile (const File& file, Point<float> where, String& said) override
     {
-        MemoryOutputStream o;
+        kf::MemoryOutputStream o;
         o.writeString (file.getFullPathName());
         o.writeFloat (where.x);
         o.writeFloat (where.y);
-        MemoryBlock answer;
-        const bool ok = stand.control ((uint32_t) wire::Op::DropFile, o.getMemoryBlock(), answer, 30'000'000);
-        MemoryInputStream in (answer, false);
-        said = in.isExhausted() ? String() : in.readString();
+        std::string answer;
+        const bool ok = stand.control ((uint32_t) wire::Op::DropFile, o.bytes(), answer, 30'000'000);
+        kf::MemoryInputStream in (answer, false);
+        said = in.isExhausted() ? String() : toJuce (in.readString());
         if (! ok && said.isEmpty()) said = "its helper didn't answer";
         return ok;
     }
 
 private:
-    void take (const MemoryBlock& answer)
+    void take (const std::string& answer)
     {
-        MemoryInputStream in (answer, false);
+        kf::MemoryInputStream in (answer, false);
         const int w = in.readInt(), h = in.readInt();
         if (w <= 0 || h <= 0 || (w == getWidth() && h == getHeight())) return;
         taking = true;
@@ -238,7 +239,7 @@ private:
 };
 } // namespace
 
-AudioProcessorEditor* makeEditor (PluginApart& p, wire::Window& w, const MemoryBlock& opened) { return new Editor (p, w, opened); }
+AudioProcessorEditor* makeEditor (PluginApart& p, wire::Window& w, const std::string& opened) { return new Editor (p, w, opened); }
 
 //==============================================================================
 // The helper's side.
@@ -327,7 +328,7 @@ public:
        #endif
     }
 
-    void writeOpened (OutputStream& o) override
+    void writeOpened (kf::OutputStream& o) override
     {
         o.writeInt (editor->getWidth());
         o.writeInt (editor->getHeight());
@@ -344,7 +345,7 @@ public:
         }
     }
 
-    void resize (int width, int height, OutputStream& o) override
+    void resize (int width, int height, kf::OutputStream& o) override
     {
         applying = true;
         Rectangle<int> want (0, 0, kf::largest (1, width), kf::largest (1, height));
@@ -357,7 +358,7 @@ public:
         o.writeInt (editor->getHeight());
     }
 
-    void scale (float s, OutputStream& o) override
+    void scale (float s, kf::OutputStream& o) override
     {
         applying = true;
         editor->setScaleFactor (s);
@@ -370,10 +371,11 @@ public:
     AudioProcessorEditor& shown() override { return *editor; }
 
     // What's on the screen in its window: the plug-in's view as shown, cut and shrunk.
-    void picture (OutputStream& o) override
+    void picture (kf::OutputStream& o) override
     {
         const auto img = pictures::grab (overlay);
-        if (img.isValid()) PNGImageFormat().writeImageToStream (img, o);
+        juce::MemoryOutputStream png;   // JUCE's PNG writer wants JUCE's stream
+        if (img.isValid() && PNGImageFormat().writeImageToStream (img, png)) o.write (png.getData(), png.getDataSize());
     }
 
 private:

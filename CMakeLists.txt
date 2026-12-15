@@ -176,6 +176,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/Json.cpp
     Source/Framework/Locks.cpp
     Source/Framework/Text.cpp
+    Source/Framework/Streams.cpp
     Source/Framework/System.cpp
     Source/Framework/Threads.cpp
     Source/Framework/Tree.cpp

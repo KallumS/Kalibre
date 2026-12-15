@@ -582,34 +582,34 @@ public:
     }
 
     //==========================================================================
-    struct Stream { MemoryBlock* block; size_t read = 0; };
+    struct Stream { std::vector<std::uint8_t>* block; size_t read = 0; };
 
     std::vector<std::uint8_t> getState() const override
     {
-        MemoryBlock out;
+        std::vector<std::uint8_t> out;
         if (! state || ! plugin) return {};
         Stream s { &out };
         clap_ostream_t os { &s, [] (const clap_ostream_t* st, const void* data, uint64_t size) -> int64_t
         {
-            static_cast<Stream*> (st->ctx)->block->append (data, (size_t) size);
+            auto* bytes = static_cast<const std::uint8_t*> (data);
+            static_cast<Stream*> (st->ctx)->block->insert (static_cast<Stream*> (st->ctx)->block->end(), bytes, bytes + size);
             return (int64_t) size;
         } };
         state->save (plugin, &os);
-        const auto* bytes = static_cast<const std::uint8_t*> (out.getData());
-        return { bytes, bytes + out.getSize() };
+        return out;
     }
 
     void setState (const std::uint8_t* data, std::size_t size) override
     {
         if (! state || ! plugin) return;
-        MemoryBlock block (data, size);
+        std::vector<std::uint8_t> block (data, data + size);
         Stream s { &block };
         clap_istream_t is { &s, [] (const clap_istream_t* st, void* buffer, uint64_t size) -> int64_t
         {
             auto* str = static_cast<Stream*> (st->ctx);
-            const auto left = str->block->getSize() - str->read;
+            const auto left = str->block->size() - str->read;
             const auto n = (size_t) kf::smallest<uint64_t> (size, left);
-            std::memcpy (buffer, static_cast<const char*> (str->block->getData()) + str->read, n);
+            if (n > 0) std::memcpy (buffer, str->block->data() + str->read, n);
             str->read += n;
             return (int64_t) n;
         } };

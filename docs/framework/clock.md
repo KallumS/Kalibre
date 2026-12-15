@@ -24,9 +24,15 @@ against JUCE's (14 December, on the Mac); used by Kalibre's code in place of JUC
   "2026-12-14 150507"), `toISO8601`, `getUTCOffsetString` (the activity
   log's heading).
 
+- `kf::Time (year, month, day, hours, minutes, seconds, ms, local)`: a
+  moment made from its date and time, as JUCE's: months from 0, days and
+  hours out of range carried over (the 32nd of January is the 1st of
+  February), in the computer's own time zone unless asked for UTC. Zips'
+  dates are read with it ([zip.md](zip.md)).
+
 Still JUCE's, until the parts they're handed to are Kalibre's own: the
-dates given to JUCE's zip writer (saving a project folder, DAWproject), to
-JUCE's plug-in list, and to a JSFX's JUCE mouse event.
+dates given to JUCE's plug-in list, and to a JSFX's JUCE mouse event (the
+zip writer's are Kalibre's own since 0199, layer 6's fourth piece).
 
 ## How to use it
 
@@ -68,6 +74,7 @@ None.
 | --- | --- | --- | --- |
 | Day, hour, minute, second, time zone, words, for 20,000 moments from 1900 to 2100 | the parity test | passes | passes |
 | The clocks: the same ticks per second, Kalibre's reading between two of JUCE's, 2,000 times | the same test | passes | passes |
+| A moment made from a date and time, out-of-range days and hours put right, local and UTC, 20,000 by chance | "stage 6 (0199, layer 6): kf::Time made from a date and time is JUCE's…" (`Tests/App/TestOwnStreams.cpp`) | passes | passes |
 
 ## Measures
 
@@ -79,3 +86,4 @@ None: the same system calls as JUCE's.
   code moved onto it: the CPU meter, MIDI and sync timing, the plug-in
   helpers, Lua tools, backups' and takes' names, the activity log, the
   benchmark (about 90 places).
+- 15 December 2026: a moment made from its date and time (`kf::Time (year, month, …)`), JUCE's to the millisecond, for zips' dates (0199, layer 6, its fourth piece).

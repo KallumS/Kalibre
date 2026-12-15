@@ -47,7 +47,8 @@ add_library(KalibreCodecs STATIC
     Source/Framework/codecs/KfVorbis.cpp
     Source/Framework/codecs/KfMp3.c
     Source/Framework/codecs/KfOpus.c
-    Source/Framework/codecs/KfOpusFile.c)
+    Source/Framework/codecs/KfOpusFile.c
+    Source/Framework/codecs/KfZlib.c)
 target_include_directories(KalibreCodecs PRIVATE Source/Framework/codecs ${juce_SOURCE_DIR}/modules ${minimp3_SOURCE_DIR})
 target_compile_features(KalibreCodecs PRIVATE cxx_std_20)
 set_target_properties(KalibreCodecs PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -61,6 +62,11 @@ set_source_files_properties(Source/Framework/AudioCodecs.cpp PROPERTIES
     INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${juce_SOURCE_DIR}/modules/juce_audio_formats/codecs")
 set_source_files_properties(Source/Framework/AudioMp3.cpp PROPERTIES
     INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${minimp3_SOURCE_DIR}")
+# Zip files and zlib (0199, layer 6, piece 4): on Kalibre's own copy of the zlib JUCE
+# carries (codecs/KfZlib.c, its names "z_..."), the same on all three systems.
+target_sources(KalibreFramework PRIVATE Source/Framework/Zip.cpp)
+set_source_files_properties(Source/Framework/Zip.cpp PROPERTIES
+    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/Source/Framework/codecs;${juce_SOURCE_DIR}/modules")
 target_compile_definitions(KalibreFramework PUBLIC KF_AUDIO_CODECS=1)
 target_link_libraries(KalibreFramework PUBLIC KalibreCodecs)
 
@@ -489,7 +495,7 @@ if(KALIBRE_BUILD_TESTS)
     Tests/App/TestFiles.cpp Tests/App/TestPlugins.cpp Tests/App/TestTrackKinds.cpp Tests/App/TestContainer.cpp Tests/App/TestTools.cpp Tests/App/TestFamilyDevices.cpp
     Tests/App/TestNeutral.cpp Tests/App/TestOrchestra.cpp Tests/App/TestPatches.cpp Tests/App/TestLibrary.cpp Tests/App/TestAgents.cpp Tests/App/TestRandom.cpp Tests/App/TestDrums.cpp Tests/App/TestDrumPads.cpp Tests/App/TestNetworkMidi.cpp
     Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp
-    Tests/App/TestApartPlugins.cpp Tests/App/TestOwnHosting.cpp Tests/App/TestOwnLadspa.cpp Tests/App/TestOwnLv2.cpp Tests/App/TestOwnDevices.cpp Tests/App/TestOwnDevicesLinux.cpp Tests/App/TestOwnDevicesWindows.cpp Tests/App/TestOwnMidi.cpp Tests/App/TestJuceGone.cpp Tests/App/TestText.cpp Tests/App/TestOwnFiles.cpp Tests/App/TestOwnThreads.cpp Tests/App/TestOwnXml.cpp Tests/App/TestOwnState.cpp
+    Tests/App/TestApartPlugins.cpp Tests/App/TestOwnHosting.cpp Tests/App/TestOwnLadspa.cpp Tests/App/TestOwnLv2.cpp Tests/App/TestOwnDevices.cpp Tests/App/TestOwnDevicesLinux.cpp Tests/App/TestOwnDevicesWindows.cpp Tests/App/TestOwnMidi.cpp Tests/App/TestJuceGone.cpp Tests/App/TestText.cpp Tests/App/TestOwnFiles.cpp Tests/App/TestOwnThreads.cpp Tests/App/TestOwnXml.cpp Tests/App/TestOwnState.cpp Tests/App/TestOwnStreams.cpp
     Tests/App/TestOwnAudioFiles.cpp Tests/App/TestOwnDraw.cpp Tests/App/TestOwnUi.cpp Tests/App/TestDrawnMenus.cpp Tests/App/TestOwnWindowLinux.cpp Tests/App/TestOwnWindowWin.cpp Tests/App/TestOwnFilePanels.cpp
     Tests/App/TestAra.cpp)
     # Instant Virtual Instrument's original beside Kalibre's own copy (0199, layer 4).
