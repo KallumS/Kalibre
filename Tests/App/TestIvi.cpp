@@ -546,6 +546,16 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
         loudestYet = std::max (loudestYet, d.loudest);
         return d.sizeA == d.sizeB && (exact ? d.worst == 0 : d.worst <= 1.0e-2 * std::max (loudestYet, 1.0e-9));
     };
+    // Clicks on the keyboard go into the next block spread by the millisecond each
+    // was made in (JUCE's MidiKeyboardState, and Kalibre's as it): both copies'
+    // clicked in the same one, just after the clock moves on, or a let-go that
+    // crosses into the next in one copy lands 256 samples later in it (CI's Linux;
+    // corrected 15 December, the test new).
+    const auto justAfterATick = []
+    {
+        const auto now = Time::getMillisecondCounter();
+        while (Time::getMillisecondCounter() == now) {}
+    };
     for (int round = 0; round < 160; ++round)
     {
         String what;
@@ -595,6 +605,7 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
             {
                 const int note = 36 + r.nextInt (60);
                 what << "key " << note << " clicked";
+                justAfterATick();
                 w.keyboardState.noteOn (1, note, 0.7f);
                 o.keyboardState.noteOn (1, note, 0.7f);
                 CHECK_EQ (o.keyboardState.isNoteOnForChannels (0xffff, note), w.keyboardState.isNoteOnForChannels (0xffff, note));
@@ -603,6 +614,7 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
             case 7:
             {
                 what << "keys let go";
+                justAfterATick();
                 w.keyboardState.allNotesOff (0);
                 o.keyboardState.allNotesOff (0);
                 break;

@@ -2492,7 +2492,14 @@ TEST ("stage 6 (0199, layer 6): Kalibre's own clock and dates give JUCE's: the s
 {
     // The dates: the same parts and words, in this computer's own time zone.
     std::mt19937_64 dice (199);
-    std::uniform_int_distribution<long long> when (-2'208'988'800'000LL, 4'102'444'800'000LL);   // 1900 to 2100
+    // 1900 to 2100; on Windows from 1970, as Windows' own local time (_localtime64_s,
+    // JUCE's and Kalibre's alike) takes nothing earlier and ends the program when
+    // given it (CI's Windows, Build 883; corrected 15 December, the test new).
+   #if JUCE_WINDOWS
+    std::uniform_int_distribution<long long> when (0LL, 4'102'444'800'000LL);
+   #else
+    std::uniform_int_distribution<long long> when (-2'208'988'800'000LL, 4'102'444'800'000LL);
+   #endif
     const char* formats[] = { "%Y-%m-%d %H%M%S", "%Y-%m-%d %H.%M.%S.", "%Y-%m-%d %H:%M:%S", "%a %d %b %Y %I%p %j %U %Z %z", "%%", "" };
     int differ = 0, moments = 0;
     for (int round = 0; round < 20'000; ++round)

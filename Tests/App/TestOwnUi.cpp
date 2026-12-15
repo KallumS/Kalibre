@@ -2757,6 +2757,10 @@ TEST ("ui (0197, layer 6): a drag in a window of Kalibre's own is told to the vi
             }
         }
         MessageManager::getInstance()->runDispatchLoopUntil (300);   // JUCE's drag is gone 200 ms after (its timer)
+        // Up to 5 s more for it: on CI's busy Mac (Build 883) its timer came later, and
+        // the next drag didn't start in JUCE's window while the last was still there.
+        for (int i = 0; i < 250 && window.isDragAndDropActive(); ++i)
+            MessageManager::getInstance()->runDispatchLoopUntil (20);
     };
     // A clip: over the lanes, into a lane (and the view in it), over the rack (not for clips), back, dropped in the lane.
     run ({ { 'm', { 20, 20 } }, { 'd', { 20, 20 } }, { 'g', { 22, 20 } }, { 'g', { 30, 22 } }, { 'g', { 150, 20 } },
