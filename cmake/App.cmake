@@ -387,7 +387,7 @@ target_sources(KalibreApp PRIVATE ${IVI_OWN_SOURCES} Source/Engine/InstantVirtua
 file(GLOB_RECURSE IVI_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/InstantVirtualInstrument/Source/*.cpp)
 
 if(APPLE)
-    target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiMac.mm Source/App/PluginClipMac.mm Source/Engine/PluginApartWindowMac.mm Source/Engine/AuHost.mm Source/App/FilePanelsMac.mm
+    target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiMac.mm Source/App/PluginClipMac.mm Source/Engine/PluginApartWindowMac.mm Source/Engine/AuHost.mm Source/Engine/Lv2UiMac.mm Source/App/FilePanelsMac.mm
                                       Source/App/PluginPicturesMac.mm Source/App/KontaktDropMac.mm Source/App/MenusMac.mm Source/App/OwnFilePanelsMac.mm)
     set_source_files_properties(Source/App/MenusMac.mm Source/App/OwnFilePanelsMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(KalibreApp PRIVATE "-framework CoreMIDI" sqlite3)   # the players' own lists (0183)
@@ -406,7 +406,8 @@ else()
     # pictures read from the screen through X11 (0138); LV2 and LADSPA plug-ins
     # besides VST3 and CLAP; JACK (and PipeWire's JACK) besides ALSA.
     target_sources(KalibreApp PRIVATE Source/Engine/NetworkMidiRtp.cpp Source/App/PluginClipLinux.cpp Source/App/FilePanelsOther.cpp
-                                      Source/App/PluginPicturesLinux.cpp Source/App/KontaktDropOther.cpp)
+                                      Source/App/PluginPicturesLinux.cpp Source/App/KontaktDropOther.cpp
+                                      Source/Engine/Lv2UiLinux.cpp)   # an LV2 plug-in's window's host window (0199 layer 4)
     find_package(X11 REQUIRED)
     target_link_libraries(KalibreApp PRIVATE X11::X11 X11::Xext)
     target_compile_definitions(KalibreApp PUBLIC JUCE_JACK=1)

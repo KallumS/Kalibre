@@ -26,8 +26,15 @@
     told to Kalibre on the message thread, not from the audio thread, and each
     plug-in's worker answers only it (JUCE's shared one could hand one
     plug-in's answers to another's audio thread).
-    No window yet (hasWindow false): what a window will need on the plug-in's
-    side (its messages to the plug-in) is here.
+    Its window too (Lv2View), as JUCE's LV2 hosting shows it, choice for
+    choice: the one of the system's own kind chosen as JUCE's chooses it (a
+    Cocoa view on the Mac, an X11 window on Linux), its library opened with
+    the plug-in, made with what JUCE's gives it, in a view of Kalibre's own;
+    its size, resizing either side, its scale, its knobs both ways (and their
+    gestures), what the plug-in sends it, made again with the plug-in at
+    prepareToPlay. Where JUCE's asked for memory or waited on the audio
+    thread for what the plug-in sends its window, this doesn't
+    (ProcessorToUi). JUCE's quirks kept are said where they are.
     Built on the Mac and Linux; Kalibre lists LV2 plug-ins on Linux only.
     No JUCE but the holder (OwnProcessor) and its lock.
 */
@@ -39,6 +46,9 @@
 #include "Threads.h"
 #include "Messages.h"
 #include "System.h"
+#include "Files.h"
+#include "Weak.h"
+#include "Lv2Ui.h"
 
 #ifdef Bool
  #undef Bool   // X11's
@@ -68,9 +78,12 @@ extern "C"
 #include "lv2/atom/util.h"
 #include "lv2/buf-size/buf-size.h"
 #include "lv2/core/lv2.h"
+#include "lv2/data-access/data-access.h"
+#include "lv2/instance-access/instance-access.h"
 #include "lv2/log/log.h"
 #include "lv2/midi/midi.h"
 #include "lv2/options/options.h"
+#include "lv2/parameters/parameters.h"
 #include "lv2/patch/patch.h"
 #include "lv2/port-groups/port-groups.h"
 #include "lv2/presets/presets.h"
@@ -91,10 +104,13 @@ extern "C"
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cctype>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <deque>
+#include <dlfcn.h>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -626,8 +642,8 @@ private:
 };
 
 //==============================================================================
-// What a window (when there's one) sends the plug-in for its next block: a port, its kind,
-// its bytes. The block only tries for it, as JUCE's (never waits).
+// What its window sends the plug-in for its next block: a port, its kind, its bytes. The
+// block only tries for it, as JUCE's (never waits).
 struct MessageHeader
 {
     uint32_t portIndex;
@@ -673,6 +689,133 @@ private:
     };
     kf::SpinLock lock;
     std::vector<char> data;
+};
+
+// What the plug-in sends its window, given it on the message thread 60 times a second
+// (JUCE's ProcessorToUi): its parameters' values and its output control ports' (from the
+// message thread), and what it writes in its output atom ports (from the audio thread). Each
+// message for one window (its number: JUCE's listener's pointer), given only to that one, in
+// the order they were sent.
+// Better than JUCE's, where the plug-in hears nothing different: the audio thread never
+// waits or asks for memory. JUCE's put the audio thread's messages in a growing list under a
+// spin lock (memory asked for, a wait on the message thread's turn); here they go in room
+// made when the plug-in's first window opens (the message thread), handed over without a
+// lock, and a message that doesn't fit is dropped (JUCE's dropped none, nor waited for room).
+// None is kept for no window (JUCE's kept them and dropped them when read). One for each
+// plug-in, not shared by all (JUCE's: one plug-in's window busy kept every window waiting).
+class ProcessorToUi
+{
+public:
+    static constexpr int capacity = 1 << 17;   // the audio thread's room: 128 KiB
+
+    // Room for the audio thread's messages, made once (the message thread).
+    void prepare()
+    {
+        if (ready.load (std::memory_order_acquire)) return;
+        storage.assign ((std::size_t) capacity, 0);
+        ready.store (true, std::memory_order_release);
+    }
+
+    // From the message thread.
+    void push (uint32_t listener, MessageHeader header, uint32_t size, const void* buffer)
+    {
+        const Entry e { order.fetch_add (1, std::memory_order_relaxed), listener, header, size };
+        const auto* h = reinterpret_cast<const char*> (&e);
+        const auto* b = static_cast<const char*> (buffer);
+        fromMessageThread.insert (fromMessageThread.end(), h, h + sizeof e);
+        fromMessageThread.insert (fromMessageThread.end(), b, b + size);
+    }
+
+    // From the audio thread: never waits, never asks for memory.
+    void pushFromAudioThread (uint32_t listener, MessageHeader header, uint32_t size, const void* buffer) noexcept
+    {
+        if (! ready.load (std::memory_order_acquire)) return;
+        const auto total = (int) (sizeof (Entry) + size);
+        if (size > (uint32_t) capacity || fifo.getFreeSpace() < total) return;
+        const Entry e { order.fetch_add (1, std::memory_order_relaxed), listener, header, size };
+        int start1 = 0, size1 = 0, start2 = 0, size2 = 0;
+        fifo.prepareToWrite (total, start1, size1, start2, size2);
+        if (size1 + size2 < total) return;
+        int written = 0;
+        const auto copy = [&] (const char* from, int n)
+        {
+            for (int done = 0; done < n;)
+            {
+                const bool first = written < size1;
+                const int at = first ? start1 + written : start2 + (written - size1);
+                const int room = first ? size1 - written : size2 - (written - size1);
+                const int chunk = std::min (room, n - done);
+                std::memcpy (storage.data() + at, from + done, (std::size_t) chunk);
+                done += chunk;
+                written += chunk;
+            }
+        };
+        copy (reinterpret_cast<const char*> (&e), (int) sizeof e);
+        copy (static_cast<const char*> (buffer), (int) size);
+        fifo.finishedWrite (total);
+    }
+
+    // Every message sent, in the order sent, then forgotten (the message thread): fn (listener, header, size, data).
+    template <typename Fn>
+    void readAllAndClear (Fn&& fn)
+    {
+        fromAudioThread.clear();
+        if (ready.load (std::memory_order_acquire))
+        {
+            for (int left = fifo.getNumReady(); left >= (int) sizeof (Entry);)
+            {
+                Entry e;
+                read (&e, (int) sizeof e);
+                const auto at = fromAudioThread.size();
+                fromAudioThread.resize (at + sizeof e + e.size);
+                std::memcpy (fromAudioThread.data() + at, &e, sizeof e);
+                read (fromAudioThread.data() + at + sizeof e, (int) e.size);
+                left -= (int) (sizeof e + e.size);
+            }
+        }
+        std::vector<char> fromHere;
+        fromHere.swap (fromMessageThread);   // what's sent while they're given waits for the next time
+        const char* a = fromAudioThread.data();
+        const char* aEnd = a + fromAudioThread.size();
+        const char* m = fromHere.data();
+        const char* mEnd = m + fromHere.size();
+        while (a < aEnd || m < mEnd)
+        {
+            Entry ea {}, em {};
+            if (a < aEnd) std::memcpy (&ea, a, sizeof ea);
+            if (m < mEnd) std::memcpy (&em, m, sizeof em);
+            const bool fromAudio = a < aEnd && (m >= mEnd || ea.order < em.order);
+            const char*& p = fromAudio ? a : m;
+            const Entry& e = fromAudio ? ea : em;
+            fn (e.listener, e.header, e.size, p + sizeof e);
+            p += sizeof e + e.size;
+        }
+    }
+
+private:
+    struct Entry
+    {
+        uint64_t order;
+        uint32_t listener;
+        MessageHeader header;
+        uint32_t size;
+    };
+
+    void read (void* to, int n)
+    {
+        int start1 = 0, size1 = 0, start2 = 0, size2 = 0;
+        fifo.prepareToRead (n, start1, size1, start2, size2);
+        auto* out = static_cast<char*> (to);
+        if (size1 > 0) std::memcpy (out, storage.data() + start1, (std::size_t) size1);
+        if (size2 > 0) std::memcpy (out + size1, storage.data() + start2, (std::size_t) size2);
+        fifo.finishedRead (size1 + size2);
+    }
+
+    std::atomic<uint64_t> order { 0 };
+    std::atomic<bool> ready { false };
+    std::vector<char> storage;
+    kf::AbstractFifo fifo { capacity };
+    std::vector<char> fromMessageThread, fromAudioThread;
 };
 
 //==============================================================================
@@ -1112,6 +1255,11 @@ public:
     {
         needsProcessorUpdate.ifSet ([&] (std::size_t i) { callback (i, values[i].load (std::memory_order_relaxed)); });
     }
+    template <typename Callback>
+    void ifUiValuesChanged (Callback&& callback)
+    {
+        needsUiUpdate.ifSet ([&] (std::size_t i) { callback (i, values[i].load (std::memory_order_relaxed)); });
+    }
     void clearUiFlags() { needsUiUpdate.clear(); }
 
 private:
@@ -1243,6 +1391,24 @@ struct ParameterWriter
         if (port != nullptr) { port->currentValue = value; return; }
         if (forge == nullptr) return;
         lv2_atom_forge_frame_time (forge, 0);
+        writeSetToForge (urids, forge, value);
+    }
+    // Its value as its window is told it: a port's float, or a property's patch:Set (with no
+    // time) for the control atom port; the header, and how many bytes (JUCE's writeToUi).
+    std::pair<MessageHeader, uint32_t> writeToUi (const ParameterWriterUrids& urids, LV2_Atom_Forge& forge, float value) const
+    {
+        if (port != nullptr)
+        {
+            lv2_atom_forge_raw (&forge, &value, sizeof (value));
+            return { { port->header.index, 0 }, (uint32_t) sizeof (value) };
+        }
+        writeSetToForge (urids, &forge, value);
+        const auto* atom = reinterpret_cast<const LV2_Atom*> (forge.buf);
+        const auto written = forge.buf != nullptr && forge.size >= sizeof (LV2_Atom) ? (uint32_t) (atom->size + sizeof (LV2_Atom)) : 0u;
+        return { { controlPortIndex, urids.mLV2_ATOM__eventTransfer }, written };
+    }
+    void writeSetToForge (const ParameterWriterUrids& urids, LV2_Atom_Forge* forge, float value) const
+    {
         ObjectFrame object { forge, 0, urids.mLV2_PATCH__Set };
         lv2_atom_forge_key (forge, urids.mLV2_PATCH__property);
         lv2_atom_forge_urid (forge, urid);
@@ -1344,7 +1510,7 @@ private:
     std::map<std::string, std::unique_ptr<kf::plugins::ParameterGroup>> owning;
 };
 
-// Its control ports by their port numbers (JUCE's ControlPortAccelerationStructure).
+// Its control ports by their port numbers, and its output ones (JUCE's ControlPortAccelerationStructure).
 class ControlPortIndex
 {
 public:
@@ -1354,12 +1520,23 @@ public:
         {
             indexed.resize (std::max ((std::size_t) port.header.index + 1, indexed.size()), nullptr);
             indexed[port.header.index] = &port;
+            if (port.header.direction == Direction::output) outputPorts.push_back (&port);
         }
     }
     ControlPort* byIndex (uint32_t index) const { return index < indexed.size() ? indexed[index] : nullptr; }
 
+    // Each output control port's value, for a window (none open: nothing). As JUCE's: every
+    // one, each time, changed or not.
+    void writeOutputPorts (uint32_t target, ProcessorToUi& uiMessages) const
+    {
+        if (target == 0) return;
+        for (const auto* port : outputPorts)
+            uiMessages.push (target, { port->header.index, 0 }, (uint32_t) sizeof (float), &port->currentValue);
+    }
+
 private:
     std::vector<ControlPort*> indexed;
+    std::vector<const ControlPort*> outputPorts;
 };
 
 // Its parameters made, given to the plug-in in their groups, and their values kept (JUCE's ParameterValueCache).
@@ -1422,8 +1599,32 @@ public:
     // What the audio thread changed, told (the message thread).
     void tellChanged() const { for (auto* p : all) p->tellIfChanged(); }
 
+    // The values changed since a window was last told, told it (none open: nothing, and
+    // they're kept for when one is, as JUCE's).
+    void postChangedParametersToUi (uint32_t target, const ParameterWriterUrids& helperUrids, ProcessorToUi& uiMessages)
+    {
+        if (target == 0) return;
+        cache.ifUiValuesChanged ([&] (std::size_t index, float value) { writeParameterToUi (target, writers[index], value, helperUrids, uiMessages); });
+    }
+    // Every value, told a window.
+    void postAllParametersToUi (uint32_t target, const ParameterWriterUrids& helperUrids, ProcessorToUi& uiMessages)
+    {
+        if (target == 0) return;
+        for (std::size_t i = 0; i < writers.size(); ++i) writeParameterToUi (target, writers[i], cache.get (i), helperUrids, uiMessages);
+        cache.clearUiFlags();
+    }
+
 private:
-    AtomForge uiForge;   // a window's (later); made now, as JUCE's, so the plug-in's URIs are numbered as there
+    void writeParameterToUi (uint32_t target, const ParameterWriter& writer, float value, const ParameterWriterUrids& helperUrids,
+                             ProcessorToUi& uiMessages)
+    {
+        uiForge.setBuffer (forgeStorage.data(), forgeStorage.size());
+        const auto [header, size] = writer.writeToUi (helperUrids, *uiForge.get(), value);
+        uiMessages.push (target, header, size, forgeStorage.data());
+    }
+
+    AlignedStorage forgeStorage { 256 };   // as JUCE's: room for one message, 8 bytes aligned
+    AtomForge uiForge;   // made with the cache, as JUCE's, so the plug-in's URIs are numbered as there
     ParameterValuesAndFlags cache;
     std::vector<ParameterWriter> writers;
     std::vector<Lv2Parameter*> all;
@@ -1672,15 +1873,490 @@ std::vector<std::string> presetUrisFor (const LilvPlugin* plugin)
 }
 
 //==============================================================================
+// Its window (JUCE's LV2 hosting's UI parts, juce_LV2PluginFormat.cpp and its headless
+// half): the one it offers that this system can show, its library opened with the plug-in,
+// made in a view of Kalibre's own (kf::plugins::PluginView), as JUCE's made it in its
+// editor, choice for choice.
+
+// A window's library, open while anything holds it (JUCE's UiDescriptorLibrary, a
+// DynamicLibrary: RTLD_LOCAL | RTLD_NOW, an empty path the program itself).
+struct UiLibrary
+{
+    explicit UiLibrary (const std::string& path) : handle (dlopen (path.empty() ? nullptr : path.c_str(), RTLD_LOCAL | RTLD_NOW)) {}
+    ~UiLibrary() { if (handle != nullptr) dlclose (handle); }
+    void* handle = nullptr;
+    UiLibrary (const UiLibrary&) = delete;
+    UiLibrary& operator= (const UiLibrary&) = delete;
+};
+
+// The window's descriptor, from its library (JUCE's UiDescriptor): lv2ui_descriptor asked
+// for each in turn, from 0, until one has its URI.
+class UiDescriptor
+{
+public:
+    UiDescriptor() = default;
+    UiDescriptor (const std::string& libraryPath, const std::string& uiUri) : library (std::make_shared<UiLibrary> (libraryPath))
+    {
+        using GetDescriptor = const LV2UI_Descriptor* (*) (uint32_t);
+        const auto get = library->handle != nullptr ? reinterpret_cast<GetDescriptor> (dlsym (library->handle, "lv2ui_descriptor")) : nullptr;
+        if (get == nullptr) return;
+        for (uint32_t i = 0;; ++i)
+        {
+            const auto* d = get (i);
+            if (d == nullptr) return;
+            if (std::strcmp (uiUri.c_str(), d->URI) == 0) { descriptor = d; return; }
+        }
+    }
+
+    const LV2UI_Descriptor* get() const noexcept { return descriptor; }
+
+    void portEvent (LV2UI_Handle ui, uint32_t portIndex, uint32_t bufferSize, uint32_t format, const void* buffer) const
+    {
+        if (descriptor != nullptr && descriptor->port_event != nullptr) descriptor->port_event (ui, portIndex, bufferSize, format, buffer);
+    }
+
+    // As JUCE's: what its description says it has (the world asked), not what it gives.
+    bool hasExtensionData (const char* uid) const
+    {
+        if (descriptor == nullptr) return false;
+        return lilv_world_ask (world::get(), uri (descriptor->URI).get(), uri (LV2_CORE__extensionData).get(), uri (uid).get());
+    }
+    // A copy of what it gives, if its description says it has it. (JUCE's copied from
+    // whatever it gave, null too: none, here.)
+    template <typename Extension>
+    std::optional<Extension> getExtensionData (const char* uid) const
+    {
+        if (! hasExtensionData (uid)) return {};
+        if (descriptor->extension_data != nullptr)
+            if (const auto* e = descriptor->extension_data (uid))
+            {
+                Extension copy;
+                std::memcpy (&copy, e, sizeof copy);
+                return copy;
+            }
+        return {};
+    }
+
+private:
+    std::shared_ptr<UiLibrary> library;
+    const LV2UI_Descriptor* descriptor = nullptr;
+};
+
+// What a window is offered (JUCE's UiFeatureUris), in JUCE's order.
+std::vector<LV2_Feature> makeUiFeatures (LV2UI_Resize* resize, LV2UI_Widget parent, LV2_Handle handle, LV2_Extension_Data_Feature* data,
+                                         LV2_URID_Map* map, LV2_URID_Unmap* unmap, LV2UI_Port_Map* portMap, LV2UI_Touch* touch,
+                                         LV2_Options_Option* options, LV2_Log_Log* log)
+{
+    return { LV2_Feature { LV2_UI__resize, resize },
+             LV2_Feature { LV2_UI__parent, parent },
+             LV2_Feature { LV2_UI__idleInterface, nullptr },
+             LV2_Feature { LV2_INSTANCE_ACCESS_URI, handle },
+             LV2_Feature { LV2_DATA_ACCESS_URI, data },
+             LV2_Feature { LV2_URID__map, map },
+             LV2_Feature { LV2_URID__unmap, unmap },
+             LV2_Feature { LV2_UI__portMap, portMap },
+             LV2_Feature { LV2_UI__touch, touch },
+             LV2_Feature { LV2_OPTIONS__options, options },
+             LV2_Feature { LV2_LOG__log, log } };
+}
+std::vector<std::string> uiFeatureUris()
+{
+    std::vector<std::string> out;
+    for (const auto& f : makeUiFeatures ({}, {}, {}, {}, {}, {}, {}, {}, {}, {})) out.push_back (f.URI);
+    return out;
+}
+
+// The window it offers that Kalibre can show (JUCE's findEmbeddableUi, then what its
+// createPluginInstance does with it): every window the plug-in names, the system's own kind
+// best (a Cocoa view on the Mac, an X11 window on Linux; lilv says which kind each is),
+// sorted by that (std::sort, as JUCE's: of two as good, the one it leaves last), the last
+// taken if it's of that kind; its description read into the world; none if it needs a
+// feature a window isn't offered. Its library opened now (as JUCE's: with the plug-in, so
+// even if its window is never opened).
+struct UiChoice
+{
+    UiDescriptor descriptor;
+    std::string bundleUri;
+};
+
+UiChoice chooseUi (const LilvPlugin* plugin)
+{
+   #if defined (__APPLE__)
+    const char* nativeKind = LV2_UI__CocoaUI;
+   #elif defined (__linux__)
+    const char* nativeKind = LV2_UI__X11UI;
+   #else
+    const char* nativeKind = nullptr;
+   #endif
+    if (nativeKind == nullptr) return {};
+    struct FreeUis { void operator() (LilvUIs* u) const noexcept { lilv_uis_free (u); } };
+    const std::unique_ptr<LilvUIs, FreeUis> uis (lilv_plugin_get_uis (plugin));
+    if (uis == nullptr) return {};
+    std::vector<const LilvUI*> all;
+    LILV_FOREACH (uis, i, uis.get()) all.push_back (lilv_uis_get (uis.get(), i));
+    if (all.empty()) return {};
+
+    struct UiWithSuitability
+    {
+        const LilvUI* ui;
+        unsigned suitability;
+        bool operator< (const UiWithSuitability& other) const noexcept { return suitability < other.suitability; }
+        static unsigned uiIsSupported (const char* hostUri, const char* pluginUri) { return std::strcmp (hostUri, pluginUri) == 0 ? 1 : 0; }
+    };
+    const auto native = uri (nativeKind);
+    std::vector<UiWithSuitability> withSuitability;
+    for (const auto* ui : all)
+    {
+        const LilvNode* type = nullptr;
+        withSuitability.push_back ({ ui, lilv_ui_is_supported (ui, UiWithSuitability::uiIsSupported, native.get(), &type) });
+    }
+    std::sort (withSuitability.begin(), withSuitability.end());
+    if (withSuitability.back().suitability == 0) return {};
+    const auto* best = withSuitability.back().ui;
+
+    const auto* uiUri = lilv_ui_get_uri (best);
+    lilv_world_load_resource (world::get(), uiUri);
+    const auto available = uiFeatureUris();
+    const Nodes required (lilv_world_find_nodes (world::get(), uiUri, uri (LV2_CORE__requiredFeature).get(), nullptr));
+    bool missing = false;
+    forEach (required.get(), [&] (const LilvNode* n)
+    {
+        if (std::find (available.begin(), available.end(), uriOf (n)) == available.end()) missing = true;
+    });
+    if (missing) return {};
+
+    UiChoice choice;
+    choice.bundleUri = uriOf (lilv_ui_get_bundle_uri (best));
+    std::string libraryPath;
+    if (const char* binary = lilv_node_as_uri (lilv_ui_get_binary_uri (best)))
+        if (char* path = lilv_file_uri_parse (binary, nullptr))
+        {
+            libraryPath = path;
+            lilv_free (path);
+        }
+    choice.descriptor = UiDescriptor (libraryPath, uriOf (uiUri));
+    return choice;
+}
+
+// The plug-in's URI as JUCE's window was given it: read as a URL and written again
+// (juce::URL, toString (true)): an anchor after '#' and parameters after '?' unescaped,
+// then escaped again in JUCE's way. A URI with neither (most) is given as it is.
+std::string unescapedAsJuce (std::string s)
+{
+    std::replace (s.begin(), s.end(), '+', ' ');
+    if (s.find ('%') == std::string::npos) return s;
+    const auto hex = [] (int c) -> int
+    {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return -1;
+    };
+    std::string out;
+    for (std::size_t i = 0; i < s.size(); ++i)
+    {
+        const int a = i + 1 < s.size() ? hex ((unsigned char) s[i + 1]) : -1;
+        const int b = i + 2 < s.size() ? hex ((unsigned char) s[i + 2]) : -1;
+        if (s[i] == '%' && a >= 0 && b >= 0) { out += (char) ((a << 4) + b); i += 2; }
+        else out += s[i];
+    }
+    return out;
+}
+std::string escapedAsJuce (const std::string& s)   // a parameter's, round brackets kept (JUCE's addEscapeChars (s, true))
+{
+    static const char* digits = "0123456789ABCDEF";
+    std::string out;
+    for (const char c : s)
+    {
+        const auto u = (unsigned char) c;
+        const bool legal = (u < 128 && std::isalnum (u)) || std::strchr ("_-.~()", c) != nullptr;
+        if (legal && c != 0) out += c;
+        else { out += '%'; out += digits[u >> 4]; out += digits[u & 15]; }
+    }
+    return out;
+}
+std::string pluginUriAsJuce (std::string u)
+{
+    std::string anchor;
+    if (const auto i = u.find ('#'); i != std::string::npos)
+    {
+        anchor = unescapedAsJuce (u.substr (i + 1));
+        u = u.substr (0, i);
+    }
+    std::vector<std::pair<std::string, std::string>> parameters;
+    if (auto i = u.find ('?'); i != std::string::npos)
+    {
+        const auto find = [&] (std::size_t from, char c) -> long
+        {
+            const auto at = u.find (c, from);
+            return at == std::string::npos ? -1 : (long) at;
+        };
+        long at = (long) i;
+        do
+        {
+            const auto nextAmp = find ((std::size_t) at + 1, '&');
+            const auto equalsPos = find ((std::size_t) at + 1, '=');
+            const auto part = [&] (long from, long to) { return u.substr ((std::size_t) from, to < 0 ? std::string::npos : (std::size_t) (to - from)); };
+            if (nextAmp < 0)
+                parameters.push_back ({ unescapedAsJuce (equalsPos < 0 ? part (at + 1, -1) : part (at + 1, equalsPos)),
+                                        equalsPos < 0 ? std::string() : unescapedAsJuce (part (equalsPos + 1, -1)) });
+            else if (nextAmp > 0 && equalsPos < nextAmp)   // as JUCE's: one with no '=' before one with is dropped
+                parameters.push_back ({ unescapedAsJuce (equalsPos < 0 ? part (at + 1, nextAmp) : part (at + 1, equalsPos)),
+                                        equalsPos < 0 ? std::string() : unescapedAsJuce (part (equalsPos + 1, nextAmp)) });
+            at = nextAmp;
+        }
+        while (at >= 0);
+        u = u.substr (0, i);
+    }
+    if (! parameters.empty())
+    {
+        u += '?';
+        for (std::size_t p = 0; p < parameters.size(); ++p)
+        {
+            if (p > 0) u += '&';
+            u += escapedAsJuce (parameters[p].first);
+            if (! parameters[p].second.empty()) u += '=' + escapedAsJuce (parameters[p].second);
+        }
+    }
+    if (! anchor.empty()) u += '#' + escapedAsJuce (anchor);
+    return u;
+}
+
+// What a window says to its host (JUCE's PhysicalResizeListener, LogicalResizeListener and TouchListener).
+struct PhysicalResizeListener
+{
+    virtual ~PhysicalResizeListener() = default;
+    virtual void viewRequestedResizeInPhysicalPixels (int width, int height) = 0;
+};
+struct LogicalResizeListener
+{
+    virtual ~LogicalResizeListener() = default;
+    virtual void viewRequestedResizeInLogicalPixels (int width, int height) = 0;
+};
+struct TouchListener
+{
+    virtual ~TouchListener() = default;
+    virtual void controlGrabbed (uint32_t port, bool grabbed) = 0;
+};
+
+// What a window is given (JUCE's UiFeaturesData): resizing itself, the window it's in, the
+// plug-in itself and its extension data, the URI map, each port's number by its symbol,
+// knobs touched, its scale and the rate, the log.
+class UiFeaturesData
+{
+public:
+    UiFeaturesData (PhysicalResizeListener& rl, TouchListener& tl, LV2_Handle instanceIn, LV2UI_Widget parentIn,
+                    const void* (*getExtensionData) (const char*), const Ports& ports, SymbolMap& symapIn,
+                    float initialScaleFactor, float sampleRate)
+        : scaleFactor (initialScaleFactor), rate (sampleRate), resizeListener (rl), touchListener (tl), instance (instanceIn),
+          parent (parentIn), symap (symapIn), dataAccess { getExtensionData }, portIndices (makePortIndices (ports))
+    {
+    }
+
+    const LV2_Feature* const* getFeatureArray() const noexcept { return features.pointers.data(); }
+    int lastRequestedWidth() const { return requestedWidth; }
+    int lastRequestedHeight() const { return requestedHeight; }
+
+private:
+    static int resizeCallback (LV2UI_Feature_Handle handle, int width, int height)
+    {
+        auto& self = *static_cast<UiFeaturesData*> (handle);
+        self.requestedWidth = width;
+        self.requestedHeight = height;
+        self.resizeListener.viewRequestedResizeInPhysicalPixels (width, height);
+        return 0;
+    }
+    static uint32_t portIndexCallback (LV2UI_Feature_Handle handle, const char* symbol)
+    {
+        const auto& map = static_cast<const UiFeaturesData*> (handle)->portIndices;
+        const auto it = map.find (symbol != nullptr ? symbol : "");
+        return it != map.cend() ? it->second : LV2UI_INVALID_PORT_INDEX;
+    }
+    static void touchCallback (LV2UI_Feature_Handle handle, uint32_t index, bool grabbed)
+    {
+        static_cast<const UiFeaturesData*> (handle)->touchListener.controlGrabbed (index, grabbed);
+    }
+    // Each port by its symbol: control, CV, audio, then atom ports (the first of a symbol kept).
+    static std::map<std::string, uint32_t> makePortIndices (const Ports& ports)
+    {
+        std::map<std::string, uint32_t> result;
+        for (const auto& p : ports.controlPorts) result.emplace (p.header.symbol, p.header.index);
+        for (const auto& p : ports.cvPorts) result.emplace (p.header.symbol, p.header.index);
+        for (const auto& p : ports.audioPorts) result.emplace (p.header.symbol, p.header.index);
+        for (const auto& p : ports.atomPorts) result.emplace (p.header.symbol, p.header.index);
+        return result;
+    }
+
+    const float scaleFactor, rate;
+    PhysicalResizeListener& resizeListener;
+    TouchListener& touchListener;
+    LV2_Handle instance {};
+    LV2UI_Widget parent {};
+    SymbolMap& symap;
+    const UsefulUrids urids { symap };   // as JUCE's: its own, so nothing new is numbered before the options
+    Log log;
+    int requestedWidth = 0, requestedHeight = 0;
+    std::vector<LV2_Options_Option> options { { LV2_OPTIONS_INSTANCE, 0, symap.map (LV2_UI__scaleFactor), sizeof (float), symap.map (LV2_ATOM__Float), &scaleFactor },
+                                              { LV2_OPTIONS_INSTANCE, 0, symap.map (LV2_PARAMETERS__sampleRate), sizeof (float), symap.map (LV2_ATOM__Float), &rate },
+                                              { LV2_OPTIONS_INSTANCE, 0, 0, 0, 0, nullptr } };   // the last nulled out
+    LV2UI_Resize resize { this, resizeCallback };
+    LV2_URID_Map map = symap.mapFeature();
+    LV2_URID_Unmap unmap = symap.unmapFeature();
+    LV2UI_Port_Map portMap { this, portIndexCallback };
+    LV2UI_Touch touch { this, touchCallback };
+    LV2_Extension_Data_Feature dataAccess;
+    std::map<std::string, uint32_t> portIndices;
+    Features features { makeUiFeatures (&resize, parent, instance, &dataAccess, &map, &unmap, &portMap, &touch, options.data(), log.feature()) };
+
+    UiFeaturesData (const UiFeaturesData&) = delete;
+    UiFeaturesData& operator= (const UiFeaturesData&) = delete;
+};
+
+// The window made (JUCE's UiInstance): instantiated with the plug-in's URI and its bundle's
+// folder, what it writes to the plug-in's ports passed on (a float, or an atom, in any of the
+// four ways JUCE's took), its idle interface, its size as its view says it, and (on the Mac)
+// its view watched, so its own resizing is followed. Cleaned up when it goes.
+class UiInstance
+{
+public:
+    UiInstance (const UiDescriptor& descriptorIn, const std::string& pluginUri, const std::string& bundlePath,
+                const LV2_Feature* const* features, UiMessages& messagesIn, SymbolMap& map, PhysicalResizeListener& rl)
+        : descriptor (descriptorIn), resizeListener (rl), uiToProcessor (messagesIn),
+          mLV2_UI__floatProtocol (map.map (LV2_UI__floatProtocol)),
+          mLV2_ATOM__atomTransfer (map.map (LV2_ATOM__atomTransfer)),
+          mLV2_ATOM__eventTransfer (map.map (LV2_ATOM__eventTransfer)),
+          handle (descriptor.get() != nullptr && descriptor.get()->instantiate != nullptr ? descriptor.get()->instantiate (descriptor.get(), pluginUri.c_str(), bundlePath.c_str(),
+                                                                                writeFunction, this, &widget, features)
+                                              : nullptr),
+          idleCallback (descriptor.getExtensionData<LV2UI_Idle_Interface> (LV2_UI__idleInterface))
+    {
+        watch();
+    }
+
+    ~UiInstance()
+    {
+       #if defined (__APPLE__)
+        frameWatcher.reset();   // as JUCE's: the watch goes before the window
+       #endif
+        if (handle != nullptr && descriptor.get()->cleanup != nullptr) descriptor.get()->cleanup (handle);
+    }
+
+    LV2UI_Handle getHandle() const noexcept { return handle; }
+    LV2UI_Widget getWidget() const noexcept { return widget; }
+
+    // A message from the plug-in. (JUCE's gave it a window that couldn't be made too: not here.)
+    void pushMessage (MessageHeader header, uint32_t size, const void* buffer)
+    {
+        if (handle != nullptr) descriptor.portEvent (handle, header.portIndex, size, header.protocol, buffer);
+    }
+
+    int idle()
+    {
+        if (handle != nullptr && idleCallback.has_value() && idleCallback->idle != nullptr) return idleCallback->idle (handle);
+        return 0;
+    }
+
+    template <typename Extension>
+    std::optional<Extension> getExtensionData (const char* uid) const { return descriptor.getExtensionData<Extension> (uid); }
+
+    // Its size as its view says it, in the system's pixels (the Mac's points).
+    void getDetectedViewBounds (int& width, int& height) const
+    {
+        width = height = 0;
+        if (widget == nullptr) return;
+       #if defined (__APPLE__)
+        native::frameSize (widget, width, height);
+       #elif defined (__linux__)
+        native::windowSize ((unsigned long) (uintptr_t) widget, width, height);
+       #endif
+    }
+
+private:
+    // Watched from now (the Mac; JUCE's watch was made with it, after it was instantiated).
+    void watch()
+    {
+       #if defined (__APPLE__)
+        frameWatcher = std::make_unique<native::FrameWatcher> (widget, [this]
+        {
+            int w = 0, h = 0;
+            getDetectedViewBounds (w, h);
+            resizeListener.viewRequestedResizeInPhysicalPixels (w, h);
+        });
+       #endif
+    }
+
+    void write (uint32_t portIndex, uint32_t bufferSize, uint32_t protocol, const void* buffer)
+    {
+        const LV2_URID protocols[] { 0, mLV2_UI__floatProtocol, mLV2_ATOM__atomTransfer, mLV2_ATOM__eventTransfer };
+        if (std::find (std::begin (protocols), std::end (protocols), protocol) != std::end (protocols))
+            uiToProcessor.pushMessage ({ portIndex, protocol }, bufferSize, buffer);
+    }
+    static void writeFunction (LV2UI_Controller controller, uint32_t portIndex, uint32_t bufferSize, uint32_t portProtocol, const void* buffer)
+    {
+        if (controller != nullptr) static_cast<UiInstance*> (controller)->write (portIndex, bufferSize, portProtocol, buffer);
+    }
+
+    const UiDescriptor& descriptor;
+    PhysicalResizeListener& resizeListener;
+    UiMessages& uiToProcessor;
+    LV2UI_Widget widget = nullptr;
+    const LV2_URID mLV2_UI__floatProtocol, mLV2_ATOM__atomTransfer, mLV2_ATOM__eventTransfer;
+    LV2UI_Handle handle = nullptr;
+    std::optional<LV2UI_Idle_Interface> idleCallback;
+   #if defined (__APPLE__)
+    std::unique_ptr<native::FrameWatcher> frameWatcher;
+   #endif
+
+    UiInstance (const UiInstance&) = delete;
+    UiInstance& operator= (const UiInstance&) = delete;
+};
+
+// What it's given, then the window (JUCE's UiInstanceWithSupports).
+struct UiInstanceWithSupports
+{
+    UiInstanceWithSupports (PhysicalResizeListener& resizeListener, TouchListener& touchListener, const UiDescriptor& descriptor,
+                            const std::string& pluginUri, const std::string& bundlePath, LV2UI_Widget parent,
+                            InstanceWithSupports& engineInstance, float initialScaleFactor, float sampleRate)
+        : features (resizeListener, touchListener, lilv_instance_get_handle (engineInstance.instance), parent,
+                    lilv_instance_get_descriptor (engineInstance.instance)->extension_data, engineInstance.ports, *engineInstance.symap,
+                    initialScaleFactor, sampleRate),
+          instance (descriptor, pluginUri, bundlePath, features.getFeatureArray(), engineInstance.uiToProcessor, *engineInstance.symap, resizeListener)
+    {
+    }
+
+    UiFeaturesData features;
+    UiInstance instance;
+};
+
+// A function on the message thread, now and then or once soon (JUCE's TimedCallback and AsyncFn).
+struct CallbackTimer final : public kf::Timer
+{
+    explicit CallbackTimer (std::function<void()> f) : fn (std::move (f)) {}
+    ~CallbackTimer() override { stopTimer(); }
+    void timerCallback() override { fn(); }
+    std::function<void()> fn;
+};
+struct CallbackUpdater final : public kf::AsyncUpdater
+{
+    explicit CallbackUpdater (std::function<void()> f) : fn (std::move (f)) {}
+    ~CallbackUpdater() override { cancelPendingUpdate(); }
+    void handleAsyncUpdate() override { fn(); }
+    std::function<void()> fn;
+};
+
+class Lv2View;
+
+//==============================================================================
 // An LV2 plug-in as Kalibre's own (JUCE's LV2AudioPluginInstanceHeadless, and its app's
-// LV2AudioPluginInstance less its window).
-class Lv2Instance final : public kf::plugins::Plugin, private kf::Timer
+// LV2AudioPluginInstance with its window).
+class Lv2Instance final : public kf::plugins::Plugin, private kf::Timer, private TouchListener
 {
 public:
     Lv2Instance (const LilvPlugin* p, std::unique_ptr<InstanceWithSupports>&& in, kf::plugins::Description desc,
-                 std::vector<std::string> knownPresetUris, PluginState stateToApply)
+                 std::vector<std::string> knownPresetUris, PluginState stateToApply, UiChoice ui)
         : plugin (p), declaredBusLayout (parsedBuses (p)), description (std::move (desc)),
-          presetUris (std::move (knownPresetUris)), instance (std::move (in))
+          presetUris (std::move (knownPresetUris)), instance (std::move (in)),
+          uiDescriptor (std::move (ui.descriptor)), uiBundleUri (std::move (ui.bundleUri))
     {
         for (auto& port : instance->ports.atomPorts)
         {
@@ -1711,9 +2387,10 @@ public:
         channelOfPort.assign ((std::size_t) lilv_plugin_get_num_ports (plugin), -1);
         applyStateWithAppropriateLocking (std::move (stateToApply), Concurrent::no);
         startTimerHz (30);
+        asyncFullUiParameterUpdate.triggerAsyncUpdate();   // as JUCE's: every value, soon, to a window (none yet: nothing)
     }
 
-    ~Lv2Instance() override { stopTimer(); }
+    ~Lv2Instance() override;
 
     juce::AudioProcessor* holder = nullptr;   // the OwnProcessor holding it: its lock, held while a block plays
 
@@ -1754,17 +2431,7 @@ public:
         return true;
     }
 
-    void prepareToPlay (double sampleRate, int numSamples) override
-    {
-        // The plug-in made again: its rate can't be changed any other way. Its state is
-        // carried over (as REAPER does it, JUCE's words); not too often, it's slow.
-        setRateAndBlockSize (sampleRate, numSamples);
-        deactivate();
-        const auto mb = getState();
-        instance = std::make_unique<InstanceWithSupports> (plugin, std::move (instance->symap), std::move (instance->ports), numSamples, sampleRate);
-        setStateInformationImpl (mb.data(), mb.size(), Concurrent::no);
-        activate();
-    }
+    void prepareToPlay (double sampleRate, int numSamples) override;
 
     void releaseResources() override { deactivate(); }
 
@@ -1785,9 +2452,12 @@ public:
     int getCurrentProgram() const override { return lastAppliedPreset; }
     void setCurrentProgram (int newProgram) override
     {
-        if (newProgram < 0 || newProgram >= (int) presetUris.size()) return;
-        lastAppliedPreset = newProgram;
-        applyStateWithAppropriateLocking (loadStateWithUri (presetUris[(std::size_t) newProgram]), Concurrent::yes);
+        if (newProgram >= 0 && newProgram < (int) presetUris.size())
+        {
+            lastAppliedPreset = newProgram;
+            applyStateWithAppropriateLocking (loadStateWithUri (presetUris[(std::size_t) newProgram]), Concurrent::yes);
+        }
+        asyncFullUiParameterUpdate.triggerAsyncUpdate();   // as JUCE's: a program it hasn't too
     }
     String getProgramName (int program) const override
     {
@@ -1805,7 +2475,15 @@ public:
         const auto text = state.toString (&mapFeature, &unmapFeature, stateUri.c_str());
         return std::vector<std::uint8_t> (text.begin(), text.end());
     }
-    void setState (const std::uint8_t* data, std::size_t size) override { setStateInformationImpl (data, size, Concurrent::yes); }
+    void setState (const std::uint8_t* data, std::size_t size) override
+    {
+        setStateInformationImpl (data, size, Concurrent::yes);
+        asyncFullUiParameterUpdate.triggerAsyncUpdate();
+    }
+
+    // Its window: the one chosen when it was opened, if there was one (JUCE's hasEditor).
+    bool hasWindow() const override { return uiDescriptor.get() != nullptr; }
+    std::unique_ptr<kf::plugins::PluginView> openView() override;
 
     void setNonRealtime (bool offline) noexcept override
     {
@@ -1814,6 +2492,7 @@ public:
     }
 
 private:
+    friend class Lv2View;
     enum class Concurrent { no, yes };
 
     const LilvPlugin* plugin;
@@ -1837,6 +2516,65 @@ private:
     // Each audio port's channel in the block's buffer (-1: none), worked out again when its
     // buses change (JUCE's PortToAudioBufferMap), with no memory asked for while it plays.
     std::vector<int> channelOfPort, seenIn, seenOut;
+
+    // Its window's side (JUCE's LV2AudioPluginInstance and its OptionalEditor).
+    UiDescriptor uiDescriptor;
+    std::string uiBundleUri;
+    ProcessorToUi processorToUi;
+    std::atomic<uint32_t> uiListener { 0 };   // the open window's number (JUCE's uiEventListener); 0: none
+    uint32_t windowsOpened = 0;
+    Lv2View* activeView = nullptr;
+    // 60 times a second while a window is open: what the plug-in sent given it, then what's
+    // changed sent (JUCE's ProcessorToUi's timer, and its changedParameterFlusher's).
+    CallbackTimer uiTimer { [this] { uiTick(); } };
+    CallbackUpdater asyncFullUiParameterUpdate { [this] { postAllParametersToUi(); } };
+
+    float uiSampleRate() const { return (float) (holder != nullptr ? holder->getSampleRate() : getSampleRate()); }
+    void uiTick();
+    void postAllParametersToUi()
+    {
+        const auto target = uiListener.load();
+        parameterValues->postAllParametersToUi (target, parameterWriterUrids(), processorToUi);
+        controlPortStructure.writeOutputPorts (target, processorToUi);
+    }
+    void postChangedParametersToUi()
+    {
+        const auto target = uiListener.load();
+        parameterValues->postChangedParametersToUi (target, parameterWriterUrids(), processorToUi);
+        controlPortStructure.writeOutputPorts (target, processorToUi);
+    }
+    // JUCE's EditorListener: a window's plug-in side made (again, after prepareToPlay), or going.
+    void viewCreated (uint32_t listener)
+    {
+        uiListener = listener;
+        postAllParametersToUi();
+    }
+    void viewClosing (Lv2View* view)
+    {
+        if (activeView != view) return;
+        uiTimer.stopTimer();
+        uiListener = 0;
+        activeView = nullptr;
+    }
+    // A knob held in its window, or let go: a port's parameter's gesture (JUCE's controlGrabbed).
+    void controlGrabbed (uint32_t port, bool grabbed) override
+    {
+        if (auto* param = parameterValues->getParamByPortIndex (port))
+        {
+            if (grabbed) param->beginChangeGesture();
+            else param->endChangeGesture();
+        }
+    }
+    // Its window closed with it (as the CLAP host's: the holder told, the editor deleted).
+    void editorClosing()
+    {
+        if (holder == nullptr) return;
+        if (auto* e = holder->getActiveEditor())
+        {
+            holder->editorBeingDeleted (e);
+            delete e;
+        }
+    }
 
     void timerCallback() override
     {
@@ -2063,7 +2801,7 @@ private:
             freeWheelingPort->currentValue = isNonRealtime() ? freeWheelingPort->info.max : freeWheelingPort->info.min;
     }
 
-    // A window's message for the plug-in (when there's a window).
+    // Its window's message for the plug-in.
     void pushMessage (MessageHeader header, uint32_t size, const void* data)
     {
         const auto& u = instance->urids;
@@ -2116,6 +2854,10 @@ private:
         const auto* sequence = reinterpret_cast<const LV2_Atom_Sequence*> (port.data());
         LV2_ATOM_SEQUENCE_FOREACH (sequence, event)
         {
+            // Each event to the window too (if one's open: JUCE's sent them to none too).
+            if (const auto listener = uiListener.load (std::memory_order_acquire); listener != 0)
+                processorToUi.pushFromAudioThread (listener, { port.header.index, instance->urids.mLV2_ATOM__eventTransfer },
+                                                   (uint32_t) (event->body.size + sizeof (LV2_Atom)), &event->body);
             if (event->body.type == instance->urids.mLV2_MIDI__MidiEvent)
                 midi.addEvent (event + 1, (int) event->body.size, (int) event->time.frames);
             if (lv2_atom_forge_is_object_type (port.getForge().get(), event->body.type))
@@ -2129,6 +2871,353 @@ private:
         }
     }
 };
+
+//==============================================================================
+// The plug-in's window in a view of Kalibre's own (JUCE's LV2 Editor, with its
+// ConfiguredEditorComponent and the view it hosted the window in), choice for choice:
+// - Made 10 by 10, then the window made in it and the view made its size: the size it
+//   asked for while it was made, if more than 10 by 10 each way, else its view's own; told
+//   that size back (its ui:resize, if it has it: JUCE's sends its own size back at once).
+// - Resizable if it says it can resize itself (ui:resize in its description's extension
+//   data) and doesn't say ui:noUserResize; any size, as JUCE's editor's constrainer allows.
+// - Resized by Kalibre: the window told its new size (ui:resize), and anything it asks
+//   for meanwhile not followed. Resizing itself (asking with ui:resize, or, on the Mac, its
+//   view's frame changed): followed, and not told back.
+// - Its size counted in the system's pixels, the view's in points: 1 to 1 on the Mac, the
+//   window's scale on Linux once it's in one (before then, 1).
+// - Once it's first in a window, the size it last asked for (or was made) applied, and then,
+//   soon, its scale given (the options interface's set, if it has it: the window's scale
+//   times Kalibre's zoom). Zoomed by Kalibre: its scale given at once; not drawn bigger.
+// - Its scale given when made: Kalibre's zoom times the window's scale (1 if it's in none
+//   yet); the rate as the holder knows it (JUCE's processor's getSampleRate: 0 until a graph
+//   gives it one).
+// - Made again into the same view when the plug-in is (prepareToPlay): the old one cleaned
+//   up first; its zoom then forgotten by what it's told later (JUCE's quirk: the editor's
+//   inner part kept its own, from 1 again), though it's made with it.
+// - Black where it doesn't cover.
+// Not as JUCE's: only the first time it's put in a window counts as its window changing
+// (JUCE's counted each window, and each change of the screen's scale), and the desktop's
+// own scale is taken as 1 (Kalibre's is).
+class Lv2View final : public kf::plugins::PluginView, private LogicalResizeListener
+{
+public:
+    Lv2View (Lv2Instance& o, uint32_t number) : owner (&o), generation (number), canResize (resizableAsJuce())
+    {
+        owner->activeView = this;
+        area().onFirstPlaced = [this] { peerChanged(); };
+        createView (*owner->instance);
+    }
+
+    ~Lv2View() override
+    {
+        if (owner != nullptr) owner->viewClosing (this);   // as JUCE's: the plug-in told first, then the window cleaned up
+        configured.reset();
+    }
+
+    int width() const override { return w; }
+    int height() const override { return h; }
+    bool resizable() const override { return canResize; }
+    void allowed (int&, int&) override {}
+    void resize (int width, int height) override { setEditorSize (width, height, false); }
+    bool setScale (float s) override
+    {
+        userScale = s;
+        if (configured != nullptr)
+        {
+            configured->userScale = s;
+            configured->sendScaleFactorToPlugin();
+        }
+        return true;
+    }
+
+    uint32_t number() const { return generation; }
+
+    void createView (InstanceWithSupports& in)
+    {
+        const auto initialScale = userScale * (area().inWindow() ? platformScale() : 1.0f);
+        const auto sampleRate = owner->uiSampleRate();
+        configured.reset();
+        configured = std::make_unique<Configured> (*this, in, initialScale, sampleRate);
+        if (area().inWindow()) peerChanged();   // JUCE's parentHierarchyChanged: shown already, so in its window now
+        setEditorSize (configured->width, configured->height, true);
+        owner->viewCreated (generation);
+    }
+    void destroyView() { configured.reset(); }
+
+    void pushMessage (MessageHeader header, uint32_t size, const void* buffer)
+    {
+        if (configured != nullptr) configured->ui->instance.pushMessage (header, size, buffer);
+    }
+    int idle() { return configured != nullptr ? configured->ui->instance.idle() : 0; }
+    void poll()
+    {
+       #if defined (__linux__)
+        if (configured != nullptr) configured->host.poll();
+       #endif
+    }
+
+    // The plug-in going first (deleted with its window open, its editor not deleted by it).
+    void ownerGone()
+    {
+        configured.reset();
+        owner = nullptr;
+    }
+
+private:
+    // JUCE's ConfiguredEditorComponent: the window made in its view, at the size it asks.
+    struct Configured final : public PhysicalResizeListener
+    {
+        Configured (Lv2View& v, InstanceWithSupports& in, float initialScale, float sampleRate)
+            : view (v),
+              floatUrid (in.symap->map (LV2_ATOM__Float)),
+              scaleFactorUrid (in.symap->map (LV2_UI__scaleFactor)),
+              ui (std::make_unique<UiInstanceWithSupports> (*this, static_cast<TouchListener&> (*v.owner), v.owner->uiDescriptor,
+                                                            pluginUriAsJuce (lilv_instance_get_uri (in.instance)),
+                                                            bundlePathOf (v.owner->uiBundleUri), widgetParent(), in, initialScale, sampleRate)),
+              resizeClient (ui->instance.getExtensionData<LV2UI_Resize> (LV2_UI__resize)),
+              optionsInterface (ui->instance.getExtensionData<LV2_Options_Interface> (LV2_OPTIONS__interface))
+        {
+            int bw = ui->features.lastRequestedWidth(), bh = ui->features.lastRequestedHeight();
+            if (! (bw > 10 && bh > 10)) ui->instance.getDetectedViewBounds (bw, bh);
+            lastPhysicalWidth = bw;
+            lastPhysicalHeight = bh;
+            int lw = 0, lh = 0;
+            view.toLogical (bw, bh, lw, lh);
+            setBounds (lw, lh);
+        }
+
+        ~Configured() override
+        {
+           #if defined (__linux__)
+            host.removeClient();   // JUCE's prepareForDestruction: its window out of the host's, before it's deleted
+           #endif
+        }
+
+        void setBounds (int nw, int nh)
+        {
+            if (nw == width && nh == height) return;
+            width = nw;
+            height = nh;
+            const Scoped scope (resizingSelf);   // JUCE's resized: its view made this size
+           #if defined (__linux__)
+            int pw = 0, ph = 0;
+            view.toPhysical (width, height, pw, ph);
+            host.fit (pw, ph);
+           #endif
+        }
+
+        // Its new size told the window, unless the window asked for it.
+        void updateViewBounds()
+        {
+            if (resizeFromClient) return;
+            if (resizeClient.has_value() && resizeClient->ui_resize != nullptr && ui->instance.getHandle() != nullptr)
+            {
+                int pw = 0, ph = 0;
+                view.toPhysical (width, height, pw, ph);
+                resizeClient->ui_resize (ui->instance.getHandle(), pw, ph);
+            }
+        }
+
+        void viewRequestedResizeInPhysicalPixels (int pw, int ph) override
+        {
+            if (resizingSelf) return;
+            const Scoped scope (resizeFromClient);
+            lastPhysicalWidth = pw;
+            lastPhysicalHeight = ph;
+            int lw = 0, lh = 0;
+            view.toLogical (pw, ph, lw, lh);
+            view.viewRequestedResizeInLogicalPixels (lw, lh);
+        }
+
+        void applyLastRequestedPhysicalSize() { viewRequestedResizeInPhysicalPixels (lastPhysicalWidth, lastPhysicalHeight); }
+
+        void sendScaleFactorToPlugin()
+        {
+            const float factor = view.platformScale() * userScale;
+            const LV2_Options_Option options[] { { LV2_OPTIONS_INSTANCE, 0, scaleFactorUrid, sizeof (float), floatUrid, &factor },
+                                                 { LV2_OPTIONS_INSTANCE, 0, 0, 0, 0, nullptr } };
+            if (optionsInterface.has_value() && optionsInterface->set != nullptr && ui->instance.getHandle() != nullptr)
+                optionsInterface->set (ui->instance.getHandle(), options);
+        }
+
+        // Its bundle's folder, as JUCE's File gave it (parsed from its URI, with a slash after).
+        static std::string bundlePathOf (const std::string& bundleUri)
+        {
+            std::string parsed;
+            if (char* p = lilv_file_uri_parse (bundleUri.c_str(), nullptr))
+            {
+                parsed = p;
+                lilv_free (p);
+            }
+            return kf::File::addTrailingSeparator (kf::File (String (parsed)).getFullPathName()).toStdString();
+        }
+
+        LV2UI_Widget widgetParent()
+        {
+           #if defined (__linux__)
+            return (LV2UI_Widget) (uintptr_t) host.id();
+           #else
+            return view.area().handle();
+           #endif
+        }
+
+        struct Scoped
+        {
+            explicit Scoped (bool& f) : flag (f), before (f) { flag = true; }
+            ~Scoped() { flag = before; }
+            bool& flag;
+            const bool before;
+        };
+
+        Lv2View& view;
+        int lastPhysicalWidth = 0, lastPhysicalHeight = 0;
+        float userScale = 1.0f;
+        int width = 0, height = 0;
+       #if defined (__linux__)
+        native::HostWindow host;   // made before the window, which is made in it
+       #endif
+        const LV2_URID floatUrid, scaleFactorUrid;
+        std::unique_ptr<UiInstanceWithSupports> ui;
+        const std::optional<LV2UI_Resize> resizeClient;
+        const std::optional<LV2_Options_Interface> optionsInterface;
+        bool resizingSelf = false, resizeFromClient = false;
+        KF_DECLARE_WEAK_REFERENCEABLE (Configured)
+    };
+
+    Lv2Instance* owner;
+    const uint32_t generation;
+    const bool canResize;
+    int w = 10, h = 10;   // as JUCE's editor was made, before its window
+    float userScale = 1.0f;
+    bool resizeFromHost = false;
+    std::unique_ptr<Configured> configured;
+
+    bool resizableAsJuce() const
+    {
+        const auto& d = owner->uiDescriptor;
+        if (! d.hasExtensionData (LV2_UI__resize)) return false;
+        for (const char* kind : { LV2_CORE__requiredFeature, LV2_CORE__optionalFeature })
+        {
+            const Nodes features (lilv_world_find_nodes (world::get(), uri (d.get()->URI).get(), uri (kind).get(), nullptr));
+            bool noUserResize = false;
+            forEach (features.get(), [&] (const LilvNode* n) { if (uriOf (n) == LV2_UI__noUserResize) noUserResize = true; });
+            if (noUserResize) return false;
+        }
+        return true;
+    }
+
+    // The system's pixels for each point: 1 on the Mac, the window's on Linux once it's in one (JUCE's peer's scale).
+    float platformScale() const
+    {
+       #if defined (__linux__)
+        auto& a = const_cast<Lv2View*> (this)->area();
+        return a.inWindow() ? a.pixelsPerPoint() : 1.0f;
+       #else
+        return 1.0f;
+       #endif
+    }
+    void toPhysical (int lw, int lh, int& pw, int& ph) const
+    {
+        const auto s = platformScale();
+        pw = (int) std::lround ((float) lw * s);
+        ph = (int) std::lround ((float) lh * s);
+    }
+    void toLogical (int pw, int ph, int& lw, int& lh) const
+    {
+        const auto s = platformScale();
+        lw = (int) std::lround ((float) pw / s);
+        lh = (int) std::lround ((float) ph / s);
+    }
+
+    // The editor's own setSize: nothing if it's that size; else its inner part made it, and the
+    // window told unless it asked; whoever holds it follows, unless they asked.
+    void setEditorSize (int nw, int nh, bool tellHolder)
+    {
+        if (nw == w && nh == h) return;
+        w = nw;
+        h = nh;
+        {
+            const Configured::Scoped scope (resizeFromHost);
+            if (configured != nullptr)
+            {
+                configured->setBounds (w, h);
+                configured->updateViewBounds();
+            }
+        }
+        if (tellHolder && onResized) onResized (w, h);
+    }
+
+    void viewRequestedResizeInLogicalPixels (int lw, int lh) override
+    {
+        if (! resizeFromHost) setEditorSize (lw, lh, true);
+    }
+
+    // In a window (JUCE's peer changed): the window put in it (Linux), the size it last asked
+    // for applied, and its scale given soon.
+    void peerChanged()
+    {
+        if (configured == nullptr) return;
+       #if defined (__linux__)
+        int pw = 0, ph = 0;
+        toPhysical (configured->width, configured->height, pw, ph);
+        configured->host.placeIn ((unsigned long) (uintptr_t) area().handle(), pw, ph);
+       #endif
+        configured->applyLastRequestedPhysicalSize();
+        kf::messages::post ([weak = kf::WeakReference<Configured> (configured.get())]
+        {
+            if (auto* c = weak.get()) c->sendScaleFactorToPlugin();
+        });
+    }
+};
+
+Lv2Instance::~Lv2Instance()
+{
+    editorClosing();
+    if (activeView != nullptr) activeView->ownerGone();
+    uiTimer.stopTimer();
+    stopTimer();
+}
+
+std::unique_ptr<kf::plugins::PluginView> Lv2Instance::openView()
+{
+    if (! hasWindow() || activeView != nullptr || instance == nullptr || instance->instance == nullptr) return nullptr;
+    processorToUi.prepare();
+    auto view = std::make_unique<Lv2View> (*this, ++windowsOpened);
+    uiTimer.startTimerHz (60);
+    return view;
+}
+
+void Lv2Instance::prepareToPlay (double sampleRate, int numSamples)
+{
+    // As JUCE's: the window's plug-in side cleaned up first (it may point into the plug-in),
+    // then made again into the same view once the plug-in is.
+    if (activeView != nullptr) activeView->destroyView();
+    // The plug-in made again: its rate can't be changed any other way. Its state is
+    // carried over (as REAPER does it, JUCE's words); not too often, it's slow.
+    setRateAndBlockSize (sampleRate, numSamples);
+    deactivate();
+    const auto mb = getState();
+    instance = std::make_unique<InstanceWithSupports> (plugin, std::move (instance->symap), std::move (instance->ports), numSamples, sampleRate);
+    setStateInformationImpl (mb.data(), mb.size(), Concurrent::no);
+    activate();
+    if (activeView != nullptr && instance->instance != nullptr) activeView->createView (*instance);
+}
+
+// What's changed sent, then everything sent given the window. (JUCE's did each on a timer of
+// its own, so which came first in each sixtieth of a second was chance; here, sent then given
+// at once, nothing waits a turn.)
+void Lv2Instance::uiTick()
+{
+    postChangedParametersToUi();
+    if (activeView == nullptr) return;
+    activeView->poll();
+    // As JUCE's: none given while the window's idle says it's busy (not 0).
+    if (activeView->idle() != 0) return;
+    processorToUi.readAllAndClear ([this] (uint32_t listener, MessageHeader header, uint32_t size, const char* data)
+    {
+        if (activeView != nullptr && listener == activeView->number()) activeView->pushMessage (header, size, data);
+    });
+}
 
 //==============================================================================
 // JUCE's createPluginInstance: the plug-in its URI names, refused for a feature it needs and
@@ -2175,8 +3264,9 @@ std::unique_ptr<Lv2Instance> open (const kf::plugins::Description& desc, double 
         error = "Plugin was located, but could not be opened";
         return nullptr;
     }
-    // (JUCE's reads its window's description into the world here: no window yet.)
-    return std::make_unique<Lv2Instance> (plugin, std::move (instance), world::describe (plugin), presetUrisFor (plugin), std::move (stateToApply));
+    auto ui = chooseUi (plugin);
+    return std::make_unique<Lv2Instance> (plugin, std::move (instance), world::describe (plugin), presetUrisFor (plugin), std::move (stateToApply),
+                                          std::move (ui));
 }
 } // namespace
 

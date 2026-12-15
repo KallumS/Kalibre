@@ -10,7 +10,7 @@ the Plug-in Manager, the menus and the rest read descriptions as Kalibre's.
 VST3s and Audio Units are found and described by Kalibre's own scans
 (`kal::vst3`, `kal::au`), by default, everywhere; CLAP was already
 Kalibre's own; LADSPA (Linux) is Kalibre's own, found and hosted
-([ladspa-host.md](ladspa-host.md)); LV2 (Linux) is found, opened and played by Kalibre's own ([lv2-host.md](lv2-host.md)), its window still JUCE's.
+([ladspa-host.md](ladspa-host.md)); LV2 (Linux) is found, opened, played and shown by Kalibre's own ([lv2-host.md](lv2-host.md)).
 Kalibre's own hosting, by default (`KALIBRE_JUCE_HOSTING=on` for JUCE's),
 makes each VST3 and Audio Unit a **`Plugin`**, one of Kalibre's own
 processors; CLAP, Kalibre's own hosting from the start, is one too.

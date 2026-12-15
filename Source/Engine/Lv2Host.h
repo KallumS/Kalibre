@@ -8,8 +8,8 @@
     Built on the Mac and Linux (the tests hold it against JUCE's on both);
     Kalibre lists LV2 plug-ins on Linux only, as before.
     Finding them and how the list knows them (Lv2Host.cpp); opening and
-    playing them: sound, MIDI, knobs, programs, state (Lv2Instance.cpp).
-    Next: their windows.
+    playing them: sound, MIDI, knobs, programs, state, and their windows
+    (Lv2Instance.cpp, with Lv2Ui.h for what the system's views need).
 */
 #pragma once
 #include "PluginDescription.h"

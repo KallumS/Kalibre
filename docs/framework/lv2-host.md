@@ -1,15 +1,17 @@
 # Kalibre's own LV2 hosting (`kal::lv2`)
 
-**In one sentence:** finds, and in time opens and plays, LV2 plug-ins
+**In one sentence:** finds, opens, plays and shows LV2 plug-ins
 (Linux's open plug-in standard) with Kalibre's own code, exactly as JUCE's
 LV2 hosting did.
 
-**Status:** most of the way (stage 6, 0199 layer 4). Finding them, how the
-list knows them, opening and playing them: Kalibre's own, by default on
+**Status:** done (stage 6, 0199 layer 4). Finding them, how the list knows
+them, opening and playing them, their windows: Kalibre's own, by default on
 Linux (`KALIBRE_JUCE_SCAN=on`, `KALIBRE_JUCE_HOSTING=lv2` or `on` for
-JUCE's). Their windows: next (no window yet with Kalibre's own hosting).
+JUCE's). Linux's window side tried by CI only.
 **Code:** `Source/Engine/Lv2Host.*` (the scan, the API), `Lv2World.h` (the
-one lilv world), `Lv2Instance.cpp` (opening and playing) · **Tests:** `Tests/App/TestOwnLv2.cpp`,
+one lilv world), `Lv2Instance.cpp` (opening, playing, the window),
+`Lv2Ui.h`, `Lv2UiMac.mm`, `Lv2UiLinux.cpp` (each system's part of the
+window) · **Tests:** `Tests/App/TestOwnLv2.cpp`,
 with Kalibre Test Plugin built as an LV2 · **Decision:** 0199
 
 ## What it does
@@ -69,13 +71,44 @@ Opened and played (`lv2::create`), as JUCE's `LV2AudioPluginInstance`:
   plug-in with its own lock-free queues (JUCE's takes a spin lock on the
   audio thread and could give one plug-in's answer to another).
 
+Its window, as JUCE's `LV2AudioPluginInstance::createEditor`:
+
+- **Chosen:** the plug-in's own window of the kind the system takes
+  (CocoaUI on the Mac, X11UI on Linux), of two alike the one JUCE's sort
+  leaves last; its description loaded, then the features it needs checked;
+  its library opened with the plug-in.
+- **Given** JUCE's 11 features in JUCE's order (resize, parent, idle,
+  instance and data access, URID map and unmap, the port map, touch,
+  options with its scale and rate, the log), the plug-in's URI and bundle.
+- **Its size:** what it asks for (over 10 each way), else its view's own;
+  resizable when it says `ui:resize` and not `ui:noUserResize`; resized by
+  Kalibre, told it; resizing itself, not told back. Zoom goes to it as its
+  scale, not drawn bigger.
+- **Knobs both ways:** a knob turned in it reaches Kalibre's, with its
+  gesture; a knob turned in Kalibre, and what the plug-in sends out, shows
+  in it (every value at first and after a state or program, output ports
+  every tick), at 60 Hz, one timer for each open window.
+- **On Linux** made in a window of its own (XEmbed, JUCE's way) and put in
+  Kalibre's view.
+- **Made again** with the plug-in at each prepare.
+
+Not as JUCE's: what the plug-in sends its window comes from the audio
+thread through a lock-free queue of 128 KiB, one per plug-in, made when a
+window first opens (JUCE's grows a vector under a spin lock on the audio
+thread, one for every LV2 plug-in); each window's idle its own. Only its
+first placing counts as its window changing (JUCE's also each later one
+and each change of the screen's scale); the desktop's scale taken as 1;
+XEmbed's keyboard focus not given (no plug-in's is yet).
+
 JUCE's ways kept, to fix after JUCE: a bypass set before prepare is lost
 (the plug-in is made again from its ports); a state or program doesn't
 reach the patch-property knobs' values; what's set but not yet played isn't
 saved; the resize-port index read as a place among the atom ports; the
 bypass's words are the "enabled" port's; MIDI into every input atom port;
 thread-safe restore never asked for rightly, so restores take the holder's
-lock; work always to the worker thread, offline too.
+lock; work always to the worker thread, offline too; the window's
+`ui:portNotification` asks ignored (everything sent); nothing given it
+while its idle says no.
 
 ## How to use it
 
@@ -112,7 +145,8 @@ Mac builds JUCE's LV2 hosting too, for the tests, but doesn't list it:
 | "attempt to map invalid URI" on the terminal | A bundle's path read as a URI | Shouldn't happen (only URIs are looked up, as JUCE's); report it |
 | A song's LV2 plug-in on another program than it was saved with | Kept by its number: JUCE's numbers for presets change from one opening to the next (lilv's set is ordered by where in memory each lies); Kalibre's are fixed, in URI order | Choose it again by name; a fix after JUCE: keep programs by name |
 | An LV2 plug-in with a bus that isn't mono or stereo set up oddly | Kalibre's holder knows channels by count, not by kind | Report it with the plug-in's name |
-| No window for an LV2 plug-in | Its window isn't Kalibre's yet | `KALIBRE_JUCE_HOSTING=lv2` until it is |
+| An LV2 plug-in's window empty or wrong on Linux | Linux's window side is tried by CI only | `KALIBRE_JUCE_HOSTING=lv2` brings JUCE's; report it with the plug-in's name |
+| A test's picture of a plug-in's window a hair too wide on the Mac | The Mac's opening animation, its last frame left on screen | The tests turn the animation off for their windows |
 
 ## Parity with JUCE
 
@@ -129,7 +163,13 @@ Mac builds JUCE's LV2 hosting too, for the tests, but doesn't list it:
 | By default, the switch, apart | "…opened by default with Kalibre's own hosting…apart" | passes | passes |
 | The song's position into the plug-in | read against JUCE's, field for field (the test plug-in's JUCE wrapper never passes it on, so no test can) | passes | as JUCE's, untested |
 | Program numbers | not comparable: JUCE's change between openings | varies | URI order |
-| Its window | not yet | passes | not yet |
+| Its window chosen, made, given the same | "…its window is chosen, made and opened…" (the same 11 features in order; pictures 0 pixels apart; failed with two features swapped, with the view a point off) | passes | passes |
+| Resized both ways | "…its window resized by Kalibre, and resizing itself…" (failed never telling it its size) | passes | passes |
+| A knob turned in its window | "…a knob turned in its window reaches Kalibre's parameter, with its gesture…" (failed without the gesture) | passes | passes |
+| A knob turned in Kalibre shown in it | "…a knob turned in Kalibre, and what the plug-in sends, shows in its window…" (the same bytes; failed without the audio thread's messages) | passes | passes |
+| Closed and opened again; made again at prepare | "…its window closed and opened again…" | passes | passes |
+| The plug-in deleted with its window open | "…the plug-in deleted with its window open…" (Kalibre's only: JUCE's asserts) | asserts | passes |
+| Linux's window | CI's Linux tests | passes | first tried there |
 
 ## Measures
 
@@ -140,4 +180,5 @@ None yet.
 - 14 December 2026, stage 6 (0199 layer 4): the scan, in place of JUCE's,
   at the musician's asking ("include LV2 and LADSPA on Linux from stage 4
   too"); then opening and playing them, JUCE's `LV2AudioPluginInstance`
-  step for step, by default.
+  step for step, by default; then its window, JUCE's `createEditor` step
+  for step.

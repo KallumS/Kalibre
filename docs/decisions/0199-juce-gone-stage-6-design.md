@@ -346,7 +346,7 @@ switch, as the window's and the audio files' do.
   LV2's scan and its hosting Kalibre's own too (`kal::lv2`,
   docs/framework/lv2-host.md): found and described as JUCE's to the field,
   opened and played as JUCE's to the sample, its state the same bytes
-  either way; its window next. Left for later layers, as they need the graph to
+  either way, its window as JUCE's (Linux's tried by CI). Left for later layers, as they need the graph to
   be Kalibre's own (layer 3's last): the JUCE editor around a plug-in's
   window (`kal::PluginViewEditor`). Build 880's Windows and Linux failures
   fixed; the layer's CI run checks them.
