@@ -226,6 +226,35 @@ struct JuceView::ForeignPeer : kf::ui::Peer
     bool holdsKeys() const override { return view.component.hasKeyboardFocus (true); }
 };
 
+// As a JUCE editor holding a plug-in's view puts it in its own window (PluginViewEditor):
+// in the peer's native view, at the carrier's place in it, shown while the carrier is.
+struct JuceView::HostedPlacer final : public juce::ComponentMovementWatcher
+{
+    HostedPlacer (JuceView& c, kf::ui::Hosted& h) : juce::ComponentMovementWatcher (&c), carrier (c), hosted (h) { place(); }
+    ~HostedPlacer() override { if (placed) hosted.hostIn (nullptr, {}, false); }
+    JuceView& carrier;
+    kf::ui::Hosted& hosted;
+    bool placed = false;
+    using juce::ComponentMovementWatcher::componentMovedOrResized;
+    void componentMovedOrResized (bool, bool) override { place(); }
+    void componentPeerChanged() override { place(); }
+    using juce::ComponentMovementWatcher::componentVisibilityChanged;
+    void componentVisibilityChanged() override { place(); }
+    void place()
+    {
+        auto* peer = carrier.getPeer();
+        if (peer == nullptr)
+        {
+            if (placed) hosted.hostIn (nullptr, {}, false);
+            placed = false;
+            return;
+        }
+        const auto r = peer->getComponent().getLocalArea (&carrier, carrier.getLocalBounds());
+        hosted.hostIn (peer->getNativeHandle(), toKf (r), carrier.isShowing());
+        placed = true;
+    }
+};
+
 JuceView::JuceView (kf::ui::View& v) : view (v)
 {
     view.setPeer (this);
@@ -238,10 +267,13 @@ JuceView::JuceView (kf::ui::View& v) : view (v)
     framesWanted();
     cursorChanged();
     for (int i = 0; i < (int) view.children().size(); ++i) childAdded (*view.children()[(size_t) i], i);
+    if (auto* h = dynamic_cast<kf::ui::Hosted*> (&view); h != nullptr && dynamic_cast<Foreign*> (h) == nullptr)
+        hostedPlacer = std::make_unique<HostedPlacer> (*this, *h);
 }
 
 JuceView::~JuceView()
 {
+    hostedPlacer.reset();
     vblank.reset();
     kids.clear();
     foreign.clear();

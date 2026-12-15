@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Controller.h"
 #include "Theme.h"
 #include "UiJuce.h"
@@ -20,7 +21,7 @@ namespace kal
 {
 
 // Kalibre's own view (kf::ui, 0197, layer 2); its buttons JUCE's until layer 4.
-class SampleEditor : public kf::ui::View, private juce::ChangeListener
+class SampleEditor : public kf::ui::View, private kf::ChangeListener
 {
 public:
     explicit SampleEditor (Controller&);
@@ -71,7 +72,7 @@ private:
     // The chosen range, or the part the clip plays.
     std::pair<int, int> range() const;
     void run (const juce::String& label, std::function<void (juce::AudioBuffer<float>&, int, int)>);
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     uikf::JuceChildren jucePart { *this };
 };
 

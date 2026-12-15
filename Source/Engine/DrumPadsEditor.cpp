@@ -97,7 +97,7 @@ public:
 // A drop target itself, handing a drop to the pad under the point: on the Mac the
 // window sits in a native view of its own, which Kalibre's drags reach only
 // through its panel in the rack (0116).
-class DrumPadsEditor : public AudioProcessorEditor, public DragAndDropTarget, private Timer
+class DrumPadsEditor : public AudioProcessorEditor, public DragAndDropTarget, private kf::Timer
 {
 public:
     // `held` is the pads as JUCE holds them (OwnProcessor), `p` the pads themselves.

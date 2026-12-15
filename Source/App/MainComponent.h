@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Arrange.h"
 #include "Menu.h"
 #include "Browser.h"
@@ -55,7 +56,7 @@ struct ActivityWatch : public juce::MouseListener
 // MainComponent in a JUCE window, or by a window of Kalibre's own.
 class MainView : public kf::ui::View,
                  public juce::MenuBarModel,
-                 private juce::ChangeListener
+                 private kf::ChangeListener
 {
 public:
     explicit MainView (Controller&);
@@ -174,7 +175,7 @@ private:
     void centre (SettingsWindow&) const;   // on the window it's in
     static void forEveryView (kf::ui::View&, const std::function<void (kf::ui::View&)>&);
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // for delayed calls
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void showShortcuts();
     void registerKeys();
 public:

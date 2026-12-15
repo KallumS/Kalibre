@@ -49,7 +49,7 @@ struct HiddenWindow : Component
     }
 };
 
-class Loader : private Timer
+class Loader : private kf::Timer
 {
 public:
     Loader (Controller& c_, Id track_, Id device_, kf::File nki_, Way way_)

@@ -1140,7 +1140,7 @@ void DeviceRack::photograph (Id device)
     auto it = windows.find (device);
     if (it == windows.end()) return;
     it->second->toFront (false);
-    Timer::callAfterDelay (wasOut ? 300 : pictures::Taker::settleMs, [safe = this, alive = std::weak_ptr<bool> (alive), device, wasOut, desc]
+    kf::Timer::callAfterDelay (wasOut ? 300 : pictures::Taker::settleMs, [safe = this, alive = std::weak_ptr<bool> (alive), device, wasOut, desc]
     {
         if (alive.expired()) return;
         auto found = safe->windows.find (device);
@@ -1234,7 +1234,7 @@ void DeviceRack::addMenu (Controller& c, Id track, const kf::ui::View* target)
     uikf::show (m, target);
 }
 
-void DeviceRack::changeListenerCallback (ChangeBroadcaster*)
+void DeviceRack::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     // Rebuilt only when the devices or modulators changed; otherwise updated in place.
     kf::String shape;

@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include <map>
 #include <set>
 
@@ -41,7 +42,7 @@ private:
     uikf::JuceChildren jucePart { *this };
 };
 
-class Mixer : public kf::ui::View, private juce::ChangeListener, private kf::Timer
+class Mixer : public kf::ui::View, private kf::ChangeListener, private kf::Timer
 {
 public:
     explicit Mixer (Controller&);
@@ -68,7 +69,7 @@ private:
     bool inSight (const Strip&) const;
     void rebuild();
     void choose (Id, kf::ui::Modifiers);
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
     uikf::JuceChildren jucePart { *this };
 };

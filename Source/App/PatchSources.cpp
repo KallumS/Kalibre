@@ -375,7 +375,7 @@ kf::File savedSineState (const std::string& id)
 }
 
 // After a patch is put in its player: its state read back until the player shows it took it.
-class Check : private Timer
+class Check : private kf::Timer
 {
 public:
     Check (Controller& c_, Patch p_, Id track_, Id device_, std::string path_, kf::String map_)

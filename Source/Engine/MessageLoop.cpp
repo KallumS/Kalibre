@@ -18,6 +18,24 @@ struct JuceLoop final : public kf::messages::Loop
     {
         if (auto* mm = juce::MessageManager::getInstanceWithoutCreating()) mm->runDispatchLoopUntil (milliseconds);
     }
+    // One of JUCE's messages, made once and posted again as JUCE's AsyncUpdater
+    // posts its own: nothing made each time (0199 layer 6).
+    struct Message final : public juce::MessageManager::MessageBase
+    {
+        explicit Message (std::function<void()> f) : function (std::move (f)) {}
+        std::function<void()> function;
+        void messageCallback() override { function(); }
+    };
+    struct Prepared final : public kf::messages::Prepared
+    {
+        explicit Prepared (std::function<void()> f) : message (new Message (std::move (f))) {}
+        juce::ReferenceCountedObjectPtr<Message> message;
+        bool post() override { return message->post(); }
+    };
+    std::unique_ptr<kf::messages::Prepared> prepare (std::function<void()> f) override
+    {
+        return std::make_unique<Prepared> (std::move (f));
+    }
 };
 } // namespace
 

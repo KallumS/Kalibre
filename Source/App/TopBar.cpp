@@ -296,7 +296,7 @@ void TopBar::resized()
     actMessage.setBounds (m.removeFromRight (aw).withSizeKeepingCentre (aw, theme::px (20)));
 }
 
-void TopBar::changeListenerCallback (ChangeBroadcaster*)
+void TopBar::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     resized();
     if (onLayout) onLayout();

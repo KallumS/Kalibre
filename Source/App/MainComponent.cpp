@@ -6,6 +6,7 @@
 #include "OwnTypes.h"
 #include "Json.h"
 #include "Folders.h"
+#include "Properties.h"
 #include "FilePanels.h"
 #include "OrchestraDialogs.h"
 #include "Window.h"
@@ -16,24 +17,21 @@ namespace kal
 {
 using namespace juce;
 
-static ApplicationProperties& settingsStore()
+// Kalibre.settings: Kalibre's own settings file, JUCE's PropertiesFile's to the byte
+// (0199 layer 6), where JUCE's put it (kf::folders::settingsFile; moved for a test or
+// the benchmark, 0191). Read the first time it's asked for, saved and let go of as the
+// window goes (read again by the next), as JUCE's application properties was.
+static std::unique_ptr<kf::PropertiesFile>& settingsFile()
 {
-    static ApplicationProperties p;
-    static bool made = false;
-    if (! made)
-    {
-        PropertiesFile::Options o;
-        o.applicationName = "Kalibre";
-        o.filenameSuffix = ".settings";
-        o.osxLibrarySubFolder = "Application Support";
-        o.folderName = "Kalibre";
-        // Moved for a test or the benchmark (0191): the whole path, which JUCE takes as it is.
-        // (Unmoved, Linux keeps this one file in ~/Kalibre, not ~/.config/Kalibre: as it always has.)
-        if (kf::folders::movedTo() != juce::File()) o.folderName = kf::folders::support().getFullPathName();
-        p.setStorageParameters (o);
-        made = true;
-    }
+    static std::unique_ptr<kf::PropertiesFile> p;
     return p;
+}
+
+static kf::PropertiesFile* settings()
+{
+    auto& p = settingsFile();
+    if (p == nullptr) p = std::make_unique<kf::PropertiesFile> (own (kf::folders::settingsFile()));
+    return p.get();
 }
 
 MainView::MainView (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), arrange (ctrl), lower (ctrl), browser (ctrl), surfaces (ctrl)
@@ -70,7 +68,7 @@ MainView::MainView (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), 
     menuBarPart = std::make_unique<uikf::Foreign> (*menuBar);
     add (*menuBarPart);
    #endif
-    if (auto* s = settingsStore().getUserSettings())
+    if (auto* s = settings())
     {
         lowerHeight = s->getIntValue ("lowerHeight", defaultLowerHeight);
         lowerShown = s->getBoolValue ("lowerShown", true);
@@ -84,7 +82,7 @@ MainView::MainView (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), 
         }
         c.zeroCrossings = s->getBoolValue ("zeroCrossings", false);
         c.workClock.setAwayMinutes (s->getIntValue ("awayMinutes", 3));
-        c.hiddenInTopBar.addTokens (s->getValue ("hiddenInTopBar"), "|", {});
+        c.hiddenInTopBar.addTokens (toJuce (s->getValue ("hiddenInTopBar")), "|", {});
         c.hiddenInTopBar.removeEmptyStrings();
         c.cpuEverySeconds = kf::limit (1, 5, s->getIntValue ("cpuEverySeconds", 2));
         c.arrangeGrid = kf::largest<Tick> (PPQ / 32, (Tick) s->getIntValue ("arrangeGrid", PPQ / 4));
@@ -135,7 +133,7 @@ MainView::~MainView()
     articulationWindow.reset();
     libraryWindow.reset();
     c.removeChangeListener (this);
-    if (auto* s = settingsStore().getUserSettings())
+    if (auto* s = settings())
     {
         s->setValue ("lowerHeight", lowerHeight);
         s->setValue ("lowerShown", lowerShown);
@@ -145,25 +143,24 @@ MainView::~MainView()
             kf::String shut;
             const auto h = browser.shutHeadings();
             for (int i = 0; i < 3; ++i) if (h[(size_t) i]) shut << i;
-            s->setValue ("pluginHeadingsShut", toJuce (shut));
+            s->setValue ("pluginHeadingsShut", shut);
             s->setValue ("pluginPictures", browser.picturesShown());
         }
         s->setValue ("zeroCrossings", c.zeroCrossings);
         s->setValue ("awayMinutes", (int) std::lround (c.workClock.awayAfter / 60.0));
-        s->setValue ("hiddenInTopBar", c.hiddenInTopBar.joinIntoString ("|"));
+        s->setValue ("hiddenInTopBar", own (c.hiddenInTopBar.joinIntoString ("|")));
         s->setValue ("cpuEverySeconds", c.cpuEverySeconds);
         s->setValue ("arrangeGrid", (int) c.arrangeGrid);
         s->setValue ("followPages", c.followPages);
         s->setValue ("everyCore", c.engine.isParallel());
         s->setValue ("textSize", (double) theme::scale());
         s->setValue ("theme", theme::currentPalette());
-        settingsStore().saveIfNeeded();
-        settingsStore().closeFiles();
+        settingsFile().reset();   // saved as it goes
     }
     if (menuBarPart) remove (*menuBarPart);
 }
 
-void MainView::changeListenerCallback (ChangeBroadcaster*)
+void MainView::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     // Shut, the lower zone opens when one of its tabs is asked for (a key, a menu, a new plug-in).
     if (c.zoneTab != shownZoneTab)
@@ -219,7 +216,7 @@ void MainView::startBattlePass (int afterMs)
         top.onSecret = [this] { if (battlePass) battlePass->show(); };
     };
     if (afterMs <= 0) start();
-    else Timer::callAfterDelay (afterMs, start);
+    else kf::Timer::callAfterDelay (afterMs, start);
 }
 
 void MainView::firstRun()
@@ -635,7 +632,7 @@ void MainView::registerKeys()
         keys.add (toJuce ("tool" + name.removeCharacters (" ")), toJuce ("Tool: " + name), i < 9 ? K ((juce_wchar) ('1' + i)) : K(),
                   [this, tool] { c.chooseToolEverywhere (tool); });
     }
-    keys.file = settingsStore().getUserSettings() ? settingsStore().getUserSettings()->getFile().getSiblingFile ("Keys.json") : juce::File();
+    keys.file = toJuce (settings()->getFile().getSiblingFile ("Keys.json"));
     keys.load();
 }
 
@@ -694,7 +691,7 @@ static const char* passHelp = "Export the Second Pass: the range is played throu
 
 void MainView::exportAudio (bool stems, double loudnessTarget)
 {
-    auto* s = settingsStore().getUserSettings();
+    auto* s = settings();
     const bool tailWas = s ? s->getBoolValue ("exportTail", true) : true;
     const bool passWas = s ? s->getBoolValue ("exportSecondPass", false) : false;
     kf::ui::Question w (stems ? "Export Every Track" : "Export the Mix",
@@ -707,7 +704,7 @@ void MainView::exportAudio (bool stems, double loudnessTarget)
     {
         const bool ringOut = asked.ticked ("Record the Tail"), secondPass = asked.ticked ("Export the Second Pass");
         if (r != 1) return;
-        if (auto* st = settingsStore().getUserSettings()) { st->setValue ("exportTail", ringOut); st->setValue ("exportSecondPass", secondPass); }
+        if (auto* st = settings()) { st->setValue ("exportTail", ringOut); st->setValue ("exportSecondPass", secondPass); }
         exportAudioTo (stems, loudnessTarget, ringOut, secondPass);
     });
 }
@@ -801,9 +798,9 @@ void MainView::exportBatch()
     w.addTick ("Every Track as WAV", false, 300);
     w.addTick ("The MIDI", false, 300);
     w.addTick ("The Mix at -14 LUFS (for streaming)", false, 300);
-    auto* settings = settingsStore().getUserSettings();
-    exportTick (w, "Record the Tail", settings ? settings->getBoolValue ("exportTail", true) : true);
-    exportTick (w, "Export the Second Pass", settings ? settings->getBoolValue ("exportSecondPass", false) : false);
+    auto* kept = settings();
+    exportTick (w, "Record the Tail", kept->getBoolValue ("exportTail", true));
+    exportTick (w, "Export the Second Pass", kept->getBoolValue ("exportSecondPass", false));
     w.addButton (ui::u8 ("Choose the Folder\xe2\x80\xa6"), 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
     uikf::ask (w, [this] (int r, const kf::ui::Question& asked)
@@ -812,7 +809,7 @@ void MainView::exportBatch()
         b.ringOut = asked.ticked ("Record the Tail");
         b.secondPass = asked.ticked ("Export the Second Pass");
         if (r == 1)
-            if (auto* st = settingsStore().getUserSettings()) { st->setValue ("exportTail", b.ringOut); st->setValue ("exportSecondPass", b.secondPass); }
+            if (auto* st = settings()) { st->setValue ("exportTail", b.ringOut); st->setValue ("exportSecondPass", b.secondPass); }
         b.mixWav = asked.ticked ("The Mix as WAV");
         b.mixMp3 = asked.ticked ("The Mix as MP3 (320 kb/s)");
         b.stems = asked.ticked ("Every Track as WAV");

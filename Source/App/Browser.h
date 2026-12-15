@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Browse.h"
 #include "Controller.h"
 #include "LibraryView.h"
@@ -34,7 +35,7 @@ namespace kal
 {
 
 // Kalibre's own view (kf::ui, 0197, layer 2); its lists and buttons JUCE's until layer 4.
-class Browser : public kf::ui::View, private juce::ChangeListener, private kf::ChangeListener
+class Browser : public kf::ui::View, private kf::ChangeListener
 {
 public:
     explicit Browser (Controller&);
@@ -115,8 +116,7 @@ private:
     Tab tab = Tab::Plugins;
 
     void refreshPlugins();
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
-    void changeListenerCallback (kf::ChangeBroadcaster*) override { refreshPlugins(); }   // the plug-in list (0199, layer 4)
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;   // the controller, the plug-in list and the pictures
     uikf::JuceChildren jucePart { *this };
 };
 

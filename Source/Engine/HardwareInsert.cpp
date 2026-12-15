@@ -151,7 +151,7 @@ void HardwareInsert::setState (const std::uint8_t* d, std::size_t size)
 //==============================================================================
 namespace
 {
-class InsertEditor : public AudioProcessorEditor, private Timer
+class InsertEditor : public AudioProcessorEditor, private kf::Timer
 {
 public:
     // `held` is the insert as JUCE holds it (OwnProcessor), `p` the insert itself.

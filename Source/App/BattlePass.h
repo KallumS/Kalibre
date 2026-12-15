@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Controller.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -31,7 +32,7 @@ namespace kal
 namespace tools { class ToolProcessor; }
 class SettingsWindow;
 
-class BattlePass : private juce::Timer
+class BattlePass : private kf::Timer
 {
 public:
     explicit BattlePass (Controller&);

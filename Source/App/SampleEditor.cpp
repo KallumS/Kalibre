@@ -62,7 +62,7 @@ SampleEditor::SampleEditor (Controller& ctrl) : c (ctrl)
 
 SampleEditor::~SampleEditor() { c.removeChangeListener (this); }
 
-void SampleEditor::changeListenerCallback (ChangeBroadcaster*)
+void SampleEditor::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     zeroButton.setToggleState (c.zeroCrossings, dontSendNotification);
     if (isVisible()) load();

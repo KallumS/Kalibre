@@ -35,6 +35,7 @@
 #pragma once
 
 #include "Apart.h"
+#include "Messages.h"
 #include "Model.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -66,7 +67,7 @@ public:
 };
 
 class PluginApart : public juce::AudioPluginInstance,
-                    private juce::AsyncUpdater
+                    private kf::AsyncUpdater
 {
 public:
     // The helper: Kalibre's program run as `program --kalibre-plugin …`. Every

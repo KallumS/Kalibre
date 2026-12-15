@@ -26,6 +26,7 @@ tests wrote to the real ones: they weren't run on the Mac for that reason.)
 | --- | --- | --- | --- |
 | `support()`, Kalibre's own | `~/Library/Application Support/Kalibre` | `%APPDATA%\Kalibre` | `~/.config/Kalibre` (or where `~/.config/user-dirs.dirs` says) |
 | `music()`, where a new song is saved | `~/Music/Kalibre` | `Music\Kalibre` | `~/Music/Kalibre` (or where `~/.config/user-dirs.dirs` says) |
+| `settingsFile()`, the window's settings (`kf::PropertiesFile`, [properties.md](properties.md)) | `support()`/`Kalibre.settings` | `support()\Kalibre.settings` | `~/Kalibre/Kalibre.settings`, where JUCE's `PropertiesFile` always put it (moved: `support()`/`Kalibre.settings`) |
 
 What's in `support()`: `Audio.xml` (the audio device), `Plug-ins.xml` and
 `Plug-in Scan.log` (0047), `Editing.json`, `Studio.json`, `Browser.json`,
@@ -116,3 +117,5 @@ before and after a run, and none had changed (the only file that did,
 - 11 December 2026: made (0191). Every place that worked out Kalibre's
   folder asks here; the app tests and the benchmark run in a scratch
   folder.
+- 15 December 2026 (0199, layer 6, piece 6): `settingsFile()`, the place JUCE's
+  `PropertiesFile` gave `Kalibre.settings`, now that Kalibre writes it itself.

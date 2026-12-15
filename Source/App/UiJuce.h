@@ -202,6 +202,10 @@ private:
     std::vector<std::unique_ptr<JuceView>> kids;
     struct ForeignPeer;
     std::vector<std::unique_ptr<ForeignPeer>> foreign;
+    // A view the system draws (kf::ui::NativeChild: the Video tab's film), carried
+    // here: put in this window's own native view, over where it is (0199 layer 6).
+    struct HostedPlacer;
+    std::unique_ptr<HostedPlacer> hostedPlacer;
     bool placing = false;   // JUCE moved it: not told back
     CardDrawing card, cardOver;   // for a view drawn on the card (View::setDrawnOnCard, 0196): under its children, and over
 

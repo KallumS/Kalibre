@@ -430,7 +430,7 @@ void DrumGrid::mouseUp (const kf::ui::Mouse& mouse)
     dragLane = -1;
 }
 
-void DrumGrid::changeListenerCallback (ChangeBroadcaster*)
+void DrumGrid::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     read();
     repaint();
@@ -706,7 +706,7 @@ void StepSequencer::mouseDoubleClick (const kf::ui::Mouse& mouse)
     write ("Tie");
 }
 
-void StepSequencer::changeListenerCallback (ChangeBroadcaster*)
+void StepSequencer::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     if (dragStep < 0) read();
     repaint();
@@ -750,7 +750,7 @@ EuclidEditor::EuclidEditor (Controller& ctrl) : c (ctrl)
 
 EuclidEditor::~EuclidEditor() { c.removeChangeListener (this); }
 
-void EuclidEditor::changeListenerCallback (ChangeBroadcaster*)
+void EuclidEditor::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     if (const auto* clip = c.project.clip (c.selectedClip)) feel.set (clip->euclidFeel);
 }

@@ -30,7 +30,7 @@ struct Placement
     }
 };
 
-class Editor final : public PluginApartEditor, private Timer
+class Editor final : public PluginApartEditor, private kf::Timer
 {
 public:
     Editor (PluginApart& p, wire::Window& w, const std::string& opened) : PluginApartEditor (p), stand (p), win (w)
@@ -284,7 +284,7 @@ private:
     wire::Window& win;
 };
 
-class Shown final : public Host, private Timer, private ComponentListener
+class Shown final : public Host, private kf::Timer, private ComponentListener
 {
 public:
     Shown (AudioPluginInstance& p, wire::Window& w) : win (w), overlay (w)

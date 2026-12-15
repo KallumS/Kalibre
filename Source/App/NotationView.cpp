@@ -57,7 +57,7 @@ float NotationView::playheadX() const
     return x > (float) getWidth() ? -1.0f : x;
 }
 
-void NotationView::changeListenerCallback (ChangeBroadcaster*)
+void NotationView::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     const auto* clip = c.project.clip (c.selectedClip);
     bars.clear();

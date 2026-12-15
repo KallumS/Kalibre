@@ -18,6 +18,7 @@
 #endif
 #include <windows.h>
 
+#include "Messages.h"
 #include "PluginClip.h"
 
 #include <algorithm>
@@ -25,7 +26,7 @@
 
 namespace kal
 {
-struct PluginClip::Native : private juce::Timer
+struct PluginClip::Native : private kf::Timer
 {
     explicit Native (PluginClip& c) : clip (c) { startTimerHz (10); }
     ~Native() override { stopTimer(); release(); }

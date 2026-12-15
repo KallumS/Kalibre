@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Maths.h"
 #include "DrawJuce.h"
 #include "Controller.h"
@@ -89,7 +90,7 @@ private:
 // Kalibre's own view (kf::ui, 0197 layer 2), carried by a JuceView in the
 // main window (uikf::Carried<Arrange>); on the graphics card when it's quicker.
 class Arrange : public kf::ui::View,
-                private juce::ChangeListener,
+                private kf::ChangeListener,
                 public kf::ui::FileDropTarget,
                 public kf::ui::DropTarget,
                 private kf::ui::ScrollBar::Listener
@@ -272,7 +273,7 @@ public:
     void showToolBox (kf::draw::IntPoint screen);
 private:
 
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback();   // each refresh of the screen: the playhead
     kf::draw::IntPoint lastMouse;   // where the pointer was last over it (its tip)
     float lastPlayheadX = -1;

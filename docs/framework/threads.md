@@ -11,10 +11,14 @@ proved against JUCE's `Thread`, `Timer`, `AsyncUpdater`,
 `ChangeBroadcaster` and `MessageManager::callAsync`. Since 0199 layer 6
 every thread of Kalibre's is one of these (the graph's audio workers too,
 started real-time as JUCE's were), and its two thread pools and its weak
-references are its own.
+references are its own. Since 0199 layer 6's sixth piece every timer,
+change message and async update in Kalibre's code is one of these too (76
+uses of JUCE's moved: the controller, its views, the rack, the devices'
+own windows, Battle Pass, the surfaces, the picture taker, the library
+scanner, warped audio, plug-ins apart, the Stereo Split; none left).
 **Code:** `Source/Framework/Threads.*`, `Source/Framework/Weak.h`, `Source/Framework/Messages.*`,
-`Source/App/MessageLoop.*` · **Tests:** `Tests/Framework/TestThreads.cpp`,
-`Tests/App/TestOwnThreads.cpp` · **Decision:** 0194
+`Source/Engine/MessageLoop.*` · **Tests:** `Tests/Framework/TestThreads.cpp`,
+`Tests/App/TestOwnThreads.cpp`, `Tests/App/TestOwnLeftovers.cpp` · **Decision:** 0194, 0199
 
 ## What it does
 
@@ -53,7 +57,11 @@ references are its own.
   a function once.
 - **`kf::AsyncUpdater`**: asked from any thread any number of times,
   `handleAsyncUpdate` runs once on the message thread. It runs where it
-  was first asked for among the other messages.
+  was first asked for among the other messages. On JUCE's message loop its
+  message is made once, as JUCE's is, and posted again each time
+  (`kf::messages::Loop::prepare`): asked for on the audio thread (a plug-in
+  apart's latency, the Stereo Split's automated mode) it makes nothing
+  (0199 layer 6).
 - **`kf::ChangeBroadcaster`**: tells each of its listeners on the message
   thread, in the order they were added. A listener removed during the call
   isn't called if it hadn't been yet, and one added during it waits for the
@@ -102,7 +110,10 @@ whose callback uses its class's members.
   `sendChangeMessage`: any thread.
 - Listeners added or removed, and callbacks: the message thread.
 - **Not for the audio thread.** Posting makes a function, which allocates
-  memory, as JUCE's did.
+  memory, as JUCE's did. The exception, as JUCE's: `triggerAsyncUpdate`
+  (and so `sendChangeMessage`) on JUCE's message loop makes nothing, its
+  message made when the updater was; it takes the queue's lock, as
+  JUCE's did.
 
 ## Each system
 
@@ -147,6 +158,13 @@ Only stopping a thread by force writes anything, to stderr.
 | A thread that won't stop | "threads: a thread that won't stop is stopped by force…" (core test) | stopped by force | the same, and says so |
 | Real-time threads, five sets of options (the graph's workers' among them) | "threads (0199, layer 6): a real-time thread of Kalibre's own is what JUCE's is to the system…" | on this Mac: computation 10 ms, 2 ms with a 2.9 ms period, 50 ms when 60 is refused | the same, to the tick |
 | A thread pool: order, dropped jobs, waits, asked to stop, going | "threads (0199, layer 6): Kalibre's own thread pool runs, drops and waits…" | 22 jobs run, the same waits | the same |
+| A timer's first call after its interval, at 10, 33, 41, 50, 100, 250 and 500 ms (with other timers running, as in the app) | "stage 6 (0199, layer 6): a timer's first call comes after its interval, as JUCE's does…" | the yardstick (on its own JUCE's can come up to 100 ms early: its thread counts a new timer down from its last wake) | passes: within 20 ms of JUCE's, and no more than 2 ms early (whole milliseconds, as JUCE counts) |
+| Timers due together: their order through a stop and a restart in a callback, a timer started from one | "…timers due together come in the order JUCE's do…" | passes | passes |
+| Started and stopped from another thread | "…a timer started and stopped from another thread…" | passes | passes: called on the message thread, none after it's stopped |
+| Every rate (−3 to 2,100 a second) and length asked | "…a timer's interval is JUCE's for every rate and length asked…" | passes | passes: the same intervals |
+| Change messages folded: many sent, sent at once, dispatched now, with no one listening, a listener gone, from 4 threads at once | "…change messages are folded into one call as JUCE's are…" | passes | passes |
+| An async update handled now, cancelled, asked for during its call and from another thread, gone while asked for | "…an async update handled now, cancelled…" | passes | passes |
+| Kalibre's own classes on these, none on JUCE's; the controller's change messages folded | "…Kalibre's timers, change messages and async updates are its own…" | — | passes |
 | Weak references: found, gone, cleared, copies; made on 8 threads at once | "threads (0199, layer 6): Kalibre's own weak reference…" | passes | passes (80,000 made at once) |
 
 ## Measures
@@ -166,3 +184,8 @@ comparison above is its own measure of how on time they are.
   the weak reference; the graph's audio workers, the sound previews, warped
   audio and CLAP's messages moved onto them. No JUCE thread is left in
   Kalibre's code.
+- 15 December 2026 (0199, layer 6, piece 6): Kalibre's last JUCE timers,
+  change messages and async updates moved here (`Timer` 19 uses,
+  `ChangeBroadcaster` 36, `ChangeListener` 17, `AsyncUpdater` 4; none left);
+  an async update's message made once on JUCE's loop, as JUCE's; seven
+  tests against JUCE's, each failing first on a deliberate break.

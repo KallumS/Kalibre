@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Controller.h"
 #include "NoteOptions.h"
 #include "Patterns.h"
@@ -46,7 +47,7 @@ private:
 // Shift-click for an accent, right-click to clear it, drag up or down on a
 // hit to change how hard - or, chosen from the menu at the top left, its
 // chance of playing, random velocity range or random timing (decision 0061).
-class DrumGrid : public kf::ui::View, private juce::ChangeListener, private kf::Timer
+class DrumGrid : public kf::ui::View, private kf::ChangeListener, private kf::Timer
 {
 public:
     explicit DrumGrid (Controller&);
@@ -81,7 +82,7 @@ protected:
     kf::draw::IntRect cellArea() const;
     int nameWidth() const { return theme::px (96); }
     int lit = -1;   // the step being played, or -1
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
     uikf::JuceChildren jucePart { *this };
 };
@@ -92,7 +93,7 @@ protected:
 // left chooses what Option-drag sets: velocity, chance of playing, random
 // velocity range or random timing; with any but velocity, a plain drag sets
 // it too (decision 0061).
-class StepSequencer : public kf::ui::View, private juce::ChangeListener, private kf::Timer
+class StepSequencer : public kf::ui::View, private kf::ChangeListener, private kf::Timer
 {
 public:
     explicit StepSequencer (Controller&);
@@ -123,7 +124,7 @@ private:
     void write (const juce::String&);
     int stepAt (int x) const;
     int lit = -1;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
     uikf::JuceChildren jucePart { *this };
 };
@@ -131,7 +132,7 @@ private:
 // Euclidean: for each drum, how many steps, how many hits spread as evenly as
 // they go, and where the pattern starts. Shown as a circle and written to the
 // clip as you turn the dials. Random rolls them all (decision 0062).
-class EuclidEditor : public kf::ui::View, private juce::ChangeListener, private kf::Timer
+class EuclidEditor : public kf::ui::View, private kf::ChangeListener, private kf::Timer
 {
 public:
     explicit EuclidEditor (Controller&);
@@ -164,7 +165,7 @@ private:
     void apply (Row&);
     std::vector<int> lit;   // each row's step being played
     std::vector<int> litSteps() const;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
     uikf::JuceChildren jucePart { *this };
 };

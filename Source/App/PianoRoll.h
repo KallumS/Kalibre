@@ -38,7 +38,7 @@ namespace kal
 // (LowerZone's Carried<PianoRoll>), on the graphics card when it's quicker
 // (View::setDrawnOnCard). Its mouse code is as it was (0009): the mouse
 // comes as Kalibre's and is read through uikf::Event, JUCE's names.
-class PianoRoll : public kf::ui::View, private juce::ChangeListener, private kf::Timer
+class PianoRoll : public kf::ui::View, private kf::ChangeListener, private kf::Timer
 {
 public:
     explicit PianoRoll (Controller&);
@@ -128,7 +128,7 @@ private:
     void setVelocityAt (const uikf::Event&);
     void articulationMenu (const Note&);
 
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     float lastPlayheadX = -1;
     float playheadX() const { return (float) keyboardWidth() + timeline.xAt (c.playheadExact()); }
     void timerCallback() override;

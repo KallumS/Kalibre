@@ -353,7 +353,7 @@ public:
     DrumMachine& proc;
 };
 
-class DrumMachineEditor : public AudioProcessorEditor, private Timer
+class DrumMachineEditor : public AudioProcessorEditor, private kf::Timer
 {
 public:
     // `held` is the drums as JUCE holds them (OwnProcessor), `p` the drums themselves.

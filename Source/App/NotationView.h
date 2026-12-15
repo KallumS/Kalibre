@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "CcLanes.h"
 #include "Controller.h"
 #include "Notation.h"
@@ -21,7 +22,7 @@ namespace kal
 
 // Kalibre's own view (kf::ui, 0197, layer 2), on screen in a uikf::JuceView
 // (LowerZone's Carried<NotationView>); its buttons and CC lanes still JUCE's.
-class NotationView : public kf::ui::View, private juce::ChangeListener, private kf::Timer
+class NotationView : public kf::ui::View, private kf::ChangeListener, private kf::Timer
 {
 public:
     explicit NotationView (Controller&);
@@ -54,7 +55,7 @@ private:
     int lanesHeight() const;
     float xOfClipTick (Tick) const;       // where a clip tick falls, between the glyphs either side
     Tick clipTickAt (float x) const;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
 public:
     // Where the playhead is drawn, or below zero when it isn't (stopped, or outside the clip).

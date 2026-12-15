@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Controller.h"
 #include "NoteSplitter.h"
 #include "OwnProcessor.h"
@@ -14,7 +15,7 @@
 namespace kal
 {
 
-class NoteSplitterEditor : public juce::AudioProcessorEditor, private juce::ChangeListener
+class NoteSplitterEditor : public juce::AudioProcessorEditor, private kf::ChangeListener
 {
 public:
     // `held` is the splitter as JUCE holds it (OwnProcessor), `p` the splitter itself.
@@ -37,7 +38,7 @@ private:
     juce::OwnedArray<theme::HouseButton> targets;
     int shown = -1;
     juce::Rectangle<int> countArea, textArea;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
+    void changeListenerCallback (kf::ChangeBroadcaster*) override { refresh(); }
 };
 
 } // namespace kal

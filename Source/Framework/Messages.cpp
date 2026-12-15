@@ -93,9 +93,27 @@ struct AsyncUpdater::Pending
     explicit Pending (AsyncUpdater& o) : owner (o) {}
     AsyncUpdater& owner;
     std::atomic<int> shouldDeliver { 0 };
+    // Its message, made once where the app's loop can (JUCE's, as JUCE's own
+    // AsyncUpdater makes one): posting it again makes nothing.
+    std::unique_ptr<messages::Prepared> message;
+
+    static void deliver (Pending& p)
+    {
+        int one = 1;
+        if (p.shouldDeliver.compare_exchange_strong (one, 0))
+            p.owner.handleAsyncUpdate();
+    }
 };
 
-AsyncUpdater::AsyncUpdater() : pending (std::make_shared<Pending> (*this)) {}
+AsyncUpdater::AsyncUpdater() : pending (std::make_shared<Pending> (*this))
+{
+    if (auto* loop = appLoop.load())
+    {
+        // Held weakly: the message may outlive this, waiting in the queue.
+        std::weak_ptr<Pending> weak = pending;
+        pending->message = loop->prepare ([weak] { if (auto p = weak.lock()) Pending::deliver (*p); });
+    }
+}
 
 AsyncUpdater::~AsyncUpdater() { pending->shouldDeliver = 0; }
 
@@ -103,13 +121,13 @@ void AsyncUpdater::triggerAsyncUpdate()
 {
     int expected = 0;
     if (! pending->shouldDeliver.compare_exchange_strong (expected, 1)) return;
-    auto p = pending;
-    const bool posted = messages::post ([p]
+    bool posted = false;
+    if (pending->message != nullptr) posted = pending->message->post();
+    else
     {
-        int one = 1;
-        if (p->shouldDeliver.compare_exchange_strong (one, 0))
-            p->owner.handleAsyncUpdate();
-    });
+        auto p = pending;
+        posted = messages::post ([p] { Pending::deliver (*p); });
+    }
     if (! posted) cancelPendingUpdate();   // as JUCE's: no queue, nothing waiting
 }
 

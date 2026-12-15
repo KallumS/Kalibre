@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Controller.h"
 #include "DeviceRack.h"
 #include "MetersView.h"
@@ -24,7 +25,7 @@ namespace kal
 {
 
 // Kalibre's own view (kf::ui, 0197, layer 2); its buttons JUCE's until layer 4.
-class LowerZone : public kf::ui::View, private juce::ChangeListener
+class LowerZone : public kf::ui::View, private kf::ChangeListener
 {
 public:
     explicit LowerZone (Controller&);
@@ -87,7 +88,7 @@ private:
     void show();
     void gridMenu();
     void selectMenu();
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     uikf::JuceChildren jucePart { *this };
 };
 

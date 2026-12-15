@@ -619,7 +619,7 @@ void Arrange::resized()
     layoutRows();
 }
 
-void Arrange::changeListenerCallback (ChangeBroadcaster*)
+void Arrange::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     // The chord lane is read again only when the notes might have changed.
     const auto stamp = (uint32) c.history.size() * 7919u + (uint32) c.project.nextId;

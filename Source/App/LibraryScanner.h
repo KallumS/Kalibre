@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Threads.h"
 #include "Locks.h"
 #include "Library.h"
@@ -31,7 +32,7 @@ namespace kal
 // or carried in it (a WAV's ACID chunk, unless it's a one-shot). 0 when unknown.
 double audioFileTempo (const juce::String& fileName, const juce::StringPairArray& metadata);
 
-class LibraryScanner : private kf::Thread, private juce::AsyncUpdater
+class LibraryScanner : private kf::Thread, private kf::AsyncUpdater
 {
 public:
     explicit LibraryScanner (kf::File indexFile, juce::int64 openLaterOver = bigIndex);

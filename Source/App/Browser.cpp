@@ -919,7 +919,7 @@ void Browser::showPictures (bool on)
     refreshPlugins();
 }
 
-void Browser::changeListenerCallback (ChangeBroadcaster* from)
+void Browser::changeListenerCallback (kf::ChangeBroadcaster* from)
 {
     if (from == &c)
     {

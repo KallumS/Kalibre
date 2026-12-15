@@ -185,6 +185,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/Threads.cpp
     Source/Framework/Tree.cpp
     Source/Framework/Messages.cpp
+    Source/Framework/Properties.cpp
     Source/Framework/Wasapi.cpp
     Source/Framework/WinMidi.cpp
     Source/Framework/XmlElement.cpp
@@ -216,10 +217,18 @@ if(APPLE)
     target_sources(KalibreFramework PRIVATE Source/Framework/DrawMac.mm Source/Framework/WindowMac.mm Source/Framework/NativeChildMac.mm)
     set_source_files_properties(Source/Framework/WindowMac.mm Source/Framework/NativeChildMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(KalibreFramework PUBLIC "-framework CoreGraphics" "-framework CoreText")
+    # The Video tab's film (kf::ui::Video, 0199 layer 6): AVFoundation, as JUCE's VideoComponent.
+    target_sources(KalibreFramework PRIVATE Source/Framework/VideoMac.mm)
+    set_source_files_properties(Source/Framework/VideoMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    target_link_libraries(KalibreFramework PUBLIC "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo")
     target_link_libraries(KalibreFramework PUBLIC "-framework Metal")
     # kf::gpu's OpenGL renderer (layer 5), Linux's own, built here too for its tests.
     target_sources(KalibreFramework PRIVATE Source/Framework/GpuOpenGL.cpp)
     target_link_libraries(KalibreFramework PUBLIC "-framework OpenGL")
+endif()
+if(NOT APPLE)
+    # No film of Kalibre's own (kf::ui::Video): Linux has none, Windows keeps JUCE's for now.
+    target_sources(KalibreFramework PRIVATE Source/Framework/VideoNone.cpp)
 endif()
 if(NOT APPLE AND NOT WIN32)
     # A plug-in's window's home (kf::ui::NativeChild, 0199 layer 4): X11's, or none without its headers.

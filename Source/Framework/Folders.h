@@ -38,6 +38,11 @@ inline constexpr const char* environmentName = "KALIBRE_FOLDERS";
 juce::File support();
 juce::File music();
 
+// Kalibre's settings file (Kalibre.settings, kf::PropertiesFile), where JUCE's
+// PropertiesFile put it: in support() on the Mac and Windows, and moved; on
+// Linux ~/Kalibre/Kalibre.settings, as it always has been (0199 layer 6).
+juce::File settingsFile();
+
 // Everything under `root` from now on, for this process and those it starts.
 // An empty File puts them back where they belong.
 void useInstead (const juce::File& root);

@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Model.h"
 #include "Text.h"
 
@@ -32,7 +33,7 @@ namespace kal
 
 class Controller;
 
-class ReaperScript : private juce::Timer
+class ReaperScript : private kf::Timer
 {
 public:
     // `path`: the script among the embedded ones ("scripts/midular/midular_import.lua").

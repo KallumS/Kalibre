@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "SettingsWindow.h"
 #include "Controller.h"
 #include "Text.h"
@@ -26,7 +27,7 @@ namespace kal
 {
 
 // Kalibre's own view (kf::ui, 0197, layer 2); its list, search and buttons JUCE's inside it.
-class PluginManagerView : public kf::ui::View, private theme::ListBoxModel, private juce::ChangeListener, private kf::ChangeListener
+class PluginManagerView : public kf::ui::View, private theme::ListBoxModel, private kf::ChangeListener
 {
 public:
     explicit PluginManagerView (Controller&);
@@ -91,8 +92,7 @@ private:
     void listBoxItemClicked (int row, const uikf::Event&) override;
     juce::SparseSet<int> selectionNow, selectionBefore;   // Option-click adds to the one before (decision 0053)
     kf::String getNameForRow (int row) override;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
-    void changeListenerCallback (kf::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;   // the controller and the plug-in list
     uikf::JuceChildren jucePart { *this };   // last: lets go of the list and buttons first
 };
 

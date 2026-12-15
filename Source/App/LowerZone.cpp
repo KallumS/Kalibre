@@ -93,7 +93,7 @@ LowerZone::LowerZone (Controller& ctrl)
 
 LowerZone::~LowerZone() { c.removeChangeListener (this); }
 
-void LowerZone::changeListenerCallback (ChangeBroadcaster*)
+void LowerZone::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     // By Length comes and goes with the focused track's articulation map (0179).
     const auto* t = c.focus();

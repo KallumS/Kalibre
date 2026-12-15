@@ -13,6 +13,7 @@
 // scale, in DeviceRack); one that can't is shown in part, clipped.
 
 #include "Maths.h"
+#include "Messages.h"
 #include "PluginClip.h"
 
 #include <juce_gui_extra/juce_gui_extra.h>
@@ -38,7 +39,7 @@ int quietly (Display*, XErrorEvent* e)
 
 void keepXErrorsQuiet() { XSetErrorHandler (quietly); }
 
-struct PluginClip::Native : private juce::Timer
+struct PluginClip::Native : private kf::Timer
 {
     explicit Native (PluginClip& c) : clip (c) { startTimerHz (10); }
     ~Native() override

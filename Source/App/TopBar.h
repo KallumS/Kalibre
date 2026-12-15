@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "BattlePass.h"
 #include "Controller.h"
 #include "Theme.h"
@@ -41,7 +42,7 @@ struct BarButton : public theme::HouseButton
     bar's: Loop, Punch, Click and Count-in can be hidden.
 */
 // Kalibre's own view (kf::ui, 0197, layer 2); its buttons JUCE's until layer 4.
-class TransportBar : public kf::ui::View, private juce::ChangeListener, private kf::Timer
+class TransportBar : public kf::ui::View, private kf::ChangeListener, private kf::Timer
 {
 public:
     explicit TransportBar (Controller&);
@@ -65,13 +66,13 @@ public:
 
 private:
     Controller& c;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { update(); }
+    void changeListenerCallback (kf::ChangeBroadcaster*) override { update(); }
     void timerCallback() override { update(); }
     uikf::JuceChildren jucePart { *this };
 };
 
 // Kalibre's own view (kf::ui, 0197, layer 2), its readouts too; its buttons JUCE's until layer 4.
-class TopBar : public kf::ui::View, private juce::ChangeListener, private kf::Timer
+class TopBar : public kf::ui::View, private kf::ChangeListener, private kf::Timer
 {
 public:
     explicit TopBar (Controller&);
@@ -156,7 +157,7 @@ private:
     double dragStartBpm = 120;
     juce::String lastChord;
 
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
     void update();
     void editTempo();

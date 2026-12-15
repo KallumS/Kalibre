@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "WorkClock.h"
 #include "Ui.h"
 #include "Files.h"
@@ -53,7 +54,7 @@ enum class EditorKind { PianoRoll, Drums, Steps, Euclid, Notation };
 // The numbers are kept in saved workspaces: 3 was the clip launcher, taken out (0098).
 enum class ZoneTab { Devices = 0, Editor = 1, Mixer = 2, Meters = 4, Video = 5 };
 
-class Controller : public juce::ChangeBroadcaster, private juce::Timer
+class Controller : public kf::ChangeBroadcaster, private kf::Timer
 {
 public:
     explicit Controller (Engine&);

@@ -166,7 +166,7 @@ void PianoRoll::resized()
     uikf::place (lanes, uikf::area (*this).removeFromBottom (ccHeight()));
 }
 
-void PianoRoll::changeListenerCallback (ChangeBroadcaster*)
+void PianoRoll::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     if (shownClip != c.selectedClip) showClip();
     else followChanges();

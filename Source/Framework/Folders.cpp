@@ -24,6 +24,16 @@ juce::File support()
                .getChildFile ("Kalibre");
 }
 
+juce::File settingsFile()
+{
+    // As JUCE's PropertiesFile::Options::getDefaultFile with Kalibre's options (folder
+    // "Kalibre", or the moved folder's whole path, which JUCE took as it is).
+   #if JUCE_LINUX || JUCE_BSD
+    if (movedTo() == juce::File()) return juce::File ("~").getChildFile ("Kalibre").getChildFile ("Kalibre.settings");
+   #endif
+    return support().getChildFile ("Kalibre.settings");
+}
+
 juce::File music()
 {
     if (const auto root = movedTo(); root != juce::File()) return root.getChildFile ("Music");

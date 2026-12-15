@@ -37,7 +37,7 @@ Cache& cache()
     return c;
 }
 
-struct Broadcaster : public ChangeBroadcaster {};
+struct Broadcaster : public kf::ChangeBroadcaster {};
 Broadcaster& broadcaster()
 {
     static Broadcaster b;
@@ -137,7 +137,7 @@ bool keep (const Image& img, const kf::plugins::Description& d)
     return true;
 }
 
-ChangeBroadcaster& changes() { return broadcaster(); }
+kf::ChangeBroadcaster& changes() { return broadcaster(); }
 
 void letGo() { cache().images.clear(); }
 size_t held() { return cache().images.size(); }

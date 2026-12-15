@@ -18,7 +18,9 @@
     runDispatchLoopUntil is then the message thread.
 
     Not for the audio thread: posting makes a function, which allocates (as
-    JUCE's did).
+    JUCE's did). An async update (and so a change message) asked for there
+    makes nothing on JUCE's loop: its message is made once, as JUCE's is
+    (Loop::prepare, 0199 layer 6).
 
     No JUCE. Proved against JUCE's in an app test (Tests/App/TestOwnThreads.cpp)
     and on its own (Tests/Framework/TestThreads.cpp).
@@ -38,6 +40,15 @@ namespace kf
 {
 namespace messages
 {
+    // A message made once and posted again and again, making nothing each time
+    // (an async update's, as JUCE's own: 0199 layer 6, so one asked for on the
+    // audio thread doesn't allocate).
+    struct Prepared
+    {
+        virtual ~Prepared() = default;
+        virtual bool post() = 0;
+    };
+
     // The app's message loop (JUCE's, for now).
     struct Loop
     {
@@ -45,6 +56,8 @@ namespace messages
         virtual bool post (std::function<void()>) = 0;
         virtual bool isMessageThread() = 0;
         virtual void runDispatchLoopUntil (int milliseconds) = 0;
+        // The message to post for an async update; nullptr: each post a function.
+        virtual std::unique_ptr<Prepared> prepare (std::function<void()>) { return nullptr; }
     };
 
     // The loop to use; nullptr: kf's own.

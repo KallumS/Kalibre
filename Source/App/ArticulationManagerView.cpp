@@ -134,7 +134,7 @@ void ArticulationManagerView::importFolders (const Array<juce::File>& folders)
     uikf::ask (w, [go] (int r, const kf::ui::Question& asked) { if (r == 1) go(); });
 }
 
-void ArticulationManagerView::changeListenerCallback (ChangeBroadcaster*) { if (isShowing()) refresh(); }
+void ArticulationManagerView::changeListenerCallback (kf::ChangeBroadcaster*) { if (isShowing()) refresh(); }
 
 void ArticulationManagerView::refresh()
 {

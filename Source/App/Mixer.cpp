@@ -477,7 +477,7 @@ bool Mixer::inSight (const Strip& s) const
     return b.getRight() >= seen.getX() && b.getX() <= seen.getRight();
 }
 
-void Mixer::changeListenerCallback (ChangeBroadcaster*)
+void Mixer::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     // Room made first: JUCE's String grew by exactly what's added, copying itself
     // each time, and thousands of tracks made that the mixer's slowest part (0175).

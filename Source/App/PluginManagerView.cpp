@@ -126,13 +126,8 @@ PluginManagerView::~PluginManagerView()
     c.removeChangeListener (this);
 }
 
-// The plug-in list: Kalibre's own (0199, layer 4).
-void PluginManagerView::changeListenerCallback (kf::ChangeBroadcaster*)
-{
-    if (isShowing()) refresh();
-}
-
-void PluginManagerView::changeListenerCallback (ChangeBroadcaster* from)
+// The controller, or the plug-in list (both Kalibre's own, 0199 layer 6).
+void PluginManagerView::changeListenerCallback (kf::ChangeBroadcaster* from)
 {
     if (! isShowing()) return;
     if (from == &c) { updateButtons(); return; }

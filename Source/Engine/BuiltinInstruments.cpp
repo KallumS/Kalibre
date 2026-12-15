@@ -227,7 +227,7 @@ private:
 class SamplerEditor : public AudioProcessorEditor,
                       public FileDragAndDropTarget,
                       public DragAndDropTarget,
-                      private Timer
+                      private kf::Timer
 {
 public:
     SamplerEditor (OwnProcessor& held, KalibreSampler& p) : AudioProcessorEditor (held), proc (p), knobs (held, p)

@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Threads.h"
 #include "Locks.h"
 #include "Model.h"
@@ -47,7 +48,7 @@ struct CachedAudio
     double sampleRate = 48000;
 };
 
-class AudioCache : private juce::AsyncUpdater
+class AudioCache : private kf::AsyncUpdater
 {
 public:
     AudioCache();

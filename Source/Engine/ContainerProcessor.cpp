@@ -585,7 +585,7 @@ public:
     uikf::JuceChildren jucePart { *this };   // last: lets go of its JUCE controls first
 };
 
-class ContainerEditor : public AudioProcessorEditor, private Timer, private ComponentListener
+class ContainerEditor : public AudioProcessorEditor, private kf::Timer, private ComponentListener
 {
 public:
     // `held` is the Container as JUCE holds it (OwnProcessor), `p` the Container itself.

@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Locks.h"
 #include "OwnMidi.h"
 #include "Controller.h"
@@ -29,7 +30,7 @@
 namespace kal
 {
 
-class Surfaces : private juce::Timer
+class Surfaces : private kf::Timer
 {
 public:
     explicit Surfaces (Controller&);

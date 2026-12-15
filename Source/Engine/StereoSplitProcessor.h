@@ -27,6 +27,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "SplitProcessor.h"
 
 namespace kal
@@ -36,7 +37,7 @@ PluginRef stereoSplitRef();
 
 class StereoSplitProcessor : public SplitProcessor,
                              private kf::audio::Parameter::Listener,
-                             private juce::AsyncUpdater
+                             private kf::AsyncUpdater
 {
 public:
     enum PartIndex { left = 0, middle = 1, right = 2, sides = 3 };

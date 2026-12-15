@@ -27,6 +27,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "Maths.h"
 #include "Controller.h"
 #include "Theme.h"
@@ -42,7 +43,7 @@ class PluginWindow;
 
 // Kalibre's own view (kf::ui, 0197 layer 2), its panels too; a plug-in's own
 // window is JUCE's part inside its panel until stage 6 (uikf::Foreign).
-class DeviceRack : public kf::ui::View, public kf::ui::DropTarget, private juce::ChangeListener, private juce::Timer
+class DeviceRack : public kf::ui::View, public kf::ui::DropTarget, private kf::ChangeListener, private kf::Timer
 {
 public:
     // A plug-in's window opens only once its panel is in a window on the screen
@@ -129,7 +130,7 @@ private:
     void layoutStrip();
     void placeEditors();
     void closeStaleWindows();
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
 };
 

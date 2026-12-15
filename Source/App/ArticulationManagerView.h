@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "SettingsWindow.h"
 #include "Controller.h"
 #include "Theme.h"
@@ -23,7 +24,7 @@ namespace kal
 {
 
 // Kalibre's own view (kf::ui, 0197, layer 2); its lists, fields and buttons JUCE's until layer 4.
-class ArticulationManagerView : public kf::ui::View, private juce::ChangeListener
+class ArticulationManagerView : public kf::ui::View, private kf::ChangeListener
 {
 public:
     explicit ArticulationManagerView (Controller&);
@@ -82,7 +83,7 @@ private:
     kf::draw::IntRect infoArea;
     const Row* chosenRow() const;
     void chosenChanged();
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void changeListenerCallback (kf::ChangeBroadcaster*) override;
     uikf::JuceChildren jucePart { *this };
 };
 

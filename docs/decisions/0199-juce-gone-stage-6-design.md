@@ -402,3 +402,15 @@ switch, as the window's and the audio files' do.
   Not as JUCE: a write to a gone peer returns -1 rather than ending the
   program with SIGPIPE; an accepted connection isn't leaked as its listener
   closes; an exit code read twice stays.
+- Layer 6, piece 6, the Video tab and the small leftovers (15 December):
+  every JUCE `Timer`, `ChangeBroadcaster`/`ChangeListener` and
+  `AsyncUpdater` in Source and tools on kf's (about 45 files; an async
+  update from the audio thread no longer allocates); `kf::PropertiesFile`
+  (`Properties.h`, docs/framework/properties.md) writing JUCE's settings
+  file to the byte, at JUCE's place (`kf::folders::settingsFile`), older
+  files read; on the Mac `kf::ui::Video` (`VideoMac.mm`, video.md), an
+  AVPlayer as JUCE's, and the app no longer links `juce_video` there.
+  `ValueTree` had no uses. 11 tests against JUCE's, each failing first on
+  a deliberate break. Left: Windows' film (JUCE's DirectShow player, about
+  700 lines to port, not buildable here), and `UndoManager` where JUCE's
+  attachments need it.

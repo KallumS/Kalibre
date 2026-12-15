@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include "Messages.h"
 #include "PluginManager.h"
 #include "Files.h"
 
@@ -55,7 +56,7 @@ inline constexpr int widest = 600, tallest = 280;
 // Writes it (made smaller to fit widest by tallest, its shape kept), and the browser shows it at once.
 bool keep (const juce::Image&, const kf::plugins::Description&);
 // Told when a picture is kept or forgotten.
-juce::ChangeBroadcaster& changes();
+kf::ChangeBroadcaster& changes();
 // Lets go of every picture held in memory (0144): the browser does when the
 // pictures it showed aren't on screen any more (a heading folded, a search, the
 // tab or the browser shut). Those shown again are read again, quickly.
@@ -79,7 +80,7 @@ class PictureWindow;
 // picture taken once it has drawn, the window closed and the plug-in let go
 // of, then the next. One that closes Kalibre is noted (`Skipped.txt`) and
 // passed over the next time.
-class Taker : private juce::Timer
+class Taker : private kf::Timer
 {
 public:
     Taker (PluginManager&, double sampleRate);
