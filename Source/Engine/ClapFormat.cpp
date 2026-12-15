@@ -8,6 +8,7 @@
 #include "Plugin.h"
 #include "Draw.h"
 #include "Messages.h"
+#include "Programs.h"
 
 #include <clap/clap.h>
 
@@ -41,7 +42,7 @@ struct Library
             if (! files.isEmpty()) binary = files.getFirst();
         }
        #endif
-        if (! lib.open (binary.getFullPathName())) return;
+        if (! lib.open (kf::String (binary.getFullPathName().toStdString()))) return;
         entry = static_cast<const clap_plugin_entry_t*> (lib.getFunction ("clap_entry"));
         if (entry && clap_version_is_compatible (entry->clap_version) && entry->init (bundle.getFullPathName().toRawUTF8()))
             initialised = true;
@@ -60,7 +61,7 @@ struct Library
         return entry ? static_cast<const clap_plugin_factory_t*> (entry->get_factory (CLAP_PLUGIN_FACTORY_ID)) : nullptr;
     }
 
-    DynamicLibrary lib;
+    kf::DynamicLibrary lib;
     const clap_plugin_entry_t* entry = nullptr;
     bool initialised = false;
 };

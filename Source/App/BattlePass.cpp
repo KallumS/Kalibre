@@ -3,6 +3,7 @@
 #include "SettingsWindow.h"
 #include "OwnTypes.h"
 #include "Folders.h"
+#include "Programs.h"
 #include "Editors.h"
 #include "LuaTool.h"
 #include "Song.h"
@@ -391,8 +392,9 @@ int r_nothing (lua_State*) { return 0; }
 // SWS's: open a file in its own app (the plug-in list).
 int r_CF_ShellExecute (lua_State* L)
 {
-    const File f (String::fromUTF8 (luaL_checkstring (L, 1)));
-    lua_pushboolean (L, f.startAsProcess());
+    // JUCE's File::startAsProcess: there, then opened by the system.
+    const kf::File f ((kf::String (luaL_checkstring (L, 1))));
+    lua_pushboolean (L, f.exists() && kf::openDocument (f.getFullPathName()));
     return 1;
 }
 

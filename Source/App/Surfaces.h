@@ -22,14 +22,14 @@
 #include "Hui.h"
 #include "McpServer.h"
 
+#include "Osc.h"
+
 #include <juce_audio_devices/juce_audio_devices.h>
-#include <juce_osc/juce_osc.h>
 
 namespace kal
 {
 
-class Surfaces : private juce::Timer,
-                 private juce::OSCReceiver::Listener<juce::OSCReceiver::MessageLoopCallback>
+class Surfaces : private juce::Timer
 {
 public:
     explicit Surfaces (Controller&);
@@ -40,7 +40,7 @@ public:
     // What a surface did, as the controller sees it; public for the tests.
     void mackie (const juce::MidiMessage&);
     void hui (const juce::MidiMessage&);       // a HUI surface (decision 0043)
-    void osc (const juce::OSCMessage&);
+    void osc (const kf::osc::Message&);
     std::vector<Id> strips() const;   // the tracks on the eight strips now
     int bank = 0;
 
@@ -78,8 +78,8 @@ private:
     int playShown = -1, recordShown = -1, cycleShown = -1;
     std::string timeShown;
 
-    std::unique_ptr<juce::OSCReceiver> oscIn;
-    juce::OSCSender oscOut;
+    std::unique_ptr<kf::osc::Receiver> oscIn;
+    kf::osc::Sender oscOut;
     bool oscConnected = false;
     std::map<juce::String, juce::String> oscShown;
 
@@ -88,7 +88,6 @@ private:
     void feedback (bool everything);
     void oscFeedback();
     void timerCallback() override;
-    void oscMessageReceived (const juce::OSCMessage& m) override { osc (m); }
     Track* stripTrack (int strip);
 };
 

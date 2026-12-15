@@ -147,6 +147,8 @@ place the two meet until the devices stop being JUCE's processors.
 | XML written: header, indents, wrapping, escapes, numbers, every format option | "xml (0194, layer 5): trees made by chance, written…": 12,000 trees in random formats | passes | passes (byte for byte) |
 | A device's XML state (copyXmlToBinary, getXmlFromBinary) | the same test: 4,000 states | passes | passes (byte for byte) |
 | XML read: what JUCE wrote, and that damaged | "xml (0194, layer 5): what JUCE wrote…": 3,000 files, 24,000 spoilt (comments, CDATA, entities, cuts) | passes | passes (the same answer every time) |
+| JSON read as JUCE's `var` read it: whole numbers, decimals, words, true and false, lists and objects as numbers, switches and words (`kf::json::toInt`, `toBool`, `toDouble`, `toText`, `has`, `property`) | "stage 6 (0199, layer 6): JSON is read as JUCE's var reads it: …": 20,000 objects by chance | passes | passes (an object as words is "" where JUCE's gives its address in memory; Kalibre never asks) |
+| The workspace, the editing file, crash reports and bench.json written and read with kf (0199, layer 6) | "window: a key can be given to another command, …", "lower zone: the clip launcher is gone; …", "UAT 9 December: editing choices are read back …", "crash reports: " (3) | passes | passes |
 | ValueTree bytes written and read, cut short | "tree (0194, layer 5)…": 3,000 trees, 15,769 cuts; every value read as int, int64, double, bool and text | passes | passes |
 | JSON written in every spacing, places and encoding | "json (0194, layer 5)…": 9,000 values | passes | passes (byte for byte) |
 | JSON read, and damaged, with JUCE's error messages | the same test: 18,000 spoilt texts | passes | passes |
@@ -171,3 +173,7 @@ before and after.
   added (JUCE's `MemoryBlock` text and `Base64`, proved on 4,000 blocks);
   every built-in device's state written and read with kf, proved by a test
   written first against JUCE's code: the same bytes.
+- 15 December 2026, Build 0 (local): `kf::json::toInt`, `toBool`,
+  `toDouble`, `toText`, `has` and `property`, reading values as JUCE's `var`
+  read them (0199, layer 6, piece 5); the workspace, the editing file, macOS's
+  crash reports and KalibreBench's `bench.json` moved onto kf::json.

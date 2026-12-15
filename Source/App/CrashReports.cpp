@@ -2,6 +2,7 @@
 #include "Maths.h"
 #include "CrashReports.h"
 #include "Folders.h"
+#include "Json.h"
 
 #include "CrashContext.h"
 
@@ -215,6 +216,25 @@ File systemReports()
    #endif
 }
 
+namespace
+{
+// The .ips's JSON, read as JUCE's var read it (kf::json): a property not there, or not an
+// object's, is what's given instead.
+using Json = kf::json::Value;
+Json parseJson (const String& text) { return kf::json::parse (kf::String (text.toStdString())); }
+String textOf (const Json& v, const char* name, const String& otherwise = {})
+{
+    return kf::json::has (v, name) ? String::fromUTF8 (kf::json::toText (kf::json::property (v, name)).toRawUTF8()) : otherwise;
+}
+int wholeOf (const Json& v, const char* name, int otherwise) { return kf::json::has (v, name) ? kf::json::toInt (kf::json::property (v, name)) : otherwise; }
+int count (const Json& list) { return list.is_array() ? (int) list.size() : 0; }
+const Json& item (const Json& list, int i)
+{
+    static const Json none;
+    return i >= 0 && i < count (list) ? list[(size_t) i] : none;
+}
+} // namespace
+
 File bringInSystemReport (const File& folder, const File& systemFolder, Time since, const String& version)
 {
     if (systemFolder == File() || ! systemFolder.isDirectory()) return {};
@@ -224,9 +244,9 @@ File bringInSystemReport (const File& folder, const File& systemFolder, Time sin
     auto isHelpers = [] (const File& f)
     {
         const auto text = f.loadFileAsString();
-        const auto body = JSON::parse (text.fromFirstOccurrenceOf ("\n", false, false));
-        const auto parent = body.getProperty ("parentProc", {}).toString();
-        return parent.isNotEmpty() && parent == body.getProperty ("procName", {}).toString();
+        const auto body = parseJson (text.fromFirstOccurrenceOf ("\n", false, false));
+        const auto parent = textOf (body, "parentProc");
+        return parent.isNotEmpty() && parent == textOf (body, "procName");
     };
     File newest;
     for (auto& f : systemFolder.findChildFiles (File::findFiles, false, "Kalibre*.ips"))
@@ -236,27 +256,27 @@ File bringInSystemReport (const File& folder, const File& systemFolder, Time sin
 
     // An .ips is a line of JSON about the report, then the report as JSON.
     const auto text = newest.loadFileAsString();
-    const auto header = JSON::parse (text.upToFirstOccurrenceOf ("\n", false, false));
-    const auto body = JSON::parse (text.fromFirstOccurrenceOf ("\n", false, false));
-    const auto ran = header.getProperty ("app_version", version).toString();
+    const auto header = parseJson (text.upToFirstOccurrenceOf ("\n", false, false));
+    const auto body = parseJson (text.fromFirstOccurrenceOf ("\n", false, false));
+    const auto ran = textOf (header, "app_version", version);
     String what = "an unknown cause", where;
-    if (auto* o = body.getDynamicObject())
+    if (body.is_object())
     {
-        const auto exception = o->getProperty ("exception");
-        what = inWords (exception.getProperty ("signal", {}).toString(), exception.getProperty ("type", {}).toString());
+        const auto& exception = kf::json::property (body, "exception");
+        what = inWords (textOf (exception, "signal"), textOf (exception, "type"));
         // The crashed thread's first calls, each with the program or plug-in it's in.
-        const auto images = o->getProperty ("usedImages");
-        const int faulting = (int) o->getProperty ("faultingThread");
-        const auto threads = o->getProperty ("threads");
-        if (threads.isArray() && faulting >= 0 && faulting < threads.size())
+        const auto& images = kf::json::property (body, "usedImages");
+        const int faulting = wholeOf (body, "faultingThread", 0);
+        const auto& threads = kf::json::property (body, "threads");
+        if (threads.is_array() && faulting >= 0 && faulting < count (threads))
         {
-            const auto frames = threads[faulting].getProperty ("frames", {});
-            for (int i = 0; frames.isArray() && i < kf::smallest (12, frames.size()); ++i)
+            const auto& frames = kf::json::property (item (threads, faulting), "frames");
+            for (int i = 0; frames.is_array() && i < kf::smallest (12, count (frames)); ++i)
             {
-                const auto frame = frames[i];
-                const int image = (int) frame.getProperty ("imageIndex", -1);
-                const auto in = images.isArray() && image >= 0 && image < images.size() ? images[image].getProperty ("name", {}).toString() : String();
-                where << "  " << i << "  " << frame.getProperty ("symbol", "?").toString() << (in.isNotEmpty() ? "  (" + in + ")" : String()) << "\n";
+                const auto& frame = item (frames, i);
+                const int image = wholeOf (frame, "imageIndex", -1);
+                const auto in = images.is_array() && image >= 0 && image < count (images) ? textOf (item (images, image), "name") : String();
+                where << "  " << i << "  " << textOf (frame, "symbol", "?") << (in.isNotEmpty() ? "  (" + in + ")" : String()) << "\n";
             }
         }
     }

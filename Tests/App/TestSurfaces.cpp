@@ -54,15 +54,15 @@ TEST ("surfaces: OSC moves the transport and the tracks")
     c.project = demo::song();
     c.refresh();
     Surfaces s (c);
-    s.osc (OSCMessage ("/kalibre/track/2/volume", (float) mackie::dbToFader (-6.0)));
+    s.osc (kf::osc::Message ("/kalibre/track/2/volume", (float) mackie::dbToFader (-6.0)));
     CHECK (std::abs (c.project.tracks[1].volumeDb + 6.0) < 0.05);
-    s.osc (OSCMessage ("/kalibre/track/2/solo", (int32) 1));
+    s.osc (kf::osc::Message ("/kalibre/track/2/solo", (int32) 1));
     CHECK (c.project.tracks[1].solo);
-    s.osc (OSCMessage ("/kalibre/tempo", 140.0f));
+    s.osc (kf::osc::Message ("/kalibre/tempo", 140.0f));
     CHECK (std::abs (c.project.tempo.bpmAt (0) - 140.0) < 1e-6);
-    s.osc (OSCMessage ("/kalibre/locate", 3.0f));
+    s.osc (kf::osc::Message ("/kalibre/locate", 3.0f));
     CHECK_EQ (c.cursor, c.project.tempo.barStart (2));
-    s.osc (OSCMessage ("/kalibre/loop", (int32) 1));
+    s.osc (kf::osc::Message ("/kalibre/loop", (int32) 1));
     CHECK (c.project.loop.on);
 }
 

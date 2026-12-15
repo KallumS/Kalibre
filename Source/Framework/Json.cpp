@@ -1,6 +1,7 @@
 // kf::json (decision 0194, layer 5): JUCE's JSON writer and parser, step for step, over
 // Core's ordered JSON values. docs/framework/xml-json.md.
 #include "Json.h"
+#include "Tree.h"
 
 #include <array>
 #include <cmath>
@@ -465,6 +466,46 @@ Value fromString (const String& source)
     }
     catch (const Parser::Error&) {}
     return {};
+}
+
+
+//==============================================================================
+namespace
+{
+// As JUCE's var held what its parser made.
+var asVar (const Value& v)
+{
+    if (v.is_boolean()) return var (v.get<bool>());
+    if (v.is_number_integer() || v.is_number_unsigned())
+    {
+        const auto n = v.is_number_unsigned() ? (std::int64_t) v.get<std::uint64_t>() : v.get<std::int64_t>();
+        if (n >= -2147483647LL - 1 && n <= 2147483647LL) return var ((int) n);
+        return var ((int64_t) n);
+    }
+    if (v.is_number_float()) return var (v.get<double>());
+    if (v.is_string()) return var (String (v.get<std::string>()));
+    if (v.is_array())
+    {
+        std::vector<var> items;
+        for (auto& e : v) items.push_back (asVar (e));
+        return var (std::move (items));
+    }
+    return {};
+}
+} // namespace
+
+int toInt (const Value& v) { return v.is_object() ? 0 : (int) asVar (v); }
+bool toBool (const Value& v) { return v.is_object() || (bool) asVar (v); }
+double toDouble (const Value& v) { return v.is_object() ? 0.0 : (double) asVar (v); }
+String toText (const Value& v) { return v.is_object() ? String() : asVar (v).toString(); }
+
+bool has (const Value& object, const char* name) { return object.is_object() && object.contains (name); }
+
+const Value& property (const Value& object, const char* name)
+{
+    static const Value none;
+    if (! has (object, name)) return none;
+    return object[name];
 }
 
 } // namespace kf::json

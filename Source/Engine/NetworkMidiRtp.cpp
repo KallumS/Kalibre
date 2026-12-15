@@ -7,6 +7,7 @@
 #include "System.h"
 #include "Clock.h"
 #include "Maths.h"
+#include "Sockets.h"
 #include "NetworkMidi.h"
 #include "Threads.h"
 
@@ -46,7 +47,7 @@ public:
         close();
         for (int p = first > 0 ? first : 5004; p < (first > 0 ? first + 2 : 5100); p += 2)
         {
-            auto c = std::make_unique<DatagramSocket> (false), d = std::make_unique<DatagramSocket> (false);
+            auto c = std::make_unique<kf::DatagramSocket> (false), d = std::make_unique<kf::DatagramSocket> (false);
             if (c->bindToPort (p) && d->bindToPort (p + 1))
             {
                 control = std::move (c);
@@ -112,12 +113,12 @@ private:
     struct Peer
     {
         std::uint32_t ssrc = 0;
-        String address;
+        kf::String address;
         int controlPort = 0, dataPort = 0;
     };
     struct Outgoing { std::uint8_t bytes[3] {}; int size = 0; double when = 0; };
 
-    std::unique_ptr<DatagramSocket> control, data;
+    std::unique_ptr<kf::DatagramSocket> control, data;
     std::uint32_t ssrc = 0;
     std::uint16_t sequence = 0;
     std::vector<Peer> peerList;   // the session's thread's
@@ -134,7 +135,7 @@ private:
             for (auto* socket : { control.get(), data.get() })
                 if (socket != nullptr && socket->waitUntilReady (true, 1) == 1)
                 {
-                    String from;
+                    kf::String from;
                     int fromPort = 0;
                     const int n = socket->read (buffer.data(), (int) buffer.size(), false, from, fromPort);
                     if (n > 0) handle (socket == data.get(), rtpmidi::Bytes (buffer.begin(), buffer.begin() + n), from, fromPort);
@@ -150,7 +151,7 @@ private:
         return peerList.back();
     }
 
-    void reply (DatagramSocket& socket, const rtpmidi::Session& s, const String& to, int toPort)
+    void reply (kf::DatagramSocket& socket, const rtpmidi::Session& s, const kf::String& to, int toPort)
     {
         const auto b = rtpmidi::write (s);
         socket.write (to, toPort, b.data(), (int) b.size());
@@ -163,7 +164,7 @@ private:
         peerCount = connected;
     }
 
-    void handle (bool onData, const rtpmidi::Bytes& b, const String& from, int fromPort)
+    void handle (bool onData, const rtpmidi::Bytes& b, const kf::String& from, int fromPort)
     {
         auto& socket = onData ? *data : *control;
         if (const auto s = rtpmidi::readSession (b))

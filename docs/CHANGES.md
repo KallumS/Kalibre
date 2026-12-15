@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 15 December 2026
 
+- Kalibre's own network, OSC and other programs: agents' MCP connection, OSC control surfaces, network MIDI, opening a page or file, running another program and loading a plug-in's library are Kalibre's own code, each against JUCE's; a write to a connection that's gone no longer ends Kalibre (stage 6, 0199 layer 6)
 - Zip files (File > Archive, DAWproject, MusicXML's .mxl), the patches' squeezed files and everything a plug-in apart sends its helper are read and written by Kalibre's own streams and its own copy of zlib, JUCE's to the byte (stage 6, 0199 layer 6)
 - Kalibre's own views (the arrangement, the piano roll, the rack, the mixer, the browser, the library, the toolbox and the rest) hold Kalibre's own rectangles, points, lines, colours, shapes and strokes rather than JUCE's, each with JUCE's sums; every picture as before, to the pixel (stage 6, 0199 layer 5)
 - On Windows and Linux the Open and Save panels are made by Kalibre itself, set as JUCE's set them: Windows' own dialog, and on Linux the desktop's (zenity or kdialog); `KALIBRE_JUCE_FILE_PANELS=on` brings JUCE's back (stage 6, 0199 layer 5)

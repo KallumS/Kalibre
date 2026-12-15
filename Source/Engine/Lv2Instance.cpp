@@ -49,6 +49,7 @@
 #include "Files.h"
 #include "Weak.h"
 #include "Lv2Ui.h"
+#include "Programs.h"
 
 #ifdef Bool
  #undef Bool   // X11's
@@ -110,7 +111,6 @@ extern "C"
 #include <cstdio>
 #include <cstring>
 #include <deque>
-#include <dlfcn.h>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -1882,9 +1882,8 @@ std::vector<std::string> presetUrisFor (LilvWorld* w, const LilvPlugin* plugin)
 // DynamicLibrary: RTLD_LOCAL | RTLD_NOW, an empty path the program itself).
 struct UiLibrary
 {
-    explicit UiLibrary (const std::string& path) : handle (dlopen (path.empty() ? nullptr : path.c_str(), RTLD_LOCAL | RTLD_NOW)) {}
-    ~UiLibrary() { if (handle != nullptr) dlclose (handle); }
-    void* handle = nullptr;
+    explicit UiLibrary (const std::string& path) { library.open (kf::String (path)); }
+    kf::DynamicLibrary library;
     UiLibrary (const UiLibrary&) = delete;
     UiLibrary& operator= (const UiLibrary&) = delete;
 };
@@ -1899,7 +1898,7 @@ public:
         : w (worldIn), library (std::make_shared<UiLibrary> (libraryPath))
     {
         using GetDescriptor = const LV2UI_Descriptor* (*) (uint32_t);
-        const auto get = library->handle != nullptr ? reinterpret_cast<GetDescriptor> (dlsym (library->handle, "lv2ui_descriptor")) : nullptr;
+        const auto get = reinterpret_cast<GetDescriptor> (library->library.getFunction ("lv2ui_descriptor"));
         if (get == nullptr) return;
         for (uint32_t i = 0;; ++i)
         {

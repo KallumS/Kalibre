@@ -62,10 +62,11 @@ void Surfaces::configure()
     oscShown.clear();
     if (s.oscOn)
     {
-        oscIn = std::make_unique<OSCReceiver>();
-        if (oscIn->connect (s.oscPort)) oscIn->addListener (this);
-        else c.say ("OSC couldn't listen on port " + String (s.oscPort) + ": something else is using it.", true);
-        oscConnected = oscOut.connect (String (s.oscReplyHost), s.oscReplyPort);
+        // Each message on the message thread, as a click (a bundle's are left, as they were).
+        oscIn = std::make_unique<kf::osc::Receiver>();
+        oscIn->onMessage = [this] (const kf::osc::Message& m) { osc (m); };
+        if (! oscIn->connect (s.oscPort)) c.say ("OSC couldn't listen on port " + String (s.oscPort) + ": something else is using it.", true);
+        oscConnected = oscOut.connect (kf::String (s.oscReplyHost), s.oscReplyPort);
     }
 
     // AI agents (decision 0099).
@@ -417,7 +418,7 @@ void Surfaces::huiFeedback (bool everything)
 }
 
 //==============================================================================
-void Surfaces::osc (const OSCMessage& m)
+void Surfaces::osc (const kf::osc::Message& m)
 {
     const auto address = m.getAddressPattern().toString();
     auto number = [&m] (double fallback) -> double
@@ -472,27 +473,27 @@ void Surfaces::osc (const OSCMessage& m)
 void Surfaces::oscFeedback()
 {
     if (! oscConnected) return;
-    auto sendIfChanged = [this] (const String& address, const OSCArgument& value, const String& key)
+    auto sendIfChanged = [this] (const String& address, const kf::osc::Argument& value, const String& key)
     {
         if (oscShown[address] == key) return;
         oscShown[address] = key;
-        oscOut.send (OSCMessage (OSCAddressPattern (address), value));
+        oscOut.send (kf::osc::Message (kf::osc::AddressPattern (kf::String (address)), value));
     };
-    sendIfChanged ("/kalibre/playing", OSCArgument ((int32) c.engine.isPlaying()), String ((int) c.engine.isPlaying()));
-    sendIfChanged ("/kalibre/recording", OSCArgument ((int32) c.engine.isRecording()), String ((int) c.engine.isRecording()));
+    sendIfChanged ("/kalibre/playing", kf::osc::Argument ((int32) c.engine.isPlaying()), String ((int) c.engine.isPlaying()));
+    sendIfChanged ("/kalibre/recording", kf::osc::Argument ((int32) c.engine.isRecording()), String ((int) c.engine.isRecording()));
     const auto pos = String (c.project.tempo.formatBarBeat (c.playhead()));
-    sendIfChanged ("/kalibre/position", OSCArgument (pos), pos);
+    sendIfChanged ("/kalibre/position", kf::osc::Argument (kf::String (pos)), pos);
     const auto bpm = (float) c.project.tempo.bpmAt (c.playhead());
-    sendIfChanged ("/kalibre/tempo", OSCArgument (bpm), String (bpm, 2));
+    sendIfChanged ("/kalibre/tempo", kf::osc::Argument (bpm), String (bpm, 2));
     for (size_t i = 0; i < c.project.tracks.size() && i < 32; ++i)
     {
         const auto& t = c.project.tracks[i];
         const String base = "/kalibre/track/" + String ((int) i + 1) + "/";
-        sendIfChanged (base + "name", OSCArgument (String (t.name)), String (t.name));
-        sendIfChanged (base + "volume", OSCArgument ((float) mackie::dbToFader (t.volumeDb)), String (t.volumeDb, 2));
-        sendIfChanged (base + "pan", OSCArgument ((float) t.pan), String (t.pan, 2));
-        sendIfChanged (base + "mute", OSCArgument ((int32) t.mute), String ((int) t.mute));
-        sendIfChanged (base + "solo", OSCArgument ((int32) t.solo), String ((int) t.solo));
+        sendIfChanged (base + "name", kf::osc::Argument (kf::String (t.name)), String (t.name));
+        sendIfChanged (base + "volume", kf::osc::Argument ((float) mackie::dbToFader (t.volumeDb)), String (t.volumeDb, 2));
+        sendIfChanged (base + "pan", kf::osc::Argument ((float) t.pan), String (t.pan, 2));
+        sendIfChanged (base + "mute", kf::osc::Argument ((int32) t.mute), String ((int) t.mute));
+        sendIfChanged (base + "solo", kf::osc::Argument ((int32) t.solo), String ((int) t.solo));
     }
 }
 

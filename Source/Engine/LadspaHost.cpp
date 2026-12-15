@@ -6,6 +6,7 @@
 #include "Maths.h"
 #include "System.h"
 #include "Clock.h"
+#include "Programs.h"
 #include <cstring>
 
 #include <atomic>
@@ -14,7 +15,6 @@
 #include <memory>
 
 #if ! defined (_WIN32)
- #include <dlfcn.h>
  #include <unistd.h>
  #include <climits>
 #endif
@@ -34,14 +34,7 @@ struct Module
 {
     File file;
     LADSPA_Descriptor_Function moduleMain = nullptr;
-    void* library = nullptr;
-
-    ~Module()
-    {
-       #if ! defined (_WIN32)
-        if (library != nullptr) dlclose (library);
-       #endif
-    }
+    kf::DynamicLibrary library;   // closed with it
 };
 
 std::shared_ptr<Module> findOrCreateModule (const File& file)
@@ -51,9 +44,8 @@ std::shared_ptr<Module> findOrCreateModule (const File& file)
     auto m = std::make_shared<Module>();
     m->file = file;
    #if ! defined (_WIN32)
-    m->library = dlopen (file.getFullPathName().toRawUTF8(), RTLD_LOCAL | RTLD_NOW);   // as JUCE's DynamicLibrary
-    if (m->library != nullptr)
-        m->moduleMain = reinterpret_cast<LADSPA_Descriptor_Function> (dlsym (m->library, "ladspa_descriptor"));
+    if (m->library.open (file.getFullPathName()))   // RTLD_LOCAL | RTLD_NOW, as JUCE's DynamicLibrary
+        m->moduleMain = reinterpret_cast<LADSPA_Descriptor_Function> (m->library.getFunction ("ladspa_descriptor"));
    #endif
     if (m->moduleMain == nullptr) return nullptr;
     open[file.getFullPathName()] = m;

@@ -3,6 +3,7 @@
 #include "Maths.h"
 #include "Controller.h"
 #include "OwnTypes.h"
+#include "Json.h"
 #include "PluginApart.h"
 #include "Folders.h"
 #include "Toolbox.h"
@@ -145,18 +146,21 @@ Controller::Controller (Engine& e) : engine (e)
     if (auto loaded = loadSettings (studioFile().loadFileAsString().toStdString())) studio = *loaded;
     // The parsed file is kept while it's read: a pointer into a temporary had gone by the time
     // it was used, and nothing was read back (the UAT, 9 December).
-    const auto editing = JSON::parse (editingFile().loadFileAsString());
-    if (auto* o = editing.getDynamicObject())
+    const auto editing = kf::json::parse (own (editingFile().loadFileAsString()));
+    if (editing.is_object())
     {
-        if (o->hasProperty ("transientSensitivity")) transientSensitivity = kf::limit (0.0, 1.0, (double) o->getProperty ("transientSensitivity"));
-        if (o->hasProperty ("activityLog")) keepActivityLog = (bool) o->getProperty ("activityLog");
-        if (o->hasProperty ("noteColours")) noteColours = (NoteColours) kf::limit (0, 2, (int) o->getProperty ("noteColours"));
-        if (o->hasProperty ("chordTones")) showChordTones = (bool) o->getProperty ("chordTones");
-        if (o->hasProperty ("cc1AsDynamics")) cc1AsDynamics = (bool) o->getProperty ("cc1AsDynamics");
-        if (o->hasProperty ("cleanMusicXml")) cleanMusicXml = (bool) o->getProperty ("cleanMusicXml");
-        if (o->hasProperty ("importTurnedOff")) importTurnedOff = (bool) o->getProperty ("importTurnedOff");
-        if (o->hasProperty ("adaptiveLoading")) adaptiveLoading = (bool) o->getProperty ("adaptiveLoading");
-        if (o->hasProperty ("adaptiveFreezing")) adaptiveFreezing = (bool) o->getProperty ("adaptiveFreezing");
+        // Each read as JUCE's var read it (kf::json).
+        auto has = [&editing] (const char* name) { return kf::json::has (editing, name); };
+        auto get = [&editing] (const char* name) -> const kf::json::Value& { return kf::json::property (editing, name); };
+        if (has ("transientSensitivity")) transientSensitivity = kf::limit (0.0, 1.0, kf::json::toDouble (get ("transientSensitivity")));
+        if (has ("activityLog")) keepActivityLog = kf::json::toBool (get ("activityLog"));
+        if (has ("noteColours")) noteColours = (NoteColours) kf::limit (0, 2, kf::json::toInt (get ("noteColours")));
+        if (has ("chordTones")) showChordTones = kf::json::toBool (get ("chordTones"));
+        if (has ("cc1AsDynamics")) cc1AsDynamics = kf::json::toBool (get ("cc1AsDynamics"));
+        if (has ("cleanMusicXml")) cleanMusicXml = kf::json::toBool (get ("cleanMusicXml"));
+        if (has ("importTurnedOff")) importTurnedOff = kf::json::toBool (get ("importTurnedOff"));
+        if (has ("adaptiveLoading")) adaptiveLoading = kf::json::toBool (get ("adaptiveLoading"));
+        if (has ("adaptiveFreezing")) adaptiveFreezing = kf::json::toBool (get ("adaptiveFreezing"));
     }
     // Every undo step goes in the activity log, by its name (0135).
     history.onStep = [this] (edit::History::Step step, const std::string& label)
@@ -1287,17 +1291,17 @@ void Controller::setTransientSensitivity (double s)
 
 void Controller::storeEditingChoices()
 {
-    auto* o = new DynamicObject();
-    o->setProperty ("transientSensitivity", transientSensitivity);
-    o->setProperty ("activityLog", keepActivityLog);
-    o->setProperty ("noteColours", (int) noteColours);
-    o->setProperty ("chordTones", showChordTones);
-    o->setProperty ("cc1AsDynamics", cc1AsDynamics);
-    o->setProperty ("cleanMusicXml", cleanMusicXml);
-    o->setProperty ("importTurnedOff", importTurnedOff);
-    o->setProperty ("adaptiveLoading", adaptiveLoading);
-    o->setProperty ("adaptiveFreezing", adaptiveFreezing);
-    editingFile().replaceWithText (JSON::toString (var (o)));
+    kf::json::Value o = kf::json::Value::object();   // written as JUCE's JSON wrote it
+    o["transientSensitivity"] = transientSensitivity;
+    o["activityLog"] = keepActivityLog;
+    o["noteColours"] = (int) noteColours;
+    o["chordTones"] = showChordTones;
+    o["cc1AsDynamics"] = cc1AsDynamics;
+    o["cleanMusicXml"] = cleanMusicXml;
+    o["importTurnedOff"] = importTurnedOff;
+    o["adaptiveLoading"] = adaptiveLoading;
+    o["adaptiveFreezing"] = adaptiveFreezing;
+    editingFile().replaceWithText (toJuce (kf::json::toString (o)));
 }
 
 juce::File Controller::studioFile() const

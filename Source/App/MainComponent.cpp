@@ -4,6 +4,7 @@
 #include "DrawJuce.h"
 #include "UiJuce.h"
 #include "OwnTypes.h"
+#include "Json.h"
 #include "Folders.h"
 #include "FilePanels.h"
 #include "OrchestraDialogs.h"
@@ -505,50 +506,55 @@ juce::File MainView::workspacesFolder() const
 
 bool MainView::saveWorkspace (const juce::String& name)
 {
-    DynamicObject::Ptr o = new DynamicObject();
-    o->setProperty ("browser", browserShown);
-    o->setProperty ("browserTab", (int) browser.shownTab());
-    o->setProperty ("lowerHeight", lowerHeight);
-    o->setProperty ("lowerShown", lowerShown);
-    o->setProperty ("browserWidth", browserWidth);
-    o->setProperty ("zoneTab", (int) c.zoneTab);
-    o->setProperty ("editor", (int) c.editor);
-    o->setProperty ("textSize", (double) theme::scale());
-    o->setProperty ("chordLane", c.showChordLane);
-    o->setProperty ("tempoLane", c.showTempoLane);
-    o->setProperty ("sectionLane", c.showSectionLane);
-    o->setProperty ("follow", c.followPlayback);
-    o->setProperty ("zoom", arrange.timeline.pixelsPerTick);
+    // Written as JUCE's JSON wrote it (kf::json, its keys in this order).
+    kf::json::Value o = kf::json::Value::object();
+    o["browser"] = browserShown;
+    o["browserTab"] = (int) browser.shownTab();
+    o["lowerHeight"] = lowerHeight;
+    o["lowerShown"] = lowerShown;
+    o["browserWidth"] = browserWidth;
+    o["zoneTab"] = (int) c.zoneTab;
+    o["editor"] = (int) c.editor;
+    o["textSize"] = (double) theme::scale();
+    o["chordLane"] = c.showChordLane;
+    o["tempoLane"] = c.showTempoLane;
+    o["sectionLane"] = c.showSectionLane;
+    o["follow"] = c.followPlayback;
+    o["zoom"] = arrange.timeline.pixelsPerTick;
     const auto f = workspacesFolder().getChildFile (juce::File::createLegalFileName (name) + ".json");
-    if (! f.replaceWithText (JSON::toString (var (o.get())))) { c.say ("The workspace couldn't be saved.", true); return false; }
+    if (! f.replaceWithText (toJuce (kf::json::toString (o)))) { c.say ("The workspace couldn't be saved.", true); return false; }
     c.say ("Saved the workspace " + name.quoted() + ": View > Workspaces brings it back.");
     return true;
 }
 
 bool MainView::loadWorkspace (const juce::File& f)
 {
-    const auto v = JSON::parse (f.loadFileAsString());
-    if (! v.isObject()) return false;
-    browserShown = (bool) v.getProperty ("browser", browserShown);
+    const auto v = kf::json::parse (own (f.loadFileAsString()));
+    if (! v.is_object()) return false;
+    // Each read as JUCE's var read it, or what it was if it isn't there.
+    auto flag = [&v] (const char* name, bool otherwise) { return kf::json::has (v, name) ? kf::json::toBool (kf::json::property (v, name)) : otherwise; };
+    auto whole = [&v] (const char* name, int otherwise) { return kf::json::has (v, name) ? kf::json::toInt (kf::json::property (v, name)) : otherwise; };
+    auto number = [&v] (const char* name, double otherwise) { return kf::json::has (v, name) ? kf::json::toDouble (kf::json::property (v, name)) : otherwise; };
+    browserShown = flag ("browser", browserShown);
     browser.setVisible (browserShown);
-    browser.showTab (Browser::tabFromNumber ((int) v.getProperty ("browserTab", 0)));
-    lowerHeight = (int) v.getProperty ("lowerHeight", lowerHeight);
-    lowerShown = (bool) v.getProperty ("lowerShown", true);
+    browser.showTab (Browser::tabFromNumber (whole ("browserTab", 0)));
+    lowerHeight = whole ("lowerHeight", lowerHeight);
+    lowerShown = flag ("lowerShown", true);
     lower.setVisible (lowerShown);
-    browserWidth = (int) v.getProperty ("browserWidth", browserWidth);
+    browserWidth = whole ("browserWidth", browserWidth);
     {
         // A workspace saved with the clip launcher showing (3, taken out, 0098) opens on Devices.
-        const int tab = (int) v.getProperty ("zoneTab", 0);
+        const int tab = whole ("zoneTab", 0);
         c.zoneTab = tab == 1 || tab == 2 || tab == 4 || tab == 5 ? (ZoneTab) tab : ZoneTab::Devices;
     }
-    c.editor = (EditorKind) kf::limit (0, 4, (int) v.getProperty ("editor", 0));
-    c.showChordLane = (bool) v.getProperty ("chordLane", c.showChordLane);
-    c.showTempoLane = (bool) v.getProperty ("tempoLane", c.showTempoLane);
-    c.showSectionLane = (bool) v.getProperty ("sectionLane", c.showSectionLane);
-    c.followPlayback = (bool) v.getProperty ("follow", c.followPlayback);
-    const double zoom = (double) v.getProperty ("zoom", 0.0);
+    c.editor = (EditorKind) kf::limit (0, 4, whole ("editor", 0));
+    c.showChordLane = flag ("chordLane", c.showChordLane);
+    c.showTempoLane = flag ("tempoLane", c.showTempoLane);
+    c.showSectionLane = flag ("sectionLane", c.showSectionLane);
+    c.followPlayback = flag ("follow", c.followPlayback);
+    const double zoom = number ("zoom", 0.0);
     if (zoom > 0) arrange.timeline.pixelsPerTick = zoom;
-    setTextSize ((float) (double) v.getProperty ("textSize", (double) theme::scale()));
+    setTextSize ((float) number ("textSize", (double) theme::scale()));
     c.viewChanged();
     c.say ("The workspace " + f.getFileNameWithoutExtension().quoted() + ".");
     return true;

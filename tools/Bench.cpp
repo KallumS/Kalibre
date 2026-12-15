@@ -21,6 +21,7 @@
 #include "DrawnMenu.h"
 #include "DrawJuce.h"
 #include "Folders.h"
+#include "Json.h"
 #include "MessageLoop.h"
 #include "BuiltinInstruments.h"
 #include "Controller.h"
@@ -206,13 +207,13 @@ struct Measure
 {
     String name, unit, better, about;
     double value = 0;
-    var detail;
+    kf::json::Value detail;   // null for none
 };
 
 struct Results
 {
     std::vector<Measure> all;
-    void add (const String& name, double value, const String& unit, const String& about, var detail = {}, const String& better = "lower")
+    void add (const String& name, double value, const String& unit, const String& about, kf::json::Value detail = {}, const String& better = "lower")
     {
         all.push_back ({ name, unit, better, about, value, detail });
         std::printf ("  %-34s %12.3f %s\n", name.toRawUTF8(), value, unit.toRawUTF8());
@@ -220,15 +221,16 @@ struct Results
     }
 };
 
-var detailOf (const Stats& s)
+// bench.json's parts, written as JUCE's JSON wrote them (kf::json).
+kf::json::Value detailOf (const Stats& s)
 {
-    auto* o = new DynamicObject();
-    o->setProperty ("mean", s.mean);
-    o->setProperty ("p50", s.p50);
-    o->setProperty ("p99", s.p99);
-    o->setProperty ("max", s.max);
-    o->setProperty ("count", (int64) s.count);
-    return var (o);
+    kf::json::Value o = kf::json::Value::object();
+    o["mean"] = s.mean;
+    o["p50"] = s.p50;
+    o["p99"] = s.p99;
+    o["max"] = s.max;
+    o["count"] = (std::int64_t) s.count;
+    return o;
 }
 
 // Everything Kalibre needs to play a song, made fresh for each measure so one
@@ -298,13 +300,13 @@ void audio (Results& r, int tracks, int blockSize, double seconds, bool automate
     auto d = detailOf (s);
     if (apart)
     {
-        d.getDynamicObject()->setProperty ("helpers", (int) helpers.size());
-        d.getDynamicObject()->setProperty ("lateBlocks", late);
-        d.getDynamicObject()->setProperty ("helpersMB", mb);
+        d["helpers"] = (int) helpers.size();
+        d["lateBlocks"] = late;
+        d["helpersMB"] = mb;
     }
-    d.getDynamicObject()->setProperty ("pluginsLoaded", loaded);
-    d.getDynamicObject()->setProperty ("blockUs", blockUs);
-    d.getDynamicObject()->setProperty ("threads", rig.engine.audioThreads());
+    d["pluginsLoaded"] = loaded;
+    d["blockUs"] = blockUs;
+    d["threads"] = rig.engine.audioThreads();
     r.add (name + ".load", s.mean / blockUs * 100.0, "% of real time",
            String (tracks) + " tracks of Kalibre Synth" + (apart ? ", each in a helper of its own" : "") + (automated ? ", each with 6 automation lanes (a point every sixteenth) and 2 LFOs" : "")
            + ", " + String (blockSize) + "-sample blocks: the mean block's time over the block's length", d);
@@ -381,9 +383,9 @@ void changesWhilePlaying (Results& r, int tracks, int changes, bool synths = tru
     r.add ("change." + big + "volume", volume.mean, "ms", "one track's fader moved in the same song: the engine brought up to date", detailOf (volume));
     r.add ("change." + big + "addTrack", s.mean, "ms", "a track with Kalibre Synth added to a " + song + " while it plays: the engine brought up to date", detailOf (s));
     if (! synths) return;
-    auto* d = new DynamicObject();
-    d->setProperty ("worstBlockBeforeUs", worstBefore.load());
-    r.add ("change.worstBlock", worstDuring.load(), "us", "the slowest 256-sample block played while those changes were made (one lasts 5333 us)", var (d));
+    kf::json::Value d = kf::json::Value::object();
+    d["worstBlockBeforeUs"] = worstBefore.load();
+    r.add ("change.worstBlock", worstDuring.load(), "us", "the slowest 256-sample block played while those changes were made (one lasts 5333 us)", d);
 }
 
 // A big song: saved, read back, and opened (the engine made ready for it).
@@ -396,8 +398,7 @@ void bigSong (Results& r, int tracks, int notesPerTrack, Project& keep)
     t0 = SteadyClock::now();
     auto loaded = file::load (text);
     r.add ("song.read", msSince (t0), "ms", "the same file's text read back into a song");
-    auto* d = new DynamicObject();
-    r.add ("song.size", (double) text.size() / 1.0e6, "MB", "the file's size", var (d));
+    r.add ("song.size", (double) text.size() / 1.0e6, "MB", "the file's size", kf::json::Value::object());
     if (! loaded) { std::printf ("the big song didn't read back\n"); return; }
     const double before = peakMemoryMB();
     Rig rig;
@@ -405,10 +406,10 @@ void bigSong (Results& r, int tracks, int notesPerTrack, Project& keep)
     t0 = SteadyClock::now();
     rig.c.refresh();
     const double openMs = msSince (t0);
-    auto* m = new DynamicObject();
-    m->setProperty ("peakMemoryBeforeMB", before);
-    m->setProperty ("peakMemoryAfterMB", peakMemoryMB());
-    r.add ("song.open", openMs, "ms", "the engine made ready for it (the controller's refresh)", var (m));
+    kf::json::Value m = kf::json::Value::object();
+    m["peakMemoryBeforeMB"] = before;
+    m["peakMemoryAfterMB"] = peakMemoryMB();
+    r.add ("song.open", openMs, "ms", "the engine made ready for it (the controller's refresh)", m);
     keep = rig.c.project;
 }
 
@@ -557,11 +558,8 @@ void screen (Results& r, const Project& song, double seconds)
         const double took = msSince (t0) / 1000.0;
         const auto s = statsOf (timed.frames);
         auto d = detailOf (s);
-        if (auto* o = d.getDynamicObject())
-        {
-            o->setProperty ("framesPerSecond", (double) timed.frames.size() / took);
-            o->setProperty ("refreshesPerSecond", (double) refreshes / took);
-        }
+        d["framesPerSecond"] = (double) timed.frames.size() / took;
+        d["refreshesPerSecond"] = (double) refreshes / took;
         r.add (name + ".draw", s.mean, "ms", about + ": each frame's drawing, on screen", d);
         r.add (name + ".fps", (double) timed.frames.size() / took, "frames/s", about + ": frames that reached the screen a second (the screen's refreshes in detail)", d);
     };
@@ -963,34 +961,34 @@ int main (int argc, char** argv)
     if (! big.tracks.empty()) screen (r, big, quick ? 1.0 : 4.0);
     memoryAt["screen"] = peakMemoryMB();
     if (! big.tracks.empty()) uiTimes (r, big, quick ? 3 : 10);
-    auto* mem = new DynamicObject();
-    for (auto& [section, mb] : memoryAt) mem->setProperty (Identifier (String ("after_") + section), mb);
-    r.add ("memory.peak", peakMemoryMB(), "MB", "the most memory the benchmark held at once (detail: the peak after each section)", var (mem));
+    kf::json::Value mem = kf::json::Value::object();
+    for (auto& [section, mb] : memoryAt) mem["after_" + section] = mb;
+    r.add ("memory.peak", peakMemoryMB(), "MB", "the most memory the benchmark held at once (detail: the peak after each section)", mem);
     std::printf ("took %.1f s\n", msSince (started) / 1000.0);
 
     // bench.json: every number, with what it was measured on.
-    auto* root = new DynamicObject();
-    root->setProperty ("build", build);
-    root->setProperty ("config", config);
-    root->setProperty ("quick", quick);
-    root->setProperty ("system", kal::toJuce (kf::system::operatingSystemName()));
-    root->setProperty ("cpu", kal::toJuce (kf::system::cpuModel()));
-    root->setProperty ("cores", kf::system::numCpus());
-    root->setProperty ("when", kal::toJuce (kf::Time::now().toISO8601 (true)));
-    Array<var> list;
+    kf::json::Value root = kf::json::Value::object();
+    root["build"] = build.toStdString();
+    root["config"] = config.toStdString();
+    root["quick"] = quick;
+    root["system"] = kf::system::operatingSystemName().toStdString();
+    root["cpu"] = kf::system::cpuModel().toStdString();
+    root["cores"] = kf::system::numCpus();
+    root["when"] = kf::Time::now().toISO8601 (true).toStdString();
+    kf::json::Value list = kf::json::Value::array();
     for (auto& m : r.all)
     {
-        auto* o = new DynamicObject();
-        o->setProperty ("name", m.name);
-        o->setProperty ("value", m.value);
-        o->setProperty ("unit", m.unit);
-        o->setProperty ("better", m.better);
-        o->setProperty ("about", m.about);
-        if (! m.detail.isVoid()) o->setProperty ("detail", m.detail);
-        list.add (var (o));
+        kf::json::Value o = kf::json::Value::object();
+        o["name"] = m.name.toStdString();
+        o["value"] = m.value;
+        o["unit"] = m.unit.toStdString();
+        o["better"] = m.better.toStdString();
+        o["about"] = m.about.toStdString();
+        if (! m.detail.is_null()) o["detail"] = m.detail;
+        list.push_back (std::move (o));
     }
-    root->setProperty ("measures", list);
-    out.getChildFile ("bench.json").replaceWithText (JSON::toString (var (root)));
+    root["measures"] = std::move (list);
+    out.getChildFile ("bench.json").replaceWithText (kal::toJuce (kf::json::toString (root)));
     out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench, Build " + build + " (" + config + "), "
                                                                 + kal::toJuce (kf::system::operatingSystemName()) + ", " + kal::toJuce (kf::system::cpuModel())));
     std::printf ("wrote %s\n", out.getChildFile ("bench.json").getFullPathName().toRawUTF8());

@@ -7,6 +7,7 @@
 #include "Maths.h"
 #include "Base64.h"
 #include "Streams.h"
+#include "Url.h"
 #include "Zip.h"
 #include "Controller.h"
 #include "OwnTypes.h"
@@ -199,7 +200,7 @@ bool Controller::importXml (const kf::File& f)
                 const auto id = fileEl->getStringAttribute ("id");
                 if (auto* url = fileEl->getChildByName ("pathurl"))
                 {
-                    auto path = URL::removeEscapeChars (url->getAllSubText().trim().fromFirstOccurrenceOf ("file://", false, true));
+                    auto path = kf::URL::removeEscapeChars (kf::String (url->getAllSubText().trim().fromFirstOccurrenceOf ("file://", false, true)));
                     if (path.startsWith ("localhost")) path = path.fromFirstOccurrenceOf ("localhost", false, false);
                     // file:///C:/Media/a.wav is C:\Media\a.wav on Windows (0129).
                     if (path.length() > 2 && path[0] == '/' && path[2] == ':') path = path.substring (1);

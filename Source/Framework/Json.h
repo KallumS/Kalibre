@@ -45,4 +45,16 @@ bool parse (const String& text, Value& result, String* error = nullptr);
 // JUCE's JSON::fromString: any value at the top (a string, a number...).
 Value fromString (const String& text);
 
+// A value read as JUCE's variant read what its parser made: (int), (bool), (double) and
+// toString() (a whole number that fits in 32 bits an int, a bigger one an int64; text read
+// as a number, "true" or "yes" as a switch; a list or an object true, 0, "[Array]"; null
+// false, 0, ""). For reading what JUCE wrote: the workspace, the editing file, crash reports.
+int toInt (const Value&);
+bool toBool (const Value&);
+double toDouble (const Value&);
+String toText (const Value&);
+// An object's property by name (JUCE's getProperty): null if it isn't an object or hasn't it.
+bool has (const Value& object, const char* name);
+const Value& property (const Value& object, const char* name);
+
 } // namespace kf::json

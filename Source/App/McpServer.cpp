@@ -1,6 +1,7 @@
 #include "Clock.h"
 #include "Maths.h"
 #include "McpServer.h"
+#include "Url.h"
 #include "Folders.h"
 #include "AgentTools.h"
 
@@ -13,7 +14,7 @@ using namespace juce;
 namespace
 {
 // Reads from a socket until `until` holds, the peer stops or a few seconds pass.
-bool readSome (StreamingSocket& s, std::string& into, const std::function<bool()>& until)
+bool readSome (kf::StreamingSocket& s, std::string& into, const std::function<bool()>& until)
 {
     char buf[8192];
     const auto deadline = kf::time::msCounter() + 10000;
@@ -31,7 +32,7 @@ bool readSome (StreamingSocket& s, std::string& into, const std::function<bool()
     return true;
 }
 
-bool writeAll (StreamingSocket& s, const std::string& text)
+bool writeAll (kf::StreamingSocket& s, const std::string& text)
 {
     size_t done = 0;
     while (done < text.size())
@@ -65,7 +66,7 @@ String header (const String& head, const String& name)
 bool localOrigin (const String& origin)
 {
     if (origin.isEmpty() || origin == "null") return true;
-    const URL u (origin);
+    const kf::URL u ((kf::String (origin)));
     const auto host = u.getDomain();
     return host == "localhost" || host == "127.0.0.1" || host == "[::1]";
 }
@@ -111,14 +112,14 @@ void McpServer::run()
 {
     while (! threadShouldExit())
     {
-        std::unique_ptr<StreamingSocket> client (listener.waitForNextConnection());
+        auto client = listener.waitForNextConnection();
         if (threadShouldExit()) break;
         if (client) answer (*client);
         else Thread::sleep (20);
     }
 }
 
-void McpServer::answer (StreamingSocket& s)
+void McpServer::answer (kf::StreamingSocket& s)
 {
     std::string in;
     size_t headEnd = std::string::npos;
@@ -183,7 +184,7 @@ String McpServer::claudeCodeSetup()
 //==============================================================================
 bool postToKalibre (int port, const std::string& body, std::string& reply, std::string& error)
 {
-    StreamingSocket s;
+    kf::StreamingSocket s;
     if (port <= 0 || ! s.connect ("127.0.0.1", port, 2000))
     {
         error = "Kalibre isn't open, or doesn't let AI agents in yet: open Kalibre, and switch on AI Agents in File > Studio > AI Agents.";

@@ -177,6 +177,10 @@ add_library(KalibreFramework STATIC
     Source/Framework/Locks.cpp
     Source/Framework/Text.cpp
     Source/Framework/Streams.cpp
+    Source/Framework/Sockets.cpp
+    Source/Framework/Osc.cpp
+    Source/Framework/Programs.cpp
+    Source/Framework/Url.cpp
     Source/Framework/System.cpp
     Source/Framework/Threads.cpp
     Source/Framework/Tree.cpp
@@ -257,6 +261,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(KalibreFramework PUBLIC ${CMAKE_DL_LIBS})
 endif()
 if(WIN32)
+    target_link_libraries(KalibreFramework PUBLIC ws2_32)   # kf's sockets (0199 layer 6), as JUCE's
     target_link_libraries(KalibreFramework PUBLIC ole32 avrt winmm shell32 advapi32)   # advapi32: kf::system's processor name on Arm; Windows Media's Wmvcore.dll is loaded when needed
 endif()
 set_target_properties(KalibreFramework PROPERTIES POSITION_INDEPENDENT_CODE ON)

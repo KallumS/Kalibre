@@ -388,3 +388,17 @@ switch, as the window's and the audio files' do.
   a failed seek, and the gzip reader dropping its last piece of spoilt
   data. When JUCE's fetch goes (layer 7) the zlib sources come with
   Kalibre.
+- Layer 6, piece 5, network and other programs (15 December):
+  `kf::StreamingSocket` and `kf::DatagramSocket` (`Sockets.h`,
+  docs/framework/sockets.md), `kf::osc` (`Osc.h`, osc.md), `kf::ChildProcess`,
+  `kf::DynamicLibrary` and `kf::openDocument` (`Programs.h`, programs.md),
+  `kf::URL` without downloading (`Url.h`, url.md), and `var`'s readings in
+  `kf::json`. Ten tests against JUCE's (3,000 OSC packets to the byte,
+  60,000 address matches, sockets talking to JUCE's both ways on
+  127.0.0.1, 30,000 addresses), each failing first. Moved: the MCP server,
+  OSC surfaces, network MIDI, CLAP's, LADSPA's and LV2's libraries, the
+  links, the workspace and crash reports' JSON; `juce_osc` gone from
+  Source. Left: drag-and-drop's `var` (JUCE's `Component` asks for it).
+  Not as JUCE: a write to a gone peer returns -1 rather than ending the
+  program with SIGPIPE; an accepted connection isn't leaked as its listener
+  closes; an exit code read twice stays.

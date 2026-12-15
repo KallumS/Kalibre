@@ -1,6 +1,7 @@
 #include "PatchSources.h"
 #include "OwnTypes.h"
 #include "Base64.h"
+#include "Url.h"
 #include "Zip.h"
 #include <set>
 #include "Controller.h"
@@ -54,7 +55,7 @@ struct Database
     sqlite3* db = nullptr;
     explicit Database (const kf::File& f)
     {
-        const auto uri = "file:" + URL::addEscapeChars (toJuce (f.getFullPathName().replaceCharacter ('\\', '/')), false, false) + "?immutable=1";
+        const auto uri = "file:" + kf::URL::addEscapeChars (f.getFullPathName().replaceCharacter ('\\', '/'), false, false) + "?immutable=1";
         if (sqlite3_open_v2 (uri.toRawUTF8(), &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nullptr) != SQLITE_OK)
         {
             sqlite3_close (db);

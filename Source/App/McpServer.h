@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "Sockets.h"
 #include "Threads.h"
 #include "Controller.h"
 #include "Mcp.h"
@@ -53,10 +54,10 @@ public:
 private:
     Controller& c;
     std::unique_ptr<mcp::Server> server;
-    juce::StreamingSocket listener;
+    kf::StreamingSocket listener;
     int port = 0;
     void run() override;
-    void answer (juce::StreamingSocket&);
+    void answer (kf::StreamingSocket&);
     std::string onMessageThread (const std::string& body);
 };
 

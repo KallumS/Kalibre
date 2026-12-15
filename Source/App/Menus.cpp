@@ -2,6 +2,7 @@
 // no space on them. Every command is here, with its key beside it.
 
 #include "Clock.h"
+#include "Url.h"
 #include "Maths.h"
 #include "KontaktLoad.h"
 #include "UiJuce.h"
@@ -593,7 +594,7 @@ kf::ui::Menu MainView::menuFor (int index)
                 f.createDirectory();
                 f.revealToUser();
             }));
-            m.addItem (item ("Kalibre on GitHub", [] { URL ("https://github.com/KallumS/Kalibre").launchInDefaultBrowser(); }));
+            m.addItem (item ("Kalibre on GitHub", [] { kf::URL (kf::String ("https://github.com/KallumS/Kalibre")).launchInDefaultBrowser(); }));
             break;
         }
         default: break;
