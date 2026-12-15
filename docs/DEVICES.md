@@ -791,6 +791,14 @@ Play it with the Play buttons, by clicking a waveform, or with MIDI notes
 (velocity sets the level). Keys in its window: Space plays the result, A and
 B play the samples, Esc stops.
 
+**What differs in Kalibre:** its count of voices is named `N_VOICES`, not
+`NV` (15 December, Build 887). JSFX names ignore case, so the window's `nv`
+was the same variable: once its window had drawn, it played one voice at a
+time (none with Align Phase off), and while a frame was drawn the sound
+could reach past its voices and lengthen the samples. The same fix is
+wanted in the family's own Transient Shuffler, or updating the engines
+brings it back.
+
 *Tried: drag from the Sounds tab and Print, in the tests. Not yet on your
 Mac, nor dropping from the Finder there.*
 

@@ -1008,6 +1008,39 @@ TEST ("family devices: Transient Shuffler puts a sample dropped on a row in that
     CHECK_EQ (lost, 0);
 }
 
+TEST ("family devices: Transient Shuffler's window drawing leaves its 8 voices alone: the controls' new values aren't its voice count (Build 887)")
+{
+    // EEL2's names ignore case: the window's "nv" (each control's new value) was the
+    // voice count "NV", so once drawn it played 1 voice (0 with Align Phase off), and
+    // while a frame was drawn the sound could walk past the voices into the samples'
+    // lengths (Build 887: a dropped sample made the other row a sample longer).
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Hits");
+    const Id dev = edit::addDevice (c.project, t, jsfxRef (spec ("transient-shuffler")), DeviceRole::AudioFx);
+    c.refresh();
+    auto* inst = engine.instance (dev);
+    CHECK (inst != nullptr);
+    if (! inst) return;
+    inst->prepareToPlay (48000, 512);
+    editors::Owned e (editors::open (*inst));
+    CHECK (e != nullptr);
+    if (! e) return;
+    e->addToDesktop (ComponentPeer::windowHasTitleBar);
+    e->setVisible (true);
+    const double frame = jsfxVariable (*inst, "gfx_seen");
+    const auto until = Time::getMillisecondCounter() + 5000;
+    while (jsfxVariable (*inst, "gfx_seen") < frame + 3 && Time::getMillisecondCounter() < until)
+    {
+        MessageManager::getInstance()->runDispatchLoopUntil (20);
+        play (*inst, 1);
+    }
+    CHECK (jsfxVariable (*inst, "gfx_seen") >= frame + 3);   // drawn
+    CHECK_EQ (jsfxVariable (*inst, "N_VOICES"), 8.0);
+}
+
 TEST ("family devices: Trombolese plays the UAT's melody (A4 to G5, at 100 BPM) without blowing up: no louder at its end than through it (found in the UAT)")
 {
     Project p;
