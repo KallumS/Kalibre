@@ -281,6 +281,9 @@ if(KALIBRE_ARA)
     juce_set_ara_sdk_path(${ara_sdk_SOURCE_DIR})
 endif()
 
+# Every library's licence in one file, Licences.txt, shipped with each program (0199 layer 7, piece 3).
+include(cmake/Licences.cmake)
+
 #==============================================================================
 # The engine and the window, shared by the app, its tests and the renderer.
 #==============================================================================
@@ -493,6 +496,15 @@ function(kalibre_program target)
         LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${target}_artefacts/$<CONFIG>")
     # What juce_add_gui_app and juce_add_console_app defined, while JUCE's modules are built in (until piece 9).
     target_compile_definitions(${target} PRIVATE JUCE_STANDALONE_APPLICATION=1 JUCE_IN_APP_PURCHASES=0)
+    # Every library's licence goes with it: in the app's Resources on the Mac, beside the program elsewhere.
+    get_target_property(bundle ${target} MACOSX_BUNDLE)
+    if(APPLE AND bundle)
+        target_sources(${target} PRIVATE ${KALIBRE_LICENCES})
+        set_source_files_properties(${KALIBRE_LICENCES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    else()
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${KALIBRE_LICENCES} "$<TARGET_FILE_DIR:${target}>/Licences.txt")
+    endif()
 endfunction()
 
 set(KALIBRE_PLIST_VERSION ${PROJECT_VERSION})

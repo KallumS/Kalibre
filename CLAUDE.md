@@ -119,9 +119,12 @@ drawn, the quit crash, which was Pro-Q 4's CLAP file unloaded, ⌘W in
 Battle Pass, the Audio tab, tips, an open menu), each from a test that
 failed first, and Build 893 passed on all three; two found once (the
 first launch's silence, XO's slow first load) are to try again on a fresh
-copy. Layer 7 is next, in a new session started from
-[`docs/sessions/2026-12-16-layer-7-prompt.md`](docs/sessions/2026-12-16-layer-7-prompt.md);
-the session record's "Left, in order" says what it holds.
+copy. Layer 7 began the same day, from
+[`docs/sessions/2026-12-16-layer-7-prompt.md`](docs/sessions/2026-12-16-layer-7-prompt.md),
+planned in nine pieces in 0199: pieces 1 to 3 done (the libraries JUCE
+carried kept in `ThirdParty/`, `KF_MAC` and CMake making the app,
+Licences.txt and About Kalibre's Licences…); the session record's
+"Left, in order" says what's next.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
 musician is on layer 6's CI build).

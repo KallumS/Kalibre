@@ -83,7 +83,10 @@ public:
     kf::ui::Menu appMenu();
     // About Kalibre: its version (1.0.0 and on; every change goes up, docs/CHANGES.md).
     static kf::String aboutText();
+    static kf::ui::Question aboutQuestion();   // its words and buttons: OK, and Licences... (2)
     static void showAbout();
+    // Every library's licence, in one file beside the program (in Kalibre.app's Resources on the Mac; 0199 layer 7).
+    static kf::File licencesFile();
 
     // Asks before throwing away unsaved work; `then` runs if it's fine to go on.
     void checkSaved (std::function<void()> then);

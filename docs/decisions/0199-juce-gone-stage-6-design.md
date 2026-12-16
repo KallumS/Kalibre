@@ -605,3 +605,17 @@ switch, as the window's and the audio files' do.
   the tests and tools plain programs, each where JUCE put it. JUCE's Open
   Recent menu template is still copied from JUCE's tree until the menu bar
   is Kalibre's (piece 7).
+- Layer 7, piece 3 (16 December): the licences. `cmake/Licences.cmake`
+  makes `Licences.txt` at configure time from each library's own licence
+  file (stopping if one is missing), opened by
+  `Resources/licences/README.txt` (Kalibre under the AGPLv3, its source,
+  and JUCE credited for the parts that follow JUCE's code); every program
+  ships it (in Kalibre.app's Resources, beside the program elsewhere, and
+  in CI's packages). About Kalibre now says Kalibre's licence and where its
+  source is, with a Licences… button that opens the file; a test failed
+  first (no file, no words, no button). ysfx's JSON reader isn't listed:
+  only ysfx's own plug-in editor uses it, which Kalibre doesn't build. The
+  family's engines with no licence file of their own (AutoCC, Instrument
+  Creator, Midi Evolver, Reese Basser, Reverberator, Transient Shuffler,
+  Trombolese) are asked of the musician; until then they're under the
+  family's line without a name.

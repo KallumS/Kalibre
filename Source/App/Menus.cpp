@@ -4,6 +4,7 @@
 #include "Clock.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Url.h"
+#include "Programs.h"   // kf::openDocument: About Kalibre's Licences…
 #include "Maths.h"
 #include "KontaktLoad.h"
 #include "UiJuce.h"
@@ -54,11 +55,34 @@ StringArray MainView::getMenuBarNames()
     return { "File", "Edit", "Track", "Transport", "Automation", "View", "Scripts", "Help" };
 }
 
-void MainView::showAbout()
+kf::ui::Question MainView::aboutQuestion()
 {
     kf::ui::Question w ("Kalibre", own (aboutText()));
+    w.addButton (kf::String ("Licences") + ui::u8 ("\xe2\x80\xa6"), 2);
     w.addButton ("OK", 1, kf::ui::Question::Key::returnKey);
-    uikf::ask (w);
+    return w;
+}
+
+void MainView::showAbout()
+{
+    uikf::ask (aboutQuestion(), [] (int answer, const kf::ui::Question&)
+    {
+        // Opened by the system's own text reader (TextEdit, Notepad, the file manager's choice).
+        if (answer == 2)
+            if (const auto f = licencesFile(); f.existsAsFile())
+                kf::openDocument (f.getFullPathName());
+    });
+}
+
+kf::File MainView::licencesFile()
+{
+    // Made by the build from each library's own licence (cmake/Licences.cmake): in
+    // Kalibre.app/Contents/Resources on the Mac, beside the program elsewhere (and
+    // beside the tests and tools, which aren't bundles).
+    const auto program = kf::File::getSpecialLocation (kf::File::currentExecutableFile);
+    const auto inBundle = program.getParentDirectory().getSiblingFile ("Resources").getChildFile ("Licences.txt");
+    if (inBundle.existsAsFile()) return inBundle;
+    return program.getSiblingFile ("Licences.txt");
 }
 
 kf::String MainView::aboutText()
@@ -66,7 +90,10 @@ kf::String MainView::aboutText()
     // Which build (0151): CI's number, as its Actions list shows it; 0 when made elsewhere.
     return kf::String (KALIBRE_VERSION) + (KALIBRE_BUILD == 0 ? " (made on this computer)" : "")
            + "\n\nA DAW made to be exactly right for one musician. "
-             "What changed in each build is in docs/CHANGES.md, in Kalibre's repository.";
+             "What changed in each build is in docs/CHANGES.md, in Kalibre's repository."
+             "\n\nKalibre is free software under the GNU Affero General Public License, version 3; "
+             "its source is at github.com/KallumS/Kalibre. It's built with others' work, each under "
+             "its own licence: Licences\xe2\x80\xa6 shows them all.";
 }
 
 kf::ui::Menu MainView::appMenu()

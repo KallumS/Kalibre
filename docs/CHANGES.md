@@ -11,6 +11,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 16 December 2026
 
+- About Kalibre says Kalibre's licence (the GNU Affero General Public License, version 3) and where its source is, and its new Licences… button opens Licences.txt: every library Kalibre is built with and its licence in full, which now goes with Kalibre on every system (stage 6, 0199 layer 7, piece 3)
 - For whoever works on Kalibre: the test of the Audio tab's chooser (the UAT's fix) shows the browser first, as the musician had it; on its own it found the browser hidden and failed
 - For whoever works on Kalibre: Kalibre.app, Kalibre.exe and Kalibre are made by Kalibre's own build, not JUCE's app maker: the same Info.plist key for key, the same icon, songs opened by a double-click as before; Windows' icon and version written in as JUCE did (stage 6, 0199 layer 7, piece 2)
 - For whoever works on Kalibre: the code asks `KF_MAC`, `KF_WINDOWS` and `KF_LINUX` (Kalibre's own, `BuiltFor.h`) which system it's built for, not JUCE's names; the same answers (stage 6, 0199 layer 7, piece 2)

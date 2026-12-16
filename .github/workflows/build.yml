@@ -148,6 +148,7 @@ jobs:
         run: |
           mkdir -p Kalibre/Scripts
           cp build/Kalibre_artefacts/Release/Kalibre Kalibre/
+          cp build/Kalibre_artefacts/Release/Licences.txt Kalibre/   # every library's licence (0199 layer 7)
           strip Kalibre/Kalibre
           cp Scripts/*.lua Kalibre/Scripts/
           cp Resources/linux/install.sh Resources/linux/kalibre.desktop Resources/linux/kalibre-mime.xml Resources/linux/kalibre.png Kalibre/
@@ -394,6 +395,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path Kalibre\Scripts | Out-Null
           Copy-Item build\Kalibre_artefacts\Release\Kalibre.exe Kalibre\
+          Copy-Item build\Kalibre_artefacts\Release\Licences.txt Kalibre\   # every library's licence (0199 layer 7)
           Copy-Item Scripts\*.lua Kalibre\Scripts\
           Copy-Item docs\INSTALL-WINDOWS.txt "Kalibre\Read me first.txt"
           Compress-Archive -Path Kalibre -DestinationPath Kalibre-Windows.zip -Force

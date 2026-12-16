@@ -2454,7 +2454,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 
 | Item | Key | Does |
 | --- | --- | --- |
-| About Kalibre | | Which build of Kalibre this is (Build 372: the GitHub Actions run that made it, the number its Actions list shows). What changed is in `docs/CHANGES.md`. |
+| About Kalibre | | Which build of Kalibre this is (Build 372: the GitHub Actions run that made it, the number its Actions list shows). What changed is in `docs/CHANGES.md`. It says Kalibre's licence (the GNU Affero General Public License, version 3) and where its source is; **Licences…** opens Licences.txt, every library Kalibre is built with and its licence in full (in Kalibre.app's Resources on the Mac, beside Kalibre.exe or Kalibre on Windows and Linux). |
 | Audio and MIDI Settings… | ⌘, | The browser's Audio tab. |
 | Plug-in Manager… | | [Section 14](#the-plug-in-manager). |
 | Library Folders… | | The folders the Sounds tab looks in ([Section 14](#the-sounds-tab)). |

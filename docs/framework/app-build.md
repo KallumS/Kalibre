@@ -34,6 +34,17 @@ now, the same things in the same places:
   installer).
 - **The tests and tools** (`KalibreAppTests`, `KalibreRender`,
   `KalibreBench`): plain programs in `<name>_artefacts/<config>/`.
+- **Licences.txt** (piece 3): every library's licence in one file, made
+  when the build is configured by `cmake/Licences.cmake` from each
+  library's own licence file where it lies (`ThirdParty/`, `Engines/`,
+  what CMake downloads), with `Resources/licences/README.txt` as its
+  opening. A licence file that isn't there stops the configure, so a
+  library moved or updated can't lose its notice unseen. `kalibre_program`
+  ships it with every program: in `Kalibre.app/Contents/Resources` on the
+  Mac, beside the program elsewhere (CI's Windows and Linux packages copy
+  it in). About Kalibre's **Licences…** opens it (`MainView::licencesFile`).
+  A new library: add its `kalibre_licence(...)` line there, and its row in
+  `ThirdParty/README.md` if it's kept in the repository.
 
 `kalibre_program` puts a program where JUCE put it and gives it the two
 settings JUCE's makers gave (`JUCE_STANDALONE_APPLICATION`,
@@ -64,6 +75,7 @@ None.
 | Double-clicking a `.kalibre` song doesn't open Kalibre | The Info.plist's document types | `plutil -p Kalibre.app/Contents/Info.plist`; compare with `Resources/Info.plist.in` |
 | No icon, or the wrong one | The icon isn't in the bundle or the `.exe` | Look in `Contents/Resources`; on Windows the file's Properties |
 | The Mac asks nothing before recording | `NSMicrophoneUsageDescription` missing | The same `plutil -p` |
+| The configure stops: "…'s licence isn't at …" | A library moved, or its download changed | Find its licence file and fix the path in `cmake/Licences.cmake` |
 
 ## Parity with JUCE
 
@@ -73,6 +85,7 @@ None.
 | The bundle's files (the program, PkgInfo, icon, menu template) | listed both ways | passes | passes |
 | Windows' icon and version | CI's Windows build | passes | to see on CI |
 | The app starts and opens a song | the app tests; by hand | passes | passes (Mac) |
+| Every library's licence shipped and shown | "stage 6 (0199, layer 7): About Kalibre says Kalibre's licence…" | JUCE shipped none | passes (it failed first, with no file) |
 
 ## Measures
 
@@ -82,3 +95,5 @@ None.
 
 - 16 December 2026: made by Kalibre's own CMake in place of
   `juce_add_gui_app` and `juce_add_console_app` (0199, layer 7, piece 2).
+  The same day, Licences.txt with every program and About Kalibre's
+  Licences… (piece 3).

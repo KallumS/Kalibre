@@ -1045,6 +1045,29 @@ TEST ("window: Kalibre is numbered by its build (Build 372, CI's run number, 015
     CHECK (! MainView::aboutText().contains ("Version"));
 }
 
+TEST ("stage 6 (0199, layer 7): About Kalibre says Kalibre's licence, and its Licences... button finds every library's licence beside the program")
+{
+    // The AGPLv3 asks that the program say so, and where its source is; and every library's licence goes with it.
+    const auto about = MainView::aboutText();
+    CHECK (about.contains ("GNU Affero General Public License"));
+    CHECK (about.contains ("github.com/KallumS/Kalibre"));
+    const auto q = MainView::aboutQuestion();
+    bool licences = false;
+    for (auto& b : q.buttons()) if (b.text == kf::String ("Licences") + ui::u8 ("\xe2\x80\xa6") && b.result == 2) licences = true;
+    CHECK (licences);
+    const auto file = MainView::licencesFile();
+    std::printf ("    the licences at %s\n", file.getFullPathName().toRawUTF8());
+    CHECK (file.existsAsFile());
+    const auto text = file.loadFileAsString();
+    for (auto* name : { "FLAC", "libogg", "libvorbis", "libopus", "opusfile", "zlib", "VST 3 SDK", "CLAP", "minimp3", "shine",
+                        "Signalsmith Stretch", "Ableton Link", "ysfx", "Dear ImGui", "Lua", "JSON for Modern C++", "Bravura",
+                        "GNU AFFERO GENERAL PUBLIC LICENSE", "GNU GENERAL PUBLIC LICENSE" })
+        if (! text.contains (name)) { std::printf ("    missing: %s\n", name); CHECK (false); }
+   #if ! KF_WINDOWS
+    CHECK (text.contains ("lilv"));
+   #endif
+}
+
 TEST ("window (0197, layer 2): the main window's frame is Kalibre's own view, and everything in it; only the menu bar on Windows and Linux is JUCE's, in it")
 {
     theme::LookAndFeel look;
