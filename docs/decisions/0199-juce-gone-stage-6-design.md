@@ -490,3 +490,92 @@ switch, as the window's and the audio files' do.
   tools 207): layer 7 is next, in a new session, and starts by planning
   its pieces here, as layer 6's were (the audit's item 4 names what the
   fetch's removal breaks beyond zlib, item 5 the licences).
+- Layer 7 planned (16 December), measured by name (`tools/juce_uses.py
+  --everything`, 9,706 uses in 289 files). By JUCE's part, in Source and
+  tools (3,796) and in the tests (5,910):
+
+  | JUCE's part | Source and tools | Tests |
+  | --- | --- | --- |
+  | Views, windows, drawing (`juce_gui_basics`, `juce_graphics`, `juce_gui_extra`, `juce_video`) | 1,510 (the app 1,216: `Theme.cpp` 408, `UiJuce` 452, `DrawJuce` 123) | 1,682 |
+  | Sound and MIDI types, processors, devices, formats, MIDI-CI | 1,148 (the engine 918: `OwnAudioDevice` 187, `AuHost.mm` 135, `Vst3Host` 103) | 1,192 |
+  | Text, files and the rest of the core, mostly where it meets the two above | 763 | 2,512 |
+  | The message loop and start-up (`juce_events`, `juce_data_structures`) | 135 | 389 |
+  | JUCE's macros (`JUCE_MAC`, …) | 240 | 135 |
+
+  And beyond the count: the app made by `juce_add_gui_app`, the test
+  plug-ins by `juce_add_plugin`, and what's compiled out of JUCE's tree
+  (the audit's item 4). JUCE's ways back (`KALIBRE_JUCE_*`, 42 files) go
+  with the part each switches: the UAT has passed with Kalibre's own the
+  default, which is this decision's rule for deleting them, and a part's
+  bridges can't go while its JUCE way is still there (JUCE's windows need
+  `UiJuce`). In nine pieces, each a working Kalibre that builds and passes
+  on all three, the tests moved off JUCE last in each, `[skip ci]` until
+  the layer's end:
+  1. **What JUCE's tree gives, Kalibre's own copy.** FLAC 1.5.0, libogg,
+     libvorbis, libopus and opusfile (`codecs/Kf*.c`), zlib, the VST3 SDK's
+     headers, LV2's libraries (lilv, serd, sord, sratom, the LV2 headers)
+     with Kalibre's own settings for them in place of `juce_lv2_config.h`
+     and `juce_LV2Resources.h`, and ARA's SDK found without
+     `juce_set_ara_sdk_path`. Copied from the JUCE 9.0.5 tree already on
+     disk into `ThirdParty/` (about 10 MB of their own source, each with its
+     licence and version; nothing downloaded), so the code is the same to
+     the byte and the codec and LV2 tests prove it unchanged.
+  2. **The system's macros, and CMake making the app.** `JUCE_MAC`,
+     `JUCE_WINDOWS`, `JUCE_LINUX` (375) as kf's own (`KF_MAC`, …, from
+     `Source/Framework/Platform.h`), by a script. Kalibre.app made by
+     Kalibre's own CMake: the bundle, its Info.plist (key for key as JUCE's,
+     checked against the one JUCE writes), the icon (made at build by the
+     Mac's own `iconutil`), signing as CI does it now; Windows' resources
+     (icon, version, the DPI manifest); Linux's folder; the tests and tools
+     plain programs. JUCE's modules still linked until piece 9.
+  3. **The licences.** A notices file with every library's licence (ARA's
+     and ysfx's NOTICE, ysfx's changes marked, Bravura's OFL, JUCE's
+     credited for the code that follows it), Kalibre's AGPLv3 and where its
+     source is, in the .dmg, .zip and .tar.gz and in About Kalibre.
+  4. **The test plug-ins on the SDKs.** The test VST3, AU and LV2 and the
+     ARA test plug-in on VST3's, Apple's, LV2's and ARA's own interfaces,
+     answering every hosting test as the JUCE-built ones do (both built
+     side by side while JUCE is there).
+  5. **The sound side**, in three. (a) MIDI and sound types: `MidiMessage`,
+     `MidiFile`, `MidiMessageSequence`, `AudioBuffer`, `ADSR`, `BigInteger`,
+     `Decibels`, `FloatVectorOperations`, MIDI-CI as kf's, each proved
+     against JUCE's (a MIDI file byte for byte, the envelope to the
+     sample). (b) The devices: JUCE's `AudioDeviceManager` and device types
+     gone, Kalibre's own device manager over its own CoreAudio, WASAPI,
+     ALSA, JACK and MIDI, the Audio tab's chooser a view of Kalibre's own
+     laid out as JUCE's; `KALIBRE_JUCE_DEVICES` gone. (c) The graph's nodes
+     and hosting: nodes held as `kf::audio::Processor` (no
+     `juce::AudioProcessor`, `AudioProcessorGraph` or `OwnProcessor`'s JUCE
+     half), plug-ins only through Kalibre's own hosts (the format manager,
+     `PluginDescription`, `AudioPluginInstance`, `PluginViewEditor` gone),
+     the built-in devices' windows off `AudioProcessorEditor`;
+     `KALIBRE_JUCE_GRAPH`, `_HOSTING`, `_SCAN` and `_AUDIO_FILES` gone.
+  6. **The views**, in three. (a) JUCE's windows way gone
+     (`KALIBRE_JUCE_WINDOWS`, `_MENUS`, `_FILE_PANELS`; JUCE's main window,
+     menus and file choosers), the JUCE parts still held in Kalibre's
+     windows (`kf::ui::Hosted`) replaced, and Windows' film on Media
+     Foundation (`KALIBRE_JUCE_VIDEO` gone). (b) Pictures, fonts and text:
+     `kf::draw::Image` (PNG read and written by each system's own: ImageIO,
+     WIC, Cairo), `Font`, and text measured by Core Text, DirectWrite and
+     Pango as JUCE's measures it, proved against JUCE's. (c) The look and
+     the bridges: `Theme`'s `LookAndFeel`, `UiJuce`, `DrawJuce`,
+     `JuceView`, `Pen`'s JUCE half; Lua's `gfx.showmenu` on Kalibre's
+     menus; ysfx's `graphics_view.cpp` replaced by a JSFX drawing view of
+     Kalibre's own; drag and drop and accessibility off JUCE.
+  7. **Start-up, the message loop and the menu bar.** Kalibre's own
+     application on each system (the Mac: `NSApplication` and its delegate,
+     opening `.kalibre` files, Quit, one Kalibre at a time; Windows: its
+     message pump and a window for posted messages; Linux: a loop over X's
+     connection and a wake pipe), kf's timers and messages on it, and the
+     menu bar model Kalibre's own; `MessageManager` gone from the app and
+     tools. After the views, because JUCE's parts need JUCE's loop while
+     they're there (on Linux it can't be shared).
+  8. **The tests off JUCE**: what's left in `Tests/App` after each piece's
+     own: the parity tests keep Kalibre's half (an API move), waits on kf's
+     loop; each framework page records what was proved against JUCE before
+     it went.
+  9. **JUCE gone**: its fetch out of `cmake/App.cmake`, the last `JUCE_*`
+     settings, the CI steps and docs that name `KALIBRE_JUCE_*`, README's
+     licence line; `--everything` at 0.
+  The largest are 5 and 6 (each about a third of what's left), then 8.
+  Kalibre Player follows: it needs pieces 1 and 2 (its CMake), 5 and 7.
