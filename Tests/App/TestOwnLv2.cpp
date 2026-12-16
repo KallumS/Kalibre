@@ -9,6 +9,7 @@
 #include "Lv2Ui.h"
 #include "OwnPlugins.h"
 #include "PluginApart.h"
+#include "OwnProcessor.h"
 #include "PluginManager.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -708,7 +709,7 @@ TEST ("own LV2 (0199, layer 4): opened with Kalibre's own hosting (KALIBRE_JUCE_
         juce::String error;
         auto apart = withLv2Path (folder, [&] { return pm->create (ref, rate, block, error); });
         lv2::choose ({});
-        auto* b = dynamic_cast<PluginApart*> (apart.get());
+        auto* b = kfOf<PluginApart> (apart.get());
         CHECK (b != nullptr);
         if (b == nullptr) std::printf ("    apart: %s\n", error.toRawUTF8());
         if (b != nullptr)
@@ -723,7 +724,7 @@ TEST ("own LV2 (0199, layer 4): opened with Kalibre's own hosting (KALIBRE_JUCE_
                  } })
             {
                 if (juce == nullptr) break;
-                const auto x = play (*juce, setUp), y = play (*b, setUp);
+                const auto x = play (*juce, setUp), y = play (*apart, setUp);
                 juce::MessageManager::getInstance()->runDispatchLoopUntil (100);   // a latency the plug-in changed, passed on
                 std::printf ("  apart: %d samples, %d differ; what's left cancelling: %g; %d MIDI out both ways; latency %d and %d\n",
                              x.audio.getNumSamples() * x.audio.getNumChannels(), samplesThatDiffer (x.audio, y.audio), leftAfterCancelling (x.audio, y.audio),

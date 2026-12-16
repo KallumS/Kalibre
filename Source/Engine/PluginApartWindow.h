@@ -37,7 +37,7 @@ class PluginApart;
 namespace apartwindow
 {
 // Kalibre's side: the stand-in's editor, from the helper's answer to OpenWindow.
-juce::AudioProcessorEditor* makeEditor (PluginApart&, wire::Window&, const std::string& opened);
+juce::AudioProcessorEditor* makeEditor (juce::AudioProcessor& holder, PluginApart&, wire::Window&, const std::string& opened);
 
 // The helper's side: the plug-in's own window, shown where Kalibre says.
 class Host

@@ -781,6 +781,14 @@ switch, as the window's and the audio files' do.
   same answers, proved in layer 4). The tests' made-up format moved to the
   new interface (an API move). Plug-ins still come out held for JUCE's
   graph (`juce::AudioPluginInstance`) until step 4.
+- Layer 7, piece 5c, step 4, part 2 (16 December): the stand-in of a
+  plug-in apart is a `kf::plugins::Plugin`, held in `OwnProcessor` as the
+  other hosts' plug-ins are, so every device Kalibre plays is now one of
+  Kalibre's own behind the same holder (JUCE's hosting remains only for
+  tests to compare with). Its window is the holder's panel for its kind.
+  Done before part 1, because with it the one device type has only one
+  kind of thing to hold. `HostedProcessor` moved to the tests (only the
+  IVI comparison used it).
 - Build 897's rerun (16 December): the Mac's buffer sizes were the same
   both ways this time (the extra lines said Kalibre reads 16 to 4096 where
   the device says 15 to 4096, as JUCE); the no-denormals test was already

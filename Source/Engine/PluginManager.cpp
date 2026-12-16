@@ -5,6 +5,7 @@
 #include "Threads.h"
 #include "MessageLoop.h"
 #include "PluginApart.h"
+#include "OwnProcessor.h"
 #include "Vst3Host.h"
 #include "AuHost.h"
 #include "LadspaHost.h"
@@ -970,7 +971,11 @@ std::unique_ptr<juce::AudioPluginInstance> PluginManager::create (const PluginRe
     // Plug-ins apart (0192): in a helper of its own, behind a stand-in, when the
     // rule says so (KALIBRE_PLUGINS_APART; off unless set). Never inside a helper.
     if (! PluginApart::inHelper() && PluginApart::rule() && PluginApart::rule() (ref))
-        return PluginApart::create (ref, sampleRate, blockSize, error);
+    {
+        // Held as every plug-in of Kalibre's own is (0199 layer 7, piece 5c).
+        auto stand = PluginApart::create (ref, sampleRate, blockSize, error);
+        return stand != nullptr ? std::make_unique<OwnProcessor> (std::move (stand)) : nullptr;
+    }
     if (ref.format == "Kalibre")
         return makeBuiltIn (ref, *this);
     if (! known)

@@ -7,6 +7,7 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Editors.h"
 #include "PluginApart.h"
+#include "OwnProcessor.h"
 #include "PluginApartWire.h"
 #include "PluginPictures.h"
 #include "PluginManager.h"
@@ -396,8 +397,8 @@ void apartNullsAgainstJuce (const PluginDescription& d, std::function<void (std:
     auto ownApart = make (true);
     choose ({});   // back to the default
 
-    auto* a = dynamic_cast<PluginApart*> (byJuceApart.get());
-    auto* b = dynamic_cast<PluginApart*> (ownApart.get());
+    auto* a = kfOf<PluginApart> (byJuceApart.get());
+    auto* b = kfOf<PluginApart> (ownApart.get());
     CHECK (a != nullptr && b != nullptr);
     if (a != nullptr && b != nullptr)
     {
@@ -411,23 +412,23 @@ void apartNullsAgainstJuce (const PluginDescription& d, std::function<void (std:
                      p.setCurrentProgram (1);
                  } })
         {
-            const auto x = play (*a, setUp), y = play (*b, setUp);
+            const auto x = play (*byJuceApart, setUp), y = play (*ownApart, setUp);
             MessageManager::getInstance()->runDispatchLoopUntil (100);   // a latency the plug-in changed, passed on
             const double left = leftAfterCancelling (x.audio, y.audio);
             std::printf ("  apart: what's left cancelling: %g; loudest %.3f; %d MIDI out both ways; latency %d and %d\n", left,
-                         x.audio.getMagnitude (0, x.audio.getNumSamples()), (int) x.midi.size(), a->getLatencySamples(), b->getLatencySamples());
+                         x.audio.getMagnitude (0, x.audio.getNumSamples()), (int) x.midi.size(), byJuceApart->getLatencySamples(), ownApart->getLatencySamples());
             CHECK_EQ (left, 0.0);
             CHECK (x.audio.getMagnitude (0, x.audio.getNumSamples()) > 0.01f);
             CHECK (x.midi == y.midi);
             // The test AU's latency, changed once it's going, reaches JUCE's hosting in a helper only
             // when the helper's messages next wake by themselves (the Mac's notice waits for that,
             // up to a second); Kalibre's hears it at once (0199, layer 4), as for a VST3.
-            if (d.pluginFormatName == "VST3" || ! setUp) CHECK_EQ (a->getLatencySamples(), b->getLatencySamples());
-            if (setUp) CHECK_EQ (b->getLatencySamples(), 300);
+            if (d.pluginFormatName == "VST3" || ! setUp) CHECK_EQ (byJuceApart->getLatencySamples(), ownApart->getLatencySamples());
+            if (setUp) CHECK_EQ (ownApart->getLatencySamples(), 300);
         }
         MemoryBlock sa, sb;
-        a->getStateInformation (sa);
-        b->getStateInformation (sb);
+        byJuceApart->getStateInformation (sa);
+        ownApart->getStateInformation (sb);
         CHECK (sa == sb);
     }
     byJuceApart.reset();
@@ -476,7 +477,7 @@ TEST ("own hosting (0199, layer 4): a latency the plug-in changes while it plays
                 auto p = pm.create (ref, rate, block, error);
                 CHECK (p != nullptr);
                 if (p == nullptr) { std::printf ("    %s\n", error.toRawUTF8()); continue; }
-                CHECK_EQ (dynamic_cast<PluginApart*> (p.get()) != nullptr, apart);
+                CHECK_EQ (kfOf<PluginApart> (p.get()) != nullptr, apart);
                 p->prepareToPlay (rate, block);
                 CHECK_EQ (p->getLatencySamples(), 0);
                 // Playing, as Kalibre's graph does while the sound card runs, the latency
@@ -651,7 +652,7 @@ Image pictureApart (bool own)
     auto p = pm.create (ref, rate, block, error);
     vst3::choose ({});   // back to the default
     PluginApart::rule() = rule;
-    auto* stand = dynamic_cast<PluginApart*> (p.get());
+    auto* stand = kfOf<PluginApart> (p.get());
     CHECK (stand != nullptr);
     if (stand == nullptr) { std::printf ("    %s\n", error.toRawUTF8()); return {}; }
     CHECK (stand->hostedByKalibre() == own);

@@ -108,6 +108,7 @@ public:
     // Its plug-in made afresh at the next sync, from the song's state (Load Again, 0192).
     void remake (Id device);
     Id deviceOf (juce::AudioProcessor* p) const { return deviceIdOf (p); }   // the song's device playing it, or 0
+    Id deviceOf (const kf::audio::Processor* p) const;                         // the same, by the device of Kalibre's own inside
     std::string stateOf (Id device, Id version) const;
     std::string araStateOf (Id device) const;
     // How many channels a plug-in's sidechain input has (0: none).

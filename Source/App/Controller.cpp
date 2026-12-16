@@ -471,7 +471,7 @@ void Controller::loadPluginsAgain()
     std::vector<Again> again;
     for (auto id : stoppedPlugins)
     {
-        auto* stand = dynamic_cast<PluginApart*> (engine.instance (id));
+        auto* stand = kfOf<PluginApart> (engine.instance (id));
         if (stand == nullptr || ! stand->hasGone()) continue;   // gone from the song, or loaded again since
         if (auto* d = project.device (id))
         {
@@ -489,7 +489,7 @@ void Controller::loadPluginsAgain()
     for (auto& a : again)
     {
         auto* inst = engine.instance (a.device);
-        auto* stand = dynamic_cast<PluginApart*> (inst);
+        auto* stand = kfOf<PluginApart> (inst);
         if (inst == nullptr || (stand != nullptr && stand->hasGone()))
         {
             if (const auto* d = project.device (a.device)) failed << (failed.isEmpty() ? "" : ", ") << kf::String (d->plugin.name);

@@ -525,6 +525,14 @@ void Engine::collect (const MidiMessage& m)
 }
 
 //==============================================================================
+Id Engine::deviceOf (const kf::audio::Processor* p) const
+{
+    for (auto& [id, node] : deviceNodes)
+        if (node)
+            if (auto* own = dynamic_cast<OwnProcessor*> (pluginOf (node)); own != nullptr && &own->get() == p) return id;
+    return 0;
+}
+
 Id Engine::deviceIdOf (AudioProcessor* p) const
 {
     for (auto& [id, node] : deviceNodes)

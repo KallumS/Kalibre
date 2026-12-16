@@ -5,6 +5,7 @@
 #include "Base64.h"
 #include "Messages.h"
 #include "PluginApart.h"
+#include "OwnProcessor.h"
 
 namespace kal
 {
@@ -101,7 +102,7 @@ void AraSession::update (const Project& project, const Track& track, const kf::F
 std::unique_ptr<AraSession> startAra (AudioPluginInstance& plugin, const std::string& archive, std::function<void()> onReady,
                                       WhilePluginStopped whilePluginStopped)
 {
-    if (auto* apart = dynamic_cast<PluginApart*> (&plugin))
+    if (auto* apart = kfOf<PluginApart> (&plugin))
         return apart->startAra (archive, std::move (onReady));
     return startAraHere (plugin, archive, std::move (onReady), std::move (whilePluginStopped));
 }

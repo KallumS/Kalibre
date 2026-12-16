@@ -165,7 +165,7 @@ enum class Op : uint32_t
     GetState,         // → its state
     SetState,         // its state →
     SetProgram,       // index → latency
-    ChangeProgramName,
+    ChangeProgramName,   // unused since 0199 layer 7, piece 5c (Kalibre's plug-ins keep no renames, as its own hosting)
     ParameterText,    // index, value → text
     ParameterFromText,// index, text → value
     SetOffline,       // true/false

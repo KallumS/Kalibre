@@ -75,10 +75,23 @@ beside it:
 
 - **Where a plug-in is made.** `PluginManager::create`, the one place every
   plug-in is made, asks `PluginApart::rule()` first. If the rule says
-  apart, it returns `PluginApart::create (ref, …)`: a stand-in, which
-  starts a helper and asks it to open the plug-in. Everything after that
-  (the graph, `TimedPlugin`'s automation, the mixer, the rack, saving)
-  sees an ordinary `juce::AudioPluginInstance`.
+  apart, it makes `PluginApart::create (ref, …)`: a stand-in, which
+  starts a helper and asks it to open the plug-in. The stand-in is a
+  plug-in of Kalibre's own (`kf::plugins::Plugin`, since 0199 layer 7,
+  piece 5c), held in `OwnProcessor` as every other plug-in Kalibre hosts
+  itself; everything after that (the graph, `TimedPlugin`'s automation,
+  the mixer, the rack, saving) sees what it sees for those. Code that
+  needs the stand-in itself finds it with `kfOf<PluginApart> (instance)`.
+  Its window is the holder's panel for its kind (`OwnProcessor::setPanel`,
+  set on the first `create`), so it's opened as before.
+- **Its sets of channels** go over by count: Kalibre's side gives each
+  set the plug-in's own arrangement for that many channels when it has one
+  (as it made the set, or as it was at first), and the helper otherwise
+  takes JUCE's usual one (mono, stereo, else discrete), as Kalibre's own
+  processors are given. A layout set is passed on when Kalibre sets the
+  sets (`kf::audio::Processor::busesChanged`); asked about first, the
+  plug-in's own answer. Renaming a program isn't passed on any more:
+  Kalibre's plug-ins, hosted in or apart, keep no renames (nothing asks).
 - **The helper** is Kalibre's own program run again with
   `--kalibre-plugin`. Every program that can make plug-ins hands that flag
   to `PluginApart::runHelper` first in its `main` (Kalibre, KalibreAppTests,
@@ -388,3 +401,8 @@ Speed (layer 5), above.
   (it landed over the next request); a hung ARA helper no longer holds
   Kalibre's window; Load Again keeps an ARA plug-in's last edit; the
   helper stops playing before its plug-in is released or joined to ARA.
+- 16 December 2026: the stand-in a plug-in of Kalibre's own (0199 layer 7,
+  piece 5c, step 4's second part), held in `OwnProcessor`; its buffers,
+  MIDI, play head, parameters (no JUCE category), states and sets of
+  channels Kalibre's own. The tests find it with `kfOf` and play it
+  through its holder (an API move).

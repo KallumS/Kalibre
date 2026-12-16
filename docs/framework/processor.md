@@ -34,6 +34,11 @@ samples (nothing copied), the MIDI goes over as the same bytes, JUCE's
 JUCE's graph whenever it changes. `kal::kfOf<T>` finds the device a JUCE
 processor holds.
 
+Its sets of channels are set by whoever plays it (`setBuses`, before
+`prepareToPlay`); when they change it's told (`busesChanged`, JUCE's
+`processorLayoutsChanged`), so a plug-in played elsewhere can pass them on
+(the stand-in of a plug-in apart).
+
 ## How to use it
 
 ```cpp
@@ -201,3 +206,5 @@ None yet: KalibreBench's graph measures once more devices have moved.
   to it, on Kalibre's own decibels and smoothing (`Gain.h`, gain.md).
   Test first: "stage 6 (0199, layer 3): a track's fader, a send's level
   and the metronome are processors of Kalibre's own…".
+- 16 December 2026: `busesChanged`, called by `setBuses` when the sets
+  change (0199 layer 7, piece 5c), for the stand-in of a plug-in apart.

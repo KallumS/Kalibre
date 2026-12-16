@@ -4,8 +4,9 @@
     docs/framework/plugins-apart.md).
 
     To the rest of Kalibre (the graph, TimedPlugin, the mixer, automation,
-    the rack, states) the stand-in is a juce::AudioPluginInstance like any
-    other. Behind it, the real plug-in runs in a helper: Kalibre's own program
+    the rack, states) the stand-in is a plug-in of Kalibre's own
+    (kf::plugins::Plugin) like any other, held as they are (OwnProcessor;
+    0199 layer 7, piece 5c: until then it was a JUCE plug-in instance). Behind it, the real plug-in runs in a helper: Kalibre's own program
     started again with helperFlag. They meet through two kf::apart lines
     (PluginApartWire.h): the sound, once a call, and control.
 
@@ -38,6 +39,9 @@
 #include "Messages.h"
 #include "Model.h"
 #include "OwnTypes.h"
+#include "Plugin.h"
+#include "PluginDescription.h"
+#include "Streams.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -67,7 +71,7 @@ public:
     virtual bool dropFile (const juce::File&, juce::Point<float> where, juce::String& said) = 0;
 };
 
-class PluginApart : public juce::AudioPluginInstance,
+class PluginApart : public kf::plugins::Plugin,
                     private kf::AsyncUpdater
 {
 public:
@@ -118,34 +122,36 @@ public:
     std::unique_ptr<AraSession> startAra (const std::string& archive, std::function<void()> onReady);
 
     //==========================================================================
-    const juce::String getName() const override { return description.name; }
-    void fillInPluginDescription (juce::PluginDescription& d) const override { d = description; }
+    kf::String getName() const override { return description.name; }
+    kf::plugins::Description describePlugin() const override { return description; }
+    Layout layout() const override { return buses; }
     void prepareToPlay (double rate, int block) override;
     void releaseResources() override;
     void reset() override;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     // Several parameter changes at their samples, all in one call (TimedPlugin's
     // automation, decision 0089): the helper cuts the block where they fall.
     // A parameter of -1 only cuts the block there (TimedPlugin's pieces, kept the same apart).
-    void processBlockWithChanges (juce::AudioBuffer<float>&, juce::MidiBuffer&, const int* samples,
+    void processBlockWithChanges (kf::audio::Buffer<float>&, kf::midi::Buffer&, const int* samples,
                                   const int* parameters, const float* values, int count);
     static constexpr int maxChangesPerCall = 4096;   // wire::maxChanges
     void setNonRealtime (bool offline) noexcept override;
-    bool isBusesLayoutSupported (const BusesLayout&) const override;   // the plug-in's own answer
-    void processorLayoutsChanged() override;                           // and the plug-in's layout changed with it
+    bool supportsBuses (const std::vector<int>& inputs, const std::vector<int>& outputs) const override;   // the plug-in's own answer
     double getTailLengthSeconds() const override { return tail; }
     bool acceptsMidi() const override { return midiIn; }
     bool producesMidi() const override { return midiOut; }
     bool isMidiEffect() const override { return midiEffect; }
-    juce::AudioProcessorEditor* createEditor() override;
-    bool hasEditor() const override { return hasWindow; }
-    int getNumPrograms() override { return (int) programNames.size(); }
-    int getCurrentProgram() override { return currentProgram; }
+    // Its window is the helper's (PluginApartWindow.h): shown through the panel the
+    // stand-in's holder makes for it (OwnProcessor), not a view of its own.
+    bool hasWindow() const override { return windowed; }
+    int getNumPrograms() const override { return (int) programNames.size(); }
+    int getCurrentProgram() const override { return currentProgram; }
     void setCurrentProgram (int) override;
-    const juce::String getProgramName (int i) override { return i >= 0 && i < (int) programNames.size() ? toJuce (programNames[(size_t) i]) : juce::String(); }
-    void changeProgramName (int, const juce::String&) override;
-    void getStateInformation (juce::MemoryBlock&) override;   // JUCE's block, where JUCE asks
-    void setStateInformation (const void*, int) override;
+    kf::String getProgramName (int i) const override { return i >= 0 && i < (int) programNames.size() ? programNames[(size_t) i] : kf::String(); }
+    std::vector<std::uint8_t> getState() const override;
+    void setState (const std::uint8_t*, std::size_t) override;
+    // The editor its holder shows: the plug-in's size, the helper's window over it (layer 3).
+    juce::AudioProcessorEditor* createEditor (juce::AudioProcessor& holder);
 
     // A control call: `op` with `in`, its answer in `out`. False, with the reason in `out`, if it failed.
     bool control (uint32_t op, const std::string& in, std::string& out, int64_t timeoutMicros = 30'000'000);
@@ -154,17 +160,25 @@ public:
     class Parameter;
 
 private:
-    PluginApart (std::unique_ptr<Lines>, kf::apart::Helper, const std::string& info, const BusesProperties&);
+    PluginApart (std::unique_ptr<Lines>, kf::apart::Helper, const std::string& info);
     void handleAsyncUpdate() override;
-    void playPart (juce::AudioBuffer<float>&, juce::MidiBuffer& midi, int start, int length,
+    void busesChanged() override;   // the plug-in's layout set to match
+    void playPart (kf::audio::Buffer<float>&, kf::midi::Buffer& midi, int start, int length,
                    const int* samples, const int* parameters, const float* values, int count);
+    // Its sets' channels, as the helper's layout calls write them: each set with the plug-in's
+    // own arrangement for that many channels, if it has one (JUCE's sets, in its helper).
+    void writeCounts (kf::OutputStream&, const std::vector<int>& inputs, const std::vector<int>& outputs) const;
     void noticeThePluginsChanges();
 
     std::unique_ptr<Lines> lines;
     kf::apart::Helper helper;
     std::mutex controlLock;   // one control call at a time (never taken on the audio thread)
 
-    juce::PluginDescription description;
+    kf::plugins::Description description;
+    Layout buses;
+    // Each set's arrangements as the plug-in gave them (its own and as it was at first), by count.
+    std::vector<std::vector<std::pair<int, kf::String>>> arrangementsIn, arrangementsOut;
+    std::vector<int> layoutSent[2];   // the plug-in's layout, as last set
     double tail = 0;
     bool midiIn = false, midiOut = false, midiEffect = false;
     std::vector<kf::String> programNames;
@@ -175,18 +189,18 @@ private:
 
     PluginRef ref;
     kf::File report;
-    std::string kept;                     // the settings last kept or set (on the message thread)
-    std::vector<float> keptValues;        // its parameters when they were kept; empty after a set
+    mutable std::string kept;             // the settings last kept or set (on the message thread)
+    mutable std::vector<float> keptValues;   // its parameters when they were kept; empty after a set
     std::atomic<uint32_t> goneAt { 0 };   // kf::time::msCounter() when it went
 
     bool made = false;   // its buses are the plug-in's (a layout changed before then isn't sent)
-    bool hasWindow = false;
+    bool windowed = false;
     bool ownHosting = false;
     std::atomic<bool> gone { false }, offline { false };
     std::atomic<int> late { 0 }, latencyHeard { 0 };
     uint32_t pluginChangesSeen = 0;
     std::vector<uint32_t> fromPluginSeen, gesturesSeen;
-    juce::MidiBuffer midiAnswer;
+    kf::midi::Buffer midiAnswer;
 };
 
 } // namespace kal

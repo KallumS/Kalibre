@@ -276,7 +276,7 @@ void audio (Results& r, int tracks, int blockSize, double seconds, bool automate
     std::vector<PluginApart*> helpers;
     for (auto& t : rig.c.project.tracks)
         for (auto& d : t.devices)
-            if (auto* p = dynamic_cast<PluginApart*> (rig.engine.instance (d.id))) helpers.push_back (p);
+            if (auto* p = kfOf<PluginApart> (rig.engine.instance (d.id))) helpers.push_back (p);
     if (apart && (int) helpers.size() != tracks) std::printf ("  (only %d of %d synths went apart)\n", (int) helpers.size(), tracks);
     const int loaded = rig.engine.loadedPlugins();
     rig.c.play();

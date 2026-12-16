@@ -149,7 +149,7 @@ Played play (bool apart, const std::string& archive = {}, float edit = -1.0f, co
     PluginApart::rule() = before;
     CHECK (p != nullptr);
     if (p == nullptr) { std::printf ("    couldn't make it: %s\n", error.toRawUTF8()); return result; }
-    result.apart = dynamic_cast<PluginApart*> (p.get()) != nullptr;
+    result.apart = kfOf<PluginApart> (p.get()) != nullptr;
     Head head;
     p->setPlayHead (&head);
     // Joined to its document before it's made ready to play, as ARA asks.
@@ -318,7 +318,7 @@ TEST ("ARA apart: its helper gone, Kalibre doesn't wait, and the edit it last ga
     String error;
     auto p = pm.create (ref, rate, block, error);
     PluginApart::rule() = before;
-    auto* stand = dynamic_cast<PluginApart*> (p.get());
+    auto* stand = kfOf<PluginApart> (p.get());
     CHECK (stand != nullptr);
     if (stand == nullptr) return;
     Head head;
@@ -368,7 +368,7 @@ TEST ("ARA apart: Load Again after its helper crashed brings back the edit it la
     const Id dev = edit::addDevice (c.project, t, ref, DeviceRole::AudioFx);
     c.refresh();
     auto settle = [] (int ms) { MessageManager::getInstance()->runDispatchLoopUntil (ms); };
-    auto* stand = dynamic_cast<PluginApart*> (engine.instance (dev));
+    auto* stand = kfOf<PluginApart> (engine.instance (dev));
     CHECK (stand != nullptr);
     if (stand == nullptr) { PluginApart::rule() = before; return; }
     for (int i = 0; i < 100 && engine.araStateOf (dev).empty(); ++i) { settle (50); c.refresh(); }
@@ -378,20 +378,20 @@ TEST ("ARA apart: Load Again after its helper crashed brings back the edit it la
     stand->getParameters()[0]->setValueNotifyingHost (0.8f);
     AudioBuffer<float> buffer (2, block);
     MidiBuffer midi;
-    stand->processBlock (buffer, midi);
+    engine.instance (dev)->processBlock (buffer, midi);   // through its holder, as Kalibre plays it
     settle (300);
     const auto edited = engine.araStateOf (dev);
     CHECK (! edited.empty());
     CHECK (edited != first);
     stand->helperProcess().stop();
-    stand->processBlock (buffer, midi);   // noticed
+    engine.instance (dev)->processBlock (buffer, midi);   // noticed
     for (int i = 0; i < 100 && c.messageAction != "Load Again"; ++i) settle (20);
     CHECK_EQ (c.messageAction, String ("Load Again"));
     c.loadPluginsAgain();
     const auto* d = c.project.device (dev);
     CHECK (d != nullptr);
     if (d != nullptr) CHECK (d->araState.str() == edited);   // what the new helper's session starts from
-    auto* again = dynamic_cast<PluginApart*> (engine.instance (dev));
+    auto* again = kfOf<PluginApart> (engine.instance (dev));
     CHECK (again != nullptr && again != stand && ! again->hasGone());
     PluginApart::rule() = before;
 }
@@ -407,7 +407,7 @@ TEST ("ARA apart: its helper hung (not gone), Kalibre isn't held, and once it an
     String error;
     auto p = pm.create (ref, rate, block, error);
     PluginApart::rule() = before;
-    auto* stand = dynamic_cast<PluginApart*> (p.get());
+    auto* stand = kfOf<PluginApart> (p.get());
     CHECK (stand != nullptr);
     if (stand == nullptr) return;
     auto session = startAra (*p, {}, {});

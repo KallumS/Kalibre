@@ -34,7 +34,7 @@ struct Placement
 class Editor final : public PluginApartEditor, private kf::Timer
 {
 public:
-    Editor (PluginApart& p, wire::Window& w, const std::string& opened) : PluginApartEditor (p), stand (p), win (w)
+    Editor (AudioProcessor& holder, PluginApart& p, wire::Window& w, const std::string& opened) : PluginApartEditor (holder), stand (p), win (w)
     {
         kf::MemoryInputStream in (opened, false);
         const int width = in.readInt(), height = in.readInt();
@@ -240,7 +240,7 @@ private:
 };
 } // namespace
 
-AudioProcessorEditor* makeEditor (PluginApart& p, wire::Window& w, const std::string& opened) { return new Editor (p, w, opened); }
+AudioProcessorEditor* makeEditor (AudioProcessor& holder, PluginApart& p, wire::Window& w, const std::string& opened) { return new Editor (holder, p, w, opened); }
 
 //==============================================================================
 // The helper's side.

@@ -327,12 +327,15 @@ public:
     // one; else as any JUCE processor (the outputs past the main input's channels silent).
     void playOwn (kf::audio::Buffer<float>& b, kf::midi::Buffer& m, bool bypassed)
     {
-        own->setPlayHead (getPlayHead() != nullptr ? &head : nullptr);
+        lendPlayHead();
         if (! bypassed) { own->processBlock (b, m); return; }
         if (plugin != nullptr && bypass != nullptr) { plugin->processBlockBypassed (b, m); return; }
         for (int ch = getMainBusNumInputChannels(); ch < std::min (getTotalNumOutputChannels(), b.getNumChannels()); ++ch)
             b.clear (ch, 0, b.getNumSamples());
     }
+
+    // The device given this holder's play head, for a block played on it straight (TimedPlugin's, apart).
+    void lendPlayHead() { own->setPlayHead (getPlayHead() != nullptr ? &head : nullptr); }
 
     double getTailLengthSeconds() const override { return own->getTailLengthSeconds(); }
     bool acceptsMidi() const override { return own->acceptsMidi(); }
@@ -340,13 +343,16 @@ public:
     bool isMidiEffect() const override { return own->isMidiEffect(); }
     juce::AudioProcessorEditor* createEditor() override
     {
-        // A plug-in's own window: a view the system embeds (0199 layer 4).
+        auto found = panels().find (std::type_index (typeid (*own)));
+        // A plug-in's own window: a view the system embeds (0199 layer 4); or, for a kind with a
+        // panel of its own (a plug-in apart: its helper's window over it), that.
         if (plugin != nullptr)
         {
-            auto v = plugin->hasWindow() ? plugin->openView() : nullptr;
+            if (! plugin->hasWindow()) return nullptr;
+            if (found != panels().end()) return found->second (*this);
+            auto v = plugin->openView();
             return v != nullptr ? new PluginViewEditor (*this, std::move (v)) : nullptr;
         }
-        auto found = panels().find (std::type_index (typeid (*own)));
         return found != panels().end() ? found->second (*this) : nullptr;
     }
     bool hasEditor() const override

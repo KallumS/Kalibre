@@ -104,8 +104,8 @@ TEST ("plug-ins apart: Kalibre Synth played in its helper cancels bit for bit ag
     auto together = make (pm, false), again = make (pm, false), apart = make (pm, true);
     CHECK (together != nullptr && again != nullptr && apart != nullptr);
     if (together == nullptr || again == nullptr || apart == nullptr) return;
-    CHECK (dynamic_cast<PluginApart*> (apart.get()) != nullptr);
-    CHECK (dynamic_cast<PluginApart*> (together.get()) == nullptr);
+    CHECK (kfOf<PluginApart> (apart.get()) != nullptr);
+    CHECK (kfOf<PluginApart> (together.get()) == nullptr);
 
     // What it is, told across.
     CHECK (apart->getName() == together->getName());
@@ -122,7 +122,7 @@ TEST ("plug-ins apart: Kalibre Synth played in its helper cancels bit for bit ag
     CHECK (loudest (a) > 0.01f);                     // it played
     CHECK_EQ (leftAfterCancelling (a, b), 0.0);      // the synth is the same each time (the control)
     CHECK_EQ (leftAfterCancelling (a, c), 0.0);      // and apart, it nulls against JUCE's way
-    CHECK_EQ (dynamic_cast<PluginApart*> (apart.get())->lateBlocks(), 0);
+    CHECK_EQ (kfOf<PluginApart> (apart.get())->lateBlocks(), 0);
 }
 
 TEST ("plug-ins apart: parameters, their words, and the state go across and back")
@@ -167,7 +167,7 @@ TEST ("plug-ins apart: a helper that goes is silence at once, never a hang")
 {
     PluginManager pm;
     auto apart = make (pm, true);
-    auto* stand = dynamic_cast<PluginApart*> (apart.get());
+    auto* stand = kfOf<PluginApart> (apart.get());
     if (stand == nullptr) { CHECK (false); return; }
     AudioBuffer<float> b (channelsOf (*apart), block);
     MidiBuffer m;
@@ -330,7 +330,7 @@ void nullsApart (const String& identifier, std::function<void (AudioPluginInstan
         PluginApart::rule() = [&] (const PluginRef& r) { return String (r.identifier) == identifier; };
         apart = pm.create (testDevice (identifier), rate, block, error);
     }
-    CHECK (together != nullptr && apart != nullptr && dynamic_cast<PluginApart*> (apart.get()) != nullptr);
+    CHECK (together != nullptr && apart != nullptr && kfOf<PluginApart> (apart.get()) != nullptr);
     if (together == nullptr || apart == nullptr) { std::printf ("    %s: %s\n", identifier.toRawUTF8(), error.toRawUTF8()); return; }
     for (auto* p : { together.get(), apart.get() })
     {
@@ -365,7 +365,7 @@ void nullsApart (const String& identifier, std::function<void (AudioPluginInstan
     }
     CHECK_EQ (leftAfterCancelling (heard[0], heard[1]), 0.0);
     CHECK (midiHeard[0] == midiHeard[1]);
-    CHECK_EQ (dynamic_cast<PluginApart*> (apart.get())->lateBlocks(), 0);
+    CHECK_EQ (kfOf<PluginApart> (apart.get())->lateBlocks(), 0);
 }
 } // namespace
 
@@ -401,7 +401,8 @@ TEST ("plug-ins apart: a plug-in that crashes stops only itself: the message lin
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
     const Id dev = edit::addDevice (c.project, t, testDevice ("test-crash"), DeviceRole::AudioFx);
     c.refresh();
-    auto* stand = dynamic_cast<PluginApart*> (engine.instance (dev));
+    auto* held = engine.instance (dev);
+    auto* stand = kfOf<PluginApart> (held);
     CHECK (stand != nullptr);
     if (stand == nullptr) return;
     // A block of a steady 0.5 through it: what comes out.
@@ -417,21 +418,21 @@ TEST ("plug-ins apart: a plug-in that crashes stops only itself: the message lin
     auto settle = [] (int ms) { MessageManager::getInstance()->runDispatchLoopUntil (ms); };
 
     stand->getParameters()[0]->setValue (0.5f);   // its gain
-    through (*stand);
-    CHECK_EQ (through (*stand), 0.25f);
+    through (*held);
+    CHECK_EQ (through (*held), 0.25f);
     c.storeDeviceStates();                        // kept, as a save or the autosave keeps it
     const auto kept = c.project.device (dev)->state;
     CHECK (! kept.empty());
     // A knob turned since, then, over a second later, the one that crashes it.
     stand->getParameters()[0]->setValue (0.75f);
-    CHECK_EQ (through (*stand), 0.375f);
+    CHECK_EQ (through (*held), 0.375f);
     settle (1200);
 
     const auto reports = kf::folders::support().getChildFile ("Crash Reports");
     for (auto& f : reports.findChildFiles (File::findFiles, false, "Kalibre Plug-in Crash *.txt")) f.deleteFile();
     stand->getParameters()[1]->setValue (1.0f);   // Crash: its next block crashes
     const auto start = std::chrono::steady_clock::now();
-    CHECK_EQ (through (*stand), 0.0f);            // silence, and Kalibre goes on
+    CHECK_EQ (through (*held), 0.0f);            // silence, and Kalibre goes on
     CHECK (stand->hasGone());
     CHECK (std::chrono::steady_clock::now() - start < std::chrono::seconds (2));
     for (int i = 0; i < 100 && ! c.message.contains ("Crash Test"); ++i) settle (20);
@@ -493,14 +494,14 @@ TEST ("plug-ins apart: a plug-in that crashes stops only itself: the message lin
         if (loadAgain != nullptr && loadAgain->onClick) loadAgain->onClick();
     }
     LookAndFeel::setDefaultLookAndFeel (nullptr);
-    auto* again = dynamic_cast<PluginApart*> (engine.instance (dev));
+    auto* again = kfOf<PluginApart> (engine.instance (dev));
     CHECK (again != nullptr);
     if (again == nullptr) return;
     CHECK (! again->hasGone());
     CHECK_EQ (again->getParameters()[0]->getValue(), 0.75f);
     CHECK_EQ (again->getParameters()[1]->getValue(), 0.0f);
-    through (*again);
-    CHECK_EQ (through (*again), 0.375f);   // it plays again, as it was
+    through (*engine.instance (dev));
+    CHECK_EQ (through (*engine.instance (dev)), 0.375f);   // it plays again, as it was
     CHECK (c.message.startsWith ("Loaded again"));
     CHECK (c.messageAction.isEmpty());
     CHECK (c.stoppedPlugins.empty());
@@ -555,7 +556,7 @@ TEST ("plug-ins apart: its own window is shown where Kalibre shows it, follows i
 {
     PluginManager pm;
     auto together = make (pm, false), apart = make (pm, true);
-    auto* stand = dynamic_cast<PluginApart*> (apart.get());
+    auto* stand = kfOf<PluginApart> (apart.get());
     if (together == nullptr || stand == nullptr) { CHECK (false); return; }
     CHECK (apart->hasEditor() == together->hasEditor());
     CHECK (apart->hasEditor());
@@ -657,7 +658,7 @@ TEST ("plug-ins apart: plug-ins apart beside each other play at once, even on on
     Engine engine (plugins);
     const double apart = fastest (engine);
     int helpers = 0;
-    for (auto d : devices) helpers += dynamic_cast<PluginApart*> (engine.instance (d)) != nullptr ? 1 : 0;
+    for (auto d : devices) helpers += kfOf<PluginApart> (engine.instance (d)) != nullptr ? 1 : 0;
     CHECK_EQ (helpers, 4);
     std::printf ("  4 x 2 ms a block on one thread: %.0f ms in Kalibre, %.0f ms apart (the fastest of three)\n", together, apart);
     CHECK (apart < together * 0.7);
@@ -671,9 +672,9 @@ TEST ("plug-ins apart: a block with automation goes to the helper in one call, c
     PluginManager pm;
     auto apart = make (pm, true);
     auto together = make (pm, false);
-    CHECK (dynamic_cast<PluginApart*> (apart.get()) != nullptr);
+    CHECK (kfOf<PluginApart> (apart.get()) != nullptr);
     if (apart == nullptr || together == nullptr) return;
-    auto* stand = dynamic_cast<PluginApart*> (apart.get());
+    auto* stand = kfOf<PluginApart> (apart.get());
     TimedPlugin a (std::move (apart)), t (std::move (together));
     AudioBuffer<float> results[2];
     int i = 0;
@@ -717,7 +718,7 @@ TEST ("plug-ins apart: on the Mac, a helper's playing thread joins Kalibre's aud
     CHECK (apartworkgroup::serviceName().isNotEmpty());
     PluginManager pm;
     auto apart = make (pm, true);
-    auto* stand = dynamic_cast<PluginApart*> (apart.get());
+    auto* stand = kfOf<PluginApart> (apart.get());
     CHECK (stand != nullptr);
     if (stand == nullptr) return;
     AudioBuffer<float> b (jmax (2, channelsOf (*apart)), block);
@@ -763,7 +764,7 @@ std::unique_ptr<AudioPluginInstance> makeTestPlugin (PluginManager& pm, bool apa
     String error;
     auto p = pm.create (ref, rate, block, error);
     if (p == nullptr) std::printf ("    couldn't make it: %s\n", error.toRawUTF8());
-    CHECK (p == nullptr || (dynamic_cast<PluginApart*> (p.get()) != nullptr) == apart);
+    CHECK (p == nullptr || (kfOf<PluginApart> (p.get()) != nullptr) == apart);
     return p;
 }
 
@@ -949,7 +950,7 @@ TEST ("plug-ins apart: last touched and MIDI learn: a knob turned on a plug-in a
         auto* inst = engine.instance (dev);
         CHECK (inst != nullptr);
         if (inst == nullptr) continue;
-        CHECK ((dynamic_cast<PluginApart*> (inst) != nullptr) == apart);
+        CHECK ((kfOf<PluginApart> (inst) != nullptr) == apart);
         int cutoff = -1;
         for (int i = 0; i < inst->getParameters().size(); ++i)
             if (inst->getParameters()[i]->getName (32) == "Cutoff") cutoff = i;
@@ -997,7 +998,7 @@ TEST ("plug-ins apart: a file dropped on a plug-in's own window (Kontakt's .nki,
         window.setVisible (true);
         window.addAndMakeVisible (*shown);
         shown->setTopLeftPosition (20, 20);
-        if (auto* stand = dynamic_cast<PluginApart*> (p.get()))
+        if (auto* stand = kfOf<PluginApart> (p.get()))
         {
             auto& w = stand->windowShared();
             CHECK (waitFor ([&] { return w.open.load() == 1 && w.shownVisible.load() == 1; }));
@@ -1043,7 +1044,7 @@ TEST ("plug-ins apart: a sideways swipe over a plug-in apart moves what holds it
     auto p = makeTestPlugin (pm, true);
     CHECK (p != nullptr);
     if (p == nullptr) return;
-    auto* stand = dynamic_cast<PluginApart*> (p.get());
+    auto* stand = kfOf<PluginApart> (p.get());
     p->prepareToPlay (rate, block);
     editors::Owned shown (editors::open (*p));
     CHECK (shown != nullptr);

@@ -57,7 +57,7 @@ public:
     {
         crashName = inner->getName().toStdString();
         setLatencySamples (inner->getLatencySamples());
-        apart = dynamic_cast<PluginApart*> (inner.get());
+        apart = kfOf<PluginApart> (inner.get());
         own = dynamic_cast<OwnProcessor*> (inner.get());
         makeMidiRoom (8192);
     }
@@ -337,13 +337,8 @@ private:
             for (int i = from + 1; i < to; ++i) if (breaks[(size_t) i] != 0) { to = i; break; }
             from = to;
         }
-        // The helper takes JUCE's buffers still (PluginApart): views of the same samples and bytes.
-        juce::AudioBuffer<float> view (audio.getArrayOfWritePointers(), audio.getNumChannels(), n);
-        auto& m = pieces.forJuce;
-        m.data.clearQuick();
-        m.data.addArray (midi.bytes().data(), (int) midi.bytes().size());
-        apart->processBlockWithChanges (view, m, changeSamples.data(), changeParams.data(), changeValues.data(), count);
-        midi.setBytes (m.data.begin(), (std::size_t) m.data.size());
+        own->lendPlayHead();   // its holder's, as a block played through it would have
+        apart->processBlockWithChanges (audio, midi, changeSamples.data(), changeParams.data(), changeValues.data(), count);
         return true;
     }
 

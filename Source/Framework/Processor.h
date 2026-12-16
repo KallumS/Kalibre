@@ -109,8 +109,10 @@ public:
     const std::vector<int>& outputBuses() const noexcept { return outBuses; }
     void setBuses (std::vector<int> inputs, std::vector<int> outputs)
     {
+        const bool changed = inputs != inBuses || outputs != outBuses;
         inBuses = std::move (inputs);
         outBuses = std::move (outputs);
+        if (changed) busesChanged();
     }
     // A set's first channel in the block's buffer.
     int busChannel (bool input, int bus) const noexcept
@@ -183,6 +185,9 @@ public:
     virtual void setState (const std::uint8_t* data, std::size_t size) { (void) data; (void) size; }
 
 protected:
+    // Its sets' channels were set differently (JUCE's processorLayoutsChanged): a plug-in
+    // played elsewhere passes them on (PluginApart). The message thread.
+    virtual void busesChanged() {}
     // All its parameters let go, to be given again (a plug-in's own list made anew).
     void clearParameters() { pointers.clear(); parameters.clear(); }
 
